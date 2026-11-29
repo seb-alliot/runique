@@ -1,7 +1,9 @@
 //! Keys of `superuser`.
 pub mod error {
+    pub const ACCOUNT_NOT_READ_BACK: &str = "superuser.error.account_not_read_back";
     pub const EMAIL_INVALID: &str = "superuser.error.email_invalid";
     pub const EMAIL_TAKEN: &str = "superuser.error.email_taken";
+    pub const HASHING_FAILED: &str = "superuser.error.hashing_failed";
     pub const INVALID_PATH: &str = "superuser.error.invalid_path";
     pub const PASSWORD_MISMATCH: &str = "superuser.error.password_mismatch";
     pub const PASSWORD_TOO_SHORT: &str = "superuser.error.password_too_short";
@@ -33,6 +35,7 @@ pub mod label {
     pub const ALGO_ARGON2: &str = "superuser.label.algo_argon2";
     pub const ALGO_BCRYPT: &str = "superuser.label.algo_bcrypt";
     pub const ALGO_CUSTOM: &str = "superuser.label.algo_custom";
+    pub const ALGO_CUSTOM_WITH_PATH: &str = "superuser.label.algo_custom_with_path";
     pub const ALGO_PROMPT: &str = "superuser.label.algo_prompt";
     pub const ALGO_SCRYPT: &str = "superuser.label.algo_scrypt";
     pub const CHANGE_ALGO: &str = "superuser.label.change_algo";

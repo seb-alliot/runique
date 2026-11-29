@@ -5,7 +5,12 @@
     "invalid_or_missing": "CSRFトークンが無効または存在しません",
     "session_write": "セッションの書き込みエラー",
     "required": "CSRFトークンが必要です",
-    "cross_site": "別のサイトから送信されたフォーム"
+    "cross_site": "別のサイトから送信されたフォーム",
+    "invalid_hex_token": "無効な16進トークン",
+    "invalid_base64": "無効な base64",
+    "invalid_token_length": "無効なトークン長",
+    "escape_token_failed": "csrf_token: トークンのエスケープに失敗しました",
+    "escape_field_failed": "csrf_field: トークンのエスケープに失敗しました"
   },
   "log": {
     "refused": "CSRF を拒否",

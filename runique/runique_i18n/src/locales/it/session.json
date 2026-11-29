@@ -19,11 +19,25 @@
     "session_db_validity_check_failed_memory": "verifica nel database di una sessione in memoria (cookie_id) non riuscita: {}",
     "session_db_fallback_load_failed_cookie": "caricamento di riserva della sessione dal database non riuscito (ricerca per cookie_id): {}",
     "delete_session_db_failed": "eliminazione della sessione dal database non riuscita: {}",
-    "stored_session_data_could_not_decrypted": "impossibile decifrare i dati di sessione salvati"
+    "stored_session_data_could_not_decrypted": "impossibile decifrare i dati di sessione salvati",
+    "persist_to_db": "salvataggio della sessione nel database",
+    "invalidate_others_exclusive": "chiusura delle altre sessioni (accesso esclusivo)",
+    "delete_refused_exclusive_row": "eliminazione della riga di un accesso esclusivo rifiutato",
+    "close_refused_exclusive": "chiusura della sessione di un accesso esclusivo rifiutato",
+    "decode_user_for_backup": "lettura dello user_id della sessione per la copia nel database",
+    "serialize_for_backup": "serializzazione dei dati di sessione per la copia nel database",
+    "decode_user_for_invalidate": "lettura dello user_id della sessione per invalidate_user_sessions",
+    "decode_user_exclusive_check": "lettura dello user_id della sessione (controllo dell'accesso esclusivo)",
+    "decode_other_user_exclusive_sweep": "lettura dello user_id di un'altra sessione (pulizia dell'accesso esclusivo)",
+    "flash_insert": "aggiunta di un messaggio flash alla sessione",
+    "flash_remove": "rimozione dei messaggi flash dalla sessione",
+    "close_session_inactive_account": "chiusura della sessione di un account eliminato o inattivo, o di una sessione scaduta",
+    "close_session_cannot_sign_in": "chiusura della sessione di un account che non può più accedere"
   },
   "error": {
     "encrypt_failed": "impossibile cifrare i dati della sessione",
     "create_empty_cookie": "creazione sessione: cookie_id vuoto rifiutato",
-    "upsert_empty_cookie": "salvataggio sessione: cookie_id vuoto rifiutato"
+    "upsert_empty_cookie": "salvataggio sessione: cookie_id vuoto rifiutato",
+    "store_capacity_exceeded": "capacità dell'archivio delle sessioni superata"
   }
 }

@@ -2,6 +2,11 @@
 pub mod error {
     pub const EMAIL_MISMATCH: &str = "reset.error.email_mismatch";
     pub const INVALID_OR_EXPIRED: &str = "reset.error.invalid_or_expired";
+    pub const LINK_ACCOUNT_BLOCKED: &str = "reset.error.link_account_blocked";
+    pub const LINK_NO_MAILER: &str = "reset.error.link_no_mailer";
+    pub const LINK_RENDER_FAILED: &str = "reset.error.link_render_failed";
+    pub const LINK_SEND_FAILED: &str = "reset.error.link_send_failed";
+    pub const LINK_TOKEN_FAILED: &str = "reset.error.link_token_failed";
     pub const PASSWORD_MIN_LENGTH: &str = "reset.error.password_min_length";
     pub const PASSWORD_MISMATCH: &str = "reset.error.password_mismatch";
     pub const PASSWORD_WEAK: &str = "reset.error.password_weak";
@@ -23,6 +28,8 @@ pub mod label {
     pub const SUCCESS_TITLE: &str = "reset.label.success_title";
 }
 pub mod log {
+    pub const BLOCKED_EMAIL_SEND: &str = "reset.log.blocked_email_send";
+    pub const CLEAR_SESSION_AFTER_RESET: &str = "reset.log.clear_session_after_reset";
     pub const PASSWORD_RESET_ASKED_BUT_NO_MAILER: &str =
         "reset.log.password_reset_asked_but_no_mailer";
     pub const PASSWORD_RESET_DB_ERROR: &str = "reset.log.password_reset_db_error";

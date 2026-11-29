@@ -83,7 +83,7 @@ fn a_column_only_modified_is_still_modified() {
 // A `renamed_from` that doesn't hold renames nothing: the column is new, and
 // is not compared to another one.
 #[test]
-fn a_stale_rename_compares_nothing() {
+fn an_outdated_rename_compares_nothing() {
     let changes = diff_schemas(
         &person(JOB_TITLE),
         &person(r#"title: text [required, renamed_from: "never_there"]"#),

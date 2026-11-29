@@ -104,7 +104,17 @@
     "publish_failed": "公開：{}",
     "remove_staged_failed": "保留中のアップロード '{}' の削除：{}",
     "fields_refused": "保存：フィールドが拒否されました",
-    "max_size_unsupported": "このフィールドは max_size を受け付けません"
+    "max_size_unsupported": "このフィールドは max_size を受け付けません",
+    "model_form_unknown_field": "ModelForm '{}' : フィールド '{}' はスキーマにありません",
+    "model_form_password_replaced": "ModelForm '{}': フィールド '{}' は `password` と宣言されています。`customize` がそれを `{}` フィールドに置き換えたため、ハッシュ化も非表示もされません",
+    "model_form_integer_replaced": "ModelForm '{}': フィールド '{}' は `{}` と宣言されています。`customize` がそれを `{}` フィールドに置き換えましたが、整数フィールドのままでなければなりません",
+    "model_form_loosened": "ModelForm '{}': フィールド '{}' — `customize` が `{}` を緩めました: モデルの宣言は {}、フォームが許すのは {}",
+    "field_not_in_form": "フォームにフィールド '{}' がありません",
+    "form_without_html": "フォームを描画できません: 'html' フィールドがありません",
+    "validation_errors": "検証エラー: {}",
+    "global_errors": "全体のエラー: {}",
+    "read_upload_failed": "アップロード '{}' の読み込み: {}",
+    "staging_lock_symlink": "一時フォルダーのロックがシンボリックリンクです"
   },
   "hint": {
     "slug": "形式: 文字-数字-ハイフン",
@@ -152,6 +162,16 @@
     "cleaned_conversion_failed": "整形済みの値の変換に失敗しました",
     "form_write_failed": "フォームの書き込みに失敗しました",
     "validate": "検証",
-    "validate_fields_result": "validate_fields の結果"
+    "validate_fields_result": "validate_fields の結果",
+    "boolean_not_box_value": "真偽値を拒否: チェックボックスが送る値ではありません",
+    "boolean_unchecked_required": "必須のチェックボックスがオフのままです",
+    "honeypot_render": "ハニーポットの描画",
+    "js_not_js": "ファイルに .js 拡張子がありません",
+    "js_absolute": "絶対パスは使えません",
+    "js_traversal": "パスの遡り (../) は使えません"
+  },
+  "label": {
+    "no_limit": "制限なし",
+    "digits_before_point": "小数点の前に {} 桁"
   }
 }

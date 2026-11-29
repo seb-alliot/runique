@@ -23,6 +23,7 @@
   },
   "label": {
     "expected": "esperado",
-    "in_memory": "em memória: cada teste começa com um banco vazio"
+    "in_memory": "em memória: cada teste começa com um banco vazio",
+    "unnamed_test": "teste sem nome"
   }
 }

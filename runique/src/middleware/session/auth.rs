@@ -77,7 +77,7 @@ pub(crate) async fn auth_middleware(mut req: Request<Body>, next: Next) -> Respo
                 logout(&session, db_store.as_deref()).await.trace_or(
                     crate::log::log_level!(session.store),
                     Level::WARN,
-                    "close the session of a deleted or inactive account, or an outdated one",
+                    runique_i18n::keys::session::log::CLOSE_SESSION_INACTIVE_ACCOUNT,
                 );
             }
         }

@@ -260,10 +260,13 @@ fn panic_message(payload: &(dyn Any + Send)) -> String {
 /// The running test's name, taken from the thread cargo's test harness starts
 /// for it: `runique_test::user::add_email` shows up as `user::add_email`.
 fn current_test_name() -> String {
-    let name = std::thread::current()
-        .name()
-        .unwrap_or("unnamed test")
-        .to_string();
+    let name = std::thread::current().name().map_or_else(
+        || {
+            crate::translation::t(runique_i18n::keys::runique_test::label::UNNAMED_TEST)
+                .into_owned()
+        },
+        str::to_string,
+    );
     name.strip_prefix("runique_test::")
         .map(str::to_string)
         .unwrap_or(name)

@@ -18,6 +18,10 @@
     "send_failed": "メールの送信エラー：{}"
   },
   "label": {
-    "no_content": "（本文なし）"
+    "no_content": "（本文なし）",
+    "preview_from": "  差出人:  {}",
+    "preview_to": "  宛先:    {}",
+    "preview_subject": "  件名:    {}",
+    "preview_reply_to": "  返信先: {}"
   }
 }

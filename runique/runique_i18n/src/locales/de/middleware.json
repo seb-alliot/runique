@@ -12,5 +12,9 @@
     "honeypot_field_name_insert_into_session": "Einfügen des Honeypot-Feldnamens in die Sitzung fehlgeschlagen",
     "open_redirect_blocked": "offene Weiterleitung blockiert",
     "rate_limited": "Anfragelimit erreicht"
+  },
+  "label": {
+    "no_host": "<kein Host>",
+    "invalid_host_header": "<ungültiger Host-Header>"
   }
 }

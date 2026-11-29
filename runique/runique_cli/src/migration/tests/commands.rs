@@ -430,11 +430,11 @@ fn an_extend_change_enters_the_plan_with_its_module_and_no_snapshot() {
 }
 
 /// `files` as a run writes them: tagged as waiting, each starting from the
-/// last migration of `settled` about the same thing.
-fn as_written(files: Plan, settled: &[String]) -> Plan {
+/// last migration of `starting_points` about the same thing.
+fn as_written(files: Plan, starting_points: &[String]) -> Plan {
     let mut stages = Stages::default();
     *stages.files_of(Stage::Tables) = files;
-    stages.in_order(settled)
+    stages.in_order(starting_points)
 }
 
 // ── The tag of a migration nothing applied yet ───────────────────────────────
@@ -722,7 +722,7 @@ fn a_run_that_cannot_read_lib_writes_no_file() {
 // the backup, one migration file placed. The next run takes all of it back
 // before it reads anything, then finds nothing to do.
 #[test]
-fn a_run_cut_short_is_taken_back_before_the_next_one() {
+fn an_interrupted_run_is_repaired_before_the_next_one() {
     let dir = TempDir::new();
     let entities = dir.join("entities");
     fs::create_dir(&entities).unwrap();
@@ -958,7 +958,7 @@ fn the_files_of_a_stage_keep_the_order_they_were_given_in() {
 }
 
 // A file starts from the last migration about the same thing, and one the
-// run puts before it counts like a settled one: an enum renamed then given a
+// run puts before it counts like a starting point: an enum renamed then given a
 // value has two migrations, the second starting from the first.
 #[test]
 fn a_file_starts_from_what_the_run_puts_before_it() {
@@ -972,12 +972,12 @@ fn a_file_starts_from_what_the_run_puts_before_it() {
         files.files.push((format!("{module}.rs"), String::new()));
         files.lib_modules.push(module.to_string());
     }
-    let settled = [
+    let starting_points = [
         "m20250101_000000_create_genre_enum".to_string(),
         "m20250101_000000_create_books_table".to_string(),
     ];
 
-    let plan = stages.in_order(&settled);
+    let plan = stages.in_order(&starting_points);
 
     assert_eq!(
         plan.lib_modules,
@@ -1366,7 +1366,7 @@ fn a_waiting_migration_of_a_model_that_left_is_removed() {
 // The change is taken back before it was applied: nothing is left to
 // migrate, and the waiting migration goes. `lib.rs` is as at the start.
 #[test]
-fn a_change_taken_back_removes_the_waiting_migration() {
+fn a_change_undone_removes_the_waiting_migration() {
     let dir = TempDir::new();
     let (entities, path) = project(&dir);
     fs::write(format!("{entities}/user.rs"), USERS).unwrap();
@@ -1589,10 +1589,10 @@ fn a_migration_says_what_it_starts_from() {
     assert_eq!(started_from("// see runique: from m1\n"), None);
 }
 
-// The line sits under the tag: `none` for a table nothing settled touches,
-// otherwise the last settled migration of that very table and kind.
+// The line sits under the tag: `none` for a table no starting point is about,
+// otherwise the last starting point of that very table and kind.
 #[test]
-fn a_planned_migration_starts_from_the_last_settled_one_of_its_table() {
+fn a_planned_migration_starts_from_the_last_starting_point_of_its_table() {
     let (menus, plats, users) = (
         schema("menus", &[]),
         schema("plats", &[]),
@@ -1602,7 +1602,7 @@ fn a_planned_migration_starts_from_the_last_settled_one_of_its_table() {
         table: crate::migration::TableChange::Altered,
         ..new_table(s)
     };
-    let settled: Vec<String> = [
+    let starting_points: Vec<String> = [
         "m20250101_000000_create_plats_table",
         "m20250102_000000_alter_plats_table",
         "m20250103_000000_create_other_table",
@@ -1627,7 +1627,7 @@ fn a_planned_migration_starts_from_the_last_settled_one_of_its_table() {
         "20260101_000000",
     );
 
-    let plan = as_written(plan, &settled);
+    let plan = as_written(plan, &starting_points);
 
     let from: Vec<Option<&str>> = plan.files.iter().map(|(_, c)| started_from(c)).collect();
     assert_eq!(
@@ -1930,7 +1930,7 @@ fn tables_are_dropped_from_the_one_that_references() {
 // The file that drops a table: `IF EXISTS` in `up`, the table created again
 // in `down`, the tag and the starting point on top like any migration.
 #[test]
-fn a_drop_migration_mirrors_the_creation() {
+fn a_drop_migration_is_the_creation_reversed() {
     let menus = schema("menus", &["categories"]);
     let mut plan = Plan::default();
     build_drop_plan(
@@ -3115,7 +3115,7 @@ fn a_renamed_key_names_its_target_as_it_is_at_that_moment() {
         renamed_change("z", None, &["a", "b"]),
     ];
 
-    settle_renamed_keys(&mut changes).unwrap();
+    resolve_renamed_keys(&mut changes).unwrap();
 
     assert_eq!(
         targets(&changes),
@@ -3133,7 +3133,7 @@ fn a_new_key_of_a_renamed_table_can_not_wait_for_its_target() {
         ..renamed_change(table, from, &[])
     };
     let refused =
-        |mut changes: Vec<Changes>| settle_renamed_keys(&mut changes).map_err(|e| e.to_string());
+        |mut changes: Vec<Changes>| resolve_renamed_keys(&mut changes).map_err(|e| e.to_string());
 
     // To a table this run creates.
     let error = refused(vec![
@@ -3343,7 +3343,7 @@ fn a_key_that_changed_name_is_refused() {
 // The key put back as it was: the command runs again, and the other change
 // of the model is migrated.
 #[test]
-fn the_former_key_put_back_lets_the_command_run() {
+fn the_former_key_added_again_lets_the_command_run() {
     let dir = TempDir::new();
     let (entities, path) = users_with_another_key(&dir, ("id => i32", "id => i64"));
     assert!(run(&entities, &path, false, DatabaseEngine::SQLite).is_err());
@@ -3763,7 +3763,7 @@ fn only_the_removed_block_loses_its_columns() {
 // goes, file and `lib.rs` entry, and the block and its snapshot are as they
 // were. The `lib.rs` the removal created stays, without the migration.
 #[test]
-fn a_block_put_back_before_applying_cancels_its_removal() {
+fn a_block_added_again_before_applying_cancels_its_removal() {
     let dir = TempDir::new();
     let (entities, path) = extended_project(&dir, &[("profile.rs", PROFILE)]);
     let settled = everything(&dir);
@@ -4650,7 +4650,7 @@ fn the_enum_of_an_extension_has_its_own_migrations() {
 // kept as it is, not written a second time; with the model changed again,
 // it is replaced by one that goes from what the database has to the model.
 #[test]
-fn a_waiting_migration_of_an_enum_is_replaced_not_piled_on() {
+fn a_waiting_migration_of_an_enum_is_replaced_not_added_on_top() {
     let dir = TempDir::new();
     let (entities, path) = books_applied(&dir, DatabaseEngine::PostgreSQL);
     fs::write(

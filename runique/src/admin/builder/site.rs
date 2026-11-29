@@ -139,9 +139,9 @@ impl AdminSite {
             }
         }
         if !self.accounts.keeps_account_rules() {
-            error.push(format!(
-                "accounts_users: model `{}` must be the `eihwaz_users` table, with the accounts' key and protections",
-                self.accounts.key()
+            error.push(crate::translation::tf(
+                runique_i18n::keys::build::error::ADMIN_ACCOUNTS_NOT_USERS_TABLE,
+                &[self.accounts.key()],
             ));
         }
         for (i, model) in self.models.iter().enumerate() {
@@ -149,19 +149,22 @@ impl AdminSite {
                 error.push(e)
             }
             if model.key() == self.accounts.key() {
-                error.push(format!(
-                    "model `{}` registered twice: the accounts admin is replaced with `accounts_users()`",
-                    model.key()
+                error.push(crate::translation::tf(
+                    runique_i18n::keys::build::error::ADMIN_MODEL_TWICE_ACCOUNTS,
+                    &[model.key()],
                 ));
             }
             if model.key() == self.groups.key() {
-                error.push(format!(
-                    "model `{}` registered twice: the framework serves the groups",
-                    model.key()
+                error.push(crate::translation::tf(
+                    runique_i18n::keys::build::error::ADMIN_MODEL_TWICE_GROUPS,
+                    &[model.key()],
                 ));
             }
             if self.models.iter().take(i).any(|m| m.key() == model.key()) {
-                error.push(format!("model `{}` registered twice", model.key()));
+                error.push(crate::translation::tf(
+                    runique_i18n::keys::build::error::ADMIN_MODEL_TWICE,
+                    &[model.key()],
+                ));
             }
         }
         error

@@ -82,7 +82,7 @@ MariaDB/MySQL rejette tout identifiant > 64 caractères ; Postgres tronque silen
 sur des noms de table/colonne un peu longs. Pas de troncature auto (imprévisible depuis
 `model!{}`) ni `panic!` (fuite du fichier/ligne interne au CLI) — validation en amont sur tout le
 plan, même pattern que M1 aurait dû suivre si porté : `check_identifier_lengths` factorisé avec
-`check_destructive` via `report_and_bail_if_any`. Détail : [[project_bugs_generateur]] Bug K.
+`check_destructive` via `refuse_if_any`. Détail : [[project_bugs_generateur]] Bug K.
 
 ### 🟠 M5 — `drop_index` avant `drop_table` cassait MariaDB si l'index servait une FK — ✅ CORRIGÉ (2026-09-24)
 [`generate/mod.rs::generate_create_file`](../../../runique/src/migration/generate/mod.rs)

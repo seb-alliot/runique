@@ -13,7 +13,8 @@
     "confirm_prompt": "[5/5] Подтвердите пароль",
     "confirm_create": "Подтвердить и создать",
     "change_algo": "Изменить алгоритм",
-    "modify_password": "Изменить пароль"
+    "modify_password": "Изменить пароль",
+    "algo_custom_with_path": "Свой ({})"
   },
   "error": {
     "invalid_path": "Неверный путь.",
@@ -32,7 +33,9 @@
     "provider_wait_failed": "Ошибка ожидания поставщика: {}",
     "provider_exit_code": "Поставщик вернул ошибку (код выхода {})",
     "provider_stdin_failed": "Ошибка записи в stdin: {}",
-    "provider_output_invalid": "Недопустимый вывод поставщика (UTF-8): {}"
+    "provider_output_invalid": "Недопустимый вывод поставщика (UTF-8): {}",
+    "hashing_failed": "Ошибка хеширования: {}",
+    "account_not_read_back": "учётная запись добавлена, но её не удалось прочитать снова"
   },
   "info": {
     "review_algo": "  Алгоритм  : {}",

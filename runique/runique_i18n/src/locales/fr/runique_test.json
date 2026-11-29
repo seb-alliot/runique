@@ -23,6 +23,7 @@
   },
   "label": {
     "expected": "attendu",
-    "in_memory": "en mémoire : chaque test part d'une base vide"
+    "in_memory": "en mémoire : chaque test part d'une base vide",
+    "unnamed_test": "test sans nom"
   }
 }

@@ -24,5 +24,8 @@
   "account_not_created_mailer_configuration_missing": "Konto nicht erstellt: die Mailer-Konfiguration fehlt oder ist unvollständig",
   "admin_rights_grid_write_failed": "Schreiben des Rechteschemas des Admins fehlgeschlagen",
   "group_rights_grid_write_failed": "Schreiben des Rechteschemas der Gruppe fehlgeschlagen",
-  "group_transfer_failed": "Gruppenübergabe fehlgeschlagen"
+  "group_transfer_failed": "Gruppenübergabe fehlgeschlagen",
+  "dashboard_counts": "Zählungen des Dashboards",
+  "template_key_remove": "Sitzungsschlüssel der Admin-Vorlage entfernen",
+  "template_key_insert": "Sitzungsschlüssel der Admin-Vorlage setzen"
 }

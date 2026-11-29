@@ -5,7 +5,12 @@
     "invalid_or_missing": "CSRF 令牌无效或缺失",
     "session_write": "会话写入错误",
     "required": "需要 CSRF 令牌",
-    "cross_site": "从其他网站提交的表单"
+    "cross_site": "从其他网站提交的表单",
+    "invalid_hex_token": "无效的十六进制令牌",
+    "invalid_base64": "无效的 base64",
+    "invalid_token_length": "令牌长度无效",
+    "escape_token_failed": "csrf_token：令牌转义失败",
+    "escape_field_failed": "csrf_field：令牌转义失败"
   },
   "log": {
     "refused": "CSRF 被拒绝",

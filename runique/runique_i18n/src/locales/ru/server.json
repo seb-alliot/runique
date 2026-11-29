@@ -32,6 +32,8 @@
   "error": {
     "acme_not_compiled": "ACME_ENABLED=true, но функция `acme` не скомпилирована.",
     "acme_authorization_status": "неожиданный статус авторизации: {}",
-    "acme_order_not_ready": "заказ ACME не готов: {}"
+    "acme_order_not_ready": "заказ ACME не готов: {}",
+    "acme_no_http_challenge": "Для этого домена нет доступного вызова HTTP-01",
+    "secret_key_default": "[runique] ВНИМАНИЕ: SECRET_KEY не задан — используется ключ по умолчанию. Токены CSRF небезопасны. Задайте SECRET_KEY в файле .env."
   }
 }

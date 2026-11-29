@@ -14,7 +14,12 @@
     "unsupported_url_scheme": "Nicht unterstütztes Datenbank-URL-Schema",
     "list_postgres_only": "ListField::fetch_with funktioniert nur mit Postgres: Zeilen lesen, dann load_<Feld>() aufrufen",
     "list_value_not_in_enum": "der Listenwert `{}` passt nicht zu seinem Enum",
-    "search_one_multiple": "search!.one(): mehrere Zeilen zurückgegeben"
+    "search_one_multiple": "search!.one(): mehrere Zeilen zurückgegeben",
+    "unsupported_engine": " Nicht unterstützter DB_ENGINE: {}\n\nUnterstützte Engines: postgres, mysql, sqlite\nOder setzen Sie DATABASE_URL direkt.",
+    "db_user_missing": " DB_USER für {} nicht gesetzt\n\nErforderliche Variablen:\n  - DB_USER\n  - DB_PASSWORD\n  - DB_HOST (optional, Standard: localhost)\n  - DB_PORT (optional, Standard: {})\n  - DB_NAME",
+    "db_password_missing": " DB_PASSWORD für {} nicht gesetzt",
+    "db_name_missing": " DB_NAME für {} nicht gesetzt",
+    "record_not_found": "Datensatz nicht gefunden"
   },
   "info": {
     "url_incomplete_reminder": "Verbindung über die DB_*-Schlüssel hergestellt. DATABASE_URL ist weiterhin unvollständig ({}): Korrigieren oder entfernen Sie sie."

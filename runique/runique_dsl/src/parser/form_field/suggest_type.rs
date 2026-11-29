@@ -1,4 +1,6 @@
 //! "Did you mean?" suggestion for an unrecognized field type name.
+use crate::message::say;
+use runique_i18n::keys::dsl::hint;
 
 pub(super) fn suggest_form_field_type(input: &str) -> String {
     let known = [
@@ -57,7 +59,7 @@ pub(super) fn suggest_form_field_type(input: &str) -> String {
     // On a tie, the one whose length is closest to what was typed.
     let closeness = |k: &str| (common(k), std::cmp::Reverse(k.len().abs_diff(input.len())));
     match known.iter().copied().max_by_key(|k| closeness(k)) {
-        Some(best) if common(best) >= 2 => format!(" — did you mean `{best}`?"),
+        Some(best) if common(best) >= 2 => say(hint::DID_YOU_MEAN, &[&best]),
         _ => String::new(),
     }
 }

@@ -20,7 +20,29 @@
     "renamed_twice": "2 つのテーブルが `{}` から名前変更されたと宣言しています：`{}` と `{}`。1 つのテーブルは 1 つにしかなれません：どちらかの `renamed_from` を削除してください。",
     "primary_key_changed": "これらのテーブルの主キーが変更されましたが、Runique はまだ主キーを移行できません：\n{}\nモデルに元のキーを戻してください。すべてのテーブルで型が変わった場合は、プロジェクトの Cargo.toml でキーの feature（`big-pk`、`pk-uuid`）が追加または削除されています：元に戻してください。\n`--force` でもこの拒否は解除されません。何も書き込まれていません。",
     "enum_declared_twice": "これらの enum は複数のモデルで宣言されています：\n{}\nenum の名前はデータベース内で 1 つの型です：宣言できるのは 1 回だけです。どちらかの名前を変更してください（例：`StatutCommande`、`StatutFacture`）。\n`--force` でもこの拒否は解除されません。何も書き込まれていません。",
-    "folder_named_rs": "`{}` はフォルダですが、名前が `.rs` で終わっています：Runique はこのフォルダ内のすべての `.rs` をファイルとして読み込みます。フォルダの名前を変更するか、別の場所に移動してください。何も書き込まれていません。"
+    "folder_named_rs": "`{}` はフォルダですが、名前が `.rs` で終わっています：Runique はこのフォルダ内のすべての `.rs` をファイルとして読み込みます。フォルダの名前を変更するか、別の場所に移動してください。何も書き込まれていません。",
+    "cannot_read_file": "ファイルを読み込めません: {}",
+    "cannot_read_directory": "フォルダーを読み込めません: {}",
+    "cannot_parse": "解析できません: {}",
+    "parse_error": "解析エラー: {}",
+    "cannot_extract_enum_type": "enum の型を取り出せません",
+    "cannot_extract_table_name": "テーブル名を取り出せません",
+    "invalid_model": "無効な `model!`: {}",
+    "invalid_extend": "無効な `extend!`: {}",
+    "models_in_one_file": "{} 個の `model!` 宣言が1つのファイルにあります — 1ファイルに1モデルです",
+    "belongs_to_unknown": "{}: `belongs_to: {} via {}` — モデル `{}` ({}/{}.rs) も、その名前のフレームワークのテーブルもありません",
+    "destructive_drop_table": "  {}: DROP TABLE (データが失われます)",
+    "destructive_drop_column": "  {}.{}: DROP COLUMN (データが失われます)",
+    "destructive_change_type": "  {}.{}: 型 {} -> {}",
+    "destructive_leave_enum": "  {}.{}: enum -> {} (手動のマイグレーションが必要です)",
+    "destructive_enter_enum": "  {}.{}: {} -> enum (手動のマイグレーションが必要です)",
+    "destructive_make_required": "  {}.{}: nullable -> not_null (デフォルト値か既存行の埋め込みが必要です)",
+    "destructive_narrow_length": "  {}.{}: 長さ {} -> {} (長い値は切り詰められるか拒否されます)",
+    "destructive_narrow_decimal": "  {}.{}: decimal {} -> {} (桁の多い値は丸められるか拒否されます)",
+    "destructive_drop_key": "  {}.{}: DROP FOREIGN KEY -> {} (孤立した行が残る可能性があります)",
+    "destructive_add_cascade_key": "  {}.{}: ADD FOREIGN KEY -> {} ON DELETE CASCADE (既存の行が削除される可能性があります)",
+    "key_name_too_long": "  {} ({} 文字、最大 {}) — テーブル名、'{}'、または参照先テーブル名を短くしてください",
+    "index_name_too_long": "  {} ({} 文字、最大 {}) — このインデックスのテーブル名か列名を短くしてください"
   },
   "info": {
     "files_ready": "{}個のファイルが移行の準備ができています。",
@@ -32,5 +54,8 @@
   },
   "hint": {
     "apply": "保留中のマイグレーションを適用するには：runique migration up"
+  },
+  "label": {
+    "default_length": "デフォルト"
   }
 }

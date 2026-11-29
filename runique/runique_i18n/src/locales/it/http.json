@@ -17,7 +17,10 @@
     "429": "Troppe richieste. Attendi un momento prima di riprovare.",
     "503": "Servizio temporaneamente non disponibile per sovraccarico. Riprova tra poco.",
     "critical_text": "Il sistema di gestione degli errori ha riscontrato un errore.",
-    "critical_contact": "Questa situazione non dovrebbe mai verificarsi. Contatta l'amministratore di sistema."
+    "critical_contact": "Questa situazione non dovrebbe mai verificarsi. Contatta l'amministratore di sistema.",
+    "engine_missing": "engine mancante",
+    "csrf_missing": "csrf mancante",
+    "session_missing": "sessione mancante"
   },
   "log": {
     "csrf_js_tag_not_rendered": "tag csrf.js non renderizzato",

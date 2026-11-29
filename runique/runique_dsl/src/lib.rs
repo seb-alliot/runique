@@ -4,6 +4,7 @@
 pub mod ast;
 pub mod column_type;
 pub mod extend;
+pub mod message;
 mod parser;
 pub mod transform_name;
 pub mod types;

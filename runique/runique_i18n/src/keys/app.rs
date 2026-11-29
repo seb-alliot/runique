@@ -1,6 +1,7 @@
 //! Keys of `app`.
 pub mod error {
     pub const APP_ERROR: &str = "app.error.AppError";
+    pub const ACCESS_DENIED: &str = "app.error.access_denied";
     pub const BUILD: &str = "app.error.build";
     pub const CUSTOM: &str = "app.error.custom";
     pub const DATABASE: &str = "app.error.database";
@@ -11,6 +12,9 @@ pub mod error {
     pub const IO: &str = "app.error.io";
     pub const NOT_FOUND: &str = "app.error.not_found";
     pub const PATH_NOT_FOUND: &str = "app.error.path_not_found";
+    pub const ROUTE_MISSING_PARAMETER: &str = "app.error.route_missing_parameter";
+    pub const ROUTE_NOT_FOUND: &str = "app.error.route_not_found";
+    pub const ROUTE_UNKNOWN_PARAMETER: &str = "app.error.route_unknown_parameter";
     pub const SOURCE: &str = "app.error.source";
     pub const TEMPLATE: &str = "app.error.template";
     pub const VALIDATION: &str = "app.error.validation";

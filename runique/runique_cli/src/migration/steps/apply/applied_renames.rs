@@ -36,14 +36,18 @@ pub(crate) fn cleared_files(
 ) -> Result<Vec<(PathBuf, String)>> {
     let mut files = Vec::new();
     for path in rust_files(Path::new(entities_path))? {
-        let source = fs::read_to_string(&path)
-            .with_context(|| format!("Cannot read file: {}", path.display()))?;
+        let source = fs::read_to_string(&path).with_context(|| {
+            tf(
+                runique_i18n::keys::makemigrations::error::CANNOT_READ_FILE,
+                &[path.display()],
+            )
+        })?;
         let ranges = applied_ranges(&source, targets);
         if ranges.is_empty() {
             continue;
         }
         let cleared = cut(&source, &ranges);
-        if same_but(&source, &cleared, &ranges) {
+        if same_except(&source, &cleared, &ranges) {
             files.push((path, cleared));
         } else {
             println!(
@@ -173,7 +177,7 @@ fn cut(source: &str, ranges: &[Range<usize>]) -> String {
 
 /// Whether `cleared` is `source` less the tokens of `ranges` and nothing
 /// else: the last check before a developer's file is rewritten.
-fn same_but(source: &str, cleared: &str, ranges: &[Range<usize>]) -> bool {
+fn same_except(source: &str, cleared: &str, ranges: &[Range<usize>]) -> bool {
     let (Ok(before), Ok(after)) = (
         source.parse::<TokenStream>(),
         cleared.parse::<TokenStream>(),
@@ -181,8 +185,8 @@ fn same_but(source: &str, cleared: &str, ranges: &[Range<usize>]) -> bool {
         return false;
     };
     let (mut was, mut is) = (Vec::new(), Vec::new());
-    leaves(before, &mut was);
-    leaves(after, &mut is);
+    flat_tokens(before, &mut was);
+    flat_tokens(after, &mut is);
     let expected = was.iter().filter(|(_, at)| {
         !ranges
             .iter()
@@ -194,7 +198,7 @@ fn same_but(source: &str, cleared: &str, ranges: &[Range<usize>]) -> bool {
 }
 
 /// Every token of `tokens`, groups opened up, with where it is.
-fn leaves(tokens: TokenStream, out: &mut Vec<(String, Range<usize>)>) {
+fn flat_tokens(tokens: TokenStream, out: &mut Vec<(String, Range<usize>)>) {
     for tree in tokens {
         match tree {
             TokenTree::Group(group) => {
@@ -205,7 +209,7 @@ fn leaves(tokens: TokenStream, out: &mut Vec<(String, Range<usize>)>) {
                     Delimiter::None => ("", ""),
                 };
                 out.push((open.to_string(), group.span_open().byte_range()));
-                leaves(group.stream(), out);
+                flat_tokens(group.stream(), out);
                 out.push((close.to_string(), group.span_close().byte_range()));
             }
             other => {
@@ -233,7 +237,7 @@ mod tests {
             return None;
         }
         let out = cut(source, &ranges);
-        assert!(same_but(source, &out, &ranges), "{out}");
+        assert!(same_except(source, &out, &ranges), "{out}");
         Some(out)
     }
 
@@ -302,7 +306,7 @@ mod tests {
         assert!(ranges[1].start < ranges[0].end, "{ranges:?}");
         let out = cut(source, &ranges);
         assert_eq!(out, "[required, ]");
-        assert!(same_but(source, &out, &ranges));
+        assert!(same_except(source, &out, &ranges));
     }
 
     /// The places `collect` finds in `tokens`, as the text they cover.
@@ -494,22 +498,26 @@ model! { Shop, table: "shops", pk: id => i32, { renamed_from: text [label: "rena
         let ranges = applied_ranges(source, &model("bakery"));
         let good = cut(source, &ranges);
 
-        assert!(same_but(source, &good, &ranges));
-        assert!(same_but(
+        assert!(same_except(source, &good, &ranges));
+        assert!(same_except(
             source,
             &good.replace("{ title", "{   title"),
             &ranges
         ));
-        assert!(!same_but(source, source, &ranges));
-        assert!(!same_but(source, &good.replace("title", "titre"), &ranges));
-        assert!(!same_but(
+        assert!(!same_except(source, source, &ranges));
+        assert!(!same_except(
+            source,
+            &good.replace("title", "titre"),
+            &ranges
+        ));
+        assert!(!same_except(
             source,
             &good.replace("pk: id => i32, ", ""),
             &ranges
         ));
-        assert!(!same_but(source, &format!("{good} x"), &ranges));
-        assert!(!same_but(source, "model! { Shop", &ranges));
-        assert!(!same_but(source, &good, &[]));
+        assert!(!same_except(source, &format!("{good} x"), &ranges));
+        assert!(!same_except(source, "model! { Shop", &ranges));
+        assert!(!same_except(source, &good, &[]));
     }
 
     // From the folder: the files concerned, in order, and only `.rs` ones.

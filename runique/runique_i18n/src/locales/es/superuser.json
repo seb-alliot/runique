@@ -13,7 +13,8 @@
     "confirm_prompt": "[5/5] Confirmar contraseña",
     "confirm_create": "Confirmar y crear",
     "change_algo": "Cambiar algoritmo",
-    "modify_password": "Modificar contraseña"
+    "modify_password": "Modificar contraseña",
+    "algo_custom_with_path": "Personalizado ({})"
   },
   "error": {
     "invalid_path": "Ruta inválida.",
@@ -32,7 +33,9 @@
     "provider_wait_failed": "Error al esperar al proveedor: {}",
     "provider_exit_code": "El proveedor devolvió un error (código de salida {})",
     "provider_stdin_failed": "Error al escribir en stdin: {}",
-    "provider_output_invalid": "Salida del proveedor no válida (UTF-8): {}"
+    "provider_output_invalid": "Salida del proveedor no válida (UTF-8): {}",
+    "hashing_failed": "Error de hash: {}",
+    "account_not_read_back": "la cuenta se insertó pero no se pudo volver a leer"
   },
   "info": {
     "review_algo": "  Algoritmo  : {}",

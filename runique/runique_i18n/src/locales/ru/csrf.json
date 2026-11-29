@@ -5,7 +5,12 @@
     "invalid_or_missing": "Неверный или отсутствующий CSRF токен",
     "session_write": "Ошибка записи сессии",
     "required": "Требуется CSRF-токен",
-    "cross_site": "Форма отправлена с другого сайта"
+    "cross_site": "Форма отправлена с другого сайта",
+    "invalid_hex_token": "Недопустимый шестнадцатеричный токен",
+    "invalid_base64": "Недопустимый base64",
+    "invalid_token_length": "Недопустимая длина токена",
+    "escape_token_failed": "csrf_token: не удалось экранировать токен",
+    "escape_field_failed": "csrf_field: не удалось экранировать токен"
   },
   "log": {
     "refused": "CSRF отклонён",

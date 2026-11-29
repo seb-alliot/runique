@@ -104,7 +104,17 @@
     "publish_failed": "publicação: {}",
     "remove_staged_failed": "remoção do arquivo em espera '{}': {}",
     "fields_refused": "salvar: campos recusados",
-    "max_size_unsupported": "este campo não aceita max_size"
+    "max_size_unsupported": "este campo não aceita max_size",
+    "model_form_unknown_field": "ModelForm '{}' : o campo '{}' não existe no esquema",
+    "model_form_password_replaced": "ModelForm '{}': o campo '{}' está declarado `password`; `customize` o substituiu por um campo `{}`, que não o faria hash nem o esconderia",
+    "model_form_integer_replaced": "ModelForm '{}': o campo '{}' está declarado `{}`; `customize` o substituiu por um campo `{}`, mas ele deve continuar um campo inteiro",
+    "model_form_loosened": "ModelForm '{}': campo '{}' — `customize` afrouxou `{}`: o modelo declara {}, o formulário permite {}",
+    "field_not_in_form": "Campo '{}' não encontrado no formulário",
+    "form_without_html": "Não foi possível renderizar o formulário: nenhum campo 'html' encontrado",
+    "validation_errors": "Erros de validação: {}",
+    "global_errors": "Erros globais: {}",
+    "read_upload_failed": "leitura do envio '{}': {}",
+    "staging_lock_symlink": "o bloqueio da pasta temporária é um link simbólico"
   },
   "hint": {
     "slug": "Formato: letras-números-hífens",
@@ -152,6 +162,16 @@
     "cleaned_conversion_failed": "falha ao converter o valor limpo",
     "form_write_failed": "falha ao gravar o formulário",
     "validate": "validação",
-    "validate_fields_result": "resultado de validate_fields"
+    "validate_fields_result": "resultado de validate_fields",
+    "boolean_not_box_value": "booleano recusado: não é o valor que a caixa envia",
+    "boolean_unchecked_required": "caixa obrigatória não marcada",
+    "honeypot_render": "renderização do honeypot",
+    "js_not_js": "O arquivo não tem a extensão .js",
+    "js_absolute": "Caminhos absolutos não são permitidos",
+    "js_traversal": "A subida de pasta (../) não é permitida"
+  },
+  "label": {
+    "no_limit": "sem limite",
+    "digits_before_point": "{} dígitos antes da vírgula"
   }
 }

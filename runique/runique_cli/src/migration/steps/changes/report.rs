@@ -9,7 +9,7 @@ use runique_i18n::t;
 /// `bail_key` — the shared "list every violation, then stop" shape behind both
 /// `check_destructive` (forceable) and `check_identifier_lengths` (never forceable, always
 /// passes `force: false`). An empty `messages` or `force: true` is a silent no-op.
-pub(crate) fn report_and_bail_if_any(
+pub(crate) fn refuse_if_any(
     messages: &[String],
     header_key: &str,
     bail_key: &str,
@@ -29,7 +29,7 @@ pub(crate) fn report_and_bail_if_any(
 pub(crate) fn check_destructive(all_changes: &[Changes], force: bool) -> Result<()> {
     // One guard for the whole run: the tables to drop first, then the rest.
     let blocking = collect_destructive_messages(all_changes);
-    report_and_bail_if_any(
+    refuse_if_any(
         &blocking,
         runique_i18n::keys::makemigrations::error::DESTRUCTIVE_DETECTED,
         runique_i18n::keys::makemigrations::error::DESTRUCTIVE_REQUIRE_FORCE,
@@ -72,7 +72,7 @@ pub(crate) fn warn_unmigrated_type_changes(changes: &[Changes]) {
 
 pub(crate) fn check_identifier_lengths(all_changes: &[Changes]) -> Result<()> {
     let long_ids = collect_long_identifier_messages(all_changes);
-    report_and_bail_if_any(
+    refuse_if_any(
         &long_ids,
         runique_i18n::keys::makemigrations::error::LONG_IDENTIFIER_DETECTED,
         runique_i18n::keys::makemigrations::error::LONG_IDENTIFIER_RENAME_REQUIRED,

@@ -13,7 +13,11 @@
     "custom": "自定义错误：{}",
     "invalid_query": "查询参数无效：{}",
     "path_not_found": "请求路径 '{}' 不存在",
-    "internal_occurred": "发生内部错误"
+    "internal_occurred": "发生内部错误",
+    "access_denied": "拒绝访问",
+    "route_not_found": "未找到路由 '{}'。\n\n请检查您的路由中是否存在该路由！",
+    "route_missing_parameter": "路由 '{}'：缺少参数 '{}'",
+    "route_unknown_parameter": "路由 '{}'：未知参数 '{}'"
   },
   "label": {
     "bad_request": "错误的请求",

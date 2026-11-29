@@ -13,7 +13,11 @@
     "custom": "Error personalizado: {}",
     "invalid_query": "Parámetros de consulta no válidos: {}",
     "path_not_found": "La ruta solicitada '{}' no fue encontrada",
-    "internal_occurred": "Ocurrió un error interno"
+    "internal_occurred": "Ocurrió un error interno",
+    "access_denied": "Acceso denegado",
+    "route_not_found": "Ruta '{}' no encontrada.\n\n¡Compruebe que la ruta existe en sus rutas!",
+    "route_missing_parameter": "Ruta '{}': falta el parámetro '{}'",
+    "route_unknown_parameter": "Ruta '{}': parámetro desconocido '{}'"
   },
   "label": {
     "bad_request": "Solicitud incorrecta",

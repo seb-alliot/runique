@@ -104,7 +104,17 @@
     "publish_failed": "发布：{}",
     "remove_staged_failed": "删除待处理的上传 '{}'：{}",
     "fields_refused": "保存：字段被拒绝",
-    "max_size_unsupported": "该字段不接受 max_size"
+    "max_size_unsupported": "该字段不接受 max_size",
+    "model_form_unknown_field": "ModelForm '{}'：模式中不存在字段 '{}'",
+    "model_form_password_replaced": "ModelForm '{}'：字段 '{}' 声明为 `password`；`customize` 把它替换成了 `{}` 字段，既不会哈希也不会隐藏它",
+    "model_form_integer_replaced": "ModelForm '{}'：字段 '{}' 声明为 `{}`；`customize` 把它替换成了 `{}` 字段，但它必须保持为整数字段",
+    "model_form_loosened": "ModelForm '{}'：字段 '{}' — `customize` 放宽了 `{}`：模型声明为 {}，表单允许 {}",
+    "field_not_in_form": "表单中未找到字段 '{}'",
+    "form_without_html": "无法渲染表单：未找到 'html' 字段",
+    "validation_errors": "验证错误：{}",
+    "global_errors": "全局错误：{}",
+    "read_upload_failed": "读取上传 '{}'：{}",
+    "staging_lock_symlink": "暂存目录的锁是符号链接"
   },
   "hint": {
     "slug": "格式示例：字母-数字-连字符",
@@ -152,6 +162,16 @@
     "cleaned_conversion_failed": "转换清理后的值失败",
     "form_write_failed": "表单写入失败",
     "validate": "验证",
-    "validate_fields_result": "validate_fields 的结果"
+    "validate_fields_result": "validate_fields 的结果",
+    "boolean_not_box_value": "布尔值被拒绝：不是复选框发送的值",
+    "boolean_unchecked_required": "必选复选框未勾选",
+    "honeypot_render": "渲染蜜罐字段",
+    "js_not_js": "文件没有 .js 扩展名",
+    "js_absolute": "不允许使用绝对路径",
+    "js_traversal": "不允许路径回溯（../）"
+  },
+  "label": {
+    "no_limit": "无限制",
+    "digits_before_point": "小数点前 {} 位"
   }
 }

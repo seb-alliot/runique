@@ -32,6 +32,8 @@
   "error": {
     "acme_not_compiled": "ACME_ENABLED=true, aber das Feature `acme` ist nicht einkompiliert.",
     "acme_authorization_status": "unerwarteter Autorisierungsstatus: {}",
-    "acme_order_not_ready": "ACME-Bestellung nicht bereit: {}"
+    "acme_order_not_ready": "ACME-Bestellung nicht bereit: {}",
+    "acme_no_http_challenge": "Keine HTTP-01-Challenge für diese Domain verfügbar",
+    "secret_key_default": "[runique] WARNUNG: SECRET_KEY ist nicht definiert — Standardschlüssel wird verwendet. CSRF-Token sind nicht sicher. Definieren Sie SECRET_KEY in Ihrer .env-Datei."
   }
 }

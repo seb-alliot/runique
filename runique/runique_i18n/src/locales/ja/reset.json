@@ -17,7 +17,12 @@
     "password_min_length": "パスワードは{}文字以上である必要があります。",
     "password_weak": "パスワードには大文字、小文字、数字、特殊文字(!@#$%...)をそれぞれ1つ以上含める必要があります。",
     "password_mismatch": "パスワードが一致しません。",
-    "unavailable": "メールによるリセットは現在利用できません。"
+    "unavailable": "メールによるリセットは現在利用できません。",
+    "link_account_blocked": "アカウントがブロックされています",
+    "link_no_mailer": "メーラーが設定されていません",
+    "link_token_failed": "トークンの生成に失敗しました: {}",
+    "link_render_failed": "メールのレンダリングに失敗しました: {}",
+    "link_send_failed": "メールの送信に失敗しました: {}"
   },
   "info": {
     "check_inbox": "このアドレスがアカウントに関連付けられている場合、手順を記載したメールが届きます。"
@@ -34,6 +39,8 @@
     "reset_token_consumption_could_not_begin": "トークンの使用を開始できませんでした",
     "reset_token_consumption_rollback_failed": "トークン使用の取り消しに失敗しました",
     "reset_token_consumption_failed": "トークンの使用に失敗しました",
-    "reset_token_consumption_commit_failed": "トークン使用の確定に失敗しました"
+    "reset_token_consumption_commit_failed": "トークン使用の確定に失敗しました",
+    "blocked_email_send": "ブロックされたアカウントのメール送信",
+    "clear_session_after_reset": "リセット後にこのブラウザーのセッションを消去"
   }
 }

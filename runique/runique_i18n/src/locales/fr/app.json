@@ -13,7 +13,11 @@
     "custom": "Erreur custom: {}",
     "invalid_query": "Paramètres d'URL invalides : {}",
     "path_not_found": "Le chemin demandé '{}' n'a pas été trouvé",
-    "internal_occurred": "Une erreur interne est survenue"
+    "internal_occurred": "Une erreur interne est survenue",
+    "access_denied": "Accès refusé",
+    "route_not_found": "Route '{}' introuvable.\n\nVérifiez que la route existe dans vos routes !",
+    "route_missing_parameter": "Route '{}' : paramètre '{}' manquant",
+    "route_unknown_parameter": "Route '{}' : paramètre '{}' inconnu"
   },
   "label": {
     "bad_request": "Requête invalide",

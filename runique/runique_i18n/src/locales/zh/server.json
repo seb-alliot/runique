@@ -32,6 +32,8 @@
   "error": {
     "acme_not_compiled": "ACME_ENABLED=true，但未编译 `acme` 功能。",
     "acme_authorization_status": "意外的授权状态：{}",
-    "acme_order_not_ready": "ACME 订单未就绪：{}"
+    "acme_order_not_ready": "ACME 订单未就绪：{}",
+    "acme_no_http_challenge": "此域名没有可用的 HTTP-01 质询",
+    "secret_key_default": "[runique] 警告：未定义 SECRET_KEY — 正在使用默认密钥。CSRF 令牌不安全。请在 .env 文件中定义 SECRET_KEY。"
   }
 }

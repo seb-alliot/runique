@@ -20,7 +20,29 @@
     "renamed_twice": "Dos tablas dicen haber sido renombradas desde `{}`: `{}` y `{}`. Una tabla solo puede convertirse en una: retire uno de los dos `renamed_from`.",
     "primary_key_changed": "La clave primaria de estas tablas ha cambiado, y Runique aún no sabe migrar una clave primaria:\n{}\nVuelva a poner la clave original en el modelo. Si el tipo ha cambiado en todas las tablas, es la feature de clave del proyecto (`big-pk`, `pk-uuid`) la que se ha añadido o retirado en su Cargo.toml: déjela como estaba.\n`--force` no levanta este rechazo. No se ha escrito nada.",
     "enum_declared_twice": "Estos enums están declarados por varios modelos:\n{}\nUn nombre de enum es un solo tipo en la base de datos: solo puede declararse una vez. Renombre uno de ellos (por ejemplo `StatutCommande`, `StatutFacture`).\n`--force` no levanta este rechazo. No se ha escrito nada.",
-    "folder_named_rs": "`{}` es una carpeta, pero su nombre termina en `.rs`: Runique lee cada `.rs` de esta carpeta como un archivo. Renombre la carpeta o muévala a otro lugar. No se ha escrito nada."
+    "folder_named_rs": "`{}` es una carpeta, pero su nombre termina en `.rs`: Runique lee cada `.rs` de esta carpeta como un archivo. Renombre la carpeta o muévala a otro lugar. No se ha escrito nada.",
+    "cannot_read_file": "No se puede leer el archivo: {}",
+    "cannot_read_directory": "No se puede leer la carpeta: {}",
+    "cannot_parse": "No se puede analizar: {}",
+    "parse_error": "Error de análisis: {}",
+    "cannot_extract_enum_type": "No se puede extraer el tipo del enum",
+    "cannot_extract_table_name": "No se puede extraer el nombre de la tabla",
+    "invalid_model": "`model!` no válido en {}",
+    "invalid_extend": "`extend!` no válido en {}",
+    "models_in_one_file": "{} declaraciones `model!` en un mismo archivo — un modelo por archivo",
+    "belongs_to_unknown": "{}: `belongs_to: {} via {}` — ningún modelo `{}` ({}/{}.rs) ni tabla del framework con ese nombre",
+    "destructive_drop_table": "  {}: DROP TABLE (pérdida de datos)",
+    "destructive_drop_column": "  {}.{}: DROP COLUMN (pérdida de datos)",
+    "destructive_change_type": "  {}.{}: tipo {} -> {}",
+    "destructive_leave_enum": "  {}.{}: enum -> {} (migración manual necesaria)",
+    "destructive_enter_enum": "  {}.{}: {} -> enum (migración manual necesaria)",
+    "destructive_make_required": "  {}.{}: nullable -> not_null (requiere un valor por defecto o un relleno)",
+    "destructive_narrow_length": "  {}.{}: longitud {} -> {} (los valores más largos se cortarían o rechazarían)",
+    "destructive_narrow_decimal": "  {}.{}: decimal {} -> {} (los valores con más dígitos se redondearían o rechazarían)",
+    "destructive_drop_key": "  {}.{}: DROP FOREIGN KEY -> {} (posibles filas huérfanas)",
+    "destructive_add_cascade_key": "  {}.{}: ADD FOREIGN KEY -> {} ON DELETE CASCADE (pueden borrarse filas existentes)",
+    "key_name_too_long": "  {} ({} caracteres, máx. {}) — acorte el nombre de la tabla, '{}' o el nombre de la tabla destino",
+    "index_name_too_long": "  {} ({} caracteres, máx. {}) — acorte los nombres de tabla o de columnas de este índice"
   },
   "info": {
     "files_ready": "{} archivo(s) listo(s) para migrar.",
@@ -32,5 +54,8 @@
   },
   "hint": {
     "apply": "Aplique las migraciones pendientes con: runique migration up"
+  },
+  "label": {
+    "default_length": "por defecto"
   }
 }

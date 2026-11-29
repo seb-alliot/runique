@@ -36,8 +36,12 @@ impl Filter<&str, TeraResult<Value>> for CsrfFieldFilter {
         // unescaped, so the safety of this tag must not rest on a guarantee made
         // in another module.
         let mut escaped = Vec::new();
-        escape_html(token, &mut escaped)
-            .map_err(|e| Error::chain("csrf_field: failed to escape the token", e))?;
+        escape_html(token, &mut escaped).map_err(|e| {
+            Error::chain(
+                crate::translation::t(runique_i18n::keys::csrf::error::ESCAPE_FIELD_FAILED),
+                e,
+            )
+        })?;
         let token = String::from_utf8(escaped)?;
 
         Ok(Value::safe_string(&format!(

@@ -10,8 +10,12 @@ use std::{
 /// (`archive.rs/`) is refused: skipped in silence, it would hide a mistake
 /// the developer can fix in a second.
 pub(crate) fn rust_files(dir: &Path) -> Result<Vec<PathBuf>> {
-    let entries =
-        fs::read_dir(dir).with_context(|| format!("Cannot read directory: {}", dir.display()))?;
+    let entries = fs::read_dir(dir).with_context(|| {
+        tf(
+            runique_i18n::keys::makemigrations::error::CANNOT_READ_DIRECTORY,
+            &[dir.display()],
+        )
+    })?;
     let mut files: Vec<PathBuf> = Vec::new();
     for entry in entries {
         let path = entry?.path();

@@ -278,9 +278,9 @@ impl AdminStaging {
             if self.site.model(&route.model_key).is_none() {
                 report.add(CheckError::new(
                     "AdminPanel",
-                    format!(
-                        "admin route `{}` references unregistered model `{}`",
-                        route.path, route.model_key
+                    crate::translation::tf(
+                        runique_i18n::keys::build::error::ADMIN_ROUTE_UNKNOWN_MODEL,
+                        &[route.path.to_string(), route.model_key.to_string()],
                     ),
                 ));
             }
@@ -299,14 +299,13 @@ impl AdminStaging {
             {
                 report.add(CheckError::new(
                     "AdminPanel",
-                    format!(
-                        "admin route `{}` must be an absolute path{}",
-                        route.path,
+                    crate::translation::tf(
                         if route.overrides == AdminView::Detail {
-                            " with exactly one `{id}` segment, and no other parameter, to override Detail"
+                            runique_i18n::keys::build::error::ADMIN_ROUTE_DETAIL_NOT_ABSOLUTE
                         } else {
-                            ""
-                        }
+                            runique_i18n::keys::build::error::ADMIN_ROUTE_NOT_ABSOLUTE
+                        },
+                        &[&route.path],
                     ),
                 ));
             }
@@ -317,9 +316,9 @@ impl AdminStaging {
             {
                 report.add(CheckError::new(
                     "AdminPanel",
-                    format!(
-                        "admin route `{}` overlaps a public route in `urlpatterns!`",
-                        route.path
+                    crate::translation::tf(
+                        runique_i18n::keys::build::error::ADMIN_ROUTE_OVERLAPS_PUBLIC,
+                        &[&route.path],
                     ),
                 ));
             }
@@ -327,9 +326,9 @@ impl AdminStaging {
             if route.path == admin_prefix || route.path.starts_with(&format!("{admin_prefix}/")) {
                 report.add(CheckError::new(
                     "AdminPanel",
-                    format!(
-                        "admin route `{}` overlaps the admin URL namespace; declarative admin routes keep their own application path",
-                        route.path
+                    crate::translation::tf(
+                        runique_i18n::keys::build::error::ADMIN_ROUTE_OVERLAPS_ADMIN,
+                        &[&route.path],
                     ),
                 ));
             }
@@ -341,7 +340,10 @@ impl AdminStaging {
             {
                 report.add(CheckError::new(
                     "AdminPanel",
-                    format!("admin route `{}` is declared more than once", route.path),
+                    crate::translation::tf(
+                        runique_i18n::keys::build::error::ADMIN_ROUTE_TWICE,
+                        &[&route.path],
+                    ),
                 ));
             }
             // `Standalone` replaces nothing: any number of them per model.
@@ -352,9 +354,12 @@ impl AdminStaging {
             {
                 report.add(CheckError::new(
                     "AdminPanel",
-                    format!(
-                        "admin view {:?} for model `{}` is overridden more than once",
-                        route.overrides, route.model_key
+                    crate::translation::tf(
+                        runique_i18n::keys::build::error::ADMIN_VIEW_OVERRIDDEN_TWICE,
+                        &[
+                            format!("{:?}", route.overrides),
+                            route.model_key.to_string(),
+                        ],
                     ),
                 ));
             }
@@ -367,9 +372,9 @@ impl AdminStaging {
             {
                 report.add(CheckError::new(
                     "AdminPanel",
-                    format!(
-                        "admin route name `{}` is declared more than once",
-                        route.name
+                    crate::translation::tf(
+                        runique_i18n::keys::build::error::ADMIN_ROUTE_NAME_TWICE,
+                        &[&route.name],
                     ),
                 ));
             }

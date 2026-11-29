@@ -288,14 +288,26 @@ impl Email {
             .unwrap_or_else(|| t(runique_i18n::keys::mailer::label::NO_CONTENT).into_owned());
 
         println!(
-            "\n{}\n  From:    {}\n  To:      {}\n  Subject: {}{}\n\n{}\n{}",
+            "\n{}\n{}\n{}\n{}{}\n\n{}\n{}",
             "─".repeat(60),
-            config.from,
-            self.to,
-            self.subject,
+            crate::translation::tf(
+                runique_i18n::keys::mailer::label::PREVIEW_FROM,
+                &[&config.from]
+            ),
+            crate::translation::tf(runique_i18n::keys::mailer::label::PREVIEW_TO, &[&self.to]),
+            crate::translation::tf(
+                runique_i18n::keys::mailer::label::PREVIEW_SUBJECT,
+                &[&self.subject]
+            ),
             self.reply_to
                 .as_deref()
-                .map(|r| format!("\n  Reply-To: {r}"))
+                .map(|r| format!(
+                    "\n{}",
+                    crate::translation::tf(
+                        runique_i18n::keys::mailer::label::PREVIEW_REPLY_TO,
+                        &[r]
+                    )
+                ))
                 .unwrap_or_default(),
             body,
             "─".repeat(60),

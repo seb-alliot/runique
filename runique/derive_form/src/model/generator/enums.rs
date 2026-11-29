@@ -3,6 +3,8 @@
 use crate::model::{ast::*, utils::*};
 use proc_macro2::TokenStream as TokenStream2;
 use quote::quote;
+use runique_dsl::message::say;
+use runique_i18n::keys::derive_form::error;
 
 /// Generates `apply_enum_labels(row)` — rewrites this model's enum columns of a
 /// serialized JSON row to their display label (`Display` = the DSL label). Called
@@ -170,11 +172,7 @@ pub fn generate_enum_defs(enums: &[EnumDef]) -> TokenStream2 {
 
                     let engine = DbEngine::detect();
                     if engine.is_unknown() {
-                        let err_msg = format!(
-                            "derive_form: unable to detect the database engine for enum `{}`. \
-                            Add `DB_ENGINE=postgres` (or `mysql`/`sqlite`) to your `.env`.",
-                            e.name
-                        );
+                        let err_msg = say(error::ENGINE_UNDETECTED, &[&e.name]);
                         return quote! { ::std::compile_error!(#err_msg); };
                     }
 

@@ -23,6 +23,7 @@
   },
   "label": {
     "expected": "erwartet",
-    "in_memory": "im Speicher: Jeder Test beginnt mit einer leeren Datenbank"
+    "in_memory": "im Speicher: Jeder Test beginnt mit einer leeren Datenbank",
+    "unnamed_test": "unbenannter Test"
   }
 }

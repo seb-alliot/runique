@@ -130,9 +130,12 @@ impl FormField for BinaryField {
         if !is_staged_upload(&val) {
             return Ok(());
         }
-        let bytes = tokio::fs::read(&val)
-            .await
-            .map_err(|e| super::media::upload_failed(format!("read upload '{val}': {e}")))?;
+        let bytes = tokio::fs::read(&val).await.map_err(|e| {
+            super::media::upload_failed(crate::translation::tf(
+                runique_i18n::keys::forms::error::READ_UPLOAD_FAILED,
+                &[val.to_string(), e.to_string()],
+            ))
+        })?;
         if let Err(e) = tokio::fs::remove_file(&val).await {
             tracing::warn!(path = %val, error = %e, "{}", crate::translation::t(runique_i18n::keys::forms::log::BINARY_FIELD_STAGED_UPLOAD_REMOVAL_FAILED));
         }

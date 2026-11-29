@@ -12,5 +12,9 @@
     "honeypot_field_name_insert_into_session": "échec de l'écriture du nom du champ pot de miel dans la session",
     "open_redirect_blocked": "redirection ouverte bloquée",
     "rate_limited": "limite de requêtes atteinte"
+  },
+  "label": {
+    "no_host": "<aucun hôte>",
+    "invalid_host_header": "<en-tête Host invalide>"
   }
 }

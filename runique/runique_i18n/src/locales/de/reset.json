@@ -17,7 +17,12 @@
     "password_min_length": "Das Passwort muss mindestens {} Zeichen lang sein.",
     "password_weak": "Das Passwort muss mindestens einen Großbuchstaben, einen Kleinbuchstaben, eine Ziffer und ein Sonderzeichen (!@#$%...) enthalten.",
     "password_mismatch": "Die Passwörter stimmen nicht überein.",
-    "unavailable": "Das Zurücksetzen per E-Mail ist derzeit nicht verfügbar."
+    "unavailable": "Das Zurücksetzen per E-Mail ist derzeit nicht verfügbar.",
+    "link_account_blocked": "Konto gesperrt",
+    "link_no_mailer": "kein Mailer konfiguriert",
+    "link_token_failed": "Token-Erzeugung fehlgeschlagen: {}",
+    "link_render_failed": "Rendern der E-Mail fehlgeschlagen: {}",
+    "link_send_failed": "Senden der E-Mail fehlgeschlagen: {}"
   },
   "info": {
     "check_inbox": "Wenn diese Adresse mit einem Konto verknüpft ist, erhalten Sie eine E-Mail mit den nächsten Schritten."
@@ -34,6 +39,8 @@
     "reset_token_consumption_could_not_begin": "die Token-Verwendung konnte nicht beginnen",
     "reset_token_consumption_rollback_failed": "Rücknahme der Token-Verwendung fehlgeschlagen",
     "reset_token_consumption_failed": "Token-Verwendung fehlgeschlagen",
-    "reset_token_consumption_commit_failed": "Bestätigen der Token-Verwendung fehlgeschlagen"
+    "reset_token_consumption_commit_failed": "Bestätigen der Token-Verwendung fehlgeschlagen",
+    "blocked_email_send": "Versand der E-Mail zum gesperrten Konto",
+    "clear_session_after_reset": "Sitzung dieses Browsers nach dem Zurücksetzen leeren"
   }
 }

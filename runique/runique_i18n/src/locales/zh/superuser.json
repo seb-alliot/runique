@@ -13,7 +13,8 @@
     "confirm_prompt": "[5/5] 确认密码",
     "confirm_create": "确认并创建",
     "change_algo": "更改算法",
-    "modify_password": "修改密码"
+    "modify_password": "修改密码",
+    "algo_custom_with_path": "自定义（{}）"
   },
   "error": {
     "invalid_path": "无效路径。",
@@ -32,7 +33,9 @@
     "provider_wait_failed": "等待提供程序时出错：{}",
     "provider_exit_code": "提供程序返回错误（退出码 {}）",
     "provider_stdin_failed": "写入 stdin 时出错：{}",
-    "provider_output_invalid": "提供程序输出无效（UTF-8）：{}"
+    "provider_output_invalid": "提供程序输出无效（UTF-8）：{}",
+    "hashing_failed": "哈希错误：{}",
+    "account_not_read_back": "账户已插入，但无法读回"
   },
   "info": {
     "review_algo": "  算法   : {}",

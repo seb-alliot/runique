@@ -12,5 +12,9 @@
     "honeypot_field_name_insert_into_session": "falha ao gravar o nome do campo armadilha na sessão",
     "open_redirect_blocked": "redirecionamento aberto bloqueado",
     "rate_limited": "limite de requisições atingido"
+  },
+  "label": {
+    "no_host": "<sem host>",
+    "invalid_host_header": "<cabeçalho Host inválido>"
   }
 }

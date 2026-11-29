@@ -14,7 +14,12 @@
     "unsupported_url_scheme": "Schema di URL del database non supportato",
     "list_postgres_only": "ListField::fetch_with funziona solo con Postgres: leggere le righe, poi chiamare load_<campo>()",
     "list_value_not_in_enum": "il valore di lista `{}` non corrisponde al suo enum",
-    "search_one_multiple": "search!.one(): restituite più righe"
+    "search_one_multiple": "search!.one(): restituite più righe",
+    "unsupported_engine": " DB_ENGINE non supportato: {}\n\nMotori supportati: postgres, mysql, sqlite\nOppure imposta direttamente DATABASE_URL.",
+    "db_user_missing": " DB_USER non impostato per {}\n\nVariabili richieste:\n  - DB_USER\n  - DB_PASSWORD\n  - DB_HOST (facoltativo, predefinito: localhost)\n  - DB_PORT (facoltativo, predefinito: {})\n  - DB_NAME",
+    "db_password_missing": " DB_PASSWORD non impostato per {}",
+    "db_name_missing": " DB_NAME non impostato per {}",
+    "record_not_found": "Record non trovato"
   },
   "info": {
     "url_incomplete_reminder": "Connessione stabilita tramite le chiavi DB_*. DATABASE_URL resta incompleta ({}): correggila o rimuovila."

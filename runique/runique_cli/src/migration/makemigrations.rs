@@ -14,7 +14,7 @@ use crate::migration::steps::{
         init_migrate,
         plan::{
             Plan, Stage, Stages, build_drop_plan, build_enum_plan, build_extend_plan,
-            build_main_plan, commit_plan, replace_waiting, settled_migrations, waiting_migrations,
+            build_main_plan, commit_plan, replace_waiting, starting_points, waiting_migrations,
         },
     },
     parser::files::{

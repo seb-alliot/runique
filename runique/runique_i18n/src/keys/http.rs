@@ -8,6 +8,9 @@ pub mod error {
     pub const CODE_503: &str = "http.error.503";
     pub const CRITICAL_CONTACT: &str = "http.error.critical_contact";
     pub const CRITICAL_TEXT: &str = "http.error.critical_text";
+    pub const CSRF_MISSING: &str = "http.error.csrf_missing";
+    pub const ENGINE_MISSING: &str = "http.error.engine_missing";
+    pub const SESSION_MISSING: &str = "http.error.session_missing";
 }
 pub mod label {
     pub const CODE_400: &str = "http.label.400";

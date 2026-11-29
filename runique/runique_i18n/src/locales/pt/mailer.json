@@ -18,6 +18,10 @@
     "send_failed": "Erro ao enviar o e-mail: {}"
   },
   "label": {
-    "no_content": "(sem conteúdo)"
+    "no_content": "(sem conteúdo)",
+    "preview_from": "  De:      {}",
+    "preview_to": "  Para:    {}",
+    "preview_subject": "  Assunto: {}",
+    "preview_reply_to": "  Responder para: {}"
   }
 }

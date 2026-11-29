@@ -1,0 +1,13 @@
+{
+  "error": {
+    "not_a_language": "{} : un dossier de langue porte le nom de son code, en minuscules (fr, pt-br)",
+    "not_text": "{} : `{}` n'est ni un texte ni une section",
+    "same_name": "`{}` désigne deux langues",
+    "unknown_fallback": "{}/lang.json : le repli `{}` n'est pas une langue",
+    "fallback_loop": "{}/lang.json : ses replis n'aboutissent jamais à l'anglais",
+    "too_many": "trop de langues",
+    "expected_object": "un objet est attendu",
+    "must_be_string": "`{}` doit être une chaîne de caractères",
+    "aliases_not_strings": "`aliases` doit être une liste de chaînes de caractères"
+  }
+}

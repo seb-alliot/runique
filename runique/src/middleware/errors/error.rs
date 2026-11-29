@@ -374,7 +374,7 @@ fn render_debug_error_from_context(
                 "{}",
                 crate::translation::tf(
                     runique_i18n::keys::debug::log::FAILED_SERIALIZE_ERROR_CONTEXT,
-                    &[e]
+                    &[&e]
                 )
             );
             return critical_error_html(&format!("Serialization Error: {e}"));
@@ -398,7 +398,7 @@ fn render_debug_error_from_context(
                 "{}",
                 crate::translation::tf(
                     runique_i18n::keys::debug::log::FAILED_RENDER_DEBUG_TEMPLATE,
-                    &[e]
+                    &[&e]
                 )
             );
             critical_error_html(&format!("Tera Rendering Error: {e}"))

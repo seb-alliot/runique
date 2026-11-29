@@ -34,7 +34,7 @@ fn combined_alter_runs_rename_before_drop_and_add() {
 // closes `up`, after everything that can still be undone, and its way back
 // opens `down`.
 #[test]
-fn a_dropped_column_closes_up_and_its_return_opens_down() {
+fn a_dropped_column_is_last_in_up_and_first_in_down() {
     let changes = Changes {
         renamed_columns: vec![("old_name".into(), "new_name".into())],
         dropped_columns: vec![ParsedColumn {

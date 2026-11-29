@@ -17,7 +17,12 @@
     "password_min_length": "La contraseña debe tener al menos {} caracteres.",
     "password_weak": "La contraseña debe contener al menos una mayúscula, una minúscula, un número y un carácter especial (!@#$%...).",
     "password_mismatch": "Las contraseñas no coinciden.",
-    "unavailable": "El restablecimiento por correo no está disponible por el momento."
+    "unavailable": "El restablecimiento por correo no está disponible por el momento.",
+    "link_account_blocked": "cuenta bloqueada",
+    "link_no_mailer": "ningún mailer configurado",
+    "link_token_failed": "falló la generación del token: {}",
+    "link_render_failed": "falló el renderizado del email: {}",
+    "link_send_failed": "falló el envío del email: {}"
   },
   "info": {
     "check_inbox": "Si esta dirección está asociada a una cuenta, recibirá un correo con los pasos a seguir."
@@ -34,6 +39,8 @@
     "reset_token_consumption_could_not_begin": "no se pudo iniciar el uso del token",
     "reset_token_consumption_rollback_failed": "fallo al deshacer el uso del token",
     "reset_token_consumption_failed": "fallo al usar el token",
-    "reset_token_consumption_commit_failed": "fallo al confirmar el uso del token"
+    "reset_token_consumption_commit_failed": "fallo al confirmar el uso del token",
+    "blocked_email_send": "envío del email de cuenta bloqueada",
+    "clear_session_after_reset": "vaciar la sesión de este navegador tras el restablecimiento"
   }
 }

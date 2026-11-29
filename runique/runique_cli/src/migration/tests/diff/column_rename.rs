@@ -99,7 +99,7 @@ fn column_rename_down_reverses() {
 }
 
 #[test]
-fn stale_renamed_from_falls_back_to_add() {
+fn outdated_renamed_from_becomes_an_add() {
     // If the old column still exists (stale hint), do NOT rename — treat `title` as a new column.
     let changes = diff_schemas(&parse_model(COL_NO_HINT), &parse_model(COL_RENAMED));
     // prev has `title`+`age`, curr has `title`(renamed_from job_title)+`age`.

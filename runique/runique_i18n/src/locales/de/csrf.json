@@ -5,7 +5,12 @@
     "invalid_or_missing": "CSRF-Token ungültig oder fehlt",
     "session_write": "Fehler beim Schreiben der Sitzung",
     "required": "CSRF-Token erforderlich",
-    "cross_site": "Formular von einer anderen Website gesendet"
+    "cross_site": "Formular von einer anderen Website gesendet",
+    "invalid_hex_token": "Ungültiges Hex-Token",
+    "invalid_base64": "Ungültiges Base64",
+    "invalid_token_length": "Ungültige Token-Länge",
+    "escape_token_failed": "csrf_token: Escapen des Tokens fehlgeschlagen",
+    "escape_field_failed": "csrf_field: Escapen des Tokens fehlgeschlagen"
   },
   "log": {
     "refused": "CSRF abgelehnt",

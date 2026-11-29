@@ -118,10 +118,9 @@ impl<E: EntityTrait> FormConfig<E> {
         ] {
             for col in cols {
                 if !self.fields.iter().any(|c| c.as_str() == col.as_str()) {
-                    form_error.push(format!(
-                        "Field '{}' in '{}' is not present in 'fields'",
-                        col.as_str(),
-                        field
+                    form_error.push(crate::translation::tf(
+                        runique_i18n::keys::build::error::ADMIN_FIELD_NOT_IN_FIELDS,
+                        &[col.as_str(), field],
                     ));
                 }
             }
@@ -129,17 +128,17 @@ impl<E: EntityTrait> FormConfig<E> {
 
         for col in &self.create_only {
             if self.readonly.iter().any(|c| c.as_str() == col.as_str()) {
-                form_error.push(format!(
-                    "Field `{}` is in both `readonly` and `create_only`",
-                    col.as_str()
+                form_error.push(crate::translation::tf(
+                    runique_i18n::keys::build::error::ADMIN_FIELD_READONLY_AND_CREATE_ONLY,
+                    &[col.as_str()],
                 ));
             }
         }
         for (col, _) in &self.labels {
             if !self.fields.iter().any(|c| c.as_str() == col.as_str()) {
-                form_error.push(format!(
-                    "Field '{}' in 'labels' is not present in 'fields'",
-                    col.as_str()
+                form_error.push(crate::translation::tf(
+                    runique_i18n::keys::build::error::ADMIN_LABEL_NOT_IN_FIELDS,
+                    &[col.as_str()],
                 ));
             }
         }

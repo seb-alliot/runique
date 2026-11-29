@@ -1,4 +1,5 @@
 use super::*;
+use runique_i18n::{t, tf};
 
 /// Parses a generated SeaORM migration snapshot's `up()` function and rebuilds
 /// its [`ParsedSchema`] (table name, primary key, columns, FKs, indexes) by
@@ -6,13 +7,19 @@ use super::*;
 /// `.create_foreign_key()`, `.index()` and `.create_index()`. Fails only if no
 /// table name could be extracted.
 pub fn parse_seaorm_source(source: &str) -> Result<ParsedSchema> {
-    let file =
-        syn::parse_str::<syn::File>(source).map_err(|e| anyhow::anyhow!("Parse error: {}", e))?;
+    let file = syn::parse_str::<syn::File>(source).map_err(|e| {
+        anyhow::anyhow!(tf(
+            runique_i18n::keys::makemigrations::error::PARSE_ERROR,
+            &[e]
+        ))
+    })?;
     let mut visitor = SeaOrmVisitor::new();
     visitor.visit_file(&file);
-    let table_name = visitor
-        .table_name
-        .ok_or_else(|| anyhow::anyhow!("Cannot extract table name"))?;
+    let table_name = visitor.table_name.ok_or_else(|| {
+        anyhow::anyhow!(t(
+            runique_i18n::keys::makemigrations::error::CANNOT_EXTRACT_TABLE_NAME
+        ))
+    })?;
     // The columns of a table are written as one chain, `.col(a).col(b)`,
     // whose outermost call is the last one: the visitor meets them last
     // first. Put back in the order of the file, the one of the model.

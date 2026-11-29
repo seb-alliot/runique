@@ -20,21 +20,21 @@ pub type RuniqueResult<T> = Result<T, RuniqueError>;
 /// Centralized application errors of the framework.
 #[derive(Debug, Error)]
 pub enum RuniqueError {
-    #[error("Build error: {0}")]
+    #[error("{}", tf(runique_i18n::keys::app::error::BUILD, &[.0]))]
     Build(BuildError),
-    #[error("Internal error")]
+    #[error("{}", t(runique_i18n::keys::app::error::INTERNAL))]
     Internal,
-    #[error("Access denied")]
+    #[error("{}", t(runique_i18n::keys::app::error::ACCESS_DENIED))]
     Forbidden,
-    #[error("Resource not found")]
+    #[error("{}", t(runique_i18n::keys::app::error::NOT_FOUND))]
     NotFound,
-    #[error("Validation error: {0}")]
+    #[error("{}", tf(runique_i18n::keys::app::error::VALIDATION, &[.0]))]
     Validation(String),
-    #[error("Database error: {0}")]
+    #[error("{}", tf(runique_i18n::keys::app::error::DATABASE, &[.0]))]
     Database(String),
-    #[error("IO error: {0}")]
+    #[error("{}", tf(runique_i18n::keys::app::error::IO, &[.0]))]
     Io(String),
-    #[error("Template error: {message}")]
+    #[error("{}", tf(runique_i18n::keys::app::error::TEMPLATE, &[.message]))]
     Template {
         message: String,
         /// 1-based line of the failing template source, read from the Tera

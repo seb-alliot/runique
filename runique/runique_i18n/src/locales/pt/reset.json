@@ -17,7 +17,12 @@
     "password_min_length": "A senha deve ter pelo menos {} caracteres.",
     "password_weak": "A senha deve conter pelo menos uma maiúscula, uma minúscula, um dígito e um caractere especial (!@#$%...).",
     "password_mismatch": "As senhas não coincidem.",
-    "unavailable": "A redefinição por email não está disponível no momento."
+    "unavailable": "A redefinição por email não está disponível no momento.",
+    "link_account_blocked": "conta bloqueada",
+    "link_no_mailer": "nenhum mailer configurado",
+    "link_token_failed": "falha na geração do token: {}",
+    "link_render_failed": "falha ao renderizar o email: {}",
+    "link_send_failed": "falha ao enviar o email: {}"
   },
   "info": {
     "check_inbox": "Se este endereço estiver associado a uma conta, você receberá um e-mail com as instruções."
@@ -34,6 +39,8 @@
     "reset_token_consumption_could_not_begin": "não foi possível iniciar o uso do token",
     "reset_token_consumption_rollback_failed": "falha ao desfazer o uso do token",
     "reset_token_consumption_failed": "falha ao usar o token",
-    "reset_token_consumption_commit_failed": "falha ao confirmar o uso do token"
+    "reset_token_consumption_commit_failed": "falha ao confirmar o uso do token",
+    "blocked_email_send": "envio do email de conta bloqueada",
+    "clear_session_after_reset": "limpar a sessão deste navegador após a redefinição"
   }
 }

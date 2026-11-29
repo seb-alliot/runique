@@ -20,7 +20,29 @@
     "renamed_twice": "有两张表都声明是从 `{}` 重命名而来：`{}` 和 `{}`。一张表只能变成一张表：请删除其中一个 `renamed_from`。",
     "primary_key_changed": "这些表的主键已更改，而 Runique 尚不能迁移主键：\n{}\n请在模型中恢复原来的主键。如果所有表的类型都变了，说明项目 Cargo.toml 中的主键 feature（`big-pk`、`pk-uuid`）被添加或移除了：请将其恢复原状。\n`--force` 不会解除此拒绝。未写入任何内容。",
     "enum_declared_twice": "这些 enum 被多个模型声明：\n{}\n一个 enum 名称在数据库中是同一个类型：只能声明一次。请重命名其中一个（例如 `StatutCommande`、`StatutFacture`）。\n`--force` 不会解除此拒绝。未写入任何内容。",
-    "folder_named_rs": "`{}` 是一个文件夹，但其名称以 `.rs` 结尾：Runique 会把该文件夹中的每个 `.rs` 当作文件读取。请重命名该文件夹或将其移到别处。未写入任何内容。"
+    "folder_named_rs": "`{}` 是一个文件夹，但其名称以 `.rs` 结尾：Runique 会把该文件夹中的每个 `.rs` 当作文件读取。请重命名该文件夹或将其移到别处。未写入任何内容。",
+    "cannot_read_file": "无法读取文件：{}",
+    "cannot_read_directory": "无法读取文件夹：{}",
+    "cannot_parse": "无法解析：{}",
+    "parse_error": "解析错误：{}",
+    "cannot_extract_enum_type": "无法提取 enum 类型",
+    "cannot_extract_table_name": "无法提取表名",
+    "invalid_model": "无效的 `model!`：{}",
+    "invalid_extend": "无效的 `extend!`：{}",
+    "models_in_one_file": "{} 个 `model!` 声明位于同一文件中 — 每个文件一个模型",
+    "belongs_to_unknown": "{}：`belongs_to: {} via {}` — 没有模型 `{}`（{}/{}.rs），也没有同名的框架表",
+    "destructive_drop_table": "  {}：DROP TABLE（数据丢失）",
+    "destructive_drop_column": "  {}.{}：DROP COLUMN（数据丢失）",
+    "destructive_change_type": "  {}.{}：类型 {} -> {}",
+    "destructive_leave_enum": "  {}.{}：enum -> {}（需要手动迁移）",
+    "destructive_enter_enum": "  {}.{}：{} -> enum（需要手动迁移）",
+    "destructive_make_required": "  {}.{}：nullable -> not_null（需要默认值或回填）",
+    "destructive_narrow_length": "  {}.{}：长度 {} -> {}（更长的值会被截断或拒绝）",
+    "destructive_narrow_decimal": "  {}.{}：decimal {} -> {}（位数更多的值会被四舍五入或拒绝）",
+    "destructive_drop_key": "  {}.{}：DROP FOREIGN KEY -> {}（可能出现孤立记录）",
+    "destructive_add_cascade_key": "  {}.{}：ADD FOREIGN KEY -> {} ON DELETE CASCADE（现有行可能被删除）",
+    "key_name_too_long": "  {}（{} 个字符，最多 {}）— 请缩短表名、'{}' 或目标表名",
+    "index_name_too_long": "  {}（{} 个字符，最多 {}）— 请缩短此索引中的表名或列名"
   },
   "info": {
     "files_ready": "{}个文件已准备好迁移。",
@@ -32,5 +54,8 @@
   },
   "hint": {
     "apply": "使用以下命令应用待执行的迁移：runique migration up"
+  },
+  "label": {
+    "default_length": "默认"
   }
 }

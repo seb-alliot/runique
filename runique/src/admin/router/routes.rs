@@ -317,7 +317,10 @@ async fn admin_dashboard(
     let resource_counts = site
         .counts(&req.engine.db, &current_user)
         .await
-        .trace(crate::log::log_level!(admin.list), "dashboard counts")
+        .trace(
+            crate::log::log_level!(admin.list),
+            runique_i18n::keys::admin::log::DASHBOARD_COUNTS,
+        )
         .unwrap_or_default();
 
     let my_groups = my_groups(&current_user, &site);
@@ -590,12 +593,18 @@ async fn admin_toggle_template(
         req.session
             .remove::<String>(ADMIN_TEMPLATE_SESSION_KEY)
             .await
-            .trace(session_level, "remove admin template session key");
+            .trace(
+                session_level,
+                runique_i18n::keys::admin::log::TEMPLATE_KEY_REMOVE,
+            );
     } else {
         req.session
             .insert(ADMIN_TEMPLATE_SESSION_KEY, "admin/dashboard.html")
             .await
-            .trace(session_level, "insert admin template session key");
+            .trace(
+                session_level,
+                runique_i18n::keys::admin::log::TEMPLATE_KEY_INSERT,
+            );
     }
     Redirect::to(&admin.paths.dashboard).into_response()
 }

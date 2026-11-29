@@ -41,8 +41,12 @@ impl Function<TeraResult<Value>> for CsrfTokenFunction {
         // the tag is emitted unescaped, so it must not depend on a guarantee made
         // elsewhere. Mirrors the `csrf_field` filter.
         let mut escaped = Vec::new();
-        escape_html(token, &mut escaped)
-            .map_err(|e| tera::Error::chain("csrf_token: failed to escape the token", e))?;
+        escape_html(token, &mut escaped).map_err(|e| {
+            tera::Error::chain(
+                crate::translation::t(runique_i18n::keys::csrf::error::ESCAPE_TOKEN_FAILED),
+                e,
+            )
+        })?;
         let token = String::from_utf8(escaped)?;
 
         Ok(Value::safe_string(&format!(

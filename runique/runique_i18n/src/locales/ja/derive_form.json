@@ -1,0 +1,15 @@
+{
+  "error": {
+    "form_requires_schema": "#[form] には `schema = path::to::entity` が必要です。\n例: #[form(schema = crate::entities::my_entity, fields = [field1, field2])]",
+    "extend_unknown_table": "`extend!`: \"{}\" は既知のフレームワークのテーブルではありません。使用できるもの: {}",
+    "form_fields_takes_list": "#[form]: `fields` にはリスト `[a, b]` または `All` を指定します",
+    "form_unknown_attribute": "#[form]: 不明な属性 `{}`",
+    "form_fields_exclude_conflict": "#[form]: `fields` と `exclude` は同時に使えません — フィールドを列挙するか、すべてのフィールドから一部を除外してください",
+    "form_schema_required": "#[form]: `schema` は必須です",
+    "form_incomplete": "#[form]: 宣言が不完全です — フォームが扱うフィールドを指定してください: `fields = [a, b]`、`exclude = [a, b]` または `fields = All`",
+    "form_primary_key_field": "#[form]: `{}` は主キーです。データベースが設定するため、フォームのフィールドにはなりません",
+    "engine_type_unsupported": "`{}` は {} ではサポートされていません: このカラムは Rust の `{}` として読み戻せません。代わりに {} を使用してください。",
+    "engine_enum_i8_unsupported": "列挙型 `{}` は `i8` ですが、{} ではサポートされていません: この値は Rust の `i8` として読み戻せません。代わりに `i16` を使用してください。",
+    "engine_undetected": "derive_form: 列挙型 `{}` のデータベースエンジンを検出できません。`.env` に `DB_ENGINE=postgres` (または `mysql`/`sqlite`) を追加してください。"
+  }
+}

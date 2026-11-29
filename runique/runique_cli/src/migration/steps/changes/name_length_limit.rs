@@ -1,5 +1,6 @@
 //! Length limit of the generated names (FK constraints, indexes) per engine.
 use crate::migration::types::Changes;
+use runique_i18n::{keys::makemigrations::error, tf};
 
 /// Scans a set of changes for FK constraint / index names that would exceed
 /// MySQL's 64-character identifier limit (63 used here as the shared safe bound —
@@ -21,10 +22,14 @@ pub fn collect_long_identifier_messages(all_changes: &[Changes]) -> Vec<String> 
                 change.table_name, fk.from_column, fk.to_table
             );
             if name.len() > MAX_LEN {
-                messages.push(format!(
-                    "  {name} ({len} characters, max {MAX_LEN}) — shorten the table name, '{col}', or the target table name",
-                    len = name.len(),
-                    col = fk.from_column,
+                messages.push(tf(
+                    error::KEY_NAME_TOO_LONG,
+                    &[
+                        name.clone(),
+                        name.len().to_string(),
+                        MAX_LEN.to_string(),
+                        fk.from_column.clone(),
+                    ],
                 ));
             }
         }
@@ -34,10 +39,14 @@ pub fn collect_long_identifier_messages(all_changes: &[Changes]) -> Vec<String> 
                 change.table_name, key.key.from_column, key.key.to_table
             );
             if name.len() > MAX_LEN {
-                messages.push(format!(
-                    "  {name} ({len} characters, max {MAX_LEN}) — shorten the table name, '{col}', or the target table name",
-                    len = name.len(),
-                    col = key.key.from_column,
+                messages.push(tf(
+                    error::KEY_NAME_TOO_LONG,
+                    &[
+                        name.clone(),
+                        name.len().to_string(),
+                        MAX_LEN.to_string(),
+                        key.key.from_column.clone(),
+                    ],
                 ));
             }
         }
@@ -48,10 +57,13 @@ pub fn collect_long_identifier_messages(all_changes: &[Changes]) -> Vec<String> 
             .chain(change.renames.indexes.iter().map(|(_, new)| new))
         {
             if idx.name.len() > MAX_LEN {
-                messages.push(format!(
-                    "  {} ({} characters, max {MAX_LEN}) — shorten the table or column names in this index",
-                    idx.name,
-                    idx.name.len(),
+                messages.push(tf(
+                    error::INDEX_NAME_TOO_LONG,
+                    &[
+                        idx.name.clone(),
+                        idx.name.len().to_string(),
+                        MAX_LEN.to_string(),
+                    ],
                 ));
             }
         }

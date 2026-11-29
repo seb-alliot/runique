@@ -38,7 +38,10 @@ impl RuniqueApp {
             .security
             .acme_domain
             .as_deref()
-            .ok_or("ACME_ENABLED=true but ACME_DOMAIN is not set")?
+            .ok_or_else(|| {
+                crate::translation::t(runique_i18n::keys::build::error::ACME_DOMAIN_MISSING)
+                    .into_owned()
+            })?
             .to_string();
         let email = self
             .engine
@@ -46,7 +49,10 @@ impl RuniqueApp {
             .security
             .acme_email
             .as_deref()
-            .ok_or("ACME_ENABLED=true but ACME_EMAIL is not set")?
+            .ok_or_else(|| {
+                crate::translation::t(runique_i18n::keys::build::error::ACME_EMAIL_MISSING)
+                    .into_owned()
+            })?
             .to_string();
         let ip = self.engine.config.server.ip_server.clone();
 

@@ -19,11 +19,25 @@
     "session_db_validity_check_failed_memory": "メモリ上のセッション（cookie_id）のデータベースでの確認に失敗しました：{}",
     "session_db_fallback_load_failed_cookie": "データベースからのセッションの代替読み込みに失敗しました（cookie_id の検索）：{}",
     "delete_session_db_failed": "データベースからのセッション削除に失敗しました：{}",
-    "stored_session_data_could_not_decrypted": "保存されたセッションデータを復号できませんでした"
+    "stored_session_data_could_not_decrypted": "保存されたセッションデータを復号できませんでした",
+    "persist_to_db": "セッションをデータベースに保存",
+    "invalidate_others_exclusive": "他のセッションを無効化 (排他ログイン)",
+    "delete_refused_exclusive_row": "拒否された排他ログインの行を削除",
+    "close_refused_exclusive": "拒否された排他ログインのセッションを閉じる",
+    "decode_user_for_backup": "DB バックアップ用にセッションの user_id を読み取る",
+    "serialize_for_backup": "DB バックアップ用にセッションのデータをシリアライズ",
+    "decode_user_for_invalidate": "invalidate_user_sessions 用にセッションの user_id を読み取る",
+    "decode_user_exclusive_check": "セッションの user_id を読み取る (排他ログインの確認)",
+    "decode_other_user_exclusive_sweep": "他のセッションの user_id を読み取る (排他ログインの掃除)",
+    "flash_insert": "フラッシュメッセージをセッションに追加",
+    "flash_remove": "フラッシュメッセージをセッションから削除",
+    "close_session_inactive_account": "削除または無効になったアカウント、または古くなったセッションを閉じる",
+    "close_session_cannot_sign_in": "サインインできなくなったアカウントのセッションを閉じる"
   },
   "error": {
     "encrypt_failed": "セッションデータを暗号化できませんでした",
     "create_empty_cookie": "セッション作成：空の cookie_id は拒否されました",
-    "upsert_empty_cookie": "セッション保存：空の cookie_id は拒否されました"
+    "upsert_empty_cookie": "セッション保存：空の cookie_id は拒否されました",
+    "store_capacity_exceeded": "セッションストアの容量を超えました"
   }
 }

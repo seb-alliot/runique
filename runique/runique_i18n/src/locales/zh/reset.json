@@ -17,7 +17,12 @@
     "password_min_length": "密码必须至少包含{}个字符。",
     "password_weak": "密码必须包含至少一个大写字母、一个小写字母、一个数字和一个特殊字符(!@#$%...)。",
     "password_mismatch": "两次输入的密码不一致。",
-    "unavailable": "通过邮件重置目前不可用。"
+    "unavailable": "通过邮件重置目前不可用。",
+    "link_account_blocked": "账户已被封锁",
+    "link_no_mailer": "未配置邮件发送",
+    "link_token_failed": "令牌生成失败：{}",
+    "link_render_failed": "邮件渲染失败：{}",
+    "link_send_failed": "邮件发送失败：{}"
   },
   "info": {
     "check_inbox": "如果该地址关联了账户，您将收到一封包含操作说明的邮件。"
@@ -34,6 +39,8 @@
     "reset_token_consumption_could_not_begin": "无法开始使用令牌",
     "reset_token_consumption_rollback_failed": "回滚令牌使用失败",
     "reset_token_consumption_failed": "使用令牌失败",
-    "reset_token_consumption_commit_failed": "提交令牌使用失败"
+    "reset_token_consumption_commit_failed": "提交令牌使用失败",
+    "blocked_email_send": "发送账户被封锁的邮件",
+    "clear_session_after_reset": "重置后清除此浏览器的会话"
   }
 }

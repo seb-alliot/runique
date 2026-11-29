@@ -1,0 +1,13 @@
+{
+  "error": {
+    "not_a_language": "{}: una cartella di lingua porta il nome del suo codice, in minuscolo (fr, pt-br)",
+    "not_text": "{}: `{}` non è né un testo né una sezione",
+    "same_name": "`{}` indica due lingue",
+    "unknown_fallback": "{}/lang.json: la lingua di ripiego `{}` non è una lingua",
+    "fallback_loop": "{}/lang.json: le sue lingue di ripiego non arrivano mai all'inglese",
+    "too_many": "troppe lingue",
+    "expected_object": "è atteso un oggetto",
+    "must_be_string": "`{}` deve essere una stringa",
+    "aliases_not_strings": "`aliases` deve essere un elenco di stringhe"
+  }
+}

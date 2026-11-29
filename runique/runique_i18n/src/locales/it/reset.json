@@ -17,7 +17,12 @@
     "password_min_length": "La password deve contenere almeno {} caratteri.",
     "password_weak": "La password deve contenere almeno una maiuscola, una minuscola, una cifra e un carattere speciale (!@#$%...).",
     "password_mismatch": "Le password non coincidono.",
-    "unavailable": "Il ripristino via email non è disponibile al momento."
+    "unavailable": "Il ripristino via email non è disponibile al momento.",
+    "link_account_blocked": "account bloccato",
+    "link_no_mailer": "nessun mailer configurato",
+    "link_token_failed": "generazione del token non riuscita: {}",
+    "link_render_failed": "rendering dell'email non riuscito: {}",
+    "link_send_failed": "invio dell'email non riuscito: {}"
   },
   "info": {
     "check_inbox": "Se questo indirizzo è associato a un account, riceverai un'email con le istruzioni."
@@ -34,6 +39,8 @@
     "reset_token_consumption_could_not_begin": "impossibile avviare l'uso del token",
     "reset_token_consumption_rollback_failed": "annullamento dell'uso del token non riuscito",
     "reset_token_consumption_failed": "uso del token non riuscito",
-    "reset_token_consumption_commit_failed": "conferma dell'uso del token non riuscita"
+    "reset_token_consumption_commit_failed": "conferma dell'uso del token non riuscita",
+    "blocked_email_send": "invio dell'email di account bloccato",
+    "clear_session_after_reset": "svuotare la sessione di questo browser dopo il ripristino"
   }
 }

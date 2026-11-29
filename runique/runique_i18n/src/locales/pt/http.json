@@ -17,7 +17,10 @@
     "429": "Muitas requisições. Por favor aguarde um momento antes de tentar novamente.",
     "503": "Serviço temporariamente indisponível devido a sobrecarga. Por favor tente novamente em breve.",
     "critical_text": "O sistema de tratamento de erros encontrou um erro.",
-    "critical_contact": "Esta situação nunca deveria ocorrer. Por favor, contate o administrador do sistema."
+    "critical_contact": "Esta situação nunca deveria ocorrer. Por favor, contate o administrador do sistema.",
+    "engine_missing": "engine ausente",
+    "csrf_missing": "csrf ausente",
+    "session_missing": "sessão ausente"
   },
   "log": {
     "csrf_js_tag_not_rendered": "tag csrf.js não renderizada",

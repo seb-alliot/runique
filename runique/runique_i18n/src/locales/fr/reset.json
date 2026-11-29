@@ -17,7 +17,12 @@
     "password_min_length": "Le mot de passe doit contenir au moins {} caractères.",
     "password_weak": "Le mot de passe doit contenir au moins une majuscule, une minuscule, un chiffre et un caractère spécial (!@#$%...).",
     "password_mismatch": "Les mots de passe ne correspondent pas.",
-    "unavailable": "La réinitialisation par email n'est pas disponible pour le moment."
+    "unavailable": "La réinitialisation par email n'est pas disponible pour le moment.",
+    "link_account_blocked": "compte bloqué",
+    "link_no_mailer": "aucun mailer configuré",
+    "link_token_failed": "échec de la génération du jeton : {}",
+    "link_render_failed": "échec du rendu de l'email : {}",
+    "link_send_failed": "échec de l'envoi de l'email : {}"
   },
   "info": {
     "check_inbox": "Si cette adresse est associée à un compte, vous recevrez un email avec la marche à suivre."
@@ -34,6 +39,8 @@
     "reset_token_consumption_could_not_begin": "l'utilisation du jeton n'a pas pu commencer",
     "reset_token_consumption_rollback_failed": "échec de l'annulation de l'utilisation du jeton",
     "reset_token_consumption_failed": "échec de l'utilisation du jeton",
-    "reset_token_consumption_commit_failed": "échec de la validation de l'utilisation du jeton"
+    "reset_token_consumption_commit_failed": "échec de la validation de l'utilisation du jeton",
+    "blocked_email_send": "envoi de l'email de compte bloqué",
+    "clear_session_after_reset": "vider la session de ce navigateur après la réinitialisation"
   }
 }

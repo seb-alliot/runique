@@ -27,12 +27,14 @@ impl fmt::Display for ValidationError {
                     t(runique_i18n::keys::forms::error::VALIDATION_OVERFLOW)
                 )
             }
-            ValidationError::FieldValidation(errors) => {
-                write!(f, "Validation errors: {:?}", errors)
-            }
-            ValidationError::GlobalErrors(errors) => {
-                write!(f, "Global errors: {}", errors.join(", "))
-            }
+            ValidationError::FieldValidation(errors) => f.write_str(&crate::translation::tf(
+                runique_i18n::keys::forms::error::VALIDATION_ERRORS,
+                &[format!("{errors:?}")],
+            )),
+            ValidationError::GlobalErrors(errors) => f.write_str(&crate::translation::tf(
+                runique_i18n::keys::forms::error::GLOBAL_ERRORS,
+                &[errors.join(", ")],
+            )),
         }
     }
 }

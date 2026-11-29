@@ -1,0 +1,13 @@
+{
+  "error": {
+    "not_a_language": "{}: 言語フォルダーの名前は小文字の言語コードです (fr, pt-br)",
+    "not_text": "{}: `{}` はテキストでもセクションでもありません",
+    "same_name": "`{}` が2つの言語に付けられています",
+    "unknown_fallback": "{}/lang.json: フォールバック `{}` は言語ではありません",
+    "fallback_loop": "{}/lang.json: フォールバックが英語に到達しません",
+    "too_many": "言語が多すぎます",
+    "expected_object": "オブジェクトが必要です",
+    "must_be_string": "`{}` は文字列でなければなりません",
+    "aliases_not_strings": "`aliases` は文字列のリストでなければなりません"
+  }
+}

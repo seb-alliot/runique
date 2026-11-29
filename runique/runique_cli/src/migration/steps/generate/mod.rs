@@ -264,7 +264,7 @@ pub fn generate_alter_file(change: &Changes) -> String {
 
 /// A migration file around two bodies that may hold nothing to run: a body
 /// without a statement names its `manager` `_manager`, which it doesn't use.
-fn file_around(up: &str, down: &str) -> String {
+fn wrap_in_file(up: &str, down: &str) -> String {
     let param = |body: &str| {
         if body_has_code(body) {
             "manager"

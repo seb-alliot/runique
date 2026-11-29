@@ -1,0 +1,13 @@
+{
+  "error": {
+    "not_a_language": "{}: Ein Sprachordner heißt wie sein Code, in Kleinbuchstaben (fr, pt-br)",
+    "not_text": "{}: `{}` ist weder ein Text noch ein Abschnitt",
+    "same_name": "`{}` bezeichnet zwei Sprachen",
+    "unknown_fallback": "{}/lang.json: Der Rückfall `{}` ist keine Sprache",
+    "fallback_loop": "{}/lang.json: Seine Rückfälle führen nie zu Englisch",
+    "too_many": "zu viele Sprachen",
+    "expected_object": "ein Objekt wird erwartet",
+    "must_be_string": "`{}` muss eine Zeichenkette sein",
+    "aliases_not_strings": "`aliases` muss eine Liste von Zeichenketten sein"
+  }
+}

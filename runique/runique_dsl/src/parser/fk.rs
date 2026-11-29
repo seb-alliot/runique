@@ -1,5 +1,7 @@
 //! Foreign key action keywords, read in `belongs_to: Model via column [...]`.
 use crate::ast::FkAction;
+use crate::message::say;
+use runique_i18n::keys::dsl::error;
 use syn::{Ident, Result};
 
 /// A foreign key action keyword — `cascade`, `set_null`, `restrict`,
@@ -13,10 +15,7 @@ pub(super) fn parse_fk_action(ident: &Ident) -> Result<FkAction> {
         "set_default" => Ok(FkAction::SetDefault),
         other => Err(syn::Error::new(
             ident.span(),
-            format!(
-                "Unknown FK action: '{}'. Expected: cascade, set_null, restrict, set_default, no_action",
-                other
-            ),
+            say(error::UNKNOWN_FK_ACTION, &[&other]),
         )),
     }
 }

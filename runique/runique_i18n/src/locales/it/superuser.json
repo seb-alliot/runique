@@ -13,7 +13,8 @@
     "confirm_prompt": "[5/5] Conferma password",
     "confirm_create": "Conferma e crea",
     "change_algo": "Cambia algoritmo",
-    "modify_password": "Modifica password"
+    "modify_password": "Modifica password",
+    "algo_custom_with_path": "Personalizzato ({})"
   },
   "error": {
     "invalid_path": "Percorso non valido.",
@@ -32,7 +33,9 @@
     "provider_wait_failed": "Errore durante l'attesa del provider: {}",
     "provider_exit_code": "Il provider ha restituito un errore (codice di uscita {})",
     "provider_stdin_failed": "Errore di scrittura su stdin: {}",
-    "provider_output_invalid": "Output del provider non valido (UTF-8): {}"
+    "provider_output_invalid": "Output del provider non valido (UTF-8): {}",
+    "hashing_failed": "Errore di hashing: {}",
+    "account_not_read_back": "l'account è stato inserito ma non è stato possibile rileggerlo"
   },
   "info": {
     "review_algo": "  Algoritmo  : {}",

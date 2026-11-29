@@ -5,7 +5,12 @@
     "invalid_or_missing": "Token CSRF invalide ou manquant",
     "session_write": "Erreur d'écriture de la session",
     "required": "Jeton CSRF requis",
-    "cross_site": "Formulaire envoyé depuis un autre site"
+    "cross_site": "Formulaire envoyé depuis un autre site",
+    "invalid_hex_token": "Jeton hexadécimal invalide",
+    "invalid_base64": "Base64 invalide",
+    "invalid_token_length": "Longueur de jeton invalide",
+    "escape_token_failed": "csrf_token : échec de l'échappement du jeton",
+    "escape_field_failed": "csrf_field : échec de l'échappement du jeton"
   },
   "log": {
     "refused": "CSRF refusé",

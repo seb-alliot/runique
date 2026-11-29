@@ -17,7 +17,12 @@
     "password_min_length": "Password must be at least {} characters.",
     "password_weak": "Password must contain at least one uppercase letter, one lowercase letter, one digit, and one special character (!@#$%...).",
     "password_mismatch": "Passwords do not match.",
-    "unavailable": "Password reset by email is not available right now."
+    "unavailable": "Password reset by email is not available right now.",
+    "link_account_blocked": "account blocked",
+    "link_no_mailer": "no mailer configured",
+    "link_token_failed": "token generation failed: {}",
+    "link_render_failed": "email render failed: {}",
+    "link_send_failed": "email send failed: {}"
   },
   "info": {
     "check_inbox": "If this address is linked to an account, you will receive an email with instructions."
@@ -34,6 +39,8 @@
     "reset_token_consumption_could_not_begin": "reset token consumption could not begin",
     "reset_token_consumption_rollback_failed": "reset token consumption rollback failed",
     "reset_token_consumption_failed": "reset token consumption failed",
-    "reset_token_consumption_commit_failed": "reset token consumption commit failed"
+    "reset_token_consumption_commit_failed": "reset token consumption commit failed",
+    "blocked_email_send": "blocked account email send",
+    "clear_session_after_reset": "clear this browser's session after the reset"
   }
 }

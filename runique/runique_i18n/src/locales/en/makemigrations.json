@@ -20,7 +20,29 @@
     "renamed_twice": "Two tables say they were renamed from `{}`: `{}` and `{}`. A table can only become one: remove one of the two `renamed_from`.",
     "primary_key_changed": "The primary key of these tables changed, and Runique can't migrate a primary key yet:\n{}\nPut the former key back in the model. If the type changed on every table, the project's key feature (`big-pk`, `pk-uuid`) was added to or removed from its Cargo.toml: put it back as it was.\n`--force` doesn't lift this refusal. Nothing was written.",
     "enum_declared_twice": "These enums are declared by several models:\n{}\nAn enum name is one type in the database: it can only be declared once. Rename one of them (for example `StatutCommande`, `StatutFacture`).\n`--force` doesn't lift this refusal. Nothing was written.",
-    "folder_named_rs": "`{}` is a folder, but its name ends in `.rs`: Runique reads every `.rs` of this folder as a file. Rename the folder or move it elsewhere. Nothing was written."
+    "folder_named_rs": "`{}` is a folder, but its name ends in `.rs`: Runique reads every `.rs` of this folder as a file. Rename the folder or move it elsewhere. Nothing was written.",
+    "cannot_read_file": "Cannot read file: {}",
+    "cannot_read_directory": "Cannot read directory: {}",
+    "cannot_parse": "Cannot parse: {}",
+    "parse_error": "Parse error: {}",
+    "cannot_extract_enum_type": "Cannot extract enum type",
+    "cannot_extract_table_name": "Cannot extract table name",
+    "invalid_model": "Invalid `model!` in {}",
+    "invalid_extend": "Invalid `extend!` in {}",
+    "models_in_one_file": "{} `model!` declarations in one file — one model per file",
+    "belongs_to_unknown": "{}: `belongs_to: {} via {}` — no model `{}` ({}/{}.rs) and no framework table of that name",
+    "destructive_drop_table": "  {}: DROP TABLE (data loss)",
+    "destructive_drop_column": "  {}.{}: DROP COLUMN (data loss)",
+    "destructive_change_type": "  {}.{}: type {} -> {}",
+    "destructive_leave_enum": "  {}.{}: enum -> {} (manual migration required)",
+    "destructive_enter_enum": "  {}.{}: {} -> enum (manual migration required)",
+    "destructive_make_required": "  {}.{}: nullable -> not_null (requires a default or backfill)",
+    "destructive_narrow_length": "  {}.{}: length {} -> {} (longer values would be cut or refused)",
+    "destructive_narrow_decimal": "  {}.{}: decimal {} -> {} (values with more digits would be rounded or refused)",
+    "destructive_drop_key": "  {}.{}: DROP FOREIGN KEY -> {} (orphan records possible)",
+    "destructive_add_cascade_key": "  {}.{}: ADD FOREIGN KEY -> {} ON DELETE CASCADE (existing rows may be deleted)",
+    "key_name_too_long": "  {} ({} characters, max {}) — shorten the table name, '{}', or the target table name",
+    "index_name_too_long": "  {} ({} characters, max {}) — shorten the table or column names in this index"
   },
   "info": {
     "files_ready": "{} file(s) ready to migrate.",
@@ -32,5 +54,8 @@
   },
   "hint": {
     "apply": "Apply the pending migrations with: runique migration up"
+  },
+  "label": {
+    "default_length": "default"
   }
 }

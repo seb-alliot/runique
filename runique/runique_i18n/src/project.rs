@@ -7,8 +7,11 @@
 //! is a language Runique doesn't ship, described by its `lang.json`.
 //!
 //! The folder is read once, when the application or the command starts.
-use crate::switch_lang::{
-    ENGLISH, Fiche, Language, REGISTRY, Registry, english, insert_at, normalize,
+use crate::{
+    keys,
+    switch_lang::{
+        ENGLISH, Fiche, Language, REGISTRY, Registry, english, insert_at, normalize, t, tf,
+    },
 };
 use serde_json::{Map, Value};
 use std::{
@@ -20,9 +23,6 @@ use std::{
 
 /// The folder read when `LOCALES_DIR` doesn't name another.
 pub const DEFAULT_DIR: &str = "locales";
-
-/// The file of a language folder that describes the language itself.
-const FICHE: &str = "lang.json";
 
 /// The project's folder: `LOCALES_DIR`, or `locales` under the current folder.
 #[must_use]
@@ -56,28 +56,26 @@ pub enum LocaleError {
 
 impl fmt::Display for LocaleError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        use keys::locales::error;
         match self {
-            Self::Unreadable { path, reason } => write!(f, "{}: {reason}", path.display()),
-            Self::NotALanguage { path } => write!(
-                f,
-                "{}: a language folder is named by its code, in lowercase (fr, pt-br)",
-                path.display()
-            ),
-            Self::Invalid { path, reason } => write!(f, "{}: {reason}", path.display()),
-            Self::NotText { path, key } => write!(
-                f,
-                "{}: `{key}` is neither a text nor a section",
-                path.display()
-            ),
-            Self::SameName { name } => write!(f, "`{name}` names two languages"),
-            Self::UnknownFallback { language, fallback } => write!(
-                f,
-                "{language}/{FICHE}: the fallback `{fallback}` is not a language"
-            ),
-            Self::FallbackLoop { language } => {
-                write!(f, "{language}/{FICHE}: its fallbacks never reach English")
+            Self::Unreadable { path, reason } | Self::Invalid { path, reason } => {
+                write!(f, "{}: {reason}", path.display())
             }
-            Self::TooMany => write!(f, "too many languages"),
+            Self::NotALanguage { path } => f.write_str(&tf(
+                error::NOT_A_LANGUAGE,
+                &[path.display().to_string().as_str()],
+            )),
+            Self::NotText { path, key } => f.write_str(&tf(
+                error::NOT_TEXT,
+                &[path.display().to_string().as_str(), key.as_str()],
+            )),
+            Self::SameName { name } => f.write_str(&tf(error::SAME_NAME, &[name])),
+            Self::UnknownFallback { language, fallback } => f.write_str(&tf(
+                error::UNKNOWN_FALLBACK,
+                &[language.as_str(), fallback.as_str()],
+            )),
+            Self::FallbackLoop { language } => f.write_str(&tf(error::FALLBACK_LOOP, &[language])),
+            Self::TooMany => f.write_str(&t(error::TOO_MANY)),
         }
     }
 }
@@ -101,6 +99,8 @@ pub struct LanguageReport {
     /// Messages replacing one of Runique's with another number of `{}`:
     /// a parameter would be dropped, or left unfilled.
     pub mismatched: Vec<String>,
+    /// The files read for it, its `lang.json` included.
+    pub files: Vec<PathBuf>,
 }
 
 /// What a project's folder held, language by language, in the order of their
@@ -121,7 +121,7 @@ pub fn load_project(dir: &Path) -> Result<ProjectReport, LocaleError> {
     let mut fallbacks: Vec<(usize, String)> = Vec::new();
 
     for (code, folder) in language_folders(dir)? {
-        let (tree, fiche) = read_language(&folder)?;
+        let LanguageFolder { tree, fiche, files } = read_language(&folder)?;
         let messages = flatten(&tree);
         let known = registry.position(&code);
         let at = match known {
@@ -148,9 +148,10 @@ pub fn load_project(dir: &Path) -> Result<ProjectReport, LocaleError> {
                 registry.languages.len().saturating_sub(1)
             }
         };
-        report
-            .languages
-            .push(check(&code, known.is_none(), &messages));
+        report.languages.push(LanguageReport {
+            files,
+            ..check(&code, known.is_none(), &messages)
+        });
         let tree: &'static Value = Box::leak(Box::new(Value::Object(tree)));
         registry.languages[at].project = Some(tree);
     }
@@ -228,12 +229,21 @@ fn is_language_code(name: &str) -> bool {
         })
 }
 
-/// The messages of a language folder as one tree, and its `lang.json` if it
-/// has one. A folder inside it is one more level of the keys.
-fn read_language(folder: &Path) -> Result<(Map<String, Value>, Option<Fiche>), LocaleError> {
+/// What a language folder holds: its messages as one tree, its `lang.json`
+/// if it has one, and every file read for it.
+struct LanguageFolder {
+    tree: Map<String, Value>,
+    fiche: Option<Fiche>,
+    files: Vec<PathBuf>,
+}
+
+/// Reads a language folder. A folder inside it is one more level of the keys.
+fn read_language(folder: &Path) -> Result<LanguageFolder, LocaleError> {
     let mut tree = Map::new();
     let mut fiche = None;
+    let mut files = Vec::new();
     for (parts, path) in json_files(folder, folder)? {
+        files.push(path.clone());
         let text = std::fs::read_to_string(&path).map_err(|e| LocaleError::Unreadable {
             path: path.clone(),
             reason: e.to_string(),
@@ -243,18 +253,20 @@ fn read_language(folder: &Path) -> Result<(Map<String, Value>, Option<Fiche>), L
             reason,
         };
         if parts == ["lang"] {
-            fiche = Some(Fiche::parse(&text).map_err(invalid)?);
+            fiche = Some(Fiche::parse(&text).map_err(|e| invalid(e.message()))?);
             continue;
         }
         let json: Value = serde_json::from_str(&text).map_err(|e| invalid(e.to_string()))?;
         if !json.is_object() {
-            return Err(invalid("expected an object".to_string()));
+            return Err(invalid(
+                t(keys::locales::error::EXPECTED_OBJECT).into_owned(),
+            ));
         }
         only_text(&json, &mut Vec::new(), &path)?;
         let parts: Vec<&str> = parts.iter().map(String::as_str).collect();
         insert_at(&mut tree, &parts, json);
     }
-    Ok((tree, fiche))
+    Ok(LanguageFolder { tree, fiche, files })
 }
 
 /// Every `.json` file under `dir`, with its path from `root` as the parts of

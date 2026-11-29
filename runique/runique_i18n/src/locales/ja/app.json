@@ -13,7 +13,11 @@
     "custom": "カスタムエラー: {}",
     "invalid_query": "クエリパラメータが無効です：{}",
     "path_not_found": "要求されたパス '{}' は見つかりませんでした",
-    "internal_occurred": "内部エラーが発生しました"
+    "internal_occurred": "内部エラーが発生しました",
+    "access_denied": "アクセスが拒否されました",
+    "route_not_found": "ルート '{}' が見つかりません。\n\nルート定義にそのルートがあるか確認してください。",
+    "route_missing_parameter": "ルート '{}': パラメーター '{}' がありません",
+    "route_unknown_parameter": "ルート '{}': 不明なパラメーター '{}'"
   },
   "label": {
     "bad_request": "不正なリクエスト",

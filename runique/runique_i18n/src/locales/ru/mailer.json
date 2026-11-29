@@ -18,6 +18,10 @@
     "send_failed": "Ошибка при отправке письма: {}"
   },
   "label": {
-    "no_content": "(без содержимого)"
+    "no_content": "(без содержимого)",
+    "preview_from": "  От:      {}",
+    "preview_to": "  Кому:    {}",
+    "preview_subject": "  Тема:    {}",
+    "preview_reply_to": "  Ответить: {}"
   }
 }

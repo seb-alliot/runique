@@ -17,7 +17,10 @@
     "429": "Trop de requêtes. Veuillez patienter un moment avant de réessayer.",
     "503": "Service temporairement indisponible en raison d'une forte charge. Veuillez réessayer dans un instant.",
     "critical_text": "Le système de gestion d'erreurs a lui-même rencontré une erreur.",
-    "critical_contact": "Cette situation ne devrait jamais se produire. Veuillez contacter l'administrateur système."
+    "critical_contact": "Cette situation ne devrait jamais se produire. Veuillez contacter l'administrateur système.",
+    "engine_missing": "engine manquant",
+    "csrf_missing": "csrf manquant",
+    "session_missing": "session manquante"
   },
   "log": {
     "csrf_js_tag_not_rendered": "balise csrf.js non rendue",

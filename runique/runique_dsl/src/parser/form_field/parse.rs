@@ -11,7 +11,9 @@ use super::{
     size::parse_size, suggest_type::suggest_form_field_type,
     validate_attrs::validate_form_field_attrs,
 };
+use crate::message::say;
 use crate::parser::sql_identifier::validate_renamed_from;
+use runique_i18n::keys::dsl::error;
 
 impl Parse for FormFieldDecl {
     fn parse(input: ParseStream) -> Result<Self> {
@@ -77,10 +79,7 @@ impl Parse for FormFieldDecl {
                 let suggestion = suggest_form_field_type(other);
                 return Err(syn::Error::new(
                     kind_ident.span(),
-                    format!(
-                        "Unknown field type: '{}' (field: {}){}",
-                        other, name, suggestion
-                    ),
+                    say(error::UNKNOWN_FIELD_TYPE, &[&other, &name, &suggestion]),
                 ));
             }
         };
@@ -115,7 +114,7 @@ impl Parse for FormFieldDecl {
                         if val == 0 {
                             return Err(syn::Error::new(
                                 n.span(),
-                                "`max_length` must be greater than 0",
+                                say(error::MAX_LENGTH_ZERO, &[]),
                             ));
                         }
                         FormFieldAttr::MaxLength(val)
@@ -187,9 +186,7 @@ impl Parse for FormFieldDecl {
                     "fk" => {
                         return Err(syn::Error::new(
                             attr_ident.span(),
-                            format!(
-                                "`fk(...)` was removed (field: {name}) — declare the relation in `relations: {{ belongs_to: Model via {name} [action] }}`"
-                            ),
+                            say(error::FK_REMOVED, &[&name, &name]),
                         ));
                     }
                     "skip" => FormFieldAttr::Skip,
@@ -202,7 +199,7 @@ impl Parse for FormFieldDecl {
                     other => {
                         return Err(syn::Error::new(
                             attr_ident.span(),
-                            format!("Unknown attribute: '{}' (field: {})", other, name),
+                            say(error::UNKNOWN_ATTRIBUTE, &[&other, &name]),
                         ));
                     }
                 };
@@ -219,9 +216,7 @@ impl Parse for FormFieldDecl {
         {
             return Err(syn::Error::new(
                 name.span(),
-                format!(
-                    "field `{name}`: `required` and `nullable` contradict each other — keep one"
-                ),
+                say(error::REQUIRED_AND_NULLABLE, &[&name]),
             ));
         }
 
@@ -247,7 +242,7 @@ fn validate_list(name: &Ident, kind_ident: &Ident, attrs: &[FormFieldAttr]) -> R
     if !attrs.iter().any(|a| matches!(a, FormFieldAttr::EnumRef(_))) {
         return Err(syn::Error::new(
             name.span(),
-            format!("field `{name}`: `{kind_ident}` needs the enum it draws from — `[enum(Name)]`"),
+            say(error::LIST_NEEDS_ENUM, &[name, kind_ident]),
         ));
     }
     for attr in attrs {
@@ -260,9 +255,9 @@ fn validate_list(name: &Ident, kind_ident: &Ident, attrs: &[FormFieldAttr]) -> R
         ) {
             return Err(syn::Error::new(
                 name.span(),
-                format!(
-                    "field `{name}`: `{}` isn't valid on a `{kind_ident}` list — only `required`, `enum(...)`, `label` and `renamed_from` are",
-                    super::attr_name::attr_name_str(attr)
+                say(
+                    error::LIST_ATTRIBUTE_INVALID,
+                    &[name, &super::attr_name::attr_name_str(attr), kind_ident],
                 ),
             ));
         }
@@ -313,9 +308,7 @@ fn validate_nullability(
     if nullable && auto {
         return Err(syn::Error::new(
             name.span(),
-            format!(
-                "field `{name}`: `auto_now`/`auto_now_update` always fill the column — it can't be `nullable`"
-            ),
+            say(error::AUTO_NOW_NULLABLE, &[name]),
         ));
     }
 
@@ -333,8 +326,9 @@ fn validate_nullability(
     if !filled && !has_empty_value(kind) {
         return Err(syn::Error::new(
             name.span(),
-            format!(
-                "field `{name}` (`{kind_ident}`): the column is NOT NULL, but an empty optional field has no `{kind_ident}` value to store — add `required`, `nullable` or `default: …`"
+            say(
+                error::NOT_NULL_WITHOUT_VALUE,
+                &[name, kind_ident, kind_ident],
             ),
         ));
     }

@@ -8,7 +8,7 @@ use runique_i18n::tf;
 /// follows it when its turn comes. A key that is new to a renamed table can't
 /// do that, its name would be wrong: pointing to a table this run creates, or
 /// renames later, it is refused.
-pub fn settle_renamed_keys(changes: &mut [Changes]) -> Result<()> {
+pub fn resolve_renamed_keys(changes: &mut [Changes]) -> Result<()> {
     let renamed: Vec<(String, String)> = changes
         .iter()
         .filter_map(|c| Some((c.renames.from.clone()?, c.table_name.clone())))

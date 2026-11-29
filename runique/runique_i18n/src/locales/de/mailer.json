@@ -18,6 +18,10 @@
     "send_failed": "Fehler beim Senden der E-Mail: {}"
   },
   "label": {
-    "no_content": "(kein Inhalt)"
+    "no_content": "(kein Inhalt)",
+    "preview_from": "  Von:     {}",
+    "preview_to": "  An:      {}",
+    "preview_subject": "  Betreff: {}",
+    "preview_reply_to": "  Antwort an: {}"
   }
 }

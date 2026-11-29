@@ -93,13 +93,13 @@ pub(crate) fn write(migration_dir: &Path, engine: Engine, runique_version: &str)
 /// Repairs a run the power cut short in `dir`, before the command reads
 /// anything there. When files changed since, the repair touches nothing: they
 /// are listed for the user to put right.
-pub(crate) fn repair_after_cut_short(dir: &Path) -> Result<()> {
+pub(crate) fn repair_interrupted_run(dir: &Path) -> Result<()> {
     repaired(dir, crate::atomic::recover_from(dir))
 }
 
-/// [`repair_after_cut_short`] for the migrations folder, whose runs may also have been
+/// [`repair_interrupted_run`] for the migrations folder, whose runs may also have been
 /// rewriting entity files (`migration up` taking out a `renamed_from`).
-pub(crate) fn repair_after_cut_short_with_entities(dir: &Path, entities: &Path) -> Result<()> {
+pub(crate) fn repair_interrupted_run_with_entities(dir: &Path, entities: &Path) -> Result<()> {
     repaired(dir, crate::atomic::recover_from_both(dir, Some(entities)))
 }
 
@@ -139,7 +139,7 @@ pub(crate) fn ensure(migrations_path: &str, engine: Engine) -> Result<()> {
     };
     // A crate half written when the power went is taken back first: its folder
     // would otherwise pass for one that may hold migrations.
-    repair_after_cut_short(migration_dir)?;
+    repair_interrupted_run(migration_dir)?;
     if migration_dir.exists() {
         return Ok(());
     }
@@ -297,7 +297,7 @@ mod tests {
     // it is left, which `ensure` would take for one holding migrations. The
     // journal says otherwise: it is taken back, then written whole.
     #[test]
-    fn a_crate_cut_short_is_taken_back_then_written_whole() {
+    fn an_interrupted_crate_is_repaired_then_written_whole() {
         let root = crate::atomic::tests::TempDir::new();
         let dir = root.join("migration");
         fs::create_dir_all(dir.join("src")).unwrap();

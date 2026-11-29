@@ -10,11 +10,19 @@ pub fn scan_extend_blocks(entities_path: &str) -> Result<Vec<ParsedSchema>> {
             continue;
         }
 
-        let source = fs::read_to_string(&path)
-            .with_context(|| format!("Cannot read file: {}", path.display()))?;
+        let source = fs::read_to_string(&path).with_context(|| {
+            tf(
+                runique_i18n::keys::makemigrations::error::CANNOT_READ_FILE,
+                &[path.display()],
+            )
+        })?;
 
-        let blocks = parse_extend_blocks_from_source(&source)
-            .with_context(|| format!("Invalid extend!{{}} in {}", path.display()))?;
+        let blocks = parse_extend_blocks_from_source(&source).with_context(|| {
+            tf(
+                runique_i18n::keys::makemigrations::error::INVALID_EXTEND,
+                &[path.display()],
+            )
+        })?;
         for schema in blocks {
             schemas.push(schema);
         }

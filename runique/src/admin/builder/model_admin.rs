@@ -213,15 +213,17 @@ where
             // `activated_at`): never a grouped action.
             for name in RANK_FLAGS.iter().chain(["is_active"].iter()) {
                 if self.list.actions.iter().any(|a| a.col.as_str() == *name) {
-                    errors.push(format!(
-                        "action: `{name}` has its own rules, never a grouped action"
+                    errors.push(crate::translation::tf(
+                        runique_i18n::keys::build::error::ADMIN_ACTION_OWN_RULES,
+                        &[name],
                     ));
                 }
             }
             for flag in RANK_FLAGS {
                 if self.form.has_field(flag) {
-                    errors.push(format!(
-                        "fields: `{flag}` is a rank flag, never a form field"
+                    errors.push(crate::translation::tf(
+                        runique_i18n::keys::build::error::ADMIN_RANK_FLAG_IN_FIELDS,
+                        &[flag],
                     ));
                 }
             }
@@ -234,8 +236,9 @@ where
                 .into_iter()
                 .chain(self.form.lists_using(name))
             {
-                errors.push(format!(
-                    "{list}: `{name}` is a secret column, never shown, searched, filtered, sorted or written by the admin"
+                errors.push(crate::translation::tf(
+                    runique_i18n::keys::build::error::ADMIN_SECRET_COLUMN_IN_LIST,
+                    &[list.to_string(), name.to_string()],
                 ));
             }
         }
@@ -245,15 +248,15 @@ where
         for action in &self.list.actions {
             let name = action.col.as_str();
             if !self.form.is_empty() && !self.form.writable_on_edit(name) {
-                errors.push(format!(
-                    "action `{}`: `{name}` is not written by the form on edit (in `fields`, not `readonly` or `create_only`)",
-                    action.label
+                errors.push(crate::translation::tf(
+                    runique_i18n::keys::build::error::ADMIN_ACTION_NOT_WRITTEN_ON_EDIT,
+                    &[action.label.to_string(), name.to_string()],
                 ));
             }
             if E::OWNER.is_some_and(|owner| owner.as_str() == name) {
-                errors.push(format!(
-                    "action `{}`: `{name}` is the owner, a transfer is its own operation",
-                    action.label
+                errors.push(crate::translation::tf(
+                    runique_i18n::keys::build::error::ADMIN_ACTION_ON_OWNER,
+                    &[action.label.to_string(), name.to_string()],
                 ));
             }
         }
@@ -266,15 +269,18 @@ where
         for col in self.form.field_columns() {
             let name = col.as_str();
             match model_form.fields.get(name) {
-                None if self.custom_form => errors.push(format!(
-                    "fields: `{name}` is not a field of the form given to `with_form`"
+                None if self.custom_form => errors.push(crate::translation::tf(
+                    runique_i18n::keys::build::error::ADMIN_FIELD_NOT_IN_CUSTOM_FORM,
+                    &[name],
                 )),
-                None => errors.push(format!(
-                    "fields: `{name}` is not a field of the model's form (`ModelMeta::Form`)"
+                None => errors.push(crate::translation::tf(
+                    runique_i18n::keys::build::error::ADMIN_FIELD_NOT_IN_MODEL_FORM,
+                    &[name],
                 )),
                 Some(field) if !field.accepts_column(col.def().get_column_type()) => {
-                    errors.push(format!(
-                        "fields: `{name}`: the form's field can't hold this column's type"
+                    errors.push(crate::translation::tf(
+                        runique_i18n::keys::build::error::ADMIN_FIELD_CANNOT_HOLD_TYPE,
+                        &[name],
                     ));
                 }
                 Some(_) => {}
@@ -291,23 +297,27 @@ where
                 }
                 let Some(col) = E::Column::iter().find(|c| c.as_str() == name) else {
                     if !E::LISTS.contains(&name) {
-                        errors.push(format!(
-                            "with_form: `{name}` is neither a column nor a list field of the model"
+                        errors.push(crate::translation::tf(
+                            runique_i18n::keys::build::error::ADMIN_WITH_FORM_UNKNOWN,
+                            &[name],
                         ));
                     }
                     continue;
                 };
                 if E::SECRET.iter().any(|s| s.as_str() == name) {
-                    errors.push(format!(
-                        "with_form: `{name}` is a secret column, never shown or written by the admin"
+                    errors.push(crate::translation::tf(
+                        runique_i18n::keys::build::error::ADMIN_WITH_FORM_SECRET,
+                        &[name],
                     ));
                 } else if E::IS_ACCOUNT_TABLE && RANK_FLAGS.contains(&name) {
-                    errors.push(format!(
-                        "with_form: `{name}` is a rank flag, never a form field"
+                    errors.push(crate::translation::tf(
+                        runique_i18n::keys::build::error::ADMIN_WITH_FORM_RANK_FLAG,
+                        &[name],
                     ));
                 } else if !field.accepts_column(col.def().get_column_type()) {
-                    errors.push(format!(
-                        "with_form: `{name}`: the form's field can't hold this column's type"
+                    errors.push(crate::translation::tf(
+                        runique_i18n::keys::build::error::ADMIN_WITH_FORM_CANNOT_HOLD_TYPE,
+                        &[name],
                     ));
                 }
             }
@@ -332,8 +342,9 @@ where
                 // A secret column is never the form's to fill.
                 let secret = E::SECRET.iter().any(|s| s.as_str() == name);
                 if !secret && !filled_elsewhere(&col) && !model_form.fields.contains_key(name) {
-                    errors.push(format!(
-                        "with_form: `{name}` is needed to create a row (NOT NULL, no default): the form has no field for it"
+                    errors.push(crate::translation::tf(
+                        runique_i18n::keys::build::error::ADMIN_WITH_FORM_MISSING_REQUIRED,
+                        &[name],
                     ));
                 }
             }
@@ -346,18 +357,21 @@ where
                     continue;
                 }
                 if E::SECRET.iter().any(|s| s.as_str() == name) {
-                    errors.push(format!(
-                        "fields: `{name}` is a secret column needed to create a row (NOT NULL, no default): the admin can never fill it, give it a default"
+                    errors.push(crate::translation::tf(
+                        runique_i18n::keys::build::error::ADMIN_SECRET_REQUIRED,
+                        &[name],
                     ));
                 } else if self.form.has_field(name) {
                     // Listed, but `readonly` takes it out of the create form too.
-                    errors.push(format!(
-                        "fields: `{name}` is needed to create a row (NOT NULL, no default) but is `readonly`: use `create_only` to freeze it after creation, or give it a default"
+                    errors.push(crate::translation::tf(
+                        runique_i18n::keys::build::error::ADMIN_REQUIRED_READONLY,
+                        &[name],
                     ));
                 } else {
-                    errors.push(format!(
-                        "fields: `{name}` is needed to create a row (NOT NULL, no default): add it to `fields` or give it a default"
-                ))
+                    errors.push(crate::translation::tf(
+                        runique_i18n::keys::build::error::ADMIN_REQUIRED_MISSING,
+                        &[name],
+                    ))
                 };
             }
         }

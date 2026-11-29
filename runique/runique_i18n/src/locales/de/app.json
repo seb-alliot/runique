@@ -13,7 +13,11 @@
     "custom": "Benutzerdefinierter Fehler: {}",
     "invalid_query": "Ungültige Query-Parameter: {}",
     "path_not_found": "Der angeforderte Pfad '{}' wurde nicht gefunden",
-    "internal_occurred": "Ein interner Fehler ist aufgetreten"
+    "internal_occurred": "Ein interner Fehler ist aufgetreten",
+    "access_denied": "Zugriff verweigert",
+    "route_not_found": "Route '{}' nicht gefunden.\n\nPrüfen Sie, ob die Route in Ihren Routen existiert!",
+    "route_missing_parameter": "Route '{}': Parameter '{}' fehlt",
+    "route_unknown_parameter": "Route '{}': unbekannter Parameter '{}'"
   },
   "label": {
     "bad_request": "Ungültige Anfrage",

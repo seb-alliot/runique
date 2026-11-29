@@ -1,4 +1,6 @@
 //! `max_size`/`max_size_mb` value parsing (with optional unit suffix).
+use crate::message::say;
+use runique_i18n::keys::dsl::error;
 use syn::{Ident, LitInt, Result, parse::ParseStream};
 
 /// Parses a size with unit (KB, MB, GB). Returns the value in Bytes.
@@ -25,15 +27,12 @@ pub(super) fn parse_size(input: ParseStream) -> Result<u64> {
         "MB" | "M" | "MO" => 1024 * 1024,
         "GB" | "G" | "GO" => 1024 * 1024 * 1024,
         _ => {
-            return Err(syn::Error::new(
-                span,
-                "Unknown size unit. Expected: KB, MB, GB (or K, M, G, KO, MO, GO)",
-            ));
+            return Err(syn::Error::new(span, say(error::UNKNOWN_SIZE_UNIT, &[])));
         }
     };
     value
         .checked_mul(factor)
-        .ok_or_else(|| syn::Error::new(n.span(), "size too large"))
+        .ok_or_else(|| syn::Error::new(n.span(), say(error::SIZE_TOO_LARGE, &[])))
 }
 
 #[cfg(test)]

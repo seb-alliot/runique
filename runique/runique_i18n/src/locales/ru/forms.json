@@ -104,7 +104,17 @@
     "publish_failed": "публикация: {}",
     "remove_staged_failed": "удаление ожидающей загрузки '{}': {}",
     "fields_refused": "сохранение: поля отклонены",
-    "max_size_unsupported": "это поле не принимает max_size"
+    "max_size_unsupported": "это поле не принимает max_size",
+    "model_form_unknown_field": "ModelForm '{}' : поля '{}' нет в схеме",
+    "model_form_password_replaced": "ModelForm '{}': поле '{}' объявлено `password`; `customize` заменил его полем `{}`, которое не хеширует и не скрывает значение",
+    "model_form_integer_replaced": "ModelForm '{}': поле '{}' объявлено `{}`; `customize` заменил его полем `{}`, но оно должно оставаться целочисленным",
+    "model_form_loosened": "ModelForm '{}': поле '{}' — `customize` ослабил `{}`: модель объявляет {}, форма разрешает {}",
+    "field_not_in_form": "Поле '{}' не найдено в форме",
+    "form_without_html": "Не удаётся отрисовать форму: поле 'html' не найдено",
+    "validation_errors": "Ошибки проверки: {}",
+    "global_errors": "Общие ошибки: {}",
+    "read_upload_failed": "чтение загрузки '{}': {}",
+    "staging_lock_symlink": "блокировка временной папки — символическая ссылка"
   },
   "hint": {
     "slug": "Формат: буквы-цифры-дефисы",
@@ -152,6 +162,16 @@
     "cleaned_conversion_failed": "не удалось преобразовать очищенное значение",
     "form_write_failed": "не удалось записать форму",
     "validate": "проверка",
-    "validate_fields_result": "результат validate_fields"
+    "validate_fields_result": "результат validate_fields",
+    "boolean_not_box_value": "логическое значение отклонено: это не то значение, которое отправляет флажок",
+    "boolean_unchecked_required": "обязательный флажок не отмечен",
+    "honeypot_render": "отрисовка honeypot",
+    "js_not_js": "У файла нет расширения .js",
+    "js_absolute": "Абсолютные пути запрещены",
+    "js_traversal": "Выход из папки (../) запрещён"
+  },
+  "label": {
+    "no_limit": "без ограничения",
+    "digits_before_point": "{} цифр до запятой"
   }
 }

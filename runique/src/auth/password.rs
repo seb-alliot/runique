@@ -316,11 +316,24 @@ pub enum ResetLinkError {
 impl std::fmt::Display for ResetLinkError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Blocked => f.write_str("account blocked"),
-            Self::NoMailer => f.write_str("no mailer configured"),
-            Self::Token(e) => write!(f, "token generation failed: {e}"),
-            Self::Render(e) => write!(f, "email render failed: {e}"),
-            Self::Send(e) => write!(f, "email send failed: {e}"),
+            Self::Blocked => f.write_str(&crate::translation::t(
+                runique_i18n::keys::reset::error::LINK_ACCOUNT_BLOCKED,
+            )),
+            Self::NoMailer => f.write_str(&crate::translation::t(
+                runique_i18n::keys::reset::error::LINK_NO_MAILER,
+            )),
+            Self::Token(e) => f.write_str(&crate::translation::tf(
+                runique_i18n::keys::reset::error::LINK_TOKEN_FAILED,
+                &[e],
+            )),
+            Self::Render(e) => f.write_str(&crate::translation::tf(
+                runique_i18n::keys::reset::error::LINK_RENDER_FAILED,
+                &[e],
+            )),
+            Self::Send(e) => f.write_str(&crate::translation::tf(
+                runique_i18n::keys::reset::error::LINK_SEND_FAILED,
+                &[e],
+            )),
         }
     }
 }
@@ -465,7 +478,11 @@ pub async fn handle_forgot_password(
                     .html(builtin_blocked_body(user.username()))
                     .send()
                     .await
-                    .trace_or(log_level, Level::WARN, "blocked account email send");
+                    .trace_or(
+                        log_level,
+                        Level::WARN,
+                        runique_i18n::keys::reset::log::BLOCKED_EMAIL_SEND,
+                    );
             }
             return;
         }
@@ -670,7 +687,7 @@ pub async fn handle_password_reset(
                 request.engine.forget_user_sessions(consumed_user_id).await;
                 logout(&request.session, None).await.trace(
                     crate::log::log_level!(session.store),
-                    "clear this browser's session after the reset",
+                    runique_i18n::keys::reset::log::CLEAR_SESSION_AFTER_RESET,
                 );
                 if let Some(level) = crate::log::log_level!(auth.reset) {
                     crate::runique_log!(level, email = %email_clean, "{}", crate::translation::t(runique_i18n::keys::reset::log::PASSWORD_RESET_OK));

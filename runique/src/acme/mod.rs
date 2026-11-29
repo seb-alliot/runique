@@ -77,9 +77,10 @@ pub async fn obtain_certificate(
             }
         }
 
-        let mut challenge = authz
-            .challenge(ChallengeType::Http01)
-            .ok_or("No HTTP-01 challenge available for this domain")?;
+        let mut challenge = authz.challenge(ChallengeType::Http01).ok_or_else(|| {
+            crate::translation::t(runique_i18n::keys::server::error::ACME_NO_HTTP_CHALLENGE)
+                .into_owned()
+        })?;
 
         let key_auth = challenge.key_authorization().as_str().to_string();
         let token = challenge.token.clone();

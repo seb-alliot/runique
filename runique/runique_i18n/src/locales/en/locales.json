@@ -1,0 +1,13 @@
+{
+  "error": {
+    "not_a_language": "{}: a language folder is named by its code, in lowercase (fr, pt-br)",
+    "not_text": "{}: `{}` is neither a text nor a section",
+    "same_name": "`{}` names two languages",
+    "unknown_fallback": "{}/lang.json: the fallback `{}` is not a language",
+    "fallback_loop": "{}/lang.json: its fallbacks never reach English",
+    "too_many": "too many languages",
+    "expected_object": "expected an object",
+    "must_be_string": "`{}` must be a string",
+    "aliases_not_strings": "`aliases` must be a list of strings"
+  }
+}

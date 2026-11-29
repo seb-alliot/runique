@@ -24,5 +24,8 @@
   "account_not_created_mailer_configuration_missing": "аккаунт не создан: настройки почты отсутствуют или неполны",
   "admin_rights_grid_write_failed": "не удалось записать таблицу прав администратора",
   "group_rights_grid_write_failed": "не удалось записать таблицу прав группы",
-  "group_transfer_failed": "не удалось передать группу"
+  "group_transfer_failed": "не удалось передать группу",
+  "dashboard_counts": "счётчики панели",
+  "template_key_remove": "удаление ключа сессии шаблона админки",
+  "template_key_insert": "добавление ключа сессии шаблона админки"
 }

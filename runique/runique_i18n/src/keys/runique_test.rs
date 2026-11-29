@@ -24,4 +24,5 @@ pub mod error {
 pub mod label {
     pub const EXPECTED: &str = "runique_test.label.expected";
     pub const IN_MEMORY: &str = "runique_test.label.in_memory";
+    pub const UNNAMED_TEST: &str = "runique_test.label.unnamed_test";
 }

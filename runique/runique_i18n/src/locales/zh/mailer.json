@@ -18,6 +18,10 @@
     "send_failed": "发送邮件时出错：{}"
   },
   "label": {
-    "no_content": "（无内容）"
+    "no_content": "（无内容）",
+    "preview_from": "  发件人： {}",
+    "preview_to": "  收件人： {}",
+    "preview_subject": "  主题：   {}",
+    "preview_reply_to": "  回复至： {}"
   }
 }

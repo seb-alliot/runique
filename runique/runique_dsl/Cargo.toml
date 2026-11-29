@@ -16,6 +16,7 @@ big-pk = []
 pk-uuid = []
 
 [dependencies]
+runique_i18n.workspace = true
 syn = { workspace = true, features = ["extra-traits"] }
 proc-macro2 = "1"
 

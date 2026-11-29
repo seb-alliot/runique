@@ -104,7 +104,17 @@
     "publish_failed": "publish: {}",
     "remove_staged_failed": "remove staged upload '{}': {}",
     "fields_refused": "save: fields refused",
-    "max_size_unsupported": "this field doesn't take max_size"
+    "max_size_unsupported": "this field doesn't take max_size",
+    "model_form_unknown_field": "ModelForm '{}' : field '{}' does not exist in the schema",
+    "model_form_password_replaced": "ModelForm '{}': field '{}' is declared `password`; `customize` replaced it with a `{}` field, which would neither hash nor hide it",
+    "model_form_integer_replaced": "ModelForm '{}': field '{}' is declared `{}`; `customize` replaced it with a `{}` field, but it must stay an integer field",
+    "model_form_loosened": "ModelForm '{}': field '{}' — `customize` loosened `{}`: the model declares {}, the form allows {}",
+    "field_not_in_form": "Field '{}' not found in form",
+    "form_without_html": "Cannot render form: no 'html' field found",
+    "validation_errors": "Validation errors: {}",
+    "global_errors": "Global errors: {}",
+    "read_upload_failed": "read upload '{}': {}",
+    "staging_lock_symlink": "staging lock is a symlink"
   },
   "hint": {
     "slug": "Format: letters-digits-hyphens",
@@ -152,6 +162,16 @@
     "cleaned_conversion_failed": "cleaned conversion failed",
     "form_write_failed": "form write failed",
     "validate": "validate",
-    "validate_fields_result": "validate_fields result"
+    "validate_fields_result": "validate_fields result",
+    "boolean_not_box_value": "boolean refused: not the value the box sends",
+    "boolean_unchecked_required": "required box left unchecked",
+    "honeypot_render": "honeypot render",
+    "js_not_js": "File does not have .js extension",
+    "js_absolute": "Absolute paths are not allowed",
+    "js_traversal": "Path traversal (../) is not allowed"
+  },
+  "label": {
+    "no_limit": "no limit",
+    "digits_before_point": "{} digits before the point"
   }
 }

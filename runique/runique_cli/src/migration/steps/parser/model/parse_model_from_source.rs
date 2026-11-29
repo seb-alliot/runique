@@ -1,4 +1,5 @@
 use super::*;
+use runique_i18n::tf;
 
 /// Same as [`parse_schema_from_source`], with the list fields' tables.
 pub fn parse_model_from_source(source: &str) -> Result<Option<ParsedModel>> {
@@ -12,8 +13,11 @@ pub fn parse_model_from_source(source: &str) -> Result<Option<ParsedModel>> {
     }
     if models.len() > 1 {
         bail!(
-            "{} `model!{{}}` declarations in one file — one model per file",
-            models.len()
+            "{}",
+            tf(
+                runique_i18n::keys::makemigrations::error::MODELS_IN_ONE_FILE,
+                &[models.len()]
+            )
         );
     }
     Ok(models.pop().map(|model| {

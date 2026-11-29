@@ -1,5 +1,8 @@
 //! Keys of `database`.
 pub mod error {
+    pub const DB_NAME_MISSING: &str = "database.error.db_name_missing";
+    pub const DB_PASSWORD_MISSING: &str = "database.error.db_password_missing";
+    pub const DB_USER_MISSING: &str = "database.error.db_user_missing";
     pub const KEYS_WITHOUT_ENGINE: &str = "database.error.keys_without_engine";
     pub const LIST_POSTGRES_ONLY: &str = "database.error.list_postgres_only";
     pub const LIST_VALUE_NOT_IN_ENUM: &str = "database.error.list_value_not_in_enum";
@@ -7,7 +10,9 @@ pub mod error {
     pub const REASON_SQLITE_NO_FILE: &str = "database.error.reason_sqlite_no_file";
     pub const REASON_UNKNOWN_START: &str = "database.error.reason_unknown_start";
     pub const REASON_UNREADABLE: &str = "database.error.reason_unreadable";
+    pub const RECORD_NOT_FOUND: &str = "database.error.record_not_found";
     pub const SEARCH_ONE_MULTIPLE: &str = "database.error.search_one_multiple";
+    pub const UNSUPPORTED_ENGINE: &str = "database.error.unsupported_engine";
     pub const UNSUPPORTED_URL_SCHEME: &str = "database.error.unsupported_url_scheme";
     pub const URL_FAILED_KEYS_UNUSABLE: &str = "database.error.url_failed_keys_unusable";
     pub const URL_FAILED_TRYING_KEYS: &str = "database.error.url_failed_trying_keys";

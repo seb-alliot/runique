@@ -376,39 +376,44 @@ impl<E: EntityTrait> ListConfig<E> {
         for (field, cols) in [("links", &self.links), ("sortable", &self.sortable)] {
             for col in cols {
                 if !self.display.iter().any(|c| c.as_str() == col.as_str()) {
-                    list_error.push(format!(
-                        "{field}: column `{}` is not in display",
-                        col.as_str()
+                    list_error.push(crate::translation::tf(
+                        runique_i18n::keys::build::error::ADMIN_COLUMN_NOT_IN_DISPLAY,
+                        &[field, col.as_str()],
                     ));
                 }
             }
         }
 
         if self.search_help.is_some() && self.search.as_ref().is_some_and(Vec::is_empty) {
-            list_error.push("search_help: search is disabled (`search([])`)".to_string());
+            list_error.push(
+                crate::translation::t(
+                    runique_i18n::keys::build::error::ADMIN_SEARCH_HELP_WITHOUT_SEARCH,
+                )
+                .into_owned(),
+            );
         }
 
         for (i, action) in self.actions.iter().enumerate() {
             let name = action.col.as_str();
             if E::PrimaryKey::iter().any(|k| k.into_column().as_str() == name) {
-                list_error.push(format!(
-                    "action `{}`: `{name}` is the primary key",
-                    action.label
+                list_error.push(crate::translation::tf(
+                    runique_i18n::keys::build::error::ADMIN_ACTION_ON_PRIMARY_KEY,
+                    &[action.label.to_string(), name.to_string()],
                 ));
             }
             if !value_fits::<E>(action.col, &action.value) {
-                list_error.push(format!(
-                    "action `{}`: the value does not fit the column `{name}`",
-                    action.label
+                list_error.push(crate::translation::tf(
+                    runique_i18n::keys::build::error::ADMIN_ACTION_VALUE_DOES_NOT_FIT,
+                    &[action.label.to_string(), name.to_string()],
                 ));
             }
             if self.actions[..i]
                 .iter()
                 .any(|a| a.col.as_str() == name && a.value == action.value)
             {
-                list_error.push(format!(
-                    "action `{}`: `{name}` already set to this value",
-                    action.label
+                list_error.push(crate::translation::tf(
+                    runique_i18n::keys::build::error::ADMIN_ACTION_VALUE_TWICE,
+                    &[action.label.to_string(), name.to_string()],
                 ));
             }
         }

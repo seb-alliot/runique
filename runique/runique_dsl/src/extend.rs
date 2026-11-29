@@ -1,6 +1,8 @@
 //! `extend!{}`: adds fields to a framework table. Reuses the `model!{}` field
 //! and enum grammar.
 use crate::ast::{EnumDef, FormFieldDecl};
+use crate::message::say;
+use runique_i18n::keys::dsl::error;
 use syn::{
     Ident, LitStr, Token, braced,
     parse::{Parse, ParseStream},
@@ -21,7 +23,10 @@ impl Parse for ExtendDsl {
     fn parse(input: ParseStream) -> syn::Result<Self> {
         let kw: Ident = input.parse()?;
         if kw != "table" {
-            return Err(syn::Error::new(kw.span(), "extend!{}: expected 'table'"));
+            return Err(syn::Error::new(
+                kw.span(),
+                say(error::EXTEND_EXPECTED_TABLE, &[]),
+            ));
         }
         input.parse::<Token![:]>()?;
         let table: LitStr = input.parse()?;
@@ -30,10 +35,7 @@ impl Parse for ExtendDsl {
         if !EXTENDABLE.contains(&table.value().as_str()) {
             return Err(syn::Error::new(
                 table.span(),
-                format!(
-                    "extend!{{}}: only `eihwaz_users` and `eihwaz_groupes` can be extended, not `{}`; a table of your own is declared with `model!{{}}`",
-                    table.value()
-                ),
+                say(error::EXTEND_TABLE_NOT_EXTENDABLE, &[&table.value()]),
             ));
         }
         input.parse::<Token![,]>()?;
@@ -56,7 +58,10 @@ impl Parse for ExtendDsl {
 
         let kw: Ident = input.parse()?;
         if kw != "fields" {
-            return Err(syn::Error::new(kw.span(), "extend!{}: expected 'fields'"));
+            return Err(syn::Error::new(
+                kw.span(),
+                say(error::EXTEND_EXPECTED_FIELDS, &[]),
+            ));
         }
         input.parse::<Token![:]>()?;
         let fields_content;
@@ -68,7 +73,7 @@ impl Parse for ExtendDsl {
             if field.field_type.is_list() {
                 return Err(syn::Error::new(
                     field.name.span(),
-                    "extend!{}: list fields (`checkbox`, `multichoice`) aren't supported on framework tables",
+                    say(error::EXTEND_LIST_FIELD, &[]),
                 ));
             }
             fields.push(field);

@@ -32,6 +32,8 @@
   "error": {
     "acme_not_compiled": "ACME_ENABLED=true ですが、`acme` フィーチャーがコンパイルされていません。",
     "acme_authorization_status": "予期しない認可ステータス：{}",
-    "acme_order_not_ready": "ACME の注文が準備できていません：{}"
+    "acme_order_not_ready": "ACME の注文が準備できていません：{}",
+    "acme_no_http_challenge": "このドメインで利用できる HTTP-01 チャレンジがありません",
+    "secret_key_default": "[runique] 警告: SECRET_KEY が定義されていません — デフォルトのキーを使います。CSRF トークンは安全ではありません。.env ファイルに SECRET_KEY を定義してください。"
   }
 }

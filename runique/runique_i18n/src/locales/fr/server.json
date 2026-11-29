@@ -32,6 +32,8 @@
   "error": {
     "acme_not_compiled": "ACME_ENABLED=true mais la feature `acme` n'est pas compilée.",
     "acme_authorization_status": "statut d'autorisation inattendu : {}",
-    "acme_order_not_ready": "commande ACME pas prête : {}"
+    "acme_order_not_ready": "commande ACME pas prête : {}",
+    "acme_no_http_challenge": "Aucun défi HTTP-01 disponible pour ce domaine",
+    "secret_key_default": "[runique] ATTENTION : SECRET_KEY n'est pas défini — clé par défaut utilisée. Les jetons CSRF ne sont pas sûrs. Définissez SECRET_KEY dans votre fichier .env."
   }
 }

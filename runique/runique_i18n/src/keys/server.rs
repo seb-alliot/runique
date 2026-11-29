@@ -1,8 +1,10 @@
 //! Keys of `server`.
 pub mod error {
     pub const ACME_AUTHORIZATION_STATUS: &str = "server.error.acme_authorization_status";
+    pub const ACME_NO_HTTP_CHALLENGE: &str = "server.error.acme_no_http_challenge";
     pub const ACME_NOT_COMPILED: &str = "server.error.acme_not_compiled";
     pub const ACME_ORDER_NOT_READY: &str = "server.error.acme_order_not_ready";
+    pub const SECRET_KEY_DEFAULT: &str = "server.error.secret_key_default";
 }
 pub mod hint {
     pub const STOP: &str = "server.hint.stop";

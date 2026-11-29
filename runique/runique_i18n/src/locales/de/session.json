@@ -19,11 +19,25 @@
     "session_db_validity_check_failed_memory": "Gültigkeitsprüfung in der Datenbank für eine Sitzung im Speicher (cookie_id) fehlgeschlagen: {}",
     "session_db_fallback_load_failed_cookie": "Ersatzladen der Sitzung aus der Datenbank fehlgeschlagen (Suche nach cookie_id): {}",
     "delete_session_db_failed": "Löschen der Sitzung aus der Datenbank fehlgeschlagen: {}",
-    "stored_session_data_could_not_decrypted": "die gespeicherten Sitzungsdaten konnten nicht entschlüsselt werden"
+    "stored_session_data_could_not_decrypted": "die gespeicherten Sitzungsdaten konnten nicht entschlüsselt werden",
+    "persist_to_db": "Sitzung in der Datenbank speichern",
+    "invalidate_others_exclusive": "andere Sitzungen beenden (exklusive Anmeldung)",
+    "delete_refused_exclusive_row": "Zeile einer abgelehnten exklusiven Anmeldung löschen",
+    "close_refused_exclusive": "Sitzung einer abgelehnten exklusiven Anmeldung schließen",
+    "decode_user_for_backup": "user_id der Sitzung für die Datenbanksicherung dekodieren",
+    "serialize_for_backup": "Sitzungsdaten für die Datenbanksicherung serialisieren",
+    "decode_user_for_invalidate": "user_id der Sitzung für invalidate_user_sessions dekodieren",
+    "decode_user_exclusive_check": "user_id der Sitzung dekodieren (Prüfung der exklusiven Anmeldung)",
+    "decode_other_user_exclusive_sweep": "user_id einer anderen Sitzung dekodieren (Bereinigung der exklusiven Anmeldung)",
+    "flash_insert": "Flash-Nachricht in die Sitzung einfügen",
+    "flash_remove": "Flash-Nachrichten aus der Sitzung entfernen",
+    "close_session_inactive_account": "Sitzung eines gelöschten oder inaktiven Kontos oder eine veraltete Sitzung schließen",
+    "close_session_cannot_sign_in": "Sitzung eines Kontos schließen, das sich nicht mehr anmelden darf"
   },
   "error": {
     "encrypt_failed": "die Sitzungsdaten konnten nicht verschlüsselt werden",
     "create_empty_cookie": "Sitzung erstellen: leere cookie_id abgelehnt",
-    "upsert_empty_cookie": "Sitzung speichern: leere cookie_id abgelehnt"
+    "upsert_empty_cookie": "Sitzung speichern: leere cookie_id abgelehnt",
+    "store_capacity_exceeded": "Kapazität des Sitzungsspeichers überschritten"
   }
 }

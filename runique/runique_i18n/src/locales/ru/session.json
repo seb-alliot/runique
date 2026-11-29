@@ -19,11 +19,25 @@
     "session_db_validity_check_failed_memory": "не удалось проверить в базе данных сессию из памяти (cookie_id): {}",
     "session_db_fallback_load_failed_cookie": "не удалось загрузить сессию из базы данных (поиск по cookie_id): {}",
     "delete_session_db_failed": "не удалось удалить сессию из базы данных: {}",
-    "stored_session_data_could_not_decrypted": "не удалось расшифровать сохранённые данные сессии"
+    "stored_session_data_could_not_decrypted": "не удалось расшифровать сохранённые данные сессии",
+    "persist_to_db": "сохранение сессии в базе",
+    "invalidate_others_exclusive": "закрытие других сессий (эксклюзивный вход)",
+    "delete_refused_exclusive_row": "удаление строки отклонённого эксклюзивного входа",
+    "close_refused_exclusive": "закрытие сессии отклонённого эксклюзивного входа",
+    "decode_user_for_backup": "чтение user_id сессии для копии в базе",
+    "serialize_for_backup": "сериализация данных сессии для копии в базе",
+    "decode_user_for_invalidate": "чтение user_id сессии для invalidate_user_sessions",
+    "decode_user_exclusive_check": "чтение user_id сессии (проверка эксклюзивного входа)",
+    "decode_other_user_exclusive_sweep": "чтение user_id другой сессии (очистка при эксклюзивном входе)",
+    "flash_insert": "добавление flash-сообщения в сессию",
+    "flash_remove": "удаление flash-сообщений из сессии",
+    "close_session_inactive_account": "закрытие сессии удалённой или неактивной учётной записи либо устаревшей сессии",
+    "close_session_cannot_sign_in": "закрытие сессии учётной записи, которой больше нельзя входить"
   },
   "error": {
     "encrypt_failed": "не удалось зашифровать данные сессии",
     "create_empty_cookie": "создание сессии: пустой cookie_id отклонён",
-    "upsert_empty_cookie": "сохранение сессии: пустой cookie_id отклонён"
+    "upsert_empty_cookie": "сохранение сессии: пустой cookie_id отклонён",
+    "store_capacity_exceeded": "превышена ёмкость хранилища сессий"
   }
 }

@@ -12,5 +12,9 @@
     "honeypot_field_name_insert_into_session": "honeypot field name insert into session failed",
     "open_redirect_blocked": "open redirect blocked",
     "rate_limited": "rate limited"
+  },
+  "label": {
+    "no_host": "<no host>",
+    "invalid_host_header": "<invalid host header>"
   }
 }

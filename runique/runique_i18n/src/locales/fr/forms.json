@@ -104,7 +104,17 @@
     "publish_failed": "publication : {}",
     "remove_staged_failed": "suppression du fichier en attente '{}' : {}",
     "fields_refused": "enregistrement : champs refusés",
-    "max_size_unsupported": "ce champ ne prend pas max_size"
+    "max_size_unsupported": "ce champ ne prend pas max_size",
+    "model_form_unknown_field": "ModelForm '{}' : le champ '{}' n'existe pas dans le schéma",
+    "model_form_password_replaced": "ModelForm '{}' : le champ '{}' est déclaré `password` ; `customize` l'a remplacé par un champ `{}`, qui ne le hacherait ni ne le masquerait",
+    "model_form_integer_replaced": "ModelForm '{}' : le champ '{}' est déclaré `{}` ; `customize` l'a remplacé par un champ `{}`, mais il doit rester un champ entier",
+    "model_form_loosened": "ModelForm '{}' : champ '{}' — `customize` a assoupli `{}` : le modèle déclare {}, le formulaire permet {}",
+    "field_not_in_form": "Champ '{}' introuvable dans le formulaire",
+    "form_without_html": "Impossible d'afficher le formulaire : aucun champ 'html' trouvé",
+    "validation_errors": "Erreurs de validation : {}",
+    "global_errors": "Erreurs globales : {}",
+    "read_upload_failed": "lecture de l'envoi '{}' : {}",
+    "staging_lock_symlink": "le verrou du dossier de dépôt est un lien symbolique"
   },
   "hint": {
     "slug": "Format : lettres-chiffres-tirets",
@@ -152,6 +162,16 @@
     "cleaned_conversion_failed": "échec de la conversion de la valeur nettoyée",
     "form_write_failed": "échec de l'écriture du formulaire",
     "validate": "validation",
-    "validate_fields_result": "résultat de validate_fields"
+    "validate_fields_result": "résultat de validate_fields",
+    "boolean_not_box_value": "booléen refusé : ce n'est pas la valeur que la case envoie",
+    "boolean_unchecked_required": "case obligatoire non cochée",
+    "honeypot_render": "rendu du pot de miel",
+    "js_not_js": "Le fichier n'a pas l'extension .js",
+    "js_absolute": "Les chemins absolus ne sont pas permis",
+    "js_traversal": "La remontée de dossier (../) n'est pas permise"
+  },
+  "label": {
+    "no_limit": "aucune limite",
+    "digits_before_point": "{} chiffres avant la virgule"
   }
 }

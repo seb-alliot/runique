@@ -1,6 +1,8 @@
 //! `meta: { ordering:, unique_together:, indexes:, verbose_name:, ... }`
 //! block parsing.
 use crate::ast::MetaDef;
+use crate::message::say;
+use runique_i18n::keys::dsl::error;
 use syn::{
     Ident, LitStr, Result, Token,
     parse::{Parse, ParseStream},
@@ -72,7 +74,7 @@ impl Parse for MetaDef {
                 other => {
                     return Err(syn::Error::new(
                         key.span(),
-                        format!("Unknown meta key: '{}'", other),
+                        say(error::UNKNOWN_META_KEY, &[&other]),
                     ));
                 }
             }

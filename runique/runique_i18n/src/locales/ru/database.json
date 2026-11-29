@@ -14,7 +14,12 @@
     "unsupported_url_scheme": "Неподдерживаемая схема URL базы данных",
     "list_postgres_only": "ListField::fetch_with работает только с Postgres: прочитайте строки, затем вызовите load_<поле>()",
     "list_value_not_in_enum": "значение списка `{}` не соответствует своему перечислению",
-    "search_one_multiple": "search!.one(): возвращено несколько строк"
+    "search_one_multiple": "search!.one(): возвращено несколько строк",
+    "unsupported_engine": " Неподдерживаемый DB_ENGINE: {}\n\nПоддерживаемые движки: postgres, mysql, sqlite\nИли задайте DATABASE_URL напрямую.",
+    "db_user_missing": " DB_USER не задан для {}\n\nНеобходимые переменные:\n  - DB_USER\n  - DB_PASSWORD\n  - DB_HOST (необязательно, по умолчанию: localhost)\n  - DB_PORT (необязательно, по умолчанию: {})\n  - DB_NAME",
+    "db_password_missing": " DB_PASSWORD не задан для {}",
+    "db_name_missing": " DB_NAME не задан для {}",
+    "record_not_found": "Запись не найдена"
   },
   "info": {
     "url_incomplete_reminder": "Подключение установлено по ключам DB_*. DATABASE_URL по-прежнему неполная ({}): исправьте или удалите её."

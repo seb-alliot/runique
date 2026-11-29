@@ -134,18 +134,43 @@ pub(crate) fn missing_pages(
         if let Some(path) = templates.page_template(page).and_then(|t| t.dev.as_deref())
             && !loaded(path)
         {
-            missing.push(format!("{page:?} page: `{path}`"));
+            missing.push(crate::translation::tf(
+                runique_i18n::keys::build::error::ADMIN_TEMPLATE_MISSING,
+                &[
+                    crate::translation::tf(
+                        runique_i18n::keys::build::label::ADMIN_PAGE,
+                        &[format!("{page:?}")],
+                    ),
+                    path.to_string(),
+                ],
+            ));
         }
     }
     if let Some(path) = templates.htmx.dev.as_deref()
         && !loaded(path)
     {
-        missing.push(format!("List fragment (htmx): `{path}`"));
+        missing.push(crate::translation::tf(
+            runique_i18n::keys::build::error::ADMIN_TEMPLATE_MISSING,
+            &[
+                crate::translation::t(runique_i18n::keys::build::label::ADMIN_LIST_FRAGMENT)
+                    .into_owned(),
+                path.to_string(),
+            ],
+        ));
     }
     for (key, t) in models {
         for (page, path) in &t.pages {
             if !loaded(path.as_str()) {
-                missing.push(format!("model `{key}`, {page:?} page: `{path}`"));
+                missing.push(crate::translation::tf(
+                    runique_i18n::keys::build::error::ADMIN_TEMPLATE_MISSING,
+                    &[
+                        crate::translation::tf(
+                            runique_i18n::keys::build::label::ADMIN_MODEL_PAGE,
+                            &[key.to_string(), format!("{page:?}")],
+                        ),
+                        path.to_string(),
+                    ],
+                ));
             }
         }
     }
@@ -291,8 +316,14 @@ pub(crate) fn unknown_variables(
         unknown.sort_unstable();
         for name in unknown {
             match closest(name, allowed) {
-                Some(hint) => problems.push(format!(
-                    "{label} `{path}`: `{name}` (did you mean `{hint}`?)"
+                Some(hint) => problems.push(crate::translation::tf(
+                    runique_i18n::keys::build::error::ADMIN_TEMPLATE_UNKNOWN_VARIABLE_HINT,
+                    &[
+                        label.clone(),
+                        path.to_string(),
+                        name.to_string(),
+                        hint.to_string(),
+                    ],
                 )),
                 None => problems.push(format!("{label} `{path}`: `{name}`")),
             }
@@ -307,12 +338,20 @@ pub(crate) fn unknown_variables(
 
     for page in Page::ALL {
         if let Some(path) = templates.page_template(page).and_then(|t| t.dev.as_deref()) {
-            check(format!("{page:?} page"), path, allowed_of(page));
+            check(
+                crate::translation::tf(
+                    runique_i18n::keys::build::label::ADMIN_PAGE,
+                    &[format!("{page:?}")],
+                ),
+                path,
+                allowed_of(page),
+            );
         }
     }
     if let Some(path) = templates.htmx.dev.as_deref() {
         check(
-            "List fragment (htmx)".to_string(),
+            crate::translation::t(runique_i18n::keys::build::label::ADMIN_LIST_FRAGMENT)
+                .into_owned(),
             path,
             allowed_of(Page::List),
         );
@@ -320,7 +359,10 @@ pub(crate) fn unknown_variables(
     for (key, t) in models {
         for (page, path) in &t.pages {
             check(
-                format!("model `{key}`, {page:?} page"),
+                crate::translation::tf(
+                    runique_i18n::keys::build::label::ADMIN_MODEL_PAGE,
+                    &[key.to_string(), format!("{page:?}")],
+                ),
                 path.as_str(),
                 allowed_of(*page),
             );

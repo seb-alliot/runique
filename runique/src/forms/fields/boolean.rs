@@ -89,13 +89,13 @@ impl FormField for BooleanField {
             // The rendered box only sends its own value: anything else was forged.
             Err(()) => Some((
                 t(runique_i18n::keys::forms::error::VALUE_UNCONVERTIBLE).into_owned(),
-                "boolean refused: not the value the box sends",
+                runique_i18n::keys::forms::log::BOOLEAN_NOT_BOX_VALUE,
             )),
             Ok(false) if self.base.is_required.choice => Some((
                 self.base.is_required.message.clone().unwrap_or_else(|| {
                     t(runique_i18n::keys::forms::error::MUST_BE_CHECKED).into_owned()
                 }),
-                "required box left unchecked",
+                runique_i18n::keys::forms::log::BOOLEAN_UNCHECKED_REQUIRED,
             )),
             Ok(_) => None,
         };
@@ -104,7 +104,7 @@ impl FormField for BooleanField {
             return true;
         };
         if let Some(level) = crate::log::log_level!(forms.validate) {
-            crate::runique_log!(level, field = %self.base.name, reason, "{}", crate::translation::t(runique_i18n::keys::forms::log::BOOLEAN_FIELD_REFUSED));
+            crate::runique_log!(level, field = %self.base.name, reason = %crate::translation::t(reason), "{}", crate::translation::t(runique_i18n::keys::forms::log::BOOLEAN_FIELD_REFUSED));
         }
         self.set_error(message);
         false

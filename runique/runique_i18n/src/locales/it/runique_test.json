@@ -23,6 +23,7 @@
   },
   "label": {
     "expected": "atteso",
-    "in_memory": "in memoria: ogni test parte da un database vuoto"
+    "in_memory": "in memoria: ogni test parte da un database vuoto",
+    "unnamed_test": "test senza nome"
   }
 }

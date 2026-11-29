@@ -39,7 +39,7 @@ impl FormRenderer {
     pub fn add_js(&mut self, files: &[&str]) {
         for file in files {
             if let Some(reason) = Self::validate_js_path(file) {
-                warn!(file = %file, reason = reason, "{}", crate::translation::t(runique_i18n::keys::forms::log::SKIPPING_JS_FILE));
+                warn!(file = %file, reason = %crate::translation::t(reason), "{}", crate::translation::t(runique_i18n::keys::forms::log::SKIPPING_JS_FILE));
                 continue;
             }
             self.js_files.push(file.to_string());
@@ -48,13 +48,13 @@ impl FormRenderer {
 
     fn validate_js_path(file: &str) -> Option<&'static str> {
         if !file.ends_with(".js") {
-            return Some("File does not have .js extension");
+            return Some(runique_i18n::keys::forms::log::JS_NOT_JS);
         }
         if file.starts_with('/') || file.starts_with('\\') {
-            return Some("Absolute paths are not allowed");
+            return Some(runique_i18n::keys::forms::log::JS_ABSOLUTE);
         }
         if file.contains("../") {
-            return Some("Path traversal (../) is not allowed");
+            return Some(runique_i18n::keys::forms::log::JS_TRAVERSAL);
         }
         None
     }

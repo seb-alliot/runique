@@ -8,6 +8,8 @@ use crate::ast::{
     EnumDef, FieldDef, FieldOption, FkAction, FormFieldDecl, MetaDef, ModelInput, PkDef,
     RelationDef,
 };
+use crate::message::say;
+use runique_i18n::keys::dsl::error;
 use std::collections::HashSet;
 use syn::{
     Ident, LitStr, Result, Token,
@@ -47,7 +49,10 @@ fn parse_header(input: ParseStream) -> Result<ModelHeader> {
     // table: "eihwaz_users",
     let table_kw: Ident = input.parse()?;
     if table_kw != "table" {
-        return Err(syn::Error::new(table_kw.span(), "Expected `table:`"));
+        return Err(syn::Error::new(
+            table_kw.span(),
+            say(error::EXPECTED_TABLE_KEYWORD, &[]),
+        ));
     }
     input.parse::<Token![:]>()?;
     let table: LitStr = input.parse()?;
@@ -57,7 +62,7 @@ fn parse_header(input: ParseStream) -> Result<ModelHeader> {
     if table.value().starts_with("eihwaz_") {
         return Err(syn::Error::new(
             table.span(),
-            "`eihwaz_` tables belong to the framework: extend `eihwaz_users` or `eihwaz_groupes` with `extend!{}`, or name your table otherwise",
+            say(error::FRAMEWORK_TABLE_NAME, &[]),
         ));
     }
     input.parse::<Token![,]>()?;
@@ -73,7 +78,7 @@ fn parse_header(input: ParseStream) -> Result<ModelHeader> {
         if old.value().starts_with("eihwaz_") {
             return Err(syn::Error::new(
                 old.span(),
-                "`eihwaz_` tables belong to the framework: a model's table can't be renamed from one",
+                say(error::FRAMEWORK_TABLE_RENAME, &[]),
             ));
         }
         renamed_from = Some(old.value());
@@ -81,7 +86,10 @@ fn parse_header(input: ParseStream) -> Result<ModelHeader> {
         pk_kw = input.parse()?;
     }
     if pk_kw != "pk" {
-        return Err(syn::Error::new(pk_kw.span(), "Expected `pk:`"));
+        return Err(syn::Error::new(
+            pk_kw.span(),
+            say(error::EXPECTED_PK_KEYWORD, &[]),
+        ));
     }
     input.parse::<Token![:]>()?;
     let pk = PkDef::parse(input)?;
@@ -115,7 +123,7 @@ fn parse_optional_enums_block(input: ParseStream) -> Result<Vec<EnumDef>> {
         if !seen_enum_names.insert(def.name.to_string()) {
             return Err(syn::Error::new(
                 def.name.span(),
-                format!("Enum '{}' is declared more than once", def.name),
+                say(error::ENUM_DUPLICATE, &[&def.name]),
             ));
         }
         enums.push(def);
@@ -157,17 +165,14 @@ fn parse_fields_block(input: ParseStream, pk_name: &str) -> Result<FieldsBlock> 
         if !seen_field_names.insert(ff.name.to_string()) {
             return Err(syn::Error::new(
                 ff.name.span(),
-                format!("Field '{}' is declared more than once", ff.name),
+                say(error::FIELD_DUPLICATE, &[&ff.name]),
             ));
         }
         if ff.field_type.is_list() {
             if RESERVED_LIST_NAMES.contains(&ff.name.to_string().as_str()) {
                 return Err(syn::Error::new(
                     ff.name.span(),
-                    format!(
-                        "list field `{}`: the model gets a method of that name, which would hide SeaORM's — pick another name",
-                        ff.name
-                    ),
+                    say(error::LIST_FIELD_RESERVED_NAME, &[&ff.name]),
                 ));
             }
             lists.push(ff);
@@ -219,10 +224,7 @@ fn parse_optional_relations_block(input: ParseStream) -> Result<Vec<RelationDef>
         if !seen_relations.insert(key.clone()) {
             return Err(syn::Error::new(
                 model_ident.span(),
-                format!(
-                    "Relation '{}' toward '{}' is declared more than once",
-                    key.0, key.1
-                ),
+                say(error::RELATION_DUPLICATE, &[&key.0, &key.1]),
             ));
         }
         relations.push(rel);
@@ -262,7 +264,7 @@ fn validate_meta_field_refs(
         if !seen_field_names.contains(&ident.to_string()) {
             return Err(syn::Error::new(
                 ident.span(),
-                format!("'{}' in `meta` is not a declared field", ident),
+                say(error::META_UNKNOWN_FIELD, &[ident]),
             ));
         }
         Ok(())
@@ -303,7 +305,7 @@ fn validate_belongs_to(relations: &[RelationDef], fields: &[FieldDef]) -> Result
         let Some(field) = fields.iter().find(|f| f.name == *via) else {
             return Err(syn::Error::new(
                 via.span(),
-                format!("belongs_to: `{via}` is not a declared field"),
+                say(error::BELONGS_TO_UNKNOWN_FIELD, &[via]),
             ));
         };
         let set_null = [on_delete, on_update]
@@ -316,7 +318,7 @@ fn validate_belongs_to(relations: &[RelationDef], fields: &[FieldDef]) -> Result
         if set_null && !nullable {
             return Err(syn::Error::new(
                 via.span(),
-                format!("belongs_to: `set_null` needs `{via}` to be declared `nullable`"),
+                say(error::BELONGS_TO_SET_NULL_NOT_NULLABLE, &[via]),
             ));
         }
     }
@@ -367,9 +369,7 @@ fn validate_owner(meta: &Option<MetaDef>, relations: &[RelationDef]) -> Result<(
     }
     Err(syn::Error::new(
         owner.span(),
-        format!(
-            "`owner: {owner}` must be a column linked to the `eihwaz_users` model via a `belongs_to` relation"
-        ),
+        say(error::OWNER_NOT_LINKED, &[owner]),
     ))
 }
 

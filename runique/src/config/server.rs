@@ -52,8 +52,10 @@ impl ServerConfig {
                 let key = env::var("SECRET_KEY").unwrap_or_else(|_| DEFAULT_SECRET_KEY.to_string());
                 if key == DEFAULT_SECRET_KEY {
                     eprintln!(
-                        "[runique] WARNING: SECRET_KEY is not defined — using default key. \
-                        CSRF tokens are not secure. Define SECRET_KEY in your .env file."
+                        "{}",
+                        crate::translation::t(
+                            runique_i18n::keys::server::error::SECRET_KEY_DEFAULT
+                        )
                     );
                 }
                 key

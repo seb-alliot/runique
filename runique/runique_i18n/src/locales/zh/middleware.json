@@ -12,5 +12,9 @@
     "honeypot_field_name_insert_into_session": "将蜜罐字段名写入会话失败",
     "open_redirect_blocked": "已阻止开放重定向",
     "rate_limited": "达到请求频率上限"
+  },
+  "label": {
+    "no_host": "<无主机>",
+    "invalid_host_header": "<无效的 Host 头>"
   }
 }

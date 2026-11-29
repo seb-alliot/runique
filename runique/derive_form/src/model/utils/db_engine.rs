@@ -104,7 +104,9 @@ impl DbEngine {
 /// nothing is refused under `all-databases`, where no single engine is targeted.
 pub fn check_engine_support(model: &crate::model::ast::ModelInput) -> syn::Result<()> {
     use crate::model::ast::FormFieldType;
+    use runique_dsl::message::say;
     use runique_dsl::types::Engine;
+    use runique_i18n::keys::derive_form::error;
 
     if cfg!(feature = "all-databases") {
         return Ok(());
@@ -127,8 +129,9 @@ pub fn check_engine_support(model: &crate::model::ast::ModelInput) -> syn::Resul
         let kind = format!("{:?}", field.field_type).to_lowercase();
         return Err(syn::Error::new(
             field.name.span(),
-            format!(
-                "`{kind}` isn't supported on {engine_name}: the column can't be read back as a Rust `{kind}`. Use {instead} instead."
+            say(
+                error::ENGINE_TYPE_UNSUPPORTED,
+                &[&kind, &engine_name, &kind, &instead],
             ),
         ));
     }
@@ -136,10 +139,7 @@ pub fn check_engine_support(model: &crate::model::ast::ModelInput) -> syn::Resul
         if e.backing_type.unsupported_on().contains(&engine) {
             return Err(syn::Error::new(
                 e.name.span(),
-                format!(
-                    "enum `{}` is `i8`, which isn't supported on {engine_name}: the value can't be read back as a Rust `i8`. Use `i16` instead.",
-                    e.name
-                ),
+                say(error::ENGINE_ENUM_I8_UNSUPPORTED, &[&e.name, &engine_name]),
             ));
         }
     }

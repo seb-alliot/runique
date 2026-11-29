@@ -13,7 +13,11 @@
     "custom": "Custom error: {}",
     "invalid_query": "Invalid query parameters: {}",
     "path_not_found": "The requested path '{}' was not found",
-    "internal_occurred": "An internal error occurred"
+    "internal_occurred": "An internal error occurred",
+    "access_denied": "Access denied",
+    "route_not_found": "Route '{}' not found.\n\nVerify that the route exists in your routes!",
+    "route_missing_parameter": "Route '{}': missing parameter '{}'",
+    "route_unknown_parameter": "Route '{}': unknown parameter '{}'"
   },
   "label": {
     "bad_request": "Bad Request",

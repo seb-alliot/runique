@@ -12,8 +12,8 @@ impl BuilderOrchestrator<'_> {
         {
             return self.nothing_to_migrate();
         }
-        let settled = settled_migrations(self.migrations_path, &self.waiting)?;
-        let mut plan = self.stages.in_order(&settled);
+        let starting_points = starting_points(self.migrations_path, &self.waiting)?;
+        let mut plan = self.stages.in_order(&starting_points);
         // While the plan holds the migrations and nothing else.
         let rewritten = replace_waiting(&mut plan, &self.waiting);
         plan.files.extend(self.upgrades);

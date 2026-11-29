@@ -12,5 +12,9 @@
     "honeypot_field_name_insert_into_session": "ハニーポットのフィールド名をセッションに書き込めませんでした",
     "open_redirect_blocked": "オープンリダイレクトをブロックしました",
     "rate_limited": "リクエスト数の上限に達しました"
+  },
+  "label": {
+    "no_host": "<ホストなし>",
+    "invalid_host_header": "<無効な Host ヘッダー>"
   }
 }

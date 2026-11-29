@@ -24,5 +24,8 @@
   "account_not_created_mailer_configuration_missing": "compte non créé : la configuration du mailer est absente ou incomplète",
   "admin_rights_grid_write_failed": "échec de l'écriture de la grille des droits de l'admin",
   "group_rights_grid_write_failed": "échec de l'écriture de la grille des droits du groupe",
-  "group_transfer_failed": "échec de la cession du groupe"
+  "group_transfer_failed": "échec de la cession du groupe",
+  "dashboard_counts": "décomptes du tableau de bord",
+  "template_key_remove": "retrait de la clé de session du modèle de l'admin",
+  "template_key_insert": "ajout de la clé de session du modèle de l'admin"
 }

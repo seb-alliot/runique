@@ -6,11 +6,11 @@ mod build_enum_plan;
 mod build_extend_plan;
 mod build_main_plan;
 mod commit_plan;
+mod mark_waiting;
 mod replace_waiting;
-mod settled_migrations;
 mod stage;
 mod stages;
-mod waiting_migrate;
+mod starting_points;
 mod waiting_migrations;
 
 use crate::{
@@ -24,7 +24,7 @@ use crate::{
 use anyhow::Result;
 use std::{collections::BTreeMap, fs, path::PathBuf};
 
-use waiting_migrate::waiting_migrate;
+use mark_waiting::mark_waiting;
 
 pub(crate) use crate::migration::steps::generate::instruction::Order;
 pub(crate) use build_drop_plan::build_drop_plan;
@@ -33,9 +33,9 @@ pub(crate) use build_extend_plan::build_extend_plan;
 pub(crate) use build_main_plan::build_main_plan;
 pub(crate) use commit_plan::commit_plan;
 pub(crate) use replace_waiting::replace_waiting;
-pub(crate) use settled_migrations::settled_migrations;
 pub(crate) use stage::Stage;
 pub(crate) use stages::Stages;
+pub(crate) use starting_points::starting_points;
 pub(crate) use waiting_migrations::waiting_migrations;
 
 /// A fully-computed migration plan: everything to create/write/register, no side effects.

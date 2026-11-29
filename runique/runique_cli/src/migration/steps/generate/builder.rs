@@ -13,8 +13,8 @@
 //! A migration planned for an engine holds what that engine has something
 //! to run for and nothing else (`Instruction::runs_on`).
 use super::{
-    file_around,
     instruction::{Create, Delete, Direction, File, Instruction, Modify, Rename, body},
+    wrap_in_file,
 };
 use crate::{
     db::DatabaseEngine,
@@ -297,7 +297,7 @@ impl<'a> BuilderPlan<'a> {
         } else {
             &up
         };
-        file_around(
+        wrap_in_file(
             &format!("{}{up}", self.guard),
             &format!("{}{}", self.guard, self.down()),
         )

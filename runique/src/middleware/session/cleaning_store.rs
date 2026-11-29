@@ -46,13 +46,16 @@ const MAX_SESSION_RECORD_SIZE: usize = 50 * 1024; // 50 KB
 
 #[cfg(feature = "orm")]
 fn db_snapshot(record: &Record) -> Option<(Pk, NaiveDateTime, Option<String>)> {
-    let user_id = user_of(record, "decode session user_id for DB backup")?;
+    let user_id = user_of(
+        record,
+        runique_i18n::keys::session::log::DECODE_USER_FOR_BACKUP,
+    )?;
     let expires_at = DateTime::from_timestamp(record.expiry_date.unix_timestamp(), 0)
         .map(|dt| dt.naive_utc())
         .unwrap_or_else(|| Utc::now().naive_utc());
     let data = serde_json::to_string(&record.data).trace(
         crate::log::log_level!(session.store),
-        "serialize session data for DB backup",
+        runique_i18n::keys::session::log::SERIALIZE_FOR_BACKUP,
     );
     Some((user_id, expires_at, data))
 }
@@ -190,7 +193,10 @@ impl CleaningMemoryStore {
         let Some(ref db) = self.db_fallback else {
             return;
         };
-        let Some(user_id) = user_of(record, "decode session user_id for DB backup") else {
+        let Some(user_id) = user_of(
+            record,
+            runique_i18n::keys::session::log::DECODE_USER_FOR_BACKUP,
+        ) else {
             return;
         };
         let expires_at = DateTime::from_timestamp(record.expiry_date.unix_timestamp(), 0)
@@ -198,7 +204,7 @@ impl CleaningMemoryStore {
             .unwrap_or_else(|| Utc::now().naive_utc());
         let data = serde_json::to_string(&record.data).trace(
             crate::log::log_level!(session.store),
-            "serialize session data for DB backup",
+            runique_i18n::keys::session::log::SERIALIZE_FOR_BACKUP,
         );
 
         if let Err(e) = db
@@ -277,8 +283,11 @@ impl CleaningMemoryStore {
     pub async fn invalidate_user_sessions(&self, user_id: Pk) {
         let mut guard = self.data.lock().await;
         let freed = remove_where(&mut guard, |_, r| {
-            user_of(r, "decode session user_id for invalidate_user_sessions")
-                .is_some_and(|id| id == user_id)
+            user_of(
+                r,
+                runique_i18n::keys::session::log::DECODE_USER_FOR_INVALIDATE,
+            )
+            .is_some_and(|id| id == user_id)
         });
         if freed > 0 {
             self.size_bytes.fetch_sub(freed, Ordering::Relaxed);
@@ -376,7 +385,10 @@ impl SessionStore for CleaningMemoryStore {
                         "{}", crate::translation::tf(runique_i18n::keys::session::log::SESSION_STORE_SATURATED_BYTES_NEW_SESSION, &[self.size_bytes()]));
                 }
                 return Err(session_store::Error::Backend(
-                    "session store capacity exceeded".into(),
+                    crate::translation::t(
+                        runique_i18n::keys::session::error::STORE_CAPACITY_EXCEEDED,
+                    )
+                    .into_owned(),
                 ));
             }
         }
@@ -429,13 +441,18 @@ impl SessionStore for CleaningMemoryStore {
                 .get(&record.id)
                 .and_then(|r| r.data.get(SESSION_USER_ID_KEY))
                 .is_some();
-            if let Some(user_id) = user_of(record, "decode session user_id (exclusive login check)")
-                && !had_user
+            if let Some(user_id) = user_of(
+                record,
+                runique_i18n::keys::session::log::DECODE_USER_EXCLUSIVE_CHECK,
+            ) && !had_user
             {
                 let freed = remove_where(&mut guard, |id, r| {
                     *id != record.id
-                        && user_of(r, "decode other session's user_id (exclusive login sweep)")
-                            .is_some_and(|id| id == user_id)
+                        && user_of(
+                            r,
+                            runique_i18n::keys::session::log::DECODE_OTHER_USER_EXCLUSIVE_SWEEP,
+                        )
+                        .is_some_and(|id| id == user_id)
                 });
                 if freed > 0 {
                     self.size_bytes.fetch_sub(freed, Ordering::Relaxed);
@@ -487,7 +504,7 @@ impl SessionStore for CleaningMemoryStore {
                 .await
                 .trace(
                     crate::log::log_level!(session.exclusive_login),
-                    "invalidate other sessions (exclusive login)",
+                    runique_i18n::keys::session::log::INVALIDATE_OTHERS_EXCLUSIVE,
                 );
         }
 
@@ -530,7 +547,7 @@ impl SessionStore for CleaningMemoryStore {
                         if let Some(level) = crate::log::log_level!(session.store) {
                             crate::runique_log!(
                                 level,
-                                "{}", crate::translation::tf(runique_i18n::keys::session::log::SESSION_DB_VALIDITY_CHECK_FAILED_MEMORY, &[error]));
+                                "{}", crate::translation::tf(runique_i18n::keys::session::log::SESSION_DB_VALIDITY_CHECK_FAILED_MEMORY, &[&error]));
                         }
                         return Err(session_store::Error::Backend(error.to_string()));
                     }
@@ -582,7 +599,7 @@ impl SessionStore for CleaningMemoryStore {
                     if let Some(level) = crate::log::log_level!(session.store) {
                         crate::runique_log!(
                             level,
-                            "{}", crate::translation::tf(runique_i18n::keys::session::log::SESSION_DB_FALLBACK_LOAD_FAILED_COOKIE, &[e]));
+                            "{}", crate::translation::tf(runique_i18n::keys::session::log::SESSION_DB_FALLBACK_LOAD_FAILED_COOKIE, &[&e]));
                     }
                     return Err(session_store::Error::Backend(e.to_string()));
                 }
@@ -612,7 +629,7 @@ impl SessionStore for CleaningMemoryStore {
                     "{}",
                     crate::translation::tf(
                         runique_i18n::keys::session::log::DELETE_SESSION_DB_FAILED,
-                        &[error]
+                        &[&error]
                     )
                 );
             }

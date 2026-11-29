@@ -146,10 +146,12 @@ impl<E: EntityTrait> Objects<E> {
         db: &ADb,
         id: impl Into<<E::PrimaryKey as PrimaryKeyTrait>::ValueType>,
     ) -> Result<E::Model, DbErr> {
-        E::find_by_id(id)
-            .one(db)
-            .await?
-            .ok_or(DbErr::RecordNotFound("Record not found".to_string()))
+        E::find_by_id(id).one(db).await?.ok_or_else(|| {
+            DbErr::RecordNotFound(
+                crate::translation::t(runique_i18n::keys::database::error::RECORD_NOT_FOUND)
+                    .into_owned(),
+            )
+        })
     }
 
     /// Fetches the row with primary key `id`, returning `None` instead of an

@@ -310,7 +310,7 @@ pub async fn login(
             .trace_or(
                 crate::log::log_level!(session.store),
                 Level::WARN,
-                "persist session to DB",
+                runique_i18n::keys::session::log::PERSIST_TO_DB,
             );
 
         if exclusive != ExclusiveLogin::Off {
@@ -322,7 +322,7 @@ pub async fn login(
             closed.trace_or(
                 crate::log::log_level!(session.exclusive_login),
                 Level::WARN,
-                "invalidate other sessions (exclusive login)",
+                runique_i18n::keys::session::log::INVALIDATE_OTHERS_EXCLUSIVE,
             );
             if let Some(reason) = refused {
                 // `Strict` promised a single session: the one just opened is
@@ -333,12 +333,12 @@ pub async fn login(
                 store.delete(&cookie_id).await.trace_or(
                     level,
                     Level::WARN,
-                    "delete the row of a refused exclusive login",
+                    runique_i18n::keys::session::log::DELETE_REFUSED_EXCLUSIVE_ROW,
                 );
                 session.flush().await.trace_or(
                     level,
                     Level::WARN,
-                    "close the session of a refused exclusive login",
+                    runique_i18n::keys::session::log::CLOSE_REFUSED_EXCLUSIVE,
                 );
                 return Err(LoginError::Session(tower_sessions::session::Error::Store(
                     tower_sessions::session_store::Error::Backend(reason),

@@ -104,7 +104,17 @@
     "publish_failed": "publicación: {}",
     "remove_staged_failed": "eliminación del archivo en espera '{}': {}",
     "fields_refused": "guardar: campos rechazados",
-    "max_size_unsupported": "este campo no admite max_size"
+    "max_size_unsupported": "este campo no admite max_size",
+    "model_form_unknown_field": "ModelForm '{}' : el campo '{}' no existe en el esquema",
+    "model_form_password_replaced": "ModelForm '{}': el campo '{}' está declarado `password`; `customize` lo reemplazó por un campo `{}`, que no lo hashearía ni lo ocultaría",
+    "model_form_integer_replaced": "ModelForm '{}': el campo '{}' está declarado `{}`; `customize` lo reemplazó por un campo `{}`, pero debe seguir siendo un campo entero",
+    "model_form_loosened": "ModelForm '{}': campo '{}' — `customize` relajó `{}`: el modelo declara {}, el formulario permite {}",
+    "field_not_in_form": "Campo '{}' no encontrado en el formulario",
+    "form_without_html": "No se puede renderizar el formulario: no hay campo 'html'",
+    "validation_errors": "Errores de validación: {}",
+    "global_errors": "Errores globales: {}",
+    "read_upload_failed": "lectura del archivo subido '{}': {}",
+    "staging_lock_symlink": "el bloqueo de la carpeta temporal es un enlace simbólico"
   },
   "hint": {
     "slug": "Formato: letras-números-guiones",
@@ -152,6 +162,16 @@
     "cleaned_conversion_failed": "fallo al convertir el valor limpio",
     "form_write_failed": "fallo al escribir el formulario",
     "validate": "validación",
-    "validate_fields_result": "resultado de validate_fields"
+    "validate_fields_result": "resultado de validate_fields",
+    "boolean_not_box_value": "booleano rechazado: no es el valor que envía la casilla",
+    "boolean_unchecked_required": "casilla obligatoria sin marcar",
+    "honeypot_render": "renderizado del honeypot",
+    "js_not_js": "El archivo no tiene la extensión .js",
+    "js_absolute": "No se permiten rutas absolutas",
+    "js_traversal": "No se permite subir de carpeta (../)"
+  },
+  "label": {
+    "no_limit": "sin límite",
+    "digits_before_point": "{} dígitos antes del punto"
   }
 }

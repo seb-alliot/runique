@@ -13,7 +13,8 @@
     "confirm_prompt": "[5/5] Passwort bestätigen",
     "confirm_create": "Bestätigen und erstellen",
     "change_algo": "Algorithmus ändern",
-    "modify_password": "Passwort ändern"
+    "modify_password": "Passwort ändern",
+    "algo_custom_with_path": "Eigener ({})"
   },
   "error": {
     "invalid_path": "Ungültiger Pfad.",
@@ -32,7 +33,9 @@
     "provider_wait_failed": "Fehler beim Warten auf den Anbieter: {}",
     "provider_exit_code": "Der Anbieter hat einen Fehler zurückgegeben (Exit-Code {})",
     "provider_stdin_failed": "Fehler beim Schreiben in stdin: {}",
-    "provider_output_invalid": "Ungültige Ausgabe des Anbieters (UTF-8): {}"
+    "provider_output_invalid": "Ungültige Ausgabe des Anbieters (UTF-8): {}",
+    "hashing_failed": "Hash-Fehler: {}",
+    "account_not_read_back": "das Konto wurde eingefügt, konnte aber nicht wieder gelesen werden"
   },
   "info": {
     "review_algo": "  Algorithmus : {}",

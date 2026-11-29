@@ -135,7 +135,10 @@ impl BuiltinUserEntity {
     pub async fn find_by_id(db: &ADb, id: Pk) -> Option<Model> {
         Self::lookup_by_id(db, id)
             .await
-            .trace(crate::log::log_level!(db.query), "find user by id")
+            .trace(
+                crate::log::log_level!(db.query),
+                runique_i18n::keys::auth::log::FIND_USER_BY_ID,
+            )
             .flatten()
     }
 
@@ -151,7 +154,10 @@ impl BuiltinUserEntity {
         search!(Entity => Username eq username)
             .first(db)
             .await
-            .trace(crate::log::log_level!(db.query), "find user by username")
+            .trace(
+                crate::log::log_level!(db.query),
+                runique_i18n::keys::auth::log::FIND_USER_BY_USERNAME,
+            )
             .flatten()
     }
 
@@ -160,7 +166,10 @@ impl BuiltinUserEntity {
         search!(Entity => Email eq email)
             .first(db)
             .await
-            .trace(crate::log::log_level!(db.query), "find user by email")
+            .trace(
+                crate::log::log_level!(db.query),
+                runique_i18n::keys::auth::log::FIND_USER_BY_EMAIL,
+            )
             .flatten()
     }
 
@@ -174,10 +183,11 @@ impl BuiltinUserEntity {
         id: Pk,
         new_hash: &str,
     ) -> Result<(), sea_orm::DbErr> {
-        let user = Entity::find_by_id(id)
-            .one(db)
-            .await?
-            .ok_or_else(|| sea_orm::DbErr::RecordNotFound("User not found".into()))?;
+        let user = Entity::find_by_id(id).one(db).await?.ok_or_else(|| {
+            sea_orm::DbErr::RecordNotFound(
+                crate::translation::t(runique_i18n::keys::auth::error::USER_NOT_FOUND).into_owned(),
+            )
+        })?;
 
         let mut active: ActiveModel = user.into();
         active.password = Set(new_hash.to_string());
@@ -194,10 +204,11 @@ impl BuiltinUserEntity {
         db: &C,
         id: Pk,
     ) -> Result<Option<Model>, sea_orm::DbErr> {
-        let user = Entity::find_by_id(id)
-            .one(db)
-            .await?
-            .ok_or_else(|| sea_orm::DbErr::RecordNotFound("User not found".into()))?;
+        let user = Entity::find_by_id(id).one(db).await?.ok_or_else(|| {
+            sea_orm::DbErr::RecordNotFound(
+                crate::translation::t(runique_i18n::keys::auth::error::USER_NOT_FOUND).into_owned(),
+            )
+        })?;
         if user.activated_at.is_some() {
             return Ok(None);
         }
@@ -245,10 +256,11 @@ impl BuiltinUserEntity {
         id: Pk,
         new_hash: &str,
     ) -> Result<(), sea_orm::DbErr> {
-        let user = Entity::find_by_id(id)
-            .one(db)
-            .await?
-            .ok_or_else(|| sea_orm::DbErr::RecordNotFound("User not found".into()))?;
+        let user = Entity::find_by_id(id).one(db).await?.ok_or_else(|| {
+            sea_orm::DbErr::RecordNotFound(
+                crate::translation::t(runique_i18n::keys::auth::error::USER_NOT_FOUND).into_owned(),
+            )
+        })?;
 
         let mut password_update: ActiveModel = user.clone().into();
         password_update.password = Set(new_hash.to_string());

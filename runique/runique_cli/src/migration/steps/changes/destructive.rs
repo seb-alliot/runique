@@ -3,6 +3,7 @@
 //! `delete`, `modify`); here are the types and what puts the cases together.
 use super::{create, delete, modify};
 use crate::migration::types::Changes;
+use runique_i18n::{t, tf};
 use std::fmt;
 
 /// One thing a run does that loses data, or may: refused without `--force`.
@@ -61,57 +62,55 @@ pub enum DestructiveItem {
 /// The line shown to the developer.
 impl fmt::Display for Destructive {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        use runique_i18n::keys::makemigrations::{error, label};
         let table = &self.table;
-        match &self.item {
-            DestructiveItem::DropTable => write!(f, "  {table}: DROP TABLE (data loss)"),
+        let line = match &self.item {
+            DestructiveItem::DropTable => tf(error::DESTRUCTIVE_DROP_TABLE, &[table]),
             DestructiveItem::DropColumn { column } => {
-                write!(f, "  {table}.{column}: DROP COLUMN (data loss)")
+                tf(error::DESTRUCTIVE_DROP_COLUMN, &[table, column])
             }
             DestructiveItem::ChangeType { column, from, to } => {
-                write!(f, "  {table}.{column}: type {from} -> {to}")
+                tf(error::DESTRUCTIVE_CHANGE_TYPE, &[table, column, from, to])
             }
-            DestructiveItem::LeaveEnum { column, to } => write!(
-                f,
-                "  {table}.{column}: enum -> {to} (manual migration required)"
-            ),
-            DestructiveItem::EnterEnum { column, from } => write!(
-                f,
-                "  {table}.{column}: {from} -> enum (manual migration required)"
-            ),
-            DestructiveItem::MakeRequired { column } => write!(
-                f,
-                "  {table}.{column}: nullable -> not_null (requires a default or backfill)"
-            ),
+            DestructiveItem::LeaveEnum { column, to } => {
+                tf(error::DESTRUCTIVE_LEAVE_ENUM, &[table, column, to])
+            }
+            DestructiveItem::EnterEnum { column, from } => {
+                tf(error::DESTRUCTIVE_ENTER_ENUM, &[table, column, from])
+            }
+            DestructiveItem::MakeRequired { column } => {
+                tf(error::DESTRUCTIVE_MAKE_REQUIRED, &[table, column])
+            }
             DestructiveItem::NarrowLength { column, from, to } => {
-                let len =
-                    |l: &Option<u32>| l.map_or_else(|| "default".to_string(), |n| n.to_string());
-                write!(
-                    f,
-                    "  {table}.{column}: length {} -> {} (longer values would be cut or refused)",
-                    len(from),
-                    len(to)
+                let len = |l: &Option<u32>| {
+                    l.map_or_else(|| t(label::DEFAULT_LENGTH).into_owned(), |n| n.to_string())
+                };
+                tf(
+                    error::DESTRUCTIVE_NARROW_LENGTH,
+                    &[table.clone(), column.clone(), len(from), len(to)],
                 )
             }
             DestructiveItem::NarrowDecimal { column, from, to } => {
                 let len = |l: &Option<(u32, u32)>| {
-                    l.map_or_else(|| "default".to_string(), |(p, s)| format!("({p}, {s})"))
+                    l.map_or_else(
+                        || t(label::DEFAULT_LENGTH).into_owned(),
+                        |(p, s)| format!("({p}, {s})"),
+                    )
                 };
-                write!(
-                    f,
-                    "  {table}.{column}: decimal {} -> {} (values with more digits would be rounded or refused)",
-                    len(from),
-                    len(to)
+                tf(
+                    error::DESTRUCTIVE_NARROW_DECIMAL,
+                    &[table.clone(), column.clone(), len(from), len(to)],
                 )
             }
-            DestructiveItem::DropKey { column, to_table } => write!(
-                f,
-                "  {table}.{column}: DROP FOREIGN KEY -> {to_table} (orphan records possible)"
+            DestructiveItem::DropKey { column, to_table } => {
+                tf(error::DESTRUCTIVE_DROP_KEY, &[table, column, to_table])
+            }
+            DestructiveItem::AddCascadeKey { column, to_table } => tf(
+                error::DESTRUCTIVE_ADD_CASCADE_KEY,
+                &[table, column, to_table],
             ),
-            DestructiveItem::AddCascadeKey { column, to_table } => write!(
-                f,
-                "  {table}.{column}: ADD FOREIGN KEY -> {to_table} ON DELETE CASCADE (existing rows may be deleted)"
-            ),
-        }
+        };
+        f.write_str(&line)
     }
 }
 

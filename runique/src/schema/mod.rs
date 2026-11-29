@@ -176,8 +176,11 @@ impl ModelSchema {
                 let col = self.columns.iter().find(|c| c.name == field_name);
                 match col {
                     None => panic!(
-                        "ModelForm '{}' : field '{}' does not exist in the schema",
-                        self.model_name, field_name
+                        "{}",
+                        crate::translation::tf(
+                            runique_i18n::keys::forms::error::MODEL_FORM_UNKNOWN_FIELD,
+                            &[self.model_name.to_string(), field_name.to_string()],
+                        )
                     ),
                     Some(col) => {
                         if let Some(generic) = col.to_form_field() {
@@ -225,19 +228,29 @@ impl ModelSchema {
             match kind.widget() {
                 Widget::Password if field.field_type() != "password" || !field.is_password() => {
                     panic!(
-                        "ModelForm '{}': field '{}' is declared `password`; `customize` replaced it with a `{}` field, which would neither hash nor hide it",
-                        self.model_name,
-                        col.name,
-                        field.field_type()
+                        "{}",
+                        crate::translation::tf(
+                            runique_i18n::keys::forms::error::MODEL_FORM_PASSWORD_REPLACED,
+                            &[
+                                self.model_name.to_string(),
+                                col.name.to_string(),
+                                field.field_type().to_string(),
+                            ],
+                        )
                     );
                 }
                 Widget::Integer { min, max } if !field.set_type_bounds(min, max) => {
                     panic!(
-                        "ModelForm '{}': field '{}' is declared `{:?}`; `customize` replaced it with a `{}` field, but it must stay an integer field",
-                        self.model_name,
-                        col.name,
-                        kind,
-                        field.field_type()
+                        "{}",
+                        crate::translation::tf(
+                            runique_i18n::keys::forms::error::MODEL_FORM_INTEGER_REPLACED,
+                            &[
+                                self.model_name.to_string(),
+                                col.name.to_string(),
+                                format!("{kind:?}"),
+                                field.field_type().to_string(),
+                            ],
+                        )
                     );
                 }
                 _ => {}
@@ -245,11 +258,24 @@ impl ModelSchema {
             let bounds = field.bounds();
             let loosened = |what: &str, model: String, form: String| -> ! {
                 panic!(
-                    "ModelForm '{}': field '{}' — `customize` loosened `{what}`: the model declares {model}, the form allows {form}",
-                    self.model_name, col.name
+                    "{}",
+                    crate::translation::tf(
+                        runique_i18n::keys::forms::error::MODEL_FORM_LOOSENED,
+                        &[
+                            self.model_name.to_string(),
+                            col.name.to_string(),
+                            what.to_string(),
+                            model,
+                            form,
+                        ],
+                    )
                 )
             };
-            let shown = |v: Option<String>| v.unwrap_or_else(|| "no limit".to_string());
+            let shown = |v: Option<String>| {
+                v.unwrap_or_else(|| {
+                    crate::translation::t(runique_i18n::keys::forms::label::NO_LIMIT).into_owned()
+                })
+            };
             if let Some(max) = col.max_length
                 && !matches!(kind.widget(), Widget::Binary)
                 && bounds.max_length.is_none_or(|f| f > max)
@@ -318,7 +344,10 @@ impl ModelSchema {
                 if bounds.max_integer_digits.is_none_or(|f| f > integer_digits) {
                     loosened(
                         "max_digits",
-                        format!("{integer_digits} digits before the point"),
+                        crate::translation::tf(
+                            runique_i18n::keys::forms::label::DIGITS_BEFORE_POINT,
+                            &[integer_digits],
+                        ),
                         shown(bounds.max_integer_digits.map(|v| format!("{v}"))),
                     );
                 }

@@ -143,7 +143,7 @@ pub(crate) async fn load_admin_user(
             logout(&session, db_store.as_deref()).await.trace_or(
                 crate::log::log_level!(session.store),
                 Level::WARN,
-                "close the session of an account that may no longer sign in",
+                runique_i18n::keys::session::log::CLOSE_SESSION_CANNOT_SIGN_IN,
             );
         }
     }

@@ -1,0 +1,15 @@
+{
+  "error": {
+    "form_requires_schema": "#[form] requer `schema = path::to::entity`.\nExemplo: #[form(schema = crate::entities::my_entity, fields = [field1, field2])]",
+    "extend_unknown_table": "`extend!`: \"{}\" não é uma tabela conhecida do framework. Permitidas: {}",
+    "form_fields_takes_list": "#[form]: `fields` aceita uma lista `[a, b]` ou `All`",
+    "form_unknown_attribute": "#[form]: atributo desconhecido `{}`",
+    "form_fields_exclude_conflict": "#[form]: `fields` e `exclude` não podem ser usados em conjunto — liste os campos, ou exclua alguns de entre todos",
+    "form_schema_required": "#[form]: `schema` é obrigatório",
+    "form_incomplete": "#[form]: declaração incompleta — indique quais campos o formulário usa: `fields = [a, b]`, `exclude = [a, b]` ou `fields = All`",
+    "form_primary_key_field": "#[form]: `{}` é a chave primária; a base de dados define-a, nunca é um campo de formulário",
+    "engine_type_unsupported": "`{}` não é suportado em {}: a coluna não pode ser relida como um `{}` do Rust. Use {} em vez disso.",
+    "engine_enum_i8_unsupported": "o enum `{}` é `i8`, o que não é suportado em {}: o valor não pode ser relido como um `i8` do Rust. Use `i16` em vez disso.",
+    "engine_undetected": "derive_form: não foi possível detectar o motor de base de dados para o enum `{}`. Adicione `DB_ENGINE=postgres` (ou `mysql`/`sqlite`) ao seu `.env`."
+  }
+}

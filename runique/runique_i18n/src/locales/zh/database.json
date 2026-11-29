@@ -14,7 +14,12 @@
     "unsupported_url_scheme": "不支持的数据库 URL 协议",
     "list_postgres_only": "ListField::fetch_with 仅适用于 Postgres：先读取行，再调用 load_<字段>()",
     "list_value_not_in_enum": "列表值 `{}` 与其枚举不匹配",
-    "search_one_multiple": "search!.one()：返回了多行"
+    "search_one_multiple": "search!.one()：返回了多行",
+    "unsupported_engine": " 不支持的 DB_ENGINE：{}\n\n支持的引擎：postgres, mysql, sqlite\n或直接设置 DATABASE_URL。",
+    "db_user_missing": " 未为 {} 设置 DB_USER\n\n必需的变量：\n  - DB_USER\n  - DB_PASSWORD\n  - DB_HOST（可选，默认：localhost）\n  - DB_PORT（可选，默认：{}）\n  - DB_NAME",
+    "db_password_missing": " 未为 {} 设置 DB_PASSWORD",
+    "db_name_missing": " 未为 {} 设置 DB_NAME",
+    "record_not_found": "未找到记录"
   },
   "info": {
     "url_incomplete_reminder": "已通过 DB_* 键连接。DATABASE_URL 仍不完整（{}）：请修正或删除它。"

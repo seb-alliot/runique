@@ -24,5 +24,8 @@
   "account_not_created_mailer_configuration_missing": "未创建账户：邮件配置缺失或不完整",
   "admin_rights_grid_write_failed": "写入管理员权限表失败",
   "group_rights_grid_write_failed": "写入组权限表失败",
-  "group_transfer_failed": "组移交失败"
+  "group_transfer_failed": "组移交失败",
+  "dashboard_counts": "仪表盘计数",
+  "template_key_remove": "移除管理模板的会话键",
+  "template_key_insert": "写入管理模板的会话键"
 }

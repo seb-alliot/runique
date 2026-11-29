@@ -1,8 +1,13 @@
 //! Keys of `csrf`.
 pub mod error {
     pub const CROSS_SITE: &str = "csrf.error.cross_site";
+    pub const ESCAPE_FIELD_FAILED: &str = "csrf.error.escape_field_failed";
+    pub const ESCAPE_TOKEN_FAILED: &str = "csrf.error.escape_token_failed";
     pub const INVALID: &str = "csrf.error.invalid";
+    pub const INVALID_BASE64: &str = "csrf.error.invalid_base64";
+    pub const INVALID_HEX_TOKEN: &str = "csrf.error.invalid_hex_token";
     pub const INVALID_OR_MISSING: &str = "csrf.error.invalid_or_missing";
+    pub const INVALID_TOKEN_LENGTH: &str = "csrf.error.invalid_token_length";
     pub const MISSING: &str = "csrf.error.missing";
     pub const REQUIRED: &str = "csrf.error.required";
     pub const SESSION_WRITE: &str = "csrf.error.session_write";

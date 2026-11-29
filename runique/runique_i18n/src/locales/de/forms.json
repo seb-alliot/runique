@@ -104,7 +104,17 @@
     "publish_failed": "Veröffentlichung: {}",
     "remove_staged_failed": "Entfernen des wartenden Uploads '{}': {}",
     "fields_refused": "Speichern: Felder abgelehnt",
-    "max_size_unsupported": "dieses Feld nimmt kein max_size an"
+    "max_size_unsupported": "dieses Feld nimmt kein max_size an",
+    "model_form_unknown_field": "ModelForm '{}' : Feld '{}' existiert nicht im Schema",
+    "model_form_password_replaced": "ModelForm '{}': Feld '{}' ist als `password` deklariert; `customize` hat es durch ein `{}`-Feld ersetzt, das es weder hasht noch verbirgt",
+    "model_form_integer_replaced": "ModelForm '{}': Feld '{}' ist als `{}` deklariert; `customize` hat es durch ein `{}`-Feld ersetzt, es muss aber ein Ganzzahlfeld bleiben",
+    "model_form_loosened": "ModelForm '{}': Feld '{}' — `customize` hat `{}` gelockert: das Modell deklariert {}, das Formular erlaubt {}",
+    "field_not_in_form": "Feld '{}' nicht im Formular gefunden",
+    "form_without_html": "Formular kann nicht gerendert werden: kein 'html'-Feld gefunden",
+    "validation_errors": "Validierungsfehler: {}",
+    "global_errors": "Globale Fehler: {}",
+    "read_upload_failed": "Lesen des Uploads '{}': {}",
+    "staging_lock_symlink": "die Sperre des Zwischenordners ist ein symbolischer Link"
   },
   "hint": {
     "slug": "Format: buchstaben-zahlen-bindestriche",
@@ -152,6 +162,16 @@
     "cleaned_conversion_failed": "Umwandlung des bereinigten Werts fehlgeschlagen",
     "form_write_failed": "Schreiben des Formulars fehlgeschlagen",
     "validate": "Validierung",
-    "validate_fields_result": "Ergebnis von validate_fields"
+    "validate_fields_result": "Ergebnis von validate_fields",
+    "boolean_not_box_value": "Boolean abgelehnt: nicht der Wert, den das Kästchen sendet",
+    "boolean_unchecked_required": "Pflichtkästchen nicht angehakt",
+    "honeypot_render": "Rendern des Honeypots",
+    "js_not_js": "Datei hat keine .js-Endung",
+    "js_absolute": "Absolute Pfade sind nicht erlaubt",
+    "js_traversal": "Pfad-Traversal (../) ist nicht erlaubt"
+  },
+  "label": {
+    "no_limit": "keine Grenze",
+    "digits_before_point": "{} Stellen vor dem Komma"
   }
 }

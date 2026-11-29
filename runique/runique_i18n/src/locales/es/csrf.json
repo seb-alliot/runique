@@ -5,7 +5,12 @@
     "invalid_or_missing": "Token CSRF no válido o faltante",
     "session_write": "Error al escribir la sesión",
     "required": "Se requiere un token CSRF",
-    "cross_site": "Formulario enviado desde otro sitio"
+    "cross_site": "Formulario enviado desde otro sitio",
+    "invalid_hex_token": "Token hexadecimal no válido",
+    "invalid_base64": "Base64 no válido",
+    "invalid_token_length": "Longitud de token no válida",
+    "escape_token_failed": "csrf_token: no se pudo escapar el token",
+    "escape_field_failed": "csrf_field: no se pudo escapar el token"
   },
   "log": {
     "refused": "CSRF rechazado",

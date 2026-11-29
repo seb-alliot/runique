@@ -77,12 +77,16 @@ impl HostPolicy {
     /// returning a `400 Bad Request` with a generic message on a missing or
     /// disallowed host.
     pub fn validate(&self, headers: &HeaderMap) -> Result<(), (StatusCode, String)> {
+        let invalid =
+            crate::translation::t(runique_i18n::keys::middleware::label::INVALID_HOST_HEADER);
         let host = match headers.get(header::HOST) {
-            Some(h) => h.to_str().unwrap_or("<invalid host header>"),
+            Some(h) => h.to_str().unwrap_or(&invalid),
             None => {
                 return Err((
                     StatusCode::BAD_REQUEST,
-                    self.make_error_message("<no host>"),
+                    self.make_error_message(&crate::translation::t(
+                        runique_i18n::keys::middleware::label::NO_HOST,
+                    )),
                 ));
             }
         };
@@ -127,7 +131,12 @@ pub(crate) async fn allowed_hosts_middleware(
                     )
                 );
             }
-            let msg = engine.security.hosts.make_error_message("<no host>");
+            let msg = engine
+                .security
+                .hosts
+                .make_error_message(&crate::translation::t(
+                    runique_i18n::keys::middleware::label::NO_HOST,
+                ));
             return (StatusCode::BAD_REQUEST, msg).into_response();
         }
     };

@@ -32,6 +32,8 @@
   "error": {
     "acme_not_compiled": "ACME_ENABLED=true mas a feature `acme` não está compilada.",
     "acme_authorization_status": "status de autorização inesperado: {}",
-    "acme_order_not_ready": "pedido ACME não pronto: {}"
+    "acme_order_not_ready": "pedido ACME não pronto: {}",
+    "acme_no_http_challenge": "Nenhum desafio HTTP-01 disponível para este domínio",
+    "secret_key_default": "[runique] AVISO: SECRET_KEY não está definido — usando a chave padrão. Os tokens CSRF não são seguros. Defina SECRET_KEY no seu arquivo .env."
   }
 }

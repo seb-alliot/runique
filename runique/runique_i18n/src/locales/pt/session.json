@@ -19,11 +19,25 @@
     "session_db_validity_check_failed_memory": "falha ao verificar no banco de dados uma sessão em memória (cookie_id): {}",
     "session_db_fallback_load_failed_cookie": "falha ao carregar a sessão de reserva do banco de dados (busca por cookie_id): {}",
     "delete_session_db_failed": "falha ao excluir a sessão do banco de dados: {}",
-    "stored_session_data_could_not_decrypted": "não foi possível descriptografar os dados de sessão armazenados"
+    "stored_session_data_could_not_decrypted": "não foi possível descriptografar os dados de sessão armazenados",
+    "persist_to_db": "gravação da sessão no banco",
+    "invalidate_others_exclusive": "encerramento das outras sessões (login exclusivo)",
+    "delete_refused_exclusive_row": "exclusão da linha de um login exclusivo recusado",
+    "close_refused_exclusive": "encerramento da sessão de um login exclusivo recusado",
+    "decode_user_for_backup": "leitura do user_id da sessão para a cópia no banco",
+    "serialize_for_backup": "serialização dos dados da sessão para a cópia no banco",
+    "decode_user_for_invalidate": "leitura do user_id da sessão para invalidate_user_sessions",
+    "decode_user_exclusive_check": "leitura do user_id da sessão (verificação do login exclusivo)",
+    "decode_other_user_exclusive_sweep": "leitura do user_id de outra sessão (limpeza do login exclusivo)",
+    "flash_insert": "inclusão de uma mensagem flash na sessão",
+    "flash_remove": "remoção das mensagens flash da sessão",
+    "close_session_inactive_account": "encerramento da sessão de uma conta excluída ou inativa, ou de uma sessão vencida",
+    "close_session_cannot_sign_in": "encerramento da sessão de uma conta que não pode mais entrar"
   },
   "error": {
     "encrypt_failed": "não foi possível criptografar os dados da sessão",
     "create_empty_cookie": "criar sessão: cookie_id vazio recusado",
-    "upsert_empty_cookie": "salvar sessão: cookie_id vazio recusado"
+    "upsert_empty_cookie": "salvar sessão: cookie_id vazio recusado",
+    "store_capacity_exceeded": "capacidade do armazenamento de sessões excedida"
   }
 }

@@ -14,7 +14,12 @@
     "unsupported_url_scheme": "サポートされていないデータベース URL のスキーム",
     "list_postgres_only": "ListField::fetch_with は Postgres 専用です：行を読み込んでから load_<フィールド>() を呼んでください",
     "list_value_not_in_enum": "リストの値 `{}` が列挙型に合いません",
-    "search_one_multiple": "search!.one()：複数の行が返されました"
+    "search_one_multiple": "search!.one()：複数の行が返されました",
+    "unsupported_engine": " サポートされていない DB_ENGINE: {}\n\nサポートされているエンジン: postgres, mysql, sqlite\nまたは DATABASE_URL を直接設定してください。",
+    "db_user_missing": " {} の DB_USER が設定されていません\n\n必要な変数:\n  - DB_USER\n  - DB_PASSWORD\n  - DB_HOST (任意、デフォルト: localhost)\n  - DB_PORT (任意、デフォルト: {})\n  - DB_NAME",
+    "db_password_missing": " {} の DB_PASSWORD が設定されていません",
+    "db_name_missing": " {} の DB_NAME が設定されていません",
+    "record_not_found": "レコードが見つかりません"
   },
   "info": {
     "url_incomplete_reminder": "DB_* キーで接続しました。DATABASE_URL は不完全なままです（{}）：修正するか削除してください。"

@@ -17,7 +17,10 @@
     "429": "Too many requests. Please wait a moment before trying again.",
     "503": "Service temporarily unavailable due to high load. Please try again shortly.",
     "critical_text": "The error handling system itself encountered an error.",
-    "critical_contact": "This should never happen. Please contact the system administrator."
+    "critical_contact": "This should never happen. Please contact the system administrator.",
+    "engine_missing": "engine missing",
+    "csrf_missing": "csrf missing",
+    "session_missing": "session missing"
   },
   "log": {
     "csrf_js_tag_not_rendered": "csrf.js tag not rendered",

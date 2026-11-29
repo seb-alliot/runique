@@ -151,9 +151,9 @@ fn keys_state(get: &impl Fn(&str) -> Option<String>) -> KeysState {
         ));
     };
     let Some(engine) = DatabaseEngine::from_keyword(&keyword) else {
-        return KeysState::Unusable(format!(
-            " Unsupported DB_ENGINE: {}\n\nSupported engines: postgres, mysql, sqlite\nOr set DATABASE_URL directly.",
-            keyword.trim().to_ascii_lowercase()
+        return KeysState::Unusable(tf(
+            runique_i18n::keys::database::error::UNSUPPORTED_ENGINE,
+            &[keyword.trim().to_ascii_lowercase()],
         ));
     };
     let Some(default_port) = engine.default_port() else {
@@ -163,17 +163,22 @@ fn keys_state(get: &impl Fn(&str) -> Option<String>) -> KeysState {
     };
     // A server: an account, a host and a port.
     let Some(user) = present(get, "DB_USER") else {
-        return KeysState::Unusable(format!(
-            " DB_USER not set for {}\n\nRequired variables:\n  - DB_USER\n  - DB_PASSWORD\n  - DB_HOST (optional, default: localhost)\n  - DB_PORT (optional, default: {})\n  - DB_NAME",
-            engine.name(),
-            default_port
+        return KeysState::Unusable(tf(
+            runique_i18n::keys::database::error::DB_USER_MISSING,
+            &[engine.name().to_string(), default_port.to_string()],
         ));
     };
     let Some(password) = present(get, "DB_PASSWORD") else {
-        return KeysState::Unusable(format!(" DB_PASSWORD not set for {}", engine.name()));
+        return KeysState::Unusable(tf(
+            runique_i18n::keys::database::error::DB_PASSWORD_MISSING,
+            &[engine.name()],
+        ));
     };
     let Some(name) = present(get, "DB_NAME") else {
-        return KeysState::Unusable(format!(" DB_NAME not set for {}", engine.name()));
+        return KeysState::Unusable(tf(
+            runique_i18n::keys::database::error::DB_NAME_MISSING,
+            &[engine.name()],
+        ));
     };
     let host = present(get, "DB_HOST").unwrap_or_else(|| "localhost".to_string());
     let port = present(get, "DB_PORT").unwrap_or_else(|| default_port.to_string());

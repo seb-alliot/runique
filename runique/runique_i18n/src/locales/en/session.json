@@ -19,11 +19,25 @@
     "session_db_validity_check_failed_memory": "session DB validity check failed for in-memory cookie_id: {}",
     "session_db_fallback_load_failed_cookie": "session DB fallback load failed for cookie_id lookup: {}",
     "delete_session_db_failed": "delete session from DB failed: {}",
-    "stored_session_data_could_not_decrypted": "stored session data could not be decrypted"
+    "stored_session_data_could_not_decrypted": "stored session data could not be decrypted",
+    "persist_to_db": "persist session to DB",
+    "invalidate_others_exclusive": "invalidate other sessions (exclusive login)",
+    "delete_refused_exclusive_row": "delete the row of a refused exclusive login",
+    "close_refused_exclusive": "close the session of a refused exclusive login",
+    "decode_user_for_backup": "decode session user_id for DB backup",
+    "serialize_for_backup": "serialize session data for DB backup",
+    "decode_user_for_invalidate": "decode session user_id for invalidate_user_sessions",
+    "decode_user_exclusive_check": "decode session user_id (exclusive login check)",
+    "decode_other_user_exclusive_sweep": "decode other session's user_id (exclusive login sweep)",
+    "flash_insert": "flash message insert into session",
+    "flash_remove": "flash message remove from session",
+    "close_session_inactive_account": "close the session of a deleted or inactive account, or an outdated one",
+    "close_session_cannot_sign_in": "close the session of an account that may no longer sign in"
   },
   "error": {
     "encrypt_failed": "session data could not be encrypted",
     "create_empty_cookie": "create session: empty cookie_id rejected",
-    "upsert_empty_cookie": "upsert session: empty cookie_id rejected"
+    "upsert_empty_cookie": "upsert session: empty cookie_id rejected",
+    "store_capacity_exceeded": "session store capacity exceeded"
   }
 }

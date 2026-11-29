@@ -13,7 +13,11 @@
     "custom": "Erro personalizado: {}",
     "invalid_query": "Parâmetros de consulta inválidos: {}",
     "path_not_found": "O caminho solicitado '{}' não foi encontrado",
-    "internal_occurred": "Ocorreu um erro interno"
+    "internal_occurred": "Ocorreu um erro interno",
+    "access_denied": "Acesso negado",
+    "route_not_found": "Rota '{}' não encontrada.\n\nVerifique se a rota existe nas suas rotas!",
+    "route_missing_parameter": "Rota '{}': parâmetro '{}' ausente",
+    "route_unknown_parameter": "Rota '{}': parâmetro desconhecido '{}'"
   },
   "label": {
     "bad_request": "Pedido inválido",

@@ -1,0 +1,13 @@
+{
+  "error": {
+    "not_a_language": "{}: 语言文件夹以其代码命名，使用小写字母 (fr, pt-br)",
+    "not_text": "{}: `{}` 既不是文本也不是分区",
+    "same_name": "`{}` 同时命名了两种语言",
+    "unknown_fallback": "{}/lang.json: 回退语言 `{}` 不是一种语言",
+    "fallback_loop": "{}/lang.json: 其回退链始终无法到达英语",
+    "too_many": "语言过多",
+    "expected_object": "应为对象",
+    "must_be_string": "`{}` 必须是字符串",
+    "aliases_not_strings": "`aliases` 必须是字符串列表"
+  }
+}

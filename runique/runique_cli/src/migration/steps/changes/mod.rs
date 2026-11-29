@@ -21,4 +21,4 @@ pub use modify::{
     decimal_may_shrink, length_may_shrink, primary_key_change, unmigrated_type_changes,
 };
 pub use name_length_limit::*;
-pub use rename::{follow_renames, settle_renamed_keys};
+pub use rename::{follow_renames, resolve_renamed_keys};

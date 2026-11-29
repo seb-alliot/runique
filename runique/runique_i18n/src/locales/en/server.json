@@ -32,6 +32,8 @@
   "error": {
     "acme_not_compiled": "ACME_ENABLED=true but the `acme` feature is not compiled in.",
     "acme_authorization_status": "unexpected authorization status: {}",
-    "acme_order_not_ready": "ACME order not ready: {}"
+    "acme_order_not_ready": "ACME order not ready: {}",
+    "acme_no_http_challenge": "No HTTP-01 challenge available for this domain",
+    "secret_key_default": "[runique] WARNING: SECRET_KEY is not defined — using default key. CSRF tokens are not secure. Define SECRET_KEY in your .env file."
   }
 }

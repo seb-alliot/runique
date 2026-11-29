@@ -213,6 +213,7 @@ pub mod log {
     pub const BOOT_STYLESHEETS_MISSING: &str = "admin.log.boot_stylesheets_missing";
     pub const BULK_DONE: &str = "admin.log.bulk_done";
     pub const BULK_REFUSED: &str = "admin.log.bulk_refused";
+    pub const DASHBOARD_COUNTS: &str = "admin.log.dashboard_counts";
     pub const DECLARED_ADMIN_ROUTE_REFUSED_NO_ADMIN: &str =
         "admin.log.declared_admin_route_refused_no_admin";
     pub const GROUP_RIGHTS_GRID_WRITE_FAILED: &str = "admin.log.group_rights_grid_write_failed";
@@ -222,6 +223,8 @@ pub mod log {
     pub const OUTCOME_DELETED: &str = "admin.log.outcome_deleted";
     pub const OUTCOME_SAVE_REFUSED: &str = "admin.log.outcome_save_refused";
     pub const OUTCOME_SAVED: &str = "admin.log.outcome_saved";
+    pub const TEMPLATE_KEY_INSERT: &str = "admin.log.template_key_insert";
+    pub const TEMPLATE_KEY_REMOVE: &str = "admin.log.template_key_remove";
     pub const WRITE: &str = "admin.log.write";
 }
 pub mod login {

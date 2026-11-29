@@ -19,11 +19,25 @@
     "session_db_validity_check_failed_memory": "fallo al comprobar en la base de datos una sesión en memoria (cookie_id): {}",
     "session_db_fallback_load_failed_cookie": "fallo al cargar la sesión de respaldo desde la base de datos (búsqueda por cookie_id): {}",
     "delete_session_db_failed": "fallo al eliminar la sesión de la base de datos: {}",
-    "stored_session_data_could_not_decrypted": "no se pudieron descifrar los datos de sesión guardados"
+    "stored_session_data_could_not_decrypted": "no se pudieron descifrar los datos de sesión guardados",
+    "persist_to_db": "guardar la sesión en la base",
+    "invalidate_others_exclusive": "cierre de las demás sesiones (inicio de sesión exclusivo)",
+    "delete_refused_exclusive_row": "borrar la fila de un inicio de sesión exclusivo rechazado",
+    "close_refused_exclusive": "cierre de la sesión de un inicio de sesión exclusivo rechazado",
+    "decode_user_for_backup": "lectura del user_id de la sesión para la copia en la base",
+    "serialize_for_backup": "serialización de los datos de sesión para la copia en la base",
+    "decode_user_for_invalidate": "lectura del user_id de la sesión para invalidate_user_sessions",
+    "decode_user_exclusive_check": "lectura del user_id de la sesión (control de inicio de sesión exclusivo)",
+    "decode_other_user_exclusive_sweep": "lectura del user_id de otra sesión (limpieza de inicio de sesión exclusivo)",
+    "flash_insert": "añadir un mensaje flash a la sesión",
+    "flash_remove": "quitar los mensajes flash de la sesión",
+    "close_session_inactive_account": "cierre de la sesión de una cuenta borrada o inactiva, o de una sesión caducada",
+    "close_session_cannot_sign_in": "cierre de la sesión de una cuenta que ya no puede iniciar sesión"
   },
   "error": {
     "encrypt_failed": "no se pudieron cifrar los datos de la sesión",
     "create_empty_cookie": "crear sesión: cookie_id vacío rechazado",
-    "upsert_empty_cookie": "guardar sesión: cookie_id vacío rechazado"
+    "upsert_empty_cookie": "guardar sesión: cookie_id vacío rechazado",
+    "store_capacity_exceeded": "capacidad del almacén de sesiones superada"
   }
 }

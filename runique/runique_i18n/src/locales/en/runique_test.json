@@ -23,6 +23,7 @@
   },
   "label": {
     "expected": "expected",
-    "in_memory": "in-memory: every test starts from an empty database"
+    "in_memory": "in-memory: every test starts from an empty database",
+    "unnamed_test": "unnamed test"
   }
 }

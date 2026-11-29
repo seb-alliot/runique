@@ -28,8 +28,12 @@ pub fn scan_models(entities_path: &str) -> Result<ScannedEntities> {
             continue;
         }
 
-        let source = fs::read_to_string(&path)
-            .with_context(|| format!("Cannot read file: {}", path.display()))?;
+        let source = fs::read_to_string(&path).with_context(|| {
+            tf(
+                runique_i18n::keys::makemigrations::error::CANNOT_READ_FILE,
+                &[path.display()],
+            )
+        })?;
 
         if let Some(ParsedModel {
             schema,
@@ -37,9 +41,12 @@ pub fn scan_models(entities_path: &str) -> Result<ScannedEntities> {
             managed,
             renames: declared,
             ..
-        }) = parse_model_from_source(&source)
-            .with_context(|| format!("Invalid model!{{}} in {}", path.display()))?
-        {
+        }) = parse_model_from_source(&source).with_context(|| {
+            tf(
+                runique_i18n::keys::makemigrations::error::INVALID_MODEL,
+                &[path.display()],
+            )
+        })? {
             let pk = schema
                 .primary_key
                 .as_ref()
@@ -99,13 +106,18 @@ pub fn scan_models(entities_path: &str) -> Result<ScannedEntities> {
         for fk in &mut schema.foreign_keys {
             let Some((table, pk)) = targets.get(&fk.to_table) else {
                 anyhow::bail!(
-                    "{}: `belongs_to: {} via {}` — no model `{}` ({}/{}.rs) and no framework table of that name",
-                    schema.table_name,
-                    fk.to_table,
-                    fk.from_column,
-                    fk.to_table,
-                    entities_path,
-                    fk.to_table
+                    "{}",
+                    tf(
+                        runique_i18n::keys::makemigrations::error::BELONGS_TO_UNKNOWN,
+                        &[
+                            schema.table_name.as_str(),
+                            fk.to_table.as_str(),
+                            fk.from_column.as_str(),
+                            fk.to_table.as_str(),
+                            entities_path,
+                            fk.to_table.as_str(),
+                        ]
+                    )
                 );
             };
             fk.to_table = table.clone();

@@ -20,7 +20,7 @@ impl BuilderMaster<'_> {
         })?;
         // Before `lib.rs` is read: a run the power cut short may have left
         // it half written.
-        init_migrate::repair_after_cut_short_with_entities(
+        init_migrate::repair_interrupted_run_with_entities(
             std::path::Path::new(migrations_path),
             std::path::Path::new(entities_path),
         )?;

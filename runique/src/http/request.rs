@@ -97,18 +97,21 @@ where
         let (mut parts, body) = req.into_parts();
         let ex = &parts.extensions;
 
-        let engine = ex
-            .get::<AEngine>()
-            .cloned()
-            .ok_or_else(|| err("engine missing"))?;
-        let csrf_token = ex
-            .get::<CsrfToken>()
-            .cloned()
-            .ok_or_else(|| err("csrf missing"))?;
-        let session = ex
-            .get::<Session>()
-            .cloned()
-            .ok_or_else(|| err("session missing"))?;
+        let engine = ex.get::<AEngine>().cloned().ok_or_else(|| {
+            err(&crate::translation::t(
+                runique_i18n::keys::http::error::ENGINE_MISSING,
+            ))
+        })?;
+        let csrf_token = ex.get::<CsrfToken>().cloned().ok_or_else(|| {
+            err(&crate::translation::t(
+                runique_i18n::keys::http::error::CSRF_MISSING,
+            ))
+        })?;
+        let session = ex.get::<Session>().cloned().ok_or_else(|| {
+            err(&crate::translation::t(
+                runique_i18n::keys::http::error::SESSION_MISSING,
+            ))
+        })?;
         let nonce = ex.get::<CspNonce>().map(|n| n.as_str()).unwrap_or_default();
         let user = ex.get::<CurrentUser>().cloned();
         let honeypot = ex.get::<HoneypotFieldName>().map(|h| h.0.clone());

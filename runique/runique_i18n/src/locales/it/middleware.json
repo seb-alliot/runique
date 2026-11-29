@@ -12,5 +12,9 @@
     "honeypot_field_name_insert_into_session": "inserimento del nome del campo trappola nella sessione non riuscito",
     "open_redirect_blocked": "reindirizzamento aperto bloccato",
     "rate_limited": "limite di richieste raggiunto"
+  },
+  "label": {
+    "no_host": "<nessun host>",
+    "invalid_host_header": "<intestazione Host non valida>"
   }
 }

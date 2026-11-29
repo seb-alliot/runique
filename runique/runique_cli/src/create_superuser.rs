@@ -32,7 +32,10 @@ impl AlgoChoice {
             Self::Argon2 => "Argon2".to_string(),
             Self::Bcrypt => "Bcrypt".to_string(),
             Self::Scrypt => "Scrypt".to_string(),
-            Self::Custom(path) => format!("Custom ({})", path),
+            Self::Custom(path) => tf(
+                runique_i18n::keys::superuser::label::ALGO_CUSTOM_WITH_PATH,
+                &[path],
+            ),
         }
     }
 }
@@ -498,8 +501,12 @@ async fn insert_superuser(
     password: &str,
     algo: &AlgoChoice,
 ) -> Result<String> {
-    let hashed =
-        hash_password(password, algo).map_err(|e| anyhow::anyhow!("Hashing error: {}", e))?;
+    let hashed = hash_password(password, algo).map_err(|e| {
+        anyhow::anyhow!(tf(
+            runique_i18n::keys::superuser::error::HASHING_FAILED,
+            &[e]
+        ))
+    })?;
     let now = chrono::Utc::now().naive_utc();
 
     let mut columns = vec![
@@ -555,7 +562,11 @@ async fn stored_key(db: &ADb, username: &str) -> Result<String> {
         .into_tuple::<String>()
         .one(db)
         .await?
-        .ok_or_else(|| anyhow::anyhow!("the account was inserted but could not be read back"))
+        .ok_or_else(|| {
+            anyhow::anyhow!(t(
+                runique_i18n::keys::superuser::error::ACCOUNT_NOT_READ_BACK
+            ))
+        })
 }
 
 /// Written from cargo-mutants survivors (2026-10-02): the hashing half of the

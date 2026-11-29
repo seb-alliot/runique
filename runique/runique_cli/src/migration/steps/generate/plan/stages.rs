@@ -16,15 +16,15 @@ impl Stages {
 
     /// The plan of the whole run, its stages one after the other. Each file
     /// is written as waiting, and says which migration it starts from: the
-    /// last one about its table or its enum, among the `settled` ones and
+    /// last one about its table or its enum, among the `starting_points` and
     /// those the run puts before it.
-    pub(crate) fn in_order(self, settled: &[String]) -> Plan {
+    pub(crate) fn in_order(self, starting_points: &[String]) -> Plan {
         let mut plan = Plan::default();
-        let mut before: Vec<String> = settled.to_vec();
+        let mut before: Vec<String> = starting_points.to_vec();
         for stage in self.files.into_values() {
             for ((path, content), module) in stage.files.into_iter().zip(stage.lib_modules) {
                 plan.files
-                    .push((path, waiting_migrate(content, &module, &before)));
+                    .push((path, mark_waiting(content, &module, &before)));
                 before.push(module.clone());
                 plan.lib_modules.push(module);
             }

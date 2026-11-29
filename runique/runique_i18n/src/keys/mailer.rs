@@ -13,6 +13,10 @@ pub mod error {
 }
 pub mod label {
     pub const NO_CONTENT: &str = "mailer.label.no_content";
+    pub const PREVIEW_FROM: &str = "mailer.label.preview_from";
+    pub const PREVIEW_REPLY_TO: &str = "mailer.label.preview_reply_to";
+    pub const PREVIEW_SUBJECT: &str = "mailer.label.preview_subject";
+    pub const PREVIEW_TO: &str = "mailer.label.preview_to";
 }
 pub mod log {
     pub const INIT_TWICE: &str = "mailer.log.init_twice";

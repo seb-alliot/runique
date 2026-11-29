@@ -1,6 +1,8 @@
 //! Cross-checks a `FormFieldDecl`'s parsed attributes against its kind
 //! (e.g. `max_length` only makes sense on textual types).
 use crate::ast::{FormFieldAttr, FormFieldType};
+use crate::message::say;
+use runique_i18n::keys::dsl::error;
 use syn::{Ident, Result};
 
 use super::attr_name::attr_name_str;
@@ -101,9 +103,9 @@ pub(super) fn validate_form_field_attrs(
             let attr_name = attr_name_str(attr);
             return Err(syn::Error::new(
                 kind_ident.span(),
-                format!(
-                    "`{}` is not valid for type `{}` (field: {})",
-                    attr_name, kind_name, name
+                say(
+                    error::ATTRIBUTE_INVALID_FOR_TYPE,
+                    &[&attr_name, &kind_name, name],
                 ),
             ));
         }
@@ -115,10 +117,7 @@ pub(super) fn validate_form_field_attrs(
     {
         return Err(syn::Error::new(
             name.span(),
-            format!(
-                "`upload_to` is required for `{}` fields (field: {})",
-                kind_name, name
-            ),
+            say(error::UPLOAD_TO_REQUIRED, &[&kind_name, name]),
         ));
     }
 
@@ -136,9 +135,7 @@ pub(super) fn validate_form_field_attrs(
     {
         return Err(syn::Error::new(
             name.span(),
-            format!(
-                "field `{name}`: `required` on a `bool` means the box must be checked; `default: true` would check it for the user — drop one of them"
-            ),
+            say(error::BOOL_REQUIRED_DEFAULT_TRUE, &[name]),
         ));
     }
 
@@ -154,10 +151,7 @@ pub(super) fn validate_form_field_attrs(
     {
         return Err(syn::Error::new(
             name.span(),
-            format!(
-                "`min` must be less than `max` (field: {}, min={}, max={})",
-                name, mn, mx
-            ),
+            say(error::MIN_NOT_LESS_THAN_MAX, &[name, &mn, &mx]),
         ));
     }
 
@@ -173,10 +167,7 @@ pub(super) fn validate_form_field_attrs(
     {
         return Err(syn::Error::new(
             name.span(),
-            format!(
-                "`min` must be less than `max` (field: {}, min={}, max={})",
-                name, mn, mx
-            ),
+            say(error::MIN_NOT_LESS_THAN_MAX, &[name, &mn, &mx]),
         ));
     }
 
@@ -195,10 +186,7 @@ pub(super) fn validate_form_field_attrs(
         if !matches_kind {
             return Err(syn::Error::new(
                 name.span(),
-                format!(
-                    "`default` value type does not match field type `{}` (field: {})",
-                    kind_name, name
-                ),
+                say(error::DEFAULT_TYPE_MISMATCH, &[&kind_name, name]),
             ));
         }
     }
@@ -227,32 +215,33 @@ fn validate_decimal_len(name: &Ident, attrs: &[FormFieldAttr]) -> Result<()> {
     let (Some(max_digits), Some(decimal_places)) = (max_digits, decimal_places) else {
         return Err(syn::Error::new(
             name.span(),
-            format!(
-                "field `{name}`: a `decimal` needs `max_digits` (all its digits) and `decimal_places` (those after the point), e.g. `[max_digits: 10, decimal_places: 2]` for 99999999.99"
-            ),
+            say(error::DECIMAL_NEEDS_DIGITS, &[name]),
         ));
     };
     if !(1..=MAX_DIGITS).contains(&max_digits) {
         return Err(syn::Error::new(
             name.span(),
-            format!(
-                "field `{name}`: `max_digits` must be between 1 and {MAX_DIGITS} (got {max_digits})"
+            say(
+                error::MAX_DIGITS_OUT_OF_RANGE,
+                &[name, &MAX_DIGITS, &max_digits],
             ),
         ));
     }
     if decimal_places > MAX_DECIMAL_PLACES {
         return Err(syn::Error::new(
             name.span(),
-            format!(
-                "field `{name}`: `decimal_places` must be at most {MAX_DECIMAL_PLACES} (got {decimal_places})"
+            say(
+                error::DECIMAL_PLACES_TOO_MANY,
+                &[name, &MAX_DECIMAL_PLACES, &decimal_places],
             ),
         ));
     }
     if decimal_places > max_digits {
         return Err(syn::Error::new(
             name.span(),
-            format!(
-                "field `{name}`: `decimal_places` ({decimal_places}) can't exceed `max_digits` ({max_digits}), which counts them"
+            say(
+                error::DECIMAL_PLACES_EXCEED_DIGITS,
+                &[name, &decimal_places, &max_digits],
             ),
         ));
     }

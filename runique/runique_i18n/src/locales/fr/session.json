@@ -19,11 +19,25 @@
     "session_db_validity_check_failed_memory": "échec de la vérification en base d'une session en mémoire (cookie_id) : {}",
     "session_db_fallback_load_failed_cookie": "échec du chargement de secours de la session en base (recherche par cookie_id) : {}",
     "delete_session_db_failed": "échec de la suppression de la session en base : {}",
-    "stored_session_data_could_not_decrypted": "les données de session enregistrées n'ont pas pu être déchiffrées"
+    "stored_session_data_could_not_decrypted": "les données de session enregistrées n'ont pas pu être déchiffrées",
+    "persist_to_db": "enregistrement de la session en base",
+    "invalidate_others_exclusive": "fermeture des autres sessions (connexion exclusive)",
+    "delete_refused_exclusive_row": "suppression de la ligne d'une connexion exclusive refusée",
+    "close_refused_exclusive": "fermeture de la session d'une connexion exclusive refusée",
+    "decode_user_for_backup": "lecture du user_id de la session pour la copie en base",
+    "serialize_for_backup": "sérialisation des données de session pour la copie en base",
+    "decode_user_for_invalidate": "lecture du user_id de la session pour invalidate_user_sessions",
+    "decode_user_exclusive_check": "lecture du user_id de la session (contrôle de connexion exclusive)",
+    "decode_other_user_exclusive_sweep": "lecture du user_id d'une autre session (nettoyage de connexion exclusive)",
+    "flash_insert": "ajout d'un message flash dans la session",
+    "flash_remove": "retrait des messages flash de la session",
+    "close_session_inactive_account": "fermeture de la session d'un compte supprimé ou inactif, ou d'une session périmée",
+    "close_session_cannot_sign_in": "fermeture de la session d'un compte qui ne peut plus se connecter"
   },
   "error": {
     "encrypt_failed": "les données de la session n'ont pas pu être chiffrées",
     "create_empty_cookie": "création de session : cookie_id vide refusé",
-    "upsert_empty_cookie": "enregistrement de session : cookie_id vide refusé"
+    "upsert_empty_cookie": "enregistrement de session : cookie_id vide refusé",
+    "store_capacity_exceeded": "capacité du stockage des sessions dépassée"
   }
 }

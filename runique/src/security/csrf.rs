@@ -81,9 +81,19 @@ pub fn generation_user_token(secret_key: &str, option: &str) -> String {
     generation(secret_key, option)
 }
 
+/// The text of `key`, as a `&'static str`: the error type of the masking
+/// functions is public. A message of the registry lives as long as the program.
+fn static_text(key: &'static str) -> &'static str {
+    match crate::translation::t(key) {
+        std::borrow::Cow::Borrowed(text) => text,
+        std::borrow::Cow::Owned(_) => key,
+    }
+}
+
 /// Masking for BREACH protection
 pub fn mask_csrf_token(token_hex: &str) -> Result<String, &'static str> {
-    let token_bytes = hex::decode(token_hex).map_err(|_| "Invalid hex token")?;
+    let token_bytes = hex::decode(token_hex)
+        .map_err(|_| static_text(runique_i18n::keys::csrf::error::INVALID_HEX_TOKEN))?;
 
     let mut rng = rand::rng();
 
@@ -108,11 +118,13 @@ pub fn mask_csrf_token(token_hex: &str) -> Result<String, &'static str> {
 pub fn unmask_csrf_token(masked_token_b64: &str) -> Result<String, &'static str> {
     let decoded = general_purpose::URL_SAFE_NO_PAD
         .decode(masked_token_b64)
-        .map_err(|_| "Invalid base64")?;
+        .map_err(|_| static_text(runique_i18n::keys::csrf::error::INVALID_BASE64))?;
 
     // Check that the size is even (mask + token)
     if decoded.len() % 2 != 0 {
-        return Err("Invalid token length");
+        return Err(static_text(
+            runique_i18n::keys::csrf::error::INVALID_TOKEN_LENGTH,
+        ));
     }
 
     let token_len = decoded.len() / 2;

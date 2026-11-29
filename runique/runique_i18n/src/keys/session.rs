@@ -2,6 +2,7 @@
 pub mod error {
     pub const CREATE_EMPTY_COOKIE: &str = "session.error.create_empty_cookie";
     pub const ENCRYPT_FAILED: &str = "session.error.encrypt_failed";
+    pub const STORE_CAPACITY_EXCEEDED: &str = "session.error.store_capacity_exceeded";
     pub const UPSERT_EMPTY_COOKIE: &str = "session.error.upsert_empty_cookie";
 }
 pub mod log {
@@ -9,21 +10,35 @@ pub mod log {
         "session.log.auth_session_ttl_already_set_different";
     pub const AUTH_SESSION_TTL_SET_RACED_BUILD: &str =
         "session.log.auth_session_ttl_set_raced_build";
+    pub const CLOSE_REFUSED_EXCLUSIVE: &str = "session.log.close_refused_exclusive";
+    pub const CLOSE_SESSION_CANNOT_SIGN_IN: &str = "session.log.close_session_cannot_sign_in";
+    pub const CLOSE_SESSION_INACTIVE_ACCOUNT: &str = "session.log.close_session_inactive_account";
+    pub const DECODE_OTHER_USER_EXCLUSIVE_SWEEP: &str =
+        "session.log.decode_other_user_exclusive_sweep";
     pub const DECODE_USER_DB: &str = "session.log.decode_user_db";
+    pub const DECODE_USER_EXCLUSIVE_CHECK: &str = "session.log.decode_user_exclusive_check";
+    pub const DECODE_USER_FOR_BACKUP: &str = "session.log.decode_user_for_backup";
+    pub const DECODE_USER_FOR_INVALIDATE: &str = "session.log.decode_user_for_invalidate";
     pub const DECODE_USER_MEMORY: &str = "session.log.decode_user_memory";
+    pub const DELETE_REFUSED_EXCLUSIVE_ROW: &str = "session.log.delete_refused_exclusive_row";
     pub const DELETE_SESSION_DB_FAILED: &str = "session.log.delete_session_db_failed";
     pub const EXCLUSIVE_LOGIN_SESSION_S_INVALIDATED_USER: &str =
         "session.log.exclusive_login_session_s_invalidated_user";
+    pub const FLASH_INSERT: &str = "session.log.flash_insert";
+    pub const FLASH_REMOVE: &str = "session.log.flash_remove";
     pub const HIGH_WATERMARK_BYTES_FREED_EMERGENCY: &str =
         "session.log.high_watermark_bytes_freed_emergency";
+    pub const INVALIDATE_OTHERS_EXCLUSIVE: &str = "session.log.invalidate_others_exclusive";
     pub const LARGE_SESSION_RECORD_BYTES_AVOID_STORING: &str =
         "session.log.large_session_record_bytes_avoid_storing";
     pub const LOW_WATERMARK_BYTES_FREED_EXPIRED_ANONYMOUS: &str =
         "session.log.low_watermark_bytes_freed_expired_anonymous";
+    pub const PERSIST_TO_DB: &str = "session.log.persist_to_db";
     pub const READ_ACCOUNT: &str = "session.log.read_account";
     pub const READ_DASHBOARD_TEMPLATE: &str = "session.log.read_dashboard_template";
     pub const READ_FLASH: &str = "session.log.read_flash";
     pub const READ_VERSION: &str = "session.log.read_version";
+    pub const SERIALIZE_FOR_BACKUP: &str = "session.log.serialize_for_backup";
     pub const SESSION_CLEANUP_ERROR: &str = "session.log.session_cleanup_error";
     pub const SESSION_DB_BACKUP_UPDATE_FAILED: &str = "session.log.session_db_backup_update_failed";
     pub const SESSION_DB_BACKUP_WRITE_FAILED: &str = "session.log.session_db_backup_write_failed";

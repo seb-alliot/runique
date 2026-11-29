@@ -1,0 +1,13 @@
+{
+  "error": {
+    "not_a_language": "{}: una carpeta de idioma se llama como su código, en minúsculas (fr, pt-br)",
+    "not_text": "{}: `{}` no es ni un texto ni una sección",
+    "same_name": "`{}` designa dos idiomas",
+    "unknown_fallback": "{}/lang.json: el idioma de respaldo `{}` no es un idioma",
+    "fallback_loop": "{}/lang.json: sus idiomas de respaldo nunca llegan al inglés",
+    "too_many": "demasiados idiomas",
+    "expected_object": "se esperaba un objeto",
+    "must_be_string": "`{}` debe ser una cadena de texto",
+    "aliases_not_strings": "`aliases` debe ser una lista de cadenas de texto"
+  }
+}

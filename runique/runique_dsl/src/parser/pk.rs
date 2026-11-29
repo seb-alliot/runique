@@ -1,5 +1,7 @@
 //! `pk: name => type` primary key declaration parsing.
 use crate::ast::{PkDef, PkType};
+use crate::message::say;
+use runique_i18n::keys::dsl::error;
 use std::cell::Cell;
 use syn::{
     Ident, Result, Token,
@@ -64,7 +66,7 @@ impl Parse for PkDef {
             other => {
                 return Err(syn::Error::new(
                     ty_ident.span(),
-                    format!("Unknown PK type: '{}'. Expected: i32, i64, Pk, uuid", other),
+                    say(error::UNKNOWN_PK_TYPE, &[&other]),
                 ));
             }
         };

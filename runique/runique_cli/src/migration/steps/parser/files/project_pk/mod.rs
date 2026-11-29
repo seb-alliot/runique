@@ -129,7 +129,7 @@ mod tests {
     // No model writes `Pk`: the models are read as they are, and cargo is
     // not asked (the folder isn't even a project).
     #[test]
-    fn a_project_that_spells_its_types_out_never_asks_cargo() {
+    fn a_project_without_pk_in_its_models_never_asks_cargo() {
         let dir = TempDir::new();
         fs::write(dir.join("shop.rs"), "pk: id => i32").unwrap();
         let read = with_project_pk(

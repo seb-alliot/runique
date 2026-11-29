@@ -1,6 +1,8 @@
 use proc_macro::TokenStream;
 use proc_macro2::Span;
 use quote::{quote, quote_spanned};
+use runique_dsl::message::say;
+use runique_i18n::keys::derive_form::error;
 use syn::{
     DeriveInput, Ident, Path, Token, bracketed,
     parse::{Parse, ParseStream},
@@ -50,7 +52,7 @@ impl Parse for FormAttrs {
                     if all != "All" {
                         return Err(syn::Error::new(
                             all.span(),
-                            "#[form]: `fields` takes a list `[a, b]` or `All`",
+                            say(error::FORM_FIELDS_TAKES_LIST, &[]),
                         ));
                     }
                     Some(Columns::All)
@@ -60,7 +62,7 @@ impl Parse for FormAttrs {
                 other => {
                     return Err(syn::Error::new(
                         key.span(),
-                        format!("#[form]: unknown attribute `{}`", other),
+                        say(error::FORM_UNKNOWN_ATTRIBUTE, &[&other]),
                     ));
                 }
             };
@@ -69,8 +71,7 @@ impl Parse for FormAttrs {
             {
                 return Err(syn::Error::new(
                     key.span(),
-                    "#[form]: `fields` and `exclude` can't be used together — list the fields, \
-                     or exclude some from all of them",
+                    say(error::FORM_FIELDS_EXCLUDE_CONFLICT, &[]),
                 ));
             }
 
@@ -79,15 +80,11 @@ impl Parse for FormAttrs {
             }
         }
 
-        let schema = schema
-            .ok_or_else(|| syn::Error::new(Span::call_site(), "#[form]: `schema` is required"))?;
-        let columns = columns.ok_or_else(|| {
-            syn::Error::new(
-                Span::call_site(),
-                "#[form]: incomplete declaration — say which fields the form takes: \
-                 `fields = [a, b]`, `exclude = [a, b]` or `fields = All`",
-            )
+        let schema = schema.ok_or_else(|| {
+            syn::Error::new(Span::call_site(), say(error::FORM_SCHEMA_REQUIRED, &[]))
         })?;
+        let columns = columns
+            .ok_or_else(|| syn::Error::new(Span::call_site(), say(error::FORM_INCOMPLETE, &[])))?;
 
         Ok(FormAttrs { schema, columns })
     }
@@ -117,9 +114,7 @@ pub(crate) fn model_schema(attr: TokenStream, item: TokenStream) -> TokenStream 
     // The key is the database's to set: listed in `fields`, refused here.
     let key_checks = fields.iter().flatten().map(|field| {
         let name = field.to_string();
-        let message = format!(
-            "#[form]: `{name}` is the primary key; the database sets it, it is never a form field"
-        );
+        let message = say(error::FORM_PRIMARY_KEY_FIELD, &[&name]);
         quote_spanned! { field.span()=>
             assert!(!::runique::forms::__same_name(#schema_path::PRIMARY_KEY, #name), #message);
         }

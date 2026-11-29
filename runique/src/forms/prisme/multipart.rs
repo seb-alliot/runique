@@ -202,7 +202,8 @@ fn open_existing_lock(path: &Path) -> std::io::Result<File> {
     if std::fs::symlink_metadata(path).is_ok_and(|meta| meta.file_type().is_symlink()) {
         return Err(Error::new(
             std::io::ErrorKind::AlreadyExists,
-            "staging lock is a symlink",
+            crate::translation::t(runique_i18n::keys::forms::error::STAGING_LOCK_SYMLINK)
+                .into_owned(),
         ));
     }
     Ok(file)

@@ -13,7 +13,8 @@
     "confirm_prompt": "[5/5] パスワード確認",
     "confirm_create": "確認して作成",
     "change_algo": "アルゴリズムを変更",
-    "modify_password": "パスワードを変更"
+    "modify_password": "パスワードを変更",
+    "algo_custom_with_path": "カスタム ({})"
   },
   "error": {
     "invalid_path": "無効なパスです。",
@@ -32,7 +33,9 @@
     "provider_wait_failed": "プロバイダの待機中にエラー：{}",
     "provider_exit_code": "プロバイダがエラーを返しました（終了コード {}）",
     "provider_stdin_failed": "stdin への書き込みエラー：{}",
-    "provider_output_invalid": "プロバイダの出力が無効です（UTF-8）：{}"
+    "provider_output_invalid": "プロバイダの出力が無効です（UTF-8）：{}",
+    "hashing_failed": "ハッシュ化エラー: {}",
+    "account_not_read_back": "アカウントは挿入されましたが、読み戻せませんでした"
   },
   "info": {
     "review_algo": "  アルゴリズム: {}",

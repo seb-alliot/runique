@@ -1,4 +1,6 @@
 //! Table/identifier name validation shared by the DSL parser.
+use crate::message::say;
+use runique_i18n::keys::dsl::error;
 use syn::{LitStr, Result};
 
 /// Rejects table names that are not a plain SQL identifier (letters/digits/underscore,
@@ -11,11 +13,7 @@ pub(crate) fn validate_sql_identifier(lit: &LitStr) -> Result<()> {
     if !valid {
         return Err(syn::Error::new(
             lit.span(),
-            format!(
-                "Invalid table name '{}': must be 1-63 characters, start with a letter or \
-                underscore, and contain only letters, digits, and underscores.",
-                value
-            ),
+            say(error::INVALID_TABLE_NAME, &[&value]),
         ));
     }
     Ok(())
@@ -40,10 +38,7 @@ pub(crate) fn validate_renamed_from(lit: &LitStr) -> Result<()> {
     if !is_sql_identifier(&value) {
         return Err(syn::Error::new(
             lit.span(),
-            format!(
-                "Invalid `renamed_from` '{value}': must be 1-63 characters, start with a letter or \
-                underscore, and contain only letters, digits, and underscores."
-            ),
+            say(error::INVALID_RENAMED_FROM, &[&value]),
         ));
     }
     Ok(())

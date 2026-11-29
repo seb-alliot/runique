@@ -27,8 +27,12 @@ impl<'ast> Visit<'ast> for TypeCreated {
 /// file. Refused when the file creates no enum type, or when one of its
 /// values is not written as a name.
 pub fn parse_enum_snapshot(source: &str) -> Result<ParsedEnum> {
-    let file =
-        syn::parse_str::<syn::File>(source).map_err(|e| anyhow::anyhow!("Parse error: {}", e))?;
+    let file = syn::parse_str::<syn::File>(source).map_err(|e| {
+        anyhow::anyhow!(tf(
+            runique_i18n::keys::makemigrations::error::PARSE_ERROR,
+            &[e]
+        ))
+    })?;
     let mut found = TypeCreated::default();
     found.visit_file(&file);
     match (found.name, found.values) {
@@ -37,6 +41,9 @@ pub fn parse_enum_snapshot(source: &str) -> Result<ParsedEnum> {
             values,
             places: Vec::new(),
         }),
-        _ => anyhow::bail!("Cannot extract enum type"),
+        _ => anyhow::bail!(
+            "{}",
+            runique_i18n::t(runique_i18n::keys::makemigrations::error::CANNOT_EXTRACT_ENUM_TYPE)
+        ),
     }
 }

@@ -1,0 +1,15 @@
+{
+  "error": {
+    "form_requires_schema": "#[form] 需要 `schema = path::to::entity`。\n示例：#[form(schema = crate::entities::my_entity, fields = [field1, field2])]",
+    "extend_unknown_table": "`extend!`：\"{}\" 不是已知的框架表。允许的表：{}",
+    "form_fields_takes_list": "#[form]：`fields` 接受列表 `[a, b]` 或 `All`",
+    "form_unknown_attribute": "#[form]：未知的属性 `{}`",
+    "form_fields_exclude_conflict": "#[form]：`fields` 与 `exclude` 不能同时使用 — 请列出字段，或从全部字段中排除一些",
+    "form_schema_required": "#[form]：必须指定 `schema`",
+    "form_incomplete": "#[form]：声明不完整 — 请说明表单包含哪些字段：`fields = [a, b]`、`exclude = [a, b]` 或 `fields = All`",
+    "form_primary_key_field": "#[form]：`{}` 是主键；由数据库设置，永远不是表单字段",
+    "engine_type_unsupported": "`{}` 在 {} 上不受支持：该列无法读回为 Rust 的 `{}`。请改用 {}。",
+    "engine_enum_i8_unsupported": "枚举 `{}` 为 `i8`，在 {} 上不受支持：该值无法读回为 Rust 的 `i8`。请改用 `i16`。",
+    "engine_undetected": "derive_form：无法检测枚举 `{}` 所用的数据库引擎。请在 `.env` 中添加 `DB_ENGINE=postgres`（或 `mysql`/`sqlite`）。"
+  }
+}

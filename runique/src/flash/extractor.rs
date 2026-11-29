@@ -48,7 +48,7 @@ impl Message {
         messages.push(msg);
         self.session.insert(FLASH_KEY, messages).await.trace(
             crate::log::log_level!(session.store),
-            "flash message insert into session",
+            runique_i18n::keys::session::log::FLASH_INSERT,
         );
     }
 
@@ -79,7 +79,7 @@ impl Message {
         // Deletes after reading for “flash” effect
         self.session.remove::<Messages>(FLASH_KEY).await.trace(
             crate::log::log_level!(session.store),
-            "flash message remove from session",
+            runique_i18n::keys::session::log::FLASH_REMOVE,
         );
         messages
     }

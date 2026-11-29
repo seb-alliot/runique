@@ -229,9 +229,10 @@ impl Serialize for Forms {
         let honeypot_html = match (&self.honeypot_field_name, &self.renderer) {
             (Some(name), Some(renderer)) => {
                 let hp = HoneypotField::new(name);
-                renderer
-                    .render_field(&hp)
-                    .trace_or_default(crate::log::log_level!(forms.render), "honeypot render")
+                renderer.render_field(&hp).trace_or_default(
+                    crate::log::log_level!(forms.render),
+                    runique_i18n::keys::forms::log::HONEYPOT_RENDER,
+                )
             }
             _ => String::new(),
         };

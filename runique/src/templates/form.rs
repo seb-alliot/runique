@@ -173,9 +173,9 @@ fn render_field(value: &Value, field_name: &str) -> TeraResult<String> {
         return Ok(html.to_string());
     }
 
-    Err(Error::message(format!(
-        "Field '{}' not found in form",
-        field_name
+    Err(Error::message(crate::translation::tf(
+        runique_i18n::keys::forms::error::FIELD_NOT_IN_FORM,
+        &[field_name],
     )))
 }
 
@@ -186,7 +186,9 @@ fn find_rendered_fields(value: &Value) -> Option<&Value> {
 /// Renders the complete form HTML
 fn render_form_html(value: &Value) -> TeraResult<Value> {
     let Some(html) = find_html(value) else {
-        return Err(Error::message("Cannot render form: no 'html' field found"));
+        return Err(Error::message(crate::translation::t(
+            runique_i18n::keys::forms::error::FORM_WITHOUT_HTML,
+        )));
     };
 
     match get_honeypot_html(value) {

@@ -2,6 +2,8 @@
 //! entry parsing.
 use super::fk::parse_fk_action;
 use crate::ast::{FkAction, RelationDef};
+use crate::message::say;
+use runique_i18n::keys::dsl::error;
 use syn::{
     Ident, Result, Token,
     parse::{Parse, ParseStream},
@@ -21,7 +23,10 @@ impl Parse for RelationDef {
             "belongs_to" => {
                 let via_kw: Ident = input.parse()?;
                 if via_kw != "via" {
-                    return Err(syn::Error::new(via_kw.span(), "Expected: 'via'"));
+                    return Err(syn::Error::new(
+                        via_kw.span(),
+                        say(error::EXPECTED_VIA, &[]),
+                    ));
                 }
                 let via: Ident = input.parse()?;
                 // [on_delete] or [on_delete, on_update]
@@ -33,7 +38,7 @@ impl Parse for RelationDef {
                     if parsed.len() > 2 {
                         return Err(syn::Error::new(
                             via.span(),
-                            "belongs_to takes at most two actions: [on_delete, on_update]",
+                            say(error::BELONGS_TO_TOO_MANY_ACTIONS, &[]),
                         ));
                     }
                     for ident in &parsed {
@@ -44,8 +49,7 @@ impl Parse for RelationDef {
                 let Some(on_delete) = actions.next() else {
                     return Err(syn::Error::new(
                         via.span(),
-                        "belongs_to needs its ON DELETE action: \
-                         [cascade], [set_null], [restrict], [set_default] or [no_action]",
+                        say(error::BELONGS_TO_NEEDS_ON_DELETE, &[]),
                     ));
                 };
                 RelationDef::BelongsTo {
@@ -78,7 +82,10 @@ impl Parse for RelationDef {
             "many_to_many" => {
                 let through_kw: Ident = input.parse()?;
                 if through_kw != "through" {
-                    return Err(syn::Error::new(through_kw.span(), "Expected: 'through'"));
+                    return Err(syn::Error::new(
+                        through_kw.span(),
+                        say(error::EXPECTED_THROUGH, &[]),
+                    ));
                 }
                 let through: Ident = input.parse()?;
 
@@ -90,7 +97,10 @@ impl Parse for RelationDef {
                 // than guessed from this column.
                 let via_kw: Ident = input.parse()?;
                 if via_kw != "via" {
-                    return Err(syn::Error::new(via_kw.span(), "Expected: 'via'"));
+                    return Err(syn::Error::new(
+                        via_kw.span(),
+                        say(error::EXPECTED_VIA, &[]),
+                    ));
                 }
                 let _via_self: Ident = input.parse()?;
 
@@ -99,10 +109,7 @@ impl Parse for RelationDef {
             other => {
                 return Err(syn::Error::new(
                     kind.span(),
-                    format!(
-                        "Unknown relation: '{}'. Expected: belongs_to, has_many, has_one, many_to_many",
-                        other
-                    ),
+                    say(error::UNKNOWN_RELATION, &[&other]),
                 ));
             }
         };

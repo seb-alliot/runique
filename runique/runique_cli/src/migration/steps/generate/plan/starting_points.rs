@@ -2,7 +2,7 @@ use super::*;
 
 /// The migrations of `lib.rs` that are not waiting, in order: what a new
 /// migration can start from.
-pub(crate) fn settled_migrations(
+pub(crate) fn starting_points(
     migrations_path: &str,
     waiting: &[(String, String)],
 ) -> Result<Vec<String>> {

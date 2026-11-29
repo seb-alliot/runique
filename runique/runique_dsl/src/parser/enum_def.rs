@@ -1,6 +1,8 @@
 //! `enums: { Name [Variant, ...], ... }` entry parsing — one `EnumDef` per
 //! `Name: [...]` line.
 use crate::ast::{EnumBackingType, EnumDef, EnumVariant};
+use crate::message::say;
+use runique_i18n::keys::dsl::error;
 use std::collections::{HashMap, HashSet};
 use syn::{
     Ident, Result, Token,
@@ -28,8 +30,9 @@ fn validate_string_aliases(
             if let Some(other) = owners.insert(alias.clone(), v) {
                 return Err(syn::Error::new(
                     v.span(),
-                    format!(
-                        "Enum '{name}': \"{alias}\" is a value, name or label of both '{other}' and '{v}' — a submitted \"{alias}\" would be read as '{other}'"
+                    say(
+                        error::ENUM_ALIAS_CLASH,
+                        &[&name, &alias, other, v, &alias, other],
                     ),
                 ));
             }
@@ -59,15 +62,13 @@ fn validate_int_values(
         let Some(value) = variant.int_value().filter(|n| (min..=max).contains(n)) else {
             return Err(syn::Error::new(
                 v.span(),
-                format!(
-                    "Enum '{name}' is `{ty}`: variant '{v}' needs an integer value that fits in `{ty}` — `{v} = 1` or `{v} = (1, \"label\")`"
-                ),
+                say(error::ENUM_INT_VALUE_MISSING, &[&name, &ty, v, &ty, v, v]),
             ));
         };
         if !seen.insert(value) {
             return Err(syn::Error::new(
                 v.span(),
-                format!("Enum '{name}': variant '{v}' reuses the value {value}"),
+                say(error::ENUM_VALUE_REUSED, &[&name, v, &value]),
             ));
         }
     }
@@ -88,9 +89,7 @@ impl Parse for EnumDef {
                     let ident: Ident = input.parse()?;
                     return Err(syn::Error::new(
                         ident.span(),
-                        "`String` is deprecated as an enum type. \
-                        Remove it — the correct behavior is automatically detected \
-                        from DATABASE_URL in `.env` (native Postgres or VARCHAR).",
+                        say(error::ENUM_STRING_DEPRECATED, &[]),
                     ));
                 }
                 "i8" => {
@@ -124,10 +123,7 @@ impl Parse for EnumDef {
             if !seen_variant_names.insert(variant_name.to_string()) {
                 return Err(syn::Error::new(
                     variant_name.span(),
-                    format!(
-                        "Variant '{}' is declared more than once in enum '{}'",
-                        variant_name, name
-                    ),
+                    say(error::ENUM_VARIANT_DUPLICATE, &[&variant_name, &name]),
                 ));
             }
             let (value, label) = if content.peek(Token![:]) {
@@ -158,7 +154,7 @@ impl Parse for EnumDef {
         if variants.is_empty() {
             return Err(syn::Error::new(
                 name.span(),
-                format!("Enum '{}' must declare at least one variant", name),
+                say(error::ENUM_NO_VARIANTS, &[&name]),
             ));
         }
         validate_int_values(&name, &backing_type, &variants)?;

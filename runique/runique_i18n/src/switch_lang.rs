@@ -5,6 +5,7 @@
 //! (see [`crate::project`]). A message is looked for in the project's files
 //! first, then in Runique's, then in the language it falls back on.
 
+use crate::keys;
 use serde_json::Value;
 use std::{
     borrow::Cow,
@@ -123,7 +124,8 @@ locales! {
     languages: ["fr", "en", "it", "es", "de", "pt", "ja", "zh", "ru"],
     subjects: [
         "app", "atomic", "auth", "build", "cli", "csrf", "database",
-        "debug", "forms", "http", "mailer", "makemigrations",
+        "debug", "derive_form", "dsl", "forms", "http", "locales", "mailer",
+        "makemigrations",
         "middleware", "migrate", "reset", "runique_test", "server", "session",
         "superuser", "test_runner",
     ],
@@ -207,18 +209,41 @@ pub(crate) struct Fiche {
     pub(crate) fallback: Option<String>,
 }
 
+/// Why a `lang.json` was refused. Its text is only made when a project's file
+/// is the cause: Runique's own are embedded, and are read while the languages
+/// are being built, when no message can be looked up yet.
+#[derive(Debug)]
+pub(crate) enum FicheError {
+    Json(String),
+    NotObject,
+    NotString(&'static str),
+    AliasesNotStrings,
+}
+
+impl FicheError {
+    pub(crate) fn message(&self) -> String {
+        match self {
+            Self::Json(reason) => reason.clone(),
+            Self::NotObject => t(keys::locales::error::EXPECTED_OBJECT).into_owned(),
+            Self::NotString(field) => tf(keys::locales::error::MUST_BE_STRING, &[field]),
+            Self::AliasesNotStrings => t(keys::locales::error::ALIASES_NOT_STRINGS).into_owned(),
+        }
+    }
+}
+
 impl Fiche {
     /// Reads a `lang.json`. A field of the wrong type is an error, never a
     /// value quietly dropped.
-    pub(crate) fn parse(text: &str) -> Result<Self, String> {
-        let json: Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
+    pub(crate) fn parse(text: &str) -> Result<Self, FicheError> {
+        let json: Value =
+            serde_json::from_str(text).map_err(|e| FicheError::Json(e.to_string()))?;
         let Some(fields) = json.as_object() else {
-            return Err("expected an object".to_string());
+            return Err(FicheError::NotObject);
         };
-        let text_of = |field: &str| match fields.get(field) {
+        let text_of = |field: &'static str| match fields.get(field) {
             None => Ok(None),
             Some(Value::String(value)) => Ok(Some(value.clone())),
-            Some(_) => Err(format!("`{field}` must be a string")),
+            Some(_) => Err(FicheError::NotString(field)),
         };
         let aliases = match fields.get("aliases") {
             None => Vec::new(),
@@ -228,10 +253,10 @@ impl Fiche {
                     value
                         .as_str()
                         .map(normalize)
-                        .ok_or_else(|| "`aliases` must be a list of strings".to_string())
+                        .ok_or(FicheError::AliasesNotStrings)
                 })
                 .collect::<Result<_, _>>()?,
-            Some(_) => return Err("`aliases` must be a list of strings".to_string()),
+            Some(_) => return Err(FicheError::AliasesNotStrings),
         };
         Ok(Self {
             name: text_of("name")?,
@@ -289,7 +314,7 @@ impl Registry {
             .zip(&BASE)
             .map(|((&code, fiche), base)| {
                 let fiche = Fiche::parse(fiche)
-                    .unwrap_or_else(|e| panic!("Invalid 'locales/{code}/lang.json': {e}"));
+                    .unwrap_or_else(|e| panic!("Invalid 'locales/{code}/lang.json': {e:?}"));
                 let fallback = fiche
                     .fallback
                     .and_then(|wanted| CODES.iter().position(|code| *code == wanted))

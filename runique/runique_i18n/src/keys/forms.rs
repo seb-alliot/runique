@@ -30,6 +30,7 @@ pub mod error {
     pub const DURATION_TOO_SHORT: &str = "forms.error.duration_too_short";
     pub const EMAIL_INVALID: &str = "forms.error.email_invalid";
     pub const FIELD_LOOKS_HASHED: &str = "forms.error.field_looks_hashed";
+    pub const FIELD_NOT_IN_FORM: &str = "forms.error.field_not_in_form";
     pub const FIELDS_REFUSED: &str = "forms.error.fields_refused";
     pub const FILE_CREATE: &str = "forms.error.file_create";
     pub const FILE_EXTENSION_BLOCKED: &str = "forms.error.file_extension_blocked";
@@ -42,6 +43,8 @@ pub mod error {
     pub const FILE_UNREADABLE: &str = "forms.error.file_unreadable";
     pub const FILE_WRITE: &str = "forms.error.file_write";
     pub const FINALIZE: &str = "forms.error.finalize";
+    pub const FORM_WITHOUT_HTML: &str = "forms.error.form_without_html";
+    pub const GLOBAL_ERRORS: &str = "forms.error.global_errors";
     pub const HASH: &str = "forms.error.hash";
     pub const IMAGE_TOO_TALL: &str = "forms.error.image_too_tall";
     pub const IMAGE_TOO_WIDE: &str = "forms.error.image_too_wide";
@@ -56,6 +59,10 @@ pub mod error {
     pub const MAX_VALUE: &str = "forms.error.max_value";
     pub const MEDIA_ROOT_FAILED: &str = "forms.error.media_root_failed";
     pub const MIN_VALUE: &str = "forms.error.min_value";
+    pub const MODEL_FORM_INTEGER_REPLACED: &str = "forms.error.model_form_integer_replaced";
+    pub const MODEL_FORM_LOOSENED: &str = "forms.error.model_form_loosened";
+    pub const MODEL_FORM_PASSWORD_REPLACED: &str = "forms.error.model_form_password_replaced";
+    pub const MODEL_FORM_UNKNOWN_FIELD: &str = "forms.error.model_form_unknown_field";
     pub const MULTIPART: &str = "forms.error.multipart";
     pub const MULTIPART_STREAM: &str = "forms.error.multipart_stream";
     pub const MUST_BE_CHECKED: &str = "forms.error.must_be_checked";
@@ -69,6 +76,7 @@ pub mod error {
     pub const PRECISION_MIN: &str = "forms.error.precision_min";
     pub const PUBLISH_FAILED: &str = "forms.error.publish_failed";
     pub const PUBLISH_FAILED_AT: &str = "forms.error.publish_failed_at";
+    pub const READ_UPLOAD_FAILED: &str = "forms.error.read_upload_failed";
     pub const REMOVE_STAGED_FAILED: &str = "forms.error.remove_staged_failed";
     pub const RENDER_ERRORS: &str = "forms.error.render_errors";
     pub const RENDER_JS: &str = "forms.error.render_js";
@@ -78,6 +86,7 @@ pub mod error {
     pub const SLUG_NO_DASH: &str = "forms.error.slug_no_dash";
     pub const SLUG_UNICODE_INVALID: &str = "forms.error.slug_unicode_invalid";
     pub const STAGED_UPLOAD_FAILED: &str = "forms.error.staged_upload_failed";
+    pub const STAGING_LOCK_SYMLINK: &str = "forms.error.staging_lock_symlink";
     pub const TEMPLATE_MISSING: &str = "forms.error.template_missing";
     pub const TERA_NOT_CONFIGURED: &str = "forms.error.tera_not_configured";
     pub const TEXT_FIELD_TOO_LARGE: &str = "forms.error.text_field_too_large";
@@ -103,6 +112,7 @@ pub mod error {
     pub const UPLOAD_TOO_LARGE: &str = "forms.error.upload_too_large";
     pub const URL_INVALID: &str = "forms.error.url_invalid";
     pub const UUID_INVALID: &str = "forms.error.uuid_invalid";
+    pub const VALIDATION_ERRORS: &str = "forms.error.validation_errors";
     pub const VALIDATION_OVERFLOW: &str = "forms.error.validation_overflow";
     pub const VALUE_UNCONVERTIBLE: &str = "forms.error.value_unconvertible";
 }
@@ -113,6 +123,10 @@ pub mod hint {
     pub const JSON: &str = "forms.hint.json";
     pub const SLUG: &str = "forms.hint.slug";
     pub const UUID: &str = "forms.hint.uuid";
+}
+pub mod label {
+    pub const DIGITS_BEFORE_POINT: &str = "forms.label.digits_before_point";
+    pub const NO_LIMIT: &str = "forms.label.no_limit";
 }
 pub mod log {
     pub const ANTI_BOT_FILLED: &str = "forms.log.anti_bot_filled";
@@ -126,6 +140,8 @@ pub mod log {
     pub const BINARY_FIELD_VALUE_NO_LONGER_STAGED: &str =
         "forms.log.binary_field_value_no_longer_staged";
     pub const BOOLEAN_FIELD_REFUSED: &str = "forms.log.boolean_field_refused";
+    pub const BOOLEAN_NOT_BOX_VALUE: &str = "forms.log.boolean_not_box_value";
+    pub const BOOLEAN_UNCHECKED_REQUIRED: &str = "forms.log.boolean_unchecked_required";
     pub const CLEANED_CONVERSION_FAILED: &str = "forms.log.cleaned_conversion_failed";
     pub const CLEANUP_FILES_REMOVE_FAILED: &str = "forms.log.cleanup_files_remove_failed";
     pub const FIELD_REGISTERED: &str = "forms.log.field_registered";
@@ -140,10 +156,14 @@ pub mod log {
     pub const FORM_DATABASE_ERROR: &str = "forms.log.form_database_error";
     pub const FORM_RENDER_FAILED: &str = "forms.log.form_render_failed";
     pub const FORM_WRITE_FAILED: &str = "forms.log.form_write_failed";
+    pub const HONEYPOT_RENDER: &str = "forms.log.honeypot_render";
     pub const IMAGE_FIELD_DIMENSION_READ_TASK_FAILED: &str =
         "forms.log.image_field_dimension_read_task_failed";
     pub const IMAGE_FIELD_DIMENSIONS_UNREADABLE_REFUSED: &str =
         "forms.log.image_field_dimensions_unreadable_refused";
+    pub const JS_ABSOLUTE: &str = "forms.log.js_absolute";
+    pub const JS_NOT_JS: &str = "forms.log.js_not_js";
+    pub const JS_TRAVERSAL: &str = "forms.log.js_traversal";
     pub const MEDIA_FIELD_SUBMITTED_VALUE_NOT_STAGED: &str =
         "forms.log.media_field_submitted_value_not_staged";
     pub const PUBLISHED_UPLOAD_ROLLBACK_FAILED: &str = "forms.log.published_upload_rollback_failed";

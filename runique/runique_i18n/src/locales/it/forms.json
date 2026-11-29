@@ -104,7 +104,17 @@
     "publish_failed": "pubblicazione: {}",
     "remove_staged_failed": "rimozione del file in attesa '{}': {}",
     "fields_refused": "salvataggio: campi rifiutati",
-    "max_size_unsupported": "questo campo non accetta max_size"
+    "max_size_unsupported": "questo campo non accetta max_size",
+    "model_form_unknown_field": "ModelForm '{}' : il campo '{}' non esiste nello schema",
+    "model_form_password_replaced": "ModelForm '{}': il campo '{}' è dichiarato `password`; `customize` l'ha sostituito con un campo `{}`, che non lo farebbe né hash né lo nasconderebbe",
+    "model_form_integer_replaced": "ModelForm '{}': il campo '{}' è dichiarato `{}`; `customize` l'ha sostituito con un campo `{}`, ma deve restare un campo intero",
+    "model_form_loosened": "ModelForm '{}': campo '{}' — `customize` ha allentato `{}`: il modello dichiara {}, il modulo consente {}",
+    "field_not_in_form": "Campo '{}' non trovato nel modulo",
+    "form_without_html": "Impossibile mostrare il modulo: nessun campo 'html' trovato",
+    "validation_errors": "Errori di validazione: {}",
+    "global_errors": "Errori globali: {}",
+    "read_upload_failed": "lettura del caricamento '{}': {}",
+    "staging_lock_symlink": "il blocco della cartella temporanea è un collegamento simbolico"
   },
   "hint": {
     "slug": "Formato: lettere-numeri-trattini",
@@ -152,6 +162,16 @@
     "cleaned_conversion_failed": "conversione del valore pulito non riuscita",
     "form_write_failed": "scrittura del modulo non riuscita",
     "validate": "validazione",
-    "validate_fields_result": "risultato di validate_fields"
+    "validate_fields_result": "risultato di validate_fields",
+    "boolean_not_box_value": "booleano rifiutato: non è il valore inviato dalla casella",
+    "boolean_unchecked_required": "casella obbligatoria non spuntata",
+    "honeypot_render": "rendering dell'honeypot",
+    "js_not_js": "Il file non ha l'estensione .js",
+    "js_absolute": "I percorsi assoluti non sono consentiti",
+    "js_traversal": "La risalita di cartella (../) non è consentita"
+  },
+  "label": {
+    "no_limit": "nessun limite",
+    "digits_before_point": "{} cifre prima della virgola"
   }
 }

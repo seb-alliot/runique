@@ -118,7 +118,7 @@ fn a_value_inserted_before_another_is_added_not_renamed() {
 
 // A rename, an addition and a removal in one go: each is found as what it is.
 #[test]
-fn a_rename_an_addition_and_a_removal_are_told_apart() {
+fn a_rename_an_addition_and_a_removal_are_not_confused() {
     let changes = diff_enum(
         Some(&genre(&["Roman", "Policier", "Essai", "Conte"])),
         &genre(&["Novel", "Policier", "Conte", "Drama"]),
@@ -295,7 +295,7 @@ fn an_enum_is_not_renamed_without_a_column_in_common() {
 // The new enum already exists in the database: its values are compared,
 // whatever the columns it took from another.
 #[test]
-fn an_enum_the_database_has_is_never_the_heir_of_another() {
+fn an_enum_the_database_has_is_never_the_new_name_of_another() {
     let before = [
         used_by("genre", &["Roman"], &["genre"]),
         used_by("category", &["Roman"], &["category"]),

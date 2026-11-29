@@ -287,7 +287,10 @@ pub async fn pull_groupes_db<C: ConnectionTrait>(db: &C, user_id: Pk) -> Vec<Gro
     {
         Ok(rows) => rows,
         Err(e) => {
-            trace_err("loading groups", &e);
+            trace_err(
+                &crate::translation::t(runique_i18n::keys::auth::label::LOADING_GROUPS),
+                &e,
+            );
             return Vec::new();
         }
     };
@@ -310,7 +313,10 @@ pub async fn pull_groupes_db<C: ConnectionTrait>(db: &C, user_id: Pk) -> Vec<Gro
     {
         Ok(droits) => droits,
         Err(e) => {
-            trace_err("loading rights", &e);
+            trace_err(
+                &crate::translation::t(runique_i18n::keys::auth::label::LOADING_RIGHTS),
+                &e,
+            );
             return Vec::new();
         }
     };

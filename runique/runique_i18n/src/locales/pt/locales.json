@@ -1,0 +1,13 @@
+{
+  "error": {
+    "not_a_language": "{}: uma pasta de idioma tem o nome do seu código, em minúsculas (fr, pt-br)",
+    "not_text": "{}: `{}` não é nem um texto nem uma seção",
+    "same_name": "`{}` designa dois idiomas",
+    "unknown_fallback": "{}/lang.json: o idioma de reserva `{}` não é um idioma",
+    "fallback_loop": "{}/lang.json: seus idiomas de reserva nunca chegam ao inglês",
+    "too_many": "idiomas demais",
+    "expected_object": "um objeto era esperado",
+    "must_be_string": "`{}` deve ser uma cadeia de texto",
+    "aliases_not_strings": "`aliases` deve ser uma lista de cadeias de texto"
+  }
+}

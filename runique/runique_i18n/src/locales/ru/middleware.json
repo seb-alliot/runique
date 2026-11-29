@@ -12,5 +12,9 @@
     "honeypot_field_name_insert_into_session": "не удалось записать имя поля-ловушки в сессию",
     "open_redirect_blocked": "открытое перенаправление заблокировано",
     "rate_limited": "превышен лимит запросов"
+  },
+  "label": {
+    "no_host": "<нет хоста>",
+    "invalid_host_header": "<недопустимый заголовок Host>"
   }
 }
