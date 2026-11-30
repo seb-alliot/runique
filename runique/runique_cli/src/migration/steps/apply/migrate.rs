@@ -344,13 +344,9 @@ pub(crate) fn runnable(migrations_path: &str) -> Result<()> {
 }
 
 /// `cargo run` on the migration crate behind `migrations_path`, from the
-/// project root: a relative SQLite path resolves as the app's. `config` is
-/// the database of the project, as the master read it.
-pub(crate) async fn launch(
-    migrations_path: &str,
-    args: &[&str],
-    config: &DatabaseConfig,
-) -> Result<()> {
+/// project root: a relative SQLite path resolves as the app's. `url` is the
+/// address of the project's database that answered the master.
+pub(crate) async fn launch(migrations_path: &str, args: &[&str], url: &str) -> Result<()> {
     let migration_dir = crate_dir(migrations_path);
     println!(
         "{}",
@@ -368,17 +364,11 @@ pub(crate) async fn launch(
         .arg("--")
         .args(args);
     // The crate reads `DATABASE_URL` and nothing else, while the app also
-    // takes the `DB_*` keys and falls back on them: the address that answers
-    // is found here and handed over, so both use the same database.
+    // takes the `DB_*` keys and falls back on them: the address that answered
+    // the master is handed over, so both use the same database.
     // Through the crate's environment, never as an argument: the URL holds the
     // password, and arguments can be read by every user of the machine.
-    let (_, answered) = config.connect_resolved().await.map_err(|e| {
-        anyhow::anyhow!(tf(
-            runique_i18n::keys::makemigrations::error::DATABASE_UNREACHABLE,
-            &[e]
-        ))
-    })?;
-    command.env("DATABASE_URL", &answered.url);
+    command.env("DATABASE_URL", url);
     let status = command
         .status()
         .await

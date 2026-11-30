@@ -10,14 +10,9 @@ impl BuilderMaster<'_> {
         entities_path: &str,
         migrations_path: &str,
     ) -> Result<()> {
-        let Project { config, metadata } = read_project(self.env, self.cargo)?;
-        let engine = config.engine.clone();
-        let db = config.connect().await.map_err(|e| {
-            anyhow::anyhow!(tf(
-                runique_i18n::keys::makemigrations::error::DATABASE_UNREACHABLE,
-                &[e]
-            ))
-        })?;
+        let project = read_project(self.env, self.cargo)?;
+        let engine = project.config.engine.clone();
+        let db = project.connect().await?.db;
         // Before `lib.rs` is read: a run the power cut short may have left
         // it half written.
         init_migrate::repair_interrupted_run_with_entities(
@@ -29,7 +24,7 @@ impl BuilderMaster<'_> {
         // `Pk` in a model is the project's primary key type, not this build's.
         project_pk::with_project_pk(
             entities_path,
-            || project_pk::pk_of(&metadata),
+            || project_pk::pk_of(&project.metadata),
             || run(entities_path, migrations_path, self.force, engine),
         )
     }

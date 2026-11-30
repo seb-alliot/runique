@@ -334,6 +334,7 @@ mod guarantees {
             AutoConfig, BaseHash, PasswordConfig, PasswordHandler, PasswordService, dummy_hash,
         },
     };
+    use serial_test::serial;
 
     /// A scrypt hash of "s3cret" with the cheapest parameters (ln=4), made
     /// outside Rust (Python `hashlib.scrypt`): verification reads its cost
@@ -357,7 +358,10 @@ mod guarantees {
         assert!(!BaseHash::new().verify("anything", dummy_hash()));
     }
 
+    /// Serial: the message is read in the application's language, which the
+    /// tests of `test_lang` switch while they run.
     #[test]
+    #[serial]
     fn an_empty_password_is_refused_by_default() {
         let service = PasswordService::new(PasswordConfig::auto());
         let err = service.hash("").unwrap_err();

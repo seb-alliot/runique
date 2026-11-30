@@ -1,10 +1,11 @@
 //! The master of the commands that work on a project's database: what has
 //! to hold before any of them starts, read once and the same way for all.
-//! It reads the project (`.env`, the features of `runique` in `Cargo.toml`)
-//! and refuses two engines that differ; each command then does its own
-//! work: `makemigrations` hands a run to the orchestrator, `migration up |
-//! down | status` launches the project's migration crate, and
-//! `create-superuser` opens its wizard.
+//! It reads the project (`.env`, the features of `runique` in `Cargo.toml`),
+//! refuses two engines that differ, and connects: one entry point for every
+//! command. Each command then does its own work: `makemigrations` hands a
+//! run to the orchestrator, `migration up | down | status` launches the
+//! project's migration crate, and `create-superuser` opens its wizard.
+mod connection;
 mod create_superuser;
 mod makemigrations;
 mod migration;

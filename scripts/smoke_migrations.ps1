@@ -19,7 +19,9 @@
     powershell -ExecutionPolicy Bypass -File scripts\smoke_migrations.ps1
     powershell -ExecutionPolicy Bypass -File scripts\smoke_migrations.ps1 postgres mysql
 
-  Override URLs : $env:DATABASE_URL_PG / $env:DATABASE_URL_MYSQL
+  Postgres et MySQL travaillent dans leur propre base `smoke_migrations`,
+  supprimee puis recreee a chaque passage : makemigrations lit la base d'abord,
+  et un passage interrompu y laisserait des migrations que lib.rs n'a plus.
 #>
 
 $ErrorActionPreference = "Continue"
@@ -30,8 +32,9 @@ Set-Location $Root
 $MigSrc     = Join-Path $Root "demo-app\migration\src"
 $RuniqueBin = Join-Path $Root "target\debug\runique.exe"
 
-$PgUrl    = if ($env:DATABASE_URL_PG)      { $env:DATABASE_URL_PG }      else { "postgres://runique:runique_test@localhost:5433/runique_test" }
-$MysqlUrl = if ($env:DATABASE_URL_MYSQL) { $env:DATABASE_URL_MYSQL } else { "mysql://runique:runique_test@localhost:3307/runique_test" }
+$SmokeDb  = "smoke_migrations"
+$PgUrl    = "postgres://runique:runique_test@localhost:5433/$SmokeDb"
+$MysqlUrl = "mysql://runique:runique_test@localhost:3307/$SmokeDb"
 
 # Forme canonique Runique : `sqlite://<nom_relatif>?mode=rwc` (cf. db/config.rs).
 # Un chemin ABSOLU casse le parsing d'URL sur Windows (le `C:` est pris pour un host).
@@ -75,12 +78,30 @@ function Clear-Migrations {
     if (Test-Path $lib) { Remove-Item -Force $lib }
 }
 
+function Reset-Database([string]$Engine) {
+    switch ($Engine) {
+        "postgres" {
+            docker compose exec -T postgres dropdb --if-exists -U runique $SmokeDb | Out-Host
+            if ($LASTEXITCODE -ne 0) { return $false }
+            docker compose exec -T postgres createdb -U runique $SmokeDb | Out-Host
+            return ($LASTEXITCODE -eq 0)
+        }
+        "mysql" {
+            docker compose exec -T mysql mysql -uroot -proot -e "DROP DATABASE IF EXISTS $SmokeDb; CREATE DATABASE $SmokeDb;" | Out-Host
+            return ($LASTEXITCODE -eq 0)
+        }
+    }
+    return $true
+}
+
 function Invoke-Engine {
     param([string]$Name, [string]$Url, [string]$Engine)
     Write-Host ""
     Write-Host "================== $Name =================="
 
     Clear-Migrations
+
+    if (-not (Reset-Database $Engine)) { Write-Host "ECHEC: base ($Name)"; return $false }
 
     # .env de demo-app force pour CE moteur (dotenv_override charge ce fichier).
     Set-Content -Path $EnvFile -Encoding ascii -Value @(

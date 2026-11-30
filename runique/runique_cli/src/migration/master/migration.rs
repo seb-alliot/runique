@@ -36,8 +36,10 @@ impl BuilderMaster<'_> {
     /// project.
     async fn migration(self, migrations_path: &str, args: &[&str]) -> Result<String> {
         migrate::runnable(migrations_path)?;
-        let Project { config, metadata } = read_project(self.env, self.cargo)?;
-        migrate::launch(migrations_path, args, &config).await?;
-        Ok(metadata)
+        let project = read_project(self.env, self.cargo)?;
+        // Only the address goes on: the crate opens its own connection.
+        let url = project.connect().await?.url;
+        migrate::launch(migrations_path, args, &url).await?;
+        Ok(project.metadata)
     }
 }

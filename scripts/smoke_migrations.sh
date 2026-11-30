@@ -22,7 +22,9 @@
 #   bash scripts/smoke_migrations.sh sqlite       # SQLite seul (rapide, sans Docker)
 #   bash scripts/smoke_migrations.sh postgres mysql
 #
-# Override des URLs : DATABASE_URL_PG / DATABASE_URL_MYSQL
+# Postgres et MySQL travaillent dans leur propre base `smoke_migrations`,
+# supprimée puis recréée à chaque passage : makemigrations lit la base d'abord,
+# et un passage interrompu y laisserait des migrations que lib.rs n'a plus.
 
 set -uo pipefail
 
@@ -30,8 +32,9 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
 MIG_SRC="demo-app/migration/src"
-PG_URL="${DATABASE_URL_PG:-postgres://runique:runique_test@localhost:5433/runique_test}"
-MYSQL_URL="${DATABASE_URL_MYSQL:-mysql://runique:runique_test@localhost:3307/runique_test}"
+SMOKE_DB="smoke_migrations"
+PG_URL="postgres://runique:runique_test@localhost:5433/$SMOKE_DB"
+MYSQL_URL="mysql://runique:runique_test@localhost:3307/$SMOKE_DB"
 SQLITE_FILE="$(mktemp -u)_runique_smoke.db"
 SQLITE_URL="sqlite://${SQLITE_FILE}?mode=rwc"
 RUNIQUE_BIN="$ROOT/target/debug/runique"
@@ -75,12 +78,30 @@ clean_slate() {
     rm -rf "$MIG_SRC/snapshots" "$MIG_SRC/lib.rs"
 }
 
+fresh_db() {
+    case "$1" in
+        postgres)
+            docker compose exec -T postgres dropdb --if-exists -U runique "$SMOKE_DB" &&
+                docker compose exec -T postgres createdb -U runique "$SMOKE_DB"
+            ;;
+        mysql)
+            docker compose exec -T mysql mysql -uroot -proot -e \
+                "DROP DATABASE IF EXISTS $SMOKE_DB; CREATE DATABASE $SMOKE_DB;"
+            ;;
+    esac
+}
+
 run_engine() {
     local name="$1" url="$2" engine="$3"
     echo ""
     echo "================== $name =================="
 
     clean_slate
+
+    if ! fresh_db "$engine"; then
+        echo "ECHEC: base ($name)"
+        return 1
+    fi
 
     # .env de demo-app forcé pour CE moteur (dotenv_override charge ce fichier
     # et écraserait sinon les variables d'env ci-dessous).
