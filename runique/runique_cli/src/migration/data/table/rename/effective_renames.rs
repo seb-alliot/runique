@@ -8,9 +8,9 @@ pub fn effective_renames(
     declared: &[(String, String)],
     schemas: &[ParsedSchema],
     paused: &[String],
-    migrations_path: &str,
+    snapshots: &[ParsedSchema],
 ) -> Result<Vec<(String, String)>> {
-    let renames = find(declared, schemas, paused, migrations_path);
+    let renames = find(declared, schemas, paused, snapshots);
     check(&renames)?;
     Ok(renames)
 }

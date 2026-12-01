@@ -6,10 +6,9 @@
 //! en utilisant uniquement des fonctions synchrones et des répertoires temporaires.
 
 use runique_cli::migration::{
-    db_columns, generate_alter_file, generate_create_file,
-    paths::*,
-    scan_entities, seaorm_alter_file_path, seaorm_alter_module_name,
-    steps::diff::diff_schemas,
+    db_columns, diff_schemas, generate_alter_file, generate_create_file, scan_entities,
+    seaorm_alter_file_path, seaorm_alter_module_name, seaorm_create_file_path,
+    seaorm_create_module_name, snapshot_dir, snapshot_file_path,
     types::{Changes, ParsedColumn, ParsedFk, ParsedIndex, ParsedSchema},
     update_migration_lib,
 };

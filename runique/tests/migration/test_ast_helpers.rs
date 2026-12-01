@@ -83,7 +83,7 @@ fn only_alias_new_gives_a_name() {
 
 #[test]
 fn extension_snapshots_live_under_snapshots_runique() {
-    use runique_cli::migration::paths::{extend_snapshot_dir, extend_snapshot_file_path};
+    use runique_cli::migration::{extend_snapshot_dir, extend_snapshot_file_path};
     assert_eq!(
         extend_snapshot_dir("migration/src"),
         "migration/src/snapshots/runique"

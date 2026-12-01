@@ -31,7 +31,10 @@ mod tests {
         };
         let keys = [key.clone(), other_action.clone(), other_column.clone()];
 
-        assert_eq!(not_in(&keys, &[key.clone()]), [other_action, other_column]);
+        assert_eq!(
+            not_in(&keys, std::slice::from_ref(&key)),
+            [other_action, other_column]
+        );
         assert!(not_in(&keys, &keys).is_empty());
         assert_eq!(not_in(&keys, &[]), keys);
     }

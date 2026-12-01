@@ -24,7 +24,10 @@ mod tests {
         // Same name, other columns: the name alone tells them apart.
         let a_elsewhere = sample_index("idx_a", "z");
 
-        assert_eq!(not_in(&[a.clone(), b.clone()], &[a_elsewhere]), [b.clone()]);
+        assert_eq!(
+            not_in(&[a.clone(), b.clone()], &[a_elsewhere]),
+            std::slice::from_ref(&b)
+        );
         assert_eq!(not_in(&[a.clone(), b.clone()], &[]), [a, b]);
     }
 }

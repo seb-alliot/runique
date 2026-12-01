@@ -4,8 +4,7 @@
 use anyhow::Result;
 use clap::{Parser, Subcommand};
 use runique_cli::{
-    Command, Paths, create_superuser::create_superuser, execute, new_project::create_new_project,
-    test_runner::run_tests,
+    Command, Paths, execute, new_project::create_new_project, test_runner::run_tests,
 };
 use runique_i18n::Lang;
 
@@ -104,7 +103,7 @@ async fn main() -> Result<()> {
 
     match cli.command {
         Commands::New { name } => create_new_project(&name)?,
-        Commands::CreateSuperuser => create_superuser().await?,
+        Commands::CreateSuperuser => execute(Command::CreateSuperuser, None).await?,
         Commands::Test { file, test } => run_tests(file.as_deref(), test.as_deref())?,
         Commands::Migration { action } => {
             let (command, entities, migrations) = match action {
@@ -124,10 +123,10 @@ async fn main() -> Result<()> {
             };
             execute(
                 command,
-                Paths {
+                Some(Paths {
                     entities,
                     migrations,
-                },
+                }),
             )
             .await?;
         }
@@ -138,10 +137,10 @@ async fn main() -> Result<()> {
         } => {
             execute(
                 Command::MakeMigrations { force },
-                Paths {
+                Some(Paths {
                     entities,
                     migrations,
-                },
+                }),
             )
             .await?;
         }

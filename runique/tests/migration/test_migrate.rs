@@ -10,10 +10,10 @@ const ENTITIES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../demo-app/src/ent
 async fn up(entities: &str, migrations: &str) -> anyhow::Result<()> {
     execute(
         Command::Up,
-        Paths {
+        Some(Paths {
             entities: entities.to_string(),
             migrations: migrations.to_string(),
-        },
+        }),
     )
     .await
 }

@@ -1,18 +1,24 @@
 use super::{Command, Transmit};
-use crate::migration::{makemigrations::run, steps::apply::migrate};
+use crate::migration::{down::down, orchestrator::run, status::status, up::up};
 use anyhow::Result;
 
 impl Transmit {
     /// Hands `FromMaster` to the command, with the parameter of its own: to
     /// the orchestrator for `makemigrations`, to `migration up | down |
-    /// status` directly.
+    /// status` directly, and the database with the type of `Pk` to the
+    /// wizard of `create-superuser`. The key of the accounts table follows a
+    /// feature of the project (`big-pk`, `pk-uuid`), not one of this build.
     pub(in crate::master) async fn hand_over(self) -> Result<()> {
         let from_master = self.from_master;
         match from_master.command {
             Command::MakeMigrations { force } => run(&from_master, force).await,
-            Command::Up => migrate::up(from_master).await,
-            Command::Down { count } => migrate::down(from_master, count).await,
-            Command::Status => migrate::status(from_master).await,
+            Command::Up => up(from_master).await,
+            Command::Down { count } => down(from_master, count).await,
+            Command::Status => status(from_master).await,
+            Command::CreateSuperuser => {
+                crate::create_superuser::wizard(&from_master.connection.db, from_master.primary_key)
+                    .await
+            }
         }
     }
 }

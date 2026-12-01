@@ -17,7 +17,7 @@ mod parser;
 mod pipeline;
 
 use super::*;
-use crate::migration::steps::changes::{collect_destructive_messages, topological_sort_changes};
+use crate::migration::{collect_destructive_messages, topological_sort_changes};
 
 fn parse_model(src: &str) -> ParsedSchema {
     parse_schema_from_source(src)

@@ -1,5 +1,5 @@
 use crate::migration::{
-    helpers::schemas::db_columns,
+    builder_data::read::treat::db_columns,
     types::{ParsedColumn, ParsedSchema},
 };
 use indexmap::IndexMap;

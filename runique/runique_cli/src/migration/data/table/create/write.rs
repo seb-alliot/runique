@@ -1,7 +1,7 @@
 use super::columns::columns;
 use crate::migration::{
     data::key::render_fk_create,
-    steps::generate::instruction::File,
+    orchestrator::instruction::File,
     types::{ParsedFk, ParsedSchema},
 };
 

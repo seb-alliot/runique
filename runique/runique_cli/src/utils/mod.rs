@@ -1,5 +1,7 @@
 //! What the commands take from `runique::utils`, copied so that the command
-//! builds without the framework.
+//! builds without the framework; and what the commands at the root of the
+//! crate share: the migration crate of a project (`init_migrate`).
+pub(crate) mod init_migrate;
 pub mod password;
 
 pub(crate) mod aliases {

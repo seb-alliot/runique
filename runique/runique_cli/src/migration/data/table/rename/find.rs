@@ -1,5 +1,4 @@
-use crate::migration::{paths::snapshot_file_path, types::ParsedSchema};
-use std::path::Path;
+use crate::migration::types::ParsedSchema;
 
 /// The declared renames (`declared`: former table, table) that hold: the
 /// former name has a snapshot and no model any more, and the new name has no
@@ -9,10 +8,9 @@ pub(super) fn find(
     declared: &[(String, String)],
     schemas: &[ParsedSchema],
     paused: &[String],
-    migrations_path: &str,
+    snapshots: &[ParsedSchema],
 ) -> Vec<(String, String)> {
-    let has_snapshot =
-        |table: &str| Path::new(&snapshot_file_path(migrations_path, table)).exists();
+    let has_snapshot = |table: &str| snapshots.iter().any(|s| s.table_name == table);
     declared
         .iter()
         .filter(|(old, new)| {

@@ -1,0 +1,23 @@
+use anyhow::Result;
+use runique_i18n::t;
+
+/// Prints `messages` under the translated `header_key`, then bails with the translated
+/// `bail_key` — the shared "list every violation, then stop" shape behind both
+/// `check_destructive` (forceable) and `check_identifier_lengths` (never forceable, always
+/// passes `force: false`). An empty `messages` or `force: true` is a silent no-op.
+pub(crate) fn refuse_if_any(
+    messages: &[String],
+    header_key: &str,
+    bail_key: &str,
+    force: bool,
+) -> Result<()> {
+    if messages.is_empty() || force {
+        return Ok(());
+    }
+
+    eprintln!("\n{}", t(header_key));
+    for msg in messages {
+        eprintln!("{}", msg);
+    }
+    anyhow::bail!("{}", t(bail_key));
+}

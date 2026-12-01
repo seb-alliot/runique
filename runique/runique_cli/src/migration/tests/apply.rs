@@ -145,7 +145,7 @@ fn execute(
         Command::Down(count) => crate::master::Command::Down { count },
         Command::Status => crate::master::Command::Status,
     };
-    block_on(master.execute(asked, paths(entities, migrations)))
+    block_on(master.execute(asked, Some(paths(entities, migrations))))
 }
 
 /// [`execute`] for a project whose `DATABASE_URL` is `url`, compiled with
@@ -694,7 +694,7 @@ async fn record(db: &sea_orm::DatabaseConnection, version: &str) {
 }
 
 async fn read_applied(db: &sea_orm::DatabaseConnection) -> Vec<String> {
-    crate::migration::steps::apply::applied::read(db)
+    crate::migration::utils::migration_status::collect_data::applied::read(db)
         .await
         .unwrap()
 }

@@ -1,12 +1,18 @@
 //! Master 4.2: one value, `FromMaster`, handed to the command.
+mod crate_dir;
 mod hand_over;
 
+pub(crate) use crate_dir::crate_dir;
+
 use super::ApplyConnection;
-use crate::{
-    master::{Connection, Project},
-    migration::EnumStorage,
-};
+use crate::{db::DatabaseConfig, master::Connection, migration::EnumStorage};
 use runique_dsl::ast::PkType;
+
+/// What a command knows of the project before it connects.
+pub(crate) struct Project {
+    /// The database `.env` names, by the app's own rule.
+    pub(crate) config: DatabaseConfig,
+}
 
 /// What the command line asked for, each with the parameters of its own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -19,6 +25,8 @@ pub enum Command {
     Down { count: u32 },
     /// `migration status`.
     Status,
+    /// `create-superuser`: the wizard, on the project's database.
+    CreateSuperuser,
 }
 
 /// The two folders of the project a command works in.
@@ -35,6 +43,16 @@ impl Paths {
     pub const ENTITIES: &'static str = "src/entities";
     /// The `src` of the migration crate when the command line doesn't say.
     pub const MIGRATIONS: &'static str = "migration/src";
+}
+
+impl Default for Paths {
+    /// The folders a command works in when the command line doesn't say.
+    fn default() -> Self {
+        Self {
+            entities: Self::ENTITIES.to_string(),
+            migrations: Self::MIGRATIONS.to_string(),
+        }
+    }
 }
 
 /// What the master hands to the command it starts: what it read of the

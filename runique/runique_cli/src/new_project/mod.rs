@@ -1,10 +1,8 @@
 //! `new` command — scaffolds a new Runique project (files, dependencies, SECRET_KEY).
 use crate::{
     atomic::{AtomicBuilder, SourceItems},
-    migration::{
-        recover::repair_interrupted_run,
-        steps::generate::init_migrate::{self, Engine, SEA_ORM_MIGRATION_REQ, SEA_ORM_REQ},
-    },
+    migration::utils::recover::repair_interrupted_run,
+    utils::init_migrate::{self, Engine, SEA_ORM_MIGRATION_REQ, SEA_ORM_REQ},
 };
 use anyhow::Result;
 use rand::RngExt;

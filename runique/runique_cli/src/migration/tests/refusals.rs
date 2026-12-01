@@ -16,7 +16,10 @@ fn run_raw(url: &str, metadata: String, entities: &str, path: &str, force: bool)
         BuilderMaster::new()
             .env(move |name: &str| (name == "DATABASE_URL").then(|| url.clone()))
             .cargo(move || Ok(metadata))
-            .execute(Command::MakeMigrations { force }, paths(entities, path)),
+            .execute(
+                Command::MakeMigrations { force },
+                Some(paths(entities, path)),
+            ),
     )
 }
 
@@ -851,7 +854,7 @@ fn destructive_cases() -> Vec<Case> {
 // A missing length or precision is shown as the default one, on either side.
 #[test]
 fn a_narrowing_with_no_limit_names_the_default() {
-    use crate::migration::steps::changes::{Destructive, DestructiveItem};
+    use crate::migration::{Destructive, DestructiveItem};
     let default = t(runique_i18n::keys::cli::makemigrations::label::DEFAULT_LENGTH);
     let line = |item| {
         Destructive {

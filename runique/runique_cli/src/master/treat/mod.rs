@@ -13,7 +13,6 @@ pub(in crate::master) use features::TreatFeatures;
 #[cfg(test)]
 pub(in crate::master) use features::features_of;
 pub(in crate::master) use primary_key::TreatPrimaryKey;
-pub(crate) use primary_key::with_project_pk;
 
 #[cfg(test)]
 mod tests {

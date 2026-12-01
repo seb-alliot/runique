@@ -383,14 +383,6 @@ fn hash_via_provider(password: &str, provider_path: &str) -> Result<String, Stri
         })
 }
 
-// ─── Entry point ──────────────────────────────────────────────────────────────
-
-pub async fn create_superuser() -> Result<()> {
-    crate::master::BuilderMaster::of_project()
-        .create_superuser()
-        .await
-}
-
 /// The questions, then the account. `db` is the project's database, `pk`
 /// the type of the key of its accounts table: both come from the master,
 /// which read the project.
@@ -679,7 +671,7 @@ mod db_config_tests {
                 })
                 .to_string())
             })
-            .create_superuser()
+            .execute(crate::master::Command::CreateSuperuser, None)
             .await
             .unwrap_err();
 

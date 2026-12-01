@@ -4,11 +4,11 @@ use super::*;
 use crate::{
     master::{BuilderMaster, Command, Paths},
     migration::{
-        steps::{
-            generate::{lib_file::*, plan::*},
-            parser::files::snapshot::*,
-        },
+        builder_data::read::collect_data::snapshots::*,
+        builder_data::read::treat::{adopt_extension_lengths, adopt_lengths},
         types::{ParsedColumn, ParsedFk},
+        up::apply::prepare::extend_snapshot_content,
+        utils::lib_file::*,
     },
 };
 use sea_orm::ConnectionTrait;
@@ -132,7 +132,7 @@ fn run_with(
             .cargo(move || Ok(metadata))
             .execute(
                 Command::MakeMigrations { force },
-                paths(entities_path, migrations_path),
+                Some(paths(entities_path, migrations_path)),
             ),
     )
 }
@@ -312,10 +312,12 @@ fn a_moved_lengths_marker_still_marks_the_snapshot() {
     let length_read_from = |content: String| {
         let path = dir.join("menus.rs");
         fs::write(&path, content).unwrap();
-        previous_snapshot(path.to_str().unwrap(), &longer)
-            .unwrap()
-            .columns[0]
-            .max_length
+        let read = read_snapshot(path.to_str().unwrap()).unwrap();
+        let mut previous = read.schema;
+        if !read.records_lengths {
+            adopt_lengths(&mut previous, &longer);
+        }
+        previous.columns[0].max_length
     };
 
     assert_eq!(length_read_from(recorded.clone()), Some(50));
@@ -357,7 +359,20 @@ fn only_untouched_old_snapshots_are_upgraded() {
     fs::write(extend_snapshot_file_path(m, "eihwaz_users"), "// old").unwrap();
 
     let changed = [new_table(&tables[1])];
-    let upgrades = snapshot_upgrades(e, &tables, &changed, &[], m).unwrap();
+    let blocks = merge_extend_schemas(scan_extend_blocks(e).unwrap());
+    // What the read says of these snapshots: the two written "// old" and
+    // the one of the extension carry no lengths marker.
+    let old_tables = ["old_untouched".to_string(), "old_changed".to_string()];
+    let old_extensions = ["eihwaz_users".to_string()];
+    let upgrades = snapshot_upgrades(
+        &blocks,
+        &tables,
+        &changed,
+        &[],
+        m,
+        &old_tables,
+        &old_extensions,
+    );
     let paths: Vec<&str> = upgrades.iter().map(|(p, _)| p.as_str()).collect();
     assert_eq!(
         paths,
@@ -371,7 +386,15 @@ fn only_untouched_old_snapshots_are_upgraded() {
     // Re-planned extension: left to its own migration.
     let ext = merge_extend_schemas(scan_extend_blocks(e).unwrap()).remove(0);
     let planned = [(ext.clone(), new_table(&ext))];
-    let upgrades = snapshot_upgrades(e, &tables, &changed, &planned, m).unwrap();
+    let upgrades = snapshot_upgrades(
+        &blocks,
+        &tables,
+        &changed,
+        &planned,
+        m,
+        &old_tables,
+        &old_extensions,
+    );
     assert_eq!(upgrades.len(), 1);
     let _ = (
         fs::remove_dir_all(&entities),
@@ -557,7 +580,7 @@ fn extend_blocks_are_planned_until_their_snapshot_matches() {
         r#"extend! { table: "eihwaz_users", fields: { bio: text } }"#,
     )
     .unwrap();
-    let planned = plan_extend_changes(e, m).unwrap();
+    let planned = extend_changes(e, m);
     assert_eq!(planned.len(), 1);
     assert_eq!(planned[0].1.table_name, "eihwaz_users");
     assert_eq!(planned[0].1.added_columns[0].name, "bio");
@@ -576,7 +599,7 @@ fn an_extend_change_enters_the_plan_with_its_module_and_no_snapshot() {
         r#"extend! { table: "eihwaz_users", fields: { bio: text } }"#,
     )
     .unwrap();
-    let planned = plan_extend_changes(e, m).unwrap();
+    let planned = extend_changes(e, m);
     let _ = (
         fs::remove_dir_all(&entities),
         fs::remove_dir_all(&migrations),
@@ -1192,7 +1215,10 @@ async fn with_a_reachable_database_the_command_runs() {
         .cargo(project_with(&["orm", "sqlite"]))
         .execute(
             Command::MakeMigrations { force: false },
-            paths(entities.to_str().unwrap(), migrations.to_str().unwrap()),
+            Some(paths(
+                entities.to_str().unwrap(),
+                migrations.to_str().unwrap(),
+            )),
         )
         .await;
     // `run` creates the snapshot folder first: proof the command went on.
@@ -1245,7 +1271,10 @@ async fn with_an_unreachable_database_nothing_is_written() {
             .cargo(move || Ok(metadata))
             .execute(
                 Command::MakeMigrations { force: false },
-                paths(entities.to_str().unwrap(), migrations.to_str().unwrap()),
+                Some(paths(
+                    entities.to_str().unwrap(),
+                    migrations.to_str().unwrap(),
+                )),
             )
             .await
             .unwrap_err();
@@ -1276,7 +1305,10 @@ async fn an_engine_the_project_is_not_compiled_for_stops_the_command() {
         .cargo(project_with(&["orm", "postgres"]))
         .execute(
             Command::MakeMigrations { force: false },
-            paths(entities.to_str().unwrap(), migrations.to_str().unwrap()),
+            Some(paths(
+                entities.to_str().unwrap(),
+                migrations.to_str().unwrap(),
+            )),
         )
         .await
         .unwrap_err()
@@ -1309,7 +1341,10 @@ async fn without_cargo_s_answer_the_command_stops() {
         .cargo(|| anyhow::bail!("no Cargo.toml here"))
         .execute(
             Command::MakeMigrations { force: false },
-            paths(entities.to_str().unwrap(), migrations.to_str().unwrap()),
+            Some(paths(
+                entities.to_str().unwrap(),
+                migrations.to_str().unwrap(),
+            )),
         )
         .await
         .unwrap_err()
@@ -1508,7 +1543,7 @@ fn assert_interrupted(error: &anyhow::Error, migrations_path: &str) {
 
 /// What `migration up` does once the database took the migrations.
 fn applied(entities: &str, path: &str) {
-    crate::migration::steps::apply::migrate::record_applied(entities, path).unwrap();
+    crate::migration::up::apply::record_applied(entities, path).unwrap();
 }
 
 // The command writes the migration and registers it; the snapshot waits for
@@ -2342,7 +2377,7 @@ fn the_last_table_of_a_project_is_dropped_like_any_other(engine: &TestEngine) {
     assert_needs_force(&run_on(&entities, &path, false, engine).unwrap_err());
     run_on(&entities, &path, true, engine).unwrap();
     fs::remove_dir(&entities).unwrap();
-    crate::migration::steps::apply::migrate::record_applied(&entities, &path).unwrap();
+    crate::migration::up::apply::record_applied(&entities, &path).unwrap();
 
     assert!(!Path::new(&snapshot_file_path(&path, "posts")).exists());
 }
@@ -3050,57 +3085,33 @@ on_every_engine!(a_list_field_renamed_without_saying_so_is_a_drop);
 // model, and the new name has no snapshot.
 #[test]
 fn a_declared_rename_holds_against_the_snapshots() {
-    let snapshot = |table: &str| generate_snapshot_file(&schema(table, &[]));
     let declared = [("shop".to_string(), "bakery".to_string())];
-    let holds = |files: &[(&str, &str)], schemas: &[ParsedSchema], paused: &[String]| {
-        let dir = TempDir::new();
-        let path = with_snapshots(&dir, files);
-        effective_renames(&declared, schemas, paused, &path).unwrap()
+    let holds = |snapshots: &[&str], schemas: &[ParsedSchema], paused: &[String]| {
+        let snapshots: Vec<ParsedSchema> = snapshots.iter().map(|t| schema(t, &[])).collect();
+        effective_renames(&declared, schemas, paused, &snapshots).unwrap()
     };
-    let (shop, bakery) = (snapshot("shop"), snapshot("bakery"));
-    let (shop, bakery) = (shop.as_str(), bakery.as_str());
 
-    assert_eq!(
-        holds(&[("shop.rs", shop)], &[schema("bakery", &[])], &[]),
-        declared
-    );
+    assert_eq!(holds(&["shop"], &[schema("bakery", &[])], &[]), declared);
     // Applied already: the snapshot is under the new name.
-    assert!(holds(&[("bakery.rs", bakery)], &[schema("bakery", &[])], &[]).is_empty());
-    assert!(
-        holds(
-            &[("shop.rs", shop), ("bakery.rs", bakery)],
-            &[schema("bakery", &[])],
-            &[]
-        )
-        .is_empty()
-    );
+    assert!(holds(&["bakery"], &[schema("bakery", &[])], &[]).is_empty());
+    assert!(holds(&["shop", "bakery"], &[schema("bakery", &[])], &[]).is_empty());
     // Never migrated under the former name.
     assert!(holds(&[], &[schema("bakery", &[])], &[]).is_empty());
     // The former name still has a model, managed or paused.
     assert!(
         holds(
-            &[("shop.rs", shop)],
+            &["shop"],
             &[schema("bakery", &[]), schema("shop", &[])],
             &[]
         )
         .is_empty()
     );
-    assert!(
-        holds(
-            &[("shop.rs", shop)],
-            &[schema("bakery", &[])],
-            &["shop".to_string()]
-        )
-        .is_empty()
-    );
+    assert!(holds(&["shop"], &[schema("bakery", &[])], &["shop".to_string()]).is_empty());
 }
 
 // Two tables can't both come from one: the error names the three.
 #[test]
 fn two_tables_renamed_from_one_are_refused() {
-    let dir = TempDir::new();
-    let shop = generate_snapshot_file(&schema("shop", &[]));
-    let path = with_snapshots(&dir, &[("shop.rs", shop.as_str())]);
     let declared = [
         ("shop".to_string(), "bakery".to_string()),
         ("shop".to_string(), "pastry".to_string()),
@@ -3110,7 +3121,7 @@ fn two_tables_renamed_from_one_are_refused() {
         &declared,
         &[schema("bakery", &[]), schema("pastry", &[])],
         &[],
-        &path,
+        &[schema("shop", &[])],
     )
     .unwrap_err()
     .to_string();
@@ -3774,10 +3785,17 @@ fn extended_project(
     (entities, path)
 }
 
+/// The changes of the `extend!{}` blocks of `entities`, from what the read
+/// hands to the comparison: the blocks merged, their snapshots as read.
+fn extend_changes(entities: &str, path: &str) -> Vec<(ParsedSchema, Changes)> {
+    let blocks = merge_extend_schemas(scan_extend_blocks(entities).unwrap());
+    let snapshots = adopt_extension_lengths(read_extend_snapshots(path).unwrap(), &blocks);
+    plan_extend_changes(&blocks, &snapshots)
+}
+
 /// The names of the columns a run would drop, per table.
 fn dropped_by_extensions(entities: &str, path: &str) -> Vec<(String, Vec<String>)> {
-    plan_extend_changes(entities, path)
-        .unwrap()
+    extend_changes(entities, path)
         .into_iter()
         .map(|(schema, changes)| {
             let mut columns: Vec<String> = changes

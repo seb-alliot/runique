@@ -1,5 +1,7 @@
 mod paths_migration {
-    use runique_cli::migration::paths::*;
+    use runique_cli::migration::{
+        seaorm_create_file_path, seaorm_create_module_name, snapshot_dir, snapshot_file_path,
+    };
     #[test]
     fn test_snapshot_dir() {
         assert!(snapshot_dir("test").contains("snapshot"));

@@ -1,0 +1,75 @@
+//! Read 1.5: what the project has migrated, one function per file: the
+//! snapshots of the tables, of the extended framework tables and of the
+//! enums, and what is read of one of them.
+mod enum_snapshot_dir;
+mod enum_snapshot_file_path;
+mod extend_snapshot_dir;
+mod extend_snapshot_file_path;
+mod extended_tables;
+mod parse_create_file;
+mod read_all;
+mod read_all_snapshots;
+mod read_enum_snapshots;
+mod read_extend;
+mod read_extend_snapshots;
+mod read_snapshot;
+mod records_lengths;
+mod snapshot_dir;
+mod snapshot_file_path;
+
+pub(crate) use extended_tables::extended_tables;
+pub use parse_create_file::parse_create_file;
+pub(crate) use read_all::read_all;
+pub(crate) use read_all_snapshots::read_all_snapshots;
+pub use read_enum_snapshots::read_enum_snapshots;
+pub(crate) use read_extend::read_extend;
+pub(crate) use read_extend_snapshots::read_extend_snapshots;
+pub(crate) use read_snapshot::read_snapshot;
+pub(crate) use records_lengths::records_lengths;
+
+use super::{CollectModels, CollectStatus};
+use crate::migration::{
+    builder_data::read::collect_data::models::rust_files::rust_files,
+    utils::migration_status::MigrationFile, *,
+};
+use anyhow::{Context, Result};
+use runique_i18n::tf;
+use std::{fs, path::Path};
+
+/// A snapshot as it is read, and whether it records the lengths of its
+/// columns: one written before they were recorded doesn't know them.
+pub(crate) struct SnapshotRead {
+    pub(crate) schema: ParsedSchema,
+    pub(crate) records_lengths: bool,
+}
+
+pub(in crate::migration::builder_data::read) struct CollectSnapshots {
+    pub(in crate::migration::builder_data::read) declared: CollectModels,
+    pub(in crate::migration::builder_data::read) migrations: Vec<MigrationFile>,
+    pub(in crate::migration::builder_data::read) snapshots: Vec<SnapshotRead>,
+    pub(in crate::migration::builder_data::read) extension_snapshots: Vec<SnapshotRead>,
+    pub(in crate::migration::builder_data::read) enums: Vec<ParsedEnum>,
+}
+
+impl CollectStatus {
+    /// Reads the snapshots of the tables, of the extended framework tables
+    /// and of the enums. A project without the folders has none yet.
+    pub(in crate::migration::builder_data::read) fn collect_snapshots(
+        self,
+        migrations_path: &str,
+    ) -> Result<CollectSnapshots> {
+        Ok(CollectSnapshots {
+            snapshots: read_all_snapshots(migrations_path)?,
+            extension_snapshots: read_extend_snapshots(migrations_path)?,
+            enums: read_enum_snapshots(migrations_path)?,
+            declared: self.declared,
+            migrations: self.migrations,
+        })
+    }
+}
+pub use enum_snapshot_dir::enum_snapshot_dir;
+pub use enum_snapshot_file_path::enum_snapshot_file_path;
+pub use extend_snapshot_dir::extend_snapshot_dir;
+pub use extend_snapshot_file_path::extend_snapshot_file_path;
+pub use snapshot_dir::snapshot_dir;
+pub use snapshot_file_path::snapshot_file_path;

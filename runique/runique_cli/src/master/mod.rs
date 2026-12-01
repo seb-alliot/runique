@@ -10,22 +10,16 @@
 //! wizard.
 mod apply;
 mod collect_data;
-mod connection;
-mod create_superuser;
-mod project;
 mod treat;
 mod validate;
 
-use crate::migration::steps::apply::migrate;
 use anyhow::Result;
 use runique_i18n::t;
 
 use apply::ApplyConnection;
-pub(crate) use apply::FromMaster;
+pub(crate) use apply::display;
 pub use apply::{Command, Paths};
-pub(crate) use connection::Connection;
-pub(crate) use project::Project;
-pub(crate) use treat::with_project_pk;
+pub(crate) use apply::{Connection, FromMaster, Project, crate_dir};
 
 /// What `.env` says, one key at a time.
 type Env<'a> = Box<dyn Fn(&str) -> Option<String> + 'a>;
@@ -74,15 +68,17 @@ impl<'a> BuilderMaster<'a> {
             .await
     }
 
-    /// Starts `command` on the project in `paths`.
-    pub(crate) async fn execute(self, command: Command, paths: Paths) -> Result<()> {
+    /// Starts `command` on the project in `paths`; without `paths`, in the
+    /// folders a project has when the command line doesn't say.
+    pub(crate) async fn execute(self, command: Command, paths: Option<Paths>) -> Result<()> {
+        let paths = paths.unwrap_or_default();
         // The three that launch the migration crate: what can't run is
         // refused first, before cargo is asked anything.
         match command {
             Command::Up | Command::Down { .. } | Command::Status => {
-                migrate::runnable(&paths.migrations)?;
+                validate::runnable(&paths.migrations)?;
             }
-            Command::MakeMigrations { .. } => {}
+            Command::MakeMigrations { .. } | Command::CreateSuperuser => {}
         }
         self.connected()
             .await?
@@ -92,9 +88,10 @@ impl<'a> BuilderMaster<'a> {
     }
 }
 
-/// `makemigrations` and `migration up | down | status`, as the command line
-/// starts them: on the project the command runs in, with its `.env`.
-pub async fn execute(command: Command, paths: Paths) -> Result<()> {
+/// `makemigrations`, `migration up | down | status` and `create-superuser`,
+/// as the command line starts them: on the project the command runs in,
+/// with its `.env`.
+pub async fn execute(command: Command, paths: Option<Paths>) -> Result<()> {
     BuilderMaster::of_project().execute(command, paths).await?;
     match command {
         Command::Up => println!("{}", t(runique_i18n::keys::cli::migrate::info::COMPLETE_UP)),
@@ -102,7 +99,7 @@ pub async fn execute(command: Command, paths: Paths) -> Result<()> {
             "{}",
             t(runique_i18n::keys::cli::migrate::info::COMPLETE_DOWN)
         ),
-        Command::MakeMigrations { .. } | Command::Status => {}
+        Command::MakeMigrations { .. } | Command::Status | Command::CreateSuperuser => {}
     }
     Ok(())
 }

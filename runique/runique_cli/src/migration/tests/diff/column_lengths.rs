@@ -118,11 +118,13 @@ fn a_snapshot_from_before_lengths_takes_the_model_lengths() {
     let path = dir.join("post.rs");
     std::fs::write(&path, old).unwrap();
 
-    let previous = crate::migration::steps::parser::files::snapshot::previous_snapshot(
+    let read = crate::migration::builder_data::read::collect_data::snapshots::read_snapshot(
         path.to_str().unwrap(),
-        &current,
     )
     .unwrap();
+    assert!(!read.records_lengths);
+    let mut previous = read.schema;
+    crate::migration::builder_data::read::treat::adopt_lengths(&mut previous, &current);
     std::fs::remove_dir_all(&dir).ok();
     assert!(diff_schemas(&previous, &current).is_empty());
 }
