@@ -1,4 +1,5 @@
-use super::*;
+use super::BuilderMaster;
+use anyhow::Result;
 
 impl BuilderMaster<'_> {
     /// `create-superuser`: reads the project and connects, then hands the
@@ -6,8 +7,7 @@ impl BuilderMaster<'_> {
     /// feature of the project (`big-pk`, `pk-uuid`), not one of this build:
     /// it comes from the same answer of cargo as the engine.
     pub(crate) async fn create_superuser(self) -> Result<()> {
-        let (project, primary_key) = read_project(self.env, self.cargo)?;
-        let db = project.connect().await?.db;
-        crate::create_superuser::wizard(&db, primary_key).await
+        let connected = self.connected().await?;
+        crate::create_superuser::wizard(&connected.connection.db, connected.primary_key).await
     }
 }

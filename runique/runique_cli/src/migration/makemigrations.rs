@@ -17,20 +17,13 @@ use crate::migration::steps::{
             build_main_plan, commit_plan, replace_waiting,
         },
     },
-    parser::files::{
-        project_pk,
-        scan::{merge_extend_schemas, scan_extend_blocks},
-        snapshot::{self, snapshot_upgrades},
-    },
+    parser::files::snapshot::snapshot_upgrades,
 };
 
 mod orchestrator;
 use crate::{
     master::FromMaster,
-    migration::{
-        migration_status::{self, MigrationFile, MigrationStatus},
-        recover::repair_interrupted_run_with_entities,
-    },
+    migration::{migration_status::MigrationStatus, recover::repair_interrupted_run_with_entities},
 };
 use orchestrator::BuilderOrchestrator;
 
@@ -48,9 +41,9 @@ mod tests;
 /// still waiting, instead of piling on them.
 ///
 /// `from_master` holds the project the master read and the database it is
-/// connected to. A run the power cut short is taken back first, then the
-/// status of each migration is read: the steps start from a project that is
-/// whole, and from what its database applied.
+/// connected to. A run the power cut short is taken back first: the steps
+/// start from a project that is whole. The read then says what the project
+/// declares and what its database applied.
 pub(crate) async fn run(from_master: &FromMaster, force: bool) -> Result<()> {
     let entities = from_master.paths.entities.as_str();
     let migrations = from_master.paths.migrations.as_str();
@@ -59,15 +52,17 @@ pub(crate) async fn run(from_master: &FromMaster, force: bool) -> Result<()> {
         std::path::Path::new(migrations),
         std::path::Path::new(entities),
     )?;
-    let status = migration_status::read(&from_master.connection.db, migrations).await?;
-    // `Pk` in a model is the project's primary key type, not this build's.
-    project_pk::with_project_pk(
+    let orchestrator = BuilderOrchestrator::new(from_master)
+        .force(force)
+        .read()
+        .await?;
+    // The `extend!{}` blocks are scanned again by the comparison: `Pk` there
+    // is the project's primary key type, not this build's.
+    crate::master::with_project_pk(
         entities,
         || Ok(from_master.primary_key),
         || {
-            BuilderOrchestrator::new(from_master, status)
-                .force(force)
-                .read()?
+            orchestrator
                 .compare()?
                 .check()?
                 .order()?

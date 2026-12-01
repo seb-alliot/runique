@@ -1,0 +1,16 @@
+use crate::migration::{
+    helpers::schemas::db_columns,
+    types::{ParsedColumn, ParsedSchema},
+};
+use indexmap::IndexMap;
+
+/// The columns of a table that exist in the database, by name and in the
+/// order the table has them: what is written for them follows that order.
+pub(crate) type Columns<'a> = IndexMap<&'a str, &'a ParsedColumn>;
+
+pub(crate) fn by_name(schema: &ParsedSchema) -> Columns<'_> {
+    db_columns(schema)
+        .into_iter()
+        .map(|c| (c.name.as_str(), c))
+        .collect()
+}

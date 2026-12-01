@@ -386,8 +386,9 @@ fn hash_via_provider(password: &str, provider_path: &str) -> Result<String, Stri
 // ─── Entry point ──────────────────────────────────────────────────────────────
 
 pub async fn create_superuser() -> Result<()> {
-    dotenvy::dotenv().ok();
-    crate::master::BuilderMaster::new().create_superuser().await
+    crate::master::BuilderMaster::of_project()
+        .create_superuser()
+        .await
 }
 
 /// The questions, then the account. `db` is the project's database, `pk`
@@ -658,37 +659,11 @@ mod hashing_tests {
 
 #[cfg(test)]
 mod db_config_tests {
-    use crate::migration::steps::apply::migrate::configuration;
     use std::collections::HashMap;
 
     fn lookup(vars: &[(&'static str, &'static str)]) -> impl Fn(&str) -> Option<String> {
         let vars: HashMap<&str, &str> = vars.iter().copied().collect();
         move |key| vars.get(key).map(|v| v.to_string())
-    }
-
-    #[test]
-    fn the_url_is_rebuilt_from_the_separate_keys() {
-        let config = configuration(lookup(&[
-            ("DB_ENGINE", "postgres"),
-            ("DB_USER", "bob"),
-            ("DB_PASSWORD", "secret"),
-            ("DB_HOST", "127.0.0.1"),
-            ("DB_PORT", "5433"),
-            ("DB_NAME", "app"),
-        ]))
-        .unwrap();
-        assert_eq!(config.url, "postgres://bob:secret@127.0.0.1:5433/app");
-        assert_eq!((config.min_connections, config.max_connections), (1, 1));
-    }
-
-    #[test]
-    fn database_url_is_taken_as_is() {
-        let config = configuration(lookup(&[
-            ("DATABASE_URL", "sqlite://direct.db"),
-            ("DB_ENGINE", "postgres"),
-        ]))
-        .unwrap();
-        assert_eq!(config.url, "sqlite://direct.db");
     }
 
     // `.env` asks for SQLite, the project is compiled for PostgreSQL: the
@@ -715,17 +690,6 @@ mod db_config_tests {
                 &["SQLite", "postgres", "SQLite", "sqlite"]
             )
         );
-    }
-
-    #[test]
-    fn a_missing_key_is_an_error_not_a_panic() {
-        let err = configuration(lookup(&[
-            ("DB_ENGINE", "postgres"),
-            ("DB_USER", "bob"),
-            ("DB_PASSWORD", "secret"),
-        ]))
-        .unwrap_err();
-        assert!(err.to_string().contains("DB_NAME"), "{err}");
     }
 }
 

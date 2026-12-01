@@ -10,7 +10,11 @@ mod drop_in_place;
 mod drop_statement;
 mod fk_constraint_name;
 mod guard;
+mod key_identity;
+mod not_in;
+mod parsed_fk;
 mod refused;
+mod renamed_key;
 mod render_fk_create;
 mod statement;
 mod supported;
@@ -24,7 +28,11 @@ pub use supported::key_changes_supported;
 use add_in_place::add_in_place;
 use drop_in_place::drop_in_place;
 use drop_statement::drop_statement;
+use key_identity::key_identity;
+use not_in::not_in;
+pub use parsed_fk::ParsedFk;
 use refused::refused;
+pub use renamed_key::RenamedKey;
 
 #[cfg(test)]
 pub(crate) fn sample_key() -> crate::migration::types::ParsedFk {

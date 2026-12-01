@@ -69,7 +69,11 @@ La commande `runique` décidait du type de clé primaire et du moteur d'après s
 | ✓ | Bloc `extend!{}` retiré : ses colonnes sont retirées de la base (avec `--force`), la table du framework reste |
 | ✓ | Clé primaire changée (nom ou type) : refus avec la liste des tables, en attendant sa vraie migration ; l'alias `Pk` suit la feature du projet, lue dans son `Cargo.toml` |
 | ✓ | Dans une migration de modification, le retrait de colonne passe en dernier : c'est la seule instruction qui détruit des données, et `down` commence par remettre la colonne |
-| ✓ | Générateur rangé par cas : une action (créer, supprimer, modifier, renommer) sur un objet (table, colonne, clé, index, type enum, valeur d'enum), une fonction par cas ; le texte généré ne change pas |
+| ✓ | Code rangé par objet : pour chaque objet d'une migration (table, colonne, clé, index, clé primaire, type enum, valeur d'enum), une action (créer, renommer, modifier, supprimer) et, pour chacune, ce que la comparaison trouve, son refus, le texte écrit et l'exécution en base ; le texte généré ne change pas |
+| ✓ | Une seule entrée pour `makemigrations` et `migration up`, `down`, `status` : le projet est lu, vérifié et connecté une fois, de la même façon pour toutes |
+| ✓ | État de chaque migration lu une seule fois (présente dans `lib.rs`, inscrite en base, marquée « en attente »), à la place de trois lectures séparées |
+| ✓ | Branches `up` et `down` d'une migration séparées : `down` est `up` à l'envers, chaque instruction remplacée par son inverse |
+| ☐ | Étapes de la commande rangées en trois ensembles (lecture du projet et connexion, comparaison, écriture des fichiers) ; refus rendus comme des valeurs et affichés à un seul endroit. Fait : la lecture du projet et la connexion, puis la lecture des modèles et des snapshots, où un lancement refusé n'écrit plus rien au passage. Reste : la comparaison, l'écriture des fichiers, les refus |
 | ✓ | Enums : une valeur renommée dans un enum que plusieurs colonnes utilisent est écrite une seule fois, dans la migration de l'enum, avec ses endroits |
 
 ### migration up et down

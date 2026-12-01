@@ -14,13 +14,13 @@ mod read;
 use super::*;
 
 pub(super) struct BuilderOrchestrator<'a> {
+    /// What the master handed over, transmitted as it is to the data builder.
+    from_master: &'a FromMaster,
     entities_path: &'a str,
     migrations_path: &'a str,
     engine: DatabaseEngine,
     enum_storage: EnumStorage,
     force: bool,
-    /// Every migration with its status, as read before the steps start.
-    migrations: Vec<MigrationFile>,
     /// The migrations a new one can start from: those that are not waiting.
     starting_points: Vec<String>,
 
@@ -53,10 +53,10 @@ pub(super) struct BuilderOrchestrator<'a> {
 
 impl<'a> BuilderOrchestrator<'a> {
     /// On the folders the command line named, for the engine the project's
-    /// database runs on, with the status of each migration.
-    pub(super) fn new(from_master: &'a FromMaster, migrations: Vec<MigrationFile>) -> Self {
+    /// database runs on.
+    pub(super) fn new(from_master: &'a FromMaster) -> Self {
         Self {
-            migrations,
+            from_master,
             starting_points: Vec::new(),
             entities_path: &from_master.paths.entities,
             migrations_path: &from_master.paths.migrations,

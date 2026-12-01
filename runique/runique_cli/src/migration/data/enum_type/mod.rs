@@ -3,7 +3,9 @@
 //! text.
 pub(crate) mod create;
 pub(crate) mod delete;
+mod parsed_enum;
 pub(crate) mod rename;
 mod type_name;
 
+pub use parsed_enum::ParsedEnum;
 pub(crate) use type_name::type_name;

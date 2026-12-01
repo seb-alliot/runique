@@ -5,8 +5,7 @@
 //! `down()` keeps `seaql_migrations` in sync with the schema.
 use crate::{
     atomic::SourceItems,
-    db::DatabaseConfig,
-    master::{Connection, FromMaster},
+    master::{Connection, FromMaster, with_project_pk},
     migration::{
         ParsedEnum, ParsedSchema, WAIT_MIGRATION, dropped_table, enum_snapshot_file_path,
         enum_target, enums_of_schemas, extend_snapshot_file_path, generate_enum_snapshot_file,
@@ -17,7 +16,6 @@ use crate::{
             apply::applied_renames::cleared_files,
             generate::lib_file::lib_modules,
             parser::files::{
-                project_pk,
                 scan::{merge_extend_schemas, scan_entities, scan_extend_blocks},
                 snapshot::{self, extend_snapshot_content},
             },
@@ -43,7 +41,7 @@ pub(crate) async fn up(from_master: FromMaster) -> Result<()> {
     } = from_master;
     launch_crate(connection, &paths.migrations, &["up"]).await?;
     // The snapshots are written from the models: `Pk` as the project has it.
-    project_pk::with_project_pk(
+    with_project_pk(
         &paths.entities,
         || Ok(primary_key),
         || record_applied(&paths.entities, &paths.migrations),
@@ -307,17 +305,6 @@ fn drop_unused_enum_snapshots(entities_path: &str, migrations_path: &str) -> Res
     }
     write_files(journal(migrations_path, Some(entities_path), files)?)?;
     Ok(())
-}
-
-/// The configuration of the project's database, by the app's own rule
-/// ([`DatabaseConfig`]); an error when what the project sets is not enough.
-pub(crate) fn configuration(get: impl Fn(&str) -> Option<String>) -> Result<DatabaseConfig> {
-    let mut config = DatabaseConfig::from_lookup(get)
-        .map_err(anyhow::Error::msg)?
-        .build();
-    // A command only ever needs one connection.
-    config.pool(1, 1);
-    Ok(config)
 }
 
 /// Refuses what cannot run: a path with no migration crate behind it, or a
@@ -840,103 +827,6 @@ mod tests {
                 "{command:?}"
             );
         }
-    }
-
-    /// The address `configuration` retains for a project's environment.
-    fn url_for(vars: &[(&str, &str)]) -> Result<Option<String>> {
-        configuration(|key| {
-            vars.iter()
-                .find(|(name, _)| *name == key)
-                .map(|(_, value)| value.to_string())
-        })
-        .map(|config| Some(config.url))
-    }
-
-    // The project says where its database is: that address comes first, the
-    // keys only stand by.
-    #[test]
-    fn a_database_url_the_project_sets_comes_first() {
-        let set = url_for(&[
-            ("DATABASE_URL", "postgres://app:secret@db.local/shop"),
-            ("DB_ENGINE", "sqlite"),
-        ]);
-        assert_eq!(
-            set.unwrap().as_deref(),
-            Some("postgres://app:secret@db.local/shop")
-        );
-    }
-
-    // Configured the other way the app accepts, by its parts: the crate gets
-    // the URL the app itself would connect to.
-    #[test]
-    fn a_database_set_by_its_parts_gets_the_url_the_app_builds() {
-        let parts = [
-            ("DB_ENGINE", "Postgres"),
-            ("DB_USER", "app"),
-            ("DB_PASSWORD", "secret"),
-            ("DB_NAME", "shop"),
-        ];
-        assert_eq!(
-            url_for(&parts).unwrap().as_deref(),
-            Some("postgres://app:secret@localhost:5432/shop")
-        );
-        assert_eq!(
-            url_for(&[
-                ("DB_ENGINE", "mysql"),
-                ("DB_USER", "app"),
-                ("DB_PASSWORD", "secret"),
-                ("DB_HOST", "db.local"),
-                ("DB_PORT", "3307"),
-                ("DB_NAME", "shop"),
-            ])
-            .unwrap()
-            .as_deref(),
-            Some("mysql://app:secret@db.local:3307/shop")
-        );
-        assert_eq!(
-            url_for(&parts).unwrap(),
-            Some(
-                DatabaseConfig::from_lookup(|key| {
-                    parts
-                        .iter()
-                        .find(|(name, _)| *name == key)
-                        .map(|(_, value)| value.to_string())
-                })
-                .unwrap()
-                .build()
-                .url
-            ),
-            "the very URL of the app"
-        );
-    }
-
-    // Nothing set: SQLite and its default file, as for the app.
-    #[test]
-    fn a_project_that_sets_nothing_gets_the_default_sqlite_file() {
-        assert_eq!(
-            url_for(&[]).unwrap().as_deref(),
-            Some("sqlite://local_base.sqlite?mode=rwc")
-        );
-        assert_eq!(
-            url_for(&[("DB_ENGINE", "sqlite"), ("DB_NAME", "data.db")])
-                .unwrap()
-                .as_deref(),
-            Some("sqlite://data.db?mode=rwc")
-        );
-    }
-
-    // Parts that are not enough to connect: the command stops on the app's
-    // own message, which names what is missing and never the password.
-    #[test]
-    fn parts_that_are_not_enough_stop_the_command() {
-        let missing_user = url_for(&[("DB_ENGINE", "postgres"), ("DB_PASSWORD", "secret")])
-            .unwrap_err()
-            .to_string();
-        assert!(missing_user.contains("DB_USER"), "{missing_user}");
-        assert!(!missing_user.contains("secret"), "{missing_user}");
-
-        let unknown = url_for(&[("DB_ENGINE", "oracle")]).unwrap_err().to_string();
-        assert!(unknown.contains("oracle"), "{unknown}");
     }
 
     // ── Tables that go, extensions, and the snapshots that follow an enum ────

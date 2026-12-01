@@ -1,8 +1,4 @@
-//! What is read off the disk: the entities of the project, its Rust files,
-//! its snapshots, the type of its primary keys.
-pub(crate) mod enums_of;
-pub(crate) mod project_engine;
-pub(crate) mod project_pk;
-pub(crate) mod rust_files;
-pub mod scan;
-pub(crate) mod snapshot;
+//! What is read off the disk, by its former names: the entities of the
+//! project, its Rust files, its snapshots (`data_folder::read`).
+pub use crate::migration::data_folder::read::scan;
+pub(crate) use crate::migration::data_folder::read::{rust_files, snapshot};

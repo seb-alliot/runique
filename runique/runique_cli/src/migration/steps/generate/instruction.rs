@@ -4,7 +4,7 @@
 //!
 //! - [`write`]: its text, given to the one function that writes that case;
 //! - [`Instruction::order`]: when it runs in `up`;
-//! - [`Instruction::inverse`]: what undoes it;
+//! - [`Instruction::inverse`]: what undoes it (in `treat::down`);
 //! - [`Instruction::runs_on`]: whether there is anything to run for it, by
 //!   the way the database keeps an enum;
 //! - [`body`]: a whole `up` or `down`, by its [`Direction`].
@@ -12,6 +12,7 @@
 //! A `down` is never written on its own: it is the `up` read backwards, each
 //! instruction replaced by its inverse.
 use crate::migration::data::{self, key::fk_constraint_name};
+use crate::migration::treat::{down, up};
 use crate::migration::types::{
     ColumnType, EnumPlace, EnumStorage, ParsedColumn, ParsedFk, ParsedIndex, ParsedSchema,
 };
@@ -59,14 +60,14 @@ pub(crate) enum Order {
     DeleteEnumTypes,
 }
 
-pub(super) enum Instruction<'a> {
+pub(crate) enum Instruction<'a> {
     Create(Create<'a>),
     Delete(Delete<'a>),
     Modify(Modify<'a>),
     Rename(Rename<'a>),
 }
 
-pub(super) enum Create<'a> {
+pub(crate) enum Create<'a> {
     Table {
         schema: &'a ParsedSchema,
         forward: &'a [&'a ParsedFk],
@@ -105,7 +106,7 @@ pub(super) enum Create<'a> {
 
 /// A deletion holds the whole object, not only its name: turned round, it
 /// is what creates the object again.
-pub(super) enum Delete<'a> {
+pub(crate) enum Delete<'a> {
     Table {
         name: &'a str,
         if_exists: bool,
@@ -141,7 +142,7 @@ pub(super) enum Delete<'a> {
     },
 }
 
-pub(super) enum Modify<'a> {
+pub(crate) enum Modify<'a> {
     Column {
         table: &'a str,
         from: &'a ParsedColumn,
@@ -159,7 +160,7 @@ pub(super) enum Modify<'a> {
     },
 }
 
-pub(super) enum Rename<'a> {
+pub(crate) enum Rename<'a> {
     Table {
         from: &'a str,
         to: &'a str,
@@ -207,7 +208,7 @@ fn guard(named_for: &str, file: File) -> Option<&str> {
 }
 
 /// The text of one instruction, as it stands in a migration file.
-pub(super) fn write(instruction: &Instruction<'_>) -> String {
+pub(crate) fn write(instruction: &Instruction<'_>) -> String {
     match instruction {
         Instruction::Create(what) => match what {
             Create::Table {
@@ -297,7 +298,7 @@ pub(super) fn write(instruction: &Instruction<'_>) -> String {
 
 impl<'a> Instruction<'a> {
     /// When this instruction runs in `up`: its action and its object say it.
-    pub(super) fn order(&self) -> Order {
+    pub(crate) fn order(&self) -> Order {
         match self {
             Instruction::Create(what) => match what {
                 Create::EnumType { .. } => Order::CreateEnumTypes,
@@ -332,131 +333,6 @@ impl<'a> Instruction<'a> {
         }
     }
 
-    /// What undoes this instruction: what was created is deleted, what was
-    /// deleted is created again, and a change or a rename is the same case
-    /// with its two values the other way round. `None` when nothing undoes
-    /// it.
-    pub(super) fn inverse(&self) -> Option<Instruction<'a>> {
-        Some(match self {
-            Instruction::Create(what) => Instruction::Delete(match *what {
-                Create::Table { schema, .. } => Delete::Table {
-                    name: &schema.table_name,
-                    if_exists: false,
-                },
-                Create::Column { table, column } => Delete::Column { table, column },
-                Create::Key {
-                    table,
-                    ref name,
-                    key,
-                    file,
-                } => Delete::Key {
-                    table,
-                    name: name.clone(),
-                    key,
-                    file,
-                },
-                Create::CycleKeys { keys } => Delete::CycleKeys { keys },
-                Create::Index {
-                    table,
-                    named_for,
-                    index,
-                    file,
-                } => Delete::Index {
-                    table,
-                    named_for,
-                    index,
-                    file,
-                },
-                Create::EnumType { name, values } => Delete::EnumType { name, values },
-                // Postgres cannot take a value out of an enum type.
-                Create::EnumValue { .. } => return None,
-            }),
-            Instruction::Delete(what) => Instruction::Create(match *what {
-                // The file that drops a table writes its way back itself,
-                // from the table's snapshot.
-                Delete::Table { .. } => return None,
-                Delete::Column { table, column } => Create::Column { table, column },
-                Delete::Key {
-                    table,
-                    ref name,
-                    key,
-                    file,
-                } => Create::Key {
-                    table,
-                    name: name.clone(),
-                    key,
-                    file,
-                },
-                Delete::CycleKeys { keys } => Create::CycleKeys { keys },
-                Delete::Index {
-                    table,
-                    named_for,
-                    index,
-                    file,
-                } => Create::Index {
-                    table,
-                    named_for,
-                    index,
-                    file,
-                },
-                Delete::EnumType { name, values } => Create::EnumType { name, values },
-                Delete::EnumValue { enum_name, value } => Create::EnumValue { enum_name, value },
-            }),
-            Instruction::Modify(what) => Instruction::Modify(match *what {
-                Modify::Column { table, from, to } => Modify::Column {
-                    table,
-                    from: to,
-                    to: from,
-                },
-                // Not migrated yet: nothing was done, nothing is undone.
-                Modify::ColumnType { .. } => return None,
-                Modify::EnumColumn { table, from, to } => Modify::EnumColumn {
-                    table,
-                    from: to,
-                    to: from,
-                },
-            }),
-            Instruction::Rename(what) => Instruction::Rename(match *what {
-                Rename::Table { from, to } => Rename::Table { from: to, to: from },
-                Rename::Column { table, from, to } => Rename::Column {
-                    table,
-                    from: to,
-                    to: from,
-                },
-                Rename::Key {
-                    table,
-                    from,
-                    to,
-                    key,
-                    target,
-                } => Rename::Key {
-                    table,
-                    from: to,
-                    to: from,
-                    key,
-                    target,
-                },
-                Rename::Index { table, from, to } => Rename::Index {
-                    table,
-                    from: to,
-                    to: from,
-                },
-                Rename::EnumType { from, to } => Rename::EnumType { from: to, to: from },
-                Rename::EnumValue {
-                    enum_name,
-                    from,
-                    to,
-                    places,
-                } => Rename::EnumValue {
-                    enum_name,
-                    from: to,
-                    to: from,
-                    places,
-                },
-            }),
-        })
-    }
-
     /// Whether there is anything to run for this instruction on a database
     /// that keeps an enum as `storage`. Kept as an object of its own, an
     /// enum has a type to create, to rename, to give a value to and to drop;
@@ -481,8 +357,8 @@ pub(super) fn chain(instructions: &[Instruction<'_>]) -> String {
 }
 
 /// A body of a migration, from the instructions of its `up` in any order:
-/// `Up` puts them in theirs; `Down` runs that order backwards, each
-/// instruction replaced by its inverse. With a `storage`, the body holds
+/// the branch its direction names (`treat::up`, `treat::down`), written.
+/// With a `storage`, the body holds
 /// what a database keeping its enums that way has something to run for and
 /// nothing else; without one it holds every instruction, for a file that is
 /// not written for an engine.
@@ -492,21 +368,16 @@ pub(super) fn body(
     storage: Option<EnumStorage>,
 ) -> String {
     let wanted = |instruction: &Instruction<'_>| storage.is_none_or(|s| instruction.runs_on(s));
-    let mut ordered: Vec<&Instruction<'_>> = instructions.iter().collect();
-    // Stable: the instructions of one step keep the order they were given in.
-    ordered.sort_by_key(|instruction| instruction.order());
     match direction {
-        Direction::Up => ordered
+        Direction::Up => up(instructions)
             .into_iter()
             .filter(|instruction| wanted(instruction))
             .map(write)
             .collect(),
-        Direction::Down => ordered
-            .into_iter()
-            .rev()
-            .filter_map(|instruction| instruction.inverse())
-            .filter(wanted)
-            .map(|instruction| write(&instruction))
+        Direction::Down => down(instructions)
+            .iter()
+            .filter(|instruction| wanted(instruction))
+            .map(write)
             .collect(),
     }
 }

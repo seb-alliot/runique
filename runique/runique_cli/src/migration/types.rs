@@ -7,70 +7,17 @@ pub use runique_dsl::ast::FkAction;
 /// migration can hold.
 pub use runique_dsl::ColumnType;
 
-/// A table schema as reconstructed by the AST parsers (from a `model!{}` DSL
-/// source or a generated SeaORM snapshot). Feeds the diff engine that decides
-/// what a migration needs to change.
-#[derive(Debug, Clone, Default)]
-pub struct ParsedSchema {
-    pub table_name: String,
-    pub primary_key: Option<ParsedColumn>,
-    pub columns: Vec<ParsedColumn>,
-    pub foreign_keys: Vec<ParsedFk>,
-    pub indexes: Vec<ParsedIndex>,
-}
-
-/// A single parsed column, as extracted from either the `model!{}` DSL or a
-/// generated SeaORM snapshot. Compared field-by-field between two schema
-/// versions to build a [`Changes`] set.
-#[derive(Debug, Clone, PartialEq, Default)]
-pub struct ParsedColumn {
-    pub name: String,
-    pub col_type: ColumnType,
-    pub nullable: bool,
-    pub unique: bool,
-    pub ignored: bool,
-    /// Column with DEFAULT CURRENT_TIMESTAMP: declared `auto_now`/`auto_now_update`,
-    /// or read back from a snapshot.
-    pub has_default_now: bool,
-    /// Literal default value (`[default: 0]`, `[default: true]`, `[default: "x"]`) rendered as
-    /// the Rust expression placed inside `.default(...)`. `None` when no literal default.
-    /// Distinct from `has_default_now` (timestamp default), which remains its own flag.
-    pub default_value: Option<String>,
-    /// Enum name for string enum columns (used in the snapshot).
-    pub enum_name: Option<String>,
-    /// Current DB values for string enum columns (e.g., ["Fix", "Feature", "Added"]).
-    pub enum_string_values: Vec<String>,
-    /// Explicit rename directive (`[renamed_from: "old_name"]`). Transient: it lives in the
-    /// source model only and is NEVER written to snapshots (the snapshot holds the new name).
-    /// Consumed by the diff to emit `RENAME COLUMN` instead of DROP + ADD (no data loss).
-    pub renamed_from: Option<String>,
-    /// Declared column length: `VARCHAR(n)` for text, `BINARY(n)`/`VARBINARY(n)`
-    /// for bytes. `None` leaves the engine's default length.
-    pub max_length: Option<u32>,
-    /// A decimal's `(max_digits, decimal_places)`: `DECIMAL(p, s)`.
-    pub decimal_len: Option<(u32, u32)>,
-}
-
-/// An enum the database knows by its values, declared once in a model or an
-/// `extend!{}` block and used by one or several columns. An enum stored as
-/// an integer is not one of them: the database only sees a number.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub struct ParsedEnum {
-    /// The name the database gives it: the declared one in lowercase, which
-    /// is the name of its type under PostgreSQL.
-    pub name: String,
-    /// The values as they are stored, in the order they are declared in.
-    pub values: Vec<String>,
-    /// Where it is used. Read from the models: a snapshot doesn't hold them.
-    pub places: Vec<EnumPlace>,
-}
-
-/// A column an enum is used by.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EnumPlace {
-    pub table: String,
-    pub column: String,
-}
+/// The common form of each type a migration acts on: what a model declares
+/// and what a snapshot holds are both read into it. Each lives at the root
+/// of its type's folder in `data`.
+pub use crate::migration::data::{
+    column::ParsedColumn,
+    enum_column::EnumPlace,
+    enum_type::ParsedEnum,
+    index::ParsedIndex,
+    key::{ParsedFk, RenamedKey},
+    table::ParsedSchema,
+};
 
 /// What a run does to an enum as a whole: it creates it, gives it another
 /// name, or leaves it in place and changes its values.
@@ -166,40 +113,6 @@ impl EnumChanges {
             && self.added_values.is_empty()
             && self.dropped_values.is_empty()
     }
-}
-
-/// A parsed foreign key constraint.
-#[derive(Debug, Clone, PartialEq)]
-pub struct ParsedFk {
-    pub from_column: String,
-    pub to_table: String,
-    pub to_column: String,
-    pub on_delete: FkAction,
-    pub on_update: FkAction,
-}
-
-/// A parsed table index.
-#[derive(Debug, Clone, PartialEq)]
-pub struct ParsedIndex {
-    pub name: String,
-    pub columns: Vec<String>,
-    pub unique: bool,
-}
-
-/// A foreign key that says what it said and changes its name, because the
-/// table it belongs to or the table it points to was renamed: constraint
-/// names hold both table names.
-#[derive(Debug, Clone, PartialEq)]
-pub struct RenamedKey {
-    /// The key's table and target when the key got its current name.
-    pub old_table: String,
-    pub old_target: String,
-    /// The key as the model declares it now.
-    pub key: ParsedFk,
-    /// The target's name at the moment this migration runs: still its old one
-    /// when the target is renamed later in the same run. The key follows the
-    /// table once it is renamed.
-    pub target_at_run: String,
 }
 
 /// What a table rename (`renamed_from` after `table:`, or on a list field)

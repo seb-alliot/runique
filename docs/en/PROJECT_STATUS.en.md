@@ -69,7 +69,11 @@ The `runique` command decided the primary key type and the engine from its own f
 | ✓ | Removed `extend!{}` block: its columns are removed from the database (with `--force`), the framework's table stays |
 | ✓ | Changed primary key (name or type): refused with the list of tables, until it is really migrated; the `Pk` alias follows the project's feature, read from its `Cargo.toml` |
 | ✓ | In an ALTER migration, a column drop comes last: it is the one instruction that destroys data, and `down` starts by putting the column back |
-| ✓ | Generator laid out by case: an action (create, delete, modify, rename) on an object (table, column, key, index, enum type, enum value), one function per case; the generated text doesn't change |
+| ✓ | Code laid out by object: for each object of a migration (table, column, key, index, primary key, enum type, enum value), an action (create, rename, modify, delete) and, for each one, what the comparison finds, its refusal, the text written and the run on the database; the generated text doesn't change |
+| ✓ | One entry point for `makemigrations` and `migration up`, `down`, `status`: the project is read, checked and connected to once, the same way for all |
+| ✓ | State of each migration read once (present in `lib.rs`, recorded in the database, marked "waiting"), instead of three separate readings |
+| ✓ | `up` and `down` branches of a migration separated: `down` is `up` backwards, each instruction replaced by its inverse |
+| ☐ | Steps of the command laid out in three sets (reading the project and connecting, comparing, writing the files); refusals returned as values and displayed in one place. Done: reading the project and connecting, then reading the models and the snapshots, where a refused run no longer writes anything on its way. Left: comparing, writing the files, the refusals |
 | ✓ | Enums: a value renamed in an enum several columns use is written once, in the migration of the enum, with its places |
 
 ### migration up and down

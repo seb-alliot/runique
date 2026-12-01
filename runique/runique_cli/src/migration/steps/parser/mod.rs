@@ -1,11 +1,10 @@
 //! Reading source code into `ParsedSchema`: the `model!{}` DSL, `extend!{}`
-//! blocks, and existing SeaORM migration files.
-pub mod enums;
-pub mod extend;
+//! blocks, and existing SeaORM migration files. The code is laid out by step
+//! in `data_folder::read`; here are the names it had before, which the rest
+//! of the crate and the tests of `runique` call it by.
 pub mod files;
-pub mod model;
-pub mod seaorm;
-pub mod syn_extract;
+
+pub use crate::migration::data_folder::read::{enums, extend, model, seaorm, syn_extract};
 
 pub use enums::*;
 pub use extend::*;

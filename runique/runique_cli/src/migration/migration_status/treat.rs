@@ -1,4 +1,4 @@
-use super::{MigrationFile, MigrationStatus, collect::CollectMigrationStatus};
+use super::{MigrationFile, MigrationStatus, collect_data::CollectMigrationStatus};
 
 /// Each migration with its status.
 pub(super) struct TreatMigrationStatus {

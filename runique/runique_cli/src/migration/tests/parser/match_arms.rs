@@ -1,6 +1,6 @@
 //! One test per arm of the `match` of the parser: each function is given the
 //! input that leads to the arm, and the result of the arm is checked.
-use crate::migration::{steps::parser::syn_extract::*, tests::*};
+use crate::migration::{tests::*};
 
 fn expr(source: &str) -> syn::Expr {
     syn::parse_str(source).unwrap_or_else(|e| panic!("`{source}`: {e}"))

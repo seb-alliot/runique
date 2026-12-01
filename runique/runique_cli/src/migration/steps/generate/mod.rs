@@ -12,6 +12,7 @@ pub(crate) mod lib_file;
 pub(crate) mod plan;
 
 pub use crate::migration::data::column::col_type_method;
+pub use crate::migration::data_folder::read::started_from;
 pub use enum_file::generate_enum_file;
 pub use enum_snapshot::generate_enum_snapshot_file;
 pub use lib_file::{ensure_admin_migration_positioned, update_migration_lib};
@@ -148,15 +149,6 @@ pub const WAIT_MIGRATION: &str = "// runique: waiting migrate up";
 /// migration it starts from for its table, or `none` for the first one. Two
 /// migrations of a table starting from the same one were written in parallel.
 pub const FROM_MIGRATION: &str = "// runique: from ";
-
-/// What a generated migration says it starts from; `None` when it doesn't say
-/// (written by hand, or before that line existed).
-pub fn started_from(content: &str) -> Option<&str> {
-    content
-        .lines()
-        .find_map(|line| line.trim().strip_prefix(FROM_MIGRATION))
-        .map(str::trim)
-}
 
 /// Start of the line a migration that renames a table carries: the name the
 /// table had. `migration up` reads it to take the snapshot of that name away.

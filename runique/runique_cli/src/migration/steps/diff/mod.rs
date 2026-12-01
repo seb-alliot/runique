@@ -1,54 +1,40 @@
 //! Diff calculation between two [`ParsedSchema`]: what changed between the
-//! snapshot of a table and its model. One function per case, laid out as
-//! in `generate`: the action (`create`, `delete`, `modify`, `rename`), then
-//! the object. What a function here finds, the function at the same place in
-//! `generate` writes.
-mod create;
-mod delete;
+//! snapshot of a table and its model. What each case finds is in `data`, by
+//! type then by action (`find`); the functions here put them together.
 mod extensions;
 mod models;
-mod modify;
-mod rename;
 
-pub use create::creation_of;
-pub use delete::dropped_tables;
+pub use crate::migration::data::table::{
+    create::find as creation_of, delete::find as dropped_tables, rename::effective_renames,
+};
 pub use extensions::plan_extend_changes;
 pub use models::compute_main_changes;
-pub use rename::effective_renames;
 
 use crate::migration::{
-    helpers::schemas::db_columns,
-    types::{
-        Changes, EnumChange, EnumChanges, ParsedColumn, ParsedEnum, ParsedFk, ParsedSchema,
-        TableChange,
-    },
+    data::{column, enum_type, enum_value, index, key},
+    types::{Changes, EnumChange, EnumChanges, ParsedEnum, ParsedSchema, TableChange},
 };
-use indexmap::IndexMap;
-
-/// The columns of a table that exist in the database, by name and in the
-/// order the table has them: what is written for them follows that order.
-pub(crate) type Columns<'a> = IndexMap<&'a str, &'a ParsedColumn>;
 
 /// Calculates differences between two table schemas. The values of an enum
 /// are not compared here: an enum is an object of its own ([`diff_enum`]),
 /// whatever the number of columns that use it.
 pub fn diff_schemas(previous: &ParsedSchema, current: &ParsedSchema) -> Changes {
-    let prev_cols = by_name(previous);
-    let curr_cols = by_name(current);
+    let prev_cols = column::by_name(previous);
+    let curr_cols = column::by_name(current);
 
     // A rename is found first: what it names is neither added nor dropped.
-    let renamed_columns = rename::column(&prev_cols, &curr_cols);
+    let renamed_columns = column::rename::find(&prev_cols, &curr_cols);
 
     Changes {
         table_name: current.table_name.clone(),
-        added_columns: create::column(&prev_cols, &curr_cols, &renamed_columns),
-        dropped_columns: delete::column(previous, &curr_cols, &renamed_columns),
-        modified_columns: modify::column(&prev_cols, &curr_cols, &renamed_columns),
+        added_columns: column::create::find(&prev_cols, &curr_cols, &renamed_columns),
+        dropped_columns: column::delete::find(previous, &curr_cols, &renamed_columns),
+        modified_columns: column::update::find(&prev_cols, &curr_cols, &renamed_columns),
         renames: Default::default(),
-        added_fks: create::key(previous, current),
-        dropped_fks: delete::key(previous, current),
-        added_indexes: create::index(previous, current),
-        dropped_indexes: delete::index(previous, current),
+        added_fks: key::create::find(previous, current),
+        dropped_fks: key::delete::find(previous, current),
+        added_indexes: index::create::find(previous, current),
+        dropped_indexes: index::delete::find(previous, current),
         table: TableChange::Altered,
         renamed_columns,
     }
@@ -71,10 +57,10 @@ pub fn diff_enum(previous: Option<&ParsedEnum>, current: &ParsedEnum) -> EnumCha
         };
     };
     // A rename is found first: what it names is neither added nor dropped.
-    let renamed = rename::enum_values(&previous.values, &current.values);
+    let renamed = enum_value::rename::find(&previous.values, &current.values);
     EnumChanges {
-        added_values: create::enum_values(&previous.values, &current.values, &renamed),
-        dropped_values: delete::enum_values(&previous.values, &current.values, &renamed),
+        added_values: enum_value::create::find(&previous.values, &current.values, &renamed),
+        dropped_values: enum_value::delete::find(&previous.values, &current.values, &renamed),
         renamed_values: renamed,
         ..shared
     }
@@ -91,7 +77,7 @@ pub fn diff_enum(previous: Option<&ParsedEnum>, current: &ParsedEnum) -> EnumCha
 /// then its values are compared with the former ones, as a second entry.
 /// Otherwise it is new, and created.
 pub fn diff_enums(previous: &[ParsedEnum], current: &[ParsedEnum]) -> Vec<EnumChanges> {
-    let renamed = rename::enum_types(previous, current);
+    let renamed = enum_type::rename::find(previous, current);
     let mut all = Vec::new();
     for declared in current {
         let former = renamed
@@ -116,20 +102,4 @@ pub fn diff_enums(previous: &[ParsedEnum], current: &[ParsedEnum]) -> Vec<EnumCh
         }
     }
     all
-}
-
-fn by_name(schema: &ParsedSchema) -> Columns<'_> {
-    db_columns(schema)
-        .into_iter()
-        .map(|c| (c.name.as_str(), c))
-        .collect()
-}
-
-/// What makes a key the same key: its column, its target and its actions. A
-/// key whose action changes is another key, dropped and added again.
-fn key_identity(fk: &ParsedFk) -> String {
-    format!(
-        "{}->{}:{}:{:?}:{:?}",
-        fk.from_column, fk.to_table, fk.to_column, fk.on_delete, fk.on_update
-    )
 }

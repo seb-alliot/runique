@@ -1,7 +1,6 @@
 //! Every model against its snapshot.
-use crate::migration::{steps::parser::files::snapshot::previous_snapshot, *};
+use crate::migration::{data, steps::parser::files::snapshot::previous_snapshot, *};
 use anyhow::Result;
-use runique_i18n::tf;
 use std::path::Path;
 
 /// Computes the diff for every scanned model (no writing). A table of
@@ -27,7 +26,7 @@ pub fn compute_main_changes(
         let changes = if Path::new(&snap_path).exists() {
             let mut previous = previous_snapshot(&snap_path, schema)?;
 
-            changed_keys.extend(primary_key_change(&previous, schema));
+            changed_keys.extend(data::primary_key::find(&previous, schema));
 
             let followed = follow_renames(&mut previous, schema, renames);
             Changes {
@@ -41,14 +40,6 @@ pub fn compute_main_changes(
             all_changes.push(changes);
         }
     }
-    if !changed_keys.is_empty() {
-        anyhow::bail!(
-            "{}",
-            tf(
-                runique_i18n::keys::cli::makemigrations::error::PRIMARY_KEY_CHANGED,
-                &[changed_keys.join("\n")]
-            )
-        );
-    }
+    data::primary_key::check(&changed_keys)?;
     Ok(all_changes)
 }

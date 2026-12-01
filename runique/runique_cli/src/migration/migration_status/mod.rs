@@ -4,14 +4,14 @@
 //! the waiting mark or not. They are read here and nowhere else: a command
 //! only sees the status, and does its `match` on it.
 mod apply;
-mod collect;
+mod collect_data;
 mod treat;
 mod validate;
 
 use anyhow::Result;
 use sea_orm::DatabaseConnection;
 
-use collect::CollectMigrationStatus;
+use collect_data::CollectMigrationStatus;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum MigrationStatus {
