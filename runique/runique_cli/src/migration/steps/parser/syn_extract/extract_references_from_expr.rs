@@ -6,7 +6,11 @@ use super::*;
 pub fn extract_references_from_expr(expr: &Expr) -> Option<(String, String)> {
     if let Expr::MethodCall(mc) = expr {
         if mc.method == "references" {
-            let strings = extract_all_str_args(&mc.args[0]);
+            let strings = mc
+                .args
+                .first()
+                .map(extract_all_str_args)
+                .unwrap_or_default();
             return match strings.len() {
                 0 => None,
                 1 => Some((strings[0].clone(), "id".to_string())),

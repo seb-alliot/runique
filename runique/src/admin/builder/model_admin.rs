@@ -214,7 +214,7 @@ where
             for name in RANK_FLAGS.iter().chain(["is_active"].iter()) {
                 if self.list.actions.iter().any(|a| a.col.as_str() == *name) {
                     errors.push(crate::translation::tf(
-                        runique_i18n::keys::build::error::ADMIN_ACTION_OWN_RULES,
+                        runique_i18n::keys::framework::build::error::ADMIN_ACTION_OWN_RULES,
                         &[name],
                     ));
                 }
@@ -222,7 +222,7 @@ where
             for flag in RANK_FLAGS {
                 if self.form.has_field(flag) {
                     errors.push(crate::translation::tf(
-                        runique_i18n::keys::build::error::ADMIN_RANK_FLAG_IN_FIELDS,
+                        runique_i18n::keys::framework::build::error::ADMIN_RANK_FLAG_IN_FIELDS,
                         &[flag],
                     ));
                 }
@@ -237,7 +237,7 @@ where
                 .chain(self.form.lists_using(name))
             {
                 errors.push(crate::translation::tf(
-                    runique_i18n::keys::build::error::ADMIN_SECRET_COLUMN_IN_LIST,
+                    runique_i18n::keys::framework::build::error::ADMIN_SECRET_COLUMN_IN_LIST,
                     &[list.to_string(), name.to_string()],
                 ));
             }
@@ -249,13 +249,13 @@ where
             let name = action.col.as_str();
             if !self.form.is_empty() && !self.form.writable_on_edit(name) {
                 errors.push(crate::translation::tf(
-                    runique_i18n::keys::build::error::ADMIN_ACTION_NOT_WRITTEN_ON_EDIT,
+                    runique_i18n::keys::framework::build::error::ADMIN_ACTION_NOT_WRITTEN_ON_EDIT,
                     &[action.label.to_string(), name.to_string()],
                 ));
             }
             if E::OWNER.is_some_and(|owner| owner.as_str() == name) {
                 errors.push(crate::translation::tf(
-                    runique_i18n::keys::build::error::ADMIN_ACTION_ON_OWNER,
+                    runique_i18n::keys::framework::build::error::ADMIN_ACTION_ON_OWNER,
                     &[action.label.to_string(), name.to_string()],
                 ));
             }
@@ -270,16 +270,16 @@ where
             let name = col.as_str();
             match model_form.fields.get(name) {
                 None if self.custom_form => errors.push(crate::translation::tf(
-                    runique_i18n::keys::build::error::ADMIN_FIELD_NOT_IN_CUSTOM_FORM,
+                    runique_i18n::keys::framework::build::error::ADMIN_FIELD_NOT_IN_CUSTOM_FORM,
                     &[name],
                 )),
                 None => errors.push(crate::translation::tf(
-                    runique_i18n::keys::build::error::ADMIN_FIELD_NOT_IN_MODEL_FORM,
+                    runique_i18n::keys::framework::build::error::ADMIN_FIELD_NOT_IN_MODEL_FORM,
                     &[name],
                 )),
                 Some(field) if !field.accepts_column(col.def().get_column_type()) => {
                     errors.push(crate::translation::tf(
-                        runique_i18n::keys::build::error::ADMIN_FIELD_CANNOT_HOLD_TYPE,
+                        runique_i18n::keys::framework::build::error::ADMIN_FIELD_CANNOT_HOLD_TYPE,
                         &[name],
                     ));
                 }
@@ -298,7 +298,7 @@ where
                 let Some(col) = E::Column::iter().find(|c| c.as_str() == name) else {
                     if !E::LISTS.contains(&name) {
                         errors.push(crate::translation::tf(
-                            runique_i18n::keys::build::error::ADMIN_WITH_FORM_UNKNOWN,
+                            runique_i18n::keys::framework::build::error::ADMIN_WITH_FORM_UNKNOWN,
                             &[name],
                         ));
                     }
@@ -306,17 +306,17 @@ where
                 };
                 if E::SECRET.iter().any(|s| s.as_str() == name) {
                     errors.push(crate::translation::tf(
-                        runique_i18n::keys::build::error::ADMIN_WITH_FORM_SECRET,
+                        runique_i18n::keys::framework::build::error::ADMIN_WITH_FORM_SECRET,
                         &[name],
                     ));
                 } else if E::IS_ACCOUNT_TABLE && RANK_FLAGS.contains(&name) {
                     errors.push(crate::translation::tf(
-                        runique_i18n::keys::build::error::ADMIN_WITH_FORM_RANK_FLAG,
+                        runique_i18n::keys::framework::build::error::ADMIN_WITH_FORM_RANK_FLAG,
                         &[name],
                     ));
                 } else if !field.accepts_column(col.def().get_column_type()) {
                     errors.push(crate::translation::tf(
-                        runique_i18n::keys::build::error::ADMIN_WITH_FORM_CANNOT_HOLD_TYPE,
+                        runique_i18n::keys::framework::build::error::ADMIN_WITH_FORM_CANNOT_HOLD_TYPE,
                         &[name],
                     ));
                 }
@@ -343,7 +343,7 @@ where
                 let secret = E::SECRET.iter().any(|s| s.as_str() == name);
                 if !secret && !filled_elsewhere(&col) && !model_form.fields.contains_key(name) {
                     errors.push(crate::translation::tf(
-                        runique_i18n::keys::build::error::ADMIN_WITH_FORM_MISSING_REQUIRED,
+                        runique_i18n::keys::framework::build::error::ADMIN_WITH_FORM_MISSING_REQUIRED,
                         &[name],
                     ));
                 }
@@ -358,18 +358,18 @@ where
                 }
                 if E::SECRET.iter().any(|s| s.as_str() == name) {
                     errors.push(crate::translation::tf(
-                        runique_i18n::keys::build::error::ADMIN_SECRET_REQUIRED,
+                        runique_i18n::keys::framework::build::error::ADMIN_SECRET_REQUIRED,
                         &[name],
                     ));
                 } else if self.form.has_field(name) {
                     // Listed, but `readonly` takes it out of the create form too.
                     errors.push(crate::translation::tf(
-                        runique_i18n::keys::build::error::ADMIN_REQUIRED_READONLY,
+                        runique_i18n::keys::framework::build::error::ADMIN_REQUIRED_READONLY,
                         &[name],
                     ));
                 } else {
                     errors.push(crate::translation::tf(
-                        runique_i18n::keys::build::error::ADMIN_REQUIRED_MISSING,
+                        runique_i18n::keys::framework::build::error::ADMIN_REQUIRED_MISSING,
                         &[name],
                     ))
                 };
@@ -380,7 +380,7 @@ where
             Ok(())
         } else {
             Err(crate::translation::tf(
-                runique_i18n::keys::build::error::ADMIN_MODEL_INVALID,
+                runique_i18n::keys::framework::build::error::ADMIN_MODEL_INVALID,
                 &[E::KEY.to_string(), errors.join("\n")],
             ))
         }

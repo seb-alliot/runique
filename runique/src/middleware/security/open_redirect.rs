@@ -41,12 +41,12 @@ pub async fn open_redirect_middleware(
     };
 
     if let Some(level) = crate::log::log_level!(middleware.open_redirect) {
-        crate::runique_log!(level, location = %unsafe_target, "{}", crate::translation::t(runique_i18n::keys::middleware::log::OPEN_REDIRECT_BLOCKED));
+        crate::runique_log!(level, location = %unsafe_target, "{}", crate::translation::t(runique_i18n::keys::framework::middleware::log::OPEN_REDIRECT_BLOCKED));
     }
 
     (
         StatusCode::BAD_REQUEST,
-        crate::translation::t(runique_i18n::keys::middleware::error::FORBIDDEN_REDIRECT),
+        crate::translation::t(runique_i18n::keys::framework::middleware::error::FORBIDDEN_REDIRECT),
     )
         .into_response()
 }

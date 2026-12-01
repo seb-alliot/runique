@@ -603,7 +603,7 @@ impl ColumnDef {
                     field = %name,
                     col_type = ?other,
                     "{}",
-                    t(runique_i18n::keys::forms::log::UNSUPPORTED_COLUMN)
+                    t(runique_i18n::keys::framework::forms::log::UNSUPPORTED_COLUMN)
                 );
                 TextField::text(name).into()
             }

@@ -198,7 +198,7 @@ fn build_error_context(
                 method = %request_snapshot.method,
                 path = %request_snapshot.path,
                 error_type = ?ctx.error_type,
-                "{}", crate::translation::t(runique_i18n::keys::debug::log::ERROR_FULL_CONTEXT));
+                "{}", crate::translation::t(runique_i18n::keys::framework::debug::log::ERROR_FULL_CONTEXT));
         }
 
         let mut ctx = (*ctx).clone();
@@ -225,7 +225,7 @@ fn build_error_context(
     } else {
         ErrorContext::generic(
             response.status(),
-            &t(runique_i18n::keys::app::error::INTERNAL_OCCURRED),
+            &t(runique_i18n::keys::framework::app::error::INTERNAL_OCCURRED),
         )
         .with_request_snapshot(request_snapshot)
     }
@@ -244,7 +244,7 @@ fn log_runique_error(err: &RuniqueError, request_snapshot: &RequestSnapshot) {
                 method = %request_snapshot.method,
                 path = %request_snapshot.path,
                 error = %err,
-                "{}", crate::translation::t(runique_i18n::keys::debug::log::CRITICAL_ERROR_OCCURRED));
+                "{}", crate::translation::t(runique_i18n::keys::framework::debug::log::CRITICAL_ERROR_OCCURRED));
         }
         RuniqueError::Validation(_) | RuniqueError::Forbidden | RuniqueError::NotFound => {
             if let Some(level) = errors_http_level() {
@@ -253,7 +253,7 @@ fn log_runique_error(err: &RuniqueError, request_snapshot: &RequestSnapshot) {
                     method = %request_snapshot.method,
                     path = %request_snapshot.path,
                     error = %err,
-                    "{}", crate::translation::t(runique_i18n::keys::debug::log::HANDLED_ERROR));
+                    "{}", crate::translation::t(runique_i18n::keys::framework::debug::log::HANDLED_ERROR));
             }
         }
     }
@@ -303,7 +303,7 @@ fn status_icon(status: StatusCode) -> &'static str {
 /// The title and the default text of the page of a status; `None` for a
 /// status Runique has no message for.
 fn status_messages(code: u16) -> Option<(&'static str, &'static str)> {
-    use runique_i18n::keys::http::{error, label};
+    use runique_i18n::keys::framework::http::{error, label};
     Some(match code {
         400 => (label::CODE_400, error::CODE_400),
         404 => (label::CODE_404, error::CODE_404),
@@ -341,13 +341,16 @@ fn render_status_page(
     context.insert("error_title", &title);
     context.insert("error_text", &text);
     context.insert("error_icon", status_icon(status));
-    context.insert("back_home", &t(runique_i18n::keys::http::label::BACK_HOME));
+    context.insert(
+        "back_home",
+        &t(runique_i18n::keys::framework::http::label::BACK_HOME),
+    );
 
     let template = format!("{code}.html");
     let mut response = match tera.render(&template, &context) {
         Ok(html) => (status, Html(html)).into_response(),
         Err(e) => {
-            crate::runique_log!(errors_render_level(), error = %e, template = %template, "{}", crate::translation::t(runique_i18n::keys::debug::log::FAILED_RENDER_ERROR_TEMPLATE));
+            crate::runique_log!(errors_render_level(), error = %e, template = %template, "{}", crate::translation::t(runique_i18n::keys::framework::debug::log::FAILED_RENDER_ERROR_TEMPLATE));
             fallback_status_html(status, &text)
         }
     };
@@ -373,7 +376,7 @@ fn render_debug_error_from_context(
             error!(
                 "{}",
                 crate::translation::tf(
-                    runique_i18n::keys::debug::log::FAILED_SERIALIZE_ERROR_CONTEXT,
+                    runique_i18n::keys::framework::debug::log::FAILED_SERIALIZE_ERROR_CONTEXT,
                     &[&e]
                 )
             );
@@ -397,7 +400,7 @@ fn render_debug_error_from_context(
             error!(
                 "{}",
                 crate::translation::tf(
-                    runique_i18n::keys::debug::log::FAILED_RENDER_DEBUG_TEMPLATE,
+                    runique_i18n::keys::framework::debug::log::FAILED_RENDER_DEBUG_TEMPLATE,
                     &[&e]
                 )
             );
@@ -432,7 +435,7 @@ fn fallback_status_html(status: StatusCode, text: &str) -> Response {
         "<!DOCTYPE html><html lang=\"{lang}\"><head><meta charset=\"UTF-8\"><title>{code}</title></head><body><h1>{code}</h1><p>{text}</p><a href=\"/\">{back}</a></body></html>",
         lang = current_lang().code(),
         text = html_escape(text),
-        back = html_escape(&t(runique_i18n::keys::http::label::BACK_HOME)),
+        back = html_escape(&t(runique_i18n::keys::framework::http::label::BACK_HOME)),
     );
     (status, Html(html)).into_response()
 }
@@ -494,10 +497,10 @@ fn critical_error_html(error: &str) -> Response {
 </body>
 </html>"#,
         lang = lang,
-        title_tag = t(runique_i18n::keys::http::label::CRITICAL),
-        title = t(runique_i18n::keys::http::label::CRITICAL),
-        text = t(runique_i18n::keys::http::error::CRITICAL_TEXT),
-        contact = t(runique_i18n::keys::http::error::CRITICAL_CONTACT),
+        title_tag = t(runique_i18n::keys::framework::http::label::CRITICAL),
+        title = t(runique_i18n::keys::framework::http::label::CRITICAL),
+        text = t(runique_i18n::keys::framework::http::error::CRITICAL_TEXT),
+        contact = t(runique_i18n::keys::framework::http::error::CRITICAL_CONTACT),
         error = html_escape(error),
     );
     (StatusCode::INTERNAL_SERVER_ERROR, Html(html)).into_response()
@@ -584,8 +587,8 @@ mod status_messages_tests {
     fn each_status_has_its_title_and_its_text() {
         for code in [400u16, 404, 413, 429, 500, 503] {
             let (title, text) = status_messages(code).unwrap_or_else(|| panic!("{code}: none"));
-            assert_eq!(title, format!("http.label.{code}"));
-            assert_eq!(text, format!("http.error.{code}"));
+            assert_eq!(title, format!("framework.http.label.{code}"));
+            assert_eq!(text, format!("framework.http.error.{code}"));
             assert_ne!(t(title), title, "{code}: no title");
             assert_ne!(t(text), text, "{code}: no text");
         }

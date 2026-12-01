@@ -79,7 +79,7 @@ pub(crate) async fn cleanup_files(files: &[String]) {
         if let Err(e) = tokio::fs::remove_file(path).await
             && e.kind() != ErrorKind::NotFound
         {
-            tracing::warn!(path = %path, error = %e, "{}", crate::translation::t(runique_i18n::keys::forms::log::CLEANUP_FILES_REMOVE_FAILED));
+            tracing::warn!(path = %path, error = %e, "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::CLEANUP_FILES_REMOVE_FAILED));
         }
     }
 }
@@ -90,7 +90,7 @@ pub(crate) fn checked_upload_relative(raw: &str) -> Result<String, String> {
     }
     if raw.contains('\\') || raw.contains(':') {
         return Err(crate::translation::tf(
-            runique_i18n::keys::forms::error::UPLOAD_TO_INVALID,
+            runique_i18n::keys::framework::forms::error::UPLOAD_TO_INVALID,
             &[raw],
         ));
     }
@@ -100,7 +100,7 @@ pub(crate) fn checked_upload_relative(raw: &str) -> Result<String, String> {
         .any(|part| part.is_empty() || matches!(part, "." | ".."))
     {
         return Err(crate::translation::tf(
-            runique_i18n::keys::forms::error::UPLOAD_TO_INVALID,
+            runique_i18n::keys::framework::forms::error::UPLOAD_TO_INVALID,
             &[raw],
         ));
     }
@@ -112,7 +112,7 @@ pub(crate) fn checked_upload_relative(raw: &str) -> Result<String, String> {
             .any(|component| !matches!(component, Component::Normal(_)))
     {
         return Err(crate::translation::tf(
-            runique_i18n::keys::forms::error::UPLOAD_TO_INVALID,
+            runique_i18n::keys::framework::forms::error::UPLOAD_TO_INVALID,
             &[raw],
         ));
     }
@@ -123,7 +123,7 @@ pub(crate) fn checked_upload_relative(raw: &str) -> Result<String, String> {
 pub(crate) async fn ensure_safe_upload_dir(root: &Path, parent: &Path) -> Result<PathBuf, String> {
     let relative = parent.strip_prefix(root).map_err(|_| {
         crate::translation::tf(
-            runique_i18n::keys::forms::error::UPLOAD_ESCAPES_ROOT,
+            runique_i18n::keys::framework::forms::error::UPLOAD_ESCAPES_ROOT,
             &[parent.display()],
         )
     })?;
@@ -132,7 +132,7 @@ pub(crate) async fn ensure_safe_upload_dir(root: &Path, parent: &Path) -> Result
     for component in relative.components() {
         let Component::Normal(name) = component else {
             return Err(crate::translation::tf(
-                runique_i18n::keys::forms::error::UPLOAD_DESTINATION_INVALID,
+                runique_i18n::keys::framework::forms::error::UPLOAD_DESTINATION_INVALID,
                 &[parent.display()],
             ));
         };
@@ -141,33 +141,33 @@ pub(crate) async fn ensure_safe_upload_dir(root: &Path, parent: &Path) -> Result
             Ok(metadata) if metadata.is_dir() && !metadata.file_type().is_symlink() => {}
             Ok(_) => {
                 return Err(crate::translation::tf(
-                    runique_i18n::keys::forms::error::UPLOAD_NOT_A_DIRECTORY,
+                    runique_i18n::keys::framework::forms::error::UPLOAD_NOT_A_DIRECTORY,
                     &[current.display()],
                 ));
             }
             Err(error) if error.kind() == ErrorKind::NotFound => {
                 tokio::fs::create_dir(&current).await.map_err(|e| {
                     crate::translation::tf(
-                        runique_i18n::keys::forms::error::UPLOAD_DIR_FAILED,
+                        runique_i18n::keys::framework::forms::error::UPLOAD_DIR_FAILED,
                         &[current.display().to_string(), e.to_string()],
                     )
                 })?;
                 let metadata = tokio::fs::symlink_metadata(&current).await.map_err(|e| {
                     crate::translation::tf(
-                        runique_i18n::keys::forms::error::UPLOAD_DIR_FAILED,
+                        runique_i18n::keys::framework::forms::error::UPLOAD_DIR_FAILED,
                         &[current.display().to_string(), e.to_string()],
                     )
                 })?;
                 if !metadata.is_dir() || metadata.file_type().is_symlink() {
                     return Err(crate::translation::tf(
-                        runique_i18n::keys::forms::error::UPLOAD_NOT_REAL_DIRECTORY,
+                        runique_i18n::keys::framework::forms::error::UPLOAD_NOT_REAL_DIRECTORY,
                         &[current.display()],
                     ));
                 }
             }
             Err(error) => {
                 return Err(crate::translation::tf(
-                    runique_i18n::keys::forms::error::UPLOAD_DIR_FAILED,
+                    runique_i18n::keys::framework::forms::error::UPLOAD_DIR_FAILED,
                     &[current.display().to_string(), error.to_string()],
                 ));
             }
@@ -175,13 +175,13 @@ pub(crate) async fn ensure_safe_upload_dir(root: &Path, parent: &Path) -> Result
 
         let canonical = tokio::fs::canonicalize(&current).await.map_err(|e| {
             crate::translation::tf(
-                runique_i18n::keys::forms::error::UPLOAD_DIR_FAILED,
+                runique_i18n::keys::framework::forms::error::UPLOAD_DIR_FAILED,
                 &[current.display().to_string(), e.to_string()],
             )
         })?;
         if !canonical.starts_with(root) {
             return Err(crate::translation::tf(
-                runique_i18n::keys::forms::error::UPLOAD_ESCAPES_ROOT,
+                runique_i18n::keys::framework::forms::error::UPLOAD_ESCAPES_ROOT,
                 &[current.display()],
             ));
         }
@@ -587,7 +587,7 @@ impl FormField for FileField {
         let staged = parse_file_list(value).iter().all(|p| is_staged_upload(p));
         if !staged {
             // Not an upload from this request: the client sent a path as text.
-            tracing::warn!(field = %self.base.name, "{}", crate::translation::t(runique_i18n::keys::forms::log::FILE_FIELD_SUBMITTED_VALUE_NOT_STAGED));
+            tracing::warn!(field = %self.base.name, "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::FILE_FIELD_SUBMITTED_VALUE_NOT_STAGED));
             return;
         }
         self.set_value(value);
@@ -771,7 +771,7 @@ mod finalize_tests {
         };
         assert_eq!(
             error,
-            crate::translation::t(runique_i18n::keys::forms::error::UPLOAD_FAILED)
+            crate::translation::t(runique_i18n::keys::framework::forms::error::UPLOAD_FAILED)
         );
         assert!(!error.contains(media.to_str().unwrap()), "{error}");
 
@@ -1637,7 +1637,7 @@ mod guarantees {
         assert_eq!(
             err,
             crate::translation::tf(
-                runique_i18n::keys::forms::error::MAX_SIZE_ABOVE_MODEL,
+                runique_i18n::keys::framework::forms::error::MAX_SIZE_ABOVE_MODEL,
                 &["3.0", "2.0"]
             )
         );

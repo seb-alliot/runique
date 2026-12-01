@@ -30,7 +30,7 @@ pub fn effective_renames(
             anyhow::bail!(
                 "{}",
                 tf(
-                    runique_i18n::keys::makemigrations::error::RENAMED_TWICE,
+                    runique_i18n::keys::cli::makemigrations::error::RENAMED_TWICE,
                     &[old, other, new]
                 )
             );

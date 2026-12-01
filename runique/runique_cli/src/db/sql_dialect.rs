@@ -22,6 +22,13 @@ mod tests {
     use super::text_cast_type_of;
     use sea_orm::DbBackend;
 
+    #[test]
+    fn mysql_casts_to_char_and_the_others_to_text() {
+        assert_eq!(text_cast_type_of(DbBackend::MySql), "CHAR");
+        assert_eq!(text_cast_type_of(DbBackend::Postgres), "TEXT");
+        assert_eq!(text_cast_type_of(DbBackend::Sqlite), "TEXT");
+    }
+
     // The copy answers as `runique` does, for every engine.
     #[test]
     fn the_text_type_is_the_one_runique_gives() {

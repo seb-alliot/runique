@@ -373,7 +373,7 @@ fn test_override_exceeds_limit_err() {
     assert_eq!(
         msg,
         runique::translation::tf(
-            runique_i18n::keys::forms::error::MAX_SIZE_ABOVE_MODEL,
+            runique_i18n::keys::framework::forms::error::MAX_SIZE_ABOVE_MODEL,
             &["6.0", "5.0"]
         )
     );

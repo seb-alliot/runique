@@ -38,7 +38,9 @@ impl Filter<&str, TeraResult<Value>> for CsrfFieldFilter {
         let mut escaped = Vec::new();
         escape_html(token, &mut escaped).map_err(|e| {
             Error::chain(
-                crate::translation::t(runique_i18n::keys::csrf::error::ESCAPE_FIELD_FAILED),
+                crate::translation::t(
+                    runique_i18n::keys::framework::csrf::error::ESCAPE_FIELD_FAILED,
+                ),
                 e,
             )
         })?;

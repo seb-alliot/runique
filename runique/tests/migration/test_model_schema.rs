@@ -105,6 +105,7 @@ fn test_schema_hooks_ajout() {
 // ═══════════════════════════════════════════════════════════════
 
 #[test]
+#[serial_test::serial]
 fn test_schema_build_sans_pk_retourne_err() {
     let result = ModelSchema::new("User").build();
     assert!(result.is_err());

@@ -157,7 +157,7 @@ impl Serialize for Forms {
             Ok(h) => h,
             Err(e) => {
                 if let Some(level) = crate::log::log_level!(forms.render) {
-                    crate::runique_log!(level, error = %e, "{}", crate::translation::t(runique_i18n::keys::forms::log::FORM_RENDER_FAILED));
+                    crate::runique_log!(level, error = %e, "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::FORM_RENDER_FAILED));
                 }
                 format!("<p style='color:red'>Render error: {}</p>", html_escape(&e))
             }
@@ -175,7 +175,7 @@ impl Serialize for Forms {
                     let html = renderer.render_field(field.as_ref()).unwrap_or_else(|e| {
                         if let Some(level) = crate::log::log_level!(forms.render)
                         {
-                            crate::runique_log!(level, field = %name, error = %e, "{}", crate::translation::t(runique_i18n::keys::forms::log::FIELD_RENDER_FAILED));
+                            crate::runique_log!(level, field = %name, error = %e, "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::FIELD_RENDER_FAILED));
                         }
                         format!("<p style='color:red'>Render error: {}</p>", html_escape(&e))
                     });
@@ -231,7 +231,7 @@ impl Serialize for Forms {
                 let hp = HoneypotField::new(name);
                 renderer.render_field(&hp).trace_or_default(
                     crate::log::log_level!(forms.render),
-                    runique_i18n::keys::forms::log::HONEYPOT_RENDER,
+                    runique_i18n::keys::framework::forms::log::HONEYPOT_RENDER,
                 )
             }
             _ => String::new(),
@@ -409,7 +409,7 @@ impl Forms {
                 field = %generic_instance.name(),
                 kind = %generic_instance.field_type(),
                 required = generic_instance.required(),
-                "{}", crate::translation::t(runique_i18n::keys::forms::log::FIELD_REGISTERED));
+                "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::FIELD_REGISTERED));
         }
         self.fields.insert(
             generic_instance.name().to_string(),
@@ -454,17 +454,17 @@ impl Forms {
                 }
                 if let Some(level) = crate::log::log_level!(forms.set_value) {
                     if is_password {
-                        crate::runique_log!(level, field = %field.name(), "{}", crate::translation::t(runique_i18n::keys::forms::log::SET_VALUE_HIDDEN));
+                        crate::runique_log!(level, field = %field.name(), "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::SET_VALUE_HIDDEN));
                     } else if key == CSRF_TOKEN_KEY {
                         // A secret, not something typed: whether it was accepted
                         // is what matters, and `middleware.csrf` says it.
                         crate::runique_log!(
                             level,
                             field = %field.name(),
-                            "{}", crate::translation::t(runique_i18n::keys::csrf::log::SET_VALUE)
+                            "{}", crate::translation::t(runique_i18n::keys::framework::csrf::log::SET_VALUE)
                         );
                     } else {
-                        crate::runique_log!(level, field = %field.name(), value = %value, "{}", crate::translation::t(runique_i18n::keys::forms::log::SET_VALUE));
+                        crate::runique_log!(level, field = %field.name(), value = %value, "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::SET_VALUE));
                     }
                 }
                 field.set_submitted_value(value);
@@ -480,7 +480,7 @@ impl Forms {
                     && !data.contains_key(field.name())
                 {
                     if let Some(level) = crate::log::log_level!(forms.set_value) {
-                        crate::runique_log!(level, field = %field.name(), value = "false", "{}", crate::translation::t(runique_i18n::keys::forms::log::SET_VALUE_CHECKBOX_ABSENT_FALSE));
+                        crate::runique_log!(level, field = %field.name(), value = "false", "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::SET_VALUE_CHECKBOX_ABSENT_FALSE));
                     }
                     field.set_value("false");
                 }
@@ -594,14 +594,17 @@ impl Forms {
             match field.finalize().await {
                 Ok(()) => {
                     if let Some(level) = log_finalize {
-                        crate::runique_log!(level, field = %name, kind = %field.field_type(), "{}", crate::translation::t(runique_i18n::keys::forms::log::FINALIZE_OK));
+                        crate::runique_log!(level, field = %name, kind = %field.field_type(), "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::FINALIZE_OK));
                     }
                 }
                 Err(e) => {
                     if let Some(level) = log_finalize {
-                        crate::runique_log!(level, field = %name, kind = %field.field_type(), error = %e, "{}", crate::translation::t(runique_i18n::keys::forms::log::FINALIZE_ERROR));
+                        crate::runique_log!(level, field = %name, kind = %field.field_type(), error = %e, "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::FINALIZE_ERROR));
                     }
-                    return Err(tf(runique_i18n::keys::forms::error::FINALIZE, &[name, &e]));
+                    return Err(tf(
+                        runique_i18n::keys::framework::forms::error::FINALIZE,
+                        &[name, &e],
+                    ));
                 }
             }
         }
@@ -700,7 +703,9 @@ impl Forms {
     pub fn render(&self) -> Result<String, String> {
         self.renderer
             .as_ref()
-            .ok_or_else(|| t(runique_i18n::keys::forms::error::TERA_NOT_CONFIGURED).into_owned())?
+            .ok_or_else(|| {
+                t(runique_i18n::keys::framework::forms::error::TERA_NOT_CONFIGURED).into_owned()
+            })?
             .render(&self.fields, &self.errors)
     }
 }

@@ -60,7 +60,7 @@ impl AtomicBuilder {
         if matches!(source, SourceItems::Remove) && self.strategy == ActionAtomic::Create {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
-                runique_i18n::t(runique_i18n::keys::atomic::error::WRONG_STEP).into_owned(),
+                runique_i18n::t(runique_i18n::keys::crates::atomic::error::WRONG_STEP).into_owned(),
             ));
         }
         // The names the batch works under are its own: a file of the batch
@@ -72,7 +72,7 @@ impl AtomicBuilder {
                 return Err(io::Error::new(
                     io::ErrorKind::InvalidInput,
                     runique_i18n::tf(
-                        runique_i18n::keys::atomic::error::RESERVED_NAME,
+                        runique_i18n::keys::crates::atomic::error::RESERVED_NAME,
                         &[path.display()],
                     ),
                 ));
@@ -81,7 +81,7 @@ impl AtomicBuilder {
                 return Err(io::Error::new(
                     io::ErrorKind::InvalidInput,
                     runique_i18n::tf(
-                        runique_i18n::keys::atomic::error::NOT_A_FILE,
+                        runique_i18n::keys::crates::atomic::error::NOT_A_FILE,
                         &[path.display()],
                     ),
                 ));
@@ -91,7 +91,7 @@ impl AtomicBuilder {
             return Err(io::Error::new(
                 io::ErrorKind::AlreadyExists,
                 runique_i18n::tf(
-                    runique_i18n::keys::atomic::error::DUPLICATE,
+                    runique_i18n::keys::crates::atomic::error::DUPLICATE,
                     &[path.display()],
                 ),
             ));

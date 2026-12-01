@@ -1,0 +1,8 @@
+{
+  "info": {
+    "run_repaired": "An interrupted run was repaired in '{}'."
+  },
+  "error": {
+    "interrupted_run": "A run was interrupted in '{}' and files changed since. Nothing was touched. Put right the ones listed below, then run the command again:"
+  }
+}

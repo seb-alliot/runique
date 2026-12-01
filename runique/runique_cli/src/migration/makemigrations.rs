@@ -1,4 +1,4 @@
-//! The `makemigrations` command: the master (`migration::master`) checks the project
+//! The `makemigrations` command: the master (`crate::master`) checks the project
 //! and connects, then hands the run to the orchestrator (`orchestrator`), which goes through the steps (`steps`):
 //! reads the models and the snapshots, compares them, checks what changed,
 //! and writes the migration files in one batch.
@@ -24,7 +24,7 @@ use crate::migration::steps::{
 };
 
 mod orchestrator;
-use crate::migration::master::BuilderMaster;
+use crate::master::BuilderMaster;
 use orchestrator::BuilderOrchestrator;
 
 #[cfg(test)]

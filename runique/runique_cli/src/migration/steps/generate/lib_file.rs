@@ -428,4 +428,40 @@ impl MigratorTrait for Migrator {
         );
         assert_eq!(moved.matches("create_shop_table").count(), 2);
     }
+
+    // A `]` that doesn't close the list lowers the depth only; an inner `[`
+    // raises it. The span ends on the `]` that brings it back to zero.
+    #[test]
+    fn the_vec_span_ends_at_the_bracket_that_balances_the_first() {
+        let content = "x vec![[1, 2], [3]] tail ]";
+        let (start, end) = find_vec_span(content).unwrap();
+        assert_eq!(&content[start..end], "[[1, 2], [3]]");
+
+        let plain = "vec![a, b] [c]";
+        let (start, end) = find_vec_span(plain).unwrap();
+        assert_eq!(&plain[start..end], "[a, b]");
+    }
+
+    // A list never closed has no span, whatever follows.
+    #[test]
+    fn an_unclosed_vec_has_no_span() {
+        assert_eq!(find_vec_span("vec![[1], 2"), None);
+        assert_eq!(find_vec_span("vec!["), None);
+        assert_eq!(find_vec_span("no list here"), None);
+    }
+
+    #[test]
+    fn a_lib_with_a_vec_gives_its_entries_and_one_without_gives_none() {
+        let with = parse_lib_state(OLD_LIB);
+        assert_eq!(with.mods, ["m20250101_000000_create_old_table"]);
+        assert_eq!(
+            with.entries,
+            ["Box::new(m20250101_000000_create_old_table::Migration)"]
+        );
+        assert!(!with.uses_migrations_table);
+
+        let without = parse_lib_state("mod m1_create_a_table;\nmod m2_create_b_table;\n");
+        assert_eq!(without.mods, ["m1_create_a_table", "m2_create_b_table"]);
+        assert!(without.entries.is_empty());
+    }
 }

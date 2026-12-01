@@ -18,7 +18,7 @@ fn literal(text: &str) -> Result<&str, String> {
     let unsafe_char = |c: char| matches!(c, '"' | '\\' | '{' | '}' | '%' | '#') || c.is_control();
     if text.is_empty() || text.chars().any(unsafe_char) {
         return Err(crate::translation::tf(
-            runique_i18n::keys::build::error::ADMIN_OVERRIDE_UNSAFE_CHAR,
+            runique_i18n::keys::framework::build::error::ADMIN_OVERRIDE_UNSAFE_CHAR,
             &[text],
         ));
     }
@@ -30,7 +30,7 @@ fn literal(text: &str) -> Result<&str, String> {
 fn template(path: &str) -> Result<&str, String> {
     if !(path.ends_with(".html") || path.ends_with(".xml")) {
         return Err(crate::translation::tf(
-            runique_i18n::keys::build::error::ADMIN_OVERRIDE_EXTENSION,
+            runique_i18n::keys::framework::build::error::ADMIN_OVERRIDE_EXTENSION,
             &[path],
         ));
     }
@@ -83,7 +83,7 @@ pub(crate) fn dispatch(
     for (key, t) in models {
         if let Some(page) = t.pages.keys().find(|p| !p.per_model()) {
             return Err(crate::translation::tf(
-                runique_i18n::keys::build::error::ADMIN_OVERRIDE_GLOBAL_PAGE,
+                runique_i18n::keys::framework::build::error::ADMIN_OVERRIDE_GLOBAL_PAGE,
                 &[key.to_string(), format!("{page:?}")],
             ));
         }
@@ -135,10 +135,10 @@ pub(crate) fn missing_pages(
             && !loaded(path)
         {
             missing.push(crate::translation::tf(
-                runique_i18n::keys::build::error::ADMIN_TEMPLATE_MISSING,
+                runique_i18n::keys::framework::build::error::ADMIN_TEMPLATE_MISSING,
                 &[
                     crate::translation::tf(
-                        runique_i18n::keys::build::label::ADMIN_PAGE,
+                        runique_i18n::keys::framework::build::label::ADMIN_PAGE,
                         &[format!("{page:?}")],
                     ),
                     path.to_string(),
@@ -150,10 +150,12 @@ pub(crate) fn missing_pages(
         && !loaded(path)
     {
         missing.push(crate::translation::tf(
-            runique_i18n::keys::build::error::ADMIN_TEMPLATE_MISSING,
+            runique_i18n::keys::framework::build::error::ADMIN_TEMPLATE_MISSING,
             &[
-                crate::translation::t(runique_i18n::keys::build::label::ADMIN_LIST_FRAGMENT)
-                    .into_owned(),
+                crate::translation::t(
+                    runique_i18n::keys::framework::build::label::ADMIN_LIST_FRAGMENT,
+                )
+                .into_owned(),
                 path.to_string(),
             ],
         ));
@@ -162,10 +164,10 @@ pub(crate) fn missing_pages(
         for (page, path) in &t.pages {
             if !loaded(path.as_str()) {
                 missing.push(crate::translation::tf(
-                    runique_i18n::keys::build::error::ADMIN_TEMPLATE_MISSING,
+                    runique_i18n::keys::framework::build::error::ADMIN_TEMPLATE_MISSING,
                     &[
                         crate::translation::tf(
-                            runique_i18n::keys::build::label::ADMIN_MODEL_PAGE,
+                            runique_i18n::keys::framework::build::label::ADMIN_MODEL_PAGE,
                             &[key.to_string(), format!("{page:?}")],
                         ),
                         path.to_string(),
@@ -178,7 +180,7 @@ pub(crate) fn missing_pages(
         Ok(())
     } else {
         Err(crate::translation::tf(
-            runique_i18n::keys::build::error::ADMIN_OVERRIDE_MISSING,
+            runique_i18n::keys::framework::build::error::ADMIN_OVERRIDE_MISSING,
             &[missing.join(", ")],
         ))
     }
@@ -317,7 +319,7 @@ pub(crate) fn unknown_variables(
         for name in unknown {
             match closest(name, allowed) {
                 Some(hint) => problems.push(crate::translation::tf(
-                    runique_i18n::keys::build::error::ADMIN_TEMPLATE_UNKNOWN_VARIABLE_HINT,
+                    runique_i18n::keys::framework::build::error::ADMIN_TEMPLATE_UNKNOWN_VARIABLE_HINT,
                     &[
                         label.clone(),
                         path.to_string(),
@@ -340,7 +342,7 @@ pub(crate) fn unknown_variables(
         if let Some(path) = templates.page_template(page).and_then(|t| t.dev.as_deref()) {
             check(
                 crate::translation::tf(
-                    runique_i18n::keys::build::label::ADMIN_PAGE,
+                    runique_i18n::keys::framework::build::label::ADMIN_PAGE,
                     &[format!("{page:?}")],
                 ),
                 path,
@@ -350,7 +352,7 @@ pub(crate) fn unknown_variables(
     }
     if let Some(path) = templates.htmx.dev.as_deref() {
         check(
-            crate::translation::t(runique_i18n::keys::build::label::ADMIN_LIST_FRAGMENT)
+            crate::translation::t(runique_i18n::keys::framework::build::label::ADMIN_LIST_FRAGMENT)
                 .into_owned(),
             path,
             allowed_of(Page::List),
@@ -360,7 +362,7 @@ pub(crate) fn unknown_variables(
         for (page, path) in &t.pages {
             check(
                 crate::translation::tf(
-                    runique_i18n::keys::build::label::ADMIN_MODEL_PAGE,
+                    runique_i18n::keys::framework::build::label::ADMIN_MODEL_PAGE,
                     &[key.to_string(), format!("{page:?}")],
                 ),
                 path.as_str(),
@@ -400,7 +402,7 @@ pub(crate) fn unknown_variables(
         Ok(())
     } else {
         Err(crate::translation::tf(
-            runique_i18n::keys::build::error::ADMIN_OVERRIDE_UNKNOWN_VARIABLE,
+            runique_i18n::keys::framework::build::error::ADMIN_OVERRIDE_UNKNOWN_VARIABLE,
             &[problems.join("; ")],
         ))
     }
@@ -418,7 +420,7 @@ pub(crate) fn check_replaced_views(
             .any(|(k, t)| *k == key && t.pages.contains_key(&page))
         {
             return Err(crate::translation::tf(
-                runique_i18n::keys::build::error::ADMIN_VIEW_REPLACED_TWICE,
+                runique_i18n::keys::framework::build::error::ADMIN_VIEW_REPLACED_TWICE,
                 &[key.to_string(), format!("{page:?}")],
             ));
         }

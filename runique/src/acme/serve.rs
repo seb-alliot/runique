@@ -39,8 +39,10 @@ impl RuniqueApp {
             .acme_domain
             .as_deref()
             .ok_or_else(|| {
-                crate::translation::t(runique_i18n::keys::build::error::ACME_DOMAIN_MISSING)
-                    .into_owned()
+                crate::translation::t(
+                    runique_i18n::keys::framework::build::error::ACME_DOMAIN_MISSING,
+                )
+                .into_owned()
             })?
             .to_string();
         let email = self
@@ -50,8 +52,10 @@ impl RuniqueApp {
             .acme_email
             .as_deref()
             .ok_or_else(|| {
-                crate::translation::t(runique_i18n::keys::build::error::ACME_EMAIL_MISSING)
-                    .into_owned()
+                crate::translation::t(
+                    runique_i18n::keys::framework::build::error::ACME_EMAIL_MISSING,
+                )
+                .into_owned()
             })?
             .to_string();
         let ip = self.engine.config.server.ip_server.clone();
@@ -95,7 +99,7 @@ impl RuniqueApp {
             axum::serve(http_listener, http_app).await.trace_or(
                 crate::log::log_level!(middleware.https),
                 Level::WARN,
-                runique_i18n::keys::server::log::HTTPS_PORT80_STOPPED,
+                runique_i18n::keys::framework::server::log::HTTPS_PORT80_STOPPED,
             );
         });
 
@@ -113,7 +117,7 @@ impl RuniqueApp {
                 certs_dir,
                 "{}",
                 crate::translation::t(
-                    runique_i18n::keys::server::log::LOADING_EXISTING_TLS_CERTIFICATE
+                    runique_i18n::keys::framework::server::log::LOADING_EXISTING_TLS_CERTIFICATE
                 )
             );
             (
@@ -129,7 +133,7 @@ impl RuniqueApp {
                     if cert_path.exists() && key_path.exists() {
                         tracing::warn!(
                             error = %e,
-                            "{}", crate::translation::t(runique_i18n::keys::server::log::ACME_RENEWAL_FAILED_USING_EXISTING_CERTIFICATE));
+                            "{}", crate::translation::t(runique_i18n::keys::framework::server::log::ACME_RENEWAL_FAILED_USING_EXISTING_CERTIFICATE));
                         (
                             tokio::fs::read(cert_path).await?,
                             tokio::fs::read(key_path).await?,
@@ -167,11 +171,11 @@ impl RuniqueApp {
                         .map_err(|e| e.to_string());
                     match obtained {
                         Ok((cert, key)) => match tls.reload_from_pem(cert, key).await {
-                            Ok(()) => tracing::info!("{}", crate::translation::t(runique_i18n::keys::server::log::TLS_CERTIFICATE_RENEWED_RELOADED)),
-                            Err(e) => tracing::warn!(error = %e, "{}", crate::translation::t(runique_i18n::keys::server::log::RENEWED_CERTIFICATE_NOT_LOADED_KEEPING_CURRENT)),
+                            Ok(()) => tracing::info!("{}", crate::translation::t(runique_i18n::keys::framework::server::log::TLS_CERTIFICATE_RENEWED_RELOADED)),
+                            Err(e) => tracing::warn!(error = %e, "{}", crate::translation::t(runique_i18n::keys::framework::server::log::RENEWED_CERTIFICATE_NOT_LOADED_KEEPING_CURRENT)),
                         },
                         Err(e) => {
-                            tracing::warn!(error = %e, "{}", crate::translation::t(runique_i18n::keys::server::log::ACME_RENEWAL_FAILED_KEEPING_CURRENT_CERTIFICATE));
+                            tracing::warn!(error = %e, "{}", crate::translation::t(runique_i18n::keys::framework::server::log::ACME_RENEWAL_FAILED_KEEPING_CURRENT_CERTIFICATE));
                         }
                     }
                 })
@@ -179,11 +183,14 @@ impl RuniqueApp {
             }
         });
 
-        println!("   {}", t(runique_i18n::keys::server::info::OPERATIONAL));
+        println!(
+            "   {}",
+            t(runique_i18n::keys::framework::server::info::OPERATIONAL)
+        );
         println!(
             "      └──>  {}",
             tf(
-                runique_i18n::keys::server::info::LAUNCHED,
+                runique_i18n::keys::framework::server::info::LAUNCHED,
                 &[format!("https://{domain}")]
             )
         );
@@ -196,12 +203,12 @@ impl RuniqueApp {
             #[cfg(feature = "test-utils")]
             eprintln!(
                 "          └──>  {}",
-                t(runique_i18n::keys::server::info::TEST_UTILS_FEATURE_ENABLED)
+                t(runique_i18n::keys::framework::server::info::TEST_UTILS_FEATURE_ENABLED)
             );
         }
         println!(
             "              └──> {}",
-            crate::translation::t(runique_i18n::keys::server::hint::STOP)
+            crate::translation::t(runique_i18n::keys::framework::server::hint::STOP)
         );
 
         // ConnectInfo must be propagated so `trusted_proxies` sees the real peer IP.

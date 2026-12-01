@@ -53,3 +53,28 @@ fn updated_at_is_left_to_the_entity() {
         assert!(!sql.contains(raw), "{raw}:\n{sql}");
     }
 }
+
+// Its entity field is a `DateTime<Utc>`: an automatic date does not turn a
+// `timestamp_tz` into a plain date-time column.
+#[test]
+fn an_automatic_date_keeps_the_time_zone_of_a_timestamp_tz() {
+    let schema = parse_model(
+        r#"model! { E, table: "e", pk: id => i32, {
+            made: timestamp [auto_now],
+            seen: timestamp [auto_now_update],
+            made_tz: timestamp_tz [auto_now],
+            seen_tz: timestamp_tz [auto_now_update],
+        } }"#,
+    );
+    for name in ["made", "seen"] {
+        assert_eq!(col(&schema, name).col_type, ColumnType::DateTime, "{name}");
+    }
+    for name in ["made_tz", "seen_tz"] {
+        assert_eq!(
+            col(&schema, name).col_type,
+            ColumnType::TimestampWithTimeZone,
+            "{name}"
+        );
+        assert!(col(&schema, name).has_default_now, "{name}");
+    }
+}

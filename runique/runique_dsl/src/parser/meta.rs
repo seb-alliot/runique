@@ -2,7 +2,7 @@
 //! block parsing.
 use crate::ast::MetaDef;
 use crate::message::say;
-use runique_i18n::keys::dsl::error;
+use runique_i18n::keys::crates::dsl::error;
 use syn::{
     Ident, LitStr, Result, Token,
     parse::{Parse, ParseStream},

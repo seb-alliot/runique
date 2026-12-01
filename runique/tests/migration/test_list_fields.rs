@@ -447,6 +447,7 @@ async fn list_on_postgres_with_a_native_enum() {
 // Needs `fetch_with` (postgres feature) and a SQLite database: `all-databases` builds only.
 #[cfg(all(feature = "postgres", feature = "sqlite"))]
 #[tokio::test]
+#[serial_test::serial]
 async fn fetch_with_says_it_needs_postgres() {
     let conn = db::fresh_db_with_schema(DDL).await;
     let err = book::List::Genres

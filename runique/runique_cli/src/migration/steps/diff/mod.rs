@@ -23,10 +23,11 @@ use crate::migration::{
         TableChange,
     },
 };
-use std::collections::HashMap;
+use indexmap::IndexMap;
 
-/// The columns of a table that exist in the database, by name.
-pub(crate) type Columns<'a> = HashMap<&'a str, &'a ParsedColumn>;
+/// The columns of a table that exist in the database, by name and in the
+/// order the table has them: what is written for them follows that order.
+pub(crate) type Columns<'a> = IndexMap<&'a str, &'a ParsedColumn>;
 
 /// Calculates differences between two table schemas. The values of an enum
 /// are not compared here: an enum is an object of its own ([`diff_enum`]),

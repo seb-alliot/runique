@@ -55,7 +55,10 @@ where
             .unwrap_or_else(|e| {
                 warn!(
                     "{}",
-                    tf(runique_i18n::keys::forms::error::AEGIS_QUERY, &[&e])
+                    tf(
+                        runique_i18n::keys::framework::forms::error::AEGIS_QUERY,
+                        &[&e]
+                    )
                 );
                 StrMap::default()
             })
@@ -81,7 +84,7 @@ where
         && len > body_limit
     {
         return Err(BodyRefusal::TooLarge(
-            t(runique_i18n::keys::forms::error::BODY_TOO_LARGE).into_owned(),
+            t(runique_i18n::keys::framework::forms::error::BODY_TOO_LARGE).into_owned(),
         ));
     }
 
@@ -90,7 +93,7 @@ where
         let multipart = Multipart::from_request(req, state).await.map_err(|_e| {
             BodyRefusal::Status(
                 StatusCode::BAD_REQUEST,
-                t(runique_i18n::keys::forms::error::MULTIPART).into_owned(),
+                t(runique_i18n::keys::framework::forms::error::MULTIPART).into_owned(),
             )
         })?;
 
@@ -116,12 +119,12 @@ where
                     .is_some()
                 {
                     BodyRefusal::TooLarge(
-                        t(runique_i18n::keys::forms::error::BODY_TOO_LARGE).into_owned(),
+                        t(runique_i18n::keys::framework::forms::error::BODY_TOO_LARGE).into_owned(),
                     )
                 } else {
                     BodyRefusal::Status(
                         StatusCode::BAD_REQUEST,
-                        t(runique_i18n::keys::forms::error::BODY).into_owned(),
+                        t(runique_i18n::keys::framework::forms::error::BODY).into_owned(),
                     )
                 }
             })?
@@ -139,7 +142,10 @@ where
                 .unwrap_or_else(|e| {
                     warn!(
                         "{}",
-                        tf(runique_i18n::keys::forms::error::AEGIS_JSON, &[&e])
+                        tf(
+                            runique_i18n::keys::framework::forms::error::AEGIS_JSON,
+                            &[&e]
+                        )
                     );
                     StrMap::default()
                 })

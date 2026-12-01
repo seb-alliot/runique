@@ -19,3 +19,52 @@ pub(crate) fn index(table: &str, guard_for: Option<&str>, index: &ParsedIndex) -
     out.push('\n');
     out
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn idx(name: &str, column: &str) -> ParsedIndex {
+        ParsedIndex {
+            name: name.into(),
+            columns: vec![column.into()],
+            unique: false,
+        }
+    }
+
+    // The own index of the key of `books`, written for `library`.
+    #[test]
+    fn a_keys_own_index_is_wrapped_in_the_mysql_check() {
+        let index_of_key = idx("idx_books_author_id", "author_id");
+        let plain =
+            statement::statement("library", &index_of_key.name, &index_of_key.columns, false);
+
+        let out = index("library", Some("books"), &index_of_key);
+
+        assert_eq!(
+            out,
+            format!("{}\n", unless_mysql_fk("library", "author_id", &plain))
+        );
+        assert!(out.contains("backs_fk"), "{out}");
+    }
+
+    #[test]
+    fn any_other_index_is_the_bare_statement() {
+        let other = idx("idx_books_by_title", "title");
+        let plain = format!(
+            "{}\n",
+            statement::statement("library", &other.name, &other.columns, false)
+        );
+
+        assert_eq!(index("library", Some("books"), &other), plain);
+        // A snapshot has no table to guard for: even a key's own index is bare.
+        let index_of_key = idx("idx_books_author_id", "author_id");
+        assert_eq!(
+            index("library", None, &index_of_key),
+            format!(
+                "{}\n",
+                statement::statement("library", &index_of_key.name, &index_of_key.columns, false)
+            )
+        );
+    }
+}

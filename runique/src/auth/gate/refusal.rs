@@ -70,7 +70,7 @@ impl Refusal {
     /// blocked by rows that still point here.
     pub fn message(&self) -> String {
         if self.linked {
-            t(runique_i18n::keys::forms::error::DELETE_LINKED).into_owned()
+            t(runique_i18n::keys::framework::forms::error::DELETE_LINKED).into_owned()
         } else {
             t(runique_i18n::keys::admin::access::error::ACTION_NOT_ALLOWED).into_owned()
         }
@@ -116,7 +116,10 @@ mod tests {
     fn a_delete_blocked_by_related_rows_names_none_of_them() {
         let refusal = Refusal::new(RefusalReason::LinkedRecords);
         let message = refusal.message();
-        assert_eq!(message, t(runique_i18n::keys::forms::error::DELETE_LINKED));
+        assert_eq!(
+            message,
+            t(runique_i18n::keys::framework::forms::error::DELETE_LINKED)
+        );
         assert_ne!(
             message,
             t(runique_i18n::keys::admin::access::error::ACTION_NOT_ALLOWED)

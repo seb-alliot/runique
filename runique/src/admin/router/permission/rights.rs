@@ -260,7 +260,7 @@ pub(crate) async fn rights_view(
     let form = req.form::<ConfirmForm<user::Entity>>(form_names::RIGHTS);
     if !req.method.is_safe() {
         let message = match ValidationForm::try_form(form, &req).await {
-            Err(_) => Err(t(runique_i18n::keys::csrf::error::INVALID_OR_MISSING).into_owned()),
+            Err(_) => Err(t(runique_i18n::keys::framework::csrf::error::INVALID_OR_MISSING).into_owned()),
             Ok(_) => match sent_grid(&site, &req, false) {
                 None => Err(Refusal::new(RefusalReason::NoRight).message()),
                 Some(grants) => set_admin_rights(&user, target, &grants, &req.engine.db)
@@ -391,7 +391,7 @@ async fn group_rights(
     let form = req.form::<ConfirmForm<group::Entity>>(form_names::RIGHTS);
     if !req.method.is_safe() {
         let message = match ValidationForm::try_form(form, &req).await {
-            Err(_) => Err(t(runique_i18n::keys::csrf::error::INVALID_OR_MISSING).into_owned()),
+            Err(_) => Err(t(runique_i18n::keys::framework::csrf::error::INVALID_OR_MISSING).into_owned()),
             Ok(_) => match sent_grid(&site, &req, true) {
                 None => Err(Refusal::new(RefusalReason::NoRight).message()),
                 Some(grants) => set_group_rights(&user, group_id, &grants, &req.engine.db)

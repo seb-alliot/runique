@@ -15,7 +15,7 @@ impl BuilderOrchestrator<'_> {
             println!(
                 "{}",
                 tf(
-                    runique_i18n::keys::makemigrations::info::PAUSED_TABLES,
+                    runique_i18n::keys::cli::makemigrations::info::PAUSED_TABLES,
                     &[paused.join(", ")]
                 )
             );
@@ -27,7 +27,7 @@ impl BuilderOrchestrator<'_> {
         init_migrate::ensure(self.migrations_path, self.engine.clone().into())?;
         // Before anything reads the snapshots: a run the power cut short is
         // taken back, so the changes are computed on migrations that are whole.
-        init_migrate::repair_interrupted_run_with_entities(
+        crate::migration::recover::repair_interrupted_run_with_entities(
             std::path::Path::new(self.migrations_path),
             std::path::Path::new(self.entities_path),
         )?;

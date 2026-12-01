@@ -28,8 +28,8 @@ use tokio::fs::File;
 /// What the visitor reads when an upload can't be written: the detail (a
 /// server path, an OS error) goes to the log only.
 pub(crate) fn upload_failed(detail: String) -> String {
-    tracing::warn!(error = %detail, "{}", crate::translation::t(runique_i18n::keys::forms::log::UPLOAD_NOT_WRITTEN));
-    t(runique_i18n::keys::forms::error::UPLOAD_FAILED).into_owned()
+    tracing::warn!(error = %detail, "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::UPLOAD_NOT_WRITTEN));
+    t(runique_i18n::keys::framework::forms::error::UPLOAD_FAILED).into_owned()
 }
 use std::path::{Component, Path, PathBuf};
 
@@ -101,7 +101,7 @@ impl Upload {
             let req_mb = bytes as f64 / (1024.0 * 1024.0);
             let lim_mb = limit as f64 / (1024.0 * 1024.0);
             return Err(crate::translation::tf(
-                runique_i18n::keys::forms::error::MAX_SIZE_ABOVE_MODEL,
+                runique_i18n::keys::framework::forms::error::MAX_SIZE_ABOVE_MODEL,
                 &[format!("{req_mb:.1}"), format!("{lim_mb:.1}")],
             ));
         }
@@ -151,10 +151,9 @@ impl Upload {
 
         // 1. Presence validation
         if base.is_required.choice && val.is_empty() {
-            let msg =
-                base.is_required.message.clone().unwrap_or_else(|| {
-                    t(runique_i18n::keys::forms::error::FILE_REQUIRED).to_string()
-                });
+            let msg = base.is_required.message.clone().unwrap_or_else(|| {
+                t(runique_i18n::keys::framework::forms::error::FILE_REQUIRED).to_string()
+            });
             return UploadCheck::Required(msg);
         }
 
@@ -173,7 +172,7 @@ impl Upload {
         {
             cleanup_files(&files).await;
             return UploadCheck::Refused(tf(
-                runique_i18n::keys::forms::error::FILE_MAX_COUNT,
+                runique_i18n::keys::framework::forms::error::FILE_MAX_COUNT,
                 &[&max],
             ));
         }
@@ -184,7 +183,7 @@ impl Upload {
                 let exts = self.allowed_extensions.extensions.join(", ");
                 cleanup_files(&files).await;
                 return UploadCheck::Refused(tf(
-                    runique_i18n::keys::forms::error::FILE_EXTENSION_BLOCKED,
+                    runique_i18n::keys::framework::forms::error::FILE_EXTENSION_BLOCKED,
                     &[exts.as_str()],
                 ));
             }
@@ -200,10 +199,11 @@ impl Upload {
                 let file_size = match tokio::fs::metadata(filename).await {
                     Ok(metadata) => metadata.len(),
                     Err(e) => {
-                        tracing::warn!(field = %base.name, error = %e, "{}", crate::translation::t(runique_i18n::keys::forms::log::FILE_FIELD_UPLOAD_SIZE_UNREADABLE_REFUSED));
+                        tracing::warn!(field = %base.name, error = %e, "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::FILE_FIELD_UPLOAD_SIZE_UNREADABLE_REFUSED));
                         cleanup_files(&files).await;
                         return UploadCheck::Refused(
-                            t(runique_i18n::keys::forms::error::FILE_UNREADABLE).to_string(),
+                            t(runique_i18n::keys::framework::forms::error::FILE_UNREADABLE)
+                                .to_string(),
                         );
                     }
                 };
@@ -211,7 +211,7 @@ impl Upload {
                     let max_mb = max_bytes as f64 / (1024.0 * 1024.0);
                     cleanup_files(&files).await;
                     return UploadCheck::Refused(tf(
-                        runique_i18n::keys::forms::error::FILE_TOO_LARGE,
+                        runique_i18n::keys::framework::forms::error::FILE_TOO_LARGE,
                         &[format!("{max_mb:.1}")],
                     ));
                 }
@@ -271,7 +271,7 @@ impl Upload {
             // Only an upload is ever moved: any other existing file stays where it is.
             if !is_staged_upload(file_path) {
                 return Err(crate::translation::tf(
-                    runique_i18n::keys::forms::error::UPLOAD_NOT_STAGED,
+                    runique_i18n::keys::framework::forms::error::UPLOAD_NOT_STAGED,
                     &[file_path],
                 ));
             }
@@ -282,7 +282,7 @@ impl Upload {
                 .unwrap_or(file_path.as_str());
             let canonical_root = tokio::fs::canonicalize(&media_root).await.map_err(|e| {
                 crate::translation::tf(
-                    runique_i18n::keys::forms::error::MEDIA_ROOT_FAILED,
+                    runique_i18n::keys::framework::forms::error::MEDIA_ROOT_FAILED,
                     &[media_root.display().to_string(), e.to_string()],
                 )
             })?;
@@ -306,7 +306,7 @@ impl Upload {
         let media_root = PathBuf::from(resolve_media_root());
         let canonical_root = tokio::fs::canonicalize(&media_root).await.map_err(|e| {
             crate::translation::tf(
-                runique_i18n::keys::forms::error::MEDIA_ROOT_FAILED,
+                runique_i18n::keys::framework::forms::error::MEDIA_ROOT_FAILED,
                 &[media_root.display().to_string(), e.to_string()],
             )
         })?;
@@ -316,7 +316,7 @@ impl Upload {
         for upload in &self.pending_uploads {
             if !is_staged_upload(&upload.staged.to_string_lossy()) {
                 return Err(crate::translation::tf(
-                    runique_i18n::keys::forms::error::UPLOAD_NO_LONGER_STAGED,
+                    runique_i18n::keys::framework::forms::error::UPLOAD_NO_LONGER_STAGED,
                     &[upload.staged.display()],
                 ));
             }
@@ -324,27 +324,27 @@ impl Upload {
                 .await
                 .map_err(|e| {
                     crate::translation::tf(
-                        runique_i18n::keys::forms::error::STAGED_UPLOAD_FAILED,
+                        runique_i18n::keys::framework::forms::error::STAGED_UPLOAD_FAILED,
                         &[upload.staged.display().to_string(), e.to_string()],
                     )
                 })?;
             if !metadata.file_type().is_file() {
                 return Err(crate::translation::tf(
-                    runique_i18n::keys::forms::error::UPLOAD_NOT_REGULAR_FILE,
+                    runique_i18n::keys::framework::forms::error::UPLOAD_NOT_REGULAR_FILE,
                     &[upload.staged.display()],
                 ));
             }
 
             let parent = upload.destination.parent().ok_or_else(|| {
                 crate::translation::tf(
-                    runique_i18n::keys::forms::error::UPLOAD_DESTINATION_INVALID,
+                    runique_i18n::keys::framework::forms::error::UPLOAD_DESTINATION_INVALID,
                     &[upload.destination.display()],
                 )
             })?;
             let safe_parent = ensure_safe_upload_dir(&canonical_root, parent).await?;
             let filename = upload.destination.file_name().ok_or_else(|| {
                 crate::translation::tf(
-                    runique_i18n::keys::forms::error::UPLOAD_DESTINATION_INVALID,
+                    runique_i18n::keys::framework::forms::error::UPLOAD_DESTINATION_INVALID,
                     &[upload.destination.display()],
                 )
             })?;
@@ -358,7 +358,7 @@ impl Upload {
                 )
                 .map_err(|e| {
                     crate::translation::tf(
-                        runique_i18n::keys::forms::error::PUBLISH_FAILED_AT,
+                        runique_i18n::keys::framework::forms::error::PUBLISH_FAILED_AT,
                         &[destination.display().to_string(), e.to_string()],
                     )
                 })?;
@@ -371,17 +371,23 @@ impl Upload {
         tokio::task::spawn_blocking(move || batch.start())
             .await
             .map_err(|e| {
-                crate::translation::tf(runique_i18n::keys::forms::error::PUBLISH_FAILED, &[e])
+                crate::translation::tf(
+                    runique_i18n::keys::framework::forms::error::PUBLISH_FAILED,
+                    &[e],
+                )
             })?
             .map_err(|e| {
-                crate::translation::tf(runique_i18n::keys::forms::error::PUBLISH_FAILED, &[e])
+                crate::translation::tf(
+                    runique_i18n::keys::framework::forms::error::PUBLISH_FAILED,
+                    &[e],
+                )
             })?;
         self.published_uploads.extend(destinations);
 
         for upload in &self.pending_uploads {
             if let Err(error) = tokio::fs::remove_file(&upload.staged).await {
                 return Err(crate::translation::tf(
-                    runique_i18n::keys::forms::error::REMOVE_STAGED_FAILED,
+                    runique_i18n::keys::framework::forms::error::REMOVE_STAGED_FAILED,
                     &[upload.staged.display().to_string(), error.to_string()],
                 ));
             }
@@ -395,7 +401,7 @@ impl Upload {
             if let Err(error) = tokio::fs::remove_file(&path).await
                 && error.kind() != ErrorKind::NotFound
             {
-                tracing::error!(path = %path.display(), error = %error, "{}", crate::translation::t(runique_i18n::keys::forms::log::PUBLISHED_UPLOAD_ROLLBACK_FAILED));
+                tracing::error!(path = %path.display(), error = %error, "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::PUBLISHED_UPLOAD_ROLLBACK_FAILED));
             }
         }
         if !self.pending_uploads.is_empty() {
@@ -464,7 +470,7 @@ async fn remove_replaced(previous: &str) {
     if regular {
         remove(&path).trace(
             crate::log::log_level!(forms.finalize),
-            runique_i18n::keys::forms::log::REMOVE_REPLACED,
+            runique_i18n::keys::framework::forms::log::REMOVE_REPLACED,
         );
     }
 }
@@ -586,7 +592,9 @@ impl MediaField {
     /// the message to show.
     async fn check_image(&self, filename: &str) -> Result<(), String> {
         if !is_valid_image_content(filename).await {
-            return Err(t(runique_i18n::keys::forms::error::FILE_INVALID_IMAGE).into_owned());
+            return Err(
+                t(runique_i18n::keys::framework::forms::error::FILE_INVALID_IMAGE).into_owned(),
+            );
         }
         // Refused when in doubt, for every format: an unreadable
         // measurement would skip the width and height limits.
@@ -602,25 +610,27 @@ impl MediaField {
                     field = %self.base.name,
                     file = %filename,
                     error = %error,
-                    "{}", crate::translation::t(runique_i18n::keys::forms::log::IMAGE_FIELD_DIMENSIONS_UNREADABLE_REFUSED));
+                    "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::IMAGE_FIELD_DIMENSIONS_UNREADABLE_REFUSED));
                 None
             }
             Err(error) => {
                 tracing::warn!(
                     field = %self.base.name,
                     error = %error,
-                    "{}", crate::translation::t(runique_i18n::keys::forms::log::IMAGE_FIELD_DIMENSION_READ_TASK_FAILED));
+                    "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::IMAGE_FIELD_DIMENSION_READ_TASK_FAILED));
                 None
             }
         };
         let Some((w, h)) = dims else {
-            return Err(t(runique_i18n::keys::forms::error::FILE_INVALID_IMAGE).into_owned());
+            return Err(
+                t(runique_i18n::keys::framework::forms::error::FILE_INVALID_IMAGE).into_owned(),
+            );
         };
         if let Some(max_w) = self.max_width
             && w > max_w
         {
             return Err(tf(
-                runique_i18n::keys::forms::error::IMAGE_TOO_WIDE,
+                runique_i18n::keys::framework::forms::error::IMAGE_TOO_WIDE,
                 &[max_w],
             ));
         }
@@ -628,7 +638,7 @@ impl MediaField {
             && h > max_h
         {
             return Err(tf(
-                runique_i18n::keys::forms::error::IMAGE_TOO_TALL,
+                runique_i18n::keys::framework::forms::error::IMAGE_TOO_TALL,
                 &[max_h],
             ));
         }
@@ -696,7 +706,7 @@ impl FormField for MediaField {
         let staged = parse_file_list(value).iter().all(|p| is_staged_upload(p));
         if !staged {
             // Not an upload from this request: the client sent a path as text.
-            tracing::warn!(field = %self.base.name, "{}", crate::translation::t(runique_i18n::keys::forms::log::MEDIA_FIELD_SUBMITTED_VALUE_NOT_STAGED));
+            tracing::warn!(field = %self.base.name, "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::MEDIA_FIELD_SUBMITTED_VALUE_NOT_STAGED));
             return;
         }
         self.set_value(value);
@@ -727,10 +737,18 @@ impl FormField for MediaField {
         for filename in &files {
             let refused = match self.media_type {
                 MediaType::Image => self.check_image(filename).await.err(),
-                MediaType::Audio => (!has_av_signature(filename, MediaType::Audio).await)
-                    .then(|| t(runique_i18n::keys::forms::error::FILE_INVALID_AUDIO).into_owned()),
-                MediaType::Video => (!has_av_signature(filename, MediaType::Video).await)
-                    .then(|| t(runique_i18n::keys::forms::error::FILE_INVALID_VIDEO).into_owned()),
+                MediaType::Audio => {
+                    (!has_av_signature(filename, MediaType::Audio).await).then(|| {
+                        t(runique_i18n::keys::framework::forms::error::FILE_INVALID_AUDIO)
+                            .into_owned()
+                    })
+                }
+                MediaType::Video => {
+                    (!has_av_signature(filename, MediaType::Video).await).then(|| {
+                        t(runique_i18n::keys::framework::forms::error::FILE_INVALID_VIDEO)
+                            .into_owned()
+                    })
+                }
             };
             if let Some(msg) = refused {
                 cleanup_files(&files).await;
@@ -914,7 +932,7 @@ mod tests {
         assert!(!field.validate().await);
         assert_eq!(
             field.error(),
-            Some(&t(runique_i18n::keys::forms::error::FILE_INVALID_AUDIO).into_owned()),
+            Some(&t(runique_i18n::keys::framework::forms::error::FILE_INVALID_AUDIO).into_owned()),
             "the reason only: no name, no staging path"
         );
         assert_eq!(field.value(), "", "the refused value is cleared");
@@ -939,7 +957,7 @@ mod tests {
         assert!(!field.validate().await);
         assert_eq!(
             field.error(),
-            Some(&t(runique_i18n::keys::forms::error::FILE_INVALID_VIDEO).into_owned()),
+            Some(&t(runique_i18n::keys::framework::forms::error::FILE_INVALID_VIDEO).into_owned()),
             "the reason only: no name, no staging path"
         );
     }

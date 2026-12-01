@@ -17,13 +17,13 @@ mod tests {
     fn test_get_simple() {
         let fr = Lang::Fr;
         assert_eq!(
-            fr.get(runique_i18n::keys::forms::error::REQUIRED),
+            fr.get(runique_i18n::keys::framework::forms::error::REQUIRED),
             "Ce champ est obligatoire"
         );
 
         let en = Lang::En;
         assert_eq!(
-            en.get(runique_i18n::keys::forms::error::REQUIRED),
+            en.get(runique_i18n::keys::framework::forms::error::REQUIRED),
             "This field is required"
         );
     }
@@ -32,7 +32,7 @@ mod tests {
     fn test_get_nested() {
         let fr = Lang::Fr;
         assert_eq!(
-            fr.get(runique_i18n::keys::app::label::NOT_FOUND),
+            fr.get(runique_i18n::keys::framework::app::label::NOT_FOUND),
             "Page non trouvée"
         );
     }
@@ -41,7 +41,7 @@ mod tests {
     fn test_format() {
         let fr = Lang::Fr;
         assert_eq!(
-            fr.format(runique_i18n::keys::forms::error::TOO_SHORT, &[5]),
+            fr.format(runique_i18n::keys::framework::forms::error::TOO_SHORT, &[5]),
             "Trop court (min 5)"
         );
     }
@@ -135,7 +135,7 @@ mod tests {
             Lang::Zh,
             Lang::Ru,
         ] {
-            let val = lang.get(runique_i18n::keys::forms::error::REQUIRED);
+            let val = lang.get(runique_i18n::keys::framework::forms::error::REQUIRED);
             assert!(!val.is_empty(), "{:?}.get('forms.required') vide", lang);
         }
     }
@@ -151,14 +151,20 @@ mod tests {
     #[test]
     fn test_format_en() {
         assert_eq!(
-            Lang::En.format(runique_i18n::keys::forms::error::TOO_SHORT, &[3u32]),
+            Lang::En.format(
+                runique_i18n::keys::framework::forms::error::TOO_SHORT,
+                &[3u32]
+            ),
             "Too short (min 3)"
         );
     }
 
     #[test]
     fn test_format_no_args() {
-        let result = Lang::En.format(runique_i18n::keys::forms::error::REQUIRED, &[] as &[&str]);
+        let result = Lang::En.format(
+            runique_i18n::keys::framework::forms::error::REQUIRED,
+            &[] as &[&str],
+        );
         assert_eq!(result, "This field is required");
     }
 
@@ -186,7 +192,7 @@ mod tests {
         use runique_i18n::switch_lang::{set_lang, t};
         set_lang(Lang::Fr);
         assert_eq!(
-            t(runique_i18n::keys::forms::error::REQUIRED),
+            t(runique_i18n::keys::framework::forms::error::REQUIRED),
             "Ce champ est obligatoire"
         );
         set_lang(Lang::En);
@@ -197,7 +203,10 @@ mod tests {
     fn test_tf_uses_global_lang() {
         use runique_i18n::switch_lang::{set_lang, tf};
         set_lang(Lang::En);
-        let val = tf(runique_i18n::keys::forms::error::TOO_SHORT, &[7u32]);
+        let val = tf(
+            runique_i18n::keys::framework::forms::error::TOO_SHORT,
+            &[7u32],
+        );
         assert!(val.contains("7"));
         set_lang(Lang::En);
     }

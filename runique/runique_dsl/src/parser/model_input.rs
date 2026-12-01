@@ -9,7 +9,7 @@ use crate::ast::{
     RelationDef,
 };
 use crate::message::say;
-use runique_i18n::keys::dsl::error;
+use runique_i18n::keys::crates::dsl::error;
 use std::collections::HashSet;
 use syn::{
     Ident, LitStr, Result, Token,

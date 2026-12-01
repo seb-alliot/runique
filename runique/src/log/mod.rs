@@ -269,7 +269,9 @@ impl RuniqueLog {
         if self.external && !self.outputs.is_empty() {
             tracing::warn!(
                 "{}",
-                crate::translation::t(runique_i18n::keys::build::error::EXTERNAL_OUTPUTS_IGNORED)
+                crate::translation::t(
+                    runique_i18n::keys::framework::build::error::EXTERNAL_OUTPUTS_IGNORED
+                )
             );
         }
         if self.external {
@@ -317,7 +319,7 @@ impl RuniqueLog {
             tracing::warn!(
                 "{}",
                 crate::translation::t(
-                    runique_i18n::keys::build::error::SUBSCRIBER_ALREADY_INSTALLED
+                    runique_i18n::keys::framework::build::error::SUBSCRIBER_ALREADY_INSTALLED
                 )
             );
             return Vec::new();

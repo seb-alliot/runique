@@ -256,7 +256,7 @@ impl AdminStaging {
         if !self.enabled {
             if !self.declared_routes.is_empty() {
                 return Err(BuildError::validation(crate::translation::t(
-                    runique_i18n::keys::build::error::ADMIN_ROUTES_WITHOUT_ADMIN,
+                    runique_i18n::keys::framework::build::error::ADMIN_ROUTES_WITHOUT_ADMIN,
                 )));
             }
             return Ok(());
@@ -268,9 +268,11 @@ impl AdminStaging {
             report.add(
                 CheckError::new(
                     "AdminPanel",
-                    t(runique_i18n::keys::build::error::ADMIN_PREFIX_EMPTY),
+                    t(runique_i18n::keys::framework::build::error::ADMIN_PREFIX_EMPTY),
                 )
-                .with_suggestion(t(runique_i18n::keys::build::hint::ADMIN_PREFIX_EMPTY)),
+                .with_suggestion(t(
+                    runique_i18n::keys::framework::build::hint::ADMIN_PREFIX_EMPTY,
+                )),
             );
         }
 
@@ -279,7 +281,7 @@ impl AdminStaging {
                 report.add(CheckError::new(
                     "AdminPanel",
                     crate::translation::tf(
-                        runique_i18n::keys::build::error::ADMIN_ROUTE_UNKNOWN_MODEL,
+                        runique_i18n::keys::framework::build::error::ADMIN_ROUTE_UNKNOWN_MODEL,
                         &[route.path.to_string(), route.model_key.to_string()],
                     ),
                 ));
@@ -301,9 +303,9 @@ impl AdminStaging {
                     "AdminPanel",
                     crate::translation::tf(
                         if route.overrides == AdminView::Detail {
-                            runique_i18n::keys::build::error::ADMIN_ROUTE_DETAIL_NOT_ABSOLUTE
+                            runique_i18n::keys::framework::build::error::ADMIN_ROUTE_DETAIL_NOT_ABSOLUTE
                         } else {
-                            runique_i18n::keys::build::error::ADMIN_ROUTE_NOT_ABSOLUTE
+                            runique_i18n::keys::framework::build::error::ADMIN_ROUTE_NOT_ABSOLUTE
                         },
                         &[&route.path],
                     ),
@@ -317,7 +319,7 @@ impl AdminStaging {
                 report.add(CheckError::new(
                     "AdminPanel",
                     crate::translation::tf(
-                        runique_i18n::keys::build::error::ADMIN_ROUTE_OVERLAPS_PUBLIC,
+                        runique_i18n::keys::framework::build::error::ADMIN_ROUTE_OVERLAPS_PUBLIC,
                         &[&route.path],
                     ),
                 ));
@@ -327,7 +329,7 @@ impl AdminStaging {
                 report.add(CheckError::new(
                     "AdminPanel",
                     crate::translation::tf(
-                        runique_i18n::keys::build::error::ADMIN_ROUTE_OVERLAPS_ADMIN,
+                        runique_i18n::keys::framework::build::error::ADMIN_ROUTE_OVERLAPS_ADMIN,
                         &[&route.path],
                     ),
                 ));
@@ -341,7 +343,7 @@ impl AdminStaging {
                 report.add(CheckError::new(
                     "AdminPanel",
                     crate::translation::tf(
-                        runique_i18n::keys::build::error::ADMIN_ROUTE_TWICE,
+                        runique_i18n::keys::framework::build::error::ADMIN_ROUTE_TWICE,
                         &[&route.path],
                     ),
                 ));
@@ -355,7 +357,7 @@ impl AdminStaging {
                 report.add(CheckError::new(
                     "AdminPanel",
                     crate::translation::tf(
-                        runique_i18n::keys::build::error::ADMIN_VIEW_OVERRIDDEN_TWICE,
+                        runique_i18n::keys::framework::build::error::ADMIN_VIEW_OVERRIDDEN_TWICE,
                         &[
                             format!("{:?}", route.overrides),
                             route.model_key.to_string(),
@@ -373,7 +375,7 @@ impl AdminStaging {
                 report.add(CheckError::new(
                     "AdminPanel",
                     crate::translation::tf(
-                        runique_i18n::keys::build::error::ADMIN_ROUTE_NAME_TWICE,
+                        runique_i18n::keys::framework::build::error::ADMIN_ROUTE_NAME_TWICE,
                         &[&route.name],
                     ),
                 ));

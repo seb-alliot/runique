@@ -52,7 +52,7 @@ impl FormField for ColorField {
     }
 
     async fn validate(&mut self) -> bool {
-        if self.fails_required(runique_i18n::keys::forms::error::REQUIRED) {
+        if self.fails_required(runique_i18n::keys::framework::forms::error::REQUIRED) {
             return false;
         }
         let val = self.base.value.trim();
@@ -60,18 +60,24 @@ impl FormField for ColorField {
         if !val.is_empty() {
             // Validate the hexadecimal format #RRGGBB or #RGB
             if !val.starts_with('#') {
-                self.set_error(t(runique_i18n::keys::forms::error::COLOR_NO_HASH).to_string());
+                self.set_error(
+                    t(runique_i18n::keys::framework::forms::error::COLOR_NO_HASH).to_string(),
+                );
                 return false;
             }
 
             let hex = &val[1..];
             if hex.len() != 6 && hex.len() != 3 {
-                self.set_error(t(runique_i18n::keys::forms::error::COLOR_INVALID).to_string());
+                self.set_error(
+                    t(runique_i18n::keys::framework::forms::error::COLOR_INVALID).to_string(),
+                );
                 return false;
             }
 
             if !hex.chars().all(|c| c.is_ascii_hexdigit()) {
-                self.set_error(t(runique_i18n::keys::forms::error::COLOR_BAD_HEX).to_string());
+                self.set_error(
+                    t(runique_i18n::keys::framework::forms::error::COLOR_BAD_HEX).to_string(),
+                );
                 return false;
             }
         }
@@ -126,7 +132,7 @@ impl FormField for SlugField {
     }
 
     async fn validate(&mut self) -> bool {
-        if self.fails_required(runique_i18n::keys::forms::error::REQUIRED) {
+        if self.fails_required(runique_i18n::keys::framework::forms::error::REQUIRED) {
             return false;
         }
         let val = self.base.value.trim();
@@ -140,7 +146,8 @@ impl FormField for SlugField {
                     .all(|c| c.is_alphanumeric() || c == '-' || c == '_');
                 if !valid {
                     self.set_error(
-                        t(runique_i18n::keys::forms::error::SLUG_UNICODE_INVALID).to_string(),
+                        t(runique_i18n::keys::framework::forms::error::SLUG_UNICODE_INVALID)
+                            .to_string(),
                     );
                     return false;
                 }
@@ -150,14 +157,18 @@ impl FormField for SlugField {
                     .chars()
                     .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
                 if !valid {
-                    self.set_error(t(runique_i18n::keys::forms::error::SLUG_INVALID).to_string());
+                    self.set_error(
+                        t(runique_i18n::keys::framework::forms::error::SLUG_INVALID).to_string(),
+                    );
                     return false;
                 }
             }
 
             // Must not start or end with a dash
             if val.starts_with('-') || val.ends_with('-') {
-                self.set_error(t(runique_i18n::keys::forms::error::SLUG_NO_DASH).to_string());
+                self.set_error(
+                    t(runique_i18n::keys::framework::forms::error::SLUG_NO_DASH).to_string(),
+                );
                 return false;
             }
         }
@@ -170,7 +181,7 @@ impl FormField for SlugField {
         let mut context = self.base_context();
         context.insert(
             "field_hint",
-            &t(runique_i18n::keys::forms::hint::SLUG).to_string(),
+            &t(runique_i18n::keys::framework::forms::hint::SLUG).to_string(),
         );
 
         self.render_template(tera, &context)
@@ -201,7 +212,7 @@ impl FormField for UUIDField {
     }
 
     async fn validate(&mut self) -> bool {
-        if self.fails_required(runique_i18n::keys::forms::error::REQUIRED) {
+        if self.fails_required(runique_i18n::keys::framework::forms::error::REQUIRED) {
             return false;
         }
         let val = self.base.value.trim();
@@ -209,7 +220,9 @@ impl FormField for UUIDField {
         if !val.is_empty() {
             // Validate the UUID format
             if Uuid::parse_str(val).is_err() {
-                self.set_error(t(runique_i18n::keys::forms::error::UUID_INVALID).to_string());
+                self.set_error(
+                    t(runique_i18n::keys::framework::forms::error::UUID_INVALID).to_string(),
+                );
                 return false;
             }
         }
@@ -222,7 +235,7 @@ impl FormField for UUIDField {
         let mut context = self.base_context();
         context.insert(
             "field_hint",
-            &t(runique_i18n::keys::forms::hint::UUID).to_string(),
+            &t(runique_i18n::keys::framework::forms::hint::UUID).to_string(),
         );
 
         self.render_template(tera, &context)
@@ -261,7 +274,7 @@ impl FormField for JSONField {
     }
 
     async fn validate(&mut self) -> bool {
-        if self.fails_required(runique_i18n::keys::forms::error::REQUIRED) {
+        if self.fails_required(runique_i18n::keys::framework::forms::error::REQUIRED) {
             return false;
         }
         let val = self.base.value.trim();
@@ -269,7 +282,10 @@ impl FormField for JSONField {
         if !val.is_empty() {
             // Validate the JSON
             if let Err(e) = serde_json::from_str::<serde_json::Value>(val) {
-                self.set_error(tf(runique_i18n::keys::forms::error::JSON_INVALID, &[&e]));
+                self.set_error(tf(
+                    runique_i18n::keys::framework::forms::error::JSON_INVALID,
+                    &[&e],
+                ));
                 return false;
             }
         }
@@ -282,7 +298,7 @@ impl FormField for JSONField {
         let mut context = self.base_context();
         context.insert(
             "field_hint",
-            &t(runique_i18n::keys::forms::hint::JSON).to_string(),
+            &t(runique_i18n::keys::framework::forms::hint::JSON).to_string(),
         );
         // Number of lines
         let rows = self
@@ -347,7 +363,7 @@ impl FormField for IPAddressField {
     }
 
     async fn validate(&mut self) -> bool {
-        if self.fails_required(runique_i18n::keys::forms::error::REQUIRED) {
+        if self.fails_required(runique_i18n::keys::framework::forms::error::REQUIRED) {
             return false;
         }
         let val = self.base.value.trim();
@@ -357,16 +373,22 @@ impl FormField for IPAddressField {
             match val.parse::<IpAddr>() {
                 Ok(ip) => {
                     if self.ipv4_only && ip.is_ipv6() {
-                        self.set_error(t(runique_i18n::keys::forms::error::IPV4_ONLY).to_string());
+                        self.set_error(
+                            t(runique_i18n::keys::framework::forms::error::IPV4_ONLY).to_string(),
+                        );
                         return false;
                     }
                     if self.ipv6_only && ip.is_ipv4() {
-                        self.set_error(t(runique_i18n::keys::forms::error::IPV6_ONLY).to_string());
+                        self.set_error(
+                            t(runique_i18n::keys::framework::forms::error::IPV6_ONLY).to_string(),
+                        );
                         return false;
                     }
                 }
                 Err(_) => {
-                    self.set_error(t(runique_i18n::keys::forms::error::IP_INVALID).to_string());
+                    self.set_error(
+                        t(runique_i18n::keys::framework::forms::error::IP_INVALID).to_string(),
+                    );
                     return false;
                 }
             }
@@ -380,11 +402,11 @@ impl FormField for IPAddressField {
         let mut context = self.base_context();
 
         let hint = if self.ipv4_only {
-            t(runique_i18n::keys::forms::hint::IP_V4).to_string()
+            t(runique_i18n::keys::framework::forms::hint::IP_V4).to_string()
         } else if self.ipv6_only {
-            t(runique_i18n::keys::forms::hint::IP_V6).to_string()
+            t(runique_i18n::keys::framework::forms::hint::IP_V6).to_string()
         } else {
-            t(runique_i18n::keys::forms::hint::IP).to_string()
+            t(runique_i18n::keys::framework::forms::hint::IP).to_string()
         };
         context.insert("field_hint", &hint);
 

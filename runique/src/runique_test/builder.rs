@@ -63,7 +63,7 @@ pub async fn runique_test<C: TestTransaction>(
         return report(FormatResult::<C::Error> {
             name_test,
             reason: Reason::Setup(
-                msg(runique_i18n::keys::runique_test::error::NESTED).into_owned(),
+                msg(runique_i18n::keys::framework::runique_test::error::NESTED).into_owned(),
             ),
             trace: Vec::new(),
             issues: Vec::new(),
@@ -147,7 +147,7 @@ async fn run<C: TestTransaction>(
         Ok(Ok(())) => {}
         Ok(Err(e)) => issues.push(Issue::RollbackFailed(e.to_string())),
         Err(_) => issues.push(Issue::RollbackFailed(msgf(
-            runique_i18n::keys::runique_test::error::ROLLBACK_TIMED_OUT,
+            runique_i18n::keys::framework::runique_test::error::ROLLBACK_TIMED_OUT,
             &[CLEANUP_TIMEOUT.as_secs()],
         ))),
     }
@@ -168,13 +168,16 @@ async fn open<C: TestTransaction>(
 
     let connection = C::connect(&config, trace.clone()).await.map_err(|e| {
         msgf(
-            runique_i18n::keys::runique_test::error::CONNECT_FAILED,
+            runique_i18n::keys::framework::runique_test::error::CONNECT_FAILED,
             &[e],
         )
     })?;
-    let db = C::begin_test(&connection)
-        .await
-        .map_err(|e| msgf(runique_i18n::keys::runique_test::error::BEGIN_FAILED, &[e]))?;
+    let db = C::begin_test(&connection).await.map_err(|e| {
+        msgf(
+            runique_i18n::keys::framework::runique_test::error::BEGIN_FAILED,
+            &[e],
+        )
+    })?;
     Ok((connection, db, timeout))
 }
 
@@ -206,7 +209,7 @@ fn timeout_from(vars: &StrMap) -> Result<Duration, String> {
         Some(raw) => match raw.trim().parse::<u64>() {
             Ok(secs) if secs > 0 => Ok(Duration::from_secs(secs)),
             _ => Err(msgf(
-                runique_i18n::keys::runique_test::error::BAD_TIMEOUT,
+                runique_i18n::keys::framework::runique_test::error::BAD_TIMEOUT,
                 &[TIMEOUT_KEY, raw.as_str()],
             )),
         },
@@ -253,7 +256,7 @@ fn panic_message(payload: &(dyn Any + Send)) -> String {
         .map(|s| s.to_string())
         .or_else(|| payload.downcast_ref::<String>().cloned())
         .unwrap_or_else(|| {
-            msg(runique_i18n::keys::runique_test::error::NO_PANIC_MESSAGE).into_owned()
+            msg(runique_i18n::keys::framework::runique_test::error::NO_PANIC_MESSAGE).into_owned()
         })
 }
 
@@ -262,7 +265,7 @@ fn panic_message(payload: &(dyn Any + Send)) -> String {
 fn current_test_name() -> String {
     let name = std::thread::current().name().map_or_else(
         || {
-            crate::translation::t(runique_i18n::keys::runique_test::label::UNNAMED_TEST)
+            crate::translation::t(runique_i18n::keys::framework::runique_test::label::UNNAMED_TEST)
                 .into_owned()
         },
         str::to_string,
@@ -279,7 +282,7 @@ fn read_env_file(path: &Path) -> Result<StrMap, String> {
     dotenvy::from_filename_iter(path)
         .map_err(|e| {
             msgf(
-                runique_i18n::keys::runique_test::error::ENV_READ_FAILED,
+                runique_i18n::keys::framework::runique_test::error::ENV_READ_FAILED,
                 &[shown.as_str(), e.to_string().as_str()],
             )
         })?
@@ -292,11 +295,11 @@ fn read_env_file(path: &Path) -> Result<StrMap, String> {
 fn parse_error(path: &str, error: &dotenvy::Error) -> String {
     match error {
         dotenvy::Error::LineParse(_, index) => msgf(
-            runique_i18n::keys::runique_test::error::ENV_LINE_MALFORMED,
+            runique_i18n::keys::framework::runique_test::error::ENV_LINE_MALFORMED,
             &[path, index.to_string().as_str()],
         ),
         other => msgf(
-            runique_i18n::keys::runique_test::error::ENV_PARSE_FAILED,
+            runique_i18n::keys::framework::runique_test::error::ENV_PARSE_FAILED,
             &[path, other.to_string().as_str()],
         ),
     }
@@ -337,7 +340,7 @@ mod tests {
         assert_eq!(panic_message(&String::from("owned text")), "owned text");
         assert_eq!(
             panic_message(&42u8),
-            msg(runique_i18n::keys::runique_test::error::NO_PANIC_MESSAGE)
+            msg(runique_i18n::keys::framework::runique_test::error::NO_PANIC_MESSAGE)
         );
         assert_eq!(
             current_test_name(),

@@ -1,0 +1,8 @@
+{
+  "info": {
+    "run_repaired": "Ein unterbrochener Lauf wurde in '{}' repariert."
+  },
+  "error": {
+    "interrupted_run": "Ein Lauf wurde in '{}' unterbrochen und Dateien haben sich seitdem geändert. Nichts wurde angefasst. Korrigieren Sie die unten aufgeführten Dateien und führen Sie den Befehl erneut aus:"
+  }
+}

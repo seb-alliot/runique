@@ -126,6 +126,21 @@ async fn stored(db: &DatabaseConnection, place: (&str, &str)) -> Vec<String> {
     .collect()
 }
 
+/// Whether the type `TYPE` exists in PostgreSQL: creating it either works
+/// (it was not there, the probe is dropped again) or is refused.
+async fn type_exists(db: &DatabaseConnection) -> bool {
+    let probe = Type::create()
+        .as_enum(Alias::new(TYPE))
+        .values([Alias::new("Probe")])
+        .to_owned();
+    if db.execute(&probe).await.is_err() {
+        return true;
+    }
+    let drop = Type::drop().name(Alias::new(TYPE)).to_owned();
+    db.execute(&drop).await.expect("drop the probe type");
+    false
+}
+
 /// The whole life of an enum's values, the same on every engine.
 async fn scenario(db: &DatabaseConnection) {
     clean(db).await;
@@ -138,6 +153,12 @@ async fn scenario(db: &DatabaseConnection) {
     create_enum_type(&manager, TYPE, &VALUES)
         .await
         .expect("create again");
+    // A type of its own under PostgreSQL only; elsewhere nothing was created.
+    if is_postgres(db) {
+        assert!(type_exists(db).await);
+    } else {
+        assert!(!manager.has_table(TYPE).await.unwrap());
+    }
     two_places(db).await;
 
     // One call for the enum: every place has the new value, the other rows
@@ -169,6 +190,7 @@ async fn scenario(db: &DatabaseConnection) {
         .expect("add again");
     insert(db, MOODS, 10, "Essai").await;
     assert_eq!(stored(db, MOODS).await, ["Roman", "Policier", "Essai"]);
+    assert!(!manager.has_table("Essai").await.unwrap());
 
     // Still used by its two places: the type stays. Once they are gone, it
     // goes.
@@ -176,11 +198,17 @@ async fn scenario(db: &DatabaseConnection) {
         .await
         .expect("drop while used");
     assert_eq!(stored(db, BOOKS).await.len(), 4);
+    if is_postgres(db) {
+        assert!(type_exists(db).await, "a used type must stay");
+    }
     for (table, _) in PLACES {
         let drop = Table::drop().table(Alias::new(table)).to_owned();
         db.execute(&drop).await.expect("drop a test table");
     }
     drop_enum_type(&manager, TYPE).await.expect("drop");
+    if is_postgres(db) {
+        assert!(!type_exists(db).await, "an unused type must go");
+    }
     // Created again from nothing: it was really gone under PostgreSQL, and
     // there was never anything to find elsewhere.
     create_enum_type(&manager, TYPE, &["Other"])
@@ -345,6 +373,9 @@ async fn text_rename_changes_nothing(db: &DatabaseConnection) {
 
     assert_eq!(stored(db, BOOKS).await, ["Roman", "Policier", "Roman"]);
     assert_eq!(stored(db, MOODS).await, ["Roman", "Policier"]);
+    let manager = SchemaManager::new(db);
+    assert!(!manager.has_table(RENAMED).await.unwrap());
+    assert!(manager.has_table(BOOKS.0).await.unwrap());
     clean(db).await;
 }
 

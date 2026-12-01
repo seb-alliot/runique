@@ -169,7 +169,9 @@ pub(crate) async fn reset_password_view(
         Ok(Some(account)) => account,
         Ok(None) => {
             req.notices
-                .error(t(runique_i18n::keys::csrf::error::INVALID_OR_MISSING))
+                .error(t(
+                    runique_i18n::keys::framework::csrf::error::INVALID_OR_MISSING,
+                ))
                 .await;
             return Ok(Redirect::to(&detail).into_response());
         }

@@ -118,10 +118,10 @@ impl CoreStaging {
             report.add(
                 CheckError::new(
                     "Database",
-                    crate::translation::t(runique_i18n::keys::build::error::DB_REQUIRED),
+                    crate::translation::t(runique_i18n::keys::framework::build::error::DB_REQUIRED),
                 )
                 .with_suggestion(crate::translation::t(
-                    runique_i18n::keys::build::hint::DB_REQUIRED,
+                    runique_i18n::keys::framework::build::hint::DB_REQUIRED,
                 )),
             );
         }
@@ -149,7 +149,7 @@ impl CoreStaging {
         if let Some(config) = self.db_config.take() {
             let db = config.connect().await.map_err(|e| {
                 BuildError::validation(crate::translation::tf(
-                    runique_i18n::keys::build::error::DB_CONNECT_FAILED,
+                    runique_i18n::keys::framework::build::error::DB_CONNECT_FAILED,
                     &[e],
                 ))
             })?;

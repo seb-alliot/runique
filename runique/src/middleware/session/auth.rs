@@ -48,7 +48,7 @@ pub(crate) async fn auth_middleware(mut req: Request<Body>, next: Next) -> Respo
                     Level::WARN,
                     user_id = %id,
                     error = %error,
-                    "{}", t(runique_i18n::keys::auth::log::ACCOUNT_NOT_READ)
+                    "{}", t(runique_i18n::keys::framework::auth::log::ACCOUNT_NOT_READ)
                 );
                 return StatusCode::SERVICE_UNAVAILABLE.into_response();
             }
@@ -77,7 +77,7 @@ pub(crate) async fn auth_middleware(mut req: Request<Body>, next: Next) -> Respo
                 logout(&session, db_store.as_deref()).await.trace_or(
                     crate::log::log_level!(session.store),
                     Level::WARN,
-                    runique_i18n::keys::session::log::CLOSE_SESSION_INACTIVE_ACCOUNT,
+                    runique_i18n::keys::framework::session::log::CLOSE_SESSION_INACTIVE_ACCOUNT,
                 );
             }
         }

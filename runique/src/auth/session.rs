@@ -33,7 +33,7 @@ pub fn set_auth_session_ttl_secs(secs: i64) {
                 tracing::warn!(
                     "{}",
                     crate::translation::t(
-                        runique_i18n::keys::session::log::AUTH_SESSION_TTL_SET_RACED_BUILD
+                        runique_i18n::keys::framework::session::log::AUTH_SESSION_TTL_SET_RACED_BUILD
                     )
                 );
             }
@@ -44,7 +44,7 @@ pub fn set_auth_session_ttl_secs(secs: i64) {
                 attempted = secs,
                 "{}",
                 crate::translation::t(
-                    runique_i18n::keys::session::log::AUTH_SESSION_TTL_ALREADY_SET_DIFFERENT
+                    runique_i18n::keys::framework::session::log::AUTH_SESSION_TTL_ALREADY_SET_DIFFERENT
                 )
             );
         }
@@ -173,7 +173,7 @@ pub async fn is_authenticated(session: &Session) -> bool {
         .await
         .trace(
             crate::log::log_level!(session.store),
-            runique_i18n::keys::session::log::READ_ACCOUNT,
+            runique_i18n::keys::framework::session::log::READ_ACCOUNT,
         )
         .flatten()
         .is_some()
@@ -187,7 +187,7 @@ pub(crate) async fn get_user_id(session: &Session) -> Option<Pk> {
         .await
         .trace(
             crate::log::log_level!(session.store),
-            runique_i18n::keys::session::log::READ_ACCOUNT,
+            runique_i18n::keys::framework::session::log::READ_ACCOUNT,
         )
         .flatten()
 }
@@ -310,7 +310,7 @@ pub async fn login(
             .trace_or(
                 crate::log::log_level!(session.store),
                 Level::WARN,
-                runique_i18n::keys::session::log::PERSIST_TO_DB,
+                runique_i18n::keys::framework::session::log::PERSIST_TO_DB,
             );
 
         if exclusive != ExclusiveLogin::Off {
@@ -322,7 +322,7 @@ pub async fn login(
             closed.trace_or(
                 crate::log::log_level!(session.exclusive_login),
                 Level::WARN,
-                runique_i18n::keys::session::log::INVALIDATE_OTHERS_EXCLUSIVE,
+                runique_i18n::keys::framework::session::log::INVALIDATE_OTHERS_EXCLUSIVE,
             );
             if let Some(reason) = refused {
                 // `Strict` promised a single session: the one just opened is
@@ -333,12 +333,12 @@ pub async fn login(
                 store.delete(&cookie_id).await.trace_or(
                     level,
                     Level::WARN,
-                    runique_i18n::keys::session::log::DELETE_REFUSED_EXCLUSIVE_ROW,
+                    runique_i18n::keys::framework::session::log::DELETE_REFUSED_EXCLUSIVE_ROW,
                 );
                 session.flush().await.trace_or(
                     level,
                     Level::WARN,
-                    runique_i18n::keys::session::log::CLOSE_REFUSED_EXCLUSIVE,
+                    runique_i18n::keys::framework::session::log::CLOSE_REFUSED_EXCLUSIVE,
                 );
                 return Err(LoginError::Session(tower_sessions::session::Error::Store(
                     tower_sessions::session_store::Error::Backend(reason),
@@ -410,11 +410,11 @@ pub enum LoginError {
 impl std::fmt::Display for LoginError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::CannotSignIn => {
-                f.write_str(&t(runique_i18n::keys::auth::error::LOGIN_CANNOT_SIGN_IN))
-            }
+            Self::CannotSignIn => f.write_str(&t(
+                runique_i18n::keys::framework::auth::error::LOGIN_CANNOT_SIGN_IN,
+            )),
             Self::Session(e) => f.write_str(&tf(
-                runique_i18n::keys::auth::error::LOGIN_SESSION_FAILED,
+                runique_i18n::keys::framework::auth::error::LOGIN_SESSION_FAILED,
                 &[e],
             )),
         }
@@ -440,7 +440,7 @@ pub(crate) async fn session_is_current(session: &Session, user: &impl RuniqueUse
         .await
         .trace(
             crate::log::log_level!(session.store),
-            runique_i18n::keys::session::log::READ_VERSION,
+            runique_i18n::keys::framework::session::log::READ_VERSION,
         )
         .flatten()
         .unwrap_or(0);

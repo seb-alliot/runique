@@ -147,7 +147,10 @@ impl fmt::Display for BuildError {
                 write!(
                     f,
                     "{}",
-                    tf(runique_i18n::keys::build::error::VALIDATION_FAILED, &[msg])
+                    tf(
+                        runique_i18n::keys::framework::build::error::VALIDATION_FAILED,
+                        &[msg]
+                    )
                 )?;
             }
             BuildFailure::CheckFailed(report) => {
@@ -155,7 +158,7 @@ impl fmt::Display for BuildError {
                     f,
                     "{}",
                     tf(
-                        runique_i18n::keys::build::error::CHECK_FAILED,
+                        runique_i18n::keys::framework::build::error::CHECK_FAILED,
                         &[report.count()]
                     )
                 )?;
@@ -180,18 +183,25 @@ impl fmt::Display for BuildError {
                 write!(
                     f,
                     "{}",
-                    tf(runique_i18n::keys::build::error::TEMPLATE_FAILED, &[msg])
+                    tf(
+                        runique_i18n::keys::framework::build::error::TEMPLATE_FAILED,
+                        &[msg]
+                    )
                 )?;
             }
             BuildFailure::DatabaseMissing => {
-                write!(f, "{}", t(runique_i18n::keys::build::error::DB_MISSING))?;
+                write!(
+                    f,
+                    "{}",
+                    t(runique_i18n::keys::framework::build::error::DB_MISSING)
+                )?;
             }
             BuildFailure::ComponentNotReady(component) => {
                 write!(
                     f,
                     "{}",
                     tf(
-                        runique_i18n::keys::build::error::COMPONENT_NOT_READY,
+                        runique_i18n::keys::framework::build::error::COMPONENT_NOT_READY,
                         &[component]
                     )
                 )?;
@@ -202,7 +212,7 @@ impl fmt::Display for BuildError {
             write!(
                 f,
                 "\n{}: {}",
-                t(runique_i18n::keys::build::label::CONTEXT),
+                t(runique_i18n::keys::framework::build::label::CONTEXT),
                 ctx
             )?;
         }
@@ -218,7 +228,7 @@ impl fmt::Display for CheckError {
             write!(
                 f,
                 " ({}: {})",
-                t(runique_i18n::keys::build::label::SUGGESTION),
+                t(runique_i18n::keys::framework::build::label::SUGGESTION),
                 suggestion
             )?;
         }

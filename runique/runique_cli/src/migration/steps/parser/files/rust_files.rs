@@ -12,7 +12,7 @@ use std::{
 pub(crate) fn rust_files(dir: &Path) -> Result<Vec<PathBuf>> {
     let entries = fs::read_dir(dir).with_context(|| {
         tf(
-            runique_i18n::keys::makemigrations::error::CANNOT_READ_DIRECTORY,
+            runique_i18n::keys::cli::makemigrations::error::CANNOT_READ_DIRECTORY,
             &[dir.display()],
         )
     })?;
@@ -26,7 +26,7 @@ pub(crate) fn rust_files(dir: &Path) -> Result<Vec<PathBuf>> {
             anyhow::bail!(
                 "{}",
                 tf(
-                    runique_i18n::keys::makemigrations::error::FOLDER_NAMED_RS,
+                    runique_i18n::keys::cli::makemigrations::error::FOLDER_NAMED_RS,
                     &[path.display()]
                 )
             );

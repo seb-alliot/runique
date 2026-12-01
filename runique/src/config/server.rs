@@ -54,7 +54,7 @@ impl ServerConfig {
                     eprintln!(
                         "{}",
                         crate::translation::t(
-                            runique_i18n::keys::server::error::SECRET_KEY_DEFAULT
+                            runique_i18n::keys::framework::server::error::SECRET_KEY_DEFAULT
                         )
                     );
                 }

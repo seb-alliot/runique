@@ -62,7 +62,7 @@ pub enum DestructiveItem {
 /// The line shown to the developer.
 impl fmt::Display for Destructive {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        use runique_i18n::keys::makemigrations::{error, label};
+        use runique_i18n::keys::cli::makemigrations::{error, label};
         let table = &self.table;
         let line = match &self.item {
             DestructiveItem::DropTable => tf(error::DESTRUCTIVE_DROP_TABLE, &[table]),

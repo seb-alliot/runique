@@ -13,7 +13,7 @@ use super::{
 };
 use crate::message::say;
 use crate::parser::sql_identifier::validate_renamed_from;
-use runique_i18n::keys::dsl::error;
+use runique_i18n::keys::crates::dsl::error;
 
 impl Parse for FormFieldDecl {
     fn parse(input: ParseStream) -> Result<Self> {

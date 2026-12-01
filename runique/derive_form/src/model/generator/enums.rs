@@ -4,7 +4,7 @@ use crate::model::{ast::*, utils::*};
 use proc_macro2::TokenStream as TokenStream2;
 use quote::quote;
 use runique_dsl::message::say;
-use runique_i18n::keys::derive_form::error;
+use runique_i18n::keys::crates::derive_form::error;
 
 /// Generates `apply_enum_labels(row)` — rewrites this model's enum columns of a
 /// serialized JSON row to their display label (`Display` = the DSL label). Called

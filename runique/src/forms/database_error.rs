@@ -73,44 +73,46 @@ impl Forms {
             self.errors.push(message.clone());
             return;
         }
-        tracing::warn!(error = %db_err, "{}", crate::translation::t(runique_i18n::keys::forms::log::FORM_DATABASE_ERROR));
+        tracing::warn!(error = %db_err, "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::FORM_DATABASE_ERROR));
         #[cfg(any(feature = "sqlite", feature = "postgres", feature = "mysql"))]
         match classify_driver(db_err) {
             Violation::Unique => self.push_unique(db_err),
             Violation::ForeignKey => self
                 .errors
-                .push(t(runique_i18n::keys::forms::error::DB_FOREIGN_KEY).into_owned()),
+                .push(t(runique_i18n::keys::framework::forms::error::DB_FOREIGN_KEY).into_owned()),
             Violation::NotNull => self
                 .errors
-                .push(t(runique_i18n::keys::forms::error::DB_NOT_NULL).into_owned()),
+                .push(t(runique_i18n::keys::framework::forms::error::DB_NOT_NULL).into_owned()),
             Violation::Check => self
                 .errors
-                .push(t(runique_i18n::keys::forms::error::DB_CHECK).into_owned()),
+                .push(t(runique_i18n::keys::framework::forms::error::DB_CHECK).into_owned()),
             Violation::Other => self
                 .errors
-                .push(t(runique_i18n::keys::forms::error::DB).into_owned()),
+                .push(t(runique_i18n::keys::framework::forms::error::DB).into_owned()),
         }
         #[cfg(not(any(feature = "sqlite", feature = "postgres", feature = "mysql")))]
         self.errors
-            .push(t(runique_i18n::keys::forms::error::DB).into_owned());
+            .push(t(runique_i18n::keys::framework::forms::error::DB).into_owned());
     }
 
     #[cfg(any(feature = "sqlite", feature = "postgres", feature = "mysql"))]
     fn push_unique(&mut self, db_err: &sea_orm::DbErr) {
         let Some(field) = unique_field(db_err) else {
-            self.errors
-                .push(t(runique_i18n::keys::forms::error::UNIQUE_CONSTRAINT_VIOLATED).into_owned());
+            self.errors.push(
+                t(runique_i18n::keys::framework::forms::error::UNIQUE_CONSTRAINT_VIOLATED)
+                    .into_owned(),
+            );
             return;
         };
         if let Some(form_field) = self.fields.get_mut(&field) {
             let friendly_name = field.replace("_", " ");
             form_field.set_error(tf(
-                runique_i18n::keys::forms::error::UNIQUE_FIELD_TAKEN,
+                runique_i18n::keys::framework::forms::error::UNIQUE_FIELD_TAKEN,
                 &[&friendly_name],
             ));
         } else {
             self.errors.push(tf(
-                runique_i18n::keys::forms::error::UNIQUE_VALUE_TAKEN,
+                runique_i18n::keys::framework::forms::error::UNIQUE_VALUE_TAKEN,
                 &[&field],
             ));
         }
@@ -190,7 +192,7 @@ mod database_error_tests {
         assert!(form.fields["email"].error().is_none());
         assert_eq!(
             form.errors,
-            vec![t(runique_i18n::keys::forms::error::DB).into_owned()]
+            vec![t(runique_i18n::keys::framework::forms::error::DB).into_owned()]
         );
         assert!(!form.errors[0].contains("eihwaz"));
     }
@@ -295,7 +297,7 @@ mod driver_error_tests {
             assert_eq!(
                 shown,
                 &tf(
-                    runique_i18n::keys::forms::error::UNIQUE_FIELD_TAKEN,
+                    runique_i18n::keys::framework::forms::error::UNIQUE_FIELD_TAKEN,
                     &["email"]
                 )
             );
@@ -330,7 +332,10 @@ mod driver_error_tests {
         assert!(form.fields["email"].error().is_none());
         assert_eq!(
             form.errors,
-            vec![t(runique_i18n::keys::forms::error::UNIQUE_CONSTRAINT_VIOLATED).into_owned()]
+            vec![
+                t(runique_i18n::keys::framework::forms::error::UNIQUE_CONSTRAINT_VIOLATED)
+                    .into_owned()
+            ]
         );
         hides(&form.errors[0], "unique violation");
     }
@@ -341,21 +346,24 @@ mod driver_error_tests {
         let cases = [
             (
                 ErrorKind::ForeignKeyViolation,
-                runique_i18n::keys::forms::error::DB_FOREIGN_KEY,
+                runique_i18n::keys::framework::forms::error::DB_FOREIGN_KEY,
             ),
             (
                 ErrorKind::NotNullViolation,
-                runique_i18n::keys::forms::error::DB_NOT_NULL,
+                runique_i18n::keys::framework::forms::error::DB_NOT_NULL,
             ),
             (
                 ErrorKind::CheckViolation,
-                runique_i18n::keys::forms::error::DB_CHECK,
+                runique_i18n::keys::framework::forms::error::DB_CHECK,
             ),
             (
                 ErrorKind::ExclusionViolation,
-                runique_i18n::keys::forms::error::DB_CHECK,
+                runique_i18n::keys::framework::forms::error::DB_CHECK,
             ),
-            (ErrorKind::Other, runique_i18n::keys::forms::error::DB),
+            (
+                ErrorKind::Other,
+                runique_i18n::keys::framework::forms::error::DB,
+            ),
         ];
         for (kind, key) in cases {
             let mut form = form_with("email");

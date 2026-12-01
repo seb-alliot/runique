@@ -153,7 +153,7 @@ fn remove_staging_dir(path: &Path) {
         warn!(
             dir = %path.display(),
             error = %e,
-            "{}", crate::translation::t(runique_i18n::keys::forms::log::STAGED_UPLOAD_DIRECTORY_NOT_REMOVED));
+            "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::STAGED_UPLOAD_DIRECTORY_NOT_REMOVED));
     }
 }
 
@@ -202,8 +202,10 @@ fn open_existing_lock(path: &Path) -> std::io::Result<File> {
     if std::fs::symlink_metadata(path).is_ok_and(|meta| meta.file_type().is_symlink()) {
         return Err(Error::new(
             std::io::ErrorKind::AlreadyExists,
-            crate::translation::t(runique_i18n::keys::forms::error::STAGING_LOCK_SYMLINK)
-                .into_owned(),
+            crate::translation::t(
+                runique_i18n::keys::framework::forms::error::STAGING_LOCK_SYMLINK,
+            )
+            .into_owned(),
         ));
     }
     Ok(file)
@@ -366,10 +368,13 @@ pub(crate) async fn parse_multipart_guarded(
             }
 
             if !csrf_checked {
-                log_refusal(&name, runique_i18n::keys::csrf::log::REASON_UPLOAD);
+                log_refusal(
+                    &name,
+                    runique_i18n::keys::framework::csrf::log::REASON_UPLOAD,
+                );
                 return Err(BodyRefusal::Status(
                     StatusCode::FORBIDDEN,
-                    t(runique_i18n::keys::csrf::error::INVALID_OR_MISSING).into_owned(),
+                    t(runique_i18n::keys::framework::csrf::error::INVALID_OR_MISSING).into_owned(),
                 ));
             }
 
@@ -378,7 +383,7 @@ pub(crate) async fn parse_multipart_guarded(
                 tokio::fs::create_dir_all(upload_dir).await.map_err(|e| {
                     let msg = format!(
                         "{} — path: {:?}, os error: {}",
-                        t(runique_i18n::keys::forms::error::UPLOAD_DIR),
+                        t(runique_i18n::keys::framework::forms::error::UPLOAD_DIR),
                         upload_dir,
                         e
                     );
@@ -396,7 +401,7 @@ pub(crate) async fn parse_multipart_guarded(
                     warn!(error = %err, "staging directory was not created");
                     return Err(BodyRefusal::Status(
                         StatusCode::INTERNAL_SERVER_ERROR,
-                        t(runique_i18n::keys::forms::error::UPLOAD_DIR).to_string(),
+                        t(runique_i18n::keys::framework::forms::error::UPLOAD_DIR).to_string(),
                     ));
                 }
                 if let Err(err) = lease.lock_dir() {
@@ -404,7 +409,7 @@ pub(crate) async fn parse_multipart_guarded(
                     lease.discard();
                     return Err(BodyRefusal::Status(
                         StatusCode::INTERNAL_SERVER_ERROR,
-                        t(runique_i18n::keys::forms::error::UPLOAD_DIR).to_string(),
+                        t(runique_i18n::keys::framework::forms::error::UPLOAD_DIR).to_string(),
                     ));
                 }
                 tmp_dir = Some(lease);
@@ -420,7 +425,7 @@ pub(crate) async fn parse_multipart_guarded(
                 let mut file = tokio::fs::File::create(&tmp_path).await.map_err(|_| {
                     BodyRefusal::Status(
                         StatusCode::INTERNAL_SERVER_ERROR,
-                        t(runique_i18n::keys::forms::error::FILE_CREATE).to_string(),
+                        t(runique_i18n::keys::framework::forms::error::FILE_CREATE).to_string(),
                     )
                 })?;
 
@@ -431,14 +436,14 @@ pub(crate) async fn parse_multipart_guarded(
                     written = written.saturating_add(bytes.len() as u64);
                     if written > max_file_bytes {
                         return Err(BodyRefusal::TooLarge(tf(
-                            runique_i18n::keys::forms::error::UPLOAD_TOO_LARGE,
+                            runique_i18n::keys::framework::forms::error::UPLOAD_TOO_LARGE,
                             &[&max_upload_mb],
                         )));
                     }
                     file.write_all(&bytes).await.map_err(|_| {
                         BodyRefusal::Status(
                             StatusCode::INTERNAL_SERVER_ERROR,
-                            t(runique_i18n::keys::forms::error::FILE_WRITE).to_string(),
+                            t(runique_i18n::keys::framework::forms::error::FILE_WRITE).to_string(),
                         )
                     })?;
                 }
@@ -448,7 +453,7 @@ pub(crate) async fn parse_multipart_guarded(
                 file.flush().await.map_err(|_| {
                     BodyRefusal::Status(
                         StatusCode::INTERNAL_SERVER_ERROR,
-                        t(runique_i18n::keys::forms::error::FILE_WRITE).to_string(),
+                        t(runique_i18n::keys::framework::forms::error::FILE_WRITE).to_string(),
                     )
                 })?;
                 Ok(())
@@ -477,7 +482,8 @@ pub(crate) async fn parse_multipart_guarded(
 
                     if bytes.len().saturating_add(b.len()) > max_text_bytes {
                         return Err(BodyRefusal::TooLarge(
-                            t(runique_i18n::keys::forms::error::TEXT_FIELD_TOO_LARGE).into_owned(),
+                            t(runique_i18n::keys::framework::forms::error::TEXT_FIELD_TOO_LARGE)
+                                .into_owned(),
                         ));
                     }
                     bytes.extend_from_slice(&b);
@@ -635,12 +641,12 @@ fn multipart_error(e: MultipartError) -> BodyRefusal {
     let status = e.status();
     if status == StatusCode::PAYLOAD_TOO_LARGE {
         return BodyRefusal::TooLarge(
-            t(runique_i18n::keys::forms::error::BODY_TOO_LARGE).into_owned(),
+            t(runique_i18n::keys::framework::forms::error::BODY_TOO_LARGE).into_owned(),
         );
     }
     BodyRefusal::Status(
         status,
-        t(runique_i18n::keys::forms::error::MULTIPART_STREAM).into_owned(),
+        t(runique_i18n::keys::framework::forms::error::MULTIPART_STREAM).into_owned(),
     )
 }
 

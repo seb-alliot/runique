@@ -44,7 +44,7 @@ fn log_convert_failure<T, E: std::fmt::Display>(
                     field = %name,
                     raw = %raw,
                     error = %e,
-                    "{}", crate::translation::t(runique_i18n::keys::forms::log::CLEANED_CONVERSION_FAILED));
+                    "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::CLEANED_CONVERSION_FAILED));
             }
             None
         }
@@ -256,14 +256,14 @@ async fn submission_accepted<T: RuniqueForm>(form: &mut T) -> bool {
     let mut fields_valid = match form.forms_mut().is_valid().await {
         Ok(valid) => valid,
         Err(ValidationError::StackOverflow) => {
-            form.forms_mut()
-                .errors
-                .push(t(runique_i18n::keys::forms::error::VALIDATION_OVERFLOW).into_owned());
+            form.forms_mut().errors.push(
+                t(runique_i18n::keys::framework::forms::error::VALIDATION_OVERFLOW).into_owned(),
+            );
             return false;
         }
         Err(error) => {
             if let Some(level) = crate::log::log_level!(forms.validate) {
-                crate::runique_log!(level, error = ?error, "{}", crate::translation::t(runique_i18n::keys::forms::log::VALIDATION_FAILED));
+                crate::runique_log!(level, error = ?error, "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::VALIDATION_FAILED));
             }
             return false;
         }

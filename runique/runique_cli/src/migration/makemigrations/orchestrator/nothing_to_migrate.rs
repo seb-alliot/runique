@@ -24,7 +24,7 @@ impl BuilderOrchestrator<'_> {
             println!(
                 "{}",
                 tf(
-                    runique_i18n::keys::makemigrations::info::SNAPSHOTS_UPGRADED,
+                    runique_i18n::keys::cli::makemigrations::info::SNAPSHOTS_UPGRADED,
                     &[upgraded]
                 )
             );
@@ -33,7 +33,7 @@ impl BuilderOrchestrator<'_> {
             println!(
                 "{}",
                 tf(
-                    runique_i18n::keys::makemigrations::info::WAITING_REMOVED,
+                    runique_i18n::keys::cli::makemigrations::info::WAITING_REMOVED,
                     &[self.waiting.len()]
                 )
             );
@@ -42,9 +42,12 @@ impl BuilderOrchestrator<'_> {
         // tables may still be waiting to be applied.
         println!(
             "{}",
-            t(runique_i18n::keys::makemigrations::info::NO_CHANGES)
+            t(runique_i18n::keys::cli::makemigrations::info::NO_CHANGES)
         );
-        println!("{}", t(runique_i18n::keys::makemigrations::hint::APPLY));
+        println!(
+            "{}",
+            t(runique_i18n::keys::cli::makemigrations::hint::APPLY)
+        );
         Ok(())
     }
 }

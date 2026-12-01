@@ -56,7 +56,7 @@ impl FormAccess for ForgotPasswordForm {
     fn register_fields(form: &mut Forms) {
         form.field(
             &TextField::email("email")
-                .label(&t(runique_i18n::keys::reset::label::EMAIL_LABEL))
+                .label(&t(runique_i18n::keys::framework::reset::label::EMAIL_LABEL))
                 .required(),
         );
     }
@@ -86,19 +86,23 @@ impl FormAccess for PasswordResetForm {
         form.field(&HiddenField::new("token"));
         form.field(
             &TextField::email("email")
-                .label(&t(runique_i18n::keys::reset::label::EMAIL_LABEL))
+                .label(&t(runique_i18n::keys::framework::reset::label::EMAIL_LABEL))
                 .required(),
         );
         form.field(
             &TextField::password("password")
                 .no_hash()
-                .label(&t(runique_i18n::keys::reset::label::NEW_PASSWORD_LABEL))
+                .label(&t(
+                    runique_i18n::keys::framework::reset::label::NEW_PASSWORD_LABEL,
+                ))
                 .required(),
         );
         form.field(
             &TextField::password("confirm")
                 .no_hash()
-                .label(&t(runique_i18n::keys::reset::label::CONFIRM_LABEL))
+                .label(&t(
+                    runique_i18n::keys::framework::reset::label::CONFIRM_LABEL,
+                ))
                 .required(),
         );
     }
@@ -117,7 +121,7 @@ impl RuniqueForm for PasswordResetForm {
             errors.insert(
                 "password".to_string(),
                 tf(
-                    runique_i18n::keys::reset::error::PASSWORD_MIN_LENGTH,
+                    runique_i18n::keys::framework::reset::error::PASSWORD_MIN_LENGTH,
                     &["10"],
                 )
                 .clone(),
@@ -129,14 +133,14 @@ impl RuniqueForm for PasswordResetForm {
         {
             errors.insert(
                 "password".to_string(),
-                t(runique_i18n::keys::reset::error::PASSWORD_WEAK).to_string(),
+                t(runique_i18n::keys::framework::reset::error::PASSWORD_WEAK).to_string(),
             );
         }
 
         if password != confirm {
             errors.insert(
                 "confirm".to_string(),
-                t(runique_i18n::keys::reset::error::PASSWORD_MISMATCH).to_string(),
+                t(runique_i18n::keys::framework::reset::error::PASSWORD_MISMATCH).to_string(),
             );
         }
 
@@ -317,21 +321,21 @@ impl std::fmt::Display for ResetLinkError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Blocked => f.write_str(&crate::translation::t(
-                runique_i18n::keys::reset::error::LINK_ACCOUNT_BLOCKED,
+                runique_i18n::keys::framework::reset::error::LINK_ACCOUNT_BLOCKED,
             )),
             Self::NoMailer => f.write_str(&crate::translation::t(
-                runique_i18n::keys::reset::error::LINK_NO_MAILER,
+                runique_i18n::keys::framework::reset::error::LINK_NO_MAILER,
             )),
             Self::Token(e) => f.write_str(&crate::translation::tf(
-                runique_i18n::keys::reset::error::LINK_TOKEN_FAILED,
+                runique_i18n::keys::framework::reset::error::LINK_TOKEN_FAILED,
                 &[e],
             )),
             Self::Render(e) => f.write_str(&crate::translation::tf(
-                runique_i18n::keys::reset::error::LINK_RENDER_FAILED,
+                runique_i18n::keys::framework::reset::error::LINK_RENDER_FAILED,
                 &[e],
             )),
             Self::Send(e) => f.write_str(&crate::translation::tf(
-                runique_i18n::keys::reset::error::LINK_SEND_FAILED,
+                runique_i18n::keys::framework::reset::error::LINK_SEND_FAILED,
                 &[e],
             )),
         }
@@ -431,7 +435,7 @@ pub async fn handle_forgot_password(
         Err(form) => {
             apply_extra_context(request, &config.extra_context).await;
             context_update!(request => {
-                "title"       => t(runique_i18n::keys::reset::label::FORGOT_TITLE).as_ref(),
+                "title"       => t(runique_i18n::keys::framework::reset::label::FORGOT_TITLE).as_ref(),
                 "forgot_form" => &form,
             });
             return request.render(template);
@@ -444,12 +448,12 @@ pub async fn handle_forgot_password(
         tracing::warn!(
             "{}",
             crate::translation::t(
-                runique_i18n::keys::reset::log::PASSWORD_RESET_ASKED_BUT_NO_MAILER
+                runique_i18n::keys::framework::reset::log::PASSWORD_RESET_ASKED_BUT_NO_MAILER
             )
         );
         request
             .notices
-            .error(t(runique_i18n::keys::reset::error::UNAVAILABLE).to_string())
+            .error(t(runique_i18n::keys::framework::reset::error::UNAVAILABLE).to_string())
             .await;
         return Ok(Redirect::to(forgot_route).into_response());
     }
@@ -474,14 +478,16 @@ pub async fn handle_forgot_password(
             if mailer_configured() {
                 Email::new()
                     .to(email)
-                    .subject(t(runique_i18n::keys::reset::label::BLOCKED_SUBJECT).to_string())
+                    .subject(
+                        t(runique_i18n::keys::framework::reset::label::BLOCKED_SUBJECT).to_string(),
+                    )
                     .html(builtin_blocked_body(user.username()))
                     .send()
                     .await
                     .trace_or(
                         log_level,
                         Level::WARN,
-                        runique_i18n::keys::reset::log::BLOCKED_EMAIL_SEND,
+                        runique_i18n::keys::framework::reset::log::BLOCKED_EMAIL_SEND,
                     );
             }
             return;
@@ -490,7 +496,7 @@ pub async fn handle_forgot_password(
         let Some(host) = host else {
             return;
         };
-        let subject = t(runique_i18n::keys::reset::label::EMAIL_SUBJECT).to_string();
+        let subject = t(runique_i18n::keys::framework::reset::label::EMAIL_SUBJECT).to_string();
         let mail = match email_template {
             Some(name) => ResetMail::Template {
                 name,
@@ -502,11 +508,11 @@ pub async fn handle_forgot_password(
         match send_reset_link(&engine, &host, &link, &user, mail).await {
             Ok(()) => {
                 if let Some(level) = log_level {
-                    crate::runique_log!(level, %email, "{}", crate::translation::t(runique_i18n::keys::reset::log::RESET_EMAIL_SENT));
+                    crate::runique_log!(level, %email, "{}", crate::translation::t(runique_i18n::keys::framework::reset::log::RESET_EMAIL_SENT));
                 }
             }
             Err(e) => {
-                tracing::warn!(error = %e, "{}", crate::translation::t(runique_i18n::keys::reset::log::RESET_LINK_NOT_SENT))
+                tracing::warn!(error = %e, "{}", crate::translation::t(runique_i18n::keys::framework::reset::log::RESET_LINK_NOT_SENT))
             }
         }
     });
@@ -514,7 +520,7 @@ pub async fn handle_forgot_password(
     // Security: do not reveal if the email exists or not
     request
         .notices
-        .success(t(runique_i18n::keys::reset::info::CHECK_INBOX).to_string())
+        .success(t(runique_i18n::keys::framework::reset::info::CHECK_INBOX).to_string())
         .await;
     Ok(Redirect::to(forgot_route).into_response())
 }
@@ -543,19 +549,21 @@ pub async fn handle_password_reset(
             crate::runique_log!(
                 level,
                 "{}",
-                crate::translation::t(runique_i18n::keys::reset::log::RESET_TOKEN_INVALID_EXPIRED)
+                crate::translation::t(
+                    runique_i18n::keys::framework::reset::log::RESET_TOKEN_INVALID_EXPIRED
+                )
             );
         }
         request
             .notices
-            .error(t(runique_i18n::keys::reset::error::INVALID_OR_EXPIRED).to_string())
+            .error(t(runique_i18n::keys::framework::reset::error::INVALID_OR_EXPIRED).to_string())
             .await;
         return Ok(Redirect::to("/").into_response());
     };
     let Some(user) = BuiltinUserEntity::find_by_id(&db, user_id).await else {
         request
             .notices
-            .error(t(runique_i18n::keys::reset::error::INVALID_OR_EXPIRED).to_string())
+            .error(t(runique_i18n::keys::framework::reset::error::INVALID_OR_EXPIRED).to_string())
             .await;
         return Ok(Redirect::to("/").into_response());
     };
@@ -568,7 +576,7 @@ pub async fn handle_password_reset(
             }
             apply_extra_context(request, &config.extra_context).await;
             context_update!(request => {
-                "title"      => t(runique_i18n::keys::reset::label::RESET_TITLE).as_ref(),
+                "title"      => t(runique_i18n::keys::framework::reset::label::RESET_TITLE).as_ref(),
                 "reset_form" => &form,
                 "token"      => &token,
             });
@@ -579,11 +587,13 @@ pub async fn handle_password_reset(
     let email_clean = form.cleaned::<String>("email").unwrap_or_default();
     if user.email().to_lowercase() != email_clean.trim().to_lowercase() {
         if let Some(field) = form.forms_mut().fields.get_mut("email") {
-            field.set_error(t(runique_i18n::keys::reset::error::EMAIL_MISMATCH).to_string());
+            field.set_error(
+                t(runique_i18n::keys::framework::reset::error::EMAIL_MISMATCH).to_string(),
+            );
         }
         apply_extra_context(request, &config.extra_context).await;
         context_update!(request => {
-            "title"      => t(runique_i18n::keys::reset::label::RESET_TITLE).as_ref(),
+            "title"      => t(runique_i18n::keys::framework::reset::label::RESET_TITLE).as_ref(),
             "reset_form" => &form,
             "token"      => &token,
         });
@@ -599,14 +609,14 @@ pub async fn handle_password_reset(
             Ok(hash) => hash,
             Err(error) => {
                 if let Some(level) = crate::log::log_level!(auth.reset) {
-                    crate::runique_log!(level, error = %error, "{}", crate::translation::t(runique_i18n::keys::auth::log::HASH_FAILED));
+                    crate::runique_log!(level, error = %error, "{}", crate::translation::t(runique_i18n::keys::framework::auth::log::HASH_FAILED));
                 }
                 if let Some(field) = form.forms_mut().fields.get_mut("password") {
-                    field.set_error(t(runique_i18n::keys::reset::error::INVALID_OR_EXPIRED).to_string());
+                    field.set_error(t(runique_i18n::keys::framework::reset::error::INVALID_OR_EXPIRED).to_string());
                 }
                 apply_extra_context(request, &config.extra_context).await;
                 context_update!(request => {
-                    "title"      => t(runique_i18n::keys::reset::label::RESET_TITLE).as_ref(),
+                    "title"      => t(runique_i18n::keys::framework::reset::label::RESET_TITLE).as_ref(),
                     "reset_form" => &form,
                     "token"      => &token,
                 });
@@ -625,7 +635,7 @@ pub async fn handle_password_reset(
             form.forms_mut().database_error(&error);
             apply_extra_context(request, &config.extra_context).await;
             context_update!(request => {
-                "title"      => t(runique_i18n::keys::reset::label::RESET_TITLE).as_ref(),
+                "title"      => t(runique_i18n::keys::framework::reset::label::RESET_TITLE).as_ref(),
                 "reset_form" => &form,
                 "token"      => &token,
             });
@@ -636,22 +646,24 @@ pub async fn handle_password_reset(
         Ok(Some(user_id)) if user_id == user.id => user_id,
         Ok(_) => {
             if let Err(error) = txn.rollback().await {
-                tracing::error!(error = %error, "{}", crate::translation::t(runique_i18n::keys::reset::log::PASSWORD_RESET_ROLLBACK_FAILED));
+                tracing::error!(error = %error, "{}", crate::translation::t(runique_i18n::keys::framework::reset::log::PASSWORD_RESET_ROLLBACK_FAILED));
             }
             request
                 .notices
-                .error(t(runique_i18n::keys::reset::error::INVALID_OR_EXPIRED).to_string())
+                .error(
+                    t(runique_i18n::keys::framework::reset::error::INVALID_OR_EXPIRED).to_string(),
+                )
                 .await;
             return Ok(Redirect::to("/").into_response());
         }
         Err(error) => {
             if let Err(rollback_error) = txn.rollback().await {
-                tracing::error!(error = %rollback_error, "{}", crate::translation::t(runique_i18n::keys::reset::log::PASSWORD_RESET_ROLLBACK_FAILED));
+                tracing::error!(error = %rollback_error, "{}", crate::translation::t(runique_i18n::keys::framework::reset::log::PASSWORD_RESET_ROLLBACK_FAILED));
             }
             form.forms_mut().database_error(&error);
             apply_extra_context(request, &config.extra_context).await;
             context_update!(request => {
-                "title"      => t(runique_i18n::keys::reset::label::RESET_TITLE).as_ref(),
+                "title"      => t(runique_i18n::keys::framework::reset::label::RESET_TITLE).as_ref(),
                 "reset_form" => &form,
                 "token"      => &token,
             });
@@ -687,15 +699,15 @@ pub async fn handle_password_reset(
                 request.engine.forget_user_sessions(consumed_user_id).await;
                 logout(&request.session, None).await.trace(
                     crate::log::log_level!(session.store),
-                    runique_i18n::keys::reset::log::CLEAR_SESSION_AFTER_RESET,
+                    runique_i18n::keys::framework::reset::log::CLEAR_SESSION_AFTER_RESET,
                 );
                 if let Some(level) = crate::log::log_level!(auth.reset) {
-                    crate::runique_log!(level, email = %email_clean, "{}", crate::translation::t(runique_i18n::keys::reset::log::PASSWORD_RESET_OK));
+                    crate::runique_log!(level, email = %email_clean, "{}", crate::translation::t(runique_i18n::keys::framework::reset::log::PASSWORD_RESET_OK));
                 }
                 form.clear();
                 apply_extra_context(request, &config.extra_context).await;
                 context_update!(request => {
-                    "title"      => t(runique_i18n::keys::reset::label::SUCCESS_TITLE).as_ref(),
+                    "title"      => t(runique_i18n::keys::framework::reset::label::SUCCESS_TITLE).as_ref(),
                     "reset_form" => &form,
                     "reset_done" => &true,
                     "token"      => &token,
@@ -708,10 +720,10 @@ pub async fn handle_password_reset(
         },
         Err(e) => {
             if let Err(rollback_error) = txn.rollback().await {
-                tracing::error!(error = %rollback_error, "{}", crate::translation::t(runique_i18n::keys::reset::log::PASSWORD_RESET_ROLLBACK_FAILED));
+                tracing::error!(error = %rollback_error, "{}", crate::translation::t(runique_i18n::keys::framework::reset::log::PASSWORD_RESET_ROLLBACK_FAILED));
             }
             if let Some(level) = crate::log::log_level!(auth.reset) {
-                crate::runique_log!(level, email = %email_clean, error = %e, "{}", crate::translation::t(runique_i18n::keys::reset::log::PASSWORD_RESET_DB_ERROR));
+                crate::runique_log!(level, email = %email_clean, error = %e, "{}", crate::translation::t(runique_i18n::keys::framework::reset::log::PASSWORD_RESET_DB_ERROR));
             }
             form.forms_mut().database_error(&e);
         }
@@ -719,7 +731,7 @@ pub async fn handle_password_reset(
 
     apply_extra_context(request, &config.extra_context).await;
     context_update!(request => {
-        "title"      => t(runique_i18n::keys::reset::label::RESET_TITLE).as_ref(),
+        "title"      => t(runique_i18n::keys::framework::reset::label::RESET_TITLE).as_ref(),
         "reset_form" => &form,
         "token"      => &token,
     });
@@ -899,7 +911,7 @@ fn email_text(value: &str) -> String {
 /// The built-in reset email: the account's name, then the link.
 fn builtin_reset_body(username: &str, minutes: impl std::fmt::Display, url: &str) -> String {
     tf(
-        runique_i18n::keys::reset::label::EMAIL_BODY,
+        runique_i18n::keys::framework::reset::label::EMAIL_BODY,
         &[
             email_text(username),
             minutes.to_string(),
@@ -912,7 +924,7 @@ fn builtin_reset_body(username: &str, minutes: impl std::fmt::Display, url: &str
 /// The built-in email of a blocked account asking for a reset.
 fn builtin_blocked_body(username: &str) -> String {
     tf(
-        runique_i18n::keys::reset::label::BLOCKED_BODY,
+        runique_i18n::keys::framework::reset::label::BLOCKED_BODY,
         &[email_text(username)],
     )
 }

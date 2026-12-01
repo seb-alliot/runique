@@ -77,15 +77,16 @@ impl HostPolicy {
     /// returning a `400 Bad Request` with a generic message on a missing or
     /// disallowed host.
     pub fn validate(&self, headers: &HeaderMap) -> Result<(), (StatusCode, String)> {
-        let invalid =
-            crate::translation::t(runique_i18n::keys::middleware::label::INVALID_HOST_HEADER);
+        let invalid = crate::translation::t(
+            runique_i18n::keys::framework::middleware::label::INVALID_HOST_HEADER,
+        );
         let host = match headers.get(header::HOST) {
             Some(h) => h.to_str().unwrap_or(&invalid),
             None => {
                 return Err((
                     StatusCode::BAD_REQUEST,
                     self.make_error_message(&crate::translation::t(
-                        runique_i18n::keys::middleware::label::NO_HOST,
+                        runique_i18n::keys::framework::middleware::label::NO_HOST,
                     )),
                 ));
             }
@@ -98,7 +99,7 @@ impl HostPolicy {
     }
 
     pub(crate) fn make_error_message(&self, _host: &str) -> String {
-        t(runique_i18n::keys::middleware::error::BAD_REQUEST).into_owned()
+        t(runique_i18n::keys::framework::middleware::error::BAD_REQUEST).into_owned()
     }
 }
 
@@ -127,7 +128,7 @@ pub(crate) async fn allowed_hosts_middleware(
                     level,
                     "{}",
                     crate::translation::t(
-                        runique_i18n::keys::middleware::log::HOST_REJECTED_NO_HOST_HEADER_URI
+                        runique_i18n::keys::framework::middleware::log::HOST_REJECTED_NO_HOST_HEADER_URI
                     )
                 );
             }
@@ -135,7 +136,7 @@ pub(crate) async fn allowed_hosts_middleware(
                 .security
                 .hosts
                 .make_error_message(&crate::translation::t(
-                    runique_i18n::keys::middleware::label::NO_HOST,
+                    runique_i18n::keys::framework::middleware::label::NO_HOST,
                 ));
             return (StatusCode::BAD_REQUEST, msg).into_response();
         }
@@ -143,7 +144,7 @@ pub(crate) async fn allowed_hosts_middleware(
 
     if !engine.security.hosts.is_host_allowed(host) {
         if let Some(level) = crate::log::log_level!(middleware.host_validation) {
-            crate::runique_log!(level, host = %host, "{}", crate::translation::t(runique_i18n::keys::middleware::log::HOST_REJECTED_NOT_ALLOWLIST));
+            crate::runique_log!(level, host = %host, "{}", crate::translation::t(runique_i18n::keys::framework::middleware::log::HOST_REJECTED_NOT_ALLOWLIST));
         }
         let msg = engine.security.hosts.make_error_message(host);
         return (StatusCode::BAD_REQUEST, msg).into_response();

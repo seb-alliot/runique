@@ -5,8 +5,9 @@
 use crate::{
     atomic::{AtomicBuilder, SourceItems},
     db::engine::DatabaseEngine,
+    migration::recover::repair_interrupted_run,
 };
-use anyhow::{Context, Result};
+use anyhow::Result;
 use runique_i18n::{t, tf};
 use std::path::{Path, PathBuf};
 
@@ -90,38 +91,6 @@ pub(crate) fn write(migration_dir: &Path, engine: Engine, runique_version: &str)
     Ok(())
 }
 
-/// Repairs a run the power cut short in `dir`, before the command reads
-/// anything there. When files changed since, the repair touches nothing: they
-/// are listed for the user to put right.
-pub(crate) fn repair_interrupted_run(dir: &Path) -> Result<()> {
-    repaired(dir, crate::atomic::recover_from(dir))
-}
-
-/// [`repair_interrupted_run`] for the migrations folder, whose runs may also have been
-/// rewriting entity files (`migration up` taking out a `renamed_from`).
-pub(crate) fn repair_interrupted_run_with_entities(dir: &Path, entities: &Path) -> Result<()> {
-    repaired(dir, crate::atomic::recover_from_both(dir, Some(entities)))
-}
-
-fn repaired(dir: &Path, outcome: std::io::Result<bool>) -> Result<()> {
-    let repaired = outcome.with_context(|| {
-        tf(
-            runique_i18n::keys::cli::error::INTERRUPTED_RUN,
-            &[dir.display()],
-        )
-    })?;
-    if repaired {
-        println!(
-            "{}",
-            tf(
-                runique_i18n::keys::cli::info::RUN_REPAIRED,
-                &[dir.display()]
-            )
-        );
-    }
-    Ok(())
-}
-
 /// For `makemigrations`: writes the crate when the project has none, for
 /// `engine`, the one the command is connected to. Only for the usual
 /// `<crate>/src` layout, and only when the crate's folder doesn't exist at
@@ -147,11 +116,14 @@ pub(crate) fn ensure(migrations_path: &str, engine: Engine) -> Result<()> {
     println!(
         "{}",
         tf(
-            runique_i18n::keys::migrate::info::CRATE_CREATED,
+            runique_i18n::keys::cli::migrate::info::CRATE_CREATED,
             &[migration_dir.display()]
         )
     );
-    println!("{}", t(runique_i18n::keys::makemigrations::hint::APPLY));
+    println!(
+        "{}",
+        t(runique_i18n::keys::cli::makemigrations::hint::APPLY)
+    );
     Ok(())
 }
 

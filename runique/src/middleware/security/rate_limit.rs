@@ -220,12 +220,12 @@ pub async fn rate_limit_middleware(
     } else {
         let retry_after_secs = limiter.retry_after_secs(&ip);
         if let Some(level) = crate::log::log_level!(middleware.rate_limit) {
-            crate::runique_log!(level, %ip, retry_after = retry_after_secs, "{}", crate::translation::t(runique_i18n::keys::middleware::log::RATE_LIMITED));
+            crate::runique_log!(level, %ip, retry_after = retry_after_secs, "{}", crate::translation::t(runique_i18n::keys::framework::middleware::log::RATE_LIMITED));
         }
         (
             StatusCode::TOO_MANY_REQUESTS,
             [(header::RETRY_AFTER, retry_after_secs.to_string())],
-            t(runique_i18n::keys::http::error::CODE_429).into_owned(),
+            t(runique_i18n::keys::framework::http::error::CODE_429).into_owned(),
         )
             .into_response()
     }

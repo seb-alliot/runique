@@ -240,8 +240,10 @@ impl<E: EntityTrait> RuniqueQueryBuilder<E> {
             0 => Ok(None),
             1 => Ok(Some(results.remove(0))),
             _ => Err(DbErr::Custom(
-                crate::translation::t(runique_i18n::keys::database::error::SEARCH_ONE_MULTIPLE)
-                    .into_owned(),
+                crate::translation::t(
+                    runique_i18n::keys::framework::database::error::SEARCH_ONE_MULTIPLE,
+                )
+                .into_owned(),
             )),
         }
     }
@@ -287,7 +289,7 @@ impl<E: EntityTrait> RuniqueQueryBuilder<E> {
             Ok(None) => Err(Box::new(AppError::new(ErrorContext::new(
                 ErrorType::NotFound,
                 StatusCode::NOT_FOUND,
-                &t(runique_i18n::keys::app::label::NOT_FOUND),
+                &t(runique_i18n::keys::framework::app::label::NOT_FOUND),
                 error_msg,
             )))),
             Err(e) => Err(Box::new(AppError::new(ErrorContext::database(e)))),

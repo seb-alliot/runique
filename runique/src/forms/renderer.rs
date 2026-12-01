@@ -39,7 +39,7 @@ impl FormRenderer {
     pub fn add_js(&mut self, files: &[&str]) {
         for file in files {
             if let Some(reason) = Self::validate_js_path(file) {
-                warn!(file = %file, reason = %crate::translation::t(reason), "{}", crate::translation::t(runique_i18n::keys::forms::log::SKIPPING_JS_FILE));
+                warn!(file = %file, reason = %crate::translation::t(reason), "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::SKIPPING_JS_FILE));
                 continue;
             }
             self.js_files.push(file.to_string());
@@ -48,13 +48,13 @@ impl FormRenderer {
 
     fn validate_js_path(file: &str) -> Option<&'static str> {
         if !file.ends_with(".js") {
-            return Some(runique_i18n::keys::forms::log::JS_NOT_JS);
+            return Some(runique_i18n::keys::framework::forms::log::JS_NOT_JS);
         }
         if file.starts_with('/') || file.starts_with('\\') {
-            return Some(runique_i18n::keys::forms::log::JS_ABSOLUTE);
+            return Some(runique_i18n::keys::framework::forms::log::JS_ABSOLUTE);
         }
         if file.contains("../") {
-            return Some(runique_i18n::keys::forms::log::JS_TRAVERSAL);
+            return Some(runique_i18n::keys::framework::forms::log::JS_TRAVERSAL);
         }
         None
     }
@@ -70,7 +70,7 @@ impl FormRenderer {
                 fields = fields.len(),
                 global_errors = errors.len(),
                 "{}",
-                crate::translation::t(runique_i18n::keys::forms::log::RENDER_START)
+                crate::translation::t(runique_i18n::keys::framework::forms::log::RENDER_START)
             );
         }
         let mut html = Vec::new();
@@ -84,16 +84,16 @@ impl FormRenderer {
             match field.render(&self.tera) {
                 Ok(rendered) => {
                     if let Some(level) = log_render {
-                        crate::runique_log!(level, field = %field.name(), "{}", crate::translation::t(runique_i18n::keys::forms::log::RENDERED_OK));
+                        crate::runique_log!(level, field = %field.name(), "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::RENDERED_OK));
                     }
                     html.push(rendered);
                 }
                 Err(e) => {
                     if let Some(level) = log_render {
-                        crate::runique_log!(level, field = %field.name(), error = %e, "{}", crate::translation::t(runique_i18n::keys::forms::log::RENDER_ERROR));
+                        crate::runique_log!(level, field = %field.name(), error = %e, "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::RENDER_ERROR));
                     }
                     return Err(tf(
-                        runique_i18n::keys::forms::error::FINALIZE,
+                        runique_i18n::keys::framework::forms::error::FINALIZE,
                         &[field.name(), &e],
                     )
                     .to_owned());
@@ -122,7 +122,7 @@ impl FormRenderer {
             .any(|name| name == template_name)
         {
             return Err(tf(
-                runique_i18n::keys::forms::error::TEMPLATE_MISSING,
+                runique_i18n::keys::framework::forms::error::TEMPLATE_MISSING,
                 &[template_name],
             )
             .to_owned());
@@ -130,9 +130,13 @@ impl FormRenderer {
 
         let mut context = Context::new();
         context.insert("errors", errors);
-        self.tera
-            .render(template_name, &context)
-            .map_err(|e| tf(runique_i18n::keys::forms::error::RENDER_ERRORS, &[&e]).to_owned())
+        self.tera.render(template_name, &context).map_err(|e| {
+            tf(
+                runique_i18n::keys::framework::forms::error::RENDER_ERRORS,
+                &[&e],
+            )
+            .to_owned()
+        })
     }
 
     pub(crate) fn render_js(&self) -> Result<String, String> {
@@ -147,7 +151,7 @@ impl FormRenderer {
             .any(|name| name == template_name)
         {
             return Err(tf(
-                runique_i18n::keys::forms::error::TEMPLATE_MISSING,
+                runique_i18n::keys::framework::forms::error::TEMPLATE_MISSING,
                 &[template_name],
             )
             .to_owned());
@@ -159,9 +163,13 @@ impl FormRenderer {
             context.insert("csp_nonce", nonce);
         }
 
-        self.tera
-            .render(template_name, &context)
-            .map_err(|e| tf(runique_i18n::keys::forms::error::RENDER_JS, &[&e]).to_owned())
+        self.tera.render(template_name, &context).map_err(|e| {
+            tf(
+                runique_i18n::keys::framework::forms::error::RENDER_JS,
+                &[&e],
+            )
+            .to_owned()
+        })
     }
 
     /// Renders a single field to HTML directly, bypassing the global-error

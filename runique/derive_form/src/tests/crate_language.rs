@@ -56,7 +56,7 @@ fn with_hindi(folder: &Folder) -> Vec<PathBuf> {
             r#"{ "name": "हिन्दी", "fallback": "en" }"#,
         ),
         folder.write(
-            "locales/hi/forms.json",
+            "locales/hi/framework/forms.json",
             r#"{ "error": { "required": "यह फ़ील्ड आवश्यक है" } }"#,
         ),
     ]
@@ -88,7 +88,10 @@ fn each_language_of_runique_is_read_from_the_crate_env() {
 
         let lang = lang.unwrap_or_else(|| panic!("{written}: no language read"));
         assert_eq!(lang.code(), code, "{written}");
-        messages.push(lang.get(keys::dsl::error::SIZE_TOO_LARGE).into_owned());
+        messages.push(
+            lang.get(keys::crates::dsl::error::SIZE_TOO_LARGE)
+                .into_owned(),
+        );
     }
     // One message, nine languages: nine texts.
     let mut different = messages.clone();
@@ -120,7 +123,10 @@ fn a_language_of_the_crate_locales_is_found() {
     let lang = lang.expect("the crate's language");
     assert_eq!(lang.code(), "hi");
     assert_ne!(lang, Lang::En);
-    assert_eq!(lang.get(keys::forms::error::REQUIRED), "यह फ़ील्ड आवश्यक है");
+    assert_eq!(
+        lang.get(keys::framework::forms::error::REQUIRED),
+        "यह फ़ील्ड आवश्यक है"
+    );
 }
 
 #[test]

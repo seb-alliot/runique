@@ -38,7 +38,7 @@ fn unsuitable(cause: &str) -> DbErr {
         cause,
         "{}",
         crate::translation::t(
-            runique_i18n::keys::auth::log::GROUP_TRANSFER_REFUSED_UNSUITABLE_RECEIVER
+            runique_i18n::keys::framework::auth::log::GROUP_TRANSFER_REFUSED_UNSUITABLE_RECEIVER
         )
     );
     DbErr::Custom(t(runique_i18n::keys::admin::transfer::error::UNSUITABLE).into_owned())
@@ -339,7 +339,7 @@ pub(crate) async fn plan<C: ConnectionTrait>(
         tracing::info!(
             "{}",
             crate::translation::t(
-                runique_i18n::keys::auth::log::GROUP_TRANSFER_REFUSED_RANKED_MEMBERS_ADMIN
+                runique_i18n::keys::framework::auth::log::GROUP_TRANSFER_REFUSED_RANKED_MEMBERS_ADMIN
             )
         );
         return Err(DbErr::Custom(

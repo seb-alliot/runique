@@ -2,5 +2,6 @@
 mod enum_object;
 mod extend_defaults;
 mod literal_defaults;
+mod match_arms;
 mod read_back_order;
 mod readonly_columns;

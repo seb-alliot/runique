@@ -97,8 +97,10 @@ impl RuniqueSessionStore {
         data.map(|plain| {
             self.key.seal(&plain, cookie_hash).ok_or_else(|| {
                 DbErr::Custom(
-                    crate::translation::t(runique_i18n::keys::session::error::ENCRYPT_FAILED)
-                        .into_owned(),
+                    crate::translation::t(
+                        runique_i18n::keys::framework::session::error::ENCRYPT_FAILED,
+                    )
+                    .into_owned(),
                 )
             })
         })
@@ -119,7 +121,7 @@ impl RuniqueSessionStore {
                 level,
                 "{}",
                 crate::translation::t(
-                    runique_i18n::keys::session::log::STORED_SESSION_DATA_COULD_NOT_DECRYPTED
+                    runique_i18n::keys::framework::session::log::STORED_SESSION_DATA_COULD_NOT_DECRYPTED
                 )
             );
         }
@@ -138,8 +140,10 @@ impl RuniqueSessionStore {
         // Reject early rather than let an opaque SQL error bubble up.
         if cookie_id.is_empty() {
             return Err(DbErr::Custom(
-                crate::translation::t(runique_i18n::keys::session::error::CREATE_EMPTY_COOKIE)
-                    .into_owned(),
+                crate::translation::t(
+                    runique_i18n::keys::framework::session::error::CREATE_EMPTY_COOKIE,
+                )
+                .into_owned(),
             ));
         }
         let model = ActiveModel {
@@ -248,8 +252,10 @@ impl RuniqueSessionStore {
     ) -> Result<(), DbErr> {
         if cookie_id.is_empty() {
             return Err(DbErr::Custom(
-                crate::translation::t(runique_i18n::keys::session::error::UPSERT_EMPTY_COOKIE)
-                    .into_owned(),
+                crate::translation::t(
+                    runique_i18n::keys::framework::session::error::UPSERT_EMPTY_COOKIE,
+                )
+                .into_owned(),
             ));
         }
         let cookie_hash = hash_cookie_id(cookie_id);
@@ -318,7 +324,7 @@ impl RuniqueSessionStore {
                         level,
                         "{}",
                         crate::translation::tf(
-                            runique_i18n::keys::session::log::SESSION_CLEANUP_ERROR,
+                            runique_i18n::keys::framework::session::log::SESSION_CLEANUP_ERROR,
                             &[e]
                         )
                     );

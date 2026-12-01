@@ -332,7 +332,7 @@ fn check_slots(entries: &[MiddlewareEntry]) -> Result<(), BuildError> {
     for entry in entries {
         if let Some(existing) = seen.insert(entry.slot, entry.name) {
             return Err(BuildError::validation(tf(
-                runique_i18n::keys::middleware::error::SLOT_COLLISION,
+                runique_i18n::keys::framework::middleware::error::SLOT_COLLISION,
                 &[
                     existing.to_string(),
                     entry.name.to_string(),
@@ -350,10 +350,10 @@ fn log_stack(entries: &[MiddlewareEntry]) {
             level,
             count = entries.len(),
             "{}",
-            crate::translation::t(runique_i18n::keys::middleware::log::MIDDLEWARE_STACK)
+            crate::translation::t(runique_i18n::keys::framework::middleware::log::MIDDLEWARE_STACK)
         );
         for entry in entries {
-            crate::runique_log!(level, slot = entry.slot, name = %entry.name, "{}", crate::translation::t(runique_i18n::keys::middleware::log::MIDDLEWARE_SLOT));
+            crate::runique_log!(level, slot = entry.slot, name = %entry.name, "{}", crate::translation::t(runique_i18n::keys::framework::middleware::log::MIDDLEWARE_SLOT));
         }
     }
 }

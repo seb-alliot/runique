@@ -66,14 +66,14 @@ impl fmt::Display for Issue {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Issue::TransactionEnded => f.write_str(&msg(
-                runique_i18n::keys::runique_test::error::TRANSACTION_ENDED,
+                runique_i18n::keys::framework::runique_test::error::TRANSACTION_ENDED,
             )),
             Issue::SwallowedFailures(n) => f.write_str(&msgf(
-                runique_i18n::keys::runique_test::error::SWALLOWED_FAILURES,
+                runique_i18n::keys::framework::runique_test::error::SWALLOWED_FAILURES,
                 &[n],
             )),
             Issue::RollbackFailed(e) => f.write_str(&msgf(
-                runique_i18n::keys::runique_test::error::ROLLBACK_FAILED,
+                runique_i18n::keys::framework::runique_test::error::ROLLBACK_FAILED,
                 &[e],
             )),
         }
@@ -91,7 +91,7 @@ pub struct TestFailure {
 impl fmt::Debug for TestFailure {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&msgf(
-            runique_i18n::keys::runique_test::error::TEST_FAILED,
+            runique_i18n::keys::framework::runique_test::error::TEST_FAILED,
             &[&self.name_test],
         ))
     }
@@ -130,11 +130,11 @@ fn reason_message<E: fmt::Display>(reason: &Reason<E>) -> Option<String> {
         Reason::Win => None,
         Reason::Error(e) => Some(e.to_string()),
         Reason::Panic(message) => Some(msgf(
-            runique_i18n::keys::runique_test::error::PANICKED,
+            runique_i18n::keys::framework::runique_test::error::PANICKED,
             &[message],
         )),
         Reason::TimedOut(secs) => Some(msgf(
-            runique_i18n::keys::runique_test::error::TIMED_OUT,
+            runique_i18n::keys::framework::runique_test::error::TIMED_OUT,
             &[secs],
         )),
         Reason::Setup(message) => Some(message.clone()),
@@ -158,12 +158,12 @@ impl<E: fmt::Display> fmt::Display for FormatResult<E> {
                 (false, _) => String::new(),
                 (true, false) => format!(
                     "  ✗ {}",
-                    msg(runique_i18n::keys::runique_test::error::QUERY_FAILED)
+                    msg(runique_i18n::keys::framework::runique_test::error::QUERY_FAILED)
                 ),
                 (true, true) => format!(
                     "  ✗ {} ({})",
-                    msg(runique_i18n::keys::runique_test::error::QUERY_FAILED),
-                    msg(runique_i18n::keys::runique_test::label::EXPECTED)
+                    msg(runique_i18n::keys::framework::runique_test::error::QUERY_FAILED),
+                    msg(runique_i18n::keys::framework::runique_test::label::EXPECTED)
                 ),
             };
             writeln!(
@@ -235,7 +235,7 @@ mod tests {
     #[test]
     fn messages_are_translated_with_their_arguments() {
         use super::{Issue, TestFailure, msg, msgf};
-        let key = runique_i18n::keys::runique_test::error::TRANSACTION_ENDED;
+        let key = runique_i18n::keys::framework::runique_test::error::TRANSACTION_ENDED;
         let lang = crate::translation::Lang::from_env().unwrap_or_default();
         assert_eq!(msg(key), lang.get(key));
         assert_ne!(msg(key), key);
@@ -254,7 +254,7 @@ mod tests {
         assert_eq!(failure.to_string(), format!("{failure:?}"));
         assert!(
             msgf(
-                runique_i18n::keys::runique_test::error::SWALLOWED_FAILURES,
+                runique_i18n::keys::framework::runique_test::error::SWALLOWED_FAILURES,
                 &[7]
             )
             .contains('7')

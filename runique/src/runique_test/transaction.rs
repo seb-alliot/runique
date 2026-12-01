@@ -59,7 +59,7 @@ impl TestTransaction for ADb {
         // SQLite file: the test database has to be named on purpose.
         if !vars.contains_key("DATABASE_URL") && !vars.contains_key("DB_ENGINE") {
             return Err(DbErr::Custom(
-                msg(runique_i18n::keys::runique_test::error::NO_DB_CONFIG).into_owned(),
+                msg(runique_i18n::keys::framework::runique_test::error::NO_DB_CONFIG).into_owned(),
             ));
         }
         // The file only: a key missing from it must not be filled in from the
@@ -77,7 +77,7 @@ impl TestTransaction for ADb {
         if config.url.contains(":memory:") || config.url.contains("mode=memory") {
             format!(
                 "{target} ({})",
-                msg(runique_i18n::keys::runique_test::label::IN_MEMORY)
+                msg(runique_i18n::keys::framework::runique_test::label::IN_MEMORY)
             )
         } else {
             target
@@ -150,10 +150,12 @@ impl TestTransaction for ADb {
             // Can't happen, since `begin_test` always opens one; still an error
             // rather than a panic, because this runs outside the panic guard.
             Some(RuniqueDb::Conn(_)) => Err(DbErr::Custom(
-                msg(runique_i18n::keys::runique_test::error::NOT_A_TRANSACTION).into_owned(),
+                msg(runique_i18n::keys::framework::runique_test::error::NOT_A_TRANSACTION)
+                    .into_owned(),
             )),
             None => Err(DbErr::Custom(
-                msg(runique_i18n::keys::runique_test::error::CLONE_OUTLIVED).into_owned(),
+                msg(runique_i18n::keys::framework::runique_test::error::CLONE_OUTLIVED)
+                    .into_owned(),
             )),
         }
     }
@@ -184,7 +186,9 @@ mod tests {
         let shown = <ADb as TestTransaction>::describe(&memory);
         assert!(shown.contains("SQLite"), "{shown}");
         assert!(
-            shown.contains(&*msg(runique_i18n::keys::runique_test::label::IN_MEMORY)),
+            shown.contains(&*msg(
+                runique_i18n::keys::framework::runique_test::label::IN_MEMORY
+            )),
             "{shown}"
         );
 
@@ -197,7 +201,9 @@ mod tests {
             "{shown}"
         );
         assert!(
-            !shown.contains(&*msg(runique_i18n::keys::runique_test::label::IN_MEMORY)),
+            !shown.contains(&*msg(
+                runique_i18n::keys::framework::runique_test::label::IN_MEMORY
+            )),
             "{shown}"
         );
     }

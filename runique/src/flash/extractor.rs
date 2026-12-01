@@ -40,7 +40,7 @@ impl Message {
             .await
             .trace(
                 crate::log::log_level!(session.store),
-                runique_i18n::keys::session::log::READ_FLASH,
+                runique_i18n::keys::framework::session::log::READ_FLASH,
             )
             .flatten()
             .unwrap_or_default();
@@ -48,7 +48,7 @@ impl Message {
         messages.push(msg);
         self.session.insert(FLASH_KEY, messages).await.trace(
             crate::log::log_level!(session.store),
-            runique_i18n::keys::session::log::FLASH_INSERT,
+            runique_i18n::keys::framework::session::log::FLASH_INSERT,
         );
     }
 
@@ -71,7 +71,7 @@ impl Message {
             .await
             .trace(
                 crate::log::log_level!(session.store),
-                runique_i18n::keys::session::log::READ_FLASH,
+                runique_i18n::keys::framework::session::log::READ_FLASH,
             )
             .flatten()
             .unwrap_or_default();
@@ -79,7 +79,7 @@ impl Message {
         // Deletes after reading for “flash” effect
         self.session.remove::<Messages>(FLASH_KEY).await.trace(
             crate::log::log_level!(session.store),
-            runique_i18n::keys::session::log::FLASH_REMOVE,
+            runique_i18n::keys::framework::session::log::FLASH_REMOVE,
         );
         messages
     }

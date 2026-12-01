@@ -1,6 +1,6 @@
 //! `max_size`/`max_size_mb` value parsing (with optional unit suffix).
 use crate::message::say;
-use runique_i18n::keys::dsl::error;
+use runique_i18n::keys::crates::dsl::error;
 use syn::{Ident, LitInt, Result, parse::ParseStream};
 
 /// Parses a size with unit (KB, MB, GB). Returns the value in Bytes.

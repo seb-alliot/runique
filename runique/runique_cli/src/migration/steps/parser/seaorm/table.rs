@@ -9,7 +9,7 @@ use runique_i18n::{t, tf};
 pub fn parse_seaorm_source(source: &str) -> Result<ParsedSchema> {
     let file = syn::parse_str::<syn::File>(source).map_err(|e| {
         anyhow::anyhow!(tf(
-            runique_i18n::keys::makemigrations::error::PARSE_ERROR,
+            runique_i18n::keys::cli::makemigrations::error::PARSE_ERROR,
             &[e]
         ))
     })?;
@@ -17,7 +17,7 @@ pub fn parse_seaorm_source(source: &str) -> Result<ParsedSchema> {
     visitor.visit_file(&file);
     let table_name = visitor.table_name.ok_or_else(|| {
         anyhow::anyhow!(t(
-            runique_i18n::keys::makemigrations::error::CANNOT_EXTRACT_TABLE_NAME
+            runique_i18n::keys::cli::makemigrations::error::CANNOT_EXTRACT_TABLE_NAME
         ))
     })?;
     // The columns of a table are written as one chain, `.col(a).col(b)`,

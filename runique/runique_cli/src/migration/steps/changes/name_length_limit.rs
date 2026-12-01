@@ -1,6 +1,6 @@
 //! Length limit of the generated names (FK constraints, indexes) per engine.
 use crate::migration::types::Changes;
-use runique_i18n::{keys::makemigrations::error, tf};
+use runique_i18n::{keys::cli::makemigrations::error, tf};
 
 /// Scans a set of changes for FK constraint / index names that would exceed
 /// MySQL's 64-character identifier limit (63 used here as the shared safe bound —

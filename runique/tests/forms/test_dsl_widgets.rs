@@ -157,8 +157,10 @@ async fn audio_and_video_are_media_fields_checked_by_their_kind() {
         assert_eq!(
             video.error().cloned(),
             Some(
-                runique::translation::t(runique_i18n::keys::forms::error::FILE_INVALID_VIDEO)
-                    .into_owned()
+                runique::translation::t(
+                    runique_i18n::keys::framework::forms::error::FILE_INVALID_VIDEO
+                )
+                .into_owned()
             )
         );
     }

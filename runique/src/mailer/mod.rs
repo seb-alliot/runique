@@ -116,7 +116,11 @@ pub fn mailer_init(config: MailerConfig) {
     if MAILER_CONFIG.set(config).is_err()
         && let Some(level) = crate::log::log_level!(mailer.send)
     {
-        crate::runique_log!(level, "{}", t(runique_i18n::keys::mailer::log::INIT_TWICE));
+        crate::runique_log!(
+            level,
+            "{}",
+            t(runique_i18n::keys::framework::mailer::log::INIT_TWICE)
+        );
     }
 }
 
@@ -226,7 +230,7 @@ impl Email {
     ) -> Result<Self, String> {
         let rendered = tera.render(template_name, &ctx).map_err(|e| {
             tf(
-                runique_i18n::keys::mailer::error::TEMPLATE,
+                runique_i18n::keys::framework::mailer::error::TEMPLATE,
                 &[template_name.to_string(), e.to_string()],
             )
         })?;
@@ -238,7 +242,9 @@ impl Email {
     /// headers of its own (CRLF injection): refused, never stripped.
     fn check_subject(&self) -> Result<(), String> {
         if self.subject.contains(['\r', '\n']) {
-            return Err(t(runique_i18n::keys::mailer::error::SUBJECT_LINE_BREAK).into_owned());
+            return Err(
+                t(runique_i18n::keys::framework::mailer::error::SUBJECT_LINE_BREAK).into_owned(),
+            );
         }
         Ok(())
     }
@@ -250,13 +256,13 @@ impl Email {
         let config = config().ok_or_else(|| {
             if let Some(level) = crate::log::log_level!(mailer.send)
             {
-                crate::runique_log!(level, to = %self.to, subject = %self.subject, "{}", crate::translation::t(runique_i18n::keys::mailer::log::SEND_MAILER_NOT_CONFIGURED));
+                crate::runique_log!(level, to = %self.to, subject = %self.subject, "{}", crate::translation::t(runique_i18n::keys::framework::mailer::log::SEND_MAILER_NOT_CONFIGURED));
             }
-            t(runique_i18n::keys::mailer::error::NOT_CONFIGURED).into_owned()
+            t(runique_i18n::keys::framework::mailer::error::NOT_CONFIGURED).into_owned()
         })?;
 
         if self.html.is_none() && self.text.is_none() {
-            return Err(t(runique_i18n::keys::mailer::error::NO_CONTENT).into_owned());
+            return Err(t(runique_i18n::keys::framework::mailer::error::NO_CONTENT).into_owned());
         }
         self.check_subject()?;
 
@@ -265,7 +271,7 @@ impl Email {
             MailerBackend::Smtp => "smtp",
         };
         if let Some(level) = crate::log::log_level!(mailer.send) {
-            crate::runique_log!(level, to = %self.to, subject = %self.subject, backend, "{}", crate::translation::t(runique_i18n::keys::mailer::log::SEND));
+            crate::runique_log!(level, to = %self.to, subject = %self.subject, backend, "{}", crate::translation::t(runique_i18n::keys::framework::mailer::log::SEND));
         }
         let result = match config.backend {
             MailerBackend::Console => self.send_console(config),
@@ -274,7 +280,7 @@ impl Email {
         if let Err(ref e) = result
             && let Some(level) = crate::log::log_level!(mailer.send)
         {
-            crate::runique_log!(level, error = %e, backend, "{}", crate::translation::t(runique_i18n::keys::mailer::log::SEND_ERROR));
+            crate::runique_log!(level, error = %e, backend, "{}", crate::translation::t(runique_i18n::keys::framework::mailer::log::SEND_ERROR));
         }
         result
     }
@@ -285,18 +291,23 @@ impl Email {
             .as_deref()
             .or(self.text.as_deref())
             .map(str::to_string)
-            .unwrap_or_else(|| t(runique_i18n::keys::mailer::label::NO_CONTENT).into_owned());
+            .unwrap_or_else(|| {
+                t(runique_i18n::keys::framework::mailer::label::NO_CONTENT).into_owned()
+            });
 
         println!(
             "\n{}\n{}\n{}\n{}{}\n\n{}\n{}",
             "─".repeat(60),
             crate::translation::tf(
-                runique_i18n::keys::mailer::label::PREVIEW_FROM,
+                runique_i18n::keys::framework::mailer::label::PREVIEW_FROM,
                 &[&config.from]
             ),
-            crate::translation::tf(runique_i18n::keys::mailer::label::PREVIEW_TO, &[&self.to]),
             crate::translation::tf(
-                runique_i18n::keys::mailer::label::PREVIEW_SUBJECT,
+                runique_i18n::keys::framework::mailer::label::PREVIEW_TO,
+                &[&self.to]
+            ),
+            crate::translation::tf(
+                runique_i18n::keys::framework::mailer::label::PREVIEW_SUBJECT,
                 &[&self.subject]
             ),
             self.reply_to
@@ -304,7 +315,7 @@ impl Email {
                 .map(|r| format!(
                     "\n{}",
                     crate::translation::tf(
-                        runique_i18n::keys::mailer::label::PREVIEW_REPLY_TO,
+                        runique_i18n::keys::framework::mailer::label::PREVIEW_REPLY_TO,
                         &[r]
                     )
                 ))
@@ -319,19 +330,29 @@ impl Email {
         let from = config
             .from
             .parse::<lettre::message::Mailbox>()
-            .map_err(|e| tf(runique_i18n::keys::mailer::error::INVALID_SENDER, &[e]))?;
+            .map_err(|e| {
+                tf(
+                    runique_i18n::keys::framework::mailer::error::INVALID_SENDER,
+                    &[e],
+                )
+            })?;
 
-        let to = self
-            .to
-            .parse::<lettre::message::Mailbox>()
-            .map_err(|e| tf(runique_i18n::keys::mailer::error::INVALID_RECIPIENT, &[e]))?;
+        let to = self.to.parse::<lettre::message::Mailbox>().map_err(|e| {
+            tf(
+                runique_i18n::keys::framework::mailer::error::INVALID_RECIPIENT,
+                &[e],
+            )
+        })?;
 
         let mut builder = Message::builder().from(from).to(to).subject(self.subject);
 
         if let Some(reply_to) = &self.reply_to {
-            let rt = reply_to
-                .parse::<lettre::message::Mailbox>()
-                .map_err(|e| tf(runique_i18n::keys::mailer::error::INVALID_REPLY_TO, &[e]))?;
+            let rt = reply_to.parse::<lettre::message::Mailbox>().map_err(|e| {
+                tf(
+                    runique_i18n::keys::framework::mailer::error::INVALID_REPLY_TO,
+                    &[e],
+                )
+            })?;
             builder = builder.reply_to(rt);
         }
 
@@ -339,36 +360,58 @@ impl Email {
             builder
                 .header(ContentType::TEXT_HTML)
                 .body(html)
-                .map_err(|e| tf(runique_i18n::keys::mailer::error::BUILD_FAILED, &[e]))?
+                .map_err(|e| {
+                    tf(
+                        runique_i18n::keys::framework::mailer::error::BUILD_FAILED,
+                        &[e],
+                    )
+                })?
         } else if let Some(text) = self.text {
             builder
                 .header(ContentType::TEXT_PLAIN)
                 .body(text)
-                .map_err(|e| tf(runique_i18n::keys::mailer::error::BUILD_FAILED, &[e]))?
+                .map_err(|e| {
+                    tf(
+                        runique_i18n::keys::framework::mailer::error::BUILD_FAILED,
+                        &[e],
+                    )
+                })?
         } else {
-            return Err(t(runique_i18n::keys::mailer::error::NO_CONTENT).into_owned());
+            return Err(t(runique_i18n::keys::framework::mailer::error::NO_CONTENT).into_owned());
         };
 
         let creds = Credentials::new(config.username.clone(), config.password.clone());
 
         let transport = if config.starttls {
             AsyncSmtpTransport::<Tokio1Executor>::starttls_relay(&config.host)
-                .map_err(|e| tf(runique_i18n::keys::mailer::error::SMTP_CONNECTION, &[e]))?
+                .map_err(|e| {
+                    tf(
+                        runique_i18n::keys::framework::mailer::error::SMTP_CONNECTION,
+                        &[e],
+                    )
+                })?
                 .port(config.port)
                 .credentials(creds)
                 .build()
         } else {
             AsyncSmtpTransport::<Tokio1Executor>::relay(&config.host)
-                .map_err(|e| tf(runique_i18n::keys::mailer::error::SMTP_CONNECTION, &[e]))?
+                .map_err(|e| {
+                    tf(
+                        runique_i18n::keys::framework::mailer::error::SMTP_CONNECTION,
+                        &[e],
+                    )
+                })?
                 .port(config.port)
                 .credentials(creds)
                 .build()
         };
 
-        transport
-            .send(message)
-            .await
-            .map_err(|e| tf(runique_i18n::keys::mailer::error::SEND_FAILED, &[e]))?;
+        transport.send(message).await.map_err(|e| {
+            tf(
+                runique_i18n::keys::framework::mailer::error::SEND_FAILED,
+                &[e],
+            )
+        })?;
 
         Ok(())
     }

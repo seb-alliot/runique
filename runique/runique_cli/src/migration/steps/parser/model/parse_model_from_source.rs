@@ -15,7 +15,7 @@ pub fn parse_model_from_source(source: &str) -> Result<Option<ParsedModel>> {
         bail!(
             "{}",
             tf(
-                runique_i18n::keys::makemigrations::error::MODELS_IN_ONE_FILE,
+                runique_i18n::keys::cli::makemigrations::error::MODELS_IN_ONE_FILE,
                 &[models.len()]
             )
         );

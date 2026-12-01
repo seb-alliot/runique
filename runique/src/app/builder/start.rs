@@ -17,7 +17,7 @@ pub(super) fn start_logging(config: &mut RuniqueConfig) -> Vec<WorkerGuard> {
 pub(super) fn check_timezone(timezone: &str) -> Result<(), BuildError> {
     if !timezone.is_empty() && timezone.parse::<chrono_tz::Tz>().is_err() {
         return Err(BuildError::validation(crate::translation::tf(
-            runique_i18n::keys::build::error::TIMEZONE_UNKNOWN,
+            runique_i18n::keys::framework::build::error::TIMEZONE_UNKNOWN,
             &[timezone],
         )));
     }
@@ -29,7 +29,7 @@ pub(super) fn check_timezone(timezone: &str) -> Result<(), BuildError> {
 /// read as translations stops the start; what it leaves untranslated or
 /// misspells is only said.
 pub(super) fn load_project_locales(wanted: Option<&str>) -> Result<(), BuildError> {
-    use crate::translation::{Lang, keys::build, load_project, project_dir, tf};
+    use crate::translation::{Lang, keys::framework::build, load_project, project_dir, tf};
     use runique_i18n::{set_default_lang, set_lang};
 
     let report = load_project(&project_dir())

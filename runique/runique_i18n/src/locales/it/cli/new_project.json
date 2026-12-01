@@ -1,0 +1,20 @@
+{
+  "info": {
+    "creating_project": "Creazione del progetto '{}'...",
+    "project_created": "Progetto '{}' creato con successo!",
+    "getting_started": "Per iniziare:"
+  },
+  "error": {
+    "name_empty": "Il nome del progetto non può essere vuoto",
+    "name_invalid": "Il nome del progetto deve contenere solo lettere, numeri, _ o -",
+    "name_dash": "Il nome del progetto non può iniziare con -",
+    "folder_exists": "La cartella '{}' esiste già",
+    "name_digit": "Il nome del progetto non può iniziare con una cifra",
+    "name_reserved": "'{}' è riservato (parola chiave o crate di Rust, nome di cargo o di Windows, o parte del progetto generato): scegli un altro nome"
+  },
+  "hint": {
+    "cd": "cd {}",
+    "cargo_run": "cargo run",
+    "migration_up": "runique migration up      (crea le tabelle del framework: account, sessioni, permessi)"
+  }
+}

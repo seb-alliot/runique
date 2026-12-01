@@ -45,7 +45,7 @@ pub fn compute_main_changes(
         anyhow::bail!(
             "{}",
             tf(
-                runique_i18n::keys::makemigrations::error::PRIMARY_KEY_CHANGED,
+                runique_i18n::keys::cli::makemigrations::error::PRIMARY_KEY_CHANGED,
                 &[changed_keys.join("\n")]
             )
         );

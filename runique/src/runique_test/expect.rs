@@ -33,7 +33,7 @@ pub async fn expect_db_error<T>(
     match attempt {
         Err(refused) => Ok(refused),
         Ok(_) => Err(DbErr::Custom(
-            msg(runique_i18n::keys::runique_test::error::NOT_REFUSED).into_owned(),
+            msg(runique_i18n::keys::framework::runique_test::error::NOT_REFUSED).into_owned(),
         )),
     }
 }

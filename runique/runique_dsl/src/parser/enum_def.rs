@@ -2,7 +2,7 @@
 //! `Name: [...]` line.
 use crate::ast::{EnumBackingType, EnumDef, EnumVariant};
 use crate::message::say;
-use runique_i18n::keys::dsl::error;
+use runique_i18n::keys::crates::dsl::error;
 use std::collections::{HashMap, HashSet};
 use syn::{
     Ident, Result, Token,

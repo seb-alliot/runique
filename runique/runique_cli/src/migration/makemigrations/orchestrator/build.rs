@@ -25,7 +25,7 @@ impl BuilderOrchestrator<'_> {
             println!(
                 "{}",
                 tf(
-                    runique_i18n::keys::makemigrations::info::FILES_READY,
+                    runique_i18n::keys::cli::makemigrations::info::FILES_READY,
                     &[module_count]
                 )
             );
@@ -33,12 +33,15 @@ impl BuilderOrchestrator<'_> {
             println!(
                 "{}",
                 tf(
-                    runique_i18n::keys::makemigrations::info::WAITING_UNCHANGED,
+                    runique_i18n::keys::cli::makemigrations::info::WAITING_UNCHANGED,
                     &[self.waiting.len()]
                 )
             );
         }
-        println!("{}", t(runique_i18n::keys::makemigrations::hint::APPLY));
+        println!(
+            "{}",
+            t(runique_i18n::keys::cli::makemigrations::hint::APPLY)
+        );
         warn_unmigrated_type_changes(&self.checked);
         Ok(())
     }

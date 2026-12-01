@@ -31,3 +31,17 @@ impl Order {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_stage_runs_at_the_place_of_what_it_holds() {
+        assert!(Order::of(Stage::CreateEnums) == Order::CreateEnumTypes);
+        assert!(Order::of(Stage::RenameEnums) == Order::RenameEnumTypes);
+        assert!(Order::of(Stage::Tables) == Order::CreateTable);
+        assert!(Order::of(Stage::EnumValues) == Order::RenameEnumValues);
+        assert!(Order::of(Stage::DropTables) == Order::DeleteTable);
+    }
+}

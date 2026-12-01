@@ -148,8 +148,10 @@ impl<E: EntityTrait> Objects<E> {
     ) -> Result<E::Model, DbErr> {
         E::find_by_id(id).one(db).await?.ok_or_else(|| {
             DbErr::RecordNotFound(
-                crate::translation::t(runique_i18n::keys::database::error::RECORD_NOT_FOUND)
-                    .into_owned(),
+                crate::translation::t(
+                    runique_i18n::keys::framework::database::error::RECORD_NOT_FOUND,
+                )
+                .into_owned(),
             )
         })
     }
@@ -190,7 +192,7 @@ impl<E: EntityTrait> Objects<E> {
             Ok(None) => Err(Box::new(AppError::new(ErrorContext::new(
                 ErrorType::NotFound,
                 StatusCode::NOT_FOUND,
-                &t(runique_i18n::keys::app::label::NOT_FOUND),
+                &t(runique_i18n::keys::framework::app::label::NOT_FOUND),
                 error_msg,
             )))),
             Err(e) => Err(Box::new(AppError::new(ErrorContext::database(e)))),

@@ -1,10 +1,12 @@
-//! The translations a project brings: its own `locales/` folder, laid out as
-//! Runique's (`locales/<language>/<subject>.json`).
+//! The translations a project brings: its own `locales/` folder, one folder
+//! per language as Runique's.
 //!
 //! A folder named after one of Runique's languages adds to it: a message of
-//! the same key takes the place of Runique's, a subject of the project's own
-//! (`shop.json`) gives it its keys (`shop.title`). A folder of another name
-//! is a language Runique doesn't ship, described by its `lang.json`.
+//! the same key takes the place of Runique's (a file at the same path,
+//! `framework/forms.json`), a subject of the project's own (`shop.json`, at
+//! the root of the language's folder) gives it its keys (`shop.title`). A
+//! folder of another name is a language Runique doesn't ship, described by
+//! its `lang.json`.
 //!
 //! The folder is read once, when the application or the command starts.
 use crate::{
@@ -56,7 +58,7 @@ pub enum LocaleError {
 
 impl fmt::Display for LocaleError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        use keys::locales::error;
+        use keys::crates::locales::error;
         match self {
             Self::Unreadable { path, reason } | Self::Invalid { path, reason } => {
                 write!(f, "{}: {reason}", path.display())
@@ -91,9 +93,10 @@ pub struct LanguageReport {
     /// How many messages the folder holds.
     pub messages: usize,
     /// For a new language: Runique's messages it doesn't translate, counted
-    /// by subject. They are shown in the language it falls back on.
+    /// by folder (`framework`, `admin`, `cli`, `crates`). They are shown in
+    /// the language it falls back on.
     pub missing: Vec<(String, usize)>,
-    /// Keys written under one of Runique's subjects that Runique doesn't
+    /// Keys written under one of Runique's folders that Runique doesn't
     /// have: nothing asks for them, almost always a misspelt key.
     pub unknown: Vec<String>,
     /// Messages replacing one of Runique's with another number of `{}`:
@@ -259,7 +262,7 @@ fn read_language(folder: &Path) -> Result<LanguageFolder, LocaleError> {
         let json: Value = serde_json::from_str(&text).map_err(|e| invalid(e.to_string()))?;
         if !json.is_object() {
             return Err(invalid(
-                t(keys::locales::error::EXPECTED_OBJECT).into_owned(),
+                t(keys::crates::locales::error::EXPECTED_OBJECT).into_owned(),
             ));
         }
         only_text(&json, &mut Vec::new(), &path)?;

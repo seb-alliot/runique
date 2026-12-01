@@ -93,8 +93,10 @@ where
 
         if db.get_database_backend() != DbBackend::Postgres {
             return Err(DbErr::Custom(
-                crate::translation::t(runique_i18n::keys::database::error::LIST_POSTGRES_ONLY)
-                    .into_owned(),
+                crate::translation::t(
+                    runique_i18n::keys::framework::database::error::LIST_POSTGRES_ONLY,
+                )
+                .into_owned(),
             ));
         }
         const ALIAS: &str = "runique_list_values";
@@ -125,7 +127,7 @@ where
             for raw in joined.iter().flat_map(|j| j.split('\u{1f}')) {
                 let stored = raw.parse::<V::Value>().map_err(|_| {
                     DbErr::Custom(crate::translation::tf(
-                        runique_i18n::keys::database::error::LIST_VALUE_NOT_IN_ENUM,
+                        runique_i18n::keys::framework::database::error::LIST_VALUE_NOT_IN_ENUM,
                         &[raw],
                     ))
                 })?;

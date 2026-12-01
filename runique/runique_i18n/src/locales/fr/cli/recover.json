@@ -1,0 +1,8 @@
+{
+  "info": {
+    "run_repaired": "Un lancement interrompu a été réparé dans '{}'."
+  },
+  "error": {
+    "interrupted_run": "Un lancement a été interrompu dans '{}' et des fichiers ont changé depuis. Rien n'a été touché. Corrigez ceux listés ci-dessous, puis relancez la commande :"
+  }
+}

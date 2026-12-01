@@ -43,7 +43,9 @@ impl Function<TeraResult<Value>> for CsrfTokenFunction {
         let mut escaped = Vec::new();
         escape_html(token, &mut escaped).map_err(|e| {
             tera::Error::chain(
-                crate::translation::t(runique_i18n::keys::csrf::error::ESCAPE_TOKEN_FAILED),
+                crate::translation::t(
+                    runique_i18n::keys::framework::csrf::error::ESCAPE_TOKEN_FAILED,
+                ),
                 e,
             )
         })?;
@@ -127,7 +129,7 @@ pub async fn csrf_middleware(
     let Some(session_token) = session_csrf_token(&session, secret).await else {
         return (
             StatusCode::INTERNAL_SERVER_ERROR,
-            t(runique_i18n::keys::csrf::error::SESSION_WRITE),
+            t(runique_i18n::keys::framework::csrf::error::SESSION_WRITE),
         )
             .into_response();
     };
@@ -158,11 +160,11 @@ pub async fn csrf_middleware(
                 _ => {
                     log_refusal(
                         req.uri().path(),
-                        runique_i18n::keys::csrf::log::REASON_HEADER_INVALID,
+                        runique_i18n::keys::framework::csrf::log::REASON_HEADER_INVALID,
                     );
                     return (
                         StatusCode::FORBIDDEN,
-                        t(runique_i18n::keys::csrf::error::INVALID),
+                        t(runique_i18n::keys::framework::csrf::error::INVALID),
                     )
                         .into_response();
                 }
@@ -180,11 +182,11 @@ pub async fn csrf_middleware(
             if !is_form {
                 log_refusal(
                     req.uri().path(),
-                    runique_i18n::keys::csrf::log::REASON_NOT_A_FORM,
+                    runique_i18n::keys::framework::csrf::log::REASON_NOT_A_FORM,
                 );
                 return (
                     StatusCode::FORBIDDEN,
-                    t(runique_i18n::keys::csrf::error::REQUIRED),
+                    t(runique_i18n::keys::framework::csrf::error::REQUIRED),
                 )
                     .into_response();
             }
@@ -194,11 +196,11 @@ pub async fn csrf_middleware(
             if from_another_site(&req) {
                 log_refusal(
                     req.uri().path(),
-                    runique_i18n::keys::csrf::log::REASON_CROSS_SITE,
+                    runique_i18n::keys::framework::csrf::log::REASON_CROSS_SITE,
                 );
                 return (
                     StatusCode::FORBIDDEN,
-                    t(runique_i18n::keys::csrf::error::CROSS_SITE),
+                    t(runique_i18n::keys::framework::csrf::error::CROSS_SITE),
                 )
                     .into_response();
             }
@@ -246,7 +248,7 @@ pub(crate) fn log_refusal(at: &str, reason: &'static str) {
             at = %at,
             reason = %t(reason),
             "{}",
-            t(runique_i18n::keys::csrf::log::REFUSED)
+            t(runique_i18n::keys::framework::csrf::log::REFUSED)
         );
     }
 }
@@ -267,7 +269,11 @@ fn from_another_site(req: &Request<Body>) -> bool {
 /// auth flow only has to call this.
 pub async fn rotate_csrf_token(session: &Session) -> Result<(), tower_sessions::session::Error> {
     if let Some(level) = crate::log::log_level!(middleware.csrf) {
-        crate::runique_log!(level, "{}", t(runique_i18n::keys::csrf::log::TOKEN_DROPPED));
+        crate::runique_log!(
+            level,
+            "{}",
+            t(runique_i18n::keys::framework::csrf::log::TOKEN_DROPPED)
+        );
     }
     session.remove_value(CSRF_TOKEN_KEY).await.map(|_| ())
 }
@@ -282,20 +288,24 @@ async fn session_csrf_token(session: &Session, secret: &str) -> Option<CsrfToken
         .await
         .trace(
             crate::log::log_level!(middleware.csrf),
-            runique_i18n::keys::csrf::log::READ_TOKEN,
+            runique_i18n::keys::framework::csrf::log::READ_TOKEN,
         )
         .flatten()
     {
         session.insert(CSRF_TOKEN_KEY, &token).await.trace(
             crate::log::log_level!(middleware.csrf),
-            runique_i18n::keys::csrf::log::KEEP_TOKEN,
+            runique_i18n::keys::framework::csrf::log::KEEP_TOKEN,
         )?;
         return Some(token);
     }
     // A new token means the session had none: a first visit, a rotation, or a
     // session that expired — the forms of pages opened before it will be refused.
     if let Some(level) = crate::log::log_level!(middleware.csrf) {
-        crate::runique_log!(level, "{}", t(runique_i18n::keys::csrf::log::TOKEN_NEW));
+        crate::runique_log!(
+            level,
+            "{}",
+            t(runique_i18n::keys::framework::csrf::log::TOKEN_NEW)
+        );
     }
     let token = if is_authenticated(session).await {
         let user_id: Pk = session
@@ -303,7 +313,7 @@ async fn session_csrf_token(session: &Session, secret: &str) -> Option<CsrfToken
             .await
             .trace(
                 crate::log::log_level!(middleware.csrf),
-                runique_i18n::keys::csrf::log::READ_ACCOUNT,
+                runique_i18n::keys::framework::csrf::log::READ_ACCOUNT,
             )
             .flatten()
             .unwrap_or_default();
@@ -319,7 +329,7 @@ async fn session_csrf_token(session: &Session, secret: &str) -> Option<CsrfToken
     };
     session.insert(CSRF_TOKEN_KEY, &token).await.trace(
         crate::log::log_level!(middleware.csrf),
-        runique_i18n::keys::csrf::log::WRITE_TOKEN,
+        runique_i18n::keys::framework::csrf::log::WRITE_TOKEN,
     )?;
     Some(token)
 }

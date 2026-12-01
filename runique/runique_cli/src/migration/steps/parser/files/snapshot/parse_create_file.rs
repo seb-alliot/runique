@@ -4,13 +4,13 @@ use super::*;
 pub fn parse_create_file(path: &str) -> Result<ParsedSchema> {
     let source: String = fs::read_to_string(path).with_context(|| {
         tf(
-            runique_i18n::keys::makemigrations::error::CANNOT_READ_FILE,
+            runique_i18n::keys::cli::makemigrations::error::CANNOT_READ_FILE,
             &[path],
         )
     })?;
     parse_seaorm_source(&source).with_context(|| {
         tf(
-            runique_i18n::keys::makemigrations::error::CANNOT_PARSE,
+            runique_i18n::keys::cli::makemigrations::error::CANNOT_PARSE,
             &[path],
         )
     })

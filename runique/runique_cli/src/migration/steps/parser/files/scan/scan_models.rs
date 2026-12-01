@@ -30,7 +30,7 @@ pub fn scan_models(entities_path: &str) -> Result<ScannedEntities> {
 
         let source = fs::read_to_string(&path).with_context(|| {
             tf(
-                runique_i18n::keys::makemigrations::error::CANNOT_READ_FILE,
+                runique_i18n::keys::cli::makemigrations::error::CANNOT_READ_FILE,
                 &[path.display()],
             )
         })?;
@@ -43,7 +43,7 @@ pub fn scan_models(entities_path: &str) -> Result<ScannedEntities> {
             ..
         }) = parse_model_from_source(&source).with_context(|| {
             tf(
-                runique_i18n::keys::makemigrations::error::INVALID_MODEL,
+                runique_i18n::keys::cli::makemigrations::error::INVALID_MODEL,
                 &[path.display()],
             )
         })? {
@@ -97,7 +97,7 @@ pub fn scan_models(entities_path: &str) -> Result<ScannedEntities> {
         anyhow::bail!(
             "{}",
             tf(
-                runique_i18n::keys::makemigrations::error::ENUM_DECLARED_TWICE,
+                runique_i18n::keys::cli::makemigrations::error::ENUM_DECLARED_TWICE,
                 &[declared_twice.join("\n")]
             )
         );
@@ -108,7 +108,7 @@ pub fn scan_models(entities_path: &str) -> Result<ScannedEntities> {
                 anyhow::bail!(
                     "{}",
                     tf(
-                        runique_i18n::keys::makemigrations::error::BELONGS_TO_UNKNOWN,
+                        runique_i18n::keys::cli::makemigrations::error::BELONGS_TO_UNKNOWN,
                         &[
                             schema.table_name.as_str(),
                             fk.to_table.as_str(),
@@ -132,7 +132,7 @@ pub fn scan_models(entities_path: &str) -> Result<ScannedEntities> {
             anyhow::bail!(
                 "{}",
                 tf(
-                    runique_i18n::keys::makemigrations::error::DUPLICATE_TABLE,
+                    runique_i18n::keys::cli::makemigrations::error::DUPLICATE_TABLE,
                     &[table]
                 )
             );

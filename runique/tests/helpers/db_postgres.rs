@@ -33,7 +33,12 @@ use runique::sea_orm::{
 /// Charge `.env.test` si présent, puis retourne une connexion PostgreSQL.
 /// Retourne `None` si `DATABASE_URL_PG` n'est pas défini (test ignoré).
 pub async fn connect() -> Option<DatabaseConnection> {
-    let url = super::db_isolation::isolated_url("DATABASE_URL_PG").await?;
+    let Some(url) = super::db_isolation::isolated_url("DATABASE_URL_PG").await else {
+        eprintln!(
+            "SKIPPED: DATABASE_URL_PG is not set, the Postgres part of this test did not run"
+        );
+        return None;
+    };
     match Database::connect(&url).await {
         Ok(db) => Some(db),
         Err(e) => panic!(

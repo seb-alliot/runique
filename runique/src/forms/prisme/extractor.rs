@@ -70,7 +70,7 @@ where
     let engine = req.extensions().get::<AEngine>().cloned().ok_or_else(|| {
         BodyRefusal::Status(
             StatusCode::INTERNAL_SERVER_ERROR,
-            t(runique_i18n::keys::forms::error::CONFIG_NOT_FOUND).to_string(),
+            t(runique_i18n::keys::framework::forms::error::CONFIG_NOT_FOUND).to_string(),
         )
     })?;
     let config = engine.config.clone();
@@ -82,7 +82,7 @@ where
         .ok_or_else(|| {
             BodyRefusal::Status(
                 StatusCode::INTERNAL_SERVER_ERROR,
-                t(runique_i18n::keys::csrf::error::MISSING).to_string(),
+                t(runique_i18n::keys::framework::csrf::error::MISSING).to_string(),
             )
         })?;
 

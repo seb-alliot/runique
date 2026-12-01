@@ -20,23 +20,24 @@ pub const COLOR_ENV: &str = crate::versions::TEST_COLOR_ENV;
 /// No argument runs every test in `src/runique_test/`, `file` only the tests of
 /// `src/runique_test/<file>.rs`, and `file` + `test` that single test.
 pub fn run_tests(file: Option<&str>, test: Option<&str>) -> Result<()> {
-    let cargo_toml = fs::read_to_string("Cargo.toml")
-        .context(t(runique_i18n::keys::test_runner::error::NO_CARGO_TOML))?;
+    let cargo_toml = fs::read_to_string("Cargo.toml").context(t(
+        runique_i18n::keys::cli::test_runner::error::NO_CARGO_TOML,
+    ))?;
     match test_utils_placement(&cargo_toml) {
         TestUtils::DevOnly => {}
         TestUtils::Missing => bail!(
             "{}",
-            t(runique_i18n::keys::test_runner::error::TEST_UTILS_MISSING)
+            t(runique_i18n::keys::cli::test_runner::error::TEST_UTILS_MISSING)
         ),
         TestUtils::Shipped => bail!(
             "{}",
-            t(runique_i18n::keys::test_runner::error::TEST_UTILS_SHIPPED)
+            t(runique_i18n::keys::cli::test_runner::error::TEST_UTILS_SHIPPED)
         ),
     }
 
     let dir = Path::new(TEST_DIR);
     let mod_src = fs::read_to_string(dir.join("mod.rs"))
-        .context(t(runique_i18n::keys::test_runner::error::NO_MOD_FILE))?;
+        .context(t(runique_i18n::keys::cli::test_runner::error::NO_MOD_FILE))?;
 
     let declaration = ["src/main.rs", "src/lib.rs"]
         .iter()
@@ -45,12 +46,12 @@ pub fn run_tests(file: Option<&str>, test: Option<&str>) -> Result<()> {
     match declaration {
         None => bail!(
             "{}",
-            t(runique_i18n::keys::test_runner::error::MODULE_NOT_DECLARED)
+            t(runique_i18n::keys::cli::test_runner::error::MODULE_NOT_DECLARED)
         ),
         Some(false) if !module_file_is_gated(&mod_src) => {
             bail!(
                 "{}",
-                t(runique_i18n::keys::test_runner::error::MODULE_NOT_GATED)
+                t(runique_i18n::keys::cli::test_runner::error::MODULE_NOT_GATED)
             )
         }
         Some(_) => {}
@@ -62,7 +63,7 @@ pub fn run_tests(file: Option<&str>, test: Option<&str>) -> Result<()> {
         eprintln!(
             "{}",
             tf(
-                runique_i18n::keys::test_runner::error::FILE_NOT_DECLARED_WARNING,
+                runique_i18n::keys::cli::test_runner::error::FILE_NOT_DECLARED_WARNING,
                 &[stem, stem]
             )
         );
@@ -72,7 +73,7 @@ pub fn run_tests(file: Option<&str>, test: Option<&str>) -> Result<()> {
             bail!(
                 "{}",
                 tf(
-                    runique_i18n::keys::test_runner::error::NO_TEST_FILE,
+                    runique_i18n::keys::cli::test_runner::error::NO_TEST_FILE,
                     &[file, files.join(", ").as_str()]
                 )
             );
@@ -81,7 +82,7 @@ pub fn run_tests(file: Option<&str>, test: Option<&str>) -> Result<()> {
             bail!(
                 "{}",
                 tf(
-                    runique_i18n::keys::test_runner::error::FILE_NOT_DECLARED,
+                    runique_i18n::keys::cli::test_runner::error::FILE_NOT_DECLARED,
                     &[file, file]
                 )
             );
@@ -109,19 +110,20 @@ pub fn run_tests(file: Option<&str>, test: Option<&str>) -> Result<()> {
         command.env(COLOR_ENV, "1");
     }
     let mut child = command.spawn().context(t(
-        runique_i18n::keys::test_runner::error::CARGO_SPAWN_FAILED,
+        runique_i18n::keys::cli::test_runner::error::CARGO_SPAWN_FAILED,
     ))?;
     if let Some(output) = child.stdout.take() {
-        forward_spaced(output, &mut std::io::stdout(), color)
-            .context(t(runique_i18n::keys::test_runner::error::OUTPUT_FAILED))?;
+        forward_spaced(output, &mut std::io::stdout(), color).context(t(
+            runique_i18n::keys::cli::test_runner::error::OUTPUT_FAILED,
+        ))?;
     }
-    let status = child
-        .wait()
-        .context(t(runique_i18n::keys::test_runner::error::CARGO_WAIT_FAILED))?;
+    let status = child.wait().context(t(
+        runique_i18n::keys::cli::test_runner::error::CARGO_WAIT_FAILED,
+    ))?;
     if !status.success() {
         bail!(
             "{}",
-            t(runique_i18n::keys::test_runner::error::TESTS_FAILED)
+            t(runique_i18n::keys::cli::test_runner::error::TESTS_FAILED)
         );
     }
     Ok(())
@@ -245,12 +247,12 @@ fn check_test_exists(file: &str, test: &str, full_name: &str) -> Result<()> {
         .stderr(Stdio::inherit())
         .output()
         .context(t(
-            runique_i18n::keys::test_runner::error::CARGO_SPAWN_FAILED,
+            runique_i18n::keys::cli::test_runner::error::CARGO_SPAWN_FAILED,
         ))?;
     if !output.status.success() {
         bail!(
             "{}",
-            t(runique_i18n::keys::test_runner::error::BUILD_FAILED)
+            t(runique_i18n::keys::cli::test_runner::error::BUILD_FAILED)
         );
     }
     let names = parse_test_list(&String::from_utf8_lossy(&output.stdout));
@@ -262,7 +264,7 @@ fn check_test_exists(file: &str, test: &str, full_name: &str) -> Result<()> {
         bail!(
             "{}",
             tf(
-                runique_i18n::keys::test_runner::error::NO_SUCH_TEST,
+                runique_i18n::keys::cli::test_runner::error::NO_SUCH_TEST,
                 &[test, file, available.join(", ").as_str()]
             )
         );
@@ -403,7 +405,7 @@ fn test_files(dir: &Path) -> Result<Vec<String>> {
     let mut stems: Vec<String> = fs::read_dir(dir)
         .with_context(|| {
             tf(
-                runique_i18n::keys::test_runner::error::DIR_READ_FAILED,
+                runique_i18n::keys::cli::test_runner::error::DIR_READ_FAILED,
                 &[dir.display()],
             )
         })?

@@ -4,12 +4,11 @@ use super::*;
 /// description of it (`cargo metadata`): the ones the project asks for and
 /// the ones they bring with them.
 pub(crate) fn features_of(metadata: &str) -> Result<Vec<String>> {
-    let missing = || {
-        anyhow!(t(runique_i18n::keys::makemigrations::error::PROJECT_PK_NO_RUNIQUE).into_owned())
-    };
+    let missing =
+        || anyhow!(t(runique_i18n::keys::cli::master::error::PROJECT_PK_NO_RUNIQUE).into_owned());
     let json: serde_json::Value = serde_json::from_str(metadata).map_err(|e| {
         anyhow!(tf(
-            runique_i18n::keys::makemigrations::error::PROJECT_PK_CARGO,
+            runique_i18n::keys::cli::master::error::PROJECT_PK_CARGO,
             &[e.to_string()]
         ))
     })?;

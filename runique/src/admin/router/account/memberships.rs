@@ -62,7 +62,7 @@ pub(crate) async fn memberships_view(
 
     let form = req.form::<ConfirmForm<user::Entity>>(form_names::GROUPS);
     let message = match ValidationForm::try_form(form, &req).await {
-        Err(_) => Err(t(runique_i18n::keys::csrf::error::INVALID_OR_MISSING).into_owned()),
+        Err(_) => Err(t(runique_i18n::keys::framework::csrf::error::INVALID_OR_MISSING).into_owned()),
         Ok(_) => match ticked_groups(&req) {
             None => Err(Refusal::new(RefusalReason::NoRight).message()),
             Some(groups) => set_memberships(&user, target, &groups, &req.engine.db)

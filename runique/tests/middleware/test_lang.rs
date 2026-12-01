@@ -184,10 +184,10 @@ async fn built(with_lang: bool) -> Router {
 #[serial]
 async fn the_builder_puts_handlers_and_error_pages_in_the_visitors_language() {
     let _site = Site::in_lang(Lang::En);
-    let german_404 = Lang::De.get(runique::translation::keys::http::error::CODE_404);
+    let german_404 = Lang::De.get(runique::translation::keys::framework::http::error::CODE_404);
     assert_ne!(
         german_404,
-        Lang::En.get(runique::translation::keys::http::error::CODE_404)
+        Lang::En.get(runique::translation::keys::framework::http::error::CODE_404)
     );
 
     let app = built(true).await;

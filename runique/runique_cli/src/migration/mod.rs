@@ -16,8 +16,8 @@ pub mod steps;
 
 pub mod helpers;
 pub mod makemigrations;
-pub(crate) mod master;
 pub mod paths;
+pub(crate) mod recover;
 pub mod runtime;
 pub mod types;
 

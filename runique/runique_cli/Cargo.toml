@@ -41,6 +41,7 @@ serde_json.workspace = true
 rand.workspace = true
 uuid.workspace = true
 validator.workspace = true
+indexmap.workspace = true
 
 # Database: the commands connect, and read what is already migrated.
 sea-orm.workspace = true

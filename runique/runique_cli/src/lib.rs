@@ -8,6 +8,7 @@ pub(crate) mod atomic;
 pub(crate) mod auth;
 pub mod create_superuser;
 pub mod db;
+pub(crate) mod master;
 pub mod migration;
 pub mod new_project;
 pub mod test_runner;

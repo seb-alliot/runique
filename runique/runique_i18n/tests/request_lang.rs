@@ -5,7 +5,7 @@ use runique_i18n::{Lang, current_lang, keys, load_project, set_lang, t, with_lan
 use serial_test::serial;
 use std::{fs, future::Future, path::Path};
 
-const REQUIRED: &str = keys::forms::error::REQUIRED;
+const REQUIRED: &str = keys::framework::forms::error::REQUIRED;
 
 fn asked(header: &str) -> Option<Lang> {
     Lang::from_accept_language(header)
@@ -117,14 +117,14 @@ fn the_header_picks_a_language_of_the_project() {
     let root = std::env::temp_dir().join(format!("rq_request_lang_{}", std::process::id()));
     let _ = fs::remove_dir_all(&root);
     let dir = root.join("locales");
-    fs::create_dir_all(dir.join("nl")).unwrap();
+    fs::create_dir_all(dir.join("nl/framework")).unwrap();
     fs::write(
         dir.join("nl/lang.json"),
         r#"{ "name": "Nederlands", "aliases": ["nl-be"], "fallback": "fr" }"#,
     )
     .unwrap();
     fs::write(
-        dir.join("nl/forms.json"),
+        dir.join("nl/framework/forms.json"),
         r#"{ "error": { "required": "Verplicht" } }"#,
     )
     .unwrap();

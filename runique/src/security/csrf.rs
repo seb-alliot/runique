@@ -93,7 +93,7 @@ fn static_text(key: &'static str) -> &'static str {
 /// Masking for BREACH protection
 pub fn mask_csrf_token(token_hex: &str) -> Result<String, &'static str> {
     let token_bytes = hex::decode(token_hex)
-        .map_err(|_| static_text(runique_i18n::keys::csrf::error::INVALID_HEX_TOKEN))?;
+        .map_err(|_| static_text(runique_i18n::keys::framework::csrf::error::INVALID_HEX_TOKEN))?;
 
     let mut rng = rand::rng();
 
@@ -118,12 +118,12 @@ pub fn mask_csrf_token(token_hex: &str) -> Result<String, &'static str> {
 pub fn unmask_csrf_token(masked_token_b64: &str) -> Result<String, &'static str> {
     let decoded = general_purpose::URL_SAFE_NO_PAD
         .decode(masked_token_b64)
-        .map_err(|_| static_text(runique_i18n::keys::csrf::error::INVALID_BASE64))?;
+        .map_err(|_| static_text(runique_i18n::keys::framework::csrf::error::INVALID_BASE64))?;
 
     // Check that the size is even (mask + token)
     if decoded.len() % 2 != 0 {
         return Err(static_text(
-            runique_i18n::keys::csrf::error::INVALID_TOKEN_LENGTH,
+            runique_i18n::keys::framework::csrf::error::INVALID_TOKEN_LENGTH,
         ));
     }
 

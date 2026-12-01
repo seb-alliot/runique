@@ -38,7 +38,7 @@ pub(crate) fn cleared_files(
     for path in rust_files(Path::new(entities_path))? {
         let source = fs::read_to_string(&path).with_context(|| {
             tf(
-                runique_i18n::keys::makemigrations::error::CANNOT_READ_FILE,
+                runique_i18n::keys::cli::makemigrations::error::CANNOT_READ_FILE,
                 &[path.display()],
             )
         })?;
@@ -53,7 +53,7 @@ pub(crate) fn cleared_files(
             println!(
                 "{}",
                 tf(
-                    runique_i18n::keys::migrate::error::RENAMED_FROM_KEPT,
+                    runique_i18n::keys::cli::migrate::error::RENAMED_FROM_KEPT,
                     &[path.display()]
                 )
             );
@@ -546,5 +546,53 @@ model! { Shop, table: "shops", pk: id => i32, { renamed_from: text [label: "rena
             r#"model! { Shop, table: "bakery", pk: id => i32, { title: text } }"#
         );
         assert!(cleared_files(&format!("{folder}/missing"), &model("bakery")).is_err());
+    }
+
+    fn texts(tokens: TokenStream) -> Vec<String> {
+        let mut out = Vec::new();
+        flat_tokens(tokens, &mut out);
+        out.into_iter().map(|(text, _)| text).collect()
+    }
+
+    // Each delimiter is written as itself, opening and closing, and what is
+    // inside comes between; `same_except` alone could not tell `(` from `[`,
+    // the two sides being read the same way.
+    #[test]
+    fn a_group_is_opened_with_its_own_delimiters() {
+        let source = "f(a) { b } [c, d]";
+        assert_eq!(
+            texts(source.parse().unwrap()),
+            ["f", "(", "a", ")", "{", "b", "}", "[", "c", ",", "d", "]"]
+        );
+    }
+
+    // A group with no delimiter (what a macro leaves around an expression)
+    // opens and closes on empty text.
+    #[test]
+    fn a_group_without_delimiter_adds_empty_tokens() {
+        let inner: TokenStream = "a b".parse().unwrap();
+        let tokens: TokenStream = [TokenTree::Group(proc_macro2::Group::new(
+            Delimiter::None,
+            inner,
+        ))]
+        .into_iter()
+        .collect();
+        assert_eq!(texts(tokens), ["", "a", "b", ""]);
+    }
+
+    // Where a token is, a group included: from its opening to its closing.
+    #[test]
+    fn tokens_keep_their_place_in_the_source() {
+        let mut out = Vec::new();
+        flat_tokens("ab (cd)".parse().unwrap(), &mut out);
+        assert_eq!(
+            out,
+            [
+                ("ab".to_string(), 0..2),
+                ("(".to_string(), 3..4),
+                ("cd".to_string(), 4..6),
+                (")".to_string(), 6..7),
+            ]
+        );
     }
 }

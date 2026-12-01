@@ -1,7 +1,7 @@
 //! Foreign key action keywords, read in `belongs_to: Model via column [...]`.
 use crate::ast::FkAction;
 use crate::message::say;
-use runique_i18n::keys::dsl::error;
+use runique_i18n::keys::crates::dsl::error;
 use syn::{Ident, Result};
 
 /// A foreign key action keyword — `cascade`, `set_null`, `restrict`,

@@ -34,11 +34,11 @@ pub fn reverse(engine: &AEngine, name: &str) -> Option<String> {
 /// Why a named URL could not be built.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum UrlError {
-    #[error("{}", crate::translation::tf(runique_i18n::keys::app::error::ROUTE_NOT_FOUND, &[.0]))]
+    #[error("{}", crate::translation::tf(runique_i18n::keys::framework::app::error::ROUTE_NOT_FOUND, &[.0]))]
     UnknownRoute(String),
-    #[error("{}", crate::translation::tf(runique_i18n::keys::app::error::ROUTE_MISSING_PARAMETER, &[.route, .param]))]
+    #[error("{}", crate::translation::tf(runique_i18n::keys::framework::app::error::ROUTE_MISSING_PARAMETER, &[.route, .param]))]
     MissingParam { route: String, param: String },
-    #[error("{}", crate::translation::tf(runique_i18n::keys::app::error::ROUTE_UNKNOWN_PARAMETER, &[.route, .param]))]
+    #[error("{}", crate::translation::tf(runique_i18n::keys::framework::app::error::ROUTE_UNKNOWN_PARAMETER, &[.route, .param]))]
     UnknownParam { route: String, param: String },
 }
 

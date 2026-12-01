@@ -51,7 +51,7 @@ impl<P> RuniqueAppBuilder<P> {
         self.validate()?;
         if !self.all_ready() {
             return Err(BuildError::validation(crate::translation::t(
-                runique_i18n::keys::build::error::NOT_READY,
+                runique_i18n::keys::framework::build::error::NOT_READY,
             )));
         }
 
@@ -169,7 +169,7 @@ fn warn_hsts_preload(config: &RuniqueConfig) {
             include_subdomains = config.security.hsts_include_subdomains,
             "{}",
             crate::translation::t(
-                runique_i18n::keys::build::log::HSTS_PRELOAD_SET_BUT_COMBO_INVALID
+                runique_i18n::keys::framework::build::log::HSTS_PRELOAD_SET_BUT_COMBO_INVALID
             )
         );
     }
@@ -177,7 +177,10 @@ fn warn_hsts_preload(config: &RuniqueConfig) {
 
 fn warn_debug_in_prod(config: &RuniqueConfig) {
     if config.debug && !config.dev {
-        tracing::warn!("{}", t(runique_i18n::keys::build::log::DEBUG_IN_PROD));
+        tracing::warn!(
+            "{}",
+            t(runique_i18n::keys::framework::build::log::DEBUG_IN_PROD)
+        );
     }
 }
 

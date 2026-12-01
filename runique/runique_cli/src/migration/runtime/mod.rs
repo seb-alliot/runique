@@ -45,7 +45,7 @@ mod tests {
         let db = sqlite().await;
         let manager = SchemaManager::new(&db);
         let refusal = tf(
-            runique_i18n::keys::migrate::error::SQLITE_KEY_CHANGE,
+            runique_i18n::keys::cli::migrate::error::SQLITE_KEY_CHANGE,
             &["menus"],
         );
         let key = ForeignKey::create()

@@ -151,7 +151,7 @@ impl ModelSchema {
     pub fn build(self) -> Result<ModelSchema, String> {
         if self.primary_key.is_none() {
             return Err(crate::translation::tf(
-                runique_i18n::keys::build::error::SCHEMA_NO_PRIMARY_KEY,
+                runique_i18n::keys::framework::build::error::SCHEMA_NO_PRIMARY_KEY,
                 &[&self.model_name],
             ));
         }
@@ -178,7 +178,7 @@ impl ModelSchema {
                     None => panic!(
                         "{}",
                         crate::translation::tf(
-                            runique_i18n::keys::forms::error::MODEL_FORM_UNKNOWN_FIELD,
+                            runique_i18n::keys::framework::forms::error::MODEL_FORM_UNKNOWN_FIELD,
                             &[self.model_name.to_string(), field_name.to_string()],
                         )
                     ),
@@ -230,7 +230,7 @@ impl ModelSchema {
                     panic!(
                         "{}",
                         crate::translation::tf(
-                            runique_i18n::keys::forms::error::MODEL_FORM_PASSWORD_REPLACED,
+                            runique_i18n::keys::framework::forms::error::MODEL_FORM_PASSWORD_REPLACED,
                             &[
                                 self.model_name.to_string(),
                                 col.name.to_string(),
@@ -243,7 +243,7 @@ impl ModelSchema {
                     panic!(
                         "{}",
                         crate::translation::tf(
-                            runique_i18n::keys::forms::error::MODEL_FORM_INTEGER_REPLACED,
+                            runique_i18n::keys::framework::forms::error::MODEL_FORM_INTEGER_REPLACED,
                             &[
                                 self.model_name.to_string(),
                                 col.name.to_string(),
@@ -260,7 +260,7 @@ impl ModelSchema {
                 panic!(
                     "{}",
                     crate::translation::tf(
-                        runique_i18n::keys::forms::error::MODEL_FORM_LOOSENED,
+                        runique_i18n::keys::framework::forms::error::MODEL_FORM_LOOSENED,
                         &[
                             self.model_name.to_string(),
                             col.name.to_string(),
@@ -273,7 +273,8 @@ impl ModelSchema {
             };
             let shown = |v: Option<String>| {
                 v.unwrap_or_else(|| {
-                    crate::translation::t(runique_i18n::keys::forms::label::NO_LIMIT).into_owned()
+                    crate::translation::t(runique_i18n::keys::framework::forms::label::NO_LIMIT)
+                        .into_owned()
                 })
             };
             if let Some(max) = col.max_length
@@ -345,7 +346,7 @@ impl ModelSchema {
                     loosened(
                         "max_digits",
                         crate::translation::tf(
-                            runique_i18n::keys::forms::label::DIGITS_BEFORE_POINT,
+                            runique_i18n::keys::framework::forms::label::DIGITS_BEFORE_POINT,
                             &[integer_digits],
                         ),
                         shown(bounds.max_integer_digits.map(|v| format!("{v}"))),

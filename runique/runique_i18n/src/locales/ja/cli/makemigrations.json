@@ -1,0 +1,57 @@
+{
+  "error": {
+    "destructive_detected": "破壊的な変更が検出されました:",
+    "destructive_require_force": "--force を使用してこれらの破壊的な変更を適用してください。",
+    "long_identifier_detected": "生成されたSQL識別子が長すぎます（MySQLの上限：64文字）：",
+    "long_identifier_rename_required": "関係するテーブル名/カラム名を短くしてください — Runiqueは識別子を自動的に切り詰めません。",
+    "type_change_not_migrated": "警告：--force によりこれらの列の型変更は通過しましたが、まだマイグレーションされません。マイグレーションにはコメントしか含まれず、スナップショットにはすでに新しい型が記録されています：",
+    "type_change_write_by_hand": "`runique migration up` の前に、そのマイグレーションの up() と down() を手で書いてください（alter_table / modify_column）。そうしないと、データベースは古い型のままで、何も通知されません。",
+    "applied_unknown": "次のマイグレーションはデータベースに記録されていますが、lib.rs にありません：\n  {}\nこのデータベースは別のプロジェクトのものか、マイグレーションファイルが削除されています。何も書き込まれていません。",
+    "snapshot_unreadable": "スナップショット {} は読み取れないか、スナップショットではありません。何も書き込まれていません。",
+    "snapshot_misnamed": "スナップショット {} はテーブル `{}` を記述しています：ファイル名はテーブル名と同じでなければなりません。何も書き込まれていません。",
+    "enum_snapshot_misnamed": "スナップショット {} は enum `{}` を記述しています：ファイル名は enum 名と同じでなければなりません。何も書き込まれていません。",
+    "duplicate_table": "`{}` という名前のテーブルが 2 つあります。リストフィールドのテーブル名は `<モデルのテーブル>_<フィールド>` です：フィールドまたはもう一方のテーブルの名前を変更してください。",
+    "parallel_changes": "同じテーブルに対して、2 つのマイグレーションが同じ地点から始まっています：\n  {}\n並行して書かれたものです：Runique はテーブルがどちらに従うべきか判断できません。何も書き込まれていません。",
+    "rename_with_new_key": "テーブル `{}` はこの実行で名前変更され、同時に `{}` への新しい外部キーが追加されていますが、その対象もこの実行で作成または名前変更されます。2 段階に分けてください：まず名前変更、`runique migration up`、その後に外部キー。",
+    "renamed_twice": "2 つのテーブルが `{}` から名前変更されたと宣言しています：`{}` と `{}`。1 つのテーブルは 1 つにしかなれません：どちらかの `renamed_from` を削除してください。",
+    "primary_key_changed": "これらのテーブルの主キーが変更されましたが、Runique はまだ主キーを移行できません：\n{}\nモデルに元のキーを戻してください。すべてのテーブルで型が変わった場合は、プロジェクトの Cargo.toml でキーの feature（`big-pk`、`pk-uuid`）が追加または削除されています：元に戻してください。\n`--force` でもこの拒否は解除されません。何も書き込まれていません。",
+    "enum_declared_twice": "これらの enum は複数のモデルで宣言されています：\n{}\nenum の名前はデータベース内で 1 つの型です：宣言できるのは 1 回だけです。どちらかの名前を変更してください（例：`StatutCommande`、`StatutFacture`）。\n`--force` でもこの拒否は解除されません。何も書き込まれていません。",
+    "folder_named_rs": "`{}` はフォルダですが、名前が `.rs` で終わっています：Runique はこのフォルダ内のすべての `.rs` をファイルとして読み込みます。フォルダの名前を変更するか、別の場所に移動してください。何も書き込まれていません。",
+    "cannot_read_file": "ファイルを読み込めません: {}",
+    "cannot_read_directory": "フォルダーを読み込めません: {}",
+    "cannot_parse": "解析できません: {}",
+    "parse_error": "解析エラー: {}",
+    "cannot_extract_enum_type": "enum の型を取り出せません",
+    "cannot_extract_table_name": "テーブル名を取り出せません",
+    "invalid_model": "無効な `model!`: {}",
+    "invalid_extend": "無効な `extend!`: {}",
+    "models_in_one_file": "{} 個の `model!` 宣言が1つのファイルにあります — 1ファイルに1モデルです",
+    "belongs_to_unknown": "{}: `belongs_to: {} via {}` — モデル `{}` ({}/{}.rs) も、その名前のフレームワークのテーブルもありません",
+    "destructive_drop_table": "  {}: DROP TABLE (データが失われます)",
+    "destructive_drop_column": "  {}.{}: DROP COLUMN (データが失われます)",
+    "destructive_change_type": "  {}.{}: 型 {} -> {}",
+    "destructive_leave_enum": "  {}.{}: enum -> {} (手動のマイグレーションが必要です)",
+    "destructive_enter_enum": "  {}.{}: {} -> enum (手動のマイグレーションが必要です)",
+    "destructive_make_required": "  {}.{}: nullable -> not_null (デフォルト値か既存行の埋め込みが必要です)",
+    "destructive_narrow_length": "  {}.{}: 長さ {} -> {} (長い値は切り詰められるか拒否されます)",
+    "destructive_narrow_decimal": "  {}.{}: decimal {} -> {} (桁の多い値は丸められるか拒否されます)",
+    "destructive_drop_key": "  {}.{}: DROP FOREIGN KEY -> {} (孤立した行が残る可能性があります)",
+    "destructive_add_cascade_key": "  {}.{}: ADD FOREIGN KEY -> {} ON DELETE CASCADE (既存の行が削除される可能性があります)",
+    "key_name_too_long": "  {} ({} 文字、最大 {}) — テーブル名、'{}'、または参照先テーブル名を短くしてください",
+    "index_name_too_long": "  {} ({} 文字、最大 {}) — このインデックスのテーブル名か列名を短くしてください"
+  },
+  "info": {
+    "files_ready": "{}個のファイルが移行の準備ができています。",
+    "snapshots_upgraded": "{}個のスナップショットを列の長さを記録するよう更新しました（マイグレーションなし）。",
+    "no_changes": "変更は検出されませんでした：モデルはスナップショットと一致しています。",
+    "waiting_removed": "保留中のマイグレーション {} 件を削除しました：モデルは再びスナップショットと一致しています。",
+    "waiting_unchanged": "保留中のマイグレーション {} 件は変更なし：何も書き換えられていません。",
+    "paused_tables": "一時停止中のテーブル（`managed: false`）、makemigrations は無視します：{}"
+  },
+  "hint": {
+    "apply": "保留中のマイグレーションを適用するには：runique migration up"
+  },
+  "label": {
+    "default_length": "デフォルト"
+  }
+}

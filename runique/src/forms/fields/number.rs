@@ -298,7 +298,7 @@ impl FormField for NumericField {
     }
 
     async fn validate(&mut self) -> bool {
-        if self.fails_required(runique_i18n::keys::forms::error::NUMBER_REQUIRED) {
+        if self.fails_required(runique_i18n::keys::framework::forms::error::NUMBER_REQUIRED) {
             return false;
         }
         let val = self.base.value.trim();
@@ -316,14 +316,14 @@ impl FormField for NumericField {
 
         if current_digits < self.min_digits.unwrap_or(0) {
             self.set_error(tf(
-                runique_i18n::keys::forms::error::PRECISION_MIN,
+                runique_i18n::keys::framework::forms::error::PRECISION_MIN,
                 &[&self.min_digits.unwrap_or(0)],
             ));
             return false;
         }
         if current_digits > self.max_digits.unwrap_or(usize::MAX) {
             self.set_error(tf(
-                runique_i18n::keys::forms::error::PRECISION_MAX,
+                runique_i18n::keys::framework::forms::error::PRECISION_MAX,
                 &[&self.max_digits.unwrap_or(usize::MAX)],
             ));
             return false;
@@ -337,7 +337,7 @@ impl FormField for NumericField {
                 .len();
             if integer_digits > max {
                 self.set_error(tf(
-                    runique_i18n::keys::forms::error::INTEGER_DIGITS_MAX,
+                    runique_i18n::keys::framework::forms::error::INTEGER_DIGITS_MAX,
                     &[&max],
                 ));
                 return false;
@@ -349,7 +349,8 @@ impl FormField for NumericField {
             NumericConfig::Integer { min, max } => {
                 let Ok(v) = normalized.parse::<i128>() else {
                     self.set_error(
-                        t(runique_i18n::keys::forms::error::INTEGER_REQUIRED).to_string(),
+                        t(runique_i18n::keys::framework::forms::error::INTEGER_REQUIRED)
+                            .to_string(),
                     );
                     return false;
                 };
@@ -358,14 +359,20 @@ impl FormField for NumericField {
                 let hi = max.map_or(hi, |m| hi.min(m.into()));
                 if v < lo {
                     let msg = Self::bound_message(&self.min_message, || {
-                        tf(runique_i18n::keys::forms::error::MIN_VALUE, &[&lo])
+                        tf(
+                            runique_i18n::keys::framework::forms::error::MIN_VALUE,
+                            &[&lo],
+                        )
                     });
                     self.set_error(msg);
                     return false;
                 }
                 if v > hi {
                     let msg = Self::bound_message(&self.max_message, || {
-                        tf(runique_i18n::keys::forms::error::MAX_VALUE, &[&hi])
+                        tf(
+                            runique_i18n::keys::framework::forms::error::MAX_VALUE,
+                            &[&hi],
+                        )
                     });
                     self.set_error(msg);
                     return false;
@@ -388,7 +395,9 @@ impl FormField for NumericField {
                 };
                 if (is_decimal && decimal_value.is_none()) || (!is_decimal && float_value.is_none())
                 {
-                    self.set_error(t(runique_i18n::keys::forms::error::NUMBER_INVALID).to_string());
+                    self.set_error(
+                        t(runique_i18n::keys::framework::forms::error::NUMBER_INVALID).to_string(),
+                    );
                     return false;
                 }
                 if let Some(f) = value.as_ref() {
@@ -406,7 +415,8 @@ impl FormField for NumericField {
                         let (Ok(min), Ok(max)) = (bound(f.min, f64::MIN), bound(f.max, f64::MAX))
                         else {
                             self.set_error(
-                                t(runique_i18n::keys::forms::error::NUMBER_INVALID).to_string(),
+                                t(runique_i18n::keys::framework::forms::error::NUMBER_INVALID)
+                                    .to_string(),
                             );
                             return false;
                         };
@@ -414,7 +424,10 @@ impl FormField for NumericField {
                             && v < min
                         {
                             let msg = Self::bound_message(&self.min_message, || {
-                                tf(runique_i18n::keys::forms::error::MIN_VALUE, &[&f.min])
+                                tf(
+                                    runique_i18n::keys::framework::forms::error::MIN_VALUE,
+                                    &[&f.min],
+                                )
                             });
                             self.set_error(msg);
                             return false;
@@ -423,7 +436,10 @@ impl FormField for NumericField {
                             && v > max
                         {
                             let msg = Self::bound_message(&self.max_message, || {
-                                tf(runique_i18n::keys::forms::error::MAX_VALUE, &[&f.max])
+                                tf(
+                                    runique_i18n::keys::framework::forms::error::MAX_VALUE,
+                                    &[&f.max],
+                                )
                             });
                             self.set_error(msg);
                             return false;
@@ -431,14 +447,20 @@ impl FormField for NumericField {
                     } else if let Some(v) = float_value {
                         if v < f.min {
                             let msg = Self::bound_message(&self.min_message, || {
-                                tf(runique_i18n::keys::forms::error::MIN_VALUE, &[&f.min])
+                                tf(
+                                    runique_i18n::keys::framework::forms::error::MIN_VALUE,
+                                    &[&f.min],
+                                )
                             });
                             self.set_error(msg);
                             return false;
                         }
                         if v > f.max {
                             let msg = Self::bound_message(&self.max_message, || {
-                                tf(runique_i18n::keys::forms::error::MAX_VALUE, &[&f.max])
+                                tf(
+                                    runique_i18n::keys::framework::forms::error::MAX_VALUE,
+                                    &[&f.max],
+                                )
                             });
                             self.set_error(msg);
                             return false;
@@ -458,14 +480,16 @@ impl FormField for NumericField {
                             &self.max_message
                         };
                         let msg = Self::bound_message(custom, || {
-                            t(runique_i18n::keys::forms::error::NUMBER_INVALID).to_string()
+                            t(runique_i18n::keys::framework::forms::error::NUMBER_INVALID)
+                                .to_string()
                         });
                         self.set_error(msg);
                         return false;
                     }
                     _ => {
                         self.set_error(
-                            t(runique_i18n::keys::forms::error::NUMBER_INVALID).to_string(),
+                            t(runique_i18n::keys::framework::forms::error::NUMBER_INVALID)
+                                .to_string(),
                         );
                         return false;
                     }

@@ -1,0 +1,8 @@
+{
+  "info": {
+    "run_repaired": "Se ha reparado una ejecución interrumpida en '{}'."
+  },
+  "error": {
+    "interrupted_run": "Una ejecución se interrumpió en '{}' y algunos archivos han cambiado desde entonces. No se ha tocado nada. Corrija los que se indican a continuación y vuelva a ejecutar el comando:"
+  }
+}

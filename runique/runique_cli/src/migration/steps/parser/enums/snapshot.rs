@@ -29,7 +29,7 @@ impl<'ast> Visit<'ast> for TypeCreated {
 pub fn parse_enum_snapshot(source: &str) -> Result<ParsedEnum> {
     let file = syn::parse_str::<syn::File>(source).map_err(|e| {
         anyhow::anyhow!(tf(
-            runique_i18n::keys::makemigrations::error::PARSE_ERROR,
+            runique_i18n::keys::cli::makemigrations::error::PARSE_ERROR,
             &[e]
         ))
     })?;
@@ -43,7 +43,9 @@ pub fn parse_enum_snapshot(source: &str) -> Result<ParsedEnum> {
         }),
         _ => anyhow::bail!(
             "{}",
-            runique_i18n::t(runique_i18n::keys::makemigrations::error::CANNOT_EXTRACT_ENUM_TYPE)
+            runique_i18n::t(
+                runique_i18n::keys::cli::makemigrations::error::CANNOT_EXTRACT_ENUM_TYPE
+            )
         ),
     }
 }

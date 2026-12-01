@@ -30,7 +30,7 @@ fn check(item: &ItemsPath) -> io::Result<()> {
             return Err(io::Error::new(
                 io::ErrorKind::AlreadyExists,
                 runique_i18n::tf(
-                    runique_i18n::keys::atomic::error::IN_THE_WAY,
+                    runique_i18n::keys::crates::atomic::error::IN_THE_WAY,
                     &[leftover.display()],
                 ),
             ));

@@ -12,14 +12,14 @@ pub fn scan_extend_blocks(entities_path: &str) -> Result<Vec<ParsedSchema>> {
 
         let source = fs::read_to_string(&path).with_context(|| {
             tf(
-                runique_i18n::keys::makemigrations::error::CANNOT_READ_FILE,
+                runique_i18n::keys::cli::makemigrations::error::CANNOT_READ_FILE,
                 &[path.display()],
             )
         })?;
 
         let blocks = parse_extend_blocks_from_source(&source).with_context(|| {
             tf(
-                runique_i18n::keys::makemigrations::error::INVALID_EXTEND,
+                runique_i18n::keys::cli::makemigrations::error::INVALID_EXTEND,
                 &[path.display()],
             )
         })?;

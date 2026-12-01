@@ -33,7 +33,12 @@ use runique::sea_orm::{
 /// Charge `.env.test` si présent, puis retourne une connexion MySQL.
 /// Retourne `None` si `DATABASE_URL_MYSQL` n'est pas défini (test ignoré).
 pub async fn connect() -> Option<DatabaseConnection> {
-    let url = super::db_isolation::isolated_url("DATABASE_URL_MYSQL").await?;
+    let Some(url) = super::db_isolation::isolated_url("DATABASE_URL_MYSQL").await else {
+        eprintln!(
+            "SKIPPED: DATABASE_URL_MYSQL is not set, the MySQL part of this test did not run"
+        );
+        return None;
+    };
     match Database::connect(&url).await {
         Ok(db) => Some(db),
         Err(e) => panic!(

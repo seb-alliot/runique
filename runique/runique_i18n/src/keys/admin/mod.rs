@@ -1,0 +1,20 @@
+//! Keys of `admin`: one file per file of `locales/<language>/admin/`.
+pub mod access;
+pub mod base;
+pub mod bulk;
+pub mod common;
+pub mod create;
+pub mod dashboard;
+pub mod delete;
+pub mod detail;
+pub mod edit;
+pub mod history;
+pub mod list;
+pub mod log;
+pub mod login;
+pub mod logout;
+pub mod rank;
+pub mod reset_password;
+pub mod rights;
+pub mod transfer;
+pub mod user_created;

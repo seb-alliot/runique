@@ -163,7 +163,7 @@ impl ErrorContext {
             ErrorType::Template,
             StatusCode::INTERNAL_SERVER_ERROR,
             &tf(
-                runique_i18n::keys::app::label::TEMPLATE_IN,
+                runique_i18n::keys::framework::app::label::TEMPLATE_IN,
                 &[template_name],
             ),
             &error.to_string(),
@@ -187,7 +187,7 @@ impl ErrorContext {
             ErrorType::Database,
             StatusCode::INTERNAL_SERVER_ERROR,
             &tf(
-                runique_i18n::keys::app::error::DATABASE,
+                runique_i18n::keys::framework::app::error::DATABASE,
                 &[&error.to_string()],
             ),
             &error.to_string(),
@@ -200,8 +200,11 @@ impl ErrorContext {
         Self::new(
             ErrorType::NotFound,
             StatusCode::NOT_FOUND,
-            &t(runique_i18n::keys::app::label::NOT_FOUND),
-            &tf(runique_i18n::keys::app::error::PATH_NOT_FOUND, &[path]),
+            &t(runique_i18n::keys::framework::app::label::NOT_FOUND),
+            &tf(
+                runique_i18n::keys::framework::app::error::PATH_NOT_FOUND,
+                &[path],
+            ),
         )
     }
     /// Builds a 400 `ErrorContext`: the request itself is malformed. `message`
@@ -210,7 +213,7 @@ impl ErrorContext {
         let mut ctx = Self::new(
             ErrorType::BadRequest,
             StatusCode::BAD_REQUEST,
-            &t(runique_i18n::keys::app::label::BAD_REQUEST),
+            &t(runique_i18n::keys::framework::app::label::BAD_REQUEST),
             message,
         );
         // The debug page shows the first frame as the reason.
@@ -227,7 +230,7 @@ impl ErrorContext {
         Self::new(
             ErrorType::Internal,
             status,
-            &t(runique_i18n::keys::app::label::INTERNAL),
+            &t(runique_i18n::keys::framework::app::label::INTERNAL),
             message,
         )
     }
@@ -237,7 +240,7 @@ impl ErrorContext {
         let mut ctx = Self::new(
             ErrorType::Internal,
             StatusCode::INTERNAL_SERVER_ERROR,
-            &t(runique_i18n::keys::app::error::APP_ERROR),
+            &t(runique_i18n::keys::framework::app::error::APP_ERROR),
             &error.to_string(),
         );
         // Capture the full `{:?}` of the anyhow error (includes chain + backtrace)
@@ -285,15 +288,18 @@ impl ErrorContext {
         let mut ctx = match err {
             RuniqueError::Build(e) => Self::generic(
                 StatusCode::INTERNAL_SERVER_ERROR,
-                &tf(runique_i18n::keys::app::error::BUILD, &[&e.to_string()]),
+                &tf(
+                    runique_i18n::keys::framework::app::error::BUILD,
+                    &[&e.to_string()],
+                ),
             ),
             RuniqueError::Internal => Self::generic(
                 StatusCode::INTERNAL_SERVER_ERROR,
-                &t(runique_i18n::keys::app::error::INTERNAL_OCCURRED),
+                &t(runique_i18n::keys::framework::app::error::INTERNAL_OCCURRED),
             ),
             RuniqueError::Forbidden => Self::generic(
                 StatusCode::FORBIDDEN,
-                &t(runique_i18n::keys::app::error::FORBIDDEN),
+                &t(runique_i18n::keys::framework::app::error::FORBIDDEN),
             ),
             RuniqueError::NotFound => {
                 let path = path.unwrap_or("/");
@@ -303,12 +309,15 @@ impl ErrorContext {
             RuniqueError::Database(msg) => Self::database(DbErr::Custom(msg.clone())),
             RuniqueError::Io(msg) => Self::generic(
                 StatusCode::INTERNAL_SERVER_ERROR,
-                &tf(runique_i18n::keys::app::error::IO, &[msg.as_str()]),
+                &tf(
+                    runique_i18n::keys::framework::app::error::IO,
+                    &[msg.as_str()],
+                ),
             ),
             RuniqueError::Template { message, .. } => Self::generic(
                 StatusCode::INTERNAL_SERVER_ERROR,
                 &tf(
-                    runique_i18n::keys::app::error::TEMPLATE,
+                    runique_i18n::keys::framework::app::error::TEMPLATE,
                     &[message.as_str()],
                 ),
             ),

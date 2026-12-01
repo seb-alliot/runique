@@ -2180,7 +2180,7 @@ fn a_create_batch_takes_nothing_away() {
     assert_eq!(error.kind(), io::ErrorKind::InvalidInput);
     assert_eq!(
         error.to_string(),
-        runique_i18n::t(runique_i18n::keys::atomic::error::WRONG_STEP)
+        runique_i18n::t(runique_i18n::keys::crates::atomic::error::WRONG_STEP)
     );
     assert_eq!(read(&dir.join("gone.txt")), "old");
 }

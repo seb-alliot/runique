@@ -259,7 +259,7 @@ pub async fn prune_orphan_droits<C: ConnectionTrait>(
 /// traced, never swallowed silently.
 pub async fn pull_groupes_db<C: ConnectionTrait>(db: &C, user_id: Pk) -> Vec<Groupe> {
     let trace_err = |what: &str, e: &DbErr| {
-        tracing::error!(user_id = %user_id, error = %e, "{}", crate::translation::tf(runique_i18n::keys::auth::log::FAILED_NO_RIGHTS_GRANTED_REQUEST, &[what]));
+        tracing::error!(user_id = %user_id, error = %e, "{}", crate::translation::tf(runique_i18n::keys::framework::auth::log::FAILED_NO_RIGHTS_GRANTED_REQUEST, &[what]));
     };
     let rows: Vec<(i32, String, bool, Pk, bool, bool, bool)> = match group::Entity::find()
         .select_only()
@@ -288,7 +288,7 @@ pub async fn pull_groupes_db<C: ConnectionTrait>(db: &C, user_id: Pk) -> Vec<Gro
         Ok(rows) => rows,
         Err(e) => {
             trace_err(
-                &crate::translation::t(runique_i18n::keys::auth::label::LOADING_GROUPS),
+                &crate::translation::t(runique_i18n::keys::framework::auth::label::LOADING_GROUPS),
                 &e,
             );
             return Vec::new();
@@ -314,7 +314,7 @@ pub async fn pull_groupes_db<C: ConnectionTrait>(db: &C, user_id: Pk) -> Vec<Gro
         Ok(droits) => droits,
         Err(e) => {
             trace_err(
-                &crate::translation::t(runique_i18n::keys::auth::label::LOADING_RIGHTS),
+                &crate::translation::t(runique_i18n::keys::framework::auth::label::LOADING_RIGHTS),
                 &e,
             );
             return Vec::new();
@@ -374,7 +374,7 @@ pub async fn pull_droits_compte<C: ConnectionTrait>(db: &C, user_id: Pk) -> Vec<
     {
         Ok(rows) => assemble(rows),
         Err(e) => {
-            tracing::error!(user_id = %user_id, error = %e, "{}", crate::translation::t(runique_i18n::keys::auth::log::LOADING_ACCOUNT_RIGHTS_FAILED_NO_RIGHTS));
+            tracing::error!(user_id = %user_id, error = %e, "{}", crate::translation::t(runique_i18n::keys::framework::auth::log::LOADING_ACCOUNT_RIGHTS_FAILED_NO_RIGHTS));
             Vec::new()
         }
     }

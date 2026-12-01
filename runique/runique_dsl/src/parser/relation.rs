@@ -3,7 +3,7 @@
 use super::fk::parse_fk_action;
 use crate::ast::{FkAction, RelationDef};
 use crate::message::say;
-use runique_i18n::keys::dsl::error;
+use runique_i18n::keys::crates::dsl::error;
 use syn::{
     Ident, Result, Token,
     parse::{Parse, ParseStream},

@@ -91,7 +91,7 @@ fn relative(dir: &Path, beside: Option<&Path>, path: &Path) -> io::Result<(PathB
             return Err(invalid(
                 io::ErrorKind::InvalidInput,
                 path,
-                runique_i18n::keys::atomic::error::OUTSIDE_JOURNAL,
+                runique_i18n::keys::crates::atomic::error::OUTSIDE_JOURNAL,
             ));
         }
     };
@@ -101,7 +101,7 @@ fn relative(dir: &Path, beside: Option<&Path>, path: &Path) -> io::Result<(PathB
         Err(invalid(
             io::ErrorKind::InvalidInput,
             path,
-            runique_i18n::keys::atomic::error::LEAVES_JOURNAL,
+            runique_i18n::keys::crates::atomic::error::LEAVES_JOURNAL,
         ))
     }
 }
@@ -156,7 +156,7 @@ pub(super) fn read(dir: &Path) -> io::Result<Option<Journal>> {
         Err(invalid(
             io::ErrorKind::InvalidData,
             &path,
-            runique_i18n::keys::atomic::error::JOURNAL_FORGED,
+            runique_i18n::keys::crates::atomic::error::JOURNAL_FORGED,
         ))
     }
 }
@@ -167,7 +167,7 @@ pub(super) fn mark_placed(dir: &Path) -> io::Result<()> {
         return Err(invalid(
             io::ErrorKind::NotFound,
             dir,
-            runique_i18n::keys::atomic::error::NO_JOURNAL,
+            runique_i18n::keys::crates::atomic::error::NO_JOURNAL,
         ));
     };
     journal.placed = true;
@@ -250,7 +250,7 @@ pub(super) fn examine(dir: &Path, beside: Option<&Path>) -> io::Result<Option<Re
                 invalid(
                     io::ErrorKind::InvalidData,
                     &dir.join(NAME),
-                    runique_i18n::keys::atomic::error::JOURNAL_FORGED,
+                    runique_i18n::keys::crates::atomic::error::JOURNAL_FORGED,
                 )
             })?
         } else {
@@ -335,11 +335,11 @@ fn found(
 ) -> io::Result<Result<Found, &'static str>> {
     let backup = exists(backup_path)?;
     if !existed && backup {
-        return Ok(Err(runique_i18n::keys::atomic::error::STRAY_BACKUP));
+        return Ok(Err(runique_i18n::keys::crates::atomic::error::STRAY_BACKUP));
     }
     if !exists(path)? {
         return Ok(if existed && !backup {
-            Err(runique_i18n::keys::atomic::error::GONE)
+            Err(runique_i18n::keys::crates::atomic::error::GONE)
         } else {
             Ok(Found::Nothing)
         });
@@ -348,7 +348,7 @@ fn found(
         return Ok(Ok(Found::Placed));
     }
     if !existed {
-        return Ok(Err(runique_i18n::keys::atomic::error::NOT_CREATED));
+        return Ok(Err(runique_i18n::keys::crates::atomic::error::NOT_CREATED));
     }
     if !backup {
         return Ok(Ok(Found::Original));
@@ -356,7 +356,7 @@ fn found(
     Ok(if disk::same(path, backup_path)? {
         Ok(Found::OriginalAndBackup)
     } else {
-        Err(runique_i18n::keys::atomic::error::CHANGED)
+        Err(runique_i18n::keys::crates::atomic::error::CHANGED)
     })
 }
 
@@ -381,7 +381,7 @@ fn strangers(dir: &Path, journal: &Journal) -> io::Result<Vec<String>> {
             let path = entry?.path();
             if !known.contains(&path) {
                 strangers.push(runique_i18n::tf(
-                    runique_i18n::keys::atomic::error::STRANGER,
+                    runique_i18n::keys::crates::atomic::error::STRANGER,
                     &[path.display()],
                 ));
             }
@@ -407,7 +407,7 @@ fn stays_inside(dir: &Path, path: &Path) -> io::Result<()> {
         Err(invalid(
             io::ErrorKind::InvalidData,
             path,
-            runique_i18n::keys::atomic::error::MOVED_OUT,
+            runique_i18n::keys::crates::atomic::error::MOVED_OUT,
         ))
     }
 }

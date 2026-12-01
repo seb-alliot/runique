@@ -20,21 +20,21 @@ pub type RuniqueResult<T> = Result<T, RuniqueError>;
 /// Centralized application errors of the framework.
 #[derive(Debug, Error)]
 pub enum RuniqueError {
-    #[error("{}", tf(runique_i18n::keys::app::error::BUILD, &[.0]))]
+    #[error("{}", tf(runique_i18n::keys::framework::app::error::BUILD, &[.0]))]
     Build(BuildError),
-    #[error("{}", t(runique_i18n::keys::app::error::INTERNAL))]
+    #[error("{}", t(runique_i18n::keys::framework::app::error::INTERNAL))]
     Internal,
-    #[error("{}", t(runique_i18n::keys::app::error::ACCESS_DENIED))]
+    #[error("{}", t(runique_i18n::keys::framework::app::error::ACCESS_DENIED))]
     Forbidden,
-    #[error("{}", t(runique_i18n::keys::app::error::NOT_FOUND))]
+    #[error("{}", t(runique_i18n::keys::framework::app::error::NOT_FOUND))]
     NotFound,
-    #[error("{}", tf(runique_i18n::keys::app::error::VALIDATION, &[.0]))]
+    #[error("{}", tf(runique_i18n::keys::framework::app::error::VALIDATION, &[.0]))]
     Validation(String),
-    #[error("{}", tf(runique_i18n::keys::app::error::DATABASE, &[.0]))]
+    #[error("{}", tf(runique_i18n::keys::framework::app::error::DATABASE, &[.0]))]
     Database(String),
-    #[error("{}", tf(runique_i18n::keys::app::error::IO, &[.0]))]
+    #[error("{}", tf(runique_i18n::keys::framework::app::error::IO, &[.0]))]
     Io(String),
-    #[error("{}", tf(runique_i18n::keys::app::error::TEMPLATE, &[.message]))]
+    #[error("{}", tf(runique_i18n::keys::framework::app::error::TEMPLATE, &[.message]))]
     Template {
         message: String,
         /// 1-based line of the failing template source, read from the Tera
@@ -112,31 +112,63 @@ impl RuniqueError {
         match self {
             RuniqueError::Build(e) => error!(
                 "{}",
-                tf(runique_i18n::keys::app::error::BUILD, &[&e.to_string()])
+                tf(
+                    runique_i18n::keys::framework::app::error::BUILD,
+                    &[&e.to_string()]
+                )
             ),
-            RuniqueError::Internal => error!("{}", t(runique_i18n::keys::app::error::INTERNAL)),
-            RuniqueError::Forbidden => info!("{}", t(runique_i18n::keys::app::error::FORBIDDEN)),
-            RuniqueError::NotFound => info!("{}", t(runique_i18n::keys::app::error::NOT_FOUND)),
+            RuniqueError::Internal => {
+                error!("{}", t(runique_i18n::keys::framework::app::error::INTERNAL))
+            }
+            RuniqueError::Forbidden => info!(
+                "{}",
+                t(runique_i18n::keys::framework::app::error::FORBIDDEN)
+            ),
+            RuniqueError::NotFound => info!(
+                "{}",
+                t(runique_i18n::keys::framework::app::error::NOT_FOUND)
+            ),
             RuniqueError::Validation(msg) => {
-                info!("{}", tf(runique_i18n::keys::app::error::VALIDATION, &[msg]))
+                info!(
+                    "{}",
+                    tf(
+                        runique_i18n::keys::framework::app::error::VALIDATION,
+                        &[msg]
+                    )
+                )
             }
             RuniqueError::Database(msg) => {
-                error!("{}", tf(runique_i18n::keys::app::error::DATABASE, &[msg]))
+                error!(
+                    "{}",
+                    tf(runique_i18n::keys::framework::app::error::DATABASE, &[msg])
+                )
             }
-            RuniqueError::Io(msg) => error!("{}", tf(runique_i18n::keys::app::error::IO, &[msg])),
+            RuniqueError::Io(msg) => error!(
+                "{}",
+                tf(runique_i18n::keys::framework::app::error::IO, &[msg])
+            ),
             RuniqueError::Template { message, .. } => {
                 error!(
                     "{}",
-                    tf(runique_i18n::keys::app::error::TEMPLATE, &[message])
+                    tf(
+                        runique_i18n::keys::framework::app::error::TEMPLATE,
+                        &[message]
+                    )
                 );
             }
             RuniqueError::Custom { message, source } => {
-                error!("{}", tf(runique_i18n::keys::app::error::CUSTOM, &[message]));
+                error!(
+                    "{}",
+                    tf(
+                        runique_i18n::keys::framework::app::error::CUSTOM,
+                        &[message]
+                    )
+                );
                 if let Some(source) = source.as_ref() {
                     error!(
                         "{}",
                         tf(
-                            runique_i18n::keys::app::error::SOURCE,
+                            runique_i18n::keys::framework::app::error::SOURCE,
                             &[&source.to_string()]
                         )
                     );
@@ -151,32 +183,41 @@ impl RuniqueError {
             RuniqueError::NotFound => (
                 StatusCode::NOT_FOUND,
                 ErrorType::NotFound,
-                ("{}", t(runique_i18n::keys::app::error::NOT_FOUND)),
+                (
+                    "{}",
+                    t(runique_i18n::keys::framework::app::error::NOT_FOUND),
+                ),
             ),
             RuniqueError::Forbidden => (
                 StatusCode::FORBIDDEN,
                 ErrorType::Internal,
-                ("{}", t(runique_i18n::keys::app::error::FORBIDDEN)),
+                (
+                    "{}",
+                    t(runique_i18n::keys::framework::app::error::FORBIDDEN),
+                ),
             ),
             RuniqueError::Validation(_) => (
                 StatusCode::BAD_REQUEST,
                 ErrorType::Validation,
-                ("{}", t(runique_i18n::keys::app::error::VALIDATION)),
+                (
+                    "{}",
+                    t(runique_i18n::keys::framework::app::error::VALIDATION),
+                ),
             ),
             RuniqueError::Database(_) => (
                 StatusCode::INTERNAL_SERVER_ERROR,
                 ErrorType::Database,
-                ("{}", t(runique_i18n::keys::app::error::DATABASE)),
+                ("{}", t(runique_i18n::keys::framework::app::error::DATABASE)),
             ),
             RuniqueError::Template { .. } => (
                 StatusCode::INTERNAL_SERVER_ERROR,
                 ErrorType::Template,
-                ("{}", t(runique_i18n::keys::app::error::TEMPLATE)),
+                ("{}", t(runique_i18n::keys::framework::app::error::TEMPLATE)),
             ),
             _ => (
                 StatusCode::INTERNAL_SERVER_ERROR,
                 ErrorType::Internal,
-                ("{}", t(runique_i18n::keys::app::error::INTERNAL)),
+                ("{}", t(runique_i18n::keys::framework::app::error::INTERNAL)),
             ),
         };
 

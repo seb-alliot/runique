@@ -2,7 +2,7 @@
 
 What remains for the next two versions. An item may move from one version to the other along the way, when they have to ship together. What comes next for the project is in the [roadmap](https://github.com/seb-alliot/runique/blob/main/docs/en/ROADMAP.md).
 
-**Last update**: November 25, 2026
+**Last update**: December 1, 2026
 
 ## 4.1: database infrastructure (in progress)
 
@@ -16,14 +16,14 @@ The `runique` command decided the primary key type and the engine from its own f
 | ✓ | The type of `Pk` and the superuser's key follow the project's feature (`big-pk`, `pk-uuid`), read from its `Cargo.toml`, not the installed command's |
 | ✓ | `runique_atomic`: the all-or-nothing batch of files, its journal and its repair, shared by the framework and the command |
 | ✓ | `runique_i18n`: the translation engine and the framework's messages, re-exported by `runique::translation` |
-| ☐ | Tests of the three new crates run by the CI |
+| ✓ | Tests of the three new crates run by the CI |
 | ☐ | Installation pages updated at publication (`cargo install runique-cli`) |
 
 ### Internationalization
 
 | Status | Step |
 |:---:|---|
-| ✓ | One folder per language, one file per subject; keys named `subject.section.key`, each with its constant checked at compile time |
+| ✓ | One folder per language, four folders in it (`framework`, `admin`, `cli`, `crates`), one file per subject; keys named `folder.subject.section.key`, each with its constant checked at compile time |
 | ✓ | The project's translations in its `locales/` folder: subjects of its own, Runique's messages rewritten, a language Runique doesn't ship (`lang.json` description) |
 | ✓ | Language of the site through `LANG` in the `.env` or `.with_lang("fr")` on the builder, which has the last word; `set_lang()` is no longer exposed to projects |
 | ✓ | Each visitor's language from their browser (`.with_lang()`, `Accept-Language` header), error pages included |
@@ -55,10 +55,14 @@ The `runique` command decided the primary key type and the engine from its own f
 | ☐ | Destructive changes: state what they affect, relations included |
 | ☐ | Real `ALTER` on a type change, after `--force` (`USING` on PostgreSQL and MySQL, faithful snapshot) |
 | ☐ | SQLite: table rebuild when a column is modified, or a foreign key is added or removed (today the column change is skipped) |
+| ☐ | SQLite: unique column removed, unique or `auto_now` column added to a table that holds rows; to confirm by a test, then by the table rebuild |
 | ☐ | Nullable to `NOT NULL` with a default: fill existing `NULL`s before the constraint |
 | ☐ | Required field added to a table that already holds rows: a choice on the console, give the value of the existing rows or do nothing |
 | ✓ | Column both renamed and modified: the migration renames, then modifies, and the modification goes through the usual guard |
 | ☐ | Detect a default value change |
+| ☐ | `auto_now` or `auto_now_update` added to or removed from an existing column: the default written or removed in the database (today the change is detected, the migration writes no default) |
+| ☐ | `unique` removed from a column: the constraint removed in the database (today the change is detected and written, no engine applies it) |
+| ☐ | Column redefined: its default kept on MySQL, no second unique constraint on PostgreSQL for a column already unique; to confirm by a test on each engine |
 | ☐ | Constraint names read from the database instead of assumed |
 | ✓ | Enums: an enum name is declared only once in the project, otherwise `makemigrations` stops, naming the enum and the models |
 | ☐ | Enums: removed value handled |
@@ -66,7 +70,7 @@ The `runique` command decided the primary key type and the engine from its own f
 | ✓ | Changed primary key (name or type): refused with the list of tables, until it is really migrated; the `Pk` alias follows the project's feature, read from its `Cargo.toml` |
 | ✓ | In an ALTER migration, a column drop comes last: it is the one instruction that destroys data, and `down` starts by putting the column back |
 | ✓ | Generator laid out by case: an action (create, delete, modify, rename) on an object (table, column, key, index, enum type, enum value), one function per case; the generated text doesn't change |
-| ☐ | Enums: a value renamed in an enum several columns use is written once, with its places (today once per table, which fails under PostgreSQL) |
+| ✓ | Enums: a value renamed in an enum several columns use is written once, in the migration of the enum, with its places |
 
 ### migration up and down
 

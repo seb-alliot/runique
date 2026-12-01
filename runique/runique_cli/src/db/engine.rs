@@ -60,10 +60,10 @@ impl DatabaseEngine {
             // SeaORM accepts.
             Ok(DatabaseEngine::SQLite)
         } else {
-            Err(
-                runique_i18n::t(runique_i18n::keys::database::error::UNSUPPORTED_URL_SCHEME)
-                    .into_owned(),
+            Err(runique_i18n::t(
+                runique_i18n::keys::framework::database::error::UNSUPPORTED_URL_SCHEME,
             )
+            .into_owned())
         }
     }
 
@@ -161,7 +161,7 @@ pub(super) fn verify_database_driver(engine: &DatabaseEngine) -> Result<(), Stri
 fn driver_not_enabled(engine: &DatabaseEngine, feature: &str) -> String {
     let compiled = compiled_engines();
     runique_i18n::tf(
-        runique_i18n::keys::build::error::DRIVER_NOT_ENABLED,
+        runique_i18n::keys::framework::build::error::DRIVER_NOT_ENABLED,
         &[
             engine.name(),
             compiled.as_str(),
@@ -216,11 +216,78 @@ mod tests {
         );
     }
 
+    #[cfg(not(feature = "mysql"))]
+    #[test]
+    fn a_missing_mysql_driver_is_named() {
+        use super::*;
+        let msg = verify_database_driver(&DatabaseEngine::MySQL).unwrap_err();
+        assert!(msg.contains(r#"features = ["mysql"]"#), "{msg}");
+        assert!(msg.contains("MySQL"), "{msg}");
+    }
+
+    #[cfg(not(feature = "sqlite"))]
+    #[test]
+    fn a_missing_sqlite_driver_is_named() {
+        use super::*;
+        let msg = verify_database_driver(&DatabaseEngine::SQLite).unwrap_err();
+        assert!(msg.contains(r#"features = ["sqlite"]"#), "{msg}");
+        assert!(msg.contains("SQLite"), "{msg}");
+    }
+
+    // The engines of the build, by the name of their feature: what the
+    // message tells the developer to put in `.env`. Written out here, not
+    // asked of the function again.
+    #[cfg(all(feature = "sqlite", not(feature = "postgres"), not(feature = "mysql")))]
+    #[test]
+    fn a_build_for_sqlite_alone_names_sqlite() {
+        assert_eq!(super::compiled_engines(), "sqlite");
+    }
+
+    #[cfg(all(feature = "postgres", not(feature = "sqlite"), not(feature = "mysql")))]
+    #[test]
+    fn a_build_for_postgres_alone_names_postgres() {
+        assert_eq!(super::compiled_engines(), "postgres");
+    }
+
+    #[cfg(all(feature = "mysql", not(feature = "sqlite"), not(feature = "postgres")))]
+    #[test]
+    fn a_build_for_mysql_alone_names_mysql() {
+        assert_eq!(super::compiled_engines(), "mysql");
+    }
+
+    #[cfg(all(feature = "postgres", feature = "mysql", not(feature = "sqlite")))]
+    #[test]
+    fn a_build_for_two_engines_names_both() {
+        assert_eq!(super::compiled_engines(), "postgres, mysql");
+    }
+
     #[cfg(feature = "sqlite")]
     #[test]
     fn a_compiled_driver_passes() {
         use super::*;
         assert!(verify_database_driver(&DatabaseEngine::SQLite).is_ok());
+    }
+
+    #[cfg(feature = "postgres")]
+    #[test]
+    fn a_compiled_postgres_driver_passes() {
+        use super::*;
+        assert!(verify_database_driver(&DatabaseEngine::PostgreSQL).is_ok());
+    }
+
+    #[cfg(feature = "mysql")]
+    #[test]
+    fn a_compiled_mysql_driver_passes() {
+        use super::*;
+        assert!(verify_database_driver(&DatabaseEngine::MySQL).is_ok());
+    }
+
+    #[test]
+    fn each_engine_has_its_own_name() {
+        use super::DatabaseEngine;
+        assert_eq!(DatabaseEngine::PostgreSQL.name(), "PostgreSQL");
+        assert_eq!(DatabaseEngine::MySQL.name(), "MySQL");
+        assert_eq!(DatabaseEngine::SQLite.name(), "SQLite");
     }
 
     #[test]

@@ -12,14 +12,14 @@ pub(crate) fn cargo_metadata() -> Result<String> {
     }
     let output = command.output().map_err(|e| {
         anyhow!(tf(
-            runique_i18n::keys::makemigrations::error::PROJECT_PK_CARGO,
+            runique_i18n::keys::cli::master::error::PROJECT_PK_CARGO,
             &[e.to_string()]
         ))
     })?;
     if !output.status.success() {
         let reason = String::from_utf8_lossy(&output.stderr).trim().to_string();
         bail!(tf(
-            runique_i18n::keys::makemigrations::error::PROJECT_PK_CARGO,
+            runique_i18n::keys::cli::master::error::PROJECT_PK_CARGO,
             &[reason]
         ));
     }

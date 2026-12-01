@@ -69,17 +69,17 @@ tokio::task_local! {
 /// sends a handful, and the header is a visitor's input.
 const MAX_ACCEPTED: usize = 16;
 
-/// The messages on disk: one folder per language, one file per subject
-/// (`locales/<language>/<subject>.json`), the folders mirroring each other,
-/// plus the language's own `lang.json` (its name, its regional variants, the
-/// language it falls back on). A key is `subject.section.key`: its first part
-/// names the file.
+/// The messages on disk: one folder per language, the folders mirroring each
+/// other, plus the language's own `lang.json` (its name, its regional
+/// variants, the language it falls back on). A language holds four folders,
+/// one file per subject in each (`locales/<language>/<folder>/<subject>.json`):
+/// `framework`, `admin` (one file per screen), `cli` (one file per command)
+/// and `crates` (one file per other crate of Runique). A key is
+/// `folder.subject.section.key`: its first two parts name the file.
 ///
-/// `admin` is a folder, one file per screen: its keys are
-/// `admin.<screen>.<section>.<key>`.
-///
-/// Declared once here: a new subject is one more name in the list, and its
-/// file in every language folder (the build fails on a missing one).
+/// Declared once here: a new subject is one more name in the list of its
+/// folder, and its file in every language folder (the build fails on a
+/// missing one).
 macro_rules! locales {
     (
         languages: [$($code:literal),* $(,)?],
@@ -122,19 +122,22 @@ macro_rules! locales {
 
 locales! {
     languages: ["fr", "en", "it", "es", "de", "pt", "ja", "zh", "ru"],
-    subjects: [
-        "app", "atomic", "auth", "build", "cli", "csrf", "database",
-        "debug", "derive_form", "dsl", "forms", "http", "locales", "mailer",
-        "makemigrations",
-        "middleware", "migrate", "reset", "runique_test", "server", "session",
-        "superuser", "test_runner",
-    ],
+    subjects: [],
     folders: [
         "admin" => [
             "access", "base", "bulk", "common", "create", "dashboard",
             "delete", "detail", "edit", "history", "list", "log",
             "login", "logout", "rank", "reset_password", "rights", "transfer",
             "user_created",
+        ],
+        "cli" => [
+            "makemigrations", "master", "migrate", "new_project", "recover", "superuser",
+            "test_runner",
+        ],
+        "crates" => ["atomic", "derive_form", "dsl", "locales"],
+        "framework" => [
+            "app", "auth", "build", "csrf", "database", "debug", "forms", "http", "mailer",
+            "middleware", "reset", "runique_test", "server", "session",
         ],
     ],
 }
@@ -224,9 +227,11 @@ impl FicheError {
     pub(crate) fn message(&self) -> String {
         match self {
             Self::Json(reason) => reason.clone(),
-            Self::NotObject => t(keys::locales::error::EXPECTED_OBJECT).into_owned(),
-            Self::NotString(field) => tf(keys::locales::error::MUST_BE_STRING, &[field]),
-            Self::AliasesNotStrings => t(keys::locales::error::ALIASES_NOT_STRINGS).into_owned(),
+            Self::NotObject => t(keys::crates::locales::error::EXPECTED_OBJECT).into_owned(),
+            Self::NotString(field) => tf(keys::crates::locales::error::MUST_BE_STRING, &[field]),
+            Self::AliasesNotStrings => {
+                t(keys::crates::locales::error::ALIASES_NOT_STRINGS).into_owned()
+            }
         }
     }
 }
@@ -576,7 +581,7 @@ impl Lang {
             .map_or(CODES[ENGLISH], |language| language.name)
     }
 
-    /// Retrieves a translated message by its key (e.g., `keys::forms::error::REQUIRED`):
+    /// Retrieves a translated message by its key (e.g., `keys::framework::forms::error::REQUIRED`):
     /// in the project's files, then Runique's, then the language it falls
     /// back on, down to English. The key itself when nothing has it.
     #[must_use]

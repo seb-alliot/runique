@@ -1,7 +1,7 @@
 //! `pk: name => type` primary key declaration parsing.
 use crate::ast::{PkDef, PkType};
 use crate::message::say;
-use runique_i18n::keys::dsl::error;
+use runique_i18n::keys::crates::dsl::error;
 use std::cell::Cell;
 use syn::{
     Ident, Result, Token,

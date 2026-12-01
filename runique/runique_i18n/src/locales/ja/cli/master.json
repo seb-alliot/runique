@@ -1,0 +1,8 @@
+{
+  "error": {
+    "database_unreachable": "データベースに接続できません：{}",
+    "engine_not_in_features": ".env のデータベースは {} ですが、プロジェクトはそのためにコンパイルされていません：runique のエンジン feature は [{}] です。\n\n.env が誤ったデータベースを指している場合は、DB_ENGINE と DATABASE_URL をプロジェクトのエンジンに合わせてください。\n代わりに {} を使うには、プロジェクトの Cargo.toml と migration/Cargo.toml で runique に feature `{}` を指定してください。\n\n何も書き込まれていません。",
+    "project_pk_cargo": "cargo でプロジェクトの feature を読み取れませんでした：{}\nプロジェクトのエンジンと `Pk` の型は、プロジェクトの Cargo.toml にある runique の feature（`sqlite`、`postgres`、`mysql`、`big-pk`、`pk-uuid`）で決まります。プロジェクトのルートでコマンドを実行してください。",
+    "project_pk_no_runique": "`runique` はここで実行されたプロジェクトの依存関係ではありません：エンジンも `Pk` の型も判断できません。プロジェクトのルートでコマンドを実行してください。"
+  }
+}

@@ -48,8 +48,8 @@ impl Drop for Project {
     }
 }
 
-const REQUIRED: &str = keys::forms::error::REQUIRED;
-const TOO_SHORT: &str = keys::forms::error::TOO_SHORT;
+const REQUIRED: &str = keys::framework::forms::error::REQUIRED;
+const TOO_SHORT: &str = keys::framework::forms::error::TOO_SHORT;
 
 // No folder: nothing to read, Runique's nine languages and nothing else.
 #[test]
@@ -77,7 +77,7 @@ fn a_folder_of_another_name_is_a_new_language() {
             r#"{ "name": "Nederlands", "aliases": ["nl-NL", "nl_BE"], "fallback": "fr" }"#,
         ),
         (
-            "nl/forms.json",
+            "nl/framework/forms.json",
             r#"{ "error": { "required": "Dit veld is verplicht" } }"#,
         ),
     ]);
@@ -108,14 +108,14 @@ fn a_folder_of_another_name_is_a_new_language() {
     let nl = &report.languages[0];
     assert_eq!((nl.code.as_str(), nl.new, nl.messages), ("nl", true, 1));
     assert!(nl.unknown.is_empty() && nl.mismatched.is_empty());
-    let forms = nl
+    let framework = nl
         .missing
         .iter()
-        .find(|(subject, _)| subject == "forms")
+        .find(|(subject, _)| subject == "framework")
         .unwrap();
     assert!(
-        forms.1 > 10,
-        "every other message of `forms` is missing: {forms:?}"
+        framework.1 > 10,
+        "every other message of `framework` is missing: {framework:?}"
     );
     assert!(nl.missing.iter().any(|(subject, _)| subject == "admin"));
 }
@@ -126,7 +126,7 @@ fn a_folder_of_another_name_is_a_new_language() {
 #[serial]
 fn a_language_without_its_description_falls_back_on_english() {
     let project = Project::with(&[(
-        "nl/forms.json",
+        "nl/framework/forms.json",
         r#"{ "error": { "required": "Verplicht" } }"#,
     )]);
 
@@ -147,7 +147,7 @@ fn a_project_replaces_a_message_of_runique_in_one_language() {
     let before = Lang::Fr.get(TOO_SHORT);
     let project = Project::with(&[
         (
-            "fr/forms.json",
+            "fr/framework/forms.json",
             r#"{ "error": { "required": "À remplir" } }"#,
         ),
         (
@@ -205,15 +205,15 @@ fn a_project_has_subjects_of_its_own() {
 #[serial]
 fn a_misspelt_key_and_a_wrong_number_of_parameters_are_reported() {
     let project = Project::with(&[(
-        "fr/forms.json",
+        "fr/framework/forms.json",
         r#"{ "error": { "requird": "Oups", "too_short": "Trop court", "required": "Requis" } }"#,
     )]);
 
     let report = load_project(&project.dir()).unwrap();
 
     let fr = &report.languages[0];
-    assert_eq!(fr.unknown, ["forms.error.requird"]);
-    assert_eq!(fr.mismatched, ["forms.error.too_short"]);
+    assert_eq!(fr.unknown, ["framework.forms.error.requird"]);
+    assert_eq!(fr.mismatched, ["framework.forms.error.too_short"]);
     // Reported, and still loaded: it is the project's choice.
     assert_eq!(Lang::Fr.get(TOO_SHORT), "Trop court");
 }
@@ -230,15 +230,15 @@ fn refused(files: &[(&str, &str)]) -> LocaleError {
 #[test]
 #[serial]
 fn a_file_that_is_not_json_is_refused_by_its_name() {
-    let error = refused(&[("fr/forms.json", "{ not json")]);
+    let error = refused(&[("fr/framework/forms.json", "{ not json")]);
     assert!(
-        matches!(&error, LocaleError::Invalid { path, .. } if path.ends_with("fr/forms.json")),
+        matches!(&error, LocaleError::Invalid { path, .. } if path.ends_with("fr/framework/forms.json")),
         "{error:?}"
     );
     assert!(error.to_string().contains("forms.json"), "{error}");
 
     for not_an_object in ["[]", "\"text\"", "3", "null"] {
-        let error = refused(&[("fr/forms.json", not_an_object)]);
+        let error = refused(&[("fr/framework/forms.json", not_an_object)]);
         assert!(
             matches!(error, LocaleError::Invalid { .. }),
             "{not_an_object}: {error:?}"
@@ -251,7 +251,7 @@ fn a_file_that_is_not_json_is_refused_by_its_name() {
 fn a_value_that_is_not_a_text_is_refused_by_its_key() {
     for wrong in ["3", "true", "null", "[\"a\"]"] {
         let error = refused(&[(
-            "fr/forms.json",
+            "fr/framework/forms.json",
             &format!(r#"{{ "error": {{ "required": {wrong} }} }}"#),
         )]);
         assert_eq!(
@@ -286,7 +286,7 @@ fn a_folder_that_is_not_named_by_a_code_is_refused() {
         "1fr",
         "a-very-long-language-name",
     ] {
-        let error = refused(&[(&format!("{name}/forms.json"), "{}")]);
+        let error = refused(&[(&format!("{name}/framework/forms.json"), "{}")]);
         assert!(
             matches!(error, LocaleError::NotALanguage { .. }),
             "{name}: {error:?}"
@@ -336,7 +336,10 @@ fn fallbacks_that_never_reach_english_are_refused() {
     let project = Project::with(&[
         ("nl/lang.json", r#"{ "fallback": "af" }"#),
         ("af/lang.json", r#"{ "fallback": "fr" }"#),
-        ("af/forms.json", r#"{ "error": { "required": "Vereis" } }"#),
+        (
+            "af/framework/forms.json",
+            r#"{ "error": { "required": "Vereis" } }"#,
+        ),
     ]);
     load_project(&project.dir()).unwrap();
     assert_eq!(Lang::from("nl").get(REQUIRED), "Vereis");
@@ -351,7 +354,7 @@ fn a_name_given_to_two_languages_is_refused() {
     for taken in ["fr", "FR", "af"] {
         let error = refused(&[
             ("nl/lang.json", &format!(r#"{{ "aliases": ["{taken}"] }}"#)),
-            ("af/forms.json", "{}"),
+            ("af/framework/forms.json", "{}"),
         ]);
         assert!(
             matches!(error, LocaleError::SameName { .. }),
@@ -385,7 +388,7 @@ fn a_description_with_a_wrong_field_is_refused() {
 #[serial]
 fn loading_again_replaces_the_former_folder() {
     let first = Project::with(&[(
-        "nl/forms.json",
+        "nl/framework/forms.json",
         r#"{ "error": { "required": "Verplicht" } }"#,
     )]);
     load_project(&first.dir()).unwrap();
@@ -489,7 +492,7 @@ fn a_code_is_its_language_whatever_its_region() {
 #[serial]
 fn a_variant_folder_completes_the_language_of_runique() {
     let project = Project::with(&[(
-        "pt-BR/forms.json",
+        "pt-BR/framework/forms.json",
         r#"{ "error": { "required": "Campo obrigatório" } }"#,
     )]);
     let report = load_project(&project.dir()).unwrap();
@@ -512,7 +515,7 @@ fn a_variant_folder_completes_the_language_of_runique() {
 fn a_language_folder_is_named_by_its_language_whatever_its_region() {
     for folder in ["nl", "nl-NL", "nl_NL", "NL-be", "NL"] {
         let project = Project::with(&[(
-            &format!("{folder}/forms.json"),
+            &format!("{folder}/framework/forms.json"),
             r#"{ "error": { "required": "Verplicht" } }"#,
         )]);
         load_project(&project.dir()).unwrap();
@@ -524,7 +527,7 @@ fn a_language_folder_is_named_by_its_language_whatever_its_region() {
         }
     }
     for folder in ["N L", "nl.bak", "-nl", "nl-"] {
-        let error = refused(&[(&format!("{folder}/forms.json"), "{}")]);
+        let error = refused(&[(&format!("{folder}/framework/forms.json"), "{}")]);
         assert!(
             matches!(error, LocaleError::NotALanguage { .. }),
             "{folder}: {error:?}"
@@ -543,8 +546,8 @@ fn two_folders_of_one_language_are_refused() {
         ("fr", "fr-CA", "fr"),
     ] {
         let error = refused(&[
-            (&format!("{first}/forms.json"), "{}"),
-            (&format!("{second}/forms.json"), "{}"),
+            (&format!("{first}/framework/forms.json"), "{}"),
+            (&format!("{second}/framework/forms.json"), "{}"),
         ]);
         assert_eq!(
             error,

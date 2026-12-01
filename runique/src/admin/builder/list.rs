@@ -377,7 +377,7 @@ impl<E: EntityTrait> ListConfig<E> {
             for col in cols {
                 if !self.display.iter().any(|c| c.as_str() == col.as_str()) {
                     list_error.push(crate::translation::tf(
-                        runique_i18n::keys::build::error::ADMIN_COLUMN_NOT_IN_DISPLAY,
+                        runique_i18n::keys::framework::build::error::ADMIN_COLUMN_NOT_IN_DISPLAY,
                         &[field, col.as_str()],
                     ));
                 }
@@ -387,7 +387,7 @@ impl<E: EntityTrait> ListConfig<E> {
         if self.search_help.is_some() && self.search.as_ref().is_some_and(Vec::is_empty) {
             list_error.push(
                 crate::translation::t(
-                    runique_i18n::keys::build::error::ADMIN_SEARCH_HELP_WITHOUT_SEARCH,
+                    runique_i18n::keys::framework::build::error::ADMIN_SEARCH_HELP_WITHOUT_SEARCH,
                 )
                 .into_owned(),
             );
@@ -397,13 +397,13 @@ impl<E: EntityTrait> ListConfig<E> {
             let name = action.col.as_str();
             if E::PrimaryKey::iter().any(|k| k.into_column().as_str() == name) {
                 list_error.push(crate::translation::tf(
-                    runique_i18n::keys::build::error::ADMIN_ACTION_ON_PRIMARY_KEY,
+                    runique_i18n::keys::framework::build::error::ADMIN_ACTION_ON_PRIMARY_KEY,
                     &[action.label.to_string(), name.to_string()],
                 ));
             }
             if !value_fits::<E>(action.col, &action.value) {
                 list_error.push(crate::translation::tf(
-                    runique_i18n::keys::build::error::ADMIN_ACTION_VALUE_DOES_NOT_FIT,
+                    runique_i18n::keys::framework::build::error::ADMIN_ACTION_VALUE_DOES_NOT_FIT,
                     &[action.label.to_string(), name.to_string()],
                 ));
             }
@@ -412,7 +412,7 @@ impl<E: EntityTrait> ListConfig<E> {
                 .any(|a| a.col.as_str() == name && a.value == action.value)
             {
                 list_error.push(crate::translation::tf(
-                    runique_i18n::keys::build::error::ADMIN_ACTION_VALUE_TWICE,
+                    runique_i18n::keys::framework::build::error::ADMIN_ACTION_VALUE_TWICE,
                     &[action.label.to_string(), name.to_string()],
                 ));
             }

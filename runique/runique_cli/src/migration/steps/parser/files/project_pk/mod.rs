@@ -47,32 +47,22 @@ mod tests {
         .to_string()
     }
 
+    /// The type of `Pk` in a project whose `runique` has `features`.
+    fn key_of(features: &[&str]) -> PkType {
+        pk_of(&features_of(&metadata(features)).unwrap())
+    }
+
     // Only the features of `runique` itself count, not those of a neighbour.
     #[test]
     fn the_type_follows_the_features_of_runique() {
-        assert_eq!(
-            pk_of(&metadata(&["default", "postgres"])).unwrap(),
-            PkType::I32
-        );
-        assert_eq!(pk_of(&metadata(&[])).unwrap(), PkType::I32);
-        assert_eq!(
-            pk_of(&metadata(&["postgres", "big-pk"])).unwrap(),
-            PkType::I64
-        );
-        assert_eq!(
-            pk_of(&metadata(&["pk-uuid", "admin"])).unwrap(),
-            PkType::Uuid
-        );
+        assert_eq!(key_of(&["default", "postgres"]), PkType::I32);
+        assert_eq!(key_of(&[]), PkType::I32);
+        assert_eq!(key_of(&["postgres", "big-pk"]), PkType::I64);
+        assert_eq!(key_of(&["pk-uuid", "admin"]), PkType::Uuid);
         // The framework's own order when both are on.
-        assert_eq!(
-            pk_of(&metadata(&["big-pk", "pk-uuid"])).unwrap(),
-            PkType::Uuid
-        );
+        assert_eq!(key_of(&["big-pk", "pk-uuid"]), PkType::Uuid);
         // A name that only looks like one.
-        assert_eq!(
-            pk_of(&metadata(&["big-pk-extra", "not-pk-uuid"])).unwrap(),
-            PkType::I32
-        );
+        assert_eq!(key_of(&["big-pk-extra", "not-pk-uuid"]), PkType::I32);
     }
 
     // No `runique` in the project, or a description cargo didn't write:
@@ -85,8 +75,8 @@ mod tests {
         })
         .to_string();
         assert_eq!(
-            pk_of(&without).unwrap_err().to_string(),
-            t(runique_i18n::keys::makemigrations::error::PROJECT_PK_NO_RUNIQUE)
+            features_of(&without).unwrap_err().to_string(),
+            t(runique_i18n::keys::cli::master::error::PROJECT_PK_NO_RUNIQUE)
         );
 
         // Listed, but absent from what cargo resolved.
@@ -95,10 +85,10 @@ mod tests {
             "resolve": { "nodes": [{ "id": "other", "features": ["big-pk"] }] },
         })
         .to_string();
-        assert!(pk_of(&unresolved).is_err());
+        assert!(features_of(&unresolved).is_err());
 
-        assert!(pk_of("not json").is_err());
-        assert!(pk_of("{}").is_err());
+        assert!(features_of("not json").is_err());
+        assert!(features_of("{}").is_err());
     }
 
     #[test]
@@ -176,6 +166,5 @@ mod tests {
             features.iter().any(|feature| feature == "orm"),
             "{features:?}"
         );
-        pk_of(&metadata).expect("a key type");
     }
 }

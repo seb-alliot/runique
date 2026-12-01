@@ -2,7 +2,7 @@
 
 Ce qui reste à faire pour les deux prochaines versions. Un élément peut passer d'une version à l'autre en cours de route, s'il faut les livrer ensemble. La suite du projet est dans la [feuille de route](https://github.com/seb-alliot/runique/blob/main/docs/fr/ROADMAP.fr.md).
 
-**Dernière mise à jour** : 25 novembre 2026
+**Dernière mise à jour** : 1er décembre 2026
 
 ## 4.1 : infrastructure base de données (en cours)
 
@@ -16,14 +16,14 @@ La commande `runique` décidait du type de clé primaire et du moteur d'après s
 | ✓ | Le type de `Pk` et la clé du superutilisateur suivent la feature du projet (`big-pk`, `pk-uuid`), lue dans son `Cargo.toml`, et non celle de la commande installée |
 | ✓ | `runique_atomic` : le lot de fichiers en tout ou rien, son journal et sa réparation, partagé par le framework et la commande |
 | ✓ | `runique_i18n` : le moteur de traduction et les messages du framework, réexporté par `runique::translation` |
-| ☐ | Tests des trois nouvelles crates lancés par la CI |
+| ✓ | Tests des trois nouvelles crates lancés par la CI |
 | ☐ | Pages d'installation mises à jour à la publication (`cargo install runique-cli`) |
 
 ### Internationalisation
 
 | État | Étape |
 |:---:|---|
-| ✓ | Un dossier par langue, un fichier par sujet ; clés nommées `sujet.nature.clé`, chacune avec sa constante vérifiée à la compilation |
+| ✓ | Un dossier par langue, quatre dossiers dedans (`framework`, `admin`, `cli`, `crates`), un fichier par sujet ; clés nommées `dossier.sujet.nature.clé`, chacune avec sa constante vérifiée à la compilation |
 | ✓ | Traductions du projet dans son dossier `locales/` : sujets à lui, messages de Runique réécrits, langue que Runique n'a pas (fiche `lang.json`) |
 | ✓ | Langue du site par `LANG` dans le `.env` ou `.with_lang("fr")` sur le builder, qui a le dernier mot ; `set_lang()` n'est plus exposé aux projets |
 | ✓ | Langue de chaque visiteur d'après son navigateur (`.with_lang()`, en-tête `Accept-Language`), pages d'erreur comprises |
@@ -55,10 +55,14 @@ La commande `runique` décidait du type de clé primaire et du moteur d'après s
 | ☐ | Changements destructeurs : indiquer ce qu'ils touchent, relations comprises |
 | ☐ | Vrai `ALTER` lors d'un changement de type, après `--force` (`USING` sur PostgreSQL et MySQL, snapshot fidèle) |
 | ☐ | SQLite : reconstruction de la table quand une colonne est modifiée, ou qu'une clé étrangère est ajoutée ou retirée (aujourd'hui la modification de colonne est sautée) |
+| ☐ | SQLite : colonne unique retirée, colonne unique ou `auto_now` ajoutée à une table qui a des lignes ; à confirmer par un test, puis par la reconstruction de la table |
 | ☐ | Passage de nullable à `NOT NULL` avec défaut : remplir les `NULL` existants avant la contrainte |
 | ☐ | Champ obligatoire ajouté à une table qui contient déjà des lignes : choix en console, donner la valeur des lignes existantes ou ne rien faire |
 | ✓ | Colonne à la fois renommée et modifiée : la migration renomme puis modifie, et la modification passe par le garde habituel |
 | ☐ | Détection d'un changement de valeur par défaut |
+| ☐ | `auto_now` ou `auto_now_update` ajouté ou retiré sur une colonne existante : le défaut écrit ou retiré en base (aujourd'hui le changement est détecté, la migration n'écrit aucun défaut) |
+| ☐ | `unique` retiré d'une colonne : la contrainte retirée en base (aujourd'hui le changement est détecté et écrit, aucun moteur ne l'applique) |
+| ☐ | Colonne redéfinie : son défaut gardé sous MySQL, pas de seconde contrainte d'unicité sous PostgreSQL pour une colonne déjà unique ; à confirmer par un test sur chaque moteur |
 | ☐ | Noms de contraintes lus en base au lieu d'être supposés |
 | ✓ | Enums : un nom d'enum ne se déclare qu'une fois dans le projet, sinon `makemigrations` s'arrête en nommant l'enum et les modèles |
 | ☐ | Enums : valeur retirée prise en charge |
@@ -66,7 +70,7 @@ La commande `runique` décidait du type de clé primaire et du moteur d'après s
 | ✓ | Clé primaire changée (nom ou type) : refus avec la liste des tables, en attendant sa vraie migration ; l'alias `Pk` suit la feature du projet, lue dans son `Cargo.toml` |
 | ✓ | Dans une migration de modification, le retrait de colonne passe en dernier : c'est la seule instruction qui détruit des données, et `down` commence par remettre la colonne |
 | ✓ | Générateur rangé par cas : une action (créer, supprimer, modifier, renommer) sur un objet (table, colonne, clé, index, type enum, valeur d'enum), une fonction par cas ; le texte généré ne change pas |
-| ☐ | Enums : une valeur renommée dans un enum que plusieurs colonnes utilisent est écrite une seule fois, avec ses endroits (aujourd'hui une fois par table, ce qui échoue sous PostgreSQL) |
+| ✓ | Enums : une valeur renommée dans un enum que plusieurs colonnes utilisent est écrite une seule fois, dans la migration de l'enum, avec ses endroits |
 
 ### migration up et down
 

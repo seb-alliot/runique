@@ -13,8 +13,9 @@
 //! URL in `.env.test`; without it, those tests return early.
 
 use crate::helpers::{db, db_mysql, db_postgres};
-use runique::sea_orm::{ConnectionTrait, DatabaseConnection};
+use runique::sea_orm::{ConnectionTrait, DatabaseConnection, DbErr};
 use runique_cli::migration::runtime::{add_foreign_key, drop_foreign_key, key_changes_supported};
+use runique_i18n::tf;
 use sea_orm_migration::SchemaManager;
 use sea_query::{Alias, ColumnDef, ForeignKey, ForeignKeyCreateStatement, Table};
 use serial_test::serial;
@@ -118,18 +119,44 @@ async fn a_key_is_added_then_removed_on_mysql() {
     a_key_is_added_then_removed(&db).await;
 }
 
-// SQLite: refused at each entry point, and the tables are as they were.
+// SQLite: refused at each entry point, with the message that names the
+// table, and the tables are as they were: no key was added.
 #[tokio::test]
+#[serial]
 async fn a_key_change_is_refused_on_sqlite() {
     let db = db::fresh_db().await;
     two_tables(&db).await;
     let manager = SchemaManager::new(&db);
+    let refusal = DbErr::Custom(tf(
+        runique_i18n::keys::cli::migrate::error::SQLITE_KEY_CHANGE,
+        &[CHILD],
+    ))
+    .to_string();
 
-    assert!(key_changes_supported(&manager, CHILD).is_err());
-    assert!(add_foreign_key(&manager, CHILD, key()).await.is_err());
-    assert!(drop_foreign_key(&manager, CHILD, KEY).await.is_err());
+    assert_eq!(
+        key_changes_supported(&manager, CHILD)
+            .unwrap_err()
+            .to_string(),
+        refusal
+    );
+    assert_eq!(
+        add_foreign_key(&manager, CHILD, key())
+            .await
+            .unwrap_err()
+            .to_string(),
+        refusal
+    );
+    assert_eq!(
+        drop_foreign_key(&manager, CHILD, KEY)
+            .await
+            .unwrap_err()
+            .to_string(),
+        refusal
+    );
 
     assert!(manager.has_table(PARENT).await.unwrap());
     assert!(manager.has_table(CHILD).await.unwrap());
+    // Had the key been added, SQLite would refuse to drop the parent.
+    drop_parent(&db).await.expect("no key points to the parent");
     drop_both(&db).await;
 }

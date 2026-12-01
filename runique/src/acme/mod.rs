@@ -39,7 +39,7 @@ pub async fn obtain_certificate(
         domain,
         "{}",
         crate::translation::t(
-            runique_i18n::keys::server::log::STARTING_ACME_CERTIFICATE_PROVISIONING
+            runique_i18n::keys::framework::server::log::STARTING_ACME_CERTIFICATE_PROVISIONING
         )
     );
 
@@ -70,7 +70,7 @@ pub async fn obtain_certificate(
             AuthorizationStatus::Pending => {}
             _ => {
                 return Err(crate::translation::tf(
-                    runique_i18n::keys::server::error::ACME_AUTHORIZATION_STATUS,
+                    runique_i18n::keys::framework::server::error::ACME_AUTHORIZATION_STATUS,
                     &[format!("{:?}", authz.status)],
                 )
                 .into());
@@ -78,8 +78,10 @@ pub async fn obtain_certificate(
         }
 
         let mut challenge = authz.challenge(ChallengeType::Http01).ok_or_else(|| {
-            crate::translation::t(runique_i18n::keys::server::error::ACME_NO_HTTP_CHALLENGE)
-                .into_owned()
+            crate::translation::t(
+                runique_i18n::keys::framework::server::error::ACME_NO_HTTP_CHALLENGE,
+            )
+            .into_owned()
         })?;
 
         let key_auth = challenge.key_authorization().as_str().to_string();
@@ -94,7 +96,7 @@ pub async fn obtain_certificate(
     let status = order.poll_ready(&RetryPolicy::default()).await?;
     if status != OrderStatus::Ready {
         return Err(crate::translation::tf(
-            runique_i18n::keys::server::error::ACME_ORDER_NOT_READY,
+            runique_i18n::keys::framework::server::error::ACME_ORDER_NOT_READY,
             &[format!("{status:?}")],
         )
         .into());
@@ -109,7 +111,9 @@ pub async fn obtain_certificate(
     tracing::info!(
         domain,
         "{}",
-        crate::translation::t(runique_i18n::keys::server::log::CERTIFICATE_OBTAINED_SUCCESSFULLY)
+        crate::translation::t(
+            runique_i18n::keys::framework::server::log::CERTIFICATE_OBTAINED_SUCCESSFULLY
+        )
     );
 
     Ok((cert_pem.into_bytes(), key_pem.into_bytes()))

@@ -174,7 +174,7 @@ fn render_field(value: &Value, field_name: &str) -> TeraResult<String> {
     }
 
     Err(Error::message(crate::translation::tf(
-        runique_i18n::keys::forms::error::FIELD_NOT_IN_FORM,
+        runique_i18n::keys::framework::forms::error::FIELD_NOT_IN_FORM,
         &[field_name],
     )))
 }
@@ -187,7 +187,7 @@ fn find_rendered_fields(value: &Value) -> Option<&Value> {
 fn render_form_html(value: &Value) -> TeraResult<Value> {
     let Some(html) = find_html(value) else {
         return Err(Error::message(crate::translation::t(
-            runique_i18n::keys::forms::error::FORM_WITHOUT_HTML,
+            runique_i18n::keys::framework::forms::error::FORM_WITHOUT_HTML,
         )));
     };
 

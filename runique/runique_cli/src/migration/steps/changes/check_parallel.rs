@@ -35,7 +35,7 @@ pub fn check_parallel(migrations_path: &str) -> Result<()> {
     anyhow::bail!(
         "{}",
         tf(
-            runique_i18n::keys::makemigrations::error::PARALLEL_CHANGES,
+            runique_i18n::keys::cli::makemigrations::error::PARALLEL_CHANGES,
             &[clashes.join("\n  ")]
         )
     )

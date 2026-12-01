@@ -329,7 +329,7 @@ pub async fn https_redirect_middleware(
     );
 
     if let Some(level) = crate::log::log_level!(middleware.https) {
-        crate::runique_log!(level, host = %host, "{}", t(runique_i18n::keys::server::log::HTTPS_REDIRECTED));
+        crate::runique_log!(level, host = %host, "{}", t(runique_i18n::keys::framework::server::log::HTTPS_REDIRECTED));
     }
     Redirect::permanent(&https_url).into_response()
 }

@@ -1,0 +1,57 @@
+{
+  "error": {
+    "destructive_detected": "Destruktive Änderungen erkannt:",
+    "destructive_require_force": "Verwenden Sie --force, um diese destruktiven Änderungen anzuwenden.",
+    "long_identifier_detected": "Generierte SQL-Bezeichner sind zu lang (MySQL-Limit: 64 Zeichen):",
+    "long_identifier_rename_required": "Kürzen Sie die betroffenen Tabellen-/Spaltennamen — Runique kürzt Bezeichner nicht automatisch.",
+    "type_change_not_migrated": "WARNUNG: --force hat diese Spaltentyp-Änderungen durchgelassen, sie werden aber NOCH NICHT migriert. Ihre Migration enthält nur einen Kommentar, während der Snapshot bereits den neuen Typ speichert:",
+    "type_change_write_by_hand": "Schreiben Sie up() und down() dieser Migration von Hand (alter_table / modify_column), bevor Sie `runique migration up` ausführen: Sonst behält die Datenbank die alten Typen, und nichts weist Sie darauf hin.",
+    "applied_unknown": "Diese Migrationen sind in der Datenbank eingetragen, fehlen aber in lib.rs:\n  {}\nDiese Datenbank gehört zu einem anderen Projekt, oder Migrationsdateien wurden gelöscht. Es wurde nichts geschrieben.",
+    "snapshot_unreadable": "Der Snapshot {} ist unlesbar oder kein Snapshot. Es wurde nichts geschrieben.",
+    "snapshot_misnamed": "Der Snapshot {} beschreibt die Tabelle `{}`: Sein Dateiname muss dem der Tabelle entsprechen. Es wurde nichts geschrieben.",
+    "enum_snapshot_misnamed": "Der Snapshot {} beschreibt das Enum `{}`: Sein Dateiname muss dem des Enums entsprechen. Es wurde nichts geschrieben.",
+    "duplicate_table": "Zwei Tabellen heißen `{}`. Die Tabelle eines Listenfelds heißt `<Tabelle des Modells>_<Feld>`: Benennen Sie das Feld oder die andere Tabelle um.",
+    "parallel_changes": "Zwei Migrationen gehen für dieselbe Tabelle vom selben Punkt aus:\n  {}\nSie wurden parallel geschrieben: Runique kann nicht wissen, welcher die Tabelle folgen soll. Es wurde nichts geschrieben.",
+    "rename_with_new_key": "Die Tabelle `{}` wird in diesem Lauf umbenannt und erhält gleichzeitig einen neuen Schlüssel auf `{}`, die im selben Lauf erstellt oder umbenannt wird. Gehen Sie in zwei Schritten vor: zuerst die Umbenennung, `runique migration up`, dann der Schlüssel.",
+    "renamed_twice": "Zwei Tabellen geben an, aus `{}` umbenannt worden zu sein: `{}` und `{}`. Aus einer Tabelle kann nur eine werden: Entfernen Sie eines der beiden `renamed_from`.",
+    "primary_key_changed": "Der Primärschlüssel dieser Tabellen hat sich geändert, und Runique kann einen Primärschlüssel noch nicht migrieren:\n{}\nSetzen Sie den ursprünglichen Schlüssel wieder ins Modell. Hat sich der Typ in allen Tabellen geändert, wurde das Schlüssel-Feature des Projekts (`big-pk`, `pk-uuid`) in dessen Cargo.toml hinzugefügt oder entfernt: Stellen Sie es wieder her.\n`--force` hebt diese Ablehnung nicht auf. Es wurde nichts geschrieben.",
+    "enum_declared_twice": "Diese Enums werden von mehreren Modellen deklariert:\n{}\nEin Enum-Name ist ein einziger Typ in der Datenbank: Er kann nur einmal deklariert werden. Benennen Sie einen davon um (zum Beispiel `StatutCommande`, `StatutFacture`).\n`--force` hebt diese Ablehnung nicht auf. Es wurde nichts geschrieben.",
+    "folder_named_rs": "`{}` ist ein Ordner, aber sein Name endet auf `.rs`: Runique liest jedes `.rs` dieses Ordners als Datei. Benennen Sie den Ordner um oder verschieben Sie ihn. Es wurde nichts geschrieben.",
+    "cannot_read_file": "Datei kann nicht gelesen werden: {}",
+    "cannot_read_directory": "Verzeichnis kann nicht gelesen werden: {}",
+    "cannot_parse": "Kann nicht analysiert werden: {}",
+    "parse_error": "Analysefehler: {}",
+    "cannot_extract_enum_type": "Enum-Typ kann nicht ermittelt werden",
+    "cannot_extract_table_name": "Tabellenname kann nicht ermittelt werden",
+    "invalid_model": "Ungültiges `model!` in {}",
+    "invalid_extend": "Ungültiges `extend!` in {}",
+    "models_in_one_file": "{} `model!`-Deklarationen in einer Datei — ein Modell pro Datei",
+    "belongs_to_unknown": "{}: `belongs_to: {} via {}` — kein Modell `{}` ({}/{}.rs) und keine Framework-Tabelle dieses Namens",
+    "destructive_drop_table": "  {}: DROP TABLE (Datenverlust)",
+    "destructive_drop_column": "  {}.{}: DROP COLUMN (Datenverlust)",
+    "destructive_change_type": "  {}.{}: Typ {} -> {}",
+    "destructive_leave_enum": "  {}.{}: enum -> {} (manuelle Migration nötig)",
+    "destructive_enter_enum": "  {}.{}: {} -> enum (manuelle Migration nötig)",
+    "destructive_make_required": "  {}.{}: nullable -> not_null (braucht einen Standardwert oder ein Auffüllen)",
+    "destructive_narrow_length": "  {}.{}: Länge {} -> {} (längere Werte würden gekürzt oder abgelehnt)",
+    "destructive_narrow_decimal": "  {}.{}: decimal {} -> {} (Werte mit mehr Stellen würden gerundet oder abgelehnt)",
+    "destructive_drop_key": "  {}.{}: DROP FOREIGN KEY -> {} (verwaiste Zeilen möglich)",
+    "destructive_add_cascade_key": "  {}.{}: ADD FOREIGN KEY -> {} ON DELETE CASCADE (bestehende Zeilen können gelöscht werden)",
+    "key_name_too_long": "  {} ({} Zeichen, max. {}) — kürzen Sie den Tabellennamen, '{}' oder den Namen der Zieltabelle",
+    "index_name_too_long": "  {} ({} Zeichen, max. {}) — kürzen Sie die Tabellen- oder Spaltennamen dieses Index"
+  },
+  "info": {
+    "files_ready": "{} Datei(en) bereit für die Migration.",
+    "snapshots_upgraded": "{} Snapshot(s) aktualisiert, um Spaltenlängen zu speichern (keine Migration).",
+    "no_changes": "Keine Änderungen erkannt: Ihre Modelle entsprechen ihren Snapshots.",
+    "waiting_removed": "{} ausstehende Migration(en) entfernt: Ihre Modelle entsprechen wieder ihren Snapshots.",
+    "waiting_unchanged": "{} ausstehende Migration(en), unverändert: Es wurde nichts neu geschrieben.",
+    "paused_tables": "Pausierte Tabellen (`managed: false`), von makemigrations ignoriert: {}"
+  },
+  "hint": {
+    "apply": "Wenden Sie die ausstehenden Migrationen an mit: runique migration up"
+  },
+  "label": {
+    "default_length": "Standard"
+  }
+}

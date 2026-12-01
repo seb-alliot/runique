@@ -1,0 +1,737 @@
+//! `migration up | down | status` through the master: what is refused before
+//! anything is launched, how the migration crate is launched, and what `up`
+//! records once it succeeded. Every refusal is checked by the key of its
+//! message, and a refusal leaves the project as it was.
+//!
+//! The crate launched is a real one, as small as a crate can be: it writes
+//! what it was started with (its arguments and `DATABASE_URL`) next to its
+//! manifest, and exits with the code a file asks for. Nothing of the
+//! project's own migration crate is compiled.
+use super::*;
+use crate::atomic::tests::cut_journal;
+use runique_i18n::keys::cli::migrate::error as key;
+use sea_orm::{ActiveModelTrait, Schema, Set};
+use sea_orm_migration::{prelude::Table, seaql_migrations};
+use std::sync::atomic::{AtomicBool, Ordering};
+
+const FAKE_MANIFEST: &str = r#"[package]
+name = "fake_migration"
+version = "0.0.0"
+edition = "2021"
+autolib = false
+
+[[bin]]
+name = "fake_migration"
+path = "main.rs"
+
+[workspace]
+"#;
+
+const FAKE_MAIN: &str = r#"use std::{env, fs, path::Path, process};
+
+fn main() {
+    let here = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let args: Vec<String> = env::args().skip(1).collect();
+    let url = env::var("DATABASE_URL").unwrap_or_default();
+    fs::write(here.join("record.txt"), format!("{}\n{url}\n", args.join(" "))).unwrap();
+    if let Ok(code) = fs::read_to_string(here.join("exit_code")) {
+        process::exit(code.trim().parse().unwrap());
+    }
+}
+"#;
+
+#[derive(Clone, Copy, Debug)]
+enum Command {
+    Up,
+    Down(u32),
+    Status,
+}
+
+impl Command {
+    const EVERY: [Command; 3] = [Command::Up, Command::Down(2), Command::Status];
+
+    /// The word the crate is started with, and that `FAILED` names.
+    fn word(self) -> &'static str {
+        match self {
+            Command::Up => "up",
+            Command::Down(_) => "down",
+            Command::Status => "status",
+        }
+    }
+
+    /// What the crate is started with, as it records it.
+    fn args(self) -> String {
+        match self {
+            Command::Up => "up".to_string(),
+            Command::Down(n) => format!("down -n {n}"),
+            Command::Status => "status".to_string(),
+        }
+    }
+}
+
+/// A project: its entities folder and a migration crate under
+/// `migration/`, with the `lib.rs` of a project that has none yet. The path
+/// of its `src`, which the commands take, comes second.
+fn crate_project(dir: &TempDir) -> (String, String) {
+    let root = dir.join("migration");
+    fs::create_dir_all(root.join("src")).unwrap();
+    fs::write(root.join("Cargo.toml"), FAKE_MANIFEST).unwrap();
+    fs::write(root.join("main.rs"), FAKE_MAIN).unwrap();
+    fs::write(root.join("src/lib.rs"), initial_lib()).unwrap();
+    fs::create_dir(dir.join("entities")).unwrap();
+    (
+        dir.join("entities").to_str().unwrap().to_string(),
+        root.join("src").to_str().unwrap().to_string(),
+    )
+}
+
+/// What the crate recorded of its last start: its arguments and the
+/// `DATABASE_URL` it saw. `None` when it never ran.
+fn launched(dir: &TempDir) -> Option<(String, String)> {
+    let text = fs::read_to_string(dir.join("migration/record.txt")).ok()?;
+    let mut lines = text.lines();
+    Some((lines.next()?.to_string(), lines.next()?.to_string()))
+}
+
+fn forget_launch(dir: &TempDir) {
+    let _ = fs::remove_file(dir.join("migration/record.txt"));
+}
+
+/// Makes the next start of the crate end on `code`.
+fn exit_with(dir: &TempDir, code: i32) {
+    fs::write(dir.join("migration/exit_code"), code.to_string()).unwrap();
+}
+
+/// What the project holds that a command may change: the entities and the
+/// migrations folder, file by file. Not what cargo builds beside them.
+fn sources(dir: &TempDir) -> Vec<(String, String)> {
+    everything_in(dir, &["entities", "migration/src"])
+}
+
+fn everything_in(dir: &TempDir, folders: &[&str]) -> Vec<(String, String)> {
+    dir.entries()
+        .into_iter()
+        .filter(|entry| folders.iter().any(|folder| entry.starts_with(folder)))
+        .filter(|entry| dir.join(entry).is_file())
+        .map(|entry| {
+            let content = fs::read_to_string(dir.join(&entry)).unwrap();
+            (entry, content)
+        })
+        .collect()
+}
+
+/// A command through the master, on the environment `env` and for a project
+/// cargo describes as `metadata`. `reached` says whether the project was read
+/// at all (the environment or cargo asked).
+fn execute(
+    command: Command,
+    entities: &str,
+    migrations: &str,
+    env: &dyn Fn(&str) -> Option<String>,
+    metadata: String,
+    reached: &AtomicBool,
+) -> Result<()> {
+    let master = BuilderMaster::new()
+        .env(|name: &str| {
+            reached.store(true, Ordering::SeqCst);
+            env(name)
+        })
+        .cargo(|| {
+            reached.store(true, Ordering::SeqCst);
+            Ok(metadata)
+        });
+    block_on(async {
+        match command {
+            Command::Up => master.migration_up(entities, migrations).await,
+            Command::Down(n) => master.migration_down(migrations, n).await,
+            Command::Status => master.migration_status(migrations).await,
+        }
+    })
+}
+
+/// [`execute`] for a project whose `DATABASE_URL` is `url`, compiled with
+/// `features`.
+fn command_on(
+    command: Command,
+    entities: &str,
+    migrations: &str,
+    url: &str,
+    features: &[&str],
+    reached: &AtomicBool,
+) -> Result<()> {
+    let url = url.to_string();
+    execute(
+        command,
+        entities,
+        migrations,
+        &move |name| (name == "DATABASE_URL").then(|| url.clone()),
+        metadata_with(features),
+        reached,
+    )
+}
+
+/// The three commands, one after the other, each refused by `expected`; the
+/// project was neither read nor changed, and no crate was started.
+fn assert_every_command_refused(
+    dir: &TempDir,
+    entities: &str,
+    migrations: &str,
+    engine: &TestEngine,
+    expected: &str,
+) {
+    let before = dir.entries();
+    for command in Command::EVERY {
+        let reached = AtomicBool::new(false);
+        let error = command_on(
+            command,
+            entities,
+            migrations,
+            &engine.url,
+            engine.features,
+            &reached,
+        )
+        .unwrap_err();
+        assert_eq!(error.to_string(), expected, "{command:?}");
+        assert!(
+            !reached.load(Ordering::SeqCst),
+            "{command:?}: the project was read before the refusal"
+        );
+        assert_eq!(dir.entries(), before, "{command:?}");
+    }
+}
+
+// ── Refused before anything is launched ──────────────────────────────────────
+
+// No `Cargo.toml` behind the path: whatever else is there, the command says
+// which crate is missing, before cargo or the environment are asked anything.
+// The same project with its crate goes on and launches it.
+fn a_path_without_a_crate_is_refused_before_anything_is_read(engine: &TestEngine) {
+    let cases = [
+        // Not even the folder.
+        ("migration/src", None),
+        // The folder, without its manifest.
+        ("migration/src", Some("migration/src")),
+        // A folder where the manifest should be.
+        ("migration/src", Some("migration/Cargo.toml")),
+        // The path of the crate itself, without its `src`.
+        ("migration", Some("migration")),
+    ];
+    for (path, made) in cases {
+        let dir = TempDir::new();
+        if let Some(folder) = made {
+            fs::create_dir_all(dir.join(folder)).unwrap();
+        }
+        let migrations = dir.join(path).to_str().unwrap().to_string();
+        let entities = dir.join("entities").to_str().unwrap().to_string();
+        let crate_at = migrations.trim_end_matches("/src");
+
+        assert_every_command_refused(
+            &dir,
+            &entities,
+            &migrations,
+            engine,
+            &tf(key::CRATE_MISSING, &[crate_at]),
+        );
+    }
+}
+on_every_engine!(a_path_without_a_crate_is_refused_before_anything_is_read);
+
+fn a_run_cut_short_is_refused_before_anything_is_read(engine: &TestEngine) {
+    // Where the journal is: the crate, its `src`, or both.
+    for (in_crate, in_src) in [(true, false), (false, true), (true, true)] {
+        let dir = TempDir::new();
+        let (entities, migrations) = crate_project(&dir);
+        if in_crate {
+            cut_journal(&dir.join("migration"), false, &[("main.rs", true)], &[]);
+        }
+        if in_src {
+            cut_journal(Path::new(&migrations), false, &[("lib.rs", true)], &[]);
+        }
+        // The crate comes first when both wait to be repaired.
+        let named = if in_crate {
+            dir.join("migration").to_str().unwrap().to_string()
+        } else {
+            migrations.clone()
+        };
+
+        assert_every_command_refused(
+            &dir,
+            &entities,
+            &migrations,
+            engine,
+            &tf(key::INTERRUPTED, &[named.as_str()]),
+        );
+    }
+}
+on_every_engine!(a_run_cut_short_is_refused_before_anything_is_read);
+
+// Both defects at once: the missing crate is the one told.
+fn a_missing_crate_is_told_before_a_run_cut_short(engine: &TestEngine) {
+    let dir = TempDir::new();
+    let migrations = dir.join("migration/src");
+    fs::create_dir_all(&migrations).unwrap();
+    cut_journal(&migrations, false, &[("lib.rs", true)], &[]);
+    let entities = dir.join("entities").to_str().unwrap().to_string();
+    let migrations = migrations.to_str().unwrap().to_string();
+
+    assert_every_command_refused(
+        &dir,
+        &entities,
+        &migrations,
+        engine,
+        &tf(
+            key::CRATE_MISSING,
+            &[dir.join("migration").to_str().unwrap()],
+        ),
+    );
+}
+on_every_engine!(a_missing_crate_is_told_before_a_run_cut_short);
+
+// The `.env` names an engine the project is not compiled for: the crate is
+// not launched. The project compiled for it (alone, or with the others)
+// goes through to the launch.
+fn an_engine_the_project_is_not_compiled_for_launches_nothing(engine: &TestEngine) {
+    let (name, other, wanted) = match engine.engine {
+        DatabaseEngine::SQLite => ("SQLite", "postgres", "sqlite"),
+        DatabaseEngine::PostgreSQL => ("PostgreSQL", "mysql", "postgres"),
+        DatabaseEngine::MySQL => ("MySQL", "sqlite", "mysql"),
+    };
+    let dir = TempDir::new();
+    let (entities, migrations) = crate_project(&dir);
+    let before = dir.entries();
+
+    for command in Command::EVERY {
+        let error = command_on(
+            command,
+            &entities,
+            &migrations,
+            &engine.url,
+            &["orm", other],
+            &AtomicBool::new(false),
+        )
+        .unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            tf(
+                runique_i18n::keys::cli::master::error::ENGINE_NOT_IN_FEATURES,
+                &[name, other, name, wanted]
+            ),
+            "{command:?}"
+        );
+        assert!(launched(&dir).is_none(), "{command:?}");
+        assert_eq!(dir.entries(), before, "{command:?}");
+    }
+
+    for features in [
+        engine.features.to_vec(),
+        vec!["all-databases", "sqlite", "postgres", "mysql"],
+    ] {
+        command_on(
+            Command::Status,
+            &entities,
+            &migrations,
+            &engine.url,
+            &features,
+            &AtomicBool::new(false),
+        )
+        .unwrap();
+        assert!(launched(&dir).is_some(), "{features:?}");
+        forget_launch(&dir);
+    }
+}
+on_every_engine!(an_engine_the_project_is_not_compiled_for_launches_nothing);
+
+// The database doesn't answer: the command says so, with the cause and
+// without the password, and the crate is not launched. A crate that is
+// launched never reaches a database the master could not.
+fn an_unreachable_database_launches_nothing(engine: &TestEngine) {
+    let dir = TempDir::new();
+    let (entities, migrations) = crate_project(&dir);
+    let url = match engine.engine {
+        DatabaseEngine::SQLite => format!(
+            "sqlite:///{}/no/such/dir/shop.db",
+            dir.path().to_str().unwrap().trim_start_matches('/')
+        ),
+        DatabaseEngine::PostgreSQL => "postgres://app:s3cr3t-Pw@127.0.0.1:1/shop".to_string(),
+        DatabaseEngine::MySQL => "mysql://app:s3cr3t-Pw@127.0.0.1:1/shop".to_string(),
+    };
+    let (prefix, _) = tf(
+        runique_i18n::keys::cli::master::error::DATABASE_UNREACHABLE,
+        &["@@"],
+    )
+    .split_once("@@")
+    .map(|(before, after)| (before.to_string(), after.to_string()))
+    .unwrap();
+    let before = dir.entries();
+
+    for command in Command::EVERY {
+        let error = command_on(
+            command,
+            &entities,
+            &migrations,
+            &url,
+            engine.features,
+            &AtomicBool::new(false),
+        )
+        .unwrap_err();
+        let message = format!("{error:#}");
+        assert!(message.starts_with(&prefix), "{command:?}: {message}");
+        assert!(message.len() > prefix.len(), "{command:?}: {message}");
+        assert!(!message.contains("s3cr3t-Pw"), "{command:?}: {message}");
+        assert!(launched(&dir).is_none(), "{command:?}");
+        assert_eq!(dir.entries(), before, "{command:?}");
+    }
+}
+on_every_engine!(an_unreachable_database_launches_nothing);
+
+// ── The launch ───────────────────────────────────────────────────────────────
+
+// Each command starts the crate with its own arguments, and hands it the
+// address of the database that answered by `DATABASE_URL`: never among the
+// arguments, which anyone on the machine can read.
+fn each_command_starts_the_crate_with_its_own_arguments(engine: &TestEngine) {
+    let dir = TempDir::new();
+    let (entities, migrations) = crate_project(&dir);
+
+    let commands = [
+        Command::Up,
+        Command::Status,
+        Command::Down(0),
+        Command::Down(1),
+        Command::Down(2),
+        Command::Down(u32::MAX),
+    ];
+    for command in commands {
+        forget_launch(&dir);
+        command_on(
+            command,
+            &entities,
+            &migrations,
+            &engine.url,
+            engine.features,
+            &AtomicBool::new(false),
+        )
+        .unwrap();
+
+        let (args, url) = launched(&dir).unwrap_or_else(|| panic!("{command:?} launched nothing"));
+        assert_eq!(args, command.args());
+        assert_eq!(url, engine.url, "{command:?}");
+    }
+}
+on_every_engine!(each_command_starts_the_crate_with_its_own_arguments);
+
+// A crate that fails: the command says which one and with what code, and
+// `up` records nothing of what it did not apply. Once the crate succeeds,
+// the same project records.
+fn a_crate_that_fails_stops_the_command(engine: &TestEngine) {
+    let dir = TempDir::new();
+    let (entities, migrations) = crate_project(&dir);
+    fs::write(format!("{entities}/user.rs"), USERS).unwrap();
+    run_on(&entities, &migrations, false, engine).unwrap();
+    let waiting = sources(&dir);
+
+    for code in [1, 3, 101] {
+        exit_with(&dir, code);
+        for command in Command::EVERY {
+            let error = command_on(
+                command,
+                &entities,
+                &migrations,
+                &engine.url,
+                engine.features,
+                &AtomicBool::new(false),
+            )
+            .unwrap_err();
+            assert_eq!(
+                error.to_string(),
+                tf(
+                    key::FAILED,
+                    &[command.word(), format!("Some({code})").as_str()]
+                ),
+                "{command:?}"
+            );
+            assert_eq!(sources(&dir), waiting, "{command:?}: nothing is recorded");
+        }
+    }
+
+    // The crate answers, still: every command goes through.
+    exit_with(&dir, 0);
+    for command in [Command::Status, Command::Down(1), Command::Up] {
+        command_on(
+            command,
+            &entities,
+            &migrations,
+            &engine.url,
+            engine.features,
+            &AtomicBool::new(false),
+        )
+        .unwrap();
+    }
+    assert_ne!(sources(&dir), waiting);
+}
+on_every_engine!(a_crate_that_fails_stops_the_command);
+
+// The address that answered is the one the crate gets, not the one of
+// `DATABASE_URL` that did not: here the keys, when the address is wrong.
+#[cfg(feature = "sqlite")]
+#[test]
+fn the_crate_gets_the_address_that_answered() {
+    let dir = TempDir::new();
+    let (entities, migrations) = crate_project(&dir);
+    let file = dir.join("base.sqlite");
+    let wrong = format!(
+        "sqlite:///{}/no/such/dir/shop.db",
+        dir.path().to_str().unwrap().trim_start_matches('/')
+    );
+    let env = |name: &str| match name {
+        "DATABASE_URL" => Some(wrong.clone()),
+        "DB_ENGINE" => Some("sqlite".to_string()),
+        "DB_NAME" => Some(file.to_str().unwrap().to_string()),
+        _ => None,
+    };
+
+    execute(
+        Command::Status,
+        &entities,
+        &migrations,
+        &env,
+        metadata_with(&["orm", "sqlite"]),
+        &AtomicBool::new(false),
+    )
+    .unwrap();
+
+    let (args, url) = launched(&dir).unwrap();
+    assert_eq!(args, "status");
+    assert_eq!(url, format!("sqlite://{}?mode=rwc", file.display()));
+    assert_ne!(url, wrong);
+}
+
+// ── What `up` records once the crate succeeded ───────────────────────────────
+
+// Every migration waiting loses its tag and each table touched gets its
+// snapshot, written from its model; what no migration touched gets none.
+fn up_records_what_it_applied(engine: &TestEngine) {
+    let dir = TempDir::new();
+    let (entities, migrations) = crate_project(&dir);
+    fs::write(format!("{entities}/user.rs"), USERS).unwrap();
+    fs::write(format!("{entities}/post.rs"), POSTS).unwrap();
+    run_on(&entities, &migrations, false, engine).unwrap();
+    let modules = lib_modules(&migrations).unwrap();
+    assert!(!modules.is_empty());
+    for module in &modules {
+        let content = fs::read_to_string(format!("{migrations}/{module}.rs")).unwrap();
+        assert!(has_marker(&content, WAIT_MIGRATION), "{module}");
+    }
+    assert!(!Path::new(&snapshot_file_path(&migrations, "users")).exists());
+
+    command_on(
+        Command::Up,
+        &entities,
+        &migrations,
+        &engine.url,
+        engine.features,
+        &AtomicBool::new(false),
+    )
+    .unwrap();
+
+    for module in &modules {
+        let content = fs::read_to_string(format!("{migrations}/{module}.rs")).unwrap();
+        assert!(!has_marker(&content, WAIT_MIGRATION), "{module}");
+    }
+    for (table, model) in [("users", USERS), ("posts", POSTS)] {
+        let schema = parse_schema_from_source(model).unwrap().unwrap().1;
+        assert_eq!(
+            fs::read_to_string(snapshot_file_path(&migrations, table)).unwrap(),
+            generate_snapshot_file(&schema),
+            "{table}"
+        );
+    }
+    assert_eq!(launched(&dir).unwrap().0, "up");
+}
+on_every_engine!(up_records_what_it_applied);
+
+// Neither `down` nor `status` records anything: the tags stay.
+fn down_and_status_record_nothing(engine: &TestEngine) {
+    let dir = TempDir::new();
+    let (entities, migrations) = crate_project(&dir);
+    fs::write(format!("{entities}/user.rs"), USERS).unwrap();
+    run_on(&entities, &migrations, false, engine).unwrap();
+    let waiting = sources(&dir);
+
+    for command in [Command::Down(1), Command::Status] {
+        command_on(
+            command,
+            &entities,
+            &migrations,
+            &engine.url,
+            engine.features,
+            &AtomicBool::new(false),
+        )
+        .unwrap();
+        assert_eq!(sources(&dir), waiting, "{command:?}");
+    }
+}
+on_every_engine!(down_and_status_record_nothing);
+
+// Nothing waits: the crate is started, and neither the migrations nor the
+// entities are touched, even when the entities folder is gone.
+fn up_with_nothing_waiting_changes_nothing(engine: &TestEngine) {
+    let dir = TempDir::new();
+    let (entities, migrations) = crate_project(&dir);
+    fs::write(format!("{entities}/user.rs"), USERS).unwrap();
+    run_on(&entities, &migrations, false, engine).unwrap();
+    command_on(
+        Command::Up,
+        &entities,
+        &migrations,
+        &engine.url,
+        engine.features,
+        &AtomicBool::new(false),
+    )
+    .unwrap();
+    let settled = sources(&dir);
+    forget_launch(&dir);
+
+    for entities in [entities.clone(), format!("{entities}/missing")] {
+        command_on(
+            Command::Up,
+            &entities,
+            &migrations,
+            &engine.url,
+            engine.features,
+            &AtomicBool::new(false),
+        )
+        .unwrap();
+        assert_eq!(launched(&dir).unwrap().0, "up");
+        assert_eq!(sources(&dir), settled);
+    }
+}
+on_every_engine!(up_with_nothing_waiting_changes_nothing);
+
+// `Pk` in a model is the type the project's features give it: the snapshot
+// `up` writes holds that type.
+fn up_writes_the_snapshot_with_the_key_of_the_project(engine: &TestEngine) {
+    use crate::migration::ColumnType;
+
+    for (feature, expected) in [
+        (None, ColumnType::Integer),
+        (Some("big-pk"), ColumnType::BigInteger),
+        (Some("pk-uuid"), ColumnType::Uuid),
+    ] {
+        let dir = TempDir::new();
+        let (entities, migrations) = crate_project(&dir);
+        let extra: Vec<&str> = feature.into_iter().collect();
+        let features: Vec<&str> = engine.features.iter().chain(&extra).copied().collect();
+        fs::write(
+            format!("{entities}/user.rs"),
+            USERS.replace("id => i32", "id => Pk"),
+        )
+        .unwrap();
+        run_with(&entities, &migrations, false, engine, &extra).unwrap();
+
+        command_on(
+            Command::Up,
+            &entities,
+            &migrations,
+            &engine.url,
+            &features,
+            &AtomicBool::new(false),
+        )
+        .unwrap();
+
+        let snapshot = parse_create_file(&snapshot_file_path(&migrations, "users")).unwrap();
+        assert_eq!(
+            snapshot.primary_key.unwrap().col_type,
+            expected,
+            "{feature:?}"
+        );
+    }
+}
+on_every_engine!(up_writes_the_snapshot_with_the_key_of_the_project);
+
+// ── What the database says it applied ────────────────────────────────────────
+
+/// The address of a database of its own for the test `tag`: a test of
+/// `seaql_migrations` can't share the one the commands run on.
+fn applied_url(engine: &TestEngine, tag: &str) -> String {
+    let suffix = format!("cli_applied_{tag}");
+    match engine.engine {
+        DatabaseEngine::SQLite => "sqlite::memory:".to_string(),
+        DatabaseEngine::PostgreSQL => database_named("DATABASE_URL_PG", &suffix).unwrap(),
+        DatabaseEngine::MySQL => database_named("DATABASE_URL_MYSQL", &suffix).unwrap(),
+    }
+}
+
+/// The database at `url`, without any `seaql_migrations`.
+async fn applied_database(url: &str) -> sea_orm::DatabaseConnection {
+    let db = sea_orm::Database::connect(url).await.unwrap();
+    sea_orm_migration::SchemaManager::new(&db)
+        .drop_table(
+            Table::drop()
+                .table(seaql_migrations::Entity)
+                .if_exists()
+                .to_owned(),
+        )
+        .await
+        .unwrap();
+    db
+}
+
+async fn create_migrations_table(db: &sea_orm::DatabaseConnection) {
+    use sea_orm::ConnectionTrait;
+    let table =
+        Schema::new(db.get_database_backend()).create_table_from_entity(seaql_migrations::Entity);
+    db.execute(&table).await.unwrap();
+}
+
+async fn record(db: &sea_orm::DatabaseConnection, version: &str) {
+    seaql_migrations::ActiveModel {
+        version: Set(version.to_string()),
+        applied_at: Set(0),
+    }
+    .insert(db)
+    .await
+    .unwrap();
+}
+
+async fn read_applied(db: &sea_orm::DatabaseConnection) -> Vec<String> {
+    crate::migration::steps::apply::applied::read(db)
+        .await
+        .unwrap()
+}
+
+// No table: nothing was ever applied. A table with nothing in it: the same.
+fn a_database_that_applied_nothing_has_no_migration(engine: &TestEngine) {
+    let url = applied_url(engine, "none");
+    block_on(async {
+        let db = applied_database(&url).await;
+        assert!(read_applied(&db).await.is_empty());
+
+        create_migrations_table(&db).await;
+        assert!(read_applied(&db).await.is_empty());
+    });
+}
+on_every_engine!(a_database_that_applied_nothing_has_no_migration);
+
+// One, then several: oldest first, whatever the order they were recorded in.
+fn the_applied_migrations_are_read_oldest_first(engine: &TestEngine) {
+    let url = applied_url(engine, "some");
+    block_on(async {
+        let db = applied_database(&url).await;
+        create_migrations_table(&db).await;
+        record(&db, "m20260102_000000_b").await;
+        assert_eq!(read_applied(&db).await, ["m20260102_000000_b"]);
+
+        record(&db, "m20260103_000000_c").await;
+        record(&db, "m20260101_000000_a").await;
+        assert_eq!(
+            read_applied(&db).await,
+            [
+                "m20260101_000000_a",
+                "m20260102_000000_b",
+                "m20260103_000000_c"
+            ]
+        );
+    });
+}
+on_every_engine!(the_applied_migrations_are_read_oldest_first);

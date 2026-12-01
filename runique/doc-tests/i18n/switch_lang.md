@@ -51,9 +51,9 @@ assert_eq!(Lang::from("xx"),    Lang::En);
 ```rust
 use runique::translation::Lang;
 
-assert_eq!(Lang::En.get("forms.error.required"), "This field is required");
-assert_eq!(Lang::Fr.get("forms.error.required"), "Ce champ est obligatoire");
-assert_eq!(Lang::It.get("forms.error.required"), "Questo campo è obbligatorio");
+assert_eq!(Lang::En.get("framework.forms.error.required"), "This field is required");
+assert_eq!(Lang::Fr.get("framework.forms.error.required"), "Ce champ est obligatoire");
+assert_eq!(Lang::It.get("framework.forms.error.required"), "Questo campo è obbligatorio");
 ```
 
 ## `Lang::get` — clé imbriquée
@@ -61,9 +61,9 @@ assert_eq!(Lang::It.get("forms.error.required"), "Questo campo è obbligatorio")
 ```rust
 use runique::translation::Lang;
 
-assert_eq!(Lang::En.get("app.label.not_found"), "Page Not Found");
-assert_eq!(Lang::Fr.get("app.label.not_found"), "Page non trouvée");
-assert_eq!(Lang::It.get("app.label.not_found"), "Pagina non trovata");
+assert_eq!(Lang::En.get("framework.app.label.not_found"), "Page Not Found");
+assert_eq!(Lang::Fr.get("framework.app.label.not_found"), "Page non trouvée");
+assert_eq!(Lang::It.get("framework.app.label.not_found"), "Pagina non trovata");
 ```
 
 ## `Lang::get` — CSRF
@@ -71,9 +71,9 @@ assert_eq!(Lang::It.get("app.label.not_found"), "Pagina non trovata");
 ```rust
 use runique::translation::Lang;
 
-assert_eq!(Lang::En.get("csrf.error.missing"), "CSRF token missing");
-assert_eq!(Lang::Fr.get("csrf.error.missing"), "Token CSRF manquant");
-assert_eq!(Lang::It.get("csrf.error.missing"), "Token CSRF mancante");
+assert_eq!(Lang::En.get("framework.csrf.error.missing"), "CSRF token missing");
+assert_eq!(Lang::Fr.get("framework.csrf.error.missing"), "Token CSRF manquant");
+assert_eq!(Lang::It.get("framework.csrf.error.missing"), "Token CSRF mancante");
 ```
 
 ## `Lang::get` — clé manquante (fallback sur la clé brute)
@@ -91,13 +91,13 @@ assert_eq!(Lang::It.get("inexistant.cle"), "inexistant.cle");
 ```rust
 use runique::translation::Lang;
 
-assert_eq!(Lang::En.format("forms.error.too_short", &[3]), "Too short (min 3)");
-assert_eq!(Lang::Fr.format("forms.error.too_short", &[3]), "Trop court (min 3)");
-assert_eq!(Lang::It.format("forms.error.too_short", &[3]), "Troppo corto (min 3)");
+assert_eq!(Lang::En.format("framework.forms.error.too_short", &[3]), "Too short (min 3)");
+assert_eq!(Lang::Fr.format("framework.forms.error.too_short", &[3]), "Trop court (min 3)");
+assert_eq!(Lang::It.format("framework.forms.error.too_short", &[3]), "Troppo corto (min 3)");
 
-assert_eq!(Lang::En.format("forms.error.too_long", &[100]), "Too long (max 100)");
-assert_eq!(Lang::Fr.format("forms.error.too_long", &[100]), "Trop long (max 100)");
-assert_eq!(Lang::It.format("forms.error.too_long", &[100]), "Troppo lungo (max 100)");
+assert_eq!(Lang::En.format("framework.forms.error.too_long", &[100]), "Too long (max 100)");
+assert_eq!(Lang::Fr.format("framework.forms.error.too_long", &[100]), "Trop long (max 100)");
+assert_eq!(Lang::It.format("framework.forms.error.too_long", &[100]), "Troppo lungo (max 100)");
 ```
 
 ## `current_lang` / `t`
@@ -108,5 +108,5 @@ The language of the site comes from `.with_lang("fr")` on the builder, else from
 use runique::translation::{Lang, current_lang, t};
 
 assert_eq!(current_lang(), Lang::En);
-assert_eq!(t("forms.error.required"), "This field is required");
+assert_eq!(t("framework.forms.error.required"), "This field is required");
 ```

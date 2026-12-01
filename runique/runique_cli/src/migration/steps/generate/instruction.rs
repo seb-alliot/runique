@@ -501,3 +501,789 @@ pub(super) fn body(
             .collect(),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::migration::types::FkAction;
+
+    const PG: DatabaseEngine = DatabaseEngine::PostgreSQL;
+
+    fn column(name: &str, col_type: ColumnType) -> ParsedColumn {
+        ParsedColumn {
+            name: name.into(),
+            col_type,
+            ..ParsedColumn::default()
+        }
+    }
+
+    /// Everything an instruction of each kind borrows from.
+    struct Data {
+        title: ParsedColumn,
+        summary: ParsedColumn,
+        key: ParsedFk,
+        fk_index: ParsedIndex,
+        plain_index: ParsedIndex,
+        schema: ParsedSchema,
+        values: Vec<String>,
+        places: Vec<EnumPlace>,
+    }
+
+    impl Data {
+        fn new() -> Self {
+            let title = column("title", ColumnType::String);
+            Data {
+                schema: ParsedSchema {
+                    table_name: "books".into(),
+                    columns: vec![title.clone()],
+                    ..ParsedSchema::default()
+                },
+                title,
+                summary: column("summary", ColumnType::Integer),
+                key: ParsedFk {
+                    from_column: "author_id".into(),
+                    to_table: "authors".into(),
+                    to_column: "id".into(),
+                    on_delete: FkAction::Cascade,
+                    on_update: FkAction::NoAction,
+                },
+                fk_index: ParsedIndex {
+                    name: "idx_books_author_id".into(),
+                    columns: vec!["author_id".into()],
+                    unique: false,
+                },
+                plain_index: ParsedIndex {
+                    name: "idx_library_title".into(),
+                    columns: vec!["title".into()],
+                    unique: true,
+                },
+                values: vec!["Roman".into(), "Policier".into()],
+                places: vec![EnumPlace {
+                    table: "books".into(),
+                    column: "genre".into(),
+                }],
+            }
+        }
+    }
+
+    fn key_name() -> String {
+        "books_author_id_authors_fkey".to_string()
+    }
+
+    /// One instruction with everything the four questions asked of it must
+    /// answer: its text, its place in `up`, its inverse (`None` when nothing
+    /// undoes it), and whether a text-column engine has anything to run.
+    struct Case<'a> {
+        name: &'static str,
+        instruction: Instruction<'a>,
+        written: String,
+        order: Order,
+        inverse: Option<String>,
+        on_text_engines: bool,
+    }
+
+    fn cases<'a>(
+        d: &'a Data,
+        forward: &'a [&'a ParsedFk],
+        cycle: &'a [(&'a str, &'a ParsedFk)],
+    ) -> Vec<Case<'a>> {
+        let (title, summary, key) = (&d.title, &d.summary, &d.key);
+        let (fk_index, plain) = (&d.fk_index, &d.plain_index);
+        let (values, places) = (&d.values[..], &d.places[..]);
+        let mut out = Vec::new();
+        macro_rules! case {
+            ($name:expr, $instruction:expr, $written:expr, $order:expr, $inverse:expr, $text:expr) => {
+                out.push(Case {
+                    name: $name,
+                    instruction: $instruction,
+                    written: $written,
+                    order: $order,
+                    inverse: $inverse,
+                    on_text_engines: $text,
+                })
+            };
+        }
+
+        case!(
+            "create table",
+            Instruction::Create(Create::Table {
+                schema: &d.schema,
+                forward,
+                file: File::Migration
+            }),
+            create::table(&d.schema, forward, File::Migration),
+            Order::CreateTable,
+            Some(delete::table("books", false)),
+            true
+        );
+        case!(
+            "create column",
+            Instruction::Create(Create::Column {
+                table: "books",
+                column: title
+            }),
+            create::column("books", title),
+            Order::CreateColumns,
+            Some(delete::column("books", "title")),
+            true
+        );
+        case!(
+            "create key",
+            Instruction::Create(Create::Key {
+                table: "books",
+                name: key_name(),
+                key,
+                file: File::Migration
+            }),
+            create::key("books", &key_name(), key),
+            Order::CreateKeys,
+            Some(delete::key("books", &key_name())),
+            true
+        );
+        case!(
+            "create key in a snapshot",
+            Instruction::Create(Create::Key {
+                table: "books",
+                name: key_name(),
+                key,
+                file: File::Snapshot
+            }),
+            create::snapshot_key("books", &key_name(), key),
+            Order::CreateKeys,
+            Some(delete::snapshot_key("books", &key_name())),
+            true
+        );
+        case!(
+            "create cycle keys",
+            Instruction::Create(Create::CycleKeys { keys: cycle }),
+            create::cycle_keys(cycle),
+            Order::CreateCycleKeys,
+            Some(delete::cycle_keys(cycle)),
+            true
+        );
+        case!(
+            "create index",
+            Instruction::Create(Create::Index {
+                table: "library",
+                named_for: "books",
+                index: fk_index,
+                file: File::Migration
+            }),
+            create::index("library", Some("books"), fk_index),
+            Order::CreateIndexes,
+            Some(delete::index("library", Some("books"), fk_index)),
+            true
+        );
+        case!(
+            "create index in a snapshot",
+            Instruction::Create(Create::Index {
+                table: "library",
+                named_for: "books",
+                index: fk_index,
+                file: File::Snapshot
+            }),
+            create::index("library", None, fk_index),
+            Order::CreateIndexes,
+            Some(delete::index("library", None, fk_index)),
+            true
+        );
+        case!(
+            "create enum type",
+            Instruction::Create(Create::EnumType {
+                name: "genre",
+                values
+            }),
+            create::enum_type("genre", values),
+            Order::CreateEnumTypes,
+            Some(delete::enum_type("genre")),
+            false
+        );
+        case!(
+            "create enum value",
+            Instruction::Create(Create::EnumValue {
+                enum_name: "genre",
+                value: "Essai"
+            }),
+            create::enum_value("genre", "Essai"),
+            Order::CreateEnumValues,
+            None,
+            false
+        );
+        case!(
+            "delete table if exists",
+            Instruction::Delete(Delete::Table {
+                name: "books",
+                if_exists: true
+            }),
+            delete::table("books", true),
+            Order::DeleteTable,
+            None,
+            true
+        );
+        case!(
+            "delete table",
+            Instruction::Delete(Delete::Table {
+                name: "books",
+                if_exists: false
+            }),
+            delete::table("books", false),
+            Order::DeleteTable,
+            None,
+            true
+        );
+        case!(
+            "delete column",
+            Instruction::Delete(Delete::Column {
+                table: "books",
+                column: title
+            }),
+            delete::column("books", "title"),
+            Order::DeleteColumns,
+            Some(create::column("books", title)),
+            true
+        );
+        case!(
+            "delete key",
+            Instruction::Delete(Delete::Key {
+                table: "books",
+                name: key_name(),
+                key,
+                file: File::Migration
+            }),
+            delete::key("books", &key_name()),
+            Order::DeleteKeys,
+            Some(create::key("books", &key_name(), key)),
+            true
+        );
+        case!(
+            "delete key in a snapshot",
+            Instruction::Delete(Delete::Key {
+                table: "books",
+                name: key_name(),
+                key,
+                file: File::Snapshot
+            }),
+            delete::snapshot_key("books", &key_name()),
+            Order::DeleteKeys,
+            Some(create::snapshot_key("books", &key_name(), key)),
+            true
+        );
+        case!(
+            "delete cycle keys",
+            Instruction::Delete(Delete::CycleKeys { keys: cycle }),
+            delete::cycle_keys(cycle),
+            Order::DeleteKeys,
+            Some(create::cycle_keys(cycle)),
+            true
+        );
+        case!(
+            "delete index",
+            Instruction::Delete(Delete::Index {
+                table: "library",
+                named_for: "books",
+                index: fk_index,
+                file: File::Migration
+            }),
+            delete::index("library", Some("books"), fk_index),
+            Order::DeleteIndexes,
+            Some(create::index("library", Some("books"), fk_index)),
+            true
+        );
+        case!(
+            "delete index in a snapshot",
+            Instruction::Delete(Delete::Index {
+                table: "library",
+                named_for: "books",
+                index: fk_index,
+                file: File::Snapshot
+            }),
+            delete::index("library", None, fk_index),
+            Order::DeleteIndexes,
+            Some(create::index("library", None, fk_index)),
+            true
+        );
+        case!(
+            "delete enum type",
+            Instruction::Delete(Delete::EnumType {
+                name: "genre",
+                values
+            }),
+            delete::enum_type("genre"),
+            Order::DeleteEnumTypes,
+            Some(create::enum_type("genre", values)),
+            false
+        );
+        case!(
+            "delete enum value",
+            Instruction::Delete(Delete::EnumValue {
+                enum_name: "genre",
+                value: "Essai"
+            }),
+            delete::enum_value("genre", "Essai"),
+            Order::DeleteEnumValues,
+            Some(create::enum_value("genre", "Essai")),
+            true
+        );
+        case!(
+            "modify column",
+            Instruction::Modify(Modify::Column {
+                table: "books",
+                from: title,
+                to: summary
+            }),
+            modify::column("books", summary),
+            Order::ModifyColumns,
+            Some(modify::column("books", title)),
+            true
+        );
+        case!(
+            "modify column type",
+            Instruction::Modify(Modify::ColumnType {
+                column: "title",
+                from: ColumnType::String,
+                to: ColumnType::Integer
+            }),
+            modify::column_type("title", ColumnType::String, ColumnType::Integer),
+            Order::ModifyColumns,
+            None,
+            true
+        );
+        case!(
+            "modify enum column",
+            Instruction::Modify(Modify::EnumColumn {
+                table: "books",
+                from: title,
+                to: summary
+            }),
+            modify::enum_column("books", title, summary),
+            Order::ModifyColumns,
+            Some(modify::enum_column("books", summary, title)),
+            true
+        );
+        case!(
+            "rename table",
+            Instruction::Rename(Rename::Table {
+                from: "books",
+                to: "library"
+            }),
+            rename::table("books", "library"),
+            Order::RenameTable,
+            Some(rename::table("library", "books")),
+            true
+        );
+        case!(
+            "rename column",
+            Instruction::Rename(Rename::Column {
+                table: "books",
+                from: "title",
+                to: "name"
+            }),
+            rename::column("books", "title", "name"),
+            Order::RenameColumns,
+            Some(rename::column("books", "name", "title")),
+            true
+        );
+        case!(
+            "rename key",
+            Instruction::Rename(Rename::Key {
+                table: "library",
+                from: ("books", "authors"),
+                to: ("library", "writers"),
+                key,
+                target: "authors"
+            }),
+            rename::key(
+                "library",
+                &fk_constraint_name("books", "author_id", "authors"),
+                ("library", "writers"),
+                key,
+                "authors"
+            ),
+            Order::RenameKeys,
+            Some(rename::key(
+                "library",
+                &fk_constraint_name("library", "author_id", "writers"),
+                ("books", "authors"),
+                key,
+                "authors"
+            )),
+            true
+        );
+        case!(
+            "rename index",
+            Instruction::Rename(Rename::Index {
+                table: "library",
+                from: (fk_index, "books"),
+                to: (plain, "library")
+            }),
+            rename::index("library", (fk_index, "books"), (plain, "library")),
+            Order::RenameIndexes,
+            Some(rename::index(
+                "library",
+                (plain, "library"),
+                (fk_index, "books")
+            )),
+            true
+        );
+        case!(
+            "rename enum type",
+            Instruction::Rename(Rename::EnumType {
+                from: "genre",
+                to: "category"
+            }),
+            rename::enum_type("genre", "category"),
+            Order::RenameEnumTypes,
+            Some(rename::enum_type("category", "genre")),
+            false
+        );
+        case!(
+            "rename enum value",
+            Instruction::Rename(Rename::EnumValue {
+                enum_name: "genre",
+                from: "Roman",
+                to: "Novel",
+                places
+            }),
+            rename::enum_value("genre", "Roman", "Novel", places),
+            Order::RenameEnumValues,
+            Some(rename::enum_value("genre", "Novel", "Roman", places)),
+            true
+        );
+        out
+    }
+
+    macro_rules! with_cases {
+        (|$cases:ident| $body:block) => {{
+            let d = Data::new();
+            let forward = [&d.key];
+            let cycle = [("books", &d.key)];
+            let $cases = cases(&d, &forward, &cycle);
+            $body
+        }};
+    }
+
+    // Every arm of `write`, the two files of a key and of an index included:
+    // each case gives the text of the function that writes it, and the texts
+    // are all different, so no arm can stand in for another.
+    #[test]
+    fn every_instruction_is_written_by_its_own_function() {
+        with_cases!(|cases| {
+            assert_eq!(cases.len(), 28);
+            for case in &cases {
+                assert!(!case.written.is_empty(), "{}", case.name);
+                assert_eq!(write(&case.instruction), case.written, "{}", case.name);
+            }
+            for (i, a) in cases.iter().enumerate() {
+                for b in &cases[i + 1..] {
+                    assert_ne!(a.written, b.written, "{} / {}", a.name, b.name);
+                }
+            }
+        });
+    }
+
+    // `guard` gives the check of a key's own index to a migration and not to a
+    // snapshot: the same index is wrapped in one and plain in the other.
+    #[test]
+    fn a_snapshot_writes_an_index_without_the_mysql_check() {
+        let d = Data::new();
+        for (make, name) in [
+            (
+                (|d: &Data, file| {
+                    write(&Instruction::Create(Create::Index {
+                        table: "library",
+                        named_for: "books",
+                        index: &d.fk_index,
+                        file,
+                    }))
+                }) as fn(&Data, File) -> String,
+                "create",
+            ),
+            (
+                |d, file| {
+                    write(&Instruction::Delete(Delete::Index {
+                        table: "library",
+                        named_for: "books",
+                        index: &d.fk_index,
+                        file,
+                    }))
+                },
+                "delete",
+            ),
+        ] {
+            let migration = make(&d, File::Migration);
+            let snapshot = make(&d, File::Snapshot);
+            assert!(migration.contains("backs_fk"), "{name}: {migration}");
+            assert!(!snapshot.contains("backs_fk"), "{name}: {snapshot}");
+        }
+    }
+
+    // A key in a migration is created whole, in a snapshot as a plain statement.
+    #[test]
+    fn a_key_is_written_differently_in_a_migration_and_in_a_snapshot() {
+        with_cases!(|cases| {
+            let text = |name: &str| {
+                cases
+                    .iter()
+                    .find(|case| case.name == name)
+                    .unwrap()
+                    .written
+                    .clone()
+            };
+            assert_ne!(text("create key"), text("create key in a snapshot"));
+            assert_ne!(text("delete key"), text("delete key in a snapshot"));
+        });
+    }
+
+    // Every arm of `order`.
+    #[test]
+    fn every_instruction_runs_at_its_place() {
+        with_cases!(|cases| {
+            for case in &cases {
+                assert!(case.instruction.order() == case.order, "{}", case.name);
+            }
+        });
+    }
+
+    #[test]
+    fn the_places_of_up_are_in_the_order_of_the_enum() {
+        use Order::*;
+        let places = [
+            CreateEnumTypes,
+            RenameEnumTypes,
+            CreateTable,
+            RenameTable,
+            RenameIndexes,
+            RenameKeys,
+            RenameColumns,
+            DeleteIndexes,
+            DeleteKeys,
+            ModifyColumns,
+            CreateColumns,
+            CreateKeys,
+            CreateIndexes,
+            CreateCycleKeys,
+            RenameEnumValues,
+            CreateEnumValues,
+            DeleteEnumValues,
+            DeleteColumns,
+            DeleteTable,
+            DeleteEnumTypes,
+        ];
+        assert!(places.windows(2).all(|pair| pair[0] < pair[1]));
+    }
+
+    // Every arm of `inverse`, by the text of what it gives, and `None` for
+    // the three cases nothing undoes.
+    #[test]
+    fn every_instruction_has_its_inverse() {
+        with_cases!(|cases| {
+            for case in &cases {
+                let inverse = case.instruction.inverse().map(|i| write(&i));
+                assert_eq!(inverse, case.inverse, "{}", case.name);
+            }
+            let without: Vec<&str> = cases
+                .iter()
+                .filter(|case| case.inverse.is_none())
+                .map(|case| case.name)
+                .collect();
+            assert_eq!(
+                without,
+                [
+                    "create enum value",
+                    "delete table if exists",
+                    "delete table",
+                    "modify column type"
+                ]
+            );
+        });
+    }
+
+    // Undone twice, a case that can be undone is itself again.
+    #[test]
+    fn the_inverse_of_an_inverse_is_the_instruction() {
+        with_cases!(|cases| {
+            for case in &cases {
+                let Some(inverse) = case.instruction.inverse() else {
+                    continue;
+                };
+                // A dropped table and a created value are not undone.
+                let Some(again) = inverse.inverse() else {
+                    assert!(
+                        ["create table", "delete enum value"].contains(&case.name),
+                        "{}",
+                        case.name
+                    );
+                    continue;
+                };
+                assert_eq!(write(&again), case.written, "{}", case.name);
+            }
+        });
+    }
+
+    // Every arm of `runs_on`: PostgreSQL runs everything; MySQL and SQLite
+    // nothing about an enum type, nor a value given to an enum.
+    #[test]
+    fn an_engine_runs_what_it_has_something_for() {
+        with_cases!(|cases| {
+            for case in &cases {
+                assert!(case.instruction.runs_on(&PG), "{}", case.name);
+                for engine in [DatabaseEngine::MySQL, DatabaseEngine::SQLite] {
+                    assert_eq!(
+                        case.instruction.runs_on(&engine),
+                        case.on_text_engines,
+                        "{} on {engine:?}",
+                        case.name
+                    );
+                }
+            }
+        });
+    }
+
+    fn instructions<'a>(d: &'a Data, kinds: &[&str]) -> Vec<Instruction<'a>> {
+        kinds
+            .iter()
+            .map(|kind| match *kind {
+                "enum type" => Instruction::Create(Create::EnumType {
+                    name: "genre",
+                    values: &d.values,
+                }),
+                "enum value" => Instruction::Create(Create::EnumValue {
+                    enum_name: "genre",
+                    value: "Essai",
+                }),
+                "rename value" => Instruction::Rename(Rename::EnumValue {
+                    enum_name: "genre",
+                    from: "Roman",
+                    to: "Novel",
+                    places: &d.places,
+                }),
+                "create column" => Instruction::Create(Create::Column {
+                    table: "books",
+                    column: &d.summary,
+                }),
+                "delete column" => Instruction::Delete(Delete::Column {
+                    table: "books",
+                    column: &d.title,
+                }),
+                "rename column" => Instruction::Rename(Rename::Column {
+                    table: "books",
+                    from: "title",
+                    to: "name",
+                }),
+                "rename table" => Instruction::Rename(Rename::Table {
+                    from: "shelf",
+                    to: "books",
+                }),
+                other => panic!("{other}"),
+            })
+            .collect()
+    }
+
+    // `Up` puts the instructions in their order, whatever the order given;
+    // an engine takes out what it has nothing to run for.
+    #[test]
+    fn up_is_the_instructions_in_their_order_for_an_engine() {
+        let d = Data::new();
+        let given = instructions(
+            &d,
+            &[
+                "delete column",
+                "create column",
+                "rename column",
+                "rename table",
+            ],
+        );
+        let expected = [
+            rename::table("shelf", "books"),
+            rename::column("books", "title", "name"),
+            create::column("books", &d.summary),
+            delete::column("books", "title"),
+        ]
+        .concat();
+        assert_eq!(body(&given, Direction::Up, None), expected);
+        assert_eq!(body(&given, Direction::Up, Some(&PG)), expected);
+
+        let given = instructions(&d, &["rename value", "create column", "enum type"]);
+        let all = [
+            create::enum_type("genre", &d.values),
+            create::column("books", &d.summary),
+            rename::enum_value("genre", "Roman", "Novel", &d.places),
+        ]
+        .concat();
+        let on_text = [
+            create::column("books", &d.summary),
+            rename::enum_value("genre", "Roman", "Novel", &d.places),
+        ]
+        .concat();
+        assert_eq!(body(&given, Direction::Up, None), all);
+        assert_eq!(body(&given, Direction::Up, Some(&PG)), all);
+        for engine in [DatabaseEngine::MySQL, DatabaseEngine::SQLite] {
+            assert_eq!(body(&given, Direction::Up, Some(&engine)), on_text);
+        }
+    }
+
+    // `Down` runs that order backwards, each instruction replaced by its
+    // inverse, and leaves out what nothing undoes and what the engine has
+    // nothing to run for.
+    #[test]
+    fn down_is_up_backwards_with_inverses_for_an_engine() {
+        let d = Data::new();
+        let given = instructions(&d, &["delete column", "rename table"]);
+        assert_eq!(
+            body(&given, Direction::Down, None),
+            [
+                create::column("books", &d.title),
+                rename::table("books", "shelf"),
+            ]
+            .concat()
+        );
+
+        let given = instructions(&d, &["enum type", "rename value", "create column"]);
+        let all = [
+            rename::enum_value("genre", "Novel", "Roman", &d.places),
+            delete::column("books", "summary"),
+            delete::enum_type("genre"),
+        ]
+        .concat();
+        let on_text = [
+            rename::enum_value("genre", "Novel", "Roman", &d.places),
+            delete::column("books", "summary"),
+        ]
+        .concat();
+        assert_eq!(body(&given, Direction::Down, None), all);
+        assert_eq!(body(&given, Direction::Down, Some(&PG)), all);
+        for engine in [DatabaseEngine::MySQL, DatabaseEngine::SQLite] {
+            assert_eq!(body(&given, Direction::Down, Some(&engine)), on_text);
+        }
+
+        // An added value stays on the way down: nothing undoes it.
+        let given = instructions(&d, &["enum value", "create column"]);
+        assert_eq!(
+            body(&given, Direction::Down, None),
+            delete::column("books", "summary")
+        );
+        assert_eq!(
+            body(&given, Direction::Up, None),
+            [
+                create::column("books", &d.summary),
+                create::enum_value("genre", "Essai"),
+            ]
+            .concat()
+        );
+    }
+
+    #[test]
+    fn a_chain_writes_the_instructions_as_given() {
+        let d = Data::new();
+        let given = instructions(&d, &["delete column", "rename table"]);
+        assert_eq!(
+            chain(&given),
+            [
+                delete::column("books", "title"),
+                rename::table("shelf", "books")
+            ]
+            .concat()
+        );
+        assert_eq!(chain(&[]), "");
+    }
+}

@@ -9,7 +9,7 @@ use sea_orm::DbErr;
 
 pub(crate) fn key_change_refused(table: &str) -> Result<(), DbErr> {
     Err(DbErr::Custom(tf(
-        runique_i18n::keys::migrate::error::SQLITE_KEY_CHANGE,
+        runique_i18n::keys::cli::migrate::error::SQLITE_KEY_CHANGE,
         &[table],
     )))
 }

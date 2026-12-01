@@ -135,7 +135,7 @@ pub(super) async fn router_admin(
             .contains_key(&name);
         if already_registered {
             return Err(BuildError::validation(crate::translation::tf(
-                runique_i18n::keys::build::error::ADMIN_ROUTE_NAME_TAKEN,
+                runique_i18n::keys::framework::build::error::ADMIN_ROUTE_NAME_TAKEN,
                 &[&name],
             )));
         }
@@ -169,7 +169,7 @@ async fn drop_unregistered_rights(engine: &AEngine, admin: &AdminStaging) {
                     pruned = n,
                     "{}",
                     crate::translation::t(
-                        runique_i18n::keys::build::log::ORPHAN_GROUP_RIGHTS_PRUNED_BOOT
+                        runique_i18n::keys::framework::build::log::ORPHAN_GROUP_RIGHTS_PRUNED_BOOT
                     )
                 );
             }
@@ -180,7 +180,7 @@ async fn drop_unregistered_rights(engine: &AEngine, admin: &AdminStaging) {
             crate::runique_log!(
                 level.unwrap_or(Level::WARN),
                 error = %e,
-                "{}", t(runique_i18n::keys::build::log::PRUNE_FAILED)
+                "{}", t(runique_i18n::keys::framework::build::log::PRUNE_FAILED)
             );
         }
     }
@@ -278,7 +278,7 @@ pub(super) fn log_url_registry(engine: &AEngine) {
             level,
             routes = count,
             "{}",
-            crate::translation::t(runique_i18n::keys::build::log::URL_REGISTRY)
+            crate::translation::t(runique_i18n::keys::framework::build::log::URL_REGISTRY)
         );
     }
 }

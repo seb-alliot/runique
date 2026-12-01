@@ -104,11 +104,13 @@ impl StaticStaging {
                         CheckError::new(
                             label,
                             tf(
-                                runique_i18n::keys::build::error::CACHE_CONTROL_INVALID,
+                                runique_i18n::keys::framework::build::error::CACHE_CONTROL_INVALID,
                                 &[&value],
                             ),
                         )
-                        .with_suggestion(t(runique_i18n::keys::build::hint::CACHE_CONTROL_INVALID)),
+                        .with_suggestion(t(
+                            runique_i18n::keys::framework::build::hint::CACHE_CONTROL_INVALID,
+                        )),
                     );
                     report
                 }));
@@ -122,11 +124,13 @@ impl StaticStaging {
                     CheckError::new(
                         "MediaRoot",
                         tf(
-                            runique_i18n::keys::build::error::MEDIA_ROOT_UNUSABLE,
+                            runique_i18n::keys::framework::build::error::MEDIA_ROOT_UNUSABLE,
                             &[media_root.to_string(), e.to_string()],
                         ),
                     )
-                    .with_suggestion(t(runique_i18n::keys::build::hint::MEDIA_ROOT_UNUSABLE)),
+                    .with_suggestion(t(
+                        runique_i18n::keys::framework::build::hint::MEDIA_ROOT_UNUSABLE,
+                    )),
                 );
                 report
             })

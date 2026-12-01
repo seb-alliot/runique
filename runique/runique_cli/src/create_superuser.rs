@@ -33,7 +33,7 @@ impl AlgoChoice {
             Self::Bcrypt => "Bcrypt".to_string(),
             Self::Scrypt => "Scrypt".to_string(),
             Self::Custom(path) => tf(
-                runique_i18n::keys::superuser::label::ALGO_CUSTOM_WITH_PATH,
+                runique_i18n::keys::cli::superuser::label::ALGO_CUSTOM_WITH_PATH,
                 &[path],
             ),
         }
@@ -68,14 +68,14 @@ enum ReviewAction {
 
 fn step_algorithm() -> Option<AlgoChoice> {
     let items = vec![
-        t(runique_i18n::keys::superuser::label::ALGO_ARGON2).to_string(),
-        t(runique_i18n::keys::superuser::label::ALGO_BCRYPT).to_string(),
-        t(runique_i18n::keys::superuser::label::ALGO_SCRYPT).to_string(),
-        t(runique_i18n::keys::superuser::label::ALGO_CUSTOM).to_string(),
+        t(runique_i18n::keys::cli::superuser::label::ALGO_ARGON2).to_string(),
+        t(runique_i18n::keys::cli::superuser::label::ALGO_BCRYPT).to_string(),
+        t(runique_i18n::keys::cli::superuser::label::ALGO_SCRYPT).to_string(),
+        t(runique_i18n::keys::cli::superuser::label::ALGO_CUSTOM).to_string(),
     ];
 
     let selection = Select::with_theme(&ColorfulTheme::default())
-        .with_prompt(t(runique_i18n::keys::superuser::label::ALGO_PROMPT))
+        .with_prompt(t(runique_i18n::keys::cli::superuser::label::ALGO_PROMPT))
         .items(&items)
         .default(0)
         .interact_opt()
@@ -87,11 +87,14 @@ fn step_algorithm() -> Option<AlgoChoice> {
         2 => Some(AlgoChoice::Scrypt),
         3 => {
             let path: String = Input::with_theme(&ColorfulTheme::default())
-                .with_prompt(t(runique_i18n::keys::superuser::label::PROVIDER_PATH))
+                .with_prompt(t(runique_i18n::keys::cli::superuser::label::PROVIDER_PATH))
                 .interact_text()
                 .ok()?;
             if path.trim().is_empty() {
-                println!("{}", t(runique_i18n::keys::superuser::error::INVALID_PATH));
+                println!(
+                    "{}",
+                    t(runique_i18n::keys::cli::superuser::error::INVALID_PATH)
+                );
                 None
             } else {
                 Some(AlgoChoice::Custom(path))
@@ -104,14 +107,16 @@ fn step_algorithm() -> Option<AlgoChoice> {
 async fn step_username(db: &ADb) -> Option<String> {
     loop {
         let input: String = Input::with_theme(&ColorfulTheme::default())
-            .with_prompt(t(runique_i18n::keys::superuser::label::USERNAME_PROMPT))
+            .with_prompt(t(
+                runique_i18n::keys::cli::superuser::label::USERNAME_PROMPT,
+            ))
             .interact_text()
             .ok()?;
 
         let Some(input) = clean_username(&input) else {
             println!(
                 "{}",
-                t(runique_i18n::keys::superuser::error::USERNAME_EMPTY)
+                t(runique_i18n::keys::cli::superuser::error::USERNAME_EMPTY)
             );
             continue;
         };
@@ -119,7 +124,7 @@ async fn step_username(db: &ADb) -> Option<String> {
         if taken(db, Column::Username, &input).await {
             println!(
                 "{}",
-                t(runique_i18n::keys::superuser::error::USERNAME_TAKEN)
+                t(runique_i18n::keys::cli::superuser::error::USERNAME_TAKEN)
             );
             continue;
         }
@@ -130,17 +135,23 @@ async fn step_username(db: &ADb) -> Option<String> {
 async fn step_email(db: &ADb) -> Option<String> {
     loop {
         let input: String = Input::with_theme(&ColorfulTheme::default())
-            .with_prompt(t(runique_i18n::keys::superuser::label::EMAIL_PROMPT))
+            .with_prompt(t(runique_i18n::keys::cli::superuser::label::EMAIL_PROMPT))
             .interact_text()
             .ok()?;
 
         let Some(input) = clean_email(&input) else {
-            println!("{}", t(runique_i18n::keys::superuser::error::EMAIL_INVALID));
+            println!(
+                "{}",
+                t(runique_i18n::keys::cli::superuser::error::EMAIL_INVALID)
+            );
             continue;
         };
 
         if taken(db, Column::Email, &input).await {
-            println!("{}", t(runique_i18n::keys::superuser::error::EMAIL_TAKEN));
+            println!(
+                "{}",
+                t(runique_i18n::keys::cli::superuser::error::EMAIL_TAKEN)
+            );
             continue;
         }
         return Some(input);
@@ -164,7 +175,9 @@ fn clean_email(input: &str) -> Option<String> {
 fn step_password() -> Option<String> {
     loop {
         let pass1 = Password::with_theme(&ColorfulTheme::default())
-            .with_prompt(t(runique_i18n::keys::superuser::label::PASSWORD_PROMPT))
+            .with_prompt(t(
+                runique_i18n::keys::cli::superuser::label::PASSWORD_PROMPT,
+            ))
             .interact()
             .ok()?;
 
@@ -174,14 +187,14 @@ fn step_password() -> Option<String> {
         }
 
         let pass2 = Password::with_theme(&ColorfulTheme::default())
-            .with_prompt(t(runique_i18n::keys::superuser::label::CONFIRM_PROMPT))
+            .with_prompt(t(runique_i18n::keys::cli::superuser::label::CONFIRM_PROMPT))
             .interact()
             .ok()?;
 
         if pass1 != pass2 {
             println!(
                 "{}",
-                t(runique_i18n::keys::superuser::error::PASSWORD_MISMATCH)
+                t(runique_i18n::keys::cli::superuser::error::PASSWORD_MISMATCH)
             );
             continue;
         }
@@ -197,7 +210,7 @@ const SUPERUSER_PASSWORD_MIN_CHARS: usize = 12;
 /// four 3-byte characters pass a 12 minimum.
 fn superuser_password_weakness(password: &str) -> Option<&'static str> {
     if password.chars().count() < SUPERUSER_PASSWORD_MIN_CHARS {
-        return Some(runique_i18n::keys::superuser::error::PASSWORD_TOO_SHORT);
+        return Some(runique_i18n::keys::cli::superuser::error::PASSWORD_TOO_SHORT);
     }
     let has_lower = password.chars().any(char::is_lowercase);
     let has_upper = password.chars().any(char::is_uppercase);
@@ -208,7 +221,7 @@ fn superuser_password_weakness(password: &str) -> Option<&'static str> {
     if has_lower && has_upper && has_digit && has_special {
         None
     } else {
-        Some(runique_i18n::keys::superuser::error::PASSWORD_WEAK)
+        Some(runique_i18n::keys::cli::superuser::error::PASSWORD_WEAK)
     }
 }
 
@@ -221,35 +234,38 @@ fn step_review(state: &WizardState) -> ReviewAction {
     println!(
         "{}",
         tf(
-            runique_i18n::keys::superuser::info::REVIEW_ALGO,
+            runique_i18n::keys::cli::superuser::info::REVIEW_ALGO,
             &[&algo.label()]
         )
     );
     println!(
         "{}",
         tf(
-            runique_i18n::keys::superuser::info::REVIEW_USERNAME,
+            runique_i18n::keys::cli::superuser::info::REVIEW_USERNAME,
             &[&username]
         )
     );
     println!(
         "{}",
-        tf(runique_i18n::keys::superuser::info::REVIEW_EMAIL, &[&email])
+        tf(
+            runique_i18n::keys::cli::superuser::info::REVIEW_EMAIL,
+            &[&email]
+        )
     );
     println!(
         "{}",
-        t(runique_i18n::keys::superuser::info::REVIEW_PASSWORD)
+        t(runique_i18n::keys::cli::superuser::info::REVIEW_PASSWORD)
     );
     println!("──────────────────────────────────");
 
     let items = vec![
-        t(runique_i18n::keys::superuser::label::CONFIRM_CREATE).to_string(),
-        t(runique_i18n::keys::superuser::label::CHANGE_ALGO).to_string(),
-        t(runique_i18n::keys::superuser::label::MODIFY_PASSWORD).to_string(),
+        t(runique_i18n::keys::cli::superuser::label::CONFIRM_CREATE).to_string(),
+        t(runique_i18n::keys::cli::superuser::label::CHANGE_ALGO).to_string(),
+        t(runique_i18n::keys::cli::superuser::label::MODIFY_PASSWORD).to_string(),
     ];
 
     match Select::with_theme(&ColorfulTheme::default())
-        .with_prompt(t(runique_i18n::keys::superuser::info::REVIEW_ACTION))
+        .with_prompt(t(runique_i18n::keys::cli::superuser::info::REVIEW_ACTION))
         .items(&items)
         .default(0)
         .interact()
@@ -283,19 +299,19 @@ fn hash_via_provider(password: &str, provider_path: &str) -> Result<String, Stri
     let path = Path::new(provider_path);
     if !path.exists() {
         return Err(tf(
-            runique_i18n::keys::superuser::error::PROVIDER_NOT_FOUND,
+            runique_i18n::keys::cli::superuser::error::PROVIDER_NOT_FOUND,
             &[provider_path],
         ));
     }
     if !path.is_file() {
         return Err(tf(
-            runique_i18n::keys::superuser::error::PROVIDER_NOT_A_FILE,
+            runique_i18n::keys::cli::superuser::error::PROVIDER_NOT_A_FILE,
             &[provider_path],
         ));
     }
     if path.is_symlink() {
         return Err(tf(
-            runique_i18n::keys::superuser::error::PROVIDER_SYMLINK,
+            runique_i18n::keys::cli::superuser::error::PROVIDER_SYMLINK,
             &[provider_path],
         ));
     }
@@ -309,7 +325,7 @@ fn hash_via_provider(password: &str, provider_path: &str) -> Result<String, Stri
         .spawn()
         .map_err(|e| {
             tf(
-                runique_i18n::keys::superuser::error::PROVIDER_LAUNCH_FAILED,
+                runique_i18n::keys::cli::superuser::error::PROVIDER_LAUNCH_FAILED,
                 &[provider_path.to_string(), e.to_string()],
             )
         })?;
@@ -333,26 +349,26 @@ fn hash_via_provider(password: &str, provider_path: &str) -> Result<String, Stri
         .recv_timeout(std::time::Duration::from_secs(PROVIDER_TIMEOUT_SECS))
         .map_err(|_| {
             tf(
-                runique_i18n::keys::superuser::error::PROVIDER_TIMEOUT,
+                runique_i18n::keys::cli::superuser::error::PROVIDER_TIMEOUT,
                 &[provider_path.to_string(), PROVIDER_TIMEOUT_SECS.to_string()],
             )
         })?
         .map_err(|e| {
             tf(
-                runique_i18n::keys::superuser::error::PROVIDER_WAIT_FAILED,
+                runique_i18n::keys::cli::superuser::error::PROVIDER_WAIT_FAILED,
                 &[e],
             )
         })?;
 
     if !output.status.success() {
         return Err(tf(
-            runique_i18n::keys::superuser::error::PROVIDER_EXIT_CODE,
+            runique_i18n::keys::cli::superuser::error::PROVIDER_EXIT_CODE,
             &[format!("{:?}", output.status.code())],
         ));
     }
     write_result.map_err(|e| {
         tf(
-            runique_i18n::keys::superuser::error::PROVIDER_STDIN_FAILED,
+            runique_i18n::keys::cli::superuser::error::PROVIDER_STDIN_FAILED,
             &[e],
         )
     })?;
@@ -361,7 +377,7 @@ fn hash_via_provider(password: &str, provider_path: &str) -> Result<String, Stri
         .map(|s| s.trim().to_string())
         .map_err(|e| {
             tf(
-                runique_i18n::keys::superuser::error::PROVIDER_OUTPUT_INVALID,
+                runique_i18n::keys::cli::superuser::error::PROVIDER_OUTPUT_INVALID,
                 &[e],
             )
         })
@@ -371,16 +387,14 @@ fn hash_via_provider(password: &str, provider_path: &str) -> Result<String, Stri
 
 pub async fn create_superuser() -> Result<()> {
     dotenvy::dotenv().ok();
-    crate::migration::master::BuilderMaster::new()
-        .create_superuser()
-        .await
+    crate::master::BuilderMaster::new().create_superuser().await
 }
 
 /// The questions, then the account. `db` is the project's database, `pk`
 /// the type of the key of its accounts table: both come from the master,
 /// which read the project.
 pub(crate) async fn wizard(db: &ADb, pk: PkType) -> Result<()> {
-    println!("{}", t(runique_i18n::keys::superuser::label::TITLE));
+    println!("{}", t(runique_i18n::keys::cli::superuser::label::TITLE));
 
     let mut state = WizardState::default();
     let mut step = Step::Algorithm;
@@ -451,21 +465,24 @@ pub(crate) async fn wizard(db: &ADb, pk: PkType) -> Result<()> {
 
     let id = insert_superuser(db, pk, &username, &email, password, algo).await?;
 
-    println!("\n{}", t(runique_i18n::keys::superuser::info::SUCCESS));
+    println!("\n{}", t(runique_i18n::keys::cli::superuser::info::SUCCESS));
     println!(
         "{}",
-        tf(runique_i18n::keys::superuser::info::ID_LINE, &[&id])
+        tf(runique_i18n::keys::cli::superuser::info::ID_LINE, &[&id])
     );
     println!(
         "{}",
         tf(
-            runique_i18n::keys::superuser::info::USERNAME_LINE,
+            runique_i18n::keys::cli::superuser::info::USERNAME_LINE,
             &[&username]
         )
     );
     println!(
         "{}",
-        tf(runique_i18n::keys::superuser::info::EMAIL_LINE, &[&email])
+        tf(
+            runique_i18n::keys::cli::superuser::info::EMAIL_LINE,
+            &[&email]
+        )
     );
 
     Ok(())
@@ -503,7 +520,7 @@ async fn insert_superuser(
 ) -> Result<String> {
     let hashed = hash_password(password, algo).map_err(|e| {
         anyhow::anyhow!(tf(
-            runique_i18n::keys::superuser::error::HASHING_FAILED,
+            runique_i18n::keys::cli::superuser::error::HASHING_FAILED,
             &[e]
         ))
     })?;
@@ -564,7 +581,7 @@ async fn stored_key(db: &ADb, username: &str) -> Result<String> {
         .await?
         .ok_or_else(|| {
             anyhow::anyhow!(t(
-                runique_i18n::keys::superuser::error::ACCOUNT_NOT_READ_BACK
+                runique_i18n::keys::cli::superuser::error::ACCOUNT_NOT_READ_BACK
             ))
         })
 }
@@ -678,7 +695,7 @@ mod db_config_tests {
     // command stops before it connects, and before any question.
     #[tokio::test]
     async fn an_engine_the_project_is_not_compiled_for_stops_the_wizard() {
-        let error = crate::migration::master::BuilderMaster::new()
+        let error = crate::master::BuilderMaster::new()
             .env(lookup(&[("DATABASE_URL", "sqlite::memory:")]))
             .cargo(|| {
                 Ok(serde_json::json!({
@@ -694,7 +711,7 @@ mod db_config_tests {
         assert_eq!(
             error.to_string(),
             runique_i18n::tf(
-                runique_i18n::keys::makemigrations::error::ENGINE_NOT_IN_FEATURES,
+                runique_i18n::keys::cli::master::error::ENGINE_NOT_IN_FEATURES,
                 &["SQLite", "postgres", "SQLite", "sqlite"]
             )
         );
@@ -730,18 +747,18 @@ mod password_rule_tests {
     fn under_twelve_characters_is_too_short() {
         assert_eq!(
             weakness("Aa1!aaaaaaa"),
-            Some(runique_i18n::keys::superuser::error::PASSWORD_TOO_SHORT)
+            Some(runique_i18n::keys::cli::superuser::error::PASSWORD_TOO_SHORT)
         );
         // 4 characters, 12 bytes: counted in characters
         assert_eq!(
             weakness("日本語!"),
-            Some(runique_i18n::keys::superuser::error::PASSWORD_TOO_SHORT)
+            Some(runique_i18n::keys::cli::superuser::error::PASSWORD_TOO_SHORT)
         );
     }
 
     #[test]
     fn each_missing_class_is_refused() {
-        let weak = Some(runique_i18n::keys::superuser::error::PASSWORD_WEAK);
+        let weak = Some(runique_i18n::keys::cli::superuser::error::PASSWORD_WEAK);
         assert_eq!(weakness("aa1!aaaaaaaa"), weak, "no uppercase");
         assert_eq!(weakness("AA1!AAAAAAAA"), weak, "no lowercase");
         assert_eq!(weakness("Aa!aaaaaaaaa"), weak, "no digit");

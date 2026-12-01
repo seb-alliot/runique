@@ -147,7 +147,7 @@ pub trait FormField: FieldAccess + DynClone + std::fmt::Debug + Send + Sync {
     /// request uploaded.
     fn set_submitted_value(&mut self, value: &str) {
         if is_staged_path(value) {
-            tracing::warn!(field = %self.get_field_config().name, "{}", crate::translation::t(runique_i18n::keys::forms::log::FILE_SENT_FIELD_THAT_TAKES_NONE));
+            tracing::warn!(field = %self.get_field_config().name, "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::FILE_SENT_FIELD_THAT_TAKES_NONE));
             return;
         }
         self.set_value(value);
@@ -174,10 +174,10 @@ pub trait FormField: FieldAccess + DynClone + std::fmt::Debug + Send + Sync {
 
     /// Overrides the effective max_size. Returns Err if it exceeds the model ceiling.
     fn set_max_size_bounded(&mut self, _size: FileSize) -> Result<(), String> {
-        Err(
-            crate::translation::t(runique_i18n::keys::forms::error::MAX_SIZE_UNSUPPORTED)
-                .into_owned(),
+        Err(crate::translation::t(
+            runique_i18n::keys::framework::forms::error::MAX_SIZE_UNSUPPORTED,
         )
+        .into_owned())
     }
 
     /// The column this field is stored in, once given one.
@@ -251,7 +251,7 @@ pub trait FormField: FieldAccess + DynClone + std::fmt::Debug + Send + Sync {
         let template = &self.get_field_config().template_name;
         tera.render(template, context).map_err(|e| {
             tf(
-                runique_i18n::keys::forms::error::FINALIZE,
+                runique_i18n::keys::framework::forms::error::FINALIZE,
                 &[template, &e.to_string()],
             )
         })

@@ -1,7 +1,10 @@
 //! `new` command — scaffolds a new Runique project (files, dependencies, SECRET_KEY).
 use crate::{
     atomic::{AtomicBuilder, SourceItems},
-    migration::steps::generate::init_migrate::{self, Engine, SEA_ORM_MIGRATION_REQ, SEA_ORM_REQ},
+    migration::{
+        recover::repair_interrupted_run,
+        steps::generate::init_migrate::{self, Engine, SEA_ORM_MIGRATION_REQ, SEA_ORM_REQ},
+    },
 };
 use anyhow::Result;
 use rand::RngExt;
@@ -19,17 +22,23 @@ pub fn create_new_project(name: &str) -> Result<()> {
     let project_dir = Path::new(name);
     // A creation the power cut short is taken back first: the folder it left
     // would otherwise be refused as an existing project.
-    init_migrate::repair_interrupted_run(project_dir)?;
+    repair_interrupted_run(project_dir)?;
     if project_dir.exists() {
         anyhow::bail!(
             "{}",
-            tf(runique_i18n::keys::cli::error::FOLDER_EXISTS, &[&name])
+            tf(
+                runique_i18n::keys::cli::new_project::error::FOLDER_EXISTS,
+                &[&name]
+            )
         );
     }
 
     println!(
         "🦀 {}",
-        tf(runique_i18n::keys::cli::info::CREATING_PROJECT, &[&name])
+        tf(
+            runique_i18n::keys::cli::new_project::info::CREATING_PROJECT,
+            &[&name]
+        )
     );
     let runique_version = crate::versions::VERSION;
 
@@ -38,14 +47,29 @@ pub fn create_new_project(name: &str) -> Result<()> {
 
     println!(
         "  {}",
-        tf(runique_i18n::keys::cli::info::PROJECT_CREATED, &[&name])
+        tf(
+            runique_i18n::keys::cli::new_project::info::PROJECT_CREATED,
+            &[&name]
+        )
     );
-    println!("\n  {}", t(runique_i18n::keys::cli::info::GETTING_STARTED));
-    println!("  {}", tf(runique_i18n::keys::cli::hint::CD, &[&name]));
+    println!(
+        "\n  {}",
+        t(runique_i18n::keys::cli::new_project::info::GETTING_STARTED)
+    );
+    println!(
+        "  {}",
+        tf(runique_i18n::keys::cli::new_project::hint::CD, &[&name])
+    );
     // Before `cargo run`: the framework's tables (accounts, sessions) must
     // exist, or the first request fails on a missing table.
-    println!("  {}", t(runique_i18n::keys::cli::hint::MIGRATION_UP));
-    println!("  {}", t(runique_i18n::keys::cli::hint::CARGO_RUN));
+    println!(
+        "  {}",
+        t(runique_i18n::keys::cli::new_project::hint::MIGRATION_UP)
+    );
+    println!(
+        "  {}",
+        t(runique_i18n::keys::cli::new_project::hint::CARGO_RUN)
+    );
 
     Ok(())
 }
@@ -148,25 +172,40 @@ const RESERVED_NAMES: &[&str] = &[
 
 fn validate_project_name(name: &str) -> Result<()> {
     if name.is_empty() {
-        anyhow::bail!("{}", t(runique_i18n::keys::cli::error::NAME_EMPTY));
+        anyhow::bail!(
+            "{}",
+            t(runique_i18n::keys::cli::new_project::error::NAME_EMPTY)
+        );
     }
     if !name
         .chars()
         .all(|c| c.is_alphanumeric() || c == '_' || c == '-')
     {
-        anyhow::bail!("{}", t(runique_i18n::keys::cli::error::NAME_INVALID));
+        anyhow::bail!(
+            "{}",
+            t(runique_i18n::keys::cli::new_project::error::NAME_INVALID)
+        );
     }
     if name.starts_with('-') {
-        anyhow::bail!("{}", t(runique_i18n::keys::cli::error::NAME_DASH));
+        anyhow::bail!(
+            "{}",
+            t(runique_i18n::keys::cli::new_project::error::NAME_DASH)
+        );
     }
     if name.starts_with(|c: char| c.is_ascii_digit()) {
-        anyhow::bail!("{}", t(runique_i18n::keys::cli::error::NAME_DIGIT));
+        anyhow::bail!(
+            "{}",
+            t(runique_i18n::keys::cli::new_project::error::NAME_DIGIT)
+        );
     }
     let normalized = name.to_lowercase().replace('-', "_");
     if RESERVED_NAMES.contains(&normalized.as_str()) {
         anyhow::bail!(
             "{}",
-            tf(runique_i18n::keys::cli::error::NAME_RESERVED, &[name])
+            tf(
+                runique_i18n::keys::cli::new_project::error::NAME_RESERVED,
+                &[name]
+            )
         );
     }
     Ok(())
@@ -438,6 +477,28 @@ mod generated_files_tests {
         assert!(comment_before("RUNIQUE_ENV="), "{env}");
         assert!(comment_before("DEBUG="), "{env}");
         assert!(!env.contains("your_secret_key_here"), "{env}");
+    }
+
+    // A key of its own for each project: 32 bytes of randomness, written as
+    // 64 hexadecimal characters. Neither empty, nor a word, nor the same twice.
+    #[test]
+    fn each_project_gets_a_secret_key_of_its_own() {
+        let key_of = || {
+            let dir = std::env::temp_dir().join(format!("rq_new_key_{}", uuid::Uuid::new_v4()));
+            write_project_files(&dir, "shop", "9.8.7").unwrap();
+            let env = std::fs::read_to_string(dir.join(".env")).unwrap();
+            let _ = std::fs::remove_dir_all(&dir);
+            env.lines()
+                .find_map(|line| line.trim().strip_prefix("SECRET_KEY="))
+                .expect("a SECRET_KEY line")
+                .to_string()
+        };
+        let (first, second) = (key_of(), key_of());
+        for key in [&first, &second] {
+            assert_eq!(key.len(), 64, "{key}");
+            assert!(key.chars().all(|c| c.is_ascii_hexdigit()), "{key}");
+        }
+        assert_ne!(first, second);
     }
 
     /// The generated project builds against this checkout of runique: the only

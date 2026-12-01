@@ -17,7 +17,7 @@ pub(crate) fn read_all(migrations_path: &str) -> Result<Vec<ParsedSchema>> {
             let shown = path.display().to_string();
             let schema = parse_create_file(&shown).map_err(|_| {
                 anyhow::anyhow!(tf(
-                    runique_i18n::keys::makemigrations::error::SNAPSHOT_UNREADABLE,
+                    runique_i18n::keys::cli::makemigrations::error::SNAPSHOT_UNREADABLE,
                     &[&shown]
                 ))
             })?;
@@ -29,7 +29,7 @@ pub(crate) fn read_all(migrations_path: &str) -> Result<Vec<ParsedSchema>> {
                 anyhow::bail!(
                     "{}",
                     tf(
-                        runique_i18n::keys::makemigrations::error::SNAPSHOT_MISNAMED,
+                        runique_i18n::keys::cli::makemigrations::error::SNAPSHOT_MISNAMED,
                         &[shown.as_str(), schema.table_name.as_str()]
                     )
                 );

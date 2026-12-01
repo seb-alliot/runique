@@ -204,7 +204,7 @@ fn every_key_constant_has_its_message_and_every_message_its_constant() {
 #[test]
 fn a_constant_finds_its_message_in_every_language() {
     use runique_i18n::Lang;
-    let key = runique_i18n::keys::forms::error::REQUIRED;
+    let key = runique_i18n::keys::framework::forms::error::REQUIRED;
     let english = Lang::En.get(key);
     assert_ne!(english, key, "the key itself means: not found");
     assert_ne!(Lang::Fr.get(key), english);
@@ -215,12 +215,13 @@ fn a_constant_finds_its_message_in_every_language() {
     assert_ne!(Lang::Fr.get(nested), nested);
     // Half a key, or a key cut in its file's name, finds nothing.
     for wrong in [
-        "forms",
-        "forms.",
-        "forms.error",
+        "framework",
+        "framework.forms",
+        "framework.forms.",
+        "framework.forms.error",
         "admin.log",
         "admin.login",
-        "form.error.required",
+        "framework.form.error.required",
     ] {
         assert_eq!(Lang::En.get(wrong), wrong, "{wrong}");
     }

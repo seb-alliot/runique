@@ -68,14 +68,14 @@ impl FormField for BinaryField {
     fn set_submitted_value(&mut self, value: &str) {
         let value = value.trim();
         if !value.is_empty() && !is_staged_upload(value) {
-            tracing::warn!(field = %self.base.name, "{}", crate::translation::t(runique_i18n::keys::forms::log::BINARY_FIELD_SUBMITTED_VALUE_NOT_STAGED));
+            tracing::warn!(field = %self.base.name, "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::BINARY_FIELD_SUBMITTED_VALUE_NOT_STAGED));
             return;
         }
         self.set_value(value);
     }
 
     async fn validate(&mut self) -> bool {
-        if self.fails_required(runique_i18n::keys::forms::error::FILE_REQUIRED) {
+        if self.fails_required(runique_i18n::keys::framework::forms::error::FILE_REQUIRED) {
             return false;
         }
         let val = self.base.value.trim().to_string();
@@ -89,17 +89,21 @@ impl FormField for BinaryField {
         // would otherwise skip the column's limit and still be read by
         // `finalize`.
         if !is_staged_upload(&val) {
-            tracing::warn!(field = %self.base.name, "{}", crate::translation::t(runique_i18n::keys::forms::log::BINARY_FIELD_VALUE_NO_LONGER_STAGED));
+            tracing::warn!(field = %self.base.name, "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::BINARY_FIELD_VALUE_NO_LONGER_STAGED));
             self.base.value.clear();
-            self.set_error(t(runique_i18n::keys::forms::error::FILE_UNREADABLE).to_string());
+            self.set_error(
+                t(runique_i18n::keys::framework::forms::error::FILE_UNREADABLE).to_string(),
+            );
             return false;
         }
         let size = match tokio::fs::metadata(&val).await {
             Ok(meta) => meta.len(),
             Err(e) => {
-                tracing::warn!(field = %self.base.name, error = %e, "{}", crate::translation::t(runique_i18n::keys::forms::log::BINARY_FIELD_STAGED_UPLOAD_SIZE_UNREADABLE));
+                tracing::warn!(field = %self.base.name, error = %e, "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::BINARY_FIELD_STAGED_UPLOAD_SIZE_UNREADABLE));
                 self.base.value.clear();
-                self.set_error(t(runique_i18n::keys::forms::error::FILE_UNREADABLE).to_string());
+                self.set_error(
+                    t(runique_i18n::keys::framework::forms::error::FILE_UNREADABLE).to_string(),
+                );
                 return false;
             }
         };
@@ -109,11 +113,11 @@ impl FormField for BinaryField {
         {
             tokio::fs::remove_file(&val).await.trace(
                 crate::log::log_level!(forms.finalize),
-                runique_i18n::keys::forms::log::REMOVE_OVERSIZED,
+                runique_i18n::keys::framework::forms::log::REMOVE_OVERSIZED,
             );
             self.base.value.clear();
             self.set_error(tf(
-                runique_i18n::keys::forms::error::FILE_TOO_LARGE,
+                runique_i18n::keys::framework::forms::error::FILE_TOO_LARGE,
                 &[format!("{:.1}", max as f64 / (1024.0 * 1024.0))],
             ));
             return false;
@@ -132,12 +136,12 @@ impl FormField for BinaryField {
         }
         let bytes = tokio::fs::read(&val).await.map_err(|e| {
             super::media::upload_failed(crate::translation::tf(
-                runique_i18n::keys::forms::error::READ_UPLOAD_FAILED,
+                runique_i18n::keys::framework::forms::error::READ_UPLOAD_FAILED,
                 &[val.to_string(), e.to_string()],
             ))
         })?;
         if let Err(e) = tokio::fs::remove_file(&val).await {
-            tracing::warn!(path = %val, error = %e, "{}", crate::translation::t(runique_i18n::keys::forms::log::BINARY_FIELD_STAGED_UPLOAD_REMOVAL_FAILED));
+            tracing::warn!(path = %val, error = %e, "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::BINARY_FIELD_STAGED_UPLOAD_REMOVAL_FAILED));
         }
         self.base.value = STANDARD.encode(bytes);
         Ok(())

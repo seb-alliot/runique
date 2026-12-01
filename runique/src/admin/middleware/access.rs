@@ -143,7 +143,7 @@ pub(crate) async fn load_admin_user(
             logout(&session, db_store.as_deref()).await.trace_or(
                 crate::log::log_level!(session.store),
                 Level::WARN,
-                runique_i18n::keys::session::log::CLOSE_SESSION_CANNOT_SIGN_IN,
+                runique_i18n::keys::framework::session::log::CLOSE_SESSION_CANNOT_SIGN_IN,
             );
         }
     }
@@ -188,7 +188,7 @@ fn account_not_read(user_id: Pk, error: &DbErr) -> Response {
         Level::WARN,
         user_id = %user_id,
         error = %error,
-        "{}", crate::translation::t(runique_i18n::keys::auth::log::ADMIN_ACCOUNT_NOT_READ)
+        "{}", crate::translation::t(runique_i18n::keys::framework::auth::log::ADMIN_ACCOUNT_NOT_READ)
     );
     axum::http::StatusCode::SERVICE_UNAVAILABLE.into_response()
 }

@@ -30,13 +30,13 @@ pub async fn anti_bot_middleware(
         .await
         .trace(
             crate::log::log_level!(middleware.anti_bot),
-            runique_i18n::keys::forms::log::ANTI_BOT_READ_NAME,
+            runique_i18n::keys::framework::forms::log::ANTI_BOT_READ_NAME,
         )
         .flatten()
         .unwrap_or_else(generate_field_name);
 
     if let Err(e) = session.insert(HP_FIELD_KEY, &field_name).await {
-        tracing::warn!(error = %e, "{}", crate::translation::t(runique_i18n::keys::middleware::log::HONEYPOT_FIELD_NAME_INSERT_INTO_SESSION));
+        tracing::warn!(error = %e, "{}", crate::translation::t(runique_i18n::keys::framework::middleware::log::HONEYPOT_FIELD_NAME_INSERT_INTO_SESSION));
     }
 
     req.extensions_mut().insert(HoneypotFieldName(field_name));

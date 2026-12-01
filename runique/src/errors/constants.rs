@@ -5,110 +5,122 @@
 pub const DEBUG_MESSAGE_KEYS: &[(&str, &str)] = &[
     (
         "debug_info_title",
-        runique_i18n::keys::debug::label::INFO_TITLE,
+        runique_i18n::keys::framework::debug::label::INFO_TITLE,
     ),
     (
         "debug_field_title",
-        runique_i18n::keys::debug::label::FIELD_TITLE,
+        runique_i18n::keys::framework::debug::label::FIELD_TITLE,
     ),
     (
         "debug_field_count",
-        runique_i18n::keys::debug::label::FIELD_COUNT,
+        runique_i18n::keys::framework::debug::label::FIELD_COUNT,
     ),
     (
         "debug_error_count",
-        runique_i18n::keys::debug::label::ERROR_COUNT,
+        runique_i18n::keys::framework::debug::label::ERROR_COUNT,
     ),
     (
         "debug_main_message",
-        runique_i18n::keys::debug::label::MAIN_MESSAGE,
+        runique_i18n::keys::framework::debug::label::MAIN_MESSAGE,
     ),
     (
         "debug_root_cause",
-        runique_i18n::keys::debug::label::ROOT_CAUSE,
+        runique_i18n::keys::framework::debug::label::ROOT_CAUSE,
     ),
-    ("debug_details", runique_i18n::keys::debug::label::DETAILS),
+    (
+        "debug_details",
+        runique_i18n::keys::framework::debug::label::DETAILS,
+    ),
     (
         "debug_request_info",
-        runique_i18n::keys::debug::label::REQUEST_INFO,
+        runique_i18n::keys::framework::debug::label::REQUEST_INFO,
     ),
     (
         "debug_http_method",
-        runique_i18n::keys::debug::label::HTTP_METHOD,
+        runique_i18n::keys::framework::debug::label::HTTP_METHOD,
     ),
-    ("debug_path", runique_i18n::keys::debug::label::PATH),
+    (
+        "debug_path",
+        runique_i18n::keys::framework::debug::label::PATH,
+    ),
     (
         "debug_query_params",
-        runique_i18n::keys::debug::label::QUERY_PARAMS,
+        runique_i18n::keys::framework::debug::label::QUERY_PARAMS,
     ),
     (
         "debug_http_headers",
-        runique_i18n::keys::debug::label::HTTP_HEADERS,
+        runique_i18n::keys::framework::debug::label::HTTP_HEADERS,
     ),
     (
         "debug_template_info",
-        runique_i18n::keys::debug::label::TEMPLATE_INFO,
+        runique_i18n::keys::framework::debug::label::TEMPLATE_INFO,
     ),
     (
         "debug_template_name",
-        runique_i18n::keys::debug::label::TEMPLATE_NAME,
+        runique_i18n::keys::framework::debug::label::TEMPLATE_NAME,
     ),
     (
         "debug_error_line",
-        runique_i18n::keys::debug::label::ERROR_LINE,
+        runique_i18n::keys::framework::debug::label::ERROR_LINE,
     ),
     (
         "debug_template_source",
-        runique_i18n::keys::debug::label::TEMPLATE_SOURCE,
+        runique_i18n::keys::framework::debug::label::TEMPLATE_SOURCE,
     ),
     (
         "debug_available_templates",
-        runique_i18n::keys::debug::label::AVAILABLE_TEMPLATES,
+        runique_i18n::keys::framework::debug::label::AVAILABLE_TEMPLATES,
     ),
     (
         "debug_stack_trace_title",
-        runique_i18n::keys::debug::label::STACK_TRACE_TITLE,
+        runique_i18n::keys::framework::debug::label::STACK_TRACE_TITLE,
     ),
     (
         "debug_stack_trace_tip",
-        runique_i18n::keys::debug::label::STACK_TRACE_TIP,
+        runique_i18n::keys::framework::debug::label::STACK_TRACE_TIP,
     ),
     (
         "debug_environment",
-        runique_i18n::keys::debug::label::ENVIRONMENT,
+        runique_i18n::keys::framework::debug::label::ENVIRONMENT,
     ),
     (
         "debug_debug_mode",
-        runique_i18n::keys::debug::label::DEBUG_MODE,
+        runique_i18n::keys::framework::debug::label::DEBUG_MODE,
     ),
-    ("debug_enabled", runique_i18n::keys::debug::label::ENABLED),
-    ("debug_disabled", runique_i18n::keys::debug::label::DISABLED),
+    (
+        "debug_enabled",
+        runique_i18n::keys::framework::debug::label::ENABLED,
+    ),
+    (
+        "debug_disabled",
+        runique_i18n::keys::framework::debug::label::DISABLED,
+    ),
     (
         "debug_rust_version",
-        runique_i18n::keys::debug::label::RUST_VERSION,
+        runique_i18n::keys::framework::debug::label::RUST_VERSION,
     ),
     (
         "debug_app_version",
-        runique_i18n::keys::debug::label::APP_VERSION,
+        runique_i18n::keys::framework::debug::label::APP_VERSION,
     ),
     (
         "debug_runique_version",
-        runique_i18n::keys::debug::label::RUNIQUE_VERSION,
+        runique_i18n::keys::framework::debug::label::RUNIQUE_VERSION,
     ),
     (
         "debug_occurred_at",
-        runique_i18n::keys::debug::label::OCCURRED_AT,
+        runique_i18n::keys::framework::debug::label::OCCURRED_AT,
     ),
     (
         "debug_status_code",
-        runique_i18n::keys::debug::label::STATUS_CODE,
+        runique_i18n::keys::framework::debug::label::STATUS_CODE,
     ),
     (
         "debug_header_name",
-        runique_i18n::keys::debug::label::HEADER_NAME,
+        runique_i18n::keys::framework::debug::label::HEADER_NAME,
     ),
     (
         "debug_header_value",
-        runique_i18n::keys::debug::label::HEADER_VALUE,
+        runique_i18n::keys::framework::debug::label::HEADER_VALUE,
     ),
 ];

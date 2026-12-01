@@ -88,7 +88,10 @@ async fn main() -> Result<()> {
     if let Err(error) = runique_i18n::load_project(&runique_i18n::project_dir()) {
         anyhow::bail!(
             "{}",
-            runique_i18n::tf(runique_i18n::keys::build::error::LOCALES_INVALID, &[error])
+            runique_i18n::tf(
+                runique_i18n::keys::framework::build::error::LOCALES_INVALID,
+                &[error]
+            )
         );
     }
     if let Some(lang) = Lang::from_dotenv().or_else(Lang::from_env) {

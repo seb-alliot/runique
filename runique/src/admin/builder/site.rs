@@ -140,7 +140,7 @@ impl AdminSite {
         }
         if !self.accounts.keeps_account_rules() {
             error.push(crate::translation::tf(
-                runique_i18n::keys::build::error::ADMIN_ACCOUNTS_NOT_USERS_TABLE,
+                runique_i18n::keys::framework::build::error::ADMIN_ACCOUNTS_NOT_USERS_TABLE,
                 &[self.accounts.key()],
             ));
         }
@@ -150,19 +150,19 @@ impl AdminSite {
             }
             if model.key() == self.accounts.key() {
                 error.push(crate::translation::tf(
-                    runique_i18n::keys::build::error::ADMIN_MODEL_TWICE_ACCOUNTS,
+                    runique_i18n::keys::framework::build::error::ADMIN_MODEL_TWICE_ACCOUNTS,
                     &[model.key()],
                 ));
             }
             if model.key() == self.groups.key() {
                 error.push(crate::translation::tf(
-                    runique_i18n::keys::build::error::ADMIN_MODEL_TWICE_GROUPS,
+                    runique_i18n::keys::framework::build::error::ADMIN_MODEL_TWICE_GROUPS,
                     &[model.key()],
                 ));
             }
             if self.models.iter().take(i).any(|m| m.key() == model.key()) {
                 error.push(crate::translation::tf(
-                    runique_i18n::keys::build::error::ADMIN_MODEL_TWICE,
+                    runique_i18n::keys::framework::build::error::ADMIN_MODEL_TWICE,
                     &[model.key()],
                 ));
             }

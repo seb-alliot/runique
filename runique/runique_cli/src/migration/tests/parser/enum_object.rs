@@ -267,7 +267,7 @@ fn an_unreadable_enum_snapshot_stops_the_reading() {
     assert_eq!(
         error,
         runique_i18n::tf(
-            runique_i18n::keys::makemigrations::error::SNAPSHOT_UNREADABLE,
+            runique_i18n::keys::cli::makemigrations::error::SNAPSHOT_UNREADABLE,
             &[file.as_str()]
         )
     );
@@ -289,7 +289,7 @@ fn an_enum_snapshot_under_another_name_is_refused() {
     assert_eq!(
         error,
         runique_i18n::tf(
-            runique_i18n::keys::makemigrations::error::ENUM_SNAPSHOT_MISNAMED,
+            runique_i18n::keys::cli::makemigrations::error::ENUM_SNAPSHOT_MISNAMED,
             &[file.as_str(), "genre"]
         )
     );

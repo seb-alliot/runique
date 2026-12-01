@@ -331,7 +331,7 @@ async fn admin_dashboard(
         .await
         .trace(
             crate::log::log_level!(session.store),
-            runique_i18n::keys::session::log::READ_DASHBOARD_TEMPLATE,
+            runique_i18n::keys::framework::session::log::READ_DASHBOARD_TEMPLATE,
         )
         .flatten();
 
@@ -473,9 +473,9 @@ async fn admin_login_post(
         log_refusal(
             &admin.paths.login,
             if data.csrf_token.is_empty() {
-                runique_i18n::keys::csrf::log::REASON_ADMIN_LOGIN_MISSING
+                runique_i18n::keys::framework::csrf::log::REASON_ADMIN_LOGIN_MISSING
             } else {
-                runique_i18n::keys::csrf::log::REASON_ADMIN_LOGIN_MISMATCH
+                runique_i18n::keys::framework::csrf::log::REASON_ADMIN_LOGIN_MISMATCH
             },
         );
         insert_admin_messages(&mut req.context, "login");
@@ -488,7 +488,7 @@ async fn admin_login_post(
             .insert("site_url", admin.config.view_site_href())
             .insert(
                 "error",
-                t(runique_i18n::keys::csrf::error::INVALID_OR_MISSING).to_string(),
+                t(runique_i18n::keys::framework::csrf::error::INVALID_OR_MISSING).to_string(),
             );
         return req
             .render(admin.config.templates.login.resolve())
@@ -585,7 +585,7 @@ async fn admin_toggle_template(
         .await
         .trace(
             crate::log::log_level!(session.store),
-            runique_i18n::keys::session::log::READ_DASHBOARD_TEMPLATE,
+            runique_i18n::keys::framework::session::log::READ_DASHBOARD_TEMPLATE,
         )
         .flatten();
     let session_level = crate::log::log_level!(session.store);
@@ -618,7 +618,7 @@ async fn admin_logout(
     if !req.prisme.csrf_valid {
         log_refusal(
             &admin.paths.logout,
-            runique_i18n::keys::csrf::log::REASON_ADMIN_LOGOUT,
+            runique_i18n::keys::framework::csrf::log::REASON_ADMIN_LOGOUT,
         );
         return Ok(Redirect::to(&admin.paths.dashboard).into_response());
     }

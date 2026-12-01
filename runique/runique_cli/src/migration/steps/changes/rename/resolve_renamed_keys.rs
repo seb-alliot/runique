@@ -31,7 +31,7 @@ pub fn resolve_renamed_keys(changes: &mut [Changes]) -> Result<()> {
                 anyhow::bail!(
                     "{}",
                     tf(
-                        runique_i18n::keys::makemigrations::error::RENAME_WITH_NEW_KEY,
+                        runique_i18n::keys::cli::makemigrations::error::RENAME_WITH_NEW_KEY,
                         &[&change.table_name, &fk.to_table]
                     )
                 );

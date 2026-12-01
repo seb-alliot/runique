@@ -115,7 +115,9 @@ pub(crate) async fn transfer_view(
         let field = |name: &str| req.prisme.data.get(name).cloned().unwrap_or_default();
         let (to, shown) = (field(TO), field(SHOWN));
         let outcome = match ValidationForm::try_form(form, &req).await {
-            Err(_) => Err(t(runique_i18n::keys::csrf::error::INVALID_OR_MISSING).into_owned()),
+            Err(_) => {
+                Err(t(runique_i18n::keys::framework::csrf::error::INVALID_OR_MISSING).into_owned())
+            }
             Ok(_) => match (to.parse::<Pk>(), ticked(&req)) {
                 (Err(_), _) => {
                     Err(t(runique_i18n::keys::admin::transfer::error::UNSUITABLE).into_owned())

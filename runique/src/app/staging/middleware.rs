@@ -505,7 +505,7 @@ impl MiddlewareStaging {
             && cors.allow_credentials
         {
             return Err(BuildError::validation(crate::translation::t(
-                runique_i18n::keys::build::error::CORS_WILDCARD_CREDENTIALS,
+                runique_i18n::keys::framework::build::error::CORS_WILDCARD_CREDENTIALS,
             )));
         }
         if let Some(proxies) = &self.trusted_proxies_config

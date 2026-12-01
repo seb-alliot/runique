@@ -237,7 +237,7 @@ impl PageSheets {
                 Stylesheet::Dev(path) => {
                     let Some(hash) = statics.site.get(&path) else {
                         return Err(crate::translation::tf(
-                            runique_i18n::keys::build::error::ADMIN_STYLESHEET_MISSING,
+                            runique_i18n::keys::framework::build::error::ADMIN_STYLESHEET_MISSING,
                             &[&path],
                         ));
                     };

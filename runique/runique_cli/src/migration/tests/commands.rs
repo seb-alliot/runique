@@ -8,7 +8,166 @@ use crate::migration::{
     },
     types::{ParsedColumn, ParsedFk},
 };
-use std::{fs, path::Path};
+use sea_orm::ConnectionTrait;
+use std::{
+    collections::HashMap,
+    fs,
+    hash::{DefaultHasher, Hash, Hasher},
+    path::Path,
+    sync::{LazyLock, Mutex},
+};
+
+/// An engine a test of the command runs on, and the database it connects to.
+struct TestEngine {
+    engine: DatabaseEngine,
+    url: String,
+    features: &'static [&'static str],
+}
+
+impl TestEngine {
+    fn sqlite() -> Self {
+        Self {
+            engine: DatabaseEngine::SQLite,
+            url: "sqlite::memory:".to_string(),
+            features: &["orm", "sqlite"],
+        }
+    }
+
+    fn postgres() -> Option<Self> {
+        Some(Self {
+            engine: DatabaseEngine::PostgreSQL,
+            url: own_database("DATABASE_URL_PG")?,
+            features: &["orm", "postgres"],
+        })
+    }
+
+    fn mysql() -> Option<Self> {
+        Some(Self {
+            engine: DatabaseEngine::MySQL,
+            url: own_database("DATABASE_URL_MYSQL")?,
+            features: &["orm", "mysql"],
+        })
+    }
+}
+
+fn block_on<T>(work: impl Future<Output = T>) -> T {
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap()
+        .block_on(work)
+}
+
+// No migration is ever applied in this database: `seaql_migrations` never
+// names one the project of a test lacks, which the master would refuse.
+fn own_database(key: &str) -> Option<String> {
+    database_named(key, "cli_run")
+}
+
+/// A database of its own beside the one `key` names, under `suffix`: for the
+/// tests that write what the others must not find there. Named after where
+/// this crate is built too: cargo-mutants tests several copies of the
+/// workspace at once, which would write in each other's.
+fn database_named(key: &str, suffix: &str) -> Option<String> {
+    static READY: LazyLock<Mutex<HashMap<(String, String), String>>> =
+        LazyLock::new(Default::default);
+    let _ = dotenvy::from_filename("../.env.test");
+    let base = std::env::var(key).ok()?;
+    let mut ready = READY.lock().unwrap();
+    let known = (key.to_string(), suffix.to_string());
+    if let Some(url) = ready.get(&known) {
+        return Some(url.clone());
+    }
+    let (server, rest) = base.rsplit_once('/')?;
+    let (name, query) = rest.split_once('?').unwrap_or((rest, ""));
+    let mut copy = DefaultHasher::new();
+    env!("CARGO_MANIFEST_DIR").hash(&mut copy);
+    let own = format!("{name}_{suffix}_{:08x}", copy.finish() as u32);
+    let url = if query.is_empty() {
+        format!("{server}/{own}")
+    } else {
+        format!("{server}/{own}?{query}")
+    };
+    block_on(async {
+        let admin = sea_orm::Database::connect(&base)
+            .await
+            .unwrap_or_else(|e| panic!("{key} is set but its database is unreachable: {e}"));
+        // Created by an earlier run: the error is the answer wanted.
+        let _ = admin
+            .execute_unprepared(&format!("CREATE DATABASE {own}"))
+            .await;
+    });
+    ready.insert(known, url.clone());
+    Some(url)
+}
+
+/// `makemigrations` as the command runs it: through the master, connected to
+/// the database of `engine`.
+fn run_on(
+    entities_path: &str,
+    migrations_path: &str,
+    force: bool,
+    engine: &TestEngine,
+) -> Result<()> {
+    run_with(entities_path, migrations_path, force, engine, &[])
+}
+
+/// [`run_on`], in a project whose `runique` also has `features`.
+fn run_with(
+    entities_path: &str,
+    migrations_path: &str,
+    force: bool,
+    engine: &TestEngine,
+    features: &[&str],
+) -> Result<()> {
+    let url = engine.url.clone();
+    let features: Vec<&str> = engine.features.iter().chain(features).copied().collect();
+    let metadata = metadata_with(&features);
+    block_on(
+        BuilderMaster::new()
+            .force(force)
+            .env(move |key: &str| (key == "DATABASE_URL").then(|| url.clone()))
+            .cargo(move || Ok(metadata))
+            .makemigrations(entities_path, migrations_path),
+    )
+}
+
+/// Runs the test on the three engines. PostgreSQL and MySQL need the
+/// databases of `docker compose`: without their address, the test says so.
+macro_rules! on_every_engine {
+    ($test:ident) => {
+        mod $test {
+            #[cfg(feature = "sqlite")]
+            #[test]
+            fn sqlite() {
+                super::$test(&super::TestEngine::sqlite());
+            }
+
+            #[cfg(feature = "postgres")]
+            #[test]
+            fn postgres() {
+                match super::TestEngine::postgres() {
+                    Some(engine) => super::$test(&engine),
+                    None => eprintln!("skipped: DATABASE_URL_PG is not set"),
+                }
+            }
+
+            #[cfg(feature = "mysql")]
+            #[test]
+            fn mysql() {
+                match super::TestEngine::mysql() {
+                    Some(engine) => super::$test(&engine),
+                    None => eprintln!("skipped: DATABASE_URL_MYSQL is not set"),
+                }
+            }
+        }
+    };
+}
+
+mod apply;
+mod generation;
+mod refusals;
+mod run;
 
 /// Only a plain type change is listed: a change to or from an enum is
 /// migrated, and a column whose other attributes changed isn't concerned.
@@ -227,8 +386,7 @@ fn lib_entries_are_read_whatever_the_layout() {
 /// No model of the project's own yet: the framework's migrations still
 /// land in the `lib.rs` that `sea-orm-cli migrate init` wrote, its
 /// placeholder gone — otherwise `migrate up` doesn't even compile.
-#[test]
-fn without_any_model_the_framework_migrations_are_wired_in() {
+fn without_any_model_the_framework_migrations_are_wired_in(engine: &TestEngine) {
     let (entities, migrations) = (temp("ent_none"), temp("mig_none"));
     let (e, m) = (entities.to_str().unwrap(), migrations.to_str().unwrap());
     fs::write(
@@ -245,7 +403,7 @@ fn without_any_model_the_framework_migrations_are_wired_in() {
     )
     .unwrap();
 
-    run(e, m, false, DatabaseEngine::SQLite).unwrap();
+    run_on(e, m, false, engine).unwrap();
     let lib = fs::read_to_string(migrations.join("lib.rs")).unwrap();
     let placeholder_file = migrations.join("m20220101_000001_create_table.rs").exists();
     let _ = (
@@ -266,6 +424,7 @@ fn without_any_model_the_framework_migrations_are_wired_in() {
     assert!(!lib.contains("m20220101_000001_create_table"), "{lib}");
     assert!(!placeholder_file);
 }
+on_every_engine!(without_any_model_the_framework_migrations_are_wired_in);
 
 #[test]
 fn the_sea_orm_cli_placeholder_is_removed() {
@@ -298,6 +457,9 @@ fn length_shrinks_at_their_boundaries() {
     assert!(length_may_shrink(Some(300), None), "MySQL's VARCHAR(255)");
     assert!(!length_may_shrink(Some(255), None));
     assert!(!length_may_shrink(Some(100), None));
+    assert!(length_may_shrink(None, Some(255)), "a first limit");
+    assert!(length_may_shrink(None, Some(1000)));
+    assert!(!length_may_shrink(None, None), "still no limit");
 }
 
 #[test]
@@ -320,6 +482,7 @@ fn decimal_shrinks_at_their_boundaries() {
     );
     assert!(decimal_may_shrink(None, Some((10, 2))), "first precision");
     assert!(!decimal_may_shrink(Some((10, 2)), None));
+    assert!(!decimal_may_shrink(None, None), "still no precision");
 }
 
 /// 63 characters is the Postgres limit: 63 passes, 64 is refused.
@@ -383,6 +546,7 @@ fn extend_blocks_are_planned_until_their_snapshot_matches() {
     .unwrap();
     let planned = plan_extend_changes(e, m).unwrap();
     assert_eq!(planned.len(), 1);
+    assert_eq!(planned[0].1.table_name, "eihwaz_users");
     assert_eq!(planned[0].1.added_columns[0].name, "bio");
     let _ = (
         fs::remove_dir_all(&entities),
@@ -418,6 +582,13 @@ fn an_extend_change_enters_the_plan_with_its_module_and_no_snapshot() {
         )]
     );
     assert!(plan.files[0].1.contains("bio"), "{}", plan.files[0].1);
+    assert!(
+        plan.files[0]
+            .1
+            .contains(r#".table(Alias::new("eihwaz_users"))"#),
+        "{}",
+        plan.files[0].1
+    );
     assert_eq!(
         plan.lib_modules,
         ["m20260101_000000_extend_eihwaz_users_table"]
@@ -692,23 +863,14 @@ fn the_placeholder_file_goes_only_with_a_plan_that_is_written() {
 
 // The whole command, on a project whose `lib.rs` can't be read (a directory
 // by that name): it fails before writing a single file.
-#[test]
-fn a_run_that_cannot_read_lib_writes_no_file() {
+fn a_run_that_cannot_read_lib_writes_no_file(engine: &TestEngine) {
     let dir = TempDir::new();
     let entities = dir.join("entities");
     fs::create_dir(&entities).unwrap();
     let path = migrations_src(&dir, None);
     fs::create_dir(lib_path(&path)).unwrap();
 
-    assert!(
-        run(
-            entities.to_str().unwrap(),
-            &path,
-            false,
-            DatabaseEngine::SQLite
-        )
-        .is_err()
-    );
+    assert!(run_on(entities.to_str().unwrap(), &path, false, engine).is_err());
 
     let files: Vec<String> = dir
         .entries()
@@ -717,12 +879,12 @@ fn a_run_that_cannot_read_lib_writes_no_file() {
         .collect();
     assert!(files.is_empty(), "{files:?}");
 }
+on_every_engine!(a_run_that_cannot_read_lib_writes_no_file);
 
 // The power went in the middle of a run: `lib.rs` taken away, its content in
 // the backup, one migration file placed. The next run takes all of it back
 // before it reads anything, then finds nothing to do.
-#[test]
-fn an_interrupted_run_is_repaired_before_the_next_one() {
+fn an_interrupted_run_is_repaired_before_the_next_one(engine: &TestEngine) {
     let dir = TempDir::new();
     let entities = dir.join("entities");
     fs::create_dir(&entities).unwrap();
@@ -743,13 +905,7 @@ fn an_interrupted_run_is_repaired_before_the_next_one() {
         &[],
     );
 
-    run(
-        entities.to_str().unwrap(),
-        &path,
-        false,
-        DatabaseEngine::SQLite,
-    )
-    .unwrap();
+    run_on(entities.to_str().unwrap(), &path, false, engine).unwrap();
 
     assert_eq!(fs::read_to_string(lib_path(&path)).unwrap(), before);
     assert!(!Path::new(&format!("{path}/m1_create_shop_table.rs")).exists());
@@ -760,6 +916,7 @@ fn an_interrupted_run_is_repaired_before_the_next_one() {
         .collect();
     assert!(leftovers.is_empty(), "{leftovers:?}");
 }
+on_every_engine!(an_interrupted_run_is_repaired_before_the_next_one);
 
 // ── A run cut short, and a developer who came by before the next one ─────────
 
@@ -800,13 +957,12 @@ fn leftovers(dir: &TempDir) -> Vec<String> {
 
 // Before the next run, the developer wrote a migration of their own, under a
 // name the journal does not know: the run is taken back around it.
-#[test]
-fn a_migration_written_by_hand_before_the_repair_is_left_alone() {
+fn a_migration_written_by_hand_before_the_repair_is_left_alone(engine: &TestEngine) {
     let dir = TempDir::new();
     let (entities, path, before) = cut_run(&dir);
     fs::write(format!("{path}/m0_by_hand.rs"), "// the developer's").unwrap();
 
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
 
     assert_eq!(fs::read_to_string(lib_path(&path)).unwrap(), before);
     assert_eq!(
@@ -816,19 +972,20 @@ fn a_migration_written_by_hand_before_the_repair_is_left_alone() {
     assert!(!Path::new(&format!("{path}/m1_create_shop_table.rs")).exists());
     assert!(leftovers(&dir).is_empty());
 }
+on_every_engine!(a_migration_written_by_hand_before_the_repair_is_left_alone);
 
 // The developer edited `lib.rs` after the cut: it is neither what the run was
 // writing nor what the backup holds. The command stops, names it, and has
 // changed nothing: choosing between the two is the developer's call.
-#[test]
-fn a_lib_edited_by_hand_after_the_cut_stops_the_command() {
+fn a_lib_edited_by_hand_after_the_cut_stops_the_command(engine: &TestEngine) {
     let dir = TempDir::new();
     let (entities, path, before) = cut_run(&dir);
     fs::write(lib_path(&path), "// edited by hand").unwrap();
     let on_disk = dir.entries();
 
-    let error = run(&entities, &path, false, DatabaseEngine::SQLite).unwrap_err();
+    let error = run_on(&entities, &path, false, engine).unwrap_err();
 
+    assert_interrupted(&error, &path);
     assert!(format!("{error:#}").contains("lib.rs"), "{error:#}");
     assert_eq!(
         fs::read_to_string(lib_path(&path)).unwrap(),
@@ -841,21 +998,22 @@ fn a_lib_edited_by_hand_after_the_cut_stops_the_command() {
     assert!(Path::new(&format!("{path}/m1_create_shop_table.rs")).exists());
     assert_eq!(dir.entries(), on_disk);
 }
+on_every_engine!(a_lib_edited_by_hand_after_the_cut_stops_the_command);
 
 // A first repair stopped on the edited `lib.rs`; the journal is still there.
 // The developer drops their edit and writes a migration by hand, then runs the
 // command again: the repair starts over, and goes around the new file.
-#[test]
-fn a_file_added_between_two_repairs_is_left_alone() {
+fn a_file_added_between_two_repairs_is_left_alone(engine: &TestEngine) {
     let dir = TempDir::new();
     let (entities, path, before) = cut_run(&dir);
     fs::write(lib_path(&path), "// edited by hand").unwrap();
-    assert!(run(&entities, &path, false, DatabaseEngine::SQLite).is_err());
+    let error = run_on(&entities, &path, false, engine).unwrap_err();
+    assert_interrupted(&error, &path);
     assert!(Path::new(&format!("{path}/.runique-journal")).exists());
 
     fs::remove_file(lib_path(&path)).unwrap();
     fs::write(format!("{path}/m0_by_hand.rs"), "// the developer's").unwrap();
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
 
     assert_eq!(fs::read_to_string(lib_path(&path)).unwrap(), before);
     assert_eq!(
@@ -865,11 +1023,11 @@ fn a_file_added_between_two_repairs_is_left_alone() {
     assert!(!Path::new(&format!("{path}/m1_create_shop_table.rs")).exists());
     assert!(leftovers(&dir).is_empty());
 }
+on_every_engine!(a_file_added_between_two_repairs_is_left_alone);
 
 // The developer put a file in the snapshots folder the cut run had created:
 // that folder can't be taken away with the rest, so nothing is.
-#[test]
-fn a_file_added_in_a_folder_the_run_created_stops_the_command() {
+fn a_file_added_in_a_folder_the_run_created_stops_the_command(engine: &TestEngine) {
     let dir = TempDir::new();
     let entities = dir.join("entities");
     fs::create_dir(&entities).unwrap();
@@ -889,17 +1047,13 @@ fn a_file_added_in_a_folder_the_run_created_stops_the_command() {
     );
     let on_disk = dir.entries();
 
-    let error = run(
-        entities.to_str().unwrap(),
-        &path,
-        false,
-        DatabaseEngine::SQLite,
-    )
-    .unwrap_err();
+    let error = run_on(entities.to_str().unwrap(), &path, false, engine).unwrap_err();
 
+    assert_interrupted(&error, &path);
     assert!(format!("{error:#}").contains("notes.md"), "{error:#}");
     assert_eq!(dir.entries(), on_disk);
 }
+on_every_engine!(a_file_added_in_a_folder_the_run_created_stops_the_command);
 
 // ── The stages of a run ──────────────────────────────────────────────────────
 
@@ -1003,13 +1157,15 @@ fn a_file_starts_from_what_the_run_puts_before_it() {
 /// Cargo's description of a project whose `runique` has `features`, as the
 /// command would get it from `cargo metadata`.
 fn project_with(features: &'static [&'static str]) -> impl FnOnce() -> Result<String> {
-    move || {
-        Ok(serde_json::json!({
-            "packages": [{ "name": "runique", "id": "runique 4.1.0" }],
-            "resolve": { "nodes": [{ "id": "runique 4.1.0", "features": features }] },
-        })
-        .to_string())
-    }
+    move || Ok(metadata_with(features))
+}
+
+fn metadata_with(features: &[&str]) -> String {
+    serde_json::json!({
+        "packages": [{ "name": "runique", "id": "runique 4.1.0" }],
+        "resolve": { "nodes": [{ "id": "runique 4.1.0", "features": features }] },
+    })
+    .to_string()
 }
 
 #[cfg(feature = "sqlite")]
@@ -1034,32 +1190,59 @@ async fn with_a_reachable_database_the_command_runs() {
     assert!(reached);
 }
 
-/// Nothing listens on port 1: the command stops before `run`, writes nothing,
-/// and its message never carries the password.
+/// Nothing listens on port 1, and no folder holds the SQLite file: on each
+/// engine the command stops before `run`, writes nothing, says the database
+/// is unreachable, and its message never carries the password.
 #[tokio::test]
 async fn with_an_unreachable_database_nothing_is_written() {
-    let (entities, migrations) = (temp("ent_db_ko"), temp("mig_db_ko"));
-    let get = |key: &str| {
-        (key == "DATABASE_URL")
-            .then(|| "postgres://app:s3cr3t-Pw@127.0.0.1:1/shop?password=0ther-Pw".to_string())
-    };
-
-    let error = BuilderMaster::new()
-        .env(get)
-        .cargo(project_with(&["orm", "postgres"]))
-        .makemigrations(entities.to_str().unwrap(), migrations.to_str().unwrap())
-        .await
-        .unwrap_err();
-    let written = fs::read_dir(&migrations).unwrap().count();
-    let _ = (
-        fs::remove_dir_all(&entities),
-        fs::remove_dir_all(&migrations),
+    let missing_file = format!(
+        "sqlite:///{}/no/such/dir/shop.db",
+        temp("sqlite_ko").display()
     );
+    let cases: [(String, &[&str]); 3] = [
+        (
+            "postgres://app:s3cr3t-Pw@127.0.0.1:1/shop?password=0ther-Pw".to_string(),
+            &["orm", "postgres"],
+        ),
+        (
+            "mysql://app:s3cr3t-Pw@127.0.0.1:1/shop?password=0ther-Pw".to_string(),
+            &["orm", "mysql"],
+        ),
+        (missing_file, &["orm", "sqlite"]),
+    ];
+    let prefix = tf(
+        runique_i18n::keys::cli::master::error::DATABASE_UNREACHABLE,
+        &["@@"],
+    )
+    .split("@@")
+    .next()
+    .unwrap()
+    .to_string();
+    for (url, features) in cases {
+        let (entities, migrations) = (temp("ent_db_ko"), temp("mig_db_ko"));
+        let metadata = metadata_with(features);
+        let shown = url.clone();
+        let get = move |key: &str| (key == "DATABASE_URL").then(|| shown.clone());
 
-    let message = format!("{error:#}");
-    assert_eq!(written, 0, "{message}");
-    assert!(!message.contains("s3cr3t-Pw"), "{message}");
-    assert!(!message.contains("0ther-Pw"), "{message}");
+        let error = BuilderMaster::new()
+            .env(get)
+            .cargo(move || Ok(metadata))
+            .makemigrations(entities.to_str().unwrap(), migrations.to_str().unwrap())
+            .await
+            .unwrap_err();
+        let written = fs::read_dir(&migrations).unwrap().count();
+        let _ = (
+            fs::remove_dir_all(&entities),
+            fs::remove_dir_all(&migrations),
+        );
+
+        let message = format!("{error:#}");
+        assert!(message.starts_with(&prefix), "{url}: {message}");
+        assert!(message.len() > prefix.len(), "{url}: the cause is told");
+        assert_eq!(written, 0, "{url}: {message}");
+        assert!(!message.contains("s3cr3t-Pw"), "{url}: {message}");
+        assert!(!message.contains("0ther-Pw"), "{url}: {message}");
+    }
 }
 
 /// `.env` asks for SQLite, the project is compiled for PostgreSQL: the command
@@ -1085,7 +1268,7 @@ async fn an_engine_the_project_is_not_compiled_for_stops_the_command() {
     assert_eq!(
         error,
         tf(
-            runique_i18n::keys::makemigrations::error::ENGINE_NOT_IN_FEATURES,
+            runique_i18n::keys::cli::master::error::ENGINE_NOT_IN_FEATURES,
             &["SQLite", "postgres", "SQLite", "sqlite"]
         )
     );
@@ -1181,7 +1364,7 @@ fn an_unreadable_snapshot_is_refused_by_its_path() {
         assert_eq!(
             read_all(&path).unwrap_err().to_string(),
             tf(
-                runique_i18n::keys::makemigrations::error::SNAPSHOT_UNREADABLE,
+                runique_i18n::keys::cli::makemigrations::error::SNAPSHOT_UNREADABLE,
                 &[shown]
             ),
             "{name}: {content}"
@@ -1201,7 +1384,7 @@ fn a_snapshot_named_after_another_table_is_refused() {
     assert_eq!(
         read_all(&path).unwrap_err().to_string(),
         tf(
-            runique_i18n::keys::makemigrations::error::SNAPSHOT_MISNAMED,
+            runique_i18n::keys::cli::makemigrations::error::SNAPSHOT_MISNAMED,
             &[shown.as_str(), "plats"]
         )
     );
@@ -1209,25 +1392,25 @@ fn a_snapshot_named_after_another_table_is_refused() {
 
 // The whole command: a bad snapshot of a table no model describes stops it
 // before anything is written.
-#[test]
-fn the_command_stops_on_a_bad_snapshot_and_writes_nothing() {
+fn the_command_stops_on_a_bad_snapshot_and_writes_nothing(engine: &TestEngine) {
     let dir = TempDir::new();
     let path = with_snapshots(&dir, &[("gone.rs", "fn main() {}")]);
     let entities = dir.join("entities");
     fs::create_dir_all(&entities).unwrap();
     let on_disk = dir.entries();
 
-    assert!(
-        run(
-            entities.to_str().unwrap(),
-            &path,
-            false,
-            DatabaseEngine::SQLite
+    let error = run_on(entities.to_str().unwrap(), &path, false, engine).unwrap_err();
+    let shown = dir.join("src/snapshots/gone.rs").display().to_string();
+    assert_eq!(
+        error.to_string(),
+        tf(
+            runique_i18n::keys::cli::makemigrations::error::SNAPSHOT_UNREADABLE,
+            &[shown]
         )
-        .is_err()
     );
     assert_eq!(dir.entries(), on_disk);
 }
+on_every_engine!(the_command_stops_on_a_bad_snapshot_and_writes_nothing);
 
 // ── Run again before anything is applied: the waiting migrations are replaced ─
 
@@ -1279,6 +1462,25 @@ fn everything(dir: &TempDir) -> Vec<(String, String)> {
         .collect()
 }
 
+/// A run that changes destructive elements, without `--force`.
+fn assert_needs_force(error: &anyhow::Error) {
+    assert_eq!(
+        error.to_string(),
+        t(runique_i18n::keys::cli::makemigrations::error::DESTRUCTIVE_REQUIRE_FORCE)
+    );
+}
+
+/// A run the power cut short, that a developer's edit stops the repair of.
+fn assert_interrupted(error: &anyhow::Error, migrations_path: &str) {
+    assert_eq!(
+        error.to_string(),
+        tf(
+            runique_i18n::keys::cli::recover::error::INTERRUPTED_RUN,
+            &[migrations_path]
+        )
+    );
+}
+
 /// What `migration up` does once the database took the migrations.
 fn applied(entities: &str, path: &str) {
     crate::migration::steps::apply::migrate::record_applied(entities, path).unwrap();
@@ -1286,13 +1488,12 @@ fn applied(entities: &str, path: &str) {
 
 // The command writes the migration and registers it; the snapshot waits for
 // `migration up`.
-#[test]
-fn a_run_writes_no_snapshot() {
+fn a_run_writes_no_snapshot(engine: &TestEngine) {
     let dir = TempDir::new();
     let (entities, path) = project(&dir);
     fs::write(format!("{entities}/user.rs"), USERS).unwrap();
 
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
 
     let files = generated(&path);
     assert_eq!(files.len(), 1, "{files:?}");
@@ -1303,34 +1504,34 @@ fn a_run_writes_no_snapshot() {
     applied(&entities, &path);
     assert!(Path::new(&snapshot_file_path(&path, "users")).exists());
 }
+on_every_engine!(a_run_writes_no_snapshot);
 
 // Nothing changed since the last run: not a single file is rewritten.
-#[test]
-fn a_run_again_without_a_change_rewrites_nothing() {
+fn a_run_again_without_a_change_rewrites_nothing(engine: &TestEngine) {
     let dir = TempDir::new();
     let (entities, path) = project(&dir);
     fs::write(format!("{entities}/user.rs"), USERS).unwrap();
     fs::write(format!("{entities}/post.rs"), POSTS).unwrap();
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
     let before = everything(&dir);
 
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
 
     assert_eq!(everything(&dir), before);
     assert_eq!(generated(&path).len(), 2);
 }
+on_every_engine!(a_run_again_without_a_change_rewrites_nothing);
 
 // The model changed before the first migration was applied: the creation is
 // computed again from nothing, whole. No alteration is piled on it.
-#[test]
-fn a_change_before_applying_replaces_the_waiting_creation() {
+fn a_change_before_applying_replaces_the_waiting_creation(engine: &TestEngine) {
     let dir = TempDir::new();
     let (entities, path) = project(&dir);
     fs::write(format!("{entities}/user.rs"), USERS).unwrap();
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
 
     fs::write(format!("{entities}/user.rs"), USERS_BIO).unwrap();
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
 
     let files = generated(&path);
     assert_eq!(files.len(), 1, "{files:?}");
@@ -1340,19 +1541,19 @@ fn a_change_before_applying_replaces_the_waiting_creation() {
     assert_eq!(lib.matches("_create_users_table").count(), 2, "{lib}");
     assert!(!lib.contains("_alter_"), "{lib}");
 }
+on_every_engine!(a_change_before_applying_replaces_the_waiting_creation);
 
 // The model the waiting creation was for is gone, another one came: the
 // waiting file is removed with its line in `lib.rs`, the new one registered.
-#[test]
-fn a_waiting_migration_of_a_model_that_left_is_removed() {
+fn a_waiting_migration_of_a_model_that_left_is_removed(engine: &TestEngine) {
     let dir = TempDir::new();
     let (entities, path) = project(&dir);
     fs::write(format!("{entities}/user.rs"), USERS).unwrap();
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
 
     fs::remove_file(format!("{entities}/user.rs")).unwrap();
     fs::write(format!("{entities}/post.rs"), POSTS).unwrap();
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
 
     let files = generated(&path);
     assert_eq!(files.len(), 1, "{files:?}");
@@ -1362,46 +1563,46 @@ fn a_waiting_migration_of_a_model_that_left_is_removed() {
     assert_eq!(lib.matches("_create_posts_table").count(), 2, "{lib}");
     assert!(!crate::atomic::interrupted(Path::new(&path)));
 }
+on_every_engine!(a_waiting_migration_of_a_model_that_left_is_removed);
 
 // The change is taken back before it was applied: nothing is left to
 // migrate, and the waiting migration goes. `lib.rs` is as at the start.
-#[test]
-fn a_change_undone_removes_the_waiting_migration() {
+fn a_change_undone_removes_the_waiting_migration(engine: &TestEngine) {
     let dir = TempDir::new();
     let (entities, path) = project(&dir);
     fs::write(format!("{entities}/user.rs"), USERS).unwrap();
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
     applied(&entities, &path);
     let lib_applied = fs::read_to_string(lib_path(&path)).unwrap();
     let create = generated(&path);
 
     fs::write(format!("{entities}/user.rs"), USERS_BIO).unwrap();
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
     assert_eq!(generated(&path).len(), 2);
 
     fs::write(format!("{entities}/user.rs"), USERS).unwrap();
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
 
     // Only the applied creation is left, untouched.
     assert_eq!(generated(&path), create);
     assert_eq!(fs::read_to_string(lib_path(&path)).unwrap(), lib_applied);
 }
+on_every_engine!(a_change_undone_removes_the_waiting_migration);
 
 // Once applied, a migration is never replaced: the next change is an
 // alteration next to it, and changing again replaces that alteration only.
-#[test]
-fn an_applied_migration_is_never_replaced() {
+fn an_applied_migration_is_never_replaced(engine: &TestEngine) {
     let dir = TempDir::new();
     let (entities, path) = project(&dir);
     fs::write(format!("{entities}/user.rs"), USERS).unwrap();
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
     applied(&entities, &path);
     let create = generated(&path).remove(0);
 
     fs::write(format!("{entities}/user.rs"), USERS_BIO).unwrap();
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
     fs::write(format!("{entities}/user.rs"), USERS_NO_EMAIL).unwrap();
-    run(&entities, &path, true, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, true, engine).unwrap();
 
     let files = generated(&path);
     assert_eq!(files.len(), 2, "{files:?}");
@@ -1417,43 +1618,44 @@ fn an_applied_migration_is_never_replaced() {
         alter.1
     );
 }
+on_every_engine!(an_applied_migration_is_never_replaced);
 
 // A run that is refused writes nothing: the migration waiting since the run
 // before stays exactly as it was.
-#[test]
-fn a_refused_run_leaves_the_waiting_migration_as_it_was() {
+fn a_refused_run_leaves_the_waiting_migration_as_it_was(engine: &TestEngine) {
     let dir = TempDir::new();
     let (entities, path) = project(&dir);
     fs::write(format!("{entities}/user.rs"), USERS).unwrap();
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
     applied(&entities, &path);
     fs::write(format!("{entities}/user.rs"), USERS_BIO).unwrap();
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
     let before = everything(&dir);
 
     fs::write(format!("{entities}/user.rs"), USERS_NO_EMAIL).unwrap();
-    assert!(run(&entities, &path, false, DatabaseEngine::SQLite).is_err());
+    assert_needs_force(&run_on(&entities, &path, false, engine).unwrap_err());
 
     fs::write(format!("{entities}/user.rs"), USERS_BIO).unwrap();
     assert_eq!(everything(&dir), before);
 }
+on_every_engine!(a_refused_run_leaves_the_waiting_migration_as_it_was);
 
 // A waiting migration edited by hand is computed again and overwritten.
-#[test]
-fn a_waiting_migration_edited_by_hand_is_overwritten() {
+fn a_waiting_migration_edited_by_hand_is_overwritten(engine: &TestEngine) {
     let dir = TempDir::new();
     let (entities, path) = project(&dir);
     fs::write(format!("{entities}/user.rs"), USERS).unwrap();
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
     let (name, content) = generated(&path).remove(0);
 
     fs::write(format!("{path}/{name}"), format!("{content}// by hand\n")).unwrap();
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
 
     let files = generated(&path);
     assert_eq!(files.len(), 1, "{files:?}");
     assert_eq!(files[0].1, content);
 }
+on_every_engine!(a_waiting_migration_edited_by_hand_is_overwritten);
 
 // The plan takes the place of what waits: same tables and contents, nothing
 // is rewritten; otherwise every waiting module is dropped, except one the
@@ -1672,7 +1874,7 @@ fn two_migrations_of_a_table_from_the_same_point_are_refused() {
     assert_eq!(
         check_parallel(&path).unwrap_err().to_string(),
         tf(
-            runique_i18n::keys::makemigrations::error::PARALLEL_CHANGES,
+            runique_i18n::keys::cli::makemigrations::error::PARALLEL_CHANGES,
             &[format!("menus: {a}, {b}")]
         )
     );
@@ -1724,19 +1926,18 @@ fn migrations_that_follow_each_other_pass() {
 
 // The whole command: an alteration starts from the applied creation, running
 // again keeps that line, and the next one starts from the applied alteration.
-#[test]
-fn the_command_chains_the_migrations_of_a_table() {
+fn the_command_chains_the_migrations_of_a_table(engine: &TestEngine) {
     let dir = TempDir::new();
     let (entities, path) = project(&dir);
     fs::write(format!("{entities}/user.rs"), USERS).unwrap();
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
     let create = generated(&path).remove(0);
     assert_eq!(started_from(&create.1), Some("none"));
     applied(&entities, &path);
 
     fs::write(format!("{entities}/user.rs"), USERS_BIO).unwrap();
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
     let files = generated(&path);
     let alter = files
         .iter()
@@ -1758,15 +1959,15 @@ fn the_command_chains_the_migrations_of_a_table() {
         Some(create.0.trim_end_matches(".rs"))
     );
 }
+on_every_engine!(the_command_chains_the_migrations_of_a_table);
 
 // The whole command on a project holding two parallel alterations: it stops
 // before anything is computed, and writes nothing.
-#[test]
-fn the_command_refuses_parallel_migrations_and_writes_nothing() {
+fn the_command_refuses_parallel_migrations_and_writes_nothing(engine: &TestEngine) {
     let dir = TempDir::new();
     let (entities, path) = project(&dir);
     fs::write(format!("{entities}/user.rs"), USERS).unwrap();
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
     applied(&entities, &path);
     let create = generated(&path)
         .remove(0)
@@ -1788,7 +1989,7 @@ fn the_command_refuses_parallel_migrations_and_writes_nothing() {
     fs::write(format!("{entities}/user.rs"), USERS_BIO).unwrap();
     let before = everything(&dir);
 
-    let error = run(&entities, &path, false, DatabaseEngine::SQLite)
+    let error = run_on(&entities, &path, false, engine)
         .unwrap_err()
         .to_string();
 
@@ -1800,6 +2001,7 @@ fn the_command_refuses_parallel_migrations_and_writes_nothing() {
     );
     assert_eq!(everything(&dir), before);
 }
+on_every_engine!(the_command_refuses_parallel_migrations_and_writes_nothing);
 
 // ── A table Runique migrated and that no model produces any more ─────────────
 
@@ -1997,36 +2199,35 @@ fn a_cycle_of_dropped_tables_loses_its_closing_key_first() {
 
 // The whole command: refused without `--force`, naming the table, and
 // nothing is written, not even the harmless change of the same run.
-#[test]
-fn a_table_to_drop_is_refused_without_force() {
+fn a_table_to_drop_is_refused_without_force(engine: &TestEngine) {
     let dir = TempDir::new();
     let (entities, path) = project(&dir);
     fs::write(format!("{entities}/user.rs"), USERS).unwrap();
     fs::write(format!("{entities}/post.rs"), POSTS).unwrap();
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
     applied(&entities, &path);
 
     fs::remove_file(format!("{entities}/post.rs")).unwrap();
     fs::write(format!("{entities}/user.rs"), USERS_BIO).unwrap();
     let before = everything(&dir);
 
-    assert!(run(&entities, &path, false, DatabaseEngine::SQLite).is_err());
+    assert_needs_force(&run_on(&entities, &path, false, engine).unwrap_err());
     assert_eq!(everything(&dir), before);
 }
+on_every_engine!(a_table_to_drop_is_refused_without_force);
 
 // With `--force`: the migration is written, the snapshot stays until the
 // drop is applied, then goes. Running again in between rewrites nothing.
-#[test]
-fn a_forced_drop_keeps_the_snapshot_until_it_is_applied() {
+fn a_forced_drop_keeps_the_snapshot_until_it_is_applied(engine: &TestEngine) {
     let dir = TempDir::new();
     let (entities, path) = project(&dir);
     fs::write(format!("{entities}/user.rs"), USERS).unwrap();
     fs::write(format!("{entities}/post.rs"), POSTS).unwrap();
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
     applied(&entities, &path);
     fs::remove_file(format!("{entities}/post.rs")).unwrap();
 
-    run(&entities, &path, true, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, true, engine).unwrap();
     let files = generated(&path);
     let drop = files
         .iter()
@@ -2037,7 +2238,7 @@ fn a_forced_drop_keeps_the_snapshot_until_it_is_applied() {
 
     // Case 13: the same drop is computed again, not a file moves.
     let waiting = everything(&dir);
-    run(&entities, &path, true, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, true, engine).unwrap();
     assert_eq!(everything(&dir), waiting);
 
     applied(&entities, &path);
@@ -2047,23 +2248,23 @@ fn a_forced_drop_keeps_the_snapshot_until_it_is_applied() {
 
     // Applied and gone: nothing more to do, with or without `--force`.
     let settled = everything(&dir);
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
     assert_eq!(everything(&dir), settled);
 }
+on_every_engine!(a_forced_drop_keeps_the_snapshot_until_it_is_applied);
 
 // The table a `down` brings back has its columns in the order the model
 // declared them, not in the order the snapshot reader returns them.
-#[test]
-fn a_dropped_table_comes_back_with_its_columns_in_order() {
+fn a_dropped_table_comes_back_with_its_columns_in_order(engine: &TestEngine) {
     let dir = TempDir::new();
     let (entities, path) = project(&dir);
     fs::write(format!("{entities}/user.rs"), USERS_BIO).unwrap();
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
     applied(&entities, &path);
     let created = generated(&path).remove(0).1;
     fs::remove_file(format!("{entities}/user.rs")).unwrap();
 
-    run(&entities, &path, true, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, true, engine).unwrap();
 
     let drop = generated(&path)
         .into_iter()
@@ -2081,60 +2282,60 @@ fn a_dropped_table_comes_back_with_its_columns_in_order() {
     assert!(original.is_sorted(), "{created}");
     assert!(recreated.is_sorted(), "{down}");
 }
+on_every_engine!(a_dropped_table_comes_back_with_its_columns_in_order);
 
 // Case 44: the model comes back before the drop is applied. The gap is nil,
 // the waiting drop goes with its line in `lib.rs`.
-#[test]
-fn a_waiting_drop_goes_when_the_model_comes_back() {
+fn a_waiting_drop_goes_when_the_model_comes_back(engine: &TestEngine) {
     let dir = TempDir::new();
     let (entities, path) = project(&dir);
     fs::write(format!("{entities}/post.rs"), POSTS).unwrap();
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
     applied(&entities, &path);
     let settled = everything(&dir);
 
     fs::remove_file(format!("{entities}/post.rs")).unwrap();
-    run(&entities, &path, true, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, true, engine).unwrap();
     assert_eq!(generated(&path).len(), 2);
 
     fs::write(format!("{entities}/post.rs"), POSTS).unwrap();
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
     assert_eq!(everything(&dir), settled);
 }
+on_every_engine!(a_waiting_drop_goes_when_the_model_comes_back);
 
 // Case 10: the last model of the project is removed. Same treatment, and
 // `migration up` then records it without a single model left to read.
-#[test]
-fn the_last_table_of_a_project_is_dropped_like_any_other() {
+fn the_last_table_of_a_project_is_dropped_like_any_other(engine: &TestEngine) {
     let dir = TempDir::new();
     let (entities, path) = project(&dir);
     fs::write(format!("{entities}/post.rs"), POSTS).unwrap();
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
     applied(&entities, &path);
     fs::remove_file(format!("{entities}/post.rs")).unwrap();
 
-    assert!(run(&entities, &path, false, DatabaseEngine::SQLite).is_err());
-    run(&entities, &path, true, DatabaseEngine::SQLite).unwrap();
+    assert_needs_force(&run_on(&entities, &path, false, engine).unwrap_err());
+    run_on(&entities, &path, true, engine).unwrap();
     fs::remove_dir(&entities).unwrap();
     crate::migration::steps::apply::migrate::record_applied(&entities, &path).unwrap();
 
     assert!(!Path::new(&snapshot_file_path(&path, "posts")).exists());
 }
+on_every_engine!(the_last_table_of_a_project_is_dropped_like_any_other);
 
 // Case 27: a table that stays gave up its key to the dropped one. Its own
 // migration removes the key first, the drop comes after it in `lib.rs`.
-#[test]
-fn the_key_of_a_table_that_stays_is_removed_before_the_drop() {
+fn the_key_of_a_table_that_stays_is_removed_before_the_drop(engine: &TestEngine) {
     let dir = TempDir::new();
     let (entities, path) = project(&dir);
     fs::write(format!("{entities}/categorie.rs"), CATEGORIES).unwrap();
     fs::write(format!("{entities}/menu.rs"), MENUS_IN_CATEGORY).unwrap();
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
     applied(&entities, &path);
 
     fs::remove_file(format!("{entities}/categorie.rs")).unwrap();
     fs::write(format!("{entities}/menu.rs"), MENUS_ALONE).unwrap();
-    run(&entities, &path, true, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, true, engine).unwrap();
 
     let order = run_order(&path);
     let waiting: Vec<&str> = order
@@ -2155,28 +2356,43 @@ fn the_key_of_a_table_that_stays_is_removed_before_the_drop() {
         "{alter}"
     );
 }
+on_every_engine!(the_key_of_a_table_that_stays_is_removed_before_the_drop);
 
 // Case 26: the model that stays still points to the removed one. Making the
 // models agree is the developer's job: the command stops, `--force` or not.
-#[test]
-fn a_model_still_pointing_to_a_removed_one_stops_the_command() {
+fn a_model_still_pointing_to_a_removed_one_stops_the_command(engine: &TestEngine) {
     let dir = TempDir::new();
     let (entities, path) = project(&dir);
     fs::write(format!("{entities}/categorie.rs"), CATEGORIES).unwrap();
     fs::write(format!("{entities}/menu.rs"), MENUS_IN_CATEGORY).unwrap();
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
     applied(&entities, &path);
     fs::remove_file(format!("{entities}/categorie.rs")).unwrap();
     let before = everything(&dir);
 
     for force in [false, true] {
-        let error = run(&entities, &path, force, DatabaseEngine::SQLite)
+        let error = run_on(&entities, &path, force, engine)
             .unwrap_err()
             .to_string();
-        assert!(error.contains("categorie"), "{error}");
+        assert_eq!(
+            error,
+            tf(
+                runique_i18n::keys::cli::makemigrations::error::BELONGS_TO_UNKNOWN,
+                &[
+                    "menus",
+                    "categorie",
+                    "categorie_id",
+                    "categorie",
+                    entities.as_str(),
+                    "categorie"
+                ]
+            ),
+            "force: {force}"
+        );
         assert_eq!(everything(&dir), before);
     }
 }
+on_every_engine!(a_model_still_pointing_to_a_removed_one_stops_the_command);
 
 // ── `managed: false` ─────────────────────────────────────────────────────────
 
@@ -2310,8 +2526,7 @@ fn the_list_tables_of_a_paused_model_are_paused_with_it() {
 
 // One model, one table: a second model for the same table is refused, whether
 // the paused one is read first, read last, or both are paused.
-#[test]
-fn two_models_for_one_table_are_refused_even_when_one_is_paused() {
+fn two_models_for_one_table_are_refused_even_when_one_is_paused(engine: &TestEngine) {
     const OTHER: &str =
         r#"model! { Member, table: "users", pk: id => i32, { name: text [required] } }"#;
     const OTHER_PAUSED: &str = r#"model! { Member, table: "users", pk: id => i32, { name: text [required] }, meta: { managed: false } }"#;
@@ -2326,41 +2541,46 @@ fn two_models_for_one_table_are_refused_even_when_one_is_paused() {
         fs::write(format!("{entities}/user.rs"), user).unwrap();
         fs::write(format!("{entities}/member.rs"), member).unwrap();
 
+        let duplicate = tf(
+            runique_i18n::keys::cli::makemigrations::error::DUPLICATE_TABLE,
+            &["users"],
+        );
         let err = scan_models(&entities).err().expect("two `users`");
-        assert!(format!("{err:#}").contains("`users`"), "{err:#}");
-        assert!(run(&entities, &path, true, DatabaseEngine::SQLite).is_err());
+        assert_eq!(err.to_string(), duplicate);
+        let error = run_on(&entities, &path, true, engine).unwrap_err();
+        assert_eq!(error.to_string(), duplicate);
         assert!(generated(&path).is_empty());
     }
 }
+on_every_engine!(two_models_for_one_table_are_refused_even_when_one_is_paused);
 
 // A new model that is paused: no migration, with or without `--force`, and
 // the managed model next to it is migrated as usual.
-#[test]
-fn nothing_is_generated_for_a_paused_model() {
+fn nothing_is_generated_for_a_paused_model(engine: &TestEngine) {
     let dir = TempDir::new();
     let (entities, path) = project(&dir);
     fs::write(format!("{entities}/user.rs"), USERS_PAUSED).unwrap();
 
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
     assert!(generated(&path).is_empty());
-    run(&entities, &path, true, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, true, engine).unwrap();
     assert!(generated(&path).is_empty());
 
     fs::write(format!("{entities}/post.rs"), POSTS).unwrap();
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
     let files = generated(&path);
     assert_eq!(files.len(), 1, "{files:?}");
     assert!(files[0].0.ends_with("_create_posts_table.rs"), "{files:?}");
 }
+on_every_engine!(nothing_is_generated_for_a_paused_model);
 
 // A migrated table whose model is paused: not dropped, even with `--force`,
 // and a change to the model generates nothing. Its snapshot stays as it was.
-#[test]
-fn a_migrated_table_put_on_pause_is_neither_dropped_nor_altered() {
+fn a_migrated_table_put_on_pause_is_neither_dropped_nor_altered(engine: &TestEngine) {
     let dir = TempDir::new();
     let (entities, path) = project(&dir);
     fs::write(format!("{entities}/user.rs"), USERS).unwrap();
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
     applied(&entities, &path);
     // Everything but the models, which the test rewrites itself.
     let migration_side = || -> Vec<(String, String)> {
@@ -2373,29 +2593,29 @@ fn a_migrated_table_put_on_pause_is_neither_dropped_nor_altered() {
     assert!(before.iter().any(|(file, _)| file.contains("snapshots")));
 
     fs::write(format!("{entities}/user.rs"), USERS_PAUSED).unwrap();
-    run(&entities, &path, true, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, true, engine).unwrap();
     assert_eq!(migration_side(), before);
 
     fs::write(format!("{entities}/user.rs"), USERS_BIO_PAUSED).unwrap();
-    run(&entities, &path, true, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, true, engine).unwrap();
     assert_eq!(migration_side(), before);
 }
+on_every_engine!(a_migrated_table_put_on_pause_is_neither_dropped_nor_altered);
 
 // The pause is lifted: the difference between the snapshot and the model
 // comes out as an alteration, as for any table.
-#[test]
-fn a_table_taken_off_pause_is_migrated_from_its_snapshot() {
+fn a_table_taken_off_pause_is_migrated_from_its_snapshot(engine: &TestEngine) {
     let dir = TempDir::new();
     let (entities, path) = project(&dir);
     fs::write(format!("{entities}/user.rs"), USERS).unwrap();
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
     applied(&entities, &path);
     fs::write(format!("{entities}/user.rs"), USERS_BIO_PAUSED).unwrap();
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
     assert_eq!(generated(&path).len(), 1);
 
     fs::write(format!("{entities}/user.rs"), USERS_BIO).unwrap();
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
 
     let files = generated(&path);
     assert_eq!(files.len(), 2, "{files:?}");
@@ -2405,24 +2625,25 @@ fn a_table_taken_off_pause_is_migrated_from_its_snapshot() {
         .expect("an alteration");
     assert!(alter.1.contains("bio"), "{}", alter.1);
 }
+on_every_engine!(a_table_taken_off_pause_is_migrated_from_its_snapshot);
 
 // A migration still waiting for a table that is then paused goes at the next
 // run: nothing is generated for a paused table.
-#[test]
-fn a_waiting_migration_of_a_table_put_on_pause_is_removed() {
+fn a_waiting_migration_of_a_table_put_on_pause_is_removed(engine: &TestEngine) {
     let dir = TempDir::new();
     let (entities, path) = project(&dir);
     fs::write(format!("{entities}/user.rs"), USERS).unwrap();
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
     assert_eq!(generated(&path).len(), 1);
 
     fs::write(format!("{entities}/user.rs"), USERS_PAUSED).unwrap();
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
 
     assert!(generated(&path).is_empty());
     let lib = fs::read_to_string(lib_path(&path)).unwrap();
     assert!(!lib.contains("users_table"), "{lib}");
 }
+on_every_engine!(a_waiting_migration_of_a_table_put_on_pause_is_removed);
 
 // ── A table renamed with `renamed_from` ──────────────────────────────────────
 
@@ -2440,12 +2661,12 @@ const PRODUCT: &str = r#"model! { Product, table: "product", pk: id => i32, { la
     relations: { belongs_to: shop via shop_id [cascade] } }"#;
 
 /// A project whose `owner`, `shop` and `product` tables are applied.
-fn shop_project(dir: &TempDir) -> (String, String) {
+fn shop_project(dir: &TempDir, engine: &TestEngine) -> (String, String) {
     let (entities, path) = project(dir);
     fs::write(format!("{entities}/owner.rs"), OWNER).unwrap();
     fs::write(format!("{entities}/shop.rs"), SHOP).unwrap();
     fs::write(format!("{entities}/product.rs"), PRODUCT).unwrap();
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
     applied(&entities, &path);
     (entities, path)
 }
@@ -2465,14 +2686,13 @@ fn up_and_down(content: &str) -> (&str, &str) {
 
 // The rename is one alteration of the table under its new name, without
 // `--force`: the table is renamed, nothing is dropped, nothing is created.
-#[test]
-fn a_renamed_table_is_one_alteration_and_loses_nothing() {
+fn a_renamed_table_is_one_alteration_and_loses_nothing(engine: &TestEngine) {
     let dir = TempDir::new();
-    let (entities, path) = shop_project(&dir);
+    let (entities, path) = shop_project(&dir, engine);
     let before = generated(&path).len();
 
     fs::write(format!("{entities}/shop.rs"), BAKERY).unwrap();
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
 
     let files = generated(&path);
     // `bakery` itself, and `product`, whose key points to it.
@@ -2498,17 +2718,17 @@ fn a_renamed_table_is_one_alteration_and_loses_nothing() {
     assert!(!alter.contains("drop_table") && !alter.contains("create_table"));
     assert!(!alter.contains("drop_column") && !alter.contains("add_column"));
 }
+on_every_engine!(a_renamed_table_is_one_alteration_and_loses_nothing);
 
 // The indexes and keys named after the former table take the new name, in
 // `up`, and their former one back in `down`. Nothing asks the engine whether
 // it can change keys: SQLite renames a table with its keys.
-#[test]
-fn the_indexes_and_keys_of_a_renamed_table_take_its_name() {
+fn the_indexes_and_keys_of_a_renamed_table_take_its_name(engine: &TestEngine) {
     let dir = TempDir::new();
-    let (entities, path) = shop_project(&dir);
+    let (entities, path) = shop_project(&dir, engine);
 
     fs::write(format!("{entities}/shop.rs"), BAKERY).unwrap();
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
 
     let alter = generated_file(&path, "_alter_bakery_table.rs");
     let (up, down) = up_and_down(&alter);
@@ -2562,16 +2782,16 @@ fn the_indexes_and_keys_of_a_renamed_table_take_its_name() {
     assert!(rename_down > down.rfind("drop_index").unwrap());
     assert!(rename_down > down.rfind("rename_foreign_key").unwrap());
 }
+on_every_engine!(the_indexes_and_keys_of_a_renamed_table_take_its_name);
 
 // A table that points to the renamed one: its key is renamed too, by its own
 // migration, which runs after the rename and names the table as it is then.
-#[test]
-fn the_key_of_a_table_pointing_to_a_renamed_one_follows() {
+fn the_key_of_a_table_pointing_to_a_renamed_one_follows(engine: &TestEngine) {
     let dir = TempDir::new();
-    let (entities, path) = shop_project(&dir);
+    let (entities, path) = shop_project(&dir, engine);
 
     fs::write(format!("{entities}/shop.rs"), BAKERY).unwrap();
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
 
     let product = generated_file(&path, "_alter_product_table.rs");
     assert_eq!(renamed_table(&product), None);
@@ -2607,19 +2827,19 @@ fn the_key_of_a_table_pointing_to_a_renamed_one_follows() {
         "{order:?}"
     );
 }
+on_every_engine!(the_key_of_a_table_pointing_to_a_renamed_one_follows);
 
 // Applied: the snapshot is under the new name, none is left under the former
 // one, and the declaration left in the model does nothing any more.
-#[test]
-fn an_applied_rename_moves_the_snapshot_and_is_not_generated_again() {
+fn an_applied_rename_moves_the_snapshot_and_is_not_generated_again(engine: &TestEngine) {
     let dir = TempDir::new();
-    let (entities, path) = shop_project(&dir);
+    let (entities, path) = shop_project(&dir, engine);
     fs::write(format!("{entities}/shop.rs"), BAKERY).unwrap();
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
 
     // Run again before applying: the same rename, nothing rewritten.
     let waiting = everything(&dir);
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
     assert_eq!(everything(&dir), waiting);
     assert!(Path::new(&snapshot_file_path(&path, "shop")).exists());
 
@@ -2631,21 +2851,21 @@ fn an_applied_rename_moves_the_snapshot_and_is_not_generated_again() {
     assert!(!product.contains(r#"Alias::new("shop")"#), "{product}");
 
     let settled = everything(&dir);
-    run(&entities, &path, true, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, true, engine).unwrap();
     assert_eq!(everything(&dir), settled);
 }
+on_every_engine!(an_applied_rename_moves_the_snapshot_and_is_not_generated_again);
 
 // Without the declaration the same change is a table dropped and another
 // created: blocked without `--force`, and nothing is written.
-#[test]
-fn a_table_name_changed_without_saying_so_is_a_drop_and_a_creation() {
+fn a_table_name_changed_without_saying_so_is_a_drop_and_a_creation(engine: &TestEngine) {
     let dir = TempDir::new();
-    let (entities, path) = shop_project(&dir);
+    let (entities, path) = shop_project(&dir, engine);
     let before = everything(&dir);
 
     fs::write(format!("{entities}/shop.rs"), BAKERY_UNDECLARED).unwrap();
     // The list (`shop: DROP TABLE`) goes to the console.
-    assert!(run(&entities, &path, false, DatabaseEngine::SQLite).is_err());
+    assert_needs_force(&run_on(&entities, &path, false, engine).unwrap_err());
 
     let after: Vec<_> = everything(&dir)
         .into_iter()
@@ -2657,13 +2877,13 @@ fn a_table_name_changed_without_saying_so_is_a_drop_and_a_creation() {
         .collect();
     assert_eq!(after, before);
 }
+on_every_engine!(a_table_name_changed_without_saying_so_is_a_drop_and_a_creation);
 
 // A rename and a real change in the same run: both are in the one file, the
 // change under the table's new name.
-#[test]
-fn a_rename_and_a_change_share_the_file_of_the_table() {
+fn a_rename_and_a_change_share_the_file_of_the_table(engine: &TestEngine) {
     let dir = TempDir::new();
-    let (entities, path) = shop_project(&dir);
+    let (entities, path) = shop_project(&dir, engine);
 
     fs::write(
         format!("{entities}/shop.rs"),
@@ -2673,7 +2893,7 @@ fn a_rename_and_a_change_share_the_file_of_the_table() {
         ),
     )
     .unwrap();
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
 
     let alter = generated_file(&path, "_alter_bakery_table.rs");
     let (up, _) = up_and_down(&alter);
@@ -2685,26 +2905,26 @@ fn a_rename_and_a_change_share_the_file_of_the_table() {
             .any(|(name, _)| name.ends_with("_alter_shop_table.rs"))
     );
 }
+on_every_engine!(a_rename_and_a_change_share_the_file_of_the_table);
 
 const BOOK_GENRES: &str = r#"model! { Book, table: "books", pk: id => i32, enums: { Genre: [Roman, Policier] },
     { title: text [required], genres: checkbox [enum(Genre)] } }"#;
 
 /// A project whose `books` and `books_genres` tables are applied, then the
 /// model replaced by `model` and the command run again.
-fn renamed_list(dir: &TempDir, model: &str) -> String {
+fn renamed_list(dir: &TempDir, model: &str, engine: &TestEngine) -> String {
     let (entities, path) = project(dir);
     fs::write(format!("{entities}/book.rs"), BOOK_GENRES).unwrap();
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
     applied(&entities, &path);
     fs::write(format!("{entities}/book.rs"), model).unwrap();
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
     path
 }
 
 // The table of a list field is named after its model's table and after the
 // field: it follows the rename of either, and of both at once.
-#[test]
-fn a_list_table_follows_its_model_and_its_field() {
+fn a_list_table_follows_its_model_and_its_field(engine: &TestEngine) {
     for (model, table) in [
         (
             BOOK_GENRES.replace(
@@ -2734,7 +2954,7 @@ fn a_list_table_follows_its_model_and_its_field() {
         ),
     ] {
         let dir = TempDir::new();
-        let path = renamed_list(&dir, &model);
+        let path = renamed_list(&dir, &model, engine);
 
         let list = generated_file(&path, &format!("_alter_{table}_table.rs"));
         assert_eq!(renamed_table(&list), Some("books_genres"), "{table}");
@@ -2761,15 +2981,15 @@ fn a_list_table_follows_its_model_and_its_field() {
         );
     }
 }
+on_every_engine!(a_list_table_follows_its_model_and_its_field);
 
 // A list field renamed without saying so: its table is dropped and another
 // created, blocked without `--force`.
-#[test]
-fn a_list_field_renamed_without_saying_so_is_a_drop() {
+fn a_list_field_renamed_without_saying_so_is_a_drop(engine: &TestEngine) {
     let dir = TempDir::new();
     let (entities, path) = project(&dir);
     fs::write(format!("{entities}/book.rs"), BOOK_GENRES).unwrap();
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
     applied(&entities, &path);
 
     fs::write(
@@ -2780,11 +3000,11 @@ fn a_list_field_renamed_without_saying_so_is_a_drop() {
     let before = generated(&path);
 
     // The list (`books_genres: DROP TABLE`) goes to the console.
-    assert!(run(&entities, &path, false, DatabaseEngine::SQLite).is_err());
+    assert_needs_force(&run_on(&entities, &path, false, engine).unwrap_err());
     assert_eq!(generated(&path), before);
 
     // Forced: the former table is dropped, the new one created.
-    run(&entities, &path, true, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, true, engine).unwrap();
     let files = generated(&path);
     assert!(
         files
@@ -2799,6 +3019,7 @@ fn a_list_field_renamed_without_saying_so_is_a_drop() {
         "{files:?}"
     );
 }
+on_every_engine!(a_list_field_renamed_without_saying_so_is_a_drop);
 
 // A declared rename holds only while the former name has a snapshot and no
 // model, and the new name has no snapshot.
@@ -2869,9 +3090,13 @@ fn two_tables_renamed_from_one_are_refused() {
     .unwrap_err()
     .to_string();
 
-    for table in ["`shop`", "`bakery`", "`pastry`"] {
-        assert!(error.contains(table), "{error}");
-    }
+    assert_eq!(
+        error,
+        tf(
+            runique_i18n::keys::cli::makemigrations::error::RENAMED_TWICE,
+            &["shop", "bakery", "pastry"]
+        )
+    );
 }
 
 fn named_index(name: &str, columns: &[&str], unique: bool) -> crate::migration::types::ParsedIndex {
@@ -3141,7 +3366,13 @@ fn a_new_key_of_a_renamed_table_can_not_wait_for_its_target() {
         new_table(&schema("n", &[])),
     ])
     .unwrap_err();
-    assert!(error.contains("`a`") && error.contains("`n`"), "{error}");
+    assert_eq!(
+        error,
+        tf(
+            runique_i18n::keys::cli::makemigrations::error::RENAME_WITH_NEW_KEY,
+            &["a", "n"]
+        )
+    );
     // To a table renamed later in the run.
     assert!(
         refused(vec![
@@ -3293,10 +3524,14 @@ fn a_changed_key_is_reported_under_the_name_of_the_model() {
 }
 
 /// `users` applied with an `i32` key, then its model rewritten by `change`.
-fn users_with_another_key(dir: &TempDir, change: (&str, &str)) -> (String, String) {
+fn users_with_another_key(
+    dir: &TempDir,
+    change: (&str, &str),
+    engine: &TestEngine,
+) -> (String, String) {
     let (entities, path) = project(dir);
     fs::write(format!("{entities}/user.rs"), USERS).unwrap();
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
     applied(&entities, &path);
     let model = USERS.replace(change.0, change.1);
     assert_ne!(model, USERS);
@@ -3306,31 +3541,34 @@ fn users_with_another_key(dir: &TempDir, change: (&str, &str)) -> (String, Strin
 
 // The whole command: a key whose type changed is refused, `--force` or not,
 // and nothing is written.
-#[test]
-fn a_key_that_changed_type_is_refused_with_or_without_force() {
+fn a_key_that_changed_type_is_refused_with_or_without_force(engine: &TestEngine) {
     let dir = TempDir::new();
-    let (entities, path) = users_with_another_key(&dir, ("id => i32", "id => uuid"));
+    let (entities, path) = users_with_another_key(&dir, ("id => i32", "id => uuid"), engine);
     let before = everything(&dir);
 
     for force in [false, true] {
-        let error = run(&entities, &path, force, DatabaseEngine::SQLite)
+        let error = run_on(&entities, &path, force, engine)
             .unwrap_err()
             .to_string();
-        assert!(
-            error.contains("  users: id (Integer) -> id (Uuid)"),
-            "{error}"
+        assert_eq!(
+            error,
+            tf(
+                runique_i18n::keys::cli::makemigrations::error::PRIMARY_KEY_CHANGED,
+                &["  users: id (Integer) -> id (Uuid)"]
+            ),
+            "force: {force}"
         );
         assert_eq!(everything(&dir), before, "force: {force}");
     }
 }
+on_every_engine!(a_key_that_changed_type_is_refused_with_or_without_force);
 
-#[test]
-fn a_key_that_changed_name_is_refused() {
+fn a_key_that_changed_name_is_refused(engine: &TestEngine) {
     let dir = TempDir::new();
-    let (entities, path) = users_with_another_key(&dir, ("id => i32", "uid => i32"));
+    let (entities, path) = users_with_another_key(&dir, ("id => i32", "uid => i32"), engine);
     let before = everything(&dir);
 
-    let error = run(&entities, &path, true, DatabaseEngine::SQLite)
+    let error = run_on(&entities, &path, true, engine)
         .unwrap_err()
         .to_string();
     assert!(
@@ -3339,30 +3577,37 @@ fn a_key_that_changed_name_is_refused() {
     );
     assert_eq!(everything(&dir), before);
 }
+on_every_engine!(a_key_that_changed_name_is_refused);
 
 // The key put back as it was: the command runs again, and the other change
 // of the model is migrated.
-#[test]
-fn the_former_key_added_again_lets_the_command_run() {
+fn the_former_key_added_again_lets_the_command_run(engine: &TestEngine) {
     let dir = TempDir::new();
-    let (entities, path) = users_with_another_key(&dir, ("id => i32", "id => i64"));
-    assert!(run(&entities, &path, false, DatabaseEngine::SQLite).is_err());
+    let (entities, path) = users_with_another_key(&dir, ("id => i32", "id => i64"), engine);
+    let error = run_on(&entities, &path, false, engine).unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        tf(
+            runique_i18n::keys::cli::makemigrations::error::PRIMARY_KEY_CHANGED,
+            &["  users: id (Integer) -> id (BigInteger)"]
+        )
+    );
 
     fs::write(format!("{entities}/user.rs"), USERS_BIO).unwrap();
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
     assert_eq!(generated(&path).len(), 2);
 }
+on_every_engine!(the_former_key_added_again_lets_the_command_run);
 
 // Every table is named in one refusal, not one per run; a table whose key
 // didn't move is not.
-#[test]
-fn every_table_with_a_changed_key_is_named_at_once() {
+fn every_table_with_a_changed_key_is_named_at_once(engine: &TestEngine) {
     let dir = TempDir::new();
     let (entities, path) = project(&dir);
     fs::write(format!("{entities}/user.rs"), USERS).unwrap();
     fs::write(format!("{entities}/post.rs"), POSTS).unwrap();
     fs::write(format!("{entities}/owner.rs"), OWNER).unwrap();
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
     applied(&entities, &path);
     fs::write(
         format!("{entities}/user.rs"),
@@ -3376,7 +3621,7 @@ fn every_table_with_a_changed_key_is_named_at_once() {
     .unwrap();
     let before = everything(&dir);
 
-    let error = run(&entities, &path, true, DatabaseEngine::SQLite)
+    let error = run_on(&entities, &path, true, engine)
         .unwrap_err()
         .to_string();
 
@@ -3391,20 +3636,20 @@ fn every_table_with_a_changed_key_is_named_at_once() {
     assert!(!error.contains("owner"), "{error}");
     assert_eq!(everything(&dir), before);
 }
+on_every_engine!(every_table_with_a_changed_key_is_named_at_once);
 
 // The refusal comes before the destructive guard: a column dropped in the
 // same run is not what the dev is told about.
-#[test]
-fn a_changed_key_is_refused_before_the_destructive_changes_are_listed() {
+fn a_changed_key_is_refused_before_the_destructive_changes_are_listed(engine: &TestEngine) {
     let dir = TempDir::new();
     let (entities, path) = project(&dir);
     fs::write(format!("{entities}/user.rs"), USERS_BIO).unwrap();
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
     applied(&entities, &path);
     let model = USERS_NO_EMAIL.replace("id => i32", "id => i64");
     fs::write(format!("{entities}/user.rs"), model).unwrap();
 
-    let error = run(&entities, &path, false, DatabaseEngine::SQLite)
+    let error = run_on(&entities, &path, false, engine)
         .unwrap_err()
         .to_string();
 
@@ -3414,13 +3659,13 @@ fn a_changed_key_is_refused_before_the_destructive_changes_are_listed() {
     );
     assert!(!error.contains("DROP COLUMN"), "{error}");
 }
+on_every_engine!(a_changed_key_is_refused_before_the_destructive_changes_are_listed);
 
 // A table renamed in the same run is compared to the snapshot of its former
 // name, and named as the model calls it now.
-#[test]
-fn a_renamed_table_keeps_the_key_of_its_former_snapshot() {
+fn a_renamed_table_keeps_the_key_of_its_former_snapshot(engine: &TestEngine) {
     let dir = TempDir::new();
-    let (entities, path) = shop_project(&dir);
+    let (entities, path) = shop_project(&dir, engine);
     fs::write(
         format!("{entities}/shop.rs"),
         BAKERY.replace("id => i32", "id => i64"),
@@ -3428,7 +3673,7 @@ fn a_renamed_table_keeps_the_key_of_its_former_snapshot() {
     .unwrap();
     let before = everything(&dir);
 
-    let error = run(&entities, &path, false, DatabaseEngine::SQLite)
+    let error = run_on(&entities, &path, false, engine)
         .unwrap_err()
         .to_string();
 
@@ -3438,43 +3683,38 @@ fn a_renamed_table_keeps_the_key_of_its_former_snapshot() {
     );
     assert_eq!(everything(&dir), before);
 }
+on_every_engine!(a_renamed_table_keeps_the_key_of_its_former_snapshot);
 
 // `Pk` follows the project's feature: the day the project changes it, every
 // key written `Pk` changes type, and the command says so instead of running.
-#[test]
-fn a_project_changing_its_key_feature_is_refused() {
+fn a_project_changing_its_key_feature_is_refused(engine: &TestEngine) {
     use runique_dsl::{ast::PkType, with_project_pk};
 
     let dir = TempDir::new();
     let (entities, path) = project(&dir);
     let model = USERS.replace("id => i32", "id => Pk");
     fs::write(format!("{entities}/user.rs"), model).unwrap();
-    with_project_pk(PkType::I32, || {
-        run(&entities, &path, false, DatabaseEngine::SQLite)
-    })
-    .unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
     // The snapshot is written from the model: read with the same feature.
     with_project_pk(PkType::I32, || applied(&entities, &path));
     let settled = everything(&dir);
 
     // The same feature: nothing changed.
-    with_project_pk(PkType::I32, || {
-        run(&entities, &path, false, DatabaseEngine::SQLite)
-    })
-    .unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
     assert_eq!(everything(&dir), settled);
 
-    for (ty, line) in [
-        (PkType::I64, "  users: id (Integer) -> id (BigInteger)"),
-        (PkType::Uuid, "  users: id (Integer) -> id (Uuid)"),
+    for (feature, line) in [
+        ("big-pk", "  users: id (Integer) -> id (BigInteger)"),
+        ("pk-uuid", "  users: id (Integer) -> id (Uuid)"),
     ] {
-        let error = with_project_pk(ty, || run(&entities, &path, true, DatabaseEngine::SQLite))
+        let error = run_with(&entities, &path, true, engine, &[feature])
             .unwrap_err()
             .to_string();
         assert!(error.contains(line), "{error}");
         assert_eq!(everything(&dir), settled);
     }
 }
+on_every_engine!(a_project_changing_its_key_feature_is_refused);
 
 // ── An `extend!{}` block removed since its columns were applied ──────────────
 
@@ -3487,7 +3727,11 @@ const TEAM: &str = r#"extend! { table: "eihwaz_groupes", fields: { motto: text }
 /// snapshots are there, as `migration up` writes them, and nothing waits.
 /// Written directly: a second migration of the same table in the same second
 /// would take the name of the first.
-fn extended_project(dir: &TempDir, blocks: &[(&str, &str)]) -> (String, String) {
+fn extended_project(
+    dir: &TempDir,
+    blocks: &[(&str, &str)],
+    engine: &TestEngine,
+) -> (String, String) {
     let (entities, path) = project(dir);
     for (name, content) in blocks {
         fs::write(format!("{entities}/{name}"), content).unwrap();
@@ -3500,7 +3744,7 @@ fn extended_project(dir: &TempDir, blocks: &[(&str, &str)]) -> (String, String) 
         )
         .unwrap();
     }
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
     assert!(generated(&path).is_empty(), "nothing to migrate");
     (entities, path)
 }
@@ -3546,8 +3790,7 @@ fn the_extended_tables_are_the_snapshots_of_their_folder() {
 
 // Among the entities: the command stops by the folder's name, with or
 // without `--force`, and writes nothing, the models around it included.
-#[test]
-fn a_folder_named_like_a_model_file_stops_the_command() {
+fn a_folder_named_like_a_model_file_stops_the_command(engine: &TestEngine) {
     let dir = TempDir::new();
     let (entities, path) = project(&dir);
     fs::write(format!("{entities}/user.rs"), USERS).unwrap();
@@ -3555,10 +3798,17 @@ fn a_folder_named_like_a_model_file_stops_the_command() {
     let before = everything(&dir);
 
     for force in [false, true] {
-        let error = run(&entities, &path, force, DatabaseEngine::SQLite)
+        let error = run_on(&entities, &path, force, engine)
             .unwrap_err()
             .to_string();
-        assert!(error.contains("archive.rs"), "{error}");
+        assert_eq!(
+            error,
+            tf(
+                runique_i18n::keys::cli::makemigrations::error::FOLDER_NAMED_RS,
+                &[format!("{entities}/archive.rs")]
+            ),
+            "force: {force}"
+        );
         assert_eq!(everything(&dir), before, "force: {force}");
     }
 
@@ -3568,9 +3818,10 @@ fn a_folder_named_like_a_model_file_stops_the_command() {
         format!("{entities}/archive"),
     )
     .unwrap();
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
     assert_eq!(generated(&path).len(), 1);
 }
+on_every_engine!(a_folder_named_like_a_model_file_stops_the_command);
 
 // Among the snapshots, of the models or of the extensions: refused the same.
 #[test]
@@ -3626,10 +3877,9 @@ fn the_blocks_of_a_table_are_read_in_the_order_of_their_files() {
 
 // The block is the only one of the project and it is gone: every column it
 // added is to drop. Refused without `--force`, nothing written.
-#[test]
-fn a_removed_block_drops_its_columns_and_is_refused_without_force() {
+fn a_removed_block_drops_its_columns_and_is_refused_without_force(engine: &TestEngine) {
     let dir = TempDir::new();
-    let (entities, path) = extended_project(&dir, &[("profile.rs", PROFILE)]);
+    let (entities, path) = extended_project(&dir, &[("profile.rs", PROFILE)], engine);
     assert!(
         dropped_by_extensions(&entities, &path).is_empty(),
         "applied"
@@ -3645,21 +3895,21 @@ fn a_removed_block_drops_its_columns_and_is_refused_without_force() {
             vec!["bio".to_string(), "website".to_string()]
         )]
     );
-    assert!(run(&entities, &path, false, DatabaseEngine::SQLite).is_err());
+    assert_needs_force(&run_on(&entities, &path, false, engine).unwrap_err());
     assert_eq!(everything(&dir), before);
 }
+on_every_engine!(a_removed_block_drops_its_columns_and_is_refused_without_force);
 
 // With `--force`: one migration, the snapshot stays until it is applied,
 // then goes; after that the project has nothing left to migrate.
-#[test]
-fn a_forced_block_removal_takes_its_snapshot_away_once_applied() {
+fn a_forced_block_removal_takes_its_snapshot_away_once_applied(engine: &TestEngine) {
     let dir = TempDir::new();
-    let (entities, path) = extended_project(&dir, &[("profile.rs", PROFILE)]);
+    let (entities, path) = extended_project(&dir, &[("profile.rs", PROFILE)], engine);
     let snapshot = extend_snapshot_file_path(&path, "eihwaz_users");
     assert!(Path::new(&snapshot).exists());
     fs::remove_file(format!("{entities}/profile.rs")).unwrap();
 
-    run(&entities, &path, true, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, true, engine).unwrap();
 
     let files = generated(&path);
     assert_eq!(files.len(), 1, "{files:?}");
@@ -3671,7 +3921,7 @@ fn a_forced_block_removal_takes_its_snapshot_away_once_applied() {
 
     // Run again before applying: the same removal, not a file moves.
     let waiting = everything(&dir);
-    run(&entities, &path, true, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, true, engine).unwrap();
     assert_eq!(everything(&dir), waiting);
 
     applied(&entities, &path);
@@ -3680,17 +3930,17 @@ fn a_forced_block_removal_takes_its_snapshot_away_once_applied() {
 
     let settled = everything(&dir);
     for force in [false, true] {
-        run(&entities, &path, force, DatabaseEngine::SQLite).unwrap();
+        run_on(&entities, &path, force, engine).unwrap();
         assert_eq!(everything(&dir), settled, "force: {force}");
     }
 }
+on_every_engine!(a_forced_block_removal_takes_its_snapshot_away_once_applied);
 
 // A block kept without a field is a block removed: same columns to drop,
 // and no snapshot describing nothing once applied.
-#[test]
-fn a_block_left_without_a_field_is_treated_as_removed() {
+fn a_block_left_without_a_field_is_treated_as_removed(engine: &TestEngine) {
     let dir = TempDir::new();
-    let (entities, path) = extended_project(&dir, &[("profile.rs", PROFILE)]);
+    let (entities, path) = extended_project(&dir, &[("profile.rs", PROFILE)], engine);
     fs::write(format!("{entities}/profile.rs"), PROFILE_EMPTY).unwrap();
 
     assert_eq!(
@@ -3700,29 +3950,29 @@ fn a_block_left_without_a_field_is_treated_as_removed() {
             vec!["bio".to_string(), "website".to_string()]
         )]
     );
-    assert!(run(&entities, &path, false, DatabaseEngine::SQLite).is_err());
-    run(&entities, &path, true, DatabaseEngine::SQLite).unwrap();
+    assert_needs_force(&run_on(&entities, &path, false, engine).unwrap_err());
+    run_on(&entities, &path, true, engine).unwrap();
     applied(&entities, &path);
 
     assert!(!Path::new(&extend_snapshot_file_path(&path, "eihwaz_users")).exists());
     let settled = everything(&dir);
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
     assert_eq!(everything(&dir), settled);
 }
+on_every_engine!(a_block_left_without_a_field_is_treated_as_removed);
 
 // The other side: a block that keeps a field keeps its snapshot, rewritten
 // with what is left.
-#[test]
-fn a_block_that_keeps_a_field_keeps_its_snapshot() {
+fn a_block_that_keeps_a_field_keeps_its_snapshot(engine: &TestEngine) {
     let dir = TempDir::new();
-    let (entities, path) = extended_project(&dir, &[("profile.rs", PROFILE)]);
+    let (entities, path) = extended_project(&dir, &[("profile.rs", PROFILE)], engine);
     fs::write(format!("{entities}/profile.rs"), PROFILE_BIO).unwrap();
 
     assert_eq!(
         dropped_by_extensions(&entities, &path),
         [("eihwaz_users".to_string(), vec!["website".to_string()])]
     );
-    run(&entities, &path, true, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, true, engine).unwrap();
     applied(&entities, &path);
 
     let snapshot = fs::read_to_string(extend_snapshot_file_path(&path, "eihwaz_users")).unwrap();
@@ -3732,13 +3982,14 @@ fn a_block_that_keeps_a_field_keeps_its_snapshot() {
     );
     assert!(dropped_by_extensions(&entities, &path).is_empty());
 }
+on_every_engine!(a_block_that_keeps_a_field_keeps_its_snapshot);
 
 // Two tables extended, one block removed: only its columns go, and the
 // other table keeps its block, its columns and its snapshot.
-#[test]
-fn only_the_removed_block_loses_its_columns() {
+fn only_the_removed_block_loses_its_columns(engine: &TestEngine) {
     let dir = TempDir::new();
-    let (entities, path) = extended_project(&dir, &[("profile.rs", PROFILE), ("team.rs", TEAM)]);
+    let (entities, path) =
+        extended_project(&dir, &[("profile.rs", PROFILE), ("team.rs", TEAM)], engine);
     let team = fs::read_to_string(extend_snapshot_file_path(&path, "eihwaz_groupes")).unwrap();
     fs::remove_file(format!("{entities}/profile.rs")).unwrap();
 
@@ -3749,7 +4000,7 @@ fn only_the_removed_block_loses_its_columns() {
             vec!["bio".to_string(), "website".to_string()]
         )]
     );
-    run(&entities, &path, true, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, true, engine).unwrap();
     applied(&entities, &path);
 
     assert!(!Path::new(&extend_snapshot_file_path(&path, "eihwaz_users")).exists());
@@ -3758,17 +4009,17 @@ fn only_the_removed_block_loses_its_columns() {
         team
     );
 }
+on_every_engine!(only_the_removed_block_loses_its_columns);
 
 // The block put back before the removal is applied: the waiting migration
 // goes, file and `lib.rs` entry, and the block and its snapshot are as they
 // were. The `lib.rs` the removal created stays, without the migration.
-#[test]
-fn a_block_added_again_before_applying_cancels_its_removal() {
+fn a_block_added_again_before_applying_cancels_its_removal(engine: &TestEngine) {
     let dir = TempDir::new();
-    let (entities, path) = extended_project(&dir, &[("profile.rs", PROFILE)]);
+    let (entities, path) = extended_project(&dir, &[("profile.rs", PROFILE)], engine);
     let settled = everything(&dir);
     fs::remove_file(format!("{entities}/profile.rs")).unwrap();
-    run(&entities, &path, true, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, true, engine).unwrap();
     assert_eq!(generated(&path).len(), 1);
     assert!(
         fs::read_to_string(lib_path(&path))
@@ -3777,7 +4028,7 @@ fn a_block_added_again_before_applying_cancels_its_removal() {
     );
 
     fs::write(format!("{entities}/profile.rs"), PROFILE).unwrap();
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
 
     assert!(generated(&path).is_empty());
     assert!(
@@ -3791,6 +4042,7 @@ fn a_block_added_again_before_applying_cancels_its_removal() {
         .collect();
     assert_eq!(left, settled);
 }
+on_every_engine!(a_block_added_again_before_applying_cancels_its_removal);
 
 // ── An enum name declared by more than one model ─────────────────────────────
 
@@ -3916,8 +4168,7 @@ fn a_paused_model_is_out_of_the_enum_check() {
 
 // The whole command: refused with or without `--force`, nothing written,
 // not even the table of the model that is right.
-#[test]
-fn the_command_writes_nothing_when_an_enum_is_declared_twice() {
+fn the_command_writes_nothing_when_an_enum_is_declared_twice(engine: &TestEngine) {
     let dir = TempDir::new();
     let (entities, path) = project(&dir);
     fs::write(format!("{entities}/user.rs"), USERS).unwrap();
@@ -3926,10 +4177,17 @@ fn the_command_writes_nothing_when_an_enum_is_declared_twice() {
     let before = everything(&dir);
 
     for force in [false, true] {
-        let error = run(&entities, &path, force, DatabaseEngine::SQLite)
+        let error = run_on(&entities, &path, force, engine)
             .unwrap_err()
             .to_string();
-        assert!(error.contains("  Statut: commandes, factures"), "{error}");
+        assert_eq!(
+            error,
+            tf(
+                runique_i18n::keys::cli::makemigrations::error::ENUM_DECLARED_TWICE,
+                &["  Statut: commandes, factures"]
+            ),
+            "force: {force}"
+        );
         assert_eq!(everything(&dir), before, "force: {force}");
     }
 
@@ -3939,9 +4197,10 @@ fn the_command_writes_nothing_when_an_enum_is_declared_twice() {
         INVOICES.replace("Statut", "StatutFacture"),
     )
     .unwrap();
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
     assert_eq!(generated(&path).len(), 3);
 }
+on_every_engine!(the_command_writes_nothing_when_an_enum_is_declared_twice);
 
 // ── An enum through the whole command: its own migrations, its snapshot ──────
 
@@ -3979,23 +4238,23 @@ fn genre_recorded(path: &str) -> Option<Vec<String>> {
 }
 
 /// A project whose `books` model is migrated and applied on `engine`.
-fn books_applied(dir: &TempDir, engine: DatabaseEngine) -> (String, String) {
+fn books_applied(dir: &TempDir, engine: &TestEngine) -> (String, String) {
     let (entities, path) = project(dir);
     fs::write(format!("{entities}/book.rs"), BOOKS).unwrap();
-    run(&entities, &path, false, engine).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
     applied(&entities, &path);
     (entities, path)
 }
 
 // A new enum has its own migration, before the tables that use it: under
-// PostgreSQL it creates the type, which the files of the tables don't.
-#[test]
-fn a_new_enum_is_created_by_its_own_migration_before_its_tables() {
+// PostgreSQL it creates the type, which the files of the tables don't; under
+// MySQL and SQLite the column is text, and there is no type to create.
+fn a_new_enum_is_created_by_its_own_migration_before_its_tables(engine: &TestEngine) {
     let dir = TempDir::new();
     let (entities, path) = project(&dir);
     fs::write(format!("{entities}/book.rs"), BOOKS).unwrap();
 
-    run(&entities, &path, false, DatabaseEngine::PostgreSQL).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
 
     assert_eq!(
         migration_names(&path),
@@ -4007,12 +4266,13 @@ fn a_new_enum_is_created_by_its_own_migration_before_its_tables() {
     );
     let of_enum = migration(&path, "create_genre_enum");
     assert!(has_marker(&of_enum, WAIT_MIGRATION));
-    assert!(
-        of_enum.contains(
-            r#"runtime::create_enum_type(manager, "genre", &["Roman", "Policier"]).await?;"#
-        ),
-        "{of_enum}"
-    );
+    let created = r#"runtime::create_enum_type(manager, "genre", &["Roman", "Policier"]).await?;"#;
+    match engine.engine {
+        DatabaseEngine::PostgreSQL => assert!(of_enum.contains(created), "{of_enum}"),
+        DatabaseEngine::MySQL | DatabaseEngine::SQLite => {
+            assert!(!of_enum.contains("create_enum_type"), "{of_enum}")
+        }
+    }
     for table in ["create_books_table", "create_books_genres_table"] {
         let of_table = migration(&path, table);
         assert!(!of_table.contains("create_enum_type"), "{of_table}");
@@ -4021,12 +4281,12 @@ fn a_new_enum_is_created_by_its_own_migration_before_its_tables() {
     // Not applied yet: the enum has no snapshot.
     assert_eq!(genre_recorded(&path), None);
 }
+on_every_engine!(a_new_enum_is_created_by_its_own_migration_before_its_tables);
 
 // Applied, the enum is recorded; run again, the command has nothing to write.
-#[test]
-fn an_applied_enum_is_recorded_and_not_migrated_again() {
+fn an_applied_enum_is_recorded_and_not_migrated_again(engine: &TestEngine) {
     let dir = TempDir::new();
-    let (entities, path) = books_applied(&dir, DatabaseEngine::PostgreSQL);
+    let (entities, path) = books_applied(&dir, engine);
 
     assert_eq!(
         genre_recorded(&path),
@@ -4037,7 +4297,7 @@ fn an_applied_enum_is_recorded_and_not_migrated_again() {
         WAIT_MIGRATION
     ));
 
-    run(&entities, &path, false, DatabaseEngine::PostgreSQL).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
     assert_eq!(
         migration_names(&path).len(),
         3,
@@ -4045,21 +4305,21 @@ fn an_applied_enum_is_recorded_and_not_migrated_again() {
         migration_names(&path)
     );
 }
+on_every_engine!(an_applied_enum_is_recorded_and_not_migrated_again);
 
 // A value renamed in an enum two columns use: one migration, the enum's,
 // after the tables, with one rename that names both columns. No table has a
 // migration of its own.
-#[test]
-fn a_renamed_value_is_one_migration_of_the_enum_with_every_place() {
+fn a_renamed_value_is_one_migration_of_the_enum_with_every_place(engine: &TestEngine) {
     let dir = TempDir::new();
-    let (entities, path) = books_applied(&dir, DatabaseEngine::PostgreSQL);
+    let (entities, path) = books_applied(&dir, engine);
     fs::write(
         format!("{entities}/book.rs"),
         BOOKS.replace("[Roman, Policier]", "[Novel, Policier]"),
     )
     .unwrap();
 
-    run(&entities, &path, false, DatabaseEngine::PostgreSQL).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
 
     assert_eq!(
         migration_names(&path),
@@ -4090,7 +4350,7 @@ fn a_renamed_value_is_one_migration_of_the_enum_with_every_place() {
         genre_recorded(&path),
         Some(vec!["Novel".to_string(), "Policier".to_string()])
     );
-    run(&entities, &path, false, DatabaseEngine::PostgreSQL).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
     assert_eq!(
         migration_names(&path).len(),
         4,
@@ -4098,64 +4358,74 @@ fn a_renamed_value_is_one_migration_of_the_enum_with_every_place() {
         migration_names(&path)
     );
 }
+on_every_engine!(a_renamed_value_is_one_migration_of_the_enum_with_every_place);
 
-// Where the column is text, the enum has nothing to run when it is created or
-// given a value: its migration says so, and is still what records it. Without
-// it the snapshot would keep the former values, and the next rename would be
-// taken for an addition.
-#[test]
-fn where_the_column_is_text_the_enum_is_still_recorded() {
-    for engine in [DatabaseEngine::SQLite, DatabaseEngine::MySQL] {
-        let dir = TempDir::new();
-        let (entities, path) = books_applied(&dir, engine.clone());
+// The enum is recorded by its migration on every engine. Where the column is
+// text (MySQL, SQLite), that migration has nothing to run when the enum is
+// created or given a value, and says so: without it the snapshot would keep
+// the former values, and the next rename would be taken for an addition.
+fn where_the_column_is_text_the_enum_is_still_recorded(engine: &TestEngine) {
+    let dir = TempDir::new();
+    let (entities, path) = books_applied(&dir, engine);
 
-        let created = migration(&path, "create_genre_enum");
-        assert!(
-            created.contains("Nothing to run on this engine"),
-            "{created}"
-        );
-        assert!(!created.contains("create_enum_type"), "{created}");
-        assert_eq!(
-            genre_recorded(&path),
-            Some(vec!["Roman".to_string(), "Policier".to_string()])
-        );
-
-        fs::write(
-            format!("{entities}/book.rs"),
-            BOOKS.replace("[Roman, Policier]", "[Roman, Policier, Essai]"),
-        )
-        .unwrap();
-        run(&entities, &path, false, engine.clone()).unwrap();
-        let added = migration(&path, "alter_genre_enum");
-        assert!(added.contains("Nothing to run on this engine"), "{added}");
-        assert!(!added.contains("add_enum_value"), "{added}");
-
-        applied(&entities, &path);
-        assert_eq!(
-            genre_recorded(&path).unwrap(),
-            ["Roman", "Policier", "Essai"]
-        );
-        // Recorded: nothing left to migrate.
-        run(&entities, &path, false, engine).unwrap();
-        assert_eq!(
-            migration_names(&path).len(),
-            4,
-            "{:?}",
-            migration_names(&path)
-        );
+    let created = migration(&path, "create_genre_enum");
+    match engine.engine {
+        DatabaseEngine::PostgreSQL => {
+            assert!(created.contains("create_enum_type"), "{created}")
+        }
+        DatabaseEngine::MySQL | DatabaseEngine::SQLite => {
+            assert!(
+                created.contains("Nothing to run on this engine"),
+                "{created}"
+            );
+            assert!(!created.contains("create_enum_type"), "{created}");
+        }
     }
+    assert_eq!(
+        genre_recorded(&path),
+        Some(vec!["Roman".to_string(), "Policier".to_string()])
+    );
+
+    fs::write(
+        format!("{entities}/book.rs"),
+        BOOKS.replace("[Roman, Policier]", "[Roman, Policier, Essai]"),
+    )
+    .unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
+    let added = migration(&path, "alter_genre_enum");
+    match engine.engine {
+        DatabaseEngine::PostgreSQL => assert!(added.contains("add_enum_value"), "{added}"),
+        DatabaseEngine::MySQL | DatabaseEngine::SQLite => {
+            assert!(added.contains("Nothing to run on this engine"), "{added}");
+            assert!(!added.contains("add_enum_value"), "{added}");
+        }
+    }
+
+    applied(&entities, &path);
+    assert_eq!(
+        genre_recorded(&path).unwrap(),
+        ["Roman", "Policier", "Essai"]
+    );
+    // Recorded: nothing left to migrate.
+    run_on(&entities, &path, false, engine).unwrap();
+    assert_eq!(
+        migration_names(&path).len(),
+        4,
+        "{:?}",
+        migration_names(&path)
+    );
 }
+on_every_engine!(where_the_column_is_text_the_enum_is_still_recorded);
 
 // A project migrated before enums had snapshots: its enums are known from the
 // snapshots of its tables. They are not created again, and each gets its
 // snapshot with the values the database has, with no migration.
-#[test]
-fn a_project_without_enum_snapshots_gets_them_with_no_migration() {
+fn a_project_without_enum_snapshots_gets_them_with_no_migration(engine: &TestEngine) {
     let dir = TempDir::new();
-    let (entities, path) = books_applied(&dir, DatabaseEngine::PostgreSQL);
+    let (entities, path) = books_applied(&dir, engine);
     fs::remove_dir_all(enum_snapshot_dir(&path)).unwrap();
 
-    run(&entities, &path, false, DatabaseEngine::PostgreSQL).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
 
     assert_eq!(
         migration_names(&path).len(),
@@ -4168,13 +4438,13 @@ fn a_project_without_enum_snapshots_gets_them_with_no_migration() {
         Some(vec!["Roman".to_string(), "Policier".to_string()])
     );
 }
+on_every_engine!(a_project_without_enum_snapshots_gets_them_with_no_migration);
 
 // The same project, with a value renamed since: the snapshot written holds
 // the former value, the one the database has, and the rename is migrated.
-#[test]
-fn a_project_without_enum_snapshots_still_has_its_rename_found() {
+fn a_project_without_enum_snapshots_still_has_its_rename_found(engine: &TestEngine) {
     let dir = TempDir::new();
-    let (entities, path) = books_applied(&dir, DatabaseEngine::PostgreSQL);
+    let (entities, path) = books_applied(&dir, engine);
     fs::remove_dir_all(enum_snapshot_dir(&path)).unwrap();
     fs::write(
         format!("{entities}/book.rs"),
@@ -4182,7 +4452,7 @@ fn a_project_without_enum_snapshots_still_has_its_rename_found() {
     )
     .unwrap();
 
-    run(&entities, &path, false, DatabaseEngine::PostgreSQL).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
 
     assert_eq!(migration_names(&path).last().unwrap(), "alter_genre_enum");
     assert_eq!(
@@ -4202,13 +4472,13 @@ fn a_project_without_enum_snapshots_still_has_its_rename_found() {
         Some(vec!["Roman".to_string(), "Policier".to_string()])
     );
 }
+on_every_engine!(a_project_without_enum_snapshots_still_has_its_rename_found);
 
 // An enum that is new and one whose values change, in one run: the first
 // before the tables, the second after them.
-#[test]
-fn a_created_enum_runs_before_the_tables_and_a_changed_one_after() {
+fn a_created_enum_runs_before_the_tables_and_a_changed_one_after(engine: &TestEngine) {
     let dir = TempDir::new();
-    let (entities, path) = books_applied(&dir, DatabaseEngine::PostgreSQL);
+    let (entities, path) = books_applied(&dir, engine);
     fs::write(
         format!("{entities}/book.rs"),
         BOOKS.replace("[Roman, Policier]", "[Roman, Policier, Essai]"),
@@ -4221,28 +4491,37 @@ fn a_created_enum_runs_before_the_tables_and_a_changed_one_after() {
     )
     .unwrap();
 
-    run(&entities, &path, false, DatabaseEngine::PostgreSQL).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
 
     assert_eq!(
         migration_names(&path)[3..],
         ["create_size_enum", "create_shops_table", "alter_genre_enum"]
     );
-    assert!(
-        migration(&path, "alter_genre_enum")
-            .contains(r#"runtime::add_enum_value(manager, "genre", "Essai").await?;"#)
-    );
+    let of_enum = migration(&path, "alter_genre_enum");
+    match engine.engine {
+        DatabaseEngine::PostgreSQL => assert!(
+            of_enum.contains(r#"runtime::add_enum_value(manager, "genre", "Essai").await?;"#),
+            "{of_enum}"
+        ),
+        DatabaseEngine::MySQL | DatabaseEngine::SQLite => {
+            assert!(
+                of_enum.contains("Nothing to run on this engine"),
+                "{of_enum}"
+            )
+        }
+    }
 }
+on_every_engine!(a_created_enum_runs_before_the_tables_and_a_changed_one_after);
 
 // The enum goes with the last table that used it: once the drop is applied,
 // its snapshot is taken away, and the same enum declared again is a new one.
-#[test]
-fn an_enum_no_table_uses_any_more_loses_its_snapshot() {
+fn an_enum_no_table_uses_any_more_loses_its_snapshot(engine: &TestEngine) {
     let dir = TempDir::new();
-    let (entities, path) = books_applied(&dir, DatabaseEngine::PostgreSQL);
+    let (entities, path) = books_applied(&dir, engine);
     fs::write(format!("{entities}/user.rs"), USERS).unwrap();
     fs::remove_file(format!("{entities}/book.rs")).unwrap();
 
-    run(&entities, &path, true, DatabaseEngine::PostgreSQL).unwrap();
+    run_on(&entities, &path, true, engine).unwrap();
     // Waiting: the tables are still there, and so is the enum.
     assert!(genre_recorded(&path).is_some());
 
@@ -4250,19 +4529,19 @@ fn an_enum_no_table_uses_any_more_loses_its_snapshot() {
     assert_eq!(genre_recorded(&path), None);
     assert!(!Path::new(&enum_snapshot_file_path(&path, "genre")).exists());
 }
+on_every_engine!(an_enum_no_table_uses_any_more_loses_its_snapshot);
 
 // The other side: an enum still used by a table keeps its snapshot when
 // another table is dropped.
-#[test]
-fn an_enum_still_used_keeps_its_snapshot() {
+fn an_enum_still_used_keeps_its_snapshot(engine: &TestEngine) {
     let dir = TempDir::new();
-    let (entities, path) = books_applied(&dir, DatabaseEngine::PostgreSQL);
+    let (entities, path) = books_applied(&dir, engine);
     fs::write(format!("{entities}/user.rs"), USERS).unwrap();
-    run(&entities, &path, false, DatabaseEngine::PostgreSQL).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
     applied(&entities, &path);
     fs::remove_file(format!("{entities}/user.rs")).unwrap();
 
-    run(&entities, &path, true, DatabaseEngine::PostgreSQL).unwrap();
+    run_on(&entities, &path, true, engine).unwrap();
     applied(&entities, &path);
 
     assert_eq!(
@@ -4270,6 +4549,7 @@ fn an_enum_still_used_keeps_its_snapshot() {
         Some(vec!["Roman".to_string(), "Policier".to_string()])
     );
 }
+on_every_engine!(an_enum_still_used_keeps_its_snapshot);
 
 // ── An enum renamed, through the whole command ───────────────────────────────
 
@@ -4299,101 +4579,86 @@ fn enums_recorded(path: &str) -> Vec<String> {
 
 // The enum of two columns takes another name in the model: one migration,
 // the enum's, before any table, that renames it. Nothing is created, and no
-// table has a migration of its own.
-#[test]
-fn a_renamed_enum_is_one_migration_that_renames_it() {
+// table has a migration of its own. Where the column is text (MySQL, SQLite)
+// the rename has nothing to run, and is still what makes the snapshots follow.
+fn a_renamed_enum_is_one_migration_that_renames_it(engine: &TestEngine) {
     let dir = TempDir::new();
-    let (entities, path) = books_applied(&dir, DatabaseEngine::PostgreSQL);
+    let (entities, path) = books_applied(&dir, engine);
     fs::write(format!("{entities}/book.rs"), books_as_category()).unwrap();
 
-    run(&entities, &path, false, DatabaseEngine::PostgreSQL).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
 
     assert_eq!(migration_names(&path)[3..], ["rename_category_enum"]);
     let of_enum = migration(&path, "rename_category_enum");
     let up = of_enum.split("async fn down").next().unwrap();
-    assert!(
-        up.contains(r#"runtime::rename_enum_type(manager, "genre", "category").await?;"#),
-        "{of_enum}"
-    );
+    match engine.engine {
+        DatabaseEngine::PostgreSQL => assert!(
+            up.contains(r#"runtime::rename_enum_type(manager, "genre", "category").await?;"#),
+            "{of_enum}"
+        ),
+        DatabaseEngine::MySQL | DatabaseEngine::SQLite => {
+            assert!(
+                of_enum.contains("Nothing to run on this engine"),
+                "{of_enum}"
+            );
+            assert!(!of_enum.contains("rename_enum_type"), "{of_enum}");
+        }
+    }
     assert!(!of_enum.contains("create_enum_type"), "{of_enum}");
     // Waiting: the snapshots still tell what the database has.
     assert_eq!(enums_recorded(&path), ["genre"]);
 }
+on_every_engine!(a_renamed_enum_is_one_migration_that_renames_it);
 
 // Applied: the enum is recorded under its new name and no longer under the
 // former one, the snapshots of its tables name it as it is, and the command
 // has nothing left to write.
-#[test]
-fn an_applied_rename_is_followed_by_every_snapshot() {
-    for engine in [
-        DatabaseEngine::PostgreSQL,
-        DatabaseEngine::MySQL,
-        DatabaseEngine::SQLite,
-    ] {
-        let dir = TempDir::new();
-        let (entities, path) = books_applied(&dir, engine.clone());
-        let books_before = fs::read_to_string(snapshot_file_path(&path, "books")).unwrap();
-        fs::write(format!("{entities}/book.rs"), books_as_category()).unwrap();
-        run(&entities, &path, false, engine.clone()).unwrap();
-
-        applied(&entities, &path);
-
-        assert_eq!(enums_recorded(&path), ["category"]);
-        assert_eq!(
-            enum_in_snapshot(&path, "books", "genre").as_deref(),
-            Some("Category")
-        );
-        assert_eq!(
-            enum_in_snapshot(&path, "books_genres", "value").as_deref(),
-            Some("Category")
-        );
-        // Nothing but the name of the enum changed in the table's snapshot.
-        assert_eq!(
-            fs::read_to_string(snapshot_file_path(&path, "books")).unwrap(),
-            books_before.replace("\"Genre\"", "\"Category\"")
-        );
-
-        run(&entities, &path, false, engine).unwrap();
-        assert_eq!(
-            migration_names(&path).len(),
-            4,
-            "{:?}",
-            migration_names(&path)
-        );
-    }
-}
-
-// Where the column is text the rename has nothing to run, and is still what
-// makes the snapshots follow.
-#[test]
-fn where_the_column_is_text_a_renamed_enum_is_a_migration_that_runs_nothing() {
+fn an_applied_rename_is_followed_by_every_snapshot(engine: &TestEngine) {
     let dir = TempDir::new();
-    let (entities, path) = books_applied(&dir, DatabaseEngine::SQLite);
+    let (entities, path) = books_applied(&dir, engine);
+    let books_before = fs::read_to_string(snapshot_file_path(&path, "books")).unwrap();
     fs::write(format!("{entities}/book.rs"), books_as_category()).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
 
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    applied(&entities, &path);
 
-    let of_enum = migration(&path, "rename_category_enum");
-    assert!(
-        of_enum.contains("Nothing to run on this engine"),
-        "{of_enum}"
+    assert_eq!(enums_recorded(&path), ["category"]);
+    assert_eq!(
+        enum_in_snapshot(&path, "books", "genre").as_deref(),
+        Some("Category")
     );
-    assert!(!of_enum.contains("rename_enum_type"), "{of_enum}");
+    assert_eq!(
+        enum_in_snapshot(&path, "books_genres", "value").as_deref(),
+        Some("Category")
+    );
+    // Nothing but the name of the enum changed in the table's snapshot.
+    assert_eq!(
+        fs::read_to_string(snapshot_file_path(&path, "books")).unwrap(),
+        books_before.replace("\"Genre\"", "\"Category\"")
+    );
+
+    run_on(&entities, &path, false, engine).unwrap();
+    assert_eq!(
+        migration_names(&path).len(),
+        4,
+        "{:?}",
+        migration_names(&path)
+    );
 }
+on_every_engine!(an_applied_rename_is_followed_by_every_snapshot);
 
 // Renamed, and a value renamed too: the enum takes its name before the
 // tables, its value after them, under the new name of the enum.
-#[test]
-fn a_renamed_enum_with_a_renamed_value_is_two_migrations() {
+fn a_renamed_enum_with_a_renamed_value_is_two_migrations(engine: &TestEngine) {
     let dir = TempDir::new();
-    let (entities, path) = books_applied(&dir, DatabaseEngine::PostgreSQL);
+    let (entities, path) = books_applied(&dir, engine);
     fs::write(
         format!("{entities}/book.rs"),
         books_as_category().replace("[Roman, Policier]", "[Novel, Policier]"),
     )
     .unwrap();
 
-    run(&entities, &path, false, DatabaseEngine::PostgreSQL).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
 
     assert_eq!(
         migration_names(&path)[3..],
@@ -4421,7 +4686,7 @@ fn a_renamed_enum_with_a_renamed_value_is_two_migrations() {
         read_enum_snapshots(&path).unwrap()[0].values,
         ["Novel", "Policier"]
     );
-    run(&entities, &path, false, DatabaseEngine::PostgreSQL).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
     assert_eq!(
         migration_names(&path).len(),
         5,
@@ -4429,19 +4694,19 @@ fn a_renamed_enum_with_a_renamed_value_is_two_migrations() {
         migration_names(&path)
     );
 }
+on_every_engine!(a_renamed_enum_with_a_renamed_value_is_two_migrations);
 
 // A value renamed with nothing else: the snapshots of the tables take the
 // new value too, though no table has a migration of its own.
-#[test]
-fn the_snapshots_of_the_tables_follow_the_values_of_their_enum() {
+fn the_snapshots_of_the_tables_follow_the_values_of_their_enum(engine: &TestEngine) {
     let dir = TempDir::new();
-    let (entities, path) = books_applied(&dir, DatabaseEngine::PostgreSQL);
+    let (entities, path) = books_applied(&dir, engine);
     fs::write(
         format!("{entities}/book.rs"),
         BOOKS.replace("[Roman, Policier]", "[Novel, Policier]"),
     )
     .unwrap();
-    run(&entities, &path, false, DatabaseEngine::PostgreSQL).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
     applied(&entities, &path);
 
     for (table, column) in [("books", "genre"), ("books_genres", "value")] {
@@ -4455,19 +4720,19 @@ fn the_snapshots_of_the_tables_follow_the_values_of_their_enum() {
         assert_eq!(values, ["Novel", "Policier"], "{table}.{column}");
     }
 }
+on_every_engine!(the_snapshots_of_the_tables_follow_the_values_of_their_enum);
 
 // ── An enum beside what else changes in the same run ─────────────────────────
 
 // Two enums created by the same run: applied, each has its snapshot.
-#[test]
-fn two_enums_applied_together_are_both_recorded() {
+fn two_enums_applied_together_are_both_recorded(engine: &TestEngine) {
     let dir = TempDir::new();
     let (entities, path) = project(&dir);
     let books = r#"model! { Book, table: "books", pk: id => i32,
     enums: { Genre: [Roman, Policier], Size: [Small, Large] },
     { title: text [required], genre: choice [enum(Genre), required], size: choice [enum(Size), required] } }"#;
     fs::write(format!("{entities}/book.rs"), books).unwrap();
-    run(&entities, &path, false, DatabaseEngine::PostgreSQL).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
 
     applied(&entities, &path);
 
@@ -4475,21 +4740,21 @@ fn two_enums_applied_together_are_both_recorded() {
     recorded.sort();
     assert_eq!(recorded, ["genre", "size"]);
 }
+on_every_engine!(two_enums_applied_together_are_both_recorded);
 
 // An enum renamed while its table gets a column: the table has a migration
 // of its own, so its snapshot is written from the model, new column
 // included, and not from the former snapshot with the enum corrected.
-#[test]
-fn a_table_changed_with_its_renamed_enum_keeps_its_own_snapshot() {
+fn a_table_changed_with_its_renamed_enum_keeps_its_own_snapshot(engine: &TestEngine) {
     let dir = TempDir::new();
-    let (entities, path) = books_applied(&dir, DatabaseEngine::PostgreSQL);
+    let (entities, path) = books_applied(&dir, engine);
     let books = books_as_category().replace(
         "title: text [required],",
         "title: text [required], pages: int [nullable],",
     );
     assert_ne!(books, books_as_category());
     fs::write(format!("{entities}/book.rs"), books).unwrap();
-    run(&entities, &path, false, DatabaseEngine::PostgreSQL).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
 
     applied(&entities, &path);
 
@@ -4502,15 +4767,15 @@ fn a_table_changed_with_its_renamed_enum_keeps_its_own_snapshot() {
         Some("Category")
     );
 }
+on_every_engine!(a_table_changed_with_its_renamed_enum_keeps_its_own_snapshot);
 
 const NOVEL: (&str, &str) = ("[Roman, Policier]", "[Novel, Policier]");
 
 // A value renamed, and its column renamed too: the enum's migration runs
 // after the table's, and names the column as it is by then.
-#[test]
-fn a_value_renamed_with_its_column_names_the_column_as_it_is_by_then() {
+fn a_value_renamed_with_its_column_names_the_column_as_it_is_by_then(engine: &TestEngine) {
     let dir = TempDir::new();
-    let (entities, path) = books_applied(&dir, DatabaseEngine::SQLite);
+    let (entities, path) = books_applied(&dir, engine);
     fs::write(
         format!("{entities}/book.rs"),
         BOOKS
@@ -4522,7 +4787,7 @@ fn a_value_renamed_with_its_column_names_the_column_as_it_is_by_then() {
     )
     .unwrap();
 
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
 
     assert_eq!(
         migration_names(&path)[3..],
@@ -4535,13 +4800,13 @@ fn a_value_renamed_with_its_column_names_the_column_as_it_is_by_then() {
     );
     assert!(!of_enum.contains(r#"("books", "genre")"#), "{of_enum}");
 }
+on_every_engine!(a_value_renamed_with_its_column_names_the_column_as_it_is_by_then);
 
 // The same with its table renamed: the list table follows, and both are
 // named as they are once the tables' migrations ran.
-#[test]
-fn a_value_renamed_with_its_table_names_the_table_as_it_is_by_then() {
+fn a_value_renamed_with_its_table_names_the_table_as_it_is_by_then(engine: &TestEngine) {
     let dir = TempDir::new();
-    let (entities, path) = books_applied(&dir, DatabaseEngine::SQLite);
+    let (entities, path) = books_applied(&dir, engine);
     fs::write(
         format!("{entities}/book.rs"),
         BOOKS
@@ -4553,7 +4818,7 @@ fn a_value_renamed_with_its_table_names_the_table_as_it_is_by_then() {
     )
     .unwrap();
 
-    run(&entities, &path, false, DatabaseEngine::SQLite).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
 
     let written = migration_names(&path);
     assert_eq!(written.last().unwrap(), "alter_genre_enum");
@@ -4570,6 +4835,7 @@ fn a_value_renamed_with_its_table_names_the_table_as_it_is_by_then() {
     );
     assert!(!of_enum.contains(r#"("books"#), "{of_enum}");
 }
+on_every_engine!(a_value_renamed_with_its_table_names_the_table_as_it_is_by_then);
 
 // ── The enum of an `extend!{}` block ─────────────────────────────────────────
 
@@ -4591,13 +4857,12 @@ fn statut_in_extension(path: &str) -> Vec<String> {
 // It is an enum like one of a model: created by its own migration before the
 // extension that uses it, recorded once applied, and its values migrated
 // once, with the framework's table as its place.
-#[test]
-fn the_enum_of_an_extension_has_its_own_migrations() {
+fn the_enum_of_an_extension_has_its_own_migrations(engine: &TestEngine) {
     let dir = TempDir::new();
     let (entities, path) = project(&dir);
     fs::write(format!("{entities}/users_ext.rs"), USERS_STATUT).unwrap();
 
-    run(&entities, &path, false, DatabaseEngine::PostgreSQL).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
 
     let written = migration_names(&path);
     let position = |name: &str| {
@@ -4619,7 +4884,7 @@ fn the_enum_of_an_extension_has_its_own_migrations() {
         USERS_STATUT.replace("[Actif, Inactif]", "[Active, Inactif]"),
     )
     .unwrap();
-    run(&entities, &path, false, DatabaseEngine::PostgreSQL).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
 
     assert_eq!(migration_names(&path).last().unwrap(), "alter_statut_enum");
     let of_enum = migration(&path, "alter_statut_enum");
@@ -4635,7 +4900,7 @@ fn the_enum_of_an_extension_has_its_own_migrations() {
     let before = migration_names(&path).len();
     applied(&entities, &path);
     assert_eq!(statut_in_extension(&path), ["Active", "Inactif"]);
-    run(&entities, &path, false, DatabaseEngine::PostgreSQL).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
     assert_eq!(
         migration_names(&path).len(),
         before,
@@ -4643,25 +4908,25 @@ fn the_enum_of_an_extension_has_its_own_migrations() {
         migration_names(&path)
     );
 }
+on_every_engine!(the_enum_of_an_extension_has_its_own_migrations);
 
 // ── An enum's migration still waiting ────────────────────────────────────────
 
 // Run again before `migration up`: the waiting migration of the enum is
 // kept as it is, not written a second time; with the model changed again,
 // it is replaced by one that goes from what the database has to the model.
-#[test]
-fn a_waiting_migration_of_an_enum_is_replaced_not_added_on_top() {
+fn a_waiting_migration_of_an_enum_is_replaced_not_added_on_top(engine: &TestEngine) {
     let dir = TempDir::new();
-    let (entities, path) = books_applied(&dir, DatabaseEngine::PostgreSQL);
+    let (entities, path) = books_applied(&dir, engine);
     fs::write(
         format!("{entities}/book.rs"),
         BOOKS.replace(NOVEL.0, NOVEL.1),
     )
     .unwrap();
-    run(&entities, &path, false, DatabaseEngine::PostgreSQL).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
     let first = migration(&path, "alter_genre_enum");
 
-    run(&entities, &path, false, DatabaseEngine::PostgreSQL).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
     assert_eq!(
         migration_names(&path).len(),
         4,
@@ -4675,7 +4940,7 @@ fn a_waiting_migration_of_an_enum_is_replaced_not_added_on_top() {
         BOOKS.replace(NOVEL.0, "[Story, Policier]"),
     )
     .unwrap();
-    run(&entities, &path, false, DatabaseEngine::PostgreSQL).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
 
     assert_eq!(
         migration_names(&path).len(),
@@ -4691,7 +4956,7 @@ fn a_waiting_migration_of_an_enum_is_replaced_not_added_on_top() {
     assert!(!replaced.contains("Novel"), "{replaced}");
     // The change taken back before it was applied: nothing is left waiting.
     fs::write(format!("{entities}/book.rs"), BOOKS).unwrap();
-    run(&entities, &path, false, DatabaseEngine::PostgreSQL).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
     assert_eq!(
         migration_names(&path).len(),
         3,
@@ -4699,6 +4964,7 @@ fn a_waiting_migration_of_an_enum_is_replaced_not_added_on_top() {
         migration_names(&path)
     );
 }
+on_every_engine!(a_waiting_migration_of_an_enum_is_replaced_not_added_on_top);
 
 // Two migrations of an enum from the same point were written in parallel:
 // refused, naming the enum and both. A table, an extension and an enum of
@@ -4718,7 +4984,7 @@ fn two_migrations_of_an_enum_from_the_same_point_are_refused() {
     assert_eq!(
         check_parallel(&path).unwrap_err().to_string(),
         tf(
-            runique_i18n::keys::makemigrations::error::PARALLEL_CHANGES,
+            runique_i18n::keys::cli::makemigrations::error::PARALLEL_CHANGES,
             &[format!("genre: {a}, {b}")]
         )
     );
@@ -4745,41 +5011,40 @@ fn two_migrations_of_an_enum_from_the_same_point_are_refused() {
 
 // The columns of the enum leave a table that stays: once applied, no table
 // uses the enum any more, and its snapshot goes.
-#[test]
-fn an_enum_whose_columns_left_their_table_loses_its_snapshot() {
+fn an_enum_whose_columns_left_their_table_loses_its_snapshot(engine: &TestEngine) {
     let dir = TempDir::new();
-    let (entities, path) = books_applied(&dir, DatabaseEngine::PostgreSQL);
+    let (entities, path) = books_applied(&dir, engine);
     fs::write(
         format!("{entities}/book.rs"),
         r#"model! { Book, table: "books", pk: id => i32, { title: text [required] } }"#,
     )
     .unwrap();
 
-    run(&entities, &path, true, DatabaseEngine::PostgreSQL).unwrap();
+    run_on(&entities, &path, true, engine).unwrap();
     assert!(genre_recorded(&path).is_some());
     applied(&entities, &path);
 
     assert_eq!(genre_recorded(&path), None);
     assert!(Path::new(&snapshot_file_path(&path, "books")).exists());
 }
+on_every_engine!(an_enum_whose_columns_left_their_table_loses_its_snapshot);
 
 // A table dropped after its enum was given a value: on the way back the
 // enum is created again with the values it has now, the added one included.
-#[test]
-fn a_dropped_table_brings_its_enum_back_with_the_values_it_has() {
+fn a_dropped_table_brings_its_enum_back_with_the_values_it_has(engine: &TestEngine) {
     let dir = TempDir::new();
-    let (entities, path) = books_applied(&dir, DatabaseEngine::PostgreSQL);
+    let (entities, path) = books_applied(&dir, engine);
     fs::write(
         format!("{entities}/book.rs"),
         BOOKS.replace(NOVEL.0, "[Roman, Policier, Essai]"),
     )
     .unwrap();
-    run(&entities, &path, false, DatabaseEngine::PostgreSQL).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
     applied(&entities, &path);
     fs::write(format!("{entities}/user.rs"), USERS).unwrap();
     fs::remove_file(format!("{entities}/book.rs")).unwrap();
 
-    run(&entities, &path, true, DatabaseEngine::PostgreSQL).unwrap();
+    run_on(&entities, &path, true, engine).unwrap();
 
     let dropping = migration(&path, "drop_books_table");
     let down = dropping.split("async fn down").nth(1).unwrap();
@@ -4790,3 +5055,4 @@ fn a_dropped_table_brings_its_enum_back_with_the_values_it_has() {
         "{dropping}"
     );
 }
+on_every_engine!(a_dropped_table_brings_its_enum_back_with_the_values_it_has);

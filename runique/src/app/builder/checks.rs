@@ -32,9 +32,11 @@ impl<P> RuniqueAppBuilder<P> {
             report.add(
                 CheckError::new(
                     "Security",
-                    t(runique_i18n::keys::build::error::SECRET_KEY_WEAK),
+                    t(runique_i18n::keys::framework::build::error::SECRET_KEY_WEAK),
                 )
-                .with_suggestion(t(runique_i18n::keys::build::hint::SECRET_KEY_WEAK)),
+                .with_suggestion(t(
+                    runique_i18n::keys::framework::build::hint::SECRET_KEY_WEAK,
+                )),
             );
         }
 
@@ -50,9 +52,11 @@ impl<P> RuniqueAppBuilder<P> {
             report.add(
                 CheckError::new(
                     "PublicUrl",
-                    t(runique_i18n::keys::build::error::PUBLIC_URL_MISSING),
+                    t(runique_i18n::keys::framework::build::error::PUBLIC_URL_MISSING),
                 )
-                .with_suggestion(t(runique_i18n::keys::build::hint::PUBLIC_URL_MISSING)),
+                .with_suggestion(t(
+                    runique_i18n::keys::framework::build::hint::PUBLIC_URL_MISSING,
+                )),
             );
         }
 
@@ -64,9 +68,11 @@ impl<P> RuniqueAppBuilder<P> {
             report.add(
                 CheckError::new(
                     "Mailer",
-                    t(runique_i18n::keys::build::error::MAILER_MISSING),
+                    t(runique_i18n::keys::framework::build::error::MAILER_MISSING),
                 )
-                .with_suggestion(t(runique_i18n::keys::build::hint::MAILER_MISSING)),
+                .with_suggestion(t(
+                    runique_i18n::keys::framework::build::hint::MAILER_MISSING,
+                )),
             );
         }
 
@@ -76,18 +82,22 @@ impl<P> RuniqueAppBuilder<P> {
                 report.add(
                     CheckError::new(
                         "ACME",
-                        t(runique_i18n::keys::build::error::ACME_DOMAIN_MISSING),
+                        t(runique_i18n::keys::framework::build::error::ACME_DOMAIN_MISSING),
                     )
-                    .with_suggestion(t(runique_i18n::keys::build::hint::ACME_DOMAIN_MISSING)),
+                    .with_suggestion(t(
+                        runique_i18n::keys::framework::build::hint::ACME_DOMAIN_MISSING,
+                    )),
                 );
             }
             if sec.acme_email.is_none() {
                 report.add(
                     CheckError::new(
                         "ACME",
-                        t(runique_i18n::keys::build::error::ACME_EMAIL_MISSING),
+                        t(runique_i18n::keys::framework::build::error::ACME_EMAIL_MISSING),
                     )
-                    .with_suggestion(t(runique_i18n::keys::build::hint::ACME_EMAIL_MISSING)),
+                    .with_suggestion(t(
+                        runique_i18n::keys::framework::build::hint::ACME_EMAIL_MISSING,
+                    )),
                 );
             }
         }

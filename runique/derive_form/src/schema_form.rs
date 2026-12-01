@@ -2,7 +2,7 @@ use proc_macro::TokenStream;
 use proc_macro2::Span;
 use quote::{quote, quote_spanned};
 use runique_dsl::message::say;
-use runique_i18n::keys::derive_form::error;
+use runique_i18n::keys::crates::derive_form::error;
 use syn::{
     DeriveInput, Ident, Path, Token, bracketed,
     parse::{Parse, ParseStream},

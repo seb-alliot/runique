@@ -24,15 +24,15 @@ impl fmt::Display for ValidationError {
                 write!(
                     f,
                     "{}",
-                    t(runique_i18n::keys::forms::error::VALIDATION_OVERFLOW)
+                    t(runique_i18n::keys::framework::forms::error::VALIDATION_OVERFLOW)
                 )
             }
             ValidationError::FieldValidation(errors) => f.write_str(&crate::translation::tf(
-                runique_i18n::keys::forms::error::VALIDATION_ERRORS,
+                runique_i18n::keys::framework::forms::error::VALIDATION_ERRORS,
                 &[format!("{errors:?}")],
             )),
             ValidationError::GlobalErrors(errors) => f.write_str(&crate::translation::tf(
-                runique_i18n::keys::forms::error::GLOBAL_ERRORS,
+                runique_i18n::keys::framework::forms::error::GLOBAL_ERRORS,
                 &[errors.join(", ")],
             )),
         }
@@ -61,7 +61,7 @@ impl FormValidator {
                     field = %field.name(),
                     valid = valid,
                     error = ?field.error(),
-                    "{}", crate::translation::t(runique_i18n::keys::forms::log::VALIDATE));
+                    "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::VALIDATE));
             }
             if !valid {
                 is_all_valid = false;
@@ -75,7 +75,9 @@ impl FormValidator {
                 ok = result,
                 global_errors = global_errors.len(),
                 "{}",
-                crate::translation::t(runique_i18n::keys::forms::log::VALIDATE_FIELDS_RESULT)
+                crate::translation::t(
+                    runique_i18n::keys::framework::forms::log::VALIDATE_FIELDS_RESULT
+                )
             );
         }
 

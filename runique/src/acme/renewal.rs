@@ -11,7 +11,7 @@ pub(super) async fn cert_needs_renewal(cert_path: &Path, domain: &str) -> bool {
         tracing::info!(
             "{}",
             crate::translation::tf(
-                runique_i18n::keys::server::log::CERTIFICATE_MISSING_UNREADABLE,
+                runique_i18n::keys::framework::server::log::CERTIFICATE_MISSING_UNREADABLE,
                 &[domain]
             )
         );
@@ -21,7 +21,7 @@ pub(super) async fn cert_needs_renewal(cert_path: &Path, domain: &str) -> bool {
         tracing::info!(
             "{}",
             crate::translation::tf(
-                runique_i18n::keys::server::log::CERTIFICATE_NOT_VALID_PEM,
+                runique_i18n::keys::framework::server::log::CERTIFICATE_NOT_VALID_PEM,
                 &[domain]
             )
         );
@@ -31,7 +31,7 @@ pub(super) async fn cert_needs_renewal(cert_path: &Path, domain: &str) -> bool {
         tracing::info!(
             "{}",
             crate::translation::tf(
-                runique_i18n::keys::server::log::CERTIFICATE_NOT_VALID_X_509_CERTIFICATE,
+                runique_i18n::keys::framework::server::log::CERTIFICATE_NOT_VALID_X_509_CERTIFICATE,
                 &[domain]
             )
         );
@@ -51,7 +51,7 @@ pub(super) async fn cert_needs_renewal(cert_path: &Path, domain: &str) -> bool {
         tracing::info!(
             "{}",
             crate::translation::tf(
-                runique_i18n::keys::server::log::CERTIFICATE_DOES_NOT_COVER_DOMAIN,
+                runique_i18n::keys::framework::server::log::CERTIFICATE_DOES_NOT_COVER_DOMAIN,
                 &[domain]
             )
         );
@@ -99,7 +99,9 @@ pub(super) async fn obtain_and_store(
     tracing::info!(
         domain,
         "{}",
-        crate::translation::t(runique_i18n::keys::server::log::CERTIFICATE_OBTAINED_STORED)
+        crate::translation::t(
+            runique_i18n::keys::framework::server::log::CERTIFICATE_OBTAINED_STORED
+        )
     );
     Ok((cert, key))
 }

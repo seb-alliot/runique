@@ -1,5 +1,5 @@
 use proc_macro::TokenStream;
-use runique_i18n::keys::derive_form::error;
+use runique_i18n::keys::crates::derive_form::error;
 
 // Same guards as `runique` (forwarded features) — see runique/src/lib.rs
 // for the cfg(doc) / `all-databases` exemptions.

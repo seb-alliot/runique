@@ -4,7 +4,8 @@
     python3 scripts/i18n_keys.py
 
 Lit `runique/runique_i18n/src/locales/en/` et réécrit
-`runique/runique_i18n/src/keys/` : un fichier par sujet, un module par section,
+`runique/runique_i18n/src/keys/` : un dossier par dossier de `locales/en/`
+(`framework/`, `admin/`, `cli/`, `crates/`), un fichier par sujet, un module par section,
 une constante par clé, et la liste `ALL`. À lancer après avoir ajouté, retiré
 ou renommé une clé dans les fichiers de traduction, puis `cargo fmt --all`.
 
@@ -54,11 +55,17 @@ def emit(node, indent):
 
 def main():
     keys = []
+    folders = set()
     for path in sorted(ENGLISH.rglob("*.json")):
         relative = path.relative_to(ENGLISH)
         if relative.as_posix() in NOT_A_SUBJECT:
             continue
-        dotted = ".".join(relative.with_suffix("").parts)
+        parts = relative.with_suffix("").parts
+        if len(parts) > 2:
+            sys.exit(f"{relative} : un seul niveau de dossier")
+        if len(parts) == 2:
+            folders.add(parts[0])
+        dotted = ".".join(parts)
         keys += flatten(json.loads(path.read_text(encoding="utf-8")), dotted)
     keys.sort()
 
@@ -77,21 +84,45 @@ def main():
         node[name] = key
 
     KEYS.mkdir(exist_ok=True)
-    wanted = {f"{subject}.rs" for subject in modules} | {"mod.rs"}
-    for stale in KEYS.glob("*.rs"):
-        if stale.name not in wanted:
+    wanted = {"mod.rs"}
+    for subject, node in modules.items():
+        if subject not in folders:
+            wanted.add(f"{subject}.rs")
+            continue
+        if any(isinstance(value, str) for value in node.values()):
+            sys.exit(f"{subject} : un fichier et un dossier du même nom")
+        wanted |= {f"{subject}/mod.rs"} | {f"{subject}/{name}.rs" for name in node}
+    for stale in sorted(KEYS.rglob("*")):
+        relative = stale.relative_to(KEYS).as_posix()
+        if stale.is_dir():
+            if relative not in folders:
+                sys.exit(f"{stale} n'a plus de sujet : retirez-le (gio trash), puis relancez")
+        elif relative not in wanted:
             sys.exit(f"{stale} n'a plus de sujet : retirez-le (gio trash), puis relancez")
     for subject, node in modules.items():
-        (KEYS / f"{subject}.rs").write_text(f"//! Keys of `{subject}`.\n" + emit(node, ""), encoding="utf-8")
+        if subject not in folders:
+            (KEYS / f"{subject}.rs").write_text(f"//! Keys of `{subject}`.\n" + emit(node, ""), encoding="utf-8")
+            continue
+        (KEYS / subject).mkdir(exist_ok=True)
+        for name, inner in node.items():
+            (KEYS / subject / f"{name}.rs").write_text(
+                f"//! Keys of `{subject}.{name}`.\n" + emit(inner, ""), encoding="utf-8"
+            )
+        (KEYS / subject / "mod.rs").write_text(
+            f"//! Keys of `{subject}`: one file per file of `locales/<language>/{subject}/`.\n"
+            + "".join(f"pub mod {name};\n" for name in sorted(node)),
+            encoding="utf-8",
+        )
 
     header = (
         "//! The key of every message of the framework, as a constant: a key misspelt\n"
         "//! in the code no longer compiles, and renaming one is done here.\n"
         "//!\n"
-        "//! One module per subject, the file of the same name in each language\n"
-        "//! folder (`locales/<language>/<subject>.json`), then one per section of that\n"
-        "//! file. Written from the English files by `scripts/i18n_keys.py`; the\n"
-        "//! `key_parity` test holds both lists to each other.\n"
+        "//! One folder per folder of a language (`framework/`, `admin/`, `cli/`,\n"
+        "//! `crates/`), one file per subject, the file of the same name in each language\n"
+        "//! (`locales/<language>/<folder>/<subject>.json`), then one module per section\n"
+        "//! of that file. Written from the English files by `scripts/i18n_keys.py`;\n"
+        "//! the `key_parity` test holds both lists to each other.\n"
     )
     mods = "".join(f"pub mod {subject};\n" for subject in sorted(modules))
     every = "".join(

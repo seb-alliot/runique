@@ -106,7 +106,7 @@ pub fn check_engine_support(model: &crate::model::ast::ModelInput) -> syn::Resul
     use crate::model::ast::FormFieldType;
     use runique_dsl::message::say;
     use runique_dsl::types::Engine;
-    use runique_i18n::keys::derive_form::error;
+    use runique_i18n::keys::crates::derive_form::error;
 
     if cfg!(feature = "all-databases") {
         return Ok(());

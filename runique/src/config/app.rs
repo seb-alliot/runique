@@ -53,7 +53,7 @@ impl RuniqueConfig {
             eprintln!(
                 "{}",
                 crate::translation::tf(
-                    runique_i18n::keys::app::log::RUNIQUE_WARNING_RUNIQUE_ENV_NEITHER_DEV,
+                    runique_i18n::keys::framework::app::log::RUNIQUE_WARNING_RUNIQUE_ENV_NEITHER_DEV,
                     &[format!("{:?}", value)]
                 )
             );

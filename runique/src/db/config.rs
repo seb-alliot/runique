@@ -94,6 +94,36 @@ fn present(get: &impl Fn(&str) -> Option<String>, key: &str) -> Option<String> {
     get(key).filter(|value| !value.trim().is_empty())
 }
 
+/// The address of a SQLite base, written so that SeaORM and sqlx both read
+/// it. SeaORM parses any address as a URL before anything else and panics on
+/// one it can't read (a space, a Windows path, `sqlite://:memory:`), so the
+/// file name is written encoded: sqlx decodes it back to the same file.
+fn sqlite_address(url: &str) -> String {
+    let rest = url
+        .strip_prefix("sqlite://")
+        .or_else(|| url.strip_prefix("sqlite:"))
+        .unwrap_or_default();
+    let (file, query) = rest.split_once('?').unwrap_or((rest, ""));
+    // Decoded first: a name already encoded is not encoded twice.
+    let name = urlencoding::decode(file).unwrap_or(file.into());
+    let address = sqlite_file_address(&name);
+    if query.is_empty() {
+        address
+    } else {
+        format!("{address}?{query}")
+    }
+}
+
+/// `sqlite://` and the file `name`, encoded. In memory, the one form SeaORM
+/// reads.
+fn sqlite_file_address(name: &str) -> String {
+    if name == ":memory:" {
+        return "sqlite::memory:".to_string();
+    }
+    let parts: Vec<_> = name.split('/').map(urlencoding::encode).collect();
+    format!("sqlite://{}", parts.join("/"))
+}
+
 /// Reads `DATABASE_URL`. An address is incomplete in four cases only: a start
 /// that names no engine, one that can't be read, a server without a database
 /// name, SQLite without a file. Anything else is tried as it is, and the
@@ -103,7 +133,9 @@ fn url_state(get: &impl Fn(&str) -> Option<String>) -> UrlState {
         return UrlState::Absent;
     };
     let Ok(engine) = DatabaseEngine::detect_from_url(&url) else {
-        return UrlState::Incomplete(runique_i18n::keys::database::error::REASON_UNKNOWN_START);
+        return UrlState::Incomplete(
+            runique_i18n::keys::framework::database::error::REASON_UNKNOWN_START,
+        );
     };
     if engine == DatabaseEngine::SQLite {
         let rest = url
@@ -119,7 +151,9 @@ fn url_state(get: &impl Fn(&str) -> Option<String>) -> UrlState {
         return UrlState::Complete(url);
     }
     let Ok(parsed) = url::Url::parse(&url) else {
-        return UrlState::Incomplete(runique_i18n::keys::database::error::REASON_UNREADABLE);
+        return UrlState::Incomplete(
+            runique_i18n::keys::framework::database::error::REASON_UNREADABLE,
+        );
     };
     let named_in_path = !parsed.path().trim_matches('/').is_empty();
     // PostgreSQL also takes the database as a parameter.
@@ -128,7 +162,9 @@ fn url_state(get: &impl Fn(&str) -> Option<String>) -> UrlState {
             .query_pairs()
             .any(|(key, value)| key == "dbname" && !value.is_empty());
     if !named_in_path && !named_in_query {
-        return UrlState::Incomplete(runique_i18n::keys::database::error::REASON_NO_DATABASE);
+        return UrlState::Incomplete(
+            runique_i18n::keys::framework::database::error::REASON_NO_DATABASE,
+        );
     }
     UrlState::Complete(url)
 }
@@ -146,37 +182,38 @@ fn keys_state(get: &impl Fn(&str) -> Option<String>) -> KeysState {
         // Without the engine no address can be built, and SQLite must not be
         // taken in its place.
         return KeysState::Unusable(tf(
-            runique_i18n::keys::database::error::KEYS_WITHOUT_ENGINE,
+            runique_i18n::keys::framework::database::error::KEYS_WITHOUT_ENGINE,
             &[set.join(", ")],
         ));
     };
     let Some(engine) = DatabaseEngine::from_keyword(&keyword) else {
         return KeysState::Unusable(tf(
-            runique_i18n::keys::database::error::UNSUPPORTED_ENGINE,
+            runique_i18n::keys::framework::database::error::UNSUPPORTED_ENGINE,
             &[keyword.trim().to_ascii_lowercase()],
         ));
     };
     let Some(default_port) = engine.default_port() else {
         // SQLite: a file.
         let name = present(get, "DB_NAME").unwrap_or_else(|| DEFAULT_SQLITE_FILE.to_string());
-        return KeysState::Filled(format!("{}://{}?mode=rwc", engine.scheme(), name));
+        // A literal name: a `?` in it is part of the file, not a parameter.
+        return KeysState::Filled(format!("{}?mode=rwc", sqlite_file_address(&name)));
     };
     // A server: an account, a host and a port.
     let Some(user) = present(get, "DB_USER") else {
         return KeysState::Unusable(tf(
-            runique_i18n::keys::database::error::DB_USER_MISSING,
+            runique_i18n::keys::framework::database::error::DB_USER_MISSING,
             &[engine.name().to_string(), default_port.to_string()],
         ));
     };
     let Some(password) = present(get, "DB_PASSWORD") else {
         return KeysState::Unusable(tf(
-            runique_i18n::keys::database::error::DB_PASSWORD_MISSING,
+            runique_i18n::keys::framework::database::error::DB_PASSWORD_MISSING,
             &[engine.name()],
         ));
     };
     let Some(name) = present(get, "DB_NAME") else {
         return KeysState::Unusable(tf(
-            runique_i18n::keys::database::error::DB_NAME_MISSING,
+            runique_i18n::keys::framework::database::error::DB_NAME_MISSING,
             &[engine.name()],
         ));
     };
@@ -228,6 +265,11 @@ impl DatabaseConfig {
     pub fn from_url(url: impl Into<String>) -> Result<DatabaseConfigBuilder, String> {
         let url = url.into();
         let engine = DatabaseEngine::detect_from_url(&url)?;
+        let url = if engine == DatabaseEngine::SQLite {
+            sqlite_address(&url)
+        } else {
+            url
+        };
 
         Ok(DatabaseConfigBuilder {
             config: DatabaseConfig {
@@ -325,20 +367,21 @@ impl DatabaseConfig {
                 keys,
                 None,
                 Some(Notice::UrlIncomplete(
-                    runique_i18n::keys::database::error::REASON_SQLITE_NO_FILE,
+                    runique_i18n::keys::framework::database::error::REASON_SQLITE_NO_FILE,
                 )),
             ),
             (UrlState::Incomplete(reason), KeysState::Unusable(why)) => {
                 return Err(tf(
-                    runique_i18n::keys::database::error::URL_INCOMPLETE_KEYS_UNUSABLE,
+                    runique_i18n::keys::framework::database::error::URL_INCOMPLETE_KEYS_UNUSABLE,
                     &[t(reason).into_owned(), why],
                 ));
             }
             (UrlState::SqliteWithoutFile, KeysState::Unusable(why)) => {
                 return Err(tf(
-                    runique_i18n::keys::database::error::URL_INCOMPLETE_KEYS_UNUSABLE,
+                    runique_i18n::keys::framework::database::error::URL_INCOMPLETE_KEYS_UNUSABLE,
                     &[
-                        t(runique_i18n::keys::database::error::REASON_SQLITE_NO_FILE).into_owned(),
+                        t(runique_i18n::keys::framework::database::error::REASON_SQLITE_NO_FILE)
+                            .into_owned(),
                         why,
                     ],
                 ));
@@ -346,7 +389,7 @@ impl DatabaseConfig {
             // No SQLite by default after an address that aimed at a server.
             (UrlState::Incomplete(reason), KeysState::Empty) => {
                 return Err(tf(
-                    runique_i18n::keys::database::error::URL_INCOMPLETE_NO_KEYS,
+                    runique_i18n::keys::framework::database::error::URL_INCOMPLETE_NO_KEYS,
                     &[t(reason)],
                 ));
             }
@@ -466,7 +509,7 @@ impl DatabaseConfig {
                 eprintln!(
                     "{}",
                     tf(
-                        runique_i18n::keys::database::error::URL_INCOMPLETE_USING_KEYS,
+                        runique_i18n::keys::framework::database::error::URL_INCOMPLETE_USING_KEYS,
                         &[t(reason)]
                     )
                 );
@@ -475,7 +518,7 @@ impl DatabaseConfig {
                 eprintln!(
                     "{}",
                     tf(
-                        runique_i18n::keys::database::error::URL_SQLITE_DEFAULT_FILE,
+                        runique_i18n::keys::framework::database::error::URL_SQLITE_DEFAULT_FILE,
                         &[DEFAULT_SQLITE_FILE]
                     )
                 );
@@ -488,7 +531,7 @@ impl DatabaseConfig {
                     eprintln!(
                         "{}",
                         tf(
-                            runique_i18n::keys::database::info::URL_INCOMPLETE_REMINDER,
+                            runique_i18n::keys::framework::database::info::URL_INCOMPLETE_REMINDER,
                             &[t(reason)]
                         )
                     );
@@ -500,14 +543,14 @@ impl DatabaseConfig {
         match &self.fallback {
             None => Err(first),
             Some(Err(why)) => Err(DbErr::Custom(tf(
-                runique_i18n::keys::database::error::URL_FAILED_KEYS_UNUSABLE,
+                runique_i18n::keys::framework::database::error::URL_FAILED_KEYS_UNUSABLE,
                 &[first.to_string(), why.clone()],
             ))),
             Some(Ok(keys)) => {
                 eprintln!(
                     "{}",
                     tf(
-                        runique_i18n::keys::database::error::URL_FAILED_TRYING_KEYS,
+                        runique_i18n::keys::framework::database::error::URL_FAILED_TRYING_KEYS,
                         &[&first]
                     )
                 );
@@ -523,7 +566,7 @@ impl DatabaseConfig {
                 level,
                 "  {}",
                 crate::translation::tf(
-                    runique_i18n::keys::database::log::CONNECTING_DATABASE,
+                    runique_i18n::keys::framework::database::log::CONNECTING_DATABASE,
                     &[self.engine.name()]
                 )
             );
@@ -557,7 +600,7 @@ impl DatabaseConfig {
                         level,
                         "{}",
                         crate::translation::tf(
-                            runique_i18n::keys::database::log::DATABASE_CONNECTED_SUCCESSFULLY,
+                            runique_i18n::keys::framework::database::log::DATABASE_CONNECTED_SUCCESSFULLY,
                             &[self.engine.name()]
                         )
                     );
@@ -568,20 +611,20 @@ impl DatabaseConfig {
                 tracing::error!(
                     "└──> {}",
                     crate::translation::t(
-                        runique_i18n::keys::database::log::DATABASE_CONNECTION_FAILED
+                        runique_i18n::keys::framework::database::log::DATABASE_CONNECTION_FAILED
                     )
                 );
                 tracing::error!(
                     "   └──> {}",
                     crate::translation::tf(
-                        runique_i18n::keys::database::log::ENGINE,
+                        runique_i18n::keys::framework::database::log::ENGINE,
                         &[self.engine.name()]
                     )
                 );
                 tracing::error!(
                     "       └──> {}",
                     crate::translation::tf(
-                        runique_i18n::keys::database::log::URL,
+                        runique_i18n::keys::framework::database::log::URL,
                         &[mask_password(&self.url)]
                     )
                 );
@@ -954,8 +997,57 @@ mod tests {
         vars
     }
 
+    // SeaORM parses an address as a URL before anything else, and panics on
+    // one it can't read: a SQLite address is rewritten so that it can, and
+    // still names the same file once sqlx has decoded it.
+    #[test]
+    fn a_sqlite_address_is_rewritten_into_one_that_can_be_read() {
+        for (given, written) in [
+            ("sqlite::memory:", "sqlite::memory:"),
+            ("sqlite://:memory:", "sqlite::memory:"),
+            ("sqlite://?mode=memory", "sqlite://?mode=memory"),
+            ("sqlite:app.db", "sqlite://app.db"),
+            ("sqlite://app.db?mode=rwc", "sqlite://app.db?mode=rwc"),
+            ("sqlite://data/app.db", "sqlite://data/app.db"),
+            ("sqlite:///abs/app.db", "sqlite:///abs/app.db"),
+            (
+                "sqlite://my db.sqlite?mode=rwc",
+                "sqlite://my%20db.sqlite?mode=rwc",
+            ),
+            ("sqlite://my%20db.sqlite", "sqlite://my%20db.sqlite"),
+            ("sqlite://C:\\data\\app.db", "sqlite://C%3A%5Cdata%5Capp.db"),
+            ("sqlite://app[1].db", "sqlite://app%5B1%5D.db"),
+            ("sqlite://é.db", "sqlite://%C3%A9.db"),
+            ("sqlite://100%25.db", "sqlite://100%25.db"),
+        ] {
+            let url = DatabaseConfig::from_url(given).unwrap().build().url;
+            assert_eq!(url, written, "{given}");
+            assert!(url::Url::parse(&url).is_ok(), "{given}: {url}");
+            // Written again, it stays as it is.
+            let again = DatabaseConfig::from_url(url.clone()).unwrap().build().url;
+            assert_eq!(again, url, "{given}");
+        }
+    }
+
+    // `DB_NAME` is a file name, not a piece of address: what would be read as
+    // a parameter stays in the name.
+    #[test]
+    fn the_name_of_a_sqlite_file_is_never_read_as_a_parameter() {
+        for (name, written) in [
+            ("app.db", "sqlite://app.db?mode=rwc"),
+            ("my db.sqlite", "sqlite://my%20db.sqlite?mode=rwc"),
+            ("app.db?mode=ro", "sqlite://app.db%3Fmode%3Dro?mode=rwc"),
+            ("100%25.db", "sqlite://100%2525.db?mode=rwc"),
+            (":memory:", "sqlite::memory:?mode=rwc"),
+        ] {
+            let config = rule(&[("DB_ENGINE", "sqlite"), ("DB_NAME", name)]).unwrap();
+            assert_eq!(config.url, written, "{name}");
+            assert!(url::Url::parse(&config.url).is_ok(), "{name}");
+        }
+    }
+
     /// The addresses that are complete: tried as they are.
-    const COMPLETE: [&str; 11] = [
+    const COMPLETE: [&str; 10] = [
         "postgres://app:secret@db.local:5432/shop",
         "postgres://app:secret@db.local/shop",
         "postgres://app@db.local/shop",
@@ -964,54 +1056,58 @@ mod tests {
         "mysql://app:secret@db.local/shop",
         "sqlite://data.db",
         "sqlite://data.db?mode=rwc",
-        "sqlite:data.db",
         "sqlite::memory:",
         "sqlite://?mode=memory",
     ];
 
     /// The addresses that are incomplete, and why.
-    const INCOMPLETE: [(&str, &str); 10] = [
+    const INCOMPLETE: [(&str, &str); 11] = [
         (
             "mariadb://app:secret@db.local/shop",
-            runique_i18n::keys::database::error::REASON_UNKNOWN_START,
+            runique_i18n::keys::framework::database::error::REASON_UNKNOWN_START,
         ),
         (
             "app:secret@db.local/shop",
-            runique_i18n::keys::database::error::REASON_UNKNOWN_START,
+            runique_i18n::keys::framework::database::error::REASON_UNKNOWN_START,
         ),
         (
             "\"postgres://app:secret@db.local/shop\"",
-            runique_i18n::keys::database::error::REASON_UNKNOWN_START,
+            runique_i18n::keys::framework::database::error::REASON_UNKNOWN_START,
         ),
         (
             "postgres://app:secret@db.local:543a/shop",
-            runique_i18n::keys::database::error::REASON_UNREADABLE,
+            runique_i18n::keys::framework::database::error::REASON_UNREADABLE,
         ),
         // A raw `/` in the password: the host becomes `app`, the port `pa`.
         (
             "postgres://app:pa/ss@db.local/shop",
-            runique_i18n::keys::database::error::REASON_UNREADABLE,
+            runique_i18n::keys::framework::database::error::REASON_UNREADABLE,
         ),
         (
             "postgres://app:secret@db.local",
-            runique_i18n::keys::database::error::REASON_NO_DATABASE,
+            runique_i18n::keys::framework::database::error::REASON_NO_DATABASE,
         ),
         (
             "postgres://app:secret@db.local/",
-            runique_i18n::keys::database::error::REASON_NO_DATABASE,
+            runique_i18n::keys::framework::database::error::REASON_NO_DATABASE,
         ),
         (
             "postgres://db.local?dbname=",
-            runique_i18n::keys::database::error::REASON_NO_DATABASE,
+            runique_i18n::keys::framework::database::error::REASON_NO_DATABASE,
+        ),
+        // A parameter other than `dbname` names no database.
+        (
+            "postgres://db.local?user=app",
+            runique_i18n::keys::framework::database::error::REASON_NO_DATABASE,
         ),
         // `dbname` is a PostgreSQL parameter only.
         (
             "mysql://db.local?dbname=shop",
-            runique_i18n::keys::database::error::REASON_NO_DATABASE,
+            runique_i18n::keys::framework::database::error::REASON_NO_DATABASE,
         ),
         (
             "sqlite://",
-            runique_i18n::keys::database::error::REASON_SQLITE_NO_FILE,
+            runique_i18n::keys::framework::database::error::REASON_SQLITE_NO_FILE,
         ),
     ];
 
@@ -1070,13 +1166,13 @@ mod tests {
     #[test]
     fn an_incomplete_address_alone_is_refused_unless_it_asked_for_sqlite() {
         for (url, reason) in INCOMPLETE {
-            if reason == runique_i18n::keys::database::error::REASON_SQLITE_NO_FILE {
+            if reason == runique_i18n::keys::framework::database::error::REASON_SQLITE_NO_FILE {
                 continue;
             }
             assert_eq!(
                 rule(&with_url(url, &[])).unwrap_err(),
                 tf(
-                    runique_i18n::keys::database::error::URL_INCOMPLETE_NO_KEYS,
+                    runique_i18n::keys::framework::database::error::URL_INCOMPLETE_NO_KEYS,
                     &[t(reason)]
                 ),
                 "{url}"
@@ -1124,7 +1220,7 @@ mod tests {
             assert_eq!(
                 rule(&[(key, "x")]).unwrap_err(),
                 tf(
-                    runique_i18n::keys::database::error::KEYS_WITHOUT_ENGINE,
+                    runique_i18n::keys::framework::database::error::KEYS_WITHOUT_ENGINE,
                     &[key]
                 ),
                 "{key}"
@@ -1133,7 +1229,7 @@ mod tests {
         assert_eq!(
             rule(&[("DB_USER", "bob"), ("DB_NAME", "app")]).unwrap_err(),
             tf(
-                runique_i18n::keys::database::error::KEYS_WITHOUT_ENGINE,
+                runique_i18n::keys::framework::database::error::KEYS_WITHOUT_ENGINE,
                 &["DB_USER, DB_NAME"]
             )
         );

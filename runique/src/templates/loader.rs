@@ -143,7 +143,7 @@ impl TemplateLoader {
         let user_count = all_templates.len() - internal_loaded;
         if let Err(e) = tera.add_raw_templates(all_templates) {
             // Tera's error message already contains the template name and line number
-            tracing::error!(error = %e, "{}", crate::translation::t(runique_i18n::keys::build::log::TEMPLATES_FAILED_LOAD));
+            tracing::error!(error = %e, "{}", crate::translation::t(runique_i18n::keys::framework::build::log::TEMPLATES_FAILED_LOAD));
             return Err(Box::new(e));
         }
 
@@ -159,7 +159,7 @@ impl TemplateLoader {
                 user = user_count,
                 total = internal_count + user_count,
                 "{}",
-                crate::translation::t(runique_i18n::keys::build::log::TEMPLATES_LOADED)
+                crate::translation::t(runique_i18n::keys::framework::build::log::TEMPLATES_LOADED)
             );
         }
 

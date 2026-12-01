@@ -99,17 +99,17 @@ where
 
         let engine = ex.get::<AEngine>().cloned().ok_or_else(|| {
             err(&crate::translation::t(
-                runique_i18n::keys::http::error::ENGINE_MISSING,
+                runique_i18n::keys::framework::http::error::ENGINE_MISSING,
             ))
         })?;
         let csrf_token = ex.get::<CsrfToken>().cloned().ok_or_else(|| {
             err(&crate::translation::t(
-                runique_i18n::keys::http::error::CSRF_MISSING,
+                runique_i18n::keys::framework::http::error::CSRF_MISSING,
             ))
         })?;
         let session = ex.get::<Session>().cloned().ok_or_else(|| {
             err(&crate::translation::t(
-                runique_i18n::keys::http::error::SESSION_MISSING,
+                runique_i18n::keys::framework::http::error::SESSION_MISSING,
             ))
         })?;
         let nonce = ex.get::<CspNonce>().map(|n| n.as_str()).unwrap_or_default();
@@ -208,7 +208,7 @@ fn with_csrf_script(html: String, tera: &tera::Tera, context: &Context) -> Strin
             html
         }
         Err(e) => {
-            error!(error = %e, "{}", crate::translation::t(runique_i18n::keys::http::log::CSRF_JS_TAG_NOT_RENDERED));
+            error!(error = %e, "{}", crate::translation::t(runique_i18n::keys::framework::http::log::CSRF_JS_TAG_NOT_RENDERED));
             html
         }
     }
@@ -275,7 +275,7 @@ impl Request {
                             template = template,
                             error_kind = ?e.kind(),
                             error_message = %e,
-                            "{}", crate::translation::t(runique_i18n::keys::http::log::TERA_RENDERING_FAILED_DEVELOPMENT));
+                            "{}", crate::translation::t(runique_i18n::keys::framework::http::log::TERA_RENDERING_FAILED_DEVELOPMENT));
 
                         // Log the full error chain (source)
                         // Uses the source() method from the std::error::Error trait
@@ -283,7 +283,7 @@ impl Request {
                         if let Some(source) = e.source() {
                             error!(
                                 source_error = %source,
-                                "{}", crate::translation::t(runique_i18n::keys::http::log::TERA_ERROR_SOURCE));
+                                "{}", crate::translation::t(runique_i18n::keys::framework::http::log::TERA_ERROR_SOURCE));
                         }
                     }
                     res
@@ -292,7 +292,7 @@ impl Request {
                     error!(
                         template = template,
                         error = %e,
-                        "{}", crate::translation::t(runique_i18n::keys::http::log::FAILED_INITIALIZE_TEMPLATELOADER_DEVELOPMENT));
+                        "{}", crate::translation::t(runique_i18n::keys::framework::http::log::FAILED_INITIALIZE_TEMPLATELOADER_DEVELOPMENT));
                     return Err(AppError::map_tera(
                         tera::Error::message(e.to_string()),
                         template,
@@ -391,7 +391,7 @@ impl Request {
             .join("&");
         serde_urlencoded::from_str(&cleaned).map_err(|e| {
             Box::new(AppError::new(ErrorContext::bad_request(&tf(
-                runique_i18n::keys::app::error::INVALID_QUERY,
+                runique_i18n::keys::framework::app::error::INVALID_QUERY,
                 &[e.to_string()],
             ))))
         })
@@ -459,7 +459,9 @@ impl Request {
                     level,
                     form = name,
                     "{}",
-                    crate::translation::t(runique_i18n::keys::forms::log::ANTI_BOT_FILLED)
+                    crate::translation::t(
+                        runique_i18n::keys::framework::forms::log::ANTI_BOT_FILLED
+                    )
                 );
             }
             forms.force_invalid = true;
@@ -481,15 +483,15 @@ impl Request {
             log_refusal(
                 name,
                 if sent {
-                    runique_i18n::keys::csrf::log::REASON_FORM_MISMATCH
+                    runique_i18n::keys::framework::csrf::log::REASON_FORM_MISMATCH
                 } else {
-                    runique_i18n::keys::csrf::log::REASON_FORM_MISSING
+                    runique_i18n::keys::framework::csrf::log::REASON_FORM_MISSING
                 },
             );
             forms.force_invalid = true;
-            forms
-                .errors
-                .push(t(runique_i18n::keys::csrf::error::INVALID_OR_MISSING).into_owned());
+            forms.errors.push(
+                t(runique_i18n::keys::framework::csrf::error::INVALID_OR_MISSING).into_owned(),
+            );
         }
 
         forms.fill(&self.prisme.data, self.method.clone());

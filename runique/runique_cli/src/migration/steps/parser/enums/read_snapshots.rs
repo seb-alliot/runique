@@ -12,7 +12,7 @@ pub fn read_enum_snapshots(migrations_path: &str) -> Result<Vec<ParsedEnum>> {
     for path in rust_files(Path::new(&dir))? {
         let unreadable = || {
             anyhow::anyhow!(tf(
-                runique_i18n::keys::makemigrations::error::SNAPSHOT_UNREADABLE,
+                runique_i18n::keys::cli::makemigrations::error::SNAPSHOT_UNREADABLE,
                 &[path.display()]
             ))
         };
@@ -22,7 +22,7 @@ pub fn read_enum_snapshots(migrations_path: &str) -> Result<Vec<ParsedEnum>> {
             anyhow::bail!(
                 "{}",
                 tf(
-                    runique_i18n::keys::makemigrations::error::ENUM_SNAPSHOT_MISNAMED,
+                    runique_i18n::keys::cli::makemigrations::error::ENUM_SNAPSHOT_MISNAMED,
                     &[path.display().to_string().as_str(), parsed.name.as_str()]
                 )
             );

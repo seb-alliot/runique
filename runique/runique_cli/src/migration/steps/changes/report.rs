@@ -31,8 +31,8 @@ pub(crate) fn check_destructive(all_changes: &[Changes], force: bool) -> Result<
     let blocking = collect_destructive_messages(all_changes);
     refuse_if_any(
         &blocking,
-        runique_i18n::keys::makemigrations::error::DESTRUCTIVE_DETECTED,
-        runique_i18n::keys::makemigrations::error::DESTRUCTIVE_REQUIRE_FORCE,
+        runique_i18n::keys::cli::makemigrations::error::DESTRUCTIVE_DETECTED,
+        runique_i18n::keys::cli::makemigrations::error::DESTRUCTIVE_REQUIRE_FORCE,
         force,
     )
 }
@@ -49,9 +49,9 @@ pub(crate) fn warn_unmigrated_type_changes(changes: &[Changes]) {
     }
     let text = format!(
         "\n{}\n{}\n{}\n",
-        t(runique_i18n::keys::makemigrations::error::TYPE_CHANGE_NOT_MIGRATED),
+        t(runique_i18n::keys::cli::makemigrations::error::TYPE_CHANGE_NOT_MIGRATED),
         lines.join("\n"),
-        t(runique_i18n::keys::makemigrations::error::TYPE_CHANGE_WRITE_BY_HAND)
+        t(runique_i18n::keys::cli::makemigrations::error::TYPE_CHANGE_WRITE_BY_HAND)
     );
     let mut err = std::io::stderr();
     let colored = err.is_terminal() && std::env::var_os("NO_COLOR").is_none();
@@ -74,8 +74,8 @@ pub(crate) fn check_identifier_lengths(all_changes: &[Changes]) -> Result<()> {
     let long_ids = collect_long_identifier_messages(all_changes);
     refuse_if_any(
         &long_ids,
-        runique_i18n::keys::makemigrations::error::LONG_IDENTIFIER_DETECTED,
-        runique_i18n::keys::makemigrations::error::LONG_IDENTIFIER_RENAME_REQUIRED,
+        runique_i18n::keys::cli::makemigrations::error::LONG_IDENTIFIER_DETECTED,
+        runique_i18n::keys::cli::makemigrations::error::LONG_IDENTIFIER_RENAME_REQUIRED,
         false,
     )
 }

@@ -53,10 +53,11 @@ pub(crate) fn on_fields(form: &mut Forms, errors: FieldErrors) -> DbErr {
         }
     }
     DbErr::Custom(
-        crate::translation::t(runique_i18n::keys::forms::error::FIELDS_REFUSED).into_owned(),
+        crate::translation::t(runique_i18n::keys::framework::forms::error::FIELDS_REFUSED)
+            .into_owned(),
     )
 }
 
 pub(crate) fn not_found() -> DbErr {
-    DbErr::Custom(t(runique_i18n::keys::app::error::NOT_FOUND).into_owned())
+    DbErr::Custom(t(runique_i18n::keys::framework::app::error::NOT_FOUND).into_owned())
 }

@@ -1,0 +1,22 @@
+//! Keys of `framework.middleware`.
+pub mod error {
+    pub const BAD_REQUEST: &str = "framework.middleware.error.bad_request";
+    pub const FORBIDDEN_REDIRECT: &str = "framework.middleware.error.forbidden_redirect";
+    pub const SLOT_COLLISION: &str = "framework.middleware.error.slot_collision";
+}
+pub mod label {
+    pub const INVALID_HOST_HEADER: &str = "framework.middleware.label.invalid_host_header";
+    pub const NO_HOST: &str = "framework.middleware.label.no_host";
+}
+pub mod log {
+    pub const HONEYPOT_FIELD_NAME_INSERT_INTO_SESSION: &str =
+        "framework.middleware.log.honeypot_field_name_insert_into_session";
+    pub const HOST_REJECTED_NO_HOST_HEADER_URI: &str =
+        "framework.middleware.log.host_rejected_no_host_header_uri";
+    pub const HOST_REJECTED_NOT_ALLOWLIST: &str =
+        "framework.middleware.log.host_rejected_not_allowlist";
+    pub const MIDDLEWARE_SLOT: &str = "framework.middleware.log.middleware_slot";
+    pub const MIDDLEWARE_STACK: &str = "framework.middleware.log.middleware_stack";
+    pub const OPEN_REDIRECT_BLOCKED: &str = "framework.middleware.log.open_redirect_blocked";
+    pub const RATE_LIMITED: &str = "framework.middleware.log.rate_limited";
+}

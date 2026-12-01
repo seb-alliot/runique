@@ -18,3 +18,52 @@ pub(crate) fn index(table: &str, guard_for: Option<&str>, index: &ParsedIndex) -
     out.push('\n');
     out
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn idx(name: &str, column: &str) -> ParsedIndex {
+        ParsedIndex {
+            name: name.into(),
+            columns: vec![column.into()],
+            unique: false,
+        }
+    }
+
+    fn bare(name: &str) -> String {
+        format!(
+            "        manager\n            .drop_index(Index::drop().name(\"{name}\").table(Alias::new(\"library\")).to_owned())\n            .await?;\n"
+        )
+    }
+
+    #[test]
+    fn a_keys_own_index_is_dropped_inside_the_mysql_check() {
+        let index_of_key = idx("idx_books_author_id", "author_id");
+
+        let out = index("library", Some("books"), &index_of_key);
+
+        assert_eq!(
+            out,
+            format!(
+                "{}\n",
+                unless_mysql_fk("library", "author_id", &bare("idx_books_author_id"))
+            )
+        );
+        assert!(out.contains("backs_fk"), "{out}");
+    }
+
+    #[test]
+    fn any_other_index_is_dropped_bare() {
+        let other = idx("idx_books_by_title", "title");
+        assert_eq!(
+            index("library", Some("books"), &other),
+            format!("{}\n", bare("idx_books_by_title"))
+        );
+        let index_of_key = idx("idx_books_author_id", "author_id");
+        assert_eq!(
+            index("library", None, &index_of_key),
+            format!("{}\n", bare("idx_books_author_id"))
+        );
+    }
+}

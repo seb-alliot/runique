@@ -39,7 +39,7 @@ pub(crate) fn check_known(applied: &[String], migrations_path: &str) -> Result<(
     anyhow::bail!(
         "{}",
         tf(
-            runique_i18n::keys::makemigrations::error::APPLIED_UNKNOWN,
+            runique_i18n::keys::cli::makemigrations::error::APPLIED_UNKNOWN,
             &[unknown.join("\n  ")]
         )
     )
@@ -49,8 +49,8 @@ pub(crate) fn check_known(applied: &[String], migrations_path: &str) -> Result<(
 mod tests {
     use super::*;
     use crate::{
-        atomic::tests::TempDir,
-        migration::{master::BuilderMaster, steps::generate::lib_file::initial_lib},
+        atomic::tests::TempDir, master::BuilderMaster,
+        migration::steps::generate::lib_file::initial_lib,
     };
     use sea_orm::{ActiveModelTrait, ConnectionTrait, Database, DbBackend, Schema, Set};
     use std::fs;
@@ -118,7 +118,55 @@ mod tests {
         let path = migrations_src(&dir, false);
 
         let error = check_known(&[OWN.to_string()], &path).unwrap_err();
-        assert!(error.to_string().contains(OWN), "{error}");
+        assert_eq!(
+            error.to_string(),
+            tf(
+                runique_i18n::keys::cli::makemigrations::error::APPLIED_UNKNOWN,
+                &[OWN]
+            )
+        );
+    }
+
+    // Every unknown one is listed, in the order the database has them, and
+    // the known ones (the framework's, the project's) are not.
+    #[test]
+    fn every_unknown_migration_is_listed_and_no_known_one() {
+        let dir = TempDir::new();
+        let path = migrations_src(&dir, true);
+        let applied = [
+            FRAMEWORK_MIGRATION_NAMES[0].to_string(),
+            "m20260101_000000_gone_a".to_string(),
+            OWN.to_string(),
+            "m20260102_000000_gone_b".to_string(),
+        ];
+
+        let error = check_known(&applied, &path).unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            tf(
+                runique_i18n::keys::cli::makemigrations::error::APPLIED_UNKNOWN,
+                &["m20260101_000000_gone_a\n  m20260102_000000_gone_b"]
+            )
+        );
+    }
+
+    // Nothing applied: nothing to refuse, with or without a `lib.rs`.
+    #[test]
+    fn nothing_applied_is_always_known() {
+        let dir = TempDir::new();
+        check_known(&[], &migrations_src(&dir, false)).unwrap();
+        check_known(&[], dir.join("nowhere").to_str().unwrap()).unwrap();
+    }
+
+    // A module only declared by `lib.rs` counts, though its file is missing.
+    #[test]
+    fn a_database_filled_with_the_own_migrations_of_lib_is_known() {
+        let dir = TempDir::new();
+        let path = migrations_src(&dir, true);
+        check_known(&[OWN.to_string()], &path).unwrap();
+        let framework: Vec<String> = FRAMEWORK_MIGRATION_NAMES.map(String::from).to_vec();
+        check_known(&framework, &path).unwrap();
     }
 
     // No `lib.rs` at all: only the framework's own migrations are known.

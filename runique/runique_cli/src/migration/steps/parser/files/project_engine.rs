@@ -22,7 +22,7 @@ pub(crate) fn check(engine: &DatabaseEngine, features: &[String]) -> Result<()> 
         .collect();
     let compiled = compiled.join(", ");
     bail!(tf(
-        runique_i18n::keys::makemigrations::error::ENGINE_NOT_IN_FEATURES,
+        runique_i18n::keys::cli::master::error::ENGINE_NOT_IN_FEATURES,
         &[engine.name(), compiled.as_str(), engine.name(), wanted]
     ))
 }
@@ -67,7 +67,7 @@ mod tests {
         assert_eq!(
             error,
             tf(
-                runique_i18n::keys::makemigrations::error::ENGINE_NOT_IN_FEATURES,
+                runique_i18n::keys::cli::master::error::ENGINE_NOT_IN_FEATURES,
                 &["SQLite", "postgres", "SQLite", "sqlite"]
             )
         );
@@ -89,7 +89,7 @@ mod tests {
                 assert_eq!(
                     error,
                     tf(
-                        runique_i18n::keys::makemigrations::error::ENGINE_NOT_IN_FEATURES,
+                        runique_i18n::keys::cli::master::error::ENGINE_NOT_IN_FEATURES,
                         &[asked.name(), *compiled, asked.name(), *wanted]
                     ),
                     "{wanted} asked, {compiled} compiled"
@@ -108,7 +108,7 @@ mod tests {
         assert_eq!(
             error,
             tf(
-                runique_i18n::keys::makemigrations::error::ENGINE_NOT_IN_FEATURES,
+                runique_i18n::keys::cli::master::error::ENGINE_NOT_IN_FEATURES,
                 &["SQLite", "", "SQLite", "sqlite"]
             )
         );

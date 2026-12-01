@@ -113,7 +113,9 @@ where
 pub(in crate::auth::gate) fn still_responsable() -> DbErr {
     tracing::info!(
         "{}",
-        crate::translation::t(runique_i18n::keys::auth::log::REFUSED_ACCOUNT_STILL_ANSWERS_GROUPS)
+        crate::translation::t(
+            runique_i18n::keys::framework::auth::log::REFUSED_ACCOUNT_STILL_ANSWERS_GROUPS
+        )
     );
     DbErr::Custom(t(runique_i18n::keys::admin::access::error::STILL_RESPONSABLE).into_owned())
 }
@@ -452,7 +454,7 @@ fn missing_required<E: ModelMeta>(model: &E::ActiveModel) -> Result<(), FieldErr
         .map(|column| {
             (
                 column.as_str().to_string(),
-                t(runique_i18n::keys::forms::error::REQUIRED).into_owned(),
+                t(runique_i18n::keys::framework::forms::error::REQUIRED).into_owned(),
             )
         })
         .collect();
@@ -902,7 +904,7 @@ mod tests {
         let creator = member(pk(10), CREATE);
         let mut form = gated(&creator, None, &[("title", ""), ("body", "b")]);
         assert_fields_refused(run(&mut form, SaveAction::Save, &db).await);
-        let expected = t(runique_i18n::keys::forms::error::REQUIRED).into_owned();
+        let expected = t(runique_i18n::keys::framework::forms::error::REQUIRED).into_owned();
         assert_eq!(form.fields.get("title").unwrap().error(), Some(&expected));
         assert_eq!(form.fields.get("body").unwrap().error(), None);
         assert_eq!(tickets(&db).await.len(), 2);

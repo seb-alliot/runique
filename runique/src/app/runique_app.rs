@@ -34,11 +34,11 @@ pub(crate) fn connected_db_message(backend: sea_orm::DbBackend) -> String {
     let engine = format!("{backend:?}");
     match crate::db::DatabaseConfig::displayed_name() {
         Some(name) => tf(
-            runique_i18n::keys::server::info::CONNECTED_DB,
+            runique_i18n::keys::framework::server::info::CONNECTED_DB,
             &[engine, name],
         ),
         None => tf(
-            runique_i18n::keys::server::info::CONNECTED_ENGINE,
+            runique_i18n::keys::framework::server::info::CONNECTED_ENGINE,
             &[engine],
         ),
     }
@@ -51,7 +51,7 @@ pub(crate) fn connected_db_message(backend: sea_orm::DbBackend) -> String {
 pub(crate) async fn shutdown_signal() {
     let ctrl_c = async {
         if let Err(error) = signal::ctrl_c().await {
-            tracing::warn!(%error, "{}", crate::translation::t(runique_i18n::keys::server::log::CTRL_C_NOT_INSTALLED));
+            tracing::warn!(%error, "{}", crate::translation::t(runique_i18n::keys::framework::server::log::CTRL_C_NOT_INSTALLED));
             std::future::pending::<()>().await;
         }
     };
@@ -62,7 +62,7 @@ pub(crate) async fn shutdown_signal() {
                 stream.recv().await;
             }
             Err(error) => {
-                tracing::warn!(%error, "{}", crate::translation::t(runique_i18n::keys::server::log::SIGTERM_NOT_INSTALLED));
+                tracing::warn!(%error, "{}", crate::translation::t(runique_i18n::keys::framework::server::log::SIGTERM_NOT_INSTALLED));
                 std::future::pending::<()>().await;
             }
         }
@@ -74,7 +74,10 @@ pub(crate) async fn shutdown_signal() {
         () = ctrl_c => {}
         () = terminate => {}
     }
-    println!("\n{}", t(runique_i18n::keys::server::info::SHUTTING_DOWN));
+    println!(
+        "\n{}",
+        t(runique_i18n::keys::framework::server::info::SHUTTING_DOWN)
+    );
 }
 
 impl RuniqueApp {
@@ -93,11 +96,11 @@ impl RuniqueApp {
         if crate::config::env::env_flag("ACME_ENABLED", false) {
             eprintln!(
                 "⚠  {}",
-                t(runique_i18n::keys::server::error::ACME_NOT_COMPILED)
+                t(runique_i18n::keys::framework::server::error::ACME_NOT_COMPILED)
             );
             eprintln!(
                 "   {}",
-                t(runique_i18n::keys::server::info::ACME_ADD_FEATURE)
+                t(runique_i18n::keys::framework::server::info::ACME_ADD_FEATURE)
             );
         }
 
@@ -116,11 +119,14 @@ impl RuniqueApp {
             self.engine.config.server.ip_server, self.engine.config.server.port
         );
 
-        println!("   {}", t(runique_i18n::keys::server::info::OPERATIONAL));
+        println!(
+            "   {}",
+            t(runique_i18n::keys::framework::server::info::OPERATIONAL)
+        );
         println!(
             "      └──>  {}",
             tf(
-                runique_i18n::keys::server::info::LAUNCHED,
+                runique_i18n::keys::framework::server::info::LAUNCHED,
                 &[format!("http://{addr}")]
             )
         );
@@ -134,11 +140,11 @@ impl RuniqueApp {
             #[cfg(feature = "test-utils")]
             eprintln!(
                 "          └──>  {}",
-                t(runique_i18n::keys::server::info::TEST_UTILS_FEATURE_ENABLED)
+                t(runique_i18n::keys::framework::server::info::TEST_UTILS_FEATURE_ENABLED)
             );
             println!(
                 "              └──> {}",
-                t(runique_i18n::keys::server::hint::STOP)
+                t(runique_i18n::keys::framework::server::hint::STOP)
             );
         }
 
