@@ -14,10 +14,9 @@ fn run_raw(url: &str, metadata: String, entities: &str, path: &str, force: bool)
     let url = url.to_string();
     block_on(
         BuilderMaster::new()
-            .force(force)
             .env(move |name: &str| (name == "DATABASE_URL").then(|| url.clone()))
             .cargo(move || Ok(metadata))
-            .makemigrations(entities, path),
+            .execute(Command::MakeMigrations { force }, paths(entities, path)),
     )
 }
 
@@ -613,7 +612,9 @@ fn indexed(table: &str) -> String {
 fn a_name_of_64_characters_is_refused_and_one_of_63_is_not(engine: &TestEngine) {
     let key_table = |len: usize| "t".repeat(len - "_owner_id_owner_fkey".len());
     let index_table = |len: usize| "t".repeat(len - "idx__city".len());
-    let cases: [(&str, &dyn Fn(usize) -> (String, Vec<(String, String)>)); 2] = [
+    // A table, and the entity files that declare it, as (name, source).
+    type Declared = (String, Vec<(String, String)>);
+    let cases: [(&str, &dyn Fn(usize) -> Declared); 2] = [
         ("key", &|len| {
             let table = key_table(len);
             (

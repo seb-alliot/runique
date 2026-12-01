@@ -1,12 +1,15 @@
 //! Written from cargo-mutants survivors (2026-10-08): the private steps of
 //! `run` — snapshot upgrades, lib.rs editing, ordering, guards.
 use super::*;
-use crate::migration::{
-    steps::{
-        generate::{lib_file::*, plan::*},
-        parser::files::snapshot::*,
+use crate::{
+    master::{BuilderMaster, Command, Paths},
+    migration::{
+        steps::{
+            generate::{lib_file::*, plan::*},
+            parser::files::snapshot::*,
+        },
+        types::{ParsedColumn, ParsedFk},
     },
-    types::{ParsedColumn, ParsedFk},
 };
 use sea_orm::ConnectionTrait;
 use std::{
@@ -125,11 +128,21 @@ fn run_with(
     let metadata = metadata_with(&features);
     block_on(
         BuilderMaster::new()
-            .force(force)
             .env(move |key: &str| (key == "DATABASE_URL").then(|| url.clone()))
             .cargo(move || Ok(metadata))
-            .makemigrations(entities_path, migrations_path),
+            .execute(
+                Command::MakeMigrations { force },
+                paths(entities_path, migrations_path),
+            ),
     )
+}
+
+/// The two folders a command is given.
+fn paths(entities: &str, migrations: &str) -> Paths {
+    Paths {
+        entities: entities.to_string(),
+        migrations: migrations.to_string(),
+    }
 }
 
 /// Runs the test on the three engines. PostgreSQL and MySQL need the
@@ -1177,7 +1190,10 @@ async fn with_a_reachable_database_the_command_runs() {
     let result = BuilderMaster::new()
         .env(get)
         .cargo(project_with(&["orm", "sqlite"]))
-        .makemigrations(entities.to_str().unwrap(), migrations.to_str().unwrap())
+        .execute(
+            Command::MakeMigrations { force: false },
+            paths(entities.to_str().unwrap(), migrations.to_str().unwrap()),
+        )
         .await;
     // `run` creates the snapshot folder first: proof the command went on.
     let reached = Path::new(&snapshot_dir(migrations.to_str().unwrap())).exists();
@@ -1227,7 +1243,10 @@ async fn with_an_unreachable_database_nothing_is_written() {
         let error = BuilderMaster::new()
             .env(get)
             .cargo(move || Ok(metadata))
-            .makemigrations(entities.to_str().unwrap(), migrations.to_str().unwrap())
+            .execute(
+                Command::MakeMigrations { force: false },
+                paths(entities.to_str().unwrap(), migrations.to_str().unwrap()),
+            )
             .await
             .unwrap_err();
         let written = fs::read_dir(&migrations).unwrap().count();
@@ -1255,7 +1274,10 @@ async fn an_engine_the_project_is_not_compiled_for_stops_the_command() {
     let error = BuilderMaster::new()
         .env(get)
         .cargo(project_with(&["orm", "postgres"]))
-        .makemigrations(entities.to_str().unwrap(), migrations.to_str().unwrap())
+        .execute(
+            Command::MakeMigrations { force: false },
+            paths(entities.to_str().unwrap(), migrations.to_str().unwrap()),
+        )
         .await
         .unwrap_err()
         .to_string();
@@ -1285,7 +1307,10 @@ async fn without_cargo_s_answer_the_command_stops() {
     let error = BuilderMaster::new()
         .env(get)
         .cargo(|| anyhow::bail!("no Cargo.toml here"))
-        .makemigrations(entities.to_str().unwrap(), migrations.to_str().unwrap())
+        .execute(
+            Command::MakeMigrations { force: false },
+            paths(entities.to_str().unwrap(), migrations.to_str().unwrap()),
+        )
         .await
         .unwrap_err()
         .to_string();

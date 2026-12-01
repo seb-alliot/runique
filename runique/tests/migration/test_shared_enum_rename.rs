@@ -18,8 +18,8 @@ use runique::sea_orm::ConnectionTrait;
 use runique_cli::{
     db::DatabaseEngine,
     migration::{
-        diff_enums, diff_schemas, enums_of_schemas, generate_enum_file, previous_enums,
-        scan_entities,
+        EnumStorage, diff_enums, diff_schemas, enums_of_schemas, generate_enum_file,
+        previous_enums, scan_entities,
     },
 };
 use sea_query::{Alias, extension::postgres::Type};
@@ -71,7 +71,7 @@ fn the_rename_is_written_once_for_the_enum_with_every_place() {
         DatabaseEngine::MySQL,
         DatabaseEngine::SQLite,
     ] {
-        let file = generate_enum_file(&changes[0], &engine);
+        let file = generate_enum_file(&changes[0], EnumStorage::of(&engine));
         let up = file.split("async fn down").next().unwrap();
         // Once on the way up, whatever the number of tables.
         assert_eq!(up.matches("rename_enum_value").count(), 1, "{file}");

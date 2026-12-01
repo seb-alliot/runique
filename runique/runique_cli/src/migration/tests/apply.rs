@@ -140,13 +140,12 @@ fn execute(
             reached.store(true, Ordering::SeqCst);
             Ok(metadata)
         });
-    block_on(async {
-        match command {
-            Command::Up => master.migration_up(entities, migrations).await,
-            Command::Down(n) => master.migration_down(migrations, n).await,
-            Command::Status => master.migration_status(migrations).await,
-        }
-    })
+    let asked = match command {
+        Command::Up => crate::master::Command::Up,
+        Command::Down(count) => crate::master::Command::Down { count },
+        Command::Status => crate::master::Command::Status,
+    };
+    block_on(master.execute(asked, paths(entities, migrations)))
 }
 
 /// [`execute`] for a project whose `DATABASE_URL` is `url`, compiled with

@@ -24,7 +24,7 @@ use runique::sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Transacti
 use runique_cli::{
     db::DatabaseEngine,
     migration::{
-        EnumChange, EnumChanges, EnumPlace, generate_enum_file,
+        EnumChange, EnumChanges, EnumPlace, EnumStorage, generate_enum_file,
         runtime::{
             RuniqueMigrator, add_enum_value, create_enum_type, drop_enum_type, rename_enum_type,
             rename_enum_value,
@@ -276,9 +276,9 @@ fn the_migrations_of_this_file_run_what_the_generated_files_hold() {
         (DatabaseEngine::SQLite, false),
     ] {
         let files = [
-            generate_enum_file(&created, &engine),
-            generate_enum_file(&renamed, &engine),
-            generate_enum_file(&altered, &engine),
+            generate_enum_file(&created, EnumStorage::of(&engine)),
+            generate_enum_file(&renamed, EnumStorage::of(&engine)),
+            generate_enum_file(&altered, EnumStorage::of(&engine)),
         ];
         // What only an engine with enum types runs.
         for (file, call) in [

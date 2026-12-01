@@ -107,7 +107,7 @@ fn enum_rename_is_handed_to_the_runtime_with_its_places() {
         DatabaseEngine::MySQL,
         DatabaseEngine::SQLite,
     ] {
-        let sql = generate_enum_file(&changes, &engine);
+        let sql = generate_enum_file(&changes, EnumStorage::of(&engine));
         assert!(
             sql.contains(
                 r#"runique_cli::migration::runtime::rename_enum_value(manager, "status", "Published", "Release", &[("post", "status")]).await?;"#
@@ -133,7 +133,7 @@ fn enum_create_type_is_in_the_file_of_the_enum_on_postgres_only() {
     assert!(!table.contains("drop_enum_type"), "{table}");
 
     let created = diff_enum(None, &status(ENUM_V2));
-    let on_postgres = generate_enum_file(&created, &DatabaseEngine::PostgreSQL);
+    let on_postgres = generate_enum_file(&created, EnumStorage::of(&DatabaseEngine::PostgreSQL));
     assert!(
         on_postgres.contains(
             r#"runique_cli::migration::runtime::create_enum_type(manager, "status", &["Draft", "Published", "Archived"]).await?;"#
@@ -147,7 +147,7 @@ fn enum_create_type_is_in_the_file_of_the_enum_on_postgres_only() {
         "down() hands the type over to be dropped once unused:\n{on_postgres}"
     );
     for engine in [DatabaseEngine::MySQL, DatabaseEngine::SQLite] {
-        let elsewhere = generate_enum_file(&created, &engine);
+        let elsewhere = generate_enum_file(&created, EnumStorage::of(&engine));
         assert!(!elsewhere.contains("create_enum_type"), "{elsewhere}");
         assert!(!elsewhere.contains("drop_enum_type"), "{elsewhere}");
     }

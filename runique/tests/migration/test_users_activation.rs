@@ -6,7 +6,7 @@
 
 use crate::helpers::{
     db, db_mysql, db_postgres,
-    pk::{pk_sql_literal, pk_sql_literal_pg},
+    pk::{pk, pk_sql_literal, pk_sql_literal_pg},
 };
 use runique::{
     migrations_table::{ACTIVE_NEEDS_ACTIVATION, EihwazUsersMigration, ONE_RANK_AT_MOST},
@@ -190,4 +190,11 @@ async fn an_account_inserted_without_an_id_gets_one() {
     let first = insert("first").insert(&conn).await.expect("inserted");
     let second = insert("second").insert(&conn).await.expect("inserted");
     assert_ne!(first.id, second.id, "each account has its own id");
+
+    // An id the writer sets itself is kept, whatever the type of the key.
+    let own = ActiveModel {
+        id: Set(pk(77)),
+        ..insert("own")
+    };
+    assert_eq!(own.insert(&conn).await.expect("inserted").id, pk(77));
 }

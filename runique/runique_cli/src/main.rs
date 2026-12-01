@@ -4,9 +4,7 @@
 use anyhow::Result;
 use clap::{Parser, Subcommand};
 use runique_cli::{
-    create_superuser::create_superuser,
-    migration::{makemigrations::makemigrations, steps::apply::migrate},
-    new_project::create_new_project,
+    Command, Paths, create_superuser::create_superuser, execute, new_project::create_new_project,
     test_runner::run_tests,
 };
 use runique_i18n::Lang;
@@ -46,9 +44,9 @@ enum Commands {
         action: MigrateAction,
     },
     Makemigrations {
-        #[arg(long, default_value = "src/entities")]
+        #[arg(long, default_value = Paths::ENTITIES)]
         entities: String,
-        #[arg(long, default_value = "migration/src")]
+        #[arg(long, default_value = Paths::MIGRATIONS)]
         migrations: String,
         #[arg(long, default_value = "false")]
         force: bool,
@@ -59,9 +57,9 @@ enum Commands {
 enum MigrateAction {
     /// Apply every pending migration
     Up {
-        #[arg(long, default_value = "src/entities")]
+        #[arg(long, default_value = Paths::ENTITIES)]
         entities: String,
-        #[arg(long, default_value = "migration/src")]
+        #[arg(long, default_value = Paths::MIGRATIONS)]
         migrations: String,
     },
     /// Roll back the last applied migrations
@@ -69,12 +67,16 @@ enum MigrateAction {
         /// How many migrations to roll back
         #[arg(short, long, default_value_t = 1)]
         n: u32,
-        #[arg(long, default_value = "migration/src")]
+        #[arg(long, default_value = Paths::ENTITIES)]
+        entities: String,
+        #[arg(long, default_value = Paths::MIGRATIONS)]
         migrations: String,
     },
     /// List the migrations and whether each one is applied
     Status {
-        #[arg(long, default_value = "migration/src")]
+        #[arg(long, default_value = Paths::ENTITIES)]
+        entities: String,
+        #[arg(long, default_value = Paths::MIGRATIONS)]
         migrations: String,
     },
 }
@@ -104,20 +106,44 @@ async fn main() -> Result<()> {
         Commands::New { name } => create_new_project(&name)?,
         Commands::CreateSuperuser => create_superuser().await?,
         Commands::Test { file, test } => run_tests(file.as_deref(), test.as_deref())?,
-        Commands::Migration { action } => match action {
-            MigrateAction::Up {
-                entities,
-                migrations,
-            } => migrate::up(&entities, &migrations).await?,
-            MigrateAction::Down { n, migrations } => migrate::down(&migrations, n).await?,
-            MigrateAction::Status { migrations } => migrate::status(&migrations).await?,
-        },
+        Commands::Migration { action } => {
+            let (command, entities, migrations) = match action {
+                MigrateAction::Up {
+                    entities,
+                    migrations,
+                } => (Command::Up, entities, migrations),
+                MigrateAction::Down {
+                    n,
+                    entities,
+                    migrations,
+                } => (Command::Down { count: n }, entities, migrations),
+                MigrateAction::Status {
+                    entities,
+                    migrations,
+                } => (Command::Status, entities, migrations),
+            };
+            execute(
+                command,
+                Paths {
+                    entities,
+                    migrations,
+                },
+            )
+            .await?;
+        }
         Commands::Makemigrations {
             entities,
             migrations,
             force,
         } => {
-            makemigrations(&entities, &migrations, force).await?;
+            execute(
+                Command::MakeMigrations { force },
+                Paths {
+                    entities,
+                    migrations,
+                },
+            )
+            .await?;
         }
     }
 

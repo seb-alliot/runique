@@ -1,11 +1,6 @@
 //! What the database already applied: the migrations `seaql_migrations`
-//! records, and the checks `makemigrations` runs on them before computing.
-use crate::{
-    auth::migrations_table::FRAMEWORK_MIGRATION_NAMES,
-    migration::steps::generate::lib_file::lib_modules,
-};
+//! records. The status of each migration is made of it (`migration_status`).
 use anyhow::Result;
-use runique_i18n::tf;
 use sea_orm::{DatabaseConnection, EntityTrait, QueryOrder};
 use sea_orm_migration::{SchemaManager, seaql_migrations};
 
@@ -22,36 +17,16 @@ pub async fn read(db: &DatabaseConnection) -> Result<Vec<String>> {
     Ok(rows.into_iter().map(|row| row.version).collect())
 }
 
-/// Refuses a database that holds a migration this project doesn't know:
-/// neither one of the framework's, nor a module of `lib.rs`.
-pub(crate) fn check_known(applied: &[String], migrations_path: &str) -> Result<()> {
-    let known = lib_modules(migrations_path)?;
-    let unknown: Vec<&str> = applied
-        .iter()
-        .map(String::as_str)
-        .filter(|name| {
-            !FRAMEWORK_MIGRATION_NAMES.contains(name) && !known.iter().any(|m| m == name)
-        })
-        .collect();
-    if unknown.is_empty() {
-        return Ok(());
-    }
-    anyhow::bail!(
-        "{}",
-        tf(
-            runique_i18n::keys::cli::makemigrations::error::APPLIED_UNKNOWN,
-            &[unknown.join("\n  ")]
-        )
-    )
-}
-
 #[cfg(all(test, feature = "sqlite"))]
 mod tests {
     use super::*;
     use crate::{
-        atomic::tests::TempDir, master::BuilderMaster,
+        atomic::tests::TempDir,
+        auth::migrations_table::FRAMEWORK_MIGRATION_NAMES,
+        master::{BuilderMaster, Command, Paths},
         migration::steps::generate::lib_file::initial_lib,
     };
+    use runique_i18n::tf;
     use sea_orm::{ActiveModelTrait, ConnectionTrait, Database, DbBackend, Schema, Set};
     use std::fs;
 
@@ -102,84 +77,6 @@ mod tests {
         );
     }
 
-    #[test]
-    fn framework_migrations_and_lib_modules_are_known() {
-        let dir = TempDir::new();
-        let path = migrations_src(&dir, true);
-        let mut applied: Vec<String> = FRAMEWORK_MIGRATION_NAMES.map(String::from).to_vec();
-        applied.push(OWN.to_string());
-
-        check_known(&applied, &path).unwrap();
-    }
-
-    #[test]
-    fn a_migration_missing_from_lib_is_refused_by_name() {
-        let dir = TempDir::new();
-        let path = migrations_src(&dir, false);
-
-        let error = check_known(&[OWN.to_string()], &path).unwrap_err();
-        assert_eq!(
-            error.to_string(),
-            tf(
-                runique_i18n::keys::cli::makemigrations::error::APPLIED_UNKNOWN,
-                &[OWN]
-            )
-        );
-    }
-
-    // Every unknown one is listed, in the order the database has them, and
-    // the known ones (the framework's, the project's) are not.
-    #[test]
-    fn every_unknown_migration_is_listed_and_no_known_one() {
-        let dir = TempDir::new();
-        let path = migrations_src(&dir, true);
-        let applied = [
-            FRAMEWORK_MIGRATION_NAMES[0].to_string(),
-            "m20260101_000000_gone_a".to_string(),
-            OWN.to_string(),
-            "m20260102_000000_gone_b".to_string(),
-        ];
-
-        let error = check_known(&applied, &path).unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            tf(
-                runique_i18n::keys::cli::makemigrations::error::APPLIED_UNKNOWN,
-                &["m20260101_000000_gone_a\n  m20260102_000000_gone_b"]
-            )
-        );
-    }
-
-    // Nothing applied: nothing to refuse, with or without a `lib.rs`.
-    #[test]
-    fn nothing_applied_is_always_known() {
-        let dir = TempDir::new();
-        check_known(&[], &migrations_src(&dir, false)).unwrap();
-        check_known(&[], dir.join("nowhere").to_str().unwrap()).unwrap();
-    }
-
-    // A module only declared by `lib.rs` counts, though its file is missing.
-    #[test]
-    fn a_database_filled_with_the_own_migrations_of_lib_is_known() {
-        let dir = TempDir::new();
-        let path = migrations_src(&dir, true);
-        check_known(&[OWN.to_string()], &path).unwrap();
-        let framework: Vec<String> = FRAMEWORK_MIGRATION_NAMES.map(String::from).to_vec();
-        check_known(&framework, &path).unwrap();
-    }
-
-    // No `lib.rs` at all: only the framework's own migrations are known.
-    #[test]
-    fn without_a_lib_only_the_framework_migrations_are_known() {
-        let dir = TempDir::new();
-        let path = dir.join("src").to_str().unwrap().to_string();
-        let framework: Vec<String> = FRAMEWORK_MIGRATION_NAMES.map(String::from).to_vec();
-
-        check_known(&framework, &path).unwrap();
-        assert!(check_known(&[OWN.to_string()], &path).is_err());
-    }
-
     // The whole command: the refusal comes before anything is written.
     #[tokio::test]
     async fn the_command_refuses_an_unknown_applied_migration_and_writes_nothing() {
@@ -203,11 +100,23 @@ mod tests {
         let error = BuilderMaster::new()
             .env(get)
             .cargo(metadata)
-            .makemigrations(entities.to_str().unwrap(), &path)
+            .execute(
+                Command::MakeMigrations { force: false },
+                Paths {
+                    entities: entities.to_str().unwrap().to_string(),
+                    migrations: path.clone(),
+                },
+            )
             .await
             .unwrap_err();
 
-        assert!(error.to_string().contains(OWN), "{error}");
+        assert_eq!(
+            error.to_string(),
+            tf(
+                runique_i18n::keys::cli::makemigrations::error::APPLIED_UNKNOWN,
+                &[OWN]
+            )
+        );
         assert_eq!(project.entries(), on_disk);
     }
 }

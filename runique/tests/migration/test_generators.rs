@@ -5,7 +5,7 @@
 use runique_cli::{
     db::DatabaseEngine,
     migration::{
-        EnumChange, EnumChanges, EnumPlace, generate_alter_file, generate_create_file,
+        EnumChange, EnumChanges, EnumPlace, EnumStorage, generate_alter_file, generate_create_file,
         generate_enum_file, generate_snapshot_file,
         types::{Changes, ParsedColumn, ParsedFk, ParsedIndex, ParsedSchema},
     },
@@ -264,7 +264,7 @@ fn test_enum_file_rename_genere_un_appel_up() {
         ..status_enum()
     };
     for engine in &ENGINES {
-        let content = generate_enum_file(&changes, engine);
+        let content = generate_enum_file(&changes, EnumStorage::of(engine));
         let up = content.split("async fn down").next().unwrap_or("");
         assert!(
             up.contains(
@@ -282,7 +282,7 @@ fn test_enum_file_rename_genere_l_appel_inverse_down() {
         ..status_enum()
     };
     for engine in &ENGINES {
-        let content = generate_enum_file(&changes, engine);
+        let content = generate_enum_file(&changes, EnumStorage::of(engine));
         let down_section = content.split("async fn down").nth(1).unwrap_or("");
         assert!(
             down_section.contains(
@@ -303,7 +303,7 @@ fn test_enum_file_rename_nomme_chaque_endroit() {
         table: "articles_tags".to_string(),
         column: "value".to_string(),
     });
-    let content = generate_enum_file(&changes, &DatabaseEngine::MySQL);
+    let content = generate_enum_file(&changes, EnumStorage::of(&DatabaseEngine::MySQL));
     assert!(
         content.contains(r#"&[("articles", "status"), ("articles_tags", "value")]"#),
         "Chaque colonne de l'enum est nommée, dans un seul appel : {content}"
@@ -347,7 +347,7 @@ fn test_enum_file_postgres_cree_le_type_avec_ses_valeurs() {
         values: vec!["Draft".to_string(), "Published".to_string()],
         ..status_enum()
     };
-    let content = generate_enum_file(&changes, &DatabaseEngine::PostgreSQL);
+    let content = generate_enum_file(&changes, EnumStorage::of(&DatabaseEngine::PostgreSQL));
     assert!(
         content.contains(
             r#"runtime::create_enum_type(manager, "status", &["Draft", "Published"]).await?;"#
@@ -355,7 +355,7 @@ fn test_enum_file_postgres_cree_le_type_avec_ses_valeurs() {
         "{content}"
     );
     for engine in [DatabaseEngine::MySQL, DatabaseEngine::SQLite] {
-        let content = generate_enum_file(&changes, &engine);
+        let content = generate_enum_file(&changes, EnumStorage::of(&engine));
         assert!(!content.contains("create_enum_type"), "{content}");
     }
 }
@@ -408,7 +408,7 @@ fn test_enum_file_postgres_down_supprime_le_type() {
         values: vec!["Draft".to_string()],
         ..status_enum()
     };
-    let content = generate_enum_file(&changes, &DatabaseEngine::PostgreSQL);
+    let content = generate_enum_file(&changes, EnumStorage::of(&DatabaseEngine::PostgreSQL));
     let down = content.split("async fn down").nth(1).unwrap_or("");
     assert!(
         down.contains(r#"runtime::drop_enum_type(manager, "status").await?;"#),
@@ -425,7 +425,7 @@ fn test_enum_file_escapes_added_enum_values_as_rust_literals() {
         ..status_enum()
     };
 
-    let content = generate_enum_file(&changes, &DatabaseEngine::PostgreSQL);
+    let content = generate_enum_file(&changes, EnumStorage::of(&DatabaseEngine::PostgreSQL));
     let added = format!(r#"add_enum_value(manager, "status", {value:?}).await?;"#);
     let renamed = format!(r#"rename_enum_value(manager, "status", {value:?}, "safe","#);
     assert!(
@@ -636,7 +636,7 @@ fn test_enum_file_value_adds() {
         added_values: vec!["Archived".to_string()],
         ..status_enum()
     };
-    let content = generate_enum_file(&changes, &DatabaseEngine::PostgreSQL);
+    let content = generate_enum_file(&changes, EnumStorage::of(&DatabaseEngine::PostgreSQL));
     assert!(
         content
             .contains(r#"runtime::add_enum_value(manager, "article_status", "Archived").await?;"#),
@@ -644,7 +644,7 @@ fn test_enum_file_value_adds() {
     );
     // Sous MySQL et SQLite la colonne est du texte : rien à lancer.
     for engine in [DatabaseEngine::MySQL, DatabaseEngine::SQLite] {
-        let content = generate_enum_file(&changes, &engine);
+        let content = generate_enum_file(&changes, EnumStorage::of(&engine));
         assert!(!content.contains("add_enum_value"), "{content}");
     }
 }
@@ -657,7 +657,7 @@ fn test_enum_file_value_drops_warning() {
         ..status_enum()
     };
     for engine in &ENGINES {
-        let content = generate_enum_file(&changes, engine);
+        let content = generate_enum_file(&changes, EnumStorage::of(engine));
         let up = content.split("async fn down").next().unwrap_or("");
         assert!(
             up.contains("WARNING"),

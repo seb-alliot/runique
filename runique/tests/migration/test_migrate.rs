@@ -1,10 +1,22 @@
 //! Tests — cli/migrate.rs : `up()` délègue à `sea-orm-cli migrate up`.
 
 use crate::helpers::{db_mysql, db_postgres as db_pg};
-use runique_cli::migration::steps::apply::migrate::up;
+use runique_cli::{Command, Paths, execute};
 use serial_test::serial;
 
 const ENTITIES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../demo-app/src/entities");
+
+/// `migration up` on the migration crate at `migrations`.
+async fn up(entities: &str, migrations: &str) -> anyhow::Result<()> {
+    execute(
+        Command::Up,
+        Paths {
+            entities: entities.to_string(),
+            migrations: migrations.to_string(),
+        },
+    )
+    .await
+}
 
 // ═══════════════════════════════════════════════════════════════
 // up() — teste les deux DB (Postgres + MySQL)

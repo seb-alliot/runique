@@ -3,35 +3,35 @@
 //! it runs, and `down` is `up` read backwards.
 //!
 //! ```rust,ignore
-//! BuilderPlan::plan(engine)
+//! BuilderPlan::plan(storage)
 //!     .rename_column("books", "genre", "style")
 //!     .delete_column("books", &former)   // put last, whatever the order of the calls
 //!     .create_enum_value("genre", "Essai")
 //!     .build()
 //! ```
 //!
-//! A migration planned for an engine holds what that engine has something
-//! to run for and nothing else (`Instruction::runs_on`).
+//! A migration planned for the way a database keeps its enums holds what
+//! there is to run on it and nothing else (`Instruction::runs_on`).
 use super::{
     instruction::{Create, Delete, Direction, File, Instruction, Modify, Rename, body},
     wrap_in_file,
 };
-use crate::{
-    db::DatabaseEngine,
-    migration::types::{ColumnType, EnumPlace, ParsedColumn, ParsedFk, ParsedIndex, ParsedSchema},
+use crate::migration::types::{
+    ColumnType, EnumPlace, EnumStorage, ParsedColumn, ParsedFk, ParsedIndex, ParsedSchema,
 };
 
 pub(super) struct BuilderPlan<'a> {
-    engine: Option<&'a DatabaseEngine>,
+    storage: Option<EnumStorage>,
     instructions: Vec<Instruction<'a>>,
     guard: String,
     when_nothing_runs: String,
 }
 
 impl<'a> BuilderPlan<'a> {
-    /// A migration written for `engine`, the one of the project.
-    pub(super) fn plan(engine: &'a DatabaseEngine) -> Self {
-        Self::with(Some(engine))
+    /// A migration written for a database that keeps its enums as
+    /// `storage`, the project's.
+    pub(super) fn plan(storage: EnumStorage) -> Self {
+        Self::with(Some(storage))
     }
 
     /// A migration that holds every case, for a file that is not written
@@ -41,9 +41,9 @@ impl<'a> BuilderPlan<'a> {
         Self::with(None)
     }
 
-    fn with(engine: Option<&'a DatabaseEngine>) -> Self {
+    fn with(storage: Option<EnumStorage>) -> Self {
         Self {
-            engine,
+            storage,
             instructions: Vec::new(),
             guard: String::new(),
             when_nothing_runs: String::new(),
@@ -281,12 +281,12 @@ impl<'a> BuilderPlan<'a> {
 
     /// The cases of `up`, each where it runs.
     pub(super) fn up(&self) -> String {
-        body(&self.instructions, Direction::Up, self.engine)
+        body(&self.instructions, Direction::Up, self.storage)
     }
 
     /// The way back: `up` read backwards, each case replaced by its inverse.
     pub(super) fn down(&self) -> String {
-        body(&self.instructions, Direction::Down, self.engine)
+        body(&self.instructions, Direction::Down, self.storage)
     }
 
     /// The migration file.
@@ -308,8 +308,6 @@ impl<'a> BuilderPlan<'a> {
 mod tests {
     use super::{super::instruction::write, *};
     use crate::migration::types::FkAction;
-
-    const PG: DatabaseEngine = DatabaseEngine::PostgreSQL;
 
     fn column(name: &str) -> ParsedColumn {
         ParsedColumn {
@@ -605,8 +603,8 @@ mod tests {
         assert!(at(&down, r#"Alias::new("books")"#) < at(&down, r#"Alias::new("shelf")"#));
     }
 
-    // Planned for an engine, the migration holds what that engine has
-    // something to run for; for every engine, all of it.
+    // Planned for the way a database keeps its enums, the migration holds
+    // what there is to run on it; for every engine, all of it.
     #[test]
     fn a_plan_for_an_engine_holds_what_that_engine_runs() {
         let values = vec!["Roman".to_string()];
@@ -629,17 +627,15 @@ mod tests {
         fill(&mut every, &values);
         assert_eq!(holds(&every.up()), (true, true));
 
-        let mut postgres = BuilderPlan::plan(&PG);
+        let mut postgres = BuilderPlan::plan(EnumStorage::Database);
         fill(&mut postgres, &values);
         assert_eq!(holds(&postgres.up()), (true, true));
 
-        for engine in [DatabaseEngine::MySQL, DatabaseEngine::SQLite] {
-            let mut text = BuilderPlan::plan(&engine);
-            fill(&mut text, &values);
-            assert_eq!(holds(&text.up()), (false, true), "{engine:?}");
-            // The way back is filtered too: no type to drop there.
-            assert!(!text.down().contains("drop_enum_type"), "{engine:?}");
-        }
+        let mut text = BuilderPlan::plan(EnumStorage::Text);
+        fill(&mut text, &values);
+        assert_eq!(holds(&text.up()), (false, true));
+        // The way back is filtered too: no type to drop there.
+        assert!(!text.down().contains("drop_enum_type"));
         assert!(postgres.down().contains("drop_enum_type"));
     }
 
@@ -667,8 +663,7 @@ mod tests {
         let values = vec!["Roman".to_string()];
         let note = || "        // NOTHING HERE\n".to_string();
 
-        let engine = DatabaseEngine::SQLite;
-        let mut nothing = BuilderPlan::plan(&engine);
+        let mut nothing = BuilderPlan::plan(EnumStorage::Text);
         nothing
             .create_enum_type("genre", &values)
             .when_nothing_runs(note());
@@ -676,7 +671,7 @@ mod tests {
         assert!(file.contains("// NOTHING HERE"), "{file}");
         assert!(file.contains("_manager: &SchemaManager"), "{file}");
 
-        let mut something = BuilderPlan::plan(&PG);
+        let mut something = BuilderPlan::plan(EnumStorage::Database);
         something
             .create_enum_type("genre", &values)
             .when_nothing_runs(note());
@@ -685,7 +680,7 @@ mod tests {
         assert!(file.contains("create_enum_type"), "{file}");
 
         // Without a note, a migration where nothing runs is still a file.
-        let mut silent = BuilderPlan::plan(&engine);
+        let mut silent = BuilderPlan::plan(EnumStorage::Text);
         silent.create_enum_type("genre", &values);
         let file = silent.build();
         assert!(file.contains("async fn up(&self, _manager"), "{file}");

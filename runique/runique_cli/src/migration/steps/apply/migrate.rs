@@ -6,17 +6,18 @@
 use crate::{
     atomic::SourceItems,
     db::DatabaseConfig,
-    master::BuilderMaster,
+    master::{Connection, FromMaster},
     migration::{
         ParsedEnum, ParsedSchema, WAIT_MIGRATION, dropped_table, enum_snapshot_file_path,
         enum_target, enums_of_schemas, extend_snapshot_file_path, generate_enum_snapshot_file,
         generate_snapshot_file, has_marker,
-        helpers::{crate_dir, journal, write_files},
+        helpers::{crate_dir, journal, launch, write_files},
         migration_target, read_enum_snapshots, renamed_table, snapshot_file_path,
         steps::{
             apply::applied_renames::cleared_files,
             generate::lib_file::lib_modules,
             parser::files::{
+                project_pk,
                 scan::{merge_extend_schemas, scan_entities, scan_extend_blocks},
                 snapshot::{self, extend_snapshot_content},
             },
@@ -25,21 +26,55 @@ use crate::{
     },
 };
 use anyhow::Result;
-use runique_i18n::{t, tf};
+use runique_i18n::tf;
 use std::{
     fs,
     path::{Path, PathBuf},
 };
 
-/// Applies every pending migration, then records what was applied
-/// (see [`record_applied`]).
-pub async fn up(entities_path: &str, migrations_path: &str) -> Result<()> {
-    dotenvy::dotenv().ok();
-    BuilderMaster::new()
-        .migration_up(entities_path, migrations_path)
-        .await?;
-    println!("{}", t(runique_i18n::keys::cli::migrate::info::COMPLETE_UP));
-    Ok(())
+/// `migration up`: applies every pending migration, then records what was
+/// applied (see [`record_applied`]).
+pub(crate) async fn up(from_master: FromMaster) -> Result<()> {
+    let FromMaster {
+        primary_key,
+        connection,
+        paths,
+        ..
+    } = from_master;
+    launch_crate(connection, &paths.migrations, &["up"]).await?;
+    // The snapshots are written from the models: `Pk` as the project has it.
+    project_pk::with_project_pk(
+        &paths.entities,
+        || Ok(primary_key),
+        || record_applied(&paths.entities, &paths.migrations),
+    )
+}
+
+/// `migration down`: rolls back the last `count` applied migrations.
+pub(crate) async fn down(from_master: FromMaster, count: u32) -> Result<()> {
+    launch_crate(
+        from_master.connection,
+        &from_master.paths.migrations,
+        &["down", "-n", &count.to_string()],
+    )
+    .await
+}
+
+/// `migration status`: lists the migrations and whether each is applied.
+pub(crate) async fn status(from_master: FromMaster) -> Result<()> {
+    launch_crate(
+        from_master.connection,
+        &from_master.paths.migrations,
+        &["status"],
+    )
+    .await
+}
+
+/// Launches the project's migration crate with `args`. Only the address goes
+/// on: the crate opens its own connection, the master's is closed first.
+async fn launch_crate(connection: Connection, migrations_path: &str, args: &[&str]) -> Result<()> {
+    let url = connection.into_url();
+    launch(migrations_path, args, &url).await
 }
 
 /// After a run that succeeded, in one batch: every migration of `lib.rs`
@@ -274,25 +309,6 @@ fn drop_unused_enum_snapshots(entities_path: &str, migrations_path: &str) -> Res
     Ok(())
 }
 
-/// Rolls back the last `n` applied migrations.
-pub async fn down(migrations_path: &str, n: u32) -> Result<()> {
-    dotenvy::dotenv().ok();
-    BuilderMaster::new()
-        .migration_down(migrations_path, n)
-        .await?;
-    println!(
-        "{}",
-        t(runique_i18n::keys::cli::migrate::info::COMPLETE_DOWN)
-    );
-    Ok(())
-}
-
-/// Lists the migrations and whether each one is applied.
-pub async fn status(migrations_path: &str) -> Result<()> {
-    dotenvy::dotenv().ok();
-    BuilderMaster::new().migration_status(migrations_path).await
-}
-
 /// The configuration of the project's database, by the app's own rule
 /// ([`DatabaseConfig`]); an error when what the project sets is not enough.
 pub(crate) fn configuration(get: impl Fn(&str) -> Option<String>) -> Result<DatabaseConfig> {
@@ -337,8 +353,22 @@ pub(crate) fn runnable(migrations_path: &str) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::atomic::tests::{TempDir, cut_journal};
+    use crate::{
+        atomic::tests::{TempDir, cut_journal},
+        master::{BuilderMaster, Command, Paths, execute},
+    };
     use std::fs;
+
+    /// The three commands that launch the migration crate.
+    const LAUNCHING: [Command; 3] = [Command::Up, Command::Down { count: 1 }, Command::Status];
+
+    /// The folders of a project whose migration crate has its `src` at `migrations`.
+    fn paths(migrations: &str) -> Paths {
+        Paths {
+            entities: Paths::ENTITIES.to_string(),
+            migrations: migrations.to_string(),
+        }
+    }
 
     /// A migration crate under `dir`; the path of its `src`.
     fn migration_crate(dir: &TempDir) -> String {
@@ -355,17 +385,17 @@ mod tests {
         let path = migration_crate(&dir);
         cut_journal(std::path::Path::new(&path), false, &[("lib.rs", true)], &[]);
 
-        for outcome in [
-            up("src/entities", &path).await,
-            down(&path, 1).await,
-            status(&path).await,
-        ] {
+        for command in LAUNCHING {
             assert_eq!(
-                outcome.unwrap_err().to_string(),
+                execute(command, paths(&path))
+                    .await
+                    .unwrap_err()
+                    .to_string(),
                 tf(
                     runique_i18n::keys::cli::migrate::error::INTERRUPTED,
                     &[path.as_str()]
-                )
+                ),
+                "{command:?}"
             );
         }
     }
@@ -379,7 +409,10 @@ mod tests {
         cut_journal(&crate_dir, false, &[("src/lib.rs", false)], &[]);
 
         assert_eq!(
-            up("src/entities", &path).await.unwrap_err().to_string(),
+            execute(Command::Up, paths(&path))
+                .await
+                .unwrap_err()
+                .to_string(),
             tf(
                 runique_i18n::keys::cli::migrate::error::INTERRUPTED,
                 &[crate_dir.to_str().unwrap()]
@@ -793,17 +826,18 @@ mod tests {
                 })
         };
 
-        for outcome in [
-            master().migration_up("src/entities", &path).await,
-            master().migration_down(&path, 1).await,
-            master().migration_status(&path).await,
-        ] {
+        for command in LAUNCHING {
             assert_eq!(
-                outcome.unwrap_err().to_string(),
+                master()
+                    .execute(command, paths(&path))
+                    .await
+                    .unwrap_err()
+                    .to_string(),
                 tf(
                     runique_i18n::keys::cli::master::error::ENGINE_NOT_IN_FEATURES,
                     &["SQLite", "postgres", "SQLite", "sqlite"]
-                )
+                ),
+                "{command:?}"
             );
         }
     }

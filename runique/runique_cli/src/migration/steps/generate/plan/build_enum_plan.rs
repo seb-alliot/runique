@@ -1,14 +1,14 @@
 use super::*;
 
 /// Adds the migration files/modules of `changes` to the plan: one file per
-/// enum, written for `engine`. No snapshot: `migration up` writes it once
-/// the migration is applied.
+/// enum, written for a database that keeps its enums as `storage`. No
+/// snapshot: `migration up` writes it once the migration is applied.
 pub(crate) fn build_enum_plan<'a>(
     plan: &mut Plan,
     changes: impl IntoIterator<Item = &'a EnumChanges>,
     migrations_path: &str,
     timestamp: &str,
-    engine: &DatabaseEngine,
+    storage: EnumStorage,
 ) {
     for change in changes {
         let module_name = match change.change {
@@ -18,7 +18,7 @@ pub(crate) fn build_enum_plan<'a>(
         };
         plan.files.push((
             seaorm_enum_file_path(migrations_path, &module_name),
-            generate_enum_file(change, engine),
+            generate_enum_file(change, storage),
         ));
         plan.lib_modules.push(module_name);
     }
@@ -42,7 +42,7 @@ mod tests {
             [&changes],
             "migration/src",
             "20260101_000000",
-            &DatabaseEngine::PostgreSQL,
+            EnumStorage::Database,
         );
         plan
     }
@@ -97,7 +97,7 @@ mod tests {
             std::iter::empty::<&EnumChanges>(),
             "m",
             "t",
-            &DatabaseEngine::SQLite,
+            EnumStorage::Text,
         );
         assert!(plan.files.is_empty() && plan.lib_modules.is_empty());
     }

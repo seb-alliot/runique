@@ -299,4 +299,26 @@ mod expiration_tests {
         assert!(!store.contains_key("expired"));
         assert!(store.contains_key("fresh"));
     }
+
+    /// A lockout that lasts no time: the bound is an age of zero.
+    const NO_LOCKOUT_SECS: u64 = 0;
+    /// How far after now an entry is dated for its age to read zero.
+    const DATED_AFTER_NOW: Duration = Duration::from_secs(3600);
+
+    // An entry exactly as old as the lockout lasts is over. A real age moves
+    // while the test runs; the age of an entry dated after now reads zero and
+    // stays there, the one age a test can hold on the bound.
+    #[tokio::test]
+    async fn the_background_task_removes_an_entry_exactly_as_old_as_the_lockout() {
+        let guard = LoginGuard::new().lockout_secs(NO_LOCKOUT_SECS);
+        guard.store.lock().unwrap().insert(
+            "on the bound".to_string(),
+            (1, Instant::now() + DATED_AFTER_NOW),
+        );
+
+        guard.spawn_cleanup(tokio::time::Duration::from_secs(1));
+        tokio::time::sleep(tokio::time::Duration::from_millis(100)).await;
+
+        assert!(!guard.store.lock().unwrap().contains_key("on the bound"));
+    }
 }

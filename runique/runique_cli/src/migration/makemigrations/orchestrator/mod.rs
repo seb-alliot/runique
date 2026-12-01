@@ -17,7 +17,12 @@ pub(super) struct BuilderOrchestrator<'a> {
     entities_path: &'a str,
     migrations_path: &'a str,
     engine: DatabaseEngine,
+    enum_storage: EnumStorage,
     force: bool,
+    /// Every migration with its status, as read before the steps start.
+    migrations: Vec<MigrationFile>,
+    /// The migrations a new one can start from: those that are not waiting.
+    starting_points: Vec<String>,
 
     // ── what `read` finds ──
     schemas: Vec<ParsedSchema>,
@@ -47,16 +52,16 @@ pub(super) struct BuilderOrchestrator<'a> {
 }
 
 impl<'a> BuilderOrchestrator<'a> {
-    /// `engine` is the one the project's database runs on.
-    pub(super) fn new(
-        entities_path: &'a str,
-        migrations_path: &'a str,
-        engine: DatabaseEngine,
-    ) -> Self {
+    /// On the folders the command line named, for the engine the project's
+    /// database runs on, with the status of each migration.
+    pub(super) fn new(from_master: &'a FromMaster, migrations: Vec<MigrationFile>) -> Self {
         Self {
-            entities_path,
-            migrations_path,
-            engine,
+            migrations,
+            starting_points: Vec::new(),
+            entities_path: &from_master.paths.entities,
+            migrations_path: &from_master.paths.migrations,
+            engine: from_master.project.config.engine.clone(),
+            enum_storage: from_master.enum_storage,
             force: false,
             schemas: Vec::new(),
             paused: Vec::new(),

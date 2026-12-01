@@ -9,7 +9,7 @@ fn enum_value_drop_warns_up_and_readds_down_on_postgres() {
         dropped_values: vec!["Legacy".into()],
         ..EnumChanges::default()
     };
-    let sql = generate_enum_file(&changes, &DatabaseEngine::PostgreSQL);
+    let sql = generate_enum_file(&changes, EnumStorage::of(&DatabaseEngine::PostgreSQL));
     let (up, down) = up_down(&sql);
     assert!(
         up.contains("WARNING: value \"Legacy\" removed"),
@@ -23,7 +23,7 @@ fn enum_value_drop_warns_up_and_readds_down_on_postgres() {
     );
     // Where the column is text there is no list to give the value to.
     for engine in [DatabaseEngine::MySQL, DatabaseEngine::SQLite] {
-        let sql = generate_enum_file(&changes, &engine);
+        let sql = generate_enum_file(&changes, EnumStorage::of(&engine));
         let (up, down) = up_down(&sql);
         assert!(up.contains("WARNING: value \"Legacy\" removed"), "{up}");
         assert!(!down.contains("add_enum_value"), "{down}");

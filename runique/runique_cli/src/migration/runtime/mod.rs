@@ -3,18 +3,25 @@
 //! operation; the engine is read on the open connection, so a migration
 //! written once behaves as each engine needs, and gains what Runique learns
 //! later without being generated again.
-mod check;
-mod create;
-mod delete;
-mod engine;
+//!
+//! Each operation is the `execute` of its type in `data`: this module only
+//! gives it the public name the generated files call it by, which never
+//! changes, and keeps what reads the engine and what launches a migration.
+pub(crate) mod engine;
 mod launch;
-mod rename;
 
-pub use check::key_changes_supported;
-pub use create::{add_enum_value, add_foreign_key, create_enum_type};
-pub use delete::{drop_enum_type, drop_foreign_key};
+pub use crate::migration::data::{
+    enum_type::{
+        create::execute as create_enum_type, delete::execute as drop_enum_type,
+        rename::execute as rename_enum_type,
+    },
+    enum_value::{create::execute as add_enum_value, rename::execute as rename_enum_value},
+    key::{
+        create::execute as add_foreign_key, delete::execute as drop_foreign_key,
+        key_changes_supported, rename::execute as rename_foreign_key,
+    },
+};
 pub use launch::RuniqueMigrator;
-pub use rename::{rename_enum_type, rename_enum_value, rename_foreign_key};
 
 #[cfg(all(test, feature = "sqlite"))]
 mod tests {

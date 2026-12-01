@@ -1,5 +1,5 @@
 //! The `makemigrations` command: the master (`crate::master`) checks the project
-//! and connects, then hands the run to the orchestrator (`orchestrator`), which goes through the steps (`steps`):
+//! and connects, then hands what it holds (`FromMaster`) to the orchestrator (`orchestrator`), which goes through the steps (`steps`):
 //! reads the models and the snapshots, compares them, checks what changed,
 //! and writes the migration files in one batch.
 use crate::{db::DatabaseEngine, migration::*};
@@ -14,17 +14,24 @@ use crate::migration::steps::{
         init_migrate,
         plan::{
             Plan, Stage, Stages, build_drop_plan, build_enum_plan, build_extend_plan,
-            build_main_plan, commit_plan, replace_waiting, starting_points, waiting_migrations,
+            build_main_plan, commit_plan, replace_waiting,
         },
     },
     parser::files::{
+        project_pk,
         scan::{merge_extend_schemas, scan_extend_blocks},
         snapshot::{self, snapshot_upgrades},
     },
 };
 
 mod orchestrator;
-use crate::master::BuilderMaster;
+use crate::{
+    master::FromMaster,
+    migration::{
+        migration_status::{self, MigrationFile, MigrationStatus},
+        recover::repair_interrupted_run_with_entities,
+    },
+};
 use orchestrator::BuilderOrchestrator;
 
 #[cfg(test)]
@@ -40,31 +47,32 @@ mod tests;
 /// from the same snapshots and its result takes the place of the migrations
 /// still waiting, instead of piling on them.
 ///
-/// `engine` is the one the project's database runs on: the command is
-/// connected to it before it gets here.
-pub fn run(
-    entities_path: &str,
-    migrations_path: &str,
-    force: bool,
-    engine: DatabaseEngine,
-) -> Result<()> {
-    BuilderOrchestrator::new(entities_path, migrations_path, engine)
-        .force(force)
-        .read()?
-        .compare()?
-        .check()?
-        .order()?
-        .create_files()
-        .build()
-}
-
-/// `makemigrations`: connects first, then plans and writes. An unreachable
-/// database stops the command before anything is read or written, and so
-/// does an engine in `.env` that the project is not compiled for.
-pub async fn makemigrations(entities_path: &str, migrations_path: &str, force: bool) -> Result<()> {
-    dotenvy::dotenv().ok();
-    BuilderMaster::new()
-        .force(force)
-        .makemigrations(entities_path, migrations_path)
-        .await
+/// `from_master` holds the project the master read and the database it is
+/// connected to. A run the power cut short is taken back first, then the
+/// status of each migration is read: the steps start from a project that is
+/// whole, and from what its database applied.
+pub(crate) async fn run(from_master: &FromMaster, force: bool) -> Result<()> {
+    let entities = from_master.paths.entities.as_str();
+    let migrations = from_master.paths.migrations.as_str();
+    // Before `lib.rs` is read: a cut run may have left it half written.
+    repair_interrupted_run_with_entities(
+        std::path::Path::new(migrations),
+        std::path::Path::new(entities),
+    )?;
+    let status = migration_status::read(&from_master.connection.db, migrations).await?;
+    // `Pk` in a model is the project's primary key type, not this build's.
+    project_pk::with_project_pk(
+        entities,
+        || Ok(from_master.primary_key),
+        || {
+            BuilderOrchestrator::new(from_master, status)
+                .force(force)
+                .read()?
+                .compare()?
+                .check()?
+                .order()?
+                .create_files()
+                .build()
+        },
+    )
 }

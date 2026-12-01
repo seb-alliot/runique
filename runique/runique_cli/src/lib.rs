@@ -14,3 +14,5 @@ pub mod new_project;
 pub mod test_runner;
 pub mod utils;
 pub(crate) mod versions;
+
+pub use master::{Command, Paths, execute};

@@ -5,15 +5,15 @@
 //! - [`write`]: its text, given to the one function that writes that case;
 //! - [`Instruction::order`]: when it runs in `up`;
 //! - [`Instruction::inverse`]: what undoes it;
-//! - [`Instruction::runs_on`]: whether an engine has anything to run for it;
-//! - [`body`]: a whole `up` or `down`, by its [`Direction`], for an engine.
+//! - [`Instruction::runs_on`]: whether there is anything to run for it, by
+//!   the way the database keeps an enum;
+//! - [`body`]: a whole `up` or `down`, by its [`Direction`].
 //!
 //! A `down` is never written on its own: it is the `up` read backwards, each
 //! instruction replaced by its inverse.
-use super::{constraints::fk_constraint_name, create, delete, modify, rename};
-use crate::{
-    db::DatabaseEngine,
-    migration::types::{ColumnType, EnumPlace, ParsedColumn, ParsedFk, ParsedIndex, ParsedSchema},
+use crate::migration::data::{self, key::fk_constraint_name};
+use crate::migration::types::{
+    ColumnType, EnumPlace, EnumStorage, ParsedColumn, ParsedFk, ParsedIndex, ParsedSchema,
 };
 
 /// Which body of a migration is written.
@@ -27,7 +27,7 @@ pub(super) enum Direction {
 /// snapshot, which `parser/seaorm.rs` reads back and so keeps to plain
 /// statements (keys apart from their table, no check around an index).
 #[derive(Clone, Copy)]
-pub(super) enum File {
+pub(crate) enum File {
     Migration,
     Snapshot,
 }
@@ -214,75 +214,83 @@ pub(super) fn write(instruction: &Instruction<'_>) -> String {
                 schema,
                 forward,
                 file,
-            } => create::table(schema, forward, *file),
-            Create::Column { table, column } => create::column(table, column),
+            } => data::table::create::write(schema, forward, *file),
+            Create::Column { table, column } => data::column::create::write(table, column),
             Create::Key {
                 table,
                 name,
                 key,
                 file,
             } => match file {
-                File::Migration => create::key(table, name, key),
-                File::Snapshot => create::snapshot_key(table, name, key),
+                File::Migration => data::key::create::write(table, name, key),
+                File::Snapshot => data::key::create::snapshot_key(table, name, key),
             },
-            Create::CycleKeys { keys } => create::cycle_keys(keys),
+            Create::CycleKeys { keys } => data::key::create::cycle_keys(keys),
             Create::Index {
                 table,
                 named_for,
                 index,
                 file,
-            } => create::index(table, guard(named_for, *file), index),
-            Create::EnumType { name, values } => create::enum_type(name, values),
-            Create::EnumValue { enum_name, value } => create::enum_value(enum_name, value),
+            } => data::index::create::write(table, guard(named_for, *file), index),
+            Create::EnumType { name, values } => data::enum_type::create::write(name, values),
+            Create::EnumValue { enum_name, value } => {
+                data::enum_value::create::write(enum_name, value)
+            }
         },
         Instruction::Delete(what) => match what {
-            Delete::Table { name, if_exists } => delete::table(name, *if_exists),
-            Delete::Column { table, column } => delete::column(table, &column.name),
+            Delete::Table { name, if_exists } => data::table::delete::write(name, *if_exists),
+            Delete::Column { table, column } => data::column::delete::write(table, &column.name),
             Delete::Key {
                 table, name, file, ..
             } => match file {
-                File::Migration => delete::key(table, name),
-                File::Snapshot => delete::snapshot_key(table, name),
+                File::Migration => data::key::delete::write(table, name),
+                File::Snapshot => data::key::delete::snapshot_key(table, name),
             },
-            Delete::CycleKeys { keys } => delete::cycle_keys(keys),
+            Delete::CycleKeys { keys } => data::key::delete::cycle_keys(keys),
             Delete::Index {
                 table,
                 named_for,
                 index,
                 file,
-            } => delete::index(table, guard(named_for, *file), index),
-            Delete::EnumType { name, .. } => delete::enum_type(name),
-            Delete::EnumValue { enum_name, value } => delete::enum_value(enum_name, value),
+            } => data::index::delete::write(table, guard(named_for, *file), index),
+            Delete::EnumType { name, .. } => data::enum_type::delete::write(name),
+            Delete::EnumValue { enum_name, value } => {
+                data::enum_value::delete::write(enum_name, value)
+            }
         },
         Instruction::Modify(what) => match what {
-            Modify::Column { table, to, .. } => modify::column(table, to),
-            Modify::ColumnType { column, from, to } => modify::column_type(column, *from, *to),
-            Modify::EnumColumn { table, from, to } => modify::enum_column(table, from, to),
+            Modify::Column { table, to, .. } => data::column::update::write(table, to),
+            Modify::ColumnType { column, from, to } => {
+                data::column::update::type_change(column, *from, *to)
+            }
+            Modify::EnumColumn { table, from, to } => {
+                data::enum_column::update::write(table, from, to)
+            }
         },
         Instruction::Rename(what) => match what {
-            Rename::Table { from, to } => rename::table(from, to),
-            Rename::Column { table, from, to } => rename::column(table, from, to),
+            Rename::Table { from, to } => data::table::rename::write(from, to),
+            Rename::Column { table, from, to } => data::column::rename::write(table, from, to),
             Rename::Key {
                 table,
                 from,
                 to,
                 key,
                 target,
-            } => rename::key(
+            } => data::key::rename::write(
                 table,
                 &fk_constraint_name(from.0, &key.from_column, from.1),
                 *to,
                 key,
                 target,
             ),
-            Rename::Index { table, from, to } => rename::index(table, *from, *to),
-            Rename::EnumType { from, to } => rename::enum_type(from, to),
+            Rename::Index { table, from, to } => data::index::rename::write(table, *from, *to),
+            Rename::EnumType { from, to } => data::enum_type::rename::write(from, to),
             Rename::EnumValue {
                 enum_name,
                 from,
                 to,
                 places,
-            } => rename::enum_value(enum_name, from, to, places),
+            } => data::enum_value::rename::write(enum_name, from, to, places),
         },
     }
 }
@@ -449,15 +457,15 @@ impl<'a> Instruction<'a> {
         })
     }
 
-    /// Whether `engine` has anything to run for this instruction. Only
-    /// PostgreSQL keeps an enum as an object of its own, with a type to
-    /// create, to rename, to give a value to and to drop: under MySQL and
-    /// SQLite an enum column is text, and of an enum only a renamed value
-    /// has something to write, in the rows. Everything else runs everywhere.
-    pub(super) fn runs_on(&self, engine: &DatabaseEngine) -> bool {
-        match engine {
-            DatabaseEngine::PostgreSQL => true,
-            DatabaseEngine::MySQL | DatabaseEngine::SQLite => !matches!(
+    /// Whether there is anything to run for this instruction on a database
+    /// that keeps an enum as `storage`. Kept as an object of its own, an
+    /// enum has a type to create, to rename, to give a value to and to drop;
+    /// kept as text, only a renamed value has something to write, in the
+    /// rows. Everything else runs everywhere.
+    pub(super) fn runs_on(&self, storage: EnumStorage) -> bool {
+        match storage {
+            EnumStorage::Database => true,
+            EnumStorage::Text => !matches!(
                 self,
                 Instruction::Create(Create::EnumType { .. } | Create::EnumValue { .. })
                     | Instruction::Delete(Delete::EnumType { .. })
@@ -474,15 +482,16 @@ pub(super) fn chain(instructions: &[Instruction<'_>]) -> String {
 
 /// A body of a migration, from the instructions of its `up` in any order:
 /// `Up` puts them in theirs; `Down` runs that order backwards, each
-/// instruction replaced by its inverse. With an `engine`, the body holds
-/// what that engine has something to run for and nothing else; without one
-/// it holds every instruction, for a file that is not written for an engine.
+/// instruction replaced by its inverse. With a `storage`, the body holds
+/// what a database keeping its enums that way has something to run for and
+/// nothing else; without one it holds every instruction, for a file that is
+/// not written for an engine.
 pub(super) fn body(
     instructions: &[Instruction<'_>],
     direction: Direction,
-    engine: Option<&DatabaseEngine>,
+    storage: Option<EnumStorage>,
 ) -> String {
-    let wanted = |instruction: &Instruction<'_>| engine.is_none_or(|e| instruction.runs_on(e));
+    let wanted = |instruction: &Instruction<'_>| storage.is_none_or(|s| instruction.runs_on(s));
     let mut ordered: Vec<&Instruction<'_>> = instructions.iter().collect();
     // Stable: the instructions of one step keep the order they were given in.
     ordered.sort_by_key(|instruction| instruction.order());
@@ -506,8 +515,6 @@ pub(super) fn body(
 mod tests {
     use super::*;
     use crate::migration::types::FkAction;
-
-    const PG: DatabaseEngine = DatabaseEngine::PostgreSQL;
 
     fn column(name: &str, col_type: ColumnType) -> ParsedColumn {
         ParsedColumn {
@@ -611,9 +618,9 @@ mod tests {
                 forward,
                 file: File::Migration
             }),
-            create::table(&d.schema, forward, File::Migration),
+            data::table::create::write(&d.schema, forward, File::Migration),
             Order::CreateTable,
-            Some(delete::table("books", false)),
+            Some(data::table::delete::write("books", false)),
             true
         );
         case!(
@@ -622,9 +629,9 @@ mod tests {
                 table: "books",
                 column: title
             }),
-            create::column("books", title),
+            data::column::create::write("books", title),
             Order::CreateColumns,
-            Some(delete::column("books", "title")),
+            Some(data::column::delete::write("books", "title")),
             true
         );
         case!(
@@ -635,9 +642,9 @@ mod tests {
                 key,
                 file: File::Migration
             }),
-            create::key("books", &key_name(), key),
+            data::key::create::write("books", &key_name(), key),
             Order::CreateKeys,
-            Some(delete::key("books", &key_name())),
+            Some(data::key::delete::write("books", &key_name())),
             true
         );
         case!(
@@ -648,17 +655,17 @@ mod tests {
                 key,
                 file: File::Snapshot
             }),
-            create::snapshot_key("books", &key_name(), key),
+            data::key::create::snapshot_key("books", &key_name(), key),
             Order::CreateKeys,
-            Some(delete::snapshot_key("books", &key_name())),
+            Some(data::key::delete::snapshot_key("books", &key_name())),
             true
         );
         case!(
             "create cycle keys",
             Instruction::Create(Create::CycleKeys { keys: cycle }),
-            create::cycle_keys(cycle),
+            data::key::create::cycle_keys(cycle),
             Order::CreateCycleKeys,
-            Some(delete::cycle_keys(cycle)),
+            Some(data::key::delete::cycle_keys(cycle)),
             true
         );
         case!(
@@ -669,9 +676,13 @@ mod tests {
                 index: fk_index,
                 file: File::Migration
             }),
-            create::index("library", Some("books"), fk_index),
+            data::index::create::write("library", Some("books"), fk_index),
             Order::CreateIndexes,
-            Some(delete::index("library", Some("books"), fk_index)),
+            Some(data::index::delete::write(
+                "library",
+                Some("books"),
+                fk_index
+            )),
             true
         );
         case!(
@@ -682,9 +693,9 @@ mod tests {
                 index: fk_index,
                 file: File::Snapshot
             }),
-            create::index("library", None, fk_index),
+            data::index::create::write("library", None, fk_index),
             Order::CreateIndexes,
-            Some(delete::index("library", None, fk_index)),
+            Some(data::index::delete::write("library", None, fk_index)),
             true
         );
         case!(
@@ -693,9 +704,9 @@ mod tests {
                 name: "genre",
                 values
             }),
-            create::enum_type("genre", values),
+            data::enum_type::create::write("genre", values),
             Order::CreateEnumTypes,
-            Some(delete::enum_type("genre")),
+            Some(data::enum_type::delete::write("genre")),
             false
         );
         case!(
@@ -704,7 +715,7 @@ mod tests {
                 enum_name: "genre",
                 value: "Essai"
             }),
-            create::enum_value("genre", "Essai"),
+            data::enum_value::create::write("genre", "Essai"),
             Order::CreateEnumValues,
             None,
             false
@@ -715,7 +726,7 @@ mod tests {
                 name: "books",
                 if_exists: true
             }),
-            delete::table("books", true),
+            data::table::delete::write("books", true),
             Order::DeleteTable,
             None,
             true
@@ -726,7 +737,7 @@ mod tests {
                 name: "books",
                 if_exists: false
             }),
-            delete::table("books", false),
+            data::table::delete::write("books", false),
             Order::DeleteTable,
             None,
             true
@@ -737,9 +748,9 @@ mod tests {
                 table: "books",
                 column: title
             }),
-            delete::column("books", "title"),
+            data::column::delete::write("books", "title"),
             Order::DeleteColumns,
-            Some(create::column("books", title)),
+            Some(data::column::create::write("books", title)),
             true
         );
         case!(
@@ -750,9 +761,9 @@ mod tests {
                 key,
                 file: File::Migration
             }),
-            delete::key("books", &key_name()),
+            data::key::delete::write("books", &key_name()),
             Order::DeleteKeys,
-            Some(create::key("books", &key_name(), key)),
+            Some(data::key::create::write("books", &key_name(), key)),
             true
         );
         case!(
@@ -763,17 +774,17 @@ mod tests {
                 key,
                 file: File::Snapshot
             }),
-            delete::snapshot_key("books", &key_name()),
+            data::key::delete::snapshot_key("books", &key_name()),
             Order::DeleteKeys,
-            Some(create::snapshot_key("books", &key_name(), key)),
+            Some(data::key::create::snapshot_key("books", &key_name(), key)),
             true
         );
         case!(
             "delete cycle keys",
             Instruction::Delete(Delete::CycleKeys { keys: cycle }),
-            delete::cycle_keys(cycle),
+            data::key::delete::cycle_keys(cycle),
             Order::DeleteKeys,
-            Some(create::cycle_keys(cycle)),
+            Some(data::key::create::cycle_keys(cycle)),
             true
         );
         case!(
@@ -784,9 +795,13 @@ mod tests {
                 index: fk_index,
                 file: File::Migration
             }),
-            delete::index("library", Some("books"), fk_index),
+            data::index::delete::write("library", Some("books"), fk_index),
             Order::DeleteIndexes,
-            Some(create::index("library", Some("books"), fk_index)),
+            Some(data::index::create::write(
+                "library",
+                Some("books"),
+                fk_index
+            )),
             true
         );
         case!(
@@ -797,9 +812,9 @@ mod tests {
                 index: fk_index,
                 file: File::Snapshot
             }),
-            delete::index("library", None, fk_index),
+            data::index::delete::write("library", None, fk_index),
             Order::DeleteIndexes,
-            Some(create::index("library", None, fk_index)),
+            Some(data::index::create::write("library", None, fk_index)),
             true
         );
         case!(
@@ -808,9 +823,9 @@ mod tests {
                 name: "genre",
                 values
             }),
-            delete::enum_type("genre"),
+            data::enum_type::delete::write("genre"),
             Order::DeleteEnumTypes,
-            Some(create::enum_type("genre", values)),
+            Some(data::enum_type::create::write("genre", values)),
             false
         );
         case!(
@@ -819,9 +834,9 @@ mod tests {
                 enum_name: "genre",
                 value: "Essai"
             }),
-            delete::enum_value("genre", "Essai"),
+            data::enum_value::delete::write("genre", "Essai"),
             Order::DeleteEnumValues,
-            Some(create::enum_value("genre", "Essai")),
+            Some(data::enum_value::create::write("genre", "Essai")),
             true
         );
         case!(
@@ -831,9 +846,9 @@ mod tests {
                 from: title,
                 to: summary
             }),
-            modify::column("books", summary),
+            data::column::update::write("books", summary),
             Order::ModifyColumns,
-            Some(modify::column("books", title)),
+            Some(data::column::update::write("books", title)),
             true
         );
         case!(
@@ -843,7 +858,7 @@ mod tests {
                 from: ColumnType::String,
                 to: ColumnType::Integer
             }),
-            modify::column_type("title", ColumnType::String, ColumnType::Integer),
+            data::column::update::type_change("title", ColumnType::String, ColumnType::Integer),
             Order::ModifyColumns,
             None,
             true
@@ -855,9 +870,9 @@ mod tests {
                 from: title,
                 to: summary
             }),
-            modify::enum_column("books", title, summary),
+            data::enum_column::update::write("books", title, summary),
             Order::ModifyColumns,
-            Some(modify::enum_column("books", summary, title)),
+            Some(data::enum_column::update::write("books", summary, title)),
             true
         );
         case!(
@@ -866,9 +881,9 @@ mod tests {
                 from: "books",
                 to: "library"
             }),
-            rename::table("books", "library"),
+            data::table::rename::write("books", "library"),
             Order::RenameTable,
-            Some(rename::table("library", "books")),
+            Some(data::table::rename::write("library", "books")),
             true
         );
         case!(
@@ -878,9 +893,9 @@ mod tests {
                 from: "title",
                 to: "name"
             }),
-            rename::column("books", "title", "name"),
+            data::column::rename::write("books", "title", "name"),
             Order::RenameColumns,
-            Some(rename::column("books", "name", "title")),
+            Some(data::column::rename::write("books", "name", "title")),
             true
         );
         case!(
@@ -892,7 +907,7 @@ mod tests {
                 key,
                 target: "authors"
             }),
-            rename::key(
+            data::key::rename::write(
                 "library",
                 &fk_constraint_name("books", "author_id", "authors"),
                 ("library", "writers"),
@@ -900,7 +915,7 @@ mod tests {
                 "authors"
             ),
             Order::RenameKeys,
-            Some(rename::key(
+            Some(data::key::rename::write(
                 "library",
                 &fk_constraint_name("library", "author_id", "writers"),
                 ("books", "authors"),
@@ -916,9 +931,9 @@ mod tests {
                 from: (fk_index, "books"),
                 to: (plain, "library")
             }),
-            rename::index("library", (fk_index, "books"), (plain, "library")),
+            data::index::rename::write("library", (fk_index, "books"), (plain, "library")),
             Order::RenameIndexes,
-            Some(rename::index(
+            Some(data::index::rename::write(
                 "library",
                 (plain, "library"),
                 (fk_index, "books")
@@ -931,9 +946,9 @@ mod tests {
                 from: "genre",
                 to: "category"
             }),
-            rename::enum_type("genre", "category"),
+            data::enum_type::rename::write("genre", "category"),
             Order::RenameEnumTypes,
-            Some(rename::enum_type("category", "genre")),
+            Some(data::enum_type::rename::write("category", "genre")),
             false
         );
         case!(
@@ -944,9 +959,11 @@ mod tests {
                 to: "Novel",
                 places
             }),
-            rename::enum_value("genre", "Roman", "Novel", places),
+            data::enum_value::rename::write("genre", "Roman", "Novel", places),
             Order::RenameEnumValues,
-            Some(rename::enum_value("genre", "Novel", "Roman", places)),
+            Some(data::enum_value::rename::write(
+                "genre", "Novel", "Roman", places
+            )),
             true
         );
         out
@@ -1120,21 +1137,24 @@ mod tests {
         });
     }
 
-    // Every arm of `runs_on`: PostgreSQL runs everything; MySQL and SQLite
-    // nothing about an enum type, nor a value given to an enum.
+    // Every arm of `runs_on`: an enum kept as an object of the database,
+    // everything runs; kept as text, nothing about an enum type, nor a value
+    // given to an enum.
     #[test]
     fn an_engine_runs_what_it_has_something_for() {
         with_cases!(|cases| {
             for case in &cases {
-                assert!(case.instruction.runs_on(&PG), "{}", case.name);
-                for engine in [DatabaseEngine::MySQL, DatabaseEngine::SQLite] {
-                    assert_eq!(
-                        case.instruction.runs_on(&engine),
-                        case.on_text_engines,
-                        "{} on {engine:?}",
-                        case.name
-                    );
-                }
+                assert!(
+                    case.instruction.runs_on(EnumStorage::Database),
+                    "{}",
+                    case.name
+                );
+                assert_eq!(
+                    case.instruction.runs_on(EnumStorage::Text),
+                    case.on_text_engines,
+                    "{} as text",
+                    case.name
+                );
             }
         });
     }
@@ -1194,32 +1214,39 @@ mod tests {
             ],
         );
         let expected = [
-            rename::table("shelf", "books"),
-            rename::column("books", "title", "name"),
-            create::column("books", &d.summary),
-            delete::column("books", "title"),
+            data::table::rename::write("shelf", "books"),
+            data::column::rename::write("books", "title", "name"),
+            data::column::create::write("books", &d.summary),
+            data::column::delete::write("books", "title"),
         ]
         .concat();
         assert_eq!(body(&given, Direction::Up, None), expected);
-        assert_eq!(body(&given, Direction::Up, Some(&PG)), expected);
+        assert_eq!(
+            body(&given, Direction::Up, Some(EnumStorage::Database)),
+            expected
+        );
 
         let given = instructions(&d, &["rename value", "create column", "enum type"]);
         let all = [
-            create::enum_type("genre", &d.values),
-            create::column("books", &d.summary),
-            rename::enum_value("genre", "Roman", "Novel", &d.places),
+            data::enum_type::create::write("genre", &d.values),
+            data::column::create::write("books", &d.summary),
+            data::enum_value::rename::write("genre", "Roman", "Novel", &d.places),
         ]
         .concat();
         let on_text = [
-            create::column("books", &d.summary),
-            rename::enum_value("genre", "Roman", "Novel", &d.places),
+            data::column::create::write("books", &d.summary),
+            data::enum_value::rename::write("genre", "Roman", "Novel", &d.places),
         ]
         .concat();
         assert_eq!(body(&given, Direction::Up, None), all);
-        assert_eq!(body(&given, Direction::Up, Some(&PG)), all);
-        for engine in [DatabaseEngine::MySQL, DatabaseEngine::SQLite] {
-            assert_eq!(body(&given, Direction::Up, Some(&engine)), on_text);
-        }
+        assert_eq!(
+            body(&given, Direction::Up, Some(EnumStorage::Database)),
+            all
+        );
+        assert_eq!(
+            body(&given, Direction::Up, Some(EnumStorage::Text)),
+            on_text
+        );
     }
 
     // `Down` runs that order backwards, each instruction replaced by its
@@ -1232,41 +1259,45 @@ mod tests {
         assert_eq!(
             body(&given, Direction::Down, None),
             [
-                create::column("books", &d.title),
-                rename::table("books", "shelf"),
+                data::column::create::write("books", &d.title),
+                data::table::rename::write("books", "shelf"),
             ]
             .concat()
         );
 
         let given = instructions(&d, &["enum type", "rename value", "create column"]);
         let all = [
-            rename::enum_value("genre", "Novel", "Roman", &d.places),
-            delete::column("books", "summary"),
-            delete::enum_type("genre"),
+            data::enum_value::rename::write("genre", "Novel", "Roman", &d.places),
+            data::column::delete::write("books", "summary"),
+            data::enum_type::delete::write("genre"),
         ]
         .concat();
         let on_text = [
-            rename::enum_value("genre", "Novel", "Roman", &d.places),
-            delete::column("books", "summary"),
+            data::enum_value::rename::write("genre", "Novel", "Roman", &d.places),
+            data::column::delete::write("books", "summary"),
         ]
         .concat();
         assert_eq!(body(&given, Direction::Down, None), all);
-        assert_eq!(body(&given, Direction::Down, Some(&PG)), all);
-        for engine in [DatabaseEngine::MySQL, DatabaseEngine::SQLite] {
-            assert_eq!(body(&given, Direction::Down, Some(&engine)), on_text);
-        }
+        assert_eq!(
+            body(&given, Direction::Down, Some(EnumStorage::Database)),
+            all
+        );
+        assert_eq!(
+            body(&given, Direction::Down, Some(EnumStorage::Text)),
+            on_text
+        );
 
         // An added value stays on the way down: nothing undoes it.
         let given = instructions(&d, &["enum value", "create column"]);
         assert_eq!(
             body(&given, Direction::Down, None),
-            delete::column("books", "summary")
+            data::column::delete::write("books", "summary")
         );
         assert_eq!(
             body(&given, Direction::Up, None),
             [
-                create::column("books", &d.summary),
-                create::enum_value("genre", "Essai"),
+                data::column::create::write("books", &d.summary),
+                data::enum_value::create::write("genre", "Essai"),
             ]
             .concat()
         );
@@ -1279,8 +1310,8 @@ mod tests {
         assert_eq!(
             chain(&given),
             [
-                delete::column("books", "title"),
-                rename::table("shelf", "books")
+                data::column::delete::write("books", "title"),
+                data::table::rename::write("shelf", "books")
             ]
             .concat()
         );

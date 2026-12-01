@@ -143,3 +143,45 @@ impl From<Router> for Routes {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::routing::get;
+
+    fn page() -> MethodRouter {
+        get(|| async {})
+    }
+
+    #[test]
+    fn the_root_is_free_until_a_route_takes_it() {
+        assert!(Routes::new().root_is_free());
+        assert!(Routes::new().route("/about", page()).root_is_free());
+        assert!(!Routes::new().route("/", page()).root_is_free());
+    }
+
+    // The paths of a plain Axum router can't be read back: `/` may be one.
+    #[test]
+    fn the_root_is_not_surely_free_once_a_plain_router_is_part_of_the_set() {
+        assert!(!Routes::from(Router::new()).root_is_free());
+        assert!(!Routes::new().merge(Router::new()).root_is_free());
+    }
+
+    #[cfg(feature = "admin")]
+    #[test]
+    fn an_admin_route_takes_the_root_only_when_it_is_declared_there() {
+        let declared_at = |path: &str| {
+            let mut routes = Routes::new();
+            routes.add_admin_route::<crate::auth::user::Entity>(
+                path,
+                "page",
+                page(),
+                AdminView::Standalone,
+            );
+            routes.root_is_free()
+        };
+        assert!(declared_at("/gated/page"), "the root is left free");
+        assert!(!declared_at("/"));
+        assert!(!declared_at(""), "an empty path is the root");
+    }
+}

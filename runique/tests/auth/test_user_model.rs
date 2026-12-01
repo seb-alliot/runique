@@ -54,6 +54,15 @@ fn test_runique_user_is_active() {
 }
 
 #[test]
+fn test_runique_user_is_active_false_for_an_inactive_account() {
+    let model = Model {
+        is_active: false,
+        ..make_model()
+    };
+    assert!(!model.is_active());
+}
+
+#[test]
 fn test_runique_user_is_superuser_false() {
     let model = make_model();
     assert!(!model.is_superuser());

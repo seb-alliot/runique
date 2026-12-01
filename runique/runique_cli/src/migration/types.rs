@@ -84,6 +84,60 @@ pub enum EnumChange {
     Altered,
 }
 
+/// How the database of a project keeps an enum: PostgreSQL as an object of
+/// its own, a type to create, to rename, to give a value to and to drop;
+/// MySQL and SQLite as text in the column, with nothing beside it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EnumStorage {
+    Text,
+    Database,
+}
+
+impl EnumStorage {
+    /// The one place an engine is turned into the way it keeps an enum: the
+    /// master asks once, and what it hands on is never worked out again.
+    pub fn of(engine: &crate::db::DatabaseEngine) -> Self {
+        use crate::db::DatabaseEngine;
+        match engine {
+            DatabaseEngine::PostgreSQL => Self::Database,
+            DatabaseEngine::MySQL | DatabaseEngine::SQLite => Self::Text,
+        }
+    }
+
+    /// The same for a migration that runs, which only has its connection to
+    /// ask; `None` for an engine Runique doesn't run on.
+    pub(crate) fn of_backend(backend: sea_orm::DbBackend) -> Option<Self> {
+        use sea_orm::DbBackend;
+        match backend {
+            DbBackend::Postgres => Some(Self::Database),
+            DbBackend::MySql | DbBackend::Sqlite => Some(Self::Text),
+            _ => None,
+        }
+    }
+}
+
+/// How a database lets the keys of an existing table change: PostgreSQL and
+/// MySQL add and remove a key in place; SQLite refuses, the table would have
+/// to be rebuilt.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum KeySupport {
+    InPlace,
+    Refused,
+}
+
+impl KeySupport {
+    /// For a migration that runs, by its connection; `None` for an engine
+    /// Runique doesn't run on.
+    pub(crate) fn of_backend(backend: sea_orm::DbBackend) -> Option<Self> {
+        use sea_orm::DbBackend;
+        match backend {
+            DbBackend::Postgres | DbBackend::MySql => Some(Self::InPlace),
+            DbBackend::Sqlite => Some(Self::Refused),
+            _ => None,
+        }
+    }
+}
+
 /// What brings an enum from its snapshot to what the models declare: the
 /// output of the diff for an enum, as [`Changes`] is for a table.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -212,5 +266,50 @@ impl Changes {
             && self.dropped_fks.is_empty()
             && self.added_indexes.is_empty()
             && self.dropped_indexes.is_empty()
+    }
+}
+
+#[cfg(test)]
+mod enum_storage_tests {
+    use super::{EnumStorage, KeySupport};
+    use crate::db::DatabaseEngine;
+    use sea_orm::DbBackend;
+
+    #[test]
+    fn only_sqlite_refuses_to_change_the_keys_of_an_existing_table() {
+        assert_eq!(
+            KeySupport::of_backend(DbBackend::Postgres),
+            Some(KeySupport::InPlace)
+        );
+        assert_eq!(
+            KeySupport::of_backend(DbBackend::MySql),
+            Some(KeySupport::InPlace)
+        );
+        assert_eq!(
+            KeySupport::of_backend(DbBackend::Sqlite),
+            Some(KeySupport::Refused)
+        );
+    }
+
+    // The command asks by the engine of the project, a migration that runs
+    // by its connection: both say the same of each engine.
+    #[test]
+    fn only_postgresql_keeps_an_enum_as_an_object_of_the_database() {
+        for (engine, backend, storage) in [
+            (
+                DatabaseEngine::PostgreSQL,
+                DbBackend::Postgres,
+                EnumStorage::Database,
+            ),
+            (DatabaseEngine::MySQL, DbBackend::MySql, EnumStorage::Text),
+            (DatabaseEngine::SQLite, DbBackend::Sqlite, EnumStorage::Text),
+        ] {
+            assert_eq!(EnumStorage::of(&engine), storage, "{engine:?}");
+            assert_eq!(
+                EnumStorage::of_backend(backend),
+                Some(storage),
+                "{backend:?}"
+            );
+        }
     }
 }

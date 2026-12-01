@@ -87,7 +87,7 @@ fn extend_enum_column_default_is_emitted_on_add_all_engines() {
     let found = enums_of_schemas(std::slice::from_ref(schema));
     let created = generate_enum_file(
         &diff_enum(None, &found[0]),
-        &crate::db::DatabaseEngine::PostgreSQL,
+        EnumStorage::of(&crate::db::DatabaseEngine::PostgreSQL),
     );
     assert!(
         created.contains(

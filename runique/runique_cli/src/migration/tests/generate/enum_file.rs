@@ -61,7 +61,7 @@ fn created() -> EnumChanges {
 
 #[test]
 fn postgres_a_created_enum_is_created_with_its_values_and_dropped_by_down() {
-    let file = generate_enum_file(&created(), &PG);
+    let file = generate_enum_file(&created(), EnumStorage::of(&PG));
     let (up, down) = bodies(&file);
 
     assert_eq!(
@@ -83,7 +83,7 @@ fn a_renamed_value_is_one_call_with_every_place() {
             renamed_values: vec![("Roman".into(), "Novel".into())],
             ..altered()
         },
-        &PG,
+        EnumStorage::of(&PG),
     );
     let (up, down) = bodies(&file);
 
@@ -112,7 +112,7 @@ fn down_takes_the_renames_back_in_reverse() {
             places: places(&[("t", "c")]),
             ..altered()
         },
-        &PG,
+        EnumStorage::of(&PG),
     );
     let (up, down) = bodies(&file);
 
@@ -140,7 +140,7 @@ fn postgres_an_added_value_is_added_and_stays_on_the_way_down() {
             added_values: strings(&["Essai", "Conte"]),
             ..altered()
         },
-        &PG,
+        EnumStorage::of(&PG),
     );
     let (up, down) = bodies(&file);
 
@@ -169,7 +169,7 @@ fn postgres_a_value_taken_out_is_a_warning_and_down_gives_it_back() {
             dropped_values: strings(&["Essai"]),
             ..altered()
         },
-        &PG,
+        EnumStorage::of(&PG),
     );
     let (up, down) = bodies(&file);
 
@@ -200,7 +200,7 @@ fn postgres_renames_come_before_additions_and_warnings_last() {
             places: places(&[("books", "genre")]),
             ..altered()
         },
-        &PG,
+        EnumStorage::of(&PG),
     );
     let (up, down) = bodies(&file);
 
@@ -235,7 +235,7 @@ fn the_enum_is_named_in_lowercase_in_every_call() {
         added_values: strings(&["c"]),
         ..altered()
     };
-    let file = generate_enum_file(&renamed, &PG);
+    let file = generate_enum_file(&renamed, EnumStorage::of(&PG));
     assert!(!file.contains("OrderStatus"), "{file}");
     assert_eq!(
         file.matches(r#"(manager, "orderstatus","#).count(),
@@ -247,7 +247,7 @@ fn the_enum_is_named_in_lowercase_in_every_call() {
             name: "OrderStatus".into(),
             ..created()
         },
-        &PG,
+        EnumStorage::of(&PG),
     );
     assert_eq!(
         file.matches(r#"(manager, "orderstatus""#).count(),
@@ -271,7 +271,7 @@ fn renamed() -> EnumChanges {
 // the former name back.
 #[test]
 fn postgres_a_renamed_enum_takes_its_new_name_and_down_gives_the_former_back() {
-    let file = generate_enum_file(&renamed(), &PG);
+    let file = generate_enum_file(&renamed(), EnumStorage::of(&PG));
     let (up, down) = bodies(&file);
 
     assert_eq!(
@@ -292,7 +292,7 @@ fn postgres_a_renamed_enum_takes_its_new_name_and_down_gives_the_former_back() {
 #[test]
 fn where_the_column_is_text_a_renamed_enum_runs_nothing() {
     for engine in &TEXT {
-        let file = generate_enum_file(&renamed(), engine);
+        let file = generate_enum_file(&renamed(), EnumStorage::of(engine));
         let (up, down) = bodies(&file);
 
         assert!(calls(&up).is_empty() && calls(&down).is_empty(), "{file}");
@@ -310,7 +310,7 @@ fn a_rename_without_a_former_name_runs_nothing() {
             renamed_from: None,
             ..renamed()
         },
-        &PG,
+        EnumStorage::of(&PG),
     );
     let (up, down) = bodies(&file);
     assert!(calls(&up).is_empty() && calls(&down).is_empty(), "{file}");
@@ -326,7 +326,7 @@ const NOTHING: &str = r#"// Nothing to run on this engine for the enum "genre""#
 #[test]
 fn where_the_column_is_text_a_created_enum_runs_nothing() {
     for engine in &TEXT {
-        let file = generate_enum_file(&created(), engine);
+        let file = generate_enum_file(&created(), EnumStorage::of(engine));
         let (up, down) = bodies(&file);
 
         assert!(calls(&up).is_empty() && calls(&down).is_empty(), "{file}");
@@ -350,7 +350,7 @@ fn where_the_column_is_text_an_added_value_runs_nothing() {
                 added_values: strings(&["Essai"]),
                 ..altered()
             },
-            engine,
+            EnumStorage::of(engine),
         );
         let (up, down) = bodies(&file);
 
@@ -371,14 +371,17 @@ fn the_engine_decides_what_the_file_holds() {
         ..altered()
     };
     for changes in [created(), added] {
-        let on_postgres = generate_enum_file(&changes, &PG);
+        let on_postgres = generate_enum_file(&changes, EnumStorage::of(&PG));
         assert!(!on_postgres.contains("Nothing to run"), "{on_postgres}");
         for engine in &TEXT {
-            assert_ne!(generate_enum_file(&changes, engine), on_postgres);
+            assert_ne!(
+                generate_enum_file(&changes, EnumStorage::of(engine)),
+                on_postgres
+            );
         }
         assert_eq!(
-            generate_enum_file(&changes, &TEXT[0]),
-            generate_enum_file(&changes, &TEXT[1])
+            generate_enum_file(&changes, EnumStorage::of(&TEXT[0])),
+            generate_enum_file(&changes, EnumStorage::of(&TEXT[1]))
         );
     }
 }
@@ -391,9 +394,9 @@ fn a_renamed_value_is_the_same_file_on_every_engine() {
         renamed_values: vec![("Roman".into(), "Novel".into())],
         ..altered()
     };
-    let on_postgres = generate_enum_file(&renamed, &PG);
+    let on_postgres = generate_enum_file(&renamed, EnumStorage::of(&PG));
     for engine in &TEXT {
-        let file = generate_enum_file(&renamed, engine);
+        let file = generate_enum_file(&renamed, EnumStorage::of(engine));
         assert_eq!(file, on_postgres);
         assert!(!file.contains("Nothing to run"), "{file}");
     }
@@ -409,7 +412,7 @@ fn where_the_column_is_text_a_value_taken_out_is_a_warning_only() {
                 dropped_values: strings(&["Essai"]),
                 ..altered()
             },
-            engine,
+            EnumStorage::of(engine),
         );
         let (up, down) = bodies(&file);
 
@@ -440,7 +443,7 @@ fn where_the_column_is_text_only_the_rename_runs() {
                 places: places(&[("books", "genre")]),
                 ..altered()
             },
-            engine,
+            EnumStorage::of(engine),
         );
         let (up, down) = bodies(&file);
 
@@ -481,11 +484,11 @@ fn a_value_is_written_as_a_string_whatever_it_holds() {
         },
     ] {
         for engine in [&PG, &TEXT[0], &TEXT[1]] {
-            let file = generate_enum_file(&changes, engine);
+            let file = generate_enum_file(&changes, EnumStorage::of(engine));
             assert_rust(&file);
             assert!(!file.contains("panic!(\"x\""), "{file}");
         }
-        let on_postgres = generate_enum_file(&changes, &PG);
+        let on_postgres = generate_enum_file(&changes, EnumStorage::of(&PG));
         assert!(on_postgres.contains(r#"a\"); panic!(\"x"#), "{on_postgres}");
     }
 }
@@ -499,7 +502,7 @@ fn a_place_is_written_as_strings_whatever_its_names_hold() {
             places: places(&[("t\"; drop", "c\\")]),
             ..altered()
         },
-        &PG,
+        EnumStorage::of(&PG),
     );
     assert_rust(&file);
     assert!(file.contains(r#"("t\"; drop", "c\\")"#), "{file}");
@@ -516,14 +519,14 @@ fn what_is_written_in_a_comment_stays_on_its_line() {
                 dropped_values: strings(&[hostile]),
                 ..altered()
             },
-            engine,
+            EnumStorage::of(engine),
         );
         let named = generate_enum_file(
             &EnumChanges {
                 name: hostile.into(),
                 ..created()
             },
-            engine,
+            EnumStorage::of(engine),
         );
         for file in [dropped, named] {
             let (up, _) = bodies(&file);

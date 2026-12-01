@@ -1,15 +1,25 @@
 //! Which engine a migration runs on, read on its open connection.
 pub(crate) mod postgres;
-pub(crate) mod server;
-pub(crate) mod sqlite;
-pub(crate) mod text;
 
+use crate::migration::types::{EnumStorage, KeySupport};
 use runique_i18n::tf;
 use sea_orm::{ConnectionTrait, DbBackend, DbErr};
 use sea_orm_migration::SchemaManager;
 
 pub(crate) fn backend(manager: &SchemaManager<'_>) -> DbBackend {
     manager.get_connection().get_database_backend()
+}
+
+/// How the database a migration runs on keeps an enum.
+pub(crate) fn enum_storage(manager: &SchemaManager<'_>) -> Result<EnumStorage, DbErr> {
+    let backend = backend(manager);
+    EnumStorage::of_backend(backend).ok_or_else(|| unsupported(backend))
+}
+
+/// How the database a migration runs on lets the keys of a table change.
+pub(crate) fn key_support(manager: &SchemaManager<'_>) -> Result<KeySupport, DbErr> {
+    let backend = backend(manager);
+    KeySupport::of_backend(backend).ok_or_else(|| unsupported(backend))
 }
 
 pub(crate) fn unsupported(backend: DbBackend) -> DbErr {

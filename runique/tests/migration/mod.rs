@@ -38,6 +38,7 @@ pub mod test_eihwaz_tables_pk;
 pub mod test_enum_column_multi_db;
 pub mod test_enum_migrations_multi_db;
 pub mod test_foreign_key;
+pub mod test_framework_migrations;
 pub mod test_generators;
 pub mod test_helpers;
 pub mod test_hooks_def;

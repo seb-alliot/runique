@@ -14,8 +14,10 @@
 //! application runs with, is `runique::schema`.
 pub mod steps;
 
+pub(crate) mod data;
 pub mod helpers;
 pub mod makemigrations;
+pub(crate) mod migration_status;
 pub mod paths;
 pub(crate) mod recover;
 pub mod runtime;
@@ -26,7 +28,6 @@ mod tests;
 
 // Re-exports
 pub use helpers::{db_columns, has_marker, without_marker};
-pub use makemigrations::{makemigrations, run};
 pub use paths::*;
 pub use sea_query::ForeignKeyAction;
 pub use steps::{apply::applied_migrations, changes::*, diff::*, generate::*, parser::*};

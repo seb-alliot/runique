@@ -860,6 +860,28 @@ mod reset_link_tests {
     }
 
     #[test]
+    fn each_reason_no_link_went_out_reads_differently_and_a_failure_names_its_cause() {
+        use super::ResetLinkError;
+        let messages = [
+            ResetLinkError::Blocked.to_string(),
+            ResetLinkError::NoMailer.to_string(),
+            ResetLinkError::Token(sea_orm::DbErr::Custom("no table".into())).to_string(),
+            ResetLinkError::Render("no template".into()).to_string(),
+            ResetLinkError::Send("no server".into()).to_string(),
+        ];
+        for (i, message) in messages.iter().enumerate() {
+            assert!(!message.is_empty(), "reason {i}");
+            assert!(!messages[..i].contains(message), "reason {i}: {message}");
+        }
+        for (message, cause) in messages[2..]
+            .iter()
+            .zip(["no table", "no template", "no server"])
+        {
+            assert!(message.contains(cause), "{message}");
+        }
+    }
+
+    #[test]
     fn a_blocked_account_gets_no_link_and_a_new_or_active_one_does() {
         let mut account = crate::auth::user::Model {
             id: crate::schema::pk::Pk::default(),

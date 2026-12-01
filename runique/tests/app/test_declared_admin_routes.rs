@@ -3024,6 +3024,44 @@ async fn the_superuser_creates_a_group_and_answers_for_it() {
     }
 }
 
+/// Editing a group saves its name and never who answers for it: the
+/// superuser holds every right on the groups, and `responsable_id` and
+/// `repris_par` sent with the form still change nothing.
+#[tokio::test]
+#[serial]
+async fn editing_a_group_never_changes_who_answers_for_it() {
+    let base = spawn_with("", probe_routes()).await;
+    let su = signed_in(&base, SUPERUSER).await;
+    let url = format!("{base}/secret-admin/groupes/1/edit");
+    let page = text(&su, url.clone()).await;
+    for column in ["responsable_id", "repris_par"] {
+        assert!(!page.contains(&format!("name=\"{column}\"")), "{column}");
+    }
+    let token = hidden_value(&page, "csrf_token").expect("the page carries a CSRF token");
+    let name = hidden_value(&page, "runique_form").expect("the page carries the form's name");
+    let forged = pk(MEMBER).to_string();
+    su.post(url)
+        .form(&[
+            ("csrf_token", token.as_str()),
+            ("runique_form", name.as_str()),
+            ("nom", "relus"),
+            ("is_staff", "true"),
+            ("is_active", "true"),
+            ("responsable_id", forged.as_str()),
+            ("repris_par", forged.as_str()),
+        ])
+        .send()
+        .await
+        .unwrap();
+    let groups = text(&su, format!("{base}/probe/groups")).await;
+    assert!(
+        groups.contains(&format!("relus:{}", pk(ADMIN))),
+        "renamed, still alice's: {groups}"
+    );
+    let list = text(&su, format!("{base}/secret-admin/groupes/list")).await;
+    assert!(!list.contains("data-taken-by"), "taken back by nobody");
+}
+
 /// Saves group `g`'s grid with only `boxes` ticked.
 async fn save_group_grid(
     client: &reqwest::Client,

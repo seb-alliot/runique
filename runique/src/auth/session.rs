@@ -64,7 +64,51 @@ fn auth_session_ttl_secs() -> i64 {
 
 #[cfg(test)]
 mod ttl_tests {
-    use super::{DEFAULT_AUTH_SESSION_TTL_SECS, resolve_ttl_secs};
+    use super::{
+        AUTH_SESSION_TTL_SECS, DEFAULT_AUTH_SESSION_TTL_SECS, auth_session_ttl_secs,
+        resolve_ttl_secs, set_auth_session_ttl_secs,
+    };
+    use tracing_test::traced_test;
+
+    // Set once, the duration never changes: one that differs is told in the
+    // journal, the same one again is not.
+    #[traced_test]
+    #[test]
+    fn a_second_duration_changes_nothing_and_only_one_that_differs_is_logged() {
+        // Whoever set it first in this process, it is set from here on.
+        set_auth_session_ttl_secs(DEFAULT_AUTH_SESSION_TTL_SECS);
+        let recorded = auth_session_ttl_secs();
+        let logged = |attempted: i64| {
+            let word = format!("attempted={attempted}");
+            let found = std::cell::Cell::new(false);
+            logs_assert(|lines: &[&str]| {
+                found.set(
+                    lines
+                        .iter()
+                        .any(|line| line.split_whitespace().any(|part| part == word)),
+                );
+                Ok(())
+            });
+            found.get()
+        };
+
+        set_auth_session_ttl_secs(recorded);
+        assert!(!logged(recorded), "the same duration again");
+
+        set_auth_session_ttl_secs(recorded + 1);
+        assert!(logged(recorded + 1), "another duration");
+        assert_eq!(auth_session_ttl_secs(), recorded);
+    }
+
+    // Process-wide and set once: the default is the value given, so no other
+    // test of this process signs in with another lifetime.
+    #[test]
+    fn the_duration_given_at_build_time_is_the_one_a_sign_in_reads() {
+        set_auth_session_ttl_secs(DEFAULT_AUTH_SESSION_TTL_SECS);
+        let recorded = AUTH_SESSION_TTL_SECS.get().copied();
+        assert!(recorded.is_some(), "nothing recorded");
+        assert_eq!(Some(auth_session_ttl_secs()), recorded);
+    }
 
     #[test]
     fn ttl_uses_builder_value_else_default() {
@@ -426,6 +470,100 @@ impl std::error::Error for LoginError {}
 impl From<tower_sessions::session::Error> for LoginError {
     fn from(e: tower_sessions::session::Error) -> Self {
         Self::Session(e)
+    }
+}
+
+#[cfg(test)]
+mod cycle_session_id_tests {
+    use super::cycle_session_id;
+    use async_trait::async_trait;
+    use std::sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    };
+    use tower_sessions::{
+        Session, SessionStore,
+        session::{Id, Record},
+        session_store,
+    };
+    use tracing_test::traced_test;
+
+    /// A store that refuses to forget an id, `refusals` times.
+    #[derive(Debug)]
+    struct Refusing {
+        refusals: AtomicUsize,
+    }
+
+    #[async_trait]
+    impl SessionStore for Refusing {
+        async fn save(&self, _record: &Record) -> session_store::Result<()> {
+            Ok(())
+        }
+
+        async fn load(&self, _id: &Id) -> session_store::Result<Option<Record>> {
+            Ok(None)
+        }
+
+        async fn delete(&self, _id: &Id) -> session_store::Result<()> {
+            let left = self.refusals.load(Ordering::SeqCst);
+            if left == 0 {
+                return Ok(());
+            }
+            self.refusals.store(left - 1, Ordering::SeqCst);
+            Err(session_store::Error::Backend("refused".into()))
+        }
+    }
+
+    fn session(refusals: usize) -> Session {
+        let store = Refusing {
+            refusals: AtomicUsize::new(refusals),
+        };
+        Session::new(None, Arc::new(store), None)
+    }
+
+    /// How many lines of the journal tell a failed renewal.
+    fn renewals_logged(lines: &[&str]) -> usize {
+        lines
+            .iter()
+            .filter(|line| line.contains("cycle session id"))
+            .count()
+    }
+
+    #[traced_test]
+    #[tokio::test]
+    async fn one_refusal_is_logged_once_and_the_id_is_renewed() {
+        assert!(cycle_session_id(&session(1)).await.is_ok());
+        logs_assert(|lines: &[&str]| match renewals_logged(lines) {
+            1 => Ok(()),
+            n => Err(format!("{n} lines")),
+        });
+    }
+
+    #[traced_test]
+    #[tokio::test]
+    async fn two_refusals_are_logged_twice_and_the_failure_is_given_back() {
+        assert!(cycle_session_id(&session(2)).await.is_err());
+        logs_assert(|lines: &[&str]| match renewals_logged(lines) {
+            2 => Ok(()),
+            n => Err(format!("{n} lines")),
+        });
+    }
+}
+
+#[cfg(test)]
+mod login_error_tests {
+    use super::LoginError;
+
+    #[test]
+    fn a_refused_sign_in_says_why_and_a_store_failure_names_its_cause() {
+        let cannot = LoginError::CannotSignIn.to_string();
+        let store = LoginError::Session(tower_sessions::session::Error::Store(
+            tower_sessions::session_store::Error::Backend("store down".into()),
+        ))
+        .to_string();
+        assert!(!cannot.is_empty());
+        assert_ne!(cannot, store);
+        assert!(store.contains("store down"), "{store}");
     }
 }
 

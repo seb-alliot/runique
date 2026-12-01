@@ -4,28 +4,22 @@
 //! `rename`) on an object, each case written by its own function.
 mod alter;
 mod builder;
-mod columns;
-mod constraints;
-mod create;
-mod delete;
 mod enum_file;
 mod enum_snapshot;
 pub(crate) mod init_migrate;
-mod instruction;
+pub(crate) mod instruction;
 pub(crate) mod lib_file;
-mod modify;
 pub(crate) mod plan;
-mod rename;
 
-pub use columns::col_type_method;
+pub use crate::migration::data::column::col_type_method;
 pub use enum_file::generate_enum_file;
 pub use enum_snapshot::generate_enum_snapshot_file;
 pub use lib_file::{ensure_admin_migration_positioned, update_migration_lib};
 
+use crate::migration::data::key::{fk_constraint_name, key_changes_guard};
 use crate::migration::types::{Changes, ParsedColumn, ParsedFk, ParsedSchema};
 use alter::{alter_plan, body_has_code};
 use builder::BuilderPlan;
-use constraints::{fk_constraint_name, key_changes_guard};
 use instruction::{Create, Delete, File, Instruction, chain};
 
 /// Generates the migration file for a CREATE TABLE.
@@ -44,9 +38,6 @@ pub struct CycleKeys<'a> {
     /// Keys of tables created before this one that point to it: (their table, key).
     pub closing: Vec<(&'a str, &'a ParsedFk)>,
 }
-
-const NOT_SQLITE: &str =
-    "manager.get_connection().get_database_backend() != sea_orm::DbBackend::Sqlite";
 
 /// The CREATE file of a table, with the keys of an FK cycle placed per engine.
 pub fn generate_create_file_in_cycle(schema: &ParsedSchema, keys: &CycleKeys<'_>) -> String {
@@ -279,16 +270,4 @@ fn wrap_in_file(up: &str, down: &str) -> String {
         up = up.trim_end(),
         down = down.trim_end()
     )
-}
-
-fn indent(code: &str, prefix: &str) -> String {
-    code.lines()
-        .map(|l| {
-            if l.is_empty() {
-                "\n".to_string()
-            } else {
-                format!("{prefix}{l}\n")
-            }
-        })
-        .collect()
 }

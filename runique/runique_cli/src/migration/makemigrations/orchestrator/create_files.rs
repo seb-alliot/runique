@@ -5,8 +5,11 @@ impl BuilderOrchestrator<'_> {
     /// written yet, and no file knows yet which migration it starts from:
     /// `build` says it, once the stages are in order.
     pub(in crate::migration::makemigrations) fn create_files(mut self) -> Self {
-        let (migrations_path, timestamp, engine) =
-            (self.migrations_path, self.timestamp.as_str(), &self.engine);
+        let (migrations_path, timestamp, storage) = (
+            self.migrations_path,
+            self.timestamp.as_str(),
+            self.enum_storage,
+        );
         let stages = &mut self.stages;
         let enum_changes = &self.enum_changes;
         let enums =
@@ -20,21 +23,21 @@ impl BuilderOrchestrator<'_> {
             enums(EnumChange::Created),
             migrations_path,
             timestamp,
-            engine,
+            storage,
         );
         build_enum_plan(
             stages.files_of(Stage::RenameEnums),
             enums(EnumChange::Renamed),
             migrations_path,
             timestamp,
-            engine,
+            storage,
         );
         build_enum_plan(
             stages.files_of(Stage::EnumValues),
             enums(EnumChange::Altered),
             migrations_path,
             timestamp,
-            engine,
+            storage,
         );
         let tables = stages.files_of(Stage::Tables);
         build_main_plan(

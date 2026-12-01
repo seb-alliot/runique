@@ -10,20 +10,17 @@ mod mark_waiting;
 mod replace_waiting;
 mod stage;
 mod stages;
-mod starting_points;
-mod waiting_migrations;
 
 use crate::{
     atomic::SourceItems,
-    db::DatabaseEngine,
     migration::{
         helpers::{journal, write_files},
-        steps::generate::lib_file::{lib_modules, planned_lib, strip_sea_orm_cli_placeholder_file},
+        steps::generate::lib_file::{planned_lib, strip_sea_orm_cli_placeholder_file},
         *,
     },
 };
 use anyhow::Result;
-use std::{collections::BTreeMap, fs, path::PathBuf};
+use std::{collections::BTreeMap, path::PathBuf};
 
 use mark_waiting::mark_waiting;
 
@@ -36,8 +33,6 @@ pub(crate) use commit_plan::commit_plan;
 pub(crate) use replace_waiting::replace_waiting;
 pub(crate) use stage::Stage;
 pub(crate) use stages::Stages;
-pub(crate) use starting_points::starting_points;
-pub(crate) use waiting_migrations::waiting_migrations;
 
 /// A fully-computed migration plan: everything to create/write/register, no side effects.
 /// Built before any IO so the destructive guard and a single atomic commit can run on it.

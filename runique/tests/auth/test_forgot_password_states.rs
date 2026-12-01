@@ -5,17 +5,38 @@
 use crate::helpers::{
     db,
     framework_tables::{RESET_TOKENS_DDL, USERS_DDL},
-    pk::pk_sql_literal,
+    pk::{pk, pk_sql_literal},
 };
 use axum::{Router, routing::get};
 use runique::{
     app::RuniqueApp,
+    auth::{ExtraContextFn, PasswordResetConfig},
     config::RuniqueConfig,
+    db::ADb,
     sea_orm::{ConnectionTrait, DatabaseConnection},
+    security::reset_token,
 };
 use serial_test::serial;
+use std::{
+    sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    },
+    time::Duration,
+};
 
 async fn spawn() -> (String, DatabaseConnection) {
+    // Several requests in a row from one address: above the default rate limit.
+    spawn_with(|mut pr| {
+        pr.max_requests = 100;
+        pr
+    })
+    .await
+}
+
+async fn spawn_with(
+    reset: impl FnOnce(PasswordResetConfig) -> PasswordResetConfig,
+) -> (String, DatabaseConnection) {
     let dbc = db::fresh_db().await;
     db::exec(&dbc, USERS_DDL).await;
     db::exec(&dbc, RESET_TOKENS_DDL).await;
@@ -40,11 +61,7 @@ async fn spawn() -> (String, DatabaseConnection) {
     let app = RuniqueApp::builder(config)
         .with_database(dbc.clone())
         .routes(Router::new().route("/", get(|| async { "ok" })))
-        // Several requests in a row from one address: above the default rate limit.
-        .with_password_reset(|mut pr| {
-            pr.max_requests = 100;
-            pr
-        })
+        .with_password_reset(reset)
         .static_files(|s| s.enabled(false))
         .build()
         .await
@@ -165,4 +182,93 @@ async fn the_reset_pages_are_styled_without_inline_css() {
     let reset = include_str!("../../templates/auth/reset_password.html");
     assert!(!reset.contains("<style") && !reset.contains("style=\""));
     assert_eq!(reset.matches("{% messages %}").count(), 1);
+}
+
+/// A link for the active account, as its email carries it.
+async fn link_token(db: &DatabaseConnection) -> String {
+    reset_token::generate(
+        &ADb::from_connection(db.clone()),
+        pk(2),
+        Duration::from_secs(600),
+    )
+    .await
+    .unwrap()
+}
+
+/// The forgot page and the reset page count against one limit, the project's:
+/// past it the address is refused on both, and told to wait for its window.
+#[tokio::test]
+#[serial]
+async fn the_reset_pages_refuse_an_address_past_the_limit_the_project_set() {
+    let (base, _db) = spawn_with(|mut pr| {
+        pr.max_requests = 3;
+        pr.retry_after = 120;
+        pr
+    })
+    .await;
+    let client = reqwest::Client::new();
+    let forgot = format!("{base}/forgot-password");
+    for n in 1..=3 {
+        let page = client.get(&forgot).send().await.unwrap();
+        assert_eq!(page.status().as_u16(), 200, "request {n}");
+    }
+    for url in [forgot, format!("{base}/reset-password/any")] {
+        let refused = client.get(&url).send().await.unwrap();
+        assert_eq!(refused.status().as_u16(), 429, "{url}");
+        let wait: u64 = refused.headers()["retry-after"]
+            .to_str()
+            .unwrap()
+            .parse()
+            .unwrap();
+        assert!(
+            (61..=120).contains(&wait),
+            "the project's window, not the default minute: {wait}"
+        );
+    }
+}
+
+/// The project's hook runs before each of the two pages is rendered.
+#[tokio::test]
+#[serial]
+async fn the_extra_context_hook_runs_for_the_forgot_page_and_for_the_reset_page() {
+    let calls = Arc::new(AtomicUsize::new(0));
+    let counted = calls.clone();
+    let hook: ExtraContextFn = Arc::new(move |_req| {
+        let counted = counted.clone();
+        Box::pin(async move {
+            counted.fetch_add(1, Ordering::SeqCst);
+        })
+    });
+    let (base, db) = spawn_with(|pr| pr.extra_context(hook)).await;
+
+    let forgot = reqwest::get(format!("{base}/forgot-password"))
+        .await
+        .unwrap();
+    assert_eq!(forgot.status().as_u16(), 200);
+    assert_eq!(calls.load(Ordering::SeqCst), 1, "the forgot page");
+
+    let token = link_token(&db).await;
+    let reset = reqwest::get(format!("{base}/reset-password/{token}"))
+        .await
+        .unwrap();
+    assert_eq!(reset.status().as_u16(), 200);
+    assert_eq!(calls.load(Ordering::SeqCst), 2, "the reset page");
+}
+
+/// The page a link opens carries the link's token in its form.
+#[tokio::test]
+#[serial]
+async fn the_reset_page_a_link_opens_carries_its_token_in_the_form() {
+    let (base, db) = spawn().await;
+    let token = link_token(&db).await;
+    let page = reqwest::get(format!("{base}/reset-password/{token}"))
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    assert!(
+        page.contains(&format!("name=\"token\" value=\"{token}\"")),
+        "{page}"
+    );
 }
