@@ -58,12 +58,13 @@ Disk full, write permission denied, file locked: the command stops, undoes every
 
 ## After a power cut
 
-A power cut, or a killed process, leaves Runique no time to undo. The journal left on disk is what makes the repair possible, **the next time the same command runs**:
+A power cut, or a killed process, leaves Runique no time to undo. The journal left on disk is what makes the repair possible, **the next time a command runs**:
 
 | You run again | What Runique does first |
 | --- | --- |
 | `runique new my_project` | it removes the unfinished project, then creates it as usual |
 | `runique makemigrations` | it puts `migration/src/` back as it was, then computes the migrations |
+| `runique migration up`, `down` or `status` | it repairs `migration/` and `migration/src/` the same way, then runs the command |
 
 The repair is announced by one line:
 
@@ -72,14 +73,6 @@ An interrupted run was repaired in 'migration/src'.
 ```
 
 If the cut happened during the final cleanup, every file was already in place: Runique simply finishes the cleanup. For `runique new`, the project is then complete, and the command answers that the folder already exists.
-
-### `runique migration` waits for the repair
-
-`runique migration up`, `down` and `status` only read the migrations: they repair nothing. As long as a journal is present in `migration/` or `migration/src/`, they refuse to start, so that half-written migrations are never applied:
-
-```text
-A makemigrations run was interrupted in 'migration/src'. Run makemigrations again before applying the migrations.
-```
 
 ---
 

@@ -83,6 +83,7 @@ The `runique` command decided the primary key type and the engine from its own f
 | ✓ | All-or-nothing `migration up` on PostgreSQL and SQLite: when a migration fails, none of that run stays applied (one transaction around the run) |
 | ☐ | All-or-nothing `migration up` on MySQL, by compensation |
 | ✓ | Snapshots written when applied: `makemigrations` no longer writes any, `migration up` writes the one of each table it changed once the run succeeded and removes the "pending" mark |
+| ✓ | `migration up`, `down` and `status` repair a batch of files cut short (power cut, killed process) before they start, instead of refusing |
 | ☐ | Snapshots brought back by `migration down` |
 | ☐ | Tables already in the database without being recorded: checked, then recorded without being recreated |
 | ☐ | `migration down`: undoes the last migration, leaving nothing half done, and removes the generated migration; also removes a generated migration not applied yet |

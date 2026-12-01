@@ -3,9 +3,10 @@ use anyhow::Result;
 use runique_i18n::tf;
 use std::path::Path;
 
-/// Refuses what cannot run: a path with no migration crate behind it, or a
-/// crate a `makemigrations` cut short left half written.
-pub(in crate::master) fn runnable(migrations_path: &str) -> Result<()> {
+/// Refuses a path with no migration crate behind it. A run the power cut
+/// short is not refused here: the command takes it back itself, before it
+/// reads anything.
+pub(crate) fn runnable(migrations_path: &str) -> Result<()> {
     let migration_dir = crate_dir(migrations_path);
     // Checked first: cargo's own error for a wrong path is a raw "manifest
     // path does not exist".
@@ -17,18 +18,6 @@ pub(in crate::master) fn runnable(migrations_path: &str) -> Result<()> {
                 &[migration_dir]
             )
         );
-    }
-
-    // A `makemigrations` the power cut short left files it will take back:
-    // nothing of them is applied. Refused, not repaired: this command writes
-    // no file, the one that wrote them puts them right.
-    for dir in [migration_dir, migrations_path] {
-        if crate::atomic::interrupted(Path::new(dir)) {
-            anyhow::bail!(
-                "{}",
-                tf(runique_i18n::keys::cli::migrate::error::INTERRUPTED, &[dir])
-            );
-        }
     }
     Ok(())
 }

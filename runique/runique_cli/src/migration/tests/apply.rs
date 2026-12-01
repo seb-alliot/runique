@@ -235,34 +235,131 @@ fn a_path_without_a_crate_is_refused_before_anything_is_read(engine: &TestEngine
 }
 on_every_engine!(a_path_without_a_crate_is_refused_before_anything_is_read);
 
-fn a_run_cut_short_is_refused_before_anything_is_read(engine: &TestEngine) {
-    // Where the journal is: the crate, its `src`, or both.
+// A run the power cut short, wherever its journal is (the crate, its `src`,
+// or both), is taken back by the next command before it launches the crate:
+// the journals are gone, the project is as it was, and the crate was started.
+fn a_run_cut_short_is_repaired_before_the_crate_is_launched(engine: &TestEngine) {
     for (in_crate, in_src) in [(true, false), (false, true), (true, true)] {
-        let dir = TempDir::new();
-        let (entities, migrations) = crate_project(&dir);
-        if in_crate {
-            cut_journal(&dir.join("migration"), false, &[("main.rs", true)], &[]);
-        }
-        if in_src {
-            cut_journal(Path::new(&migrations), false, &[("lib.rs", true)], &[]);
-        }
-        // The crate comes first when both wait to be repaired.
-        let named = if in_crate {
-            dir.join("migration").to_str().unwrap().to_string()
-        } else {
-            migrations.clone()
-        };
+        for command in Command::EVERY {
+            let dir = TempDir::new();
+            let (entities, migrations) = crate_project(&dir);
+            let before = sources(&dir);
+            if in_crate {
+                cut_journal(&dir.join("migration"), false, &[("main.rs", true)], &[]);
+            }
+            if in_src {
+                cut_journal(Path::new(&migrations), false, &[("lib.rs", true)], &[]);
+            }
 
-        assert_every_command_refused(
-            &dir,
-            &entities,
-            &migrations,
-            engine,
-            &tf(key::INTERRUPTED, &[named.as_str()]),
-        );
+            command_on(
+                command,
+                &entities,
+                &migrations,
+                &engine.url,
+                engine.features,
+                &AtomicBool::new(false),
+            )
+            .unwrap();
+
+            let case = format!("{command:?}, crate: {in_crate}, src: {in_src}");
+            assert!(
+                !crate::atomic::interrupted(&dir.join("migration")),
+                "{case}"
+            );
+            assert!(
+                !crate::atomic::interrupted(Path::new(&migrations)),
+                "{case}"
+            );
+            assert_eq!(
+                launched(&dir).map(|(args, _)| args),
+                Some(command.args()),
+                "{case}"
+            );
+            assert_eq!(sources(&dir), before, "{case}");
+        }
     }
 }
-on_every_engine!(a_run_cut_short_is_refused_before_anything_is_read);
+on_every_engine!(a_run_cut_short_is_repaired_before_the_crate_is_launched);
+
+// A file of the cut run changed since: nothing can be taken back. The
+// command stops there and names the folder; the crate is not launched and
+// the journal stays for the user to put the files right.
+fn a_run_that_cannot_be_repaired_launches_nothing(engine: &TestEngine) {
+    for in_crate in [true, false] {
+        let dir = TempDir::new();
+        let (entities, migrations) = crate_project(&dir);
+        let folder = if in_crate {
+            dir.join("migration")
+        } else {
+            Path::new(&migrations).to_path_buf()
+        };
+        cut_journal(&folder, false, &[("new.rs", false)], &[]);
+        fs::write(folder.join("new.rs"), "someone's").unwrap();
+        let before = dir.entries();
+
+        for command in Command::EVERY {
+            let error = command_on(
+                command,
+                &entities,
+                &migrations,
+                &engine.url,
+                engine.features,
+                &AtomicBool::new(false),
+            )
+            .unwrap_err();
+            assert_eq!(
+                error.to_string(),
+                tf(
+                    runique_i18n::keys::cli::recover::error::INTERRUPTED_RUN,
+                    &[folder.display()]
+                ),
+                "{command:?}, crate: {in_crate}"
+            );
+            assert!(launched(&dir).is_none(), "{command:?}");
+            assert!(crate::atomic::interrupted(&folder), "{command:?}");
+            assert_eq!(dir.entries(), before, "{command:?}");
+        }
+    }
+}
+on_every_engine!(a_run_that_cannot_be_repaired_launches_nothing);
+
+// The crate itself was being created when the power went, its manifest
+// already in place: the next command undoes that creation whole, then says
+// the crate is missing instead of leaving cargo to fail on it.
+fn a_crate_whose_creation_was_cut_is_undone_then_told_missing(engine: &TestEngine) {
+    for command in Command::EVERY {
+        let dir = TempDir::new();
+        let (entities, migrations) = crate_project(&dir);
+        let crate_at = dir.join("migration");
+        let manifest = crate_at.join("Cargo.toml");
+        fs::write(
+            crate_at.join("Cargo.toml.runique-tmp"),
+            fs::read(&manifest).unwrap(),
+        )
+        .unwrap();
+        cut_journal(&crate_at, false, &[("Cargo.toml", false)], &[]);
+
+        let error = command_on(
+            command,
+            &entities,
+            &migrations,
+            &engine.url,
+            engine.features,
+            &AtomicBool::new(false),
+        )
+        .unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            tf(key::CRATE_MISSING, &[crate_at.to_str().unwrap()]),
+            "{command:?}"
+        );
+        assert!(!manifest.exists(), "{command:?}");
+        assert!(!crate::atomic::interrupted(&crate_at), "{command:?}");
+        assert!(launched(&dir).is_none(), "{command:?}");
+    }
+}
+on_every_engine!(a_crate_whose_creation_was_cut_is_undone_then_told_missing);
 
 // Both defects at once: the missing crate is the one told.
 fn a_missing_crate_is_told_before_a_run_cut_short(engine: &TestEngine) {

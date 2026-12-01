@@ -256,8 +256,8 @@ fn drop_unused_enum_snapshots(entities_path: &str, migrations_path: &str) -> Res
 mod tests {
     use super::*;
     use crate::{
-        atomic::tests::{TempDir, cut_journal},
-        master::{BuilderMaster, Command, Paths, execute},
+        atomic::tests::TempDir,
+        master::{BuilderMaster, Command, Paths},
     };
     use runique_i18n::tf;
     use std::fs;
@@ -278,49 +278,6 @@ mod tests {
         fs::create_dir_all(dir.join("migration/src")).unwrap();
         fs::write(dir.join("migration/Cargo.toml"), "[package]").unwrap();
         dir.join("migration/src").to_str().unwrap().to_string()
-    }
-
-    // A `makemigrations` cut short left its journal: whatever the command,
-    // nothing is run, and the message says which folder to put right.
-    #[tokio::test]
-    async fn no_migration_is_applied_while_a_run_waits_to_be_repaired() {
-        let dir = TempDir::new();
-        let path = migration_crate(&dir);
-        cut_journal(std::path::Path::new(&path), false, &[("lib.rs", true)], &[]);
-
-        for command in LAUNCHING {
-            assert_eq!(
-                execute(command, Some(paths(&path)))
-                    .await
-                    .unwrap_err()
-                    .to_string(),
-                tf(
-                    runique_i18n::keys::cli::migrate::error::INTERRUPTED,
-                    &[path.as_str()]
-                ),
-                "{command:?}"
-            );
-        }
-    }
-
-    // The same when it is the crate itself that was being written.
-    #[tokio::test]
-    async fn no_migration_is_applied_while_the_crate_waits_to_be_repaired() {
-        let dir = TempDir::new();
-        let path = migration_crate(&dir);
-        let crate_dir = dir.join("migration");
-        cut_journal(&crate_dir, false, &[("src/lib.rs", false)], &[]);
-
-        assert_eq!(
-            execute(Command::Up, Some(paths(&path)))
-                .await
-                .unwrap_err()
-                .to_string(),
-            tf(
-                runique_i18n::keys::cli::migrate::error::INTERRUPTED,
-                &[crate_dir.to_str().unwrap()]
-            )
-        );
     }
 
     // ── What `up` records once it succeeded: tags cleared, snapshots written ──

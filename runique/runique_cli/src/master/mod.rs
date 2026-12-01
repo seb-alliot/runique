@@ -20,6 +20,7 @@ use apply::ApplyConnection;
 pub(crate) use apply::display;
 pub use apply::{Command, Paths};
 pub(crate) use apply::{Connection, FromMaster, Project, crate_dir};
+pub(crate) use validate::runnable;
 
 /// What `.env` says, one key at a time.
 type Env<'a> = Box<dyn Fn(&str) -> Option<String> + 'a>;
@@ -72,7 +73,7 @@ impl<'a> BuilderMaster<'a> {
     /// folders a project has when the command line doesn't say.
     pub(crate) async fn execute(self, command: Command, paths: Option<Paths>) -> Result<()> {
         let paths = paths.unwrap_or_default();
-        // The three that launch the migration crate: what can't run is
+        // The three that launch the migration crate: a missing crate is
         // refused first, before cargo is asked anything.
         match command {
             Command::Up | Command::Down { .. } | Command::Status => {

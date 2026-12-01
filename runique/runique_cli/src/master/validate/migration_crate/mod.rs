@@ -1,4 +1,4 @@
-//! Master 3.2: the migration crate must exist, and be whole.
+//! Master 3.2: the migration crate must exist.
 mod runnable;
 
-pub(in crate::master) use runnable::runnable;
+pub(crate) use runnable::runnable;

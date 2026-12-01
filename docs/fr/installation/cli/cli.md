@@ -64,7 +64,7 @@ Quand `up` a réussi, Runique enregistre ce qui vient d'être appliqué, en un s
 
 > Ne modifiez pas un modèle entre `runique makemigrations` et `runique migration up` : le snapshot est écrit depuis le modèle tel qu'il est au moment de l'application, et se trouverait en avance sur la base.
 
-Ces trois commandes refusent de partir tant qu'un `makemigrations` interrompu n'a pas été réparé : relancez `runique makemigrations` d'abord.
+Si une coupure a interrompu une écriture dans `migration/` (un `makemigrations`, un `migration up`), ces trois commandes la réparent avant de partir, et l'annoncent par une ligne. Voir [Écriture atomique des fichiers](https://runique.io/docs/fr/architecture/atomic).
 
 ---
 

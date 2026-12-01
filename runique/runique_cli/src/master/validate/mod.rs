@@ -4,4 +4,4 @@ mod features;
 mod migration_crate;
 
 pub(in crate::master) use features::ValidateFeatures;
-pub(in crate::master) use migration_crate::runnable;
+pub(crate) use migration_crate::runnable;

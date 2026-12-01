@@ -64,7 +64,7 @@ Once `up` succeeded, Runique records what was just applied, as one batch of file
 
 > Don't change a model between `runique makemigrations` and `runique migration up`: the snapshot is written from the model as it is when the migration is applied, and would be ahead of the database.
 
-These three commands refuse to start as long as an interrupted `makemigrations` hasn't been repaired: run `runique makemigrations` again first.
+If a power cut interrupted a write in `migration/` (a `makemigrations`, a `migration up`), these three commands repair it before they start, and say so in one line. See [Atomic file writes](https://runique.io/docs/en/architecture/atomic).
 
 ---
 

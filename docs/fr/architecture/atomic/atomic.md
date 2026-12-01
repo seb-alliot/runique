@@ -58,12 +58,13 @@ Disque plein, droit d'écriture refusé, fichier verrouillé : la commande s'arr
 
 ## Après une coupure
 
-Une coupure de courant, ou un processus tué, ne laisse pas à Runique le temps d'annuler. C'est le journal resté sur le disque qui permet de réparer, **au lancement suivant de la même commande** :
+Une coupure de courant, ou un processus tué, ne laisse pas à Runique le temps d'annuler. C'est le journal resté sur le disque qui permet de réparer, **au lancement suivant** :
 
 | Vous relancez | Ce que fait Runique d'abord |
 | --- | --- |
 | `runique new mon_projet` | il retire le projet inachevé, puis le crée normalement |
 | `runique makemigrations` | il remet `migration/src/` dans son état d'avant, puis calcule les migrations |
+| `runique migration up`, `down` ou `status` | il répare `migration/` et `migration/src/` de la même façon, puis lance la commande |
 
 La réparation est annoncée par une ligne :
 
@@ -72,14 +73,6 @@ Un lancement interrompu a été réparé dans 'migration/src'.
 ```
 
 Si la coupure est arrivée pendant le ménage final, les fichiers étaient déjà tous en place : Runique termine simplement le ménage. Pour `runique new`, le projet est alors complet, et la commande vous répond que le dossier existe déjà.
-
-### `runique migration` attend la réparation
-
-`runique migration up`, `down` et `status` ne font que lire les migrations : elles ne réparent rien. Tant qu'un journal est présent dans `migration/` ou `migration/src/`, elles refusent de partir, pour ne pas appliquer des migrations à moitié écrites :
-
-```text
-Un makemigrations a été interrompu dans 'migration/src'. Relancez makemigrations avant d'appliquer les migrations.
-```
 
 ---
 

@@ -5,7 +5,6 @@ pub mod error {
     pub const ENGINE_DEFAULTED: &str = "cli.migrate.error.engine_defaulted";
     pub const ENGINE_UNSUPPORTED: &str = "cli.migrate.error.engine_unsupported";
     pub const FAILED: &str = "cli.migrate.error.failed";
-    pub const INTERRUPTED: &str = "cli.migrate.error.interrupted";
     pub const RENAMED_FROM_KEPT: &str = "cli.migrate.error.renamed_from_kept";
     pub const SQLITE_KEY_CHANGE: &str = "cli.migrate.error.sqlite_key_change";
 }

@@ -83,6 +83,7 @@ La commande `runique` décidait du type de clé primaire et du moteur d'après s
 | ✓ | `migration up` en tout ou rien sous PostgreSQL et SQLite : si une migration échoue, aucune de celles du lancement ne reste appliquée (une transaction autour du lancement) |
 | ☐ | `migration up` en tout ou rien sous MySQL, par compensation |
 | ✓ | Snapshots écrits à l'application : `makemigrations` n'en écrit plus, `migration up` écrit celui de chaque table touchée une fois le lancement réussi et retire la marque « en attente » |
+| ✓ | `migration up`, `down` et `status` réparent un lot de fichiers coupé (courant, processus tué) avant de partir, au lieu de refuser |
 | ☐ | Snapshots ramenés en arrière par `migration down` |
 | ☐ | Tables déjà présentes en base sans être inscrites : vérifiées, puis inscrites sans être recréées |
 | ☐ | `migration down` : défait la dernière migration, sans rien laisser à moitié fait, et supprime la migration générée ; retire aussi une migration générée et pas encore appliquée |

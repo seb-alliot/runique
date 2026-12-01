@@ -298,7 +298,6 @@ pub const ALL: &[&str] = &[
     self::cli::migrate::error::ENGINE_DEFAULTED,
     self::cli::migrate::error::ENGINE_UNSUPPORTED,
     self::cli::migrate::error::FAILED,
-    self::cli::migrate::error::INTERRUPTED,
     self::cli::migrate::error::RENAMED_FROM_KEPT,
     self::cli::migrate::error::SQLITE_KEY_CHANGE,
     self::cli::migrate::info::COMPLETE_DOWN,

@@ -11,7 +11,6 @@
     "engine_unsupported": "Datenbank-Engine für diesen Vorgang nicht unterstützt: {}.",
     "cargo_missing": "cargo kann nicht gestartet werden. Ist Rust installiert und cargo im PATH?",
     "failed": "Das Migrations-Crate ist bei 'migrate {}' fehlgeschlagen (Exit-Code: {}).",
-    "interrupted": "Ein makemigrations-Lauf wurde in '{}' unterbrochen. Führen Sie makemigrations erneut aus, bevor Sie die Migrationen anwenden.",
     "renamed_from_kept": "{}: Die angewendeten `renamed_from` konnten nicht aus dieser Datei entfernt werden. Entfernen Sie sie von Hand.",
     "engine_defaulted": "Weder DATABASE_URL noch DB_ENGINE nennen eine bekannte Engine: Das Migrations-Crate verwendet SQLite. Ändern Sie bei Bedarf das runique-Feature in '{}'."
   }
