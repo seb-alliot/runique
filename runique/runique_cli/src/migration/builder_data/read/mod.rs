@@ -18,6 +18,7 @@ use crate::{
 };
 use anyhow::Result;
 use collect_data::CollectModels;
+use treat::NameChange;
 
 /// What was read, in the form every step after the reading works on.
 #[derive(Default)]
@@ -28,8 +29,8 @@ pub(crate) struct ReadState {
     pub(crate) extensions: Vec<ParsedSchema>,
     /// The tables of the models declared `managed: false`.
     pub(crate) paused: Vec<String>,
-    /// (former table, table), as the models declare them.
-    pub(crate) renames: Vec<(String, String)>,
+    /// The table renames the models declare.
+    pub(crate) renames: Vec<NameChange>,
     /// Every migration with its status.
     pub(crate) migrations: Vec<MigrationFile>,
     /// The snapshots of the models' tables, as they are read.
@@ -49,18 +50,20 @@ pub(crate) struct ReadState {
 /// of its migrations by its connection, what it has migrated. A model or a
 /// snapshot that can't be read, two parallel migrations and a migration the
 /// database applied that `lib.rs` doesn't name are refused here, before
-/// anything is compared or written.
+/// anything is compared or written. The reading itself refuses nothing: it
+/// notes what it can't read, and the validation refuses it once everything
+/// is read.
 pub(crate) async fn read(from_master: &FromMaster) -> Result<ReadState> {
     let entities_path = from_master.paths.entities.as_str();
     let migrations_path = from_master.paths.migrations.as_str();
     // `Pk` in a model is the project's primary key type, not this build's.
     let declared = runique_dsl::with_project_pk(from_master.primary_key, || {
         CollectModels::collect(entities_path)
-    })?;
+    });
     Ok(declared
         .collect_status(&from_master.connection.db, migrations_path)
         .await?
-        .collect_snapshots(migrations_path)?
+        .collect_snapshots(migrations_path)
         .treat()
         .validate_unreadable(entities_path)?
         .validate_parallel(migrations_path)?

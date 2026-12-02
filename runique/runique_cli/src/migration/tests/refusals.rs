@@ -665,8 +665,9 @@ fn a_name_of_64_characters_is_refused_and_one_of_63_is_not(engine: &TestEngine) 
 }
 on_every_engine!(a_name_of_64_characters_is_refused_and_one_of_63_is_not);
 
-// The lines told for each name: the name, its length, the limit, and what to
-// shorten. Added or dropped, the same.
+// The lines told for each name that is added: the name, its length, the limit,
+// and what to shorten. A key or an index that is dropped is never refused for
+// its name.
 #[test]
 fn the_names_too_long_are_listed_with_their_length() {
     let tail = "_owner_id_owner_fkey";
@@ -681,21 +682,16 @@ fn the_names_too_long_are_listed_with_their_length() {
             ..Default::default()
         }
     };
-    for dropped in [false, true] {
-        assert!(
-            collect_long_identifier_messages(&[key_changes(&at_limit, dropped)]).is_empty(),
-            "63, dropped: {dropped}"
-        );
-        let name = format!("{over}{tail}");
-        assert_eq!(
-            collect_long_identifier_messages(&[key_changes(&over, dropped)]),
-            [tf(
-                key::KEY_NAME_TOO_LONG,
-                &[name.as_str(), "64", "63", "owner_id"]
-            )],
-            "64, dropped: {dropped}"
-        );
-    }
+    assert!(collect_long_identifier_messages(&[key_changes(&at_limit, false)]).is_empty());
+    let name = format!("{over}{tail}");
+    assert_eq!(
+        collect_long_identifier_messages(&[key_changes(&over, false)]),
+        [tf(
+            key::KEY_NAME_TOO_LONG,
+            &[name.as_str(), "64", "63", "owner_id"]
+        )]
+    );
+    assert!(collect_long_identifier_messages(&[key_changes(&over, true)]).is_empty());
 
     let index_changes = |name: &str, dropped: bool| {
         let indexes = vec![named_index(name, &["city"], false)];
@@ -707,17 +703,12 @@ fn the_names_too_long_are_listed_with_their_length() {
         }
     };
     let (short, long) = ("i".repeat(63), "i".repeat(64));
-    for dropped in [false, true] {
-        assert!(
-            collect_long_identifier_messages(&[index_changes(&short, dropped)]).is_empty(),
-            "63, dropped: {dropped}"
-        );
-        assert_eq!(
-            collect_long_identifier_messages(&[index_changes(&long, dropped)]),
-            [tf(key::INDEX_NAME_TOO_LONG, &[long.as_str(), "64", "63"])],
-            "64, dropped: {dropped}"
-        );
-    }
+    assert!(collect_long_identifier_messages(&[index_changes(&short, false)]).is_empty());
+    assert_eq!(
+        collect_long_identifier_messages(&[index_changes(&long, false)]),
+        [tf(key::INDEX_NAME_TOO_LONG, &[long.as_str(), "64", "63"])]
+    );
+    assert!(collect_long_identifier_messages(&[index_changes(&long, true)]).is_empty());
 
     // Every table is looked at, and the keys come before the indexes.
     let both = Changes {
@@ -727,7 +718,7 @@ fn the_names_too_long_are_listed_with_their_length() {
     let lines = collect_long_identifier_messages(&[
         key_changes(&at_limit, false),
         both,
-        index_changes(&long, true),
+        index_changes(&long, false),
     ]);
     assert_eq!(lines.len(), 3, "{lines:?}");
     assert!(lines[0].contains(&over), "{lines:?}");

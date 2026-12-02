@@ -1246,13 +1246,16 @@ mod finalize_tests {
         let tag = uuid::Uuid::new_v4();
         let cwd = std::env::current_dir().unwrap();
 
-        for (root, top) in [
-            (format!("192.0.2.10-{tag}"), format!("192.0.2.10-{tag}")),
-            (
+        let mut roots = vec![(format!("192.0.2.10-{tag}"), format!("192.0.2.10-{tag}"))];
+        // Unix only: Windows has no folder named `http:`, a `:` is refused in
+        // a name there.
+        if cfg!(unix) {
+            roots.push((
                 format!("http://192.0.2.10/media-{tag}"),
                 "http:".to_string(),
-            ),
-        ] {
+            ));
+        }
+        for (root, top) in roots {
             let top_existed = cwd.join(&top).exists();
             // Staged under MEDIA_ROOT, as `parse_multipart` does.
             let staging = cwd

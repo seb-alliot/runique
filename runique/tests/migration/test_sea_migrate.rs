@@ -203,7 +203,13 @@ async fn test_sea_migrate_reset_mysql() {
 #[tokio::test]
 async fn test_sea_migrate_reset_sqlite() {
     let db_file = std::env::temp_dir().join("runique_test_sea_migration_reset.db");
-    let sqlite_url = format!("sqlite://{}?mode=rwc", db_file.display());
+    // Written by the connection rule: the migration crate gives the address
+    // to SeaORM as it is, which reads a Windows path (`C:\…`) encoded only.
+    let sqlite_url =
+        runique::db::DatabaseConfig::from_url(format!("sqlite://{}?mode=rwc", db_file.display()))
+            .expect("sqlite url")
+            .build()
+            .url;
 
     sea_migrate(&sqlite_url, &["fresh"]);
 

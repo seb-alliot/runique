@@ -37,7 +37,10 @@ fn a_list_field_renamed_from_renames_its_table() {
         let model = model_with(GENRES, fields, "");
         assert_eq!(
             model.renames,
-            [("t_genres".to_string(), "t_styles".to_string())],
+            [NameChange {
+                from: "t_genres".to_string(),
+                to: "t_styles".to_string(),
+            }],
             "{fields}"
         );
     }

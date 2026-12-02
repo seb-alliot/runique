@@ -10,42 +10,42 @@ pub fn generate_snapshot_file(schema: &ParsedSchema) -> String {
     let table = schema.table_name.as_str();
     // Snapshot keeps FKs as separate stmts (never inline) so the `parser/seaorm.rs` round-trip is stable.
     let mut up = vec![Instruction::Create(Create::Table {
-        schema,
-        forward: &[],
+        schema: schema.clone(),
+        forward: Vec::new(),
         file: File::Snapshot,
     })];
     let mut down: Vec<Instruction> = Vec::new();
     for key in &schema.foreign_keys {
         let name = fk_constraint_name(table, &key.from_column, &key.to_table);
         up.push(Instruction::Create(Create::Key {
-            table,
+            table: table.to_string(),
             name: name.clone(),
-            key,
+            key: key.clone(),
             file: File::Snapshot,
         }));
         down.push(Instruction::Delete(Delete::Key {
-            table,
+            table: table.to_string(),
             name,
-            key,
+            key: key.clone(),
             file: File::Snapshot,
         }));
     }
     for index in &schema.indexes {
         up.push(Instruction::Create(Create::Index {
-            table,
-            named_for: table,
-            index,
+            table: table.to_string(),
+            named_for: table.to_string(),
+            index: index.clone(),
             file: File::Snapshot,
         }));
         down.push(Instruction::Delete(Delete::Index {
-            table,
-            named_for: table,
-            index,
+            table: table.to_string(),
+            named_for: table.to_string(),
+            index: index.clone(),
             file: File::Snapshot,
         }));
     }
     down.push(Instruction::Delete(Delete::Table {
-        name: table,
+        name: table.to_string(),
         if_exists: false,
     }));
     let up = format!("{}        Ok(())\n", chain(&up));

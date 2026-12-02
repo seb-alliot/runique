@@ -8,11 +8,14 @@ use super::*;
 /// error. Skips the framework's own tables (`eihwaz_*`).
 ///
 /// The three steps of the read, one after the other: the files are read
-/// (`read_models`), put in form (`treat_models`), then checked
-/// (`validate_models`).
+/// (`read_models`, `read_extend_blocks`), put in form (`treat_models`), then
+/// checked: what could not be read is refused first (`validate_files`), then
+/// the models that can't stand together (`validate_models`).
 pub fn scan_models(entities_path: &str) -> Result<ScannedEntities> {
-    let files = read_models(entities_path)?;
-    let blocks = scan_extend_blocks(entities_path)?;
+    let mut unreadable = Vec::new();
+    let files = read_models(entities_path, &mut unreadable);
+    let blocks = read_extend_blocks(entities_path, &mut unreadable);
+    validate_files(unreadable)?;
     let treated = treat_models(files, &blocks);
     validate_models(
         &treated.schemas,

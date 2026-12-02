@@ -1,3 +1,4 @@
+use super::NameChange;
 use crate::migration::types::ParsedSchema;
 
 /// A `model!{}` read for migrations: its table, and the tables of its list
@@ -8,8 +9,8 @@ pub struct ParsedModel {
     pub schema: ParsedSchema,
     pub lists: Vec<ParsedSchema>,
     pub managed: bool,
-    /// What `renamed_from` declares, as (former table, table): the model's
+    /// What `renamed_from` declares, from the former table to the table: the model's
     /// own table, and the table of each list field, which is named after
     /// both and so follows either rename.
-    pub renames: Vec<(String, String)>,
+    pub renames: Vec<NameChange>,
 }

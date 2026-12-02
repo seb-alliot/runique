@@ -9,13 +9,14 @@ use runique_i18n::{keys::cli::makemigrations::error, tf};
 /// pure and infallible. There is no `--force` escape hatch here, unlike
 /// `check_destructive`: Runique won't guess a shortened name for you (that would make it
 /// unpredictable from the `model!{}` declaration alone), so a human has to rename
-/// something regardless.
+/// something regardless. Only a name that is created or renamed is looked at:
+/// a key or an index that is dropped is never refused for its name.
 pub fn collect_long_identifier_messages(all_changes: &[Changes]) -> Vec<String> {
     const MAX_LEN: usize = 63;
     let mut messages = Vec::new();
 
     for change in all_changes {
-        for fk in change.added_fks.iter().chain(change.dropped_fks.iter()) {
+        for fk in &change.added_fks {
             let name = format!(
                 "{}_{}_{}_fkey",
                 change.table_name, fk.from_column, fk.to_table
@@ -52,7 +53,6 @@ pub fn collect_long_identifier_messages(all_changes: &[Changes]) -> Vec<String> 
         for idx in change
             .added_indexes
             .iter()
-            .chain(change.dropped_indexes.iter())
             .chain(change.renames.indexes.iter().map(|(_, new)| new))
         {
             if idx.name.len() > MAX_LEN {

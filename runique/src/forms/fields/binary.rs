@@ -387,7 +387,12 @@ mod upload_tests {
         .await;
         crate::config::static_files::restore_media_root();
         assert_eq!(out, "ABC|hello blob");
-        let leftovers: Vec<_> = walk(&media);
+        // Windows locks a `.lock` file inside the staging folder, where Unix
+        // locks the folder itself: it is no upload.
+        let leftovers: Vec<_> = walk(&media)
+            .into_iter()
+            .filter(|path| !(cfg!(windows) && path.ends_with(".lock")))
+            .collect();
         assert!(
             leftovers.is_empty(),
             "staged uploads removed: {leftovers:?}"

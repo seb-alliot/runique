@@ -1,11 +1,14 @@
 use super::*;
 
 /// The table renames `model` declares: see [`ParsedModel::renames`].
-pub(super) fn declared_renames(model: &ModelInput) -> Vec<(String, String)> {
+pub(super) fn declared_renames(model: &ModelInput) -> Vec<NameChange> {
     let former_table = model.renamed_from.as_deref().unwrap_or(&model.table);
-    let mut renames: Vec<(String, String)> = Vec::new();
+    let mut renames: Vec<NameChange> = Vec::new();
     if former_table != model.table {
-        renames.push((former_table.to_string(), model.table.clone()));
+        renames.push(NameChange {
+            from: former_table.to_string(),
+            to: model.table.clone(),
+        });
     }
     for decl in &model.lists {
         let name = decl.name.to_string();
@@ -20,7 +23,10 @@ pub(super) fn declared_renames(model: &ModelInput) -> Vec<(String, String)> {
         let former = format!("{former_table}_{former_field}");
         let now = format!("{}_{}", model.table, name);
         if former != now {
-            renames.push((former, now));
+            renames.push(NameChange {
+                from: former,
+                to: now,
+            });
         }
     }
     renames

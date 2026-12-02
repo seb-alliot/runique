@@ -78,8 +78,8 @@ pub(crate) struct BuilderOrchestrator<'a> {
     // ── what `read` finds ──
     schemas: Vec<ParsedSchema>,
     paused: Vec<String>,
-    /// (former table, table), as the models declare them.
-    declared_renames: Vec<(String, String)>,
+    /// The table renames the models declare.
+    declared_renames: Vec<NameChange>,
     extend_blocks: Vec<ParsedSchema>,
     /// The snapshots of the models' tables, then of the extended ones.
     migrated: Vec<ParsedSchema>,

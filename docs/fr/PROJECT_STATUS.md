@@ -42,7 +42,7 @@ La commande `runique` décidait du type de clé primaire et du moteur d'après s
 | ✓ | Plan, validation, commit ou rollback atomique |
 | ✓ | Renommage simple d'une colonne (`renamed_from`) |
 | ✓ | Refus sans `--force` des opérations destructives : `DROP COLUMN`, changement de type, nullable vers `NOT NULL`, longueur ou décimale réduite, `DROP FK`, nouvelle FK `CASCADE` |
-| ✓ | Limite de longueur des noms d'index et de clés étrangères : refus au-delà de 63 caractères, sur tous les moteurs |
+| ✓ | Limite de longueur des noms d'index et de clés étrangères : refus au-delà de 63 caractères, sur tous les moteurs, pour un nom créé ou renommé ; une clé ou un index supprimé n'est jamais refusé pour son nom |
 | ✓ | Connexion à la base avant tout calcul : `makemigrations` s'arrête avec une erreur si elle ne répond pas |
 | ✓ | Une seule règle de connexion pour l'application et les commandes : `DATABASE_URL` d'abord, repli sur les clés `DB_*` quand elle est incomplète ou ne répond pas ; clés sans `DB_ENGINE` refusées ; utilisateur et mot de passe des clés encodés |
 | ✓ | Refus d'une base qui ne correspond pas au projet : une migration inscrite en base et absente de `lib.rs` arrête la commande |
@@ -73,7 +73,7 @@ La commande `runique` décidait du type de clé primaire et du moteur d'après s
 | ✓ | Une seule entrée pour `makemigrations` et `migration up`, `down`, `status` : le projet est lu, vérifié et connecté une fois, de la même façon pour toutes |
 | ✓ | État de chaque migration lu une seule fois (présente dans `lib.rs`, inscrite en base, marquée « en attente »), à la place de trois lectures séparées |
 | ✓ | Branches `up` et `down` d'une migration séparées : `down` est `up` à l'envers, chaque instruction remplacée par son inverse |
-| ☐ | Étapes de la commande rangées en trois ensembles (lecture du projet et connexion, comparaison, écriture des fichiers) ; refus rendus comme des valeurs et affichés à un seul endroit. Fait : la lecture du projet et la connexion, puis la lecture des modèles et des snapshots, où un lancement refusé n'écrit plus rien au passage. Reste : la comparaison, l'écriture des fichiers, les refus |
+| ☐ | Étapes de la commande rangées en trois ensembles (lecture du projet et connexion, comparaison, écriture des fichiers) ; refus rendus comme des valeurs et affichés à un seul endroit. Fait : la lecture du projet et la connexion, puis la lecture des modèles et des snapshots, où un lancement refusé n'écrit plus rien au passage ; cette lecture ne s'arrête plus au premier fichier illisible : elle note ce qu'elle n'a pas pu lire, et le refus vient une fois que tout est lu. Reste : la comparaison, l'écriture des fichiers, les refus |
 | ✓ | Enums : une valeur renommée dans un enum que plusieurs colonnes utilisent est écrite une seule fois, dans la migration de l'enum, avec ses endroits |
 
 ### migration up et down

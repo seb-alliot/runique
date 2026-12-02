@@ -49,6 +49,8 @@ pub mod test_list_fields;
 pub mod test_makemigrations;
 pub mod test_migrate;
 pub mod test_migration_flow;
+#[cfg(feature = "all-databases")]
+pub mod test_mixed_case_table_multi_db;
 pub mod test_model_schema;
 pub mod test_parser;
 pub mod test_parser_builder;

@@ -11,6 +11,7 @@ mod enum_values;
 mod find_enum;
 mod list_tables;
 mod model_to_parsed_schema;
+mod name_change;
 mod parse_model_from_source;
 mod parse_schema_from_source;
 mod parsed_model;
@@ -60,6 +61,7 @@ use enum_values::enum_values;
 use find_enum::find_enum;
 use list_tables::list_tables;
 use model_to_parsed_schema::model_to_parsed_schema;
+pub use name_change::NameChange;
 pub use parse_model_from_source::parse_model_from_source;
 pub use parse_schema_from_source::parse_schema_from_source;
 pub use parsed_model::ParsedModel;
@@ -129,6 +131,8 @@ pub(in crate::migration::builder_data::read) struct TreatRead {
     pub(in crate::migration::builder_data::read) state: ReadState,
     /// What the validation looks at in the models.
     pub(in crate::migration::builder_data::read) checks: ModelChecks,
+    /// Why what could not be read wasn't, for the validation to refuse.
+    pub(in crate::migration::builder_data::read) unreadable: Vec<anyhow::Error>,
 }
 
 impl CollectSnapshots {
@@ -153,6 +157,7 @@ impl CollectSnapshots {
                 enums: self.enums,
             },
             checks: treated.checks,
+            unreadable: self.unreadable,
         }
     }
 }

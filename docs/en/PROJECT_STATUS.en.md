@@ -42,7 +42,7 @@ The `runique` command decided the primary key type and the engine from its own f
 | ✓ | Plan, validation, atomic commit or rollback |
 | ✓ | Plain column rename (`renamed_from`) |
 | ✓ | Destructive operations refused without `--force`: `DROP COLUMN`, type change, nullable to `NOT NULL`, reduced length or decimals, `DROP FK`, new `CASCADE` FK |
-| ✓ | Length limit of index and foreign key names: refused beyond 63 characters, on every engine |
+| ✓ | Length limit of index and foreign key names: refused beyond 63 characters, on every engine, for a name that is created or renamed; a key or an index that is dropped is never refused for its name |
 | ✓ | Connection to the database before any computation: `makemigrations` stops with an error when it does not answer |
 | ✓ | One connection rule for the app and the commands: `DATABASE_URL` first, fallback on the `DB_*` keys when it is incomplete or doesn't answer; keys without `DB_ENGINE` refused; user and password of the keys encoded |
 | ✓ | A database that doesn't match the project is refused: a migration recorded in the database and missing from `lib.rs` stops the command |
@@ -73,7 +73,7 @@ The `runique` command decided the primary key type and the engine from its own f
 | ✓ | One entry point for `makemigrations` and `migration up`, `down`, `status`: the project is read, checked and connected to once, the same way for all |
 | ✓ | State of each migration read once (present in `lib.rs`, recorded in the database, marked "waiting"), instead of three separate readings |
 | ✓ | `up` and `down` branches of a migration separated: `down` is `up` backwards, each instruction replaced by its inverse |
-| ☐ | Steps of the command laid out in three sets (reading the project and connecting, comparing, writing the files); refusals returned as values and displayed in one place. Done: reading the project and connecting, then reading the models and the snapshots, where a refused run no longer writes anything on its way. Left: comparing, writing the files, the refusals |
+| ☐ | Steps of the command laid out in three sets (reading the project and connecting, comparing, writing the files); refusals returned as values and displayed in one place. Done: reading the project and connecting, then reading the models and the snapshots, where a refused run no longer writes anything on its way; this reading no longer stops at the first file it can't read: it notes what it could not read, and the refusal comes once everything is read. Left: comparing, writing the files, the refusals |
 | ✓ | Enums: a value renamed in an enum several columns use is written once, in the migration of the enum, with its places |
 
 ### migration up and down

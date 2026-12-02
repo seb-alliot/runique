@@ -3108,13 +3108,17 @@ on_every_engine!(a_list_field_renamed_without_saying_so_is_a_drop);
 // model, and the new name has no snapshot.
 #[test]
 fn a_declared_rename_holds_against_the_snapshots() {
-    let declared = [("shop".to_string(), "bakery".to_string())];
+    let declared = [NameChange {
+        from: "shop".to_string(),
+        to: "bakery".to_string(),
+    }];
+    let held = [("shop".to_string(), "bakery".to_string())];
     let holds = |snapshots: &[&str], schemas: &[ParsedSchema], paused: &[String]| {
         let snapshots: Vec<ParsedSchema> = snapshots.iter().map(|t| schema(t, &[])).collect();
         effective_renames(&declared, schemas, paused, &snapshots).unwrap()
     };
 
-    assert_eq!(holds(&["shop"], &[schema("bakery", &[])], &[]), declared);
+    assert_eq!(holds(&["shop"], &[schema("bakery", &[])], &[]), held);
     // Applied already: the snapshot is under the new name.
     assert!(holds(&["bakery"], &[schema("bakery", &[])], &[]).is_empty());
     assert!(holds(&["shop", "bakery"], &[schema("bakery", &[])], &[]).is_empty());
@@ -3136,8 +3140,14 @@ fn a_declared_rename_holds_against_the_snapshots() {
 #[test]
 fn two_tables_renamed_from_one_are_refused() {
     let declared = [
-        ("shop".to_string(), "bakery".to_string()),
-        ("shop".to_string(), "pastry".to_string()),
+        NameChange {
+            from: "shop".to_string(),
+            to: "bakery".to_string(),
+        },
+        NameChange {
+            from: "shop".to_string(),
+            to: "pastry".to_string(),
+        },
     ];
 
     let error = effective_renames(
@@ -3812,7 +3822,9 @@ fn extended_project(
 /// hands to the comparison: the blocks merged, their snapshots as read.
 fn extend_changes(entities: &str, path: &str) -> Vec<(ParsedSchema, Changes)> {
     let blocks = merge_extend_schemas(scan_extend_blocks(entities).unwrap());
-    let snapshots = adopt_extension_lengths(read_extend_snapshots(path).unwrap(), &blocks);
+    let mut unreadable = Vec::new();
+    let snapshots = adopt_extension_lengths(read_extend_snapshots(path, &mut unreadable), &blocks);
+    assert!(unreadable.is_empty(), "{unreadable:?}");
     plan_extend_changes(&blocks, &snapshots)
 }
 

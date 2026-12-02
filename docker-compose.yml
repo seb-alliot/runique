@@ -36,6 +36,28 @@ services:
       timeout: 5s
       retries: 10
 
+  # MySQL as it runs on Windows, where it lower-cases table names
+  # (`lower_case_table_names=1`; 0 on Linux). The option can only be chosen
+  # when the data directory is created, hence a server of its own: the tests
+  # of mixed-case table names run on both.
+  mysql_lower:
+    image: mysql:8.4
+    command: ["--lower-case-table-names=1"]
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_USER: runique
+      MYSQL_PASSWORD: runique_test
+      MYSQL_DATABASE: runique_test
+    ports:
+      - "3308:3306"
+    volumes:
+      - ./docker/mysql-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
   # The demo site, only with `--profile demo`: `docker compose up -d` alone
   # keeps starting the test databases and nothing else.
   demo:

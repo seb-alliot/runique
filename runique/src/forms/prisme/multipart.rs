@@ -1196,7 +1196,18 @@ mod direct_parse_tests {
             std::fs::create_dir_all(dir.join(name)).unwrap();
         }
         for name in [".staging-old", "kept-old"] {
-            std::fs::File::open(dir.join(name))
+            let mut folder = std::fs::OpenOptions::new();
+            folder.read(true);
+            // Windows opens a directory with this flag only
+            // (`FILE_FLAG_BACKUP_SEMANTICS`), and changes its times through a
+            // handle opened for writing.
+            #[cfg(windows)]
+            {
+                use std::os::windows::fs::OpenOptionsExt;
+                folder.write(true).custom_flags(0x0200_0000);
+            }
+            folder
+                .open(dir.join(name))
                 .unwrap()
                 .set_modified(two_hours_ago)
                 .unwrap();

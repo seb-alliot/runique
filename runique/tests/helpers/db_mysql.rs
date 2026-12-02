@@ -33,17 +33,26 @@ use runique::sea_orm::{
 /// Charge `.env.test` si présent, puis retourne une connexion MySQL.
 /// Retourne `None` si `DATABASE_URL_MYSQL` n'est pas défini (test ignoré).
 pub async fn connect() -> Option<DatabaseConnection> {
-    let Some(url) = super::db_isolation::isolated_url("DATABASE_URL_MYSQL").await else {
-        eprintln!(
-            "SKIPPED: DATABASE_URL_MYSQL is not set, the MySQL part of this test did not run"
-        );
+    connect_to("DATABASE_URL_MYSQL").await
+}
+
+/// The second MySQL of `docker-compose.yml` (`mysql_lower`), which lower-cases
+/// table names as MySQL does on Windows. `None` when
+/// `DATABASE_URL_MYSQL_LOWER` isn't set.
+pub async fn connect_lower() -> Option<DatabaseConnection> {
+    connect_to("DATABASE_URL_MYSQL_LOWER").await
+}
+
+async fn connect_to(key: &str) -> Option<DatabaseConnection> {
+    let Some(url) = super::db_isolation::isolated_url(key).await else {
+        eprintln!("SKIPPED: {key} is not set, the MySQL part of this test did not run");
         return None;
     };
     match Database::connect(&url).await {
         Ok(db) => Some(db),
         Err(e) => panic!(
-            "DATABASE_URL_MYSQL is set ({url}) but the MySQL container is unreachable: {e}\n\
-             Run `docker compose up -d`, or unset DATABASE_URL_MYSQL in .env.test to skip MySQL tests."
+            "{key} is set ({url}) but the MySQL container is unreachable: {e}\n\
+             Run `docker compose up -d`, or unset {key} in .env.test to skip these tests."
         ),
     }
 }

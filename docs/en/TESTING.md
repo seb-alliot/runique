@@ -55,7 +55,14 @@ Then create `runique/.env.test`:
 ```env
 DATABASE_URL_PG=postgres://runique:runique_test@localhost:5433/runique_test
 DATABASE_URL_MYSQL=mysql://runique:runique_test@localhost:3307/runique_test
+DATABASE_URL_MYSQL_LOWER=mysql://runique:runique_test@localhost:3308/runique_test
 ```
+
+The third address is a second MySQL (`mysql_lower`, port 3308), started with
+`lower_case_table_names=1`: the setting MySQL runs with on Windows, where it lower-cases table
+names. The tests of mixed-case table names
+(`runique/tests/migration/test_mixed_case_table_multi_db.rs`) run on both servers. Without this
+address, their `mysql_lower` part is skipped.
 
 Each clone of the repository, and each primary key variant (see below), gets its own database,
 created on first use: two checkouts, or an `i32` and a `pk-uuid` run, don't overwrite each

@@ -1,39 +1,17 @@
 //! The files of a folder.
-use anyhow::{Context, Result};
-use runique_i18n::tf;
-use std::{
-    fs,
-    path::{Path, PathBuf},
-};
+use super::read_rust_files::read_rust_files;
+use crate::migration::builder_data::read::validate::validate_files;
+use anyhow::Result;
+use std::path::{Path, PathBuf};
 
-/// The `.rs` files of `dir`, sorted by name. A folder named like one
-/// (`archive.rs/`) is refused: skipped in silence, it would hide a mistake
-/// the developer can fix in a second.
+/// The `.rs` files of `dir`, sorted by name, once what could not be listed
+/// is refused: two steps of the read, one after the other
+/// (`read_rust_files`, `validate_files`). A folder named like a file
+/// (`archive.rs/`) is refused.
 pub(crate) fn rust_files(dir: &Path) -> Result<Vec<PathBuf>> {
-    let entries = fs::read_dir(dir).with_context(|| {
-        tf(
-            runique_i18n::keys::cli::makemigrations::error::CANNOT_READ_DIRECTORY,
-            &[dir.display()],
-        )
-    })?;
-    let mut files: Vec<PathBuf> = Vec::new();
-    for entry in entries {
-        let path = entry?.path();
-        if path.extension().is_none_or(|ext| ext != "rs") {
-            continue;
-        }
-        if path.is_dir() {
-            anyhow::bail!(
-                "{}",
-                tf(
-                    runique_i18n::keys::cli::makemigrations::error::FOLDER_NAMED_RS,
-                    &[path.display()]
-                )
-            );
-        }
-        files.push(path);
-    }
-    files.sort();
+    let mut unreadable = Vec::new();
+    let files = read_rust_files(dir, &mut unreadable);
+    validate_files(unreadable)?;
     Ok(files)
 }
 
@@ -41,6 +19,7 @@ pub(crate) fn rust_files(dir: &Path) -> Result<Vec<PathBuf>> {
 mod tests {
     use super::*;
     use crate::atomic::tests::TempDir;
+    use std::fs;
 
     fn names(files: &[PathBuf]) -> Vec<&str> {
         files

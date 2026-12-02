@@ -20,11 +20,17 @@ impl Scratch {
         Self { dir }
     }
 
+    /// Written by the connection rule: it encodes the path, which SeaORM
+    /// reads in no other form on Windows (`C:\…`).
     pub fn sqlite_url(&self) -> String {
-        format!(
+        let raw = format!(
             "sqlite://{}?mode=rwc",
             self.dir.join("test.sqlite").display()
-        )
+        );
+        runique::db::DatabaseConfig::from_url(raw)
+            .expect("sqlite url")
+            .build()
+            .url
     }
 
     /// Writes an env file with `lines` and returns its absolute path.

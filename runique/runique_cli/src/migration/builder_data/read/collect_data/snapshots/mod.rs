@@ -8,6 +8,7 @@ mod extend_snapshot_file_path;
 mod extended_tables;
 mod parse_create_file;
 mod read_all;
+mod read_all_enum_snapshots;
 mod read_all_snapshots;
 mod read_enum_snapshots;
 mod read_extend;
@@ -20,6 +21,7 @@ mod snapshot_file_path;
 pub(crate) use extended_tables::extended_tables;
 pub use parse_create_file::parse_create_file;
 pub(crate) use read_all::read_all;
+pub(crate) use read_all_enum_snapshots::read_all_enum_snapshots;
 pub(crate) use read_all_snapshots::read_all_snapshots;
 pub use read_enum_snapshots::read_enum_snapshots;
 pub(crate) use read_extend::read_extend;
@@ -29,8 +31,12 @@ pub(crate) use records_lengths::records_lengths;
 
 use super::{CollectModels, CollectStatus};
 use crate::migration::{
-    builder_data::read::collect_data::models::rust_files::rust_files,
-    utils::migration_status::MigrationFile, *,
+    builder_data::read::{
+        collect_data::models::{read_rust_files::read_rust_files, rust_files::rust_files},
+        validate::validate_files,
+    },
+    utils::migration_status::MigrationFile,
+    *,
 };
 use anyhow::{Context, Result};
 use runique_i18n::tf;
@@ -49,22 +55,31 @@ pub(in crate::migration::builder_data::read) struct CollectSnapshots {
     pub(in crate::migration::builder_data::read) snapshots: Vec<SnapshotRead>,
     pub(in crate::migration::builder_data::read) extension_snapshots: Vec<SnapshotRead>,
     pub(in crate::migration::builder_data::read) enums: Vec<ParsedEnum>,
+    /// Why what could not be read wasn't, the models first, in the order of
+    /// the reading. Refused by the validation, not here.
+    pub(in crate::migration::builder_data::read) unreadable: Vec<anyhow::Error>,
 }
 
 impl CollectStatus {
     /// Reads the snapshots of the tables, of the extended framework tables
     /// and of the enums. A project without the folders has none yet.
+    /// Nothing is refused here: what can't be read is noted.
     pub(in crate::migration::builder_data::read) fn collect_snapshots(
-        self,
+        mut self,
         migrations_path: &str,
-    ) -> Result<CollectSnapshots> {
-        Ok(CollectSnapshots {
-            snapshots: read_all_snapshots(migrations_path)?,
-            extension_snapshots: read_extend_snapshots(migrations_path)?,
-            enums: read_enum_snapshots(migrations_path)?,
+    ) -> CollectSnapshots {
+        let mut unreadable = std::mem::take(&mut self.declared.unreadable);
+        let snapshots = read_all_snapshots(migrations_path, &mut unreadable);
+        let extension_snapshots = read_extend_snapshots(migrations_path, &mut unreadable);
+        let enums = read_all_enum_snapshots(migrations_path, &mut unreadable);
+        CollectSnapshots {
             declared: self.declared,
             migrations: self.migrations,
-        })
+            snapshots,
+            extension_snapshots,
+            enums,
+            unreadable,
+        }
     }
 }
 pub use enum_snapshot_dir::enum_snapshot_dir;

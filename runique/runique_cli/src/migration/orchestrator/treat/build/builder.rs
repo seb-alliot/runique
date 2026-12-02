@@ -20,14 +20,14 @@ use crate::migration::types::{
     ColumnType, EnumPlace, EnumStorage, ParsedColumn, ParsedFk, ParsedIndex, ParsedSchema,
 };
 
-pub(super) struct BuilderPlan<'a> {
+pub(super) struct BuilderPlan {
     storage: Option<EnumStorage>,
-    instructions: Vec<Instruction<'a>>,
+    instructions: Vec<Instruction>,
     guard: String,
     when_nothing_runs: String,
 }
 
-impl<'a> BuilderPlan<'a> {
+impl BuilderPlan {
     /// A migration written for a database that keeps its enums as
     /// `storage`, the project's.
     pub(super) fn plan(storage: EnumStorage) -> Self {
@@ -50,7 +50,7 @@ impl<'a> BuilderPlan<'a> {
         }
     }
 
-    fn case(&mut self, instruction: Instruction<'a>) -> &mut Self {
+    fn case(&mut self, instruction: Instruction) -> &mut Self {
         self.instructions.push(instruction);
         self
     }
@@ -59,207 +59,249 @@ impl<'a> BuilderPlan<'a> {
 
     pub(super) fn create_table(
         &mut self,
-        schema: &'a ParsedSchema,
-        forward: &'a [&'a ParsedFk],
+        schema: &ParsedSchema,
+        forward: &[&ParsedFk],
         file: File,
     ) -> &mut Self {
         self.case(Instruction::Create(Create::Table {
-            schema,
-            forward,
+            schema: schema.clone(),
+            forward: forward.iter().map(|key| (*key).clone()).collect(),
             file,
         }))
     }
 
-    pub(super) fn create_column(&mut self, table: &'a str, column: &'a ParsedColumn) -> &mut Self {
-        self.case(Instruction::Create(Create::Column { table, column }))
+    pub(super) fn create_column(&mut self, table: &str, column: &ParsedColumn) -> &mut Self {
+        self.case(Instruction::Create(Create::Column {
+            table: table.to_string(),
+            column: column.clone(),
+        }))
     }
 
     pub(super) fn create_key(
         &mut self,
-        table: &'a str,
+        table: &str,
         name: String,
-        key: &'a ParsedFk,
+        key: &ParsedFk,
         file: File,
     ) -> &mut Self {
         self.case(Instruction::Create(Create::Key {
-            table,
+            table: table.to_string(),
             name,
-            key,
+            key: key.clone(),
             file,
         }))
     }
 
-    pub(super) fn create_cycle_keys(&mut self, keys: &'a [(&'a str, &'a ParsedFk)]) -> &mut Self {
-        self.case(Instruction::Create(Create::CycleKeys { keys }))
+    pub(super) fn create_cycle_keys(&mut self, keys: &[(&str, &ParsedFk)]) -> &mut Self {
+        self.case(Instruction::Create(Create::CycleKeys { keys: owned(keys) }))
     }
 
     /// `named_for`: the table name the index is named for.
     pub(super) fn create_index(
         &mut self,
-        table: &'a str,
-        named_for: &'a str,
-        index: &'a ParsedIndex,
+        table: &str,
+        named_for: &str,
+        index: &ParsedIndex,
         file: File,
     ) -> &mut Self {
         self.case(Instruction::Create(Create::Index {
-            table,
-            named_for,
-            index,
+            table: table.to_string(),
+            named_for: named_for.to_string(),
+            index: index.clone(),
             file,
         }))
     }
 
-    pub(super) fn create_enum_type(&mut self, name: &'a str, values: &'a [String]) -> &mut Self {
-        self.case(Instruction::Create(Create::EnumType { name, values }))
+    pub(super) fn create_enum_type(&mut self, name: &str, values: &[String]) -> &mut Self {
+        self.case(Instruction::Create(Create::EnumType {
+            name: name.to_string(),
+            values: values.to_vec(),
+        }))
     }
 
-    pub(super) fn create_enum_value(&mut self, enum_name: &'a str, value: &'a str) -> &mut Self {
-        self.case(Instruction::Create(Create::EnumValue { enum_name, value }))
+    pub(super) fn create_enum_value(&mut self, enum_name: &str, value: &str) -> &mut Self {
+        self.case(Instruction::Create(Create::EnumValue {
+            enum_name: enum_name.to_string(),
+            value: value.to_string(),
+        }))
     }
 
     // ── Delete ──────────────────────────────────────────────────────────────
 
-    pub(super) fn delete_table(&mut self, name: &'a str, if_exists: bool) -> &mut Self {
-        self.case(Instruction::Delete(Delete::Table { name, if_exists }))
+    pub(super) fn delete_table(&mut self, name: &str, if_exists: bool) -> &mut Self {
+        self.case(Instruction::Delete(Delete::Table {
+            name: name.to_string(),
+            if_exists,
+        }))
     }
 
-    pub(super) fn delete_column(&mut self, table: &'a str, column: &'a ParsedColumn) -> &mut Self {
-        self.case(Instruction::Delete(Delete::Column { table, column }))
+    pub(super) fn delete_column(&mut self, table: &str, column: &ParsedColumn) -> &mut Self {
+        self.case(Instruction::Delete(Delete::Column {
+            table: table.to_string(),
+            column: column.clone(),
+        }))
     }
 
     pub(super) fn delete_key(
         &mut self,
-        table: &'a str,
+        table: &str,
         name: String,
-        key: &'a ParsedFk,
+        key: &ParsedFk,
         file: File,
     ) -> &mut Self {
         self.case(Instruction::Delete(Delete::Key {
-            table,
+            table: table.to_string(),
             name,
-            key,
+            key: key.clone(),
             file,
         }))
     }
 
-    pub(super) fn delete_cycle_keys(&mut self, keys: &'a [(&'a str, &'a ParsedFk)]) -> &mut Self {
-        self.case(Instruction::Delete(Delete::CycleKeys { keys }))
+    pub(super) fn delete_cycle_keys(&mut self, keys: &[(&str, &ParsedFk)]) -> &mut Self {
+        self.case(Instruction::Delete(Delete::CycleKeys { keys: owned(keys) }))
     }
 
     /// `named_for`: the table name the index is named for.
     pub(super) fn delete_index(
         &mut self,
-        table: &'a str,
-        named_for: &'a str,
-        index: &'a ParsedIndex,
+        table: &str,
+        named_for: &str,
+        index: &ParsedIndex,
         file: File,
     ) -> &mut Self {
         self.case(Instruction::Delete(Delete::Index {
-            table,
-            named_for,
-            index,
+            table: table.to_string(),
+            named_for: named_for.to_string(),
+            index: index.clone(),
             file,
         }))
     }
 
-    pub(super) fn delete_enum_type(&mut self, name: &'a str, values: &'a [String]) -> &mut Self {
-        self.case(Instruction::Delete(Delete::EnumType { name, values }))
+    pub(super) fn delete_enum_type(&mut self, name: &str, values: &[String]) -> &mut Self {
+        self.case(Instruction::Delete(Delete::EnumType {
+            name: name.to_string(),
+            values: values.to_vec(),
+        }))
     }
 
-    pub(super) fn delete_enum_value(&mut self, enum_name: &'a str, value: &'a str) -> &mut Self {
-        self.case(Instruction::Delete(Delete::EnumValue { enum_name, value }))
+    pub(super) fn delete_enum_value(&mut self, enum_name: &str, value: &str) -> &mut Self {
+        self.case(Instruction::Delete(Delete::EnumValue {
+            enum_name: enum_name.to_string(),
+            value: value.to_string(),
+        }))
     }
 
     // ── Modify ──────────────────────────────────────────────────────────────
 
     pub(super) fn modify_column(
         &mut self,
-        table: &'a str,
-        from: &'a ParsedColumn,
-        to: &'a ParsedColumn,
+        table: &str,
+        from: &ParsedColumn,
+        to: &ParsedColumn,
     ) -> &mut Self {
-        self.case(Instruction::Modify(Modify::Column { table, from, to }))
+        self.case(Instruction::Modify(Modify::Column {
+            table: table.to_string(),
+            from: from.clone(),
+            to: to.clone(),
+        }))
     }
 
     pub(super) fn modify_column_type(
         &mut self,
-        column: &'a str,
+        column: &str,
         from: ColumnType,
         to: ColumnType,
     ) -> &mut Self {
-        self.case(Instruction::Modify(Modify::ColumnType { column, from, to }))
+        self.case(Instruction::Modify(Modify::ColumnType {
+            column: column.to_string(),
+            from,
+            to,
+        }))
     }
 
     pub(super) fn modify_enum_column(
         &mut self,
-        table: &'a str,
-        from: &'a ParsedColumn,
-        to: &'a ParsedColumn,
+        table: &str,
+        from: &ParsedColumn,
+        to: &ParsedColumn,
     ) -> &mut Self {
-        self.case(Instruction::Modify(Modify::EnumColumn { table, from, to }))
+        self.case(Instruction::Modify(Modify::EnumColumn {
+            table: table.to_string(),
+            from: from.clone(),
+            to: to.clone(),
+        }))
     }
 
     // ── Rename ──────────────────────────────────────────────────────────────
 
-    pub(super) fn rename_table(&mut self, from: &'a str, to: &'a str) -> &mut Self {
-        self.case(Instruction::Rename(Rename::Table { from, to }))
+    pub(super) fn rename_table(&mut self, from: &str, to: &str) -> &mut Self {
+        self.case(Instruction::Rename(Rename::Table {
+            from: from.to_string(),
+            to: to.to_string(),
+        }))
     }
 
-    pub(super) fn rename_column(
-        &mut self,
-        table: &'a str,
-        from: &'a str,
-        to: &'a str,
-    ) -> &mut Self {
-        self.case(Instruction::Rename(Rename::Column { table, from, to }))
+    pub(super) fn rename_column(&mut self, table: &str, from: &str, to: &str) -> &mut Self {
+        self.case(Instruction::Rename(Rename::Column {
+            table: table.to_string(),
+            from: from.to_string(),
+            to: to.to_string(),
+        }))
     }
 
     /// `from` and `to`: the (table, target) names the key is named for,
     /// before and after. `target`: the name its target has at that moment.
     pub(super) fn rename_key(
         &mut self,
-        table: &'a str,
-        from: (&'a str, &'a str),
-        to: (&'a str, &'a str),
-        key: &'a ParsedFk,
-        target: &'a str,
+        table: &str,
+        from: (&str, &str),
+        to: (&str, &str),
+        key: &ParsedFk,
+        target: &str,
     ) -> &mut Self {
         self.case(Instruction::Rename(Rename::Key {
-            table,
-            from,
-            to,
-            key,
-            target,
+            table: table.to_string(),
+            from: (from.0.to_string(), from.1.to_string()),
+            to: (to.0.to_string(), to.1.to_string()),
+            key: key.clone(),
+            target: target.to_string(),
         }))
     }
 
     /// `from` and `to`: the index, and the table name it is named for.
     pub(super) fn rename_index(
         &mut self,
-        table: &'a str,
-        from: (&'a ParsedIndex, &'a str),
-        to: (&'a ParsedIndex, &'a str),
+        table: &str,
+        from: (&ParsedIndex, &str),
+        to: (&ParsedIndex, &str),
     ) -> &mut Self {
-        self.case(Instruction::Rename(Rename::Index { table, from, to }))
+        self.case(Instruction::Rename(Rename::Index {
+            table: table.to_string(),
+            from: (from.0.clone(), from.1.to_string()),
+            to: (to.0.clone(), to.1.to_string()),
+        }))
     }
 
-    pub(super) fn rename_enum_type(&mut self, from: &'a str, to: &'a str) -> &mut Self {
-        self.case(Instruction::Rename(Rename::EnumType { from, to }))
+    pub(super) fn rename_enum_type(&mut self, from: &str, to: &str) -> &mut Self {
+        self.case(Instruction::Rename(Rename::EnumType {
+            from: from.to_string(),
+            to: to.to_string(),
+        }))
     }
 
     /// Once for the enum: `places` are every column that uses it.
     pub(super) fn rename_enum_value(
         &mut self,
-        enum_name: &'a str,
-        from: &'a str,
-        to: &'a str,
-        places: &'a [EnumPlace],
+        enum_name: &str,
+        from: &str,
+        to: &str,
+        places: &[EnumPlace],
     ) -> &mut Self {
         self.case(Instruction::Rename(Rename::EnumValue {
-            enum_name,
-            from,
-            to,
-            places,
+            enum_name: enum_name.to_string(),
+            from: from.to_string(),
+            to: to.to_string(),
+            places: places.to_vec(),
         }))
     }
 
@@ -302,6 +344,14 @@ impl<'a> BuilderPlan<'a> {
             &format!("{}{}", self.guard, self.down()),
         )
     }
+}
+
+/// The keys of a cycle, each with the table it starts from, as an
+/// instruction holds them.
+fn owned(keys: &[(&str, &ParsedFk)]) -> Vec<(String, ParsedFk)> {
+    keys.iter()
+        .map(|(table, key)| (table.to_string(), (*key).clone()))
+        .collect()
 }
 
 #[cfg(test)]
@@ -375,123 +425,127 @@ mod tests {
         same!(
             create_table(&schema, &forward, File::Migration),
             Instruction::Create(Create::Table {
-                schema: &schema,
-                forward: &forward,
+                schema: schema.clone(),
+                forward: vec![fk.clone()],
                 file: File::Migration
             })
         );
         same!(
             create_column("books", &title),
             Instruction::Create(Create::Column {
-                table: "books",
-                column: &title
+                table: "books".into(),
+                column: title.clone()
             })
         );
         same!(
             create_key("books", name(), &fk, File::Migration),
             Instruction::Create(Create::Key {
-                table: "books",
+                table: "books".into(),
                 name: name(),
-                key: &fk,
+                key: fk.clone(),
                 file: File::Migration
             })
         );
         same!(
             create_cycle_keys(&cycle),
-            Instruction::Create(Create::CycleKeys { keys: &cycle })
+            Instruction::Create(Create::CycleKeys {
+                keys: owned(&cycle)
+            })
         );
         same!(
             create_index("library", "books", &by_title, File::Migration),
             Instruction::Create(Create::Index {
-                table: "library",
-                named_for: "books",
-                index: &by_title,
+                table: "library".into(),
+                named_for: "books".into(),
+                index: by_title.clone(),
                 file: File::Migration
             })
         );
         same!(
             create_enum_type("genre", &values),
             Instruction::Create(Create::EnumType {
-                name: "genre",
-                values: &values
+                name: "genre".into(),
+                values: values.clone()
             })
         );
         same!(
             create_enum_value("genre", "Essai"),
             Instruction::Create(Create::EnumValue {
-                enum_name: "genre",
-                value: "Essai"
+                enum_name: "genre".into(),
+                value: "Essai".into()
             })
         );
         same!(
             delete_table("books", true),
             Instruction::Delete(Delete::Table {
-                name: "books",
+                name: "books".into(),
                 if_exists: true
             })
         );
         same!(
             delete_table("books", false),
             Instruction::Delete(Delete::Table {
-                name: "books",
+                name: "books".into(),
                 if_exists: false
             })
         );
         same!(
             delete_column("books", &title),
             Instruction::Delete(Delete::Column {
-                table: "books",
-                column: &title
+                table: "books".into(),
+                column: title.clone()
             })
         );
         same!(
             delete_key("books", name(), &fk, File::Migration),
             Instruction::Delete(Delete::Key {
-                table: "books",
+                table: "books".into(),
                 name: name(),
-                key: &fk,
+                key: fk.clone(),
                 file: File::Migration
             })
         );
         same!(
             delete_cycle_keys(&cycle),
-            Instruction::Delete(Delete::CycleKeys { keys: &cycle })
+            Instruction::Delete(Delete::CycleKeys {
+                keys: owned(&cycle)
+            })
         );
         same!(
             delete_index("library", "books", &by_title, File::Migration),
             Instruction::Delete(Delete::Index {
-                table: "library",
-                named_for: "books",
-                index: &by_title,
+                table: "library".into(),
+                named_for: "books".into(),
+                index: by_title.clone(),
                 file: File::Migration
             })
         );
         same!(
             delete_enum_type("genre", &values),
             Instruction::Delete(Delete::EnumType {
-                name: "genre",
-                values: &values
+                name: "genre".into(),
+                values: values.clone()
             })
         );
         same!(
             delete_enum_value("genre", "Essai"),
             Instruction::Delete(Delete::EnumValue {
-                enum_name: "genre",
-                value: "Essai"
+                enum_name: "genre".into(),
+                value: "Essai".into()
             })
         );
         same!(
             modify_column("books", &title, &summary),
             Instruction::Modify(Modify::Column {
-                table: "books",
-                from: &title,
-                to: &summary
+                table: "books".into(),
+                from: title.clone(),
+                to: summary.clone()
             })
         );
         same!(
             modify_column_type("title", ColumnType::String, ColumnType::Integer),
             Instruction::Modify(Modify::ColumnType {
-                column: "title",
+                column: "title".into(),
                 from: ColumnType::String,
                 to: ColumnType::Integer
             })
@@ -499,24 +553,24 @@ mod tests {
         same!(
             modify_enum_column("books", &title, &summary),
             Instruction::Modify(Modify::EnumColumn {
-                table: "books",
-                from: &title,
-                to: &summary
+                table: "books".into(),
+                from: title.clone(),
+                to: summary.clone()
             })
         );
         same!(
             rename_table("books", "library"),
             Instruction::Rename(Rename::Table {
-                from: "books",
-                to: "library"
+                from: "books".into(),
+                to: "library".into()
             })
         );
         same!(
             rename_column("books", "title", "name"),
             Instruction::Rename(Rename::Column {
-                table: "books",
-                from: "title",
-                to: "name"
+                table: "books".into(),
+                from: "title".into(),
+                to: "name".into()
             })
         );
         same!(
@@ -528,35 +582,35 @@ mod tests {
                 "authors"
             ),
             Instruction::Rename(Rename::Key {
-                table: "library",
-                from: ("books", "authors"),
-                to: ("library", "writers"),
-                key: &fk,
-                target: "authors"
+                table: "library".into(),
+                from: ("books".into(), "authors".into()),
+                to: ("library".into(), "writers".into()),
+                key: fk.clone(),
+                target: "authors".into()
             })
         );
         same!(
             rename_index("library", (&by_title, "books"), (&by_name, "library")),
             Instruction::Rename(Rename::Index {
-                table: "library",
-                from: (&by_title, "books"),
-                to: (&by_name, "library")
+                table: "library".into(),
+                from: (by_title.clone(), "books".into()),
+                to: (by_name.clone(), "library".into())
             })
         );
         same!(
             rename_enum_type("genre", "category"),
             Instruction::Rename(Rename::EnumType {
-                from: "genre",
-                to: "category"
+                from: "genre".into(),
+                to: "category".into()
             })
         );
         same!(
             rename_enum_value("genre", "Roman", "Novel", &places),
             Instruction::Rename(Rename::EnumValue {
-                enum_name: "genre",
-                from: "Roman",
-                to: "Novel",
-                places: &places
+                enum_name: "genre".into(),
+                from: "Roman".into(),
+                to: "Novel".into(),
+                places: places.clone()
             })
         );
     }
@@ -608,7 +662,7 @@ mod tests {
     #[test]
     fn a_plan_for_an_engine_holds_what_that_engine_runs() {
         let values = vec!["Roman".to_string()];
-        fn fill<'a>(plan: &mut BuilderPlan<'a>, values: &'a [String]) {
+        fn fill(plan: &mut BuilderPlan, values: &[String]) {
             plan.create_enum_type("genre", values).rename_enum_value(
                 "genre",
                 "Roman",

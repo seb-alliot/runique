@@ -1,0 +1,49 @@
+use super::enum_snapshot_dir;
+use crate::migration::{
+    builder_data::read::{
+        collect_data::models::read_rust_files::read_rust_files, treat::parse_enum_snapshot,
+    },
+    types::ParsedEnum,
+};
+use runique_i18n::tf;
+use std::{fs, path::Path};
+
+/// Reads every snapshot of `snapshots/enums/`: each `.rs` must parse and
+/// describe the enum its file is named after. Any other file is ignored, and
+/// a project without the folder has no enum snapshot yet. A snapshot that
+/// can't be read or is not named after its enum is noted in `unreadable`,
+/// and the reading goes on.
+pub(crate) fn read_all_enum_snapshots(
+    migrations_path: &str,
+    unreadable: &mut Vec<anyhow::Error>,
+) -> Vec<ParsedEnum> {
+    let dir = enum_snapshot_dir(migrations_path);
+    if !Path::new(&dir).is_dir() {
+        return Vec::new();
+    }
+    let mut found = Vec::new();
+    for path in read_rust_files(Path::new(&dir), unreadable) {
+        let Some(parsed) = fs::read_to_string(&path)
+            .ok()
+            .and_then(|source| parse_enum_snapshot(&source).ok())
+        else {
+            unreadable.push(anyhow::anyhow!(tf(
+                runique_i18n::keys::cli::makemigrations::error::SNAPSHOT_UNREADABLE,
+                &[path.display()]
+            )));
+            continue;
+        };
+        if path.file_stem().and_then(|stem| stem.to_str()) != Some(parsed.name.as_str()) {
+            unreadable.push(anyhow::anyhow!(
+                "{}",
+                tf(
+                    runique_i18n::keys::cli::makemigrations::error::ENUM_SNAPSHOT_MISNAMED,
+                    &[path.display().to_string().as_str(), parsed.name.as_str()]
+                )
+            ));
+            continue;
+        }
+        found.push(parsed);
+    }
+    found
+}

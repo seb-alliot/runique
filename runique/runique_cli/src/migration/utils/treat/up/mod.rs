@@ -2,8 +2,8 @@ use crate::migration::orchestrator::instruction::Instruction;
 
 /// The `up` branch of a migration, from its instructions in any order: the
 /// same instructions, each at its place.
-pub(crate) fn up<'i, 'a>(instructions: &'i [Instruction<'a>]) -> Vec<&'i Instruction<'a>> {
-    let mut ordered: Vec<&Instruction<'_>> = instructions.iter().collect();
+pub(crate) fn up(instructions: &[Instruction]) -> Vec<&Instruction> {
+    let mut ordered: Vec<&Instruction> = instructions.iter().collect();
     // Stable: the instructions of one step keep the order they were given in.
     ordered.sort_by_key(|instruction| instruction.order());
     ordered
@@ -14,11 +14,11 @@ mod tests {
     use super::*;
     use crate::migration::orchestrator::instruction::{Rename, write};
 
-    fn column<'a>(from: &'a str, to: &'a str) -> Instruction<'a> {
+    fn column(from: &str, to: &str) -> Instruction {
         Instruction::Rename(Rename::Column {
-            table: "books",
-            from,
-            to,
+            table: "books".into(),
+            from: from.into(),
+            to: to.into(),
         })
     }
 
@@ -27,13 +27,13 @@ mod tests {
         let given = [
             column("title", "name"),
             Instruction::Rename(Rename::Table {
-                from: "shelf",
-                to: "books",
+                from: "shelf".into(),
+                to: "books".into(),
             }),
             column("year", "date"),
             Instruction::Rename(Rename::EnumType {
-                from: "kind",
-                to: "genre",
+                from: "kind".into(),
+                to: "genre".into(),
             }),
         ];
         let branch: Vec<String> = up(&given).into_iter().map(write).collect();

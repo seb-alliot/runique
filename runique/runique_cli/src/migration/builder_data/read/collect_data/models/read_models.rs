@@ -1,6 +1,6 @@
-use super::rust_files::rust_files;
+use super::read_rust_files::read_rust_files;
 use crate::migration::builder_data::read::treat::{ParsedModel, parse_model_from_source};
-use anyhow::{Context, Result};
+use anyhow::Context;
 use runique_i18n::tf;
 use std::{fs, path::Path};
 
@@ -14,10 +14,14 @@ pub(crate) struct ModelFile {
 
 /// Reads every `.rs` file of `entities_path` and the `model!{}` it holds.
 /// `mod.rs` and a file without a model are left out. A file that can't be
-/// read or a model that doesn't parse is an error.
-pub(crate) fn read_models(entities_path: &str) -> Result<Vec<ModelFile>> {
+/// read or a model that doesn't parse is noted in `unreadable`, and the
+/// reading goes on.
+pub(crate) fn read_models(
+    entities_path: &str,
+    unreadable: &mut Vec<anyhow::Error>,
+) -> Vec<ModelFile> {
     let mut files = Vec::new();
-    for path in rust_files(Path::new(entities_path))? {
+    for path in read_rust_files(Path::new(entities_path), unreadable) {
         let Some(module) = path.file_stem().and_then(|n| n.to_str()) else {
             continue;
         };
@@ -25,24 +29,32 @@ pub(crate) fn read_models(entities_path: &str) -> Result<Vec<ModelFile>> {
             continue;
         }
 
-        let source = fs::read_to_string(&path).with_context(|| {
+        let source = match fs::read_to_string(&path).with_context(|| {
             tf(
                 runique_i18n::keys::cli::makemigrations::error::CANNOT_READ_FILE,
                 &[path.display()],
             )
-        })?;
+        }) {
+            Ok(source) => source,
+            Err(reason) => {
+                unreadable.push(reason);
+                continue;
+            }
+        };
 
-        if let Some(model) = parse_model_from_source(&source).with_context(|| {
+        match parse_model_from_source(&source).with_context(|| {
             tf(
                 runique_i18n::keys::cli::makemigrations::error::INVALID_MODEL,
                 &[path.display()],
             )
-        })? {
-            files.push(ModelFile {
+        }) {
+            Ok(Some(model)) => files.push(ModelFile {
                 module: module.to_string(),
                 model,
-            });
+            }),
+            Ok(None) => {}
+            Err(reason) => unreadable.push(reason),
         }
     }
-    Ok(files)
+    files
 }

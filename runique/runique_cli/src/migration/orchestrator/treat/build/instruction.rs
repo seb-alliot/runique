@@ -11,6 +11,8 @@
 //!
 //! A `down` is never written on its own: it is the `up` read backwards, each
 //! instruction replaced by its inverse.
+//!
+//! An instruction owns what it acts on: it outlives what it was found in.
 use crate::migration::data::{self, key::fk_constraint_name};
 use crate::migration::types::{
     ColumnType, EnumPlace, EnumStorage, ParsedColumn, ParsedFk, ParsedIndex, ParsedSchema,
@@ -60,142 +62,152 @@ pub(crate) enum Order {
     DeleteEnumTypes,
 }
 
-pub(crate) enum Instruction<'a> {
-    Create(Create<'a>),
-    Delete(Delete<'a>),
-    Modify(Modify<'a>),
-    Rename(Rename<'a>),
+pub(crate) enum Instruction {
+    Create(Create),
+    Delete(Delete),
+    Modify(Modify),
+    Rename(Rename),
 }
 
-pub(crate) enum Create<'a> {
+pub(crate) enum Create {
     Table {
-        schema: &'a ParsedSchema,
-        forward: &'a [&'a ParsedFk],
+        schema: ParsedSchema,
+        forward: Vec<ParsedFk>,
         file: File,
     },
     Column {
-        table: &'a str,
-        column: &'a ParsedColumn,
+        table: String,
+        column: ParsedColumn,
     },
     Key {
-        table: &'a str,
+        table: String,
         name: String,
-        key: &'a ParsedFk,
+        key: ParsedFk,
         file: File,
     },
+    /// Each key with the table it starts from.
     CycleKeys {
-        keys: &'a [(&'a str, &'a ParsedFk)],
+        keys: Vec<(String, ParsedFk)>,
     },
     /// `named_for`: the table name the index is named for, the one it has,
     /// had or will have.
     Index {
-        table: &'a str,
-        named_for: &'a str,
-        index: &'a ParsedIndex,
+        table: String,
+        named_for: String,
+        index: ParsedIndex,
         file: File,
     },
     EnumType {
-        name: &'a str,
-        values: &'a [String],
+        name: String,
+        values: Vec<String>,
     },
     EnumValue {
-        enum_name: &'a str,
-        value: &'a str,
+        enum_name: String,
+        value: String,
     },
 }
 
 /// A deletion holds the whole object, not only its name: turned round, it
 /// is what creates the object again.
-pub(crate) enum Delete<'a> {
+pub(crate) enum Delete {
     Table {
-        name: &'a str,
+        name: String,
         if_exists: bool,
     },
     Column {
-        table: &'a str,
-        column: &'a ParsedColumn,
+        table: String,
+        column: ParsedColumn,
     },
     Key {
-        table: &'a str,
+        table: String,
         name: String,
-        key: &'a ParsedFk,
+        key: ParsedFk,
         file: File,
     },
+    /// Each key with the table it starts from.
     CycleKeys {
-        keys: &'a [(&'a str, &'a ParsedFk)],
+        keys: Vec<(String, ParsedFk)>,
     },
     /// `named_for`: the table name the index is named for, the one it has,
     /// had or will have.
     Index {
-        table: &'a str,
-        named_for: &'a str,
-        index: &'a ParsedIndex,
+        table: String,
+        named_for: String,
+        index: ParsedIndex,
         file: File,
     },
     EnumType {
-        name: &'a str,
-        values: &'a [String],
+        name: String,
+        values: Vec<String>,
     },
     EnumValue {
-        enum_name: &'a str,
-        value: &'a str,
+        enum_name: String,
+        value: String,
     },
 }
 
-pub(crate) enum Modify<'a> {
+pub(crate) enum Modify {
     Column {
-        table: &'a str,
-        from: &'a ParsedColumn,
-        to: &'a ParsedColumn,
+        table: String,
+        from: ParsedColumn,
+        to: ParsedColumn,
     },
     ColumnType {
-        column: &'a str,
+        column: String,
         from: ColumnType,
         to: ColumnType,
     },
     EnumColumn {
-        table: &'a str,
-        from: &'a ParsedColumn,
-        to: &'a ParsedColumn,
+        table: String,
+        from: ParsedColumn,
+        to: ParsedColumn,
     },
 }
 
-pub(crate) enum Rename<'a> {
+pub(crate) enum Rename {
     Table {
-        from: &'a str,
-        to: &'a str,
+        from: String,
+        to: String,
     },
     Column {
-        table: &'a str,
-        from: &'a str,
-        to: &'a str,
+        table: String,
+        from: String,
+        to: String,
     },
     /// `from` and `to`: the (table, target) names the key is named for,
     /// before and after. `target`: the name its target has at that moment.
     Key {
-        table: &'a str,
-        from: (&'a str, &'a str),
-        to: (&'a str, &'a str),
-        key: &'a ParsedFk,
-        target: &'a str,
+        table: String,
+        from: (String, String),
+        to: (String, String),
+        key: ParsedFk,
+        target: String,
     },
     /// `from` and `to`: the index, and the table name it is named for.
     Index {
-        table: &'a str,
-        from: (&'a ParsedIndex, &'a str),
-        to: (&'a ParsedIndex, &'a str),
+        table: String,
+        from: (ParsedIndex, String),
+        to: (ParsedIndex, String),
     },
     EnumType {
-        from: &'a str,
-        to: &'a str,
+        from: String,
+        to: String,
     },
     /// Once for the enum: `places` are every column that uses it.
     EnumValue {
-        enum_name: &'a str,
-        from: &'a str,
-        to: &'a str,
-        places: &'a [EnumPlace],
+        enum_name: String,
+        from: String,
+        to: String,
+        places: Vec<EnumPlace>,
     },
+}
+
+/// The keys of a cycle the way their writing takes them: each with the name
+/// of the table it starts from.
+fn borrowed(keys: &[(String, ParsedFk)]) -> Vec<(&str, &ParsedFk)> {
+    keys.iter()
+        .map(|(table, key)| (table.as_str(), key))
+        .collect()
 }
 
 /// The table name the MySQL check of a key's own index looks for: none in a
@@ -208,14 +220,14 @@ fn guard(named_for: &str, file: File) -> Option<&str> {
 }
 
 /// The text of one instruction, as it stands in a migration file.
-pub(crate) fn write(instruction: &Instruction<'_>) -> String {
+pub(crate) fn write(instruction: &Instruction) -> String {
     match instruction {
         Instruction::Create(what) => match what {
             Create::Table {
                 schema,
                 forward,
                 file,
-            } => data::table::create::write(schema, forward, *file),
+            } => data::table::create::write(schema, &forward.iter().collect::<Vec<_>>(), *file),
             Create::Column { table, column } => data::column::create::write(table, column),
             Create::Key {
                 table,
@@ -226,7 +238,7 @@ pub(crate) fn write(instruction: &Instruction<'_>) -> String {
                 File::Migration => data::key::create::write(table, name, key),
                 File::Snapshot => data::key::create::snapshot_key(table, name, key),
             },
-            Create::CycleKeys { keys } => data::key::create::cycle_keys(keys),
+            Create::CycleKeys { keys } => data::key::create::cycle_keys(&borrowed(keys)),
             Create::Index {
                 table,
                 named_for,
@@ -247,7 +259,7 @@ pub(crate) fn write(instruction: &Instruction<'_>) -> String {
                 File::Migration => data::key::delete::write(table, name),
                 File::Snapshot => data::key::delete::snapshot_key(table, name),
             },
-            Delete::CycleKeys { keys } => data::key::delete::cycle_keys(keys),
+            Delete::CycleKeys { keys } => data::key::delete::cycle_keys(&borrowed(keys)),
             Delete::Index {
                 table,
                 named_for,
@@ -279,12 +291,16 @@ pub(crate) fn write(instruction: &Instruction<'_>) -> String {
                 target,
             } => data::key::rename::write(
                 table,
-                &fk_constraint_name(from.0, &key.from_column, from.1),
-                *to,
+                &fk_constraint_name(&from.0, &key.from_column, &from.1),
+                (to.0.as_str(), to.1.as_str()),
                 key,
                 target,
             ),
-            Rename::Index { table, from, to } => data::index::rename::write(table, *from, *to),
+            Rename::Index { table, from, to } => data::index::rename::write(
+                table,
+                (&from.0, from.1.as_str()),
+                (&to.0, to.1.as_str()),
+            ),
             Rename::EnumType { from, to } => data::enum_type::rename::write(from, to),
             Rename::EnumValue {
                 enum_name,
@@ -296,7 +312,7 @@ pub(crate) fn write(instruction: &Instruction<'_>) -> String {
     }
 }
 
-impl<'a> Instruction<'a> {
+impl Instruction {
     /// When this instruction runs in `up`: its action and its object say it.
     pub(crate) fn order(&self) -> Order {
         match self {
@@ -352,7 +368,7 @@ impl<'a> Instruction<'a> {
 }
 
 /// The instructions of a migration body, one after the other, as given.
-pub(crate) fn chain(instructions: &[Instruction<'_>]) -> String {
+pub(crate) fn chain(instructions: &[Instruction]) -> String {
     instructions.iter().map(write).collect()
 }
 
@@ -363,11 +379,11 @@ pub(crate) fn chain(instructions: &[Instruction<'_>]) -> String {
 /// nothing else; without one it holds every instruction, for a file that is
 /// not written for an engine.
 pub(super) fn body(
-    instructions: &[Instruction<'_>],
+    instructions: &[Instruction],
     direction: Direction,
     storage: Option<EnumStorage>,
 ) -> String {
-    let wanted = |instruction: &Instruction<'_>| storage.is_none_or(|s| instruction.runs_on(s));
+    let wanted = |instruction: &Instruction| storage.is_none_or(|s| instruction.runs_on(s));
     match direction {
         Direction::Up => up(instructions)
             .into_iter()
@@ -395,7 +411,7 @@ mod tests {
         }
     }
 
-    /// Everything an instruction of each kind borrows from.
+    /// Everything an instruction of each kind is made of.
     struct Data {
         title: ParsedColumn,
         summary: ParsedColumn,
@@ -451,23 +467,25 @@ mod tests {
     /// One instruction with everything the four questions asked of it must
     /// answer: its text, its place in `up`, its inverse (`None` when nothing
     /// undoes it), and whether a text-column engine has anything to run.
-    struct Case<'a> {
+    struct Case {
         name: &'static str,
-        instruction: Instruction<'a>,
+        instruction: Instruction,
         written: String,
         order: Order,
         inverse: Option<String>,
         on_text_engines: bool,
     }
 
-    fn cases<'a>(
-        d: &'a Data,
-        forward: &'a [&'a ParsedFk],
-        cycle: &'a [(&'a str, &'a ParsedFk)],
-    ) -> Vec<Case<'a>> {
+    fn cases(d: &Data, forward: &[&ParsedFk], cycle: &[(&str, &ParsedFk)]) -> Vec<Case> {
         let (title, summary, key) = (&d.title, &d.summary, &d.key);
         let (fk_index, plain) = (&d.fk_index, &d.plain_index);
         let (values, places) = (&d.values[..], &d.places[..]);
+        let owned_cycle = || -> Vec<(String, ParsedFk)> {
+            cycle
+                .iter()
+                .map(|(table, key)| (table.to_string(), (*key).clone()))
+                .collect()
+        };
         let mut out = Vec::new();
         macro_rules! case {
             ($name:expr, $instruction:expr, $written:expr, $order:expr, $inverse:expr, $text:expr) => {
@@ -485,8 +503,8 @@ mod tests {
         case!(
             "create table",
             Instruction::Create(Create::Table {
-                schema: &d.schema,
-                forward,
+                schema: d.schema.clone(),
+                forward: forward.iter().map(|key| (*key).clone()).collect(),
                 file: File::Migration
             }),
             data::table::create::write(&d.schema, forward, File::Migration),
@@ -497,8 +515,8 @@ mod tests {
         case!(
             "create column",
             Instruction::Create(Create::Column {
-                table: "books",
-                column: title
+                table: "books".into(),
+                column: title.clone()
             }),
             data::column::create::write("books", title),
             Order::CreateColumns,
@@ -508,9 +526,9 @@ mod tests {
         case!(
             "create key",
             Instruction::Create(Create::Key {
-                table: "books",
+                table: "books".into(),
                 name: key_name(),
-                key,
+                key: key.clone(),
                 file: File::Migration
             }),
             data::key::create::write("books", &key_name(), key),
@@ -521,9 +539,9 @@ mod tests {
         case!(
             "create key in a snapshot",
             Instruction::Create(Create::Key {
-                table: "books",
+                table: "books".into(),
                 name: key_name(),
-                key,
+                key: key.clone(),
                 file: File::Snapshot
             }),
             data::key::create::snapshot_key("books", &key_name(), key),
@@ -533,7 +551,9 @@ mod tests {
         );
         case!(
             "create cycle keys",
-            Instruction::Create(Create::CycleKeys { keys: cycle }),
+            Instruction::Create(Create::CycleKeys {
+                keys: owned_cycle()
+            }),
             data::key::create::cycle_keys(cycle),
             Order::CreateCycleKeys,
             Some(data::key::delete::cycle_keys(cycle)),
@@ -542,9 +562,9 @@ mod tests {
         case!(
             "create index",
             Instruction::Create(Create::Index {
-                table: "library",
-                named_for: "books",
-                index: fk_index,
+                table: "library".into(),
+                named_for: "books".into(),
+                index: fk_index.clone(),
                 file: File::Migration
             }),
             data::index::create::write("library", Some("books"), fk_index),
@@ -559,9 +579,9 @@ mod tests {
         case!(
             "create index in a snapshot",
             Instruction::Create(Create::Index {
-                table: "library",
-                named_for: "books",
-                index: fk_index,
+                table: "library".into(),
+                named_for: "books".into(),
+                index: fk_index.clone(),
                 file: File::Snapshot
             }),
             data::index::create::write("library", None, fk_index),
@@ -572,8 +592,8 @@ mod tests {
         case!(
             "create enum type",
             Instruction::Create(Create::EnumType {
-                name: "genre",
-                values
+                name: "genre".into(),
+                values: values.to_vec()
             }),
             data::enum_type::create::write("genre", values),
             Order::CreateEnumTypes,
@@ -583,8 +603,8 @@ mod tests {
         case!(
             "create enum value",
             Instruction::Create(Create::EnumValue {
-                enum_name: "genre",
-                value: "Essai"
+                enum_name: "genre".into(),
+                value: "Essai".into()
             }),
             data::enum_value::create::write("genre", "Essai"),
             Order::CreateEnumValues,
@@ -594,7 +614,7 @@ mod tests {
         case!(
             "delete table if exists",
             Instruction::Delete(Delete::Table {
-                name: "books",
+                name: "books".into(),
                 if_exists: true
             }),
             data::table::delete::write("books", true),
@@ -605,7 +625,7 @@ mod tests {
         case!(
             "delete table",
             Instruction::Delete(Delete::Table {
-                name: "books",
+                name: "books".into(),
                 if_exists: false
             }),
             data::table::delete::write("books", false),
@@ -616,8 +636,8 @@ mod tests {
         case!(
             "delete column",
             Instruction::Delete(Delete::Column {
-                table: "books",
-                column: title
+                table: "books".into(),
+                column: title.clone()
             }),
             data::column::delete::write("books", "title"),
             Order::DeleteColumns,
@@ -627,9 +647,9 @@ mod tests {
         case!(
             "delete key",
             Instruction::Delete(Delete::Key {
-                table: "books",
+                table: "books".into(),
                 name: key_name(),
-                key,
+                key: key.clone(),
                 file: File::Migration
             }),
             data::key::delete::write("books", &key_name()),
@@ -640,9 +660,9 @@ mod tests {
         case!(
             "delete key in a snapshot",
             Instruction::Delete(Delete::Key {
-                table: "books",
+                table: "books".into(),
                 name: key_name(),
-                key,
+                key: key.clone(),
                 file: File::Snapshot
             }),
             data::key::delete::snapshot_key("books", &key_name()),
@@ -652,7 +672,9 @@ mod tests {
         );
         case!(
             "delete cycle keys",
-            Instruction::Delete(Delete::CycleKeys { keys: cycle }),
+            Instruction::Delete(Delete::CycleKeys {
+                keys: owned_cycle()
+            }),
             data::key::delete::cycle_keys(cycle),
             Order::DeleteKeys,
             Some(data::key::create::cycle_keys(cycle)),
@@ -661,9 +683,9 @@ mod tests {
         case!(
             "delete index",
             Instruction::Delete(Delete::Index {
-                table: "library",
-                named_for: "books",
-                index: fk_index,
+                table: "library".into(),
+                named_for: "books".into(),
+                index: fk_index.clone(),
                 file: File::Migration
             }),
             data::index::delete::write("library", Some("books"), fk_index),
@@ -678,9 +700,9 @@ mod tests {
         case!(
             "delete index in a snapshot",
             Instruction::Delete(Delete::Index {
-                table: "library",
-                named_for: "books",
-                index: fk_index,
+                table: "library".into(),
+                named_for: "books".into(),
+                index: fk_index.clone(),
                 file: File::Snapshot
             }),
             data::index::delete::write("library", None, fk_index),
@@ -691,8 +713,8 @@ mod tests {
         case!(
             "delete enum type",
             Instruction::Delete(Delete::EnumType {
-                name: "genre",
-                values
+                name: "genre".into(),
+                values: values.to_vec()
             }),
             data::enum_type::delete::write("genre"),
             Order::DeleteEnumTypes,
@@ -702,8 +724,8 @@ mod tests {
         case!(
             "delete enum value",
             Instruction::Delete(Delete::EnumValue {
-                enum_name: "genre",
-                value: "Essai"
+                enum_name: "genre".into(),
+                value: "Essai".into()
             }),
             data::enum_value::delete::write("genre", "Essai"),
             Order::DeleteEnumValues,
@@ -713,9 +735,9 @@ mod tests {
         case!(
             "modify column",
             Instruction::Modify(Modify::Column {
-                table: "books",
-                from: title,
-                to: summary
+                table: "books".into(),
+                from: title.clone(),
+                to: summary.clone()
             }),
             data::column::update::write("books", summary),
             Order::ModifyColumns,
@@ -725,7 +747,7 @@ mod tests {
         case!(
             "modify column type",
             Instruction::Modify(Modify::ColumnType {
-                column: "title",
+                column: "title".into(),
                 from: ColumnType::String,
                 to: ColumnType::Integer
             }),
@@ -737,9 +759,9 @@ mod tests {
         case!(
             "modify enum column",
             Instruction::Modify(Modify::EnumColumn {
-                table: "books",
-                from: title,
-                to: summary
+                table: "books".into(),
+                from: title.clone(),
+                to: summary.clone()
             }),
             data::enum_column::update::write("books", title, summary),
             Order::ModifyColumns,
@@ -749,8 +771,8 @@ mod tests {
         case!(
             "rename table",
             Instruction::Rename(Rename::Table {
-                from: "books",
-                to: "library"
+                from: "books".into(),
+                to: "library".into()
             }),
             data::table::rename::write("books", "library"),
             Order::RenameTable,
@@ -760,9 +782,9 @@ mod tests {
         case!(
             "rename column",
             Instruction::Rename(Rename::Column {
-                table: "books",
-                from: "title",
-                to: "name"
+                table: "books".into(),
+                from: "title".into(),
+                to: "name".into()
             }),
             data::column::rename::write("books", "title", "name"),
             Order::RenameColumns,
@@ -772,11 +794,11 @@ mod tests {
         case!(
             "rename key",
             Instruction::Rename(Rename::Key {
-                table: "library",
-                from: ("books", "authors"),
-                to: ("library", "writers"),
-                key,
-                target: "authors"
+                table: "library".into(),
+                from: ("books".into(), "authors".into()),
+                to: ("library".into(), "writers".into()),
+                key: key.clone(),
+                target: "authors".into()
             }),
             data::key::rename::write(
                 "library",
@@ -798,9 +820,9 @@ mod tests {
         case!(
             "rename index",
             Instruction::Rename(Rename::Index {
-                table: "library",
-                from: (fk_index, "books"),
-                to: (plain, "library")
+                table: "library".into(),
+                from: (fk_index.clone(), "books".into()),
+                to: (plain.clone(), "library".into())
             }),
             data::index::rename::write("library", (fk_index, "books"), (plain, "library")),
             Order::RenameIndexes,
@@ -814,8 +836,8 @@ mod tests {
         case!(
             "rename enum type",
             Instruction::Rename(Rename::EnumType {
-                from: "genre",
-                to: "category"
+                from: "genre".into(),
+                to: "category".into()
             }),
             data::enum_type::rename::write("genre", "category"),
             Order::RenameEnumTypes,
@@ -825,10 +847,10 @@ mod tests {
         case!(
             "rename enum value",
             Instruction::Rename(Rename::EnumValue {
-                enum_name: "genre",
-                from: "Roman",
-                to: "Novel",
-                places
+                enum_name: "genre".into(),
+                from: "Roman".into(),
+                to: "Novel".into(),
+                places: places.to_vec()
             }),
             data::enum_value::rename::write("genre", "Roman", "Novel", places),
             Order::RenameEnumValues,
@@ -878,9 +900,9 @@ mod tests {
             (
                 (|d: &Data, file| {
                     write(&Instruction::Create(Create::Index {
-                        table: "library",
-                        named_for: "books",
-                        index: &d.fk_index,
+                        table: "library".into(),
+                        named_for: "books".into(),
+                        index: d.fk_index.clone(),
                         file,
                     }))
                 }) as fn(&Data, File) -> String,
@@ -889,9 +911,9 @@ mod tests {
             (
                 |d, file| {
                     write(&Instruction::Delete(Delete::Index {
-                        table: "library",
-                        named_for: "books",
-                        index: &d.fk_index,
+                        table: "library".into(),
+                        named_for: "books".into(),
+                        index: d.fk_index.clone(),
                         file,
                     }))
                 },
@@ -1030,40 +1052,40 @@ mod tests {
         });
     }
 
-    fn instructions<'a>(d: &'a Data, kinds: &[&str]) -> Vec<Instruction<'a>> {
+    fn instructions(d: &Data, kinds: &[&str]) -> Vec<Instruction> {
         kinds
             .iter()
             .map(|kind| match *kind {
                 "enum type" => Instruction::Create(Create::EnumType {
-                    name: "genre",
-                    values: &d.values,
+                    name: "genre".into(),
+                    values: d.values.clone(),
                 }),
                 "enum value" => Instruction::Create(Create::EnumValue {
-                    enum_name: "genre",
-                    value: "Essai",
+                    enum_name: "genre".into(),
+                    value: "Essai".into(),
                 }),
                 "rename value" => Instruction::Rename(Rename::EnumValue {
-                    enum_name: "genre",
-                    from: "Roman",
-                    to: "Novel",
-                    places: &d.places,
+                    enum_name: "genre".into(),
+                    from: "Roman".into(),
+                    to: "Novel".into(),
+                    places: d.places.clone(),
                 }),
                 "create column" => Instruction::Create(Create::Column {
-                    table: "books",
-                    column: &d.summary,
+                    table: "books".into(),
+                    column: d.summary.clone(),
                 }),
                 "delete column" => Instruction::Delete(Delete::Column {
-                    table: "books",
-                    column: &d.title,
+                    table: "books".into(),
+                    column: d.title.clone(),
                 }),
                 "rename column" => Instruction::Rename(Rename::Column {
-                    table: "books",
-                    from: "title",
-                    to: "name",
+                    table: "books".into(),
+                    from: "title".into(),
+                    to: "name".into(),
                 }),
                 "rename table" => Instruction::Rename(Rename::Table {
-                    from: "shelf",
-                    to: "books",
+                    from: "shelf".into(),
+                    to: "books".into(),
                 }),
                 other => panic!("{other}"),
             })

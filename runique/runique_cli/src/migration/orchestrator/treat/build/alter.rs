@@ -13,7 +13,7 @@ pub(super) fn body_has_code(body: &str) -> bool {
 
 /// The cases a change of table asks for, in any order: where each runs and
 /// its way back are the builder's to tell.
-pub(super) fn alter_plan(change: &Changes) -> BuilderPlan<'_> {
+pub(super) fn alter_plan(change: &Changes) -> BuilderPlan {
     let mut plan = BuilderPlan::for_every_engine();
     let table = change.table_name.as_str();
     // The name the table had when its keys and indexes were named.

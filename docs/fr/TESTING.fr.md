@@ -55,7 +55,14 @@ Créez ensuite `runique/.env.test` :
 ```env
 DATABASE_URL_PG=postgres://runique:runique_test@localhost:5433/runique_test
 DATABASE_URL_MYSQL=mysql://runique:runique_test@localhost:3307/runique_test
+DATABASE_URL_MYSQL_LOWER=mysql://runique:runique_test@localhost:3308/runique_test
 ```
+
+La troisième adresse est celle d'un second MySQL (`mysql_lower`, port 3308), démarré avec
+`lower_case_table_names=1` : c'est le réglage de MySQL sous Windows, où il met les noms de tables
+en minuscules. Les tests des noms de table à majuscule
+(`runique/tests/migration/test_mixed_case_table_multi_db.rs`) tournent sur les deux serveurs. Sans
+cette adresse, leur partie `mysql_lower` est sautée.
 
 Chaque clone du dépôt, et chaque variante de clé primaire (voir plus bas), reçoit sa propre
 base, créée à la première utilisation : deux copies, ou une passe `i32` et une passe `pk-uuid`,

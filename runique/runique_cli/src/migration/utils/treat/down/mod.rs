@@ -6,7 +6,7 @@ use crate::migration::orchestrator::instruction::Instruction;
 /// The `down` branch of a migration, from the instructions of its `up` in
 /// any order: the order of `up` backwards, each instruction replaced by its
 /// inverse. What nothing undoes is left out.
-pub(crate) fn down<'a>(instructions: &[Instruction<'a>]) -> Vec<Instruction<'a>> {
+pub(crate) fn down(instructions: &[Instruction]) -> Vec<Instruction> {
     up(instructions)
         .into_iter()
         .rev()
@@ -22,11 +22,11 @@ mod tests {
         orchestrator::instruction::{Create, Rename, write},
     };
 
-    fn column<'a>(from: &'a str, to: &'a str) -> Instruction<'a> {
+    fn column(from: &str, to: &str) -> Instruction {
         Instruction::Rename(Rename::Column {
-            table: "books",
-            from,
-            to,
+            table: "books".into(),
+            from: from.into(),
+            to: to.into(),
         })
     }
 
@@ -36,12 +36,12 @@ mod tests {
         let given = [
             column("title", "name"),
             Instruction::Create(Create::EnumValue {
-                enum_name: "genre",
-                value: "Essai",
+                enum_name: "genre".into(),
+                value: "Essai".into(),
             }),
             Instruction::Rename(Rename::Table {
-                from: "shelf",
-                to: "books",
+                from: "shelf".into(),
+                to: "books".into(),
             }),
             column("year", "date"),
         ];

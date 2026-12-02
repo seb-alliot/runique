@@ -132,6 +132,7 @@ jobs:
           --health-retries=10
     env:
       DATABASE_URL_MYSQL: mysql://runique:runique_test@127.0.0.1:3307/runique_test
+      DATABASE_URL_MYSQL_LOWER: mysql://runique:runique_test@127.0.0.1:3308/runique_test
       DATABASE_URL_PG: postgres://runique:runique_test@127.0.0.1:5433/runique_test
       RUST_BACKTRACE: "1"
     steps:
@@ -151,6 +152,27 @@ jobs:
           docker exec ${{ job.services.mysql.id }} \
             mysql -uroot -proot -e \
             "GRANT ALL PRIVILEGES ON *.* TO 'runique'@'%' WITH GRANT OPTION; FLUSH PRIVILEGES;"
+
+      # MySQL as it runs on Windows, where it lower-cases table names
+      # (`lower_case_table_names=1`). Started here, not as a service: a
+      # service takes no command, and the option can only be chosen when the
+      # data directory is created. Its init script gives the account the
+      # right to create the databases of a test run.
+      - name: Start the MySQL that lower-cases table names
+        run: |
+          docker run -d --name mysql_lower -p 3308:3306 \
+            -e MYSQL_ROOT_PASSWORD=root -e MYSQL_USER=runique \
+            -e MYSQL_PASSWORD=runique_test -e MYSQL_DATABASE=runique_test \
+            -v "$PWD/docker/mysql-init:/docker-entrypoint-initdb.d:ro" \
+            --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot" \
+            --health-interval=5s --health-timeout=5s --health-retries=10 \
+            mysql:8.4 --lower-case-table-names=1
+          for _ in $(seq 60); do
+            [ "$(docker inspect -f '{{.State.Health.Status}}' mysql_lower)" = healthy ] && exit 0
+            sleep 2
+          done
+          docker logs mysql_lower
+          exit 1
 
       - name: Cache cargo registry
         uses: actions/cache@v3

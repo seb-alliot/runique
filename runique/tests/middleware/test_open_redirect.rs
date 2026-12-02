@@ -3,7 +3,13 @@ use crate::helpers::{
     request,
     server::{build_engine, build_engine_with},
 };
-use axum::{Router, middleware, response::Redirect, routing::get};
+use axum::{
+    Router,
+    http::{HeaderValue, StatusCode, header},
+    middleware,
+    response::Redirect,
+    routing::get,
+};
 use runique::{
     engine::RuniqueEngine,
     middleware::security::{allowed_hosts::HostPolicy, open_redirect::open_redirect_middleware},
@@ -15,6 +21,24 @@ use std::sync::Arc;
 fn redirect_app(engine: Arc<RuniqueEngine>, location: &'static str) -> Router {
     Router::new()
         .route("/", get(move || async move { Redirect::to(location) }))
+        .layer(middleware::from_fn_with_state(
+            engine,
+            open_redirect_middleware,
+        ))
+}
+
+/// A redirect whose `Location` is written as bytes. `Redirect::to` answers
+/// 500 for a target outside ASCII since `http` 1.6 (it accepted one before);
+/// a handler that sets the header itself still sends those bytes.
+fn raw_redirect_app(engine: Arc<RuniqueEngine>, location: &'static str) -> Router {
+    Router::new()
+        .route(
+            "/",
+            get(move || async move {
+                let location = HeaderValue::from_bytes(location.as_bytes()).unwrap();
+                (StatusCode::SEE_OTHER, [(header::LOCATION, location)])
+            }),
+        )
         .layer(middleware::from_fn_with_state(
             engine,
             open_redirect_middleware,
@@ -258,11 +282,11 @@ async fn a_tab_hiding_a_protocol_relative_url_is_blocked() {
 #[tokio::test]
 async fn a_non_ascii_location_is_still_checked() {
     let engine = build_engine().await;
-    let resp = request::get(redirect_app(engine, "//evil.com/café"), "/").await;
+    let resp = request::get(raw_redirect_app(engine, "//evil.com/café"), "/").await;
     assert_status(&resp, 400);
 
     let engine = build_engine().await;
-    let resp = request::get(redirect_app(engine, "/café"), "/").await;
+    let resp = request::get(raw_redirect_app(engine, "/café"), "/").await;
     assert!(resp.status().is_redirection(), "{}", resp.status());
     assert_eq!(resp.headers()["location"].as_bytes(), "/café".as_bytes());
 }

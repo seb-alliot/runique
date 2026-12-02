@@ -1,6 +1,8 @@
 use crate::migration::{
     builder_data::read::{
-        collect_data::ModelFile, treat::ParsedModel, validate::enums_of::enums_of,
+        collect_data::ModelFile,
+        treat::{NameChange, ParsedModel},
+        validate::enums_of::enums_of,
     },
     types::ParsedSchema,
 };
@@ -43,8 +45,8 @@ pub(crate) struct TreatedModels {
     /// The tables of the models declared `managed: false`, list tables
     /// included.
     pub(crate) paused: Vec<String>,
-    /// (former table, table), as the managed models declare them.
-    pub(crate) renames: Vec<(String, String)>,
+    /// The table renames the managed models declare.
+    pub(crate) renames: Vec<NameChange>,
     pub(crate) checks: ModelChecks,
 }
 
@@ -55,7 +57,7 @@ pub(crate) struct TreatedModels {
 /// in `checks`.
 pub(crate) fn treat_models(files: Vec<ModelFile>, extend_blocks: &[ParsedSchema]) -> TreatedModels {
     let mut paused: Vec<String> = Vec::new();
-    let mut renames: Vec<(String, String)> = Vec::new();
+    let mut renames: Vec<NameChange> = Vec::new();
     let mut schemas = Vec::new();
     let mut enums: BTreeMap<String, Vec<String>> = BTreeMap::new();
     // List fields' tables: their key to the owner is already resolved.
