@@ -1,0 +1,3 @@
+# Text files are checked out with LF on every system: tests compare generated
+# files byte for byte, and Git on Windows would otherwise hand them over in CRLF.
+* text=auto eol=lf

@@ -1,0 +1,58 @@
+name: Windows
+
+# The framework's tests on Windows: files, paths, locks, the command. Kept
+# apart from ci.yml while the suite is being adapted, so a red run here blocks
+# nothing. Started by a push to the branch being adapted, or by hand: a manual
+# start only works once this file is on the default branch.
+on:
+  workflow_dispatch:
+  push:
+    branches: [makemigration, windows]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# No job writes to the repository: the token stays read-only.
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  DB_ENGINE: postgres
+
+jobs:
+  test:
+    name: Tests (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 120
+    env:
+      RUST_BACKTRACE: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.94"
+
+      - name: Cache cargo registry
+        uses: actions/cache@v3
+        with:
+          path: |
+            ~/.cargo/bin/
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            target/
+          key: ${{ runner.os }}-cargo-test-${{ hashFiles('**/Cargo.toml') }}
+
+      # Same crates and features as the "all features" job of ci.yml. A Windows
+      # runner has no database container: without an address the Postgres and
+      # MySQL tests skip themselves, SQLite in memory runs. `--no-fail-fast`:
+      # one run lists the failing tests of every crate, not of the first only.
+      # The features are quoted: PowerShell reads a bare `a,b` as a list.
+      - name: Run tests
+        run: cargo test --workspace --exclude demo-app --exclude migration --no-fail-fast --features "orm,sqlite,postgres,mysql,all-databases,acme,admin,test-utils"
