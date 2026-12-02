@@ -53,6 +53,29 @@ impl TestEngine {
     }
 }
 
+/// The address of the SQLite base `file`, as the connection rule writes it:
+/// a Windows path is encoded there, and SeaORM reads no other form of it.
+fn sqlite_url(file: &Path) -> String {
+    crate::db::DatabaseConfig::from_url(format!("sqlite://{}?mode=rwc", file.display()))
+        .unwrap()
+        .build()
+        .url
+}
+
+/// `name` in `folder`, as the command shows a file it found there: the folder
+/// as it was given, then the separator of the system (`\` on Windows).
+fn shown_in(folder: &str, name: &str) -> String {
+    Path::new(folder).join(name).display().to_string()
+}
+
+/// The snapshot `name` (its path under `snapshots/`), as the command shows it.
+fn shown_snapshot(path: &str, name: &str) -> String {
+    match name.rsplit_once('/') {
+        Some((folder, file)) => shown_in(&format!("{path}/snapshots/{folder}"), file),
+        None => shown_in(&snapshot_dir(path), name),
+    }
+}
+
 fn block_on<T>(work: impl Future<Output = T>) -> T {
     tokio::runtime::Builder::new_current_thread()
         .enable_all()
@@ -1419,7 +1442,7 @@ fn an_unreadable_snapshot_is_refused_by_its_path() {
     ] {
         let dir = TempDir::new();
         let path = with_snapshots(&dir, &[(name, content)]);
-        let shown = dir.join("src/snapshots").join(name).display().to_string();
+        let shown = shown_snapshot(&path, name);
 
         assert_eq!(
             read_all(&path).unwrap_err().to_string(),
@@ -1439,7 +1462,7 @@ fn a_snapshot_named_after_another_table_is_refused() {
         &dir,
         &[("menus.rs", &generate_snapshot_file(&schema("plats", &[])))],
     );
-    let shown = dir.join("src/snapshots/menus.rs").display().to_string();
+    let shown = shown_snapshot(&path, "menus.rs");
 
     assert_eq!(
         read_all(&path).unwrap_err().to_string(),
@@ -1460,7 +1483,7 @@ fn the_command_stops_on_a_bad_snapshot_and_writes_nothing(engine: &TestEngine) {
     let on_disk = dir.entries();
 
     let error = run_on(entities.to_str().unwrap(), &path, false, engine).unwrap_err();
-    let shown = dir.join("src/snapshots/gone.rs").display().to_string();
+    let shown = shown_snapshot(&path, "gone.rs");
     assert_eq!(
         error.to_string(),
         tf(
@@ -3848,7 +3871,7 @@ fn a_folder_named_like_a_model_file_stops_the_command(engine: &TestEngine) {
             error,
             tf(
                 runique_i18n::keys::cli::makemigrations::error::FOLDER_NAMED_RS,
-                &[format!("{entities}/archive.rs")]
+                &[shown_in(&entities, "archive.rs")]
             ),
             "force: {force}"
         );

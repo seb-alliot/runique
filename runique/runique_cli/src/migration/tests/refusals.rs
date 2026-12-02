@@ -113,9 +113,7 @@ fn a_migration_the_database_knows_and_lib_does_not_is_refused(engine: &TestEngin
 
     let dir = TempDir::new();
     let url = match engine.engine {
-        DatabaseEngine::SQLite => {
-            format!("sqlite://{}?mode=rwc", dir.join("applied.sqlite").display())
-        }
+        DatabaseEngine::SQLite => sqlite_url(&dir.join("applied.sqlite")),
         DatabaseEngine::PostgreSQL | DatabaseEngine::MySQL => {
             let (server, rest) = engine.url.rsplit_once('/').unwrap();
             let (name, query) = rest.split_once('?').unwrap_or((rest, ""));
@@ -237,7 +235,7 @@ fn a_file_that_cannot_be_read_is_refused(engine: &TestEngine) {
         let error = run_on(&entities, &path, force, engine).unwrap_err();
         assert_eq!(
             error.to_string(),
-            tf(key::CANNOT_READ_FILE, &[format!("{entities}/broken.rs")]),
+            tf(key::CANNOT_READ_FILE, &[shown_in(&entities, "broken.rs")]),
             "force: {force}"
         );
         assert_eq!(dir.entries(), before, "force: {force}");
@@ -267,7 +265,7 @@ fn a_model_that_cannot_be_read_is_refused(engine: &TestEngine) {
             let error = run_on(&entities, &path, force, engine).unwrap_err();
             assert_eq!(
                 error.to_string(),
-                tf(key::INVALID_MODEL, &[format!("{entities}/bad.rs")]),
+                tf(key::INVALID_MODEL, &[shown_in(&entities, "bad.rs")]),
                 "{reason}, force: {force}"
             );
             assert!(error.chain().count() > 1, "{reason}: no cause");
@@ -298,7 +296,7 @@ fn two_models_in_one_file_are_refused(engine: &TestEngine) {
             let error = run_on(&entities, &path, force, engine).unwrap_err();
             assert_eq!(
                 error.to_string(),
-                tf(key::INVALID_MODEL, &[format!("{entities}/both.rs")]),
+                tf(key::INVALID_MODEL, &[shown_in(&entities, "both.rs")]),
                 "{count}, force: {force}"
             );
             assert_eq!(
@@ -329,7 +327,7 @@ fn an_extend_that_cannot_be_read_is_refused(engine: &TestEngine) {
         let error = run_on(&entities, &path, force, engine).unwrap_err();
         assert_eq!(
             error.to_string(),
-            tf(key::INVALID_EXTEND, &[format!("{entities}/profile.rs")]),
+            tf(key::INVALID_EXTEND, &[shown_in(&entities, "profile.rs")]),
             "force: {force}"
         );
         assert!(error.chain().count() > 1, "no cause");
@@ -359,7 +357,7 @@ fn a_snapshot_that_is_not_one_is_refused_by_its_path(engine: &TestEngine) {
             let dir = TempDir::new();
             let (entities, path) = project_with_snapshots(&dir, &[(name, content)]);
             let before = dir.entries();
-            let shown = dir.join("src/snapshots").join(name).display().to_string();
+            let shown = shown_snapshot(&path, name);
 
             for force in [false, true] {
                 let error = run_on(&entities, &path, force, engine).unwrap_err();
@@ -404,7 +402,7 @@ fn a_snapshot_named_after_something_else_is_refused(engine: &TestEngine) {
         let dir = TempDir::new();
         let (entities, path) = project_with_snapshots(&dir, &[(name, content)]);
         let before = dir.entries();
-        let shown = dir.join("src/snapshots").join(name).display().to_string();
+        let shown = shown_snapshot(&path, name);
 
         for force in [false, true] {
             let error = run_on(&entities, &path, force, engine).unwrap_err();
@@ -433,7 +431,10 @@ fn a_folder_named_like_a_snapshot_stops_the_command(engine: &TestEngine) {
             let error = run_on(&entities, &path, force, engine).unwrap_err();
             assert_eq!(
                 error.to_string(),
-                tf(key::FOLDER_NAMED_RS, &[archive.display().to_string()]),
+                tf(
+                    key::FOLDER_NAMED_RS,
+                    &[shown_in(&format!("{path}/{folder}"), "archive.rs")]
+                ),
                 "{folder}, force: {force}"
             );
             assert_eq!(dir.entries(), before, "{folder}, force: {force}");

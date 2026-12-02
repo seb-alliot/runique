@@ -216,6 +216,16 @@ fn write_snapshot(dir: &TempDir, file: &str, content: &str) {
     fs::write(folder.join(file), content).unwrap();
 }
 
+/// The enum snapshot `file`, as the reading shows it: the folder as it is
+/// built, then the separator of the system (`\` on Windows).
+fn shown_enum_snapshot(dir: &TempDir, file: &str) -> String {
+    let folder = crate::migration::enum_snapshot_dir(dir.path().to_str().unwrap());
+    std::path::Path::new(&folder)
+        .join(file)
+        .display()
+        .to_string()
+}
+
 #[test]
 fn a_project_without_the_folder_has_no_enum_snapshot() {
     let dir = TempDir::new();
@@ -263,7 +273,7 @@ fn an_unreadable_enum_snapshot_stops_the_reading() {
     let error = read_enum_snapshots(dir.path().to_str().unwrap())
         .unwrap_err()
         .to_string();
-    let file = dir.join("snapshots/enums/genre.rs").display().to_string();
+    let file = shown_enum_snapshot(&dir, "genre.rs");
     assert_eq!(
         error,
         runique_i18n::tf(
@@ -285,7 +295,7 @@ fn an_enum_snapshot_under_another_name_is_refused() {
     let error = read_enum_snapshots(dir.path().to_str().unwrap())
         .unwrap_err()
         .to_string();
-    let file = dir.join("snapshots/enums/mood.rs").display().to_string();
+    let file = shown_enum_snapshot(&dir, "mood.rs");
     assert_eq!(
         error,
         runique_i18n::tf(

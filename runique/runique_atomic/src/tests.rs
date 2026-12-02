@@ -116,7 +116,13 @@ fn a_directory_at_the_path_counts_as_an_existing_file() {
         .unwrap()
         .start();
 
-    assert!(already_exists(outcome));
+    // Refused on both, under the name each system gives it.
+    let refusal = if cfg!(windows) {
+        io::ErrorKind::PermissionDenied
+    } else {
+        io::ErrorKind::AlreadyExists
+    };
+    assert_eq!(outcome.unwrap_err().kind(), refusal);
     assert_eq!(dir.entries(), ["taken"]);
 }
 

@@ -425,7 +425,14 @@ mod tests {
 
         assert!(exists(&dir.join("file")).unwrap());
         assert!(!exists(&dir.join("missing")).unwrap());
-        assert!(exists(&dir.join("file/child")).is_err());
+        // A path that goes through a file: Unix refuses it, Windows answers
+        // "not found" as for any missing file.
+        let through_a_file = exists(&dir.join("file/child"));
+        if cfg!(windows) {
+            assert!(!through_a_file.unwrap());
+        } else {
+            assert!(through_a_file.is_err());
+        }
     }
 
     #[cfg(unix)]

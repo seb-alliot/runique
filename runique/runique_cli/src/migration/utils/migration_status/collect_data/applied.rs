@@ -84,7 +84,13 @@ mod tests {
         let path = migrations_src(&project, false);
         let entities = project.join("entities");
         fs::create_dir_all(&entities).unwrap();
-        let url = format!("sqlite://{}?mode=rwc", base.join("base.sqlite").display());
+        // Through the connection rule: it encodes a Windows path, which
+        // SeaORM reads in no other form.
+        let raw = format!("sqlite://{}?mode=rwc", base.join("base.sqlite").display());
+        let url = crate::db::DatabaseConfig::from_url(raw)
+            .unwrap()
+            .build()
+            .url;
         drop(database(&url, &[OWN]).await);
         let on_disk = project.entries();
 

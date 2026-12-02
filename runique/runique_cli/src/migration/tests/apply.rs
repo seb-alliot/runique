@@ -598,7 +598,7 @@ fn the_crate_gets_the_address_that_answered() {
 
     let (args, url) = launched(&dir).unwrap();
     assert_eq!(args, "status");
-    assert_eq!(url, format!("sqlite://{}?mode=rwc", file.display()));
+    assert_eq!(url, sqlite_url(&file));
     assert_ne!(url, wrong);
 }
 

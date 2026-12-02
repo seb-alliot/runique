@@ -1149,11 +1149,12 @@ mod tests {
         assert_eq!((keys.max_connections, keys.min_connections), (1, 1));
     }
 
-    /// The keys of a SQLite file under `dir`, and the address they build.
+    /// The keys of a SQLite file under `dir`, and the address they build:
+    /// the path encoded, which changes it on Windows only (`C:\…`).
     #[cfg(feature = "sqlite")]
     fn sqlite_keys(dir: &crate::atomic::tests::TempDir) -> (String, String) {
         let file = dir.join("base.sqlite").to_str().unwrap().to_string();
-        let url = format!("sqlite://{file}?mode=rwc");
+        let url = format!("{}?mode=rwc", sqlite_file_address(&file));
         (file, url)
     }
 
