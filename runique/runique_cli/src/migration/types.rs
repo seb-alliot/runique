@@ -19,18 +19,6 @@ pub use crate::migration::data::{
     table::ParsedSchema,
 };
 
-/// What a run does to an enum as a whole: it creates it, gives it another
-/// name, or leaves it in place and changes its values.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum EnumChange {
-    Created,
-    /// The enum the database has under [`EnumChanges::renamed_from`] takes
-    /// the name the models give it now. Its values are another change.
-    Renamed,
-    #[default]
-    Altered,
-}
-
 /// How the database of a project keeps an enum: PostgreSQL as an object of
 /// its own, a type to create, to rename, to give a value to and to drop;
 /// MySQL and SQLite as text in the column, with nothing beside it.
@@ -82,36 +70,6 @@ impl KeySupport {
             DbBackend::Sqlite => Some(Self::Refused),
             _ => None,
         }
-    }
-}
-
-/// What brings an enum from its snapshot to what the models declare: the
-/// output of the diff for an enum, as [`Changes`] is for a table.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub struct EnumChanges {
-    pub name: String,
-    /// What happens to the enum itself.
-    pub change: EnumChange,
-    /// The name the database has it under, when the run renames it.
-    pub renamed_from: Option<String>,
-    /// Its values as the models declare them.
-    pub values: Vec<String>,
-    /// (old value, new value).
-    pub renamed_values: Vec<(String, String)>,
-    pub added_values: Vec<String>,
-    pub dropped_values: Vec<String>,
-    /// Every column that uses the enum, as the models name them.
-    pub places: Vec<EnumPlace>,
-}
-
-impl EnumChanges {
-    /// True when there is nothing to migrate: an enum that exists already
-    /// and whose values are the ones of its snapshot.
-    pub fn is_empty(&self) -> bool {
-        self.change == EnumChange::Altered
-            && self.renamed_values.is_empty()
-            && self.added_values.is_empty()
-            && self.dropped_values.is_empty()
     }
 }
 

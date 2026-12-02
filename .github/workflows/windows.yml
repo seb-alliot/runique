@@ -7,7 +7,7 @@ name: Windows
 on:
   workflow_dispatch:
   push:
-    branches: [makemigration, windows]
+    branches: [makemigration]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}

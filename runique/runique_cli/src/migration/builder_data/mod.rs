@@ -2,8 +2,8 @@
 //! writes a file. Its reading (`read`) says what the project declares and
 //! what it has migrated; it changes nothing.
 pub(crate) mod create;
-mod delete;
+pub(crate) mod delete;
 pub(crate) mod diff;
 pub(crate) mod read;
-mod rename;
-mod update;
+pub(crate) mod rename;
+pub(crate) mod update;

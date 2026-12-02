@@ -1,1 +1,202 @@
-//! Not written yet.
+//! Delete 1: what the finds found.
+use super::Delete;
+use crate::migration::builder_data::read::apply::compared::{
+    compared_enums, compared_extensions, compared_tables,
+};
+use crate::migration::{
+    builder_data::{
+        read::{ReadState, treat::with_enum_values},
+        rename::RenameFound,
+    },
+    data::{
+        column::{self, delete::DeleteColumn},
+        enum_type::rename::RenameEnumType,
+        enum_value::{self, delete::DeleteEnumValue},
+        index::{self, delete::DeleteIndex},
+        key::{self, delete::DeleteKey},
+        table::{self, delete::DeleteTable},
+    },
+    types::{ParsedEnum, ParsedSchema},
+    utils::snapshot_of,
+};
+
+/// What the finds found to delete.
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct DeleteFound(pub Vec<Delete>);
+
+impl DeleteFound {
+    /// Everything deleted in the run, from what the read handed over: the
+    /// tables no model produces any more, then in each table that has a
+    /// snapshot its columns, its keys and its indexes; the columns of the
+    /// extended framework tables; the values of the enums. `renamed` is
+    /// what the variant `rename` found: what it names is not deleted.
+    pub(crate) fn collect(state: &ReadState, renamed: &RenameFound) -> Self {
+        let (before, declared) = compared_enums(state);
+        // A table dropped in this run brings its enums back on the way down
+        // with the values they have now, not those its snapshot was written
+        // with.
+        let mut migrated = state.snapshots.clone();
+        for schema in &mut migrated {
+            with_enum_values(schema, &before);
+        }
+        let mut found = Self::collect_tables(migrated, &state.models, &state.paused, renamed).0;
+        for (previous, current) in compared_tables(state, &renamed.tables()) {
+            let renamed = renamed.in_table(&current.table_name);
+            // A key or an index that goes still has the name it was given
+            // under the name the snapshot has.
+            let named_for = previous.table_name.as_str();
+            found.extend(Self::collect_columns(&previous, current, &renamed).0);
+            found.extend(Self::collect_keys(&previous, current, &renamed, named_for).0);
+            found.extend(Self::collect_indexes(&previous, current, &renamed, named_for).0);
+        }
+        for (previous, block) in compared_extensions(state) {
+            if let Some(previous) = previous {
+                let renamed = renamed.in_table(&block.table_name);
+                let named_for = block.table_name.as_str();
+                found.extend(Self::collect_columns(previous, &block, &renamed).0);
+                found.extend(Self::collect_keys(previous, &block, &renamed, named_for).0);
+                found.extend(Self::collect_indexes(previous, &block, &renamed, named_for).0);
+            }
+        }
+        found.extend(Self::collect_enums(&before, &declared, renamed).0);
+        Self(found)
+    }
+
+    /// What is deleted in the enums, `previous` being those the database
+    /// has and `current` those the models declare: the values the models
+    /// have no more. `renamed` is what the variant `rename` found: what it
+    /// names is not deleted.
+    pub fn collect_enums(
+        previous: &[ParsedEnum],
+        current: &[ParsedEnum],
+        renamed: &RenameFound,
+    ) -> Self {
+        let types = renamed.enum_types();
+        let mut found = Vec::new();
+        let sides: Vec<_> = types.iter().map(RenameEnumType::sides).collect();
+        for declared in current {
+            if let Some(snapshot) =
+                snapshot_of(&declared.name, previous, &sides, |known| &known.name)
+            {
+                found.extend(
+                    enum_value::delete::find(
+                        snapshot,
+                        declared,
+                        &renamed.enum_values(&declared.name),
+                    )
+                    .into_iter()
+                    .map(Delete::EnumValue),
+                );
+            }
+        }
+        Self(found)
+    }
+
+    /// The tables dropped: those Runique migrated (`snapshots`, the
+    /// snapshots of `snapshots/` itself) that no model produces any more
+    /// (`schemas`), by name. A table of `paused` stays, and so does the
+    /// former name of a table `renamed`, what the variant `rename` found.
+    pub fn collect_tables(
+        snapshots: Vec<ParsedSchema>,
+        schemas: &[ParsedSchema],
+        paused: &[String],
+        renamed: &RenameFound,
+    ) -> Self {
+        let kept: Vec<String> = paused
+            .iter()
+            .cloned()
+            .chain(renamed.tables().into_iter().map(|rename| rename.from))
+            .collect();
+        Self(
+            table::delete::find(snapshots, schemas, &kept)
+                .into_iter()
+                .map(Delete::Table)
+                .collect(),
+        )
+    }
+
+    /// The tables dropped.
+    pub fn tables(&self) -> Vec<DeleteTable> {
+        super::tables(self.0.iter())
+    }
+
+    /// What is deleted in the columns of a table, `previous` being its
+    /// snapshot and `current` its model: the columns the model has no more.
+    /// `renamed` is what the variant `rename` found in the table.
+    pub fn collect_columns(
+        previous: &ParsedSchema,
+        current: &ParsedSchema,
+        renamed: &RenameFound,
+    ) -> Self {
+        let curr_cols = column::by_name(current);
+        Self(
+            column::delete::find(
+                &current.table_name,
+                previous,
+                &curr_cols,
+                &renamed.columns(),
+            )
+            .into_iter()
+            .map(Delete::Column)
+            .collect(),
+        )
+    }
+
+    /// The keys removed from a table, `previous` being its snapshot and
+    /// `current` its model: those the snapshot has and the model has no
+    /// more. `renamed` is what the variant `rename` found in the table: a
+    /// key that only changes its name is not removed. `named_for`: the name
+    /// the table had when its keys were named.
+    pub fn collect_keys(
+        previous: &ParsedSchema,
+        current: &ParsedSchema,
+        renamed: &RenameFound,
+        named_for: &str,
+    ) -> Self {
+        Self(
+            key::delete::find(previous, current, &renamed.keys(), named_for)
+                .into_iter()
+                .map(Delete::Key)
+                .collect(),
+        )
+    }
+
+    /// The indexes dropped from a table, `previous` being its snapshot and
+    /// `current` its model: those the snapshot has and the model has no
+    /// more. `renamed` is what the variant `rename` found in the table: an
+    /// index that only changes its name is not dropped. `named_for`: the
+    /// name the table had when its indexes were named.
+    pub fn collect_indexes(
+        previous: &ParsedSchema,
+        current: &ParsedSchema,
+        renamed: &RenameFound,
+        named_for: &str,
+    ) -> Self {
+        Self(
+            index::delete::find(previous, current, &renamed.indexes(), named_for)
+                .into_iter()
+                .map(Delete::Index)
+                .collect(),
+        )
+    }
+
+    /// The keys deleted.
+    pub fn keys(&self) -> Vec<DeleteKey> {
+        super::keys(self.0.iter())
+    }
+
+    /// The indexes deleted.
+    pub fn indexes(&self) -> Vec<DeleteIndex> {
+        super::indexes(self.0.iter())
+    }
+
+    /// The columns deleted.
+    pub fn columns(&self) -> Vec<DeleteColumn> {
+        super::columns(self.0.iter())
+    }
+
+    /// The values removed from the enum `enum_name`.
+    pub fn enum_values(&self, enum_name: &str) -> Vec<DeleteEnumValue> {
+        super::enum_values(self.0.iter(), enum_name)
+    }
+}

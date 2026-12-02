@@ -85,8 +85,8 @@ fn extend_enum_column_default_is_emitted_on_add_all_engines() {
         "the file of the table must not create the enum type:\n{sql}"
     );
     let found = enums_of_schemas(std::slice::from_ref(schema));
-    let created = generate_enum_file(
-        &diff_enum(None, &found[0]),
+    let created = generate_enum_create_file(
+        &CreateFound::collect_enums(&[], &found, &RenameFound::default()).enum_types()[0],
         EnumStorage::of(&crate::db::DatabaseEngine::PostgreSQL),
     );
     assert!(

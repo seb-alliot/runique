@@ -18,7 +18,7 @@ pub(crate) fn down(instructions: &[Instruction]) -> Vec<Instruction> {
 mod tests {
     use super::*;
     use crate::migration::{
-        data,
+        data::{self, enum_value::create::CreateEnumValue},
         orchestrator::instruction::{Create, Rename, write},
     };
 
@@ -35,10 +35,10 @@ mod tests {
     fn the_order_of_up_runs_backwards_with_inverses_and_without_what_nothing_undoes() {
         let given = [
             column("title", "name"),
-            Instruction::Create(Create::EnumValue {
+            Instruction::Create(Create::EnumValue(CreateEnumValue {
                 enum_name: "genre".into(),
                 value: "Essai".into(),
-            }),
+            })),
             Instruction::Rename(Rename::Table {
                 from: "shelf".into(),
                 to: "books".into(),

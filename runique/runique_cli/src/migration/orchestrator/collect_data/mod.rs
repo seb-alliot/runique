@@ -3,6 +3,9 @@
 use super::*;
 
 mod answers;
+
+pub(crate) use answers::Diff;
+
 mod from_master;
 mod recover;
 mod route;

@@ -1,4 +1,7 @@
-//! Read 4: the state read, handed over.
+//! Read 4: the state read, handed over; and what each variant compares in
+//! it (`compared`).
+pub(crate) mod compared;
+
 use super::{ReadState, validate::ValidateUnknown};
 
 pub(in crate::migration::builder_data::read) struct ApplyRead {

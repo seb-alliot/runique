@@ -3,9 +3,11 @@ mod check;
 mod find;
 mod redefined;
 mod type_change;
+mod update_column;
 mod write;
 
-pub use check::unmigrated_type_changes;
+pub(crate) use check::check;
 pub(crate) use find::find;
 pub(crate) use type_change::type_change;
+pub use update_column::UpdateColumn;
 pub(crate) use write::write;

@@ -15,6 +15,9 @@ mod generate_alter_file;
 mod generate_create_file;
 mod generate_create_file_in_cycle;
 mod generate_drop_file;
+mod generate_enum_alter_file;
+mod generate_enum_create_file;
+mod generate_enum_rename_file;
 pub(crate) mod instruction;
 mod migration_file;
 mod seaorm_alter_file_path;
@@ -36,12 +39,14 @@ use alter::{alter_plan, body_has_code};
 use builder::BuilderPlan;
 use create_bodies::create_bodies;
 pub use cycle_keys::CycleKeys;
-pub use enum_file::generate_enum_file;
 use enum_types::enum_types;
 pub use generate_alter_file::generate_alter_file;
 pub use generate_create_file::generate_create_file;
 pub use generate_create_file_in_cycle::generate_create_file_in_cycle;
 pub use generate_drop_file::generate_drop_file;
+pub use generate_enum_alter_file::generate_enum_alter_file;
+pub use generate_enum_create_file::generate_enum_create_file;
+pub use generate_enum_rename_file::generate_enum_rename_file;
 use instruction::File;
 pub(crate) use migration_file::migration_file;
 use wrap_in_file::wrap_in_file;
@@ -62,39 +67,54 @@ impl BuilderOrchestrator<'_> {
             self.enum_storage,
         );
         let stages = &mut self.stages;
-        let enum_changes = &self.enum_changes;
-        let enums =
-            move |change: EnumChange| enum_changes.iter().filter(move |c| c.change == change);
+        let (renamed, created, deleted) = (&self.diff.rename, &self.diff.create, &self.diff.delete);
 
         // An enum that is new, or that takes another name, comes before the
         // tables that use it; one whose values change comes after them, once
-        // every place has its new name.
+        // every place has its new name. One file per enum, in the order the
+        // models declare them.
         build_enum_plan(
             stages.files_of(Stage::CreateEnums),
-            enums(EnumChange::Created),
+            created.enum_types().into_iter().map(|created| {
+                (
+                    seaorm_enum_create_module_name(timestamp, &created.name),
+                    generate_enum_create_file(&created, storage),
+                )
+            }),
             migrations_path,
-            timestamp,
-            storage,
         );
         build_enum_plan(
             stages.files_of(Stage::RenameEnums),
-            enums(EnumChange::Renamed),
+            renamed.enum_types().into_iter().map(|renamed| {
+                (
+                    seaorm_enum_rename_module_name(timestamp, &renamed.to),
+                    generate_enum_rename_file(&renamed, storage),
+                )
+            }),
             migrations_path,
-            timestamp,
-            storage,
         );
         build_enum_plan(
             stages.files_of(Stage::EnumValues),
-            enums(EnumChange::Altered),
+            self.enums_declared.iter().filter_map(|name| {
+                let (renamed, created, deleted) = (
+                    renamed.enum_values(name),
+                    created.enum_values(name),
+                    deleted.enum_values(name),
+                );
+                (!(renamed.is_empty() && created.is_empty() && deleted.is_empty())).then(|| {
+                    (
+                        seaorm_enum_alter_module_name(timestamp, name),
+                        generate_enum_alter_file(name, &renamed, &created, &deleted, storage),
+                    )
+                })
+            }),
             migrations_path,
-            timestamp,
-            storage,
         );
         let tables = stages.files_of(Stage::Tables);
         build_main_plan(
             tables,
             &self.main_changes,
-            &self.schemas,
+            &self.state.models,
             migrations_path,
             timestamp,
         );

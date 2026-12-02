@@ -11,11 +11,65 @@ fn genre(values: &[&str]) -> ParsedEnum {
     }
 }
 
-fn pairs(renamed: &[(&str, &str)]) -> Vec<(String, String)> {
-    renamed
-        .iter()
-        .map(|(old, new)| (old.to_string(), new.to_string()))
-        .collect()
+/// What the three variants find in the enums, `rename` first.
+fn found(
+    previous: &[ParsedEnum],
+    current: &[ParsedEnum],
+) -> (RenameFound, CreateFound, DeleteFound) {
+    let renamed = RenameFound::collect_enums(previous, current);
+    let created = CreateFound::collect_enums(previous, current, &renamed);
+    let deleted = DeleteFound::collect_enums(previous, current, &renamed);
+    (renamed, created, deleted)
+}
+
+/// The same for one enum against its snapshot, `None` when it has none.
+fn found_in(
+    previous: Option<&ParsedEnum>,
+    current: &ParsedEnum,
+) -> (RenameFound, CreateFound, DeleteFound) {
+    let previous: &[ParsedEnum] = match previous {
+        Some(snapshot) => std::slice::from_ref(snapshot),
+        None => &[],
+    };
+    found(previous, std::slice::from_ref(current))
+}
+
+fn type_created(of: &ParsedEnum) -> Create {
+    Create::EnumType(CreateEnumType {
+        name: of.name.clone(),
+        values: of.values.clone(),
+    })
+}
+
+fn type_renamed(from: &str, to: &str) -> Rename {
+    Rename::EnumType(RenameEnumType {
+        from: from.into(),
+        to: to.into(),
+    })
+}
+
+/// A value of `of` renamed, with the places of the enum.
+fn value_renamed(of: &ParsedEnum, from: &str, to: &str) -> Rename {
+    Rename::EnumValue(RenameEnumValue {
+        enum_name: of.name.clone(),
+        from: from.into(),
+        to: to.into(),
+        places: of.places.clone(),
+    })
+}
+
+fn value_added(enum_name: &str, value: &str) -> Create {
+    Create::EnumValue(CreateEnumValue {
+        enum_name: enum_name.into(),
+        value: value.into(),
+    })
+}
+
+fn value_removed(enum_name: &str, value: &str) -> Delete {
+    Delete::EnumValue(DeleteEnumValue {
+        enum_name: enum_name.into(),
+        value: value.into(),
+    })
 }
 
 // ── An enum against its snapshot ─────────────────────────────────────────────
@@ -23,28 +77,20 @@ fn pairs(renamed: &[(&str, &str)]) -> Vec<(String, String)> {
 #[test]
 fn an_enum_without_a_snapshot_is_created_with_its_values() {
     let declared = genre(&["Roman", "Policier"]);
-    let changes = diff_enum(None, &declared);
+    let (renamed, created, deleted) = found_in(None, &declared);
 
-    assert_eq!(
-        changes,
-        EnumChanges {
-            name: "genre".into(),
-            change: EnumChange::Created,
-            values: declared.values.clone(),
-            places: declared.places.clone(),
-            ..EnumChanges::default()
-        }
-    );
-    assert!(!changes.is_empty());
+    assert_eq!(created.0, [type_created(&declared)]);
+    assert!(renamed.0.is_empty() && deleted.0.is_empty());
 }
 
 #[test]
 fn an_enum_as_its_snapshot_has_it_has_nothing_to_migrate() {
     let declared = genre(&["Roman", "Policier"]);
-    let changes = diff_enum(Some(&declared), &declared);
+    let (renamed, created, deleted) = found_in(Some(&declared), &declared);
 
-    assert_eq!(changes.change, EnumChange::Altered);
-    assert!(changes.is_empty(), "{changes:?}");
+    assert!(renamed.0.is_empty(), "{renamed:?}");
+    assert!(created.0.is_empty(), "{created:?}");
+    assert!(deleted.0.is_empty(), "{deleted:?}");
 }
 
 // The places are not compared: a snapshot holds none.
@@ -54,81 +100,103 @@ fn the_places_alone_are_not_a_change() {
         places: Vec::new(),
         ..genre(&["Roman"])
     };
-    assert!(diff_enum(Some(&snapshot), &genre(&["Roman"])).is_empty());
+    let (renamed, created, deleted) = found_in(Some(&snapshot), &genre(&["Roman"]));
+    assert!(renamed.0.is_empty() && created.0.is_empty() && deleted.0.is_empty());
 }
 
 // Same position, another value, the former one gone and the new one fresh:
 // one rename, and neither an addition nor a removal.
 #[test]
 fn a_value_changed_in_place_is_renamed() {
-    let changes = diff_enum(
-        Some(&genre(&["Roman", "Policier"])),
-        &genre(&["Novel", "Policier"]),
-    );
+    let declared = genre(&["Novel", "Policier"]);
+    let (renamed, created, deleted) = found_in(Some(&genre(&["Roman", "Policier"])), &declared);
 
-    assert_eq!(changes.renamed_values, pairs(&[("Roman", "Novel")]));
-    assert!(changes.added_values.is_empty() && changes.dropped_values.is_empty());
-    assert_eq!(changes.values, ["Novel", "Policier"]);
-    assert!(!changes.is_empty());
+    assert_eq!(renamed.0, [value_renamed(&declared, "Roman", "Novel")]);
+    assert!(created.0.is_empty() && deleted.0.is_empty());
 }
 
 #[test]
 fn several_values_are_renamed_each_at_its_place() {
-    let changes = diff_enum(Some(&genre(&["a", "b", "c"])), &genre(&["x", "b", "z"]));
-    assert_eq!(changes.renamed_values, pairs(&[("a", "x"), ("c", "z")]));
-    assert!(changes.added_values.is_empty() && changes.dropped_values.is_empty());
+    let declared = genre(&["x", "b", "z"]);
+    let (renamed, created, deleted) = found_in(Some(&genre(&["a", "b", "c"])), &declared);
+    assert_eq!(
+        renamed.0,
+        [
+            value_renamed(&declared, "a", "x"),
+            value_renamed(&declared, "c", "z")
+        ]
+    );
+    assert!(created.0.is_empty() && deleted.0.is_empty());
 }
 
 // Added values come out in the order the model declares them.
 #[test]
 fn values_added_are_given_in_the_order_of_the_model() {
-    let changes = diff_enum(
+    let (renamed, created, deleted) = found_in(
         Some(&genre(&["Roman"])),
         &genre(&["Roman", "Zeta", "Alpha", "Mid"]),
     );
 
-    assert_eq!(changes.added_values, ["Zeta", "Alpha", "Mid"]);
-    assert!(changes.renamed_values.is_empty() && changes.dropped_values.is_empty());
+    assert_eq!(
+        created.0,
+        [
+            value_added("genre", "Zeta"),
+            value_added("genre", "Alpha"),
+            value_added("genre", "Mid")
+        ]
+    );
+    assert!(renamed.0.is_empty() && deleted.0.is_empty());
 }
 
 #[test]
 fn values_taken_out_are_given_in_the_order_of_the_snapshot() {
-    let changes = diff_enum(Some(&genre(&["c", "a", "b", "d"])), &genre(&["a"]));
+    let (renamed, created, deleted) = found_in(Some(&genre(&["c", "a", "b", "d"])), &genre(&["a"]));
 
     // `c` is at the place `a` now holds, but `a` is not new: no rename.
-    assert_eq!(changes.dropped_values, ["c", "b", "d"]);
-    assert!(changes.renamed_values.is_empty() && changes.added_values.is_empty());
+    assert_eq!(
+        deleted.0,
+        [
+            value_removed("genre", "c"),
+            value_removed("genre", "b"),
+            value_removed("genre", "d")
+        ]
+    );
+    assert!(renamed.0.is_empty() && created.0.is_empty());
 }
 
 // Two values that swap places are still the same two values.
 #[test]
 fn values_put_in_another_order_are_no_change() {
-    let changes = diff_enum(Some(&genre(&["a", "b"])), &genre(&["b", "a"]));
-    assert!(changes.is_empty(), "{changes:?}");
+    let (renamed, created, deleted) = found_in(Some(&genre(&["a", "b"])), &genre(&["b", "a"]));
+    assert!(renamed.0.is_empty(), "{renamed:?}");
+    assert!(created.0.is_empty(), "{created:?}");
+    assert!(deleted.0.is_empty(), "{deleted:?}");
 }
 
 // The former value is still there, further on: the new one is an addition.
 #[test]
 fn a_value_inserted_before_another_is_added_not_renamed() {
-    let changes = diff_enum(Some(&genre(&["a", "b"])), &genre(&["new", "a", "b"]));
+    let (renamed, created, deleted) =
+        found_in(Some(&genre(&["a", "b"])), &genre(&["new", "a", "b"]));
 
-    assert_eq!(changes.added_values, ["new"]);
-    assert!(changes.renamed_values.is_empty() && changes.dropped_values.is_empty());
+    assert_eq!(created.0, [value_added("genre", "new")]);
+    assert!(renamed.0.is_empty() && deleted.0.is_empty());
 }
 
 // A rename, an addition and a removal in one go: each is found as what it is.
 #[test]
 fn a_rename_an_addition_and_a_removal_are_not_confused() {
-    let changes = diff_enum(
+    let declared = genre(&["Novel", "Policier", "Conte", "Drama"]);
+    let (renamed, created, deleted) = found_in(
         Some(&genre(&["Roman", "Policier", "Essai", "Conte"])),
-        &genre(&["Novel", "Policier", "Conte", "Drama"]),
+        &declared,
     );
 
     // `Roman` gave its place to `Novel`. `Essai` is gone, but its place is
     // held by `Conte`, which is not new: taken out, not renamed.
-    assert_eq!(changes.renamed_values, pairs(&[("Roman", "Novel")]));
-    assert_eq!(changes.added_values, ["Drama"]);
-    assert_eq!(changes.dropped_values, ["Essai"]);
+    assert_eq!(renamed.0, [value_renamed(&declared, "Roman", "Novel")]);
+    assert_eq!(created.0, [value_added("genre", "Drama")]);
+    assert_eq!(deleted.0, [value_removed("genre", "Essai")]);
 }
 
 // ── The enums of a project against its snapshots ─────────────────────────────
@@ -150,20 +218,13 @@ fn only_the_enums_with_something_to_migrate_come_out() {
         named("status", &["Open", "Closed"]),
     ];
 
-    let changes = diff_enums(&snapshots, &declared);
+    let (renamed, created, deleted) = found(&snapshots, &declared);
 
-    let found: Vec<(&str, EnumChange)> = changes
-        .iter()
-        .map(|change| (change.name.as_str(), change.change))
-        .collect();
     assert_eq!(
-        found,
-        [
-            ("mood", EnumChange::Created),
-            ("status", EnumChange::Altered)
-        ]
+        created.0,
+        [type_created(&declared[1]), value_added("status", "Closed")]
     );
-    assert_eq!(changes[1].added_values, ["Closed"]);
+    assert!(renamed.0.is_empty() && deleted.0.is_empty());
 }
 
 // An enum is matched to its snapshot by its whole name: a snapshot whose
@@ -177,17 +238,20 @@ fn an_enum_is_matched_to_the_snapshot_of_its_own_name() {
         }],
         ..named("genres", &["Roman"])
     };
-    let changes = diff_enums(&[elsewhere], &[named("genre", &["Roman"])]);
-    assert_eq!(changes.len(), 1);
-    assert_eq!(changes[0].change, EnumChange::Created);
+    let declared = named("genre", &["Roman"]);
+    let (renamed, created, deleted) = found(&[elsewhere], std::slice::from_ref(&declared));
+    assert_eq!(created.0, [type_created(&declared)]);
+    assert!(renamed.0.is_empty() && deleted.0.is_empty());
 }
 
-// An enum no model declares any more is not in the result.
+// An enum no model declares any more is not in what is found.
 #[test]
 fn an_enum_the_models_no_longer_declare_is_left_out() {
     let snapshots = [named("genre", &["Roman"])];
-    assert!(diff_enums(&snapshots, &[]).is_empty());
-    assert!(diff_enums(&[], &[]).is_empty());
+    for previous in [&snapshots[..], &[]] {
+        let (renamed, created, deleted) = found(previous, &[]);
+        assert!(renamed.0.is_empty() && created.0.is_empty() && deleted.0.is_empty());
+    }
 }
 
 // ── An enum renamed ──────────────────────────────────────────────────────────
@@ -207,19 +271,6 @@ fn used_by(name: &str, values: &[&str], columns: &[&str]) -> ParsedEnum {
     }
 }
 
-fn summary(changes: &[EnumChanges]) -> Vec<(&str, EnumChange, Option<&str>)> {
-    changes
-        .iter()
-        .map(|change| {
-            (
-                change.name.as_str(),
-                change.change,
-                change.renamed_from.as_deref(),
-            )
-        })
-        .collect()
-}
-
 // The enum the database has is no longer declared, and its column now uses
 // one the database doesn't have: the same enum under another name.
 #[test]
@@ -227,20 +278,15 @@ fn an_enum_whose_column_now_uses_a_new_one_is_renamed() {
     let before = [used_by("genre", &["Roman", "Policier"], &["genre"])];
     let declared = [used_by("category", &["Roman", "Policier"], &["genre"])];
 
-    let changes = diff_enums(&before, &declared);
+    let (renamed, created, deleted) = found(&before, &declared);
 
     // Renamed, and nothing else: its values are the ones it had.
-    assert_eq!(
-        summary(&changes),
-        [("category", EnumChange::Renamed, Some("genre"))]
-    );
-    assert_eq!(changes[0].values, ["Roman", "Policier"]);
-    assert_eq!(changes[0].places, declared[0].places);
-    assert!(!changes[0].is_empty());
+    assert_eq!(renamed.0, [type_renamed("genre", "category")]);
+    assert!(created.0.is_empty() && deleted.0.is_empty());
 }
 
-// Renamed, and a value renamed in the same run: two entries, the rename of
-// the enum first, then its values compared with the ones it had.
+// Renamed, and a value renamed in the same run: the rename of the enum
+// first, then its values compared with the ones it had.
 #[test]
 fn a_renamed_enum_has_its_values_compared_with_the_former_ones() {
     let before = [used_by("genre", &["Roman", "Policier"], &["genre"])];
@@ -250,18 +296,17 @@ fn a_renamed_enum_has_its_values_compared_with_the_former_ones() {
         &["genre"],
     )];
 
-    let changes = diff_enums(&before, &declared);
+    let (renamed, created, deleted) = found(&before, &declared);
 
     assert_eq!(
-        summary(&changes),
+        renamed.0,
         [
-            ("category", EnumChange::Renamed, Some("genre")),
-            ("category", EnumChange::Altered, None),
+            type_renamed("genre", "category"),
+            value_renamed(&declared[0], "Roman", "Novel"),
         ]
     );
-    assert_eq!(changes[1].renamed_values, pairs(&[("Roman", "Novel")]));
-    assert_eq!(changes[1].added_values, ["Essai"]);
-    assert!(changes[1].dropped_values.is_empty());
+    assert_eq!(created.0, [value_added("category", "Essai")]);
+    assert!(deleted.0.is_empty());
 }
 
 // The former enum is still declared: the new one is a new one.
@@ -273,10 +318,9 @@ fn an_enum_is_not_renamed_while_the_former_one_is_still_declared() {
         used_by("category", &["Roman"], &["genre"]),
     ];
 
-    assert_eq!(
-        summary(&diff_enums(&before, &declared)),
-        [("category", EnumChange::Created, None)]
-    );
+    let (renamed, created, deleted) = found(&before, &declared);
+    assert_eq!(created.0, [type_created(&declared[1])]);
+    assert!(renamed.0.is_empty() && deleted.0.is_empty());
 }
 
 // No column of the former enum uses the new one: nothing ties them, even
@@ -286,10 +330,9 @@ fn an_enum_is_not_renamed_without_a_column_in_common() {
     let before = [used_by("genre", &["Roman"], &["genre"])];
     let declared = [used_by("category", &["Roman"], &["category"])];
 
-    assert_eq!(
-        summary(&diff_enums(&before, &declared)),
-        [("category", EnumChange::Created, None)]
-    );
+    let (renamed, created, deleted) = found(&before, &declared);
+    assert_eq!(created.0, [type_created(&declared[0])]);
+    assert!(renamed.0.is_empty() && deleted.0.is_empty());
 }
 
 // The new enum already exists in the database: its values are compared,
@@ -306,9 +349,9 @@ fn an_enum_the_database_has_is_never_the_new_name_of_another() {
         &["category", "genre"],
     )];
 
-    let changes = diff_enums(&before, &declared);
-    assert_eq!(summary(&changes), [("category", EnumChange::Altered, None)]);
-    assert_eq!(changes[0].added_values, ["Essai"]);
+    let (renamed, created, deleted) = found(&before, &declared);
+    assert_eq!(created.0, [value_added("category", "Essai")]);
+    assert!(renamed.0.is_empty() && deleted.0.is_empty());
 }
 
 // A former enum is taken once: the first new enum that shares a column with
@@ -321,13 +364,10 @@ fn a_former_enum_is_taken_once() {
         used_by("mood", &["Roman"], &["former"]),
     ];
 
-    assert_eq!(
-        summary(&diff_enums(&before, &declared)),
-        [
-            ("category", EnumChange::Renamed, Some("genre")),
-            ("mood", EnumChange::Created, None),
-        ]
-    );
+    let (renamed, created, deleted) = found(&before, &declared);
+    assert_eq!(renamed.0, [type_renamed("genre", "category")]);
+    assert_eq!(created.0, [type_created(&declared[1])]);
+    assert!(deleted.0.is_empty());
 }
 
 // Two former enums, two new ones: each new one takes the former enum whose
@@ -343,26 +383,30 @@ fn each_renamed_enum_follows_its_own_column() {
         used_by("state", &["Open"], &["status"]),
     ];
 
+    let (renamed, created, deleted) = found(&before, &declared);
     assert_eq!(
-        summary(&diff_enums(&before, &declared)),
+        renamed.0,
         [
-            ("category", EnumChange::Renamed, Some("genre")),
-            ("state", EnumChange::Renamed, Some("status")),
+            type_renamed("genre", "category"),
+            type_renamed("status", "state"),
         ]
     );
+    assert!(created.0.is_empty() && deleted.0.is_empty());
     // The other way round in the names: `state` comes before the enum that
     // takes `genre`, and still takes `status`.
     let declared = [
         used_by("alpha", &["Open"], &["status"]),
         used_by("category", &["Roman"], &["genre"]),
     ];
+    let (renamed, created, deleted) = found(&before, &declared);
     assert_eq!(
-        summary(&diff_enums(&before, &declared)),
+        renamed.0,
         [
-            ("alpha", EnumChange::Renamed, Some("status")),
-            ("category", EnumChange::Renamed, Some("genre")),
+            type_renamed("status", "alpha"),
+            type_renamed("genre", "category"),
         ]
     );
+    assert!(created.0.is_empty() && deleted.0.is_empty());
 }
 
 // More columns on the renamed enum than the former one had: still renamed.
@@ -371,8 +415,7 @@ fn a_renamed_enum_may_be_used_by_more_columns() {
     let before = [used_by("genre", &["Roman"], &["genre"])];
     let declared = [used_by("category", &["Roman"], &["genre", "second"])];
 
-    assert_eq!(
-        summary(&diff_enums(&before, &declared)),
-        [("category", EnumChange::Renamed, Some("genre"))]
-    );
+    let (renamed, created, deleted) = found(&before, &declared);
+    assert_eq!(renamed.0, [type_renamed("genre", "category")]);
+    assert!(created.0.is_empty() && deleted.0.is_empty());
 }

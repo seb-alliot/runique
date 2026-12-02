@@ -217,23 +217,25 @@ fn only_plain_type_changes_are_reported_as_unmigrated() {
         enum_string_values: enum_values.iter().map(|v| v.to_string()).collect(),
         ..ParsedColumn::default()
     };
-    let changes = |old: ParsedColumn, new: ParsedColumn| Changes {
-        table_name: "t".into(),
-        modified_columns: vec![(old, new)],
-        ..Default::default()
+    // What the validation of `update` notes of one column redefined.
+    let noted = |from: ParsedColumn, to: ParsedColumn| {
+        UpdateFound(vec![Update::Column(UpdateColumn {
+            table: "t".into(),
+            name: "c".into(),
+            from,
+            to,
+        })])
+        .treat()
+        .validate()
+        .unmigrated_types
     };
 
-    let plain = changes(col("Integer", &[], false), col("BigInteger", &[], false));
     assert_eq!(
-        unmigrated_type_changes(&[plain]),
+        noted(col("Integer", &[], false), col("BigInteger", &[], false)),
         vec!["  t.c: Integer -> BigInteger".to_string()]
     );
-
-    let to_enum = changes(col("String", &[], false), col("Enum", &["a"], false));
-    assert!(unmigrated_type_changes(&[to_enum]).is_empty());
-
-    let nullable = changes(col("String", &[], true), col("String", &[], false));
-    assert!(unmigrated_type_changes(&[nullable]).is_empty());
+    assert!(noted(col("String", &[], false), col("Enum", &["a"], false)).is_empty());
+    assert!(noted(col("String", &[], true), col("String", &[], false)).is_empty());
 }
 
 fn temp(tag: &str) -> std::path::PathBuf {
@@ -547,7 +549,7 @@ fn decimal_shrinks_at_their_boundaries() {
 /// 63 characters is the Postgres limit: 63 passes, 64 is refused.
 #[test]
 fn identifier_lengths_at_the_postgres_limit() {
-    let mut change = new_table(&schema("t", &[]));
+    use crate::migration::builder_data::create::validate::name_too_long::long_names;
     let fk_to = |len: usize| ParsedFk {
         // "{table}_{from}_{to}_fkey" with table "t", from "c".
         to_table: "x".repeat(len - "t_c__fkey".len()),
@@ -561,17 +563,21 @@ fn identifier_lengths_at_the_postgres_limit() {
         columns: vec!["title".into()],
         unique: false,
     };
-    change.added_fks = vec![fk_to(63)];
-    change.added_indexes = vec![index(63)];
-    assert!(collect_long_identifier_messages(std::slice::from_ref(&change)).is_empty());
-    assert!(check_identifier_lengths(std::slice::from_ref(&change)).is_ok());
-    change.added_fks = vec![fk_to(64)];
-    change.added_indexes = vec![index(64)];
-    assert_eq!(
-        collect_long_identifier_messages(std::slice::from_ref(&change)).len(),
-        2
-    );
-    assert!(check_identifier_lengths(&[change]).is_err());
+    // A table that is created, with one key and one index of `len`
+    // characters.
+    let created = |len: usize| {
+        CreateFound(vec![Create::Table(CreateTable {
+            table: ParsedSchema {
+                foreign_keys: vec![fk_to(len)],
+                indexes: vec![index(len)],
+                ..schema("t", &[])
+            },
+        })])
+    };
+    assert!(long_names(created(63).0.iter()).is_empty());
+    assert!(created(63).treat().validate().is_ok());
+    assert_eq!(long_names(created(64).0.iter()).len(), 2);
+    assert!(created(64).treat().validate().is_err());
 }
 
 /// In a cycle of new tables, the key to a table created later waits for
@@ -2129,8 +2135,8 @@ fn a_migrated_table_without_a_model_is_to_drop() {
             schema("categories", &[]),
         ]
     };
-    let names = |dropped: Vec<ParsedSchema>| -> Vec<String> {
-        dropped.into_iter().map(|s| s.table_name).collect()
+    let names = |dropped: Vec<DeleteTable>| -> Vec<String> {
+        dropped.into_iter().map(|d| d.table.table_name).collect()
     };
 
     assert_eq!(
@@ -2507,8 +2513,8 @@ fn a_model_is_managed_unless_its_meta_says_otherwise() {
 #[test]
 fn a_paused_table_is_not_to_drop() {
     let snapshots = || vec![schema("plats", &[]), schema("menus", &[])];
-    let names = |dropped: Vec<ParsedSchema>| -> Vec<String> {
-        dropped.into_iter().map(|s| s.table_name).collect()
+    let names = |dropped: Vec<DeleteTable>| -> Vec<String> {
+        dropped.into_iter().map(|d| d.table.table_name).collect()
     };
 
     assert_eq!(
@@ -3112,10 +3118,13 @@ fn a_declared_rename_holds_against_the_snapshots() {
         from: "shop".to_string(),
         to: "bakery".to_string(),
     }];
-    let held = [("shop".to_string(), "bakery".to_string())];
+    let held = [RenameTable {
+        from: "shop".to_string(),
+        to: "bakery".to_string(),
+    }];
     let holds = |snapshots: &[&str], schemas: &[ParsedSchema], paused: &[String]| {
         let snapshots: Vec<ParsedSchema> = snapshots.iter().map(|t| schema(t, &[])).collect();
-        effective_renames(&declared, schemas, paused, &snapshots).unwrap()
+        RenameFound::collect_tables(&declared, schemas, paused, &snapshots).tables()
     };
 
     assert_eq!(holds(&["shop"], &[schema("bakery", &[])], &[]), held);
@@ -3150,12 +3159,14 @@ fn two_tables_renamed_from_one_are_refused() {
         },
     ];
 
-    let error = effective_renames(
+    let error = RenameFound::collect_tables(
         &declared,
         &[schema("bakery", &[]), schema("pastry", &[])],
         &[],
         &[schema("shop", &[])],
     )
+    .treat()
+    .validate()
     .unwrap_err()
     .to_string();
 
@@ -3206,7 +3217,10 @@ fn a_rename_alone_leaves_the_diff_empty() {
         ],
         ..current
     };
-    let renames = [("shop".to_string(), "bakery".to_string())];
+    let renames = [RenameTable {
+        from: "shop".to_string(),
+        to: "bakery".to_string(),
+    }];
 
     let followed = follow_renames(&mut previous, &current, &renames);
 
@@ -3274,7 +3288,10 @@ fn a_table_that_keeps_its_name_only_renames_its_keys_to_a_renamed_one() {
         ],
         ..schema("product", &[])
     };
-    let renames = [("shop".to_string(), "bakery".to_string())];
+    let renames = [RenameTable {
+        from: "shop".to_string(),
+        to: "bakery".to_string(),
+    }];
 
     let followed = follow_renames(&mut previous, &current, &renames);
 
@@ -3321,7 +3338,10 @@ fn a_key_or_an_index_that_really_changed_is_left_to_the_diff() {
         ..schema("bakery", &["owner"])
     };
     current.foreign_keys[0].on_delete = crate::migration::FkAction::SetNull;
-    let renames = [("shop".to_string(), "bakery".to_string())];
+    let renames = [RenameTable {
+        from: "shop".to_string(),
+        to: "bakery".to_string(),
+    }];
 
     let followed = follow_renames(&mut previous, &current, &renames);
 
@@ -3510,33 +3530,56 @@ fn the_former_name_of_a_renamed_table_is_read_from_its_migration() {
 // The names a rename gives are checked like the others.
 #[test]
 fn a_rename_giving_a_name_too_long_is_reported() {
+    use crate::migration::builder_data::rename::validate::name_too_long::long_names;
     let long = "t".repeat(40);
-    let short = renamed_change("bakery", Some("shop"), &["owner"]);
-    assert!(collect_long_identifier_messages(std::slice::from_ref(&short)).is_empty());
+    let short = RenameFound(vec![renamed_key("bakery", "shop", "owner")]);
+    assert!(long_names(short.0.iter()).is_empty());
+    assert!(short.treat().validate().is_ok());
 
-    let key_too_long = renamed_change(&long, Some("shop"), &[long.as_str()]);
-    assert_eq!(collect_long_identifier_messages(&[key_too_long]).len(), 1);
+    let key_too_long = RenameFound(vec![renamed_key(&long, "shop", &long)]);
+    assert_eq!(long_names(key_too_long.0.iter()).len(), 1);
+    assert_eq!(
+        key_too_long.treat().validate().unwrap_err().to_string(),
+        t(runique_i18n::keys::cli::makemigrations::error::LONG_IDENTIFIER_RENAME_REQUIRED)
+    );
 
-    let mut index_too_long = renamed_change("bakery", Some("shop"), &[]);
-    index_too_long.renames.indexes = vec![(
-        named_index("idx_shop_title", &["title"], false),
-        named_index(&"i".repeat(64), &["title"], false),
-    )];
-    assert_eq!(collect_long_identifier_messages(&[index_too_long]).len(), 1);
+    let index_too_long = RenameFound(vec![Rename::Index(RenameIndex {
+        table: "bakery".into(),
+        from: named_index("idx_shop_title", &["title"], false),
+        to: named_index(&"i".repeat(64), &["title"], false),
+        named_for: "shop".into(),
+    })]);
+    assert_eq!(long_names(index_too_long.0.iter()).len(), 1);
+    assert!(index_too_long.treat().validate().is_err());
+}
+
+/// The key of `table` to `target` that changes its name: `table` was named
+/// `from`.
+fn renamed_key(table: &str, from: &str, target: &str) -> Rename {
+    let key = schema(table, &[target]).foreign_keys.remove(0);
+    Rename::Key(RenameKey {
+        table: table.to_string(),
+        key: crate::migration::types::RenamedKey {
+            old_table: from.to_string(),
+            old_target: key.to_table.clone(),
+            target_at_run: key.to_table.clone(),
+            key,
+        },
+    })
 }
 
 // 63 characters is the last length accepted for the name of a renamed key.
 #[test]
 fn a_renamed_key_name_is_accepted_up_to_63_characters() {
-    let key = &renamed_change("t", Some("shop"), &["owner"]).renames.keys[0].key;
-    // `{table}_{from}_{to}_fkey`
-    let around = key.from_column.len() + key.to_table.len() + "__".len() + "_fkey".len();
+    use crate::migration::builder_data::rename::validate::name_too_long::long_names;
+    // `{table}_{from}_{to}_fkey`, the key being `owner_id` to `owner`.
+    let around = "owner_id".len() + "owner".len() + "__".len() + "_fkey".len();
 
-    let at_limit = renamed_change(&"t".repeat(63 - around), Some("shop"), &["owner"]);
-    assert!(collect_long_identifier_messages(&[at_limit]).is_empty());
+    let at_limit = renamed_key(&"t".repeat(63 - around), "shop", "owner");
+    assert!(long_names([at_limit].iter()).is_empty());
 
-    let one_over = renamed_change(&"t".repeat(64 - around), Some("shop"), &["owner"]);
-    assert_eq!(collect_long_identifier_messages(&[one_over]).len(), 1);
+    let one_over = renamed_key(&"t".repeat(64 - around), "shop", "owner");
+    assert_eq!(long_names([one_over].iter()).len(), 1);
 }
 
 // ── A primary key that changed since its snapshot ────────────────────────────

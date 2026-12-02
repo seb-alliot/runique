@@ -1,4 +1,5 @@
 use super::*;
+use crate::migration::utils::enum_name_of;
 
 /// The enums `schemas` use, each once, by name: its values, and every column
 /// that uses it, in the order the tables and their columns are given in.
@@ -13,11 +14,7 @@ pub fn enums_of_schemas(schemas: &[ParsedSchema]) -> Vec<ParsedEnum> {
                 continue;
             }
             // As the database names it, and as `with_enum_values` finds it.
-            let name = column
-                .enum_name
-                .as_deref()
-                .unwrap_or(&column.name)
-                .to_lowercase();
+            let name = enum_name_of(column);
             let place = EnumPlace {
                 table: schema.table_name.clone(),
                 column: column.name.clone(),

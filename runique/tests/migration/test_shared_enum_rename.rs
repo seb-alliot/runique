@@ -18,8 +18,8 @@ use runique::sea_orm::ConnectionTrait;
 use runique_cli::{
     db::DatabaseEngine,
     migration::{
-        EnumStorage, diff_enums, diff_schemas, enums_of_schemas, generate_enum_file,
-        previous_enums, scan_entities,
+        CreateFound, DeleteFound, EnumStorage, RenameFound, diff_schemas, enums_of_schemas,
+        generate_enum_alter_file, previous_enums, scan_entities,
     },
 };
 use sea_query::{Alias, extension::postgres::Type};
@@ -58,12 +58,17 @@ fn the_rename_is_written_once_for_the_enum_with_every_place() {
         );
     }
 
-    let changes = diff_enums(&previous_enums(&before, &[]), &enums_of_schemas(&after));
-    assert_eq!(changes.len(), 1, "{changes:?}");
-    assert_eq!(changes[0].name, "genre");
+    let (previous, declared) = (previous_enums(&before, &[]), enums_of_schemas(&after));
+    let renamed = RenameFound::collect_enums(&previous, &declared);
+    let created = CreateFound::collect_enums(&previous, &declared, &renamed);
+    let deleted = DeleteFound::collect_enums(&previous, &declared, &renamed);
+    assert_eq!(renamed.0.len(), 1, "{renamed:?}");
+    assert!(created.0.is_empty() && deleted.0.is_empty());
+    let values = renamed.enum_values("genre");
+    assert_eq!(values.len(), 1, "{renamed:?}");
     assert_eq!(
-        changes[0].renamed_values,
-        [("Roman".to_string(), "Novel".to_string())]
+        (values[0].from.as_str(), values[0].to.as_str()),
+        ("Roman", "Novel")
     );
 
     for engine in [
@@ -71,7 +76,7 @@ fn the_rename_is_written_once_for_the_enum_with_every_place() {
         DatabaseEngine::MySQL,
         DatabaseEngine::SQLite,
     ] {
-        let file = generate_enum_file(&changes[0], EnumStorage::of(&engine));
+        let file = generate_enum_alter_file("genre", &values, &[], &[], EnumStorage::of(&engine));
         let up = file.split("async fn down").next().unwrap();
         // Once on the way up, whatever the number of tables.
         assert_eq!(up.matches("rename_enum_value").count(), 1, "{file}");

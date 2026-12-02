@@ -17,15 +17,13 @@ use chrono::Utc;
 use runique_i18n::{t, tf};
 use std::{collections::BTreeMap, fs, path::PathBuf};
 
+use crate::migration::builder_data::read::ReadState;
 use crate::migration::up::apply::prepare::snapshot_upgrades;
 use crate::{
     master::display::warn_unmigrated_type_changes,
-    migration::{
-        builder_data::create::validate::name_too_long::check_identifier_lengths,
-        utils::treat::destructive::validate::check_destructive,
-    },
+    migration::utils::treat::destructive::validate::check_destructive,
 };
-use instruction::Order;
+use collect_data::Diff;
 
 pub(crate) use journalize::lib_file;
 #[cfg(test)]
@@ -38,7 +36,8 @@ use treat::Stage;
 use treat::Stages;
 pub use treat::{
     CycleKeys, generate_alter_file, generate_create_file, generate_create_file_in_cycle,
-    generate_drop_file, generate_enum_file,
+    generate_drop_file, generate_enum_alter_file, generate_enum_create_file,
+    generate_enum_rename_file,
 };
 #[cfg(test)]
 use treat::{build_drop_plan, build_extend_plan, build_main_plan};
@@ -75,33 +74,25 @@ pub(crate) struct BuilderOrchestrator<'a> {
     /// The migrations a new one can start from: those that are not waiting.
     starting_points: Vec<String>,
 
-    // ── what `read` finds ──
-    schemas: Vec<ParsedSchema>,
-    paused: Vec<String>,
-    /// The table renames the models declare.
-    declared_renames: Vec<NameChange>,
-    extend_blocks: Vec<ParsedSchema>,
-    /// The snapshots of the models' tables, then of the extended ones.
-    migrated: Vec<ParsedSchema>,
-    extended: Vec<ParsedSchema>,
-    /// The tables whose snapshot doesn't record column lengths: those of
-    /// the models, then the extended ones.
-    without_lengths: Vec<String>,
-    extended_without_lengths: Vec<String>,
-    enum_snapshots: Vec<ParsedEnum>,
+    /// What the read handed over.
+    state: ReadState,
     /// The migrations no `migration up` applied yet: module and content.
     waiting: Vec<(String, String)>,
 
     // ── what `compare` finds ──
     main_changes: Vec<Changes>,
     extend_planned: Vec<(ParsedSchema, Changes)>,
-    enum_changes: Vec<EnumChanges>,
+    /// What the variants answered, and the names of the enums in the order
+    /// the models declare them.
+    diff: Diff,
+    enums_declared: Vec<String>,
     dropped: Vec<ParsedSchema>,
     /// Snapshots written in a former format: they go in the same batch.
     upgrades: Vec<(String, String)>,
 
-    /// Every change of the run as `check` saw it: tables, extensions, drops.
-    checked: Vec<Changes>,
+    /// The type changes that are not migrated yet, as the validation of
+    /// `update` noted them: told once the files are written.
+    unmigrated_types: Vec<String>,
     timestamp: String,
     stages: Stages,
 }
@@ -117,22 +108,15 @@ impl<'a> BuilderOrchestrator<'a> {
             engine: from_master.project.config.engine.clone(),
             enum_storage: from_master.enum_storage,
             force: false,
-            schemas: Vec::new(),
-            paused: Vec::new(),
-            declared_renames: Vec::new(),
-            extend_blocks: Vec::new(),
-            migrated: Vec::new(),
-            extended: Vec::new(),
-            without_lengths: Vec::new(),
-            extended_without_lengths: Vec::new(),
-            enum_snapshots: Vec::new(),
+            state: ReadState::default(),
             waiting: Vec::new(),
             main_changes: Vec::new(),
             extend_planned: Vec::new(),
-            enum_changes: Vec::new(),
+            diff: Diff::default(),
+            enums_declared: Vec::new(),
             dropped: Vec::new(),
             upgrades: Vec::new(),
-            checked: Vec::new(),
+            unmigrated_types: Vec::new(),
             timestamp: String::new(),
             stages: Stages::default(),
         }

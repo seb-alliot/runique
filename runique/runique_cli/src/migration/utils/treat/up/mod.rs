@@ -12,7 +12,10 @@ pub(crate) fn up(instructions: &[Instruction]) -> Vec<&Instruction> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::migration::orchestrator::instruction::{Rename, write};
+    use crate::migration::{
+        data::enum_type::rename::RenameEnumType,
+        orchestrator::instruction::{Rename, write},
+    };
 
     fn column(from: &str, to: &str) -> Instruction {
         Instruction::Rename(Rename::Column {
@@ -31,10 +34,10 @@ mod tests {
                 to: "books".into(),
             }),
             column("year", "date"),
-            Instruction::Rename(Rename::EnumType {
+            Instruction::Rename(Rename::EnumType(RenameEnumType {
                 from: "kind".into(),
                 to: "genre".into(),
-            }),
+            })),
         ];
         let branch: Vec<String> = up(&given).into_iter().map(write).collect();
         let expected = [&given[3], &given[1], &given[0], &given[2]].map(write);

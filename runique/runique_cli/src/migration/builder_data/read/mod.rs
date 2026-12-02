@@ -2,7 +2,7 @@
 //! its `extend!{}` blocks), the status of its migrations and what it has
 //! migrated (its snapshots), in four steps. It changes nothing: it says what
 //! there is to act on.
-mod apply;
+pub(crate) mod apply;
 pub(crate) mod collect_data;
 pub(crate) mod treat;
 mod validate;

@@ -5,6 +5,26 @@ fn status(src: &str) -> ParsedEnum {
     enums_of_schemas(&[parse_model(src)]).remove(0)
 }
 
+/// What the three variants find in an enum against its snapshot, `rename`
+/// first.
+fn found(previous: &ParsedEnum, current: &ParsedEnum) -> (RenameFound, CreateFound, DeleteFound) {
+    let (previous, current) = (
+        std::slice::from_ref(previous),
+        std::slice::from_ref(current),
+    );
+    let renamed = RenameFound::collect_enums(previous, current);
+    let created = CreateFound::collect_enums(previous, current, &renamed);
+    let deleted = DeleteFound::collect_enums(previous, current, &renamed);
+    (renamed, created, deleted)
+}
+
+/// The enum of a model the database doesn't have yet, as it is created.
+fn created_type(src: &str) -> CreateEnumType {
+    CreateFound::collect_enums(&[], &[status(src)], &RenameFound::default())
+        .enum_types()
+        .remove(0)
+}
+
 // ── Enum value addition ──
 
 const ENUM_V1: &str = r#"
@@ -51,8 +71,15 @@ model! {
 
 #[test]
 fn enum_value_addition_is_detected() {
-    let changes = diff_enum(Some(&status(ENUM_V1)), &status(ENUM_V2));
-    assert_eq!(changes.added_values, ["Archived"]);
+    let (renamed, created, deleted) = found(&status(ENUM_V1), &status(ENUM_V2));
+    assert_eq!(
+        created.0,
+        [Create::EnumValue(CreateEnumValue {
+            enum_name: "status".into(),
+            value: "Archived".into()
+        })]
+    );
+    assert!(renamed.0.is_empty() && deleted.0.is_empty());
     // The table itself has nothing to migrate: the value is the enum's.
     assert!(diff_schemas(&parse_model(ENUM_V1), &parse_model(ENUM_V2)).is_empty());
 }
@@ -75,39 +102,40 @@ model! {
 #[test]
 fn enum_rename_is_a_single_operation() {
     // A positional value change is ONE rename — it must not leak into add/drop.
-    let changes = diff_enum(Some(&status(ENUM_V1)), &status(ENUM_RENAMED));
+    let (renamed, created, deleted) = found(&status(ENUM_V1), &status(ENUM_RENAMED));
     assert_eq!(
-        changes.renamed_values,
-        [("Published".to_string(), "Release".to_string())]
+        renamed.0,
+        [Rename::EnumValue(RenameEnumValue {
+            enum_name: "status".into(),
+            from: "Published".into(),
+            to: "Release".into(),
+            places: vec![EnumPlace {
+                table: "post".into(),
+                column: "status".into()
+            }]
+        })]
     );
-    assert!(
-        changes.added_values.is_empty(),
-        "rename must not appear as an add"
-    );
-    assert!(
-        changes.dropped_values.is_empty(),
-        "rename must not appear as a drop"
-    );
-    assert_eq!(
-        changes.places,
-        [EnumPlace {
-            table: "post".into(),
-            column: "status".into()
-        }]
-    );
+    assert!(created.0.is_empty(), "rename must not appear as an add");
+    assert!(deleted.0.is_empty(), "rename must not appear as a drop");
 }
 
 #[test]
 fn enum_rename_is_handed_to_the_runtime_with_its_places() {
     // The file names the operation; which engine runs it, and so whether the
     // type or the rows are written, is read when the migration runs.
-    let changes = diff_enum(Some(&status(ENUM_V1)), &status(ENUM_RENAMED));
+    let (renamed, created, deleted) = found(&status(ENUM_V1), &status(ENUM_RENAMED));
     for engine in [
         DatabaseEngine::PostgreSQL,
         DatabaseEngine::MySQL,
         DatabaseEngine::SQLite,
     ] {
-        let sql = generate_enum_file(&changes, EnumStorage::of(&engine));
+        let sql = generate_enum_alter_file(
+            "status",
+            &renamed.enum_values("status"),
+            &created.enum_values("status"),
+            &deleted.enum_values("status"),
+            EnumStorage::of(&engine),
+        );
         assert!(
             sql.contains(
                 r#"runique_cli::migration::runtime::rename_enum_value(manager, "status", "Published", "Release", &[("post", "status")]).await?;"#
@@ -132,8 +160,9 @@ fn enum_create_type_is_in_the_file_of_the_enum_on_postgres_only() {
     );
     assert!(!table.contains("drop_enum_type"), "{table}");
 
-    let created = diff_enum(None, &status(ENUM_V2));
-    let on_postgres = generate_enum_file(&created, EnumStorage::of(&DatabaseEngine::PostgreSQL));
+    let created = created_type(ENUM_V2);
+    let on_postgres =
+        generate_enum_create_file(&created, EnumStorage::of(&DatabaseEngine::PostgreSQL));
     assert!(
         on_postgres.contains(
             r#"runique_cli::migration::runtime::create_enum_type(manager, "status", &["Draft", "Published", "Archived"]).await?;"#
@@ -147,7 +176,7 @@ fn enum_create_type_is_in_the_file_of_the_enum_on_postgres_only() {
         "down() hands the type over to be dropped once unused:\n{on_postgres}"
     );
     for engine in [DatabaseEngine::MySQL, DatabaseEngine::SQLite] {
-        let elsewhere = generate_enum_file(&created, EnumStorage::of(&engine));
+        let elsewhere = generate_enum_create_file(&created, EnumStorage::of(&engine));
         assert!(!elsewhere.contains("create_enum_type"), "{elsewhere}");
         assert!(!elsewhere.contains("drop_enum_type"), "{elsewhere}");
     }

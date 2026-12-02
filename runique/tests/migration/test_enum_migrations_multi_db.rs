@@ -24,7 +24,8 @@ use runique::sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Transacti
 use runique_cli::{
     db::DatabaseEngine,
     migration::{
-        EnumChange, EnumChanges, EnumPlace, EnumStorage, generate_enum_file,
+        CreateEnumType, CreateEnumValue, EnumPlace, EnumStorage, RenameEnumType, RenameEnumValue,
+        generate_enum_alter_file, generate_enum_create_file, generate_enum_rename_file,
         runtime::{
             RuniqueMigrator, add_enum_value, create_enum_type, drop_enum_type, rename_enum_type,
             rename_enum_value,
@@ -242,26 +243,24 @@ fn places() -> Vec<EnumPlace> {
 
 #[test]
 fn the_migrations_of_this_file_run_what_the_generated_files_hold() {
-    let created = EnumChanges {
+    let created = CreateEnumType {
         name: GENRE.to_owned(),
-        change: EnumChange::Created,
         values: VALUES.iter().map(|v| (*v).to_owned()).collect(),
+    };
+    let renamed = RenameEnumType {
+        from: GENRE.to_owned(),
+        to: CATEGORY.to_owned(),
+    };
+    let value_renamed = [RenameEnumValue {
+        enum_name: CATEGORY.to_owned(),
+        from: "Roman".to_owned(),
+        to: "Novel".to_owned(),
         places: places(),
-        ..EnumChanges::default()
-    };
-    let renamed = EnumChanges {
-        name: CATEGORY.to_owned(),
-        change: EnumChange::Renamed,
-        renamed_from: Some(GENRE.to_owned()),
-        ..created.clone()
-    };
-    let altered = EnumChanges {
-        name: CATEGORY.to_owned(),
-        renamed_values: vec![("Roman".to_owned(), "Novel".to_owned())],
-        added_values: vec!["Essai".to_owned()],
-        places: places(),
-        ..EnumChanges::default()
-    };
+    }];
+    let value_added = [CreateEnumValue {
+        enum_name: CATEGORY.to_owned(),
+        value: "Essai".to_owned(),
+    }];
     let create = r#"create_enum_type(manager, "rq_em_genre", &["Roman", "Policier"]).await?;"#;
     let drop = r#"drop_enum_type(manager, "rq_em_genre").await?;"#;
     let rename = r#"rename_enum_type(manager, "rq_em_genre", "rq_em_category").await?;"#;
@@ -276,9 +275,15 @@ fn the_migrations_of_this_file_run_what_the_generated_files_hold() {
         (DatabaseEngine::SQLite, false),
     ] {
         let files = [
-            generate_enum_file(&created, EnumStorage::of(&engine)),
-            generate_enum_file(&renamed, EnumStorage::of(&engine)),
-            generate_enum_file(&altered, EnumStorage::of(&engine)),
+            generate_enum_create_file(&created, EnumStorage::of(&engine)),
+            generate_enum_rename_file(&renamed, EnumStorage::of(&engine)),
+            generate_enum_alter_file(
+                CATEGORY,
+                &value_renamed,
+                &value_added,
+                &[],
+                EnumStorage::of(&engine),
+            ),
         ];
         // What only an engine with enum types runs.
         for (file, call) in [

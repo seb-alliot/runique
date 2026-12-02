@@ -6,7 +6,8 @@ mod sort;
 
 pub use build::{
     CycleKeys, generate_alter_file, generate_create_file, generate_create_file_in_cycle,
-    generate_drop_file, generate_enum_file,
+    generate_drop_file, generate_enum_alter_file, generate_enum_create_file,
+    generate_enum_rename_file,
 };
 #[cfg(test)]
 pub(in crate::migration::orchestrator) use build::{

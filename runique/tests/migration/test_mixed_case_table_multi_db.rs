@@ -107,7 +107,7 @@ async fn create_owners(db: &DatabaseConnection) {
     db.execute(
         &Table::create()
             .table(Alias::new(OWNERS))
-            .col(&mut id_column())
+            .col(id_column())
             .col(
                 ColumnDef::new(Alias::new("label"))
                     .string_len(100)
@@ -128,7 +128,7 @@ async fn create_items(db: &DatabaseConnection) {
     db.execute(
         &Table::create()
             .table(Alias::new(ITEMS))
-            .col(&mut id_column())
+            .col(id_column())
             .col(
                 ColumnDef::new(Alias::new("item_label"))
                     .string_len(100)
@@ -147,8 +147,8 @@ async fn create_items(db: &DatabaseConnection) {
                         Alias::new(fk.to_table.as_str()),
                         Alias::new(fk.to_column.as_str()),
                     )
-                    .on_delete(fk.on_delete.clone())
-                    .on_update(fk.on_update.clone()),
+                    .on_delete(fk.on_delete)
+                    .on_update(fk.on_update),
             )
             .to_owned(),
     )

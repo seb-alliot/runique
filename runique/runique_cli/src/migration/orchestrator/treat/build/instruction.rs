@@ -13,9 +13,15 @@
 //! instruction replaced by its inverse.
 //!
 //! An instruction owns what it acts on: it outlives what it was found in.
-use crate::migration::data::{self, key::fk_constraint_name};
+use crate::migration::data::Order;
+use crate::migration::data::{
+    self,
+    enum_type::{create::CreateEnumType, delete::DeleteEnumType, rename::RenameEnumType},
+    enum_value::{create::CreateEnumValue, delete::DeleteEnumValue, rename::RenameEnumValue},
+    key::fk_constraint_name,
+};
 use crate::migration::types::{
-    ColumnType, EnumPlace, EnumStorage, ParsedColumn, ParsedFk, ParsedIndex, ParsedSchema,
+    ColumnType, EnumStorage, ParsedColumn, ParsedFk, ParsedIndex, ParsedSchema,
 };
 use crate::migration::utils::treat::{down, up};
 
@@ -33,33 +39,6 @@ pub(super) enum Direction {
 pub(crate) enum File {
     Migration,
     Snapshot,
-}
-
-/// When an instruction runs in `up`, from first to last. What is in the way
-/// goes before the columns change, what depends on them comes after, and
-/// what destroys data closes the migration. `down` runs the other way.
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) enum Order {
-    CreateEnumTypes,
-    RenameEnumTypes,
-    CreateTable,
-    RenameTable,
-    RenameIndexes,
-    RenameKeys,
-    RenameColumns,
-    DeleteIndexes,
-    DeleteKeys,
-    ModifyColumns,
-    CreateColumns,
-    CreateKeys,
-    CreateIndexes,
-    CreateCycleKeys,
-    RenameEnumValues,
-    CreateEnumValues,
-    DeleteEnumValues,
-    DeleteColumns,
-    DeleteTable,
-    DeleteEnumTypes,
 }
 
 pub(crate) enum Instruction {
@@ -97,14 +76,8 @@ pub(crate) enum Create {
         index: ParsedIndex,
         file: File,
     },
-    EnumType {
-        name: String,
-        values: Vec<String>,
-    },
-    EnumValue {
-        enum_name: String,
-        value: String,
-    },
+    EnumType(CreateEnumType),
+    EnumValue(CreateEnumValue),
 }
 
 /// A deletion holds the whole object, not only its name: turned round, it
@@ -136,14 +109,8 @@ pub(crate) enum Delete {
         index: ParsedIndex,
         file: File,
     },
-    EnumType {
-        name: String,
-        values: Vec<String>,
-    },
-    EnumValue {
-        enum_name: String,
-        value: String,
-    },
+    EnumType(DeleteEnumType),
+    EnumValue(DeleteEnumValue),
 }
 
 pub(crate) enum Modify {
@@ -189,17 +156,8 @@ pub(crate) enum Rename {
         from: (ParsedIndex, String),
         to: (ParsedIndex, String),
     },
-    EnumType {
-        from: String,
-        to: String,
-    },
-    /// Once for the enum: `places` are every column that uses it.
-    EnumValue {
-        enum_name: String,
-        from: String,
-        to: String,
-        places: Vec<EnumPlace>,
-    },
+    EnumType(RenameEnumType),
+    EnumValue(RenameEnumValue),
 }
 
 /// The keys of a cycle the way their writing takes them: each with the name
@@ -245,8 +203,10 @@ pub(crate) fn write(instruction: &Instruction) -> String {
                 index,
                 file,
             } => data::index::create::write(table, guard(named_for, *file), index),
-            Create::EnumType { name, values } => data::enum_type::create::write(name, values),
-            Create::EnumValue { enum_name, value } => {
+            Create::EnumType(CreateEnumType { name, values }) => {
+                data::enum_type::create::write(name, values)
+            }
+            Create::EnumValue(CreateEnumValue { enum_name, value }) => {
                 data::enum_value::create::write(enum_name, value)
             }
         },
@@ -266,8 +226,8 @@ pub(crate) fn write(instruction: &Instruction) -> String {
                 index,
                 file,
             } => data::index::delete::write(table, guard(named_for, *file), index),
-            Delete::EnumType { name, .. } => data::enum_type::delete::write(name),
-            Delete::EnumValue { enum_name, value } => {
+            Delete::EnumType(DeleteEnumType { name, .. }) => data::enum_type::delete::write(name),
+            Delete::EnumValue(DeleteEnumValue { enum_name, value }) => {
                 data::enum_value::delete::write(enum_name, value)
             }
         },
@@ -301,13 +261,15 @@ pub(crate) fn write(instruction: &Instruction) -> String {
                 (&from.0, from.1.as_str()),
                 (&to.0, to.1.as_str()),
             ),
-            Rename::EnumType { from, to } => data::enum_type::rename::write(from, to),
-            Rename::EnumValue {
+            Rename::EnumType(RenameEnumType { from, to }) => {
+                data::enum_type::rename::write(from, to)
+            }
+            Rename::EnumValue(RenameEnumValue {
                 enum_name,
                 from,
                 to,
                 places,
-            } => data::enum_value::rename::write(enum_name, from, to, places),
+            }) => data::enum_value::rename::write(enum_name, from, to, places),
         },
     }
 }
@@ -317,21 +279,21 @@ impl Instruction {
     pub(crate) fn order(&self) -> Order {
         match self {
             Instruction::Create(what) => match what {
-                Create::EnumType { .. } => Order::CreateEnumTypes,
+                Create::EnumType(CreateEnumType { .. }) => Order::CreateEnumTypes,
                 Create::Table { .. } => Order::CreateTable,
                 Create::Column { .. } => Order::CreateColumns,
                 Create::Key { .. } => Order::CreateKeys,
                 Create::Index { .. } => Order::CreateIndexes,
                 Create::CycleKeys { .. } => Order::CreateCycleKeys,
-                Create::EnumValue { .. } => Order::CreateEnumValues,
+                Create::EnumValue(CreateEnumValue { .. }) => Order::CreateEnumValues,
             },
             Instruction::Delete(what) => match what {
                 Delete::Index { .. } => Order::DeleteIndexes,
                 Delete::Key { .. } | Delete::CycleKeys { .. } => Order::DeleteKeys,
-                Delete::EnumValue { .. } => Order::DeleteEnumValues,
+                Delete::EnumValue(DeleteEnumValue { .. }) => Order::DeleteEnumValues,
                 Delete::Column { .. } => Order::DeleteColumns,
                 Delete::Table { .. } => Order::DeleteTable,
-                Delete::EnumType { .. } => Order::DeleteEnumTypes,
+                Delete::EnumType(DeleteEnumType { .. }) => Order::DeleteEnumTypes,
             },
             Instruction::Modify(what) => match what {
                 Modify::Column { .. } | Modify::ColumnType { .. } | Modify::EnumColumn { .. } => {
@@ -343,8 +305,8 @@ impl Instruction {
                 Rename::Index { .. } => Order::RenameIndexes,
                 Rename::Key { .. } => Order::RenameKeys,
                 Rename::Column { .. } => Order::RenameColumns,
-                Rename::EnumType { .. } => Order::RenameEnumTypes,
-                Rename::EnumValue { .. } => Order::RenameEnumValues,
+                Rename::EnumType(RenameEnumType { .. }) => Order::RenameEnumTypes,
+                Rename::EnumValue(RenameEnumValue { .. }) => Order::RenameEnumValues,
             },
         }
     }
@@ -359,9 +321,11 @@ impl Instruction {
             EnumStorage::Database => true,
             EnumStorage::Text => !matches!(
                 self,
-                Instruction::Create(Create::EnumType { .. } | Create::EnumValue { .. })
-                    | Instruction::Delete(Delete::EnumType { .. })
-                    | Instruction::Rename(Rename::EnumType { .. })
+                Instruction::Create(
+                    Create::EnumType(CreateEnumType { .. })
+                        | Create::EnumValue(CreateEnumValue { .. })
+                ) | Instruction::Delete(Delete::EnumType(DeleteEnumType { .. }))
+                    | Instruction::Rename(Rename::EnumType(RenameEnumType { .. }))
             ),
         }
     }
@@ -401,7 +365,7 @@ pub(super) fn body(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::migration::types::FkAction;
+    use crate::migration::types::{EnumPlace, FkAction};
 
     fn column(name: &str, col_type: ColumnType) -> ParsedColumn {
         ParsedColumn {
@@ -591,10 +555,10 @@ mod tests {
         );
         case!(
             "create enum type",
-            Instruction::Create(Create::EnumType {
+            Instruction::Create(Create::EnumType(CreateEnumType {
                 name: "genre".into(),
                 values: values.to_vec()
-            }),
+            })),
             data::enum_type::create::write("genre", values),
             Order::CreateEnumTypes,
             Some(data::enum_type::delete::write("genre")),
@@ -602,10 +566,10 @@ mod tests {
         );
         case!(
             "create enum value",
-            Instruction::Create(Create::EnumValue {
+            Instruction::Create(Create::EnumValue(CreateEnumValue {
                 enum_name: "genre".into(),
                 value: "Essai".into()
-            }),
+            })),
             data::enum_value::create::write("genre", "Essai"),
             Order::CreateEnumValues,
             None,
@@ -712,10 +676,10 @@ mod tests {
         );
         case!(
             "delete enum type",
-            Instruction::Delete(Delete::EnumType {
+            Instruction::Delete(Delete::EnumType(DeleteEnumType {
                 name: "genre".into(),
                 values: values.to_vec()
-            }),
+            })),
             data::enum_type::delete::write("genre"),
             Order::DeleteEnumTypes,
             Some(data::enum_type::create::write("genre", values)),
@@ -723,10 +687,10 @@ mod tests {
         );
         case!(
             "delete enum value",
-            Instruction::Delete(Delete::EnumValue {
+            Instruction::Delete(Delete::EnumValue(DeleteEnumValue {
                 enum_name: "genre".into(),
                 value: "Essai".into()
-            }),
+            })),
             data::enum_value::delete::write("genre", "Essai"),
             Order::DeleteEnumValues,
             Some(data::enum_value::create::write("genre", "Essai")),
@@ -835,10 +799,10 @@ mod tests {
         );
         case!(
             "rename enum type",
-            Instruction::Rename(Rename::EnumType {
+            Instruction::Rename(Rename::EnumType(RenameEnumType {
                 from: "genre".into(),
                 to: "category".into()
-            }),
+            })),
             data::enum_type::rename::write("genre", "category"),
             Order::RenameEnumTypes,
             Some(data::enum_type::rename::write("category", "genre")),
@@ -846,12 +810,12 @@ mod tests {
         );
         case!(
             "rename enum value",
-            Instruction::Rename(Rename::EnumValue {
+            Instruction::Rename(Rename::EnumValue(RenameEnumValue {
                 enum_name: "genre".into(),
                 from: "Roman".into(),
                 to: "Novel".into(),
                 places: places.to_vec()
-            }),
+            })),
             data::enum_value::rename::write("genre", "Roman", "Novel", places),
             Order::RenameEnumValues,
             Some(data::enum_value::rename::write(
@@ -1056,20 +1020,20 @@ mod tests {
         kinds
             .iter()
             .map(|kind| match *kind {
-                "enum type" => Instruction::Create(Create::EnumType {
+                "enum type" => Instruction::Create(Create::EnumType(CreateEnumType {
                     name: "genre".into(),
                     values: d.values.clone(),
-                }),
-                "enum value" => Instruction::Create(Create::EnumValue {
+                })),
+                "enum value" => Instruction::Create(Create::EnumValue(CreateEnumValue {
                     enum_name: "genre".into(),
                     value: "Essai".into(),
-                }),
-                "rename value" => Instruction::Rename(Rename::EnumValue {
+                })),
+                "rename value" => Instruction::Rename(Rename::EnumValue(RenameEnumValue {
                     enum_name: "genre".into(),
                     from: "Roman".into(),
                     to: "Novel".into(),
                     places: d.places.clone(),
-                }),
+                })),
                 "create column" => Instruction::Create(Create::Column {
                     table: "books".into(),
                     column: d.summary.clone(),

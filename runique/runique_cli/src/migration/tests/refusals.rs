@@ -673,53 +673,59 @@ fn the_names_too_long_are_listed_with_their_length() {
     let tail = "_owner_id_owner_fkey";
     let at_limit = "t".repeat(63 - tail.len());
     let over = "t".repeat(64 - tail.len());
-    let key_changes = |table: &str, dropped: bool| {
-        let keys = schema(table, &["owner"]).foreign_keys;
-        Changes {
-            table_name: table.to_string(),
-            added_fks: if dropped { vec![] } else { keys.clone() },
-            dropped_fks: if dropped { keys } else { vec![] },
-            ..Default::default()
-        }
+    use crate::migration::builder_data::create::validate::name_too_long::long_names;
+    let owner_key = |table: &str| schema(table, &["owner"]).foreign_keys.remove(0);
+    let key_created = |table: &str| {
+        Create::Key(CreateKey {
+            table: table.to_string(),
+            key: owner_key(table),
+        })
     };
-    assert!(collect_long_identifier_messages(&[key_changes(&at_limit, false)]).is_empty());
+    assert!(long_names([key_created(&at_limit)].iter()).is_empty());
     let name = format!("{over}{tail}");
     assert_eq!(
-        collect_long_identifier_messages(&[key_changes(&over, false)]),
+        long_names([key_created(&over)].iter()),
         [tf(
             key::KEY_NAME_TOO_LONG,
             &[name.as_str(), "64", "63", "owner_id"]
         )]
     );
-    assert!(collect_long_identifier_messages(&[key_changes(&over, true)]).is_empty());
+    // The variant `delete` has no such validation.
+    let key_dropped = DeleteFound(vec![Delete::Key(DeleteKey {
+        table: over.clone(),
+        key: owner_key(&over),
+        named_for: over.clone(),
+    })]);
+    assert_eq!(key_dropped.treat().validate().apply().keys().len(), 1);
 
-    let index_changes = |name: &str, dropped: bool| {
-        let indexes = vec![named_index(name, &["city"], false)];
-        Changes {
-            table_name: "t".to_string(),
-            added_indexes: if dropped { vec![] } else { indexes.clone() },
-            dropped_indexes: if dropped { indexes } else { vec![] },
-            ..Default::default()
-        }
+    let index_created = |name: &str| {
+        Create::Index(CreateIndex {
+            table: "t".to_string(),
+            index: named_index(name, &["city"], false),
+        })
     };
     let (short, long) = ("i".repeat(63), "i".repeat(64));
-    assert!(collect_long_identifier_messages(&[index_changes(&short, false)]).is_empty());
+    assert!(long_names([index_created(&short)].iter()).is_empty());
     assert_eq!(
-        collect_long_identifier_messages(&[index_changes(&long, false)]),
+        long_names([index_created(&long)].iter()),
         [tf(key::INDEX_NAME_TOO_LONG, &[long.as_str(), "64", "63"])]
     );
-    assert!(collect_long_identifier_messages(&[index_changes(&long, true)]).is_empty());
+    let index_dropped = DeleteFound(vec![Delete::Index(DeleteIndex {
+        table: "t".to_string(),
+        index: named_index(&long, &["city"], false),
+        named_for: "t".to_string(),
+    })]);
+    assert_eq!(index_dropped.treat().validate().apply().indexes().len(), 1);
 
-    // Every table is looked at, and the keys come before the indexes.
-    let both = Changes {
-        added_indexes: index_changes(&long, false).added_indexes,
-        ..key_changes(&over, false)
-    };
-    let lines = collect_long_identifier_messages(&[
-        key_changes(&at_limit, false),
-        both,
-        index_changes(&long, false),
-    ]);
+    // Every couple is looked at, and the keys of a table that is created
+    // come before its indexes.
+    let both = Create::Table(CreateTable {
+        table: ParsedSchema {
+            indexes: vec![named_index(&long, &["city"], false)],
+            ..schema(&over, &["owner"])
+        },
+    });
+    let lines = long_names([key_created(&at_limit), both, index_created(&long)].iter());
     assert_eq!(lines.len(), 3, "{lines:?}");
     assert!(lines[0].contains(&over), "{lines:?}");
     assert!(lines[1].contains(&long), "{lines:?}");
@@ -911,10 +917,11 @@ fn each_destructive_change_is_reported_by_its_own_line() {
                 .find(|s| s.table_name == case.table)
                 .unwrap_or_else(|| panic!("{}: no `{}`", case.what, case.table))
         };
-        let changes = diff_schemas(
-            &find(schemas_of(&case.before)),
-            &find(schemas_of(&case.after)),
+        let (before, after) = (
+            find(schemas_of(&case.before)),
+            find(schemas_of(&case.after)),
         );
+        let changes = diff_schemas(&before, &after);
 
         assert_eq!(
             collect_destructive_messages(std::slice::from_ref(&changes)),
@@ -922,8 +929,13 @@ fn each_destructive_change_is_reported_by_its_own_line() {
             "{}",
             case.what
         );
+        let renamed = RenameFound::collect_columns(&before, &after);
         assert_eq!(
-            unmigrated_type_changes(&[changes]).len(),
+            UpdateFound::collect_columns(&before, &after, &renamed)
+                .treat()
+                .validate()
+                .unmigrated_types
+                .len(),
             usize::from(case.what == "a changed type"),
             "{}",
             case.what

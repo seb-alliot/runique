@@ -19,11 +19,84 @@ fn places(of: &[(&str, &str)]) -> Vec<EnumPlace> {
         .collect()
 }
 
-fn altered() -> EnumChanges {
-    EnumChanges {
+/// What happens to the enum of an [`EnumCase`].
+#[derive(Clone, Copy, Default)]
+enum Kind {
+    Created,
+    Renamed,
+    #[default]
+    Altered,
+}
+
+/// One enum file as a test describes it: what happens to the enum, and what
+/// its couples are made of.
+#[derive(Clone, Default)]
+struct EnumCase {
+    name: String,
+    change: Kind,
+    renamed_from: Option<String>,
+    values: Vec<String>,
+    renamed_values: Vec<(String, String)>,
+    added_values: Vec<String>,
+    dropped_values: Vec<String>,
+    places: Vec<EnumPlace>,
+}
+
+/// The file of the couples `case` describes: the type created, the type
+/// renamed, or the values renamed, added and removed.
+fn file_of(case: &EnumCase, storage: EnumStorage) -> String {
+    match case.change {
+        Kind::Created => generate_enum_create_file(
+            &CreateEnumType {
+                name: case.name.clone(),
+                values: case.values.clone(),
+            },
+            storage,
+        ),
+        Kind::Renamed => generate_enum_rename_file(
+            &RenameEnumType {
+                from: case.renamed_from.clone().expect("a former name"),
+                to: case.name.clone(),
+            },
+            storage,
+        ),
+        Kind::Altered => {
+            let renamed: Vec<RenameEnumValue> = case
+                .renamed_values
+                .iter()
+                .map(|(from, to)| RenameEnumValue {
+                    enum_name: case.name.clone(),
+                    from: from.clone(),
+                    to: to.clone(),
+                    places: case.places.clone(),
+                })
+                .collect();
+            let created: Vec<CreateEnumValue> = case
+                .added_values
+                .iter()
+                .map(|value| CreateEnumValue {
+                    enum_name: case.name.clone(),
+                    value: value.clone(),
+                })
+                .collect();
+            let deleted: Vec<DeleteEnumValue> = case
+                .dropped_values
+                .iter()
+                .map(|value| DeleteEnumValue {
+                    enum_name: case.name.clone(),
+                    value: value.clone(),
+                })
+                .collect();
+            generate_enum_alter_file(&case.name, &renamed, &created, &deleted, storage)
+        }
+    }
+}
+
+fn altered() -> EnumCase {
+    EnumCase {
         name: "genre".into(),
         places: places(&[("books", "genre"), ("books_moods", "value")]),
-        ..EnumChanges::default()
+        ..EnumCase::default()
     }
 }
 
@@ -49,19 +122,19 @@ fn assert_rust(file: &str) {
 
 // ── PostgreSQL: the enum is a type of its own ───────────────────────────────
 
-fn created() -> EnumChanges {
-    EnumChanges {
+fn created() -> EnumCase {
+    EnumCase {
         name: "genre".into(),
-        change: EnumChange::Created,
+        change: Kind::Created,
         values: strings(&["Roman", "Policier"]),
         places: places(&[("books", "genre")]),
-        ..EnumChanges::default()
+        ..EnumCase::default()
     }
 }
 
 #[test]
 fn postgres_a_created_enum_is_created_with_its_values_and_dropped_by_down() {
-    let file = generate_enum_file(&created(), EnumStorage::of(&PG));
+    let file = file_of(&created(), EnumStorage::of(&PG));
     let (up, down) = bodies(&file);
 
     assert_eq!(
@@ -78,8 +151,8 @@ fn postgres_a_created_enum_is_created_with_its_values_and_dropped_by_down() {
 // One call for the enum, with every place: never one per table.
 #[test]
 fn a_renamed_value_is_one_call_with_every_place() {
-    let file = generate_enum_file(
-        &EnumChanges {
+    let file = file_of(
+        &EnumCase {
             renamed_values: vec![("Roman".into(), "Novel".into())],
             ..altered()
         },
@@ -106,8 +179,8 @@ fn a_renamed_value_is_one_call_with_every_place() {
 // Several renames: `down` takes them back last first.
 #[test]
 fn down_takes_the_renames_back_in_reverse() {
-    let file = generate_enum_file(
-        &EnumChanges {
+    let file = file_of(
+        &EnumCase {
             renamed_values: vec![("a".into(), "x".into()), ("c".into(), "z".into())],
             places: places(&[("t", "c")]),
             ..altered()
@@ -135,8 +208,8 @@ fn down_takes_the_renames_back_in_reverse() {
 // Added in `up`; `down` has nothing to run and doesn't name its manager.
 #[test]
 fn postgres_an_added_value_is_added_and_stays_on_the_way_down() {
-    let file = generate_enum_file(
-        &EnumChanges {
+    let file = file_of(
+        &EnumCase {
             added_values: strings(&["Essai", "Conte"]),
             ..altered()
         },
@@ -164,8 +237,8 @@ fn postgres_an_added_value_is_added_and_stays_on_the_way_down() {
 // value again, which is nothing when it was never taken out.
 #[test]
 fn postgres_a_value_taken_out_is_a_warning_and_down_gives_it_back() {
-    let file = generate_enum_file(
-        &EnumChanges {
+    let file = file_of(
+        &EnumCase {
             dropped_values: strings(&["Essai"]),
             ..altered()
         },
@@ -191,8 +264,8 @@ fn postgres_a_value_taken_out_is_a_warning_and_down_gives_it_back() {
 // that backwards.
 #[test]
 fn postgres_renames_come_before_additions_and_warnings_last() {
-    let file = generate_enum_file(
-        &EnumChanges {
+    let file = file_of(
+        &EnumCase {
             // Given in another order than the one they run in.
             dropped_values: strings(&["Essai"]),
             added_values: strings(&["Drama"]),
@@ -229,21 +302,21 @@ fn postgres_renames_come_before_additions_and_warnings_last() {
 // in: the type and every call agree.
 #[test]
 fn the_enum_is_named_in_lowercase_in_every_call() {
-    let renamed = EnumChanges {
+    let renamed = EnumCase {
         name: "OrderStatus".into(),
         renamed_values: vec![("a".into(), "b".into())],
         added_values: strings(&["c"]),
         ..altered()
     };
-    let file = generate_enum_file(&renamed, EnumStorage::of(&PG));
+    let file = file_of(&renamed, EnumStorage::of(&PG));
     assert!(!file.contains("OrderStatus"), "{file}");
     assert_eq!(
         file.matches(r#"(manager, "orderstatus","#).count(),
         3,
         "{file}"
     );
-    let file = generate_enum_file(
-        &EnumChanges {
+    let file = file_of(
+        &EnumCase {
             name: "OrderStatus".into(),
             ..created()
         },
@@ -258,10 +331,10 @@ fn the_enum_is_named_in_lowercase_in_every_call() {
 
 // ── An enum renamed ──────────────────────────────────────────────────────────
 
-fn renamed() -> EnumChanges {
-    EnumChanges {
+fn renamed() -> EnumCase {
+    EnumCase {
         name: "Category".into(),
-        change: EnumChange::Renamed,
+        change: Kind::Renamed,
         renamed_from: Some("Genre".into()),
         ..created()
     }
@@ -271,7 +344,7 @@ fn renamed() -> EnumChanges {
 // the former name back.
 #[test]
 fn postgres_a_renamed_enum_takes_its_new_name_and_down_gives_the_former_back() {
-    let file = generate_enum_file(&renamed(), EnumStorage::of(&PG));
+    let file = file_of(&renamed(), EnumStorage::of(&PG));
     let (up, down) = bodies(&file);
 
     assert_eq!(
@@ -292,7 +365,7 @@ fn postgres_a_renamed_enum_takes_its_new_name_and_down_gives_the_former_back() {
 #[test]
 fn where_the_column_is_text_a_renamed_enum_runs_nothing() {
     for engine in &TEXT {
-        let file = generate_enum_file(&renamed(), EnumStorage::of(engine));
+        let file = file_of(&renamed(), EnumStorage::of(engine));
         let (up, down) = bodies(&file);
 
         assert!(calls(&up).is_empty() && calls(&down).is_empty(), "{file}");
@@ -300,21 +373,6 @@ fn where_the_column_is_text_a_renamed_enum_runs_nothing() {
         assert!(up.contains("// Nothing to run on this engine"), "{up}");
         assert_rust(&file);
     }
-}
-
-// A rename that doesn't say from what has nothing to rename.
-#[test]
-fn a_rename_without_a_former_name_runs_nothing() {
-    let file = generate_enum_file(
-        &EnumChanges {
-            renamed_from: None,
-            ..renamed()
-        },
-        EnumStorage::of(&PG),
-    );
-    let (up, down) = bodies(&file);
-    assert!(calls(&up).is_empty() && calls(&down).is_empty(), "{file}");
-    assert_rust(&file);
 }
 
 // ── MySQL and SQLite: the column is text ─────────────────────────────────────
@@ -326,7 +384,7 @@ const NOTHING: &str = r#"// Nothing to run on this engine for the enum "genre""#
 #[test]
 fn where_the_column_is_text_a_created_enum_runs_nothing() {
     for engine in &TEXT {
-        let file = generate_enum_file(&created(), EnumStorage::of(engine));
+        let file = file_of(&created(), EnumStorage::of(engine));
         let (up, down) = bodies(&file);
 
         assert!(calls(&up).is_empty() && calls(&down).is_empty(), "{file}");
@@ -345,8 +403,8 @@ fn where_the_column_is_text_a_created_enum_runs_nothing() {
 #[test]
 fn where_the_column_is_text_an_added_value_runs_nothing() {
     for engine in &TEXT {
-        let file = generate_enum_file(
-            &EnumChanges {
+        let file = file_of(
+            &EnumCase {
                 added_values: strings(&["Essai"]),
                 ..altered()
             },
@@ -366,22 +424,19 @@ fn where_the_column_is_text_an_added_value_runs_nothing() {
 // what the file holds, and MySQL and SQLite hold the same.
 #[test]
 fn the_engine_decides_what_the_file_holds() {
-    let added = EnumChanges {
+    let added = EnumCase {
         added_values: strings(&["Essai"]),
         ..altered()
     };
     for changes in [created(), added] {
-        let on_postgres = generate_enum_file(&changes, EnumStorage::of(&PG));
+        let on_postgres = file_of(&changes, EnumStorage::of(&PG));
         assert!(!on_postgres.contains("Nothing to run"), "{on_postgres}");
         for engine in &TEXT {
-            assert_ne!(
-                generate_enum_file(&changes, EnumStorage::of(engine)),
-                on_postgres
-            );
+            assert_ne!(file_of(&changes, EnumStorage::of(engine)), on_postgres);
         }
         assert_eq!(
-            generate_enum_file(&changes, EnumStorage::of(&TEXT[0])),
-            generate_enum_file(&changes, EnumStorage::of(&TEXT[1]))
+            file_of(&changes, EnumStorage::of(&TEXT[0])),
+            file_of(&changes, EnumStorage::of(&TEXT[1]))
         );
     }
 }
@@ -390,13 +445,13 @@ fn the_engine_decides_what_the_file_holds() {
 // gets, with every place, and so is its way back.
 #[test]
 fn a_renamed_value_is_the_same_file_on_every_engine() {
-    let renamed = EnumChanges {
+    let renamed = EnumCase {
         renamed_values: vec![("Roman".into(), "Novel".into())],
         ..altered()
     };
-    let on_postgres = generate_enum_file(&renamed, EnumStorage::of(&PG));
+    let on_postgres = file_of(&renamed, EnumStorage::of(&PG));
     for engine in &TEXT {
-        let file = generate_enum_file(&renamed, EnumStorage::of(engine));
+        let file = file_of(&renamed, EnumStorage::of(engine));
         assert_eq!(file, on_postgres);
         assert!(!file.contains("Nothing to run"), "{file}");
     }
@@ -407,8 +462,8 @@ fn a_renamed_value_is_the_same_file_on_every_engine() {
 #[test]
 fn where_the_column_is_text_a_value_taken_out_is_a_warning_only() {
     for engine in &TEXT {
-        let file = generate_enum_file(
-            &EnumChanges {
+        let file = file_of(
+            &EnumCase {
                 dropped_values: strings(&["Essai"]),
                 ..altered()
             },
@@ -435,8 +490,8 @@ fn where_the_column_is_text_a_value_taken_out_is_a_warning_only() {
 #[test]
 fn where_the_column_is_text_only_the_rename_runs() {
     for engine in &TEXT {
-        let file = generate_enum_file(
-            &EnumChanges {
+        let file = file_of(
+            &EnumCase {
                 renamed_values: vec![("Roman".into(), "Novel".into())],
                 added_values: strings(&["Drama"]),
                 dropped_values: strings(&["Essai"]),
@@ -472,11 +527,11 @@ fn where_the_column_is_text_only_the_rename_runs() {
 fn a_value_is_written_as_a_string_whatever_it_holds() {
     let hostile = r#"a"); panic!("x"#;
     for changes in [
-        EnumChanges {
+        EnumCase {
             values: strings(&[hostile, "back\\slash", "l'été"]),
             ..created()
         },
-        EnumChanges {
+        EnumCase {
             renamed_values: vec![(hostile.into(), "back\\slash".into())],
             added_values: strings(&[hostile]),
             dropped_values: strings(&[hostile]),
@@ -484,11 +539,11 @@ fn a_value_is_written_as_a_string_whatever_it_holds() {
         },
     ] {
         for engine in [&PG, &TEXT[0], &TEXT[1]] {
-            let file = generate_enum_file(&changes, EnumStorage::of(engine));
+            let file = file_of(&changes, EnumStorage::of(engine));
             assert_rust(&file);
             assert!(!file.contains("panic!(\"x\""), "{file}");
         }
-        let on_postgres = generate_enum_file(&changes, EnumStorage::of(&PG));
+        let on_postgres = file_of(&changes, EnumStorage::of(&PG));
         assert!(on_postgres.contains(r#"a\"); panic!(\"x"#), "{on_postgres}");
     }
 }
@@ -496,8 +551,8 @@ fn a_value_is_written_as_a_string_whatever_it_holds() {
 // The same goes for the names of the places.
 #[test]
 fn a_place_is_written_as_strings_whatever_its_names_hold() {
-    let file = generate_enum_file(
-        &EnumChanges {
+    let file = file_of(
+        &EnumCase {
             renamed_values: vec![("a".into(), "b".into())],
             places: places(&[("t\"; drop", "c\\")]),
             ..altered()
@@ -514,15 +569,15 @@ fn a_place_is_written_as_strings_whatever_its_names_hold() {
 fn what_is_written_in_a_comment_stays_on_its_line() {
     let hostile = "x\npanic!();";
     for engine in &TEXT {
-        let dropped = generate_enum_file(
-            &EnumChanges {
+        let dropped = file_of(
+            &EnumCase {
                 dropped_values: strings(&[hostile]),
                 ..altered()
             },
             EnumStorage::of(engine),
         );
-        let named = generate_enum_file(
-            &EnumChanges {
+        let named = file_of(
+            &EnumCase {
                 name: hostile.into(),
                 ..created()
             },

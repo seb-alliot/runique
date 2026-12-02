@@ -4,4 +4,5 @@ pub(crate) mod create;
 pub(crate) mod delete;
 mod parsed_schema;
 pub(crate) mod rename;
+
 pub use parsed_schema::ParsedSchema;

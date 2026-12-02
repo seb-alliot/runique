@@ -1,71 +1,83 @@
 use super::*;
 
+mod diff;
+mod extend_changes;
+mod main_changes;
+mod table_changes;
+
+pub(crate) use diff::Diff;
+use extend_changes::extend_changes;
+use main_changes::main_changes;
+
+use crate::migration::{
+    builder_data::read::apply::compared::{compared_enums, compared_tables},
+    data::primary_key,
+};
+
 impl BuilderOrchestrator<'_> {
-    /// Compares what is declared with what is migrated: the tables, the
-    /// extensions, the enums, and the tables no model produces any more.
+    /// Takes the answers of the data builder: what the four variants found
+    /// in the run, `rename` first, the others receiving what it found.
     /// Nothing is written.
     pub(in crate::migration::orchestrator) fn compare(mut self) -> Result<Self> {
-        let renames = effective_renames(
-            &self.declared_renames,
-            &self.schemas,
-            &self.paused,
-            &self.migrated,
-        )?;
-        self.main_changes = compute_main_changes(
-            &self.schemas,
-            &renames,
-            &self.migrated,
-            &self.without_lengths,
-        )?;
-        self.extend_planned = plan_extend_changes(&self.extend_blocks, &self.extended);
+        // Two tables that come from one, or a renamed key or index whose
+        // name is too long, stop the run before anything else is compared.
+        let renamed = RenameFound::collect(&self.state);
+        let rename = renamed.clone().treat().validate()?.apply();
+        // So does a primary key that changed.
+        let changed_keys: Vec<String> = compared_tables(&self.state, &renamed.tables())
+            .iter()
+            .filter_map(|(previous, current)| primary_key::find(previous, current))
+            .collect();
+        primary_key::check(&changed_keys)?;
+        let create = CreateFound::collect(&self.state, &renamed)
+            .treat()
+            .validate()?
+            .apply();
+        let update = UpdateFound::collect(&self.state, &renamed)
+            .treat()
+            .validate();
+        self.unmigrated_types = update.unmigrated_types.clone();
+        self.diff = Diff {
+            create,
+            update: update.apply(),
+            delete: DeleteFound::collect(&self.state, &renamed)
+                .treat()
+                .validate()
+                .apply(),
+            rename,
+        };
 
-        // The enums, each compared once whatever the number of columns that
-        // use it: the snapshots give what the database has, the models and
-        // the `extend!{}` blocks what is declared.
-        let tables_before: Vec<ParsedSchema> = self
-            .migrated
-            .iter()
-            .chain(&self.extended)
-            .cloned()
+        // The files of the tables are still written from `Changes`: the
+        // answers, put by table.
+        self.main_changes = main_changes(&self.state, &self.diff);
+        self.extend_planned = extend_changes(&self.state, &self.diff);
+        // A table Runique migrated that no model produces any more.
+        self.dropped = self
+            .diff
+            .delete
+            .tables()
+            .into_iter()
+            .map(|deleted| deleted.table)
             .collect();
-        let enums_before = previous_enums(&tables_before, &self.enum_snapshots);
-        let declared: Vec<ParsedSchema> = self
-            .schemas
-            .iter()
-            .chain(&self.extend_blocks)
-            .cloned()
-            .collect();
-        self.enum_changes = diff_enums(&enums_before, &enums_of_schemas(&declared));
 
-        // A table dropped in this run brings its enums back on the way down
-        // with the values they have now, not those its snapshot was written
-        // with.
-        let mut migrated = std::mem::take(&mut self.migrated);
-        for schema in &mut migrated {
-            with_enum_values(schema, &enums_before);
-        }
-        // A table Runique migrated that no model produces any more. A paused
-        // table stays, and so does the former name of a renamed one.
-        let kept: Vec<String> = self
-            .paused
-            .iter()
-            .chain(renames.iter().map(|(old, _)| old))
-            .cloned()
+        let (enums_before, enums_declared) = compared_enums(&self.state);
+        self.enums_declared = enums_declared
+            .into_iter()
+            .map(|declared| declared.name)
             .collect();
-        self.dropped = dropped_tables(migrated, &self.schemas, &kept);
 
         self.upgrades = snapshot_upgrades(
-            &self.extend_blocks,
-            &self.schemas,
+            &self.state.extensions,
+            &self.state.models,
             &self.main_changes,
             &self.extend_planned,
             self.migrations_path,
-            &self.without_lengths,
-            &self.extended_without_lengths,
+            &self.state.snapshots_without_lengths,
+            &self.state.extension_snapshots_without_lengths,
         );
         self.upgrades.extend(enum_snapshot_upgrades(
             &enums_before,
-            &self.enum_snapshots,
+            &self.state.enums,
             self.migrations_path,
         ));
         Ok(self)

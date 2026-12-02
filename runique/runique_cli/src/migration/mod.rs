@@ -32,7 +32,6 @@ pub mod utils;
 mod tests;
 
 // Re-exports
-pub use builder_data::create::validate::name_too_long::collect_long_identifier_messages;
 pub use builder_data::diff::*;
 pub use builder_data::read::started_from;
 pub use builder_data::read::{
@@ -47,15 +46,33 @@ pub use builder_data::read::{
     },
     treat::*,
 };
+pub use builder_data::{
+    create::{Create, CreateAnswer, CreateChecked, CreateFound, CreatePlaced},
+    delete::{Delete, DeleteAnswer, DeleteChecked, DeleteFound, DeletePlaced},
+    rename::{Rename, RenameAnswer, RenameChecked, RenameFound, RenamePlaced},
+    update::{Update, UpdateAnswer, UpdateChecked, UpdateFound, UpdatePlaced},
+};
+pub use data::Order;
 pub use data::{column::col_type_method, table::rename::RENAMED_TABLE};
 pub use data::{
-    column::update::unmigrated_type_changes,
+    column::{
+        create::CreateColumn, delete::DeleteColumn, rename::RenameColumn, update::UpdateColumn,
+    },
+    enum_column::update::UpdateEnumColumn,
+    enum_type::{create::CreateEnumType, delete::DeleteEnumType, rename::RenameEnumType},
+    enum_value::{create::CreateEnumValue, delete::DeleteEnumValue, rename::RenameEnumValue},
+    index::{create::CreateIndex, delete::DeleteIndex, rename::RenameIndex},
+    key::{create::CreateKey, delete::DeleteKey, rename::RenameKey},
+    table::{create::CreateTable, delete::DeleteTable, rename::RenameTable},
+};
+pub use data::{
     key::{create::place::cycle_keys, rename::place::resolve_renamed_keys},
     primary_key::find as primary_key_change,
 };
 pub use orchestrator::{
     CycleKeys, generate_alter_file, generate_create_file, generate_create_file_in_cycle,
-    generate_drop_file, generate_enum_file,
+    generate_drop_file, generate_enum_alter_file, generate_enum_create_file,
+    generate_enum_rename_file,
 };
 pub use orchestrator::{
     drop_order,

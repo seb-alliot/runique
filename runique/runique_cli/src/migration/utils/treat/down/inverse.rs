@@ -1,4 +1,10 @@
-use crate::migration::orchestrator::instruction::{Create, Delete, Instruction, Modify, Rename};
+use crate::migration::{
+    data::{
+        enum_type::{create::CreateEnumType, delete::DeleteEnumType, rename::RenameEnumType},
+        enum_value::{create::CreateEnumValue, delete::DeleteEnumValue, rename::RenameEnumValue},
+    },
+    orchestrator::instruction::{Create, Delete, Instruction, Modify, Rename},
+};
 
 impl Instruction {
     /// What undoes this instruction: what was created is deleted, what was
@@ -39,12 +45,14 @@ impl Instruction {
                     index: index.clone(),
                     file: *file,
                 },
-                Create::EnumType { name, values } => Delete::EnumType {
-                    name: name.clone(),
-                    values: values.clone(),
-                },
+                Create::EnumType(CreateEnumType { name, values }) => {
+                    Delete::EnumType(DeleteEnumType {
+                        name: name.clone(),
+                        values: values.clone(),
+                    })
+                }
                 // Postgres cannot take a value out of an enum type.
-                Create::EnumValue { .. } => return None,
+                Create::EnumValue(CreateEnumValue { .. }) => return None,
             }),
             Instruction::Delete(what) => Instruction::Create(match what {
                 // The file that drops a table writes its way back itself,
@@ -77,14 +85,18 @@ impl Instruction {
                     index: index.clone(),
                     file: *file,
                 },
-                Delete::EnumType { name, values } => Create::EnumType {
-                    name: name.clone(),
-                    values: values.clone(),
-                },
-                Delete::EnumValue { enum_name, value } => Create::EnumValue {
-                    enum_name: enum_name.clone(),
-                    value: value.clone(),
-                },
+                Delete::EnumType(DeleteEnumType { name, values }) => {
+                    Create::EnumType(CreateEnumType {
+                        name: name.clone(),
+                        values: values.clone(),
+                    })
+                }
+                Delete::EnumValue(DeleteEnumValue { enum_name, value }) => {
+                    Create::EnumValue(CreateEnumValue {
+                        enum_name: enum_name.clone(),
+                        value: value.clone(),
+                    })
+                }
             }),
             Instruction::Modify(what) => Instruction::Modify(match what {
                 Modify::Column { table, from, to } => Modify::Column {
@@ -128,21 +140,21 @@ impl Instruction {
                     from: to.clone(),
                     to: from.clone(),
                 },
-                Rename::EnumType { from, to } => Rename::EnumType {
+                Rename::EnumType(RenameEnumType { from, to }) => Rename::EnumType(RenameEnumType {
                     from: to.clone(),
                     to: from.clone(),
-                },
-                Rename::EnumValue {
+                }),
+                Rename::EnumValue(RenameEnumValue {
                     enum_name,
                     from,
                     to,
                     places,
-                } => Rename::EnumValue {
+                }) => Rename::EnumValue(RenameEnumValue {
                     enum_name: enum_name.clone(),
                     from: to.clone(),
                     to: from.clone(),
                     places: places.clone(),
-                },
+                }),
             }),
         })
     }

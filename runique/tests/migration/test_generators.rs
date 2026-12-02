@@ -5,8 +5,9 @@
 use runique_cli::{
     db::DatabaseEngine,
     migration::{
-        EnumChange, EnumChanges, EnumPlace, EnumStorage, generate_alter_file, generate_create_file,
-        generate_enum_file, generate_snapshot_file,
+        CreateEnumType, CreateEnumValue, DeleteEnumValue, EnumPlace, EnumStorage, RenameEnumValue,
+        generate_alter_file, generate_create_file, generate_enum_alter_file,
+        generate_enum_create_file, generate_snapshot_file,
         types::{Changes, ParsedColumn, ParsedFk, ParsedIndex, ParsedSchema},
     },
 };
@@ -236,18 +237,82 @@ fn test_alter_file_avec_ajout_fk() {
 }
 
 // ═══════════════════════════════════════════════════════════════
-// generate_enum_file — une valeur renommée, une fois pour l'enum
+// Le fichier des valeurs d'un enum — une valeur renommée, une fois pour l'enum
 // ═══════════════════════════════════════════════════════════════
 
+/// Ce qui arrive à l'enum d'un [`EnumCase`].
+#[derive(Clone, Copy, Default)]
+enum Kind {
+    Created,
+    #[default]
+    Altered,
+}
+
+/// Le fichier d'un enum tel qu'un test le décrit : ce qui arrive à l'enum,
+/// et de quoi ses couples sont faits.
+#[derive(Clone, Default)]
+struct EnumCase {
+    name: String,
+    change: Kind,
+    values: Vec<String>,
+    renamed_values: Vec<(String, String)>,
+    added_values: Vec<String>,
+    dropped_values: Vec<String>,
+    places: Vec<EnumPlace>,
+}
+
+/// Le fichier des couples que `case` décrit : le type créé, ou les valeurs
+/// renommées, ajoutées et retirées.
+fn file_of(case: &EnumCase, storage: EnumStorage) -> String {
+    match case.change {
+        Kind::Created => generate_enum_create_file(
+            &CreateEnumType {
+                name: case.name.clone(),
+                values: case.values.clone(),
+            },
+            storage,
+        ),
+        Kind::Altered => {
+            let renamed: Vec<RenameEnumValue> = case
+                .renamed_values
+                .iter()
+                .map(|(from, to)| RenameEnumValue {
+                    enum_name: case.name.clone(),
+                    from: from.clone(),
+                    to: to.clone(),
+                    places: case.places.clone(),
+                })
+                .collect();
+            let created: Vec<CreateEnumValue> = case
+                .added_values
+                .iter()
+                .map(|value| CreateEnumValue {
+                    enum_name: case.name.clone(),
+                    value: value.clone(),
+                })
+                .collect();
+            let deleted: Vec<DeleteEnumValue> = case
+                .dropped_values
+                .iter()
+                .map(|value| DeleteEnumValue {
+                    enum_name: case.name.clone(),
+                    value: value.clone(),
+                })
+                .collect();
+            generate_enum_alter_file(&case.name, &renamed, &created, &deleted, storage)
+        }
+    }
+}
+
 /// Un enum `status` employé par la colonne `status` de `articles`.
-fn status_enum() -> EnumChanges {
-    EnumChanges {
+fn status_enum() -> EnumCase {
+    EnumCase {
         name: "status".to_string(),
         places: vec![EnumPlace {
             table: "articles".to_string(),
             column: "status".to_string(),
         }],
-        ..EnumChanges::default()
+        ..EnumCase::default()
     }
 }
 
@@ -259,12 +324,12 @@ const ENGINES: [DatabaseEngine; 3] = [
 
 #[test]
 fn test_enum_file_rename_genere_un_appel_up() {
-    let changes = EnumChanges {
+    let changes = EnumCase {
         renamed_values: vec![("Ajoute".to_string(), "Ajouté".to_string())],
         ..status_enum()
     };
     for engine in &ENGINES {
-        let content = generate_enum_file(&changes, EnumStorage::of(engine));
+        let content = file_of(&changes, EnumStorage::of(engine));
         let up = content.split("async fn down").next().unwrap_or("");
         assert!(
             up.contains(
@@ -277,12 +342,12 @@ fn test_enum_file_rename_genere_un_appel_up() {
 
 #[test]
 fn test_enum_file_rename_genere_l_appel_inverse_down() {
-    let changes = EnumChanges {
+    let changes = EnumCase {
         renamed_values: vec![("Ajoute".to_string(), "Ajouté".to_string())],
         ..status_enum()
     };
     for engine in &ENGINES {
-        let content = generate_enum_file(&changes, EnumStorage::of(engine));
+        let content = file_of(&changes, EnumStorage::of(engine));
         let down_section = content.split("async fn down").nth(1).unwrap_or("");
         assert!(
             down_section.contains(
@@ -295,7 +360,7 @@ fn test_enum_file_rename_genere_l_appel_inverse_down() {
 
 #[test]
 fn test_enum_file_rename_nomme_chaque_endroit() {
-    let mut changes = EnumChanges {
+    let mut changes = EnumCase {
         renamed_values: vec![("old".to_string(), "new".to_string())],
         ..status_enum()
     };
@@ -303,7 +368,7 @@ fn test_enum_file_rename_nomme_chaque_endroit() {
         table: "articles_tags".to_string(),
         column: "value".to_string(),
     });
-    let content = generate_enum_file(&changes, EnumStorage::of(&DatabaseEngine::MySQL));
+    let content = file_of(&changes, EnumStorage::of(&DatabaseEngine::MySQL));
     assert!(
         content.contains(r#"&[("articles", "status"), ("articles_tags", "value")]"#),
         "Chaque colonne de l'enum est nommée, dans un seul appel : {content}"
@@ -342,12 +407,12 @@ fn test_create_file_ne_cree_pas_le_type_enum() {
 
 #[test]
 fn test_enum_file_postgres_cree_le_type_avec_ses_valeurs() {
-    let changes = EnumChanges {
-        change: EnumChange::Created,
+    let changes = EnumCase {
+        change: Kind::Created,
         values: vec!["Draft".to_string(), "Published".to_string()],
         ..status_enum()
     };
-    let content = generate_enum_file(&changes, EnumStorage::of(&DatabaseEngine::PostgreSQL));
+    let content = file_of(&changes, EnumStorage::of(&DatabaseEngine::PostgreSQL));
     assert!(
         content.contains(
             r#"runtime::create_enum_type(manager, "status", &["Draft", "Published"]).await?;"#
@@ -355,7 +420,7 @@ fn test_enum_file_postgres_cree_le_type_avec_ses_valeurs() {
         "{content}"
     );
     for engine in [DatabaseEngine::MySQL, DatabaseEngine::SQLite] {
-        let content = generate_enum_file(&changes, EnumStorage::of(&engine));
+        let content = file_of(&changes, EnumStorage::of(&engine));
         assert!(!content.contains("create_enum_type"), "{content}");
     }
 }
@@ -403,12 +468,12 @@ fn test_enum_file_postgres_down_supprime_le_type() {
     // l'enum qui le défait, après les tables.
     assert!(!generate_create_file(&schema).contains("drop_enum_type"));
 
-    let changes = EnumChanges {
-        change: EnumChange::Created,
+    let changes = EnumCase {
+        change: Kind::Created,
         values: vec!["Draft".to_string()],
         ..status_enum()
     };
-    let content = generate_enum_file(&changes, EnumStorage::of(&DatabaseEngine::PostgreSQL));
+    let content = file_of(&changes, EnumStorage::of(&DatabaseEngine::PostgreSQL));
     let down = content.split("async fn down").nth(1).unwrap_or("");
     assert!(
         down.contains(r#"runtime::drop_enum_type(manager, "status").await?;"#),
@@ -419,13 +484,13 @@ fn test_enum_file_postgres_down_supprime_le_type() {
 #[test]
 fn test_enum_file_escapes_added_enum_values_as_rust_literals() {
     let value = "draft\"); compile_error!(\"injected\"); //";
-    let changes = EnumChanges {
+    let changes = EnumCase {
         added_values: vec![value.to_string()],
         renamed_values: vec![(value.to_string(), "safe".to_string())],
         ..status_enum()
     };
 
-    let content = generate_enum_file(&changes, EnumStorage::of(&DatabaseEngine::PostgreSQL));
+    let content = file_of(&changes, EnumStorage::of(&DatabaseEngine::PostgreSQL));
     let added = format!(r#"add_enum_value(manager, "status", {value:?}).await?;"#);
     let renamed = format!(r#"rename_enum_value(manager, "status", {value:?}, "safe","#);
     assert!(
@@ -631,12 +696,12 @@ fn test_alter_file_nullable_to_not_null_modify_column() {
 
 #[test]
 fn test_enum_file_value_adds() {
-    let changes = EnumChanges {
+    let changes = EnumCase {
         name: "article_status".to_string(),
         added_values: vec!["Archived".to_string()],
         ..status_enum()
     };
-    let content = generate_enum_file(&changes, EnumStorage::of(&DatabaseEngine::PostgreSQL));
+    let content = file_of(&changes, EnumStorage::of(&DatabaseEngine::PostgreSQL));
     assert!(
         content
             .contains(r#"runtime::add_enum_value(manager, "article_status", "Archived").await?;"#),
@@ -644,20 +709,20 @@ fn test_enum_file_value_adds() {
     );
     // Sous MySQL et SQLite la colonne est du texte : rien à lancer.
     for engine in [DatabaseEngine::MySQL, DatabaseEngine::SQLite] {
-        let content = generate_enum_file(&changes, EnumStorage::of(&engine));
+        let content = file_of(&changes, EnumStorage::of(&engine));
         assert!(!content.contains("add_enum_value"), "{content}");
     }
 }
 
 #[test]
 fn test_enum_file_value_drops_warning() {
-    let changes = EnumChanges {
+    let changes = EnumCase {
         name: "article_status".to_string(),
         dropped_values: vec!["OldVal".to_string()],
         ..status_enum()
     };
     for engine in &ENGINES {
-        let content = generate_enum_file(&changes, EnumStorage::of(engine));
+        let content = file_of(&changes, EnumStorage::of(engine));
         let up = content.split("async fn down").next().unwrap_or("");
         assert!(
             up.contains("WARNING"),

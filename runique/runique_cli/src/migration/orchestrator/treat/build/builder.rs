@@ -16,6 +16,10 @@ use super::{
     instruction::{Create, Delete, Direction, File, Instruction, Modify, Rename, body},
     wrap_in_file,
 };
+use crate::migration::data::{
+    enum_type::{create::CreateEnumType, delete::DeleteEnumType, rename::RenameEnumType},
+    enum_value::{create::CreateEnumValue, delete::DeleteEnumValue, rename::RenameEnumValue},
+};
 use crate::migration::types::{
     ColumnType, EnumPlace, EnumStorage, ParsedColumn, ParsedFk, ParsedIndex, ParsedSchema,
 };
@@ -113,17 +117,17 @@ impl BuilderPlan {
     }
 
     pub(super) fn create_enum_type(&mut self, name: &str, values: &[String]) -> &mut Self {
-        self.case(Instruction::Create(Create::EnumType {
+        self.case(Instruction::Create(Create::EnumType(CreateEnumType {
             name: name.to_string(),
             values: values.to_vec(),
-        }))
+        })))
     }
 
     pub(super) fn create_enum_value(&mut self, enum_name: &str, value: &str) -> &mut Self {
-        self.case(Instruction::Create(Create::EnumValue {
+        self.case(Instruction::Create(Create::EnumValue(CreateEnumValue {
             enum_name: enum_name.to_string(),
             value: value.to_string(),
-        }))
+        })))
     }
 
     // ── Delete ──────────────────────────────────────────────────────────────
@@ -178,17 +182,17 @@ impl BuilderPlan {
     }
 
     pub(super) fn delete_enum_type(&mut self, name: &str, values: &[String]) -> &mut Self {
-        self.case(Instruction::Delete(Delete::EnumType {
+        self.case(Instruction::Delete(Delete::EnumType(DeleteEnumType {
             name: name.to_string(),
             values: values.to_vec(),
-        }))
+        })))
     }
 
     pub(super) fn delete_enum_value(&mut self, enum_name: &str, value: &str) -> &mut Self {
-        self.case(Instruction::Delete(Delete::EnumValue {
+        self.case(Instruction::Delete(Delete::EnumValue(DeleteEnumValue {
             enum_name: enum_name.to_string(),
             value: value.to_string(),
-        }))
+        })))
     }
 
     // ── Modify ──────────────────────────────────────────────────────────────
@@ -283,10 +287,10 @@ impl BuilderPlan {
     }
 
     pub(super) fn rename_enum_type(&mut self, from: &str, to: &str) -> &mut Self {
-        self.case(Instruction::Rename(Rename::EnumType {
+        self.case(Instruction::Rename(Rename::EnumType(RenameEnumType {
             from: from.to_string(),
             to: to.to_string(),
-        }))
+        })))
     }
 
     /// Once for the enum: `places` are every column that uses it.
@@ -297,12 +301,12 @@ impl BuilderPlan {
         to: &str,
         places: &[EnumPlace],
     ) -> &mut Self {
-        self.case(Instruction::Rename(Rename::EnumValue {
+        self.case(Instruction::Rename(Rename::EnumValue(RenameEnumValue {
             enum_name: enum_name.to_string(),
             from: from.to_string(),
             to: to.to_string(),
             places: places.to_vec(),
-        }))
+        })))
     }
 
     // ── What surrounds the cases ────────────────────────────────────────────
@@ -463,17 +467,17 @@ mod tests {
         );
         same!(
             create_enum_type("genre", &values),
-            Instruction::Create(Create::EnumType {
+            Instruction::Create(Create::EnumType(CreateEnumType {
                 name: "genre".into(),
                 values: values.clone()
-            })
+            }))
         );
         same!(
             create_enum_value("genre", "Essai"),
-            Instruction::Create(Create::EnumValue {
+            Instruction::Create(Create::EnumValue(CreateEnumValue {
                 enum_name: "genre".into(),
                 value: "Essai".into()
-            })
+            }))
         );
         same!(
             delete_table("books", true),
@@ -522,17 +526,17 @@ mod tests {
         );
         same!(
             delete_enum_type("genre", &values),
-            Instruction::Delete(Delete::EnumType {
+            Instruction::Delete(Delete::EnumType(DeleteEnumType {
                 name: "genre".into(),
                 values: values.clone()
-            })
+            }))
         );
         same!(
             delete_enum_value("genre", "Essai"),
-            Instruction::Delete(Delete::EnumValue {
+            Instruction::Delete(Delete::EnumValue(DeleteEnumValue {
                 enum_name: "genre".into(),
                 value: "Essai".into()
-            })
+            }))
         );
         same!(
             modify_column("books", &title, &summary),
@@ -599,19 +603,19 @@ mod tests {
         );
         same!(
             rename_enum_type("genre", "category"),
-            Instruction::Rename(Rename::EnumType {
+            Instruction::Rename(Rename::EnumType(RenameEnumType {
                 from: "genre".into(),
                 to: "category".into()
-            })
+            }))
         );
         same!(
             rename_enum_value("genre", "Roman", "Novel", &places),
-            Instruction::Rename(Rename::EnumValue {
+            Instruction::Rename(Rename::EnumValue(RenameEnumValue {
                 enum_name: "genre".into(),
                 from: "Roman".into(),
                 to: "Novel".into(),
                 places: places.clone()
-            })
+            }))
         );
     }
 

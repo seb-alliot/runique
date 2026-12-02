@@ -1,16 +1,17 @@
+use super::RenameTable;
 use anyhow::Result;
 use runique_i18n::tf;
 
 /// Refuses two tables that both come from one: `renames` are the renames
-/// that hold, as (former table, table), in the order they were declared.
-pub(super) fn check(renames: &[(String, String)]) -> Result<()> {
-    for (at, (old, new)) in renames.iter().enumerate() {
-        if let Some((_, other)) = renames[..at].iter().find(|(o, _)| o == old) {
+/// that hold, in the order they were declared.
+pub(crate) fn check(renames: &[RenameTable]) -> Result<()> {
+    for (at, rename) in renames.iter().enumerate() {
+        if let Some(other) = renames[..at].iter().find(|taken| taken.from == rename.from) {
             anyhow::bail!(
                 "{}",
                 tf(
                     runique_i18n::keys::cli::makemigrations::error::RENAMED_TWICE,
-                    &[old, other, new]
+                    &[&rename.from, &other.to, &rename.to]
                 )
             );
         }
@@ -22,8 +23,11 @@ pub(super) fn check(renames: &[(String, String)]) -> Result<()> {
 mod tests {
     use super::*;
 
-    fn rename(old: &str, new: &str) -> (String, String) {
-        (old.to_string(), new.to_string())
+    fn rename(old: &str, new: &str) -> RenameTable {
+        RenameTable {
+            from: old.to_string(),
+            to: new.to_string(),
+        }
     }
 
     #[test]

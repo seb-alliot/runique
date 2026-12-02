@@ -1,4 +1,5 @@
 use super::*;
+use crate::migration::utils::enum_name_of;
 
 /// The enums the database has, as the snapshots tell: those a snapshot of a
 /// table still uses, and no other. `tables` are the snapshots of the tables
@@ -35,11 +36,7 @@ pub fn with_enum_values(schema: &mut ParsedSchema, enums: &[ParsedEnum]) {
         if column.enum_string_values.is_empty() {
             continue;
         }
-        let name = column
-            .enum_name
-            .as_deref()
-            .unwrap_or(&column.name)
-            .to_lowercase();
+        let name = enum_name_of(column);
         if let Some(known) = enums.iter().find(|known| known.name == name) {
             column.enum_string_values = known.values.clone();
         }

@@ -1,3 +1,4 @@
+use super::DeleteTable;
 use crate::migration::types::ParsedSchema;
 
 /// Every table of the framework starts with this.
@@ -11,15 +12,16 @@ pub fn find(
     snapshots: Vec<ParsedSchema>,
     schemas: &[ParsedSchema],
     kept: &[String],
-) -> Vec<ParsedSchema> {
-    let mut dropped: Vec<ParsedSchema> = snapshots
+) -> Vec<DeleteTable> {
+    let mut dropped: Vec<DeleteTable> = snapshots
         .into_iter()
         .filter(|snapshot| {
             !snapshot.table_name.starts_with(FRAMEWORK_TABLE_PREFIX)
                 && !kept.contains(&snapshot.table_name)
                 && !schemas.iter().any(|s| s.table_name == snapshot.table_name)
         })
+        .map(|table| DeleteTable { table })
         .collect();
-    dropped.sort_by(|a, b| a.table_name.cmp(&b.table_name));
+    dropped.sort_by(|a, b| a.table.table_name.cmp(&b.table.table_name));
     dropped
 }

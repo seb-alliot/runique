@@ -1,2 +1,25 @@
-//! Not written yet.
-mod name_too_long;
+//! Rename 3: what the variant refuses.
+pub(crate) mod name_too_long;
+
+use super::{Rename, treat::RenamePlaced};
+use crate::migration::{
+    data::{Order, table},
+    utils::refuse_long_names,
+};
+use anyhow::Result;
+
+/// The placed couples, once what the variant refuses is passed.
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct RenameChecked(pub Vec<(Order, Rename)>);
+
+impl RenamePlaced {
+    /// Refuses two tables that both come from one, then a key or an index
+    /// whose new name is too long for the database.
+    pub fn validate(self) -> Result<RenameChecked> {
+        table::rename::check(&super::tables(self.0.iter().map(|(_, couple)| couple)))?;
+        refuse_long_names(&name_too_long::long_names(
+            self.0.iter().map(|(_, couple)| couple),
+        ))?;
+        Ok(RenameChecked(self.0))
+    }
+}

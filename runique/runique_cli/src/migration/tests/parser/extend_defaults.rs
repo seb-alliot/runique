@@ -75,8 +75,8 @@ fn extend_enum_is_created_by_its_own_migration_on_postgres() {
     let found = enums_of_schemas(std::slice::from_ref(schema));
     assert_eq!(found.len(), 1, "{found:?}");
     assert_eq!(found[0].name, "role");
-    let created = generate_enum_file(
-        &diff_enum(None, &found[0]),
+    let created = generate_enum_create_file(
+        &CreateFound::collect_enums(&[], &found, &RenameFound::default()).enum_types()[0],
         EnumStorage::of(&crate::db::DatabaseEngine::PostgreSQL),
     );
     assert!(

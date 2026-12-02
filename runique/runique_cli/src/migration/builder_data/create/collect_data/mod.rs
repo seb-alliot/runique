@@ -1,1 +1,195 @@
-//! Not written yet.
+//! Create 1: what the finds found.
+use super::Create;
+use crate::migration::builder_data::read::apply::compared::{
+    compared_enums, compared_extensions, compared_tables,
+};
+use crate::migration::{
+    builder_data::{read::ReadState, rename::RenameFound},
+    data::{
+        column::{self, create::CreateColumn},
+        enum_type::{self, create::CreateEnumType, rename::RenameEnumType},
+        enum_value::{self, create::CreateEnumValue},
+        index::{self, create::CreateIndex},
+        key::{self, create::CreateKey},
+        table::{self, create::CreateTable},
+    },
+    types::{ParsedEnum, ParsedSchema},
+    utils::snapshot_of,
+};
+
+/// What the finds found to create.
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct CreateFound(pub Vec<Create>);
+
+impl CreateFound {
+    /// Everything created in the run, from what the read handed over: the
+    /// tables Runique has not migrated yet, then in each table that has a
+    /// snapshot its columns, its keys and its indexes; the columns of the
+    /// extended framework tables; the enums and their values. `renamed` is
+    /// what the variant `rename` found: what it names is not created.
+    pub(crate) fn collect(state: &ReadState, renamed: &RenameFound) -> Self {
+        let mut found = Self::collect_tables(&state.models, &state.snapshots, renamed).0;
+        for (previous, current) in compared_tables(state, &renamed.tables()) {
+            let renamed = renamed.in_table(&current.table_name);
+            found.extend(Self::collect_columns(&previous, current, &renamed).0);
+            found.extend(Self::collect_keys(&previous, current, &renamed).0);
+            found.extend(Self::collect_indexes(&previous, current, &renamed).0);
+        }
+        for (previous, block) in compared_extensions(state) {
+            match previous {
+                Some(previous) => {
+                    let renamed = renamed.in_table(&block.table_name);
+                    found.extend(Self::collect_columns(previous, &block, &renamed).0);
+                    found.extend(Self::collect_keys(previous, &block, &renamed).0);
+                    found.extend(Self::collect_indexes(previous, &block, &renamed).0);
+                }
+                // First time: every column is new. Never a new table: the
+                // framework's already exists.
+                None => found.extend(block.columns.iter().map(|column| {
+                    Create::Column(CreateColumn {
+                        table: block.table_name.clone(),
+                        column: column.clone(),
+                    })
+                })),
+            }
+        }
+        let (before, declared) = compared_enums(state);
+        found.extend(Self::collect_enums(&before, &declared, renamed).0);
+        Self(found)
+    }
+
+    /// What is created in the enums, `previous` being those the database
+    /// has and `current` those the models declare: the types the database
+    /// doesn't have, then the values added to those it has. `renamed` is
+    /// what the variant `rename` found: what it names is not created.
+    pub fn collect_enums(
+        previous: &[ParsedEnum],
+        current: &[ParsedEnum],
+        renamed: &RenameFound,
+    ) -> Self {
+        let types = renamed.enum_types();
+        let mut found: Vec<Create> = enum_type::create::find(previous, current, &types)
+            .into_iter()
+            .map(Create::EnumType)
+            .collect();
+        let sides: Vec<_> = types.iter().map(RenameEnumType::sides).collect();
+        for declared in current {
+            if let Some(snapshot) =
+                snapshot_of(&declared.name, previous, &sides, |known| &known.name)
+            {
+                found.extend(
+                    enum_value::create::find(
+                        snapshot,
+                        declared,
+                        &renamed.enum_values(&declared.name),
+                    )
+                    .into_iter()
+                    .map(Create::EnumValue),
+                );
+            }
+        }
+        Self(found)
+    }
+
+    /// The tables created: those of the models (`schemas`) Runique has not
+    /// migrated yet, by the `snapshots`. `renamed` is what the variant
+    /// `rename` found: a table that only takes another name is not created.
+    pub fn collect_tables(
+        schemas: &[ParsedSchema],
+        snapshots: &[ParsedSchema],
+        renamed: &RenameFound,
+    ) -> Self {
+        Self(
+            table::create::find(schemas, snapshots, &renamed.tables())
+                .into_iter()
+                .map(Create::Table)
+                .collect(),
+        )
+    }
+
+    /// The tables created.
+    pub fn tables(&self) -> Vec<CreateTable> {
+        super::tables(self.0.iter())
+    }
+
+    /// What is created in the columns of a table, `previous` being its
+    /// snapshot and `current` its model: the columns the snapshot doesn't
+    /// have. `renamed` is what the variant `rename` found in the table.
+    pub fn collect_columns(
+        previous: &ParsedSchema,
+        current: &ParsedSchema,
+        renamed: &RenameFound,
+    ) -> Self {
+        let (prev_cols, curr_cols) = (column::by_name(previous), column::by_name(current));
+        Self(
+            column::create::find(
+                &current.table_name,
+                &prev_cols,
+                &curr_cols,
+                &renamed.columns(),
+            )
+            .into_iter()
+            .map(Create::Column)
+            .collect(),
+        )
+    }
+
+    /// The keys created in a table, `previous` being its snapshot and
+    /// `current` its model: those the model has and the snapshot has not.
+    /// `renamed` is what the variant `rename` found in the table: a key
+    /// that only changes its name is not created.
+    pub fn collect_keys(
+        previous: &ParsedSchema,
+        current: &ParsedSchema,
+        renamed: &RenameFound,
+    ) -> Self {
+        Self(
+            key::create::find(previous, current, &renamed.keys())
+                .into_iter()
+                .map(Create::Key)
+                .collect(),
+        )
+    }
+
+    /// The indexes created in a table, `previous` being its snapshot and
+    /// `current` its model: those the model has and the snapshot has not.
+    /// `renamed` is what the variant `rename` found in the table: an index
+    /// that only changes its name is not created.
+    pub fn collect_indexes(
+        previous: &ParsedSchema,
+        current: &ParsedSchema,
+        renamed: &RenameFound,
+    ) -> Self {
+        Self(
+            index::create::find(previous, current, &renamed.indexes())
+                .into_iter()
+                .map(Create::Index)
+                .collect(),
+        )
+    }
+
+    /// The keys created.
+    pub fn keys(&self) -> Vec<CreateKey> {
+        super::keys(self.0.iter())
+    }
+
+    /// The indexes created.
+    pub fn indexes(&self) -> Vec<CreateIndex> {
+        super::indexes(self.0.iter())
+    }
+
+    /// The columns created.
+    pub fn columns(&self) -> Vec<CreateColumn> {
+        super::columns(self.0.iter())
+    }
+
+    /// The enum types created.
+    pub fn enum_types(&self) -> Vec<CreateEnumType> {
+        super::enum_types(self.0.iter())
+    }
+
+    /// The values added to the enum `enum_name`.
+    pub fn enum_values(&self, enum_name: &str) -> Vec<CreateEnumValue> {
+        super::enum_values(self.0.iter(), enum_name)
+    }
+}
