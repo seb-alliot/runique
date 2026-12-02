@@ -665,6 +665,146 @@ mod admin_constraint_tests {
     }
 }
 
+// Written from a cargo-mutants survivor (2026-12-02).
+#[cfg(all(test, feature = "sqlite"))]
+mod load_user_rights_tests {
+    use super::Request;
+    use crate::{
+        auth::{
+            current_user::CurrentUser,
+            gate::test_support::fixtures::pk,
+            permissions::{group, group_rights, rank::Rang, user_groups},
+            user,
+        },
+        config::RuniqueConfig,
+        engine::RuniqueEngine,
+        security::csrf::CsrfToken,
+    };
+    use axum::http::Method;
+    use sea_orm::{ActiveModelTrait, ConnectionTrait, Schema, Set};
+    use std::sync::Arc;
+    use tower_sessions::{MemoryStore, Session};
+
+    fn admin(n: u8) -> CurrentUser {
+        CurrentUser {
+            id: pk(n),
+            username: format!("account{n}"),
+            rang: Rang::Admin,
+            groupes: Vec::new(),
+            droits: Vec::new(),
+        }
+    }
+
+    /// A request on a database where the admin `pk(1)` holds one right of its
+    /// own, reading `plats`, and no one else holds any.
+    async fn request() -> Request {
+        let conn = sea_orm::Database::connect("sqlite::memory:").await.unwrap();
+        let schema = Schema::new(sea_orm::DatabaseBackend::Sqlite);
+        conn.execute(&schema.create_table_from_entity(user::Entity))
+            .await
+            .unwrap();
+        conn.execute(&schema.create_table_from_entity(group::Entity))
+            .await
+            .unwrap();
+        conn.execute(&schema.create_table_from_entity(user_groups::Entity))
+            .await
+            .unwrap();
+        conn.execute(&schema.create_table_from_entity(group_rights::Entity))
+            .await
+            .unwrap();
+        for n in [1, 2] {
+            user::ActiveModel {
+                id: Set(pk(n)),
+                username: Set(format!("account{n}")),
+                email: Set(format!("account{n}@example.com")),
+                password: Set("x".into()),
+                is_active: Set(true),
+                is_dirigeant: Set(false),
+                is_admin: Set(true),
+                is_superuser: Set(false),
+                ..Default::default()
+            }
+            .insert(&conn)
+            .await
+            .unwrap();
+        }
+        group_rights::ActiveModel {
+            user_id: Set(Some(pk(1))),
+            resource_key: Set("plats".into()),
+            colonne: Set(String::new()),
+            can_create: Set(false),
+            can_read: Set(true),
+            can_read_own: Set(false),
+            can_update: Set(false),
+            can_update_own: Set(false),
+            can_delete: Set(false),
+            can_delete_own: Set(false),
+            ..Default::default()
+        }
+        .insert(&conn)
+        .await
+        .unwrap();
+        let engine = Arc::new(RuniqueEngine::new(
+            RuniqueConfig::default(),
+            tera::Tera::default(),
+            conn,
+        ));
+        Request::new(
+            engine,
+            Session::new(None, Arc::new(MemoryStore::default()), None),
+            CsrfToken("ab".repeat(32)),
+            Method::GET,
+        )
+    }
+
+    #[tokio::test]
+    async fn the_rights_reach_the_user_and_the_template() {
+        let mut req = request().await;
+        req.user = Some(admin(1));
+        req.load_user_rights().await;
+
+        let user = req.user.as_ref().expect("still signed in");
+        assert_eq!(user.droits.len(), 1);
+        assert_eq!(user.droits[0].resource_key, "plats");
+        assert!(user.droits[0].can_read);
+        assert!(!user.droits[0].can_update);
+
+        let shown = req.context.get("current_user").expect("in the template");
+        assert_eq!(
+            shown
+                .get_from_path("droits.0.resource_key")
+                .and_then(|v| v.as_str()),
+            Some("plats")
+        );
+        assert_eq!(
+            shown
+                .get_from_path("droits.0.can_read")
+                .and_then(|v| v.as_bool()),
+            Some(true)
+        );
+    }
+
+    #[tokio::test]
+    async fn an_account_only_gets_its_own_rights() {
+        let mut req = request().await;
+        req.user = Some(admin(2));
+        req.load_user_rights().await;
+
+        let user = req.user.as_ref().expect("still signed in");
+        assert!(user.droits.is_empty());
+        assert!(user.groupes.is_empty());
+    }
+
+    #[tokio::test]
+    async fn without_a_user_nothing_is_loaded() {
+        let mut req = request().await;
+        req.load_user_rights().await;
+
+        assert!(req.user.is_none());
+        assert!(req.context.get("current_user").is_none());
+    }
+}
+
 #[cfg(test)]
 mod csrf_script_tests {
     use super::with_csrf_script;

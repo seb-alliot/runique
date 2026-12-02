@@ -21,6 +21,7 @@ use runique::{
     },
     config::app::RuniqueConfig,
     middleware::{MiddlewareConfig, PermissionsPolicyConfig},
+    translation::{Lang, with_lang},
 };
 use serial_test::serial;
 use tower_sessions::cookie::time::Duration;
@@ -30,6 +31,12 @@ use tower_sessions::cookie::time::Duration;
 // les autres suites `#[serial]` qui construisent une app). Un build concurrent
 // non serialisé peut voler les routes nommées d'un autre build en cours. Voir
 // `register_url.rs` et le commentaire identique dans `test_admin_password_security.rs`.
+
+/// The text of `err` in English. Other tests set the language of the whole
+/// process for a moment (`set_lang`), and a text read then is in theirs.
+async fn in_english(err: &BuildError) -> String {
+    with_lang(Lang::En, async { err.to_string() }).await
+}
 
 // ─── Mock AdminAuth pour les tests ────────────────────────────────────────────
 
@@ -124,10 +131,10 @@ fn test_build_error_validation() {
     assert!(err.context.is_none());
 }
 
-#[test]
-fn test_build_error_validation_display() {
+#[tokio::test]
+async fn test_build_error_validation_display() {
     let err = BuildError::validation("Config invalide");
-    let s = format!("{}", err);
+    let s = in_english(&err).await;
     assert!(s.contains("Build validation failed"));
     assert!(s.contains("Config invalide"));
 }
@@ -138,10 +145,10 @@ fn test_build_error_template() {
     assert!(matches!(err.failure, BuildFailure::TemplateLoadFailed(_)));
 }
 
-#[test]
-fn test_build_error_template_display() {
+#[tokio::test]
+async fn test_build_error_template_display() {
     let err = BuildError::template("Erreur tera");
-    let s = format!("{}", err);
+    let s = in_english(&err).await;
     assert!(s.contains("Template loading failed"));
     assert!(s.contains("Erreur tera"));
 }
@@ -152,10 +159,10 @@ fn test_build_error_database_missing() {
     assert!(matches!(err.failure, BuildFailure::DatabaseMissing));
 }
 
-#[test]
-fn test_build_error_database_missing_display() {
+#[tokio::test]
+async fn test_build_error_database_missing_display() {
     let err = BuildError::database_missing();
-    let s = format!("{}", err);
+    let s = in_english(&err).await;
     assert!(s.contains("Database") || s.contains("database"));
 }
 
@@ -186,11 +193,30 @@ fn test_build_error_with_context() {
     assert_eq!(err.context, Some("Contexte additionnel".to_string()));
 }
 
-#[test]
-fn test_build_error_with_context_display() {
+#[tokio::test]
+async fn test_build_error_with_context_display() {
     let err = BuildError::validation("Test").with_context("Mon contexte");
-    let s = format!("{}", err);
+    let s = in_english(&err).await;
     assert!(s.contains("Context: Mon contexte"));
+}
+
+// Written from cargo-mutants survivors (2026-12-02): one error per line, with
+// its suggestion under it, and no line after the last.
+#[tokio::test]
+async fn a_report_lists_each_error_on_its_own_line() {
+    let mut report = CheckReport::new();
+    report.add(
+        CheckError::new("Database", "Connexion manquante")
+            .with_suggestion("Ajoutez .with_database()"),
+    );
+    report.add(CheckError::new("Templates", "Dossier introuvable"));
+    assert_eq!(
+        in_english(&BuildError::check(report)).await,
+        "Build failed with 2 check error(s)\n\n  \
+         1. Database - Connexion manquante\n     \
+         → Ajoutez .with_database()\n  \
+         2. Templates - Dossier introuvable"
+    );
 }
 
 #[test]

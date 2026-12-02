@@ -283,6 +283,30 @@ fn test_app_package_follows_workspace_version() {
     assert_eq!(version.as_deref(), Some("7.0.0"));
 }
 
+// Written from a cargo-mutants survivor (2026-12-02): only `workspace = true`
+// sends to the workspace's version.
+#[test]
+fn test_app_package_ignores_a_version_that_does_not_follow_the_workspace() {
+    use crate::helpers::temp::TempDir;
+    use runique::errors::app_package;
+
+    let root = TempDir::new("rq_app_ws_off");
+    std::fs::write(
+        root.join("Cargo.toml"),
+        "[workspace]\nmembers = [\"app\"]\n[workspace.package]\nversion = \"7.0.0\"\n",
+    )
+    .unwrap();
+    std::fs::create_dir(root.join("app")).unwrap();
+    std::fs::write(
+        root.join("app/Cargo.toml"),
+        "[package]\nname = \"app\"\nversion.workspace = false\n",
+    )
+    .unwrap();
+    let (name, version) = app_package(root.join("app").to_str().unwrap());
+    assert_eq!(name.as_deref(), Some("app"));
+    assert_eq!(version, None);
+}
+
 #[test]
 fn test_app_package_without_manifest_gives_nothing() {
     use crate::helpers::temp::TempDir;

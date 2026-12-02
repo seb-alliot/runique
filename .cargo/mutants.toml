@@ -26,3 +26,25 @@ timeout_multiplier = 3.0
 # migration/) only tests the generators, already covered by runique's own
 # tests, and the rest is application code.
 exclude_globs = ["demo-app/**"]
+
+# Mutants no test can tell from the code (2026-12-02 pass). Each line says why.
+exclude_re = [
+    # `Objects<E>` only holds a `PhantomData`: a default one is the same value.
+    'replace <impl Clone for Objects<E>>::clone -> Self with Default::default\(\)',
+    # An empty registry either way.
+    'replace new_registry -> ARlockmap with Default::default\(\)',
+    # `Path::join` with an absolute path gives that path back.
+    'replace match guard path\.is_relative\(\) with true in resolve',
+    # The first `||`: an empty key or the default one (18 characters) is
+    # already refused by the 32-character rule that follows.
+    'server\.rs:\d+:18: replace \|\| with && in secret_key_is_weak',
+    # Two instants equal to the nanosecond.
+    'replace < with <= in <impl TestTransaction for ADb>::rollback_test',
+    # The trait's default: `ADb`, the only implementation, has its own.
+    'replace TestTransaction::still_open -> Result<bool, Self::Error> with Ok\(false\)',
+    # Read once per process into a `LazyLock`: the tests of one binary can't
+    # see two values. What they compute is tested (`debug_from`, `dev_from`).
+    'replace read_after_dotenv -> Option<String>',
+    'replace is_debug -> bool',
+    'replace is_dev -> bool',
+]

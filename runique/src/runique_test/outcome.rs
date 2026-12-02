@@ -260,4 +260,65 @@ mod tests {
             .contains('7')
         );
     }
+
+    /// What a result prints, without the colors: they depend on who reads.
+    fn printed(result: &super::FormatResult<String>) -> String {
+        result
+            .to_string()
+            .replace("\x1b[1;36m", "")
+            .replace("\x1b[0m", "")
+    }
+
+    fn query(sql: &str, micros: u64, failed: bool, expected: bool) -> super::QueryTrace {
+        super::QueryTrace {
+            sql: sql.into(),
+            elapsed: std::time::Duration::from_micros(micros),
+            failed,
+            expected,
+        }
+    }
+
+    // Written from a cargo-mutants survivor (2026-12-02): nothing read what a
+    // result prints.
+    #[test]
+    fn a_result_prints_its_trace_then_what_went_wrong() {
+        use super::{FormatResult, Issue, Reason, msg, msgf};
+        use runique_i18n::keys::framework::runique_test::{error, label};
+
+        let result = FormatResult::<String> {
+            name_test: "blog::add".into(),
+            reason: Reason::Panic("boom".into()),
+            trace: vec![
+                query(r#"SELECT "blog"."id" FROM "blog""#, 2_000, false, false),
+                query(r#"UPDATE "blog" SET "title" = $1"#, 12_000, true, false),
+                query(r#"DELETE FROM "blog""#, 500, true, true),
+            ],
+            issues: vec![Issue::TransactionEnded],
+        };
+        let failed = msg(error::QUERY_FAILED);
+        let lines = [
+            String::new(),
+            r#"     1.    2.0 ms  SELECT … FROM "blog""#.to_string(),
+            format!(r#"     2.   12.0 ms  UPDATE "blog" SET "title" = $1  ✗ {failed}"#),
+            format!(
+                r#"     3.    0.5 ms  DELETE FROM "blog"  ✗ {failed} ({})"#,
+                msg(label::EXPECTED)
+            ),
+            format!("    ✗ {}", msgf(error::PANICKED, &["boom"])),
+            format!("    ✗ {}", Issue::TransactionEnded),
+            String::new(),
+        ];
+        assert_eq!(printed(&result), lines.join("\n"));
+    }
+
+    #[test]
+    fn a_test_that_passed_without_a_query_prints_an_empty_line() {
+        let result = super::FormatResult::<String> {
+            name_test: "blog::nothing".into(),
+            reason: super::Reason::Win,
+            trace: Vec::new(),
+            issues: Vec::new(),
+        };
+        assert_eq!(printed(&result), "\n");
+    }
 }

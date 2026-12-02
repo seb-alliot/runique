@@ -39,6 +39,10 @@ copy=$root/.claude/mutants/sources
 results=$root/.claude/mutants/resultats
 # Mutants jugés en même temps, et le plafond qui va avec (14 Go chacun, plus
 # une marge) : 1 et 16G ici ; 4 et 60G sur une machine de 64 Go.
+# Essai du 02/12/2026 à 2 et 19G (MemoryMax=21G) : deux fois plus vite (56 mutants
+# de `config` en 1 h 10), aucun arrêt pour la mémoire, mais le groupe a atteint
+# MemoryHigh et la suite sans mutant du module suivant a échoué sur un délai de
+# 5 s (db::config, ouverture d'un fichier SQLite) : la passe s'est arrêtée, code 4.
 jobs=1
 limits="-p MemoryHigh=16G -p MemoryMax=18G -p CPUWeight=20"
 
