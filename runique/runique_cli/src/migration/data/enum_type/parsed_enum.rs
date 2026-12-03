@@ -1,4 +1,4 @@
-use crate::migration::data::enum_column::EnumPlace;
+use crate::migration::{builder_data::read::treat::NameChange, data::enum_column::EnumPlace};
 
 /// An enum the database knows by its values, declared once in a model or an
 /// `extend!{}` block and used by one or several columns. An enum stored as
@@ -12,4 +12,7 @@ pub struct ParsedEnum {
     pub values: Vec<String>,
     /// Where it is used. Read from the models: a snapshot doesn't hold them.
     pub places: Vec<EnumPlace>,
+    /// The `changed_from` of its values, from the former stored value to the
+    /// value. Read from the models: a snapshot doesn't hold them.
+    pub changes: Vec<NameChange>,
 }

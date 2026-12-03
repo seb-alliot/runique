@@ -1,5 +1,7 @@
 use crate::migration::{builder_data::read::treat::ModelChecks, types::ParsedSchema};
+use crate::utils::Refusal;
 use anyhow::Result;
+#[cfg(test)]
 use runique_i18n::tf;
 use std::collections::{HashMap, HashSet};
 
@@ -27,30 +29,34 @@ pub(crate) fn validate_models(
         })
         .collect();
     if !declared_twice.is_empty() {
-        anyhow::bail!(
-            "{}",
-            tf(
-                runique_i18n::keys::cli::makemigrations::error::ENUM_DECLARED_TWICE,
-                &[declared_twice.join("\n")]
-            )
-        );
+        let refusal = checks
+            .enums
+            .iter()
+            .filter(|(_, models)| models.len() > 1)
+            .fold(
+                Refusal::new(
+                    runique_i18n::keys::cli::makemigrations::error::ENUM_DECLARED_TWICE,
+                    [declared_twice.join("\n")],
+                ),
+                |refusal, (name, _)| refusal.about_enum(name),
+            );
+        return Err(refusal.into());
     }
 
     if let Some(unknown) = checks.unknown_targets.first() {
-        anyhow::bail!(
-            "{}",
-            tf(
-                runique_i18n::keys::cli::makemigrations::error::BELONGS_TO_UNKNOWN,
-                &[
-                    unknown.table.as_str(),
-                    unknown.target.as_str(),
-                    unknown.column.as_str(),
-                    unknown.target.as_str(),
-                    entities_path,
-                    unknown.target.as_str(),
-                ]
-            )
-        );
+        return Err(Refusal::new(
+            runique_i18n::keys::cli::makemigrations::error::BELONGS_TO_UNKNOWN,
+            [
+                unknown.table.as_str(),
+                unknown.target.as_str(),
+                unknown.column.as_str(),
+                unknown.target.as_str(),
+                entities_path,
+                unknown.target.as_str(),
+            ],
+        )
+        .about_table(&unknown.table)
+        .into());
     }
 
     let mut seen = HashSet::new();
@@ -60,22 +66,21 @@ pub(crate) fn validate_models(
     let mut spelled: HashMap<String, &str> = HashMap::new();
     for table in schemas.iter().map(|s| &s.table_name).chain(paused) {
         if !seen.insert(table.as_str()) {
-            anyhow::bail!(
-                "{}",
-                tf(
-                    runique_i18n::keys::cli::makemigrations::error::DUPLICATE_TABLE,
-                    &[table]
-                )
-            );
+            return Err(Refusal::new(
+                runique_i18n::keys::cli::makemigrations::error::DUPLICATE_TABLE,
+                [table],
+            )
+            .about_table(table)
+            .into());
         }
         if let Some(other) = spelled.insert(table.to_lowercase(), table.as_str()) {
-            anyhow::bail!(
-                "{}",
-                tf(
-                    runique_i18n::keys::cli::makemigrations::error::TABLES_DIFFER_BY_CASE,
-                    &[other, table.as_str()]
-                )
-            );
+            return Err(Refusal::new(
+                runique_i18n::keys::cli::makemigrations::error::TABLES_DIFFER_BY_CASE,
+                [other, table.as_str()],
+            )
+            .about_table(other)
+            .about_table(table)
+            .into());
         }
     }
     Ok(())
@@ -85,6 +90,7 @@ pub(crate) fn validate_models(
 mod tests {
     use super::*;
     use crate::migration::builder_data::read::treat::UnknownTarget;
+    use crate::utils::About;
     use runique_i18n::keys::cli::makemigrations::error as key;
 
     fn table(name: &str) -> ParsedSchema {
@@ -133,6 +139,7 @@ mod tests {
             error.to_string(),
             tf(key::ENUM_DECLARED_TWICE, &["  genre: books, works"])
         );
+        assert_eq!(Refusal::about_of(&error), [About::Enum("genre".into())]);
     }
 
     #[test]
@@ -154,6 +161,7 @@ mod tests {
                 ]
             )
         );
+        assert_eq!(Refusal::about_of(&error), [About::Table("books".into())]);
     }
 
     // A paused table counts: a managed model can't take its name.
@@ -166,6 +174,7 @@ mod tests {
         ] {
             let error = validate_models(&schemas, &paused, &checks, "src/entities").unwrap_err();
             assert_eq!(error.to_string(), tf(key::DUPLICATE_TABLE, &["books"]));
+            assert_eq!(Refusal::about_of(&error), [About::Table("books".into())]);
         }
     }
 
@@ -185,6 +194,10 @@ mod tests {
         ] {
             let error = validate_models(&schemas, &paused, &checks, "src/entities").unwrap_err();
             assert_eq!(error.to_string(), tf(key::TABLES_DIFFER_BY_CASE, &named));
+            assert_eq!(
+                Refusal::about_of(&error),
+                named.map(|name| About::Table(name.into()))
+            );
         }
         // An upper case alone is no refusal, and neither are two names that
         // differ by more than their case.

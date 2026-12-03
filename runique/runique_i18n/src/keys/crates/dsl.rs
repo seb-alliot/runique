@@ -11,8 +11,13 @@ pub mod error {
     pub const DECIMAL_NEEDS_DIGITS: &str = "crates.dsl.error.decimal_needs_digits";
     pub const DECIMAL_PLACES_EXCEED_DIGITS: &str = "crates.dsl.error.decimal_places_exceed_digits";
     pub const DECIMAL_PLACES_TOO_MANY: &str = "crates.dsl.error.decimal_places_too_many";
+    pub const DEFAULT_NOT_IN_ENUM: &str = "crates.dsl.error.default_not_in_enum";
     pub const DEFAULT_TYPE_MISMATCH: &str = "crates.dsl.error.default_type_mismatch";
     pub const ENUM_ALIAS_CLASH: &str = "crates.dsl.error.enum_alias_clash";
+    pub const ENUM_CHANGED_FROM_ALONE: &str = "crates.dsl.error.enum_changed_from_alone";
+    pub const ENUM_CHANGED_FROM_INT: &str = "crates.dsl.error.enum_changed_from_int";
+    pub const ENUM_CHANGED_FROM_KEPT: &str = "crates.dsl.error.enum_changed_from_kept";
+    pub const ENUM_CHANGED_FROM_TWICE: &str = "crates.dsl.error.enum_changed_from_twice";
     pub const ENUM_DUPLICATE: &str = "crates.dsl.error.enum_duplicate";
     pub const ENUM_INT_VALUE_MISSING: &str = "crates.dsl.error.enum_int_value_missing";
     pub const ENUM_NO_VARIANTS: &str = "crates.dsl.error.enum_no_variants";
@@ -31,7 +36,7 @@ pub mod error {
     pub const FK_REMOVED: &str = "crates.dsl.error.fk_removed";
     pub const FRAMEWORK_TABLE_NAME: &str = "crates.dsl.error.framework_table_name";
     pub const FRAMEWORK_TABLE_RENAME: &str = "crates.dsl.error.framework_table_rename";
-    pub const INVALID_RENAMED_FROM: &str = "crates.dsl.error.invalid_renamed_from";
+    pub const INVALID_CHANGED_FROM: &str = "crates.dsl.error.invalid_changed_from";
     pub const INVALID_TABLE_NAME: &str = "crates.dsl.error.invalid_table_name";
     pub const LIST_ATTRIBUTE_INVALID: &str = "crates.dsl.error.list_attribute_invalid";
     pub const LIST_FIELD_RESERVED_NAME: &str = "crates.dsl.error.list_field_reserved_name";
@@ -43,6 +48,7 @@ pub mod error {
     pub const NOT_NULL_WITHOUT_VALUE: &str = "crates.dsl.error.not_null_without_value";
     pub const OWNER_NOT_LINKED: &str = "crates.dsl.error.owner_not_linked";
     pub const RELATION_DUPLICATE: &str = "crates.dsl.error.relation_duplicate";
+    pub const RENAMED_FROM_REPLACED: &str = "crates.dsl.error.renamed_from_replaced";
     pub const REQUIRED_AND_NULLABLE: &str = "crates.dsl.error.required_and_nullable";
     pub const SIZE_TOO_LARGE: &str = "crates.dsl.error.size_too_large";
     pub const UNKNOWN_ATTRIBUTE: &str = "crates.dsl.error.unknown_attribute";

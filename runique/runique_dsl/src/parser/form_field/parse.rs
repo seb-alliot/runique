@@ -12,7 +12,7 @@ use super::{
     validate_attrs::validate_form_field_attrs,
 };
 use crate::message::say;
-use crate::parser::sql_identifier::validate_renamed_from;
+use crate::parser::sql_identifier::validate_changed_from;
 use runique_i18n::keys::crates::dsl::error;
 
 impl Parse for FormFieldDecl {
@@ -191,10 +191,16 @@ impl Parse for FormFieldDecl {
                     }
                     "skip" => FormFieldAttr::Skip,
                     "renamed_from" => {
+                        return Err(syn::Error::new(
+                            attr_ident.span(),
+                            say(error::RENAMED_FROM_REPLACED, &[]),
+                        ));
+                    }
+                    "changed_from" => {
                         attrs_content.parse::<Token![:]>()?;
                         let s: LitStr = attrs_content.parse()?;
-                        validate_renamed_from(&s)?;
-                        FormFieldAttr::RenamedFrom(s.value())
+                        validate_changed_from(&s)?;
+                        FormFieldAttr::ChangedFrom(s.value())
                     }
                     other => {
                         return Err(syn::Error::new(
@@ -236,7 +242,7 @@ impl Parse for FormFieldDecl {
 }
 
 /// A list field draws from an enum and has no column of its own: an empty
-/// list already says "none", so column attributes don't apply. `renamed_from`
+/// list already says "none", so column attributes don't apply. `changed_from`
 /// does: it names the field's table, for the migrations.
 fn validate_list(name: &Ident, kind_ident: &Ident, attrs: &[FormFieldAttr]) -> Result<()> {
     if !attrs.iter().any(|a| matches!(a, FormFieldAttr::EnumRef(_))) {
@@ -251,7 +257,7 @@ fn validate_list(name: &Ident, kind_ident: &Ident, attrs: &[FormFieldAttr]) -> R
             FormFieldAttr::Required
                 | FormFieldAttr::EnumRef(_)
                 | FormFieldAttr::Label(_)
-                | FormFieldAttr::RenamedFrom(_)
+                | FormFieldAttr::ChangedFrom(_)
         ) {
             return Err(syn::Error::new(
                 name.span(),

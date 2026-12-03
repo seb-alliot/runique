@@ -4,7 +4,8 @@
 //! of the migration crate, what a migration module is about by its name,
 //! the marks a generated migration carries, the `lib.rs` of a new
 //! migration crate, what a snapshot holds once the renames of a run are
-//! followed, and the snapshot of a thing under its name or its former one.
+//! followed, the snapshot of a thing under its name or its former one, and
+//! the folder of the errors (`error_file`).
 mod brought_in_line;
 mod cycle_keys;
 mod enum_name_of;
@@ -25,6 +26,7 @@ mod write_files;
 pub(crate) use brought_in_line::brought_in_line;
 pub(crate) use cycle_keys::cycle_keys;
 pub(crate) use enum_name_of::enum_name_of;
+pub(crate) use error_file::{MAKEMIGRATIONS, error_files, errors_dir};
 pub(crate) use journal::journal;
 pub(crate) use launch::launch_crate;
 pub(crate) use max_name_length::MAX_NAME_LENGTH;

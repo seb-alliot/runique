@@ -29,13 +29,14 @@ pub(crate) fn decl_to_column(decl: &FormFieldDecl, enums: &[EnumDef]) -> ParsedC
 
     // Only string-backed enums carry values (the generator emits CREATE TYPE for them on PG).
     let (enum_name, enum_string_values) = enum_values(&ty, enums);
+    let enum_changes = enum_changes(&ty, enums);
 
     let default_value = field.options.iter().find_map(|o| match o {
         FieldOption::Default(lit) => Some(lit.to_token_stream().to_string()),
         _ => None,
     });
-    let renamed_from = decl.attrs.iter().find_map(|a| match a {
-        FormFieldAttr::RenamedFrom(old) => Some(old.clone()),
+    let changed_from = decl.attrs.iter().find_map(|a| match a {
+        FormFieldAttr::ChangedFrom(old) => Some(old.clone()),
         _ => None,
     });
 
@@ -48,7 +49,8 @@ pub(crate) fn decl_to_column(decl: &FormFieldDecl, enums: &[EnumDef]) -> ParsedC
         default_value,
         enum_name,
         enum_string_values,
-        renamed_from,
+        changed_from,
+        enum_changes,
         max_length,
         decimal_len,
         name,

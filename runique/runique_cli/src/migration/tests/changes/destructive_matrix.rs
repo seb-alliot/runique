@@ -1,6 +1,20 @@
 use crate::migration::tests::*;
+use runique_i18n::tf;
 
 // ── Destructive guard matrix ──
+
+fn redefined(from: ParsedColumn, to: ParsedColumn) -> Diff {
+    answered(
+        vec![],
+        vec![Update::Column(UpdateColumn {
+            table: "t".into(),
+            name: to.name.clone(),
+            from,
+            to,
+        })],
+        vec![],
+    )
+}
 
 #[test]
 fn destructive_type_change_is_flagged() {
@@ -14,11 +28,7 @@ fn destructive_type_change_is_flagged() {
         col_type: crate::migration::ColumnType::String,
         ..Default::default()
     };
-    let changes = vec![Changes {
-        modified_columns: vec![(old, new)],
-        ..empty_changes()
-    }];
-    let msgs = collect_destructive_messages(&changes);
+    let msgs = destructive_lines(&redefined(old, new));
     assert!(
         msgs.iter().any(|m| m.contains("type Integer -> String")),
         "{msgs:?}"
@@ -39,11 +49,7 @@ fn destructive_nullable_to_not_null_is_flagged() {
         nullable: false,
         ..Default::default()
     };
-    let changes = vec![Changes {
-        modified_columns: vec![(old, new)],
-        ..empty_changes()
-    }];
-    let msgs = collect_destructive_messages(&changes);
+    let msgs = destructive_lines(&redefined(old, new));
     assert!(
         msgs.iter().any(|m| m.contains("nullable -> not_null")),
         "{msgs:?}"
@@ -52,17 +58,22 @@ fn destructive_nullable_to_not_null_is_flagged() {
 
 #[test]
 fn destructive_drop_fk_is_flagged() {
-    let changes = vec![Changes {
-        dropped_fks: vec![ParsedFk {
-            from_column: "post_id".into(),
-            to_table: "post".into(),
-            to_column: "id".into(),
-            on_delete: crate::migration::FkAction::NoAction,
-            on_update: crate::migration::FkAction::NoAction,
-        }],
-        ..empty_changes()
-    }];
-    let msgs = collect_destructive_messages(&changes);
+    let diff = answered(
+        vec![],
+        vec![],
+        vec![Delete::Key(DeleteKey {
+            table: "t".into(),
+            key: ParsedFk {
+                from_column: "post_id".into(),
+                to_table: "post".into(),
+                to_column: "id".into(),
+                on_delete: crate::migration::FkAction::NoAction,
+                on_update: crate::migration::FkAction::NoAction,
+            },
+            named_for: "t".into(),
+        })],
+    );
+    let msgs = destructive_lines(&diff);
     assert!(
         msgs.iter().any(|m| m.contains("DROP FOREIGN KEY")),
         "{msgs:?}"
@@ -72,72 +83,145 @@ fn destructive_drop_fk_is_flagged() {
 #[test]
 fn non_destructive_change_yields_no_messages() {
     // Adding a nullable column is safe.
-    let changes = vec![Changes {
-        added_columns: vec![ParsedColumn {
-            name: "nickname".into(),
-            col_type: crate::migration::ColumnType::String,
-            nullable: true,
-            ..Default::default()
-        }],
-        ..empty_changes()
-    }];
-    assert!(collect_destructive_messages(&changes).is_empty());
+    let diff = answered(
+        vec![Create::Column(CreateColumn {
+            table: "t".into(),
+            column: ParsedColumn {
+                name: "nickname".into(),
+                col_type: crate::migration::ColumnType::String,
+                nullable: true,
+                ..Default::default()
+            },
+        })],
+        vec![],
+        vec![],
+    );
+    assert!(destructive_lines(&diff).is_empty());
 }
 
 // A dropped table is a destructive element like the others, found by the
-// same function, and listed first: a table created or altered is not one.
+// same function, and first: a table created is not one, and what goes with
+// a dropped table (its columns, its keys) is not told on its own.
 #[test]
 fn a_dropped_table_is_listed_with_the_other_destructive_elements() {
-    use crate::migration::{Destructive, DestructiveItem, TableChange, destructive};
+    use crate::migration::DestructiveItem;
 
-    let dropped_column = change(
-        false,
+    let column = |name: &str| ParsedColumn {
+        name: name.into(),
+        ..Default::default()
+    };
+    let diff = answered(
+        vec![Create::Table(CreateTable {
+            table: named_table("plats"),
+        })],
         vec![],
-        vec![ParsedColumn {
-            name: "bio".into(),
-            ..Default::default()
-        }],
+        vec![
+            Delete::Column(DeleteColumn {
+                table: "t".into(),
+                column: column("bio"),
+            }),
+            Delete::Table(DeleteTable {
+                table: named_table("menus"),
+            }),
+            Delete::Column(DeleteColumn {
+                table: "menus".into(),
+                column: column("title"),
+            }),
+        ],
     );
-    let dropped_table = Changes {
-        table_name: "menus".into(),
-        table: TableChange::Deleted,
-        ..Default::default()
-    };
-    let created = Changes {
-        table_name: "plats".into(),
-        table: TableChange::Created,
-        ..Default::default()
-    };
-
-    let found = destructive(&[dropped_column.clone(), created, dropped_table.clone()]);
 
     assert_eq!(
-        found,
+        destructive_items(&diff.create, &diff.update, &diff.delete),
         [
-            Destructive {
-                table: "menus".into(),
-                item: DestructiveItem::DropTable,
+            DestructiveItem::DropTable {
+                table: "menus".into()
             },
-            Destructive {
+            DestructiveItem::DropColumn {
                 table: "t".into(),
-                item: DestructiveItem::DropColumn {
-                    column: "bio".into()
-                },
+                column: "bio".into()
             },
         ]
     );
     assert_eq!(
-        collect_destructive_messages(&[dropped_column, dropped_table]),
+        destructive_lines(&diff),
         [
             "  menus: DROP TABLE (data loss)",
             "  t.bio: DROP COLUMN (data loss)"
         ]
     );
-    assert!(
-        !Changes {
-            table: TableChange::Deleted,
-            ..empty_changes()
-        }
-        .is_empty()
+}
+
+// A dropped table takes the types of its enum columns with it: one line per
+// type, once however many columns use it, right after the table's own line;
+// a table with no enum column, and a table that stays, give none.
+#[test]
+fn a_dropped_table_lists_the_enum_types_that_go_with_it() {
+    use crate::migration::DestructiveItem;
+    use runique_i18n::keys::cli::makemigrations::error as key;
+
+    let enum_column = |name: &str, of: &str| ParsedColumn {
+        name: name.into(),
+        enum_name: Some(of.into()),
+        enum_string_values: vec!["Big".into(), "Small".into()],
+        ..Default::default()
+    };
+    let table = ParsedSchema {
+        table_name: "child".into(),
+        columns: vec![
+            enum_column("kind", "Kind"),
+            enum_column("former_kind", "Kind"),
+            enum_column("size", "Size"),
+        ],
+        ..ParsedSchema::default()
+    };
+    let diff = answered(
+        vec![],
+        vec![],
+        vec![
+            Delete::Table(DeleteTable { table }),
+            Delete::Table(DeleteTable {
+                table: named_table("plain"),
+            }),
+        ],
+    );
+
+    let dropped_type = |table: &str, enum_name: &str| DestructiveItem::DropEnumType {
+        table: table.into(),
+        enum_name: enum_name.into(),
+    };
+    assert_eq!(
+        destructive_items(&diff.create, &diff.update, &diff.delete),
+        [
+            DestructiveItem::DropTable {
+                table: "child".into()
+            },
+            DestructiveItem::DropTable {
+                table: "plain".into()
+            },
+            dropped_type("child", "kind"),
+            dropped_type("child", "size"),
+        ]
+    );
+    assert_eq!(
+        destructive_lines(&diff),
+        [
+            tf(key::DESTRUCTIVE_DROP_TABLE, &["child"]),
+            tf(key::DESTRUCTIVE_DROP_TABLE, &["plain"]),
+            tf(key::DESTRUCTIVE_DROP_ENUM_TYPE, &["child", "kind"]),
+            tf(key::DESTRUCTIVE_DROP_ENUM_TYPE, &["child", "size"]),
+        ]
+    );
+
+    let stays = answered(
+        vec![],
+        vec![],
+        vec![Delete::Column(DeleteColumn {
+            table: "child".into(),
+            column: enum_column("kind", "Kind"),
+        })],
+    );
+    assert_eq!(
+        destructive_lines(&stays),
+        [tf(key::DESTRUCTIVE_DROP_COLUMN, &["child", "kind"])]
     );
 }

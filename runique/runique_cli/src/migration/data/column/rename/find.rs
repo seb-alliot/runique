@@ -1,7 +1,7 @@
 use super::RenameColumn;
 use crate::migration::data::column::Columns;
 
-/// A column of `table` renamed, through the explicit `renamed_from` hint. A
+/// A column of `table` renamed, through the explicit `changed_from` hint. A
 /// rename is ONE operation: the old and the new names are left out of what
 /// is dropped and added, so the migration writes a RENAME COLUMN (no data
 /// loss). The old name must exist in the snapshot and be gone from the
@@ -14,7 +14,7 @@ pub(crate) fn find(
 ) -> Vec<RenameColumn> {
     let mut renamed: Vec<RenameColumn> = Vec::new();
     for (new_name, curr) in curr_cols {
-        if let Some(old) = curr.renamed_from.as_deref()
+        if let Some(old) = curr.changed_from.as_deref()
             && prev_cols.contains_key(old)
             && !curr_cols.contains_key(old)
             && !prev_cols.contains_key(*new_name)

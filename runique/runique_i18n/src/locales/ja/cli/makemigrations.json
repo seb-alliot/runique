@@ -1,20 +1,22 @@
 {
   "error": {
     "destructive_detected": "破壊的な変更が検出されました:",
-    "destructive_require_force": "--force を使用してこれらの破壊的な変更を適用してください。",
+    "destructive_require_force": "回答できる端末がありません：テーブルごとに回答するには端末で makemigrations を実行するか、すべて適用するには --force を付けて実行してください。何も書き込まれていません。",
     "long_identifier_detected": "生成されたSQL識別子が長すぎます（MySQLの上限：64文字）：",
     "long_identifier_rename_required": "関係するテーブル名/カラム名を短くしてください — Runiqueは識別子を自動的に切り詰めません。",
     "type_change_not_migrated": "警告：--force によりこれらの列の型変更は通過しましたが、まだマイグレーションされません。マイグレーションにはコメントしか含まれず、スナップショットにはすでに新しい型が記録されています：",
     "type_change_write_by_hand": "`runique migration up` の前に、そのマイグレーションの up() と down() を手で書いてください（alter_table / modify_column）。そうしないと、データベースは古い型のままで、何も通知されません。",
     "applied_unknown": "次のマイグレーションはデータベースに記録されていますが、lib.rs にありません：\n  {}\nこのデータベースは別のプロジェクトのものか、マイグレーションファイルが削除されています。何も書き込まれていません。",
+    "migrations_waiting": "これらのマイグレーションはまだ適用されていないか、完了していません:\n  {}\n先に `runique migration up` を実行してください。makemigrations はマイグレーションを上書きしません。何も書き込まれていません。",
     "snapshot_unreadable": "スナップショット {} は読み取れないか、スナップショットではありません。何も書き込まれていません。",
     "snapshot_misnamed": "スナップショット {} はテーブル `{}` を記述しています：ファイル名はテーブル名と同じでなければなりません。何も書き込まれていません。",
     "enum_snapshot_misnamed": "スナップショット {} は enum `{}` を記述しています：ファイル名は enum 名と同じでなければなりません。何も書き込まれていません。",
     "duplicate_table": "`{}` という名前のテーブルが 2 つあります。リストフィールドのテーブル名は `<モデルのテーブル>_<フィールド>` です：フィールドまたはもう一方のテーブルの名前を変更してください。",
     "tables_differ_by_case": "テーブル `{}` と `{}` は大文字と小文字の違いしかありません：Windows と macOS では両方のファイルが同じものになります。どちらかの名前を変更してください。",
+    "see_errors": "makemigrations はエラーで停止しました。理由はこちらに書かれています: {}",
     "parallel_changes": "同じテーブルに対して、2 つのマイグレーションが同じ地点から始まっています：\n  {}\n並行して書かれたものです：Runique はテーブルがどちらに従うべきか判断できません。何も書き込まれていません。",
     "rename_with_new_key": "テーブル `{}` はこの実行で名前変更され、同時に `{}` への新しい外部キーが追加されていますが、その対象もこの実行で作成または名前変更されます。2 段階に分けてください：まず名前変更、`runique migration up`、その後に外部キー。",
-    "renamed_twice": "2 つのテーブルが `{}` から名前変更されたと宣言しています：`{}` と `{}`。1 つのテーブルは 1 つにしかなれません：どちらかの `renamed_from` を削除してください。",
+    "renamed_twice": "2 つのテーブルが `{}` から名前変更されたと宣言しています：`{}` と `{}`。1 つのテーブルは 1 つにしかなれません：どちらかの `changed_from` を削除してください。",
     "primary_key_changed": "これらのテーブルの主キーが変更されましたが、Runique はまだ主キーを移行できません：\n{}\nモデルに元のキーを戻してください。すべてのテーブルで型が変わった場合は、プロジェクトの Cargo.toml でキーの feature（`big-pk`、`pk-uuid`）が追加または削除されています：元に戻してください。\n`--force` でもこの拒否は解除されません。何も書き込まれていません。",
     "enum_declared_twice": "これらの enum は複数のモデルで宣言されています：\n{}\nenum の名前はデータベース内で 1 つの型です：宣言できるのは 1 回だけです。どちらかの名前を変更してください（例：`StatutCommande`、`StatutFacture`）。\n`--force` でもこの拒否は解除されません。何も書き込まれていません。",
     "folder_named_rs": "`{}` はフォルダですが、名前が `.rs` で終わっています：Runique はこのフォルダ内のすべての `.rs` をファイルとして読み込みます。フォルダの名前を変更するか、別の場所に移動してください。何も書き込まれていません。",
@@ -39,20 +41,25 @@
     "destructive_drop_key": "  {}.{}: DROP FOREIGN KEY -> {} (孤立した行が残る可能性があります)",
     "destructive_add_cascade_key": "  {}.{}: ADD FOREIGN KEY -> {} ON DELETE CASCADE (既存の行が削除される可能性があります)",
     "key_name_too_long": "  {} ({} 文字、最大 {}) — テーブル名、'{}'、または参照先テーブル名を短くしてください",
-    "index_name_too_long": "  {} ({} 文字、最大 {}) — このインデックスのテーブル名か列名を短くしてください"
+    "index_name_too_long": "  {} ({} 文字、最大 {}) — このインデックスのテーブル名か列名を短くしてください",
+    "destructive_drop_enum_type": "  {}：列挙型 {} は、どの列も使わなくなった時点でテーブルとともに削除されます",
+    "enum_value_without_change": "値 `{}` は列挙型 `{}` から外れますが、次の列がその値を使っています：{}\nRunique は行がどうなるかを推測しません：行が取るべき値に `[changed_from: \"{}\"]` を宣言してください。`--force` ではこの拒否は解除されません。何も書き込まれていません。"
   },
   "info": {
     "files_ready": "{}個のファイルが移行の準備ができています。",
-    "snapshots_upgraded": "{}個のスナップショットを列の長さを記録するよう更新しました（マイグレーションなし）。",
     "no_changes": "変更は検出されませんでした：モデルはスナップショットと一致しています。",
-    "waiting_removed": "保留中のマイグレーション {} 件を削除しました：モデルは再びスナップショットと一致しています。",
-    "waiting_unchanged": "保留中のマイグレーション {} 件は変更なし：何も書き換えられていません。",
-    "paused_tables": "一時停止中のテーブル（`managed: false`）、makemigrations は無視します：{}"
+    "paused_tables": "一時停止中のテーブル（`managed: false`）、makemigrations は無視します：{}",
+    "destructive_table": "テーブル `{}` の破壊的な変更：",
+    "refused_tables": "破壊的な変更が拒否され、今回の実行で一時停止されたテーブル：{}",
+    "followed_table": "  {}：{} に依存しているため、同じく一時停止されます"
   },
   "hint": {
     "apply": "保留中のマイグレーションを適用するには：runique migration up"
   },
   "label": {
-    "default_length": "デフォルト"
+    "default_length": "デフォルト",
+    "destructive_apply": "適用しますか？適用しない場合、このテーブルは今回の実行で一時停止されます。",
+    "answer_yes": "はい",
+    "answer_no": "いいえ"
   }
 }

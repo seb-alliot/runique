@@ -10,10 +10,17 @@ fn temp_dir(suffix: &str) -> std::path::PathBuf {
     temp(suffix)
 }
 
-/// Ce que fait `migration up` une fois la base à jour : tags retirés,
-/// snapshots des tables touchées écrits depuis les modèles.
-fn applied(entities: &std::path::Path, migrations: &std::path::Path) {
-    record_applied(entities.to_str().unwrap(), migrations.to_str().unwrap()).unwrap();
+/// Ce que fait `migration up` une fois la base à jour : migrations inscrites
+/// en base, tags retirés, snapshots des tables touchées écrits depuis les
+/// modèles.
+fn applied(entities: &std::path::Path, migrations: &std::path::Path, engine: &TestEngine) {
+    record_in_database(migrations.to_str().unwrap(), engine);
+    record_applied(
+        entities.to_str().unwrap(),
+        migrations.to_str().unwrap(),
+        &marked(migrations.to_str().unwrap()),
+    )
+    .unwrap();
 }
 
 fn entity_user() -> &'static str {
@@ -140,7 +147,7 @@ fn test_run_cree_snapshot(engine: &TestEngine) {
         !migrations.join("snapshots/users.rs").exists(),
         "makemigrations n'écrit pas le snapshot"
     );
-    applied(&entities, &migrations);
+    applied(&entities, &migrations, engine);
     assert!(
         migrations.join("snapshots/users.rs").exists(),
         "snapshot/users.rs doit exister une fois la migration appliquée"
@@ -223,7 +230,7 @@ fn test_run_idempotent_meme_entite(engine: &TestEngine) {
 
     fs::write(entities.join("user.rs"), entity_user()).unwrap();
 
-    // Premier run
+    // Premier run, appliqué
     run_on(
         entities.to_str().unwrap(),
         migrations.to_str().unwrap(),
@@ -231,6 +238,7 @@ fn test_run_idempotent_meme_entite(engine: &TestEngine) {
         engine,
     )
     .unwrap();
+    applied(&entities, &migrations, engine);
 
     // Deuxième run : pas de changements — doit Ok sans planter
     let result = run_on(
@@ -262,6 +270,7 @@ fn test_run_lib_rs_pas_duplique_au_second_run(engine: &TestEngine) {
         engine,
     )
     .unwrap();
+    applied(&entities, &migrations, engine);
     run_on(
         entities.to_str().unwrap(),
         migrations.to_str().unwrap(),
@@ -300,7 +309,7 @@ fn test_run_alter_ajout_colonne_nullable(engine: &TestEngine) {
     .unwrap();
 
     // Étape 2 : Ajouter une colonne nullable → pas destructif
-    applied(&entities, &migrations);
+    applied(&entities, &migrations, engine);
     fs::write(entities.join("user.rs"), entity_user_with_bio()).unwrap();
     let result = run_on(
         entities.to_str().unwrap(),
@@ -340,7 +349,7 @@ fn test_run_alter_cree_fichier_alter(engine: &TestEngine) {
     )
     .unwrap();
 
-    applied(&entities, &migrations);
+    applied(&entities, &migrations, engine);
     fs::write(entities.join("user.rs"), entity_user_with_bio()).unwrap();
     run_on(
         entities.to_str().unwrap(),
@@ -385,7 +394,7 @@ fn test_run_alter_snapshot_mis_a_jour(engine: &TestEngine) {
     )
     .unwrap();
 
-    applied(&entities, &migrations);
+    applied(&entities, &migrations, engine);
     fs::write(entities.join("user.rs"), entity_user_with_bio()).unwrap();
     run_on(
         entities.to_str().unwrap(),
@@ -396,7 +405,7 @@ fn test_run_alter_snapshot_mis_a_jour(engine: &TestEngine) {
     .unwrap();
 
     // Snapshot doit contenir "bio" une fois la modification appliquée
-    applied(&entities, &migrations);
+    applied(&entities, &migrations, engine);
     let snap = fs::read_to_string(migrations.join("snapshots/users.rs")).unwrap();
     assert!(snap.contains("bio"), "snapshot doit contenir le champ bio");
     std::fs::remove_dir_all(&entities).ok();
@@ -423,7 +432,7 @@ fn test_run_deux_entites(engine: &TestEngine) {
     );
     assert!(result.is_ok(), "run() 2 entités doit Ok: {:?}", result);
 
-    applied(&entities, &migrations);
+    applied(&entities, &migrations, engine);
     assert!(migrations.join("snapshots/users.rs").exists());
     assert!(migrations.join("snapshots/posts.rs").exists());
     assert!(migrations.join("lib.rs").exists());
@@ -471,7 +480,7 @@ fn test_run_plusieurs_entites_plusieurs_runs(engine: &TestEngine) {
     )
     .unwrap();
 
-    applied(&entities, &migrations);
+    applied(&entities, &migrations, engine);
 
     // Run 2 : 2e entité ajoutée
     fs::write(entities.join("post.rs"), entity_post()).unwrap();
@@ -482,7 +491,7 @@ fn test_run_plusieurs_entites_plusieurs_runs(engine: &TestEngine) {
         engine,
     )
     .unwrap();
-    applied(&entities, &migrations);
+    applied(&entities, &migrations, engine);
 
     assert!(migrations.join("snapshots/users.rs").exists());
     assert!(migrations.join("snapshots/posts.rs").exists());
@@ -543,7 +552,7 @@ fn test_run_ignore_mod_rs(engine: &TestEngine) {
     .unwrap();
 
     // Seulement posts.rs doit avoir généré une migration, donc un snapshot
-    applied(&entities, &migrations);
+    applied(&entities, &migrations, engine);
     assert!(migrations.join("snapshots/posts.rs").exists());
     assert!(
         !migrations.join("snapshots/users.rs").exists(),
@@ -586,7 +595,7 @@ fn test_run_drop_colonne_sans_force_retourne_err(engine: &TestEngine) {
     )
     .unwrap();
 
-    applied(&entities, &migrations);
+    applied(&entities, &migrations, engine);
     fs::write(entities.join("user.rs"), entity_user_without_email()).unwrap();
     let result = run_on(
         entities.to_str().unwrap(),
@@ -628,7 +637,7 @@ fn test_run_drop_colonne_avec_force_genere_migration(engine: &TestEngine) {
     )
     .unwrap();
 
-    applied(&entities, &migrations);
+    applied(&entities, &migrations, engine);
     fs::write(entities.join("user.rs"), entity_user_without_email()).unwrap();
     let result = run_on(
         entities.to_str().unwrap(),
@@ -666,7 +675,7 @@ fn test_run_drop_colonne_avec_force_genere_migration(engine: &TestEngine) {
         "ALTER doit mentionner la colonne supprimée"
     );
 
-    applied(&entities, &migrations);
+    applied(&entities, &migrations, engine);
     let snap = fs::read_to_string(migrations.join("snapshots/users.rs")).unwrap();
     assert!(
         !snap.contains("\"email\""),
@@ -707,7 +716,7 @@ fn test_run_snapshot_ancien_rafraichi_puis_longueur_suivie(engine: &TestEngine) 
 
     fs::write(entities.join("post.rs"), post_with_title_length(80)).unwrap();
     run_on(ent, mig, false, engine).unwrap();
-    applied(&entities, &migrations);
+    applied(&entities, &migrations, engine);
     let snapshot = migrations.join("snapshots/posts.rs");
     let first = migration_files(&migrations);
 
@@ -718,8 +727,13 @@ fn test_run_snapshot_ancien_rafraichi_puis_longueur_suivie(engine: &TestEngine) 
         .replace(".string_len(80)", ".string()");
     fs::write(&snapshot, old).unwrap();
 
+    // `makemigrations` ne le réécrit plus : c'est `migration up`, même sans
+    // migration à terminer.
+    let before = fs::read_to_string(&snapshot).unwrap();
     run_on(ent, mig, false, engine).unwrap();
     assert_eq!(migration_files(&migrations), first, "aucune migration");
+    assert_eq!(fs::read_to_string(&snapshot).unwrap(), before);
+    applied(&entities, &migrations, engine);
     let refreshed = fs::read_to_string(&snapshot).unwrap();
     assert!(
         refreshed.starts_with(SNAPSHOT_LENGTHS_MARKER),

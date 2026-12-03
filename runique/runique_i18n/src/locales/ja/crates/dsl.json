@@ -6,7 +6,7 @@
     "extend_list_field": "`extend!`: リストフィールド (`checkbox`, `multichoice`) はフレームワークのテーブルではサポートされません",
     "unknown_fk_action": "不明な FK アクション: '{}'。次のいずれかが必要です: cascade, set_null, restrict, set_default, no_action",
     "invalid_table_name": "テーブル名 '{}' が無効です: 1〜63 文字で、先頭は英字またはアンダースコア、使用できるのは英数字とアンダースコアのみです。",
-    "invalid_renamed_from": "`renamed_from` '{}' が無効です: 1〜63 文字で、先頭は英字またはアンダースコア、使用できるのは英数字とアンダースコアのみです。",
+    "invalid_changed_from": "`changed_from` '{}' が無効です: 1〜63 文字で、先頭は英字またはアンダースコア、使用できるのは英数字とアンダースコアのみです。",
     "unknown_pk_type": "不明な PK 型: '{}'。次のいずれかが必要です: i32, i64, Pk, uuid",
     "enum_alias_clash": "列挙型 '{}': \"{}\" は '{}' と '{}' の両方の値・名前・ラベルになっています — 送信された \"{}\" は '{}' として読み取られます",
     "enum_int_value_missing": "列挙型 '{}' は `{}` です: バリアント '{}' には `{}` に収まる整数値が必要です — `{} = 1` または `{} = (1, \"label\")`",
@@ -49,9 +49,15 @@
     "unknown_attribute": "不明な属性: '{}' (フィールド: {})",
     "required_and_nullable": "フィールド `{}`: `required` と `nullable` は矛盾します — どちらか一方にしてください",
     "list_needs_enum": "フィールド `{}`: `{}` には値の元となる列挙型が必要です — `[enum(Name)]`",
-    "list_attribute_invalid": "フィールド `{}`: `{}` は `{}` リストでは使用できません — 使用できるのは `required`、`enum(...)`、`label`、`renamed_from` のみです",
+    "list_attribute_invalid": "フィールド `{}`: `{}` は `{}` リストでは使用できません — 使用できるのは `required`、`enum(...)`、`label`、`changed_from` のみです",
     "auto_now_nullable": "フィールド `{}`: `auto_now`/`auto_now_update` は常にカラムを埋めるため、`nullable` にはできません",
-    "not_null_without_value": "フィールド `{}` (`{}`): カラムは NOT NULL ですが、空の任意フィールドには保存できる `{}` の値がありません — `required`、`nullable` または `default: …` を追加してください"
+    "not_null_without_value": "フィールド `{}` (`{}`): カラムは NOT NULL ですが、空の任意フィールドには保存できる `{}` の値がありません — `required`、`nullable` または `default: …` を追加してください",
+    "default_not_in_enum": "フィールド `{}`：`default: \"{}\"` は列挙型 `{}` の値ではありません。デフォルト値は常に列挙型から取ります：{}",
+    "renamed_from_replaced": "`renamed_from` は同じ意味の `changed_from` に置き換えられました：`changed_from: \"<以前の名前>\"` と書いてください。",
+    "enum_changed_from_alone": "`{}`：`[changed_from: \"…\"]` には以前の値だけを書きます。",
+    "enum_changed_from_int": "列挙型 `{}` は数値を保存します：マイグレーションはその値を追跡しないため、`{}` の `changed_from` は何もしません。",
+    "enum_changed_from_kept": "`{}` は `{}` から変わったとしていますが、列挙型 `{}` はまだその値を持っています：`changed_from` には列挙型にもう無い値を指定します。",
+    "enum_changed_from_twice": "値 `{}` は列挙型 `{}` の一つの値にしかなれません：二つある `changed_from` の一方を削除してください。"
   },
   "hint": {
     "did_you_mean": " — `{}` のことですか?"

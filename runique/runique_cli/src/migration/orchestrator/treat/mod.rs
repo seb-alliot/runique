@@ -4,6 +4,7 @@ use super::*;
 mod build;
 mod sort;
 
+pub(crate) use build::Migration;
 pub use build::{
     CycleKeys, generate_alter_file, generate_create_file, generate_create_file_in_cycle,
     generate_drop_file, generate_enum_alter_file, generate_enum_create_file,
@@ -20,7 +21,8 @@ pub use build::{
     seaorm_enum_alter_module_name, seaorm_enum_create_module_name, seaorm_enum_file_path,
     seaorm_enum_rename_module_name, seaorm_extend_file_path, seaorm_extend_module_name,
 };
-#[cfg(test)]
-pub(crate) use sort::creation_order;
 pub use sort::drop_order;
+pub(crate) use sort::{Followed, RunFile, Sequenced, SortOrder, module_of};
 pub(in crate::migration::orchestrator) use sort::{Stage, Stages};
+#[cfg(test)]
+pub(crate) use sort::{creation_order, from_point, run_files, run_order};

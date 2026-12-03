@@ -2,7 +2,7 @@ use super::*;
 
 /// The table renames `model` declares: see [`ParsedModel::renames`].
 pub(super) fn declared_renames(model: &ModelInput) -> Vec<NameChange> {
-    let former_table = model.renamed_from.as_deref().unwrap_or(&model.table);
+    let former_table = model.changed_from.as_deref().unwrap_or(&model.table);
     let mut renames: Vec<NameChange> = Vec::new();
     if former_table != model.table {
         renames.push(NameChange {
@@ -16,7 +16,7 @@ pub(super) fn declared_renames(model: &ModelInput) -> Vec<NameChange> {
             .attrs
             .iter()
             .find_map(|a| match a {
-                FormFieldAttr::RenamedFrom(old) => Some(old.as_str()),
+                FormFieldAttr::ChangedFrom(old) => Some(old.as_str()),
                 _ => None,
             })
             .unwrap_or(&name);

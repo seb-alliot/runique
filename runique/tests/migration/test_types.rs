@@ -48,22 +48,4 @@ mod types_migration {
         };
         assert_eq!(idx.columns, vec!["id"]);
     }
-
-    #[test]
-    fn test_changes() {
-        let changes = Changes {
-            table_name: String::new(),
-            added_columns: vec![],
-            dropped_columns: vec![],
-            modified_columns: vec![],
-            added_fks: vec![],
-            dropped_fks: vec![],
-            added_indexes: vec![],
-            dropped_indexes: vec![],
-            table: runique_cli::migration::TableChange::Altered,
-            renames: Default::default(),
-            renamed_columns: vec![],
-        };
-        assert!(changes.added_columns.is_empty());
-    }
 }

@@ -1,5 +1,5 @@
 use super::*;
-use runique_i18n::{t, tf};
+use crate::utils::Refusal;
 
 /// Parses a generated SeaORM migration snapshot's `up()` function and rebuilds
 /// its [`ParsedSchema`] (table name, primary key, columns, FKs, indexes) by
@@ -8,16 +8,16 @@ use runique_i18n::{t, tf};
 /// table name could be extracted.
 pub fn parse_seaorm_source(source: &str) -> Result<ParsedSchema> {
     let file = syn::parse_str::<syn::File>(source).map_err(|e| {
-        anyhow::anyhow!(tf(
+        anyhow::Error::new(Refusal::new(
             runique_i18n::keys::cli::makemigrations::error::PARSE_ERROR,
-            &[e]
+            [e],
         ))
     })?;
     let mut visitor = SeaOrmVisitor::new();
     visitor.visit_file(&file);
     let table_name = visitor.table_name.ok_or_else(|| {
-        anyhow::anyhow!(t(
-            runique_i18n::keys::cli::makemigrations::error::CANNOT_EXTRACT_TABLE_NAME
+        anyhow::Error::new(Refusal::bare(
+            runique_i18n::keys::cli::makemigrations::error::CANNOT_EXTRACT_TABLE_NAME,
         ))
     })?;
     // The columns of a table are written as one chain, `.col(a).col(b)`,

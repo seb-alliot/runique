@@ -1,4 +1,5 @@
 use super::*;
+use crate::utils::Refusal;
 
 /// Finds the type an enum snapshot creates: the name given to `as_enum`, the
 /// values given to `values`.
@@ -28,9 +29,9 @@ impl<'ast> Visit<'ast> for TypeCreated {
 /// values is not written as a name.
 pub fn parse_enum_snapshot(source: &str) -> Result<ParsedEnum> {
     let file = syn::parse_str::<syn::File>(source).map_err(|e| {
-        anyhow::anyhow!(tf(
+        anyhow::Error::new(Refusal::new(
             runique_i18n::keys::cli::makemigrations::error::PARSE_ERROR,
-            &[e]
+            [e],
         ))
     })?;
     let mut found = TypeCreated::default();
@@ -40,12 +41,11 @@ pub fn parse_enum_snapshot(source: &str) -> Result<ParsedEnum> {
             name,
             values,
             places: Vec::new(),
+            changes: Vec::new(),
         }),
-        _ => anyhow::bail!(
-            "{}",
-            runique_i18n::t(
-                runique_i18n::keys::cli::makemigrations::error::CANNOT_EXTRACT_ENUM_TYPE
-            )
-        ),
+        _ => Err(Refusal::bare(
+            runique_i18n::keys::cli::makemigrations::error::CANNOT_EXTRACT_ENUM_TYPE,
+        )
+        .into()),
     }
 }

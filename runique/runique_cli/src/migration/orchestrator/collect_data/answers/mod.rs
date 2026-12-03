@@ -1,78 +1,55 @@
 use super::*;
 
 mod diff;
-mod extend_changes;
-mod main_changes;
-mod table_changes;
 
 pub use diff::Diff;
-use extend_changes::extend_changes;
-use main_changes::main_changes;
-#[cfg(test)]
-pub(crate) use table_changes::table_changes;
 
-use crate::migration::{
-    builder_data::read::apply::compared::{compared_enums, compared_tables},
-    data::primary_key,
-};
+use crate::migration::builder_data::read::apply::compared::compared_enums;
+use crate::migration::utils::treat::destructive::treat::destructive_items;
 
-impl BuilderOrchestrator<'_> {
-    /// Takes the answers of the data builder: what the four variants found
-    /// in the run, `rename` first, the others receiving what it found.
-    /// Nothing is written.
-    pub(in crate::migration::orchestrator) fn compare(mut self) -> Result<Self> {
-        // Two tables that come from one, or a renamed key or index whose
-        // name is too long, stop the run before anything else is compared.
-        let renamed = RenameFound::collect(&self.state);
-        let rename = renamed.clone().treat().validate()?.apply();
-        // So does a primary key that changed.
-        let changed_keys: Vec<String> = compared_tables(&self.state, &renamed.tables())
-            .iter()
-            .filter_map(|(previous, current)| primary_key::find(previous, current))
-            .collect();
-        primary_key::check(&changed_keys)?;
-        let create = CreateFound::collect(&self.state, &renamed)
-            .treat()
-            .validate()?
-            .apply();
-        let update = UpdateFound::collect(&self.state, &renamed)
-            .treat()
-            .validate();
-        self.unmigrated_types = update.unmigrated_types.clone();
-        self.diff = Diff {
-            create,
-            update: update.apply(),
-            delete: DeleteFound::collect(&self.state, &renamed)
-                .treat()
-                .validate()
-                .apply(),
-            rename,
-        };
-
-        // The files of the tables are still written from `Changes`: the
-        // answers, put by table.
-        self.main_changes = main_changes(&self.state, &self.diff);
-        self.extend_planned = extend_changes(&self.state, &self.diff);
-        let (enums_before, enums_declared) = compared_enums(&self.state);
-        self.enums_declared = enums_declared
-            .into_iter()
-            .map(|declared| declared.name)
-            .collect();
-
-        self.upgrades = snapshot_upgrades(
-            &self.state.extensions,
-            &self.state.models,
-            &self.main_changes,
-            &self.extend_planned,
-            self.migrations_path,
-            &self.state.snapshots_without_lengths,
-            &self.state.extension_snapshots_without_lengths,
-        );
-        self.upgrades.extend(enum_snapshot_upgrades(
-            &enums_before,
-            &self.state.enums,
-            self.migrations_path,
-        ));
-        Ok(self)
+impl Transmit {
+    /// Takes the answers of the data builder on what the read handed back.
+    pub(in crate::migration::orchestrator) fn answers(&self) -> Result<Diff> {
+        answers_of(&self.state)
     }
+}
+
+/// The answers of the data builder on `state`: what the four variants found
+/// in the run, `rename` first, the others receiving what it found. Nothing
+/// is written. Asked again on a state where a table is set aside
+/// (`ReadState::pause`).
+pub(in crate::migration::orchestrator) fn answers_of(state: &ReadState) -> Result<Diff> {
+    // Two tables that come from one, or a renamed key or index whose
+    // name is too long, stop the run before anything else is compared.
+    let renamed = RenameFound::collect(state);
+    let rename = renamed.clone().treat().validate()?.apply();
+    let create = CreateFound::collect(state, &renamed)
+        .treat()
+        .validate()?
+        .apply();
+    // A primary key that changed stops the run here: the validation of
+    // `update` refuses it.
+    let update = UpdateFound::collect(state, &renamed).treat().validate()?;
+    let mut diff = Diff {
+        create,
+        unmigrated_types: update.unmigrated_types.clone(),
+        update: update.apply(),
+        delete: DeleteFound::collect(state, &renamed)
+            .treat()
+            .validate()
+            .apply(),
+        rename,
+        ..Diff::default()
+    };
+
+    // What the run would lose, or may: found on the answers, put in
+    // order by the sort.
+    diff.destructive = destructive_items(&diff.create, &diff.update, &diff.delete);
+    let (_, enums_declared) = compared_enums(state);
+    diff.enums_declared = enums_declared
+        .into_iter()
+        .map(|declared| declared.name)
+        .collect();
+
+    Ok(diff)
 }

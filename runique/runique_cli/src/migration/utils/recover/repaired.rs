@@ -1,24 +1,20 @@
+use crate::utils::Refusal;
 use anyhow::{Context, Result};
+#[cfg(test)]
 use runique_i18n::tf;
 use std::path::Path;
 
-pub(super) fn repaired(dir: &Path, outcome: std::io::Result<bool>) -> Result<()> {
-    let repaired = outcome.with_context(|| {
-        tf(
+/// Whether a run the power cut short was taken back in `dir`: `outcome` is
+/// what the atomic builder answered. What could not be repaired stops the
+/// command, with the folder named and the cause kept. Nothing is shown
+/// here: the caller says it.
+pub(super) fn repaired(dir: &Path, outcome: std::io::Result<bool>) -> Result<bool> {
+    outcome.with_context(|| {
+        Refusal::new(
             runique_i18n::keys::cli::recover::error::INTERRUPTED_RUN,
-            &[dir.display()],
+            [dir.display()],
         )
-    })?;
-    if repaired {
-        println!(
-            "{}",
-            tf(
-                runique_i18n::keys::cli::recover::info::RUN_REPAIRED,
-                &[dir.display()]
-            )
-        );
-    }
-    Ok(())
+    })
 }
 
 #[cfg(test)]
@@ -35,8 +31,8 @@ mod tests {
     #[test]
     fn a_repair_that_failed_names_the_folder() {
         let dir = Path::new("some/folder");
-        repaired(dir, Ok(false)).unwrap();
-        repaired(dir, Ok(true)).unwrap();
+        assert!(!repaired(dir, Ok(false)).unwrap());
+        assert!(repaired(dir, Ok(true)).unwrap());
 
         let error = repaired(dir, Err(std::io::Error::other("disk"))).unwrap_err();
         assert_eq!(

@@ -1,12 +1,13 @@
 use super::refuse_if_any;
-use crate::migration::{collect_destructive_messages, types::Changes};
+use crate::migration::utils::treat::destructive::treat::DestructiveItem;
 use anyhow::Result;
 
-pub(crate) fn check_destructive(all_changes: &[Changes], force: bool) -> Result<()> {
-    // One guard for the whole run: the tables to drop first, then the rest.
-    let blocking = collect_destructive_messages(all_changes);
+/// Refuses the run when it holds destructive elements, unless `force`: each
+/// shown on its line.
+pub(crate) fn check_destructive(items: &[DestructiveItem], force: bool) -> Result<()> {
+    let lines: Vec<String> = items.iter().map(DestructiveItem::to_string).collect();
     refuse_if_any(
-        &blocking,
+        &lines,
         runique_i18n::keys::cli::makemigrations::error::DESTRUCTIVE_DETECTED,
         runique_i18n::keys::cli::makemigrations::error::DESTRUCTIVE_REQUIRE_FORCE,
         force,

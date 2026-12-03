@@ -36,6 +36,7 @@ fn genre(values: &[&str]) -> ParsedEnum {
         name: "genre".into(),
         values: values.iter().map(|value| value.to_string()).collect(),
         places: Vec::new(),
+        changes: Vec::new(),
     }
 }
 
@@ -68,6 +69,45 @@ fn an_enum_is_found_once_with_every_column_that_uses_it() {
             ..genre(&values)
         }]
     );
+}
+
+// The `changed_from` of the values go with the enum, from the model that
+// declares them, whatever the number of columns that use it.
+#[test]
+fn the_declared_changes_of_the_values_go_with_the_enum() {
+    let changed = [NameChange {
+        from: "Roman".into(),
+        to: "Novel".into(),
+    }];
+    let schemas = [
+        table(
+            "books",
+            vec![ParsedColumn {
+                enum_changes: changed.to_vec(),
+                ..enum_column("genre", "Genre", &["Novel", "Policier"])
+            }],
+        ),
+        table(
+            "books_moods",
+            vec![ParsedColumn {
+                enum_changes: changed.to_vec(),
+                ..enum_column("value", "Genre", &["Novel", "Policier"])
+            }],
+        ),
+    ];
+    let found = enums_of_schemas(&schemas);
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].changes, changed);
+
+    let parsed = parse_model_from_source(
+        r#"model! { Book, table: "books", pk: id => i32,
+            enums: { Genre: [Novel [changed_from: "Roman"], Policier] },
+            { genre: choice [enum(Genre), required] } }"#,
+    )
+    .unwrap()
+    .expect("model! source should parse")
+    .schema;
+    assert_eq!(enums_of_schemas(&[parsed])[0].changes, changed);
 }
 
 // The database knows the enum by its name in lowercase; the enums come out

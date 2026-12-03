@@ -80,9 +80,10 @@ fn write_and_run(
 
 /// A project whose `models` are migrated and applied.
 fn applied_models(dir: &TempDir, models: &[(&str, &str)], engine: &TestEngine) -> (String, String) {
+    nothing_applied(engine);
     let (entities, path) = project(dir);
     write_and_run(&entities, &path, models, false, engine);
-    applied(&entities, &path);
+    applied(&entities, &path, engine);
     (entities, path)
 }
 
@@ -454,8 +455,8 @@ const SHOP_BEFORE: &str = r#"model! { Shop, table: "shop", pk: id => i32, {
     old_note: text [nullable], owner_id: int [required], rival_id: int [required], other_id: int [required] },
     relations: { belongs_to: owner via owner_id [cascade], belongs_to: rival via rival_id [restrict] },
     meta: { indexes: [(city), (name)] } }"#;
-const SHOP_AFTER: &str = r#"model! { Shop, table: "bakery", renamed_from: "shop", pk: id => i32, {
-    name: text [required], city: text [required], label: text [required, renamed_from: "title"], cap: text [required, max_length: 30],
+const SHOP_AFTER: &str = r#"model! { Shop, table: "bakery", changed_from: "shop", pk: id => i32, {
+    name: text [required], city: text [required], label: text [required, changed_from: "title"], cap: text [required, max_length: 30],
     extra: int [nullable], owner_id: int [required], rival_id: int [required], other_id: int [required] },
     relations: { belongs_to: owner via owner_id [cascade], belongs_to: other via other_id [set_default, cascade] },
     meta: { indexes: [(city), (cap)] } }"#;
@@ -724,7 +725,7 @@ on_every_engine!(a_redefined_column_is_written_with_its_new_definition_and_its_o
 fn a_column_added_dropped_or_renamed_is_one_statement_and_its_inverse(engine: &TestEngine) {
     let renamed = USERS.replace(
         "email: text [required]",
-        r#"contact: text [required, renamed_from: "email"]"#,
+        r#"contact: text [required, changed_from: "email"]"#,
     );
     let dropped = USERS.replace("email: text [required], ", "");
     let mut cases = vec![
@@ -1041,7 +1042,7 @@ fn the_tables_of_a_run_are_ordered_by_what_they_do_to_the_schema(engine: &TestEn
     fs::remove_file(format!("{entities}/d_child.rs")).unwrap();
     let renamed = |new: &str, old: &str| {
         format!(
-            r#"model! {{ M, table: "{new}", renamed_from: "{old}", pk: id => i32, {{ n: text [required], }} }}"#
+            r#"model! {{ M, table: "{new}", changed_from: "{old}", pk: id => i32, {{ n: text [required], }} }}"#
         )
     };
     write_and_run(
@@ -1241,9 +1242,11 @@ const BOOKS_OF_THREE: &str = r#"model! { Book, table: "books", pk: id => i32, en
 
 // What an enum's migration holds for a value renamed, added or taken out,
 // alone and together: renamed first, added next, taken out last; `down` is
-// that backwards. A value taken out is not migrated, only said; its way back
-// gives it back on PostgreSQL. A renamed value is written on every engine,
-// with each place that holds it.
+// that backwards. A value is renamed only when the model says so
+// (`changed_from`); a value a column uses is taken out only when the model
+// says which value its rows take. A value taken out is not migrated, only
+// said; its way back gives it back on PostgreSQL. A renamed value is written
+// on every engine, with each place that holds it.
 fn the_values_of_an_enum_are_renamed_then_added_then_taken_out(engine: &TestEngine) {
     let places = r#"&[("books", "genre"), ("books_genres", "value")]"#;
     let rename = |from: &str, to: &str| format!(r#"rename value genre {from} {to}"#);
@@ -1254,17 +1257,17 @@ fn the_values_of_an_enum_are_renamed_then_added_then_taken_out(engine: &TestEngi
             vec![],
         ),
         (
-            "[Novel, Policier, Poesie]",
+            r#"[Novel [changed_from: "Roman"], Policier, Poesie]"#,
             vec![rename("Roman", "Novel")],
             vec![rename("Novel", "Roman")],
         ),
         (
-            "[Roman, Policier]",
+            r#"[Roman [changed_from: "Poesie"], Policier]"#,
             strings(&["warn value Poesie genre"]),
             on_postgres(engine, &["add value genre Poesie"]),
         ),
         (
-            "[Novel, Poesie, Essai]",
+            r#"[Novel [changed_from: "Roman"], Poesie [changed_from: "Policier"], Essai]"#,
             [
                 vec![rename("Roman", "Novel")],
                 on_postgres(engine, &["add value genre Essai"]),
@@ -1306,9 +1309,9 @@ fn the_values_of_an_enum_are_renamed_then_added_then_taken_out(engine: &TestEngi
                 "{up}"
             );
         }
-        if values == "[Roman, Policier]" {
+        if values.starts_with("[Roman [changed_from") {
             assert!(
-                up.contains("// WARNING: value \"Poesie\" removed from \"genre\" — manual migration required (Postgres cannot drop an enum value).\n"),
+                up.contains("// WARNING: value \"Poesie\" removed from \"genre\", its rows are to take \"Roman\" — manual migration required (Postgres cannot drop an enum value).\n"),
                 "{up}"
             );
         }

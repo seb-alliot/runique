@@ -17,7 +17,7 @@ Le parseur attend les blocs **dans cet ordre strict** (les blocs optionnels peuv
 ```rust
 model! {
     NomModele,              // 1. Nom (PascalCase)
-    table: "nom_table",     // 2. Nom de la table SQL (suivi au besoin de renamed_from: "ancien_nom",)
+    table: "nom_table",     // 2. Nom de la table SQL (suivi au besoin de changed_from: "ancien_nom",)
     pk: champ => type,      // 3. Clé primaire
     enums: { ... },         // 4. Optionnel — enums locaux
     { ... },                // 5. Champs — bloc anonyme, types sémantiques
@@ -212,7 +212,7 @@ username: text [required, max_length: 150, unique],
 | `min: n.0` / `max: n.0`  | Bornes flottantes (validation) — `float`, `f32`, `decimal` ; une seule borne suffit |
 | `max_digits: n`          | `decimal` uniquement — nombre total de chiffres (obligatoire)     |
 | `decimal_places: n`      | `decimal` uniquement — chiffres après la virgule (obligatoire)    |
-| `default: valeur`        | Valeur par défaut SQL (`true`, `0`, `"draft"`, etc.)             |
+| `default: valeur`        | Valeur par défaut SQL (`true`, `0`, `"draft"`, etc.) ; sur un champ enum, une de ses valeurs stockées |
 | `auto_now`               | Rempli à la création — exclu des formulaires                    |
 | `auto_now_update`        | Rempli à chaque enregistrement — exclu des formulaires          |
 | `readonly`               | Exclu de la migration générée (colonne existe côté Rust, non gérée par `derive_form`) |
@@ -221,7 +221,7 @@ username: text [required, max_length: 150, unique],
 | `max_size: n MB`         | Champ fichier — taille max (`KB`/`MB`/`GB`)                      |
 | `rows: n`                | `textarea` / `richtext` / `json` — hauteur du widget             |
 | `enum(NomEnum)`          | Lie le champ à un enum déclaré dans `enums:`                     |
-| `renamed_from: "x"`      | Renomme la colonne, ou le champ liste (voir plus bas)             |
+| `changed_from: "x"`      | Renomme la colonne, ou le champ liste (voir plus bas)             |
 | `skip`                   | Exclu des formulaires générés                                    |
 | `no_hash`                | Champs `password` uniquement — désactive le hachage automatique  |
 
@@ -291,7 +291,7 @@ modèle. Un formulaire peut les **resserrer** dans `customize`, jamais les **des
 `customize` qui allonge un `max_length`, abaisse un `min`, etc. provoque un panic à la
 construction du formulaire, avec un message qui nomme le champ et la borne.
 
-### Renommer une colonne — `renamed_from`
+### Renommer une colonne — `changed_from`
 
 Renommer un champ sans cette option produit un `DROP COLUMN` + `ADD COLUMN` → **perte de données**.
 L'outil étant non interactif, il ne peut pas deviner l'intention : il faut le signaler explicitement.
@@ -299,7 +299,7 @@ L'outil étant non interactif, il ne peut pas deviner l'intention : il faut le s
 ```rust
 // avant :  job_title: text,
 // après :
-title: text [renamed_from: "job_title"],
+title: text [changed_from: "job_title"],
 ```
 
 `makemigrations` génère alors un `ALTER TABLE … RENAME COLUMN job_title TO title` (supporté par
@@ -309,9 +309,9 @@ l'ancienne colonne existe toujours dans le snapshot (hint périmé), aucun renam
 
 Fonctionne aussi bien dans `model!{}` que dans `extend!{}`.
 
-### Renommer une table ou un champ liste — `renamed_from`
+### Renommer une table ou un champ liste — `changed_from`
 
-Le même mot sert aux tables. Vous écrivez le **nouveau** nom, et `renamed_from` dit comment la
+Le même mot sert aux tables. Vous écrivez le **nouveau** nom, et `changed_from` dit comment la
 table s'appelait :
 
 ```rust
@@ -319,13 +319,13 @@ table s'appelait :
 // après :
 model! {
     Magasin,
-    table: "boulangerie", renamed_from: "magasin",
+    table: "boulangerie", changed_from: "magasin",
     pk: id => i32,
     { ... }
 }
 ```
 
-`renamed_from` se place juste après `table:`, avant `pk:`. `makemigrations` génère alors un
+`changed_from` se place juste après `table:`, avant `pk:`. `makemigrations` génère alors un
 renommage de table, sans perte de données et sans `--force`. Sans lui, changer `table:` revient à
 supprimer l'ancienne table et à en créer une autre : c'est bloqué sans `--force`.
 
@@ -336,7 +336,7 @@ champ lui-même, même attribut que pour une colonne :
 ```rust
 // avant :  genres: checkbox [enum(Genre)],
 // après :
-styles: checkbox [enum(Genre), renamed_from: "genres"],
+styles: checkbox [enum(Genre), changed_from: "genres"],
 ```
 
 Les autres modèles n'ont rien à changer : un `belongs_to` désigne le fichier du modèle, pas le nom
@@ -347,7 +347,7 @@ L'ancien nom n'accepte que des lettres, des chiffres et `_` ; une table `eihwaz_
 être renommée.
 
 **La directive ne reste pas dans votre fichier.** Une fois le renommage appliqué par
-`runique migration up`, Runique retire lui-même le `renamed_from` du fichier du modèle (table,
+`runique migration up`, Runique retire lui-même le `changed_from` du fichier du modèle (table,
 colonne ou champ liste, dans `model!{}` comme dans `extend!{}`). Seule la directive part, avec sa
 virgule ; le reste du fichier n'est pas touché. Si Runique ne peut pas la retirer proprement, il
 laisse le fichier tel quel et vous le dit : retirez-la alors à la main.
@@ -406,6 +406,45 @@ Résumé de la règle :
 Changer un libellé (`Published: "Publié"` → `Published: "Mis en ligne"`) n'a donc **aucun** impact sur les données stockées ni sur le code qui compare des valeurs d'enum.
 
 > **La valeur DB est stockée exactement telle qu'écrite.** Aucune transformation automatique.
+
+### Changer une valeur — `changed_from`
+
+Une valeur d'un enum texte se renomme, ou se fond dans une autre, en disant sur la valeur qui
+reste ce qu'elle était avant. Runique ne devine jamais : une valeur qui change sans
+`changed_from` est une valeur retirée et une valeur ajoutée.
+
+```rust
+enums: {
+    Genre: [
+        Novel [changed_from: "Roman"],     // renommée : "Novel" est nouvelle
+        Crime,
+        Essay [changed_from: "Poetry"],    // fusionnée : "Essay" existait déjà
+    ],
+},
+```
+
+| Ce que `changed_from` nomme | La valeur qui le porte | Ce que fait la migration |
+|---|---|---|
+| une valeur que l'enum n'a plus | nouvelle | **renommage** : les lignes suivent, sous PostgreSQL le type est renommé sur place |
+| une valeur que l'enum n'a plus | déjà dans l'enum | **fusion** : les lignes de l'ancienne valeur doivent prendre celle-ci, puis l'ancienne valeur part |
+
+L'ancienne valeur s'écrit telle qu'elle est stockée (`= "…"` si elle en avait une). Après une
+variante de n'importe quelle forme : `Essay = ("essay", "Essai") [changed_from: "poetry"]`.
+Refusés à la compilation : une valeur que l'enum a encore, la même ancienne valeur sur deux
+variantes, et un enum entier (ses nombres ne sont pas suivis par les migrations). Une fois la
+migration de l'enum appliquée par `runique migration up`, la directive est retirée du fichier du
+modèle (il reste `[]`, lu comme rien).
+
+**Une valeur retirée qu'une colonne emploie.** Sans `changed_from`, `makemigrations` s'arrête et
+nomme les colonnes : Runique ne décide pas de ce que deviennent leurs lignes. `--force` ne lève
+pas ce refus. Le `default` du champ n'y sert pas : il ne donne que la valeur des lignes insérées
+plus tard. Une valeur qu'aucune colonne n'emploie part sans rien à déclarer. L'`UPDATE` des lignes
+d'une fusion n'est pas encore écrit : d'ici là, le fichier contient un avertissement qui nomme la
+valeur que les lignes doivent prendre.
+
+**Le `default` d'un champ enum** est toujours une de ses valeurs stockées : `default: "Crime"`.
+Tout autre texte (`default: ""`, un nom de variante dont la valeur stockée diffère) est refusé à
+la compilation. Un champ qui peut ne rien contenir se déclare `nullable`, sans défaut.
 
 ### Types de backing
 
@@ -548,7 +587,7 @@ model! {
   valeurs vivent dans une table `livres_genres`, créée par `makemigrations` : `id`, `owner_id`
   (FK `ON DELETE CASCADE` vers la ligne propriétaire), `value` (la colonne de l'enum), un index
   unique `(owner_id, value)` et un index `(value, owner_id)` pour les filtres.
-- **Attributs** : l'enum est obligatoire ; seuls `required`, `enum(...)` et `label` sont
+- **Attributs** : l'enum est obligatoire ; seuls `required`, `enum(...)`, `label` et `changed_from` sont
   acceptés (une liste vide suffit à dire « rien »). Un champ liste ne peut pas être référencé
   dans `meta` ni par `belongs_to`, et n'est pas accepté dans `extend!{}`. Un nom qui masquerait
   une méthode de SeaORM (`get`, `set`, `delete`, `find_related`…) est refusé.
@@ -667,7 +706,7 @@ extend! {
 
 Tables autorisées : `eihwaz_users`, `eihwaz_groupes`. Tout autre nom provoque une erreur à la compilation.
 
-Les champs déclarés dans `extend!{}` utilisent les mêmes types, options et règles de nullabilité que `model!` (y compris `renamed_from`). Les colonnes ajoutées à une table existante seront remplies pour les lignes déjà présentes : déclarez-les `nullable` ou avec un `default`. Pas de bloc `relations:` ni de champ liste (`multichoice`/`checkbox`) dans `extend!{}`.
+Les champs déclarés dans `extend!{}` utilisent les mêmes types, options et règles de nullabilité que `model!` (y compris `changed_from`). Les colonnes ajoutées à une table existante seront remplies pour les lignes déjà présentes : déclarez-les `nullable` ou avec un `default`. Pas de bloc `relations:` ni de champ liste (`multichoice`/`checkbox`) dans `extend!{}`.
 
 ### Enums dans `extend!{}`
 

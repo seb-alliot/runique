@@ -103,7 +103,8 @@ impl SeaOrmVisitor {
                         default_value: None,
                         enum_name: None,
                         enum_string_values: Vec::new(),
-                        renamed_from: None,
+                        changed_from: None,
+                        enum_changes: Vec::new(),
                         max_length: None,
                         decimal_len: None,
                     });
@@ -120,7 +121,8 @@ impl SeaOrmVisitor {
                         default_value,
                         enum_name,
                         enum_string_values,
-                        renamed_from: None,
+                        changed_from: None,
+                        enum_changes: Vec::new(),
                     });
                 }
             }

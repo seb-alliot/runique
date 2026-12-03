@@ -1,7 +1,8 @@
 //! Read 3.3: a migration the database applied that `lib.rs` doesn't name.
 use super::ValidateParallel;
-use crate::migration::{builder_data::read::ReadState, utils::migration_status::MigrationStatus};
+use crate::migration::{builder_data::read::ReadState, utils::migration_status::refuse_unknown};
 use anyhow::Result;
+#[cfg(test)]
 use runique_i18n::tf;
 
 pub(in crate::migration::builder_data::read) struct ValidateUnknown {
@@ -14,27 +15,7 @@ impl ValidateParallel {
     pub(in crate::migration::builder_data::read) fn validate_unknown(
         self,
     ) -> Result<ValidateUnknown> {
-        let unknown: Vec<&str> = self
-            .state
-            .migrations
-            .iter()
-            .filter_map(|file| match file.status {
-                MigrationStatus::Unknown => Some(file.name.as_str()),
-                MigrationStatus::NeverApplied
-                | MigrationStatus::NotAppliedHere
-                | MigrationStatus::NotFinished
-                | MigrationStatus::Finished => None,
-            })
-            .collect();
-        if !unknown.is_empty() {
-            anyhow::bail!(
-                "{}",
-                tf(
-                    runique_i18n::keys::cli::makemigrations::error::APPLIED_UNKNOWN,
-                    &[unknown.join("\n  ")]
-                )
-            );
-        }
+        refuse_unknown(&self.state.migrations)?;
         Ok(ValidateUnknown { state: self.state })
     }
 }
@@ -42,7 +23,7 @@ impl ValidateParallel {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::migration::utils::migration_status::MigrationFile;
+    use crate::migration::utils::migration_status::{MigrationFile, MigrationStatus};
 
     fn read_with(migrations: &[(&str, MigrationStatus)]) -> ValidateParallel {
         ValidateParallel {

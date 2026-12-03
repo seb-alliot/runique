@@ -1,4 +1,4 @@
-//! Once `migration up` applied a rename, the `renamed_from` that asked for it
+//! Once `migration up` applied a rename, the `changed_from` that asked for it
 //! is taken out of the entity file: left there, it would only say what the
 //! table or the field used to be called.
 //!
@@ -8,6 +8,7 @@
 use crate::migration::builder_data::read::collect_data::models::{
     MacroCollector, rust_files::rust_files,
 };
+use crate::utils::Refusal;
 use anyhow::{Context, Result};
 use proc_macro2::{Delimiter, TokenStream, TokenTree};
 use runique_dsl::{ast::ModelInput, extend::ExtendDsl};
@@ -28,23 +29,27 @@ impl syn::parse::Parse for Raw {
     }
 }
 
-/// The entity files that lose their `renamed_from`, with their new content.
+/// The entity files that lose their `changed_from`, with their new content.
 /// `targets` are the tables the applied migrations changed, as (`extend!{}`
-/// or not, table): a model loses every one of its directives when its table,
-/// or the table of one of its list fields, is among them.
+/// or not, table): a model loses the directives of its table and fields when
+/// its table, or the table of one of its list fields, is among them.
+/// `enum_targets` are the enums whose values they changed: a model or a
+/// block that declares one loses the directives of its values. Each kind
+/// only touches its own: a rename set aside keeps its directive.
 pub(crate) fn cleared_files(
     entities_path: &str,
     targets: &[(bool, String)],
+    enum_targets: &[String],
 ) -> Result<Vec<(PathBuf, String)>> {
     let mut files = Vec::new();
     for path in rust_files(Path::new(entities_path))? {
         let source = fs::read_to_string(&path).with_context(|| {
-            tf(
+            Refusal::new(
                 runique_i18n::keys::cli::makemigrations::error::CANNOT_READ_FILE,
-                &[path.display()],
+                [path.display()],
             )
         })?;
-        let ranges = applied_ranges(&source, targets);
+        let ranges = applied_ranges(&source, targets, enum_targets);
         if ranges.is_empty() {
             continue;
         }
@@ -55,7 +60,7 @@ pub(crate) fn cleared_files(
             println!(
                 "{}",
                 tf(
-                    runique_i18n::keys::cli::migrate::error::RENAMED_FROM_KEPT,
+                    runique_i18n::keys::cli::migrate::error::CHANGED_FROM_KEPT,
                     &[path.display()]
                 )
             );
@@ -64,10 +69,14 @@ pub(crate) fn cleared_files(
     Ok(files)
 }
 
-/// Where the `renamed_from` to take out of `source` are, in bytes, sorted.
+/// Where the `changed_from` to take out of `source` are, in bytes, sorted.
 /// Nothing when the file can't be read as Rust, or when a place found isn't
 /// one the text can be cut at.
-fn applied_ranges(source: &str, targets: &[(bool, String)]) -> Vec<Range<usize>> {
+fn applied_ranges(
+    source: &str,
+    targets: &[(bool, String)],
+    enum_targets: &[String],
+) -> Vec<Range<usize>> {
     let Ok(file) = syn::parse_str::<syn::File>(source) else {
         return Vec::new();
     };
@@ -76,30 +85,35 @@ fn applied_ranges(source: &str, targets: &[(bool, String)]) -> Vec<Range<usize>>
     let mut models = MacroCollector::<Raw>::new("model");
     models.visit_file(&file);
     for Raw(tokens) in models.found.into_iter().flatten() {
-        if let Ok(model) = syn::parse2::<ModelInput>(tokens.clone())
-            && targets.iter().any(|(extend, table)| {
-                !extend
-                    && (*table == model.table
-                        || model
-                            .lists
-                            .iter()
-                            .any(|list| *table == format!("{}_{}", model.table, list.name)))
-            })
-        {
-            collect(tokens, &mut ranges);
+        let Ok(model) = syn::parse2::<ModelInput>(tokens.clone()) else {
+            continue;
+        };
+        if targets.iter().any(|(extend, table)| {
+            !extend
+                && (*table == model.table
+                    || model
+                        .lists
+                        .iter()
+                        .any(|list| *table == format!("{}_{}", model.table, list.name)))
+        }) {
+            collect(tokens.clone(), &mut ranges);
         }
+        collect_values(tokens, enum_targets, &mut ranges);
     }
 
     let mut extends = MacroCollector::<Raw>::new("extend");
     extends.visit_file(&file);
     for Raw(tokens) in extends.found.into_iter().flatten() {
-        if let Ok(block) = syn::parse2::<ExtendDsl>(tokens.clone())
-            && targets
-                .iter()
-                .any(|(extend, table)| *extend && *table == block.table)
+        let Ok(block) = syn::parse2::<ExtendDsl>(tokens.clone()) else {
+            continue;
+        };
+        if targets
+            .iter()
+            .any(|(extend, table)| *extend && *table == block.table)
         {
-            collect(tokens, &mut ranges);
+            collect(tokens.clone(), &mut ranges);
         }
+        collect_values(tokens, enum_targets, &mut ranges);
     }
 
     ranges.sort_by_key(|range| range.start);
@@ -109,22 +123,78 @@ fn applied_ranges(source: &str, targets: &[(bool, String)]) -> Vec<Range<usize>>
     if cuttable { ranges } else { Vec::new() }
 }
 
-/// Notes where each `renamed_from: "old"` of `tokens` is, with the comma that
-/// sets it apart: the one after it, or else the one before.
+/// The `enums: { … }` block of a model or of an `extend!{}`, when `trees`
+/// holds one: the group after `enums:`.
+fn enums_block(trees: &[TokenTree]) -> Option<&proc_macro2::Group> {
+    trees.windows(3).find_map(|window| match window {
+        [
+            TokenTree::Ident(word),
+            TokenTree::Punct(colon),
+            TokenTree::Group(group),
+        ] if word == "enums" && colon.as_char() == ':' && group.delimiter() == Delimiter::Brace => {
+            Some(group)
+        }
+        _ => None,
+    })
+}
+
+/// Notes the `changed_from` of the values of the enums of `enum_targets`
+/// (the database name, the declared one in lowercase) that `tokens`
+/// declares: the bracket of values after `Name:` (and its type, if any).
+fn collect_values(tokens: TokenStream, enum_targets: &[String], ranges: &mut Vec<Range<usize>>) {
+    if enum_targets.is_empty() {
+        return;
+    }
+    let trees: Vec<TokenTree> = tokens.into_iter().collect();
+    let Some(block) = enums_block(&trees) else {
+        return;
+    };
+    let entries: Vec<TokenTree> = block.stream().into_iter().collect();
+    for (at, tree) in entries.iter().enumerate() {
+        let TokenTree::Ident(name) = tree else {
+            continue;
+        };
+        if !matches!(entries.get(at + 1), Some(TokenTree::Punct(colon)) if colon.as_char() == ':')
+            || !enum_targets.contains(&name.to_string().to_lowercase())
+        {
+            continue;
+        }
+        let values = entries[at + 2..]
+            .iter()
+            .take(2)
+            .find_map(|tree| match tree {
+                TokenTree::Group(group) if group.delimiter() == Delimiter::Bracket => Some(group),
+                _ => None,
+            });
+        if let Some(values) = values {
+            collect(values.stream(), ranges);
+        }
+    }
+}
+
+/// Notes where each `changed_from: "old"` of `tokens` is, with the comma that
+/// sets it apart: the one after it, or else the one before. The `enums:`
+/// block is left to `collect_values`: a value's directive goes with the
+/// migration of its enum, not with the one of its table.
 fn collect(tokens: TokenStream, ranges: &mut Vec<Range<usize>>) {
     let trees: Vec<TokenTree> = tokens.into_iter().collect();
+    let skipped = enums_block(&trees).map(proc_macro2::Group::span_open);
     let comma =
         |tree: &TokenTree| matches!(tree, TokenTree::Punct(punct) if punct.as_char() == ',');
     for (at, tree) in trees.iter().enumerate() {
         if let TokenTree::Group(group) = tree {
-            collect(group.stream(), ranges);
+            let is_enums =
+                skipped.is_some_and(|open| open.byte_range() == group.span_open().byte_range());
+            if !is_enums {
+                collect(group.stream(), ranges);
+            }
         } else if let [
             TokenTree::Ident(word),
             TokenTree::Punct(colon),
             TokenTree::Literal(old),
             after @ ..,
         ] = &trees[at..]
-            && word == "renamed_from"
+            && word == "changed_from"
             && colon.as_char() == ':'
         {
             let mut range = word.span().byte_range().start..old.span().byte_range().end;
@@ -234,7 +304,17 @@ mod tests {
     /// `source` once the migrations of `targets` were applied; `None` when
     /// nothing is to take out.
     fn cleared(source: &str, targets: &[(bool, String)]) -> Option<String> {
-        let ranges = applied_ranges(source, targets);
+        cleared_with(source, targets, &[])
+    }
+
+    /// [`cleared`], once the migrations of the enums `enum_targets` were
+    /// applied too.
+    fn cleared_with(
+        source: &str,
+        targets: &[(bool, String)],
+        enum_targets: &[String],
+    ) -> Option<String> {
+        let ranges = applied_ranges(source, targets, enum_targets);
         if ranges.is_empty() {
             return None;
         }
@@ -247,14 +327,14 @@ mod tests {
     // are the same, byte for byte, comments and odd spacing included.
     #[test]
     fn a_table_directive_on_its_own_line_goes_with_the_line() {
-        let source = "// é: kept\nmodel! {\n    Shop,\n    table: \"bakery\",\n    renamed_from: \"shop\",\n    pk: id => i32,\n    {\n        title:   text [required],  // odd   spacing\n    }\n}\n";
+        let source = "// é: kept\nmodel! {\n    Shop,\n    table: \"bakery\",\n    changed_from: \"shop\",\n    pk: id => i32,\n    {\n        title:   text [required],  // odd   spacing\n    }\n}\n";
         let expected = "// é: kept\nmodel! {\n    Shop,\n    table: \"bakery\",\n    pk: id => i32,\n    {\n        title:   text [required],  // odd   spacing\n    }\n}\n";
         assert_eq!(cleared(source, &model("bakery")).as_deref(), Some(expected));
     }
 
     #[test]
     fn a_table_directive_on_its_own_line_goes_with_a_windows_line_break() {
-        let source = "model! {\r\n    Shop,\r\n    table: \"bakery\",\r\n    renamed_from: \"shop\",\r\n    pk: id => i32,\r\n    { title: text }\r\n}\r\n";
+        let source = "model! {\r\n    Shop,\r\n    table: \"bakery\",\r\n    changed_from: \"shop\",\r\n    pk: id => i32,\r\n    { title: text }\r\n}\r\n";
         let expected = "model! {\r\n    Shop,\r\n    table: \"bakery\",\r\n    pk: id => i32,\r\n    { title: text }\r\n}\r\n";
         assert_eq!(cleared(source, &model("bakery")).as_deref(), Some(expected));
     }
@@ -262,7 +342,7 @@ mod tests {
     // Sharing its line: it goes with its comma and the blanks after it.
     #[test]
     fn a_table_directive_in_a_line_goes_with_its_comma() {
-        let source = r#"model! { Shop, table: "bakery", renamed_from: "shop", pk: id => i32, { title: text } }"#;
+        let source = r#"model! { Shop, table: "bakery", changed_from: "shop", pk: id => i32, { title: text } }"#;
         let expected = r#"model! { Shop, table: "bakery", pk: id => i32, { title: text } }"#;
         assert_eq!(cleared(source, &model("bakery")).as_deref(), Some(expected));
     }
@@ -272,15 +352,15 @@ mod tests {
     #[test]
     fn a_field_directive_goes_wherever_it_is_among_the_attributes() {
         let cases = [
-            (r#"[renamed_from: "label", required]"#, "[required]"),
-            (r#"[required, renamed_from: "label"]"#, "[required]"),
+            (r#"[changed_from: "label", required]"#, "[required]"),
+            (r#"[required, changed_from: "label"]"#, "[required]"),
             (
-                r#"[required, renamed_from: "label", unique]"#,
+                r#"[required, changed_from: "label", unique]"#,
                 "[required, unique]",
             ),
-            (r#"[renamed_from: "label"]"#, "[]"),
-            (r#"[required, renamed_from: "label",]"#, "[required, ]"),
-            (r#"[required , renamed_from : "label"]"#, "[required ]"),
+            (r#"[changed_from: "label"]"#, "[]"),
+            (r#"[required, changed_from: "label",]"#, "[required, ]"),
+            (r#"[required , changed_from : "label"]"#, "[required ]"),
         ];
         for (attrs, left) in cases {
             let file = |attrs: &str| {
@@ -300,7 +380,7 @@ mod tests {
     // before it the one the first already took. Nothing is cut twice.
     #[test]
     fn two_directives_that_share_a_comma_are_each_cut_once() {
-        let source = r#"[required, renamed_from: "a", renamed_from: "b"]"#;
+        let source = r#"[required, changed_from: "a", changed_from: "b"]"#;
         let mut ranges = Vec::new();
         collect(source.parse().unwrap(), &mut ranges);
 
@@ -322,20 +402,20 @@ mod tests {
     // the directive is still found, with the comma it has.
     #[test]
     fn a_directive_at_either_end_is_found_with_the_comma_it_has() {
-        assert_eq!(found(r#"renamed_from: "a""#), [r#"renamed_from: "a""#]);
-        assert_eq!(found(r#"renamed_from: "a", x"#), [r#"renamed_from: "a","#]);
-        assert_eq!(found(r#"x, renamed_from: "a""#), [r#", renamed_from: "a""#]);
+        assert_eq!(found(r#"changed_from: "a""#), [r#"changed_from: "a""#]);
+        assert_eq!(found(r#"changed_from: "a", x"#), [r#"changed_from: "a","#]);
+        assert_eq!(found(r#"x, changed_from: "a""#), [r#", changed_from: "a""#]);
         // Between two commas: the one after it, never both.
         assert_eq!(
-            found(r#"x, renamed_from: "a", y"#),
-            [r#"renamed_from: "a","#]
+            found(r#"x, changed_from: "a", y"#),
+            [r#"changed_from: "a","#]
         );
         // What comes before or after isn't a comma: nothing more is taken.
-        assert_eq!(found(r#"x renamed_from: "a" y"#), [r#"renamed_from: "a""#]);
+        assert_eq!(found(r#"x changed_from: "a" y"#), [r#"changed_from: "a""#]);
         // Inside a group, at its very start and at its very end.
         assert_eq!(
-            found(r#"[renamed_from: "a"] { y, renamed_from: "b" }"#),
-            [r#"renamed_from: "a""#, r#", renamed_from: "b""#]
+            found(r#"[changed_from: "a"] { y, changed_from: "b" }"#),
+            [r#"changed_from: "a""#, r#", changed_from: "b""#]
         );
     }
 
@@ -343,13 +423,13 @@ mod tests {
     #[test]
     fn a_directive_missing_a_part_is_not_one() {
         for tokens in [
-            "renamed_from",
-            "renamed_from:",
-            r#"renamed_from "a""#,
-            "renamed_from: old",
-            r#"renamed_from = "a""#,
+            "changed_from",
+            "changed_from:",
+            r#"changed_from "a""#,
+            "changed_from: old",
+            r#"changed_from = "a""#,
             r#"renamed: "a""#,
-            r#""a": renamed_from"#,
+            r#""a": changed_from"#,
             "",
         ] {
             assert!(found(tokens).is_empty(), "{tokens:?}");
@@ -366,32 +446,32 @@ mod tests {
         };
         // First line of the file, alone on it: the line goes.
         assert_eq!(
-            whole("renamed_from: \"a\",\npk", "renamed_from: \"a\","),
+            whole("changed_from: \"a\",\npk", "changed_from: \"a\","),
             "pk"
         );
         assert_eq!(
-            whole("  renamed_from: \"a\",  \r\npk", "renamed_from: \"a\","),
+            whole("  changed_from: \"a\",  \r\npk", "changed_from: \"a\","),
             "pk"
         );
         // Last thing in the file, no line break after it.
         assert_eq!(
-            whole("x, renamed_from: \"a\"", ", renamed_from: \"a\""),
+            whole("x, changed_from: \"a\"", ", changed_from: \"a\""),
             "x"
         );
-        assert_eq!(whole("renamed_from: \"a\"", "renamed_from: \"a\""), "");
+        assert_eq!(whole("changed_from: \"a\"", "changed_from: \"a\""), "");
         // Blanks after its comma, then the end of the file: they go with it.
         assert_eq!(
-            whole("x renamed_from: \"a\",   ", "renamed_from: \"a\","),
+            whole("x changed_from: \"a\",   ", "changed_from: \"a\","),
             "x "
         );
         // Sharing its line with something before: the line stays.
         assert_eq!(
-            whole("x renamed_from: \"a\",\npk", "renamed_from: \"a\","),
+            whole("x changed_from: \"a\",\npk", "changed_from: \"a\","),
             "x \npk"
         );
         // No comma taken: the blanks after it stay.
         assert_eq!(
-            whole("[renamed_from: \"a\"  ]", "renamed_from: \"a\""),
+            whole("[changed_from: \"a\"  ]", "changed_from: \"a\""),
             "[  ]"
         );
     }
@@ -409,17 +489,17 @@ mod tests {
         let source = r#"model! {
     Book,
     table: "novels",
-    renamed_from: "books",
+    changed_from: "books",
     pk: id => i32,
     enums: { Genre: [A, B] },
     {
-        title: text [required, renamed_from: "name"],
-        styles: checkbox [enum(Genre), renamed_from: "genres"],
+        title: text [required, changed_from: "name"],
+        styles: checkbox [enum(Genre), changed_from: "genres"],
     }
 }
 "#;
         let out = cleared(source, &model("novels")).unwrap();
-        assert!(!out.contains("renamed_from"), "{out}");
+        assert!(!out.contains("changed_from"), "{out}");
         let read = crate::migration::parse_model_from_source(&out)
             .unwrap()
             .unwrap();
@@ -433,9 +513,9 @@ mod tests {
     // directive is in the file of the model that owns it.
     #[test]
     fn a_list_table_clears_the_model_that_owns_it() {
-        let source = r#"model! { Book, table: "books", pk: id => i32, enums: { Genre: [A] }, { styles: checkbox [enum(Genre), renamed_from: "genres"] } }"#;
+        let source = r#"model! { Book, table: "books", pk: id => i32, enums: { Genre: [A] }, { styles: checkbox [enum(Genre), changed_from: "genres"] } }"#;
         let out = cleared(source, &model("books_styles")).unwrap();
-        assert!(!out.contains("renamed_from"), "{out}");
+        assert!(!out.contains("changed_from"), "{out}");
         assert_eq!(cleared(source, &model("books_genres")), None);
     }
 
@@ -443,14 +523,14 @@ mod tests {
     // not an extension of the same name, nor the other way round.
     #[test]
     fn only_the_tables_just_migrated_are_cleared() {
-        let shop = r#"model! { Shop, table: "bakery", renamed_from: "shop", pk: id => i32, { title: text } }"#;
+        let shop = r#"model! { Shop, table: "bakery", changed_from: "shop", pk: id => i32, { title: text } }"#;
         assert_eq!(cleared(shop, &model("shop")), None);
         assert_eq!(cleared(shop, &model("other")), None);
         assert_eq!(cleared(shop, &[]), None);
         assert_eq!(cleared(shop, &[(true, "bakery".to_string())]), None);
 
         let extension =
-            r#"extend! { table: "eihwaz_users", fields: { bio: text [renamed_from: "about"] } }"#;
+            r#"extend! { table: "eihwaz_users", fields: { bio: text [changed_from: "about"] } }"#;
         assert_eq!(cleared(extension, &model("eihwaz_users")), None);
         assert_eq!(
             cleared(extension, &[(true, "eihwaz_users".to_string())]).as_deref(),
@@ -462,11 +542,11 @@ mod tests {
     // directive.
     #[test]
     fn one_block_of_a_file_is_cleared_without_the_other() {
-        let source = r#"extend! { table: "eihwaz_users", fields: { bio: text [renamed_from: "about"] } }
-extend! { table: "eihwaz_groupes", fields: { note: text [renamed_from: "memo"] } }
+        let source = r#"extend! { table: "eihwaz_users", fields: { bio: text [changed_from: "about"] } }
+extend! { table: "eihwaz_groupes", fields: { note: text [changed_from: "memo"] } }
 "#;
         let out = cleared(source, &[(true, "eihwaz_groupes".to_string())]).unwrap();
-        assert!(out.contains(r#"renamed_from: "about""#), "{out}");
+        assert!(out.contains(r#"changed_from: "about""#), "{out}");
         assert!(!out.contains("memo"), "{out}");
     }
 
@@ -474,8 +554,8 @@ extend! { table: "eihwaz_groupes", fields: { note: text [renamed_from: "memo"] }
     // that quotes it, a comment. None of them goes.
     #[test]
     fn the_words_outside_a_directive_stay() {
-        let source = r#"// renamed_from: "x",
-model! { Shop, table: "shops", pk: id => i32, { renamed_from: text [label: "renamed_from: \"x\""], } }"#;
+        let source = r#"// changed_from: "x",
+model! { Shop, table: "shops", pk: id => i32, { changed_from: text [label: "changed_from: \"x\""], } }"#;
         assert_eq!(cleared(source, &model("shops")), None);
     }
 
@@ -496,8 +576,8 @@ model! { Shop, table: "shops", pk: id => i32, { renamed_from: text [label: "rena
     // is refused.
     #[test]
     fn a_file_that_lost_anything_else_is_refused() {
-        let source = r#"model! { Shop, table: "bakery", renamed_from: "shop", pk: id => i32, { title: text } }"#;
-        let ranges = applied_ranges(source, &model("bakery"));
+        let source = r#"model! { Shop, table: "bakery", changed_from: "shop", pk: id => i32, { title: text } }"#;
+        let ranges = applied_ranges(source, &model("bakery"), &[]);
         let good = cut(source, &ranges);
 
         assert!(same_except(source, &good, &ranges));
@@ -526,7 +606,7 @@ model! { Shop, table: "shops", pk: id => i32, { renamed_from: text [label: "rena
     #[test]
     fn the_files_of_the_folder_are_read_and_only_the_cleared_ones_returned() {
         let dir = TempDir::new();
-        let shop = r#"model! { Shop, table: "bakery", renamed_from: "shop", pk: id => i32, { title: text } }"#;
+        let shop = r#"model! { Shop, table: "bakery", changed_from: "shop", pk: id => i32, { title: text } }"#;
         let plain = r#"model! { Plat, table: "plats", pk: id => i32, { nom: text } }"#;
         let cafe = shop.replace("bakery", "cafe");
         for (name, content) in [
@@ -539,7 +619,7 @@ model! { Shop, table: "shops", pk: id => i32, { renamed_from: text [label: "rena
         }
         let folder = dir.path().to_str().unwrap();
 
-        let files = cleared_files(folder, &model("bakery")).unwrap();
+        let files = cleared_files(folder, &model("bakery"), &[]).unwrap();
 
         assert_eq!(files.len(), 1);
         assert_eq!(files[0].0, dir.join("shop.rs"));
@@ -547,7 +627,7 @@ model! { Shop, table: "shops", pk: id => i32, { renamed_from: text [label: "rena
             files[0].1,
             r#"model! { Shop, table: "bakery", pk: id => i32, { title: text } }"#
         );
-        assert!(cleared_files(&format!("{folder}/missing"), &model("bakery")).is_err());
+        assert!(cleared_files(&format!("{folder}/missing"), &model("bakery"), &[]).is_err());
     }
 
     fn texts(tokens: TokenStream) -> Vec<String> {
@@ -565,6 +645,55 @@ model! { Shop, table: "shops", pk: id => i32, { renamed_from: text [label: "rena
         assert_eq!(
             texts(source.parse().unwrap()),
             ["f", "(", "a", ")", "{", "b", "}", "[", "c", ",", "d", "]"]
+        );
+    }
+
+    // The migration of an enum applied: the directives of its values go, the
+    // brackets they leave are read as nothing. The table's own directive
+    // stays: its rename was not applied (set aside), it is asked again.
+    #[test]
+    fn an_applied_enum_loses_the_directives_of_its_values_only() {
+        let source = "model! { Book, table: \"books\", changed_from: \"novels\", pk: id => i32, enums: { Genre: [Roman [changed_from: \"Poesie\"], Policier], Mood: [Happy [changed_from: \"Glad\"]] }, { genre: choice [enum(Genre), required], mood: choice [enum(Mood), required] } }";
+        let expected = "model! { Book, table: \"books\", changed_from: \"novels\", pk: id => i32, enums: { Genre: [Roman [], Policier], Mood: [Happy [changed_from: \"Glad\"]] }, { genre: choice [enum(Genre), required], mood: choice [enum(Mood), required] } }";
+        assert_eq!(
+            cleared_with(source, &[], &["genre".to_string()]).as_deref(),
+            Some(expected)
+        );
+        let parsed = syn::parse_str::<syn::File>(expected).unwrap();
+        let mut models = MacroCollector::<ModelInput>::new("model");
+        models.visit_file(&parsed);
+        let model = models.found.pop().unwrap().unwrap();
+        assert!(
+            model.enums[0]
+                .variants
+                .iter()
+                .all(|v| v.changed_from.is_none())
+        );
+    }
+
+    // The migration of a table applied: its directives go, those of the
+    // values of its enums wait for the migration of the enum.
+    #[test]
+    fn an_applied_table_keeps_the_directives_of_its_enum_values() {
+        let source = "model! { Book, table: \"books\", changed_from: \"novels\", pk: id => i32, enums: { Genre: [Roman [changed_from: \"Poesie\"]] }, { genre: choice [enum(Genre), required] } }";
+        let expected = "model! { Book, table: \"books\", pk: id => i32, enums: { Genre: [Roman [changed_from: \"Poesie\"]] }, { genre: choice [enum(Genre), required] } }";
+        assert_eq!(cleared(source, &model("books")).as_deref(), Some(expected));
+        assert_eq!(
+            cleared_with(source, &model("books"), &["genre".to_string()]).as_deref(),
+            Some(
+                "model! { Book, table: \"books\", pk: id => i32, enums: { Genre: [Roman []] }, { genre: choice [enum(Genre), required] } }"
+            )
+        );
+    }
+
+    // An `extend!{}` block declares its enums the same way.
+    #[test]
+    fn an_applied_enum_of_an_extend_block_loses_its_directives() {
+        let source = "extend! { table: \"eihwaz_users\", enums: { Etat: [Actif [changed_from: \"Ouvert\"], Clos] }, fields: { etat: choice [enum(Etat), required] } }";
+        let expected = "extend! { table: \"eihwaz_users\", enums: { Etat: [Actif [], Clos] }, fields: { etat: choice [enum(Etat), required] } }";
+        assert_eq!(
+            cleared_with(source, &[], &["etat".to_string()]).as_deref(),
+            Some(expected)
         );
     }
 

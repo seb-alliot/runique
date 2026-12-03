@@ -34,7 +34,7 @@ enum Kind {
 struct EnumCase {
     name: String,
     change: Kind,
-    renamed_from: Option<String>,
+    changed_from: Option<String>,
     values: Vec<String>,
     renamed_values: Vec<(String, String)>,
     added_values: Vec<String>,
@@ -55,7 +55,7 @@ fn file_of(case: &EnumCase, storage: EnumStorage) -> String {
         ),
         Kind::Renamed => generate_enum_rename_file(
             &RenameEnumType {
-                from: case.renamed_from.clone().expect("a former name"),
+                from: case.changed_from.clone().expect("a former name"),
                 to: case.name.clone(),
             },
             storage,
@@ -85,6 +85,7 @@ fn file_of(case: &EnumCase, storage: EnumStorage) -> String {
                 .map(|value| DeleteEnumValue {
                     enum_name: case.name.clone(),
                     value: value.clone(),
+                    change_to: None,
                 })
                 .collect();
             generate_enum_alter_file(&case.name, &renamed, &created, &deleted, storage)
@@ -335,7 +336,7 @@ fn renamed() -> EnumCase {
     EnumCase {
         name: "Category".into(),
         change: Kind::Renamed,
-        renamed_from: Some("Genre".into()),
+        changed_from: Some("Genre".into()),
         ..created()
     }
 }

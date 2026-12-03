@@ -114,7 +114,7 @@ mod tests {
     // Two tables can't both come from one: the validation refuses them, by
     // the three names.
     #[test]
-    fn two_tables_renamed_from_one_are_refused_by_the_validation() {
+    fn two_tables_changed_from_one_are_refused_by_the_validation() {
         let rename = |to: &str| {
             Rename::Table(RenameTable {
                 from: "shop".into(),

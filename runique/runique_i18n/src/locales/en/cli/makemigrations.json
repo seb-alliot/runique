@@ -1,20 +1,22 @@
 {
   "error": {
     "destructive_detected": "Destructive changes detected:",
-    "destructive_require_force": "Use --force to apply these destructive changes.",
+    "destructive_require_force": "No terminal to answer in: run makemigrations in a terminal to answer table by table, or with --force to apply them all. Nothing was written.",
     "long_identifier_detected": "Generated SQL identifiers are too long (MySQL limit: 64 characters):",
     "long_identifier_rename_required": "Shorten the table/column names involved — Runique doesn't auto-truncate identifiers.",
     "type_change_not_migrated": "WARNING: --force let these column type changes through, but they are NOT migrated yet. Their migration holds a comment only, while the snapshot already records the new type:",
     "type_change_write_by_hand": "Write that migration's up() and down() by hand (alter_table / modify_column) before `runique migration up`: otherwise the database keeps the old types and nothing will tell you.",
     "applied_unknown": "These migrations are recorded in the database but missing from lib.rs:\n  {}\nThis database belongs to another project, or migration files were deleted. Nothing was written.",
+    "migrations_waiting": "These migrations are not applied yet, or not finished:\n  {}\nRun `runique migration up` first: makemigrations never writes over a migration. Nothing was written.",
     "snapshot_unreadable": "The snapshot {} is unreadable or is not a snapshot. Nothing was written.",
     "snapshot_misnamed": "The snapshot {} describes the table `{}`: its file name must be the table's. Nothing was written.",
     "enum_snapshot_misnamed": "The snapshot {} describes the enum `{}`: its file name must be the enum's. Nothing was written.",
     "duplicate_table": "Two tables are named `{}`. A list field's table is named `<owner table>_<field>`: rename the field or the other table.",
     "tables_differ_by_case": "Tables `{}` and `{}` are named alike, only upper and lower case differ: on Windows and macOS their files would be one and the same. Rename one of them.",
+    "see_errors": "makemigrations stopped on an error. The reason is written in: {}",
     "parallel_changes": "Two migrations start from the same point for the same table:\n  {}\nThey were written in parallel: Runique can't tell which one the table should follow. Nothing was written.",
     "rename_with_new_key": "Table `{}` is renamed in this run and gets, at the same time, a new key to `{}`, created or renamed in this same run. Do it in two steps: the rename first, `runique migration up`, then the key.",
-    "renamed_twice": "Two tables say they were renamed from `{}`: `{}` and `{}`. A table can only become one: remove one of the two `renamed_from`.",
+    "renamed_twice": "Two tables say they were renamed from `{}`: `{}` and `{}`. A table can only become one: remove one of the two `changed_from`.",
     "primary_key_changed": "The primary key of these tables changed, and Runique can't migrate a primary key yet:\n{}\nPut the former key back in the model. If the type changed on every table, the project's key feature (`big-pk`, `pk-uuid`) was added to or removed from its Cargo.toml: put it back as it was.\n`--force` doesn't lift this refusal. Nothing was written.",
     "enum_declared_twice": "These enums are declared by several models:\n{}\nAn enum name is one type in the database: it can only be declared once. Rename one of them (for example `StatutCommande`, `StatutFacture`).\n`--force` doesn't lift this refusal. Nothing was written.",
     "folder_named_rs": "`{}` is a folder, but its name ends in `.rs`: Runique reads every `.rs` of this folder as a file. Rename the folder or move it elsewhere. Nothing was written.",
@@ -39,20 +41,25 @@
     "destructive_drop_key": "  {}.{}: DROP FOREIGN KEY -> {} (orphan records possible)",
     "destructive_add_cascade_key": "  {}.{}: ADD FOREIGN KEY -> {} ON DELETE CASCADE (existing rows may be deleted)",
     "key_name_too_long": "  {} ({} characters, max {}) — shorten the table name, '{}', or the target table name",
-    "index_name_too_long": "  {} ({} characters, max {}) — shorten the table or column names in this index"
+    "index_name_too_long": "  {} ({} characters, max {}) — shorten the table or column names in this index",
+    "destructive_drop_enum_type": "  {}: enum type {} dropped with the table, once no column uses it",
+    "enum_value_without_change": "The value `{}` leaves the enum `{}`, but these columns use it: {}\nRunique doesn't guess what becomes of their rows: on the value they are to take, declare `[changed_from: \"{}\"]`. `--force` doesn't lift this refusal. Nothing was written."
   },
   "info": {
     "files_ready": "{} file(s) ready to migrate.",
-    "snapshots_upgraded": "{} snapshot(s) updated to record column lengths (no migration).",
     "no_changes": "No changes detected: your models match their snapshots.",
-    "waiting_removed": "{} pending migration(s) removed: your models match their snapshots again.",
-    "waiting_unchanged": "{} pending migration(s), unchanged: nothing was rewritten.",
-    "paused_tables": "Paused tables (`managed: false`), ignored by makemigrations: {}"
+    "paused_tables": "Paused tables (`managed: false`), ignored by makemigrations: {}",
+    "destructive_table": "Table `{}`, destructive changes:",
+    "refused_tables": "Set aside for this run, destructive changes refused: {}",
+    "followed_table": "  {}: set aside too, it depends on {}"
   },
   "hint": {
     "apply": "Apply the pending migrations with: runique migration up"
   },
   "label": {
-    "default_length": "default"
+    "default_length": "default",
+    "destructive_apply": "Apply them? If not, the table is set aside for this run.",
+    "answer_yes": "yes",
+    "answer_no": "no"
   }
 }

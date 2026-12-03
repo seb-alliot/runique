@@ -14,7 +14,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_type_is_renamed_from_and_to_lowercase_names() {
+    fn the_type_is_changed_from_and_to_lowercase_names() {
         assert_eq!(
             write("Genre", "Category"),
             "        runique_cli::migration::runtime::rename_enum_type(manager, \"genre\", \"category\").await?;\n\n"

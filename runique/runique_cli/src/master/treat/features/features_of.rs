@@ -1,16 +1,19 @@
-use anyhow::{Result, anyhow};
-use runique_i18n::{t, tf};
+use crate::utils::Refusal;
+use anyhow::Result;
 
 /// The features of `runique` that are on in the project, in cargo's
 /// description of it (`cargo metadata`): the ones the project asks for and
 /// the ones they bring with them.
 pub(in crate::master) fn features_of(metadata: &str) -> Result<Vec<String>> {
-    let missing =
-        || anyhow!(t(runique_i18n::keys::cli::master::error::PROJECT_PK_NO_RUNIQUE).into_owned());
+    let missing = || {
+        anyhow::Error::new(Refusal::bare(
+            runique_i18n::keys::cli::master::error::PROJECT_PK_NO_RUNIQUE,
+        ))
+    };
     let json: serde_json::Value = serde_json::from_str(metadata).map_err(|e| {
-        anyhow!(tf(
+        anyhow::Error::new(Refusal::new(
             runique_i18n::keys::cli::master::error::PROJECT_PK_CARGO,
-            &[e.to_string()]
+            [e.to_string()],
         ))
     })?;
     let id = json["packages"]

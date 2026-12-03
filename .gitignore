@@ -18,6 +18,9 @@ Thumbs.db
 # Env
 .env*
 
+# Raison du dernier refus d'une commande de migration, réécrite à chaque lancement
+**/migration/src/errors/
+
 # Outils (Claude Code, MCP)
 tmpclaude-*
 /.claude/

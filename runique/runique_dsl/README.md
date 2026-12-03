@@ -76,6 +76,10 @@ extend! {
 - `Name: i8 [...]`, `i16`, `i32`, `i64` — stored as a number (`i8` is refused on Postgres). **Every variant needs an integer
   value** (`Low = 1` or `Low = (1, "label")`), within the type's range, and no two variants may
   share one.
+- `A [changed_from: "old"]` — migration only, text enums: the stored value the rows held before.
+  Toward a new value it is a rename, toward a value the enum already had a merge. `old` must be a
+  value the enum no longer has, named once. A value taken out that a column uses needs one.
+- The `default` of a field drawn from an enum is one of its stored values.
 
 ### Field attributes
 
@@ -93,7 +97,7 @@ extend! {
 | `label: "…"`, `rows: n`, `no_hash` | Form rendering details. |
 | `readonly` | Kept out of migrations and forms. |
 | `skip` | In the SQL schema, kept out of the generated forms. |
-| `renamed_from: "old"` | Migration only: rename the column instead of drop + add. |
+| `changed_from: "old"` | Migration only: rename the column instead of drop + add. |
 
 ### Nullability
 
@@ -130,8 +134,8 @@ moods:  multichoice [enum(Genre)],            // <select multiple>
 
 Several values of an enum, stored in a table of their own (`{table}_{field}`: `owner_id` with
 `ON DELETE CASCADE`, `value`, unique `(owner_id, value)`), never a column — so no `genres` field
-on the `Model`. The enum is mandatory, and only `required` (at least one value), `enum(...)` and
-`label` are accepted. Not allowed in `extend!{}`, in `meta` or as a `belongs_to` column. The
+on the `Model`. The enum is mandatory, and only `required` (at least one value), `enum(...)`,
+`label` and `changed_from` are accepted. Not allowed in `extend!{}`, in `meta` or as a `belongs_to` column. The
 macro generates `model.genres(&db)`, `model.set_genres(&db, values)`,
 `Model::load_genres(&db, &models)`, and `List::Genres` for `search!(… => Genres has v)` /
 `has_any` / `has_all`.

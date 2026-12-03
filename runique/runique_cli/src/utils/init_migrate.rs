@@ -108,7 +108,9 @@ pub(crate) fn ensure(migrations_path: &str, engine: Engine) -> Result<()> {
     };
     // A crate half written when the power went is taken back first: its folder
     // would otherwise pass for one that may hold migrations.
-    repair_interrupted_run(migration_dir)?;
+    if repair_interrupted_run(migration_dir)? {
+        crate::master::display::run_repaired(migration_dir);
+    }
     if migration_dir.exists() {
         return Ok(());
     }

@@ -5,6 +5,7 @@
 //! only sees the status, and does its `match` on it.
 mod apply;
 pub(crate) mod collect_data;
+mod refuse_unknown;
 mod treat;
 mod validate;
 
@@ -12,6 +13,7 @@ use anyhow::Result;
 use sea_orm::DatabaseConnection;
 
 use collect_data::CollectMigrationStatus;
+pub(crate) use refuse_unknown::refuse_unknown;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum MigrationStatus {

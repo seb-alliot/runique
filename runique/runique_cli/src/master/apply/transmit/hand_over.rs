@@ -1,4 +1,5 @@
 use super::{Command, Transmit};
+use crate::master::display::{Display, show_applied};
 use crate::migration::{down::down, orchestrator::run, status::status, up::up};
 use anyhow::Result;
 
@@ -11,8 +12,12 @@ impl Transmit {
     pub(in crate::master) async fn hand_over(self) -> Result<()> {
         let from_master = self.from_master;
         match from_master.command {
-            Command::MakeMigrations { force } => run(&from_master, force).await,
-            Command::Up => up(from_master).await,
+            Command::MakeMigrations { force } => {
+                let written = run(&from_master, force, &self.console).await?;
+                Display::of(written, &from_master.paths.migrations).show();
+                Ok(())
+            }
+            Command::Up => show_applied(up(from_master).await?),
             Command::Down { count } => down(from_master, count).await,
             Command::Status => status(from_master).await,
             Command::CreateSuperuser => {

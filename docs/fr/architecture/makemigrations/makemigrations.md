@@ -22,12 +22,12 @@ Runique conserve dans `migration/src/snapshots/` l'état de chaque table **telle
 
 - les tables ajoutées, et les colonnes ajoutées ou supprimées ;
 - les **tables à supprimer** : une table que Runique a migrée (elle a son snapshot) et qu'aucun modèle ne produit plus (voir « Supprimer une table » plus bas) ;
-- les **renommages de colonne** via `[renamed_from: "ancien"]` : un `RENAME COLUMN` au lieu d'un `DROP` + `ADD` (sans cet indice, l'outil non interactif ne peut pas deviner l'intention) ;
-- les changements de type, de nullabilité, d'unicité, de valeur par défaut et de **longueur** (`max_length`) ;
-- les valeurs d'enum ajoutées, supprimées ou renommées (un renommage est **une seule** opération) ;
+- les **renommages de colonne** via `[changed_from: "ancien"]` : un `RENAME COLUMN` au lieu d'un `DROP` + `ADD` (sans cet indice, l'outil non interactif ne peut pas deviner l'intention) ;
+- les changements de type, de nullabilité, d'unicité, de **valeur par défaut** et de **longueur** (`max_length`) ; un défaut retiré est mis à `NULL` sous PostgreSQL et part avec la colonne redéfinie sous MySQL ; sous SQLite aucune colonne n'est redéfinie (le fichier le dit) ;
+- les valeurs d'enum ajoutées ou supprimées, et celles renommées ou fusionnées par `[changed_from: "ancienne"]` sur la valeur qui reste (un renommage est **une seule** opération ; rien n'est deviné d'après l'ordre des valeurs) ;
 - les clés étrangères et index ajoutés ou supprimés.
 
-Un snapshot écrit avant la 3.0 ne contient pas les longueurs de colonne : il reprend une seule fois celles du modèle, sans produire de migration, puis il est réécrit avec elles.
+Un snapshot écrit avant la 3.0 ne contient pas les longueurs de colonne : `makemigrations` reprend celles du modèle, sans produire de migration. Le `runique migration up` suivant le réécrit une fois depuis le modèle, même s'il n'a aucune migration à terminer ; à partir de là, un changement de longueur est suivi. De même, un enum connu seulement par les snapshots de ses tables (projet migré avant que les enums aient leur propre snapshot) reçoit le sien au `migration up` suivant, avec les valeurs de la base.
 
 ### Phase 3 : génération
 
@@ -52,18 +52,19 @@ Un fichier de migration est écrit une fois et doit pouvoir s'appliquer sur n'im
 
 Les phases ci-dessus ne font que *calculer* un plan en mémoire — rien n'est écrit tant que le plan complet (changements `model!{}` plus changements `extend!{}`) n'est pas assemblé et validé :
 
-1. **Garde destructif** : sont bloqués sauf si `makemigrations --force` est passé :
+1. **Garde destructif** : demandés table par table (une table refusée est mise en pause pour le lancement), appliqués sans question avec `makemigrations --force`, refusés sans terminal :
     - `DROP COLUMN` ;
     - changement de type de colonne ;
     - passage `nullable → not null` ;
     - **réduction de longueur** (`max_length` plus petit, ou longueur ajoutée à une colonne qui n'en avait pas) ;
     - suppression de clé étrangère ;
-    - ajout d'une clé `ON DELETE CASCADE` sur une table existante.
+    - ajout d'une clé `ON DELETE CASCADE` sur une table existante ;
+    - les types enum d'une table supprimée (listés avec elle, sans question à eux : ils restent quand la table est mise en pause).
 
-   Le contrôle couvre les changements `model!{}` comme `extend!{}`.
+   Le contrôle couvre les changements `model!{}` comme `extend!{}`. Une valeur d'enum retirée qu'une colonne emploie, sans `changed_from` qui dise quelle valeur ses lignes prennent, arrête le lancement à elle seule, après les questions, et `--force` ne lève pas ce refus.
 
    > **Exception — changement de type de colonne** : `--force` débloque l'exécution de la commande, mais ne génère **jamais** l'`ALTER` réel pour un changement de type (`String → Decimal`, etc.). Le fichier généré contient uniquement un commentaire `// Manual migration required.` — à écrire vous-même. La console le signale en jaune après la génération, colonne par colonne. Les autres catégories destructives génèrent le vrai SQL dès que `--force` est passé. Cette exception est volontaire : une conversion de type générique n'a pas de règle de cast fiable inter-moteurs (Postgres exige un `USING` explicite, MySQL convertit selon son mode SQL, SQLite ne supporte pas `ALTER COLUMN TYPE` du tout).
-2. **Écriture protégée** : les migrations, `lib.rs` et les dossiers créés pour eux sont écrits en un seul lot, avec la suppression des migrations en attente remplacées. En cas d'erreur d'écriture, tout est annulé : les fichiers générés sont retirés, les migrations remplacées et `lib.rs` reviennent à leur état précédent. Un arrêt brutal (coupure, `kill -9`) est réparé au lancement suivant, à partir du journal laissé dans `migration/src/`. Voir [Écriture atomique des fichiers](/docs/fr/architecture/atomic).
+2. **Écriture protégée** : les migrations, `lib.rs` et les dossiers créés pour eux sont écrits en un seul lot. En cas d'erreur d'écriture, tout est annulé : les fichiers générés sont retirés, et `lib.rs` revient à son état précédent. Un arrêt brutal (coupure, `kill -9`) est réparé au lancement suivant, à partir du journal laissé dans `migration/src/`. Voir [Écriture atomique des fichiers](/docs/fr/architecture/atomic).
 
 ---
 
@@ -81,17 +82,20 @@ Retirer un modèle supprime sa table. La règle : une table a un snapshot dans `
 
 ```
 $ runique makemigrations
-Changements destructifs détectés :
-  menus: DROP TABLE (data loss)
-Utilisez --force pour appliquer ces changements destructifs.
+
+Table `menus`, changements destructifs :
+  menus : DROP TABLE (perte de données)
+? Les appliquer ? Sinon, la table est mise en pause pour ce lancement. ›
+  oui
+❯ non
 ```
 
-Sans `--force`, rien n'est écrit, pas même les autres changements du lancement. Avec `--force`, `makemigrations` écrit une migration `m…_drop_menus_table.rs` :
+Avec « non », la table est mise en pause pour ce lancement, les autres changements continuent. Avec « oui », ou avec `--force`, `makemigrations` écrit une migration `m…_drop_menus_table.rs` :
 
 - `up` fait un `DROP TABLE IF EXISTS` : une table déjà absente ne fait pas échouer `runique migration up` ;
 - `down` recrée la table d'après son snapshot. Elle revient **vide** : les lignes sont perdues dès que la suppression est appliquée.
 
-Le snapshot reste tant que la suppression n'est pas appliquée ; `runique migration up` le retire ensuite. Entre-temps, relancer `makemigrations` ne réécrit rien, et si vous remettez le modèle, la migration de suppression en attente disparaît d'elle-même.
+Le snapshot reste tant que la suppression n'est pas appliquée ; `runique migration up` le retire ensuite. Entre-temps, `makemigrations` s'arrête sur cette migration en attente (voir « Relancer avant d'appliquer »). Si vous remettez le modèle après l'avoir appliquée, la table est créée de nouveau par une migration à part, vide.
 
 **Ce qui compte comme un modèle retiré.** Le lecteur ne voit que les fichiers `.rs` du premier niveau de `src/entities/`, hors `mod.rs`. Un modèle mis en commentaire, déplacé dans un sous-dossier ou dans `mod.rs`, ou dont le fichier change d'extension, est absent pour lui : sa table est proposée à la suppression. Le blocage sans `--force` est le seul filet : lisez la liste avant de forcer. Pour garder le modèle sans que sa table soit touchée, utilisez `managed: false` (section « Mettre une table en pause », plus bas).
 
@@ -106,14 +110,14 @@ Le snapshot reste tant que la suppression n'est pas appliquée ; `runique migrat
 - Vous avez gardé son `belongs_to` : la commande s'arrête en erreur, avec ou sans `--force`. Mettre vos modèles en accord est votre travail, et le projet ne compilerait pas de toute façon.
 - Vous avez retiré son `belongs_to` : sa migration retire la clé, puis la table visée est supprimée. Sous SQLite, ce retrait de clé n'est pas encore pris en charge : la migration est refusée avant d'avoir rien modifié (voir [les limites](/docs/fr/installation/migrations)).
 
-> Changer le nom de table d'un modèle (`table: "…"`) sans `renamed_from` revient à supprimer l'ancienne et créer la nouvelle : les lignes sont perdues. Les deux sont bloqués sans `--force`. Voir « Renommer une table », juste après.
+> Changer le nom de table d'un modèle (`table: "…"`) sans `changed_from` revient à supprimer l'ancienne et créer la nouvelle : les lignes sont perdues. Les deux sont bloqués sans `--force`. Voir « Renommer une table », juste après.
 
 ## Renommer une table
 
-Changer `table:` en disant d'où vient la table, avec `renamed_from`, la renomme sans rien perdre :
+Changer `table:` en disant d'où vient la table, avec `changed_from`, la renomme sans rien perdre :
 
 ```rust
-model! { Magasin, table: "boulangerie", renamed_from: "magasin", pk: id => i32, { ... } }
+model! { Magasin, table: "boulangerie", changed_from: "magasin", pk: id => i32, { ... } }
 ```
 
 `makemigrations` écrit une seule migration pour la table, sous son nouveau nom
@@ -129,9 +133,9 @@ model! { Magasin, table: "boulangerie", renamed_from: "magasin", pk: id => i32, 
 
 **Selon le moteur.** PostgreSQL et MySQL n'ont pas d'instruction pour renommer une clé : elle est retirée puis remise, ce qui fait revérifier les lignes de la table. Sous SQLite, une clé suit sa table et son nom ne sert jamais à la désigner : rien n'est fait, et le renommage passe même quand la table a des clés.
 
-**Les tables liste.** La table d'un champ liste (`boulangerie_genres`) suit le renommage de son modèle, avec ses index et sa clé. Renommer le champ se déclare sur le champ : `styles: checkbox [enum(Genre), renamed_from: "genres"]`.
+**Les tables liste.** La table d'un champ liste (`boulangerie_genres`) suit le renommage de son modèle, avec ses index et sa clé. Renommer le champ se déclare sur le champ : `styles: checkbox [enum(Genre), changed_from: "genres"]`.
 
-**Quand la déclaration compte.** Comme pour une colonne, `renamed_from` n'est retenu que si la table de l'ancien nom a un snapshot, que plus aucun modèle ne la produit, et que le nouveau nom n'a pas encore de snapshot. Une fois `runique migration up` passé, le snapshot est sous le nouveau nom, celui de l'ancien est retiré, et le `renamed_from` est retiré du fichier du modèle, dans le même lot de fichiers : tout est écrit, ou rien. Seule la directive part, avec sa virgule ; le reste du fichier est conservé tel quel. Cela vaut pour tous les `renamed_from` du modèle ou du bloc `extend!{}` dont la table vient d'être migrée, colonnes comprises. Si une coupure de courant interrompt ce lot, le prochain `makemigrations` remet les fichiers dans leur état d'avant, ceux des modèles compris. Une faute dans l'ancien nom n'est pas silencieuse : `makemigrations` voit une table à supprimer et s'arrête sans `--force`.
+**Quand la déclaration compte.** Comme pour une colonne, `changed_from` n'est retenu que si la table de l'ancien nom a un snapshot, que plus aucun modèle ne la produit, et que le nouveau nom n'a pas encore de snapshot. Une fois `runique migration up` passé, le snapshot est sous le nouveau nom, celui de l'ancien est retiré, et le `changed_from` est retiré du fichier du modèle, dans le même lot de fichiers : tout est écrit, ou rien. Seule la directive part, avec sa virgule ; le reste du fichier est conservé tel quel. Cela vaut pour tous les `changed_from` du modèle ou du bloc `extend!{}` dont la table vient d'être migrée, colonnes comprises. Si une coupure de courant interrompt ce lot, le prochain `makemigrations` remet les fichiers dans leur état d'avant, ceux des modèles compris. Une faute dans l'ancien nom n'est pas silencieuse : `makemigrations` voit une table à supprimer et s'arrête sans `--force`.
 
 **Dans le même lancement.** Un renommage et d'autres changements de la même table (colonne ajoutée, index retiré) vont dans le même fichier. Une seule combinaison est refusée : donner à la table renommée une **nouvelle** clé vers une table créée ou renommée dans ce même lancement. Faites le renommage, `runique migration up`, puis la clé. Deux modèles ne peuvent pas se dire renommés depuis la même table.
 
@@ -157,7 +161,7 @@ Tant que la clé vaut `false` :
 - la table n'est pas supprimée, avec ou sans `--force` ;
 - les tables de ses champs liste (`checkbox`, `multichoice`) sont en pause avec elle ;
 - son snapshot, si elle en a un, reste tel quel ;
-- une migration encore en attente pour elle est retirée au lancement suivant.
+- une migration encore en attente pour elle reste telle quelle : appliquez-la avant de relancer `makemigrations`.
 
 Le modèle reste un modèle comme les autres dans votre code : l'entité est générée, les requêtes et les formulaires fonctionnent, et un `belongs_to` d'un autre modèle vers lui produit sa clé étrangère normalement. Si la table n'existe pas en base, c'est à vous de la créer.
 
@@ -176,16 +180,19 @@ C'est la seule façon de mettre une table en pause. Un modèle mis en commentair
 
 ## Relancer avant d'appliquer
 
-Tant que `runique migration up` n'est pas passé, les migrations écrites sont **en attente** (elles portent la ligne `// runique: waiting migrate up`) et leurs tables n'ont pas de snapshot. Relancer `makemigrations` repart donc des mêmes snapshots et recalcule tout l'écart jusqu'aux modèles :
+Tant que `runique migration up` n'est pas passé, les migrations écrites sont **en attente** (elles portent la ligne `// runique: waiting migrate up`) et leurs tables n'ont pas de snapshot. `makemigrations` ne compare donc rien tant qu'il en reste une : il s'arrête, nomme les migrations en attente et renvoie vers `runique migration up`. Aucun fichier n'est écrit ni modifié, avec ou sans `--force`, que les modèles aient changé ou non.
 
-- **rien n'a changé** : le calcul donne les mêmes migrations, aucun fichier n'est réécrit ;
-- **un modèle a changé** : les migrations en attente sont supprimées et remplacées par le nouveau calcul. Elles ne s'empilent pas : une table créée puis modifiée avant application donne une seule création, complète ;
-- **le changement a été repris** (les modèles correspondent de nouveau aux snapshots) : les migrations en attente sont supprimées, avec leur ligne dans `lib.rs` ;
-- **le lancement est refusé** (changement destructif sans `--force`) : rien n'est écrit, ce qui attendait reste tel quel.
+`makemigrations` n'écrit jamais par-dessus une migration : ni une migration appliquée, ni une migration en attente, même retouchée à la main. Chaque changement fait après `runique migration up` donne une migration de plus, à côté des précédentes.
 
-Une migration déjà appliquée n'est jamais remplacée.
+Trois états arrêtent la commande :
 
-> Une migration en attente retouchée à la main est écrasée au lancement suivant. Si une migration doit être écrite à la main, appliquez-la avant de relancer `makemigrations`.
+- la migration est écrite et **n'a jamais été appliquée** (elle porte encore sa première ligne) ;
+- la migration a été **appliquée sur une autre base** que celle de votre `.env` (sa première ligne est retirée, mais cette base ne la connaît pas) ;
+- la migration est **appliquée mais ses fichiers ne sont pas terminés** (`runique migration up` a été coupé entre la base et les fichiers).
+
+Dans les trois cas, `runique migration up` remet le projet d'aplomb.
+
+> Pour revenir sur une migration que vous n'avez pas encore appliquée, supprimez son fichier et ses deux lignes dans `lib.rs` (`mod …;` et `Box::new(…::Migration)`), puis relancez `makemigrations`.
 
 ## Deux migrations écrites en parallèle
 
@@ -219,7 +226,7 @@ Retirer un champ du bloc retire sa colonne. Retirer le bloc entier, ou le laisse
 
 ### Renommer une colonne sans perte de données
 
-Renommer un champ directement produit un `DROP` + `ADD` → données perdues. L'indice `renamed_from` signale l'intention à l'outil non interactif :
+Renommer un champ directement produit un `DROP` + `ADD` → données perdues. L'indice `changed_from` signale l'intention à l'outil non interactif :
 
 ```rust
 model! {
@@ -228,14 +235,14 @@ model! {
     pk: id => i32,
     {
         // avant :  job_title: text,
-        title: text [renamed_from: "job_title"],
+        title: text [changed_from: "job_title"],
     }
 }
 ```
 
 `makemigrations` émet alors `ALTER TABLE employes RENAME COLUMN job_title TO title` (PostgreSQL, MySQL, SQLite). L'attribut est une directive de migration uniquement : aucun effet sur l'entité ou le formulaire générés. Garde-fou : si l'ancienne colonne existe encore dans le snapshot (hint périmé), aucun rename n'est émis.
 
-La colonne peut être modifiée dans le même lancement (`title: text [required, renamed_from: "job_title"]`) : elle est comparée à ce qu'elle était sous son ancien nom, et la migration la renomme puis la modifie. La modification suit les règles habituelles : rendre obligatoire une colonne facultative demande `--force`.
+La colonne peut être modifiée dans le même lancement (`title: text [required, changed_from: "job_title"]`) : elle est comparée à ce qu'elle était sous son ancien nom, et la migration la renomme puis la modifie. La modification suit les règles habituelles : rendre obligatoire une colonne facultative demande `--force`.
 
 ### Étendre une table framework avec `extend!{}`
 
@@ -255,7 +262,7 @@ extend! {
 }
 ```
 
-Au prochain `makemigrations`, ces champs deviennent un `ALTER TABLE eihwaz_users ADD COLUMN …` (jamais un `CREATE TABLE`). Les champs d'`extend!{}` suivent les mêmes types, options et règles de nullabilité que `model!{}`, `renamed_from` compris.
+Au prochain `makemigrations`, ces champs deviennent un `ALTER TABLE eihwaz_users ADD COLUMN …` (jamais un `CREATE TABLE`). Les champs d'`extend!{}` suivent les mêmes types, options et règles de nullabilité que `model!{}`, `changed_from` compris.
 
 ### Générer, appliquer, annuler
 

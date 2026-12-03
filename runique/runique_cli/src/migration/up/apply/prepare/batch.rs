@@ -1,0 +1,214 @@
+use super::{
+    Prepare, drop_unused_enum_snapshots, enum_snapshot_upgrades, extend_snapshot_content,
+    snapshot_upgrades, tables_following_their_enums, without_lengths,
+};
+use crate::{
+    atomic::SourceItems,
+    migration::{
+        ParsedEnum, ParsedSchema, WAIT_MIGRATION,
+        builder_data::read::collect_data::snapshots as snapshot,
+        dropped_table, enum_snapshot_file_path, enum_target, enums_of_schemas,
+        extend_snapshot_file_path, generate_enum_snapshot_file, generate_snapshot_file, has_marker,
+        merge_extend_schemas, migration_target, previous_enums, read_enum_snapshots, renamed_table,
+        scan_entities, scan_extend_blocks, snapshot_file_path,
+        up::apply::{applied_renames::cleared_files, record_applied::Recorded},
+        without_marker,
+    },
+};
+use anyhow::Result;
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
+
+/// `migration up` 4.1: the files of the batch, in memory. After a run that
+/// succeeded, in one batch: every migration of `to_finish`
+/// (the ones the database applied whose files are not finished) loses its
+/// tag, and the table it changed gets its snapshot written from its model.
+/// A migration that still waits for the database keeps its tag. A model no
+/// applied migration concerns is left without one: its table isn't created
+/// yet. An enum is recorded the same way: the migration that created it or
+/// changed its values, applied, gets its snapshot written from the models.
+///
+/// In the same batch, whether a migration is finished or not: a snapshot
+/// written before column lengths were recorded is written again from its
+/// model, and an enum known only from the snapshots of its tables gets its
+/// own snapshot, with the values the database has (Sébastien, 2026-12-03).
+pub(crate) fn prepare(
+    entities_path: &str,
+    migrations_path: &str,
+    to_finish: &[String],
+) -> Result<Prepare> {
+    let mut finished: Vec<String> = Vec::new();
+    let mut files: Vec<(PathBuf, String)> = Vec::new();
+    let mut targets: Vec<(bool, String)> = Vec::new();
+    let mut enum_targets: Vec<String> = Vec::new();
+    // Tables an applied migration dropped, and former names of the ones it
+    // renamed: their snapshot goes.
+    let mut gone: Vec<String> = Vec::new();
+    for module in to_finish {
+        let path = Path::new(migrations_path).join(format!("{module}.rs"));
+        if let Ok(content) = fs::read_to_string(&path)
+            && has_marker(&content, WAIT_MIGRATION)
+        {
+            // A table renamed by this migration: the snapshot of its
+            // former name goes, the new one is written below.
+            if let Some(old) = renamed_table(&content) {
+                gone.push(old.to_string());
+            }
+            files.push((path, without_marker(&content, WAIT_MIGRATION)));
+            finished.push(module.clone());
+
+            if let Some(table) = dropped_table(module) {
+                gone.push(table.to_string());
+            } else if let Some((extend, table)) = migration_target(module) {
+                if !targets.iter().any(|(e, t)| *e == extend && t == table) {
+                    targets.push((extend, table.to_string()));
+                }
+            } else if let Some(name) = enum_target(module)
+                && !enum_targets.iter().any(|known| known == name)
+            {
+                enum_targets.push(name.to_string());
+            }
+        }
+    }
+    // The snapshots of the tables and of the extensions as they are on disk,
+    // and those of them written before column lengths were recorded.
+    let tables_on_disk = snapshot::read_all(migrations_path)?;
+    let extensions_on_disk = snapshot::read_extend(migrations_path)?;
+    let old_tables = without_lengths(&tables_on_disk, |table| {
+        snapshot_file_path(migrations_path, table)
+    })?;
+    let old_extensions = without_lengths(&extensions_on_disk, |table| {
+        extend_snapshot_file_path(migrations_path, table)
+    })?;
+
+    // Dropped in this very run: no snapshot is written for it, even when a
+    // model of that name is back.
+    targets.retain(|(extend, table)| *extend || !gone.contains(table));
+    // The models are only read when a snapshot is to be written from them: a
+    // run that drops the last tables of a project has none left to read.
+    let (models, extends) = if targets.is_empty()
+        && enum_targets.is_empty()
+        && old_tables.is_empty()
+        && old_extensions.is_empty()
+    {
+        (Vec::new(), Vec::new())
+    } else {
+        (
+            scan_entities(entities_path)?,
+            merge_extend_schemas(scan_extend_blocks(entities_path)?),
+        )
+    };
+    // The renames just applied are over: their `changed_from` leaves the
+    // entity files, in the same batch as the snapshots that record them.
+    if !targets.is_empty() || !enum_targets.is_empty() {
+        files.extend(cleared_files(entities_path, &targets, &enum_targets)?);
+    }
+    // The tables whose snapshot this batch writes from their model.
+    let rewritten: Vec<String> = targets.iter().map(|(_, table)| table.clone()).collect();
+    // Extensions whose block is gone or has no field left: their snapshot goes.
+    let mut emptied: Vec<PathBuf> = Vec::new();
+    for (extend, table) in targets {
+        if extend {
+            let snapshot = PathBuf::from(extend_snapshot_file_path(migrations_path, &table));
+            match extends.iter().find(|s| s.table_name == table) {
+                Some(schema) if !schema.columns.is_empty() => {
+                    files.push((snapshot, extend_snapshot_content(schema)));
+                }
+                _ => emptied.push(snapshot),
+            }
+        } else if let Some(schema) = models.iter().find(|s| s.table_name == table) {
+            files.push((
+                snapshot_file_path(migrations_path, &table).into(),
+                generate_snapshot_file(schema),
+            ));
+        }
+    }
+
+    // The enums the applied migrations created or changed, as the models
+    // declare them now. One no model declares any more has no snapshot to
+    // write: it goes below, with the last column that used it.
+    if !enum_targets.is_empty() {
+        let declared: Vec<ParsedSchema> = models.iter().chain(&extends).cloned().collect();
+        let applied: Vec<ParsedEnum> = enums_of_schemas(&declared)
+            .into_iter()
+            .filter(|found| enum_targets.contains(&found.name))
+            .collect();
+        for found in &applied {
+            files.push((
+                enum_snapshot_file_path(migrations_path, &found.name).into(),
+                generate_enum_snapshot_file(found),
+            ));
+        }
+        files.extend(tables_following_their_enums(
+            migrations_path,
+            &applied,
+            &declared,
+            &rewritten,
+            &gone,
+        )?);
+    }
+
+    let mut batch: Vec<(PathBuf, SourceItems)> = files
+        .into_iter()
+        .map(|(path, content)| (path, SourceItems::Bytes(content.into_bytes())))
+        .collect();
+    gone.sort();
+    gone.dedup();
+    for table in gone {
+        let snapshot = PathBuf::from(snapshot_file_path(migrations_path, &table));
+        // Already gone (removed by hand): nothing to take away.
+        if snapshot.exists() {
+            batch.push((snapshot, SourceItems::Remove));
+        }
+    }
+    for snapshot in emptied {
+        if snapshot.exists() {
+            batch.push((snapshot, SourceItems::Remove));
+        }
+    }
+    // The snapshots of a former format, and the snapshots of the enums the
+    // project has none of yet, that the batch doesn't already write.
+    let taken: Vec<PathBuf> = batch.iter().map(|(path, _)| path.clone()).collect();
+    let mut upgrades = snapshot_upgrades(
+        migrations_path,
+        &models,
+        &extends,
+        &old_tables,
+        &old_extensions,
+        &taken,
+    );
+    let tables_before: Vec<ParsedSchema> = tables_on_disk
+        .into_iter()
+        .chain(extensions_on_disk)
+        .collect();
+    let enum_snapshots = read_enum_snapshots(migrations_path)?;
+    upgrades.extend(
+        enum_snapshot_upgrades(
+            &previous_enums(&tables_before, &enum_snapshots),
+            &enum_snapshots,
+            migrations_path,
+        )
+        .into_iter()
+        .map(|(path, content)| (PathBuf::from(path), content))
+        .filter(|(path, _)| !taken.contains(path)),
+    );
+    let upgraded: Vec<PathBuf> = upgrades.iter().map(|(path, _)| path.clone()).collect();
+    batch.extend(
+        upgrades
+            .into_iter()
+            .map(|(path, content)| (path, SourceItems::Bytes(content.into_bytes()))),
+    );
+
+    drop_unused_enum_snapshots(migrations_path, &mut batch)?;
+    // An enum snapshot the batch no longer writes is no upgrade.
+    let upgraded = upgraded
+        .iter()
+        .filter(|path| batch.iter().any(|(planned, _)| planned == *path))
+        .count();
+    Ok(Prepare {
+        batch,
+        recorded: Recorded { finished, upgraded },
+    })
+}

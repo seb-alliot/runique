@@ -4,6 +4,7 @@
 //! (`println!`, `eprintln!`) can't be read from a test: they are checked by
 //! what they report, in the files written or not.
 use super::*;
+use crate::utils::{About, Refusal};
 use runique_i18n::keys::cli::makemigrations::error as key;
 use sea_orm::{ActiveModelTrait, EntityTrait, Schema, Set};
 use sea_orm_migration::seaql_migrations;
@@ -105,33 +106,13 @@ on_every_engine!(an_answer_of_cargo_that_is_not_json_is_refused);
 
 // A migration recorded by the database that `lib.rs` doesn't name: the
 // command stops, naming every one of them, and writes nothing. Once `lib.rs`
-// names them, it goes on. Each engine has a database of its own here, since
-// a migration recorded in the shared one would stop the other tests.
+// names them, it goes on.
 fn a_migration_the_database_knows_and_lib_does_not_is_refused(engine: &TestEngine) {
     const KNOWN: &str = "m20260101_000000_create_notes_table";
     const OTHER: &str = "m20250101_000000_create_tags_table";
 
     let dir = TempDir::new();
-    let url = match engine.engine {
-        DatabaseEngine::SQLite => sqlite_url(&dir.join("applied.sqlite")),
-        DatabaseEngine::PostgreSQL | DatabaseEngine::MySQL => {
-            let (server, rest) = engine.url.rsplit_once('/').unwrap();
-            let (name, query) = rest.split_once('?').unwrap_or((rest, ""));
-            let own = name.replace("_cli_run", "_cli_applied");
-            block_on(async {
-                let admin = sea_orm::Database::connect(&engine.url).await.unwrap();
-                // Created by an earlier run: the error is the answer wanted.
-                let _ = admin
-                    .execute_unprepared(&format!("CREATE DATABASE {own}"))
-                    .await;
-            });
-            if query.is_empty() {
-                format!("{server}/{own}")
-            } else {
-                format!("{server}/{own}?{query}")
-            }
-        }
-    };
+    let url = engine.url.clone();
     let record = |versions: &'static [&'static str]| {
         block_on(async {
             let db = sea_orm::Database::connect(&url).await.unwrap();
@@ -212,6 +193,7 @@ fn a_missing_entities_folder_is_refused(engine: &TestEngine) {
             tf(key::CANNOT_READ_DIRECTORY, &[entities.as_str()]),
             "force: {force}"
         );
+        assert_eq!(Refusal::about_of(&error), [About::File(entities.clone())]);
         assert_eq!(dir.entries(), before, "force: {force}");
     }
 
@@ -237,6 +219,10 @@ fn a_file_that_cannot_be_read_is_refused(engine: &TestEngine) {
             error.to_string(),
             tf(key::CANNOT_READ_FILE, &[shown_in(&entities, "broken.rs")]),
             "force: {force}"
+        );
+        assert_eq!(
+            Refusal::about_of(&error),
+            [About::File(shown_in(&entities, "broken.rs"))]
         );
         assert_eq!(dir.entries(), before, "force: {force}");
     }
@@ -269,6 +255,11 @@ fn a_model_that_cannot_be_read_is_refused(engine: &TestEngine) {
                 "{reason}, force: {force}"
             );
             assert!(error.chain().count() > 1, "{reason}: no cause");
+            assert_eq!(
+                Refusal::about_of(&error),
+                [About::File(shown_in(&entities, "bad.rs"))],
+                "{reason}"
+            );
             assert_eq!(dir.entries(), before, "{reason}, force: {force}");
         }
 
@@ -304,6 +295,10 @@ fn two_models_in_one_file_are_refused(engine: &TestEngine) {
                 tf(key::MODELS_IN_ONE_FILE, &[count]),
                 "{count}, force: {force}"
             );
+            assert_eq!(
+                Refusal::about_of(&error),
+                [About::File(shown_in(&entities, "both.rs"))]
+            );
             assert_eq!(dir.entries(), before, "{count}, force: {force}");
         }
     }
@@ -331,6 +326,10 @@ fn an_extend_that_cannot_be_read_is_refused(engine: &TestEngine) {
             "force: {force}"
         );
         assert!(error.chain().count() > 1, "no cause");
+        assert_eq!(
+            Refusal::about_of(&error),
+            [About::File(shown_in(&entities, "profile.rs"))]
+        );
         assert_eq!(dir.entries(), before, "force: {force}");
     }
 
@@ -366,6 +365,11 @@ fn a_snapshot_that_is_not_one_is_refused_by_its_path(engine: &TestEngine) {
                     tf(key::SNAPSHOT_UNREADABLE, &[shown.as_str()]),
                     "{name}: {content}, force: {force}"
                 );
+                assert_eq!(
+                    Refusal::about_of(&error),
+                    [About::File(shown.clone())],
+                    "{name}: {content}"
+                );
                 assert_eq!(dir.entries(), before, "{name}: {content}");
             }
         }
@@ -380,23 +384,27 @@ fn a_snapshot_named_after_something_else_is_refused(engine: &TestEngine) {
         name: "genre".to_string(),
         values: vec!["Roman".to_string()],
         places: Vec::new(),
+        changes: Vec::new(),
     });
 
-    for (name, content, expected) in [
+    for (name, content, expected, about) in [
         (
             "menus.rs",
             plats.as_str(),
             (key::SNAPSHOT_MISNAMED, "plats"),
+            About::Table("plats".to_string()),
         ),
         (
             "runique/eihwaz_users.rs",
             plats.as_str(),
             (key::SNAPSHOT_MISNAMED, "plats"),
+            About::Table("plats".to_string()),
         ),
         (
             "enums/mood.rs",
             mood.as_str(),
             (key::ENUM_SNAPSHOT_MISNAMED, "genre"),
+            About::Enum("genre".to_string()),
         ),
     ] {
         let dir = TempDir::new();
@@ -410,6 +418,11 @@ fn a_snapshot_named_after_something_else_is_refused(engine: &TestEngine) {
                 error.to_string(),
                 tf(expected.0, &[shown.as_str(), expected.1]),
                 "{name}, force: {force}"
+            );
+            assert_eq!(
+                Refusal::about_of(&error),
+                std::slice::from_ref(&about),
+                "{name}"
             );
             assert_eq!(dir.entries(), before, "{name}, force: {force}");
         }
@@ -436,6 +449,14 @@ fn a_folder_named_like_a_snapshot_stops_the_command(engine: &TestEngine) {
                     &[shown_in(&format!("{path}/{folder}"), "archive.rs")]
                 ),
                 "{folder}, force: {force}"
+            );
+            assert_eq!(
+                Refusal::about_of(&error),
+                [About::File(shown_in(
+                    &format!("{path}/{folder}"),
+                    "archive.rs"
+                ))],
+                "{folder}"
             );
             assert_eq!(dir.entries(), before, "{folder}, force: {force}");
         }
@@ -467,8 +488,13 @@ fn a_snapshot_file_says_what_is_wrong_with_it() {
         tf(key::CANNOT_READ_FILE, &[missing.as_str()])
     );
     assert!(error.chain().count() > 1, "the cause of the system");
+    assert_eq!(Refusal::about_of(&error), [About::File(missing.clone())]);
 
     let broken = file("broken.rs", "fn broken( {");
+    assert_eq!(
+        Refusal::about_of(&parse_create_file(&broken).unwrap_err()),
+        [About::File(broken.clone())]
+    );
     assert_eq!(
         format!("{:#}", parse_create_file(&broken).unwrap_err()),
         format!(
@@ -514,6 +540,7 @@ fn an_enum_snapshot_file_says_what_is_wrong_with_it() {
         name: "genre".to_string(),
         values: vec!["Roman".to_string(), "Policier".to_string()],
         places: Vec::new(),
+        changes: Vec::new(),
     }))
     .unwrap();
     assert_eq!((whole.name.as_str(), whole.values.len()), ("genre", 2));
@@ -523,17 +550,17 @@ fn an_enum_snapshot_file_says_what_is_wrong_with_it() {
 
 const SHOP_ONLY: &str =
     r#"model! { Shop, table: "shop", pk: id => i32, { name: text [required], } }"#;
-const BAKERY_ONLY: &str = r#"model! { Bakery, table: "bakery", renamed_from: "shop", pk: id => i32, { name: text [required], } }"#;
-const PASTRY_ONLY: &str = r#"model! { Pastry, table: "pastry", renamed_from: "shop", pk: id => i32, { name: text [required], } }"#;
+const BAKERY_ONLY: &str = r#"model! { Bakery, table: "bakery", changed_from: "shop", pk: id => i32, { name: text [required], } }"#;
+const PASTRY_ONLY: &str = r#"model! { Pastry, table: "pastry", changed_from: "shop", pk: id => i32, { name: text [required], } }"#;
 
 // Two models claiming the table of one: refused with the three names, with
 // `--force` too, and nothing written. One of them alone is a plain rename.
-fn two_tables_renamed_from_the_same_one_are_refused(engine: &TestEngine) {
+fn two_tables_changed_from_the_same_one_are_refused(engine: &TestEngine) {
     let dir = TempDir::new();
     let (entities, path) = project(&dir);
     fs::write(format!("{entities}/shop.rs"), SHOP_ONLY).unwrap();
     run_on(&entities, &path, false, engine).unwrap();
-    applied(&entities, &path);
+    applied(&entities, &path, engine);
     fs::remove_file(format!("{entities}/shop.rs")).unwrap();
     fs::write(format!("{entities}/bakery.rs"), BAKERY_ONLY).unwrap();
     fs::write(format!("{entities}/pastry.rs"), PASTRY_ONLY).unwrap();
@@ -546,6 +573,13 @@ fn two_tables_renamed_from_the_same_one_are_refused(engine: &TestEngine) {
             tf(key::RENAMED_TWICE, &["shop", "bakery", "pastry"]),
             "force: {force}"
         );
+        assert_eq!(
+            Refusal::about_of(&error),
+            [
+                About::Table("bakery".to_string()),
+                About::Table("pastry".to_string())
+            ]
+        );
         assert_eq!(everything(&dir), before, "force: {force}");
     }
 
@@ -553,10 +587,10 @@ fn two_tables_renamed_from_the_same_one_are_refused(engine: &TestEngine) {
     run_on(&entities, &path, false, engine).unwrap();
     assert_eq!(generated(&path).len(), 2);
 }
-on_every_engine!(two_tables_renamed_from_the_same_one_are_refused);
+on_every_engine!(two_tables_changed_from_the_same_one_are_refused);
 
 const BOSS: &str = r#"model! { Boss, table: "boss", pk: id => i32, { name: text [required], } }"#;
-const BAKERY_WITH_BOSS: &str = r#"model! { Bakery, table: "bakery", renamed_from: "shop", pk: id => i32, { name: text [required], boss_id: int [nullable] },
+const BAKERY_WITH_BOSS: &str = r#"model! { Bakery, table: "bakery", changed_from: "shop", pk: id => i32, { name: text [required], boss_id: int [nullable] },
     relations: { belongs_to: boss via boss_id [set_null] } }"#;
 
 // A renamed table that gets, in the same run, a key to a table of that run:
@@ -566,7 +600,7 @@ fn a_rename_with_a_key_to_a_table_of_the_same_run_is_refused(engine: &TestEngine
     let (entities, path) = project(&dir);
     fs::write(format!("{entities}/shop.rs"), SHOP_ONLY).unwrap();
     run_on(&entities, &path, false, engine).unwrap();
-    applied(&entities, &path);
+    applied(&entities, &path, engine);
     fs::remove_file(format!("{entities}/shop.rs")).unwrap();
     fs::write(format!("{entities}/bakery.rs"), BAKERY_WITH_BOSS).unwrap();
     fs::write(format!("{entities}/boss.rs"), BOSS).unwrap();
@@ -579,6 +613,10 @@ fn a_rename_with_a_key_to_a_table_of_the_same_run_is_refused(engine: &TestEngine
             tf(key::RENAME_WITH_NEW_KEY, &["bakery", "boss"]),
             "force: {force}"
         );
+        assert_eq!(
+            Refusal::about_of(&error),
+            [About::Table("bakery".to_string())]
+        );
         assert_eq!(everything(&dir), before, "force: {force}");
     }
 
@@ -586,7 +624,7 @@ fn a_rename_with_a_key_to_a_table_of_the_same_run_is_refused(engine: &TestEngine
     fs::remove_file(format!("{entities}/bakery.rs")).unwrap();
     fs::write(format!("{entities}/shop.rs"), SHOP_ONLY).unwrap();
     run_on(&entities, &path, false, engine).unwrap();
-    applied(&entities, &path);
+    applied(&entities, &path, engine);
     fs::remove_file(format!("{entities}/shop.rs")).unwrap();
     fs::write(format!("{entities}/bakery.rs"), BAKERY_WITH_BOSS).unwrap();
     run_on(&entities, &path, false, engine).unwrap();
@@ -852,17 +890,12 @@ fn destructive_cases() -> Vec<Case> {
 // A missing length or precision is shown as the default one, on either side.
 #[test]
 fn a_narrowing_with_no_limit_names_the_default() {
-    use crate::migration::{Destructive, DestructiveItem};
+    use crate::migration::DestructiveItem;
     let default = t(runique_i18n::keys::cli::makemigrations::label::DEFAULT_LENGTH);
-    let line = |item| {
-        Destructive {
-            table: "items".into(),
-            item,
-        }
-        .to_string()
-    };
+    let line = |item: DestructiveItem| item.to_string();
     assert_eq!(
         line(DestructiveItem::NarrowLength {
+            table: "items".into(),
             column: "name".into(),
             from: Some(300),
             to: None,
@@ -874,6 +907,7 @@ fn a_narrowing_with_no_limit_names_the_default() {
     );
     assert_eq!(
         line(DestructiveItem::NarrowDecimal {
+            table: "items".into(),
             column: "price".into(),
             from: None,
             to: Some((10, 2)),
@@ -885,6 +919,7 @@ fn a_narrowing_with_no_limit_names_the_default() {
     );
     assert_eq!(
         line(DestructiveItem::NarrowDecimal {
+            table: "items".into(),
             column: "price".into(),
             from: Some((10, 2)),
             to: None,
@@ -921,10 +956,8 @@ fn each_destructive_change_is_reported_by_its_own_line() {
             find(schemas_of(&case.before)),
             find(schemas_of(&case.after)),
         );
-        let changes = table_changes(case.table, &compare(&before, &after));
-
         assert_eq!(
-            collect_destructive_messages(std::slice::from_ref(&changes)),
+            crate::migration::tests::destructive_lines(&compare(&before, &after)),
             [case.line],
             "{}",
             case.what
@@ -934,6 +967,7 @@ fn each_destructive_change_is_reported_by_its_own_line() {
             UpdateFound::collect_columns(&before, &after, &renamed)
                 .treat()
                 .validate()
+                .unwrap()
                 .unmigrated_types
                 .len(),
             usize::from(case.what == "a changed type"),
@@ -944,8 +978,11 @@ fn each_destructive_change_is_reported_by_its_own_line() {
 
     // A table dropped, found by its name alone.
     assert_eq!(
-        dropped_table_messages(&["items".to_string()]),
-        [tf(key::DESTRUCTIVE_DROP_TABLE, &["items"])]
+        crate::migration::DestructiveItem::DropTable {
+            table: "items".into()
+        }
+        .to_string(),
+        tf(key::DESTRUCTIVE_DROP_TABLE, &["items"])
     );
 }
 
@@ -954,13 +991,14 @@ fn each_destructive_change_is_reported_by_its_own_line() {
 // it, the migration is written.
 fn every_destructive_change_is_refused_without_force_and_written_with_it(engine: &TestEngine) {
     for case in destructive_cases() {
+        nothing_applied(engine);
         let dir = TempDir::new();
         let (entities, path) = project(&dir);
         for (name, source) in &case.before {
             fs::write(format!("{entities}/{name}"), source).unwrap();
         }
         run_on(&entities, &path, false, engine).unwrap();
-        applied(&entities, &path);
+        applied(&entities, &path, engine);
         for (name, source) in &case.after {
             fs::write(format!("{entities}/{name}"), source).unwrap();
         }
@@ -992,7 +1030,7 @@ fn a_harmless_change_needs_no_force(engine: &TestEngine) {
     let (entities, path) = project(&dir);
     fs::write(format!("{entities}/user.rs"), USERS).unwrap();
     run_on(&entities, &path, false, engine).unwrap();
-    applied(&entities, &path);
+    applied(&entities, &path, engine);
     fs::write(format!("{entities}/user.rs"), USERS_BIO).unwrap();
 
     run_on(&entities, &path, false, engine).unwrap();
@@ -1000,3 +1038,147 @@ fn a_harmless_change_needs_no_force(engine: &TestEngine) {
     assert_eq!(generated(&path).len(), 2);
 }
 on_every_engine!(a_harmless_change_needs_no_force);
+
+// ── A value taken out of an enum, at the guard itself ────────────────────────
+
+fn enum_table(table: &str, column: &str, of: &str, values: &[&str]) -> ParsedSchema {
+    ParsedSchema {
+        table_name: table.into(),
+        columns: vec![ParsedColumn {
+            name: column.into(),
+            enum_name: Some(of.into()),
+            enum_string_values: values.iter().map(|value| value.to_string()).collect(),
+            ..ParsedColumn::default()
+        }],
+        ..ParsedSchema::default()
+    }
+}
+
+fn value_out(enum_name: &str, value: &str, change_to: Option<&str>) -> Delete {
+    Delete::EnumValue(DeleteEnumValue {
+        enum_name: enum_name.into(),
+        value: value.into(),
+        change_to: change_to.map(str::to_string),
+    })
+}
+
+fn guard(
+    models: Vec<ParsedSchema>,
+    extensions: Vec<ParsedSchema>,
+    removed: Vec<Delete>,
+) -> anyhow::Result<()> {
+    use crate::migration::{
+        builder_data::read::ReadState,
+        utils::treat::destructive::validate::enum_value_without_change,
+    };
+    let state = ReadState {
+        models,
+        extensions,
+        ..ReadState::default()
+    };
+    enum_value_without_change(&state, &deleted_of(removed))
+}
+
+// A value that leaves, with no replacement, is refused when a column of a
+// model or of an `extend!{}` block uses its enum, whatever the casing of the
+// name the column gives it; every such column is named, models first.
+#[test]
+fn a_removed_value_is_refused_when_a_column_uses_its_enum() {
+    let error = guard(
+        vec![enum_table("books", "genre", "Genre", &["Roman"])],
+        vec![enum_table("eihwaz_users", "style", "Genre", &["Roman"])],
+        vec![value_out("genre", "Poesie", None)],
+    )
+    .unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        tf(
+            key::ENUM_VALUE_WITHOUT_CHANGE,
+            &[
+                "Poesie",
+                "genre",
+                "books.genre, eihwaz_users.style",
+                "Poesie"
+            ]
+        )
+    );
+    assert_eq!(Refusal::about_of(&error), [About::Enum("genre".into())]);
+}
+
+// The other side: a value that goes with a replacement, a value of an enum no
+// column uses, a column that is no enum column, and a couple that is not a
+// value, pass. An unused value never hides a used one that comes after it.
+#[test]
+fn a_removed_value_passes_when_it_is_merged_or_no_column_uses_it() {
+    let books = || vec![enum_table("books", "genre", "Genre", &["Roman"])];
+
+    guard(
+        books(),
+        vec![],
+        vec![value_out("genre", "Poesie", Some("Roman"))],
+    )
+    .unwrap();
+    guard(books(), vec![], vec![value_out("mood", "Calm", None)]).unwrap();
+    guard(vec![], vec![], vec![value_out("genre", "Poesie", None)]).unwrap();
+
+    let no_enum = ParsedSchema {
+        table_name: "books".into(),
+        columns: vec![ParsedColumn {
+            name: "genre".into(),
+            ..ParsedColumn::default()
+        }],
+        ..ParsedSchema::default()
+    };
+    guard(
+        vec![no_enum],
+        vec![],
+        vec![value_out("genre", "Poesie", None)],
+    )
+    .unwrap();
+
+    let ignored = ParsedSchema {
+        columns: vec![ParsedColumn {
+            ignored: true,
+            ..enum_table("books", "genre", "Genre", &["Roman"])
+                .columns
+                .remove(0)
+        }],
+        ..enum_table("books", "genre", "Genre", &["Roman"])
+    };
+    guard(
+        vec![ignored],
+        vec![],
+        vec![value_out("genre", "Poesie", None)],
+    )
+    .unwrap();
+
+    guard(
+        books(),
+        vec![],
+        vec![Delete::Column(DeleteColumn {
+            table: "books".into(),
+            column: ParsedColumn::default(),
+        })],
+    )
+    .unwrap();
+
+    let error = guard(
+        books(),
+        vec![],
+        vec![
+            value_out("mood", "Calm", None),
+            value_out("genre", "Poesie", None),
+        ],
+    )
+    .unwrap_err();
+    assert!(error.to_string().contains("Poesie"), "{error}");
+    guard(
+        books(),
+        vec![],
+        vec![
+            value_out("genre", "Poesie", Some("Roman")),
+            value_out("genre", "Essai", Some("Roman")),
+        ],
+    )
+    .unwrap();
+}

@@ -1,6 +1,9 @@
 {
   "info": {
     "complete_up": "Migración completada.",
+    "finished": "Migración(es) terminada(s):\n  {}",
+    "applied_before_failure": "Aplicada(s) antes del error, se terminará(n) con el próximo `runique migration up`:\n  {}",
+    "snapshots_upgraded": "{} snapshot(s) actualizado(s) para registrar la longitud de las columnas (sin migración).",
     "running": "Ejecutando 'migrate {}' con el crate de migraciones '{}'...",
     "complete_down": "Reversión completada.",
     "crate_created": "Crate de migraciones creado en '{}'."
@@ -11,7 +14,7 @@
     "engine_unsupported": "Motor de base de datos no compatible con esta operación: {}.",
     "cargo_missing": "No se puede iniciar cargo. ¿Está Rust instalado y cargo en el PATH?",
     "failed": "El crate de migraciones falló en 'migrate {}' (código de salida: {}).",
-    "renamed_from_kept": "{}: no se pudieron quitar de este archivo los `renamed_from` aplicados. Quítelos a mano.",
+    "changed_from_kept": "{}: no se pudieron quitar de este archivo los `changed_from` aplicados. Quítelos a mano.",
     "engine_defaulted": "Ni DATABASE_URL ni DB_ENGINE indican un motor conocido: el crate de migraciones usa SQLite. Cambie la feature de runique en '{}' si es necesario."
   }
 }

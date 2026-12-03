@@ -5,10 +5,13 @@ use super::*;
 mod answers;
 
 pub use answers::Diff;
-#[cfg(test)]
-pub(crate) use answers::table_changes;
+pub(in crate::migration::orchestrator) use answers::answers_of;
 
 mod from_master;
 mod recover;
 mod route;
 mod transmit;
+
+pub(crate) use recover::Recover;
+pub(crate) use route::CollectRoute;
+pub(crate) use transmit::Transmit;

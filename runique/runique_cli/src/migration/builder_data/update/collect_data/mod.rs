@@ -6,33 +6,47 @@ use crate::migration::{
     data::{
         column::{self, update::UpdateColumn},
         enum_column::{self, update::UpdateEnumColumn},
+        primary_key,
     },
     types::ParsedSchema,
 };
 
-/// What the finds found to redefine.
+/// What the finds found to redefine: the couples, and the tables whose
+/// primary key changed, one line each as `primary_key::find` writes it. A
+/// changed primary key is no couple: nothing migrates it yet, and the
+/// validation refuses it.
 #[derive(Clone, Debug, PartialEq, Default)]
-pub struct UpdateFound(pub Vec<Update>);
+pub struct UpdateFound {
+    pub couples: Vec<Update>,
+    pub primary_keys: Vec<String>,
+}
 
 impl UpdateFound {
     /// Everything redefined in the run, from what the read handed over:
     /// the columns of each table that has a snapshot, and those of the
-    /// extended framework tables. `renamed` is what the variant `rename`
+    /// extended framework tables; and the tables whose primary key changed. `renamed` is what the variant `rename`
     /// found: a renamed column is compared to what it was under its former
     /// name.
     pub(crate) fn collect(state: &ReadState, renamed: &RenameFound) -> Self {
-        let mut found = Vec::new();
+        let mut found = Self::default();
         for (previous, current) in compared_tables(state, &renamed.tables()) {
+            found
+                .primary_keys
+                .extend(primary_key::find(&previous, current));
             let renamed = renamed.in_table(&current.table_name);
-            found.extend(Self::collect_columns(&previous, current, &renamed).0);
+            found
+                .couples
+                .extend(Self::collect_columns(&previous, current, &renamed).couples);
         }
         for (previous, block) in compared_extensions(state) {
             if let Some(previous) = previous {
                 let renamed = renamed.in_table(&block.table_name);
-                found.extend(Self::collect_columns(previous, &block, &renamed).0);
+                found
+                    .couples
+                    .extend(Self::collect_columns(previous, &block, &renamed).couples);
             }
         }
-        Self(found)
+        found
     }
 
     /// What is redefined in the columns of a table, `previous` being its
@@ -47,8 +61,8 @@ impl UpdateFound {
         renamed: &RenameFound,
     ) -> Self {
         let (prev_cols, curr_cols) = (column::by_name(previous), column::by_name(current));
-        Self(
-            column::update::find(
+        Self {
+            couples: column::update::find(
                 &current.table_name,
                 &prev_cols,
                 &curr_cols,
@@ -60,16 +74,17 @@ impl UpdateFound {
                 None => Update::Column(updated),
             })
             .collect(),
-        )
+            primary_keys: Vec::new(),
+        }
     }
 
     /// The columns redefined.
     pub fn columns(&self) -> Vec<UpdateColumn> {
-        super::columns(self.0.iter())
+        super::columns(self.couples.iter())
     }
 
     /// The columns that enter an enum or leave it.
     pub fn enum_columns(&self) -> Vec<UpdateEnumColumn> {
-        super::enum_columns(self.0.iter())
+        super::enum_columns(self.couples.iter())
     }
 }

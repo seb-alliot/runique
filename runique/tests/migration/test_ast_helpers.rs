@@ -134,11 +134,11 @@ impl MigrationTrait for Migration {
 /// Integer-backed enums map to the integer column of their size.
 #[test]
 fn integer_enums_get_their_integer_column_type() {
-    use runique_cli::migration::parse_schema_from_source;
+    use runique_cli::migration::parse_model_from_source;
     let src = r#"model! { Item, table: "items", pk: id => i32,
         enums: { Tiny: i8 [A = 1, B = 2], Huge: i64 [X = 1, Y = 2] },
         { tiny: choice [enum(Tiny), required], huge: choice [enum(Huge), required] } }"#;
-    let schema = parse_schema_from_source(src).unwrap().unwrap().1;
+    let schema = parse_model_from_source(src).unwrap().unwrap().schema;
     let ty = |name: &str| {
         schema
             .columns

@@ -25,6 +25,7 @@ pub fn enums_of_schemas(schemas: &[ParsedSchema]) -> Vec<ParsedEnum> {
                     name,
                     values: column.enum_string_values.clone(),
                     places: vec![place],
+                    changes: column.enum_changes.clone(),
                 }),
             }
         }

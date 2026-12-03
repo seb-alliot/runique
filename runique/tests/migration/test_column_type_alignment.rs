@@ -9,7 +9,7 @@ use runique::{
     runique_dsl::ast::FormFieldType,
     sea_orm::sea_query::{ColumnType, StringLen},
 };
-use runique_cli::migration::parse_schema_from_source;
+use runique_cli::migration::parse_model_from_source;
 
 /// One DSL type: a `model!{}` with a single field `v`, the same declaration
 /// as text for the CLI's parser, and the column each side declares.
@@ -176,9 +176,10 @@ fn cases_of(kind: FormFieldType) -> Vec<Case> {
 /// The column the CLI creates for this declaration, as its generated
 /// migration builds it (`col_type_method`).
 fn migration_column_type(source: &str) -> ColumnType {
-    let (_, schema) = parse_schema_from_source(source)
+    let schema = parse_model_from_source(source)
         .unwrap()
-        .expect("the CLI parses the model");
+        .expect("the CLI parses the model")
+        .schema;
     let column = &schema.columns[0];
     match column.col_type.as_str() {
         "String" => ColumnType::String(column.max_length.map_or(StringLen::None, StringLen::N)),

@@ -28,13 +28,13 @@ fn a_precision_change_is_an_alter() {
     assert_eq!(diff.update.columns().len(), 1);
     let alter = alter_file("item", &diff);
     assert!(alter.contains(".decimal_len(12, 2)"), "{alter}");
-    assert!(collect_destructive_messages(&[table_changes("item", &diff)]).is_empty());
+    assert!(destructive_lines(&diff).is_empty());
 }
 
 #[test]
 fn a_precision_losing_digits_needs_force() {
     let diff = compare(&priced(10, 2), &priced(10, 1));
-    let messages = collect_destructive_messages(&[table_changes("item", &diff)]);
+    let messages = destructive_lines(&diff);
     assert!(
         messages
             .iter()
@@ -49,7 +49,7 @@ fn a_first_precision_on_an_old_decimal_needs_force() {
     old.columns[0].decimal_len = None;
     let diff = compare(&old, &priced(10, 2));
     assert_eq!(diff.update.columns().len(), 1);
-    let messages = collect_destructive_messages(&[table_changes("item", &diff)]);
+    let messages = destructive_lines(&diff);
     assert!(
         messages
             .iter()
@@ -90,13 +90,13 @@ fn growing_a_length_is_a_plain_alter() {
     assert_eq!(diff.update.columns().len(), 1);
     let alter = alter_file("post", &diff);
     assert!(alter.contains(".string_len(120)"), "{alter}");
-    assert!(collect_destructive_messages(&[table_changes("post", &diff)]).is_empty());
+    assert!(destructive_lines(&diff).is_empty());
 }
 
 #[test]
 fn shrinking_a_length_needs_force() {
     let diff = compare(&titled(120), &titled(80));
-    let messages = collect_destructive_messages(&[table_changes("post", &diff)]);
+    let messages = destructive_lines(&diff);
     assert!(
         messages.iter().any(|m| m.contains("length 120 -> 80")),
         "{messages:?}"

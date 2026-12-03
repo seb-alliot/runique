@@ -1,4 +1,5 @@
 use super::*;
+use crate::utils::Refusal;
 
 /// Reads every `.rs` file of `entities_path` and the `extend!{}` blocks it
 /// holds: a flat list, one `ParsedSchema` per block (several blocks can
@@ -16,10 +17,11 @@ pub(crate) fn read_extend_blocks(
         }
 
         let source = match fs::read_to_string(&path).with_context(|| {
-            tf(
+            Refusal::new(
                 runique_i18n::keys::cli::makemigrations::error::CANNOT_READ_FILE,
-                &[path.display()],
+                [path.display()],
             )
+            .about_file(path.display())
         }) {
             Ok(source) => source,
             Err(reason) => {
@@ -29,10 +31,11 @@ pub(crate) fn read_extend_blocks(
         };
 
         match parse_extend_blocks_from_source(&source).with_context(|| {
-            tf(
+            Refusal::new(
                 runique_i18n::keys::cli::makemigrations::error::INVALID_EXTEND,
-                &[path.display()],
+                [path.display()],
             )
+            .about_file(path.display())
         }) {
             Ok(blocks) => schemas.extend(blocks),
             Err(reason) => unreadable.push(reason),

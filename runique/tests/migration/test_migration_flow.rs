@@ -1,6 +1,6 @@
 //! Tests — Flux de migration complet (end-to-end)
 //! Couvre : scan_entities → la comparaison par les variantes → generate_create_file / generate_alter_file
-//!          → update_migration_lib → arborescence des fichiers produits
+//!          → arborescence des fichiers produits
 //!
 //! Ces tests reproduisent manuellement ce que `makemigrations::run()` fait,
 //! en utilisant uniquement des fonctions synchrones et des répertoires temporaires.
@@ -14,7 +14,6 @@ use runique_cli::migration::{
     seaorm_alter_module_name, seaorm_create_file_path, seaorm_create_module_name, snapshot_dir,
     snapshot_file_path,
     types::{ParsedColumn, ParsedFk, ParsedIndex, ParsedSchema},
-    update_migration_lib,
 };
 use std::{
     fs,
@@ -523,74 +522,6 @@ fn test_flow_generate_alter_type_change_commente() {
 }
 
 // ═══════════════════════════════════════════════════════════════
-// ÉTAPE 5 — update_migration_lib + structure de fichiers
-// ═══════════════════════════════════════════════════════════════
-
-#[test]
-fn test_flow_update_lib_cree_lib_rs() {
-    let base = tmp("flow_lib_create");
-    let mig = migrations_dir(&base);
-    let module = "m20260301_120000_create_users_table";
-
-    update_migration_lib(mig.to_str().unwrap(), module).unwrap();
-
-    let lib = mig.join("lib.rs");
-    assert!(lib.exists(), "lib.rs doit être créé");
-
-    let content = fs::read_to_string(&lib).unwrap();
-    assert!(content.contains("use sea_orm_migration::prelude::*;"));
-    assert!(content.contains("pub struct Migrator;"));
-    assert!(content.contains("impl MigratorTrait for Migrator"));
-    assert!(content.contains(&format!("mod {};", module)));
-    assert!(content.contains(&format!("Box::new({}::Migration)", module)));
-}
-
-#[test]
-fn test_flow_update_lib_ajoute_plusieurs_modules() {
-    let base = tmp("flow_lib_multi");
-    let mig = migrations_dir(&base);
-
-    let modules = [
-        "m20260301_100000_create_users_table",
-        "m20260301_110000_create_posts_table",
-        "m20260301_120000_create_comments_table",
-    ];
-
-    for m in &modules {
-        update_migration_lib(mig.to_str().unwrap(), m).unwrap();
-    }
-
-    let content = fs::read_to_string(mig.join("lib.rs")).unwrap();
-    for m in &modules {
-        assert!(
-            content.contains(&format!("mod {};", m)),
-            "module {} absent",
-            m
-        );
-        assert!(
-            content.contains(&format!("Box::new({}::Migration)", m)),
-            "Box::new pour {} absent",
-            m
-        );
-    }
-}
-
-#[test]
-fn test_flow_update_lib_idempotent() {
-    let base = tmp("flow_lib_idempotent");
-    let mig = migrations_dir(&base);
-    let module = "m20260301_100000_create_users_table";
-
-    update_migration_lib(mig.to_str().unwrap(), module).unwrap();
-    update_migration_lib(mig.to_str().unwrap(), module).unwrap();
-    update_migration_lib(mig.to_str().unwrap(), module).unwrap();
-
-    let content = fs::read_to_string(mig.join("lib.rs")).unwrap();
-    let count = content.matches(&format!("mod {};", module)).count();
-    assert_eq!(count, 1, "Le module ne doit apparaître qu'une fois");
-}
-
-// ═══════════════════════════════════════════════════════════════
 // ÉTAPE 6 — Flux complet : scan → generate → écriture fichiers
 // ═══════════════════════════════════════════════════════════════
 
@@ -613,21 +544,13 @@ fn test_flow_complet_premiere_migration() {
     fs::create_dir_all(snapshot_dir(mig.to_str().unwrap())).unwrap();
 
     for schema in &schemas {
-        let module = seaorm_create_module_name(ts, &schema.table_name);
         let file_path = seaorm_create_file_path(mig.to_str().unwrap(), ts, &schema.table_name);
         let snap_path = snapshot_file_path(mig.to_str().unwrap(), &schema.table_name);
 
         let content = generate_create_file(schema);
         fs::write(&file_path, &content).unwrap();
         fs::write(&snap_path, &content).unwrap();
-
-        update_migration_lib(mig.to_str().unwrap(), &module).unwrap();
     }
-
-    // 4. Vérifications — lib.rs
-    let lib_content = fs::read_to_string(mig.join("lib.rs")).unwrap();
-    assert!(lib_content.contains("create_users_table"));
-    assert!(lib_content.contains("create_posts_table"));
 
     // 5. Vérifications — fichiers migration
     let users_file = mig.join(format!("m{}_create_users_table.rs", ts));
@@ -689,20 +612,15 @@ fn test_flow_complet_migration_alter() {
 
     // Génère le fichier ALTER
     let alter_content = alter_file("users", &diff);
-    let module = seaorm_alter_module_name(ts, "users");
     let alter_path = seaorm_alter_file_path(mig.to_str().unwrap(), ts, "users");
 
     fs::write(&alter_path, &alter_content).unwrap();
-    update_migration_lib(mig.to_str().unwrap(), &module).unwrap();
 
     // Vérifications
     assert!(
         std::path::Path::new(&alter_path).exists(),
         "fichier ALTER doit exister"
     );
-
-    let lib_content = fs::read_to_string(mig.join("lib.rs")).unwrap();
-    assert!(lib_content.contains("alter_users_table"));
 
     let content = fs::read_to_string(&alter_path).unwrap();
     assert!(content.contains("phone"), "nouvelle colonne dans ALTER");

@@ -20,7 +20,9 @@ pub fn create_new_project(name: &str) -> Result<()> {
     let project_dir = Path::new(name);
     // A creation the power cut short is taken back first: the folder it left
     // would otherwise be refused as an existing project.
-    repair_interrupted_run(project_dir)?;
+    if repair_interrupted_run(project_dir)? {
+        crate::master::display::run_repaired(project_dir);
+    }
     if project_dir.exists() {
         anyhow::bail!(
             "{}",

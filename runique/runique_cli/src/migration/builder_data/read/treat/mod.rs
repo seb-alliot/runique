@@ -13,7 +13,6 @@ mod list_tables;
 mod model_to_parsed_schema;
 mod name_change;
 mod parse_model_from_source;
-mod parse_schema_from_source;
 mod parsed_model;
 
 // A snapshot, which is SeaORM code, into its table.
@@ -52,18 +51,18 @@ mod adopt_lengths;
 mod db_columns;
 mod merge_extend_schemas;
 mod models;
+mod pause;
 mod without_lengths;
 
 use col_type::col_type;
 pub(crate) use decl_to_column::decl_to_column;
 use declared_renames::declared_renames;
-use enum_values::enum_values;
+use enum_values::{enum_changes, enum_values};
 use find_enum::find_enum;
 use list_tables::list_tables;
 use model_to_parsed_schema::model_to_parsed_schema;
 pub use name_change::NameChange;
 pub use parse_model_from_source::parse_model_from_source;
-pub use parse_schema_from_source::parse_schema_from_source;
 pub use parsed_model::ParsedModel;
 
 use extract_column_type_enum_struct::extract_column_type_enum_struct;
@@ -92,7 +91,7 @@ pub use method_names_in_expr::method_names_in_expr;
 
 pub use enums_of_schemas::enums_of_schemas;
 pub use parse_enum_snapshot::parse_enum_snapshot;
-pub use previous_enums::{enum_snapshot_upgrades, previous_enums, with_enum_values};
+pub use previous_enums::{previous_enums, with_enum_values};
 
 pub(crate) use adopt_extension_lengths::adopt_extension_lengths;
 pub(crate) use adopt_lengths::adopt_lengths;
@@ -105,17 +104,13 @@ use without_lengths::without_lengths;
 
 use super::{ReadState, collect_data::CollectSnapshots};
 use crate::migration::{
-    builder_data::read::{
-        collect_data::{MacroCollector, snapshots::enum_snapshot_file_path},
-        validate::located,
-    },
+    builder_data::read::{collect_data::MacroCollector, validate::located},
     types::{
         ColumnType, EnumPlace, FkAction, ParsedColumn, ParsedEnum, ParsedFk, ParsedIndex,
         ParsedSchema,
     },
-    up::apply::prepare::generate_enum_snapshot_file,
 };
-use anyhow::{Result, bail};
+use anyhow::Result;
 use quote::ToTokens;
 use runique_dsl::{
     ast::{
@@ -124,7 +119,6 @@ use runique_dsl::{
     },
     form_field_to_field_def, snake_case,
 };
-use runique_i18n::tf;
 use syn::{Expr, ExprCall, ExprLit, ExprMethodCall, Lit, visit::Visit};
 
 pub(in crate::migration::builder_data::read) struct TreatRead {
@@ -141,7 +135,6 @@ impl CollectSnapshots {
         let treated = treat_models(self.declared.files, &self.declared.extensions);
         let extensions = merge_extend_schemas(self.declared.extensions);
         let snapshots_without_lengths = without_lengths(&self.snapshots);
-        let extension_snapshots_without_lengths = without_lengths(&self.extension_snapshots);
         let extension_snapshots = adopt_extension_lengths(self.extension_snapshots, &extensions);
         TreatRead {
             state: ReadState {
@@ -153,7 +146,6 @@ impl CollectSnapshots {
                 snapshots: self.snapshots.into_iter().map(|read| read.schema).collect(),
                 snapshots_without_lengths,
                 extension_snapshots,
-                extension_snapshots_without_lengths,
                 enums: self.enums,
             },
             checks: treated.checks,

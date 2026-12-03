@@ -3,8 +3,9 @@ mod launch_crate;
 pub(crate) use launch_crate::launch_crate;
 
 use crate::master::crate_dir;
+use crate::utils::Refusal;
 use anyhow::{Context, Result};
-use runique_i18n::{t, tf};
+use runique_i18n::tf;
 use std::path::Path;
 
 /// `cargo run` on the migration crate behind `migrations_path`, from the
@@ -36,17 +37,15 @@ async fn launch(migrations_path: &str, args: &[&str], url: &str) -> Result<()> {
     let status = command
         .status()
         .await
-        .with_context(|| t(runique_i18n::keys::cli::migrate::error::CARGO_MISSING).into_owned())?;
+        .with_context(|| Refusal::bare(runique_i18n::keys::cli::migrate::error::CARGO_MISSING))?;
 
     if !status.success() {
         let code = format!("{:?}", status.code());
-        anyhow::bail!(
-            "{}",
-            tf(
-                runique_i18n::keys::cli::migrate::error::FAILED,
-                &[args[0], code.as_str()]
-            )
-        );
+        return Err(Refusal::new(
+            runique_i18n::keys::cli::migrate::error::FAILED,
+            [args[0], code.as_str()],
+        )
+        .into());
     }
     Ok(())
 }

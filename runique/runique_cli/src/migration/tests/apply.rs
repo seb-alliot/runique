@@ -550,8 +550,10 @@ fn a_crate_that_fails_stops_the_command(engine: &TestEngine) {
         }
     }
 
-    // The crate answers, still: every command goes through.
+    // The crate answers, still: every command goes through, and `up`
+    // finishes what the database applied.
     exit_with(&dir, 0);
+    record_in_database(&migrations, engine);
     for command in [Command::Status, Command::Down(1), Command::Up] {
         command_on(
             command,
@@ -604,8 +606,10 @@ fn the_crate_gets_the_address_that_answered() {
 
 // ── What `up` records once the crate succeeded ───────────────────────────────
 
-// Every migration waiting loses its tag and each table touched gets its
-// snapshot, written from its model; what no migration touched gets none.
+// Every migration the database applied loses its tag and each table touched
+// gets its snapshot, written from its model; what no migration touched gets
+// none. The crate of these tests applies nothing: the database is given
+// what a real one records.
 fn up_records_what_it_applied(engine: &TestEngine) {
     let dir = TempDir::new();
     let (entities, migrations) = crate_project(&dir);
@@ -620,6 +624,7 @@ fn up_records_what_it_applied(engine: &TestEngine) {
     }
     assert!(!Path::new(&snapshot_file_path(&migrations, "users")).exists());
 
+    record_in_database(&migrations, engine);
     command_on(
         Command::Up,
         &entities,
@@ -635,7 +640,7 @@ fn up_records_what_it_applied(engine: &TestEngine) {
         assert!(!has_marker(&content, WAIT_MIGRATION), "{module}");
     }
     for (table, model) in [("users", USERS), ("posts", POSTS)] {
-        let schema = parse_schema_from_source(model).unwrap().unwrap().1;
+        let schema = parse_model_from_source(model).unwrap().unwrap().schema;
         assert_eq!(
             fs::read_to_string(snapshot_file_path(&migrations, table)).unwrap(),
             generate_snapshot_file(&schema),
@@ -645,6 +650,111 @@ fn up_records_what_it_applied(engine: &TestEngine) {
     assert_eq!(launched(&dir).unwrap().0, "up");
 }
 on_every_engine!(up_records_what_it_applied);
+
+// The mark leaves a migration once the database applied it, and not before:
+// a crate that answered without applying anything finishes none, whatever
+// the code it ends on. Not a file moves, and the next `makemigrations` still
+// stops on them.
+fn up_finishes_nothing_the_database_did_not_apply(engine: &TestEngine) {
+    let dir = TempDir::new();
+    let (entities, migrations) = crate_project(&dir);
+    fs::write(format!("{entities}/user.rs"), USERS).unwrap();
+    fs::write(format!("{entities}/post.rs"), POSTS).unwrap();
+    run_on(&entities, &migrations, false, engine).unwrap();
+    let waiting = sources(&dir);
+
+    command_on(
+        Command::Up,
+        &entities,
+        &migrations,
+        &engine.url,
+        engine.features,
+        &AtomicBool::new(false),
+    )
+    .unwrap();
+
+    assert_eq!(launched(&dir).unwrap().0, "up");
+    assert_eq!(sources(&dir), waiting);
+    assert_eq!(marked(&migrations), lib_modules(&migrations).unwrap());
+    assert!(!crate::atomic::interrupted(Path::new(&migrations)));
+}
+on_every_engine!(up_finishes_nothing_the_database_did_not_apply);
+
+// The database applied the first migration only: it alone is finished, the
+// second keeps its mark and its table gets no snapshot.
+fn up_finishes_only_the_migrations_the_database_applied(engine: &TestEngine) {
+    let dir = TempDir::new();
+    let (entities, migrations) = crate_project(&dir);
+    fs::write(format!("{entities}/user.rs"), USERS).unwrap();
+    fs::write(format!("{entities}/post.rs"), POSTS).unwrap();
+    run_on(&entities, &migrations, false, engine).unwrap();
+    let modules = lib_modules(&migrations).unwrap();
+    assert_eq!(modules.len(), 2);
+    let (first, second) = (&modules[0], &modules[1]);
+
+    block_on(async {
+        let db = sea_orm::Database::connect(&engine.url).await.unwrap();
+        create_migrations_table(&db).await;
+        record(&db, first).await;
+        db.close().await.unwrap();
+    });
+    command_on(
+        Command::Up,
+        &entities,
+        &migrations,
+        &engine.url,
+        engine.features,
+        &AtomicBool::new(false),
+    )
+    .unwrap();
+
+    assert_eq!(marked(&migrations), std::slice::from_ref(second));
+    let table_of = |module: &str| {
+        let (_, table) = crate::migration::migration_target(module).unwrap();
+        table.to_string()
+    };
+    assert!(Path::new(&snapshot_file_path(&migrations, &table_of(first))).exists());
+    assert!(!Path::new(&snapshot_file_path(&migrations, &table_of(second))).exists());
+}
+on_every_engine!(up_finishes_only_the_migrations_the_database_applied);
+
+// A migration the database applied that `lib.rs` doesn't name stops `up`
+// before the crate is launched, and nothing is touched.
+fn up_stops_on_a_migration_lib_does_not_name(engine: &TestEngine) {
+    const OTHER: &str = "m20250101_000000_create_tags_table";
+    let dir = TempDir::new();
+    let (entities, migrations) = crate_project(&dir);
+    fs::write(format!("{entities}/user.rs"), USERS).unwrap();
+    run_on(&entities, &migrations, false, engine).unwrap();
+    block_on(async {
+        let db = sea_orm::Database::connect(&engine.url).await.unwrap();
+        create_migrations_table(&db).await;
+        record(&db, OTHER).await;
+        db.close().await.unwrap();
+    });
+    let before = sources(&dir);
+
+    let error = command_on(
+        Command::Up,
+        &entities,
+        &migrations,
+        &engine.url,
+        engine.features,
+        &AtomicBool::new(false),
+    )
+    .unwrap_err();
+
+    assert_eq!(
+        error.to_string(),
+        tf(
+            runique_i18n::keys::cli::makemigrations::error::APPLIED_UNKNOWN,
+            &[OTHER]
+        )
+    );
+    assert!(launched(&dir).is_none(), "the crate was launched");
+    assert_eq!(sources(&dir), before);
+}
+on_every_engine!(up_stops_on_a_migration_lib_does_not_name);
 
 // Neither `down` nor `status` records anything: the tags stay.
 fn down_and_status_record_nothing(engine: &TestEngine) {
@@ -676,6 +786,7 @@ fn up_with_nothing_waiting_changes_nothing(engine: &TestEngine) {
     let (entities, migrations) = crate_project(&dir);
     fs::write(format!("{entities}/user.rs"), USERS).unwrap();
     run_on(&entities, &migrations, false, engine).unwrap();
+    record_in_database(&migrations, engine);
     command_on(
         Command::Up,
         &entities,
@@ -685,6 +796,7 @@ fn up_with_nothing_waiting_changes_nothing(engine: &TestEngine) {
         &AtomicBool::new(false),
     )
     .unwrap();
+    assert!(marked(&migrations).is_empty());
     let settled = sources(&dir);
     forget_launch(&dir);
 
@@ -704,6 +816,43 @@ fn up_with_nothing_waiting_changes_nothing(engine: &TestEngine) {
 }
 on_every_engine!(up_with_nothing_waiting_changes_nothing);
 
+// A snapshot written before column lengths were recorded is written again
+// by `up` from its model, even when no migration is to be finished; once
+// written, the next `up` leaves it as it is.
+fn up_writes_again_a_snapshot_of_a_former_format(engine: &TestEngine) {
+    let dir = TempDir::new();
+    let (entities, migrations) = crate_project(&dir);
+    fs::write(format!("{entities}/user.rs"), USERS).unwrap();
+    run_on(&entities, &migrations, false, engine).unwrap();
+    record_in_database(&migrations, engine);
+    let up = || {
+        command_on(
+            Command::Up,
+            &entities,
+            &migrations,
+            &engine.url,
+            engine.features,
+            &AtomicBool::new(false),
+        )
+        .unwrap()
+    };
+    up();
+    let snapshot = snapshot_file_path(&migrations, "users");
+    let written = fs::read_to_string(&snapshot).unwrap();
+    assert!(written.starts_with(SNAPSHOT_LENGTHS_MARKER), "{written}");
+
+    fs::write(&snapshot, without_marker(&written, SNAPSHOT_LENGTHS_MARKER)).unwrap();
+    up();
+    assert_eq!(fs::read_to_string(&snapshot).unwrap(), written);
+    assert!(marked(&migrations).is_empty());
+    assert!(!crate::atomic::interrupted(Path::new(&migrations)));
+
+    let settled = sources(&dir);
+    up();
+    assert_eq!(sources(&dir), settled);
+}
+on_every_engine!(up_writes_again_a_snapshot_of_a_former_format);
+
 // `Pk` in a model is the type the project's features give it: the snapshot
 // `up` writes holds that type.
 fn up_writes_the_snapshot_with_the_key_of_the_project(engine: &TestEngine) {
@@ -714,6 +863,7 @@ fn up_writes_the_snapshot_with_the_key_of_the_project(engine: &TestEngine) {
         (Some("big-pk"), ColumnType::BigInteger),
         (Some("pk-uuid"), ColumnType::Uuid),
     ] {
+        nothing_applied(engine);
         let dir = TempDir::new();
         let (entities, migrations) = crate_project(&dir);
         let extra: Vec<&str> = feature.into_iter().collect();
@@ -724,6 +874,7 @@ fn up_writes_the_snapshot_with_the_key_of_the_project(engine: &TestEngine) {
         )
         .unwrap();
         run_with(&entities, &migrations, false, engine, &extra).unwrap();
+        record_in_database(&migrations, engine);
 
         command_on(
             Command::Up,
@@ -746,17 +897,6 @@ fn up_writes_the_snapshot_with_the_key_of_the_project(engine: &TestEngine) {
 on_every_engine!(up_writes_the_snapshot_with_the_key_of_the_project);
 
 // ── What the database says it applied ────────────────────────────────────────
-
-/// The address of a database of its own for the test `tag`: a test of
-/// `seaql_migrations` can't share the one the commands run on.
-fn applied_url(engine: &TestEngine, tag: &str) -> String {
-    let suffix = format!("cli_applied_{tag}");
-    match engine.engine {
-        DatabaseEngine::SQLite => "sqlite::memory:".to_string(),
-        DatabaseEngine::PostgreSQL => database_named("DATABASE_URL_PG", &suffix).unwrap(),
-        DatabaseEngine::MySQL => database_named("DATABASE_URL_MYSQL", &suffix).unwrap(),
-    }
-}
 
 /// The database at `url`, without any `seaql_migrations`.
 async fn applied_database(url: &str) -> sea_orm::DatabaseConnection {
@@ -798,7 +938,7 @@ async fn read_applied(db: &sea_orm::DatabaseConnection) -> Vec<String> {
 
 // No table: nothing was ever applied. A table with nothing in it: the same.
 fn a_database_that_applied_nothing_has_no_migration(engine: &TestEngine) {
-    let url = applied_url(engine, "none");
+    let url = engine.url.clone();
     block_on(async {
         let db = applied_database(&url).await;
         assert!(read_applied(&db).await.is_empty());
@@ -811,7 +951,7 @@ on_every_engine!(a_database_that_applied_nothing_has_no_migration);
 
 // One, then several: oldest first, whatever the order they were recorded in.
 fn the_applied_migrations_are_read_oldest_first(engine: &TestEngine) {
-    let url = applied_url(engine, "some");
+    let url = engine.url.clone();
     block_on(async {
         let db = applied_database(&url).await;
         create_migrations_table(&db).await;

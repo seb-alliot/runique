@@ -22,12 +22,12 @@ Runique keeps in `migration/src/snapshots/` the state of each table **as it was 
 
 - added tables, and added or dropped columns;
 - **tables to drop**: a table Runique migrated (it has its snapshot) that no model produces any more (see "Dropping a table" below);
-- **column renames** through `[renamed_from: "old"]`: a `RENAME COLUMN` instead of a `DROP` + `ADD` (without that hint, the non-interactive tool can't guess the intent);
-- changes of type, nullability, uniqueness, default value and **length** (`max_length`);
-- added, dropped or renamed enum values (a rename is **one** operation);
+- **column renames** through `[changed_from: "old"]`: a `RENAME COLUMN` instead of a `DROP` + `ADD` (without that hint, the non-interactive tool can't guess the intent);
+- changes of type, nullability, uniqueness, **default value** and **length** (`max_length`); a default taken away is set to `NULL` under PostgreSQL and goes with the redefined column under MySQL; under SQLite no column is redefined (the file says so);
+- added or dropped enum values, and values renamed or merged through `[changed_from: "old"]` on the value that stays (a rename is **one** operation; nothing is guessed from the order of the values);
 - added or dropped foreign keys and indexes.
 
-A snapshot written before 3.0 has no column lengths: it takes the model's once, without producing a migration, and is then rewritten with them.
+A snapshot written before 3.0 has no column lengths: `makemigrations` takes the model's, without producing a migration. The next `runique migration up` rewrites it once from the model, even when it has no migration to finish; from then on, a length change is followed. Likewise, an enum known only from the snapshots of its tables (a project migrated before enums had a snapshot of their own) gets its own at the next `migration up`, with the values the database has.
 
 ### Pass 3: generation
 
@@ -52,18 +52,19 @@ A migration file is written once and must apply on any engine. What only concern
 
 The passes above only *compute* an in-memory plan — nothing is written until the full plan (`model!{}` changes plus `extend!{}` changes) is assembled and validated:
 
-1. **Destructive guard**: blocked unless `makemigrations --force` is passed:
+1. **Destructive guard**: asked table by table (a table refused is set aside for the run), applied without a question with `makemigrations --force`, refused without a terminal:
     - `DROP COLUMN`;
     - column type change;
     - `nullable → not null`;
     - **length shrink** (smaller `max_length`, or a length added to a column that had none);
     - foreign key removal;
-    - adding an `ON DELETE CASCADE` key on an existing table.
+    - adding an `ON DELETE CASCADE` key on an existing table;
+    - the enum types of a dropped table (listed with it, no question of their own: they stay when the table is set aside).
 
-   The check covers both `model!{}` and `extend!{}` changes.
+   The check covers both `model!{}` and `extend!{}` changes. An enum value taken out that a column uses, with no `changed_from` saying which value its rows take, stops the run on its own, after the questions, and `--force` doesn't lift it.
 
    > **Exception — column type change**: `--force` unblocks the command, but **never** generates the real `ALTER` for a type change (`String → Decimal`, etc.). The generated file only contains a `// Manual migration required.` comment — write it yourself. The console says so in yellow after the generation, column by column. The other destructive categories generate the real SQL as soon as `--force` is passed. This exception is deliberate: a generic type conversion has no reliable cross-engine cast rule (Postgres needs an explicit `USING`, MySQL converts according to its SQL mode, SQLite doesn't support `ALTER COLUMN TYPE` at all).
-2. **Protected writing**: the migrations, `lib.rs` and the folders created for them are written as one batch, together with the removal of the pending migrations being replaced. On a write error, everything is undone: the generated files are removed, the replaced migrations and `lib.rs` go back to their previous state. A hard stop (power cut, `kill -9`) is repaired by the next run, from the journal left in `migration/src/`. See [Atomic file writes](/docs/en/architecture/atomic).
+2. **Protected writing**: the migrations, `lib.rs` and the folders created for them are written as one batch. On a write error, everything is undone: the generated files are removed, and `lib.rs` goes back to its previous state. A hard stop (power cut, `kill -9`) is repaired by the next run, from the journal left in `migration/src/`. See [Atomic file writes](/docs/en/architecture/atomic).
 
 ---
 
@@ -81,17 +82,20 @@ Removing a model drops its table. The rule: a table has a snapshot in `migration
 
 ```
 $ runique makemigrations
-Destructive changes detected:
+
+Table `menus`, destructive changes:
   menus: DROP TABLE (data loss)
-Use --force to apply these destructive changes.
+? Apply them? If not, the table is set aside for this run. ›
+  yes
+❯ no
 ```
 
-Without `--force`, nothing is written, not even the other changes of the run. With `--force`, `makemigrations` writes a migration `m…_drop_menus_table.rs`:
+Answered no, the table is set aside for this run, the other changes go on. Answered yes, or with `--force`, `makemigrations` writes a migration `m…_drop_menus_table.rs`:
 
 - `up` does a `DROP TABLE IF EXISTS`: a table already gone doesn't fail `runique migration up`;
 - `down` creates the table again from its snapshot. It comes back **empty**: the rows are lost as soon as the drop is applied.
 
-The snapshot stays as long as the drop isn't applied; `runique migration up` then removes it. In between, running `makemigrations` again rewrites nothing, and if you put the model back, the pending drop migration goes away by itself.
+The snapshot stays as long as the drop isn't applied; `runique migration up` then removes it. In between, `makemigrations` stops on that pending migration (see "Running again before applying"). If you put the model back once it is applied, the table is created again by a migration of its own, empty.
 
 **What counts as a removed model.** The reader only sees the `.rs` files of the first level of `src/entities/`, `mod.rs` excepted. A model commented out, moved to a sub-folder or into `mod.rs`, or whose file changes extension, is absent for it: its table is proposed for dropping. The block without `--force` is the only safety net: read the list before forcing. To keep the model without its table being touched, use `managed: false` (section "Pausing a table", below).
 
@@ -106,14 +110,14 @@ The snapshot stays as long as the drop isn't applied; `runique migration up` the
 - You kept its `belongs_to`: the command stops with an error, with or without `--force`. Making your models agree is your job, and the project wouldn't compile anyway.
 - You removed its `belongs_to`: its migration removes the key, then the table it pointed to is dropped. Under SQLite, removing that key isn't supported yet: the migration is refused before it changed anything (see [the limits](/docs/en/installation/migrations)).
 
-> Changing a model's table name (`table: "…"`) without `renamed_from` amounts to dropping the old one and creating the new one: the rows are lost. Both are blocked without `--force`. See "Renaming a table", right below.
+> Changing a model's table name (`table: "…"`) without `changed_from` amounts to dropping the old one and creating the new one: the rows are lost. Both are blocked without `--force`. See "Renaming a table", right below.
 
 ## Renaming a table
 
-Changing `table:` while saying where the table comes from, with `renamed_from`, renames it without losing anything:
+Changing `table:` while saying where the table comes from, with `changed_from`, renames it without losing anything:
 
 ```rust
-model! { Shop, table: "bakery", renamed_from: "shop", pk: id => i32, { ... } }
+model! { Shop, table: "bakery", changed_from: "shop", pk: id => i32, { ... } }
 ```
 
 `makemigrations` writes a single migration for the table, under its new name
@@ -129,9 +133,9 @@ model! { Shop, table: "bakery", renamed_from: "shop", pk: id => i32, { ... } }
 
 **Depending on the engine.** PostgreSQL and MySQL have no statement that renames a key: it is removed then added again, which makes the engine check the table's rows again. Under SQLite a key follows its table and its name is never used to reach it: nothing is done, and the rename goes through even when the table has keys.
 
-**List tables.** The table of a list field (`bakery_genres`) follows the rename of its model, with its indexes and its key. Renaming the field is declared on the field: `styles: checkbox [enum(Genre), renamed_from: "genres"]`.
+**List tables.** The table of a list field (`bakery_genres`) follows the rename of its model, with its indexes and its key. Renaming the field is declared on the field: `styles: checkbox [enum(Genre), changed_from: "genres"]`.
 
-**When the declaration counts.** As for a column, `renamed_from` only holds when the table of the former name has a snapshot, no model produces it any more, and the new name has no snapshot yet. Once `runique migration up` has run, the snapshot is under the new name, the one of the former name is removed, and the `renamed_from` is removed from the model file, in the same batch of files: everything is written, or nothing. Only the directive goes, with its comma; the rest of the file is kept as it is. This holds for every `renamed_from` of the model or `extend!{}` block whose table was just migrated, columns included. If a power cut interrupts that batch, the next `makemigrations` puts the files back as they were, the model files included. A typo in the former name isn't silent: `makemigrations` sees a table to drop and stops without `--force`.
+**When the declaration counts.** As for a column, `changed_from` only holds when the table of the former name has a snapshot, no model produces it any more, and the new name has no snapshot yet. Once `runique migration up` has run, the snapshot is under the new name, the one of the former name is removed, and the `changed_from` is removed from the model file, in the same batch of files: everything is written, or nothing. Only the directive goes, with its comma; the rest of the file is kept as it is. This holds for every `changed_from` of the model or `extend!{}` block whose table was just migrated, columns included. If a power cut interrupts that batch, the next `makemigrations` puts the files back as they were, the model files included. A typo in the former name isn't silent: `makemigrations` sees a table to drop and stops without `--force`.
 
 **In the same run.** A rename and other changes to the same table (a column added, an index removed) go in the same file. One combination is refused: giving the renamed table a **new** key to a table created or renamed in that same run. Do the rename, `runique migration up`, then the key. Two models can't both say they were renamed from the same table.
 
@@ -157,7 +161,7 @@ As long as the key is `false`:
 - the table is not dropped, with or without `--force`;
 - the tables of its list fields (`checkbox`, `multichoice`) are paused with it;
 - its snapshot, if it has one, stays as it is;
-- a migration still pending for it is removed at the next run.
+- a migration still pending for it stays as it is: apply it before running `makemigrations` again.
 
 The model remains a model like any other in your code: the entity is generated, queries and forms work, and a `belongs_to` from another model to it produces its foreign key as usual. If the table doesn't exist in the database, creating it is up to you.
 
@@ -176,16 +180,19 @@ This is the only way to pause a table. A model that is commented out or moved is
 
 ## Running again before applying
 
-Until `runique migration up` has run, the migrations written are **pending** (they carry the line `// runique: waiting migrate up`) and their tables have no snapshot. Running `makemigrations` again therefore starts from the same snapshots and computes the whole gap to the models again:
+Until `runique migration up` has run, the migrations written are **pending** (they carry the line `// runique: waiting migrate up`) and their tables have no snapshot. So `makemigrations` compares nothing as long as one is left: it stops, names the pending migrations and sends you to `runique migration up`. No file is written or changed, with or without `--force`, whether the models changed or not.
 
-- **nothing changed**: the result is the same migrations, no file is rewritten;
-- **a model changed**: the pending migrations are removed and replaced by the new result. They don't pile up: a table created then changed before being applied gives a single, complete creation;
-- **the change was taken back** (the models match the snapshots again): the pending migrations are removed, with their line in `lib.rs`;
-- **the run is refused** (a destructive change without `--force`): nothing is written, what was pending stays as it was.
+`makemigrations` never writes over a migration: not an applied one, not a pending one, even edited by hand. Each change made after `runique migration up` gives one more migration, next to the ones before.
 
-A migration already applied is never replaced.
+Three states stop the command:
 
-> A pending migration edited by hand is overwritten by the next run. If a migration must be written by hand, apply it before running `makemigrations` again.
+- the migration is written and **was never applied** (it still carries its first line);
+- the migration was **applied on another database** than the one of your `.env` (its first line is gone, but this database doesn't know it);
+- the migration is **applied but its files are not finished** (`runique migration up` was cut between the database and the files).
+
+In all three, `runique migration up` puts the project right.
+
+> To go back on a migration you haven't applied yet, delete its file and its two lines in `lib.rs` (`mod …;` and `Box::new(…::Migration)`), then run `makemigrations` again.
 
 ## Two migrations written in parallel
 
@@ -219,7 +226,7 @@ Removing a field from the block removes its column. Removing the whole block, or
 
 ### Renaming a column without data loss
 
-Renaming a field directly produces a `DROP` + `ADD` → data lost. The `renamed_from` hint tells the non-interactive tool what you mean:
+Renaming a field directly produces a `DROP` + `ADD` → data lost. The `changed_from` hint tells the non-interactive tool what you mean:
 
 ```rust
 model! {
@@ -228,14 +235,14 @@ model! {
     pk: id => i32,
     {
         // before:  job_title: text,
-        title: text [renamed_from: "job_title"],
+        title: text [changed_from: "job_title"],
     }
 }
 ```
 
 `makemigrations` then emits `ALTER TABLE employees RENAME COLUMN job_title TO title` (PostgreSQL, MySQL, SQLite). The attribute is a migration-only directive: no effect on the generated entity or form. Safeguard: if the old column still exists in the snapshot (stale hint), no rename is emitted.
 
-The column may be modified in the same run (`title: text [required, renamed_from: "job_title"]`): it is compared to what it was under its former name, and the migration renames it, then modifies it. The modification follows the usual rules: making an optional column required asks for `--force`.
+The column may be modified in the same run (`title: text [required, changed_from: "job_title"]`): it is compared to what it was under its former name, and the migration renames it, then modifies it. The modification follows the usual rules: making an optional column required asks for `--force`.
 
 ### Extending a framework table with `extend!{}`
 
@@ -255,7 +262,7 @@ extend! {
 }
 ```
 
-On the next `makemigrations`, these fields become an `ALTER TABLE eihwaz_users ADD COLUMN …` (never a `CREATE TABLE`). `extend!{}` fields follow the same types, options and nullability rules as `model!{}`, `renamed_from` included.
+On the next `makemigrations`, these fields become an `ALTER TABLE eihwaz_users ADD COLUMN …` (never a `CREATE TABLE`). `extend!{}` fields follow the same types, options and nullability rules as `model!{}`, `changed_from` included.
 
 ### Generating, applying, rolling back
 

@@ -1,3 +1,4 @@
+use crate::utils::Refusal;
 use anyhow::Result;
 use runique_i18n::t;
 
@@ -8,7 +9,7 @@ use runique_i18n::t;
 pub(crate) fn refuse_if_any(
     messages: &[String],
     header_key: &str,
-    bail_key: &str,
+    bail_key: &'static str,
     force: bool,
 ) -> Result<()> {
     if messages.is_empty() || force {
@@ -19,5 +20,5 @@ pub(crate) fn refuse_if_any(
     for msg in messages {
         eprintln!("{}", msg);
     }
-    anyhow::bail!("{}", t(bail_key));
+    Err(Refusal::bare(bail_key).into())
 }

@@ -8,6 +8,9 @@
 # Secrets: SECRET_KEY, database credentials
 .env
 
+# Why the last migration command was refused: written again at each run
+/migration/src/errors/
+
 # Files your users upload (the project's own media are listed below)
 /media/*
 !/media/favicon/

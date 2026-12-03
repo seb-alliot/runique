@@ -6,7 +6,7 @@
     "extend_list_field": "`extend!`：框架表不支持列表字段（`checkbox`、`multichoice`）",
     "unknown_fk_action": "未知的 FK 动作：'{}'。应为：cascade, set_null, restrict, set_default, no_action",
     "invalid_table_name": "表名 '{}' 无效：必须为 1 至 63 个字符，以字母或下划线开头，且只能包含字母、数字和下划线。",
-    "invalid_renamed_from": "`renamed_from` '{}' 无效：必须为 1 至 63 个字符，以字母或下划线开头，且只能包含字母、数字和下划线。",
+    "invalid_changed_from": "`changed_from` '{}' 无效：必须为 1 至 63 个字符，以字母或下划线开头，且只能包含字母、数字和下划线。",
     "unknown_pk_type": "未知的 PK 类型：'{}'。应为：i32, i64, Pk, uuid",
     "enum_alias_clash": "枚举 '{}'：\"{}\" 同时是 '{}' 和 '{}' 的值、名称或标签 — 提交的 \"{}\" 会被读作 '{}'",
     "enum_int_value_missing": "枚举 '{}' 的类型为 `{}`：变体 '{}' 需要一个可放入 `{}` 的整数值 — `{} = 1` 或 `{} = (1, \"label\")`",
@@ -49,9 +49,15 @@
     "unknown_attribute": "未知的属性：'{}'（字段：{}）",
     "required_and_nullable": "字段 `{}`：`required` 与 `nullable` 相互矛盾 — 请只保留一个",
     "list_needs_enum": "字段 `{}`：`{}` 需要指定其取值所用的枚举 — `[enum(Name)]`",
-    "list_attribute_invalid": "字段 `{}`：`{}` 不能用于 `{}` 列表 — 只允许 `required`、`enum(...)`、`label` 和 `renamed_from`",
+    "list_attribute_invalid": "字段 `{}`：`{}` 不能用于 `{}` 列表 — 只允许 `required`、`enum(...)`、`label` 和 `changed_from`",
     "auto_now_nullable": "字段 `{}`：`auto_now`/`auto_now_update` 总会填充该列 — 它不能是 `nullable`",
-    "not_null_without_value": "字段 `{}`（`{}`）：该列为 NOT NULL，但空的可选字段没有可存储的 `{}` 值 — 请添加 `required`、`nullable` 或 `default: …`"
+    "not_null_without_value": "字段 `{}`（`{}`）：该列为 NOT NULL，但空的可选字段没有可存储的 `{}` 值 — 请添加 `required`、`nullable` 或 `default: …`",
+    "default_not_in_enum": "字段 `{}`：`default: \"{}\"` 不是枚举 `{}` 的值。默认值必须来自该枚举：{}",
+    "renamed_from_replaced": "`renamed_from` 已被含义相同的 `changed_from` 取代：请写 `changed_from: \"<原名称>\"`。",
+    "enum_changed_from_alone": "`{}`：`[changed_from: \"…\"]` 只能包含原来的值。",
+    "enum_changed_from_int": "枚举 `{}` 存储的是数字：迁移不跟踪其值，`{}` 上的 `changed_from` 不会起作用。",
+    "enum_changed_from_kept": "`{}` 声明来自 `{}`，但枚举 `{}` 仍然有该值：`changed_from` 应指向枚举中已不存在的值。",
+    "enum_changed_from_twice": "值 `{}` 只能变成枚举 `{}` 的一个值：请删除两个 `changed_from` 中的一个。"
   },
   "hint": {
     "did_you_mean": " — 您是想输入 `{}` 吗？"

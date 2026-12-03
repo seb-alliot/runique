@@ -6,6 +6,7 @@ pub(super) fn redefined(prev: &ParsedColumn, curr: &ParsedColumn) -> bool {
         || prev.nullable != curr.nullable
         || prev.unique != curr.unique
         || prev.has_default_now != curr.has_default_now
+        || prev.default_value != curr.default_value
         || prev.max_length != curr.max_length
         || prev.decimal_len != curr.decimal_len
         // Becoming (or stopping being) an enum: `col_type` alone doesn't

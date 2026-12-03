@@ -1,5 +1,7 @@
 use super::RenameTable;
+use crate::utils::Refusal;
 use anyhow::Result;
+#[cfg(test)]
 use runique_i18n::tf;
 
 /// Refuses two tables that both come from one: `renames` are the renames
@@ -7,13 +9,13 @@ use runique_i18n::tf;
 pub(crate) fn check(renames: &[RenameTable]) -> Result<()> {
     for (at, rename) in renames.iter().enumerate() {
         if let Some(other) = renames[..at].iter().find(|taken| taken.from == rename.from) {
-            anyhow::bail!(
-                "{}",
-                tf(
-                    runique_i18n::keys::cli::makemigrations::error::RENAMED_TWICE,
-                    &[&rename.from, &other.to, &rename.to]
-                )
-            );
+            return Err(Refusal::new(
+                runique_i18n::keys::cli::makemigrations::error::RENAMED_TWICE,
+                [&rename.from, &other.to, &rename.to],
+            )
+            .about_table(&other.to)
+            .about_table(&rename.to)
+            .into());
         }
     }
     Ok(())

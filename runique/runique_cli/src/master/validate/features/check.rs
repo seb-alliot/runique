@@ -2,8 +2,10 @@
 //! connects with, and by the features of `runique` in its `Cargo.toml`,
 //! which it is compiled with. The command is built for the three engines and
 //! connects to any of them: it is the one that has to see them disagree.
+use crate::utils::Refusal;
 use crate::{db::DatabaseEngine, utils::init_migrate::Engine};
-use anyhow::{Result, bail};
+use anyhow::Result;
+#[cfg(test)]
 use runique_i18n::tf;
 
 const ENGINE_FEATURES: [&str; 3] = ["sqlite", "postgres", "mysql"];
@@ -21,10 +23,11 @@ pub(super) fn check(engine: &DatabaseEngine, features: &[String]) -> Result<()> 
         .filter(|name| features.iter().any(|feature| feature == name))
         .collect();
     let compiled = compiled.join(", ");
-    bail!(tf(
+    Err(Refusal::new(
         runique_i18n::keys::cli::master::error::ENGINE_NOT_IN_FEATURES,
-        &[engine.name(), compiled.as_str(), engine.name(), wanted]
-    ))
+        [engine.name(), compiled.as_str(), engine.name(), wanted],
+    )
+    .into())
 }
 
 #[cfg(test)]

@@ -26,13 +26,13 @@ fn schema_with_enums(enums: &str, fields: &str) -> ParsedSchema {
 
 const GENRES: &str = "enums: { Genre: [Roman, Policier] },";
 
-// `FormFieldAttr::RenamedFrom` arm, and `_` (the enum reference) skipped on
+// `FormFieldAttr::ChangedFrom` arm, and `_` (the enum reference) skipped on
 // the way to it, whichever side of it the rename is written.
 #[test]
-fn a_list_field_renamed_from_renames_its_table() {
+fn a_list_field_changed_from_renames_its_table() {
     for fields in [
-        r#"styles: checkbox [enum(Genre), renamed_from: "genres"]"#,
-        r#"styles: checkbox [renamed_from: "genres", enum(Genre)]"#,
+        r#"styles: checkbox [enum(Genre), changed_from: "genres"]"#,
+        r#"styles: checkbox [changed_from: "genres", enum(Genre)]"#,
     ] {
         let model = model_with(GENRES, fields, "");
         assert_eq!(
@@ -49,7 +49,7 @@ fn a_list_field_renamed_from_renames_its_table() {
 // `_` arm: an attribute that is not a rename (the enum alone) leaves the name
 // of the table as it is, and declares no rename.
 #[test]
-fn a_list_field_without_renamed_from_renames_nothing() {
+fn a_list_field_without_changed_from_renames_nothing() {
     let model = model_with(GENRES, "genres: checkbox [enum(Genre)]", "");
     assert!(model.renames.is_empty());
 }
@@ -137,19 +137,19 @@ fn the_default_of_a_column_is_its_literal() {
     );
 }
 
-// `FormFieldAttr::RenamedFrom` arm, and `_` (no attribute, another one).
+// `FormFieldAttr::ChangedFrom` arm, and `_` (no attribute, another one).
 #[test]
-fn a_column_renamed_from_keeps_the_former_name() {
+fn a_column_changed_from_keeps_the_former_name() {
     let schema = schema_with_enums(
         GENRES,
-        r#"a: text [required, renamed_from: "old_a"],
+        r#"a: text [required, changed_from: "old_a"],
            b: text [required],
            c: choice [enum(Genre), required]"#,
     );
     let former: Vec<Option<&str>> = schema
         .columns
         .iter()
-        .map(|c| c.renamed_from.as_deref())
+        .map(|c| c.changed_from.as_deref())
         .collect();
     assert_eq!(former, [Some("old_a"), None, None]);
 }
@@ -227,7 +227,7 @@ fn a_list_table_stores_the_values_of_its_enum() {
 
     // The rename comes first: `_` takes it, then the enum is found. A list
     // without an enum is refused by the model, so no list is a plain string.
-    let renamed = list_value_column(r#"tags: multichoice [renamed_from: "labels", enum(Genre)]"#);
+    let renamed = list_value_column(r#"tags: multichoice [changed_from: "labels", enum(Genre)]"#);
     assert_eq!(renamed.enum_name.as_deref(), Some("Genre"));
     assert_eq!(renamed.enum_string_values, ["Roman", "Policier"]);
 }

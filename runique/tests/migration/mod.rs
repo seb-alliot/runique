@@ -3,7 +3,7 @@
 //! | Fichier                 | Ce qui est testé                             |
 //! | ----------------------- | -------------------------------------------- |
 //! | `test_parser`           | Parser DSL (model!) — tous types et options  |
-//! | `test_parser_builder`   | parse_schema_from_source                     |
+//! | `test_parser_builder`   | parse_model_from_source                     |
 //! | `test_parser_seaorm`    | Parsing depuis source SeaORM                 |
 //! | `test_diff`             | la comparaison par les variantes, db_columns |
 //! | `test_eihwaz_tables_pk` | Colonnes PK/FK des tables eihwaz_* vs big-pk/pk-uuid |
@@ -13,7 +13,7 @@
 //! | `test_hooks_def`        | HooksDef, Hook, HookType                     |
 //! | `test_index_def`        | IndexDef                                     |
 //! | `test_model_schema`     | ModelSchema, SchemaDiff                      |
-//! | `test_makemigrations`   | scan_entities, update_migration_lib, paths   |
+//! | `test_makemigrations`   | scan_entities, paths                         |
 //! | `test_migration_flow`   | Flux complet end-to-end (scan→gen→fichiers)  |
 
 pub mod test_belongs_to;
@@ -97,8 +97,9 @@ pub(crate) fn compare(previous: &ParsedSchema, current: &ParsedSchema) -> Diff {
     Diff {
         rename: RenameAnswer(renamed.treat().0),
         create: created_of(created),
-        update: updated_of(updated.0),
+        update: updated_of(updated.couples),
         delete: deleted_of(deleted),
+        ..Diff::default()
     }
 }
 
@@ -108,7 +109,14 @@ pub(crate) fn created_of(couples: Vec<Create>) -> CreateAnswer {
 }
 
 pub(crate) fn updated_of(couples: Vec<Update>) -> UpdateAnswer {
-    UpdateAnswer(UpdateFound(couples).treat().0)
+    UpdateAnswer(
+        UpdateFound {
+            couples,
+            primary_keys: Vec::new(),
+        }
+        .treat()
+        .couples,
+    )
 }
 
 pub(crate) fn deleted_of(couples: Vec<Delete>) -> DeleteAnswer {
@@ -180,6 +188,6 @@ pub(crate) fn updated_column(table: &str, from: ParsedColumn, to: ParsedColumn) 
         ..ParsedSchema::default()
     };
     UpdateFound::collect_columns(&with(from), &with(to), &RenameFound::default())
-        .0
+        .couples
         .remove(0)
 }

@@ -60,7 +60,13 @@ runique migration status [--migrations migration/src]
 
 Runs the project's `migration` crate (`cargo run` on `migration/Cargo.toml`), which reads `DATABASE_URL` from `.env`. `sea-orm-cli` isn't needed: the SeaORM version that applies the migrations is the one `migration/Cargo.toml` pins, the same as runique's.
 
-Once `up` succeeded, Runique records what was just applied, as one batch of files: every pending migration loses its `// runique: waiting migrate up` line, and the snapshot of each table it changes is written from its model (`--entities`). A model with no applied migration gets no snapshot. With no pending migration (a server applying migrations already run elsewhere), the models folder isn't read and nothing is written.
+Once `up` succeeded, Runique reads back from the database what it applied, then records it as one batch of files: every migration the database applied loses its `// runique: waiting migrate up` line, and the snapshot of each table it changes is written from its model (`--entities`). A migration the database did not apply keeps its line. A model with no applied migration gets no snapshot. In the same batch, a snapshot written before 3.0 (without column lengths) is rewritten from its model, even with no migration to finish. With no migration to finish and no old snapshot (a server applying migrations already run elsewhere), the models folder isn't read and nothing is written.
+
+The command shows the migrations it finished, then how many snapshots it rewrote. If the migration crate fails, it shows the migrations the database applied before the error (under MySQL only: under PostgreSQL and SQLite the whole run is rolled back), then the error; the next `runique migration up` finishes them.
+
+If `up` is cut after the database and before its files, run it again: it doesn't replay the migrations already applied, it finishes their files.
+
+A migration recorded in the database and missing from `lib.rs` stops `up` before it launches anything: this database belongs to another project, or migration files were deleted.
 
 > Don't change a model between `runique makemigrations` and `runique migration up`: the snapshot is written from the model as it is when the migration is applied, and would be ahead of the database.
 

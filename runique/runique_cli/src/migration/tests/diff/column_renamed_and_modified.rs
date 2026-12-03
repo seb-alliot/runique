@@ -10,7 +10,7 @@ const JOB_TITLE: &str = "job_title: text [nullable]";
 fn a_renamed_column_that_also_changed_is_modified_under_its_new_name() {
     let diff = compare(
         &person(JOB_TITLE),
-        &person(r#"title: text [required, renamed_from: "job_title"]"#),
+        &person(r#"title: text [required, changed_from: "job_title"]"#),
     );
 
     assert_eq!(
@@ -33,19 +33,19 @@ fn a_renamed_column_that_also_changed_is_modified_under_its_new_name() {
 fn every_kind_of_change_is_seen_on_a_renamed_column() {
     for (field, what) in [
         (
-            r#"title: text [required, renamed_from: "job_title"]"#,
+            r#"title: text [required, changed_from: "job_title"]"#,
             "nullable",
         ),
         (
-            r#"title: text [nullable, unique, renamed_from: "job_title"]"#,
+            r#"title: text [nullable, unique, changed_from: "job_title"]"#,
             "unique",
         ),
         (
-            r#"title: text [nullable, max_length: 40, renamed_from: "job_title"]"#,
+            r#"title: text [nullable, max_length: 40, changed_from: "job_title"]"#,
             "length",
         ),
         (
-            r#"title: int [nullable, renamed_from: "job_title"]"#,
+            r#"title: int [nullable, changed_from: "job_title"]"#,
             "type",
         ),
     ] {
@@ -61,7 +61,7 @@ fn every_kind_of_change_is_seen_on_a_renamed_column() {
 fn a_column_only_renamed_is_not_modified() {
     let diff = compare(
         &person(JOB_TITLE),
-        &person(r#"title: text [nullable, renamed_from: "job_title"]"#),
+        &person(r#"title: text [nullable, changed_from: "job_title"]"#),
     );
     assert_eq!(diff.rename.columns().len(), 1);
     assert!(diff.update.0.is_empty(), "{:?}", diff.update);
@@ -80,13 +80,13 @@ fn a_column_only_modified_is_still_modified() {
     );
 }
 
-// A `renamed_from` that doesn't hold renames nothing: the column is new, and
+// A `changed_from` that doesn't hold renames nothing: the column is new, and
 // is not compared to another one.
 #[test]
 fn an_outdated_rename_compares_nothing() {
     let diff = compare(
         &person(JOB_TITLE),
-        &person(r#"title: text [required, renamed_from: "never_there"]"#),
+        &person(r#"title: text [required, changed_from: "never_there"]"#),
     );
     assert!(diff.rename.columns().is_empty());
     assert!(diff.update.0.is_empty(), "{:?}", diff.update);
@@ -106,8 +106,8 @@ fn only_the_renamed_column_that_changed_is_modified() {
     );
     let after = parse_model(
         r#"model! { Person, table: "person", pk: id => i32, {
-            title: text [nullable, renamed_from: "job_title"],
-            city: text [required, renamed_from: "town"] } }"#,
+            title: text [nullable, changed_from: "job_title"],
+            city: text [required, changed_from: "town"] } }"#,
     );
     let diff = compare(&before, &after);
 
@@ -123,7 +123,7 @@ fn only_the_renamed_column_that_changed_is_modified() {
 fn the_migration_renames_then_modifies_and_goes_back_in_reverse() {
     let diff = compare(
         &person(JOB_TITLE),
-        &person(r#"title: text [required, renamed_from: "job_title"]"#),
+        &person(r#"title: text [required, changed_from: "job_title"]"#),
     );
     let file = alter_file("person", &diff);
     let (up, down) = file.split_once("async fn down").expect("a down");
@@ -160,9 +160,9 @@ fn the_migration_renames_then_modifies_and_goes_back_in_reverse() {
 fn the_modification_of_a_renamed_column_reaches_the_destructive_guard() {
     let diff = compare(
         &person(JOB_TITLE),
-        &person(r#"title: text [required, renamed_from: "job_title"]"#),
+        &person(r#"title: text [required, changed_from: "job_title"]"#),
     );
-    let messages = collect_destructive_messages(&[table_changes("person", &diff)]);
+    let messages = destructive_lines(&diff);
     assert!(
         messages
             .iter()
@@ -172,7 +172,7 @@ fn the_modification_of_a_renamed_column_reaches_the_destructive_guard() {
 
     let renamed_only = compare(
         &person(JOB_TITLE),
-        &person(r#"title: text [nullable, renamed_from: "job_title"]"#),
+        &person(r#"title: text [nullable, changed_from: "job_title"]"#),
     );
-    assert!(collect_destructive_messages(&[table_changes("person", &renamed_only)]).is_empty());
+    assert!(destructive_lines(&renamed_only).is_empty());
 }

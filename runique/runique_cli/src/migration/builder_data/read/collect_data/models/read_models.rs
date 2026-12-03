@@ -1,7 +1,7 @@
 use super::read_rust_files::read_rust_files;
 use crate::migration::builder_data::read::treat::{ParsedModel, parse_model_from_source};
+use crate::utils::Refusal;
 use anyhow::Context;
-use runique_i18n::tf;
 use std::{fs, path::Path};
 
 /// A file of the entities folder that declares a model.
@@ -30,10 +30,11 @@ pub(crate) fn read_models(
         }
 
         let source = match fs::read_to_string(&path).with_context(|| {
-            tf(
+            Refusal::new(
                 runique_i18n::keys::cli::makemigrations::error::CANNOT_READ_FILE,
-                &[path.display()],
+                [path.display()],
             )
+            .about_file(path.display())
         }) {
             Ok(source) => source,
             Err(reason) => {
@@ -43,10 +44,11 @@ pub(crate) fn read_models(
         };
 
         match parse_model_from_source(&source).with_context(|| {
-            tf(
+            Refusal::new(
                 runique_i18n::keys::cli::makemigrations::error::INVALID_MODEL,
-                &[path.display()],
+                [path.display()],
             )
+            .about_file(path.display())
         }) {
             Ok(Some(model)) => files.push(ModelFile {
                 module: module.to_string(),

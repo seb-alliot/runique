@@ -11,9 +11,10 @@ migration/
     ├── main.rs       lance la CLI de SeaORM (up, down, status), avec le up de Runique
     ├── lib.rs        la liste des migrations, tenue à jour par makemigrations
     ├── m<date>_*.rs  les migrations générées
-    └── snapshots/    l'état du schéma déjà migré, modèle par modèle
-        ├── runique/  ce que les blocs extend!{} ont ajouté aux tables du framework
-        └── enums/    les valeurs de chaque enum, un fichier par enum
+    ├── snapshots/    l'état du schéma déjà migré, modèle par modèle
+    │   ├── runique/  ce que les blocs extend!{} ont ajouté aux tables du framework
+    │   └── enums/    les valeurs de chaque enum, un fichier par enum
+    └── errors/       la raison du dernier refus, écrite par Runique (hors de git)
 ```
 
 **Vous n'avez pas à le créer** : `runique new` l'écrit avec le projet, et `runique makemigrations` le crée s'il manque (projet non créé par `runique new`), avec le moteur de `DB_ENGINE`. Il n'y a rien à écrire à la main dans `lib.rs`.
@@ -73,7 +74,7 @@ runique makemigrations
 
 La commande se termine par le nombre de fichiers écrits, ou « No changes detected » si rien n'a changé, puis rappelle la commande suivante.
 
-Chaque migration générée commence par la ligne `// runique: waiting migrate up` : elle marque une migration que `runique migration up` n'a pas encore appliquée. Quand `runique migration up` a réussi, il retire cette ligne de chaque migration déclarée dans `lib.rs`, sans toucher au reste du fichier. Relancer `makemigrations` avant d'appliquer ne les empile pas : les migrations en attente sont recalculées et remplacées (voir [Fonctionnement de makemigrations](/docs/fr/architecture/makemigrations)). Runique l'écrit en première ligne et la reconnaît où qu'elle soit dans le fichier, tant qu'elle est seule sur sa ligne. Ne la retirez pas et ne l'ajoutez pas à la main.
+Chaque migration générée commence par la ligne `// runique: waiting migrate up` : elle marque une migration que `runique migration up` n'a pas encore appliquée. Quand `runique migration up` a réussi, il retire cette ligne de chaque migration déclarée dans `lib.rs`, sans toucher au reste du fichier. Tant qu'une migration n'est pas appliquée, `makemigrations` ne génère rien d'autre : il s'arrête, nomme les migrations en attente et renvoie vers `runique migration up`. Il n'écrit jamais par-dessus une migration (voir [Fonctionnement de makemigrations](/docs/fr/architecture/makemigrations)). Runique l'écrit en première ligne et la reconnaît où qu'elle soit dans le fichier, tant qu'elle est seule sur sa ligne. Ne la retirez pas et ne l'ajoutez pas à la main.
 
 ### 2. Appliquer les migrations
 
@@ -106,7 +107,7 @@ Ces commandes lancent le crate `migration` (`cargo run`), qui lit `DATABASE_URL`
 
 ## Changements destructifs — `--force`
 
-Avant d'écrire quoi que ce soit, `makemigrations` détecte les changements destructifs et **refuse** de générer la migration, sauf avec `--force` :
+Avant d'écrire quoi que ce soit, `makemigrations` détecte les changements destructifs et **demande, table par table**, s'il faut les appliquer :
 
 - `DROP COLUMN` (perte de données)
 - changement de type d'une colonne (voir les limites plus bas)
@@ -115,9 +116,15 @@ Avant d'écrire quoi que ce soit, `makemigrations` détecte les changements dest
 - suppression d'une clé étrangère (risque d'enregistrements orphelins)
 - ajout d'une FK `ON DELETE CASCADE` sur des données existantes
 
+Les questions viennent dans l'ordre où s'exécutent les migrations des tables. Une table refusée est mise en pause pour ce lancement : aucune migration n'est écrite pour elle, les autres tables continuent, et la question revient au lancement suivant. Une table dont la migration dépend d'une table en pause la suit, sans question : une table supprimée qu'une table en pause référence encore, ou une table qui reçoit une clé vers le nouveau nom d'un renommage en pause. La console les nomme.
+
+`--force` les applique toutes sans rien demander :
+
 ```bash
 runique makemigrations --force
 ```
+
+Sans terminal (sortie redirigée, CI) et sans `--force`, `makemigrations` s'arrête et n'écrit rien. C'est une commande du développeur, lancée dans son terminal ; un déploiement ne lance que `runique migration up`, qui ne pose jamais la question.
 
 Le contrôle couvre les tables de l'application (`model!{}`) comme les extensions des tables du framework (`extend!{}`).
 
@@ -178,8 +185,11 @@ Un enum déclaré dans un modèle ou un bloc `extend!{}` a ses propres migration
 | un enum nouveau | `m<date>_create_<enum>_enum.rs`, avant les tables | le type est créé | rien à lancer : la colonne est du texte |
 | un enum renommé | `m<date>_rename_<enum>_enum.rs`, avant les tables | le type est renommé sur place | rien à lancer |
 | une valeur ajoutée | `m<date>_alter_<enum>_enum.rs`, après les tables | la valeur est ajoutée au type | rien à lancer |
-| une valeur renommée | le même fichier | renommée dans le type, une fois | les lignes de chaque colonne sont mises à jour |
-| une valeur retirée | le même fichier | un avertissement, rien n'est migré | le même avertissement |
+| une valeur renommée avec `changed_from` | le même fichier | renommée dans le type, une fois | les lignes de chaque colonne sont mises à jour |
+| une valeur retirée qu'aucune colonne n'emploie | le même fichier | un avertissement, rien n'est migré | le même avertissement |
+| une valeur retirée qu'une colonne emploie | refusée sans `changed_from` (fusion) | l'avertissement nomme la valeur que ses lignes doivent prendre | le même avertissement |
+
+Une valeur n'est jamais reconnue comme renommée d'elle-même : la valeur qui prend sa place le dit avec `[changed_from: "ancienne"]`, voir [Changer une valeur](/docs/fr/model/dsl). Sans cela, `makemigrations` s'arrête quand une colonne emploie la valeur retirée, `--force` ou non.
 
 Un enum est reconnu comme renommé quand ses colonnes emploient un enum que la base n'a pas et que celui qu'elles employaient n'est plus déclaré : renommez-le dans le modèle, rien d'autre à écrire.
 
@@ -200,10 +210,21 @@ Fichiers laissés par une coupure, refus de réparer, marche à suivre : [Écrit
 
 ---
 
+## Quand `makemigrations` refuse — le dossier `errors/`
+
+Quand `makemigrations` s'arrête sur une table, un enum ou un fichier (un modèle illisible, deux tables du même nom, deux migrations écrites en parallèle…), il n'écrit aucune migration et range la raison dans `migration/src/errors/makemigrations/` : un fichier par table, par enum ou par fichier en cause, du nom de ce dont il parle. La console affiche un message court et le lien du dossier.
+
+- Le dossier ne décrit que **le dernier lancement** : chaque lancement retire les fichiers du précédent, et un lancement sans erreur le vide.
+- Ces fichiers ne sont lus par aucune commande : vous pouvez les supprimer.
+- Un refus qui ne porte sur aucune table, aucun enum et aucun fichier (base injoignable, changement destructif sans terminal ni `--force`) reste affiché dans la console.
+- **Hors de git** : `runique new` ajoute `/migration/src/errors/` au `.gitignore` du projet. Dans un projet créé avant, ajoutez cette ligne vous-même.
+
+---
+
 ## Limites actuelles
 
 - **Le changement de type d'une colonne n'est pas encore migré.** `makemigrations` le bloque ; avec `--force`, la migration écrite ne contient qu'un commentaire d'avertissement, aucun `ALTER`, alors que le snapshot enregistre déjà le nouveau type. La console l'affiche en jaune. Avant `runique migration up`, écrivez à la main le `up()` et le `down()` de cette migration (`alter_table` / `modify_column` de SeaORM), ou ajoutez une nouvelle colonne, recopiez les données, puis supprimez l'ancienne. Le passage vers ou depuis un enum, lui, est migré.
-- **Retirer un modèle supprime sa table**, bloqué sans `--force` : voir [Supprimer une table](/docs/fr/architecture/makemigrations). Un modèle que le lecteur ne voit plus (commenté, déplacé dans un sous-dossier ou dans `mod.rs`) compte comme retiré. Sous MySQL, une suppression appliquée ne s'annule pas si une migration suivante du même lancement échoue.
+- **Retirer un modèle supprime sa table**, après la question de sa table (ou avec `--force`) : voir [Supprimer une table](/docs/fr/architecture/makemigrations). Un modèle que le lecteur ne voit plus (commenté, déplacé dans un sous-dossier ou dans `mod.rs`) compte comme retiré. Sous MySQL, une suppression appliquée ne s'annule pas si une migration suivante du même lancement échoue.
 - **Ne copiez pas les snapshots d'un autre projet sans ses migrations** : un snapshot signifie « déjà migré ». `makemigrations` ne génère alors rien pour ces modèles, alors qu'aucune migration ne crée leurs tables.
 - **Deux tables ne peuvent pas porter le même nom à la casse près** (`Post` et `post`) : sous Windows et macOS, leurs fichiers de migration et leurs snapshots seraient les mêmes. `makemigrations` s'arrête en nommant les deux tables, avant d'écrire le moindre fichier ; renommez l'une des deux. Une majuscule dans un nom de table reste permise.
 - **Les noms d'index et de clés étrangères sont limités à 63 caractères, sur tous les moteurs** (ils sont générés à partir des noms de tables et de colonnes ; 63 est la limite de PostgreSQL, MySQL acceptent 64) : `makemigrations` refuse un nom trop long avant d'écrire le moindre fichier, plutôt que de le tronquer ; raccourcissez les noms en cause.

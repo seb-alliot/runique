@@ -13,7 +13,7 @@ use runique::sea_orm::{
     ConnectionTrait, Database, DatabaseConnection,
     sea_query::{Alias, ColumnDef, Table},
 };
-use runique_cli::migration::{col_type_method, parse_schema_from_source};
+use runique_cli::migration::{col_type_method, parse_model_from_source};
 use serial_test::serial;
 
 /// One DSL type: a `model!{}` with a single required field `v` of that type,
@@ -173,9 +173,10 @@ fn cases() -> Vec<(&'static str, &'static str, &'static str, RoundTrip)> {
 /// The column the CLI would generate for this declaration: its type name, and
 /// the sea-query method a migration file would call for it.
 fn cli_column(source: &str) -> (String, Option<u32>, String) {
-    let (_, schema) = parse_schema_from_source(source)
+    let schema = parse_model_from_source(source)
         .unwrap()
-        .expect("the CLI parses the model");
+        .expect("the CLI parses the model")
+        .schema;
     let column = &schema.columns[0];
     let method = col_type_method(column);
     (column.col_type.to_string(), column.max_length, method)

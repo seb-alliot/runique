@@ -1,52 +1,45 @@
 use super::*;
 
+#[cfg(test)]
 mod commit_plan;
-pub(crate) mod lib_file;
+mod in_order;
 mod mark_waiting;
-mod replace_waiting;
+mod planned_lib;
 
+#[cfg(test)]
 pub(in crate::migration::orchestrator) use commit_plan::commit_plan;
-pub(in crate::migration::orchestrator) use mark_waiting::mark_waiting;
-pub(in crate::migration::orchestrator) use replace_waiting::replace_waiting;
+use mark_waiting::mark_waiting;
+pub(in crate::migration::orchestrator) use planned_lib::planned_lib;
 
-impl BuilderOrchestrator<'_> {
-    /// The final plan: the files of the run in the order of their stages,
-    /// taking the place of the migrations that were waiting, written with
-    /// `lib.rs` in one batch. All of it, or the project as it was.
-    pub(in crate::migration::orchestrator) fn build(self) -> Result<()> {
-        if self.diff.is_empty() {
-            return self.nothing_to_migrate();
-        }
-        let mut plan = self.stages.in_order(&self.starting_points);
-        // While the plan holds the migrations and nothing else.
-        let rewritten = replace_waiting(&mut plan, &self.waiting);
-        plan.files.extend(self.upgrades);
+/// What a run comes to.
+pub(crate) enum MigrateResult {
+    /// No variant found anything.
+    NothingToMigrate,
+    /// The files of the run are written: the modules `lib.rs` registers.
+    FilesReady { modules: Vec<String> },
+}
 
-        let module_count = plan.lib_modules.len();
-        commit_plan(&plan, self.migrations_path)?;
+/// The batch of a run, written, and what the run came to: what the
+/// orchestrator hands back to the master, which shows it.
+pub(crate) struct WriteFiles {
+    pub(crate) result: MigrateResult,
+    /// True when a run the power cut short was taken back before this one.
+    pub(crate) repaired: bool,
+    /// The tables of the models set aside: the master names them.
+    pub(crate) paused: Vec<String>,
+    /// The tables set aside for this run, their destructive changes refused.
+    pub(crate) refused: Vec<String>,
+    /// The tables that followed one of them.
+    pub(crate) followed: Vec<Followed>,
+    /// The type changes that are not migrated yet: told once the files are
+    /// written. Leaves at morceau 6e, with the display.
+    pub(crate) unmigrated_types: Vec<String>,
+}
 
-        if rewritten {
-            println!(
-                "{}",
-                tf(
-                    runique_i18n::keys::cli::makemigrations::info::FILES_READY,
-                    &[module_count]
-                )
-            );
-        } else {
-            println!(
-                "{}",
-                tf(
-                    runique_i18n::keys::cli::makemigrations::info::WAITING_UNCHANGED,
-                    &[self.waiting.len()]
-                )
-            );
-        }
-        println!(
-            "{}",
-            t(runique_i18n::keys::cli::makemigrations::hint::APPLY)
-        );
-        warn_unmigrated_type_changes(&self.unmigrated_types);
-        Ok(())
+impl Journal {
+    /// Writes the batch: all of it, or the project as it was.
+    pub(in crate::migration::orchestrator) fn write(self) -> Result<WriteFiles> {
+        write_files(self.batch)?;
+        Ok(self.written)
     }
 }

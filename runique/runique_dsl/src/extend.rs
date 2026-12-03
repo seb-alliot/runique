@@ -2,6 +2,7 @@
 //! and enum grammar.
 use crate::ast::{EnumDef, FormFieldDecl};
 use crate::message::say;
+use crate::parser::enum_default::validate_enum_defaults;
 use runique_i18n::keys::crates::dsl::error;
 use syn::{
     Ident, LitStr, Token, braced,
@@ -79,6 +80,7 @@ impl Parse for ExtendDsl {
             fields.push(field);
         }
         let _ = input.parse::<Token![,]>();
+        validate_enum_defaults(&enums, &fields)?;
 
         Ok(ExtendDsl {
             table: table.value(),

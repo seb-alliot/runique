@@ -1,6 +1,9 @@
 {
   "info": {
     "complete_up": "Migration complete.",
+    "finished": "Finished migration(s):\n  {}",
+    "applied_before_failure": "Applied before the error, to be finished by the next `runique migration up`:\n  {}",
+    "snapshots_upgraded": "{} snapshot(s) updated to record column lengths (no migration).",
     "running": "Running 'migrate {}' with the migration crate '{}'...",
     "complete_down": "Rollback complete.",
     "crate_created": "Migration crate created in '{}'."
@@ -11,7 +14,7 @@
     "engine_unsupported": "Database engine not supported for this operation: {}.",
     "cargo_missing": "Unable to launch cargo. Is Rust installed and cargo on the PATH?",
     "failed": "The migration crate failed on 'migrate {}' (exit code: {}).",
-    "renamed_from_kept": "{}: the applied `renamed_from` could not be removed from this file. Remove them by hand.",
+    "changed_from_kept": "{}: the applied `changed_from` could not be removed from this file. Remove them by hand.",
     "engine_defaulted": "Neither DATABASE_URL nor DB_ENGINE names a known engine: the migration crate uses SQLite. Change the runique feature in '{}' if needed."
   }
 }

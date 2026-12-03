@@ -5,7 +5,7 @@ use crate::migration::{
     },
     types::ParsedEnum,
 };
-use runique_i18n::tf;
+use crate::utils::Refusal;
 use std::{fs, path::Path};
 
 /// Reads every snapshot of `snapshots/enums/`: each `.rs` must parse and
@@ -27,19 +27,22 @@ pub(crate) fn read_all_enum_snapshots(
             .ok()
             .and_then(|source| parse_enum_snapshot(&source).ok())
         else {
-            unreadable.push(anyhow::anyhow!(tf(
-                runique_i18n::keys::cli::makemigrations::error::SNAPSHOT_UNREADABLE,
-                &[path.display()]
-            )));
+            unreadable.push(anyhow::Error::new(
+                Refusal::new(
+                    runique_i18n::keys::cli::makemigrations::error::SNAPSHOT_UNREADABLE,
+                    [path.display()],
+                )
+                .about_file(path.display()),
+            ));
             continue;
         };
         if path.file_stem().and_then(|stem| stem.to_str()) != Some(parsed.name.as_str()) {
-            unreadable.push(anyhow::anyhow!(
-                "{}",
-                tf(
+            unreadable.push(anyhow::Error::new(
+                Refusal::new(
                     runique_i18n::keys::cli::makemigrations::error::ENUM_SNAPSHOT_MISNAMED,
-                    &[path.display().to_string().as_str(), parsed.name.as_str()]
+                    [path.display().to_string().as_str(), parsed.name.as_str()],
                 )
+                .about_enum(&parsed.name),
             ));
             continue;
         }

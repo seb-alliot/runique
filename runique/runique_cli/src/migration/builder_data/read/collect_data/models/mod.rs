@@ -27,7 +27,6 @@ use crate::migration::{
 };
 use anyhow::{Context, Result};
 use read_rust_files::read_rust_files;
-use runique_i18n::tf;
 use std::{fs, path::Path};
 
 /// What the entities directory declares: the tables to migrate, and the
@@ -35,7 +34,7 @@ use std::{fs, path::Path};
 pub struct ScannedEntities {
     pub schemas: Vec<ParsedSchema>,
     pub paused: Vec<String>,
-    /// What the managed models declare with `renamed_from`, from the former
+    /// What the managed models declare with `changed_from`, from the former
     /// table to the table. Declared only: which ones hold is decided against
     /// the snapshots.
     pub renames: Vec<NameChange>,

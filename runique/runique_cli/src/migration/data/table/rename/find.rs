@@ -3,7 +3,7 @@ use crate::migration::{builder_data::read::treat::NameChange, types::ParsedSchem
 
 /// The declared renames that hold: the former name has a snapshot and no
 /// model any more, and the new name has no snapshot yet. Same guard as a
-/// column's `renamed_from`: once applied, or when it never matched, the
+/// column's `changed_from`: once applied, or when it never matched, the
 /// declaration does nothing.
 pub(crate) fn find(
     declared: &[NameChange],

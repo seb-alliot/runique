@@ -1,0 +1,24 @@
+use std::path::PathBuf;
+
+/// The folder of `makemigrations` in `errors/`.
+pub(crate) const MAKEMIGRATIONS: &str = "makemigrations";
+
+/// Where the command `command` writes its errors: `errors/<command>`,
+/// beside `snapshots/`.
+pub(crate) fn errors_dir(migrations_path: &str, command: &str) -> PathBuf {
+    PathBuf::from(migrations_path).join("errors").join(command)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::Path;
+
+    #[test]
+    fn the_errors_of_a_command_are_beside_the_snapshots() {
+        assert_eq!(
+            errors_dir("migration/src", MAKEMIGRATIONS),
+            Path::new("migration/src/errors/makemigrations")
+        );
+    }
+}

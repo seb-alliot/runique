@@ -1,11 +1,9 @@
 //! Tests — migration/makemigrations.rs
 //! Couvre : seaorm_alter_module_name, seaorm_alter_file_path,
-//!          update_migration_lib (création + mise à jour), parse_create_file,
-//!          collect_destructive_messages
+//!          parse_create_file,
+//!          destructive_items
 
-use runique_cli::migration::{
-    seaorm_alter_file_path, seaorm_alter_module_name, update_migration_lib,
-};
+use runique_cli::migration::{seaorm_alter_file_path, seaorm_alter_module_name};
 use std::fs;
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -52,59 +50,6 @@ fn test_alter_file_path_contient_timestamp() {
     assert!(path.contains("20260101_120000"));
     assert!(path.contains("products"));
     assert!(path.ends_with(".rs"));
-}
-
-// ═══════════════════════════════════════════════════════════════
-// update_migration_lib — création de lib.rs
-// ═══════════════════════════════════════════════════════════════
-
-#[test]
-fn test_update_migration_lib_cree_le_fichier() {
-    let dir = temp_dir("create_lib");
-    let module = "m20260228_120000_create_users_table";
-    let result = update_migration_lib(dir.to_str().unwrap(), module);
-    assert!(result.is_ok(), "Doit réussir : {:?}", result);
-    let lib = dir.join("lib.rs");
-    assert!(lib.exists(), "lib.rs doit être créé");
-    let content = fs::read_to_string(&lib).unwrap();
-    assert!(content.contains(module));
-}
-
-#[test]
-fn test_update_migration_lib_contenu_valide() {
-    let dir = temp_dir("lib_content");
-    let module = "m20260228_130000_create_posts_table";
-    update_migration_lib(dir.to_str().unwrap(), module).unwrap();
-    let content = fs::read_to_string(dir.join("lib.rs")).unwrap();
-    assert!(content.contains("use sea_orm_migration::prelude::*;"));
-    assert!(content.contains("pub struct Migrator;"));
-    assert!(content.contains("impl MigratorTrait for Migrator"));
-    assert!(content.contains(&format!("mod {};", module)));
-    assert!(content.contains(&format!("Box::new({}::Migration)", module)));
-}
-
-#[test]
-fn test_update_migration_lib_idempotent() {
-    let dir = temp_dir("lib_idempotent");
-    let module = "m20260228_140000_create_items_table";
-    update_migration_lib(dir.to_str().unwrap(), module).unwrap();
-    // Deuxième appel avec le même module ne doit pas dupliquer
-    update_migration_lib(dir.to_str().unwrap(), module).unwrap();
-    let content = fs::read_to_string(dir.join("lib.rs")).unwrap();
-    let count = content.matches(&format!("mod {};", module)).count();
-    assert_eq!(count, 1, "Le module ne doit apparaître qu'une seule fois");
-}
-
-#[test]
-fn test_update_migration_lib_ajoute_second_module() {
-    let dir = temp_dir("lib_second_module");
-    let m1 = "m20260228_100000_create_users_table";
-    let m2 = "m20260228_110000_create_posts_table";
-    update_migration_lib(dir.to_str().unwrap(), m1).unwrap();
-    update_migration_lib(dir.to_str().unwrap(), m2).unwrap();
-    let content = fs::read_to_string(dir.join("lib.rs")).unwrap();
-    assert!(content.contains(m1));
-    assert!(content.contains(m2));
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -387,12 +332,13 @@ fn test_scan_entities_belongs_to_table_framework() {
 }
 
 // ═══════════════════════════════════════════════════════════════
-// collect_destructive_messages
+// destructive_items
 // ═══════════════════════════════════════════════════════════════
 
 use runique_cli::migration::{
-    collect_destructive_messages,
-    types::{Changes, ParsedColumn, ParsedFk},
+    Create, CreateAnswer, CreateKey, Delete, DeleteAnswer, DeleteColumn, DeleteKey, Order, Update,
+    UpdateAnswer, UpdateColumn, destructive_items,
+    types::{ParsedColumn, ParsedFk},
 };
 
 fn col(name: &str, col_type: &str, nullable: bool) -> ParsedColumn {
@@ -413,33 +359,56 @@ fn col_enum(name: &str, enum_name: &str, values: &[&str]) -> ParsedColumn {
     }
 }
 
-fn empty_changes(table: &str) -> Changes {
-    Changes {
-        table_name: table.to_string(),
-        added_columns: vec![],
-        dropped_columns: vec![],
-        modified_columns: vec![],
-        added_fks: vec![],
-        dropped_fks: vec![],
-        added_indexes: vec![],
-        dropped_indexes: vec![],
-        table: runique_cli::migration::TableChange::Altered,
-        renames: Default::default(),
-        renamed_columns: vec![],
-    }
+/// The destructive elements of what the variants answered, each as the line
+/// shown to the developer.
+fn lines(create: Vec<Create>, update: Vec<Update>, delete: Vec<Delete>) -> Vec<String> {
+    let create = CreateAnswer(create.into_iter().map(|c| (Order::CreateKeys, c)).collect());
+    let update = UpdateAnswer(
+        update
+            .into_iter()
+            .map(|c| (Order::ModifyColumns, c))
+            .collect(),
+    );
+    let delete = DeleteAnswer(
+        delete
+            .into_iter()
+            .map(|c| (Order::DeleteColumns, c))
+            .collect(),
+    );
+    destructive_items(&create, &update, &delete)
+        .iter()
+        .map(ToString::to_string)
+        .collect()
+}
+
+fn dropped(table: &str, column: ParsedColumn) -> Delete {
+    Delete::Column(DeleteColumn {
+        table: table.to_string(),
+        column,
+    })
+}
+
+fn redefined(table: &str, from: ParsedColumn, to: ParsedColumn) -> Update {
+    Update::Column(UpdateColumn {
+        table: table.to_string(),
+        name: to.name.clone(),
+        from,
+        to,
+    })
 }
 
 #[test]
 fn no_changes_returns_empty() {
-    let changes = vec![empty_changes("users")];
-    assert!(collect_destructive_messages(&changes).is_empty());
+    assert!(lines(vec![], vec![], vec![]).is_empty());
 }
 
 #[test]
 fn dropped_column_detected() {
-    let mut c = empty_changes("users");
-    c.dropped_columns.push(col("email", "Text", true));
-    let msgs = collect_destructive_messages(&[c]);
+    let msgs = lines(
+        vec![],
+        vec![],
+        vec![dropped("users", col("email", "Text", true))],
+    );
     assert_eq!(msgs.len(), 1);
     assert!(msgs[0].contains("users.email"));
     assert!(msgs[0].contains("DROP COLUMN"));
@@ -447,12 +416,15 @@ fn dropped_column_detected() {
 
 #[test]
 fn type_change_detected() {
-    let mut c = empty_changes("posts");
-    c.modified_columns.push((
-        col("views", "Integer", false),
-        col("views", "BigInteger", false),
-    ));
-    let msgs = collect_destructive_messages(&[c]);
+    let msgs = lines(
+        vec![],
+        vec![redefined(
+            "posts",
+            col("views", "Integer", false),
+            col("views", "BigInteger", false),
+        )],
+        vec![],
+    );
     assert_eq!(msgs.len(), 1);
     assert!(msgs[0].contains("posts.views"));
     assert!(
@@ -468,12 +440,15 @@ fn string_to_enum_requires_force() {
     // enum — sans le check dédié, ce changement passerait sans jamais demander
     // `--force`, alors que la migration générée nécessite une intervention
     // manuelle (cf. `diff.rs`/`generators.rs`).
-    let mut c = empty_changes("cour_block");
-    c.modified_columns.push((
-        col("block_type", "String", false),
-        col_enum("block_type", "CourBlockType", &["text", "code"]),
-    ));
-    let msgs = collect_destructive_messages(&[c]);
+    let msgs = lines(
+        vec![],
+        vec![redefined(
+            "cour_block",
+            col("block_type", "String", false),
+            col_enum("block_type", "CourBlockType", &["text", "code"]),
+        )],
+        vec![],
+    );
     assert_eq!(msgs.len(), 1);
     assert!(msgs[0].contains("cour_block.block_type"));
     assert!(msgs[0].contains("enum"));
@@ -481,10 +456,15 @@ fn string_to_enum_requires_force() {
 
 #[test]
 fn nullable_to_required_detected() {
-    let mut c = empty_changes("orders");
-    c.modified_columns
-        .push((col("note", "Text", true), col("note", "Text", false)));
-    let msgs = collect_destructive_messages(&[c]);
+    let msgs = lines(
+        vec![],
+        vec![redefined(
+            "orders",
+            col("note", "Text", true),
+            col("note", "Text", false),
+        )],
+        vec![],
+    );
     assert_eq!(msgs.len(), 1);
     assert!(msgs[0].contains("orders.note"));
     assert!(msgs[0].contains("not_null"));
@@ -492,24 +472,25 @@ fn nullable_to_required_detected() {
 
 #[test]
 fn same_type_nullable_to_nullable_not_destructive() {
-    let mut c = empty_changes("items");
-    c.modified_columns
-        .push((col("desc", "Text", true), col("desc", "Text", true)));
-    assert!(collect_destructive_messages(&[c]).is_empty());
+    let update = redefined(
+        "items",
+        col("desc", "Text", true),
+        col("desc", "Text", true),
+    );
+    assert!(lines(vec![], vec![update], vec![]).is_empty());
 }
 
 #[test]
 fn multiple_tables_all_collected() {
-    let mut c1 = empty_changes("users");
-    c1.dropped_columns.push(col("phone", "Text", true));
-
-    let mut c2 = empty_changes("orders");
-    c2.modified_columns.push((
-        col("amount", "Integer", false),
-        col("amount", "BigInteger", false),
-    ));
-
-    let msgs = collect_destructive_messages(&[c1, c2]);
+    let msgs = lines(
+        vec![],
+        vec![redefined(
+            "orders",
+            col("amount", "Integer", false),
+            col("amount", "BigInteger", false),
+        )],
+        vec![dropped("users", col("phone", "Text", true))],
+    );
     assert_eq!(msgs.len(), 2);
     assert!(msgs.iter().any(|m| m.contains("users.phone")));
     assert!(msgs.iter().any(|m| m.contains("orders.amount")));
@@ -527,15 +508,33 @@ fn fk(from: &str, to_table: &str, on_delete: runique_cli::migration::FkAction) -
     }
 }
 
+/// A key added to the existing table `table`.
+fn added(table: &str, key: ParsedFk) -> Vec<String> {
+    lines(
+        vec![Create::Key(CreateKey {
+            table: table.to_string(),
+            key,
+        })],
+        vec![],
+        vec![],
+    )
+}
+
 #[test]
 fn dropped_fk_detected() {
-    let mut c = empty_changes("comments");
-    c.dropped_fks.push(fk(
-        "post_id",
-        "posts",
-        runique_cli::migration::FkAction::Restrict,
-    ));
-    let msgs = collect_destructive_messages(&[c]);
+    let msgs = lines(
+        vec![],
+        vec![],
+        vec![Delete::Key(DeleteKey {
+            table: "comments".to_string(),
+            key: fk(
+                "post_id",
+                "posts",
+                runique_cli::migration::FkAction::Restrict,
+            ),
+            named_for: "comments".to_string(),
+        })],
+    );
     assert_eq!(msgs.len(), 1);
     assert!(msgs[0].contains("comments.post_id"));
     assert!(msgs[0].contains("DROP FOREIGN KEY"));
@@ -544,61 +543,47 @@ fn dropped_fk_detected() {
 
 #[test]
 fn added_fk_cascade_detected() {
-    let mut c = empty_changes("orders");
-    c.added_fks.push(fk(
-        "user_id",
-        "users",
-        runique_cli::migration::FkAction::Cascade,
-    ));
-    let msgs = collect_destructive_messages(&[c]);
+    let msgs = added(
+        "orders",
+        fk(
+            "user_id",
+            "users",
+            runique_cli::migration::FkAction::Cascade,
+        ),
+    );
     assert_eq!(msgs.len(), 1);
     assert!(msgs[0].contains("orders.user_id"));
     assert!(msgs[0].contains("CASCADE"));
 }
 
 #[test]
-fn added_fk_cascade_case_insensitive() {
-    let mut c = empty_changes("orders");
-    c.added_fks.push(fk(
-        "user_id",
-        "users",
-        runique_cli::migration::FkAction::Cascade,
-    ));
-    let msgs = collect_destructive_messages(&[c]);
-    assert_eq!(msgs.len(), 1);
-}
-
-#[test]
 fn added_fk_restrict_not_destructive() {
-    let mut c = empty_changes("orders");
-    c.added_fks.push(fk(
+    let key = fk(
         "user_id",
         "users",
         runique_cli::migration::FkAction::Restrict,
-    ));
-    assert!(collect_destructive_messages(&[c]).is_empty());
+    );
+    assert!(added("orders", key).is_empty());
 }
 
 #[test]
 fn added_fk_set_null_not_destructive() {
-    let mut c = empty_changes("orders");
-    c.added_fks.push(fk(
+    let key = fk(
         "user_id",
         "users",
         runique_cli::migration::FkAction::SetNull,
-    ));
-    assert!(collect_destructive_messages(&[c]).is_empty());
+    );
+    assert!(added("orders", key).is_empty());
 }
 
 #[test]
 fn added_fk_no_action_not_destructive() {
-    let mut c = empty_changes("items");
-    c.added_fks.push(fk(
+    let key = fk(
         "category_id",
         "categories",
         runique_cli::migration::FkAction::NoAction,
-    ));
-    assert!(collect_destructive_messages(&[c]).is_empty());
+    );
+    assert!(added("items", key).is_empty());
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -749,61 +734,4 @@ fn scan_extend_ignore_mod_rs() {
     fs::write(dir.join("mod.rs"), src).unwrap();
     let result = scan_extend_blocks(dir.to_str().unwrap()).unwrap();
     assert!(result.is_empty());
-}
-
-// ═══════════════════════════════════════════════════════════════
-// ensure_admin_migration_positioned
-// ═══════════════════════════════════════════════════════════════
-
-use runique_cli::migration::ensure_admin_migration_positioned;
-
-fn lib_with_vec(modules: &[&str]) -> String {
-    let mods: String = modules.iter().map(|m| format!("mod {};\n", m)).collect();
-    let boxes: String = modules
-        .iter()
-        .map(|m| format!("            Box::new({}::Migration),\n", m))
-        .collect();
-    format!(
-        "use sea_orm_migration::prelude::*;\n{}\npub struct Migrator;\n\
-         #[async_trait::async_trait]\nimpl MigratorTrait for Migrator {{\n\
-         fn migrations() -> Vec<Box<dyn MigrationTrait>> {{\n        vec![\n{}        ]\n    }}\n}}\n",
-        mods, boxes
-    )
-}
-
-#[test]
-fn ensure_admin_no_lib_retourne_ok() {
-    let dir = temp_dir("ensure_no_lib");
-    let result = ensure_admin_migration_positioned(dir.to_str().unwrap());
-    assert!(result.is_ok());
-}
-
-#[test]
-fn ensure_admin_builtin_insere_trois_migrations_framework() {
-    let dir = temp_dir("ensure_builtin");
-    fs::write(
-        dir.join("lib.rs"),
-        lib_with_vec(&["m20260101_create_menus_table"]),
-    )
-    .unwrap();
-    ensure_admin_migration_positioned(dir.to_str().unwrap()).unwrap();
-    let content = fs::read_to_string(dir.join("lib.rs")).unwrap();
-    assert!(content.contains("EihwazUsersMigration"));
-    assert!(content.contains("EihwazSessionsMigration"));
-    assert!(content.contains("AdminTableMigration"));
-}
-
-#[test]
-fn ensure_admin_builtin_idempotent() {
-    let dir = temp_dir("ensure_idempotent");
-    fs::write(
-        dir.join("lib.rs"),
-        lib_with_vec(&["m20260101_create_menus_table"]),
-    )
-    .unwrap();
-    ensure_admin_migration_positioned(dir.to_str().unwrap()).unwrap();
-    ensure_admin_migration_positioned(dir.to_str().unwrap()).unwrap();
-    let content = fs::read_to_string(dir.join("lib.rs")).unwrap();
-    assert_eq!(content.matches("EihwazUsersMigration").count(), 1);
-    assert_eq!(content.matches("AdminTableMigration").count(), 1);
 }

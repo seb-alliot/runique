@@ -273,6 +273,7 @@ fn file_of(case: &EnumCase, storage: EnumStorage) -> String {
                 .map(|value| DeleteEnumValue {
                     enum_name: case.name.clone(),
                     value: value.clone(),
+                    change_to: None,
                 })
                 .collect();
             generate_enum_alter_file(&case.name, &renamed, &created, &deleted, storage)

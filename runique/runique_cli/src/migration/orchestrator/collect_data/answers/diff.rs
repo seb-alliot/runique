@@ -1,5 +1,8 @@
-use crate::migration::builder_data::{
-    create::CreateAnswer, delete::DeleteAnswer, rename::RenameAnswer, update::UpdateAnswer,
+use crate::migration::{
+    builder_data::{
+        create::CreateAnswer, delete::DeleteAnswer, rename::RenameAnswer, update::UpdateAnswer,
+    },
+    utils::treat::destructive::treat::DestructiveItem,
 };
 
 /// The answers of the data builder: what each variant found, placed and
@@ -10,6 +13,18 @@ pub struct Diff {
     pub rename: RenameAnswer,
     pub update: UpdateAnswer,
     pub delete: DeleteAnswer,
+
+    // ── what the step keeps beside the answers ──
+    /// What the run would lose, or may, in the order of the couples: the
+    /// sort puts them in the order they run.
+    pub destructive: Vec<DestructiveItem>,
+    /// The type changes that are not migrated yet, as the validation of
+    /// `update` noted them: told once the files are written. Leaves at
+    /// morceau 6e, with the display.
+    pub unmigrated_types: Vec<String>,
+    /// The names of the enums, in the order the models declare them: the
+    /// order their files are written in.
+    pub enums_declared: Vec<String>,
 }
 
 impl Diff {

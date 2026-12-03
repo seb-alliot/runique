@@ -1,6 +1,6 @@
 use crate::migration::tests::*;
 
-// ── Column rename via `[renamed_from: "old"]` ──
+// ── Column rename via `[changed_from: "old"]` ──
 
 const COL_BEFORE: &str = r#"
 use runique::prelude::*;
@@ -22,7 +22,7 @@ model! {
     table: "person",
     pk: id => Pk,
     {
-        title: text [nullable, renamed_from: "job_title"],
+        title: text [nullable, changed_from: "job_title"],
         age: int [nullable],
     }
 }
@@ -66,7 +66,7 @@ fn column_rename_is_detected_via_hint() {
 
 #[test]
 fn column_rename_without_hint_is_drop_add() {
-    // No `renamed_from` → the diff cannot guess intent: it's a destructive drop + add.
+    // No `changed_from` → the diff cannot guess intent: it's a destructive drop + add.
     let diff = compare(&parse_model(COL_BEFORE), &parse_model(COL_NO_HINT));
     assert!(diff.rename.columns().is_empty());
     assert!(
@@ -108,10 +108,10 @@ fn column_rename_down_reverses() {
 }
 
 #[test]
-fn outdated_renamed_from_becomes_an_add() {
+fn outdated_changed_from_becomes_an_add() {
     // If the old column still exists (stale hint), do NOT rename — treat `title` as a new column.
     let diff = compare(&parse_model(COL_NO_HINT), &parse_model(COL_RENAMED));
-    // prev has `title`+`age`, curr has `title`(renamed_from job_title)+`age`.
+    // prev has `title`+`age`, curr has `title`(changed_from job_title)+`age`.
     // job_title is absent from prev → guard fails → no rename.
     assert!(
         diff.rename.columns().is_empty(),
@@ -135,7 +135,7 @@ use runique::prelude::*;
 extend! {
     table: "eihwaz_users",
     fields: {
-        title: text [nullable, renamed_from: "job_title"],
+        title: text [nullable, changed_from: "job_title"],
     }
 }
 "#;

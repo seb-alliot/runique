@@ -1,53 +1,24 @@
+//! Orchestrator 1.5: the way the run goes, once the answers are in.
 use super::*;
 
-impl BuilderOrchestrator<'_> {
-    /// The run found no change. A batch is written all the same: the
-    /// snapshots to upgrade, and the waiting migrations taken away, which no
-    /// longer match the models (a change taken back before it was applied).
-    ///
-    /// A project without a model of its own still needs the framework's
-    /// tables (accounts, sessions): wired into `lib.rs` even then, and the
-    /// `sea-orm-cli migrate init` placeholder dropped.
-    pub(in crate::migration::orchestrator) fn nothing_to_migrate(self) -> Result<()> {
-        let upgraded = self.upgrades.len();
-        let plan = Plan {
-            files: self.upgrades,
-            dropped_modules: self
-                .waiting
-                .iter()
-                .map(|(module, _)| module.clone())
-                .collect(),
-            ..Plan::default()
-        };
-        commit_plan(&plan, self.migrations_path)?;
-        if upgraded != 0 {
-            println!(
-                "{}",
-                tf(
-                    runique_i18n::keys::cli::makemigrations::info::SNAPSHOTS_UPGRADED,
-                    &[upgraded]
-                )
-            );
-        }
-        if !self.waiting.is_empty() {
-            println!(
-                "{}",
-                tf(
-                    runique_i18n::keys::cli::makemigrations::info::WAITING_REMOVED,
-                    &[self.waiting.len()]
-                )
-            );
-        }
-        // Silent, a run looked like it did nothing at all; the framework's
-        // tables may still be waiting to be applied.
-        println!(
-            "{}",
-            t(runique_i18n::keys::cli::makemigrations::info::NO_CHANGES)
-        );
-        println!(
-            "{}",
-            t(runique_i18n::keys::cli::makemigrations::hint::APPLY)
-        );
-        Ok(())
+/// The answers, at the point where the run goes one way or the other: on
+/// to the sort when a variant found something, or to the batch of a run
+/// that has nothing to migrate.
+pub(crate) struct CollectRoute {
+    pub(crate) diff: Diff,
+}
+
+impl Diff {
+    /// Brings the answers to where the way of the run is decided.
+    pub(in crate::migration::orchestrator) fn route(self) -> CollectRoute {
+        CollectRoute { diff: self }
+    }
+}
+
+impl CollectRoute {
+    /// True when a variant found something: the run goes on to the sort.
+    /// False when there is nothing to migrate: it stops there.
+    pub(in crate::migration::orchestrator) fn changed(&self) -> bool {
+        !self.diff.is_empty()
     }
 }

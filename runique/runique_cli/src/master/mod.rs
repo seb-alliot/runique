@@ -16,6 +16,7 @@ mod validate;
 use anyhow::Result;
 use runique_i18n::t;
 
+use crate::migration::utils::treat::destructive::validate::Console;
 use apply::ApplyConnection;
 pub(crate) use apply::display;
 pub use apply::{Command, Paths};
@@ -30,6 +31,9 @@ type Cargo<'a> = Box<dyn FnOnce() -> Result<String> + 'a>;
 pub(crate) struct BuilderMaster<'a> {
     env: Env<'a>,
     cargo: Cargo<'a>,
+    /// Who answers the question per table of `makemigrations`: no one
+    /// unless given, so that nothing waits on a terminal by default.
+    console: Console,
 }
 
 impl<'a> BuilderMaster<'a> {
@@ -38,7 +42,14 @@ impl<'a> BuilderMaster<'a> {
         Self {
             env: Box::new(|key: &str| std::env::var(key).ok()),
             cargo: Box::new(collect_data::cargo_metadata),
+            console: Console::None,
         }
+    }
+
+    /// Who answers the question per table of `makemigrations`.
+    pub(crate) fn console(mut self, console: Console) -> Self {
+        self.console = console;
+        self
     }
 
     /// Another environment than the one of the process.
@@ -71,7 +82,7 @@ impl<'a> BuilderMaster<'a> {
 
     /// Starts `command` on the project in `paths`; without `paths`, in the
     /// folders a project has when the command line doesn't say.
-    pub(crate) async fn execute(self, command: Command, paths: Option<Paths>) -> Result<()> {
+    pub(crate) async fn execute(mut self, command: Command, paths: Option<Paths>) -> Result<()> {
         let paths = paths.unwrap_or_default();
         // The three that launch the migration crate: a missing crate is
         // refused first, before cargo is asked anything.
@@ -81,9 +92,10 @@ impl<'a> BuilderMaster<'a> {
             }
             Command::MakeMigrations { .. } | Command::CreateSuperuser => {}
         }
+        let console = std::mem::replace(&mut self.console, Console::None);
         self.connected()
             .await?
-            .transmit(command, paths)
+            .transmit(command, paths, console)
             .hand_over()
             .await
     }
@@ -91,16 +103,31 @@ impl<'a> BuilderMaster<'a> {
 
 /// `makemigrations`, `migration up | down | status` and `create-superuser`,
 /// as the command line starts them: on the project the command runs in,
-/// with its `.env`.
+/// with its `.env`. A `makemigrations` that is refused leaves its reason in
+/// `errors/makemigrations/` (`display::refused`).
 pub async fn execute(command: Command, paths: Option<Paths>) -> Result<()> {
-    BuilderMaster::of_project().execute(command, paths).await?;
+    let paths = paths.unwrap_or_default();
+    let migrations = paths.migrations.clone();
+    let done = BuilderMaster::of_project()
+        .console(Console::terminal())
+        .execute(command, Some(paths))
+        .await;
     match command {
-        Command::Up => println!("{}", t(runique_i18n::keys::cli::migrate::info::COMPLETE_UP)),
-        Command::Down { .. } => println!(
-            "{}",
-            t(runique_i18n::keys::cli::migrate::info::COMPLETE_DOWN)
-        ),
-        Command::MakeMigrations { .. } | Command::Status | Command::CreateSuperuser => {}
+        Command::Up => {
+            done?;
+            println!("{}", t(runique_i18n::keys::cli::migrate::info::COMPLETE_UP));
+        }
+        Command::Down { .. } => {
+            done?;
+            println!(
+                "{}",
+                t(runique_i18n::keys::cli::migrate::info::COMPLETE_DOWN)
+            );
+        }
+        Command::MakeMigrations { .. } => {
+            done.map_err(|error| display::refused(error, &migrations))?;
+        }
+        Command::Status | Command::CreateSuperuser => done?,
     }
     Ok(())
 }

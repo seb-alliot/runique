@@ -45,7 +45,7 @@ fn scanned(suffix: &str, source: &str) -> Vec<runique_cli::migration::ParsedSche
 #[test]
 fn the_rename_is_written_once_for_the_enum_with_every_place() {
     let before = scanned("before", &model("Roman"));
-    let after = scanned("after", &model("Novel"));
+    let after = scanned("after", &model(r#"Novel [changed_from: "Roman"]"#));
 
     for current in &after {
         let previous = before

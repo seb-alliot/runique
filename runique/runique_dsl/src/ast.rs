@@ -14,6 +14,11 @@ pub struct EnumVariant {
     pub name: syn::Ident,
     pub value: Option<syn::Lit>,
     pub label: Option<syn::Lit>,
+    /// `[changed_from: "old"]` — migration-only: the stored value the rows
+    /// held before. A value the enum no longer has is renamed into this
+    /// one; a value it still had before is merged into it. The macro
+    /// ignores it.
+    pub changed_from: Option<String>,
 }
 
 impl EnumVariant {
@@ -52,9 +57,9 @@ pub struct EnumDef {
 pub struct ModelInput {
     pub name: syn::Ident,
     pub table: String,
-    /// `renamed_from: "old"` after `table:` — migration-only: the table used
+    /// `changed_from: "old"` after `table:` — migration-only: the table used
     /// to be called that. The macro ignores it.
-    pub renamed_from: Option<String>,
+    pub changed_from: Option<String>,
     pub pk: PkDef,
     pub enums: Vec<EnumDef>,
     pub fields: Vec<FieldDef>,
@@ -169,9 +174,9 @@ pub enum FormFieldAttr {
     Label(String),
     /// Field present in SQL schema but excluded from generated forms.
     Skip,
-    /// `renamed_from: "old"` — migration-only: the column used to be called
+    /// `changed_from: "old"` — migration-only: the column used to be called
     /// `old`, so `makemigrations` renames it instead of dropping and re-adding it.
-    RenamedFrom(String),
+    ChangedFrom(String),
 }
 
 pub struct FormFieldDecl {

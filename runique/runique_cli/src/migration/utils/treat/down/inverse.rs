@@ -91,12 +91,12 @@ impl Instruction {
                         values: values.clone(),
                     })
                 }
-                Delete::EnumValue(DeleteEnumValue { enum_name, value }) => {
-                    Create::EnumValue(CreateEnumValue {
-                        enum_name: enum_name.clone(),
-                        value: value.clone(),
-                    })
-                }
+                Delete::EnumValue(DeleteEnumValue {
+                    enum_name, value, ..
+                }) => Create::EnumValue(CreateEnumValue {
+                    enum_name: enum_name.clone(),
+                    value: value.clone(),
+                }),
             }),
             Instruction::Modify(what) => Instruction::Modify(match what {
                 Modify::Column { table, from, to } => Modify::Column {

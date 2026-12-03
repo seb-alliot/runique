@@ -2,7 +2,7 @@ use super::*;
 
 /// What the files of a run are for. A stage has no place of its own:
 /// `Order::of` gives it one, the same order the instructions of a file run in.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Stage {
     /// Enums that don't exist yet: before the tables, which name them.
     CreateEnums,

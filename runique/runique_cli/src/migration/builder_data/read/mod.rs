@@ -21,7 +21,7 @@ use collect_data::CollectModels;
 use treat::NameChange;
 
 /// What was read, in the form every step after the reading works on.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(crate) struct ReadState {
     /// The tables of the managed models.
     pub(crate) models: Vec<ParsedSchema>,
@@ -40,17 +40,16 @@ pub(crate) struct ReadState {
     /// The snapshots of the extended framework tables, ready to be compared:
     /// one that doesn't record lengths took those of its block.
     pub(crate) extension_snapshots: Vec<ParsedSchema>,
-    /// Those of them written before column lengths were recorded, by table.
-    pub(crate) extension_snapshots_without_lengths: Vec<String>,
     /// The snapshots of the enums.
     pub(crate) enums: Vec<ParsedEnum>,
 }
 
 /// Reads the project the master handed over: what it declares, the status
 /// of its migrations by its connection, what it has migrated. A model or a
-/// snapshot that can't be read, two parallel migrations and a migration the
-/// database applied that `lib.rs` doesn't name are refused here, before
-/// anything is compared or written. The reading itself refuses nothing: it
+/// snapshot that can't be read, two parallel migrations, a migration the
+/// database applied that `lib.rs` doesn't name and a migration that is not
+/// applied or not finished are refused here, before anything is compared or
+/// written. The reading itself refuses nothing: it
 /// notes what it can't read, and the validation refuses it once everything
 /// is read.
 pub(crate) async fn read(from_master: &FromMaster) -> Result<ReadState> {
@@ -68,6 +67,7 @@ pub(crate) async fn read(from_master: &FromMaster) -> Result<ReadState> {
         .validate_unreadable(entities_path)?
         .validate_parallel(migrations_path)?
         .validate_unknown()?
+        .validate_waiting()?
         .apply()
         .state)
 }

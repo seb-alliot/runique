@@ -1,12 +1,11 @@
-//! Tests — Migration Diff + update_migration_lib
-//! Couvre : la comparaison par les variantes, db_columns, update_migration_lib
+//! Tests — Migration Diff
+//! Couvre : la comparaison par les variantes, db_columns
 
 use crate::migration::compare;
 use runique_cli::migration::{
-    Create, CreateEnumType, CreateFound, DeleteFound, Rename, RenameEnumValue, RenameFound,
-    db_columns, enums_of_schemas, previous_enums,
+    Create, CreateEnumType, CreateEnumValue, CreateFound, Delete, DeleteEnumValue, DeleteFound,
+    NameChange, Rename, RenameEnumValue, RenameFound, db_columns, enums_of_schemas, previous_enums,
     types::{EnumPlace, ParsedColumn, ParsedEnum, ParsedSchema},
-    update_migration_lib,
 };
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -89,7 +88,7 @@ fn test_db_columns_empty_schema() {
     assert!(db_columns(&s).is_empty());
 }
 
-// ── Changes::is_empty ─────────────────────────────────────────────────────────
+// ── Diff::is_empty ────────────────────────────────────────────────────────────
 
 #[test]
 fn test_changes_is_empty_when_no_changes() {
@@ -217,6 +216,25 @@ fn col_enum(name: &str, enum_name: &str, values: &[&str]) -> ParsedColumn {
     }
 }
 
+/// Une colonne enum dont les valeurs déclarent `changed_from` : `(avant, après)`.
+fn col_enum_changed(
+    name: &str,
+    enum_name: &str,
+    values: &[&str],
+    changes: &[(&str, &str)],
+) -> ParsedColumn {
+    ParsedColumn {
+        enum_changes: changes
+            .iter()
+            .map(|(from, to)| NameChange {
+                from: from.to_string(),
+                to: to.to_string(),
+            })
+            .collect(),
+        ..col_enum(name, enum_name, values)
+    }
+}
+
 #[test]
 fn test_diff_enum_values_identiques_pas_de_rename() {
     let vals = &["Draft", "Published"];
@@ -239,7 +257,12 @@ fn test_diff_enum_values_changees_genere_rename() {
     let curr = schema(
         "articles",
         "id",
-        vec![col_enum("status", "Status", &["Ajouté", "Fix"])],
+        vec![col_enum_changed(
+            "status",
+            "Status",
+            &["Ajouté", "Fix"],
+            &[("Ajoute", "Ajouté")],
+        )],
     );
     let (renamed, created, deleted) = found(&[enum_of(&prev)], &[enum_of(&curr)]);
     assert_eq!(
@@ -269,10 +292,75 @@ fn test_diff_enum_plusieurs_valeurs_changees() {
     let curr = schema(
         "articles",
         "id",
-        vec![col_enum("status", "Status", &["V1", "V2", "v3"])],
+        vec![col_enum_changed(
+            "status",
+            "Status",
+            &["V1", "V2", "v3"],
+            &[("v1", "V1"), ("v2", "V2")],
+        )],
     );
     let (renamed, _, _) = found(&[enum_of(&prev)], &[enum_of(&curr)]);
     assert_eq!(renamed.0.len(), 2);
+}
+
+#[test]
+fn test_diff_enum_valeur_changee_sans_declaration_pas_de_rename() {
+    let prev = schema(
+        "articles",
+        "id",
+        vec![col_enum("status", "Status", &["Ajoute", "Fix"])],
+    );
+    let curr = schema(
+        "articles",
+        "id",
+        vec![col_enum("status", "Status", &["Ajouté", "Fix"])],
+    );
+    let (renamed, created, deleted) = found(&[enum_of(&prev)], &[enum_of(&curr)]);
+    assert!(renamed.0.is_empty(), "{renamed:?}");
+    assert_eq!(
+        created.0,
+        [Create::EnumValue(CreateEnumValue {
+            enum_name: "status".to_string(),
+            value: "Ajouté".to_string()
+        })]
+    );
+    assert_eq!(
+        deleted.0,
+        [Delete::EnumValue(DeleteEnumValue {
+            enum_name: "status".to_string(),
+            value: "Ajoute".to_string(),
+            change_to: None,
+        })]
+    );
+}
+
+#[test]
+fn test_diff_enum_valeur_fusionnee_dit_ou_vont_ses_lignes() {
+    let prev = schema(
+        "articles",
+        "id",
+        vec![col_enum("status", "Status", &["Fix", "Added"])],
+    );
+    let curr = schema(
+        "articles",
+        "id",
+        vec![col_enum_changed(
+            "status",
+            "Status",
+            &["Fix"],
+            &[("Added", "Fix")],
+        )],
+    );
+    let (renamed, created, deleted) = found(&[enum_of(&prev)], &[enum_of(&curr)]);
+    assert!(renamed.0.is_empty() && created.0.is_empty());
+    assert_eq!(
+        deleted.0,
+        [Delete::EnumValue(DeleteEnumValue {
+            enum_name: "status".to_string(),
+            value: "Added".to_string(),
+            change_to: Some("Fix".to_string()),
+        })]
+    );
 }
 
 #[test]
@@ -285,7 +373,12 @@ fn test_diff_enum_renames_in_changes_not_empty() {
     let curr = schema(
         "articles",
         "id",
-        vec![col_enum("status", "Status", &["new"])],
+        vec![col_enum_changed(
+            "status",
+            "Status",
+            &["new"],
+            &[("old", "new")],
+        )],
     );
     let (renamed, _, _) = found(&[enum_of(&prev)], &[enum_of(&curr)]);
     assert!(
@@ -329,52 +422,6 @@ fn test_diff_string_devenu_enum_pas_de_value_add() {
         1,
         "le changement de type doit rester détecté via modified_columns"
     );
-}
-
-// ── update_migration_lib ──────────────────────────────────────────────────────
-
-fn tmp_dir(suffix: &str) -> crate::utils::clean_tpm_test::TestTempDir {
-    crate::utils::clean_tpm_test::TestTempDir::new("runique_test", suffix)
-}
-
-#[test]
-fn test_update_migration_lib_creates_lib_file() {
-    let path = tmp_dir("create_lib");
-    let module = "m20260101000000_create_users_table";
-
-    update_migration_lib(path.as_str(), module).unwrap();
-
-    let content = std::fs::read_to_string(format!("{}/lib.rs", path)).unwrap();
-    assert!(content.contains(&format!("mod {};", module)));
-    assert!(content.contains(&format!("Box::new({}::Migration)", module)));
-    assert!(content.contains("use sea_orm_migration::prelude::*;"));
-}
-
-#[test]
-fn test_update_migration_lib_appends_to_existing() {
-    let path = tmp_dir("append_lib");
-    let m1 = "m20260101000000_create_users_table";
-    let m2 = "m20260102000000_create_blog_table";
-
-    update_migration_lib(path.as_str(), m1).unwrap();
-    update_migration_lib(path.as_str(), m2).unwrap();
-
-    let content = std::fs::read_to_string(format!("{}/lib.rs", path)).unwrap();
-    assert!(content.contains(&format!("mod {};", m1)));
-    assert!(content.contains(&format!("mod {};", m2)));
-}
-
-#[test]
-fn test_update_migration_lib_idempotent() {
-    let path = tmp_dir("idempotent_lib");
-    let module = "m20260101000000_create_users_table";
-
-    update_migration_lib(path.as_str(), module).unwrap();
-    update_migration_lib(path.as_str(), module).unwrap();
-
-    let content = std::fs::read_to_string(format!("{}/lib.rs", path)).unwrap();
-    let count = content.matches(&format!("mod {};", module)).count();
-    assert_eq!(count, 1, "Le module ne doit apparaitre qu'une fois");
 }
 
 // Written from cargo-mutants survivors (2026-10-08).

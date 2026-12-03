@@ -60,7 +60,13 @@ runique migration status [--migrations migration/src]
 
 Lance le crate `migration` du projet (`cargo run` sur `migration/Cargo.toml`), qui lit `DATABASE_URL` dans `.env`. `sea-orm-cli` n'est pas nécessaire : la version de SeaORM qui applique les migrations est celle de `migration/Cargo.toml`, alignée sur Runique.
 
-Quand `up` a réussi, Runique enregistre ce qui vient d'être appliqué, en un seul lot de fichiers : chaque migration en attente perd sa ligne `// runique: waiting migrate up`, et le snapshot de chaque table qu'elle touche est écrit depuis son modèle (`--entities`). Un modèle sans migration appliquée ne reçoit pas de snapshot. Sans migration en attente (un serveur qui applique des migrations déjà passées ailleurs), le dossier des modèles n'est pas lu et rien n'est écrit.
+Quand `up` a réussi, Runique relit dans la base ce qu'elle a appliqué, puis l'enregistre en un seul lot de fichiers : chaque migration que la base a appliquée perd sa ligne `// runique: waiting migrate up`, et le snapshot de chaque table qu'elle touche est écrit depuis son modèle (`--entities`). Une migration que la base n'a pas appliquée garde sa ligne. Un modèle sans migration appliquée ne reçoit pas de snapshot. Dans le même lot, un snapshot écrit avant la 3.0 (sans longueurs de colonne) est réécrit depuis son modèle, même sans migration à terminer. Sans migration à terminer ni ancien snapshot (un serveur qui applique des migrations déjà passées ailleurs), le dossier des modèles n'est pas lu et rien n'est écrit.
+
+La commande affiche les migrations terminées, puis le nombre de snapshots réécrits. Si le crate de migrations échoue, elle affiche les migrations que la base a appliquées avant l'erreur (sous MySQL seulement : sous PostgreSQL et SQLite le lancement est annulé en entier), puis l'erreur ; le `runique migration up` suivant les termine.
+
+Si `up` est coupé après la base et avant ses fichiers, relancez-le : il ne rejoue pas les migrations déjà appliquées, il termine leurs fichiers.
+
+Une migration inscrite dans la base et absente de `lib.rs` arrête `up` avant qu'il ne lance quoi que ce soit : cette base est celle d'un autre projet, ou des fichiers de migration ont été supprimés.
 
 > Ne modifiez pas un modèle entre `runique makemigrations` et `runique migration up` : le snapshot est écrit depuis le modèle tel qu'il est au moment de l'application, et se trouverait en avance sur la base.
 

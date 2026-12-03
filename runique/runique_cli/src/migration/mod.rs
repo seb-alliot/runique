@@ -69,14 +69,11 @@ pub use data::{
     key::{create::place::cycle_keys, rename::place::resolve_renamed_keys},
     primary_key::find as primary_key_change,
 };
+pub use orchestrator::drop_order;
 pub use orchestrator::{
     CycleKeys, Diff, generate_alter_file, generate_create_file, generate_create_file_in_cycle,
     generate_drop_file, generate_enum_alter_file, generate_enum_create_file,
     generate_enum_rename_file,
-};
-pub use orchestrator::{
-    drop_order,
-    lib_file::{ensure_admin_migration_positioned, update_migration_lib},
 };
 pub use orchestrator::{
     seaorm_alter_file_path, seaorm_alter_module_name, seaorm_create_file_path,
@@ -88,7 +85,10 @@ pub use sea_query::ForeignKeyAction;
 pub use types::*;
 pub use up::apply::{
     dropped_table, enum_target, migration_target,
-    prepare::{SNAPSHOT_LENGTHS_MARKER, generate_enum_snapshot_file, generate_snapshot_file},
+    prepare::{
+        SNAPSHOT_LENGTHS_MARKER, enum_snapshot_upgrades, generate_enum_snapshot_file,
+        generate_snapshot_file,
+    },
     renamed_table, scan_entities, without_marker,
 };
 pub(crate) use utils::lib_file::initial_lib;

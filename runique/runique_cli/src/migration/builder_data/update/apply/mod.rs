@@ -1,8 +1,7 @@
 //! Update 4: the answer, handed to the orchestrator.
 use super::{Update, validate::UpdateChecked};
-use crate::migration::{
-    data::{Order, column::update::UpdateColumn, enum_column::update::UpdateEnumColumn},
-    types::ParsedColumn,
+use crate::migration::data::{
+    Order, column::update::UpdateColumn, enum_column::update::UpdateEnumColumn,
 };
 
 /// Each couple with its place: what the orchestrator writes its files from.
@@ -30,10 +29,5 @@ impl UpdateAnswer {
     /// The columns that enter an enum or leave it.
     pub fn enum_columns(&self) -> Vec<UpdateEnumColumn> {
         super::enum_columns(self.couples())
-    }
-
-    /// Every column of `table` in the answer, as it was and as it is.
-    pub(crate) fn modified(&self, table: &str) -> Vec<(ParsedColumn, ParsedColumn)> {
-        super::modified(self.couples(), table)
     }
 }

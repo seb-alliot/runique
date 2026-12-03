@@ -6,7 +6,7 @@
     "extend_list_field": "`extend!`: i campi lista (`checkbox`, `multichoice`) non sono supportati sulle tabelle del framework",
     "unknown_fk_action": "Azione FK sconosciuta: '{}'. Attesi: cascade, set_null, restrict, set_default, no_action",
     "invalid_table_name": "Nome di tabella non valido '{}': deve avere da 1 a 63 caratteri, iniziare con una lettera o un trattino basso e contenere solo lettere, cifre e trattini bassi.",
-    "invalid_renamed_from": "`renamed_from` non valido '{}': deve avere da 1 a 63 caratteri, iniziare con una lettera o un trattino basso e contenere solo lettere, cifre e trattini bassi.",
+    "invalid_changed_from": "`changed_from` non valido '{}': deve avere da 1 a 63 caratteri, iniziare con una lettera o un trattino basso e contenere solo lettere, cifre e trattini bassi.",
     "unknown_pk_type": "Tipo di PK sconosciuto: '{}'. Attesi: i32, i64, Pk, uuid",
     "enum_alias_clash": "Enum '{}': \"{}\" è valore, nome o etichetta sia di '{}' sia di '{}' — un \"{}\" inviato verrebbe letto come '{}'",
     "enum_int_value_missing": "L'enum '{}' è `{}`: la variante '{}' richiede un valore intero che stia in `{}` — `{} = 1` o `{} = (1, \"label\")`",
@@ -49,9 +49,15 @@
     "unknown_attribute": "Attributo sconosciuto: '{}' (campo: {})",
     "required_and_nullable": "campo `{}`: `required` e `nullable` si contraddicono — tenetene uno solo",
     "list_needs_enum": "campo `{}`: `{}` richiede l'enum da cui trae i valori — `[enum(Name)]`",
-    "list_attribute_invalid": "campo `{}`: `{}` non è valido su una lista `{}` — lo sono solo `required`, `enum(...)`, `label` e `renamed_from`",
+    "list_attribute_invalid": "campo `{}`: `{}` non è valido su una lista `{}` — lo sono solo `required`, `enum(...)`, `label` e `changed_from`",
     "auto_now_nullable": "campo `{}`: `auto_now`/`auto_now_update` riempiono sempre la colonna — non può essere `nullable`",
-    "not_null_without_value": "campo `{}` (`{}`): la colonna è NOT NULL, ma un campo facoltativo vuoto non ha alcun valore `{}` da memorizzare — aggiungete `required`, `nullable` o `default: …`"
+    "not_null_without_value": "campo `{}` (`{}`): la colonna è NOT NULL, ma un campo facoltativo vuoto non ha alcun valore `{}` da memorizzare — aggiungete `required`, `nullable` o `default: …`",
+    "default_not_in_enum": "Campo `{}`: `default: \"{}\"` non è un valore dell'enum `{}`. Un valore predefinito viene sempre dall'enum: {}",
+    "renamed_from_replaced": "`renamed_from` è sostituito da `changed_from`, con lo stesso significato: scrivi `changed_from: \"<nome precedente>\"`.",
+    "enum_changed_from_alone": "`{}`: `[changed_from: \"…\"]` contiene solo il valore precedente.",
+    "enum_changed_from_int": "L'enum `{}` memorizza numeri: le migrazioni non seguono i suoi valori, `changed_from` su `{}` non farebbe nulla.",
+    "enum_changed_from_kept": "`{}` dice di provenire da `{}`, ma l'enum `{}` ha ancora quel valore: `changed_from` indica un valore che l'enum non ha più.",
+    "enum_changed_from_twice": "Il valore `{}` può diventare un solo valore dell'enum `{}`: rimuovi uno dei due `changed_from`."
   },
   "hint": {
     "did_you_mean": " — intendeva `{}`?"

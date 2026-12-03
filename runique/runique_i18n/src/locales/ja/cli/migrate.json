@@ -1,6 +1,9 @@
 {
   "info": {
     "complete_up": "マイグレーションが完了しました。",
+    "finished": "完了したマイグレーション:\n  {}",
+    "applied_before_failure": "エラーの前に適用済み。次の `runique migration up` で完了します:\n  {}",
+    "snapshots_upgraded": "{}個のスナップショットを列の長さを記録するよう更新しました（マイグレーションなし）。",
     "running": "'migrate {}' をマイグレーションクレート '{}' で実行しています...",
     "complete_down": "ロールバックが完了しました。",
     "crate_created": "マイグレーションクレートを '{}' に作成しました。"
@@ -11,7 +14,7 @@
     "engine_unsupported": "この操作に対応していないデータベースエンジンです：{}。",
     "cargo_missing": "cargo を起動できません。Rust がインストールされ、cargo が PATH にありますか？",
     "failed": "マイグレーションクレートが 'migrate {}' で失敗しました（終了コード: {}）。",
-    "renamed_from_kept": "{}：適用済みの `renamed_from` をこのファイルから削除できませんでした。手動で削除してください。",
+    "changed_from_kept": "{}：適用済みの `changed_from` をこのファイルから削除できませんでした。手動で削除してください。",
     "engine_defaulted": "DATABASE_URL も DB_ENGINE も既知のエンジンを示していません。マイグレーションクレートは SQLite を使用します。必要に応じて '{}' の runique feature を変更してください。"
   }
 }

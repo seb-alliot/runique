@@ -2,9 +2,9 @@
 mod into_url;
 
 use crate::master::{Project, validate::ValidateFeatures};
+use crate::utils::Refusal;
 use anyhow::Result;
 use runique_dsl::ast::PkType;
-use runique_i18n::tf;
 use sea_orm::DatabaseConnection;
 
 /// The project's database, as the master connects to it for every command.
@@ -30,9 +30,9 @@ impl ValidateFeatures {
     /// database stops the command there, before anything is written.
     pub(in crate::master) async fn apply_connection(self) -> Result<ApplyConnection> {
         let (db, answered) = self.project.config.connect_resolved().await.map_err(|e| {
-            anyhow::anyhow!(tf(
+            anyhow::Error::new(Refusal::new(
                 runique_i18n::keys::cli::master::error::DATABASE_UNREACHABLE,
-                &[e]
+                [e],
             ))
         })?;
         let url = answered.url.clone();

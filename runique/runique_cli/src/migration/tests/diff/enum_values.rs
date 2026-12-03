@@ -91,7 +91,7 @@ model! {
     table: "post",
     pk: id => Pk,
     enums: {
-        Status: [Draft="Draft", Published="Release"],
+        Status: [Draft="Draft", Published="Release" [changed_from: "Published"]],
     },
     {
         status: choice [enum(Status), required],
@@ -101,7 +101,7 @@ model! {
 
 #[test]
 fn enum_rename_is_a_single_operation() {
-    // A positional value change is ONE rename — it must not leak into add/drop.
+    // A declared value change is ONE rename — it must not leak into add/drop.
     let (renamed, created, deleted) = found(&status(ENUM_V1), &status(ENUM_RENAMED));
     assert_eq!(
         renamed.0,
@@ -117,6 +117,50 @@ fn enum_rename_is_a_single_operation() {
     );
     assert!(created.0.is_empty(), "rename must not appear as an add");
     assert!(deleted.0.is_empty(), "rename must not appear as a drop");
+}
+
+// Without `changed_from` nothing says the rows follow: one value dropped, one
+// added, never a rename guessed from the place.
+#[test]
+fn a_value_changed_without_a_declaration_is_one_dropped_and_one_added() {
+    let undeclared = ENUM_RENAMED.replace(r#" [changed_from: "Published"]"#, "");
+    let (renamed, created, deleted) = found(&status(ENUM_V1), &status(&undeclared));
+    assert!(renamed.0.is_empty(), "{renamed:?}");
+    assert_eq!(
+        created.0,
+        [Create::EnumValue(CreateEnumValue {
+            enum_name: "status".into(),
+            value: "Release".into()
+        })]
+    );
+    assert_eq!(
+        deleted.0,
+        [Delete::EnumValue(DeleteEnumValue {
+            enum_name: "status".into(),
+            value: "Published".into(),
+            change_to: None,
+        })]
+    );
+}
+
+// The declaration of a value the snapshot already had is a merge: the former
+// value leaves, and says which one its rows take.
+#[test]
+fn a_value_merged_into_an_existing_one_is_dropped_with_its_target() {
+    let merged = ENUM_V1.replace(
+        r#"Status: [Draft="Draft", Published="Published"]"#,
+        r#"Status: [Draft="Draft" [changed_from: "Published"]]"#,
+    );
+    let (renamed, created, deleted) = found(&status(ENUM_V1), &status(&merged));
+    assert!(renamed.0.is_empty() && created.0.is_empty(), "{renamed:?}");
+    assert_eq!(
+        deleted.0,
+        [Delete::EnumValue(DeleteEnumValue {
+            enum_name: "status".into(),
+            value: "Published".into(),
+            change_to: Some("Draft".into()),
+        })]
+    );
 }
 
 #[test]

@@ -48,6 +48,7 @@ mod tests {
         let value = Delete::EnumValue(DeleteEnumValue {
             enum_name: "genre".into(),
             value: "Essai".into(),
+            change_to: None,
         });
         let kind = Delete::EnumType(DeleteEnumType {
             name: "genre".into(),

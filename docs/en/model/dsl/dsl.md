@@ -17,7 +17,7 @@ The parser expects blocks **in this strict order** (optional blocks may be absen
 ```rust
 model! {
     ModelName,              // 1. Name (PascalCase)
-    table: "table_name",   // 2. SQL table name (optionally followed by renamed_from: "old_name",)
+    table: "table_name",   // 2. SQL table name (optionally followed by changed_from: "old_name",)
     pk: field => type,     // 3. Primary key
     enums: { ... },        // 4. Optional — local enums
     { ... },               // 5. Fields — anonymous block, semantic types
@@ -211,7 +211,7 @@ username: text [required, max_length: 150, unique],
 | `min: n.0` / `max: n.0`   | Float bounds (validation) — `float`, `f32`, `decimal`; one bound is enough |
 | `max_digits: n`           | `decimal` only — total number of digits (required)                 |
 | `decimal_places: n`       | `decimal` only — digits after the point (required)                 |
-| `default: value`          | SQL default value (`true`, `0`, `"draft"`, etc.)                   |
+| `default: value`          | SQL default value (`true`, `0`, `"draft"`, etc.); on an enum field, one of its stored values |
 | `auto_now`                | Filled on creation — excluded from forms                           |
 | `auto_now_update`         | Filled on every save — excluded from forms                         |
 | `readonly`                | Excluded from the generated migration (column exists on the Rust side, not managed by `derive_form`) |
@@ -220,7 +220,7 @@ username: text [required, max_length: 150, unique],
 | `max_size: n MB`          | File field — max size (`KB`/`MB`/`GB`)                             |
 | `rows: n`                 | `textarea` / `richtext` / `json` — widget height                   |
 | `enum(EnumName)`          | Binds the field to an enum declared in `enums:`                    |
-| `renamed_from: "x"`      | Renames the column, or the list field (see below)                 |
+| `changed_from: "x"`      | Renames the column, or the list field (see below)                 |
 | `skip`                    | Excluded from generated forms                                      |
 | `no_hash`                 | `password` fields only — disables automatic hashing                |
 
@@ -286,7 +286,7 @@ before 3.0 takes the model's lengths once, without producing a migration.
 `max_length`, lowers a `min`, etc. panics when the form is built, with a message naming the field
 and the bound.
 
-### Renaming a column — `renamed_from`
+### Renaming a column — `changed_from`
 
 Renaming a field without this option produces a `DROP COLUMN` + `ADD COLUMN` → **data loss**.
 The tool is non-interactive and cannot guess intent: you must state it explicitly.
@@ -294,7 +294,7 @@ The tool is non-interactive and cannot guess intent: you must state it explicitl
 ```rust
 // before:  job_title: text,
 // after:
-title: text [renamed_from: "job_title"],
+title: text [changed_from: "job_title"],
 ```
 
 `makemigrations` then emits `ALTER TABLE … RENAME COLUMN job_title TO title` (supported by
@@ -304,9 +304,9 @@ exists in the snapshot (stale hint), no rename is emitted.
 
 Works in both `model!{}` and `extend!{}`.
 
-### Renaming a table or a list field — `renamed_from`
+### Renaming a table or a list field — `changed_from`
 
-The same word is used for tables. You write the **new** name, and `renamed_from` says what the
+The same word is used for tables. You write the **new** name, and `changed_from` says what the
 table used to be called:
 
 ```rust
@@ -314,13 +314,13 @@ table used to be called:
 // after:
 model! {
     Shop,
-    table: "bakery", renamed_from: "shop",
+    table: "bakery", changed_from: "shop",
     pk: id => i32,
     { ... }
 }
 ```
 
-`renamed_from` goes right after `table:`, before `pk:`. `makemigrations` then generates a table
+`changed_from` goes right after `table:`, before `pk:`. `makemigrations` then generates a table
 rename, with no data loss and without `--force`. Without it, changing `table:` amounts to dropping
 the old table and creating another one: it is blocked without `--force`.
 
@@ -331,7 +331,7 @@ attribute as for a column:
 ```rust
 // before:  genres: checkbox [enum(Genre)],
 // after:
-styles: checkbox [enum(Genre), renamed_from: "genres"],
+styles: checkbox [enum(Genre), changed_from: "genres"],
 ```
 
 The other models have nothing to change: a `belongs_to` names the model's file, not its table.
@@ -341,7 +341,7 @@ What the migration does is detailed in
 The former name only takes letters, digits and `_`; an `eihwaz_*` table can't be renamed.
 
 **The directive doesn't stay in your file.** Once the rename is applied by
-`runique migration up`, Runique itself removes the `renamed_from` from the model file (table,
+`runique migration up`, Runique itself removes the `changed_from` from the model file (table,
 column or list field, in `model!{}` as in `extend!{}`). Only the directive goes, with its comma;
 the rest of the file isn't touched. If Runique can't remove it cleanly, it leaves the file as it
 is and tells you: remove it by hand then.
@@ -400,6 +400,44 @@ Rule summary:
 Changing a label (`Published: "Published"` → `Published: "Live"`) therefore has **no** impact on stored data or on code comparing enum values.
 
 > **The DB value is stored exactly as written.** No automatic transformation.
+
+### Changing a value — `changed_from`
+
+A value of a text enum is renamed, or merged into another, by saying on the value that stays what
+it was before. Runique never guesses: a value that changes without `changed_from` is a value taken
+out and a value added.
+
+```rust
+enums: {
+    Genre: [
+        Novel [changed_from: "Roman"],     // renamed: "Novel" is new
+        Crime,
+        Essay [changed_from: "Poetry"],    // merged: "Essay" was already there
+    ],
+},
+```
+
+| What `changed_from` names | The value it is on | What the migration does |
+|---|---|---|
+| a value the enum no longer has | new | **rename**: the rows follow, under PostgreSQL the type is renamed in place |
+| a value the enum no longer has | already in the enum | **merge**: the rows of the former value are to take this one, then the former value goes |
+
+The former value is written as it is stored (`= "…"` if it had one). After a variant of any form:
+`Essay = ("essay", "Essay") [changed_from: "poetry"]`. Refused at compile time: a value the enum
+still has, the same former value on two variants, and an integer enum (its numbers aren't
+followed by the migrations). Once `runique migration up` has applied the enum's migration, the
+directive is taken out of the model file (`[]` is left, and read as nothing).
+
+**A value taken out that a column uses.** Without `changed_from`, `makemigrations` stops and
+names the columns: Runique doesn't decide what becomes of their rows. `--force` doesn't lift
+this refusal. The field's `default` isn't used for it: it only gives the value of rows inserted
+later. A value no column uses goes without anything to declare. The `UPDATE` of the rows of a
+merge isn't written yet: until then the file holds a warning that names the value the rows are
+to take.
+
+**The `default` of an enum field** is always one of its stored values: `default: "Crime"`. Any
+other text (`default: ""`, a variant name whose stored value differs) is refused at compile time.
+A field that may hold no value is declared `nullable`, without a default.
 
 ### Backing types
 
@@ -540,7 +578,7 @@ model! {
   `books_genres` table created by `makemigrations`: `id`, `owner_id` (FK `ON DELETE CASCADE` to
   the owning row), `value` (the enum's column), a unique index `(owner_id, value)` and an index
   `(value, owner_id)` for filters.
-- **Attributes**: the enum is mandatory; only `required`, `enum(...)` and `label` are accepted
+- **Attributes**: the enum is mandatory; only `required`, `enum(...)`, `label` and `changed_from` are accepted
   (an empty list already says "none"). A list field can't be referenced in `meta` or by
   `belongs_to`, and isn't accepted in `extend!{}`. A name that would hide a SeaORM method (`get`,
   `set`, `delete`, `find_related`…) is refused.
@@ -658,7 +696,7 @@ extend! {
 
 Allowed tables: `eihwaz_users`, `eihwaz_groupes`. Any other name causes a compile-time error.
 
-Fields in `extend!{}` use the same types, options and nullability rules as `model!` (including `renamed_from`). Columns added to an existing table get a value for the rows already there: declare them `nullable` or with a `default`. No `relations:` block and no list field (`multichoice`/`checkbox`) inside `extend!{}`.
+Fields in `extend!{}` use the same types, options and nullability rules as `model!` (including `changed_from`). Columns added to an existing table get a value for the rows already there: declare them `nullable` or with a `default`. No `relations:` block and no list field (`multichoice`/`checkbox`) inside `extend!{}`.
 
 ### Enums in `extend!{}`
 

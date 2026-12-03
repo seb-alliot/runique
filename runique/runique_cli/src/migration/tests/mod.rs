@@ -17,14 +17,12 @@ mod parser;
 mod pipeline;
 
 use super::*;
-use crate::migration::collect_destructive_messages;
-use crate::migration::orchestrator::table_changes;
 
 fn parse_model(src: &str) -> ParsedSchema {
-    parse_schema_from_source(src)
+    parse_model_from_source(src)
         .unwrap()
         .expect("model! source should parse")
-        .1
+        .schema
 }
 
 fn col<'a>(schema: &'a ParsedSchema, name: &str) -> &'a ParsedColumn {
@@ -35,22 +33,46 @@ fn col<'a>(schema: &'a ParsedSchema, name: &str) -> &'a ParsedColumn {
         .unwrap_or_else(|| panic!("column `{name}` not found"))
 }
 
-/// Minimal `Changes` for destructive-guard tests.
-fn change(
-    is_new_table: bool,
-    added_fks: Vec<ParsedFk>,
-    dropped_columns: Vec<ParsedColumn>,
-) -> Changes {
-    Changes {
-        table_name: "t".into(),
-        dropped_columns,
-        added_fks,
-        table: if is_new_table {
-            crate::migration::TableChange::Created
-        } else {
-            crate::migration::TableChange::Altered
-        },
-        ..Default::default()
+/// The destructive elements of what the variants answered, each as the
+/// line shown to the developer, in the order of the couples.
+pub(crate) fn destructive_lines(diff: &Diff) -> Vec<String> {
+    destructive_items(&diff.create, &diff.update, &diff.delete)
+        .iter()
+        .map(ToString::to_string)
+        .collect()
+}
+
+/// What the variants answer for the given couples, each at any place: the
+/// detection of the destructive elements doesn't read it.
+fn answered(create: Vec<Create>, update: Vec<Update>, delete: Vec<Delete>) -> Diff {
+    Diff {
+        create: CreateAnswer(
+            create
+                .into_iter()
+                .map(|couple| (Order::CreateColumns, couple))
+                .collect(),
+        ),
+        update: UpdateAnswer(
+            update
+                .into_iter()
+                .map(|couple| (Order::ModifyColumns, couple))
+                .collect(),
+        ),
+        delete: DeleteAnswer(
+            delete
+                .into_iter()
+                .map(|couple| (Order::DeleteColumns, couple))
+                .collect(),
+        ),
+        ..Diff::default()
+    }
+}
+
+/// A table named `name`, without column.
+fn named_table(name: &str) -> ParsedSchema {
+    ParsedSchema {
+        table_name: name.into(),
+        ..ParsedSchema::default()
     }
 }
 
@@ -77,13 +99,6 @@ model! {
     }
 }
 "#;
-
-fn empty_changes() -> Changes {
-    Changes {
-        table_name: "t".into(),
-        ..Default::default()
-    }
-}
 
 /// What the four variants answer about one table, `previous` being its
 /// snapshot and `current` its model: as the orchestrator keeps it.
@@ -125,8 +140,9 @@ pub(crate) fn compare_renamed(
     Diff {
         rename: RenameAnswer(renamed.treat().0),
         create: created_of(created),
-        update: updated_of(updated.0),
+        update: updated_of(updated.couples),
         delete: deleted_of(deleted),
+        ..Diff::default()
     }
 }
 
@@ -140,7 +156,14 @@ pub(crate) fn created_of(couples: Vec<Create>) -> CreateAnswer {
 }
 
 pub(crate) fn updated_of(couples: Vec<Update>) -> UpdateAnswer {
-    UpdateAnswer(UpdateFound(couples).treat().0)
+    UpdateAnswer(
+        UpdateFound {
+            couples,
+            primary_keys: Vec::new(),
+        }
+        .treat()
+        .couples,
+    )
 }
 
 pub(crate) fn deleted_of(couples: Vec<Delete>) -> DeleteAnswer {

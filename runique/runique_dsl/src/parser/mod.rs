@@ -4,6 +4,7 @@
 //! `form_field/` submodule for the field-declaration grammar (parsing,
 //! attribute validation, and conversion to the SQL-level `FieldDef`).
 mod enum_def;
+pub(crate) mod enum_default;
 mod fk;
 pub(crate) mod form_field;
 mod meta;

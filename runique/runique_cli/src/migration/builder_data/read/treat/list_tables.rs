@@ -19,6 +19,7 @@ pub(crate) fn list_tables(model: &ModelInput, owner: &ParsedSchema) -> Vec<Parse
             });
             let ty = enum_ref.map_or(FieldType::String, FieldType::Enum);
             let (enum_name, enum_string_values) = enum_values(&ty, &model.enums);
+            let enum_changes = enum_changes(&ty, &model.enums);
             let column = |name: &str, col_type: ColumnType| ParsedColumn {
                 name: name.to_string(),
                 col_type,
@@ -35,6 +36,7 @@ pub(crate) fn list_tables(model: &ModelInput, owner: &ParsedSchema) -> Vec<Parse
                     ParsedColumn {
                         enum_name,
                         enum_string_values,
+                        enum_changes,
                         ..column("value", col_type(&ty, &model.enums))
                     },
                 ],

@@ -5,7 +5,11 @@ mod hand_over;
 pub(crate) use crate_dir::crate_dir;
 
 use super::ApplyConnection;
-use crate::{db::DatabaseConfig, master::Connection, migration::EnumStorage};
+use crate::{
+    db::DatabaseConfig,
+    master::Connection,
+    migration::{EnumStorage, utils::treat::destructive::validate::Console},
+};
 use runique_dsl::ast::PkType;
 
 /// What a command knows of the project before it connects.
@@ -71,13 +75,21 @@ pub(crate) struct FromMaster {
 /// What is handed over, ready for the command it names.
 pub(in crate::master) struct Transmit {
     from_master: FromMaster,
+    /// Who answers the question per table of `makemigrations`.
+    console: Console,
 }
 
 impl ApplyConnection {
     /// Puts what the master read and opened beside what the command line
-    /// asked for.
-    pub(in crate::master) fn transmit(self, command: Command, paths: Paths) -> Transmit {
+    /// asked for, and who answers its questions.
+    pub(in crate::master) fn transmit(
+        self,
+        command: Command,
+        paths: Paths,
+        console: Console,
+    ) -> Transmit {
         Transmit {
+            console,
             from_master: FromMaster {
                 // Decided here, once: the engine of `.env` was checked against
                 // the features of the project before the connection.

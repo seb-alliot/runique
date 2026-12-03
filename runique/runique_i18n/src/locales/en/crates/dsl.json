@@ -6,7 +6,7 @@
     "extend_list_field": "`extend!`: list fields (`checkbox`, `multichoice`) aren't supported on framework tables",
     "unknown_fk_action": "Unknown FK action: '{}'. Expected: cascade, set_null, restrict, set_default, no_action",
     "invalid_table_name": "Invalid table name '{}': must be 1-63 characters, start with a letter or underscore, and contain only letters, digits, and underscores.",
-    "invalid_renamed_from": "Invalid `renamed_from` '{}': must be 1-63 characters, start with a letter or underscore, and contain only letters, digits, and underscores.",
+    "invalid_changed_from": "Invalid `changed_from` '{}': must be 1-63 characters, start with a letter or underscore, and contain only letters, digits, and underscores.",
     "unknown_pk_type": "Unknown PK type: '{}'. Expected: i32, i64, Pk, uuid",
     "enum_alias_clash": "Enum '{}': \"{}\" is a value, name or label of both '{}' and '{}' — a submitted \"{}\" would be read as '{}'",
     "enum_int_value_missing": "Enum '{}' is `{}`: variant '{}' needs an integer value that fits in `{}` — `{} = 1` or `{} = (1, \"label\")`",
@@ -49,9 +49,15 @@
     "unknown_attribute": "Unknown attribute: '{}' (field: {})",
     "required_and_nullable": "field `{}`: `required` and `nullable` contradict each other — keep one",
     "list_needs_enum": "field `{}`: `{}` needs the enum it draws from — `[enum(Name)]`",
-    "list_attribute_invalid": "field `{}`: `{}` isn't valid on a `{}` list — only `required`, `enum(...)`, `label` and `renamed_from` are",
+    "list_attribute_invalid": "field `{}`: `{}` isn't valid on a `{}` list — only `required`, `enum(...)`, `label` and `changed_from` are",
     "auto_now_nullable": "field `{}`: `auto_now`/`auto_now_update` always fill the column — it can't be `nullable`",
-    "not_null_without_value": "field `{}` (`{}`): the column is NOT NULL, but an empty optional field has no `{}` value to store — add `required`, `nullable` or `default: …`"
+    "not_null_without_value": "field `{}` (`{}`): the column is NOT NULL, but an empty optional field has no `{}` value to store — add `required`, `nullable` or `default: …`",
+    "default_not_in_enum": "Field `{}`: `default: \"{}\"` is not a value of the enum `{}`. A default always comes from the enum: {}",
+    "renamed_from_replaced": "`renamed_from` is replaced by `changed_from`, with the same meaning: write `changed_from: \"<former name>\"`.",
+    "enum_changed_from_alone": "`{}`: `[changed_from: \"…\"]` holds the former value only.",
+    "enum_changed_from_int": "The enum `{}` stores numbers: the migrations don't follow its values, `changed_from` on `{}` would do nothing.",
+    "enum_changed_from_kept": "`{}` says it changed from `{}`, but the enum `{}` still has that value: `changed_from` names a value the enum no longer has.",
+    "enum_changed_from_twice": "The value `{}` can only become one value of the enum `{}`: remove one of the two `changed_from`."
   },
   "hint": {
     "did_you_mean": " — did you mean `{}`?"

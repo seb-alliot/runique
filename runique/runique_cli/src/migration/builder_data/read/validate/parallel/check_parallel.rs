@@ -1,6 +1,6 @@
 use crate::migration::*;
+use crate::utils::Refusal;
 use anyhow::Result;
-use runique_i18n::tf;
 use std::fs;
 
 /// Refuses two migrations of `lib.rs` that say they start from the same one
@@ -11,6 +11,8 @@ pub fn check_parallel(migrations_path: &str) -> Result<()> {
     // (what it is about, started from, module)
     let mut seen: Vec<(String, String, String)> = Vec::new();
     let mut clashes: Vec<String> = Vec::new();
+    // The modules that clash: what each is about says where the refusal goes.
+    let mut clashing: Vec<String> = Vec::new();
     for module in lib_modules(migrations_path)? {
         let Some(target) = module_target(&module) else {
             continue;
@@ -25,17 +27,27 @@ pub fn check_parallel(migrations_path: &str) -> Result<()> {
         let about = format!("{target:?}");
         if let Some((.., other)) = seen.iter().find(|(a, f, _)| *a == about && f == from) {
             clashes.push(format!("{}: {other}, {module}", target.name()));
+            clashing.push(module.clone());
         }
         seen.push((about, from.to_string(), module.clone()));
     }
     if clashes.is_empty() {
         return Ok(());
     }
-    anyhow::bail!(
-        "{}",
-        tf(
-            runique_i18n::keys::cli::makemigrations::error::PARALLEL_CHANGES,
-            &[clashes.join("\n  ")]
-        )
-    )
+    let refusal = clashing
+        .iter()
+        .filter_map(|module| module_target(module))
+        .fold(
+            Refusal::new(
+                runique_i18n::keys::cli::makemigrations::error::PARALLEL_CHANGES,
+                [clashes.join("\n  ")],
+            ),
+            |refusal, target| match target {
+                ModuleTarget::Table(table) | ModuleTarget::Extend(table) => {
+                    refusal.about_table(table)
+                }
+                ModuleTarget::Enum(name) => refusal.about_enum(name),
+            },
+        );
+    Err(refusal.into())
 }

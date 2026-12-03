@@ -3,6 +3,9 @@
 //! crate share: the migration crate of a project (`init_migrate`).
 pub(crate) mod init_migrate;
 pub mod password;
+mod refusal;
+
+pub(crate) use refusal::{About, Refusal};
 
 pub(crate) mod aliases {
     /// The connection the commands work on.

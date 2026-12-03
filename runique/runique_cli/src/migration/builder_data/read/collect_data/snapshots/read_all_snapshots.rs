@@ -1,4 +1,5 @@
 use super::*;
+use crate::utils::Refusal;
 
 /// Reads every snapshot of `snapshots/` and `snapshots/runique/`: each `.rs`
 /// must parse and describe the table its file is named after. Any other file
@@ -24,10 +25,13 @@ pub(crate) fn read_all_snapshots(
             let schema = match parse_create_file(&shown) {
                 Ok(schema) => schema,
                 Err(_) => {
-                    unreadable.push(anyhow::anyhow!(tf(
-                        runique_i18n::keys::cli::makemigrations::error::SNAPSHOT_UNREADABLE,
-                        &[&shown]
-                    )));
+                    unreadable.push(anyhow::Error::new(
+                        Refusal::new(
+                            runique_i18n::keys::cli::makemigrations::error::SNAPSHOT_UNREADABLE,
+                            [&shown],
+                        )
+                        .about_file(&shown),
+                    ));
                     continue;
                 }
             };
@@ -36,12 +40,12 @@ pub(crate) fn read_all_snapshots(
                 .and_then(|s| s.to_str())
                 .unwrap_or_default();
             if schema.table_name != expected {
-                unreadable.push(anyhow::anyhow!(
-                    "{}",
-                    tf(
+                unreadable.push(anyhow::Error::new(
+                    Refusal::new(
                         runique_i18n::keys::cli::makemigrations::error::SNAPSHOT_MISNAMED,
-                        &[shown.as_str(), schema.table_name.as_str()]
+                        [shown.as_str(), schema.table_name.as_str()],
                     )
+                    .about_table(&schema.table_name),
                 ));
                 continue;
             }

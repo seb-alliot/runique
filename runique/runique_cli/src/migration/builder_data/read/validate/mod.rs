@@ -11,3 +11,4 @@ pub(crate) use unreadable::{enums_of, located, validate_files, validate_models};
 pub(in crate::migration::builder_data::read) use parallel::ValidateParallel;
 pub(in crate::migration::builder_data::read) use unknown::ValidateUnknown;
 pub(in crate::migration::builder_data::read) use unreadable::ValidateUnreadable;
+pub(in crate::migration::builder_data::read) use waiting::ValidateWaiting;

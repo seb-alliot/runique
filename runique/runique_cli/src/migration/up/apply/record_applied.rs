@@ -1,266 +1,74 @@
-//! What follows a `migration up` that succeeded: the snapshots written
-//! from the models, the waiting marks taken off, in one batch.
-use super::{applied_renames::cleared_files, prepare::extend_snapshot_content};
-use crate::{
-    atomic::SourceItems,
-    migration::{
-        ParsedEnum, ParsedSchema, WAIT_MIGRATION,
-        builder_data::read::collect_data::snapshots as snapshot,
-        dropped_table, enum_snapshot_file_path, enum_target, enums_of_schemas,
-        extend_snapshot_file_path, generate_enum_snapshot_file, generate_snapshot_file, has_marker,
-        lib_modules, merge_extend_schemas, migration_target, read_enum_snapshots, renamed_table,
-        scan_entities, scan_extend_blocks, snapshot_file_path,
-        utils::{journal, write_files},
-        without_marker,
-    },
-};
+//! What follows a `migration up` that succeeded, in one batch: the files
+//! prepared (`prepare`), the batch declared with its journal (`journal`),
+//! then written (`write_files`).
+use super::prepare::prepare;
 use anyhow::Result;
-use std::{
-    fs,
-    path::{Path, PathBuf},
-};
 
-/// After a run that succeeded, in one batch: every migration of `lib.rs`
-/// still tagged as waiting loses its tag, and the table it changed gets its
-/// snapshot written from its model. A model no applied migration concerns is
-/// left without one: its table isn't created yet. An enum is recorded the
-/// same way: the migration that created it or changed its values, applied,
-/// gets its snapshot written from the models.
-pub fn record_applied(entities_path: &str, migrations_path: &str) -> Result<()> {
-    let mut files: Vec<(PathBuf, String)> = Vec::new();
-    let mut targets: Vec<(bool, String)> = Vec::new();
-    let mut enum_targets: Vec<String> = Vec::new();
-    // Tables an applied migration dropped, and former names of the ones it
-    // renamed: their snapshot goes.
-    let mut gone: Vec<String> = Vec::new();
-    for module in lib_modules(migrations_path)? {
-        let path = Path::new(migrations_path).join(format!("{module}.rs"));
-        if let Ok(content) = fs::read_to_string(&path)
-            && has_marker(&content, WAIT_MIGRATION)
-        {
-            // A table renamed by this migration: the snapshot of its
-            // former name goes, the new one is written below.
-            if let Some(old) = renamed_table(&content) {
-                gone.push(old.to_string());
-            }
-            files.push((path, without_marker(&content, WAIT_MIGRATION)));
-
-            if let Some(table) = dropped_table(&module) {
-                gone.push(table.to_string());
-            } else if let Some((extend, table)) = migration_target(&module) {
-                if !targets.iter().any(|(e, t)| *e == extend && t == table) {
-                    targets.push((extend, table.to_string()));
-                }
-            } else if let Some(name) = enum_target(&module)
-                && !enum_targets.iter().any(|known| known == name)
-            {
-                enum_targets.push(name.to_string());
-            }
-        }
-    }
-    if files.is_empty() {
-        return Ok(());
-    }
-
-    // Dropped in this very run: no snapshot is written for it, even when a
-    // model of that name is back.
-    targets.retain(|(extend, table)| *extend || !gone.contains(table));
-    // The models are only read when a snapshot is to be written: a run that
-    // drops the last tables of a project has none left to read.
-    let (models, extends) = if targets.is_empty() && enum_targets.is_empty() {
-        (Vec::new(), Vec::new())
-    } else {
-        (
-            scan_entities(entities_path)?,
-            merge_extend_schemas(scan_extend_blocks(entities_path)?),
-        )
-    };
-    // The renames just applied are over: their `renamed_from` leaves the
-    // entity files, in the same batch as the snapshots that record them.
-    if !targets.is_empty() {
-        files.extend(cleared_files(entities_path, &targets)?);
-    }
-    // The tables whose snapshot this batch writes from their model.
-    let rewritten: Vec<String> = targets.iter().map(|(_, table)| table.clone()).collect();
-    // Extensions whose block is gone or has no field left: their snapshot goes.
-    let mut emptied: Vec<PathBuf> = Vec::new();
-    for (extend, table) in targets {
-        if extend {
-            let snapshot = PathBuf::from(extend_snapshot_file_path(migrations_path, &table));
-            match extends.iter().find(|s| s.table_name == table) {
-                Some(schema) if !schema.columns.is_empty() => {
-                    files.push((snapshot, extend_snapshot_content(schema)));
-                }
-                _ => emptied.push(snapshot),
-            }
-        } else if let Some(schema) = models.iter().find(|s| s.table_name == table) {
-            files.push((
-                snapshot_file_path(migrations_path, &table).into(),
-                generate_snapshot_file(schema),
-            ));
-        }
-    }
-
-    // The enums the applied migrations created or changed, as the models
-    // declare them now. One no model declares any more has no snapshot to
-    // write: it goes below, with the last column that used it.
-    if !enum_targets.is_empty() {
-        let declared: Vec<ParsedSchema> = models.iter().chain(&extends).cloned().collect();
-        let applied: Vec<ParsedEnum> = enums_of_schemas(&declared)
-            .into_iter()
-            .filter(|found| enum_targets.contains(&found.name))
-            .collect();
-        for found in &applied {
-            files.push((
-                enum_snapshot_file_path(migrations_path, &found.name).into(),
-                generate_enum_snapshot_file(found),
-            ));
-        }
-        files.extend(tables_following_their_enums(
-            migrations_path,
-            &applied,
-            &declared,
-            &rewritten,
-            &gone,
-        )?);
-    }
-
-    let mut batch: Vec<(PathBuf, SourceItems)> = files
-        .into_iter()
-        .map(|(path, content)| (path, SourceItems::Bytes(content.into_bytes())))
-        .collect();
-    gone.sort();
-    gone.dedup();
-    for table in gone {
-        let snapshot = PathBuf::from(snapshot_file_path(migrations_path, &table));
-        // Already gone (removed by hand): nothing to take away.
-        if snapshot.exists() {
-            batch.push((snapshot, SourceItems::Remove));
-        }
-    }
-    for snapshot in emptied {
-        if snapshot.exists() {
-            batch.push((snapshot, SourceItems::Remove));
-        }
-    }
-    write_files(journal(migrations_path, Some(entities_path), batch)?)?;
-    drop_unused_enum_snapshots(entities_path, migrations_path)
+/// What a `migration up` recorded once the database took the run.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Recorded {
+    /// The migrations given the end of their application, in the order
+    /// they were given.
+    pub finished: Vec<String>,
+    /// How many snapshots of a former format were written again.
+    pub upgraded: usize,
 }
 
-/// The snapshots of the tables `applied` enums are used by, when no migration
-/// of their own rewrites them (`rewritten`) or takes them away (`gone`): as
-/// (path, content), each with its enum columns as the enum is now, its name
-/// and its values. A renamed enum has no migration of its tables: without
-/// this, their snapshots would still name it as it was, and the rename would
-/// be found again.
-///
-/// Only the enum columns change: the rest of a snapshot is written back as it
-/// was read, never from the model, which may hold changes not migrated yet.
-fn tables_following_their_enums(
+/// After a run that succeeded: the migrations of `to_finish` (the ones the
+/// database applied whose files are not finished) get the end of their
+/// application, in one batch; see [`prepare`] for what the batch holds.
+pub fn record_applied(
+    entities_path: &str,
     migrations_path: &str,
-    applied: &[ParsedEnum],
-    declared: &[ParsedSchema],
-    rewritten: &[String],
-    gone: &[String],
-) -> Result<Vec<(PathBuf, String)>> {
-    // (path, the snapshot as read then corrected, of an extension)
-    let mut followed: Vec<(String, ParsedSchema, bool)> = Vec::new();
-    for found in applied {
-        for place in &found.places {
-            if rewritten.contains(&place.table) || gone.contains(&place.table) {
-                continue;
-            }
-            let of_model = snapshot_file_path(migrations_path, &place.table);
-            let of_extension = extend_snapshot_file_path(migrations_path, &place.table);
-            let (path, extension) = if Path::new(&of_model).exists() {
-                (of_model, false)
-            } else if Path::new(&of_extension).exists() {
-                (of_extension, true)
-            } else {
-                continue;
-            };
-            // A snapshot that doesn't record lengths can't be written back
-            // as it was read: `makemigrations` rewrites it first.
-            if !snapshot::records_lengths(&path)? {
-                continue;
-            }
-            let index = match followed.iter().position(|(known, ..)| *known == path) {
-                Some(index) => index,
-                None => {
-                    followed.push((path.clone(), snapshot::parse_create_file(&path)?, extension));
-                    followed.len() - 1
-                }
-            };
-            // The name as the model writes it, which the snapshot keeps.
-            let declared_name = declared
-                .iter()
-                .find(|schema| schema.table_name == place.table)
-                .and_then(|schema| schema.columns.iter().find(|c| c.name == place.column))
-                .and_then(|column| column.enum_name.clone());
-            if let Some(column) = followed[index]
-                .1
-                .columns
-                .iter_mut()
-                .find(|column| column.name == place.column)
-            {
-                column.enum_name = declared_name;
-                column.enum_string_values = found.values.clone();
-            }
-        }
-    }
-    Ok(followed
-        .into_iter()
-        .map(|(path, schema, extension)| {
-            let content = if extension {
-                extend_snapshot_content(&schema)
-            } else {
-                generate_snapshot_file(&schema)
-            };
-            (PathBuf::from(path), content)
-        })
-        .collect())
-}
-
-/// Once the snapshots of the tables are written: the snapshot of an enum no
-/// table uses any more is taken away. Its type went with the last column
-/// that used it, and the same enum declared again later is a new one.
-fn drop_unused_enum_snapshots(entities_path: &str, migrations_path: &str) -> Result<()> {
-    let recorded = read_enum_snapshots(migrations_path)?;
-    if recorded.is_empty() {
-        return Ok(());
-    }
-    let tables: Vec<ParsedSchema> = snapshot::read_all(migrations_path)?
-        .into_iter()
-        .chain(snapshot::read_extend(migrations_path)?)
-        .collect();
-    let used = enums_of_schemas(&tables);
-    let unused: Vec<&ParsedEnum> = recorded
-        .iter()
-        .filter(|enum_snapshot| !used.iter().any(|known| known.name == enum_snapshot.name))
-        .collect();
-    if unused.is_empty() {
-        return Ok(());
-    }
-    let mut files = Vec::new();
-    for gone in unused {
-        files.push((
-            PathBuf::from(enum_snapshot_file_path(migrations_path, &gone.name)),
-            SourceItems::Remove,
-        ));
-    }
-    write_files(journal(migrations_path, Some(entities_path), files)?)?;
-    Ok(())
+    to_finish: &[String],
+) -> Result<Recorded> {
+    Ok(prepare(entities_path, migrations_path, to_finish)?
+        .journal(migrations_path, entities_path)?
+        .write()?
+        .recorded)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::migration::up::apply::prepare::{
+        drop_unused_enum_snapshots, extend_snapshot_content,
+    };
+    use crate::migration::{
+        ParsedEnum, ParsedSchema, WAIT_MIGRATION,
+        builder_data::read::collect_data::snapshots as snapshot,
+        enum_snapshot_file_path, extend_snapshot_file_path, generate_enum_snapshot_file,
+        generate_snapshot_file, merge_extend_schemas, scan_entities, scan_extend_blocks,
+        snapshot_file_path,
+        utils::{journal, write_files},
+        without_marker,
+    };
+    use std::{fs, path::Path};
+
     use crate::{
         atomic::tests::TempDir,
         master::{BuilderMaster, Command, Paths},
+        migration::lib_modules,
     };
     use runique_i18n::tf;
-    use std::fs;
+
+    /// The snapshots of the enums no table uses, taken away on their own.
+    fn drop_unused(migrations_path: &str) -> Result<()> {
+        let mut batch = Vec::new();
+        drop_unused_enum_snapshots(migrations_path, &mut batch)?;
+        write_files(journal(migrations_path, None, batch)?)?;
+        Ok(())
+    }
+
+    /// Every migration of `lib.rs` finished: what `up` does when the
+    /// database applied them all.
+    fn record_all(entities_path: &str, migrations_path: &str) -> Result<Recorded> {
+        record_applied(
+            entities_path,
+            migrations_path,
+            &lib_modules(migrations_path)?,
+        )
+    }
 
     /// The three commands that launch the migration crate.
     const LAUNCHING: [Command; 3] = [Command::Up, Command::Down { count: 1 }, Command::Status];
@@ -321,7 +129,7 @@ mod tests {
         );
 
         // Neither name is one Runique gives: no snapshot is asked for.
-        record_applied(&entities(&dir, &[]), &path).unwrap();
+        record_all(&entities(&dir, &[]), &path).unwrap();
 
         for name in ["m1_create_a_table.rs", "m2_alter_a_table.rs"] {
             assert_eq!(
@@ -349,7 +157,7 @@ mod tests {
         );
         let on_disk = dir.entries();
 
-        record_applied(&missing_entities(&dir), &path).unwrap();
+        record_all(&missing_entities(&dir), &path).unwrap();
 
         assert_eq!(dir.entries(), on_disk);
         let read = |name: &str| fs::read_to_string(dir.join("src").join(name)).unwrap();
@@ -379,7 +187,7 @@ mod tests {
             let dir = TempDir::new();
             let path = migrations(&dir, &["m1_moved"], &[("m1_moved.rs", content.clone())]);
 
-            record_applied(&entities(&dir, &[]), &path).unwrap();
+            record_all(&entities(&dir, &[]), &path).unwrap();
 
             assert_eq!(
                 fs::read_to_string(dir.join("src/m1_moved.rs")).unwrap(),
@@ -394,7 +202,7 @@ mod tests {
     fn without_a_lib_nothing_is_cleared() {
         let dir = TempDir::new();
         let path = dir.join("src").to_str().unwrap().to_string();
-        record_applied(&missing_entities(&dir), &path).unwrap();
+        record_all(&missing_entities(&dir), &path).unwrap();
         assert!(dir.entries().is_empty());
     }
 
@@ -427,7 +235,7 @@ mod tests {
         );
         let models = entities(&dir, &[("menus.rs", MENUS), ("plats.rs", PLATS)]);
 
-        record_applied(&models, &path).unwrap();
+        record_all(&models, &path).unwrap();
 
         let menus = scan_entities(&models)
             .unwrap()
@@ -457,7 +265,7 @@ mod tests {
         );
         let models = entities(&dir, &[("ext.rs", EXTEND)]);
 
-        record_applied(&models, &path).unwrap();
+        record_all(&models, &path).unwrap();
 
         let extension = merge_extend_schemas(scan_extend_blocks(&models).unwrap()).remove(0);
         assert_eq!(
@@ -484,7 +292,7 @@ mod tests {
         );
         let models = entities(&dir, &[("menus.rs", MENUS)]);
 
-        record_applied(&models, &path).unwrap();
+        record_all(&models, &path).unwrap();
 
         assert!(Path::new(&snapshot_file_path(&path, "menus")).exists());
         assert!(!crate::atomic::interrupted(Path::new(&path)));
@@ -508,7 +316,7 @@ mod tests {
         );
         let models = entities(&dir, &[("menus.rs", MENUS), ("plats.rs", PLATS)]);
 
-        record_applied(&models, &path).unwrap();
+        record_all(&models, &path).unwrap();
 
         assert!(Path::new(&snapshot_file_path(&path, "menus")).exists());
         assert!(Path::new(&snapshot_file_path(&path, "plats")).exists());
@@ -525,7 +333,7 @@ mod tests {
         );
         let models = entities(&dir, &[("plats.rs", PLATS)]);
 
-        record_applied(&models, &path).unwrap();
+        record_all(&models, &path).unwrap();
 
         assert!(!Path::new(&crate::migration::snapshot_dir(&path)).exists());
         assert_eq!(
@@ -545,16 +353,16 @@ mod tests {
             &[("m20260101_000000_create_menus_table.rs", tagged())],
         );
 
-        assert!(record_applied(&missing_entities(&dir), &path).is_err());
+        assert!(record_all(&missing_entities(&dir), &path).is_err());
         assert_eq!(
             fs::read_to_string(dir.join("src/m20260101_000000_create_menus_table.rs")).unwrap(),
             tagged()
         );
     }
 
-    // ── The `renamed_from` just applied leaves the entity file ───────────────
+    // ── The `changed_from` just applied leaves the entity file ───────────────
 
-    const BAKERY: &str = "model! {\n    Shop,\n    table: \"bakery\",\n    renamed_from: \"shop\",\n    pk: id => i32,\n    { title: text [required], }\n}\n";
+    const BAKERY: &str = "model! {\n    Shop,\n    table: \"bakery\",\n    changed_from: \"shop\",\n    pk: id => i32,\n    { title: text [required], }\n}\n";
     const BAKERY_CLEARED: &str = "model! {\n    Shop,\n    table: \"bakery\",\n    pk: id => i32,\n    { title: text [required], }\n}\n";
 
     /// A migration that renamed `shop`, still waiting.
@@ -578,9 +386,9 @@ mod tests {
         );
         let models = entities(&dir, &[("shop.rs", BAKERY), ("plats.rs", PLATS)]);
         fs::create_dir_all(crate::migration::snapshot_dir(&path)).unwrap();
-        fs::write(snapshot_file_path(&path, "shop"), "old").unwrap();
+        fs::write(snapshot_file_path(&path, "shop"), snapshot_content("shop")).unwrap();
 
-        record_applied(&models, &path).unwrap();
+        record_all(&models, &path).unwrap();
 
         let read = |name: &str| fs::read_to_string(dir.join("entities").join(name)).unwrap();
         assert_eq!(read("shop.rs"), BAKERY_CLEARED);
@@ -607,7 +415,7 @@ mod tests {
         );
         let models = entities(&dir, &[("shop.rs", BAKERY), ("plats.rs", PLATS)]);
 
-        record_applied(&models, &path).unwrap();
+        record_all(&models, &path).unwrap();
 
         assert_eq!(
             fs::read_to_string(dir.join("entities/shop.rs")).unwrap(),
@@ -629,11 +437,11 @@ mod tests {
             &dir,
             &[(
                 "ext.rs",
-                r#"extend! { table: "eihwaz_users", fields: { bio: text [renamed_from: "about"] } }"#,
+                r#"extend! { table: "eihwaz_users", fields: { bio: text [changed_from: "about"] } }"#,
             )],
         );
 
-        record_applied(&models, &path).unwrap();
+        record_all(&models, &path).unwrap();
 
         assert_eq!(
             fs::read_to_string(dir.join("entities/ext.rs")).unwrap(),
@@ -655,7 +463,7 @@ mod tests {
         // A file where the folder of the snapshots is to be.
         fs::write(crate::migration::snapshot_dir(&path), "not a folder").unwrap();
 
-        assert!(record_applied(&models, &path).is_err());
+        assert!(record_all(&models, &path).is_err());
 
         assert_eq!(
             fs::read_to_string(dir.join("entities/shop.rs")).unwrap(),
@@ -709,9 +517,26 @@ mod tests {
     const CREATE_PLATS: &str = "m20260102_000000_create_plats_table";
 
     /// `files` made, and an old snapshot of `table`; the snapshots folder.
+    /// The snapshot of `table`, as Runique writes it: a table without
+    /// column.
+    fn snapshot_content(table: &str) -> String {
+        generate_snapshot_file(&ParsedSchema {
+            table_name: table.to_string(),
+            ..ParsedSchema::default()
+        })
+    }
+
+    /// The snapshot of the extension of `table`, as Runique writes it.
+    fn extension_content(table: &str) -> String {
+        extend_snapshot_content(&ParsedSchema {
+            table_name: table.to_string(),
+            ..ParsedSchema::default()
+        })
+    }
+
     fn old_snapshot(path: &str, table: &str) {
         fs::create_dir_all(crate::migration::snapshot_dir(path)).unwrap();
-        fs::write(snapshot_file_path(path, table), "old").unwrap();
+        fs::write(snapshot_file_path(path, table), snapshot_content(table)).unwrap();
     }
 
     // A drop applied takes the snapshot of its table: the one of another
@@ -728,15 +553,19 @@ mod tests {
             ],
         );
         old_snapshot(&path, "menus");
-        fs::write(snapshot_file_path(&path, "other"), "other").unwrap();
+        fs::write(
+            snapshot_file_path(&path, "other"),
+            snapshot_content("other"),
+        )
+        .unwrap();
         let models = entities(&dir, &[("plats.rs", PLATS)]);
 
-        record_applied(&models, &path).unwrap();
+        record_all(&models, &path).unwrap();
 
         assert!(!Path::new(&snapshot_file_path(&path, "menus")).exists());
         assert_eq!(
             fs::read_to_string(snapshot_file_path(&path, "other")).unwrap(),
-            "other"
+            snapshot_content("other")
         );
         assert!(Path::new(&snapshot_file_path(&path, "plats")).exists());
     }
@@ -753,11 +582,11 @@ mod tests {
         );
         old_snapshot(&path, "menus");
 
-        record_applied(&missing_entities(&dir), &path).unwrap();
+        record_all(&missing_entities(&dir), &path).unwrap();
 
         assert_eq!(
             fs::read_to_string(snapshot_file_path(&path, "menus")).unwrap(),
-            "old"
+            snapshot_content("menus")
         );
     }
 
@@ -772,7 +601,7 @@ mod tests {
             &[(&format!("{DROP_MENUS}.rs"), tagged())],
         );
 
-        record_applied(&missing_entities(&dir), &path).unwrap();
+        record_all(&missing_entities(&dir), &path).unwrap();
 
         assert!(!Path::new(&crate::migration::snapshot_dir(&path)).exists());
         assert_eq!(
@@ -797,7 +626,7 @@ mod tests {
         old_snapshot(&path, "menus");
         let models = entities(&dir, &[("menus.rs", MENUS)]);
 
-        record_applied(&models, &path).unwrap();
+        record_all(&models, &path).unwrap();
 
         assert!(!Path::new(&snapshot_file_path(&path, "menus")).exists());
     }
@@ -828,7 +657,7 @@ mod tests {
             )],
         );
 
-        record_applied(&models, &path).unwrap();
+        record_all(&models, &path).unwrap();
 
         assert!(!Path::new(&snapshot_file_path(&path, "eihwaz_users")).exists());
         let extension = merge_extend_schemas(scan_extend_blocks(&models).unwrap()).remove(0);
@@ -851,10 +680,10 @@ mod tests {
             if present {
                 let snapshot = extend_snapshot_file_path(&path, "eihwaz_users");
                 fs::create_dir_all(Path::new(&snapshot).parent().unwrap()).unwrap();
-                fs::write(&snapshot, "old").unwrap();
+                fs::write(&snapshot, extension_content("eihwaz_users")).unwrap();
             }
 
-            record_applied(&models, &path).unwrap();
+            record_all(&models, &path).unwrap();
 
             assert!(
                 !Path::new(&extend_snapshot_file_path(&path, "eihwaz_users")).exists(),
@@ -877,9 +706,9 @@ mod tests {
         let models = entities(&dir, &[("menu.rs", MENUS)]);
         let snapshot = extend_snapshot_file_path(&path, "eihwaz_users");
         fs::create_dir_all(Path::new(&snapshot).parent().unwrap()).unwrap();
-        fs::write(&snapshot, "old").unwrap();
+        fs::write(&snapshot, extension_content("eihwaz_users")).unwrap();
 
-        record_applied(&models, &path).unwrap();
+        record_all(&models, &path).unwrap();
 
         assert!(!Path::new(&snapshot).exists());
         assert_eq!(
@@ -905,7 +734,7 @@ mod tests {
             old_snapshot(&path, "shop");
             let models = entities(&dir, &[("shop.rs", BAKERY)]);
 
-            record_applied(&models, &path).unwrap();
+            record_all(&models, &path).unwrap();
 
             assert_eq!(Path::new(&snapshot_file_path(&path, "shop")).exists(), kept);
         }
@@ -921,10 +750,10 @@ mod tests {
     fn snapshot_of_books(values: &str) -> String {
         let model = BOOKS.replace("[Roman, Policier]", values);
         generate_snapshot_file(
-            &crate::migration::parse_schema_from_source(&model)
+            &crate::migration::parse_model_from_source(&model)
                 .unwrap()
                 .unwrap()
-                .1,
+                .schema,
         )
     }
 
@@ -964,7 +793,7 @@ mod tests {
             )],
         );
 
-        record_applied(&models, &path).unwrap();
+        record_all(&models, &path).unwrap();
 
         for column in ["genre", "kind"] {
             assert_eq!(
@@ -987,19 +816,20 @@ mod tests {
         );
         let models = entities(&dir, &[("book.rs", BOOKS)]);
 
-        record_applied(&models, &path).unwrap();
+        record_all(&models, &path).unwrap();
 
         assert!(!Path::new(&snapshot_file_path(&path, "books")).exists());
         // No snapshot of a table holds it: it goes with the last that did.
         assert!(!Path::new(&enum_snapshot_file_path(&path, "genre")).exists());
     }
 
-    // The snapshot of an extension follows the enum too; one that doesn't
-    // record lengths can't be written back as it was read: it is left to
-    // `makemigrations`.
+    // The snapshot of an extension follows the enum too. One that doesn't
+    // record lengths is written again from its block, whole (Sébastien,
+    // 2026-12-03): the values are the block's either way.
     #[test]
     fn an_applied_enum_is_followed_by_the_extension_that_holds_it() {
-        for (lengths, expected) in [(true, vec!["Actif", "Inactif"]), (false, vec!["Actif"])] {
+        for lengths in [true, false] {
+            let expected = vec!["Actif", "Inactif"];
             let dir = TempDir::new();
             let path = migrations(
                 &dir,
@@ -1024,7 +854,7 @@ mod tests {
             fs::create_dir_all(crate::migration::extend_snapshot_dir(&path)).unwrap();
             fs::write(extend_snapshot_file_path(&path, "eihwaz_users"), &content).unwrap();
 
-            record_applied(&models, &path).unwrap();
+            record_all(&models, &path).unwrap();
 
             let read =
                 snapshot::parse_create_file(&extend_snapshot_file_path(&path, "eihwaz_users"))
@@ -1036,12 +866,12 @@ mod tests {
                 .unwrap()
                 .enum_string_values;
             assert_eq!(values, &expected, "{lengths}");
-            if !lengths {
-                assert_eq!(
-                    fs::read_to_string(extend_snapshot_file_path(&path, "eihwaz_users")).unwrap(),
-                    content
-                );
-            }
+            let written =
+                fs::read_to_string(extend_snapshot_file_path(&path, "eihwaz_users")).unwrap();
+            assert!(
+                written.starts_with(crate::migration::SNAPSHOT_LENGTHS_MARKER),
+                "{lengths}: {written}"
+            );
         }
     }
 
@@ -1073,17 +903,17 @@ mod tests {
             let model = BOOKS.replace("[Roman, Policier]", "[Novel, Policier]");
             let models = entities(&dir, &[("book.rs", &model)]);
 
-            record_applied(&models, &path).unwrap();
+            record_all(&models, &path).unwrap();
 
             assert_eq!(
                 Path::new(&snapshot_file_path(&path, "books")).exists(),
                 table_kept
             );
             if table_kept {
-                let schema = crate::migration::parse_schema_from_source(&model)
+                let schema = crate::migration::parse_model_from_source(&model)
                     .unwrap()
                     .unwrap()
-                    .1;
+                    .schema;
                 assert_eq!(
                     fs::read_to_string(snapshot_file_path(&path, "books")).unwrap(),
                     generate_snapshot_file(&schema)
@@ -1100,6 +930,7 @@ mod tests {
             name: name.to_string(),
             values: vec!["A".to_string()],
             places: Vec::new(),
+            changes: Vec::new(),
         };
         fs::create_dir_all(
             Path::new(&enum_snapshot_file_path(path, name))
@@ -1121,7 +952,7 @@ mod tests {
     fn only_an_enum_no_snapshot_holds_loses_its_own() {
         let dir = TempDir::new();
         let path = migrations(&dir, &[], &[]);
-        drop_unused_enum_snapshots(&missing_entities(&dir), &path).unwrap();
+        drop_unused(&path).unwrap();
         assert!(!Path::new(&crate::migration::snapshot_dir(&path)).exists());
 
         for name in ["genre", "statut", "size"] {
@@ -1143,7 +974,7 @@ mod tests {
         )
         .unwrap();
 
-        drop_unused_enum_snapshots(&missing_entities(&dir), &path).unwrap();
+        drop_unused(&path).unwrap();
 
         let exists = |name: &str| Path::new(&enum_snapshot_file_path(&path, name)).exists();
         assert!(exists("genre"));

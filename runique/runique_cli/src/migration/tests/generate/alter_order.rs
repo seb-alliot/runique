@@ -70,6 +70,7 @@ fn a_dropped_column_is_last_in_up_and_first_in_down() {
                 unique: false,
             }),
         ]),
+        ..Diff::default()
     };
     let sql = alter_file("t", &diff);
     let (up, down) = sql.split_once("async fn down").unwrap();

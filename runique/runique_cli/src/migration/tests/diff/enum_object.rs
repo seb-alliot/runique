@@ -8,6 +8,21 @@ fn genre(values: &[&str]) -> ParsedEnum {
             table: "books".into(),
             column: "genre".into(),
         }],
+        changes: Vec::new(),
+    }
+}
+
+/// An enum whose values declare `changed_from`: `(from, to)` for each.
+fn genre_changed(values: &[&str], changes: &[(&str, &str)]) -> ParsedEnum {
+    ParsedEnum {
+        changes: changes
+            .iter()
+            .map(|(from, to)| NameChange {
+                from: from.to_string(),
+                to: to.to_string(),
+            })
+            .collect(),
+        ..genre(values)
     }
 }
 
@@ -69,6 +84,15 @@ fn value_removed(enum_name: &str, value: &str) -> Delete {
     Delete::EnumValue(DeleteEnumValue {
         enum_name: enum_name.into(),
         value: value.into(),
+        change_to: None,
+    })
+}
+
+fn value_merged(enum_name: &str, value: &str, into: &str) -> Delete {
+    Delete::EnumValue(DeleteEnumValue {
+        enum_name: enum_name.into(),
+        value: value.into(),
+        change_to: Some(into.into()),
     })
 }
 
@@ -104,20 +128,63 @@ fn the_places_alone_are_not_a_change() {
     assert!(renamed.0.is_empty() && created.0.is_empty() && deleted.0.is_empty());
 }
 
-// Same position, another value, the former one gone and the new one fresh:
-// one rename, and neither an addition nor a removal.
+// Declared `changed_from`, the former one gone and the new one fresh: one
+// rename, and neither an addition nor a removal.
 #[test]
-fn a_value_changed_in_place_is_renamed() {
-    let declared = genre(&["Novel", "Policier"]);
+fn a_value_changed_from_another_is_renamed() {
+    let declared = genre_changed(&["Novel", "Policier"], &[("Roman", "Novel")]);
     let (renamed, created, deleted) = found_in(Some(&genre(&["Roman", "Policier"])), &declared);
 
     assert_eq!(renamed.0, [value_renamed(&declared, "Roman", "Novel")]);
     assert!(created.0.is_empty() && deleted.0.is_empty());
 }
 
+// Same place, another value, but nothing declared: nothing says the rows
+// follow, so one is dropped and one added.
+#[test]
+fn a_value_changed_in_place_without_a_declaration_is_not_renamed() {
+    let (renamed, created, deleted) = found_in(
+        Some(&genre(&["Roman", "Policier"])),
+        &genre(&["Novel", "Policier"]),
+    );
+    assert!(renamed.0.is_empty(), "{renamed:?}");
+    assert_eq!(created.0, [value_added("genre", "Novel")]);
+    assert_eq!(deleted.0, [value_removed("genre", "Roman")]);
+}
+
+// A declaration that doesn't hold renames nothing: the former value was never
+// there, the new one is not new, or the former one is still declared.
+#[test]
+fn a_declaration_that_does_not_hold_renames_nothing() {
+    let before = genre(&["Roman", "Policier"]);
+    for (declared, changes) in [
+        (&["Novel", "Policier"][..], &[("Never", "Novel")][..]),
+        (
+            &["Roman", "Policier", "Novel"][..],
+            &[("Roman", "Novel")][..],
+        ),
+        (&["Roman", "Policier"][..], &[("Roman", "Policier")][..]),
+        (&["Novel", "Policier"][..], &[("Roman", "Absent")][..]),
+    ] {
+        let declared = genre_changed(declared, changes);
+        let (renamed, _, _) = found_in(Some(&before), &declared);
+        assert!(renamed.0.is_empty(), "{changes:?}: {renamed:?}");
+    }
+}
+
+// Merged into a value the enum had: it leaves, and says where its rows go.
+#[test]
+fn a_value_merged_into_an_existing_one_says_where_its_rows_go() {
+    let declared = genre_changed(&["Roman", "Policier"], &[("Poesie", "Roman")]);
+    let (renamed, created, deleted) =
+        found_in(Some(&genre(&["Roman", "Policier", "Poesie"])), &declared);
+    assert!(renamed.0.is_empty() && created.0.is_empty(), "{renamed:?}");
+    assert_eq!(deleted.0, [value_merged("genre", "Poesie", "Roman")]);
+}
+
 #[test]
 fn several_values_are_renamed_each_at_its_place() {
-    let declared = genre(&["x", "b", "z"]);
+    let declared = genre_changed(&["x", "b", "z"], &[("a", "x"), ("c", "z")]);
     let (renamed, created, deleted) = found_in(Some(&genre(&["a", "b", "c"])), &declared);
     assert_eq!(
         renamed.0,
@@ -186,14 +253,17 @@ fn a_value_inserted_before_another_is_added_not_renamed() {
 // A rename, an addition and a removal in one go: each is found as what it is.
 #[test]
 fn a_rename_an_addition_and_a_removal_are_not_confused() {
-    let declared = genre(&["Novel", "Policier", "Conte", "Drama"]);
+    let declared = genre_changed(
+        &["Novel", "Policier", "Conte", "Drama"],
+        &[("Roman", "Novel")],
+    );
     let (renamed, created, deleted) = found_in(
         Some(&genre(&["Roman", "Policier", "Essai", "Conte"])),
         &declared,
     );
 
-    // `Roman` gave its place to `Novel`. `Essai` is gone, but its place is
-    // held by `Conte`, which is not new: taken out, not renamed.
+    // `Roman` is declared to have become `Novel`. `Essai` is gone, with no
+    // declaration: taken out.
     assert_eq!(renamed.0, [value_renamed(&declared, "Roman", "Novel")]);
     assert_eq!(created.0, [value_added("genre", "Drama")]);
     assert_eq!(deleted.0, [value_removed("genre", "Essai")]);
@@ -268,6 +338,7 @@ fn used_by(name: &str, values: &[&str], columns: &[&str]) -> ParsedEnum {
                 column: column.to_string(),
             })
             .collect(),
+        changes: Vec::new(),
     }
 }
 
@@ -290,11 +361,13 @@ fn an_enum_whose_column_now_uses_a_new_one_is_renamed() {
 #[test]
 fn a_renamed_enum_has_its_values_compared_with_the_former_ones() {
     let before = [used_by("genre", &["Roman", "Policier"], &["genre"])];
-    let declared = [used_by(
-        "category",
-        &["Novel", "Policier", "Essai"],
-        &["genre"],
-    )];
+    let declared = [ParsedEnum {
+        changes: vec![NameChange {
+            from: "Roman".into(),
+            to: "Novel".into(),
+        }],
+        ..used_by("category", &["Novel", "Policier", "Essai"], &["genre"])
+    }];
 
     let (renamed, created, deleted) = found(&before, &declared);
 

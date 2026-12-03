@@ -1,7 +1,10 @@
 use super::*;
-use runique_i18n::tf;
+use crate::utils::Refusal;
 
-/// Same as [`parse_schema_from_source`], with the list fields' tables.
+/// Parses the `model!{}` invocation of a Rust source file: its snake_case
+/// name, its table, and the tables of its list fields. `Ok(None)` when the
+/// file has no `model!{}`; an error when the file isn't valid Rust, when the
+/// model doesn't parse, or when the file declares more than one model.
 pub fn parse_model_from_source(source: &str) -> Result<Option<ParsedModel>> {
     let file = syn::parse_str::<syn::File>(source).map_err(|e| anyhow::anyhow!(located(&e)))?;
     let mut collector = MacroCollector::<ModelInput>::new("model");
@@ -12,13 +15,11 @@ pub fn parse_model_from_source(source: &str) -> Result<Option<ParsedModel>> {
         models.push(parsed.map_err(|e| anyhow::anyhow!(located(&e)))?);
     }
     if models.len() > 1 {
-        bail!(
-            "{}",
-            tf(
-                runique_i18n::keys::cli::makemigrations::error::MODELS_IN_ONE_FILE,
-                &[models.len()]
-            )
-        );
+        return Err(Refusal::new(
+            runique_i18n::keys::cli::makemigrations::error::MODELS_IN_ONE_FILE,
+            [models.len()],
+        )
+        .into());
     }
     Ok(models.pop().map(|model| {
         let schema = model_to_parsed_schema(&model);

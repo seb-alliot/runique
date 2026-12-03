@@ -1,8 +1,8 @@
-use crate::migration::types::ColumnType;
+use crate::migration::{builder_data::read::treat::NameChange, types::ColumnType};
 
 /// A single parsed column, as extracted from either the `model!{}` DSL or a
 /// generated SeaORM snapshot. Compared field-by-field between two schema
-/// versions to build a [`Changes`](crate::migration::types::Changes) set.
+/// versions by the variants of the data builder.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct ParsedColumn {
     pub name: String,
@@ -21,10 +21,14 @@ pub struct ParsedColumn {
     pub enum_name: Option<String>,
     /// Current DB values for string enum columns (e.g., ["Fix", "Feature", "Added"]).
     pub enum_string_values: Vec<String>,
-    /// Explicit rename directive (`[renamed_from: "old_name"]`). Transient: it lives in the
+    /// Explicit rename directive (`[changed_from: "old_name"]`). Transient: it lives in the
     /// source model only and is NEVER written to snapshots (the snapshot holds the new name).
     /// Consumed by the diff to emit `RENAME COLUMN` instead of DROP + ADD (no data loss).
-    pub renamed_from: Option<String>,
+    pub changed_from: Option<String>,
+    /// The `changed_from` of the values of its enum (`Roman [changed_from:
+    /// "Poesie"]`), from the former stored value to the value. Transient
+    /// like `changed_from`: from the model only, never in a snapshot.
+    pub enum_changes: Vec<NameChange>,
     /// Declared column length: `VARCHAR(n)` for text, `BINARY(n)`/`VARBINARY(n)`
     /// for bytes. `None` leaves the engine's default length.
     pub max_length: Option<u32>,

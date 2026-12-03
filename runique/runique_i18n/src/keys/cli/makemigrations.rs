@@ -13,6 +13,8 @@ pub mod error {
     pub const DESTRUCTIVE_CHANGE_TYPE: &str = "cli.makemigrations.error.destructive_change_type";
     pub const DESTRUCTIVE_DETECTED: &str = "cli.makemigrations.error.destructive_detected";
     pub const DESTRUCTIVE_DROP_COLUMN: &str = "cli.makemigrations.error.destructive_drop_column";
+    pub const DESTRUCTIVE_DROP_ENUM_TYPE: &str =
+        "cli.makemigrations.error.destructive_drop_enum_type";
     pub const DESTRUCTIVE_DROP_KEY: &str = "cli.makemigrations.error.destructive_drop_key";
     pub const DESTRUCTIVE_DROP_TABLE: &str = "cli.makemigrations.error.destructive_drop_table";
     pub const DESTRUCTIVE_ENTER_ENUM: &str = "cli.makemigrations.error.destructive_enter_enum";
@@ -28,6 +30,8 @@ pub mod error {
     pub const DUPLICATE_TABLE: &str = "cli.makemigrations.error.duplicate_table";
     pub const ENUM_DECLARED_TWICE: &str = "cli.makemigrations.error.enum_declared_twice";
     pub const ENUM_SNAPSHOT_MISNAMED: &str = "cli.makemigrations.error.enum_snapshot_misnamed";
+    pub const ENUM_VALUE_WITHOUT_CHANGE: &str =
+        "cli.makemigrations.error.enum_value_without_change";
     pub const FOLDER_NAMED_RS: &str = "cli.makemigrations.error.folder_named_rs";
     pub const INDEX_NAME_TOO_LONG: &str = "cli.makemigrations.error.index_name_too_long";
     pub const INVALID_EXTEND: &str = "cli.makemigrations.error.invalid_extend";
@@ -36,12 +40,14 @@ pub mod error {
     pub const LONG_IDENTIFIER_DETECTED: &str = "cli.makemigrations.error.long_identifier_detected";
     pub const LONG_IDENTIFIER_RENAME_REQUIRED: &str =
         "cli.makemigrations.error.long_identifier_rename_required";
+    pub const MIGRATIONS_WAITING: &str = "cli.makemigrations.error.migrations_waiting";
     pub const MODELS_IN_ONE_FILE: &str = "cli.makemigrations.error.models_in_one_file";
     pub const PARALLEL_CHANGES: &str = "cli.makemigrations.error.parallel_changes";
     pub const PARSE_ERROR: &str = "cli.makemigrations.error.parse_error";
     pub const PRIMARY_KEY_CHANGED: &str = "cli.makemigrations.error.primary_key_changed";
     pub const RENAME_WITH_NEW_KEY: &str = "cli.makemigrations.error.rename_with_new_key";
     pub const RENAMED_TWICE: &str = "cli.makemigrations.error.renamed_twice";
+    pub const SEE_ERRORS: &str = "cli.makemigrations.error.see_errors";
     pub const SNAPSHOT_MISNAMED: &str = "cli.makemigrations.error.snapshot_misnamed";
     pub const SNAPSHOT_UNREADABLE: &str = "cli.makemigrations.error.snapshot_unreadable";
     pub const TABLES_DIFFER_BY_CASE: &str = "cli.makemigrations.error.tables_differ_by_case";
@@ -53,13 +59,16 @@ pub mod hint {
     pub const APPLY: &str = "cli.makemigrations.hint.apply";
 }
 pub mod info {
+    pub const DESTRUCTIVE_TABLE: &str = "cli.makemigrations.info.destructive_table";
     pub const FILES_READY: &str = "cli.makemigrations.info.files_ready";
+    pub const FOLLOWED_TABLE: &str = "cli.makemigrations.info.followed_table";
     pub const NO_CHANGES: &str = "cli.makemigrations.info.no_changes";
     pub const PAUSED_TABLES: &str = "cli.makemigrations.info.paused_tables";
-    pub const SNAPSHOTS_UPGRADED: &str = "cli.makemigrations.info.snapshots_upgraded";
-    pub const WAITING_REMOVED: &str = "cli.makemigrations.info.waiting_removed";
-    pub const WAITING_UNCHANGED: &str = "cli.makemigrations.info.waiting_unchanged";
+    pub const REFUSED_TABLES: &str = "cli.makemigrations.info.refused_tables";
 }
 pub mod label {
+    pub const ANSWER_NO: &str = "cli.makemigrations.label.answer_no";
+    pub const ANSWER_YES: &str = "cli.makemigrations.label.answer_yes";
     pub const DEFAULT_LENGTH: &str = "cli.makemigrations.label.default_length";
+    pub const DESTRUCTIVE_APPLY: &str = "cli.makemigrations.label.destructive_apply";
 }

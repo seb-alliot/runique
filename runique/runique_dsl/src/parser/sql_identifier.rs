@@ -29,16 +29,16 @@ fn is_sql_identifier(value: &str) -> bool {
         && value.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
-/// Same rule for the name a `renamed_from` gives. `makemigrations` builds a
+/// Same rule for the name a `changed_from` gives. `makemigrations` builds a
 /// snapshot path from it and writes it into the migration: anything but a
 /// plain identifier would let a model reach a file outside the snapshots or
 /// corrupt the generated source.
-pub(crate) fn validate_renamed_from(lit: &LitStr) -> Result<()> {
+pub(crate) fn validate_changed_from(lit: &LitStr) -> Result<()> {
     let value = lit.value();
     if !is_sql_identifier(&value) {
         return Err(syn::Error::new(
             lit.span(),
-            say(error::INVALID_RENAMED_FROM, &[&value]),
+            say(error::INVALID_CHANGED_FROM, &[&value]),
         ));
     }
     Ok(())

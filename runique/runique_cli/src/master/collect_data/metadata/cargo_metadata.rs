@@ -1,6 +1,6 @@
 use super::host_triple;
-use anyhow::{Result, anyhow, bail};
-use runique_i18n::tf;
+use crate::utils::Refusal;
+use anyhow::Result;
 use std::process::Command;
 
 /// Cargo's description of the project of the current folder
@@ -14,17 +14,18 @@ pub(in crate::master) fn cargo_metadata() -> Result<String> {
         command.args(["--filter-platform", &host]);
     }
     let output = command.output().map_err(|e| {
-        anyhow!(tf(
+        anyhow::Error::new(Refusal::new(
             runique_i18n::keys::cli::master::error::PROJECT_PK_CARGO,
-            &[e.to_string()]
+            [e.to_string()],
         ))
     })?;
     if !output.status.success() {
         let reason = String::from_utf8_lossy(&output.stderr).trim().to_string();
-        bail!(tf(
+        return Err(Refusal::new(
             runique_i18n::keys::cli::master::error::PROJECT_PK_CARGO,
-            &[reason]
-        ));
+            [reason],
+        )
+        .into());
     }
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }

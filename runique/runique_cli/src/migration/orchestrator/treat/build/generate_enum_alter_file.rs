@@ -31,7 +31,7 @@ pub fn generate_enum_alter_file(
         plan.create_enum_value(&value.enum_name, &value.value);
     }
     for value in deleted {
-        plan.delete_enum_value(&value.enum_name, &value.value);
+        plan.delete_enum_value(value);
     }
     plan.when_nothing_runs(nothing_to_run(enum_name)).build()
 }

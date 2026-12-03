@@ -76,6 +76,11 @@ extend! {
 - `Nom: i8 [...]`, `i16`, `i32`, `i64` — stocké sous forme de nombre (`i8` refusé sous Postgres). **Chaque variante doit
   avoir une valeur entière** (`Low = 1` ou `Low = (1, "libellé")`), dans les limites du type, et
   deux variantes ne peuvent pas partager la même.
+- `A [changed_from: "ancienne"]` — migrations uniquement, enums texte : la valeur stockée que les
+  lignes portaient avant. Vers une valeur nouvelle, c'est un renommage ; vers une valeur que l'enum
+  avait déjà, une fusion. `ancienne` doit être une valeur que l'enum n'a plus, nommée une seule
+  fois. Une valeur retirée qu'une colonne emploie en a besoin.
+- Le `default` d'un champ tiré d'un enum est une de ses valeurs stockées.
 
 ### Attributs de champ
 
@@ -93,7 +98,7 @@ extend! {
 | `label: "…"`, `rows: n`, `no_hash` | Détails de rendu du formulaire. |
 | `readonly` | Exclu des migrations et des formulaires. |
 | `skip` | Présent dans le schéma SQL, exclu des formulaires générés. |
-| `renamed_from: "ancien"` | Migrations uniquement : renomme la colonne au lieu de la supprimer et la recréer. |
+| `changed_from: "ancien"` | Migrations uniquement : renomme la colonne au lieu de la supprimer et la recréer. |
 
 ### Nullabilité
 
@@ -134,7 +139,7 @@ humeurs:  multichoice [enum(Genre)],          // <select multiple>
 Plusieurs valeurs d'un enum, stockées dans une table à part (`{table}_{champ}` : `owner_id` en
 `ON DELETE CASCADE`, `value`, unique `(owner_id, value)`), jamais dans une colonne — donc pas de
 champ `genres` dans le `Model`. L'enum est obligatoire, et seuls `required` (au moins une
-valeur), `enum(...)` et `label` sont acceptés. Interdit dans `extend!{}`, dans `meta` et comme
+valeur), `enum(...)`, `label` et `changed_from` sont acceptés. Interdit dans `extend!{}`, dans `meta` et comme
 colonne de `belongs_to`. La macro génère `model.genres(&db)`, `model.set_genres(&db, valeurs)`,
 `Model::load_genres(&db, &models)`, et `List::Genres` pour `search!(… => Genres has v)` /
 `has_any` / `has_all`.
