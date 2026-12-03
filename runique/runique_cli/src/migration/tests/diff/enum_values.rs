@@ -81,7 +81,7 @@ fn enum_value_addition_is_detected() {
     );
     assert!(renamed.0.is_empty() && deleted.0.is_empty());
     // The table itself has nothing to migrate: the value is the enum's.
-    assert!(diff_schemas(&parse_model(ENUM_V1), &parse_model(ENUM_V2)).is_empty());
+    assert!(compare(&parse_model(ENUM_V1), &parse_model(ENUM_V2)).is_empty());
 }
 
 const ENUM_RENAMED: &str = r#"
@@ -145,7 +145,7 @@ fn enum_rename_is_handed_to_the_runtime_with_its_places() {
         assert!(!sql.contains("get_database_backend()"), "{sql}");
     }
     // The table's own file holds nothing about it.
-    assert!(diff_schemas(&parse_model(ENUM_V1), &parse_model(ENUM_RENAMED)).is_empty());
+    assert!(compare(&parse_model(ENUM_V1), &parse_model(ENUM_RENAMED)).is_empty());
 }
 
 #[test]
@@ -205,8 +205,8 @@ fn enum_column_is_a_native_enum_on_postgres_only() {
 
 #[test]
 fn an_added_enum_column_is_a_native_enum_on_postgres_only() {
-    let changes = diff_schemas(&parse_model(ENUM_V1_NO_STATUS), &parse_model(ENUM_V2));
-    let sql = generate_alter_file(&changes);
+    let diff = compare(&parse_model(ENUM_V1_NO_STATUS), &parse_model(ENUM_V2));
+    let sql = alter_file("post", &diff);
     assert!(
         sql.contains("} else { ColumnType::String(Default::default()) })"),
         "the added column must be a plain string off Postgres:\n{sql}"
@@ -226,10 +226,10 @@ fn guarded_enum_snapshot_round_trip_is_stable() {
         col(&reparsed, "status").enum_string_values,
         ["Draft", "Published", "Archived"]
     );
-    let changes = diff_schemas(&reparsed, &schema);
+    let diff = compare(&reparsed, &schema);
     assert!(
-        changes.is_empty(),
-        "round-trip not stable, spurious changes: {changes:?}"
+        diff.is_empty(),
+        "round-trip not stable, spurious changes: {diff:?}"
     );
 }
 

@@ -38,6 +38,19 @@ impl RenameAnswer {
         super::keys(self.couples())
     }
 
+    /// The keys renamed, to give each where it points while its migration
+    /// runs.
+    pub(crate) fn keys_mut(&mut self) -> impl Iterator<Item = &mut RenameKey> {
+        self.0.iter_mut().filter_map(|(_, couple)| match couple {
+            Rename::Key(renamed) => Some(renamed),
+            Rename::Table(_)
+            | Rename::Column(_)
+            | Rename::Index(_)
+            | Rename::EnumType(_)
+            | Rename::EnumValue(_) => None,
+        })
+    }
+
     /// The indexes renamed.
     pub fn indexes(&self) -> Vec<RenameIndex> {
         super::indexes(self.couples())

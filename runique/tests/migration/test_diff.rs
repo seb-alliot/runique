@@ -1,9 +1,10 @@
 //! Tests — Migration Diff + update_migration_lib
-//! Couvre : diff_schemas, db_columns, Changes::is_empty, update_migration_lib
+//! Couvre : la comparaison par les variantes, db_columns, update_migration_lib
 
+use crate::migration::compare;
 use runique_cli::migration::{
     Create, CreateEnumType, CreateFound, DeleteFound, Rename, RenameEnumValue, RenameFound,
-    db_columns, diff_schemas, enums_of_schemas, previous_enums,
+    db_columns, enums_of_schemas, previous_enums,
     types::{EnumPlace, ParsedColumn, ParsedEnum, ParsedSchema},
     update_migration_lib,
 };
@@ -93,8 +94,8 @@ fn test_db_columns_empty_schema() {
 #[test]
 fn test_changes_is_empty_when_no_changes() {
     let s = schema("blog", "id", vec![col("title", "String")]);
-    let changes = diff_schemas(&s, &s);
-    assert!(changes.is_empty());
+    let diff = compare(&s, &s);
+    assert!(diff.is_empty());
 }
 
 #[test]
@@ -107,11 +108,11 @@ fn test_changes_not_empty_for_new_table() {
         foreign_keys: vec![],
         indexes: vec![],
     };
-    let changes = diff_schemas(&empty, &s);
-    assert!(!changes.is_empty());
+    let diff = compare(&empty, &s);
+    assert!(!diff.is_empty());
 }
 
-// ── diff_schemas ──────────────────────────────────────────────────────────────
+// ── La comparaison d'une table ────────────────────────────────────────────────
 
 #[test]
 fn test_diff_no_changes_identical_schemas() {
@@ -120,10 +121,10 @@ fn test_diff_no_changes_identical_schemas() {
         "id",
         vec![col("title", "String"), col("views", "Integer")],
     );
-    let changes = diff_schemas(&s, &s);
-    assert!(changes.added_columns.is_empty());
-    assert!(changes.dropped_columns.is_empty());
-    assert!(changes.modified_columns.is_empty());
+    let diff = compare(&s, &s);
+    assert!(diff.create.columns().is_empty());
+    assert!(diff.delete.columns().is_empty());
+    assert!(diff.update.0.is_empty());
 }
 
 #[test]
@@ -134,9 +135,9 @@ fn test_diff_detects_added_column() {
         "id",
         vec![col("title", "String"), col("views", "Integer")],
     );
-    let changes = diff_schemas(&prev, &curr);
-    assert_eq!(changes.added_columns.len(), 1);
-    assert_eq!(changes.added_columns[0].name, "views");
+    let diff = compare(&prev, &curr);
+    assert_eq!(diff.create.columns().len(), 1);
+    assert_eq!(diff.create.columns()[0].column.name, "views");
 }
 
 #[test]
@@ -147,18 +148,19 @@ fn test_diff_detects_dropped_column() {
         vec![col("title", "String"), col("views", "Integer")],
     );
     let curr = schema("blog", "id", vec![col("title", "String")]);
-    let changes = diff_schemas(&prev, &curr);
-    assert_eq!(changes.dropped_columns.len(), 1);
-    assert_eq!(changes.dropped_columns[0].name, "views");
+    let diff = compare(&prev, &curr);
+    assert_eq!(diff.delete.columns().len(), 1);
+    assert_eq!(diff.delete.columns()[0].column.name, "views");
 }
 
 #[test]
 fn test_diff_detects_type_change() {
     let prev = schema("blog", "id", vec![col("views", "Integer")]);
     let curr = schema("blog", "id", vec![col("views", "BigInteger")]);
-    let changes = diff_schemas(&prev, &curr);
-    assert_eq!(changes.modified_columns.len(), 1);
-    let (old, new) = &changes.modified_columns[0];
+    let diff = compare(&prev, &curr);
+    assert_eq!(diff.update.0.len(), 1);
+    let updated = diff.update.columns().remove(0);
+    let (old, new) = (&updated.from, &updated.to);
     assert_eq!(old.col_type, "Integer");
     assert_eq!(new.col_type, "BigInteger");
 }
@@ -167,8 +169,8 @@ fn test_diff_detects_type_change() {
 fn test_diff_detects_nullable_change() {
     let prev = schema("blog", "id", vec![col("summary", "String")]);
     let curr = schema("blog", "id", vec![col_nullable("summary", "String")]);
-    let changes = diff_schemas(&prev, &curr);
-    assert_eq!(changes.modified_columns.len(), 1);
+    let diff = compare(&prev, &curr);
+    assert_eq!(diff.update.0.len(), 1);
 }
 
 #[test]
@@ -183,10 +185,10 @@ fn test_diff_multiple_changes() {
         "id",
         vec![col("title", "String"), col("new_field", "Integer")],
     );
-    let changes = diff_schemas(&prev, &curr);
-    assert_eq!(changes.added_columns.len(), 1, "new_field ajouté");
-    assert_eq!(changes.dropped_columns.len(), 1, "old_field supprimé");
-    assert!(!changes.is_empty());
+    let diff = compare(&prev, &curr);
+    assert_eq!(diff.create.columns().len(), 1, "new_field ajouté");
+    assert_eq!(diff.delete.columns().len(), 1, "old_field supprimé");
+    assert!(!diff.is_empty());
 }
 
 // ── Les valeurs d'un enum : comparées par enum, plus par table ───────────────
@@ -254,7 +256,7 @@ fn test_diff_enum_values_changees_genere_rename() {
     );
     assert!(created.0.is_empty() && deleted.0.is_empty());
     // La table, elle, n'a rien à migrer : la valeur appartient à l'enum.
-    assert!(diff_schemas(&prev, &curr).is_empty());
+    assert!(compare(&prev, &curr).is_empty());
 }
 
 #[test]
@@ -306,7 +308,7 @@ fn test_diff_string_devenu_enum_pas_de_value_add() {
         "id",
         vec![col_enum("block_type", "CourBlockType", &["text", "code"])],
     );
-    let changes = diff_schemas(&prev, &curr);
+    let diff = compare(&prev, &curr);
     // L'enum n'existait pas : il est créé, avec ses valeurs, jamais
     // « modifié » par des ajouts.
     let before = previous_enums(std::slice::from_ref(&prev), &[]);
@@ -323,7 +325,7 @@ fn test_diff_string_devenu_enum_pas_de_value_add() {
     );
     assert!(renamed.0.is_empty() && deleted.0.is_empty());
     assert_eq!(
-        changes.modified_columns.len(),
+        diff.update.0.len(),
         1,
         "le changement de type doit rester détecté via modified_columns"
     );
@@ -388,13 +390,9 @@ fn test_diff_detects_unique_or_default_now_alone() {
     };
     let unique = with(|c| c.unique = true);
     let default_now = with(|c| c.has_default_now = true);
-    assert_eq!(diff_schemas(&base, &unique).modified_columns.len(), 1);
-    assert_eq!(diff_schemas(&base, &default_now).modified_columns.len(), 1);
-    assert!(
-        diff_schemas(&base, &base.clone())
-            .modified_columns
-            .is_empty()
-    );
+    assert_eq!(compare(&base, &unique).update.0.len(), 1);
+    assert_eq!(compare(&base, &default_now).update.0.len(), 1);
+    assert!(compare(&base, &base.clone()).update.0.is_empty());
 }
 
 /// An index gone from the model is dropped; one still there is not.
@@ -410,12 +408,12 @@ fn test_diff_drops_only_the_removed_index() {
     prev.indexes = vec![idx("idx_keep"), idx("idx_gone")];
     let mut curr = prev.clone();
     curr.indexes = vec![idx("idx_keep")];
-    let changes = diff_schemas(&prev, &curr);
-    let dropped: Vec<&str> = changes
-        .dropped_indexes
+    let diff = compare(&prev, &curr);
+    let dropped_indexes = diff.delete.indexes();
+    let dropped: Vec<&str> = dropped_indexes
         .iter()
-        .map(|i| i.name.as_str())
+        .map(|i| i.index.name.as_str())
         .collect();
     assert_eq!(dropped, ["idx_gone"]);
-    assert!(changes.added_indexes.is_empty());
+    assert!(diff.create.indexes().is_empty());
 }

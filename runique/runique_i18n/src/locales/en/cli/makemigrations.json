@@ -11,6 +11,7 @@
     "snapshot_misnamed": "The snapshot {} describes the table `{}`: its file name must be the table's. Nothing was written.",
     "enum_snapshot_misnamed": "The snapshot {} describes the enum `{}`: its file name must be the enum's. Nothing was written.",
     "duplicate_table": "Two tables are named `{}`. A list field's table is named `<owner table>_<field>`: rename the field or the other table.",
+    "tables_differ_by_case": "Tables `{}` and `{}` are named alike, only upper and lower case differ: on Windows and macOS their files would be one and the same. Rename one of them.",
     "parallel_changes": "Two migrations start from the same point for the same table:\n  {}\nThey were written in parallel: Runique can't tell which one the table should follow. Nothing was written.",
     "rename_with_new_key": "Table `{}` is renamed in this run and gets, at the same time, a new key to `{}`, created or renamed in this same run. Do it in two steps: the rename first, `runique migration up`, then the key.",
     "renamed_twice": "Two tables say they were renamed from `{}`: `{}` and `{}`. A table can only become one: remove one of the two `renamed_from`.",

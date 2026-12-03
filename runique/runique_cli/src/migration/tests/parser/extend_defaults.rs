@@ -58,13 +58,23 @@ fn extend_resolves_enum_column() {
 #[test]
 fn extend_enum_is_created_by_its_own_migration_on_postgres() {
     let schema = &parse_extend_blocks_from_source(EXTEND_ENUM_SRC).unwrap()[0];
-    let change = Changes {
-        table_name: schema.table_name.clone(),
-        added_columns: schema.columns.clone(),
-        ..Default::default()
+    let diff = Diff {
+        create: created_of(
+            schema
+                .columns
+                .iter()
+                .map(|column| {
+                    Create::Column(CreateColumn {
+                        table: schema.table_name.clone(),
+                        column: column.clone(),
+                    })
+                })
+                .collect(),
+        ),
+        ..Diff::default()
     };
     // The file that adds the column finds the enum there.
-    let sql = generate_alter_file(&change);
+    let sql = alter_file(&schema.table_name, &diff);
     assert!(
         !sql.contains("create_enum_type") && !sql.contains("Type::create()"),
         "{sql}"

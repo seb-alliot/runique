@@ -5,7 +5,7 @@
 //! | `test_parser`           | Parser DSL (model!) — tous types et options  |
 //! | `test_parser_builder`   | parse_schema_from_source                     |
 //! | `test_parser_seaorm`    | Parsing depuis source SeaORM                 |
-//! | `test_diff`             | diff_schemas, db_columns, Changes            |
+//! | `test_diff`             | la comparaison par les variantes, db_columns |
 //! | `test_eihwaz_tables_pk` | Colonnes PK/FK des tables eihwaz_* vs big-pk/pk-uuid |
 //! | `test_helpers`          | ColumnType et utilitaires internes           |
 //! | `test_paths`            | snapshot_dir, migration_dir, chemins         |
@@ -69,3 +69,117 @@ pub mod test_sea_migrate;
 pub mod test_shared_enum_rename;
 pub mod test_types;
 pub mod test_users_activation;
+
+// ── What the tests of the comparison and of the generators share ─────────────
+
+use runique_cli::migration::{
+    Create, CreateAnswer, CreateColumn, CreateFound, CreateIndex, CreateKey, Delete, DeleteAnswer,
+    DeleteColumn, DeleteFound, DeleteIndex, DeleteKey, Diff, RenameAnswer, RenameFound, Update,
+    UpdateAnswer, UpdateFound, generate_alter_file,
+    types::{ParsedColumn, ParsedFk, ParsedIndex, ParsedSchema},
+};
+
+/// What the four variants answer about one table, `previous` being its
+/// snapshot and `current` its model: `rename` first, the others receiving
+/// what it found.
+pub(crate) fn compare(previous: &ParsedSchema, current: &ParsedSchema) -> Diff {
+    // A key or an index that goes has the name it was given under the name
+    // the snapshot has.
+    let named_for = previous.table_name.as_str();
+    let renamed = RenameFound::collect_columns(previous, current);
+    let mut created = CreateFound::collect_columns(previous, current, &renamed).0;
+    created.extend(CreateFound::collect_keys(previous, current, &renamed).0);
+    created.extend(CreateFound::collect_indexes(previous, current, &renamed).0);
+    let updated = UpdateFound::collect_columns(previous, current, &renamed);
+    let mut deleted = DeleteFound::collect_columns(previous, current, &renamed).0;
+    deleted.extend(DeleteFound::collect_keys(previous, current, &renamed, named_for).0);
+    deleted.extend(DeleteFound::collect_indexes(previous, current, &renamed, named_for).0);
+    Diff {
+        rename: RenameAnswer(renamed.treat().0),
+        create: created_of(created),
+        update: updated_of(updated.0),
+        delete: deleted_of(deleted),
+    }
+}
+
+/// The answer of a variant that found `couples`.
+pub(crate) fn created_of(couples: Vec<Create>) -> CreateAnswer {
+    CreateAnswer(CreateFound(couples).treat().0)
+}
+
+pub(crate) fn updated_of(couples: Vec<Update>) -> UpdateAnswer {
+    UpdateAnswer(UpdateFound(couples).treat().0)
+}
+
+pub(crate) fn deleted_of(couples: Vec<Delete>) -> DeleteAnswer {
+    DeleteAnswer(DeleteFound(couples).treat().0)
+}
+
+/// The file that changes the table `table`, from what the variants answered.
+pub(crate) fn alter_file(table: &str, diff: &Diff) -> String {
+    generate_alter_file(
+        table,
+        &diff.rename,
+        &diff.create,
+        &diff.update,
+        &diff.delete,
+    )
+}
+
+pub(crate) fn added_column(table: &str, column: ParsedColumn) -> Create {
+    Create::Column(CreateColumn {
+        table: table.to_string(),
+        column,
+    })
+}
+
+pub(crate) fn added_key(table: &str, key: ParsedFk) -> Create {
+    Create::Key(CreateKey {
+        table: table.to_string(),
+        key,
+    })
+}
+
+pub(crate) fn added_index(table: &str, index: ParsedIndex) -> Create {
+    Create::Index(CreateIndex {
+        table: table.to_string(),
+        index,
+    })
+}
+
+pub(crate) fn dropped_column(table: &str, column: ParsedColumn) -> Delete {
+    Delete::Column(DeleteColumn {
+        table: table.to_string(),
+        column,
+    })
+}
+
+pub(crate) fn dropped_key(table: &str, key: ParsedFk) -> Delete {
+    Delete::Key(DeleteKey {
+        table: table.to_string(),
+        key,
+        named_for: table.to_string(),
+    })
+}
+
+pub(crate) fn dropped_index(table: &str, index: ParsedIndex) -> Delete {
+    Delete::Index(DeleteIndex {
+        table: table.to_string(),
+        index,
+        named_for: table.to_string(),
+    })
+}
+
+/// The column `from` of the table `table` redefined as `to`, as the
+/// variant `update` finds it: a column of its own kind when it enters an
+/// enum or leaves it.
+pub(crate) fn updated_column(table: &str, from: ParsedColumn, to: ParsedColumn) -> Update {
+    let with = |column: ParsedColumn| ParsedSchema {
+        table_name: table.to_string(),
+        columns: vec![column],
+        ..ParsedSchema::default()
+    };
+    UpdateFound::collect_columns(&with(from), &with(to), &RenameFound::default())
+        .0
+        .remove(0)
+}

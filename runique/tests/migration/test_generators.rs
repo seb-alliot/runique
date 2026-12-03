@@ -2,13 +2,17 @@
 //! Couvre : generate_create_file, generate_alter_file,
 //!          generate_snapshot_file
 
+use crate::migration::{
+    added_column, added_index, added_key, alter_file, created_of, deleted_of, dropped_column,
+    dropped_index, dropped_key, updated_column, updated_of,
+};
 use runique_cli::{
     db::DatabaseEngine,
     migration::{
-        CreateEnumType, CreateEnumValue, DeleteEnumValue, EnumPlace, EnumStorage, RenameEnumValue,
-        generate_alter_file, generate_create_file, generate_enum_alter_file,
-        generate_enum_create_file, generate_snapshot_file,
-        types::{Changes, ParsedColumn, ParsedFk, ParsedIndex, ParsedSchema},
+        CreateEnumType, CreateEnumValue, DeleteEnumValue, Diff, EnumPlace, EnumStorage,
+        RenameEnumValue, generate_create_file, generate_enum_alter_file, generate_enum_create_file,
+        generate_snapshot_file,
+        types::{ParsedColumn, ParsedFk, ParsedIndex, ParsedSchema},
     },
 };
 
@@ -70,19 +74,11 @@ fn schema_with_index() -> ParsedSchema {
     }
 }
 
-fn simple_changes(table: &str) -> Changes {
-    Changes {
-        table_name: table.to_string(),
-        added_columns: vec![col("new_col", "String")],
-        dropped_columns: vec![col("old_col", "Integer")],
-        modified_columns: vec![],
-        added_fks: vec![],
-        dropped_fks: vec![],
-        added_indexes: vec![],
-        dropped_indexes: vec![],
-        table: runique_cli::migration::TableChange::Altered,
-        renames: Default::default(),
-        renamed_columns: vec![],
+fn simple_changes(table: &str) -> Diff {
+    Diff {
+        create: created_of(vec![added_column(table, col("new_col", "String"))]),
+        delete: deleted_of(vec![dropped_column(table, col("old_col", "Integer"))]),
+        ..Diff::default()
     }
 }
 
@@ -178,61 +174,41 @@ fn test_create_file_sans_pk() {
 
 #[test]
 fn test_alter_file_contient_struct_migration() {
-    let changes = simple_changes("users");
-    let content = generate_alter_file(&changes);
+    let content = alter_file("users", &simple_changes("users"));
     assert!(content.contains("pub struct Migration"));
     assert!(content.contains("impl MigrationTrait for Migration"));
 }
 
 #[test]
 fn test_alter_file_contient_up_et_down() {
-    let changes = simple_changes("users");
-    let content = generate_alter_file(&changes);
+    let content = alter_file("users", &simple_changes("users"));
     assert!(content.contains("async fn up("));
     assert!(content.contains("async fn down("));
 }
 
 #[test]
 fn test_alter_file_sans_changements() {
-    let changes = Changes {
-        table_name: "users".to_string(),
-        added_columns: vec![],
-        dropped_columns: vec![],
-        modified_columns: vec![],
-        added_fks: vec![],
-        dropped_fks: vec![],
-        added_indexes: vec![],
-        dropped_indexes: vec![],
-        table: runique_cli::migration::TableChange::Altered,
-        renames: Default::default(),
-        renamed_columns: vec![],
-    };
-    let content = generate_alter_file(&changes);
+    let diff = Diff::default();
+    let content = alter_file("users", &diff);
     assert!(content.contains("pub struct Migration"));
 }
 
 #[test]
 fn test_alter_file_avec_ajout_fk() {
-    let changes = Changes {
-        table_name: "posts".to_string(),
-        added_columns: vec![],
-        dropped_columns: vec![],
-        modified_columns: vec![],
-        added_fks: vec![ParsedFk {
-            from_column: "author_id".to_string(),
-            to_table: "users".to_string(),
-            to_column: "id".to_string(),
-            on_delete: runique_cli::migration::FkAction::Cascade,
-            on_update: runique_cli::migration::FkAction::NoAction,
-        }],
-        dropped_fks: vec![],
-        added_indexes: vec![],
-        dropped_indexes: vec![],
-        table: runique_cli::migration::TableChange::Altered,
-        renames: Default::default(),
-        renamed_columns: vec![],
+    let diff = Diff {
+        create: created_of(vec![added_key(
+            "posts",
+            ParsedFk {
+                from_column: "author_id".to_string(),
+                to_table: "users".to_string(),
+                to_column: "id".to_string(),
+                on_delete: runique_cli::migration::FkAction::Cascade,
+                on_update: runique_cli::migration::FkAction::NoAction,
+            },
+        )]),
+        ..Diff::default()
     };
-    let content = generate_alter_file(&changes);
+    let content = alter_file("posts", &diff);
     assert!(content.contains("author_id") || content.contains("users"));
 }
 
@@ -639,20 +615,11 @@ fn test_alter_file_type_change_generates_warning() {
         col_type: runique_cli::migration::ColumnType::BigInteger,
         ..ParsedColumn::default()
     };
-    let changes = Changes {
-        table_name: "users".to_string(),
-        added_columns: vec![],
-        dropped_columns: vec![],
-        modified_columns: vec![(old_col, new_col)],
-        added_fks: vec![],
-        dropped_fks: vec![],
-        added_indexes: vec![],
-        dropped_indexes: vec![],
-        table: runique_cli::migration::TableChange::Altered,
-        renames: Default::default(),
-        renamed_columns: vec![],
+    let diff = Diff {
+        update: updated_of(vec![updated_column("users", old_col, new_col)]),
+        ..Diff::default()
     };
-    let content = generate_alter_file(&changes);
+    let content = alter_file("users", &diff);
     assert!(
         content.contains("WARNING"),
         "Changement de type doit générer un avertissement"
@@ -674,20 +641,11 @@ fn test_alter_file_nullable_to_not_null_modify_column() {
         nullable: false,
         ..ParsedColumn::default()
     };
-    let changes = Changes {
-        table_name: "users".to_string(),
-        added_columns: vec![],
-        dropped_columns: vec![],
-        modified_columns: vec![(old_col, new_col)],
-        added_fks: vec![],
-        dropped_fks: vec![],
-        added_indexes: vec![],
-        dropped_indexes: vec![],
-        table: runique_cli::migration::TableChange::Altered,
-        renames: Default::default(),
-        renamed_columns: vec![],
+    let diff = Diff {
+        update: updated_of(vec![updated_column("users", old_col, new_col)]),
+        ..Diff::default()
     };
-    let content = generate_alter_file(&changes);
+    let content = alter_file("users", &diff);
     assert!(
         content.contains("modify_column"),
         "nullable→not_null doit générer modify_column"
@@ -734,24 +692,18 @@ fn test_enum_file_value_drops_warning() {
 
 #[test]
 fn test_alter_file_drop_index_in_up() {
-    let changes = Changes {
-        table_name: "posts".to_string(),
-        added_columns: vec![],
-        dropped_columns: vec![],
-        modified_columns: vec![],
-        added_fks: vec![],
-        dropped_fks: vec![],
-        added_indexes: vec![],
-        dropped_indexes: vec![ParsedIndex {
-            name: "idx_posts_slug".to_string(),
-            columns: vec!["slug".to_string()],
-            unique: false,
-        }],
-        table: runique_cli::migration::TableChange::Altered,
-        renames: Default::default(),
-        renamed_columns: vec![],
+    let diff = Diff {
+        delete: deleted_of(vec![dropped_index(
+            "posts",
+            ParsedIndex {
+                name: "idx_posts_slug".to_string(),
+                columns: vec!["slug".to_string()],
+                unique: false,
+            },
+        )]),
+        ..Diff::default()
     };
-    let content = generate_alter_file(&changes);
+    let content = alter_file("posts", &diff);
     assert!(
         content.contains("drop_index"),
         "UP doit contenir drop_index pour index supprimé"
@@ -761,24 +713,18 @@ fn test_alter_file_drop_index_in_up() {
 
 #[test]
 fn test_alter_file_add_index_in_up() {
-    let changes = Changes {
-        table_name: "posts".to_string(),
-        added_columns: vec![],
-        dropped_columns: vec![],
-        modified_columns: vec![],
-        added_fks: vec![],
-        dropped_fks: vec![],
-        added_indexes: vec![ParsedIndex {
-            name: "idx_posts_title".to_string(),
-            columns: vec!["title".to_string()],
-            unique: true,
-        }],
-        dropped_indexes: vec![],
-        table: runique_cli::migration::TableChange::Altered,
-        renames: Default::default(),
-        renamed_columns: vec![],
+    let diff = Diff {
+        create: created_of(vec![added_index(
+            "posts",
+            ParsedIndex {
+                name: "idx_posts_title".to_string(),
+                columns: vec!["title".to_string()],
+                unique: true,
+            },
+        )]),
+        ..Diff::default()
     };
-    let content = generate_alter_file(&changes);
+    let content = alter_file("posts", &diff);
     assert!(
         content.contains("create_index"),
         "UP doit contenir create_index pour index ajouté"
@@ -792,26 +738,20 @@ fn test_alter_file_add_index_in_up() {
 
 #[test]
 fn test_alter_file_drop_fk_in_up() {
-    let changes = Changes {
-        table_name: "comments".to_string(),
-        added_columns: vec![],
-        dropped_columns: vec![],
-        modified_columns: vec![],
-        added_fks: vec![],
-        dropped_fks: vec![ParsedFk {
-            from_column: "post_id".to_string(),
-            to_table: "posts".to_string(),
-            to_column: "id".to_string(),
-            on_delete: runique_cli::migration::FkAction::Cascade,
-            on_update: runique_cli::migration::FkAction::NoAction,
-        }],
-        added_indexes: vec![],
-        dropped_indexes: vec![],
-        table: runique_cli::migration::TableChange::Altered,
-        renames: Default::default(),
-        renamed_columns: vec![],
+    let diff = Diff {
+        delete: deleted_of(vec![dropped_key(
+            "comments",
+            ParsedFk {
+                from_column: "post_id".to_string(),
+                to_table: "posts".to_string(),
+                to_column: "id".to_string(),
+                on_delete: runique_cli::migration::FkAction::Cascade,
+                on_update: runique_cli::migration::FkAction::NoAction,
+            },
+        )]),
+        ..Diff::default()
     };
-    let content = generate_alter_file(&changes);
+    let content = alter_file("comments", &diff);
     assert!(
         content.contains("drop_foreign_key"),
         "UP doit contenir drop_foreign_key pour FK supprimée"
@@ -832,20 +772,11 @@ fn test_alter_file_enum_add_column_leaves_the_type_to_the_enum_file() {
         enum_string_values: vec!["draft".to_string(), "published".to_string()],
         ..ParsedColumn::default()
     };
-    let changes = Changes {
-        table_name: "articles".to_string(),
-        added_columns: vec![enum_col],
-        dropped_columns: vec![],
-        modified_columns: vec![],
-        added_fks: vec![],
-        dropped_fks: vec![],
-        added_indexes: vec![],
-        dropped_indexes: vec![],
-        table: runique_cli::migration::TableChange::Altered,
-        renames: Default::default(),
-        renamed_columns: vec![],
+    let diff = Diff {
+        create: created_of(vec![added_column("articles", enum_col)]),
+        ..Diff::default()
     };
-    let content = generate_alter_file(&changes);
+    let content = alter_file("articles", &diff);
     let up = content.split("async fn down").next().unwrap_or("");
     assert!(
         !up.contains("create_enum_type") && !up.contains("Type::create()"),
@@ -872,20 +803,11 @@ fn test_alter_file_enum_add_column_type_is_chosen_at_run_time() {
         enum_string_values: vec!["draft".to_string(), "published".to_string()],
         ..ParsedColumn::default()
     };
-    let changes = Changes {
-        table_name: "articles".to_string(),
-        added_columns: vec![enum_col],
-        dropped_columns: vec![],
-        modified_columns: vec![],
-        added_fks: vec![],
-        dropped_fks: vec![],
-        added_indexes: vec![],
-        dropped_indexes: vec![],
-        table: runique_cli::migration::TableChange::Altered,
-        renames: Default::default(),
-        renamed_columns: vec![],
+    let diff = Diff {
+        create: created_of(vec![added_column("articles", enum_col)]),
+        ..Diff::default()
     };
-    let content = generate_alter_file(&changes);
+    let content = alter_file("articles", &diff);
     assert!(
         content.contains("get_database_backend() == sea_orm::DbBackend::Postgres"),
         "le type de la colonne est choisi au lancement : {content}"
@@ -913,20 +835,11 @@ fn test_alter_file_string_to_enum_postgres_casts_to_the_enum() {
         enum_string_values: vec!["text".to_string(), "code".to_string()],
         ..ParsedColumn::default()
     };
-    let changes = Changes {
-        table_name: "cour_block".to_string(),
-        added_columns: vec![],
-        dropped_columns: vec![],
-        modified_columns: vec![(old_col, new_col)],
-        added_fks: vec![],
-        dropped_fks: vec![],
-        added_indexes: vec![],
-        dropped_indexes: vec![],
-        table: runique_cli::migration::TableChange::Altered,
-        renames: Default::default(),
-        renamed_columns: vec![],
+    let diff = Diff {
+        update: updated_of(vec![updated_column("cour_block", old_col, new_col)]),
+        ..Diff::default()
     };
-    let content = generate_alter_file(&changes);
+    let content = alter_file("cour_block", &diff);
 
     // Never the broken old behaviour: no manual-migration warning, no bare
     // `ALTER TYPE ... ADD VALUE` on a type that doesn't exist yet.
@@ -975,20 +888,11 @@ fn test_alter_file_string_to_enum_column_type_is_runtime_guarded() {
         enum_string_values: vec!["text".to_string(), "code".to_string()],
         ..ParsedColumn::default()
     };
-    let changes = Changes {
-        table_name: "cour_block".to_string(),
-        added_columns: vec![],
-        dropped_columns: vec![],
-        modified_columns: vec![(old_col, new_col)],
-        added_fks: vec![],
-        dropped_fks: vec![],
-        added_indexes: vec![],
-        dropped_indexes: vec![],
-        table: runique_cli::migration::TableChange::Altered,
-        renames: Default::default(),
-        renamed_columns: vec![],
+    let diff = Diff {
+        update: updated_of(vec![updated_column("cour_block", old_col, new_col)]),
+        ..Diff::default()
     };
-    let content = generate_alter_file(&changes);
+    let content = alter_file("cour_block", &diff);
     // Un seul fichier généré sert les 3 moteurs désormais — le CREATE TYPE est
     // toujours présent dans le texte, gardé par un check du backend réel à
     // l'exécution (MySQL ignore la branche, pas de type nommé séparé
@@ -1058,9 +962,11 @@ fn fk_index(table: &str, col: &str) -> ParsedIndex {
 
 #[test]
 fn alter_wraps_a_foreign_key_index_in_the_mysql_check() {
-    let mut changes = simple_changes("posts");
-    changes.added_indexes = vec![fk_index("posts", "user_id")];
-    let out = generate_alter_file(&changes);
+    let mut diff = simple_changes("posts");
+    diff.create
+        .0
+        .extend(created_of(vec![added_index("posts", fk_index("posts", "user_id"))]).0);
+    let out = alter_file("posts", &diff);
     let up = &out[..out.find("async fn down").expect("down")];
     let down = &out[out.find("async fn down").expect("down")..];
     for (part, op) in [(up, "create_index"), (down, "drop_index")] {
@@ -1073,20 +979,29 @@ fn alter_wraps_a_foreign_key_index_in_the_mysql_check() {
 
 #[test]
 fn other_indexes_are_not_wrapped() {
-    let mut changes = simple_changes("posts");
-    changes.added_indexes = vec![
-        ParsedIndex {
-            name: "idx_posts_user_id_title".to_string(),
-            columns: vec!["user_id".to_string(), "title".to_string()],
-            unique: false,
-        },
-        ParsedIndex {
-            name: "idx_posts_slug".to_string(),
-            columns: vec!["slug".to_string()],
-            unique: true,
-        },
-    ];
-    let out = generate_alter_file(&changes);
+    let mut diff = simple_changes("posts");
+    diff.create.0.extend(
+        created_of(vec![
+            added_index(
+                "posts",
+                ParsedIndex {
+                    name: "idx_posts_user_id_title".to_string(),
+                    columns: vec!["user_id".to_string(), "title".to_string()],
+                    unique: false,
+                },
+            ),
+            added_index(
+                "posts",
+                ParsedIndex {
+                    name: "idx_posts_slug".to_string(),
+                    columns: vec!["slug".to_string()],
+                    unique: true,
+                },
+            ),
+        ])
+        .0,
+    );
+    let out = alter_file("posts", &diff);
     assert!(out.contains("idx_posts_user_id_title") && out.contains("idx_posts_slug"));
     assert!(!out.contains("KEY_COLUMN_USAGE"), "{out}");
 }
@@ -1139,14 +1054,17 @@ fn test_snapshot_down_drops_its_foreign_keys_and_indexes() {
 
 #[test]
 fn test_create_in_cycle_keeps_a_forward_key_out_of_the_table_body() {
-    use runique_cli::migration::{CycleKeys, generate_create_file_in_cycle};
+    use runique_cli::migration::{CreateTable, CycleKeys, generate_create_file_in_cycle};
     let schema = schema_with_fk();
+    let created = CreateTable {
+        table: schema.clone(),
+    };
     let fk_name = ".name(\"posts_user_id_users_fkey\")";
     let sqlite_only = "== sea_orm::DbBackend::Sqlite";
 
     // Forward key: only in the SQLite branch, never also inline in CREATE TABLE.
     let forward = generate_create_file_in_cycle(
-        &schema,
+        &created,
         &CycleKeys {
             forward: vec![&schema.foreign_keys[0]],
             closing: vec![],
@@ -1159,7 +1077,7 @@ fn test_create_in_cycle_keeps_a_forward_key_out_of_the_table_body() {
     );
 
     // Not part of a cycle: inlined in CREATE TABLE, no SQLite branch.
-    let inline = generate_create_file_in_cycle(&schema, &CycleKeys::default());
+    let inline = generate_create_file_in_cycle(&created, &CycleKeys::default());
     assert_eq!(inline.matches(fk_name).count(), 1, "{inline}");
     assert!(!inline.contains(sqlite_only), "{inline}");
 }

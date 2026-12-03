@@ -65,6 +65,8 @@ La commande `runique` décidait du type de clé primaire et du moteur d'après s
 | ☐ | Colonne redéfinie : son défaut gardé sous MySQL, pas de seconde contrainte d'unicité sous PostgreSQL pour une colonne déjà unique ; à confirmer par un test sur chaque moteur |
 | ☐ | Noms de contraintes lus en base au lieu d'être supposés |
 | ✓ | Enums : un nom d'enum ne se déclare qu'une fois dans le projet, sinon `makemigrations` s'arrête en nommant l'enum et les modèles |
+| ✓ | Deux tables dont les noms ne diffèrent que par les majuscules (`Post` et `post`) sont refusées : sous Windows et macOS, leurs fichiers de migration et leurs snapshots se confondraient. Une majuscule seule reste acceptée |
+| ✓ | Une migration appliquée n'est jamais réécrite : un `makemigrations` lancé dans la même seconde, pour la même table, écrit une nouvelle migration au lieu d'écraser la précédente |
 | ☐ | Enums : valeur retirée prise en charge |
 | ✓ | Bloc `extend!{}` retiré : ses colonnes sont retirées de la base (avec `--force`), la table du framework reste |
 | ✓ | Clé primaire changée (nom ou type) : refus avec la liste des tables, en attendant sa vraie migration ; l'alias `Pk` suit la feature du projet, lue dans son `Cargo.toml` |
@@ -73,7 +75,7 @@ La commande `runique` décidait du type de clé primaire et du moteur d'après s
 | ✓ | Une seule entrée pour `makemigrations` et `migration up`, `down`, `status` : le projet est lu, vérifié et connecté une fois, de la même façon pour toutes |
 | ✓ | État de chaque migration lu une seule fois (présente dans `lib.rs`, inscrite en base, marquée « en attente »), à la place de trois lectures séparées |
 | ✓ | Branches `up` et `down` d'une migration séparées : `down` est `up` à l'envers, chaque instruction remplacée par son inverse |
-| ☐ | Étapes de la commande rangées en trois ensembles (lecture du projet et connexion, comparaison, écriture des fichiers) ; refus rendus comme des valeurs et affichés à un seul endroit. Fait : la lecture du projet et la connexion, puis la lecture des modèles et des snapshots, où un lancement refusé n'écrit plus rien au passage ; cette lecture ne s'arrête plus au premier fichier illisible : elle note ce qu'elle n'a pas pu lire, et le refus vient une fois que tout est lu. Reste : la comparaison, l'écriture des fichiers, les refus |
+| ☐ | Étapes de la commande rangées en trois ensembles (lecture du projet et connexion, comparaison, écriture des fichiers) ; refus rendus comme des valeurs et affichés à un seul endroit. Fait : la lecture du projet et la connexion, puis la lecture des modèles et des snapshots, où un lancement refusé n'écrit plus rien au passage ; cette lecture ne s'arrête plus au premier fichier illisible : elle note ce qu'elle n'a pas pu lire, et le refus vient une fois que tout est lu. Fait aussi : la comparaison, qui rend chaque changement à part (une table créée, une colonne renommée, une clé retirée…), et l'écriture des fichiers à partir de ces changements ; le texte généré ne change pas. Reste : le découpage des étapes de l'écriture, les refus |
 | ✓ | Enums : une valeur renommée dans un enum que plusieurs colonnes utilisent est écrite une seule fois, dans la migration de l'enum, avec ses endroits |
 
 ### migration up et down
@@ -87,7 +89,7 @@ La commande `runique` décidait du type de clé primaire et du moteur d'après s
 | ☐ | Snapshots ramenés en arrière par `migration down` |
 | ☐ | Tables déjà présentes en base sans être inscrites : vérifiées, puis inscrites sans être recréées |
 | ☐ | `migration down` : défait la dernière migration, sans rien laisser à moitié fait, et supprime la migration générée ; retire aussi une migration générée et pas encore appliquée |
-| ☐ | `makemigrations` et `migration up` ne peuvent pas tourner en même temps |
+| ☐ | Une seule commande `runique` à la fois sur un projet : `makemigrations` et `migration up` ne peuvent pas tourner en même temps |
 
 ### Requêtes
 

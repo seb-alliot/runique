@@ -14,11 +14,12 @@
 //! `.env.test`; without it, that test returns early.
 
 use crate::helpers::db_postgres;
+use crate::migration::compare;
 use runique::sea_orm::ConnectionTrait;
 use runique_cli::{
     db::DatabaseEngine,
     migration::{
-        CreateFound, DeleteFound, EnumStorage, RenameFound, diff_schemas, enums_of_schemas,
+        CreateFound, DeleteFound, EnumStorage, RenameFound, enums_of_schemas,
         generate_enum_alter_file, previous_enums, scan_entities,
     },
 };
@@ -52,7 +53,7 @@ fn the_rename_is_written_once_for_the_enum_with_every_place() {
             .find(|s| s.table_name == current.table_name)
             .expect("the same tables before and after");
         assert!(
-            diff_schemas(previous, current).is_empty(),
+            compare(previous, current).is_empty(),
             "{} has nothing to migrate",
             current.table_name
         );

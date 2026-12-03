@@ -11,6 +11,7 @@
     "snapshot_misnamed": "El snapshot {} describe la tabla `{}`: su nombre de archivo debe ser el de la tabla. No se ha escrito nada.",
     "enum_snapshot_misnamed": "El snapshot {} describe el enum `{}`: su nombre de archivo debe ser el del enum. No se ha escrito nada.",
     "duplicate_table": "Dos tablas se llaman `{}`. La tabla de un campo de lista se llama `<tabla del modelo>_<campo>`: renombre el campo o la otra tabla.",
+    "tables_differ_by_case": "Las tablas `{}` y `{}` solo se diferencian por las mayúsculas: en Windows y macOS sus archivos serían uno solo. Renombre una de las dos.",
     "parallel_changes": "Dos migraciones parten del mismo punto para la misma tabla:\n  {}\nSe escribieron en paralelo: Runique no puede saber cuál debe seguir la tabla. No se ha escrito nada.",
     "rename_with_new_key": "La tabla `{}` se renombra en esta ejecución y recibe al mismo tiempo una nueva clave hacia `{}`, creada o renombrada en esta misma ejecución. Hágalo en dos pasos: primero el renombrado, `runique migration up`, y después la clave.",
     "renamed_twice": "Dos tablas dicen haber sido renombradas desde `{}`: `{}` y `{}`. Una tabla solo puede convertirse en una: retire uno de los dos `renamed_from`.",

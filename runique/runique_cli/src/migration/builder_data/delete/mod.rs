@@ -13,8 +13,9 @@ pub use treat::DeletePlaced;
 pub use validate::DeleteChecked;
 
 use crate::migration::data::{
-    column::delete::DeleteColumn, enum_value::delete::DeleteEnumValue, index::delete::DeleteIndex,
-    key::delete::DeleteKey, table::delete::DeleteTable,
+    column::delete::DeleteColumn, enum_type::delete::DeleteEnumType,
+    enum_value::delete::DeleteEnumValue, index::delete::DeleteIndex, key::delete::DeleteKey,
+    table::delete::DeleteTable,
 };
 
 /// What is deleted, by its type.
@@ -24,6 +25,7 @@ pub enum Delete {
     Column(DeleteColumn),
     Key(DeleteKey),
     Index(DeleteIndex),
+    EnumType(DeleteEnumType),
     EnumValue(DeleteEnumValue),
 }
 
@@ -32,7 +34,11 @@ fn tables<'a>(couples: impl Iterator<Item = &'a Delete>) -> Vec<DeleteTable> {
     couples
         .filter_map(|delete| match delete {
             Delete::Table(found) => Some(found.clone()),
-            Delete::Column(_) | Delete::Key(_) | Delete::Index(_) | Delete::EnumValue(_) => None,
+            Delete::Column(_)
+            | Delete::Key(_)
+            | Delete::Index(_)
+            | Delete::EnumType(_)
+            | Delete::EnumValue(_) => None,
         })
         .collect()
 }
@@ -42,7 +48,11 @@ fn columns<'a>(couples: impl Iterator<Item = &'a Delete>) -> Vec<DeleteColumn> {
     couples
         .filter_map(|delete| match delete {
             Delete::Column(found) => Some(found.clone()),
-            Delete::Table(_) | Delete::Key(_) | Delete::Index(_) | Delete::EnumValue(_) => None,
+            Delete::Table(_)
+            | Delete::Key(_)
+            | Delete::Index(_)
+            | Delete::EnumType(_)
+            | Delete::EnumValue(_) => None,
         })
         .collect()
 }
@@ -52,7 +62,11 @@ fn keys<'a>(couples: impl Iterator<Item = &'a Delete>) -> Vec<DeleteKey> {
     couples
         .filter_map(|delete| match delete {
             Delete::Key(found) => Some(found.clone()),
-            Delete::Table(_) | Delete::Column(_) | Delete::Index(_) | Delete::EnumValue(_) => None,
+            Delete::Table(_)
+            | Delete::Column(_)
+            | Delete::Index(_)
+            | Delete::EnumType(_)
+            | Delete::EnumValue(_) => None,
         })
         .collect()
 }
@@ -62,7 +76,25 @@ fn indexes<'a>(couples: impl Iterator<Item = &'a Delete>) -> Vec<DeleteIndex> {
     couples
         .filter_map(|delete| match delete {
             Delete::Index(found) => Some(found.clone()),
-            Delete::Table(_) | Delete::Column(_) | Delete::Key(_) | Delete::EnumValue(_) => None,
+            Delete::Table(_)
+            | Delete::Column(_)
+            | Delete::Key(_)
+            | Delete::EnumType(_)
+            | Delete::EnumValue(_) => None,
+        })
+        .collect()
+}
+
+/// The enum types among `couples`.
+fn enum_types<'a>(couples: impl Iterator<Item = &'a Delete>) -> Vec<DeleteEnumType> {
+    couples
+        .filter_map(|delete| match delete {
+            Delete::EnumType(found) => Some(found.clone()),
+            Delete::Table(_)
+            | Delete::Column(_)
+            | Delete::Key(_)
+            | Delete::Index(_)
+            | Delete::EnumValue(_) => None,
         })
         .collect()
 }
@@ -79,7 +111,8 @@ fn enum_values<'a>(
             | Delete::Table(_)
             | Delete::Column(_)
             | Delete::Key(_)
-            | Delete::Index(_) => None,
+            | Delete::Index(_)
+            | Delete::EnumType(_) => None,
         })
         .collect()
 }

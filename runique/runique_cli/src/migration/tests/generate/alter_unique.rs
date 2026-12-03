@@ -19,11 +19,11 @@ fn alter_add_unique_via_modify_column() {
         unique: true,
         ..Default::default()
     };
-    let changes = Changes {
-        modified_columns: vec![(old, new)],
-        ..empty_changes()
+    let diff = Diff {
+        update: updated_of(vec![updated_column(old, new)]),
+        ..Diff::default()
     };
-    let sql = generate_alter_file(&changes);
+    let sql = alter_file("t", &diff);
     let (up, down) = up_down(&sql);
     assert!(
         up.contains(r#".modify_column(ColumnDef::new(Alias::new("email")).string().not_null().unique_key())"#),

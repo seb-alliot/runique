@@ -65,6 +65,8 @@ The `runique` command decided the primary key type and the engine from its own f
 | ☐ | Column redefined: its default kept on MySQL, no second unique constraint on PostgreSQL for a column already unique; to confirm by a test on each engine |
 | ☐ | Constraint names read from the database instead of assumed |
 | ✓ | Enums: an enum name is declared only once in the project, otherwise `makemigrations` stops, naming the enum and the models |
+| ✓ | Two tables whose names only differ by upper and lower case (`Post` and `post`) are refused: on Windows and macOS their migration files and their snapshots would be one and the same. An upper case alone is still accepted |
+| ✓ | A migration that was applied is never written again: a `makemigrations` run in the same second, for the same table, writes a new migration instead of overwriting the previous one |
 | ☐ | Enums: removed value handled |
 | ✓ | Removed `extend!{}` block: its columns are removed from the database (with `--force`), the framework's table stays |
 | ✓ | Changed primary key (name or type): refused with the list of tables, until it is really migrated; the `Pk` alias follows the project's feature, read from its `Cargo.toml` |
@@ -73,7 +75,7 @@ The `runique` command decided the primary key type and the engine from its own f
 | ✓ | One entry point for `makemigrations` and `migration up`, `down`, `status`: the project is read, checked and connected to once, the same way for all |
 | ✓ | State of each migration read once (present in `lib.rs`, recorded in the database, marked "waiting"), instead of three separate readings |
 | ✓ | `up` and `down` branches of a migration separated: `down` is `up` backwards, each instruction replaced by its inverse |
-| ☐ | Steps of the command laid out in three sets (reading the project and connecting, comparing, writing the files); refusals returned as values and displayed in one place. Done: reading the project and connecting, then reading the models and the snapshots, where a refused run no longer writes anything on its way; this reading no longer stops at the first file it can't read: it notes what it could not read, and the refusal comes once everything is read. Left: comparing, writing the files, the refusals |
+| ☐ | Steps of the command laid out in three sets (reading the project and connecting, comparing, writing the files); refusals returned as values and displayed in one place. Done: reading the project and connecting, then reading the models and the snapshots, where a refused run no longer writes anything on its way; this reading no longer stops at the first file it can't read: it notes what it could not read, and the refusal comes once everything is read. Also done: comparing, which returns each change on its own (a table created, a column renamed, a key removed…), and writing the files from these changes; the generated text does not change. Left: splitting the steps of the writing, the refusals |
 | ✓ | Enums: a value renamed in an enum several columns use is written once, in the migration of the enum, with its places |
 
 ### migration up and down
@@ -87,7 +89,7 @@ The `runique` command decided the primary key type and the engine from its own f
 | ☐ | Snapshots brought back by `migration down` |
 | ☐ | Tables already in the database without being recorded: checked, then recorded without being recreated |
 | ☐ | `migration down`: undoes the last migration, leaving nothing half done, and removes the generated migration; also removes a generated migration not applied yet |
-| ☐ | `makemigrations` and `migration up` cannot run at the same time |
+| ☐ | One `runique` command at a time on a project: `makemigrations` and `migration up` cannot run at the same time |
 
 ### Queries
 

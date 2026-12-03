@@ -4,8 +4,10 @@ use super::*;
 use crate::{
     master::{BuilderMaster, Command, Paths},
     migration::{
+        builder_data::read::apply::compared::compared_extensions,
         builder_data::read::collect_data::snapshots::*,
         builder_data::read::treat::{adopt_extension_lengths, adopt_lengths},
+        tests::{alter_file, compare, compare_renamed, created_of, deleted_of, updated_of},
         types::{ParsedColumn, ParsedFk},
         up::apply::prepare::extend_snapshot_content,
         utils::lib_file::*,
@@ -282,6 +284,25 @@ fn new_table(s: &ParsedSchema) -> Changes {
     }
 }
 
+/// What the variants answer when every column of `tables` is new to them.
+fn columns_added(tables: &[&ParsedSchema]) -> Diff {
+    let found = tables
+        .iter()
+        .flat_map(|schema| {
+            schema.columns.iter().map(move |column| {
+                Create::Column(CreateColumn {
+                    table: schema.table_name.clone(),
+                    column: column.clone(),
+                })
+            })
+        })
+        .collect();
+    Diff {
+        create: CreateAnswer(CreateFound(found).treat().0),
+        ..Diff::default()
+    }
+}
+
 #[test]
 fn an_extend_snapshot_is_marked_as_recording_lengths() {
     let content = extend_snapshot_content(&schema("eihwaz_users", &[]));
@@ -505,8 +526,14 @@ fn the_sea_orm_cli_placeholder_is_removed() {
 fn existing_targets_do_not_change_the_creation_order() {
     let zeta = schema("zeta", &["users"]);
     let alpha = schema("alpha", &["zeta"]);
-    let sorted = topological_sort_changes(vec![new_table(&alpha), new_table(&zeta)]);
-    let names: Vec<&str> = sorted.iter().map(|c| c.table_name.as_str()).collect();
+    let sorted = creation_order(
+        vec![CreateTable { table: alpha }, CreateTable { table: zeta }],
+        |created| &created.table,
+    );
+    let names: Vec<&str> = sorted
+        .iter()
+        .map(|created| created.table.table_name.as_str())
+        .collect();
     assert_eq!(names, ["zeta", "alpha"]);
 }
 
@@ -585,8 +612,7 @@ fn identifier_lengths_at_the_postgres_limit() {
 #[test]
 fn only_keys_to_later_new_tables_wait() {
     let schemas = [schema("a", &["b", "a"]), schema("b", &["a"])];
-    let changes = [new_table(&schemas[0]), new_table(&schemas[1])];
-    let keys = cycle_keys(&changes, &schemas);
+    let keys = cycle_keys(&[&schemas[0], &schemas[1]]);
     let forward: Vec<&str> = keys["a"]
         .forward
         .iter()
@@ -609,10 +635,9 @@ fn extend_blocks_are_planned_until_their_snapshot_matches() {
         r#"extend! { table: "eihwaz_users", fields: { bio: text } }"#,
     )
     .unwrap();
-    let planned = extend_changes(e, m);
-    assert_eq!(planned.len(), 1);
-    assert_eq!(planned[0].1.table_name, "eihwaz_users");
-    assert_eq!(planned[0].1.added_columns[0].name, "bio");
+    let (tables, diff) = extend_diff(e, m);
+    assert_eq!(tables, ["eihwaz_users"]);
+    assert_eq!(diff.create.columns()[0].column.name, "bio");
     let _ = (
         fs::remove_dir_all(&entities),
         fs::remove_dir_all(&migrations),
@@ -628,14 +653,14 @@ fn an_extend_change_enters_the_plan_with_its_module_and_no_snapshot() {
         r#"extend! { table: "eihwaz_users", fields: { bio: text } }"#,
     )
     .unwrap();
-    let planned = extend_changes(e, m);
+    let (tables, diff) = extend_diff(e, m);
     let _ = (
         fs::remove_dir_all(&entities),
         fs::remove_dir_all(&migrations),
     );
 
     let mut plan = Plan::default();
-    build_extend_plan(&mut plan, &planned, m, "20260101_000000");
+    build_extend_plan(&mut plan, &tables, &diff, m, "20260101_000000");
 
     let paths: Vec<&str> = plan.files.iter().map(|(path, _)| path.as_str()).collect();
     assert_eq!(
@@ -661,7 +686,7 @@ fn an_extend_change_enters_the_plan_with_its_module_and_no_snapshot() {
 
     // Nothing to extend: the plan is left as it was.
     let mut empty = Plan::default();
-    build_extend_plan(&mut empty, &[], m, "20260101_000000");
+    build_extend_plan(&mut empty, &[], &diff, m, "20260101_000000");
     assert!(empty.files.is_empty() && empty.lib_modules.is_empty());
 }
 
@@ -684,23 +709,25 @@ fn every_generated_migration_starts_with_the_waiting_tag() {
         schema("plats", &[]),
         schema("eihwaz_users", &[]),
     );
-    let altered = |s: &ParsedSchema| Changes {
-        table: crate::migration::TableChange::Altered,
-        ..new_table(s)
-    };
     let tag = format!("{WAIT_MIGRATION}\n");
 
     let mut plan = Plan::default();
+    let diff = columns_added(&[&plats, &users]);
     build_main_plan(
         &mut plan,
-        &[new_table(&menus), altered(&plats)],
-        &[menus.clone(), plats.clone()],
+        &[],
+        &[CreateTable {
+            table: menus.clone(),
+        }],
+        &["plats".to_string()],
+        &diff,
         "m",
         "20260101_000000",
     );
     build_extend_plan(
         &mut plan,
-        &[(users.clone(), altered(&users))],
+        &["eihwaz_users".to_string()],
+        &diff,
         "m",
         "20260101_000000",
     );
@@ -730,8 +757,12 @@ fn a_tagged_migration_is_still_read_back() {
     let mut plan = Plan::default();
     build_main_plan(
         &mut plan,
-        &[new_table(&menus)],
-        std::slice::from_ref(&menus),
+        &[],
+        &[CreateTable {
+            table: menus.clone(),
+        }],
+        &[],
+        &Diff::default(),
         "m",
         "20260101_000000",
     );
@@ -1575,6 +1606,49 @@ fn applied(entities: &str, path: &str) {
     crate::migration::up::apply::record_applied(entities, path).unwrap();
 }
 
+// A migration that was applied is never written again. Two changes of one
+// table in the same second, the first one applied in between, would give
+// both files the same name: the second run takes the next second, and
+// starts from the first.
+fn an_applied_migration_is_never_written_again(engine: &TestEngine) {
+    let dir = TempDir::new();
+    let (entities, path) = project(&dir);
+    fs::write(format!("{entities}/user.rs"), USERS).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
+    applied(&entities, &path);
+    fs::write(format!("{entities}/user.rs"), USERS_BIO).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
+    applied(&entities, &path);
+    let before = lib_modules(&path).unwrap();
+    let first = before.last().unwrap().clone();
+    assert!(first.ends_with("_alter_users_table"), "{first}");
+    let first_content = fs::read_to_string(format!("{path}/{first}.rs")).unwrap();
+
+    fs::write(
+        format!("{entities}/user.rs"),
+        USERS_BIO.replace(
+            "bio: text [nullable],",
+            "bio: text [nullable], age: int [nullable],",
+        ),
+    )
+    .unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
+
+    let after = lib_modules(&path).unwrap();
+    assert_eq!(after.len(), before.len() + 1, "{after:?}");
+    let second = after.last().unwrap();
+    assert!(second.ends_with("_alter_users_table"), "{second}");
+    assert_ne!(second, &first);
+    assert_eq!(
+        fs::read_to_string(format!("{path}/{first}.rs")).unwrap(),
+        first_content
+    );
+    let second_content = fs::read_to_string(format!("{path}/{second}.rs")).unwrap();
+    assert_eq!(started_from(&second_content), Some(first.as_str()));
+    assert!(second_content.contains("age"), "{second_content}");
+}
+on_every_engine!(an_applied_migration_is_never_written_again);
+
 // The command writes the migration and registers it; the snapshot waits for
 // `migration up`.
 fn a_run_writes_no_snapshot(engine: &TestEngine) {
@@ -1889,10 +1963,6 @@ fn a_planned_migration_starts_from_the_last_starting_point_of_its_table() {
         schema("plats", &[]),
         schema("eihwaz_users", &[]),
     );
-    let altered = |s: &ParsedSchema| Changes {
-        table: crate::migration::TableChange::Altered,
-        ..new_table(s)
-    };
     let starting_points: Vec<String> = [
         "m20250101_000000_create_plats_table",
         "m20250102_000000_alter_plats_table",
@@ -1904,16 +1974,22 @@ fn a_planned_migration_starts_from_the_last_starting_point_of_its_table() {
     .to_vec();
 
     let mut plan = Plan::default();
+    let diff = columns_added(&[&plats, &users]);
     build_main_plan(
         &mut plan,
-        &[new_table(&menus), altered(&plats)],
-        &[menus.clone(), plats.clone()],
+        &[],
+        &[CreateTable {
+            table: menus.clone(),
+        }],
+        &["plats".to_string()],
+        &diff,
         "m",
         "20260101_000000",
     );
     build_extend_plan(
         &mut plan,
-        &[(users.clone(), altered(&users))],
+        &["eihwaz_users".to_string()],
+        &diff,
         "m",
         "20260101_000000",
     );
@@ -2180,8 +2256,12 @@ fn a_dropped_table_reaches_the_guard_under_its_name() {
 #[test]
 fn tables_are_dropped_from_the_one_that_references() {
     let order = |tables: Vec<ParsedSchema>| -> Vec<String> {
+        let tables: Vec<DeleteTable> = tables
+            .into_iter()
+            .map(|table| DeleteTable { table })
+            .collect();
         let mut plan = Plan::default();
-        build_drop_plan(&mut plan, &tables, "m", "20260101_000000");
+        build_drop_plan(&mut plan, &drop_order(tables), &[], "m", "20260101_000000");
         plan.lib_modules
             .iter()
             .map(|m| migration_target(m).unwrap().1.to_string())
@@ -2226,7 +2306,10 @@ fn a_drop_migration_is_the_creation_reversed() {
     let mut plan = Plan::default();
     build_drop_plan(
         &mut plan,
-        std::slice::from_ref(&menus),
+        &[DeleteTable {
+            table: menus.clone(),
+        }],
+        &[],
         "m",
         "20260101_000000",
     );
@@ -2264,7 +2347,15 @@ fn a_cycle_of_dropped_tables_loses_its_closing_key_first() {
     let mut plan = Plan::default();
     build_drop_plan(
         &mut plan,
-        &[schema("a", &["b"]), schema("b", &["a"])],
+        &drop_order(vec![
+            DeleteTable {
+                table: schema("a", &["b"]),
+            },
+            DeleteTable {
+                table: schema("b", &["a"]),
+            },
+        ]),
+        &[],
         "m",
         "20260101_000000",
     );
@@ -3191,7 +3282,7 @@ fn named_index(name: &str, columns: &[&str], unique: bool) -> crate::migration::
 // brought in line, shows no change.
 #[test]
 fn a_rename_alone_leaves_the_diff_empty() {
-    let mut previous = ParsedSchema {
+    let previous = ParsedSchema {
         indexes: vec![
             named_index("idx_shop_title", &["title"], false),
             named_index("shop_title_uniq", &["title"], true),
@@ -3222,18 +3313,18 @@ fn a_rename_alone_leaves_the_diff_empty() {
         to: "bakery".to_string(),
     }];
 
-    let followed = follow_renames(&mut previous, &current, &renames);
+    let diff = compare_renamed(&previous, &current, &renames);
 
-    assert_eq!(followed.from.as_deref(), Some("shop"));
-    let keys: Vec<(&str, &str, &str, &str)> = followed
-        .keys
+    assert_eq!(diff.rename.tables(), renames);
+    let renamed_keys = diff.rename.keys();
+    let keys: Vec<(&str, &str, &str, &str)> = renamed_keys
         .iter()
         .map(|k| {
             (
-                k.old_table.as_str(),
-                k.old_target.as_str(),
-                k.key.to_table.as_str(),
-                k.target_at_run.as_str(),
+                k.key.old_table.as_str(),
+                k.key.old_target.as_str(),
+                k.key.key.to_table.as_str(),
+                k.key.target_at_run.as_str(),
             )
         })
         .collect();
@@ -3244,10 +3335,10 @@ fn a_rename_alone_leaves_the_diff_empty() {
             ("shop", "shop", "bakery", "bakery")
         ]
     );
-    let indexes: Vec<(&str, &str)> = followed
-        .indexes
+    let renamed_indexes = diff.rename.indexes();
+    let indexes: Vec<(&str, &str)> = renamed_indexes
         .iter()
-        .map(|(old, new)| (old.name.as_str(), new.name.as_str()))
+        .map(|renamed| (renamed.from.name.as_str(), renamed.to.name.as_str()))
         .collect();
     assert_eq!(
         indexes,
@@ -3256,21 +3347,16 @@ fn a_rename_alone_leaves_the_diff_empty() {
             ("shop_title_uniq", "bakery_title_uniq")
         ]
     );
-    assert_eq!(previous.table_name, "bakery");
-    assert!(diff_schemas(&previous, &current).is_empty());
+    assert!(diff.create.0.is_empty() && diff.update.0.is_empty() && diff.delete.0.is_empty());
     // Not empty as a whole: the rename is a change.
-    let changes = Changes {
-        renames: followed,
-        ..diff_schemas(&previous, &current)
-    };
-    assert!(!changes.is_empty());
+    assert!(!diff.is_empty());
 }
 
 // A table that isn't renamed: only its keys to a renamed table follow, its
 // indexes and its other keys are left to the diff.
 #[test]
 fn a_table_that_keeps_its_name_only_renames_its_keys_to_a_renamed_one() {
-    let mut previous = ParsedSchema {
+    let previous = ParsedSchema {
         indexes: vec![named_index("idx_product_old", &["title"], false)],
         ..schema("product", &["shop", "owner"])
     };
@@ -3293,29 +3379,29 @@ fn a_table_that_keeps_its_name_only_renames_its_keys_to_a_renamed_one() {
         to: "bakery".to_string(),
     }];
 
-    let followed = follow_renames(&mut previous, &current, &renames);
+    let diff = compare_renamed(&previous, &current, &renames);
 
-    assert_eq!(followed.from, None);
-    assert_eq!(followed.keys.len(), 1);
+    assert!(diff.rename.tables().is_empty());
+    let renamed_keys = diff.rename.keys();
+    assert_eq!(renamed_keys.len(), 1);
     assert_eq!(
         (
-            followed.keys[0].old_table.as_str(),
-            followed.keys[0].old_target.as_str(),
-            followed.keys[0].key.from_column.as_str()
+            renamed_keys[0].key.old_table.as_str(),
+            renamed_keys[0].key.old_target.as_str(),
+            renamed_keys[0].key.key.from_column.as_str()
         ),
         ("product", "shop", "shop_id")
     );
-    assert!(followed.indexes.is_empty());
-    let diff = diff_schemas(&previous, &current);
-    assert!(diff.added_fks.is_empty() && diff.dropped_fks.is_empty());
-    assert_eq!(diff.dropped_indexes.len(), 1);
-    assert_eq!(diff.added_indexes.len(), 1);
+    assert!(diff.rename.indexes().is_empty());
+    assert!(diff.create.keys().is_empty() && diff.delete.keys().is_empty());
+    assert_eq!(diff.delete.indexes().len(), 1);
+    assert_eq!(diff.create.indexes().len(), 1);
 
     // Without any rename nothing follows.
-    let mut untouched = schema("product", &["owner"]);
+    let untouched = schema("product", &["owner"]);
     let same = schema("product", &["owner"]);
-    assert!(follow_renames(&mut untouched, &same, &[]).is_empty());
-    assert!(follow_renames(&mut untouched, &same, &renames).is_empty());
+    assert!(compare_renamed(&untouched, &same, &[]).is_empty());
+    assert!(compare_renamed(&untouched, &same, &renames).is_empty());
 }
 
 // A key that changed otherwise is not a renamed key: the diff removes it
@@ -3323,7 +3409,7 @@ fn a_table_that_keeps_its_name_only_renames_its_keys_to_a_renamed_one() {
 // or uniqueness changed is not a renamed index either.
 #[test]
 fn a_key_or_an_index_that_really_changed_is_left_to_the_diff() {
-    let mut previous = ParsedSchema {
+    let previous = ParsedSchema {
         indexes: vec![
             named_index("idx_shop_title", &["title"], false),
             named_index("idx_shop_owner_id", &["owner_id"], false),
@@ -3343,23 +3429,19 @@ fn a_key_or_an_index_that_really_changed_is_left_to_the_diff() {
         to: "bakery".to_string(),
     }];
 
-    let followed = follow_renames(&mut previous, &current, &renames);
+    let diff = compare_renamed(&previous, &current, &renames);
 
-    assert_eq!(followed.from.as_deref(), Some("shop"));
-    assert!(followed.keys.is_empty());
-    assert!(followed.indexes.is_empty());
-    let diff = diff_schemas(&previous, &current);
-    assert_eq!((diff.dropped_fks.len(), diff.added_fks.len()), (1, 1));
+    assert_eq!(diff.rename.tables(), renames);
+    assert!(diff.rename.keys().is_empty());
+    assert!(diff.rename.indexes().is_empty());
+    assert_eq!((diff.delete.keys().len(), diff.create.keys().len()), (1, 1));
     assert_eq!(
-        (diff.dropped_indexes.len(), diff.added_indexes.len()),
+        (diff.delete.indexes().len(), diff.create.indexes().len()),
         (2, 2)
     );
 
     // In the file, the key that goes still has the name of the former table.
-    let alter = generate_alter_file(&Changes {
-        renames: followed,
-        ..diff
-    });
+    let alter = alter_file("bakery", &diff);
     let (up, down) = up_and_down(&alter);
     assert!(
         up.contains(r#""bakery", "shop_owner_id_owner_fkey")"#),
@@ -3381,28 +3463,28 @@ fn a_key_or_an_index_that_really_changed_is_left_to_the_diff() {
     assert!(alter.contains("key_changes_supported"), "{alter}");
 }
 
-/// A change to the existing table `table`, renamed from `from` when given,
-/// whose keys to `targets` are renamed.
-fn renamed_change(table: &str, from: Option<&str>, targets: &[&str]) -> Changes {
-    Changes {
-        table: crate::migration::TableChange::Altered,
-        added_columns: vec![],
-        added_fks: vec![],
-        renames: crate::migration::types::TableRenames {
-            from: from.map(str::to_string),
-            keys: schema(table, targets)
-                .foreign_keys
-                .into_iter()
-                .map(|key| crate::migration::types::RenamedKey {
-                    old_table: from.unwrap_or(table).to_string(),
-                    old_target: key.to_table.clone(),
-                    target_at_run: key.to_table.clone(),
-                    key,
-                })
-                .collect(),
-            indexes: vec![],
-        },
-        ..new_table(&schema(table, &[]))
+/// The keys of the table `table` to `targets`, renamed: `from` is the name
+/// the table had, when it is renamed itself.
+fn renamed_keys(table: &str, from: Option<&str>, targets: &[&str]) -> Vec<RenameKey> {
+    schema(table, targets)
+        .foreign_keys
+        .into_iter()
+        .map(|key| RenameKey {
+            table: table.to_string(),
+            key: crate::migration::types::RenamedKey {
+                old_table: from.unwrap_or(table).to_string(),
+                old_target: key.to_table.clone(),
+                target_at_run: key.to_table.clone(),
+                key,
+            },
+        })
+        .collect()
+}
+
+fn rename_of(from: &str, to: &str) -> RenameTable {
+    RenameTable {
+        from: from.to_string(),
+        to: to.to_string(),
     }
 }
 
@@ -3410,31 +3492,22 @@ fn renamed_change(table: &str, from: Option<&str>, targets: &[&str]) -> Changes 
 // by its former name while the target isn't renamed yet.
 #[test]
 fn a_renamed_key_names_its_target_as_it_is_at_that_moment() {
-    let targets = |changes: &[Changes]| -> Vec<Vec<String>> {
-        changes
-            .iter()
-            .map(|c| {
-                c.renames
-                    .keys
-                    .iter()
-                    .map(|k| k.target_at_run.clone())
-                    .collect()
-            })
-            .collect()
-    };
     // `a` runs first: `b` still has its former name, `a` already its new one.
-    let mut changes = vec![
-        renamed_change("a", Some("a_old"), &["b", "a", "c"]),
-        renamed_change("b", Some("b_old"), &["a"]),
-        renamed_change("z", None, &["a", "b"]),
-    ];
+    let renamed = [rename_of("a_old", "a"), rename_of("b_old", "b")];
+    let mut keys = [
+        renamed_keys("a", Some("a_old"), &["b", "a", "c"]),
+        renamed_keys("b", Some("b_old"), &["a"]),
+        renamed_keys("z", None, &["a", "b"]),
+    ]
+    .concat();
 
-    resolve_renamed_keys(&mut changes).unwrap();
+    resolve_renamed_keys(&renamed, keys.iter_mut());
 
-    assert_eq!(
-        targets(&changes),
-        [vec!["b_old", "a", "c"], vec!["a"], vec!["a", "b"]]
-    );
+    let targets: Vec<&str> = keys
+        .iter()
+        .map(|renamed| renamed.key.target_at_run.as_str())
+        .collect();
+    assert_eq!(targets, ["b_old", "a", "c", "a", "a", "b"]);
 }
 
 // A key that is new to a renamed table would be named for a target that
@@ -3442,18 +3515,24 @@ fn a_renamed_key_names_its_target_as_it_is_at_that_moment() {
 // the run, accepted otherwise.
 #[test]
 fn a_new_key_of_a_renamed_table_can_not_wait_for_its_target() {
-    let with_new_key = |table: &str, from: Option<&str>, to: &str| Changes {
-        added_fks: schema(table, &[to]).foreign_keys,
-        ..renamed_change(table, from, &[])
+    let new_key = |table: &str, to: &str| CreateKey {
+        table: table.to_string(),
+        key: schema(table, &[to]).foreign_keys.remove(0),
     };
-    let refused =
-        |mut changes: Vec<Changes>| resolve_renamed_keys(&mut changes).map_err(|e| e.to_string());
+    let created = |table: &str| CreateTable {
+        table: schema(table, &[]),
+    };
+    let refused = |renamed: &[RenameTable], created: &[CreateTable], new_keys: &[CreateKey]| {
+        new_key_to_later_table(renamed, created, new_keys).map_err(|e| e.to_string())
+    };
+    let (a, b) = (rename_of("a_old", "a"), rename_of("b_old", "b"));
 
     // To a table this run creates.
-    let error = refused(vec![
-        with_new_key("a", Some("a_old"), "n"),
-        new_table(&schema("n", &[])),
-    ])
+    let error = refused(
+        std::slice::from_ref(&a),
+        &[created("n")],
+        &[new_key("a", "n")],
+    )
     .unwrap_err();
     assert_eq!(
         error,
@@ -3463,31 +3542,18 @@ fn a_new_key_of_a_renamed_table_can_not_wait_for_its_target() {
         )
     );
     // To a table renamed later in the run.
-    assert!(
-        refused(vec![
-            with_new_key("a", Some("a_old"), "b"),
-            renamed_change("b", Some("b_old"), &[]),
-        ])
-        .is_err()
-    );
+    assert!(refused(&[a.clone(), b.clone()], &[], &[new_key("a", "b")]).is_err());
     // To a table renamed before, to itself, or to a table that doesn't move.
-    assert!(
-        refused(vec![
-            renamed_change("a", Some("a_old"), &[]),
-            with_new_key("b", Some("b_old"), "a"),
-        ])
-        .is_ok()
-    );
-    assert!(refused(vec![with_new_key("a", Some("a_old"), "a")]).is_ok());
-    assert!(refused(vec![with_new_key("a", Some("a_old"), "c")]).is_ok());
+    assert!(refused(&[a.clone(), b.clone()], &[], &[new_key("b", "a")]).is_ok());
+    assert!(refused(std::slice::from_ref(&a), &[], &[new_key("a", "a")]).is_ok());
+    assert!(refused(std::slice::from_ref(&a), &[], &[new_key("a", "c")]).is_ok());
     // A table that keeps its name takes any new key: it runs after them all.
     assert!(
-        refused(vec![
-            renamed_change("b", Some("b_old"), &[]),
-            new_table(&schema("n", &[])),
-            with_new_key("z", None, "n"),
-            with_new_key("y", None, "b"),
-        ])
+        refused(
+            std::slice::from_ref(&b),
+            &[created("n")],
+            &[new_key("z", "n"), new_key("y", "b")],
+        )
         .is_ok()
     );
 }
@@ -3495,14 +3561,32 @@ fn a_new_key_of_a_renamed_table_can_not_wait_for_its_target() {
 // Renamed tables run before the tables created and the other alterations.
 #[test]
 fn renamed_tables_run_first() {
-    let sorted = topological_sort_changes(vec![
-        renamed_change("m", None, &[]),
-        new_table(&schema("a", &[])),
-        renamed_change("z", Some("z_old"), &[]),
-        renamed_change("r", Some("r_old"), &[]),
-    ]);
-    let order: Vec<&str> = sorted.iter().map(|c| c.table_name.as_str()).collect();
+    let mut plan = Plan::default();
+    build_main_plan(
+        &mut plan,
+        &[rename_of("r_old", "r"), rename_of("z_old", "z")],
+        &[CreateTable {
+            table: schema("a", &[]),
+        }],
+        &["m".to_string()],
+        &Diff::default(),
+        "m",
+        "20260101_000000",
+    );
+    let order: Vec<&str> = plan
+        .lib_modules
+        .iter()
+        .map(|module| migration_target(module).unwrap().1)
+        .collect();
     assert_eq!(order, ["r", "z", "a", "m"]);
+    // The file of a renamed table says the name it had.
+    assert!(
+        plan.files[0]
+            .1
+            .starts_with(&format!("{RENAMED_TABLE}r_old\n")),
+        "{}",
+        plan.files[0].1
+    );
 }
 
 // The marker of a renamed table: read wherever it is, and only when what
@@ -3861,29 +3945,57 @@ fn extended_project(
     (entities, path)
 }
 
-/// The changes of the `extend!{}` blocks of `entities`, from what the read
-/// hands to the comparison: the blocks merged, their snapshots as read.
-fn extend_changes(entities: &str, path: &str) -> Vec<(ParsedSchema, Changes)> {
+/// The extended framework tables that change, and what the variants answer
+/// about the `extend!{}` blocks of `entities`, from what the read hands
+/// them: the blocks merged, their snapshots as read.
+fn extend_diff(entities: &str, path: &str) -> (Vec<String>, Diff) {
     let blocks = merge_extend_schemas(scan_extend_blocks(entities).unwrap());
     let mut unreadable = Vec::new();
     let snapshots = adopt_extension_lengths(read_extend_snapshots(path, &mut unreadable), &blocks);
     assert!(unreadable.is_empty(), "{unreadable:?}");
-    plan_extend_changes(&blocks, &snapshots)
+    let state = ReadState {
+        extensions: blocks,
+        extension_snapshots: snapshots,
+        ..ReadState::default()
+    };
+    let renamed = RenameFound::collect(&state);
+    let diff = Diff {
+        create: created_of(CreateFound::collect(&state, &renamed).0),
+        update: updated_of(UpdateFound::collect(&state, &renamed).0),
+        delete: deleted_of(DeleteFound::collect(&state, &renamed).0),
+        rename: RenameAnswer(renamed.treat().0),
+    };
+    let tables = compared_extensions(&state)
+        .into_iter()
+        .map(|(_, block)| block.table_name)
+        .filter(|table| diff.touches(table))
+        .collect();
+    (tables, diff)
 }
 
 /// The names of the columns a run would drop, per table.
 fn dropped_by_extensions(entities: &str, path: &str) -> Vec<(String, Vec<String>)> {
-    extend_changes(entities, path)
+    let (tables, diff) = extend_diff(entities, path);
+    tables
         .into_iter()
-        .map(|(schema, changes)| {
-            let mut columns: Vec<String> = changes
-                .dropped_columns
-                .iter()
-                .map(|c| c.name.clone())
+        .map(|table| {
+            let mut columns: Vec<String> = diff
+                .delete
+                .columns()
+                .into_iter()
+                .filter(|deleted| deleted.table == table)
+                .map(|deleted| deleted.column.name)
                 .collect();
             columns.sort();
-            assert!(changes.added_columns.is_empty(), "{}", schema.table_name);
-            (schema.table_name, columns)
+            assert!(
+                !diff
+                    .create
+                    .columns()
+                    .iter()
+                    .any(|created| created.table == table),
+                "{table}"
+            );
+            (table, columns)
         })
         .collect()
 }

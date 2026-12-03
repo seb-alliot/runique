@@ -25,6 +25,7 @@ fn place(couple: &Delete) -> Order {
         Delete::Column(_) => Order::DeleteColumns,
         Delete::Key(_) => Order::DeleteKeys,
         Delete::Index(_) => Order::DeleteIndexes,
+        Delete::EnumType(_) => Order::DeleteEnumTypes,
         Delete::EnumValue(_) => Order::DeleteEnumValues,
     }
 }
@@ -34,6 +35,7 @@ mod tests {
     use super::*;
     use crate::migration::data::{
         column::{delete::DeleteColumn, sample_column},
+        enum_type::delete::DeleteEnumType,
         enum_value::delete::DeleteEnumValue,
         index::{delete::DeleteIndex, sample_index},
         key::{delete::DeleteKey, sample_key},
@@ -46,6 +48,10 @@ mod tests {
         let value = Delete::EnumValue(DeleteEnumValue {
             enum_name: "genre".into(),
             value: "Essai".into(),
+        });
+        let kind = Delete::EnumType(DeleteEnumType {
+            name: "genre".into(),
+            values: vec!["Roman".into()],
         });
         let column = Delete::Column(DeleteColumn {
             table: "books".into(),
@@ -69,6 +75,7 @@ mod tests {
         });
         let placed = DeleteFound(vec![
             value.clone(),
+            kind.clone(),
             column.clone(),
             table.clone(),
             key.clone(),
@@ -77,6 +84,7 @@ mod tests {
         .treat();
         let expected = [
             (Order::DeleteEnumValues, value),
+            (Order::DeleteEnumTypes, kind),
             (Order::DeleteColumns, column),
             (Order::DeleteTable, table),
             (Order::DeleteKeys, key),

@@ -44,6 +44,7 @@ pub mod error {
     pub const RENAMED_TWICE: &str = "cli.makemigrations.error.renamed_twice";
     pub const SNAPSHOT_MISNAMED: &str = "cli.makemigrations.error.snapshot_misnamed";
     pub const SNAPSHOT_UNREADABLE: &str = "cli.makemigrations.error.snapshot_unreadable";
+    pub const TABLES_DIFFER_BY_CASE: &str = "cli.makemigrations.error.tables_differ_by_case";
     pub const TYPE_CHANGE_NOT_MIGRATED: &str = "cli.makemigrations.error.type_change_not_migrated";
     pub const TYPE_CHANGE_WRITE_BY_HAND: &str =
         "cli.makemigrations.error.type_change_write_by_hand";

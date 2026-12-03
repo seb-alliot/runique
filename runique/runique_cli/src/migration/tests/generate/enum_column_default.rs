@@ -63,13 +63,23 @@ fn extend_enum_column_default_is_emitted_on_add_all_engines() {
     // The production scenario: ADD COLUMN <enum> NOT NULL on an existing, populated
     // table must carry a DEFAULT so Postgres can backfill instead of erroring.
     let schema = &parse_extend_blocks_from_source(EXTEND_ENUM_DEFAULT_SRC).unwrap()[0];
-    let change = Changes {
-        table_name: schema.table_name.clone(),
-        added_columns: schema.columns.clone(),
-        ..Default::default()
+    let diff = Diff {
+        create: created_of(
+            schema
+                .columns
+                .iter()
+                .map(|column| {
+                    Create::Column(CreateColumn {
+                        table: schema.table_name.clone(),
+                        column: column.clone(),
+                    })
+                })
+                .collect(),
+        ),
+        ..Diff::default()
     };
     // A single generated file serves all engines.
-    let sql = generate_alter_file(&change);
+    let sql = alter_file(&schema.table_name, &diff);
     assert!(
         sql.contains(r#".not_null().default("Draft")"#),
         "extend enum default missing on ADD COLUMN:\n{sql}"

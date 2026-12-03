@@ -1,12 +1,13 @@
 use crate::migration::{builder_data::read::treat::ModelChecks, types::ParsedSchema};
 use anyhow::Result;
 use runique_i18n::tf;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 /// Refuses the models that can't stand together, in this order: an enum
 /// declared twice, a `belongs_to` whose target is no model, two models of
-/// one table. `schemas` and `paused` are the tables once put together,
-/// `checks` what the treatment found for the first two.
+/// one table, two tables whose names only differ by upper and lower case.
+/// `schemas` and `paused` are the tables once put together, `checks` what
+/// the treatment found for the first two.
 pub(crate) fn validate_models(
     schemas: &[ParsedSchema],
     paused: &[String],
@@ -53,6 +54,10 @@ pub(crate) fn validate_models(
     }
 
     let mut seen = HashSet::new();
+    // Windows and macOS keep one file for two names that only differ by
+    // case: the migrations and the snapshots of the two tables would be the
+    // same files.
+    let mut spelled: HashMap<String, &str> = HashMap::new();
     for table in schemas.iter().map(|s| &s.table_name).chain(paused) {
         if !seen.insert(table.as_str()) {
             anyhow::bail!(
@@ -60,6 +65,15 @@ pub(crate) fn validate_models(
                 tf(
                     runique_i18n::keys::cli::makemigrations::error::DUPLICATE_TABLE,
                     &[table]
+                )
+            );
+        }
+        if let Some(other) = spelled.insert(table.to_lowercase(), table.as_str()) {
+            anyhow::bail!(
+                "{}",
+                tf(
+                    runique_i18n::keys::cli::makemigrations::error::TABLES_DIFFER_BY_CASE,
+                    &[other, table.as_str()]
                 )
             );
         }
@@ -152,6 +166,34 @@ mod tests {
         ] {
             let error = validate_models(&schemas, &paused, &checks, "src/entities").unwrap_err();
             assert_eq!(error.to_string(), tf(key::DUPLICATE_TABLE, &["books"]));
+        }
+    }
+
+    // `Post` and `post` are two names for the code and one file under Windows
+    // and macOS: refused, whichever comes first, a paused table included.
+    #[test]
+    fn two_tables_that_only_differ_by_case_are_refused() {
+        let checks = ModelChecks::default();
+        for (schemas, paused, named) in [
+            (vec![table("Post"), table("post")], vec![], ["Post", "post"]),
+            (vec![table("post"), table("POST")], vec![], ["post", "POST"]),
+            (
+                vec![table("post")],
+                vec!["Post".to_string()],
+                ["post", "Post"],
+            ),
+        ] {
+            let error = validate_models(&schemas, &paused, &checks, "src/entities").unwrap_err();
+            assert_eq!(error.to_string(), tf(key::TABLES_DIFFER_BY_CASE, &named));
+        }
+        // An upper case alone is no refusal, and neither are two names that
+        // differ by more than their case.
+        for schemas in [
+            vec![table("Post")],
+            vec![table("Post"), table("Posts")],
+            vec![table("post_tag"), table("post_table")],
+        ] {
+            assert!(validate_models(&schemas, &[], &checks, "src/entities").is_ok());
         }
     }
 

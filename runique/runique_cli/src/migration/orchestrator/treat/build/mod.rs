@@ -32,6 +32,7 @@ mod seaorm_enum_file_path;
 mod seaorm_enum_rename_module_name;
 mod seaorm_extend_file_path;
 mod seaorm_extend_module_name;
+mod timestamp;
 mod wrap_in_file;
 
 use crate::migration::data::key::key_changes_guard;
@@ -49,6 +50,7 @@ pub use generate_enum_create_file::generate_enum_create_file;
 pub use generate_enum_rename_file::generate_enum_rename_file;
 use instruction::File;
 pub(crate) use migration_file::migration_file;
+use timestamp::timestamp;
 use wrap_in_file::wrap_in_file;
 
 pub(in crate::migration::orchestrator) use build_drop_plan::build_drop_plan;
@@ -61,11 +63,11 @@ impl BuilderOrchestrator<'_> {
     /// written yet, and no file knows yet which migration it starts from:
     /// `build` says it, once the stages are in order.
     pub(in crate::migration::orchestrator) fn create_files(mut self) -> Self {
-        let (migrations_path, timestamp, storage) = (
-            self.migrations_path,
-            self.timestamp.as_str(),
-            self.enum_storage,
-        );
+        // What the files of the run are named with: never the second of a
+        // migration that was applied, whose file would be written again.
+        let timestamp = timestamp(Utc::now(), &self.starting_points);
+        let (migrations_path, timestamp, storage) =
+            (self.migrations_path, timestamp.as_str(), self.enum_storage);
         let stages = &mut self.stages;
         let (renamed, created, deleted) = (&self.diff.rename, &self.diff.create, &self.diff.delete);
 
@@ -113,15 +115,24 @@ impl BuilderOrchestrator<'_> {
         let tables = stages.files_of(Stage::Tables);
         build_main_plan(
             tables,
-            &self.main_changes,
-            &self.state.models,
+            &self.renamed,
+            &self.created,
+            &self.existing,
+            &self.diff,
             migrations_path,
             timestamp,
         );
-        build_extend_plan(tables, &self.extend_planned, migrations_path, timestamp);
+        build_extend_plan(
+            tables,
+            &self.extended,
+            &self.diff,
+            migrations_path,
+            timestamp,
+        );
         build_drop_plan(
             stages.files_of(Stage::DropTables),
             &self.dropped,
+            &deleted.enum_types(),
             migrations_path,
             timestamp,
         );

@@ -4,5 +4,7 @@ use super::*;
 mod from_point;
 mod order;
 
+#[cfg(test)]
+pub(crate) use order::creation_order;
+pub use order::drop_order;
 pub(in crate::migration::orchestrator) use order::{Stage, Stages};
-pub use order::{drop_order, topological_sort_changes};

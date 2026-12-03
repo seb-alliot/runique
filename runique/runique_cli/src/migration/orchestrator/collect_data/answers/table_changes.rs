@@ -3,7 +3,7 @@ use crate::migration::types::{Changes, TableChange, TableRenames};
 
 /// What the variants answered for the table `table`, as the `Changes` its
 /// file is still written from.
-pub(super) fn table_changes(table: &str, diff: &Diff) -> Changes {
+pub(crate) fn table_changes(table: &str, diff: &Diff) -> Changes {
     Changes {
         table_name: table.to_string(),
         added_columns: diff

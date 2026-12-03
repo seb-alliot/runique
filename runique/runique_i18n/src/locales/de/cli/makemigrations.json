@@ -11,6 +11,7 @@
     "snapshot_misnamed": "Der Snapshot {} beschreibt die Tabelle `{}`: Sein Dateiname muss dem der Tabelle entsprechen. Es wurde nichts geschrieben.",
     "enum_snapshot_misnamed": "Der Snapshot {} beschreibt das Enum `{}`: Sein Dateiname muss dem des Enums entsprechen. Es wurde nichts geschrieben.",
     "duplicate_table": "Zwei Tabellen heißen `{}`. Die Tabelle eines Listenfelds heißt `<Tabelle des Modells>_<Feld>`: Benennen Sie das Feld oder die andere Tabelle um.",
+    "tables_differ_by_case": "Die Tabellen `{}` und `{}` unterscheiden sich nur durch Groß- und Kleinschreibung: Unter Windows und macOS wären ihre Dateien ein und dieselbe. Benennen Sie eine der beiden um.",
     "parallel_changes": "Zwei Migrationen gehen für dieselbe Tabelle vom selben Punkt aus:\n  {}\nSie wurden parallel geschrieben: Runique kann nicht wissen, welcher die Tabelle folgen soll. Es wurde nichts geschrieben.",
     "rename_with_new_key": "Die Tabelle `{}` wird in diesem Lauf umbenannt und erhält gleichzeitig einen neuen Schlüssel auf `{}`, die im selben Lauf erstellt oder umbenannt wird. Gehen Sie in zwei Schritten vor: zuerst die Umbenennung, `runique migration up`, dann der Schlüssel.",
     "renamed_twice": "Zwei Tabellen geben an, aus `{}` umbenannt worden zu sein: `{}` und `{}`. Aus einer Tabelle kann nur eine werden: Entfernen Sie eines der beiden `renamed_from`.",

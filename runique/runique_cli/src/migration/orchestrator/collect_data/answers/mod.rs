@@ -5,9 +5,11 @@ mod extend_changes;
 mod main_changes;
 mod table_changes;
 
-pub(crate) use diff::Diff;
+pub use diff::Diff;
 use extend_changes::extend_changes;
 use main_changes::main_changes;
+#[cfg(test)]
+pub(crate) use table_changes::table_changes;
 
 use crate::migration::{
     builder_data::read::apply::compared::{compared_enums, compared_tables},
@@ -51,15 +53,6 @@ impl BuilderOrchestrator<'_> {
         // answers, put by table.
         self.main_changes = main_changes(&self.state, &self.diff);
         self.extend_planned = extend_changes(&self.state, &self.diff);
-        // A table Runique migrated that no model produces any more.
-        self.dropped = self
-            .diff
-            .delete
-            .tables()
-            .into_iter()
-            .map(|deleted| deleted.table)
-            .collect();
-
         let (enums_before, enums_declared) = compared_enums(&self.state);
         self.enums_declared = enums_declared
             .into_iter()

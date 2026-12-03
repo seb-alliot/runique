@@ -19,22 +19,22 @@ fn snapshot_round_trips_the_decimal_precision() {
     let schema = priced(10, 2);
     let reparsed = parse_seaorm_source(&generate_snapshot_file(&schema)).unwrap();
     assert_eq!(col(&reparsed, "price").decimal_len, Some((10, 2)));
-    assert!(diff_schemas(&reparsed, &schema).is_empty());
+    assert!(compare(&reparsed, &schema).is_empty());
 }
 
 #[test]
 fn a_precision_change_is_an_alter() {
-    let changes = diff_schemas(&priced(10, 2), &priced(12, 2));
-    assert_eq!(changes.modified_columns.len(), 1);
-    let alter = generate_alter_file(&changes);
+    let diff = compare(&priced(10, 2), &priced(12, 2));
+    assert_eq!(diff.update.columns().len(), 1);
+    let alter = alter_file("item", &diff);
     assert!(alter.contains(".decimal_len(12, 2)"), "{alter}");
-    assert!(collect_destructive_messages(&[changes]).is_empty());
+    assert!(collect_destructive_messages(&[table_changes("item", &diff)]).is_empty());
 }
 
 #[test]
 fn a_precision_losing_digits_needs_force() {
-    let changes = diff_schemas(&priced(10, 2), &priced(10, 1));
-    let messages = collect_destructive_messages(&[changes]);
+    let diff = compare(&priced(10, 2), &priced(10, 1));
+    let messages = collect_destructive_messages(&[table_changes("item", &diff)]);
     assert!(
         messages
             .iter()
@@ -47,9 +47,9 @@ fn a_precision_losing_digits_needs_force() {
 fn a_first_precision_on_an_old_decimal_needs_force() {
     let mut old = priced(10, 2);
     old.columns[0].decimal_len = None;
-    let changes = diff_schemas(&old, &priced(10, 2));
-    assert_eq!(changes.modified_columns.len(), 1);
-    let messages = collect_destructive_messages(&[changes]);
+    let diff = compare(&old, &priced(10, 2));
+    assert_eq!(diff.update.columns().len(), 1);
+    let messages = collect_destructive_messages(&[table_changes("item", &diff)]);
     assert!(
         messages
             .iter()
@@ -81,22 +81,22 @@ fn snapshot_round_trips_the_length() {
     let schema = titled(80);
     let reparsed = parse_seaorm_source(&generate_snapshot_file(&schema)).unwrap();
     assert_eq!(col(&reparsed, "title").max_length, Some(80));
-    assert!(diff_schemas(&reparsed, &schema).is_empty());
+    assert!(compare(&reparsed, &schema).is_empty());
 }
 
 #[test]
 fn growing_a_length_is_a_plain_alter() {
-    let changes = diff_schemas(&titled(80), &titled(120));
-    assert_eq!(changes.modified_columns.len(), 1);
-    let alter = generate_alter_file(&changes);
+    let diff = compare(&titled(80), &titled(120));
+    assert_eq!(diff.update.columns().len(), 1);
+    let alter = alter_file("post", &diff);
     assert!(alter.contains(".string_len(120)"), "{alter}");
-    assert!(collect_destructive_messages(&[changes]).is_empty());
+    assert!(collect_destructive_messages(&[table_changes("post", &diff)]).is_empty());
 }
 
 #[test]
 fn shrinking_a_length_needs_force() {
-    let changes = diff_schemas(&titled(120), &titled(80));
-    let messages = collect_destructive_messages(&[changes]);
+    let diff = compare(&titled(120), &titled(80));
+    let messages = collect_destructive_messages(&[table_changes("post", &diff)]);
     assert!(
         messages.iter().any(|m| m.contains("length 120 -> 80")),
         "{messages:?}"
@@ -126,5 +126,5 @@ fn a_snapshot_from_before_lengths_takes_the_model_lengths() {
     let mut previous = read.schema;
     crate::migration::builder_data::read::treat::adopt_lengths(&mut previous, &current);
     std::fs::remove_dir_all(&dir).ok();
-    assert!(diff_schemas(&previous, &current).is_empty());
+    assert!(compare(&previous, &current).is_empty());
 }

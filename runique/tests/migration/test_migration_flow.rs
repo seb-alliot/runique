@@ -1,15 +1,19 @@
 //! Tests — Flux de migration complet (end-to-end)
-//! Couvre : scan_entities → diff_schemas → generate_create_file / generate_alter_file
+//! Couvre : scan_entities → la comparaison par les variantes → generate_create_file / generate_alter_file
 //!          → update_migration_lib → arborescence des fichiers produits
 //!
 //! Ces tests reproduisent manuellement ce que `makemigrations::run()` fait,
 //! en utilisant uniquement des fonctions synchrones et des répertoires temporaires.
 
+use crate::migration::{
+    added_column, alter_file, compare, created_of, deleted_of, dropped_column, updated_column,
+    updated_of,
+};
 use runique_cli::migration::{
-    db_columns, diff_schemas, generate_alter_file, generate_create_file, scan_entities,
-    seaorm_alter_file_path, seaorm_alter_module_name, seaorm_create_file_path,
-    seaorm_create_module_name, snapshot_dir, snapshot_file_path,
-    types::{Changes, ParsedColumn, ParsedFk, ParsedIndex, ParsedSchema},
+    Diff, db_columns, generate_create_file, scan_entities, seaorm_alter_file_path,
+    seaorm_alter_module_name, seaorm_create_file_path, seaorm_create_module_name, snapshot_dir,
+    snapshot_file_path,
+    types::{ParsedColumn, ParsedFk, ParsedIndex, ParsedSchema},
     update_migration_lib,
 };
 use std::{
@@ -366,8 +370,8 @@ fn test_flow_generate_create_colonne_unique() {
 #[test]
 fn test_flow_diff_schema_inchange() {
     let s = schema_users();
-    let changes = diff_schemas(&s, &s);
-    assert!(changes.is_empty(), "schéma identique → aucun changement");
+    let diff = compare(&s, &s);
+    assert!(diff.is_empty(), "schéma identique → aucun changement");
 }
 
 #[test]
@@ -376,9 +380,9 @@ fn test_flow_diff_ajout_colonne() {
     let mut new = schema_users();
     new.columns.push(col("phone", "String"));
 
-    let changes = diff_schemas(&old, &new);
-    assert_eq!(changes.added_columns.len(), 1);
-    assert_eq!(changes.added_columns[0].name, "phone");
+    let diff = compare(&old, &new);
+    assert_eq!(diff.create.columns().len(), 1);
+    assert_eq!(diff.create.columns()[0].column.name, "phone");
 }
 
 #[test]
@@ -388,9 +392,9 @@ fn test_flow_diff_suppression_colonne() {
     // Supprimer bio
     new.columns.retain(|c| c.name != "bio");
 
-    let changes = diff_schemas(&old, &new);
-    assert_eq!(changes.dropped_columns.len(), 1);
-    assert_eq!(changes.dropped_columns[0].name, "bio");
+    let diff = compare(&old, &new);
+    assert_eq!(diff.delete.columns().len(), 1);
+    assert_eq!(diff.delete.columns()[0].column.name, "bio");
 }
 
 #[test]
@@ -401,9 +405,10 @@ fn test_flow_diff_modification_type() {
     if let Some(c) = new.columns.iter_mut().find(|c| c.name == "is_active") {
         c.col_type = runique_cli::migration::ColumnType::String;
     }
-    let changes = diff_schemas(&old, &new);
-    assert_eq!(changes.modified_columns.len(), 1);
-    let (old_col, new_col) = &changes.modified_columns[0];
+    let diff = compare(&old, &new);
+    assert_eq!(diff.update.0.len(), 1);
+    let updated = diff.update.columns().remove(0);
+    let (old_col, new_col) = (&updated.from, &updated.to);
     assert_eq!(old_col.col_type, "Boolean");
     assert_eq!(new_col.col_type, "String");
 }
@@ -419,9 +424,9 @@ fn test_flow_diff_ajout_fk() {
         on_delete: runique_cli::migration::FkAction::SetNull,
         on_update: runique_cli::migration::FkAction::NoAction,
     });
-    let changes = diff_schemas(&old, &new);
-    assert_eq!(changes.added_fks.len(), 1);
-    assert_eq!(changes.added_fks[0].from_column, "manager_id");
+    let diff = compare(&old, &new);
+    assert_eq!(diff.create.keys().len(), 1);
+    assert_eq!(diff.create.keys()[0].key.from_column, "manager_id");
 }
 
 #[test]
@@ -430,9 +435,9 @@ fn test_flow_diff_suppression_fk() {
     let mut new = schema_posts();
     new.foreign_keys.clear();
 
-    let changes = diff_schemas(&old, &new);
-    assert_eq!(changes.dropped_fks.len(), 1);
-    assert_eq!(changes.dropped_fks[0].from_column, "user_id");
+    let diff = compare(&old, &new);
+    assert_eq!(diff.delete.keys().len(), 1);
+    assert_eq!(diff.delete.keys()[0].key.from_column, "user_id");
 }
 
 #[test]
@@ -444,9 +449,9 @@ fn test_flow_diff_ajout_index() {
         columns: vec!["email".to_string()],
         unique: true,
     });
-    let changes = diff_schemas(&old, &new);
-    assert_eq!(changes.added_indexes.len(), 1);
-    assert_eq!(changes.added_indexes[0].name, "idx_users_email");
+    let diff = compare(&old, &new);
+    assert_eq!(diff.create.indexes().len(), 1);
+    assert_eq!(diff.create.indexes()[0].index.name, "idx_users_email");
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -455,20 +460,11 @@ fn test_flow_diff_ajout_index() {
 
 #[test]
 fn test_flow_generate_alter_ajout_colonne() {
-    let changes = Changes {
-        table_name: "users".to_string(),
-        added_columns: vec![col("phone", "String")],
-        dropped_columns: vec![],
-        modified_columns: vec![],
-        added_fks: vec![],
-        dropped_fks: vec![],
-        added_indexes: vec![],
-        dropped_indexes: vec![],
-        table: runique_cli::migration::TableChange::Altered,
-        renames: Default::default(),
-        renamed_columns: vec![],
+    let diff = Diff {
+        create: created_of(vec![added_column("users", col("phone", "String"))]),
+        ..Diff::default()
     };
-    let content = generate_alter_file(&changes);
+    let content = alter_file("users", &diff);
 
     assert!(content.contains("pub struct Migration"));
     assert!(content.contains("phone"), "nouvelle colonne dans ALTER");
@@ -478,20 +474,11 @@ fn test_flow_generate_alter_ajout_colonne() {
 #[test]
 fn test_flow_generate_alter_suppression_colonne() {
     let old_bio = col_opt("bio", "String", true, false, false);
-    let changes = Changes {
-        table_name: "users".to_string(),
-        added_columns: vec![],
-        dropped_columns: vec![old_bio],
-        modified_columns: vec![],
-        added_fks: vec![],
-        dropped_fks: vec![],
-        added_indexes: vec![],
-        dropped_indexes: vec![],
-        table: runique_cli::migration::TableChange::Altered,
-        renames: Default::default(),
-        renamed_columns: vec![],
+    let diff = Diff {
+        delete: deleted_of(vec![dropped_column("users", old_bio)]),
+        ..Diff::default()
     };
-    let content = generate_alter_file(&changes);
+    let content = alter_file("users", &diff);
 
     assert!(content.contains("bio"), "colonne supprimée dans ALTER");
     assert!(content.contains("drop_column") || content.contains("alter_table"));
@@ -502,20 +489,12 @@ fn test_flow_generate_alter_up_et_down_sont_inverses() {
     let added = col("phone", "String");
     let dropped = col_opt("old_field", "String", true, false, false);
 
-    let changes = Changes {
-        table_name: "users".to_string(),
-        added_columns: vec![added.clone()],
-        dropped_columns: vec![dropped.clone()],
-        modified_columns: vec![],
-        added_fks: vec![],
-        dropped_fks: vec![],
-        added_indexes: vec![],
-        dropped_indexes: vec![],
-        table: runique_cli::migration::TableChange::Altered,
-        renames: Default::default(),
-        renamed_columns: vec![],
+    let diff = Diff {
+        create: created_of(vec![added_column("users", added.clone())]),
+        delete: deleted_of(vec![dropped_column("users", dropped.clone())]),
+        ..Diff::default()
     };
-    let content = generate_alter_file(&changes);
+    let content = alter_file("users", &diff);
 
     // Les deux colonnes doivent apparaître dans la migration
     assert!(content.contains("phone"));
@@ -531,20 +510,11 @@ fn test_flow_generate_alter_type_change_commente() {
     let old = col("count", "Integer");
     let new_col = col("count", "BigInteger");
 
-    let changes = Changes {
-        table_name: "stats".to_string(),
-        added_columns: vec![],
-        dropped_columns: vec![],
-        modified_columns: vec![(old, new_col)],
-        added_fks: vec![],
-        dropped_fks: vec![],
-        added_indexes: vec![],
-        dropped_indexes: vec![],
-        table: runique_cli::migration::TableChange::Altered,
-        renames: Default::default(),
-        renamed_columns: vec![],
+    let diff = Diff {
+        update: updated_of(vec![updated_column("stats", old, new_col)]),
+        ..Diff::default()
     };
-    let content = generate_alter_file(&changes);
+    let content = alter_file("stats", &diff);
 
     assert!(
         content.contains("WARNING") || content.contains("Manual migration required"),
@@ -711,14 +681,14 @@ fn test_flow_complet_migration_alter() {
     };
 
     let ts = "20260301_130000";
-    let changes = diff_schemas(&old_schema, &new_schema);
+    let diff = compare(&old_schema, &new_schema);
 
-    assert!(!changes.is_empty(), "des changements doivent être détectés");
-    assert_eq!(changes.added_columns.len(), 2, "phone et is_active ajoutés");
-    assert_eq!(changes.dropped_columns.len(), 1, "email supprimé");
+    assert!(!diff.is_empty(), "des changements doivent être détectés");
+    assert_eq!(diff.create.columns().len(), 2, "phone et is_active ajoutés");
+    assert_eq!(diff.delete.columns().len(), 1, "email supprimé");
 
     // Génère le fichier ALTER
-    let alter_content = generate_alter_file(&changes);
+    let alter_content = alter_file("users", &diff);
     let module = seaorm_alter_module_name(ts, "users");
     let alter_path = seaorm_alter_file_path(mig.to_str().unwrap(), ts, "users");
 

@@ -20,9 +20,9 @@ fn snapshot_round_trip_is_stable() {
     let schema = parse_model(BLOG_SRC);
     let snapshot = generate_snapshot_file(&schema);
     let reparsed = parse_seaorm_source(&snapshot).expect("snapshot should reparse");
-    let changes = diff_schemas(&reparsed, &schema);
+    let diff = compare(&reparsed, &schema);
     assert!(
-        changes.is_empty(),
-        "round-trip not stable, spurious changes: {changes:?}"
+        diff.is_empty(),
+        "round-trip not stable, spurious changes: {diff:?}"
     );
 }

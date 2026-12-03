@@ -27,10 +27,10 @@ fn fk_round_trip_is_stable() {
     };
     let snapshot = generate_snapshot_file(&schema);
     let reparsed = parse_seaorm_source(&snapshot).expect("snapshot should reparse");
-    let changes = diff_schemas(&reparsed, &schema);
+    let diff = compare(&reparsed, &schema);
     assert!(
-        changes.added_fks.is_empty() && changes.dropped_fks.is_empty(),
-        "FK round-trip not stable: {changes:?}"
+        diff.create.keys().is_empty() && diff.delete.keys().is_empty(),
+        "FK round-trip not stable: {diff:?}"
     );
 }
 

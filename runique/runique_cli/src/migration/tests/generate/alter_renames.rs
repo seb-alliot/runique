@@ -4,15 +4,14 @@ use crate::migration::tests::*;
 
 #[test]
 fn multiple_column_renames_all_emitted() {
-    let changes = Changes {
-        renames: Default::default(),
-        renamed_columns: vec![
-            ("first".into(), "given_name".into()),
-            ("last".into(), "family_name".into()),
-        ],
-        ..empty_changes()
+    let diff = Diff {
+        rename: renamed_of(vec![
+            renamed_column("first", "given_name"),
+            renamed_column("last", "family_name"),
+        ]),
+        ..Diff::default()
     };
-    let sql = generate_alter_file(&changes);
+    let sql = alter_file("t", &diff);
     assert!(
         sql.contains(r#".rename_column(Alias::new("first"), Alias::new("given_name"))"#),
         "{sql}"

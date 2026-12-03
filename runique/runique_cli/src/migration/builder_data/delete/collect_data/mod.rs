@@ -10,7 +10,7 @@ use crate::migration::{
     },
     data::{
         column::{self, delete::DeleteColumn},
-        enum_type::rename::RenameEnumType,
+        enum_type::{self, delete::DeleteEnumType, rename::RenameEnumType},
         enum_value::{self, delete::DeleteEnumValue},
         index::{self, delete::DeleteIndex},
         key::{self, delete::DeleteKey},
@@ -26,7 +26,8 @@ pub struct DeleteFound(pub Vec<Delete>);
 
 impl DeleteFound {
     /// Everything deleted in the run, from what the read handed over: the
-    /// tables no model produces any more, then in each table that has a
+    /// tables no model produces any more and the enum types that go with
+    /// them, then in each table that has a
     /// snapshot its columns, its keys and its indexes; the columns of the
     /// extended framework tables; the values of the enums. `renamed` is
     /// what the variant `rename` found: what it names is not deleted.
@@ -96,6 +97,7 @@ impl DeleteFound {
     /// snapshots of `snapshots/` itself) that no model produces any more
     /// (`schemas`), by name. A table of `paused` stays, and so does the
     /// former name of a table `renamed`, what the variant `rename` found.
+    /// Each table brings the types of its enum columns, after the tables.
     pub fn collect_tables(
         snapshots: Vec<ParsedSchema>,
         schemas: &[ParsedSchema],
@@ -107,17 +109,23 @@ impl DeleteFound {
             .cloned()
             .chain(renamed.tables().into_iter().map(|rename| rename.from))
             .collect();
-        Self(
-            table::delete::find(snapshots, schemas, &kept)
-                .into_iter()
-                .map(Delete::Table)
-                .collect(),
-        )
+        let tables = table::delete::find(snapshots, schemas, &kept);
+        let types: Vec<Delete> = tables
+            .iter()
+            .flat_map(|deleted| enum_type::delete::find(&deleted.table))
+            .map(Delete::EnumType)
+            .collect();
+        Self(tables.into_iter().map(Delete::Table).chain(types).collect())
     }
 
     /// The tables dropped.
     pub fn tables(&self) -> Vec<DeleteTable> {
         super::tables(self.0.iter())
+    }
+
+    /// The enum types that go with the tables dropped.
+    pub fn enum_types(&self) -> Vec<DeleteEnumType> {
+        super::enum_types(self.0.iter())
     }
 
     /// What is deleted in the columns of a table, `previous` being its
@@ -198,5 +206,52 @@ impl DeleteFound {
     /// The values removed from the enum `enum_name`.
     pub fn enum_values(&self, enum_name: &str) -> Vec<DeleteEnumValue> {
         super::enum_values(self.0.iter(), enum_name)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::migration::types::ParsedColumn;
+
+    fn table(name: &str, enum_name: Option<&str>) -> ParsedSchema {
+        ParsedSchema {
+            table_name: name.into(),
+            columns: enum_name
+                .map(|enum_name| ParsedColumn {
+                    name: "kind".into(),
+                    enum_name: Some(enum_name.into()),
+                    enum_string_values: vec!["Big".into(), "Small".into()],
+                    ..ParsedColumn::default()
+                })
+                .into_iter()
+                .collect(),
+            ..ParsedSchema::default()
+        }
+    }
+
+    #[test]
+    fn a_dropped_table_brings_the_types_of_its_enum_columns_after_the_tables() {
+        let (plats, menus) = (table("plats", Some("Size")), table("menus", None));
+        let found = DeleteFound::collect_tables(
+            vec![plats.clone(), menus.clone(), table("kept", Some("Mood"))],
+            &[table("kept", None)],
+            &[],
+            &RenameFound::default(),
+        );
+        let size = DeleteEnumType {
+            name: "size".into(),
+            values: vec!["Big".into(), "Small".into()],
+        };
+        assert_eq!(
+            found.0,
+            [
+                Delete::Table(DeleteTable { table: menus }),
+                Delete::Table(DeleteTable { table: plats }),
+                Delete::EnumType(size.clone()),
+            ]
+        );
+        assert_eq!(found.enum_types(), [size]);
+        assert_eq!(found.tables().len(), 2);
     }
 }

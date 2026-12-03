@@ -4,15 +4,15 @@ use crate::migration::tests::*;
 
 #[test]
 fn alter_add_unique_index_up_creates_down_drops() {
-    let changes = Changes {
-        added_indexes: vec![ParsedIndex {
+    let diff = Diff {
+        create: created_of(vec![added_index(ParsedIndex {
             name: "idx_t_email".into(),
             columns: vec!["email".into()],
             unique: true,
-        }],
-        ..empty_changes()
+        })]),
+        ..Diff::default()
     };
-    let sql = generate_alter_file(&changes);
+    let sql = alter_file("t", &diff);
     let (up, down) = up_down(&sql);
     assert!(up.contains(".create_index("), "up:\n{up}");
     assert!(up.contains(r#".name("idx_t_email")"#), "up:\n{up}");
@@ -25,15 +25,15 @@ fn alter_add_unique_index_up_creates_down_drops() {
 
 #[test]
 fn alter_drop_index_up_drops_down_recreates() {
-    let changes = Changes {
-        dropped_indexes: vec![ParsedIndex {
+    let diff = Diff {
+        delete: deleted_of(vec![dropped_index(ParsedIndex {
             name: "idx_t_slug".into(),
             columns: vec!["slug".into()],
             unique: false,
-        }],
-        ..empty_changes()
+        })]),
+        ..Diff::default()
     };
-    let sql = generate_alter_file(&changes);
+    let sql = alter_file("t", &diff);
     let (up, down) = up_down(&sql);
     assert!(
         up.contains(r#".drop_index(Index::drop().name("idx_t_slug")"#),

@@ -1,8 +1,9 @@
 //! Delete 4: the answer, handed to the orchestrator.
 use super::{Delete, validate::DeleteChecked};
 use crate::migration::data::{
-    Order, column::delete::DeleteColumn, enum_value::delete::DeleteEnumValue,
-    index::delete::DeleteIndex, key::delete::DeleteKey, table::delete::DeleteTable,
+    Order, column::delete::DeleteColumn, enum_type::delete::DeleteEnumType,
+    enum_value::delete::DeleteEnumValue, index::delete::DeleteIndex, key::delete::DeleteKey,
+    table::delete::DeleteTable,
 };
 
 /// Each couple with its place: what the orchestrator writes its files from.
@@ -40,6 +41,11 @@ impl DeleteAnswer {
     /// The indexes deleted.
     pub fn indexes(&self) -> Vec<DeleteIndex> {
         super::indexes(self.couples())
+    }
+
+    /// The enum types that go with the tables deleted.
+    pub fn enum_types(&self) -> Vec<DeleteEnumType> {
+        super::enum_types(self.couples())
     }
 
     /// The values removed from the enum `enum_name`.

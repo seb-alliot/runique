@@ -6,6 +6,7 @@
 //! migration crate, what a snapshot holds once the renames of a run are
 //! followed, and the snapshot of a thing under its name or its former one.
 mod brought_in_line;
+mod cycle_keys;
 mod enum_name_of;
 mod error_file;
 mod journal;
@@ -22,6 +23,7 @@ pub(crate) mod treat;
 mod write_files;
 
 pub(crate) use brought_in_line::brought_in_line;
+pub(crate) use cycle_keys::cycle_keys;
 pub(crate) use enum_name_of::enum_name_of;
 pub(crate) use journal::journal;
 pub(crate) use launch::launch_crate;

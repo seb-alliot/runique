@@ -1,25 +1,21 @@
 use super::*;
 
 /// The two bodies around a table: what creates it, and what takes it away.
-/// `drop_if_exists`: the file is the one that drops the table.
+/// `drop_if_exists`: the file is the one that drops the table, and `enums`
+/// are the enum types that go with it.
 pub(super) fn create_bodies(
     schema: &ParsedSchema,
     keys: &CycleKeys<'_>,
+    enums: &[DeleteEnumType],
     drop_if_exists: bool,
 ) -> (String, String) {
     let table = schema.table_name.as_str();
     // A table that is created finds its enums there: each has its own
     // migration, earlier in the run. A table that is dropped takes with it
     // the enums nothing uses any more, and its way back brings them again.
-    let enums = if drop_if_exists {
-        enum_types(&schema.columns)
-    } else {
-        Vec::new()
-    };
-
     let mut creating = BuilderPlan::for_every_engine();
-    for (name, values) in &enums {
-        creating.create_enum_type(name, values);
+    for deleted in enums {
+        creating.create_enum_type(&deleted.name, &deleted.values);
     }
     creating.create_table(schema, &keys.forward, File::Migration);
     for index in &schema.indexes {
@@ -38,8 +34,8 @@ pub(super) fn create_bodies(
         dropping.delete_cycle_keys(&keys.closing);
     }
     dropping.delete_table(table, drop_if_exists);
-    for (name, values) in &enums {
-        dropping.delete_enum_type(name, values);
+    for deleted in enums {
+        dropping.delete_enum_type(&deleted.name, &deleted.values);
     }
 
     (

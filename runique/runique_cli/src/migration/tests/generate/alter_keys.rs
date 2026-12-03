@@ -4,11 +4,11 @@ use crate::migration::tests::*;
 
 #[test]
 fn alter_add_fk_up_creates_down_drops() {
-    let changes = Changes {
-        added_fks: vec![fk("post_id", "post")],
-        ..empty_changes()
+    let diff = Diff {
+        create: created_of(vec![added_key(fk("post_id", "post"))]),
+        ..Diff::default()
     };
-    let sql = generate_alter_file(&changes);
+    let sql = alter_file("t", &diff);
     let (up, down) = up_down(&sql);
     assert!(up.contains("runtime::add_foreign_key("), "up:\n{up}");
     assert!(up.contains(r#".name("t_post_id_post_fkey")"#), "up:\n{up}");
@@ -39,26 +39,26 @@ fn key_guard_comes_first(up: &str, down: &str) {
 // SQLite as before.
 #[test]
 fn an_alter_without_a_key_change_has_no_key_guard() {
-    let changes = Changes {
-        added_columns: vec![ParsedColumn {
+    let diff = Diff {
+        create: created_of(vec![added_column(ParsedColumn {
             name: "bio".into(),
             col_type: crate::migration::ColumnType::String,
             nullable: true,
             ..ParsedColumn::default()
-        }],
-        ..empty_changes()
+        })]),
+        ..Diff::default()
     };
-    let sql = generate_alter_file(&changes);
+    let sql = alter_file("t", &diff);
     assert!(!sql.contains("key_changes_supported"), "{sql}");
 }
 
 #[test]
 fn alter_drop_fk_up_drops_down_creates() {
-    let changes = Changes {
-        dropped_fks: vec![fk("post_id", "post")],
-        ..empty_changes()
+    let diff = Diff {
+        delete: deleted_of(vec![dropped_key(fk("post_id", "post"))]),
+        ..Diff::default()
     };
-    let sql = generate_alter_file(&changes);
+    let sql = alter_file("t", &diff);
     let (up, down) = up_down(&sql);
     assert!(
         up.contains(r#"runtime::drop_foreign_key(manager, "t", "t_post_id_post_fkey")"#),

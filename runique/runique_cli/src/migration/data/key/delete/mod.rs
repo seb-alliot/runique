@@ -3,6 +3,7 @@ mod cycle_keys;
 mod delete_key;
 mod execute;
 mod find;
+pub(crate) mod place;
 mod snapshot_key;
 mod write;
 

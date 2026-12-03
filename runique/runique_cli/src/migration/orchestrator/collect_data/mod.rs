@@ -4,7 +4,9 @@ use super::*;
 
 mod answers;
 
-pub(crate) use answers::Diff;
+pub use answers::Diff;
+#[cfg(test)]
+pub(crate) use answers::table_changes;
 
 mod from_master;
 mod recover;

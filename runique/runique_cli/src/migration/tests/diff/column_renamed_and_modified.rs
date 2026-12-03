@@ -8,18 +8,22 @@ const JOB_TITLE: &str = "job_title: text [nullable]";
 // what it was under its former name, and enters the list under its new one.
 #[test]
 fn a_renamed_column_that_also_changed_is_modified_under_its_new_name() {
-    let changes = diff_schemas(
+    let diff = compare(
         &person(JOB_TITLE),
         &person(r#"title: text [required, renamed_from: "job_title"]"#),
     );
 
     assert_eq!(
-        changes.renamed_columns,
-        [("job_title".to_string(), "title".to_string())]
+        diff.rename.columns(),
+        [RenameColumn {
+            table: "person".into(),
+            from: "job_title".into(),
+            to: "title".into(),
+        }]
     );
-    assert!(changes.added_columns.is_empty() && changes.dropped_columns.is_empty());
-    assert_eq!(changes.modified_columns.len(), 1);
-    let (was, now) = &changes.modified_columns[0];
+    assert!(diff.create.columns().is_empty() && diff.delete.columns().is_empty());
+    assert_eq!(diff.update.columns().len(), 1);
+    let (was, now) = (&diff.update.columns()[0].from, &diff.update.columns()[0].to);
     assert_eq!((was.name.as_str(), was.nullable), ("title", true));
     assert_eq!((now.name.as_str(), now.nullable), ("title", false));
 }
@@ -45,35 +49,31 @@ fn every_kind_of_change_is_seen_on_a_renamed_column() {
             "type",
         ),
     ] {
-        let changes = diff_schemas(&person(JOB_TITLE), &person(field));
-        assert_eq!(changes.renamed_columns.len(), 1, "{what}");
-        assert_eq!(changes.modified_columns.len(), 1, "{what}");
-        assert_eq!(changes.modified_columns[0].1.name, "title", "{what}");
+        let diff = compare(&person(JOB_TITLE), &person(field));
+        assert_eq!(diff.rename.columns().len(), 1, "{what}");
+        assert_eq!(diff.update.columns().len(), 1, "{what}");
+        assert_eq!(diff.update.columns()[0].to.name, "title", "{what}");
     }
 }
 
 // The other side: renamed and nothing else, no modification.
 #[test]
 fn a_column_only_renamed_is_not_modified() {
-    let changes = diff_schemas(
+    let diff = compare(
         &person(JOB_TITLE),
         &person(r#"title: text [nullable, renamed_from: "job_title"]"#),
     );
-    assert_eq!(changes.renamed_columns.len(), 1);
-    assert!(
-        changes.modified_columns.is_empty(),
-        "{:?}",
-        changes.modified_columns
-    );
+    assert_eq!(diff.rename.columns().len(), 1);
+    assert!(diff.update.0.is_empty(), "{:?}", diff.update);
 }
 
 // A column modified without being renamed is still seen, under its own name.
 #[test]
 fn a_column_only_modified_is_still_modified() {
-    let changes = diff_schemas(&person(JOB_TITLE), &person("job_title: text [required]"));
-    assert!(changes.renamed_columns.is_empty());
-    assert_eq!(changes.modified_columns.len(), 1);
-    let (was, now) = &changes.modified_columns[0];
+    let diff = compare(&person(JOB_TITLE), &person("job_title: text [required]"));
+    assert!(diff.rename.columns().is_empty());
+    assert_eq!(diff.update.columns().len(), 1);
+    let (was, now) = (&diff.update.columns()[0].from, &diff.update.columns()[0].to);
     assert_eq!(
         (was.name.as_str(), now.name.as_str()),
         ("job_title", "job_title")
@@ -84,17 +84,18 @@ fn a_column_only_modified_is_still_modified() {
 // is not compared to another one.
 #[test]
 fn an_outdated_rename_compares_nothing() {
-    let changes = diff_schemas(
+    let diff = compare(
         &person(JOB_TITLE),
         &person(r#"title: text [required, renamed_from: "never_there"]"#),
     );
-    assert!(changes.renamed_columns.is_empty());
+    assert!(diff.rename.columns().is_empty());
+    assert!(diff.update.0.is_empty(), "{:?}", diff.update);
     assert!(
-        changes.modified_columns.is_empty(),
-        "{:?}",
-        changes.modified_columns
+        diff.create
+            .columns()
+            .iter()
+            .any(|c| c.column.name == "title")
     );
-    assert!(changes.added_columns.iter().any(|c| c.name == "title"));
 }
 
 // Two columns renamed, one of them modified: only that one is.
@@ -108,11 +109,11 @@ fn only_the_renamed_column_that_changed_is_modified() {
             title: text [nullable, renamed_from: "job_title"],
             city: text [required, renamed_from: "town"] } }"#,
     );
-    let changes = diff_schemas(&before, &after);
+    let diff = compare(&before, &after);
 
-    assert_eq!(changes.renamed_columns.len(), 2);
-    assert_eq!(changes.modified_columns.len(), 1);
-    assert_eq!(changes.modified_columns[0].1.name, "city");
+    assert_eq!(diff.rename.columns().len(), 2);
+    assert_eq!(diff.update.columns().len(), 1);
+    assert_eq!(diff.update.columns()[0].to.name, "city");
 }
 
 // The migration renames first, then modifies the column under its new name;
@@ -120,11 +121,11 @@ fn only_the_renamed_column_that_changed_is_modified() {
 // rename.
 #[test]
 fn the_migration_renames_then_modifies_and_goes_back_in_reverse() {
-    let changes = diff_schemas(
+    let diff = compare(
         &person(JOB_TITLE),
         &person(r#"title: text [required, renamed_from: "job_title"]"#),
     );
-    let file = generate_alter_file(&changes);
+    let file = alter_file("person", &diff);
     let (up, down) = file.split_once("async fn down").expect("a down");
 
     let rename = up
@@ -157,11 +158,11 @@ fn the_migration_renames_then_modifies_and_goes_back_in_reverse() {
 // required asks for `--force`, under the name the column has now.
 #[test]
 fn the_modification_of_a_renamed_column_reaches_the_destructive_guard() {
-    let changes = diff_schemas(
+    let diff = compare(
         &person(JOB_TITLE),
         &person(r#"title: text [required, renamed_from: "job_title"]"#),
     );
-    let messages = collect_destructive_messages(std::slice::from_ref(&changes));
+    let messages = collect_destructive_messages(&[table_changes("person", &diff)]);
     assert!(
         messages
             .iter()
@@ -169,9 +170,9 @@ fn the_modification_of_a_renamed_column_reaches_the_destructive_guard() {
         "{messages:?}"
     );
 
-    let renamed_only = diff_schemas(
+    let renamed_only = compare(
         &person(JOB_TITLE),
         &person(r#"title: text [nullable, renamed_from: "job_title"]"#),
     );
-    assert!(collect_destructive_messages(std::slice::from_ref(&renamed_only)).is_empty());
+    assert!(collect_destructive_messages(&[table_changes("person", &renamed_only)]).is_empty());
 }

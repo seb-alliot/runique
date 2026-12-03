@@ -279,6 +279,7 @@ pub const ALL: &[&str] = &[
     self::cli::makemigrations::error::RENAMED_TWICE,
     self::cli::makemigrations::error::SNAPSHOT_MISNAMED,
     self::cli::makemigrations::error::SNAPSHOT_UNREADABLE,
+    self::cli::makemigrations::error::TABLES_DIFFER_BY_CASE,
     self::cli::makemigrations::error::TYPE_CHANGE_NOT_MIGRATED,
     self::cli::makemigrations::error::TYPE_CHANGE_WRITE_BY_HAND,
     self::cli::makemigrations::hint::APPLY,

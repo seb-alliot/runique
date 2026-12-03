@@ -4,24 +4,24 @@ use crate::migration::tests::*;
 
 #[test]
 fn alter_multiple_added_columns_all_present() {
-    let changes = Changes {
-        added_columns: vec![
-            ParsedColumn {
+    let diff = Diff {
+        create: created_of(vec![
+            added_column(ParsedColumn {
                 name: "a".into(),
                 col_type: crate::migration::ColumnType::Integer,
                 nullable: true,
                 ..Default::default()
-            },
-            ParsedColumn {
+            }),
+            added_column(ParsedColumn {
                 name: "b".into(),
                 col_type: crate::migration::ColumnType::String,
                 nullable: true,
                 ..Default::default()
-            },
-        ],
-        ..empty_changes()
+            }),
+        ]),
+        ..Diff::default()
     };
-    let sql = generate_alter_file(&changes);
+    let sql = alter_file("t", &diff);
     assert!(
         sql.contains(r#".add_column(ColumnDef::new(Alias::new("a")).integer().null())"#),
         "{sql}"

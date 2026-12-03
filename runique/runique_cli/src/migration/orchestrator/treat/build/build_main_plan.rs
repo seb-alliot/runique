@@ -1,47 +1,66 @@
 use super::*;
+use crate::migration::data::table::rename::renamed_table_line;
 
-/// Adds the main-model migration files/modules to the plan. No snapshot:
+/// Adds the main-model migration files/modules to the plan, in the order
+/// the sort gave: the tables `renamed`, each with the file that changes it;
+/// the tables `created`, each with the file that creates it; then the
+/// tables that stay and change (`existing`). What changes in a table is
+/// what the variants answered about it (`diff`). No snapshot:
 /// `migration up` writes it once the migration is applied.
 pub(crate) fn build_main_plan(
     plan: &mut Plan,
-    all_changes: &[Changes],
-    schemas: &[ParsedSchema],
+    renamed: &[RenameTable],
+    created: &[CreateTable],
+    existing: &[String],
+    diff: &Diff,
     migrations_path: &str,
     timestamp: &str,
 ) {
-    let cycle_keys = cycle_keys(all_changes, schemas);
-    let no_cycle = CycleKeys::default();
-    for change in all_changes {
-        let schema = schemas
-            .iter()
-            .find(|s| s.table_name == change.table_name)
-            .unwrap();
-
-        if change.table == TableChange::Created {
-            let module_name = seaorm_create_module_name(timestamp, &change.table_name);
-            let seaorm_path =
-                seaorm_create_file_path(migrations_path, timestamp, &change.table_name);
-            let keys = cycle_keys
-                .get(change.table_name.as_str())
-                .unwrap_or(&no_cycle);
-            plan.files
-                .push((seaorm_path, generate_create_file_in_cycle(schema, keys)));
-            plan.lib_modules.push(module_name);
-        } else {
-            let module_name = seaorm_alter_module_name(timestamp, &change.table_name);
-            let seaorm_path =
-                seaorm_alter_file_path(migrations_path, timestamp, &change.table_name);
+    let alter_file = |table: &str| {
+        generate_alter_file(
+            table,
+            &diff.rename,
+            &diff.create,
+            &diff.update,
+            &diff.delete,
+        )
+    };
+    for rename in renamed {
+        plan.files.push((
+            seaorm_alter_file_path(migrations_path, timestamp, &rename.to),
             // What `migration up` reads to take the former snapshot away.
-            let renamed = change
-                .renames
-                .from
-                .as_ref()
-                .map_or_else(String::new, |old| format!("{RENAMED_TABLE}{old}\n"));
-            plan.files.push((
-                seaorm_path,
-                format!("{renamed}{}", generate_alter_file(change)),
-            ));
-            plan.lib_modules.push(module_name);
-        }
+            format!(
+                "{}{}",
+                renamed_table_line(&rename.from),
+                alter_file(&rename.to)
+            ),
+        ));
+        plan.lib_modules
+            .push(seaorm_alter_module_name(timestamp, &rename.to));
+    }
+
+    // The keys of a cycle are worked out on the order the tables are
+    // created in.
+    let schemas: Vec<&ParsedSchema> = created.iter().map(|created| &created.table).collect();
+    let cycle_keys = cycle_keys(&schemas);
+    let no_cycle = CycleKeys::default();
+    for created in created {
+        let table = created.table.table_name.as_str();
+        let keys = cycle_keys.get(table).unwrap_or(&no_cycle);
+        plan.files.push((
+            seaorm_create_file_path(migrations_path, timestamp, table),
+            generate_create_file_in_cycle(created, keys),
+        ));
+        plan.lib_modules
+            .push(seaorm_create_module_name(timestamp, table));
+    }
+
+    for table in existing {
+        plan.files.push((
+            seaorm_alter_file_path(migrations_path, timestamp, table),
+            alter_file(table),
+        ));
+        plan.lib_modules
+            .push(seaorm_alter_module_name(timestamp, table));
     }
 }

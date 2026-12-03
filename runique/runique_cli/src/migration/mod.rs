@@ -70,14 +70,13 @@ pub use data::{
     primary_key::find as primary_key_change,
 };
 pub use orchestrator::{
-    CycleKeys, generate_alter_file, generate_create_file, generate_create_file_in_cycle,
+    CycleKeys, Diff, generate_alter_file, generate_create_file, generate_create_file_in_cycle,
     generate_drop_file, generate_enum_alter_file, generate_enum_create_file,
     generate_enum_rename_file,
 };
 pub use orchestrator::{
     drop_order,
     lib_file::{ensure_admin_migration_positioned, update_migration_lib},
-    topological_sort_changes,
 };
 pub use orchestrator::{
     seaorm_alter_file_path, seaorm_alter_module_name, seaorm_create_file_path,

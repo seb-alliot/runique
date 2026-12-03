@@ -4,22 +4,21 @@ use crate::migration::tests::*;
 
 #[test]
 fn combined_alter_runs_rename_before_drop_and_add() {
-    let changes = Changes {
-        renames: Default::default(),
-        renamed_columns: vec![("old_name".into(), "new_name".into())],
-        added_columns: vec![ParsedColumn {
+    let diff = Diff {
+        rename: renamed_of(vec![renamed_column("old_name", "new_name")]),
+        create: created_of(vec![added_column(ParsedColumn {
             name: "fresh".into(),
             col_type: crate::migration::ColumnType::Integer,
             nullable: true,
             ..Default::default()
-        }],
-        dropped_columns: vec![ParsedColumn {
+        })]),
+        delete: deleted_of(vec![dropped_column(ParsedColumn {
             name: "gone".into(),
             ..Default::default()
-        }],
-        ..empty_changes()
+        })]),
+        ..Diff::default()
     };
-    let sql = generate_alter_file(&changes);
+    let sql = alter_file("t", &diff);
     let up = sql.split("async fn down").next().unwrap();
     let rename_pos = up.find("rename_column").expect("rename present");
     let drop_pos = up.find("drop_column").expect("drop present");
@@ -35,15 +34,15 @@ fn combined_alter_runs_rename_before_drop_and_add() {
 // opens `down`.
 #[test]
 fn a_dropped_column_is_last_in_up_and_first_in_down() {
-    let changes = Changes {
-        renamed_columns: vec![("old_name".into(), "new_name".into())],
-        dropped_columns: vec![ParsedColumn {
+    let diff = Diff {
+        rename: renamed_of(vec![renamed_column("old_name", "new_name")]),
+        delete: deleted_of(vec![dropped_column(ParsedColumn {
             name: "gone".into(),
             col_type: crate::migration::ColumnType::Integer,
             nullable: true,
             ..Default::default()
-        }],
-        modified_columns: vec![(
+        })]),
+        update: updated_of(vec![updated_column(
             ParsedColumn {
                 name: "kept".into(),
                 col_type: crate::migration::ColumnType::String,
@@ -56,22 +55,23 @@ fn a_dropped_column_is_last_in_up_and_first_in_down() {
                 nullable: false,
                 ..Default::default()
             },
-        )],
-        added_columns: vec![ParsedColumn {
-            name: "fresh".into(),
-            col_type: crate::migration::ColumnType::Integer,
-            nullable: true,
-            ..Default::default()
-        }],
-        added_fks: vec![fk("post_id", "post")],
-        added_indexes: vec![ParsedIndex {
-            name: "idx_t_fresh".into(),
-            columns: vec!["fresh".into()],
-            unique: false,
-        }],
-        ..empty_changes()
+        )]),
+        create: created_of(vec![
+            added_column(ParsedColumn {
+                name: "fresh".into(),
+                col_type: crate::migration::ColumnType::Integer,
+                nullable: true,
+                ..Default::default()
+            }),
+            added_key(fk("post_id", "post")),
+            added_index(ParsedIndex {
+                name: "idx_t_fresh".into(),
+                columns: vec!["fresh".into()],
+                unique: false,
+            }),
+        ]),
     };
-    let sql = generate_alter_file(&changes);
+    let sql = alter_file("t", &diff);
     let (up, down) = sql.split_once("async fn down").unwrap();
 
     let dropped = up.find(r#".drop_column(Alias::new("gone"))"#).expect(up);
@@ -138,6 +138,6 @@ fn every_key_action_is_read_back_from_a_snapshot() {
         let read = parse_seaorm_source(&generate_snapshot_file(&schema)).unwrap();
 
         assert_eq!(read.foreign_keys, [key], "{action:?}");
-        assert!(diff_schemas(&read, &schema).is_empty(), "{action:?}");
+        assert!(compare(&read, &schema).is_empty(), "{action:?}");
     }
 }

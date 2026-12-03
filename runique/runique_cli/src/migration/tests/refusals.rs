@@ -921,7 +921,7 @@ fn each_destructive_change_is_reported_by_its_own_line() {
             find(schemas_of(&case.before)),
             find(schemas_of(&case.after)),
         );
-        let changes = diff_schemas(&before, &after);
+        let changes = table_changes(case.table, &compare(&before, &after));
 
         assert_eq!(
             collect_destructive_messages(std::slice::from_ref(&changes)),

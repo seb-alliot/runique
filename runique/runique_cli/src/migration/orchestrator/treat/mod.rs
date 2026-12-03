@@ -20,5 +20,7 @@ pub use build::{
     seaorm_enum_alter_module_name, seaorm_enum_create_module_name, seaorm_enum_file_path,
     seaorm_enum_rename_module_name, seaorm_extend_file_path, seaorm_extend_module_name,
 };
+#[cfg(test)]
+pub(crate) use sort::creation_order;
+pub use sort::drop_order;
 pub(in crate::migration::orchestrator) use sort::{Stage, Stages};
-pub use sort::{drop_order, topological_sort_changes};

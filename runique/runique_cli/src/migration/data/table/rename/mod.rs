@@ -3,14 +3,13 @@
 //! statement.
 mod check;
 mod find;
-mod former_name;
 mod rename_table;
 mod renamed_table_marker;
 mod write;
 
 pub(crate) use check::check;
 pub(crate) use find::find;
-pub(crate) use former_name::former_name;
 pub use rename_table::RenameTable;
 pub use renamed_table_marker::RENAMED_TABLE;
+pub(crate) use renamed_table_marker::renamed_table_line;
 pub(crate) use write::write;

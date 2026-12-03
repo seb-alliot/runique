@@ -23,7 +23,9 @@ use crate::{
     master::display::warn_unmigrated_type_changes,
     migration::utils::treat::destructive::validate::check_destructive,
 };
-use collect_data::Diff;
+pub use collect_data::Diff;
+#[cfg(test)]
+pub(crate) use collect_data::table_changes;
 
 pub(crate) use journalize::lib_file;
 #[cfg(test)]
@@ -34,6 +36,9 @@ use plan::Plan;
 #[cfg(test)]
 use treat::Stage;
 use treat::Stages;
+#[cfg(test)]
+pub(crate) use treat::creation_order;
+pub use treat::drop_order;
 pub use treat::{
     CycleKeys, generate_alter_file, generate_create_file, generate_create_file_in_cycle,
     generate_drop_file, generate_enum_alter_file, generate_enum_create_file,
@@ -41,7 +46,6 @@ pub use treat::{
 };
 #[cfg(test)]
 use treat::{build_drop_plan, build_extend_plan, build_main_plan};
-pub use treat::{drop_order, topological_sort_changes};
 pub(crate) use treat::{instruction, migration_file};
 pub use treat::{
     seaorm_alter_file_path, seaorm_alter_module_name, seaorm_create_file_path,
@@ -49,6 +53,8 @@ pub use treat::{
     seaorm_enum_alter_module_name, seaorm_enum_create_module_name, seaorm_enum_file_path,
     seaorm_enum_rename_module_name, seaorm_extend_file_path, seaorm_extend_module_name,
 };
+#[cfg(test)]
+use validate::new_key_to_later_table;
 
 use crate::{
     atomic::SourceItems,
@@ -80,20 +86,30 @@ pub(crate) struct BuilderOrchestrator<'a> {
     waiting: Vec<(String, String)>,
 
     // ── what `compare` finds ──
+    /// The answers put by table, for the guard of the destructive changes
+    /// and the snapshots to upgrade, which still read a `Changes`.
     main_changes: Vec<Changes>,
     extend_planned: Vec<(ParsedSchema, Changes)>,
     /// What the variants answered, and the names of the enums in the order
     /// the models declare them.
     diff: Diff,
     enums_declared: Vec<String>,
-    dropped: Vec<ParsedSchema>,
     /// Snapshots written in a former format: they go in the same batch.
     upgrades: Vec<(String, String)>,
+
+    // ── what `order` puts in order ──
+    /// The tables renamed, created, and those that stay and change, each
+    /// in the order their migrations run; then the extended framework
+    /// tables that change, and the tables dropped.
+    renamed: Vec<RenameTable>,
+    created: Vec<CreateTable>,
+    existing: Vec<String>,
+    extended: Vec<String>,
+    dropped: Vec<DeleteTable>,
 
     /// The type changes that are not migrated yet, as the validation of
     /// `update` noted them: told once the files are written.
     unmigrated_types: Vec<String>,
-    timestamp: String,
     stages: Stages,
 }
 
@@ -114,10 +130,13 @@ impl<'a> BuilderOrchestrator<'a> {
             extend_planned: Vec::new(),
             diff: Diff::default(),
             enums_declared: Vec::new(),
-            dropped: Vec::new(),
             upgrades: Vec::new(),
+            renamed: Vec::new(),
+            created: Vec::new(),
+            existing: Vec::new(),
+            extended: Vec::new(),
+            dropped: Vec::new(),
             unmigrated_types: Vec::new(),
-            timestamp: String::new(),
             stages: Stages::default(),
         }
     }
@@ -159,5 +178,6 @@ pub(crate) async fn run(from_master: &FromMaster, force: bool) -> Result<()> {
         .check()?
         .order()?
         .create_files()
+        .validate()?
         .build()
 }

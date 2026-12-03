@@ -7,7 +7,7 @@ use crate::migration::{
         column::{self, update::UpdateColumn},
         enum_column::{self, update::UpdateEnumColumn},
     },
-    types::{ParsedColumn, ParsedSchema},
+    types::ParsedSchema,
 };
 
 /// What the finds found to redefine.
@@ -71,10 +71,5 @@ impl UpdateFound {
     /// The columns that enter an enum or leave it.
     pub fn enum_columns(&self) -> Vec<UpdateEnumColumn> {
         super::enum_columns(self.0.iter())
-    }
-
-    /// Every column of `table` found, as it was and as it is.
-    pub(crate) fn modified(&self, table: &str) -> Vec<(ParsedColumn, ParsedColumn)> {
-        super::modified(self.0.iter(), table)
     }
 }

@@ -4,16 +4,16 @@ use crate::migration::tests::*;
 
 #[test]
 fn alter_add_column_up_adds_down_drops() {
-    let changes = Changes {
-        added_columns: vec![ParsedColumn {
+    let diff = Diff {
+        create: created_of(vec![added_column(ParsedColumn {
             name: "nickname".into(),
             col_type: crate::migration::ColumnType::String,
             nullable: true,
             ..Default::default()
-        }],
-        ..empty_changes()
+        })]),
+        ..Diff::default()
     };
-    let sql = generate_alter_file(&changes);
+    let sql = alter_file("t", &diff);
     let (up, down) = up_down(&sql);
     assert!(
         up.contains(r#".add_column(ColumnDef::new(Alias::new("nickname")).string().null())"#),
@@ -27,15 +27,15 @@ fn alter_add_column_up_adds_down_drops() {
 
 #[test]
 fn alter_drop_column_up_drops_down_recreates() {
-    let changes = Changes {
-        dropped_columns: vec![ParsedColumn {
+    let diff = Diff {
+        delete: deleted_of(vec![dropped_column(ParsedColumn {
             name: "legacy".into(),
             col_type: crate::migration::ColumnType::Integer,
             ..Default::default()
-        }],
-        ..empty_changes()
+        })]),
+        ..Diff::default()
     };
-    let sql = generate_alter_file(&changes);
+    let sql = alter_file("t", &diff);
     let (up, down) = up_down(&sql);
     assert!(
         up.contains(r#".drop_column(Alias::new("legacy"))"#),
@@ -60,11 +60,11 @@ fn alter_type_change_emits_warning_not_modify() {
         col_type: crate::migration::ColumnType::BigInteger,
         ..Default::default()
     };
-    let changes = Changes {
-        modified_columns: vec![(old, new)],
-        ..empty_changes()
+    let diff = Diff {
+        update: updated_of(vec![updated_column(old, new)]),
+        ..Diff::default()
     };
-    let sql = generate_alter_file(&changes);
+    let sql = alter_file("t", &diff);
     assert!(
         sql.contains("WARNING: type change on column 'age': Integer -> BigInteger"),
         "type change must emit a manual WARNING:\n{sql}"
@@ -90,11 +90,11 @@ fn alter_type_change_only_body_uses_underscored_manager() {
         col_type: crate::migration::ColumnType::BigInteger,
         ..Default::default()
     };
-    let changes = Changes {
-        modified_columns: vec![(old, new)],
-        ..empty_changes()
+    let diff = Diff {
+        update: updated_of(vec![updated_column(old, new)]),
+        ..Diff::default()
     };
-    let sql = generate_alter_file(&changes);
+    let sql = alter_file("t", &diff);
     assert!(
         sql.contains("async fn up(&self, _manager: &SchemaManager)"),
         "comment-only up body must use _manager:\n{sql}"
@@ -120,11 +120,11 @@ fn alter_nullable_to_not_null_modifies_and_reverses() {
         nullable: false,
         ..Default::default()
     };
-    let changes = Changes {
-        modified_columns: vec![(old, new)],
-        ..empty_changes()
+    let diff = Diff {
+        update: updated_of(vec![updated_column(old, new)]),
+        ..Diff::default()
     };
-    let sql = generate_alter_file(&changes);
+    let sql = alter_file("t", &diff);
     let (up, down) = up_down(&sql);
     assert!(
         up.contains(r#".modify_column(ColumnDef::new(Alias::new("bio")).string().not_null())"#),

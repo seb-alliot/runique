@@ -43,42 +43,51 @@ model! {
 
 #[test]
 fn column_rename_is_detected_via_hint() {
-    let changes = diff_schemas(&parse_model(COL_BEFORE), &parse_model(COL_RENAMED));
+    let diff = compare(&parse_model(COL_BEFORE), &parse_model(COL_RENAMED));
     assert_eq!(
-        changes.renamed_columns,
-        vec![("job_title".to_string(), "title".to_string())]
+        diff.rename.columns(),
+        [RenameColumn {
+            table: "person".into(),
+            from: "job_title".into(),
+            to: "title".into(),
+        }]
     );
     assert!(
-        changes.added_columns.is_empty(),
+        diff.create.columns().is_empty(),
         "rename must not add: {:?}",
-        changes.added_columns
+        diff.create.columns()
     );
     assert!(
-        changes.dropped_columns.is_empty(),
+        diff.delete.columns().is_empty(),
         "rename must not drop: {:?}",
-        changes.dropped_columns
+        diff.delete.columns()
     );
 }
 
 #[test]
 fn column_rename_without_hint_is_drop_add() {
     // No `renamed_from` → the diff cannot guess intent: it's a destructive drop + add.
-    let changes = diff_schemas(&parse_model(COL_BEFORE), &parse_model(COL_NO_HINT));
-    assert!(changes.renamed_columns.is_empty());
-    assert!(changes.added_columns.iter().any(|c| c.name == "title"));
+    let diff = compare(&parse_model(COL_BEFORE), &parse_model(COL_NO_HINT));
+    assert!(diff.rename.columns().is_empty());
     assert!(
-        changes
-            .dropped_columns
+        diff.create
+            .columns()
             .iter()
-            .any(|c| c.name == "job_title")
+            .any(|c| c.column.name == "title")
+    );
+    assert!(
+        diff.delete
+            .columns()
+            .iter()
+            .any(|c| c.column.name == "job_title")
     );
 }
 
 #[test]
 fn column_rename_sql_is_portable_across_engines() {
     // RENAME COLUMN is supported by PG / MySQL / SQLite → same builder for all.
-    let changes = diff_schemas(&parse_model(COL_BEFORE), &parse_model(COL_RENAMED));
-    let sql = generate_alter_file(&changes);
+    let diff = compare(&parse_model(COL_BEFORE), &parse_model(COL_RENAMED));
+    let sql = alter_file("person", &diff);
     assert!(
         sql.contains(r#".rename_column(Alias::new("job_title"), Alias::new("title"))"#),
         "RENAME COLUMN missing:\n{sql}"
@@ -89,8 +98,8 @@ fn column_rename_sql_is_portable_across_engines() {
 
 #[test]
 fn column_rename_down_reverses() {
-    let changes = diff_schemas(&parse_model(COL_BEFORE), &parse_model(COL_RENAMED));
-    let sql = generate_alter_file(&changes);
+    let diff = compare(&parse_model(COL_BEFORE), &parse_model(COL_RENAMED));
+    let sql = alter_file("person", &diff);
     let down = sql.split("async fn down").nth(1).unwrap_or("");
     assert!(
         down.contains(r#".rename_column(Alias::new("title"), Alias::new("job_title"))"#),
@@ -101,13 +110,13 @@ fn column_rename_down_reverses() {
 #[test]
 fn outdated_renamed_from_becomes_an_add() {
     // If the old column still exists (stale hint), do NOT rename — treat `title` as a new column.
-    let changes = diff_schemas(&parse_model(COL_NO_HINT), &parse_model(COL_RENAMED));
+    let diff = compare(&parse_model(COL_NO_HINT), &parse_model(COL_RENAMED));
     // prev has `title`+`age`, curr has `title`(renamed_from job_title)+`age`.
     // job_title is absent from prev → guard fails → no rename.
     assert!(
-        changes.renamed_columns.is_empty(),
+        diff.rename.columns().is_empty(),
         "stale hint must not rename: {:?}",
-        changes.renamed_columns
+        diff.rename.columns()
     );
 }
 
@@ -139,14 +148,18 @@ fn extend_column_rename_is_detected() {
     let curr = parse_extend_blocks_from_source(EXTEND_COL_RENAMED)
         .unwrap()
         .remove(0);
-    let changes = diff_schemas(&prev, &curr);
+    let diff = compare(&prev, &curr);
     assert_eq!(
-        changes.renamed_columns,
-        vec![("job_title".to_string(), "title".to_string())]
+        diff.rename.columns(),
+        [RenameColumn {
+            table: "eihwaz_users".into(),
+            from: "job_title".into(),
+            to: "title".into(),
+        }]
     );
-    assert!(changes.added_columns.is_empty());
-    assert!(changes.dropped_columns.is_empty());
-    let sql = generate_alter_file(&changes);
+    assert!(diff.create.columns().is_empty());
+    assert!(diff.delete.columns().is_empty());
+    let sql = alter_file("eihwaz_users", &diff);
     assert!(
         sql.contains(r#".rename_column(Alias::new("job_title"), Alias::new("title"))"#),
         "extend rename must emit RENAME COLUMN:\n{sql}"
