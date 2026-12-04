@@ -1,10 +1,11 @@
 //! Tera `link` function — named URL resolution from the global registry, with optional parameters.
+use serde_json::Value;
+use tera::{Error, Function, Kwargs, State, TeraResult};
+
 use crate::{
     router::register_url::resolve,
     utils::aliases::{ARlockmap, JsonMap},
 };
-use serde_json::Value;
-use tera::{Error, Function, Kwargs, State, TeraResult};
 
 /// Tera `{% link %}` function: resolves a named route to its URL, substituting
 /// `{param}` placeholders from the given kwargs and appending a `?query` string

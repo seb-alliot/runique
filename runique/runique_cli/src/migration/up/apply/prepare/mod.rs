@@ -12,6 +12,8 @@ mod snapshot_upgrades;
 mod tables_following_their_enums;
 mod without_lengths;
 
+use std::path::PathBuf;
+
 pub(crate) use batch::prepare;
 pub(crate) use drop_unused_enum_snapshots::drop_unused_enum_snapshots;
 pub use enum_snapshot_upgrades::enum_snapshot_upgrades;
@@ -25,7 +27,6 @@ use without_lengths::without_lengths;
 
 use super::record_applied::Recorded;
 use crate::atomic::SourceItems;
-use std::path::PathBuf;
 
 /// `migration up` 4.1: the files of the batch, in memory (path and what to
 /// do with it), and what the batch records.

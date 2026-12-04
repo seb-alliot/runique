@@ -1,9 +1,10 @@
 //! `migration up` 3: the status read again, once the database took the run.
+use anyhow::Result;
+
 use crate::{
     migration::utils::migration_status::{self, MigrationFile, MigrationStatus},
     utils::Refusal,
 };
-use anyhow::Result;
 
 /// The migrations that get the end of their application.
 pub(super) struct ValidateUp {

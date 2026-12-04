@@ -1,3 +1,5 @@
+use std::collections::{BTreeMap, HashMap};
+
 use crate::migration::{
     builder_data::read::{
         collect_data::ModelFile,
@@ -6,7 +8,6 @@ use crate::migration::{
     },
     types::ParsedSchema,
 };
-use std::collections::{BTreeMap, HashMap};
 
 /// Tables created by `EihwazUsersMigration` + `AdminTableMigration`, never
 /// migrated from the app's entities.

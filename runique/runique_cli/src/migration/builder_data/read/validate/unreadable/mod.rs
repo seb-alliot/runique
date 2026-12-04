@@ -5,12 +5,12 @@ mod files;
 mod located;
 mod models;
 
+use anyhow::Result;
 pub(crate) use files::validate_files;
 pub(crate) use located::located;
 pub(crate) use models::validate_models;
 
 use crate::migration::builder_data::read::{ReadState, treat::TreatRead};
-use anyhow::Result;
 
 pub(in crate::migration::builder_data::read) struct ValidateUnreadable {
     pub(in crate::migration::builder_data::read) state: ReadState,

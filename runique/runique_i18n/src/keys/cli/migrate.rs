@@ -2,7 +2,6 @@
 pub mod error {
     pub const CARGO_MISSING: &str = "cli.migrate.error.cargo_missing";
     pub const CHANGED_FROM_KEPT: &str = "cli.migrate.error.changed_from_kept";
-    pub const CRATE_MISSING: &str = "cli.migrate.error.crate_missing";
     pub const ENGINE_DEFAULTED: &str = "cli.migrate.error.engine_defaulted";
     pub const ENGINE_UNSUPPORTED: &str = "cli.migrate.error.engine_unsupported";
     pub const FAILED: &str = "cli.migrate.error.failed";

@@ -1,5 +1,4 @@
 //! Persistent session store in the database (table `eihwaz_sessions`).
-use crate::{schema::pk::Pk, security::session_cipher::SessionKey, utils::aliases::ADb};
 use chrono::{NaiveDateTime, Utc};
 use sea_orm::{
     ActiveValue::Set, ColumnTrait, Condition, DatabaseTransaction, EntityTrait, QueryFilter,
@@ -8,6 +7,8 @@ use sea_orm::{
 use sea_query::OnConflict;
 use sha2::{Digest, Sha256};
 use tokio::time::Duration;
+
+use crate::{schema::pk::Pk, security::session_cipher::SessionKey, utils::aliases::ADb};
 
 fn hash_cookie_id(cookie_id: &str) -> String {
     hex::encode(Sha256::digest(cookie_id.as_bytes()))

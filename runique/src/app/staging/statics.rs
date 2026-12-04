@@ -1,11 +1,13 @@
 //! Static files staging: enables or disables the asset service.
+use std::borrow::Cow;
+
+use axum::http::HeaderValue;
+
 use crate::{
     config::static_files::resolve_media_root,
     errors::build::{BuildError, CheckError, CheckReport},
     translation::{t, tf},
 };
-use axum::http::HeaderValue;
-use std::borrow::Cow;
 //
 // Controls whether static files (CSS, JS, media, Runique
 // internal assets) are served by the application.

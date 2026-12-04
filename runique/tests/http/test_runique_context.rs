@@ -5,10 +5,6 @@
 //
 // Le handler extrait RuniqueContext — si l'extraction réussit → 200, sinon 500.
 
-use crate::helpers::{
-    request,
-    server::{TEST_SECRET, build_engine},
-};
 use axum::{
     Router,
     body::Body,
@@ -24,6 +20,11 @@ use runique::{
     utils::aliases::AEngine,
 };
 use tower_sessions::{MemoryStore, SessionManagerLayer};
+
+use crate::helpers::{
+    request,
+    server::{TEST_SECRET, build_engine},
+};
 
 // ── Middleware injectant AEngine dans les extensions ────────────────────────
 

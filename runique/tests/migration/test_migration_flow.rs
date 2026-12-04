@@ -5,19 +5,21 @@
 //! Ces tests reproduisent manuellement ce que `makemigrations::run()` fait,
 //! en utilisant uniquement des fonctions synchrones et des répertoires temporaires.
 
-use crate::migration::{
-    added_column, alter_file, compare, created_of, deleted_of, dropped_column, updated_column,
-    updated_of,
+use std::{
+    fs,
+    path::{Path, PathBuf},
 };
+
 use runique_cli::migration::{
     Diff, db_columns, generate_create_file, scan_entities, seaorm_alter_file_path,
     seaorm_alter_module_name, seaorm_create_file_path, seaorm_create_module_name, snapshot_dir,
     snapshot_file_path,
     types::{ParsedColumn, ParsedFk, ParsedIndex, ParsedSchema},
 };
-use std::{
-    fs,
-    path::{Path, PathBuf},
+
+use crate::migration::{
+    added_column, alter_file, compare, created_of, deleted_of, dropped_column, updated_column,
+    updated_of,
 };
 
 // ── Helpers partagés ─────────────────────────────────────────────────────────

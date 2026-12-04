@@ -1,11 +1,12 @@
 //! `expect_db_error`: checks that the database refuses something, without the
 //! refusal counting as an error the test swallowed.
+use sea_orm::{DatabaseTransaction, DbErr, TransactionTrait};
+
 use super::{
     builder::{mark_expected_from, trace_len},
     outcome::msg,
 };
 use crate::db::ADb;
-use sea_orm::{DatabaseTransaction, DbErr, TransactionTrait};
 
 /// Runs `action` in a savepoint that always gets rolled back, and expects the
 /// database to refuse it: a unique constraint, a foreign key, a `NOT NULL`…

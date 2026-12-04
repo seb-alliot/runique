@@ -1,3 +1,7 @@
+use std::path::{Path, PathBuf};
+
+use anyhow::Result;
+
 use crate::{
     atomic::SourceItems,
     migration::{
@@ -6,8 +10,6 @@ use crate::{
         snapshot_file_path,
     },
 };
-use anyhow::Result;
-use std::path::{Path, PathBuf};
 
 /// The snapshot of an enum no table uses any more goes with the batch: its
 /// type went with the last column that used it, and the same enum declared

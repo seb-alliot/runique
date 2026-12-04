@@ -1,7 +1,8 @@
 //! `{Model}ModelForm`: the form built from the model's declared fields.
-use crate::model::ast::*;
 use proc_macro2::TokenStream as TokenStream2;
 use quote::quote;
+
+use crate::model::ast::*;
 
 /// Generates `{ModelName}ModelForm` — the form registering each declared field.
 pub fn generate_admin_form(model: &ModelInput) -> TokenStream2 {

@@ -1,5 +1,6 @@
-use crate::migration::tests::*;
 use runique_i18n::tf;
+
+use crate::migration::tests::*;
 
 // ── Destructive guard matrix ──
 
@@ -156,8 +157,9 @@ fn a_dropped_table_is_listed_with_the_other_destructive_elements() {
 // a table with no enum column, and a table that stays, give none.
 #[test]
 fn a_dropped_table_lists_the_enum_types_that_go_with_it() {
-    use crate::migration::DestructiveItem;
     use runique_i18n::keys::cli::makemigrations::error as key;
+
+    use crate::migration::DestructiveItem;
 
     let enum_column = |name: &str, of: &str| ParsedColumn {
         name: name.into(),

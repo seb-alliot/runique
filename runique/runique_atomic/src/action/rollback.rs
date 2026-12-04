@@ -1,8 +1,9 @@
+use std::io;
+
 use crate::{
     disk,
     struct_atomic::{AtomicStep, ItemsPath},
 };
-use std::io;
 
 /// Removes the temp file: `path` was never touched.
 pub(crate) fn remove_temp(item: &ItemsPath) -> io::Result<AtomicStep> {

@@ -1,6 +1,7 @@
 //! `ModelSchema`: single source of truth for a model — columns, primary keys, FKs, indexes, hooks.
-use crate::forms::Forms;
 use std::collections::HashSet;
+
+use crate::forms::Forms;
 pub mod column;
 pub mod foreign_key;
 pub mod hooks;

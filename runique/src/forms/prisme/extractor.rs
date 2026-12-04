@@ -1,4 +1,12 @@
 //! Prisme: non-generic CSRF + body extractor integrated into the Request pipeline.
+use std::sync::Arc;
+
+use axum::{
+    body::Body,
+    http::{Method, Request, StatusCode},
+};
+use subtle::ConstantTimeEq;
+
 use crate::{
     forms::prisme::{BodyRefusal, aegis, multipart::StagingDir},
     security::{
@@ -8,13 +16,6 @@ use crate::{
     translation::t,
     utils::aliases::{AEngine, StrMap, StrVecMap},
 };
-use std::sync::Arc;
-
-use axum::{
-    body::Body,
-    http::{Method, Request, StatusCode},
-};
-use subtle::ConstantTimeEq;
 
 /// Parsed and CSRF-validated form data extracted from the request.
 /// On GET: contains query params, csrf_valid = true.

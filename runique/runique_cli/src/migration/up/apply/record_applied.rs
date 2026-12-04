@@ -1,8 +1,9 @@
 //! What follows a `migration up` that succeeded, in one batch: the files
 //! prepared (`prepare`), the batch declared with its journal (`journal`),
 //! then written (`write_files`).
-use super::prepare::prepare;
 use anyhow::Result;
+
+use super::prepare::prepare;
 
 /// What a `migration up` recorded once the database took the run.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -30,27 +31,25 @@ pub fn record_applied(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use crate::migration::up::apply::prepare::{
-        drop_unused_enum_snapshots, extend_snapshot_content,
-    };
-    use crate::migration::{
-        ParsedEnum, ParsedSchema, WAIT_MIGRATION,
-        builder_data::read::collect_data::snapshots as snapshot,
-        enum_snapshot_file_path, extend_snapshot_file_path, generate_enum_snapshot_file,
-        generate_snapshot_file, merge_extend_schemas, scan_entities, scan_extend_blocks,
-        snapshot_file_path,
-        utils::{journal, write_files},
-        without_marker,
-    };
     use std::{fs, path::Path};
 
+    use runique_i18n::tf;
+
+    use super::*;
     use crate::{
         atomic::tests::TempDir,
         master::{BuilderMaster, Command, Paths},
-        migration::lib_modules,
+        migration::{
+            ParsedEnum, ParsedSchema, WAIT_MIGRATION,
+            builder_data::read::collect_data::snapshots as snapshot,
+            enum_snapshot_file_path, extend_snapshot_file_path, generate_enum_snapshot_file,
+            generate_snapshot_file, lib_modules, merge_extend_schemas, scan_entities,
+            scan_extend_blocks, snapshot_file_path,
+            up::apply::prepare::{drop_unused_enum_snapshots, extend_snapshot_content},
+            utils::{journal, write_files},
+            without_marker,
+        },
     };
-    use runique_i18n::tf;
 
     /// The snapshots of the enums no table uses, taken away on their own.
     fn drop_unused(migrations_path: &str) -> Result<()> {

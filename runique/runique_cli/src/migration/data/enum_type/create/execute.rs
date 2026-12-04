@@ -1,7 +1,8 @@
-use super::postgres::create_if_missing;
-use crate::migration::{runtime::engine::enum_storage, types::EnumStorage};
 use sea_orm::DbErr;
 use sea_orm_migration::SchemaManager;
+
+use super::postgres::create_if_missing;
+use crate::migration::{runtime::engine::enum_storage, types::EnumStorage};
 
 /// Creates the enum `name` with `values`, unless it exists already. Only
 /// PostgreSQL keeps an enum as an object of its own: elsewhere an enum

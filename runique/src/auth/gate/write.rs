@@ -3,6 +3,12 @@
 //! An update or a delete replays the proof's conditions in its `WHERE` and
 //! must touch exactly one row: if the row changed between the gate and the
 //! write (new owner, promoted out of reach, deleted), nothing is written.
+use sea_orm::{
+    ActiveModelBehavior, ActiveModelTrait, ActiveValue, ColumnTrait, Condition, ConnectionTrait,
+    EntityTrait, IdenStatic, IntoActiveModel, Iterable, PrimaryKeyToColumn, QueryFilter, Value,
+    sea_query::IntoValueTuple,
+};
+
 use super::{
     PkOf,
     operation::{Create, Delete, Update},
@@ -10,11 +16,6 @@ use super::{
     refusal::{Refusal, RefusalReason},
 };
 use crate::translation::t;
-use sea_orm::{
-    ActiveModelBehavior, ActiveModelTrait, ActiveValue, ColumnTrait, Condition, ConnectionTrait,
-    EntityTrait, IdenStatic, IntoActiveModel, Iterable, PrimaryKeyToColumn, QueryFilter, Value,
-    sea_query::IntoValueTuple,
-};
 
 fn write_failed(e: sea_orm::DbErr) -> Refusal {
     tracing::warn!(error = %e, "{}", crate::translation::t(runique_i18n::keys::framework::auth::log::ADMIN_WRITE_REFUSED_DATABASE));
@@ -201,6 +202,8 @@ pub async fn delete<E: EntityTrait, C: ConnectionTrait>(
 #[cfg(feature = "sqlite")]
 #[cfg(test)]
 mod tests {
+    use sea_orm::Set;
+
     use super::*;
     use crate::{
         auth::{
@@ -212,7 +215,6 @@ mod tests {
         },
         utils::aliases::ADb,
     };
-    use sea_orm::Set;
 
     async fn owner_of(db: &ADb, id: i32) -> Option<Option<crate::schema::pk::Pk>> {
         note::Entity::find_by_id(id)
@@ -533,8 +535,9 @@ mod tests {
 
 #[cfg(test)]
 mod foreign_key_tests {
-    use super::{is_foreign_key_violation, linked_delete_error};
     use sea_orm::DbErr;
+
+    use super::{is_foreign_key_violation, linked_delete_error};
 
     #[test]
     fn the_three_engines_are_recognised_and_a_unique_violation_is_not() {

@@ -1,7 +1,8 @@
-use super::refused;
-use crate::migration::{runtime::engine::key_support, types::KeySupport};
 use sea_orm::DbErr;
 use sea_orm_migration::SchemaManager;
+
+use super::refused;
+use crate::migration::{runtime::engine::key_support, types::KeySupport};
 
 /// Called first by a migration that adds or removes a foreign key on an
 /// existing table, before it changes anything: an engine that can't do it

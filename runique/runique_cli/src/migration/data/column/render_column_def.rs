@@ -1,6 +1,5 @@
 use super::col_type_method;
-use crate::migration::data::enum_column::enum_column_type;
-use crate::migration::types::ParsedColumn;
+use crate::migration::{data::enum_column::enum_column_type, types::ParsedColumn};
 
 pub(crate) fn render_column_def(col: &ParsedColumn) -> String {
     let null = if col.nullable {

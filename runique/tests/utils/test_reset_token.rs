@@ -1,9 +1,11 @@
 //! Tests — security/reset_token
 //! Couvre : generate, consume et peek (DB-backed).
 
-use crate::helpers::{db, pk::pk};
-use runique::security::reset_token::{consume, generate, peek, resolve};
 use std::time::Duration;
+
+use runique::security::reset_token::{consume, generate, peek, resolve};
+
+use crate::helpers::{db, pk::pk};
 
 #[cfg(feature = "pk-uuid")]
 const RESET_TOKENS_DDL: &str = "

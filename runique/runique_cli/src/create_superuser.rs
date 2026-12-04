@@ -1,11 +1,6 @@
 //! CLI for creating an admin superuser with a choice of hashing algorithm.
-use crate::{
-    auth::user::{Column, Entity},
-    utils::{
-        aliases::ADb,
-        password::{BaseHash, Manual},
-    },
-};
+use std::io::Write;
+
 use anyhow::Result;
 use dialoguer::{Input, Password, Select, theme::ColorfulTheme};
 use runique_dsl::ast::PkType;
@@ -14,7 +9,14 @@ use sea_orm::{
     ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter, QuerySelect,
     sea_query::{Alias, Expr, ExprTrait, Query},
 };
-use std::io::Write;
+
+use crate::{
+    auth::user::{Column, Entity},
+    utils::{
+        aliases::ADb,
+        password::{BaseHash, Manual},
+    },
+};
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -732,10 +734,11 @@ mod password_rule_tests {
 /// it runs without a terminal.
 #[cfg(all(test, feature = "sqlite"))]
 mod superuser_tests {
-    use super::*;
     use runique::auth::{migrations_table::EihwazUsersMigration, user::BuiltinUserEntity};
     use sea_orm::{ConnectionTrait, EntityTrait, PaginatorTrait};
     use sea_orm_migration::{MigrationTrait, SchemaManager};
+
+    use super::*;
 
     async fn users_db() -> ADb {
         let conn = sea_orm::Database::connect("sqlite::memory:").await.unwrap();

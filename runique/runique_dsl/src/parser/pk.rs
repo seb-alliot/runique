@@ -1,11 +1,15 @@
 //! `pk: name => type` primary key declaration parsing.
-use crate::ast::{PkDef, PkType};
-use crate::message::say;
-use runique_i18n::keys::crates::dsl::error;
 use std::cell::Cell;
+
+use runique_i18n::keys::crates::dsl::error;
 use syn::{
     Ident, Result, Token,
     parse::{Parse, ParseStream},
+};
+
+use crate::{
+    ast::{PkDef, PkType},
+    message::say,
 };
 
 thread_local! {

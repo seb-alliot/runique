@@ -1,5 +1,10 @@
 //! The async gate: reads what the decision needs from the database, decides
 //! (`decide`), and hands out the proof with the conditions it checked.
+use sea_orm::{
+    ColumnTrait, Condition, DbErr, IdenStatic, Iterable, PrimaryKeyToColumn, QueryFilter,
+    QuerySelect,
+};
+
 use super::{
     PkOf,
     decide::{Ownership, rank_allows, rights_allow},
@@ -13,10 +18,6 @@ use crate::{
     auth::{current_user::CurrentUser, meta::ModelMeta},
     schema::Pk,
     utils::aliases::ADb,
-};
-use sea_orm::{
-    ColumnTrait, Condition, DbErr, IdenStatic, Iterable, PrimaryKeyToColumn, QueryFilter,
-    QuerySelect,
 };
 
 /// Who asks, and where to look the rows up.
@@ -175,6 +176,8 @@ pub async fn readable_ids<T: ModelMeta>(
 #[cfg(feature = "sqlite")]
 #[cfg(test)]
 mod tests {
+    use sea_orm::{EntityTrait, PaginatorTrait};
+
     use super::*;
     use crate::{
         auth::gate::{
@@ -184,7 +187,6 @@ mod tests {
         },
         utils::aliases::ADb,
     };
-    use sea_orm::{EntityTrait, PaginatorTrait};
 
     async fn visible_notes(ctx: &GateCtx<'_>) -> u64 {
         let proof = authorize_list::<note::Entity>(ctx).unwrap();
@@ -377,8 +379,9 @@ mod tests {
         user: &CurrentUser,
         id: Pk,
     ) -> Result<(), crate::auth::gate::refusal::Refusal> {
-        use crate::auth::gate::write::update;
         use sea_orm::Set;
+
+        use crate::auth::gate::write::update;
         let ctx = GateCtx { db, user };
         let proof = authorize_row::<Update, crate::auth::user::Entity>(&ctx, id).await?;
         let changes = crate::auth::user::ActiveModel {

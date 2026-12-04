@@ -1,7 +1,8 @@
 //! `ContextBuilder` — ergonomic wrapper around `tera::Context` with a chainable API.
+use std::ops::{Deref, DerefMut};
+
 use serde::Serialize;
 use serde_json::Value;
-use std::ops::{Deref, DerefMut};
 use tera::Context;
 
 /// Chainable wrapper around `tera::Context`, backing the `context!{}` macro.

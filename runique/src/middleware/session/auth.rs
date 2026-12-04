@@ -1,12 +1,6 @@
 //! The signed-in account, read again on every request (slot 57, after the
 //! session layer): `CurrentUser` when it may still sign in, the session
 //! closed otherwise.
-use crate::{
-    auth::{permissions::rank::Rang, user_trait::RuniqueUser},
-    http::RequestExtensions,
-    translation::t,
-    utils::aliases::AEngine,
-};
 use axum::{
     body::Body,
     http::{Request, StatusCode},
@@ -16,6 +10,13 @@ use axum::{
 use tower_sessions::Session;
 use tracing::Level;
 
+use crate::{
+    auth::{permissions::rank::Rang, user_trait::RuniqueUser},
+    http::RequestExtensions,
+    translation::t,
+    utils::aliases::AEngine,
+};
+
 /// Injects the signed-in user as the database knows them now.
 ///
 /// The session only holds who signed in: the account is read on every request
@@ -24,6 +25,8 @@ use tracing::Level;
 /// is closed and `req.user` is `None`.
 /// Groups and rights are not loaded here (`Request::load_user_rights`).
 pub(crate) async fn auth_middleware(mut req: Request<Body>, next: Next) -> Response {
+    use axum::response::IntoResponse;
+
     use crate::{
         auth::{
             current_user::CurrentUser,
@@ -32,7 +35,6 @@ pub(crate) async fn auth_middleware(mut req: Request<Body>, next: Next) -> Respo
         },
         log::TraceResult,
     };
-    use axum::response::IntoResponse;
 
     let session = req.extensions().get::<Session>().cloned();
     let engine = req.extensions().get::<AEngine>().cloned();

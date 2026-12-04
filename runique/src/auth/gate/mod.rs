@@ -14,8 +14,9 @@
 //! Only this module builds an [`Authorized`]: its constructor is
 //! `pub(in crate::auth::gate)`, so a shortcut elsewhere in Runique shows up
 //! as a visibility change in review instead of a quiet call.
-use crate::auth::current_user::CurrentUser;
 use sea_orm::{EntityTrait, PrimaryKeyTrait};
+
+use crate::auth::current_user::CurrentUser;
 pub mod change;
 pub mod check;
 pub mod decide;

@@ -25,6 +25,7 @@ use std::{
     path::{Path, PathBuf},
     sync::Arc,
 };
+
 use tracing::{
     Event, Level, Subscriber,
     field::{Field, Visit},

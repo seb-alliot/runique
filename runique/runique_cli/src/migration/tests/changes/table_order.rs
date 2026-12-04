@@ -1,5 +1,4 @@
-use crate::migration::orchestrator::creation_order;
-use crate::migration::tests::*;
+use crate::migration::{orchestrator::creation_order, tests::*};
 
 // ── Creation order: referenced tables created first ──
 

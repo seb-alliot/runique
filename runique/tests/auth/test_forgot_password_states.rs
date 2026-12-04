@@ -2,11 +2,14 @@
 //! activation email) and for an active one, nothing for a blocked one, and the
 //! same answer on the page whatever the address.
 
-use crate::helpers::{
-    db,
-    framework_tables::{RESET_TOKENS_DDL, USERS_DDL},
-    pk::{pk, pk_sql_literal},
+use std::{
+    sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    },
+    time::Duration,
 };
+
 use axum::{Router, routing::get};
 use runique::{
     app::RuniqueApp,
@@ -17,12 +20,11 @@ use runique::{
     security::reset_token,
 };
 use serial_test::serial;
-use std::{
-    sync::{
-        Arc,
-        atomic::{AtomicUsize, Ordering},
-    },
-    time::Duration,
+
+use crate::helpers::{
+    db,
+    framework_tables::{RESET_TOKENS_DDL, USERS_DDL},
+    pk::{pk, pk_sql_literal},
 };
 
 async fn spawn() -> (String, DatabaseConnection) {

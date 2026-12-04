@@ -1,8 +1,9 @@
 //! Tests — utils/config/url_params
 //! Couvre : UrlParams::new, UrlParams::get (path priority, query fallback, missing)
 
-use runique::http::url_params::UrlParams;
 use std::collections::HashMap;
+
+use runique::http::url_params::UrlParams;
 
 fn hmap(pairs: &[(&str, &str)]) -> HashMap<String, String> {
     pairs

@@ -9,18 +9,20 @@
 //! its `lang.json`.
 //!
 //! The folder is read once, when the application or the command starts.
-use crate::{
-    keys,
-    switch_lang::{
-        ENGLISH, Fiche, Language, REGISTRY, Registry, english, insert_at, normalize, t, tf,
-    },
-};
-use serde_json::{Map, Value};
 use std::{
     collections::{BTreeMap, BTreeSet},
     fmt,
     path::{Path, PathBuf},
     sync::PoisonError,
+};
+
+use serde_json::{Map, Value};
+
+use crate::{
+    keys,
+    switch_lang::{
+        ENGLISH, Fiche, Language, REGISTRY, Registry, english, insert_at, normalize, t, tf,
+    },
 };
 
 /// The folder read when `LOCALES_DIR` doesn't name another.

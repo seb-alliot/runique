@@ -1,7 +1,8 @@
 //! `checkbox` / `multichoice` list fields: no column on the model, a table of
 //! their own in the migrations; `i8` / `i16` enums.
-use runique_cli::migration::scan_entities;
 use std::fs;
+
+use runique_cli::migration::scan_entities;
 
 mod book {
     use runique::prelude::*;
@@ -123,12 +124,13 @@ fn a_list_table_name_already_taken_is_an_error() {
 
 // ── API à l'exécution (SQLite) ───────────────────────────────────────────────
 
-use crate::helpers::db;
 use book::{Code, Genre, Level};
 use runique::{
     db::ADb,
     sea_orm::{ActiveModelTrait, ActiveValue::Set, EntityTrait, ModelTrait},
 };
+
+use crate::helpers::db;
 
 // The owner's key follows `Pk`. A list table keeps its own integer key; only
 // `owner_id` matches the owner. Under `pk-uuid` that key is a blob and the
@@ -459,11 +461,12 @@ async fn fetch_with_says_it_needs_postgres() {
 
 // ── Formulaires et admin ─────────────────────────────────────────────────────
 
+use std::collections::HashMap;
+
 use runique::forms::{
     Forms,
     traits::runique_form::{FormAccess, RuniqueForm},
 };
-use std::collections::HashMap;
 
 fn admin_form() -> book::Form {
     let mut form = Forms::new("csrf");

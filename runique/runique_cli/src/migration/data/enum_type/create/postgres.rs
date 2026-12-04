@@ -1,7 +1,8 @@
-use crate::migration::{data::enum_type::type_name, runtime::engine::postgres::finds};
 use sea_orm::DbErr;
 use sea_orm_migration::SchemaManager;
 use sea_query::{Alias, Expr, ExprTrait, Func, Query, extension::postgres::Type};
+
+use crate::migration::{data::enum_type::type_name, runtime::engine::postgres::finds};
 
 /// Creates the enum type `name` with `values`, unless a type of that name is
 /// already there: PostgreSQL has no `CREATE TYPE IF NOT EXISTS`, so its

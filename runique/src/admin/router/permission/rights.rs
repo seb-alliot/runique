@@ -1,5 +1,14 @@
 //! `GET/POST {admin}/users/{id}/rights`: the grid of an admin's own rights,
 //! ticked by a dirigeant or the superuser, table by table, column by column.
+use std::{collections::HashSet, sync::Arc};
+
+use axum::{
+    Extension,
+    extract::{Path, Query},
+    response::{IntoResponse, Redirect, Response},
+};
+use sea_orm::{ColumnTrait, DbErr, EntityTrait, QueryFilter};
+
 use crate::{
     admin::{
         builder::{
@@ -37,13 +46,6 @@ use crate::{
     translation::t,
     utils::aliases::{ADb, AppResult, StrMap},
 };
-use axum::{
-    Extension,
-    extract::{Path, Query},
-    response::{IntoResponse, Redirect, Response},
-};
-use sea_orm::{ColumnTrait, DbErr, EntityTrait, QueryFilter};
-use std::{collections::HashSet, sync::Arc};
 
 /// The table rights, as the grid shows and sends them.
 const TABLE_RIGHTS: [&str; 7] = [

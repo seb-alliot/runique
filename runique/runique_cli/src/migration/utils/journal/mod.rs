@@ -1,5 +1,6 @@
-use crate::atomic::{AtomicBuilder, SourceItems};
 use std::{io, path::PathBuf};
+
+use crate::atomic::{AtomicBuilder, SourceItems};
 
 pub(crate) fn journal(
     migrations_path: &str,

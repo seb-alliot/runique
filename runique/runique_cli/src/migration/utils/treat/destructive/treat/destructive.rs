@@ -1,8 +1,10 @@
 //! A destructive element: what a run would lose, or may lose. One type for
 //! every case, each carrying the place it touches.
-use crate::migration::data::Order;
-use runique_i18n::{t, tf};
 use std::fmt;
+
+use runique_i18n::{t, tf};
+
+use crate::migration::data::Order;
 
 /// One thing a run does that loses data, or may.
 #[derive(Debug, Clone, PartialEq)]

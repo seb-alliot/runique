@@ -1,8 +1,9 @@
 // Tests pour StaticConfig
 
-use crate::utils::env::{del_env, restore_media_root, set_env};
 use runique::config::static_files::StaticConfig;
 use serial_test::serial;
+
+use crate::utils::env::{del_env, restore_media_root, set_env};
 
 // ═══════════════════════════════════════════════════════════════
 // Valeurs par défaut (sans variables d'environnement)

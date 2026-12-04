@@ -1,5 +1,13 @@
 //! `POST {admin}/{resource}/{id}/reset-password`: sends an account's owner a
 //! link to choose a new password. The staff never sees it, nor any password.
+use std::sync::Arc;
+
+use axum::{
+    Extension,
+    extract::Path,
+    response::{IntoResponse, Redirect, Response},
+};
+
 use crate::{
     admin::{
         builder::site::AdminSite,
@@ -17,12 +25,6 @@ use crate::{
     translation::{current_lang, t, tf},
     utils::aliases::AppResult,
 };
-use axum::{
-    Extension,
-    extract::Path,
-    response::{IntoResponse, Redirect, Response},
-};
-use std::sync::Arc;
 
 /// Which email carries the link.
 #[derive(Clone, Copy)]

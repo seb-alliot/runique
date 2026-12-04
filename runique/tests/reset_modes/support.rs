@@ -1,14 +1,15 @@
 //! An app whose `build()` is the first to set the global password config
 //! (`password_init`, first call wins): each binary using it tests one mode,
 //! alone in its process.
+use runique::{
+    app::RuniqueApp, auth::BuiltinUserEntity, config::RuniqueConfig, db::ADb,
+    sea_orm::DatabaseConnection, security::password::PasswordConfig,
+};
+
 use crate::helpers::{
     db,
     framework_tables::{RESET_TOKENS_DDL, SESSIONS_DDL, USERS_DDL},
     pk::{pk, pk_sql_literal},
-};
-use runique::{
-    app::RuniqueApp, auth::BuiltinUserEntity, config::RuniqueConfig, db::ADb,
-    sea_orm::DatabaseConnection, security::password::PasswordConfig,
 };
 
 pub const NEW_PASSWORD: &str = "Brand-new passw0rd!";

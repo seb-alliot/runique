@@ -1,13 +1,15 @@
 //! The verdict tells the truth: a swallowed error or a transaction ended
 //! from inside fails the test, an expected refusal doesn't, and a test with
 //! no database named never runs at all.
-use super::helpers::{Scratch, count, insert};
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use runique::{
     db::ADb,
     runique_test::{expect_db_error, runique_test},
     sea_orm::ConnectionTrait,
 };
-use std::sync::atomic::{AtomicBool, Ordering};
+
+use super::helpers::{Scratch, count, insert};
 
 #[tokio::test]
 async fn a_swallowed_query_error_fails_the_test() {

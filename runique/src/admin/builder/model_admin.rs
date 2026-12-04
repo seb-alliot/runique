@@ -1,4 +1,12 @@
 //! One model's admin: one block per responsibility, each set through a closure.
+use std::marker::PhantomData;
+
+use sea_orm::{
+    ColumnTrait, DbErr, FromQueryResult, IdenStatic, Iterable, PaginatorTrait, PrimaryKeyToColumn,
+    QueryFilter, QueryResult, QuerySelect,
+};
+use serde_json::Value;
+
 use super::{
     form::FormConfig,
     list::{ListConfig, ListQuery, TOTAL},
@@ -14,12 +22,6 @@ use crate::{
     security::constants::CSRF_TOKEN_KEY,
     utils::aliases::ADb,
 };
-use sea_orm::{
-    ColumnTrait, DbErr, FromQueryResult, IdenStatic, Iterable, PaginatorTrait, PrimaryKeyToColumn,
-    QueryFilter, QueryResult, QuerySelect,
-};
-use serde_json::Value;
-use std::marker::PhantomData;
 
 /// `columns` with those holding a date or a time last, each group in its order.
 fn time_columns_last<C: ColumnTrait>(columns: impl IntoIterator<Item = C>) -> Vec<C> {
@@ -620,6 +622,8 @@ pub(crate) fn prefill(form: &mut Forms, row: &Value) {
 #[cfg(feature = "sqlite")]
 #[cfg(test)]
 mod tests {
+    use sea_orm::{IdenStatic, Order};
+
     use super::{ListPage, ModelAdmin};
     use crate::{
         admin::builder::list::ListQuery,
@@ -638,7 +642,6 @@ mod tests {
             user,
         },
     };
-    use sea_orm::{IdenStatic, Order};
 
     fn names<C: IdenStatic>(columns: &[C]) -> Vec<&'static str> {
         columns.iter().map(|c| c.as_str()).collect()
@@ -1511,8 +1514,9 @@ mod tests {
 
     /// A form of the project written as a project writes it.
     mod shelf_form {
-        use super::shelf;
         use runique::prelude::*;
+
+        use super::shelf;
 
         #[form(schema = shelf, fields = All)]
         pub struct ShelfForm;

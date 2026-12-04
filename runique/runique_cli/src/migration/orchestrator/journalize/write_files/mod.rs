@@ -2,13 +2,10 @@ use super::*;
 
 #[cfg(test)]
 mod commit_plan;
-mod in_order;
-mod mark_waiting;
 mod planned_lib;
 
 #[cfg(test)]
 pub(in crate::migration::orchestrator) use commit_plan::commit_plan;
-use mark_waiting::mark_waiting;
 pub(in crate::migration::orchestrator) use planned_lib::planned_lib;
 
 /// What a run comes to.

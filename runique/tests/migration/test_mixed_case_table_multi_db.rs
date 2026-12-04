@@ -16,13 +16,14 @@
 //! `DATABASE_URL_MYSQL` / `DATABASE_URL_MYSQL_LOWER` in `.env.test`; without
 //! them those tests return early.
 
-use crate::helpers::{db, db_mysql, db_postgres};
 use runique::sea_orm::{
     ConnectionTrait, DatabaseConnection,
     sea_query::{Alias, ColumnDef, Expr, ExprTrait, ForeignKey, Index, Query, Table},
 };
 use sea_orm_migration::SchemaManager;
 use serial_test::serial;
+
+use crate::helpers::{db, db_mysql, db_postgres};
 
 const OWNERS: &str = "Rq_Case_Owners";
 const ITEMS: &str = "Rq_Case_Items";

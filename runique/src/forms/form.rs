@@ -1,7 +1,19 @@
 //! `Forms` — main form container: fields, validation, rendering, CSRF management.
+use std::future::Future;
+
+use axum::http::Method;
+use indexmap::IndexMap;
+use sea_orm::{DatabaseTransaction, DbErr};
+use serde::{
+    Serialize,
+    ser::{SerializeStruct, Serializer},
+};
+use serde_json::{Map, Value, json};
+
 use crate::{
     auth::current_user::CurrentUser,
     forms::{
+        constants::FORM_NAME_KEY,
         fields::{ChoiceField, FileSize, FormNameField, HiddenField, HoneypotField},
         generic::GenericField,
         renderer::FormRenderer,
@@ -9,25 +21,11 @@ use crate::{
         validator::{FormValidator, ValidationError},
     },
     http::Request,
-};
-use sea_orm::{DatabaseTransaction, DbErr};
-use serde_json::Map;
-
-use crate::{
-    forms::constants::FORM_NAME_KEY,
     log::TraceResult,
     security::{constants::CSRF_TOKEN_KEY, escape::html_escape},
     translation::{t, tf},
     utils::aliases::{FieldsMap, JsonMap, StrMap},
 };
-use axum::http::Method;
-use indexmap::IndexMap;
-use serde::{
-    Serialize,
-    ser::{SerializeStruct, Serializer},
-};
-use serde_json::{Value, json};
-use std::future::Future;
 
 /// How `save` may write: freely, or only through the gate, as `user`.
 #[derive(Clone, Debug, Default)]

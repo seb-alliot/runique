@@ -1,7 +1,8 @@
-use super::{postgres::rename_in_type, text::rename_in_rows};
-use crate::migration::{runtime::engine::enum_storage, types::EnumStorage};
 use sea_orm::DbErr;
 use sea_orm_migration::SchemaManager;
+
+use super::{postgres::rename_in_type, text::rename_in_rows};
+use crate::migration::{runtime::engine::enum_storage, types::EnumStorage};
 
 /// Renames the value `from` of the enum `name` to `to`, once for the enum
 /// whatever the number of columns that use it. `places` are those columns,

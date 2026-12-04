@@ -64,7 +64,9 @@ DATABASE_URL=postgres://runique_user:secure_password@localhost:5432/mon_projet
 
 Si `.env` désigne un moteur qui n'est pas compilé, l'application refuse de démarrer avec « driver not enabled » ; le message indique le moteur compilé, pour aligner l'un ou l'autre.
 
-Puis appliquez les migrations sur la nouvelle base : `runique migration up`.
+Faites ce choix **avant votre première migration**. Runique adapte une partie de ce qu'il génère à chaque moteur, au-dessus de SeaORM (les migrations d'un enum, par exemple, sont écrites pour le moteur du projet : un type natif sous PostgreSQL, du texte sous MySQL et SQLite). Des migrations écrites pour un moteur ne tiennent donc pas sur un autre, et changer de moteur un projet déjà migré n'est pas pris en charge : repartez d'une base neuve et de migrations neuves (supprimez les fichiers de migration et leurs lignes dans `lib.rs`, puis `runique makemigrations` et `runique migration up`).
+
+`runique makemigrations`, `migration up`, `down` et `status` vérifient que le moteur du `.env` est celui avec lequel le projet compile `runique`, et s'arrêtent s'ils diffèrent. Quand `migration/` est membre du workspace du projet (comme `runique new` l'écrit), il compile avec l'application : cargo lui donne les features de l'application, et le contrôle est celui de l'application. Hors du workspace, `migration/` compile seul : le moteur que son propre `Cargo.toml` donne à `runique` est vérifié aussi. Elle ne peut pas voir un changement fait aux trois endroits à la fois : celui-là est à votre charge.
 
 ### Exemples de `DATABASE_URL`
 
@@ -208,7 +210,7 @@ psql -U runique_user -d mon_projet -h localhost
 
 - **Un moteur par compilation.** L'ORM (SeaORM) ne parle qu'à un moteur à la fois (sauf `all-databases`, réservé aux outils). Rien n'empêche d'attacher **en plus** une base externe — Redis, MongoDB, un PostgreSQL de rab : clin d'œil à [`with_custom_db`](/docs/fr/configuration/builder).
 - **SQLite n'accepte qu'un écrivain à la fois** sur toute la base : sous forte charge en écriture, une requête peut attendre puis échouer (`SQLITE_BUSY`). C'est le moteur de développement ; préférez PostgreSQL en production.
-- **Les migrations générées sont communes à tous les moteurs** : ce qui ne concerne qu'un moteur (type natif `CREATE TYPE` des enums sous PostgreSQL, clés étrangères d'un cycle) est choisi à l'exécution, dans le fichier. Changer de moteur ne demande pas de régénérer les migrations, mais une **base neuve** : les données ne sont pas transférées d'un moteur à l'autre.
+- **Les migrations générées sont écrites pour le moteur du projet** : une partie de ce qui ne concerne qu'un moteur est choisie à l'exécution, dans le fichier (les clés étrangères d'un cycle), mais les migrations d'un enum sont écrites pour le moteur du projet. Changer de moteur un projet migré demande une **base neuve et des migrations neuves** : les données ne sont pas transférées d'un moteur à l'autre.
 
 ---
 

@@ -1,6 +1,7 @@
+use anyhow::Result;
+
 use super::read_all_enum_snapshots;
 use crate::migration::{builder_data::read::validate::validate_files, types::ParsedEnum};
-use anyhow::Result;
 
 /// The snapshots of `snapshots/enums/`, once they are read
 /// (`read_all_enum_snapshots`) and what could not be read is refused

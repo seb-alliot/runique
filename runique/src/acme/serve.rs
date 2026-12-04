@@ -1,5 +1,11 @@
 //! The server Runique runs when it holds the certificate itself: port 80 for
 //! the ACME challenge and the redirect, port 443 for the application.
+use std::{error::Error, net::SocketAddr, path::PathBuf, time::Duration};
+
+use axum::{Router, http::Uri};
+use tokio::net::TcpListener;
+use tracing::Level;
+
 use super::renewal::{cert_needs_renewal, obtain_and_store, renew_if_due};
 #[cfg(feature = "orm")]
 use crate::app::runique_app::connected_db_message;
@@ -7,10 +13,6 @@ use crate::{
     app::runique_app::{RuniqueApp, shutdown_signal},
     translation::{t, tf},
 };
-use axum::{Router, http::Uri};
-use std::{error::Error, net::SocketAddr, path::PathBuf, time::Duration};
-use tokio::net::TcpListener;
-use tracing::Level;
 
 impl RuniqueApp {
     /// HTTPS server with automatic Let's Encrypt certificate (ACME HTTP-01).
@@ -23,14 +25,16 @@ impl RuniqueApp {
         // Err = a crypto provider is already installed (rustls idiom) → harmless, not a
         // swallowed error: the goal (a default provider is in place) is met.
         let _ = rustls::crypto::ring::default_provider().install_default();
-        use super::ChallengeStore;
+        use std::{collections::HashMap, path::Path as FsPath, sync::Arc};
+
         use axum::{
             extract::{Path, State},
             response::Redirect,
             routing::get,
         };
-        use std::{collections::HashMap, path::Path as FsPath, sync::Arc};
         use tokio::sync::RwLock;
+
+        use super::ChallengeStore;
 
         let domain = self
             .engine

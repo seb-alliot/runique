@@ -8,11 +8,12 @@
 //! - `refresh_cache_for_user` met le cache à jour
 //! - Après `clear_cache`, `get_permissions` retourne None
 
+use serial_test::serial;
+
 use crate::helpers::{
     db_postgres,
     pk::{pk, pk_sql_literal_pg},
 };
-use serial_test::serial;
 
 // `#[serial]` : ces tests partagent la même base Postgres Docker que
 // `test_sea_migrate.rs`/`test_migrate.rs` (`migrate fresh` y droppe/recrée

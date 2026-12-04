@@ -1,6 +1,7 @@
+use std::net::{IpAddr, Ipv4Addr};
+
 use axum::{body::Body, extract::State, http::Request, middleware::Next, response::Response};
 use serde::{Deserialize, Serialize};
-use std::net::{IpAddr, Ipv4Addr};
 
 /// Real client IP extracted from the request after proxy chain validation.
 ///
@@ -198,8 +199,9 @@ pub async fn trusted_proxies_middleware(
     mut req: Request<Body>,
     next: Next,
 ) -> Response {
-    use axum::extract::ConnectInfo;
     use std::net::SocketAddr;
+
+    use axum::extract::ConnectInfo;
 
     let conn_ip = req
         .extensions()

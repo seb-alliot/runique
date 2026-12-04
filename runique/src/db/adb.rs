@@ -9,15 +9,17 @@
 //! point: every native SeaORM call (`.insert(db)`, `.one(db)`, `db.begin()`, …)
 //! takes `&ADb` as is, no `.as_ref()` needed.
 #[cfg(feature = "test-utils")]
-use crate::db::RuniqueDb;
+use std::time::Instant;
+use std::{future::Future, ops::Deref, pin::Pin, sync::Arc};
+
 use sea_orm::{
     AccessMode, ConnectionTrait, DatabaseConnection, DatabaseTransaction, DbBackend, DbErr,
     ExecResult, IsolationLevel, QueryResult, Statement, TransactionError, TransactionOptions,
     TransactionTrait,
 };
+
 #[cfg(feature = "test-utils")]
-use std::time::Instant;
-use std::{future::Future, ops::Deref, pin::Pin, sync::Arc};
+use crate::db::RuniqueDb;
 
 #[cfg(not(feature = "test-utils"))]
 type Inner = DatabaseConnection;

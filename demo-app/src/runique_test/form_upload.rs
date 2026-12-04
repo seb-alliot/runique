@@ -1,15 +1,17 @@
 //! An upload through `save`, outside the admin: the account form of
 //! `user_profile` (`avatar: image [upload_to: "avatars/"]`). Files live on
 //! disk, out of the test's transaction: each test removes the ones it made.
-use super::form_save::named_request;
-use crate::entities::user_profile;
+use std::path::{Path, PathBuf};
+
 use runique::{
     config::static_files::resolve_media_root,
     prelude::{runique_users::ActiveModel as UserActiveModel, *},
     runique_test::{TestFailure, runique_test},
 };
 use sea_orm::DbErr;
-use std::path::{Path, PathBuf};
+
+use super::form_save::named_request;
+use crate::entities::user_profile;
 
 /// A 1×1 PNG: the field checks the content, not only the extension.
 const PNG: &[u8] = &[

@@ -1,5 +1,16 @@
 //! `ErrorContext`: what an error page is rendered from — status, type, message,
 //! and in debug the template, the request and the chain of causes.
+use std::sync::{Arc, OnceLock};
+
+use axum::{
+    http::StatusCode,
+    response::{IntoResponse, Response},
+};
+use chrono::Utc;
+use sea_orm::DbErr;
+use serde::Serialize;
+use tera::Tera;
+
 use super::{
     debug_page::read_template_source,
     error::{RuniqueError, tera_error_line},
@@ -11,15 +22,6 @@ use crate::{
     translation::{t, tf},
     utils::aliases::StrMap,
 };
-use axum::{
-    http::StatusCode,
-    response::{IntoResponse, Response},
-};
-use chrono::Utc;
-use sea_orm::DbErr;
-use serde::Serialize;
-use std::sync::{Arc, OnceLock};
-use tera::Tera;
 
 static INTERNAL_TEMPLATES: OnceLock<Vec<&'static str>> = OnceLock::new();
 fn get_internal_templates() -> &'static [&'static str] {

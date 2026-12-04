@@ -1,8 +1,12 @@
-use super::read_rust_files::read_rust_files;
-use crate::migration::builder_data::read::treat::{ParsedModel, parse_model_from_source};
-use crate::utils::Refusal;
-use anyhow::Context;
 use std::{fs, path::Path};
+
+use anyhow::Context;
+
+use super::read_rust_files::read_rust_files;
+use crate::{
+    migration::builder_data::read::treat::{ParsedModel, parse_model_from_source},
+    utils::Refusal,
+};
 
 /// A file of the entities folder that declares a model.
 pub(crate) struct ModelFile {

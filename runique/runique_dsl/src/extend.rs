@@ -1,12 +1,15 @@
 //! `extend!{}`: adds fields to a framework table. Reuses the `model!{}` field
 //! and enum grammar.
-use crate::ast::{EnumDef, FormFieldDecl};
-use crate::message::say;
-use crate::parser::enum_default::validate_enum_defaults;
 use runique_i18n::keys::crates::dsl::error;
 use syn::{
     Ident, LitStr, Token, braced,
     parse::{Parse, ParseStream},
+};
+
+use crate::{
+    ast::{EnumDef, FormFieldDecl},
+    message::say,
+    parser::enum_default::validate_enum_defaults,
 };
 
 /// The framework tables `extend!{}` accepts.

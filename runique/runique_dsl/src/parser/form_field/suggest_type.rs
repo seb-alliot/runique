@@ -1,6 +1,7 @@
 //! "Did you mean?" suggestion for an unrecognized field type name.
-use crate::message::say;
 use runique_i18n::keys::crates::dsl::hint;
+
+use crate::message::say;
 
 pub(super) fn suggest_form_field_type(input: &str) -> String {
     let known = [

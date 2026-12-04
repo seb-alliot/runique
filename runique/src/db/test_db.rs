@@ -9,12 +9,13 @@
 //! tests stepping on each other in a shared database.
 #![cfg(feature = "test-utils")]
 
+use std::{future::Future, pin::Pin};
+
 use sea_orm::{
     AccessMode, ConnectionTrait, DatabaseConnection, DatabaseTransaction, DbBackend, DbErr,
     ExecResult, IsolationLevel, QueryResult, Statement, TransactionError, TransactionOptions,
     TransactionTrait,
 };
-use std::{future::Future, pin::Pin};
 
 /// Either a real [`DatabaseConnection`] or an already-open
 /// [`DatabaseTransaction`]. The test harness uses the latter to wrap a test,

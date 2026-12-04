@@ -1,6 +1,7 @@
+use anyhow::Result;
+
 use super::refuse_if_any;
 use crate::migration::utils::treat::destructive::treat::DestructiveItem;
-use anyhow::Result;
 
 /// Refuses the run when it holds destructive elements, unless `force`: each
 /// shown on its line.

@@ -1,14 +1,16 @@
 //! E-mail client (`lettre`) — SMTP + console backends, async sending, Tera template support.
-use crate::{
-    config::env::env_keyword,
-    translation::{t, tf},
-};
+use std::{env::var, sync::OnceLock};
+
 use lettre::{
     AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor, message::header::ContentType,
     transport::smtp::authentication::Credentials,
 };
-use std::{env::var, sync::OnceLock};
 use tera::{Context, Tera};
+
+use crate::{
+    config::env::env_keyword,
+    translation::{t, tf},
+};
 
 // ─── Backend ─────────────────────────────────────────────────────────────────
 

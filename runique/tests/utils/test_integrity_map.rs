@@ -2,10 +2,11 @@
 //! Written from cargo-mutants survivors (2026-10-07): the map was never tested,
 //! and a stale map is exactly what blocked runique.io's CSS on 2026-10-07.
 
-use crate::helpers::temp::TempDir;
 use base64::{Engine, engine::general_purpose::STANDARD};
 use runique::templates::integrity::build_integrity_map;
 use sha2::{Digest, Sha384};
+
+use crate::helpers::temp::TempDir;
 
 #[test]
 fn every_file_gets_its_sha384_under_its_relative_path() {

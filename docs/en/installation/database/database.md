@@ -64,7 +64,9 @@ DATABASE_URL=postgres://runique_user:secure_password@localhost:5432/my_project
 
 When `.env` names an engine that isn't compiled, the app refuses to start with "driver not enabled"; the message names the compiled engine, so you can align one or the other.
 
-Then apply the migrations to the new database: `runique migration up`.
+Make that choice **before your first migration**. Runique adapts part of what it generates to each engine, on top of SeaORM (an enum's migrations, for instance, are written for the project's engine: a native type under PostgreSQL, text under MySQL and SQLite). Migrations written for one engine therefore don't hold on another, and switching a project that is already migrated isn't supported: start again from a fresh database and new migrations (delete the migration files and their lines in `lib.rs`, then `runique makemigrations` and `runique migration up`).
+
+`runique makemigrations`, `migration up`, `down` and `status` check that the engine of `.env` is the one the project compiles `runique` with, and stop when they differ. When `migration/` is a member of the project's workspace (as `runique new` writes it), it builds with the app: cargo gives it the app's features, and the check is the app's. Out of the workspace, `migration/` builds alone: the engine its own `Cargo.toml` gives `runique` is checked too. It can't see a switch made in all three places at once: that one is on you.
 
 ### `DATABASE_URL` examples
 
@@ -208,7 +210,7 @@ psql -U runique_user -d my_project -h localhost
 
 - **One engine per build.** The ORM (SeaORM) talks to a single engine at a time (except `all-databases`, meant for tools). Nothing stops you from attaching **another** external database — Redis, MongoDB, a spare PostgreSQL: a nod to [`with_custom_db`](/docs/en/configuration/builder).
 - **SQLite accepts one writer at a time** over the whole database: under heavy write load, a query may wait, then fail (`SQLITE_BUSY`). It is the development engine; prefer PostgreSQL in production.
-- **The generated migrations are shared by every engine**: what concerns one engine only (PostgreSQL's native `CREATE TYPE` for enums, the foreign keys of a cycle) is chosen at run time, in the file. Switching engines needs no new migrations, but a **fresh database**: data isn't carried from one engine to another.
+- **The generated migrations are written for the project's engine**: part of what concerns one engine only is chosen at run time, in the file (the foreign keys of a cycle), but an enum's migrations are written for the engine of the project. Switching engines on a migrated project needs a **fresh database and new migrations**: data isn't carried from one engine to another.
 
 ---
 

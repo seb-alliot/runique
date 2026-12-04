@@ -1,12 +1,13 @@
 //! Rename 3: what the variant refuses.
 pub(crate) mod name_too_long;
 
+use anyhow::Result;
+
 use super::{Rename, treat::RenamePlaced};
 use crate::migration::{
     data::{Order, table},
     utils::refuse_long_names,
 };
-use anyhow::Result;
 
 /// The placed couples, once what the variant refuses is passed.
 #[derive(Clone, Debug, PartialEq, Default)]

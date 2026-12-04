@@ -1,3 +1,5 @@
+use runique::prelude::*;
+
 use crate::{
     backend::{
         account::{handle_delete_account, render_profile},
@@ -18,7 +20,6 @@ use crate::{
         SearchDemoForm,
     },
 };
-use runique::prelude::*;
 
 pub async fn erreur_502(mut request: Request) -> AppResult<Response> {
     inject_globals(&mut request).await;

@@ -8,13 +8,14 @@
 //!
 //! Postgres/MySQL need `docker compose up -d` and `DATABASE_URL_PG` /
 //! `DATABASE_URL_MYSQL` in `.env.test`; without them those tests return early.
-use crate::helpers::{db_mysql, db_postgres};
 use runique::sea_orm::{
     ConnectionTrait, Database, DatabaseConnection,
     sea_query::{Alias, ColumnDef, Table},
 };
 use runique_cli::migration::{col_type_method, parse_model_from_source};
 use serial_test::serial;
+
+use crate::helpers::{db_mysql, db_postgres};
 
 /// One DSL type: a `model!{}` with a single required field `v` of that type,
 /// the same declaration as text for the CLI's parser, and a round trip.

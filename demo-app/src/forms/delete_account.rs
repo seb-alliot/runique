@@ -1,6 +1,7 @@
-use crate::backend::lang::visitor_lang;
 use runique::{axum::http::HeaderMap, prelude::*};
 use serde::Serialize;
+
+use crate::backend::lang::visitor_lang;
 
 /// The account deletion confirmation: the current password, read as typed
 /// (never hashed) to be checked against the stored one.

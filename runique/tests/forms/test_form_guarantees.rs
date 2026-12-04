@@ -1,10 +1,8 @@
 //! Form engine guarantees, written from cargo-mutants survivors (2026-10-02):
 //! each test fails when the matching check is altered — not only when the
 //! form misbehaves today.
-use crate::helpers::{
-    handler_req::build_handler_req,
-    server::{build_engine, build_engine_with},
-};
+use std::{collections::HashMap, sync::Arc};
+
 use axum::http::Method;
 use runique::{
     forms::{
@@ -22,7 +20,11 @@ use runique::{
     prelude::ValidationForm,
     utils::aliases::StrMap,
 };
-use std::{collections::HashMap, sync::Arc};
+
+use crate::helpers::{
+    handler_req::build_handler_req,
+    server::{build_engine, build_engine_with},
+};
 
 fn tera(templates: &[(&str, &str)]) -> Arc<tera::Tera> {
     let mut tera = tera::Tera::default();

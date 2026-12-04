@@ -4,7 +4,8 @@
 //! Chaque test vérifie un résultat concret (Ok/Err, contenu des erreurs, valeur
 //! nettoyée), pas seulement "ça n'a pas planté".
 
-use crate::helpers::{handler_req::build_handler_req, server::build_engine};
+use std::collections::HashMap;
+
 use axum::http::Method;
 use runique::{
     forms::{
@@ -14,7 +15,8 @@ use runique::{
     },
     prelude::ValidationForm,
 };
-use std::collections::HashMap;
+
+use crate::helpers::{handler_req::build_handler_req, server::build_engine};
 
 const NAME: &str = "f";
 

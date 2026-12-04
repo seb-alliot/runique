@@ -5,17 +5,19 @@
 //! (`forms`, `middleware`, `session`, `auth`, `admin`, `db`, `mailer`, `migration`,
 //! `templates`, `errors`, `builder`). Each leaf is an `Option<Level>` — `None` means
 //! the event is disabled (zero cost).
-use crate::config::env::{is_debug, is_dev};
 use std::{
     ffi::OsStr,
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
 };
+
 use tracing_appender::non_blocking::WorkerGuard;
 use tracing_subscriber::{
     EnvFilter, Layer, Registry, fmt, fmt::format::FmtSpan, layer::SubscriberExt,
     util::SubscriberInitExt,
 };
+
+use crate::config::env::{is_debug, is_dev};
 
 mod admin;
 mod auth;
@@ -549,8 +551,9 @@ macro_rules! runique_log {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use tracing_subscriber::layer::SubscriberExt;
+
+    use super::*;
 
     /// Unique temp directory per test, so parallel runs don't clobber each other.
     fn unique_dir(tag: &str) -> PathBuf {

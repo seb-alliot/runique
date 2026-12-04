@@ -2,6 +2,14 @@
 //! what it accepts, the staged files waiting to move, the ones moved, and the
 //! value they replace. `MediaField`: images, audio and video, each checked by
 //! its content.
+use std::{io::ErrorKind, sync::Arc};
+
+use sea_orm::{
+    Value,
+    sea_query::{ColumnType, StringLen},
+};
+use tokio::fs::File;
+
 use super::file::{
     AllowedExtensions, FileSize, FileUploadConfig, IntoUploadPath, checked_upload_relative,
     cleanup_files, ensure_safe_upload_dir, is_staged_upload, is_valid_image_content,
@@ -18,12 +26,6 @@ use crate::{
     translation::{t, tf},
     utils::aliases::ATera,
 };
-use sea_orm::{
-    Value,
-    sea_query::{ColumnType, StringLen},
-};
-use std::{io::ErrorKind, sync::Arc};
-use tokio::fs::File;
 
 /// What the visitor reads when an upload can't be written: the detail (a
 /// server path, an OS error) goes to the log only.
@@ -814,9 +816,10 @@ impl FormField for MediaField {
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use super::*;
     use crate::config::static_files::{MEDIA_ENV_LOCK, restore_media_root};
-    use std::fs;
 
     /// A media root of its own, with a staging folder: what a request's
     /// upload leaves. Removed, and `MEDIA_ROOT` put back, when dropped.

@@ -1,6 +1,7 @@
+use anyhow::Result;
+
 use super::{MigrationFile, MigrationStatus};
 use crate::utils::Refusal;
-use anyhow::Result;
 
 /// Refuses every migration of status `Unknown` among `files`, all named at
 /// once: the database is not the one of this project. The same refusal for

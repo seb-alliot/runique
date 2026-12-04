@@ -186,10 +186,9 @@ impl StaticConfig {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     // std::env::set_var is not thread-safe — serialize all env-mutating tests
     // (shared with the tests in file.rs through the module-level mutex).
-    use super::MEDIA_ENV_LOCK as ENV_LOCK;
+    use super::{MEDIA_ENV_LOCK as ENV_LOCK, *};
 
     #[test]
     fn current_dir_str_is_absolute() {

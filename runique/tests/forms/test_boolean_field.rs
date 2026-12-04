@@ -1,7 +1,8 @@
 //! Tests — forms/fields/boolean.rs : BooleanField builders et validate()
 
-use runique::forms::{fields::boolean::BooleanField, traits::form_field::FormField};
 use std::sync::Arc;
+
+use runique::forms::{fields::boolean::BooleanField, traits::form_field::FormField};
 use tera::Tera;
 
 fn minimal_tera() -> Arc<Tera> {

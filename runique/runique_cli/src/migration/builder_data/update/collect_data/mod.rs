@@ -1,8 +1,13 @@
 //! Update 1: what the finds found.
 use super::Update;
-use crate::migration::builder_data::read::apply::compared::{compared_extensions, compared_tables};
 use crate::migration::{
-    builder_data::{read::ReadState, rename::RenameFound},
+    builder_data::{
+        read::{
+            ReadState,
+            apply::compared::{compared_extensions, compared_tables},
+        },
+        rename::RenameFound,
+    },
     data::{
         column::{self, update::UpdateColumn},
         enum_column::{self, update::UpdateEnumColumn},

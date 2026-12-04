@@ -15,17 +15,17 @@ mod without_marker;
 mod write_files;
 
 pub(crate) use action_and_table::action_and_table;
+use anyhow::Result;
 pub use dropped_table::dropped_table;
 pub use enum_target::enum_target;
 pub use migration_target::migration_target;
 pub use record_applied::{Recorded, record_applied};
 pub use renamed_table::renamed_table;
+use runique_dsl::ast::PkType;
 pub use scan_entities::scan_entities;
 pub use without_marker::without_marker;
 
 use crate::master::Paths;
-use anyhow::Result;
-use runique_dsl::ast::PkType;
 
 /// Gives the migrations of `to_finish` the end of their application, see
 /// [`record_applied`].

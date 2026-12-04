@@ -3,12 +3,12 @@
 //! own `up` migrations. The admin's history table is created here too; only
 //! its use (entity, pages) belongs to the admin.
 use sea_orm::DbErr;
-
-use crate::auth::constants::resource_key::FRAMEWORK_KEYS;
 use sea_query::{
     Alias, Check, ColumnDef, Expr, ExprTrait, ForeignKey, ForeignKeyAction, Index,
     IndexCreateStatement, Table, TableCreateStatement,
 };
+
+use crate::auth::constants::resource_key::FRAMEWORK_KEYS;
 
 /// A column pointing at `eihwaz_users.id`, of the same type: a FK of another
 /// type fails on Postgres.
@@ -665,8 +665,9 @@ impl sea_orm_migration::MigrationTrait for AdminTableMigration {
 
 #[cfg(test)]
 mod name_tests {
-    use super::*;
     use sea_orm_migration::MigrationName;
+
+    use super::*;
 
     // The list and the migrations can't drift apart: each name once, no other.
     #[test]

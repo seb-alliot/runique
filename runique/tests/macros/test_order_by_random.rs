@@ -15,9 +15,8 @@
 //! `DATABASE_URL_MYSQL` in `.env.test`. Absent → each test returns
 //! immediately (skip), same convention as `test_user_model_multi_db.rs`.
 
-#[cfg(feature = "pk-uuid")]
-use crate::helpers::pk::pk;
-use crate::helpers::{db, db_mysql, db_postgres};
+use std::collections::HashSet;
+
 use runique::{
     auth::user,
     macros::database::query::RuniqueQueryBuilder,
@@ -28,7 +27,10 @@ use runique::{
     utils::ADb,
 };
 use serial_test::serial;
-use std::collections::HashSet;
+
+#[cfg(feature = "pk-uuid")]
+use crate::helpers::pk::pk;
+use crate::helpers::{db, db_mysql, db_postgres};
 
 // Same multi-engine DROP/CREATE dance as `test_user_model_multi_db.rs` — see
 // that file's comment for why Postgres needs CASCADE and MySQL needs the

@@ -1,10 +1,11 @@
 // Tests — ChoiceField, RadioField, CheckboxField
 
+use std::sync::Arc;
+
 use runique::forms::{
     fields::choice::{CheckboxField, ChoiceField, ChoiceOption, RadioField},
     traits::form_field::FormField,
 };
-use std::sync::Arc;
 use tera::Tera;
 
 fn minimal_tera() -> Arc<Tera> {

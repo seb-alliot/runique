@@ -9,7 +9,7 @@ use super::*;
 pub fn generate_drop_file(
     deleted: &DeleteTable,
     enums: &[DeleteEnumType],
-    keys: &CycleKeys<'_>,
+    keys: &CycleKeys,
 ) -> String {
     let (create, drop) = create_bodies(&deleted.table, keys, enums, true);
     migration_file(&drop, &create)

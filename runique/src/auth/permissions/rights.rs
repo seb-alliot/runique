@@ -1,11 +1,12 @@
 //! What a user CAN do on a resource: the rights the admin's gate and the
 //! developer's own views both read.
+use sea_orm::{EntityTrait, IdenStatic, Iterable, PrimaryKeyToColumn};
+
 use crate::auth::{
     constants::resource_key::FRAMEWORK_KEYS,
     current_user::CurrentUser,
     permissions::{ColumnRight, Permission, rank::Rang},
 };
-use sea_orm::{EntityTrait, IdenStatic, Iterable, PrimaryKeyToColumn};
 
 /// Everything a user may do on one resource, decided once by the rank: the
 /// table's rights and, column by column, read / create / update.

@@ -43,7 +43,8 @@
     "key_name_too_long": "  {} ({} characters, max {}) — shorten the table name, '{}', or the target table name",
     "index_name_too_long": "  {} ({} characters, max {}) — shorten the table or column names in this index",
     "destructive_drop_enum_type": "  {}: enum type {} dropped with the table, once no column uses it",
-    "enum_value_without_change": "The value `{}` leaves the enum `{}`, but these columns use it: {}\nRunique doesn't guess what becomes of their rows: on the value they are to take, declare `[changed_from: \"{}\"]`. `--force` doesn't lift this refusal. Nothing was written."
+    "enum_value_without_change": "The value `{}` leaves the enum `{}`, but these columns use it: {}\nRunique doesn't guess what becomes of their rows: on the value they are to take, declare `[changed_from: \"{}\"]`. `--force` doesn't lift this refusal. Nothing was written.",
+    "sqlite_key_change": "Table `{}`: a foreign key is added to or removed from this existing table. SQLite can't do it without rebuilding the table, which Runique doesn't support yet. Take the key change out of the model, or make it on PostgreSQL or MySQL. `--force` doesn't lift this refusal. Nothing was written."
   },
   "info": {
     "files_ready": "{} file(s) ready to migrate.",

@@ -9,12 +9,13 @@
 //!
 //! The MySQL user needs the right to create those databases:
 //! `GRANT ALL PRIVILEGES ON \`runique\_test\_%\`.* TO 'runique'@'%';`
-use runique::sea_orm::{ConnectionTrait, Database};
 use std::{
     collections::HashMap,
     hash::{DefaultHasher, Hash, Hasher},
     sync::LazyLock,
 };
+
+use runique::sea_orm::{ConnectionTrait, Database};
 
 /// Databases already created by this process: `key` → isolated URL.
 static READY: LazyLock<tokio::sync::Mutex<HashMap<String, String>>> =

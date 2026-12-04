@@ -1,3 +1,5 @@
+use anyhow::Result;
+
 use crate::{
     migration::{
         builder_data::{
@@ -8,7 +10,6 @@ use crate::{
     },
     utils::Refusal,
 };
-use anyhow::Result;
 
 /// Refuses the run when a value leaves an enum that a column still uses and
 /// the models don't say which value its rows take (`changed_from` on that

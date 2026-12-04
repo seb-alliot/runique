@@ -33,15 +33,17 @@ fn place(couple: &Rename) -> Order {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::migration::data::{
-        column::rename::RenameColumn,
-        enum_type::rename::RenameEnumType,
-        enum_value::rename::RenameEnumValue,
-        index::{rename::RenameIndex, sample_index},
-        key::{rename::RenameKey, sample_key},
-        table::rename::RenameTable,
+    use crate::migration::{
+        data::{
+            column::rename::RenameColumn,
+            enum_type::rename::RenameEnumType,
+            enum_value::rename::RenameEnumValue,
+            index::{rename::RenameIndex, sample_index},
+            key::{rename::RenameKey, sample_key},
+            table::rename::RenameTable,
+        },
+        types::RenamedKey,
     };
-    use crate::migration::types::RenamedKey;
 
     #[test]
     fn each_couple_is_given_its_place_and_goes_through_to_the_answer() {

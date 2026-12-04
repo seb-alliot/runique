@@ -1,13 +1,6 @@
 //! Contributions with data that should go through and data the database must
 //! turn down. Each test prints what it tried and what came back, so the
 //! output reads like a log of the run.
-use crate::{
-    backend::contribution::list_contributions,
-    entities::contribution::{
-        ActiveModel as ContributionActiveModel, Column as ContributionColumn, ContributionType,
-        Entity as ContributionEntity,
-    },
-};
 use runique::{
     auth::{
         current_user::CurrentUser,
@@ -20,6 +13,14 @@ use runique::{
     runique_test::{TestFailure, expect_db_error, runique_test},
 };
 use sea_orm::DbErr;
+
+use crate::{
+    backend::contribution::list_contributions,
+    entities::contribution::{
+        ActiveModel as ContributionActiveModel, Column as ContributionColumn, ContributionType,
+        Entity as ContributionEntity,
+    },
+};
 
 const TITLE: &str = "runique_test contribution";
 

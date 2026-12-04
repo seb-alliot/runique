@@ -1,8 +1,9 @@
 //! `auto_now` / `auto_now_update` are kept by the entity itself
 //! (`ActiveModelBehavior::before_save`), the same on every engine — they used
 //! to rely on a Postgres trigger (and `ON UPDATE` on MySQL), SQLite had nothing.
-use crate::helpers::db;
 use runique::sea_orm::{ActiveModelTrait, ActiveValue::Set, EntityTrait, IntoActiveModel};
+
+use crate::helpers::db;
 
 mod stamps {
     use runique::prelude::*;
@@ -134,9 +135,10 @@ mod accounts_ext {
 macro_rules! account_dates_tests {
     ($module:ident, $model:path) => {
         mod $module {
+            use runique::sea_orm::{ActiveModelBehavior, ActiveValue};
+
             use super::old;
             use crate::helpers::db;
-            use runique::sea_orm::{ActiveModelBehavior, ActiveValue};
 
             type Account = $model;
 

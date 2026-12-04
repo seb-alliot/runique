@@ -1,11 +1,5 @@
 //! Axum middlewares for the admin space — redirection if not authenticated, permission verification.
-use crate::{
-    auth::{BuiltinUserEntity, session::session_is_current},
-    flash::extractor::Message,
-};
-use sea_orm::DbErr;
 use std::sync::Arc;
-use tracing::Level;
 
 use axum::{
     Extension,
@@ -14,16 +8,20 @@ use axum::{
     middleware::Next,
     response::{IntoResponse, Redirect, Response},
 };
+use sea_orm::DbErr;
 use tower_sessions::Session;
+use tracing::Level;
 
 use crate::{
     admin::router::routes::AdminState,
     auth::{
+        BuiltinUserEntity,
         current_user::CurrentUser,
         permissions::{load_rights, rank::Rang},
-        session::{get_user_id, logout},
+        session::{get_user_id, logout, session_is_current},
         user_trait::RuniqueUser,
     },
+    flash::extractor::Message,
     http::RequestExtensions,
     log::TraceResult,
     schema::pk::Pk,
@@ -273,8 +271,9 @@ fn came_from_admin(headers: &HeaderMap, prefix: &str) -> bool {
 
 #[cfg(test)]
 mod came_from_admin_tests {
-    use super::came_from_admin;
     use axum::http::{HeaderMap, HeaderValue, header};
+
+    use super::came_from_admin;
 
     fn headers(referer: &'static str) -> HeaderMap {
         let mut h = HeaderMap::new();
@@ -324,6 +323,18 @@ mod came_from_admin_tests {
 
 #[cfg(all(test, feature = "sqlite"))]
 mod admin_access_constraint_tests {
+    use std::sync::Arc;
+
+    use axum::{
+        Extension, Router,
+        body::Body,
+        extract::Request,
+        http::{StatusCode, header},
+        middleware::{self, Next},
+        routing::get,
+    };
+    use tower::ServiceExt;
+
     use super::admin_access;
     use crate::{
         admin::router::routes::AdminState,
@@ -333,16 +344,6 @@ mod admin_access_constraint_tests {
             permissions::{Groupe, rank::Rang},
         },
     };
-    use axum::{
-        Extension, Router,
-        body::Body,
-        extract::Request,
-        http::{StatusCode, header},
-        middleware::{self, Next},
-        routing::get,
-    };
-    use std::sync::Arc;
-    use tower::ServiceExt;
 
     fn user(rang: Rang, staff_group: bool) -> CurrentUser {
         CurrentUser {
@@ -534,6 +535,20 @@ mod admin_access_constraint_tests {
 
 #[cfg(all(test, feature = "sqlite"))]
 mod declared_route_constraint_tests {
+    use std::sync::Arc;
+
+    use axum::{
+        Extension, Router,
+        body::Body,
+        extract::Request,
+        http::StatusCode,
+        middleware::{self, Next},
+        routing::get,
+    };
+    use sea_orm::{ActiveModelTrait, ActiveValue::Set, ConnectionTrait, Schema};
+    use tower::ServiceExt;
+    use tower_sessions::{MemoryStore, Session};
+
     use super::declared_route_access;
     use crate::{
         admin::router::routes::AdminState,
@@ -548,18 +563,6 @@ mod declared_route_constraint_tests {
         schema::Pk,
         utils::aliases::AEngine,
     };
-    use axum::{
-        Extension, Router,
-        body::Body,
-        extract::Request,
-        http::StatusCode,
-        middleware::{self, Next},
-        routing::get,
-    };
-    use sea_orm::{ActiveModelTrait, ActiveValue::Set, ConnectionTrait, Schema};
-    use std::sync::Arc;
-    use tower::ServiceExt;
-    use tower_sessions::{MemoryStore, Session};
 
     /// Two admins, to tell the right one, and a plain member.
     async fn engine() -> AEngine {

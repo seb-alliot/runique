@@ -1,6 +1,7 @@
 //! Tracing subscriber initialization — used by the CLI; web apps use `RuniqueLog`.
-use crate::log::RuniqueLog;
 use tracing_appender::non_blocking::WorkerGuard;
+
+use crate::log::RuniqueLog;
 
 /// Initializes the tracing subscriber with default parameters.
 /// Used by the Runique CLI — web applications don't need to call it

@@ -1,18 +1,20 @@
 //! `RuniqueError`: what went wrong inside the framework, by kind, with the
 //! level it is logged at and the response it becomes.
+use std::sync::Arc;
+
+use axum::{
+    http::StatusCode,
+    response::{IntoResponse, Response},
+};
+use tera::ErrorKind;
+use thiserror::Error;
+use tracing::{error, info};
+
 use super::{
     build::BuildError,
     context::{ErrorContext, ErrorType},
 };
 use crate::translation::{t, tf};
-use axum::{
-    http::StatusCode,
-    response::{IntoResponse, Response},
-};
-use std::sync::Arc;
-use tera::ErrorKind;
-use thiserror::Error;
-use tracing::{error, info};
 
 /// Global `Result` alias for the framework.
 pub type RuniqueResult<T> = Result<T, RuniqueError>;
@@ -247,12 +249,13 @@ impl IntoResponse for RuniqueError {
 // checked that it doesn't panic.
 #[cfg(test)]
 mod tests {
+    use tracing_test::traced_test;
+
     use super::RuniqueError;
     use crate::{
         errors::build::BuildError,
         translation::{Lang, with_lang},
     };
-    use tracing_test::traced_test;
 
     /// One captured line at `level` carrying `message`.
     fn logged(lines: &[&str], level: &str, message: &str) -> Result<(), String> {

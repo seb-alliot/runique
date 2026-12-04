@@ -1,7 +1,8 @@
 //! What the start does before anything else: the traces, then the project's
 //! translations and its time zone.
-use crate::{config::RuniqueConfig, errors::build::BuildError, log::log_init};
 use tracing_appender::non_blocking::WorkerGuard;
+
+use crate::{config::RuniqueConfig, errors::build::BuildError, log::log_init};
 
 /// Turns the traces on, with the channels `.env` asks for (DEBUG, RUNIQUE_ENV)
 /// under those set by hand. First of all: `TemplateLoader::init()` and the
@@ -29,8 +30,9 @@ pub(super) fn check_timezone(timezone: &str) -> Result<(), BuildError> {
 /// read as translations stops the start; what it leaves untranslated or
 /// misspells is only said.
 pub(super) fn load_project_locales(wanted: Option<&str>) -> Result<(), BuildError> {
-    use crate::translation::{Lang, keys::framework::build, load_project, project_dir, tf};
     use runique_i18n::{set_default_lang, set_lang};
+
+    use crate::translation::{Lang, keys::framework::build, load_project, project_dir, tf};
 
     let report = load_project(&project_dir())
         .map_err(|e| BuildError::validation(tf(build::error::LOCALES_INVALID, &[e])))?;

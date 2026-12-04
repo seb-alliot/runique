@@ -1,10 +1,6 @@
 //! Aegis: extraction and normalization of the request body (multipart, urlencoded, JSON, GET).
-use super::{BodyRefusal, multipart::parse_multipart_guarded};
-use crate::{
-    forms::prisme::multipart::Lease,
-    translation::{t, tf},
-    utils::aliases::{ARuniqueConfig, StrMap, StrVecMap},
-};
+use std::{collections::HashMap, path::Path};
+
 use axum::{
     body::Body,
     extract::{FromRequest, Multipart},
@@ -12,8 +8,14 @@ use axum::{
 };
 use form_urlencoded;
 use http_body_util::BodyExt;
-use std::{collections::HashMap, path::Path};
 use tracing::warn;
+
+use super::{BodyRefusal, multipart::parse_multipart_guarded};
+use crate::{
+    forms::prisme::multipart::Lease,
+    translation::{t, tf},
+    utils::aliases::{ARuniqueConfig, StrMap, StrVecMap},
+};
 
 /// Largest body read into memory (urlencoded, JSON): the multipart limit is
 /// streamed to disk, these would be held in RAM.

@@ -1,10 +1,11 @@
 //! Rename 1: what the finds found.
 use super::Rename;
-use crate::migration::builder_data::read::apply::compared::{
-    compared_enums, compared_extensions, compared_tables,
-};
 use crate::migration::{
-    builder_data::read::{ReadState, treat::NameChange},
+    builder_data::read::{
+        ReadState,
+        apply::compared::{compared_enums, compared_extensions, compared_tables},
+        treat::NameChange,
+    },
     data::{
         column::{self, rename::RenameColumn},
         enum_type::{self, rename::RenameEnumType},

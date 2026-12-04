@@ -52,8 +52,9 @@ pub(crate) mod user {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use sea_orm::{EntityName, IdenStatic, Iterable};
+
+    use super::*;
 
     // The copy names the same migrations, in the same order.
     #[test]

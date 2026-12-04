@@ -28,15 +28,14 @@ impl Recover {
     /// Hands what the master gave to the data builder and takes its answer
     /// (`builder_data::read`): what the project declares, the status of its
     /// migrations, what it has migrated. What the read refuses stops the
-    /// run here, before anything is compared or written. Then the migration
-    /// crate is written when the project has none.
+    /// run here, before anything is compared or written. The migration crate
+    /// is there: the master refused a project without it.
     pub(in crate::migration::orchestrator) async fn transmit(
         self,
         orchestrator: &BuilderOrchestrator<'_>,
     ) -> Result<Transmit> {
         let migrations_path = orchestrator.migrations_path();
         let state = read(orchestrator.from_master).await?;
-        init_migrate::ensure(migrations_path, orchestrator.engine().into())?;
         fs::create_dir_all(snapshot_dir(migrations_path))?;
         Ok(Transmit {
             recover: self,

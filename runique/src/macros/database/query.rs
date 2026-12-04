@@ -1,4 +1,10 @@
 //! `RuniqueQueryBuilder<E>` — Django-style query builder: filter, exclude, order_by, limit, all, get, count…
+use axum::http::StatusCode;
+use sea_orm::{
+    ColumnTrait, Condition, DbErr, EntityTrait, ExprTrait, IntoSimpleExpr, JoinType, QueryFilter,
+    QueryOrder, QuerySelect, Related, RelationDef, Select, SelectTwo, Value,
+};
+
 /// Django-inspired query builder for SeaORM
 ///
 /// This struct wraps SeaORM's `Select<E>` and provides convenient,
@@ -62,11 +68,6 @@ use crate::{
     http::request::Request,
     translation::t,
     utils::aliases::AppResult,
-};
-use axum::http::StatusCode;
-use sea_orm::{
-    ColumnTrait, Condition, DbErr, EntityTrait, ExprTrait, IntoSimpleExpr, JoinType, QueryFilter,
-    QueryOrder, QuerySelect, Related, RelationDef, Select, SelectTwo, Value,
 };
 
 /// Django-style query builder wrapping a SeaORM `Select<E>`. Built by
@@ -315,9 +316,10 @@ impl<T: EntityTrait> Queryable for T {}
 #[cfg(feature = "sqlite")]
 #[cfg(test)]
 mod tests {
+    use sea_orm::{ActiveModelTrait, Set, entity::prelude::*};
+
     use super::*;
     use crate::search;
-    use sea_orm::{ActiveModelTrait, Set, entity::prelude::*};
 
     // Test model definition
     #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Eq)]

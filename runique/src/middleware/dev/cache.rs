@@ -1,5 +1,4 @@
 //! Cache-control middleware — injects `Cache-Control: no-cache` in development to force reloading.
-use crate::utils::aliases::AEngine;
 use axum::{
     body::Body,
     extract::{Request, State},
@@ -7,6 +6,8 @@ use axum::{
     middleware::Next,
     response::Response,
 };
+
+use crate::utils::aliases::AEngine;
 
 /// Forces `Cache-Control: no-cache, no-store, must-revalidate` (plus `Pragma`
 /// and `Expires`) on responses when the app is in development and the request

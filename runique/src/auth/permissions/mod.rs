@@ -1,16 +1,18 @@
 //! Admin permissions: groups and rights loaded from the database.
-use crate::{auth::current_user::CurrentUser, schema::pk::Pk};
 use sea_orm::DbErr;
+
+use crate::{auth::current_user::CurrentUser, schema::pk::Pk};
 pub mod group;
 pub mod group_rights;
 pub mod rank;
 pub mod rights;
 pub mod user_groups;
-use crate::auth::{permissions::rank::Rang, user};
 use sea_orm::{
     ColumnTrait, Condition, ConnectionTrait, EntityTrait, JoinType, QueryFilter, QuerySelect,
     RelationTrait,
 };
+
+use crate::auth::{permissions::rank::Rang, user};
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Memory structures

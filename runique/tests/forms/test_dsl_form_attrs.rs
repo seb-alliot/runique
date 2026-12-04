@@ -1,13 +1,14 @@
 //! What `model!{}` makes of a field's attributes: the admin form's limits,
 //! rows, label and upload settings, the schema's column types and meta, and
 //! the enums it declares.
-use crate::utils::env::{restore_media_root, set_env};
 use runique::{
     forms::{Forms, traits::runique_form::FormAccess},
     schema::OrderDir,
     sea_orm::{ActiveEnum, sea_query::ColumnType},
 };
 use serial_test::serial;
+
+use crate::utils::env::{restore_media_root, set_env};
 
 mod attrs {
     use runique::prelude::*;

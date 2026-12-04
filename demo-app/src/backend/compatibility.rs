@@ -3,8 +3,9 @@
 //! `docker-compose.yml`, both at compile time: when a dependency moves, the
 //! page follows without anyone editing it. Only the defaults and practices
 //! below them are written by hand (`docs/{fr,en}/COMPATIBILITY*.md`).
-use crate::backend::{inject_globals, lang::visitor_lang, split_markdown_sections};
 use runique::prelude::*;
+
+use crate::backend::{inject_globals, lang::visitor_lang, split_markdown_sections};
 
 const MANIFEST: &str = include_str!("../../../Cargo.toml");
 const COMPOSE: &str = include_str!("../../../docker-compose.yml");

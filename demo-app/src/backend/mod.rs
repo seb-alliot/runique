@@ -17,9 +17,8 @@ pub mod seeds;
 pub use cards::*;
 pub use cron_auth::delete_accounts_inactive;
 pub use pages::*;
-pub use seeds::run_seeds;
-
 use runique::prelude::*;
+pub use seeds::run_seeds;
 
 #[derive(serde::Serialize)]
 pub struct FieldGroup {

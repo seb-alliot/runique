@@ -247,8 +247,9 @@ fn test_error_context_environment_info() {
 
 #[test]
 fn test_app_package_reads_the_project_manifest() {
-    use crate::helpers::temp::TempDir;
     use runique::errors::app_package;
+
+    use crate::helpers::temp::TempDir;
 
     let dir = TempDir::new("rq_app_pkg");
     std::fs::write(
@@ -263,8 +264,9 @@ fn test_app_package_reads_the_project_manifest() {
 
 #[test]
 fn test_app_package_follows_workspace_version() {
-    use crate::helpers::temp::TempDir;
     use runique::errors::app_package;
+
+    use crate::helpers::temp::TempDir;
 
     let root = TempDir::new("rq_app_ws");
     std::fs::write(
@@ -287,8 +289,9 @@ fn test_app_package_follows_workspace_version() {
 // sends to the workspace's version.
 #[test]
 fn test_app_package_ignores_a_version_that_does_not_follow_the_workspace() {
-    use crate::helpers::temp::TempDir;
     use runique::errors::app_package;
+
+    use crate::helpers::temp::TempDir;
 
     let root = TempDir::new("rq_app_ws_off");
     std::fs::write(
@@ -309,8 +312,9 @@ fn test_app_package_ignores_a_version_that_does_not_follow_the_workspace() {
 
 #[test]
 fn test_app_package_without_manifest_gives_nothing() {
-    use crate::helpers::temp::TempDir;
     use runique::errors::app_package;
+
+    use crate::helpers::temp::TempDir;
 
     let dir = TempDir::new("rq_app_none");
     assert_eq!(app_package(dir.path().to_str().unwrap()), (None, None));

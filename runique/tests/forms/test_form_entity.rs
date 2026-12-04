@@ -1,9 +1,11 @@
 //! The entity a generated form carries (`FormEntity`): the right one for
 //! `#[form(schema = …)]`, `model!{}`, `extend!{}` and the framework's own
 //! account form, and `objects` / `search!(@Form => …)` working from it.
-use crate::helpers::db;
-use runique::{db::ADb, forms::FormEntity};
 use std::any::TypeId;
+
+use runique::{db::ADb, forms::FormEntity};
+
+use crate::helpers::db;
 
 mod blog {
     use runique::prelude::*;
@@ -180,10 +182,11 @@ async fn search_on_a_schema_form_returns_the_matching_row_only() {
 #[cfg(feature = "test-utils")]
 #[tokio::test]
 async fn a_schema_form_types_each_field_like_its_column() {
-    use crate::helpers::{handler_req::build_handler_req, server::build_engine};
     use runique::{
         forms::traits::runique_form::FormAccess, prelude::ValidationForm, sea_orm::ColumnTrait,
     };
+
+    use crate::helpers::{handler_req::build_handler_req, server::build_engine};
 
     let request = build_handler_req(
         build_engine().await,
@@ -226,9 +229,11 @@ async fn a_schema_form_types_each_field_like_its_column() {
 #[cfg(feature = "test-utils")]
 #[tokio::test]
 async fn cleaned_reads_through_the_field_column() {
-    use crate::helpers::{handler_req::build_handler_req, server::build_engine};
-    use runique::forms::{FormAccess, RuniqueForm};
     use std::collections::HashMap;
+
+    use runique::forms::{FormAccess, RuniqueForm};
+
+    use crate::helpers::{handler_req::build_handler_req, server::build_engine};
 
     let body = HashMap::from([
         (

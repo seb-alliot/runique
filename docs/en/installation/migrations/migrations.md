@@ -188,6 +188,7 @@ An enum declared in a model or an `extend!{}` block has its own migrations, apar
 | a value renamed with `changed_from` | the same file | renamed in the type, once | the rows of each column are updated |
 | a value taken out that no column uses | the same file | a warning, nothing is migrated | the same warning |
 | a value taken out that a column uses | refused without `changed_from` (merge) | the warning names the value its rows are to take | the same warning |
+| the last field using the enum removed | with the table or the column that goes | the type is dropped | nothing to run: the column was text |
 
 A value is never recognised as renamed by itself: the value that takes its place says so with `[changed_from: "former"]`, see [Changing a value](/docs/en/model/dsl). Without it, `makemigrations` stops when a column uses the value taken out, `--force` or not.
 
@@ -229,7 +230,7 @@ When `makemigrations` stops on a table, an enum or a file (a model it can't read
 - **Two tables can't have the same name but for upper and lower case** (`Post` and `post`): on Windows and macOS their migration files and their snapshots would be the same. `makemigrations` stops, naming both tables, before it writes any file; rename one of them. An upper case in a table name is still allowed.
 - **Index and foreign key names are capped at 63 characters, on every engine** (they are built from table and column names; 63 is PostgreSQL's limit, MySQL accept 64): `makemigrations` refuses a name that is too long before writing any file, rather than truncate it; shorten the names involved.
 - **Under MySQL, `runique migration up` is not all or nothing.** MySQL commits each schema statement on its own, a transaction changes nothing there: when a migration fails, the ones before it stay applied, and the one that failed can stay half done. Fix the database by hand before running it again. Under PostgreSQL and SQLite, the whole run is rolled back (see "Apply the migrations"), provided the `main.rs` of the `migration` crate is the one of 4.1.
-- **Under SQLite, a foreign key can't be added to or removed from an existing table.** SQLite requires rebuilding the table, which Runique doesn't do yet. A migration that adds or removes a `belongs_to` on a table already created is therefore refused by `runique migration up`, before it changed anything, with a message naming the table. It applies normally under PostgreSQL and MySQL. A key declared when the table is created is not concerned.
+- **Under SQLite, a foreign key can't be added to or removed from an existing table.** SQLite requires rebuilding the table, which Runique doesn't do yet. A `belongs_to` added to or removed from a table already created is therefore refused by `runique makemigrations`, before the file is written, with a message naming the table, `--force` or not. A migration written before this check (by Runique 4.0) is still refused by `runique migration up`, before it changed anything. It applies normally under PostgreSQL and MySQL. A key declared when the table is created is not concerned.
 
 ---
 

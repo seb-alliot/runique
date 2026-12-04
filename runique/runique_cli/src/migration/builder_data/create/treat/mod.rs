@@ -33,15 +33,17 @@ fn place(couple: &Create) -> Order {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::migration::data::{
-        column::{create::CreateColumn, sample_column},
-        enum_type::create::CreateEnumType,
-        enum_value::create::CreateEnumValue,
-        index::{create::CreateIndex, sample_index},
-        key::{create::CreateKey, sample_key},
-        table::create::CreateTable,
+    use crate::migration::{
+        data::{
+            column::{create::CreateColumn, sample_column},
+            enum_type::create::CreateEnumType,
+            enum_value::create::CreateEnumValue,
+            index::{create::CreateIndex, sample_index},
+            key::{create::CreateKey, sample_key},
+            table::create::CreateTable,
+        },
+        types::{KeySupport, ParsedSchema},
     };
-    use crate::migration::types::ParsedSchema;
 
     #[test]
     fn each_couple_is_given_its_place_and_goes_through_to_the_answer() {
@@ -91,11 +93,16 @@ mod tests {
             (Order::CreateIndexes, index),
         ];
         assert_eq!(placed.0, expected);
-        assert_eq!(placed.validate().unwrap().apply().0, expected);
+        // Under SQLite, the key added to an existing table stops the run.
+        assert!(placed.clone().validate(KeySupport::Refused).is_err());
+        assert_eq!(
+            placed.validate(KeySupport::InPlace).unwrap().apply().0,
+            expected
+        );
         assert!(
             CreateFound::default()
                 .treat()
-                .validate()
+                .validate(KeySupport::Refused)
                 .unwrap()
                 .apply()
                 .0

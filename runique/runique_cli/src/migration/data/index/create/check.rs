@@ -1,5 +1,6 @@
-use crate::migration::{types::ParsedIndex, utils::MAX_NAME_LENGTH};
 use runique_i18n::{keys::cli::makemigrations::error, tf};
+
+use crate::migration::{types::ParsedIndex, utils::MAX_NAME_LENGTH};
 
 /// The line that refuses `index` when its name is too long for the
 /// database: the name, its length and the limit. `None` when the name fits.

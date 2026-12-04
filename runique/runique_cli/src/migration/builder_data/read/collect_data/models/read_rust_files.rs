@@ -1,9 +1,11 @@
-use crate::utils::Refusal;
-use anyhow::Context;
 use std::{
     fs,
     path::{Path, PathBuf},
 };
+
+use anyhow::Context;
+
+use crate::utils::Refusal;
 
 /// The `.rs` files of `dir`, sorted by name. What can't be listed is noted
 /// in `unreadable` and the reading goes on: the folder itself, one of its

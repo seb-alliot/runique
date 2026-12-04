@@ -1,16 +1,18 @@
 //! File Field: `FileField` with type, size, and upload path validation.
+use std::io::ErrorKind;
+
+use sea_orm::{
+    Value,
+    sea_query::{ColumnType, StringLen},
+};
+use tokio::fs::File;
+
 use super::media::{Upload, UploadCheck};
 use crate::{
     config::{StaticConfig, static_files::resolve_media_root},
     forms::{config::FieldConfig, data::column_value::read_field, traits::form_field::FormField},
     utils::aliases::{ATera, FieldsMap},
 };
-use sea_orm::{
-    Value,
-    sea_query::{ColumnType, StringLen},
-};
-use std::io::ErrorKind;
-use tokio::fs::File;
 
 /// Accepts an upload path in several forms:
 /// - `"media/avatars"` (&str)
@@ -39,13 +41,14 @@ impl IntoUploadPath for &StaticConfig {
         String::new()
     }
 }
-use async_trait::async_trait;
-use image::{ImageFormat, ImageReader};
-use serde::Serialize;
 use std::{
     path::{Component, Path, PathBuf},
     sync::Arc,
 };
+
+use async_trait::async_trait;
+use image::{ImageFormat, ImageReader};
+use serde::Serialize;
 use tokio::io::AsyncReadExt;
 
 /// Deletes uploaded files from disk (cleanup on validation failure)
@@ -673,9 +676,10 @@ impl FormField for FileField {
 
 #[cfg(test)]
 mod finalize_tests {
+    use std::fs;
+
     use super::*;
     use crate::forms::{fields::MediaField, traits::form_field::FormField};
-    use std::fs;
 
     fn unique_dir(tag: &str) -> std::path::PathBuf {
         let p = std::env::temp_dir().join(format!("runique_ft_{}_{}", tag, uuid::Uuid::new_v4()));
@@ -1296,6 +1300,11 @@ mod finalize_tests {
 /// the matching check is altered, not only when the field misbehaves today.
 #[cfg(test)]
 mod guarantees {
+    use std::{
+        fs,
+        path::{Path, PathBuf},
+    };
+
     use super::*;
     use crate::forms::{
         fields::MediaField,
@@ -1303,10 +1312,6 @@ mod guarantees {
             form_field::FormField,
             runique_form::{FormAccess, RuniqueForm},
         },
-    };
-    use std::{
-        fs,
-        path::{Path, PathBuf},
     };
 
     fn temp_dir(tag: &str) -> PathBuf {

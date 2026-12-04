@@ -7,12 +7,14 @@
 //! what it was started with (its arguments and `DATABASE_URL`) next to its
 //! manifest, and exits with the code a file asks for. Nothing of the
 //! project's own migration crate is compiled.
-use super::*;
-use crate::atomic::tests::cut_journal;
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use runique_i18n::keys::cli::migrate::error as key;
 use sea_orm::{ActiveModelTrait, Schema, Set};
 use sea_orm_migration::{prelude::Table, seaql_migrations};
-use std::sync::atomic::{AtomicBool, Ordering};
+
+use super::*;
+use crate::atomic::tests::cut_journal;
 
 const FAKE_MANIFEST: &str = r#"[package]
 name = "fake_migration"
@@ -170,7 +172,9 @@ fn command_on(
 }
 
 /// The three commands, one after the other, each refused by `expected`; the
-/// project was neither read nor changed, and no crate was started.
+/// project was not changed, and no crate was started. The refusal comes at
+/// the master's step 3.2, once `.env` and cargo are read (Sébastien,
+/// 2026-12-04: `runique new` writes the folder).
 fn assert_every_command_refused(
     dir: &TempDir,
     entities: &str,
@@ -191,10 +195,6 @@ fn assert_every_command_refused(
         )
         .unwrap_err();
         assert_eq!(error.to_string(), expected, "{command:?}");
-        assert!(
-            !reached.load(Ordering::SeqCst),
-            "{command:?}: the project was read before the refusal"
-        );
         assert_eq!(dir.entries(), before, "{command:?}");
     }
 }
@@ -202,9 +202,8 @@ fn assert_every_command_refused(
 // ── Refused before anything is launched ──────────────────────────────────────
 
 // No `Cargo.toml` behind the path: whatever else is there, the command says
-// which crate is missing, before cargo or the environment are asked anything.
-// The same project with its crate goes on and launches it.
-fn a_path_without_a_crate_is_refused_before_anything_is_read(engine: &TestEngine) {
+// which crate is missing, before it connects or launches anything.
+fn a_path_without_a_crate_is_refused_before_anything_is_launched(engine: &TestEngine) {
     let cases = [
         // Not even the folder.
         ("migration/src", None),
@@ -229,17 +228,22 @@ fn a_path_without_a_crate_is_refused_before_anything_is_read(engine: &TestEngine
             &entities,
             &migrations,
             engine,
-            &tf(key::CRATE_MISSING, &[crate_at]),
+            &tf(
+                runique_i18n::keys::cli::master::error::CRATE_MISSING,
+                &[crate_at],
+            ),
         );
     }
 }
-on_every_engine!(a_path_without_a_crate_is_refused_before_anything_is_read);
+on_every_engine!(a_path_without_a_crate_is_refused_before_anything_is_launched);
 
-// A run the power cut short, wherever its journal is (the crate, its `src`,
-// or both), is taken back by the next command before it launches the crate:
-// the journals are gone, the project is as it was, and the crate was started.
+// A run the power cut short in the migrations folder is taken back by the
+// next command before it launches the crate: the journal is gone, the
+// project is as it was, and the crate was started. No command writes a
+// journal in the crate's own folder any more (only `runique new` creates
+// the crate, and repairs its own run).
 fn a_run_cut_short_is_repaired_before_the_crate_is_launched(engine: &TestEngine) {
-    for (in_crate, in_src) in [(true, false), (false, true), (true, true)] {
+    for (in_crate, in_src) in [(false, true)] {
         for command in Command::EVERY {
             let dir = TempDir::new();
             let (entities, migrations) = crate_project(&dir);
@@ -285,7 +289,8 @@ on_every_engine!(a_run_cut_short_is_repaired_before_the_crate_is_launched);
 // command stops there and names the folder; the crate is not launched and
 // the journal stays for the user to put the files right.
 fn a_run_that_cannot_be_repaired_launches_nothing(engine: &TestEngine) {
-    for in_crate in [true, false] {
+    // In the migrations folder: no command journals in the crate's own.
+    for in_crate in [false] {
         let dir = TempDir::new();
         let (entities, migrations) = crate_project(&dir);
         let folder = if in_crate {
@@ -323,44 +328,6 @@ fn a_run_that_cannot_be_repaired_launches_nothing(engine: &TestEngine) {
 }
 on_every_engine!(a_run_that_cannot_be_repaired_launches_nothing);
 
-// The crate itself was being created when the power went, its manifest
-// already in place: the next command undoes that creation whole, then says
-// the crate is missing instead of leaving cargo to fail on it.
-fn a_crate_whose_creation_was_cut_is_undone_then_told_missing(engine: &TestEngine) {
-    for command in Command::EVERY {
-        let dir = TempDir::new();
-        let (entities, migrations) = crate_project(&dir);
-        let crate_at = dir.join("migration");
-        let manifest = crate_at.join("Cargo.toml");
-        fs::write(
-            crate_at.join("Cargo.toml.runique-tmp"),
-            fs::read(&manifest).unwrap(),
-        )
-        .unwrap();
-        cut_journal(&crate_at, false, &[("Cargo.toml", false)], &[]);
-
-        let error = command_on(
-            command,
-            &entities,
-            &migrations,
-            &engine.url,
-            engine.features,
-            &AtomicBool::new(false),
-        )
-        .unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            tf(key::CRATE_MISSING, &[crate_at.to_str().unwrap()]),
-            "{command:?}"
-        );
-        assert!(!manifest.exists(), "{command:?}");
-        assert!(!crate::atomic::interrupted(&crate_at), "{command:?}");
-        assert!(launched(&dir).is_none(), "{command:?}");
-    }
-}
-on_every_engine!(a_crate_whose_creation_was_cut_is_undone_then_told_missing);
-
 // Both defects at once: the missing crate is the one told.
 fn a_missing_crate_is_told_before_a_run_cut_short(engine: &TestEngine) {
     let dir = TempDir::new();
@@ -376,7 +343,7 @@ fn a_missing_crate_is_told_before_a_run_cut_short(engine: &TestEngine) {
         &migrations,
         engine,
         &tf(
-            key::CRATE_MISSING,
+            runique_i18n::keys::cli::master::error::CRATE_MISSING,
             &[dir.join("migration").to_str().unwrap()],
         ),
     );

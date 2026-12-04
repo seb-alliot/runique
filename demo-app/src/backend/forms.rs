@@ -1,9 +1,10 @@
+use runique::prelude::*;
+
 use crate::{
     backend::{FieldGroup, lang::msg},
     entities::{code_example, demo_page, form_field, page_doc_link},
     forms::ImageForm,
 };
-use runique::prelude::*;
 
 pub async fn fetch_upload_data(db: &ADb) -> (Vec<code_example::Model>, Vec<page_doc_link::Model>) {
     crate::backend::fetch_page_examples("upload_image", db).await

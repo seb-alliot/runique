@@ -6,17 +6,17 @@
 // argon2 and scrypt are now both on password-hash 0.6 — a single
 // shared set of imports (unlike before: scrypt was stuck on 0.5,
 // an incompatible version despite identically named traits/types).
+use std::fmt::Debug;
+
 use argon2::{
     Argon2,
     password_hash::{PasswordHasher as _, PasswordVerifier as _, phc::PasswordHash},
 };
 use bcrypt::{DEFAULT_COST, hash as bcrypt_hash, verify as bcrypt_verify};
-use scrypt::Scrypt;
-
 use dyn_clone::DynClone;
 use runique_i18n::{t, tf};
+use scrypt::Scrypt;
 use serde::{Deserialize, Serialize};
-use std::fmt::Debug;
 
 /// Interface for a custom password hashing algorithm, plugged in via
 /// `Manual::Custom`. Implementors must be `Send + Sync + Debug` and cloneable

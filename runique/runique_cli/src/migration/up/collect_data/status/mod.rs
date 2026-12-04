@@ -1,10 +1,11 @@
 //! `migration up` 1.3: the status of every migration, before the database
 //! is touched.
+use anyhow::Result;
+
 use crate::{
     master::Connection,
     migration::utils::migration_status::{self, MigrationFile, MigrationStatus, refuse_unknown},
 };
-use anyhow::Result;
 
 /// The status of every migration of the project, before the database is
 /// touched.

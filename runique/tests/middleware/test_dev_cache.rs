@@ -1,7 +1,8 @@
 // Tests pour dev_no_cache_middleware (structure)
 
-use crate::helpers::request::build_with_host;
 use runique::middleware::dev::cache::is_localhost;
+
+use crate::helpers::request::build_with_host;
 
 #[test]
 fn test_is_localhost_true() {
@@ -26,9 +27,10 @@ fn test_is_localhost_false() {
 // Written from cargo-mutants survivors (2026-10-08): the middleware itself was
 // never run — dev/cache.rs:20 (`dev && localhost`).
 async fn cache_control(dev: bool, host: &str) -> Option<String> {
-    use crate::helpers::server::{build_engine, build_engine_dev};
     use axum::{Router, middleware, routing::get};
     use runique::middleware::dev::cache::dev_no_cache_middleware;
+
+    use crate::helpers::server::{build_engine, build_engine_dev};
     let engine = if dev {
         build_engine_dev().await
     } else {

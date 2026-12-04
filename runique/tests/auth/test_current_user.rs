@@ -1,11 +1,12 @@
 //! Tests — CurrentUser
 //! Couvre : rights_on (union des groupes), can_access_resource, can_access_admin
 
-use crate::helpers::pk::pk;
 use runique::auth::{
     current_user::CurrentUser,
     permissions::{Groupe, Permission, rank::Rang},
 };
+
+use crate::helpers::pk::pk;
 
 fn perm(resource: &str, create: bool, read: bool, update: bool, delete: bool) -> Permission {
     Permission {

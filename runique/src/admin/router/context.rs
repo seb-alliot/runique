@@ -9,6 +9,13 @@
 //! Every link comes built: a page never assembles a URL from a route name
 //! or the admin's prefix. A link the account may not follow is `None`, and
 //! its button isn't shown; the gate decides again on the page it leads to.
+use std::collections::HashMap;
+
+use axum::http::StatusCode;
+use serde::Serialize;
+use serde_json::Value;
+use tera::Context;
+
 use crate::{
     admin::{
         builder::{list::PER_PAGE_OPTIONS, model_admin::OfferedAction},
@@ -18,11 +25,6 @@ use crate::{
     http::Request,
     utils::aliases::{AppResult, StrMap},
 };
-use axum::http::StatusCode;
-use serde::Serialize;
-use serde_json::Value;
-use std::collections::HashMap;
-use tera::Context;
 
 /// The model a page is about.
 #[derive(Serialize)]

@@ -54,52 +54,58 @@ mod models;
 mod pause;
 mod without_lengths;
 
+pub(crate) use adopt_extension_lengths::adopt_extension_lengths;
+pub(crate) use adopt_lengths::adopt_lengths;
+use anyhow::Result;
 use col_type::col_type;
+pub use collect_chain::collect_chain;
+use collect_method_names::collect_method_names;
+use collect_str_args::collect_str_args;
+pub use db_columns::db_columns;
 pub(crate) use decl_to_column::decl_to_column;
 use declared_renames::declared_renames;
 use enum_values::{enum_changes, enum_values};
-use find_enum::find_enum;
-use list_tables::list_tables;
-use model_to_parsed_schema::model_to_parsed_schema;
-pub use name_change::NameChange;
-pub use parse_model_from_source::parse_model_from_source;
-pub use parsed_model::ParsedModel;
-
+pub use enums_of_schemas::enums_of_schemas;
+pub use extract_alias_new_str::extract_alias_new_str;
+pub use extract_alias_new_str_inner::extract_alias_new_str_inner;
+pub use extract_all_str_args::extract_all_str_args;
 use extract_column_type_enum_struct::extract_column_type_enum_struct;
 use extract_decimal_len_arg::extract_decimal_len_arg;
 use extract_default_arg::extract_default_arg;
 use extract_enum_type_info::extract_enum_type_info;
-use extract_length_arg::extract_length_arg;
-use extract_seaorm_fk::extract_seaorm_fk;
-use extract_seaorm_index::extract_seaorm_index;
-use is_column_def::is_column_def;
-pub use parse_seaorm_source::parse_seaorm_source;
-use sea_orm_visitor::SeaOrmVisitor;
-
-pub use collect_chain::collect_chain;
-use collect_method_names::collect_method_names;
-use collect_str_args::collect_str_args;
-pub use extract_alias_new_str::extract_alias_new_str;
-pub use extract_alias_new_str_inner::extract_alias_new_str_inner;
-pub use extract_all_str_args::extract_all_str_args;
 pub use extract_fk_action::extract_fk_action;
 pub use extract_fk_action_value::extract_fk_action_value;
+use extract_length_arg::extract_length_arg;
 pub use extract_references_from_expr::extract_references_from_expr;
+use extract_seaorm_fk::extract_seaorm_fk;
+use extract_seaorm_index::extract_seaorm_index;
 pub use extract_str_from_call::extract_str_from_call;
+use find_enum::find_enum;
 pub use get_root_expr::get_root_expr;
-pub use method_names_in_expr::method_names_in_expr;
-
-pub use enums_of_schemas::enums_of_schemas;
-pub use parse_enum_snapshot::parse_enum_snapshot;
-pub use previous_enums::{previous_enums, with_enum_values};
-
-pub(crate) use adopt_extension_lengths::adopt_extension_lengths;
-pub(crate) use adopt_lengths::adopt_lengths;
-pub use db_columns::db_columns;
+use is_column_def::is_column_def;
+use list_tables::list_tables;
 pub use merge_extend_schemas::merge_extend_schemas;
+pub use method_names_in_expr::method_names_in_expr;
+use model_to_parsed_schema::model_to_parsed_schema;
 #[cfg(test)]
 pub(crate) use models::UnknownTarget;
 pub(crate) use models::{ModelChecks, treat_models};
+pub use name_change::NameChange;
+pub use parse_enum_snapshot::parse_enum_snapshot;
+pub use parse_model_from_source::parse_model_from_source;
+pub use parse_seaorm_source::parse_seaorm_source;
+pub use parsed_model::ParsedModel;
+pub use previous_enums::{previous_enums, with_enum_values};
+use quote::ToTokens;
+use runique_dsl::{
+    ast::{
+        EnumBackingType, EnumDef, FieldOption, FieldType, FormFieldAttr, FormFieldDecl, ModelInput,
+        RelationDef,
+    },
+    form_field_to_field_def, snake_case,
+};
+use sea_orm_visitor::SeaOrmVisitor;
+use syn::{Expr, ExprCall, ExprLit, ExprMethodCall, Lit, visit::Visit};
 use without_lengths::without_lengths;
 
 use super::{ReadState, collect_data::CollectSnapshots};
@@ -110,16 +116,6 @@ use crate::migration::{
         ParsedSchema,
     },
 };
-use anyhow::Result;
-use quote::ToTokens;
-use runique_dsl::{
-    ast::{
-        EnumBackingType, EnumDef, FieldOption, FieldType, FormFieldAttr, FormFieldDecl, ModelInput,
-        RelationDef,
-    },
-    form_field_to_field_def, snake_case,
-};
-use syn::{Expr, ExprCall, ExprLit, ExprMethodCall, Lit, visit::Visit};
 
 pub(in crate::migration::builder_data::read) struct TreatRead {
     pub(in crate::migration::builder_data::read) state: ReadState,

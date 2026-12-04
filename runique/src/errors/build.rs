@@ -1,6 +1,7 @@
 //! Application construction phase errors (build-time).
-use crate::translation::{t, tf};
 use std::fmt;
+
+use crate::translation::{t, tf};
 
 /// Main build phase error
 #[derive(Debug, Clone)]

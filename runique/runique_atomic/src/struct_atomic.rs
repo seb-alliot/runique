@@ -1,5 +1,6 @@
-use indexmap::IndexMap;
 use std::path::PathBuf;
+
+use indexmap::IndexMap;
 
 /// What can be asked of a file in the batch.
 /// Shared by `runique new` (create) and `makemigrations` (create or modify).

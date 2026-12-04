@@ -1,8 +1,9 @@
+use std::io;
+
 use crate::{
     action::{create, modify, rollback},
     struct_atomic::{ActionAtomic, AtomicStep, ItemsPath},
 };
-use std::io;
 
 /// The temp file is written, `path` does not hold the new content yet.
 pub(crate) fn run(action: &ActionAtomic, item: &ItemsPath) -> io::Result<AtomicStep> {

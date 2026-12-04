@@ -17,8 +17,9 @@
 //!
 //! The list of fields is [`FieldType`]; [`ColumnType::of_field`] goes from
 //! one to the other.
-use crate::ast::{EnumBackingType, FieldType, PkType};
 use std::fmt;
+
+use crate::ast::{EnumBackingType, FieldType, PkType};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum ColumnType {

@@ -1,5 +1,14 @@
 //! `POST {admin}/{resource}/rank`: gives accounts a rank, through the gate's
 //! own operation. A rank is never a form field.
+use std::sync::Arc;
+
+use axum::{
+    Extension,
+    extract::Path,
+    response::{IntoResponse, Redirect, Response},
+};
+use sea_orm::DbErr;
+
 use crate::{
     admin::{
         builder::{
@@ -22,13 +31,6 @@ use crate::{
     translation::{t, tf},
     utils::aliases::AppResult,
 };
-use axum::{
-    Extension,
-    extract::Path,
-    response::{IntoResponse, Redirect, Response},
-};
-use sea_orm::DbErr;
-use std::sync::Arc;
 
 /// The rank a form value names; the superuser's is never given.
 pub(crate) fn parse_rank(value: &str) -> Option<Rang> {

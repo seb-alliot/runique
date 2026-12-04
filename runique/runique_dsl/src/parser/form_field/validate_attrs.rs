@@ -1,11 +1,13 @@
 //! Cross-checks a `FormFieldDecl`'s parsed attributes against its kind
 //! (e.g. `max_length` only makes sense on textual types).
-use crate::ast::{FormFieldAttr, FormFieldType};
-use crate::message::say;
 use runique_i18n::keys::crates::dsl::error;
 use syn::{Ident, Result};
 
 use super::attr_name::attr_name_str;
+use crate::{
+    ast::{FormFieldAttr, FormFieldType},
+    message::say,
+};
 
 pub(super) fn validate_form_field_attrs(
     name: &Ident,

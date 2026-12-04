@@ -1,5 +1,6 @@
-use crate::migration::types::ParsedIndex;
 use std::collections::HashSet;
+
+use crate::migration::types::ParsedIndex;
 
 /// The indexes of `indexes` that `other` doesn't hold, in their order.
 /// Indexes are told apart by name: the name of an index holds its columns

@@ -2,17 +2,19 @@
 //! developer doesn't replace stays Runique's: a block's sheet replaced takes
 //! that block's place; a page replaced with its own sheet loads it alone,
 //! after the variables its included blocks still read.
+use std::{
+    cell::RefCell,
+    collections::{BTreeSet, HashMap},
+};
+
+use serde::Serialize;
+use tracing::Level;
+
 use super::{
     block::{Block, GlobalBlock, Stylesheet},
     page::{AdminTemplate, ModelTemplates},
 };
 use crate::utils::aliases::StrMap;
-use serde::Serialize;
-use std::{
-    cell::RefCell,
-    collections::{BTreeSet, HashMap},
-};
-use tracing::Level;
 
 /// The variables every other sheet reads, and nothing else (`:root` and
 /// the light theme): kept first, under any replacement.

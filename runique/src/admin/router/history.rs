@@ -1,6 +1,16 @@
 //! `GET {admin}/history` and `GET {admin}/history/{id}`: the writes the admin
 //! traced, for the models the account fully reads, each diff cut to the
 //! columns it reads.
+use std::sync::Arc;
+
+use axum::{
+    Extension,
+    extract::{Path, Query},
+    response::Response,
+};
+use sea_orm::{ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter, QueryOrder};
+use serde_json::{Map, Value};
+
 use super::{
     AdminPaths, chrome,
     context::{
@@ -28,14 +38,6 @@ use crate::{
     templates::static_tera::display_datetime,
     utils::aliases::{AppResult, StrMap},
 };
-use axum::{
-    Extension,
-    extract::{Path, Query},
-    response::Response,
-};
-use sea_orm::{ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter, QueryOrder};
-use serde_json::{Map, Value};
-use std::sync::Arc;
 
 /// Entries per page.
 const PAGE_SIZE: u64 = 50;

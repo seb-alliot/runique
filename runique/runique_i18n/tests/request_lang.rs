@@ -1,9 +1,10 @@
 //! The language of one request: what a browser's `Accept-Language` header
 //! picks among the languages loaded, and the language held for the time of
 //! one task, over the application's own.
+use std::{fs, future::Future, path::Path};
+
 use runique_i18n::{Lang, current_lang, keys, load_project, set_lang, t, with_lang};
 use serial_test::serial;
-use std::{fs, future::Future, path::Path};
 
 const REQUIRED: &str = keys::framework::forms::error::REQUIRED;
 

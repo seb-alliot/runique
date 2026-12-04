@@ -1,5 +1,6 @@
-use crate::backend::lang::visitor_lang;
 use runique::{axum::http::HeaderMap, prelude::*};
+
+use crate::backend::lang::visitor_lang;
 
 // inscription
 #[form(schema = runique_users, fields = [username, email, password])]

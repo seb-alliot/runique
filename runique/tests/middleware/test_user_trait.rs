@@ -1,7 +1,8 @@
 // Tests pour RuniqueUser (trait + implémentations par défaut)
 
-use crate::helpers::pk::pk;
 use runique::auth::user::RuniqueUser;
+
+use crate::helpers::pk::pk;
 
 // ═══════════════════════════════════════════════════════════════
 // Mock minimal implémentant RuniqueUser

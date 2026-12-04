@@ -11,8 +11,9 @@ pub(crate) fn errors_dir(migrations_path: &str, command: &str) -> PathBuf {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use std::path::Path;
+
+    use super::*;
 
     #[test]
     fn the_errors_of_a_command_are_beside_the_snapshots() {

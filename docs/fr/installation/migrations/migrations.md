@@ -188,6 +188,7 @@ Un enum déclaré dans un modèle ou un bloc `extend!{}` a ses propres migration
 | une valeur renommée avec `changed_from` | le même fichier | renommée dans le type, une fois | les lignes de chaque colonne sont mises à jour |
 | une valeur retirée qu'aucune colonne n'emploie | le même fichier | un avertissement, rien n'est migré | le même avertissement |
 | une valeur retirée qu'une colonne emploie | refusée sans `changed_from` (fusion) | l'avertissement nomme la valeur que ses lignes doivent prendre | le même avertissement |
+| le dernier champ qui emploie l'enum retiré | avec la table ou la colonne qui part | le type est supprimé | rien à lancer : la colonne était du texte |
 
 Une valeur n'est jamais reconnue comme renommée d'elle-même : la valeur qui prend sa place le dit avec `[changed_from: "ancienne"]`, voir [Changer une valeur](/docs/fr/model/dsl). Sans cela, `makemigrations` s'arrête quand une colonne emploie la valeur retirée, `--force` ou non.
 
@@ -229,7 +230,7 @@ Quand `makemigrations` s'arrête sur une table, un enum ou un fichier (un modèl
 - **Deux tables ne peuvent pas porter le même nom à la casse près** (`Post` et `post`) : sous Windows et macOS, leurs fichiers de migration et leurs snapshots seraient les mêmes. `makemigrations` s'arrête en nommant les deux tables, avant d'écrire le moindre fichier ; renommez l'une des deux. Une majuscule dans un nom de table reste permise.
 - **Les noms d'index et de clés étrangères sont limités à 63 caractères, sur tous les moteurs** (ils sont générés à partir des noms de tables et de colonnes ; 63 est la limite de PostgreSQL, MySQL acceptent 64) : `makemigrations` refuse un nom trop long avant d'écrire le moindre fichier, plutôt que de le tronquer ; raccourcissez les noms en cause.
 - **Sous MySQL, `runique migration up` n'est pas en tout ou rien.** MySQL valide chaque instruction de schéma d'elle-même, une transaction n'y change rien : si une migration échoue, celles d'avant restent appliquées, et celle qui a échoué peut rester à moitié faite. Corrigez la base à la main avant de relancer. Sous PostgreSQL et SQLite, le lancement entier est annulé (voir « Appliquer les migrations »), à condition que le `main.rs` du crate `migration` soit celui de la 4.1.
-- **Sous SQLite, une clé étrangère ne s'ajoute ni ne se retire sur une table existante.** SQLite demande de reconstruire la table, ce que Runique ne fait pas encore. Une migration qui ajoute ou retire un `belongs_to` sur une table déjà créée est donc refusée à `runique migration up`, avant d'avoir modifié quoi que ce soit, avec un message qui nomme la table. Elle s'applique normalement sous PostgreSQL et MySQL. Une clé déclarée à la création de la table n'est pas concernée.
+- **Sous SQLite, une clé étrangère ne s'ajoute ni ne se retire sur une table existante.** SQLite demande de reconstruire la table, ce que Runique ne fait pas encore. Un `belongs_to` ajouté ou retiré sur une table déjà créée est donc refusé par `runique makemigrations`, avant l'écriture du fichier, avec un message qui nomme la table, `--force` ou non. Une migration écrite avant ce contrôle (par Runique 4.0) reste refusée par `runique migration up`, avant d'avoir modifié quoi que ce soit. Elle s'applique normalement sous PostgreSQL et MySQL. Une clé déclarée à la création de la table n'est pas concernée.
 
 ---
 

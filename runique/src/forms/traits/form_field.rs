@@ -1,5 +1,11 @@
 //! `FormField`: what every form field implements (validation, rendering, the
 //! value its column stores), on top of its `FieldConfig`.
+use async_trait::async_trait;
+use dyn_clone::DynClone;
+use sea_orm::sea_query::ColumnType;
+use serde_json::{Map, Value, json};
+use tera::Context;
+
 use crate::{
     forms::{
         config::{BoolChoice, FieldBounds, FieldConfig},
@@ -8,11 +14,6 @@ use crate::{
     translation::{t, tf},
     utils::aliases::ATera,
 };
-use async_trait::async_trait;
-use dyn_clone::DynClone;
-use sea_orm::sea_query::ColumnType;
-use serde_json::{Map, Value, json};
-use tera::Context;
 
 /// Common trait to access a field's configuration
 pub trait FieldAccess {

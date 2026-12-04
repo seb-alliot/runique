@@ -1,14 +1,15 @@
 //! `Message` — Axum extractor to read/write flash messages in session.
-use crate::{
-    flash::{constants::FLASH_KEY, message::FlashMessage},
-    log::TraceResult,
-    utils::aliases::Messages,
-};
 use axum::{
     extract::FromRequestParts,
     http::{StatusCode, request::Parts},
 };
 use tower_sessions::Session;
+
+use crate::{
+    flash::{constants::FLASH_KEY, message::FlashMessage},
+    log::TraceResult,
+    utils::aliases::Messages,
+};
 
 #[derive(Clone, Debug)]
 pub struct Message {

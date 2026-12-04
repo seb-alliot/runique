@@ -1,11 +1,10 @@
 //! Shared data types between migration utilities: parsed schemas, columns, FKs, indexes, diffs.
 
-/// What a foreign key does when the row it points to is deleted or updated.
-pub use runique_dsl::ast::FkAction;
-
 /// The type of a column in the database: the closed list of what a
 /// migration can hold.
 pub use runique_dsl::ColumnType;
+/// What a foreign key does when the row it points to is deleted or updated.
+pub use runique_dsl::ast::FkAction;
 
 /// The common form of each type a migration acts on: what a model declares
 /// and what a snapshot holds are both read into it. Each lives at the root
@@ -71,13 +70,24 @@ impl KeySupport {
             _ => None,
         }
     }
+
+    /// For `makemigrations`, by the engine of `.env`: the file is refused
+    /// before it is written.
+    pub(crate) fn of_engine(engine: &crate::db::DatabaseEngine) -> Self {
+        use crate::db::DatabaseEngine;
+        match engine {
+            DatabaseEngine::PostgreSQL | DatabaseEngine::MySQL => Self::InPlace,
+            DatabaseEngine::SQLite => Self::Refused,
+        }
+    }
 }
 
 #[cfg(test)]
 mod enum_storage_tests {
+    use sea_orm::DbBackend;
+
     use super::{EnumStorage, KeySupport};
     use crate::db::DatabaseEngine;
-    use sea_orm::DbBackend;
 
     #[test]
     fn only_sqlite_refuses_to_change_the_keys_of_an_existing_table() {

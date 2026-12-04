@@ -1,6 +1,7 @@
 //! SeaORM entity `eihwaz_groupes` — admin permission groups.
-use crate::schema::{ModelSchema, PrimaryKeyDef, pk::Pk};
 use sea_orm::entity::prelude::*;
+
+use crate::schema::{ModelSchema, PrimaryKeyDef, pk::Pk};
 
 /// SeaORM model for `eihwaz_groupes`: a named permission group, linked to
 /// users via `users_groupes` and to resource permissions via `groupes_droits`.

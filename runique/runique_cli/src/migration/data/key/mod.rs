@@ -19,20 +19,19 @@ mod render_fk_create;
 mod statement;
 mod supported;
 
-pub(crate) use fk_constraint_name::fk_constraint_name;
-pub(crate) use guard::key_changes_guard;
-pub(crate) use render_fk_create::render_fk_create;
-pub(crate) use statement::statement;
-pub use supported::key_changes_supported;
-
 use add_in_place::add_in_place;
 use drop_in_place::drop_in_place;
 use drop_statement::drop_statement;
+pub(crate) use fk_constraint_name::fk_constraint_name;
+pub(crate) use guard::key_changes_guard;
 use key_identity::key_identity;
 use not_in::not_in;
 pub use parsed_fk::ParsedFk;
 use refused::refused;
 pub use renamed_key::RenamedKey;
+pub(crate) use render_fk_create::render_fk_create;
+pub(crate) use statement::statement;
+pub use supported::key_changes_supported;
 
 #[cfg(test)]
 pub(crate) fn sample_key() -> crate::migration::types::ParsedFk {

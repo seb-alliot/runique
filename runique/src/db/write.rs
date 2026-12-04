@@ -1,8 +1,9 @@
 //! `DbWrite`: what `ValidationForm::save` and `delete` write through — the
 //! connection (`ADb`), or a transaction the handler opened
 //! (`request.db_atomic()`) and commits once every write of it succeeded.
-use crate::db::ADb;
 use sea_orm::{ConnectionTrait, DatabaseTransaction, TransactionTrait};
+
+use crate::db::ADb;
 
 mod sealed {
     pub trait Sealed {}

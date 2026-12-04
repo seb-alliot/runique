@@ -1,9 +1,12 @@
-use crate::migration::data::{
-    key::create::CreateKey,
-    table::{create::CreateTable, rename::RenameTable},
-};
-use crate::utils::Refusal;
 use anyhow::Result;
+
+use crate::{
+    migration::data::{
+        key::create::CreateKey,
+        table::{create::CreateTable, rename::RenameTable},
+    },
+    utils::Refusal,
+};
 
 /// `renamed` being the renamed tables in the order their migrations run,
 /// before every other table of the run: a key that is new to one of them

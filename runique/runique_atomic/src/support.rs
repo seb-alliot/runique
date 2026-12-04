@@ -1,10 +1,11 @@
 //! What the tests of a batch need, here and in the crates that write through
 //! one: a folder that goes with the test, and the journal of a batch cut short.
-use crate::journal::{self, Journal, JournalFile};
 use std::{
     fs,
     path::{Path, PathBuf},
 };
+
+use crate::journal::{self, Journal, JournalFile};
 
 /// A directory under the system temp dir, removed on drop, even when the test fails.
 pub struct TempDir(PathBuf);

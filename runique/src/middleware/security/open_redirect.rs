@@ -1,4 +1,5 @@
-use crate::{engine::RuniqueEngine, utils::aliases::AEngine};
+use std::net::Ipv4Addr;
+
 use axum::{
     body::Body,
     extract::State,
@@ -6,7 +7,8 @@ use axum::{
     middleware::Next,
     response::{IntoResponse, Response},
 };
-use std::net::Ipv4Addr;
+
+use crate::{engine::RuniqueEngine, utils::aliases::AEngine};
 
 /// Blocks redirects to untrusted destinations: inspects the `Location`
 /// header of a redirect response and the `Refresh` header of any response,

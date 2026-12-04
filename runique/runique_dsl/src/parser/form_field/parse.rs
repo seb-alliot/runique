@@ -1,6 +1,6 @@
 //! `{ name: type [attr1, attr2, ...], ... }` field declaration parsing —
 //! the anonymous-block v2 grammar.
-use crate::ast::{FormFieldAttr, FormFieldDecl, FormFieldType, PkType};
+use runique_i18n::keys::crates::dsl::error;
 use syn::{
     Ident, LitFloat, LitInt, LitStr, Result, Token,
     parse::{Parse, ParseStream},
@@ -11,9 +11,11 @@ use super::{
     size::parse_size, suggest_type::suggest_form_field_type,
     validate_attrs::validate_form_field_attrs,
 };
-use crate::message::say;
-use crate::parser::sql_identifier::validate_changed_from;
-use runique_i18n::keys::crates::dsl::error;
+use crate::{
+    ast::{FormFieldAttr, FormFieldDecl, FormFieldType, PkType},
+    message::say,
+    parser::sql_identifier::validate_changed_from,
+};
 
 impl Parse for FormFieldDecl {
     fn parse(input: ParseStream) -> Result<Self> {

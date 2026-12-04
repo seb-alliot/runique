@@ -1,5 +1,6 @@
-use crate::migration::{data::key::fk_constraint_name, types::ParsedFk, utils::MAX_NAME_LENGTH};
 use runique_i18n::{keys::cli::makemigrations::error, tf};
+
+use crate::migration::{data::key::fk_constraint_name, types::ParsedFk, utils::MAX_NAME_LENGTH};
 
 /// The line that refuses the key `key` of `table` when the name it is given
 /// is too long for the database: the name, its length, the limit, and the

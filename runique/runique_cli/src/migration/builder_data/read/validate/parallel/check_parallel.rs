@@ -1,7 +1,8 @@
-use crate::migration::*;
-use crate::utils::Refusal;
-use anyhow::Result;
 use std::fs;
+
+use anyhow::Result;
+
+use crate::{migration::*, utils::Refusal};
 
 /// Refuses two migrations of `lib.rs` that say they start from the same one
 /// for the same table: they were written in parallel, and Runique can't tell

@@ -1,9 +1,10 @@
 //! Tests — forms/prisme/aegis.rs
 //! Couvre : aegis<S> avec content-type urlencoded et json.
 
+use std::sync::Arc;
+
 use axum::{body::Body, http::Request};
 use runique::{config::app::RuniqueConfig, forms::prisme::aegis};
-use std::sync::Arc;
 
 fn make_config() -> Arc<RuniqueConfig> {
     Arc::new(RuniqueConfig::default())

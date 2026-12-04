@@ -5,9 +5,10 @@
 //! On teste LinkFunction directement (le lieu du bug fix) sans avoir besoin
 //! d'instancier RuniqueEngine complet.
 
-use crate::helpers::tera::kwargs;
 use runique::{templates::url::LinkFunction, utils::aliases::new_registry};
 use tera::{Context, Function, State, TeraResult, Value};
+
+use crate::helpers::tera::kwargs;
 
 /// Insère une route dans un registre
 fn with_route(name: &str, path: &str) -> LinkFunction {

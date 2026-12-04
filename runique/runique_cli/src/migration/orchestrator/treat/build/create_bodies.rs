@@ -5,7 +5,7 @@ use super::*;
 /// are the enum types that go with it.
 pub(super) fn create_bodies(
     schema: &ParsedSchema,
-    keys: &CycleKeys<'_>,
+    keys: &CycleKeys,
     enums: &[DeleteEnumType],
     drop_if_exists: bool,
 ) -> (String, String) {

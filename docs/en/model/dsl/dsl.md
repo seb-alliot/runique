@@ -435,6 +435,12 @@ later. A value no column uses goes without anything to declare. The `UPDATE` of 
 merge isn't written yet: until then the file holds a warning that names the value the rows are
 to take.
 
+**An enum lives as long as a field uses it.** Declared in `enums:` without a field, it doesn't
+exist in the database. When the last field that uses it goes (the field, or its whole model),
+the enum goes with it: under PostgreSQL its type is dropped, and `runique migration up` takes its
+snapshot out. Its values aren't kept anywhere: declared again later, it is created anew. Before
+removing the last field of an enum, make sure its values are no longer needed.
+
 **The `default` of an enum field** is always one of its stored values: `default: "Crime"`. Any
 other text (`default: ""`, a variant name whose stored value differs) is refused at compile time.
 A field that may hold no value is declared `nullable`, without a default.

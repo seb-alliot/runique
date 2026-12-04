@@ -1,14 +1,16 @@
 //! The audit trail (`eihwaz_history`): one row per traced write, written by
 //! `save_as` in the write's own transaction — the admin's writes and the
 //! developer's `save_as` alike.
+use std::collections::BTreeMap;
+
+use chrono::{NaiveDateTime, Utc};
+use sea_orm::{ActiveValue::Set, entity::prelude::*};
+use serde_json::{Map, Value};
+
 use crate::{
     forms::constants::FORM_NAME_KEY, schema::Pk, security::constants::CSRF_TOKEN_KEY,
     utils::aliases::StrMap,
 };
-use chrono::{NaiveDateTime, Utc};
-use sea_orm::{ActiveValue::Set, entity::prelude::*};
-use serde_json::{Map, Value};
-use std::collections::BTreeMap;
 
 // ─── SeaORM Entity — eihwaz_history ─────────────────────────────────────────
 
@@ -163,12 +165,13 @@ pub fn diff_fields(old: &Value, body: &StrMap) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::diff_fields;
     use crate::{
         forms::constants::FORM_NAME_KEY, security::constants::CSRF_TOKEN_KEY,
         utils::aliases::StrMap,
     };
-    use serde_json::json;
 
     fn body(pairs: &[(&str, &str)]) -> StrMap {
         pairs
@@ -191,8 +194,9 @@ mod tests {
     #[cfg(feature = "sqlite")]
     #[tokio::test]
     async fn a_long_label_is_cut_never_refused() {
-        use super::{ActionLog, Entity, OBJECT_REPR_MAX, log_action};
         use sea_orm::{ConnectionTrait, EntityTrait, QueryOrder};
+
+        use super::{ActionLog, Entity, OBJECT_REPR_MAX, log_action};
 
         let db = sea_orm::Database::connect("sqlite::memory:").await.unwrap();
         db.execute_unprepared(

@@ -3,13 +3,14 @@ pub(crate) mod applied;
 mod has_marker;
 mod lib_modules;
 
+use std::fs;
+
+use anyhow::Result;
 pub use has_marker::has_marker;
 pub(crate) use lib_modules::lib_modules;
+use sea_orm::DatabaseConnection;
 
 use crate::{auth::migrations_table::FRAMEWORK_MIGRATION_NAMES, migration::WAIT_MIGRATION};
-use anyhow::Result;
-use sea_orm::DatabaseConnection;
-use std::fs;
 
 /// The three facts about one migration.
 pub(super) struct Facts {

@@ -7,11 +7,12 @@ use std::error::Error;
 mod renewal;
 mod serve;
 
+use std::{collections::HashMap, sync::Arc};
+
 use instant_acme::{
     Account, AuthorizationStatus, ChallengeType, Identifier, LetsEncrypt, NewAccount, NewOrder,
     OrderStatus, RetryPolicy,
 };
-use std::{collections::HashMap, sync::Arc};
 use tokio::sync::RwLock;
 
 /// Shared store: ACME token → key authorization string.

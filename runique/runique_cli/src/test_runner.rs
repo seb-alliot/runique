@@ -1,13 +1,14 @@
 //! `test` command: checks the project is set up for `runique_test`, then runs
 //! its tests through `cargo test`, one at a time and with their output shown.
-use anyhow::{Context, Result, bail};
-use runique_i18n::{t, tf};
 use std::{
     fs,
     io::{IsTerminal, Read, Write},
     path::Path,
     process::{Command, Stdio},
 };
+
+use anyhow::{Context, Result, bail};
+use runique_i18n::{t, tf};
 
 const TEST_DIR: &str = "src/runique_test";
 

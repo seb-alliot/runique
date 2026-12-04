@@ -3,11 +3,12 @@
 //! leaves the project as it was. The messages the command only prints
 //! (`println!`, `eprintln!`) can't be read from a test: they are checked by
 //! what they report, in the files written or not.
-use super::*;
-use crate::utils::{About, Refusal};
 use runique_i18n::keys::cli::makemigrations::error as key;
 use sea_orm::{ActiveModelTrait, EntityTrait, Schema, Set};
 use sea_orm_migration::seaql_migrations;
+
+use super::*;
+use crate::utils::{About, Refusal};
 
 /// The command through the master, on `url`, for a project cargo describes as
 /// `metadata`.
@@ -608,11 +609,16 @@ fn a_rename_with_a_key_to_a_table_of_the_same_run_is_refused(engine: &TestEngine
 
     for force in [false, true] {
         let error = run_on(&entities, &path, force, engine).unwrap_err();
-        assert_eq!(
-            error.to_string(),
-            tf(key::RENAME_WITH_NEW_KEY, &["bakery", "boss"]),
-            "force: {force}"
-        );
+        // Under SQLite, the key added to `bakery`, which exists, is refused
+        // first.
+        match engine.engine {
+            DatabaseEngine::SQLite => assert!(is_sqlite_key_refusal(&error), "{error}"),
+            DatabaseEngine::PostgreSQL | DatabaseEngine::MySQL => assert_eq!(
+                error.to_string(),
+                tf(key::RENAME_WITH_NEW_KEY, &["bakery", "boss"]),
+                "force: {force}"
+            ),
+        }
         assert_eq!(
             Refusal::about_of(&error),
             [About::Table("bakery".to_string())]
@@ -627,7 +633,16 @@ fn a_rename_with_a_key_to_a_table_of_the_same_run_is_refused(engine: &TestEngine
     applied(&entities, &path, engine);
     fs::remove_file(format!("{entities}/shop.rs")).unwrap();
     fs::write(format!("{entities}/bakery.rs"), BAKERY_WITH_BOSS).unwrap();
-    run_on(&entities, &path, false, engine).unwrap();
+    // Under SQLite, `bakery` exists: its new key waits for the table rebuild.
+    match engine.engine {
+        DatabaseEngine::SQLite => {
+            let error = run_on(&entities, &path, false, engine).unwrap_err();
+            assert!(is_sqlite_key_refusal(&error), "{error}");
+        }
+        DatabaseEngine::PostgreSQL | DatabaseEngine::MySQL => {
+            run_on(&entities, &path, false, engine).unwrap()
+        }
+    }
 }
 on_every_engine!(a_rename_with_a_key_to_a_table_of_the_same_run_is_refused);
 
@@ -734,7 +749,16 @@ fn the_names_too_long_are_listed_with_their_length() {
         key: owner_key(&over),
         named_for: over.clone(),
     })]);
-    assert_eq!(key_dropped.treat().validate().apply().keys().len(), 1);
+    assert_eq!(
+        key_dropped
+            .treat()
+            .validate(KeySupport::InPlace)
+            .unwrap()
+            .apply()
+            .keys()
+            .len(),
+        1
+    );
 
     let index_created = |name: &str| {
         Create::Index(CreateIndex {
@@ -753,7 +777,16 @@ fn the_names_too_long_are_listed_with_their_length() {
         index: named_index(&long, &["city"], false),
         named_for: "t".to_string(),
     })]);
-    assert_eq!(index_dropped.treat().validate().apply().indexes().len(), 1);
+    assert_eq!(
+        index_dropped
+            .treat()
+            .validate(KeySupport::Refused)
+            .unwrap()
+            .apply()
+            .indexes()
+            .len(),
+        1
+    );
 
     // Every couple is looked at, and the keys of a table that is created
     // come before its indexes.
@@ -1006,6 +1039,19 @@ fn every_destructive_change_is_refused_without_force_and_written_with_it(engine:
         let modules = lib_modules(&path).unwrap().len();
 
         let error = run_on(&entities, &path, false, engine).unwrap_err();
+        // The two cases on a key of an existing table: under SQLite, refused
+        // with or without `--force`, and nothing is written either way. Every
+        // other case goes through the question as on the other engines.
+        let on_a_key = matches!(case.what, "a dropped key" | "a cascade key added");
+        if let DatabaseEngine::SQLite = engine.engine
+            && on_a_key
+        {
+            assert!(is_sqlite_key_refusal(&error), "{}: {error}", case.what);
+            let forced = run_on(&entities, &path, true, engine).unwrap_err();
+            assert!(is_sqlite_key_refusal(&forced), "{}: {forced}", case.what);
+            assert_eq!(everything(&dir), before, "{}", case.what);
+            continue;
+        }
         assert_eq!(
             error.to_string(),
             t(key::DESTRUCTIVE_REQUIRE_FORCE),

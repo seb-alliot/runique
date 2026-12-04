@@ -1,7 +1,8 @@
 //! The constants of the forms: the regex that read a database constraint
 //! error, to name the field it is about, and the name of the form field.
-use fancy_regex::Regex;
 use std::sync::LazyLock;
+
+use fancy_regex::Regex;
 
 pub static CONSTRAINT_REGEX: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r#"(?:constraint|contrainte\s+unique)\s+(?:["«])?([a-zA-Z0-9_]+)(?:["»])?"#).unwrap()

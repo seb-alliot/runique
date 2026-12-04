@@ -1,11 +1,12 @@
 //! What `extend!{}` generates for the framework's own columns (the phantom
 //! columns of the extended table) and for an enum it declares.
-use crate::helpers::pk::pk;
 use runique::{
     forms::{Forms, traits::runique_form::FormAccess},
     sea_orm::{ActiveValue, PrimaryKeyTrait},
     utils::aliases::StrMap,
 };
+
+use crate::helpers::pk::pk;
 
 mod groups {
     use runique::prelude::*;

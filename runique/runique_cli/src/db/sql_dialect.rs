@@ -19,8 +19,9 @@ pub fn text_cast_type_of(backend: sea_orm::DbBackend) -> &'static str {
 
 #[cfg(test)]
 mod tests {
-    use super::text_cast_type_of;
     use sea_orm::DbBackend;
+
+    use super::text_cast_type_of;
 
     #[test]
     fn mysql_casts_to_char_and_the_others_to_text() {

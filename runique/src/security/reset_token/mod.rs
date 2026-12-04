@@ -6,6 +6,8 @@
 //! the token row (server-derived) — never a URL/form field (IDOR-safe). The
 //! typed email on the reset form is checked against that account in the
 //! database; it is never carried in the link.
+use std::time::Duration;
+
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use chrono::Utc;
 use sea_orm::{
@@ -13,7 +15,6 @@ use sea_orm::{
     TransactionTrait, sea_query::OnConflict,
 };
 use sha2::{Digest, Sha256};
-use std::time::Duration;
 use uuid::Uuid;
 
 use crate::{log::TraceResult, schema::pk::Pk, utils::aliases::ADb};

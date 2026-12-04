@@ -2,15 +2,17 @@
 //! before the handler, on the browser's `Sec-Fetch-Site`. Nothing sent from the
 //! site itself, nor without the header, changes.
 
-use crate::helpers::server::{build_default_router, build_engine_with};
+use std::sync::Arc;
+
 use axum::{
     body::Body,
     http::{Method, Request, header},
     response::Response,
 };
 use runique::engine::RuniqueEngine;
-use std::sync::Arc;
 use tower::ServiceExt;
+
+use crate::helpers::server::{build_default_router, build_engine_with};
 
 async fn engine(exempt: &[&str]) -> Arc<RuniqueEngine> {
     build_engine_with(|e| {

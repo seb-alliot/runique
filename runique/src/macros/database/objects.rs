@@ -1,5 +1,8 @@
 //! `Objects<E>` — Django-style manager for SeaORM entities, exposed via `impl_objects!`.
-use sea_orm::{PrimaryKeyTrait, Value};
+use std::marker::PhantomData;
+
+use axum::http::StatusCode;
+use sea_orm::{ColumnTrait, Condition, DbErr, EntityTrait, PrimaryKeyTrait, Value};
 
 /// Django-style ORM manager for entities
 ///
@@ -65,9 +68,6 @@ use crate::{
     translation::t,
     utils::aliases::{ADb, AppResult},
 };
-use axum::http::StatusCode;
-use sea_orm::{ColumnTrait, Condition, DbErr, EntityTrait};
-use std::marker::PhantomData;
 
 /// Django-style ORM manager for entities
 ///
@@ -214,8 +214,9 @@ impl<E: EntityTrait> Clone for Objects<E> {
 #[cfg(feature = "sqlite")]
 #[cfg(test)]
 mod tests {
-    use super::*;
     use sea_orm::{ActiveModelTrait, Set, entity::prelude::*};
+
+    use super::*;
 
     // Test model definition
     #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Eq)]

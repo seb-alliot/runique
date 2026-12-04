@@ -1,7 +1,8 @@
 //! Tests — middleware/session/session_db.rs : RuniqueSessionStore
 
-use crate::helpers::{db, pk::pk};
 use runique::middleware::session::session_db::RuniqueSessionStore;
+
+use crate::helpers::{db, pk::pk};
 
 #[cfg(feature = "pk-uuid")]
 pub(crate) const SESSIONS_DDL: &str = "

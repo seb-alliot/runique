@@ -1,24 +1,27 @@
 //! Written from cargo-mutants survivors (2026-10-08): the private steps of
 //! `run` — snapshot upgrades, lib.rs editing, ordering, guards.
-use super::*;
-use crate::{
-    master::{BuilderMaster, Command, Paths},
-    migration::{
-        builder_data::read::apply::compared::compared_extensions,
-        builder_data::read::collect_data::snapshots::*,
-        builder_data::read::treat::{adopt_extension_lengths, adopt_lengths},
-        tests::{alter_file, compare, compare_renamed, created_of, deleted_of, updated_of},
-        types::{ParsedColumn, ParsedFk},
-        up::apply::prepare::extend_snapshot_content,
-        up::apply::prepare::snapshot_upgrades,
-        utils::lib_file::*,
-    },
-};
-use sea_orm::ConnectionTrait;
 use std::{
     fs,
     hash::{DefaultHasher, Hash, Hasher},
     path::Path,
+};
+
+use sea_orm::ConnectionTrait;
+
+use super::*;
+use crate::{
+    master::{BuilderMaster, Command, Paths},
+    migration::{
+        builder_data::read::{
+            apply::compared::compared_extensions,
+            collect_data::snapshots::*,
+            treat::{adopt_extension_lengths, adopt_lengths},
+        },
+        tests::{alter_file, compare, compare_renamed, created_of, deleted_of, updated_of},
+        types::{ParsedColumn, ParsedFk},
+        up::apply::prepare::{extend_snapshot_content, snapshot_upgrades},
+        utils::lib_file::*,
+    },
 };
 
 /// An engine a test of the command runs on, and the database it connects
@@ -333,7 +336,17 @@ fn only_plain_type_changes_are_reported_as_unmigrated() {
 fn temp(tag: &str) -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!("rq_mk_{tag}_{}", uuid::Uuid::new_v4()));
     fs::create_dir_all(&dir).unwrap();
+    // A folder of migrations is a crate `runique new` wrote: the master
+    // refuses one without its manifest.
+    if tag.contains("mig") {
+        write_manifest(&dir);
+    }
     dir
+}
+
+/// The manifest of the migration crate in `dir`, as the master looks for it.
+fn write_manifest(dir: &std::path::Path) {
+    fs::write(dir.join("Cargo.toml"), "[package]\nname = \"migration\"\n").unwrap();
 }
 
 fn schema(table: &str, fks: &[&str]) -> ParsedSchema {
@@ -658,9 +671,9 @@ fn identifier_lengths_at_the_postgres_limit() {
         })])
     };
     assert!(long_names(created(63).0.iter()).is_empty());
-    assert!(created(63).treat().validate().is_ok());
+    assert!(created(63).treat().validate(KeySupport::InPlace).is_ok());
     assert_eq!(long_names(created(64).0.iter()).len(), 2);
-    assert!(created(64).treat().validate().is_err());
+    assert!(created(64).treat().validate(KeySupport::InPlace).is_err());
 }
 
 /// In a cycle of new tables, the key to a table created later waits for
@@ -719,8 +732,7 @@ fn an_extend_change_enters_the_plan_with_its_module_and_no_snapshot() {
         extended: tables.clone(),
         ..SortOrder::default()
     };
-    let mut plan = Plan::default();
-    build_extend_plan(&mut plan, &tables, &diff, &listed(&diff, &sorted), m);
+    let plan = built(&diff, &sorted, m, &[]);
 
     let paths: Vec<&str> = plan.files.iter().map(|(path, _)| path.as_str()).collect();
     assert_eq!(
@@ -744,29 +756,23 @@ fn an_extend_change_enters_the_plan_with_its_module_and_no_snapshot() {
         ["m20260101_000000_extend_eihwaz_users_table"]
     );
 
-    // Nothing to extend: the plan is left as it was.
-    let mut empty = Plan::default();
-    build_extend_plan(&mut empty, &[], &diff, &[], m);
+    // Nothing extended: no file.
+    let empty = built(&diff, &SortOrder::default(), m, &[]);
     assert!(empty.files.is_empty() && empty.lib_modules.is_empty());
 }
 
-/// `files` as a run writes them: tagged as waiting, each starting from the
-/// last migration of `starting_points` about the same thing.
-fn as_written(files: Plan, starting_points: &[String]) -> Plan {
-    let listed = files
-        .lib_modules
-        .iter()
-        .map(|module| (Stage::Tables, module.clone()))
-        .collect();
-    let mut stages = Stages::default();
-    *stages.files_of(Stage::Tables) = files;
-    stages.in_order(&from_point(listed, starting_points))
-}
-
-/// The files of a run on `sorted` and `diff`, as the sort lists them, named
-/// with the date the tests of the plans use.
-fn listed(diff: &Diff, sorted: &SortOrder) -> Vec<RunFile> {
-    from_point(run_files("20260101_000000", diff, sorted), &[])
+/// The files of a run on `sorted` and `diff` as the build writes them under
+/// `migrations_path`: named with the date the tests of the plans use, each
+/// tagged as waiting and starting from the last migration of
+/// `starting_points` about the same thing.
+fn built(
+    diff: &Diff,
+    sorted: &SortOrder,
+    migrations_path: &str,
+    starting_points: &[String],
+) -> Plan {
+    let files = from_point(run_files("20260101_000000", diff, sorted), starting_points);
+    written(&files, migrations_path, EnumStorage::Database)
 }
 
 // ── The tag of a migration nothing applied yet ───────────────────────────────
@@ -782,7 +788,6 @@ fn every_generated_migration_starts_with_the_waiting_tag() {
     );
     let tag = format!("{WAIT_MIGRATION}\n");
 
-    let mut plan = Plan::default();
     let diff = columns_added(&[&plats, &users]);
     let sorted = SortOrder {
         created: vec![CreateTable {
@@ -792,11 +797,7 @@ fn every_generated_migration_starts_with_the_waiting_tag() {
         extended: vec!["eihwaz_users".to_string()],
         ..SortOrder::default()
     };
-    let files = listed(&diff, &sorted);
-    build_main_plan(&mut plan, &sorted, &diff, &files, "m");
-    build_extend_plan(&mut plan, &sorted.extended, &diff, &files, "m");
-
-    let plan = as_written(plan, &[]);
+    let plan = built(&diff, &sorted, "m", &[]);
 
     assert_eq!(
         plan.lib_modules,
@@ -818,17 +819,13 @@ fn every_generated_migration_starts_with_the_waiting_tag() {
 #[test]
 fn a_tagged_migration_is_still_read_back() {
     let menus = schema("menus", &[]);
-    let mut plan = Plan::default();
     let sorted = SortOrder {
         created: vec![CreateTable {
             table: menus.clone(),
         }],
         ..SortOrder::default()
     };
-    let diff = Diff::default();
-    build_main_plan(&mut plan, &sorted, &diff, &listed(&diff, &sorted), "m");
-
-    let plan = as_written(plan, &[]);
+    let plan = built(&Diff::default(), &sorted, "m", &[]);
 
     let read = parse_seaorm_source(&plan.files[0].1).unwrap();
     assert_eq!(read.table_name, "menus");
@@ -841,6 +838,15 @@ use crate::atomic::tests::TempDir;
 
 /// A `migration/src` folder holding `lib`, when given; its path.
 fn migrations_src(dir: &TempDir, lib: Option<&str>) -> String {
+    // A folder of migrations is a crate `runique new` wrote: the master
+    // refuses one without its manifest.
+    write_manifest(dir.path());
+    plan_src(dir, lib)
+}
+
+/// The `src` of a migration crate holding `lib`, without the manifest: for
+/// a plan written straight, without the master.
+fn plan_src(dir: &TempDir, lib: Option<&str>) -> String {
     let src = dir.join("src");
     fs::create_dir_all(&src).unwrap();
     let path = src.to_str().unwrap().to_string();
@@ -857,7 +863,7 @@ fn file(path: &str, name: &str, content: &str) -> (String, String) {
 #[test]
 fn a_plan_writes_its_files_and_registers_its_modules() {
     let dir = TempDir::new();
-    let path = migrations_src(&dir, Some(&initial_lib()));
+    let path = plan_src(&dir, Some(&initial_lib()));
     let plan = Plan {
         files: vec![
             file(&path, "m1_create_shop_table.rs", "// shop"),
@@ -901,7 +907,7 @@ fn a_plan_writes_its_files_and_registers_its_modules() {
 fn a_plan_that_fails_leaves_the_project_as_it_was() {
     let dir = TempDir::new();
     let before = initial_lib();
-    let path = migrations_src(&dir, Some(&before));
+    let path = plan_src(&dir, Some(&before));
     fs::create_dir(format!("{path}/snapshots")).unwrap();
     fs::write(format!("{path}/snapshots/shop.rs"), "// old snapshot").unwrap();
     fs::create_dir(format!("{path}/blocked.rs")).unwrap();
@@ -938,7 +944,7 @@ fn a_plan_that_fails_leaves_the_project_as_it_was() {
 fn a_plan_naming_one_file_twice_is_refused_and_writes_nothing() {
     let dir = TempDir::new();
     let before = initial_lib();
-    let path = migrations_src(&dir, Some(&before));
+    let path = plan_src(&dir, Some(&before));
     let plan = Plan {
         files: vec![
             file(&path, "m1_create_shop_table.rs", "// first"),
@@ -956,7 +962,7 @@ fn a_plan_naming_one_file_twice_is_refused_and_writes_nothing() {
 #[test]
 fn a_plan_without_a_module_creates_no_lib() {
     let dir = TempDir::new();
-    let path = migrations_src(&dir, None);
+    let path = plan_src(&dir, None);
     let plan = Plan {
         files: vec![file(&path, "snapshots/shop.rs", "// snapshot")],
         lib_modules: vec![],
@@ -975,7 +981,7 @@ fn a_plan_without_a_module_creates_no_lib() {
 #[test]
 fn an_empty_plan_only_puts_the_framework_migrations_first() {
     let dir = TempDir::new();
-    let path = migrations_src(&dir, Some("use sea_orm_migration::prelude::*;\n"));
+    let path = plan_src(&dir, Some("use sea_orm_migration::prelude::*;\n"));
 
     commit_plan(&Plan::default(), &path).unwrap();
     let wired = fs::read_to_string(lib_path(&path)).unwrap();
@@ -1027,7 +1033,7 @@ fn a_run_that_cannot_read_lib_writes_no_file(engine: &TestEngine) {
     let files: Vec<String> = dir
         .entries()
         .into_iter()
-        .filter(|entry| dir.join(entry).is_file())
+        .filter(|entry| dir.join(entry).is_file() && entry != "Cargo.toml")
         .collect();
     assert!(files.is_empty(), "{files:?}");
 }
@@ -1217,29 +1223,32 @@ const STAGES: [(Stage, &str); 5] = [
     (Stage::DropTables, "drop_tables"),
 ];
 
+/// The plan of a run whose files are `files`, each of a stage and named,
+/// put in the order of the run and written under `m`.
+fn planned(files: &[(Stage, &str)], starting_points: &[String]) -> Plan {
+    let listed = files
+        .iter()
+        .map(|(stage, module)| (FileChanges::of_stage(*stage), module.to_string()))
+        .collect();
+    written(
+        &from_point(super::run_order(listed), starting_points),
+        "m",
+        EnumStorage::Database,
+    )
+}
+
 // The plan comes out in the order of the run, each file beside its module,
-// whatever the order the stages were filled in.
+// whatever the order the stages were given in.
 #[test]
 fn the_stages_of_a_run_come_out_in_their_order() {
-    let mut stages = Stages::default();
-    let mut listed = Vec::new();
-    for (stage, name) in STAGES.iter().rev() {
-        let files = stages.files_of(*stage);
-        files.files.push((format!("{name}.rs"), name.to_string()));
-        files.lib_modules.push(name.to_string());
-        listed.push((*stage, name.to_string()));
-    }
+    let given: Vec<(Stage, &str)> = STAGES.iter().rev().copied().collect();
 
-    let plan = stages.in_order(&from_point(super::run_order(listed), &[]));
+    let plan = planned(&given, &[]);
 
     let order = STAGES.map(|(_, name)| name);
     assert_eq!(plan.lib_modules, order);
-    let files: Vec<&str> = plan
-        .files
-        .iter()
-        .map(|(_, content)| content.lines().last().unwrap())
-        .collect();
-    assert_eq!(files, order);
+    let paths: Vec<&str> = plan.files.iter().map(|(path, _)| path.as_str()).collect();
+    assert_eq!(paths, order.map(|name| format!("m/{name}.rs")));
 }
 
 // Each stage has a place of its own: two that shared one would be mixed.
@@ -1254,21 +1263,9 @@ fn every_stage_has_its_own_place() {
 // A stage given several files keeps them as they were given.
 #[test]
 fn the_files_of_a_stage_keep_the_order_they_were_given_in() {
-    let mut stages = Stages::default();
-    let tables = stages.files_of(Stage::Tables);
-    let mut listed = Vec::new();
-    for name in ["shop", "book", "author"] {
-        tables.files.push((format!("{name}.rs"), String::new()));
-        tables.lib_modules.push(name.to_string());
-        listed.push((Stage::Tables, name.to_string()));
-    }
+    let given = ["shop", "book", "author"].map(|name| (Stage::Tables, name));
 
-    assert_eq!(
-        stages
-            .in_order(&from_point(super::run_order(listed), &[]))
-            .lib_modules,
-        ["shop", "book", "author"]
-    );
+    assert_eq!(planned(&given, &[]).lib_modules, ["shop", "book", "author"]);
 }
 
 // A file starts from the last migration about the same thing, and one the
@@ -1276,24 +1273,19 @@ fn the_files_of_a_stage_keep_the_order_they_were_given_in() {
 // value has two migrations, the second starting from the first.
 #[test]
 fn a_file_starts_from_what_the_run_puts_before_it() {
-    let mut stages = Stages::default();
-    let mut listed = Vec::new();
-    for (stage, module) in [
-        (Stage::EnumValues, "m20260101_000000_alter_genre_enum"),
-        (Stage::RenameEnums, "m20260101_000000_rename_genre_enum"),
-        (Stage::Tables, "m20260101_000000_alter_books_table"),
-    ] {
-        let files = stages.files_of(stage);
-        files.files.push((format!("{module}.rs"), String::new()));
-        files.lib_modules.push(module.to_string());
-        listed.push((stage, module.to_string()));
-    }
     let starting_points = [
         "m20250101_000000_create_genre_enum".to_string(),
         "m20250101_000000_create_books_table".to_string(),
     ];
 
-    let plan = stages.in_order(&from_point(super::run_order(listed), &starting_points));
+    let plan = planned(
+        &[
+            (Stage::EnumValues, "m20260101_000000_alter_genre_enum"),
+            (Stage::RenameEnums, "m20260101_000000_rename_genre_enum"),
+            (Stage::Tables, "m20260101_000000_alter_books_table"),
+        ],
+        &starting_points,
+    );
 
     assert_eq!(
         plan.lib_modules,
@@ -1322,9 +1314,22 @@ fn project_with(features: &'static [&'static str]) -> impl FnOnce() -> Result<St
     move || Ok(metadata_with(features))
 }
 
+/// Cargo's description of a project whose `runique` has `features`, with
+/// its migration crate in the workspace, asking `runique` for the engines
+/// among them, as `runique new` writes it.
 fn metadata_with(features: &[&str]) -> String {
+    let engines: Vec<&str> = features
+        .iter()
+        .copied()
+        .filter(|feature| ["sqlite", "postgres", "mysql"].contains(feature))
+        .collect();
     serde_json::json!({
-        "packages": [{ "name": "runique", "id": "runique 4.1.0" }],
+        "packages": [
+            { "name": "runique", "id": "runique 4.1.0" },
+            { "name": "migration", "id": "migration 0.1.0", "source": null, "dependencies": [
+                { "name": "runique", "features": engines },
+            ] },
+        ],
         "resolve": { "nodes": [{ "id": "runique 4.1.0", "features": features }] },
     })
     .to_string()
@@ -1404,7 +1409,10 @@ async fn with_an_unreachable_database_nothing_is_written() {
             )
             .await
             .unwrap_err();
-        let written = fs::read_dir(&migrations).unwrap().count();
+        let written = fs::read_dir(&migrations)
+            .unwrap()
+            .filter(|entry| entry.as_ref().unwrap().file_name() != "Cargo.toml")
+            .count();
         let _ = (
             fs::remove_dir_all(&entities),
             fs::remove_dir_all(&migrations),
@@ -1439,7 +1447,10 @@ async fn an_engine_the_project_is_not_compiled_for_stops_the_command() {
         .await
         .unwrap_err()
         .to_string();
-    let written = fs::read_dir(&migrations).unwrap().count();
+    let written = fs::read_dir(&migrations)
+        .unwrap()
+        .filter(|entry| entry.as_ref().unwrap().file_name() != "Cargo.toml")
+        .count();
     let _ = (
         fs::remove_dir_all(&entities),
         fs::remove_dir_all(&migrations),
@@ -1475,7 +1486,10 @@ async fn without_cargo_s_answer_the_command_stops() {
         .await
         .unwrap_err()
         .to_string();
-    let written = fs::read_dir(&migrations).unwrap().count();
+    let written = fs::read_dir(&migrations)
+        .unwrap()
+        .filter(|entry| entry.as_ref().unwrap().file_name() != "Cargo.toml")
+        .count();
     let _ = (
         fs::remove_dir_all(&entities),
         fs::remove_dir_all(&migrations),
@@ -1610,10 +1624,8 @@ const POSTS: &str =
 fn project(dir: &TempDir) -> (String, String) {
     let entities = dir.join("entities");
     fs::create_dir(&entities).unwrap();
-    (
-        entities.to_str().unwrap().to_string(),
-        migrations_src(dir, None),
-    )
+    let migrations = migrations_src(dir, None);
+    (entities.to_str().unwrap().to_string(), migrations)
 }
 
 /// The generated migrations under `path`: file name, content.
@@ -1646,6 +1658,19 @@ fn everything(dir: &TempDir) -> Vec<(String, String)> {
             (entry, content)
         })
         .collect()
+}
+
+/// Whether `error` is the refusal of a key added to or taken off an
+/// existing table under SQLite: what the other engines write is not
+/// written there.
+fn is_sqlite_key_refusal(error: &anyhow::Error) -> bool {
+    error.chain().any(|cause| {
+        cause
+            .downcast_ref::<crate::utils::Refusal>()
+            .is_some_and(|refusal| {
+                refusal.key == runique_i18n::keys::cli::makemigrations::error::SQLITE_KEY_CHANGE
+            })
+    })
 }
 
 /// A run that changes destructive elements, without `--force`.
@@ -1955,7 +1980,6 @@ fn a_planned_migration_starts_from_the_last_starting_point_of_its_table() {
     .map(String::from)
     .to_vec();
 
-    let mut plan = Plan::default();
     let diff = columns_added(&[&plats, &users]);
     let sorted = SortOrder {
         created: vec![CreateTable {
@@ -1965,11 +1989,7 @@ fn a_planned_migration_starts_from_the_last_starting_point_of_its_table() {
         extended: vec!["eihwaz_users".to_string()],
         ..SortOrder::default()
     };
-    let files = listed(&diff, &sorted);
-    build_main_plan(&mut plan, &sorted, &diff, &files, "m");
-    build_extend_plan(&mut plan, &sorted.extended, &diff, &files, "m");
-
-    let plan = as_written(plan, &starting_points);
+    let plan = built(&diff, &sorted, "m", &starting_points);
 
     let from: Vec<Option<&str>> = plan.files.iter().map(|(_, c)| started_from(c)).collect();
     assert_eq!(
@@ -2257,15 +2277,8 @@ fn tables_are_dropped_from_the_one_that_references() {
             dropped: drop_order(tables),
             ..SortOrder::default()
         };
-        let mut plan = Plan::default();
-        build_drop_plan(
-            &mut plan,
-            &sorted.dropped,
-            &[],
-            &listed(&Diff::default(), &sorted),
-            "m",
-        );
-        plan.lib_modules
+        built(&Diff::default(), &sorted, "m", &[])
+            .lib_modules
             .iter()
             .map(|m| migration_target(m).unwrap().1.to_string())
             .collect()
@@ -2312,15 +2325,12 @@ fn a_drop_migration_is_the_creation_reversed() {
         }],
         ..SortOrder::default()
     };
-    let mut plan = Plan::default();
-    build_drop_plan(
-        &mut plan,
-        &sorted.dropped,
-        &[],
-        &listed(&Diff::default(), &sorted),
+    let plan = built(
+        &Diff::default(),
+        &sorted,
         "m",
+        &["m20250101_000000_create_menus_table".to_string()],
     );
-    let plan = as_written(plan, &["m20250101_000000_create_menus_table".to_string()]);
 
     assert_eq!(plan.lib_modules, ["m20260101_000000_drop_menus_table"]);
     let (path, content) = &plan.files[0];
@@ -2362,14 +2372,7 @@ fn a_cycle_of_dropped_tables_loses_its_closing_key_first() {
         ]),
         ..SortOrder::default()
     };
-    let mut plan = Plan::default();
-    build_drop_plan(
-        &mut plan,
-        &sorted.dropped,
-        &[],
-        &listed(&Diff::default(), &sorted),
-        "m",
-    );
+    let plan = built(&Diff::default(), &sorted, "m", &[]);
 
     // Created `a` then `b`: dropped `b` first, which `a` still points to.
     assert_eq!(
@@ -2542,6 +2545,12 @@ fn the_key_of_a_table_that_stays_is_removed_before_the_drop(engine: &TestEngine)
 
     fs::remove_file(format!("{entities}/categorie.rs")).unwrap();
     fs::write(format!("{entities}/menu.rs"), MENUS_ALONE).unwrap();
+    // Under SQLite, the key of `menus` can't go before the table is rebuilt.
+    if let DatabaseEngine::SQLite = engine.engine {
+        let error = run_on(&entities, &path, true, engine).unwrap_err();
+        assert!(is_sqlite_key_refusal(&error), "{error}");
+        return;
+    }
     run_on(&entities, &path, true, engine).unwrap();
 
     let order = run_order(&path);
@@ -3054,8 +3063,13 @@ fn a_table_name_changed_without_saying_so_is_a_drop_and_a_creation(engine: &Test
     let before = everything(&dir);
 
     fs::write(format!("{entities}/shop.rs"), BAKERY_UNDECLARED).unwrap();
-    // The list (`shop: DROP TABLE`) goes to the console.
-    assert_needs_force(&run_on(&entities, &path, false, engine).unwrap_err());
+    // The list (`shop: DROP TABLE`) goes to the console. Under SQLite, the
+    // key of `product` moved to `bakery` stops the run first.
+    let error = run_on(&entities, &path, false, engine).unwrap_err();
+    match engine.engine {
+        DatabaseEngine::SQLite => assert!(is_sqlite_key_refusal(&error), "{error}"),
+        DatabaseEngine::PostgreSQL | DatabaseEngine::MySQL => assert_needs_force(&error),
+    }
 
     let after: Vec<_> = everything(&dir)
         .into_iter()
@@ -3580,20 +3594,18 @@ fn renamed_tables_run_first() {
         existing: vec!["m".to_string()],
         ..SortOrder::default()
     };
-    let diff = Diff::default();
-    let mut plan = Plan::default();
-    build_main_plan(&mut plan, &sorted, &diff, &listed(&diff, &sorted), "m");
+    let plan = built(&Diff::default(), &sorted, "m", &[]);
     let order: Vec<&str> = plan
         .lib_modules
         .iter()
         .map(|module| migration_target(module).unwrap().1)
         .collect();
     assert_eq!(order, ["r", "z", "a", "m"]);
-    // The file of a renamed table says the name it had.
+    // The file of a renamed table says the name it had, under the tag.
     assert!(
-        plan.files[0]
-            .1
-            .starts_with(&format!("{RENAMED_TABLE}r_old\n")),
+        plan.files[0].1.starts_with(&format!(
+            "{WAIT_MIGRATION}\n{FROM_MIGRATION}none\n{RENAMED_TABLE}r_old\n"
+        )),
         "{}",
         plan.files[0].1
     );
@@ -5522,8 +5534,9 @@ fn run_answering(
     engine: &TestEngine,
     yes: &[&str],
 ) -> (Result<()>, Vec<String>) {
-    use crate::migration::utils::treat::destructive::validate::Console;
     use std::sync::{Arc, Mutex};
+
+    use crate::migration::utils::treat::destructive::validate::Console;
     let url = engine.url.clone();
     let metadata = metadata_with(engine.features);
     let asked = Arc::new(Mutex::new(Vec::new()));
@@ -5632,6 +5645,14 @@ fn a_dropped_table_follows_the_refused_table_that_references_it(engine: &TestEng
     let before = generated(&path);
 
     let (done, asked) = run_answering(&entities, &path, engine, &["categories"]);
+    // Under SQLite, the key `menus` drops stops the run before any question.
+    if let DatabaseEngine::SQLite = engine.engine {
+        let error = done.unwrap_err();
+        assert!(is_sqlite_key_refusal(&error), "{error}");
+        assert!(asked.is_empty());
+        assert_eq!(generated(&path), before);
+        return;
+    }
     done.unwrap();
 
     assert_eq!(asked, ["menus"]);
@@ -5661,3 +5682,212 @@ fn a_table_keyed_to_a_refused_rename_follows_it(engine: &TestEngine) {
     assert_eq!(generated(&path), before);
 }
 on_every_engine!(a_table_keyed_to_a_refused_rename_follows_it);
+
+// ── Keys of an existing table under SQLite ───────────────────────────────────
+
+// A key added to, or taken off, a table that exists: under SQLite the table
+// would have to be rebuilt, so `makemigrations` stops before the file is
+// written, `--force` or not, and names the table. The other engines change
+// the key in place.
+fn a_key_change_on_an_existing_table_is_refused_under_sqlite_only(engine: &TestEngine) {
+    for (before, after) in [
+        (MENUS_ALONE, MENUS_IN_CATEGORY),
+        (MENUS_IN_CATEGORY, MENUS_ALONE),
+    ] {
+        nothing_applied(engine);
+        let dir = TempDir::new();
+        let (entities, path) = project(&dir);
+        fs::write(format!("{entities}/categorie.rs"), CATEGORIES).unwrap();
+        fs::write(format!("{entities}/menu.rs"), before).unwrap();
+        run_on(&entities, &path, false, engine).unwrap();
+        applied(&entities, &path, engine);
+        fs::write(format!("{entities}/menu.rs"), after).unwrap();
+        let untouched = generated(&path);
+
+        match engine.engine {
+            DatabaseEngine::SQLite => {
+                for force in [false, true] {
+                    let error = run_on(&entities, &path, force, engine).unwrap_err();
+                    assert_eq!(
+                        error.to_string(),
+                        tf(
+                            runique_i18n::keys::cli::makemigrations::error::SQLITE_KEY_CHANGE,
+                            &["menus"]
+                        ),
+                        "force: {force}"
+                    );
+                    assert_eq!(
+                        crate::utils::Refusal::about_of(&error),
+                        [crate::utils::About::Table("menus".into())]
+                    );
+                    assert_eq!(generated(&path), untouched, "force: {force}");
+                }
+            }
+            DatabaseEngine::PostgreSQL | DatabaseEngine::MySQL => {
+                run_on(&entities, &path, true, engine).unwrap();
+                assert_ne!(generated(&path), untouched);
+            }
+        }
+    }
+}
+on_every_engine!(a_key_change_on_an_existing_table_is_refused_under_sqlite_only);
+
+// A key on a table created in the run is written with the table: SQLite
+// creates it, nothing is refused.
+fn a_key_of_a_created_table_passes_under_every_engine(engine: &TestEngine) {
+    let dir = TempDir::new();
+    let (entities, path) = project(&dir);
+    fs::write(format!("{entities}/categorie.rs"), CATEGORIES).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
+    applied(&entities, &path, engine);
+    fs::write(format!("{entities}/menu.rs"), MENUS_IN_CATEGORY).unwrap();
+
+    run_on(&entities, &path, false, engine).unwrap();
+    assert!(
+        generated(&path)
+            .iter()
+            .any(|(name, _)| name.ends_with("_create_menus_table.rs"))
+    );
+}
+on_every_engine!(a_key_of_a_created_table_passes_under_every_engine);
+
+// No migration crate behind the folder: `makemigrations` no longer writes
+// one, the master refuses, and nothing is created.
+fn makemigrations_refuses_a_project_without_its_migration_crate(engine: &TestEngine) {
+    let dir = TempDir::new();
+    let entities = dir.join("entities");
+    fs::create_dir(&entities).unwrap();
+    let entities = entities.to_str().unwrap().to_string();
+    fs::write(format!("{entities}/user.rs"), USERS).unwrap();
+    let path = dir.join("migration/src").to_str().unwrap().to_string();
+
+    let error = run_on(&entities, &path, false, engine).unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        tf(
+            runique_i18n::keys::cli::master::error::CRATE_MISSING,
+            &[crate::master::crate_dir(&path)]
+        )
+    );
+    assert!(!dir.join("migration").exists());
+}
+on_every_engine!(makemigrations_refuses_a_project_without_its_migration_crate);
+
+// ── The engine of the migration crate (master 3.3) ───────────────────────────
+
+/// `makemigrations` on SQLite (`sqlite::memory:`), for a project cargo
+/// describes as `metadata`, whose migration crate's `Cargo.toml` is
+/// `manifest`.
+fn run_described(metadata: serde_json::Value, manifest: &str) -> Result<()> {
+    let (entities, migrations) = (temp("ent_engine_crate"), temp("mig_engine_crate"));
+    fs::write(migrations.join("Cargo.toml"), manifest).unwrap();
+    let result = block_on(
+        BuilderMaster::new()
+            .env(|key: &str| (key == "DATABASE_URL").then(|| "sqlite::memory:".to_string()))
+            .cargo(move || Ok(metadata.to_string()))
+            .execute(
+                Command::MakeMigrations { force: false },
+                Some(paths(
+                    entities.to_str().unwrap(),
+                    migrations.to_str().unwrap(),
+                )),
+            ),
+    );
+    let _ = (
+        fs::remove_dir_all(&entities),
+        fs::remove_dir_all(&migrations),
+    );
+    result
+}
+
+/// A migration crate, in cargo's description, asking `runique` for
+/// `engines`.
+fn migration_package(engines: &[&str]) -> serde_json::Value {
+    serde_json::json!({ "name": "migration", "source": null, "dependencies": [
+        { "name": "runique", "features": engines },
+    ] })
+}
+
+/// The `Cargo.toml` of a migration crate asking `runique` for `engines`.
+fn manifest_asking(engines: &[&str]) -> String {
+    let features: Vec<String> = engines.iter().map(|engine| format!("{engine:?}")).collect();
+    format!(
+        "[package]\nname = \"migration\"\n\n[dependencies]\nrunique = {{ version = \"4.1\", features = [{}] }}\n",
+        features.join(", ")
+    )
+}
+
+/// A project compiled for every engine (`.env` alone decides at 3.1), with
+/// `packages` beside `runique`.
+fn every_engine_with(packages: &[serde_json::Value]) -> serde_json::Value {
+    let mut all = vec![serde_json::json!({ "name": "runique", "id": "runique 4.1.0" })];
+    all.extend(packages.iter().cloned());
+    serde_json::json!({
+        "packages": all,
+        "resolve": { "nodes": [{ "id": "runique 4.1.0", "features": ["all-databases", "sqlite", "postgres", "mysql"] }] },
+    })
+}
+
+fn assert_engine_changed(error: &anyhow::Error, asked: &str) {
+    assert_eq!(
+        error.to_string(),
+        tf(
+            runique_i18n::keys::cli::master::error::ENGINE_CHANGED,
+            &["SQLite", "sqlite", asked]
+        )
+    );
+}
+
+// In the workspace, the crate builds with the app: cargo unifies the
+// features, so what its own `Cargo.toml` names, an engine or none (as
+// demo-app's), is not compared. The app's engine is checked at 3.1.
+#[cfg(feature = "sqlite")]
+#[test]
+fn a_crate_in_the_workspace_builds_with_the_app() {
+    for declared in [&["sqlite"][..], &["postgres"], &[]] {
+        let manifest = manifest_asking(declared);
+        run_described(every_engine_with(&[migration_package(declared)]), &manifest)
+            .unwrap_or_else(|error| panic!("{declared:?}: {error}"));
+    }
+}
+
+// Out of the workspace (a project without the workspace `runique new`
+// writes): the crate's own `Cargo.toml` is read, cargo is not asked again,
+// and its engine is checked the same way.
+#[cfg(feature = "sqlite")]
+#[test]
+fn the_engine_of_a_crate_out_of_the_workspace_is_read_from_its_manifest() {
+    run_described(every_engine_with(&[]), &manifest_asking(&["sqlite"])).unwrap();
+
+    let error = run_described(every_engine_with(&[]), &manifest_asking(&["mysql"])).unwrap_err();
+    assert_engine_changed(&error, "mysql");
+
+    let error =
+        run_described(every_engine_with(&[]), "[package]\nname = \"migration\"\n").unwrap_err();
+    assert_engine_changed(&error, "-");
+}
+
+// Out of the workspace, a `Cargo.toml` that is not TOML: its reason is told
+// at 3.3, after the refusals that come before it. A project whose `runique`
+// is missing is still told so first.
+#[cfg(feature = "sqlite")]
+#[test]
+fn a_manifest_that_cannot_be_read_is_told_after_the_refusals_before_it() {
+    let broken = "[dependencies\nrunique =";
+    let error = run_described(every_engine_with(&[]), broken).unwrap_err();
+    assert!(error.to_string().contains("Cargo.toml"), "{error}");
+    assert!(
+        !error.to_string().contains("SQLite"),
+        "the engine is not compared: {error}"
+    );
+
+    let error = run_described(
+        serde_json::json!({ "packages": [], "resolve": { "nodes": [] } }),
+        broken,
+    )
+    .unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        t(runique_i18n::keys::cli::master::error::PROJECT_PK_NO_RUNIQUE)
+    );
+}

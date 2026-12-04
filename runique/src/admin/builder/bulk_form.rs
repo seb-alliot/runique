@@ -1,5 +1,7 @@
 //! The form a grouped action sends: the selected rows' keys and the action,
 //! with its CSRF token and its name. Runique's own, for the list's bar.
+use std::marker::PhantomData;
+
 use crate::{
     auth::meta::ModelMeta,
     forms::{
@@ -9,7 +11,6 @@ use crate::{
         traits::runique_form::{FormAccess, RuniqueForm},
     },
 };
-use std::marker::PhantomData;
 
 /// The selected rows' keys, comma-separated.
 pub(crate) const BULK_IDS: &str = "ids";

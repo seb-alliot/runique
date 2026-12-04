@@ -38,7 +38,7 @@ Noms refusés : vide, caractères autres que lettres / chiffres / `_` / `-`, com
 runique makemigrations [--entities src/entities] [--migrations migration/src] [--force]
 ```
 
-Lit les `model!{}` et `extend!{}` de `src/entities/`, les compare à leurs snapshots, et écrit les migrations. Si le crate `migration/` n'existe pas encore (projet non créé par `runique new`), il est créé, avec le moteur de `DB_ENGINE` (SQLite si la variable est absente). Détails : [Migrations](/docs/fr/installation/migrations).
+Lit les `model!{}` et `extend!{}` de `src/entities/`, les compare à leurs snapshots, et écrit les migrations. Le crate `migration/` doit exister : `runique new` l'écrit, et la commande refuse un projet qui ne l'a pas, comme `migration up`, `down` et `status`. Détails : [Migrations](/docs/fr/installation/migrations).
 
 La commande se connecte d'abord à la base du `.env` (`DATABASE_URL`, sinon les clés `DB_*`) : si elle ne répond pas, elle s'arrête avec une erreur et n'écrit rien. Elle ne modifie jamais la base ; c'est `runique migration up` qui applique.
 

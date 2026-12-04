@@ -1,7 +1,8 @@
-use super::postgres::drop_if_unused;
-use crate::migration::{runtime::engine::enum_storage, types::EnumStorage};
 use sea_orm::DbErr;
 use sea_orm_migration::SchemaManager;
+
+use super::postgres::drop_if_unused;
+use crate::migration::{runtime::engine::enum_storage, types::EnumStorage};
 
 /// Drops the enum type `name` once no column uses it any more. Only
 /// PostgreSQL has such types: elsewhere an enum column is plain text and

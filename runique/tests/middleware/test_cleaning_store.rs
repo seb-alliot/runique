@@ -1,6 +1,5 @@
 // Tests pour CleaningMemoryStore — SessionStore + ExpiredDeletion + watermarks
 
-use crate::helpers::pk::pk;
 use runique::middleware::session::CleaningMemoryStore;
 use tower_sessions::{
     SessionStore,
@@ -8,6 +7,8 @@ use tower_sessions::{
     session::{Id, Record},
     session_store::ExpiredDeletion,
 };
+
+use crate::helpers::pk::pk;
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -707,8 +708,9 @@ async fn test_exclusive_login_frees_the_old_sessions_size() {
 /// store (empty memory) finds it in the database. Without it, nothing does.
 #[tokio::test]
 async fn test_db_fallback_restores_a_signed_in_session_after_restart() {
-    use runique::middleware::session::RuniqueSessionStore;
     use std::sync::Arc;
+
+    use runique::middleware::session::RuniqueSessionStore;
     let conn = crate::helpers::db::fresh_db_with_schema(super::test_session_db::SESSIONS_DDL).await;
     let db = Arc::new(RuniqueSessionStore::new(
         runique::db::ADb::from_connection(conn),
@@ -745,8 +747,9 @@ async fn test_db_fallback_restores_a_signed_in_session_after_restart() {
 /// restoring anything: `SECRET_KEY` changed, or the payload dates from before 4.0.
 #[tokio::test]
 async fn test_db_fallback_restores_nothing_from_an_unreadable_row() {
-    use runique::middleware::session::RuniqueSessionStore;
     use std::sync::Arc;
+
+    use runique::middleware::session::RuniqueSessionStore;
     let conn = crate::helpers::db::fresh_db_with_schema(super::test_session_db::SESSIONS_DDL).await;
     let db = Arc::new(RuniqueSessionStore::new(
         runique::db::ADb::from_connection(conn.clone()),
@@ -794,8 +797,9 @@ async fn test_db_fallback_restores_nothing_from_an_unreadable_row() {
 /// a row the key can't open doesn't sign it out.
 #[tokio::test]
 async fn test_a_session_in_memory_is_not_decrypted_on_each_load() {
-    use runique::middleware::session::RuniqueSessionStore;
     use std::sync::Arc;
+
+    use runique::middleware::session::RuniqueSessionStore;
     let conn = crate::helpers::db::fresh_db_with_schema(super::test_session_db::SESSIONS_DDL).await;
     let db = Arc::new(RuniqueSessionStore::new(
         runique::db::ADb::from_connection(conn.clone()),
@@ -817,8 +821,9 @@ async fn test_a_session_in_memory_is_not_decrypted_on_each_load() {
 #[cfg(feature = "orm")]
 #[tokio::test]
 async fn test_db_fallback_propagates_database_errors() {
-    use runique::middleware::session::RuniqueSessionStore;
     use std::sync::Arc;
+
+    use runique::middleware::session::RuniqueSessionStore;
 
     let conn = crate::helpers::db::fresh_db_with_schema(super::test_session_db::SESSIONS_DDL).await;
     let db = Arc::new(RuniqueSessionStore::new(
@@ -838,8 +843,9 @@ async fn test_db_fallback_propagates_database_errors() {
 #[cfg(feature = "orm")]
 #[tokio::test]
 async fn test_delete_reports_database_revocation_failure() {
-    use runique::middleware::session::RuniqueSessionStore;
     use std::sync::Arc;
+
+    use runique::middleware::session::RuniqueSessionStore;
 
     let conn = crate::helpers::db::fresh_db_with_schema(super::test_session_db::SESSIONS_DDL).await;
     let db = Arc::new(RuniqueSessionStore::new(
@@ -864,8 +870,9 @@ async fn test_delete_reports_database_revocation_failure() {
 #[cfg(feature = "orm")]
 #[tokio::test]
 async fn test_stale_authenticated_save_after_logout_does_not_restore_old_cookie() {
-    use runique::middleware::session::RuniqueSessionStore;
     use std::sync::Arc;
+
+    use runique::middleware::session::RuniqueSessionStore;
 
     let conn = crate::helpers::db::fresh_db_with_schema(super::test_session_db::SESSIONS_DDL).await;
     let db = Arc::new(RuniqueSessionStore::new(

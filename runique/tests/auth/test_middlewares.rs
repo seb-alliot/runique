@@ -1,11 +1,6 @@
 //! Tests — the app-wide auth middleware: `req.user` is the signed-in account
 //! as the database knows it now, not the copy taken into the session at login.
 
-use crate::helpers::{
-    db,
-    framework_tables::{SESSIONS_DDL, USERS_DDL},
-    pk::{pk, pk_sql_literal},
-};
 use axum::{Router, routing::get};
 use runique::{
     app::RuniqueApp,
@@ -15,6 +10,12 @@ use runique::{
     sea_orm::{ConnectionTrait, DatabaseConnection},
 };
 use serial_test::serial;
+
+use crate::helpers::{
+    db,
+    framework_tables::{SESSIONS_DDL, USERS_DDL},
+    pk::{pk, pk_sql_literal},
+};
 
 async fn sign_in(req: Request) -> &'static str {
     let user = BuiltinUserEntity::find_by_id(&req.engine.db, pk(1))

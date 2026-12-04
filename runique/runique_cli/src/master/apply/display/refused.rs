@@ -1,10 +1,11 @@
+use std::path::Path;
+
 use super::errors_link;
 use crate::{
     atomic::interrupted,
     migration::utils::{MAKEMIGRATIONS, error_files, errors_dir, journal, write_files},
     utils::Refusal,
 };
-use std::path::Path;
 
 /// What the developer is shown of a `makemigrations` that was refused. A
 /// refusal about tables, enums or files leaves its reason in
@@ -41,14 +42,18 @@ pub(in crate::master) fn refused(error: anyhow::Error, migrations_path: &str) ->
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
+    use anyhow::Context;
+    use runique_i18n::{
+        keys::cli::makemigrations::error::{
+            CANNOT_PARSE, DUPLICATE_TABLE, PARSE_ERROR, SEE_ERRORS, TABLES_DIFFER_BY_CASE,
+        },
+        tf,
+    };
+
     use super::*;
     use crate::atomic::tests::{TempDir, cut_journal};
-    use anyhow::Context;
-    use runique_i18n::keys::cli::makemigrations::error::{
-        CANNOT_PARSE, DUPLICATE_TABLE, PARSE_ERROR, SEE_ERRORS, TABLES_DIFFER_BY_CASE,
-    };
-    use runique_i18n::tf;
-    use std::fs;
 
     fn project() -> (TempDir, String) {
         let dir = TempDir::new();

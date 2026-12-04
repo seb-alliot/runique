@@ -17,8 +17,6 @@ pub use cors_config::CorsConfig;
 pub use csp_config::CspConfig;
 pub use host_config::HostConfig;
 pub use permissions_policy_config::PermissionsPolicyConfig;
-pub use trusted_proxies_config::TrustedProxiesConfig;
-
 /// Centralized configuration of all Runique middlewares
 ///
 /// Note: CSRF is ALWAYS enabled (imposed by the framework for security)
@@ -30,6 +28,7 @@ pub use trusted_proxies_config::TrustedProxiesConfig;
 /// - Otherwise: clean 404/500 pages without traces.
 ///
 use serde::{Deserialize, Serialize};
+pub use trusted_proxies_config::TrustedProxiesConfig;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MiddlewareConfig {

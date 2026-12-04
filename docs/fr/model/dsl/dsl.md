@@ -442,6 +442,12 @@ plus tard. Une valeur qu'aucune colonne n'emploie part sans rien à déclarer. L
 d'une fusion n'est pas encore écrit : d'ici là, le fichier contient un avertissement qui nomme la
 valeur que les lignes doivent prendre.
 
+**Un enum vit tant qu'un champ l'emploie.** Déclaré dans `enums:` sans champ, il n'existe pas en
+base. Quand le dernier champ qui l'emploie part (le champ, ou tout son modèle), l'enum part avec
+lui : sous PostgreSQL son type est supprimé, et `runique migration up` retire son snapshot. Ses
+valeurs ne sont gardées nulle part : déclaré de nouveau plus tard, il est recréé. Avant de retirer
+le dernier champ d'un enum, assurez-vous que ses valeurs ne servent plus.
+
 **Le `default` d'un champ enum** est toujours une de ses valeurs stockées : `default: "Crime"`.
 Tout autre texte (`default: ""`, un nom de variante dont la valeur stockée diffère) est refusé à
 la compilation. Un champ qui peut ne rien contenir se déclare `nullable`, sans défaut.

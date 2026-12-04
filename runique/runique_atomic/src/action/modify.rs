@@ -1,8 +1,9 @@
+use std::{fs, io};
+
 use crate::{
     disk,
     struct_atomic::{AtomicStep, ItemsPath, SourceItems},
 };
-use std::{fs, io};
 
 /// Puts the new content at `path`. If a file was there, it is kept at `backup_path`.
 pub(crate) fn replace(item: &ItemsPath) -> io::Result<AtomicStep> {

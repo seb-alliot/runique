@@ -1,11 +1,12 @@
 //! What the middleware builders configure reaches the responses of a real app
 //! in production mode — written from cargo-mutants survivors (2026-10-02):
 //! each builder below could be replaced by its default without a test failing.
+use std::net::SocketAddr;
+
 use axum::{Router, routing::get};
 use runique::{app::RuniqueApp, config::RuniqueConfig, middleware::security::ClientIp};
 use sea_orm::Database;
 use serial_test::serial;
-use std::net::SocketAddr;
 
 async fn spawn_prod_app() -> String {
     let db = Database::connect("sqlite::memory:").await.unwrap();

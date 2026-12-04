@@ -1,11 +1,12 @@
 //! The language a visitor picks with the FR/EN button of the navbar, kept in a
 //! cookie: `set_lang` is global to the process, so one visitor would switch it
 //! for everyone.
-use crate::entities::{doc_page, doc_section};
 use runique::{
     axum::http::{HeaderMap, HeaderValue, header},
     prelude::*,
 };
+
+use crate::entities::{doc_page, doc_section};
 
 const ONE_YEAR: u32 = 31_536_000;
 

@@ -1,5 +1,4 @@
 //! Admin panel staging: configuration, routes, and the registered models.
-use crate::translation::t;
 use axum::routing::MethodRouter;
 use tracing::Level;
 
@@ -8,6 +7,7 @@ use crate::{
     auth::guard::LoginGuard,
     errors::build::{BuildError, CheckError, CheckReport},
     middleware::security::RateLimiter,
+    translation::t,
 };
 
 /// An admin route declaration retained from `urlpatterns!` until build.

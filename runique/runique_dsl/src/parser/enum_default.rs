@@ -1,7 +1,10 @@
 //! The `default` of a field drawn from an enum.
-use crate::ast::{EnumDef, EnumVariant, FormFieldAttr, FormFieldDecl};
-use crate::message::say;
 use runique_i18n::keys::crates::dsl::error;
+
+use crate::{
+    ast::{EnumDef, EnumVariant, FormFieldAttr, FormFieldDecl},
+    message::say,
+};
 
 /// The `default` of a field drawn from an enum of the block is one of the
 /// values the enum stores, never a value from elsewhere: a migration that

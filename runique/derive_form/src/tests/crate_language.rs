@@ -1,12 +1,14 @@
 //! The language the macros take from the crate they compile: its own `.env`,
 //! a different one in each test, and its own `locales/`.
-use super::crate_language;
-use runique_i18n::{Lang, keys};
 use std::{
     fs,
     path::{Path, PathBuf},
     sync::{Mutex, MutexGuard},
 };
+
+use runique_i18n::{Lang, keys};
+
+use super::crate_language;
 
 /// `crate_language` loads the crate's `locales/` into the one registry of the
 /// process: the tests take turns.

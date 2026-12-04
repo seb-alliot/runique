@@ -15,6 +15,8 @@
 //! }
 //! ```
 
+use std::sync::{Arc, Mutex};
+
 use axum::{
     Router,
     body::Body,
@@ -25,7 +27,6 @@ use runique::{
     auth::current_user::CurrentUser, forms::Prisme, http::request::Request as HandlerReq,
     security::csrf::CsrfToken, utils::aliases::StrMap,
 };
-use std::sync::{Arc, Mutex};
 use tera::Context;
 use tower::ServiceExt;
 use tower_sessions::{MemoryStore, Session, SessionManagerLayer};

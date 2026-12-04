@@ -1,4 +1,13 @@
 //! Runique's built-in user entity (table `eihwaz_users`).
+use chrono::{NaiveDateTime, Utc};
+use sea_orm::{
+    ActiveModelTrait,
+    ActiveValue::Set,
+    DatabaseTransaction, EntityTrait,
+    entity::prelude::*,
+    sea_query::{Expr, ExprTrait},
+};
+
 pub use crate::auth::user_trait::RuniqueUser;
 use crate::{
     auth::permissions::{pull_groupes_db, rank::Rang},
@@ -8,14 +17,6 @@ use crate::{
     search,
     security::password::{dummy_hash, is_algorithm_current, verify},
     utils::aliases::ADb,
-};
-use chrono::{NaiveDateTime, Utc};
-use sea_orm::{
-    ActiveModelTrait,
-    ActiveValue::Set,
-    DatabaseTransaction, EntityTrait,
-    entity::prelude::*,
-    sea_query::{Expr, ExprTrait},
 };
 
 // ─── SeaORM Model ───────────────────────────────────────────────────────────

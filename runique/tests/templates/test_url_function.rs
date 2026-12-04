@@ -2,14 +2,16 @@
 //! Couvre les chemins d'erreur manquants de LinkFunction (argument absent,
 //! route introuvable) et les cas nominaux avec paramètres.
 
-use crate::helpers::tera::{kwargs, no_kwargs};
-use runique::templates::url::LinkFunction;
-use serde_json::json;
 use std::{
     collections::HashMap,
     sync::{Arc, RwLock},
 };
+
+use runique::templates::url::LinkFunction;
+use serde_json::json;
 use tera::{Context, Function, State, TeraResult, Value};
+
+use crate::helpers::tera::{kwargs, no_kwargs};
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 

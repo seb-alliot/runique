@@ -1,10 +1,5 @@
 // Tests pour csp middleware
 
-use crate::helpers::{
-    assert::{assert_has_header, assert_header_eq, assert_status},
-    request,
-    server::{build_engine, build_engine_https},
-};
 use axum::{Router, middleware, routing::get};
 use runique::{
     middleware::{
@@ -12,6 +7,12 @@ use runique::{
         security::csp::{SecurityPolicy, https_redirect_middleware, security_headers_middleware},
     },
     utils::aliases::AEngine,
+};
+
+use crate::helpers::{
+    assert::{assert_has_header, assert_header_eq, assert_status},
+    request,
+    server::{build_engine, build_engine_https},
 };
 
 #[test]

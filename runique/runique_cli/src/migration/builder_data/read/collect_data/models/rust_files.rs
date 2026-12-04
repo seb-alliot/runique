@@ -1,8 +1,10 @@
 //! The files of a folder.
+use std::path::{Path, PathBuf};
+
+use anyhow::Result;
+
 use super::read_rust_files::read_rust_files;
 use crate::migration::builder_data::read::validate::validate_files;
-use anyhow::Result;
-use std::path::{Path, PathBuf};
 
 /// The `.rs` files of `dir`, sorted by name, once what could not be listed
 /// is refused: two steps of the read, one after the other
@@ -17,9 +19,10 @@ pub(crate) fn rust_files(dir: &Path) -> Result<Vec<PathBuf>> {
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use super::*;
     use crate::atomic::tests::TempDir;
-    use std::fs;
 
     fn names(files: &[PathBuf]) -> Vec<&str> {
         files

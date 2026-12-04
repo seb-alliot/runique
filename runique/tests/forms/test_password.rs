@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use runique::{
     prelude::*,
     security::password::{
@@ -5,7 +7,6 @@ use runique::{
         password_init,
     },
 };
-use std::sync::Arc;
 
 // ============================================================================
 // UnifiedHasher — Détection algo

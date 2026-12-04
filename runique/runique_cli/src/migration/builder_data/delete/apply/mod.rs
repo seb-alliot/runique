@@ -23,6 +23,24 @@ impl DeleteAnswer {
         self.0.iter().map(|(_, couple)| couple)
     }
 
+    /// The couples of the table `table` that stays: its columns, keys and
+    /// indexes, what the file that changes it is written from.
+    pub(crate) fn of_table(&self, table: &str) -> Self {
+        let of_table = |couple: &Delete| match couple {
+            Delete::Column(found) => found.table == table,
+            Delete::Key(found) => found.table == table,
+            Delete::Index(found) => found.table == table,
+            Delete::Table(_) | Delete::EnumType(_) | Delete::EnumValue(_) => false,
+        };
+        Self(
+            self.0
+                .iter()
+                .filter(|(_, couple)| of_table(couple))
+                .cloned()
+                .collect(),
+        )
+    }
+
     /// The tables deleted.
     pub fn tables(&self) -> Vec<DeleteTable> {
         super::tables(self.couples())

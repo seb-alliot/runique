@@ -1,6 +1,8 @@
-use super::repaired::repaired;
-use anyhow::Result;
 use std::path::Path;
+
+use anyhow::Result;
+
+use super::repaired::repaired;
 
 /// Repairs a run the power cut short in `dir`, before the command reads
 /// anything there. When files changed since, the repair touches nothing: they

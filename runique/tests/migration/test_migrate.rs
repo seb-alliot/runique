@@ -1,8 +1,9 @@
 //! Tests — cli/migrate.rs : `up()` délègue à `sea-orm-cli migrate up`.
 
-use crate::helpers::{db_mysql, db_postgres as db_pg};
 use runique_cli::{Command, Paths, execute};
 use serial_test::serial;
+
+use crate::helpers::{db_mysql, db_postgres as db_pg};
 
 const ENTITIES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../demo-app/src/entities");
 

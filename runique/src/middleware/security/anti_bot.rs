@@ -1,9 +1,10 @@
 //! Anti-bot middleware: injects a session-bound random honeypot field name into every request.
 //! The field name is generated on first visit and stored in session — no recognizable prefix.
 //! On POST, `Request::form()` checks if the field was filled and sets `force_invalid`.
-use crate::{log::TraceResult, utils::aliases::AEngine};
 use axum::{body::Body, extract::State, http::Request, middleware::Next, response::Response};
 use tower_sessions::Session;
+
+use crate::{log::TraceResult, utils::aliases::AEngine};
 
 /// Session key under which the anti-bot middleware keeps the name it drew
 /// for the honeypot field of this session.

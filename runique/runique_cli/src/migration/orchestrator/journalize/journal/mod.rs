@@ -1,9 +1,13 @@
 //! Orchestrator 4.1: the batch of a run, declared with its journal.
-use super::*;
-use crate::atomic::AtomicBuilder;
-use crate::migration::utils::lib_file::SEA_ORM_CLI_PLACEHOLDER_MODULE;
-use crate::migration::utils::{MAKEMIGRATIONS, error_files, errors_dir};
 use std::path::Path;
+
+use super::*;
+use crate::{
+    atomic::AtomicBuilder,
+    migration::utils::{
+        MAKEMIGRATIONS, error_files, errors_dir, lib_file::SEA_ORM_CLI_PLACEHOLDER_MODULE,
+    },
+};
 
 /// Declares the batch of `plan` and its journal: the generated files, the
 /// `lib.rs` that registers them, the
@@ -50,17 +54,20 @@ pub(crate) struct Journal {
 
 impl Validated {
     /// Declares the batch of the run: the files the build made, in the
-    /// order of the list of the run, with `lib.rs`. No file of a migration is ever written over: the read
-    /// stopped the run on a migration that is not applied and finished.
+    /// order of the plan, with `lib.rs`. No file of a migration is ever
+    /// written over: the read stopped the run on a migration that is not
+    /// applied and finished.
     pub(in crate::migration::orchestrator) fn journal(
         self,
         orchestrator: &BuilderOrchestrator<'_>,
         transmit: &Transmit,
     ) -> Result<Journal> {
-        let Migration { sequenced, stages } = self.migration;
-        let plan = stages.in_order(&sequenced.from_point.from);
+        let Migration {
+            plan: execution,
+            files: plan,
+        } = self.migration;
         // Every table that changed may have been set aside.
-        let result = match sequenced.diff.is_empty() {
+        let result = match plan.lib_modules.is_empty() {
             true => MigrateResult::NothingToMigrate,
             false => MigrateResult::FilesReady {
                 modules: plan.lib_modules.clone(),
@@ -72,9 +79,9 @@ impl Validated {
                 result,
                 repaired: transmit.recover.repaired,
                 paused: transmit.state.paused.clone(),
-                refused: sequenced.refused,
-                followed: sequenced.followed,
-                unmigrated_types: sequenced.diff.unmigrated_types,
+                refused: execution.refused,
+                followed: execution.followed,
+                unmigrated_types: execution.unmigrated_types,
             },
         })
     }

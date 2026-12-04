@@ -1,4 +1,8 @@
 //! Global registration of Tera filters/functions — `register_asset_filters` and `| markdown` filter.
+use chrono::{DateTime, NaiveDateTime, NaiveTime};
+use pulldown_cmark::{Options, Parser, html};
+use tera::{Error, Filter, Kwargs, State, Tera, TeraResult, Value, escape_html};
+
 use crate::{
     config::env::css_token,
     middleware::CsrfTokenFunction,
@@ -6,9 +10,6 @@ use crate::{
     templates::{contrib::register_contrib, form::FormFilter, url::LinkFunction},
     utils::aliases::{ARlockmap, StrMap},
 };
-use chrono::{DateTime, NaiveDateTime, NaiveTime};
-use pulldown_cmark::{Options, Parser, html};
-use tera::{Error, Filter, Kwargs, State, Tera, TeraResult, Value, escape_html};
 
 // Filter to mask a sensitive value with bullets (real number of characters)
 fn mask_filter(value: &str, _: Kwargs, _: &State) -> String {

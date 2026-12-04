@@ -1,8 +1,9 @@
 //! `makemigrations` de bout en bout, comme la commande le lance : par le maître,
 //! sur les trois moteurs. Du scan des entités aux fichiers écrits et à `lib.rs`.
+use std::fs;
+
 use super::*;
 use crate::migration::up::apply::record_applied;
-use std::fs;
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 

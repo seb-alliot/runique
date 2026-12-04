@@ -3,6 +3,12 @@
 //! [`ColumnDef`] is the entry point. It follows the builder pattern:
 //! `ColumnDef::new("slug").varchar(200).unique().nullable()`.
 //! The [`ColumnDef::to_form_field`] method automatically generates the appropriate form field.
+/// What a file column takes — drives the form widget and the allowed
+/// extension whitelist when the schema rebuilds a `FileField`. The DSL's own
+/// type: a model declares it, the schema carries it as it was read.
+pub use runique_dsl::ast::UploadType;
+use sea_query::{ColumnType, IntoIden};
+
 use crate::{
     forms::{
         fields::{
@@ -21,12 +27,6 @@ use crate::{
     },
     translation::t,
 };
-use sea_query::{ColumnType, IntoIden};
-
-/// What a file column takes — drives the form widget and the allowed
-/// extension whitelist when the schema rebuilds a `FileField`. The DSL's own
-/// type: a model declares it, the schema carries it as it was read.
-pub use runique_dsl::ast::UploadType;
 
 /// Complete table column definition.
 #[derive(Debug, Clone)]
@@ -653,11 +653,12 @@ impl ColumnDef {
     /// The form field for a DSL type (`runique_dsl::types`), with the bounds
     /// declared on the column.
     fn widget_field(&self, widget: runique_dsl::types::Widget) -> GenericField {
+        use runique_dsl::types::Widget;
+
         use crate::forms::{
             config::field_config::NumericConfig,
             fields::choice::{CheckboxField, RadioField},
         };
-        use runique_dsl::types::Widget;
 
         let name = self.name.as_str();
         let text = |tf: TextField| -> crate::forms::generic::GenericField {

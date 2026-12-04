@@ -1,4 +1,8 @@
 //! Every registered `ModelAdmin`, whatever its model.
+use std::collections::HashMap;
+
+use sea_orm::{DbErr, IntoActiveModel};
+
 use super::{
     model_admin::ModelAdmin,
     registered::{HistoryScope, RegisteredModel},
@@ -10,8 +14,6 @@ use crate::{
     translation::t,
     utils::aliases::ADb,
 };
-use sea_orm::{DbErr, IntoActiveModel};
-use std::collections::HashMap;
 
 /// One model as the navigation shows it.
 #[derive(Debug, Clone, serde::Serialize)]
@@ -190,8 +192,9 @@ impl AdminSite {
         db: &ADb,
         user: &CurrentUser,
     ) -> Result<std::collections::HashMap<String, i64>, DbErr> {
-        use super::registered::{COUNT_RESOURCE, COUNT_TOTAL};
         use sea_orm::{ConnectionTrait, sea_query::UnionType};
+
+        use super::registered::{COUNT_RESOURCE, COUNT_TOTAL};
         let mut queries = self.all().filter_map(|m| m.count_query(db, user));
         let Some(mut union) = queries.next() else {
             return Ok(std::collections::HashMap::new());

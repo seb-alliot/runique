@@ -1,5 +1,9 @@
 //! Middleware staging: configuration API for the middleware stack.
-use tower_sessions::cookie::SameSite;
+use axum::Router;
+use tower_sessions::{
+    Expiry, SessionManagerLayer, SessionStore,
+    cookie::{SameSite, time::Duration},
+};
 
 use crate::{
     config::RuniqueConfig,
@@ -9,8 +13,6 @@ use crate::{
         PermissionsPolicyConfig, SecurityPolicy, TrustedProxiesConfig,
     },
 };
-use axum::Router;
-use tower_sessions::{Expiry, SessionManagerLayer, SessionStore, cookie::time::Duration};
 
 // ─── Internal type aliases ────────────────────────────────────────────────────
 

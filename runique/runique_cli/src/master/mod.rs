@@ -14,14 +14,12 @@ mod treat;
 mod validate;
 
 use anyhow::Result;
+use apply::ApplyConnection;
+pub use apply::{Command, Paths};
+pub(crate) use apply::{Connection, FromMaster, Project, crate_dir, display};
 use runique_i18n::t;
 
 use crate::migration::utils::treat::destructive::validate::Console;
-use apply::ApplyConnection;
-pub(crate) use apply::display;
-pub use apply::{Command, Paths};
-pub(crate) use apply::{Connection, FromMaster, Project, crate_dir};
-pub(crate) use validate::runnable;
 
 /// What `.env` says, one key at a time.
 type Env<'a> = Box<dyn Fn(&str) -> Option<String> + 'a>;
@@ -68,14 +66,17 @@ impl<'a> BuilderMaster<'a> {
 
     /// The steps every command goes through before it starts, one after the
     /// other: the project is read, then checked, then connected to. An
-    /// engine in `.env` the project is not compiled for or an unreachable
-    /// database stops the command there, before anything is written.
-    async fn connected(self) -> Result<ApplyConnection> {
+    /// engine in `.env` the project is not compiled for, a missing migration
+    /// crate or an unreachable database stops the command there, before
+    /// anything is written.
+    async fn connected(self, command: Command, paths: &Paths) -> Result<ApplyConnection> {
         self.collect_env()?
-            .collect_metadata()?
+            .collect_metadata(command, paths)?
             .treat_features()?
             .treat_primary_key()
             .validate_features()?
+            .validate_migration_crate(paths)?
+            .validate_engine()?
             .apply_connection()
             .await
     }
@@ -84,16 +85,8 @@ impl<'a> BuilderMaster<'a> {
     /// folders a project has when the command line doesn't say.
     pub(crate) async fn execute(mut self, command: Command, paths: Option<Paths>) -> Result<()> {
         let paths = paths.unwrap_or_default();
-        // The three that launch the migration crate: a missing crate is
-        // refused first, before cargo is asked anything.
-        match command {
-            Command::Up | Command::Down { .. } | Command::Status => {
-                validate::runnable(&paths.migrations)?;
-            }
-            Command::MakeMigrations { .. } | Command::CreateSuperuser => {}
-        }
         let console = std::mem::replace(&mut self.console, Console::None);
-        self.connected()
+        self.connected(command, &paths)
             .await?
             .transmit(command, paths, console)
             .hand_over()

@@ -8,10 +8,12 @@
 //!   - DatabaseConfig::from_env() — sqlite par défaut, postgres complet, cas d'erreur
 //!   - DatabaseConfig::connect() — Postgres Docker, MySQL Docker
 
-use crate::utils::env::{del_env, set_env};
+use std::time::Duration;
+
 use runique::db::{DatabaseConfig, DatabaseEngine};
 use serial_test::serial;
-use std::time::Duration;
+
+use crate::utils::env::{del_env, set_env};
 
 // ═══════════════════════════════════════════════════════════════
 // DatabaseEngine::detect_from_url

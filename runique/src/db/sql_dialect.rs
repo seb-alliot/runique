@@ -1,7 +1,8 @@
 //! Per-backend SQL fragments that sea-query does not translate on its own.
-use crate::utils::aliases::ADb;
 use sea_orm::{ColumnTrait, DbBackend, EntityTrait};
 use sea_query::{Alias, Condition, Expr, ExprTrait, Func, LikeExpr};
+
+use crate::utils::aliases::ADb;
 
 /// Cast target type for comparing/reading a column as text, valid on the real
 /// backend behind `db`.
@@ -134,8 +135,9 @@ pub fn ilike(db: &ADb, col: &str, pattern: &str) -> Expr {
 
 #[cfg(test)]
 mod tests {
-    use super::search_condition;
     use sea_orm::{DbBackend, EntityTrait, QueryFilter, QueryTrait};
+
+    use super::search_condition;
 
     /// Only the SQL is built, never run: no database, no driver feature.
     mod note {

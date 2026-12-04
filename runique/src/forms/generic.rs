@@ -1,4 +1,8 @@
 //! Generic field `GenericField`: unified enum to dispatch to any field type.
+use async_trait::async_trait;
+use serde::Serialize;
+use serde_json::Value;
+
 use crate::{
     define_enum_field, delegate_to_field,
     forms::{
@@ -8,9 +12,6 @@ use crate::{
     },
     utils::aliases::ATera,
 };
-use async_trait::async_trait;
-use serde::Serialize;
-use serde_json::Value;
 
 define_enum_field!(
     Text => TextField,
@@ -230,8 +231,9 @@ impl FormField for GenericField {
 /// catch-all: a new one doesn't compile here until it says which columns it
 /// takes.
 pub fn accepts(field: &GeneratedField, column: &sea_orm::sea_query::ColumnType) -> bool {
-    use crate::forms::config::field_config::NumericConfig;
     use sea_orm::sea_query::ColumnType as C;
+
+    use crate::forms::config::field_config::NumericConfig;
 
     let text = matches!(column, C::String(_) | C::Text | C::Char(_));
     let integer = matches!(

@@ -1,9 +1,13 @@
-use crate::migration::{builder_data::read::treat::ModelChecks, types::ParsedSchema};
-use crate::utils::Refusal;
+use std::collections::{HashMap, HashSet};
+
 use anyhow::Result;
 #[cfg(test)]
 use runique_i18n::tf;
-use std::collections::{HashMap, HashSet};
+
+use crate::{
+    migration::{builder_data::read::treat::ModelChecks, types::ParsedSchema},
+    utils::Refusal,
+};
 
 /// Refuses the models that can't stand together, in this order: an enum
 /// declared twice, a `belongs_to` whose target is no model, two models of
@@ -88,10 +92,10 @@ pub(crate) fn validate_models(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use crate::migration::builder_data::read::treat::UnknownTarget;
-    use crate::utils::About;
     use runique_i18n::keys::cli::makemigrations::error as key;
+
+    use super::*;
+    use crate::{migration::builder_data::read::treat::UnknownTarget, utils::About};
 
     fn table(name: &str) -> ParsedSchema {
         ParsedSchema {

@@ -1,5 +1,13 @@
 //! `POST {admin}/{resource}/bulk`: a grouped action on the list's checked
 //! rows, then back to the same list page.
+use std::sync::Arc;
+
+use axum::{
+    Extension,
+    extract::Path,
+    response::{IntoResponse, Redirect, Response},
+};
+
 use crate::{
     admin::{
         builder::{registered::BulkOutcome, site::AdminSite},
@@ -10,12 +18,6 @@ use crate::{
     translation::t,
     utils::aliases::AppResult,
 };
-use axum::{
-    Extension,
-    extract::Path,
-    response::{IntoResponse, Redirect, Response},
-};
-use std::sync::Arc;
 
 /// The list's query sent back by the bar, kept only when it is a plain query
 /// string: it is appended to the list's own path, so it can't lead elsewhere,

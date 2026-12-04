@@ -1,11 +1,13 @@
 //! Helper functions on aliases — `new()`, `new_registry()`, `new_serve()`.
-use crate::utils::aliases::ARlockmap;
 use std::{
     collections::HashMap,
     path::Path,
     sync::{Arc, RwLock},
 };
+
 use tower_http::services::ServeDir;
+
+use crate::utils::aliases::ARlockmap;
 
 /// Creates a new `Arc` around a value.
 #[doc = include_str!("../../../doc-tests/aliases/aliases_new.md")]

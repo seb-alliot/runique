@@ -2,6 +2,12 @@
 //! reset, the admin. All are merged before the middleware stack: `.layer()`
 //! in Axum only covers the routes present when it's called, so a route merged
 //! after would run without Session, CSRF or the engine.
+use std::sync::Arc;
+
+use axum::{Router, response::Response};
+#[cfg(feature = "admin")]
+use tracing::Level;
+
 #[cfg(feature = "admin")]
 use crate::admin::router::routes::AdminCachePolicy;
 #[cfg(feature = "admin")]
@@ -23,10 +29,6 @@ use crate::{
     router::register_name_url,
     utils::aliases::{AEngine, AppResult},
 };
-use axum::{Router, response::Response};
-use std::sync::Arc;
-#[cfg(feature = "admin")]
-use tracing::Level;
 
 /// Runique's welcome page, served at `/` in debug when the app declares no `/`.
 async fn default_index(mut request: Request) -> AppResult<Response> {

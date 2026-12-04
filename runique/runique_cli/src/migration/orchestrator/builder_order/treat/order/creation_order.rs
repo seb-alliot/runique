@@ -1,6 +1,7 @@
+use std::collections::BTreeMap;
+
 use super::dependency_order::dependency_order;
 use crate::migration::types::ParsedSchema;
-use std::collections::BTreeMap;
 
 /// `tables` in the order they are created: a table comes after the ones its
 /// keys point to (`dependency_order`). `schema_of` gives the table a couple

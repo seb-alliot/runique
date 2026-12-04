@@ -38,7 +38,7 @@ Refused names: empty, characters other than letters / digits / `_` / `-`, starti
 runique makemigrations [--entities src/entities] [--migrations migration/src] [--force]
 ```
 
-Reads the `model!{}` and `extend!{}` blocks of `src/entities/`, compares them to their snapshots, and writes the migrations. When the `migration/` crate doesn't exist yet (a project not created by `runique new`), it is created, with the engine of `DB_ENGINE` (SQLite when unset). Details: [Migrations](/docs/en/installation/migrations).
+Reads the `model!{}` and `extend!{}` blocks of `src/entities/`, compares them to their snapshots, and writes the migrations. The `migration/` crate must exist: `runique new` writes it, and the command refuses a project without it, as `migration up`, `down` and `status` do. Details: [Migrations](/docs/en/installation/migrations).
 
 The command connects to the database of the `.env` first (`DATABASE_URL`, otherwise the `DB_*` keys): when it doesn't answer, it stops with an error and writes nothing. It never changes the database; `runique migration up` is what applies.
 

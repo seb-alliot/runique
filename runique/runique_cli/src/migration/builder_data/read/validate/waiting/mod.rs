@@ -1,10 +1,13 @@
 //! Read 3.4: a migration that is not applied, or not finished.
-use super::ValidateUnknown;
-use crate::migration::{builder_data::read::ReadState, utils::migration_status::MigrationStatus};
-use crate::utils::Refusal;
 use anyhow::Result;
 #[cfg(test)]
 use runique_i18n::tf;
+
+use super::ValidateUnknown;
+use crate::{
+    migration::{builder_data::read::ReadState, utils::migration_status::MigrationStatus},
+    utils::Refusal,
+};
 
 pub(in crate::migration::builder_data::read) struct ValidateWaiting {
     pub(in crate::migration::builder_data::read) state: ReadState,

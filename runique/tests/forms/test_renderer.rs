@@ -3,6 +3,7 @@
 //!          render_field (sans tera pour les tests unitaires)
 
 use std::sync::Arc;
+
 use tera::Tera;
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────

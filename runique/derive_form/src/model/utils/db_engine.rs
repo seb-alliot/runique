@@ -103,10 +103,10 @@ impl DbEngine {
 /// on the first read. Only the Cargo feature counts here, not `.env`, and
 /// nothing is refused under `all-databases`, where no single engine is targeted.
 pub fn check_engine_support(model: &crate::model::ast::ModelInput) -> syn::Result<()> {
-    use crate::model::ast::FormFieldType;
-    use runique_dsl::message::say;
-    use runique_dsl::types::Engine;
+    use runique_dsl::{message::say, types::Engine};
     use runique_i18n::keys::crates::derive_form::error;
+
+    use crate::model::ast::FormFieldType;
 
     if cfg!(feature = "all-databases") {
         return Ok(());

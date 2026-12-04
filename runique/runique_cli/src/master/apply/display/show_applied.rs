@@ -1,6 +1,7 @@
-use crate::migration::up::ApplyReport;
 use anyhow::Result;
 use runique_i18n::tf;
+
+use crate::migration::up::ApplyReport;
 
 /// Shows what a `migration up` came to (Sébastien, 2026-12-03). Done: the
 /// migrations finished, then the snapshots of a former format written
@@ -47,8 +48,9 @@ fn lines(report: &ApplyReport) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use runique_i18n::keys::cli::migrate::info;
+
+    use super::*;
 
     fn report(finished: &[&str], upgraded: usize) -> ApplyReport {
         ApplyReport {

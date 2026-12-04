@@ -87,7 +87,8 @@ pub use auth::migrations_table;
 #[cfg(feature = "test-utils")]
 pub mod runique_test;
 
-pub use forms::Prisme;
+pub use std::sync::LazyLock;
+
 // ---------------------------------------------------------------------------
 // Main Dependencies Re-exports
 // ---------------------------------------------------------------------------
@@ -96,7 +97,11 @@ pub use argon2;
 pub use async_trait;
 pub use axum;
 pub use chrono;
+pub use derive_form::{extend, model};
+pub use dotenvy;
+pub use forms::Prisme;
 pub use hmac;
+pub use pulldown_cmark;
 pub use regex;
 pub use runique_dsl;
 #[cfg(feature = "orm")]
@@ -104,17 +109,12 @@ pub use sea_orm;
 pub use serde;
 pub use serde_json;
 pub use sha2;
-pub use std::sync::LazyLock;
 pub use tera;
 pub use tokio;
 pub use tower;
 pub use tower_http;
 pub use tower_sessions;
 pub use uuid;
-
-pub use derive_form::{extend, model};
-pub use dotenvy;
-pub use pulldown_cmark;
 pub mod versions;
 
 // ---------------------------------------------------------------------------
@@ -124,24 +124,117 @@ pub mod prelude {
     // ========================================================================
     // ERRORS
     // ========================================================================
-    pub use crate::{
-        errors::{ErrorContext, RuniqueError},
-        log::{
-            AdminTracing, AuthTracing, BuilderTracing, DbTracing, ErrorsTracing, FormTracing,
-            LogOutput, LogRecord, LogRotation, LogSink, MailerTracing, MiddlewareTracing,
-            MigrationTracing, RuniqueLog, SessionTracing, TemplatesTracing, init_logging,
-        },
+    pub use std::sync::LazyLock;
+    // ========================================================================
+    // STANDARD TYPES
+    // ========================================================================
+    pub use std::{
+        collections::{HashMap, HashSet},
+        sync::Arc,
     };
-    pub use tracing::{self, Level as LogLevel};
 
+    pub use anyhow::{Context as AnyhowContext, Error, Result};
+    // ========================================================================
+    // ASYNC & TOKIO
+    // ========================================================================
+    pub use async_trait::async_trait;
+    // ========================================================================
+    // AXUM & HTTP
+    // ========================================================================
+    pub use axum::{
+        Json, Router,
+        extract::{Extension, Form, FromRequestParts, Path, Query, State},
+        http::{HeaderMap, HeaderValue, Method, StatusCode, method::*},
+        middleware,
+        response::{Html, IntoResponse, Redirect, Response},
+        routing::{any, delete, get, patch, post, put},
+    };
+    pub use chrono::{DateTime, NaiveDate, NaiveDateTime, Utc};
+    pub use derive_form::{extend, form, model};
+    pub use dotenvy;
+    pub use futures_util::future::BoxFuture;
+    pub use hmac::{Hmac, Mac};
+    pub use regex::Regex;
+    #[cfg(feature = "admin")]
+    pub use sea_orm::Order;
+    #[cfg(feature = "orm")]
+    pub use sea_orm::{
+        self, ActiveModelBehavior, ActiveModelTrait, ColumnTrait, ConnectOptions, Database,
+        DatabaseConnection, DbErr, EntityTrait, ModelTrait, NotSet, QueryFilter, QueryOrder,
+        QuerySelect, Set, entity::prelude::*,
+    };
+    pub use sea_orm_migration::sea_query;
+    // ========================================================================
+    // SERIALIZATION & DATA
+    // ========================================================================
+    pub use serde::{Deserialize, Deserializer, Serialize, Serializer};
+    pub use serde_json;
+    pub use sha2::Sha256;
+    // ========================================================================
+    // TEMPLATE ENGINE
+    // ========================================================================
+    pub use tera::{Context, Tera};
+    pub use tokio;
+    pub use tower_sessions::{Session, SessionManagerLayer};
+    pub use tracing::{self, Level as LogLevel};
+    pub use uuid::Uuid;
+
+    // Declaring the admin: `src/admin.rs`, its models, their templates.
+    #[cfg(feature = "admin")]
+    pub use crate::admin::template::{AdminTemplate, Block, GlobalBlock, ModelTemplates, Page};
+    // ========================================================================
+    // Admin
+    // ========================================================================
+    #[cfg(feature = "admin")]
+    pub use crate::admin::{
+        AdminConfig, AdminState, CrudOperation, inject_admin_prefix, insert_admin_messages,
+    };
+    #[cfg(feature = "admin")]
+    pub use crate::admin::{AdminSite, AdminView, ModelAdmin, ModelMeta, admin_page_context};
+    #[cfg(feature = "admin")]
+    pub use crate::app::staging::AdminStaging;
+    // A page declared `admin` in `urlpatterns!`: the route only checks access to
+    // the admin, what the handler reads and writes goes through the gate.
+    #[cfg(feature = "admin")]
+    pub use crate::auth::gate::check::{authorize_list, authorize_view, readable_ids};
+    #[cfg(feature = "admin")]
+    pub use crate::auth::gate::{
+        Authorized, Create, Crud, CrudAction, Delete, GateCtx, List, Refusal, Update, View,
+        authorize_create, authorize_row, write,
+    };
+    // ========================================================================
+    // CONFIGURATION
+    // ========================================================================
+    use crate::chrono;
+    // ========================================================================
+    // ORM (optional)
+    // ========================================================================
+    // pub use crate::migration::user_runique;
+    #[cfg(feature = "orm")]
+    pub use crate::db::{DatabaseConfig, DatabaseConfigBuilder, DatabaseEngine};
+    // ========================================================================
+    // CONTEXT & TEMPLATE
+    // ========================================================================
+    pub use crate::http::context::RuniqueContext;
+    // ========================================================================
+    // SESSIONS & DATES
+    // ========================================================================
+    pub use crate::tokio::time::Duration;
     // ========================================================================
     // MAIN MODULES
     // ========================================================================
     pub use crate::{
         app::{RuniqueApp, RuniqueAppBuilder},
-        config::app::RuniqueConfig,
+        auth::permissions::group,
+        config::{
+            app::RuniqueConfig,
+            env::{is_debug, is_dev},
+            security::SecurityConfig,
+            server::ServerConfig,
+        },
+        db::sql_dialect::{ilike, text_cast_type, text_eq, text_eq_ci},
         engine::RuniqueEngine,
-        errors::AppError,
+        errors::{AppError, ErrorContext, RuniqueError},
         flash::{FlashMessage, Message, MessageLevel},
         forms::{
             FormEntity, Forms, Prisme,
@@ -165,44 +258,17 @@ pub mod prelude {
             validation_form::ValidationForm,
         },
         http::Request,
+        log::{
+            AdminTracing, AuthTracing, BuilderTracing, DbTracing, ErrorsTracing, FormTracing,
+            LogOutput, LogRecord, LogRotation, LogSink, MailerTracing, MiddlewareTracing,
+            MigrationTracing, RuniqueLog, SessionTracing, TemplatesTracing, init_logging,
+        },
+        macros::database::list::{HasLists, ListField},
+        migrations_table,
         schema::{ModelSchema, Pk},
+        translation::{Lang, current_lang},
         utils::aliases::*,
     };
-    pub use derive_form::{extend, form, model};
-
-    // ========================================================================
-    // CONFIGURATION
-    // ========================================================================
-    use crate::chrono;
-    pub use crate::{
-        config::{
-            env::{is_debug, is_dev},
-            security::SecurityConfig,
-            server::ServerConfig,
-        },
-        translation::{Lang, current_lang},
-    };
-    pub use dotenvy;
-
-    // ========================================================================
-    // UTILS
-    // ========================================================================
-    pub use crate::{
-        context_update, error, flash_now, impl_form_access, impl_objects, info,
-        router::{
-            RouterExt, Routes, UrlError, register_name_url, register_pending, reverse,
-            reverse_with_parameters,
-        },
-        search, search_cond,
-        security::csp_nonce::*,
-        success, urlpatterns, view, warning,
-    };
-
-    // ========================================================================
-    // CONTEXT & TEMPLATE
-    // ========================================================================
-    pub use crate::http::context::RuniqueContext;
-
     // ========================================================================
     // MIDDLEWARE
     // ========================================================================
@@ -216,60 +282,19 @@ pub mod prelude {
             permissions_policy::*, rate_limit::RateLimiter, trusted_proxies::*,
         },
     };
-
     // ========================================================================
-    // AXUM & HTTP
+    // UTILS
     // ========================================================================
-    pub use axum::{
-        Json, Router,
-        extract::{Extension, Form, FromRequestParts, Path, Query, State},
-        http::{HeaderMap, HeaderValue, Method, StatusCode, method::*},
-        middleware,
-        response::{Html, IntoResponse, Redirect, Response},
-        routing::{any, delete, get, patch, post, put},
+    pub use crate::{
+        context_update, error, flash_now, impl_form_access, impl_objects, info,
+        router::{
+            RouterExt, Routes, UrlError, register_name_url, register_pending, reverse,
+            reverse_with_parameters,
+        },
+        search, search_cond,
+        security::csp_nonce::*,
+        success, urlpatterns, view, warning,
     };
-
-    // ========================================================================
-    // ORM (optional)
-    // ========================================================================
-    // pub use crate::migration::user_runique;
-    #[cfg(feature = "orm")]
-    pub use crate::db::{DatabaseConfig, DatabaseConfigBuilder, DatabaseEngine};
-    pub use crate::macros::database::list::{HasLists, ListField};
-    #[cfg(feature = "orm")]
-    pub use sea_orm::{
-        self, ActiveModelBehavior, ActiveModelTrait, ColumnTrait, ConnectOptions, Database,
-        DatabaseConnection, DbErr, EntityTrait, ModelTrait, NotSet, QueryFilter, QueryOrder,
-        QuerySelect, Set, entity::prelude::*,
-    };
-    pub use sea_orm_migration::sea_query;
-
-    // ========================================================================
-    // SERIALIZATION & DATA
-    // ========================================================================
-    pub use serde::{Deserialize, Deserializer, Serialize, Serializer};
-    pub use serde_json;
-
-    // ========================================================================
-    // TEMPLATE ENGINE
-    // ========================================================================
-    pub use tera::{Context, Tera};
-
-    // ========================================================================
-    // ASYNC & TOKIO
-    // ========================================================================
-    pub use async_trait::async_trait;
-    pub use std::sync::LazyLock;
-    pub use tokio;
-
-    // ========================================================================
-    // STANDARD TYPES
-    // ========================================================================
-    pub use std::{
-        collections::{HashMap, HashSet},
-        sync::Arc,
-    };
-
     // ========================================================================
     // SECURITY - HMAC, Hashing, etc.
     // ========================================================================
@@ -280,49 +305,4 @@ pub mod prelude {
             reset_token,
         },
     };
-    pub use hmac::{Hmac, Mac};
-    pub use sha2::Sha256;
-
-    // ========================================================================
-    // SESSIONS & DATES
-    // ========================================================================
-    pub use crate::tokio::time::Duration;
-    pub use anyhow::{Context as AnyhowContext, Error, Result};
-    pub use chrono::{DateTime, NaiveDate, NaiveDateTime, Utc};
-    pub use regex::Regex;
-    pub use tower_sessions::{Session, SessionManagerLayer};
-    pub use uuid::Uuid;
-
-    // ========================================================================
-    // Admin
-    // ========================================================================
-
-    #[cfg(feature = "admin")]
-    pub use crate::admin::{
-        AdminConfig, AdminState, CrudOperation, inject_admin_prefix, insert_admin_messages,
-    };
-    // Declaring the admin: `src/admin.rs`, its models, their templates.
-    #[cfg(feature = "admin")]
-    pub use crate::admin::template::{AdminTemplate, Block, GlobalBlock, ModelTemplates, Page};
-    #[cfg(feature = "admin")]
-    pub use crate::admin::{AdminSite, AdminView, ModelAdmin, ModelMeta, admin_page_context};
-    #[cfg(feature = "admin")]
-    pub use crate::app::staging::AdminStaging;
-    #[cfg(feature = "admin")]
-    pub use sea_orm::Order;
-    // A page declared `admin` in `urlpatterns!`: the route only checks access to
-    // the admin, what the handler reads and writes goes through the gate.
-    #[cfg(feature = "admin")]
-    pub use crate::auth::gate::check::{authorize_list, authorize_view, readable_ids};
-    #[cfg(feature = "admin")]
-    pub use crate::auth::gate::{
-        Authorized, Create, Crud, CrudAction, Delete, GateCtx, List, Refusal, Update, View,
-        authorize_create, authorize_row, write,
-    };
-    pub use crate::{
-        auth::permissions::group,
-        db::sql_dialect::{ilike, text_cast_type, text_eq, text_eq_ci},
-        migrations_table,
-    };
-    pub use futures_util::future::BoxFuture;
 }

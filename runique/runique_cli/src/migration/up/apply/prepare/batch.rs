@@ -1,3 +1,10 @@
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
+
+use anyhow::Result;
+
 use super::{
     Prepare, drop_unused_enum_snapshots, enum_snapshot_upgrades, extend_snapshot_content,
     snapshot_upgrades, tables_following_their_enums, without_lengths,
@@ -14,11 +21,6 @@ use crate::{
         up::apply::{applied_renames::cleared_files, record_applied::Recorded},
         without_marker,
     },
-};
-use anyhow::Result;
-use std::{
-    fs,
-    path::{Path, PathBuf},
 };
 
 /// `migration up` 4.1: the files of the batch, in memory. After a run that

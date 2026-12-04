@@ -1,10 +1,11 @@
 //! Which engine a migration runs on, read on its open connection.
 pub(crate) mod postgres;
 
-use crate::migration::types::{EnumStorage, KeySupport};
 use runique_i18n::tf;
 use sea_orm::{ConnectionTrait, DbBackend, DbErr};
 use sea_orm_migration::SchemaManager;
+
+use crate::migration::types::{EnumStorage, KeySupport};
 
 pub(crate) fn backend(manager: &SchemaManager<'_>) -> DbBackend {
     manager.get_connection().get_database_backend()
@@ -31,8 +32,9 @@ pub(crate) fn unsupported(backend: DbBackend) -> DbErr {
 
 #[cfg(all(test, feature = "sqlite"))]
 mod tests {
-    use super::*;
     use sea_orm::Database;
+
+    use super::*;
 
     // The engine is the one of the open connection.
     #[tokio::test]

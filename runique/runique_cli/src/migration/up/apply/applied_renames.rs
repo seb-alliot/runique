@@ -5,20 +5,22 @@
 //! The file is the developer's: only the directive goes, with the comma that
 //! set it apart, and what is left is checked token for token before it is
 //! written.
-use crate::migration::builder_data::read::collect_data::models::{
-    MacroCollector, rust_files::rust_files,
-};
-use crate::utils::Refusal;
-use anyhow::{Context, Result};
-use proc_macro2::{Delimiter, TokenStream, TokenTree};
-use runique_dsl::{ast::ModelInput, extend::ExtendDsl};
-use runique_i18n::tf;
 use std::{
     fs,
     ops::Range,
     path::{Path, PathBuf},
 };
+
+use anyhow::{Context, Result};
+use proc_macro2::{Delimiter, TokenStream, TokenTree};
+use runique_dsl::{ast::ModelInput, extend::ExtendDsl};
+use runique_i18n::tf;
 use syn::visit::Visit;
+
+use crate::{
+    migration::builder_data::read::collect_data::models::{MacroCollector, rust_files::rust_files},
+    utils::Refusal,
+};
 
 /// The tokens of a macro call, as they are written.
 struct Raw(TokenStream);

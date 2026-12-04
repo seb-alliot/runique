@@ -3,16 +3,17 @@
 //! This module provides flexible configuration for connecting to different
 //! databases (PostgreSQL, MySQL, SQLite) via SeaORM.
 
+use std::{env, time::Duration};
+
 use dotenvy::dotenv;
+use runique_i18n::{t, tf};
 use sea_orm::{ConnectOptions, Database, DatabaseConnection, DbErr, RuntimeErr};
 use serde::{Deserialize, Serialize};
-use std::{env, time::Duration};
 
 use super::{
     builder::DatabaseConfigBuilder,
     engine::{DatabaseEngine, verify_database_driver},
 };
-use runique_i18n::{t, tf};
 
 /// Advanced database configuration.
 ///

@@ -1,5 +1,6 @@
-use crate::db::DatabaseConfig;
 use anyhow::Result;
+
+use crate::db::DatabaseConfig;
 
 /// The configuration of the project's database, by the app's own rule
 /// ([`DatabaseConfig`]); an error when what the project sets is not enough.
@@ -16,8 +17,9 @@ pub(in crate::master) fn configuration(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use std::collections::HashMap;
+
+    use super::*;
 
     /// The address `configuration` retains for a project's environment.
     fn url_for(vars: &[(&str, &str)]) -> Result<Option<String>> {

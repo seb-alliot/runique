@@ -1,6 +1,7 @@
 //! Execution environment — `RUNIQUE_ENV`, `DEBUG`, CSS token.
-use crate::config::StaticConfig;
 use std::sync::LazyLock;
+
+use crate::config::StaticConfig;
 
 /// A variable from the environment or `.env`, for the two flags below: a
 /// `LazyLock` keeps its first answer, and `main` may ask before

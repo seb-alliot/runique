@@ -1,4 +1,6 @@
 //! Main Runique application configuration.
+use serde::{Deserialize, Serialize};
+
 use crate::{
     config::{security::SecurityConfig, server::ServerConfig, static_files::StaticConfig},
     log::RuniqueLog,
@@ -6,7 +8,6 @@ use crate::{
     security::password::PasswordConfig,
     templates::loader::BlockDispatch,
 };
-use serde::{Deserialize, Serialize};
 
 /// Aggregated global configuration: server, middleware, security, passwords, static files.
 /// Built via [`RuniqueConfig::from_env`] which reads environment variables.

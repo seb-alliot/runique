@@ -1,10 +1,11 @@
 //! Tests — middleware/auth/user.rs
 //! Couvre : RuniqueUser trait, BuiltinUserEntity (DB), schema()
 
-use crate::helpers::{db, pk::pk};
 use runique::auth::{
     BuiltinUserEntity, permissions::rank::Rang, user::Model, user_trait::RuniqueUser,
 };
+
+use crate::helpers::{db, pk::pk};
 
 // ─── Helper ──────────────────────────────────────────────────────────────────
 

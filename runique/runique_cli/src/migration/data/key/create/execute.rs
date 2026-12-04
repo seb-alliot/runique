@@ -1,11 +1,12 @@
+use sea_orm::DbErr;
+use sea_orm_migration::SchemaManager;
+use sea_query::ForeignKeyCreateStatement;
+
 use crate::migration::{
     data::key::{add_in_place, refused},
     runtime::engine::key_support,
     types::KeySupport,
 };
-use sea_orm::DbErr;
-use sea_orm_migration::SchemaManager;
-use sea_query::ForeignKeyCreateStatement;
 
 /// Adds the foreign key `key` to the existing table `table`.
 pub async fn execute(

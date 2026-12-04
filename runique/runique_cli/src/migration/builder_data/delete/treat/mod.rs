@@ -33,15 +33,17 @@ fn place(couple: &Delete) -> Order {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::migration::data::{
-        column::{delete::DeleteColumn, sample_column},
-        enum_type::delete::DeleteEnumType,
-        enum_value::delete::DeleteEnumValue,
-        index::{delete::DeleteIndex, sample_index},
-        key::{delete::DeleteKey, sample_key},
-        table::delete::DeleteTable,
+    use crate::migration::{
+        data::{
+            column::{delete::DeleteColumn, sample_column},
+            enum_type::delete::DeleteEnumType,
+            enum_value::delete::DeleteEnumValue,
+            index::{delete::DeleteIndex, sample_index},
+            key::{delete::DeleteKey, sample_key},
+            table::delete::DeleteTable,
+        },
+        types::{KeySupport, ParsedSchema},
     };
-    use crate::migration::types::ParsedSchema;
 
     #[test]
     fn each_couple_is_given_its_place_and_goes_through_to_the_answer() {
@@ -92,11 +94,17 @@ mod tests {
             (Order::DeleteIndexes, index),
         ];
         assert_eq!(placed.0, expected);
-        assert_eq!(placed.validate().apply().0, expected);
+        // Under SQLite, the key taken off a table that stays stops the run.
+        assert!(placed.clone().validate(KeySupport::Refused).is_err());
+        assert_eq!(
+            placed.validate(KeySupport::InPlace).unwrap().apply().0,
+            expected
+        );
         assert!(
             DeleteFound::default()
                 .treat()
-                .validate()
+                .validate(KeySupport::Refused)
+                .unwrap()
                 .apply()
                 .0
                 .is_empty()

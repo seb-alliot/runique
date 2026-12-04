@@ -1,14 +1,6 @@
 //! HTTP error management middleware: renders the HTML error pages (`{code}.html`, the debug page).
-use crate::{
-    config::RuniqueConfig,
-    errors::{
-        ErrorContext, ErrorType, FrameworkTooLarge, RequestSnapshot, RuniqueError, app_package,
-        constants::DEBUG_MESSAGE_KEYS,
-    },
-    security::{csrf::CsrfToken, escape::html_escape},
-    translation::{current_lang, t},
-    utils::aliases::AEngine,
-};
+use std::{borrow::Cow, sync::Arc};
+
 use axum::{
     body::Body,
     extract::Extension,
@@ -20,10 +12,20 @@ use axum::{
     response::{Html, IntoResponse, Response},
 };
 use chrono::Utc;
-use std::{borrow::Cow, sync::Arc};
 use tera::{Context, Tera};
 use tracing::{Level, Span, error, instrument};
 use tracing_futures::Instrument;
+
+use crate::{
+    config::RuniqueConfig,
+    errors::{
+        ErrorContext, ErrorType, FrameworkTooLarge, RequestSnapshot, RuniqueError, app_package,
+        constants::DEBUG_MESSAGE_KEYS,
+    },
+    security::{csrf::CsrfToken, escape::html_escape},
+    translation::{current_lang, t},
+    utils::aliases::AEngine,
+};
 
 /// Level for non-critical HTTP error diagnostics (status/path of handled errors).
 /// `None` (disabled) by default — opt-in observability via `errors.http`.
@@ -508,9 +510,10 @@ fn critical_error_html(error: &str) -> Response {
 
 #[cfg(test)]
 mod tests {
+    use tracing::Level;
+
     use super::{errors_http_level, errors_render_level, redact_sensitive_path};
     use crate::log::{RuniqueLog, log_init, reset_log_for_test};
-    use tracing::Level;
 
     #[test]
     #[serial_test::serial]

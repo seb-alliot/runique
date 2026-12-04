@@ -2,12 +2,12 @@
 mod check_parallel;
 mod started_from;
 
+use anyhow::Result;
 pub use check_parallel::check_parallel;
 pub use started_from::started_from;
 
 use super::ValidateUnreadable;
 use crate::migration::builder_data::read::ReadState;
-use anyhow::Result;
 
 pub(in crate::migration::builder_data::read) struct ValidateParallel {
     pub(in crate::migration::builder_data::read) state: ReadState,

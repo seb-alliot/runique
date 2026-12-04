@@ -4,13 +4,14 @@
 //!
 //! The environment and the current folder are the process's: one test at a
 //! time, each putting back what it found.
-use runique_i18n::{Lang, project_dir};
-use serial_test::serial;
 use std::{
     ffi::OsString,
     fs,
     path::{Path, PathBuf},
 };
+
+use runique_i18n::{Lang, project_dir};
+use serial_test::serial;
 
 /// Environment variables set for a test, their former values back after.
 struct Env(Vec<(&'static str, Option<OsString>)>);

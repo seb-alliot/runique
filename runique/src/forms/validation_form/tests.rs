@@ -1,10 +1,11 @@
+use sea_orm::{EntityTrait, TransactionTrait};
+
 use super::*;
 use crate::{
     auth::gate::test_support::fixtures::{NoteForm, db, note, pk, staff},
     db::ADb,
     forms::{form::Forms, traits::runique_form::FormAccess},
 };
-use sea_orm::{EntityTrait, TransactionTrait};
 
 /// A note's form on a route declared `admin`, for an account with every
 /// right on notes; `target` is the row in the URL.
@@ -292,8 +293,9 @@ async fn a_gated_form_replaces_then_clears_a_list_on_update() {
 /// The history rows, oldest first: the action and its summary as JSON.
 #[cfg(feature = "admin")]
 async fn history(db: &ADb) -> Vec<(String, Option<serde_json::Value>)> {
-    use crate::auth::history;
     use sea_orm::QueryOrder;
+
+    use crate::auth::history;
     history::Entity::find()
         .order_by_asc(history::Column::Id)
         .all(&**db)

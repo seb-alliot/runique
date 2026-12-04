@@ -6,7 +6,9 @@
 //! session id, but the token used to survive the login, so the attacker could
 //! still forge requests the victim's logged-in session would accept.
 
-use crate::helpers::{assert::assert_status, pk::pk, server::build_engine, user::test_user};
+#[cfg(feature = "orm")]
+use std::sync::Arc;
+
 #[cfg(feature = "orm")]
 use axum::extract::State;
 use axum::{
@@ -23,10 +25,10 @@ use runique::{
     middleware::{security::csrf::csrf_middleware, session::CleaningMemoryStore},
     security::csrf::CsrfToken,
 };
-#[cfg(feature = "orm")]
-use std::sync::Arc;
 use tower::ServiceExt;
 use tower_sessions::{MemoryStore, Session, SessionManagerLayer};
+
+use crate::helpers::{assert::assert_status, pk::pk, server::build_engine, user::test_user};
 
 async fn log_in(session: Session) -> &'static str {
     login(&session, &test_user(pk(1), "setsuna", false), None, false)

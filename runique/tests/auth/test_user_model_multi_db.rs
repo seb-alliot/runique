@@ -27,7 +27,6 @@
 //! réels de l'entité (et les features `big-pk`/`pk-uuid`), sans avoir à
 //! réécrire à la main le mapping par moteur.
 
-use crate::helpers::{db, db_mysql, db_postgres, pk::pk};
 use runique::{
     auth::{BuiltinUserEntity, user},
     sea_orm::{
@@ -36,6 +35,8 @@ use runique::{
     },
 };
 use serial_test::serial;
+
+use crate::helpers::{db, db_mysql, db_postgres, pk::pk};
 
 // `eihwaz_users` a des dépendants FK ailleurs sur cette même base Docker partagée
 // (`test_sea_migrate.rs` y fait tourner la vraie migration : `eihwaz_users_groupes`,

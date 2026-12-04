@@ -1,5 +1,10 @@
 //! Whole batches run through the builder's own entry points, then each cell of
 //! the step × action table on a disk laid out by hand.
+use std::{
+    fs, io,
+    path::{Path, PathBuf},
+};
+
 pub(crate) use super::support::{TempDir, cut_journal};
 use super::{
     action::rollback,
@@ -7,10 +12,6 @@ use super::{
     journal::recover_from,
     step::{done, placed, prepared, replaced, waiting},
     struct_atomic::{ActionAtomic, AtomicBuilder, AtomicStep, ItemsPath, SourceItems},
-};
-use std::{
-    fs, io,
-    path::{Path, PathBuf},
 };
 
 fn bytes(text: &str) -> SourceItems {

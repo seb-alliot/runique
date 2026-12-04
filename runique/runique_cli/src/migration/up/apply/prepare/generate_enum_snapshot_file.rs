@@ -2,8 +2,7 @@
 //! applied them. Written as the creation of its type, the way a table's
 //! snapshot is written as its creation: read back, never compiled, and the
 //! same on every engine.
-use crate::migration::orchestrator::migration_file;
-use crate::migration::types::ParsedEnum;
+use crate::migration::{orchestrator::migration_file, types::ParsedEnum};
 
 /// Generates the snapshot file of an enum.
 pub fn generate_enum_snapshot_file(parsed: &ParsedEnum) -> String {

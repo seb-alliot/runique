@@ -1,5 +1,6 @@
-use crate::master::{Connection, FromMaster, Paths};
 use runique_dsl::ast::PkType;
+
+use crate::master::{Connection, FromMaster, Paths};
 
 /// `migration up` 1.1: takes from the master the type of the primary key,
 /// the connection and the folders.

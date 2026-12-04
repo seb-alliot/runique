@@ -19,8 +19,9 @@ pub(crate) fn timestamp(now: DateTime<Utc>, applied: &[String]) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use chrono::TimeZone;
+
+    use super::*;
 
     fn at_midnight() -> DateTime<Utc> {
         Utc.with_ymd_and_hms(2026, 1, 1, 0, 0, 0).unwrap()

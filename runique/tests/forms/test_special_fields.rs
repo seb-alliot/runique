@@ -1,10 +1,11 @@
 // Tests for special fields: ColorField, SlugField, UUIDField, JSONField, IPAddressField
 
+use std::sync::Arc;
+
 use runique::forms::{
     fields::special::{ColorField, IPAddressField, JSONField, SlugField, UUIDField},
     traits::form_field::FormField,
 };
-use std::sync::Arc;
 use tera::Tera;
 
 fn minimal_tera() -> Arc<Tera> {

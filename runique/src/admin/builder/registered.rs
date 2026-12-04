@@ -1,5 +1,10 @@
 //! The bridge between the typed `ModelAdmin<E, F>` and the type-erased
 //! `AdminSite`: what a request can ask of a model without knowing `E`.
+use sea_orm::{
+    DbErr, IdenStatic, IntoActiveModel, Iterable, PrimaryKeyToColumn, sea_query::SelectStatement,
+};
+use serde_json::Value;
+
 use super::{
     bulk_form::{BULK_ACTION, BULK_IDS, BulkForm},
     confirm_form::ConfirmForm,
@@ -28,10 +33,6 @@ use crate::{
     translation::t,
     utils::aliases::ADb,
 };
-use sea_orm::{
-    DbErr, IdenStatic, IntoActiveModel, Iterable, PrimaryKeyToColumn, sea_query::SelectStatement,
-};
-use serde_json::Value;
 
 /// Column aliases of `count_query`.
 pub(crate) const COUNT_RESOURCE: &str = "resource";
@@ -280,11 +281,12 @@ where
     }
 
     fn count_query(&self, db: &ADb, user: &CurrentUser) -> Option<SelectStatement> {
-        use crate::auth::gate::Guarded;
         use sea_orm::{
             QueryFilter, QuerySelect, QueryTrait,
             sea_query::{Asterisk, Expr, Func, SimpleExpr},
         };
+
+        use crate::auth::gate::Guarded;
         let proof = authorize_list::<E>(&GateCtx { db, user }).ok()?;
         Some(
             E::find()

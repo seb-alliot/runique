@@ -1,11 +1,12 @@
 //! Tests — CSRF token crypto
 //! Couvre : generation_token, generation_user_token, mask_csrf_token, unmask_csrf_token
 
-use crate::helpers::pk::pk;
 use runique::security::csrf::{
     CsrfContext, CsrfToken, generation_token, generation_user_token, mask_csrf_token,
     unmask_csrf_token,
 };
+
+use crate::helpers::pk::pk;
 
 const SECRET: &str = "test_secret_key_for_runique";
 

@@ -1,10 +1,11 @@
 //! CSRF token generation and validation — HMAC-SHA256, base64 masking, anonymous/authenticated contexts.
-use crate::schema::pk::Pk;
 use base64::{Engine as _, engine::general_purpose};
 use hmac::{Hmac, KeyInit, Mac};
 use rand::{Rng, RngExt};
 use serde::{Deserialize, Serialize};
 use sha2::Sha256;
+
+use crate::schema::pk::Pk;
 
 type HmacSha256 = Hmac<Sha256>;
 

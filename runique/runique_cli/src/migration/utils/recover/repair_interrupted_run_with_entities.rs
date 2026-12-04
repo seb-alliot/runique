@@ -1,6 +1,8 @@
-use super::repaired::repaired;
-use anyhow::Result;
 use std::path::Path;
+
+use anyhow::Result;
+
+use super::repaired::repaired;
 
 /// `repair_interrupted_run` for the migrations folder, whose runs may also have been
 /// rewriting entity files (`migration up` taking out a `changed_from`).

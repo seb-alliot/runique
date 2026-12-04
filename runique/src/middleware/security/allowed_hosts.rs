@@ -1,5 +1,4 @@
 //! `Host` header validation middleware: rejects requests to unauthorized hosts.
-use crate::{translation::t, utils::aliases::AEngine};
 use axum::{
     body::Body,
     extract::State,
@@ -8,6 +7,8 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use serde::{Deserialize, Serialize};
+
+use crate::{translation::t, utils::aliases::AEngine};
 
 /// Host validation policy: allowlist with wildcard support (`.domain.fr`).
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]

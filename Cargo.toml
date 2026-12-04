@@ -80,6 +80,7 @@ dyn-clone = "1.0.20"
 image = "0.25.10"
 imagesize = { version = "0.15", default-features = false, features = ["heif"] }
 dialoguer = "0.12"
+toml = "1.2"
 walkdir = "2.5.0"
 
 runique_dsl = { path = "runique/runique_dsl", version = "0.2.0" }

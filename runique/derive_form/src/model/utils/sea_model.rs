@@ -1,6 +1,7 @@
-use crate::model::{FieldDef, FieldOption, FieldType, ModelInput, PkType};
 use proc_macro2::TokenStream as TokenStream2;
 use quote::quote;
+
+use crate::model::{FieldDef, FieldOption, FieldType, ModelInput, PkType};
 
 // ── Struct SeaORM Model ───────────────────────────────────────
 

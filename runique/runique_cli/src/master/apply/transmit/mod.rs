@@ -3,6 +3,7 @@ mod crate_dir;
 mod hand_over;
 
 pub(crate) use crate_dir::crate_dir;
+use runique_dsl::ast::PkType;
 
 use super::ApplyConnection;
 use crate::{
@@ -10,7 +11,6 @@ use crate::{
     master::Connection,
     migration::{EnumStorage, utils::treat::destructive::validate::Console},
 };
-use runique_dsl::ast::PkType;
 
 /// What a command knows of the project before it connects.
 pub(crate) struct Project {

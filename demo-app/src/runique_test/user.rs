@@ -1,9 +1,10 @@
-use crate::{backend::auth::find_user_by_username, forms::RegisterForm};
 use runique::{
     prelude::{runique_users::ActiveModel as UserActiveModel, *},
     runique_test::{TestFailure, runique_test},
 };
 use sea_orm::DbErr;
+
+use crate::{backend::auth::find_user_by_username, forms::RegisterForm};
 
 const USERNAME: &str = "runique_test_rollback";
 

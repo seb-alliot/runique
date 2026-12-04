@@ -1,6 +1,11 @@
 //! What the list and the detail of accounts show about each one: its rank and
 //! its groups, read-only. Whoever may read the accounts sees them; changing
 //! either goes through the gate.
+use std::collections::HashMap;
+
+use sea_orm::{ColumnTrait, DbErr, EntityTrait, QueryFilter};
+use serde::Serialize;
+
 use crate::{
     auth::{
         permissions::{group, rank::Rang, user_groups},
@@ -10,9 +15,6 @@ use crate::{
     translation::t,
     utils::aliases::ADb,
 };
-use sea_orm::{ColumnTrait, DbErr, EntityTrait, QueryFilter};
-use serde::Serialize;
-use std::collections::HashMap;
 
 /// An account's rank and groups, as a page shows them.
 #[derive(Serialize, Debug, Clone, PartialEq)]

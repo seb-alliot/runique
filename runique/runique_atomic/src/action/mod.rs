@@ -3,11 +3,12 @@ pub(super) mod finish;
 pub(super) mod modify;
 pub(super) mod rollback;
 
+use std::io;
+
 use crate::{
     disk,
     struct_atomic::{AtomicStep, ItemsPath, SourceItems},
 };
-use std::io;
 
 /// Writes the temp file, from memory or from a file already on disk. The same
 /// for a creation and for a modification: they only differ once `path` is reached.

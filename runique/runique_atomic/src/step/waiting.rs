@@ -1,8 +1,9 @@
+use std::io;
+
 use crate::{
     action::prepare,
     struct_atomic::{ActionAtomic, AtomicStep, ItemsPath},
 };
-use std::io;
 
 /// Nothing has been done for this file yet.
 pub(crate) fn run(action: &ActionAtomic, item: &ItemsPath) -> io::Result<AtomicStep> {

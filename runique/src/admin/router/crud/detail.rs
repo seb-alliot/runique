@@ -1,4 +1,10 @@
 //! `GET {admin}/{resource}/{id}/detail`: one row of a model.
+use std::sync::Arc;
+
+use axum::{Extension, extract::Path, response::Response};
+use sea_orm::DbErr;
+use serde_json::Value;
+
 use crate::{
     admin::{
         builder::{registered::AdminError, site::AdminSite},
@@ -31,10 +37,6 @@ use crate::{
     schema::pk::Pk,
     utils::aliases::AppResult,
 };
-use axum::{Extension, extract::Path, response::Response};
-use sea_orm::DbErr;
-use serde_json::Value;
-use std::sync::Arc;
 
 /// `order` cut to the columns the row holds: a column the account can't read
 /// isn't in it. A template's map loses its keys' order, hence the separate list.
@@ -85,8 +87,9 @@ pub(crate) async fn detail_view(
         };
         // The groups the viewer manages, ticked when the account belongs.
         if may_set_memberships(&user, &account) {
-            use crate::auth::permissions::user_groups;
             use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
+
+            use crate::auth::permissions::user_groups;
             let db = &req.engine.db;
             let groups = match managed_groups(&user, db).await {
                 Ok(groups) => groups,
@@ -200,8 +203,9 @@ pub(crate) async fn detail_view(
 
 #[cfg(test)]
 mod tests {
-    use super::readable_in_order;
     use serde_json::json;
+
+    use super::readable_in_order;
 
     #[test]
     fn the_order_is_the_declared_one_not_the_rows() {

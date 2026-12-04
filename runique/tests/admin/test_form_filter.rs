@@ -5,10 +5,11 @@
 //!     (`rendered_js`), nonce CSP réel, jamais de tags Tera littéraux
 //!   - Le rendu d'un champ (même le dernier) n'auto-injecte plus les scripts
 
-use crate::helpers::tera::{kwargs, no_kwargs};
 use runique::templates::form::FormFilter;
 use serde_json::json;
 use tera::{Context, Filter, State, Value};
+
+use crate::helpers::tera::{kwargs, no_kwargs};
 
 /// Construit un Value simulant la sérialisation d'un Forms avec N champs.
 ///

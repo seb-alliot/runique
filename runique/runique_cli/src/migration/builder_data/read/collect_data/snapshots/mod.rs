@@ -18,6 +18,9 @@ mod records_lengths;
 mod snapshot_dir;
 mod snapshot_file_path;
 
+use std::{fs, path::Path};
+
+use anyhow::{Context, Result};
 pub(crate) use extended_tables::extended_tables;
 pub use parse_create_file::parse_create_file;
 pub(crate) use read_all::read_all;
@@ -38,8 +41,6 @@ use crate::migration::{
     utils::migration_status::MigrationFile,
     *,
 };
-use anyhow::{Context, Result};
-use std::{fs, path::Path};
 
 /// A snapshot as it is read, and whether it records the lengths of its
 /// columns: one written before they were recorded doesn't know them.

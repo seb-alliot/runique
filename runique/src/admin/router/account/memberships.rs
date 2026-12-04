@@ -1,5 +1,14 @@
 //! `POST {admin}/{resource}/{id}/groups`: the groups an account belongs to,
 //! among those the viewer manages, then back to the account's page.
+use std::sync::Arc;
+
+use axum::{
+    Extension,
+    extract::Path,
+    response::{IntoResponse, Redirect, Response},
+};
+use sea_orm::DbErr;
+
 use crate::{
     admin::{
         builder::{confirm_form::ConfirmForm, registered::AdminError, site::AdminSite},
@@ -17,13 +26,6 @@ use crate::{
     translation::t,
     utils::aliases::AppResult,
 };
-use axum::{
-    Extension,
-    extract::Path,
-    response::{IntoResponse, Redirect, Response},
-};
-use sea_orm::DbErr;
-use std::sync::Arc;
 
 /// The box of group `id` in the account's page.
 pub(crate) fn group_box(id: i32) -> String {

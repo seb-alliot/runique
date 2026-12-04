@@ -19,6 +19,11 @@ pub async fn read(db: &DatabaseConnection) -> Result<Vec<String>> {
 
 #[cfg(all(test, feature = "sqlite"))]
 mod tests {
+    use std::fs;
+
+    use runique_i18n::tf;
+    use sea_orm::{ActiveModelTrait, ConnectionTrait, Database, DbBackend, Schema, Set};
+
     use super::*;
     use crate::{
         atomic::tests::TempDir,
@@ -26,9 +31,6 @@ mod tests {
         master::{BuilderMaster, Command, Paths},
         migration::initial_lib,
     };
-    use runique_i18n::tf;
-    use sea_orm::{ActiveModelTrait, ConnectionTrait, Database, DbBackend, Schema, Set};
-    use std::fs;
 
     const OWN: &str = "m20260101_000000_create_notes_table";
 
@@ -82,6 +84,12 @@ mod tests {
     async fn the_command_refuses_an_unknown_applied_migration_and_writes_nothing() {
         let (project, base) = (TempDir::new(), TempDir::new());
         let path = migrations_src(&project, false);
+        // The crate `runique new` writes: the master refuses a project without.
+        fs::write(
+            project.join("Cargo.toml"),
+            "[package]\nname = \"migration\"\n",
+        )
+        .unwrap();
         let entities = project.join("entities");
         fs::create_dir_all(&entities).unwrap();
         // Through the connection rule: it encodes a Windows path, which
@@ -98,7 +106,10 @@ mod tests {
         // A project compiled for SQLite, as cargo describes it.
         let metadata = || {
             Ok(serde_json::json!({
-                "packages": [{ "name": "runique", "id": "runique 4.1.0" }],
+                "packages": [
+                    { "name": "runique", "id": "runique 4.1.0" },
+                    { "name": "migration", "dependencies": [{ "name": "runique", "features": ["sqlite"] }] },
+                ],
                 "resolve": { "nodes": [{ "id": "runique 4.1.0", "features": ["sqlite"] }] },
             })
             .to_string())

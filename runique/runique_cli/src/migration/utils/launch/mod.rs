@@ -1,12 +1,12 @@
 mod launch_crate;
 
-pub(crate) use launch_crate::launch_crate;
-
-use crate::master::crate_dir;
-use crate::utils::Refusal;
-use anyhow::{Context, Result};
-use runique_i18n::tf;
 use std::path::Path;
+
+use anyhow::{Context, Result};
+pub(crate) use launch_crate::launch_crate;
+use runique_i18n::tf;
+
+use crate::{master::crate_dir, utils::Refusal};
 
 /// `cargo run` on the migration crate behind `migrations_path`, from the
 /// project root: a relative SQLite path resolves as the app's. `url` is the

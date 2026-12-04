@@ -1,7 +1,9 @@
-use crate::helpers::{assert::assert_status, request};
+use std::sync::Arc;
+
 use axum::{Router, routing::get};
 use runique::middleware::rate_limit::{RateLimiter, rate_limit_middleware};
-use std::sync::Arc;
+
+use crate::helpers::{assert::assert_status, request};
 
 #[test]
 fn test_new_allows_first_request() {

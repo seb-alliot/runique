@@ -1,4 +1,12 @@
 //! `GET/POST {admin}/{resource}/{id}/edit`: one row's form, written through the gate.
+use std::sync::Arc;
+
+use axum::{
+    Extension,
+    extract::Path,
+    response::{IntoResponse, Redirect, Response},
+};
+
 use crate::{
     admin::{
         builder::{registered::FormOutcome, site::AdminSite},
@@ -17,12 +25,6 @@ use crate::{
     translation::t,
     utils::aliases::AppResult,
 };
-use axum::{
-    Extension,
-    extract::Path,
-    response::{IntoResponse, Redirect, Response},
-};
-use std::sync::Arc;
 
 pub(crate) async fn edit_view(
     Path((resource, id)): Path<(String, String)>,

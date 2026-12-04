@@ -3,8 +3,9 @@
 //!          parse_create_file,
 //!          destructive_items
 
-use runique_cli::migration::{seaorm_alter_file_path, seaorm_alter_module_name};
 use std::fs;
+
+use runique_cli::migration::{seaorm_alter_file_path, seaorm_alter_module_name};
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 

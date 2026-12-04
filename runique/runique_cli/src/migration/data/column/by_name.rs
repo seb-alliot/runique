@@ -1,8 +1,9 @@
+use indexmap::IndexMap;
+
 use crate::migration::{
     builder_data::read::treat::db_columns,
     types::{ParsedColumn, ParsedSchema},
 };
-use indexmap::IndexMap;
 
 /// The columns of a table that exist in the database, by name and in the
 /// order the table has them: what is written for them follows that order.

@@ -12,9 +12,10 @@ impl<'a> BuilderOrchestrator<'a> {
         &self.from_master.paths.entities
     }
 
-    /// The engine the project's database runs on.
-    pub(in crate::migration::orchestrator) fn engine(&self) -> DatabaseEngine {
-        self.from_master.project.config.engine.clone()
+    /// Whether that database changes the keys of an existing table in
+    /// place: under SQLite, the variants refuse a key added or removed.
+    pub(in crate::migration::orchestrator) fn key_support(&self) -> KeySupport {
+        KeySupport::of_engine(&self.from_master.project.config.engine)
     }
 
     /// How that database keeps an enum, as the master decided it.

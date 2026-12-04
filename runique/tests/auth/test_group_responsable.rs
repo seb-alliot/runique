@@ -2,13 +2,14 @@
 //! them: a dirigeant leaves them whole, an admin caps them to his own grid,
 //! and an inactive or lambda responsable, or a deactivated group, gives
 //! nothing at all.
-use crate::helpers::{
-    db, framework_tables,
-    pk::{pk, pk_sql_literal},
-};
 use runique::{
     auth::permissions::{Groupe, pull_groupes_db},
     sea_orm::DatabaseConnection,
+};
+
+use crate::helpers::{
+    db, framework_tables,
+    pk::{pk, pk_sql_literal},
 };
 
 /// Account 1 in group 1, answered for by account 2 whose flags are

@@ -1,7 +1,7 @@
 //! The static files and the media, served outside the middleware stack with
 //! their own headers.
-use super::RuniqueAppBuilder;
-use crate::config::RuniqueConfig;
+use std::borrow::Cow;
+
 use axum::{
     Router,
     extract::Request,
@@ -9,8 +9,10 @@ use axum::{
     middleware::Next,
     response::Response,
 };
-use std::borrow::Cow;
 use tower_http::{services::ServeDir, set_header::SetResponseHeaderLayer};
+
+use super::RuniqueAppBuilder;
+use crate::config::RuniqueConfig;
 
 /// Policy of every media response: no script, no plugin, whatever the file
 /// claims to be (an uploaded `.html` or `.xhtml` is otherwise a page of the site).

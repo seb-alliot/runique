@@ -3,8 +3,9 @@
 //! Si la variable est absente, chaque test retourne immédiatement (skip implicite).
 //! Les tests tournent en série (#[serial]) car ils partagent la même base Docker.
 
-use crate::helpers::db_postgres as db;
 use serial_test::serial;
+
+use crate::helpers::db_postgres as db;
 
 const SCHEMA: &str = "CREATE TABLE utilisateur (
     id   SERIAL PRIMARY KEY,

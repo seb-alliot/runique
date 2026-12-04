@@ -1,8 +1,9 @@
+use std::io;
+
 use crate::{
     action::rollback,
     struct_atomic::{ActionAtomic, AtomicStep, ItemsPath},
 };
-use std::io;
 
 pub(crate) fn run(action: &ActionAtomic, item: &ItemsPath) -> io::Result<AtomicStep> {
     match action {

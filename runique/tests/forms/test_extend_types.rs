@@ -2,11 +2,12 @@
 //! Regression: it had its own conversion, which put a `String` into every
 //! field it didn't know (`i16`, `f32`, `timestamp`, `timestamp_tz`…), so an
 //! `extend!{}` using one of them didn't compile; its integers had no bounds.
-use crate::helpers::pk::pk;
 use runique::{
     forms::{Forms, traits::runique_form::FormAccess},
     utils::aliases::StrMap,
 };
+
+use crate::helpers::pk::pk;
 
 mod groups {
     use runique::prelude::*;

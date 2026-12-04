@@ -3,10 +3,6 @@
 //! column row carrying a table right, and a duplicate, whatever writes it.
 //! Raw SQL, without the ORM, on every engine available.
 
-use crate::helpers::{
-    db, db_mysql, db_postgres,
-    pk::{pk_sql_literal, pk_sql_literal_pg},
-};
 use runique::{
     auth::constants::resource_key::FRAMEWORK_KEYS,
     migrations_table::{
@@ -20,6 +16,11 @@ use runique::{
 };
 use sea_orm_migration::{MigrationTrait, SchemaManager};
 use serial_test::serial;
+
+use crate::helpers::{
+    db, db_mysql, db_postgres,
+    pk::{pk_sql_literal, pk_sql_literal_pg},
+};
 
 /// Children first, so a plain DROP never trips over a FK.
 const TABLES: &[&str] = &[

@@ -1,5 +1,6 @@
-use runique::prelude::*;
 use std::path::PathBuf;
+
+use runique::prelude::*;
 
 fn find_seed_sql() -> Option<PathBuf> {
     // Priorité : fichier ciblé (sans tables gérées par d'autres seeds)

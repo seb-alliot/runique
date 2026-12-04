@@ -1,7 +1,9 @@
+use std::process::Command;
+
+use anyhow::Result;
+
 use super::host_triple;
 use crate::utils::Refusal;
-use anyhow::Result;
-use std::process::Command;
 
 /// Cargo's description of the project of the current folder
 /// (`cargo metadata`), as it prints it.

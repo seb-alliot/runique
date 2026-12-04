@@ -1,5 +1,6 @@
-use crate::utils::About;
 use std::path::Path;
+
+use crate::utils::About;
 
 /// The name of the file of `errors/` about `about`: the name of the table
 /// or of the enum, or the one of the file without its extension, then

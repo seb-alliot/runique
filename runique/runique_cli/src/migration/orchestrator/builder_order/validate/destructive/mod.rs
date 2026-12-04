@@ -1,4 +1,4 @@
-//! Orchestrator 2.1.2: the destructive elements, table by table, in the
+//! BuilderOrder 3, the question: the destructive elements, table by table, in the
 //! order the files of the tables run.
 use super::*;
 use crate::migration::utils::treat::destructive::{
@@ -38,6 +38,7 @@ impl SortDestructive {
         state: &ReadState,
         force: bool,
         console: &Console,
+        keys: KeySupport,
     ) -> Result<Self> {
         let mut sorted = Self {
             diff,
@@ -53,13 +54,22 @@ impl SortDestructive {
                 Console::Ask(ask) => sorted.ask_per_table(ask, state.paused.len())?,
             }
         }
+        // Once every table is set aside, what stays is answered again with
+        // the engine's own refusals: a key that only changed because the
+        // table it points to was set aside left with the table that
+        // followed it.
+        if !sorted.refused.is_empty() {
+            sorted.diff = answers_of(&sorted.state, keys)?;
+        }
         enum_value_without_change(&sorted.state, &sorted.diff.delete)?;
         Ok(sorted)
     }
 
     /// The question, table by table. `set_aside_before` is the number of
     /// tables the models set aside themselves (`managed: false`): those
-    /// after it are set aside by this run.
+    /// after it are set aside by this run. While tables are set aside, the
+    /// data builder answers without the engine's refusals of keys
+    /// (`KeySupport::InPlace`): they are asked once, on what stays (`of`).
     fn ask_per_table(&mut self, ask: &Ask, set_aside_before: usize) -> Result<()> {
         let mut asked: Vec<String> = Vec::new();
         while let Some(table) = next_table(&self.state, &self.diff, &asked) {
@@ -73,7 +83,7 @@ impl SortDestructive {
             }
             self.state.pause(&table);
             self.refused.push(table);
-            self.diff = answers_of(&self.state)?;
+            self.diff = answers_of(&self.state, KeySupport::InPlace)?;
             while let Some((table, on)) = follows_pause(
                 &self.state.paused[set_aside_before..],
                 &self.state,
@@ -86,7 +96,7 @@ impl SortDestructive {
                 self.state.pause(&table);
                 asked.push(table.clone());
                 self.followed.push(Followed { table, on });
-                self.diff = answers_of(&self.state)?;
+                self.diff = answers_of(&self.state, KeySupport::InPlace)?;
             }
         }
         Ok(())

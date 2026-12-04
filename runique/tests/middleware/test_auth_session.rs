@@ -1,6 +1,7 @@
 // Tests pour CurrentUser (auth_session)
-use crate::helpers::pk::pk;
 use runique::auth::current_user::CurrentUser;
+
+use crate::helpers::pk::pk;
 
 #[test]
 fn test_current_user_superuser() {

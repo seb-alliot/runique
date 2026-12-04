@@ -1,12 +1,16 @@
 //! `enums: { Name [Variant, ...], ... }` entry parsing — one `EnumDef` per
 //! `Name: [...]` line.
-use crate::ast::{EnumBackingType, EnumDef, EnumVariant};
-use crate::message::say;
-use runique_i18n::keys::crates::dsl::error;
 use std::collections::{HashMap, HashSet};
+
+use runique_i18n::keys::crates::dsl::error;
 use syn::{
     Ident, Result, Token,
     parse::{Parse, ParseStream},
+};
+
+use crate::{
+    ast::{EnumBackingType, EnumDef, EnumVariant},
+    message::say,
 };
 
 /// A string enum reads a submitted value back by its stored value, its name or

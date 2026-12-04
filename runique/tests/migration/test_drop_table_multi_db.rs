@@ -8,12 +8,13 @@
 //! Postgres/MySQL need `docker compose -f docker-compose.yml up -d` and their
 //! URL in `.env.test`; without it, those tests return early.
 
-use crate::helpers::{db, db_mysql, db_postgres};
 use runique::sea_orm::{ConnectionTrait, DatabaseConnection};
 use runique_cli::migration::runtime::drop_enum_type;
 use sea_orm_migration::SchemaManager;
 use sea_query::{Alias, ColumnDef, Expr, ExprTrait, Query, Table, extension::postgres::Type};
 use serial_test::serial;
+
+use crate::helpers::{db, db_mysql, db_postgres};
 
 const TYPE: &str = "rq_drop_regime";
 const FIRST: &str = "rq_drop_menus";

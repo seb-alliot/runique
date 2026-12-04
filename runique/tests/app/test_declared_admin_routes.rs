@@ -3,14 +3,8 @@
 //! prefix to a stranger nor close a site session), the `Detail` override, and
 //! the forms the macro accepts.
 
-use crate::helpers::{
-    db,
-    framework_tables::{
-        GROUPES_DDL, GROUPES_DROITS_DDL, HISTORY_DDL, RESET_TOKENS_DDL, SESSIONS_DDL, USERS_DDL,
-        USERS_GROUPES_DDL,
-    },
-    pk::{pk, pk_sql_literal},
-};
+use std::sync::Arc;
+
 use axum::{Extension, extract::Path, routing::get};
 use runique::{
     admin::{AdminSite, AdminState, admin_page_context, template::Page},
@@ -24,7 +18,15 @@ use runique::{
     sea_orm::{EntityTrait, QueryOrder},
 };
 use serial_test::serial;
-use std::sync::Arc;
+
+use crate::helpers::{
+    db,
+    framework_tables::{
+        GROUPES_DDL, GROUPES_DROITS_DDL, HISTORY_DDL, RESET_TOKENS_DDL, SESSIONS_DDL, USERS_DDL,
+        USERS_GROUPES_DDL,
+    },
+    pk::{pk, pk_sql_literal},
+};
 
 async fn sign_in(Path(n): Path<u32>, req: Request) -> &'static str {
     let user = BuiltinUserEntity::find_by_id(&req.engine.db, pk(n))
@@ -4141,8 +4143,9 @@ fn dumped_keys(page: &str) -> std::collections::BTreeSet<String> {
 #[tokio::test]
 #[serial]
 async fn every_key_an_admin_page_provides_is_allowed() {
-    use runique::admin::template::{AdminTemplate, GlobalBlock};
     use std::collections::{BTreeMap, BTreeSet};
+
+    use runique::admin::template::{AdminTemplate, GlobalBlock};
     const DUMP: &str = "<keys>{% for key, value in __tera_context %}[{{ key }}]{% endfor %}</keys>";
 
     // The account creation page isn't served without a mailer: set here too,

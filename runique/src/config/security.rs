@@ -1,7 +1,8 @@
 //! Global security settings read from `.env` (HTTPS, HSTS, ACME). Allowed
 //! hosts and rate limits are set in the builder, not here.
-use crate::config::env::env_flag;
 use serde::{Deserialize, Serialize};
+
+use crate::config::env::env_flag;
 
 /// Security settings read from the environment.
 #[derive(Debug, Clone, Serialize, Deserialize)]

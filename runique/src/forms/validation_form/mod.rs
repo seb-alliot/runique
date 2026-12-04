@@ -1,9 +1,11 @@
 //! `ValidationForm<F>`: proof by type that a form has passed validation. A form
 //! of an entity is written from it (`save`, `delete`); any other action stays
 //! in the caller's business logic.
-use crate::{forms::traits::runique_form::RuniqueForm, http::Request};
-use sea_orm::DbErr;
 use std::ops::Deref;
+
+use sea_orm::DbErr;
+
+use crate::{forms::traits::runique_form::RuniqueForm, http::Request};
 
 mod write;
 

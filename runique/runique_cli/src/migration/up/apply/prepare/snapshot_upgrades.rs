@@ -1,6 +1,7 @@
+use std::path::PathBuf;
+
 use super::{extend_snapshot_content, generate_snapshot_file};
 use crate::migration::{extend_snapshot_file_path, snapshot_file_path, types::ParsedSchema};
-use std::path::PathBuf;
 
 /// The snapshots written before column lengths were recorded, written again
 /// once, from the model (or the `extend!{}` block) as it is, so that later

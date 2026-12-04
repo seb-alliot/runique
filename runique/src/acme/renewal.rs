@@ -1,7 +1,9 @@
 //! When a certificate is renewed, and where it is stored once obtained.
-use crate::utils::private_file::write;
-use chrono::Utc;
 use std::{error::Error, future::Future, path::Path};
+
+use chrono::Utc;
+
+use crate::utils::private_file::write;
 
 /// Whether the certificate at `cert_path` must be replaced: missing,
 /// unreadable, not issued for `domain`, or with less than a third of its
@@ -108,8 +110,9 @@ pub(super) async fn obtain_and_store(
 
 #[cfg(test)]
 mod tests {
-    use super::{cert_needs_renewal, renew_if_due};
     use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use super::{cert_needs_renewal, renew_if_due};
 
     const DAY: time::Duration = time::Duration::days(1);
 

@@ -1,15 +1,10 @@
-//! The project's `migration` crate: written by `runique new`, or by the first
-//! `makemigrations` of a project that has none. Runique writes it itself rather
+//! The project's `migration` crate, written by `runique new`: no command
+//! writes it any more, the master refuses a project without it. Runique writes it itself rather
 //! than `sea-orm-cli migrate init`, whose template pins neither the SeaORM
 //! version runique is built with nor any database driver, and lacks runique.
-use crate::{
-    atomic::{AtomicBuilder, SourceItems},
-    db::engine::DatabaseEngine,
-    migration::utils::recover::repair_interrupted_run,
-};
-use anyhow::Result;
-use runique_i18n::{t, tf};
 use std::path::{Path, PathBuf};
+
+use crate::db::engine::DatabaseEngine;
 
 /// The exact SeaORM requirement runique is built with, read from its manifest
 /// by `build.rs`.
@@ -81,58 +76,11 @@ pub(crate) fn files(
     ]
 }
 
-/// Writes the migration crate as one batch: all three files, or none.
-pub(crate) fn write(migration_dir: &Path, engine: Engine, runique_version: &str) -> Result<()> {
-    let mut batch = AtomicBuilder::create().journal(migration_dir);
-    for (path, content) in files(migration_dir, engine, runique_version) {
-        batch = batch.add(path, SourceItems::Bytes(content), false)?;
-    }
-    batch.start()?;
-    Ok(())
-}
-
-/// For `makemigrations`: writes the crate when the project has none, for
-/// `engine`, the one the command is connected to. Only for the usual
-/// `<crate>/src` layout, and only when the crate's folder doesn't exist at
-/// all: an existing one, even without `Cargo.toml`, may hold migrations that
-/// must not be overwritten.
-pub(crate) fn ensure(migrations_path: &str, engine: Engine) -> Result<()> {
-    let path = Path::new(migrations_path);
-    let Some(migration_dir) = path
-        .file_name()
-        .filter(|name| *name == "src")
-        .and(path.parent())
-        .filter(|dir| !dir.as_os_str().is_empty())
-    else {
-        return Ok(());
-    };
-    // A crate half written when the power went is taken back first: its folder
-    // would otherwise pass for one that may hold migrations.
-    if repair_interrupted_run(migration_dir)? {
-        crate::master::display::run_repaired(migration_dir);
-    }
-    if migration_dir.exists() {
-        return Ok(());
-    }
-    write(migration_dir, engine, crate::versions::VERSION)?;
-    println!(
-        "{}",
-        tf(
-            runique_i18n::keys::cli::migrate::info::CRATE_CREATED,
-            &[migration_dir.display()]
-        )
-    );
-    println!(
-        "{}",
-        t(runique_i18n::keys::cli::makemigrations::hint::APPLY)
-    );
-    Ok(())
-}
-
 #[cfg(test)]
 mod tests {
-    use super::*;
     use std::fs;
+
+    use super::*;
 
     #[test]
     fn the_requirements_come_from_the_manifest() {
@@ -145,61 +93,43 @@ mod tests {
 
     #[test]
     fn the_crate_pins_runique_s_versions_and_the_engine_s_driver() {
-        let dir = std::env::temp_dir().join(format!("rq_mig_{}", uuid::Uuid::new_v4()));
-        write(&dir, Engine::Postgres, "9.8.7").unwrap();
-        let cargo = fs::read_to_string(dir.join("Cargo.toml")).unwrap();
+        let dir = Path::new("migration");
+        let written = files(dir, Engine::Postgres, "9.8.7");
+        let file = |name: &str| {
+            let (_, content) = written
+                .iter()
+                .find(|(path, _)| *path == dir.join(name))
+                .unwrap_or_else(|| panic!("no {name}"));
+            String::from_utf8(content.clone()).unwrap()
+        };
+        let cargo = file("Cargo.toml");
         assert!(!cargo.contains("{{"), "{cargo}");
         assert!(cargo.contains(r#"runique = { version = "9.8.7", features = ["postgres"] }"#));
         assert!(cargo.contains(&format!(r#"version = "{SEA_ORM_MIGRATION_REQ}""#)));
         assert!(cargo.contains(r#""sqlx-postgres""#));
-        let lib = fs::read_to_string(dir.join("src/lib.rs")).unwrap();
+        let lib = file("src/lib.rs");
         assert!(
             lib.contains("migrations_table::EihwazUsersMigration"),
             "{lib}"
         );
-        let _ = fs::remove_dir_all(&dir);
     }
 
     // The crate's `main.rs` gives `run_cli` the project's migrator inside
     // Runique's: without it, a launch that fails stays half applied.
     #[test]
     fn the_crate_runs_its_migrator_through_runique_s() {
-        let dir = std::env::temp_dir().join(format!("rq_mig_{}", uuid::Uuid::new_v4()));
-        write(&dir, Engine::Sqlite, "9.8.7").unwrap();
-        let main = fs::read_to_string(dir.join("src/main.rs")).unwrap();
-        let _ = fs::remove_dir_all(&dir);
+        let dir = Path::new("migration");
+        let (_, main) = files(dir, Engine::Sqlite, "9.8.7")
+            .into_iter()
+            .find(|(path, _)| *path == dir.join("src/main.rs"))
+            .expect("a main.rs");
+        let main = String::from_utf8(main).unwrap();
         assert!(
             main.contains(
                 "cli::run_cli(runique_cli::migration::runtime::RuniqueMigrator(migration::Migrator))"
             ),
             "{main}"
         );
-    }
-
-    #[test]
-    fn ensure_writes_a_missing_crate_and_never_touches_an_existing_folder() {
-        let root = std::env::temp_dir().join(format!("rq_mig_{}", uuid::Uuid::new_v4()));
-        let src = root.join("migration/src");
-        ensure(src.to_str().unwrap(), Engine::Sqlite).unwrap();
-        assert!(root.join("migration/Cargo.toml").is_file());
-
-        let kept = root.join("other/src");
-        fs::create_dir_all(&kept).unwrap();
-        fs::write(kept.join("lib.rs"), "// the user's").unwrap();
-        ensure(kept.to_str().unwrap(), Engine::Sqlite).unwrap();
-        assert_eq!(
-            fs::read_to_string(kept.join("lib.rs")).unwrap(),
-            "// the user's"
-        );
-        assert!(!root.join("other/Cargo.toml").exists());
-
-        let flat = root.join("flat");
-        ensure(flat.to_str().unwrap(), Engine::Sqlite).unwrap();
-        assert!(
-            !flat.exists(),
-            "no crate guessed outside the <crate>/src layout"
-        );
-        let _ = fs::remove_dir_all(&root);
     }
 
     /// The docs' table of versions, and their Cargo.toml examples, follow the
@@ -230,79 +160,6 @@ mod tests {
                 "{page}: `{expected}` missing"
             );
         }
-    }
-
-    // A `Cargo.toml` is already there: the crate is not written around it.
-    #[test]
-    fn the_crate_is_written_whole_or_not_at_all() {
-        let root = crate::atomic::tests::TempDir::new();
-        let dir = root.join("migration");
-        fs::create_dir(&dir).unwrap();
-        fs::write(dir.join("Cargo.toml"), "# mine").unwrap();
-
-        assert!(write(&dir, Engine::Sqlite, "9.8.7").is_err());
-
-        assert_eq!(
-            fs::read_to_string(dir.join("Cargo.toml")).unwrap(),
-            "# mine"
-        );
-        assert_eq!(root.entries(), ["migration", "migration/Cargo.toml"]);
-    }
-
-    #[test]
-    fn the_crate_leaves_none_of_the_batch_s_own_files() {
-        let root = crate::atomic::tests::TempDir::new();
-
-        write(&root.join("migration"), Engine::Sqlite, "9.8.7").unwrap();
-
-        assert_eq!(
-            root.entries(),
-            [
-                "migration",
-                "migration/Cargo.toml",
-                "migration/src",
-                "migration/src/lib.rs",
-                "migration/src/main.rs"
-            ]
-        );
-    }
-
-    // The power went while the crate was being written: a folder with half of
-    // it is left, which `ensure` would take for one holding migrations. The
-    // journal says otherwise: it is taken back, then written whole.
-    #[test]
-    fn an_interrupted_crate_is_repaired_then_written_whole() {
-        let root = crate::atomic::tests::TempDir::new();
-        let dir = root.join("migration");
-        fs::create_dir_all(dir.join("src")).unwrap();
-        fs::write(dir.join("Cargo.toml"), "placed").unwrap();
-        fs::write(dir.join("Cargo.toml.runique-tmp"), "placed").unwrap();
-        fs::write(dir.join("src/main.rs.runique-tmp"), "half").unwrap();
-        crate::atomic::tests::cut_journal(
-            &dir,
-            false,
-            &[
-                ("Cargo.toml", false),
-                ("src/main.rs", false),
-                ("src/lib.rs", false),
-            ],
-            &["", "src"],
-        );
-
-        ensure(dir.join("src").to_str().unwrap(), Engine::Sqlite).unwrap();
-
-        let cargo = fs::read_to_string(dir.join("Cargo.toml")).unwrap();
-        assert!(cargo.contains("sea-orm-migration"), "{cargo}");
-        assert_eq!(
-            root.entries(),
-            [
-                "migration",
-                "migration/Cargo.toml",
-                "migration/src",
-                "migration/src/lib.rs",
-                "migration/src/main.rs"
-            ]
-        );
     }
 
     // Each engine gets the runique feature of its own name, and its driver.

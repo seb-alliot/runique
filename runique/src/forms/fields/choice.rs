@@ -1,4 +1,9 @@
 //! Selection field: `ChoiceField` with groups, multi-select, and dynamic options.
+use async_trait::async_trait;
+use sea_orm::sea_query::{ColumnType, StringLen};
+use serde::Serialize;
+use serde_json::{Value, json};
+
 use crate::{
     forms::{
         config::field_config::FieldConfig, data::column_value::read_field,
@@ -7,10 +12,6 @@ use crate::{
     translation::{t, tf},
     utils::aliases::ATera,
 };
-use async_trait::async_trait;
-use sea_orm::sea_query::{ColumnType, StringLen};
-use serde::Serialize;
-use serde_json::{Value, json};
 
 /// Option for choice fields
 #[derive(Clone, Debug, Serialize)]

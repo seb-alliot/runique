@@ -2,16 +2,16 @@
 mod pk_of;
 
 pub(in crate::master) use pk_of::pk_of;
-
-use super::TreatFeatures;
-use crate::db::DatabaseConfig;
 use runique_dsl::ast::PkType;
+
+use super::{EngineData, TreatFeatures};
+use crate::db::DatabaseConfig;
 
 /// The type of `Pk` in the project, beside what gave it.
 pub(in crate::master) struct TreatPrimaryKey {
     pub(in crate::master) config: DatabaseConfig,
-    pub(in crate::master) features: Vec<String>,
     pub(in crate::master) primary_key: PkType,
+    pub(in crate::master) engines: EngineData,
 }
 
 impl TreatFeatures {
@@ -21,7 +21,7 @@ impl TreatFeatures {
         TreatPrimaryKey {
             primary_key: pk_of(&self.features),
             config: self.config,
-            features: self.features,
+            engines: self.engines,
         }
     }
 }

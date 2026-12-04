@@ -1,5 +1,9 @@
 //! The columns a gated write sets, read from a validated form: Runique's
 //! floor first, then the account's rights, then each field's own value.
+use sea_orm::{
+    ActiveModelTrait, ColumnTrait, EntityTrait, IdenStatic, Iterable, PrimaryKeyToColumn,
+};
+
 use crate::{
     auth::{meta::ModelMeta, permissions::rights::ColumnRights},
     forms::{
@@ -7,9 +11,6 @@ use crate::{
         form::{Forms, ReplacedFiles},
     },
     translation::t,
-};
-use sea_orm::{
-    ActiveModelTrait, ColumnTrait, EntityTrait, IdenStatic, Iterable, PrimaryKeyToColumn,
 };
 
 /// Creating the row or updating it: the rights and the floor differ.
@@ -148,13 +149,14 @@ fn is_primary_key<E: EntityTrait>(name: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use chrono::NaiveDate;
+    use sea_orm::{ActiveValue, Value};
+
     use super::*;
     use crate::{
         auth::permissions::ColumnRight,
         forms::fields::{MediaField, NumericField, TextField},
     };
-    use chrono::NaiveDate;
-    use sea_orm::{ActiveValue, Value};
 
     mod item {
         use sea_orm::entity::prelude::*;

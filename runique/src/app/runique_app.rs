@@ -1,15 +1,15 @@
 //! Built and ready-to-launch Runique application.
-use axum::Router;
 use std::{error::Error, net::SocketAddr};
+
+use axum::Router;
 use tokio::{net::TcpListener, signal};
 
+use super::builder::RuniqueAppBuilder;
 use crate::{
     config::RuniqueConfig,
     translation::{t, tf},
     utils::aliases::AEngine,
 };
-
-use super::builder::RuniqueAppBuilder;
 
 // ═══════════════════════════════════════════════════════════════
 // RuniqueApp — Built application, ready to be launched

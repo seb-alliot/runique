@@ -3,6 +3,9 @@
     "database_unreachable": "Verbindung zur Datenbank nicht möglich: {}",
     "engine_not_in_features": "Die Datenbank der .env ist {}, aber das Projekt ist nicht dafür kompiliert: Die Engine-Features von runique sind [{}].\n\nWenn .env auf die falsche Datenbank zeigt, setzen Sie DB_ENGINE und DATABASE_URL auf die Engine des Projekts.\nUm stattdessen {} zu verwenden, geben Sie runique das Feature `{}` in der Cargo.toml des Projekts und in migration/Cargo.toml.\n\nEs wurde nichts geschrieben.",
     "project_pk_cargo": "Die Features des Projekts konnten nicht mit cargo gelesen werden: {}\nDie Engine des Projekts und der Typ von `Pk` kommen von den runique-Features in der Cargo.toml des Projekts (`sqlite`, `postgres`, `mysql`; `big-pk`, `pk-uuid`). Führen Sie den Befehl im Projektstamm aus.",
-    "project_pk_no_runique": "`runique` ist keine Abhängigkeit des hier ausgeführten Projekts: Es lässt sich weder seine Engine bestimmen noch, wofür `Pk` steht. Führen Sie den Befehl im Projektstamm aus."
+    "project_pk_no_runique": "`runique` ist keine Abhängigkeit des hier ausgeführten Projekts: Es lässt sich weder seine Engine bestimmen noch, wofür `Pk` steht. Führen Sie den Befehl im Projektstamm aus.",
+    "engine_changed": "`.env` verwendet {} (Feature `{}`), aber `migration/Cargo.toml` verlangt von `runique`: {}. `.env`, das `Cargo.toml` der Anwendung und `migration/Cargo.toml` müssen dieselbe Datenbank-Engine nennen. Runique schreibt einen Teil der Migrationen für die Engine des Projekts: Ein bereits migriertes Projekt kann die Engine nicht wechseln, beginnen Sie mit einer neuen Datenbank und neuen Migrationen (siehe die Datenbank-Dokumentation).",
+    "migration_manifest_unreadable": "`{}` lässt sich nicht als Cargo.toml lesen: {}",
+    "crate_missing": "Migrations-Crate nicht gefunden: '{}' enthält keine Cargo.toml."
   }
 }

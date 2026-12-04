@@ -1,5 +1,6 @@
-use runique_i18n::tf;
 use std::fmt;
+
+use runique_i18n::tf;
 
 /// What a refusal is about, by its type: it says in which file of `errors/`
 /// its reason is written.
@@ -79,8 +80,9 @@ impl std::error::Error for Refusal {}
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use runique_i18n::keys::cli::makemigrations::error::{DUPLICATE_TABLE, TABLES_DIFFER_BY_CASE};
+
+    use super::*;
 
     #[test]
     fn a_refusal_holds_its_key_and_its_arguments() {

@@ -1,12 +1,13 @@
 //! Numeric fields: `NumericField` (integer, decimal) with min/max validation and precision.
+use async_trait::async_trait;
+use sea_orm::Value;
+use serde::Serialize;
+
 use crate::{
     forms::{config::field_config::*, data::column_value::read_field, traits::form_field::*},
     translation::{t, tf},
     utils::aliases::ATera,
 };
-use async_trait::async_trait;
-use sea_orm::Value;
-use serde::Serialize;
 
 /// Numeric input (integer, decimal, float, percent, or range slider).
 /// Construct with [`NumericField::integer`], [`::decimal`](NumericField::decimal),

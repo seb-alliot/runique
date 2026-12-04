@@ -43,7 +43,8 @@
     "key_name_too_long": "  {}（{} 个字符，最多 {}）— 请缩短表名、'{}' 或目标表名",
     "index_name_too_long": "  {}（{} 个字符，最多 {}）— 请缩短此索引中的表名或列名",
     "destructive_drop_enum_type": "  {}：枚举类型 {} 将随表删除（在没有列再使用它之后）",
-    "enum_value_without_change": "值 `{}` 将从枚举 `{}` 中移除，但以下列使用了它：{}\nRunique 不会猜测这些行的去向：请在它们应取的值上声明 `[changed_from: \"{}\"]`。`--force` 不能解除此拒绝。未写入任何内容。"
+    "enum_value_without_change": "值 `{}` 将从枚举 `{}` 中移除，但以下列使用了它：{}\nRunique 不会猜测这些行的去向：请在它们应取的值上声明 `[changed_from: \"{}\"]`。`--force` 不能解除此拒绝。未写入任何内容。",
+    "sqlite_key_change": "表 `{}`：要在这个已有的表上添加或删除外键。SQLite 不重建表就无法做到，而 Runique 尚不支持重建。请从模型中撤回该键的更改，或在 PostgreSQL 或 MySQL 上进行。`--force` 不能解除此拒绝。未写入任何内容。"
   },
   "info": {
     "files_ready": "{}个文件已准备好迁移。",

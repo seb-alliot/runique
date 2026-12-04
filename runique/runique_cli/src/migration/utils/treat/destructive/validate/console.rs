@@ -1,7 +1,9 @@
-use crate::migration::utils::treat::destructive::treat::DestructiveItem;
+use std::io::IsTerminal;
+
 use dialoguer::{Select, theme::ColorfulTheme};
 use runique_i18n::{t, tf};
-use std::io::IsTerminal;
+
+use crate::migration::utils::treat::destructive::treat::DestructiveItem;
 
 /// Asks about one table, given its destructive elements: true lets them
 /// through.

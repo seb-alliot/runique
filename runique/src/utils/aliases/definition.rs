@@ -1,4 +1,15 @@
 //! Definition of all type aliases: `ATera`, `ADb`, `StrMap`, `FieldsMap`, `AppResult`…
+use std::{
+    collections::HashMap,
+    result::Result,
+    sync::{Arc, RwLock},
+};
+
+use indexmap::IndexMap;
+use serde_json::Value;
+use tera::Tera;
+use tower_sessions::SessionManagerLayer;
+
 use crate::{
     auth::current_user::CurrentUser,
     config::app::RuniqueConfig,
@@ -8,18 +19,8 @@ use crate::{
     prelude::{HostPolicy, PermissionsPolicy, SecurityPolicy},
     security::{csp_nonce::CspNonce, csrf::CsrfToken},
 };
-use serde_json::Value;
-use std::{
-    collections::HashMap,
-    result::Result,
-    sync::{Arc, RwLock},
-};
-use tera::Tera;
-use tower_sessions::SessionManagerLayer;
-
 // Import for new aliases
 use crate::{flash::FlashMessage, forms::traits::form_field::FormField};
-use indexmap::IndexMap;
 
 // ============================================================================
 // ARC<T> ALIASES - THREAD-SAFE SHARED TYPES

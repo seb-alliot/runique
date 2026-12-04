@@ -13,17 +13,16 @@
 //! instruction replaced by its inverse.
 //!
 //! An instruction owns what it acts on: it outlives what it was found in.
-use crate::migration::data::Order;
-use crate::migration::data::{
-    self,
-    enum_type::{create::CreateEnumType, delete::DeleteEnumType, rename::RenameEnumType},
-    enum_value::{create::CreateEnumValue, delete::DeleteEnumValue, rename::RenameEnumValue},
-    key::fk_constraint_name,
+use crate::migration::{
+    data::{
+        self, Order,
+        enum_type::{create::CreateEnumType, delete::DeleteEnumType, rename::RenameEnumType},
+        enum_value::{create::CreateEnumValue, delete::DeleteEnumValue, rename::RenameEnumValue},
+        key::fk_constraint_name,
+    },
+    types::{ColumnType, EnumStorage, ParsedColumn, ParsedFk, ParsedIndex, ParsedSchema},
+    utils::treat::{down, up},
 };
-use crate::migration::types::{
-    ColumnType, EnumStorage, ParsedColumn, ParsedFk, ParsedIndex, ParsedSchema,
-};
-use crate::migration::utils::treat::{down, up};
 
 mod borrowed;
 mod chain;

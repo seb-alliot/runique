@@ -1,17 +1,4 @@
 //! Multipart request parsing — text field extraction and file uploads to disk.
-use crate::{
-    errors::ErrorContext,
-    forms::prisme::{BodyRefusal, extractor::token_matches},
-    middleware::security::csrf::log_refusal,
-    security::constants::CSRF_TOKEN_KEY,
-    translation::{t, tf},
-    utils::aliases::StrVecMap,
-};
-use axum::{
-    extract::{Multipart, multipart::MultipartError},
-    http::StatusCode,
-};
-use futures_util::StreamExt;
 use std::{
     collections::{HashMap, HashSet},
     ffi::OsStr,
@@ -21,9 +8,24 @@ use std::{
     sync::{LazyLock, Mutex},
     time::Duration,
 };
+
+use axum::{
+    extract::{Multipart, multipart::MultipartError},
+    http::StatusCode,
+};
+use futures_util::StreamExt;
 use tokio::io::AsyncWriteExt;
 use tracing::warn;
 use uuid::Uuid;
+
+use crate::{
+    errors::ErrorContext,
+    forms::prisme::{BodyRefusal, extractor::token_matches},
+    middleware::security::csrf::log_refusal,
+    security::constants::CSRF_TOKEN_KEY,
+    translation::{t, tf},
+    utils::aliases::StrVecMap,
+};
 
 /// Directories this process is still uploading into. A sweep skips them, however
 /// old they are: a slow body must not lose its folder to the next request.
@@ -706,8 +708,9 @@ mod sanitize_tests {
 
 #[cfg(test)]
 mod staging_tests {
-    use super::*;
     use axum::{body::Body, extract::FromRequest, http::Request};
+
+    use super::*;
 
     fn multipart_req(boundary: &str, field: &str, filename: &str, content: &str) -> Request<Body> {
         let body = format!(
@@ -848,10 +851,11 @@ mod staging_tests {
 
 #[cfg(test)]
 mod staging_dir_tests {
-    use super::{Lease, StagingDir, sweep_stale_staging};
     #[cfg(unix)]
     use std::os::unix::fs::symlink;
     use std::sync::Arc;
+
+    use super::{Lease, StagingDir, sweep_stale_staging};
 
     fn request_dir(path: std::path::PathBuf) -> Arc<StagingDir> {
         let mut lease = Lease::claim(path);
@@ -957,7 +961,6 @@ mod staging_dir_tests {
 /// Moved from `tests/utils/test_parse_html.rs` when it became `pub(crate)`.
 #[cfg(test)]
 mod direct_parse_tests {
-    use super::parse_multipart;
     use axum::{
         Router,
         body::Body,
@@ -967,6 +970,8 @@ mod direct_parse_tests {
         routing::post,
     };
     use tower::ServiceExt;
+
+    use super::parse_multipart;
 
     // ── Handler de test ───────────────────────────────────────────────────────────
 
@@ -1233,8 +1238,6 @@ mod direct_parse_tests {
 /// became `pub(crate)`.
 #[cfg(test)]
 mod upload_chain_tests {
-    use super::parse_multipart;
-    use crate::forms::{Forms, fields::FileField};
     use axum::{
         Router,
         body::Body,
@@ -1243,6 +1246,9 @@ mod upload_chain_tests {
         routing::post,
     };
     use tower::ServiceExt;
+
+    use super::parse_multipart;
+    use crate::forms::{Forms, fields::FileField};
 
     /// Stages the request's files the way Prisme does, then runs a form with
     /// one `doc` file field; answers with the value the field ends up with.

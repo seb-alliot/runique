@@ -1,7 +1,8 @@
-use crate::model::{FkAction, ModelInput, RelationDef};
 use proc_macro2::TokenStream as TokenStream2;
 use quote::quote;
 use runique_dsl::snake_case;
+
+use crate::model::{FkAction, ModelInput, RelationDef};
 
 /// Tables provided by the framework — their SeaORM entities are in `runique`, not in `super::`.
 const FRAMEWORK_TABLES: &[(&str, &str)] = &[

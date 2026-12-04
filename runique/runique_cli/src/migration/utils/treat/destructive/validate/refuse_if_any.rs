@@ -1,6 +1,7 @@
-use crate::utils::Refusal;
 use anyhow::Result;
 use runique_i18n::t;
+
+use crate::utils::Refusal;
 
 /// Prints `messages` under the translated `header_key`, then bails with the translated
 /// `bail_key` — the shared "list every violation, then stop" shape behind both

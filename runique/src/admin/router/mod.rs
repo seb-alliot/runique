@@ -3,8 +3,9 @@
 //! `{prefix}/{resource}/{id}/detail`. The model pages hold only their
 //! routes: authentication, the current user, `noindex` and `AdminState` come
 //! from the layers `build_admin_router` wraps around them, never copied.
-use crate::{admin::template::Page, translation::current_lang};
 use serde_json::Value;
+
+use crate::{admin::template::Page, translation::current_lang};
 pub mod account;
 pub mod context;
 pub mod crud;
@@ -24,6 +25,15 @@ pub enum AdminView {
     Standalone,
 }
 
+use std::sync::Arc;
+
+use axum::{
+    Extension, Router,
+    response::{IntoResponse, Redirect, Response},
+    routing::get,
+};
+use context::NavLinks;
+
 use crate::{
     admin::{
         builder::{registered::AdminError, site::AdminSite},
@@ -36,13 +46,6 @@ use crate::{
     urlpatterns,
     utils::aliases::AppResult,
 };
-use axum::{
-    Extension, Router,
-    response::{IntoResponse, Redirect, Response},
-    routing::get,
-};
-use context::NavLinks;
-use std::sync::Arc;
 
 /// The model pages, served at `paths`, sharing `site`. Still named in
 /// `urlpatterns!`, for a project's own templates (`{% link "admin_list" … %}`).
@@ -147,13 +150,14 @@ fn unknown_resource(resource: &str) -> AppResult<Response> {
 
 #[cfg(test)]
 mod tests {
-    use super::refonte_router;
-    use crate::admin::builder::site::AdminSite;
     use axum::{
         body::Body,
         http::{Request, StatusCode},
     };
     use tower::ServiceExt;
+
+    use super::refonte_router;
+    use crate::admin::builder::site::AdminSite;
 
     async fn status_of(path: &str) -> StatusCode {
         refonte_router(

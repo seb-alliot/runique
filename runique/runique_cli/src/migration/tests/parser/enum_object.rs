@@ -1,5 +1,6 @@
-use crate::{atomic::tests::TempDir, migration::tests::*};
 use std::fs;
+
+use crate::{atomic::tests::TempDir, migration::tests::*};
 
 fn enum_column(name: &str, of: &str, values: &[&str]) -> ParsedColumn {
     ParsedColumn {

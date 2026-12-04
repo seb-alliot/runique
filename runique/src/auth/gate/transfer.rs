@@ -3,6 +3,14 @@
 //! write's own `WHERE`. Handed to an admin, the group keeps only what his
 //! grid covers, stored: the rights its members lose are shown first, and the
 //! write goes through only for the losses the dirigeant saw.
+use std::collections::HashMap;
+
+use sea_orm::{
+    ActiveValue, ColumnTrait, Condition, ConnectionTrait, DbErr, EntityTrait, QueryFilter,
+    QueryOrder, QuerySelect, TransactionTrait,
+    sea_query::{Expr, Query},
+};
+
 use super::{
     refusal::{Refusal, RefusalReason},
     rights_grid::{describe, from_rows},
@@ -19,12 +27,6 @@ use crate::{
     translation::t,
     utils::aliases::ADb,
 };
-use sea_orm::{
-    ActiveValue, ColumnTrait, Condition, ConnectionTrait, DbErr, EntityTrait, QueryFilter,
-    QueryOrder, QuerySelect, TransactionTrait,
-    sea_query::{Expr, Query},
-};
-use std::collections::HashMap;
 
 fn refused(reason: RefusalReason) -> DbErr {
     DbErr::Custom(Refusal::new(reason).message())
@@ -487,10 +489,12 @@ pub(crate) async fn transfer_group(
 
 #[cfg(all(test, feature = "sqlite"))]
 mod tests {
+    use std::collections::HashSet;
+
+    use sea_orm::{ActiveModelTrait, Set};
+
     use super::*;
     use crate::auth::gate::test_support::fixtures::{as_rank, groups_db, pk};
-    use sea_orm::{ActiveModelTrait, Set};
-    use std::collections::HashSet;
 
     /// A row of `holder` (a group, else an account's grid) on `key`/`colonne`.
     async fn row(

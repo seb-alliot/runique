@@ -1,7 +1,9 @@
 //! What the gate HAS authorized.
-use super::{PkOf, rights::ReadableColumns};
-use sea_orm::{Condition, EntityTrait};
 use std::marker::PhantomData;
+
+use sea_orm::{Condition, EntityTrait};
+
+use super::{PkOf, rights::ReadableColumns};
 
 /// Permission to perform the operation `O` on one row of `E` (no row for a
 /// create). Built only by the gate; neither `Clone` nor `Copy`, so a write

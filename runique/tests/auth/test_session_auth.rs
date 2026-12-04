@@ -4,9 +4,8 @@
 //! de vraies sessions sans démarrer de serveur persistant.
 
 use axum::{Router, response::IntoResponse, routing::get};
-use tower_sessions::{MemoryStore, Session, SessionManagerLayer};
-
 use runique::auth::session::{is_authenticated, login, logout, protect_session, unprotect_session};
+use tower_sessions::{MemoryStore, Session, SessionManagerLayer};
 
 use crate::helpers::{
     assert::{assert_body_str, assert_status},
@@ -151,13 +150,15 @@ async fn test_unprotect_session_removes_key() {
 // ── ExclusiveLogin ────────────────────────────────────────────────────────────
 
 mod exclusive_login {
-    use crate::helpers::{db, framework_tables::SESSIONS_DDL, pk::pk, user::test_user};
+    use std::sync::Arc;
+
     use runique::{
         auth::session::{ExclusiveLogin, LoginError, is_authenticated, login},
         middleware::session::session_db::RuniqueSessionStore,
     };
-    use std::sync::Arc;
     use tower_sessions::{MemoryStore, Session};
+
+    use crate::helpers::{db, framework_tables::SESSIONS_DDL, pk::pk, user::test_user};
 
     fn session() -> Session {
         Session::new(None, Arc::new(MemoryStore::default()), None)

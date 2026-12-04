@@ -3,14 +3,6 @@
 //! its sessions and its admin. Each protection is checked on both sides: the
 //! request it refuses and the one it accepts, limit included.
 
-use crate::helpers::{
-    db,
-    framework_tables::{
-        GROUPES_DDL, GROUPES_DROITS_DDL, HISTORY_DDL, RESET_TOKENS_DDL, SESSIONS_DDL, USERS_DDL,
-        USERS_GROUPES_DDL,
-    },
-    pk::pk,
-};
 use axum::{
     Router,
     body::Body,
@@ -34,6 +26,15 @@ use runique::{
 };
 use serial_test::serial;
 use tower::ServiceExt;
+
+use crate::helpers::{
+    db,
+    framework_tables::{
+        GROUPES_DDL, GROUPES_DROITS_DDL, HISTORY_DDL, RESET_TOKENS_DDL, SESSIONS_DDL, USERS_DDL,
+        USERS_GROUPES_DDL,
+    },
+    pk::pk,
+};
 
 // ── Accounts and data ──────────────────────────────────────────────────────
 

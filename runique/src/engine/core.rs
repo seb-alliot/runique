@@ -1,21 +1,22 @@
 //! `RuniqueEngine` implementation — construction, middleware attachment, store access.
-use crate::{
-    auth::BuiltinUserEntity,
-    engine::{SecurityPolicies, SessionStores},
-    schema::pk::Pk,
-    utils::aliases::{ADb, ARlockmap, ARuniqueConfig, ATera, new, new_registry},
-};
 use std::{
     any::{Any, TypeId},
     collections::HashMap,
     sync::Arc,
 };
-use tera::Tera;
-
-use crate::{config::RuniqueConfig, middleware::MiddlewareConfig};
 
 #[cfg(feature = "orm")]
 use sea_orm::DatabaseConnection;
+use tera::Tera;
+
+use crate::{
+    auth::BuiltinUserEntity,
+    config::RuniqueConfig,
+    engine::{SecurityPolicies, SessionStores},
+    middleware::MiddlewareConfig,
+    schema::pk::Pk,
+    utils::aliases::{ADb, ARlockmap, ARuniqueConfig, ATera, new, new_registry},
+};
 /// Central machine of the framework: groups config, template engine,
 /// database, URL registry, and all security policies.
 #[derive(Debug)]
@@ -133,15 +134,16 @@ impl RuniqueEngine {
 
 #[cfg(all(test, feature = "sqlite"))]
 mod tests {
-    use super::*;
-    use crate::{
-        auth::{constants::SESSION_USER_ID_KEY, gate::test_support::fixtures::pk},
-        middleware::session::CleaningMemoryStore,
-    };
     use tower_sessions::{
         SessionStore,
         cookie::time::{Duration, OffsetDateTime},
         session::{Id, Record},
+    };
+
+    use super::*;
+    use crate::{
+        auth::{constants::SESSION_USER_ID_KEY, gate::test_support::fixtures::pk},
+        middleware::session::CleaningMemoryStore,
     };
 
     /// A session that lives another hour, signed in as `user` when given.

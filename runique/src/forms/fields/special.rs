@@ -1,4 +1,12 @@
 //! Special fields: `ColorField`, `UUIDField`, `IPAddressField`, `JSONField`, `SlugField`.
+use std::net::IpAddr;
+
+use async_trait::async_trait;
+use sea_orm::sea_query::{ColumnType, StringLen};
+use serde::Serialize;
+use serde_json::json;
+use uuid::Uuid;
+
 use crate::{
     forms::{
         config::field_config::FieldConfig, data::column_value::read_field,
@@ -7,12 +15,6 @@ use crate::{
     translation::{t, tf},
     utils::aliases::ATera,
 };
-use async_trait::async_trait;
-use sea_orm::sea_query::{ColumnType, StringLen};
-use serde::Serialize;
-use serde_json::json;
-use std::net::IpAddr;
-use uuid::Uuid;
 
 /// ColorField - HTML5 color selector
 #[derive(Clone, Serialize, Debug)]

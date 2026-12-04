@@ -1,10 +1,12 @@
+use std::path::{Path, PathBuf};
+
+use anyhow::Result;
+
 use super::{extend_snapshot_content, generate_snapshot_file};
 use crate::migration::{
     ParsedEnum, ParsedSchema, builder_data::read::collect_data::snapshots as snapshot,
     extend_snapshot_file_path, snapshot_file_path,
 };
-use anyhow::Result;
-use std::path::{Path, PathBuf};
 
 /// The snapshots of the tables `applied` enums are used by, when no migration
 /// of their own rewrites them (`rewritten`) or takes them away (`gone`): as

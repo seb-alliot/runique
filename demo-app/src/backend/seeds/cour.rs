@@ -1,9 +1,11 @@
-use crate::entities::{chapitre, cour, cour_block};
-use runique::prelude::*;
 use std::{
     fs,
     path::{Path, PathBuf},
 };
+
+use runique::prelude::*;
+
+use crate::entities::{chapitre, cour, cour_block};
 
 struct CourDef {
     slug: &'static str,

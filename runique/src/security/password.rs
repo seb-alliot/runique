@@ -1,6 +1,5 @@
 //! Password hashing and verification — Argon2, bcrypt, scrypt via `PasswordHasher` trait.
-use crate::forms::FormField;
-use std::sync::LazyLock;
+use std::{fmt::Debug, sync::LazyLock};
 
 // === password/hasher.rs ===
 // argon2 and scrypt are now both on password-hash 0.6 — a single
@@ -11,12 +10,14 @@ use argon2::{
     password_hash::{PasswordHasher as _, PasswordVerifier as _, phc::PasswordHash},
 };
 use bcrypt::{DEFAULT_COST, hash as bcrypt_hash, verify as bcrypt_verify};
-use scrypt::Scrypt;
-
-use crate::translation::{t, tf};
 use dyn_clone::DynClone;
+use scrypt::Scrypt;
 use serde::{Deserialize, Serialize};
-use std::fmt::Debug;
+
+use crate::{
+    forms::FormField,
+    translation::{t, tf},
+};
 
 /// Interface for a custom password hashing algorithm, plugged in via
 /// `Manual::Custom`. Implementors must be `Send + Sync + Debug` and cloneable

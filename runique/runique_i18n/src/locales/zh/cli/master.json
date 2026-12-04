@@ -3,6 +3,9 @@
     "database_unreachable": "无法连接到数据库：{}",
     "engine_not_in_features": ".env 中的数据库是 {}，但项目并未为其编译：runique 的引擎 feature 为 [{}]。\n\n如果 .env 指向了错误的数据库，请将 DB_ENGINE 和 DATABASE_URL 设为项目的引擎。\n若要改用 {}，请在项目的 Cargo.toml 和 migration/Cargo.toml 中为 runique 添加 feature `{}`。\n\n未写入任何内容。",
     "project_pk_cargo": "无法通过 cargo 读取项目的 feature：{}\n项目的数据库引擎和 `Pk` 的类型取决于项目 Cargo.toml 中 runique 的 feature（`sqlite`、`postgres`、`mysql`；`big-pk`、`pk-uuid`）。请在项目根目录运行该命令。",
-    "project_pk_no_runique": "`runique` 不是此处运行的项目的依赖：无法确定其数据库引擎，也无法确定 `Pk` 的类型。请在项目根目录运行该命令。"
+    "project_pk_no_runique": "`runique` 不是此处运行的项目的依赖：无法确定其数据库引擎，也无法确定 `Pk` 的类型。请在项目根目录运行该命令。",
+    "engine_changed": "`.env` 使用 {}（feature `{}`），但 `migration/Cargo.toml` 向 `runique` 请求的是：{}。`.env`、应用的 `Cargo.toml` 和 `migration/Cargo.toml` 必须指定同一个数据库引擎。Runique 会按项目的引擎编写部分迁移：已迁移的项目不能更换引擎，请从新的数据库和新的迁移重新开始（参见数据库文档）。",
+    "migration_manifest_unreadable": "无法将 `{}` 读取为 Cargo.toml：{}",
+    "crate_missing": "未找到迁移 crate：'{}' 中没有 Cargo.toml。"
   }
 }

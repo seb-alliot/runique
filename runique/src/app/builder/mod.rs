@@ -7,24 +7,24 @@ mod start;
 mod static_files;
 mod templates;
 
-use axum::Router;
 use std::marker::PhantomData;
+
+use axum::Router;
+#[cfg(feature = "orm")]
+use sea_orm::DatabaseConnection;
 use tower_sessions::cookie::time::Duration;
 
 #[cfg(feature = "admin")]
 use super::staging::AdminStaging;
 use super::staging::{CoreStaging, MiddlewareStaging, StaticStaging};
+#[cfg(feature = "orm")]
+use crate::db::DatabaseConfig;
 use crate::{
     auth::{PasswordResetConfig, PasswordResetStaging},
     config::RuniqueConfig,
     log::RuniqueLog,
     router::Routes,
 };
-
-#[cfg(feature = "orm")]
-use crate::db::DatabaseConfig;
-#[cfg(feature = "orm")]
-use sea_orm::DatabaseConnection;
 
 /// Which once-only settings the builder already holds, carried in its type:
 /// calling one of them a second time doesn't compile, rather than silently

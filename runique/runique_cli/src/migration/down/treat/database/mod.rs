@@ -1,5 +1,6 @@
-use crate::{master::Connection, migration::utils::launch_crate};
 use anyhow::Result;
+
+use crate::{master::Connection, migration::utils::launch_crate};
 
 /// `migration down` 2.4: launches the migration crate with `down` over the
 /// last `count` applied migrations.

@@ -6,8 +6,9 @@ mod collect_data;
 mod treat;
 mod validate;
 
-use crate::master::FromMaster;
 use anyhow::Result;
+
+use crate::master::FromMaster;
 
 /// `migration down`: rolls back the last `count` applied migrations.
 pub(crate) async fn down(from_master: FromMaster, count: u32) -> Result<()> {

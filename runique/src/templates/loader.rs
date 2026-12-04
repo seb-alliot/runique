@@ -1,13 +1,15 @@
 //! Loading and initialization of the Tera template engine (internal + user).
+use std::{error::Error, path::Path};
+
+use regex::Captures;
+use tera::Tera;
+
 use super::constants::*;
 use crate::{
     config::RuniqueConfig,
     templates::{integrity::build_integrity_map, static_tera},
     utils::aliases::{ARlockmap, StrMap},
 };
-use regex::Captures;
-use std::{error::Error, path::Path};
-use tera::Tera;
 
 /// Loads and configures the Tera instance with internal framework templates and project templates.
 pub(crate) struct TemplateLoader;

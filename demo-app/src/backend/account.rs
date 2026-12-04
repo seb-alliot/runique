@@ -1,13 +1,6 @@
 //! An account deleted by its owner (GDPR right to erasure): the current
 //! password confirms it, its contributions go with it (`ON DELETE CASCADE`),
 //! and every session it holds is closed.
-use crate::{
-    backend::{
-        auth::get_profile_user,
-        lang::{localize_errors, msg},
-    },
-    forms::DeleteAccountForm,
-};
 use runique::{
     auth::Rang,
     prelude::{
@@ -16,6 +9,14 @@ use runique::{
     },
 };
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
+
+use crate::{
+    backend::{
+        auth::get_profile_user,
+        lang::{localize_errors, msg},
+    },
+    forms::DeleteAccountForm,
+};
 
 /// The profile page, with the deletion form as given: its errors show under
 /// its field, in the visitor's language. `open` unfolds the deletion block.

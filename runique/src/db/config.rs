@@ -3,19 +3,21 @@
 //! This module provides flexible configuration for connecting to different
 //! databases (PostgreSQL, MySQL, SQLite) via SeaORM.
 #![doc = include_str!("../../doc-tests/db/db_config_module.md")]
-use crate::config::env::flag_from;
-use tracing::log::LevelFilter;
+use std::{env, time::Duration};
 
 use dotenvy::dotenv;
 use sea_orm::{ConnectOptions, Database, DatabaseConnection, DbErr, RuntimeErr};
 use serde::{Deserialize, Serialize};
-use std::{env, time::Duration};
+use tracing::log::LevelFilter;
 
 use super::{
     builder::DatabaseConfigBuilder,
     engine::{DatabaseEngine, verify_database_driver},
 };
-use crate::translation::{t, tf};
+use crate::{
+    config::env::flag_from,
+    translation::{t, tf},
+};
 
 /// Advanced database configuration.
 ///

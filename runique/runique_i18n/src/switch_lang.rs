@@ -5,8 +5,6 @@
 //! (see [`crate::project`]). A message is looked for in the project's files
 //! first, then in Runique's, then in the language it falls back on.
 
-use crate::keys;
-use serde_json::Value;
 use std::{
     borrow::Cow,
     fmt::Display,
@@ -15,6 +13,10 @@ use std::{
         atomic::{AtomicUsize, Ordering},
     },
 };
+
+use serde_json::Value;
+
+use crate::keys;
 
 /// A language: one of the nine Runique ships, or one found in the project's
 /// `locales/` folder.

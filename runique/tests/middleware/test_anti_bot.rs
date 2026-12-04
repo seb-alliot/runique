@@ -1,12 +1,13 @@
 //! The honeypot middleware gives each session one random field name and keeps
 //! it for the session's next requests. Written from cargo-mutants survivors
 //! (2026-10-08): anti_bot.rs:25.
-use crate::helpers::server::build_engine;
 use axum::{Extension, Router, body::Body, http::Request, middleware, routing::get};
 use http_body_util::BodyExt;
 use runique::middleware::security::{HoneypotFieldName, anti_bot_middleware};
 use tower::ServiceExt;
 use tower_sessions::{MemoryStore, SessionManagerLayer};
+
+use crate::helpers::server::build_engine;
 
 async fn app() -> Router {
     let engine = build_engine().await;

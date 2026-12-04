@@ -51,6 +51,25 @@ impl RenameAnswer {
         })
     }
 
+    /// The couples of the table `table`, under its new name: the file of
+    /// that table is written from them.
+    pub(crate) fn of_table(&self, table: &str) -> Self {
+        let of_table = |couple: &Rename| match couple {
+            Rename::Table(found) => found.to == table,
+            Rename::Column(found) => found.table == table,
+            Rename::Key(found) => found.table == table,
+            Rename::Index(found) => found.table == table,
+            Rename::EnumType(_) | Rename::EnumValue(_) => false,
+        };
+        Self(
+            self.0
+                .iter()
+                .filter(|(_, couple)| of_table(couple))
+                .cloned()
+                .collect(),
+        )
+    }
+
     /// The indexes renamed.
     pub fn indexes(&self) -> Vec<RenameIndex> {
         super::indexes(self.couples())

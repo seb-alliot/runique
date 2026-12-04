@@ -7,13 +7,14 @@
 //!
 //! Need `docker compose up -d` and `DATABASE_URL_PG` / `DATABASE_URL_MYSQL`
 //! in `.env.test`; without them each test returns right away.
-use super::helpers::Scratch;
 use runique::{
     db::ADb,
     runique_test::{TestFailure, runique_test},
 };
 use serial_test::serial;
 use url::Url;
+
+use super::helpers::Scratch;
 
 /// This copy's own database for an engine, and the parts of its address.
 struct Server {

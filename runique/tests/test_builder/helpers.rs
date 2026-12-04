@@ -1,10 +1,11 @@
 //! A throwaway SQLite database per test, an env file pointing to it, and a
 //! connection that sits outside the test transaction to see what really stayed.
+use std::path::PathBuf;
+
 use runique::sea_orm::{
     ConnectionTrait, Database, DatabaseConnection, DbErr, Statement,
     sea_query::{Alias, Query},
 };
-use std::path::PathBuf;
 
 pub struct Scratch {
     dir: PathBuf,

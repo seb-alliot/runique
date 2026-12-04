@@ -1,0 +1,280 @@
+use super::*;
+use crate::migration::data::key;
+
+/// The files of the run, listed once, in the order they are written: each
+/// with what it changes and the name of its module, which says what it is
+/// about. What a file starts from (`from_point`) and the build of its
+/// content both read this list, and nothing else decides which files a run
+/// has. `timestamp` is what they are named with.
+pub(crate) fn run_files(
+    timestamp: &str,
+    diff: &Diff,
+    sorted: &SortOrder,
+) -> Vec<(FileChanges, String)> {
+    let mut files: Vec<(FileChanges, String)> = Vec::new();
+    for created in diff.create.enum_types() {
+        let module = seaorm_enum_create_module_name(timestamp, &created.name);
+        files.push((FileChanges::CreateEnum(created), module));
+    }
+    for renamed in diff.rename.enum_types() {
+        let module = seaorm_enum_rename_module_name(timestamp, &renamed.to);
+        files.push((FileChanges::RenameEnum(renamed), module));
+    }
+    // An enum has a file for its values when one of them is renamed, added
+    // or removed.
+    for name in &diff.enums_declared {
+        let (renamed, created, deleted) = (
+            diff.rename.enum_values(name),
+            diff.create.enum_values(name),
+            diff.delete.enum_values(name),
+        );
+        if !(renamed.is_empty() && created.is_empty() && deleted.is_empty()) {
+            files.push((
+                FileChanges::EnumValues {
+                    name: name.clone(),
+                    renamed,
+                    created,
+                    deleted,
+                },
+                seaorm_enum_alter_module_name(timestamp, name),
+            ));
+        }
+    }
+    let altered = |table: &str, renamed_from: Option<&str>| FileChanges::AlterTable {
+        table: table.to_string(),
+        renamed_from: renamed_from.map(str::to_string),
+        rename: diff.rename.of_table(table),
+        create: diff.create.of_table(table),
+        update: diff.update.of_table(table),
+        delete: diff.delete.of_table(table),
+    };
+    for renamed in &sorted.renamed {
+        files.push((
+            altered(&renamed.to, Some(&renamed.from)),
+            seaorm_alter_module_name(timestamp, &renamed.to),
+        ));
+    }
+    // The keys of a cycle are worked out on the order the tables are
+    // created in.
+    let schemas: Vec<&ParsedSchema> = sorted
+        .created
+        .iter()
+        .map(|created| &created.table)
+        .collect();
+    let mut cycles = cycle_keys(&schemas);
+    for created in &sorted.created {
+        let table = created.table.table_name.as_str();
+        files.push((
+            FileChanges::CreateTable {
+                table: created.clone(),
+                cycle: cycles.remove(table).unwrap_or_default(),
+            },
+            seaorm_create_module_name(timestamp, table),
+        ));
+    }
+    for table in &sorted.existing {
+        files.push((
+            altered(table, None),
+            seaorm_alter_module_name(timestamp, table),
+        ));
+    }
+    for table in &sorted.extended {
+        files.push((
+            altered(table, None),
+            seaorm_extend_module_name(timestamp, table),
+        ));
+    }
+    let schemas: Vec<&ParsedSchema> = sorted
+        .dropped
+        .iter()
+        .map(|dropped| &dropped.table)
+        .collect();
+    let mut cycles = key::delete::place::cycle_keys(&schemas);
+    let enums = diff.delete.enum_types();
+    for dropped in &sorted.dropped {
+        let table = dropped.table.table_name.as_str();
+        files.push((
+            FileChanges::DropTable {
+                table: dropped.clone(),
+                enums: enum_types(&dropped.table, &enums),
+                cycle: cycles.remove(table).unwrap_or_default(),
+            },
+            seaorm_drop_module_name(timestamp, table),
+        ));
+    }
+    run_order(files)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const TS: &str = "20260101_000000";
+
+    fn table(name: &str) -> ParsedSchema {
+        ParsedSchema {
+            table_name: name.into(),
+            ..ParsedSchema::default()
+        }
+    }
+
+    // Every kind of file of a run, named and in the order it is written:
+    // the enums created and renamed, the tables renamed, created, changed
+    // and extended, the values of the enums, the tables dropped.
+    #[test]
+    fn the_files_of_a_run_are_listed_once_in_the_order_they_are_written() {
+        let diff = Diff {
+            create: CreateAnswer(
+                CreateFound(vec![
+                    Create::EnumType(CreateEnumType {
+                        name: "mood".into(),
+                        values: vec!["Calm".into()],
+                    }),
+                    Create::EnumValue(CreateEnumValue {
+                        enum_name: "category".into(),
+                        value: "Essai".into(),
+                    }),
+                ])
+                .treat()
+                .0,
+            ),
+            rename: RenameAnswer(
+                RenameFound(vec![Rename::EnumType(RenameEnumType {
+                    from: "genre".into(),
+                    to: "category".into(),
+                })])
+                .treat()
+                .0,
+            ),
+            // `status` is declared and nothing changes in it: it has no file.
+            enums_declared: vec!["category".to_string(), "status".to_string()],
+            ..Diff::default()
+        };
+        let sorted = SortOrder {
+            renamed: vec![RenameTable {
+                from: "shop".into(),
+                to: "bakery".into(),
+            }],
+            created: vec![CreateTable {
+                table: table("page"),
+            }],
+            existing: vec!["post".into()],
+            extended: vec!["eihwaz_users".into()],
+            dropped: vec![DeleteTable {
+                table: table("old"),
+            }],
+        };
+
+        let files = run_files(TS, &diff, &sorted);
+
+        let listed: Vec<(Stage, &str)> = files
+            .iter()
+            .map(|(changes, module)| (changes.stage(), module.as_str()))
+            .collect();
+        assert_eq!(
+            listed,
+            [
+                (Stage::CreateEnums, "m20260101_000000_create_mood_enum"),
+                (Stage::RenameEnums, "m20260101_000000_rename_category_enum"),
+                (Stage::Tables, "m20260101_000000_alter_bakery_table"),
+                (Stage::Tables, "m20260101_000000_create_page_table"),
+                (Stage::Tables, "m20260101_000000_alter_post_table"),
+                (Stage::Tables, "m20260101_000000_extend_eihwaz_users_table"),
+                (Stage::EnumValues, "m20260101_000000_alter_category_enum"),
+                (Stage::DropTables, "m20260101_000000_drop_old_table"),
+            ]
+        );
+    }
+
+    // The file of a table holds its own couples, never those of another
+    // table nor an enum's; a renamed table's says the name it had; a
+    // dropped table's takes the enum types of its columns.
+    #[test]
+    fn each_file_holds_what_it_changes() {
+        let column = |table: &str| CreateColumn {
+            table: table.into(),
+            column: ParsedColumn {
+                name: "bio".into(),
+                ..ParsedColumn::default()
+            },
+        };
+        let diff = Diff {
+            create: CreateAnswer(
+                CreateFound(vec![
+                    Create::Column(column("bakery")),
+                    Create::Column(column("post")),
+                    Create::EnumType(CreateEnumType {
+                        name: "mood".into(),
+                        values: vec!["Calm".into()],
+                    }),
+                ])
+                .treat()
+                .0,
+            ),
+            delete: DeleteAnswer(
+                DeleteFound(vec![
+                    Delete::Table(DeleteTable {
+                        table: ParsedSchema {
+                            table_name: "old".into(),
+                            columns: vec![ParsedColumn {
+                                name: "mood".into(),
+                                enum_name: Some("Mood".into()),
+                                enum_string_values: vec!["Calm".into()],
+                                ..ParsedColumn::default()
+                            }],
+                            ..ParsedSchema::default()
+                        },
+                    }),
+                    Delete::EnumType(DeleteEnumType {
+                        name: "mood".into(),
+                        values: vec!["Calm".into()],
+                    }),
+                ])
+                .treat()
+                .0,
+            ),
+            ..Diff::default()
+        };
+        let sorted = SortOrder {
+            renamed: vec![RenameTable {
+                from: "shop".into(),
+                to: "bakery".into(),
+            }],
+            dropped: diff.delete.tables(),
+            ..SortOrder::default()
+        };
+
+        let files = run_files(TS, &diff, &sorted);
+
+        let Some((
+            FileChanges::AlterTable {
+                table,
+                renamed_from,
+                create,
+                ..
+            },
+            _,
+        )) = files
+            .iter()
+            .find(|(changes, _)| changes.stage() == Stage::Tables)
+        else {
+            panic!("no file for the renamed table: {files:?}");
+        };
+        assert_eq!(table, "bakery");
+        assert_eq!(renamed_from.as_deref(), Some("shop"));
+        assert_eq!(create.columns(), [column("bakery")]);
+        assert!(create.enum_types().is_empty());
+
+        let Some((FileChanges::DropTable { table, enums, .. }, _)) = files.last() else {
+            panic!("no file for the dropped table: {files:?}");
+        };
+        assert_eq!(table.table.table_name, "old");
+        assert_eq!(enums.len(), 1);
+        assert_eq!(enums[0].name, "mood");
+    }
+
+    #[test]
+    fn a_run_without_a_change_has_no_file() {
+        assert!(run_files(TS, &Diff::default(), &SortOrder::default()).is_empty());
+    }
+}

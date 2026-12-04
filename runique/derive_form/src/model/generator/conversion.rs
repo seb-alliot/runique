@@ -1,8 +1,9 @@
 //! Form data → `ActiveModel`: `admin_from_form`, `admin_partial_update`, and
 //! the per-field conversion `extend!{}` shares.
-use crate::model::ast::*;
 use proc_macro2::TokenStream as TokenStream2;
 use quote::quote;
+
+use crate::model::ast::*;
 
 /// Generates `pub fn admin_from_form(data, id) -> Result<ActiveModel, FormDataError>`
 /// This function is used by the admin view to create/update a DB entry from form data (HashMap<String, String>).

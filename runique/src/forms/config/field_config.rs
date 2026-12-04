@@ -1,10 +1,12 @@
 //! A field's configuration: `FieldConfig`, common to every field, and what
 //! the text and numeric fields add to it.
-use super::{BoolChoice, Limit};
-use crate::utils::aliases::{JsonMap, StrMap};
+use std::collections::HashMap;
+
 use sea_orm::sea_query::ColumnType;
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+
+use super::{BoolChoice, Limit};
+use crate::utils::aliases::{JsonMap, StrMap};
 
 /// Common configuration for a form field (name, label, value, error, HTML attributes).
 #[derive(Serialize, Deserialize, Clone, Debug)]

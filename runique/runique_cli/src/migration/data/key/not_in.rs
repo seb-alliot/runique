@@ -1,6 +1,7 @@
+use std::collections::HashSet;
+
 use super::key_identity;
 use crate::migration::types::ParsedFk;
-use std::collections::HashSet;
 
 /// The keys of `keys` that `other` doesn't hold, told apart by what makes a
 /// key the same key (`key_identity`), in the order of `keys`.

@@ -1,6 +1,15 @@
 //! `save_as`: a form's save inside the admin's constraint. The account the
 //! middleware checked, the row the URL points at, the gate's proof and the
 //! columns the rights allow, written in one transaction with its history row.
+use std::collections::HashMap;
+
+use sea_orm::{
+    ActiveModelTrait, ActiveValue, ColumnTrait, ConnectionTrait, DbErr, EntityTrait, IdenStatic,
+    IntoActiveModel, Iterable, ModelTrait, PrimaryKeyToColumn, QueryFilter, TransactionTrait,
+    Value, sea_query::sea_value_to_json_value,
+};
+use serde_json::Map;
+
 #[cfg(feature = "admin")]
 use super::PkOf;
 use super::{
@@ -28,13 +37,6 @@ use crate::{
     translation::t,
     utils::aliases::ADb,
 };
-use sea_orm::{
-    ActiveModelTrait, ActiveValue, ColumnTrait, ConnectionTrait, DbErr, EntityTrait, IdenStatic,
-    IntoActiveModel, Iterable, ModelTrait, PrimaryKeyToColumn, QueryFilter, TransactionTrait,
-    Value, sea_query::sea_value_to_json_value,
-};
-use serde_json::Map;
-use std::collections::HashMap;
 
 fn refused(refusal: Refusal) -> DbErr {
     DbErr::Custom(refusal.message())
@@ -554,6 +556,8 @@ async fn trace<E: ModelMeta, C: ConnectionTrait>(
 
 #[cfg(all(test, feature = "sqlite"))]
 mod tests {
+    use sea_orm::{ColumnTrait, ConnectionTrait, EntityTrait, QueryOrder, Schema, Set};
+
     use super::*;
     #[cfg(not(feature = "pk-uuid"))]
     use crate::forms::fields::NumericField;
@@ -568,15 +572,15 @@ mod tests {
         forms::fields::TextField,
         schema::pk::Pk,
     };
-    use sea_orm::{ColumnTrait, ConnectionTrait, EntityTrait, QueryOrder, Schema, Set};
 
     /// `save_tickets`: a NOT NULL `title` without default, a NOT NULL `level`
     /// with one, and three columns the schema exempts from "required"
     /// (`auto_now`, `auto_now_update`, ignored). Its `before_save` stamps
     /// `stamp` on an update, like an `auto_now_update` column.
     mod ticket {
-        use crate::schema::pk::Pk;
         use sea_orm::{ConnectionTrait, DbErr, entity::prelude::*};
+
+        use crate::schema::pk::Pk;
 
         #[derive(Clone, Debug, PartialEq, DeriveEntityModel)]
         #[sea_orm(table_name = "save_tickets")]
@@ -1937,8 +1941,9 @@ mod tests {
     /// The fixtures, with the delegate (33) answering for one group.
     #[cfg(feature = "admin")]
     async fn with_a_responsable() -> (ADb, CurrentUser) {
-        use crate::auth::permissions::group;
         use sea_orm::{ActiveValue::Set, Schema};
+
+        use crate::auth::permissions::group;
         let db = db().await;
         let schema = Schema::new(sea_orm::DatabaseBackend::Sqlite);
         db.execute(&schema.create_table_from_entity(group::Entity))

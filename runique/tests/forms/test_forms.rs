@@ -1,5 +1,7 @@
 #[cfg(test)]
 mod tests {
+    use std::collections::HashMap;
+
     use axum::http::Method;
     use runique::{
         forms::{
@@ -12,7 +14,6 @@ mod tests {
         },
         utils::aliases::StrMap,
     };
-    use std::collections::HashMap;
 
     // ── TextField ────────────────────────────────────────────────────────────────
     #[tokio::test]

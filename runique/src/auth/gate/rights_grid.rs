@@ -1,6 +1,13 @@
 //! An admin's own rights: the grid a dirigeant (or the superuser) ticks for
 //! him, table by table and column by column. Never set from a form field of
 //! the account: only this operation writes them.
+use std::collections::BTreeMap;
+
+use sea_orm::{
+    ActiveModelTrait, ColumnTrait, DbErr, EntityTrait, QueryFilter, QuerySelect, Set,
+    TransactionTrait,
+};
+
 use super::refusal::{Refusal, RefusalReason};
 use crate::{
     auth::{
@@ -13,11 +20,6 @@ use crate::{
     schema::pk::Pk,
     utils::aliases::ADb,
 };
-use sea_orm::{
-    ActiveModelTrait, ColumnTrait, DbErr, EntityTrait, QueryFilter, QuerySelect, Set,
-    TransactionTrait,
-};
-use std::collections::BTreeMap;
 
 /// The table rights of one row: create, read, read_own, update, update_own,
 /// delete, delete_own.
@@ -583,8 +585,9 @@ mod tests {
     /// `boss` (32) who sets the grid of the admin `delegate` (33).
     #[cfg(feature = "sqlite")]
     async fn grid_db() -> (ADb, CurrentUser) {
-        use crate::auth::gate::test_support::fixtures::{db, pk};
         use sea_orm::{ConnectionTrait, Schema};
+
+        use crate::auth::gate::test_support::fixtures::{db, pk};
         let db = db().await;
         let schema = Schema::new(sea_orm::DatabaseBackend::Sqlite);
         for table in [

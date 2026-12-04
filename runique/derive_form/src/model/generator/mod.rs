@@ -10,12 +10,12 @@ pub use admin_form::*;
 pub use conversion::*;
 pub use enums::*;
 pub use lists::*;
-pub use schema::*;
-
-use crate::model::{ast::*, utils::*};
 use model_meta::generate_model_meta;
 use proc_macro2::TokenStream as TokenStream2;
 use quote::quote;
+pub use schema::*;
+
+use crate::model::{ast::*, utils::*};
 
 pub fn generate(model: &ModelInput) -> TokenStream2 {
     let enums = generate_enums(model);

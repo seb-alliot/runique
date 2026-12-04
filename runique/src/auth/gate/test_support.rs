@@ -6,12 +6,14 @@
 /// `pk(33)`. Notes: 1 owned by `pk(10)`, 2 owned by `pk(20)`, 3 without owner.
 #[cfg(feature = "sqlite")]
 pub(crate) mod fixtures {
-    use crate::{auth::current_user::CurrentUser, schema::pk::Pk, utils::aliases::ADb};
     use sea_orm::{ActiveModelTrait, ConnectionTrait, Schema, Set};
 
+    use crate::{auth::current_user::CurrentUser, schema::pk::Pk, utils::aliases::ADb};
+
     pub(crate) mod note {
-        use crate::schema::pk::Pk;
         use sea_orm::entity::prelude::*;
+
+        use crate::schema::pk::Pk;
 
         #[derive(Clone, Debug, PartialEq, DeriveEntityModel)]
         #[sea_orm(table_name = "notes")]
@@ -131,8 +133,9 @@ pub(crate) mod fixtures {
     /// column of the fixtures' tables ticked: a table-level test reads as it
     /// always did, a column test sets its own `colonnes`.
     pub(crate) fn staff(id: Pk, resource: &str, rights: [bool; 7]) -> CurrentUser {
-        use crate::auth::permissions::{ColumnRight, Groupe, Permission};
         use sea_orm::{IdenStatic, Iterable};
+
+        use crate::auth::permissions::{ColumnRight, Groupe, Permission};
         let [c, r, ro, u, d, uo, dw] = rights;
         let colonnes = note::Column::iter()
             .map(|col| col.as_str())

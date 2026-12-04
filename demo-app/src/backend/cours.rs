@@ -1,5 +1,6 @@
-use crate::entities::{chapitre, contrainte_ia, cour, cour_block, cour_ia};
 use runique::prelude::*;
+
+use crate::entities::{chapitre, contrainte_ia, cour, cour_block, cour_ia};
 
 #[derive(serde::Deserialize)]
 pub struct ExerciceInput {

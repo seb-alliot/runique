@@ -23,6 +23,24 @@ impl CreateAnswer {
         self.0.iter().map(|(_, couple)| couple)
     }
 
+    /// The couples of the table `table` that stays: its columns, keys and
+    /// indexes, what the file that changes it is written from.
+    pub(crate) fn of_table(&self, table: &str) -> Self {
+        let of_table = |couple: &Create| match couple {
+            Create::Column(found) => found.table == table,
+            Create::Key(found) => found.table == table,
+            Create::Index(found) => found.table == table,
+            Create::Table(_) | Create::EnumType(_) | Create::EnumValue(_) => false,
+        };
+        Self(
+            self.0
+                .iter()
+                .filter(|(_, couple)| of_table(couple))
+                .cloned()
+                .collect(),
+        )
+    }
+
     /// The tables created.
     pub fn tables(&self) -> Vec<CreateTable> {
         super::tables(self.couples())

@@ -10,10 +10,9 @@ mod treat;
 mod validate;
 
 use anyhow::Result;
-use sea_orm::DatabaseConnection;
-
 use collect_data::CollectMigrationStatus;
 pub(crate) use refuse_unknown::refuse_unknown;
+use sea_orm::DatabaseConnection;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum MigrationStatus {
@@ -53,13 +52,14 @@ pub(crate) async fn read(
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use super::{MigrationStatus::*, *};
     use crate::{
         atomic::tests::TempDir,
         auth::migrations_table::FRAMEWORK_MIGRATION_NAMES,
         migration::{WAIT_MIGRATION, initial_lib},
     };
-    use std::fs;
 
     const OWN: &str = "m20260101_000000_create_notes_table";
 

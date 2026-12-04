@@ -12,6 +12,7 @@
 //! ```
 
 use std::sync::Arc;
+
 use tera::{
     Kwargs, Value,
     value::{Key, Map},

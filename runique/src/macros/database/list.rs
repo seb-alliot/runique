@@ -1,11 +1,12 @@
 //! List fields (`checkbox` / `multichoice` in `model!{}`): filters on the
 //! values chosen, stored in the field's own table (`{table}_{field}`).
+use std::marker::PhantomData;
+
 #[cfg(feature = "postgres")]
 use sea_orm::{ActiveEnum, ConnectionTrait, Select};
 use sea_orm::{
     ColumnTrait, Condition, EntityTrait, Iterable, PrimaryKeyToColumn, Value, sea_query::Query,
 };
-use std::marker::PhantomData;
 
 /// Implemented by `model!{}` on each entity: `List` holds one [`ListField`]
 /// per list field, the way `Column` holds one variant per column. It's how

@@ -4,16 +4,17 @@
 //! checked here in raw SQL, without the ORM, on every engine available
 //! (SQLite always, Postgres and MySQL when their container is).
 
-use crate::helpers::{
-    db, db_mysql, db_postgres,
-    pk::{pk, pk_sql_literal, pk_sql_literal_pg},
-};
 use runique::{
     migrations_table::{ACTIVE_NEEDS_ACTIVATION, EihwazUsersMigration, ONE_RANK_AT_MOST},
     sea_orm::{ConnectionTrait, DatabaseConnection},
 };
 use sea_orm_migration::{MigrationTrait, SchemaManager};
 use serial_test::serial;
+
+use crate::helpers::{
+    db, db_mysql, db_postgres,
+    pk::{pk, pk_sql_literal, pk_sql_literal_pg},
+};
 
 async fn sql(db: &DatabaseConnection, statement: &str) -> Result<u64, String> {
     db.execute_unprepared(statement)

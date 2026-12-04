@@ -4,10 +4,8 @@
 //! matching piece of code is altered — a password check loosened, a superuser
 //! flag forced, a login that silently does nothing. The code was right; nothing
 //! would have noticed if it stopped being.
-use crate::helpers::{
-    db, framework_tables,
-    pk::{pk, pk_sql_literal},
-};
+use std::sync::Arc;
+
 use runique::{
     auth::{
         BuiltinUserEntity, authenticate_user,
@@ -18,8 +16,12 @@ use runique::{
     schema::Pk,
     security::password::{Manual, PasswordConfig, PasswordService},
 };
-use std::sync::Arc;
 use tower_sessions::{MemoryStore, Session};
+
+use crate::helpers::{
+    db, framework_tables,
+    pk::{pk, pk_sql_literal},
+};
 
 const PASSWORD: &str = "correct horse battery";
 
@@ -392,7 +394,6 @@ async fn an_active_but_never_activated_account_cannot_sign_in() {
 // ── login_required ───────────────────────────────────────────────────────────
 
 mod login_required {
-    use crate::helpers::pk::pk;
     use axum::{Router, body::Body, http::Request, middleware::Next, routing::get};
     use runique::{
         auth::{
@@ -402,6 +403,8 @@ mod login_required {
     };
     use tower::ServiceExt;
     use tower_sessions::{MemoryStore, Session, SessionManagerLayer};
+
+    use crate::helpers::pk::pk;
 
     /// What reaches the route: nobody, a session holding an id the auth
     /// middleware refused (no `CurrentUser`), or an accepted account.
@@ -562,8 +565,9 @@ async fn pruning_orphan_rights_reports_what_it_deleted() {
 
 #[tokio::test]
 async fn an_account_loads_its_own_rights_with_their_columns() {
-    use crate::helpers::pk::pk_sql_literal;
     use runique::auth::permissions::pull_droits_compte;
+
+    use crate::helpers::pk::pk_sql_literal;
 
     let conn = db::fresh_db().await;
     db::exec(&conn, framework_tables::GROUPES_DROITS_DDL).await;

@@ -1,6 +1,7 @@
+use std::path::{Path, PathBuf};
+
 use super::{file_name, previous_files};
 use crate::{atomic::SourceItems, utils::About};
-use std::path::{Path, PathBuf};
 
 /// The files of `dir` once a run is over: one per thing of `about`, holding
 /// `reason`, and every file a run before left taken away. A run without
@@ -52,9 +53,10 @@ fn content_of(reason: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use super::*;
     use crate::atomic::tests::TempDir;
-    use std::fs;
 
     fn written(files: &[(PathBuf, SourceItems)]) -> Vec<(&Path, Option<String>)> {
         files

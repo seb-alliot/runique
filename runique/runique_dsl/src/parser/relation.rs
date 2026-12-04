@@ -1,12 +1,15 @@
 //! `relations: { belongs_to: ..., has_many: ..., has_one: ..., many_to_many: ... }`
 //! entry parsing.
-use super::fk::parse_fk_action;
-use crate::ast::{FkAction, RelationDef};
-use crate::message::say;
 use runique_i18n::keys::crates::dsl::error;
 use syn::{
     Ident, Result, Token,
     parse::{Parse, ParseStream},
+};
+
+use super::fk::parse_fk_action;
+use crate::{
+    ast::{FkAction, RelationDef},
+    message::say,
 };
 
 impl Parse for RelationDef {

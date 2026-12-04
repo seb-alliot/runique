@@ -1,6 +1,8 @@
 //! The form a confirmation sends (delete a row, reset a password): no
 //! field, only its CSRF token and its name. Runique's own: the model's form
 //! can't serve, its required fields would fail a bare confirm button.
+use std::marker::PhantomData;
+
 use crate::{
     auth::meta::ModelMeta,
     forms::{
@@ -9,7 +11,6 @@ use crate::{
         traits::runique_form::{FormAccess, RuniqueForm},
     },
 };
-use std::marker::PhantomData;
 
 pub(crate) struct ConfirmForm<E> {
     form: Forms,

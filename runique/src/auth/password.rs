@@ -1,16 +1,7 @@
 //! Built-in password reset flow: forgot + reset via email token.
-use crate::{
-    auth::user::Model,
-    forms::ValidationForm,
-    log::TraceResult,
-    mailer::{Email, mailer_configured},
-    middleware::{security::rate_limit::RateLimiter, session::session_db::RuniqueSessionStore},
-    security::{
-        password::password_get,
-        reset_token::{consume_in_transaction, generate, resolve},
-    },
-    utils::aliases::AEngine,
-};
+use std::{sync::Arc, time::Duration};
+
+use async_trait::async_trait;
 use axum::{
     Router,
     extract::{Path, State},
@@ -21,25 +12,32 @@ use axum::{
 use futures_util::future::BoxFuture;
 use sea_orm::DbErr;
 use serde::Serialize;
-use std::{sync::Arc, time::Duration};
 use tera::Context;
 use tracing::Level;
 
-use async_trait::async_trait;
-
 use crate::{
-    auth::{session::logout, user::BuiltinUserEntity, user_trait::RuniqueUser},
+    auth::{
+        session::logout,
+        user::{BuiltinUserEntity, Model},
+        user_trait::RuniqueUser,
+    },
     context_update,
     forms::{
-        Forms,
+        Forms, ValidationForm,
         fields::{hidden::HiddenField, text::TextField},
         traits::runique_form::{FormAccess, RuniqueForm},
     },
     http::request::Request,
     impl_form_access,
-    security::password::PasswordService,
+    log::TraceResult,
+    mailer::{Email, mailer_configured},
+    middleware::{security::rate_limit::RateLimiter, session::session_db::RuniqueSessionStore},
+    security::{
+        password::{PasswordService, password_get},
+        reset_token::{consume_in_transaction, generate, resolve},
+    },
     translation::{current_lang, t, tf},
-    utils::aliases::{AppResult, StrMap},
+    utils::aliases::{AEngine, AppResult, StrMap},
 };
 
 // ─── ForgotPasswordForm ───────────────────────────────────────────────────────
@@ -778,8 +776,9 @@ fn limiter_of(config: &PasswordResetConfig) -> Arc<RateLimiter> {
 
 /// The page a link leads to (`{reset_route}/{token}`), rate limited.
 fn reset_route(config: Arc<PasswordResetConfig>, limiter: Arc<RateLimiter>) -> Router {
-    use crate::middleware::security::rate_limit::rate_limit_middleware;
     use axum::{middleware, routing::any};
+
+    use crate::middleware::security::rate_limit::rate_limit_middleware;
 
     let reset_path = format!("{}/{{token}}", config.reset_route.trim_end_matches('/'));
     Router::new()
@@ -793,8 +792,9 @@ fn reset_route(config: Arc<PasswordResetConfig>, limiter: Arc<RateLimiter>) -> R
 
 /// The merged forgot + reset router, with rate limiting applied to both routes.
 pub fn build_router(config: Arc<PasswordResetConfig>) -> Router {
-    use crate::middleware::security::rate_limit::rate_limit_middleware;
     use axum::{middleware, routing::any};
+
+    use crate::middleware::security::rate_limit::rate_limit_middleware;
 
     let limiter = limiter_of(&config);
     let forgot_state = ForgotState {
@@ -839,8 +839,9 @@ pub struct PasswordResetStaging {
 
 #[cfg(test)]
 mod reset_link_tests {
-    use super::ResetLinkConfig;
     use std::time::Duration;
+
+    use super::ResetLinkConfig;
 
     fn minutes(secs: u64) -> u64 {
         ResetLinkConfig {

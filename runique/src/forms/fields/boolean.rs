@@ -1,12 +1,13 @@
 //! Boolean field `BooleanField`: HTML checkbox with unchecked case management.
+use async_trait::async_trait;
+use sea_orm::Value;
+use serde::Serialize;
+
 use crate::{
     forms::{config::field_config::*, traits::form_field::*},
     translation::t,
     utils::aliases::ATera,
 };
-use async_trait::async_trait;
-use sea_orm::Value;
-use serde::Serialize;
 
 /// Checkbox or radio input for boolean values.
 /// Use [`BooleanField::new`] for a checkbox, [`::radio`](BooleanField::radio) for a radio button.

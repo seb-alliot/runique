@@ -1,12 +1,13 @@
 //! The gate's decision on one row, without the database: the async gate
 //! looks up what it needs (owner), then asks here.
+use sea_orm::Condition;
+
 use super::{
     operation::AdminOperation,
     refusal::{Refusal, RefusalReason},
     rights::CrudAction,
 };
 use crate::auth::permissions::rank::Rang;
-use sea_orm::Condition;
 
 /// Who owns the targeted row, as the gate read it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

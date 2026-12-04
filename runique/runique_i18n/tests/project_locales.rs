@@ -4,13 +4,14 @@
 //!
 //! The languages are the process's: each test loads its own folder, one at a
 //! time, and puts Runique's languages back.
-use runique_i18n::{Lang, LocaleError, keys, load_project, set_lang, t};
-use serial_test::serial;
 use std::{
     fs,
     path::{Path, PathBuf},
     sync::atomic::{AtomicUsize, Ordering},
 };
+
+use runique_i18n::{Lang, LocaleError, keys, load_project, set_lang, t};
+use serial_test::serial;
 
 /// A project folder, removed with the test, Runique's languages put back.
 struct Project(PathBuf);

@@ -1,11 +1,12 @@
 //! The signed-in account as one request sees it: who it is, and what it may
 //! do (`rights_on`). Built by the auth middleware, read by the admin's gate,
 //! Prisme and the developer's views.
+use serde::{Deserialize, Serialize};
+
 use crate::{
     auth::permissions::{Groupe, Permission, rank::Rang, rights::Crud},
     schema::pk::Pk,
 };
-use serde::{Deserialize, Serialize};
 
 /// Authenticated user injected into request extensions.
 #[derive(Clone, Debug, Serialize, Deserialize)]

@@ -1,12 +1,4 @@
 //! Hidden field `HiddenField` for non-displayed data (tokens, internal IDs).
-use crate::{
-    forms::{
-        config::field_config::FieldConfig, constants::FORM_NAME_KEY,
-        data::column_value::read_field, traits::form_field::FormField,
-    },
-    translation::t,
-    utils::aliases::ATera,
-};
 use async_trait::async_trait;
 use sea_orm::{
     Value,
@@ -16,6 +8,15 @@ use serde::Serialize;
 use serde_json::Map;
 use subtle::ConstantTimeEq;
 use tera::Context;
+
+use crate::{
+    forms::{
+        config::field_config::FieldConfig, constants::FORM_NAME_KEY,
+        data::column_value::read_field, traits::form_field::FormField,
+    },
+    translation::t,
+    utils::aliases::ATera,
+};
 
 /// Hidden input field. Used internally for CSRF tokens; also available for opaque data
 /// that should be submitted with the form but not displayed to the user.

@@ -1,4 +1,15 @@
 //! `Request`: what a handler receives, and what it renders its template with.
+use std::{str::FromStr, sync::LazyLock};
+
+use axum::{
+    body::Body,
+    extract::{FromRequest, FromRequestParts, Path},
+    http::{HeaderMap, Request as HttpRequest, StatusCode, method::Method},
+    response::{Html, IntoResponse, Response},
+};
+use sea_orm::{DatabaseTransaction, DbErr, TransactionTrait};
+use serde::{Serialize, de::DeserializeOwned};
+
 use crate::{
     auth::{
         current_user::CurrentUser, password::public_link_base, permissions::load_rights,
@@ -18,15 +29,6 @@ use crate::{
     translation::{current_lang, t, tf},
     utils::aliases::{ADb, AEngine, AppResult, StrMap},
 };
-use axum::{
-    body::Body,
-    extract::{FromRequest, FromRequestParts, Path},
-    http::{HeaderMap, Request as HttpRequest, StatusCode, method::Method},
-    response::{Html, IntoResponse, Response},
-};
-use sea_orm::{DatabaseTransaction, DbErr, TransactionTrait};
-use serde::{Serialize, de::DeserializeOwned};
-use std::{str::FromStr, sync::LazyLock};
 
 // Read once, on the first request: it never changes while the server runs,
 // and `std::env::var` takes the process-wide environment lock on every call.
@@ -501,6 +503,15 @@ impl Request {
 
 #[cfg(all(test, feature = "sqlite"))]
 mod admin_constraint_tests {
+    use std::sync::Arc;
+
+    use axum::{
+        body::Body,
+        extract::FromRequest,
+        http::{Method, Request as HttpRequest},
+    };
+    use tower_sessions::{MemoryStore, Session};
+
     use super::Request;
     use crate::{
         auth::{
@@ -517,13 +528,6 @@ mod admin_constraint_tests {
         security::csrf::CsrfToken,
         utils::aliases::AEngine,
     };
-    use axum::{
-        body::Body,
-        extract::FromRequest,
-        http::{Method, Request as HttpRequest},
-    };
-    use std::sync::Arc;
-    use tower_sessions::{MemoryStore, Session};
 
     struct ProbeForm {
         form: Forms,
@@ -668,6 +672,12 @@ mod admin_constraint_tests {
 // Written from a cargo-mutants survivor (2026-12-02).
 #[cfg(all(test, feature = "sqlite"))]
 mod load_user_rights_tests {
+    use std::sync::Arc;
+
+    use axum::http::Method;
+    use sea_orm::{ActiveModelTrait, ConnectionTrait, Schema, Set};
+    use tower_sessions::{MemoryStore, Session};
+
     use super::Request;
     use crate::{
         auth::{
@@ -680,10 +690,6 @@ mod load_user_rights_tests {
         engine::RuniqueEngine,
         security::csrf::CsrfToken,
     };
-    use axum::http::Method;
-    use sea_orm::{ActiveModelTrait, ConnectionTrait, Schema, Set};
-    use std::sync::Arc;
-    use tower_sessions::{MemoryStore, Session};
 
     fn admin(n: u8) -> CurrentUser {
         CurrentUser {
@@ -807,8 +813,9 @@ mod load_user_rights_tests {
 
 #[cfg(test)]
 mod csrf_script_tests {
-    use super::with_csrf_script;
     use tera::{Context, Tera};
+
+    use super::with_csrf_script;
 
     const SCRIPT: &str = r#"<script nonce="n1" src="/js/csrf.js" defer></script>"#;
 

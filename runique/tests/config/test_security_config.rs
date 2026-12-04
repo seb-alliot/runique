@@ -1,8 +1,9 @@
 // Tests pour SecurityConfig
 
-use crate::utils::env::{del_env, set_env};
 use runique::config::security::SecurityConfig;
 use serial_test::serial;
+
+use crate::utils::env::{del_env, set_env};
 
 // ── Valeurs par défaut (sans variables d'environnement) ────────────────────────
 

@@ -1,6 +1,8 @@
-use crate::migration::utils::lib_file::{lib_path, parse_lib_state};
-use anyhow::Result;
 use std::{fs, path::Path};
+
+use anyhow::Result;
+
+use crate::migration::utils::lib_file::{lib_path, parse_lib_state};
 
 /// The migration modules `lib.rs` declares; none when the file doesn't exist.
 pub(crate) fn lib_modules(migrations_path: &str) -> Result<Vec<String>> {

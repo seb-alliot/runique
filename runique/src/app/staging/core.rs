@@ -1,8 +1,4 @@
 //! Core application staging: DB connection and URL registry.
-use crate::{
-    errors::build::{BuildError, CheckError, CheckReport},
-    utils::aliases::{ARlockmap, new_registry},
-};
 use std::{
     any::{Any, TypeId},
     collections::HashMap,
@@ -10,9 +6,14 @@ use std::{
 };
 
 #[cfg(feature = "orm")]
-use crate::db::DatabaseConfig;
-#[cfg(feature = "orm")]
 use sea_orm::DatabaseConnection;
+
+#[cfg(feature = "orm")]
+use crate::db::DatabaseConfig;
+use crate::{
+    errors::build::{BuildError, CheckError, CheckReport},
+    utils::aliases::{ARlockmap, new_registry},
+};
 
 // ═══════════════════════════════════════════════════════════════
 // CoreStaging — Mandatory core application components

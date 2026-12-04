@@ -1,4 +1,10 @@
 //! The session mechanics: login, logout, the authenticated session's lifetime and protection.
+use std::{panic::Location, sync::OnceLock};
+
+use chrono::Utc;
+use tower_sessions::{Expiry, Session};
+use tracing::Level;
+
 use crate::{
     auth::{
         constants::{SESSION_ACTIVE_KEY, SESSION_USER_ID_KEY, SESSION_VERSION_KEY},
@@ -9,10 +15,6 @@ use crate::{
     schema::pk::Pk,
     translation::{t, tf},
 };
-use chrono::Utc;
-use std::{panic::Location, sync::OnceLock};
-use tower_sessions::{Expiry, Session};
-use tracing::Level;
 
 /// Default when the builder never set a duration (24h), so `login` never breaks
 /// even when called outside a full build (tests, library usage).
@@ -64,11 +66,12 @@ fn auth_session_ttl_secs() -> i64 {
 
 #[cfg(test)]
 mod ttl_tests {
+    use tracing_test::traced_test;
+
     use super::{
         AUTH_SESSION_TTL_SECS, DEFAULT_AUTH_SESSION_TTL_SECS, auth_session_ttl_secs,
         resolve_ttl_secs, set_auth_session_ttl_secs,
     };
-    use tracing_test::traced_test;
 
     // Set once, the duration never changes: one that differs is told in the
     // journal, the same one again is not.
@@ -122,10 +125,12 @@ mod ttl_tests {
 
 #[cfg(test)]
 mod session_version_tests {
+    use std::sync::Arc;
+
+    use tower_sessions::{MemoryStore, Session};
+
     use super::{SESSION_VERSION_KEY, session_is_current};
     use crate::{auth::user_trait::RuniqueUser, schema::pk::Pk};
-    use std::sync::Arc;
-    use tower_sessions::{MemoryStore, Session};
 
     struct Account(Option<i32>);
 
@@ -475,18 +480,20 @@ impl From<tower_sessions::session::Error> for LoginError {
 
 #[cfg(test)]
 mod cycle_session_id_tests {
-    use super::cycle_session_id;
-    use async_trait::async_trait;
     use std::sync::{
         Arc,
         atomic::{AtomicUsize, Ordering},
     };
+
+    use async_trait::async_trait;
     use tower_sessions::{
         Session, SessionStore,
         session::{Id, Record},
         session_store,
     };
     use tracing_test::traced_test;
+
+    use super::cycle_session_id;
 
     /// A store that refuses to forget an id, `refusals` times.
     #[derive(Debug)]

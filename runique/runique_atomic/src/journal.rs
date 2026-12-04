@@ -2,15 +2,17 @@
 //! Written before the first file is touched, removed last. Found at the next
 //! start, it tells which files to put back, or, when every file was already in
 //! place, that only the cleanup is left to finish.
+use std::{
+    fs, io,
+    path::{Component, Path, PathBuf},
+};
+
+use serde::{Deserialize, Serialize};
+
 use crate::{
     builder::{backup_of, is_reserved, temp_of},
     disk,
     struct_atomic::{AtomicStep, ItemsPath, PathManager, SourceItems},
-};
-use serde::{Deserialize, Serialize};
-use std::{
-    fs, io,
-    path::{Component, Path, PathBuf},
 };
 
 pub(super) const NAME: &str = ".runique-journal";

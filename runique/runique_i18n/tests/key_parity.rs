@@ -5,12 +5,13 @@
 //! in the JSON also gets caught: it prints as a literal backslash-n instead
 //! of a line break.
 
-use serde_json::Value;
 use std::{
     collections::BTreeMap,
     fs,
     path::{Path, PathBuf},
 };
+
+use serde_json::Value;
 
 const LANGS: &[&str] = &["fr", "it", "es", "de", "pt", "ja", "zh", "ru"];
 

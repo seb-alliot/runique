@@ -38,6 +38,8 @@ dotenvy.workspace = true
 chrono.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+# The manifest of a migration crate out of the project's workspace.
+toml.workspace = true
 rand.workspace = true
 uuid.workspace = true
 validator.workspace = true

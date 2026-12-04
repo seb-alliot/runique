@@ -1,12 +1,13 @@
 //! Tests — Migration Diff
 //! Couvre : la comparaison par les variantes, db_columns
 
-use crate::migration::compare;
 use runique_cli::migration::{
     Create, CreateEnumType, CreateEnumValue, CreateFound, Delete, DeleteEnumValue, DeleteFound,
     NameChange, Rename, RenameEnumValue, RenameFound, db_columns, enums_of_schemas, previous_enums,
     types::{EnumPlace, ParsedColumn, ParsedEnum, ParsedSchema},
 };
+
+use crate::migration::compare;
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 

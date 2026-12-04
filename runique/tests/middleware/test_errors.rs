@@ -1,5 +1,7 @@
 // Tests pour error_handler_middleware
 
+use std::{collections::HashMap, sync::Arc};
+
 use axum::{Extension, Router, http::StatusCode, middleware, routing::get};
 use http_body_util::BodyExt;
 use runique::{
@@ -7,7 +9,6 @@ use runique::{
     errors::{AppError, ErrorContext, RequestSnapshot},
     middleware::errors::error::error_handler_middleware,
 };
-use std::{collections::HashMap, sync::Arc};
 
 use crate::helpers::{
     request,

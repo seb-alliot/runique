@@ -35,11 +35,17 @@
 //! handling) but before Session/Auth/CSRF — a request with a spoofed Host
 //! header is rejected before paying for session load, auth lookup and CSRF
 //! checks. Moving it any lower than ErrorHandler would remove that panic net.
-use crate::{auth::session::set_auth_session_ttl_secs, translation::tf};
-use std::{cmp::Reverse, collections::HashMap};
-use tower_sessions::cookie::SameSite;
+use std::{cmp::Reverse, collections::HashMap, sync::Arc};
 
+use axum::{self, Router, middleware};
+use tower_sessions::{
+    Expiry, SessionManagerLayer,
+    cookie::{SameSite, time::Duration},
+};
+
+use super::MiddlewareStaging;
 use crate::{
+    auth::session::set_auth_session_ttl_secs,
     engine::SessionStores,
     errors::build::BuildError,
     middleware::{
@@ -54,13 +60,9 @@ use crate::{
         },
         trusted_proxies_middleware,
     },
+    translation::tf,
     utils::aliases::AEngine,
 };
-use axum::{self, Router, middleware};
-use std::sync::Arc;
-use tower_sessions::{Expiry, SessionManagerLayer, cookie::time::Duration};
-
-use super::MiddlewareStaging;
 
 // ─── Built-in slots — Guaranteed execution order on the request ───────────────
 

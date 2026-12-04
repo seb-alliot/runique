@@ -1,5 +1,6 @@
-use crate::entities::{code_example, demo_category, demo_page, page_doc_link};
 use runique::prelude::*;
+
+use crate::entities::{code_example, demo_category, demo_page, page_doc_link};
 
 pub async fn fetch_page_examples(
     slug: &str,

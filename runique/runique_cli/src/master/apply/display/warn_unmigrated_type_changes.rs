@@ -3,8 +3,9 @@ use runique_i18n::t;
 /// Says so loudly, in yellow on a terminal (crossterm: ANSI, or the Windows
 /// console API on a terminal without it), plain when piped or with `NO_COLOR`.
 pub(crate) fn warn_unmigrated_type_changes(lines: &[String]) {
-    use crossterm::style::{Attribute, Color, Print, ResetColor, SetAttribute, SetForegroundColor};
     use std::io::IsTerminal;
+
+    use crossterm::style::{Attribute, Color, Print, ResetColor, SetAttribute, SetForegroundColor};
 
     if lines.is_empty() {
         return;

@@ -1,4 +1,15 @@
 //! CSRF Middleware: generates and stores the token in session, validates mutating requests.
+use axum::{
+    body::Body,
+    extract::State,
+    http::{HeaderValue, Method, Request, StatusCode, header::LOCATION},
+    middleware::Next,
+    response::{IntoResponse, Response},
+};
+use subtle::ConstantTimeEq;
+use tera::{Function, Kwargs, TeraResult, Value, escape_html};
+use tower_sessions::Session;
+
 use crate::{
     auth::{constants::SESSION_USER_ID_KEY, session::is_authenticated},
     forms::prisme::extractor::{csrf_required, is_csrf_exempt},
@@ -12,16 +23,6 @@ use crate::{
     translation::t,
     utils::aliases::AEngine,
 };
-use axum::{
-    body::Body,
-    extract::State,
-    http::{HeaderValue, Method, Request, StatusCode, header::LOCATION},
-    middleware::Next,
-    response::{IntoResponse, Response},
-};
-use subtle::ConstantTimeEq;
-use tera::{Function, Kwargs, TeraResult, Value, escape_html};
-use tower_sessions::Session;
 
 /// Tera function backing the `{{ csrf_token(...) }}` template call: renders
 /// the current request's CSRF token as a hidden `<input>`, HTML-escaping it

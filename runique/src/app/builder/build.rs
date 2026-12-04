@@ -1,15 +1,9 @@
 //! `build`: the order in which the application is put together. Each step is
 //! a function of its own, in this file or beside it (`start`, `checks`,
 //! `templates`, `routes`, `static_files`).
-use crate::{
-    middleware::security::trusted_proxies::TrustedProxies, security::password::password_init,
-    translation::t,
-};
-use axum::extract::DefaultBodyLimit;
-
 use std::sync::Arc;
 
-use axum::Router;
+use axum::{Router, extract::DefaultBodyLimit};
 
 use super::{
     super::runique_app::RuniqueApp,
@@ -17,18 +11,19 @@ use super::{
     start::{check_timezone, load_project_locales, start_logging},
     templates,
 };
+#[cfg(feature = "orm")]
+use crate::middleware::session::session_db::RuniqueSessionStore;
 use crate::{
     app::staging::MiddlewareStaging,
     config::RuniqueConfig,
     engine::{RuniqueEngine, SecurityPolicies},
     errors::build::BuildError,
-    middleware::{HostPolicy, MiddlewareConfig},
+    middleware::{HostPolicy, MiddlewareConfig, security::trusted_proxies::TrustedProxies},
     router::add_urls,
+    security::password::password_init,
+    translation::t,
     utils::aliases::{ADb, AEngine, new},
 };
-
-#[cfg(feature = "orm")]
-use crate::middleware::session::session_db::RuniqueSessionStore;
 
 impl<P> RuniqueAppBuilder<P> {
     /// Validates and builds the application.

@@ -5,15 +5,16 @@ mod run_repaired;
 mod show_applied;
 mod warn_unmigrated_type_changes;
 
+use std::path::Path;
+
 use errors_link::errors_link;
 pub(in crate::master) use refused::refused;
 pub(crate) use run_repaired::run_repaired;
+use runique_i18n::{t, tf};
 pub(crate) use show_applied::show_applied;
 pub(crate) use warn_unmigrated_type_changes::warn_unmigrated_type_changes;
 
 use crate::migration::orchestrator::{Followed, MigrateResult, WriteFiles};
-use runique_i18n::{t, tf};
-use std::path::Path;
 
 /// What `makemigrations` came to, as the master shows it once the command
 /// is done: nothing is shown before.

@@ -1,6 +1,7 @@
 //! HTTP server configuration (address, port, secret key).
-use serde::{Deserialize, Serialize};
 use std::env;
+
+use serde::{Deserialize, Serialize};
 
 const DEFAULT_SECRET_KEY: &str = "default_secret_key";
 

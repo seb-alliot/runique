@@ -1,9 +1,10 @@
 //! Admin panel configuration: prefix, title, hot reload, and templates.
-use crate::{admin::builder::list::FILTER_PAGE_SIZE, auth::password::ResetLinkConfig};
 use std::sync::Arc;
 
 use crate::{
-    admin::template::AdminTemplate, auth::guard::LoginGuard, middleware::security::RateLimiter,
+    admin::{builder::list::FILTER_PAGE_SIZE, template::AdminTemplate},
+    auth::{guard::LoginGuard, password::ResetLinkConfig},
+    middleware::security::RateLimiter,
 };
 
 /// Configuration for the admin panel: route prefix, branding, hot reload,

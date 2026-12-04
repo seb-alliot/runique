@@ -1,6 +1,8 @@
 //! Tests — forms/form.rs
 //! Couvre : fill(), clear_values(), finalize(), database_error(), set_path_params(), sérialisation
 
+use std::collections::HashMap;
+
 use axum::http::Method;
 use runique::{
     forms::{
@@ -9,7 +11,6 @@ use runique::{
     },
     sea_orm::DbErr,
 };
-use std::collections::HashMap;
 
 fn strmap(pairs: &[(&str, &str)]) -> HashMap<String, String> {
     pairs

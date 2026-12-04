@@ -1,11 +1,12 @@
 //! Delete 1: what the finds found.
 use super::Delete;
-use crate::migration::builder_data::read::apply::compared::{
-    compared_enums, compared_extensions, compared_tables,
-};
 use crate::migration::{
     builder_data::{
-        read::{ReadState, treat::with_enum_values},
+        read::{
+            ReadState,
+            apply::compared::{compared_enums, compared_extensions, compared_tables},
+            treat::with_enum_values,
+        },
         rename::RenameFound,
     },
     data::{

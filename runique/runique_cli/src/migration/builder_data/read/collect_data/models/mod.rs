@@ -11,10 +11,14 @@ mod read_models;
 mod scan_extend_blocks;
 mod scan_models;
 
+use std::{fs, path::Path};
+
+use anyhow::{Context, Result};
 pub(crate) use macro_collector::MacroCollector;
 pub use parse_extend_blocks_from_source::parse_extend_blocks_from_source;
 pub(crate) use read_extend_blocks::read_extend_blocks;
 pub(crate) use read_models::{ModelFile, read_models};
+use read_rust_files::read_rust_files;
 pub use scan_extend_blocks::scan_extend_blocks;
 pub use scan_models::scan_models;
 
@@ -25,9 +29,6 @@ use crate::migration::{
     },
     *,
 };
-use anyhow::{Context, Result};
-use read_rust_files::read_rust_files;
-use std::{fs, path::Path};
 
 /// What the entities directory declares: the tables to migrate, and the
 /// tables of the models declared `managed: false`, list tables included.

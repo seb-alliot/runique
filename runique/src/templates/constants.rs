@@ -1,9 +1,11 @@
 //! The constants of the template engine: the templates Runique ships
 //! (errors, base, CSRF, admin…) and the regex that find its tags in a source
 //! (`{% static %}`, `{% media %}`, `{% link %}`).
-use crate::tpls;
-use regex::Regex;
 use std::sync::LazyLock;
+
+use regex::Regex;
+
+use crate::tpls;
 
 /// Built-in templates with no dependency on other internal templates —
 /// `(tera_name, embedded_content)` pairs, content embedded at compile time via

@@ -1,7 +1,10 @@
-use super::{Command, Transmit};
-use crate::master::display::{Display, show_applied};
-use crate::migration::{down::down, orchestrator::run, status::status, up::up};
 use anyhow::Result;
+
+use super::{Command, Transmit};
+use crate::{
+    master::display::{Display, show_applied},
+    migration::{down::down, orchestrator::run, status::status, up::up},
+};
 
 impl Transmit {
     /// Hands `FromMaster` to the command, with the parameter of its own: to

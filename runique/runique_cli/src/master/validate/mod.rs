@@ -3,5 +3,6 @@ mod engine;
 mod features;
 mod migration_crate;
 
+pub(in crate::master) use engine::ValidateEngine;
 pub(in crate::master) use features::ValidateFeatures;
-pub(crate) use migration_crate::runnable;
+pub(in crate::master) use migration_crate::ValidateMigrationCrate;

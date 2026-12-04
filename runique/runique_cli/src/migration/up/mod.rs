@@ -5,10 +5,11 @@ mod collect_data;
 mod treat;
 mod validate;
 
-use crate::master::FromMaster;
 use anyhow::Result;
 pub(crate) use apply::report::ApplyReport;
 use apply::report::applied_during;
+
+use crate::master::FromMaster;
 
 /// `migration up`: applies every pending migration, then gives each
 /// migration the database applied the end of its application (see

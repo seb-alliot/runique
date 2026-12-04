@@ -1,7 +1,9 @@
-use crate::utils::aliases::StrMap;
+use std::{fs, path::Path};
+
 use base64::{Engine, engine::general_purpose::STANDARD};
 use sha2::{Digest, Sha384};
-use std::{fs, path::Path};
+
+use crate::utils::aliases::StrMap;
 
 /// Recursively walks `static_dir` and returns a map from each file's path
 /// (relative to `static_dir`, `/`-separated) to its Subresource Integrity hash

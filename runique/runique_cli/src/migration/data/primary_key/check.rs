@@ -1,9 +1,10 @@
-#[cfg(test)]
-use crate::utils::About;
-use crate::utils::Refusal;
 use anyhow::Result;
 #[cfg(test)]
 use runique_i18n::tf;
+
+#[cfg(test)]
+use crate::utils::About;
+use crate::utils::Refusal;
 
 /// Refuses a run in which the primary key of a table changed: `changed`
 /// holds one line per such table, as `find` writes it.

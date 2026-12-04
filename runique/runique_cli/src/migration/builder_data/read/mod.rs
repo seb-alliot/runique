@@ -7,6 +7,9 @@ pub(crate) mod collect_data;
 pub(crate) mod treat;
 mod validate;
 
+use anyhow::Result;
+use collect_data::CollectModels;
+use treat::NameChange;
 pub use validate::{check_parallel, started_from};
 
 use crate::{
@@ -16,9 +19,6 @@ use crate::{
         utils::migration_status::MigrationFile,
     },
 };
-use anyhow::Result;
-use collect_data::CollectModels;
-use treat::NameChange;
 
 /// What was read, in the form every step after the reading works on.
 #[derive(Clone, Default)]

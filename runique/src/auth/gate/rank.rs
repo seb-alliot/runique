@@ -1,6 +1,11 @@
 //! A change of rank: never a form field, only this operation. The superuser
 //! names dirigeants, a dirigeant names admins; nobody touches their own rank
 //! or one equal to theirs, and the admin keeps a dirigeant above them.
+use sea_orm::{
+    ColumnTrait, ConnectionTrait, DbErr, EntityTrait, PaginatorTrait, QueryFilter,
+    TransactionTrait, sea_query::Expr,
+};
+
 use super::{
     refusal::{Refusal, RefusalReason},
     save::take_back,
@@ -15,10 +20,6 @@ use crate::{
     },
     schema::pk::Pk,
     utils::aliases::ADb,
-};
-use sea_orm::{
-    ColumnTrait, ConnectionTrait, DbErr, EntityTrait, PaginatorTrait, QueryFilter,
-    TransactionTrait, sea_query::Expr,
 };
 
 fn refused(reason: RefusalReason) -> DbErr {
@@ -152,13 +153,14 @@ pub(crate) async fn set_rank(
 
 #[cfg(all(test, feature = "sqlite"))]
 mod tests {
+    use sea_orm::{ActiveModelTrait, Set};
+
     use super::*;
     use crate::auth::{
         gate::test_support::fixtures::{as_rank, groups_db, pk},
         history,
         permissions::group,
     };
-    use sea_orm::{ActiveModelTrait, Set};
 
     async fn rank_of(db: &ADb, n: u8) -> Rang {
         Rang::from(

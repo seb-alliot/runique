@@ -56,8 +56,9 @@ impl CorsConfig {
 
     /// The tower-http layer this configuration describes.
     pub(crate) fn layer(&self) -> tower_http::cors::CorsLayer {
-        use axum::http::HeaderValue;
         use std::time::Duration;
+
+        use axum::http::HeaderValue;
         use tower_http::cors::{AllowHeaders, AllowMethods, AllowOrigin, Any, CorsLayer};
 
         let max_age = Duration::from_secs(if self.max_age_secs > 0 {

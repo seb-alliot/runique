@@ -1,8 +1,9 @@
+use runique::prelude::{runique_users::Entity as UserEntity, *};
+
 use crate::{
     backend::lang::msg,
     forms::{LoginForm, RegisterForm},
 };
-use runique::prelude::{runique_users::Entity as UserEntity, *};
 
 pub async fn register_user(
     form: &RegisterForm,

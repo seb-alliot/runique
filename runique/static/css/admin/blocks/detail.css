@@ -8,7 +8,7 @@
    detail_fields is the one block always present, so detail.css always
    loads on this page regardless of which other blocks a model shows. */
 .admin-detail__column {
-    max-width: 52rem;
+    max-width: 70rem;
     margin-inline: auto;
 }
 

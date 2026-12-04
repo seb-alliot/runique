@@ -1,5 +1,6 @@
-use crate::forms::{EmailForm, LoginForm};
 use runique::prelude::*;
+
+use crate::forms::{EmailForm, LoginForm};
 
 #[derive(Serialize)]
 struct Constat {

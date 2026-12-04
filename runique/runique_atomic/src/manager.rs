@@ -1,10 +1,11 @@
+use std::{io, path::Path};
+
 use crate::{
     disk,
     journal::{self, Journal},
     step::{done, placed, prepared, replaced, waiting},
     struct_atomic::{ActionAtomic, AtomicStep, ItemsPath, PathManager},
 };
-use std::{io, path::Path};
 
 /// Waiting → Prepared → Placed or Replaced → Done.
 const PASSES: usize = 3;
@@ -179,9 +180,10 @@ impl PathManager {
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use super::*;
     use crate::{struct_atomic::SourceItems, tests::TempDir};
-    use std::fs;
 
     /// The file `name` of `dir`, declared at `step` whatever the disk holds.
     fn item(dir: &TempDir, name: &str, step: AtomicStep) -> ItemsPath {

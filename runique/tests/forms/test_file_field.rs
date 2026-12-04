@@ -1,7 +1,6 @@
 //! Tests — forms/fields/file.rs
 //! Couvre : AllowedExtensions, FileUploadConfig, IntoUploadPath, FileField builders, FileField::validate()
 
-use crate::helpers::temp::TempDir;
 use runique::{
     config::StaticConfig,
     forms::{
@@ -12,6 +11,8 @@ use runique::{
         traits::form_field::FormField,
     },
 };
+
+use crate::helpers::temp::TempDir;
 
 // ═══════════════════════════════════════════════════════════════
 // AllowedExtensions

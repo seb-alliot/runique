@@ -1,11 +1,12 @@
 //! HTML rendering of form fields via Tera with fallback to internal templates.
+use tera::Context;
+use tracing::warn;
+
 use crate::{
     forms::traits::form_field::FormField,
     translation::tf,
     utils::aliases::{ATera, FieldsMap},
 };
-use tera::Context;
-use tracing::warn;
 
 /// Renders a form's fields to HTML via Tera: global errors first, then each
 /// field in order, then any registered JS files (see [`FormRenderer::add_js`]).

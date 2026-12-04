@@ -4,13 +4,9 @@
 //! trailing blocks) so a parsing failure in one area points at a small,
 //! independently readable/testable function instead of a single ~170-line
 //! `parse`.
-use crate::ast::{
-    EnumDef, FieldDef, FieldOption, FkAction, FormFieldDecl, MetaDef, ModelInput, PkDef,
-    RelationDef,
-};
-use crate::message::say;
-use runique_i18n::keys::crates::dsl::error;
 use std::collections::HashSet;
+
+use runique_i18n::keys::crates::dsl::error;
 use syn::{
     Ident, LitStr, Result, Token,
     parse::{Parse, ParseStream},
@@ -20,6 +16,13 @@ use super::{
     enum_default::validate_enum_defaults,
     form_field::form_field_to_field_def,
     sql_identifier::{validate_changed_from, validate_sql_identifier},
+};
+use crate::{
+    ast::{
+        EnumDef, FieldDef, FieldOption, FkAction, FormFieldDecl, MetaDef, ModelInput, PkDef,
+        RelationDef,
+    },
+    message::say,
 };
 
 /// `(fields, form_fields, lists, column_names)` — the SQL-level `FieldDef`s

@@ -1,12 +1,15 @@
-use super::enum_snapshot_dir;
-use crate::migration::{
-    builder_data::read::{
-        collect_data::models::read_rust_files::read_rust_files, treat::parse_enum_snapshot,
-    },
-    types::ParsedEnum,
-};
-use crate::utils::Refusal;
 use std::{fs, path::Path};
+
+use super::enum_snapshot_dir;
+use crate::{
+    migration::{
+        builder_data::read::{
+            collect_data::models::read_rust_files::read_rust_files, treat::parse_enum_snapshot,
+        },
+        types::ParsedEnum,
+    },
+    utils::Refusal,
+};
 
 /// Reads every snapshot of `snapshots/enums/`: each `.rs` must parse and
 /// describe the enum its file is named after. Any other file is ignored, and

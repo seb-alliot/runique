@@ -1,10 +1,13 @@
 //! Create 1: what the finds found.
 use super::Create;
-use crate::migration::builder_data::read::apply::compared::{
-    compared_enums, compared_extensions, compared_tables,
-};
 use crate::migration::{
-    builder_data::{read::ReadState, rename::RenameFound},
+    builder_data::{
+        read::{
+            ReadState,
+            apply::compared::{compared_enums, compared_extensions, compared_tables},
+        },
+        rename::RenameFound,
+    },
     data::{
         column::{self, create::CreateColumn},
         enum_type::{self, create::CreateEnumType, rename::RenameEnumType},

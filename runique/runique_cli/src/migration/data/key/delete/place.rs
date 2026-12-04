@@ -1,14 +1,15 @@
 //! The keys of a cycle between tables dropped together.
-use crate::migration::{orchestrator::CycleKeys, types::ParsedSchema, utils};
 use std::collections::HashMap;
+
+use crate::migration::{orchestrator::CycleKeys, types::ParsedSchema, utils};
 
 /// For each dropped table, the foreign keys of an FK cycle: no order works,
 /// so the keys still pointing to a table are removed before it (`closing`).
 /// `dropped` are the tables dropped together, in the order they go: the
 /// keys are worked out on the creation order, that order read backwards,
 /// which is the order the `down`s run in.
-pub(crate) fn cycle_keys<'a>(dropped: &[&'a ParsedSchema]) -> HashMap<&'a str, CycleKeys<'a>> {
-    let creation: Vec<&'a ParsedSchema> = dropped.iter().rev().copied().collect();
+pub(crate) fn cycle_keys(dropped: &[&ParsedSchema]) -> HashMap<String, CycleKeys> {
+    let creation: Vec<&ParsedSchema> = dropped.iter().rev().copied().collect();
     utils::cycle_keys(&creation)
 }
 

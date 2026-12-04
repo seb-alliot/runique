@@ -15,6 +15,11 @@
 //! }
 //! ```
 
+use std::{
+    net::SocketAddr,
+    sync::{Arc, OnceLock},
+};
+
 use axum::{
     Router, middleware,
     routing::{delete, get, post},
@@ -28,10 +33,6 @@ use runique::{
     },
 };
 use sea_orm::Database;
-use std::{
-    net::SocketAddr,
-    sync::{Arc, OnceLock},
-};
 use tera::Tera;
 use tower_sessions::{MemoryStore, SessionManagerLayer};
 

@@ -7,9 +7,8 @@
 //! Needs `docker compose up -d` and `DATABASE_URL_PG` / `DATABASE_URL_MYSQL`
 //! in `.env.test`; without them each test returns at once.
 
-#[cfg(feature = "pk-uuid")]
-use crate::helpers::pk::pk;
-use crate::helpers::{db_mysql, db_postgres};
+use std::time::Duration;
+
 use runique::{
     auth::{migrations_table::create_eihwaz_reset_tokens_table, user},
     sea_orm::{
@@ -19,7 +18,10 @@ use runique::{
     security::reset_token::{generate, peek},
 };
 use serial_test::serial;
-use std::time::Duration;
+
+#[cfg(feature = "pk-uuid")]
+use crate::helpers::pk::pk;
+use crate::helpers::{db_mysql, db_postgres};
 
 /// Drops then recreates `eihwaz_reset_tokens` and `eihwaz_users`. The shared
 /// Docker databases hold other tables pointing at `eihwaz_users`: Postgres

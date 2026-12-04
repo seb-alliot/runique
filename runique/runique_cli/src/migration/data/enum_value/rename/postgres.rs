@@ -1,7 +1,8 @@
-use crate::migration::data::enum_type::type_name;
 use sea_orm::DbErr;
 use sea_orm_migration::SchemaManager;
 use sea_query::{Alias, extension::postgres::Type};
+
+use crate::migration::data::enum_type::type_name;
 
 /// Renames the value `from` of the enum type `name`. The type is shared:
 /// every column that uses it sees the new name at once, rows and defaults

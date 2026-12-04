@@ -1,7 +1,8 @@
 //! `migration up` 4.2: the batch declared, with its journal.
+use anyhow::Result;
+
 use super::{prepare::Prepare, record_applied::Recorded};
 use crate::{atomic::AtomicBuilder, migration::utils::journal};
-use anyhow::Result;
 
 /// The batch declared with its journal, and what it records.
 pub(crate) struct Journal {

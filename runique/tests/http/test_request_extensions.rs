@@ -1,12 +1,13 @@
 // Tests pour RequestExtensions — builder pattern + inject
 
-use crate::helpers::pk::pk;
 use axum::{body::Body, http::Request};
 use runique::{
     auth::current_user::CurrentUser,
     http::RequestExtensions,
     security::{csp_nonce::CspNonce, csrf::CsrfToken},
 };
+
+use crate::helpers::pk::pk;
 
 // ── new / default ────────────────────────────────────────────────
 

@@ -1,24 +1,10 @@
 //! Admin router: builds CRUD routes, login/logout, and attaches authentication middleware.
-use crate::{
-    admin::{
-        router::{AdminPaths, AdminView, refonte_router},
-        template::{Page, PageSheets},
-    },
-    auth::{authenticate_admin, current_user::CurrentUser},
-    log::TraceResult,
-    middleware::security::{csrf::log_refusal, trusted_proxies::ClientIp},
-    security::constants::CSRF_TOKEN_KEY,
-};
-use axum::{
-    extract::Query,
-    http::{StatusCode, header::CACHE_CONTROL},
-};
 use std::sync::Arc;
 
 use axum::{
     Extension, Router,
-    extract::{Request as AxumRequest, State},
-    http::{HeaderName, HeaderValue},
+    extract::{Query, Request as AxumRequest, State},
+    http::{HeaderName, HeaderValue, StatusCode, header::CACHE_CONTROL},
     middleware::{self, Next},
     response::{IntoResponse, Redirect, Response},
     routing::{get, post},
@@ -31,16 +17,22 @@ use crate::{
         builder::site::AdminSite,
         config::AdminConfig,
         middleware::{admin_access, declared_route_access},
+        router::{AdminPaths, AdminView, refonte_router},
+        template::{Page, PageSheets},
         translation::{inject_admin_prefix, insert_admin_messages},
     },
     app::staging::AdminStaging,
     auth::{
+        authenticate_admin,
+        current_user::CurrentUser,
         guard::LoginGuard,
         session::{login, logout},
     },
     flash_now,
     http::request::Request,
-    middleware::security::rate_limit_middleware,
+    log::TraceResult,
+    middleware::security::{csrf::log_refusal, rate_limit_middleware, trusted_proxies::ClientIp},
+    security::constants::CSRF_TOKEN_KEY,
     translation::{current_lang, t, tf},
     urlpatterns,
     utils::aliases::{AppResult, StrMap},

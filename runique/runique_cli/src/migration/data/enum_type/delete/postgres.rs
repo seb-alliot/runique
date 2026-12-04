@@ -1,7 +1,8 @@
-use crate::migration::{data::enum_type::type_name, runtime::engine::postgres::finds};
 use sea_orm::DbErr;
 use sea_orm_migration::SchemaManager;
 use sea_query::{Alias, Expr, ExprTrait, Func, Query, extension::postgres::Type};
+
+use crate::migration::{data::enum_type::type_name, runtime::engine::postgres::finds};
 
 /// Drops the enum type `name` unless a column still uses it. Never a cascade:
 /// a type shared by several tables stays until its last column is gone. The

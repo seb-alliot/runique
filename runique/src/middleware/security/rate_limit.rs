@@ -1,5 +1,11 @@
 //! Rate limiter by key (IP or other) with a fixed window and 429 response.
-use crate::{middleware::security::trusted_proxies::ClientIp, translation::t};
+use std::{
+    collections::HashMap,
+    net::{IpAddr, SocketAddr},
+    sync::{Arc, Mutex},
+    time::{Duration, Instant},
+};
+
 use axum::{
     body::Body,
     extract::{ConnectInfo, State},
@@ -7,13 +13,9 @@ use axum::{
     middleware::Next,
     response::{IntoResponse, Response},
 };
-use std::{
-    collections::HashMap,
-    net::{IpAddr, SocketAddr},
-    sync::{Arc, Mutex},
-    time::{Duration, Instant},
-};
 use tokio::time::interval;
+
+use crate::{middleware::security::trusted_proxies::ClientIp, translation::t};
 
 /// Entry per key: (request count in window, window start)
 type Store = Arc<Mutex<HashMap<String, (u32, Instant)>>>;

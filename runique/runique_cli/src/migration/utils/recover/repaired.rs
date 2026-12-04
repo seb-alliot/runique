@@ -1,8 +1,10 @@
-use crate::utils::Refusal;
+use std::path::Path;
+
 use anyhow::{Context, Result};
 #[cfg(test)]
 use runique_i18n::tf;
-use std::path::Path;
+
+use crate::utils::Refusal;
 
 /// Whether a run the power cut short was taken back in `dir`: `outcome` is
 /// what the atomic builder answered. What could not be repaired stops the
@@ -19,12 +21,13 @@ pub(super) fn repaired(dir: &Path, outcome: std::io::Result<bool>) -> Result<boo
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use crate::atomic::tests::{TempDir, cut_journal};
-    use crate::migration::utils::recover::{
-        repair_interrupted_run, repair_interrupted_run_with_entities,
-    };
     use std::fs;
+
+    use super::*;
+    use crate::{
+        atomic::tests::{TempDir, cut_journal},
+        migration::utils::recover::{repair_interrupted_run, repair_interrupted_run_with_entities},
+    };
 
     // Nothing to repair, or repaired: the command goes on. What could not be
     // repaired stops it, with the folder named and the cause kept.

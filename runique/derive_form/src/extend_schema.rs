@@ -1,3 +1,8 @@
+use proc_macro2::TokenStream as TokenStream2;
+use quote::{format_ident, quote};
+pub(crate) use runique_dsl::extend::ExtendDsl;
+use runique_dsl::{ast::FieldDef, form_field_to_field_def};
+
 use crate::{
     model::{
         ast::{EnumDef, FormFieldAttr, FormFieldDecl, FormFieldType},
@@ -9,10 +14,6 @@ use crate::{
     },
     registry::{FormWidget, PhantomColumn, PkColumn, phantom_columns},
 };
-use proc_macro2::TokenStream as TokenStream2;
-use quote::{format_ident, quote};
-pub(crate) use runique_dsl::extend::ExtendDsl;
-use runique_dsl::{ast::FieldDef, form_field_to_field_def};
 
 // ── Code generation ──────────────────────────────────────────────────────────
 

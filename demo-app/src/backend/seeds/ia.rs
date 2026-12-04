@@ -1,6 +1,8 @@
-use crate::entities::{chapitre, contrainte_ia, cour, cour_block, cour_ia};
-use runique::prelude::*;
 use std::{fs, path::PathBuf};
+
+use runique::prelude::*;
+
+use crate::entities::{chapitre, contrainte_ia, cour, cour_block, cour_ia};
 
 fn find_ia_dir() -> Option<PathBuf> {
     let candidates = [

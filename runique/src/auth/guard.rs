@@ -1,12 +1,14 @@
 //! Brute-force protection and the `login_required` middleware.
-use crate::auth::current_user::CurrentUser;
 use std::{
     borrow::Cow,
     collections::HashMap,
     sync::{Arc, Mutex},
     time::{Duration, Instant},
 };
+
 use tokio::time::interval;
+
+use crate::auth::current_user::CurrentUser;
 
 // ═══════════════════════════════════════════════════════════════
 // LoginGuard

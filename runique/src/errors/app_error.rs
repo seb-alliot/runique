@@ -1,15 +1,17 @@
 //! `AppError`: the error a handler returns. It carries an [`ErrorContext`] and
 //! becomes the HTTP response, which the error middleware then renders.
-use super::context::ErrorContext;
-use crate::impl_from_error;
+use std::sync::Arc;
+
 use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
 use sea_orm::DbErr;
-use std::sync::Arc;
 use tera::Tera;
 use tracing::error;
+
+use super::context::ErrorContext;
+use crate::impl_from_error;
 
 /// Application error returned by handlers: encapsulates an [`ErrorContext`] and implements [`IntoResponse`].
 pub struct AppError {

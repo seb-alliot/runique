@@ -1,6 +1,8 @@
-use crate::migration::utils::lib_file::*;
-use anyhow::Result;
 use std::fs;
+
+use anyhow::Result;
+
+use crate::migration::utils::lib_file::*;
 
 /// The `lib.rs` once `dropped` modules are taken out, `modules` registered
 /// and the framework's migrations put first, or `None` when there is nothing

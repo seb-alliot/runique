@@ -1,6 +1,7 @@
 //! Trusted proxies configuration passed via closure to the builder.
-use crate::middleware::security::trusted_proxies::TrustedProxies;
 use std::net::IpAddr;
+
+use crate::middleware::security::trusted_proxies::TrustedProxies;
 
 // ═══════════════════════════════════════════════════════════════
 // TrustedProxiesConfig

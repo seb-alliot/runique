@@ -1,12 +1,14 @@
-use crate::{
-    journal,
-    struct_atomic::{ActionAtomic, AtomicBuilder, AtomicStep, ItemsPath, PathManager, SourceItems},
-};
-use indexmap::IndexMap;
 use std::{
     ffi::OsStr,
     io,
     path::{Path, PathBuf},
+};
+
+use indexmap::IndexMap;
+
+use crate::{
+    journal,
+    struct_atomic::{ActionAtomic, AtomicBuilder, AtomicStep, ItemsPath, PathManager, SourceItems},
 };
 
 const TEMP_SUFFIX: &str = "tmp";

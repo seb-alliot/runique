@@ -4,6 +4,11 @@
 //! Form values travel as strings up to the conversion into the entity, and
 //! arbitrary bytes aren't valid UTF-8: `finalize` reads the staged upload and
 //! hands its content on as base64, which [`decode_binary`] turns back into bytes.
+use async_trait::async_trait;
+use base64::{Engine, engine::general_purpose::STANDARD};
+use sea_orm::{Value, sea_query::ColumnType};
+use serde::Serialize;
+
 use crate::{
     forms::{
         config::field_config::FieldConfig, data::column_value::read_field,
@@ -13,10 +18,6 @@ use crate::{
     translation::{t, tf},
     utils::aliases::ATera,
 };
-use async_trait::async_trait;
-use base64::{Engine, engine::general_purpose::STANDARD};
-use sea_orm::{Value, sea_query::ColumnType};
-use serde::Serialize;
 
 /// File input stored as bytes. Accepts one upload, up to `max_size` bytes.
 #[derive(Clone, Serialize, Debug)]
@@ -165,8 +166,9 @@ impl FormField for BinaryField {
 /// Written from cargo-mutants survivors (2026-10-02).
 #[cfg(test)]
 mod guarantees {
-    use super::*;
     use std::fs;
+
+    use super::*;
 
     #[test]
     fn cap_max_size_only_ever_lowers_the_limit() {
@@ -261,9 +263,6 @@ mod guarantees {
 /// became `pub(crate)`.
 #[cfg(test)]
 mod upload_tests {
-    use crate::forms::{
-        Forms, prisme::multipart::parse_multipart, traits::runique_form::FormAccess,
-    };
     use axum::{
         Router,
         body::Body,
@@ -272,6 +271,10 @@ mod upload_tests {
         routing::post,
     };
     use tower::ServiceExt;
+
+    use crate::forms::{
+        Forms, prisme::multipart::parse_multipart, traits::runique_form::FormAccess,
+    };
 
     // `model!` also writes `Doc::objects`, which these tests don't use.
     #[allow(dead_code)]

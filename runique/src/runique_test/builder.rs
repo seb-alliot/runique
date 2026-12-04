@@ -1,11 +1,5 @@
 //! `runique_test`: runs one piece of business logic against a real database,
 //! inside a transaction that always gets rolled back, and prints the SQL it ran.
-use super::{
-    outcome::{FormatResult, Issue, QueryTrace, Reason, TestFailure, TraceSink, msg, msgf},
-    transaction::TestTransaction,
-};
-use crate::utils::aliases::StrMap;
-use futures_util::FutureExt;
 use std::{
     any::Any,
     panic::AssertUnwindSafe,
@@ -13,6 +7,14 @@ use std::{
     sync::{Arc, Mutex, MutexGuard},
     time::Duration,
 };
+
+use futures_util::FutureExt;
+
+use super::{
+    outcome::{FormatResult, Issue, QueryTrace, Reason, TestFailure, TraceSink, msg, msgf},
+    transaction::TestTransaction,
+};
+use crate::utils::aliases::StrMap;
 
 /// One test at a time across the whole test process: cargo runs tests on
 /// several threads, and a SQLite pool only has one connection.

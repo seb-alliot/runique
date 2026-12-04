@@ -1,7 +1,8 @@
 //! Tests — rights of a `CurrentUser` aggregated across groups.
 
-use crate::helpers::pk::pk;
 use runique::auth::permissions::{Groupe, Permission};
+
+use crate::helpers::pk::pk;
 
 fn make_groupe(resource: &str, can_read: bool) -> Groupe {
     Groupe {

@@ -1,6 +1,5 @@
 //! What each `runique_test` run gives back: its result, the SQL it ran, and
 //! how that gets printed.
-use crate::{translation::Lang, versions::TEST_COLOR_ENV};
 use std::{
     borrow::Cow,
     fmt,
@@ -8,6 +7,8 @@ use std::{
     sync::{Arc, LazyLock, Mutex},
     time::Duration,
 };
+
+use crate::{translation::Lang, versions::TEST_COLOR_ENV};
 
 /// The language everything the test builder prints is in, from the user's
 /// locale. Not `set_lang`: that one is process-wide, and the app's other tests
@@ -282,8 +283,9 @@ mod tests {
     // result prints.
     #[test]
     fn a_result_prints_its_trace_then_what_went_wrong() {
-        use super::{FormatResult, Issue, Reason, msg, msgf};
         use runique_i18n::keys::framework::runique_test::{error, label};
+
+        use super::{FormatResult, Issue, Reason, msg, msgf};
 
         let result = FormatResult::<String> {
             name_test: "blog::add".into(),

@@ -32,54 +32,56 @@ pub mod utils;
 mod tests;
 
 // Re-exports
-pub use builder_data::diff::*;
-pub use builder_data::read::started_from;
-pub use builder_data::read::{
-    check_parallel,
-    collect_data::{
-        models::*,
-        snapshots::{
-            enum_snapshot_dir, enum_snapshot_file_path, extend_snapshot_dir,
-            extend_snapshot_file_path, parse_create_file, read_enum_snapshots, snapshot_dir,
-            snapshot_file_path,
-        },
-    },
-    treat::*,
-};
 pub use builder_data::{
     create::{Create, CreateAnswer, CreateChecked, CreateFound, CreatePlaced},
     delete::{Delete, DeleteAnswer, DeleteChecked, DeleteFound, DeletePlaced},
+    diff::*,
+    read::{
+        check_parallel,
+        collect_data::{
+            models::*,
+            snapshots::{
+                enum_snapshot_dir, enum_snapshot_file_path, extend_snapshot_dir,
+                extend_snapshot_file_path, parse_create_file, read_enum_snapshots, snapshot_dir,
+                snapshot_file_path,
+            },
+        },
+        started_from,
+        treat::*,
+    },
     rename::{Rename, RenameAnswer, RenameChecked, RenameFound, RenamePlaced},
     update::{Update, UpdateAnswer, UpdateChecked, UpdateFound, UpdatePlaced},
 };
-pub use data::Order;
-pub use data::{column::col_type_method, table::rename::RENAMED_TABLE};
 pub use data::{
+    Order,
     column::{
-        create::CreateColumn, delete::DeleteColumn, rename::RenameColumn, update::UpdateColumn,
+        col_type_method, create::CreateColumn, delete::DeleteColumn, rename::RenameColumn,
+        update::UpdateColumn,
     },
     enum_column::update::UpdateEnumColumn,
     enum_type::{create::CreateEnumType, delete::DeleteEnumType, rename::RenameEnumType},
     enum_value::{create::CreateEnumValue, delete::DeleteEnumValue, rename::RenameEnumValue},
     index::{create::CreateIndex, delete::DeleteIndex, rename::RenameIndex},
-    key::{create::CreateKey, delete::DeleteKey, rename::RenameKey},
-    table::{create::CreateTable, delete::DeleteTable, rename::RenameTable},
-};
-pub use data::{
-    key::{create::place::cycle_keys, rename::place::resolve_renamed_keys},
+    key::{
+        create::{CreateKey, place::cycle_keys},
+        delete::DeleteKey,
+        rename::{RenameKey, place::resolve_renamed_keys},
+    },
     primary_key::find as primary_key_change,
+    table::{
+        create::CreateTable,
+        delete::DeleteTable,
+        rename::{RENAMED_TABLE, RenameTable},
+    },
 };
-pub use orchestrator::drop_order;
 pub use orchestrator::{
-    CycleKeys, Diff, generate_alter_file, generate_create_file, generate_create_file_in_cycle,
-    generate_drop_file, generate_enum_alter_file, generate_enum_create_file,
-    generate_enum_rename_file,
-};
-pub use orchestrator::{
-    seaorm_alter_file_path, seaorm_alter_module_name, seaorm_create_file_path,
-    seaorm_create_module_name, seaorm_drop_file_path, seaorm_drop_module_name,
-    seaorm_enum_alter_module_name, seaorm_enum_create_module_name, seaorm_enum_file_path,
-    seaorm_enum_rename_module_name, seaorm_extend_file_path, seaorm_extend_module_name,
+    CycleKeys, Diff, drop_order, generate_alter_file, generate_create_file,
+    generate_create_file_in_cycle, generate_drop_file, generate_enum_alter_file,
+    generate_enum_create_file, generate_enum_rename_file, seaorm_alter_file_path,
+    seaorm_alter_module_name, seaorm_create_file_path, seaorm_create_module_name,
+    seaorm_drop_file_path, seaorm_drop_module_name, seaorm_enum_alter_module_name,
+    seaorm_enum_create_module_name, seaorm_enum_file_path, seaorm_enum_rename_module_name,
+    seaorm_extend_file_path, seaorm_extend_module_name,
 };
 pub use sea_query::ForeignKeyAction;
 pub use types::*;
@@ -91,11 +93,11 @@ pub use up::apply::{
     },
     renamed_table, scan_entities, without_marker,
 };
-pub(crate) use utils::lib_file::initial_lib;
-pub use utils::lib_file::lib_path;
-pub use utils::markers::{FROM_MIGRATION, WAIT_MIGRATION};
-pub use utils::migration_status::collect_data::applied::read as applied_migrations;
-pub use utils::migration_status::collect_data::has_marker;
-pub(crate) use utils::migration_status::collect_data::lib_modules;
-pub use utils::module_target::{ModuleTarget, module_target};
-pub use utils::treat::destructive::treat::*;
+pub(crate) use utils::{lib_file::initial_lib, migration_status::collect_data::lib_modules};
+pub use utils::{
+    lib_file::lib_path,
+    markers::{FROM_MIGRATION, WAIT_MIGRATION},
+    migration_status::collect_data::{applied::read as applied_migrations, has_marker},
+    module_target::{ModuleTarget, module_target},
+    treat::destructive::treat::*,
+};

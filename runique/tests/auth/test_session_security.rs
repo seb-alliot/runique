@@ -6,16 +6,14 @@
 //! - Deux users distincts ne partagent pas de données de session
 
 use axum::{Router, response::IntoResponse, routing::get};
-use tower_sessions::{MemoryStore, Session, SessionManagerLayer};
-
-use crate::helpers::user::session_user_id;
 use runique::auth::session::{is_authenticated, login, logout};
+use tower_sessions::{MemoryStore, Session, SessionManagerLayer};
 
 use crate::helpers::{
     assert::{assert_body_str, assert_status},
     pk::pk,
     request,
-    user::test_user,
+    user::{session_user_id, test_user},
 };
 
 // ── Helper ────────────────────────────────────────────────────────────────────

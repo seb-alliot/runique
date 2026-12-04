@@ -1,7 +1,8 @@
 //! Table/identifier name validation shared by the DSL parser.
-use crate::message::say;
 use runique_i18n::keys::crates::dsl::error;
 use syn::{LitStr, Result};
+
+use crate::message::say;
 
 /// Rejects table names that are not a plain SQL identifier (letters/digits/underscore,
 /// not starting with a digit). This name is later interpolated unescaped into generated

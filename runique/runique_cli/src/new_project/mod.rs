@@ -1,13 +1,15 @@
 //! `new` command — scaffolds a new Runique project (files, dependencies, SECRET_KEY).
+use std::{fs, path::Path};
+
+use anyhow::Result;
+use rand::RngExt;
+use runique_i18n::{t, tf};
+
 use crate::{
     atomic::{AtomicBuilder, SourceItems},
     migration::utils::recover::repair_interrupted_run,
     utils::init_migrate::{self, Engine, SEA_ORM_MIGRATION_REQ, SEA_ORM_REQ},
 };
-use anyhow::Result;
-use rand::RngExt;
-use runique_i18n::{t, tf};
-use std::{fs, path::Path};
 
 /// Scaffolds a new Runique project named `name`: creates the standard directory
 /// layout, writes the bundled example files (views, forms, templates, CSS,

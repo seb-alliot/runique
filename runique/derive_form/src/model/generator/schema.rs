@@ -1,7 +1,8 @@
 //! `schema()`: primary key, columns and their options, unique fields.
-use crate::model::{ast::*, utils::*};
 use proc_macro2::TokenStream as TokenStream2;
 use quote::quote;
+
+use crate::model::{ast::*, utils::*};
 
 pub fn generate_pk(pk: &PkDef) -> TokenStream2 {
     let name = pk.name.to_string();

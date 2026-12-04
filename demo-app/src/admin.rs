@@ -5,10 +5,6 @@
 //! One function per model that declares its columns: its `use …::Column::*`
 //! then names them alone, and two models' columns of the same name
 //! (`Email`, `Title`…) never meet.
-use crate::entities::{
-    blog, chapitre, code_example, contribution, demo_category, demo_page, demo_section, doc_block,
-    doc_page, doc_section, page_doc_link, runique_release, user_profile,
-};
 use runique::{
     admin::{AdminSite, ModelAdmin},
     app::staging::AdminStaging,
@@ -16,6 +12,11 @@ use runique::{
     middleware::rate_limit::RateLimiter,
 };
 use sea_orm::Order;
+
+use crate::entities::{
+    blog, chapitre, code_example, contribution, demo_category, demo_page, demo_section, doc_block,
+    doc_page, doc_section, page_doc_link, runique_release, user_profile,
+};
 
 /// The whole admin, handed to `with_admin` by `main`: the boot test below
 /// checks this very configuration, not a copy.

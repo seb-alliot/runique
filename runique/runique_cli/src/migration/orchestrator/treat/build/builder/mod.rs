@@ -16,12 +16,14 @@ use super::{
     instruction::{Create, Delete, Direction, File, Instruction, Modify, Rename, body},
     wrap_in_file,
 };
-use crate::migration::data::{
-    enum_type::{create::CreateEnumType, delete::DeleteEnumType, rename::RenameEnumType},
-    enum_value::{create::CreateEnumValue, delete::DeleteEnumValue, rename::RenameEnumValue},
-};
-use crate::migration::types::{
-    ColumnType, EnumPlace, EnumStorage, ParsedColumn, ParsedFk, ParsedIndex, ParsedSchema,
+use crate::migration::{
+    data::{
+        enum_type::{create::CreateEnumType, delete::DeleteEnumType, rename::RenameEnumType},
+        enum_value::{create::CreateEnumValue, delete::DeleteEnumValue, rename::RenameEnumValue},
+    },
+    types::{
+        ColumnType, EnumPlace, EnumStorage, ParsedColumn, ParsedFk, ParsedIndex, ParsedSchema,
+    },
 };
 
 mod create_column;
@@ -124,14 +126,6 @@ impl BuilderPlan {
     }
 }
 
-/// The keys of a cycle, each with the table it starts from, as an
-/// instruction holds them.
-fn owned(keys: &[(&str, &ParsedFk)]) -> Vec<(String, ParsedFk)> {
-    keys.iter()
-        .map(|(table, key)| (table.to_string(), (*key).clone()))
-        .collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::{super::instruction::write, *};
@@ -181,8 +175,8 @@ mod tests {
             columns: vec![title.clone()],
             ..ParsedSchema::default()
         };
-        let forward = [&fk];
-        let cycle = [("books", &fk)];
+        let forward = [fk.clone()];
+        let cycle = [("books".to_string(), fk.clone())];
         let values = vec!["Roman".to_string(), "Policier".to_string()];
         let places = vec![EnumPlace {
             table: "books".into(),
@@ -227,7 +221,7 @@ mod tests {
         same!(
             create_cycle_keys(&cycle),
             Instruction::Create(Create::CycleKeys {
-                keys: owned(&cycle)
+                keys: cycle.to_vec()
             })
         );
         same!(
@@ -286,7 +280,7 @@ mod tests {
         same!(
             delete_cycle_keys(&cycle),
             Instruction::Delete(Delete::CycleKeys {
-                keys: owned(&cycle)
+                keys: cycle.to_vec()
             })
         );
         same!(

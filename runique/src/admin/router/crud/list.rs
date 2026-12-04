@@ -1,4 +1,15 @@
 //! `GET {admin}/{resource}/list`: one page of a model's list.
+use std::{collections::HashMap, sync::Arc};
+
+use axum::{
+    Extension,
+    extract::{Path, Query},
+    http::StatusCode,
+    response::Response,
+};
+use sea_orm::DbErr;
+use serde_json::Value;
+
 use crate::{
     admin::{
         builder::{
@@ -33,15 +44,6 @@ use crate::{
     translation::t,
     utils::aliases::{ADb, AppResult, StrMap},
 };
-use axum::{
-    Extension,
-    extract::{Path, Query},
-    http::StatusCode,
-    response::Response,
-};
-use sea_orm::DbErr;
-use serde_json::Value;
-use std::{collections::HashMap, sync::Arc};
 
 pub(crate) async fn list_view(
     Path(resource): Path<String>,

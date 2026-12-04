@@ -9,7 +9,6 @@
     "crate_created": "Crate de migrações criado em '{}'."
   },
   "error": {
-    "crate_missing": "Crate de migrações não encontrado: '{}' não contém Cargo.toml.",
     "sqlite_key_change": "{}: esta migração adiciona ou remove uma chave estrangeira em uma tabela existente. O SQLite não consegue fazer isso sem reconstruir a tabela, o que o Runique ainda não suporta. Esta migração não alterou nada.",
     "engine_unsupported": "Motor de banco de dados não suportado para esta operação: {}.",
     "cargo_missing": "Não foi possível iniciar o cargo. O Rust está instalado e o cargo no PATH?",

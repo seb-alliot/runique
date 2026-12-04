@@ -1,10 +1,8 @@
 //! `save` / `delete` on a validated form, outside the admin: the row comes
 //! from the URL, SeaORM writes it in its own transaction, nested in the
 //! test's (a commit that ended the test's transaction fails the run).
-use crate::{
-    entities::blog::{ActiveModel as BlogActiveModel, Column as BlogColumn, Entity as BlogEntity},
-    forms::BlogForm,
-};
+use std::sync::Arc;
+
 use runique::{
     config::app::RuniqueConfig,
     engine::{RuniqueEngine, SecurityPolicies, SessionStores},
@@ -18,7 +16,11 @@ use runique::{
     utils::aliases::StrMap,
 };
 use sea_orm::{ColumnTrait, DbErr, PaginatorTrait, QueryFilter};
-use std::sync::Arc;
+
+use crate::{
+    entities::blog::{ActiveModel as BlogActiveModel, Column as BlogColumn, Entity as BlogEntity},
+    forms::BlogForm,
+};
 
 const TITLE: &str = "runique_test form save";
 

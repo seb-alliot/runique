@@ -1,6 +1,6 @@
-use crate::router::register_url::register_pending;
 use axum::{Router, routing::MethodRouter};
 
+use crate::router::register_url::register_pending;
 #[cfg(feature = "admin")]
 use crate::{
     admin::router::AdminView, app::staging::admin::DeclaredAdminRoute, auth::meta::ModelMeta,
@@ -146,8 +146,9 @@ impl From<Router> for Routes {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use axum::routing::get;
+
+    use super::*;
 
     fn page() -> MethodRouter {
         get(|| async {})

@@ -1,6 +1,7 @@
 //! Global registry of URL names — `register_pending`, `reverse()`, `reverse_with_parameters()`.
-use crate::utils::aliases::{AEngine, ARlockmap, PendingUrls};
 use std::sync::{LazyLock, Mutex};
+
+use crate::utils::aliases::{AEngine, ARlockmap, PendingUrls};
 
 // --- 1. Temporary storage for the macro ---
 pub static PENDING_URLS: LazyLock<Mutex<PendingUrls>> = LazyLock::new(|| Mutex::new(Vec::new()));

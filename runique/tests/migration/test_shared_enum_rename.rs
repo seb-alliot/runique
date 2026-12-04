@@ -13,8 +13,8 @@
 //! Postgres needs `docker compose -f docker-compose.yml up -d` and its URL in
 //! `.env.test`; without it, that test returns early.
 
-use crate::helpers::db_postgres;
-use crate::migration::compare;
+use std::fs;
+
 use runique::sea_orm::ConnectionTrait;
 use runique_cli::{
     db::DatabaseEngine,
@@ -25,7 +25,8 @@ use runique_cli::{
 };
 use sea_query::{Alias, extension::postgres::Type};
 use serial_test::serial;
-use std::fs;
+
+use crate::{helpers::db_postgres, migration::compare};
 
 fn model(first_value: &str) -> String {
     format!(

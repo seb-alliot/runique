@@ -10,9 +10,11 @@
 //! renderer.render_field(&hp)
 //!     .trace_or_default(get_log().forms.as_ref().and_then(|f| f.render), "honeypot render")
 //! ```
-use crate::translation::t;
 use std::panic::Location;
+
 use tracing::Level;
+
+use crate::translation::t;
 
 /// Extension trait on `Result` for logging a swallowed error before discarding it,
 /// replacing silent `.ok()` / `.unwrap_or_default()` call sites (see module docs).
@@ -89,9 +91,10 @@ impl<T, E: std::fmt::Debug> TraceResult<T> for Result<T, E> {
 
 #[cfg(test)]
 mod tests {
-    use super::TraceResult;
     use tracing::Level;
     use tracing_test::traced_test;
+
+    use super::TraceResult;
 
     #[traced_test]
     #[test]

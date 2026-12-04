@@ -6,6 +6,8 @@ mod helpers;
 #[path = "reset_modes/support.rs"]
 mod support;
 
+use std::time::Duration;
+
 use runique::{
     db::ADb,
     security::{
@@ -13,7 +15,6 @@ use runique::{
         reset_token,
     },
 };
-use std::time::Duration;
 
 #[tokio::test]
 async fn manual_password_reset_hashes_with_its_algorithm() {

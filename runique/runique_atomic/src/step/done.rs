@@ -1,8 +1,9 @@
+use std::io;
+
 use crate::{
     action::{finish, rollback},
     struct_atomic::{ActionAtomic, AtomicStep, ItemsPath},
 };
-use std::io;
 
 /// The file is at its final location. Only `Finish` still removes anything.
 pub(crate) fn run(action: &ActionAtomic, item: &ItemsPath) -> io::Result<AtomicStep> {

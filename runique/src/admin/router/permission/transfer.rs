@@ -1,6 +1,16 @@
 //! `GET/POST {admin}/groupes/{id}/transfer`: a group handed to another
 //! responsable. The GET shows what the transfer does (the rights the members
 //! lose), writing nothing; the POST makes it, for those losses only.
+use std::{collections::HashSet, sync::Arc};
+
+use axum::{
+    Extension,
+    extract::{Path, Query},
+    http::Method,
+    response::{IntoResponse, Redirect, Response},
+};
+use sea_orm::DbErr;
+
 use super::rights::{column_right_label, right_text, table_right_label};
 use crate::{
     admin::{
@@ -32,14 +42,6 @@ use crate::{
     translation::t,
     utils::aliases::{AppResult, StrMap},
 };
-use axum::{
-    Extension,
-    extract::{Path, Query},
-    http::Method,
-    response::{IntoResponse, Redirect, Response},
-};
-use sea_orm::DbErr;
-use std::{collections::HashSet, sync::Arc};
 
 /// The hidden field carrying the losses the confirmation page showed.
 const SHOWN: &str = "shown";

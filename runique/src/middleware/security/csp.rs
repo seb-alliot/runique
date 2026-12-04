@@ -1,9 +1,10 @@
 //! Content Security Policy Middleware: generates CSP headers with nonce per request.
-use crate::{
-    http::RequestExtensions, security::csp_nonce::CspNonce, translation::t, utils::aliases::AEngine,
-};
 use axum::http::header::{
     CONTENT_SECURITY_POLICY, HOST, REFERRER_POLICY, X_CONTENT_TYPE_OPTIONS, X_FRAME_OPTIONS,
+};
+
+use crate::{
+    http::RequestExtensions, security::csp_nonce::CspNonce, translation::t, utils::aliases::AEngine,
 };
 
 /// Hashes of inline styles injected by htmx (embedded version: 2.0.4).

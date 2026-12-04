@@ -5,10 +5,8 @@
 //! Rendus avec les vrais templates de `templates/field_html/` et les filtres
 //! Runique : c'est le seul niveau où l'erreur Tera du nom manquant se voit.
 
-use crate::helpers::{
-    handler_req::build_handler_req,
-    server::{build_engine, build_engine_with},
-};
+use std::{collections::HashMap, sync::Arc};
+
 use axum::http::Method;
 use runique::{
     forms::{
@@ -24,8 +22,12 @@ use runique::{
     utils::aliases::new_registry,
 };
 use serde_json::Value;
-use std::{collections::HashMap, sync::Arc};
 use tera::Tera;
+
+use crate::helpers::{
+    handler_req::build_handler_req,
+    server::{build_engine, build_engine_with},
+};
 
 struct SearchForm {
     form: Forms,

@@ -3,9 +3,10 @@
 //! Stores **hashed** password-reset tokens (never the raw token). The raw token
 //! lives only in the email link; the server hashes the incoming token and looks
 //! up the row, so a DB read leak cannot be replayed.
-use crate::schema::pk::Pk;
 use chrono::NaiveDateTime;
 use sea_orm::entity::prelude::*;
+
+use crate::schema::pk::Pk;
 
 /// SeaORM model for a row of `eihwaz_reset_tokens` — one outstanding
 /// password-reset request for a user.

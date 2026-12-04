@@ -9,16 +9,17 @@
 mod features;
 mod primary_key;
 
-pub(in crate::master) use features::TreatFeatures;
 #[cfg(test)]
 pub(in crate::master) use features::features_of;
+pub(in crate::master) use features::{EngineData, TreatFeatures, engines_of};
 pub(in crate::master) use primary_key::TreatPrimaryKey;
 
 #[cfg(test)]
 mod tests {
-    use super::{features::features_of, primary_key::pk_of};
     use runique_dsl::ast::PkType;
     use runique_i18n::t;
+
+    use super::{features::features_of, primary_key::pk_of};
 
     /// Cargo's description of a project whose `runique` has `features`.
     fn metadata(features: &[&str]) -> String {

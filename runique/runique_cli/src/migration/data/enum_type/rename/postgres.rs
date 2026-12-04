@@ -1,7 +1,8 @@
-use crate::migration::data::enum_type::type_name;
 use sea_orm::DbErr;
 use sea_orm_migration::SchemaManager;
 use sea_query::{Alias, extension::postgres::Type};
+
+use crate::migration::data::enum_type::type_name;
 
 /// Renames the enum type `from` to `to`, in place: columns hold a type by
 /// what it is, not by its name, and follow without being written to.

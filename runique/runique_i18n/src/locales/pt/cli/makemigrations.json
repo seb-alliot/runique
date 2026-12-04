@@ -43,7 +43,8 @@
     "key_name_too_long": "  {} ({} caracteres, máx. {}) — encurte o nome da tabela, '{}' ou o nome da tabela de destino",
     "index_name_too_long": "  {} ({} caracteres, máx. {}) — encurte os nomes de tabela ou de colunas deste índice",
     "destructive_drop_enum_type": "  {}: o tipo enum {} é eliminado com a tabela, quando nenhuma coluna o usa",
-    "enum_value_without_change": "O valor `{}` sai do enum `{}`, mas estas colunas usam-no: {}\nO Runique não adivinha o que acontece às suas linhas: no valor que devem tomar, declare `[changed_from: \"{}\"]`. `--force` não levanta esta recusa. Nada foi escrito."
+    "enum_value_without_change": "O valor `{}` sai do enum `{}`, mas estas colunas usam-no: {}\nO Runique não adivinha o que acontece às suas linhas: no valor que devem tomar, declare `[changed_from: \"{}\"]`. `--force` não levanta esta recusa. Nada foi escrito.",
+    "sqlite_key_change": "Tabela `{}`: uma chave estrangeira é adicionada ou retirada desta tabela existente. O SQLite não o consegue fazer sem reconstruir a tabela, algo que o Runique ainda não suporta. Retire a alteração da chave do modelo, ou faça-a em PostgreSQL ou MySQL. `--force` não levanta esta recusa. Nada foi escrito."
   },
   "info": {
     "files_ready": "{} arquivo(s) pronto(s) para migrar.",

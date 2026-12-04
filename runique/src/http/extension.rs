@@ -1,8 +1,8 @@
 //! Axum request extensions: injects the engine (which carries Tera and the config), CSRF, CSP nonce, and current user.
-use crate::auth::current_user::CurrentUser;
 use axum::{body::Body, http::Request};
 
 use crate::{
+    auth::current_user::CurrentUser,
     security::{csp_nonce::CspNonce, csrf::CsrfToken},
     utils::aliases::{AEngine, OAEngine, OCspNonce, OCsrfToken, OCurrentUser},
 };

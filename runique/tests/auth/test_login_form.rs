@@ -5,6 +5,8 @@
 //!   (et les méthodes générées par impl_form_access! dans macros/forms/impl_form.rs)
 //! - build_form_for_test, clean_field, clean, is_valid
 
+use std::{collections::HashMap, sync::Arc};
+
 use axum::http::Method;
 use runique::{
     auth::LoginAdmin,
@@ -13,7 +15,6 @@ use runique::{
         traits::runique_form::{FormAccess, RuniqueForm, build_form_for_test},
     },
 };
-use std::{collections::HashMap, sync::Arc};
 use tera::Tera;
 
 // ── Helper ────────────────────────────────────────────────────────────────────

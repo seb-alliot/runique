@@ -1,10 +1,11 @@
 //! The launch of `migration up`: every pending migration applied, or none.
-use super::engine::unsupported;
 use sea_orm::{ConnectionTrait, DbBackend, DbErr, TransactionTrait};
 use sea_orm_migration::{
     IntoSchemaManagerConnection, MigrationTrait, MigratorTrait, MigratorTraitSelf,
 };
 use sea_query::DynIden;
+
+use super::engine::unsupported;
 
 /// A project's migrator with Runique's own `up`; everything else stays
 /// SeaORM's. The `main.rs` of the `migration` crate hands it to `run_cli`.
@@ -44,10 +45,11 @@ impl<M: MigratorTrait + Send + Sync> MigratorTraitSelf for RuniqueMigrator<M> {
 
 #[cfg(all(test, feature = "sqlite"))]
 mod tests {
-    use super::*;
     use sea_orm::{Database, DatabaseConnection};
     use sea_orm_migration::{MigrationName, SchemaManager};
     use sea_query::{Alias, ColumnDef, IntoIden, Order, Query, Table};
+
+    use super::*;
 
     const RECORDS: &str = "rq_own_records";
 

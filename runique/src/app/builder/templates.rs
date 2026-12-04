@@ -1,6 +1,11 @@
 //! The templates at startup: the admin's replaced blocks written into its
 //! pages, Tera loaded, then the replaced pages checked against what they get.
 #[cfg(feature = "admin")]
+use std::collections::HashSet;
+
+use tera::Tera;
+
+#[cfg(feature = "admin")]
 use crate::app::staging::AdminStaging;
 use crate::{
     config::RuniqueConfig,
@@ -8,9 +13,6 @@ use crate::{
     templates::loader::{Integrity, TemplateLoader},
     utils::aliases::ARlockmap,
 };
-#[cfg(feature = "admin")]
-use std::collections::HashSet;
-use tera::Tera;
 
 /// Tera with every template of the project and of Runique, and the
 /// integrity hashes of the static files.

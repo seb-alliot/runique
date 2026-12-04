@@ -1,5 +1,6 @@
-use crate::utils::Refusal;
 use anyhow::Result;
+
+use crate::utils::Refusal;
 
 /// The features of `runique` that are on in the project, in cargo's
 /// description of it (`cargo metadata`): the ones the project asks for and

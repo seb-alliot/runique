@@ -1,9 +1,10 @@
 //! Read 3.3: a migration the database applied that `lib.rs` doesn't name.
-use super::ValidateParallel;
-use crate::migration::{builder_data::read::ReadState, utils::migration_status::refuse_unknown};
 use anyhow::Result;
 #[cfg(test)]
 use runique_i18n::tf;
+
+use super::ValidateParallel;
+use crate::migration::{builder_data::read::ReadState, utils::migration_status::refuse_unknown};
 
 pub(in crate::migration::builder_data::read) struct ValidateUnknown {
     pub(in crate::migration::builder_data::read) state: ReadState,

@@ -1,6 +1,5 @@
 //! The language of each visitor: read from the `Accept-Language` header of
 //! the request, for the time of that request.
-use crate::translation::{Lang, with_lang};
 use axum::{
     body::Body,
     extract::Request,
@@ -8,6 +7,8 @@ use axum::{
     middleware::Next,
     response::Response,
 };
+
+use crate::translation::{Lang, with_lang};
 
 /// Answers the request in the language its browser asks for, when Runique or
 /// the project has it; in the application's own otherwise.

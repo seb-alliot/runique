@@ -4,13 +4,15 @@
 //!
 //! A value that can't be read is an error the caller shows on the form — never
 //! a default (`0`, `false`) saved in its place.
+use std::error::Error;
+
+use sea_orm::DbErr;
+
 use crate::{
     security::password::{PasswordService, hash, password_get},
     translation::tf,
     utils::aliases::StrMap,
 };
-use sea_orm::DbErr;
-use std::error::Error;
 
 /// Why a value from the form data can't be saved.
 #[derive(Debug, Clone, PartialEq, Eq)]

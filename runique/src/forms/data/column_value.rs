@@ -1,5 +1,7 @@
 //! A field's cleaned text, read into the value its column stores. One reading
 //! for every field type, the same `admin_from_form` makes from the model.
+use sea_orm::{Value, sea_query::ColumnType};
+
 use crate::{
     forms::{
         config::field_config::FieldConfig,
@@ -7,7 +9,6 @@ use crate::{
     },
     translation::t,
 };
-use sea_orm::{Value, sea_query::ColumnType};
 
 /// A field's value read as its column, or as `default` — what the field type
 /// stores when no column was given to it. `Ok(None)` when empty.
@@ -134,9 +135,10 @@ pub(crate) fn null_value(column: &ColumnType) -> Option<Value> {
 
 #[cfg(test)]
 mod null_value_tests {
-    use super::*;
     use chrono::{DateTime, NaiveDate, NaiveDateTime, NaiveTime, Utc};
     use sea_orm::sea_query::{Alias, IntoIden, StringLen};
+
+    use super::*;
 
     #[test]
     fn text_like_columns_give_a_string_null() {

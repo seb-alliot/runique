@@ -1,11 +1,12 @@
+use sea_orm::DbErr;
+use sea_orm_migration::SchemaManager;
+use sea_query::ForeignKeyCreateStatement;
+
 use crate::migration::{
     data::key::{add_in_place, drop_in_place},
     runtime::engine::key_support,
     types::KeySupport,
 };
-use sea_orm::DbErr;
-use sea_orm_migration::SchemaManager;
-use sea_query::ForeignKeyCreateStatement;
 
 /// Gives the foreign key `old_name` of `table` the name of `key`, which says
 /// the same thing: after a table rename, the name still holds the former

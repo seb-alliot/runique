@@ -3,11 +3,8 @@
 //
 // Stack : csrf_router — csrf_middleware (GET seulement, token validé).
 
-use crate::helpers::{
-    assert::body_str,
-    request,
-    server::{build_engine, build_engine_with},
-};
+use std::sync::Arc;
+
 use axum::{
     Router,
     body::Body,
@@ -22,9 +19,14 @@ use runique::{
     middleware::security::csrf::csrf_middleware,
     utils::aliases::{AEngine, AppResult},
 };
-use std::sync::Arc;
 use tera::Tera;
 use tower_sessions::{MemoryStore, SessionManagerLayer};
+
+use crate::helpers::{
+    assert::body_str,
+    request,
+    server::{build_engine, build_engine_with},
+};
 
 // ── Middlewares d'injection ─────────────────────────────────────────────────
 

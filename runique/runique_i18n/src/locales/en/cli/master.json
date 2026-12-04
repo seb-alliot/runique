@@ -3,6 +3,9 @@
     "database_unreachable": "Could not connect to the database: {}",
     "engine_not_in_features": "The database of .env is {}, but the project is not compiled for it: the engine features of runique are [{}].\n\nIf .env points at the wrong database, set DB_ENGINE and DATABASE_URL to the engine of the project.\nTo use {} instead, give runique the feature `{}` in the project's Cargo.toml and in migration/Cargo.toml.\n\nNothing was written.",
     "project_pk_cargo": "Could not read the project's features with cargo: {}\nThe engine of the project and the type of `Pk` come from runique's features in the project's Cargo.toml (`sqlite`, `postgres`, `mysql`; `big-pk`, `pk-uuid`). Run the command from the project root.",
-    "project_pk_no_runique": "`runique` is not a dependency of the project run here: no way to know its engine or what `Pk` stands for. Run the command from the project root."
+    "project_pk_no_runique": "`runique` is not a dependency of the project run here: no way to know its engine or what `Pk` stands for. Run the command from the project root.",
+    "engine_changed": "`.env` uses {} (feature `{}`), but `migration/Cargo.toml` asks `runique` for: {}. The `.env`, the app's `Cargo.toml` and `migration/Cargo.toml` must name the same engine. Runique writes part of the migrations for the engine of the project: a project already migrated can't change engine, start again from a fresh database and new migrations (see the Database documentation).",
+    "migration_manifest_unreadable": "`{}` can't be read as a Cargo.toml: {}",
+    "crate_missing": "Migration crate not found: '{}' has no Cargo.toml."
   }
 }

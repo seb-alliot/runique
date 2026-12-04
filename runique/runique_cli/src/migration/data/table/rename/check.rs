@@ -1,8 +1,9 @@
-use super::RenameTable;
-use crate::utils::Refusal;
 use anyhow::Result;
 #[cfg(test)]
 use runique_i18n::tf;
+
+use super::RenameTable;
+use crate::utils::Refusal;
 
 /// Refuses two tables that both come from one: `renames` are the renames
 /// that hold, in the order they were declared.

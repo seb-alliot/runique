@@ -10,6 +10,8 @@
 pub(crate) mod engine;
 mod launch;
 
+pub use launch::RuniqueMigrator;
+
 pub use crate::migration::data::{
     enum_type::{
         create::execute as create_enum_type, delete::execute as drop_enum_type,
@@ -21,15 +23,15 @@ pub use crate::migration::data::{
         key_changes_supported, rename::execute as rename_foreign_key,
     },
 };
-pub use launch::RuniqueMigrator;
 
 #[cfg(all(test, feature = "sqlite"))]
 mod tests {
-    use super::*;
     use runique_i18n::tf;
     use sea_orm::{ConnectionTrait, Database, DbErr};
     use sea_orm_migration::SchemaManager;
     use sea_query::{Alias, ColumnDef, ForeignKey, Table};
+
+    use super::*;
 
     /// SQLite with a `menus` table.
     async fn sqlite() -> sea_orm::DatabaseConnection {

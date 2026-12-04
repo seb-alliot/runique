@@ -2,10 +2,6 @@
 //! Couvre : generate_create_file, generate_alter_file,
 //!          generate_snapshot_file
 
-use crate::migration::{
-    added_column, added_index, added_key, alter_file, created_of, deleted_of, dropped_column,
-    dropped_index, dropped_key, updated_column, updated_of,
-};
 use runique_cli::{
     db::DatabaseEngine,
     migration::{
@@ -14,6 +10,11 @@ use runique_cli::{
         generate_snapshot_file,
         types::{ParsedColumn, ParsedFk, ParsedIndex, ParsedSchema},
     },
+};
+
+use crate::migration::{
+    added_column, added_index, added_key, alter_file, created_of, deleted_of, dropped_column,
+    dropped_index, dropped_key, updated_column, updated_of,
 };
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -1067,7 +1068,7 @@ fn test_create_in_cycle_keeps_a_forward_key_out_of_the_table_body() {
     let forward = generate_create_file_in_cycle(
         &created,
         &CycleKeys {
-            forward: vec![&schema.foreign_keys[0]],
+            forward: vec![schema.foreign_keys[0].clone()],
             closing: vec![],
         },
     );

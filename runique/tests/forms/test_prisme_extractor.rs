@@ -4,7 +4,6 @@
 // Stratégie : router oneshot avec middleware injectant les extensions nécessaires.
 // GET requests utilisées pour éviter la validation CSRF (check_csrf passe sur GET/HEAD).
 
-use crate::helpers::{assert::assert_status, request, server::build_engine};
 use axum::{
     Router,
     body::Body,
@@ -21,6 +20,8 @@ use runique::{
     utils::aliases::AEngine,
 };
 use tower_sessions::{MemoryStore, SessionManagerLayer};
+
+use crate::helpers::{assert::assert_status, request, server::build_engine};
 
 // ── Middleware : injecte l'engine (qui porte la config) dans les extensions ──
 

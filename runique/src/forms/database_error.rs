@@ -166,9 +166,10 @@ impl Forms {
 
 #[cfg(test)]
 mod database_error_tests {
+    use sea_orm::DbErr;
+
     use super::Forms;
     use crate::{forms::fields::TextField, translation::t};
-    use sea_orm::DbErr;
 
     fn form_with(name: &str) -> Forms {
         let mut form = Forms::new("csrf");
@@ -200,16 +201,18 @@ mod database_error_tests {
 
 #[cfg(all(test, any(feature = "sqlite", feature = "postgres", feature = "mysql")))]
 mod driver_error_tests {
+    use std::sync::Arc;
+
+    use sea_orm::{
+        DbErr, RuntimeErr,
+        sqlx::error::{DatabaseError, ErrorKind},
+    };
+
     use super::Forms;
     use crate::{
         forms::fields::TextField,
         translation::{t, tf},
     };
-    use sea_orm::{
-        DbErr, RuntimeErr,
-        sqlx::error::{DatabaseError, ErrorKind},
-    };
-    use std::sync::Arc;
 
     #[derive(Debug)]
     struct FakeDb {

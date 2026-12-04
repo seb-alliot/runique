@@ -1,12 +1,12 @@
 //! `meta: { ordering:, unique_together:, indexes:, verbose_name:, ... }`
 //! block parsing.
-use crate::ast::MetaDef;
-use crate::message::say;
 use runique_i18n::keys::crates::dsl::error;
 use syn::{
     Ident, LitStr, Result, Token,
     parse::{Parse, ParseStream},
 };
+
+use crate::{ast::MetaDef, message::say};
 
 /// A `[(col, col), (col, col), ...]` list, as used by both `unique_together`
 /// and `indexes` — same shape, parsed once here instead of twice.

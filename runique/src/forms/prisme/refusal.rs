@@ -1,9 +1,10 @@
 //! Why a request body was refused, kept small until it becomes the response.
-use crate::errors::{ErrorContext, too_large};
 use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
+
+use crate::errors::{ErrorContext, too_large};
 
 /// A body Aegis refused. The response is only built when Axum asks for it:
 /// a `Response` as the error of every function reading the body would make
@@ -30,10 +31,12 @@ impl IntoResponse for BodyRefusal {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+
+    use http_body_util::BodyExt;
+
     use super::*;
     use crate::errors::FrameworkTooLarge;
-    use http_body_util::BodyExt;
-    use std::sync::Arc;
 
     async fn body(response: Response) -> String {
         let bytes = response.into_body().collect().await.unwrap().to_bytes();

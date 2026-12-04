@@ -1,9 +1,10 @@
 //! The blocks a page is made of, each with its HTML and, when it has one, its
 //! stylesheet. The developer replaces either: a `Block` globally or for one
 //! model, a `GlobalBlock` globally only (layout, and pages about no model).
+use std::collections::HashMap;
+
 use super::page::PathAdminTemplate;
 use crate::templates::constants::admin_block;
-use std::collections::HashMap;
 
 /// A block of a model's page: replaceable globally or for one model.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

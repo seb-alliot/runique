@@ -1,4 +1,12 @@
 //! Champs texte : `TextField`, `EmailField`, `UrlField`, `TextAreaField`, `PasswordField`.
+use async_trait::async_trait;
+use sea_orm::{
+    Value,
+    sea_query::{ColumnType, StringLen},
+};
+use serde::Serialize;
+use validator::ValidateEmail;
+
 pub use crate::forms::generic::GenericField;
 use crate::{
     forms::{
@@ -13,13 +21,6 @@ use crate::{
     translation::{t, tf},
     utils::aliases::ATera,
 };
-use async_trait::async_trait;
-use sea_orm::{
-    Value,
-    sea_query::{ColumnType, StringLen},
-};
-use serde::Serialize;
-use validator::ValidateEmail;
 
 /// Whether `value` is an absolute `http` / `https` URL. Read by the parser
 /// browsers follow, so what it says is what an `href` would do:

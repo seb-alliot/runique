@@ -3,8 +3,9 @@
 mod compensation;
 mod transaction;
 
-use crate::{master::Connection, migration::utils::launch_crate};
 use anyhow::Result;
+
+use crate::{master::Connection, migration::utils::launch_crate};
 
 /// Launches the migration crate with `up` and waits for its answer.
 pub(super) async fn treat(connection: Connection, migrations_path: &str) -> Result<()> {

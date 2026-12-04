@@ -6,11 +6,12 @@
 //! Postgres/MySQL need `docker compose -f docker-compose.yml up -d` and their
 //! URL in `.env.test`; without it, those tests return early.
 
-use crate::helpers::{db, db_mysql, db_postgres};
 use runique::sea_orm::{ConnectionTrait, DatabaseConnection};
 use runique_cli::migration::applied_migrations;
 use sea_query::{Alias, ColumnDef, Query, Table};
 use serial_test::serial;
+
+use crate::helpers::{db, db_mysql, db_postgres};
 
 const OLDER: &str = "m000000_000001_runique_eihwaz_users";
 const NEWER: &str = "m20260101_000000_create_notes_table";

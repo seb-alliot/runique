@@ -1,5 +1,12 @@
 //! An account's groups: the ones the actor manages it may join or leave.
 //! Never a form field of the account: only this operation writes them.
+use std::collections::HashSet;
+
+use sea_orm::{
+    ColumnTrait, ConnectionTrait, DbErr, EntityTrait, QueryFilter, QueryOrder, Set,
+    TransactionTrait,
+};
+
 use super::{
     refusal::{Refusal, RefusalReason},
     rights_grid::may_set_group,
@@ -15,11 +22,6 @@ use crate::{
     schema::pk::Pk,
     utils::aliases::ADb,
 };
-use sea_orm::{
-    ColumnTrait, ConnectionTrait, DbErr, EntityTrait, QueryFilter, QueryOrder, Set,
-    TransactionTrait,
-};
-use std::collections::HashSet;
 
 fn refused(reason: RefusalReason) -> DbErr {
     DbErr::Custom(Refusal::new(reason).message())

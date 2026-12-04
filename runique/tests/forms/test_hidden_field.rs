@@ -1,7 +1,8 @@
 // Tests pour HiddenField (champs cachés et CSRF)
 
-use runique::forms::{fields::hidden::HiddenField, traits::form_field::FormField};
 use std::sync::Arc;
+
+use runique::forms::{fields::hidden::HiddenField, traits::form_field::FormField};
 use tera::Tera;
 
 fn minimal_tera() -> Arc<Tera> {

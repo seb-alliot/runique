@@ -1,6 +1,7 @@
-use crate::model::ast::{FieldDef, FieldOption, FieldType, ModelInput, PkType};
 use proc_macro2::TokenStream as TokenStream2;
 use quote::quote;
+
+use crate::model::ast::{FieldDef, FieldOption, FieldType, ModelInput, PkType};
 
 // ── ActiveModel ───────────────────────────────────────────────
 pub fn generate_active_model(model: &ModelInput) -> TokenStream2 {

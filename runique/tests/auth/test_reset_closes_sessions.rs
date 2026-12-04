@@ -4,11 +4,8 @@
 //! revocation the database refuses changes nothing. A logout or a sign-in
 //! that can't revoke the previous session says so instead of pretending.
 
-use crate::helpers::{
-    db,
-    framework_tables::{RESET_TOKENS_DDL, SESSIONS_DDL, USERS_DDL},
-    pk::{pk, pk_sql_literal},
-};
+use std::time::Duration;
+
 use axum::{Router, extract::Path, routing::get};
 use runique::{
     app::RuniqueApp,
@@ -20,7 +17,12 @@ use runique::{
     security::{password::PasswordConfig, reset_token},
 };
 use serial_test::serial;
-use std::time::Duration;
+
+use crate::helpers::{
+    db,
+    framework_tables::{RESET_TOKENS_DDL, SESSIONS_DDL, USERS_DDL},
+    pk::{pk, pk_sql_literal},
+};
 
 const NEW_PASSWORD: &str = "Brand-new passw0rd!";
 

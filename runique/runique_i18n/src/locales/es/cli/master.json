@@ -3,6 +3,9 @@
     "database_unreachable": "No se pudo conectar a la base de datos: {}",
     "engine_not_in_features": "La base de datos de .env es {}, pero el proyecto no está compilado para ella: las features de motor de runique son [{}].\n\nSi .env apunta a la base equivocada, ponga DB_ENGINE y DATABASE_URL en el motor del proyecto.\nPara usar {} en su lugar, dé a runique la feature `{}` en el Cargo.toml del proyecto y en migration/Cargo.toml.\n\nNo se ha escrito nada.",
     "project_pk_cargo": "No se pudieron leer las features del proyecto con cargo: {}\nEl motor del proyecto y el tipo de `Pk` vienen de las features de runique en el Cargo.toml del proyecto (`sqlite`, `postgres`, `mysql`; `big-pk`, `pk-uuid`). Ejecute el comando desde la raíz del proyecto.",
-    "project_pk_no_runique": "`runique` no es una dependencia del proyecto ejecutado aquí: no se puede saber cuál es su motor ni qué vale `Pk`. Ejecute el comando desde la raíz del proyecto."
+    "project_pk_no_runique": "`runique` no es una dependencia del proyecto ejecutado aquí: no se puede saber cuál es su motor ni qué vale `Pk`. Ejecute el comando desde la raíz del proyecto.",
+    "engine_changed": "`.env` usa {} (feature `{}`), pero `migration/Cargo.toml` pide a `runique`: {}. El `.env`, el `Cargo.toml` de la aplicación y `migration/Cargo.toml` deben nombrar el mismo motor. Runique escribe parte de las migraciones para el motor del proyecto: un proyecto ya migrado no puede cambiar de motor, empiece de nuevo con una base nueva y migraciones nuevas (vea la documentación de Base de datos).",
+    "migration_manifest_unreadable": "`{}` no se puede leer como un Cargo.toml: {}",
+    "crate_missing": "No se encontró el crate de migraciones: '{}' no contiene Cargo.toml."
   }
 }

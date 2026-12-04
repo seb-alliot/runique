@@ -1,6 +1,5 @@
 //! `text_eq_ci`: the lookup behind `bulk_create`'s duplicate check — `Gluten`
 //! and `gluten` are the same value, `Lait` is not.
-use crate::helpers::db::{exec, fresh_db_with_schema};
 use runique::{
     db::sql_dialect::text_eq_ci,
     sea_orm::{
@@ -9,6 +8,8 @@ use runique::{
     },
     utils::aliases::ADb,
 };
+
+use crate::helpers::db::{exec, fresh_db_with_schema};
 
 async fn count(db: &ADb, value: &str) -> i64 {
     let query = Query::select()

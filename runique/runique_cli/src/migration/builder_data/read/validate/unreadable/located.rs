@@ -6,8 +6,9 @@ pub(crate) fn located(err: &syn::Error) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::located;
     use syn::spanned::Spanned;
+
+    use super::located;
 
     #[test]
     fn an_error_says_its_line_and_its_column_counted_from_one() {

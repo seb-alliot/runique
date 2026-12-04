@@ -1,31 +1,27 @@
-//! Orchestrator 2.1.3: the migration each file of the run starts from.
+//! BuilderOrder 2, the files: the migration each file of the run starts from.
 use super::*;
 
-/// A file of the run, as the sort lists it: its stage, the name of its
-/// module, and the migration it starts from.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// A file of the run, as the organizer hands it to the build: the name of
+/// its module, the migration it starts from, and what it changes.
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) struct RunFile {
-    pub(crate) stage: Stage,
     pub(crate) module: String,
     pub(crate) from: String,
-}
-
-impl RunFile {
-    /// What the file is about, as its name says it.
-    pub(crate) fn target(&self) -> Option<ModuleTarget<'_>> {
-        module_target(&self.module)
-    }
+    pub(crate) changes: FileChanges,
 }
 
 /// Says, for each file of `files`, the files of the run in the order they
 /// are written, which migration it starts from: the last one about the same
 /// thing among `starting_points`, the migrations of the project, and the
 /// files the run puts before it; `none` when there is none.
-pub(crate) fn from_point(files: Vec<(Stage, String)>, starting_points: &[String]) -> Vec<RunFile> {
+pub(crate) fn from_point(
+    files: Vec<(FileChanges, String)>,
+    starting_points: &[String],
+) -> Vec<RunFile> {
     let mut before: Vec<String> = starting_points.to_vec();
     files
         .into_iter()
-        .map(|(stage, module)| {
+        .map(|(changes, module)| {
             let target = module_target(&module);
             let from = before
                 .iter()
@@ -35,57 +31,22 @@ pub(crate) fn from_point(files: Vec<(Stage, String)>, starting_points: &[String]
                 .to_string();
             before.push(module.clone());
             RunFile {
-                stage,
                 module,
                 from,
+                changes,
             }
         })
         .collect()
-}
-
-/// The module of the file of `stage` about `target`, among the files of the
-/// run; `None` when the run has no such file.
-pub(crate) fn module_of<'a>(
-    files: &'a [RunFile],
-    stage: Stage,
-    target: ModuleTarget<'_>,
-) -> Option<&'a str> {
-    files
-        .iter()
-        .find(|file| file.stage == stage && file.target() == Some(target))
-        .map(|file| file.module.as_str())
-}
-
-/// What each file of the run starts from: the files of the run, listed
-/// once in the order they are written, each with the migration it starts
-/// from. The build and the writing both read this list.
-pub(crate) struct SortFromPoint {
-    pub(crate) from: Vec<RunFile>,
-}
-
-impl SortFromPoint {
-    /// Lists the files of the run on what the variants answered (`diff`)
-    /// and the order of the tables (`order`), and says which migration each
-    /// starts from among `starting_points` and the files before it. The
-    /// files are named here: with the first second, from now on, that no
-    /// migration of `starting_points` carries, a migration that was applied
-    /// being never written again.
-    pub(crate) fn of(diff: &Diff, order: &SortOrder, starting_points: &[String]) -> Self {
-        let timestamp = timestamp(Utc::now(), starting_points);
-        Self {
-            from: from_point(run_files(&timestamp, diff, order), starting_points),
-        }
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn listed(files: &[(Stage, &str)]) -> Vec<(Stage, String)> {
+    fn listed(files: &[(Stage, &str)]) -> Vec<(FileChanges, String)> {
         files
             .iter()
-            .map(|(stage, module)| (*stage, (*module).to_string()))
+            .map(|(stage, module)| (FileChanges::of_stage(*stage), (*module).to_string()))
             .collect()
     }
 
@@ -176,42 +137,5 @@ mod tests {
         );
         assert_eq!(from_of(&files), ["none"]);
         assert!(from_point(Vec::new(), &[]).is_empty());
-    }
-
-    #[test]
-    fn the_module_of_a_file_is_found_by_its_stage_and_what_it_is_about() {
-        let files = from_point(
-            listed(&[
-                (Stage::RenameEnums, "m20260101_000000_rename_category_enum"),
-                (Stage::Tables, "m20260101_000000_alter_category_table"),
-                (Stage::Tables, "m20260101_000000_extend_users_table"),
-                (Stage::EnumValues, "m20260101_000000_alter_category_enum"),
-            ]),
-            &[],
-        );
-        let category = ModuleTarget::Enum("category");
-        assert_eq!(
-            module_of(&files, Stage::RenameEnums, category),
-            Some("m20260101_000000_rename_category_enum")
-        );
-        assert_eq!(
-            module_of(&files, Stage::EnumValues, category),
-            Some("m20260101_000000_alter_category_enum")
-        );
-        assert_eq!(
-            module_of(&files, Stage::Tables, ModuleTarget::Table("category")),
-            Some("m20260101_000000_alter_category_table")
-        );
-        assert_eq!(
-            module_of(&files, Stage::Tables, ModuleTarget::Extend("users")),
-            Some("m20260101_000000_extend_users_table")
-        );
-        // Not in this stage, or not this kind of thing.
-        assert_eq!(module_of(&files, Stage::CreateEnums, category), None);
-        assert_eq!(
-            module_of(&files, Stage::Tables, ModuleTarget::Table("users")),
-            None
-        );
-        assert_eq!(files[1].target(), Some(ModuleTarget::Table("category")));
     }
 }

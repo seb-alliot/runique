@@ -414,6 +414,12 @@ fn a_key_added_later_keeps_its_actions_and_its_way_back(engine: &TestEngine) {
         let after = format!(
             r#"model! {{ Child, table: "child", pk: id => i32, {{ owner_id: int [nullable] }}, relations: {{ belongs_to: owner via owner_id {action} }} }}"#
         );
+        if let DatabaseEngine::SQLite = engine.engine {
+            fs::write(format!("{entities}/child.rs"), &after).unwrap();
+            let error = run_on(&entities, &path, true, engine).unwrap_err();
+            assert!(is_sqlite_key_refusal(&error), "{error}");
+            continue;
+        }
         write_and_run(&entities, &path, &[("child", &after)], true, engine);
 
         let alter = migration(&path, "alter_child_table");
@@ -479,6 +485,13 @@ fn an_altered_table_runs_its_statements_in_order_and_undoes_them_backwards(engin
         engine,
     );
     let applied_module = written(&path).len();
+    // Under SQLite, the keys of `bakery` that change stop the run.
+    if let DatabaseEngine::SQLite = engine.engine {
+        fs::write(format!("{entities}/shop.rs"), SHOP_AFTER).unwrap();
+        let error = run_on(&entities, &path, true, engine).unwrap_err();
+        assert!(is_sqlite_key_refusal(&error), "{error}");
+        return;
+    }
     write_and_run(&entities, &path, &[("shop", SHOP_AFTER)], true, engine);
     assert_eq!(written(&path).len(), applied_module + 1);
 
@@ -882,6 +895,12 @@ fn a_key_dropped_is_added_again_by_its_way_back(engine: &TestEngine) {
         r#", relations: { belongs_to: users via author_id [set_default, restrict] }"#,
     );
     let (entities, path) = applied_models(&dir, &[("users", USERS), ("post", &with_key)], engine);
+    if let DatabaseEngine::SQLite = engine.engine {
+        fs::write(format!("{entities}/post.rs"), POSTS_PLAIN).unwrap();
+        let error = run_on(&entities, &path, true, engine).unwrap_err();
+        assert!(is_sqlite_key_refusal(&error), "{error}");
+        return;
+    }
     write_and_run(&entities, &path, &[("post", POSTS_PLAIN)], true, engine);
 
     let alter = migration(&path, "alter_posts_table");

@@ -3,14 +3,16 @@
 //! it loads it: the preprocessor writes the developer's path in, behind a test
 //! on the page's model, Runique's template as the fallback. Tera then checks
 //! every include, a missing template refusing the boot.
+use std::collections::HashSet;
+
+use tera::Tera;
+
 use super::{
     block::{Block, GlobalBlock},
     page::{AdminTemplate, ModelTemplates},
     stylesheet::Page,
 };
 use crate::{admin::constants::ADMIN_MESSAGE_KEYS, templates::loader::BlockDispatch};
-use std::collections::HashSet;
-use tera::Tera;
 
 /// `text` as a Tera string literal's content, refused when it could close
 /// the literal or open a tag: a key or a path is written into the template.
