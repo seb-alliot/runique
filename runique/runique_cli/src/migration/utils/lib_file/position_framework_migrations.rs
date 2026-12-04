@@ -9,6 +9,9 @@ const FRAMEWORK_MIGRATIONS: [&str; 5] = [
     "Box::new(migrations_table::EihwazResetTokensMigration)",
 ];
 
+/// Puts the framework's migrations first in `state`, in the order they must
+/// run, and takes out the project modules that would create the framework's own
+/// tables again.
 pub(crate) fn position_framework_migrations(state: &mut LibState) {
     state.uses_migrations_table = true;
 

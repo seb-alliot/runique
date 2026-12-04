@@ -7,5 +7,8 @@
     "engine_changed": "`.env` 使用 {}（feature `{}`），但 `migration/Cargo.toml` 向 `runique` 请求的是：{}。`.env`、应用的 `Cargo.toml` 和 `migration/Cargo.toml` 必须指定同一个数据库引擎。Runique 会按项目的引擎编写部分迁移：已迁移的项目不能更换引擎，请从新的数据库和新的迁移重新开始（参见数据库文档）。",
     "migration_manifest_unreadable": "无法将 `{}` 读取为 Cargo.toml：{}",
     "crate_missing": "未找到迁移 crate：'{}' 中没有 Cargo.toml。"
+  },
+  "info": {
+    "waiting_lock": "此项目上正在运行另一个 `runique` 命令：等待其结束…"
   }
 }

@@ -8,6 +8,7 @@ pub mod message;
 mod parser;
 pub mod transform_name;
 pub mod types;
+mod utils;
 
 pub use column_type::ColumnType;
 pub use parser::{form_field::form_field_to_field_def, pk::with_project_pk};

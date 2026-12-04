@@ -7,5 +7,8 @@
     "engine_changed": "`.env` は {}（feature `{}`）を使っていますが、`migration/Cargo.toml` は `runique` に次を要求しています：{}。`.env`、アプリの `Cargo.toml`、`migration/Cargo.toml` は同じエンジンを指定する必要があります。Runique はマイグレーションの一部をプロジェクトのエンジン向けに書きます：すでにマイグレーション済みのプロジェクトはエンジンを変更できません。新しいデータベースと新しいマイグレーションからやり直してください（データベースのドキュメントを参照）。",
     "migration_manifest_unreadable": "`{}` を Cargo.toml として読み込めません：{}",
     "crate_missing": "マイグレーション crate が見つかりません: '{}' に Cargo.toml がありません。"
+  },
+  "info": {
+    "waiting_lock": "このプロジェクトで別の `runique` コマンドが実行中です：終了を待っています…"
   }
 }

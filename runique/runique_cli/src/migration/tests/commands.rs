@@ -17,6 +17,7 @@ use crate::{
             collect_data::snapshots::*,
             treat::{adopt_extension_lengths, adopt_lengths},
         },
+        data::table,
         tests::{alter_file, compare, compare_renamed, created_of, deleted_of, updated_of},
         types::{ParsedColumn, ParsedFk},
         up::apply::prepare::{extend_snapshot_content, snapshot_upgrades},
@@ -65,23 +66,38 @@ impl TestEngine {
     /// PostgreSQL, in a database of its own for the test `test`; `None`
     /// without the address of the server.
     fn postgres(test: &str) -> Option<Self> {
-        let (url, own) = own_database("DATABASE_URL_PG", test)?;
-        Some(Self {
-            engine: DatabaseEngine::PostgreSQL,
-            url,
-            features: &["orm", "postgres"],
-            _own: own,
-        })
+        Self::on_server(
+            DatabaseEngine::PostgreSQL,
+            "DATABASE_URL_PG",
+            &["orm", "postgres"],
+            test,
+        )
     }
 
     /// MySQL, in a database of its own for the test `test`; `None` without
     /// the address of the server.
     fn mysql(test: &str) -> Option<Self> {
-        let (url, own) = own_database("DATABASE_URL_MYSQL", test)?;
+        Self::on_server(
+            DatabaseEngine::MySQL,
+            "DATABASE_URL_MYSQL",
+            &["orm", "mysql"],
+            test,
+        )
+    }
+
+    /// `engine`, in a database of its own for the test `test` on the server
+    /// whose address `variable` holds; `None` without it.
+    fn on_server(
+        engine: DatabaseEngine,
+        variable: &str,
+        features: &'static [&'static str],
+        test: &str,
+    ) -> Option<Self> {
+        let (url, own) = own_database(variable, test)?;
         Some(Self {
-            engine: DatabaseEngine::MySQL,
+            engine,
             url,
-            features: &["orm", "mysql"],
+            features,
             _own: own,
         })
     }
@@ -345,8 +361,12 @@ fn temp(tag: &str) -> std::path::PathBuf {
 }
 
 /// The manifest of the migration crate in `dir`, as the master looks for it.
-fn write_manifest(dir: &std::path::Path) {
-    fs::write(dir.join("Cargo.toml"), "[package]\nname = \"migration\"\n").unwrap();
+/// How many entries `folder` holds beside its manifest.
+fn files_beside_manifest(folder: &std::path::Path) -> usize {
+    fs::read_dir(folder)
+        .unwrap()
+        .filter(|entry| entry.as_ref().unwrap().file_name() != "Cargo.toml")
+        .count()
 }
 
 fn schema(table: &str, fks: &[&str]) -> ParsedSchema {
@@ -771,8 +791,25 @@ fn built(
     migrations_path: &str,
     starting_points: &[String],
 ) -> Plan {
-    let files = from_point(run_files("20260101_000000", diff, sorted), starting_points);
-    written(&files, migrations_path, EnumStorage::Database)
+    written_from(
+        run_files("20260101_000000", diff, sorted),
+        migrations_path,
+        starting_points,
+    )
+}
+
+/// The plan written from the files `listed`, each starting where
+/// `starting_points` leave it.
+fn written_from(
+    listed: Vec<(FileChanges, String)>,
+    migrations_path: &str,
+    starting_points: &[String],
+) -> Plan {
+    written(
+        &from_point(listed, starting_points),
+        migrations_path,
+        EnumStorage::Database,
+    )
 }
 
 // ── The tag of a migration nothing applied yet ───────────────────────────────
@@ -834,7 +871,10 @@ fn a_tagged_migration_is_still_read_back() {
 
 // ── `commit_plan`: the plan written as one batch ─────────────────────────────
 
-use crate::atomic::tests::TempDir;
+use crate::{
+    atomic::tests::TempDir,
+    migration::tests::{plan_src, write_manifest},
+};
 
 /// A `migration/src` folder holding `lib`, when given; its path.
 fn migrations_src(dir: &TempDir, lib: Option<&str>) -> String {
@@ -842,18 +882,6 @@ fn migrations_src(dir: &TempDir, lib: Option<&str>) -> String {
     // refuses one without its manifest.
     write_manifest(dir.path());
     plan_src(dir, lib)
-}
-
-/// The `src` of a migration crate holding `lib`, without the manifest: for
-/// a plan written straight, without the master.
-fn plan_src(dir: &TempDir, lib: Option<&str>) -> String {
-    let src = dir.join("src");
-    fs::create_dir_all(&src).unwrap();
-    let path = src.to_str().unwrap().to_string();
-    if let Some(content) = lib {
-        fs::write(lib_path(&path), content).unwrap();
-    }
-    path
 }
 
 fn file(path: &str, name: &str, content: &str) -> (String, String) {
@@ -957,6 +985,45 @@ fn a_plan_naming_one_file_twice_is_refused_and_writes_nothing() {
 
     assert_eq!(fs::read_to_string(lib_path(&path)).unwrap(), before);
     assert_eq!(dir.entries(), ["src", "src/lib.rs"]);
+}
+
+// A file of the folder under the name of a migration of the run, whatever
+// its case, is never written over: the run is refused and writes nothing.
+#[test]
+fn a_plan_over_a_file_already_there_is_refused_and_writes_nothing() {
+    for existing in ["m1_create_shop_table.rs", "M1_Create_Shop_Table.rs"] {
+        let dir = TempDir::new();
+        let before = initial_lib();
+        let path = plan_src(&dir, Some(&before));
+        fs::write(format!("{path}/{existing}"), "// mine").unwrap();
+        let plan = Plan {
+            files: vec![file(&path, "m1_create_shop_table.rs", "// shop")],
+            lib_modules: vec!["m1_create_shop_table".to_string()],
+        };
+
+        let error = commit_plan(&plan, &path).unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            tf(
+                runique_i18n::keys::cli::makemigrations::error::FILE_EXISTS,
+                &[format!("{path}/m1_create_shop_table.rs").as_str()]
+            ),
+            "{existing}"
+        );
+        assert_eq!(fs::read_to_string(lib_path(&path)).unwrap(), before);
+        assert_eq!(
+            fs::read_to_string(format!("{path}/{existing}")).unwrap(),
+            "// mine"
+        );
+        let mut left = vec![
+            "src".to_string(),
+            format!("src/{existing}"),
+            "src/lib.rs".to_string(),
+        ];
+        left.sort();
+        assert_eq!(dir.entries(), left);
+    }
 }
 
 #[test]
@@ -1226,14 +1293,10 @@ const STAGES: [(Stage, &str); 5] = [
 /// The plan of a run whose files are `files`, each of a stage and named,
 /// put in the order of the run and written under `m`.
 fn planned(files: &[(Stage, &str)], starting_points: &[String]) -> Plan {
-    let listed = files
-        .iter()
-        .map(|(stage, module)| (FileChanges::of_stage(*stage), module.to_string()))
-        .collect();
-    written(
-        &from_point(super::run_order(listed), starting_points),
+    written_from(
+        super::run_order(FileChanges::listed(files)),
         "m",
-        EnumStorage::Database,
+        starting_points,
     )
 }
 
@@ -1409,10 +1472,7 @@ async fn with_an_unreachable_database_nothing_is_written() {
             )
             .await
             .unwrap_err();
-        let written = fs::read_dir(&migrations)
-            .unwrap()
-            .filter(|entry| entry.as_ref().unwrap().file_name() != "Cargo.toml")
-            .count();
+        let written = files_beside_manifest(&migrations);
         let _ = (
             fs::remove_dir_all(&entities),
             fs::remove_dir_all(&migrations),
@@ -1447,10 +1507,7 @@ async fn an_engine_the_project_is_not_compiled_for_stops_the_command() {
         .await
         .unwrap_err()
         .to_string();
-    let written = fs::read_dir(&migrations)
-        .unwrap()
-        .filter(|entry| entry.as_ref().unwrap().file_name() != "Cargo.toml")
-        .count();
+    let written = files_beside_manifest(&migrations);
     let _ = (
         fs::remove_dir_all(&entities),
         fs::remove_dir_all(&migrations),
@@ -1486,10 +1543,7 @@ async fn without_cargo_s_answer_the_command_stops() {
         .await
         .unwrap_err()
         .to_string();
-    let written = fs::read_dir(&migrations)
-        .unwrap()
-        .filter(|entry| entry.as_ref().unwrap().file_name() != "Cargo.toml")
-        .count();
+    let written = files_beside_manifest(&migrations);
     let _ = (
         fs::remove_dir_all(&entities),
         fs::remove_dir_all(&migrations),
@@ -2215,14 +2269,18 @@ fn a_migrated_table_without_a_model_is_to_drop() {
     };
 
     assert_eq!(
-        names(dropped_tables(snapshots(), &[schema("menus", &[])], &[])),
+        names(table::delete::find(
+            snapshots(),
+            &[schema("menus", &[])],
+            &[]
+        )),
         ["categories", "plats"]
     );
     assert_eq!(
-        names(dropped_tables(snapshots(), &[], &[])),
+        names(table::delete::find(snapshots(), &[], &[])),
         ["categories", "menus", "plats"]
     );
-    assert!(dropped_tables(vec![], &[schema("menus", &[])], &[]).is_empty());
+    assert!(table::delete::find(vec![], &[schema("menus", &[])], &[]).is_empty());
 }
 
 // One line per table, the wording the guard shows: a dropped table reaches
@@ -2645,11 +2703,19 @@ fn a_paused_table_is_not_to_drop() {
     };
 
     assert_eq!(
-        names(dropped_tables(snapshots(), &[], &["menus".to_string()])),
+        names(table::delete::find(
+            snapshots(),
+            &[],
+            &["menus".to_string()]
+        )),
         ["plats"]
     );
     assert_eq!(
-        names(dropped_tables(snapshots(), &[], &["other".to_string()])),
+        names(table::delete::find(
+            snapshots(),
+            &[],
+            &["other".to_string()]
+        )),
         ["menus", "plats"]
     );
 }

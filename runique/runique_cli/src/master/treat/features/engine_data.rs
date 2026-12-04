@@ -1,5 +1,6 @@
-use super::engines_of;
-use crate::{db::DatabaseEngine, master::collect_data::MigrationCrate};
+use crate::{
+    db::DatabaseEngine, master::collect_data::MigrationCrate, utils::init_migrate::Engine,
+};
 
 /// What the master knows of the engines of the project, which the
 /// validation compares (3.1, 3.2, 3.3).
@@ -24,10 +25,10 @@ impl EngineData {
     ) -> Self {
         Self {
             env,
-            app: engines_of(features),
+            app: Engine::engines_of(features),
             migration: migration.map(|read| match read {
                 MigrationCrate::Alone(Ok(features)) => {
-                    MigrationCrate::Alone(Ok(engines_of(&features)))
+                    MigrationCrate::Alone(Ok(Engine::engines_of(&features)))
                 }
                 other => other,
             }),

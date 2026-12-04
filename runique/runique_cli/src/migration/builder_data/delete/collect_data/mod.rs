@@ -43,25 +43,41 @@ impl DeleteFound {
         }
         let mut found = Self::collect_tables(migrated, &state.models, &state.paused, renamed).0;
         for (previous, current) in compared_tables(state, &renamed.tables()) {
-            let renamed = renamed.in_table(&current.table_name);
             // A key or an index that goes still has the name it was given
             // under the name the snapshot has.
             let named_for = previous.table_name.as_str();
-            found.extend(Self::collect_columns(&previous, current, &renamed).0);
-            found.extend(Self::collect_keys(&previous, current, &renamed, named_for).0);
-            found.extend(Self::collect_indexes(&previous, current, &renamed, named_for).0);
+            found.extend(Self::collect_in_table(
+                &previous, current, renamed, named_for,
+            ));
         }
         for (previous, block) in compared_extensions(state) {
             if let Some(previous) = previous {
-                let renamed = renamed.in_table(&block.table_name);
-                let named_for = block.table_name.as_str();
-                found.extend(Self::collect_columns(previous, &block, &renamed).0);
-                found.extend(Self::collect_keys(previous, &block, &renamed, named_for).0);
-                found.extend(Self::collect_indexes(previous, &block, &renamed, named_for).0);
+                found.extend(Self::collect_in_table(
+                    previous,
+                    &block,
+                    renamed,
+                    &block.table_name,
+                ));
             }
         }
         found.extend(Self::collect_enums(&before, &declared, renamed).0);
         Self(found)
+    }
+
+    /// What is deleted in a table that has a snapshot, `previous`: its
+    /// columns, its keys and its indexes, `named_for` being the name its keys
+    /// and indexes were given under.
+    fn collect_in_table(
+        previous: &ParsedSchema,
+        current: &ParsedSchema,
+        renamed: &RenameFound,
+        named_for: &str,
+    ) -> Vec<Delete> {
+        let renamed = renamed.in_table(&current.table_name);
+        let mut found = Self::collect_columns(previous, current, &renamed).0;
+        found.extend(Self::collect_keys(previous, current, &renamed, named_for).0);
+        found.extend(Self::collect_indexes(previous, current, &renamed, named_for).0);
+        found
     }
 
     /// What is deleted in the enums, `previous` being those the database

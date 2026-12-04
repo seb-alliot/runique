@@ -12,6 +12,7 @@ mod manager;
 pub mod private_file;
 mod step;
 mod struct_atomic;
+mod utils;
 
 pub use disk::remove;
 pub use journal::{interrupted, recover_from, recover_from_both};

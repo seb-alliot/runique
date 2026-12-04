@@ -5,6 +5,8 @@ use crate::model::{FieldDef, FieldOption, FieldType, ModelInput, PkType};
 
 // ── Struct SeaORM Model ───────────────────────────────────────
 
+/// The SeaORM `Model` struct of a model, on its table: its primary key, then
+/// one field per declared field.
 pub fn generate_sea_model(model: &ModelInput) -> TokenStream2 {
     let table = &model.table;
     let pk_field = generate_pk_field(model);
@@ -20,19 +22,26 @@ pub fn generate_sea_model(model: &ModelInput) -> TokenStream2 {
     }
 }
 
-fn generate_pk_field(model: &ModelInput) -> TokenStream2 {
-    let name = &model.pk.name;
-    let ty = match model.pk.ty {
+/// The Rust type of a primary key of type `ty`.
+pub fn pk_rust_type(ty: PkType) -> TokenStream2 {
+    match ty {
         PkType::I32 => quote! { i32 },
         PkType::I64 => quote! { i64 },
         PkType::Uuid => quote! { ::sea_orm::prelude::Uuid },
-    };
+    }
+}
+
+fn generate_pk_field(model: &ModelInput) -> TokenStream2 {
+    let name = &model.pk.name;
+    let ty = pk_rust_type(model.pk.ty);
     quote! {
         #[sea_orm(primary_key)]
         pub #name: #ty,
     }
 }
 
+/// The field of the SeaORM `Model` for `field`: its Rust type, in an `Option`
+/// when it is nullable, and its `column_type` when SeaORM needs it.
 pub(crate) fn generate_model_field(field: &FieldDef) -> TokenStream2 {
     let name = &field.name;
     let nullable = field
@@ -57,6 +66,7 @@ pub(crate) fn generate_model_field(field: &FieldDef) -> TokenStream2 {
     }
 }
 
+/// The Rust type a column of type `ty` is read into.
 pub(crate) fn field_type_to_rust(ty: &FieldType) -> TokenStream2 {
     match ty {
         FieldType::String | FieldType::Text | FieldType::Char | FieldType::Varchar(_) => {

@@ -157,9 +157,8 @@ mod tests {
 
     use super::*;
     use crate::auth::{
-        gate::test_support::fixtures::{as_rank, groups_db, pk},
+        gate::test_support::fixtures::{as_rank, groups_db, pk, responsable},
         history,
-        permissions::group,
     };
 
     async fn rank_of(db: &ADb, n: u8) -> Rang {
@@ -170,15 +169,6 @@ mod tests {
                 .unwrap()
                 .unwrap(),
         )
-    }
-
-    async fn responsable(db: &ADb) -> Pk {
-        group::Entity::find_by_id(1)
-            .one(db)
-            .await
-            .unwrap()
-            .unwrap()
-            .responsable_id
     }
 
     /// One row of the admin's (33) own grid.

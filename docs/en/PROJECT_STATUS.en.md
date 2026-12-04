@@ -48,7 +48,7 @@ The `runique` command decided the primary key type and the engine from its own f
 | ✓ | One connection rule for the app and the commands: `DATABASE_URL` first, fallback on the `DB_*` keys when it is incomplete or doesn't answer; keys without `DB_ENGINE` refused; user and password of the keys encoded |
 | ✓ | A database that doesn't match the project is refused: a migration recorded in the database and missing from `lib.rs` stops the command |
 | ✓ | Snapshots checked before any computation: a snapshot that can't be read, or named otherwise than its table, stops the command |
-| ✓ | Generated migration marked "pending": as long as a migration is not applied and finished, `makemigrations` stops, names it and sends to `runique migration up`; it never writes over a migration, even a pending one |
+| ✓ | Generated migration marked "pending": as long as a migration is not applied and finished, `makemigrations` stops, names it and sends to `runique migration up`; it never writes over a migration, even a pending one, nor over a file of the folder that bears the name of a migration of the run: it stops, naming it |
 | ✓ | Two parallel changes to the same table: refused, with the tables involved (each migration notes the one it starts from) |
 | ✓ | Drop a table when its model disappears: asked first (or `--force`), `DROP TABLE IF EXISTS` in `up`, recreation in `down`, reverse FK order, enum types removed once no column uses them; under SQLite, removing the key of a table that stays waits for the table rebuild |
 | ✓ | `managed: false` in a model's `meta`: `makemigrations` no longer generates or drops anything for its table, and recalls the paused tables at every run |
@@ -60,10 +60,10 @@ The `runique` command decided the primary key type and the engine from its own f
 | ☐ | Nullable to `NOT NULL` with a default: fill existing `NULL`s before the constraint |
 | ☐ | Required field added to a table that already holds rows: a choice on the console, give the value of the existing rows or do nothing |
 | ✓ | Column both renamed and modified: the migration renames, then modifies, and the modification goes through the usual guard |
-| ☐ | Detect a default value change |
-| ☐ | `auto_now` or `auto_now_update` added to or removed from an existing column: the default written or removed in the database (today the change is detected, the migration writes no default) |
+| ✓ | Detect a default value change |
+| ✓ | `auto_now` or `auto_now_update` added to or removed from an existing column: the default written or removed in the database (under SQLite, with the table rebuild) |
 | ☐ | `unique` removed from a column: the constraint removed in the database (today the change is detected and written, no engine applies it) |
-| ☐ | Column redefined: its default kept on MySQL, no second unique constraint on PostgreSQL for a column already unique; to confirm by a test on each engine |
+| ☐ | Column redefined: no second unique constraint on PostgreSQL for a column already unique, to confirm by a test; its default is kept on MySQL (it is written with the column) |
 | ☐ | Constraint names read from the database instead of assumed |
 | ✓ | Enums: an enum name is declared only once in the project, otherwise `makemigrations` stops, naming the enum and the models |
 | ✓ | Two tables whose names only differ by upper and lower case (`Post` and `post`) are refused: on Windows and macOS their migration files and their snapshots would be one and the same. An upper case alone is still accepted |
@@ -76,8 +76,8 @@ The `runique` command decided the primary key type and the engine from its own f
 | ✓ | One entry point for `makemigrations` and `migration up`, `down`, `status`: the project is read, checked and connected to once, the same way for all |
 | ✓ | State of each migration read once (present in `lib.rs`, recorded in the database, marked "waiting"), instead of three separate readings |
 | ✓ | `up` and `down` branches of a migration separated: `down` is `up` backwards, each instruction replaced by its inverse |
-| ☐ | Steps of the command laid out in three sets (reading the project and connecting, comparing, writing the files); refusals returned as values and displayed in one place. Done: reading the project and connecting, then reading the models and the snapshots, where a refused run no longer writes anything on its way; this reading no longer stops at the first file it can't read: it notes what it could not read, and the refusal comes once everything is read. Also done: comparing, which returns each change on its own (a table created, a column renamed, a key removed…), and writing the files from these changes; the generated text does not change; then the writing, step by step (order of the files, building, validation, batch declared then written). Also done: the refusals of `makemigrations` returned as values, and what the command displays shown in one place, once it is over. Left: the same for `migration up` and `migration down` |
-| ✓ | A refused `makemigrations` writes the reason in `migration/src/errors/makemigrations/`, one file per table, enum or file involved; the console gives the link to the folder. The folder describes the last run only: a run without error empties it. It is out of git for a project created by `runique new` |
+| ☐ | Steps of the command laid out in three sets (reading the project and connecting, comparing, writing the files); refusals returned as values and displayed in one place. Done: reading the project and connecting, then reading the models and the snapshots, where a refused run no longer writes anything on its way; this reading no longer stops at the first file it can't read: it notes what it could not read, and the refusal comes once everything is read. Also done: comparing, which returns each change on its own (a table created, a column renamed, a key removed…), and writing the files from these changes; the generated text does not change; then the writing, step by step (order of the files, building, validation, batch declared then written). Also done: the refusals of `makemigrations` returned as values, and what the command displays shown in one place, once it is over; the steps of `migration up`, and what it displays shown in the same place. Also done: the generic message of `migration up` and `migration down`, with the link to their errors folder. Left: the steps of `migration down` |
+| ✓ | A refused `makemigrations` writes the reason in `migration/src/errors/makemigrations/`, one file per table, enum or file involved; the console gives the link to the folder. The folder describes the last run only: a run without error empties it. It is out of git for a project created by `runique new`. `migration up` and `migration down` do the same in `errors/up/` and `errors/down/`, with a generic message that names the command; an `up` without error empties its folder |
 | ✓ | Enums: a value renamed in an enum several columns use is written once, in the migration of the enum, with its places |
 | ✓ | Enum values renamed or merged only by `[changed_from: "old"]` on the value that stays, never guessed from their order; a value taken out that a column uses is refused without it, `--force` or not; the `default` of an enum field must be one of its values; `changed_from` replaces `renamed_from` for tables, columns and list fields |
 | ☐ | The `UPDATE` of the rows of a merged enum value (the file holds a warning naming the value until then) |
@@ -95,7 +95,7 @@ The `runique` command decided the primary key type and the engine from its own f
 | ☐ | Snapshots brought back by `migration down` |
 | ☐ | Tables already in the database without being recorded: checked, then recorded without being recreated |
 | ☐ | `migration down`: undoes the last migration, leaving nothing half done, and removes the generated migration; also removes a generated migration not applied yet |
-| ☐ | One `runique` command at a time on a project: `makemigrations` and `migration up` cannot run at the same time |
+| ✓ | One `runique` command at a time on a project: each command waits for its double and for those that would get in its way (locks of `migration/.runique/`, let go when the command ends, even killed). Run together: `makemigrations` or `migration status` with `create-superuser` or `runique test`, and `create-superuser` with `runique test`. A refused run writes nothing, except this folder, created at the first run |
 
 ### Queries
 

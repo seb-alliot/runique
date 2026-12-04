@@ -133,8 +133,7 @@ mod tests {
     }
 
     fn temp_cert() -> (std::path::PathBuf, std::path::PathBuf) {
-        let dir = std::env::temp_dir().join(format!("rq_acme_{}", uuid::Uuid::new_v4()));
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = crate::utils::test_dir("rq_acme");
         let path = dir.join("cert.pem");
         (dir, path)
     }

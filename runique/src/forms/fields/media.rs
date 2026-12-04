@@ -27,12 +27,6 @@ use crate::{
     utils::aliases::ATera,
 };
 
-/// What the visitor reads when an upload can't be written: the detail (a
-/// server path, an OS error) goes to the log only.
-pub(crate) fn upload_failed(detail: String) -> String {
-    tracing::warn!(error = %detail, "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::UPLOAD_NOT_WRITTEN));
-    t(runique_i18n::keys::framework::forms::error::UPLOAD_FAILED).into_owned()
-}
 use std::path::{Component, Path, PathBuf};
 
 /// A staged upload and where `publish` moves it.
@@ -114,6 +108,59 @@ impl Upload {
     pub(crate) fn cap_max_size(&mut self, bytes: u64) {
         if self.upload_config.max_size.is_none_or(|s| s > bytes) {
             self.upload_config.max_size = Some(bytes);
+        }
+    }
+
+    /// The value of the field `base`: the paths of its files, as text unless
+    /// a column was given to it.
+    pub(crate) fn value_of(base: &FieldConfig) -> Result<Option<Value>, String> {
+        read_field(base, &base.value, ColumnType::String(StringLen::None))
+    }
+
+    /// The folder the files go to, relative to `MEDIA_ROOT`.
+    pub(crate) fn set_upload_to(&mut self, path: impl IntoUploadPath) {
+        self.upload_config =
+            std::mem::take(&mut self.upload_config).upload_to(path.into_upload_path());
+    }
+
+    /// A folder named after the field, under `MEDIA_ROOT`.
+    pub(crate) fn upload_to_field_name(&mut self) {
+        let f = Arc::new(|field_name: &str| field_name.to_string());
+        self.upload_config.upload_to = Some(f);
+    }
+
+    /// At most `count` files; more than one makes the input of `base`
+    /// `multiple`.
+    pub(crate) fn set_max_files(&mut self, base: &mut FieldConfig, count: usize) {
+        self.max_files = Some(count);
+        if count > 1 {
+            base.html_attributes
+                .insert("multiple".to_string(), "multiple".to_string());
+        }
+    }
+
+    /// Whether `value`, submitted to the field `base`, names only files this
+    /// request staged. A path the client sent as text is not an upload: it is
+    /// logged under `log` and refused.
+    pub(crate) fn submitted_is_staged(base: &FieldConfig, value: &str, log: &str) -> bool {
+        let staged = parse_file_list(value).iter().all(|p| is_staged_upload(p));
+        if !staged {
+            tracing::warn!(field = %base.name, "{}", t(log));
+        }
+        staged
+    }
+
+    /// What the template of a field taking files reads about its upload.
+    pub(crate) fn insert_context(&self, context: &mut tera::Context) {
+        context.insert("allowed_extensions", &self.allowed_extensions);
+        context.insert("multiple", &(self.max_files.unwrap_or(1) > 1));
+        context.insert("is_file", &true);
+        if let Some(size) = self.upload_config.max_size {
+            context.insert("max_size", &size);
+            context.insert("max_size_mb", &(size as f64 / (1024.0 * 1024.0)));
+        }
+        if let Some(count) = self.max_files {
+            context.insert("max_files", &count);
         }
     }
 
@@ -537,15 +584,13 @@ impl MediaField {
     /// Destination directory, relative to `MEDIA_ROOT` (`"podcasts"` →
     /// `{MEDIA_ROOT}/podcasts/`).
     pub fn upload_to(mut self, path: impl IntoUploadPath) -> Self {
-        self.upload.upload_config =
-            std::mem::take(&mut self.upload.upload_config).upload_to(path.into_upload_path());
+        self.upload.set_upload_to(path);
         self
     }
 
     /// A subdirectory named after the field, under `MEDIA_ROOT`.
     pub fn upload_to_env(mut self) -> Self {
-        let f = Arc::new(|field_name: &str| field_name.to_string());
-        self.upload.upload_config.upload_to = Some(f);
+        self.upload.upload_to_field_name();
         self
     }
 
@@ -557,12 +602,7 @@ impl MediaField {
 
     /// Maximum number of files. Values > 1 add the `multiple` HTML attribute.
     pub fn max_files(mut self, count: usize) -> Self {
-        self.upload.max_files = Some(count);
-        if count > 1 {
-            self.base
-                .html_attributes
-                .insert("multiple".to_string(), "multiple".to_string());
-        }
+        self.upload.set_max_files(&mut self.base, count);
         self
     }
 
@@ -681,11 +721,7 @@ pub(crate) async fn has_av_signature(path: &str, kind: MediaType) -> bool {
 #[async_trait::async_trait]
 impl FormField for MediaField {
     fn to_value(&self) -> Result<Option<Value>, String> {
-        read_field(
-            &self.base,
-            &self.base.value,
-            ColumnType::String(StringLen::None),
-        )
+        Upload::value_of(&self.base)
     }
 
     fn keeps_when_empty(&self) -> bool {
@@ -705,13 +741,13 @@ impl FormField for MediaField {
     }
 
     fn set_submitted_value(&mut self, value: &str) {
-        let staged = parse_file_list(value).iter().all(|p| is_staged_upload(p));
-        if !staged {
-            // Not an upload from this request: the client sent a path as text.
-            tracing::warn!(field = %self.base.name, "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::MEDIA_FIELD_SUBMITTED_VALUE_NOT_STAGED));
-            return;
+        if Upload::submitted_is_staged(
+            &self.base,
+            value,
+            runique_i18n::keys::framework::forms::log::MEDIA_FIELD_SUBMITTED_VALUE_NOT_STAGED,
+        ) {
+            self.set_value(value);
         }
-        self.set_value(value);
     }
 
     fn set_value(&mut self, value: &str) {
@@ -719,21 +755,10 @@ impl FormField for MediaField {
     }
 
     async fn validate(&mut self) -> bool {
-        let files = match self.upload.check(&self.base).await {
-            UploadCheck::Required(msg) => {
-                self.set_error(msg);
-                return false;
-            }
-            UploadCheck::Empty => {
-                self.clear_error();
-                return true;
-            }
-            UploadCheck::Refused(msg) => {
-                self.base.value.clear();
-                self.set_error(msg);
-                return false;
-            }
-            UploadCheck::Files(files) => files,
+        let check = self.upload.check(&self.base).await;
+        let files = match crate::utils::files_or_answer(self, check) {
+            Ok(files) => files,
+            Err(answer) => return answer,
         };
 
         for filename in &files {
@@ -768,7 +793,7 @@ impl FormField for MediaField {
         self.upload
             .finalize(&mut self.base)
             .await
-            .map_err(upload_failed)
+            .map_err(crate::utils::upload_failed)
     }
 
     fn awaits_replaced_file(&self) -> bool {
@@ -780,7 +805,10 @@ impl FormField for MediaField {
     }
 
     async fn publish_uploads(&mut self) -> Result<(), String> {
-        self.upload.publish().await.map_err(upload_failed)
+        self.upload
+            .publish()
+            .await
+            .map_err(crate::utils::upload_failed)
     }
 
     async fn rollback_uploads(&mut self) {
@@ -793,17 +821,8 @@ impl FormField for MediaField {
 
     fn render(&self, tera: &ATera) -> Result<String, String> {
         let mut context = self.base_context();
-        context.insert("allowed_extensions", &self.upload.allowed_extensions);
-        context.insert("multiple", &(self.upload.max_files.unwrap_or(1) > 1));
-        context.insert("is_file", &true);
+        self.upload.insert_context(&mut context);
         context.insert("is_image", &(self.media_type == MediaType::Image));
-        if let Some(size) = self.upload.upload_config.max_size {
-            context.insert("max_size", &size);
-            context.insert("max_size_mb", &(size as f64 / (1024.0 * 1024.0)));
-        }
-        if let Some(count) = self.upload.max_files {
-            context.insert("max_files", &count);
-        }
         if let Some(w) = self.max_width {
             context.insert("max_width", &w);
         }
@@ -819,38 +838,7 @@ mod tests {
     use std::fs;
 
     use super::*;
-    use crate::config::static_files::{MEDIA_ENV_LOCK, restore_media_root};
-
-    /// A media root of its own, with a staging folder: what a request's
-    /// upload leaves. Removed, and `MEDIA_ROOT` put back, when dropped.
-    struct Media {
-        root: PathBuf,
-        staging: PathBuf,
-    }
-
-    impl Media {
-        fn new() -> Self {
-            let root = std::env::temp_dir().join(format!("rq_av_{}", uuid::Uuid::new_v4()));
-            let staging = root.join(format!(".staging-{}", uuid::Uuid::new_v4()));
-            fs::create_dir_all(&staging).unwrap();
-            // SAFETY: the tests touching MEDIA_ROOT hold `MEDIA_ENV_LOCK`.
-            unsafe { std::env::set_var("MEDIA_ROOT", root.to_str().unwrap()) };
-            Self { root, staging }
-        }
-
-        fn staged(&self, name: &str, bytes: &[u8]) -> String {
-            let path = self.staging.join(name);
-            fs::write(&path, bytes).unwrap();
-            path.to_string_lossy().into_owned()
-        }
-    }
-
-    impl Drop for Media {
-        fn drop(&mut self) {
-            restore_media_root();
-            let _ = fs::remove_dir_all(&self.root);
-        }
-    }
+    use crate::config::static_files::{MEDIA_ENV_LOCK, TestMedia};
 
     const MP3_ID3: &[u8] = b"ID3\x04\x00\x00\x00\x00\x00\x00\x00\x00";
     const MP3_FRAME: &[u8] = &[0xFF, 0xFB, 0x90, 0x64, 0, 0, 0, 0, 0, 0, 0, 0];
@@ -865,7 +853,7 @@ mod tests {
     #[tokio::test]
     async fn each_audio_and_video_container_is_recognised_by_its_signature() {
         let _g = MEDIA_ENV_LOCK.lock().await;
-        let media = Media::new();
+        let media = TestMedia::new();
         for (name, bytes) in [
             ("a.mp3", MP3_ID3),
             ("b.mp3", MP3_FRAME),
@@ -892,7 +880,7 @@ mod tests {
     #[tokio::test]
     async fn a_file_without_the_signature_of_its_kind_is_not_recognised() {
         let _g = MEDIA_ENV_LOCK.lock().await;
-        let media = Media::new();
+        let media = TestMedia::new();
         for (name, bytes) in [("a.mp3", TEXT), ("b.mp3", PNG), ("c.mp3", WEBM)] {
             let path = media.staged(name, bytes);
             assert!(
@@ -923,7 +911,7 @@ mod tests {
     #[tokio::test]
     async fn an_audio_field_accepts_a_real_file_and_refuses_a_renamed_one() {
         let _g = MEDIA_ENV_LOCK.lock().await;
-        let media = Media::new();
+        let media = TestMedia::new();
 
         let mut field = MediaField::audio("podcast");
         field.set_value(&media.staged("ok.mp3", MP3_ID3));
@@ -948,7 +936,7 @@ mod tests {
     #[tokio::test]
     async fn a_video_field_accepts_a_real_file_and_refuses_audio() {
         let _g = MEDIA_ENV_LOCK.lock().await;
-        let media = Media::new();
+        let media = TestMedia::new();
 
         let mut field = MediaField::video("trailer");
         field.set_value(&media.staged("ok.webm", WEBM));
@@ -968,7 +956,7 @@ mod tests {
     #[tokio::test]
     async fn each_kind_keeps_to_its_own_extensions() {
         let _g = MEDIA_ENV_LOCK.lock().await;
-        let media = Media::new();
+        let media = TestMedia::new();
 
         let mut field = MediaField::video("trailer");
         field.set_value(&media.staged("song.mp3", MP3_ID3));
@@ -996,7 +984,7 @@ mod tests {
     #[tokio::test]
     async fn publishing_moves_the_file_of_a_media_field_out_of_staging() {
         let _g = MEDIA_ENV_LOCK.lock().await;
-        let media = Media::new();
+        let media = TestMedia::new();
         let staged = media.staged("ep.mp3", MP3_ID3);
         let mut field = MediaField::audio("podcast");
 
@@ -1013,7 +1001,7 @@ mod tests {
     #[tokio::test]
     async fn rolling_back_takes_the_file_of_a_media_field_back_and_restores_the_value() {
         let _g = MEDIA_ENV_LOCK.lock().await;
-        let media = Media::new();
+        let media = TestMedia::new();
         fs::write(media.root.join("old.mp3"), MP3_ID3).unwrap();
         let mut field = MediaField::audio("podcast");
         field.set_value("old.mp3");
@@ -1031,7 +1019,7 @@ mod tests {
     #[tokio::test]
     async fn a_completed_upload_of_a_media_field_is_no_longer_taken_back() {
         let _g = MEDIA_ENV_LOCK.lock().await;
-        let media = Media::new();
+        let media = TestMedia::new();
         let mut field = MediaField::audio("podcast");
 
         finalized(&mut field, &media.staged("kept.mp3", MP3_ID3)).await;
@@ -1046,7 +1034,7 @@ mod tests {
     #[tokio::test]
     async fn a_media_field_only_takes_a_submitted_value_that_is_a_staged_upload() {
         let _g = MEDIA_ENV_LOCK.lock().await;
-        let media = Media::new();
+        let media = TestMedia::new();
         let staged = media.staged("ep.mp3", MP3_ID3);
 
         let mut field = MediaField::audio("podcast");
@@ -1111,7 +1099,7 @@ mod tests {
     #[tokio::test]
     async fn a_single_dimension_limit_is_enforced() {
         let _g = MEDIA_ENV_LOCK.lock().await;
-        let media = Media::new();
+        let media = TestMedia::new();
         let photo = |name: &str| {
             let path = media.staging.join(name);
             image::RgbImage::new(8, 2).save(&path).unwrap();
@@ -1142,7 +1130,7 @@ mod tests {
         const FRAME_LOW: &[u8] = &[0xFF, 0x00, 0, 0];
         const FRAME_HIGH: &[u8] = &[0x00, 0xE0, 0, 0];
         let _g = MEDIA_ENV_LOCK.lock().await;
-        let media = Media::new();
+        let media = TestMedia::new();
         let cases: [(&str, &[u8], bool); 6] = [
             ("three.mp3", b"ID3", false),
             ("four.ogg", b"OggS", true),
@@ -1179,7 +1167,7 @@ mod tests {
     // ── `.replace()` ─────────────────────────────────────────────────────────
 
     /// `field` holding `old.mp3`, then a new upload saved up to its publication.
-    async fn replaced_by_new(media: &Media, field: &mut MediaField) {
+    async fn replaced_by_new(media: &TestMedia, field: &mut MediaField) {
         fs::write(media.root.join("old.mp3"), MP3_ID3).unwrap();
         field.set_value("old.mp3");
         finalized(field, &media.staged("new.mp3", MP3_ID3)).await;
@@ -1189,7 +1177,7 @@ mod tests {
     #[tokio::test]
     async fn a_field_that_replaces_removes_the_old_file_once_the_write_is_committed() {
         let _g = MEDIA_ENV_LOCK.lock().await;
-        let media = Media::new();
+        let media = TestMedia::new();
         let mut field = MediaField::audio("podcast").replace();
 
         replaced_by_new(&media, &mut field).await;
@@ -1208,7 +1196,7 @@ mod tests {
     #[tokio::test]
     async fn an_update_tells_a_replacing_field_which_file_to_remove() {
         let _g = MEDIA_ENV_LOCK.lock().await;
-        let media = Media::new();
+        let media = TestMedia::new();
         fs::write(media.root.join("old.mp3"), MP3_ID3).unwrap();
         let mut field = MediaField::audio("podcast").replace();
         assert!(!field.awaits_replaced_file(), "no upload yet");
@@ -1227,7 +1215,7 @@ mod tests {
     #[tokio::test]
     async fn an_update_removes_nothing_for_a_field_that_does_not_replace() {
         let _g = MEDIA_ENV_LOCK.lock().await;
-        let media = Media::new();
+        let media = TestMedia::new();
         fs::write(media.root.join("old.mp3"), MP3_ID3).unwrap();
         let mut field = MediaField::audio("podcast");
 
@@ -1245,7 +1233,7 @@ mod tests {
     #[tokio::test]
     async fn an_update_without_a_new_upload_removes_nothing() {
         let _g = MEDIA_ENV_LOCK.lock().await;
-        let media = Media::new();
+        let media = TestMedia::new();
         fs::write(media.root.join("old.mp3"), MP3_ID3).unwrap();
         let mut field = MediaField::audio("podcast").replace();
 
@@ -1260,7 +1248,7 @@ mod tests {
     #[tokio::test]
     async fn a_field_that_does_not_replace_leaves_the_old_file() {
         let _g = MEDIA_ENV_LOCK.lock().await;
-        let media = Media::new();
+        let media = TestMedia::new();
         let mut field = MediaField::audio("podcast");
 
         replaced_by_new(&media, &mut field).await;
@@ -1273,7 +1261,7 @@ mod tests {
     #[tokio::test]
     async fn a_field_that_replaces_keeps_the_old_file_when_the_write_is_rolled_back() {
         let _g = MEDIA_ENV_LOCK.lock().await;
-        let media = Media::new();
+        let media = TestMedia::new();
         let mut field = MediaField::audio("podcast").replace();
 
         replaced_by_new(&media, &mut field).await;
@@ -1289,7 +1277,7 @@ mod tests {
     #[tokio::test]
     async fn replacing_with_nothing_to_remove_is_not_an_error() {
         let _g = MEDIA_ENV_LOCK.lock().await;
-        let media = Media::new();
+        let media = TestMedia::new();
 
         let mut first = MediaField::audio("podcast").replace();
         finalized(&mut first, &media.staged("first.mp3", MP3_ID3)).await;
@@ -1309,7 +1297,7 @@ mod tests {
     #[tokio::test]
     async fn a_field_saved_without_a_new_upload_keeps_its_file() {
         let _g = MEDIA_ENV_LOCK.lock().await;
-        let media = Media::new();
+        let media = TestMedia::new();
         fs::write(media.root.join("old.mp3"), MP3_ID3).unwrap();
         let mut field = MediaField::audio("podcast").replace();
         field.set_value("old.mp3");
@@ -1323,7 +1311,7 @@ mod tests {
     #[tokio::test]
     async fn a_field_taking_several_files_never_removes_one() {
         let _g = MEDIA_ENV_LOCK.lock().await;
-        let media = Media::new();
+        let media = TestMedia::new();
         let mut field = MediaField::audio("podcast").max_files(3).replace();
 
         replaced_by_new(&media, &mut field).await;
@@ -1338,7 +1326,7 @@ mod tests {
     #[tokio::test]
     async fn a_previous_value_outside_the_media_root_removes_nothing() {
         let _g = MEDIA_ENV_LOCK.lock().await;
-        let media = Media::new();
+        let media = TestMedia::new();
         let outside = media
             .root
             .parent()
@@ -1386,7 +1374,7 @@ mod tests {
     #[tokio::test]
     async fn a_previous_value_that_is_a_symlink_removes_nothing() {
         let _g = MEDIA_ENV_LOCK.lock().await;
-        let media = Media::new();
+        let media = TestMedia::new();
         fs::write(media.root.join("target.mp3"), MP3_ID3).unwrap();
         std::os::unix::fs::symlink(media.root.join("target.mp3"), media.root.join("link.mp3"))
             .unwrap();
@@ -1405,7 +1393,7 @@ mod tests {
     #[tokio::test]
     async fn publishing_leaves_none_of_the_batch_s_own_files_in_the_media_root() {
         let _g = MEDIA_ENV_LOCK.lock().await;
-        let media = Media::new();
+        let media = TestMedia::new();
         let mut field = MediaField::audio("podcast");
 
         finalized(&mut field, &media.staged("ep.mp3", MP3_ID3)).await;
@@ -1424,7 +1412,7 @@ mod tests {
     #[tokio::test]
     async fn the_files_of_one_field_are_published_all_or_none() {
         let _g = MEDIA_ENV_LOCK.lock().await;
-        let media = Media::new();
+        let media = TestMedia::new();
         let first = media.staged("a.mp3", MP3_ID3);
         let second = media.staged("b.mp3", MP3_ID3);
         let mut field = MediaField::audio("podcast").max_files(2);
@@ -1444,7 +1432,7 @@ mod tests {
     #[tokio::test]
     async fn a_published_name_is_never_overwritten() {
         let _g = MEDIA_ENV_LOCK.lock().await;
-        let media = Media::new();
+        let media = TestMedia::new();
         fs::write(media.root.join("ep.mp3"), TEXT).unwrap();
         let mut field = MediaField::audio("podcast");
         finalized(&mut field, &media.staged("ep.mp3", MP3_ID3)).await;
@@ -1457,7 +1445,7 @@ mod tests {
     #[tokio::test]
     async fn a_media_field_replaces_inside_its_upload_folder() {
         let _g = MEDIA_ENV_LOCK.lock().await;
-        let media = Media::new();
+        let media = TestMedia::new();
         fs::create_dir(media.root.join("shows")).unwrap();
         fs::write(media.root.join("shows/old.mp3"), MP3_ID3).unwrap();
         fs::write(media.root.join("old.mp3"), MP3_ID3).unwrap();

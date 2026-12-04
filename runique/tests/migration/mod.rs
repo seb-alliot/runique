@@ -75,7 +75,7 @@ pub mod test_users_activation;
 use runique_cli::migration::{
     Create, CreateAnswer, CreateColumn, CreateFound, CreateIndex, CreateKey, Delete, DeleteAnswer,
     DeleteColumn, DeleteFound, DeleteIndex, DeleteKey, Diff, RenameAnswer, RenameFound, Update,
-    UpdateAnswer, UpdateFound, generate_alter_file,
+    UpdateAnswer, UpdateFound, generate_alter_file, of_table,
     types::{ParsedColumn, ParsedFk, ParsedIndex, ParsedSchema},
 };
 
@@ -127,10 +127,10 @@ pub(crate) fn deleted_of(couples: Vec<Delete>) -> DeleteAnswer {
 pub(crate) fn alter_file(table: &str, diff: &Diff) -> String {
     generate_alter_file(
         table,
-        &diff.rename,
-        &diff.create,
-        &diff.update,
-        &diff.delete,
+        &diff.rename.of_table(table),
+        &CreateAnswer(of_table(&diff.create.0, table)),
+        &UpdateAnswer(of_table(&diff.update.0, table)),
+        &DeleteAnswer(of_table(&diff.delete.0, table)),
     )
 }
 

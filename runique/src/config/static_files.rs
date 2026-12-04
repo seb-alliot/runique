@@ -95,6 +95,42 @@ pub(crate) fn restore_media_root() {
     }
 }
 
+/// A media root of its own, with a staging folder: what a request's upload
+/// leaves. Removed, and `MEDIA_ROOT` put back, when dropped. The test holds
+/// `MEDIA_ENV_LOCK`.
+#[cfg(test)]
+pub(crate) struct TestMedia {
+    pub(crate) root: std::path::PathBuf,
+    pub(crate) staging: std::path::PathBuf,
+}
+
+#[cfg(test)]
+impl TestMedia {
+    pub(crate) fn new() -> Self {
+        let root = crate::utils::test_dir("media");
+        let staging = root.join(format!(".staging-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&staging).unwrap();
+        // SAFETY: the tests touching MEDIA_ROOT hold `MEDIA_ENV_LOCK`.
+        unsafe { std::env::set_var("MEDIA_ROOT", root.to_str().unwrap()) };
+        Self { root, staging }
+    }
+
+    /// The upload `name` holding `bytes`, staged as a request leaves it.
+    pub(crate) fn staged(&self, name: &str, bytes: &[u8]) -> String {
+        let path = self.staging.join(name);
+        std::fs::write(&path, bytes).unwrap();
+        path.to_string_lossy().into_owned()
+    }
+}
+
+#[cfg(test)]
+impl Drop for TestMedia {
+    fn drop(&mut self) {
+        restore_media_root();
+        let _ = std::fs::remove_dir_all(&self.root);
+    }
+}
+
 /// Resolves the media root directory, in priority order: the `MEDIA_ROOT` env
 /// var if set, otherwise `{BASE_DIR}/media` if `BASE_DIR` is set, otherwise
 /// `{cwd}/media`.

@@ -9,6 +9,7 @@
     "crate_created": "已在 '{}' 创建迁移 crate。"
   },
   "error": {
+    "see_errors": "`runique migration {}` 因错误而停止。原因已写入：{}",
     "sqlite_key_change": "{}：此迁移在现有表上添加或移除外键。SQLite 必须重建该表才能做到，而 Runique 尚不支持。此迁移未做任何更改。",
     "engine_unsupported": "此操作不支持该数据库引擎：{}。",
     "cargo_missing": "无法启动 cargo。是否已安装 Rust 且 cargo 在 PATH 中？",

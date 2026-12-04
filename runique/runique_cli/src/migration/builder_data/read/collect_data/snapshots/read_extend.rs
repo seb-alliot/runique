@@ -5,8 +5,7 @@ use super::*;
 /// read (`read_extend_snapshots`) and what could not be read is refused
 /// (`validate_files`).
 pub(crate) fn read_extend(migrations_path: &str) -> Result<Vec<ParsedSchema>> {
-    let mut unreadable = Vec::new();
-    let snapshots = read_extend_snapshots(migrations_path, &mut unreadable);
-    validate_files(unreadable)?;
+    let snapshots =
+        read_or_refuse(|unreadable| read_extend_snapshots(migrations_path, unreadable))?;
     Ok(snapshots.into_iter().map(|read| read.schema).collect())
 }

@@ -10,6 +10,7 @@ use crate::{
     db::DatabaseConfig,
     master::Connection,
     migration::{EnumStorage, utils::treat::destructive::validate::Console},
+    utils::Locked,
 };
 
 /// What a command knows of the project before it connects.
@@ -31,6 +32,21 @@ pub enum Command {
     Status,
     /// `create-superuser`: the wizard, on the project's database.
     CreateSuperuser,
+}
+
+impl Command {
+    /// The lock the command takes for its whole run. `create-superuser`
+    /// takes its own only once its questions are answered (`wizard`): the
+    /// answers take long, and nothing changes the tables meanwhile.
+    pub(crate) fn locked(self) -> Option<Locked> {
+        match self {
+            Self::MakeMigrations { .. } => Some(Locked::MakeMigrations),
+            Self::Up => Some(Locked::Up),
+            Self::Down { .. } => Some(Locked::Down),
+            Self::Status => Some(Locked::Status),
+            Self::CreateSuperuser => None,
+        }
+    }
 }
 
 /// The two folders of the project a command works in.

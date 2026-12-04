@@ -2,7 +2,7 @@
 use std::net::IpAddr;
 
 use async_trait::async_trait;
-use sea_orm::sea_query::{ColumnType, StringLen};
+use sea_orm::sea_query::ColumnType;
 use serde::Serialize;
 use serde_json::json;
 use uuid::Uuid;
@@ -46,11 +46,7 @@ field_base!(ColorField, label, required);
 #[async_trait]
 impl FormField for ColorField {
     fn to_value(&self) -> Result<Option<sea_orm::Value>, String> {
-        read_field(
-            &self.base,
-            self.base.value.trim(),
-            ColumnType::String(StringLen::None),
-        )
+        crate::utils::read_text_field(&self.base)
     }
 
     async fn validate(&mut self) -> bool {
@@ -126,11 +122,7 @@ impl SlugField {
 #[async_trait]
 impl FormField for SlugField {
     fn to_value(&self) -> Result<Option<sea_orm::Value>, String> {
-        read_field(
-            &self.base,
-            self.base.value.trim(),
-            ColumnType::String(StringLen::None),
-        )
+        crate::utils::read_text_field(&self.base)
     }
 
     async fn validate(&mut self) -> bool {
@@ -357,11 +349,7 @@ field_base!(IPAddressField, label, required, placeholder);
 #[async_trait]
 impl FormField for IPAddressField {
     fn to_value(&self) -> Result<Option<sea_orm::Value>, String> {
-        read_field(
-            &self.base,
-            self.base.value.trim(),
-            ColumnType::String(StringLen::None),
-        )
+        crate::utils::read_text_field(&self.base)
     }
 
     async fn validate(&mut self) -> bool {

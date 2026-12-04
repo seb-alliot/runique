@@ -17,6 +17,7 @@ use super::CollectEnv;
 use crate::{
     db::DatabaseConfig,
     master::{Command, Paths, crate_dir},
+    utils::Refusal,
 };
 
 /// The migration crate, as the master read it. Nothing is refused here: the
@@ -38,12 +39,13 @@ pub(in crate::master) enum MigrationCrate {
 /// migrations (`create-superuser`).
 pub(in crate::master) struct CollectMetadata {
     pub(in crate::master) config: DatabaseConfig,
-    pub(in crate::master) metadata: String,
+    pub(in crate::master) metadata: serde_json::Value,
     pub(in crate::master) migration: Option<MigrationCrate>,
 }
 
 impl CollectEnv<'_> {
-    /// Asks cargo, once for every step that follows. For a command on the
+    /// Asks cargo, once for every step that follows, and reads its answer
+    /// once: an answer that is not JSON stops the command. For a command on the
     /// migrations, looks at the migration crate too: a member of the
     /// workspace is in cargo's answer; for one out of it, its `Cargo.toml`
     /// is read, and cargo is not asked again.
@@ -52,7 +54,12 @@ impl CollectEnv<'_> {
         command: Command,
         paths: &Paths,
     ) -> Result<CollectMetadata> {
-        let metadata = (self.cargo)()?;
+        let metadata: serde_json::Value = serde_json::from_str(&(self.cargo)()?).map_err(|e| {
+            anyhow::Error::new(Refusal::new(
+                runique_i18n::keys::cli::master::error::PROJECT_PK_CARGO,
+                [e.to_string()],
+            ))
+        })?;
         let migration = match command {
             Command::CreateSuperuser => None,
             Command::MakeMigrations { .. }
@@ -69,15 +76,12 @@ impl CollectEnv<'_> {
 }
 
 /// The migration crate of `paths`, by cargo's description of the project.
-fn migration_crate(metadata: &str, paths: &Paths) -> MigrationCrate {
+fn migration_crate(metadata: &serde_json::Value, paths: &Paths) -> MigrationCrate {
     let manifest = Path::new(crate_dir(&paths.migrations)).join("Cargo.toml");
     if !manifest.is_file() {
         return MigrationCrate::Missing;
     }
-    let member = serde_json::from_str::<serde_json::Value>(metadata)
-        .ok()
-        .is_some_and(|json| migration_package(&json).is_some());
-    match member {
+    match migration_package(metadata).is_some() {
         true => MigrationCrate::WithApp,
         false => MigrationCrate::Alone(runique_features_of_manifest(&manifest)),
     }

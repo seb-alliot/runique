@@ -136,7 +136,7 @@ impl FormField for BinaryField {
             return Ok(());
         }
         let bytes = tokio::fs::read(&val).await.map_err(|e| {
-            super::media::upload_failed(crate::translation::tf(
+            crate::utils::upload_failed(crate::translation::tf(
                 runique_i18n::keys::framework::forms::error::READ_UPLOAD_FAILED,
                 &[val.to_string(), e.to_string()],
             ))
@@ -267,13 +267,14 @@ mod upload_tests {
         Router,
         body::Body,
         extract::Multipart,
-        http::{Method, Request, header},
+        http::{Method, Request},
         routing::post,
     };
     use tower::ServiceExt;
 
-    use crate::forms::{
-        Forms, prisme::multipart::parse_multipart, traits::runique_form::FormAccess,
+    use crate::{
+        forms::{Forms, prisme::multipart::parse_multipart, traits::runique_form::FormAccess},
+        utils::{multipart_request, response_text},
     };
 
     // `model!` also writes `Doc::objects`, which these tests don't use.
@@ -336,42 +337,13 @@ mod upload_tests {
         format!("{}|{}", text(model.thumb.clone()), text(model.body.clone()))
     }
 
-    fn request(parts: &[(&str, Option<&str>, &str)]) -> Request<Body> {
-        let boundary = "----rqbin";
-        let mut body = String::new();
-        for (name, filename, content) in parts {
-            let disposition = match filename {
-                Some(f) => format!("form-data; name=\"{name}\"; filename=\"{f}\""),
-                None => format!("form-data; name=\"{name}\""),
-            };
-            body.push_str(&format!(
-                "--{boundary}\r\nContent-Disposition: {disposition}\r\n\r\n{content}\r\n"
-            ));
-        }
-        body.push_str(&format!("--{boundary}--\r\n"));
-        Request::builder()
-            .method("POST")
-            .uri("/upload")
-            .header(
-                header::CONTENT_TYPE,
-                format!("multipart/form-data; boundary={boundary}"),
-            )
-            .body(Body::from(body))
-            .unwrap()
-    }
-
     async fn send(req: Request<Body>) -> String {
         let app = Router::new().route("/upload", post(handler));
-        let resp = app.oneshot(req).await.expect("response");
-        let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX)
-            .await
-            .expect("body");
-        String::from_utf8(bytes.to_vec()).expect("utf-8")
+        response_text(app.oneshot(req).await.expect("response")).await
     }
 
     fn with_media<T>(run: impl FnOnce(&std::path::Path) -> T) -> T {
-        let media = std::env::temp_dir().join(format!("rq_bin_{}", uuid::Uuid::new_v4()));
-        std::fs::create_dir_all(&media).unwrap();
+        let media = crate::utils::test_dir("rq_bin");
         set_env("MEDIA_ROOT", media.to_str().unwrap());
         let out = run(&media);
         crate::config::static_files::restore_media_root();
@@ -383,7 +355,7 @@ mod upload_tests {
         let _g = crate::config::static_files::MEDIA_ENV_LOCK.lock().await;
         let media = with_media(|m| m.to_path_buf());
         set_env("MEDIA_ROOT", media.to_str().unwrap());
-        let out = send(request(&[
+        let out = send(multipart_request(&[
             ("thumb", Some("t.bin"), "ABC"),
             ("body", Some("b.bin"), "hello blob"),
         ]))
@@ -408,7 +380,7 @@ mod upload_tests {
         let _g = crate::config::static_files::MEDIA_ENV_LOCK.lock().await;
         let media = with_media(|m| m.to_path_buf());
         set_env("MEDIA_ROOT", media.to_str().unwrap());
-        let out = send(request(&[("thumb", Some("t.bin"), "123456789")])).await;
+        let out = send(multipart_request(&[("thumb", Some("t.bin"), "123456789")])).await;
         crate::config::static_files::restore_media_root();
         assert_eq!(out, "invalid", "var_binary [max_length: 8] holds 8 bytes");
         let _ = std::fs::remove_dir_all(&media);
@@ -421,7 +393,12 @@ mod upload_tests {
         set_env("MEDIA_ROOT", media.to_str().unwrap());
         let secret = std::env::temp_dir().join(format!("rq_secret_{}", uuid::Uuid::new_v4()));
         std::fs::write(&secret, b"TOP SECRET").unwrap();
-        let out = send(request(&[("body", None, secret.to_str().unwrap())])).await;
+        let out = send(multipart_request(&[(
+            "body",
+            None,
+            secret.to_str().unwrap(),
+        )]))
+        .await;
         crate::config::static_files::restore_media_root();
         assert_eq!(out, "unset|unset", "nothing read, nothing written");
         assert!(secret.exists());

@@ -6,6 +6,7 @@ pub(super) struct ApplyMigrationStatus {
 }
 
 impl ValidateMigrationStatus {
+    /// Hands the status of every migration to the command that asked.
     pub(super) fn apply(self) -> ApplyMigrationStatus {
         ApplyMigrationStatus { files: self.files }
     }

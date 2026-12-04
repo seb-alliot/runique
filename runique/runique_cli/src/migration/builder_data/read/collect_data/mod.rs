@@ -8,4 +8,6 @@ mod status;
 pub(in crate::migration::builder_data::read) use models::CollectModels;
 pub(crate) use models::{MacroCollector, ModelFile};
 pub(in crate::migration::builder_data::read) use snapshots::CollectSnapshots;
+pub(crate) use state::MigrationsFolder;
+pub(in crate::migration::builder_data::read) use state::CollectState;
 pub(in crate::migration::builder_data::read) use status::CollectStatus;

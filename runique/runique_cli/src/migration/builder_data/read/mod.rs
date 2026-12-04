@@ -5,10 +5,10 @@
 pub(crate) mod apply;
 pub(crate) mod collect_data;
 pub(crate) mod treat;
-mod validate;
+pub mod validate;
 
 use anyhow::Result;
-use collect_data::CollectModels;
+use collect_data::{CollectModels, MigrationsFolder};
 use treat::NameChange;
 pub use validate::{check_parallel, started_from};
 
@@ -33,6 +33,8 @@ pub(crate) struct ReadState {
     pub(crate) renames: Vec<NameChange>,
     /// Every migration with its status.
     pub(crate) migrations: Vec<MigrationFile>,
+    /// The folder of the migrations as the batch of the run finds it.
+    pub(crate) migrations_folder: MigrationsFolder,
     /// The snapshots of the models' tables, as they are read.
     pub(crate) snapshots: Vec<ParsedSchema>,
     /// Those of them written before column lengths were recorded, by table.
@@ -62,6 +64,7 @@ pub(crate) async fn read(from_master: &FromMaster) -> Result<ReadState> {
     Ok(declared
         .collect_status(&from_master.connection.db, migrations_path)
         .await?
+        .collect_state(migrations_path)
         .collect_snapshots(migrations_path)
         .treat()
         .validate_unreadable(entities_path)?

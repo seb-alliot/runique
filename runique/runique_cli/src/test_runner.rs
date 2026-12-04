@@ -10,6 +10,11 @@ use std::{
 use anyhow::{Context, Result, bail};
 use runique_i18n::{t, tf};
 
+use crate::{
+    master::{Paths, crate_dir},
+    utils::{Locked, lock_project},
+};
+
 const TEST_DIR: &str = "src/runique_test";
 
 /// Set by `runique test` when it writes to a terminal: the framework's test
@@ -95,6 +100,7 @@ pub fn run_tests(file: Option<&str>, test: Option<&str>) -> Result<()> {
         check_test_exists(file, test, &filter)?;
     }
 
+    let _lock = lock_project(Path::new(crate_dir(Paths::MIGRATIONS)), Locked::Test)?;
     let color = std::io::stdout().is_terminal() && std::env::var_os("NO_COLOR").is_none();
     let mut args = vec!["test".to_string(), "--".to_string(), filter];
     if exact {

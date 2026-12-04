@@ -1,13 +1,10 @@
+use crate::migration::utils::action_and_name;
+
 /// The enum a generated migration module creates, renames or changes, by the
 /// name the database gives it once the migration is applied. `None` for any other module: a module of a table
 /// ends on `_table`, never on `_enum`.
 pub fn enum_target(module: &str) -> Option<&str> {
-    // `m{date}_{time}_{kind}_{enum}_enum`
-    let rest = module
-        .strip_prefix('m')?
-        .splitn(3, '_')
-        .nth(2)?
-        .strip_suffix("_enum")?;
+    let rest = action_and_name(module, "enum")?;
     rest.strip_prefix("create_")
         .or_else(|| rest.strip_prefix("rename_"))
         .or_else(|| rest.strip_prefix("alter_"))
@@ -18,8 +15,9 @@ pub fn enum_target(module: &str) -> Option<&str> {
 mod tests {
     use super::*;
     use crate::migration::{
-        dropped_table, migration_target, seaorm_create_module_name, seaorm_enum_alter_module_name,
-        seaorm_enum_create_module_name, seaorm_enum_file_path, seaorm_enum_rename_module_name,
+        dropped_table, migration_target, module_file_path, seaorm_create_module_name,
+        seaorm_enum_alter_module_name, seaorm_enum_create_module_name,
+        seaorm_enum_rename_module_name,
     };
 
     const BASE: &str = "/project/migration/src";
@@ -38,7 +36,7 @@ mod tests {
         assert_eq!(renamed, "m20250218_143000_rename_category_enum");
         assert_eq!(enum_target(&renamed), Some("category"));
         assert_eq!(
-            seaorm_enum_file_path(BASE, &created),
+            module_file_path(BASE, &created),
             "/project/migration/src/m20250218_143000_create_genre_enum.rs"
         );
         // An enum is not a table, and a table is not an enum.

@@ -6,8 +6,12 @@
 //! migration crate, what a snapshot holds once the renames of a run are
 //! followed, the snapshot of a thing under its name or its former one, and
 //! the folder of the errors (`error_file`).
+mod action_and_name;
 mod brought_in_line;
+mod couple;
+mod couples_where;
 mod cycle_keys;
+mod engine_of_backend;
 mod enum_name_of;
 mod error_file;
 mod journal;
@@ -16,7 +20,14 @@ pub(crate) mod lib_file;
 pub mod markers;
 mod max_name_length;
 pub(crate) mod migration_status;
+mod module_file_path;
+mod module_name;
 pub mod module_target;
+mod not_in;
+mod of_table;
+mod picked;
+mod placed;
+mod read_or_refuse;
 pub(crate) mod recover;
 mod refuse_key_change;
 mod refuse_long_names;
@@ -24,13 +35,26 @@ mod snapshot_of;
 pub(crate) mod treat;
 mod write_files;
 
+pub(crate) use action_and_name::action_and_name;
 pub(crate) use brought_in_line::brought_in_line;
+pub use couple::Couple;
+pub(crate) use couples_where::couples_where;
+pub use of_table::of_table;
 pub(crate) use cycle_keys::cycle_keys;
+pub(crate) use engine_of_backend::engine_of_backend;
 pub(crate) use enum_name_of::enum_name_of;
-pub(crate) use error_file::{MAKEMIGRATIONS, error_files, errors_dir};
+pub(crate) use error_file::{
+    DOWN, MAKEMIGRATIONS, UP, error_files, errors_dir, previous_files, same_name,
+};
 pub(crate) use journal::journal;
 pub(crate) use launch::launch_crate;
 pub(crate) use max_name_length::MAX_NAME_LENGTH;
+pub use module_file_path::module_file_path;
+pub(crate) use module_name::module_name;
+pub(crate) use not_in::not_in;
+pub(crate) use picked::picked;
+pub(crate) use placed::placed;
+pub(crate) use read_or_refuse::read_or_refuse;
 pub(crate) use refuse_key_change::refuse_key_change;
 pub(crate) use refuse_long_names::refuse_long_names;
 pub(crate) use snapshot_of::snapshot_of;

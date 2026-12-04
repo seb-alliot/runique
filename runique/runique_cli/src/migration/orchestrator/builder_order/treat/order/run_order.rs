@@ -14,24 +14,23 @@ mod tests {
 
     #[test]
     fn files_come_stage_after_stage_and_keep_their_order_inside_one() {
-        let file = |stage: Stage, module: &str| (FileChanges::of_stage(stage), module.to_string());
         assert_eq!(
-            run_order(vec![
-                file(Stage::DropTables, "drop"),
-                file(Stage::Tables, "second"),
-                file(Stage::EnumValues, "values"),
-                file(Stage::Tables, "first"),
-                file(Stage::RenameEnums, "rename"),
-                file(Stage::CreateEnums, "create"),
-            ]),
-            [
-                file(Stage::CreateEnums, "create"),
-                file(Stage::RenameEnums, "rename"),
-                file(Stage::Tables, "second"),
-                file(Stage::Tables, "first"),
-                file(Stage::EnumValues, "values"),
-                file(Stage::DropTables, "drop"),
-            ]
+            run_order(FileChanges::listed(&[
+                (Stage::DropTables, "drop"),
+                (Stage::Tables, "second"),
+                (Stage::EnumValues, "values"),
+                (Stage::Tables, "first"),
+                (Stage::RenameEnums, "rename"),
+                (Stage::CreateEnums, "create"),
+            ])),
+            FileChanges::listed(&[
+                (Stage::CreateEnums, "create"),
+                (Stage::RenameEnums, "rename"),
+                (Stage::Tables, "second"),
+                (Stage::Tables, "first"),
+                (Stage::EnumValues, "values"),
+                (Stage::DropTables, "drop"),
+            ])
         );
         assert!(run_order(Vec::new()).is_empty());
     }

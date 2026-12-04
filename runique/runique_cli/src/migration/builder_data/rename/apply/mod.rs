@@ -5,6 +5,7 @@ use crate::migration::data::{
     enum_value::rename::RenameEnumValue, index::rename::RenameIndex, key::rename::RenameKey,
     table::rename::RenameTable,
 };
+use crate::migration::utils::{Couple, couples_where};
 
 /// Each couple with its place: what the orchestrator writes its files from.
 #[derive(Clone, Debug, PartialEq, Default)]
@@ -53,21 +54,15 @@ impl RenameAnswer {
 
     /// The couples of the table `table`, under its new name: the file of
     /// that table is written from them.
-    pub(crate) fn of_table(&self, table: &str) -> Self {
-        let of_table = |couple: &Rename| match couple {
+    pub fn of_table(&self, table: &str) -> Self {
+        Self(couples_where(&self.0, |couple| match couple {
             Rename::Table(found) => found.to == table,
-            Rename::Column(found) => found.table == table,
-            Rename::Key(found) => found.table == table,
-            Rename::Index(found) => found.table == table,
-            Rename::EnumType(_) | Rename::EnumValue(_) => false,
-        };
-        Self(
-            self.0
-                .iter()
-                .filter(|(_, couple)| of_table(couple))
-                .cloned()
-                .collect(),
-        )
+            Rename::Column(_)
+            | Rename::Key(_)
+            | Rename::Index(_)
+            | Rename::EnumType(_)
+            | Rename::EnumValue(_) => couple.in_table(table),
+        }))
     }
 
     /// The indexes renamed.

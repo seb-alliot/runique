@@ -748,10 +748,10 @@ mod tests {
     #[test]
     fn the_request_never_gives_a_value_of_the_code() {
         let mut form = title_only(&[]);
-        let sent: crate::utils::aliases::StrMap = [("title", "t"), ("nick", "forged"), ("id", "9")]
-            .into_iter()
-            .map(|(k, v)| (k.to_string(), v.to_string()))
-            .collect();
+        let sent: crate::utils::aliases::StrMap =
+            crate::utils::owned_pairs(&[("title", "t"), ("nick", "forged"), ("id", "9")])
+                .into_iter()
+                .collect();
         form.fill(&sent, axum::http::Method::POST);
         assert!(form.code_values.is_empty());
         let model = built(&form, &ColumnRights::All, RowWrite::Create);

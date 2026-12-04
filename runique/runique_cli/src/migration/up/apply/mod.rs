@@ -1,7 +1,6 @@
 //! `migration up` 4: what follows a run that succeeded.
 pub(crate) mod prepare;
 
-mod action_and_table;
 mod applied_renames;
 mod dropped_table;
 mod enum_target;
@@ -14,7 +13,6 @@ mod scan_entities;
 mod without_marker;
 mod write_files;
 
-pub(crate) use action_and_table::action_and_table;
 use anyhow::Result;
 pub use dropped_table::dropped_table;
 pub use enum_target::enum_target;

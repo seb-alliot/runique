@@ -542,14 +542,7 @@ impl<E: EntityTrait> ListConfig<E> {
     /// The columns read from the database: those shown, plus the primary key
     /// for the row links. Nothing else leaves the table.
     fn read_columns(&self) -> Vec<E::Column> {
-        let mut cols = self.display.clone();
-        for key in E::PrimaryKey::iter() {
-            let col = key.into_column();
-            if !cols.iter().any(|c| c.as_str() == col.as_str()) {
-                cols.push(col);
-            }
-        }
-        cols
+        crate::utils::with_primary_key::<E>(self.display.clone())
     }
 }
 
@@ -605,6 +598,7 @@ mod tests {
         gate::test_support::fixtures::note::{Column, Entity},
         user,
     };
+    use crate::utils::owned_pairs;
 
     mod product {
         use sea_orm::entity::prelude::*;
@@ -777,12 +771,6 @@ mod tests {
             .display([user::Column::Id, user::Column::IsSuperuser]);
         assert!(search_where(&list, "bob").is_none());
     }
-    fn pairs(raw: &[(&str, &str)]) -> Vec<(String, String)> {
-        raw.iter()
-            .map(|(k, v)| (k.to_string(), v.to_string()))
-            .collect()
-    }
-
     fn note_where(cond: Condition) -> String {
         let sql = Entity::find()
             .filter(cond)
@@ -800,7 +788,7 @@ mod tests {
     #[test]
     fn a_declared_filter_is_applied_as_text() {
         let cond = filtered_list()
-            .resolve_filters(DbBackend::Sqlite, &pairs(&[("owner_id", "10")]))
+            .resolve_filters(DbBackend::Sqlite, &owned_pairs(&[("owner_id", "10")]))
             .unwrap();
         let w = note_where(cond);
         assert!(
@@ -814,7 +802,7 @@ mod tests {
         let cond = filtered_list()
             .resolve_filters(
                 DbBackend::Sqlite,
-                &pairs(&[("id", "1"), ("owner_id", "10")]),
+                &owned_pairs(&[("id", "1"), ("owner_id", "10")]),
             )
             .unwrap();
         assert!(note_where(cond).contains(" AND "));
@@ -825,7 +813,7 @@ mod tests {
         let cond = filtered_list()
             .resolve_filters(
                 DbBackend::Sqlite,
-                &pairs(&[("owner_id", "10"), ("owner_id", "20"), ("id", "1")]),
+                &owned_pairs(&[("owner_id", "10"), ("owner_id", "20"), ("id", "1")]),
             )
             .unwrap();
         let w = note_where(cond);
@@ -837,7 +825,7 @@ mod tests {
     #[test]
     fn a_column_keeps_each_of_its_values_once_up_to_the_cap() {
         let q = ListQuery::from_params(
-            params(&[
+            owned_pairs(&[
                 ("filter_id", "1"),
                 ("filter_id", "2"),
                 ("filter_id", "1"),
@@ -845,7 +833,7 @@ mod tests {
             ]),
             150,
         );
-        assert_eq!(q.filters, pairs(&[("id", "1"), ("id", "2")]));
+        assert_eq!(q.filters, owned_pairs(&[("id", "1"), ("id", "2")]));
 
         let many: Vec<(String, String)> = (0..=FILTER_CHOSEN_MAX)
             .map(|n| ("filter_id".to_string(), n.to_string()))
@@ -856,14 +844,14 @@ mod tests {
 
     #[test]
     fn a_name_sent_twice_keeps_its_last_value() {
-        let q = ListQuery::from_params(params(&[("page", "2"), ("page", "3")]), 150);
+        let q = ListQuery::from_params(owned_pairs(&[("page", "2"), ("page", "3")]), 150);
         assert_eq!(q.page, 3);
     }
 
     #[test]
     fn an_undeclared_column_is_dropped() {
         let list = ListConfig::<Entity>::default().filter([Column::OwnerId]);
-        let filters = pairs(&[("id", "1")]);
+        let filters = owned_pairs(&[("id", "1")]);
         assert!(list.resolve_filters(DbBackend::Sqlite, &filters).is_none());
     }
 
@@ -873,7 +861,7 @@ mod tests {
         let cond = list
             .resolve_filters(
                 DbBackend::Sqlite,
-                &pairs(&[("id", "1"), ("owner_id", "10")]),
+                &owned_pairs(&[("id", "1"), ("owner_id", "10")]),
             )
             .unwrap();
         let w = note_where(cond);
@@ -884,7 +872,7 @@ mod tests {
     #[test]
     fn the_value_stays_a_bound_literal() {
         let cond = filtered_list()
-            .resolve_filters(DbBackend::Sqlite, &pairs(&[("id", "1' OR '1'='1")]))
+            .resolve_filters(DbBackend::Sqlite, &owned_pairs(&[("id", "1' OR '1'='1")]))
             .unwrap();
         let w = note_where(cond);
         assert!(w.contains("'1'' OR ''1''=''1'"), "{w}");
@@ -899,16 +887,10 @@ mod tests {
         );
     }
 
-    fn params(raw: &[(&str, &str)]) -> Vec<(String, String)> {
-        raw.iter()
-            .map(|(k, v)| (k.to_string(), v.to_string()))
-            .collect()
-    }
-
     #[test]
     fn the_query_string_is_read_as_given() {
         let query = ListQuery::from_params(
-            params(&[
+            owned_pairs(&[
                 ("page", "3"),
                 ("sort_by", "title"),
                 ("sort_dir", "desc"),
@@ -926,21 +908,21 @@ mod tests {
 
     #[test]
     fn empty_values_are_absent() {
-        let query = ListQuery::from_params(params(&[("search", ""), ("filter_id", "")]), 150);
+        let query = ListQuery::from_params(owned_pairs(&[("search", ""), ("filter_id", "")]), 150);
         assert!(query.search.is_none());
         assert!(query.filters.is_empty());
     }
 
     #[test]
     fn a_per_page_in_the_options_is_read() {
-        let q = ListQuery::from_params(params(&[("per_page", "25")]), 150);
+        let q = ListQuery::from_params(owned_pairs(&[("per_page", "25")]), 150);
         assert_eq!(q.per_page, Some(25));
     }
 
     #[test]
     fn a_per_page_outside_the_options_is_ignored() {
         for v in ["1000000", "7", "0", "abc", "-5"] {
-            let q = ListQuery::from_params(params(&[("per_page", v)]), 150);
+            let q = ListQuery::from_params(owned_pairs(&[("per_page", v)]), 150);
             assert_eq!(q.per_page, None, "{v}");
         }
     }
@@ -948,10 +930,10 @@ mod tests {
     #[test]
     fn a_filter_size_is_bound_to_the_options() {
         let bare = ListConfig::<Entity>::default();
-        let q = ListQuery::from_params(params(&[("fsize", "50")]), 150);
+        let q = ListQuery::from_params(owned_pairs(&[("fsize", "50")]), 150);
         assert_eq!(bare.filter_page_size(&q, 10), 50);
         for v in ["1000000", "7", "0", "abc"] {
-            let q = ListQuery::from_params(params(&[("fsize", v)]), 150);
+            let q = ListQuery::from_params(owned_pairs(&[("fsize", v)]), 150);
             assert_eq!(bare.filter_page_size(&q, 10), 10, "{v}");
         }
     }
@@ -962,7 +944,7 @@ mod tests {
     fn the_last_filter_size_and_page_of_the_url_count() {
         let bare = ListConfig::<Entity>::default();
         let q = ListQuery::from_params(
-            params(&[
+            owned_pairs(&[
                 ("fsize", "10"),
                 ("fsize", "50"),
                 ("fpage_status", "2"),
@@ -977,7 +959,7 @@ mod tests {
     #[test]
     fn the_url_filter_size_wins_over_the_model_and_site_defaults() {
         let model = ListConfig::<Entity>::default().filter_size(15);
-        let picked = ListQuery::from_params(params(&[("fsize", "25")]), 150);
+        let picked = ListQuery::from_params(owned_pairs(&[("fsize", "25")]), 150);
         let none = ListQuery::default();
         assert_eq!(model.filter_page_size(&picked, 5), 25, "the url");
         assert_eq!(model.filter_page_size(&none, 5), 15, "the model");
@@ -994,15 +976,18 @@ mod tests {
 
     #[test]
     fn a_filter_page_is_read_per_column() {
-        let q = ListQuery::from_params(params(&[("fpage_status", "3"), ("fpage_lang", "x")]), 150);
+        let q = ListQuery::from_params(
+            owned_pairs(&[("fpage_status", "3"), ("fpage_lang", "x")]),
+            150,
+        );
         assert_eq!(q.filter_page("status"), 3);
         assert_eq!(q.filter_page("lang"), 1, "not a number");
         assert_eq!(q.filter_page("other"), 1, "not in the url");
         // `fpage_*` / `fsize` are not filters: they must not narrow the rows.
         assert!(q.filters.is_empty());
-        let sized = ListQuery::from_params(params(&[("fsize", "25")]), 150);
+        let sized = ListQuery::from_params(owned_pairs(&[("fsize", "25")]), 150);
         assert!(sized.filters.is_empty());
-        let one = ListQuery::from_params(params(&[("fpage_status", "1")]), 150);
+        let one = ListQuery::from_params(owned_pairs(&[("fpage_status", "1")]), 150);
         assert!(
             one.filter_pages.is_empty(),
             "page 1 is the default, not kept"
@@ -1030,38 +1015,40 @@ mod tests {
     #[test]
     fn a_bad_or_missing_page_is_the_first() {
         assert_eq!(
-            ListQuery::from_params(params(&[("page", "abc")]), 150).page,
+            ListQuery::from_params(owned_pairs(&[("page", "abc")]), 150).page,
             1
         );
-        assert_eq!(ListQuery::from_params(params(&[]), 150).page, 1);
+        assert_eq!(ListQuery::from_params(owned_pairs(&[]), 150).page, 1);
     }
 
     #[test]
     fn keys_without_the_filter_prefix_are_not_filters() {
-        let query =
-            ListQuery::from_params(params(&[("csrf_token", "x"), ("fp_owner_id", "2")]), 150);
+        let query = ListQuery::from_params(
+            owned_pairs(&[("csrf_token", "x"), ("fp_owner_id", "2")]),
+            150,
+        );
         assert!(query.filters.is_empty());
     }
     #[test]
     fn a_long_search_term_is_cut_to_the_limit() {
-        let query = ListQuery::from_params(params(&[("search", "aaaaaaaa")]), 5);
+        let query = ListQuery::from_params(owned_pairs(&[("search", "aaaaaaaa")]), 5);
         assert_eq!(query.search.as_deref(), Some("aaaaa"));
     }
 
     #[test]
     fn a_term_below_three_characters_searches_nothing() {
         assert!(
-            ListQuery::from_params(params(&[("search", "ab")]), 150)
+            ListQuery::from_params(owned_pairs(&[("search", "ab")]), 150)
                 .search
                 .is_none()
         );
         assert!(
-            ListQuery::from_params(params(&[("search", " ab ")]), 150)
+            ListQuery::from_params(owned_pairs(&[("search", " ab ")]), 150)
                 .search
                 .is_none()
         );
         assert_eq!(
-            ListQuery::from_params(params(&[("search", "Léo")]), 150)
+            ListQuery::from_params(owned_pairs(&[("search", "Léo")]), 150)
                 .search
                 .as_deref(),
             Some("Léo"),
@@ -1071,13 +1058,13 @@ mod tests {
 
     #[test]
     fn a_term_at_the_limit_is_kept_whole() {
-        let query = ListQuery::from_params(params(&[("search", "abcde")]), 5);
+        let query = ListQuery::from_params(owned_pairs(&[("search", "abcde")]), 5);
         assert_eq!(query.search.as_deref(), Some("abcde"));
     }
 
     #[test]
     fn an_accented_term_is_cut_on_characters_not_bytes() {
-        let query = ListQuery::from_params(params(&[("search", "éééééé")]), 5);
+        let query = ListQuery::from_params(owned_pairs(&[("search", "éééééé")]), 5);
         assert_eq!(query.search.as_deref(), Some("ééééé"));
     }
 

@@ -1,8 +1,8 @@
 use super::DeleteKey;
 use crate::migration::{
-    data::key::{not_in, rename::RenameKey},
+    data::key::{key_identity, rename::RenameKey},
     types::ParsedSchema,
-    utils::brought_in_line,
+    utils::{brought_in_line, not_in},
 };
 
 /// The keys the snapshot has and the model has no more, those `renamed`
@@ -14,9 +14,8 @@ pub(crate) fn find(
     renamed: &[RenameKey],
     named_for: &str,
 ) -> Vec<DeleteKey> {
-    let sides: Vec<_> = renamed.iter().map(RenameKey::sides).collect();
-    let in_line = brought_in_line(&previous.foreign_keys, &sides);
-    not_in(&in_line, &current.foreign_keys)
+    let in_line = brought_in_line(&previous.foreign_keys, renamed.iter().map(RenameKey::sides));
+    not_in(&in_line, &current.foreign_keys, key_identity)
         .into_iter()
         .map(|key| DeleteKey {
             table: current.table_name.clone(),

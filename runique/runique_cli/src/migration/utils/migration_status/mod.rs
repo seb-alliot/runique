@@ -36,6 +36,18 @@ pub(crate) struct MigrationFile {
     pub(crate) status: MigrationStatus,
 }
 
+/// The migrations `files`, each named with its state.
+#[cfg(test)]
+pub(crate) fn migration_files(files: &[(&str, MigrationStatus)]) -> Vec<MigrationFile> {
+    files
+        .iter()
+        .map(|(name, status)| MigrationFile {
+            name: name.to_string(),
+            status: *status,
+        })
+        .collect()
+}
+
 /// The status of every migration: those of `lib.rs` in its order, then the
 /// ones only the database knows, in the order it applied them.
 pub(crate) async fn read(
@@ -58,18 +70,15 @@ mod tests {
     use crate::{
         atomic::tests::TempDir,
         auth::migrations_table::FRAMEWORK_MIGRATION_NAMES,
-        migration::{WAIT_MIGRATION, initial_lib},
+        migration::{WAIT_MIGRATION, initial_lib, tests::plan_src},
     };
 
     const OWN: &str = "m20260101_000000_create_notes_table";
 
     /// A `migration/src` with the framework's `lib.rs`, plus `modules`.
     fn migrations_src(dir: &TempDir, modules: &[&str]) -> String {
-        let src = dir.join("src");
-        fs::create_dir_all(&src).unwrap();
         let declared: String = modules.iter().map(|m| format!("mod {m};\n")).collect();
-        fs::write(src.join("lib.rs"), format!("{declared}{}", initial_lib())).unwrap();
-        src.to_str().unwrap().to_string()
+        plan_src(dir, Some(&format!("{declared}{}", initial_lib())))
     }
 
     /// The statuses for a database that recorded `applied`, oldest first.

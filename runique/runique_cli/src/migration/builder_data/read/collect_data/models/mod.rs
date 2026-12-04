@@ -23,10 +23,8 @@ pub use scan_extend_blocks::scan_extend_blocks;
 pub use scan_models::scan_models;
 
 use crate::migration::{
-    builder_data::read::{
-        treat::treat_models,
-        validate::{validate_files, validate_models},
-    },
+    builder_data::read::{treat::treat_models, validate::validate_models},
+    utils::read_or_refuse,
     *,
 };
 

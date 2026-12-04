@@ -24,18 +24,12 @@ impl ValidateParallel {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::migration::utils::migration_status::{MigrationFile, MigrationStatus};
+    use crate::migration::utils::migration_status::{MigrationStatus, migration_files};
 
     fn read_with(migrations: &[(&str, MigrationStatus)]) -> ValidateParallel {
         ValidateParallel {
             state: ReadState {
-                migrations: migrations
-                    .iter()
-                    .map(|(name, status)| MigrationFile {
-                        name: name.to_string(),
-                        status: *status,
-                    })
-                    .collect(),
+                migrations: migration_files(migrations),
                 ..ReadState::default()
             },
         }

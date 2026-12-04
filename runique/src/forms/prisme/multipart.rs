@@ -732,8 +732,7 @@ mod staging_tests {
     /// CSRF + validation. Secures C1 (no served write before it's been checked).
     #[tokio::test]
     async fn parse_multipart_stages_file_without_eager_commit() {
-        let media = std::env::temp_dir().join(format!("rq_pm_{}", uuid::Uuid::new_v4()));
-        std::fs::create_dir_all(&media).unwrap();
+        let media = crate::utils::test_dir("rq_pm");
 
         let req = multipart_req("BNDRY", "avatar", "a.png", "HELLO");
         let mp = Multipart::from_request(req, &()).await.unwrap();
@@ -763,33 +762,11 @@ mod staging_tests {
     const SESSION: &str = "a3f1c2d4e5b60718293a4b5c6d7e8f90a3f1c2d4e5b60718293a4b5c6d7e8f90";
     const OTHER: &str = "0000000000000000000000000000000000000000000000000000000000000000";
 
-    /// A body of `(name, filename, content)` parts, in this order.
-    fn parts_req(parts: &[(&str, Option<&str>, &str)]) -> Request<Body> {
-        let b = "BNDRY";
-        let mut body = String::new();
-        for (name, filename, content) in parts {
-            let disposition = match filename {
-                Some(f) => format!("form-data; name=\"{name}\"; filename=\"{f}\""),
-                None => format!("form-data; name=\"{name}\""),
-            };
-            body.push_str(&format!(
-                "--{b}\r\nContent-Disposition: {disposition}\r\n\r\n{content}\r\n"
-            ));
-        }
-        body.push_str(&format!("--{b}--\r\n"));
-        Request::builder()
-            .method("POST")
-            .header("content-type", format!("multipart/form-data; boundary={b}"))
-            .body(Body::from(body))
-            .unwrap()
-    }
-
     /// Parses with the CSRF gate on; the media folder is removed afterwards.
     /// Returns the result and whether anything was written under it.
     async fn gated(parts: &[(&str, Option<&str>, &str)]) -> (Result<StrVecMap, u16>, bool) {
-        let media = std::env::temp_dir().join(format!("rq_gate_{}", uuid::Uuid::new_v4()));
-        std::fs::create_dir_all(&media).unwrap();
-        let mp = Multipart::from_request(parts_req(parts), &())
+        let media = crate::utils::test_dir("rq_gate");
+        let mp = Multipart::from_request(crate::utils::multipart_request(parts), &())
             .await
             .unwrap();
         let out = parse_multipart_guarded(mp, &media, 10, 64, Some(SESSION))
@@ -994,24 +971,11 @@ mod direct_parse_tests {
     // ── Helper: builds a text multipart request ──────────────────────
 
     fn multipart_text_request(fields: &[(&str, &str)]) -> Request<Body> {
-        let boundary = "----boundary123456";
-        let mut body = String::new();
-        for (name, value) in fields {
-            body.push_str(&format!(
-                "--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{value}\r\n"
-            ));
-        }
-        body.push_str(&format!("--{boundary}--\r\n"));
-
-        Request::builder()
-            .method("POST")
-            .uri("/upload")
-            .header(
-                header::CONTENT_TYPE,
-                format!("multipart/form-data; boundary={boundary}"),
-            )
-            .body(Body::from(body))
-            .unwrap()
+        let parts: Vec<_> = fields
+            .iter()
+            .map(|(name, value)| (*name, None, *value))
+            .collect();
+        crate::utils::multipart_request(&parts)
     }
 
     // ── Tests — champs texte ─────────────────────────────────────────────────────
@@ -1169,10 +1133,7 @@ mod direct_parse_tests {
             .oneshot(multipart_file_request("doc", "report.pdf", "%PDF-1.4"))
             .await
             .unwrap();
-        let path = axum::body::to_bytes(response.into_body(), usize::MAX)
-            .await
-            .unwrap();
-        let path = String::from_utf8(path.to_vec()).unwrap();
+        let path = crate::utils::response_text(response).await;
 
         assert!(
             std::path::Path::new(&path).exists(),
@@ -1238,17 +1199,14 @@ mod direct_parse_tests {
 /// became `pub(crate)`.
 #[cfg(test)]
 mod upload_chain_tests {
-    use axum::{
-        Router,
-        body::Body,
-        extract::Multipart,
-        http::{Request, header},
-        routing::post,
-    };
+    use axum::{Router, body::Body, extract::Multipart, http::Request, routing::post};
     use tower::ServiceExt;
 
     use super::parse_multipart;
-    use crate::forms::{Forms, fields::FileField};
+    use crate::{
+        forms::{Forms, fields::FileField},
+        utils::{multipart_request, response_text},
+    };
 
     /// Stages the request's files the way Prisme does, then runs a form with
     /// one `doc` file field; answers with the value the field ends up with.
@@ -1270,42 +1228,13 @@ mod upload_chain_tests {
         form.fields["doc"].value().to_string()
     }
 
-    fn request(parts: &[(&str, Option<&str>, &str)]) -> Request<Body> {
-        let boundary = "----rqboundary";
-        let mut body = String::new();
-        for (name, filename, content) in parts {
-            let disposition = match filename {
-                Some(f) => format!("form-data; name=\"{name}\"; filename=\"{f}\""),
-                None => format!("form-data; name=\"{name}\""),
-            };
-            body.push_str(&format!(
-                "--{boundary}\r\nContent-Disposition: {disposition}\r\n\r\n{content}\r\n"
-            ));
-        }
-        body.push_str(&format!("--{boundary}--\r\n"));
-        Request::builder()
-            .method("POST")
-            .uri("/upload")
-            .header(
-                header::CONTENT_TYPE,
-                format!("multipart/form-data; boundary={boundary}"),
-            )
-            .body(Body::from(body))
-            .unwrap()
-    }
-
     async fn send(req: Request<Body>) -> String {
         let app = Router::new().route("/upload", post(handler));
-        let resp = app.oneshot(req).await.expect("response");
-        let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX)
-            .await
-            .expect("body");
-        String::from_utf8(bytes.to_vec()).expect("utf-8")
+        response_text(app.oneshot(req).await.expect("response")).await
     }
 
     fn media_root() -> std::path::PathBuf {
-        let media = std::env::temp_dir().join(format!("rq_media_{}", uuid::Uuid::new_v4()));
-        std::fs::create_dir_all(&media).unwrap();
+        let media = crate::utils::test_dir("rq_media");
         set_env("MEDIA_ROOT", media.to_str().unwrap());
         media
     }
@@ -1314,7 +1243,12 @@ mod upload_chain_tests {
     async fn a_real_upload_is_committed_to_media_root() {
         let _g = crate::config::static_files::MEDIA_ENV_LOCK.lock().await;
         let media = media_root();
-        let value = send(request(&[("doc", Some("report.pdf"), "%PDF-1.4")])).await;
+        let value = send(multipart_request(&[(
+            "doc",
+            Some("report.pdf"),
+            "%PDF-1.4",
+        )]))
+        .await;
         // Staging renames the upload (random name, extension kept).
         assert!(value.ends_with(".pdf") && !value.contains('/'), "{value}");
         assert!(media.join(&value).exists(), "committed under MEDIA_ROOT");
@@ -1326,15 +1260,14 @@ mod upload_chain_tests {
     async fn a_path_sent_as_text_is_ignored() {
         let _g = crate::config::static_files::MEDIA_ENV_LOCK.lock().await;
         let media = media_root();
-        let outside = std::env::temp_dir().join(format!("rq_out_{}", uuid::Uuid::new_v4()));
-        std::fs::create_dir_all(&outside).unwrap();
+        let outside = crate::utils::test_dir("rq_out");
         let victim = outside.join("secret.pdf");
         std::fs::write(&victim, b"server file").unwrap();
         let path = victim.display().to_string();
 
         // Alone, then next to a real upload under the same name.
-        let alone = send(request(&[("doc", None, &path)])).await;
-        let mixed = send(request(&[
+        let alone = send(multipart_request(&[("doc", None, &path)])).await;
+        let mixed = send(multipart_request(&[
             ("doc", Some("report.pdf"), "%PDF-1.4"),
             ("doc", None, &path),
         ]))
@@ -1375,14 +1308,11 @@ mod upload_chain_tests {
         let app = Router::new().route("/upload", post(text_title));
         let mut values = Vec::new();
         for req in [
-            request(&[("title", Some("page.html"), "<script>")]),
-            request(&[("title", None, "Bonjour")]),
+            multipart_request(&[("title", Some("page.html"), "<script>")]),
+            multipart_request(&[("title", None, "Bonjour")]),
         ] {
             let resp = app.clone().oneshot(req).await.expect("response");
-            let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX)
-                .await
-                .expect("body");
-            values.push(String::from_utf8(bytes.to_vec()).expect("utf-8"));
+            values.push(response_text(resp).await);
         }
         let (file, text) = (values[0].clone(), values[1].clone());
 

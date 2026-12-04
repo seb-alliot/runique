@@ -1,5 +1,7 @@
 use super::LibState;
 
+/// The text of `lib.rs` for `state`: its imports, its modules and the
+/// `Migrator` that lists its entries.
 pub(crate) fn render_lib(state: &LibState) -> String {
     let mut out = String::new();
     if state.uses_migrations_table {

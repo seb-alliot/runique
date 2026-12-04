@@ -11,7 +11,7 @@ mod primary_key;
 
 #[cfg(test)]
 pub(in crate::master) use features::features_of;
-pub(in crate::master) use features::{EngineData, TreatFeatures, engines_of};
+pub(in crate::master) use features::{EngineData, TreatFeatures};
 pub(in crate::master) use primary_key::TreatPrimaryKey;
 
 #[cfg(test)]
@@ -22,7 +22,7 @@ mod tests {
     use super::{features::features_of, primary_key::pk_of};
 
     /// Cargo's description of a project whose `runique` has `features`.
-    fn metadata(features: &[&str]) -> String {
+    fn metadata(features: &[&str]) -> serde_json::Value {
         serde_json::json!({
             "packages": [
                 { "name": "serde", "id": "registry+https://example#serde@1.0.0" },
@@ -35,7 +35,6 @@ mod tests {
                 { "id": "path+file:///work/runique#4.1.0", "features": features },
             ] },
         })
-        .to_string()
     }
 
     /// The type of `Pk` in a project whose `runique` has `features`.
@@ -63,8 +62,7 @@ mod tests {
         let without = serde_json::json!({
             "packages": [{ "name": "serde", "id": "a" }],
             "resolve": { "nodes": [{ "id": "a", "features": [] }] },
-        })
-        .to_string();
+        });
         assert_eq!(
             features_of(&without).unwrap_err().to_string(),
             t(runique_i18n::keys::cli::master::error::PROJECT_PK_NO_RUNIQUE)
@@ -74,11 +72,9 @@ mod tests {
         let unresolved = serde_json::json!({
             "packages": [{ "name": "runique", "id": "r" }],
             "resolve": { "nodes": [{ "id": "other", "features": ["big-pk"] }] },
-        })
-        .to_string();
+        });
         assert!(features_of(&unresolved).is_err());
 
-        assert!(features_of("not json").is_err());
-        assert!(features_of("{}").is_err());
+        assert!(features_of(&serde_json::json!({})).is_err());
     }
 }

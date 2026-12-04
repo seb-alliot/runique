@@ -1,10 +1,7 @@
 //! Date/time fields: `DateField`, `TimeField`, `DateTimeField` with min/max validation.
 use async_trait::async_trait;
 use chrono::{DateTime, NaiveDate, NaiveDateTime, NaiveTime, Timelike, Utc};
-use sea_orm::{
-    Value,
-    sea_query::{ColumnType, StringLen},
-};
+use sea_orm::{Value, sea_query::ColumnType};
 use serde::Serialize;
 
 use crate::{
@@ -392,11 +389,7 @@ field_base!(DurationField, label, required);
 #[async_trait]
 impl FormField for DurationField {
     fn to_value(&self) -> Result<Option<Value>, String> {
-        read_field(
-            &self.base,
-            self.base.value.trim(),
-            ColumnType::String(StringLen::None),
-        )
+        crate::utils::read_text_field(&self.base)
     }
 
     async fn validate(&mut self) -> bool {

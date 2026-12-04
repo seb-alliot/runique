@@ -5,8 +5,10 @@ mod error_files;
 mod errors_dir;
 mod file_name;
 mod previous_files;
+mod same_name;
 
 pub(crate) use error_files::error_files;
-pub(crate) use errors_dir::{MAKEMIGRATIONS, errors_dir};
+pub(crate) use errors_dir::{DOWN, MAKEMIGRATIONS, UP, errors_dir};
 use file_name::file_name;
-use previous_files::previous_files;
+pub(crate) use previous_files::previous_files;
+pub(crate) use same_name::same_name;

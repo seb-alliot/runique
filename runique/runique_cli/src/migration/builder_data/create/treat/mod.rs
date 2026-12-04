@@ -1,6 +1,6 @@
 //! Create 2: each couple with its place.
 use super::{Create, CreateFound};
-use crate::migration::data::Order;
+use crate::migration::{data::Order, utils::placed};
 
 /// The couples the finds found, each with when it runs.
 #[derive(Clone, Debug, PartialEq, Default)]
@@ -9,12 +9,7 @@ pub struct CreatePlaced(pub Vec<(Order, Create)>);
 impl CreateFound {
     /// Gives each couple its place, by its type.
     pub fn treat(self) -> CreatePlaced {
-        CreatePlaced(
-            self.0
-                .into_iter()
-                .map(|couple| (place(&couple), couple))
-                .collect(),
-        )
+        CreatePlaced(placed(self.0, place))
     }
 }
 
@@ -40,9 +35,9 @@ mod tests {
             enum_value::create::CreateEnumValue,
             index::{create::CreateIndex, sample_index},
             key::{create::CreateKey, sample_key},
-            table::create::CreateTable,
+            table::{create::CreateTable, sample_table},
         },
-        types::{KeySupport, ParsedSchema},
+        types::KeySupport,
     };
 
     #[test]
@@ -62,10 +57,7 @@ mod tests {
             column: sample_column("title"),
         });
         let table = Create::Table(CreateTable {
-            table: ParsedSchema {
-                table_name: "books".into(),
-                ..ParsedSchema::default()
-            },
+            table: sample_table("books"),
         });
         let key = Create::Key(CreateKey {
             table: "books".into(),

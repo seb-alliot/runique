@@ -1,16 +1,13 @@
 //! File Field: `FileField` with type, size, and upload path validation.
 use std::io::ErrorKind;
 
-use sea_orm::{
-    Value,
-    sea_query::{ColumnType, StringLen},
-};
+use sea_orm::Value;
 use tokio::fs::File;
 
-use super::media::{Upload, UploadCheck};
+use super::media::Upload;
 use crate::{
     config::{StaticConfig, static_files::resolve_media_root},
-    forms::{config::FieldConfig, data::column_value::read_field, traits::form_field::FormField},
+    forms::{config::FieldConfig, traits::form_field::FormField},
     utils::aliases::{ATera, FieldsMap},
 };
 
@@ -515,16 +512,14 @@ impl FileField {
     /// `{MEDIA_ROOT}/avatars/`). Accepts `&str`, `String`, or `&StaticConfig`
     /// for the root of `MEDIA_ROOT`.
     pub fn upload_to(mut self, path: impl IntoUploadPath) -> Self {
-        self.upload.upload_config =
-            std::mem::take(&mut self.upload.upload_config).upload_to(path.into_upload_path());
+        self.upload.set_upload_to(path);
         self
     }
 
     /// A subdirectory named after the field, under `MEDIA_ROOT`
     /// (`"avatar"` → `{MEDIA_ROOT}/avatar/`).
     pub fn upload_to_env(mut self) -> Self {
-        let f = Arc::new(|field_name: &str| field_name.to_string());
-        self.upload.upload_config.upload_to = Some(f);
+        self.upload.upload_to_field_name();
         self
     }
 
@@ -536,12 +531,7 @@ impl FileField {
 
     /// Maximum number of files. Values > 1 automatically add the `multiple` HTML attribute.
     pub fn max_files(mut self, count: usize) -> Self {
-        self.upload.max_files = Some(count);
-        if count > 1 {
-            self.base
-                .html_attributes
-                .insert("multiple".to_string(), "multiple".to_string());
-        }
+        self.upload.set_max_files(&mut self.base, count);
         self
     }
 
@@ -563,11 +553,7 @@ impl FileField {
 #[async_trait]
 impl FormField for FileField {
     fn to_value(&self) -> Result<Option<Value>, String> {
-        read_field(
-            &self.base,
-            &self.base.value,
-            ColumnType::String(StringLen::None),
-        )
+        Upload::value_of(&self.base)
     }
 
     fn keeps_when_empty(&self) -> bool {
@@ -587,13 +573,13 @@ impl FormField for FileField {
     }
 
     fn set_submitted_value(&mut self, value: &str) {
-        let staged = parse_file_list(value).iter().all(|p| is_staged_upload(p));
-        if !staged {
-            // Not an upload from this request: the client sent a path as text.
-            tracing::warn!(field = %self.base.name, "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::FILE_FIELD_SUBMITTED_VALUE_NOT_STAGED));
-            return;
+        if Upload::submitted_is_staged(
+            &self.base,
+            value,
+            runique_i18n::keys::framework::forms::log::FILE_FIELD_SUBMITTED_VALUE_NOT_STAGED,
+        ) {
+            self.set_value(value);
         }
-        self.set_value(value);
     }
 
     fn set_value(&mut self, value: &str) {
@@ -604,21 +590,9 @@ impl FormField for FileField {
         // A document or any file: extension, size and count only — the
         // content is the application's to judge (see `MediaField` for one
         // checked by its content).
-        match self.upload.check(&self.base).await {
-            UploadCheck::Required(msg) => {
-                self.set_error(msg);
-                return false;
-            }
-            UploadCheck::Empty => {
-                self.clear_error();
-                return true;
-            }
-            UploadCheck::Refused(msg) => {
-                self.base.value.clear();
-                self.set_error(msg);
-                return false;
-            }
-            UploadCheck::Files(_) => {}
+        let check = self.upload.check(&self.base).await;
+        if let Err(answer) = crate::utils::files_or_answer(self, check) {
+            return answer;
         }
 
         self.clear_error();
@@ -629,7 +603,7 @@ impl FormField for FileField {
         self.upload
             .finalize(&mut self.base)
             .await
-            .map_err(super::media::upload_failed)
+            .map_err(crate::utils::upload_failed)
     }
 
     fn awaits_replaced_file(&self) -> bool {
@@ -644,7 +618,7 @@ impl FormField for FileField {
         self.upload
             .publish()
             .await
-            .map_err(super::media::upload_failed)
+            .map_err(crate::utils::upload_failed)
     }
 
     async fn rollback_uploads(&mut self) {
@@ -657,19 +631,8 @@ impl FormField for FileField {
 
     fn render(&self, tera: &ATera) -> Result<String, String> {
         let mut context = self.base_context();
-
-        context.insert("allowed_extensions", &self.upload.allowed_extensions);
-        context.insert("multiple", &(self.upload.max_files.unwrap_or(1) > 1));
-        context.insert("is_file", &true);
+        self.upload.insert_context(&mut context);
         context.insert("is_image", &false);
-
-        if let Some(size) = self.upload.upload_config.max_size {
-            context.insert("max_size", &size);
-            context.insert("max_size_mb", &(size as f64 / (1024.0 * 1024.0)));
-        }
-        if let Some(count) = self.upload.max_files {
-            context.insert("max_files", &count);
-        }
         self.render_template(tera, &context)
     }
 }
@@ -679,48 +642,18 @@ mod finalize_tests {
     use std::fs;
 
     use super::*;
-    use crate::forms::{fields::MediaField, traits::form_field::FormField};
-
-    fn unique_dir(tag: &str) -> std::path::PathBuf {
-        let p = std::env::temp_dir().join(format!("runique_ft_{}_{}", tag, uuid::Uuid::new_v4()));
-        fs::create_dir_all(&p).unwrap();
-        p
-    }
-
-    struct Media {
-        root: PathBuf,
-        staging: PathBuf,
-    }
-
-    impl Media {
-        fn new() -> Self {
-            let root = unique_dir("media");
-            let staging = root.join(format!(".staging-{}", uuid::Uuid::new_v4()));
-            fs::create_dir_all(&staging).unwrap();
-            unsafe { std::env::set_var("MEDIA_ROOT", root.to_str().unwrap()) };
-            Self { root, staging }
-        }
-
-        fn staged(&self, name: &str, bytes: &[u8]) -> String {
-            let path = self.staging.join(name);
-            fs::write(&path, bytes).unwrap();
-            path.to_string_lossy().into_owned()
-        }
-    }
-
-    impl Drop for Media {
-        fn drop(&mut self) {
-            crate::config::static_files::restore_media_root();
-            let _ = fs::remove_dir_all(&self.root);
-        }
-    }
+    use crate::{
+        config::static_files::TestMedia,
+        forms::{fields::MediaField, traits::form_field::FormField},
+        utils::test_dir,
+    };
 
     /// `finalize` prepares the relative path, while publication is a separate
     /// step that can be rolled back if the database write fails.
     #[tokio::test]
     async fn finalize_prepares_but_does_not_publish_staged_file() {
         let _g = crate::config::static_files::MEDIA_ENV_LOCK.lock().await;
-        let media = unique_dir("media");
+        let media = test_dir("media");
         // Where `parse_multipart` stages an upload.
         let staging = media.join(format!(".staging-{}", uuid::Uuid::new_v4()));
         fs::create_dir_all(&staging).unwrap();
@@ -758,7 +691,7 @@ mod finalize_tests {
     #[tokio::test]
     async fn a_failed_publication_shows_no_server_detail() {
         let _g = crate::config::static_files::MEDIA_ENV_LOCK.lock().await;
-        let media = unique_dir("media");
+        let media = test_dir("media");
         let staging = media.join(format!(".staging-{}", uuid::Uuid::new_v4()));
         fs::create_dir_all(&staging).unwrap();
         let staged = staging.join("photo.png");
@@ -786,7 +719,7 @@ mod finalize_tests {
     /// Stages `photo.png`, prepares and publishes it, then returns its stored
     /// value and media root.
     async fn finalize_staged(mut field: FileField) -> (String, std::path::PathBuf) {
-        let media = unique_dir("media");
+        let media = test_dir("media");
         let staging = media.join(format!(".staging-{}", uuid::Uuid::new_v4()));
         fs::create_dir_all(&staging).unwrap();
         let staged = staging.join("photo.png");
@@ -833,8 +766,8 @@ mod finalize_tests {
     #[tokio::test]
     async fn a_path_that_is_not_an_upload_is_never_touched() {
         let _g = crate::config::static_files::MEDIA_ENV_LOCK.lock().await;
-        let media = unique_dir("media3");
-        let outside = unique_dir("outside");
+        let media = test_dir("media3");
+        let outside = test_dir("outside");
         let victim = outside.join("app.db");
         fs::write(&victim, b"server file").unwrap();
         unsafe {
@@ -866,7 +799,7 @@ mod finalize_tests {
     #[tokio::test]
     async fn a_staged_upload_is_accepted_when_submitted() {
         let _g = crate::config::static_files::MEDIA_ENV_LOCK.lock().await;
-        let media = unique_dir("media4");
+        let media = test_dir("media4");
         let staging = media.join(format!(".staging-{}", uuid::Uuid::new_v4()));
         fs::create_dir_all(&staging).unwrap();
         let staged = staging.join("doc.pdf");
@@ -888,7 +821,7 @@ mod finalize_tests {
     #[tokio::test]
     async fn finalize_without_upload_to_normalizes_in_place() {
         let _g = crate::config::static_files::MEDIA_ENV_LOCK.lock().await;
-        let media = unique_dir("media2");
+        let media = test_dir("media2");
         let in_root = media.join("already.png");
         fs::write(&in_root, b"data").unwrap();
 
@@ -911,7 +844,7 @@ mod finalize_tests {
     #[tokio::test]
     async fn rollback_removes_new_file_and_preserves_previous_file() {
         let _g = crate::config::static_files::MEDIA_ENV_LOCK.lock().await;
-        let media = Media::new();
+        let media = TestMedia::new();
         fs::write(media.root.join("old.png"), b"old bytes").unwrap();
         let staged = media.staged("new.png", b"new bytes");
         let mut field = FileField::any("doc");
@@ -934,7 +867,7 @@ mod finalize_tests {
     #[tokio::test]
     async fn a_refused_write_never_moves_the_upload() {
         let _g = crate::config::static_files::MEDIA_ENV_LOCK.lock().await;
-        let media = Media::new();
+        let media = TestMedia::new();
         fs::write(media.root.join("old.png"), b"old bytes").unwrap();
         let staged = media.staged("new.png", b"new bytes");
         let mut field = FileField::any("doc");
@@ -966,7 +899,7 @@ mod finalize_tests {
     #[tokio::test]
     async fn a_completed_upload_is_no_longer_taken_back() {
         let _g = crate::config::static_files::MEDIA_ENV_LOCK.lock().await;
-        let media = Media::new();
+        let media = TestMedia::new();
         let staged = media.staged("new.png", b"new bytes");
         let mut field = FileField::any("doc");
         field.set_value("old.png");
@@ -987,7 +920,7 @@ mod finalize_tests {
     async fn the_upload_moves_after_the_write_and_before_the_commit() {
         use sea_orm::TransactionTrait;
         let _g = crate::config::static_files::MEDIA_ENV_LOCK.lock().await;
-        let media = Media::new();
+        let media = TestMedia::new();
         fs::write(media.root.join("old.png"), b"old bytes").unwrap();
         let staged = media.staged("new.png", b"new bytes");
         let mut field = FileField::any("doc");
@@ -1025,7 +958,7 @@ mod finalize_tests {
         let _g = crate::config::static_files::MEDIA_ENV_LOCK.lock().await;
 
         for (replaces, old_stays) in [(true, false), (false, true)] {
-            let media = Media::new();
+            let media = TestMedia::new();
             fs::write(media.root.join("old.png"), b"old bytes").unwrap();
             let staged = media.staged("new.png", b"new bytes");
             let mut field = FileField::any("doc");
@@ -1060,7 +993,7 @@ mod finalize_tests {
     #[tokio::test]
     async fn a_failed_update_keeps_the_file_a_replacing_field_would_have_removed() {
         let _g = crate::config::static_files::MEDIA_ENV_LOCK.lock().await;
-        let media = Media::new();
+        let media = TestMedia::new();
         fs::write(media.root.join("old.png"), b"old bytes").unwrap();
         let staged = media.staged("new.png", b"new bytes");
         let mut field = FileField::any("doc").replace();
@@ -1085,7 +1018,7 @@ mod finalize_tests {
     #[tokio::test]
     async fn completion_keeps_the_replaced_file() {
         let _g = crate::config::static_files::MEDIA_ENV_LOCK.lock().await;
-        let media = Media::new();
+        let media = TestMedia::new();
         fs::write(media.root.join("old.png"), b"old bytes").unwrap();
         let staged = media.staged("new.png", b"new bytes");
         let mut field = FileField::any("doc");
@@ -1109,7 +1042,7 @@ mod finalize_tests {
     async fn a_field_that_replaces_removes_the_old_file_once_the_write_committed() {
         use sea_orm::TransactionTrait;
         let _g = crate::config::static_files::MEDIA_ENV_LOCK.lock().await;
-        let media = Media::new();
+        let media = TestMedia::new();
         fs::write(media.root.join("old.png"), b"old bytes").unwrap();
         let staged = media.staged("new.png", b"new bytes");
         let mut field = FileField::any("doc").replace();
@@ -1138,7 +1071,7 @@ mod finalize_tests {
     #[tokio::test]
     async fn a_refused_write_keeps_the_file_a_replacing_field_holds() {
         let _g = crate::config::static_files::MEDIA_ENV_LOCK.lock().await;
-        let media = Media::new();
+        let media = TestMedia::new();
         fs::write(media.root.join("old.png"), b"old bytes").unwrap();
         let staged = media.staged("new.png", b"new bytes");
         let mut field = FileField::any("doc").replace();
@@ -1164,7 +1097,7 @@ mod finalize_tests {
     #[tokio::test]
     async fn a_field_replaces_inside_its_upload_folder() {
         let _g = crate::config::static_files::MEDIA_ENV_LOCK.lock().await;
-        let media = Media::new();
+        let media = TestMedia::new();
         fs::create_dir(media.root.join("docs")).unwrap();
         fs::write(media.root.join("docs/old.pdf"), b"old bytes").unwrap();
         fs::write(media.root.join("old.pdf"), b"another file").unwrap();
@@ -1189,7 +1122,7 @@ mod finalize_tests {
     #[tokio::test]
     async fn upload_to_rejects_traversal_absolute_and_windows_paths() {
         let _g = crate::config::static_files::MEDIA_ENV_LOCK.lock().await;
-        let media = Media::new();
+        let media = TestMedia::new();
         for upload_to in [
             "../outside",
             "avatars/../../outside",
@@ -1212,8 +1145,8 @@ mod finalize_tests {
         use std::os::unix::fs::symlink;
 
         let _g = crate::config::static_files::MEDIA_ENV_LOCK.lock().await;
-        let media = Media::new();
-        let outside = unique_dir("outside");
+        let media = TestMedia::new();
+        let outside = test_dir("outside");
         symlink(&outside, media.root.join("avatars")).unwrap();
         let staged = media.staged("photo.png", b"data");
         let mut field = FileField::any("doc").upload_to("avatars");
@@ -1228,7 +1161,7 @@ mod finalize_tests {
     #[tokio::test]
     async fn publication_collision_never_overwrites_existing_file() {
         let _g = crate::config::static_files::MEDIA_ENV_LOCK.lock().await;
-        let media = Media::new();
+        let media = TestMedia::new();
         fs::write(media.root.join("photo.png"), b"existing").unwrap();
         let staged = media.staged("photo.png", b"uploaded");
         let mut field = FileField::any("doc");
@@ -1300,61 +1233,27 @@ mod finalize_tests {
 /// the matching check is altered, not only when the field misbehaves today.
 #[cfg(test)]
 mod guarantees {
-    use std::{
-        fs,
-        path::{Path, PathBuf},
-    };
+    use std::{fs, path::Path};
 
     use super::*;
-    use crate::forms::{
-        fields::MediaField,
-        traits::{
-            form_field::FormField,
-            runique_form::{FormAccess, RuniqueForm},
+    use crate::{
+        config::static_files::TestMedia,
+        forms::{
+            fields::MediaField,
+            traits::{
+                form_field::FormField,
+                runique_form::{FormAccess, RuniqueForm},
+            },
         },
+        utils::test_dir,
     };
-
-    fn temp_dir(tag: &str) -> PathBuf {
-        let p = std::env::temp_dir().join(format!("rq_fg_{tag}_{}", uuid::Uuid::new_v4()));
-        fs::create_dir_all(&p).unwrap();
-        p
-    }
-
-    /// `MEDIA_ROOT` for the test, with one staging directory inside it.
-    struct Media {
-        root: PathBuf,
-        staging: PathBuf,
-    }
-
-    impl Media {
-        fn new() -> Self {
-            let root = temp_dir("media");
-            let staging = root.join(format!(".staging-{}", uuid::Uuid::new_v4()));
-            fs::create_dir_all(&staging).unwrap();
-            unsafe { std::env::set_var("MEDIA_ROOT", root.to_str().unwrap()) };
-            Self { root, staging }
-        }
-
-        fn staged(&self, name: &str, bytes: &[u8]) -> String {
-            let p = self.staging.join(name);
-            fs::write(&p, bytes).unwrap();
-            p.to_string_lossy().into_owned()
-        }
-    }
-
-    impl Drop for Media {
-        fn drop(&mut self) {
-            crate::config::static_files::restore_media_root();
-            let _ = fs::remove_dir_all(&self.root);
-        }
-    }
 
     // ── is_staged_upload ───────────────────────────────────────────────────
 
     #[tokio::test]
     async fn only_a_file_directly_in_a_staging_dir_under_media_root_is_an_upload() {
         let _g = crate::config::static_files::MEDIA_ENV_LOCK.lock().await;
-        let media = Media::new();
+        let media = TestMedia::new();
         let staged = media.staged("a.png", b"x");
         assert!(is_staged_upload(&staged));
 
@@ -1373,7 +1272,7 @@ mod guarantees {
             "not a staging dir"
         );
 
-        let outside = temp_dir("elsewhere");
+        let outside = test_dir("elsewhere");
         let elsewhere = outside.join(".staging-x");
         fs::create_dir_all(&elsewhere).unwrap();
         fs::write(elsewhere.join("d.png"), b"x").unwrap();
@@ -1397,7 +1296,7 @@ mod guarantees {
     #[tokio::test]
     async fn an_upload_whose_size_cant_be_read_is_refused() {
         let _g = crate::config::static_files::MEDIA_ENV_LOCK.lock().await;
-        let media = Media::new();
+        let media = TestMedia::new();
         let staged = media.staged("gone.txt", b"1234");
         fs::remove_file(&staged).unwrap();
 
@@ -1423,7 +1322,7 @@ mod guarantees {
     /// the value and the staged file, same as the other file checks.
     async fn image_with_limit(name: &str, bytes: &[u8], max_w: u32, max_h: u32) -> bool {
         let _g = crate::config::static_files::MEDIA_ENV_LOCK.lock().await;
-        let media = Media::new();
+        let media = TestMedia::new();
         let staged = media.staged(name, bytes);
         let mut field = MediaField::image("photo").max_dimensions(max_w, max_h);
         field.set_value(&staged);
@@ -1489,7 +1388,7 @@ mod guarantees {
     #[tokio::test]
     async fn a_path_already_stored_is_not_measured() {
         let _g = crate::config::static_files::MEDIA_ENV_LOCK.lock().await;
-        let _media = Media::new();
+        let _media = TestMedia::new();
         let mut field = FileField::any("doc").max_size(FileSize::bytes(8));
         field.set_value("plats/photo.txt");
         assert!(field.validate().await, "kept as is by finalize");
@@ -1498,7 +1397,7 @@ mod guarantees {
     #[tokio::test]
     async fn cleanup_removes_staged_uploads_only() {
         let _g = crate::config::static_files::MEDIA_ENV_LOCK.lock().await;
-        let media = Media::new();
+        let media = TestMedia::new();
         let staged = media.staged("rejected.png", b"x");
         let kept = media.root.join("kept.png");
         fs::write(&kept, b"x").unwrap();
@@ -1513,7 +1412,7 @@ mod guarantees {
     // ── is_valid_image_content ─────────────────────────────────────────────
 
     async fn image(name: &str, bytes: &[u8]) -> bool {
-        let dir = temp_dir("img");
+        let dir = test_dir("img");
         let p = dir.join(name);
         fs::write(&p, bytes).unwrap();
         let ok = is_valid_image_content(&p.to_string_lossy()).await;
@@ -1595,7 +1494,7 @@ mod guarantees {
             image::ImageFormat::Avif
         );
 
-        let dir = temp_dir("avif-read");
+        let dir = test_dir("avif-read");
         let path = dir.join("photo.avif");
         fs::write(&path, &bytes).unwrap();
         let dims = read_image_dimensions(&path.to_string_lossy()).expect("avif size");
@@ -1675,7 +1574,7 @@ mod guarantees {
     #[tokio::test]
     async fn an_upload_of_exactly_the_limit_is_accepted_one_byte_more_is_not() {
         let _g = crate::config::static_files::MEDIA_ENV_LOCK.lock().await;
-        let media = Media::new();
+        let media = TestMedia::new();
         let mut field = FileField::any("doc").max_size(FileSize::bytes(10));
         field.set_value(&media.staged("ok.txt", &[b'a'; 10]));
         assert!(field.validate().await);
@@ -1700,7 +1599,7 @@ mod guarantees {
     #[tokio::test]
     async fn neither_a_replaced_nor_an_unchanged_file_is_deleted() {
         let _g = crate::config::static_files::MEDIA_ENV_LOCK.lock().await;
-        let media = Media::new();
+        let media = TestMedia::new();
         fs::write(media.root.join("old.pdf"), b"old").unwrap();
         let mut field = FileField::any("doc");
         field.set_value("old.pdf");
@@ -1793,7 +1692,7 @@ mod guarantees {
     #[tokio::test]
     async fn clearing_a_staged_upload_does_not_remember_it_as_the_old_file() {
         let _g = crate::config::static_files::MEDIA_ENV_LOCK.lock().await;
-        let media = Media::new();
+        let media = TestMedia::new();
         let staged = media.staged("a.txt", b"x");
         let mut field = FileField::any("doc");
         field.set_value(&staged);
@@ -1810,7 +1709,7 @@ mod guarantees {
     #[tokio::test]
     async fn a_form_that_was_not_submitted_leaves_the_staged_file() {
         let _g = crate::config::static_files::MEDIA_ENV_LOCK.lock().await;
-        let media = Media::new();
+        let media = TestMedia::new();
         let staged = media.staged("a.txt", b"hello");
         let mut form = upload_form();
         form.forms_mut()
@@ -1825,7 +1724,7 @@ mod guarantees {
     #[tokio::test]
     async fn another_field_failing_removes_the_staged_uploads() {
         let _g = crate::config::static_files::MEDIA_ENV_LOCK.lock().await;
-        let media = Media::new();
+        let media = TestMedia::new();
         let doc = media.staged("hello.txt", b"hello");
         let blob = media.staged("blob.bin", b"xyz");
         let mut form = upload_form();
@@ -1844,7 +1743,7 @@ mod guarantees {
     #[tokio::test]
     async fn an_invalid_token_removes_the_staged_uploads() {
         let _g = crate::config::static_files::MEDIA_ENV_LOCK.lock().await;
-        let media = Media::new();
+        let media = TestMedia::new();
         let doc = media.staged("hello.txt", b"hello");
         let mut form = upload_form();
         let fields = form.forms_mut();
@@ -1862,7 +1761,7 @@ mod guarantees {
     #[tokio::test]
     async fn an_accepted_upload_survives_the_request_dropping_its_staging_dir() {
         let _g = crate::config::static_files::MEDIA_ENV_LOCK.lock().await;
-        let media = Media::new();
+        let media = TestMedia::new();
         let doc = media.staged("hello.txt", b"hello");
         let blob = media.staged("blob.bin", b"xyz");
         let mut form = upload_form();
@@ -1901,7 +1800,7 @@ mod guarantees {
     #[tokio::test]
     async fn a_refused_upload_message_never_shows_the_server_path() {
         let _g = crate::config::static_files::MEDIA_ENV_LOCK.lock().await;
-        let media = Media::new();
+        let media = TestMedia::new();
         let root = media.root.to_string_lossy().into_owned();
 
         let check = |error: Option<&String>, name: &str| {

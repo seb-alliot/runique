@@ -1,8 +1,8 @@
 use super::DeleteIndex;
 use crate::migration::{
-    data::index::{not_in, rename::RenameIndex},
+    data::index::{index_identity, rename::RenameIndex},
     types::ParsedSchema,
-    utils::brought_in_line,
+    utils::{brought_in_line, not_in},
 };
 
 /// The indexes the snapshot has and the model has no more, those `renamed`
@@ -14,9 +14,8 @@ pub(crate) fn find(
     renamed: &[RenameIndex],
     named_for: &str,
 ) -> Vec<DeleteIndex> {
-    let sides: Vec<_> = renamed.iter().map(RenameIndex::sides).collect();
-    let in_line = brought_in_line(&previous.indexes, &sides);
-    not_in(&in_line, &current.indexes)
+    let in_line = brought_in_line(&previous.indexes, renamed.iter().map(RenameIndex::sides));
+    not_in(&in_line, &current.indexes, index_identity)
         .into_iter()
         .map(|index| DeleteIndex {
             table: current.table_name.clone(),

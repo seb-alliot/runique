@@ -18,9 +18,9 @@ pub(super) fn body_has_code(body: &str) -> bool {
         .any(|line| !line.trim().is_empty() && !line.trim_start().starts_with("//"))
 }
 
-/// The cases a change of the table `table` asks for, among what the four
-/// variants answered, in any order: where each runs and its way back are
-/// the builder's to tell.
+/// The cases a change of the table `table` asks for, from the couples of
+/// that table the four variants answered (each narrowed by `of_table`), in
+/// any order: where each runs and its way back are the builder's to tell.
 pub(super) fn alter_plan(
     table: &str,
     renamed: &RenameAnswer,
@@ -32,21 +32,17 @@ pub(super) fn alter_plan(
 
     // The table takes its new name, then the indexes and keys named after
     // the former one take theirs.
-    for rename in renamed.tables().iter().filter(|found| found.to == table) {
+    for rename in renamed.tables() {
         plan.rename_table(&rename.from, table);
     }
-    for rename in renamed
-        .indexes()
-        .iter()
-        .filter(|found| found.table == table)
-    {
+    for rename in renamed.indexes() {
         plan.rename_index(
             table,
             (&rename.from, rename.named_for.as_str()),
             (&rename.to, table),
         );
     }
-    for rename in renamed.keys().iter().filter(|found| found.table == table) {
+    for rename in renamed.keys() {
         let key = &rename.key;
         plan.rename_key(
             table,
@@ -56,25 +52,17 @@ pub(super) fn alter_plan(
             &key.target_at_run,
         );
     }
-    for rename in renamed
-        .columns()
-        .iter()
-        .filter(|found| found.table == table)
-    {
+    for rename in renamed.columns() {
         plan.rename_column(table, &rename.from, &rename.to);
     }
 
     // What is in the way of the columns goes first. A key of a renamed
     // table that goes still has the name it was given under the former
     // table name, and so does its index.
-    for index in deleted
-        .indexes()
-        .iter()
-        .filter(|found| found.table == table)
-    {
+    for index in deleted.indexes() {
         plan.delete_index(table, &index.named_for, &index.index, File::Migration);
     }
-    for key in deleted.keys().iter().filter(|found| found.table == table) {
+    for key in deleted.keys() {
         plan.delete_key(
             table,
             fk_constraint_name(&key.named_for, &key.key.from_column, &key.key.to_table),
@@ -88,33 +76,25 @@ pub(super) fn alter_plan(
             // Becoming (or stopping being) an enum: `col_type` alone doesn't
             // capture this (an enum column keeps col_type "String"), so it
             // is a couple of its own, found before the type change below.
-            Update::EnumColumn(found) if found.table == table => {
+            Update::EnumColumn(found) => {
                 plan.modify_enum_column(table, &found.from, &found.to);
             }
             // type change => manual
-            Update::Column(found)
-                if found.table == table && found.from.col_type != found.to.col_type =>
-            {
+            Update::Column(found) if found.from.col_type != found.to.col_type => {
                 plan.modify_column_type(&found.to.name, found.from.col_type, found.to.col_type);
             }
             // nullable -> not_null included: written anyway, risky if NULLs exist.
-            Update::Column(found) if found.table == table => {
+            Update::Column(found) => {
                 plan.modify_column(table, &found.from, &found.to);
             }
-            // A column of another table.
-            Update::EnumColumn(_) | Update::Column(_) => {}
         }
     }
 
     // What depends on the columns comes after them.
-    for column in created
-        .columns()
-        .iter()
-        .filter(|found| found.table == table)
-    {
+    for column in created.columns() {
         plan.create_column(table, &column.column);
     }
-    for key in created.keys().iter().filter(|found| found.table == table) {
+    for key in created.keys() {
         plan.create_key(
             table,
             fk_constraint_name(table, &key.key.from_column, &key.key.to_table),
@@ -122,21 +102,13 @@ pub(super) fn alter_plan(
             File::Migration,
         );
     }
-    for index in created
-        .indexes()
-        .iter()
-        .filter(|found| found.table == table)
-    {
+    for index in created.indexes() {
         plan.create_index(table, table, &index.index, File::Migration);
     }
 
     // What destroys data closes the migration, so a failure before it
     // leaves nothing that can't be undone.
-    for column in deleted
-        .columns()
-        .iter()
-        .filter(|found| found.table == table)
-    {
+    for column in deleted.columns() {
         plan.delete_column(table, &column.column);
     }
 

@@ -43,16 +43,15 @@ mod tests {
     fn cargo_describes_the_project_the_command_runs_in() {
         let metadata = cargo_metadata().expect("cargo describes this crate");
         let json: serde_json::Value = serde_json::from_str(&metadata).expect("a JSON answer");
-        let packages = json["packages"].as_array().expect("its packages");
         assert!(
-            packages
-                .iter()
-                .any(|package| package["name"].as_str() == Some("runique-cli")),
+            crate::utils::packages_named(&json, "runique-cli")
+                .next()
+                .is_some(),
             "this crate is in its own description"
         );
         // `runique` is a member of the same workspace: its features are read
         // from a real answer, not only from the one the tests above write.
-        let features = features_of(&metadata).expect("the features of runique");
+        let features = features_of(&json).expect("the features of runique");
         assert!(
             features.iter().any(|feature| feature == "orm"),
             "{features:?}"

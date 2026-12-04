@@ -53,16 +53,6 @@ fn keep_box(i: usize) -> String {
     format!("keep__{i}")
 }
 
-/// The places ticked, or `None` when a box isn't one (forged): refused whole.
-fn ticked(req: &Request) -> Option<HashSet<usize>> {
-    req.prisme
-        .data
-        .keys()
-        .filter_map(|name| name.strip_prefix("keep__"))
-        .map(|i| i.parse::<usize>().ok())
-        .collect()
-}
-
 /// A right as the confirmation names it: the table's, or a column's.
 fn right_label(line: &Line, site: &AdminSite) -> (String, String) {
     let table = site
@@ -120,7 +110,10 @@ pub(crate) async fn transfer_view(
             Err(_) => {
                 Err(t(runique_i18n::keys::framework::csrf::error::INVALID_OR_MISSING).into_owned())
             }
-            Ok(_) => match (to.parse::<Pk>(), ticked(&req)) {
+            Ok(_) => match (
+                to.parse::<Pk>(),
+                crate::utils::ticked_boxes::<usize, HashSet<usize>>(&req, "keep__"),
+            ) {
                 (Err(_), _) => {
                     Err(t(runique_i18n::keys::admin::transfer::error::UNSUITABLE).into_owned())
                 }

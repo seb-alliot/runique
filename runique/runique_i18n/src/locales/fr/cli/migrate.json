@@ -9,6 +9,7 @@
     "crate_created": "Crate de migrations créé dans '{}'."
   },
   "error": {
+    "see_errors": "`runique migration {}` s'est arrêté sur une erreur. La raison est écrite dans : {}",
     "sqlite_key_change": "{} : cette migration ajoute ou retire une clé étrangère sur une table existante. SQLite ne sait pas le faire sans reconstruire la table, ce que Runique ne prend pas encore en charge. Cette migration n'a rien modifié.",
     "engine_unsupported": "Moteur de base de données non pris en charge pour cette opération : {}.",
     "cargo_missing": "Impossible de lancer cargo. Rust est-il installé et cargo dans le PATH ?",

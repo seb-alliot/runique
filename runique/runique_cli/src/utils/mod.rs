@@ -1,10 +1,18 @@
 //! What the commands take from `runique::utils`, copied so that the command
 //! builds without the framework; and what the commands at the root of the
 //! crate share: the migration crate of a project (`init_migrate`).
+#[cfg(test)]
+mod env_lookup;
 pub(crate) mod init_migrate;
+mod lock;
+mod packages_named;
 pub mod password;
 mod refusal;
 
+#[cfg(test)]
+pub(crate) use env_lookup::env_lookup;
+pub(crate) use lock::{Locked, lock_project};
+pub(crate) use packages_named::packages_named;
 pub(crate) use refusal::{About, Refusal};
 
 pub(crate) mod aliases {

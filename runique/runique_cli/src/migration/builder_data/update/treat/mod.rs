@@ -1,6 +1,6 @@
 //! Update 2: each couple with its place.
 use super::{Update, UpdateFound};
-use crate::migration::data::Order;
+use crate::migration::{data::Order, utils::placed};
 
 /// The couples the finds found, each with when it runs; the changed
 /// primary keys go through as they were found, a refusal has no place.
@@ -14,11 +14,7 @@ impl UpdateFound {
     /// Gives each couple its place, by its type.
     pub fn treat(self) -> UpdatePlaced {
         UpdatePlaced {
-            couples: self
-                .couples
-                .into_iter()
-                .map(|couple| (place(&couple), couple))
-                .collect(),
+            couples: placed(self.couples, place),
             primary_keys: self.primary_keys,
         }
     }

@@ -1,6 +1,6 @@
 //! Rename 2: each couple with its place.
 use super::{Rename, RenameFound};
-use crate::migration::data::Order;
+use crate::migration::{data::Order, utils::placed};
 
 /// The couples the finds found, each with when it runs.
 #[derive(Clone, Debug, PartialEq, Default)]
@@ -9,12 +9,7 @@ pub struct RenamePlaced(pub Vec<(Order, Rename)>);
 impl RenameFound {
     /// Gives each couple its place, by its type.
     pub fn treat(self) -> RenamePlaced {
-        RenamePlaced(
-            self.0
-                .into_iter()
-                .map(|couple| (place(&couple), couple))
-                .collect(),
-        )
+        RenamePlaced(placed(self.0, place))
     }
 }
 

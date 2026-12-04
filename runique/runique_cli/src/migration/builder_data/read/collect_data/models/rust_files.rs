@@ -4,17 +4,14 @@ use std::path::{Path, PathBuf};
 use anyhow::Result;
 
 use super::read_rust_files::read_rust_files;
-use crate::migration::builder_data::read::validate::validate_files;
+use crate::migration::utils::read_or_refuse;
 
 /// The `.rs` files of `dir`, sorted by name, once what could not be listed
 /// is refused: two steps of the read, one after the other
 /// (`read_rust_files`, `validate_files`). A folder named like a file
 /// (`archive.rs/`) is refused.
 pub(crate) fn rust_files(dir: &Path) -> Result<Vec<PathBuf>> {
-    let mut unreadable = Vec::new();
-    let files = read_rust_files(dir, &mut unreadable);
-    validate_files(unreadable)?;
-    Ok(files)
+    read_or_refuse(|unreadable| read_rust_files(dir, unreadable))
 }
 
 #[cfg(test)]

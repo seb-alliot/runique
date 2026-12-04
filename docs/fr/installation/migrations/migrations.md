@@ -211,7 +211,7 @@ Fichiers laissés par une coupure, refus de réparer, marche à suivre : [Écrit
 
 ---
 
-## Quand `makemigrations` refuse — le dossier `errors/`
+## Quand une commande refuse — le dossier `errors/`
 
 Quand `makemigrations` s'arrête sur une table, un enum ou un fichier (un modèle illisible, deux tables du même nom, deux migrations écrites en parallèle…), il n'écrit aucune migration et range la raison dans `migration/src/errors/makemigrations/` : un fichier par table, par enum ou par fichier en cause, du nom de ce dont il parle. La console affiche un message court et le lien du dossier.
 
@@ -219,6 +219,23 @@ Quand `makemigrations` s'arrête sur une table, un enum ou un fichier (un modèl
 - Ces fichiers ne sont lus par aucune commande : vous pouvez les supprimer.
 - Un refus qui ne porte sur aucune table, aucun enum et aucun fichier (base injoignable, changement destructif sans terminal ni `--force`) reste affiché dans la console.
 - **Hors de git** : `runique new` ajoute `/migration/src/errors/` au `.gitignore` du projet. Dans un projet créé avant, ajoutez cette ligne vous-même.
+- `runique migration up` et `runique migration down` font de même, dans `migration/src/errors/up/` et `migration/src/errors/down/`, avec un message qui nomme la commande. Un `migration up` sans erreur vide son dossier ; `migration down` ne vide pas encore le sien.
+
+---
+
+## Une seule commande à la fois — le dossier `.runique/`
+
+Deux commandes `runique` qui se gêneraient ne tournent pas ensemble sur un même projet. La seconde affiche qu'une autre commande tourne et attend sa fin, comme cargo, puis part d'elle-même.
+
+- Chaque commande attend son double : deux `makemigrations`, deux `migration up`, deux `runique test`…
+- `makemigrations`, `migration up`, `migration down` et `migration status` s'attendent entre elles.
+- `migration up` et `migration down` attendent aussi `create-superuser` et `runique test`, et inversement : les tables ne changent pas pendant qu'on y écrit ou qu'on les teste.
+- Tournent ensemble : `makemigrations` ou `migration status` avec `create-superuser` ou `runique test`, et `create-superuser` avec `runique test`.
+- `create-superuser` ne prend son verrou qu'une fois les questions répondues : remplir l'assistant ne bloque aucune autre commande.
+
+Les verrous sont des fichiers de `migration/.runique/`, que la première commande crée, même quand elle est refusée ensuite. Le système les libère à la fin de la commande, même tuée : aucun verrou ne reste derrière. Le dossier peut être supprimé quand aucune commande ne tourne.
+
+- **Hors de git** : `runique new` ajoute `/migration/.runique/` au `.gitignore` du projet. Dans un projet créé avant, ajoutez cette ligne vous-même.
 
 ---
 

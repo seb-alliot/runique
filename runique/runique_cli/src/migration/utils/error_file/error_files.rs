@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use super::{file_name, previous_files};
+use super::{file_name, previous_files, same_name};
 use crate::{atomic::SourceItems, utils::About};
 
 /// The files of `dir` once a run is over: one per thing of `about`, holding
@@ -34,12 +34,6 @@ pub(crate) fn error_files(
         }
     }
     files
-}
-
-/// Whether the file `path` is named `name`, whatever the case.
-fn same_name(path: &Path, name: &str) -> bool {
-    path.file_name()
-        .is_some_and(|own| own.to_string_lossy().to_lowercase() == name.to_lowercase())
 }
 
 /// The reason as the file holds it: each line a `// runique:` comment, like

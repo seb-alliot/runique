@@ -17,9 +17,8 @@ pub(in crate::master) fn configuration(
 
 #[cfg(test)]
 mod tests {
-    use std::collections::HashMap;
-
     use super::*;
+    use crate::utils::env_lookup;
 
     /// The address `configuration` retains for a project's environment.
     fn url_for(vars: &[(&str, &str)]) -> Result<Option<String>> {
@@ -118,14 +117,9 @@ mod tests {
         assert!(unknown.contains("oracle"), "{unknown}");
     }
 
-    fn lookup(vars: &[(&'static str, &'static str)]) -> impl Fn(&str) -> Option<String> {
-        let vars: HashMap<&str, &str> = vars.iter().copied().collect();
-        move |key| vars.get(key).map(|v| v.to_string())
-    }
-
     #[test]
     fn the_url_is_rebuilt_from_the_separate_keys() {
-        let config = configuration(lookup(&[
+        let config = configuration(env_lookup(&[
             ("DB_ENGINE", "postgres"),
             ("DB_USER", "bob"),
             ("DB_PASSWORD", "secret"),
@@ -140,7 +134,7 @@ mod tests {
 
     #[test]
     fn database_url_is_taken_as_is() {
-        let config = configuration(lookup(&[
+        let config = configuration(env_lookup(&[
             ("DATABASE_URL", "sqlite://direct.db"),
             ("DB_ENGINE", "postgres"),
         ]))
@@ -150,7 +144,7 @@ mod tests {
 
     #[test]
     fn a_missing_key_is_an_error_not_a_panic() {
-        let err = configuration(lookup(&[
+        let err = configuration(env_lookup(&[
             ("DB_ENGINE", "postgres"),
             ("DB_USER", "bob"),
             ("DB_PASSWORD", "secret"),

@@ -1,9 +1,9 @@
-use super::action_and_table;
+use crate::migration::utils::action_and_name;
 
 /// The table a generated migration module changes, and whether it is an
 /// `extend!{}` one. `None` for a module Runique didn't name.
 pub fn migration_target(module: &str) -> Option<(bool, &str)> {
-    let rest = action_and_table(module)?;
+    let rest = action_and_name(module, "table")?;
     if let Some(table) = rest.strip_prefix("extend_") {
         return Some((true, table));
     }

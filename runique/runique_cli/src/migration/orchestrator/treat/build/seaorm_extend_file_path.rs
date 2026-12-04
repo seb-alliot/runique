@@ -1,7 +1,10 @@
+use super::seaorm_extend_module_name;
+use crate::migration::utils::module_file_path;
+
 /// Builds the file path of the SeaORM `extend!{}` migration for `table`.
 pub fn seaorm_extend_file_path(migrations_path: &str, timestamp: &str, table: &str) -> String {
-    format!(
-        "{}/m{}_extend_{}_table.rs",
-        migrations_path, timestamp, table
+    module_file_path(
+        migrations_path,
+        &seaorm_extend_module_name(timestamp, table),
     )
 }

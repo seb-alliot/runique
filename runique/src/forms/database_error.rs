@@ -171,7 +171,8 @@ mod database_error_tests {
     use super::Forms;
     use crate::{forms::fields::TextField, translation::t};
 
-    fn form_with(name: &str) -> Forms {
+    /// A form whose one field is the text `name`.
+    pub(super) fn form_with(name: &str) -> Forms {
         let mut form = Forms::new("csrf");
         form.field(&TextField::text(name));
         form
@@ -208,7 +209,7 @@ mod driver_error_tests {
         sqlx::error::{DatabaseError, ErrorKind},
     };
 
-    use super::Forms;
+    use super::database_error_tests::form_with;
     use crate::{
         forms::fields::TextField,
         translation::{t, tf},
@@ -270,12 +271,6 @@ mod driver_error_tests {
                 constraint,
             })),
         )))
-    }
-
-    fn form_with(name: &str) -> Forms {
-        let mut form = Forms::new("csrf");
-        form.field(&TextField::text(name));
-        form
     }
 
     fn hides(shown: &str, engine: &str) {

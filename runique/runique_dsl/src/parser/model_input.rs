@@ -394,27 +394,14 @@ mod tests {
         syn::parse_str::<ModelInput>(src)
     }
 
-    fn model_ok(src: &str) {
-        assert!(
-            parse_model(src).is_ok(),
-            "expected OK but error for: `{src}`"
-        );
-    }
-
-    fn model_err(src: &str) {
-        assert!(
-            parse_model(src).is_err(),
-            "expected ERROR but OK for: `{src}`"
-        );
-    }
-
     const BASE_FIELDS: &str = r#"{ name: text, }"#;
 
     #[test]
     fn table_name_plain_identifier_accepted() {
-        model_ok(&format!(
-            r#"Test, table: "tests", pk: id => i32, {BASE_FIELDS},"#
-        ));
+        crate::utils::assert_parses::<ModelInput>(
+            &format!(r#"Test, table: "tests", pk: id => i32, {BASE_FIELDS},"#),
+            true,
+        );
     }
 
     // `changed_from` after `table:`: optional, a plain identifier, never a
@@ -445,160 +432,212 @@ mod tests {
             "sh op",
             "eihwaz_users",
         ] {
-            model_err(&format!(
-                r#"Test, table: "bakery", changed_from: {old:?}, pk: id => i32, {BASE_FIELDS},"#
-            ));
+            crate::utils::assert_parses::<ModelInput>(
+                &format!(
+                    r#"Test, table: "bakery", changed_from: {old:?}, pk: id => i32, {BASE_FIELDS},"#
+                ),
+                false,
+            );
         }
         // Without its comma, or not a string.
-        model_err(&format!(
-            r#"Test, table: "bakery", changed_from: "shop" pk: id => i32, {BASE_FIELDS},"#
-        ));
-        model_err(&format!(
-            r#"Test, table: "bakery", changed_from: shop, pk: id => i32, {BASE_FIELDS},"#
-        ));
+        crate::utils::assert_parses::<ModelInput>(
+            &format!(
+                r#"Test, table: "bakery", changed_from: "shop" pk: id => i32, {BASE_FIELDS},"#
+            ),
+            false,
+        );
+        crate::utils::assert_parses::<ModelInput>(
+            &format!(r#"Test, table: "bakery", changed_from: shop, pk: id => i32, {BASE_FIELDS},"#),
+            false,
+        );
     }
 
     // A list field has no column, but a table named after it: it can say
     // what it was called. Column attributes are still refused on it.
     #[test]
     fn a_list_field_can_say_what_it_was_changed_from() {
-        model_ok(
+        crate::utils::assert_parses::<ModelInput>(
             r#"Book, table: "books", pk: id => i32, enums: { Tag: [A] }, { styles: checkbox [enum(Tag), changed_from: "tags"] },"#,
+            true,
         );
-        model_ok(
+        crate::utils::assert_parses::<ModelInput>(
             r#"Book, table: "books", pk: id => i32, enums: { Tag: [A] }, { styles: multichoice [enum(Tag), changed_from: "tags"] },"#,
+            true,
         );
-        model_err(
+        crate::utils::assert_parses::<ModelInput>(
             r#"Book, table: "books", pk: id => i32, enums: { Tag: [A] }, { styles: checkbox [enum(Tag), changed_from: "../tags"] },"#,
+            false,
         );
-        model_err(
+        crate::utils::assert_parses::<ModelInput>(
             r#"Book, table: "books", pk: id => i32, enums: { Tag: [A] }, { styles: checkbox [enum(Tag), unique] },"#,
+            false,
         );
     }
 
     // On a field too the former name becomes a file name and generated code.
     #[test]
     fn a_field_changed_from_anything_but_a_name_is_rejected() {
-        model_ok(
+        crate::utils::assert_parses::<ModelInput>(
             r#"Test, table: "tests", pk: id => i32, { name: text [changed_from: "label"], },"#,
+            true,
         );
         for old in ["../label", "la\"bel", "1label", ""] {
-            model_err(&format!(
-                r#"Test, table: "tests", pk: id => i32, {{ name: text [changed_from: {old:?}], }},"#
-            ));
+            crate::utils::assert_parses::<ModelInput>(
+                &format!(
+                    r#"Test, table: "tests", pk: id => i32, {{ name: text [changed_from: {old:?}], }},"#
+                ),
+                false,
+            );
         }
     }
 
     #[test]
     fn table_name_with_quote_rejected() {
-        model_err(&format!(
-            r#"Test, table: "tests\"); //", pk: id => i32, {BASE_FIELDS},"#
-        ));
+        crate::utils::assert_parses::<ModelInput>(
+            &format!(r#"Test, table: "tests\"); //", pk: id => i32, {BASE_FIELDS},"#),
+            false,
+        );
     }
 
     #[test]
     fn table_name_starting_with_digit_rejected() {
-        model_err(&format!(
-            r#"Test, table: "1tests", pk: id => i32, {BASE_FIELDS},"#
-        ));
+        crate::utils::assert_parses::<ModelInput>(
+            &format!(r#"Test, table: "1tests", pk: id => i32, {BASE_FIELDS},"#),
+            false,
+        );
     }
 
     #[test]
     fn a_framework_table_name_is_rejected() {
         for table in ["eihwaz_groupes_droits", "eihwaz_users", "eihwaz_x"] {
-            model_err(&format!(
-                r#"Test, table: "{table}", pk: id => i32, {BASE_FIELDS},"#
-            ));
+            crate::utils::assert_parses::<ModelInput>(
+                &format!(r#"Test, table: "{table}", pk: id => i32, {BASE_FIELDS},"#),
+                false,
+            );
         }
-        model_ok(&format!(
-            r#"Test, table: "my_eihwaz_notes", pk: id => i32, {BASE_FIELDS},"#
-        ));
+        crate::utils::assert_parses::<ModelInput>(
+            &format!(r#"Test, table: "my_eihwaz_notes", pk: id => i32, {BASE_FIELDS},"#),
+            true,
+        );
     }
 
     #[test]
     fn table_name_empty_rejected() {
-        model_err(&format!(
-            r#"Test, table: "", pk: id => i32, {BASE_FIELDS},"#
-        ));
+        crate::utils::assert_parses::<ModelInput>(
+            &format!(r#"Test, table: "", pk: id => i32, {BASE_FIELDS},"#),
+            false,
+        );
     }
 
     #[test]
     fn table_keyword_typo_gives_clean_error() {
-        model_err(&format!(
-            r#"Test, tabel: "tests", pk: id => i32, {BASE_FIELDS},"#
-        ));
+        crate::utils::assert_parses::<ModelInput>(
+            &format!(r#"Test, tabel: "tests", pk: id => i32, {BASE_FIELDS},"#),
+            false,
+        );
     }
 
     #[test]
     fn pk_keyword_typo_gives_clean_error() {
-        model_err(r#"Test, table: "tests", primary: id => i32, { name: text, },"#);
+        crate::utils::assert_parses::<ModelInput>(
+            r#"Test, table: "tests", primary: id => i32, { name: text, },"#,
+            false,
+        );
     }
 
     #[test]
     fn duplicate_field_names_rejected() {
-        model_err(r#"Test, table: "tests", pk: id => i32, { name: text, name: text, },"#);
+        crate::utils::assert_parses::<ModelInput>(
+            r#"Test, table: "tests", pk: id => i32, { name: text, name: text, },"#,
+            false,
+        );
     }
 
     #[test]
     fn field_named_like_pk_rejected() {
-        model_err(r#"Test, table: "tests", pk: id => i32, { id: text, },"#);
+        crate::utils::assert_parses::<ModelInput>(
+            r#"Test, table: "tests", pk: id => i32, { id: text, },"#,
+            false,
+        );
     }
 
     #[test]
     fn duplicate_enum_names_rejected() {
-        model_err(&format!(
-            r#"Test, table: "tests", pk: id => i32, enums: {{ Status: [Active], Status: [Inactive], }}, {BASE_FIELDS},"#
-        ));
+        crate::utils::assert_parses::<ModelInput>(
+            &format!(
+                r#"Test, table: "tests", pk: id => i32, enums: {{ Status: [Active], Status: [Inactive], }}, {BASE_FIELDS},"#
+            ),
+            false,
+        );
     }
 
     #[test]
     fn empty_enum_rejected() {
-        model_err(&format!(
-            r#"Test, table: "tests", pk: id => i32, enums: {{ Status: [], }}, {BASE_FIELDS},"#
-        ));
+        crate::utils::assert_parses::<ModelInput>(
+            &format!(
+                r#"Test, table: "tests", pk: id => i32, enums: {{ Status: [], }}, {BASE_FIELDS},"#
+            ),
+            false,
+        );
     }
 
     #[test]
     fn duplicate_enum_variant_rejected() {
-        model_err(&format!(
-            r#"Test, table: "tests", pk: id => i32, enums: {{ Status: [Active, Active], }}, {BASE_FIELDS},"#
-        ));
+        crate::utils::assert_parses::<ModelInput>(
+            &format!(
+                r#"Test, table: "tests", pk: id => i32, enums: {{ Status: [Active, Active], }}, {BASE_FIELDS},"#
+            ),
+            false,
+        );
     }
 
     #[test]
     fn has_many_with_as_alias_now_parses() {
-        model_ok(&format!(
-            r#"Test, table: "tests", pk: id => i32, {BASE_FIELDS}, relations: {{ has_many: comment as user_comments, }},"#
-        ));
+        crate::utils::assert_parses::<ModelInput>(
+            &format!(
+                r#"Test, table: "tests", pk: id => i32, {BASE_FIELDS}, relations: {{ has_many: comment as user_comments, }},"#
+            ),
+            true,
+        );
     }
 
     #[test]
     fn has_one_with_as_alias_now_parses() {
-        model_ok(&format!(
-            r#"Test, table: "tests", pk: id => i32, {BASE_FIELDS}, relations: {{ has_one: profile as user_profile, }},"#
-        ));
+        crate::utils::assert_parses::<ModelInput>(
+            &format!(
+                r#"Test, table: "tests", pk: id => i32, {BASE_FIELDS}, relations: {{ has_one: profile as user_profile, }},"#
+            ),
+            true,
+        );
     }
 
     #[test]
     fn has_many_without_alias_still_parses() {
-        model_ok(&format!(
-            r#"Test, table: "tests", pk: id => i32, {BASE_FIELDS}, relations: {{ has_many: comment, }},"#
-        ));
+        crate::utils::assert_parses::<ModelInput>(
+            &format!(
+                r#"Test, table: "tests", pk: id => i32, {BASE_FIELDS}, relations: {{ has_many: comment, }},"#
+            ),
+            true,
+        );
     }
 
     #[test]
     fn duplicate_relation_rejected() {
-        model_err(&format!(
-            r#"Test, table: "tests", pk: id => i32, {BASE_FIELDS}, relations: {{ has_many: comment, has_many: comment, }},"#
-        ));
+        crate::utils::assert_parses::<ModelInput>(
+            &format!(
+                r#"Test, table: "tests", pk: id => i32, {BASE_FIELDS}, relations: {{ has_many: comment, has_many: comment, }},"#
+            ),
+            false,
+        );
     }
 
     #[test]
     fn distinct_belongs_to_same_model_different_via_accepted() {
         // two FKs toward the same target model, through different columns —
         // must NOT be flagged as a duplicate relation.
-        model_ok(
+        crate::utils::assert_parses::<ModelInput>(
             r#"Test, table: "tests", pk: id => i32, { created_by: int [required], updated_by: int [required], }, relations: { belongs_to: users via created_by [no_action], belongs_to: users via updated_by [no_action], },"#,
+            true,
         );
     }
 
@@ -616,79 +655,99 @@ mod tests {
 
     #[test]
     fn a_list_field_is_not_a_column_for_meta_or_belongs_to() {
-        model_err(
+        crate::utils::assert_parses::<ModelInput>(
             r#"Book, table: "books", pk: id => i32, enums: { Tag: [A] }, { tags: checkbox [enum(Tag)] }, meta: { ordering: [tags] },"#,
+            false,
         );
-        model_err(
+        crate::utils::assert_parses::<ModelInput>(
             r#"Book, table: "books", pk: id => i32, enums: { Tag: [A] }, { tags: checkbox [enum(Tag)], title: text [required] }, meta: { indexes: [(tags)] },"#,
+            false,
         );
-        model_err(
+        crate::utils::assert_parses::<ModelInput>(
             r#"Book, table: "books", pk: id => i32, enums: { Tag: [A] }, { tags: checkbox [enum(Tag)] }, relations: { belongs_to: tag via tags [no_action] },"#,
+            false,
         );
     }
 
     #[test]
     fn a_list_field_cannot_hide_a_seaorm_method() {
-        model_err(
+        crate::utils::assert_parses::<ModelInput>(
             r#"Book, table: "books", pk: id => i32, enums: { Tag: [A] }, { delete: checkbox [enum(Tag)] },"#,
+            false,
         );
-        model_ok(
+        crate::utils::assert_parses::<ModelInput>(
             r#"Book, table: "books", pk: id => i32, enums: { Tag: [A] }, { tags: checkbox [enum(Tag)] },"#,
+            true,
         );
     }
 
     #[test]
     fn a_list_field_name_is_still_unique() {
-        model_err(
+        crate::utils::assert_parses::<ModelInput>(
             r#"Book, table: "books", pk: id => i32, enums: { Tag: [A] }, { tags: text, tags: checkbox [enum(Tag)] },"#,
+            false,
         );
     }
 
     #[test]
     fn belongs_to_via_must_be_a_declared_field() {
-        model_err(
+        crate::utils::assert_parses::<ModelInput>(
             r#"Test, table: "tests", pk: id => i32, { name: text }, relations: { belongs_to: users via user_id [no_action] },"#,
+            false,
         );
     }
 
     #[test]
     fn belongs_to_set_null_needs_a_nullable_column() {
-        model_err(
+        crate::utils::assert_parses::<ModelInput>(
             r#"Test, table: "tests", pk: id => i32, { user_id: int [required] }, relations: { belongs_to: users via user_id [set_null] },"#,
+            false,
         );
-        model_err(
+        crate::utils::assert_parses::<ModelInput>(
             r#"Test, table: "tests", pk: id => i32, { user_id: int [required] }, relations: { belongs_to: users via user_id [cascade, set_null] },"#,
+            false,
         );
-        model_ok(
+        crate::utils::assert_parses::<ModelInput>(
             r#"Test, table: "tests", pk: id => i32, { user_id: int [nullable] }, relations: { belongs_to: users via user_id [set_null] },"#,
+            true,
         );
     }
 
     #[test]
     fn meta_ordering_unknown_field_rejected() {
-        model_err(&format!(
-            r#"Test, table: "tests", pk: id => i32, {BASE_FIELDS}, meta: {{ ordering: [does_not_exist], }}"#
-        ));
+        crate::utils::assert_parses::<ModelInput>(
+            &format!(
+                r#"Test, table: "tests", pk: id => i32, {BASE_FIELDS}, meta: {{ ordering: [does_not_exist], }}"#
+            ),
+            false,
+        );
     }
 
     #[test]
     fn meta_ordering_known_field_accepted() {
-        model_ok(&format!(
-            r#"Test, table: "tests", pk: id => i32, {BASE_FIELDS}, meta: {{ ordering: [name], }}"#
-        ));
+        crate::utils::assert_parses::<ModelInput>(
+            &format!(
+                r#"Test, table: "tests", pk: id => i32, {BASE_FIELDS}, meta: {{ ordering: [name], }}"#
+            ),
+            true,
+        );
     }
 
     #[test]
     fn meta_ordering_on_pk_accepted() {
-        model_ok(&format!(
-            r#"Test, table: "tests", pk: id => i32, {BASE_FIELDS}, meta: {{ ordering: [id], }}"#
-        ));
+        crate::utils::assert_parses::<ModelInput>(
+            &format!(
+                r#"Test, table: "tests", pk: id => i32, {BASE_FIELDS}, meta: {{ ordering: [id], }}"#
+            ),
+            true,
+        );
     }
 
     #[test]
     fn meta_unique_together_unknown_field_rejected() {
-        model_err(
+        crate::utils::assert_parses::<ModelInput>(
             r#"Test, table: "tests", pk: id => i32, { name: text, }, meta: { unique_together: [(name, ghost)], }"#,
+            false,
         );
     }
 
@@ -704,23 +763,28 @@ mod tests {
 
     #[test]
     fn meta_owner_on_an_unknown_field_rejected() {
-        model_err(
+        crate::utils::assert_parses::<ModelInput>(
             r#"Test, table: "tests", pk: id => i32, { user_id: int, }, meta: { owner: ghost }"#,
+            false,
         );
     }
 
     #[test]
     fn a_trailing_comma_after_meta_is_accepted() {
-        model_ok(&format!(
-            r#"Test, table: "tests", pk: id => i32, {BASE_FIELDS}, meta: {{ ordering: [id] }},"#
-        ));
+        crate::utils::assert_parses::<ModelInput>(
+            &format!(
+                r#"Test, table: "tests", pk: id => i32, {BASE_FIELDS}, meta: {{ ordering: [id] }},"#
+            ),
+            true,
+        );
     }
 
     #[test]
     fn meta_owner_not_linked_to_the_users_table_rejected() {
-        model_err(
+        crate::utils::assert_parses::<ModelInput>(
             r#"Test, table: "tests", pk: id => i32, { user_id: int [required], },
                meta: { owner: user_id }"#,
+            false,
         );
     }
 

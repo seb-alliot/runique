@@ -9,6 +9,7 @@
     "crate_created": "Migration crate created in '{}'."
   },
   "error": {
+    "see_errors": "`runique migration {}` stopped on an error. The reason is written in: {}",
     "sqlite_key_change": "{}: this migration adds or removes a foreign key on an existing table. SQLite can't do it without rebuilding the table, which Runique doesn't support yet. This migration changed nothing.",
     "engine_unsupported": "Database engine not supported for this operation: {}.",
     "cargo_missing": "Unable to launch cargo. Is Rust installed and cargo on the PATH?",

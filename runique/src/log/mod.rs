@@ -554,17 +554,7 @@ mod tests {
     use tracing_subscriber::layer::SubscriberExt;
 
     use super::*;
-
-    /// Unique temp directory per test, so parallel runs don't clobber each other.
-    fn unique_dir(tag: &str) -> PathBuf {
-        let nanos = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_nanos())
-            .unwrap_or(0);
-        let dir = std::env::temp_dir().join(format!("runique_log_test_{tag}_{nanos}"));
-        std::fs::create_dir_all(&dir).expect("create temp dir");
-        dir
-    }
+    use crate::utils::test_dir;
 
     #[test]
     fn output_is_repeatable_and_cumulative() {
@@ -614,7 +604,7 @@ mod tests {
 
     #[test]
     fn plain_file_receives_events_and_fields() {
-        let dir = unique_dir("plain");
+        let dir = test_dir("plain");
         let path = dir.join("app.log");
         // Never rotation → the file name is exactly `path` (no date suffix to resolve).
         let output = LogOutput::file(&path).rotation(LogRotation::Never);
@@ -634,7 +624,7 @@ mod tests {
 
     #[test]
     fn json_file_is_structured() {
-        let dir = unique_dir("json");
+        let dir = test_dir("json");
         let path = dir.join("app.json");
         let output = LogOutput::file(&path).rotation(LogRotation::Never);
         let (layers, guards) = RuniqueLog::build_layers(vec![output]);

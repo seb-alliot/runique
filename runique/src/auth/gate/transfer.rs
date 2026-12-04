@@ -494,7 +494,7 @@ mod tests {
     use sea_orm::{ActiveModelTrait, Set};
 
     use super::*;
-    use crate::auth::gate::test_support::fixtures::{as_rank, groups_db, pk};
+    use crate::auth::gate::test_support::fixtures::{as_rank, groups_db, pk, responsable};
 
     /// A row of `holder` (a group, else an account's grid) on `key`/`colonne`.
     async fn row(
@@ -575,15 +575,6 @@ mod tests {
         .into_iter()
         .filter_map(|(on, name)| on.then_some(name))
         .collect()
-    }
-
-    async fn responsable(db: &ADb) -> Pk {
-        group::Entity::find_by_id(1)
-            .one(db)
-            .await
-            .unwrap()
-            .unwrap()
-            .responsable_id
     }
 
     /// Every right the admin lacks is at stake, table and column, each named

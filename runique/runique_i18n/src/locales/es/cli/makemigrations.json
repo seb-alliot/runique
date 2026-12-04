@@ -20,6 +20,7 @@
     "primary_key_changed": "La clave primaria de estas tablas ha cambiado, y Runique aún no sabe migrar una clave primaria:\n{}\nVuelva a poner la clave original en el modelo. Si el tipo ha cambiado en todas las tablas, es la feature de clave del proyecto (`big-pk`, `pk-uuid`) la que se ha añadido o retirado en su Cargo.toml: déjela como estaba.\n`--force` no levanta este rechazo. No se ha escrito nada.",
     "enum_declared_twice": "Estos enums están declarados por varios modelos:\n{}\nUn nombre de enum es un solo tipo en la base de datos: solo puede declararse una vez. Renombre uno de ellos (por ejemplo `StatutCommande`, `StatutFacture`).\n`--force` no levanta este rechazo. No se ha escrito nada.",
     "folder_named_rs": "`{}` es una carpeta, pero su nombre termina en `.rs`: Runique lee cada `.rs` de esta carpeta como un archivo. Renombre la carpeta o muévala a otro lugar. No se ha escrito nada.",
+    "file_exists": "El archivo `{}` ya está en la carpeta de migraciones: makemigrations nunca escribe encima de un archivo. Renómbrelo o muévalo a otro lugar, y luego ejecute makemigrations de nuevo. No se ha escrito nada.",
     "cannot_read_file": "No se puede leer el archivo: {}",
     "cannot_read_directory": "No se puede leer la carpeta: {}",
     "cannot_parse": "No se puede analizar: {}",

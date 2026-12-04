@@ -95,14 +95,10 @@ mod tests {
     use runique_i18n::keys::cli::makemigrations::error as key;
 
     use super::*;
-    use crate::{migration::builder_data::read::treat::UnknownTarget, utils::About};
-
-    fn table(name: &str) -> ParsedSchema {
-        ParsedSchema {
-            table_name: name.into(),
-            ..ParsedSchema::default()
-        }
-    }
+    use crate::{
+        migration::{builder_data::read::treat::UnknownTarget, data::table::sample_table},
+        utils::About,
+    };
 
     fn twice() -> ModelChecks {
         let mut checks = ModelChecks::default();
@@ -126,7 +122,7 @@ mod tests {
         let mut checks = ModelChecks::default();
         checks.enums.insert("state".into(), vec!["books".into()]);
         validate_models(
-            &[table("books"), table("authors")],
+            &[sample_table("books"), sample_table("authors")],
             &["notes".to_string()],
             &checks,
             "src/entities",
@@ -138,7 +134,8 @@ mod tests {
     // declare the other come sorted.
     #[test]
     fn an_enum_declared_twice_is_refused_with_its_models() {
-        let error = validate_models(&[table("books")], &[], &twice(), "src/entities").unwrap_err();
+        let error =
+            validate_models(&[sample_table("books")], &[], &twice(), "src/entities").unwrap_err();
         assert_eq!(
             error.to_string(),
             tf(key::ENUM_DECLARED_TWICE, &["  genre: books, works"])
@@ -150,7 +147,8 @@ mod tests {
     fn a_key_to_no_model_is_refused_by_its_table_its_target_and_its_column() {
         let mut checks = ModelChecks::default();
         checks.unknown_targets.push(unknown_target());
-        let error = validate_models(&[table("books")], &[], &checks, "src/entities").unwrap_err();
+        let error =
+            validate_models(&[sample_table("books")], &[], &checks, "src/entities").unwrap_err();
         assert_eq!(
             error.to_string(),
             tf(
@@ -173,8 +171,8 @@ mod tests {
     fn two_models_of_one_table_are_refused() {
         let checks = ModelChecks::default();
         for (schemas, paused) in [
-            (vec![table("books"), table("books")], vec![]),
-            (vec![table("books")], vec!["books".to_string()]),
+            (vec![sample_table("books"), sample_table("books")], vec![]),
+            (vec![sample_table("books")], vec!["books".to_string()]),
         ] {
             let error = validate_models(&schemas, &paused, &checks, "src/entities").unwrap_err();
             assert_eq!(error.to_string(), tf(key::DUPLICATE_TABLE, &["books"]));
@@ -188,10 +186,18 @@ mod tests {
     fn two_tables_that_only_differ_by_case_are_refused() {
         let checks = ModelChecks::default();
         for (schemas, paused, named) in [
-            (vec![table("Post"), table("post")], vec![], ["Post", "post"]),
-            (vec![table("post"), table("POST")], vec![], ["post", "POST"]),
             (
-                vec![table("post")],
+                vec![sample_table("Post"), sample_table("post")],
+                vec![],
+                ["Post", "post"],
+            ),
+            (
+                vec![sample_table("post"), sample_table("POST")],
+                vec![],
+                ["post", "POST"],
+            ),
+            (
+                vec![sample_table("post")],
                 vec!["Post".to_string()],
                 ["post", "Post"],
             ),
@@ -206,9 +212,9 @@ mod tests {
         // An upper case alone is no refusal, and neither are two names that
         // differ by more than their case.
         for schemas in [
-            vec![table("Post")],
-            vec![table("Post"), table("Posts")],
-            vec![table("post_tag"), table("post_table")],
+            vec![sample_table("Post")],
+            vec![sample_table("Post"), sample_table("Posts")],
+            vec![sample_table("post_tag"), sample_table("post_table")],
         ] {
             assert!(validate_models(&schemas, &[], &checks, "src/entities").is_ok());
         }
@@ -218,7 +224,7 @@ mod tests {
     // table.
     #[test]
     fn the_refusals_come_in_their_order() {
-        let twice_books = [table("books"), table("books")];
+        let twice_books = [sample_table("books"), sample_table("books")];
         let mut checks = twice();
         checks.unknown_targets.push(unknown_target());
         let first = validate_models(&twice_books, &[], &checks, "e").unwrap_err();

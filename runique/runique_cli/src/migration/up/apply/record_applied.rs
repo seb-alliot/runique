@@ -40,8 +40,9 @@ mod tests {
         atomic::tests::TempDir,
         master::{BuilderMaster, Command, Paths},
         migration::{
-            ParsedEnum, ParsedSchema, WAIT_MIGRATION,
+            ParsedEnum, WAIT_MIGRATION,
             builder_data::read::collect_data::snapshots as snapshot,
+            data::table::sample_table,
             enum_snapshot_file_path, extend_snapshot_file_path, generate_enum_snapshot_file,
             generate_snapshot_file, lib_modules, merge_extend_schemas, scan_entities,
             scan_extend_blocks, snapshot_file_path,
@@ -111,6 +112,28 @@ mod tests {
 
     fn tagged() -> String {
         format!("{WAIT_MIGRATION}\n{BODY}")
+    }
+
+    // A run that succeeded tells nothing of the refused one before it: the
+    // folder `errors/up/` is emptied in the batch, the rest left alone.
+    #[test]
+    fn a_run_that_succeeded_empties_the_folder_of_its_errors() {
+        let dir = TempDir::new();
+        let path = migrations(&dir, &[], &[]);
+        let errors = crate::migration::utils::errors_dir(&path, crate::migration::utils::UP);
+        fs::create_dir_all(&errors).unwrap();
+        fs::write(errors.join("m1_create_a_table.rs"), "// runique: refused").unwrap();
+        let others = crate::migration::utils::errors_dir(
+            &path,
+            crate::migration::utils::MAKEMIGRATIONS,
+        );
+        fs::create_dir_all(&others).unwrap();
+        fs::write(others.join("post.rs"), "// runique: refused").unwrap();
+
+        record_all(&entities(&dir, &[]), &path).unwrap();
+
+        assert_eq!(fs::read_dir(&errors).unwrap().count(), 0);
+        assert!(others.join("post.rs").is_file());
     }
 
     // Only the first line goes: the rest of the file is the same, byte for
@@ -519,18 +542,12 @@ mod tests {
     /// The snapshot of `table`, as Runique writes it: a table without
     /// column.
     fn snapshot_content(table: &str) -> String {
-        generate_snapshot_file(&ParsedSchema {
-            table_name: table.to_string(),
-            ..ParsedSchema::default()
-        })
+        generate_snapshot_file(&sample_table(table))
     }
 
     /// The snapshot of the extension of `table`, as Runique writes it.
     fn extension_content(table: &str) -> String {
-        extend_snapshot_content(&ParsedSchema {
-            table_name: table.to_string(),
-            ..ParsedSchema::default()
-        })
+        extend_snapshot_content(&sample_table(table))
     }
 
     fn old_snapshot(path: &str, table: &str) {

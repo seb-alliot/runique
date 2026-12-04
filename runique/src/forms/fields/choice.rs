@@ -1,14 +1,10 @@
 //! Selection field: `ChoiceField` with groups, multi-select, and dynamic options.
 use async_trait::async_trait;
-use sea_orm::sea_query::{ColumnType, StringLen};
 use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::{
-    forms::{
-        config::field_config::FieldConfig, data::column_value::read_field,
-        traits::form_field::FormField,
-    },
+    forms::{config::field_config::FieldConfig, traits::form_field::FormField},
     translation::{t, tf},
     utils::aliases::ATera,
 };
@@ -81,11 +77,7 @@ field_base!(ChoiceField, label, required);
 #[async_trait]
 impl FormField for ChoiceField {
     fn to_value(&self) -> Result<Option<sea_orm::Value>, String> {
-        read_field(
-            &self.base,
-            self.base.value.trim(),
-            ColumnType::String(StringLen::None),
-        )
+        crate::utils::read_text_field(&self.base)
     }
 
     /// A `multiple()` select sends one value per selected option, which reach
@@ -175,11 +167,7 @@ field_base!(RadioField, label, required);
 #[async_trait]
 impl FormField for RadioField {
     fn to_value(&self) -> Result<Option<sea_orm::Value>, String> {
-        read_field(
-            &self.base,
-            self.base.value.trim(),
-            ColumnType::String(StringLen::None),
-        )
+        crate::utils::read_text_field(&self.base)
     }
 
     async fn validate(&mut self) -> bool {
@@ -203,10 +191,7 @@ impl FormField for RadioField {
     }
 
     fn render(&self, tera: &ATera) -> Result<String, String> {
-        let mut context = self.base_context();
-        context.insert("choices", &self.choices);
-        context.insert("meta", &self.to_json_meta());
-        self.render_template(tera, &context)
+        crate::utils::render_group(self, &self.choices, tera)
     }
 
     fn to_json_value(&self) -> Value {
@@ -294,10 +279,6 @@ impl FormField for CheckboxField {
     }
 
     fn render(&self, tera: &ATera) -> Result<String, String> {
-        let mut context = self.base_context();
-        context.insert("choices", &self.choices);
-        context.insert("meta", &self.to_json_meta());
-
-        self.render_template(tera, &context)
+        crate::utils::render_group(self, &self.choices, tera)
     }
 }

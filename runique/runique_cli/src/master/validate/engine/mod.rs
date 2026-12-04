@@ -25,15 +25,15 @@ impl ValidateMigrationCrate {
         if let Some(MigrationCrate::Alone(asked)) = self.engines.migration {
             let asked = asked?;
             let env = &self.engines.env;
-            let wanted = Engine::from(env.clone()).feature();
-            if !asked.iter().any(|feature| feature == wanted) {
+            let wanted = Engine::from(env.clone());
+            if !wanted.is_in(&asked) {
                 let asked = match asked.is_empty() {
                     true => "-".to_string(),
                     false => asked.join(", "),
                 };
                 return Err(Refusal::new(
                     runique_i18n::keys::cli::master::error::ENGINE_CHANGED,
-                    [env.name(), wanted, asked.as_str()],
+                    [env.name(), wanted.feature(), asked.as_str()],
                 )
                 .into());
             }

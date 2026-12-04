@@ -1,29 +1,18 @@
 use anyhow::Result;
 
-use crate::utils::Refusal;
+use crate::utils::{Refusal, packages_named};
 
 /// The features of `runique` that are on in the project, in cargo's
 /// description of it (`cargo metadata`): the ones the project asks for and
 /// the ones they bring with them.
-pub(in crate::master) fn features_of(metadata: &str) -> Result<Vec<String>> {
+pub(in crate::master) fn features_of(json: &serde_json::Value) -> Result<Vec<String>> {
     let missing = || {
         anyhow::Error::new(Refusal::bare(
             runique_i18n::keys::cli::master::error::PROJECT_PK_NO_RUNIQUE,
         ))
     };
-    let json: serde_json::Value = serde_json::from_str(metadata).map_err(|e| {
-        anyhow::Error::new(Refusal::new(
-            runique_i18n::keys::cli::master::error::PROJECT_PK_CARGO,
-            [e.to_string()],
-        ))
-    })?;
-    let id = json["packages"]
-        .as_array()
-        .and_then(|packages| {
-            packages
-                .iter()
-                .find(|package| package["name"].as_str() == Some("runique"))
-        })
+    let id = packages_named(json, "runique")
+        .next()
         .and_then(|package| package["id"].as_str())
         .ok_or_else(missing)?;
     let features = json["resolve"]["nodes"]

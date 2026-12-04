@@ -15,25 +15,18 @@ mod tests {
     use crate::migration::{
         data::enum_type::rename::RenameEnumType,
         orchestrator::instruction::{Rename, write},
+        utils::treat::renamed_column,
     };
-
-    fn column(from: &str, to: &str) -> Instruction {
-        Instruction::Rename(Rename::Column {
-            table: "books".into(),
-            from: from.into(),
-            to: to.into(),
-        })
-    }
 
     #[test]
     fn each_instruction_comes_at_its_place_and_two_of_one_place_keep_their_order() {
         let given = [
-            column("title", "name"),
+            renamed_column("title", "name"),
             Instruction::Rename(Rename::Table {
                 from: "shelf".into(),
                 to: "books".into(),
             }),
-            column("year", "date"),
+            renamed_column("year", "date"),
             Instruction::Rename(Rename::EnumType(RenameEnumType {
                 from: "kind".into(),
                 to: "genre".into(),

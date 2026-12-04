@@ -247,8 +247,7 @@ mod debug_tests {
 
         std::fs::write(dir.join("logo.svg"), "<svg changed/>").unwrap();
         let same = super::hash_static_files(dir.to_str().unwrap());
-        let empty = std::env::temp_dir().join(format!("rq_token_none_{}", uuid::Uuid::new_v4()));
-        std::fs::create_dir_all(&empty).unwrap();
+        let empty = crate::utils::test_dir("rq_token_none");
         std::fs::write(empty.join("logo.svg"), "<svg/>").unwrap();
         let none = super::hash_static_files(empty.to_str().unwrap());
         let _ = (

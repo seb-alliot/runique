@@ -4,6 +4,8 @@ use quote::quote;
 use crate::model::ast::{FieldDef, FieldOption, FieldType, ModelInput, PkType};
 
 // ── ActiveModel ───────────────────────────────────────────────
+/// The ActiveModel side of a model: its `ActiveModelBehavior` (a UUID primary
+/// key filled in when the key is a UUID) and `impl_objects!` on its `Entity`.
 pub fn generate_active_model(model: &ModelInput) -> TokenStream2 {
     let uuid_key = matches!(model.pk.ty, PkType::Uuid).then_some(&model.pk.name);
     let behavior = generate_active_model_behavior(&model.fields, uuid_key, None);

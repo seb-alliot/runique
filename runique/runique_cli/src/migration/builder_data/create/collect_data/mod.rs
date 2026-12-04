@@ -33,19 +33,11 @@ impl CreateFound {
     pub(crate) fn collect(state: &ReadState, renamed: &RenameFound) -> Self {
         let mut found = Self::collect_tables(&state.models, &state.snapshots, renamed).0;
         for (previous, current) in compared_tables(state, &renamed.tables()) {
-            let renamed = renamed.in_table(&current.table_name);
-            found.extend(Self::collect_columns(&previous, current, &renamed).0);
-            found.extend(Self::collect_keys(&previous, current, &renamed).0);
-            found.extend(Self::collect_indexes(&previous, current, &renamed).0);
+            found.extend(Self::collect_in_table(&previous, current, renamed));
         }
         for (previous, block) in compared_extensions(state) {
             match previous {
-                Some(previous) => {
-                    let renamed = renamed.in_table(&block.table_name);
-                    found.extend(Self::collect_columns(previous, &block, &renamed).0);
-                    found.extend(Self::collect_keys(previous, &block, &renamed).0);
-                    found.extend(Self::collect_indexes(previous, &block, &renamed).0);
-                }
+                Some(previous) => found.extend(Self::collect_in_table(previous, &block, renamed)),
                 // First time: every column is new. Never a new table: the
                 // framework's already exists.
                 None => found.extend(block.columns.iter().map(|column| {
@@ -59,6 +51,20 @@ impl CreateFound {
         let (before, declared) = compared_enums(state);
         found.extend(Self::collect_enums(&before, &declared, renamed).0);
         Self(found)
+    }
+
+    /// What is created in a table that has a snapshot, `previous`: its
+    /// columns, its keys and its indexes.
+    fn collect_in_table(
+        previous: &ParsedSchema,
+        current: &ParsedSchema,
+        renamed: &RenameFound,
+    ) -> Vec<Create> {
+        let renamed = renamed.in_table(&current.table_name);
+        let mut found = Self::collect_columns(previous, current, &renamed).0;
+        found.extend(Self::collect_keys(previous, current, &renamed).0);
+        found.extend(Self::collect_indexes(previous, current, &renamed).0);
+        found
     }
 
     /// What is created in the enums, `previous` being those the database

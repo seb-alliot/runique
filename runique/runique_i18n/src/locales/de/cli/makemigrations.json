@@ -20,6 +20,7 @@
     "primary_key_changed": "Der Primärschlüssel dieser Tabellen hat sich geändert, und Runique kann einen Primärschlüssel noch nicht migrieren:\n{}\nSetzen Sie den ursprünglichen Schlüssel wieder ins Modell. Hat sich der Typ in allen Tabellen geändert, wurde das Schlüssel-Feature des Projekts (`big-pk`, `pk-uuid`) in dessen Cargo.toml hinzugefügt oder entfernt: Stellen Sie es wieder her.\n`--force` hebt diese Ablehnung nicht auf. Es wurde nichts geschrieben.",
     "enum_declared_twice": "Diese Enums werden von mehreren Modellen deklariert:\n{}\nEin Enum-Name ist ein einziger Typ in der Datenbank: Er kann nur einmal deklariert werden. Benennen Sie einen davon um (zum Beispiel `StatutCommande`, `StatutFacture`).\n`--force` hebt diese Ablehnung nicht auf. Es wurde nichts geschrieben.",
     "folder_named_rs": "`{}` ist ein Ordner, aber sein Name endet auf `.rs`: Runique liest jedes `.rs` dieses Ordners als Datei. Benennen Sie den Ordner um oder verschieben Sie ihn. Es wurde nichts geschrieben.",
+    "file_exists": "Die Datei `{}` liegt bereits im Migrationsordner: makemigrations überschreibt nie eine Datei. Benennen Sie sie um oder verschieben Sie sie, und führen Sie makemigrations dann erneut aus. Es wurde nichts geschrieben.",
     "cannot_read_file": "Datei kann nicht gelesen werden: {}",
     "cannot_read_directory": "Verzeichnis kann nicht gelesen werden: {}",
     "cannot_parse": "Kann nicht analysiert werden: {}",

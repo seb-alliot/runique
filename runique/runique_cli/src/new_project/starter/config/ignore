@@ -11,6 +11,9 @@
 # Why the last migration command was refused: written again at each run
 /migration/src/errors/
 
+# The locks of the runique commands: one at a time on a project
+/migration/.runique/
+
 # Files your users upload (the project's own media are listed below)
 /media/*
 !/media/favicon/

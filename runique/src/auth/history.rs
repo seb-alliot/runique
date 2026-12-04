@@ -169,15 +169,13 @@ mod tests {
 
     use super::diff_fields;
     use crate::{
-        forms::constants::FORM_NAME_KEY, security::constants::CSRF_TOKEN_KEY,
-        utils::aliases::StrMap,
+        forms::constants::FORM_NAME_KEY,
+        security::constants::CSRF_TOKEN_KEY,
+        utils::{aliases::StrMap, owned_pairs},
     };
 
     fn body(pairs: &[(&str, &str)]) -> StrMap {
-        pairs
-            .iter()
-            .map(|(k, v)| (k.to_string(), v.to_string()))
-            .collect()
+        owned_pairs(pairs).into_iter().collect()
     }
 
     #[test]

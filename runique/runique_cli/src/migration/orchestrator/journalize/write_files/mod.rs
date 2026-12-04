@@ -2,11 +2,9 @@ use super::*;
 
 #[cfg(test)]
 mod commit_plan;
-mod planned_lib;
 
 #[cfg(test)]
 pub(in crate::migration::orchestrator) use commit_plan::commit_plan;
-pub(in crate::migration::orchestrator) use planned_lib::planned_lib;
 
 /// What a run comes to.
 pub(crate) enum MigrateResult {

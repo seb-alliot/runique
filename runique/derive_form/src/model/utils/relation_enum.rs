@@ -50,6 +50,7 @@ pub(crate) fn target_pk_column(target: &syn::Ident) -> TokenStream2 {
     }
 }
 
+/// The SeaORM `ForeignKeyAction` of the ON DELETE / ON UPDATE action `action`.
 pub(crate) fn fk_action_tokens(action: FkAction) -> TokenStream2 {
     match action {
         FkAction::NoAction => quote! { ::sea_orm::sea_query::ForeignKeyAction::NoAction },
@@ -184,6 +185,7 @@ fn generate_related_impl(rel: &RelationDef, self_model: &syn::Ident) -> TokenStr
     }
 }
 
+/// `name` in PascalCase (`author_id` gives `AuthorId`), as an identifier.
 pub(crate) fn ident_pascal(name: &syn::Ident) -> proc_macro2::Ident {
     quote::format_ident!("{}", pascal_case(&name.to_string()))
 }

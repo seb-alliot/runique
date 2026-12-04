@@ -605,10 +605,11 @@ pub(crate) fn put<T: Serialize>(req: &mut Request, page: &T) -> AppResult<()> {
 #[cfg(test)]
 mod tests {
     use super::{FilterOption, Pager, filter_clear_qs};
+    use crate::utils::owned_pairs;
 
     #[test]
     fn a_value_turns_on_keeping_the_others() {
-        let p = params(&[("page", "4"), ("filter_lang", "fr"), ("search", "abc")]);
+        let p = owned_pairs(&[("page", "4"), ("filter_lang", "fr"), ("search", "abc")]);
         let option = FilterOption::new(&p, "lang", "en".to_string());
         assert!(!option.active);
         assert_eq!(
@@ -619,7 +620,7 @@ mod tests {
 
     #[test]
     fn an_active_value_turns_off_alone() {
-        let p = params(&[
+        let p = owned_pairs(&[
             ("filter_lang", "fr"),
             ("filter_lang", "en"),
             ("filter_x", "fr"),
@@ -631,7 +632,7 @@ mod tests {
 
     #[test]
     fn a_filter_is_cleared_alone() {
-        let p = params(&[
+        let p = owned_pairs(&[
             ("page", "2"),
             ("filter_lang", "fr"),
             ("filter_lang", "en"),
@@ -646,16 +647,9 @@ mod tests {
         assert_eq!(option.qs, "?filter_lang=a%20b%26c&page=1");
     }
 
-    fn params(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
-        pairs
-            .iter()
-            .map(|(k, v)| (k.to_string(), v.to_string()))
-            .collect()
-    }
-
     #[test]
     fn the_first_page_has_no_previous_and_its_next_keeps_the_query() {
-        let p = params(&[("sort_by", "title"), ("filter_status", "draft")]);
+        let p = owned_pairs(&[("sort_by", "title"), ("filter_status", "draft")]);
         let pager = Pager::new(&p, "page", "per_page", 1, Some(3), true, 25);
         assert_eq!(pager.prev_qs, None);
         assert_eq!(
@@ -666,7 +660,7 @@ mod tests {
 
     #[test]
     fn the_last_page_has_no_next() {
-        let p = params(&[("page", "3")]);
+        let p = owned_pairs(&[("page", "3")]);
         let pager = Pager::new(&p, "page", "per_page", 3, Some(3), false, 25);
         assert_eq!(pager.next_qs, None);
         assert_eq!(pager.prev_qs.as_deref(), Some("?page=2"));
@@ -674,14 +668,14 @@ mod tests {
 
     #[test]
     fn a_page_past_the_last_steps_back_onto_the_last() {
-        let p = params(&[("page", "9")]);
+        let p = owned_pairs(&[("page", "9")]);
         let pager = Pager::new(&p, "page", "per_page", 9, Some(3), false, 25);
         assert_eq!(pager.prev_qs.as_deref(), Some("?page=3"));
     }
 
     #[test]
     fn a_filter_group_moves_its_own_page_only() {
-        let p = params(&[("page", "2"), ("fpage_status", "3"), ("fpage_lang", "2")]);
+        let p = owned_pairs(&[("page", "2"), ("fpage_status", "3"), ("fpage_lang", "2")]);
         let pager = Pager::new(&p, "fpage_status", "fsize", 3, None, true, 10);
         assert_eq!(pager.page_count, None);
         assert_eq!(
@@ -696,15 +690,15 @@ mod tests {
 
     #[test]
     fn a_new_size_keeps_everything_but_the_page_and_the_size() {
-        let p = params(&[("page", "2"), ("per_page", "50"), ("search", "abc")]);
+        let p = owned_pairs(&[("page", "2"), ("per_page", "50"), ("search", "abc")]);
         let pager = Pager::new(&p, "page", "per_page", 2, Some(4), true, 50);
-        assert_eq!(pager.keep, params(&[("search", "abc")]));
+        assert_eq!(pager.keep, owned_pairs(&[("search", "abc")]));
         assert_eq!(pager.size_param, "per_page");
     }
 
     #[test]
     fn names_and_values_are_url_encoded() {
-        let p = params(&[("search", "a b&c=d")]);
+        let p = owned_pairs(&[("search", "a b&c=d")]);
         let pager = Pager::new(&p, "page", "per_page", 1, Some(2), true, 25);
         assert_eq!(
             pager.next_qs.as_deref(),

@@ -8,7 +8,6 @@ use runique_i18n::tf;
 
 use crate::{
     db::DatabaseEngine,
-    master::treat::engines_of,
     utils::{Refusal, init_migrate::Engine},
 };
 
@@ -16,11 +15,11 @@ use crate::{
 /// `.env`, `features` are those of `runique` in the project. With
 /// `all-databases` the three are on, and `.env` alone decides.
 pub(super) fn check(engine: &DatabaseEngine, features: &[String]) -> Result<()> {
-    let wanted = Engine::from(engine.clone()).feature();
-    if features.iter().any(|feature| feature == wanted) {
+    let wanted = Engine::from(engine.clone());
+    if wanted.is_in(features) {
         return Ok(());
     }
-    let compiled = engines_of(features).join(", ");
+    let (wanted, compiled) = (wanted.feature(), Engine::engines_of(features).join(", "));
     Err(Refusal::new(
         runique_i18n::keys::cli::master::error::ENGINE_NOT_IN_FEATURES,
         [engine.name(), compiled.as_str(), engine.name(), wanted],

@@ -7,5 +7,8 @@
     "engine_changed": "`.env` usa {} (feature `{}`), ma `migration/Cargo.toml` chiede a `runique`: {}. Il `.env`, il `Cargo.toml` dell'applicazione e `migration/Cargo.toml` devono indicare lo stesso motore. Runique scrive parte delle migrazioni per il motore del progetto: un progetto già migrato non può cambiare motore, riparti da un database nuovo e da migrazioni nuove (vedi la documentazione Database).",
     "migration_manifest_unreadable": "`{}` non si legge come un Cargo.toml: {}",
     "crate_missing": "Crate delle migrazioni non trovato: '{}' non contiene Cargo.toml."
+  },
+  "info": {
+    "waiting_lock": "Un altro comando `runique` è in esecuzione su questo progetto: in attesa che finisca…"
   }
 }

@@ -44,9 +44,9 @@ pub(crate) fn run_files(
         table: table.to_string(),
         renamed_from: renamed_from.map(str::to_string),
         rename: diff.rename.of_table(table),
-        create: diff.create.of_table(table),
-        update: diff.update.of_table(table),
-        delete: diff.delete.of_table(table),
+        create: CreateAnswer(of_table(&diff.create.0, table)),
+        update: UpdateAnswer(of_table(&diff.update.0, table)),
+        delete: DeleteAnswer(of_table(&diff.delete.0, table)),
     };
     for renamed in &sorted.renamed {
         files.push((
@@ -108,15 +108,9 @@ pub(crate) fn run_files(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::migration::data::table::sample_table;
 
     const TS: &str = "20260101_000000";
-
-    fn table(name: &str) -> ParsedSchema {
-        ParsedSchema {
-            table_name: name.into(),
-            ..ParsedSchema::default()
-        }
-    }
 
     // Every kind of file of a run, named and in the order it is written:
     // the enums created and renamed, the tables renamed, created, changed
@@ -156,12 +150,12 @@ mod tests {
                 to: "bakery".into(),
             }],
             created: vec![CreateTable {
-                table: table("page"),
+                table: sample_table("page"),
             }],
             existing: vec!["post".into()],
             extended: vec!["eihwaz_users".into()],
             dropped: vec![DeleteTable {
-                table: table("old"),
+                table: sample_table("old"),
             }],
         };
 

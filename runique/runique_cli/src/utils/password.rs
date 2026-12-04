@@ -59,6 +59,23 @@ const MAX_SCRYPT_R: u32 = 8;
 const MAX_SCRYPT_P: u32 = 4;
 const MAX_BCRYPT_COST: u32 = 14;
 
+/// `password` hashed by `hash`. An empty password is refused before any
+/// hashing; the error of `hash` comes back as the message to show.
+fn hashed<E: std::fmt::Display>(
+    password: &str,
+    hash: impl FnOnce(&str) -> Result<String, E>,
+) -> Result<String, String> {
+    if password.is_empty() {
+        return Err(t(runique_i18n::keys::framework::forms::error::PASSWORD_EMPTY).into_owned());
+    }
+    hash(password).map_err(|e| {
+        tf(
+            runique_i18n::keys::framework::forms::error::HASH,
+            &[&e.to_string()],
+        )
+    })
+}
+
 fn argon2_cost_allowed(hash: &PasswordHash) -> bool {
     argon2::Params::try_from(hash).is_ok_and(|p| {
         p.m_cost() <= MAX_ARGON2_M_COST_KIB
@@ -148,23 +165,13 @@ impl BaseHash {
     }
 
     fn hash_argon2(&self, password: &str) -> Result<String, String> {
-        if password.is_empty() {
-            return Err(
-                t(runique_i18n::keys::framework::forms::error::PASSWORD_EMPTY).into_owned(),
-            );
-        }
         // argon2 0.6: `hash_password` generates the salt internally (via `getrandom`),
         // it no longer takes an explicit `SaltString`/RNG.
-        Argon2::default()
-            .hash_password(password.as_bytes())
-            .map(|h| h.to_string())
-            .map_err(|e| {
-                tf(
-                    runique_i18n::keys::framework::forms::error::HASH,
-                    &[&e.to_string()],
-                )
-                .clone()
-            })
+        hashed(password, |p| {
+            Argon2::default()
+                .hash_password(p.as_bytes())
+                .map(|h| h.to_string())
+        })
     }
 
     fn verify_argon2(&self, password: &str, hash: &str) -> bool {
@@ -184,18 +191,7 @@ impl BaseHash {
     }
 
     fn hash_bcrypt(&self, password: &str) -> Result<String, String> {
-        if password.is_empty() {
-            return Err(
-                t(runique_i18n::keys::framework::forms::error::PASSWORD_EMPTY).into_owned(),
-            );
-        }
-        bcrypt_hash(password, DEFAULT_COST).map_err(|e| {
-            tf(
-                runique_i18n::keys::framework::forms::error::HASH,
-                &[&e.to_string()],
-            )
-            .clone()
-        })
+        hashed(password, |p| bcrypt_hash(p, DEFAULT_COST))
     }
 
     fn verify_bcrypt(&self, password: &str, hash: &str) -> bool {
@@ -215,23 +211,13 @@ impl BaseHash {
     }
 
     fn hash_scrypt(&self, password: &str) -> Result<String, String> {
-        if password.is_empty() {
-            return Err(
-                t(runique_i18n::keys::framework::forms::error::PASSWORD_EMPTY).into_owned(),
-            );
-        }
         // Like argon2 0.6, `hash_password` generates the salt internally (`getrandom`).
         // `Scrypt` 0.12 is no longer a unit struct (private `params` field) — go through `default()`.
-        Scrypt::default()
-            .hash_password(password.as_bytes())
-            .map(|h| h.to_string())
-            .map_err(|e| {
-                tf(
-                    runique_i18n::keys::framework::forms::error::HASH,
-                    &[&e.to_string()],
-                )
-                .clone()
-            })
+        hashed(password, |p| {
+            Scrypt::default()
+                .hash_password(p.as_bytes())
+                .map(|h| h.to_string())
+        })
     }
 
     fn verify_scrypt(&self, password: &str, hash: &str) -> bool {

@@ -1,9 +1,12 @@
+use super::seaorm_create_module_name;
+use crate::migration::utils::module_file_path;
+
 /// Path to the SeaORM migration file for a CREATE
 #[doc = include_str!("../../../../../doc-tests/migration/paths_seaorm_file.md")]
 pub fn seaorm_create_file_path(migrations_path: &str, timestamp: &str, table_name: &str) -> String {
-    format!(
-        "{}/m{}_create_{}_table.rs",
-        migrations_path, timestamp, table_name
+    module_file_path(
+        migrations_path,
+        &seaorm_create_module_name(timestamp, table_name),
     )
 }
 

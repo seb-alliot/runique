@@ -9,6 +9,8 @@ use crate::model::{
 
 // ── FK in generate_schema ───────────────────────────────────
 
+/// `PRIMARY_KEY` and `schema()` of a model: its `ModelSchema`, with its primary
+/// key, its columns, its foreign keys and its meta.
 pub fn generate_schema(model: &ModelInput) -> TokenStream2 {
     let name = &model.name;
     let table = &model.table;

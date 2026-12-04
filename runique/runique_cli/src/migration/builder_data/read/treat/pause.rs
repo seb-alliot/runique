@@ -30,21 +30,14 @@ impl ReadState {
 mod tests {
     use crate::migration::{
         builder_data::read::{ReadState, treat::NameChange},
-        types::ParsedSchema,
+        data::table::sample_table,
     };
-
-    fn schema(table: &str) -> ParsedSchema {
-        ParsedSchema {
-            table_name: table.into(),
-            ..ParsedSchema::default()
-        }
-    }
 
     #[test]
     fn a_paused_table_leaves_the_models_and_its_renamed_side_goes_with_it() {
         for paused in ["writers", "authors"] {
             let mut state = ReadState {
-                models: vec![schema("writers"), schema("books")],
+                models: vec![sample_table("writers"), sample_table("books")],
                 renames: vec![NameChange {
                     from: "authors".into(),
                     to: "writers".into(),
@@ -62,7 +55,7 @@ mod tests {
     #[test]
     fn a_paused_framework_table_leaves_the_extend_blocks() {
         let mut state = ReadState {
-            extensions: vec![schema("eihwaz_users"), schema("eihwaz_groupes")],
+            extensions: vec![sample_table("eihwaz_users"), sample_table("eihwaz_groupes")],
             ..ReadState::default()
         };
         state.pause("eihwaz_users");
@@ -78,7 +71,7 @@ mod tests {
     #[test]
     fn pausing_twice_names_the_table_once() {
         let mut state = ReadState {
-            models: vec![schema("books")],
+            models: vec![sample_table("books")],
             ..ReadState::default()
         };
         state.pause("books");

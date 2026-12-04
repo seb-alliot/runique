@@ -1,7 +1,9 @@
+use crate::migration::utils::module_name;
+
 /// SeaORM module name for a CREATE (used in lib.rs and as file name)
 #[doc = include_str!("../../../../../doc-tests/migration/paths_seaorm_module.md")]
 pub fn seaorm_create_module_name(timestamp: &str, table_name: &str) -> String {
-    format!("m{}_create_{}_table", timestamp, table_name)
+    module_name(timestamp, "create", table_name, "table")
 }
 
 #[cfg(test)]

@@ -9,6 +9,7 @@
     "crate_created": "マイグレーションクレートを '{}' に作成しました。"
   },
   "error": {
+    "see_errors": "`runique migration {}` はエラーで停止しました。理由はこちらに書かれています: {}",
     "sqlite_key_change": "{}：このマイグレーションは既存のテーブルに外部キーを追加または削除します。SQLite はテーブルを再構築しないとこれを行えず、Runique はまだ対応していません。このマイグレーションは何も変更していません。",
     "engine_unsupported": "この操作に対応していないデータベースエンジンです：{}。",
     "cargo_missing": "cargo を起動できません。Rust がインストールされ、cargo が PATH にありますか？",

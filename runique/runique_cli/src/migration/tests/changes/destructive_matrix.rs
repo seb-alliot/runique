@@ -113,7 +113,7 @@ fn a_dropped_table_is_listed_with_the_other_destructive_elements() {
     };
     let diff = answered(
         vec![Create::Table(CreateTable {
-            table: named_table("plats"),
+            table: sample_table("plats"),
         })],
         vec![],
         vec![
@@ -122,7 +122,7 @@ fn a_dropped_table_is_listed_with_the_other_destructive_elements() {
                 column: column("bio"),
             }),
             Delete::Table(DeleteTable {
-                table: named_table("menus"),
+                table: sample_table("menus"),
             }),
             Delete::Column(DeleteColumn {
                 table: "menus".into(),
@@ -182,7 +182,7 @@ fn a_dropped_table_lists_the_enum_types_that_go_with_it() {
         vec![
             Delete::Table(DeleteTable { table }),
             Delete::Table(DeleteTable {
-                table: named_table("plain"),
+                table: sample_table("plain"),
             }),
         ],
     );

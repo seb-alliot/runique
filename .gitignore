@@ -21,6 +21,9 @@ Thumbs.db
 # Raison du dernier refus d'une commande de migration, réécrite à chaque lancement
 **/migration/src/errors/
 
+# Verrous des commandes runique : une seule à la fois sur un projet
+**/migration/.runique/
+
 # Outils (Claude Code, MCP)
 tmpclaude-*
 /.claude/

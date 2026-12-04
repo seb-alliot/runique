@@ -239,21 +239,9 @@ mod tests {
         pub const objects: Objects<Self> = Objects::new();
     }
 
-    // Helper function for DB setup
-    async fn setup_db() -> Result<ADb, DbErr> {
-        let db = sea_orm::Database::connect("sqlite::memory:").await?;
-
-        use sea_orm::Schema;
-        let schema = Schema::new(sea_orm::DatabaseBackend::Sqlite);
-        let stmt = schema.create_table_from_entity(Entity);
-        db.execute(&stmt).await?;
-
-        Ok(ADb::from_connection(db))
-    }
-
     #[tokio::test]
     async fn test_objects_all() -> Result<(), DbErr> {
-        let db = setup_db().await?;
+        let db = crate::utils::sqlite_with(Entity).await?;
 
         let user = ActiveModel {
             username: Set("alice".to_string()),
@@ -269,7 +257,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_objects_filter() -> Result<(), DbErr> {
-        let db = setup_db().await?;
+        let db = crate::utils::sqlite_with(Entity).await?;
 
         let young = ActiveModel {
             username: Set("young".to_string()),
@@ -292,7 +280,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_objects_exclude() -> Result<(), DbErr> {
-        let db = setup_db().await?;
+        let db = crate::utils::sqlite_with(Entity).await?;
 
         let alice = ActiveModel {
             username: Set("alice".to_string()),
@@ -315,7 +303,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_objects_count() -> Result<(), DbErr> {
-        let db = setup_db().await?;
+        let db = crate::utils::sqlite_with(Entity).await?;
 
         for i in 1..=3 {
             let user = ActiveModel {
@@ -333,7 +321,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_objects_get_found() -> Result<(), DbErr> {
-        let db = setup_db().await?;
+        let db = crate::utils::sqlite_with(Entity).await?;
         let inserted = ActiveModel {
             username: Set("diana".to_string()),
             age: Set(28),
@@ -349,7 +337,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_objects_get_not_found() -> Result<(), DbErr> {
-        let db = setup_db().await?;
+        let db = crate::utils::sqlite_with(Entity).await?;
         let result = Entity::objects.get(&db, 9999).await;
         assert!(result.is_err());
         Ok(())
@@ -357,7 +345,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_objects_get_optional_found() -> Result<(), DbErr> {
-        let db = setup_db().await?;
+        let db = crate::utils::sqlite_with(Entity).await?;
         let inserted = ActiveModel {
             username: Set("eve".to_string()),
             age: Set(22),
@@ -374,7 +362,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_objects_get_optional_not_found() -> Result<(), DbErr> {
-        let db = setup_db().await?;
+        let db = crate::utils::sqlite_with(Entity).await?;
         let result = Entity::objects.get_optional(&db, 9999).await?;
         assert!(result.is_none());
         Ok(())
@@ -382,7 +370,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_objects_filter_many() -> Result<(), DbErr> {
-        let db = setup_db().await?;
+        let db = crate::utils::sqlite_with(Entity).await?;
         for (name, age) in [("a", 20), ("b", 25), ("c", 20)] {
             ActiveModel {
                 username: Set(name.to_string()),
@@ -402,7 +390,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_objects_exclude_many() -> Result<(), DbErr> {
-        let db = setup_db().await?;
+        let db = crate::utils::sqlite_with(Entity).await?;
         for (name, age) in [("x", 10), ("y", 20)] {
             ActiveModel {
                 username: Set(name.to_string()),

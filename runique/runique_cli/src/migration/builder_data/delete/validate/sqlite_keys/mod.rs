@@ -11,10 +11,9 @@ pub(super) fn sqlite_keys<'a>(
     couples: impl Iterator<Item = &'a Delete>,
     keys: KeySupport,
 ) -> Result<()> {
-    for couple in couples {
-        if let Delete::Key(removed) = couple {
-            refuse_key_change(&removed.table, keys)?;
-        }
-    }
-    Ok(())
+    let tables = couples.filter_map(|couple| match couple {
+        Delete::Key(removed) => Some(removed.table.as_str()),
+        _ => None,
+    });
+    refuse_key_change(tables, keys)
 }

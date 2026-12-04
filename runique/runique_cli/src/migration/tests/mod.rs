@@ -17,6 +17,24 @@ mod parser;
 mod pipeline;
 
 use super::*;
+pub(crate) use crate::migration::data::table::sample_table;
+
+/// The manifest of the migration crate `runique new` writes, in `dir`.
+pub(crate) fn write_manifest(dir: &std::path::Path) {
+    std::fs::write(dir.join("Cargo.toml"), "[package]\nname = \"migration\"\n").unwrap();
+}
+
+/// The `src` of a migration crate holding `lib`, without the manifest: for
+/// a plan written straight, without the master.
+pub(crate) fn plan_src(dir: &crate::atomic::tests::TempDir, lib: Option<&str>) -> String {
+    let src = dir.join("src");
+    std::fs::create_dir_all(&src).unwrap();
+    let path = src.to_str().unwrap().to_string();
+    if let Some(content) = lib {
+        std::fs::write(crate::migration::lib_path(&path), content).unwrap();
+    }
+    path
+}
 
 fn parse_model(src: &str) -> ParsedSchema {
     parse_model_from_source(src)
@@ -65,14 +83,6 @@ fn answered(create: Vec<Create>, update: Vec<Update>, delete: Vec<Delete>) -> Di
                 .collect(),
         ),
         ..Diff::default()
-    }
-}
-
-/// A table named `name`, without column.
-fn named_table(name: &str) -> ParsedSchema {
-    ParsedSchema {
-        table_name: name.into(),
-        ..ParsedSchema::default()
     }
 }
 
@@ -174,10 +184,10 @@ pub(crate) fn deleted_of(couples: Vec<Delete>) -> DeleteAnswer {
 pub(crate) fn alter_file(table: &str, diff: &Diff) -> String {
     generate_alter_file(
         table,
-        &diff.rename,
-        &diff.create,
-        &diff.update,
-        &diff.delete,
+        &diff.rename.of_table(table),
+        &CreateAnswer(of_table(&diff.create.0, table)),
+        &UpdateAnswer(of_table(&diff.update.0, table)),
+        &DeleteAnswer(of_table(&diff.delete.0, table)),
     )
 }
 

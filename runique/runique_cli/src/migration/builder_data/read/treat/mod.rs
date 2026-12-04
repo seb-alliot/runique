@@ -139,6 +139,7 @@ impl CollectSnapshots {
                 paused: treated.paused,
                 renames: treated.renames,
                 migrations: self.migrations,
+                migrations_folder: self.folder,
                 snapshots: self.snapshots.into_iter().map(|read| read.schema).collect(),
                 snapshots_without_lengths,
                 extension_snapshots,

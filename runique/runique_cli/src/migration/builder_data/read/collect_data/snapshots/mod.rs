@@ -32,13 +32,12 @@ pub(crate) use read_extend_snapshots::read_extend_snapshots;
 pub(crate) use read_snapshot::read_snapshot;
 pub(crate) use records_lengths::records_lengths;
 
-use super::{CollectModels, CollectStatus};
+use super::{CollectModels, CollectState, MigrationsFolder};
 use crate::migration::{
-    builder_data::read::{
-        collect_data::models::{read_rust_files::read_rust_files, rust_files::rust_files},
-        validate::validate_files,
+    builder_data::read::collect_data::models::{
+        read_rust_files::read_rust_files, rust_files::rust_files,
     },
-    utils::migration_status::MigrationFile,
+    utils::{migration_status::MigrationFile, read_or_refuse},
     *,
 };
 
@@ -52,6 +51,7 @@ pub(crate) struct SnapshotRead {
 pub(in crate::migration::builder_data::read) struct CollectSnapshots {
     pub(in crate::migration::builder_data::read) declared: CollectModels,
     pub(in crate::migration::builder_data::read) migrations: Vec<MigrationFile>,
+    pub(in crate::migration::builder_data::read) folder: MigrationsFolder,
     pub(in crate::migration::builder_data::read) snapshots: Vec<SnapshotRead>,
     pub(in crate::migration::builder_data::read) extension_snapshots: Vec<SnapshotRead>,
     pub(in crate::migration::builder_data::read) enums: Vec<ParsedEnum>,
@@ -60,7 +60,7 @@ pub(in crate::migration::builder_data::read) struct CollectSnapshots {
     pub(in crate::migration::builder_data::read) unreadable: Vec<anyhow::Error>,
 }
 
-impl CollectStatus {
+impl CollectState {
     /// Reads the snapshots of the tables, of the extended framework tables
     /// and of the enums. A project without the folders has none yet.
     /// Nothing is refused here: what can't be read is noted.
@@ -75,6 +75,7 @@ impl CollectStatus {
         CollectSnapshots {
             declared: self.declared,
             migrations: self.migrations,
+            folder: self.folder,
             snapshots,
             extension_snapshots,
             enums,

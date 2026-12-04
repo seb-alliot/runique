@@ -205,8 +205,19 @@ pub(crate) mod fixtures {
         db
     }
 
-    /// Account `pk(n)` as signed in with rank `rang`, no group of its own.
+    /// Who answers for group 1 of `groups_db`.
     #[cfg(feature = "admin")]
+    pub(crate) async fn responsable(db: &ADb) -> Pk {
+        use sea_orm::EntityTrait;
+        crate::auth::permissions::group::Entity::find_by_id(1)
+            .one(db)
+            .await
+            .unwrap()
+            .unwrap()
+            .responsable_id
+    }
+
+    /// Account `pk(n)` as signed in with rank `rang`, no group of its own.
     pub(crate) fn as_rank(n: u8, rang: crate::auth::permissions::rank::Rang) -> CurrentUser {
         CurrentUser {
             id: pk(n),

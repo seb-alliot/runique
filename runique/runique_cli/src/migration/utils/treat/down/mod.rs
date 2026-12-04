@@ -20,21 +20,14 @@ mod tests {
     use crate::migration::{
         data::{self, enum_value::create::CreateEnumValue},
         orchestrator::instruction::{Create, Rename, write},
+        utils::treat::renamed_column,
     };
-
-    fn column(from: &str, to: &str) -> Instruction {
-        Instruction::Rename(Rename::Column {
-            table: "books".into(),
-            from: from.into(),
-            to: to.into(),
-        })
-    }
 
     // A value added to an enum has no inverse: it is not in the branch.
     #[test]
     fn the_order_of_up_runs_backwards_with_inverses_and_without_what_nothing_undoes() {
         let given = [
-            column("title", "name"),
+            renamed_column("title", "name"),
             Instruction::Create(Create::EnumValue(CreateEnumValue {
                 enum_name: "genre".into(),
                 value: "Essai".into(),
@@ -43,7 +36,7 @@ mod tests {
                 from: "shelf".into(),
                 to: "books".into(),
             }),
-            column("year", "date"),
+            renamed_column("year", "date"),
         ];
         let branch: Vec<String> = down(&given).iter().map(write).collect();
         assert_eq!(

@@ -1,9 +1,9 @@
+use crate::utils::packages_named;
+
 /// The package of the migration crate in a cargo description, when it holds
 /// one: the local package named `migration`, as `runique new` writes it.
 pub(in crate::master) fn migration_package(json: &serde_json::Value) -> Option<&serde_json::Value> {
-    json["packages"].as_array()?.iter().find(|package| {
-        package["name"].as_str() == Some("migration") && package["source"].is_null()
-    })
+    packages_named(json, "migration").find(|package| package["source"].is_null())
 }
 
 #[cfg(test)]

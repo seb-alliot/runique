@@ -211,7 +211,7 @@ Files left by a cut, refusals to repair, what to do: [Atomic file writes](/docs/
 
 ---
 
-## When `makemigrations` refuses — the `errors/` folder
+## When a command refuses — the `errors/` folder
 
 When `makemigrations` stops on a table, an enum or a file (a model it can't read, two tables of one name, two migrations written in parallel…), it writes no migration and puts the reason in `migration/src/errors/makemigrations/`: one file per table, enum or file involved, named after what it is about. The console shows a short message and the link to the folder.
 
@@ -219,6 +219,23 @@ When `makemigrations` stops on a table, an enum or a file (a model it can't read
 - No command reads these files: you may delete them.
 - A refusal that is about no table, no enum and no file (unreachable database, destructive change without a terminal or `--force`) is still shown in the console.
 - **Out of git**: `runique new` adds `/migration/src/errors/` to the project's `.gitignore`. In a project created before, add that line yourself.
+- `runique migration up` and `runique migration down` do the same, in `migration/src/errors/up/` and `migration/src/errors/down/`, with a message that names the command. A `migration up` without error empties its folder; `migration down` doesn't empty its own yet.
+
+---
+
+## One command at a time — the `.runique/` folder
+
+Two `runique` commands that would get in each other's way don't run together on one project. The second one says another command is running and waits for it to finish, like cargo, then goes on by itself.
+
+- Each command waits for its double: two `makemigrations`, two `migration up`, two `runique test`…
+- `makemigrations`, `migration up`, `migration down` and `migration status` wait for one another.
+- `migration up` and `migration down` also wait for `create-superuser` and `runique test`, and the other way round: the tables don't change while they are written to or tested.
+- Run together: `makemigrations` or `migration status` with `create-superuser` or `runique test`, and `create-superuser` with `runique test`.
+- `create-superuser` takes its lock only once its questions are answered: filling in the wizard blocks no other command.
+
+The locks are files of `migration/.runique/`, which the first command creates, even when it is refused afterwards. The system lets them go when the command ends, even killed: no lock is left behind. The folder can be deleted while no command runs.
+
+- **Out of git**: `runique new` adds `/migration/.runique/` to the project's `.gitignore`. In a project created before, add this line yourself.
 
 ---
 

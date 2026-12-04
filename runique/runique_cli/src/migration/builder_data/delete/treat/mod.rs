@@ -1,6 +1,6 @@
 //! Delete 2: each couple with its place.
 use super::{Delete, DeleteFound};
-use crate::migration::data::Order;
+use crate::migration::{data::Order, utils::placed};
 
 /// The couples the finds found, each with when it runs.
 #[derive(Clone, Debug, PartialEq, Default)]
@@ -9,12 +9,7 @@ pub struct DeletePlaced(pub Vec<(Order, Delete)>);
 impl DeleteFound {
     /// Gives each couple its place, by its type.
     pub fn treat(self) -> DeletePlaced {
-        DeletePlaced(
-            self.0
-                .into_iter()
-                .map(|couple| (place(&couple), couple))
-                .collect(),
-        )
+        DeletePlaced(placed(self.0, place))
     }
 }
 
@@ -40,9 +35,9 @@ mod tests {
             enum_value::delete::DeleteEnumValue,
             index::{delete::DeleteIndex, sample_index},
             key::{delete::DeleteKey, sample_key},
-            table::delete::DeleteTable,
+            table::{delete::DeleteTable, sample_table},
         },
-        types::{KeySupport, ParsedSchema},
+        types::KeySupport,
     };
 
     #[test]
@@ -61,10 +56,7 @@ mod tests {
             column: sample_column("title"),
         });
         let table = Delete::Table(DeleteTable {
-            table: ParsedSchema {
-                table_name: "books".into(),
-                ..ParsedSchema::default()
-            },
+            table: sample_table("books"),
         });
         let key = Delete::Key(DeleteKey {
             table: "books".into(),

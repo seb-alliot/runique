@@ -2,7 +2,7 @@ use crate::migration::{
     builder_data::{
         create::CreateAnswer, delete::DeleteAnswer, rename::RenameAnswer, update::UpdateAnswer,
     },
-    utils::treat::destructive::treat::DestructiveItem,
+    utils::{Couple, treat::destructive::treat::DestructiveItem},
 };
 
 /// The answers of the data builder: what each variant found, placed and
@@ -41,46 +41,23 @@ impl Diff {
     /// not looked at.
     pub(crate) fn touches(&self, table: &str) -> bool {
         self.rename
-            .columns()
+            .0
             .iter()
-            .any(|found| found.table == table)
-            || self.rename.keys().iter().any(|found| found.table == table)
-            || self
-                .rename
-                .indexes()
-                .iter()
-                .any(|found| found.table == table)
+            .any(|(_, couple)| couple.in_table(table))
             || self
                 .create
-                .columns()
+                .0
                 .iter()
-                .any(|found| found.table == table)
-            || self.create.keys().iter().any(|found| found.table == table)
-            || self
-                .create
-                .indexes()
-                .iter()
-                .any(|found| found.table == table)
+                .any(|(_, couple)| couple.in_table(table))
             || self
                 .update
-                .columns()
+                .0
                 .iter()
-                .any(|found| found.table == table)
-            || self
-                .update
-                .enum_columns()
-                .iter()
-                .any(|found| found.table == table)
+                .any(|(_, couple)| couple.in_table(table))
             || self
                 .delete
-                .columns()
+                .0
                 .iter()
-                .any(|found| found.table == table)
-            || self.delete.keys().iter().any(|found| found.table == table)
-            || self
-                .delete
-                .indexes()
-                .iter()
-                .any(|found| found.table == table)
+                .any(|(_, couple)| couple.in_table(table))
     }
 }

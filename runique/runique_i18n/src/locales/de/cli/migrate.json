@@ -9,6 +9,7 @@
     "crate_created": "Migrations-Crate in '{}' erstellt."
   },
   "error": {
+    "see_errors": "`runique migration {}` wurde wegen eines Fehlers abgebrochen. Der Grund steht in: {}",
     "sqlite_key_change": "{}: Diese Migration fügt einer bestehenden Tabelle einen Fremdschlüssel hinzu oder entfernt ihn. SQLite kann das nicht, ohne die Tabelle neu aufzubauen, was Runique noch nicht unterstützt. Diese Migration hat nichts geändert.",
     "engine_unsupported": "Datenbank-Engine für diesen Vorgang nicht unterstützt: {}.",
     "cargo_missing": "cargo kann nicht gestartet werden. Ist Rust installiert und cargo im PATH?",

@@ -50,6 +50,26 @@ impl FileChanges {
         }
     }
 
+    /// The table the file is about; none for a file of an enum.
+    pub(crate) fn table(&self) -> Option<&str> {
+        match self {
+            Self::CreateTable { table, .. } => Some(&table.table.table_name),
+            Self::AlterTable { table, .. } => Some(table),
+            Self::DropTable { table, .. } => Some(&table.table.table_name),
+            Self::CreateEnum(_) | Self::RenameEnum(_) | Self::EnumValues { .. } => None,
+        }
+    }
+
+    /// For the tests of the order: the files `files`, each of its stage and
+    /// beside its module, changing nothing.
+    #[cfg(test)]
+    pub(crate) fn listed(files: &[(Stage, &str)]) -> Vec<(Self, String)> {
+        files
+            .iter()
+            .map(|(stage, module)| (Self::of_stage(*stage), (*module).to_string()))
+            .collect()
+    }
+
     /// For the tests of the order: a file of `stage`, changing nothing.
     #[cfg(test)]
     pub(crate) fn of_stage(stage: Stage) -> Self {

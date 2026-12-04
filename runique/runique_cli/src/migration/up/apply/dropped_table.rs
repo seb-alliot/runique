@@ -1,8 +1,8 @@
-use super::action_and_table;
+use crate::migration::utils::action_and_name;
 
 /// The table a generated migration module drops; `None` for any other module.
 pub fn dropped_table(module: &str) -> Option<&str> {
-    action_and_table(module)?.strip_prefix("drop_")
+    action_and_name(module, "table")?.strip_prefix("drop_")
 }
 
 #[cfg(test)]

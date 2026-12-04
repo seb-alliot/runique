@@ -13,13 +13,18 @@ mod collect_data;
 mod treat;
 mod validate;
 
+use std::path::Path;
+
 use anyhow::Result;
 use apply::ApplyConnection;
 pub use apply::{Command, Paths};
 pub(crate) use apply::{Connection, FromMaster, Project, crate_dir, display};
 use runique_i18n::t;
 
-use crate::migration::utils::treat::destructive::validate::Console;
+use crate::{
+    migration::utils::{DOWN, MAKEMIGRATIONS, UP, treat::destructive::validate::Console},
+    utils::lock_project,
+};
 
 /// What `.env` says, one key at a time.
 type Env<'a> = Box<dyn Fn(&str) -> Option<String> + 'a>;
@@ -96,29 +101,34 @@ impl<'a> BuilderMaster<'a> {
 
 /// `makemigrations`, `migration up | down | status` and `create-superuser`,
 /// as the command line starts them: on the project the command runs in,
-/// with its `.env`. A `makemigrations` that is refused leaves its reason in
-/// `errors/makemigrations/` (`display::refused`).
+/// with its `.env`. A `makemigrations`, `migration up` or `migration down`
+/// that is refused leaves its reason in its folder of `errors/`
+/// (`display::refused`).
 pub async fn execute(command: Command, paths: Option<Paths>) -> Result<()> {
     let paths = paths.unwrap_or_default();
     let migrations = paths.migrations.clone();
+    let _lock = match command.locked() {
+        Some(locked) => lock_project(Path::new(crate_dir(&migrations)), locked)?,
+        None => None,
+    };
     let done = BuilderMaster::of_project()
         .console(Console::terminal())
         .execute(command, Some(paths))
         .await;
     match command {
         Command::Up => {
-            done?;
+            done.map_err(|error| display::refused(error, &migrations, UP))?;
             println!("{}", t(runique_i18n::keys::cli::migrate::info::COMPLETE_UP));
         }
         Command::Down { .. } => {
-            done?;
+            done.map_err(|error| display::refused(error, &migrations, DOWN))?;
             println!(
                 "{}",
                 t(runique_i18n::keys::cli::migrate::info::COMPLETE_DOWN)
             );
         }
         Command::MakeMigrations { .. } => {
-            done.map_err(|error| display::refused(error, &migrations))?;
+            done.map_err(|error| display::refused(error, &migrations, MAKEMIGRATIONS))?;
         }
         Command::Status | Command::CreateSuperuser => done?,
     }

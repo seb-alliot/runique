@@ -8,8 +8,5 @@ use super::*;
 /// (`read_extend_blocks`), then what could not be read is refused
 /// (`validate_files`).
 pub fn scan_extend_blocks(entities_path: &str) -> Result<Vec<ParsedSchema>> {
-    let mut unreadable = Vec::new();
-    let blocks = read_extend_blocks(entities_path, &mut unreadable);
-    validate_files(unreadable)?;
-    Ok(blocks)
+    read_or_refuse(|unreadable| read_extend_blocks(entities_path, unreadable))
 }

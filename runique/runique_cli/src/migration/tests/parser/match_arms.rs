@@ -1,6 +1,6 @@
 //! One test per arm of the `match` of the parser: each function is given the
 //! input that leads to the arm, and the result of the arm is checked.
-use crate::migration::tests::*;
+use crate::migration::{data::index::sample_index_on, tests::*};
 
 fn expr(source: &str) -> syn::Expr {
     syn::parse_str(source).unwrap_or_else(|e| panic!("`{source}`: {e}"))
@@ -566,14 +566,6 @@ fn read_indexes(index: &str) -> Vec<ParsedIndex> {
     .indexes
 }
 
-fn index(name: &str, columns: &[&str], unique: bool) -> ParsedIndex {
-    ParsedIndex {
-        name: name.into(),
-        columns: columns.iter().map(|c| c.to_string()).collect(),
-        unique,
-    }
-}
-
 // `extract_seaorm_index`: `name`, `col` (twice, in order) and `unique` arms.
 #[test]
 fn an_index_is_read_back_with_its_name_columns_and_uniqueness() {
@@ -581,16 +573,16 @@ fn an_index_is_read_back_with_its_name_columns_and_uniqueness() {
         read_indexes(
             r#".name("idx_t_a_b").table(Alias::new("t")).col(Alias::new("a")).col(Alias::new("b")).unique()"#
         ),
-        [index("idx_t_a_b", &["a", "b"], true)]
+        [sample_index_on("idx_t_a_b", &["a", "b"], true)]
     );
     assert_eq!(
         read_indexes(r#".name("idx_t_a").table(Alias::new("t")).col(Alias::new("a"))"#),
-        [index("idx_t_a", &["a"], false)]
+        [sample_index_on("idx_t_a", &["a"], false)]
     );
     // A column given as a string call, as `extract_str_from_call` reads it.
     assert_eq!(
         read_indexes(r#".name("idx_t_a").col(IndexColumn::new("a"))"#),
-        [index("idx_t_a", &["a"], false)]
+        [sample_index_on("idx_t_a", &["a"], false)]
     );
 }
 
@@ -602,15 +594,18 @@ fn an_index_ignores_the_calls_it_does_not_know() {
         read_indexes(
             r#".if_not_exists().name("idx").table(Alias::new("t")).col(Alias::new("a")).full_text().primary()"#
         ),
-        [index("idx", &["a"], false)]
+        [sample_index_on("idx", &["a"], false)]
     );
     assert!(read_indexes(r#".name(idx_name).col(Alias::new("a"))"#).is_empty());
     assert!(read_indexes(r#".col(Alias::new("a"))"#).is_empty());
-    assert_eq!(read_indexes(r#".name("idx")"#), [index("idx", &[], false)]);
+    assert_eq!(
+        read_indexes(r#".name("idx")"#),
+        [sample_index_on("idx", &[], false)]
+    );
     // A column that is neither an alias nor a string call is dropped.
     assert_eq!(
         read_indexes(r#".name("idx").col(some_column).col(Alias::new("b"))"#),
-        [index("idx", &["b"], false)]
+        [sample_index_on("idx", &["b"], false)]
     );
 }
 

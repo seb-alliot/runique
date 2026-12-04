@@ -46,22 +46,19 @@ fn not_finished(files: Vec<MigrationFile>) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::migration::utils::migration_status::migration_files;
 
     #[test]
     fn only_a_migration_applied_and_not_finished_gets_its_end() {
-        let files = [
+        let files = migration_files(&[
             ("m1", MigrationStatus::Finished),
             ("m2", MigrationStatus::NotFinished),
             ("m3", MigrationStatus::NeverApplied),
             ("m4", MigrationStatus::NotAppliedHere),
             ("m5", MigrationStatus::Unknown),
             ("m6", MigrationStatus::NotFinished),
-        ]
-        .map(|(name, status)| MigrationFile {
-            name: name.to_string(),
-            status,
-        });
-        assert_eq!(not_finished(files.to_vec()), ["m2", "m6"]);
+        ]);
+        assert_eq!(not_finished(files), ["m2", "m6"]);
         assert!(not_finished(Vec::new()).is_empty());
     }
 }

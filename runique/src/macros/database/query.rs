@@ -336,20 +336,9 @@ mod tests {
 
     impl ActiveModelBehavior for ActiveModel {}
 
-    async fn setup_db() -> Result<ADb, DbErr> {
-        let db = sea_orm::Database::connect("sqlite::memory:").await?;
-
-        use sea_orm::Schema;
-        let schema = Schema::new(sea_orm::DatabaseBackend::Sqlite);
-        let stmt = schema.create_table_from_entity(Entity);
-        db.execute(&stmt).await?;
-
-        Ok(ADb::from_connection(db))
-    }
-
     #[tokio::test]
     async fn test_querybuilder_all() -> Result<(), DbErr> {
-        let db = setup_db().await?;
+        let db = crate::utils::sqlite_with(Entity).await?;
 
         let user = ActiveModel {
             username: Set("alice".to_string()),
@@ -365,7 +354,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_querybuilder_filter_exclude() -> Result<(), DbErr> {
-        let db = setup_db().await?;
+        let db = crate::utils::sqlite_with(Entity).await?;
 
         let alice = ActiveModel {
             username: Set("alice".to_string()),
@@ -441,7 +430,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_querybuilder_order_limit_count_first() -> Result<(), DbErr> {
-        let db = setup_db().await?;
+        let db = crate::utils::sqlite_with(Entity).await?;
 
         for i in 1..=3 {
             let user = ActiveModel {
@@ -473,7 +462,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_querybuilder_filter_many() -> Result<(), DbErr> {
-        let db = setup_db().await?;
+        let db = crate::utils::sqlite_with(Entity).await?;
         for (name, age) in [("alice", 25), ("bob", 30), ("carol", 25)] {
             ActiveModel {
                 username: Set(name.to_string()),
@@ -493,7 +482,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_querybuilder_exclude_many() -> Result<(), DbErr> {
-        let db = setup_db().await?;
+        let db = crate::utils::sqlite_with(Entity).await?;
         for (name, age) in [("alice", 25), ("bob", 30)] {
             ActiveModel {
                 username: Set(name.to_string()),
@@ -514,7 +503,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_querybuilder_order_by_desc() -> Result<(), DbErr> {
-        let db = setup_db().await?;
+        let db = crate::utils::sqlite_with(Entity).await?;
         for i in 1..=3 {
             ActiveModel {
                 username: Set(format!("u{}", i)),
@@ -535,7 +524,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_querybuilder_desc_asc_aliases() -> Result<(), DbErr> {
-        let db = setup_db().await?;
+        let db = crate::utils::sqlite_with(Entity).await?;
         for i in 1..=3 {
             ActiveModel {
                 username: Set(format!("u{}", i)),
@@ -563,7 +552,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_querybuilder_offset() -> Result<(), DbErr> {
-        let db = setup_db().await?;
+        let db = crate::utils::sqlite_with(Entity).await?;
         for i in 1..=4 {
             ActiveModel {
                 username: Set(format!("u{}", i)),
@@ -586,7 +575,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_querybuilder_into_select() -> Result<(), DbErr> {
-        let db = setup_db().await?;
+        let db = crate::utils::sqlite_with(Entity).await?;
         ActiveModel {
             username: Set("alice".to_string()),
             age: Set(25),

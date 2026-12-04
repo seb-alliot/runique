@@ -9,3 +9,6 @@ pub mod error {
     pub const PROJECT_PK_CARGO: &str = "cli.master.error.project_pk_cargo";
     pub const PROJECT_PK_NO_RUNIQUE: &str = "cli.master.error.project_pk_no_runique";
 }
+pub mod info {
+    pub const WAITING_LOCK: &str = "cli.master.info.waiting_lock";
+}

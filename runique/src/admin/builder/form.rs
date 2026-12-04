@@ -1,4 +1,4 @@
-use sea_orm::{EntityTrait, IdenStatic, Iterable, PrimaryKeyToColumn};
+use sea_orm::{EntityTrait, IdenStatic};
 
 #[doc = include_str!("../../../doc-tests/admin/form_config.md")]
 pub struct FormConfig<E: EntityTrait> {
@@ -60,14 +60,7 @@ impl<E: EntityTrait> FormConfig<E> {
     /// The columns a row's page reads: the form's fields (read-only ones
     /// included), plus the primary key. Nothing else leaves the table.
     pub(crate) fn read_columns(&self) -> Vec<E::Column> {
-        let mut cols = self.fields.clone();
-        for key in E::PrimaryKey::iter() {
-            let col = key.into_column();
-            if !cols.iter().any(|c| c.as_str() == col.as_str()) {
-                cols.push(col);
-            }
-        }
-        cols
+        crate::utils::with_primary_key::<E>(self.fields.clone())
     }
 
     pub fn readonly(mut self, cols: impl IntoIterator<Item = E::Column>) -> Self {

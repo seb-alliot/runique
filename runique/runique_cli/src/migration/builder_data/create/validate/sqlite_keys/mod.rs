@@ -11,10 +11,9 @@ pub(super) fn sqlite_keys<'a>(
     couples: impl Iterator<Item = &'a Create>,
     keys: KeySupport,
 ) -> Result<()> {
-    for couple in couples {
-        if let Create::Key(added) = couple {
-            refuse_key_change(&added.table, keys)?;
-        }
-    }
-    Ok(())
+    let tables = couples.filter_map(|couple| match couple {
+        Create::Key(added) => Some(added.table.as_str()),
+        _ => None,
+    });
+    refuse_key_change(tables, keys)
 }

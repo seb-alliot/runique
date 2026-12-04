@@ -1,5 +1,8 @@
 use super::{LibState, SEA_ORM_CLI_PLACEHOLDER_MODULE, extract_box_entries, find_vec_span};
 
+/// What a migration crate's `lib.rs` declares: its modules, the entries of
+/// `Migrator::migrations()`, and whether it uses the framework's
+/// `migrations_table`; the placeholder module of `sea-orm-cli` is left out.
 pub(crate) fn parse_lib_state(content: &str) -> LibState {
     let uses_migrations_table = content.contains("migrations_table");
     let mut mods = Vec::new();

@@ -414,10 +414,7 @@ mod admin_access_constraint_tests {
             .get(header::LOCATION)
             .and_then(|v| v.to_str().ok())
             .map(str::to_owned);
-        let body = axum::body::to_bytes(resp.into_body(), usize::MAX)
-            .await
-            .unwrap();
-        (status, location, String::from_utf8(body.to_vec()).unwrap())
+        (status, location, crate::utils::response_text(resp).await)
     }
 
     /// The account the constraint carries, next to the one of the extension.
@@ -647,10 +644,7 @@ mod declared_route_constraint_tests {
             .await
             .unwrap();
         let status = resp.status();
-        let body = axum::body::to_bytes(resp.into_body(), usize::MAX)
-            .await
-            .unwrap();
-        (status, String::from_utf8(body.to_vec()).unwrap())
+        (status, crate::utils::response_text(resp).await)
     }
 
     #[tokio::test]

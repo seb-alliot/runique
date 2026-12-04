@@ -20,6 +20,7 @@
     "primary_key_changed": "La clé primaire de ces tables a changé, et Runique ne sait pas encore migrer une clé primaire :\n{}\nRemettez la clé d'origine dans le modèle. Si le type a changé sur toutes les tables, c'est la feature de clé du projet (`big-pk`, `pk-uuid`) qui a été ajoutée ou retirée dans son Cargo.toml : remettez-la comme elle était.\n`--force` ne lève pas ce refus. Rien n'a été écrit.",
     "enum_declared_twice": "Ces enums sont déclarés par plusieurs modèles :\n{}\nUn nom d'enum est un seul type dans la base : il ne peut être déclaré qu'une fois. Renommez-en un (par exemple `StatutCommande`, `StatutFacture`).\n`--force` ne lève pas ce refus. Rien n'a été écrit.",
     "folder_named_rs": "`{}` est un dossier, mais son nom finit par `.rs` : Runique lit chaque `.rs` de ce dossier comme un fichier. Renommez le dossier ou déplacez-le ailleurs. Rien n'a été écrit.",
+    "file_exists": "Le fichier `{}` est déjà dans le dossier des migrations : makemigrations n'écrit jamais par-dessus un fichier. Renommez-le ou déplacez-le ailleurs, puis relancez makemigrations. Rien n'a été écrit.",
     "cannot_read_file": "Impossible de lire le fichier : {}",
     "cannot_read_directory": "Impossible de lire le dossier : {}",
     "cannot_parse": "Impossible d'analyser : {}",

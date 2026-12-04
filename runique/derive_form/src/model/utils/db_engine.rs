@@ -89,10 +89,12 @@ impl DbEngine {
         DbEngine::Unknown
     }
 
+    /// True when the detected engine is PostgreSQL.
     pub fn is_postgres(&self) -> bool {
         matches!(self, DbEngine::Postgres)
     }
 
+    /// True when neither a Cargo feature nor `.env` named an engine.
     pub fn is_unknown(&self) -> bool {
         matches!(self, DbEngine::Unknown)
     }

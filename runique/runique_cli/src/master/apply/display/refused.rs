@@ -7,23 +7,28 @@ use crate::{
     utils::Refusal,
 };
 
-/// What the developer is shown of a `makemigrations` that was refused. A
-/// refusal about tables, enums or files leaves its reason in
-/// `errors/makemigrations/`, one file each, and the console only says where
-/// to read it; any other is shown as it is. Either way the files of the run
+/// What the developer is shown of a command that was refused: `command` is
+/// its folder in `errors/` (`MAKEMIGRATIONS`, `UP`, `DOWN`). A refusal about
+/// tables, enums or files leaves its reason in `errors/<command>/`, one file
+/// each, and the console only gives a generic message with the link of the
+/// folder; any other is shown as it is. Either way the files of the run
 /// before are taken away: the folder tells the last run only.
 ///
 /// Nothing is written in a folder of migrations that is not there, nor in
 /// one where a cut run still waits to be taken back: the refusal is then
 /// shown as it is.
-pub(in crate::master) fn refused(error: anyhow::Error, migrations_path: &str) -> anyhow::Error {
+pub(in crate::master) fn refused(
+    error: anyhow::Error,
+    migrations_path: &str,
+    command: &str,
+) -> anyhow::Error {
     let folder = Path::new(migrations_path);
     if !folder.is_dir() || interrupted(folder) {
         return error;
     }
     let about = Refusal::about_of(&error);
     let reason: Vec<String> = error.chain().map(|cause| cause.to_string()).collect();
-    let dir = errors_dir(migrations_path, MAKEMIGRATIONS);
+    let dir = errors_dir(migrations_path, command);
     let written = journal(
         migrations_path,
         None,
@@ -31,9 +36,14 @@ pub(in crate::master) fn refused(error: anyhow::Error, migrations_path: &str) ->
     )
     .and_then(write_files);
     match written {
-        Ok(()) if !about.is_empty() => Refusal::new(
+        Ok(()) if !about.is_empty() && command == MAKEMIGRATIONS => Refusal::new(
             runique_i18n::keys::cli::makemigrations::error::SEE_ERRORS,
             [errors_link(&dir)],
+        )
+        .into(),
+        Ok(()) if !about.is_empty() => Refusal::new(
+            runique_i18n::keys::cli::migrate::error::SEE_ERRORS,
+            [command.to_string(), errors_link(&dir)],
         )
         .into(),
         Ok(()) | Err(_) => error,
@@ -53,7 +63,10 @@ mod tests {
     };
 
     use super::*;
-    use crate::atomic::tests::{TempDir, cut_journal};
+    use crate::{
+        atomic::tests::{TempDir, cut_journal},
+        migration::utils::{DOWN, UP},
+    };
 
     fn project() -> (TempDir, String) {
         let dir = TempDir::new();
@@ -72,7 +85,7 @@ mod tests {
             .about_table("Post")
             .about_table("page");
         let reason = refusal.to_string();
-        let shown = refused(refusal.into(), &migrations);
+        let shown = refused(refusal.into(), &migrations, MAKEMIGRATIONS);
 
         let errors = dir.join("migration/src/errors/makemigrations");
         assert_eq!(
@@ -97,7 +110,7 @@ mod tests {
         let error = cause
             .with_context(|| Refusal::new(CANNOT_PARSE, ["tag.rs"]).about_file("snapshots/tag.rs"))
             .unwrap_err();
-        refused(error, &migrations);
+        refused(error, &migrations, MAKEMIGRATIONS);
         assert_eq!(
             fs::read_to_string(dir.join("migration/src/errors/makemigrations/tag.rs")).unwrap(),
             format!(
@@ -106,6 +119,30 @@ mod tests {
                 tf(PARSE_ERROR, &["line 3"])
             )
         );
+    }
+
+    // `migration up` and `migration down` write in their own folder, and
+    // the console gives the generic message of `migration`, which names the
+    // command, with the link of that folder.
+    #[test]
+    fn up_and_down_write_in_their_folder_and_give_its_link() {
+        for command in [UP, DOWN] {
+            let (dir, migrations) = project();
+            let refusal = Refusal::new(DUPLICATE_TABLE, ["post"]).about_file("m1_create_post.rs");
+            let shown = refused(refusal.into(), &migrations, command);
+
+            let errors = dir.join(&format!("migration/src/errors/{command}"));
+            let see = runique_i18n::keys::cli::migrate::error::SEE_ERRORS;
+            assert_eq!(
+                shown.downcast_ref::<Refusal>(),
+                Some(&Refusal::new(
+                    see,
+                    [command.to_string(), errors_link(&errors)]
+                ))
+            );
+            assert_eq!(fs::read_dir(&errors).unwrap().count(), 1, "{command}");
+            assert!(!dir.join("migration/src/errors/makemigrations").exists());
+        }
     }
 
     // A refusal about nothing, or an error that is no refusal, is shown as
@@ -118,16 +155,17 @@ mod tests {
                 .about_table("post")
                 .into(),
             &migrations,
+            MAKEMIGRATIONS,
         );
         let errors = dir.join("migration/src/errors/makemigrations");
         assert!(errors.join("post.rs").is_file());
 
         let bare = Refusal::new(DUPLICATE_TABLE, ["tag"]);
-        let shown = refused(bare.clone().into(), &migrations);
+        let shown = refused(bare.clone().into(), &migrations, MAKEMIGRATIONS);
         assert_eq!(shown.downcast_ref::<Refusal>(), Some(&bare));
         assert_eq!(fs::read_dir(&errors).unwrap().count(), 0);
 
-        let shown = refused(anyhow::anyhow!("disk"), &migrations);
+        let shown = refused(anyhow::anyhow!("disk"), &migrations, MAKEMIGRATIONS);
         assert_eq!(shown.to_string(), "disk");
         assert_eq!(fs::read_dir(&errors).unwrap().count(), 0);
     }
@@ -143,6 +181,7 @@ mod tests {
                 .about_enum("/etc/passwd")
                 .into(),
             &migrations,
+            MAKEMIGRATIONS,
         );
         let errors = dir.join("migration/src/errors/makemigrations");
         let mut names: Vec<String> = fs::read_dir(&errors)
@@ -164,13 +203,13 @@ mod tests {
         let dir = TempDir::new();
         let absent = dir.join("absent").to_string_lossy().into_owned();
         let refusal = Refusal::new(DUPLICATE_TABLE, ["post"]).about_table("post");
-        let shown = refused(refusal.clone().into(), &absent);
+        let shown = refused(refusal.clone().into(), &absent, MAKEMIGRATIONS);
         assert_eq!(shown.downcast_ref::<Refusal>(), Some(&refusal));
         assert!(!dir.join("absent").exists());
 
         let (dir, migrations) = project();
         cut_journal(Path::new(&migrations), false, &[("new.rs", false)], &[]);
-        let shown = refused(refusal.clone().into(), &migrations);
+        let shown = refused(refusal.clone().into(), &migrations, MAKEMIGRATIONS);
         assert_eq!(shown.downcast_ref::<Refusal>(), Some(&refusal));
         assert!(!dir.join("migration/src/errors").exists());
         assert!(interrupted(Path::new(&migrations)));

@@ -353,34 +353,26 @@ mod tests {
         syn::parse_str::<FormFieldDecl>(src)
     }
 
-    fn ok(src: &str) {
-        assert!(
-            parse_field(src).is_ok(),
-            "expected OK but error for: `{src}`"
-        );
-    }
-
-    fn err(src: &str) {
-        assert!(
-            parse_field(src).is_err(),
-            "expected ERROR but OK for: `{src}`"
-        );
-    }
-
     // ── list fields ───────────────────────────────────────────────
 
     #[test]
     fn list_fields_draw_from_an_enum() {
-        ok("tags: checkbox [enum(Tag)]");
-        ok("tags: multichoice [enum(Tag), required, label: \"Tags\"]");
-        err("tags: checkbox");
-        err("tags: multichoice [required]");
+        crate::utils::assert_parses::<FormFieldDecl>("tags: checkbox [enum(Tag)]", true);
+        crate::utils::assert_parses::<FormFieldDecl>(
+            "tags: multichoice [enum(Tag), required, label: \"Tags\"]",
+            true,
+        );
+        crate::utils::assert_parses::<FormFieldDecl>("tags: checkbox", false);
+        crate::utils::assert_parses::<FormFieldDecl>("tags: multichoice [required]", false);
     }
 
     #[test]
     fn list_fields_refuse_column_attributes() {
         for attr in ["nullable", "unique", "default: \"a\"", "readonly", "skip"] {
-            err(&format!("tags: checkbox [enum(Tag), {attr}]"));
+            crate::utils::assert_parses::<FormFieldDecl>(
+                &format!("tags: checkbox [enum(Tag), {attr}]"),
+                false,
+            );
         }
     }
 
@@ -388,156 +380,192 @@ mod tests {
 
     #[test]
     fn a_column_without_an_empty_value_must_say_how_it_is_filled() {
-        err("age: int");
-        err("born: date");
-        err("status: choice [enum(Status)]");
-        err("meta: json");
-        ok("age: int [required]");
-        ok("age: int [nullable]");
-        ok("age: int [default: 0]");
-        ok("age: int [skip]");
-        ok("age: int [readonly]");
+        crate::utils::assert_parses::<FormFieldDecl>("age: int", false);
+        crate::utils::assert_parses::<FormFieldDecl>("born: date", false);
+        crate::utils::assert_parses::<FormFieldDecl>("status: choice [enum(Status)]", false);
+        crate::utils::assert_parses::<FormFieldDecl>("meta: json", false);
+        crate::utils::assert_parses::<FormFieldDecl>("age: int [required]", true);
+        crate::utils::assert_parses::<FormFieldDecl>("age: int [nullable]", true);
+        crate::utils::assert_parses::<FormFieldDecl>("age: int [default: 0]", true);
+        crate::utils::assert_parses::<FormFieldDecl>("age: int [skip]", true);
+        crate::utils::assert_parses::<FormFieldDecl>("age: int [readonly]", true);
     }
 
     #[test]
     fn a_column_with_an_empty_value_may_stay_optional() {
-        ok("name: text");
-        ok("bio: textarea");
-        ok("active: bool");
-        ok(r#"avatar: image [upload_to: "a/"]"#);
-        ok("raw: blob");
+        crate::utils::assert_parses::<FormFieldDecl>("name: text", true);
+        crate::utils::assert_parses::<FormFieldDecl>("bio: textarea", true);
+        crate::utils::assert_parses::<FormFieldDecl>("active: bool", true);
+        crate::utils::assert_parses::<FormFieldDecl>(r#"avatar: image [upload_to: "a/"]"#, true);
+        crate::utils::assert_parses::<FormFieldDecl>("raw: blob", true);
     }
 
     #[test]
     fn auto_filled_columns_refuse_nullable() {
-        err("created: datetime [auto_now, nullable]");
-        err("updated: datetime [auto_now_update, nullable]");
-        ok("created: datetime [auto_now]");
+        crate::utils::assert_parses::<FormFieldDecl>(
+            "created: datetime [auto_now, nullable]",
+            false,
+        );
+        crate::utils::assert_parses::<FormFieldDecl>(
+            "updated: datetime [auto_now_update, nullable]",
+            false,
+        );
+        crate::utils::assert_parses::<FormFieldDecl>("created: datetime [auto_now]", true);
     }
 
     // ── max_length ────────────────────────────────────────────────
 
     #[test]
     fn max_length_valid_on_text() {
-        ok("name: text [max_length: 100]");
+        crate::utils::assert_parses::<FormFieldDecl>("name: text [max_length: 100]", true);
     }
 
     #[test]
     fn max_length_valid_on_email() {
-        ok("email: email [max_length: 254]");
+        crate::utils::assert_parses::<FormFieldDecl>("email: email [max_length: 254]", true);
     }
 
     #[test]
     fn max_length_valid_on_password() {
-        ok("pwd: password [max_length: 128]");
+        crate::utils::assert_parses::<FormFieldDecl>("pwd: password [max_length: 128]", true);
     }
 
     #[test]
     fn max_length_valid_on_url() {
-        ok("site: url [max_length: 200]");
+        crate::utils::assert_parses::<FormFieldDecl>("site: url [max_length: 200]", true);
     }
 
     #[test]
     fn max_length_invalid_on_int() {
-        err("age: int [max_length: 50]");
+        crate::utils::assert_parses::<FormFieldDecl>("age: int [max_length: 50]", false);
     }
 
     #[test]
     fn max_length_invalid_on_float() {
-        err("price: float [max_length: 10]");
+        crate::utils::assert_parses::<FormFieldDecl>("price: float [max_length: 10]", false);
     }
 
     #[test]
     fn max_length_invalid_on_bool() {
-        err("active: bool [max_length: 5]");
+        crate::utils::assert_parses::<FormFieldDecl>("active: bool [max_length: 5]", false);
     }
 
     #[test]
     fn max_length_invalid_on_date() {
-        err("birth: date [max_length: 10]");
+        crate::utils::assert_parses::<FormFieldDecl>("birth: date [max_length: 10]", false);
     }
 
     #[test]
     fn max_length_invalid_on_uuid() {
-        err("uid: uuid [max_length: 36]");
+        crate::utils::assert_parses::<FormFieldDecl>("uid: uuid [max_length: 36]", false);
     }
 
     // ── min / max (integer) ────────────────────────────────────────
 
     #[test]
     fn min_max_valid_on_int() {
-        ok("age: int [required, min: 0, max: 150]");
+        crate::utils::assert_parses::<FormFieldDecl>("age: int [required, min: 0, max: 150]", true);
     }
 
     #[test]
     fn min_invalid_on_text() {
-        err("name: text [min: 0]");
+        crate::utils::assert_parses::<FormFieldDecl>("name: text [min: 0]", false);
     }
 
     #[test]
     fn max_invalid_on_float() {
         // integer max (i64) is not valid on float — must use floating max
-        err("price: float [max: 100]");
+        crate::utils::assert_parses::<FormFieldDecl>("price: float [max: 100]", false);
     }
 
     #[test]
     fn min_invalid_on_bool() {
-        err("flag: bool [min: 0]");
+        crate::utils::assert_parses::<FormFieldDecl>("flag: bool [min: 0]", false);
     }
 
     #[test]
     fn min_invalid_on_date() {
-        err("day: date [min: 0]");
+        crate::utils::assert_parses::<FormFieldDecl>("day: date [min: 0]", false);
     }
 
     #[test]
     fn min_equal_max_rejected() {
-        err("age: int [min: 5, max: 5]");
+        crate::utils::assert_parses::<FormFieldDecl>("age: int [min: 5, max: 5]", false);
     }
 
     #[test]
     fn min_greater_than_max_rejected() {
-        err("age: int [min: 10, max: 5]");
+        crate::utils::assert_parses::<FormFieldDecl>("age: int [min: 10, max: 5]", false);
     }
 
     #[test]
     fn min_less_than_max_accepted() {
-        ok("age: int [required, min: 0, max: 120]");
+        crate::utils::assert_parses::<FormFieldDecl>("age: int [required, min: 0, max: 120]", true);
     }
 
     // ── min / max (float) ──────────────────────────────────────
 
     #[test]
     fn min_f_max_f_valid_on_float() {
-        ok("score: float [required, min: 0.0, max: 20.0]");
+        crate::utils::assert_parses::<FormFieldDecl>(
+            "score: float [required, min: 0.0, max: 20.0]",
+            true,
+        );
     }
 
     #[test]
     fn min_f_max_f_valid_on_decimal() {
-        ok("price: decimal [required, min: 0.0, max: 9999.99, max_digits: 6, decimal_places: 2]");
+        crate::utils::assert_parses::<FormFieldDecl>(
+            "price: decimal [required, min: 0.0, max: 9999.99, max_digits: 6, decimal_places: 2]",
+            true,
+        );
     }
 
     // ── max_digits / decimal_places ────────────────────────────
 
     #[test]
     fn a_decimal_without_its_precision_is_refused() {
-        err("price: decimal [required]");
-        err("price: decimal [required, max_digits: 10]");
-        err("price: decimal [required, decimal_places: 2]");
+        crate::utils::assert_parses::<FormFieldDecl>("price: decimal [required]", false);
+        crate::utils::assert_parses::<FormFieldDecl>(
+            "price: decimal [required, max_digits: 10]",
+            false,
+        );
+        crate::utils::assert_parses::<FormFieldDecl>(
+            "price: decimal [required, decimal_places: 2]",
+            false,
+        );
     }
 
     #[test]
     fn a_decimal_at_the_engine_limits_is_accepted() {
-        ok("price: decimal [required, max_digits: 65, decimal_places: 30]");
-        ok("price: decimal [required, max_digits: 1, decimal_places: 0]");
-        ok("price: decimal [required, max_digits: 2, decimal_places: 2]");
+        crate::utils::assert_parses::<FormFieldDecl>(
+            "price: decimal [required, max_digits: 65, decimal_places: 30]",
+            true,
+        );
+        crate::utils::assert_parses::<FormFieldDecl>(
+            "price: decimal [required, max_digits: 1, decimal_places: 0]",
+            true,
+        );
+        crate::utils::assert_parses::<FormFieldDecl>(
+            "price: decimal [required, max_digits: 2, decimal_places: 2]",
+            true,
+        );
     }
 
     #[test]
     fn a_decimal_beyond_the_engine_limits_is_refused() {
-        err("price: decimal [required, max_digits: 66, decimal_places: 2]");
-        err("price: decimal [required, max_digits: 0, decimal_places: 0]");
-        err("price: decimal [required, max_digits: 40, decimal_places: 31]");
+        crate::utils::assert_parses::<FormFieldDecl>(
+            "price: decimal [required, max_digits: 66, decimal_places: 2]",
+            false,
+        );
+        crate::utils::assert_parses::<FormFieldDecl>(
+            "price: decimal [required, max_digits: 0, decimal_places: 0]",
+            false,
+        );
+        crate::utils::assert_parses::<FormFieldDecl>(
+            "price: decimal [required, max_digits: 40, decimal_places: 31]",
+            false,
+        );
     }
 
     #[test]
@@ -552,200 +580,218 @@ mod tests {
 
     #[test]
     fn more_decimal_places_than_digits_is_refused() {
-        err("price: decimal [required, max_digits: 2, decimal_places: 3]");
+        crate::utils::assert_parses::<FormFieldDecl>(
+            "price: decimal [required, max_digits: 2, decimal_places: 3]",
+            false,
+        );
     }
 
     #[test]
     fn max_digits_is_refused_outside_a_decimal() {
-        err("score: float [required, max_digits: 10, decimal_places: 2]");
+        crate::utils::assert_parses::<FormFieldDecl>(
+            "score: float [required, max_digits: 10, decimal_places: 2]",
+            false,
+        );
     }
 
     #[test]
     fn min_f_invalid_on_int() {
         // float min on an int field -> invalid
-        err("age: int [min: 0.0]");
+        crate::utils::assert_parses::<FormFieldDecl>("age: int [min: 0.0]", false);
     }
 
     #[test]
     fn min_f_equal_max_f_rejected() {
-        err("score: float [min: 5.0, max: 5.0]");
+        crate::utils::assert_parses::<FormFieldDecl>("score: float [min: 5.0, max: 5.0]", false);
     }
 
     // ── upload_to ─────────────────────────────────────────────────
 
     #[test]
     fn upload_to_valid_on_image() {
-        ok(r#"avatar: image [upload_to: "avatars/"]"#);
+        crate::utils::assert_parses::<FormFieldDecl>(
+            r#"avatar: image [upload_to: "avatars/"]"#,
+            true,
+        );
     }
 
     #[test]
     fn upload_to_valid_on_document() {
-        ok(r#"cv: document [upload_to: "docs/"]"#);
+        crate::utils::assert_parses::<FormFieldDecl>(r#"cv: document [upload_to: "docs/"]"#, true);
     }
 
     #[test]
     fn upload_to_valid_on_file() {
-        ok(r#"piece: file [upload_to: "files/"]"#);
+        crate::utils::assert_parses::<FormFieldDecl>(r#"piece: file [upload_to: "files/"]"#, true);
     }
 
     #[test]
     fn upload_to_required_on_image_without_it() {
-        err("avatar: image []");
+        crate::utils::assert_parses::<FormFieldDecl>("avatar: image []", false);
     }
 
     #[test]
     fn upload_to_required_on_document_without_it() {
-        err("cv: document []");
+        crate::utils::assert_parses::<FormFieldDecl>("cv: document []", false);
     }
 
     #[test]
     fn upload_to_invalid_on_text() {
-        err(r#"name: text [upload_to: "path/"]"#);
+        crate::utils::assert_parses::<FormFieldDecl>(r#"name: text [upload_to: "path/"]"#, false);
     }
 
     #[test]
     fn upload_to_invalid_on_int() {
-        err(r#"age: int [upload_to: "path/"]"#);
+        crate::utils::assert_parses::<FormFieldDecl>(r#"age: int [upload_to: "path/"]"#, false);
     }
 
     #[test]
     fn upload_to_invalid_on_email() {
-        err(r#"mail: email [upload_to: "path/"]"#);
+        crate::utils::assert_parses::<FormFieldDecl>(r#"mail: email [upload_to: "path/"]"#, false);
     }
 
     // ── general cases ──────────────────────────────────────────────
 
     #[test]
     fn field_without_attrs() {
-        ok("name: text");
+        crate::utils::assert_parses::<FormFieldDecl>("name: text", true);
     }
 
     #[test]
     fn required_universal() {
-        ok("age: int [required]");
-        ok("name: text [required]");
-        ok("flag: bool [required]");
+        crate::utils::assert_parses::<FormFieldDecl>("age: int [required]", true);
+        crate::utils::assert_parses::<FormFieldDecl>("name: text [required]", true);
+        crate::utils::assert_parses::<FormFieldDecl>("flag: bool [required]", true);
     }
 
     #[test]
     fn a_required_box_cant_be_checked_in_advance() {
-        err("cgu: bool [required, default: true]");
-        ok("cgu: bool [required, default: false]");
-        ok("actif: bool [default: true]");
+        crate::utils::assert_parses::<FormFieldDecl>("cgu: bool [required, default: true]", false);
+        crate::utils::assert_parses::<FormFieldDecl>("cgu: bool [required, default: false]", true);
+        crate::utils::assert_parses::<FormFieldDecl>("actif: bool [default: true]", true);
     }
 
     #[test]
     fn nullable_universal() {
-        ok("age: int [nullable]");
-        ok("name: text [nullable]");
+        crate::utils::assert_parses::<FormFieldDecl>("age: int [nullable]", true);
+        crate::utils::assert_parses::<FormFieldDecl>("name: text [nullable]", true);
     }
 
     // ── field-level regressions fixed 2026-09-19 ────────────────────
 
     #[test]
     fn max_length_zero_rejected() {
-        err("name: text [max_length: 0]");
+        crate::utils::assert_parses::<FormFieldDecl>("name: text [max_length: 0]", false);
     }
 
     #[test]
     fn max_length_nonzero_still_accepted() {
-        ok("name: text [max_length: 1]");
+        crate::utils::assert_parses::<FormFieldDecl>("name: text [max_length: 1]", true);
     }
 
     #[test]
     fn default_str_on_text_accepted() {
-        ok(r#"name: text [default: "hello"]"#);
+        crate::utils::assert_parses::<FormFieldDecl>(r#"name: text [default: "hello"]"#, true);
     }
 
     #[test]
     fn default_str_on_int_rejected() {
-        err(r#"age: int [default: "abc"]"#);
+        crate::utils::assert_parses::<FormFieldDecl>(r#"age: int [default: "abc"]"#, false);
     }
 
     #[test]
     fn default_int_on_int_accepted() {
-        ok("age: int [default: 0]");
+        crate::utils::assert_parses::<FormFieldDecl>("age: int [default: 0]", true);
     }
 
     #[test]
     fn default_bool_on_int_rejected() {
-        err("age: int [default: true]");
+        crate::utils::assert_parses::<FormFieldDecl>("age: int [default: true]", false);
     }
 
     #[test]
     fn default_bool_on_bool_accepted() {
-        ok("active: bool [default: true]");
+        crate::utils::assert_parses::<FormFieldDecl>("active: bool [default: true]", true);
     }
 
     #[test]
     fn default_str_on_bool_rejected() {
-        err(r#"active: bool [default: "true"]"#);
+        crate::utils::assert_parses::<FormFieldDecl>(r#"active: bool [default: "true"]"#, false);
     }
 
     #[test]
     fn default_int_on_float_accepted() {
         // an integer literal is a valid default for a float/decimal field
-        ok("price: decimal [default: 0, max_digits: 10, decimal_places: 2]");
+        crate::utils::assert_parses::<FormFieldDecl>(
+            "price: decimal [default: 0, max_digits: 10, decimal_places: 2]",
+            true,
+        );
     }
 
     #[test]
     fn default_float_on_float_accepted() {
-        ok("price: decimal [default: 0.59, max_digits: 10, decimal_places: 2]");
+        crate::utils::assert_parses::<FormFieldDecl>(
+            "price: decimal [default: 0.59, max_digits: 10, decimal_places: 2]",
+            true,
+        );
     }
 
     #[test]
     fn min_length_now_valid_on_email() {
-        ok("mail: email [min_length: 5]");
+        crate::utils::assert_parses::<FormFieldDecl>("mail: email [min_length: 5]", true);
     }
 
     #[test]
     fn min_length_now_valid_on_password() {
-        ok("pwd: password [min_length: 8]");
+        crate::utils::assert_parses::<FormFieldDecl>("pwd: password [min_length: 8]", true);
     }
 
     #[test]
     fn min_length_now_valid_on_richtext() {
-        ok("body: richtext [min_length: 10]");
+        crate::utils::assert_parses::<FormFieldDecl>("body: richtext [min_length: 10]", true);
     }
 
     #[test]
     fn min_length_now_valid_on_url() {
-        ok("site: url [min_length: 5]");
+        crate::utils::assert_parses::<FormFieldDecl>("site: url [min_length: 5]", true);
     }
 
     #[test]
     fn min_length_now_valid_on_binary() {
-        ok("blob: binary [min_length: 1]");
+        crate::utils::assert_parses::<FormFieldDecl>("blob: binary [min_length: 1]", true);
     }
 
     #[test]
     fn min_length_still_invalid_on_int() {
-        err("age: int [min_length: 1]");
+        crate::utils::assert_parses::<FormFieldDecl>("age: int [min_length: 1]", false);
     }
 
     #[test]
     fn step_is_not_an_attribute() {
-        err("rate: percent [required, step: 0.5]");
+        crate::utils::assert_parses::<FormFieldDecl>("rate: percent [required, step: 0.5]", false);
     }
 
     #[test]
     fn auto_now_now_valid_on_timestamp() {
-        ok("created_at: timestamp [auto_now]");
+        crate::utils::assert_parses::<FormFieldDecl>("created_at: timestamp [auto_now]", true);
     }
 
     #[test]
     fn auto_now_now_valid_on_timestamp_tz() {
-        ok("created_at: timestamp_tz [auto_now]");
+        crate::utils::assert_parses::<FormFieldDecl>("created_at: timestamp_tz [auto_now]", true);
     }
 
     #[test]
     fn auto_now_update_now_valid_on_timestamp() {
-        ok("updated_at: timestamp [auto_now_update]");
+        crate::utils::assert_parses::<FormFieldDecl>(
+            "updated_at: timestamp [auto_now_update]",
+            true,
+        );
     }
 
     #[test]
     fn auto_now_still_invalid_on_date() {
-        err("created_at: date [auto_now]");
+        crate::utils::assert_parses::<FormFieldDecl>("created_at: date [auto_now]", false);
     }
 
     #[test]
@@ -768,8 +814,8 @@ mod tests {
 
     #[test]
     fn required_and_nullable_together_are_refused() {
-        err("name: text [required, nullable]");
-        ok("name: text [required]");
-        ok("name: text [nullable]");
+        crate::utils::assert_parses::<FormFieldDecl>("name: text [required, nullable]", false);
+        crate::utils::assert_parses::<FormFieldDecl>("name: text [required]", true);
+        crate::utils::assert_parses::<FormFieldDecl>("name: text [nullable]", true);
     }
 }

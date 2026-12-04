@@ -1,5 +1,5 @@
 //! CLI for creating an admin superuser with a choice of hashing algorithm.
-use std::io::Write;
+use std::{io::Write, path::Path};
 
 use anyhow::Result;
 use dialoguer::{Input, Password, Select, theme::ColorfulTheme};
@@ -12,8 +12,11 @@ use sea_orm::{
 
 use crate::{
     auth::user::{Column, Entity},
+    master::crate_dir,
     utils::{
+        Locked,
         aliases::ADb,
+        lock_project,
         password::{BaseHash, Manual},
     },
 };
@@ -386,9 +389,10 @@ fn hash_via_provider(password: &str, provider_path: &str) -> Result<String, Stri
 }
 
 /// The questions, then the account. `db` is the project's database, `pk`
-/// the type of the key of its accounts table: both come from the master,
-/// which read the project.
-pub(crate) async fn wizard(db: &ADb, pk: PkType) -> Result<()> {
+/// the type of the key of its accounts table, `migrations_path` the `src`
+/// of its migration crate: all come from the master, which read the
+/// project. The lock is taken once the questions are answered.
+pub(crate) async fn wizard(db: &ADb, pk: PkType, migrations_path: &str) -> Result<()> {
     println!("{}", t(runique_i18n::keys::cli::superuser::label::TITLE));
 
     let mut state = WizardState::default();
@@ -458,6 +462,7 @@ pub(crate) async fn wizard(db: &ADb, pk: PkType) -> Result<()> {
     let username = state.username.unwrap();
     let email = state.email.unwrap();
 
+    let _lock = lock_project(Path::new(crate_dir(migrations_path)), Locked::CreateSuperuser)?;
     let id = insert_superuser(db, pk, &username, &email, password, algo).await?;
 
     println!("\n{}", t(runique_i18n::keys::cli::superuser::info::SUCCESS));
@@ -653,19 +658,14 @@ mod hashing_tests {
 
 #[cfg(test)]
 mod db_config_tests {
-    use std::collections::HashMap;
-
-    fn lookup(vars: &[(&'static str, &'static str)]) -> impl Fn(&str) -> Option<String> {
-        let vars: HashMap<&str, &str> = vars.iter().copied().collect();
-        move |key| vars.get(key).map(|v| v.to_string())
-    }
+    use crate::utils::env_lookup;
 
     // `.env` asks for SQLite, the project is compiled for PostgreSQL: the
     // command stops before it connects, and before any question.
     #[tokio::test]
     async fn an_engine_the_project_is_not_compiled_for_stops_the_wizard() {
         let error = crate::master::BuilderMaster::new()
-            .env(lookup(&[("DATABASE_URL", "sqlite::memory:")]))
+            .env(env_lookup(&[("DATABASE_URL", "sqlite::memory:")]))
             .cargo(|| {
                 Ok(serde_json::json!({
                     "packages": [{ "name": "runique", "id": "runique 4.1.0" }],
@@ -689,13 +689,13 @@ mod db_config_tests {
 
 #[cfg(test)]
 mod password_rule_tests {
-    use super::superuser_password_weakness as weakness;
+    use super::superuser_password_weakness;
 
     #[test]
     fn a_long_mixed_password_passes() {
-        assert_eq!(weakness("Campanile-2026"), None);
+        assert_eq!(superuser_password_weakness("Campanile-2026"), None);
         assert_eq!(
-            weakness("Aa1€aaaaaaaa"),
+            superuser_password_weakness("Aa1€aaaaaaaa"),
             None,
             "any non-alphanumeric symbol counts"
         );
@@ -704,12 +704,12 @@ mod password_rule_tests {
     #[test]
     fn under_twelve_characters_is_too_short() {
         assert_eq!(
-            weakness("Aa1!aaaaaaa"),
+            superuser_password_weakness("Aa1!aaaaaaa"),
             Some(runique_i18n::keys::cli::superuser::error::PASSWORD_TOO_SHORT)
         );
         // 4 characters, 12 bytes: counted in characters
         assert_eq!(
-            weakness("日本語!"),
+            superuser_password_weakness("日本語!"),
             Some(runique_i18n::keys::cli::superuser::error::PASSWORD_TOO_SHORT)
         );
     }
@@ -717,12 +717,28 @@ mod password_rule_tests {
     #[test]
     fn each_missing_class_is_refused() {
         let weak = Some(runique_i18n::keys::cli::superuser::error::PASSWORD_WEAK);
-        assert_eq!(weakness("aa1!aaaaaaaa"), weak, "no uppercase");
-        assert_eq!(weakness("AA1!AAAAAAAA"), weak, "no lowercase");
-        assert_eq!(weakness("Aa!aaaaaaaaa"), weak, "no digit");
-        assert_eq!(weakness("Aa1aaaaaaaaa"), weak, "no special character");
         assert_eq!(
-            weakness("Aa1 aaaaaaaa"),
+            superuser_password_weakness("aa1!aaaaaaaa"),
+            weak,
+            "no uppercase"
+        );
+        assert_eq!(
+            superuser_password_weakness("AA1!AAAAAAAA"),
+            weak,
+            "no lowercase"
+        );
+        assert_eq!(
+            superuser_password_weakness("Aa!aaaaaaaaa"),
+            weak,
+            "no digit"
+        );
+        assert_eq!(
+            superuser_password_weakness("Aa1aaaaaaaaa"),
+            weak,
+            "no special character"
+        );
+        assert_eq!(
+            superuser_password_weakness("Aa1 aaaaaaaa"),
             weak,
             "a space isn't a special character"
         );

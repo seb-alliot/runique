@@ -6,3 +6,11 @@ mod parsed_schema;
 pub(crate) mod rename;
 
 pub use parsed_schema::ParsedSchema;
+
+#[cfg(test)]
+pub(crate) fn sample_table(name: &str) -> ParsedSchema {
+    ParsedSchema {
+        table_name: name.into(),
+        ..ParsedSchema::default()
+    }
+}

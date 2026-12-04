@@ -32,6 +32,7 @@ pub mod error {
     pub const ENUM_SNAPSHOT_MISNAMED: &str = "cli.makemigrations.error.enum_snapshot_misnamed";
     pub const ENUM_VALUE_WITHOUT_CHANGE: &str =
         "cli.makemigrations.error.enum_value_without_change";
+    pub const FILE_EXISTS: &str = "cli.makemigrations.error.file_exists";
     pub const FOLDER_NAMED_RS: &str = "cli.makemigrations.error.folder_named_rs";
     pub const INDEX_NAME_TOO_LONG: &str = "cli.makemigrations.error.index_name_too_long";
     pub const INVALID_EXTEND: &str = "cli.makemigrations.error.invalid_extend";

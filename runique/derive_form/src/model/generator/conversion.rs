@@ -12,13 +12,7 @@ pub fn generate_from_str_map(model: &ModelInput) -> TokenStream2 {
 
     // The PK value according to its type
     let pk_set = match model.pk.ty {
-        PkType::I32 => quote! {
-            #pk_name: match __id {
-                ::std::option::Option::Some(pk) => ::sea_orm::ActiveValue::Unchanged(pk),
-                ::std::option::Option::None    => ::sea_orm::ActiveValue::NotSet,
-            },
-        },
-        PkType::I64 => quote! {
+        PkType::I32 | PkType::I64 => quote! {
             #pk_name: match __id {
                 ::std::option::Option::Some(pk) => ::sea_orm::ActiveValue::Unchanged(pk),
                 ::std::option::Option::None    => ::sea_orm::ActiveValue::NotSet,
@@ -37,11 +31,7 @@ pub fn generate_from_str_map(model: &ModelInput) -> TokenStream2 {
         model.fields.iter().filter_map(field_from_form).collect();
 
     // PK type for signature
-    let pk_type = match model.pk.ty {
-        PkType::I32 => quote! { i32 },
-        PkType::I64 => quote! { i64 },
-        PkType::Uuid => quote! { ::sea_orm::prelude::Uuid },
-    };
+    let pk_type = crate::model::utils::pk_rust_type(model.pk.ty);
 
     quote! {
         /// Builds an `ActiveModel` from a form data map (admin view).
@@ -66,20 +56,11 @@ pub fn generate_from_str_map(model: &ModelInput) -> TokenStream2 {
 pub fn generate_partial_update(model: &ModelInput) -> TokenStream2 {
     let pk_name = &model.pk.name;
 
-    let pk_set = match model.pk.ty {
-        PkType::I32 | PkType::I64 => quote! {
-            #pk_name: ::sea_orm::ActiveValue::Unchanged(__id),
-        },
-        PkType::Uuid => quote! {
-            #pk_name: ::sea_orm::ActiveValue::Unchanged(__id),
-        },
+    let pk_set = quote! {
+        #pk_name: ::sea_orm::ActiveValue::Unchanged(__id),
     };
 
-    let pk_type = match model.pk.ty {
-        PkType::I32 => quote! { i32 },
-        PkType::I64 => quote! { i64 },
-        PkType::Uuid => quote! { ::sea_orm::prelude::Uuid },
-    };
+    let pk_type = crate::model::utils::pk_rust_type(model.pk.ty);
 
     let field_assignments: Vec<TokenStream2> =
         model.fields.iter().filter_map(field_from_partial).collect();

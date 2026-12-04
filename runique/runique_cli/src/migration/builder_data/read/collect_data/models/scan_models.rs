@@ -12,10 +12,12 @@ use super::*;
 /// checked: what could not be read is refused first (`validate_files`), then
 /// the models that can't stand together (`validate_models`).
 pub fn scan_models(entities_path: &str) -> Result<ScannedEntities> {
-    let mut unreadable = Vec::new();
-    let files = read_models(entities_path, &mut unreadable);
-    let blocks = read_extend_blocks(entities_path, &mut unreadable);
-    validate_files(unreadable)?;
+    let (files, blocks) = read_or_refuse(|unreadable| {
+        (
+            read_models(entities_path, unreadable),
+            read_extend_blocks(entities_path, unreadable),
+        )
+    })?;
     let treated = treat_models(files, &blocks);
     validate_models(
         &treated.schemas,

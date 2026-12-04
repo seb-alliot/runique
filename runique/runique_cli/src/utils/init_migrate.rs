@@ -31,6 +31,24 @@ impl From<DatabaseEngine> for Engine {
 }
 
 impl Engine {
+    const ALL: [Self; 3] = [Self::Sqlite, Self::Postgres, Self::Mysql];
+
+    /// The engines among `features`, by their whole name, in their order.
+    pub(crate) fn engines_of(features: &[String]) -> Vec<String> {
+        features
+            .iter()
+            .filter(|feature| Self::ALL.iter().any(|engine| engine.feature() == *feature))
+            .cloned()
+            .collect()
+    }
+
+    /// True when `features` turn this engine on.
+    pub(crate) fn is_in(self, features: &[String]) -> bool {
+        features.iter().any(|feature| feature == self.feature())
+    }
+
+    /// The Cargo feature that turns this engine on (`sqlite`, `postgres` or
+    /// `mysql`).
     pub(crate) fn feature(self) -> &'static str {
         match self {
             Self::Sqlite => "sqlite",
@@ -81,6 +99,29 @@ mod tests {
     use std::fs;
 
     use super::*;
+
+    fn names(features: &[&str]) -> Vec<String> {
+        features.iter().map(|feature| feature.to_string()).collect()
+    }
+
+    #[test]
+    fn only_the_engines_are_kept_by_their_whole_name() {
+        let of = |features: &[&str]| Engine::engines_of(&names(features));
+        assert_eq!(of(&["orm", "postgres", "big-pk"]), ["postgres"]);
+        assert_eq!(
+            of(&["all-databases", "sqlite", "postgres", "mysql"]),
+            ["sqlite", "postgres", "mysql"]
+        );
+        assert!(of(&["sqlite-extra", "postgresql", "admin"]).is_empty());
+        assert!(of(&[]).is_empty());
+    }
+
+    #[test]
+    fn an_engine_is_in_the_features_that_name_it_whole() {
+        assert!(Engine::Postgres.is_in(&names(&["orm", "postgres"])));
+        assert!(!Engine::Postgres.is_in(&names(&["postgresql", "mysql"])));
+        assert!(!Engine::Sqlite.is_in(&[]));
+    }
 
     #[test]
     fn the_requirements_come_from_the_manifest() {

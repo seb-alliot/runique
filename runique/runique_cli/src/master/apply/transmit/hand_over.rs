@@ -24,8 +24,12 @@ impl Transmit {
             Command::Down { count } => down(from_master, count).await,
             Command::Status => status(from_master).await,
             Command::CreateSuperuser => {
-                crate::create_superuser::wizard(&from_master.connection.db, from_master.primary_key)
-                    .await
+                crate::create_superuser::wizard(
+                    &from_master.connection.db,
+                    from_master.primary_key,
+                    &from_master.paths.migrations,
+                )
+                .await
             }
         }
     }

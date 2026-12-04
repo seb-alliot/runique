@@ -47,18 +47,12 @@ impl ValidateUnknown {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::migration::utils::migration_status::MigrationFile;
+    use crate::migration::utils::migration_status::migration_files;
 
     fn read_with(migrations: &[(&str, MigrationStatus)]) -> ValidateUnknown {
         ValidateUnknown {
             state: ReadState {
-                migrations: migrations
-                    .iter()
-                    .map(|(name, status)| MigrationFile {
-                        name: name.to_string(),
-                        status: *status,
-                    })
-                    .collect(),
+                migrations: migration_files(migrations),
                 ..ReadState::default()
             },
         }

@@ -19,6 +19,7 @@ use crate::{
         merge_extend_schemas, migration_target, previous_enums, read_enum_snapshots, renamed_table,
         scan_entities, scan_extend_blocks, snapshot_file_path,
         up::apply::{applied_renames::cleared_files, record_applied::Recorded},
+        utils::{UP, error_files, errors_dir},
         without_marker,
     },
 };
@@ -209,6 +210,9 @@ pub(crate) fn prepare(
         .iter()
         .filter(|path| batch.iter().any(|(planned, _)| planned == *path))
         .count();
+    // A run that comes this far stopped on no error: what a refused run
+    // left in `errors/up/` goes with the batch.
+    batch.extend(error_files(&errors_dir(migrations_path, UP), &[], ""));
     Ok(Prepare {
         batch,
         recorded: Recorded { finished, upgraded },

@@ -3,8 +3,10 @@
 //! Its steps, each in its folder: it takes what the master gave, hands it
 //! to the data builder and takes its answer (`collect_data`), hands the
 //! answer to the organizer of the modifications, which returns the
-//! execution plan (`builder_order`), has the files built (`treat`), then
-//! writes the migration files in one batch (`journalize`).
+//! execution plan (`builder_order`), has the files built (`treat`), works
+//! out the batch on the folder of the migrations as the read found it and
+//! refuses a file already there (`validate`), then writes the migration
+//! files in one batch (`journalize`).
 mod builder_order;
 mod collect_data;
 mod journalize;
@@ -44,8 +46,7 @@ pub use treat::{
     generate_enum_rename_file, seaorm_alter_file_path, seaorm_alter_module_name,
     seaorm_create_file_path, seaorm_create_module_name, seaorm_drop_file_path,
     seaorm_drop_module_name, seaorm_enum_alter_module_name, seaorm_enum_create_module_name,
-    seaorm_enum_file_path, seaorm_enum_rename_module_name, seaorm_extend_file_path,
-    seaorm_extend_module_name,
+    seaorm_enum_rename_module_name, seaorm_extend_file_path, seaorm_extend_module_name,
 };
 pub(crate) use treat::{instruction, migration_file};
 use validate::Validated;
@@ -119,13 +120,17 @@ pub(crate) async fn run(
     // Before `lib.rs` is read: a cut run may have left it half written.
     let transmit = orchestrator.recover()?.transmit(&orchestrator).await?;
     let route = transmit.answers(orchestrator.key_support())?.route();
-    let journal = match route.changed() {
-        false => route.nothing_to_migrate(&orchestrator, &transmit)?,
-        true => route
-            .order(&orchestrator, &transmit)?
-            .build(&orchestrator)
-            .validate()
-            .journal(&orchestrator, &transmit)?,
+    let migration = match route.changed() {
+        false => route.nothing_to_migrate(),
+        true => route.order(&orchestrator, &transmit)?.build(&orchestrator),
     };
-    journal.write()
+    let (folder, migrations_path) = (
+        &transmit.state.migrations_folder,
+        orchestrator.migrations_path(),
+    );
+    migration
+        .validate_folder(folder, migrations_path)
+        .validate_existing(folder, migrations_path)?
+        .journal(&orchestrator, &transmit)?
+        .write()
 }

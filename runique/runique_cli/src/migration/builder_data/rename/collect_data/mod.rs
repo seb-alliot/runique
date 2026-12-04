@@ -15,7 +15,7 @@ use crate::migration::{
         table::{self, rename::RenameTable},
     },
     types::{ParsedEnum, ParsedSchema},
-    utils::snapshot_of,
+    utils::{Couple, snapshot_of},
 };
 
 /// The renames the finds found.
@@ -56,12 +56,7 @@ impl RenameFound {
         Self(
             self.0
                 .iter()
-                .filter(|rename| match rename {
-                    Rename::Column(renamed) => renamed.table == table,
-                    Rename::Key(renamed) => renamed.table == table,
-                    Rename::Index(renamed) => renamed.table == table,
-                    Rename::Table(_) | Rename::EnumType(_) | Rename::EnumValue(_) => false,
-                })
+                .filter(|rename| rename.in_table(table))
                 .cloned()
                 .collect(),
         )

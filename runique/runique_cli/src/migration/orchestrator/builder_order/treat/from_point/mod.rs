@@ -43,13 +43,6 @@ pub(crate) fn from_point(
 mod tests {
     use super::*;
 
-    fn listed(files: &[(Stage, &str)]) -> Vec<(FileChanges, String)> {
-        files
-            .iter()
-            .map(|(stage, module)| (FileChanges::of_stage(*stage), (*module).to_string()))
-            .collect()
-    }
-
     fn from_of(files: &[RunFile]) -> Vec<&str> {
         files.iter().map(|file| file.from.as_str()).collect()
     }
@@ -65,7 +58,7 @@ mod tests {
             "m20250102_000000_alter_post_table".to_string(),
         ];
         let files = from_point(
-            listed(&[
+            FileChanges::listed(&[
                 (Stage::Tables, "m20260101_000000_alter_post_table"),
                 (Stage::Tables, "m20260101_000000_alter_post_tag_table"),
                 (Stage::Tables, "m20260101_000000_alter_post_table_table"),
@@ -93,7 +86,7 @@ mod tests {
             "m20250101_000000_extend_category_table".to_string(),
         ];
         let files = from_point(
-            listed(&[
+            FileChanges::listed(&[
                 (Stage::Tables, "m20260101_000000_alter_category_table"),
                 (Stage::Tables, "m20260101_000000_extend_category_table"),
                 (Stage::EnumValues, "m20260101_000000_alter_category_enum"),
@@ -116,7 +109,7 @@ mod tests {
     #[test]
     fn a_file_starts_from_the_file_the_run_puts_before_it() {
         let files = from_point(
-            listed(&[
+            FileChanges::listed(&[
                 (Stage::RenameEnums, "m20260101_000000_rename_category_enum"),
                 (Stage::EnumValues, "m20260101_000000_alter_category_enum"),
             ]),
@@ -132,7 +125,7 @@ mod tests {
     #[test]
     fn a_module_runique_did_not_name_is_no_starting_point() {
         let files = from_point(
-            listed(&[(Stage::Tables, "m20260101_000000_alter_post_table")]),
+            FileChanges::listed(&[(Stage::Tables, "m20260101_000000_alter_post_table")]),
             &["seed_the_post_table".to_string()],
         );
         assert_eq!(from_of(&files), ["none"]);

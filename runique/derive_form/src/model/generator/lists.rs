@@ -96,11 +96,7 @@ pub fn generate_lists(model: &ModelInput) -> TokenStream2 {
     }
     let pk = &model.pk.name;
     let pk_column = format_ident!("{}", pascal_case(&pk.to_string()));
-    let pk_ty = match model.pk.ty {
-        PkType::I32 => quote! { i32 },
-        PkType::I64 => quote! { i64 },
-        PkType::Uuid => quote! { ::sea_orm::prelude::Uuid },
-    };
+    let pk_ty = crate::model::utils::pk_rust_type(model.pk.ty);
 
     let mut modules = Vec::new();
     let mut methods = Vec::new();

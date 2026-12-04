@@ -1,8 +1,8 @@
 use super::CreateIndex;
 use crate::migration::{
-    data::index::{not_in, rename::RenameIndex},
+    data::index::{index_identity, rename::RenameIndex},
     types::ParsedSchema,
-    utils::brought_in_line,
+    utils::{brought_in_line, not_in},
 };
 
 /// The indexes the model has and the snapshot has not, those `renamed`
@@ -12,9 +12,8 @@ pub(crate) fn find(
     current: &ParsedSchema,
     renamed: &[RenameIndex],
 ) -> Vec<CreateIndex> {
-    let sides: Vec<_> = renamed.iter().map(RenameIndex::sides).collect();
-    let in_line = brought_in_line(&previous.indexes, &sides);
-    not_in(&current.indexes, &in_line)
+    let in_line = brought_in_line(&previous.indexes, renamed.iter().map(RenameIndex::sides));
+    not_in(&current.indexes, &in_line, index_identity)
         .into_iter()
         .map(|index| CreateIndex {
             table: current.table_name.clone(),

@@ -85,6 +85,8 @@ pub fn generate_enum_defs(enums: &[EnumDef]) -> TokenStream2 {
                         .collect();
                     let display_values: Vec<String> =
                         e.variants.iter().map(|v| v.display_str()).collect();
+                    let default_and_display =
+                        default_and_display(name, first, &variant_names, &display_values);
 
                     quote! {
                         #[derive(
@@ -115,18 +117,7 @@ pub fn generate_enum_defs(enums: &[EnumDef]) -> TokenStream2 {
                             }
                         }
 
-                        impl ::std::default::Default for #name {
-                            fn default() -> Self { #name::#first }
-                        }
-
-                        impl ::std::fmt::Display for #name {
-                            fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
-                                let s = match self {
-                                    #(#name::#variant_names => #display_values,)*
-                                };
-                                f.write_str(s)
-                            }
-                        }
+                        #default_and_display
 
                         impl ::std::str::FromStr for #name {
                             type Err = ();
@@ -177,105 +168,52 @@ pub fn generate_enum_defs(enums: &[EnumDef]) -> TokenStream2 {
                         return quote! { ::std::compile_error!(#err_msg); };
                     }
 
-                    if engine.is_postgres() {
-                        quote! {
-                            #[derive(
-                                ::sea_orm::EnumIter, ::sea_orm::DeriveActiveEnum,
-                                Clone, Debug, PartialEq,
-                                ::serde::Serialize, ::serde::Deserialize,
-                            )]
+                    let sea_attr = match engine.is_postgres() {
+                        true => quote! {
                             #[sea_orm(rs_type = "String", db_type = "Enum", enum_name = #enum_name_str)]
-                            pub enum #name {
-                                #(
-                                    #[sea_orm(string_value = #db_values)]
-                                    #[serde(rename = #db_values)]
-                                    #variant_names,
-                                )*
-                            }
+                        },
+                        // MySQL / SQLite → VARCHAR (same as String)
+                        false => quote! {
+                            #[sea_orm(rs_type = "String", db_type = "String(StringLen::None)")]
+                        },
+                    };
+                    let default_and_display =
+                        default_and_display(name, first, &variant_names, &display_values);
+                    quote! {
+                        #[derive(
+                            ::sea_orm::EnumIter, ::sea_orm::DeriveActiveEnum,
+                            Clone, Debug, PartialEq,
+                            ::serde::Serialize, ::serde::Deserialize,
+                        )]
+                        #sea_attr
+                        pub enum #name {
+                            #(
+                                #[sea_orm(string_value = #db_values)]
+                                #[serde(rename = #db_values)]
+                                #variant_names,
+                            )*
+                        }
 
-                            impl #name {
-                                pub fn db_value(&self) -> &'static str {
-                                    match self {
-                                        #(#name::#variant_names => #db_values,)*
-                                    }
-                                }
-
-                                /// The value a form sends for this variant (its stored value).
-                                pub fn form_value(&self) -> &'static str {
-                                    self.db_value()
-                                }
-                            }
-
-                            impl ::std::default::Default for #name {
-                                fn default() -> Self { #name::#first }
-                            }
-
-                            impl ::std::fmt::Display for #name {
-                                fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
-                                    let s = match self {
-                                        #(#name::#variant_names => #display_values,)*
-                                    };
-                                    f.write_str(s)
+                        impl #name {
+                            pub fn db_value(&self) -> &'static str {
+                                match self {
+                                    #(#name::#variant_names => #db_values,)*
                                 }
                             }
 
-                            impl ::std::str::FromStr for #name {
-                                type Err = ();
-                                fn from_str(s: &str) -> ::std::result::Result<Self, Self::Err> {
-                                    #(#match_conditions)*
-                                    ::std::result::Result::Err(())
-                                }
+                            /// The value a form sends for this variant (its stored value).
+                            pub fn form_value(&self) -> &'static str {
+                                self.db_value()
                             }
                         }
-                    } else {
-                        // MySQL / SQLite → VARCHAR (same as String)
-                        quote! {
-                            #[derive(
-                                ::sea_orm::EnumIter, ::sea_orm::DeriveActiveEnum,
-                                Clone, Debug, PartialEq,
-                                ::serde::Serialize, ::serde::Deserialize,
-                            )]
-                            #[sea_orm(rs_type = "String", db_type = "String(StringLen::None)")]
-                            pub enum #name {
-                                #(
-                                    #[sea_orm(string_value = #db_values)]
-                                    #[serde(rename = #db_values)]
-                                    #variant_names,
-                                )*
-                            }
 
-                            impl #name {
-                                pub fn db_value(&self) -> &'static str {
-                                    match self {
-                                        #(#name::#variant_names => #db_values,)*
-                                    }
-                                }
+                        #default_and_display
 
-                                /// The value a form sends for this variant (its stored value).
-                                pub fn form_value(&self) -> &'static str {
-                                    self.db_value()
-                                }
-                            }
-
-                            impl ::std::default::Default for #name {
-                                fn default() -> Self { #name::#first }
-                            }
-
-                            impl ::std::fmt::Display for #name {
-                                fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
-                                    let s = match self {
-                                        #(#name::#variant_names => #display_values,)*
-                                    };
-                                    f.write_str(s)
-                                }
-                            }
-
-                            impl ::std::str::FromStr for #name {
-                                type Err = ();
-                                fn from_str(s: &str) -> ::std::result::Result<Self, Self::Err> {
-                                    #(#match_conditions)*
-                                    ::std::result::Result::Err(())
-                                }
+                        impl ::std::str::FromStr for #name {
+                            type Err = ();
+                            fn from_str(s: &str) -> ::std::result::Result<Self, Self::Err> {
+                                #(#match_conditions)*
+                                ::std::result::Result::Err(())
                             }
                         }
                     }

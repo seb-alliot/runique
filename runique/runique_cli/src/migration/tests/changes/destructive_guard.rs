@@ -9,7 +9,7 @@ fn cascade_key_on(created_table: bool) -> Diff {
     })];
     if created_table {
         create.push(Create::Table(CreateTable {
-            table: named_table("t"),
+            table: sample_table("t"),
         }));
     }
     answered(create, vec![], vec![])

@@ -29,7 +29,10 @@ mod tests {
         atomic::tests::TempDir,
         auth::migrations_table::FRAMEWORK_MIGRATION_NAMES,
         master::{BuilderMaster, Command, Paths},
-        migration::initial_lib,
+        migration::{
+            initial_lib,
+            tests::{plan_src, write_manifest},
+        },
     };
 
     const OWN: &str = "m20260101_000000_create_notes_table";
@@ -54,14 +57,11 @@ mod tests {
 
     /// A `migration/src` with the framework's `lib.rs`, plus `OWN` when asked.
     fn migrations_src(dir: &TempDir, with_own: bool) -> String {
-        let src = dir.join("src");
-        fs::create_dir_all(&src).unwrap();
-        let mut lib = initial_lib();
-        if with_own {
-            lib = format!("mod {OWN};\n{lib}");
-        }
-        fs::write(src.join("lib.rs"), lib).unwrap();
-        src.to_str().unwrap().to_string()
+        let lib = match with_own {
+            true => format!("mod {OWN};\n{}", initial_lib()),
+            false => initial_lib(),
+        };
+        plan_src(dir, Some(&lib))
     }
 
     #[tokio::test]
@@ -85,11 +85,7 @@ mod tests {
         let (project, base) = (TempDir::new(), TempDir::new());
         let path = migrations_src(&project, false);
         // The crate `runique new` writes: the master refuses a project without.
-        fs::write(
-            project.join("Cargo.toml"),
-            "[package]\nname = \"migration\"\n",
-        )
-        .unwrap();
+        write_manifest(project.path());
         let entities = project.join("entities");
         fs::create_dir_all(&entities).unwrap();
         // Through the connection rule: it encodes a Windows path, which

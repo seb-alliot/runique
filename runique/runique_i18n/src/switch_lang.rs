@@ -567,20 +567,23 @@ impl Lang {
     /// Returns the language code: the name of its folder (`fr`, `nl`).
     #[must_use]
     pub fn code(&self) -> &'static str {
-        registry()
-            .languages
-            .get(self.index())
-            .map_or(CODES[ENGLISH], |language| language.code)
+        self.of_language(|language| language.code)
     }
 
     /// The name of the language, in that language (`Français`): the `name`
     /// of its `lang.json`, or its code when it gives none.
     #[must_use]
     pub fn name(&self) -> &'static str {
+        self.of_language(|language| language.name)
+    }
+
+    /// What `pick` reads in the registered language, English's code when the
+    /// language is not registered.
+    fn of_language(&self, pick: impl FnOnce(&Language) -> &'static str) -> &'static str {
         registry()
             .languages
             .get(self.index())
-            .map_or(CODES[ENGLISH], |language| language.name)
+            .map_or(CODES[ENGLISH], pick)
     }
 
     /// Retrieves a translated message by its key (e.g., `keys::framework::forms::error::REQUIRED`):

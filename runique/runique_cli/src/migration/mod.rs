@@ -35,7 +35,6 @@ mod tests;
 pub use builder_data::{
     create::{Create, CreateAnswer, CreateChecked, CreateFound, CreatePlaced},
     delete::{Delete, DeleteAnswer, DeleteChecked, DeleteFound, DeletePlaced},
-    diff::*,
     read::{
         check_parallel,
         collect_data::{
@@ -80,8 +79,8 @@ pub use orchestrator::{
     generate_enum_create_file, generate_enum_rename_file, seaorm_alter_file_path,
     seaorm_alter_module_name, seaorm_create_file_path, seaorm_create_module_name,
     seaorm_drop_file_path, seaorm_drop_module_name, seaorm_enum_alter_module_name,
-    seaorm_enum_create_module_name, seaorm_enum_file_path, seaorm_enum_rename_module_name,
-    seaorm_extend_file_path, seaorm_extend_module_name,
+    seaorm_enum_create_module_name, seaorm_enum_rename_module_name, seaorm_extend_file_path,
+    seaorm_extend_module_name,
 };
 pub use sea_query::ForeignKeyAction;
 pub use types::*;
@@ -95,9 +94,12 @@ pub use up::apply::{
 };
 pub(crate) use utils::{lib_file::initial_lib, migration_status::collect_data::lib_modules};
 pub use utils::{
+    Couple,
     lib_file::lib_path,
     markers::{FROM_MIGRATION, WAIT_MIGRATION},
     migration_status::collect_data::{applied::read as applied_migrations, has_marker},
+    module_file_path,
     module_target::{ModuleTarget, module_target},
+    of_table,
     treat::destructive::treat::*,
 };

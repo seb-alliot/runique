@@ -1,4 +1,5 @@
 use super::*;
+use crate::migration::utils::module_file_path;
 
 /// The files of the run as they are written, in the order of `files`: each
 /// under `migrations_path`, tagged as waiting and saying which migration it
@@ -7,7 +8,7 @@ pub(crate) fn written(files: &[RunFile], migrations_path: &str, storage: EnumSto
     let mut plan = Plan::default();
     for file in files {
         plan.files.push((
-            seaorm_enum_file_path(migrations_path, &file.module),
+            module_file_path(migrations_path, &file.module),
             mark_waiting(file.changes.content(storage), &file.from),
         ));
         plan.lib_modules.push(file.module.clone());

@@ -50,8 +50,15 @@ impl IntoResponse for AppError {
         let status = StatusCode::from_u16(self.context.status_code)
             .unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
 
-        //  Log the error in detail
-        error!(
+        // A 4xx is the client's doing: logged at ERROR, a bot probing unknown
+        // URLs would flood the log of a healthy server.
+        let level = if status.is_server_error() {
+            tracing::Level::ERROR
+        } else {
+            tracing::Level::INFO
+        };
+        crate::runique_log!(
+            level,
             status = status.as_u16(),
             error_type = ?self.context.error_type,
             message = %self.context.message,
@@ -67,5 +74,43 @@ impl IntoResponse for AppError {
 impl IntoResponse for Box<AppError> {
     fn into_response(self) -> Response {
         (*self).into_response()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use axum::{http::StatusCode, response::IntoResponse};
+    use tracing_test::traced_test;
+
+    use super::AppError;
+    use crate::errors::context::{ErrorContext, ErrorType};
+
+    #[traced_test]
+    #[test]
+    fn a_client_error_is_info_and_a_server_error_is_error() {
+        let _ = AppError::new(ErrorContext::not_found("users")).into_response();
+        let _ = AppError::new(ErrorContext::new(
+            ErrorType::Internal,
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "title",
+            "boom",
+        ))
+        .into_response();
+
+        logs_assert(|lines: &[&str]| {
+            let at = |level: &str, status: &str| {
+                lines
+                    .iter()
+                    .any(|l| l.contains(level) && l.contains(status))
+            };
+            match (
+                at("INFO", "status=404"),
+                at("ERROR", "status=404"),
+                at("ERROR", "status=500"),
+            ) {
+                (true, false, true) => Ok(()),
+                _ => Err(format!("{lines:#?}")),
+            }
+        });
     }
 }

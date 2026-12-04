@@ -516,7 +516,10 @@ mod admin_constraint_tests {
     use crate::{
         auth::{
             current_user::CurrentUser,
-            gate::{AdminConstraint, test_support::fixtures::pk},
+            gate::{
+                AdminConstraint,
+                test_support::fixtures::{as_rank, pk},
+            },
             permissions::rank::Rang,
         },
         config::RuniqueConfig,
@@ -557,16 +560,6 @@ mod admin_constraint_tests {
         CsrfToken("ab".repeat(32))
     }
 
-    fn account(n: u8) -> CurrentUser {
-        CurrentUser {
-            id: pk(n),
-            username: format!("account{n}"),
-            rang: Rang::Admin,
-            groupes: Vec::new(),
-            droits: Vec::new(),
-        }
-    }
-
     /// The account a form is gated as, `None` when it is open.
     fn gated_as(policy: &SaveMode) -> Option<crate::schema::pk::Pk> {
         match policy {
@@ -604,7 +597,7 @@ mod admin_constraint_tests {
 
     #[tokio::test]
     async fn the_extension_makes_the_extracted_request_constrained_as_its_account() {
-        let req = extracted(Method::GET, Some(account(7))).await;
+        let req = extracted(Method::GET, Some(as_rank(7, Rang::Admin))).await;
         assert_eq!(
             req.admin_constraint.clone().as_ref().map(|u| u.id),
             Some(pk(7))
@@ -624,7 +617,7 @@ mod admin_constraint_tests {
     #[tokio::test]
     async fn a_constrained_request_builds_forms_gated_as_its_account() {
         let mut req = Request::new(engine().await, session(), csrf(), Method::GET);
-        req.admin_constraint = Some(account(7));
+        req.admin_constraint = Some(as_rank(7, Rang::Admin));
         let form = req.form::<ProbeForm>("probe");
         assert_eq!(gated_as(&form.forms().save_mode), Some(pk(7)));
     }
@@ -640,8 +633,8 @@ mod admin_constraint_tests {
     /// account the middleware checked.
     #[tokio::test]
     async fn changing_req_user_does_not_change_the_gated_account() {
-        let mut req = extracted(Method::GET, Some(account(7))).await;
-        req.user = Some(account(9));
+        let mut req = extracted(Method::GET, Some(as_rank(7, Rang::Admin))).await;
+        req.user = Some(as_rank(9, Rang::Admin));
         let form = req.form::<ProbeForm>("probe");
         assert_eq!(gated_as(&form.forms().save_mode), Some(pk(7)));
     }
@@ -650,7 +643,7 @@ mod admin_constraint_tests {
     #[tokio::test]
     async fn a_user_without_the_constraint_builds_open_forms() {
         let mut req = extracted(Method::GET, None).await;
-        req.user = Some(account(9));
+        req.user = Some(as_rank(9, Rang::Admin));
         let form = req.form::<ProbeForm>("probe");
         assert_eq!(gated_as(&form.forms().save_mode), None);
     }
@@ -658,7 +651,7 @@ mod admin_constraint_tests {
     /// Both policies through the real extraction path, extension to form.
     #[tokio::test]
     async fn the_policy_follows_the_extension_end_to_end() {
-        let gated = extracted(Method::GET, Some(account(7)))
+        let gated = extracted(Method::GET, Some(as_rank(7, Rang::Admin)))
             .await
             .form::<ProbeForm>("probe");
         assert_eq!(gated_as(&gated.forms().save_mode), Some(pk(7)));
@@ -681,8 +674,7 @@ mod load_user_rights_tests {
     use super::Request;
     use crate::{
         auth::{
-            current_user::CurrentUser,
-            gate::test_support::fixtures::pk,
+            gate::test_support::fixtures::{as_rank, pk},
             permissions::{group, group_rights, rank::Rang, user_groups},
             user,
         },
@@ -690,16 +682,6 @@ mod load_user_rights_tests {
         engine::RuniqueEngine,
         security::csrf::CsrfToken,
     };
-
-    fn admin(n: u8) -> CurrentUser {
-        CurrentUser {
-            id: pk(n),
-            username: format!("account{n}"),
-            rang: Rang::Admin,
-            groupes: Vec::new(),
-            droits: Vec::new(),
-        }
-    }
 
     /// A request on a database where the admin `pk(1)` holds one right of its
     /// own, reading `plats`, and no one else holds any.
@@ -766,7 +748,7 @@ mod load_user_rights_tests {
     #[tokio::test]
     async fn the_rights_reach_the_user_and_the_template() {
         let mut req = request().await;
-        req.user = Some(admin(1));
+        req.user = Some(as_rank(1, Rang::Admin));
         req.load_user_rights().await;
 
         let user = req.user.as_ref().expect("still signed in");
@@ -793,7 +775,7 @@ mod load_user_rights_tests {
     #[tokio::test]
     async fn an_account_only_gets_its_own_rights() {
         let mut req = request().await;
-        req.user = Some(admin(2));
+        req.user = Some(as_rank(2, Rang::Admin));
         req.load_user_rights().await;
 
         let user = req.user.as_ref().expect("still signed in");

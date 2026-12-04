@@ -57,11 +57,7 @@ fn copy_content(source: &mut fs::File, target: &mut fs::File) -> io::Result<()> 
 
 /// Removes a file. A missing file is not an error, so a rollback can safely run twice.
 pub fn remove(path: &Path) -> io::Result<()> {
-    match fs::remove_file(path) {
-        Ok(()) => Ok(()),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
-        Err(error) => Err(error),
-    }
+    crate::utils::missing_is_done(fs::remove_file(path))
 }
 
 /// Whether `first` and `second` hold the same content: one file under two
@@ -93,27 +89,15 @@ pub(crate) fn create_dirs(dir: &Path, created: &mut Vec<PathBuf>) -> io::Result<
 
 /// Removes an empty directory. Already goe is not an error.
 pub(super) fn remove_dir(dir: &Path) -> io::Result<()> {
-    match fs::remove_dir(dir) {
-        Ok(()) => Ok(()),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
-        Err(error) => Err(error),
-    }
+    crate::utils::missing_is_done(fs::remove_dir(dir))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tests::TempDir;
-
-    fn read(path: &Path) -> String {
-        fs::read_to_string(path).unwrap()
-    }
-
     #[cfg(unix)]
-    fn mode(path: &Path) -> u32 {
-        use std::os::unix::fs::PermissionsExt;
-        fs::metadata(path).unwrap().permissions().mode() & 0o777
-    }
+    use crate::tests::mode;
+    use crate::tests::{TempDir, read};
 
     #[test]
     fn place_links_the_content_and_leaves_the_source() {
