@@ -1969,12 +1969,15 @@ mod upload_path_tests {
             ))
         );
         let climbing = root.join("..");
+        // On Windows `root` is a verbatim `\\?\` path, whose `join` resolves
+        // `..` itself: the function is handed the parent, outside the root.
+        #[cfg(windows)]
+        let refusal = runique_i18n::keys::framework::forms::error::UPLOAD_ESCAPES_ROOT;
+        #[cfg(not(windows))]
+        let refusal = runique_i18n::keys::framework::forms::error::UPLOAD_DESTINATION_INVALID;
         assert_eq!(
             ensure_safe_upload_dir(&root, &climbing).await,
-            Err(tf(
-                runique_i18n::keys::framework::forms::error::UPLOAD_DESTINATION_INVALID,
-                &[climbing.display()],
-            ))
+            Err(tf(refusal, &[climbing.display()]))
         );
         assert!(
             fs::read_dir(&root).unwrap().next().is_none(),

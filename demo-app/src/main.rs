@@ -3,6 +3,7 @@ mod admin;
 mod backend;
 mod entities;
 mod forms;
+mod temp_custom_hasher;
 mod url;
 mod views;
 // TEMPORAIRE — page de test à deux formulaires, à supprimer après vérification.
@@ -16,12 +17,18 @@ use sea_orm::sea_query::prelude::time::ext::NumericalDuration;
 
 /// The site's password configuration, also set by the tests that sign in.
 fn password_config() -> PasswordConfig {
-    PasswordConfig::auto_with(Manual::Argon2)
+    PasswordConfig::auto_with(Manual::Custom(Box::new(temp_custom_hasher::DemoCustom)))
 }
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     password_init(password_config());
+    if std::env::var_os("RUNIQUE_TEST_HASH").is_some() {
+        let mut password = String::new();
+        std::io::Read::read_to_string(&mut std::io::stdin(), &mut password)?;
+        println!("{}", runique::security::password::hash(&password)?);
+        return Ok(());
+    }
 
     let config: RuniqueConfig = RuniqueConfig::from_env();
 
