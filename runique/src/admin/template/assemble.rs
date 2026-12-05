@@ -472,6 +472,53 @@ mod tests {
     }
 
     #[test]
+    fn a_missing_list_fragment_is_named_and_a_loaded_one_passes() {
+        let global = AdminTemplate::new().with_htmx("theme/frag.html");
+        let err = missing_pages(&global, &[], |_| false).unwrap_err();
+        assert!(err.contains("theme/frag.html"), "{err}");
+        assert!(
+            missing_pages(&global, &[], |p| p == "theme/frag.html").is_ok(),
+            "loaded: nothing to report"
+        );
+        assert!(
+            missing_pages(&AdminTemplate::new(), &[], |_| false).is_ok(),
+            "no fragment replaced"
+        );
+    }
+
+    #[test]
+    fn each_page_renders_its_own_shipped_template() {
+        let t = AdminTemplate::new();
+        assert_eq!(runique_page(&t, Page::Rights), "admin/rights.html");
+        assert_eq!(runique_page(&t, Page::Transfer), "admin/transfer.html");
+        assert_eq!(runique_page(&t, Page::List), t.list.runique);
+        assert_eq!(runique_page(&t, Page::Dashboard), t.dashboard.runique);
+        assert_ne!(runique_page(&t, Page::List), "admin/rights.html");
+        assert_ne!(runique_page(&t, Page::List), "admin/transfer.html");
+    }
+
+    #[test]
+    fn a_typo_is_matched_to_the_closest_key_and_a_far_name_to_none() {
+        let known =
+            |names: &[&str]| -> HashSet<String> { names.iter().map(|n| n.to_string()).collect() };
+        assert_eq!(
+            closest("resourse", &known(&["resource", "entries"])),
+            Some("resource")
+        );
+        assert_eq!(
+            closest("entriez", &known(&["resource", "entries"])),
+            Some("entries")
+        );
+        assert_eq!(closest("resource", &known(&["resource"])), Some("resource"));
+        // Three characters to remove at the start: not a typo.
+        assert_eq!(closest("xyzab", &known(&["ab"])), None);
+        // Two is still a typo, three is not, whichever side is longer.
+        assert_eq!(closest("xyab", &known(&["ab"])), Some("ab"));
+        assert_eq!(closest("ab", &known(&["xyzab"])), None);
+        assert_eq!(closest("totally_made_up_key", &known(&["resource"])), None);
+    }
+
+    #[test]
     fn nothing_replaced_dispatches_nothing() {
         assert!(dispatch(&AdminTemplate::new(), &[]).unwrap().is_empty());
     }

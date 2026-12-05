@@ -46,13 +46,15 @@ impl MigrationsFolder {
             Ok(content) => Some(content),
             Err(error) if error.kind() == ErrorKind::NotFound => None,
             Err(error) => {
-                unreadable.push(anyhow::Error::new(error).context(
-                    Refusal::new(
-                        runique_i18n::keys::cli::makemigrations::error::CANNOT_READ_FILE,
-                        [&lib_file],
-                    )
-                    .about_file(&lib_file),
-                ));
+                unreadable.push(
+                    anyhow::Error::new(error).context(
+                        Refusal::new(
+                            runique_i18n::keys::cli::makemigrations::error::CANNOT_READ_FILE,
+                            [&lib_file],
+                        )
+                        .about_file(&lib_file),
+                    ),
+                );
                 None
             }
         };

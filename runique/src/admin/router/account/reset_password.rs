@@ -210,3 +210,25 @@ pub(crate) async fn reset_password_view(
     }
     Ok(Redirect::to(&detail).into_response())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::AccountLink;
+
+    #[test]
+    fn each_mail_has_its_own_subject() {
+        let reset = AccountLink::Reset.subject();
+        let welcome = AccountLink::Welcome.subject();
+        assert_eq!(
+            reset,
+            runique_i18n::keys::admin::reset_password::label::EMAIL_SUBJECT
+        );
+        assert_eq!(
+            welcome,
+            runique_i18n::keys::admin::user_created::label::EMAIL_SUBJECT
+        );
+        assert_ne!(reset, welcome);
+        assert!(!crate::translation::t(reset).is_empty());
+        assert!(!crate::translation::t(welcome).is_empty());
+    }
+}

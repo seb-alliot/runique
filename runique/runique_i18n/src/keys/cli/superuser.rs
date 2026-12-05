@@ -12,6 +12,7 @@ pub mod error {
     pub const PROVIDER_LAUNCH_FAILED: &str = "cli.superuser.error.provider_launch_failed";
     pub const PROVIDER_NOT_A_FILE: &str = "cli.superuser.error.provider_not_a_file";
     pub const PROVIDER_NOT_FOUND: &str = "cli.superuser.error.provider_not_found";
+    pub const PROVIDER_OUTPUT_EMPTY: &str = "cli.superuser.error.provider_output_empty";
     pub const PROVIDER_OUTPUT_INVALID: &str = "cli.superuser.error.provider_output_invalid";
     pub const PROVIDER_STDIN_FAILED: &str = "cli.superuser.error.provider_stdin_failed";
     pub const PROVIDER_SYMLINK: &str = "cli.superuser.error.provider_symlink";

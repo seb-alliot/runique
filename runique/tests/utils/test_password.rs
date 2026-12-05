@@ -167,8 +167,8 @@ fn test_argon2_verify_incorrect_false() {
 }
 
 #[test]
-fn test_hash_vide_retourne_erreur_allow_empty_false() {
-    let svc = PasswordService::new(PasswordConfig::auto()); // allow_empty=false by default
+fn test_hash_vide_retourne_erreur() {
+    let svc = PasswordService::new(PasswordConfig::auto());
     assert!(svc.hash("").is_err());
 }
 
@@ -226,18 +226,124 @@ impl runique::security::password::PasswordHasher for Reversed {
     fn verify(&self, password: &str, hash: &str) -> bool {
         password.chars().rev().collect::<String>() == hash
     }
+    fn is_hash(&self, _: &str) -> bool {
+        false
+    }
     fn algorithm_name(&self) -> &str {
         "reversed"
     }
 }
 
 #[test]
-fn test_is_algorithm_current_custom_algorithm_is_left_alone() {
+fn test_is_algorithm_current_custom_algorithm_rewrites_a_built_in_hash_only() {
     let svc = PasswordService::new(PasswordConfig::auto_with(Manual::Custom(Box::new(
         Reversed,
     ))));
-    assert!(svc.is_algorithm_current("$argon2id$v=19$whatever"));
+    assert!(!svc.is_algorithm_current("$argon2id$v=19$whatever"));
+    assert!(!svc.is_algorithm_current("$2b$12$whatever"));
+    assert!(!svc.is_algorithm_current("$scrypt$whatever"));
     assert!(svc.is_algorithm_current("terces"));
+}
+
+#[derive(Debug, Clone)]
+struct ArgonLooking;
+
+impl runique::security::password::PasswordHasher for ArgonLooking {
+    fn hash(&self, password: &str) -> Result<String, String> {
+        Ok(format!("$argon2-own${password}"))
+    }
+    fn verify(&self, password: &str, hash: &str) -> bool {
+        hash == format!("$argon2-own${password}")
+    }
+    fn is_hash(&self, value: &str) -> bool {
+        value.starts_with("$argon2-own$")
+    }
+    fn algorithm_name(&self) -> &str {
+        "argon-looking"
+    }
+}
+
+// A custom hash shaped like a built-in one is still its own: rewriting it
+// would happen again at every sign-in.
+#[test]
+fn test_is_algorithm_current_custom_hash_shaped_like_a_built_in_is_kept() {
+    let svc = PasswordService::new(PasswordConfig::auto_with(Manual::Custom(Box::new(
+        ArgonLooking,
+    ))));
+    assert!(svc.is_algorithm_current("$argon2-own$secret"));
+    assert!(!svc.is_algorithm_current("$argon2id$v=19$whatever"));
+}
+
+#[test]
+fn test_custom_algorithm_verifies_its_own_hash_shaped_like_a_built_in() {
+    let builtin = PasswordService::new(PasswordConfig::manual(Manual::Argon2))
+        .hash("secret")
+        .unwrap();
+    for svc in [
+        PasswordService::new(PasswordConfig::auto_with(Manual::Custom(Box::new(
+            ArgonLooking,
+        )))),
+        PasswordService::new(PasswordConfig::manual(Manual::Custom(Box::new(
+            ArgonLooking,
+        )))),
+    ] {
+        assert!(svc.verify("secret", "$argon2-own$secret"));
+        assert!(!svc.verify("wrong", "$argon2-own$secret"));
+        assert!(svc.verify("secret", &builtin));
+        assert!(!svc.verify("wrong", &builtin));
+    }
+}
+
+#[test]
+fn test_is_algorithm_current_each_built_in_keeps_its_own_and_rewrites_the_others() {
+    let hashes = [
+        ("argon2", "$argon2id$v=19$whatever"),
+        ("bcrypt", "$2b$12$whatever"),
+        ("scrypt", "$scrypt$whatever"),
+    ];
+    for algorithm in [Manual::Argon2, Manual::Bcrypt, Manual::Scrypt] {
+        let name =
+            runique::security::password::PasswordHasher::algorithm_name(&algorithm).to_string();
+        let svc = PasswordService::new(PasswordConfig::auto_with(algorithm));
+        for (owner, hash) in hashes {
+            assert_eq!(
+                svc.is_algorithm_current(hash),
+                owner == name,
+                "{name} / {owner}"
+            );
+        }
+    }
+}
+
+#[test]
+fn test_custom_algorithm_verifies_through_its_own_hasher_in_auto_and_manual() {
+    for svc in [
+        PasswordService::new(PasswordConfig::auto_with(Manual::Custom(Box::new(
+            Reversed,
+        )))),
+        PasswordService::new(PasswordConfig::manual(Manual::Custom(Box::new(Reversed)))),
+    ] {
+        let hash = svc.hash("secret").unwrap();
+        assert_eq!(hash, "terces");
+        assert!(svc.verify("secret", &hash));
+        assert!(!svc.verify("wrong", &hash));
+    }
+}
+
+#[test]
+fn test_custom_algorithm_still_verifies_a_built_in_hash() {
+    let builtin = PasswordService::new(PasswordConfig::manual(Manual::Argon2))
+        .hash("secret")
+        .unwrap();
+    for svc in [
+        PasswordService::new(PasswordConfig::auto_with(Manual::Custom(Box::new(
+            Reversed,
+        )))),
+        PasswordService::new(PasswordConfig::manual(Manual::Custom(Box::new(Reversed)))),
+    ] {
+        assert!(svc.verify("secret", &builtin));
+        assert!(!svc.verify("wrong", &builtin));
+    }
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -314,12 +420,6 @@ fn test_auto_config_default_algo_argon2() {
 }
 
 #[test]
-fn test_auto_config_default_allow_empty_false() {
-    let cfg = AutoConfig::default();
-    assert!(!cfg.allow_empty);
-}
-
-#[test]
 fn test_auto_config_default_pas_de_hook() {
     let cfg = AutoConfig::default();
     assert!(cfg.pre_hash_hook.is_none());
@@ -374,15 +474,18 @@ mod guarantees {
     #[test]
     fn auto_config_clone_and_debug_keep_its_settings() {
         let config = AutoConfig {
-            allow_empty: true,
+            algorithm: runique::security::password::Manual::Bcrypt,
             ..Default::default()
         };
-        assert!(config.clone().allow_empty);
-        assert!(format!("{config:?}").contains("allow_empty: true"));
+        assert!(matches!(
+            config.clone().algorithm,
+            runique::security::password::Manual::Bcrypt
+        ));
+        assert!(format!("{config:?}").contains("Bcrypt"));
         assert!(matches!(
             PasswordConfig::auto(),
             PasswordConfig::Auto(AutoConfig {
-                allow_empty: false,
+                algorithm: runique::security::password::Manual::Argon2,
                 ..
             })
         ));

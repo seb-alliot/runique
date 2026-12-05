@@ -151,6 +151,17 @@ mod tests {
     }
 
     #[test]
+    fn an_accounts_groups_link_names_the_account_and_encodes_it() {
+        let paths = AdminPaths::new("/admin");
+        assert_eq!(paths.groups_of("users", "5"), "/admin/users/5/groups");
+        assert_eq!(
+            paths.groups_of("users", "a/b?c"),
+            "/admin/users/a%2Fb%3Fc/groups"
+        );
+        assert_ne!(paths.groups_of("users", "5"), paths.rights_of("users", "5"));
+    }
+
+    #[test]
     fn a_trailing_slash_of_the_prefix_is_dropped() {
         let paths = AdminPaths::new("/admin/");
         assert_eq!(paths.dashboard, "/admin/");

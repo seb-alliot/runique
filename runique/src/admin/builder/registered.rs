@@ -662,3 +662,331 @@ where
         Err(form) => Ok(FormOutcome::Show(shown(form.forms()))),
     }
 }
+
+#[cfg(feature = "sqlite")]
+#[cfg(test)]
+mod tests {
+    use super::RegisteredModel;
+    use crate::{
+        admin::builder::model_admin::ModelAdmin,
+        auth::{
+            gate::test_support::fixtures::{
+                as_rank,
+                note::{Column, Entity},
+                pk, staff,
+            },
+            permissions::rank::Rang,
+            user,
+        },
+    };
+
+    /// `[create, read, read_own, update, delete, update_own, delete_own]`, as `staff` takes them.
+    const NAMES: [&str; 7] = [
+        "create",
+        "read",
+        "read_own",
+        "update",
+        "delete",
+        "update_own",
+        "delete_own",
+    ];
+
+    #[test]
+    fn a_model_is_visible_through_any_single_right_and_through_none() {
+        let admin = ModelAdmin::<Entity>::new();
+        let none = staff(pk(10), "notes", [false; 7]);
+        assert!(!admin.visible_to(&none), "no right: not listed");
+        for (i, name) in NAMES.iter().enumerate() {
+            let mut rights = [false; 7];
+            rights[i] = true;
+            let user = staff(pk(10), "notes", rights);
+            assert!(admin.visible_to(&user), "{name} alone lists the model");
+        }
+    }
+
+    #[test]
+    fn a_right_on_another_model_does_not_list_this_one() {
+        let admin = ModelAdmin::<Entity>::new();
+        let user = staff(pk(10), "elsewhere", [true; 7]);
+        assert!(!admin.visible_to(&user));
+    }
+
+    #[test]
+    fn the_superuser_and_the_dirigeant_see_every_model_a_plain_admin_sees_none_granted() {
+        let admin = ModelAdmin::<Entity>::new();
+        assert!(admin.visible_to(&as_rank(30, Rang::Superuser)));
+        assert!(admin.visible_to(&as_rank(32, Rang::Dirigeant)));
+        assert!(
+            !admin.visible_to(&as_rank(33, Rang::Admin)),
+            "no droit ticked"
+        );
+        assert!(!admin.visible_to(&as_rank(31, Rang::Lambda)), "no group");
+    }
+
+    /// A table that looks like the accounts' on all but one point.
+    macro_rules! lookalike {
+        ($m:ident, $table:tt, $key:expr, $account:tt, $framework:tt, [$($secret:ident),*]) => {
+            mod $m {
+                use sea_orm::entity::prelude::*;
+
+                #[derive(Clone, Debug, PartialEq, DeriveEntityModel)]
+                #[sea_orm(table_name = $table)]
+                pub struct Model {
+                    #[sea_orm(primary_key)]
+                    pub id: i32,
+                    pub password: String,
+                }
+
+                #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
+                pub enum Relation {}
+
+                impl ActiveModelBehavior for ActiveModel {}
+
+                #[derive(serde::Serialize, Debug, Clone)]
+                #[serde(transparent)]
+                pub struct LookForm {
+                    pub form: crate::forms::Forms,
+                }
+
+                impl crate::forms::FormAccess for LookForm {
+                    fn register_fields(_form: &mut crate::forms::Forms) {}
+                    crate::impl_form_access!();
+                }
+
+                impl crate::forms::RuniqueForm for LookForm {}
+
+                impl crate::forms::FormEntity for LookForm {
+                    type Entity = Entity;
+                }
+
+                impl crate::auth::meta::ModelMeta for Entity {
+                    const KEY: &'static str = $key;
+                    const IS_ACCOUNT_TABLE: bool = $account;
+                    const IS_FRAMEWORK_TABLE: bool = $framework;
+                    const SECRET: &'static [Column] = &[$(Column::$secret),*];
+                    type Form = LookForm;
+                    fn schema() -> crate::schema::ModelSchema {
+                        crate::schema::ModelSchema::new("Look")
+                            .table_name($table)
+                            .primary_key(
+                                crate::schema::PrimaryKeyDef::new("id")
+                                    .i32()
+                                    .auto_increment(),
+                            )
+                            .column(crate::schema::ColumnDef::new("password").string().required())
+                            .build()
+                            .unwrap()
+                    }
+                }
+            }
+        };
+    }
+
+    const USERS_KEY: &str = crate::auth::constants::resource_key::USERS;
+
+    lookalike!(
+        same,
+        "eihwaz_users",
+        super::USERS_KEY,
+        true,
+        true,
+        [Password]
+    );
+    lookalike!(
+        other_table,
+        "other_users",
+        super::USERS_KEY,
+        true,
+        true,
+        [Password]
+    );
+    lookalike!(other_key, "eihwaz_users", "other", true, true, [Password]);
+    lookalike!(
+        not_account,
+        "eihwaz_users",
+        super::USERS_KEY,
+        false,
+        true,
+        [Password]
+    );
+    lookalike!(
+        not_framework,
+        "eihwaz_users",
+        super::USERS_KEY,
+        true,
+        false,
+        [Password]
+    );
+    lookalike!(no_secret, "eihwaz_users", super::USERS_KEY, true, true, []);
+
+    /// The five conditions, each failing alone, and the accounts' own table.
+    #[test]
+    fn only_a_table_meeting_all_five_conditions_keeps_the_account_rules() {
+        assert!(ModelAdmin::<user::Entity>::new().keeps_account_rules());
+        assert!(ModelAdmin::<same::Entity>::new().keeps_account_rules());
+        assert!(!ModelAdmin::<other_table::Entity>::new().keeps_account_rules());
+        assert!(!ModelAdmin::<other_key::Entity>::new().keeps_account_rules());
+        assert!(!ModelAdmin::<not_account::Entity>::new().keeps_account_rules());
+        assert!(!ModelAdmin::<not_framework::Entity>::new().keeps_account_rules());
+        assert!(!ModelAdmin::<no_secret::Entity>::new().keeps_account_rules());
+        assert!(!ModelAdmin::<Entity>::new().keeps_account_rules());
+    }
+
+    /// A model with a list field: no column, its values read apart.
+    mod shelf {
+        use sea_orm::entity::prelude::*;
+
+        #[derive(Clone, Debug, PartialEq, DeriveEntityModel)]
+        #[sea_orm(table_name = "edit_shelves")]
+        pub struct Model {
+            #[sea_orm(primary_key)]
+            pub id: i32,
+            pub title: String,
+        }
+
+        #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
+        pub enum Relation {}
+
+        impl ActiveModelBehavior for ActiveModel {}
+
+        #[derive(serde::Serialize, Debug, Clone)]
+        #[serde(transparent)]
+        pub struct ShelfForm {
+            pub form: crate::forms::Forms,
+        }
+
+        impl crate::forms::FormAccess for ShelfForm {
+            fn register_fields(form: &mut crate::forms::Forms) {
+                form.field(&crate::forms::fields::TextField::text("title"));
+                form.field(&crate::forms::fields::TextField::text("genres"));
+            }
+            crate::impl_form_access!();
+        }
+
+        impl crate::forms::RuniqueForm for ShelfForm {}
+
+        impl crate::forms::FormEntity for ShelfForm {
+            type Entity = Entity;
+        }
+
+        impl crate::auth::meta::ModelMeta for Entity {
+            const KEY: &'static str = "shelves";
+            const LISTS: &'static [&'static str] = &["genres"];
+            type Form = ShelfForm;
+            fn schema() -> crate::schema::ModelSchema {
+                crate::schema::ModelSchema::new("Shelf")
+                    .table_name("edit_shelves")
+                    .primary_key(
+                        crate::schema::PrimaryKeyDef::new("id")
+                            .i32()
+                            .auto_increment(),
+                    )
+                    .column(crate::schema::ColumnDef::new("title").string().required())
+                    .build()
+                    .unwrap()
+            }
+            fn list_values<C>(
+                key: i32,
+                db: &C,
+            ) -> impl std::future::Future<
+                Output = Result<Vec<(&'static str, String)>, sea_orm::DbErr>,
+            > + Send
+            where
+                C: sea_orm::ConnectionTrait,
+            {
+                let _ = (key, db);
+                async { Ok(vec![("genres", "Roman,Policier".to_string())]) }
+            }
+        }
+    }
+
+    /// A GET request on a database holding `conn`'s tables.
+    fn get_request(conn: sea_orm::DatabaseConnection) -> crate::http::request::Request {
+        use std::sync::Arc;
+
+        let engine = Arc::new(crate::engine::RuniqueEngine::new(
+            crate::config::RuniqueConfig::default(),
+            tera::Tera::default(),
+            conn,
+        ));
+        let session = tower_sessions::Session::new(
+            None,
+            Arc::new(tower_sessions::MemoryStore::default()),
+            None,
+        );
+        crate::http::request::Request::new(
+            engine,
+            session,
+            crate::security::csrf::CsrfToken("ab".repeat(32)),
+            axum::http::Method::GET,
+        )
+    }
+
+    fn shown_page(outcome: Result<super::FormOutcome, super::AdminError>) -> serde_json::Value {
+        match outcome {
+            Ok(super::FormOutcome::Show(page)) => page,
+            Ok(_) => panic!("a GET shows the form"),
+            Err(error) => panic!("{error:?}"),
+        }
+    }
+
+    /// The edit page fills a list field from the list's own values.
+    #[tokio::test]
+    async fn the_edit_page_fills_a_list_field_from_its_values() {
+        use sea_orm::{ActiveModelTrait, ConnectionTrait, Schema, Set};
+
+        let conn = sea_orm::Database::connect("sqlite::memory:").await.unwrap();
+        let schema = Schema::new(sea_orm::DatabaseBackend::Sqlite);
+        conn.execute(&schema.create_table_from_entity(shelf::Entity))
+            .await
+            .unwrap();
+        shelf::ActiveModel {
+            id: Set(1),
+            title: Set("Rayon".into()),
+        }
+        .insert(&conn)
+        .await
+        .unwrap();
+        let req = get_request(conn);
+        let user = as_rank(30, Rang::Superuser);
+        let admin = ModelAdmin::<shelf::Entity>::new();
+
+        let page = shown_page(admin.edit(&req, &user, "1").await);
+        assert_eq!(page["fields"]["genres"]["value"], "Roman,Policier");
+        assert_eq!(page["fields"]["title"]["value"], "Rayon");
+    }
+
+    /// A model without list field: the page is the row's, nothing more.
+    #[tokio::test]
+    async fn the_edit_page_of_a_model_without_list_fields_adds_none() {
+        use sea_orm::{ActiveModelTrait, ConnectionTrait, Schema, Set};
+
+        let conn = sea_orm::Database::connect("sqlite::memory:").await.unwrap();
+        let schema = Schema::new(sea_orm::DatabaseBackend::Sqlite);
+        conn.execute(&schema.create_table_from_entity(Entity))
+            .await
+            .unwrap();
+        crate::auth::gate::test_support::fixtures::note::ActiveModel {
+            id: Set(1),
+            owner_id: Set(Some(pk(10))),
+        }
+        .insert(&conn)
+        .await
+        .unwrap();
+        let req = get_request(conn);
+        let user = as_rank(30, Rang::Superuser);
+        let admin = ModelAdmin::<Entity>::new();
+
+        let page = shown_page(admin.edit(&req, &user, "1").await);
+        assert!(page["fields"].get("genres").is_none());
+        assert!(page["fields"].get("owner_id").is_some());
+    }
+
+    #[test]
+    fn the_row_page_orders_every_column_but_the_secret_ones() {
+        let admin = ModelAdmin::<Entity>::new();
+        assert_eq!(admin.detail_order(), ["id", "owner_id"]);
+        let declared = ModelAdmin::<Entity>::new().form(|f| f.fields([Column::OwnerId]));
+        assert_eq!(declared.detail_order(), ["owner_id", "id"]);
+    }
+}

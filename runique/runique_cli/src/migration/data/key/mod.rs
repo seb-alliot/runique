@@ -32,6 +32,9 @@ pub(crate) use statement::statement;
 pub use supported::key_changes_supported;
 
 #[cfg(test)]
+mod tests;
+
+#[cfg(test)]
 pub(crate) fn sample_key() -> crate::migration::types::ParsedFk {
     use crate::migration::types::{FkAction, ParsedFk};
     ParsedFk {

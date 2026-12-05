@@ -50,6 +50,10 @@ pub async fn spawn(password: PasswordConfig) -> (String, DatabaseConnection) {
 }
 
 pub async fn submit_reset(base: &str, token: &str) {
+    submit_reset_with(base, token, NEW_PASSWORD).await;
+}
+
+pub async fn submit_reset_with(base: &str, token: &str, password: &str) {
     let url = format!("{base}/reset-password/{token}");
     let browser = reqwest::Client::builder()
         .cookie_store(true)
@@ -63,8 +67,8 @@ pub async fn submit_reset(base: &str, token: &str) {
         .form(&[
             ("token", token),
             ("email", "alice@example.com"),
-            ("password", NEW_PASSWORD),
-            ("confirm", NEW_PASSWORD),
+            ("password", password),
+            ("confirm", password),
             ("csrf_token", csrf.as_str()),
             ("runique_form", "reset_password"),
         ])

@@ -451,3 +451,68 @@ async fn test_connect_url_invalide_retourne_err() {
     // on vérifie juste que la méthode est appelable sans paniquer
     let _ = config.connect().await;
 }
+
+// ═══════════════════════════════════════════════════════════════
+// Taille du pool : SQLite n'a qu'une connexion, un serveur prend la config
+// ═══════════════════════════════════════════════════════════════
+
+// Une base SQLite en mémoire n'existe que dans sa connexion : un pool plus
+// large donnerait à chaque connexion une base vide à elle.
+#[cfg(feature = "sqlite")]
+#[tokio::test]
+async fn test_sqlite_pool_holds_one_connection_whatever_the_config_says() {
+    let config = DatabaseConfig::from_url("sqlite::memory:")
+        .unwrap()
+        .max_connections(7)
+        .min_connections(3)
+        .logging(false)
+        .build();
+    assert_eq!((config.max_connections, config.min_connections), (7, 3));
+
+    let conn = config.connect().await.unwrap();
+    let options = conn.get_sqlite_connection_pool().options();
+    assert_eq!(
+        (options.get_max_connections(), options.get_min_connections()),
+        (1, 1)
+    );
+}
+
+#[cfg(feature = "postgres")]
+#[tokio::test]
+async fn test_postgres_pool_takes_the_configured_sizes() {
+    let Some(url) = crate::helpers::db_isolation::isolated_url("DATABASE_URL_PG").await else {
+        return;
+    };
+    let config = DatabaseConfig::from_url(&url)
+        .unwrap()
+        .max_connections(7)
+        .min_connections(3)
+        .logging(false)
+        .build();
+    let conn = config.connect().await.unwrap();
+    let options = conn.get_postgres_connection_pool().options();
+    assert_eq!(
+        (options.get_max_connections(), options.get_min_connections()),
+        (7, 3)
+    );
+}
+
+#[cfg(feature = "mysql")]
+#[tokio::test]
+async fn test_mysql_pool_takes_the_configured_sizes() {
+    let Some(url) = crate::helpers::db_isolation::isolated_url("DATABASE_URL_MYSQL").await else {
+        return;
+    };
+    let config = DatabaseConfig::from_url(&url)
+        .unwrap()
+        .max_connections(7)
+        .min_connections(3)
+        .logging(false)
+        .build();
+    let conn = config.connect().await.unwrap();
+    let options = conn.get_mysql_connection_pool().options();
+    assert_eq!(
+        (options.get_max_connections(), options.get_min_connections()),
+        (7, 3)
+    );
+}

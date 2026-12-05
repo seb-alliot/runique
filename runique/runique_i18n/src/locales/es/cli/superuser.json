@@ -34,6 +34,7 @@
     "provider_exit_code": "El proveedor devolvió un error (código de salida {})",
     "provider_stdin_failed": "Error al escribir en stdin: {}",
     "provider_output_invalid": "Salida del proveedor no válida (UTF-8): {}",
+    "provider_output_empty": "El proveedor no devolvió nada: no se crea ninguna cuenta con una contraseña vacía",
     "hashing_failed": "Error de hash: {}",
     "account_not_read_back": "la cuenta se insertó pero no se pudo volver a leer"
   },

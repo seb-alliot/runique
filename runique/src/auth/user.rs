@@ -15,7 +15,7 @@ use crate::{
     log::TraceResult,
     schema::{ColumnDef, ModelSchema, PrimaryKeyDef, pk::Pk},
     search,
-    security::password::{dummy_hash, is_algorithm_current, verify},
+    security::password::{is_algorithm_current, sign_in_dummy_hash, verify},
     utils::aliases::ADb,
 };
 
@@ -176,8 +176,7 @@ impl BuiltinUserEntity {
 
     /// Sets the password (already hashed) of the account with this id — the
     /// path for flows where the id comes from a secret (a reset token), never
-    /// from a field the client controls. Open sessions stay: signing in rehashes
-    /// through here, and that must close nothing. To close them,
+    /// from a field the client controls. Open sessions stay. To close them,
     /// [`close_user_sessions`](crate::engine::RuniqueEngine::close_user_sessions).
     pub async fn update_password_by_id(
         db: &ADb,
@@ -291,7 +290,7 @@ pub async fn authenticate_user(db: &ADb, username: &str, password: &str) -> Opti
     let hash = user_opt
         .as_ref()
         .map(|u| u.password.as_str())
-        .unwrap_or(dummy_hash());
+        .unwrap_or(sign_in_dummy_hash());
     let password_ok = verify(password, hash);
     if password_ok && let Some(user) = user_opt.filter(RuniqueUser::can_sign_in) {
         Some(rehash_if_outdated(db, user, password).await)
@@ -302,8 +301,9 @@ pub async fn authenticate_user(db: &ADb, username: &str, password: &str) -> Opti
 
 /// Rewrites the hash of `user` with the configured algorithm when it was made
 /// with another one. Only possible right after a successful sign-in: it's the
-/// one moment the plain password is at hand. A failed rewrite doesn't fail the
-/// sign-in — the next one tries again.
+/// one moment the plain password is at hand. Written only while the stored
+/// hash is still the one just verified: a password changed meanwhile (a reset)
+/// stays. A failed rewrite doesn't fail the sign-in — the next one tries again.
 async fn rehash_if_outdated(db: &ADb, mut user: Model, password: &str) -> Model {
     if is_algorithm_current(&user.password) {
         return user;
@@ -315,8 +315,16 @@ async fn rehash_if_outdated(db: &ADb, mut user: Model, password: &str) -> Model 
             return user;
         }
     };
-    match BuiltinUserEntity::update_password_by_id(db, user.id, &rehashed).await {
-        Ok(()) => user.password = rehashed,
+    let replaced = Entity::update_many()
+        .col_expr(Column::Password, Expr::value(rehashed.clone()))
+        .col_expr(Column::UpdatedAt, Expr::value(Utc::now().naive_utc()))
+        .filter(Column::Id.eq(user.id))
+        .filter(Column::Password.eq(user.password.as_str()))
+        .exec(db)
+        .await;
+    match replaced {
+        Ok(result) if result.rows_affected == 1 => user.password = rehashed,
+        Ok(_) => {}
         Err(e) => {
             tracing::error!(user_id = %user.id, error = %e, "{}", crate::translation::t(runique_i18n::keys::framework::auth::log::SAVING_REHASHED_PASSWORD_FAILED))
         }
@@ -403,4 +411,103 @@ pub fn schema() -> ModelSchema {
         )
         .build()
         .unwrap()
+}
+
+#[cfg(all(test, feature = "sqlite"))]
+mod rehash_race_tests {
+    use sea_orm::{ConnectionTrait, Schema};
+
+    use super::*;
+    use crate::{auth::gate::test_support::fixtures::pk, security::password::hash};
+
+    const OLD: &str = "old-password";
+    const NEW: &str = "new-password";
+
+    fn long_ago() -> NaiveDateTime {
+        chrono::NaiveDate::from_ymd_opt(2000, 1, 1)
+            .unwrap()
+            .and_hms_opt(0, 0, 0)
+            .unwrap()
+    }
+
+    /// An account whose hash is a bcrypt one: outdated under the default
+    /// configuration (`Auto` with Argon2), so a sign-in rewrites it.
+    async fn account_under_bcrypt() -> ADb {
+        let conn = sea_orm::Database::connect("sqlite::memory:").await.unwrap();
+        let schema = Schema::new(sea_orm::DatabaseBackend::Sqlite);
+        conn.execute(&schema.create_table_from_entity(Entity))
+            .await
+            .unwrap();
+        ActiveModel {
+            id: Set(pk(1)),
+            username: Set("alice".into()),
+            email: Set("alice@example.com".into()),
+            password: Set(bcrypt::hash(OLD, 4).unwrap()),
+            is_active: Set(true),
+            is_dirigeant: Set(false),
+            is_admin: Set(false),
+            is_superuser: Set(false),
+            activated_at: Set(Some(Utc::now().naive_utc())),
+            updated_at: Set(Some(long_ago())),
+            ..Default::default()
+        }
+        .insert(&conn)
+        .await
+        .unwrap();
+        ADb::from_connection(conn)
+    }
+
+    async fn stored(db: &ADb) -> String {
+        Entity::find_by_id(pk(1))
+            .one(db)
+            .await
+            .unwrap()
+            .unwrap()
+            .password
+    }
+
+    async fn updated_at(db: &ADb) -> Option<NaiveDateTime> {
+        Entity::find_by_id(pk(1))
+            .one(db)
+            .await
+            .unwrap()
+            .unwrap()
+            .updated_at
+    }
+
+    // The sign-in read the account, then the password was changed (a reset)
+    // before its rehash wrote: the change must stay.
+    #[tokio::test]
+    async fn a_password_changed_during_the_sign_in_is_not_overwritten_by_its_rehash() {
+        let db = account_under_bcrypt().await;
+        let read_by_the_sign_in = Entity::find_by_id(pk(1)).one(&db).await.unwrap().unwrap();
+        BuiltinUserEntity::update_password_by_id(&db, pk(1), &hash(NEW).unwrap())
+            .await
+            .unwrap();
+        let changed_at = updated_at(&db).await;
+
+        let _ = rehash_if_outdated(&db, read_by_the_sign_in, OLD).await;
+
+        let stored = stored(&db).await;
+        assert!(verify(NEW, &stored), "the change made meanwhile stays");
+        assert!(!verify(OLD, &stored), "the old password doesn't come back");
+        assert_eq!(updated_at(&db).await, changed_at, "nothing written");
+    }
+
+    #[tokio::test]
+    async fn an_outdated_hash_left_alone_meanwhile_is_rewritten() {
+        let db = account_under_bcrypt().await;
+        let read_by_the_sign_in = Entity::find_by_id(pk(1)).one(&db).await.unwrap().unwrap();
+
+        let signed_in = rehash_if_outdated(&db, read_by_the_sign_in, OLD).await;
+
+        let stored = stored(&db).await;
+        assert!(stored.starts_with("$argon2id$"), "{stored}");
+        assert_eq!(signed_in.password, stored);
+        assert!(verify(OLD, &stored));
+        assert!(
+            updated_at(&db).await.is_some_and(|at| at > long_ago()),
+            "the rewrite dates the account"
+        );
+    }
 }

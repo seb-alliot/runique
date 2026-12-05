@@ -530,3 +530,63 @@ async fn an_integer_bound_on_a_decimal_field_still_applies() {
     field.set_value("-0.01");
     assert!(!field.validate().await);
 }
+
+// ═══════════════════════════════════════════════════════════════
+// Written from cargo-mutants survivors (2026-12-04)
+// ═══════════════════════════════════════════════════════════════
+
+#[tokio::test]
+async fn test_float_bounds_are_inclusive() {
+    let float = || {
+        NumericField::float("f")
+            .min(0.5, "Min 0,5")
+            .max(2.5, "Max 2,5")
+    };
+    assert_eq!(error_for(float(), "0.5").await, None, "the minimum itself");
+    assert_eq!(error_for(float(), "2.5").await, None, "the maximum itself");
+    assert_eq!(error_for(float(), "1,5").await, None, "inside, comma");
+    assert_eq!(error_for(float(), "0.49").await.as_deref(), Some("Min 0,5"));
+    assert_eq!(error_for(float(), "2.51").await.as_deref(), Some("Max 2,5"));
+}
+
+// An infinity or a NaN is not a number the field can bound: the answer is
+// "not a valid number", never the message of the bound it happens to compare
+// with.
+#[tokio::test]
+async fn test_a_non_finite_value_is_not_a_number_whatever_the_bound_messages() {
+    use runique::translation::t;
+
+    let invalid = t(runique_i18n::keys::framework::forms::error::NUMBER_INVALID).to_string();
+    let pct = || {
+        NumericField::percent("p")
+            .min(10.0, "Au moins 10")
+            .max(90.0, "Au plus 90")
+    };
+    for value in ["inf", "-inf", "NaN"] {
+        assert_eq!(
+            error_for(pct(), value).await.as_deref(),
+            Some(invalid.as_str()),
+            "{value}"
+        );
+    }
+    let range = || {
+        NumericField::range("r", 1.0, 5.0, 3.0)
+            .min(1.0, "Au moins 1")
+            .max(5.0, "Au plus 5")
+    };
+    for value in ["inf", "-inf", "NaN"] {
+        assert_eq!(
+            error_for(range(), value).await.as_deref(),
+            Some(invalid.as_str()),
+            "{value}"
+        );
+    }
+    assert_eq!(
+        error_for(pct(), "9.99").await.as_deref(),
+        Some("Au moins 10")
+    );
+    assert_eq!(
+        error_for(pct(), "90.01").await.as_deref(),
+        Some("Au plus 90")
+    );
+}

@@ -202,3 +202,127 @@ impl CreateFound {
         super::enum_values(self.0.iter(), enum_name)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::migration::{
+        data::key::sample_key,
+        types::{ParsedColumn, ParsedIndex},
+    };
+
+    fn schema(name: &str) -> ParsedSchema {
+        ParsedSchema {
+            table_name: name.into(),
+            ..ParsedSchema::default()
+        }
+    }
+
+    fn column() -> ParsedColumn {
+        ParsedColumn {
+            name: "note".into(),
+            ..ParsedColumn::default()
+        }
+    }
+
+    fn index() -> ParsedIndex {
+        ParsedIndex {
+            name: "idx_note".into(),
+            columns: vec!["note".into()],
+            unique: false,
+        }
+    }
+
+    fn value(enum_name: &str, value: &str) -> CreateEnumValue {
+        CreateEnumValue {
+            enum_name: enum_name.into(),
+            value: value.into(),
+        }
+    }
+
+    // One couple of each kind: each accessor hands back its own kind, whole,
+    // and only that.
+    fn one_of_each() -> CreateFound {
+        CreateFound(vec![
+            Create::Table(CreateTable {
+                table: schema("plats"),
+            }),
+            Create::Column(CreateColumn {
+                table: "plats".into(),
+                column: column(),
+            }),
+            Create::Key(CreateKey {
+                table: "plats".into(),
+                key: sample_key(),
+            }),
+            Create::Index(CreateIndex {
+                table: "plats".into(),
+                index: index(),
+            }),
+            Create::EnumType(CreateEnumType {
+                name: "mood".into(),
+                values: vec!["Happy".into()],
+            }),
+            Create::EnumValue(value("mood", "Sad")),
+            Create::EnumValue(value("kind", "Big")),
+        ])
+    }
+
+    #[test]
+    fn each_accessor_hands_back_its_own_kind() {
+        let found = one_of_each();
+        assert_eq!(
+            found.tables(),
+            [CreateTable {
+                table: schema("plats")
+            }]
+        );
+        assert_eq!(
+            found.columns(),
+            [CreateColumn {
+                table: "plats".into(),
+                column: column()
+            }]
+        );
+        assert_eq!(
+            found.keys(),
+            [CreateKey {
+                table: "plats".into(),
+                key: sample_key()
+            }]
+        );
+        assert_eq!(
+            found.indexes(),
+            [CreateIndex {
+                table: "plats".into(),
+                index: index()
+            }]
+        );
+        assert_eq!(
+            found.enum_types(),
+            [CreateEnumType {
+                name: "mood".into(),
+                values: vec!["Happy".into()]
+            }]
+        );
+    }
+
+    #[test]
+    fn the_values_of_an_enum_are_those_of_that_enum_only() {
+        let found = one_of_each();
+        assert_eq!(found.enum_values("mood"), [value("mood", "Sad")]);
+        assert_eq!(found.enum_values("kind"), [value("kind", "Big")]);
+        assert!(found.enum_values("other").is_empty());
+    }
+
+    #[test]
+    fn nothing_found_hands_back_nothing() {
+        let found = CreateFound::default();
+        assert!(found.tables().is_empty());
+        assert!(found.columns().is_empty());
+        assert!(found.keys().is_empty());
+        assert!(found.indexes().is_empty());
+        assert!(found.enum_types().is_empty());
+        assert!(found.enum_values("mood").is_empty());
+    }
+}

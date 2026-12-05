@@ -307,6 +307,80 @@ mod tests {
         assert!(proof.is_err(), "no longer the user's");
     }
 
+    const OWN_UPDATE: [bool; 7] = [false, false, false, false, false, true, false];
+    const FULL_UPDATE: [bool; 7] = [false, false, false, true, false, false, false];
+
+    /// A write that sets no column of the row replays the proof's conditions:
+    /// the row still the user's, it goes; the row gone to another owner, or
+    /// deleted, it is refused as a stale row.
+    #[tokio::test]
+    async fn a_list_write_goes_while_the_row_is_still_the_users() {
+        let db = db().await;
+        let owner = staff(pk(10), "notes", OWN_UPDATE);
+        let ctx = GateCtx {
+            db: &db,
+            user: &owner,
+        };
+        let proof = authorize_row::<Update, note::Entity>(&ctx, 1)
+            .await
+            .unwrap();
+        still_granted(proof, &db).await.unwrap();
+        assert_eq!(
+            owner_of(&db, 1).await,
+            Some(Some(pk(10))),
+            "nothing is written"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_list_write_is_refused_if_the_row_changed_owner_in_between() {
+        let db = db().await;
+        let owner = staff(pk(10), "notes", OWN_UPDATE);
+        let ctx = GateCtx {
+            db: &db,
+            user: &owner,
+        };
+        let proof = authorize_row::<Update, note::Entity>(&ctx, 1)
+            .await
+            .unwrap();
+        reassign(&db, 1, pk(20)).await;
+        let err = still_granted(proof, &db).await.unwrap_err();
+        assert_eq!(*err.reason(), RefusalReason::StaleRow);
+    }
+
+    #[tokio::test]
+    async fn a_list_write_is_refused_if_the_row_vanished_in_between() {
+        let db = db().await;
+        let owner = staff(pk(10), "notes", OWN_UPDATE);
+        let ctx = GateCtx {
+            db: &db,
+            user: &owner,
+        };
+        let proof = authorize_row::<Update, note::Entity>(&ctx, 1)
+            .await
+            .unwrap();
+        note::Entity::delete_by_id(1).exec(&*db).await.unwrap();
+        let err = still_granted(proof, &db).await.unwrap_err();
+        assert_eq!(*err.reason(), RefusalReason::StaleRow);
+    }
+
+    /// The same change of owner costs a full right nothing: its proof never
+    /// named an owner.
+    #[tokio::test]
+    async fn a_list_write_under_a_full_right_ignores_the_owner() {
+        let db = db().await;
+        let editor = staff(pk(10), "notes", FULL_UPDATE);
+        let ctx = GateCtx {
+            db: &db,
+            user: &editor,
+        };
+        let proof = authorize_row::<Update, note::Entity>(&ctx, 1)
+            .await
+            .unwrap();
+        reassign(&db, 1, pk(20)).await;
+        still_granted(proof, &db).await.unwrap();
+    }
+
     #[tokio::test]
     async fn a_delete_lands_once_and_a_vanished_row_is_refused() {
         let db = db().await;
@@ -564,5 +638,108 @@ mod foreign_key_tests {
         assert!(
             matches!(linked_delete_error(unique), DbErr::Custom(message) if message.contains("unique"))
         );
+    }
+}
+
+#[cfg(test)]
+#[cfg(feature = "sqlite")]
+mod driver_tests {
+    use sea_orm::{ConnectionTrait, Database, DbErr, RuntimeErr};
+
+    use super::{driver_reports_foreign_key, is_foreign_key_violation, linked_delete_error};
+
+    async fn linked() -> sea_orm::DatabaseConnection {
+        let db = Database::connect("sqlite::memory:").await.unwrap();
+        for sql in [
+            "CREATE TABLE parent (id INTEGER PRIMARY KEY)",
+            "CREATE TABLE child (id INTEGER PRIMARY KEY, parent_id INTEGER NOT NULL REFERENCES parent(id), tag TEXT UNIQUE)",
+            "INSERT INTO parent (id) VALUES (1)",
+            "INSERT INTO child (id, parent_id, tag) VALUES (1, 1, 'taken')",
+        ] {
+            db.execute_unprepared(sql).await.unwrap();
+        }
+        db
+    }
+
+    /// The error the driver gives for a row pointing at nothing.
+    async fn blocked_by_a_foreign_key() -> DbErr {
+        linked()
+            .await
+            .execute_unprepared("INSERT INTO child (id, parent_id) VALUES (2, 99)")
+            .await
+            .unwrap_err()
+    }
+
+    async fn unique_violation() -> DbErr {
+        linked()
+            .await
+            .execute_unprepared("INSERT INTO child (id, parent_id, tag) VALUES (2, 1, 'taken')")
+            .await
+            .unwrap_err()
+    }
+
+    fn runtime(err: DbErr) -> RuntimeErr {
+        match err {
+            DbErr::Exec(runtime) | DbErr::Query(runtime) | DbErr::Conn(runtime) => runtime,
+            other => panic!("not a driver error: {other:?}"),
+        }
+    }
+
+    /// The driver's own answer, from the three variants it reports through.
+    #[tokio::test]
+    async fn the_driver_names_a_blocked_foreign_key_whichever_variant_carries_it() {
+        assert!(driver_reports_foreign_key(
+            &blocked_by_a_foreign_key().await
+        ));
+        let wrapped = [
+            DbErr::Exec(runtime(blocked_by_a_foreign_key().await)),
+            DbErr::Query(runtime(blocked_by_a_foreign_key().await)),
+            DbErr::Conn(runtime(blocked_by_a_foreign_key().await)),
+        ];
+        for err in wrapped {
+            assert!(driver_reports_foreign_key(&err), "{err:?}");
+        }
+    }
+
+    #[tokio::test]
+    async fn the_driver_does_not_name_any_other_error_a_foreign_key() {
+        let unique = unique_violation().await;
+        assert!(matches!(unique, DbErr::Exec(_)), "{unique:?}");
+        assert!(!driver_reports_foreign_key(&unique));
+        let wrapped = [
+            DbErr::Query(runtime(unique_violation().await)),
+            DbErr::Conn(runtime(unique_violation().await)),
+        ];
+        for err in wrapped {
+            assert!(!driver_reports_foreign_key(&err), "{err:?}");
+        }
+        assert!(!driver_reports_foreign_key(&DbErr::Exec(
+            RuntimeErr::Internal("foreign key constraint".into())
+        )));
+        assert!(!driver_reports_foreign_key(&DbErr::Custom(
+            "FOREIGN KEY constraint failed".into()
+        )));
+        assert!(!driver_reports_foreign_key(&DbErr::RecordNotFound(
+            "x".into()
+        )));
+    }
+
+    /// The wording fallback and the driver agree on a real error; a unique
+    /// violation is left as it came.
+    #[tokio::test]
+    async fn a_real_blocked_delete_is_a_linked_record_and_a_real_unique_violation_is_not() {
+        let err = blocked_by_a_foreign_key().await;
+        assert!(is_foreign_key_violation(&err));
+        let shown = linked_delete_error(err).to_string();
+        assert!(
+            !shown.to_ascii_lowercase().contains("foreign key"),
+            "{shown}"
+        );
+        assert!(!shown.contains("child"), "{shown}");
+
+        let unique = unique_violation().await;
+        assert!(!is_foreign_key_violation(&unique));
+        let kept = linked_delete_error(unique).to_string();
+        assert!(kept.to_ascii_lowercase().contains("unique"), "{kept}");
     }
 }

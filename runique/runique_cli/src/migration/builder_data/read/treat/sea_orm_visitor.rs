@@ -177,3 +177,46 @@ impl SeaOrmVisitor {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn up(body: &str) -> String {
+        format!("impl MigrationTrait for Migration {{ async fn up(&self) {{ {body} }} }}")
+    }
+
+    // `method == "table"`: the table is the one `.table(..)` names, whatever
+    // the calls chained after it take as their first string.
+    #[test]
+    fn the_table_is_the_one_the_table_call_names() {
+        let source = up(r#"manager.create_table(
+                Table::create()
+                    .table(Alias::new("users"))
+                    .col(ColumnDef::new(Alias::new("id")).integer().primary_key())
+                    .col(ColumnDef::new(Alias::new("name")).string().not_null())
+                    .to_owned(),
+            )"#);
+        let schema = parse_seaorm_source(&source).unwrap();
+        assert_eq!(schema.table_name, "users");
+        assert_eq!(schema.primary_key.unwrap().name, "id");
+        assert_eq!(schema.columns.len(), 1);
+        assert_eq!(schema.columns[0].name, "name");
+    }
+
+    #[test]
+    fn without_a_table_call_no_table_is_taken_from_another_call() {
+        let source = up(r#"Table::create()
+                .col(ColumnDef::new(Alias::new("id")).integer().primary_key())
+                .to_owned()"#);
+        assert!(parse_seaorm_source(&source).is_err());
+    }
+
+    #[test]
+    fn a_call_outside_up_is_not_read() {
+        let source = r#"impl MigrationTrait for Migration {
+            async fn down(&self) { Table::drop().table(Alias::new("users")).to_owned() }
+        }"#;
+        assert!(parse_seaorm_source(source).is_err());
+    }
+}

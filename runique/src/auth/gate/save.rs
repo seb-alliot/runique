@@ -2077,4 +2077,23 @@ mod tests {
         );
         assert_eq!(group_one(&db).await.responsable_id, pk(31));
     }
+
+    /// A list as it is stored: trimmed, in order, an empty value and a repeat
+    /// dropped, a value kept once it differs.
+    #[test]
+    fn a_list_is_stored_trimmed_without_empties_or_repeats() {
+        assert_eq!(joined("a,b,c"), "a,b,c");
+        assert_eq!(joined(" a , b ,c "), "a,b,c");
+        assert_eq!(joined("a,,b"), "a,b");
+        assert_eq!(joined(",a,"), "a");
+        assert_eq!(joined("a,a"), "a");
+        assert_eq!(joined("b,a,b,a"), "b,a");
+        assert_eq!(joined("a, a ,b"), "a,b");
+        assert_eq!(joined("ab,a"), "ab,a", "a prefix is no repeat");
+        assert_eq!(joined("a,,"), "a");
+        assert_eq!(joined("a,, ,a"), "a");
+        assert_eq!(joined(""), "");
+        assert_eq!(joined(" , ,"), "");
+        assert_eq!(joined("solo"), "solo");
+    }
 }

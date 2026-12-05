@@ -69,7 +69,8 @@ impl MiddlewareConfig {
         }
     }
 
-    /// Configuration for production (maximum security)
+    /// Production: `Host` checked against the allowed hosts, error pages
+    /// mounted, HTTP cache on, exclusive login off. The same as [`Default`].
     pub fn production() -> Self {
         Self {
             enable_host_validation: true,
@@ -79,7 +80,8 @@ impl MiddlewareConfig {
         }
     }
 
-    /// Configuration for development (more permissive)
+    /// Development: no `Host` check, error pages mounted, HTTP cache off (the
+    /// pages are never served stale), exclusive login off.
     pub fn development() -> Self {
         Self {
             enable_host_validation: false,
@@ -89,17 +91,7 @@ impl MiddlewareConfig {
         }
     }
 
-    /// Configuration for API (minimal)
-    pub fn api() -> Self {
-        Self {
-            enable_host_validation: true,
-            enable_debug_errors: true,
-            enable_cache: true,
-            exclusive_login: false,
-        }
-    }
-
-    /// Builder pattern for customization
+    /// The production settings, to adjust one by one with the methods below.
     pub fn custom() -> Self {
         Self::default()
     }

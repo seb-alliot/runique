@@ -14,6 +14,17 @@ Runique 4.0 keeps the 3.0.x security fixes and adds more (listed below). Runique
 
 ## Known Security Advisories
 
+### Active Advisories (4.1)
+
+#### Sign-in response time tells accounts hashed with another algorithm — Low, partly fixed in 4.1
+
+- **What it does**: at sign-in, an unknown name is checked against a dummy hash, to answer in the same time as a real account. That dummy hash was always Argon2. An account hashed with another algorithm is checked in that algorithm's time (in `--release` on a desktop machine: Argon2 ≈ 12 ms, bcrypt ≈ 170 ms, scrypt ≈ 280 ms): it stands apart from an unknown name, and whoever times the sign-in can guess which names exist.
+- **Who is affected**:
+  - Runique 4.0.x configured with bcrypt or scrypt: every account;
+  - any version, after a change of algorithm (from scrypt to bcrypt, for instance): the accounts that haven't signed in since, until their first successful sign-in, which redoes their hash with the new algorithm in `Auto` mode, or until their password is changed in `Manual` mode.
+- **How to protect yourself now**: if you change algorithm, plan a password change for every account already registered (for instance by sending each one the reset link): an account whose password is changed is hashed with the new algorithm and no longer stands apart. Turn on the sign-in attempt limit (`LoginGuard`, off by default), which reduces how many names a client can try.
+- **Fix**: Runique 4.1 makes the dummy hash with the configured algorithm (a custom one included): every account already in that algorithm answers in the same time as an unknown name. The change-of-algorithm case stays open: closing it would make every sign-in wait for the slowest algorithm's time, whichever one is chosen.
+
 ### Active Advisories (fixed in 4.0)
 
 #### `extend!{}` of the accounts table puts `password` and `is_active` in its admin form — High, fixed in 4.0

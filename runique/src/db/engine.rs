@@ -216,11 +216,94 @@ mod tests {
         );
     }
 
+    #[cfg(not(feature = "mysql"))]
+    #[test]
+    fn a_missing_mysql_driver_names_its_feature_and_both_fixes() {
+        use super::*;
+        let msg = verify_database_driver(&DatabaseEngine::MySQL).unwrap_err();
+        assert!(msg.contains("MySQL"), "{msg}");
+        assert!(msg.contains(env!("CARGO_PKG_VERSION")), "{msg}");
+        assert!(msg.contains(r#"features = ["mysql"]"#), "{msg}");
+        assert!(
+            msg.contains("cargo install runique-cli --features mysql --locked --force"),
+            "{msg}"
+        );
+        assert!(msg.contains(&format!("'{}'", compiled_engines())), "{msg}");
+    }
+
+    #[cfg(not(feature = "sqlite"))]
+    #[test]
+    fn a_missing_sqlite_driver_names_its_feature_and_both_fixes() {
+        use super::*;
+        let msg = verify_database_driver(&DatabaseEngine::SQLite).unwrap_err();
+        assert!(msg.contains("SQLite"), "{msg}");
+        assert!(msg.contains(env!("CARGO_PKG_VERSION")), "{msg}");
+        assert!(msg.contains(r#"features = ["sqlite"]"#), "{msg}");
+        assert!(
+            msg.contains("cargo install runique-cli --features sqlite --locked --force"),
+            "{msg}"
+        );
+        assert!(msg.contains(&format!("'{}'", compiled_engines())), "{msg}");
+    }
+
+    // The engine the message talks about is the one asked for, not the one
+    // the build lacks first.
+    #[cfg(not(all(feature = "postgres", feature = "mysql", feature = "sqlite")))]
+    #[test]
+    fn the_refusal_names_the_engine_it_was_asked_for() {
+        use super::*;
+        let msg = driver_not_enabled(&DatabaseEngine::MySQL, "mysql");
+        assert!(msg.contains("MySQL"), "{msg}");
+        assert!(msg.contains("mysql"), "{msg}");
+        assert!(!msg.contains("PostgreSQL"), "{msg}");
+        assert!(msg.contains(env!("CARGO_PKG_VERSION")), "{msg}");
+    }
+
+    // Exactly the engines this build has, and "none" for a build with no engine.
+    #[cfg(not(all(feature = "postgres", feature = "mysql", feature = "sqlite")))]
+    #[test]
+    fn the_compiled_engines_are_exactly_those_of_the_build() {
+        use super::*;
+        let listed = compiled_engines();
+        let expected = [
+            (cfg!(feature = "postgres"), "postgres"),
+            (cfg!(feature = "mysql"), "mysql"),
+            (cfg!(feature = "sqlite"), "sqlite"),
+        ];
+        if expected.iter().all(|(on, _)| !on) {
+            assert_eq!(listed, "none");
+            return;
+        }
+        let names: Vec<&str> = listed.split(", ").collect();
+        for (on, name) in expected {
+            assert_eq!(names.contains(&name), on, "{name} in {listed:?}");
+        }
+        assert_eq!(
+            names.len(),
+            expected.iter().filter(|(on, _)| *on).count(),
+            "{listed:?}"
+        );
+    }
+
     #[cfg(feature = "sqlite")]
     #[test]
     fn a_compiled_driver_passes() {
         use super::*;
         assert!(verify_database_driver(&DatabaseEngine::SQLite).is_ok());
+    }
+
+    #[cfg(feature = "postgres")]
+    #[test]
+    fn a_compiled_postgres_driver_passes() {
+        use super::*;
+        assert!(verify_database_driver(&DatabaseEngine::PostgreSQL).is_ok());
+    }
+
+    #[cfg(feature = "mysql")]
+    #[test]
+    fn a_compiled_mysql_driver_passes() {
+        use super::*;
+        assert!(verify_database_driver(&DatabaseEngine::MySQL).is_ok());
     }
 
     #[test]

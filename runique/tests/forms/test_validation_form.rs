@@ -515,3 +515,86 @@ async fn a_readonly_field_keeps_its_value_whatever_is_sent() {
     assert_eq!(form.cleaned::<String>("prix").as_deref(), Some("10"));
     assert_eq!(form.cleaned::<String>("note").as_deref(), Some("hello"));
 }
+
+// ═══════════════════════════════════════════════════════════════
+// Défauts de `allow_get` / `allow_post` (survivants cargo-mutants, 2026-12-04)
+// ═══════════════════════════════════════════════════════════════
+
+/// A form that overrides neither hook.
+struct DefaultHooksForm {
+    form: Forms,
+}
+
+impl FormAccess for DefaultHooksForm {
+    fn register_fields(form: &mut Forms) {
+        form.field(&TextField::text("q").required());
+    }
+    fn from_form(form: Forms) -> Self {
+        Self { form }
+    }
+    fn forms(&self) -> &Forms {
+        &self.form
+    }
+    fn forms_mut(&mut self) -> &mut Forms {
+        &mut self.form
+    }
+}
+
+impl RuniqueForm for DefaultHooksForm {}
+
+#[tokio::test]
+async fn by_default_a_get_never_validates_even_sent_with_data() {
+    let engine = build_engine().await;
+    let mut data = HashMap::new();
+    data.insert("q".to_string(), "rust".to_string());
+    let request = build_handler_req(engine, None, named(data), Method::GET).await;
+    let form: DefaultHooksForm = request.form(NAME);
+
+    assert!(form.is_submitted(), "the data did reach the form");
+    assert!(
+        !form.allow_get(&request),
+        "a crafted link validates nothing"
+    );
+    let Err(form) = ValidationForm::try_form(form, &request).await else {
+        panic!("a GET validated by default");
+    };
+    assert!(!form.forms().has_errors(), "is_valid() never ran");
+}
+
+#[tokio::test]
+async fn by_default_a_writing_method_validates_only_a_submitted_form() {
+    let engine = build_engine().await;
+
+    // DELETE sent empty: named, but nothing filled, so not submitted.
+    let request =
+        build_handler_req(engine.clone(), None, named(HashMap::new()), Method::DELETE).await;
+    let form: DefaultHooksForm = request.form(NAME);
+    assert!(!form.is_submitted());
+    assert!(!form.allow_post(&request));
+    let Err(form) = ValidationForm::try_form(form, &request).await else {
+        panic!("an unsubmitted form validated");
+    };
+    assert!(
+        !form.forms().has_errors(),
+        "is_valid() never ran: no required error"
+    );
+
+    // The same method with a value: submitted, validated.
+    let mut data = HashMap::new();
+    data.insert("q".to_string(), "rust".to_string());
+    let request =
+        build_handler_req(engine.clone(), None, named(data.clone()), Method::DELETE).await;
+    let form: DefaultHooksForm = request.form(NAME);
+    assert!(form.is_submitted());
+    assert!(form.allow_post(&request));
+    assert!(ValidationForm::try_form(form, &request).await.is_ok());
+
+    // A POST is always a submission, even empty: its required error shows.
+    let request = build_handler_req(engine, None, named(HashMap::new()), Method::POST).await;
+    let form: DefaultHooksForm = request.form(NAME);
+    assert!(form.allow_post(&request));
+    let Err(form) = ValidationForm::try_form(form, &request).await else {
+        panic!("a required field left empty validated");
+    };
+    assert!(form.forms().errors().contains_key("q"));
+}

@@ -119,7 +119,7 @@ if !ok {
 }
 ```
 
-> Une valeur **saisie** par le visiteur est toujours hachée par `finalize()`, même si elle ressemble à un hash : stockée telle quelle, elle imposerait des paramètres de coût choisis par lui. Seule une valeur posée par le code (`add_value`, `set_value`) et déjà reconnue comme un hash (Argon2 `$argon2id$`/`$argon2i$`/`$argon2d$`, bcrypt `$2`, scrypt `$scrypt$`) est gardée telle quelle.
+> Une valeur **saisie** par le visiteur est toujours hachée par `finalize()`, même si elle ressemble à un hash : stockée telle quelle, elle imposerait des paramètres de coût choisis par lui. Seule une valeur posée par le code (`add_value`, `set_value`) et déjà reconnue comme un hash (Argon2 `$argon2id$`/`$argon2i$`/`$argon2d$`, bcrypt `$2`, scrypt `$scrypt$`) est gardée telle quelle. Avec un hacheur personnel (`Manual::Custom`), c'est son `is_hash` qui reconnaît ses propres hashs. Un mot de passe que `finalize()` a déjà haché ne l'est jamais une seconde fois.
 >
 > Dans un formulaire de **connexion**, `finalize()` hacherait donc le mot de passe saisi avant la comparaison, et la connexion échouerait toujours. C'est pourquoi `.no_hash()` est obligatoire sur le champ password d'un formulaire de connexion. Validez avec `try_form`, puis passez le mot de passe à `authenticate_user` (qui le vérifie en temps constant, même pour un nom inconnu).
 >

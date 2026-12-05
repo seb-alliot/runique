@@ -34,6 +34,7 @@
     "provider_exit_code": "Il provider ha restituito un errore (codice di uscita {})",
     "provider_stdin_failed": "Errore di scrittura su stdin: {}",
     "provider_output_invalid": "Output del provider non valido (UTF-8): {}",
+    "provider_output_empty": "Il provider non ha restituito nulla: nessun account viene creato con una password vuota",
     "hashing_failed": "Errore di hashing: {}",
     "account_not_read_back": "l'account è stato inserito ma non è stato possibile rileggerlo"
   },

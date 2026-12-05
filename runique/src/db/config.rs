@@ -1411,4 +1411,81 @@ mod tests {
             DatabaseEngine::SQLite
         );
     }
+
+    /// Every variable the environment configuration reads, set from `vars`
+    /// (the others blank, which reads as absent and keeps a `.env` from filling
+    /// them), then `displayed_name` read, then everything removed again.
+    fn displayed_name_with(vars: &[(&str, &str)]) -> Option<String> {
+        const KEYS: [&str; 7] = [
+            "DATABASE_URL",
+            "DB_ENGINE",
+            "DB_USER",
+            "DB_PASSWORD",
+            "DB_HOST",
+            "DB_PORT",
+            "DB_NAME",
+        ];
+        for key in KEYS {
+            let value = vars
+                .iter()
+                .find(|(name, _)| *name == key)
+                .map_or("", |(_, value)| *value);
+            unsafe { env::set_var(key, value) };
+        }
+        let shown = DatabaseConfig::displayed_name();
+        for key in KEYS {
+            unsafe { env::remove_var(key) };
+        }
+        shown
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn the_displayed_name_is_the_one_of_the_environments_configuration() {
+        assert_eq!(
+            displayed_name_with(&[("DATABASE_URL", "postgres://bob:secret@db:5432/shop")])
+                .as_deref(),
+            Some("shop")
+        );
+        assert_eq!(
+            displayed_name_with(&[("DATABASE_URL", "mysql://bob:secret@db:3306/other")]).as_deref(),
+            Some("other")
+        );
+        // No address: the `DB_*` keys are read the way `from_env` connects.
+        assert_eq!(
+            displayed_name_with(&[
+                ("DB_ENGINE", "postgres"),
+                ("DB_USER", "bob"),
+                ("DB_PASSWORD", "secret"),
+                ("DB_NAME", "from_keys"),
+            ])
+            .as_deref(),
+            Some("from_keys")
+        );
+        // The address wins over the keys.
+        assert_eq!(
+            displayed_name_with(&[
+                ("DATABASE_URL", "postgres://bob:secret@db:5432/from_url"),
+                ("DB_ENGINE", "postgres"),
+                ("DB_USER", "bob"),
+                ("DB_PASSWORD", "secret"),
+                ("DB_NAME", "from_keys"),
+            ])
+            .as_deref(),
+            Some("from_url")
+        );
+    }
+
+    // The other side: no usable configuration gives nothing rather than a
+    // made-up name.
+    #[test]
+    #[serial_test::serial]
+    fn the_displayed_name_is_absent_without_a_usable_configuration() {
+        assert_eq!(displayed_name_with(&[("DB_ENGINE", "cassandra")]), None);
+        assert_eq!(displayed_name_with(&[("DB_USER", "bob")]), None);
+        assert_eq!(
+            displayed_name_with(&[("DATABASE_URL", "postgres://bob:secret@db:5432")]),
+            None
+        );
+    }
 }

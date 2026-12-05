@@ -4305,3 +4305,195 @@ async fn an_admin_override_reading_an_unknown_variable_refuses_the_boot() {
         "{err}"
     );
 }
+
+// ── Boundaries of the admin's own routes ──────────────────────────────────
+
+/// Exactly a page of rows is accepted, one more is refused whole: nothing is
+/// written by the refused request, one history row per row by the accepted one.
+#[tokio::test]
+#[serial]
+async fn a_grouped_action_accepts_exactly_a_page_of_rows_and_refuses_one_more() {
+    let base = spawn_with("", probe_routes()).await;
+    let client = signed_in(&base, SUPERUSER).await;
+    let updates = |history: &str| history.matches("update probe_notes").count();
+
+    let one_too_many = ["1"; 11].join(",");
+    bulk(&client, &base, &one_too_many, "a0", true).await;
+    let history = text(&client, format!("{base}/probe/history")).await;
+    assert_eq!(updates(&history), 0, "11 rows: refused, nothing written");
+    assert_eq!(
+        text(&client, format!("{base}/probe/row/1")).await,
+        "seed|kept|C1|-"
+    );
+
+    let a_page = ["1"; 10].join(",");
+    let done = bulk(&client, &base, &a_page, "a0", true).await;
+    assert_eq!(done.status(), reqwest::StatusCode::SEE_OTHER);
+    let history = text(&client, format!("{base}/probe/history")).await;
+    assert_eq!(updates(&history), 10, "10 rows: all written");
+    assert_eq!(
+        text(&client, format!("{base}/probe/row/1")).await,
+        "seed|kept|C1|OK"
+    );
+}
+
+/// The history's `resource` filter keeps that model's entries and no other's.
+#[tokio::test]
+#[serial]
+async fn the_history_filter_keeps_only_the_resource_asked() {
+    let base = spawn_with("", probe_routes()).await;
+    let superuser = signed_in(&base, SUPERUSER).await;
+    text(
+        &superuser,
+        format!("{base}/gated/probe/1?{}", sent("changed")),
+    )
+    .await;
+    text(&superuser, format!("{base}/probe/trace-account")).await;
+    let history = |query: &'static str| {
+        let superuser = superuser.clone();
+        let url = format!("{base}/secret-admin/history{query}");
+        async move { text(&superuser, url).await }
+    };
+
+    let all = history("").await;
+    assert!(
+        all.contains("traced-account"),
+        "unfiltered: the accounts' entry"
+    );
+    assert!(first_entry_link(&all).is_some());
+
+    let users = history("?resource=users").await;
+    assert!(users.contains("traced-account"), "users: its own entry");
+
+    let notes = history("?resource=probe_notes").await;
+    assert!(
+        !notes.contains("traced-account"),
+        "probe_notes: not the accounts'"
+    );
+    assert!(
+        first_entry_link(&notes).is_some(),
+        "probe_notes: its own entry"
+    );
+
+    let unknown = history("?resource=nothing").await;
+    assert!(!unknown.contains("traced-account"));
+    assert!(first_entry_link(&unknown).is_none(), "unknown: empty");
+}
+
+/// The admin's prefix without its trailing slash leads to the dashboard, for good.
+#[tokio::test]
+#[serial]
+async fn the_prefix_without_its_slash_redirects_permanently_to_the_dashboard() {
+    for (mount, url_prefix) in [("", ""), ("mnt", "/mnt")] {
+        let base = spawn_with(mount, routes()).await;
+        let admin = signed_in(&base, ADMIN).await;
+        let resp = fetch(&admin, format!("{base}{url_prefix}/secret-admin"), None).await;
+        assert_eq!(
+            resp.status(),
+            reqwest::StatusCode::PERMANENT_REDIRECT,
+            "mount {mount:?}"
+        );
+        assert_eq!(
+            location(&resp),
+            Some(format!("{url_prefix}/secret-admin/").as_str()),
+            "mount {mount:?}"
+        );
+    }
+}
+
+/// `?from=logout` shows the form even to a signed-in admin (his own logout
+/// brings him here); any other `from` is no reason to.
+#[tokio::test]
+#[serial]
+async fn only_from_logout_shows_the_login_form_to_a_signed_in_admin() {
+    let base = spawn_with("", probe_routes()).await;
+    let login = format!("{base}/secret-admin/login");
+    let admin = signed_in(&base, ADMIN).await;
+
+    let resp = fetch(&admin, format!("{login}?from=logout"), None).await;
+    assert_eq!(
+        resp.status(),
+        reqwest::StatusCode::OK,
+        "from=logout: the form"
+    );
+
+    for query in ["?from=x", "?from=", "?from=logoutx", "?other=logout", ""] {
+        let resp = fetch(&admin, format!("{login}{query}"), None).await;
+        assert_eq!(
+            location(&resp),
+            Some("/secret-admin/"),
+            "{query:?}: the dashboard"
+        );
+    }
+
+    let anonymous = fetch(&client(), format!("{login}?from=x"), None).await;
+    assert_eq!(
+        anonymous.status(),
+        reqwest::StatusCode::OK,
+        "anonymous: the form"
+    );
+}
+
+/// The template toggle answers with a redirect to the dashboard, each time.
+#[tokio::test]
+#[serial]
+async fn the_template_toggle_redirects_to_the_dashboard_and_the_dashboard_still_serves() {
+    let base = spawn_with("", probe_routes()).await;
+    let superuser = signed_in(&base, SUPERUSER).await;
+    for round in ["on", "off"] {
+        let resp = fetch(
+            &superuser,
+            format!("{base}/secret-admin/toggle-template"),
+            None,
+        )
+        .await;
+        assert_eq!(resp.status(), reqwest::StatusCode::SEE_OTHER, "{round}");
+        assert_eq!(location(&resp), Some("/secret-admin/"), "{round}");
+        let dashboard = fetch(&superuser, format!("{base}/secret-admin/"), None).await;
+        assert_eq!(dashboard.status(), reqwest::StatusCode::OK, "{round}");
+    }
+}
+
+/// The groups' floor right, ticked on an admin's grid, is saved as any other:
+/// the admin then reads the groups he answers for.
+#[tokio::test]
+#[serial]
+async fn a_floor_right_on_the_groups_is_saved_from_an_admins_grid() {
+    let base = spawn_with("", probe_routes()).await;
+    let su = signed_in(&base, SUPERUSER).await;
+    let admin = signed_in(&base, ADMIN).await;
+    let list = format!("{base}/secret-admin/groupes/list");
+
+    let before = fetch(&admin, list.clone(), None).await;
+    assert_ne!(
+        before.status(),
+        reqwest::StatusCode::OK,
+        "no right on the groups yet"
+    );
+
+    let saved = save_grid(
+        &su,
+        &base,
+        ADMIN,
+        &["t__groupes__read_own", "c__groupes__nom__read"],
+    )
+    .await;
+    assert_eq!(
+        location(&saved),
+        Some(format!("/secret-admin/users/{}/detail", pk(ADMIN)).as_str())
+    );
+    let after = fetch(&admin, list.clone(), None).await;
+    assert_eq!(after.status(), reqwest::StatusCode::OK, "read_own: saved");
+    let body = after.text().await.unwrap();
+    assert!(body.contains("relecteurs"), "the groups he answers for");
+    assert!(!body.contains("orphelins"), "not the one of another");
+
+    // The full right is not the floor: refused whole, the saved grid stays.
+    save_grid(&su, &base, ADMIN, &["t__groupes__read"]).await;
+    let still = fetch(&admin, list, None).await;
+    assert_eq!(
+        still.status(),
+        reqwest::StatusCode::OK,
+        "refused: unchanged"
+    );
+}

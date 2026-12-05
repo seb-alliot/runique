@@ -92,7 +92,6 @@ pub use up::apply::{
     },
     renamed_table, scan_entities, without_marker,
 };
-pub(crate) use utils::{lib_file::initial_lib, migration_status::collect_data::lib_modules};
 pub use utils::{
     Couple,
     lib_file::lib_path,
@@ -103,3 +102,4 @@ pub use utils::{
     of_table,
     treat::destructive::treat::*,
 };
+pub(crate) use utils::{lib_file::initial_lib, migration_status::collect_data::lib_modules};

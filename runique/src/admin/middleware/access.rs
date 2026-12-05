@@ -672,6 +672,24 @@ mod declared_route_constraint_tests {
         }
     }
 
+    /// The database not answering says nothing about the account: neither the
+    /// handler nor a redirect, and the session is left alone.
+    #[tokio::test]
+    async fn an_account_that_cannot_be_read_gets_a_503_and_no_handler() {
+        let engine = engine().await;
+        let (status, _) = call(engine.clone(), Some(pk(1))).await;
+        assert_eq!(status, StatusCode::OK, "readable: served");
+
+        engine
+            .db
+            .execute_unprepared("DROP TABLE eihwaz_users")
+            .await
+            .unwrap();
+        let (status, body) = call(engine, Some(pk(1))).await;
+        assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(body, "");
+    }
+
     /// Checked here too: a session the auth middleware couldn't close still
     /// holds its `user_id`, and must not reach an admin route.
     #[tokio::test]

@@ -34,6 +34,7 @@
     "provider_exit_code": "Provider returned an error (exit code {})",
     "provider_stdin_failed": "Error writing to stdin: {}",
     "provider_output_invalid": "Invalid provider output (UTF-8): {}",
+    "provider_output_empty": "The provider returned nothing: no account is created with an empty password",
     "hashing_failed": "Hashing error: {}",
     "account_not_read_back": "the account was inserted but could not be read back"
   },

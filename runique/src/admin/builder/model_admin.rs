@@ -907,6 +907,154 @@ mod tests {
     }
 
     #[test]
+    fn a_given_form_field_of_the_wrong_type_on_the_account_table_is_not_a_rank_flag() {
+        use crate::forms::fields::BooleanField;
+        #[derive(serde::Serialize, Debug, Clone)]
+        #[serde(transparent)]
+        struct Menteur {
+            form: crate::forms::Forms,
+        }
+        impl crate::forms::FormAccess for Menteur {
+            fn register_fields(form: &mut crate::forms::Forms) {
+                form.field(&BooleanField::new("username"));
+            }
+            crate::impl_form_access!();
+        }
+        impl crate::forms::RuniqueForm for Menteur {}
+        impl crate::forms::FormEntity for Menteur {
+            type Entity = user::Entity;
+        }
+        let error = ModelAdmin::<user::Entity>::new()
+            .with_form::<Menteur>()
+            .validate()
+            .unwrap_err();
+        assert!(
+            error.contains("with_form: `username`: the form's field can't hold this column's type"),
+            "{error}"
+        );
+        assert!(!error.contains("rank flag"), "{error}");
+    }
+
+    #[test]
+    fn a_declared_field_missing_from_the_given_form_names_that_form() {
+        use crate::forms::fields::TextField;
+        article_form!(Pauvre, |form| {
+            form.field(&TextField::text("title"));
+        });
+        let error = ModelAdmin::<article::Entity>::new()
+            .with_form::<Pauvre>()
+            .form(|f| f.fields([article::Column::Title, article::Column::Summary]))
+            .validate()
+            .unwrap_err();
+        assert!(
+            error.contains("fields: `summary` is not a field of the form given to `with_form`"),
+            "{error}"
+        );
+        assert!(!error.contains("of the model's form"), "{error}");
+    }
+
+    #[test]
+    fn an_action_on_a_rank_flag_or_the_activation_is_refused_alone() {
+        for (column, name) in [
+            (user::Column::IsSuperuser, "is_superuser"),
+            (user::Column::IsDirigeant, "is_dirigeant"),
+            (user::Column::IsAdmin, "is_admin"),
+            (user::Column::IsActive, "is_active"),
+        ] {
+            let error = ModelAdmin::<user::Entity>::new()
+                .list(|l| l.action(column, false, "Agir"))
+                .validate()
+                .unwrap_err();
+            for other in ["is_superuser", "is_dirigeant", "is_admin", "is_active"] {
+                assert_eq!(
+                    error.contains(&format!("`{other}` has its own rules")),
+                    other == name,
+                    "{name} / {other}: {error}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn an_action_on_an_ordinary_column_has_no_own_rules() {
+        let errors = ModelAdmin::<user::Entity>::new()
+            .list(|l| l.action(user::Column::Username, "x", "Renommer"))
+            .validate()
+            .err()
+            .unwrap_or_default();
+        assert!(
+            !errors.contains("has its own rules"),
+            "an ordinary column keeps the grouped action: {errors}"
+        );
+    }
+
+    #[test]
+    fn shape_orders_fields_as_declared_and_keeps_the_model_order_without_form() {
+        use crate::forms::FormAccess;
+        let fresh = || {
+            let mut form = crate::forms::Forms::new("");
+            <article::ArticleForm as FormAccess>::register_fields(&mut form);
+            form
+        };
+        let user_fields = |form: &crate::forms::Forms| {
+            form.fields
+                .keys()
+                .filter(|k| {
+                    k.as_str() != crate::security::constants::CSRF_TOKEN_KEY
+                        && k.as_str() != crate::forms::constants::FORM_NAME_KEY
+                })
+                .cloned()
+                .collect::<Vec<_>>()
+        };
+
+        let declared = ModelAdmin::<article::Entity>::new()
+            .form(|f| f.fields([article::Column::Status, article::Column::Title]));
+        let mut form = fresh();
+        declared.shape(&mut form, |_| true, |_| true);
+        assert_eq!(user_fields(&form), ["status", "title"]);
+
+        let undeclared = ModelAdmin::<article::Entity>::new();
+        let mut form = fresh();
+        undeclared.shape(&mut form, |_| true, |_| true);
+        assert_eq!(
+            user_fields(&form),
+            ["title", "status", "summary", "published", "token"]
+        );
+    }
+
+    #[test]
+    fn shape_labels_declared_columns_and_locks_what_is_not_writable_except_the_hidden_ones() {
+        use crate::forms::FormAccess;
+        let admin = ModelAdmin::<article::Entity>::new().form(|f| {
+            f.fields([article::Column::Title, article::Column::Status])
+                .labels([(article::Column::Title, "Intitulé")])
+        });
+        let mut form = crate::forms::Forms::new("");
+        <article::ArticleForm as FormAccess>::register_fields(&mut form);
+        admin.shape(&mut form, |_| true, |name| name == "status");
+
+        assert_eq!(form.fields.get("title").unwrap().label(), "Intitulé");
+        assert_ne!(form.fields.get("status").unwrap().label(), "Intitulé");
+        assert!(form.fields.get("title").unwrap().is_locked());
+        assert!(!form.fields.get("status").unwrap().is_locked());
+        assert!(
+            !form
+                .fields
+                .get(crate::security::constants::CSRF_TOKEN_KEY)
+                .unwrap()
+                .is_locked()
+        );
+        assert!(
+            !form
+                .fields
+                .get(crate::forms::constants::FORM_NAME_KEY)
+                .unwrap()
+                .is_locked()
+        );
+        assert!(form.fields.get("summary").is_none(), "undeclared: dropped");
+    }
+
+    #[test]
     fn a_consistent_admin_is_accepted() {
         let admin = ModelAdmin::<Entity>::new()
             .list(|l| l.display([Column::Id, Column::OwnerId]).links([Column::Id]))
@@ -1214,6 +1362,33 @@ mod tests {
             .unwrap();
         let past = past.filters.into_iter().next().unwrap();
         assert_eq!((past.values.len(), past.page, past.has_next), (2, 1, true));
+    }
+
+    /// Exactly `size` values left: no next page. One more: there is one.
+    #[tokio::test]
+    async fn a_filter_has_no_next_page_when_the_values_fill_it_exactly() {
+        let db = db().await;
+        let reader = staff(
+            pk(10),
+            "notes",
+            [false, true, false, false, false, false, false],
+        );
+        let ctx = GateCtx {
+            db: &db,
+            user: &reader,
+        };
+        let proof = authorize_list::<Entity>(&ctx).unwrap();
+        let admin =
+            ModelAdmin::<Entity>::new().list(|l| l.display([Column::Id]).filter([Column::Id]));
+        for (size, has_next) in [(3, false), (4, false), (2, true)] {
+            let query = ListQuery {
+                filter_size: Some(size),
+                ..Default::default()
+            };
+            let page = admin.fetch_list(&db, &proof, &query, 25, 10).await.unwrap();
+            let group = page.filters.into_iter().next().unwrap();
+            assert_eq!(group.has_next, has_next, "size {size}");
+        }
     }
 
     #[tokio::test]

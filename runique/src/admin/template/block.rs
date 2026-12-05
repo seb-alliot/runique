@@ -300,6 +300,34 @@ mod tests {
         );
     }
 
+    /// Only the dashboard's table ships a stylesheet among the layout's blocks.
+    #[test]
+    fn only_the_dashboard_table_has_a_runique_stylesheet_among_the_layout_blocks() {
+        assert_eq!(
+            GlobalBlock::DashboardTable.runique_stylesheet(),
+            Some("css/admin/blocks/dashboard.css")
+        );
+        for block in GlobalBlock::ALL {
+            if block != GlobalBlock::DashboardTable {
+                assert_eq!(block.runique_stylesheet(), None, "{}", block.name());
+            }
+        }
+        let served = GlobalBlock::DashboardTable.resolve(&Overrides::default());
+        assert_eq!(
+            served.stylesheet,
+            Some(Stylesheet::Runique("css/admin/blocks/dashboard.css"))
+        );
+        let sidebar = GlobalBlock::Sidebar.resolve(&Overrides::default());
+        assert_eq!(sidebar.stylesheet, None);
+        let replaced = GlobalBlock::DashboardTable.resolve(
+            &Overrides::default().block_stylesheet(GlobalBlock::DashboardTable, "css/mine.css"),
+        );
+        assert_eq!(
+            replaced.stylesheet,
+            Some(Stylesheet::Dev("css/mine.css".into()))
+        );
+    }
+
     #[test]
     fn every_block_names_a_template_runique_ships() {
         let shipped: Vec<&str> = crate::templates::constants::ADMIN_TEMPLATES

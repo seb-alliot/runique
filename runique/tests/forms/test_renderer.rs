@@ -584,3 +584,49 @@ fn a_richtext_value_comes_back_in_its_textarea_exactly() {
     let html = render("<p>bonjour</p>");
     assert!(html.contains(">&lt;p&gt;bonjour&lt;"), "{html}");
 }
+
+// ═══════════════════════════════════════════════════════════════
+// Écrits depuis les survivants cargo-mutants (2026-12-04) : la feuille
+// d'erreurs est cherchée par son nom exact, ni plus ni moins.
+// ═══════════════════════════════════════════════════════════════
+
+fn renderer_with_only(template: &str, source: &str) -> runique::forms::renderer::FormRenderer {
+    let mut tera = Tera::default();
+    tera.add_raw_template(template, source).unwrap();
+    runique::forms::renderer::FormRenderer::new(Arc::new(tera))
+}
+
+#[test]
+fn test_render_erreurs_avec_pour_seul_template_form_errors() {
+    use indexmap::IndexMap;
+    let renderer = renderer_with_only(
+        "form_errors.html",
+        "{% for error in errors %}[{{ error }}]{% endfor %}",
+    );
+    let fields = IndexMap::new();
+    let html = renderer
+        .render(&fields, &["Erreur A".to_string(), "Erreur B".to_string()])
+        .expect("the only template is the one asked for");
+    assert_eq!(html, "[Erreur A][Erreur B]");
+}
+
+#[test]
+fn test_render_erreurs_sans_form_errors_malgre_d_autres_templates() {
+    use indexmap::IndexMap;
+    for other in ["form_errors.htm", "my_form_errors.html", "base_string.html"] {
+        let renderer = renderer_with_only(other, "x");
+        let fields = IndexMap::new();
+        let err = renderer
+            .render(&fields, &["Erreur".to_string()])
+            .expect_err("form_errors.html is missing");
+        assert_eq!(
+            err,
+            runique::translation::tf(
+                runique_i18n::keys::framework::forms::error::TEMPLATE_MISSING,
+                &["form_errors.html"]
+            )
+            .to_string(),
+            "{other}"
+        );
+    }
+}

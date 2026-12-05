@@ -282,3 +282,25 @@ fn test_format_date_and_humanize() {
         "Changelog Entry X"
     );
 }
+
+// ═══════════════════════════════════════════════════════════════
+// is_safe : la déclaration que Tera lit pour émettre le HTML tel quel
+// ═══════════════════════════════════════════════════════════════
+
+// Chaque filtre qui construit du HTML le déclare sûr, et le rend déjà marqué
+// sûr : le rendu d'un template ne distingue pas les deux, seul l'appel direct
+// voit la déclaration. Le pendant (un filtre qui ne se déclare pas sûr reste
+// échappé) est `test_plaintext_stays_escaped`, dans `test_autoescape.rs`.
+#[test]
+fn test_html_filters_declare_their_output_safe() {
+    use runique::templates::{CsrfFieldFilter, MarkdownFilter, SanitizeFilter};
+    use tera::{Filter, TeraResult, Value};
+
+    assert!(<CsrfFieldFilter as Filter<&str, TeraResult<Value>>>::is_safe(&CsrfFieldFilter));
+    assert!(<MarkdownFilter as Filter<&str, Value>>::is_safe(
+        &MarkdownFilter
+    ));
+    assert!(<SanitizeFilter as Filter<&str, Value>>::is_safe(
+        &SanitizeFilter
+    ));
+}

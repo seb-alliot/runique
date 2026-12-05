@@ -319,6 +319,67 @@ mod driver_error_tests {
         assert!(form.fields["item"].error().is_none());
     }
 
+    // A primary or foreign key is not a field's unique constraint, whatever
+    // its name holds: `roles` and `id` are fields here, and stay untouched.
+    #[test]
+    fn a_primary_or_foreign_key_constraint_names_no_field() {
+        let cases = [
+            (
+                r#"duplicate key value violates unique constraint "user_roles_pkey""#,
+                "user_roles_pkey",
+                "roles",
+            ),
+            (
+                r#"insert violates foreign key constraint "orders_user_id_fkey""#,
+                "orders_user_id_fkey",
+                "id",
+            ),
+        ];
+        for (message, constraint, field) in cases {
+            let mut form = form_with(field);
+            form.database_error(&driver(
+                ErrorKind::UniqueViolation,
+                message,
+                Some(constraint),
+            ));
+            assert!(form.fields[field].error().is_none(), "{constraint}");
+            assert_eq!(
+                form.errors,
+                vec![
+                    t(runique_i18n::keys::framework::forms::error::UNIQUE_CONSTRAINT_VIOLATED)
+                        .into_owned()
+                ],
+                "{constraint}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_plain_key_constraint_names_its_field() {
+        let cases = [
+            ("user_roles_key", "roles"),
+            ("users_email_key", "email"),
+            ("user_roles_pkeyx", "roles"),
+        ];
+        for (constraint, field) in cases {
+            let mut form = form_with(field);
+            form.database_error(&driver(
+                ErrorKind::UniqueViolation,
+                "unique violation",
+                Some(constraint),
+            ));
+            assert_eq!(
+                form.fields[field].error(),
+                Some(&tf(
+                    runique_i18n::keys::framework::forms::error::UNIQUE_FIELD_TAKEN,
+                    &[field]
+                )),
+                "{constraint}"
+            );
+            assert!(form.errors.is_empty(), "{constraint}");
+        }
+    }
+
     #[test]
     fn a_unique_violation_without_a_column_is_global() {
         let mut form = form_with("email");

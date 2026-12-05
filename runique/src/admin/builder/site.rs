@@ -291,6 +291,28 @@ mod tests {
     }
 
     #[test]
+    fn the_default_accounts_declare_their_list_and_their_form() {
+        let site = AdminSite::default();
+        let summary = site.model("users").unwrap().boot_summary();
+        // username, email, is_active; the form's two fields and the key.
+        assert_eq!(
+            (summary.display, summary.filters, summary.actions),
+            (3, 0, 0)
+        );
+        assert_eq!(summary.form_fields, 3);
+        assert!(summary.without_effect.is_empty());
+    }
+
+    #[test]
+    fn project_models_are_the_registered_ones_only() {
+        let site = AdminSite::default();
+        assert_eq!(site.project_models().count(), 0);
+        let site = site.register(ModelAdmin::<Entity>::new());
+        let keys: Vec<_> = site.project_models().map(|m| m.key()).collect();
+        assert_eq!(keys, ["notes"]);
+    }
+
+    #[test]
     fn a_registered_model_is_a_project_model() {
         let site = AdminSite::default().register(ModelAdmin::<Entity>::new());
         assert!(site.has_project_models());

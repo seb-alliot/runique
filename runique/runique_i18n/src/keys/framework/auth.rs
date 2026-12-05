@@ -16,6 +16,7 @@ pub mod log {
     pub const ADMIN_WRITE_REFUSED_DATABASE: &str =
         "framework.auth.log.admin_write_refused_database";
     pub const DELETE_BLOCKED_FOREIGN_KEY: &str = "framework.auth.log.delete_blocked_foreign_key";
+    pub const DUMMY_HASH_FAILED: &str = "framework.auth.log.dummy_hash_failed";
     pub const FAILED_NO_RIGHTS_GRANTED_REQUEST: &str =
         "framework.auth.log.failed_no_rights_granted_request";
     pub const FIND_USER_BY_EMAIL: &str = "framework.auth.log.find_user_by_email";

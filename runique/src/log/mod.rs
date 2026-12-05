@@ -798,6 +798,170 @@ mod tests {
         );
     }
 
+    // Each builder step hands back the configuration it was given, with its
+    // own change: a step that rebuilt a default one would lose the others.
+    #[test]
+    fn subscriber_level_is_kept_with_the_rest_of_the_configuration() {
+        use tracing::Level;
+        assert_eq!(RuniqueLog::new().subscriber_level, None);
+        let log = RuniqueLog::new()
+            .db(|d| d.connect(Level::WARN))
+            .output(LogOutput::stdout())
+            .subscriber_level("info");
+        assert_eq!(log.subscriber_level.as_deref(), Some("info"));
+        assert_eq!(log.db.as_ref().and_then(|d| d.connect), Some(Level::WARN));
+        assert_eq!(log.outputs.len(), 1);
+        // Set again, the last one wins; an owned string is accepted too.
+        let log = log.subscriber_level(String::from("trace"));
+        assert_eq!(log.subscriber_level.as_deref(), Some("trace"));
+    }
+
+    #[test]
+    fn external_is_off_by_default_and_keeps_the_rest_of_the_configuration() {
+        use tracing::Level;
+        assert!(!RuniqueLog::new().external);
+        let log = RuniqueLog::new()
+            .db(|d| d.connect(Level::WARN))
+            .output(LogOutput::stdout())
+            .subscriber_level("info")
+            .external();
+        assert!(log.external);
+        assert_eq!(log.db.as_ref().and_then(|d| d.connect), Some(Level::WARN));
+        assert_eq!(log.outputs.len(), 1);
+        assert_eq!(log.subscriber_level.as_deref(), Some("info"));
+    }
+
+    #[test]
+    fn admin_and_templates_keep_their_levels_and_the_rest() {
+        use tracing::Level;
+        let log = RuniqueLog::new()
+            .db(|d| d.connect(Level::WARN))
+            .admin(|a| a.crud(Level::INFO))
+            .admin(|a| a.list(Level::ERROR))
+            .templates(|t| t.load(Level::INFO))
+            .templates(|t| t.render(Level::TRACE));
+        let admin = log.admin.as_ref().expect("admin configured");
+        assert_eq!(
+            (admin.auth, admin.crud, admin.list, admin.bulk),
+            (None, Some(Level::INFO), Some(Level::ERROR), None)
+        );
+        let templates = log.templates.as_ref().expect("templates configured");
+        assert_eq!(
+            (templates.load, templates.render),
+            (Some(Level::INFO), Some(Level::TRACE))
+        );
+        assert_eq!(log.db.as_ref().and_then(|d| d.connect), Some(Level::WARN));
+        // What was never configured stays off.
+        assert!(log.forms.is_none() && log.session.is_none());
+    }
+
+    // `dev()` follows `RUNIQUE_ENV` as this process read it: every category
+    // at DEBUG in development, the configuration untouched otherwise. The
+    // test checks the side the process is on; the other side is the one of
+    // `tests/log_subscriber_prod.rs` and `log_subscriber_dev.rs`, one process each.
+    #[test]
+    fn dev_turns_the_categories_on_only_in_development() {
+        use tracing::Level;
+        let log = RuniqueLog::new()
+            .db(|d| d.connect(Level::WARN))
+            .output(LogOutput::stdout())
+            .dev();
+        assert_eq!(log.outputs.len(), 1, "the outputs are kept either way");
+        if is_dev() {
+            assert_eq!(log.db.as_ref().and_then(|d| d.connect), Some(Level::DEBUG));
+            assert!(log.forms.is_some() && log.builder.is_some() && log.errors.is_some());
+        } else {
+            assert_eq!(log.db.as_ref().and_then(|d| d.connect), Some(Level::WARN));
+            assert_eq!(log.db.as_ref().and_then(|d| d.query), None);
+            assert!(log.forms.is_none() && log.builder.is_none() && log.errors.is_none());
+        }
+    }
+
+    #[derive(Clone, Default)]
+    struct Seen(Arc<std::sync::Mutex<Vec<(tracing::Level, String)>>>);
+
+    impl LogSink for Seen {
+        fn log(&self, record: &LogRecord<'_>) {
+            self.0
+                .lock()
+                .unwrap()
+                .push((record.level, record.message.clone()));
+        }
+    }
+
+    /// What `init_subscriber` returns and says, for a configuration that
+    /// installs nothing (`external`), under a thread-local subscriber.
+    fn init_and_listen(log: &RuniqueLog) -> (usize, Vec<(tracing::Level, String)>) {
+        let seen = Seen::default();
+        let (layers, guards) = RuniqueLog::build_layers(vec![LogOutput::sink(seen.clone())]);
+        let subscriber = tracing_subscriber::registry().with(layers);
+        let given = tracing::subscriber::with_default(subscriber, || log.init_subscriber());
+        drop(guards);
+        let said = seen.0.lock().unwrap().clone();
+        (given.len(), said)
+    }
+
+    #[test]
+    fn external_with_outputs_warns_that_they_are_ignored() {
+        let ignored = crate::translation::t(
+            runique_i18n::keys::framework::build::error::EXTERNAL_OUTPUTS_IGNORED,
+        )
+        .to_string();
+        for output in [
+            LogOutput::stdout(),
+            LogOutput::file("logs/ignored.log"),
+            LogOutput::sink(Seen::default()),
+        ] {
+            let (guards, said) = init_and_listen(&RuniqueLog::new().output(output).external());
+            assert_eq!(guards, 0);
+            assert_eq!(said, vec![(tracing::Level::WARN, ignored.clone())]);
+        }
+    }
+
+    // The other side: nothing to ignore, nothing to say.
+    #[test]
+    fn external_without_outputs_says_nothing() {
+        let (guards, said) = init_and_listen(&RuniqueLog::new().external());
+        assert_eq!(guards, 0);
+        assert!(said.is_empty(), "{said:?}");
+    }
+
+    #[test]
+    fn sink_records_unsigned_float_and_signed_fields() {
+        type Captured = Vec<(&'static str, String)>;
+        #[derive(Clone, Default)]
+        struct Capture(Arc<std::sync::Mutex<Vec<Captured>>>);
+        impl LogSink for Capture {
+            fn log(&self, record: &LogRecord<'_>) {
+                self.0.lock().unwrap().push(record.fields.clone());
+            }
+        }
+        let cap = Capture::default();
+        let (layers, guards) = RuniqueLog::build_layers(vec![LogOutput::sink(cap.clone())]);
+        let subscriber = tracing_subscriber::registry().with(layers);
+        tracing::subscriber::with_default(subscriber, || {
+            // `u64::MAX` fits no `i64`: it can only come through `record_u64`.
+            tracing::info!(
+                big = u64::MAX,
+                ratio = 1.5f64,
+                neg = -3i64,
+                count = 0u64,
+                "numbers"
+            );
+        });
+        drop(guards);
+        let recs = cap.0.lock().unwrap();
+        assert_eq!(
+            recs[0].as_slice(),
+            &[
+                ("big", u64::MAX.to_string()),
+                ("ratio", "1.5".to_string()),
+                ("neg", "-3".to_string()),
+                ("count", "0".to_string()),
+            ]
+        );
+    }
+
     #[test]
     fn log_outputs_describe_themselves() {
         assert_eq!(format!("{:?}", LogOutput::Stdout), "Stdout");

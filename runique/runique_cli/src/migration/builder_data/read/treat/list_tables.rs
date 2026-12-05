@@ -64,3 +64,123 @@ pub(crate) fn list_tables(model: &ModelInput, owner: &ParsedSchema) -> Vec<Parse
         })
         .collect()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const ENUMS: &str = "enums: { Genre: [Roman, Policier] },";
+
+    fn model(pk: &str, fields: &str) -> ModelInput {
+        syn::parse_str(&format!(
+            r#"T, table: "t", pk: id => {pk}, {ENUMS} {{ {fields} }}"#
+        ))
+        .unwrap()
+    }
+
+    fn owner(model: &ModelInput) -> ParsedSchema {
+        model_to_parsed_schema(model)
+    }
+
+    fn lists(pk: &str, fields: &str) -> Vec<ParsedSchema> {
+        let model = model(pk, fields);
+        list_tables(&model, &owner(&model))
+    }
+
+    #[test]
+    fn a_list_field_has_its_own_table_with_an_id_of_its_own() {
+        let tables = lists("i32", "genres: checkbox [enum(Genre)]");
+        assert_eq!(tables.len(), 1);
+        let table = &tables[0];
+        assert_eq!(table.table_name, "t_genres");
+        assert_eq!(
+            table.primary_key,
+            Some(ParsedColumn {
+                name: "id".into(),
+                col_type: ColumnType::BigInteger,
+                ..ParsedColumn::default()
+            })
+        );
+    }
+
+    #[test]
+    fn its_columns_are_the_owner_and_the_value() {
+        let owner_type = |pk: &str| {
+            let table = lists(pk, "genres: checkbox [enum(Genre)]").remove(0);
+            (
+                table.columns[0].name.clone(),
+                table.columns[0].col_type,
+                table.columns[1].name.clone(),
+                table.columns[1].col_type,
+                table.columns.len(),
+            )
+        };
+        assert_eq!(
+            owner_type("i32"),
+            (
+                "owner_id".into(),
+                ColumnType::Integer,
+                "value".into(),
+                ColumnType::String,
+                2
+            )
+        );
+        assert_eq!(owner_type("i64").1, ColumnType::BigInteger);
+    }
+
+    #[test]
+    fn its_key_and_indexes_say_the_owner_and_the_value() {
+        let table = lists("i32", "genres: checkbox [enum(Genre)]").remove(0);
+        assert_eq!(
+            table.foreign_keys,
+            [ParsedFk {
+                from_column: "owner_id".into(),
+                to_table: "t".into(),
+                to_column: "id".into(),
+                on_delete: FkAction::Cascade,
+                on_update: FkAction::NoAction,
+            }]
+        );
+        assert_eq!(
+            table.indexes,
+            [
+                ParsedIndex {
+                    name: "t_genres_owner_id_value_uniq".into(),
+                    columns: vec!["owner_id".into(), "value".into()],
+                    unique: true,
+                },
+                ParsedIndex {
+                    name: "idx_t_genres_value_owner_id".into(),
+                    columns: vec!["value".into(), "owner_id".into()],
+                    unique: false,
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn each_list_field_has_a_table_after_both_names() {
+        let tables = lists(
+            "i32",
+            "a: checkbox [enum(Genre)], b: multichoice [enum(Genre)]",
+        );
+        let names: Vec<&str> = tables.iter().map(|t| t.table_name.as_str()).collect();
+        assert_eq!(names, ["t_a", "t_b"]);
+    }
+
+    #[test]
+    fn a_model_without_a_list_field_has_no_list_table() {
+        assert!(lists("i32", "title: text [required]").is_empty());
+    }
+
+    #[test]
+    fn an_owner_without_a_primary_key_has_no_list_table() {
+        let model = model("i32", "genres: checkbox [enum(Genre)]");
+        let keyless = ParsedSchema {
+            primary_key: None,
+            ..owner(&model)
+        };
+        assert!(list_tables(&model, &keyless).is_empty());
+        assert_eq!(list_tables(&model, &owner(&model)).len(), 1);
+    }
+}

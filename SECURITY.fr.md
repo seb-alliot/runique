@@ -14,6 +14,17 @@ Runique 4.0 conserve les correctifs de sécurité de la 3.0.x et en ajoute d'aut
 
 ## Failles de sécurité connues
 
+### Failles en cours (4.1)
+
+#### Le temps de réponse de la connexion révèle les comptes hachés avec un autre algorithme — Faible, corrigée en partie en 4.1
+
+- **Ce que ça fait** : à la connexion, un nom inconnu est vérifié contre un hash fictif, pour répondre dans le même temps qu'un vrai compte. Ce hash fictif était toujours en Argon2. Un compte haché avec un autre algorithme est vérifié dans le temps de cet algorithme (en `--release` sur une machine de bureau : Argon2 ≈ 12 ms, bcrypt ≈ 170 ms, scrypt ≈ 280 ms) : il se distingue d'un nom inconnu, et qui chronomètre la connexion peut deviner quels noms existent.
+- **Qui est concerné** :
+  - Runique 4.0.x configuré en bcrypt ou en scrypt : tous les comptes ;
+  - toute version, après un changement d'algorithme (de scrypt à bcrypt, par exemple) : les comptes qui ne se sont pas reconnectés depuis, jusqu'à leur première connexion réussie, qui refait leur hash avec le nouvel algorithme en mode `Auto`, ou jusqu'au changement de leur mot de passe en mode `Manual`.
+- **Comment se protéger dès maintenant** : si vous changez d'algorithme, prévoyez un changement de mot de passe de tous les comptes déjà inscrits (par exemple en envoyant à chacun le lien de reset) : un compte dont le mot de passe est changé est haché avec le nouvel algorithme et ne se distingue plus. Activez la limite de tentatives de connexion (`LoginGuard`, désactivée par défaut), qui réduit le nombre de noms qu'un client peut essayer.
+- **Correctif** : Runique 4.1 fait le hash fictif avec l'algorithme configuré (personnel compris) : tous les comptes déjà dans cet algorithme répondent dans le même temps qu'un nom inconnu. Le cas d'un changement d'algorithme reste ouvert : le fermer imposerait à chaque connexion d'attendre le temps de l'algorithme le plus lent, quel que soit celui choisi.
+
 ### Failles en cours (corrigées en 4.0)
 
 #### `extend!{}` de la table des comptes met `password` et `is_active` dans son formulaire d'admin — Élevée, corrigée en 4.0

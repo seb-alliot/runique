@@ -378,14 +378,20 @@ fn hash_via_provider(password: &str, provider_path: &str) -> Result<String, Stri
         )
     })?;
 
-    String::from_utf8(output.stdout)
+    let hashed = String::from_utf8(output.stdout)
         .map(|s| s.trim().to_string())
         .map_err(|e| {
             tf(
                 runique_i18n::keys::cli::superuser::error::PROVIDER_OUTPUT_INVALID,
                 &[e],
             )
-        })
+        })?;
+    if hashed.is_empty() {
+        return Err(
+            t(runique_i18n::keys::cli::superuser::error::PROVIDER_OUTPUT_EMPTY).into_owned(),
+        );
+    }
+    Ok(hashed)
 }
 
 /// The questions, then the account. `db` is the project's database, `pk`
@@ -462,7 +468,10 @@ pub(crate) async fn wizard(db: &ADb, pk: PkType, migrations_path: &str) -> Resul
     let username = state.username.unwrap();
     let email = state.email.unwrap();
 
-    let _lock = lock_project(Path::new(crate_dir(migrations_path)), Locked::CreateSuperuser)?;
+    let _lock = lock_project(
+        Path::new(crate_dir(migrations_path)),
+        Locked::CreateSuperuser,
+    )?;
     let id = insert_superuser(db, pk, &username, &email, password, algo).await?;
 
     println!("\n{}", t(runique_i18n::keys::cli::superuser::info::SUCCESS));
@@ -627,6 +636,11 @@ mod hashing_tests {
 
         let echo = script(&dir, "echo.sh", "read pw; printf '  hashed:%s\\n' \"$pw\"");
         assert_eq!(hash_via_provider("pa ss", &echo).unwrap(), "hashed:pa ss");
+        let silent = script(&dir, "silent.sh", "read pw; printf '  \\n'");
+        assert_eq!(
+            hash_via_provider("pa ss", &silent).unwrap_err(),
+            t(runique_i18n::keys::cli::superuser::error::PROVIDER_OUTPUT_EMPTY)
+        );
         let failing = script(&dir, "fail.sh", "exit 3");
         assert!(
             hash_via_provider("x", &failing)

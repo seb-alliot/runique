@@ -35,3 +35,88 @@ pub(super) fn enum_changes(ty: &FieldType, enums: &[EnumDef]) -> Vec<NameChange>
         _ => Vec::new(),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use runique_dsl::ast::EnumVariant;
+
+    use super::*;
+
+    fn ident(name: &str) -> syn::Ident {
+        syn::Ident::new(name, proc_macro2::Span::call_site())
+    }
+
+    fn variant(name: &str, changed_from: Option<&str>) -> EnumVariant {
+        EnumVariant {
+            name: ident(name),
+            value: None,
+            label: None,
+            changed_from: changed_from.map(ToString::to_string),
+        }
+    }
+
+    fn mood(backing_type: EnumBackingType) -> Vec<EnumDef> {
+        vec![EnumDef {
+            name: ident("Mood"),
+            backing_type,
+            variants: vec![variant("Happy", Some("Glad")), variant("Sad", None)],
+        }]
+    }
+
+    fn of(name: &str) -> FieldType {
+        FieldType::Enum(ident(name))
+    }
+
+    fn change(from: &str, to: &str) -> NameChange {
+        NameChange {
+            from: from.into(),
+            to: to.into(),
+        }
+    }
+
+    #[test]
+    fn a_string_backed_enum_carries_its_values_and_its_changes() {
+        let enums = mood(EnumBackingType::Auto);
+        assert_eq!(
+            enum_values(&of("Mood"), &enums),
+            (Some("Mood".into()), vec!["Happy".into(), "Sad".into()])
+        );
+        assert_eq!(enum_changes(&of("Mood"), &enums), [change("Glad", "Happy")]);
+    }
+
+    // `matches!(.., Auto)`: an integer-backed enum carries neither, though a
+    // variant says `changed_from` (the DSL refuses it, the function must not
+    // rely on that).
+    #[test]
+    fn an_integer_backed_enum_carries_neither_values_nor_changes() {
+        for backing in [
+            EnumBackingType::I8,
+            EnumBackingType::I16,
+            EnumBackingType::I32,
+            EnumBackingType::I64,
+        ] {
+            let enums = mood(backing);
+            assert_eq!(enum_values(&of("Mood"), &enums), (None, Vec::new()));
+            assert!(enum_changes(&of("Mood"), &enums).is_empty());
+        }
+    }
+
+    #[test]
+    fn what_is_no_known_enum_carries_nothing() {
+        let enums = mood(EnumBackingType::Auto);
+        assert_eq!(enum_values(&of("Other"), &enums), (None, Vec::new()));
+        assert!(enum_changes(&of("Other"), &enums).is_empty());
+        assert_eq!(enum_values(&FieldType::String, &enums), (None, Vec::new()));
+        assert!(enum_changes(&FieldType::String, &enums).is_empty());
+    }
+
+    #[test]
+    fn an_enum_without_a_changed_from_has_no_change() {
+        let enums = vec![EnumDef {
+            name: ident("Mood"),
+            backing_type: EnumBackingType::Auto,
+            variants: vec![variant("Happy", None)],
+        }];
+        assert!(enum_changes(&of("Mood"), &enums).is_empty());
+    }
+}

@@ -284,3 +284,257 @@ pub(super) fn log_url_registry(engine: &AEngine) {
         );
     }
 }
+
+#[cfg(all(test, feature = "orm", feature = "sqlite"))]
+mod tests {
+    use std::sync::Arc;
+
+    use serial_test::serial;
+    use tracing::Level;
+    use tracing_test::traced_test;
+
+    use super::log_url_registry;
+    use crate::{
+        config::RuniqueConfig,
+        engine::RuniqueEngine,
+        log::{RuniqueLog, log_init, reset_log_for_test},
+        router::register_name_url,
+        translation::t,
+        utils::aliases::AEngine,
+    };
+
+    async fn engine() -> AEngine {
+        let db = sea_orm::Database::connect("sqlite::memory:").await.unwrap();
+        Arc::new(RuniqueEngine::new(
+            RuniqueConfig::default(),
+            tera::Tera::default(),
+            db,
+        ))
+    }
+
+    fn named_urls(engine: &AEngine) -> usize {
+        register_name_url(engine, "home", "/");
+        register_name_url(engine, "about", "/about");
+        engine.url_registry.read().unwrap().len()
+    }
+
+    #[tokio::test]
+    #[serial]
+    #[traced_test]
+    async fn the_url_count_is_traced_on_the_routes_channel() {
+        let engine = engine().await;
+        let count = named_urls(&engine);
+        reset_log_for_test();
+        log_init(RuniqueLog::new().builder(|b| b.routes(Level::INFO)));
+        log_url_registry(&engine);
+        reset_log_for_test();
+        assert!(count >= 2);
+        assert!(logs_contain(&t(
+            runique_i18n::keys::framework::build::log::URL_REGISTRY
+        )));
+        assert!(logs_contain(&format!("routes={count}")));
+    }
+
+    #[tokio::test]
+    #[serial]
+    #[traced_test]
+    async fn the_url_count_is_not_traced_when_the_channel_is_off() {
+        let engine = engine().await;
+        named_urls(&engine);
+        reset_log_for_test();
+        log_init(RuniqueLog::new());
+        log_url_registry(&engine);
+        reset_log_for_test();
+        assert!(!logs_contain(&t(
+            runique_i18n::keys::framework::build::log::URL_REGISTRY
+        )));
+    }
+
+    #[cfg(feature = "admin")]
+    mod prune {
+        use runique_i18n::keys::framework::build::log::{
+            ORPHAN_GROUP_RIGHTS_PRUNED_BOOT, PRUNE_FAILED,
+        };
+        use sea_orm::{ActiveModelTrait, ConnectionTrait, EntityTrait, Schema, Set};
+
+        use super::*;
+        use crate::{
+            admin::builder::model_admin::ModelAdmin,
+            app::{builder::routes::drop_unregistered_rights, staging::AdminStaging},
+            auth::{gate::test_support::fixtures::note, permissions::group_rights},
+        };
+
+        /// An engine whose `eihwaz_groupes_droits` holds one row per key, or
+        /// has no such table at all.
+        async fn engine_with_rights(keys: &[&str], table: bool) -> AEngine {
+            let engine = engine().await;
+            if table {
+                let schema = Schema::new(sea_orm::DatabaseBackend::Sqlite);
+                for table in [
+                    schema.create_table_from_entity(crate::auth::user::Entity),
+                    schema.create_table_from_entity(crate::auth::permissions::group::Entity),
+                    schema.create_table_from_entity(group_rights::Entity),
+                ] {
+                    engine.db.execute(&table).await.unwrap();
+                }
+            }
+            for key in keys {
+                group_rights::ActiveModel {
+                    resource_key: Set((*key).to_string()),
+                    colonne: Set(String::new()),
+                    can_create: Set(false),
+                    can_read: Set(true),
+                    can_read_own: Set(false),
+                    can_update: Set(false),
+                    can_update_own: Set(false),
+                    can_delete: Set(false),
+                    can_delete_own: Set(false),
+                    ..Default::default()
+                }
+                .insert(&engine.db)
+                .await
+                .unwrap();
+            }
+            engine
+        }
+
+        async fn kept(engine: &AEngine) -> Vec<String> {
+            let mut keys: Vec<String> = group_rights::Entity::find()
+                .all(&engine.db)
+                .await
+                .unwrap()
+                .into_iter()
+                .map(|row| row.resource_key)
+                .collect();
+            keys.sort();
+            keys
+        }
+
+        fn with_notes() -> AdminStaging {
+            AdminStaging::new().site(|site| site.register(ModelAdmin::<note::Entity>::new()))
+        }
+
+        fn registry_channel(level: Option<Level>) {
+            reset_log_for_test();
+            log_init(match level {
+                Some(level) => RuniqueLog::new().builder(|b| b.registry(level)),
+                None => RuniqueLog::new(),
+            });
+        }
+
+        #[tokio::test]
+        #[serial]
+        #[traced_test]
+        async fn a_pruned_right_is_traced_with_its_count() {
+            let engine = engine_with_rights(&["notes", "ghost"], true).await;
+            registry_channel(Some(Level::INFO));
+            drop_unregistered_rights(&engine, &with_notes()).await;
+            reset_log_for_test();
+            assert_eq!(kept(&engine).await, ["notes"]);
+            assert!(logs_contain(&t(ORPHAN_GROUP_RIGHTS_PRUNED_BOOT)));
+            assert!(logs_contain("pruned=1"));
+            assert!(!logs_contain(&t(PRUNE_FAILED)));
+        }
+
+        #[tokio::test]
+        #[serial]
+        #[traced_test]
+        async fn nothing_to_prune_traces_nothing() {
+            let engine = engine_with_rights(&["notes"], true).await;
+            registry_channel(Some(Level::INFO));
+            drop_unregistered_rights(&engine, &with_notes()).await;
+            reset_log_for_test();
+            assert_eq!(kept(&engine).await, ["notes"]);
+            assert!(!logs_contain(&t(ORPHAN_GROUP_RIGHTS_PRUNED_BOOT)));
+            assert!(!logs_contain("pruned="));
+            assert!(!logs_contain(&t(PRUNE_FAILED)));
+        }
+
+        #[tokio::test]
+        #[serial]
+        #[traced_test]
+        async fn a_pruned_right_is_deleted_even_with_the_channel_off() {
+            let engine = engine_with_rights(&["notes", "ghost"], true).await;
+            registry_channel(None);
+            drop_unregistered_rights(&engine, &with_notes()).await;
+            reset_log_for_test();
+            assert_eq!(kept(&engine).await, ["notes"]);
+            assert!(!logs_contain(&t(ORPHAN_GROUP_RIGHTS_PRUNED_BOOT)));
+        }
+
+        #[tokio::test]
+        #[serial]
+        #[traced_test]
+        async fn a_failed_prune_is_warned_whatever_the_channel() {
+            let engine = engine_with_rights(&[], false).await;
+            registry_channel(None);
+            drop_unregistered_rights(&engine, &with_notes()).await;
+            reset_log_for_test();
+            assert!(logs_contain(&t(PRUNE_FAILED)));
+            assert!(!logs_contain(&t(ORPHAN_GROUP_RIGHTS_PRUNED_BOOT)));
+        }
+    }
+}
+
+#[cfg(all(test, feature = "admin"))]
+mod admin_reset_tests {
+    use super::admin_reset_page;
+    use crate::{
+        app::staging::AdminStaging,
+        auth::{PasswordResetConfig, PasswordResetStaging},
+    };
+
+    fn site_reset(route: &str) -> PasswordResetStaging {
+        PasswordResetStaging {
+            config: PasswordResetConfig::default().reset_route(route),
+        }
+    }
+
+    fn admin(enabled: bool) -> AdminStaging {
+        if enabled {
+            AdminStaging::new().enable()
+        } else {
+            AdminStaging::new()
+        }
+    }
+
+    fn link_route(admin: &AdminStaging) -> Option<String> {
+        admin
+            .config
+            .reset_link
+            .as_ref()
+            .map(|link| link.reset_route.clone())
+    }
+
+    #[test]
+    fn an_enabled_admin_without_a_site_reset_gets_the_default_page() {
+        let mut admin = admin(true);
+        let page = admin_reset_page(&mut admin, None);
+        let default = PasswordResetConfig::default().reset_route;
+        assert_eq!(page.map(|config| config.reset_route), Some(default.clone()));
+        assert_eq!(link_route(&admin), Some(default));
+    }
+
+    #[test]
+    fn a_disabled_admin_without_a_site_reset_gets_nothing() {
+        let mut admin = admin(false);
+        assert!(admin_reset_page(&mut admin, None).is_none());
+        assert_eq!(link_route(&admin), None);
+    }
+
+    #[test]
+    fn an_enabled_admin_leaves_the_page_to_the_site_reset() {
+        let mut admin = admin(true);
+        let site = site_reset("/custom-reset");
+        assert!(admin_reset_page(&mut admin, Some(&site)).is_none());
+        assert_eq!(link_route(&admin).as_deref(), Some("/custom-reset"));
+    }
+
+    #[test]
+    fn a_disabled_admin_still_points_its_links_at_the_site_reset() {
+        let mut admin = admin(false);
+        let site = site_reset("/custom-reset");
+        assert!(admin_reset_page(&mut admin, Some(&site)).is_none());
+        assert_eq!(link_route(&admin).as_deref(), Some("/custom-reset"));
+    }
+}

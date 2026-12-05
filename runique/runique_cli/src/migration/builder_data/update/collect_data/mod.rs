@@ -93,3 +93,69 @@ impl UpdateFound {
         super::enum_columns(self.couples.iter())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::migration::types::ParsedColumn;
+
+    fn column(name: &str) -> ParsedColumn {
+        ParsedColumn {
+            name: name.into(),
+            ..ParsedColumn::default()
+        }
+    }
+
+    fn plain(name: &str) -> Update {
+        Update::Column(UpdateColumn {
+            table: "plats".into(),
+            name: name.into(),
+            from: column(name),
+            to: ParsedColumn {
+                nullable: true,
+                ..column(name)
+            },
+        })
+    }
+
+    fn in_enum(name: &str) -> UpdateEnumColumn {
+        UpdateEnumColumn {
+            table: "plats".into(),
+            column: name.into(),
+            enum_name: "mood".into(),
+            from: column(name),
+            to: ParsedColumn {
+                enum_name: Some("mood".into()),
+                ..column(name)
+            },
+        }
+    }
+
+    fn found(couples: Vec<Update>) -> UpdateFound {
+        UpdateFound {
+            couples,
+            primary_keys: Vec::new(),
+        }
+    }
+
+    // A column that enters an enum is its own couple: `enum_columns` hands
+    // back those and `columns` the others, neither the other's.
+    #[test]
+    fn the_enum_columns_are_told_from_the_plain_ones() {
+        let found = found(vec![
+            plain("a"),
+            Update::EnumColumn(in_enum("b")),
+            plain("c"),
+            Update::EnumColumn(in_enum("d")),
+        ]);
+        assert_eq!(found.enum_columns(), [in_enum("b"), in_enum("d")]);
+        let plain_names: Vec<String> = found.columns().into_iter().map(|c| c.name).collect();
+        assert_eq!(plain_names, ["a", "c"]);
+    }
+
+    #[test]
+    fn without_an_enum_column_none_is_handed_back() {
+        assert!(found(vec![plain("a")]).enum_columns().is_empty());
+        assert!(found(Vec::new()).enum_columns().is_empty());
+    }
+}

@@ -1209,6 +1209,56 @@ mod tests {
     }
 
     #[test]
+    fn readable_only_cuts_links_to_the_readable_columns() {
+        use crate::auth::gate::rights::ReadableColumns;
+        let list = ListConfig::<user::Entity>::default()
+            .display([user::Column::Username, user::Column::Email])
+            .links([user::Column::Username, user::Column::Email]);
+        let names =
+            |columns: &[user::Column]| columns.iter().map(|c| c.as_str()).collect::<Vec<_>>();
+        let cut = list.readable_only(&ReadableColumns::Only(vec!["username".into()]));
+        assert_eq!(names(&cut.links), ["username"]);
+        assert_eq!(names(&cut.display), ["username"]);
+        let all = list.readable_only(&ReadableColumns::All);
+        assert_eq!(names(&all.links), ["username", "email"]);
+    }
+
+    #[test]
+    fn options_without_effect_names_each_option_set() {
+        assert!(
+            ListConfig::<Entity>::default()
+                .options_without_effect()
+                .is_empty()
+        );
+        assert_eq!(
+            ListConfig::<Entity>::default()
+                .links([Column::Id])
+                .options_without_effect(),
+            ["links"]
+        );
+        assert_eq!(
+            ListConfig::<Entity>::default()
+                .search_help("aide")
+                .options_without_effect(),
+            ["search_help"]
+        );
+        assert_eq!(
+            ListConfig::<Entity>::default()
+                .empty_value("-")
+                .options_without_effect(),
+            ["empty_value"]
+        );
+        assert_eq!(
+            ListConfig::<Entity>::default()
+                .links([Column::Id])
+                .search_help("aide")
+                .empty_value("-")
+                .options_without_effect(),
+            ["links", "search_help", "empty_value"]
+        );
+    }
+
+    #[test]
     fn the_column_of_an_action_is_listed_as_used_by_action() {
         let list = ListConfig::<user::Entity>::default().action(
             user::Column::IsActive,

@@ -299,6 +299,8 @@ impl TemplateLoader {
 /// rewrites, checked on their exact output.
 #[cfg(test)]
 mod process_content_tests {
+    use tracing_test::traced_test;
+
     use super::TemplateLoader;
     use crate::utils::aliases::StrMap;
 
@@ -439,6 +441,156 @@ mod process_content_tests {
             process("{{ form_fields.html }}"),
             "{{ form_fields.html | safe }}"
         );
+    }
+
+    /// A development configuration whose template folder holds `files`; the
+    /// folder is returned to be removed.
+    fn config_with(
+        files: &[(&str, &str)],
+        timezone: &str,
+    ) -> (crate::config::RuniqueConfig, std::path::PathBuf) {
+        let root = std::env::temp_dir().join(format!("rq_tpl_{}", uuid::Uuid::new_v4()));
+        let templates = root.join("templates");
+        std::fs::create_dir_all(&templates).unwrap();
+        for (name, content) in files {
+            std::fs::write(templates.join(name), content).unwrap();
+        }
+        let mut config = crate::config::RuniqueConfig {
+            dev: true,
+            timezone: timezone.to_string(),
+            ..Default::default()
+        };
+        config.static_files.templates_dir = vec![templates.to_string_lossy().into_owned()];
+        (config, root)
+    }
+
+    /// What a site whose time zone is `timezone` shows for `value`.
+    fn displayed_in(timezone: &str, value: &str) -> String {
+        let (config, root) = config_with(&[("page.html", "{{ value | display_time }}")], timezone);
+        let tera = TemplateLoader::init(&config, Default::default()).unwrap();
+        let mut context = tera::Context::new();
+        context.insert("value", value);
+        let page = tera.render("page.html", &context).unwrap();
+        let _ = std::fs::remove_dir_all(&root);
+        page
+    }
+
+    // A zone other than UTC is registered: a date with its offset is shown at
+    // the site's hour.
+    #[test]
+    fn a_site_zone_other_than_utc_is_applied_to_the_dates() {
+        assert_eq!(
+            displayed_in("Europe/Paris", "2026-11-06T14:58:32Z"),
+            "2026-11-06 15:58:32"
+        );
+        assert_eq!(
+            displayed_in("Asia/Tokyo", "2026-11-06T14:58:32Z"),
+            "2026-11-06 23:58:32"
+        );
+    }
+
+    // The other side: UTC (the default) registers nothing, and so does a zone
+    // that can't be read; the offset of the date is not converted.
+    #[test]
+    fn utc_and_an_unknown_zone_leave_the_dates_as_stored() {
+        for zone in ["UTC", "Not/AZone", ""] {
+            assert_eq!(
+                displayed_in(zone, "2026-11-06T14:58:32+02:00"),
+                "2026-11-06 14:58:32",
+                "zone {zone:?}"
+            );
+        }
+    }
+
+    /// The fields of the line `TEMPLATES_LOADED` writes, by name.
+    fn loaded_counts(lines: &[&str]) -> Result<std::collections::HashMap<String, usize>, String> {
+        let line = lines
+            .iter()
+            .find(|line| line.contains(" internal="))
+            .ok_or_else(|| format!("no load line in {lines:?}"))?;
+        Ok(line
+            .split_whitespace()
+            .filter_map(|token| token.split_once('='))
+            .filter_map(|(name, count)| Some((name.to_string(), count.parse().ok()?)))
+            .collect())
+    }
+
+    #[traced_test]
+    #[test]
+    #[serial_test::serial]
+    fn the_load_log_counts_the_internal_and_the_user_templates() {
+        use tracing::Level;
+
+        use crate::{
+            log::{RuniqueLog, log_init, reset_log_for_test},
+            templates::constants::{
+                ADMIN_TEMPLATES, AUTH_TEMPLATES, ERROR_CORPS, FIELD_TEMPLATES, SIMPLE_TEMPLATES,
+            },
+        };
+        let internal = SIMPLE_TEMPLATES.len()
+            + ERROR_CORPS.len()
+            + FIELD_TEMPLATES.len()
+            + AUTH_TEMPLATES.len()
+            + ADMIN_TEMPLATES.len();
+
+        reset_log_for_test();
+        log_init(RuniqueLog::new().builder(|b| b.templates(Level::INFO)));
+        // Three of the developer's: two pages and a feed, no more.
+        let (config, root) = config_with(
+            &[("a.html", "a"), ("b.html", "b"), ("feed.xml", "<feed/>")],
+            "UTC",
+        );
+        TemplateLoader::init(&config, Default::default()).unwrap();
+        let _ = std::fs::remove_dir_all(&root);
+        logs_assert(|lines| {
+            let counts = loaded_counts(lines)?;
+            let seen = (counts["internal"], counts["user"], counts["total"]);
+            if seen == (internal, 3, internal + 3) {
+                Ok(())
+            } else {
+                Err(format!(
+                    "{seen:?}, expected {:?}",
+                    (internal, 3, internal + 3)
+                ))
+            }
+        });
+        reset_log_for_test();
+    }
+
+    // The other side: none of the developer's, so the total is Runique's own.
+    #[traced_test]
+    #[test]
+    #[serial_test::serial]
+    fn without_a_template_of_the_developer_the_total_is_the_internal_count() {
+        use tracing::Level;
+
+        use crate::{
+            log::{RuniqueLog, log_init, reset_log_for_test},
+            templates::constants::{
+                ADMIN_TEMPLATES, AUTH_TEMPLATES, ERROR_CORPS, FIELD_TEMPLATES, SIMPLE_TEMPLATES,
+            },
+        };
+        let internal = SIMPLE_TEMPLATES.len()
+            + ERROR_CORPS.len()
+            + FIELD_TEMPLATES.len()
+            + AUTH_TEMPLATES.len()
+            + ADMIN_TEMPLATES.len();
+
+        reset_log_for_test();
+        log_init(RuniqueLog::new().builder(|b| b.templates(Level::INFO)));
+        let (config, root) = config_with(&[], "UTC");
+        TemplateLoader::init(&config, Default::default()).unwrap();
+        let _ = std::fs::remove_dir_all(&root);
+        logs_assert(|lines| {
+            let counts = loaded_counts(lines)?;
+            let seen = (counts["internal"], counts["user"], counts["total"]);
+            if seen == (internal, 0, internal) {
+                Ok(())
+            } else {
+                Err(format!("{seen:?}, expected {:?}", (internal, 0, internal)))
+            }
+        });
+        reset_log_for_test();
     }
 
     #[test]

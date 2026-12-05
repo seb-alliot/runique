@@ -45,6 +45,48 @@ fn admin_staging_builders_keep_every_setting() {
     assert_eq!(a.config.templates.list.resolve(), "theme/list.html");
 }
 
+/// `filter_size` and `search_max_len` return the staging they were called on,
+/// with what was set before and after, and the value given.
+#[cfg(feature = "admin")]
+#[test]
+fn filter_size_and_search_max_len_keep_every_setting() {
+    let default = AdminStaging::new();
+    let a = AdminStaging::new()
+        .site_title("Back-office")
+        .page_size(7)
+        .filter_size(4)
+        .search_max_len(40)
+        .no_robots_txt();
+
+    assert_eq!(a.config.filter_size, 4);
+    assert_eq!(a.config.search_max_len, 40);
+    assert_ne!(
+        default.config.filter_size, 4,
+        "the default is another value"
+    );
+    assert_ne!(default.config.search_max_len, 40);
+    assert_eq!(a.config.site_title, "Back-office");
+    assert_eq!(a.config.page_size, 7);
+    assert!(!a.robots_txt);
+
+    // Each on its own, right after another setting.
+    let only_filter = AdminStaging::new().site_title("Back-office").filter_size(4);
+    assert_eq!(only_filter.config.site_title, "Back-office");
+    assert_eq!(only_filter.config.filter_size, 4);
+    let only_search = AdminStaging::new()
+        .site_title("Back-office")
+        .search_max_len(40);
+    assert_eq!(only_search.config.site_title, "Back-office");
+    assert_eq!(only_search.config.search_max_len, 40);
+
+    // The config's own floor of one still applies through the staging.
+    assert_eq!(AdminStaging::new().filter_size(0).config.filter_size, 1);
+    assert_eq!(
+        AdminStaging::new().search_max_len(0).config.search_max_len,
+        1
+    );
+}
+
 #[derive(Debug, PartialEq)]
 struct SearchClient(u8);
 

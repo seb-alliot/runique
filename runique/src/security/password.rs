@@ -19,15 +19,44 @@ use crate::{
     translation::{t, tf},
 };
 
-/// Interface for a custom password hashing algorithm, plugged in via
-/// `Manual::Custom`. Implementors must be `Send + Sync + Debug` and cloneable
-/// behind a `Box<dyn PasswordHasher>` (via `DynClone`), since the config that
-/// holds it is cloned freely.
+/// A password hashing algorithm: every one Runique hashes, verifies and
+/// recognizes passwords with goes through it — the built-in ones ([`Manual`]
+/// implements it) and a custom one, plugged in via `Manual::Custom`.
+/// Implementors must be `Send + Sync + Debug` and cloneable behind a
+/// `Box<dyn PasswordHasher>` (via `DynClone`), since the config that holds it
+/// is cloned freely.
 pub trait PasswordHasher: Send + Sync + DynClone + Debug {
     /// Hashes a plaintext password, returning the encoded string to store.
     fn hash(&self, password: &str) -> Result<String, String>;
-    /// Checks a plaintext password against a previously stored hash.
+    /// Checks a plaintext password against a previously stored hash. Also
+    /// handed values that don't come from [`hash`](Self::hash) (an unknown
+    /// name's dummy, a damaged value): must then return `false` without
+    /// panicking, in as much time as for a wrong password, comparing in
+    /// constant time.
+    ///
+    /// Plugged in via `Manual::Custom`, it never receives a stored value
+    /// starting with `$argon2`, `$2` or `$scrypt` that [`is_hash`](Self::is_hash)
+    /// doesn't claim: Runique verifies those itself, so the accounts hashed
+    /// before the switch still sign in.
     fn verify(&self, password: &str, hash: &str) -> bool;
+    /// Whether `value` is one of this algorithm's hashes: a value the code set
+    /// that answers `true` is stored as is, so a plaintext password must never
+    /// pass for one.
+    ///
+    /// Via `Manual::Custom`, it also decides who verifies a stored value
+    /// starting with `$argon2`, `$2` or `$scrypt`: claimed, it goes to
+    /// [`verify`](Self::verify), and is never rewritten at sign-in; not
+    /// claimed, Runique verifies it and, in `Auto`, rewrites it with this
+    /// algorithm at the first successful sign-in. The choice rests on the
+    /// prefix alone: hashes of this algorithm starting that way must be
+    /// claimed, or Runique refuses them.
+    fn is_hash(&self, value: &str) -> bool;
+    /// The hash a sign-in hands to [`verify`](Self::verify) for an unknown
+    /// name, made once and kept. By default this hasher's own hash of a fixed
+    /// value: the unknown name then takes as long to refuse as a real account.
+    fn dummy_hash(&self) -> Result<String, String> {
+        self.hash("__runique_dummy__")
+    }
     /// Short identifier for the algorithm (e.g. `"argon2"`), for diagnostics.
     fn algorithm_name(&self) -> &str;
 }
@@ -102,15 +131,11 @@ impl BaseHash {
     }
 
     /// Hashes `password` with the given `algorithm` (or delegates to the
-    /// wrapped hasher for `Manual::Custom`). Returns an error if `password` is
-    /// empty, or if the underlying algorithm implementation fails.
+    /// wrapped hasher for `Manual::Custom`). Returns an error if the algorithm
+    /// fails (Argon2, bcrypt and scrypt refuse an empty password; only
+    /// [`PasswordService::hash`] refuses it whatever the algorithm).
     pub fn hash(&self, password: &str, algorithm: &Manual) -> Result<String, String> {
-        match algorithm {
-            Manual::Argon2 => self.hash_argon2(password),
-            Manual::Bcrypt => self.hash_bcrypt(password),
-            Manual::Scrypt => self.hash_scrypt(password),
-            Manual::Custom(hasher) => hasher.hash(password),
-        }
+        PasswordHasher::hash(algorithm, password)
     }
     /// Verifies `password` against `hash`, auto-detecting the algorithm from
     /// the hash's prefix (`$argon2*`, `$2*` for bcrypt, `$scrypt$`). Returns
@@ -285,6 +310,70 @@ pub enum Manual {
     Custom(Box<dyn PasswordHasher>),
 }
 
+/// The configured algorithm, whichever it is. A built-in one verifies and
+/// recognizes the hashes of all three, so an account hashed with another one
+/// still signs in (and is rehashed in `Auto`). A custom one verifies its own
+/// hashes; a built-in hash it doesn't recognize is still verified by Runique.
+impl PasswordHasher for Manual {
+    fn hash(&self, password: &str) -> Result<String, String> {
+        let base = BaseHash::new();
+        match self {
+            Manual::Argon2 => base.hash_argon2(password),
+            Manual::Bcrypt => base.hash_bcrypt(password),
+            Manual::Scrypt => base.hash_scrypt(password),
+            Manual::Custom(hasher) => hasher.hash(password),
+        }
+    }
+    fn verify(&self, password: &str, hash: &str) -> bool {
+        let base = BaseHash::new();
+        match self {
+            Manual::Custom(hasher)
+                if !hasher.is_hash(hash) && base.detect_algorithm(hash).is_some() =>
+            {
+                base.verify(password, hash)
+            }
+            Manual::Custom(hasher) => hasher.verify(password, hash),
+            // An unreadable stored value takes as long to refuse as an
+            // unknown name: both are checked against the same dummy.
+            _ if base.detect_algorithm(hash).is_none() => {
+                let _ = base.verify(password, sign_in_dummy_hash());
+                false
+            }
+            _ => base.verify(password, hash),
+        }
+    }
+    fn is_hash(&self, value: &str) -> bool {
+        match self {
+            Manual::Custom(hasher) => hasher.is_hash(value),
+            _ => is_builtin_hash(value),
+        }
+    }
+    fn dummy_hash(&self) -> Result<String, String> {
+        match self {
+            Manual::Custom(hasher) => hasher.dummy_hash(),
+            _ => self.hash("__runique_dummy__"),
+        }
+    }
+    fn algorithm_name(&self) -> &str {
+        match self {
+            Manual::Argon2 => "argon2",
+            Manual::Bcrypt => "bcrypt",
+            Manual::Scrypt => "scrypt",
+            Manual::Custom(hasher) => hasher.algorithm_name(),
+        }
+    }
+}
+
+/// Whether `value` carries one of the built-in hash prefixes
+/// (argon2id/argon2i/argon2d, bcrypt `$2*`, scrypt `$scrypt$`).
+fn is_builtin_hash(value: &str) -> bool {
+    value.starts_with("$argon2id$")
+        || value.starts_with("$argon2i$")
+        || value.starts_with("$argon2d$")
+        || value.starts_with("$2")
+        || value.starts_with("$scrypt$")
+}
+
 use std::sync::Arc;
 
 type PreHashHook = dyn Fn(&str) -> Result<(), String> + Send + Sync;
@@ -294,12 +383,6 @@ type PreHashHook = dyn Fn(&str) -> Result<(), String> + Send + Sync;
 pub struct AutoConfig {
     /// Algorithm used to hash password fields automatically.
     pub algorithm: Manual,
-    /// Whether an empty password submission is accepted. If `true`, an empty
-    /// value is left as-is instead of being hashed or rejected — typically
-    /// used so an edit form can leave the password unchanged when the field is
-    /// left blank (the caller must then avoid writing that empty value back).
-    /// If `false`, an empty submission is rejected with an error.
-    pub allow_empty: bool,
     /// Optional hook run on the plaintext password right before hashing (after
     /// the empty/already-hashed checks) — lets the app enforce custom password
     /// rules (e.g. strength) and reject the value by returning `Err` before it
@@ -313,7 +396,6 @@ impl std::fmt::Debug for AutoConfig {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("AutoConfig")
             .field("algorithm", &self.algorithm)
-            .field("allow_empty", &self.allow_empty)
             .field(
                 "pre_hash_hook",
                 &self.pre_hash_hook.as_ref().map(|_| "Some(Fn)"),
@@ -326,7 +408,6 @@ impl Clone for AutoConfig {
     fn clone(&self) -> Self {
         Self {
             algorithm: self.algorithm.clone(),
-            allow_empty: self.allow_empty,
             pre_hash_hook: self.pre_hash_hook.clone(),
         }
     }
@@ -346,6 +427,19 @@ pub trait PasswordHandler: Send + Sync + DynClone {
     fn transform(&self, input: &str) -> Result<String, String>;
     /// Checks a plaintext value against the stored representation.
     fn verify(&self, input: &str, stored: &str) -> bool;
+    /// The stored value a sign-in hands to [`verify`](Self::verify) for an
+    /// unknown name, made once and kept. By default this handler's own
+    /// transform of a fixed value: the unknown name then takes as long to
+    /// refuse as a real account.
+    fn dummy_hash(&self) -> Result<String, String> {
+        self.transform("__runique_dummy__")
+    }
+    /// Whether `value` is one of this handler's stored values: a value the
+    /// code set that answers `true` is stored as is. By default, the built-in
+    /// hash prefixes.
+    fn is_hash(&self, value: &str) -> bool {
+        is_builtin_hash(value)
+    }
 }
 
 dyn_clone::clone_trait_object!(PasswordHandler);
@@ -362,14 +456,13 @@ impl Default for AutoConfig {
     fn default() -> Self {
         Self {
             algorithm: Manual::Argon2,
-            allow_empty: false,
             pre_hash_hook: None,
         }
     }
 }
 
 impl PasswordConfig {
-    /// `Auto` mode with the default algorithm (Argon2) and `allow_empty: false`.
+    /// `Auto` mode with the default algorithm (Argon2).
     pub fn auto() -> Self {
         Self::Auto(AutoConfig::default())
     }
@@ -412,9 +505,10 @@ impl PasswordService {
         }
     }
 
-    /// Called on every text field during form processing; only acts when in
-    /// `Auto` mode and the field is a `TextFormat::Password`. In that case:
-    /// an empty value is rejected unless `allow_empty` is set (then left as-is);
+    /// Processes a password field the application hands it (the forms of
+    /// Runique don't call it: they hash in `finalize`). Only acts in `Auto`
+    /// mode on a `TextFormat::Password` field. In that case:
+    /// an empty value is always rejected;
     /// a value that already carries a recognized hash prefix is left untouched
     /// (idempotent re-save of an unchanged password); a value that merely
     /// *resembles* an unrecognized hash is rejected (prevents a raw value that
@@ -431,16 +525,14 @@ impl PasswordService {
                 let value = &field.base.value;
 
                 if value.is_empty() {
-                    if !config.allow_empty {
-                        return Err(t(
-                            runique_i18n::keys::framework::forms::error::PASSWORD_EMPTY_REFUSED,
-                        )
-                        .into_owned());
-                    }
-                    return Ok(());
+                    return Err(t(
+                        runique_i18n::keys::framework::forms::error::PASSWORD_EMPTY_REFUSED,
+                    )
+                    .into_owned());
                 }
 
-                if self.is_already_hashed(value) {
+                // As in `finalize`: a typed value is hashed whatever it looks like.
+                if !field.submitted && self.is_already_hashed(value) {
                     return Ok(());
                 }
 
@@ -455,31 +547,36 @@ impl PasswordService {
                     hook(value)?;
                 }
 
-                field.base.value = self.hasher.hash(value, &config.algorithm)?;
+                field.base.value = config.algorithm.hash(value)?;
                 Ok(())
             }
             _ => Ok(()),
         }
     }
 
+    /// Judges a password someone typed by the configured rule: in `Auto`
+    /// mode, the `pre_hash_hook`. The forms call it in `finalize` before
+    /// hashing; a generated password (an account created by the admin) skips it.
+    pub fn check_typed(&self, password: &str) -> Result<(), String> {
+        if let PasswordConfig::Auto(config) = &self.config
+            && let Some(hook) = &config.pre_hash_hook
+        {
+            hook(password)?;
+        }
+        Ok(())
+    }
+
     /// Hashes `password` per the configured mode: Argon2/bcrypt/scrypt (or a
     /// custom `Manual::Custom` hasher) for `Auto`/`Manual`, [`PasswordHandler::transform`]
     /// for `Custom`, and always an error for `Delegated` (no password is ever
-    /// hashed when authentication is external). Rejects an empty password
-    /// unless `Auto` mode has `allow_empty` set, and rejects a password that
-    /// already looks like a hash (prevents accidental double-hashing).
+    /// hashed when authentication is external). Rejects an empty password in
+    /// every mode, and a password that already looks like a hash (prevents
+    /// accidental double-hashing).
     pub fn hash(&self, password: &str) -> Result<String, String> {
-        // check allow_empty policy for Auto mode
         if password.is_empty() {
-            match &self.config {
-                PasswordConfig::Auto(config) if !config.allow_empty => {
-                    return Err(t(
-                        runique_i18n::keys::framework::forms::error::PASSWORD_EMPTY_REFUSED,
-                    )
-                    .into_owned());
-                }
-                _ => {}
-            }
+            return Err(
+                t(runique_i18n::keys::framework::forms::error::PASSWORD_EMPTY_REFUSED).into_owned(),
+            );
         }
 
         if self.looks_like_hash(password) {
@@ -489,8 +586,8 @@ impl PasswordService {
         }
 
         match &self.config {
-            PasswordConfig::Auto(config) => self.hasher.hash(password, &config.algorithm),
-            PasswordConfig::Manual(algorithm) => self.hasher.hash(password, algorithm),
+            PasswordConfig::Auto(AutoConfig { algorithm, .. })
+            | PasswordConfig::Manual(algorithm) => algorithm.hash(password),
             PasswordConfig::Custom(handler) => handler.transform(password),
             PasswordConfig::Delegated(_) => {
                 Err(t(runique_i18n::keys::framework::forms::error::DELEGATED_NO_HASH).into_owned())
@@ -498,16 +595,16 @@ impl PasswordService {
         }
     }
     /// Verifies `password` against `hash` per the configured mode: `Auto`/`Manual`
-    /// use the built-in hasher (auto-detecting the algorithm from the hash's
-    /// prefix), `Custom` delegates to [`PasswordHandler::verify`], and
+    /// through the algorithm's [`PasswordHasher::verify`] (a custom one alone,
+    /// the built-in ones auto-detecting the algorithm from the hash's prefix),
+    /// `Custom` delegates to [`PasswordHandler::verify`], and
     /// `Delegated` always returns `false` (no password is ever stored to
     /// compare against when authentication is external).
     #[must_use]
     pub fn verify(&self, password: &str, hash: &str) -> bool {
         match &self.config {
-            PasswordConfig::Auto(_) | PasswordConfig::Manual(_) => {
-                self.hasher.verify(password, hash)
-            }
+            PasswordConfig::Auto(AutoConfig { algorithm, .. })
+            | PasswordConfig::Manual(algorithm) => algorithm.verify(password, hash),
             PasswordConfig::Custom(handler) => handler.verify(password, hash),
             PasswordConfig::Delegated(_) => false,
         }
@@ -515,35 +612,36 @@ impl PasswordService {
     /// In `Auto` mode, whether `hash` was produced with the currently
     /// configured algorithm — `false` triggers the rehash at the next sign-in
     /// (see [`crate::auth::authenticate_user`]). Only `false` when that is
-    /// certain: a configured built-in algorithm and a recognised prefix that
-    /// differs. A custom algorithm or an unknown prefix can't be told apart,
-    /// and answering `false` would rewrite the password on every sign-in.
+    /// certain: a built-in hash ([`BaseHash::detect_algorithm`]) of another
+    /// algorithm than the configured one ([`PasswordHasher::algorithm_name`]),
+    /// or that a custom algorithm doesn't recognize as its own
+    /// ([`PasswordHasher::is_hash`]). Any other value can't be told apart, and
+    /// answering `false` would rewrite the password on every sign-in.
     /// Always `true` for `Manual`/`Custom`/`Delegated`.
     #[must_use]
     pub fn is_algorithm_current(&self, hash: &str) -> bool {
         let PasswordConfig::Auto(config) = &self.config else {
             return true;
         };
-        let configured = match config.algorithm {
-            Manual::Argon2 => "argon2",
-            Manual::Bcrypt => "bcrypt",
-            Manual::Scrypt => "scrypt",
-            Manual::Custom(_) => return true,
+        let Some(detected) = self.hasher.detect_algorithm(hash) else {
+            return true;
         };
-        self.hasher
-            .detect_algorithm(hash)
-            .is_none_or(|detected| detected == configured)
+        match &config.algorithm {
+            Manual::Custom(hasher) => hasher.is_hash(hash),
+            built_in => detected == built_in.algorithm_name(),
+        }
     }
-    /// Whether `value` already carries one of the recognized hash prefixes
-    /// (argon2id/argon2i/argon2d, bcrypt `$2*`, scrypt `$scrypt$`) — used to
-    /// avoid re-hashing an already-hashed value.
+    /// Whether `value` is a hash of the configured algorithm
+    /// ([`PasswordHasher::is_hash`], [`PasswordHandler::is_hash`]; the built-in
+    /// prefixes in `Delegated`) — used to avoid re-hashing an already-hashed value.
     #[must_use]
     pub fn is_already_hashed(&self, value: &str) -> bool {
-        value.starts_with("$argon2id$")
-            || value.starts_with("$argon2i$")
-            || value.starts_with("$argon2d$")
-            || value.starts_with("$2")
-            || value.starts_with("$scrypt$")
+        match &self.config {
+            PasswordConfig::Auto(AutoConfig { algorithm, .. })
+            | PasswordConfig::Manual(algorithm) => algorithm.is_hash(value),
+            PasswordConfig::Custom(handler) => handler.is_hash(value),
+            PasswordConfig::Delegated(_) => is_builtin_hash(value),
+        }
     }
 
     fn looks_like_hash(&self, value: &str) -> bool {
@@ -573,6 +671,36 @@ static DUMMY_HASH: LazyLock<String> = LazyLock::new(|| {
 #[must_use]
 pub fn dummy_hash() -> &'static str {
     &DUMMY_HASH
+}
+
+// Made once: hashed at each unknown name, it would add a hash to the check
+// and set the unknown names apart again.
+static SIGN_IN_DUMMY_HASH: OnceLock<Option<String>> = OnceLock::new();
+
+/// The dummy hash a sign-in checks an unknown name against: the configured
+/// algorithm's or handler's own `dummy_hash` — another algorithm's would take
+/// another time to refuse than a real account; [`dummy_hash`] when it fails,
+/// or in `Delegated`.
+#[must_use]
+pub(crate) fn sign_in_dummy_hash() -> &'static str {
+    SIGN_IN_DUMMY_HASH
+        .get_or_init(|| configured_dummy_hash(&password_get()))
+        .as_deref()
+        .unwrap_or_else(dummy_hash)
+}
+
+fn configured_dummy_hash(config: &PasswordConfig) -> Option<String> {
+    let made = match config {
+        PasswordConfig::Auto(AutoConfig { algorithm, .. }) | PasswordConfig::Manual(algorithm) => {
+            algorithm.dummy_hash()
+        }
+        PasswordConfig::Custom(handler) => handler.dummy_hash(),
+        PasswordConfig::Delegated(_) => return None,
+    };
+    made.inspect_err(|error| {
+        tracing::error!(error = %error, "{}", t(runique_i18n::keys::framework::auth::log::DUMMY_HASH_FAILED));
+    })
+    .ok()
 }
 
 // Dummy hashes for bcrypt/scrypt — used only by `verify_constant_time` to burn the
@@ -631,4 +759,475 @@ pub fn is_algorithm_current(hash: &str) -> bool {
 pub fn verify(password: &str, hash: &str) -> bool {
     let svc = PasswordService::new(password_get());
     svc.verify(password, hash)
+}
+
+#[cfg(test)]
+mod cost_tests {
+    use argon2::password_hash::PasswordHasher as _;
+
+    use super::*;
+
+    const OUTPUT: &str = "RdescudvJCsgt3ub+b+dWRWJTmaaJObG";
+
+    /// A hash string naming these costs, never hashed: only parsed.
+    fn argon2_naming(m: u32, t: u32, p: u32) -> String {
+        format!("$argon2id$v=19$m={m},t={t},p={p}$c29tZXNhbHQ${OUTPUT}")
+    }
+
+    fn argon2_allows(m: u32, t: u32, p: u32) -> bool {
+        argon2_cost_allowed(&PasswordHash::new(&argon2_naming(m, t, p)).unwrap())
+    }
+
+    /// A real hash of "secret" at these costs, cheap ones only.
+    fn argon2_real(m: u32, t: u32, p: u32) -> String {
+        Argon2::new(
+            argon2::Algorithm::Argon2id,
+            argon2::Version::V0x13,
+            argon2::Params::new(m, t, p, None).unwrap(),
+        )
+        .hash_password(b"secret")
+        .unwrap()
+        .to_string()
+    }
+
+    #[test]
+    fn argon2_costs_at_each_bound_are_allowed() {
+        assert!(argon2_allows(
+            MAX_ARGON2_M_COST_KIB,
+            MAX_ARGON2_T_COST,
+            MAX_ARGON2_P_COST
+        ));
+        assert!(argon2_allows(8, 1, 1));
+        assert!(argon2_allows(MAX_ARGON2_M_COST_KIB, 1, 1));
+        assert!(argon2_allows(32, MAX_ARGON2_T_COST, 1));
+        assert!(argon2_allows(32, 1, MAX_ARGON2_P_COST));
+    }
+
+    /// One cost over its bound, the two others within: each alone refuses.
+    #[test]
+    fn argon2_one_cost_over_its_bound_is_refused_whatever_the_others() {
+        let (m, t, p) = (MAX_ARGON2_M_COST_KIB, MAX_ARGON2_T_COST, MAX_ARGON2_P_COST);
+        assert!(!argon2_allows(m + 1, t, p), "memory alone");
+        assert!(!argon2_allows(m, t + 1, p), "time alone");
+        assert!(!argon2_allows(m, t, p + 1), "lanes alone");
+        assert!(!argon2_allows(m + 1, 1, 1), "memory alone, the others low");
+        assert!(!argon2_allows(8, t + 1, 1), "time alone, the others low");
+        assert!(!argon2_allows(40, 1, p + 1), "lanes alone, the others low");
+        assert!(!argon2_allows(m + 1, t + 1, p + 1), "all three");
+    }
+
+    #[test]
+    fn argon2_costs_that_do_not_parse_are_refused() {
+        assert!(!argon2_allows(7, 1, 1), "memory under the minimum");
+        assert!(!argon2_allows(8, 0, 1), "no pass");
+    }
+
+    /// A valid hash asking for too much is refused before it runs: refusing
+    /// is not a failed check, the password is the right one.
+    #[test]
+    fn a_valid_argon2_hash_asking_for_more_than_runique_allows_is_never_verified() {
+        let base = BaseHash::new();
+        let ok_time = argon2_real(8, MAX_ARGON2_T_COST, 1);
+        assert!(base.verify("secret", &ok_time), "time at the bound");
+        assert!(!base.verify("other", &ok_time), "wrong password");
+
+        let too_long = argon2_real(8, MAX_ARGON2_T_COST + 1, 1);
+        assert!(!base.verify("secret", &too_long), "time over the bound");
+
+        let ok_lanes = argon2_real(8 * MAX_ARGON2_P_COST, 1, MAX_ARGON2_P_COST);
+        assert!(base.verify("secret", &ok_lanes), "lanes at the bound");
+        let too_wide = argon2_real(8 * (MAX_ARGON2_P_COST + 1), 1, MAX_ARGON2_P_COST + 1);
+        assert!(!base.verify("secret", &too_wide), "lanes over the bound");
+    }
+
+    #[test]
+    fn bcrypt_costs_up_to_the_bound_are_allowed() {
+        let hash = |cost: &str| {
+            format!("$2b${cost}$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQRSTUVWXYZ01234")
+        };
+        assert!(bcrypt_cost_allowed(&hash("04")));
+        assert!(bcrypt_cost_allowed(&hash("12")));
+        assert!(bcrypt_cost_allowed(&hash("14")));
+        assert!(!bcrypt_cost_allowed(&hash("15")));
+        assert!(!bcrypt_cost_allowed(&hash("31")));
+        assert!(!bcrypt_cost_allowed(&hash("99")));
+    }
+
+    #[test]
+    fn a_bcrypt_hash_without_a_readable_cost_is_refused() {
+        assert!(!bcrypt_cost_allowed(""));
+        assert!(!bcrypt_cost_allowed("$2b$"));
+        assert!(!bcrypt_cost_allowed("$2b$1"));
+        assert!(!bcrypt_cost_allowed("$2b$ab$rest"));
+    }
+
+    /// A real bcrypt hash at the cheapest cost still verifies, the wrong
+    /// password still fails: the cost check refuses nothing it should accept.
+    #[test]
+    fn a_cheap_bcrypt_hash_verifies_the_right_password_only() {
+        let hash = bcrypt::hash("secret", 4).unwrap();
+        let base = BaseHash::new();
+        assert!(base.verify("secret", &hash));
+        assert!(!base.verify("other", &hash));
+    }
+}
+
+#[cfg(test)]
+mod empty_password_tests {
+    use super::*;
+
+    /// A hasher that accepts anything, the empty password included, so a
+    /// refusal can only come from the service's policy.
+    #[derive(Debug, Clone)]
+    struct Echo;
+
+    impl PasswordHasher for Echo {
+        fn hash(&self, password: &str) -> Result<String, String> {
+            Ok(format!("echo:{password}"))
+        }
+        fn verify(&self, password: &str, hash: &str) -> bool {
+            hash == format!("echo:{password}")
+        }
+        fn is_hash(&self, value: &str) -> bool {
+            value.starts_with("echo:")
+        }
+        fn algorithm_name(&self) -> &str {
+            "echo"
+        }
+    }
+
+    fn auto() -> PasswordService {
+        PasswordService::new(PasswordConfig::Auto(AutoConfig {
+            algorithm: Manual::Custom(Box::new(Echo)),
+            pre_hash_hook: None,
+        }))
+    }
+
+    #[test]
+    fn auto_refuses_an_empty_password_before_the_hasher_and_hashes_the_others() {
+        assert!(auto().hash("").is_err());
+        assert_eq!(auto().hash("pw").unwrap(), "echo:pw");
+    }
+
+    #[test]
+    fn every_mode_refuses_an_empty_password_even_with_a_hasher_that_takes_it() {
+        let manual = PasswordService::new(PasswordConfig::Manual(Manual::Custom(Box::new(Echo))));
+        assert!(manual.hash("").is_err());
+        assert_eq!(manual.hash("pw").unwrap(), "echo:pw");
+        assert!(
+            PasswordService::new(PasswordConfig::auto())
+                .hash("")
+                .is_err()
+        );
+    }
+
+    fn with_rule(minimum: usize) -> PasswordService {
+        PasswordService::new(PasswordConfig::Auto(AutoConfig {
+            algorithm: Manual::Custom(Box::new(Echo)),
+            pre_hash_hook: Some(Arc::new(move |p: &str| {
+                if p.chars().count() < minimum {
+                    Err("too short".to_string())
+                } else {
+                    Ok(())
+                }
+            })),
+        }))
+    }
+
+    #[test]
+    fn a_typed_password_is_judged_by_the_rule_of_the_configuration() {
+        let service = with_rule(4);
+        assert_eq!(service.check_typed("abc").unwrap_err(), "too short");
+        assert!(service.check_typed("abcd").is_ok());
+        assert!(service.check_typed("abcdé").is_ok());
+    }
+
+    #[test]
+    fn without_a_rule_every_typed_password_passes_and_hash_never_runs_it() {
+        assert!(auto().check_typed("a").is_ok());
+        assert_eq!(with_rule(64).hash("short").unwrap(), "echo:short");
+    }
+
+    #[test]
+    fn the_rule_belongs_to_auto_mode_only() {
+        let manual = PasswordService::new(PasswordConfig::Manual(Manual::Custom(Box::new(Echo))));
+        assert!(manual.check_typed("a").is_ok());
+    }
+
+    #[test]
+    fn auto_process_hashes_a_typed_value_whatever_it_looks_like_and_keeps_a_hash_set_by_code() {
+        use crate::forms::FormField;
+        let mut typed = crate::forms::fields::TextField::password("pwd");
+        typed.set_submitted_value("echo:chosen");
+        auto().auto_process(&mut typed).unwrap();
+        assert_eq!(typed.value(), "echo:echo:chosen");
+
+        let mut set = crate::forms::fields::TextField::password("pwd");
+        set.set_value("echo:chosen");
+        auto().auto_process(&mut set).unwrap();
+        assert_eq!(set.value(), "echo:chosen");
+    }
+
+    #[test]
+    fn auto_process_refuses_an_empty_password_field() {
+        let mut field = crate::forms::fields::TextField::password("pwd");
+        crate::forms::FormField::set_value(&mut field, "");
+        assert!(auto().auto_process(&mut field).is_err());
+        assert_eq!(crate::forms::FormField::value(&field), "");
+    }
+}
+
+#[cfg(test)]
+mod sign_in_dummy_tests {
+    use super::*;
+
+    #[derive(Debug, Clone)]
+    struct Tagged;
+
+    impl PasswordHasher for Tagged {
+        fn hash(&self, password: &str) -> Result<String, String> {
+            Ok(format!("tagged${password}"))
+        }
+        fn verify(&self, password: &str, hash: &str) -> bool {
+            hash == format!("tagged${password}")
+        }
+        fn is_hash(&self, value: &str) -> bool {
+            value.starts_with("tagged$")
+        }
+        fn algorithm_name(&self) -> &str {
+            "tagged"
+        }
+    }
+
+    #[derive(Debug, Clone)]
+    struct Failing;
+
+    impl PasswordHasher for Failing {
+        fn hash(&self, _: &str) -> Result<String, String> {
+            Err("down".into())
+        }
+        fn verify(&self, _: &str, _: &str) -> bool {
+            false
+        }
+        fn is_hash(&self, _: &str) -> bool {
+            false
+        }
+        fn algorithm_name(&self) -> &str {
+            "failing"
+        }
+    }
+
+    #[derive(Clone)]
+    struct Handler;
+
+    impl PasswordHandler for Handler {
+        fn name(&self) -> &str {
+            "handler"
+        }
+        fn create_field(&self, name: &str) -> Box<dyn FormField> {
+            Box::new(crate::forms::fields::TextField::password(name))
+        }
+        fn validate_input(&self, _: &str) -> Result<(), String> {
+            Ok(())
+        }
+        fn transform(&self, input: &str) -> Result<String, String> {
+            Ok(format!("handled${input}"))
+        }
+        fn verify(&self, input: &str, stored: &str) -> bool {
+            stored == format!("handled${input}")
+        }
+    }
+
+    #[test]
+    fn a_custom_hasher_makes_its_own_dummy_in_auto_and_manual() {
+        for config in [
+            PasswordConfig::auto_with(Manual::Custom(Box::new(Tagged))),
+            PasswordConfig::manual(Manual::Custom(Box::new(Tagged))),
+        ] {
+            assert_eq!(
+                configured_dummy_hash(&config).as_deref(),
+                Some("tagged$__runique_dummy__")
+            );
+        }
+    }
+
+    #[derive(Debug, Clone)]
+    struct OwnDummy;
+
+    impl PasswordHasher for OwnDummy {
+        fn hash(&self, password: &str) -> Result<String, String> {
+            Ok(format!("own${password}"))
+        }
+        fn verify(&self, password: &str, hash: &str) -> bool {
+            hash == format!("own${password}")
+        }
+        fn is_hash(&self, value: &str) -> bool {
+            value.starts_with("own$")
+        }
+        fn dummy_hash(&self) -> Result<String, String> {
+            Ok("own$chosen".into())
+        }
+        fn algorithm_name(&self) -> &str {
+            "own"
+        }
+    }
+
+    #[test]
+    fn a_dummy_chosen_by_the_dev_replaces_the_default_one() {
+        assert_eq!(
+            configured_dummy_hash(&PasswordConfig::auto_with(Manual::Custom(Box::new(
+                OwnDummy
+            ))))
+            .as_deref(),
+            Some("own$chosen")
+        );
+    }
+
+    #[test]
+    fn a_custom_handler_makes_its_own_dummy() {
+        assert_eq!(
+            configured_dummy_hash(&PasswordConfig::Custom(Box::new(Handler))).as_deref(),
+            Some("handled$__runique_dummy__")
+        );
+    }
+
+    #[test]
+    fn a_built_in_algorithm_makes_its_dummy_in_its_own_format() {
+        for (config, prefix) in [
+            (PasswordConfig::auto(), "$argon2id$"),
+            (PasswordConfig::auto_with(Manual::Bcrypt), "$2"),
+            (PasswordConfig::manual(Manual::Scrypt), "$scrypt$"),
+        ] {
+            let dummy = configured_dummy_hash(&config).unwrap();
+            assert!(dummy.starts_with(prefix), "{dummy}");
+            assert!(!PasswordService::new(config).verify("anything", &dummy));
+        }
+    }
+
+    #[test]
+    fn delegated_keeps_the_argon2_dummy() {
+        assert_eq!(
+            configured_dummy_hash(&PasswordConfig::Delegated(External::GoogleOAuth)),
+            None
+        );
+    }
+
+    #[test]
+    fn a_custom_hasher_that_fails_leaves_the_argon2_dummy() {
+        assert_eq!(
+            configured_dummy_hash(&PasswordConfig::auto_with(Manual::Custom(Box::new(
+                Failing
+            )))),
+            None
+        );
+    }
+
+    #[test]
+    fn the_sign_in_dummy_follows_the_default_argon2_config() {
+        assert!(sign_in_dummy_hash().starts_with("$argon2id$"));
+    }
+}
+
+#[cfg(test)]
+mod algorithm_trait_tests {
+    use super::*;
+
+    #[derive(Debug, Clone)]
+    struct Tagged;
+
+    impl PasswordHasher for Tagged {
+        fn hash(&self, password: &str) -> Result<String, String> {
+            Ok(format!("tagged${password}"))
+        }
+        fn verify(&self, password: &str, hash: &str) -> bool {
+            hash == format!("tagged${password}")
+        }
+        fn is_hash(&self, value: &str) -> bool {
+            value.starts_with("tagged$")
+        }
+        fn algorithm_name(&self) -> &str {
+            "tagged"
+        }
+    }
+
+    #[test]
+    fn each_built_in_algorithm_hashes_in_its_own_format() {
+        for (algorithm, prefix) in [
+            (Manual::Argon2, "$argon2id$"),
+            (Manual::Bcrypt, "$2"),
+            (Manual::Scrypt, "$scrypt$"),
+        ] {
+            let hash = algorithm.hash("secret").unwrap();
+            assert!(hash.starts_with(prefix), "{hash}");
+            assert!(algorithm.verify("secret", &hash));
+            assert!(!algorithm.verify("wrong", &hash));
+            assert!(algorithm.is_hash(&hash));
+        }
+    }
+
+    #[test]
+    fn a_built_in_algorithm_still_signs_in_the_accounts_of_the_other_two() {
+        let bcrypt = Manual::Bcrypt.hash("secret").unwrap();
+        let scrypt = Manual::Scrypt.hash("secret").unwrap();
+        assert!(Manual::Argon2.verify("secret", &bcrypt));
+        assert!(Manual::Argon2.verify("secret", &scrypt));
+        assert!(Manual::Argon2.is_hash(&bcrypt));
+        assert!(Manual::Argon2.is_hash(&scrypt));
+    }
+
+    #[test]
+    fn a_built_in_algorithm_takes_neither_a_plaintext_nor_a_custom_hash_for_its_own() {
+        for algorithm in [Manual::Argon2, Manual::Bcrypt, Manual::Scrypt] {
+            assert!(!algorithm.is_hash("secret"));
+            assert!(!algorithm.is_hash("tagged$secret"));
+            assert!(!algorithm.is_hash(""));
+            assert!(!algorithm.verify("secret", "tagged$secret"));
+        }
+    }
+
+    #[test]
+    fn an_unreadable_stored_value_is_refused_by_every_built_in_algorithm() {
+        for algorithm in [Manual::Argon2, Manual::Bcrypt, Manual::Scrypt] {
+            assert!(!algorithm.verify("secret", "not-a-hash"));
+            assert!(!algorithm.verify("secret", ""));
+            assert!(!algorithm.verify("", "secret"));
+        }
+    }
+
+    #[test]
+    fn a_custom_algorithm_answers_for_its_own_hashes() {
+        let custom = Manual::Custom(Box::new(Tagged));
+        assert_eq!(custom.hash("secret").unwrap(), "tagged$secret");
+        assert!(custom.verify("secret", "tagged$secret"));
+        assert!(custom.is_hash("tagged$secret"));
+        assert_eq!(custom.algorithm_name(), "tagged");
+        let argon2 = Manual::Argon2.hash("secret").unwrap();
+        assert!(!custom.is_hash(&argon2));
+        assert!(!custom.is_hash("secret"));
+        assert!(!custom.verify("secret", "secret"));
+    }
+
+    #[test]
+    fn a_custom_algorithm_still_signs_in_the_accounts_of_the_built_in_ones() {
+        let custom = Manual::Custom(Box::new(Tagged));
+        for algorithm in [Manual::Argon2, Manual::Bcrypt, Manual::Scrypt] {
+            let old = algorithm.hash("secret").unwrap();
+            assert!(custom.verify("secret", &old), "{old}");
+            assert!(!custom.verify("wrong", &old), "{old}");
+        }
+    }
+
+    #[test]
+    fn the_service_recognizes_the_hashes_of_the_configured_algorithm() {
+        let custom =
+            PasswordService::new(PasswordConfig::auto_with(Manual::Custom(Box::new(Tagged))));
+        assert!(custom.is_already_hashed("tagged$secret"));
+        assert!(!custom.is_already_hashed("$2b$12$abc"));
+        let argon2 = PasswordService::new(PasswordConfig::auto());
+        assert!(argon2.is_already_hashed("$2b$12$abc"));
+        assert!(!argon2.is_already_hashed("tagged$secret"));
+        let delegated = PasswordService::new(PasswordConfig::Delegated(External::GoogleOAuth));
+        assert!(delegated.is_already_hashed("$2b$12$abc"));
+        assert!(!delegated.is_already_hashed("secret"));
+    }
 }

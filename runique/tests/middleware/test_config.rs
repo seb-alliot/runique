@@ -26,14 +26,6 @@ fn test_middleware_config_development() {
 }
 
 #[test]
-fn test_middleware_config_api() {
-    let config = MiddlewareConfig::api();
-    assert!(config.enable_host_validation);
-    assert!(config.enable_debug_errors);
-    assert!(config.enable_cache);
-}
-
-#[test]
 fn test_middleware_config_custom_chain() {
     let config = MiddlewareConfig::custom()
         .with_debug_errors(false)

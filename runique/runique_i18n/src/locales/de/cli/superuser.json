@@ -34,6 +34,7 @@
     "provider_exit_code": "Der Anbieter hat einen Fehler zurückgegeben (Exit-Code {})",
     "provider_stdin_failed": "Fehler beim Schreiben in stdin: {}",
     "provider_output_invalid": "Ungültige Ausgabe des Anbieters (UTF-8): {}",
+    "provider_output_empty": "Der Anbieter hat nichts zurückgegeben: Es wird kein Konto mit leerem Passwort erstellt",
     "hashing_failed": "Hash-Fehler: {}",
     "account_not_read_back": "das Konto wurde eingefügt, konnte aber nicht wieder gelesen werden"
   },

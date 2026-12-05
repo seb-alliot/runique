@@ -282,3 +282,67 @@ fn test_schema_flags_default_to_false_like_the_table() {
         assert_eq!(col.default, Some(false.into()), "{name}");
     }
 }
+
+// ═══════════════════════════════════════════════════════════════
+// before_save — the key of an inserted account
+// ═══════════════════════════════════════════════════════════════
+
+fn new_account(name: &str) -> runique::auth::user::ActiveModel {
+    use runique::sea_orm::ActiveValue::Set;
+    runique::auth::user::ActiveModel {
+        username: Set(name.to_string()),
+        email: Set(format!("{name}@example.com")),
+        password: Set("hash123".to_string()),
+        ..Default::default()
+    }
+}
+
+/// An id the writer gives is the one stored, whatever the key type.
+#[tokio::test]
+async fn an_inserted_account_keeps_the_id_it_is_given() {
+    use runique::sea_orm::{ActiveModelTrait, ActiveValue::Set};
+
+    let db = db::fresh_db_with_schema(USERS_DDL).await;
+    let mut account = new_account("bob");
+    account.id = Set(pk(7));
+    let saved = account.insert(&db).await.unwrap();
+    assert_eq!(saved.id, pk(7));
+
+    let adb = runique::db::ADb::from_connection(db);
+    let found = BuiltinUserEntity::find_by_id(&adb, pk(7)).await.unwrap();
+    assert_eq!(found.username, "bob");
+    assert!(BuiltinUserEntity::find_by_id(&adb, pk(8)).await.is_none());
+}
+
+/// Without an id, the application makes it: a UUID v7 per account, never the
+/// same twice, never nil.
+#[cfg(feature = "pk-uuid")]
+#[tokio::test]
+async fn an_inserted_account_without_an_id_gets_a_fresh_uuid_v7() {
+    use runique::sea_orm::ActiveModelTrait;
+
+    let db = db::fresh_db_with_schema(USERS_DDL).await;
+    let first = new_account("bob").insert(&db).await.unwrap();
+    let second = new_account("carol").insert(&db).await.unwrap();
+    assert_eq!(first.id.get_version_num(), 7);
+    assert_eq!(second.id.get_version_num(), 7);
+    assert_ne!(first.id, second.id);
+    assert_ne!(first.id, pk(0));
+}
+
+/// Updating an account never changes its id, a UUID key included.
+#[tokio::test]
+async fn an_updated_account_keeps_its_id() {
+    use runique::sea_orm::{ActiveModelTrait, ActiveValue::Set};
+
+    let db = db::fresh_db_with_schema(USERS_DDL).await;
+    let mut account = new_account("bob");
+    account.id = Set(pk(7));
+    let saved = account.insert(&db).await.unwrap();
+
+    let mut changed: runique::auth::user::ActiveModel = saved.into();
+    changed.email = Set("bob@elsewhere.example".to_string());
+    let updated = changed.update(&db).await.unwrap();
+    assert_eq!(updated.id, pk(7));
+    assert_eq!(updated.email, "bob@elsewhere.example");
+}

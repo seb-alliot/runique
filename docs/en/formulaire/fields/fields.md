@@ -119,7 +119,7 @@ if !ok {
 }
 ```
 
-> A value **typed** by the visitor is always hashed by `finalize()`, even when it looks like a hash: stored as is, it would carry cost parameters of the visitor's choosing. Only a value set by the code (`add_value`, `set_value`) and already recognised as a hash (Argon2 `$argon2id$`/`$argon2i$`/`$argon2d$`, bcrypt `$2`, scrypt `$scrypt$`) is kept as is.
+> A value **typed** by the visitor is always hashed by `finalize()`, even when it looks like a hash: stored as is, it would carry cost parameters of the visitor's choosing. Only a value set by the code (`add_value`, `set_value`) and already recognised as a hash (Argon2 `$argon2id$`/`$argon2i$`/`$argon2d$`, bcrypt `$2`, scrypt `$scrypt$`) is kept as is. With a custom hasher (`Manual::Custom`), its `is_hash` recognizes its own hashes. A password `finalize()` already hashed is never hashed a second time.
 >
 > In a **login** form, `finalize()` would therefore hash the typed password before the comparison, and signing in would always fail. That's why `.no_hash()` is required on a login form's password field. Validate with `try_form`, then pass the password to `authenticate_user` (which checks it in constant time, even for an unknown name).
 >

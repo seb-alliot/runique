@@ -554,6 +554,9 @@ impl Forms {
     /// Forces a value on a named field, bypassing `fill()`.
     /// Also marks the form as submitted if the value is non-empty.
     /// Use this for fields skipped by `fill()` (e.g. password hash pre-computed before POST parsing).
+    /// A password hash set here is kept as is when the configured algorithm
+    /// recognizes it ([`PasswordHasher::is_hash`](crate::security::password::PasswordHasher::is_hash));
+    /// any other value is hashed by `finalize` in `Auto`.
     ///
     /// A name that is no field is kept for `save`: it writes the value when the
     /// name is a column of the entity (an author, the row a comment belongs
@@ -739,6 +742,50 @@ mod save_comportement_tests {
     #[test]
     fn a_form_starts_open() {
         assert!(matches!(Forms::new("csrf").save_mode, SaveMode::Open));
+    }
+
+    // `(force_invalid, validated, has_errors)` -> allowed: only a validated form,
+    // not force-invalidated and without an error, may be saved.
+    #[test]
+    fn a_form_may_be_saved_only_validated_unforced_and_without_error() {
+        let cases = [
+            (false, true, false, true),
+            (true, true, false, false),
+            (false, false, false, false),
+            (false, true, true, false),
+            (true, false, false, false),
+            (true, true, true, false),
+            (false, false, true, false),
+            (true, false, true, false),
+        ];
+        for (force_invalid, validated, errors, allowed) in cases {
+            let mut form = Forms::new("csrf");
+            form.force_invalid = force_invalid;
+            form.validated = validated;
+            if errors {
+                form.errors.push("refused".to_string());
+            }
+            assert_eq!(
+                form.is_save_allowed(),
+                allowed,
+                "force_invalid={force_invalid} validated={validated} errors={errors}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_field_error_alone_forbids_the_save() {
+        use crate::forms::fields::TextField;
+
+        let mut form = Forms::new("csrf");
+        form.field(&TextField::text("name"));
+        form.validated = true;
+        assert!(form.is_save_allowed());
+        form.fields
+            .get_mut("name")
+            .unwrap()
+            .set_error("bad".to_string());
+        assert!(!form.is_save_allowed());
     }
 
     #[test]

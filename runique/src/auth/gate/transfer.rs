@@ -764,4 +764,40 @@ mod tests {
             "{whole}"
         );
     }
+
+    /// A stored row is rewritten as it is, its holder included: the account's
+    /// for a grid, the group's for a group's row.
+    #[test]
+    fn a_row_is_rewritten_with_its_holder() {
+        let stored = |groupe_id, user_id| group_rights::Model {
+            id: 9,
+            groupe_id,
+            user_id,
+            resource_key: "notes".into(),
+            colonne: "title".into(),
+            can_create: true,
+            can_read: false,
+            can_read_own: true,
+            can_update: false,
+            can_update_own: true,
+            can_delete: false,
+            can_delete_own: true,
+        };
+        let account_row = fresh(&stored(None, Some(pk(33))));
+        assert_eq!(account_row.groupe_id, Set(None));
+        assert_eq!(account_row.user_id, Set(Some(pk(33))));
+        let group_row = fresh(&stored(Some(4), None));
+        assert_eq!(group_row.groupe_id, Set(Some(4)));
+        assert_eq!(group_row.user_id, Set(None));
+        assert_eq!(group_row.id, ActiveValue::NotSet, "a new row, not row 9");
+        assert_eq!(group_row.resource_key, Set("notes".to_string()));
+        assert_eq!(group_row.colonne, Set("title".to_string()));
+        assert_eq!(group_row.can_create, Set(true));
+        assert_eq!(group_row.can_read, Set(false));
+        assert_eq!(group_row.can_read_own, Set(true));
+        assert_eq!(group_row.can_update, Set(false));
+        assert_eq!(group_row.can_update_own, Set(true));
+        assert_eq!(group_row.can_delete, Set(false));
+        assert_eq!(group_row.can_delete_own, Set(true));
+    }
 }

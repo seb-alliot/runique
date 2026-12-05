@@ -234,3 +234,151 @@ async fn test_route_layer_does_not_affect_other_routes() {
     let autre = request::get(app.clone(), "/autre").await;
     assert_status(&autre, 200);
 }
+
+// ── client_ip : la clé du limiteur vient de ClientIp, sinon du pair ───────────
+
+mod client_key {
+    use std::{net::SocketAddr, sync::Arc};
+
+    use axum::{
+        Router,
+        body::Body,
+        extract::ConnectInfo,
+        http::{Request, StatusCode},
+        routing::get,
+    };
+    use http_body_util::BodyExt;
+    use runique::middleware::{ClientIp, RateLimiter, rate_limit_middleware};
+    use tower::ServiceExt;
+
+    fn app(max: u32) -> Router {
+        let limiter = Arc::new(RateLimiter::new().max_requests(max).retry_after(60));
+        Router::new().route("/", get(|| async { "ok" })).layer(
+            axum::middleware::from_fn_with_state(limiter, rate_limit_middleware),
+        )
+    }
+
+    async fn hit(
+        app: &Router,
+        peer: Option<&str>,
+        client: Option<&str>,
+        xff: Option<&str>,
+    ) -> axum::response::Response {
+        let mut req = Request::builder().uri("/");
+        if let Some(v) = xff {
+            req = req.header("x-forwarded-for", v);
+        }
+        let mut req = req.body(Body::empty()).unwrap();
+        if let Some(p) = peer {
+            let addr: SocketAddr = format!("{p}:5000").parse().unwrap();
+            req.extensions_mut().insert(ConnectInfo(addr));
+        }
+        if let Some(c) = client {
+            req.extensions_mut().insert(ClientIp(c.parse().unwrap()));
+        }
+        app.clone().oneshot(req).await.unwrap()
+    }
+
+    #[tokio::test]
+    async fn each_peer_has_its_own_quota() {
+        let app = app(1);
+        assert_eq!(
+            hit(&app, Some("203.0.113.1"), None, None).await.status(),
+            StatusCode::OK
+        );
+        let refused = hit(&app, Some("203.0.113.1"), None, None).await;
+        assert_eq!(refused.status(), StatusCode::TOO_MANY_REQUESTS);
+        assert!(refused.headers().contains_key("retry-after"));
+        let body = refused.into_body().collect().await.unwrap().to_bytes();
+        assert!(!body.is_empty());
+        // Un autre pair n'est pas touché : sans client_ip, tous partageraient "unknown".
+        assert_eq!(
+            hit(&app, Some("203.0.113.2"), None, None).await.status(),
+            StatusCode::OK
+        );
+    }
+
+    #[tokio::test]
+    async fn without_any_address_every_request_shares_the_unknown_key() {
+        let app = app(1);
+        assert_eq!(hit(&app, None, None, None).await.status(), StatusCode::OK);
+        assert_eq!(
+            hit(&app, None, None, None).await.status(),
+            StatusCode::TOO_MANY_REQUESTS
+        );
+    }
+
+    #[tokio::test]
+    async fn the_resolved_client_ip_wins_over_the_peer() {
+        let app = app(1);
+        // Même client résolu derrière deux pairs différents : une seule clé.
+        assert_eq!(
+            hit(&app, Some("10.0.0.1"), Some("198.51.100.7"), None)
+                .await
+                .status(),
+            StatusCode::OK
+        );
+        assert_eq!(
+            hit(&app, Some("10.0.0.2"), Some("198.51.100.7"), None)
+                .await
+                .status(),
+            StatusCode::TOO_MANY_REQUESTS
+        );
+        // Un autre client résolu derrière le même pair : autre clé.
+        assert_eq!(
+            hit(&app, Some("10.0.0.1"), Some("198.51.100.8"), None)
+                .await
+                .status(),
+            StatusCode::OK
+        );
+    }
+
+    #[tokio::test]
+    async fn a_forged_forwarded_header_does_not_change_the_key() {
+        let app = app(1);
+        assert_eq!(
+            hit(&app, Some("203.0.113.9"), None, Some("1.1.1.1"))
+                .await
+                .status(),
+            StatusCode::OK
+        );
+        // Le pair n'est pas un proxy de confiance (pas de ClientIp) : changer
+        // l'en-tête ne remet pas le quota à zéro.
+        assert_eq!(
+            hit(&app, Some("203.0.113.9"), None, Some("2.2.2.2"))
+                .await
+                .status(),
+            StatusCode::TOO_MANY_REQUESTS
+        );
+    }
+
+    #[tokio::test]
+    async fn an_ipv6_client_shares_one_quota_over_its_64() {
+        let app = app(1);
+        let v6 = |a: &str| {
+            let app = app.clone();
+            let a = a.to_string();
+            async move {
+                let mut req = Request::builder().uri("/").body(Body::empty()).unwrap();
+                req.extensions_mut().insert(ClientIp(a.parse().unwrap()));
+                app.oneshot(req).await.unwrap().status()
+            }
+        };
+        assert_eq!(v6("2001:db8:1:2::1").await, StatusCode::OK);
+        assert_eq!(v6("2001:db8:1:2::2").await, StatusCode::TOO_MANY_REQUESTS);
+        assert_eq!(v6("2001:db8:1:3::1").await, StatusCode::OK);
+    }
+}
+
+#[test]
+fn debug_shows_the_settings_of_the_limiter() {
+    let limiter = RateLimiter::new()
+        .max_requests(42)
+        .retry_after(30)
+        .only_methods(vec![axum::http::Method::POST]);
+    let shown = format!("{limiter:?}");
+    assert!(shown.starts_with("RateLimiter"), "{shown}");
+    assert!(shown.contains("max_requests: 42"), "{shown}");
+    assert!(shown.contains("30s"), "{shown}");
+    assert!(shown.contains("POST"), "{shown}");
+}

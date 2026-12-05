@@ -267,6 +267,43 @@ mod expiration_tests {
         assert!(!guard.is_locked("alice"));
     }
 
+    /// Seconds left only for an account at the limit and still inside the
+    /// lockout: under the limit, expired or unknown, there is nothing to wait.
+    #[test]
+    fn the_remaining_lockout_is_given_only_to_a_locked_account() {
+        let guard = LoginGuard::new().max_attempts(2).lockout_secs(60);
+        assert_eq!(guard.remaining_lockout_secs("nobody"), None);
+
+        guard.record_failure("alice");
+        assert_eq!(
+            guard.remaining_lockout_secs("alice"),
+            None,
+            "under the limit"
+        );
+        guard.record_failure("alice");
+        let left = guard.remaining_lockout_secs("alice").unwrap();
+        assert!((59..=60).contains(&left), "{left}");
+
+        {
+            let mut store = guard.store.lock().unwrap();
+            store.insert(
+                "bob".to_string(),
+                (2, Instant::now() - Duration::from_secs(30)),
+            );
+            store.insert(
+                "carol".to_string(),
+                (2, Instant::now() - Duration::from_secs(61)),
+            );
+        }
+        let left = guard.remaining_lockout_secs("bob").unwrap();
+        assert!((29..=30).contains(&left), "{left}");
+        assert_eq!(guard.remaining_lockout_secs("carol"), None, "expired");
+        assert!(
+            !guard.store.lock().unwrap().contains_key("carol"),
+            "and purged"
+        );
+    }
+
     #[cfg(feature = "admin")]
     #[test]
     fn the_cleanup_cadence_follows_the_lockout_within_bounds() {

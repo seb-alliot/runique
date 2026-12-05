@@ -217,6 +217,29 @@ pub(crate) mod fixtures {
             .responsable_id
     }
 
+    /// Account `pk(n)` as the base stores it, its three flags those of `rang`.
+    #[cfg(feature = "admin")]
+    pub(crate) fn account(
+        n: u8,
+        rang: crate::auth::permissions::rank::Rang,
+    ) -> crate::auth::user::Model {
+        use crate::auth::permissions::rank::Rang;
+        crate::auth::user::Model {
+            id: pk(n),
+            username: format!("u{n}"),
+            email: format!("u{n}@example.com"),
+            password: "x".into(),
+            is_active: true,
+            is_dirigeant: rang == Rang::Dirigeant,
+            is_admin: rang == Rang::Admin,
+            is_superuser: rang == Rang::Superuser,
+            created_at: None,
+            updated_at: None,
+            activated_at: None,
+            session_version: 0,
+        }
+    }
+
     /// Account `pk(n)` as signed in with rank `rang`, no group of its own.
     pub(crate) fn as_rank(n: u8, rang: crate::auth::permissions::rank::Rang) -> CurrentUser {
         CurrentUser {

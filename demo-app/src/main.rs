@@ -14,9 +14,14 @@ mod runique_test;
 use runique::app::builder::RuniqueAppBuilder as builder;
 use sea_orm::sea_query::prelude::time::ext::NumericalDuration;
 
+/// The site's password configuration, also set by the tests that sign in.
+fn password_config() -> PasswordConfig {
+    PasswordConfig::auto_with(Manual::Argon2)
+}
+
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    password_init(PasswordConfig::auto_with(Manual::Argon2));
+    password_init(password_config());
 
     let config: RuniqueConfig = RuniqueConfig::from_env();
 

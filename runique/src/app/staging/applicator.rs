@@ -359,3 +359,201 @@ fn log_stack(entries: &[MiddlewareEntry]) {
         }
     }
 }
+
+#[cfg(test)]
+mod slot_tests {
+    use axum::Router;
+    use serial_test::serial;
+    use tracing::Level;
+    use tracing_test::traced_test;
+
+    use super::{MiddlewareEntry, check_slots, log_stack};
+    use crate::log::{RuniqueLog, log_init, reset_log_for_test};
+
+    fn entry(slot: u16, name: &'static str) -> MiddlewareEntry {
+        MiddlewareEntry {
+            slot,
+            name,
+            apply: Box::new(|router: Router| router),
+        }
+    }
+
+    #[test]
+    fn two_middlewares_on_one_slot_are_refused_by_name_and_slot() {
+        let refusal = check_slots(&[entry(5, "Early"), entry(70, "Alpha"), entry(70, "Beta")])
+            .unwrap_err()
+            .to_string();
+        assert!(refusal.contains("Alpha"), "{refusal}");
+        assert!(refusal.contains("Beta"), "{refusal}");
+        assert!(refusal.contains("70"), "{refusal}");
+        assert!(!refusal.contains("Early"), "{refusal}");
+    }
+
+    #[test]
+    fn a_collision_is_found_wherever_the_entries_are() {
+        let refusal = check_slots(&[entry(70, "Alpha"), entry(5, "Early"), entry(70, "Beta")])
+            .unwrap_err()
+            .to_string();
+        assert!(
+            refusal.contains("Alpha") && refusal.contains("Beta"),
+            "{refusal}"
+        );
+    }
+
+    #[test]
+    fn distinct_slots_pass() {
+        assert!(check_slots(&[]).is_ok());
+        assert!(check_slots(&[entry(5, "Early")]).is_ok());
+        assert!(check_slots(&[entry(5, "Early"), entry(6, "Next"), entry(70, "Late")]).is_ok());
+    }
+
+    #[traced_test]
+    #[test]
+    #[serial]
+    fn the_stack_is_traced_on_the_middleware_channel() {
+        reset_log_for_test();
+        log_init(RuniqueLog::new().builder(|b| b.middleware(Level::INFO)));
+        log_stack(&[entry(7, "Seven"), entry(9, "Nine")]);
+        reset_log_for_test();
+        assert!(logs_contain(&crate::translation::t(
+            runique_i18n::keys::framework::middleware::log::MIDDLEWARE_STACK
+        )));
+        assert!(logs_contain("count=2"));
+        assert!(logs_contain("slot=7"));
+        assert!(logs_contain("name=Seven"));
+        assert!(logs_contain("slot=9"));
+        assert!(logs_contain("name=Nine"));
+    }
+
+    #[traced_test]
+    #[test]
+    #[serial]
+    fn the_stack_is_not_traced_when_the_channel_is_off() {
+        reset_log_for_test();
+        log_init(RuniqueLog::new());
+        log_stack(&[entry(7, "Seven")]);
+        reset_log_for_test();
+        assert!(!logs_contain("name=Seven"));
+        assert!(!logs_contain(&crate::translation::t(
+            runique_i18n::keys::framework::middleware::log::MIDDLEWARE_STACK
+        )));
+    }
+}
+
+#[cfg(all(test, feature = "orm", feature = "sqlite"))]
+mod https_redirect_tests {
+    use std::sync::Arc;
+
+    use axum::Router;
+    use serial_test::serial;
+    use tracing::Level;
+    use tracing_test::traced_test;
+
+    use super::MiddlewareStaging;
+    use crate::{
+        config::RuniqueConfig,
+        engine::RuniqueEngine,
+        log::{RuniqueLog, log_init, reset_log_for_test},
+    };
+
+    /// Applies the stack of a development app with the given settings, the
+    /// slots traced: whether `HttpsRedirect` stands in the stack is read there.
+    async fn stack(enforce_https: bool, acme_enabled: bool) {
+        let config = RuniqueConfig {
+            dev: true,
+            security: crate::config::SecurityConfig {
+                enforce_https,
+                acme_enabled,
+                ..Default::default()
+            },
+            ..RuniqueConfig::default()
+        };
+        let db = sea_orm::Database::connect("sqlite::memory:").await.unwrap();
+        let mut engine = RuniqueEngine::new(config, tera::Tera::default(), db);
+        let staging = MiddlewareStaging::new(true);
+        engine.sessions = staging.session_stores(None);
+        reset_log_for_test();
+        log_init(RuniqueLog::new().builder(|b| b.middleware(Level::INFO)));
+        let applied = staging.apply_middleware(Router::new(), Arc::new(engine));
+        reset_log_for_test();
+        let _ = applied.unwrap();
+    }
+
+    #[tokio::test]
+    #[serial]
+    #[traced_test]
+    async fn the_redirect_is_stacked_when_enforced() {
+        stack(true, false).await;
+        assert!(logs_contain("name=HttpsRedirect"));
+        assert!(logs_contain("name=SecurityHeaders"));
+    }
+
+    #[tokio::test]
+    #[serial]
+    #[traced_test]
+    async fn the_redirect_is_not_stacked_when_not_enforced() {
+        stack(false, false).await;
+        assert!(!logs_contain("name=HttpsRedirect"));
+        assert!(logs_contain("name=SecurityHeaders"));
+    }
+
+    // Without the `acme` feature Runique can't serve TLS itself: the flag
+    // alone drops nothing.
+    #[cfg(not(feature = "acme"))]
+    #[tokio::test]
+    #[serial]
+    #[traced_test]
+    async fn the_acme_flag_alone_does_not_drop_the_redirect() {
+        stack(true, true).await;
+        assert!(logs_contain("name=HttpsRedirect"));
+    }
+
+    #[cfg(feature = "acme")]
+    #[tokio::test]
+    #[serial]
+    #[traced_test]
+    async fn the_redirect_is_not_stacked_alongside_acme() {
+        stack(true, true).await;
+        assert!(!logs_contain("name=HttpsRedirect"));
+        assert!(logs_contain("name=SecurityHeaders"));
+    }
+
+    #[tokio::test]
+    #[serial]
+    async fn eleven_custom_middlewares_reach_the_open_redirect_slot() {
+        let config = RuniqueConfig::default();
+        let db = sea_orm::Database::connect("sqlite::memory:").await.unwrap();
+        let mut engine = RuniqueEngine::new(config, tera::Tera::default(), db);
+        let mut staging = MiddlewareStaging::new(true);
+        engine.sessions = staging.session_stores(None);
+        for _ in 0..11 {
+            staging = staging.add_custom(|router| router);
+        }
+        let refusal = staging
+            .apply_middleware(Router::new(), Arc::new(engine))
+            .err()
+            .map(|e| e.to_string())
+            .unwrap_or_default();
+        assert!(refusal.contains("OpenRedirect"), "{refusal}");
+        assert!(refusal.contains("Custom"), "{refusal}");
+        assert!(refusal.contains("70"), "{refusal}");
+    }
+
+    #[tokio::test]
+    #[serial]
+    async fn ten_custom_middlewares_still_fit() {
+        let config = RuniqueConfig::default();
+        let db = sea_orm::Database::connect("sqlite::memory:").await.unwrap();
+        let mut engine = RuniqueEngine::new(config, tera::Tera::default(), db);
+        let mut staging = MiddlewareStaging::new(true);
+        engine.sessions = staging.session_stores(None);
+        for _ in 0..10 {
+            staging = staging.add_custom(|router| router);
+        }
+        assert!(
+            staging
+                .apply_middleware(Router::new(), Arc::new(engine))
+                .is_ok()
+        );
+    }
+}

@@ -599,28 +599,34 @@ pub async fn handle_password_reset(
     }
 
     let new_password = form.cleaned::<String>("password").unwrap_or_default();
-    let new_hash =
-        // The global configuration, the one sign-in verifies with: hashed from
-        // the builder's copy, a `password_init` made before `build()` with
-        // another one would leave the account unable to sign in.
-        match PasswordService::new(password_get()).hash(&new_password) {
-            Ok(hash) => hash,
-            Err(error) => {
-                if let Some(level) = crate::log::log_level!(auth.reset) {
-                    crate::runique_log!(level, error = %error, "{}", crate::translation::t(runique_i18n::keys::framework::auth::log::HASH_FAILED));
-                }
-                if let Some(field) = form.forms_mut().fields.get_mut("password") {
-                    field.set_error(t(runique_i18n::keys::framework::reset::error::INVALID_OR_EXPIRED).to_string());
-                }
-                apply_extra_context(request, &config.extra_context).await;
-                context_update!(request => {
-                    "title"      => t(runique_i18n::keys::framework::reset::label::RESET_TITLE).as_ref(),
-                    "reset_form" => &form,
-                    "token"      => &token,
-                });
-                return request.render(template);
+    // The global configuration, the one sign-in verifies with: hashed from
+    // the builder's copy, a `password_init` made before `build()` with
+    // another one would leave the account unable to sign in.
+    let service = PasswordService::new(password_get());
+    // As in `finalize`: the configured rule, then the hash.
+    let hashed = service.check_typed(&new_password).and_then(|()| {
+        service.hash(&new_password).map_err(|error| {
+            if let Some(level) = crate::log::log_level!(auth.reset) {
+                crate::runique_log!(level, error = %error, "{}", crate::translation::t(runique_i18n::keys::framework::auth::log::HASH_FAILED));
             }
-        };
+            t(runique_i18n::keys::framework::reset::error::INVALID_OR_EXPIRED).to_string()
+        })
+    });
+    let new_hash = match hashed {
+        Ok(hash) => hash,
+        Err(message) => {
+            if let Some(field) = form.forms_mut().fields.get_mut("password") {
+                field.set_error(message);
+            }
+            apply_extra_context(request, &config.extra_context).await;
+            context_update!(request => {
+                "title"      => t(runique_i18n::keys::framework::reset::label::RESET_TITLE).as_ref(),
+                "reset_form" => &form,
+                "token"      => &token,
+            });
+            return request.render(template);
+        }
+    };
 
     // Read before the transaction, which must revoke this browser's session too.
     let cookie_id = request.session.id().map(|id| id.to_string());

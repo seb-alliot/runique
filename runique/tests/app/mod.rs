@@ -1,5 +1,6 @@
 #[cfg(feature = "admin")]
 pub mod test_admin_prefix;
+pub mod test_builder_steps;
 #[cfg(feature = "admin")]
 pub mod test_declared_admin_routes;
 pub mod test_default_index;

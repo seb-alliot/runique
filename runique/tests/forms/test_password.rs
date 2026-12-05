@@ -151,28 +151,14 @@ fn test_auto_process_non_password_format_is_noop() {
 }
 
 #[test]
-fn test_auto_process_empty_not_allowed_returns_err() {
+fn test_auto_process_empty_returns_err() {
     let service = PasswordService::new(PasswordConfig::Auto(AutoConfig {
         algorithm: Manual::Argon2,
-        allow_empty: false,
         pre_hash_hook: None,
     }));
     let mut field = TextField::password("pwd");
     field.set_value("");
     assert!(service.auto_process(&mut field).is_err());
-}
-
-#[test]
-fn test_auto_process_empty_allowed_returns_ok() {
-    let service = PasswordService::new(PasswordConfig::Auto(AutoConfig {
-        algorithm: Manual::Argon2,
-        allow_empty: true,
-        pre_hash_hook: None,
-    }));
-    let mut field = TextField::password("pwd");
-    field.set_value("");
-    assert!(service.auto_process(&mut field).is_ok());
-    assert_eq!(field.value(), ""); // valeur inchangée
 }
 
 #[test]
@@ -199,7 +185,6 @@ fn test_auto_process_unknown_hash_like_returns_err() {
 fn test_auto_process_pre_hash_hook_failure_propagates() {
     let service = PasswordService::new(PasswordConfig::Auto(AutoConfig {
         algorithm: Manual::Argon2,
-        allow_empty: false,
         pre_hash_hook: Some(Arc::new(|_| Err("hook rejects".to_string()))),
     }));
     let mut field = TextField::password("pwd");

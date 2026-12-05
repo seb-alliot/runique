@@ -56,3 +56,62 @@ pub(crate) fn decl_to_column(decl: &FormFieldDecl, enums: &[EnumDef]) -> ParsedC
         name,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use runique_dsl::ast::FormFieldType;
+
+    use super::*;
+
+    // Built by hand: the DSL only lets `auto_now` on a date-time field,
+    // which is a date-time column anyway, so no parsed field tells `||` from
+    // `&&` here.
+    fn column(field_type: FormFieldType, attrs: Vec<FormFieldAttr>) -> ParsedColumn {
+        let decl = FormFieldDecl {
+            name: syn::Ident::new("seen", proc_macro2::Span::call_site()),
+            field_type,
+            attrs,
+        };
+        decl_to_column(&decl, &[])
+    }
+
+    #[test]
+    fn either_automatic_date_makes_a_date_time_column() {
+        for (attrs, label) in [
+            (vec![FormFieldAttr::AutoNow], "auto_now"),
+            (vec![FormFieldAttr::AutoNowUpdate], "auto_now_update"),
+            (
+                vec![FormFieldAttr::AutoNow, FormFieldAttr::AutoNowUpdate],
+                "both",
+            ),
+        ] {
+            let found = column(FormFieldType::Text, attrs);
+            assert_eq!(found.col_type, ColumnType::DateTime, "{label}");
+            assert!(found.has_default_now, "{label}");
+        }
+    }
+
+    #[test]
+    fn without_an_automatic_date_the_column_keeps_its_type() {
+        let found = column(FormFieldType::Text, Vec::new());
+        assert_eq!(found.col_type, ColumnType::String);
+        assert!(!found.has_default_now);
+    }
+
+    #[test]
+    fn a_timestamp_with_a_time_zone_keeps_it_whichever_automatic_date() {
+        for (attrs, automatic) in [
+            (vec![FormFieldAttr::AutoNow], true),
+            (vec![FormFieldAttr::AutoNowUpdate], true),
+            (
+                vec![FormFieldAttr::AutoNow, FormFieldAttr::AutoNowUpdate],
+                true,
+            ),
+            (Vec::new(), false),
+        ] {
+            let found = column(FormFieldType::TimestampTz, attrs);
+            assert_eq!(found.col_type, ColumnType::TimestampWithTimeZone);
+            assert_eq!(found.has_default_now, automatic);
+        }
+    }
+}

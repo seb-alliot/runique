@@ -34,6 +34,7 @@
     "provider_exit_code": "プロバイダがエラーを返しました（終了コード {}）",
     "provider_stdin_failed": "stdin への書き込みエラー：{}",
     "provider_output_invalid": "プロバイダの出力が無効です（UTF-8）：{}",
+    "provider_output_empty": "プロバイダは何も返しませんでした：空のパスワードでアカウントは作成されません",
     "hashing_failed": "ハッシュ化エラー: {}",
     "account_not_read_back": "アカウントは挿入されましたが、読み戻せませんでした"
   },

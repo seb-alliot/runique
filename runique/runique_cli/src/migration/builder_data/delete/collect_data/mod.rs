@@ -271,4 +271,88 @@ mod tests {
         assert_eq!(found.enum_types(), [size]);
         assert_eq!(found.tables().len(), 2);
     }
+
+    fn key() -> DeleteKey {
+        DeleteKey {
+            table: "plats".into(),
+            key: crate::migration::data::key::sample_key(),
+            named_for: "plats".into(),
+        }
+    }
+
+    fn index() -> DeleteIndex {
+        DeleteIndex {
+            table: "plats".into(),
+            index: crate::migration::types::ParsedIndex {
+                name: "idx_note".into(),
+                columns: vec!["note".into()],
+                unique: false,
+            },
+            named_for: "plats".into(),
+        }
+    }
+
+    fn column() -> DeleteColumn {
+        DeleteColumn {
+            table: "plats".into(),
+            column: ParsedColumn {
+                name: "note".into(),
+                ..ParsedColumn::default()
+            },
+        }
+    }
+
+    fn value(enum_name: &str, value: &str) -> DeleteEnumValue {
+        DeleteEnumValue {
+            enum_name: enum_name.into(),
+            value: value.into(),
+            change_to: None,
+        }
+    }
+
+    // One couple of each kind: each accessor hands back its own kind, whole,
+    // and only that.
+    fn one_of_each() -> DeleteFound {
+        DeleteFound(vec![
+            Delete::Table(DeleteTable {
+                table: table("plats", None),
+            }),
+            Delete::Column(column()),
+            Delete::Key(key()),
+            Delete::Index(index()),
+            Delete::EnumType(DeleteEnumType {
+                name: "mood".into(),
+                values: vec!["Happy".into()],
+            }),
+            Delete::EnumValue(value("mood", "Sad")),
+            Delete::EnumValue(value("kind", "Big")),
+        ])
+    }
+
+    #[test]
+    fn each_accessor_hands_back_its_own_kind() {
+        let found = one_of_each();
+        assert_eq!(found.columns(), [column()]);
+        assert_eq!(found.keys(), [key()]);
+        assert_eq!(found.indexes(), [index()]);
+        assert_eq!(found.tables().len(), 1);
+        assert_eq!(found.enum_types().len(), 1);
+    }
+
+    #[test]
+    fn the_values_of_an_enum_are_those_of_that_enum_only() {
+        let found = one_of_each();
+        assert_eq!(found.enum_values("mood"), [value("mood", "Sad")]);
+        assert_eq!(found.enum_values("kind"), [value("kind", "Big")]);
+        assert!(found.enum_values("other").is_empty());
+    }
+
+    #[test]
+    fn nothing_found_hands_back_nothing() {
+        let found = DeleteFound::default();
+        assert!(found.columns().is_empty());
+        assert!(found.keys().is_empty());
+        assert!(found.indexes().is_empty());
+        assert!(found.enum_values("mood").is_empty());
+    }
 }

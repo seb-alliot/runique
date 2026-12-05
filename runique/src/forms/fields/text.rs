@@ -41,7 +41,12 @@ pub struct TextField {
     /// The value came from the request: a password is then hashed whatever it
     /// looks like. Only a value set by code may already be a hash.
     #[serde(skip)]
-    submitted: bool,
+    pub(crate) submitted: bool,
+    /// The hash `finalize` made: while the value is still that one, it is
+    /// never hashed again, and `to_value` gives it whatever the algorithm's
+    /// hashes look like. A value written any other way no longer matches it.
+    #[serde(skip)]
+    hashed: Option<String>,
 }
 
 /// Validation format applied to a [`TextField`].
@@ -67,7 +72,11 @@ impl TextField {
             format,
             hash_password: true,
             submitted: false,
+            hashed: None,
         }
+    }
+    fn hashed_by_finalize(&self) -> bool {
+        self.hashed.as_deref() == Some(self.base.value.as_str())
     }
     /// Disables automatic password hashing (helper)
     pub fn no_hash(mut self) -> Self {
@@ -162,7 +171,8 @@ impl FormField for TextField {
         if self.base.is_password() {
             let hashed = self.hash_password
                 && !self.submitted
-                && PasswordService::new(password_get()).is_already_hashed(&self.base.value);
+                && (self.hashed_by_finalize()
+                    || PasswordService::new(password_get()).is_already_hashed(&self.base.value));
             if !hashed {
                 return Ok(None);
             }
@@ -193,6 +203,7 @@ impl FormField for TextField {
         };
         self.base.value = cleaned;
         self.submitted = false;
+        self.hashed = None;
     }
 
     fn set_submitted_value(&mut self, value: &str) {
@@ -296,15 +307,26 @@ impl FormField for TextField {
                 let service = PasswordService::new(config);
                 // A typed value is hashed even when it looks like a hash: stored
                 // as is, it would carry cost parameters of the visitor's choosing.
-                if self.submitted || !service.is_already_hashed(&self.base.value) {
-                    self.base.value = service.hash(&self.base.value).map_err(|e| {
-                        tf(
-                            runique_i18n::keys::framework::forms::error::HASH,
-                            &[&e.to_string()],
-                        )
-                        .to_string()
-                    })?;
+                if !self.hashed_by_finalize()
+                    && (self.submitted || !service.is_already_hashed(&self.base.value))
+                {
+                    service.check_typed(&self.base.value)?;
+                    self.base.value = match service.hash(&self.base.value) {
+                        Ok(hash) => hash,
+                        Err(error) => {
+                            // The algorithm's own words stay in the log: a
+                            // custom hasher's may name a file or a secret.
+                            if let Some(level) = crate::log::log_level!(forms.finalize) {
+                                crate::runique_log!(level, field = %self.base.name, error = %error, "{}", t(runique_i18n::keys::framework::forms::log::FINALIZE_ERROR));
+                            }
+                            return Err(tf(
+                                runique_i18n::keys::framework::forms::error::DATA_PASSWORD,
+                                &[&self.base.name],
+                            ));
+                        }
+                    };
                     self.submitted = false;
+                    self.hashed = Some(self.base.value.clone());
                 }
             }
         }

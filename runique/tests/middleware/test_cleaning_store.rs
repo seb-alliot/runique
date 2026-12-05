@@ -909,3 +909,103 @@ async fn test_stale_authenticated_save_after_logout_does_not_restore_old_cookie(
         "a stale save must not recreate a logged-out authenticated session"
     );
 }
+
+// ── Written from cargo-mutants survivors (2026-12-04) : copie mémoire et ligne en base ──
+
+#[cfg(feature = "orm")]
+mod db_backup {
+    use std::sync::Arc;
+
+    use runique::middleware::session::{CleaningMemoryStore, RuniqueSessionStore};
+    use tower_sessions::SessionStore;
+
+    use super::heavy_record;
+    use crate::helpers::pk::pk;
+
+    async fn backed_store() -> (CleaningMemoryStore, Arc<RuniqueSessionStore>) {
+        let conn =
+            crate::helpers::db::fresh_db_with_schema(super::super::test_session_db::SESSIONS_DDL)
+                .await;
+        let db = Arc::new(RuniqueSessionStore::new(
+            runique::db::ADb::from_connection(conn),
+            crate::helpers::server::TEST_SECRET,
+        ));
+        (
+            CleaningMemoryStore::default().with_db_fallback(db.clone()),
+            db,
+        )
+    }
+
+    fn future() -> chrono::NaiveDateTime {
+        chrono::Utc::now().naive_utc() + chrono::Duration::hours(1)
+    }
+
+    /// Une sauvegarde tardive après logout (ligne supprimée) retire aussi la copie
+    /// mémoire, tout de suite : `load` ne le voit pas, la taille si.
+    #[tokio::test]
+    async fn a_save_whose_row_is_gone_evicts_the_memory_copy() {
+        let (store, db) = backed_store().await;
+        let mut record = heavy_record(3600, 10, Some(42));
+        store.create(&mut record).await.unwrap();
+        assert!(store.size_bytes() > 0);
+
+        db.delete(&record.id.to_string()).await.unwrap();
+        store.save(&record).await.unwrap();
+
+        assert_eq!(store.size_bytes(), 0, "evicted by the save itself");
+    }
+
+    /// Pendant : la ligne existe, la sauvegarde garde la copie mémoire.
+    #[tokio::test]
+    async fn a_save_whose_row_exists_keeps_the_memory_copy() {
+        let (store, _db) = backed_store().await;
+        let mut record = heavy_record(3600, 10, Some(42));
+        store.create(&mut record).await.unwrap();
+        let before = store.size_bytes();
+
+        store.save(&record).await.unwrap();
+
+        assert_eq!(store.size_bytes(), before);
+        assert!(store.load(&record.id).await.unwrap().is_some());
+    }
+
+    /// Une copie mémoire dont la ligne a disparu est retirée du cache au `load`.
+    #[tokio::test]
+    async fn load_evicts_a_memory_copy_whose_row_is_gone() {
+        let (store, db) = backed_store().await;
+        let mut record = heavy_record(3600, 10, Some(42));
+        store.create(&mut record).await.unwrap();
+        db.delete(&record.id.to_string()).await.unwrap();
+
+        assert!(store.load(&record.id).await.unwrap().is_none());
+        assert_eq!(store.size_bytes(), 0);
+    }
+
+    /// Une ligne qui appartient à un autre compte ne valide pas la copie mémoire.
+    #[tokio::test]
+    async fn load_refuses_a_memory_copy_whose_row_belongs_to_another_user() {
+        let (store, db) = backed_store().await;
+        let mut record = heavy_record(3600, 10, Some(42));
+        store.create(&mut record).await.unwrap();
+        let cookie = record.id.to_string();
+        db.delete(&cookie).await.unwrap();
+        db.upsert_session(&cookie, pk(7), future(), None)
+            .await
+            .unwrap();
+
+        assert!(store.load(&record.id).await.unwrap().is_none());
+        assert_eq!(store.size_bytes(), 0, "the stale copy is dropped");
+    }
+
+    /// Pendant : la ligne du même compte valide la copie mémoire.
+    #[tokio::test]
+    async fn load_returns_a_memory_copy_whose_row_belongs_to_the_same_user() {
+        let (store, _db) = backed_store().await;
+        let mut record = heavy_record(3600, 10, Some(42));
+        store.create(&mut record).await.unwrap();
+
+        let loaded = store.load(&record.id).await.unwrap().expect("valid");
+        assert_eq!(loaded.data, record.data);
+        assert!(store.size_bytes() > 0);
+    }
+}

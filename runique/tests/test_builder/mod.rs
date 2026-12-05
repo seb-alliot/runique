@@ -2,6 +2,7 @@
 //! tries to make it lie (a green test with data left behind) or hang.
 #[cfg(any(feature = "sqlite", feature = "postgres", feature = "mysql"))]
 pub mod helpers;
+pub mod test_color;
 // Each test needs its engine's driver (`postgres` / `mysql` feature).
 #[cfg(any(feature = "postgres", feature = "mysql"))]
 pub mod test_connection_rule;

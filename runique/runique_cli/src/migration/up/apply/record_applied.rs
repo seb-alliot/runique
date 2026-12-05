@@ -123,10 +123,8 @@ mod tests {
         let errors = crate::migration::utils::errors_dir(&path, crate::migration::utils::UP);
         fs::create_dir_all(&errors).unwrap();
         fs::write(errors.join("m1_create_a_table.rs"), "// runique: refused").unwrap();
-        let others = crate::migration::utils::errors_dir(
-            &path,
-            crate::migration::utils::MAKEMIGRATIONS,
-        );
+        let others =
+            crate::migration::utils::errors_dir(&path, crate::migration::utils::MAKEMIGRATIONS);
         fs::create_dir_all(&others).unwrap();
         fs::write(others.join("post.rs"), "// runique: refused").unwrap();
 

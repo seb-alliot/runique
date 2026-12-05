@@ -438,4 +438,32 @@ mod tests {
         let text: GenericField = TextField::text("t").into();
         assert!(!text.keeps_when_empty());
     }
+
+    // The staging marker in a name proves nothing: the file has to be one
+    // this request staged, resolved on disk.
+    #[tokio::test]
+    async fn a_path_is_staged_only_when_it_is_a_file_this_request_staged() {
+        let _g = crate::config::static_files::MEDIA_ENV_LOCK.lock().await;
+        let media = crate::config::static_files::TestMedia::new();
+        let staged = media.staged("a.png", b"x");
+        assert!(is_staged_path(&staged));
+        assert!(
+            is_staged_path(&format!("elsewhere.txt, {staged}")),
+            "one staged part among several"
+        );
+
+        let missing = media.staging.join("missing.png");
+        assert!(
+            !is_staged_path(&missing.to_string_lossy()),
+            "names a staging folder, but no such file"
+        );
+        let marked = media.root.join("x.staging-y.png");
+        std::fs::write(&marked, b"x").unwrap();
+        assert!(
+            !is_staged_path(&marked.to_string_lossy()),
+            "a real file whose name only carries the marker"
+        );
+        assert!(!is_staged_path("/etc/passwd"), "no marker at all");
+        assert!(!is_staged_path(""));
+    }
 }

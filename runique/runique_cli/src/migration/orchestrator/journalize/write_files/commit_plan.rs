@@ -7,8 +7,7 @@ use crate::migration::{builder_data::read::collect_data::MigrationsFolder, utils
 /// declared with its journal, then written, all of it, or the project as it
 /// was. The run goes through `Journal` and `WriteFiles`.
 pub(crate) fn commit_plan(plan: &Plan, migrations_path: &str) -> Result<()> {
-    let folder =
-        read_or_refuse(|unreadable| MigrationsFolder::read(migrations_path, unreadable))?;
+    let folder = read_or_refuse(|unreadable| MigrationsFolder::read(migrations_path, unreadable))?;
     let migration = Migration {
         plan: ExecutionPlan::default(),
         files: Plan {

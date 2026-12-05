@@ -131,3 +131,121 @@ async fn a_username_that_could_carry_html_is_refused() -> Result<(), TestFailure
     })
     .await
 }
+
+const SIGN_IN: &str = "runique_test_rehash";
+
+/// A sign-in with a bcrypt hash, under the site's password configuration
+/// (`password_config()`, the one `main` sets), rewrites it on the app's own
+/// database. The account is read before and after the sign-in, both states are
+/// printed and compared: the hash moves to the site's algorithm, still verifies
+/// the same password, the account signed in carries it, and `updated_at` moves.
+/// A second sign-in then leaves the account as it is: same hash, same
+/// `updated_at`, the hash already being of the site's algorithm.
+/// Every check reads the site's configuration: if the one in force differs
+/// (another test set the default first), or the site uses bcrypt, it fails.
+#[tokio::test]
+async fn a_sign_in_rewrites_a_hash_of_an_older_algorithm() -> Result<(), TestFailure> {
+    use runique::security::password::{BaseHash, Manual, PasswordService, password_init, verify};
+
+    password_init(crate::password_config());
+    let site = PasswordService::new(crate::password_config());
+    runique_test::<ADb>(super::ENV, async |db| {
+        let long_ago = chrono::NaiveDate::from_ymd_opt(2000, 1, 1)
+            .and_then(|day| day.and_hms_opt(0, 0, 0))
+            .ok_or_else(|| DbErr::Custom("invalid date".into()))?;
+        let bcrypt = BaseHash::new()
+            .hash(TYPED, &Manual::Bcrypt)
+            .map_err(DbErr::Custom)?;
+        UserActiveModel {
+            username: Set(SIGN_IN.to_string()),
+            email: Set("runique_test_rehash@example.com".to_string()),
+            password: Set(bcrypt),
+            is_active: Set(true),
+            is_dirigeant: Set(false),
+            is_admin: Set(false),
+            is_superuser: Set(false),
+            activated_at: Set(Some(long_ago)),
+            updated_at: Set(Some(long_ago)),
+            ..Default::default()
+        }
+        .insert(db)
+        .await?;
+
+        let before = find_user_by_username(db, SIGN_IN)
+            .await
+            .ok_or_else(|| DbErr::Custom("the account should exist".into()))?;
+        println!(
+            "before: {} | updated_at {:?}",
+            before.password, before.updated_at
+        );
+        if site.is_algorithm_current(&before.password) {
+            return Err(DbErr::Custom(
+                "precondition: the stored hash should not be of the site's algorithm".into(),
+            ));
+        }
+
+        let signed_in = runique::auth::authenticate_user(db, SIGN_IN, TYPED)
+            .await
+            .ok_or_else(|| DbErr::Custom("the sign-in should succeed".into()))?;
+
+        let after = find_user_by_username(db, SIGN_IN)
+            .await
+            .ok_or_else(|| DbErr::Custom("the account should exist".into()))?;
+        println!(
+            "after:  {} | updated_at {:?}",
+            after.password, after.updated_at
+        );
+
+        if after.password == before.password {
+            return Err(DbErr::Custom("the hash should be rewritten".into()));
+        }
+        if !site.is_algorithm_current(&after.password) {
+            return Err(DbErr::Custom(
+                "the hash should be rewritten with the site's algorithm".into(),
+            ));
+        }
+        if !verify(TYPED, &after.password) {
+            return Err(DbErr::Custom(
+                "the rewritten hash should verify the same password".into(),
+            ));
+        }
+        if signed_in.password != after.password {
+            return Err(DbErr::Custom(
+                "the account signed in should carry the hash now stored".into(),
+            ));
+        }
+        if after.updated_at <= before.updated_at {
+            return Err(DbErr::Custom("the rewrite should date the account".into()));
+        }
+
+        let signed_in_again = runique::auth::authenticate_user(db, SIGN_IN, TYPED)
+            .await
+            .ok_or_else(|| DbErr::Custom("the second sign-in should succeed".into()))?;
+
+        let again = find_user_by_username(db, SIGN_IN)
+            .await
+            .ok_or_else(|| DbErr::Custom("the account should exist".into()))?;
+        println!(
+            "again:  {} | updated_at {:?}",
+            again.password, again.updated_at
+        );
+
+        if again.password != after.password {
+            return Err(DbErr::Custom(
+                "a hash of the site's algorithm should not be rewritten".into(),
+            ));
+        }
+        if again.updated_at != after.updated_at {
+            return Err(DbErr::Custom(
+                "a second sign-in should write nothing".into(),
+            ));
+        }
+        if signed_in_again.password != again.password {
+            return Err(DbErr::Custom(
+                "the account signed in again should carry the hash stored".into(),
+            ));
+        }
+        Ok(())
+    })
+    .await
+}

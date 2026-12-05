@@ -217,6 +217,17 @@ mod tests {
         assert!(error.contains("both"), "{error}");
     }
 
+    #[test]
+    fn label_of_returns_the_label_of_that_column_only() {
+        let form = FormConfig::<Entity>::default()
+            .fields([Column::Id, Column::OwnerId])
+            .labels([(Column::OwnerId, "Propriétaire")]);
+        assert_eq!(form.label_of("owner_id"), Some("Propriétaire"));
+        assert_eq!(form.label_of("id"), None);
+        assert_eq!(form.label_of("ghost"), None);
+        assert_eq!(FormConfig::<Entity>::default().label_of("owner_id"), None);
+    }
+
     /// The whole table of what each list writes, create and edit side by side.
     #[test]
     fn each_list_is_written_on_create_and_edit_as_declared() {
