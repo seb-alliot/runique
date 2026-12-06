@@ -121,6 +121,8 @@ La correspondance est **exacte** — `/webhook/stripe` n'exempte pas `/webhook/s
 
 `csrf_exempt()` ne saute que la *vérification* — le token CSRF est toujours généré et disponible, donc un handler sur un chemin exempté peut continuer à utiliser `Request`/`RuniqueContext` normalement (session, contexte de template, …) en plus de sa propre logique de vérification.
 
+Pour des routes transmises à un serveur Node, voir la recette [API TypeScript avec Node](/docs/fr/exemple/api-typescript).
+
 ---
 
 ## Formulaires envoyés depuis un autre site
@@ -155,6 +157,7 @@ Deux sorties, selon qui envoie la requête :
 | --- | --- |
 | [CSP & headers](/docs/fr/middleware/csp) | Content Security Policy |
 | [Builder](/docs/fr/middleware/builder) | Configuration du builder |
+| [API TypeScript avec Node](/docs/fr/exemple/api-typescript) | Le CSRF devant un proxy vers Node |
 
 ## Retour au sommaire
 
