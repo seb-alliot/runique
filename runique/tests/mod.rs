@@ -40,7 +40,6 @@ pub mod flash;
 pub mod forms;
 pub mod helpers;
 pub mod http;
-pub mod log;
 pub mod macros;
 pub mod middleware;
 pub mod migration;

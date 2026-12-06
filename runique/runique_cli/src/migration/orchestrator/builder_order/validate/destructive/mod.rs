@@ -198,7 +198,7 @@ mod tests {
 
     fn letting_through(tables: &'static [&'static str]) -> Console {
         Console::Ask(Box::new(move |table: &str, _: &[DestructiveItem]| {
-            tables.iter().any(|known| *known == table)
+            tables.contains(&table)
         }))
     }
 
@@ -251,7 +251,7 @@ mod tests {
     fn each_question_lists_the_elements_of_its_table_only() {
         use std::sync::{Arc, Mutex};
 
-        let asked: Arc<Mutex<Vec<(String, Vec<DestructiveItem>)>>> = Arc::default();
+        let asked = Arc::new(Mutex::new(Vec::<(String, Vec<DestructiveItem>)>::new()));
         let seen = Arc::clone(&asked);
         let console = Console::Ask(Box::new(move |table: &str, items: &[DestructiveItem]| {
             seen.lock()

@@ -184,6 +184,56 @@ admin = []
 test-utils = ["orm"]
 
 
+# Each alone in its process: it sets what a process sets once (the global
+# password config, the log subscriber, the mailer). Never a module of `mod`.
+[[test]]
+name = "admin_no_mailer"
+path = "tests/admin/admin_no_mailer.rs"
+
+[[test]]
+name = "log_guards_app"
+path = "tests/log/log_guards_app.rs"
+
+[[test]]
+name = "log_subscriber_dev"
+path = "tests/log/log_subscriber_dev.rs"
+
+[[test]]
+name = "log_subscriber_prod"
+path = "tests/log/log_subscriber_prod.rs"
+
+[[test]]
+name = "password_custom_auto"
+path = "tests/security/password/password_custom_auto.rs"
+
+[[test]]
+name = "password_custom_blind"
+path = "tests/security/password/password_custom_blind.rs"
+
+[[test]]
+name = "password_custom_failing"
+path = "tests/security/password/password_custom_failing.rs"
+
+[[test]]
+name = "password_custom_manual"
+path = "tests/security/password/password_custom_manual.rs"
+
+[[test]]
+name = "password_custom_pipeline"
+path = "tests/security/password/password_custom_pipeline.rs"
+
+[[test]]
+name = "password_reset_hook"
+path = "tests/security/password/password_reset_hook.rs"
+
+[[test]]
+name = "reset_delegated"
+path = "tests/security/password/reset_delegated.rs"
+
+[[test]]
+name = "reset_manual"
+path = "tests/security/password/reset_manual.rs"
+
 [package.metadata.docs.rs]
 default-target = "x86_64-unknown-linux-gnu"
 # Same features as the CI's `docs` job.
