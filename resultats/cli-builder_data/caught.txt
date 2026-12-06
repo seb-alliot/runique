@@ -1,0 +1,37 @@
+runique/runique_cli/src/migration/builder_data/delete/mod.rs:110:37: replace match guard found.enum_name == enum_name with true in enum_values
+runique/runique_cli/src/migration/builder_data/delete/collect_data/mod.rs:215:9: replace DeleteFound::indexes -> Vec<DeleteIndex> with vec![]
+runique/runique_cli/src/migration/builder_data/delete/collect_data/mod.rs:220:9: replace DeleteFound::columns -> Vec<DeleteColumn> with vec![]
+runique/runique_cli/src/migration/builder_data/rename/mod.rs:111:37: replace match guard found.enum_name == enum_name with true in enum_values
+runique/runique_cli/src/migration/builder_data/rename/apply/mod.rs:45:9: replace RenameAnswer::keys_mut -> impl Iterator<Item =&mut RenameKey> with ::std::iter::empty()
+runique/runique_cli/src/migration/builder_data/update/collect_data/mod.rs:93:9: replace UpdateFound::enum_columns -> Vec<UpdateEnumColumn> with vec![]
+runique/runique_cli/src/migration/builder_data/read/collect_data/state/mod.rs:44:9: replace MigrationsFolder::read -> Self with Default::default()
+runique/runique_cli/src/migration/builder_data/read/collect_data/state/mod.rs:47:27: replace match guard error.kind() == ErrorKind::NotFound with true in MigrationsFolder::read
+runique/runique_cli/src/migration/builder_data/create/collect_data/mod.rs:192:9: replace CreateFound::columns -> Vec<CreateColumn> with vec![]
+runique/runique_cli/src/migration/builder_data/delete/collect_data/mod.rs:210:9: replace DeleteFound::keys -> Vec<DeleteKey> with vec![]
+runique/runique_cli/src/migration/builder_data/create/collect_data/mod.rs:187:9: replace CreateFound::indexes -> Vec<CreateIndex> with vec![]
+runique/runique_cli/src/migration/builder_data/create/collect_data/mod.rs:202:9: replace CreateFound::enum_values -> Vec<CreateEnumValue> with vec![]
+runique/runique_cli/src/migration/builder_data/read/collect_data/state/mod.rs:47:27: replace match guard error.kind() == ErrorKind::NotFound with false in MigrationsFolder::read
+runique/runique_cli/src/migration/builder_data/create/collect_data/mod.rs:121:9: replace CreateFound::tables -> Vec<CreateTable> with vec![]
+runique/runique_cli/src/migration/builder_data/create/collect_data/mod.rs:182:9: replace CreateFound::keys -> Vec<CreateKey> with vec![]
+runique/runique_cli/src/migration/builder_data/read/collect_data/state/mod.rs:47:40: replace == with != in MigrationsFolder::read
+runique/runique_cli/src/migration/builder_data/read/treat/decl_to_column.rs:24:33: replace || with && in decl_to_column
+runique/runique_cli/src/migration/builder_data/read/treat/enum_values.rs:25:20: replace match guard matches!(e.backing_type, EnumBackingType::Auto) with true in enum_changes
+runique/runique_cli/src/migration/builder_data/read/treat/list_tables.rs:30:21: delete field name from struct ParsedColumn expression in list_tables
+runique/runique_cli/src/migration/builder_data/read/treat/list_tables.rs:31:21: delete field col_type from struct ParsedColumn expression in list_tables
+runique/runique_cli/src/migration/builder_data/read/treat/extract_enum_type_info.rs:5:5: replace extract_enum_type_info -> (Option<String>, Vec<String>) with (None, vec![])
+runique/runique_cli/src/migration/builder_data/read/treat/extract_enum_type_info.rs:5:5: replace extract_enum_type_info -> (Option<String>, Vec<String>) with (None, vec![String::new()])
+runique/runique_cli/src/migration/builder_data/read/treat/extract_enum_type_info.rs:5:5: replace extract_enum_type_info -> (Option<String>, Vec<String>) with (None, vec!["xyzzy".into()])
+runique/runique_cli/src/migration/builder_data/read/treat/extract_enum_type_info.rs:5:5: replace extract_enum_type_info -> (Option<String>, Vec<String>) with (Some(String::new()), vec![])
+runique/runique_cli/src/migration/builder_data/read/treat/extract_enum_type_info.rs:5:5: replace extract_enum_type_info -> (Option<String>, Vec<String>) with (Some(String::new()), vec!["xyzzy".into()])
+runique/runique_cli/src/migration/builder_data/read/treat/extract_enum_type_info.rs:5:5: replace extract_enum_type_info -> (Option<String>, Vec<String>) with (Some(String::new()), vec![String::new()])
+runique/runique_cli/src/migration/builder_data/read/treat/extract_enum_type_info.rs:5:5: replace extract_enum_type_info -> (Option<String>, Vec<String>) with (Some("xyzzy".into()), vec![])
+runique/runique_cli/src/migration/builder_data/read/treat/extract_enum_type_info.rs:5:5: replace extract_enum_type_info -> (Option<String>, Vec<String>) with (Some("xyzzy".into()), vec![String::new()])
+runique/runique_cli/src/migration/builder_data/read/treat/extract_enum_type_info.rs:5:5: replace extract_enum_type_info -> (Option<String>, Vec<String>) with (Some("xyzzy".into()), vec!["xyzzy".into()])
+runique/runique_cli/src/migration/builder_data/read/treat/extract_enum_type_info.rs:7:22: replace != with == in extract_enum_type_info
+runique/runique_cli/src/migration/builder_data/read/treat/extract_enum_type_info.rs:23:39: replace >= with < in extract_enum_type_info
+runique/runique_cli/src/migration/builder_data/read/treat/sea_orm_visitor.rs:58:19: replace == with != in SeaOrmVisitor::try_extract
+runique/runique_cli/src/migration/builder_data/read/treat/extract_alias_new_str_inner.rs:9:52: replace == with != in extract_alias_new_str_inner
+runique/runique_cli/src/migration/builder_data/read/treat/extract_fk_action.rs:8:22: replace == with != in extract_fk_action
+runique/runique_cli/src/migration/builder_data/read/treat/extract_fk_action.rs:14:19: replace != with == in extract_fk_action
+runique/runique_cli/src/migration/builder_data/read/treat/adopt_extension_lengths.rs:20:52: replace == with != in adopt_extension_lengths
+runique/runique_cli/src/migration/builder_data/read/treat/extract_fk_action.rs:19:23: replace != with == in extract_fk_action

@@ -1,0 +1,7 @@
+runique/src/middleware/config/mod.rs:96:9: replace MiddlewareConfig::custom -> Self with Default::default()
+runique/src/middleware/config/mod.rs:75:9: replace MiddlewareConfig::production -> Self with Default::default()
+runique/src/middleware/security/rate_limit.rs:99:73: replace < with <= in RateLimiter::spawn_cleanup
+runique/src/middleware/session/cleaning_store.rs:345:53: replace < with <= in <impl SessionStore for CleaningMemoryStore>::create
+runique/src/middleware/session/cleaning_store.rs:661:18: replace > with >= in <impl ExpiredDeletion for CleaningMemoryStore>::delete_expired
+runique/src/middleware/session/cleaning_store.rs:525:39: replace > with >= in <impl SessionStore for CleaningMemoryStore>::load
+runique/src/middleware/session/session_db.rs:154:13: delete field session_data from struct ActiveModel expression in RuniqueSessionStore::create

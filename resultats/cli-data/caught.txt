@@ -1,0 +1,2 @@
+runique/runique_cli/src/migration/data/key/add_in_place.rs:10:5: replace add_in_place -> Result<(), DbErr> with Ok(())
+runique/runique_cli/src/migration/data/key/drop_in_place.rs:11:5: replace drop_in_place -> Result<(), DbErr> with Ok(())

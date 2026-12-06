@@ -1,0 +1,17 @@
+runique/runique_cli/src/migration/runtime/engine/postgres.rs:11:5: replace finds -> Result<bool, DbErr> with Ok(true)
+runique/runique_cli/src/migration/utils/lib_file/extract_box_entries.rs:11:27: replace + with - in extract_box_entries
+runique/runique_cli/src/migration/utils/lib_file/extract_box_entries.rs:11:27: replace + with * in extract_box_entries
+runique/runique_cli/src/migration/runtime/engine/postgres.rs:11:5: replace finds -> Result<bool, DbErr> with Ok(false)
+runique/runique_cli/src/migration/up/apply/prepare/batch.rs:211:64: replace == with != in prepare
+runique/runique_cli/src/migration/up/apply/prepare/drop_unused_enum_snapshots.rs:47:58: replace == with != in drop_unused_enum_snapshots
+runique/runique_cli/src/migration/utils/migration_status/collect_data/applied.rs:60:9: replace tests::migrations_src -> String with String::new()
+runique/runique_cli/src/migration/utils/treat/destructive/treat/follows_pause.rs:22:21: replace && with || in follows_pause
+runique/runique_cli/src/migration/up/apply/applied_renames.rs:168:44: replace match guard group.delimiter() == Delimiter::Bracket with true in collect_values
+runique/runique_cli/src/migration/up/collect_data/status/mod.rs:20:9: replace CollectStatus::not_finished -> Vec<String> with vec![String::new()]
+runique/runique_cli/src/migration/up/collect_data/status/mod.rs:20:9: replace CollectStatus::not_finished -> Vec<String> with vec![]
+runique/runique_cli/src/migration/up/collect_data/status/mod.rs:20:9: replace CollectStatus::not_finished -> Vec<String> with vec!["xyzzy".into()]
+runique/runique_cli/src/migration/utils/treat/destructive/treat/follows_pause.rs:29:47: replace && with || in follows_pause
+runique/runique_cli/src/migration/up/collect_data/status/mod.rs:22:40: replace == with != in CollectStatus::not_finished
+runique/runique_cli/src/migration/utils/treat/destructive/validate/console.rs:24:43: replace && with || in Console::terminal
+runique/runique_cli/src/migration/utils/treat/destructive/validate/console.rs:35:5: replace ask_in_terminal -> bool with false
+runique/runique_cli/src/migration/utils/treat/destructive/validate/console.rs:35:5: replace ask_in_terminal -> bool with true

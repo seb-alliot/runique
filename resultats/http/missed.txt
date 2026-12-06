@@ -1,0 +1,2 @@
+runique/src/http/request.rs:86:9: replace <impl Drop for Request>::drop with ()
+runique/src/http/request.rs:705:17: delete field id from struct user::ActiveModel expression in load_user_rights_tests::request

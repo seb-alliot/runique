@@ -1,0 +1,3 @@
+runique/runique_cli/src/migration/orchestrator/builder_order/validate/destructive/mod.rs:132:5: replace next_table -> Option<String> with Some(String::new())
+runique/runique_cli/src/migration/orchestrator/builder_order/validate/destructive/mod.rs:132:5: replace next_table -> Option<String> with Some("xyzzy".into())
+runique/runique_cli/src/migration/orchestrator/builder_order/treat/order/timestamp.rs:13:12: delete ! in timestamp

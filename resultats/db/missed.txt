@@ -1,0 +1,8 @@
+runique/src/db/config.rs:750:51: replace match guard msg.contains(url) with true in redact_url
+runique/src/db/engine.rs:146:9: delete match arm DatabaseEngine::PostgreSQL in verify_database_driver
+runique/src/db/engine.rs:145:5: replace verify_database_driver -> Result<(), String> with Ok(())
+runique/src/db/engine.rs:148:9: delete match arm DatabaseEngine::MySQL in verify_database_driver
+runique/src/db/engine.rs:150:9: delete match arm DatabaseEngine::SQLite in verify_database_driver
+runique/src/db/engine.rs:162:5: replace driver_not_enabled -> String with String::new()
+runique/src/db/engine.rs:181:5: replace compiled_engines -> String with String::new()
+runique/src/db/engine.rs:181:5: replace compiled_engines -> String with "xyzzy".into()

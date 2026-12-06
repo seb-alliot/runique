@@ -1,0 +1,69 @@
+runique/runique_cli/src/create_superuser.rs:117:5: replace step_algorithm -> Option<AlgoChoice> with None
+runique/runique_cli/src/create_superuser.rs:91:9: replace <impl Prompter for Terminal>::select -> Option<usize> with None
+runique/runique_cli/src/create_superuser.rs:36:9: replace AlgoChoice::label -> String with String::new()
+runique/runique_cli/src/create_superuser.rs:100:9: replace <impl Prompter for Terminal>::text -> Option<String> with None
+runique/runique_cli/src/create_superuser.rs:131:9: delete match arm 0 in step_algorithm
+runique/runique_cli/src/create_superuser.rs:132:9: delete match arm 1 in step_algorithm
+runique/runique_cli/src/create_superuser.rs:36:9: replace AlgoChoice::label -> String with "xyzzy".into()
+runique/runique_cli/src/create_superuser.rs:152:5: replace step_username -> Option<String> with Some(String::new())
+runique/runique_cli/src/create_superuser.rs:152:5: replace step_username -> Option<String> with Some("xyzzy".into())
+runique/runique_cli/src/create_superuser.rs:152:5: replace step_username -> Option<String> with None
+runique/runique_cli/src/create_superuser.rs:177:5: replace step_email -> Option<String> with None
+runique/runique_cli/src/create_superuser.rs:177:5: replace step_email -> Option<String> with Some(String::new())
+runique/runique_cli/src/create_superuser.rs:177:5: replace step_email -> Option<String> with Some("xyzzy".into())
+runique/runique_cli/src/create_superuser.rs:201:5: replace clean_username -> Option<String> with None
+runique/runique_cli/src/create_superuser.rs:201:5: replace clean_username -> Option<String> with Some(String::new())
+runique/runique_cli/src/create_superuser.rs:202:6: delete ! in clean_username
+runique/runique_cli/src/create_superuser.rs:201:5: replace clean_username -> Option<String> with Some("xyzzy".into())
+runique/runique_cli/src/create_superuser.rs:208:5: replace clean_email -> Option<String> with None
+runique/runique_cli/src/create_superuser.rs:208:5: replace clean_email -> Option<String> with Some(String::new())
+runique/runique_cli/src/create_superuser.rs:214:5: replace step_password -> Option<String> with None
+runique/runique_cli/src/create_superuser.rs:208:5: replace clean_email -> Option<String> with Some("xyzzy".into())
+runique/runique_cli/src/create_superuser.rs:214:5: replace step_password -> Option<String> with Some(String::new())
+runique/runique_cli/src/create_superuser.rs:214:5: replace step_password -> Option<String> with Some("xyzzy".into())
+runique/runique_cli/src/create_superuser.rs:228:18: replace != with == in step_password
+runique/runique_cli/src/create_superuser.rs:246:5: replace superuser_password_weakness -> Option<&'static str> with None
+runique/runique_cli/src/create_superuser.rs:246:5: replace superuser_password_weakness -> Option<&'static str> with Some("")
+runique/runique_cli/src/create_superuser.rs:246:5: replace superuser_password_weakness -> Option<&'static str> with Some("xyzzy")
+runique/runique_cli/src/create_superuser.rs:246:33: replace < with == in superuser_password_weakness
+runique/runique_cli/src/create_superuser.rs:246:33: replace < with <= in superuser_password_weakness
+runique/runique_cli/src/create_superuser.rs:254:39: replace && with || in superuser_password_weakness
+runique/runique_cli/src/create_superuser.rs:254:18: delete ! in superuser_password_weakness
+runique/runique_cli/src/create_superuser.rs:246:33: replace < with > in superuser_password_weakness
+runique/runique_cli/src/create_superuser.rs:254:42: delete ! in superuser_password_weakness
+runique/runique_cli/src/create_superuser.rs:255:44: replace && with || in superuser_password_weakness
+runique/runique_cli/src/create_superuser.rs:255:31: replace && with || in superuser_password_weakness
+runique/runique_cli/src/create_superuser.rs:306:9: delete match arm Some(0) in step_review
+runique/runique_cli/src/create_superuser.rs:255:18: replace && with || in superuser_password_weakness
+runique/runique_cli/src/create_superuser.rs:307:9: delete match arm Some(1) in step_review
+runique/runique_cli/src/create_superuser.rs:317:5: replace hash_password -> Result<String, String> with Ok(String::new())
+runique/runique_cli/src/create_superuser.rs:317:5: replace hash_password -> Result<String, String> with Ok("xyzzy".into())
+runique/runique_cli/src/create_superuser.rs:436:5: replace wizard -> Result<()> with Ok(())
+runique/runique_cli/src/create_superuser.rs:542:5: replace taken -> bool with true
+runique/runique_cli/src/create_superuser.rs:446:24: delete ! in wizard
+runique/runique_cli/src/create_superuser.rs:542:5: replace taken -> bool with false
+runique/runique_cli/src/create_superuser.rs:568:5: replace insert_superuser -> Result<String> with Ok(String::new())
+runique/runique_cli/src/create_superuser.rs:599:19: replace == with != in insert_superuser
+runique/runique_cli/src/create_superuser.rs:621:5: replace stored_key -> Result<String> with Ok(String::new())
+runique/runique_cli/src/create_superuser.rs:903:9: replace superuser_tests::users_db -> ADb with Default::default()
+runique/runique_cli/src/create_superuser.rs:621:5: replace stored_key -> Result<String> with Ok("xyzzy".into())
+runique/runique_cli/src/create_superuser.rs:568:5: replace insert_superuser -> Result<String> with Ok("xyzzy".into())
+runique/runique_cli/src/create_superuser.rs:917:9: replace superuser_tests::count -> u64 with 0
+runique/runique_cli/src/create_superuser.rs:917:9: replace superuser_tests::count -> u64 with 1
+runique/runique_cli/src/create_superuser.rs:939:9: replace superuser_tests::insert -> Result<String> with Ok(String::new())
+runique/runique_cli/src/master/mod.rs:104:9: replace BuilderMaster<'a>::execute -> Result<()> with Ok(())
+runique/runique_cli/src/create_superuser.rs:939:9: replace superuser_tests::insert -> Result<String> with Ok("xyzzy".into())
+runique/runique_cli/src/create_superuser.rs:1130:9: replace superuser_tests::run -> Result<()> with Ok(())
+runique/runique_cli/src/db/engine.rs:146:9: delete match arm DatabaseEngine::PostgreSQL in verify_database_driver
+runique/runique_cli/src/db/engine.rs:145:5: replace verify_database_driver -> Result<(), String> with Ok(())
+runique/runique_cli/src/utils/init_migrate.rs:47:47: replace == with != in Engine::is_in
+runique/runique_cli/src/utils/init_migrate.rs:47:9: replace Engine::is_in -> bool with true
+runique/runique_cli/src/utils/password.rs:89:64: replace && with || in scrypt_cost_allowed
+runique/runique_cli/src/utils/password.rs:95:5: replace bcrypt_cost_allowed -> bool with false
+runique/runique_cli/src/utils/password.rs:97:34: replace <= with > in bcrypt_cost_allowed
+runique/runique_cli/src/utils/password.rs:194:9: replace BaseHash::hash_bcrypt -> Result<String, String> with Ok(String::new())
+runique/runique_cli/src/utils/password.rs:194:9: replace BaseHash::hash_bcrypt -> Result<String, String> with Ok("xyzzy".into())
+runique/runique_cli/src/utils/password.rs:203:20: delete ! in BaseHash::verify_bcrypt
+runique/runique_cli/src/utils/password.rs:201:9: replace BaseHash::verify_bcrypt -> bool with false
+runique/runique_cli/src/utils/password.rs:201:9: replace BaseHash::verify_bcrypt -> bool with true
+runique/runique_cli/src/master/validate/features/check.rs:18:5: replace check -> Result<()> with Ok(())

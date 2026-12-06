@@ -1,0 +1,14 @@
+runique/runique_cli/src/migration/orchestrator/builder_order/treat/mod.rs:67:9: replace TreatOrder::run_tables -> Vec<&str> with vec![]
+runique/runique_cli/src/migration/orchestrator/builder_order/validate/destructive/mod.rs:80:45: replace == with != in SortDestructive::ask_per_table
+runique/runique_cli/src/migration/orchestrator/collect_data/from_master/mod.rs:12:9: replace BuilderOrchestrator<'a>::entities_path -> &'a str with "xyzzy"
+runique/runique_cli/src/migration/orchestrator/builder_order/validate/destructive/mod.rs:60:12: delete ! in SortDestructive::of
+runique/runique_cli/src/migration/orchestrator/builder_order/treat/mod.rs:67:9: replace TreatOrder::run_tables -> Vec<&str> with vec!["xyzzy"]
+runique/runique_cli/src/migration/orchestrator/collect_data/route/mod.rs:22:9: replace CollectRoute::changed -> bool with true
+runique/runique_cli/src/migration/orchestrator/collect_data/answers/mod.rs:43:9: delete field unmigrated_types from struct Diff expression in answers_of
+runique/runique_cli/src/migration/orchestrator/treat/build/seaorm_alter_file_path.rs:6:5: replace seaorm_alter_file_path -> String with String::new()
+runique/runique_cli/src/migration/orchestrator/collect_data/from_master/mod.rs:12:9: replace BuilderOrchestrator<'a>::entities_path -> &'a str with ""
+runique/runique_cli/src/migration/orchestrator/builder_order/treat/mod.rs:67:9: replace TreatOrder::run_tables -> Vec<&str> with vec![""]
+runique/runique_cli/src/migration/orchestrator/treat/build/seaorm_alter_file_path.rs:6:5: replace seaorm_alter_file_path -> String with "xyzzy".into()
+runique/runique_cli/src/migration/orchestrator/builder_order/treat/order/file_changes.rs:55:9: replace FileChanges::table -> Option<&str> with Some("")
+runique/runique_cli/src/migration/orchestrator/builder_order/treat/order/file_changes.rs:55:9: replace FileChanges::table -> Option<&str> with None
+runique/runique_cli/src/migration/orchestrator/builder_order/treat/order/file_changes.rs:55:9: replace FileChanges::table -> Option<&str> with Some("xyzzy")

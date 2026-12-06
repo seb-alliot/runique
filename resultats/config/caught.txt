@@ -1,0 +1,2 @@
+runique/src/config/app.rs:52:16: delete ! in RuniqueConfig::from_env
+runique/src/config/server.rs:54:24: replace == with != in ServerConfig::from_env

@@ -1,0 +1,35 @@
+runique/src/mailer/mod.rs:57:9: replace <impl std::fmt::Debug for MailerConfig>::fmt -> std::fmt::Result with Ok(Default::default())
+runique/src/mailer/mod.rs:143:5: replace config -> Option<&'static MailerConfig> with None
+runique/src/mailer/mod.rs:154:5: replace mailer_configured -> bool with true
+runique/src/mailer/mod.rs:118:5: replace mailer_init with ()
+runique/src/mailer/mod.rs:77:13: delete match arm "console" in MailerConfig::from_env
+runique/src/mailer/mod.rs:76:9: replace MailerConfig::from_env -> Option<Self> with None
+runique/src/mailer/mod.rs:100:63: replace == with != in MailerConfig::from_env
+runique/src/mailer/mod.rs:191:9: replace Email::subject -> Self with Default::default()
+runique/src/mailer/mod.rs:133:5: replace mailer_init_from_env with ()
+runique/src/mailer/mod.rs:154:5: replace mailer_configured -> bool with false
+runique/src/mailer/mod.rs:198:9: replace Email::html -> Self with Default::default()
+runique/src/mailer/mod.rs:185:9: replace Email::to -> Self with Default::default()
+runique/src/mailer/mod.rs:205:9: replace Email::text -> Self with Default::default()
+runique/src/mailer/mod.rs:211:9: replace Email::reply_to -> Self with Default::default()
+runique/src/mailer/mod.rs:246:9: replace Email::check_subject -> Result<(), String> with Ok(())
+runique/src/mailer/mod.rs:233:9: replace Email::template -> Result<Self, String> with Ok(Default::default())
+runique/src/mailer/mod.rs:258:9: replace Email::send -> Result<(), String> with Ok(())
+runique/src/mailer/mod.rs:266:32: replace && with || in Email::send
+runique/src/mailer/mod.rs:300:9: replace Email::send_console_to -> Result<(), String> with Ok(())
+runique/src/mailer/mod.rs:443:5: replace dispatch_email -> Result<(), String> with Ok(())
+runique/src/mailer/mod.rs:342:9: replace Email::send_smtp -> Result<(), String> with Ok(())
+runique/src/utils/files_or_answer.rs:9:5: replace files_or_answer -> Result<Vec<String>, bool> with Ok(vec![])
+runique/src/utils/hashed.rs:9:5: replace hashed -> Result<String, String> with Ok(String::new())
+runique/src/utils/files_or_answer.rs:9:5: replace files_or_answer -> Result<Vec<String>, bool> with Ok(vec![String::new()])
+runique/src/utils/hashed.rs:9:5: replace hashed -> Result<String, String> with Ok("xyzzy".into())
+runique/src/utils/files_or_answer.rs:9:5: replace files_or_answer -> Result<Vec<String>, bool> with Ok(vec!["xyzzy".into()])
+runique/src/utils/upload_failed.rs:6:5: replace upload_failed -> String with String::new()
+runique/src/utils/upload_failed.rs:6:5: replace upload_failed -> String with "xyzzy".into()
+runique/src/utils/with_primary_key.rs:7:5: replace with_primary_key -> Vec<E::Column> with vec![]
+runique/src/utils/with_primary_key.rs:9:12: delete ! in with_primary_key
+runique/src/utils/with_primary_key.rs:9:44: replace == with != in with_primary_key
+runique/src/utils/render_group.rs:13:5: replace render_group -> Result<String, String> with Ok(String::new())
+runique/src/utils/read_text_field.rs:8:5: replace read_text_field -> Result<Option<Value>, String> with Ok(None)
+runique/src/utils/render_group.rs:13:5: replace render_group -> Result<String, String> with Ok("xyzzy".into())
+runique/src/utils/ticked_boxes.rs:12:5: replace ticked_boxes -> Option<C> with None

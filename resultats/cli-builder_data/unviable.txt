@@ -1,0 +1,1 @@
+runique/runique_cli/src/migration/builder_data/read/collect_data/state/mod.rs:89:9: replace CollectStatus::collect_state -> CollectState with Default::default()

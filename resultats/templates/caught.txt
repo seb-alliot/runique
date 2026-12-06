@@ -1,0 +1,11 @@
+runique/src/templates/loader.rs:105:21: replace != with == in TemplateLoader::load
+runique/src/templates/loader.rs:154:17: replace + with - in TemplateLoader::load
+runique/src/templates/loader.rs:155:17: replace + with * in TemplateLoader::load
+runique/src/templates/loader.rs:156:17: replace + with - in TemplateLoader::load
+runique/src/templates/loader.rs:145:46: replace - with + in TemplateLoader::load
+runique/src/templates/loader.rs:157:17: replace + with * in TemplateLoader::load
+runique/src/templates/loader.rs:156:17: replace + with * in TemplateLoader::load
+runique/src/templates/loader.rs:154:17: replace + with * in TemplateLoader::load
+runique/src/templates/static_tera.rs:31:9: replace <impl Filter<&str, TeraResult<Value>> for CsrfFieldFilter>::is_safe -> bool with false
+runique/src/templates/static_tera.rs:112:9: replace <impl Filter<&str, Value> for MarkdownFilter>::is_safe -> bool with false
+runique/src/templates/static_tera.rs:138:9: replace <impl Filter<&str, Value> for SanitizeFilter>::is_safe -> bool with false

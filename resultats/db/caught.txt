@@ -1,0 +1,5 @@
+runique/src/db/config.rs:653:9: replace DatabaseConfig::displayed_name -> Option<String> with None
+runique/src/db/config.rs:653:9: replace DatabaseConfig::displayed_name -> Option<String> with Some("xyzzy".into())
+runique/src/db/config.rs:582:13: delete match arm DatabaseEngine::SQLite in DatabaseConfig::connect_once
+runique/src/db/config.rs:653:9: replace DatabaseConfig::displayed_name -> Option<String> with Some(String::new())
+runique/src/db/engine.rs:162:5: replace driver_not_enabled -> String with "xyzzy".into()

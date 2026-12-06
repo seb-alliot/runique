@@ -1,0 +1,4 @@
+runique/src/runique_test/outcome.rs:191:5: replace use_color -> bool with true
+runique/src/runique_test/outcome.rs:192:56: replace || with && in use_color
+runique/src/runique_test/outcome.rs:192:9: replace && with || in use_color
+runique/src/runique_test/outcome.rs:191:5: replace use_color -> bool with false

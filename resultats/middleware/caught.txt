@@ -1,0 +1,36 @@
+runique/src/middleware/config/mod.rs:86:9: replace MiddlewareConfig::development -> Self with Default::default()
+runique/src/middleware/config/mod.rs:63:9: replace MiddlewareConfig::from_env -> Self with Default::default()
+runique/src/middleware/errors/error.rs:238:5: replace log_runique_error with ()
+runique/src/middleware/errors/error.rs:298:5: replace status_icon -> &'static str with ""
+runique/src/middleware/errors/error.rs:298:5: replace status_icon -> &'static str with "xyzzy"
+runique/src/middleware/errors/error.rs:299:9: delete match arm StatusCode::NOT_FOUND in status_icon
+runique/src/middleware/errors/error.rs:300:9: delete match arm StatusCode::TOO_MANY_REQUESTS | StatusCode::SERVICE_UNAVAILABLE in status_icon
+runique/src/middleware/security/csrf.rs:246:5: replace log_refusal with ()
+runique/src/middleware/config/mod.rs:67:27: delete ! in MiddlewareConfig::from_env
+runique/src/middleware/config/mod.rs:104:9: replace MiddlewareConfig::with_debug_errors -> Self with Default::default()
+runique/src/middleware/config/mod.rs:111:9: replace MiddlewareConfig::with_cache -> Self with Default::default()
+runique/src/middleware/session/cleaning_store.rs:39:43: replace * with +
+runique/src/middleware/session/cleaning_store.rs:39:43: replace * with /
+runique/src/middleware/session/cleaning_store.rs:251:9: replace CleaningMemoryStore::evict_if_unchanged with ()
+runique/src/middleware/security/rate_limit.rs:161:9: replace <impl std::fmt::Debug for RateLimiter>::fmt -> std::fmt::Result with Ok(Default::default())
+runique/src/middleware/session/cleaning_store.rs:253:54: replace && with || in CleaningMemoryStore::evict_if_unchanged
+runique/src/middleware/security/rate_limit.rs:186:5: replace client_ip -> Option<IpAddr> with None
+runique/src/middleware/session/cleaning_store.rs:253:32: replace == with != in CleaningMemoryStore::evict_if_unchanged
+runique/src/middleware/session/cleaning_store.rs:324:18: replace > with >= in CleaningMemoryStore::purge_anonymous_expired
+runique/src/middleware/session/cleaning_store.rs:253:69: replace == with != in CleaningMemoryStore::evict_if_unchanged
+runique/src/middleware/session/cleaning_store.rs:400:17: replace > with == in <impl SessionStore for CleaningMemoryStore>::create
+runique/src/middleware/session/cleaning_store.rs:400:17: replace > with < in <impl SessionStore for CleaningMemoryStore>::create
+runique/src/middleware/session/cleaning_store.rs:400:17: replace > with >= in <impl SessionStore for CleaningMemoryStore>::create
+runique/src/middleware/session/cleaning_store.rs:455:26: replace > with >= in <impl SessionStore for CleaningMemoryStore>::save
+runique/src/middleware/session/cleaning_store.rs:47:5: replace db_snapshot -> Option<(Pk, NaiveDateTime, Option<String>)> with None
+runique/src/middleware/session/cleaning_store.rs:227:9: replace CleaningMemoryStore::update_db_backup -> Option<bool> with None
+runique/src/middleware/session/cleaning_store.rs:473:21: replace > with == in <impl SessionStore for CleaningMemoryStore>::save
+runique/src/middleware/session/cleaning_store.rs:227:9: replace CleaningMemoryStore::update_db_backup -> Option<bool> with Some(true)
+runique/src/middleware/session/cleaning_store.rs:473:21: replace > with < in <impl SessionStore for CleaningMemoryStore>::save
+runique/src/middleware/session/cleaning_store.rs:473:21: replace > with >= in <impl SessionStore for CleaningMemoryStore>::save
+runique/src/middleware/config/compression_config.rs:52:9: replace CompressionConfig::enabled -> Self with Default::default()
+runique/src/middleware/config/compression_config.rs:60:9: replace CompressionConfig::min_size -> Self with Default::default()
+runique/src/middleware/config/compression_config.rs:67:9: replace CompressionConfig::level -> Self with Default::default()
+runique/src/middleware/config/compression_config.rs:74:9: replace CompressionConfig::layer -> Option<CompressionLayer<CompressWhen>> with None
+runique/src/middleware/config/compression_config.rs:74:12: delete ! in CompressionConfig::layer
+runique/src/middleware/session/cleaning_store.rs:539:40: replace match guard model.user_id == user_id with true in <impl SessionStore for CleaningMemoryStore>::load

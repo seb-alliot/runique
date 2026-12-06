@@ -1,0 +1,112 @@
+runique/src/security/password.rs:58:9: replace PasswordHasher::dummy_hash -> Result<String, String> with Ok(String::new())
+runique/src/security/password.rs:95:13: replace && with || in argon2_cost_allowed
+runique/src/security/password.rs:94:20: replace <= with > in argon2_cost_allowed
+runique/src/security/password.rs:95:27: replace <= with > in argon2_cost_allowed
+runique/src/security/password.rs:93:5: replace argon2_cost_allowed -> bool with true
+runique/src/security/password.rs:58:9: replace PasswordHasher::dummy_hash -> Result<String, String> with Ok("xyzzy".into())
+runique/src/security/password.rs:84:39: replace * with +
+runique/src/security/password.rs:84:39: replace * with /
+runique/src/security/password.rs:96:13: replace && with || in argon2_cost_allowed
+runique/src/security/password.rs:93:5: replace argon2_cost_allowed -> bool with false
+runique/src/security/password.rs:96:27: replace <= with > in argon2_cost_allowed
+runique/src/security/password.rs:101:5: replace scrypt_cost_allowed -> bool with false
+runique/src/security/password.rs:102:19: replace <= with > in scrypt_cost_allowed
+runique/src/security/password.rs:102:48: replace <= with > in scrypt_cost_allowed
+runique/src/security/password.rs:102:73: replace <= with > in scrypt_cost_allowed
+runique/src/security/password.rs:108:5: replace bcrypt_cost_allowed -> bool with false
+runique/src/security/password.rs:108:5: replace bcrypt_cost_allowed -> bool with true
+runique/src/security/password.rs:110:34: replace <= with > in bcrypt_cost_allowed
+runique/src/security/password.rs:118:5: replace verify_constant_time -> bool with true
+runique/src/security/password.rs:118:5: replace verify_constant_time -> bool with false
+runique/src/security/password.rs:148:9: replace BaseHash::verify -> bool with true
+runique/src/security/password.rs:148:9: replace BaseHash::verify -> bool with false
+runique/src/security/password.rs:165:9: replace BaseHash::detect_algorithm -> Option<&'static str> with None
+runique/src/security/password.rs:179:9: replace BaseHash::hash_argon2 -> Result<String, String> with Ok(String::new())
+runique/src/security/password.rs:101:5: replace scrypt_cost_allowed -> bool with true
+runique/src/security/password.rs:179:9: replace BaseHash::hash_argon2 -> Result<String, String> with Ok("xyzzy".into())
+runique/src/security/password.rs:102:64: replace && with || in scrypt_cost_allowed
+runique/src/security/password.rs:102:39: replace && with || in scrypt_cost_allowed
+runique/src/security/password.rs:187:9: replace BaseHash::verify_argon2 -> bool with false
+runique/src/security/password.rs:187:9: replace BaseHash::verify_argon2 -> bool with true
+runique/src/security/password.rs:203:9: replace BaseHash::hash_bcrypt -> Result<String, String> with Ok("xyzzy".into())
+runique/src/security/password.rs:210:9: replace BaseHash::verify_bcrypt -> bool with true
+runique/src/security/password.rs:138:9: replace BaseHash::hash -> Result<String, String> with Ok(String::new())
+runique/src/security/password.rs:203:9: replace BaseHash::hash_bcrypt -> Result<String, String> with Ok(String::new())
+runique/src/security/password.rs:138:9: replace BaseHash::hash -> Result<String, String> with Ok("xyzzy".into())
+runique/src/security/password.rs:190:20: delete ! in BaseHash::verify_argon2
+runique/src/security/password.rs:210:9: replace BaseHash::verify_bcrypt -> bool with false
+runique/src/security/password.rs:225:9: replace BaseHash::hash_scrypt -> Result<String, String> with Ok("xyzzy".into())
+runique/src/security/password.rs:212:20: delete ! in BaseHash::verify_bcrypt
+runique/src/security/password.rs:165:9: replace BaseHash::detect_algorithm -> Option<&'static str> with Some("")
+runique/src/security/password.rs:233:9: replace BaseHash::verify_scrypt -> bool with false
+runique/src/security/password.rs:165:9: replace BaseHash::detect_algorithm -> Option<&'static str> with Some("xyzzy")
+runique/src/security/password.rs:236:20: delete ! in BaseHash::verify_scrypt
+runique/src/security/password.rs:225:9: replace BaseHash::hash_scrypt -> Result<String, String> with Ok(String::new())
+runique/src/security/password.rs:319:9: replace <impl PasswordHasher for Manual>::hash -> Result<String, String> with Ok(String::new())
+runique/src/security/password.rs:319:9: replace <impl PasswordHasher for Manual>::hash -> Result<String, String> with Ok("xyzzy".into())
+runique/src/security/password.rs:233:9: replace BaseHash::verify_scrypt -> bool with true
+runique/src/security/password.rs:328:9: replace <impl PasswordHasher for Manual>::verify -> bool with false
+runique/src/security/password.rs:331:20: replace match guard !hasher.is_hash(hash) && base.detect_algorithm(hash).is_some() with true in <impl PasswordHasher for Manual>::verify
+runique/src/security/password.rs:331:20: replace match guard !hasher.is_hash(hash) && base.detect_algorithm(hash).is_some() with false in <impl PasswordHasher for Manual>::verify
+runique/src/security/password.rs:328:9: replace <impl PasswordHasher for Manual>::verify -> bool with true
+runique/src/security/password.rs:338:18: replace match guard base.detect_algorithm(hash).is_none() with true in <impl PasswordHasher for Manual>::verify
+runique/src/security/password.rs:335:13: delete match arm Manual::Custom(hasher) in <impl PasswordHasher for Manual>::verify
+runique/src/security/password.rs:331:20: delete ! in <impl PasswordHasher for Manual>::verify
+runique/src/security/password.rs:346:9: replace <impl PasswordHasher for Manual>::is_hash -> bool with true
+runique/src/security/password.rs:346:9: replace <impl PasswordHasher for Manual>::is_hash -> bool with false
+runique/src/security/password.rs:347:13: delete match arm Manual::Custom(hasher) in <impl PasswordHasher for Manual>::is_hash
+runique/src/security/password.rs:352:9: replace <impl PasswordHasher for Manual>::dummy_hash -> Result<String, String> with Ok(String::new())
+runique/src/security/password.rs:352:9: replace <impl PasswordHasher for Manual>::dummy_hash -> Result<String, String> with Ok("xyzzy".into())
+runique/src/security/password.rs:353:13: delete match arm Manual::Custom(hasher) in <impl PasswordHasher for Manual>::dummy_hash
+runique/src/security/password.rs:358:9: replace <impl PasswordHasher for Manual>::algorithm_name -> &str with ""
+runique/src/security/password.rs:358:9: replace <impl PasswordHasher for Manual>::algorithm_name -> &str with "xyzzy"
+runique/src/security/password.rs:370:5: replace is_builtin_hash -> bool with true
+runique/src/security/password.rs:370:5: replace is_builtin_hash -> bool with false
+runique/src/security/password.rs:374:9: replace || with && in is_builtin_hash
+runique/src/security/password.rs:373:9: replace || with && in is_builtin_hash
+runique/src/security/password.rs:371:9: replace || with && in is_builtin_hash
+runique/src/security/password.rs:435:9: replace PasswordHandler::dummy_hash -> Result<String, String> with Ok(String::new())
+runique/src/security/password.rs:435:9: replace PasswordHandler::dummy_hash -> Result<String, String> with Ok("xyzzy".into())
+runique/src/security/password.rs:331:42: replace && with || in <impl PasswordHasher for Manual>::verify
+runique/src/security/password.rs:471:9: replace PasswordConfig::auto_with -> Self with Default::default()
+runique/src/security/password.rs:397:9: replace <impl std::fmt::Debug for AutoConfig>::fmt -> std::fmt::Result with Ok(Default::default())
+runique/src/security/password.rs:372:9: replace || with && in is_builtin_hash
+runique/src/security/password.rs:472:13: delete field algorithm from struct AutoConfig expression in PasswordConfig::auto_with
+runique/src/security/password.rs:409:9: replace <impl Clone for AutoConfig>::clone -> Self with Default::default()
+runique/src/security/password.rs:519:9: replace PasswordService::auto_process -> Result<(), String> with Ok(())
+runique/src/security/password.rs:449:9: replace <impl Debug for dyn PasswordHandler>::fmt -> std::fmt::Result with Ok(Default::default())
+runique/src/security/password.rs:478:9: replace PasswordConfig::manual -> Self with Default::default()
+runique/src/security/password.rs:520:13: delete match arm PasswordConfig::Auto(config) in PasswordService::auto_process
+runique/src/security/password.rs:535:37: replace && with || in PasswordService::auto_process
+runique/src/security/password.rs:521:33: replace != with == in PasswordService::auto_process
+runique/src/security/password.rs:576:9: replace PasswordService::hash -> Result<String, String> with Ok(String::new())
+runique/src/security/password.rs:535:20: delete ! in PasswordService::auto_process
+runique/src/security/password.rs:576:9: replace PasswordService::hash -> Result<String, String> with Ok("xyzzy".into())
+runique/src/security/password.rs:605:9: replace PasswordService::verify -> bool with true
+runique/src/security/password.rs:561:9: replace PasswordService::check_typed -> Result<(), String> with Ok(())
+runique/src/security/password.rs:623:9: replace PasswordService::is_algorithm_current -> bool with true
+runique/src/security/password.rs:631:34: replace == with != in PasswordService::is_algorithm_current
+runique/src/security/password.rs:639:9: replace PasswordService::is_already_hashed -> bool with true
+runique/src/security/password.rs:639:9: replace PasswordService::is_already_hashed -> bool with false
+runique/src/security/password.rs:605:9: replace PasswordService::verify -> bool with false
+runique/src/security/password.rs:648:9: replace PasswordService::looks_like_hash -> bool with true
+runique/src/security/password.rs:686:5: replace sign_in_dummy_hash -> &'static str with ""
+runique/src/security/password.rs:483:9: replace PasswordConfig::custom -> Self with Default::default()
+runique/src/security/password.rs:686:5: replace sign_in_dummy_hash -> &'static str with "xyzzy"
+runique/src/security/password.rs:693:5: replace configured_dummy_hash -> Option<String> with None
+runique/src/security/password.rs:693:5: replace configured_dummy_hash -> Option<String> with Some(String::new())
+runique/src/security/password.rs:623:9: replace PasswordService::is_algorithm_current -> bool with false
+runique/src/security/password.rs:648:65: replace || with && in PasswordService::looks_like_hash
+runique/src/security/password.rs:648:9: replace PasswordService::looks_like_hash -> bool with false
+runique/src/security/password.rs:693:5: replace configured_dummy_hash -> Option<String> with Some("xyzzy".into())
+runique/src/security/password.rs:648:38: replace || with && in PasswordService::looks_like_hash
+runique/src/security/password.rs:673:5: replace dummy_hash -> &'static str with ""
+runique/src/security/password.rs:673:5: replace dummy_hash -> &'static str with "xyzzy"
+runique/src/security/password.rs:747:5: replace hash -> Result<String, String> with Ok("xyzzy".into())
+runique/src/security/password.rs:754:5: replace is_algorithm_current -> bool with true
+runique/src/security/password.rs:747:5: replace hash -> Result<String, String> with Ok(String::new())
+runique/src/security/password.rs:760:5: replace verify -> bool with true
+runique/src/security/password.rs:760:5: replace verify -> bool with false
+runique/src/security/password.rs:725:5: replace password_init with ()
+runique/src/security/password.rs:741:5: replace password_get -> PasswordConfig with Default::default()
+runique/src/security/password.rs:754:5: replace is_algorithm_current -> bool with false

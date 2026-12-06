@@ -1,0 +1,14 @@
+runique/src/log/mod.rs:117:9: replace RuniqueLog::subscriber_level -> Self with Default::default()
+runique/src/log/mod.rs:443:9: replace RuniqueLog::templates -> Self with Default::default()
+runique/src/log/mod.rs:473:9: replace RuniqueLog::dev -> Self with Default::default()
+runique/src/log/mod.rs:271:29: delete ! in RuniqueLog::init_subscriber
+runique/src/log/mod.rs:271:26: replace && with || in RuniqueLog::init_subscriber
+runique/src/log/mod.rs:285:25: replace || with && in RuniqueLog::init_subscriber
+runique/src/log/mod.rs:473:12: delete ! in RuniqueLog::dev
+runique/src/log/mod.rs:271:9: replace RuniqueLog::init_subscriber -> Vec<WorkerGuard> with vec![]
+runique/src/log/mod.rs:303:16: delete ! in RuniqueLog::init_subscriber
+runique/src/log/mod.rs:159:9: replace RuniqueLog::external -> Self with Default::default()
+runique/src/log/mod.rs:415:9: replace RuniqueLog::admin -> Self with Default::default()
+runique/src/log/init.rs:14:5: replace init_logging -> Vec<WorkerGuard> with vec![]
+runique/src/log/output.rs:217:9: replace <impl Visit for RecordVisitor>::record_u64 with ()
+runique/src/log/output.rs:225:9: replace <impl Visit for RecordVisitor>::record_f64 with ()

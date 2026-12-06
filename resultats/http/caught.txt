@@ -1,0 +1,2 @@
+runique/src/http/request.rs:932:9: replace csrf_refusal_reason_tests::log_csrf with ()
+runique/src/http/request.rs:484:17: replace || with && in Request::form

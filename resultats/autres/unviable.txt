@@ -1,0 +1,8 @@
+runique/src/mailer/mod.rs:143:5: replace config -> Option<&'static MailerConfig> with Some(Box::leak(Box::new(Default::default())))
+runique/src/mailer/mod.rs:76:9: replace MailerConfig::from_env -> Option<Self> with Some(Default::default())
+runique/src/mailer/mod.rs:119:9: replace && with || in mailer_init
+runique/src/mailer/mod.rs:283:13: replace && with || in Email::send
+runique/src/utils/read_text_field.rs:8:5: replace read_text_field -> Result<Option<Value>, String> with Ok(Some(Default::default()))
+runique/src/utils/sqlite_with.rs:7:5: replace sqlite_with -> Result<ADb, DbErr> with Ok(Default::default())
+runique/src/utils/ticked_boxes.rs:12:5: replace ticked_boxes -> Option<C> with Some(Default::default())
+runique/src/utils/with_primary_key.rs:7:5: replace with_primary_key -> Vec<E::Column> with vec![Default::default()]

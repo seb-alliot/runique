@@ -1,0 +1,4 @@
+runique/src/app/builder/build.rs:40:9: replace RuniqueAppBuilder<P>::build -> Result<RuniqueApp, BuildError> with Ok(Default::default())
+runique/src/app/builder/routes.rs:307:9: replace tests::engine -> AEngine with Default::default()
+runique/src/app/builder/routes.rs:370:13: replace tests::prune::engine_with_rights -> AEngine with Default::default()
+runique/src/app/builder/routes.rs:488:9: replace admin_reset_tests::site_reset -> PasswordResetStaging with Default::default()

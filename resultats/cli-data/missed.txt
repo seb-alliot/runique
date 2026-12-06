@@ -1,0 +1,12 @@
+runique/runique_cli/src/migration/data/enum_type/rename/execute.rs:11:5: replace execute -> Result<(), DbErr> with Ok(())
+runique/runique_cli/src/migration/data/enum_type/rename/postgres.rs:14:5: replace rename_in_place -> Result<(), DbErr> with Ok(())
+runique/runique_cli/src/migration/data/column/update/redefined.rs:9:9: replace || with && in redefined
+runique/runique_cli/src/migration/data/enum_value/create/execute.rs:11:5: replace execute -> Result<(), DbErr> with Ok(())
+runique/runique_cli/src/migration/data/enum_value/create/postgres.rs:13:5: replace add_to_type -> Result<(), DbErr> with Ok(())
+runique/runique_cli/src/migration/data/enum_type/create/execute.rs:15:5: replace execute -> Result<(), DbErr> with Ok(())
+runique/runique_cli/src/migration/data/enum_type/delete/postgres.rs:11:5: replace drop_if_unused -> Result<(), DbErr> with Ok(())
+runique/runique_cli/src/migration/data/enum_type/delete/execute.rs:11:5: replace execute -> Result<(), DbErr> with Ok(())
+runique/runique_cli/src/migration/data/enum_value/rename/postgres.rs:16:5: replace rename_in_type -> Result<(), DbErr> with Ok(())
+runique/runique_cli/src/migration/data/key/rename/execute.rs:22:5: replace execute -> Result<(), DbErr> with Ok(())
+runique/runique_cli/src/migration/data/enum_column/update/write.rs:73:21: replace && with || in write
+runique/runique_cli/src/migration/data/enum_type/create/postgres.rs:16:5: replace create_if_missing -> Result<(), DbErr> with Ok(())

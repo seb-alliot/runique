@@ -1,0 +1,74 @@
+runique/runique_cli/src/main.rs:85:5: replace main -> Result<()> with Ok(())
+runique/runique_cli/src/create_superuser.rs:100:9: replace <impl Prompter for Terminal>::text -> Option<String> with Some("xyzzy".into())
+runique/runique_cli/src/create_superuser.rs:107:9: replace <impl Prompter for Terminal>::password -> Option<String> with None
+runique/runique_cli/src/create_superuser.rs:91:9: replace <impl Prompter for Terminal>::select -> Option<usize> with Some(1)
+runique/runique_cli/src/create_superuser.rs:107:9: replace <impl Prompter for Terminal>::password -> Option<String> with Some(String::new())
+runique/runique_cli/src/create_superuser.rs:107:9: replace <impl Prompter for Terminal>::password -> Option<String> with Some("xyzzy".into())
+runique/runique_cli/src/create_superuser.rs:91:9: replace <impl Prompter for Terminal>::select -> Option<usize> with Some(0)
+runique/runique_cli/src/create_superuser.rs:100:9: replace <impl Prompter for Terminal>::text -> Option<String> with Some(String::new())
+runique/runique_cli/src/create_superuser.rs:134:9: delete match arm 3 in step_algorithm
+runique/runique_cli/src/create_superuser.rs:133:9: delete match arm 2 in step_algorithm
+runique/runique_cli/src/create_superuser.rs:308:9: delete match arm Some(2) in step_review
+runique/runique_cli/src/create_superuser.rs:327:5: replace hash_via_provider -> Result<String, String> with Ok(String::new())
+runique/runique_cli/src/create_superuser.rs:327:5: replace hash_via_provider -> Result<String, String> with Ok("xyzzy".into())
+runique/runique_cli/src/create_superuser.rs:334:8: delete ! in hash_via_provider
+runique/runique_cli/src/create_superuser.rs:397:8: delete ! in hash_via_provider
+runique/runique_cli/src/create_superuser.rs:340:8: delete ! in hash_via_provider
+runique/runique_cli/src/test_runner.rs:57:24: replace match guard !module_file_is_gated(&mod_src) with true in run_tests
+runique/runique_cli/src/master/mod.rs:121:5: replace execute -> Result<()> with Ok(())
+runique/runique_cli/src/test_runner.rs:29:5: replace run_tests -> Result<()> with Ok(())
+runique/runique_cli/src/test_runner.rs:57:24: replace match guard !module_file_is_gated(&mod_src) with false in run_tests
+runique/runique_cli/src/test_runner.rs:57:24: delete ! in run_tests
+runique/runique_cli/src/test_runner.rs:68:44: delete ! in run_tests
+runique/runique_cli/src/test_runner.rs:78:12: delete ! in run_tests
+runique/runique_cli/src/test_runner.rs:78:42: replace == with != in run_tests
+runique/runique_cli/src/test_runner.rs:87:12: delete ! in run_tests
+runique/runique_cli/src/test_runner.rs:87:45: replace == with != in run_tests
+runique/runique_cli/src/test_runner.rs:130:8: delete ! in run_tests
+runique/runique_cli/src/test_runner.rs:104:49: replace && with || in run_tests
+runique/runique_cli/src/test_runner.rs:259:8: delete ! in check_test_exists
+runique/runique_cli/src/test_runner.rs:246:5: replace check_test_exists -> Result<()> with Ok(())
+runique/runique_cli/src/test_runner.rs:266:38: replace == with != in check_test_exists
+runique/runique_cli/src/test_runner.rs:266:8: delete ! in check_test_exists
+runique/runique_cli/src/utils/mod.rs:32:13: replace config::env::flag_from -> Option<bool> with None
+runique/runique_cli/src/utils/mod.rs:32:13: replace config::env::flag_from -> Option<bool> with Some(true)
+runique/runique_cli/src/utils/mod.rs:32:13: replace config::env::flag_from -> Option<bool> with Some(false)
+runique/runique_cli/src/utils/mod.rs:33:17: delete match arm "true" | "1" | "yes" | "on" in config::env::flag_from
+runique/runique_cli/src/db/config.rs:660:51: replace match guard msg.contains(url) with true in redact_url
+runique/runique_cli/src/utils/mod.rs:34:17: delete match arm "false" | "0" | "no" | "off" in config::env::flag_from
+runique/runique_cli/src/db/engine.rs:148:9: delete match arm DatabaseEngine::MySQL in verify_database_driver
+runique/runique_cli/src/db/engine.rs:150:9: delete match arm DatabaseEngine::SQLite in verify_database_driver
+runique/runique_cli/src/db/engine.rs:162:5: replace driver_not_enabled -> String with String::new()
+runique/runique_cli/src/db/engine.rs:162:5: replace driver_not_enabled -> String with "xyzzy".into()
+runique/runique_cli/src/db/engine.rs:181:5: replace compiled_engines -> String with "xyzzy".into()
+runique/runique_cli/src/db/engine.rs:181:5: replace compiled_engines -> String with String::new()
+runique/runique_cli/src/utils/lock.rs:112:20: delete ! in lock_project
+runique/runique_cli/src/utils/password.rs:83:13: replace && with || in argon2_cost_allowed
+runique/runique_cli/src/utils/password.rs:80:5: replace argon2_cost_allowed -> bool with true
+runique/runique_cli/src/utils/password.rs:82:13: replace && with || in argon2_cost_allowed
+runique/runique_cli/src/utils/password.rs:88:5: replace scrypt_cost_allowed -> bool with true
+runique/runique_cli/src/utils/password.rs:89:19: replace <= with > in scrypt_cost_allowed
+runique/runique_cli/src/utils/password.rs:88:5: replace scrypt_cost_allowed -> bool with false
+runique/runique_cli/src/utils/password.rs:89:39: replace && with || in scrypt_cost_allowed
+runique/runique_cli/src/utils/password.rs:89:48: replace <= with > in scrypt_cost_allowed
+runique/runique_cli/src/utils/password.rs:89:73: replace <= with > in scrypt_cost_allowed
+runique/runique_cli/src/utils/password.rs:95:5: replace bcrypt_cost_allowed -> bool with true
+runique/runique_cli/src/utils/password.rs:156:9: replace BaseHash::detect_algorithm -> Option<&'static str> with None
+runique/runique_cli/src/utils/password.rs:156:9: replace BaseHash::detect_algorithm -> Option<&'static str> with Some("xyzzy")
+runique/runique_cli/src/utils/password.rs:156:9: replace BaseHash::detect_algorithm -> Option<&'static str> with Some("")
+runique/runique_cli/src/utils/password.rs:216:9: replace BaseHash::hash_scrypt -> Result<String, String> with Ok(String::new())
+runique/runique_cli/src/utils/password.rs:224:9: replace BaseHash::verify_scrypt -> bool with false
+runique/runique_cli/src/utils/password.rs:224:9: replace BaseHash::verify_scrypt -> bool with true
+runique/runique_cli/src/utils/password.rs:216:9: replace BaseHash::hash_scrypt -> Result<String, String> with Ok("xyzzy".into())
+runique/runique_cli/src/utils/password.rs:227:20: delete ! in BaseHash::verify_scrypt
+runique/runique_cli/src/utils/password.rs:272:5: replace dummy_hash -> &'static str with "xyzzy"
+runique/runique_cli/src/utils/password.rs:272:5: replace dummy_hash -> &'static str with ""
+runique/runique_cli/src/master/apply/display/mod.rs:54:9: replace Display::show with ()
+runique/runique_cli/src/master/apply/display/mod.rs:57:12: delete ! in Display::show
+runique/runique_cli/src/master/apply/transmit/mod.rs:43:9: replace Command::locked -> Option<Locked> with None
+runique/runique_cli/src/master/apply/display/mod.rs:66:12: delete ! in Display::show
+runique/runique_cli/src/master/apply/display/run_repaired.rs:7:5: replace run_repaired with ()
+runique/runique_cli/src/master/apply/display/warn_unmigrated_type_changes.rs:6:5: replace warn_unmigrated_type_changes with ()
+runique/runique_cli/src/master/apply/display/warn_unmigrated_type_changes.rs:20:37: replace && with || in warn_unmigrated_type_changes
+runique/runique_cli/src/master/apply/display/warn_unmigrated_type_changes.rs:22:9: replace && with || in warn_unmigrated_type_changes
+runique/runique_cli/src/master/apply/display/warn_unmigrated_type_changes.rs:31:8: delete ! in warn_unmigrated_type_changes

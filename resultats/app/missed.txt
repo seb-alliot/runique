@@ -1,0 +1,8 @@
+runique/src/app/runique_app.rs:213:9: replace shutdown_tests::resolves_after -> (bool, bool) with (false, false)
+runique/src/app/runique_app.rs:213:9: replace shutdown_tests::resolves_after -> (bool, bool) with (true, false)
+runique/src/app/runique_app.rs:213:9: replace shutdown_tests::resolves_after -> (bool, bool) with (true, true)
+runique/src/app/builder/checks.rs:119:9: replace RuniqueAppBuilder<P>::admin_is_ready -> bool with false
+runique/src/app/staging/admin.rs:680:9: replace log_boot_tests::no_guard -> String with String::new()
+runique/src/app/staging/admin.rs:684:9: replace log_boot_tests::options_without_effect -> String with String::new()
+runique/src/app/staging/applicator.rs:463:13: delete field dev from struct RuniqueConfig expression in https_redirect_tests::stack
+runique/src/app/staging/applicator.rs:466:17: delete field acme_enabled from struct crate::config::SecurityConfig expression in https_redirect_tests::stack

@@ -1,0 +1,144 @@
+runique/src/auth/gate/save.rs:116:5: replace still_responsable -> DbErr with Default::default()
+runique/src/auth/gate/save.rs:127:5: replace deactivates -> bool with false
+runique/src/auth/gate/save.rs:127:5: replace deactivates -> bool with true
+runique/src/auth/gate/save.rs:128:30: replace == with != in deactivates
+runique/src/auth/gate/save.rs:1349:13: replace tests::<impl ModelMeta for vault::Entity>::schema -> crate::schema::ModelSchema with Default::default()
+runique/src/auth/gate/save.rs:1388:13: replace tests::<impl ModelMeta for locked::Entity>::schema -> crate::schema::ModelSchema with Default::default()
+runique/src/auth/gate/save.rs:1401:9: replace tests::setup_vaults -> ADb with Default::default()
+runique/src/auth/gate/save.rs:140:29: replace || with && in keeps_responsable
+runique/src/auth/gate/save.rs:140:32: delete ! in keeps_responsable
+runique/src/auth/gate/save.rs:140:5: replace keeps_responsable -> Result<(), DbErr> with Ok(())
+runique/src/auth/gate/save.rs:140:8: delete ! in keeps_responsable
+runique/src/auth/gate/save.rs:1421:13: delete field name from struct vault::ActiveModel expression in tests::setup_vaults
+runique/src/auth/gate/save.rs:1438:9: replace tests::member_on -> CurrentUser with Default::default()
+runique/src/auth/gate/save.rs:1454:9: replace tests::run_on -> Result<(), DbErr> with Ok(())
+runique/src/auth/gate/save.rs:1459:9: replace tests::history -> Vec<crate::auth::history::Model> with vec![Default::default()]
+runique/src/auth/gate/save.rs:1459:9: replace tests::history -> Vec<crate::auth::history::Model> with vec![]
+runique/src/auth/gate/save.rs:1467:9: replace tests::vault_of -> Option<vault::Model> with None
+runique/src/auth/gate/save.rs:1467:9: replace tests::vault_of -> Option<vault::Model> with Some(Default::default())
+runique/src/auth/gate/save.rs:1489:9: replace tests::summary_of -> serde_json::Value with Default::default()
+runique/src/auth/gate/save.rs:158:5: replace list_changes -> HashMap<String, String> with HashMap::from_iter([("xyzzy".into(), "xyzzy".into())])
+runique/src/auth/gate/save.rs:158:5: replace list_changes -> HashMap<String, String> with HashMap::from_iter([("xyzzy".into(), String::new())])
+runique/src/auth/gate/save.rs:158:5: replace list_changes -> HashMap<String, String> with HashMap::from_iter([(String::new(), "xyzzy".into())])
+runique/src/auth/gate/save.rs:158:5: replace list_changes -> HashMap<String, String> with HashMap::from_iter([(String::new(), String::new())])
+runique/src/auth/gate/save.rs:158:5: replace list_changes -> HashMap<String, String> with HashMap::new()
+runique/src/auth/gate/save.rs:166:22: replace && with || in list_changes
+runique/src/auth/gate/save.rs:166:25: delete ! in list_changes
+runique/src/auth/gate/save.rs:183:5: replace joined -> String with "xyzzy".into()
+runique/src/auth/gate/save.rs:183:5: replace joined -> String with String::new()
+runique/src/auth/gate/save.rs:185:12: delete ! in joined
+runique/src/auth/gate/save.rs:185:33: delete ! in joined
+runique/src/auth/gate/save.rs:1882:9: replace tests::ticket_row -> ticket::Model with Default::default()
+runique/src/auth/gate/save.rs:1896:9: replace tests::vault_row -> vault::Model with Default::default()
+runique/src/auth/gate/save.rs:1944:9: replace tests::with_a_responsable -> (ADb, CurrentUser) with (Default::default(), Default::default())
+runique/src/auth/gate/save.rs:1970:9: replace tests::account_exists -> bool with true
+runique/src/auth/gate/save.rs:1979:9: replace tests::group_one -> crate::auth::permissions::group::Model with Default::default()
+runique/src/auth/gate/save.rs:199:5: replace changed_lists -> Vec<ListChange> with vec![Default::default()]
+runique/src/auth/gate/save.rs:199:5: replace changed_lists -> Vec<ListChange> with vec![]
+runique/src/auth/gate/save.rs:205:41: replace == with != in changed_lists
+runique/src/auth/gate/save.rs:208:18: replace != with == in changed_lists
+runique/src/auth/gate/save.rs:231:5: replace save_as -> Result<(), DbErr> with Ok(())
+runique/src/auth/gate/save.rs:251:17: replace && with || in save_as
+runique/src/auth/gate/save.rs:251:79: replace == with != in save_as
+runique/src/auth/gate/save.rs:278:16: delete ! in save_as
+runique/src/auth/gate/save.rs:279:17: replace && with || in save_as
+runique/src/auth/gate/save.rs:284:16: delete ! in save_as
+runique/src/auth/gate/save.rs:284:36: replace && with || in save_as
+runique/src/auth/gate/save.rs:308:20: delete ! in save_as
+runique/src/auth/gate/save.rs:308:40: replace && with || in save_as
+runique/src/auth/gate/save.rs:370:5: replace bulk_as -> Result<u64, DbErr> with Ok(0)
+runique/src/auth/gate/save.rs:370:5: replace bulk_as -> Result<u64, DbErr> with Ok(1)
+runique/src/auth/gate/save.rs:376:48: replace == with != in bulk_as
+runique/src/auth/gate/save.rs:377:13: replace || with && in bulk_as
+runique/src/auth/gate/save.rs:377:71: replace == with != in bulk_as
+runique/src/auth/gate/save.rs:378:13: replace || with && in bulk_as
+runique/src/auth/gate/save.rs:378:16: delete ! in bulk_as
+runique/src/auth/gate/save.rs:379:13: replace || with && in bulk_as
+runique/src/auth/gate/save.rs:379:17: delete ! in bulk_as
+runique/src/auth/gate/save.rs:379:48: replace && with || in bulk_as
+runique/src/auth/gate/save.rs:379:87: replace == with != in bulk_as
+runique/src/auth/gate/save.rs:42:5: replace refused -> DbErr with Default::default()
+runique/src/auth/gate/save.rs:440:5: replace missing_required -> Result<(), FieldErrors> with Ok(())
+runique/src/auth/gate/save.rs:446:34: replace == with != in missing_required
+runique/src/auth/gate/save.rs:448:21: delete ! in missing_required
+runique/src/auth/gate/save.rs:449:25: replace || with && in missing_required
+runique/src/auth/gate/save.rs:450:25: replace || with && in missing_required
+runique/src/auth/gate/save.rs:451:25: replace || with && in missing_required
+runique/src/auth/gate/save.rs:452:25: replace || with && in missing_required
+runique/src/auth/gate/save.rs:454:17: replace && with || in missing_required
+runique/src/auth/gate/save.rs:472:5: replace shown -> String with "xyzzy".into()
+runique/src/auth/gate/save.rs:472:5: replace shown -> String with String::new()
+runique/src/auth/gate/save.rs:480:5: replace key_of -> String with "xyzzy".into()
+runique/src/auth/gate/save.rs:480:5: replace key_of -> String with String::new()
+runique/src/auth/gate/save.rs:489:5: replace label_of -> String with "xyzzy".into()
+runique/src/auth/gate/save.rs:489:5: replace label_of -> String with String::new()
+runique/src/auth/gate/save.rs:490:26: delete ! in label_of
+runique/src/auth/gate/save.rs:490:63: replace == with != in label_of
+runique/src/auth/gate/save.rs:492:32: replace != with == in label_of
+runique/src/auth/gate/save.rs:494:25: delete ! in label_of
+runique/src/auth/gate/save.rs:506:5: replace summary -> Option<String> with None
+runique/src/auth/gate/save.rs:506:5: replace summary -> Option<String> with Some("xyzzy".into())
+runique/src/auth/gate/save.rs:506:5: replace summary -> Option<String> with Some(String::new())
+runique/src/auth/gate/save.rs:512:19: replace != with == in summary
+runique/src/auth/gate/save.rs:541:5: replace trace -> Result<(), DbErr> with Ok(())
+runique/src/auth/gate/save.rs:58:5: replace take_back -> Result<(), DbErr> with Ok(())
+runique/src/auth/gate/save.rs:610:17: replace tests::ticket::<impl ActiveModelBehavior for ActiveModel>::before_save -> Result<Self, DbErr> with Ok(Default::default())
+runique/src/auth/gate/save.rs:610:20: delete ! in tests::ticket::<impl ActiveModelBehavior for ActiveModel>::before_save
+runique/src/auth/gate/save.rs:663:13: replace tests::<impl ModelMeta for ticket::Entity>::schema -> crate::schema::ModelSchema with Default::default()
+runique/src/auth/gate/save.rs:67:19: replace < with <= in take_back
+runique/src/auth/gate/save.rs:67:19: replace < with == in take_back
+runique/src/auth/gate/save.rs:67:19: replace < with > in take_back
+runique/src/auth/gate/save.rs:686:9: replace tests::setup -> ADb with Default::default()
+runique/src/auth/gate/save.rs:694:17: delete field owner_id from struct ticket::ActiveModel expression in tests::setup
+runique/src/auth/gate/save.rs:695:17: delete field title from struct ticket::ActiveModel expression in tests::setup
+runique/src/auth/gate/save.rs:706:9: replace tests::all_columns -> Vec<ColumnRight> with vec![Default::default()]
+runique/src/auth/gate/save.rs:706:9: replace tests::all_columns -> Vec<ColumnRight> with vec![]
+runique/src/auth/gate/save.rs:719:9: replace tests::member -> CurrentUser with Default::default()
+runique/src/auth/gate/save.rs:725:9: replace tests::ranked -> CurrentUser with Default::default()
+runique/src/auth/gate/save.rs:731:9: replace tests::only_columns -> CurrentUser with Default::default()
+runique/src/auth/gate/save.rs:752:9: replace tests::register with ()
+runique/src/auth/gate/save.rs:768:9: replace tests::form_for -> Forms with Default::default()
+runique/src/auth/gate/save.rs:795:9: replace tests::gated -> Forms with Default::default()
+runique/src/auth/gate/save.rs:799:9: replace tests::run -> Result<(), DbErr> with Ok(())
+runique/src/auth/gate/save.rs:803:9: replace tests::tickets -> Vec<ticket::Model> with vec![Default::default()]
+runique/src/auth/gate/save.rs:803:9: replace tests::tickets -> Vec<ticket::Model> with vec![]
+runique/src/auth/gate/save.rs:811:9: replace tests::ticket_of -> Option<ticket::Model> with None
+runique/src/auth/gate/save.rs:811:9: replace tests::ticket_of -> Option<ticket::Model> with Some(Default::default())
+runique/src/auth/gate/save.rs:815:9: replace tests::refusal_message -> String with "xyzzy".into()
+runique/src/auth/gate/save.rs:815:9: replace tests::refusal_message -> String with String::new()
+runique/src/auth/migrations_table.rs:117:5: replace rank_flag -> Expr with Default::default()
+runique/src/auth/migrations_table.rs:138:9: replace <impl sea_orm_migration::MigrationName for EihwazUsersMigration>::name -> &str with ""
+runique/src/auth/migrations_table.rs:138:9: replace <impl sea_orm_migration::MigrationName for EihwazUsersMigration>::name -> &str with "xyzzy"
+runique/src/auth/migrations_table.rs:145:9: replace <impl sea_orm_migration::MigrationTrait for EihwazUsersMigration>::up -> Result<(), DbErr> with Ok(())
+runique/src/auth/migrations_table.rs:149:9: replace <impl sea_orm_migration::MigrationTrait for EihwazUsersMigration>::down -> Result<(), DbErr> with Ok(())
+runique/src/auth/migrations_table.rs:16:5: replace user_pk_reference -> ColumnDef with Default::default()
+runique/src/auth/migrations_table.rs:173:5: replace create_eihwaz_groupes_table -> TableCreateStatement with Default::default()
+runique/src/auth/migrations_table.rs:229:5: replace create_eihwaz_groupes_droits_table -> TableCreateStatement with Default::default()
+runique/src/auth/migrations_table.rs:30:5: replace create_eihwaz_users_table -> TableCreateStatement with Default::default()
+runique/src/auth/migrations_table.rs:311:5: replace create_droits_unique_par_groupe -> IndexCreateStatement with Default::default()
+runique/src/auth/migrations_table.rs:323:5: replace create_droits_unique_par_compte -> IndexCreateStatement with Default::default()
+runique/src/auth/migrations_table.rs:335:5: replace create_eihwaz_users_groupes_table -> TableCreateStatement with Default::default()
+runique/src/auth/migrations_table.rs:372:5: replace create_eihwaz_sessions_table -> TableCreateStatement with Default::default()
+runique/src/auth/migrations_table.rs:417:9: replace <impl sea_orm_migration::MigrationName for EihwazSessionsMigration>::name -> &str with ""
+runique/src/auth/migrations_table.rs:417:9: replace <impl sea_orm_migration::MigrationName for EihwazSessionsMigration>::name -> &str with "xyzzy"
+runique/src/auth/migrations_table.rs:424:9: replace <impl sea_orm_migration::MigrationTrait for EihwazSessionsMigration>::up -> Result<(), DbErr> with Ok(())
+runique/src/auth/migrations_table.rs:428:9: replace <impl sea_orm_migration::MigrationTrait for EihwazSessionsMigration>::down -> Result<(), DbErr> with Ok(())
+runique/src/auth/migrations_table.rs:449:5: replace create_eihwaz_history_table -> TableCreateStatement with Default::default()
+runique/src/auth/migrations_table.rs:488:5: replace create_history_index_object -> IndexCreateStatement with Default::default()
+runique/src/auth/migrations_table.rs:498:5: replace create_history_index_user -> IndexCreateStatement with Default::default()
+runique/src/auth/migrations_table.rs:510:9: replace <impl sea_orm_migration::MigrationName for EihwazHistoryMigration>::name -> &str with ""
+runique/src/auth/migrations_table.rs:510:9: replace <impl sea_orm_migration::MigrationName for EihwazHistoryMigration>::name -> &str with "xyzzy"
+runique/src/auth/migrations_table.rs:517:9: replace <impl sea_orm_migration::MigrationTrait for EihwazHistoryMigration>::up -> Result<(), DbErr> with Ok(())
+runique/src/auth/migrations_table.rs:523:9: replace <impl sea_orm_migration::MigrationTrait for EihwazHistoryMigration>::down -> Result<(), DbErr> with Ok(())
+runique/src/auth/migrations_table.rs:535:5: replace create_eihwaz_reset_tokens_table -> TableCreateStatement with Default::default()
+runique/src/auth/migrations_table.rs:578:9: replace <impl sea_orm_migration::MigrationName for EihwazResetTokensMigration>::name -> &str with ""
+runique/src/auth/migrations_table.rs:578:9: replace <impl sea_orm_migration::MigrationName for EihwazResetTokensMigration>::name -> &str with "xyzzy"
+runique/src/auth/migrations_table.rs:585:9: replace <impl sea_orm_migration::MigrationTrait for EihwazResetTokensMigration>::up -> Result<(), DbErr> with Ok(())
+runique/src/auth/migrations_table.rs:591:9: replace <impl sea_orm_migration::MigrationTrait for EihwazResetTokensMigration>::down -> Result<(), DbErr> with Ok(())
+runique/src/auth/migrations_table.rs:612:9: replace <impl sea_orm_migration::MigrationName for AdminTableMigration>::name -> &str with ""
+runique/src/auth/migrations_table.rs:612:9: replace <impl sea_orm_migration::MigrationName for AdminTableMigration>::name -> &str with "xyzzy"
+runique/src/auth/migrations_table.rs:619:9: replace <impl sea_orm_migration::MigrationTrait for AdminTableMigration>::up -> Result<(), DbErr> with Ok(())
+runique/src/auth/migrations_table.rs:637:9: replace <impl sea_orm_migration::MigrationTrait for AdminTableMigration>::down -> Result<(), DbErr> with Ok(())
+runique/src/auth/permissions/group.rs:47:9: replace <impl Related<super::user_groups::Entity> for Entity>::to -> RelationDef with Default::default()
+runique/src/auth/permissions/group.rs:52:9: replace <impl Related<crate::auth::user::Entity> for Entity>::to -> RelationDef with Default::default()
+runique/src/auth/permissions/group.rs:61:5: replace schema -> ModelSchema with Default::default()

@@ -1,0 +1,7 @@
+runique/runique_cli/src/create_superuser.rs:117:5: replace step_algorithm -> Option<AlgoChoice> with Some(Default::default())
+runique/runique_cli/src/create_superuser.rs:263:5: replace step_review -> ReviewAction with Default::default()
+runique/runique_cli/src/create_superuser.rs:913:9: replace superuser_tests::framework -> runique::utils::aliases::ADb with Default::default()
+runique/runique_cli/src/create_superuser.rs:922:9: replace superuser_tests::built_pk -> PkType with Default::default()
+runique/runique_cli/src/master/mod.rs:66:9: replace BuilderMaster<'a>::console -> Self with Default::default()
+runique/runique_cli/src/master/mod.rs:90:9: replace BuilderMaster<'a>::connected -> Result<ApplyConnection> with Ok(Default::default())
+runique/runique_cli/src/create_superuser.rs:1134:9: replace superuser_tests::stored -> runique::auth::user::Model with Default::default()

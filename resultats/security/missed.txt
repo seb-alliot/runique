@@ -1,0 +1,4 @@
+runique/src/security/password.rs:338:18: replace match guard base.detect_algorithm(hash).is_none() with false in <impl PasswordHasher for Manual>::verify
+runique/src/security/password.rs:441:9: replace PasswordHandler::is_hash -> bool with true
+runique/src/security/password.rs:441:9: replace PasswordHandler::is_hash -> bool with false
+runique/src/security/password.rs:467:9: replace PasswordConfig::auto -> Self with Default::default()

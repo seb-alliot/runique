@@ -1,0 +1,1 @@
+runique/runique_cli/src/migration/up/apply/record_applied.rs:26:5: replace record_applied -> Result<Recorded> with Ok(Default::default())

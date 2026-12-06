@@ -1,0 +1,75 @@
+runique/src/app/runique_app.rs:34:5: replace connected_db_message -> String with String::new()
+runique/src/app/runique_app.rs:34:5: replace connected_db_message -> String with "xyzzy".into()
+runique/src/app/builder/build.rs:47:12: delete ! in RuniqueAppBuilder<P>::build
+runique/src/app/builder/build.rs:164:5: replace warn_hsts_preload with ()
+runique/src/app/runique_app.rs:52:5: replace shutdown_signal with ()
+runique/src/app/runique_app.rs:95:9: replace RuniqueApp::run -> Result<(), Box<dyn Error>> with Ok(())
+runique/src/app/runique_app.rs:117:9: replace RuniqueApp::run_http -> Result<(), Box<dyn Error>> with Ok(())
+runique/src/app/runique_app.rs:213:9: replace shutdown_tests::resolves_after -> (bool, bool) with (false, true)
+runique/src/app/builder/build.rs:177:5: replace warn_debug_in_prod with ()
+runique/src/app/builder/build.rs:177:21: replace && with || in warn_debug_in_prod
+runique/src/app/builder/build.rs:177:24: delete ! in warn_debug_in_prod
+runique/src/app/builder/build.rs:188:5: replace middleware_features -> MiddlewareConfig with Default::default()
+runique/src/app/builder/build.rs:155:5: replace links_to_this_machine with ()
+runique/src/app/builder/checks.rs:114:9: replace RuniqueAppBuilder<P>::admin_is_ready -> bool with true
+runique/src/app/builder/build.rs:235:5: replace limit_body -> Router with Default::default()
+runique/src/app/builder/checks.rs:123:9: replace RuniqueAppBuilder<P>::all_ready -> bool with true
+runique/src/app/builder/checks.rs:126:13: replace && with || in RuniqueAppBuilder<P>::all_ready
+runique/src/app/builder/checks.rs:125:13: replace && with || in RuniqueAppBuilder<P>::all_ready
+runique/src/app/builder/checks.rs:124:13: replace && with || in RuniqueAppBuilder<P>::all_ready
+runique/src/app/builder/build.rs:227:5: replace body_limit -> usize with 1
+runique/src/app/builder/build.rs:227:5: replace body_limit -> usize with 0
+runique/src/app/builder/routes.rs:69:24: replace && with || in admin_reset_page
+runique/src/app/builder/build.rs:198:5: replace security_policies -> SecurityPolicies with Default::default()
+runique/src/app/builder/build.rs:227:69: replace * with + in body_limit
+runique/src/app/builder/build.rs:227:69: replace * with / in body_limit
+runique/src/app/builder/routes.rs:167:18: replace match guard n > 0 with true in drop_unregistered_rights
+runique/src/app/builder/routes.rs:167:20: replace > with == in drop_unregistered_rights
+runique/src/app/builder/routes.rs:167:18: replace match guard n > 0 with false in drop_unregistered_rights
+runique/src/app/builder/routes.rs:167:20: replace > with >= in drop_unregistered_rights
+runique/src/app/builder/routes.rs:167:20: replace > with < in drop_unregistered_rights
+runique/src/app/builder/routes.rs:316:9: replace tests::named_urls -> usize with 0
+runique/src/app/builder/routes.rs:316:9: replace tests::named_urls -> usize with 1
+runique/src/app/builder/routes.rs:273:5: replace log_url_registry with ()
+runique/src/app/builder/routes.rs:383:21: delete field resource_key from struct group_rights::ActiveModel expression in tests::prune::engine_with_rights
+runique/src/app/builder/routes.rs:384:21: delete field colonne from struct group_rights::ActiveModel expression in tests::prune::engine_with_rights
+runique/src/app/builder/routes.rs:385:21: delete field can_create from struct group_rights::ActiveModel expression in tests::prune::engine_with_rights
+runique/src/app/builder/routes.rs:387:21: delete field can_read_own from struct group_rights::ActiveModel expression in tests::prune::engine_with_rights
+runique/src/app/builder/routes.rs:386:21: delete field can_read from struct group_rights::ActiveModel expression in tests::prune::engine_with_rights
+runique/src/app/builder/routes.rs:388:21: delete field can_update from struct group_rights::ActiveModel expression in tests::prune::engine_with_rights
+runique/src/app/builder/routes.rs:389:21: delete field can_update_own from struct group_rights::ActiveModel expression in tests::prune::engine_with_rights
+runique/src/app/builder/routes.rs:47:81: replace == with != in welcome_page
+runique/src/app/builder/routes.rs:390:21: delete field can_delete from struct group_rights::ActiveModel expression in tests::prune::engine_with_rights
+runique/src/app/builder/routes.rs:391:21: delete field can_delete_own from struct group_rights::ActiveModel expression in tests::prune::engine_with_rights
+runique/src/app/builder/routes.rs:402:13: replace tests::prune::kept -> Vec<String> with vec![]
+runique/src/app/builder/routes.rs:402:13: replace tests::prune::kept -> Vec<String> with vec!["xyzzy".into()]
+runique/src/app/builder/routes.rs:402:13: replace tests::prune::kept -> Vec<String> with vec![String::new()]
+runique/src/app/builder/routes.rs:414:13: replace tests::prune::with_notes -> AdminStaging with Default::default()
+runique/src/app/builder/routes.rs:418:13: replace tests::prune::registry_channel with ()
+runique/src/app/builder/routes.rs:494:9: replace admin_reset_tests::admin -> AdminStaging with Default::default()
+runique/src/app/builder/routes.rs:502:9: replace admin_reset_tests::link_route -> Option<String> with None
+runique/src/app/builder/routes.rs:502:9: replace admin_reset_tests::link_route -> Option<String> with Some(String::new())
+runique/src/app/builder/routes.rs:502:9: replace admin_reset_tests::link_route -> Option<String> with Some("xyzzy".into())
+runique/src/app/builder/start.rs:60:12: delete ! in load_project_locales
+runique/src/app/builder/start.rs:88:12: delete ! in load_project_locales
+runique/src/app/builder/start.rs:11:5: replace start_logging -> Vec<WorkerGuard> with vec![]
+runique/src/app/builder/start.rs:79:12: delete ! in load_project_locales
+runique/src/app/staging/admin.rs:441:54: replace && with || in AdminStaging::log_boot
+runique/src/app/staging/admin.rs:441:17: replace && with || in AdminStaging::log_boot
+runique/src/app/staging/admin.rs:401:9: replace AdminStaging::log_boot with ()
+runique/src/app/staging/admin.rs:441:12: delete ! in AdminStaging::log_boot
+runique/src/app/staging/admin.rs:458:9: replace AdminStaging::is_ready -> bool with true
+runique/src/app/staging/admin.rs:446:16: delete ! in AdminStaging::log_boot
+runique/src/app/staging/admin.rs:458:12: delete ! in AdminStaging::is_ready
+runique/src/app/staging/admin.rs:680:9: replace log_boot_tests::no_guard -> String with "xyzzy".into()
+runique/src/app/staging/admin.rs:684:9: replace log_boot_tests::options_without_effect -> String with "xyzzy".into()
+runique/src/app/staging/admin.rs:688:9: replace log_boot_tests::registry_channel with ()
+runique/src/app/staging/admin.rs:696:9: replace log_boot_tests::with_notes -> AdminStaging with Default::default()
+runique/src/app/staging/applicator.rs:181:49: replace && with || in MiddlewareStaging::apply_middleware
+runique/src/app/staging/applicator.rs:333:5: replace check_slots -> Result<(), BuildError> with Ok(())
+runique/src/app/staging/applicator.rs:350:5: replace log_stack with ()
+runique/src/app/staging/applicator.rs:462:9: replace https_redirect_tests::stack with ()
+runique/src/app/staging/applicator.rs:464:13: delete field security from struct RuniqueConfig expression in https_redirect_tests::stack
+runique/src/app/staging/applicator.rs:465:17: delete field enforce_https from struct crate::config::SecurityConfig expression in https_redirect_tests::stack
+runique/src/app/staging/admin.rs:199:9: replace AdminStaging::search_max_len -> Self with Default::default()
+runique/src/app/staging/admin.rs:193:9: replace AdminStaging::filter_size -> Self with Default::default()
