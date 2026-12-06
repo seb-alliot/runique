@@ -2,6 +2,13 @@ services:
 
   postgres:
     image: postgres:16-alpine
+    # Several copies of the test suite at once (cargo-mutants --jobs, parallel
+    # runs), each with its own pools: the default 100 runs out, and the tests
+    # failing on it would count a mutant as caught.
+    # Test databases, thrown away: nothing is forced to disk on each commit,
+    # which only matters after a crash of the server.
+    command: ["postgres", "-c", "max_connections=500", "-c", "fsync=off",
+      "-c", "synchronous_commit=off", "-c", "full_page_writes=off"]
     environment:
       POSTGRES_USER: runique
       POSTGRES_PASSWORD: runique_test
@@ -21,6 +28,9 @@ services:
 
   mysql:
     image: mysql:8.4
+    # Same reasons as Postgres (default 151 connections; durability).
+    command: ["--max-connections=500", "--innodb-flush-log-at-trx-commit=0",
+      "--sync-binlog=0", "--skip-log-bin", "--innodb-doublewrite=OFF"]
     environment:
       MYSQL_ROOT_PASSWORD: root
       MYSQL_USER: runique
@@ -28,6 +38,9 @@ services:
       MYSQL_DATABASE: runique_test
     ports:
       - "3307:3306"
+    # The grant that lets each test run create its own `runique_test_<id>`.
+    volumes:
+      - ./docker/mysql-init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       # Over TCP: the image first starts a server without networking to
       # initialise itself, which would answer a socket ping too early.
@@ -42,7 +55,9 @@ services:
   # of mixed-case table names run on both.
   mysql_lower:
     image: mysql:8.4
-    command: ["--lower-case-table-names=1"]
+    command: ["--lower-case-table-names=1", "--max-connections=500",
+      "--innodb-flush-log-at-trx-commit=0", "--sync-binlog=0", "--skip-log-bin",
+      "--innodb-doublewrite=OFF"]
     environment:
       MYSQL_ROOT_PASSWORD: root
       MYSQL_USER: runique
