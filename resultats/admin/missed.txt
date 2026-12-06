@@ -1,0 +1,14 @@
+runique/src/admin/builder/model_admin.rs:414:21: replace match guard page > 1 with true in ModelAdmin<E, F>::fetch_list
+runique/src/admin/builder/model_admin.rs:414:26: replace > with >= in ModelAdmin<E, F>::fetch_list
+runique/src/admin/builder/model_admin.rs:455:49: replace > with >= in ModelAdmin<E, F>::fetch_list
+runique/src/admin/builder/registered.rs:621:5: replace log_crud with ()
+runique/src/admin/middleware/access.rs:425:48: replace && with || in admin_access_constraint_tests::who
+runique/src/admin/middleware/access.rs:435:13: delete field username from struct CurrentUser expression in admin_access_constraint_tests::named
+runique/src/admin/middleware/access.rs:582:17: delete field id from struct user::ActiveModel expression in declared_route_constraint_tests::engine
+runique/src/admin/middleware/access.rs:434:13: delete field id from struct CurrentUser expression in admin_access_constraint_tests::named
+runique/src/admin/middleware/access.rs:612:13: delete match arm (None, None) in declared_route_constraint_tests::who
+runique/src/admin/middleware/access.rs:609:35: replace match guard c.id == e.id && c.username == e.username with true in declared_route_constraint_tests::who
+runique/src/admin/middleware/access.rs:609:48: replace && with || in declared_route_constraint_tests::who
+runique/src/admin/router/crud/list.rs:106:5: replace log_page with ()
+runique/src/admin/template/stylesheet.rs:272:12: delete ! in PageSheets::build
+runique/src/admin/router/permission/rights.rs:193:21: delete ! in sent_grid

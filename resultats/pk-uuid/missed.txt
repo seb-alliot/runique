@@ -1,0 +1,11 @@
+runique/src/auth/user.rs:326:23: replace match guard result.rows_affected == 1 with true in rehash_if_outdated
+runique/src/auth/user.rs:427:9: replace rehash_race_tests::long_ago -> NaiveDateTime with Default::default()
+runique/src/auth/user.rs:450:13: delete field activated_at from struct ActiveModel expression in rehash_race_tests::account_under_bcrypt
+runique/src/auth/user.rs:451:13: delete field updated_at from struct ActiveModel expression in rehash_race_tests::account_under_bcrypt
+runique/src/auth/gate/save.rs:693:17: delete field id from struct ticket::ActiveModel expression in tests::setup
+runique/src/auth/gate/save.rs:752:17: replace == with != in tests::register
+runique/src/auth/gate/save.rs:826:9: replace tests::assert_fields_refused with ()
+runique/src/auth/gate/save.rs:819:9: replace tests::assert_refused with ()
+runique/src/auth/gate/save.rs:1420:13: delete field id from struct vault::ActiveModel expression in tests::setup_vaults
+runique/src/auth/gate/save.rs:1479:9: replace tests::assert_trace with ()
+runique/src/auth/gate/save.rs:1970:9: replace tests::account_exists -> bool with false

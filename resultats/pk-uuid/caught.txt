@@ -1,0 +1,49 @@
+runique/src/auth/user.rs:110:9: replace <impl RuniqueUser for Model>::username -> &str with ""
+runique/src/auth/user.rs:90:19: replace && with || in <impl ActiveModelBehavior for ActiveModel>::before_save
+runique/src/auth/user.rs:89:9: replace <impl ActiveModelBehavior for ActiveModel>::before_save -> Result<Self, DbErr> with Ok(Default::default())
+runique/src/auth/user.rs:107:9: replace <impl RuniqueUser for Model>::user_id -> Pk with Default::default()
+runique/src/auth/user.rs:113:9: replace <impl RuniqueUser for Model>::email -> &str with ""
+runique/src/auth/user.rs:97:12: delete ! in <impl ActiveModelBehavior for ActiveModel>::before_save
+runique/src/auth/user.rs:113:9: replace <impl RuniqueUser for Model>::email -> &str with "xyzzy"
+runique/src/auth/user.rs:94:19: replace && with || in <impl ActiveModelBehavior for ActiveModel>::before_save
+runique/src/auth/user.rs:110:9: replace <impl RuniqueUser for Model>::username -> &str with "xyzzy"
+runique/src/auth/user.rs:94:22: delete ! in <impl ActiveModelBehavior for ActiveModel>::before_save
+runique/src/auth/user.rs:116:9: replace <impl RuniqueUser for Model>::is_active -> bool with true
+runique/src/auth/user.rs:116:9: replace <impl RuniqueUser for Model>::is_active -> bool with false
+runique/src/auth/user.rs:119:9: replace <impl RuniqueUser for Model>::can_sign_in -> bool with false
+runique/src/auth/user.rs:125:9: replace <impl RuniqueUser for Model>::session_version -> i32 with 0
+runique/src/auth/user.rs:125:9: replace <impl RuniqueUser for Model>::session_version -> i32 with 1
+runique/src/auth/user.rs:137:9: replace BuiltinUserEntity::find_by_id -> Option<Model> with None
+runique/src/auth/user.rs:125:9: replace <impl RuniqueUser for Model>::session_version -> i32 with -1
+runique/src/auth/user.rs:150:9: replace BuiltinUserEntity::lookup_by_id -> Result<Option<Model>, sea_orm::DbErr> with Ok(None)
+runique/src/auth/user.rs:186:9: replace BuiltinUserEntity::update_password_by_id -> Result<(), sea_orm::DbErr> with Ok(())
+runique/src/auth/user.rs:119:9: replace <impl RuniqueUser for Model>::can_sign_in -> bool with true
+runique/src/auth/user.rs:119:24: replace && with || in <impl RuniqueUser for Model>::can_sign_in
+runique/src/auth/user.rs:122:9: replace <impl RuniqueUser for Model>::is_superuser -> bool with false
+runique/src/auth/user.rs:122:9: replace <impl RuniqueUser for Model>::is_superuser -> bool with true
+runique/src/auth/user.rs:243:9: replace BuiltinUserEntity::increase_session_version -> Result<(), sea_orm::DbErr> with Ok(())
+runique/src/auth/user.rs:155:9: replace BuiltinUserEntity::find_by_username -> Option<Model> with None
+runique/src/auth/user.rs:167:9: replace BuiltinUserEntity::find_by_email -> Option<Model> with None
+runique/src/auth/user.rs:208:9: replace BuiltinUserEntity::activate_account -> Result<Option<Model>, sea_orm::DbErr> with Ok(None)
+runique/src/auth/user.rs:231:9: replace BuiltinUserEntity::set_password_and_activate -> Result<(), sea_orm::DbErr> with Ok(())
+runique/src/auth/user.rs:326:23: replace match guard result.rows_affected == 1 with false in rehash_if_outdated
+runique/src/auth/user.rs:326:44: replace == with != in rehash_if_outdated
+runique/src/auth/user.rs:261:9: replace BuiltinUserEntity::set_password_and_activate_in_transaction -> Result<(), sea_orm::DbErr> with Ok(())
+runique/src/auth/user.rs:287:5: replace authenticate_user -> Option<Model> with None
+runique/src/auth/user.rs:340:5: replace authenticate_admin -> Option<Model> with None
+runique/src/auth/user.rs:341:26: replace > with < in authenticate_admin
+runique/src/auth/user.rs:341:26: replace > with >= in authenticate_admin
+runique/src/auth/user.rs:442:13: delete field id from struct ActiveModel expression in rehash_race_tests::account_under_bcrypt
+runique/src/auth/user.rs:445:13: delete field password from struct ActiveModel expression in rehash_race_tests::account_under_bcrypt
+runique/src/auth/user.rs:443:13: delete field username from struct ActiveModel expression in rehash_race_tests::account_under_bcrypt
+runique/src/auth/user.rs:341:26: replace > with == in authenticate_admin
+runique/src/auth/user.rs:444:13: delete field email from struct ActiveModel expression in rehash_race_tests::account_under_bcrypt
+runique/src/auth/user.rs:448:13: delete field is_admin from struct ActiveModel expression in rehash_race_tests::account_under_bcrypt
+runique/src/auth/user.rs:449:13: delete field is_superuser from struct ActiveModel expression in rehash_race_tests::account_under_bcrypt
+runique/src/auth/user.rs:461:9: replace rehash_race_tests::stored -> String with String::new()
+runique/src/auth/user.rs:446:13: delete field is_active from struct ActiveModel expression in rehash_race_tests::account_under_bcrypt
+runique/src/auth/user.rs:470:9: replace rehash_race_tests::updated_at -> Option<NaiveDateTime> with None
+runique/src/auth/user.rs:447:13: delete field is_dirigeant from struct ActiveModel expression in rehash_race_tests::account_under_bcrypt
+runique/src/auth/user.rs:470:9: replace rehash_race_tests::updated_at -> Option<NaiveDateTime> with Some(Default::default())
+runique/src/auth/gate/save.rs:185:30: replace && with || in joined
+runique/src/auth/user.rs:461:9: replace rehash_race_tests::stored -> String with "xyzzy".into()

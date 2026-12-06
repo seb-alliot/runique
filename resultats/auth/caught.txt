@@ -1,0 +1,7 @@
+runique/src/auth/user.rs:341:26: replace > with < in authenticate_admin
+runique/src/auth/password.rs:232:9: replace PasswordResetConfig::reset_template -> Self with Default::default()
+runique/src/auth/password.rs:252:9: replace PasswordResetConfig::extra_context -> Self with Default::default()
+runique/src/auth/password.rs:244:9: replace PasswordResetConfig::token_ttl -> Self with Default::default()
+runique/src/auth/password.rs:238:9: replace PasswordResetConfig::email_template -> Self with Default::default()
+runique/src/auth/user.rs:341:26: replace > with >= in authenticate_admin
+runique/src/auth/gate/write.rs:164:5: replace still_granted -> Result<(), Refusal> with Ok(())

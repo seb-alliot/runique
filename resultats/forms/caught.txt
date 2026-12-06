@@ -1,0 +1,131 @@
+runique/src/forms/database_error.rs:151:42: replace || with && in Forms::parse_constraint_name
+runique/src/forms/form.rs:263:24: replace > with == in Forms::validate
+runique/src/forms/database_error.rs:239:13: replace driver_error_tests::<impl DatabaseError for FakeDb>::constraint -> Option<&str> with Some("")
+runique/src/forms/database_error.rs:239:13: replace driver_error_tests::<impl DatabaseError for FakeDb>::constraint -> Option<&str> with Some("xyzzy")
+runique/src/forms/database_error.rs:239:13: replace driver_error_tests::<impl DatabaseError for FakeDb>::constraint -> Option<&str> with None
+runique/src/forms/form.rs:263:24: replace > with < in Forms::validate
+runique/src/forms/form.rs:263:24: replace > with >= in Forms::validate
+runique/src/forms/form.rs:266:53: replace + with - in Forms::validate
+runique/src/forms/form.rs:266:53: replace + with * in Forms::validate
+runique/src/forms/form.rs:686:9: replace Forms::is_save_allowed -> bool with true
+runique/src/forms/form.rs:686:47: replace && with || in Forms::is_save_allowed
+runique/src/forms/form.rs:686:29: replace && with || in Forms::is_save_allowed
+runique/src/forms/generic.rs:279:29: replace || with && in accepts
+runique/src/forms/generic.rs:279:18: replace || with && in accepts
+runique/src/forms/data/column_value.rs:48:9: delete match arm ColumnType::Enum{..} in column_value
+runique/src/forms/generic.rs:285:29: replace || with && in accepts
+runique/src/forms/generic.rs:285:18: replace || with && in accepts
+runique/src/forms/renderer.rs:123:30: replace == with != in FormRenderer::render_errors
+runique/src/forms/data/column_value.rs:53:9: delete match arm ColumnType::TinyUnsigned in column_value
+runique/src/forms/data/column_value.rs:54:9: delete match arm ColumnType::SmallUnsigned in column_value
+runique/src/forms/fields/binary.rs:58:9: replace <impl FormField for BinaryField>::to_value -> Result<Option<Value>, String> with Ok(None)
+runique/src/forms/fields/choice.rs:80:9: replace <impl FormField for ChoiceField>::to_value -> Result<Option<sea_orm::Value>, String> with Ok(None)
+runique/src/forms/fields/choice.rs:170:9: replace <impl FormField for RadioField>::to_value -> Result<Option<sea_orm::Value>, String> with Ok(None)
+runique/src/forms/fields/datetime.rs:158:9: replace <impl FormField for TimeField>::to_value -> Result<Option<Value>, String> with Ok(None)
+runique/src/forms/fields/datetime.rs:53:9: replace <impl FormField for DateField>::to_value -> Result<Option<Value>, String> with Ok(None)
+runique/src/forms/fields/datetime.rs:265:9: replace <impl FormField for DateTimeField>::to_value -> Result<Option<Value>, String> with Ok(None)
+runique/src/forms/fields/datetime.rs:392:9: replace <impl FormField for DurationField>::to_value -> Result<Option<Value>, String> with Ok(None)
+runique/src/forms/fields/file.rs:91:27: replace || with && in checked_upload_relative
+runique/src/forms/fields/file.rs:100:37: replace || with && in checked_upload_relative
+runique/src/forms/fields/file.rs:141:29: replace match guard metadata.is_dir() && !metadata.file_type().is_symlink() with true in ensure_safe_upload_dir
+runique/src/forms/fields/file.rs:141:47: replace && with || in ensure_safe_upload_dir
+runique/src/forms/fields/file.rs:556:9: replace <impl FormField for FileField>::to_value -> Result<Option<Value>, String> with Ok(None)
+runique/src/forms/fields/file.rs:560:9: replace <impl FormField for FileField>::keeps_when_empty -> bool with false
+runique/src/forms/fields/media.rs:117:9: replace Upload::value_of -> Result<Option<Value>, String> with Ok(None)
+runique/src/forms/fields/media.rs:146:9: replace Upload::submitted_is_staged -> bool with true
+runique/src/forms/fields/media.rs:128:9: replace Upload::upload_to_field_name with ()
+runique/src/forms/fields/media.rs:122:9: replace Upload::set_upload_to with ()
+runique/src/forms/fields/media.rs:136:18: replace > with == in Upload::set_max_files
+runique/src/forms/fields/media.rs:146:9: replace Upload::submitted_is_staged -> bool with false
+runique/src/forms/fields/media.rs:136:18: replace > with < in Upload::set_max_files
+runique/src/forms/fields/media.rs:135:9: replace Upload::set_max_files with ()
+runique/src/forms/fields/media.rs:136:18: replace > with >= in Upload::set_max_files
+runique/src/forms/fields/media.rs:156:66: replace > with < in Upload::insert_context
+runique/src/forms/fields/media.rs:160:57: replace / with % in Upload::insert_context
+runique/src/forms/fields/media.rs:156:66: replace > with == in Upload::insert_context
+runique/src/forms/fields/media.rs:160:67: replace * with + in Upload::insert_context
+runique/src/forms/fields/media.rs:160:57: replace / with * in Upload::insert_context
+runique/src/forms/fields/media.rs:155:9: replace Upload::insert_context with ()
+runique/src/forms/fields/media.rs:156:66: replace > with >= in Upload::insert_context
+runique/src/forms/fields/media.rs:160:67: replace * with / in Upload::insert_context
+runique/src/forms/fields/number.rs:223:13: delete match arm C::TinyInteger in <impl FormField for NumericField>::apply_column_type
+runique/src/forms/fields/number.rs:226:13: delete match arm C::BigInteger in <impl FormField for NumericField>::apply_column_type
+runique/src/forms/fields/number.rs:225:13: delete match arm C::Integer in <impl FormField for NumericField>::apply_column_type
+runique/src/forms/fields/number.rs:227:13: delete match arm C::TinyUnsigned in <impl FormField for NumericField>::apply_column_type
+runique/src/forms/fields/number.rs:228:13: delete match arm C::SmallUnsigned in <impl FormField for NumericField>::apply_column_type
+runique/src/forms/fields/number.rs:229:13: delete match arm C::Unsigned in <impl FormField for NumericField>::apply_column_type
+runique/src/forms/fields/number.rs:230:13: delete match arm C::BigUnsigned in <impl FormField for NumericField>::apply_column_type
+runique/src/forms/fields/number.rs:449:30: replace < with <= in <impl FormField for NumericField>::validate
+runique/src/forms/fields/number.rs:477:30: replace match guard v.is_finite() with true in <impl FormField for NumericField>::validate
+runique/src/forms/fields/special.rs:49:9: replace <impl FormField for ColorField>::to_value -> Result<Option<sea_orm::Value>, String> with Ok(None)
+runique/src/forms/fields/special.rs:125:9: replace <impl FormField for SlugField>::to_value -> Result<Option<sea_orm::Value>, String> with Ok(None)
+runique/src/forms/fields/special.rs:205:9: replace <impl FormField for UUIDField>::to_value -> Result<Option<sea_orm::Value>, String> with Ok(None)
+runique/src/forms/fields/special.rs:352:9: replace <impl FormField for IPAddressField>::to_value -> Result<Option<sea_orm::Value>, String> with Ok(None)
+runique/src/forms/fields/text.rs:79:32: replace == with != in TextField::hashed_by_finalize
+runique/src/forms/fields/text.rs:79:9: replace TextField::hashed_by_finalize -> bool with true
+runique/src/forms/fields/text.rs:159:9: replace <impl FormField for TextField>::apply_column_type with ()
+runique/src/forms/fields/text.rs:171:9: replace <impl FormField for TextField>::to_value -> Result<Option<Value>, String> with Ok(None)
+runique/src/forms/fields/text.rs:174:17: replace && with || in <impl FormField for TextField>::to_value
+runique/src/forms/fields/text.rs:173:17: replace && with || in <impl FormField for TextField>::to_value
+runique/src/forms/fields/text.rs:29:5: replace is_web_url -> bool with true
+runique/src/forms/fields/text.rs:173:20: delete ! in <impl FormField for TextField>::to_value
+runique/src/forms/fields/text.rs:175:21: replace || with && in <impl FormField for TextField>::to_value
+runique/src/forms/fields/text.rs:29:5: replace is_web_url -> bool with false
+runique/src/forms/fields/text.rs:176:16: delete ! in <impl FormField for TextField>::to_value
+runique/src/forms/fields/text.rs:79:9: replace TextField::hashed_by_finalize -> bool with false
+runique/src/forms/fields/text.rs:160:71: replace > with < in <impl FormField for TextField>::apply_column_type
+runique/src/forms/fields/text.rs:196:9: replace <impl FormField for TextField>::set_value with ()
+runique/src/forms/fields/text.rs:160:71: replace > with == in <impl FormField for TextField>::apply_column_type
+runique/src/forms/fields/text.rs:160:71: replace > with >= in <impl FormField for TextField>::apply_column_type
+runique/src/forms/fields/text.rs:210:9: replace <impl FormField for TextField>::set_submitted_value with ()
+runique/src/forms/fields/text.rs:218:9: replace <impl FormField for TextField>::validate -> bool with true
+runique/src/forms/fields/text.rs:218:9: replace <impl FormField for TextField>::validate -> bool with false
+runique/src/forms/fields/text.rs:188:9: replace <impl FormField for TextField>::bounds -> FieldBounds with Default::default()
+runique/src/forms/fields/text.rs:189:13: delete field min_length from struct FieldBounds expression in <impl FormField for TextField>::bounds
+runique/src/forms/fields/text.rs:190:13: delete field max_length from struct FieldBounds expression in <impl FormField for TextField>::bounds
+runique/src/forms/fields/text.rs:197:13: delete match arm TextFormat::Password | TextFormat::Csrf in <impl FormField for TextField>::set_value
+runique/src/forms/fields/text.rs:198:13: delete match arm TextFormat::RichText in <impl FormField for TextField>::set_value
+runique/src/forms/fields/text.rs:231:22: replace < with == in <impl FormField for TextField>::validate
+runique/src/forms/fields/text.rs:231:22: replace < with > in <impl FormField for TextField>::validate
+runique/src/forms/fields/text.rs:231:22: replace < with <= in <impl FormField for TextField>::validate
+runique/src/forms/fields/text.rs:246:22: replace > with == in <impl FormField for TextField>::validate
+runique/src/forms/fields/text.rs:246:22: replace > with < in <impl FormField for TextField>::validate
+runique/src/forms/fields/text.rs:246:22: replace > with >= in <impl FormField for TextField>::validate
+runique/src/forms/fields/text.rs:266:13: delete match arm TextFormat::Email in <impl FormField for TextField>::validate
+runique/src/forms/fields/text.rs:275:13: delete match arm TextFormat::Phone in <impl FormField for TextField>::validate
+runique/src/forms/fields/text.rs:260:34: replace match guard !val.validate_email() with true in <impl FormField for TextField>::validate
+runique/src/forms/fields/text.rs:260:34: replace match guard !val.validate_email() with false in <impl FormField for TextField>::validate
+runique/src/forms/fields/text.rs:269:32: replace match guard !is_web_url(&val) with true in <impl FormField for TextField>::validate
+runique/src/forms/fields/text.rs:269:32: replace match guard !is_web_url(&val) with false in <impl FormField for TextField>::validate
+runique/src/forms/fields/text.rs:260:34: delete ! in <impl FormField for TextField>::validate
+runique/src/forms/fields/text.rs:269:32: delete ! in <impl FormField for TextField>::validate
+runique/src/forms/fields/text.rs:279:49: replace || with && in <impl FormField for TextField>::validate
+runique/src/forms/fields/text.rs:281:80: replace == with != in <impl FormField for TextField>::validate
+runique/src/forms/fields/text.rs:282:65: replace || with && in <impl FormField for TextField>::validate
+runique/src/forms/fields/text.rs:282:42: replace || with && in <impl FormField for TextField>::validate
+runique/src/forms/fields/text.rs:282:20: delete ! in <impl FormField for TextField>::validate
+runique/src/forms/fields/text.rs:282:45: delete ! in <impl FormField for TextField>::validate
+runique/src/forms/fields/text.rs:282:68: delete ! in <impl FormField for TextField>::validate
+runique/src/forms/fields/text.rs:301:9: replace <impl FormField for TextField>::finalize -> Result<(), String> with Ok(())
+runique/src/forms/fields/text.rs:303:16: delete ! in <impl FormField for TextField>::finalize
+runique/src/forms/fields/text.rs:310:20: delete ! in <impl FormField for TextField>::finalize
+runique/src/forms/fields/text.rs:311:21: replace && with || in <impl FormField for TextField>::finalize
+runique/src/forms/prisme/multipart.rs:37:69: replace * with +
+runique/src/forms/prisme/multipart.rs:37:69: replace * with /
+runique/src/forms/prisme/multipart.rs:86:12: delete ! in Lease::lock_dir
+runique/src/forms/fields/text.rs:311:43: delete ! in <impl FormField for TextField>::finalize
+runique/src/forms/fields/text.rs:311:40: replace || with && in <impl FormField for TextField>::finalize
+runique/src/forms/prisme/multipart.rs:97:9: replace Lease::discard with ()
+runique/src/forms/prisme/multipart.rs:86:27: replace || with && in Lease::lock_dir
+runique/src/forms/prisme/multipart.rs:82:9: replace Lease::lock_dir -> std::io::Result<()> with Ok(())
+runique/src/forms/prisme/multipart.rs:180:40: replace == with != in open_staging_lock
+runique/src/forms/fields/text.rs:336:9: replace <impl FormField for TextField>::render -> Result<String, String> with Ok(String::new())
+runique/src/forms/prisme/multipart.rs:180:27: replace match guard error.kind() == std::io::ErrorKind::AlreadyExists with false in open_staging_lock
+runique/src/forms/fields/text.rs:336:9: replace <impl FormField for TextField>::render -> Result<String, String> with Ok("xyzzy".into())
+runique/src/forms/prisme/multipart.rs:231:5: replace lock_exclusive -> std::io::Result<()> with Ok(())
+runique/src/forms/prisme/multipart.rs:244:5: replace try_lock_exclusive -> bool with true
+runique/src/forms/prisme/multipart.rs:267:5: replace lock_file -> std::io::Result<()> with Ok(())
+runique/src/forms/prisme/multipart.rs:644:15: replace == with != in multipart_error
+runique/src/forms/traits/form_field.rs:46:33: replace && with || in is_staged_path
+runique/src/forms/traits/runique_form.rs:216:9: replace RuniqueForm::allow_get -> bool with true
+runique/src/forms/traits/runique_form.rs:225:9: replace RuniqueForm::allow_post -> bool with true

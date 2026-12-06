@@ -1,0 +1,28 @@
+runique/src/forms/database_error.rs:235:13: replace driver_error_tests::<impl DatabaseError for FakeDb>::message -> &str with ""
+runique/src/forms/database_error.rs:277:9: replace driver_error_tests::hides with ()
+runique/src/forms/database_error.rs:227:13: replace driver_error_tests::<impl std::fmt::Display for FakeDb>::fmt -> std::fmt::Result with Ok(Default::default())
+runique/src/forms/database_error.rs:235:13: replace driver_error_tests::<impl DatabaseError for FakeDb>::message -> &str with "xyzzy"
+runique/src/forms/fields/binary.rs:62:43: replace > with >= in <impl FormField for BinaryField>::cap_max_size
+runique/src/forms/fields/file.rs:80:25: replace != with == in cleanup_files
+runique/src/forms/fields/file.rs:110:9: replace || with && in checked_upload_relative
+runique/src/forms/fields/file.rs:148:27: replace match guard error.kind() == ErrorKind::NotFound with true in ensure_safe_upload_dir
+runique/src/forms/fields/file.rs:161:39: replace || with && in ensure_safe_upload_dir
+runique/src/forms/fields/file.rs:231:25: replace || with && in discard_binary_value
+runique/src/forms/fields/media.rs:109:57: replace > with >= in Upload::cap_max_size
+runique/src/forms/fields/media.rs:147:12: delete ! in Upload::submitted_is_staged
+runique/src/forms/fields/media.rs:451:33: replace != with == in Upload::rollback
+runique/src/forms/fields/number.rs:478:43: replace < with <= in <impl FormField for NumericField>::validate
+runique/src/forms/prisme/multipart.rs:134:9: replace <impl Drop for StagingDir>::drop with ()
+runique/src/forms/prisme/multipart.rs:218:5: replace lock_exclusive -> std::io::Result<()> with Ok(())
+runique/src/forms/prisme/multipart.rs:151:23: replace || with && in remove_staging_dir
+runique/src/forms/prisme/multipart.rs:222:11: replace == with != in lock_exclusive
+runique/src/forms/prisme/multipart.rs:180:27: replace match guard error.kind() == std::io::ErrorKind::AlreadyExists with true in open_staging_lock
+runique/src/forms/prisme/multipart.rs:237:5: replace try_lock_exclusive -> bool with true
+runique/src/forms/prisme/multipart.rs:237:5: replace try_lock_exclusive -> bool with false
+runique/src/forms/prisme/multipart.rs:239:75: replace == with != in try_lock_exclusive
+runique/src/forms/prisme/multipart.rs:239:58: replace | with & in try_lock_exclusive
+runique/src/forms/prisme/multipart.rs:239:58: replace | with ^ in try_lock_exclusive
+runique/src/forms/prisme/multipart.rs:244:45: replace | with ^ in try_lock_exclusive
+runique/src/forms/prisme/multipart.rs:607:42: replace < with <= in has_recent_staged_file
+runique/src/forms/prisme/multipart.rs:555:27: replace || with && in sweep_stale_staging
+runique/src/forms/traits/form_field.rs:165:9: replace FormField::bounds -> FieldBounds with Default::default()

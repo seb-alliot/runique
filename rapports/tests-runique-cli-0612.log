@@ -1,0 +1,1589 @@
+   Compiling sha2 v0.11.1
+   Compiling pbkdf2 v0.13.0
+   Compiling blowfish v0.10.0
+   Compiling salsa20 v0.11.0
+   Compiling blake2 v0.11.0
+   Compiling runique v4.1.0-preview (C:\Users\allio\Desktop\runique\runique)
+   Compiling bcrypt v0.19.3
+   Compiling argon2 v0.6.0
+   Compiling sqlx-core v0.9.1
+   Compiling scrypt v0.12.0
+   Compiling sqlx-postgres v0.9.1
+   Compiling sqlx-sqlite v0.9.1
+   Compiling sqlx-mysql v0.9.1
+   Compiling sqlx v0.9.1
+   Compiling sea-query-sqlx v0.9.1
+   Compiling sea-schema v0.18.1
+   Compiling sea-orm v2.0.4
+   Compiling sea-orm-migration v2.0.4
+   Compiling runique-cli v0.1.0 (C:\Users\allio\Desktop\runique\runique\runique_cli)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 31s
+     Running unittests src\lib.rs (target\debug\deps\runique_cli-d7694913714525cc.exe)
+
+running 1219 tests
+test auth::tests::the_accounts_table_is_the_one_of_runique ... ok
+test create_superuser::password_rule_tests::under_twelve_characters_is_too_short ... ok
+test create_superuser::password_rule_tests::each_missing_class_is_refused ... ok
+test create_superuser::password_rule_tests::a_long_mixed_password_passes ... ok
+test auth::tests::the_migration_names_are_those_of_runique ... ok
+test create_superuser::superuser_tests::username_is_trimmed_and_never_empty ... ok
+test create_superuser::hashing_tests::labels_name_the_algorithm ... ok
+test db::config::tests::a_blank_value_is_an_absent_one ... ok
+test db::config::tests::a_complete_address_is_used_and_the_keys_stand_by ... ok
+test create_superuser::db_config_tests::an_engine_the_project_is_not_compiled_for_stops_the_wizard ... ok
+test db::config::tests::a_sqlite_address_is_rewritten_into_one_that_can_be_read ... ok
+test create_superuser::superuser_tests::email_is_trimmed_lowercased_and_needs_an_at ... ok
+test db::config::tests::an_address_that_answers_is_kept ... ok
+test db::config::tests::a_notice_does_not_change_the_connection ... ok
+test create_superuser::superuser_tests::no_answer_stops_the_wizard_without_an_account ... ok
+test create_superuser::superuser_tests::leaving_each_question_goes_back_to_the_first ... ok
+test db::config::tests::an_incomplete_address_alone_is_refused_unless_it_asked_for_sqlite ... ok
+test db::config::tests::a_sqlite_pool_holds_one_connection ... ok
+test db::config::tests::an_incomplete_address_gives_way_to_keys_that_are_enough ... ok
+test db::config::tests::an_incomplete_address_with_partial_keys_is_refused ... ok
+test db::config::tests::keys_without_an_engine_are_refused ... ok
+test db::config::tests::only_the_secret_query_parameters_are_masked ... ok
+test db::config::tests::test_debug_masks_password ... ok
+test db::config::tests::test_detect_engine ... ok
+test db::config::tests::test_from_lookup_builds_url_from_components ... ok
+test db::config::tests::test_from_lookup_database_url_wins ... ok
+test db::config::tests::test_mask_password ... ok
+test db::config::tests::test_mask_password_in_both_places ... ok
+test db::config::tests::test_mask_password_in_query_parameter ... ok
+test db::config::tests::test_mask_password_no_password ... ok
+test db::config::tests::test_mask_password_with_at_in_password ... ok
+test db::config::tests::test_redact_url_hides_the_password_in_a_connection_error ... ok
+test db::config::tests::test_redact_url_leaves_other_errors_alone ... ok
+test db::config::tests::test_serialize_skips_url ... ok
+test db::config::tests::the_account_of_the_keys_is_encoded ... ok
+test db::config::tests::the_fallback_shares_the_pool_settings ... ok
+test db::config::tests::keys_answer_for_an_incomplete_address ... ok
+test db::config::tests::the_name_of_a_sqlite_file_is_never_read_as_a_parameter ... ok
+test db::engine::tests::a_compiled_driver_passes ... ok
+test db::config::tests::without_an_address_the_keys_decide ... ok
+test db::engine::tests::a_compiled_mysql_driver_passes ... ok
+test db::engine::tests::a_compiled_postgres_driver_passes ... ok
+test db::engine::tests::a_keyword_names_its_engine_whatever_its_case ... ok
+test db::engine::tests::each_engine_has_its_own_name ... ok
+test db::engine::tests::each_engine_reads_back_from_its_own_scheme ... ok
+test db::engine::tests::sqlite_is_read_with_or_without_slashes ... ok
+test db::engine::tests::the_database_url_decides_before_the_keyword ... ok
+test db::sql_dialect::tests::mysql_casts_to_char_and_the_others_to_text ... ok
+test db::sql_dialect::tests::the_text_type_is_the_one_runique_gives ... ok
+test master::apply::display::errors_link::tests::the_link_is_the_file_address_of_the_folder ... ok
+test create_superuser::superuser_tests::a_taken_name_or_email_is_seen_and_only_the_exact_one ... ok
+test create_superuser::superuser_tests::sql_in_the_username_or_email_is_only_text ... ok
+test master::apply::display::refused::tests::a_name_from_the_sources_stays_in_the_folder ... ok
+test master::apply::display::refused::tests::nothing_is_written_without_a_folder_or_over_a_cut_run ... ok
+test master::apply::display::refused::tests::a_refusal_about_nothing_is_shown_as_it_is_and_empties_the_folder ... ok
+test master::apply::display::refused::tests::the_file_holds_every_cause_of_the_refusal ... ok
+test master::apply::display::show_applied::tests::a_run_done_tells_what_it_finished_then_what_it_upgraded ... ok
+test master::apply::display::show_applied::tests::a_run_failed_tells_what_was_applied_then_hands_the_error_back ... ok
+test master::apply::transmit::crate_dir::tests::a_name_that_only_looks_like_src_stays ... ok
+test master::apply::transmit::crate_dir::tests::the_trailing_src_folder_is_stripped ... ok
+test master::collect_data::env::configuration::tests::a_database_set_by_its_parts_gets_the_url_the_app_builds ... ok
+test master::collect_data::env::configuration::tests::a_database_url_the_project_sets_comes_first ... ok
+test master::collect_data::env::configuration::tests::a_missing_key_is_an_error_not_a_panic ... ok
+test master::collect_data::env::configuration::tests::a_project_that_sets_nothing_gets_the_default_sqlite_file ... ok
+test master::collect_data::env::configuration::tests::database_url_is_taken_as_is ... ok
+test master::collect_data::env::configuration::tests::parts_that_are_not_enough_stop_the_command ... ok
+test master::collect_data::env::configuration::tests::the_url_is_rebuilt_from_the_separate_keys ... ok
+test master::apply::display::refused::tests::a_refusal_about_tables_is_written_one_file_each ... ok
+test master::collect_data::metadata::migration_package::tests::the_migration_crate_is_the_local_package_named_migration ... ok
+test create_superuser::superuser_tests::the_answers_make_the_superuser ... ok
+test create_superuser::superuser_tests::a_review_left_goes_back_to_the_password ... ok
+test master::treat::tests::a_project_without_runique_is_an_error ... ok
+test master::treat::tests::the_type_follows_the_features_of_runique ... ok
+test create_superuser::superuser_tests::the_key_is_read_back_for_the_right_account ... ok
+test master::validate::features::check::tests::a_feature_is_matched_by_its_whole_name ... ok
+test master::validate::features::check::tests::a_project_without_any_engine_feature_is_refused ... ok
+test master::validate::features::check::tests::an_engine_the_project_is_not_compiled_for_is_refused ... ok
+test master::validate::features::check::tests::the_engine_of_the_env_passes_when_the_project_has_its_feature ... ok
+test master::validate::features::check::tests::each_engine_is_refused_by_a_project_compiled_for_another ... ok
+test master::validate::features::check::tests::with_every_engine_compiled_the_env_decides ... ok
+test migration::builder_data::create::collect_data::tests::nothing_found_hands_back_nothing ... ok
+test migration::builder_data::create::collect_data::tests::each_accessor_hands_back_its_own_kind ... ok
+test create_superuser::hashing_tests::argon2_gives_a_verifiable_hash ... ok
+test migration::builder_data::create::collect_data::tests::the_values_of_an_enum_are_those_of_that_enum_only ... ok
+test migration::builder_data::create::treat::tests::each_couple_is_given_its_place_and_goes_through_to_the_answer ... ok
+test migration::builder_data::delete::collect_data::tests::each_accessor_hands_back_its_own_kind ... ok
+test migration::builder_data::delete::collect_data::tests::a_dropped_table_brings_the_types_of_its_enum_columns_after_the_tables ... ok
+test migration::builder_data::delete::collect_data::tests::nothing_found_hands_back_nothing ... ok
+test migration::builder_data::delete::collect_data::tests::the_values_of_an_enum_are_those_of_that_enum_only ... ok
+test migration::builder_data::delete::treat::tests::each_couple_is_given_its_place_and_goes_through_to_the_answer ... ok
+test migration::builder_data::read::collect_data::models::rust_files::tests::a_folder_that_cannot_be_read_is_an_error_naming_it ... ok
+test migration::builder_data::read::collect_data::models::rust_files::tests::a_folder_without_a_rust_file_gives_none ... ok
+test migration::builder_data::read::collect_data::snapshots::enum_snapshot_file_path::tests::an_enum_snapshot_is_in_its_own_folder_of_the_snapshots ... ok
+test migration::builder_data::read::collect_data::snapshots::snapshot_dir::tests::snapshot_dir_relative ... ok
+test migration::builder_data::read::collect_data::models::rust_files::tests::a_folder_named_like_a_rust_file_is_refused_by_its_name ... ok
+test migration::builder_data::read::collect_data::snapshots::snapshot_dir::tests::snapshot_dir_standard ... ok
+test migration::builder_data::read::collect_data::snapshots::snapshot_file_path::tests::snapshot_file_path_simple_table ... ok
+test migration::builder_data::read::collect_data::snapshots::snapshot_file_path::tests::snapshot_file_path_standard ... ok
+test migration::builder_data::read::collect_data::snapshots::snapshot_file_path::tests::snapshot_is_inside_snapshot_dir ... ok
+test master::collect_data::metadata::runique_features_of_manifest::tests::a_manifest_that_cannot_be_read_is_an_error_naming_it ... ok
+test migration::builder_data::read::collect_data::state::tests::a_folder_without_lib_has_none_and_notes_nothing ... ok
+test migration::builder_data::read::treat::adopt_extension_lengths::tests::a_snapshot_that_records_lengths_keeps_its_own ... ok
+test migration::builder_data::read::treat::adopt_extension_lengths::tests::a_snapshot_whose_block_is_gone_is_left_as_it_is ... ok
+test migration::builder_data::read::treat::adopt_extension_lengths::tests::a_snapshot_without_lengths_takes_the_lengths_of_its_own_table ... ok
+test migration::builder_data::read::treat::decl_to_column::tests::a_timestamp_with_a_time_zone_keeps_it_whichever_automatic_date ... ok
+test migration::builder_data::read::treat::decl_to_column::tests::either_automatic_date_makes_a_date_time_column ... ok
+test migration::builder_data::read::treat::decl_to_column::tests::without_an_automatic_date_the_column_keeps_its_type ... ok
+test migration::builder_data::read::treat::enum_values::tests::a_string_backed_enum_carries_its_values_and_its_changes ... ok
+test migration::builder_data::read::collect_data::state::tests::a_lib_that_cannot_be_read_is_noted_not_taken_for_a_missing_one ... ok
+test migration::builder_data::read::treat::enum_values::tests::an_enum_without_a_changed_from_has_no_change ... ok
+test migration::builder_data::read::treat::enum_values::tests::an_integer_backed_enum_carries_neither_values_nor_changes ... ok
+test migration::builder_data::read::treat::enum_values::tests::what_is_no_known_enum_carries_nothing ... ok
+test migration::builder_data::read::treat::extract_alias_new_str_inner::tests::a_call_that_is_not_an_alias_gives_nothing ... ok
+test migration::builder_data::read::collect_data::models::rust_files::tests::the_rust_files_of_a_folder_come_sorted_and_alone ... ok
+test migration::builder_data::read::treat::extract_alias_new_str_inner::tests::an_alias_call_gives_its_first_string ... ok
+test migration::builder_data::read::treat::extract_alias_new_str_inner::tests::an_alias_call_without_a_string_first_gives_nothing ... ok
+test migration::builder_data::read::treat::extract_alias_new_str_inner::tests::only_the_expression_itself_is_looked_at ... ok
+test migration::builder_data::read::treat::extract_enum_type_info::tests::a_call_with_the_name_alone_has_no_values ... ok
+test migration::builder_data::read::treat::extract_enum_type_info::tests::a_name_that_is_not_a_string_is_none ... ok
+test migration::builder_data::read::treat::extract_enum_type_info::tests::the_name_and_the_values_of_the_enum_are_read ... ok
+test migration::builder_data::read::treat::extract_enum_type_info::tests::without_an_enum_type_call_nothing_is_found ... ok
+test migration::builder_data::read::treat::extract_enum_type_info::tests::the_other_calls_of_the_chain_are_passed_over ... ok
+test migration::builder_data::read::treat::extract_fk_action::tests::a_call_deeper_in_the_chain_is_found ... ok
+test migration::builder_data::read::treat::extract_fk_action::tests::a_call_in_an_argument_is_found ... ok
+test migration::builder_data::read::treat::extract_fk_action::tests::a_call_without_a_known_action_is_no_action ... ok
+test migration::builder_data::read::treat::extract_fk_action::tests::the_call_at_the_top_is_resolved ... ok
+test migration::builder_data::read::treat::extract_fk_action::tests::what_is_not_asked_for_is_no_action ... ok
+test migration::builder_data::read::treat::list_tables::tests::a_list_field_has_its_own_table_with_an_id_of_its_own ... ok
+test migration::builder_data::read::treat::list_tables::tests::a_model_without_a_list_field_has_no_list_table ... ok
+test migration::builder_data::read::treat::list_tables::tests::an_owner_without_a_primary_key_has_no_list_table ... ok
+test migration::builder_data::read::treat::list_tables::tests::each_list_field_has_a_table_after_both_names ... ok
+test migration::builder_data::read::treat::list_tables::tests::its_columns_are_the_owner_and_the_value ... ok
+test migration::builder_data::read::treat::list_tables::tests::its_key_and_indexes_say_the_owner_and_the_value ... ok
+test migration::builder_data::read::treat::pause::tests::a_paused_framework_table_leaves_the_extend_blocks ... ok
+test migration::builder_data::read::treat::pause::tests::a_paused_table_leaves_the_models_and_its_renamed_side_goes_with_it ... ok
+test migration::builder_data::read::treat::pause::tests::pausing_twice_names_the_table_once ... ok
+test migration::builder_data::read::treat::sea_orm_visitor::tests::a_call_outside_up_is_not_read ... ok
+test migration::builder_data::read::validate::unknown::tests::every_other_status_passes_and_keeps_what_was_read ... ok
+test migration::builder_data::read::treat::sea_orm_visitor::tests::without_a_table_call_no_table_is_taken_from_another_call ... ok
+test migration::builder_data::read::treat::sea_orm_visitor::tests::the_table_is_the_one_the_table_call_names ... ok
+test migration::builder_data::read::validate::unknown::tests::the_unknown_migrations_are_refused_all_named_at_once ... ok
+test migration::builder_data::read::validate::unreadable::models::tests::a_key_to_no_model_is_refused_by_its_table_its_target_and_its_column ... ok
+test migration::builder_data::read::validate::unreadable::located::tests::an_error_says_its_line_and_its_column_counted_from_one ... ok
+test migration::builder_data::read::validate::unreadable::models::tests::an_enum_declared_twice_is_refused_with_its_models ... ok
+test migration::builder_data::read::validate::unreadable::models::tests::models_that_stand_together_are_accepted ... ok
+test migration::builder_data::read::validate::unreadable::models::tests::the_refusals_come_in_their_order ... ok
+test migration::builder_data::read::collect_data::state::tests::the_folder_is_read_as_the_batch_finds_it ... ok
+test migration::builder_data::read::validate::unreadable::models::tests::two_models_of_one_table_are_refused ... ok
+test migration::builder_data::read::validate::unreadable::models::tests::two_tables_that_only_differ_by_case_are_refused ... ok
+test migration::builder_data::read::validate::waiting::tests::each_status_that_waits_stops_the_command ... ok
+test migration::builder_data::read::validate::waiting::tests::migrations_all_finished_pass_and_keep_what_was_read ... ok
+test migration::builder_data::read::validate::waiting::tests::the_waiting_migrations_are_all_named_at_once ... ok
+test migration::builder_data::rename::apply::tests::an_answer_without_a_key_hands_over_none ... ok
+test migration::builder_data::rename::apply::tests::the_keys_are_handed_over_to_be_written_to ... ok
+test migration::builder_data::rename::apply::tests::the_values_renamed_are_those_of_the_enum_asked ... ok
+test migration::builder_data::rename::treat::tests::each_couple_is_given_its_place_and_goes_through_to_the_answer ... ok
+test create_superuser::superuser_tests::the_superuser_is_active_staff_superuser_and_activated ... ok
+test migration::builder_data::rename::treat::tests::two_tables_changed_from_one_are_refused_by_the_validation ... ok
+test migration::builder_data::update::collect_data::tests::the_enum_columns_are_told_from_the_plain_ones ... ok
+test migration::builder_data::update::collect_data::tests::without_an_enum_column_none_is_handed_back ... ok
+test migration::builder_data::update::treat::tests::a_changed_primary_key_is_refused_by_the_validation ... ok
+test migration::builder_data::update::treat::tests::each_couple_is_given_its_place_and_goes_through_to_the_answer ... ok
+test migration::data::alter_table::tests::a_change_is_one_alter_of_its_table ... ok
+test migration::data::by_manager::tests::the_statement_is_closed_and_awaited_under_the_manager ... ok
+test migration::data::column::col_type_method::tests::a_binary_takes_its_length_when_it_has_one ... ok
+test migration::data::column::col_type_method::tests::a_decimal_takes_its_precision_and_scale_when_it_has_them ... ok
+test migration::data::column::col_type_method::tests::a_string_takes_its_length_when_it_has_one ... ok
+test migration::data::column::col_type_method::tests::a_var_binary_always_has_a_length ... ok
+test migration::data::column::col_type_method::tests::any_other_type_is_its_own_method_whatever_it_is_given ... ok
+test migration::data::column::create::write::tests::the_column_is_added_with_its_whole_definition ... ok
+test migration::data::column::delete::write::tests::the_column_is_dropped_from_its_table ... ok
+test migration::data::column::rename::write::tests::the_column_takes_its_new_name_in_place ... ok
+test migration::data::column::update::check::tests::only_a_plain_type_change_is_told_as_unmigrated ... ok
+test migration::data::column::update::type_change::tests::the_migration_names_the_column_and_its_two_types_and_runs_nothing ... ok
+test migration::data::column::update::write::tests::a_default_set_or_changed_is_written_with_the_column ... ok
+test migration::data::column::update::write::tests::a_default_taken_away_is_set_to_null_under_postgres_only ... ok
+test master::apply::display::refused::tests::up_and_down_write_in_their_folder_and_give_its_link ... ok
+test migration::data::column::update::write::tests::a_timestamp_default_is_written_as_at_creation ... ok
+test migration::data::column::update::write::tests::an_enum_column_keeps_the_type_of_its_enum ... ok
+test migration::data::column::update::write::tests::the_column_is_redefined_off_sqlite_with_what_it_requires ... ok
+test migration::data::enum_column::update::find::tests::a_column_is_found_when_it_enters_an_enum_or_leaves_it_and_only_then ... ok
+test migration::data::enum_type::create::write::tests::the_type_is_created_under_its_lowercase_name_with_its_values_as_given ... ok
+test migration::data::enum_type::delete::find::tests::a_table_without_an_enum_column_gives_nothing ... ok
+test migration::data::enum_type::delete::find::tests::each_enum_column_gives_its_type_in_the_order_of_the_columns ... ok
+test migration::data::enum_type::delete::write::tests::the_type_is_dropped_by_its_lowercase_name ... ok
+test migration::data::enum_type::rename::write::tests::the_type_is_changed_from_and_to_lowercase_names ... ok
+test migration::data::enum_type::type_name::tests::the_type_is_named_in_lowercase ... ok
+test migration::data::enum_value::create::write::tests::the_value_is_added_as_given_to_the_type_named_in_lowercase ... ok
+test migration::data::enum_value::delete::find::tests::a_value_merged_into_one_the_enum_had_says_which ... ok
+test migration::data::enum_value::delete::write::tests::a_merged_value_names_the_value_its_rows_take ... ok
+test migration::data::enum_value::delete::write::tests::the_migration_names_the_value_and_its_enum_and_runs_nothing ... ok
+test migration::data::enum_value::not_in::tests::a_value_is_missing_when_the_other_side_lacks_it_and_no_rename_names_it ... ok
+test migration::data::enum_value::rename::write::tests::an_enum_no_column_uses_is_renamed_with_no_place ... ok
+test migration::data::enum_value::rename::write::tests::the_value_is_renamed_once_with_every_place_that_holds_it ... ok
+test migration::data::index::create::check::tests::an_index_name_is_refused_from_64_characters_with_its_length ... ok
+test migration::data::index::create::statement::tests::a_unique_index_says_so_after_its_columns ... ok
+test migration::data::index::create::statement::tests::an_index_names_its_table_and_each_of_its_columns ... ok
+test migration::data::index::delete::write::tests::an_index_is_dropped_by_its_name_and_its_table ... ok
+test migration::data::index::fk_index_column::tests::a_unique_index_is_not_a_keys_own_index ... ok
+test migration::data::index::fk_index_column::tests::an_index_named_for_another_table_or_column_is_not_a_keys_own_index ... ok
+test migration::data::index::fk_index_column::tests::an_index_of_several_columns_or_none_is_not_a_keys_own_index ... ok
+test migration::data::index::fk_index_column::tests::the_own_index_of_a_key_gives_its_column ... ok
+test migration::data::index::guarded::tests::a_keys_own_index_is_wrapped_in_the_mysql_check ... ok
+test migration::data::index::guarded::tests::any_other_index_and_any_index_of_a_snapshot_is_the_bare_statement ... ok
+test migration::data::index::index_identity::tests::an_index_is_missing_when_no_index_of_the_other_side_has_its_name ... ok
+test migration::data::index::rename::write::tests::the_new_index_is_created_before_the_old_one_is_dropped ... ok
+test migration::data::key::create::check::tests::a_key_name_is_refused_from_64_characters_with_its_length ... ok
+test migration::data::key::create::cycle_keys::tests::the_keys_of_a_cycle_are_added_one_after_the_other_off_sqlite ... ok
+test migration::data::key::create::snapshot_key::tests::a_snapshot_keeps_a_key_as_a_plain_statement ... ok
+test migration::data::key::create::write::tests::the_key_is_handed_to_the_runtime_with_its_table ... ok
+test migration::data::key::delete::cycle_keys::tests::the_keys_of_a_cycle_are_removed_by_their_names_off_sqlite ... ok
+test migration::data::key::delete::place::tests::the_keys_are_worked_out_on_the_drop_order_read_backwards ... ok
+test migration::data::key::delete::snapshot_key::tests::a_snapshot_removes_a_key_by_a_plain_statement ... ok
+test migration::data::key::delete::write::tests::the_key_is_named_to_the_runtime_with_its_table ... ok
+test migration::data::key::drop_statement::tests::a_key_is_dropped_by_its_table_and_its_name ... ok
+test migration::data::key::guard::tests::the_guard_asks_the_runtime_for_the_table_and_stops_on_its_refusal ... ok
+test migration::data::key::key_identity::tests::a_key_is_missing_when_its_column_its_target_or_an_action_differs ... ok
+test migration::data::key::rename::rename_key::tests::the_first_side_points_to_the_former_target_and_the_second_to_the_new_one ... ok
+test migration::data::key::rename::write::tests::the_key_takes_the_name_of_its_tables_as_they_are_called_now ... ok
+test migration::data::key::statement::tests::a_key_is_written_with_its_name_its_two_ends_and_its_two_actions ... ok
+test master::collect_data::metadata::runique_features_of_manifest::tests::the_features_runique_is_given_are_read_under_either_form ... ok
+test create_superuser::superuser_tests::a_taken_username_or_email_is_refused_by_the_database ... ok
+test db::config::tests::a_mysql_pool_takes_the_configured_sizes ... ok
+test migration::data::primary_key::check::tests::a_run_without_a_changed_key_is_accepted ... ok
+test migration::data::primary_key::check::tests::every_table_whose_key_changed_is_named_one_per_line ... ok
+test migration::data::runtime_call::tests::a_call_names_the_runtime_by_its_public_path_and_gives_the_manager_first ... ok
+test migration::data::runtime_call::tests::a_call_on_several_lines_gives_each_argument_its_line_after_the_manager ... ok
+test migration::data::runtime_call::tests::a_text_is_quoted_and_what_would_end_it_is_escaped ... ok
+test migration::data::table::create::columns::tests::a_key_written_with_its_table_is_inside_the_create ... ok
+test migration::data::table::delete::write::tests::a_table_is_dropped_and_only_asked_to_exist_when_it_must ... ok
+test migration::data::table::rename::check::tests::each_table_coming_from_a_name_of_its_own_is_accepted ... ok
+test migration::data::table::rename::check::tests::two_tables_from_one_former_name_are_refused_by_their_three_names ... ok
+test migration::data::table::rename::renamed_table_marker::tests::the_line_names_the_table_as_it_was_called ... ok
+test migration::data::table::rename::write::tests::the_table_takes_its_new_name ... ok
+test migration::data::unless_sqlite::tests::the_body_is_put_under_the_question_asked_to_the_connection ... ok
+test migration::orchestrator::builder_order::treat::from_point::tests::a_file_starts_from_the_file_the_run_puts_before_it ... ok
+test migration::orchestrator::builder_order::treat::from_point::tests::a_file_starts_from_the_last_migration_about_the_same_table ... ok
+test migration::orchestrator::builder_order::treat::from_point::tests::a_module_runique_did_not_name_is_no_starting_point ... ok
+test migration::orchestrator::builder_order::treat::from_point::tests::a_table_an_extension_and_an_enum_of_one_name_do_not_cross ... ok
+test migration::orchestrator::builder_order::treat::order::creation_order::tests::the_couples_come_back_whole_in_the_order_of_their_keys ... ok
+test migration::orchestrator::builder_order::treat::order::dependency_order::tests::a_cycle_is_broken_at_its_smallest_name ... ok
+test migration::orchestrator::builder_order::treat::order::dependency_order::tests::a_key_to_itself_or_to_a_table_outside_asks_for_no_order ... ok
+test migration::orchestrator::builder_order::treat::order::dependency_order::tests::a_table_comes_after_the_ones_it_references ... ok
+test migration::orchestrator::builder_order::treat::order::dependency_order::tests::no_table_gives_no_order ... ok
+test migration::orchestrator::builder_order::treat::order::dependency_order::tests::tables_that_wait_for_nothing_go_by_name ... ok
+test migration::orchestrator::builder_order::treat::order::enum_types::tests::a_dropped_table_takes_the_types_of_its_own_enum_columns ... ok
+test migration::orchestrator::builder_order::treat::order::existing_order::tests::existing_tables_go_by_name ... ok
+test migration::orchestrator::builder_order::treat::order::file_changes::tests::each_file_runs_in_the_stage_of_what_it_changes ... ok
+test migration::orchestrator::builder_order::treat::order::renamed_order::tests::renamed_tables_go_by_the_name_they_take ... ok
+test migration::orchestrator::builder_order::treat::order::run_files::tests::a_run_without_a_change_has_no_file ... ok
+test migration::orchestrator::builder_order::treat::order::run_files::tests::each_file_holds_what_it_changes ... ok
+test migration::orchestrator::builder_order::treat::order::run_files::tests::the_files_of_a_run_are_listed_once_in_the_order_they_are_written ... ok
+test migration::orchestrator::builder_order::treat::order::run_order::tests::files_come_stage_after_stage_and_keep_their_order_inside_one ... ok
+test migration::orchestrator::builder_order::treat::order::stage::tests::each_stage_runs_at_the_place_of_what_it_holds ... ok
+test migration::orchestrator::builder_order::treat::order::timestamp::tests::a_free_second_is_taken_as_it_is ... ok
+test migration::orchestrator::builder_order::treat::order::timestamp::tests::the_second_of_an_applied_migration_is_left_to_it ... ok
+test master::collect_data::metadata::host_triple::tests::the_host_triple_is_the_one_rustc_names ... ok
+test db::config::tests::a_postgres_pool_takes_the_configured_sizes ... ok
+test migration::orchestrator::tests::a_block_added_again_before_applying_stops_the_command::sqlite ... ok
+test migration::data::key::tests::mysql::a_key_that_cannot_be_added_is_an_error ... ok
+test migration::data::key::tests::mysql::a_key_that_is_not_there_cannot_be_dropped ... ok
+test migration::data::key::tests::postgres::a_key_that_cannot_be_added_is_an_error ... ok
+test migration::data::key::tests::mysql::a_key_dropped_in_place_is_no_more_enforced ... ok
+test migration::data::key::tests::postgres::a_key_that_is_not_there_cannot_be_dropped ... ok
+test migration::data::key::tests::postgres::a_key_added_in_place_is_enforced ... ok
+test migration::data::key::tests::mysql::a_key_added_in_place_is_enforced ... ok
+test migration::data::key::tests::postgres::a_key_dropped_in_place_is_no_more_enforced ... ok
+test migration::orchestrator::tests::a_block_that_keeps_a_field_keeps_its_snapshot::sqlite ... ok
+test migration::orchestrator::tests::a_changed_key_is_reported_under_the_name_of_the_model ... ok
+test migration::orchestrator::tests::a_block_left_without_a_field_is_treated_as_removed::sqlite ... ok
+test migration::orchestrator::tests::a_changed_key_is_refused_before_the_destructive_changes_are_listed::sqlite ... ok
+test migration::orchestrator::tests::a_crate_in_the_workspace_builds_with_the_app ... ok
+test migration::orchestrator::tests::a_created_enum_runs_before_the_tables_and_a_changed_one_after::sqlite ... ok
+test migration::orchestrator::tests::a_cycle_of_dropped_tables_loses_its_closing_key_first ... ok
+test migration::orchestrator::tests::a_declared_rename_holds_against_the_snapshots ... ok
+test migration::orchestrator::tests::a_drop_migration_is_the_creation_reversed ... ok
+test migration::orchestrator::tests::a_block_added_again_before_applying_stops_the_command::mysql ... ok
+test migration::orchestrator::tests::a_block_that_keeps_a_field_keeps_its_snapshot::mysql ... ok
+test migration::orchestrator::tests::a_changed_key_is_refused_before_the_destructive_changes_are_listed::mysql ... ok
+test migration::orchestrator::tests::a_block_left_without_a_field_is_treated_as_removed::mysql ... ok
+test migration::orchestrator::tests::a_created_enum_runs_before_the_tables_and_a_changed_one_after::mysql ... ok
+test migration::orchestrator::tests::a_dropped_table_brings_its_enum_back_with_the_values_it_has::sqlite ... ok
+test migration::orchestrator::tests::a_dropped_table_comes_back_with_its_columns_in_order::sqlite ... ok
+test create_superuser::superuser_tests::refused_answers_are_asked_again_and_the_review_goes_back ... ok
+test migration::orchestrator::tests::a_block_added_again_before_applying_stops_the_command::postgres ... ok
+test migration::orchestrator::tests::a_dropped_table_is_announced_as_a_loss_of_data ... ok
+test migration::orchestrator::tests::a_block_that_keeps_a_field_keeps_its_snapshot::postgres ... ok
+test migration::orchestrator::tests::a_changed_key_is_refused_before_the_destructive_changes_are_listed::postgres ... ok
+test migration::orchestrator::tests::a_dropped_table_follows_the_refused_table_that_references_it::sqlite ... ok
+test migration::orchestrator::tests::a_file_added_between_two_repairs_is_left_alone::sqlite ... ok
+test migration::orchestrator::tests::a_block_left_without_a_field_is_treated_as_removed::postgres ... ok
+test migration::orchestrator::tests::a_created_enum_runs_before_the_tables_and_a_changed_one_after::postgres ... ok
+test migration::orchestrator::tests::a_file_starts_from_what_the_run_puts_before_it ... ok
+test migration::orchestrator::tests::a_file_that_is_not_rust_is_ignored ... ok
+test migration::orchestrator::tests::a_file_added_in_a_folder_the_run_created_stops_the_command::sqlite ... ok
+test migration::orchestrator::tests::a_dropped_table_comes_back_with_its_columns_in_order::mysql ... ok
+test migration::orchestrator::tests::a_folder_named_like_a_model_file_stops_the_command::sqlite ... ok
+test migration::orchestrator::tests::a_folder_named_like_a_snapshot_stops_the_reading ... ok
+test migration::orchestrator::tests::a_dropped_table_brings_its_enum_back_with_the_values_it_has::mysql ... ok
+test migration::orchestrator::tests::a_file_added_between_two_repairs_is_left_alone::mysql ... ok
+test migration::orchestrator::tests::a_file_added_in_a_folder_the_run_created_stops_the_command::mysql ... ok
+test migration::orchestrator::tests::a_dropped_table_follows_the_refused_table_that_references_it::mysql ... ok
+test migration::orchestrator::tests::a_forced_block_removal_takes_its_snapshot_away_once_applied::sqlite ... ok
+test master::collect_data::metadata::cargo_metadata::tests::cargo_describes_the_project_the_command_runs_in ... ok
+test migration::orchestrator::tests::a_folder_named_like_a_model_file_stops_the_command::mysql ... ok
+test migration::orchestrator::tests::a_file_added_in_a_folder_the_run_created_stops_the_command::postgres ... ok
+test migration::orchestrator::tests::a_file_added_between_two_repairs_is_left_alone::postgres ... ok
+test migration::orchestrator::tests::a_dropped_table_comes_back_with_its_columns_in_order::postgres ... ok
+test migration::orchestrator::tests::a_forced_drop_keeps_the_snapshot_until_it_is_applied::sqlite ... ok
+test migration::orchestrator::tests::a_key_of_a_created_table_passes_under_every_engine::sqlite ... ok
+test migration::orchestrator::tests::a_key_or_an_index_that_really_changed_is_left_to_the_diff ... ok
+test migration::orchestrator::tests::a_dropped_table_follows_the_refused_table_that_references_it::postgres ... ok
+test migration::orchestrator::tests::a_dropped_table_brings_its_enum_back_with_the_values_it_has::postgres ... ok
+test migration::orchestrator::tests::a_key_that_changed_name_is_refused::sqlite ... ok
+test migration::orchestrator::tests::a_key_change_on_an_existing_table_is_refused_under_sqlite_only::sqlite ... ok
+test migration::orchestrator::tests::a_folder_named_like_a_model_file_stops_the_command::postgres ... ok
+test migration::orchestrator::tests::a_key_that_changed_type_is_refused_with_or_without_force::sqlite ... ok
+test migration::orchestrator::tests::a_key_to_a_paused_model_is_still_resolved ... ok
+test migration::orchestrator::tests::a_forced_block_removal_takes_its_snapshot_away_once_applied::mysql ... ok
+test migration::orchestrator::tests::a_key_of_a_created_table_passes_under_every_engine::mysql ... ok
+test migration::orchestrator::tests::a_lib_edited_by_hand_after_the_cut_stops_the_command::sqlite ... ok
+test migration::orchestrator::tests::a_lib_edited_by_hand_after_the_cut_stops_the_command::mysql ... ok
+test migration::orchestrator::tests::a_forced_drop_keeps_the_snapshot_until_it_is_applied::mysql ... ok
+test migration::orchestrator::tests::a_key_that_changed_name_is_refused::mysql ... ok
+test migration::orchestrator::tests::a_list_field_renamed_without_saying_so_is_a_drop::sqlite ... ok
+test migration::orchestrator::tests::a_key_that_changed_type_is_refused_with_or_without_force::mysql ... ok
+test migration::orchestrator::tests::a_forced_block_removal_takes_its_snapshot_away_once_applied::postgres ... ok
+test migration::orchestrator::tests::a_manifest_that_cannot_be_read_is_told_after_the_refusals_before_it ... ok
+test migration::orchestrator::tests::a_marker_is_a_line_of_its_own_wherever_it_is ... ok
+test migration::orchestrator::tests::a_key_of_a_created_table_passes_under_every_engine::postgres ... ok
+test migration::orchestrator::tests::a_lib_edited_by_hand_after_the_cut_stops_the_command::postgres ... ok
+test migration::orchestrator::tests::a_key_change_on_an_existing_table_is_refused_under_sqlite_only::mysql ... ok
+test migration::orchestrator::tests::a_key_that_changed_name_is_refused::postgres ... ok
+test migration::orchestrator::tests::a_merged_value_is_written_with_the_value_its_rows_take::sqlite ... ok
+test migration::orchestrator::tests::a_migrated_table_put_on_pause_is_neither_dropped_nor_altered::sqlite ... ok
+test migration::orchestrator::tests::a_migrated_table_without_a_model_is_to_drop ... ok
+test migration::orchestrator::tests::a_migration_says_what_it_starts_from ... ok
+test migration::orchestrator::tests::a_forced_drop_keeps_the_snapshot_until_it_is_applied::postgres ... ok
+test migration::orchestrator::tests::a_key_that_changed_type_is_refused_with_or_without_force::postgres ... ok
+test migration::orchestrator::tests::a_migration_written_by_hand_before_the_repair_is_left_alone::sqlite ... ok
+test migration::orchestrator::tests::a_model_is_managed_unless_its_meta_says_otherwise ... ok
+test migration::orchestrator::tests::a_list_field_renamed_without_saying_so_is_a_drop::mysql ... ok
+test migration::orchestrator::tests::a_list_table_follows_its_model_and_its_field::sqlite ... ok
+test migration::orchestrator::tests::a_migration_written_by_hand_before_the_repair_is_left_alone::mysql ... ok
+test migration::orchestrator::tests::a_model_still_pointing_to_a_removed_one_stops_the_command::sqlite ... ok
+test migration::orchestrator::tests::a_merged_value_is_written_with_the_value_its_rows_take::mysql ... ok
+test migration::orchestrator::tests::a_key_change_on_an_existing_table_is_refused_under_sqlite_only::postgres ... ok
+test migration::orchestrator::tests::a_moved_lengths_marker_still_marks_the_snapshot ... ok
+test migration::orchestrator::tests::a_migrated_table_put_on_pause_is_neither_dropped_nor_altered::mysql ... ok
+test migration::orchestrator::tests::a_model_that_comes_back_after_its_drop_is_created_again::sqlite ... ok
+test migration::orchestrator::tests::a_new_enum_is_created_by_its_own_migration_before_its_tables::sqlite ... ok
+test migration::orchestrator::tests::a_new_key_of_a_renamed_table_can_not_wait_for_its_target ... ok
+test migration::orchestrator::tests::a_paused_model_is_out_of_the_enum_check ... ok
+test migration::orchestrator::tests::a_paused_table_is_not_to_drop ... ok
+test migration::orchestrator::tests::a_plan_naming_one_file_twice_is_refused_and_writes_nothing ... ok
+test migration::orchestrator::tests::a_migration_written_by_hand_before_the_repair_is_left_alone::postgres ... ok
+test migration::orchestrator::tests::a_list_field_renamed_without_saying_so_is_a_drop::postgres ... ok
+test migration::orchestrator::tests::a_plan_without_a_module_creates_no_lib ... ok
+test migration::orchestrator::tests::a_plan_over_a_file_already_there_is_refused_and_writes_nothing ... ok
+test migration::orchestrator::tests::a_planned_migration_starts_from_the_last_starting_point_of_its_table ... ok
+test migration::orchestrator::tests::a_primary_key_is_compared_by_its_name_and_its_type ... ok
+test migration::orchestrator::tests::a_plan_writes_its_files_and_registers_its_modules ... ok
+test migration::orchestrator::tests::a_merged_value_is_written_with_the_value_its_rows_take::postgres ... ok
+test migration::orchestrator::tests::a_new_enum_is_created_by_its_own_migration_before_its_tables::mysql ... ok
+test migration::orchestrator::tests::a_project_changing_its_key_feature_is_refused::sqlite ... ok
+test migration::orchestrator::tests::a_model_still_pointing_to_a_removed_one_stops_the_command::mysql ... ok
+test migration::orchestrator::tests::a_project_without_enum_snapshots_gets_them_with_no_migration::sqlite ... ok
+test migration::orchestrator::tests::a_migrated_table_put_on_pause_is_neither_dropped_nor_altered::postgres ... ok
+test migration::orchestrator::tests::a_new_enum_is_created_by_its_own_migration_before_its_tables::postgres ... ok
+test migration::orchestrator::tests::a_project_without_snapshots_reads_none ... ok
+test migration::orchestrator::tests::a_project_without_enum_snapshots_still_has_its_rename_found::sqlite ... ok
+test migration::orchestrator::tests::a_model_that_comes_back_after_its_drop_is_created_again::mysql ... ok
+test migration::orchestrator::tests::a_list_table_follows_its_model_and_its_field::mysql ... ok
+test migration::orchestrator::tests::a_model_still_pointing_to_a_removed_one_stops_the_command::postgres ... ok
+test migration::orchestrator::tests::a_project_changing_its_key_feature_is_refused::mysql ... ok
+test migration::orchestrator::tests::a_refused_table_is_set_aside_and_the_others_go_on::sqlite ... ok
+test migration::orchestrator::tests::a_rename_alone_leaves_the_diff_empty ... ok
+test migration::orchestrator::tests::a_removed_block_drops_its_columns_and_is_refused_without_force::sqlite ... ok
+test migration::orchestrator::tests::a_project_without_enum_snapshots_gets_them_with_no_migration::mysql ... ok
+test migration::orchestrator::tests::a_removed_block_drops_its_columns_and_is_refused_without_force::mysql ... ok
+test migration::orchestrator::tests::a_rename_giving_a_name_too_long_is_reported ... ok
+test migration::orchestrator::tests::a_project_without_enum_snapshots_still_has_its_rename_found::mysql ... ok
+test migration::orchestrator::tests::a_rename_and_a_change_share_the_file_of_the_table::sqlite ... ok
+test migration::orchestrator::tests::a_model_that_comes_back_after_its_drop_is_created_again::postgres ... ok
+test migration::orchestrator::tests::a_project_changing_its_key_feature_is_refused::postgres ... ok
+test migration::orchestrator::tests::a_renamed_enum_is_one_migration_that_renames_it::sqlite ... ok
+test migration::orchestrator::tests::a_removed_block_drops_its_columns_and_is_refused_without_force::postgres ... ok
+test migration::orchestrator::tests::a_renamed_key_name_is_accepted_up_to_63_characters ... ok
+test migration::orchestrator::tests::a_renamed_key_names_its_target_as_it_is_at_that_moment ... ok
+test migration::orchestrator::tests::a_refused_table_is_set_aside_and_the_others_go_on::mysql ... ok
+test migration::orchestrator::tests::a_project_without_enum_snapshots_gets_them_with_no_migration::postgres ... ok
+test migration::orchestrator::tests::a_list_table_follows_its_model_and_its_field::postgres ... ok
+test migration::orchestrator::tests::a_rename_and_a_change_share_the_file_of_the_table::mysql ... ok
+test migration::orchestrator::tests::a_renamed_table_is_one_alteration_and_loses_nothing::sqlite ... ok
+test migration::orchestrator::tests::a_renamed_enum_with_a_renamed_value_is_two_migrations::sqlite ... ok
+test migration::orchestrator::tests::a_project_without_enum_snapshots_still_has_its_rename_found::postgres ... ok
+test migration::orchestrator::tests::a_renamed_enum_is_one_migration_that_renames_it::mysql ... ok
+test migration::orchestrator::tests::a_renamed_table_keeps_the_key_of_its_former_snapshot::sqlite ... ok
+test migration::orchestrator::tests::a_rename_and_a_change_share_the_file_of_the_table::postgres ... ok
+test migration::orchestrator::tests::a_refused_table_is_set_aside_and_the_others_go_on::postgres ... ok
+test migration::orchestrator::tests::a_renamed_value_is_one_migration_of_the_enum_with_every_place::sqlite ... ok
+test migration::orchestrator::tests::a_renamed_table_is_one_alteration_and_loses_nothing::mysql ... ok
+test migration::orchestrator::tests::a_run_stops_on_a_migration_not_applied_here_or_not_finished::sqlite ... ok
+test migration::orchestrator::tests::a_renamed_enum_is_one_migration_that_renames_it::postgres ... ok
+test migration::orchestrator::tests::a_renamed_table_keeps_the_key_of_its_former_snapshot::mysql ... ok
+test migration::orchestrator::tests::a_renamed_enum_with_a_renamed_value_is_two_migrations::mysql ... ok
+test migration::orchestrator::tests::a_run_that_cannot_read_lib_writes_no_file::sqlite ... ok
+test migration::orchestrator::tests::a_run_stops_on_a_migration_that_was_never_applied::sqlite ... ok
+test migration::orchestrator::tests::a_run_that_cannot_read_lib_writes_no_file::mysql ... ok
+test migration::orchestrator::tests::a_renamed_table_is_one_alteration_and_loses_nothing::postgres ... ok
+test migration::orchestrator::tests::a_run_without_error_empties_the_folder_of_the_errors::sqlite ... ok
+test migration::orchestrator::tests::a_renamed_value_is_one_migration_of_the_enum_with_every_place::mysql ... ok
+test migration::orchestrator::tests::a_renamed_table_keeps_the_key_of_its_former_snapshot::postgres ... ok
+test migration::orchestrator::tests::a_snapshot_named_after_another_table_is_refused ... ok
+test migration::orchestrator::tests::a_run_writes_no_snapshot::sqlite ... ok
+test migration::orchestrator::tests::a_renamed_enum_with_a_renamed_value_is_two_migrations::postgres ... ok
+test migration::orchestrator::tests::a_run_without_error_empties_the_folder_of_the_errors::mysql ... ok
+test migration::orchestrator::tests::a_run_that_cannot_read_lib_writes_no_file::postgres ... ok
+test migration::orchestrator::tests::a_table_changed_with_its_renamed_enum_keeps_its_own_snapshot::sqlite ... ok
+test migration::orchestrator::tests::a_run_writes_no_snapshot::mysql ... ok
+test migration::orchestrator::tests::a_renamed_value_is_one_migration_of_the_enum_with_every_place::postgres ... ok
+test migration::orchestrator::tests::a_table_keyed_to_a_refused_rename_follows_it::sqlite ... ok
+test migration::orchestrator::tests::a_run_stops_on_a_migration_not_applied_here_or_not_finished::mysql ... ok
+test migration::orchestrator::tests::a_run_stops_on_a_migration_that_was_never_applied::mysql ... ok
+test migration::orchestrator::tests::a_table_name_changed_without_saying_so_is_a_drop_and_a_creation::sqlite ... ok
+test migration::orchestrator::tests::a_run_writes_no_snapshot::postgres ... ok
+test migration::orchestrator::tests::a_table_that_keeps_its_name_only_renames_its_keys_to_a_renamed_one ... ok
+test migration::orchestrator::tests::a_table_taken_off_pause_is_migrated_from_its_snapshot::sqlite ... ok
+test migration::orchestrator::tests::a_table_keyed_to_a_refused_rename_follows_it::mysql ... ok
+test migration::orchestrator::tests::a_run_without_error_empties_the_folder_of_the_errors::postgres ... ok
+test migration::orchestrator::tests::a_tagged_migration_is_still_read_back ... ok
+test migration::orchestrator::tests::a_table_changed_with_its_renamed_enum_keeps_its_own_snapshot::mysql ... ok
+test migration::orchestrator::tests::a_table_to_drop_is_refused_without_force::sqlite ... ok
+test migration::orchestrator::tests::a_table_name_changed_without_saying_so_is_a_drop_and_a_creation::mysql ... ok
+test migration::orchestrator::tests::a_value_changed_from_another_is_a_rename_and_nothing_else::sqlite ... ok
+test migration::orchestrator::tests::a_table_changed_with_its_renamed_enum_keeps_its_own_snapshot::postgres ... ok
+test migration::orchestrator::tests::a_table_keyed_to_a_refused_rename_follows_it::postgres ... ok
+test migration::orchestrator::tests::a_table_taken_off_pause_is_migrated_from_its_snapshot::mysql ... ok
+test migration::orchestrator::tests::a_run_stops_on_a_migration_that_was_never_applied::postgres ... ok
+test migration::orchestrator::tests::a_table_to_drop_is_refused_without_force::mysql ... ok
+test migration::orchestrator::tests::a_run_stops_on_a_migration_not_applied_here_or_not_finished::postgres ... ok
+test migration::orchestrator::tests::a_value_changed_without_saying_so_is_refused_not_renamed::sqlite ... ok
+test migration::orchestrator::tests::a_value_renamed_with_its_column_names_the_column_as_it_is_by_then::sqlite ... ok
+test migration::orchestrator::tests::a_table_name_changed_without_saying_so_is_a_drop_and_a_creation::postgres ... ok
+test migration::orchestrator::tests::a_value_changed_from_another_is_a_rename_and_nothing_else::mysql ... ok
+test migration::orchestrator::tests::a_value_renamed_with_its_table_names_the_table_as_it_is_by_then::sqlite ... ok
+test migration::orchestrator::tests::a_table_taken_off_pause_is_migrated_from_its_snapshot::postgres ... ok
+test migration::orchestrator::tests::a_value_taken_out_of_the_enum_of_an_extension_is_refused::sqlite ... ok
+test migration::orchestrator::tests::a_value_changed_without_saying_so_is_refused_not_renamed::mysql ... ok
+test migration::orchestrator::tests::a_table_to_drop_is_refused_without_force::postgres ... ok
+test migration::orchestrator::tests::a_value_renamed_with_its_column_names_the_column_as_it_is_by_then::mysql ... ok
+test migration::orchestrator::tests::a_value_changed_from_another_is_a_rename_and_nothing_else::postgres ... ok
+test migration::orchestrator::tests::a_value_renamed_with_its_table_names_the_table_as_it_is_by_then::mysql ... ok
+test migration::orchestrator::tests::a_value_used_by_a_list_table_only_is_refused::sqlite ... ok
+test migration::orchestrator::tests::a_value_taken_out_while_a_column_uses_it_is_refused_even_forced::sqlite ... ok
+test migration::orchestrator::tests::a_value_taken_out_of_the_enum_of_an_extension_is_refused::mysql ... ok
+test migration::orchestrator::tests::a_value_changed_without_saying_so_is_refused_not_renamed::postgres ... ok
+test migration::orchestrator::tests::a_value_renamed_with_its_column_names_the_column_as_it_is_by_then::postgres ... ok
+test migration::orchestrator::tests::a_value_used_by_a_list_table_only_is_refused::mysql ... ok
+test migration::orchestrator::tests::a_waiting_migration_of_an_enum_stops_the_next_run::sqlite ... ok
+test migration::orchestrator::tests::a_value_renamed_with_its_table_names_the_table_as_it_is_by_then::postgres ... ok
+test migration::orchestrator::tests::an_applied_enum_is_recorded_and_not_migrated_again::sqlite ... ok
+test migration::orchestrator::tests::an_applied_migration_is_never_replaced::sqlite ... ok
+test migration::orchestrator::tests::a_value_taken_out_of_the_enum_of_an_extension_is_refused::postgres ... ok
+test migration::orchestrator::tests::an_applied_migration_is_never_written_again::sqlite ... ok
+test migration::orchestrator::tests::an_applied_enum_is_recorded_and_not_migrated_again::mysql ... ok
+test migration::orchestrator::tests::a_value_used_by_a_list_table_only_is_refused::postgres ... ok
+test migration::orchestrator::tests::a_waiting_migration_of_an_enum_stops_the_next_run::mysql ... ok
+test migration::orchestrator::tests::an_applied_rename_is_followed_by_every_snapshot::sqlite ... ok
+test migration::orchestrator::tests::an_applied_migration_is_never_replaced::mysql ... ok
+test migration::orchestrator::tests::an_empty_plan_only_puts_the_framework_migrations_first ... ok
+test migration::orchestrator::tests::an_engine_the_project_is_not_compiled_for_stops_the_command ... ok
+test migration::orchestrator::tests::an_applied_enum_is_recorded_and_not_migrated_again::postgres ... ok
+test migration::orchestrator::tests::an_enum_declared_by_two_models_is_refused ... ok
+test migration::orchestrator::tests::a_value_taken_out_while_a_column_uses_it_is_refused_even_forced::mysql ... ok
+test migration::orchestrator::tests::an_applied_migration_is_never_written_again::mysql ... ok
+test migration::orchestrator::tests::an_enum_of_an_extend_block_counts_as_a_declaration ... ok
+test migration::orchestrator::tests::an_applied_rename_moves_the_snapshot_and_is_not_generated_again::sqlite ... ok
+test migration::orchestrator::tests::an_enum_no_table_uses_any_more_loses_its_snapshot::sqlite ... ok
+test migration::orchestrator::tests::an_applied_rename_is_followed_by_every_snapshot::mysql ... ok
+test migration::orchestrator::tests::a_waiting_migration_of_an_enum_stops_the_next_run::postgres ... ok
+test migration::orchestrator::tests::an_applied_migration_is_never_replaced::postgres ... ok
+test migration::orchestrator::tests::an_applied_migration_is_never_written_again::postgres ... ok
+test migration::orchestrator::tests::an_extend_change_enters_the_plan_with_its_module_and_no_snapshot ... ok
+test migration::orchestrator::tests::an_extend_snapshot_is_marked_as_recording_lengths ... ok
+test migration::orchestrator::tests::an_integer_enum_is_not_a_database_type_and_may_be_declared_twice ... ok
+test migration::orchestrator::tests::an_enum_still_used_keeps_its_snapshot::sqlite ... ok
+test migration::orchestrator::tests::an_applied_rename_moves_the_snapshot_and_is_not_generated_again::mysql ... ok
+test migration::orchestrator::tests::an_interrupted_run_is_repaired_before_the_next_one::sqlite ... ok
+test migration::orchestrator::tests::an_unreadable_snapshot_is_refused_by_its_path ... ok
+test migration::orchestrator::tests::an_enum_whose_columns_left_their_table_loses_its_snapshot::sqlite ... ok
+test migration::orchestrator::tests::an_enum_no_table_uses_any_more_loses_its_snapshot::mysql ... ok
+test migration::orchestrator::tests::a_value_taken_out_while_a_column_uses_it_is_refused_even_forced::postgres ... ok
+test migration::orchestrator::tests::an_interrupted_run_is_repaired_before_the_next_one::mysql ... ok
+test migration::orchestrator::tests::an_applied_rename_is_followed_by_every_snapshot::postgres ... ok
+test migration::orchestrator::tests::apply::a_database_that_applied_nothing_has_no_migration::sqlite ... ok
+   Compiling fake_migration v0.0.0 (C:\Users\allio\AppData\Local\Temp\rq_atomic_86696406-6d79-4e1f-aa9a-5a73f23c1b31\migration)
+test migration::orchestrator::tests::apply::a_missing_crate_is_told_before_a_run_cut_short::mysql ... ok
+test migration::orchestrator::tests::an_enum_whose_columns_left_their_table_loses_its_snapshot::mysql ... ok
+test migration::orchestrator::tests::an_enum_still_used_keeps_its_snapshot::mysql ... ok
+test migration::orchestrator::tests::apply::a_missing_crate_is_told_before_a_run_cut_short::sqlite ... ok
+test migration::orchestrator::tests::apply::a_database_that_applied_nothing_has_no_migration::mysql ... ok
+test migration::orchestrator::tests::an_interrupted_run_is_repaired_before_the_next_one::postgres ... ok
+test migration::orchestrator::tests::apply::a_path_without_a_crate_is_refused_before_anything_is_launched::sqlite ... ok
+   Compiling fake_migration v0.0.0 (C:\Users\allio\AppData\Local\Temp\rq_atomic_b68623e8-5af2-44c0-87bf-a865157414b7\migration)
+test migration::orchestrator::tests::an_enum_no_table_uses_any_more_loses_its_snapshot::postgres ... ok
+test migration::orchestrator::tests::an_applied_rename_moves_the_snapshot_and_is_not_generated_again::postgres ... ok
+test migration::orchestrator::tests::apply::a_path_without_a_crate_is_refused_before_anything_is_launched::mysql ... ok
+   Compiling fake_migration v0.0.0 (C:\Users\allio\AppData\Local\Temp\rq_atomic_36cafaf4-cc9c-46eb-90db-327aa88ed736\migration)
+test db::config::tests::an_address_that_fails_alone_is_the_error ... ok
+test db::config::tests::an_address_that_fails_with_partial_keys_says_both ... ok
+test migration::orchestrator::tests::apply::a_database_that_applied_nothing_has_no_migration::postgres ... ok
+test migration::orchestrator::tests::apply::a_missing_crate_is_told_before_a_run_cut_short::postgres ... ok
+test db::config::tests::an_address_that_fails_falls_back_on_the_keys ... ok
+test migration::orchestrator::tests::apply::a_run_that_cannot_be_repaired_launches_nothing::sqlite ... ok
+test migration::orchestrator::tests::apply::a_path_without_a_crate_is_refused_before_anything_is_launched::postgres ... ok
+   Compiling fake_migration v0.0.0 (C:\Users\allio\AppData\Local\Temp\rq_atomic_6dd144ff-b138-4762-856b-a5355bdfe595\migration)
+test migration::orchestrator::tests::apply::an_unreachable_database_launches_nothing::sqlite ... ok
+test migration::orchestrator::tests::an_enum_whose_columns_left_their_table_loses_its_snapshot::postgres ... ok
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.72s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_86696406-6d79-4e1f-aa9a-5a73f23c1b31\migration\target\debug\fake_migration.exe up`
+test migration::orchestrator::tests::an_enum_still_used_keeps_its_snapshot::postgres ... ok
+test migration::orchestrator::tests::apply::a_run_that_cannot_be_repaired_launches_nothing::mysql ... ok
+   Compiling fake_migration v0.0.0 (C:\Users\allio\AppData\Local\Temp\rq_atomic_99649037-9f43-43b5-9066-9d03db3ba16a\migration)
+   Compiling fake_migration v0.0.0 (C:\Users\allio\AppData\Local\Temp\rq_atomic_b84f39b9-7b84-4308-89dc-8f9f34422101\migration)
+error: process didn't exit successfully: `C:\Users\allio\AppData\Local\Temp\rq_atomic_86696406-6d79-4e1f-aa9a-5a73f23c1b31\migration\target\debug\fake_migration.exe up` (exit code: 1)
+    Blocking waiting for file lock on package cache
+   Compiling fake_migration v0.0.0 (C:\Users\allio\AppData\Local\Temp\rq_atomic_021491c9-c274-4629-b566-2ba2189d0e91\migration)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.96s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_b68623e8-5af2-44c0-87bf-a865157414b7\migration\target\debug\fake_migration.exe up`
+   Compiling fake_migration v0.0.0 (C:\Users\allio\AppData\Local\Temp\rq_atomic_36fbf95b-cfb1-4066-a08a-c4433d45eff6\migration)
+   Compiling fake_migration v0.0.0 (C:\Users\allio\AppData\Local\Temp\rq_atomic_291ec936-3e7b-450d-b794-43e8787129f1\migration)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.75s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_36cafaf4-cc9c-46eb-90db-327aa88ed736\migration\target\debug\fake_migration.exe up`
+   Compiling fake_migration v0.0.0 (C:\Users\allio\AppData\Local\Temp\rq_atomic_5f0c80ed-f7ce-4e1b-bf23-1468508a4103\migration)
+test migration::orchestrator::tests::apply::a_run_that_cannot_be_repaired_launches_nothing::postgres ... ok
+   Compiling fake_migration v0.0.0 (C:\Users\allio\AppData\Local\Temp\rq_atomic_ea1f360b-b762-4f45-b65c-de25e926436f\migration)
+    Blocking waiting for file lock on package cache
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.03s
+error: process didn't exit successfully: `C:\Users\allio\AppData\Local\Temp\rq_atomic_b68623e8-5af2-44c0-87bf-a865157414b7\migration\target\debug\fake_migration.exe up` (exit code: 1)
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_86696406-6d79-4e1f-aa9a-5a73f23c1b31\migration\target\debug\fake_migration.exe down -n 2`
+error: process didn't exit successfully: `C:\Users\allio\AppData\Local\Temp\rq_atomic_36cafaf4-cc9c-46eb-90db-327aa88ed736\migration\target\debug\fake_migration.exe up` (exit code: 1)
+   Compiling fake_migration v0.0.0 (C:\Users\allio\AppData\Local\Temp\rq_atomic_4a60ab57-903c-4131-bbf6-4d3a88146b13\migration)
+error: process didn't exit successfully: `C:\Users\allio\AppData\Local\Temp\rq_atomic_86696406-6d79-4e1f-aa9a-5a73f23c1b31\migration\target\debug\fake_migration.exe down -n 2` (exit code: 1)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.87s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_6dd144ff-b138-4762-856b-a5355bdfe595\migration\target\debug\fake_migration.exe up`
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.03s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_86696406-6d79-4e1f-aa9a-5a73f23c1b31\migration\target\debug\fake_migration.exe status`
+   Compiling fake_migration v0.0.0 (C:\Users\allio\AppData\Local\Temp\rq_atomic_98f20b18-b278-43b2-84fe-4724acd254a4\migration)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.03s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_b68623e8-5af2-44c0-87bf-a865157414b7\migration\target\debug\fake_migration.exe down -n 2`
+error: process didn't exit successfully: `C:\Users\allio\AppData\Local\Temp\rq_atomic_86696406-6d79-4e1f-aa9a-5a73f23c1b31\migration\target\debug\fake_migration.exe status` (exit code: 1)
+error: process didn't exit successfully: `C:\Users\allio\AppData\Local\Temp\rq_atomic_b68623e8-5af2-44c0-87bf-a865157414b7\migration\target\debug\fake_migration.exe down -n 2` (exit code: 1)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.02s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_36cafaf4-cc9c-46eb-90db-327aa88ed736\migration\target\debug\fake_migration.exe down -n 2`
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.02s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_86696406-6d79-4e1f-aa9a-5a73f23c1b31\migration\target\debug\fake_migration.exe up`
+error: process didn't exit successfully: `C:\Users\allio\AppData\Local\Temp\rq_atomic_36cafaf4-cc9c-46eb-90db-327aa88ed736\migration\target\debug\fake_migration.exe down -n 2` (exit code: 1)
+error: process didn't exit successfully: `C:\Users\allio\AppData\Local\Temp\rq_atomic_86696406-6d79-4e1f-aa9a-5a73f23c1b31\migration\target\debug\fake_migration.exe up` (exit code: 3)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.03s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_b68623e8-5af2-44c0-87bf-a865157414b7\migration\target\debug\fake_migration.exe status`
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.18s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_99649037-9f43-43b5-9066-9d03db3ba16a\migration\target\debug\fake_migration.exe up`
+error: process didn't exit successfully: `C:\Users\allio\AppData\Local\Temp\rq_atomic_b68623e8-5af2-44c0-87bf-a865157414b7\migration\target\debug\fake_migration.exe status` (exit code: 1)
+   Compiling fake_migration v0.0.0 (C:\Users\allio\AppData\Local\Temp\rq_atomic_44f4ed02-38c2-4a0c-846f-674a8b288971\migration)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.06s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_86696406-6d79-4e1f-aa9a-5a73f23c1b31\migration\target\debug\fake_migration.exe down -n 2`
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.13s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_b84f39b9-7b84-4308-89dc-8f9f34422101\migration\target\debug\fake_migration.exe status`
+error: process didn't exit successfully: `C:\Users\allio\AppData\Local\Temp\rq_atomic_86696406-6d79-4e1f-aa9a-5a73f23c1b31\migration\target\debug\fake_migration.exe down -n 2` (exit code: 3)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.04s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_36cafaf4-cc9c-46eb-90db-327aa88ed736\migration\target\debug\fake_migration.exe status`
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.04s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.08s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_36fbf95b-cfb1-4066-a08a-c4433d45eff6\migration\target\debug\fake_migration.exe down -n 1`
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_021491c9-c274-4629-b566-2ba2189d0e91\migration\target\debug\fake_migration.exe up`
+   Compiling fake_migration v0.0.0 (C:\Users\allio\AppData\Local\Temp\rq_atomic_018f70e1-34a9-4e2a-85c6-12d1763293c5\migration)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.02s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_b68623e8-5af2-44c0-87bf-a865157414b7\migration\target\debug\fake_migration.exe up`
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.06s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_5f0c80ed-f7ce-4e1b-bf23-1468508a4103\migration\target\debug\fake_migration.exe down -n 1`
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.05s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.09s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_ea1f360b-b762-4f45-b65c-de25e926436f\migration\target\debug\fake_migration.exe status`
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_291ec936-3e7b-450d-b794-43e8787129f1\migration\target\debug\fake_migration.exe status`
+error: process didn't exit successfully: `C:\Users\allio\AppData\Local\Temp\rq_atomic_36cafaf4-cc9c-46eb-90db-327aa88ed736\migration\target\debug\fake_migration.exe status` (exit code: 1)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.00s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_4a60ab57-903c-4131-bbf6-4d3a88146b13\migration\target\debug\fake_migration.exe up`
+error: process didn't exit successfully: `C:\Users\allio\AppData\Local\Temp\rq_atomic_b68623e8-5af2-44c0-87bf-a865157414b7\migration\target\debug\fake_migration.exe up` (exit code: 3)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.03s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_86696406-6d79-4e1f-aa9a-5a73f23c1b31\migration\target\debug\fake_migration.exe status`
+error: process didn't exit successfully: `C:\Users\allio\AppData\Local\Temp\rq_atomic_86696406-6d79-4e1f-aa9a-5a73f23c1b31\migration\target\debug\fake_migration.exe status` (exit code: 3)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.03s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_98f20b18-b278-43b2-84fe-4724acd254a4\migration\target\debug\fake_migration.exe down -n 1`
+    Blocking waiting for file lock on package cache
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.02s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_b84f39b9-7b84-4308-89dc-8f9f34422101\migration\target\debug\fake_migration.exe status`
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.02s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_36fbf95b-cfb1-4066-a08a-c4433d45eff6\migration\target\debug\fake_migration.exe status`
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.02s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.02s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_36cafaf4-cc9c-46eb-90db-327aa88ed736\migration\target\debug\fake_migration.exe up`
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_b68623e8-5af2-44c0-87bf-a865157414b7\migration\target\debug\fake_migration.exe down -n 2`
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.74s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_44f4ed02-38c2-4a0c-846f-674a8b288971\migration\target\debug\fake_migration.exe up`
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.01s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_86696406-6d79-4e1f-aa9a-5a73f23c1b31\migration\target\debug\fake_migration.exe up`
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.01s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_291ec936-3e7b-450d-b794-43e8787129f1\migration\target\debug\fake_migration.exe status`
+error: process didn't exit successfully: `C:\Users\allio\AppData\Local\Temp\rq_atomic_86696406-6d79-4e1f-aa9a-5a73f23c1b31\migration\target\debug\fake_migration.exe up` (exit code: 101)
+error: process didn't exit successfully: `C:\Users\allio\AppData\Local\Temp\rq_atomic_b68623e8-5af2-44c0-87bf-a865157414b7\migration\target\debug\fake_migration.exe down -n 2` (exit code: 3)
+error: process didn't exit successfully: `C:\Users\allio\AppData\Local\Temp\rq_atomic_36cafaf4-cc9c-46eb-90db-327aa88ed736\migration\target\debug\fake_migration.exe up` (exit code: 3)
+   Compiling fake_migration v0.0.0 (C:\Users\allio\AppData\Local\Temp\rq_atomic_77a5d978-3734-4695-be45-61082e8e924d\migration)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.02s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_5f0c80ed-f7ce-4e1b-bf23-1468508a4103\migration\target\debug\fake_migration.exe status`
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.03s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_ea1f360b-b762-4f45-b65c-de25e926436f\migration\target\debug\fake_migration.exe status`
+test migration::orchestrator::tests::apply::an_engine_the_project_is_not_compiled_for_launches_nothing::sqlite ... ok
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.03s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_4a60ab57-903c-4131-bbf6-4d3a88146b13\migration\target\debug\fake_migration.exe status`
+test migration::orchestrator::tests::apply::down_and_status_record_nothing::sqlite ... ok
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.03s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_98f20b18-b278-43b2-84fe-4724acd254a4\migration\target\debug\fake_migration.exe status`
+test migration::orchestrator::tests::apply::an_engine_the_project_is_not_compiled_for_launches_nothing::mysql ... ok
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.03s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_86696406-6d79-4e1f-aa9a-5a73f23c1b31\migration\target\debug\fake_migration.exe down -n 2`
+error: process didn't exit successfully: `C:\Users\allio\AppData\Local\Temp\rq_atomic_86696406-6d79-4e1f-aa9a-5a73f23c1b31\migration\target\debug\fake_migration.exe down -n 2` (exit code: 101)
+test migration::orchestrator::tests::apply::down_and_status_record_nothing::mysql ... ok
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.03s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_b68623e8-5af2-44c0-87bf-a865157414b7\migration\target\debug\fake_migration.exe status`
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.94s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_018f70e1-34a9-4e2a-85c6-12d1763293c5\migration\target\debug\fake_migration.exe down -n 2`
+error: process didn't exit successfully: `C:\Users\allio\AppData\Local\Temp\rq_atomic_b68623e8-5af2-44c0-87bf-a865157414b7\migration\target\debug\fake_migration.exe status` (exit code: 3)
+   Compiling fake_migration v0.0.0 (C:\Users\allio\AppData\Local\Temp\rq_atomic_065a3e82-8192-4b52-8784-c2fd737e5a36\migration)
+test migration::orchestrator::tests::apply::the_applied_migrations_are_read_oldest_first::sqlite ... ok
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.03s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.03s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_4a60ab57-903c-4131-bbf6-4d3a88146b13\migration\target\debug\fake_migration.exe down -n 0`
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_86696406-6d79-4e1f-aa9a-5a73f23c1b31\migration\target\debug\fake_migration.exe status`
+   Compiling fake_migration v0.0.0 (C:\Users\allio\AppData\Local\Temp\rq_atomic_5ed46f2e-44fa-4177-8e53-4f2bd3d5d63c\migration)
+error: process didn't exit successfully: `C:\Users\allio\AppData\Local\Temp\rq_atomic_86696406-6d79-4e1f-aa9a-5a73f23c1b31\migration\target\debug\fake_migration.exe status` (exit code: 101)
+test migration::orchestrator::tests::apply::an_engine_the_project_is_not_compiled_for_launches_nothing::postgres ... ok
+test migration::orchestrator::tests::apply::down_and_status_record_nothing::postgres ... ok
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.03s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_36cafaf4-cc9c-46eb-90db-327aa88ed736\migration\target\debug\fake_migration.exe down -n 2`
+error: process didn't exit successfully: `C:\Users\allio\AppData\Local\Temp\rq_atomic_36cafaf4-cc9c-46eb-90db-327aa88ed736\migration\target\debug\fake_migration.exe down -n 2` (exit code: 3)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.03s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.03s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_b68623e8-5af2-44c0-87bf-a865157414b7\migration\target\debug\fake_migration.exe up`
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_44f4ed02-38c2-4a0c-846f-674a8b288971\migration\target\debug\fake_migration.exe status`
+error: process didn't exit successfully: `C:\Users\allio\AppData\Local\Temp\rq_atomic_b68623e8-5af2-44c0-87bf-a865157414b7\migration\target\debug\fake_migration.exe up` (exit code: 101)
+test migration::orchestrator::tests::apply::the_applied_migrations_are_read_oldest_first::mysql ... ok
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.03s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_86696406-6d79-4e1f-aa9a-5a73f23c1b31\migration\target\debug\fake_migration.exe status`
+   Compiling fake_migration v0.0.0 (C:\Users\allio\AppData\Local\Temp\rq_atomic_c39b1420-2fc6-46a6-b2f1-34c69d37d7d0\migration)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.03s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_4a60ab57-903c-4131-bbf6-4d3a88146b13\migration\target\debug\fake_migration.exe down -n 1`
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.03s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_36cafaf4-cc9c-46eb-90db-327aa88ed736\migration\target\debug\fake_migration.exe status`
+error: process didn't exit successfully: `C:\Users\allio\AppData\Local\Temp\rq_atomic_36cafaf4-cc9c-46eb-90db-327aa88ed736\migration\target\debug\fake_migration.exe status` (exit code: 3)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.04s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_44f4ed02-38c2-4a0c-846f-674a8b288971\migration\target\debug\fake_migration.exe down -n 0`
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.03s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_86696406-6d79-4e1f-aa9a-5a73f23c1b31\migration\target\debug\fake_migration.exe down -n 1`
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.03s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_b68623e8-5af2-44c0-87bf-a865157414b7\migration\target\debug\fake_migration.exe down -n 2`
+error: process didn't exit successfully: `C:\Users\allio\AppData\Local\Temp\rq_atomic_b68623e8-5af2-44c0-87bf-a865157414b7\migration\target\debug\fake_migration.exe down -n 2` (exit code: 101)
+   Compiling fake_migration v0.0.0 (C:\Users\allio\AppData\Local\Temp\rq_atomic_fb75624e-c8c5-4ac8-94ba-45aba128d86e\migration)
+   Compiling fake_migration v0.0.0 (C:\Users\allio\AppData\Local\Temp\rq_atomic_8dadcd9e-0e0e-4949-927f-276141248958\migration)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.09s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_77a5d978-3734-4695-be45-61082e8e924d\migration\target\debug\fake_migration.exe down -n 2`
+test migration::orchestrator::tests::apply::the_applied_migrations_are_read_oldest_first::postgres ... ok
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.03s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_4a60ab57-903c-4131-bbf6-4d3a88146b13\migration\target\debug\fake_migration.exe down -n 2`
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.78s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_065a3e82-8192-4b52-8784-c2fd737e5a36\migration\target\debug\fake_migration.exe down -n 2`
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.02s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_86696406-6d79-4e1f-aa9a-5a73f23c1b31\migration\target\debug\fake_migration.exe up`
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.73s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_5ed46f2e-44fa-4177-8e53-4f2bd3d5d63c\migration\target\debug\fake_migration.exe up`
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.03s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.03s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_44f4ed02-38c2-4a0c-846f-674a8b288971\migration\target\debug\fake_migration.exe down -n 1`
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_b68623e8-5af2-44c0-87bf-a865157414b7\migration\target\debug\fake_migration.exe status`
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.03s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_36cafaf4-cc9c-46eb-90db-327aa88ed736\migration\target\debug\fake_migration.exe up`
+   Compiling fake_migration v0.0.0 (C:\Users\allio\AppData\Local\Temp\rq_atomic_995a6f3d-cb47-416e-874b-372e4ee20ea0\migration)
+test migration::orchestrator::tests::apply::a_crate_that_fails_stops_the_command::sqlite ... ok
+error: process didn't exit successfully: `C:\Users\allio\AppData\Local\Temp\rq_atomic_b68623e8-5af2-44c0-87bf-a865157414b7\migration\target\debug\fake_migration.exe status` (exit code: 101)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.89s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_c39b1420-2fc6-46a6-b2f1-34c69d37d7d0\migration\target\debug\fake_migration.exe status`
+error: process didn't exit successfully: `C:\Users\allio\AppData\Local\Temp\rq_atomic_36cafaf4-cc9c-46eb-90db-327aa88ed736\migration\target\debug\fake_migration.exe up` (exit code: 101)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.04s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_4a60ab57-903c-4131-bbf6-4d3a88146b13\migration\target\debug\fake_migration.exe down -n 4294967295`
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.03s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_5ed46f2e-44fa-4177-8e53-4f2bd3d5d63c\migration\target\debug\fake_migration.exe status`
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.03s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_44f4ed02-38c2-4a0c-846f-674a8b288971\migration\target\debug\fake_migration.exe down -n 2`
+   Compiling fake_migration v0.0.0 (C:\Users\allio\AppData\Local\Temp\rq_atomic_bac82fb0-79ab-4e3c-89e1-eb1d472a743f\migration)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.03s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_36cafaf4-cc9c-46eb-90db-327aa88ed736\migration\target\debug\fake_migration.exe down -n 2`
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.03s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_b68623e8-5af2-44c0-87bf-a865157414b7\migration\target\debug\fake_migration.exe status`
+error: process didn't exit successfully: `C:\Users\allio\AppData\Local\Temp\rq_atomic_36cafaf4-cc9c-46eb-90db-327aa88ed736\migration\target\debug\fake_migration.exe down -n 2` (exit code: 101)
+test migration::orchestrator::tests::apply::the_crate_gets_the_address_that_answered ... ok
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.92s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_8dadcd9e-0e0e-4949-927f-276141248958\migration\target\debug\fake_migration.exe up`
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.93s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_fb75624e-c8c5-4ac8-94ba-45aba128d86e\migration\target\debug\fake_migration.exe status`
+   Compiling fake_migration v0.0.0 (C:\Users\allio\AppData\Local\Temp\rq_atomic_ee4e6ed8-1f9b-4743-879c-21240511b16c\migration)
+test migration::orchestrator::tests::apply::each_command_starts_the_crate_with_its_own_arguments::mysql ... ok
+   Compiling fake_migration v0.0.0 (C:\Users\allio\AppData\Local\Temp\rq_atomic_b30649a4-e6ab-488f-b472-64a02b97a8be\migration)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.03s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_5ed46f2e-44fa-4177-8e53-4f2bd3d5d63c\migration\target\debug\fake_migration.exe down -n 0`
+   Compiling fake_migration v0.0.0 (C:\Users\allio\AppData\Local\Temp\rq_atomic_e6834a11-c92d-4703-bba0-8b703d2c684a\migration)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.03s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_b68623e8-5af2-44c0-87bf-a865157414b7\migration\target\debug\fake_migration.exe down -n 1`
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.03s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_44f4ed02-38c2-4a0c-846f-674a8b288971\migration\target\debug\fake_migration.exe down -n 4294967295`
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.03s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_36cafaf4-cc9c-46eb-90db-327aa88ed736\migration\target\debug\fake_migration.exe status`
+test migration::orchestrator::tests::apply::a_run_cut_short_is_repaired_before_the_crate_is_launched::sqlite ... ok
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.02s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_995a6f3d-cb47-416e-874b-372e4ee20ea0\migration\target\debug\fake_migration.exe up`
+test migration::orchestrator::tests::apply::up_finishes_nothing_the_database_did_not_apply::sqlite ... ok
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.04s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_5ed46f2e-44fa-4177-8e53-4f2bd3d5d63c\migration\target\debug\fake_migration.exe down -n 1`
+error: process didn't exit successfully: `C:\Users\allio\AppData\Local\Temp\rq_atomic_36cafaf4-cc9c-46eb-90db-327aa88ed736\migration\target\debug\fake_migration.exe status` (exit code: 101)
+   Compiling fake_migration v0.0.0 (C:\Users\allio\AppData\Local\Temp\rq_atomic_f0968522-82bc-4ccb-a215-c30e442d12ac\migration)
+   Compiling fake_migration v0.0.0 (C:\Users\allio\AppData\Local\Temp\rq_atomic_4aaddd36-967b-4951-b7cb-36bc56d5d601\migration)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.03s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_b68623e8-5af2-44c0-87bf-a865157414b7\migration\target\debug\fake_migration.exe up`
+test migration::orchestrator::tests::apply::each_command_starts_the_crate_with_its_own_arguments::postgres ... ok
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.03s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_5ed46f2e-44fa-4177-8e53-4f2bd3d5d63c\migration\target\debug\fake_migration.exe down -n 2`
+   Compiling fake_migration v0.0.0 (C:\Users\allio\AppData\Local\Temp\rq_atomic_84e0635e-da22-4be3-9ee2-6e571dcaea34\migration)
+test migration::orchestrator::tests::apply::up_finishes_nothing_the_database_did_not_apply::mysql ... ok
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.85s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_bac82fb0-79ab-4e3c-89e1-eb1d472a743f\migration\target\debug\fake_migration.exe up`
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.08s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_5ed46f2e-44fa-4177-8e53-4f2bd3d5d63c\migration\target\debug\fake_migration.exe down -n 4294967295`
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.87s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_ee4e6ed8-1f9b-4743-879c-21240511b16c\migration\target\debug\fake_migration.exe status`
+test migration::orchestrator::tests::apply::a_crate_that_fails_stops_the_command::mysql ... ok
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.91s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_b30649a4-e6ab-488f-b472-64a02b97a8be\migration\target\debug\fake_migration.exe status`
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.91s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_e6834a11-c92d-4703-bba0-8b703d2c684a\migration\target\debug\fake_migration.exe up`
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.03s
+test migration::orchestrator::tests::apply::up_stops_on_a_migration_lib_does_not_name::sqlite ... ok
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_36cafaf4-cc9c-46eb-90db-327aa88ed736\migration\target\debug\fake_migration.exe status`
+test migration::orchestrator::tests::apply::each_command_starts_the_crate_with_its_own_arguments::sqlite ... ok
+   Compiling fake_migration v0.0.0 (C:\Users\allio\AppData\Local\Temp\rq_atomic_190eb77c-ba00-4eff-b5cb-660747c282a0\migration)
+test migration::orchestrator::tests::apply::up_stops_on_a_migration_lib_does_not_name::mysql ... ok
+test migration::orchestrator::tests::apply::a_run_cut_short_is_repaired_before_the_crate_is_launched::mysql ... ok
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.97s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_f0968522-82bc-4ccb-a215-c30e442d12ac\migration\target\debug\fake_migration.exe up`
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.94s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_4aaddd36-967b-4951-b7cb-36bc56d5d601\migration\target\debug\fake_migration.exe up`
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.04s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_36cafaf4-cc9c-46eb-90db-327aa88ed736\migration\target\debug\fake_migration.exe down -n 1`
+test migration::orchestrator::tests::apply::up_finishes_nothing_the_database_did_not_apply::postgres ... ok
+test migration::orchestrator::tests::apply::up_finishes_only_the_migrations_the_database_applied::mysql ... ok
+test migration::orchestrator::tests::apply::a_run_cut_short_is_repaired_before_the_crate_is_launched::postgres ... ok
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.89s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_84e0635e-da22-4be3-9ee2-6e571dcaea34\migration\target\debug\fake_migration.exe up`
+test migration::orchestrator::tests::apply::up_finishes_only_the_migrations_the_database_applied::sqlite ... ok
+   Compiling fake_migration v0.0.0 (C:\Users\allio\AppData\Local\Temp\rq_atomic_5e71fbfa-b6b8-406c-b333-168e4b7d9bd0\migration)
+   Compiling fake_migration v0.0.0 (C:\Users\allio\AppData\Local\Temp\rq_atomic_1b03141b-2a2a-49b0-aed8-1f9ab05f24c7\migration)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.94s
+test migration::orchestrator::tests::apply::up_records_what_it_applied::sqlite ... ok
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_190eb77c-ba00-4eff-b5cb-660747c282a0\migration\target\debug\fake_migration.exe up`
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.03s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_36cafaf4-cc9c-46eb-90db-327aa88ed736\migration\target\debug\fake_migration.exe up`
+test migration::orchestrator::tests::apply::up_stops_on_a_migration_lib_does_not_name::postgres ... ok
+test migration::orchestrator::tests::both_folders_are_read_and_the_model_tables_returned ... ok
+test migration::orchestrator::tests::decimal_shrinks_at_their_boundaries ... ok
+test migration::orchestrator::tests::apply::up_finishes_only_the_migrations_the_database_applied::postgres ... ok
+test migration::orchestrator::tests::every_generated_migration_starts_with_the_waiting_tag ... ok
+test migration::orchestrator::tests::every_stage_has_its_own_place ... ok
+test migration::orchestrator::tests::every_enum_declared_twice_is_named_at_once ... ok
+   Compiling fake_migration v0.0.0 (C:\Users\allio\AppData\Local\Temp\rq_atomic_34ea551b-ec98-4bd0-b305-5381c8c50261\migration)
+   Compiling fake_migration v0.0.0 (C:\Users\allio\AppData\Local\Temp\rq_atomic_a879c218-eeaa-4ee2-bc7f-e5e7329ac584\migration)
+    Blocking waiting for file lock on package cache
+   Compiling fake_migration v0.0.0 (C:\Users\allio\AppData\Local\Temp\rq_atomic_be07e3dc-09f6-4a2a-8d39-700a85a93be0\migration)
+   Compiling fake_migration v0.0.0 (C:\Users\allio\AppData\Local\Temp\rq_atomic_d71177c4-3c43-4a35-8655-0ee84ee28d5b\migration)
+   Compiling fake_migration v0.0.0 (C:\Users\allio\AppData\Local\Temp\rq_atomic_c5a2eb32-7657-43af-a497-5fe75e43e914\migration)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.80s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_5e71fbfa-b6b8-406c-b333-168e4b7d9bd0\migration\target\debug\fake_migration.exe up`
+test migration::orchestrator::tests::apply::up_records_what_it_applied::mysql ... ok
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.85s
+   Compiling fake_migration v0.0.0 (C:\Users\allio\AppData\Local\Temp\rq_atomic_7279c466-fb6e-4d7c-94a8-449d8020060a\migration)
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_1b03141b-2a2a-49b0-aed8-1f9ab05f24c7\migration\target\debug\fake_migration.exe up`
+test migration::orchestrator::tests::apply::a_crate_that_fails_stops_the_command::postgres ... ok
+   Compiling fake_migration v0.0.0 (C:\Users\allio\AppData\Local\Temp\rq_atomic_da529cef-ed70-42e7-a327-49b6afa9a018\migration)
+test migration::orchestrator::tests::every_table_let_through_is_migrated::sqlite ... ok
+test migration::orchestrator::tests::every_table_let_through_is_migrated::mysql ... ok
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.05s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_1b03141b-2a2a-49b0-aed8-1f9ab05f24c7\migration\target\debug\fake_migration.exe up`
+   Compiling fake_migration v0.0.0 (C:\Users\allio\AppData\Local\Temp\rq_atomic_8aaceff8-a324-42a6-a0c8-d8fd1eba6b0d\migration)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.11s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.03s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_34ea551b-ec98-4bd0-b305-5381c8c50261\migration\target\debug\fake_migration.exe up`
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_a879c218-eeaa-4ee2-bc7f-e5e7329ac584\migration\target\debug\fake_migration.exe up`
+test migration::orchestrator::tests::every_table_refused_writes_no_migration::sqlite ... ok
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.03s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_1b03141b-2a2a-49b0-aed8-1f9ab05f24c7\migration\target\debug\fake_migration.exe up`
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.95s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_d71177c4-3c43-4a35-8655-0ee84ee28d5b\migration\target\debug\fake_migration.exe up`
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.00s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_be07e3dc-09f6-4a2a-8d39-700a85a93be0\migration\target\debug\fake_migration.exe up`
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.99s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_c5a2eb32-7657-43af-a497-5fe75e43e914\migration\target\debug\fake_migration.exe up`
+test migration::orchestrator::tests::apply::up_records_what_it_applied::postgres ... ok
+test migration::orchestrator::tests::apply::up_with_nothing_waiting_changes_nothing::sqlite ... ok
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.95s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_7279c466-fb6e-4d7c-94a8-449d8020060a\migration\target\debug\fake_migration.exe up`
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.03s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_34ea551b-ec98-4bd0-b305-5381c8c50261\migration\target\debug\fake_migration.exe up`
+test migration::orchestrator::tests::every_table_let_through_is_migrated::postgres ... ok
+test migration::orchestrator::tests::existing_targets_do_not_change_the_creation_order ... ok
+test migration::orchestrator::tests::extend_blocks_are_planned_until_their_snapshot_matches ... ok
+test migration::orchestrator::tests::every_table_refused_writes_no_migration::mysql ... ok
+test migration::orchestrator::tests::every_table_with_a_changed_key_is_named_at_once::sqlite ... ok
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.93s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_da529cef-ed70-42e7-a327-49b6afa9a018\migration\target\debug\fake_migration.exe up`
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.03s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_a879c218-eeaa-4ee2-bc7f-e5e7329ac584\migration\target\debug\fake_migration.exe up`
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.03s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_34ea551b-ec98-4bd0-b305-5381c8c50261\migration\target\debug\fake_migration.exe up`
+test migration::orchestrator::tests::apply::up_writes_again_a_snapshot_of_a_former_format::sqlite ... ok
+test migration::orchestrator::tests::every_table_with_a_changed_key_is_named_at_once::mysql ... ok
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.04s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_be07e3dc-09f6-4a2a-8d39-700a85a93be0\migration\target\debug\fake_migration.exe up`
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.95s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_8aaceff8-a324-42a6-a0c8-d8fd1eba6b0d\migration\target\debug\fake_migration.exe up`
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.03s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_d71177c4-3c43-4a35-8655-0ee84ee28d5b\migration\target\debug\fake_migration.exe up`
+   Compiling fake_migration v0.0.0 (C:\Users\allio\AppData\Local\Temp\rq_atomic_1efc43d1-93f7-41c8-9016-2431de4f6d91\migration)
+test migration::orchestrator::tests::generation::a_column_added_dropped_or_renamed_is_one_statement_and_its_inverse::sqlite ... ok
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.03s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_a879c218-eeaa-4ee2-bc7f-e5e7329ac584\migration\target\debug\fake_migration.exe up`
+test migration::orchestrator::tests::every_table_refused_writes_no_migration::postgres ... ok
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.03s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_da529cef-ed70-42e7-a327-49b6afa9a018\migration\target\debug\fake_migration.exe up`
+test migration::orchestrator::tests::generation::a_column_entering_or_leaving_an_enum_is_cast_both_ways::sqlite ... ok
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.04s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_be07e3dc-09f6-4a2a-8d39-700a85a93be0\migration\target\debug\fake_migration.exe up`
+test migration::orchestrator::tests::apply::up_with_nothing_waiting_changes_nothing::mysql ... ok
+test migration::orchestrator::tests::generation::a_created_table_writes_every_column_type_in_the_order_of_the_model::sqlite ... ok
+test migration::orchestrator::tests::generation::a_created_table_writes_every_column_type_in_the_order_of_the_model::mysql ... ok
+test migration::orchestrator::tests::every_table_with_a_changed_key_is_named_at_once::postgres ... ok
+   Compiling fake_migration v0.0.0 (C:\Users\allio\AppData\Local\Temp\rq_atomic_e4a98361-8f01-45f5-84db-99e8bd749f3c\migration)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.03s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_d71177c4-3c43-4a35-8655-0ee84ee28d5b\migration\target\debug\fake_migration.exe up`
+test migration::orchestrator::tests::apply::up_writes_again_a_snapshot_of_a_former_format::mysql ... ok
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.87s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_1efc43d1-93f7-41c8-9016-2431de4f6d91\migration\target\debug\fake_migration.exe up`
+test migration::orchestrator::tests::generation::a_dropped_table_comes_back_from_its_way_back::sqlite ... ok
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.03s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_da529cef-ed70-42e7-a327-49b6afa9a018\migration\target\debug\fake_migration.exe up`
+test migration::orchestrator::tests::generation::a_created_table_writes_every_column_type_in_the_order_of_the_model::postgres ... ok
+test migration::orchestrator::tests::apply::up_with_nothing_waiting_changes_nothing::postgres ... ok
+test migration::orchestrator::tests::generation::a_column_entering_or_leaving_an_enum_is_cast_both_ways::mysql ... ok
+test migration::orchestrator::tests::generation::a_dropped_table_comes_back_from_its_way_back::mysql ... ok
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.98s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_e4a98361-8f01-45f5-84db-99e8bd749f3c\migration\target\debug\fake_migration.exe up`
+   Compiling fake_migration v0.0.0 (C:\Users\allio\AppData\Local\Temp\rq_atomic_27333c3a-e851-451f-817c-5bbf2b2d7008\migration)
+test migration::orchestrator::tests::generation::a_key_dropped_is_added_again_by_its_way_back::sqlite ... ok
+   Compiling fake_migration v0.0.0 (C:\Users\allio\AppData\Local\Temp\rq_atomic_7e016b4f-e6b5-49a0-aa7d-503ea724bb68\migration)
+test migration::orchestrator::tests::apply::up_writes_again_a_snapshot_of_a_former_format::postgres ... ok
+test migration::orchestrator::tests::generation::a_dropped_table_comes_back_from_its_way_back::postgres ... ok
+test migration::orchestrator::tests::generation::a_column_added_dropped_or_renamed_is_one_statement_and_its_inverse::mysql ... ok
+test migration::orchestrator::tests::generation::a_key_to_its_own_table_stays_in_the_table::mysql ... ok
+test migration::orchestrator::tests::generation::a_key_added_later_keeps_its_actions_and_its_way_back::sqlite ... ok
+test migration::orchestrator::tests::generation::a_key_dropped_is_added_again_by_its_way_back::mysql ... ok
+test migration::orchestrator::tests::generation::a_key_to_its_own_table_stays_in_the_table::sqlite ... ok
+test migration::orchestrator::tests::generation::a_paused_model_has_no_file_not_even_for_its_enum::sqlite ... ok
+test migration::orchestrator::tests::generation::a_column_entering_or_leaving_an_enum_is_cast_both_ways::postgres ... ok
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.93s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_27333c3a-e851-451f-817c-5bbf2b2d7008\migration\target\debug\fake_migration.exe up`
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.88s
+test migration::orchestrator::tests::generation::a_paused_model_has_no_file_not_even_for_its_enum::mysql ... ok
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_7e016b4f-e6b5-49a0-aa7d-503ea724bb68\migration\target\debug\fake_migration.exe up`
+test migration::orchestrator::tests::generation::a_key_to_its_own_table_stays_in_the_table::postgres ... ok
+test migration::orchestrator::tests::generation::a_key_dropped_is_added_again_by_its_way_back::postgres ... ok
+test migration::orchestrator::tests::generation::a_type_change_is_a_warning_with_nothing_to_undo::sqlite ... ok
+test migration::orchestrator::tests::apply::up_writes_the_snapshot_with_the_key_of_the_project::sqlite ... ok
+   Compiling fake_migration v0.0.0 (C:\Users\allio\AppData\Local\Temp\rq_atomic_b2234e0d-8640-4207-b5b1-8260098363ca\migration)
+test migration::orchestrator::tests::generation::a_type_change_is_a_warning_with_nothing_to_undo::mysql ... ok
+test migration::orchestrator::tests::generation::added_columns_come_in_the_order_of_the_model::sqlite ... ok
+test migration::orchestrator::tests::generation::a_redefined_column_is_written_with_its_new_definition_and_its_old_one_back::sqlite ... ok
+test migration::orchestrator::tests::generation::a_paused_model_has_no_file_not_even_for_its_enum::postgres ... ok
+test migration::orchestrator::tests::generation::an_added_column_has_the_definition_a_created_one_has::sqlite ... ok
+test migration::orchestrator::tests::generation::added_columns_come_in_the_order_of_the_model::mysql ... ok
+test migration::orchestrator::tests::generation::a_column_added_dropped_or_renamed_is_one_statement_and_its_inverse::postgres ... ok
+test migration::orchestrator::tests::generation::an_altered_table_runs_its_statements_in_order_and_undoes_them_backwards::sqlite ... ok
+test migration::orchestrator::tests::generation::an_added_column_has_the_definition_a_created_one_has::mysql ... ok
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.94s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_b2234e0d-8640-4207-b5b1-8260098363ca\migration\target\debug\fake_migration.exe up`
+test migration::orchestrator::tests::generation::an_extension_alters_the_table_of_the_framework_like_a_model::sqlite ... ok
+test migration::orchestrator::tests::generation::a_type_change_is_a_warning_with_nothing_to_undo::postgres ... ok
+test migration::orchestrator::tests::generation::a_key_added_later_keeps_its_actions_and_its_way_back::mysql ... ok
+test migration::orchestrator::tests::generation::an_altered_table_runs_its_statements_in_order_and_undoes_them_backwards::mysql ... ok
+test migration::orchestrator::tests::generation::an_extension_alters_the_table_of_the_framework_like_a_model::mysql ... ok
+test migration::orchestrator::tests::generation::added_columns_come_in_the_order_of_the_model::postgres ... ok
+   Compiling fake_migration v0.0.0 (C:\Users\allio\AppData\Local\Temp\rq_atomic_82826192-2c5e-4709-a90c-9a6be74e12c1\migration)
+test migration::orchestrator::tests::apply::up_writes_the_snapshot_with_the_key_of_the_project::mysql ... ok
+test migration::orchestrator::tests::generation::an_added_column_has_the_definition_a_created_one_has::postgres ... ok
+test migration::orchestrator::tests::generation::lib_names_the_framework_first_and_each_file_once_in_run_order::sqlite ... ok
+test migration::orchestrator::tests::generation::tables_pointing_to_each_other_close_their_cycle_with_a_key_of_their_own::sqlite ... ok
+test migration::orchestrator::tests::generation::tables_pointing_to_each_other_close_their_cycle_with_a_key_of_their_own::mysql ... ok
+test migration::orchestrator::tests::generation::an_extension_alters_the_table_of_the_framework_like_a_model::postgres ... ok
+test migration::orchestrator::tests::generation::an_altered_table_runs_its_statements_in_order_and_undoes_them_backwards::postgres ... ok
+test migration::orchestrator::tests::generation::lib_names_the_framework_first_and_each_file_once_in_run_order::mysql ... ok
+test migration::orchestrator::tests::generation::an_index_is_created_and_dropped_with_its_way_back::sqlite ... ok
+test migration::orchestrator::tests::generation::the_five_actions_of_a_key_are_written_for_delete_and_for_update::sqlite ... ok
+test migration::orchestrator::tests::generation::the_files_of_a_run_come_in_five_stages::sqlite ... ok
+test migration::orchestrator::tests::generation::the_five_actions_of_a_key_are_written_for_delete_and_for_update::mysql ... ok
+test migration::orchestrator::tests::generation::tables_pointing_to_each_other_close_their_cycle_with_a_key_of_their_own::postgres ... ok
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.14s
+     Running `C:\Users\allio\AppData\Local\Temp\rq_atomic_82826192-2c5e-4709-a90c-9a6be74e12c1\migration\target\debug\fake_migration.exe up`
+test migration::orchestrator::tests::generation::the_key_of_a_table_follows_the_model_and_the_project::sqlite ... ok
+test migration::orchestrator::tests::generation::the_files_of_a_run_come_in_five_stages::mysql ... ok
+test migration::orchestrator::tests::generation::the_five_actions_of_a_key_are_written_for_delete_and_for_update::postgres ... ok
+test migration::orchestrator::tests::generation::lib_names_the_framework_first_and_each_file_once_in_run_order::postgres ... ok
+test migration::orchestrator::tests::generation::the_tables_of_a_run_are_ordered_by_what_they_do_to_the_schema::sqlite ... ok
+test migration::orchestrator::tests::generation::a_key_added_later_keeps_its_actions_and_its_way_back::postgres ... ok
+test migration::orchestrator::tests::identifier_lengths_at_the_postgres_limit ... ok
+test migration::orchestrator::tests::length_shrinks_at_their_boundaries ... ok
+test migration::orchestrator::tests::lib_entries_are_read_whatever_the_layout ... ok
+test migration::orchestrator::tests::generation::the_key_of_a_table_follows_the_model_and_the_project::mysql ... ok
+test migration::orchestrator::tests::apply::up_writes_the_snapshot_with_the_key_of_the_project::postgres ... ok
+test migration::orchestrator::tests::makemigrations_refuses_a_project_without_its_migration_crate::sqlite ... ok
+test migration::orchestrator::tests::makemigrations_refuses_a_project_without_its_migration_crate::mysql ... ok
+test migration::orchestrator::tests::generation::a_redefined_column_is_written_with_its_new_definition_and_its_old_one_back::mysql ... ok
+test migration::orchestrator::tests::migrations_that_follow_each_other_pass ... ok
+test migration::orchestrator::tests::generation::the_tables_of_a_run_are_ordered_by_what_they_do_to_the_schema::mysql ... ok
+test migration::orchestrator::tests::nothing_is_generated_for_a_paused_model::sqlite ... ok
+test migration::orchestrator::tests::only_keys_to_later_new_tables_wait ... ok
+test migration::orchestrator::tests::only_plain_type_changes_are_reported_as_unmigrated ... ok
+test migration::orchestrator::tests::only_old_snapshots_the_batch_leaves_are_upgraded ... ok
+test migration::orchestrator::tests::generation::the_files_of_a_run_come_in_five_stages::postgres ... ok
+test migration::orchestrator::tests::only_the_removed_block_loses_its_columns::sqlite ... ok
+test migration::orchestrator::tests::makemigrations_refuses_a_project_without_its_migration_crate::postgres ... ok
+test migration::orchestrator::tests::nothing_is_generated_for_a_paused_model::mysql ... ok
+test migration::orchestrator::tests::refusals::a_file_that_cannot_be_read_is_refused::sqlite ... ok
+test migration::orchestrator::tests::generation::the_values_of_an_enum_are_renamed_then_added_then_taken_out::sqlite ... ok
+test migration::orchestrator::tests::only_the_removed_block_loses_its_columns::mysql ... ok
+test migration::orchestrator::tests::generation::the_key_of_a_table_follows_the_model_and_the_project::postgres ... ok
+test migration::orchestrator::tests::refusals::a_file_that_cannot_be_read_is_refused::mysql ... ok
+test migration::orchestrator::tests::generation::the_tables_of_a_run_are_ordered_by_what_they_do_to_the_schema::postgres ... ok
+test migration::orchestrator::tests::refusals::a_folder_named_like_a_snapshot_stops_the_command::sqlite ... ok
+test migration::orchestrator::tests::refusals::a_harmless_change_needs_no_force::sqlite ... ok
+test migration::orchestrator::tests::nothing_is_generated_for_a_paused_model::postgres ... ok
+test migration::orchestrator::tests::generation::an_index_is_created_and_dropped_with_its_way_back::mysql ... ok
+test migration::orchestrator::tests::refusals::a_migration_the_database_knows_and_lib_does_not_is_refused::sqlite ... ok
+test migration::orchestrator::tests::only_the_removed_block_loses_its_columns::postgres ... ok
+test migration::orchestrator::tests::refusals::a_file_that_cannot_be_read_is_refused::postgres ... ok
+test migration::orchestrator::tests::refusals::a_missing_entities_folder_is_refused::sqlite ... ok
+test migration::orchestrator::tests::refusals::a_harmless_change_needs_no_force::mysql ... ok
+test migration::orchestrator::tests::refusals::a_folder_named_like_a_snapshot_stops_the_command::mysql ... ok
+test migration::orchestrator::tests::refusals::a_missing_entities_folder_is_refused::mysql ... ok
+test migration::orchestrator::tests::refusals::a_model_that_cannot_be_read_is_refused::sqlite ... ok
+test migration::orchestrator::tests::refusals::a_migration_the_database_knows_and_lib_does_not_is_refused::mysql ... ok
+test migration::orchestrator::tests::refusals::a_narrowing_with_no_limit_names_the_default ... ok
+test migration::orchestrator::tests::refusals::a_name_of_64_characters_is_refused_and_one_of_63_is_not::sqlite ... ok
+test migration::orchestrator::tests::refusals::a_project_without_runique_is_refused_before_anything_is_written::mysql ... ok
+test migration::orchestrator::tests::refusals::a_harmless_change_needs_no_force::postgres ... ok
+test migration::orchestrator::tests::refusals::a_removed_value_is_refused_when_a_column_uses_its_enum ... ok
+test migration::orchestrator::tests::refusals::a_removed_value_passes_when_it_is_merged_or_no_column_uses_it ... ok
+test migration::orchestrator::tests::refusals::a_missing_entities_folder_is_refused::postgres ... ok
+test migration::orchestrator::tests::generation::a_redefined_column_is_written_with_its_new_definition_and_its_old_one_back::postgres ... ok
+test migration::orchestrator::tests::refusals::a_project_without_runique_is_refused_before_anything_is_written::sqlite ... ok
+test migration::orchestrator::tests::refusals::a_snapshot_file_says_what_is_wrong_with_it ... ok
+test migration::orchestrator::tests::generation::the_values_of_an_enum_are_renamed_then_added_then_taken_out::mysql ... ok
+test migration::orchestrator::tests::refusals::a_model_that_cannot_be_read_is_refused::mysql ... ok
+test migration::orchestrator::tests::refusals::a_name_of_64_characters_is_refused_and_one_of_63_is_not::mysql ... ok
+test migration::orchestrator::tests::refusals::a_rename_with_a_key_to_a_table_of_the_same_run_is_refused::sqlite ... ok
+test migration::orchestrator::tests::refusals::a_snapshot_named_after_something_else_is_refused::sqlite ... ok
+test migration::orchestrator::tests::refusals::a_migration_the_database_knows_and_lib_does_not_is_refused::postgres ... ok
+test migration::orchestrator::tests::refusals::a_project_without_runique_is_refused_before_anything_is_written::postgres ... ok
+test migration::orchestrator::tests::refusals::a_folder_named_like_a_snapshot_stops_the_command::postgres ... ok
+test migration::orchestrator::tests::refusals::an_answer_of_cargo_that_is_not_json_is_refused::sqlite ... ok
+test migration::orchestrator::tests::refusals::an_enum_snapshot_file_says_what_is_wrong_with_it ... ok
+test migration::orchestrator::tests::refusals::a_snapshot_that_is_not_one_is_refused_by_its_path::sqlite ... ok
+test migration::orchestrator::tests::refusals::an_answer_of_cargo_that_is_not_json_is_refused::mysql ... ok
+test migration::orchestrator::tests::refusals::an_extend_that_cannot_be_read_is_refused::sqlite ... ok
+test migration::orchestrator::tests::refusals::a_snapshot_named_after_something_else_is_refused::mysql ... ok
+test migration::orchestrator::tests::refusals::an_extend_that_cannot_be_read_is_refused::mysql ... ok
+test migration::orchestrator::tests::refusals::each_destructive_change_is_reported_by_its_own_line ... ok
+test migration::orchestrator::tests::refusals::an_answer_of_cargo_that_is_not_json_is_refused::postgres ... ok
+test migration::orchestrator::tests::refusals::the_names_too_long_are_listed_with_their_length ... ok
+test migration::orchestrator::tests::refusals::a_name_of_64_characters_is_refused_and_one_of_63_is_not::postgres ... ok
+test migration::orchestrator::tests::generation::an_index_is_created_and_dropped_with_its_way_back::postgres ... ok
+test migration::orchestrator::tests::refusals::a_model_that_cannot_be_read_is_refused::postgres ... ok
+test migration::orchestrator::tests::refusals::a_rename_with_a_key_to_a_table_of_the_same_run_is_refused::mysql ... ok
+test migration::orchestrator::tests::refusals::two_models_in_one_file_are_refused::sqlite ... ok
+test migration::orchestrator::tests::refusals::two_tables_changed_from_the_same_one_are_refused::sqlite ... ok
+test migration::orchestrator::tests::removing_a_marker_leaves_the_rest_byte_for_byte ... ok
+test migration::orchestrator::tests::renamed_tables_run_first ... ok
+test migration::orchestrator::tests::generation::the_values_of_an_enum_are_renamed_then_added_then_taken_out::postgres ... ok
+test migration::orchestrator::tests::refusals::a_snapshot_that_is_not_one_is_refused_by_its_path::mysql ... ok
+test migration::orchestrator::tests::refusals::an_extend_that_cannot_be_read_is_refused::postgres ... ok
+test migration::orchestrator::tests::refusals::a_snapshot_named_after_something_else_is_refused::postgres ... ok
+test migration::orchestrator::tests::refusals::two_models_in_one_file_are_refused::mysql ... ok
+test migration::orchestrator::tests::run::test_run_alter_ajout_colonne_nullable::sqlite ... ok
+test migration::orchestrator::tests::run::test_run_alter_cree_fichier_alter::sqlite ... ok
+test migration::orchestrator::tests::refusals::two_tables_changed_from_the_same_one_are_refused::mysql ... ok
+test migration::orchestrator::tests::run::test_run_alter_ajout_colonne_nullable::mysql ... ok
+test migration::orchestrator::tests::apply::an_unreachable_database_launches_nothing::mysql ... ok
+test migration::orchestrator::tests::refusals::a_rename_with_a_key_to_a_table_of_the_same_run_is_refused::postgres ... ok
+test migration::orchestrator::tests::run::test_run_alter_snapshot_mis_a_jour::sqlite ... ok
+test migration::orchestrator::tests::run::test_run_cree_fichier_seaorm_create::sqlite ... ok
+test migration::orchestrator::tests::run::test_run_alter_cree_fichier_alter::mysql ... ok
+test migration::orchestrator::tests::run::test_run_cree_fichier_seaorm_create::mysql ... ok
+test migration::orchestrator::tests::run::test_run_cree_lib_rs::sqlite ... ok
+test migration::orchestrator::tests::refusals::two_models_in_one_file_are_refused::postgres ... ok
+test migration::orchestrator::tests::apply::an_unreachable_database_launches_nothing::postgres ... ok
+test migration::orchestrator::tests::run::test_run_cree_lib_rs::mysql ... ok
+test migration::orchestrator::tests::run::test_run_cree_snapshot::sqlite ... ok
+test migration::orchestrator::tests::run::test_run_alter_snapshot_mis_a_jour::mysql ... ok
+test migration::orchestrator::tests::refusals::every_destructive_change_is_refused_without_force_and_written_with_it::sqlite ... ok
+test migration::orchestrator::tests::run::test_run_cycle_de_fk_place_la_cle_selon_le_moteur::sqlite ... ok
+test migration::orchestrator::tests::run::test_run_deux_entites::sqlite ... ok
+test migration::orchestrator::tests::run::test_run_alter_ajout_colonne_nullable::postgres ... ok
+test migration::orchestrator::tests::refusals::a_snapshot_that_is_not_one_is_refused_by_its_path::postgres ... ok
+test migration::orchestrator::tests::run::test_run_dossier_entites_vide::sqlite ... ok
+test migration::orchestrator::tests::run::test_run_cycle_de_fk_place_la_cle_selon_le_moteur::mysql ... ok
+test migration::orchestrator::tests::refusals::two_tables_changed_from_the_same_one_are_refused::postgres ... ok
+test migration::orchestrator::tests::run::test_run_dossier_inexistant_retourne_err::sqlite ... ok
+test migration::orchestrator::tests::run::test_run_cree_snapshot::mysql ... ok
+test migration::orchestrator::tests::run::test_run_cree_fichier_seaorm_create::postgres ... ok
+test migration::orchestrator::tests::run::test_run_alter_cree_fichier_alter::postgres ... ok
+test migration::orchestrator::tests::run::test_run_dossier_inexistant_retourne_err::mysql ... ok
+test migration::orchestrator::tests::run::test_run_dossier_entites_vide::mysql ... ok
+test migration::orchestrator::tests::run::test_run_cree_lib_rs::postgres ... ok
+test migration::orchestrator::tests::run::test_run_drop_colonne_avec_force_genere_migration::sqlite ... ok
+test migration::orchestrator::tests::run::test_run_drop_colonne_sans_force_retourne_err::sqlite ... ok
+test migration::orchestrator::tests::run::test_run_deux_entites::mysql ... ok
+test migration::orchestrator::tests::run::test_run_idempotent_meme_entite::sqlite ... ok
+test migration::orchestrator::tests::run::test_run_dossier_inexistant_retourne_err::postgres ... ok
+test migration::orchestrator::tests::run::test_run_cycle_de_fk_place_la_cle_selon_le_moteur::postgres ... ok
+test migration::orchestrator::tests::run::test_run_ignore_fichier_sans_macro::sqlite ... ok
+test migration::orchestrator::tests::run::test_run_cree_snapshot::postgres ... ok
+test migration::orchestrator::tests::run::test_run_ignore_fichier_sans_macro::mysql ... ok
+test migration::orchestrator::tests::run::test_run_dossier_entites_vide::postgres ... ok
+test migration::orchestrator::tests::run::test_run_alter_snapshot_mis_a_jour::postgres ... ok
+test migration::orchestrator::tests::run::test_run_ignore_mod_rs::sqlite ... ok
+test migration::orchestrator::tests::run::test_run_drop_colonne_sans_force_retourne_err::mysql ... ok
+test migration::orchestrator::tests::run::test_run_index_sur_chaque_fk::sqlite ... ok
+test migration::orchestrator::tests::run::test_run_drop_colonne_avec_force_genere_migration::mysql ... ok
+test migration::orchestrator::tests::run::test_run_lib_rs_pas_duplique_au_second_run::sqlite ... ok
+test migration::orchestrator::tests::run::test_run_idempotent_meme_entite::mysql ... ok
+test migration::orchestrator::tests::run::test_run_deux_entites::postgres ... ok
+test migration::orchestrator::tests::run::test_run_index_sur_chaque_fk::mysql ... ok
+test migration::orchestrator::tests::run::test_run_plusieurs_entites_plusieurs_runs::sqlite ... ok
+test migration::orchestrator::tests::run::test_run_ignore_mod_rs::mysql ... ok
+test migration::orchestrator::tests::run::test_run_snapshot_ancien_rafraichi_puis_longueur_suivie::sqlite ... ok
+test migration::orchestrator::tests::run::test_run_ignore_fichier_sans_macro::postgres ... ok
+test migration::orchestrator::tests::run::test_run_trois_entites::sqlite ... ok
+test migration::orchestrator::tests::several_fields_of_a_model_share_its_enum ... ok
+test migration::orchestrator::tests::tables_are_dropped_from_the_one_that_references ... ok
+test migration::orchestrator::tests::the_blocks_of_a_table_are_read_in_the_order_of_their_files ... ok
+test migration::orchestrator::tests::run::test_run_lib_rs_pas_duplique_au_second_run::mysql ... ok
+test migration::orchestrator::tests::run::test_run_drop_colonne_sans_force_retourne_err::postgres ... ok
+test migration::orchestrator::tests::run::test_run_trois_entites::mysql ... ok
+test migration::orchestrator::tests::run::test_run_index_sur_chaque_fk::postgres ... ok
+test migration::orchestrator::tests::run::test_run_idempotent_meme_entite::postgres ... ok
+test migration::orchestrator::tests::the_command_chains_the_migrations_of_a_table::sqlite ... ok
+test migration::orchestrator::tests::run::test_run_drop_colonne_avec_force_genere_migration::postgres ... ok
+test migration::orchestrator::tests::run::test_run_plusieurs_entites_plusieurs_runs::mysql ... ok
+test migration::orchestrator::tests::run::test_run_ignore_mod_rs::postgres ... ok
+test migration::orchestrator::tests::the_command_stops_on_a_bad_snapshot_and_writes_nothing::sqlite ... ok
+test migration::orchestrator::tests::the_command_refuses_parallel_migrations_and_writes_nothing::sqlite ... ok
+test migration::orchestrator::tests::the_command_writes_nothing_when_an_enum_is_declared_twice::sqlite ... ok
+test migration::orchestrator::tests::the_engine_of_a_crate_out_of_the_workspace_is_read_from_its_manifest ... ok
+test migration::orchestrator::tests::run::test_run_snapshot_ancien_rafraichi_puis_longueur_suivie::mysql ... ok
+test migration::orchestrator::tests::the_command_stops_on_a_bad_snapshot_and_writes_nothing::mysql ... ok
+test migration::orchestrator::tests::run::test_run_lib_rs_pas_duplique_au_second_run::postgres ... ok
+test migration::orchestrator::tests::the_extended_tables_are_the_snapshots_of_their_folder ... ok
+test migration::orchestrator::tests::the_files_of_a_stage_keep_the_order_they_were_given_in ... ok
+test migration::orchestrator::tests::run::test_run_trois_entites::postgres ... ok
+test migration::orchestrator::tests::the_command_refuses_parallel_migrations_and_writes_nothing::mysql ... ok
+test migration::orchestrator::tests::the_command_writes_nothing_when_an_enum_is_declared_twice::mysql ... ok
+test migration::orchestrator::tests::the_former_name_of_a_renamed_table_is_read_from_its_migration ... ok
+test migration::orchestrator::tests::the_enum_of_an_extension_has_its_own_migrations::sqlite ... ok
+test migration::orchestrator::tests::the_command_chains_the_migrations_of_a_table::mysql ... ok
+test migration::orchestrator::tests::the_former_key_added_again_lets_the_command_run::sqlite ... ok
+test migration::orchestrator::tests::the_command_stops_on_a_bad_snapshot_and_writes_nothing::postgres ... ok
+test migration::orchestrator::tests::the_indexes_and_keys_of_a_renamed_table_take_its_name::sqlite ... ok
+test migration::orchestrator::tests::run::test_run_plusieurs_entites_plusieurs_runs::postgres ... ok
+test migration::orchestrator::tests::the_key_of_a_table_pointing_to_a_renamed_one_follows::sqlite ... ok
+test migration::orchestrator::tests::the_former_key_added_again_lets_the_command_run::mysql ... ok
+test migration::orchestrator::tests::run::test_run_snapshot_ancien_rafraichi_puis_longueur_suivie::postgres ... ok
+test migration::orchestrator::tests::the_command_writes_nothing_when_an_enum_is_declared_twice::postgres ... ok
+test migration::orchestrator::tests::the_command_refuses_parallel_migrations_and_writes_nothing::postgres ... ok
+test migration::orchestrator::tests::the_enum_of_an_extension_has_its_own_migrations::mysql ... ok
+test migration::orchestrator::tests::the_list_tables_of_a_paused_model_are_paused_with_it ... ok
+test migration::orchestrator::tests::the_placeholder_file_goes_only_with_a_plan_that_is_written ... ok
+test migration::orchestrator::tests::the_scan_of_managed_models_pauses_nothing ... ok
+test migration::orchestrator::tests::the_indexes_and_keys_of_a_renamed_table_take_its_name::mysql ... ok
+test migration::orchestrator::tests::the_scan_sets_a_paused_model_aside ... ok
+test migration::orchestrator::tests::the_sea_orm_cli_placeholder_is_removed ... ok
+test migration::orchestrator::tests::the_key_of_a_table_that_stays_is_removed_before_the_drop::sqlite ... ok
+test migration::orchestrator::tests::the_command_chains_the_migrations_of_a_table::postgres ... ok
+test migration::orchestrator::tests::the_stages_of_a_run_come_out_in_their_order ... ok
+test migration::orchestrator::tests::the_last_table_of_a_project_is_dropped_like_any_other::sqlite ... ok
+test migration::orchestrator::tests::the_key_of_a_table_pointing_to_a_renamed_one_follows::mysql ... ok
+test migration::orchestrator::tests::the_key_of_a_table_that_stays_is_removed_before_the_drop::mysql ... ok
+test migration::orchestrator::tests::two_enums_applied_together_are_both_recorded::sqlite ... ok
+test migration::orchestrator::tests::two_migrations_of_a_table_from_the_same_point_are_refused ... ok
+test migration::orchestrator::tests::two_migrations_of_an_enum_from_the_same_point_are_refused ... ok
+test migration::orchestrator::tests::the_snapshots_of_the_tables_follow_the_values_of_their_enum::sqlite ... ok
+test migration::orchestrator::tests::two_models_for_one_table_are_refused_even_when_one_is_paused::sqlite ... ok
+test migration::orchestrator::tests::two_models_with_their_own_enum_names_are_read ... ok
+test migration::orchestrator::tests::two_tables_changed_from_one_are_refused ... ok
+test migration::orchestrator::tests::the_last_table_of_a_project_is_dropped_like_any_other::mysql ... ok
+test migration::orchestrator::tests::two_enums_applied_together_are_both_recorded::mysql ... ok
+test migration::orchestrator::tests::the_indexes_and_keys_of_a_renamed_table_take_its_name::postgres ... ok
+test migration::orchestrator::tests::with_a_reachable_database_the_command_runs ... ok
+test migration::orchestrator::tests::the_enum_of_an_extension_has_its_own_migrations::postgres ... ok
+test migration::orchestrator::tests::the_former_key_added_again_lets_the_command_run::postgres ... ok
+test migration::orchestrator::tests::two_models_for_one_table_are_refused_even_when_one_is_paused::mysql ... ok
+test migration::orchestrator::tests::without_a_snapshot_folder_nothing_is_read ... ok
+test migration::orchestrator::tests::without_any_model_the_framework_migrations_are_wired_in::sqlite ... ok
+test migration::orchestrator::tests::without_cargo_s_answer_the_command_stops ... ok
+test migration::orchestrator::treat::build::builder::tests::a_plan_for_an_engine_holds_what_that_engine_runs ... ok
+test migration::orchestrator::treat::build::builder::tests::down_is_up_read_backwards ... ok
+test migration::orchestrator::treat::build::builder::tests::each_method_writes_its_own_case ... ok
+test migration::orchestrator::treat::build::builder::tests::the_cases_run_in_their_order_whatever_the_order_of_the_calls ... ok
+test migration::orchestrator::treat::build::builder::tests::the_guard_opens_both_bodies ... ok
+test migration::orchestrator::treat::build::builder::tests::the_note_is_written_only_when_nothing_runs ... ok
+test migration::orchestrator::treat::build::content::tests::a_renamed_table_says_the_name_it_had_above_its_change ... ok
+test migration::orchestrator::treat::build::instruction::tests::a_chain_writes_the_instructions_as_given ... ok
+test migration::orchestrator::treat::build::instruction::tests::a_key_is_written_differently_in_a_migration_and_in_a_snapshot ... ok
+test migration::orchestrator::treat::build::instruction::tests::a_snapshot_writes_an_index_without_the_mysql_check ... ok
+test migration::orchestrator::treat::build::instruction::tests::an_engine_runs_what_it_has_something_for ... ok
+test migration::orchestrator::treat::build::instruction::tests::down_is_up_backwards_with_inverses_for_an_engine ... ok
+test migration::orchestrator::treat::build::instruction::tests::every_instruction_has_its_inverse ... ok
+test migration::orchestrator::treat::build::instruction::tests::every_instruction_is_written_by_its_own_function ... ok
+test migration::orchestrator::treat::build::instruction::tests::every_instruction_runs_at_its_place ... ok
+test migration::orchestrator::treat::build::instruction::tests::the_inverse_of_an_inverse_is_the_instruction ... ok
+test migration::orchestrator::treat::build::instruction::tests::the_places_of_up_are_in_the_order_of_the_enum ... ok
+test migration::orchestrator::treat::build::instruction::tests::up_is_the_instructions_in_their_order_for_an_engine ... ok
+test migration::orchestrator::treat::build::seaorm_create_file_path::tests::seaorm_create_file_path_simple ... ok
+test migration::orchestrator::treat::build::seaorm_create_file_path::tests::seaorm_create_file_path_standard ... ok
+test migration::orchestrator::treat::build::seaorm_create_file_path::tests::seaorm_create_module_name_matches_file_stem ... ok
+test migration::orchestrator::treat::build::seaorm_create_module_name::tests::seaorm_create_module_name_format ... ok
+test migration::orchestrator::treat::build::seaorm_create_module_name::tests::seaorm_create_module_name_simple ... ok
+test migration::orchestrator::treat::build::written::tests::each_file_is_written_in_the_order_of_the_plan ... ok
+test migration::orchestrator::validate::folder::planned_lib::tests::a_dropped_module_leaves_lib_with_its_entry ... ok
+test migration::orchestrator::validate::folder::planned_lib::tests::a_lib_already_as_it_should_be_is_left_alone ... ok
+test migration::orchestrator::validate::folder::planned_lib::tests::a_lib_without_the_framework_migrations_is_planned_even_without_a_module ... ok
+test migration::orchestrator::validate::folder::planned_lib::tests::modules_are_registered_once_in_the_order_given ... ok
+test migration::orchestrator::validate::folder::planned_lib::tests::nothing_is_planned_without_a_lib_and_without_a_module ... ok
+test migration::runtime::engine::tests::an_unsupported_engine_is_named_in_the_error ... ok
+test migration::orchestrator::tests::the_key_of_a_table_pointing_to_a_renamed_one_follows::postgres ... ok
+test migration::runtime::engine::tests::the_engine_is_read_on_the_connection ... ok
+test migration::runtime::launch::tests::a_launch_that_fails_leaves_nothing ... ok
+test migration::runtime::launch::tests::a_launch_that_passes_applies_and_records_every_migration ... ok
+test migration::runtime::launch::tests::the_project_s_migrations_are_listed_with_their_state ... ok
+test migration::runtime::launch::tests::only_the_steps_asked_for_are_applied ... ok
+test migration::runtime::tests::a_place_that_does_not_exist_is_an_error ... ok
+test migration::runtime::tests::creating_an_enum_and_adding_a_value_are_nothing_on_sqlite ... ok
+test migration::runtime::tests::a_place_that_is_not_given_keeps_its_rows ... ok
+test migration::runtime::tests::dropping_an_enum_type_is_nothing_on_sqlite ... ok
+test migration::runtime::tests::renaming_an_enum_is_nothing_on_sqlite ... ok
+test migration::runtime::tests::sqlite_refuses_a_key_change_on_an_existing_table ... ok
+test migration::tests::changes::destructive_guard::cascade_fk_on_existing_table_is_destructive ... ok
+test migration::runtime::tests::renaming_a_value_updates_the_rows_of_every_place_on_sqlite ... ok
+test migration::tests::changes::destructive_guard::cascade_fk_on_new_table_is_not_destructive ... ok
+test migration::tests::changes::destructive_matrix::a_dropped_table_is_listed_with_the_other_destructive_elements ... ok
+test migration::tests::changes::destructive_guard::drop_column_is_destructive ... ok
+test migration::tests::changes::destructive_matrix::destructive_drop_fk_is_flagged ... ok
+test migration::tests::changes::destructive_matrix::a_dropped_table_lists_the_enum_types_that_go_with_it ... ok
+test migration::tests::changes::destructive_matrix::destructive_nullable_to_not_null_is_flagged ... ok
+test migration::tests::changes::destructive_matrix::destructive_type_change_is_flagged ... ok
+test migration::tests::changes::destructive_matrix::non_destructive_change_yields_no_messages ... ok
+test migration::tests::changes::table_order::topological_sort_creates_referenced_table_first ... ok
+test migration::tests::changes::table_order::topological_sort_ignores_fk_to_existing_table ... ok
+test migration::tests::changes::table_order::topological_sort_orders_a_fk_chain ... ok
+test migration::tests::diff::column_lengths::a_first_precision_on_an_old_decimal_needs_force ... ok
+test migration::tests::diff::column_lengths::a_precision_change_is_an_alter ... ok
+test migration::tests::diff::column_lengths::a_precision_losing_digits_needs_force ... ok
+test migration::tests::diff::column_lengths::declared_length_reaches_the_create_file ... ok
+test migration::tests::diff::column_lengths::email_and_binary_columns_get_their_length ... ok
+test migration::tests::diff::column_lengths::growing_a_length_is_a_plain_alter ... ok
+test migration::tests::diff::column_lengths::shrinking_a_length_needs_force ... ok
+test migration::tests::diff::column_lengths::snapshot_round_trips_the_decimal_precision ... ok
+test migration::orchestrator::tests::the_snapshots_of_the_tables_follow_the_values_of_their_enum::mysql ... ok
+test migration::tests::diff::column_lengths::snapshot_round_trips_the_length ... ok
+test migration::tests::diff::column_rename::column_rename_down_reverses ... ok
+test migration::tests::diff::column_rename::column_rename_is_detected_via_hint ... ok
+test migration::orchestrator::tests::where_the_column_is_text_the_enum_is_still_recorded::sqlite ... ok
+test migration::tests::diff::column_rename::column_rename_sql_is_portable_across_engines ... ok
+test migration::tests::diff::column_lengths::a_snapshot_from_before_lengths_takes_the_model_lengths ... ok
+test migration::tests::diff::column_rename::column_rename_without_hint_is_drop_add ... ok
+test migration::tests::diff::column_rename::outdated_changed_from_becomes_an_add ... ok
+test migration::tests::diff::column_rename::extend_column_rename_is_detected ... ok
+test migration::tests::diff::column_renamed_and_modified::a_column_only_modified_is_still_modified ... ok
+test migration::tests::diff::column_renamed_and_modified::a_column_only_renamed_is_not_modified ... ok
+test migration::tests::diff::column_renamed_and_modified::an_outdated_rename_compares_nothing ... ok
+test migration::tests::diff::column_renamed_and_modified::a_renamed_column_that_also_changed_is_modified_under_its_new_name ... ok
+test migration::tests::diff::column_renamed_and_modified::the_migration_renames_then_modifies_and_goes_back_in_reverse ... ok
+test migration::tests::diff::column_renamed_and_modified::only_the_renamed_column_that_changed_is_modified ... ok
+test migration::tests::diff::enum_object::a_former_enum_is_taken_once ... ok
+test migration::tests::diff::enum_object::a_declaration_that_does_not_hold_renames_nothing ... ok
+test migration::tests::diff::enum_object::a_rename_an_addition_and_a_removal_are_not_confused ... ok
+test migration::tests::diff::enum_object::a_renamed_enum_has_its_values_compared_with_the_former_ones ... ok
+test migration::tests::diff::column_renamed_and_modified::the_modification_of_a_renamed_column_reaches_the_destructive_guard ... ok
+test migration::tests::diff::enum_object::a_renamed_enum_may_be_used_by_more_columns ... ok
+test migration::tests::diff::enum_object::a_value_changed_from_another_is_renamed ... ok
+test migration::tests::diff::column_renamed_and_modified::every_kind_of_change_is_seen_on_a_renamed_column ... ok
+test migration::tests::diff::enum_object::a_value_changed_in_place_without_a_declaration_is_not_renamed ... ok
+test migration::tests::diff::enum_object::a_value_inserted_before_another_is_added_not_renamed ... ok
+test migration::tests::diff::enum_object::a_value_merged_into_an_existing_one_says_where_its_rows_go ... ok
+test migration::tests::diff::enum_object::an_enum_as_its_snapshot_has_it_has_nothing_to_migrate ... ok
+test migration::tests::diff::enum_object::an_enum_is_matched_to_the_snapshot_of_its_own_name ... ok
+test migration::tests::diff::enum_object::an_enum_is_not_renamed_while_the_former_one_is_still_declared ... ok
+test migration::tests::diff::enum_object::an_enum_is_not_renamed_without_a_column_in_common ... ok
+test migration::tests::diff::enum_object::an_enum_the_database_has_is_never_the_new_name_of_another ... ok
+test migration::tests::diff::enum_object::an_enum_the_models_no_longer_declare_is_left_out ... ok
+test migration::tests::diff::enum_object::an_enum_whose_column_now_uses_a_new_one_is_renamed ... ok
+test migration::tests::diff::enum_object::an_enum_without_a_snapshot_is_created_with_its_values ... ok
+test migration::tests::diff::enum_object::each_renamed_enum_follows_its_own_column ... ok
+test migration::tests::diff::enum_object::only_the_enums_with_something_to_migrate_come_out ... ok
+test migration::tests::diff::enum_object::several_values_are_renamed_each_at_its_place ... ok
+test migration::tests::diff::enum_object::the_places_alone_are_not_a_change ... ok
+test migration::tests::diff::enum_object::values_added_are_given_in_the_order_of_the_model ... ok
+test migration::tests::diff::enum_object::values_put_in_another_order_are_no_change ... ok
+test migration::tests::diff::enum_object::values_taken_out_are_given_in_the_order_of_the_snapshot ... ok
+test migration::tests::diff::enum_values::a_value_merged_into_an_existing_one_is_dropped_with_its_target ... ok
+test migration::tests::diff::enum_values::an_added_enum_column_is_a_native_enum_on_postgres_only ... ok
+test migration::tests::diff::enum_values::a_value_changed_without_a_declaration_is_one_dropped_and_one_added ... ok
+test migration::tests::diff::enum_values::enum_column_is_a_native_enum_on_postgres_only ... ok
+test migration::tests::diff::enum_values::enum_rename_is_a_single_operation ... ok
+test migration::tests::diff::enum_values::enum_create_type_is_in_the_file_of_the_enum_on_postgres_only ... ok
+test migration::tests::diff::enum_values::an_unguarded_enum_column_of_an_older_migration_still_reads ... ok
+test migration::tests::diff::enum_values::enum_rename_is_handed_to_the_runtime_with_its_places ... ok
+test migration::tests::diff::enum_values::enum_value_addition_is_detected ... ok
+test migration::tests::diff::no_change::identical_schemas_produce_no_changes ... ok
+test migration::tests::generate::alter_added_columns::alter_multiple_added_columns_all_present ... ok
+test migration::tests::generate::alter_columns::alter_add_column_up_adds_down_drops ... ok
+test migration::tests::diff::enum_values::guarded_enum_snapshot_round_trip_is_stable ... ok
+test migration::tests::generate::alter_columns::alter_drop_column_up_drops_down_recreates ... ok
+test migration::tests::generate::alter_columns::alter_nullable_to_not_null_modifies_and_reverses ... ok
+test migration::tests::generate::alter_columns::alter_type_change_emits_warning_not_modify ... ok
+test migration::tests::generate::alter_columns::alter_type_change_only_body_uses_underscored_manager ... ok
+test migration::tests::generate::alter_indexes::alter_add_unique_index_up_creates_down_drops ... ok
+test migration::tests::generate::alter_indexes::alter_drop_index_up_drops_down_recreates ... ok
+test migration::tests::generate::alter_keys::alter_add_fk_up_creates_down_drops ... ok
+test migration::tests::generate::alter_keys::alter_drop_fk_up_drops_down_creates ... ok
+test migration::tests::generate::alter_keys::an_alter_without_a_key_change_has_no_key_guard ... ok
+test migration::tests::generate::alter_order::combined_alter_runs_rename_before_drop_and_add ... ok
+test migration::tests::generate::alter_order::a_dropped_column_is_last_in_up_and_first_in_down ... ok
+test migration::tests::generate::alter_renames::multiple_column_renames_all_emitted ... ok
+test migration::tests::generate::alter_unique::alter_add_unique_via_modify_column ... ok
+test migration::tests::generate::column_rendering::semantic_types_map_to_seaorm_methods ... ok
+test migration::tests::generate::column_rendering::string_literal_default_is_emitted ... ok
+test migration::tests::generate::column_rendering::unique_required_column_renders_unique_key_not_null ... ok
+test migration::tests::generate::create_key_actions::fk_cascade_action_is_rendered ... ok
+test migration::tests::generate::create_key_actions::fk_set_null_and_restrict_actions_render ... ok
+test migration::tests::generate::create_primary_key::pk_i64_is_big_integer_autoincrement ... ok
+test migration::tests::generate::create_primary_key::pk_generic_alias_is_autoincrement_integer_by_default ... ok
+test migration::tests::generate::create_primary_key::pk_uuid_has_no_autoincrement ... ok
+test migration::tests::generate::create_timestamps::an_automatic_date_keeps_the_time_zone_of_a_timestamp_tz ... ok
+test migration::tests::generate::create_timestamps::a_column_name_alone_decides_nothing ... ok
+test migration::tests::generate::create_timestamps::updated_at_is_left_to_the_entity ... ok
+test migration::tests::generate::create_timestamps::auto_now_columns_default_to_current_timestamp ... ok
+test migration::tests::generate::date_time_columns::date_time_types_map_to_methods ... ok
+test migration::tests::generate::enum_column_default::enum_column_default_is_emitted_in_create_on_all_engines ... ok
+test migration::tests::generate::enum_column_default::enum_default_reaches_parsed_column ... ok
+test migration::tests::generate::enum_column_default::extend_enum_column_default_is_emitted_on_add_all_engines ... ok
+test migration::tests::generate::enum_file::a_renamed_value_is_the_same_file_on_every_engine ... ok
+test migration::tests::generate::enum_file::a_renamed_value_is_one_call_with_every_place ... ok
+test migration::tests::generate::enum_file::a_place_is_written_as_strings_whatever_its_names_hold ... ok
+test migration::tests::generate::enum_file::down_takes_the_renames_back_in_reverse ... ok
+test migration::tests::generate::enum_file::postgres_a_renamed_enum_takes_its_new_name_and_down_gives_the_former_back ... ok
+test migration::tests::generate::enum_file::postgres_a_created_enum_is_created_with_its_values_and_dropped_by_down ... ok
+test migration::tests::generate::alter_order::every_key_action_is_read_back_from_a_snapshot ... ok
+test migration::tests::generate::enum_file::postgres_a_value_taken_out_is_a_warning_and_down_gives_it_back ... ok
+test migration::tests::generate::enum_file::postgres_an_added_value_is_added_and_stays_on_the_way_down ... ok
+test migration::tests::generate::enum_file::the_engine_decides_what_the_file_holds ... ok
+test migration::tests::generate::enum_file::the_enum_is_named_in_lowercase_in_every_call ... ok
+test migration::tests::generate::enum_file::postgres_renames_come_before_additions_and_warnings_last ... ok
+test migration::tests::generate::enum_file::a_value_is_written_as_a_string_whatever_it_holds ... ok
+test migration::tests::generate::enum_file::where_the_column_is_text_a_created_enum_runs_nothing ... ok
+test migration::tests::generate::enum_file::where_the_column_is_text_a_renamed_enum_runs_nothing ... ok
+test migration::tests::generate::enum_file::where_the_column_is_text_a_value_taken_out_is_a_warning_only ... ok
+test migration::tests::generate::enum_file::what_is_written_in_a_comment_stays_on_its_line ... ok
+test migration::tests::generate::enum_value_drop::a_merged_value_names_the_value_its_rows_take ... ok
+test migration::tests::generate::enum_file::where_the_column_is_text_an_added_value_runs_nothing ... ok
+test migration::tests::generate::enum_value_drop::enum_value_drop_warns_up_and_readds_down_on_postgres ... ok
+test migration::tests::parser::enum_object::a_column_without_stored_values_is_no_enum ... ok
+test migration::tests::generate::integer_enum::i32_backed_enum_is_integer_column_without_create_type ... ok
+test migration::tests::parser::enum_object::a_name_alone_does_not_make_an_enum ... ok
+test migration::tests::generate::enum_file::where_the_column_is_text_only_the_rename_runs ... ok
+test migration::tests::parser::enum_object::a_table_snapshot_takes_the_values_of_each_of_its_enums ... ok
+test migration::tests::parser::enum_object::an_enum_has_the_values_of_its_own_snapshot ... ok
+test migration::tests::parser::enum_object::an_enum_is_found_once_with_every_column_that_uses_it ... ok
+test migration::tests::parser::enum_object::a_snapshot_holds_no_place ... ok
+test migration::tests::parser::enum_object::an_enum_no_table_uses_is_not_one_the_database_has ... ok
+test migration::tests::parser::enum_object::a_project_without_the_folder_has_no_enum_snapshot ... ok
+test migration::tests::parser::enum_object::an_enum_without_a_name_takes_its_column_s ... ok
+test migration::tests::parser::enum_object::an_ignored_column_is_not_a_place ... ok
+test migration::tests::parser::enum_object::a_snapshot_is_read_back_as_it_was_written ... ok
+test migration::tests::parser::enum_object::an_unreadable_enum_snapshot_stops_the_reading ... ok
+test migration::tests::parser::enum_object::an_enum_snapshot_under_another_name_is_refused ... ok
+test migration::tests::parser::enum_object::the_declared_changes_of_the_values_go_with_the_enum ... ok
+test migration::tests::parser::enum_object::the_enums_are_named_as_the_database_names_them_and_sorted ... ok
+test migration::tests::parser::enum_object::only_the_enums_without_a_snapshot_get_one ... ok
+test migration::tests::parser::extend_defaults::extend_captures_literal_default ... ok
+test migration::tests::parser::enum_object::the_name_is_the_one_the_type_is_created_under ... ok
+test migration::tests::parser::extend_defaults::extend_enum_is_created_by_its_own_migration_on_postgres ... ok
+test migration::tests::parser::enum_object::what_creates_no_enum_type_is_not_an_enum_snapshot ... ok
+test migration::tests::parser::extend_defaults::extend_resolves_enum_column ... ok
+test migration::tests::parser::literal_defaults::literal_default_is_emitted_in_create ... ok
+test migration::tests::parser::literal_defaults::columns_are_not_null_unless_declared_nullable ... ok
+test migration::tests::parser::literal_defaults::literal_default_is_parsed ... ok
+test migration::tests::parser::match_arms::a_column_changed_from_keeps_the_former_name ... ok
+test migration::tests::parser::enum_object::every_enum_snapshot_of_the_folder_is_read ... ok
+test migration::tests::parser::match_arms::a_foreign_key_action_is_read_from_its_last_segment ... ok
+test migration::tests::parser::match_arms::a_decimal_len_is_read_back_from_two_integers ... ok
+test migration::tests::parser::match_arms::a_key_is_read_back_with_its_columns_and_actions ... ok
+test migration::tests::parser::match_arms::a_list_field_without_changed_from_renames_nothing ... ok
+test migration::tests::parser::match_arms::a_list_field_changed_from_renames_its_table ... ok
+test migration::tests::parser::match_arms::a_length_is_read_back_from_its_integer_argument ... ok
+test migration::tests::parser::match_arms::a_list_table_stores_the_values_of_its_enum ... ok
+test migration::tests::parser::match_arms::an_alias_is_found_in_receivers_arguments_and_calls ... ok
+test migration::tests::parser::match_arms::an_enum_column_follows_its_backing_and_the_others_have_no_values ... ok
+test migration::tests::parser::match_arms::a_key_with_less_than_everything_is_read_with_its_defaults_or_not_at_all ... ok
+test migration::tests::parser::match_arms::decimal_len_is_the_precision_of_the_decimal_columns ... ok
+test migration::tests::parser::match_arms::an_enum_struct_gives_its_name_and_variants ... ok
+test migration::tests::parser::match_arms::max_length_is_the_length_of_the_text_and_binary_columns ... ok
+test migration::tests::parser::match_arms::an_index_is_read_back_with_its_name_columns_and_uniqueness ... ok
+test migration::tests::parser::match_arms::references_without_an_argument_is_no_key ... ok
+test migration::tests::parser::match_arms::an_index_ignores_the_calls_it_does_not_know ... ok
+test migration::tests::parser::match_arms::references_gives_the_table_and_the_column_if_any ... ok
+test migration::tests::parser::match_arms::only_belongs_to_makes_a_foreign_key ... ok
+test migration::tests::parser::match_arms::the_default_of_a_column_is_its_literal ... ok
+test migration::tests::parser::match_arms::the_first_string_of_a_call_is_found_receiver_first ... ok
+test migration::tests::parser::match_arms::the_method_names_are_found_through_calls_and_receivers ... ok
+test migration::tests::parser::match_arms::the_string_arguments_are_found_through_calls_and_macros ... ok
+test migration::tests::parser::readonly_columns::readonly_column_is_excluded_from_migration ... ok
+test migration::tests::pipeline::key_round_trip::fk_is_inlined_in_create_table_on_every_engine ... ok
+test migration::tests::parser::match_arms::the_enum_is_found_through_method_and_function_calls ... ok
+test migration::tests::parser::read_back_order::columns_are_read_back_in_the_order_of_the_file ... ok
+test migration::tests::pipeline::key_round_trip::fk_round_trip_is_stable ... ok
+test migration::types::enum_storage_tests::only_postgresql_keeps_an_enum_as_an_object_of_the_database ... ok
+test migration::types::enum_storage_tests::only_sqlite_refuses_to_change_the_keys_of_an_existing_table ... ok
+test migration::up::apply::applied_renames::tests::a_cut_at_the_edges_of_the_file_keeps_the_rest ... ok
+test migration::up::apply::applied_renames::tests::a_directive_at_either_end_is_found_with_the_comma_it_has ... ok
+test migration::tests::pipeline::snapshot_round_trip::snapshot_default_does_not_set_has_default_now ... ok
+test migration::tests::parser::match_arms::the_enum_of_a_condition_is_the_end_of_its_then_branch ... ok
+test migration::up::apply::applied_renames::tests::a_directive_missing_a_part_is_not_one ... ok
+test migration::tests::pipeline::snapshot_round_trip::snapshot_round_trip_is_stable ... ok
+test migration::up::apply::applied_renames::tests::a_file_that_cannot_be_read_is_left_alone ... ok
+test migration::up::apply::applied_renames::tests::a_group_is_opened_with_its_own_delimiters ... ok
+test migration::up::apply::applied_renames::tests::a_group_without_delimiter_adds_empty_tokens ... ok
+test migration::up::apply::applied_renames::tests::a_range_inside_one_already_cut_changes_nothing ... ok
+test migration::up::apply::applied_renames::tests::a_table_directive_in_a_line_goes_with_its_comma ... ok
+test migration::up::apply::applied_renames::tests::a_list_table_clears_the_model_that_owns_it ... ok
+test migration::up::apply::applied_renames::tests::a_file_that_lost_anything_else_is_refused ... ok
+test migration::up::apply::applied_renames::tests::a_table_directive_on_its_own_line_goes_with_a_windows_line_break ... ok
+test migration::up::apply::applied_renames::tests::a_table_directive_on_its_own_line_goes_with_the_line ... ok
+test migration::up::apply::applied_renames::tests::a_field_directive_goes_wherever_it_is_among_the_attributes ... ok
+test migration::up::apply::applied_renames::tests::an_applied_enum_of_an_extend_block_loses_its_directives ... ok
+test migration::up::apply::applied_renames::tests::an_applied_enum_loses_the_directives_of_its_values_only ... ok
+test migration::up::apply::applied_renames::tests::one_block_of_a_file_is_cleared_without_the_other ... ok
+test migration::up::apply::applied_renames::tests::an_applied_table_keeps_the_directives_of_its_enum_values ... ok
+test migration::up::apply::applied_renames::tests::every_directive_of_the_model_goes_and_the_model_still_reads ... ok
+test migration::up::apply::applied_renames::tests::tokens_keep_their_place_in_the_source ... ok
+test migration::up::apply::applied_renames::tests::the_words_outside_a_directive_stay ... ok
+test migration::up::apply::dropped_table::tests::a_drop_module_names_its_table ... ok
+test migration::up::apply::applied_renames::tests::two_directives_that_share_a_comma_are_each_cut_once ... ok
+test migration::up::apply::applied_renames::tests::only_the_tables_just_migrated_are_cleared ... ok
+test migration::up::apply::dropped_table::tests::only_a_drop_module_drops_a_table ... ok
+test migration::up::apply::enum_target::tests::a_module_of_an_enum_names_its_enum ... ok
+test migration::up::apply::enum_target::tests::a_module_runique_did_not_name_is_no_enum_module ... ok
+test migration::up::apply::migration_target::tests::a_generated_module_names_its_table ... ok
+test migration::up::apply::migration_target::tests::a_module_runique_did_not_name_has_no_target ... ok
+test migration::orchestrator::tests::the_key_of_a_table_that_stays_is_removed_before_the_drop::postgres ... ok
+test migration::up::apply::applied_renames::tests::the_files_of_the_folder_are_read_and_only_the_cleared_ones_returned ... ok
+test migration::up::apply::record_applied::tests::a_run_that_succeeded_empties_the_folder_of_its_errors ... ok
+test migration::up::apply::record_applied::tests::a_drop_that_is_not_waiting_removes_nothing ... ok
+test migration::orchestrator::tests::without_any_model_the_framework_migrations_are_wired_in::mysql ... ok
+test migration::up::apply::record_applied::tests::a_batch_that_fails_leaves_the_model_file_as_it_was ... ok
+test migration::up::apply::record_applied::tests::a_rename_not_applied_yet_stays_in_the_model_file ... ok
+test migration::up::apply::record_applied::tests::a_table_dropped_in_the_run_gets_no_snapshot_whatever_its_model ... ok
+test migration::up::apply::record_applied::tests::a_waiting_migration_loses_its_tag_and_nothing_else ... ok
+test migration::up::apply::record_applied::tests::an_applied_drop_without_a_snapshot_is_not_an_error ... ok
+test migration::up::apply::record_applied::tests::an_applied_column_rename_leaves_the_extension_file ... ok
+test migration::up::apply::record_applied::tests::an_applied_enum_of_a_table_without_a_snapshot_writes_none ... ok
+test migration::up::apply::record_applied::tests::an_applied_drop_removes_the_snapshot_of_its_table_only ... ok
+test migration::up::apply::record_applied::tests::an_applied_extension_gets_its_snapshot_in_its_folder ... ok
+test migration::up::apply::record_applied::tests::an_applied_enum_is_followed_by_every_column_that_holds_it ... ok
+test migration::up::apply::record_applied::tests::a_table_rewritten_or_dropped_in_the_run_is_not_followed ... ok
+test migration::up::apply::record_applied::tests::an_engine_the_project_is_not_compiled_for_launches_nothing ... ok
+test migration::up::apply::record_applied::tests::an_applied_table_without_a_model_gets_no_snapshot ... ok
+test migration::orchestrator::tests::two_enums_applied_together_are_both_recorded::postgres ... ok
+test migration::up::apply::record_applied::tests::an_applied_table_gets_its_snapshot_and_no_other_does ... ok
+test migration::up::apply::record_applied::tests::an_applied_rename_leaves_the_model_file ... ok
+test migration::up::apply::record_applied::tests::only_tagged_migrations_of_lib_are_rewritten ... ok
+test migration::up::apply::record_applied::tests::an_extension_whose_block_is_gone_loses_its_snapshot ... ok
+test migration::up::apply::record_applied::tests::an_extension_left_without_a_field_loses_its_snapshot ... ok
+test migration::up::apply::record_applied::tests::only_an_enum_no_snapshot_holds_loses_its_own ... ok
+test migration::up::apply::record_applied::tests::an_applied_enum_is_followed_by_the_extension_that_holds_it ... ok
+test migration::up::apply::record_applied::tests::unreadable_models_leave_the_tags_in_place ... ok
+test migration::up::apply::report::tests::only_what_this_run_applied_is_told ... ok
+test migration::up::validate::tests::only_a_migration_applied_and_not_finished_gets_its_end ... ok
+test migration::orchestrator::tests::the_last_table_of_a_project_is_dropped_like_any_other::postgres ... ok
+test migration::up::apply::record_applied::tests::without_a_lib_nothing_is_cleared ... ok
+test migration::utils::brought_in_line::tests::a_renamed_item_is_held_as_it_is_now_and_the_others_are_left ... ok
+test migration::utils::couples_where::tests::the_couples_kept_keep_their_place_and_order ... ok
+test migration::utils::engine_of_backend::tests::each_connection_names_its_engine ... ok
+test migration::utils::enum_name_of::tests::the_enum_is_named_by_the_model_or_by_the_column_in_lower_case ... ok
+test migration::up::apply::record_applied::tests::an_extension_is_recorded_though_a_table_of_its_name_was_dropped ... ok
+test migration::utils::error_file::errors_dir::tests::the_errors_of_a_command_are_beside_the_snapshots ... ok
+test migration::utils::error_file::error_files::tests::one_file_per_thing_each_holding_the_reason ... ok
+test migration::utils::error_file::file_name::tests::a_name_never_leads_out_of_the_folder ... ok
+test migration::utils::error_file::file_name::tests::a_table_and_an_enum_give_their_name_a_file_its_own_without_extension ... ok
+test migration::utils::lib_file::find_vec_span::tests::an_unclosed_vec_has_no_span ... ok
+test migration::utils::error_file::error_files::tests::two_things_of_one_name_share_one_file ... ok
+test migration::utils::lib_file::find_vec_span::tests::the_vec_span_ends_at_the_bracket_that_balances_the_first ... ok
+test migration::utils::lib_file::lib_path::tests::lib_path_relative ... ok
+test migration::up::apply::record_applied::tests::two_applied_migrations_of_a_table_write_one_snapshot ... ok
+test migration::utils::lib_file::lib_path::tests::lib_path_standard ... ok
+test migration::utils::lib_file::parse_lib_state::tests::a_lib_with_a_vec_gives_its_entries_and_one_without_gives_none ... ok
+test migration::utils::error_file::previous_files::tests::only_the_rs_files_of_the_folder_are_listed_by_name ... ok
+test migration::utils::error_file::error_files::tests::the_files_of_a_run_before_are_taken_away ... ok
+test migration::utils::migration_status::collect_data::applied::tests::a_database_without_the_table_has_applied_nothing ... ok
+test migration::up::apply::record_applied::tests::the_former_snapshot_of_a_rename_goes_only_with_the_migration_that_applies_it ... ok
+test migration::utils::migration_status::collect_data::applied::tests::the_recorded_migrations_are_read_oldest_first ... ok
+test migration::utils::migration_status::tests::a_migration_the_database_holds_and_lib_does_not_name_is_unknown ... ok
+test migration::utils::migration_status::tests::a_module_of_lib_without_its_file_carries_no_mark ... ok
+test migration::utils::migration_status::tests::nothing_applied_and_nothing_declared_is_no_migration ... ok
+test migration::utils::module_name::tests::a_module_name_reads_back_as_its_action_and_its_name ... ok
+test migration::utils::module_target::tests::what_a_module_is_about_tells_tables_extensions_and_enums_apart ... ok
+test migration::utils::migration_status::tests::without_a_lib_what_the_database_holds_is_unknown ... ok
+test migration::utils::migration_status::tests::the_unknown_ones_come_last_in_the_order_the_database_has_them ... ok
+test migration::utils::picked::tests::only_what_is_picked_comes_back_in_its_order ... ok
+test migration::utils::placed::tests::each_couple_keeps_its_order_beside_its_place ... ok
+test migration::utils::not_in::tests::an_item_is_missing_when_no_item_of_the_other_side_has_its_identity ... ok
+test migration::utils::read_or_refuse::tests::what_is_read_comes_back_unless_something_could_not_be ... ok
+test migration::utils::migration_status::tests::the_framework_migrations_are_left_out ... ok
+test migration::utils::recover::repaired::tests::a_repair_that_failed_names_the_folder ... ok
+test migration::utils::refuse_key_change::tests::a_key_change_is_refused_where_the_engine_cant_do_it_in_place ... ok
+test migration::utils::snapshot_of::tests::a_thing_is_found_under_its_name_or_under_its_former_one ... ok
+test migration::utils::treat::down::tests::no_instruction_gives_an_empty_branch ... ok
+test migration::utils::treat::down::tests::the_order_of_up_runs_backwards_with_inverses_and_without_what_nothing_undoes ... ok
+test migration::utils::treat::up::tests::each_instruction_comes_at_its_place_and_two_of_one_place_keep_their_order ... ok
+test migration::up::apply::record_applied::tests::two_applied_tables_each_get_their_snapshot ... ok
+test migration::utils::migration_status::tests::a_migration_of_lib_has_its_status_by_the_mark_and_the_database ... ok
+test migration::utils::treat::up::tests::no_instruction_gives_an_empty_branch ... ok
+test migration::orchestrator::tests::two_models_for_one_table_are_refused_even_when_one_is_paused::postgres ... ok
+test migration::utils::migration_status::collect_data::applied::tests::the_command_refuses_an_unknown_applied_migration_and_writes_nothing ... ok
+test new_project::generated_files_tests::the_generated_project_compiles ... ignored, compiles a whole project: run with --ignored
+test new_project::generated_files_tests::a_creation_cut_short_then_edited_by_hand_stops_the_command ... ok
+test new_project::name_tests::only_plain_names_are_accepted ... ok
+test new_project::name_tests::reserved_names_are_refused_whatever_their_case_or_dash ... ok
+test test_runner::tests::blank_line_after_each_verdict ... ok
+test test_runner::tests::colored_verdict_is_recognized ... ok
+test test_runner::tests::declaration_gated_in_main ... ok
+test test_runner::tests::declaration_missing ... ok
+test test_runner::tests::declaration_not_gated ... ok
+test test_runner::tests::declared_modules_lists_mod_items ... ok
+test test_runner::tests::filters_per_argument ... ok
+test test_runner::tests::header_split_across_reads_is_still_rewritten ... ok
+test test_runner::tests::mod_file_gated_by_inner_attribute ... ok
+test test_runner::tests::only_a_cfg_naming_test_gates_the_module ... ok
+test test_runner::tests::other_lines_starting_with_t_are_untouched ... ok
+test migration::orchestrator::tests::where_the_column_is_text_the_enum_is_still_recorded::mysql ... ok
+test test_runner::tests::test_list_is_parsed ... ok
+test test_runner::tests::test_name_is_colored_and_verdict_left_alone ... ok
+test test_runner::tests::test_name_loses_its_shared_prefix ... ok
+test test_runner::tests::test_files_lists_rust_files_but_mod ... ok
+test test_runner::tests::test_utils_after_a_closed_multiline_entry_stays_dev_only ... ok
+test test_runner::tests::test_utils_found_in_inline_dev_dependency ... ok
+test test_runner::tests::test_utils_found_in_multiline_inline_table ... ok
+test test_runner::tests::test_utils_found_in_table_form ... ok
+test test_runner::tests::test_utils_found_in_target_dev_dependencies ... ok
+test test_runner::tests::test_utils_in_both_sections_is_refused ... ok
+test test_runner::tests::test_utils_in_dependencies_is_refused ... ok
+test test_runner::tests::test_utils_in_build_dependencies_is_ignored ... ok
+test test_runner::tests::test_utils_in_dependencies_table_is_refused ... ok
+test test_runner::tests::test_utils_in_dotted_key_is_refused ... ok
+test test_runner::tests::test_utils_in_workspace_dependencies_is_refused ... ok
+test test_runner::tests::test_utils_missing ... ok
+test test_runner::tests::test_utils_on_another_crate_is_ignored ... ok
+test test_runner::tests::test_utils_through_a_feature_is_refused ... ok
+test migration::up::apply::record_applied::tests::the_tag_is_cleared_wherever_it_is ... ok
+test utils::init_migrate::tests::only_the_engines_are_kept_by_their_whole_name ... ok
+test utils::init_migrate::tests::each_engine_of_the_app_has_its_feature_and_its_driver ... ok
+test utils::init_migrate::tests::the_crate_pins_runique_s_versions_and_the_engine_s_driver ... ok
+test migration::utils::recover::repaired::tests::a_cut_run_is_repaired_unless_files_changed_since ... ok
+test utils::init_migrate::tests::the_crate_runs_its_migrator_through_runique_s ... ok
+test utils::init_migrate::tests::an_engine_is_in_the_features_that_name_it_whole ... ok
+test utils::init_migrate::tests::the_requirements_come_from_the_manifest ... ok
+test utils::lock::tests::a_project_without_its_crate_locks_nothing ... ok
+test utils::packages_named::tests::the_packages_are_found_by_their_whole_name_in_cargo_s_order ... ok
+test utils::refusal::tests::a_refusal_holds_its_key_and_its_arguments ... ok
+test utils::refusal::tests::its_text_is_made_when_it_is_shown ... ok
+test utils::refusal::tests::what_an_error_is_about_is_read_from_its_outermost_refusal ... ok
+test versions::tests::the_values_are_those_of_runique ... ok
+test utils::init_migrate::tests::the_docs_give_the_sea_orm_version_runique_is_built_with ... ok
+test new_project::generated_files_tests::a_project_that_cannot_be_written_leaves_nothing_behind ... ok
+test migration::orchestrator::tests::without_any_model_the_framework_migrations_are_wired_in::postgres ... ok
+test utils::lock::tests::only_the_allowed_pairs_run_side_by_side ... ok
+test migration::orchestrator::tests::refusals::every_destructive_change_is_refused_without_force_and_written_with_it::mysql ... ok
+test new_project::generated_files_tests::the_generated_env_sets_the_mode_and_the_error_pages ... ok
+test new_project::generated_files_tests::no_placeholder_is_left_in_the_generated_files ... ok
+test new_project::generated_files_tests::a_creation_cut_short_is_taken_back_then_the_project_is_created ... ok
+test migration::orchestrator::tests::the_snapshots_of_the_tables_follow_the_values_of_their_enum::postgres ... ok
+test new_project::generated_files_tests::the_whole_layout_is_written_and_nothing_else ... ok
+test new_project::generated_files_tests::each_project_gets_a_secret_key_of_its_own ... ok
+test utils::lock::tests::a_command_waits_for_the_one_in_its_way ... ok
+test migration::orchestrator::tests::where_the_column_is_text_the_enum_is_still_recorded::postgres ... ok
+test migration::orchestrator::tests::refusals::every_destructive_change_is_refused_without_force_and_written_with_it::postgres ... ok
+test migration::orchestrator::tests::with_an_unreachable_database_nothing_is_written ... ok
+
+test result: ok. 1218 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 39.28s
+
+     Running unittests src\main.rs (target\debug\deps\runique-49b1836a8fdd26da.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests runique_cli
+
+running 23 tests
+test runique\runique_cli\src\db\builder.rs - db::builder::DatabaseConfigBuilder (line 12) - compile ... ok
+test runique\runique_cli\src\db\builder.rs - db::builder::DatabaseConfigBuilder::connect_timeout (line 69) - compile ... ok
+test runique\runique_cli\src\db\builder.rs - db::builder::DatabaseConfigBuilder::build (line 122) - compile ... ok
+test runique\runique_cli\src\db\builder.rs - db::builder::DatabaseConfigBuilder::pool_size (line 87) - compile ... ok
+test runique\runique_cli\src\db\config.rs - db::config::DatabaseConfig::from_env (line 324) - compile ... ok
+test runique\runique_cli\src\migration\builder_data\read\collect_data\models\parse_extend_blocks_from_source.rs - migration::builder_data::read::collect_data::models::parse_extend_blocks_from_source (line 4) ... ignored
+test runique\runique_cli\src\db\builder.rs - db::builder::DatabaseConfigBuilder::min_connections (line 52) - compile ... ok
+test runique\runique_cli\src\db\builder.rs - db::builder::DatabaseConfigBuilder::logging (line 105) - compile ... ok
+test runique\runique_cli\src\db\builder.rs - db::builder::DatabaseConfigBuilder::max_connections (line 35) - compile ... ok
+test runique\runique_cli\src\db\config.rs - db::config::DatabaseConfig::from_url (line 244) - compile ... ok
+test runique\runique_cli\src\db\config.rs - db::config::DatabaseConfig::connect (line 470) - compile ... ok
+test runique\runique_cli\src\migration\builder_data\read\treat\db_columns.rs - migration::builder_data::read::treat::db_columns::db_columns (line 7) ... ignored
+test runique\runique_cli\src\migration\builder_data\read\treat\sea_orm_visitor.rs - migration::builder_data::read::treat::sea_orm_visitor::SeaOrmVisitor (line 7) ... ignored
+test runique\runique_cli\src\migration\orchestrator\treat\build\builder\mod.rs - migration::orchestrator::treat::build::builder (line 5) ... ignored
+test runique\runique_cli\src\db\engine.rs - db::engine::DatabaseEngine (line 17) ... ok
+test runique\runique_cli\src\migration\builder_data\read\collect_data\snapshots\snapshot_dir.rs - migration::builder_data::read::collect_data::snapshots::snapshot_dir::snapshot_dir (line 4) ... ok
+test runique\runique_cli\src\db\engine.rs - db::engine::DatabaseEngine::detect_from_url (line 39) ... ok
+test runique\runique_cli\src\db\engine.rs - db::engine::DatabaseEngine::name (line 124) ... ok
+test runique\runique_cli\src\db\engine.rs - db::engine::DatabaseEngine::from_keyword (line 76) ... ok
+test runique\runique_cli\src\migration\builder_data\read\collect_data\snapshots\snapshot_file_path.rs - migration::builder_data::read::collect_data::snapshots::snapshot_file_path::snapshot_file_path (line 4) ... ok
+test runique\runique_cli\src\migration\data\column\col_type_method.rs - migration::data::column::col_type_method::col_type_method (line 7) ... ok
+test runique\runique_cli\src\migration\orchestrator\treat\build\seaorm_create_file_path.rs - migration::orchestrator::treat::build::seaorm_create_file_path::seaorm_create_file_path (line 7) ... ok
+test runique\runique_cli\src\migration\orchestrator\treat\build\seaorm_create_module_name.rs - migration::orchestrator::treat::build::seaorm_create_module_name::seaorm_create_module_name (line 6) ... ok
+
+test result: ok. 19 passed; 0 failed; 4 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+all doctests ran in 4.27s; merged doctests compilation took 3.98s

@@ -1,0 +1,19 @@
+runique/src/forms/fields/media.rs:117:9: replace Upload::value_of -> Result<Option<Value>, String> with Ok(Some(Default::default()))
+runique/src/forms/fields/text.rs:69:9: replace TextField::create -> Self with Default::default()
+runique/src/forms/fields/text.rs:94:9: replace TextField::max_length -> Self with Default::default()
+runique/src/forms/fields/text.rs:83:9: replace TextField::no_hash -> Self with Default::default()
+runique/src/forms/fields/text.rs:88:9: replace TextField::min_length -> Self with Default::default()
+runique/src/forms/fields/text.rs:100:9: replace TextField::text -> Self with Default::default()
+runique/src/forms/fields/text.rs:104:9: replace TextField::textarea -> Self with Default::default()
+runique/src/forms/fields/text.rs:108:9: replace TextField::richtext -> Self with Default::default()
+runique/src/forms/fields/text.rs:115:9: replace TextField::password -> Self with Default::default()
+runique/src/forms/fields/text.rs:119:9: replace TextField::email -> Self with Default::default()
+runique/src/forms/fields/text.rs:126:9: replace TextField::url -> Self with Default::default()
+runique/src/forms/fields/text.rs:130:9: replace TextField::phone -> Self with Default::default()
+runique/src/forms/fields/text.rs:135:9: replace TextField::readonly -> Self with Default::default()
+runique/src/forms/fields/text.rs:141:9: replace TextField::disabled -> Self with Default::default()
+runique/src/forms/fields/text.rs:147:9: replace TextField::rows -> Self with Default::default()
+runique/src/forms/fields/text.rs:160:13: replace && with || in <impl FormField for TextField>::apply_column_type
+runique/src/forms/fields/text.rs:171:9: replace <impl FormField for TextField>::to_value -> Result<Option<Value>, String> with Ok(Some(Default::default()))
+runique/src/forms/fields/text.rs:303:13: replace && with || in <impl FormField for TextField>::finalize
+runique/src/forms/fields/text.rs:302:13: replace && with || in <impl FormField for TextField>::finalize

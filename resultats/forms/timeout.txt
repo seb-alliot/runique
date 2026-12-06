@@ -1,0 +1,2 @@
+runique/src/forms/prisme/multipart.rs:244:45: replace | with & in try_lock_exclusive
+runique/src/forms/traits/form_entity.rs:167:11: replace += with *= in __same_name

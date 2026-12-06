@@ -1,0 +1,87 @@
+runique/src/admin/builder/form.rs:44:9: replace FormConfig<E>::label_of -> Option<&str> with None
+runique/src/admin/builder/list.rs:209:12: delete ! in ListConfig<E>::options_without_effect
+runique/src/admin/builder/model_admin.rs:217:68: replace == with != in ModelAdmin<E, F>::validate
+runique/src/admin/builder/model_admin.rs:274:25: replace match guard self.custom_form with false in ModelAdmin<E, F>::validate
+runique/src/admin/builder/model_admin.rs:314:47: replace && with || in ModelAdmin<E, F>::validate
+runique/src/admin/builder/list.rs:208:9: replace ListConfig<E>::options_without_effect -> Vec<&'static str> with vec!["xyzzy"]
+runique/src/admin/builder/form.rs:46:39: replace == with != in FormConfig<E>::label_of
+runique/src/admin/builder/list.rs:183:13: delete field links from struct Self expression in ListConfig<E>::readable_only
+runique/src/admin/builder/list.rs:208:9: replace ListConfig<E>::options_without_effect -> Vec<&'static str> with vec![]
+runique/src/admin/builder/form.rs:44:9: replace FormConfig<E>::label_of -> Option<&str> with Some("xyzzy")
+runique/src/admin/builder/list.rs:208:9: replace ListConfig<E>::options_without_effect -> Vec<&'static str> with vec![""]
+runique/src/admin/builder/form.rs:44:9: replace FormConfig<E>::label_of -> Option<&str> with Some("")
+runique/src/admin/builder/model_admin.rs:459:48: replace > with >= in ModelAdmin<E, F>::fetch_list
+runique/src/admin/builder/model_admin.rs:582:12: delete ! in ModelAdmin<E, F>::shape
+runique/src/admin/builder/model_admin.rs:587:46: replace == with != in ModelAdmin<E, F>::shape
+runique/src/admin/builder/model_admin.rs:593:39: replace || with && in ModelAdmin<E, F>::shape
+runique/src/admin/builder/registered.rs:271:13: replace || with && in <impl RegisteredModel for ModelAdmin<E, F>>::visible_to
+runique/src/admin/builder/registered.rs:270:13: replace || with && in <impl RegisteredModel for ModelAdmin<E, F>>::visible_to
+runique/src/admin/builder/registered.rs:269:13: replace || with && in <impl RegisteredModel for ModelAdmin<E, F>>::visible_to
+runique/src/admin/builder/registered.rs:268:13: replace || with && in <impl RegisteredModel for ModelAdmin<E, F>>::visible_to
+runique/src/admin/builder/registered.rs:267:13: replace || with && in <impl RegisteredModel for ModelAdmin<E, F>>::visible_to
+runique/src/admin/builder/registered.rs:280:13: replace && with || in <impl RegisteredModel for ModelAdmin<E, F>>::keeps_account_rules
+runique/src/admin/builder/registered.rs:279:13: replace && with || in <impl RegisteredModel for ModelAdmin<E, F>>::keeps_account_rules
+runique/src/admin/builder/registered.rs:278:13: replace && with || in <impl RegisteredModel for ModelAdmin<E, F>>::keeps_account_rules
+runique/src/admin/builder/registered.rs:277:13: replace && with || in <impl RegisteredModel for ModelAdmin<E, F>>::keeps_account_rules
+runique/src/admin/builder/registered.rs:364:9: replace <impl RegisteredModel for ModelAdmin<E, F>>::detail_order -> Vec<&'static str> with vec![]
+runique/src/admin/builder/registered.rs:364:9: replace <impl RegisteredModel for ModelAdmin<E, F>>::detail_order -> Vec<&'static str> with vec![""]
+runique/src/admin/builder/registered.rs:364:9: replace <impl RegisteredModel for ModelAdmin<E, F>>::detail_order -> Vec<&'static str> with vec!["xyzzy"]
+runique/src/admin/builder/registered.rs:600:16: delete ! in <impl RegisteredModel for ModelAdmin<E, F>>::edit
+runique/src/admin/builder/site.rs:50:5: replace default_accounts -> ModelAdmin<user::Entity> with ModelAdmin::new()
+runique/src/admin/builder/site.rs:50:5: replace default_accounts -> ModelAdmin<user::Entity> with ModelAdmin::from(Default::default())
+runique/src/admin/middleware/access.rs:185:5: replace account_not_read -> Response with Default::default()
+runique/src/admin/builder/site.rs:180:9: replace AdminSite::project_models -> impl Iterator<Item =&dyn RegisteredModel> with ::std::iter::empty()
+runique/src/admin/builder/registered.rs:481:29: replace > with == in <impl RegisteredModel for ModelAdmin<E, F>>::bulk
+runique/src/admin/builder/registered.rs:481:29: replace > with >= in <impl RegisteredModel for ModelAdmin<E, F>>::bulk
+runique/src/admin/middleware/access.rs:425:35: replace match guard c.id == e.id && c.username == e.username with true in admin_access_constraint_tests::who
+runique/src/admin/router/path/mod.rs:105:9: replace AdminPaths::groups_of -> String with "xyzzy".into()
+runique/src/admin/template/assemble.rs:152:12: delete ! in missing_pages
+runique/src/admin/template/assemble.rs:282:24: replace + with * in closest::distance
+runique/src/admin/template/block.rs:128:9: replace GlobalBlock::runique_stylesheet -> Option<&'static str> with Some("")
+runique/src/admin/template/assemble.rs:195:17: replace match guard page == Page::Rights with true in runique_page
+runique/src/admin/template/block.rs:128:9: replace GlobalBlock::runique_stylesheet -> Option<&'static str> with None
+runique/src/admin/template/block.rs:128:9: replace GlobalBlock::runique_stylesheet -> Option<&'static str> with Some("xyzzy")
+runique/src/admin/template/block.rs:129:13: delete match arm GlobalBlock::DashboardTable in GlobalBlock::runique_stylesheet
+runique/src/admin/router/history.rs:121:51: replace == with != in history_view
+runique/src/admin/router/routes.rs:410:60: replace == with != in admin_login_get
+runique/src/admin/router/account/reset_password.rs:51:9: replace AccountLink::subject -> &'static str with ""
+runique/src/admin/router/routes.rs:299:5: replace admin_dashboard_redirect -> Response with Default::default()
+runique/src/admin/router/account/reset_password.rs:51:9: replace AccountLink::subject -> &'static str with "xyzzy"
+runique/src/admin/router/routes.rs:574:5: replace admin_toggle_template -> Response with Default::default()
+runique/src/admin/router/crud/list.rs:187:22: replace > with < in ListNavigation::of
+runique/src/admin/router/crud/list.rs:233:30: delete ! in ListNavigation::of
+runique/src/admin/router/crud/list.rs:187:22: replace > with == in ListNavigation::of
+runique/src/admin/router/crud/list.rs:259:61: replace == with != in ListNavigation::of
+runique/src/admin/router/crud/list.rs:177:40: replace > with < in ListNavigation::of
+runique/src/admin/router/crud/list.rs:305:13: delete match arm Value::String(id) in list_entries
+runique/src/admin/router/crud/list.rs:187:22: replace > with >= in ListNavigation::of
+runique/src/admin/router/crud/list.rs:418:40: replace || with && in list_context
+runique/src/admin/router/permission/rank.rs:38:9: delete match arm "lambda" in parse_rank
+runique/src/admin/router/crud/list.rs:247:52: replace && with || in ListNavigation::of
+runique/src/admin/router/permission/rank.rs:47:5: replace rank_choices -> Vec<(&'static str, String)> with vec![("", String::new())]
+runique/src/admin/router/permission/rank.rs:47:5: replace rank_choices -> Vec<(&'static str, String)> with vec![("", "xyzzy".into())]
+runique/src/admin/router/permission/rank.rs:53:50: replace && with || in rank_choices
+runique/src/admin/router/permission/rank.rs:47:5: replace rank_choices -> Vec<(&'static str, String)> with vec![("xyzzy", String::new())]
+runique/src/admin/router/permission/rank.rs:47:5: replace rank_choices -> Vec<(&'static str, String)> with vec![("xyzzy", "xyzzy".into())]
+runique/src/admin/router/permission/rank.rs:53:59: replace < with <= in rank_choices
+runique/src/admin/router/permission/rights.rs:107:5: replace table_flag -> bool with true
+runique/src/admin/router/permission/rights.rs:109:9: delete match arm "read" in table_flag
+runique/src/admin/router/permission/rights.rs:108:9: delete match arm "create" in table_flag
+runique/src/admin/router/permission/rights.rs:110:9: delete match arm "read_own" in table_flag
+runique/src/admin/router/permission/rights.rs:113:9: delete match arm "delete" in table_flag
+runique/src/admin/router/permission/rights.rs:112:9: delete match arm "update_own" in table_flag
+runique/src/admin/router/permission/rights.rs:132:53: replace && with || in grid
+runique/src/admin/router/permission/rights.rs:132:66: replace == with != in grid
+runique/src/admin/router/permission/rights.rs:331:17: delete match arm "create" in within_holder
+runique/src/admin/router/permission/rights.rs:332:17: delete match arm "read" in within_holder
+runique/src/admin/router/permission/rights.rs:333:17: delete match arm "read_own" in within_holder
+runique/src/admin/router/permission/rights.rs:334:17: delete match arm "update" in within_holder
+runique/src/admin/router/permission/rights.rs:335:17: delete match arm "update_own" in within_holder
+runique/src/admin/router/permission/rights.rs:333:46: replace || with && in within_holder
+runique/src/admin/router/permission/rights.rs:335:50: replace || with && in within_holder
+runique/src/admin/router/permission/rights.rs:337:39: replace || with && in within_holder
+runique/src/admin/router/permission/rights.rs:357:38: replace || with && in within_holder
+runique/src/admin/router/permission/rights.rs:357:14: delete ! in within_holder
+runique/src/admin/router/permission/rights.rs:357:41: delete ! in within_holder
+runique/src/admin/router/permission/rights.rs:336:17: delete match arm "delete" in within_holder
+runique/src/admin/router/permission/rights.rs:350:67: replace == with != in within_holder

@@ -1,0 +1,13 @@
+runique/src/auth/user.rs:69:9: replace <impl Related<crate::auth::permissions::user_groups::Entity> for Entity>::to -> RelationDef with Default::default()
+runique/src/auth/user.rs:75:9: replace <impl Related<crate::middleware::session::session_db::Entity> for Entity>::to -> RelationDef with Default::default()
+runique/src/auth/user.rs:137:9: replace BuiltinUserEntity::find_by_id -> Option<Model> with Some(Default::default())
+runique/src/auth/user.rs:150:9: replace BuiltinUserEntity::lookup_by_id -> Result<Option<Model>, sea_orm::DbErr> with Ok(Some(Default::default()))
+runique/src/auth/user.rs:155:9: replace BuiltinUserEntity::find_by_username -> Option<Model> with Some(Default::default())
+runique/src/auth/user.rs:167:9: replace BuiltinUserEntity::find_by_email -> Option<Model> with Some(Default::default())
+runique/src/auth/user.rs:208:9: replace BuiltinUserEntity::activate_account -> Result<Option<Model>, sea_orm::DbErr> with Ok(Some(Default::default()))
+runique/src/auth/user.rs:295:20: replace && with || in authenticate_user
+runique/src/auth/user.rs:308:5: replace rehash_if_outdated -> Model with Default::default()
+runique/src/auth/user.rs:287:5: replace authenticate_user -> Option<Model> with Some(Default::default())
+runique/src/auth/user.rs:340:5: replace authenticate_admin -> Option<Model> with Some(Default::default())
+runique/src/auth/user.rs:358:5: replace schema -> ModelSchema with Default::default()
+runique/src/auth/user.rs:436:9: replace rehash_race_tests::account_under_bcrypt -> ADb with Default::default()
