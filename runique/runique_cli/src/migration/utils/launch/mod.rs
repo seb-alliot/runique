@@ -1,9 +1,11 @@
 mod launch_crate;
+mod run_migrator;
 
 use std::path::Path;
 
 use anyhow::{Context, Result};
 pub(crate) use launch_crate::launch_crate;
+pub(crate) use run_migrator::run_migrator;
 use runique_i18n::tf;
 
 use crate::{master::crate_dir, utils::Refusal};

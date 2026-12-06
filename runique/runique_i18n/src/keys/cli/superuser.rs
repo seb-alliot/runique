@@ -5,6 +5,7 @@ pub mod error {
     pub const EMAIL_TAKEN: &str = "cli.superuser.error.email_taken";
     pub const HASHING_FAILED: &str = "cli.superuser.error.hashing_failed";
     pub const INVALID_PATH: &str = "cli.superuser.error.invalid_path";
+    pub const NO_ANSWER: &str = "cli.superuser.error.no_answer";
     pub const PASSWORD_MISMATCH: &str = "cli.superuser.error.password_mismatch";
     pub const PASSWORD_TOO_SHORT: &str = "cli.superuser.error.password_too_short";
     pub const PASSWORD_WEAK: &str = "cli.superuser.error.password_weak";

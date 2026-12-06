@@ -61,12 +61,14 @@ impl Command {
         }
     }
 
-    /// What the crate is started with, as it records it.
-    fn args(self) -> String {
+    /// What the crate is started with, as it records it, on a project the
+    /// database applied nothing of: `down` has nothing to hand SeaORM, the
+    /// crate is not started.
+    fn args(self) -> Option<&'static str> {
         match self {
-            Command::Up => "up".to_string(),
-            Command::Down(n) => format!("down -n {n}"),
-            Command::Status => "status".to_string(),
+            Command::Up => Some("up"),
+            Command::Down(_) => None,
+            Command::Status => Some("status"),
         }
     }
 }
@@ -239,7 +241,8 @@ on_every_engine!(a_path_without_a_crate_is_refused_before_anything_is_launched);
 
 // A run the power cut short in the migrations folder is taken back by the
 // next command before it launches the crate: the journal is gone, the
-// project is as it was, and the crate was started. No command writes a
+// project is as it was, and the crate was started (not by `down`, the
+// database holding nothing to roll back). No command writes a
 // journal in the crate's own folder any more (only `runique new` creates
 // the crate, and repairs its own run).
 fn a_run_cut_short_is_repaired_before_the_crate_is_launched(engine: &TestEngine) {
@@ -275,8 +278,8 @@ fn a_run_cut_short_is_repaired_before_the_crate_is_launched(engine: &TestEngine)
                 "{case}"
             );
             assert_eq!(
-                launched(&dir).map(|(args, _)| args),
-                Some(command.args()),
+                launched(&dir).map(|(args, _)| args).as_deref(),
+                command.args(),
                 "{case}"
             );
             assert_eq!(sources(&dir), before, "{case}");
@@ -451,20 +454,24 @@ on_every_engine!(an_unreachable_database_launches_nothing);
 
 // Each command starts the crate with its own arguments, and hands it the
 // address of the database that answered by `DATABASE_URL`: never among the
-// arguments, which anyone on the machine can read.
+// arguments, which anyone on the machine can read. `down` hands SeaORM the
+// migrations the database applied among the last `count` of `lib.rs`: one
+// here, however many are asked for, never the framework's own.
 fn each_command_starts_the_crate_with_its_own_arguments(engine: &TestEngine) {
     let dir = TempDir::new();
     let (entities, migrations) = crate_project(&dir);
+    fs::write(format!("{entities}/user.rs"), USERS).unwrap();
+    run_on(&entities, &migrations, false, engine).unwrap();
+    record_in_database(&migrations, engine);
 
     let commands = [
-        Command::Up,
-        Command::Status,
-        Command::Down(0),
-        Command::Down(1),
-        Command::Down(2),
-        Command::Down(u32::MAX),
+        (Command::Up, "up"),
+        (Command::Status, "status"),
+        (Command::Down(1), "down -n 1"),
+        (Command::Down(2), "down -n 1"),
+        (Command::Down(u32::MAX), "down -n 1"),
     ];
-    for command in commands {
+    for (command, expected) in commands {
         forget_launch(&dir);
         command_on(
             command,
@@ -477,20 +484,68 @@ fn each_command_starts_the_crate_with_its_own_arguments(engine: &TestEngine) {
         .unwrap();
 
         let (args, url) = launched(&dir).unwrap_or_else(|| panic!("{command:?} launched nothing"));
-        assert_eq!(args, command.args());
+        assert_eq!(args, expected);
         assert_eq!(url, engine.url, "{command:?}");
     }
 }
 on_every_engine!(each_command_starts_the_crate_with_its_own_arguments);
 
+// `down` over migrations the database never applied, or over none: SeaORM
+// would have nothing to roll back, the crate is not launched.
+fn down_launches_nothing_the_database_did_not_apply(engine: &TestEngine) {
+    let dir = TempDir::new();
+    let (entities, migrations) = crate_project(&dir);
+    for count in [0, 1, u32::MAX] {
+        command_on(
+            Command::Down(count),
+            &entities,
+            &migrations,
+            &engine.url,
+            engine.features,
+            &AtomicBool::new(false),
+        )
+        .unwrap();
+        assert!(launched(&dir).is_none(), "empty project, {count}");
+    }
+
+    fs::write(format!("{entities}/user.rs"), USERS).unwrap();
+    run_on(&entities, &migrations, false, engine).unwrap();
+    for count in [0, 1, u32::MAX] {
+        command_on(
+            Command::Down(count),
+            &entities,
+            &migrations,
+            &engine.url,
+            engine.features,
+            &AtomicBool::new(false),
+        )
+        .unwrap();
+        assert!(launched(&dir).is_none(), "never applied, {count}");
+    }
+
+    record_in_database(&migrations, engine);
+    command_on(
+        Command::Down(0),
+        &entities,
+        &migrations,
+        &engine.url,
+        engine.features,
+        &AtomicBool::new(false),
+    )
+    .unwrap();
+    assert!(launched(&dir).is_none(), "nothing asked");
+}
+on_every_engine!(down_launches_nothing_the_database_did_not_apply);
+
 // A crate that fails: the command says which one and with what code, and
-// `up` records nothing of what it did not apply. Once the crate succeeds,
-// the same project records.
+// `up` finishes nothing. Once the crate succeeds, the same project records.
+// The database holds the migration, so that `down` has one to hand SeaORM.
 fn a_crate_that_fails_stops_the_command(engine: &TestEngine) {
     let dir = TempDir::new();
     let (entities, migrations) = crate_project(&dir);
     fs::write(format!("{entities}/user.rs"), USERS).unwrap();
     run_on(&entities, &migrations, false, engine).unwrap();
+    record_in_database(&migrations, engine);
     let waiting = sources(&dir);
 
     for code in [1, 3, 101] {
@@ -520,7 +575,6 @@ fn a_crate_that_fails_stops_the_command(engine: &TestEngine) {
     // The crate answers, still: every command goes through, and `up`
     // finishes what the database applied.
     exit_with(&dir, 0);
-    record_in_database(&migrations, engine);
     for command in [Command::Status, Command::Down(1), Command::Up] {
         command_on(
             command,

@@ -3,16 +3,20 @@ use anyhow::Result;
 use crate::{master::Connection, migration::utils::launch_crate};
 
 /// `migration down` 2.4: launches the migration crate with `down` over the
-/// last `count` applied migrations.
+/// last `applied` migrations the database holds; none, and the crate is not
+/// launched.
 pub(in crate::migration::down) async fn database(
     connection: Connection,
     migrations_path: &str,
-    count: u32,
+    applied: u32,
 ) -> Result<()> {
+    if applied == 0 {
+        return Ok(());
+    }
     launch_crate(
         connection,
         migrations_path,
-        &["down", "-n", &count.to_string()],
+        &["down", "-n", &applied.to_string()],
     )
     .await
 }

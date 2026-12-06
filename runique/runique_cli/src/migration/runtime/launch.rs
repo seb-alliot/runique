@@ -1,14 +1,15 @@
-//! The launch of `migration up`: every pending migration applied, or none.
-use sea_orm::{ConnectionTrait, DbBackend, DbErr, TransactionTrait};
+//! The launch of `migration up` and `migration down`: every migration asked
+//! for applied or rolled back, or none.
+use sea_orm::DbErr;
 use sea_orm_migration::{
     IntoSchemaManagerConnection, MigrationTrait, MigratorTrait, MigratorTraitSelf,
 };
 use sea_query::DynIden;
 
-use super::engine::unsupported;
+use crate::migration::utils::{Direction, run_migrator};
 
-/// A project's migrator with Runique's own `up`; everything else stays
-/// SeaORM's. The `main.rs` of the `migration` crate hands it to `run_cli`.
+/// A project's migrator with Runique's own `up` and `down`; everything else
+/// stays SeaORM's. The `main.rs` of the `migration` crate hands it to `run_cli`.
 pub struct RuniqueMigrator<M>(pub M);
 
 #[sea_orm_migration::async_trait::async_trait]
@@ -25,27 +26,20 @@ impl<M: MigratorTrait + Send + Sync> MigratorTraitSelf for RuniqueMigrator<M> {
     where
         C: IntoSchemaManagerConnection<'c>,
     {
-        let db = db.into_database_executor();
-        match db.get_database_backend() {
-            DbBackend::Postgres | DbBackend::Sqlite => {
-                let transaction = db.begin().await?;
-                match M::up(&transaction, steps).await {
-                    Ok(()) => transaction.commit().await,
-                    Err(failure) => {
-                        let _ = transaction.rollback().await;
-                        Err(failure)
-                    }
-                }
-            }
-            DbBackend::MySql => M::up(db, steps).await,
-            other => Err(unsupported(other)),
-        }
+        run_migrator::<M, _>(db, Direction::Up, steps).await
+    }
+
+    async fn down<'c, C>(&self, db: C, steps: Option<u32>) -> Result<(), DbErr>
+    where
+        C: IntoSchemaManagerConnection<'c>,
+    {
+        run_migrator::<M, _>(db, Direction::Down, steps).await
     }
 }
 
 #[cfg(all(test, feature = "sqlite"))]
 mod tests {
-    use sea_orm::{Database, DatabaseConnection};
+    use sea_orm::{ConnectionTrait, Database, DatabaseConnection};
     use sea_orm_migration::{MigrationName, SchemaManager};
     use sea_query::{Alias, ColumnDef, IntoIden, Order, Query, Table};
 
@@ -186,7 +180,7 @@ mod tests {
         assert_eq!(left(&db).await, (Vec::new(), Vec::new()));
     }
 
-    // What stays SeaORM's (`status`, `down`) reads the project's migrations
+    // What stays SeaORM's (`status`) reads the project's migrations
     // through the wrapper: both are listed, and the one applied is told apart.
     #[tokio::test]
     async fn the_project_s_migrations_are_listed_with_their_state() {

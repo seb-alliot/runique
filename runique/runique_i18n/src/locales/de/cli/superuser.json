@@ -36,7 +36,8 @@
     "provider_output_invalid": "Ungültige Ausgabe des Anbieters (UTF-8): {}",
     "provider_output_empty": "Der Anbieter hat nichts zurückgegeben: Es wird kein Konto mit leerem Passwort erstellt",
     "hashing_failed": "Hash-Fehler: {}",
-    "account_not_read_back": "das Konto wurde eingefügt, konnte aber nicht wieder gelesen werden"
+    "account_not_read_back": "das Konto wurde eingefügt, konnte aber nicht wieder gelesen werden",
+    "no_answer": "Keine Antwort lesbar (kein Terminal?): es wurde kein Superuser angelegt."
   },
   "info": {
     "review_algo": "  Algorithmus : {}",

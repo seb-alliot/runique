@@ -36,7 +36,8 @@
     "provider_output_invalid": "Sortie du fournisseur invalide (UTF-8) : {}",
     "provider_output_empty": "Le fournisseur n'a rien renvoyé : aucun compte n'est créé avec un mot de passe vide",
     "hashing_failed": "Erreur de hachage : {}",
-    "account_not_read_back": "le compte a été inséré mais n'a pas pu être relu"
+    "account_not_read_back": "le compte a été inséré mais n'a pas pu être relu",
+    "no_answer": "Aucune réponse n'a pu être lue (pas de terminal ?) : aucun superutilisateur n'a été créé."
   },
   "info": {
     "review_algo": "  Algorithme  : {}",

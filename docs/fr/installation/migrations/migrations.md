@@ -84,7 +84,7 @@ runique migration up
 
 Sous PostgreSQL et SQLite, le lancement est en **tout ou rien** : toutes les migrations en attente passent dans une seule transaction. Si l'une échoue, aucune n'est appliquée ni inscrite dans `seaql_migrations`, et la base est telle qu'avant la commande. Corrigez, puis relancez. Sous MySQL ce n'est pas le cas : voir « Limites actuelles » plus bas.
 
-C'est le `main.rs` du crate `migration` qui le demande, en donnant le migrateur du projet à celui de Runique, qui n'apporte que son `up` :
+C'est le `main.rs` du crate `migration` qui le demande, en donnant le migrateur du projet à celui de Runique, qui n'apporte que son `up` et son `down` :
 
 ```rust
 cli::run_cli(runique_cli::migration::runtime::RuniqueMigrator(migration::Migrator)).await;
@@ -98,6 +98,8 @@ Un crate `migration` écrit avant la 4.1 contient `cli::run_cli(migration::Migra
 runique migration down -n 1    # annule la dernière migration (son down() s'exécute)
 runique migration status       # liste les migrations et leur état
 ```
+
+Sous PostgreSQL et SQLite, `migration down` est en tout ou rien, comme `migration up` : si le `down()` d'une migration échoue, aucune de celles du lancement n'est défaite.
 
 Ces commandes lancent le crate `migration` (`cargo run`), qui lit `DATABASE_URL` dans `.env` : lancez-les depuis la racine du projet. `sea-orm-cli` n'est pas nécessaire, et la version de SeaORM utilisée est celle de `migration/Cargo.toml`, alignée sur Runique.
 

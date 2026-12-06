@@ -11,6 +11,7 @@ mod brought_in_line;
 mod couple;
 mod couples_where;
 mod cycle_keys;
+mod direction;
 mod engine_of_backend;
 mod enum_name_of;
 mod error_file;
@@ -40,13 +41,14 @@ pub(crate) use brought_in_line::brought_in_line;
 pub use couple::Couple;
 pub(crate) use couples_where::couples_where;
 pub(crate) use cycle_keys::cycle_keys;
+pub(crate) use direction::Direction;
 pub(crate) use engine_of_backend::engine_of_backend;
 pub(crate) use enum_name_of::enum_name_of;
 pub(crate) use error_file::{
     DOWN, MAKEMIGRATIONS, UP, error_files, errors_dir, previous_files, same_name,
 };
 pub(crate) use journal::journal;
-pub(crate) use launch::launch_crate;
+pub(crate) use launch::{launch_crate, run_migrator};
 pub(crate) use max_name_length::MAX_NAME_LENGTH;
 pub use module_file_path::module_file_path;
 pub(crate) use module_name::module_name;

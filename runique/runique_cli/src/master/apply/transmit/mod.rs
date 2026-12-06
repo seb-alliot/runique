@@ -7,6 +7,7 @@ use runique_dsl::ast::PkType;
 
 use super::ApplyConnection;
 use crate::{
+    create_superuser::Prompter,
     db::DatabaseConfig,
     master::Connection,
     migration::{EnumStorage, utils::treat::destructive::validate::Console},
@@ -93,6 +94,8 @@ pub(in crate::master) struct Transmit {
     from_master: FromMaster,
     /// Who answers the question per table of `makemigrations`.
     console: Console,
+    /// Who answers the questions of `create-superuser`.
+    prompter: Box<dyn Prompter + Send>,
 }
 
 impl ApplyConnection {
@@ -103,9 +106,11 @@ impl ApplyConnection {
         command: Command,
         paths: Paths,
         console: Console,
+        prompter: Box<dyn Prompter + Send>,
     ) -> Transmit {
         Transmit {
             console,
+            prompter,
             from_master: FromMaster {
                 // Decided here, once: the engine of `.env` was checked against
                 // the features of the project before the connection.

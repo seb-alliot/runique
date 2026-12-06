@@ -133,3 +133,23 @@ crossterm = "0.29.0"
 syn = { version = "3.0.9", features = ["full", "visit"] }
 quote = "1"
 proc-macro2 = { version = "1", features = ["span-locations"] }
+# Hachage de mots de passe optimisé même en debug : non optimisés, Scrypt,
+# Argon2 et Bcrypt rendent les tests de mots de passe très lents (plus de
+# 60 s chacun sous charge, faux délais dépassés dans les passes de mutants
+# du 05/12/2026). Le code de runique, lui, reste compilé comme avant.
+[profile.dev.package.argon2]
+opt-level = 3
+[profile.dev.package.blake2]
+opt-level = 3
+[profile.dev.package.bcrypt]
+opt-level = 3
+[profile.dev.package.blowfish]
+opt-level = 3
+[profile.dev.package.scrypt]
+opt-level = 3
+[profile.dev.package.salsa20]
+opt-level = 3
+[profile.dev.package.pbkdf2]
+opt-level = 3
+[profile.dev.package.sha2]
+opt-level = 3

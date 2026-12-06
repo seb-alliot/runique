@@ -14,6 +14,7 @@ impl Transmit {
     /// feature of the project (`big-pk`, `pk-uuid`), not one of this build.
     pub(in crate::master) async fn hand_over(self) -> Result<()> {
         let from_master = self.from_master;
+        let mut prompter = self.prompter;
         match from_master.command {
             Command::MakeMigrations { force } => {
                 let written = run(&from_master, force, &self.console).await?;
@@ -28,6 +29,7 @@ impl Transmit {
                     &from_master.connection.db,
                     from_master.primary_key,
                     &from_master.paths.migrations,
+                    &mut *prompter,
                 )
                 .await
             }

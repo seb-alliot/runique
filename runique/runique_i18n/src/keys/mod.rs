@@ -340,6 +340,7 @@ pub const ALL: &[&str] = &[
     self::cli::superuser::error::EMAIL_TAKEN,
     self::cli::superuser::error::HASHING_FAILED,
     self::cli::superuser::error::INVALID_PATH,
+    self::cli::superuser::error::NO_ANSWER,
     self::cli::superuser::error::PASSWORD_MISMATCH,
     self::cli::superuser::error::PASSWORD_TOO_SHORT,
     self::cli::superuser::error::PASSWORD_WEAK,

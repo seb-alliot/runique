@@ -5,12 +5,16 @@
 //! only sees the status, and does its `match` on it.
 mod apply;
 pub(crate) mod collect_data;
+mod read_by_url;
+mod read_known;
 mod refuse_unknown;
 mod treat;
 mod validate;
 
 use anyhow::Result;
 use collect_data::CollectMigrationStatus;
+pub(crate) use read_by_url::read_by_url;
+pub(crate) use read_known::read_known;
 pub(crate) use refuse_unknown::refuse_unknown;
 use sea_orm::DatabaseConnection;
 

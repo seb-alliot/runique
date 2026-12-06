@@ -13,7 +13,7 @@
 //! A migration planned for the way a database keeps its enums holds what
 //! there is to run on it and nothing else (`Instruction::runs_on`).
 use super::{
-    instruction::{Create, Delete, Direction, File, Instruction, Modify, Rename, body},
+    instruction::{Create, Delete, File, Instruction, Modify, Rename, body},
     wrap_in_file,
 };
 use crate::migration::{
@@ -24,6 +24,7 @@ use crate::migration::{
     types::{
         ColumnType, EnumPlace, EnumStorage, ParsedColumn, ParsedFk, ParsedIndex, ParsedSchema,
     },
+    utils::Direction,
 };
 
 mod create_column;

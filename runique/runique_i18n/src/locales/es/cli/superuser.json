@@ -36,7 +36,8 @@
     "provider_output_invalid": "Salida del proveedor no válida (UTF-8): {}",
     "provider_output_empty": "El proveedor no devolvió nada: no se crea ninguna cuenta con una contraseña vacía",
     "hashing_failed": "Error de hash: {}",
-    "account_not_read_back": "la cuenta se insertó pero no se pudo volver a leer"
+    "account_not_read_back": "la cuenta se insertó pero no se pudo volver a leer",
+    "no_answer": "No se pudo leer ninguna respuesta (¿sin terminal?): no se creó ningún superusuario."
   },
   "info": {
     "review_algo": "  Algoritmo  : {}",

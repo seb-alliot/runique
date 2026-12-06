@@ -36,7 +36,8 @@
     "provider_output_invalid": "提供程序输出无效（UTF-8）：{}",
     "provider_output_empty": "提供程序未返回任何内容：不会创建密码为空的账户",
     "hashing_failed": "哈希错误：{}",
-    "account_not_read_back": "账户已插入，但无法读回"
+    "account_not_read_back": "账户已插入，但无法读回",
+    "no_answer": "无法读取任何回答（没有终端？）：未创建超级用户。"
   },
   "info": {
     "review_algo": "  算法   : {}",

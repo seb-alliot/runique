@@ -36,7 +36,8 @@
     "provider_output_invalid": "Invalid provider output (UTF-8): {}",
     "provider_output_empty": "The provider returned nothing: no account is created with an empty password",
     "hashing_failed": "Hashing error: {}",
-    "account_not_read_back": "the account was inserted but could not be read back"
+    "account_not_read_back": "the account was inserted but could not be read back",
+    "no_answer": "No answer could be read (no terminal?): no superuser was created."
   },
   "info": {
     "review_algo": "  Algorithm   : {}",

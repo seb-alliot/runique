@@ -204,7 +204,12 @@ async fn test_sea_migrate_reset_mysql() {
 
 #[tokio::test]
 async fn test_sea_migrate_reset_sqlite() {
-    let db_file = std::env::temp_dir().join("runique_test_sea_migration_reset.db");
+    // A name of its own: copies of the project running at once (cargo-mutants)
+    // share the temporary folder.
+    let db_file = std::env::temp_dir().join(format!(
+        "runique_test_sea_migration_reset_{}.db",
+        uuid::Uuid::new_v4()
+    ));
     // Written by the connection rule: the migration crate gives the address
     // to SeaORM as it is, which reads a Windows path (`C:\…`) encoded only.
     let sqlite_url =
@@ -234,5 +239,8 @@ async fn test_sea_migrate_reset_sqlite() {
                 table
             );
         }
+        db.close().await.ok();
     }
+    // Un nom par passage : sans ce ménage, chaque passage en laisserait un.
+    let _ = std::fs::remove_file(&db_file);
 }

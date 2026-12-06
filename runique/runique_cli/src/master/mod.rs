@@ -22,6 +22,7 @@ pub(crate) use apply::{Connection, FromMaster, Project, crate_dir, display};
 use runique_i18n::t;
 
 use crate::{
+    create_superuser::{Prompter, Terminal},
     migration::utils::{DOWN, MAKEMIGRATIONS, UP, treat::destructive::validate::Console},
     utils::lock_project,
 };
@@ -37,6 +38,8 @@ pub(crate) struct BuilderMaster<'a> {
     /// Who answers the question per table of `makemigrations`: no one
     /// unless given, so that nothing waits on a terminal by default.
     console: Console,
+    /// Who answers the questions of `create-superuser`.
+    prompter: Box<dyn Prompter + Send>,
 }
 
 impl<'a> BuilderMaster<'a> {
@@ -46,7 +49,16 @@ impl<'a> BuilderMaster<'a> {
             env: Box::new(|key: &str| std::env::var(key).ok()),
             cargo: Box::new(collect_data::cargo_metadata),
             console: Console::None,
+            prompter: Box::new(Terminal),
         }
+    }
+
+    /// Other answers to the questions of `create-superuser` than the
+    /// terminal's.
+    #[cfg(test)]
+    pub(crate) fn prompter(mut self, prompter: impl Prompter + Send + 'static) -> Self {
+        self.prompter = Box::new(prompter);
+        self
     }
 
     /// Who answers the question per table of `makemigrations`.
@@ -91,9 +103,10 @@ impl<'a> BuilderMaster<'a> {
     pub(crate) async fn execute(mut self, command: Command, paths: Option<Paths>) -> Result<()> {
         let paths = paths.unwrap_or_default();
         let console = std::mem::replace(&mut self.console, Console::None);
+        let prompter = std::mem::replace(&mut self.prompter, Box::new(Terminal));
         self.connected(command, &paths)
             .await?
-            .transmit(command, paths, console)
+            .transmit(command, paths, console, prompter)
             .hand_over()
             .await
     }

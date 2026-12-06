@@ -1,6 +1,6 @@
-//! `migration down`: rolls back the last applied migrations. Only the
-//! receipt from the master, the recovery of a cut run and the launch of the
-//! crate are written.
+//! `migration down`: rolls back the last migrations of `lib.rs`. Only the
+//! receipt from the master, the recovery of a cut run, the status of the
+//! migrations to roll back and the launch of the crate are written.
 mod apply;
 mod collect_data;
 mod treat;
@@ -10,9 +10,10 @@ use anyhow::Result;
 
 use crate::master::FromMaster;
 
-/// `migration down`: rolls back the last `count` applied migrations.
+/// `migration down`: rolls back the last `count` migrations of `lib.rs`.
 pub(crate) async fn down(from_master: FromMaster, count: u32) -> Result<()> {
     let (connection, paths) = collect_data::from_master(from_master);
     collect_data::recover(&paths)?;
-    treat::database(connection, &paths.migrations, count).await
+    let status = collect_data::status(&connection, &paths.migrations, count).await?;
+    treat::database(connection, &paths.migrations, status.applied()).await
 }

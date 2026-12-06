@@ -69,9 +69,51 @@ enum ReviewAction {
     Back,
 }
 
+// ─── Questions ────────────────────────────────────────────────────────────────
+
+/// Who answers the wizard's questions: the developer in the terminal, or the
+/// answers a test gives. `None` is no answer: the question left (Esc), or
+/// nothing to read it from (no terminal).
+pub(crate) trait Prompter {
+    /// One of `items`, by its index.
+    fn select(&mut self, prompt: &str, items: &[String], default: usize) -> Option<usize>;
+    /// A line of text.
+    fn text(&mut self, prompt: &str) -> Option<String>;
+    /// A password, not echoed.
+    fn password(&mut self, prompt: &str) -> Option<String>;
+}
+
+/// The terminal the command runs in.
+pub(crate) struct Terminal;
+
+impl Prompter for Terminal {
+    fn select(&mut self, prompt: &str, items: &[String], default: usize) -> Option<usize> {
+        Select::with_theme(&ColorfulTheme::default())
+            .with_prompt(prompt)
+            .items(items)
+            .default(default)
+            .interact_opt()
+            .ok()?
+    }
+
+    fn text(&mut self, prompt: &str) -> Option<String> {
+        Input::with_theme(&ColorfulTheme::default())
+            .with_prompt(prompt)
+            .interact_text()
+            .ok()
+    }
+
+    fn password(&mut self, prompt: &str) -> Option<String> {
+        Password::with_theme(&ColorfulTheme::default())
+            .with_prompt(prompt)
+            .interact()
+            .ok()
+    }
+}
+
 // ─── Steps ────────────────────────────────────────────────────────────────────
 
-fn step_algorithm() -> Option<AlgoChoice> {
+fn step_algorithm(prompter: &mut dyn Prompter) -> Option<AlgoChoice> {
     let items = vec![
         t(runique_i18n::keys::cli::superuser::label::ALGO_ARGON2).to_string(),
         t(runique_i18n::keys::cli::superuser::label::ALGO_BCRYPT).to_string(),
@@ -79,22 +121,19 @@ fn step_algorithm() -> Option<AlgoChoice> {
         t(runique_i18n::keys::cli::superuser::label::ALGO_CUSTOM).to_string(),
     ];
 
-    let selection = Select::with_theme(&ColorfulTheme::default())
-        .with_prompt(t(runique_i18n::keys::cli::superuser::label::ALGO_PROMPT))
-        .items(&items)
-        .default(0)
-        .interact_opt()
-        .ok()??;
+    let selection = prompter.select(
+        &t(runique_i18n::keys::cli::superuser::label::ALGO_PROMPT),
+        &items,
+        0,
+    )?;
 
     match selection {
         0 => Some(AlgoChoice::Argon2),
         1 => Some(AlgoChoice::Bcrypt),
         2 => Some(AlgoChoice::Scrypt),
         3 => {
-            let path: String = Input::with_theme(&ColorfulTheme::default())
-                .with_prompt(t(runique_i18n::keys::cli::superuser::label::PROVIDER_PATH))
-                .interact_text()
-                .ok()?;
+            let path =
+                prompter.text(&t(runique_i18n::keys::cli::superuser::label::PROVIDER_PATH))?;
             if path.trim().is_empty() {
                 println!(
                     "{}",
@@ -109,14 +148,11 @@ fn step_algorithm() -> Option<AlgoChoice> {
     }
 }
 
-async fn step_username(db: &ADb) -> Option<String> {
+async fn step_username(db: &ADb, prompter: &mut dyn Prompter) -> Option<String> {
     loop {
-        let input: String = Input::with_theme(&ColorfulTheme::default())
-            .with_prompt(t(
-                runique_i18n::keys::cli::superuser::label::USERNAME_PROMPT,
-            ))
-            .interact_text()
-            .ok()?;
+        let input = prompter.text(&t(
+            runique_i18n::keys::cli::superuser::label::USERNAME_PROMPT,
+        ))?;
 
         let Some(input) = clean_username(&input) else {
             println!(
@@ -137,12 +173,9 @@ async fn step_username(db: &ADb) -> Option<String> {
     }
 }
 
-async fn step_email(db: &ADb) -> Option<String> {
+async fn step_email(db: &ADb, prompter: &mut dyn Prompter) -> Option<String> {
     loop {
-        let input: String = Input::with_theme(&ColorfulTheme::default())
-            .with_prompt(t(runique_i18n::keys::cli::superuser::label::EMAIL_PROMPT))
-            .interact_text()
-            .ok()?;
+        let input = prompter.text(&t(runique_i18n::keys::cli::superuser::label::EMAIL_PROMPT))?;
 
         let Some(input) = clean_email(&input) else {
             println!(
@@ -177,24 +210,20 @@ fn clean_email(input: &str) -> Option<String> {
     input.validate_email().then_some(input)
 }
 
-fn step_password() -> Option<String> {
+fn step_password(prompter: &mut dyn Prompter) -> Option<String> {
     loop {
-        let pass1 = Password::with_theme(&ColorfulTheme::default())
-            .with_prompt(t(
-                runique_i18n::keys::cli::superuser::label::PASSWORD_PROMPT,
-            ))
-            .interact()
-            .ok()?;
+        let pass1 = prompter.password(&t(
+            runique_i18n::keys::cli::superuser::label::PASSWORD_PROMPT,
+        ))?;
 
         if let Some(key) = superuser_password_weakness(&pass1) {
             println!("{}", t(key));
             continue;
         }
 
-        let pass2 = Password::with_theme(&ColorfulTheme::default())
-            .with_prompt(t(runique_i18n::keys::cli::superuser::label::CONFIRM_PROMPT))
-            .interact()
-            .ok()?;
+        let pass2 = prompter.password(&t(
+            runique_i18n::keys::cli::superuser::label::CONFIRM_PROMPT,
+        ))?;
 
         if pass1 != pass2 {
             println!(
@@ -230,7 +259,7 @@ fn superuser_password_weakness(password: &str) -> Option<&'static str> {
     }
 }
 
-fn step_review(state: &WizardState) -> ReviewAction {
+fn step_review(state: &WizardState, prompter: &mut dyn Prompter) -> ReviewAction {
     let algo = state.algorithm.as_ref().unwrap();
     let username = state.username.as_deref().unwrap();
     let email = state.email.as_deref().unwrap();
@@ -269,15 +298,15 @@ fn step_review(state: &WizardState) -> ReviewAction {
         t(runique_i18n::keys::cli::superuser::label::MODIFY_PASSWORD).to_string(),
     ];
 
-    match Select::with_theme(&ColorfulTheme::default())
-        .with_prompt(t(runique_i18n::keys::cli::superuser::info::REVIEW_ACTION))
-        .items(&items)
-        .default(0)
-        .interact()
-    {
-        Ok(0) => ReviewAction::Confirm,
-        Ok(1) => ReviewAction::ChangeAlgo,
-        Ok(2) => ReviewAction::Back,
+    match prompter.select(
+        &t(runique_i18n::keys::cli::superuser::info::REVIEW_ACTION),
+        &items,
+        0,
+    ) {
+        Some(0) => ReviewAction::Confirm,
+        Some(1) => ReviewAction::ChangeAlgo,
+        Some(2) => ReviewAction::Back,
+        // Left without an answer: back to the password, never a creation.
         _ => ReviewAction::Back,
     }
 }
@@ -398,7 +427,12 @@ fn hash_via_provider(password: &str, provider_path: &str) -> Result<String, Stri
 /// the type of the key of its accounts table, `migrations_path` the `src`
 /// of its migration crate: all come from the master, which read the
 /// project. The lock is taken once the questions are answered.
-pub(crate) async fn wizard(db: &ADb, pk: PkType, migrations_path: &str) -> Result<()> {
+pub(crate) async fn wizard(
+    db: &ADb,
+    pk: PkType,
+    migrations_path: &str,
+    prompter: &mut dyn Prompter,
+) -> Result<()> {
     println!("{}", t(runique_i18n::keys::cli::superuser::label::TITLE));
 
     let mut state = WizardState::default();
@@ -407,12 +441,16 @@ pub(crate) async fn wizard(db: &ADb, pk: PkType, migrations_path: &str) -> Resul
 
     loop {
         match step {
-            Step::Algorithm => match step_algorithm() {
+            Step::Algorithm => match step_algorithm(prompter) {
                 None => {
-                    if from_review {
-                        from_review = false;
-                        step = Step::Review;
+                    if !from_review {
+                        // Every step without an answer goes back one, down
+                        // to this one: without a terminal, staying here
+                        // would ask again forever.
+                        anyhow::bail!(t(runique_i18n::keys::cli::superuser::error::NO_ANSWER));
                     }
+                    from_review = false;
+                    step = Step::Review;
                 }
                 Some(algo) => {
                     state.algorithm = Some(algo);
@@ -425,7 +463,7 @@ pub(crate) async fn wizard(db: &ADb, pk: PkType, migrations_path: &str) -> Resul
                 }
             },
 
-            Step::Username => match step_username(db).await {
+            Step::Username => match step_username(db, prompter).await {
                 None => step = Step::Algorithm,
                 Some(u) => {
                     state.username = Some(u);
@@ -433,7 +471,7 @@ pub(crate) async fn wizard(db: &ADb, pk: PkType, migrations_path: &str) -> Resul
                 }
             },
 
-            Step::Email => match step_email(db).await {
+            Step::Email => match step_email(db, prompter).await {
                 None => step = Step::Username,
                 Some(e) => {
                     state.email = Some(e);
@@ -441,7 +479,7 @@ pub(crate) async fn wizard(db: &ADb, pk: PkType, migrations_path: &str) -> Resul
                 }
             },
 
-            Step::Password => match step_password() {
+            Step::Password => match step_password(prompter) {
                 None => step = Step::Email,
                 Some(p) => {
                     state.password = Some(p);
@@ -449,7 +487,7 @@ pub(crate) async fn wizard(db: &ADb, pk: PkType, migrations_path: &str) -> Resul
                 }
             },
 
-            Step::Review => match step_review(&state) {
+            Step::Review => match step_review(&state, prompter) {
                 ReviewAction::Confirm => step = Step::Done,
                 ReviewAction::ChangeAlgo => {
                     from_review = true;
@@ -670,15 +708,105 @@ mod hashing_tests {
     }
 }
 
+/// Answers given in advance, in order. A question the script didn't plan, or
+/// of another kind than planned, fails the test with its prompt: the wizard
+/// never waits on a terminal in a test.
+#[cfg(test)]
+pub(crate) mod scripted {
+    use std::{
+        collections::VecDeque,
+        sync::{Arc, Mutex},
+    };
+
+    use super::Prompter;
+
+    #[derive(Debug)]
+    pub(crate) enum Answer {
+        Select(usize),
+        Text(&'static str),
+        Password(&'static str),
+        /// No answer (Esc, or no terminal), whatever the question.
+        Nothing,
+    }
+
+    /// Clones share the script: the test keeps one to see what is left.
+    #[derive(Clone)]
+    pub(crate) struct Scripted {
+        answers: Arc<Mutex<VecDeque<Answer>>>,
+        asked: Arc<Mutex<Vec<String>>>,
+    }
+
+    impl Scripted {
+        pub(crate) fn new(answers: impl IntoIterator<Item = Answer>) -> Self {
+            Self {
+                answers: Arc::new(Mutex::new(answers.into_iter().collect())),
+                asked: Arc::default(),
+            }
+        }
+
+        /// The answers not used yet.
+        pub(crate) fn left(&self) -> usize {
+            self.answers.lock().unwrap().len()
+        }
+
+        /// The prompts of the questions asked, in order.
+        pub(crate) fn asked(&self) -> Vec<String> {
+            self.asked.lock().unwrap().clone()
+        }
+
+        fn next(&self, kind: &str, prompt: &str) -> Answer {
+            self.asked.lock().unwrap().push(prompt.to_string());
+            self.answers
+                .lock()
+                .unwrap()
+                .pop_front()
+                .unwrap_or_else(|| panic!("unplanned {kind} question: {prompt}"))
+        }
+    }
+
+    impl Prompter for Scripted {
+        fn select(&mut self, prompt: &str, items: &[String], _: usize) -> Option<usize> {
+            match self.next("select", prompt) {
+                Answer::Select(index) => {
+                    assert!(index < items.len(), "{prompt}: no choice {index}");
+                    Some(index)
+                }
+                Answer::Nothing => None,
+                other => panic!("{prompt}: a choice was asked, the script gives {other:?}"),
+            }
+        }
+
+        fn text(&mut self, prompt: &str) -> Option<String> {
+            match self.next("text", prompt) {
+                Answer::Text(text) => Some(text.to_string()),
+                Answer::Nothing => None,
+                other => panic!("{prompt}: a text was asked, the script gives {other:?}"),
+            }
+        }
+
+        fn password(&mut self, prompt: &str) -> Option<String> {
+            match self.next("password", prompt) {
+                Answer::Password(password) => Some(password.to_string()),
+                Answer::Nothing => None,
+                other => panic!("{prompt}: a password was asked, the script gives {other:?}"),
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod db_config_tests {
+    use super::scripted::Scripted;
     use crate::utils::env_lookup;
 
     // `.env` asks for SQLite, the project is compiled for PostgreSQL: the
-    // command stops before it connects, and before any question.
+    // command stops before it connects, and before any question (an empty
+    // script fails on the first one, where the terminal would wait).
     #[tokio::test]
     async fn an_engine_the_project_is_not_compiled_for_stops_the_wizard() {
+        let script = Scripted::new([]);
         let error = crate::master::BuilderMaster::new()
+            .prompter(script.clone())
             .env(env_lookup(&[("DATABASE_URL", "sqlite::memory:")]))
             .cargo(|| {
                 Ok(serde_json::json!({
@@ -698,6 +826,7 @@ mod db_config_tests {
                 &["SQLite", "postgres", "SQLite", "sqlite"]
             )
         );
+        assert!(script.asked().is_empty(), "asked: {:?}", script.asked());
     }
 }
 
@@ -985,5 +1114,150 @@ mod superuser_tests {
             "the password is never shown"
         );
         assert_eq!(count(&db).await, 0);
+    }
+
+    // ─── The wizard, answered by a script ────────────────────────────────────
+
+    use super::scripted::{
+        Answer::{Nothing, Password as Pw, Select as Choose, Text},
+        Scripted,
+    };
+
+    /// No migration crate there: the wizard takes no lock.
+    const NO_CRATE: &str = "no/such/migration/src";
+
+    async fn run(db: &ADb, script: &Scripted) -> Result<()> {
+        wizard(db, built_pk(), NO_CRATE, &mut script.clone()).await
+    }
+
+    async fn stored(db: &ADb, username: &str) -> runique::auth::user::Model {
+        BuiltinUserEntity::find_by_username(&framework(db), username)
+            .await
+            .unwrap_or_else(|| panic!("no account {username}"))
+    }
+
+    #[tokio::test]
+    async fn the_answers_make_the_superuser() {
+        let db = users_db().await;
+        let script = Scripted::new([
+            Choose(0), // Argon2
+            Text("  root  "),
+            Text(" Root@Example.COM "),
+            Pw("Campanile-2026"),
+            Pw("Campanile-2026"),
+            Choose(0), // confirm
+        ]);
+        run(&db, &script).await.unwrap();
+
+        assert_eq!(script.left(), 0);
+        assert_eq!(count(&db).await, 1);
+        let root = stored(&db, "root").await;
+        assert_eq!(root.email, "root@example.com", "trimmed and lowercased");
+        assert!(root.is_active && root.is_superuser && root.activated_at.is_some());
+        assert!(root.password.starts_with("$argon2"), "{}", root.password);
+        assert!(BaseHash::new().verify("Campanile-2026", &root.password));
+    }
+
+    /// Each refusal asks again, the review goes back where it says, and only
+    /// the last answers make the account.
+    #[tokio::test]
+    async fn refused_answers_are_asked_again_and_the_review_goes_back() {
+        let db = users_db().await;
+        insert(
+            &db,
+            "root",
+            "root@example.com",
+            "Campanile-2026",
+            &AlgoChoice::Argon2,
+        )
+        .await
+        .unwrap();
+        let script = Scripted::new([
+            Choose(0),
+            Text("   "),  // empty
+            Text("root"), // taken
+            Text("admin"),
+            Text("not-an-email"),
+            Text("ROOT@example.com"), // taken, once lowercased
+            Text("admin@example.com"),
+            Pw("Short-1"),        // too short
+            Pw("campanile-2026"), // no uppercase
+            Pw("Campanile-2026"),
+            Pw("Campanile-2027"), // mismatch: both asked again
+            Pw("Campanile-2026"),
+            Pw("Campanile-2026"),
+            Choose(2), // modify the password
+            Pw("Belvedere-2026"),
+            Pw("Belvedere-2026"),
+            Choose(1), // change the algorithm, then back to the review
+            Choose(1), // Bcrypt
+            Choose(0), // confirm
+        ]);
+        run(&db, &script).await.unwrap();
+
+        assert_eq!(script.left(), 0);
+        assert_eq!(count(&db).await, 2);
+        let admin = stored(&db, "admin").await;
+        assert_eq!(admin.email, "admin@example.com");
+        assert!(
+            admin.password.starts_with("$2"),
+            "bcrypt: {}",
+            admin.password
+        );
+        assert!(BaseHash::new().verify("Belvedere-2026", &admin.password));
+        assert!(!BaseHash::new().verify("Campanile-2026", &admin.password));
+    }
+
+    /// Nothing to read the answers from (no terminal): the wizard stops with
+    /// its error after one question, it never asks again forever.
+    #[tokio::test]
+    async fn no_answer_stops_the_wizard_without_an_account() {
+        let db = users_db().await;
+        let script = Scripted::new([Nothing]);
+        let error = run(&db, &script).await.unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            t(runique_i18n::keys::cli::superuser::error::NO_ANSWER)
+        );
+        assert_eq!(script.asked().len(), 1);
+        assert_eq!(count(&db).await, 0);
+    }
+
+    /// A question left goes back one step, down to the first, which stops.
+    #[tokio::test]
+    async fn leaving_each_question_goes_back_to_the_first() {
+        let db = users_db().await;
+        let script = Scripted::new([
+            Choose(0),
+            Text("admin"),
+            Text("admin@example.com"),
+            Nothing, // password left: back to the email
+            Nothing, // email left: back to the username
+            Nothing, // username left: back to the algorithm
+            Nothing, // algorithm left: stop
+        ]);
+        assert!(run(&db, &script).await.is_err());
+        assert_eq!(script.left(), 0);
+        assert_eq!(count(&db).await, 0);
+    }
+
+    /// The review left without an answer is never a creation.
+    #[tokio::test]
+    async fn a_review_left_goes_back_to_the_password() {
+        let db = users_db().await;
+        let script = Scripted::new([
+            Choose(0),
+            Text("admin"),
+            Text("admin@example.com"),
+            Pw("Campanile-2026"),
+            Pw("Campanile-2026"),
+            Nothing, // review left: back to the password
+            Pw("Belvedere-2026"),
+            Pw("Belvedere-2026"),
+            Choose(0),
+        ]);
+        run(&db, &script).await.unwrap();
+        assert_eq!(script.left(), 0);
+        assert!(BaseHash::new().verify("Belvedere-2026", &stored(&db, "admin").await.password));
     }
 }

@@ -4,7 +4,7 @@ use anyhow::Result;
 
 use crate::{
     master::Connection,
-    migration::utils::migration_status::{self, MigrationFile, MigrationStatus, refuse_unknown},
+    migration::utils::migration_status::{MigrationFile, MigrationStatus, read_known},
 };
 
 /// The status of every migration of the project, before the database is
@@ -33,7 +33,7 @@ pub(in crate::migration::up) async fn status(
     connection: &Connection,
     migrations_path: &str,
 ) -> Result<CollectStatus> {
-    let migrations = migration_status::read(&connection.db, migrations_path).await?;
-    refuse_unknown(&migrations)?;
-    Ok(CollectStatus { migrations })
+    Ok(CollectStatus {
+        migrations: read_known(&connection.db, migrations_path).await?,
+    })
 }

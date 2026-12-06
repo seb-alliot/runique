@@ -84,7 +84,7 @@ runique migration up
 
 Under PostgreSQL and SQLite, the run is **all or nothing**: every pending migration goes through a single transaction. When one fails, none is applied or recorded in `seaql_migrations`, and the database is as it was before the command. Fix, then run it again. Under MySQL this is not the case: see "Current limits" below.
 
-The `main.rs` of the `migration` crate is what asks for it, by handing the project's migrator to Runique's, which only brings its own `up`:
+The `main.rs` of the `migration` crate is what asks for it, by handing the project's migrator to Runique's, which only brings its own `up` and `down`:
 
 ```rust
 cli::run_cli(runique_cli::migration::runtime::RuniqueMigrator(migration::Migrator)).await;
@@ -98,6 +98,8 @@ A `migration` crate written before 4.1 holds `cli::run_cli(migration::Migrator).
 runique migration down -n 1    # rolls back the last migration (its down() runs)
 runique migration status       # lists the migrations and their state
 ```
+
+Under PostgreSQL and SQLite, `migration down` is all or nothing, like `migration up`: when the `down()` of a migration fails, none of the run is rolled back.
 
 These commands run the `migration` crate (`cargo run`), which reads `DATABASE_URL` from `.env`: run them from the project root. `sea-orm-cli` isn't needed, and the SeaORM version used is the one `migration/Cargo.toml` pins, the same as runique's.
 

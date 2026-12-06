@@ -36,7 +36,8 @@
     "provider_output_invalid": "プロバイダの出力が無効です（UTF-8）：{}",
     "provider_output_empty": "プロバイダは何も返しませんでした：空のパスワードでアカウントは作成されません",
     "hashing_failed": "ハッシュ化エラー: {}",
-    "account_not_read_back": "アカウントは挿入されましたが、読み戻せませんでした"
+    "account_not_read_back": "アカウントは挿入されましたが、読み戻せませんでした",
+    "no_answer": "回答を読み取れませんでした（端末がありませんか？）。スーパーユーザーは作成されていません。"
   },
   "info": {
     "review_algo": "  アルゴリズム: {}",

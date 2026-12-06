@@ -21,7 +21,10 @@ use crate::migration::{
         key::fk_constraint_name,
     },
     types::{ColumnType, EnumStorage, ParsedColumn, ParsedFk, ParsedIndex, ParsedSchema},
-    utils::treat::{down, up},
+    utils::{
+        Direction,
+        treat::{down, up},
+    },
 };
 
 mod borrowed;
@@ -33,13 +36,6 @@ use borrowed::borrowed;
 pub(crate) use chain::chain;
 use guard::guard;
 pub(crate) use write::write;
-
-/// Which body of a migration is written.
-#[derive(Clone, Copy)]
-pub(super) enum Direction {
-    Up,
-    Down,
-}
 
 /// Which file an instruction is written for: a migration, which runs, or a
 /// snapshot, which `parser/seaorm.rs` reads back and so keeps to plain
