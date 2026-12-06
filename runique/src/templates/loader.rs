@@ -184,9 +184,7 @@ impl TemplateLoader {
             .replace_all(&content, |caps: &Captures| {
                 let name = &caps["name"];
                 match blocks.iter().find(|b| b.name == name) {
-                    // The developer's own text: no delimiter of Runique's to
-                    // hold the lines of a marker written over several.
-                    Some(block) => block.content.clone(),
+                    Some(block) => same_line_count(&caps[0], block.content.clone()),
                     None => match admin_block(name) {
                         Some(path) => {
                             same_line_count(&caps[0], format!(r#"{{% include "{path}" %}}"#))
@@ -659,6 +657,30 @@ mod process_content_tests {
         assert_eq!(
             process("{% dev_block \"list_table\"\n %}"),
             "{% include \"admin/blocks/list/table.html\" \n%}"
+        );
+    }
+
+    /// A replaced block is written by Runique (`assemble::dispatch_of`), on one
+    /// line: a marker over several keeps the lines after it.
+    #[test]
+    fn a_replaced_block_over_several_lines_keeps_the_lines_after_it() {
+        let block = super::BlockDispatch {
+            name: "list_table".to_string(),
+            content: r#"{% if resource.key == "a" %}{% include "a.html" %}{% else %}{% include "b.html" %}{% endif %}"#
+                .to_string(),
+        };
+        let src = "{% dev_block \"list_table\"\n %}\nok";
+        let out = TemplateLoader::process_content(
+            src.to_string(),
+            &super::Integrity::default(),
+            std::slice::from_ref(&block),
+        );
+        assert_eq!(
+            out,
+            format!(
+                "{}\nok",
+                block.content.replace("{% endif %}", "{% endif \n%}")
+            )
         );
     }
 

@@ -12,7 +12,10 @@ use super::{
     page::{AdminTemplate, ModelTemplates},
     stylesheet::Page,
 };
-use crate::{admin::constants::ADMIN_MESSAGE_KEYS, templates::loader::BlockDispatch};
+use crate::{
+    admin::constants::ADMIN_MESSAGE_KEYS,
+    templates::{constants::TEMPLATE_EXTENSIONS, loader::BlockDispatch},
+};
 
 /// `text` as a Tera string literal's content, refused when it could close
 /// the literal or open a tag: a key or a path is written into the template.
@@ -30,7 +33,10 @@ fn literal(text: &str) -> Result<&str, String> {
 /// A developer's template, refused unless named `.html` or `.xml`: Tera
 /// escapes by the template's extension, another one would render unescaped.
 fn template(path: &str) -> Result<&str, String> {
-    if !(path.ends_with(".html") || path.ends_with(".xml")) {
+    if !TEMPLATE_EXTENSIONS.iter().any(|ext| {
+        path.strip_suffix(ext)
+            .is_some_and(|stem| stem.ends_with('.'))
+    }) {
         return Err(crate::translation::tf(
             runique_i18n::keys::framework::build::error::ADMIN_OVERRIDE_EXTENSION,
             &[path],
