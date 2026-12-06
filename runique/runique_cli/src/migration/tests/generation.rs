@@ -1434,6 +1434,7 @@ fn lib_names_the_framework_first_and_each_file_once_in_run_order(engine: &TestEn
         "migrations_table::AdminTableMigration)",
         "migrations_table::EihwazHistoryMigration)",
         "migrations_table::EihwazResetTokensMigration)",
+        "runique_cli::table_runique::eihwaz_migration::EihwazMigrationMigration)",
     ];
     let modules_registered: Vec<String> = modules
         .iter()

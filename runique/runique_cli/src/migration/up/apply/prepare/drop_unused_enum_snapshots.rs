@@ -7,7 +7,7 @@ use crate::{
     migration::{
         ParsedSchema, builder_data::read::collect_data::snapshots as snapshot,
         enum_snapshot_file_path, enums_of_schemas, extend_snapshot_file_path, read_enum_snapshots,
-        snapshot_file_path,
+        table_snapshot_on_disk,
     },
 };
 
@@ -59,7 +59,7 @@ pub(crate) fn drop_unused_enum_snapshots(
         .into_iter()
         .map(|schema| {
             (
-                snapshot_file_path(migrations_path, &schema.table_name),
+                table_snapshot_on_disk(migrations_path, &schema.table_name),
                 schema,
             )
         })

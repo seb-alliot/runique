@@ -10,6 +10,9 @@ pub(in crate::migration::orchestrator) use commit_plan::commit_plan;
 pub(crate) enum MigrateResult {
     /// No variant found anything.
     NothingToMigrate,
+    /// No file written, but `lib.rs` rewritten: it registers migrations the
+    /// database doesn't have yet, such as a framework migration it lacked.
+    LibUpdated,
     /// The files of the run are written: the modules `lib.rs` registers.
     FilesReady { modules: Vec<String> },
 }

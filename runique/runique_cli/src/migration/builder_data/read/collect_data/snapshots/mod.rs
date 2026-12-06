@@ -6,6 +6,7 @@ mod enum_snapshot_file_path;
 mod extend_snapshot_dir;
 mod extend_snapshot_file_path;
 mod extended_tables;
+mod former_snapshot_dir;
 mod parse_create_file;
 mod read_all;
 mod read_all_enum_snapshots;
@@ -17,6 +18,7 @@ mod read_snapshot;
 mod records_lengths;
 mod snapshot_dir;
 mod snapshot_file_path;
+mod table_snapshot_on_disk;
 
 use std::{fs, path::Path};
 
@@ -87,5 +89,7 @@ pub use enum_snapshot_dir::enum_snapshot_dir;
 pub use enum_snapshot_file_path::enum_snapshot_file_path;
 pub use extend_snapshot_dir::extend_snapshot_dir;
 pub use extend_snapshot_file_path::extend_snapshot_file_path;
+pub use former_snapshot_dir::former_snapshot_dir;
 pub use snapshot_dir::snapshot_dir;
 pub use snapshot_file_path::snapshot_file_path;
+pub use table_snapshot_on_disk::table_snapshot_on_disk;

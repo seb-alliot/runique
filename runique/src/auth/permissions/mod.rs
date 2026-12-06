@@ -216,7 +216,7 @@ pub(crate) fn group_rows_within(
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Groupe {
     // Always INTEGER, whatever `Pk` is (big-pk/pk-uuid) — see
-    // groupe.rs::Model::id / auth/migrations_table.rs::create_eihwaz_groupes_table.
+    // group.rs::Model::id / auth/migrations_table.rs::create_eihwaz_groupes_table.
     pub id: i32,
     pub nom: String,
     pub is_staff: bool,

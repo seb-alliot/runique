@@ -49,6 +49,7 @@
   },
   "info": {
     "files_ready": "{} Datei(en) bereit für die Migration.",
+    "lib_updated": "lib.rs aktualisiert: Migrationen stehen aus.",
     "no_changes": "Keine Änderungen erkannt: Ihre Modelle entsprechen ihren Snapshots.",
     "paused_tables": "Pausierte Tabellen (`managed: false`), von makemigrations ignoriert: {}",
     "destructive_table": "Tabelle `{}`, destruktive Änderungen:",

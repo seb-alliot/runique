@@ -118,7 +118,8 @@ fn shown_in(folder: &str, name: &str) -> String {
     Path::new(folder).join(name).display().to_string()
 }
 
-/// The snapshot `name` (its path under `snapshots/`), as the command shows it.
+/// The snapshot `name` (its path under `snapshots/`, a table's alone, in
+/// `snapshots/tables/`), as the command shows it.
 fn shown_snapshot(path: &str, name: &str) -> String {
     match name.rsplit_once('/') {
         Some((folder, file)) => shown_in(&format!("{path}/snapshots/{folder}"), file),
@@ -1555,11 +1556,16 @@ async fn without_cargo_s_answer_the_command_stops() {
 
 // ── `snapshots/`: every snapshot is read before anything is computed ─────────
 
-/// A `migration/src` whose `snapshots/` holds `files` (path under it, content).
+/// A `migration/src` whose `snapshots/` holds `files` (path under it, content;
+/// a table's alone goes to `snapshots/tables/`, as `shown_snapshot` shows it).
 fn with_snapshots(dir: &TempDir, files: &[(&str, &str)]) -> String {
     let path = migrations_src(dir, None);
     for (name, content) in files {
-        let file = dir.join("src/snapshots").join(name);
+        let file = if name.contains('/') {
+            dir.join("src/snapshots").join(name)
+        } else {
+            dir.join("src/snapshots/tables").join(name)
+        };
         fs::create_dir_all(file.parent().unwrap()).unwrap();
         fs::write(file, content).unwrap();
     }
@@ -2251,7 +2257,7 @@ fn kind_of(module: &str) -> &str {
     module.splitn(3, '_').nth(2).unwrap_or_default()
 }
 
-// The snapshots of `snapshots/` without a model are the tables to drop, by
+// The snapshots of `snapshots/tables/` without a model are the tables to drop, by
 // name; a table of the framework never is, and a table with a model neither.
 #[test]
 fn a_migrated_table_without_a_model_is_to_drop() {
@@ -4102,7 +4108,8 @@ fn the_extended_tables_are_the_snapshots_of_their_folder() {
     for name in ["eihwaz_users.rs", "eihwaz_groupes.rs", "notes.txt", "bare"] {
         fs::write(format!("{folder}/{name}"), "").unwrap();
     }
-    // A snapshot of a model, one folder up, is not an extension.
+    // A snapshot of a model, in the folder beside, is not an extension.
+    fs::create_dir_all(snapshot_dir(&path)).unwrap();
     fs::write(snapshot_file_path(&path, "posts"), "").unwrap();
 
     assert_eq!(extended_tables(&path), ["eihwaz_groupes", "eihwaz_users"]);

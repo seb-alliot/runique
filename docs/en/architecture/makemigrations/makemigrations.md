@@ -18,7 +18,7 @@ The `runique makemigrations` command bridges your Rust entities (`model!{}`, `ex
 
 ### Pass 2: diff and snapshots
 
-Runique keeps in `migration/src/snapshots/` the state of each table **as it was applied**, as a migration file read back on every run. That file is written by `runique migration up`, once the migration is applied; `makemigrations` never writes it. The diff detects:
+Runique keeps in `migration/src/snapshots/tables/` the state of each table **as it was applied**, as a migration file read back on every run. That file is written by `runique migration up`, once the migration is applied; `makemigrations` never writes it. The diff detects:
 
 - added tables, and added or dropped columns;
 - **tables to drop**: a table Runique migrated (it has its snapshot) that no model produces any more (see "Dropping a table" below);
@@ -78,7 +78,7 @@ It reads there the list of applied migrations (`seaql_migrations`): when one of 
 
 ## Dropping a table
 
-Removing a model drops its table. The rule: a table has a snapshot in `migration/src/snapshots/` (so Runique migrated it) and no model produces it any more.
+Removing a model drops its table. The rule: a table has a snapshot in `migration/src/snapshots/tables/` (so Runique migrated it) and no model produces it any more.
 
 ```
 $ runique makemigrations

@@ -37,3 +37,8 @@ proc-macro2 = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 dotenvy = "0.15"
+[dev-dependencies]
+# For the tests only: the tables' names, keys and columns written here compared
+# with the framework's tables, as the command creates them. By path only, so the published manifest
+# leaves it out; without its default features (the three engines).
+runique-cli = { path = "../runique_cli", default-features = false }

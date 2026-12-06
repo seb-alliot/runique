@@ -49,6 +49,7 @@
   },
   "info": {
     "files_ready": "{} file(s) ready to migrate.",
+    "lib_updated": "lib.rs updated: migrations are pending.",
     "no_changes": "No changes detected: your models match their snapshots.",
     "paused_tables": "Paused tables (`managed: false`), ignored by makemigrations: {}",
     "destructive_table": "Table `{}`, destructive changes:",

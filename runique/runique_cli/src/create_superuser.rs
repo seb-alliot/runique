@@ -11,8 +11,8 @@ use sea_orm::{
 };
 
 use crate::{
-    auth::user::{Column, Entity},
     master::crate_dir,
+    table_runique::user::{Column, Entity},
     utils::{
         Locked,
         aliases::ADb,
@@ -914,7 +914,10 @@ mod superuser_tests {
     }
 
     async fn count(db: &ADb) -> u64 {
-        crate::auth::user::Entity::find().count(db).await.unwrap()
+        crate::table_runique::user::Entity::find()
+            .count(db)
+            .await
+            .unwrap()
     }
 
     /// The key type of the table these tests create: the one of this build.

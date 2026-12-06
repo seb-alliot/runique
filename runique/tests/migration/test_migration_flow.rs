@@ -561,8 +561,8 @@ fn test_flow_complet_premiere_migration() {
     assert!(posts_file.exists(), "fichier migration posts doit exister");
 
     // 6. Vérifications — snapshots
-    let snap_users = mig.join("snapshots").join("users.rs");
-    let snap_posts = mig.join("snapshots").join("posts.rs");
+    let snap_users = PathBuf::from(snapshot_file_path(mig.to_str().unwrap(), "users"));
+    let snap_posts = PathBuf::from(snapshot_file_path(mig.to_str().unwrap(), "posts"));
     assert!(snap_users.exists(), "snapshot users doit exister");
     assert!(snap_posts.exists(), "snapshot posts doit exister");
 

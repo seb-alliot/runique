@@ -46,6 +46,7 @@ impl MigratorTrait for Migrator {
             Box::new(migrations_table::AdminTableMigration),
             Box::new(migrations_table::EihwazHistoryMigration),
             Box::new(migrations_table::EihwazResetTokensMigration),
+            Box::new(runique_cli::table_runique::eihwaz_migration::EihwazMigrationMigration),
             Box::new(m20261023_183131_create_blog_table::Migration),
             Box::new(m20261023_183131_create_changelog_entry_table::Migration),
             Box::new(m20261023_183131_create_contrainte_ia_table::Migration),

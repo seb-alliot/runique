@@ -111,7 +111,7 @@ impl DeleteFound {
     }
 
     /// The tables dropped: those Runique migrated (`snapshots`, the
-    /// snapshots of `snapshots/` itself) that no model produces any more
+    /// snapshots of `snapshots/tables/`) that no model produces any more
     /// (`schemas`), by name. A table of `paused` stays, and so does the
     /// former name of a table `renamed`, what the variant `rename` found.
     /// Each table brings the types of its enum columns, after the tables.

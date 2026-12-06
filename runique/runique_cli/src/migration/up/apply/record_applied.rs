@@ -481,6 +481,7 @@ mod tests {
         );
         let models = entities(&dir, &[("shop.rs", BAKERY)]);
         // A file where the folder of the snapshots is to be.
+        fs::create_dir_all(crate::migration::former_snapshot_dir(&path)).unwrap();
         fs::write(crate::migration::snapshot_dir(&path), "not a folder").unwrap();
 
         assert!(record_all(&models, &path).is_err());
@@ -972,6 +973,7 @@ mod tests {
         for name in ["genre", "statut", "size"] {
             enum_snapshot(&path, name);
         }
+        fs::create_dir_all(crate::migration::snapshot_dir(&path)).unwrap();
         fs::write(
             snapshot_file_path(&path, "books"),
             snapshot_of_books("[Roman, Policier]"),
@@ -995,5 +997,175 @@ mod tests {
         assert!(exists("statut"));
         assert!(!exists("size"));
         assert!(!crate::atomic::interrupted(Path::new(&path)));
+    }
+
+    // ── The table snapshots of the former folder, moved into `tables/` ───────
+
+    /// The snapshot of `table` as the former folder holds it.
+    fn former_snapshot(path: &str, table: &str, content: &str) {
+        let folder = crate::migration::former_snapshot_dir(path);
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(format!("{folder}/{table}.rs"), content).unwrap();
+    }
+
+    fn former_exists(path: &str, table: &str) -> bool {
+        Path::new(&format!(
+            "{}/{table}.rs",
+            crate::migration::former_snapshot_dir(path)
+        ))
+        .exists()
+    }
+
+    fn in_folder(path: &str, folder: &str) -> Vec<String> {
+        let mut names: Vec<String> = fs::read_dir(Path::new(path).join(folder))
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        names.sort();
+        names
+    }
+
+    // A run with nothing to finish moves them all, as they were written; the
+    // former folder keeps its folders and what isn't a snapshot.
+    #[test]
+    fn the_snapshots_of_the_former_folder_move_into_tables_unchanged() {
+        let dir = TempDir::new();
+        let path = migrations(&dir, &[], &[]);
+        for table in ["menus", "plats"] {
+            former_snapshot(&path, table, &snapshot_content(table));
+        }
+        fs::write(dir.join("src/snapshots/notes.md"), "the developer's").unwrap();
+
+        let recorded = record_all(&missing_entities(&dir), &path).unwrap();
+
+        assert_eq!(recorded, Recorded::default());
+        assert_eq!(
+            in_folder(&path, "snapshots/tables"),
+            ["menus.rs", "plats.rs"]
+        );
+        assert_eq!(in_folder(&path, "snapshots"), ["notes.md", "tables"]);
+        assert_eq!(
+            fs::read_to_string(snapshot_file_path(&path, "menus")).unwrap(),
+            snapshot_content("menus")
+        );
+        assert!(!crate::atomic::interrupted(Path::new(&path)));
+    }
+
+    // `tables/` holds the table already: its snapshot stays, the former one
+    // goes; the one alone still moves. The read found each table once, from
+    // `tables/`, before as after.
+    #[test]
+    fn a_table_tables_holds_already_keeps_its_snapshot() {
+        let dir = TempDir::new();
+        let path = migrations(&dir, &[], &[]);
+        for table in ["menus", "plats"] {
+            former_snapshot(&path, table, &snapshot_content(table));
+        }
+        let kept = format!("// kept\n{}", snapshot_content("menus"));
+        old_snapshot(&path, "menus");
+        fs::write(snapshot_file_path(&path, "menus"), &kept).unwrap();
+        let tables = |path: &str| -> Vec<String> {
+            let mut names: Vec<String> = snapshot::read_all(path)
+                .unwrap()
+                .into_iter()
+                .map(|schema| schema.table_name)
+                .collect();
+            names.sort();
+            names
+        };
+        assert_eq!(tables(&path), ["menus", "plats"]);
+
+        record_all(&missing_entities(&dir), &path).unwrap();
+
+        assert_eq!(tables(&path), ["menus", "plats"]);
+        assert_eq!(
+            in_folder(&path, "snapshots/tables"),
+            ["menus.rs", "plats.rs"]
+        );
+        assert_eq!(in_folder(&path, "snapshots"), ["tables"]);
+        assert_eq!(
+            fs::read_to_string(snapshot_file_path(&path, "menus")).unwrap(),
+            kept
+        );
+    }
+
+    // One that can't be read stops the run: nothing moves, not even the
+    // others.
+    #[test]
+    fn a_former_snapshot_that_cannot_be_read_moves_nothing() {
+        let dir = TempDir::new();
+        let path = migrations(&dir, &[], &[]);
+        former_snapshot(&path, "menus", &snapshot_content("menus"));
+        former_snapshot(&path, "broken", "not rust {");
+
+        let error = record_all(&missing_entities(&dir), &path)
+            .unwrap_err()
+            .to_string();
+
+        assert!(error.contains("broken.rs"), "{error}");
+        assert_eq!(in_folder(&path, "snapshots"), ["broken.rs", "menus.rs"]);
+    }
+
+    // A drop applied takes the former snapshot of its table; the table
+    // created in the same run is written in `tables/`, and the other one
+    // moves there.
+    #[test]
+    fn an_applied_drop_takes_the_former_snapshot_of_its_table() {
+        let dir = TempDir::new();
+        let path = migrations(
+            &dir,
+            &[DROP_MENUS, CREATE_PLATS],
+            &[
+                (&format!("{DROP_MENUS}.rs"), tagged()),
+                (&format!("{CREATE_PLATS}.rs"), tagged()),
+            ],
+        );
+        for table in ["menus", "other"] {
+            former_snapshot(&path, table, &snapshot_content(table));
+        }
+        let models = entities(&dir, &[("plats.rs", PLATS)]);
+
+        record_all(&models, &path).unwrap();
+
+        assert!(!former_exists(&path, "menus"));
+        assert!(!Path::new(&snapshot_file_path(&path, "menus")).exists());
+        assert_eq!(
+            in_folder(&path, "snapshots/tables"),
+            ["other.rs", "plats.rs"]
+        );
+        assert_eq!(in_folder(&path, "snapshots"), ["tables"]);
+    }
+
+    // A table of the former folder that holds an applied enum: its snapshot
+    // is read where it is, corrected, and written in `tables/`; the enum
+    // keeps its own snapshot, held by it.
+    #[test]
+    fn an_applied_enum_follows_a_former_snapshot_into_tables() {
+        let dir = TempDir::new();
+        let path = migrations(
+            &dir,
+            &[ALTER_GENRE],
+            &[(&format!("{ALTER_GENRE}.rs"), tagged())],
+        );
+        former_snapshot(&path, "books", &snapshot_of_books("[Roman, Policier]"));
+        let models = entities(
+            &dir,
+            &[(
+                "book.rs",
+                &BOOKS.replace("[Roman, Policier]", "[Novel, Policier]"),
+            )],
+        );
+
+        record_all(&models, &path).unwrap();
+
+        assert!(!former_exists(&path, "books"));
+        for column in ["genre", "kind"] {
+            assert_eq!(
+                recorded_values(&path, "books", column),
+                ["Novel", "Policier"],
+                "{column}"
+            );
+        }
+        assert!(Path::new(&enum_snapshot_file_path(&path, "genre")).exists());
     }
 }

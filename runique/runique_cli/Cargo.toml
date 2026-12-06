@@ -49,6 +49,8 @@ indexmap.workspace = true
 sea-orm.workspace = true
 sea-orm-migration.workspace = true
 sea-query.workspace = true
+# The framework's migrations, written with `#[async_trait]`.
+async-trait.workspace = true
 
 # Reading the models and the migration files as Rust source.
 syn.workspace = true

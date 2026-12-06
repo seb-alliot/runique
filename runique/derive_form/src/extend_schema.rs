@@ -419,3 +419,36 @@ pub(crate) fn generate_schema_fn(dsl: &ExtendDsl) -> TokenStream2 {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use runique_cli::table_runique::{resource_key, table_name};
+
+    use super::generate_model_meta;
+
+    // `extend!{}` accepts the tables by the names the command creates them with.
+    #[test]
+    fn the_extended_tables_are_those_of_the_command() {
+        assert_eq!(
+            crate::FRAMEWORK_TABLES,
+            [table_name::USERS, table_name::GROUPES]
+        );
+    }
+
+    // An extended table keeps the resource key of the framework's own, and the
+    // accounts stay the accounts table.
+    #[test]
+    fn an_extended_table_keeps_its_key() {
+        let users = generate_model_meta(table_name::USERS).to_string();
+        assert!(
+            users.contains(&format!("\"{}\"", resource_key::USERS)),
+            "{users}"
+        );
+        assert!(users.contains("IS_ACCOUNT_TABLE"), "{users}");
+        let groupes = generate_model_meta(table_name::GROUPES).to_string();
+        assert!(
+            groupes.contains(&format!("\"{}\"", resource_key::GROUPES)),
+            "{groupes}"
+        );
+    }
+}

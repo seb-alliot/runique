@@ -8,12 +8,14 @@ mod lock;
 mod packages_named;
 pub mod password;
 mod refusal;
+mod user_pk_reference;
 
 #[cfg(test)]
 pub(crate) use env_lookup::env_lookup;
 pub(crate) use lock::{Locked, lock_project};
 pub(crate) use packages_named::packages_named;
 pub(crate) use refusal::{About, Refusal};
+pub(crate) use user_pk_reference::user_pk_reference;
 
 pub(crate) mod aliases {
     /// The connection the commands work on.

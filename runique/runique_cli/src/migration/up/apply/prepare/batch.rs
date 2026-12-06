@@ -7,7 +7,7 @@ use anyhow::Result;
 
 use super::{
     Prepare, drop_unused_enum_snapshots, enum_snapshot_upgrades, extend_snapshot_content,
-    snapshot_upgrades, tables_following_their_enums, without_lengths,
+    moved_table_snapshots, snapshot_upgrades, tables_following_their_enums, without_lengths,
 };
 use crate::{
     atomic::SourceItems,
@@ -17,7 +17,7 @@ use crate::{
         dropped_table, enum_snapshot_file_path, enum_target, enums_of_schemas,
         extend_snapshot_file_path, generate_enum_snapshot_file, generate_snapshot_file, has_marker,
         merge_extend_schemas, migration_target, previous_enums, read_enum_snapshots, renamed_table,
-        scan_entities, scan_extend_blocks, snapshot_file_path,
+        scan_entities, scan_extend_blocks, snapshot_file_path, table_snapshot_on_disk,
         up::apply::{applied_renames::cleared_files, record_applied::Recorded},
         utils::{UP, error_files, errors_dir},
         without_marker,
@@ -37,6 +37,9 @@ use crate::{
 /// written before column lengths were recorded is written again from its
 /// model, and an enum known only from the snapshots of its tables gets its
 /// own snapshot, with the values the database has (Sébastien, 2026-12-03).
+/// The table snapshots still in the former folder (`snapshots/` itself) move
+/// into `snapshots/tables/` with the batch: until then, each is read where it
+/// is (`table_snapshot_on_disk`).
 pub(crate) fn prepare(
     entities_path: &str,
     migrations_path: &str,
@@ -80,7 +83,7 @@ pub(crate) fn prepare(
     let tables_on_disk = snapshot::read_all(migrations_path)?;
     let extensions_on_disk = snapshot::read_extend(migrations_path)?;
     let old_tables = without_lengths(&tables_on_disk, |table| {
-        snapshot_file_path(migrations_path, table)
+        table_snapshot_on_disk(migrations_path, table)
     })?;
     let old_extensions = without_lengths(&extensions_on_disk, |table| {
         extend_snapshot_file_path(migrations_path, table)
@@ -160,7 +163,7 @@ pub(crate) fn prepare(
     gone.sort();
     gone.dedup();
     for table in gone {
-        let snapshot = PathBuf::from(snapshot_file_path(migrations_path, &table));
+        let snapshot = PathBuf::from(table_snapshot_on_disk(migrations_path, &table));
         // Already gone (removed by hand): nothing to take away.
         if snapshot.exists() {
             batch.push((snapshot, SourceItems::Remove));
@@ -204,6 +207,8 @@ pub(crate) fn prepare(
             .map(|(path, content)| (path, SourceItems::Bytes(content.into_bytes()))),
     );
 
+    let moves = moved_table_snapshots(migrations_path, &batch)?;
+    batch.extend(moves);
     drop_unused_enum_snapshots(migrations_path, &mut batch)?;
     // An enum snapshot the batch no longer writes is no upgrade.
     let upgraded = upgraded

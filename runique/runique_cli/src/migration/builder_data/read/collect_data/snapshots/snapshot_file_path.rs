@@ -1,7 +1,7 @@
 /// Path to the snapshot file of a table
 #[doc = include_str!("../../../../../../doc-tests/migration/paths_snapshot_file.md")]
 pub fn snapshot_file_path(migrations_path: &str, table_name: &str) -> String {
-    format!("{}/snapshots/{}.rs", migrations_path, table_name)
+    format!("{}/snapshots/tables/{}.rs", migrations_path, table_name)
 }
 
 #[cfg(test)]
@@ -16,7 +16,7 @@ mod tests {
     fn snapshot_file_path_standard() {
         assert_eq!(
             snapshot_file_path(BASE, TABLE),
-            "/project/migration/src/snapshots/eihwaz_users.rs"
+            "/project/migration/src/snapshots/tables/eihwaz_users.rs"
         );
     }
 
@@ -24,7 +24,7 @@ mod tests {
     fn snapshot_file_path_simple_table() {
         assert_eq!(
             snapshot_file_path("migrations", "posts"),
-            "migrations/snapshots/posts.rs"
+            "migrations/snapshots/tables/posts.rs"
         );
     }
 

@@ -11,7 +11,8 @@ migration/
     ├── main.rs       lance la CLI de SeaORM (up, down, status), avec le up de Runique
     ├── lib.rs        la liste des migrations, tenue à jour par makemigrations
     ├── m<date>_*.rs  les migrations générées
-    ├── snapshots/    l'état du schéma déjà migré, modèle par modèle
+    ├── snapshots/    l'état du schéma déjà migré, écrit par migration up
+    │   ├── tables/   chaque table migrée pour un modèle, un fichier par table
     │   ├── runique/  ce que les blocs extend!{} ont ajouté aux tables du framework
     │   └── enums/    les valeurs de chaque enum, un fichier par enum
     └── errors/       la raison du dernier refus, écrite par Runique (hors de git)

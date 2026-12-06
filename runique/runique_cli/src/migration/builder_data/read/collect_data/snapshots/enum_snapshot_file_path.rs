@@ -6,7 +6,7 @@ pub fn enum_snapshot_file_path(migrations_path: &str, enum_name: &str) -> String
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::migration::{enum_snapshot_dir, snapshot_dir};
+    use crate::migration::{enum_snapshot_dir, former_snapshot_dir};
 
     const BASE: &str = "/project/migration/src";
 
@@ -21,6 +21,6 @@ mod tests {
             "/project/migration/src/snapshots/enums/genre.rs"
         );
         assert!(enum_snapshot_file_path(BASE, "genre").starts_with(&enum_snapshot_dir(BASE)));
-        assert!(enum_snapshot_dir(BASE).starts_with(&snapshot_dir(BASE)));
+        assert!(enum_snapshot_dir(BASE).starts_with(&former_snapshot_dir(BASE)));
     }
 }

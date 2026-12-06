@@ -19,7 +19,7 @@ Participants : `D` le dev, `MM` makemigrations, `UP` migration up, `F` les fichi
 
 ## 1. La règle
 
-Une table est à supprimer quand **son snapshot existe à la racine de `snapshots/` et qu'aucun
+Une table est à supprimer quand **son snapshot existe dans `snapshots/tables/` et qu'aucun
 modèle scanné ne produit cette table** (cas 4).
 
 | Élément | Source |
@@ -64,7 +64,7 @@ morceau, pas encore codé.
 | 26 | la table supprimée est encore visée par un `belongs_to` | erreur du scan `[EXISTANT]` |
 | 27 à 32 | relations | voir l'ordre, §4 |
 | 33 | colonnes enum | voir §6 |
-| 34, 36, 37 | contenu de `snapshots/` | `snapshot::read_all`, codé le 2026-11-20 |
+| 34, 36, 37 | contenu de `snapshots/tables/` | `snapshot::read_all`, codé le 2026-11-20 |
 | 35, 38 | tables du framework | exclues de la règle |
 | 40 | snapshot supprimé à la main, modèle présent | création `IF NOT EXISTS` `[EXISTANT]` |
 | 41, 42, 43, 47 | `--force` | le garde unique, voir §3 |

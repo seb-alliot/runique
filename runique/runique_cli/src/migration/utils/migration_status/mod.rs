@@ -73,8 +73,8 @@ mod tests {
     use super::{MigrationStatus::*, *};
     use crate::{
         atomic::tests::TempDir,
-        auth::migrations_table::FRAMEWORK_MIGRATION_NAMES,
         migration::{WAIT_MIGRATION, initial_lib, tests::plan_src},
+        table_runique::migrations_table::FRAMEWORK_MIGRATION_NAMES,
     };
 
     const OWN: &str = "m20260101_000000_create_notes_table";

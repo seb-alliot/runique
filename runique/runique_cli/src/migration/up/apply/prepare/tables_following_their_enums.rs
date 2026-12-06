@@ -5,7 +5,7 @@ use anyhow::Result;
 use super::{extend_snapshot_content, generate_snapshot_file};
 use crate::migration::{
     ParsedEnum, ParsedSchema, builder_data::read::collect_data::snapshots as snapshot,
-    extend_snapshot_file_path, snapshot_file_path,
+    extend_snapshot_file_path, snapshot_file_path, table_snapshot_on_disk,
 };
 
 /// The snapshots of the tables `applied` enums are used by, when no migration
@@ -31,7 +31,7 @@ pub(crate) fn tables_following_their_enums(
             if rewritten.contains(&place.table) || gone.contains(&place.table) {
                 continue;
             }
-            let of_model = snapshot_file_path(migrations_path, &place.table);
+            let of_model = table_snapshot_on_disk(migrations_path, &place.table);
             let of_extension = extend_snapshot_file_path(migrations_path, &place.table);
             let (path, extension) = if Path::new(&of_model).exists() {
                 (of_model, false)
@@ -72,12 +72,16 @@ pub(crate) fn tables_following_their_enums(
     Ok(followed
         .into_iter()
         .map(|(path, schema, extension)| {
-            let content = if extension {
-                extend_snapshot_content(&schema)
+            // Read where it is, written in `snapshots/tables/`: one still in
+            // the former folder moves with the batch.
+            if extension {
+                (PathBuf::from(path), extend_snapshot_content(&schema))
             } else {
-                generate_snapshot_file(&schema)
-            };
-            (PathBuf::from(path), content)
+                (
+                    PathBuf::from(snapshot_file_path(migrations_path, &schema.table_name)),
+                    generate_snapshot_file(&schema),
+                )
+            }
         })
         .collect())
 }

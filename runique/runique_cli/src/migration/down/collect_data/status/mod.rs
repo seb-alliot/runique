@@ -59,6 +59,12 @@ mod tests {
             ]),
         };
         assert_eq!(status.applied(), 2);
-        assert_eq!(CollectStatus { to_undo: Vec::new() }.applied(), 0);
+        assert_eq!(
+            CollectStatus {
+                to_undo: Vec::new()
+            }
+            .applied(),
+            0
+        );
     }
 }

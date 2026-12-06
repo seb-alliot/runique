@@ -94,6 +94,16 @@ impl Display {
                     t(runique_i18n::keys::cli::makemigrations::hint::APPLY)
                 );
             }
+            MigrateResult::LibUpdated => {
+                println!(
+                    "{}",
+                    t(runique_i18n::keys::cli::makemigrations::info::LIB_UPDATED)
+                );
+                println!(
+                    "{}",
+                    t(runique_i18n::keys::cli::makemigrations::hint::APPLY)
+                );
+            }
             MigrateResult::FilesReady { modules } => {
                 println!(
                     "{}",

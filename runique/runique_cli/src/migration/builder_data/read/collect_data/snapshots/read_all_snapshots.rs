@@ -1,20 +1,23 @@
 use super::*;
 use crate::utils::Refusal;
 
-/// Reads every snapshot of `snapshots/` and `snapshots/runique/`: each `.rs`
-/// must parse and describe the table its file is named after. Any other file
-/// is ignored. Returns the snapshots of `snapshots/` itself, the ones Runique
-/// migrated for a model, each with what it records: the `extend!{}`
-/// snapshots are checked, not returned. A snapshot that can't be read or is
-/// not named after its table is noted in `unreadable`, and the reading goes
-/// on.
+/// Reads every snapshot of `snapshots/tables/`, of `snapshots/` itself (where
+/// they were before, until `migration up` moves them) and of
+/// `snapshots/runique/`: each `.rs` must parse and describe the table its
+/// file is named after. Any other file is ignored. Returns the snapshots of
+/// the tables, the ones Runique migrated for a model, each with what it
+/// records; one of `snapshots/` whose table `snapshots/tables/` holds already
+/// is left out. The `extend!{}` snapshots are checked, not returned. A
+/// snapshot that can't be read or is not named after its table is noted in
+/// `unreadable`, and the reading goes on.
 pub(crate) fn read_all_snapshots(
     migrations_path: &str,
     unreadable: &mut Vec<anyhow::Error>,
 ) -> Vec<SnapshotRead> {
-    let mut found = Vec::new();
+    let mut found: Vec<SnapshotRead> = Vec::new();
     for (dir, of_a_model) in [
         (snapshot_dir(migrations_path), true),
+        (former_snapshot_dir(migrations_path), true),
         (extend_snapshot_dir(migrations_path), false),
     ] {
         if !Path::new(&dir).is_dir() {
@@ -49,7 +52,11 @@ pub(crate) fn read_all_snapshots(
                 ));
                 continue;
             }
-            if of_a_model {
+            if of_a_model
+                && !found
+                    .iter()
+                    .any(|read| read.schema.table_name == schema.table_name)
+            {
                 match records_lengths(&shown) {
                     Ok(records_lengths) => found.push(SnapshotRead {
                         schema,

@@ -49,6 +49,7 @@
   },
   "info": {
     "files_ready": "{}個のファイルが移行の準備ができています。",
+    "lib_updated": "lib.rs を更新しました：未適用のマイグレーションがあります。",
     "no_changes": "変更は検出されませんでした：モデルはスナップショットと一致しています。",
     "paused_tables": "一時停止中のテーブル（`managed: false`）、makemigrations は無視します：{}",
     "destructive_table": "テーブル `{}` の破壊的な変更：",

@@ -49,6 +49,7 @@
   },
   "info": {
     "files_ready": "{} arquivo(s) pronto(s) para migrar.",
+    "lib_updated": "lib.rs atualizado: há migrações pendentes.",
     "no_changes": "Nenhuma alteração detectada: seus modelos correspondem aos snapshots.",
     "paused_tables": "Tabelas em pausa (`managed: false`), ignoradas pelo makemigrations: {}",
     "destructive_table": "Tabela `{}`, alterações destrutivas:",

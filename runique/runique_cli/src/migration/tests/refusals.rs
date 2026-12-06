@@ -431,10 +431,16 @@ fn a_snapshot_named_after_something_else_is_refused(engine: &TestEngine) {
 }
 on_every_engine!(a_snapshot_named_after_something_else_is_refused);
 
-// A folder named `x.rs` among the snapshots, of a model, of an extension or of
-// an enum: the command stops by its name.
+// A folder named `x.rs` among the snapshots, of a model (in `tables/` or in
+// the former folder), of an extension or of an enum: the command stops by its
+// name.
 fn a_folder_named_like_a_snapshot_stops_the_command(engine: &TestEngine) {
-    for folder in ["snapshots", "snapshots/runique", "snapshots/enums"] {
+    for folder in [
+        "snapshots/tables",
+        "snapshots",
+        "snapshots/runique",
+        "snapshots/enums",
+    ] {
         let dir = TempDir::new();
         let (entities, path) = project_with_snapshots(&dir, &[]);
         let archive = dir.join("src").join(folder).join("archive.rs");

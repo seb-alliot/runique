@@ -64,6 +64,7 @@ pub mod info {
     pub const DESTRUCTIVE_TABLE: &str = "cli.makemigrations.info.destructive_table";
     pub const FILES_READY: &str = "cli.makemigrations.info.files_ready";
     pub const FOLLOWED_TABLE: &str = "cli.makemigrations.info.followed_table";
+    pub const LIB_UPDATED: &str = "cli.makemigrations.info.lib_updated";
     pub const NO_CHANGES: &str = "cli.makemigrations.info.no_changes";
     pub const PAUSED_TABLES: &str = "cli.makemigrations.info.paused_tables";
     pub const REFUSED_TABLES: &str = "cli.makemigrations.info.refused_tables";

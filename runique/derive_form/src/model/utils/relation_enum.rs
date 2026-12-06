@@ -201,3 +201,29 @@ fn pascal_case(s: &str) -> String {
         })
         .collect()
 }
+
+#[cfg(test)]
+mod tests {
+    use runique_cli::table_runique::table_name::{
+        GROUPES, GROUPES_DROITS, HISTORY, RESET_TOKENS, SESSIONS, USERS, USERS_GROUPES,
+    };
+
+    use super::FRAMEWORK_TABLES;
+
+    // A relation to a framework table names it as the command creates it.
+    #[test]
+    fn each_framework_table_is_one_of_the_command() {
+        let created = [
+            USERS,
+            GROUPES,
+            GROUPES_DROITS,
+            USERS_GROUPES,
+            SESSIONS,
+            HISTORY,
+            RESET_TOKENS,
+        ];
+        for (table, _) in FRAMEWORK_TABLES {
+            assert!(created.contains(table), "{table}");
+        }
+    }
+}

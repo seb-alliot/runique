@@ -5,7 +5,7 @@ use crate::migration::types::ParsedSchema;
 const FRAMEWORK_TABLE_PREFIX: &str = "eihwaz_";
 
 /// The tables to drop: the ones Runique migrated (`snapshots`, the snapshots
-/// of `snapshots/` itself) that no scanned model produces any more, by name.
+/// of `snapshots/tables/`) that no scanned model produces any more, by name.
 /// A table of the framework is never dropped, nor one of `kept`: the paused
 /// tables, and the former name of a table this run renames.
 pub fn find(

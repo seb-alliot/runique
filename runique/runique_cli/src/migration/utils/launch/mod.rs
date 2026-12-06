@@ -1,4 +1,5 @@
 mod launch_crate;
+mod migration_record;
 mod run_migrator;
 
 use std::path::Path;

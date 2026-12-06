@@ -27,12 +27,12 @@ mod tests {
     use super::*;
     use crate::{
         atomic::tests::TempDir,
-        auth::migrations_table::FRAMEWORK_MIGRATION_NAMES,
         master::{BuilderMaster, Command, Paths},
         migration::{
             initial_lib,
             tests::{plan_src, write_manifest},
         },
+        table_runique::migrations_table::FRAMEWORK_MIGRATION_NAMES,
     };
 
     const OWN: &str = "m20260101_000000_create_notes_table";

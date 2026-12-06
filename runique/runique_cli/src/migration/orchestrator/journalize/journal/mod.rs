@@ -1,5 +1,6 @@
 //! Orchestrator 4.1: the batch of a run, declared with its journal.
 use super::*;
+use crate::migration::utils::lib_file::lib_path;
 
 /// The batch of a run, declared with its journal, and what the run comes to
 /// once it is written.
@@ -21,12 +22,15 @@ impl Validated {
             plan: execution,
             files: plan,
         } = self.migration;
+        let lib = PathBuf::from(lib_path(orchestrator.migrations_path()));
+        let lib_written = self.files.iter().any(|(path, _)| *path == lib);
         // Every table that changed may have been set aside.
-        let result = match plan.lib_modules.is_empty() {
-            true => MigrateResult::NothingToMigrate,
-            false => MigrateResult::FilesReady {
+        let result = match (plan.lib_modules.is_empty(), lib_written) {
+            (false, _) => MigrateResult::FilesReady {
                 modules: plan.lib_modules,
             },
+            (true, true) => MigrateResult::LibUpdated,
+            (true, false) => MigrateResult::NothingToMigrate,
         };
         Ok(Journal {
             batch: journal(orchestrator.migrations_path(), None, self.files)?,

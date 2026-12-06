@@ -8,16 +8,20 @@ use crate::migration::{
     },
     types::ParsedSchema,
 };
+use crate::table_runique::table_name::{
+    GROUPES, GROUPES_DROITS, HISTORY, RESET_TOKENS, SESSIONS, USERS, USERS_GROUPES,
+};
 
-/// Tables created by `EihwazUsersMigration` + `AdminTableMigration`, never
+/// Tables created by the framework's own migrations, in every project, never
 /// migrated from the app's entities.
 const FRAMEWORK_TABLES: &[&str] = &[
-    "eihwaz_users",
-    "eihwaz_groupes",
-    "eihwaz_groupes_droits",
-    "eihwaz_users_groupes",
-    "eihwaz_sessions",
-    "eihwaz_reset_tokens",
+    USERS,
+    GROUPES,
+    GROUPES_DROITS,
+    USERS_GROUPES,
+    SESSIONS,
+    RESET_TOKENS,
+    HISTORY,
 ];
 
 /// The key of a model whose target is no entity module and no framework
@@ -83,7 +87,7 @@ pub(crate) fn treat_models(files: Vec<ModelFile>, extend_blocks: &[ParsedSchema]
             .as_ref()
             .map_or_else(|| "id".to_string(), |pk| pk.name.clone());
         targets.insert(module, (schema.table_name.clone(), pk));
-        // Ignore tables provided by the framework (`EihwazUsersMigration` + `AdminTableMigration`)
+        // Ignore tables provided by the framework (its own migrations)
         if FRAMEWORK_TABLES.contains(&schema.table_name.as_str()) {
             continue;
         }

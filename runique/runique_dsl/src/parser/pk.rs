@@ -18,7 +18,7 @@ thread_local! {
 
 /// What `Pk` stands for: the type given by [`with_project_pk`] while it runs,
 /// else the one of this build's features (`pk-uuid`, `big-pk`, or `i32`).
-pub(crate) fn pk_alias() -> PkType {
+pub fn pk_alias() -> PkType {
     if let Some(ty) = PROJECT_PK.with(Cell::get) {
         return ty;
     }

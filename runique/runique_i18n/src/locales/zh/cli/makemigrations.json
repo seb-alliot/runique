@@ -49,6 +49,7 @@
   },
   "info": {
     "files_ready": "{}个文件已准备好迁移。",
+    "lib_updated": "lib.rs 已更新：有待应用的迁移。",
     "no_changes": "未检测到变更：您的模型与其快照一致。",
     "paused_tables": "已暂停的表（`managed: false`），makemigrations 将忽略：{}",
     "destructive_table": "表 `{}` 的破坏性更改：",

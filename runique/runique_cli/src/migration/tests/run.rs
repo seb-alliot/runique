@@ -145,12 +145,12 @@ fn test_run_cree_snapshot(engine: &TestEngine) {
     .unwrap();
 
     assert!(
-        !migrations.join("snapshots/users.rs").exists(),
+        !migrations.join("snapshots/tables/users.rs").exists(),
         "makemigrations n'écrit pas le snapshot"
     );
     applied(&entities, &migrations, engine);
     assert!(
-        migrations.join("snapshots/users.rs").exists(),
+        migrations.join("snapshots/tables/users.rs").exists(),
         "snapshot/users.rs doit exister une fois la migration appliquée"
     );
     std::fs::remove_dir_all(&entities).ok();
@@ -407,7 +407,7 @@ fn test_run_alter_snapshot_mis_a_jour(engine: &TestEngine) {
 
     // Snapshot doit contenir "bio" une fois la modification appliquée
     applied(&entities, &migrations, engine);
-    let snap = fs::read_to_string(migrations.join("snapshots/users.rs")).unwrap();
+    let snap = fs::read_to_string(migrations.join("snapshots/tables/users.rs")).unwrap();
     assert!(snap.contains("bio"), "snapshot doit contenir le champ bio");
     std::fs::remove_dir_all(&entities).ok();
     std::fs::remove_dir_all(&migrations).ok();
@@ -434,8 +434,8 @@ fn test_run_deux_entites(engine: &TestEngine) {
     assert!(result.is_ok(), "run() 2 entités doit Ok: {:?}", result);
 
     applied(&entities, &migrations, engine);
-    assert!(migrations.join("snapshots/users.rs").exists());
-    assert!(migrations.join("snapshots/posts.rs").exists());
+    assert!(migrations.join("snapshots/tables/users.rs").exists());
+    assert!(migrations.join("snapshots/tables/posts.rs").exists());
     assert!(migrations.join("lib.rs").exists());
     std::fs::remove_dir_all(&entities).ok();
     std::fs::remove_dir_all(&migrations).ok();
@@ -494,8 +494,8 @@ fn test_run_plusieurs_entites_plusieurs_runs(engine: &TestEngine) {
     .unwrap();
     applied(&entities, &migrations, engine);
 
-    assert!(migrations.join("snapshots/users.rs").exists());
-    assert!(migrations.join("snapshots/posts.rs").exists());
+    assert!(migrations.join("snapshots/tables/users.rs").exists());
+    assert!(migrations.join("snapshots/tables/posts.rs").exists());
 
     let lib = fs::read_to_string(migrations.join("lib.rs")).unwrap();
     assert!(lib.contains("users"));
@@ -554,9 +554,9 @@ fn test_run_ignore_mod_rs(engine: &TestEngine) {
 
     // Seulement posts.rs doit avoir généré une migration, donc un snapshot
     applied(&entities, &migrations, engine);
-    assert!(migrations.join("snapshots/posts.rs").exists());
+    assert!(migrations.join("snapshots/tables/posts.rs").exists());
     assert!(
-        !migrations.join("snapshots/users.rs").exists(),
+        !migrations.join("snapshots/tables/users.rs").exists(),
         "mod.rs doit être ignoré"
     );
     std::fs::remove_dir_all(&entities).ok();
@@ -614,7 +614,7 @@ fn test_run_drop_colonne_sans_force_retourne_err(engine: &TestEngine) {
         "message d'erreur doit mentionner --force, got: {err}"
     );
 
-    let snap = fs::read_to_string(migrations.join("snapshots/users.rs")).unwrap();
+    let snap = fs::read_to_string(migrations.join("snapshots/tables/users.rs")).unwrap();
     assert!(
         snap.contains("email"),
         "snapshot ne doit pas être mis à jour après un bail"
@@ -677,7 +677,7 @@ fn test_run_drop_colonne_avec_force_genere_migration(engine: &TestEngine) {
     );
 
     applied(&entities, &migrations, engine);
-    let snap = fs::read_to_string(migrations.join("snapshots/users.rs")).unwrap();
+    let snap = fs::read_to_string(migrations.join("snapshots/tables/users.rs")).unwrap();
     assert!(
         !snap.contains("\"email\""),
         "snapshot mis à jour ne doit plus contenir email"
@@ -718,7 +718,7 @@ fn test_run_snapshot_ancien_rafraichi_puis_longueur_suivie(engine: &TestEngine) 
     fs::write(entities.join("post.rs"), post_with_title_length(80)).unwrap();
     run_on(ent, mig, false, engine).unwrap();
     applied(&entities, &migrations, engine);
-    let snapshot = migrations.join("snapshots/posts.rs");
+    let snapshot = migrations.join("snapshots/tables/posts.rs");
     let first = migration_files(&migrations);
 
     // Snapshot écrit avant les longueurs : sans marqueur ni longueur.

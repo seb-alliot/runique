@@ -10,7 +10,9 @@ pub use has_marker::has_marker;
 pub(crate) use lib_modules::lib_modules;
 use sea_orm::DatabaseConnection;
 
-use crate::{auth::migrations_table::FRAMEWORK_MIGRATION_NAMES, migration::WAIT_MIGRATION};
+use crate::{
+    migration::WAIT_MIGRATION, table_runique::migrations_table::FRAMEWORK_MIGRATION_NAMES,
+};
 
 /// The three facts about one migration.
 pub(super) struct Facts {

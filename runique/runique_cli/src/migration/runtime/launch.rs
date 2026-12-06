@@ -44,6 +44,10 @@ mod tests {
     use sea_query::{Alias, ColumnDef, IntoIden, Order, Query, Table};
 
     use super::*;
+    use crate::table_runique::{
+        eihwaz_migration::{EIHWAZ_MIGRATION_NAME, EihwazMigrationMigration},
+        table_name::MIGRATION,
+    };
 
     const RECORDS: &str = "rq_own_records";
 
@@ -73,6 +77,12 @@ mod tests {
                 return Err(DbErr::Custom("second migration fails".to_owned()));
             }
             Ok(())
+        }
+
+        async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {
+            manager
+                .drop_table(Table::drop().table(Alias::new(self.table)).to_owned())
+                .await
         }
     }
 
@@ -209,5 +219,168 @@ mod tests {
         RuniqueMigrator(Passing).up(&db, Some(1)).await.unwrap();
 
         assert_eq!(left(&db).await, (vec!["first"], vec!["first".to_owned()]));
+    }
+
+    /// The two migrations after the framework's own that creates
+    /// `eihwaz_migration`, as `makemigrations` writes them in `lib.rs`.
+    fn recorded(second_fails: bool) -> Vec<Box<dyn MigrationTrait>> {
+        vec![
+            Box::new(EihwazMigrationMigration),
+            Box::new(Create {
+                table: "first",
+                fails: false,
+            }),
+            Box::new(Create {
+                table: "second",
+                fails: second_fails,
+            }),
+        ]
+    }
+
+    struct Recorded;
+
+    impl MigratorTrait for Recorded {
+        fn migrations() -> Vec<Box<dyn MigrationTrait>> {
+            recorded(false)
+        }
+
+        fn migration_table_name() -> DynIden {
+            Alias::new(RECORDS).into_iden()
+        }
+    }
+
+    struct RecordedFailing;
+
+    impl MigratorTrait for RecordedFailing {
+        fn migrations() -> Vec<Box<dyn MigrationTrait>> {
+            recorded(true)
+        }
+
+        fn migration_table_name() -> DynIden {
+            Alias::new(RECORDS).into_iden()
+        }
+    }
+
+    /// What `eihwaz_migration` holds: each migration with its version.
+    async fn written(db: &DatabaseConnection) -> Vec<(i32, String)> {
+        let select = Query::select()
+            .columns([Alias::new("version"), Alias::new("migration")])
+            .from(Alias::new(MIGRATION))
+            .order_by(Alias::new("version"), Order::Asc)
+            .order_by(Alias::new("migration"), Order::Asc)
+            .to_owned();
+        db.query_all(&select)
+            .await
+            .unwrap()
+            .iter()
+            .map(|row| {
+                (
+                    row.try_get::<i32>("", "version").unwrap(),
+                    row.try_get::<String>("", "migration").unwrap(),
+                )
+            })
+            .collect()
+    }
+
+    fn row(version: i32, migration: &str) -> (i32, String) {
+        (version, migration.to_owned())
+    }
+
+    // Each `up` writes the migrations it applied under the next version, the
+    // one creating the table included; an `up` with nothing left to apply
+    // writes nothing.
+    #[tokio::test]
+    async fn each_up_writes_what_it_applied_under_the_next_version() {
+        let db = sqlite().await;
+        let migrator = RuniqueMigrator(Recorded);
+
+        migrator.up(&db, Some(2)).await.unwrap();
+        assert_eq!(
+            written(&db).await,
+            [row(1, "first"), row(1, EIHWAZ_MIGRATION_NAME)]
+        );
+
+        migrator.up(&db, None).await.unwrap();
+        migrator.up(&db, None).await.unwrap();
+        assert_eq!(
+            written(&db).await,
+            [
+                row(1, "first"),
+                row(1, EIHWAZ_MIGRATION_NAME),
+                row(2, "second")
+            ]
+        );
+    }
+
+    // A `down` takes out the migrations it rolled back, the others stay.
+    #[tokio::test]
+    async fn a_down_takes_out_what_it_rolled_back() {
+        let db = sqlite().await;
+        let migrator = RuniqueMigrator(Recorded);
+        migrator.up(&db, Some(2)).await.unwrap();
+        migrator.up(&db, None).await.unwrap();
+
+        migrator.down(&db, Some(1)).await.unwrap();
+
+        assert_eq!(
+            written(&db).await,
+            [row(1, "first"), row(1, EIHWAZ_MIGRATION_NAME)]
+        );
+    }
+
+    // A project whose `lib.rs` gets the migration of the table: what it had
+    // applied before is the version 0, the run that creates the table the 1.
+    #[tokio::test]
+    async fn the_migrations_applied_before_the_table_are_the_version_0() {
+        let db = sqlite().await;
+        RuniqueMigrator(Passing).up(&db, None).await.unwrap();
+
+        RuniqueMigrator(Recorded).up(&db, None).await.unwrap();
+
+        assert_eq!(
+            written(&db).await,
+            [
+                row(0, "first"),
+                row(0, "second"),
+                row(1, EIHWAZ_MIGRATION_NAME)
+            ]
+        );
+    }
+
+    // Without the migration of the table in `lib.rs`, a run writes nothing
+    // and doesn't fail.
+    #[tokio::test]
+    async fn a_lib_without_the_table_writes_nothing() {
+        let db = sqlite().await;
+
+        RuniqueMigrator(Passing).up(&db, None).await.unwrap();
+
+        assert!(!SchemaManager::new(&db).has_table(MIGRATION).await.unwrap());
+    }
+
+    // Rolling everything back takes the table away, and the run doesn't fail
+    // for it.
+    #[tokio::test]
+    async fn rolling_everything_back_takes_the_table_away() {
+        let db = sqlite().await;
+        let migrator = RuniqueMigrator(Recorded);
+        migrator.up(&db, None).await.unwrap();
+
+        migrator.down(&db, None).await.unwrap();
+
+        assert!(!SchemaManager::new(&db).has_table(MIGRATION).await.unwrap());
+    }
+
+    // A launch that fails leaves neither the table nor anything in it.
+    #[tokio::test]
+    async fn a_launch_that_fails_writes_no_run() {
+        let db = sqlite().await;
+
+        RuniqueMigrator(RecordedFailing)
+            .up(&db, None)
+            .await
+            .unwrap_err();
+
+        assert!(!SchemaManager::new(&db).has_table(MIGRATION).await.unwrap());
     }
 }

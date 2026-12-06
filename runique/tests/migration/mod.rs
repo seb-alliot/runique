@@ -7,6 +7,7 @@
 //! | `test_parser_seaorm`    | Parsing depuis source SeaORM                 |
 //! | `test_diff`             | la comparaison par les variantes, db_columns |
 //! | `test_eihwaz_tables_pk` | Colonnes PK/FK des tables eihwaz_* vs big-pk/pk-uuid |
+//! | `test_framework_tables_copy` | Tables du framework : runique = copie de runique-cli |
 //! | `test_helpers`          | ColumnType et utilitaires internes           |
 //! | `test_paths`            | snapshot_dir, migration_dir, chemins         |
 //! | `test_types`            | ParsedSchema et types de colonnes            |
@@ -39,6 +40,7 @@ pub mod test_enum_column_multi_db;
 pub mod test_enum_migrations_multi_db;
 pub mod test_foreign_key;
 pub mod test_framework_migrations;
+pub mod test_framework_tables_copy;
 pub mod test_generators;
 pub mod test_helpers;
 pub mod test_hooks_def;

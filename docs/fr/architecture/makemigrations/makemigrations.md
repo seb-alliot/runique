@@ -18,7 +18,7 @@ Les cibles de `belongs_to` sont ensuite résolues comme le fait la macro : par l
 
 ### Phase 2 : diff et snapshots
 
-Runique conserve dans `migration/src/snapshots/` l'état de chaque table **telle qu'elle a été appliquée**, sous forme d'un fichier de migration relu à chaque passage. Ce fichier est écrit par `runique migration up`, une fois la migration appliquée ; `makemigrations` ne l'écrit jamais. Le diff détecte :
+Runique conserve dans `migration/src/snapshots/tables/` l'état de chaque table **telle qu'elle a été appliquée**, sous forme d'un fichier de migration relu à chaque passage. Ce fichier est écrit par `runique migration up`, une fois la migration appliquée ; `makemigrations` ne l'écrit jamais. Le diff détecte :
 
 - les tables ajoutées, et les colonnes ajoutées ou supprimées ;
 - les **tables à supprimer** : une table que Runique a migrée (elle a son snapshot) et qu'aucun modèle ne produit plus (voir « Supprimer une table » plus bas) ;
@@ -78,7 +78,7 @@ Elle y lit la liste des migrations appliquées (`seaql_migrations`) : si l'une d
 
 ## Supprimer une table
 
-Retirer un modèle supprime sa table. La règle : une table a un snapshot dans `migration/src/snapshots/` (Runique l'a donc migrée) et plus aucun modèle ne la produit.
+Retirer un modèle supprime sa table. La règle : une table a un snapshot dans `migration/src/snapshots/tables/` (Runique l'a donc migrée) et plus aucun modèle ne la produit.
 
 ```
 $ runique makemigrations

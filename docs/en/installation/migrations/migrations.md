@@ -11,7 +11,8 @@ migration/
     ├── main.rs       runs SeaORM's CLI (up, down, status), with Runique's up
     ├── lib.rs        the list of migrations, kept up to date by makemigrations
     ├── m<date>_*.rs  the generated migrations
-    ├── snapshots/    the schema already migrated, model by model
+    ├── snapshots/    the schema already migrated, written by migration up
+    │   ├── tables/   each table migrated for a model, one file per table
     │   ├── runique/  what the extend!{} blocks added to the framework's tables
     │   └── enums/    the values of each enum, one file per enum
     └── errors/       why the last run was refused, written by Runique (out of git)

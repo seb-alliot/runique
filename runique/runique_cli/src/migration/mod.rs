@@ -41,8 +41,8 @@ pub use builder_data::{
             models::*,
             snapshots::{
                 enum_snapshot_dir, enum_snapshot_file_path, extend_snapshot_dir,
-                extend_snapshot_file_path, parse_create_file, read_enum_snapshots, snapshot_dir,
-                snapshot_file_path,
+                extend_snapshot_file_path, former_snapshot_dir, parse_create_file,
+                read_enum_snapshots, snapshot_dir, snapshot_file_path, table_snapshot_on_disk,
             },
         },
         started_from,

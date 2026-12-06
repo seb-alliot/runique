@@ -1,6 +1,6 @@
 use super::*;
 
-/// The tables of `snapshots/`, the ones Runique migrated for a model, once
+/// The tables of `snapshots/tables/`, the ones Runique migrated for a model, once
 /// every snapshot was read (`read_all_snapshots`) and what could not be read
 /// is refused (`validate_files`).
 pub(crate) fn read_all(migrations_path: &str) -> Result<Vec<ParsedSchema>> {

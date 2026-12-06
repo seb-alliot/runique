@@ -139,3 +139,42 @@ pub fn phantom_columns(table: &str) -> &'static [PhantomColumn] {
         _ => &[],
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use runique_cli::table_runique::{
+        migrations_table::{create_eihwaz_groupes_table, create_eihwaz_users_table},
+        table_name::{GROUPES, USERS},
+    };
+
+    use super::*;
+
+    fn known(table: &str) -> Vec<&'static str> {
+        phantom_columns(table).iter().map(|c| c.name).collect()
+    }
+
+    // The accounts' columns are all known, in the order the table creates them:
+    // a column added to the table and forgotten here makes this test fail.
+    #[test]
+    fn the_accounts_columns_are_those_of_the_table() {
+        let columns: Vec<String> = create_eihwaz_users_table()
+            .get_columns()
+            .iter()
+            .map(|c| c.get_column_name())
+            .collect();
+        assert_eq!(columns, known(USERS));
+    }
+
+    // Only the groups' columns a form writes are known: each is one of the table.
+    #[test]
+    fn each_group_column_is_one_of_the_table() {
+        let columns: Vec<String> = create_eihwaz_groupes_table()
+            .get_columns()
+            .iter()
+            .map(|c| c.get_column_name())
+            .collect();
+        for name in known(GROUPES) {
+            assert!(columns.iter().any(|c| c == name), "{GROUPES}.{name}");
+        }
+    }
+}

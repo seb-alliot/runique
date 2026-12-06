@@ -292,6 +292,7 @@ pub const ALL: &[&str] = &[
     self::cli::makemigrations::info::DESTRUCTIVE_TABLE,
     self::cli::makemigrations::info::FILES_READY,
     self::cli::makemigrations::info::FOLLOWED_TABLE,
+    self::cli::makemigrations::info::LIB_UPDATED,
     self::cli::makemigrations::info::NO_CHANGES,
     self::cli::makemigrations::info::PAUSED_TABLES,
     self::cli::makemigrations::info::REFUSED_TABLES,
