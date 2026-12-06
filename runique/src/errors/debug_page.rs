@@ -2,6 +2,8 @@
 //! template, and the name and version of the application.
 use std::path::{Component, Path};
 
+use crate::templates::constants::TEMPLATE_EXTENSIONS;
+
 /// Reads a template's raw source from the template directories (`TEMPLATES_DIR`),
 /// returning `None` if no directory holds a readable file of that name.
 pub fn read_template_source(template_name: &str, templates_dirs: &[String]) -> Option<String> {
@@ -12,6 +14,15 @@ pub fn read_template_source(template_name: &str, templates_dirs: &[String]) -> O
     if !relative
         .components()
         .all(|part| matches!(part, Component::Normal(_)))
+    {
+        return None;
+    }
+    // Only what the loader reads (`**/*.html`, `**/*.xml`): a `.env` or a
+    // `notes.txt` beside the templates, or behind a link, is never shown.
+    if !relative
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .is_some_and(|ext| TEMPLATE_EXTENSIONS.contains(&ext))
     {
         return None;
     }

@@ -113,12 +113,7 @@ mod tests {
         let none = CreateAnswer::default();
 
         assert_eq!(
-            follows_pause(
-                &paused("menus"),
-                &state,
-                &none,
-                &dropping(&["categories"])
-            ),
+            follows_pause(&paused("menus"), &state, &none, &dropping(&["categories"])),
             Some(("categories".to_string(), "menus".to_string()))
         );
         assert_eq!(

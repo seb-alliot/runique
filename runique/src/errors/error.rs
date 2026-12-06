@@ -14,7 +14,10 @@ use super::{
     build::BuildError,
     context::{ErrorContext, ErrorType},
 };
-use crate::translation::{t, tf};
+use crate::{
+    translation::{t, tf},
+    utils::tera_error_template,
+};
 
 /// Global `Result` alias for the framework.
 pub type RuniqueResult<T> = Result<T, RuniqueError>;
@@ -42,6 +45,10 @@ pub enum RuniqueError {
         /// 1-based line of the failing template source, read from the Tera
         /// error's span (`None` when the error carries no span).
         line: Option<usize>,
+        /// The template the error was raised in, read from the Tera error's
+        /// report: with `{% extends %}` or `{% include %}` it is not the page
+        /// asked for, and `line` belongs to it (`None` when there is no report).
+        template: Option<String>,
     },
     #[error("{message}")]
     Custom {
@@ -60,9 +67,14 @@ impl Clone for RuniqueError {
             RuniqueError::Validation(msg) => RuniqueError::Validation(msg.clone()),
             RuniqueError::Database(msg) => RuniqueError::Database(msg.clone()),
             RuniqueError::Io(msg) => RuniqueError::Io(msg.clone()),
-            RuniqueError::Template { message, line } => RuniqueError::Template {
+            RuniqueError::Template {
+                message,
+                line,
+                template,
+            } => RuniqueError::Template {
                 message: message.clone(),
                 line: *line,
+                template: template.clone(),
             },
             RuniqueError::Custom { message, source: _ } => RuniqueError::Custom {
                 message: message.clone(),
@@ -93,12 +105,14 @@ pub fn tera_error_line(error: &tera::Error) -> Option<usize> {
 }
 
 impl RuniqueError {
-    /// Builds a `Template` error from a Tera error, preserving the failing line.
+    /// Builds a `Template` error from a Tera error, preserving the failing
+    /// template and line.
     #[must_use]
     pub fn template(error: &tera::Error) -> Self {
         RuniqueError::Template {
             message: error.to_string(),
             line: tera_error_line(error),
+            template: tera_error_template(error).map(str::to_string),
         }
     }
 }
@@ -284,6 +298,7 @@ mod tests {
             RuniqueError::Template {
                 message: "tmpl".into(),
                 line: None,
+                template: None,
             }
             .log();
             RuniqueError::Custom {

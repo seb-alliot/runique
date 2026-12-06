@@ -24,7 +24,7 @@ use crate::{
     },
     security::{csrf::CsrfToken, escape::html_escape},
     translation::{current_lang, t},
-    utils::aliases::AEngine,
+    utils::{aliases::AEngine, debug_templates_dirs},
 };
 
 /// Level for non-critical HTTP error diagnostics (status/path of handled errors).
@@ -157,7 +157,7 @@ pub async fn error_handler_middleware(
             &response,
             &request_snapshot,
             &tera,
-            &config.static_files.templates_dir,
+            debug_templates_dirs(&config),
         );
 
         // --- Render according to debug or production mode ---

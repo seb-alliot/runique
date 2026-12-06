@@ -4,7 +4,8 @@
 use super::*;
 
 const A_USERS: &str = r#"model! { User, table: "a_users", pk: id => i32, { username: text [required], email: text [required], } }"#;
-const A_USERS_NO_EMAIL: &str = r#"model! { User, table: "a_users", pk: id => i32, { username: text [required], } }"#;
+const A_USERS_NO_EMAIL: &str =
+    r#"model! { User, table: "a_users", pk: id => i32, { username: text [required], } }"#;
 const Z_POSTS: &str =
     r#"model! { Post, table: "z_posts", pk: id => i32, { title: text [nullable], } }"#;
 const Z_POSTS_REQUIRED: &str =

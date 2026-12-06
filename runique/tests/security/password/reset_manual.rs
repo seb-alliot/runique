@@ -1,9 +1,9 @@
 //! Alone in its process: the app's `build()` sets the password config to
 //! `Manual`, whose algorithm the built-in reset must hash with.
 #[allow(dead_code)]
-#[path = "helpers/mod.rs"]
+#[path = "../../helpers/mod.rs"]
 mod helpers;
-#[path = "reset_modes/support.rs"]
+#[path = "../../reset_modes/support.rs"]
 mod support;
 
 use std::time::Duration;

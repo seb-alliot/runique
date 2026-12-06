@@ -390,8 +390,8 @@ async fn handler_render_dev(mut tpl: TplRequest) -> String {
     }
 }
 
-#[tokio::test]
-async fn test_render_dev_erreur_de_syntaxe_montre_le_template_casse() {
+/// `home.html` rendered in development, `broken.html` broken since the start.
+async fn render_dev_with_broken_template(debug: bool) -> String {
     let dir = crate::helpers::temp::TempDir::new("rq_dev_syntax");
     std::fs::write(dir.join("home.html"), "<h1>ok</h1>").unwrap();
     std::fs::write(dir.join("broken.html"), "ok\n{{ x").unwrap();
@@ -399,6 +399,7 @@ async fn test_render_dev_erreur_de_syntaxe_montre_le_template_casse() {
     let engine = build_engine_with(|e| {
         let mut config = (*e.config).clone();
         config.dev = true;
+        config.debug = debug;
         config.static_files.templates_dir = vec![dir.path().to_string_lossy().into_owned()];
         e.config = Arc::new(config);
     })
@@ -416,6 +417,22 @@ async fn test_render_dev_erreur_de_syntaxe_montre_le_template_casse() {
         ))
         .layer(session_layer);
 
-    let body = body_str(request::get(app, "/dev").await).await;
-    assert_eq!(body, "broken.html|Some(2)|ok\n{{ x");
+    body_str(request::get(app, "/dev").await).await
+}
+
+#[tokio::test]
+async fn test_render_dev_erreur_de_syntaxe_montre_le_template_casse() {
+    assert_eq!(
+        render_dev_with_broken_template(true).await,
+        "broken.html|Some(2)|ok\n{{ x"
+    );
+}
+
+/// Hors debug, aucune page ne montre le source : il n'est pas lu.
+#[tokio::test]
+async fn test_render_hors_debug_ne_lit_pas_le_source() {
+    assert_eq!(
+        render_dev_with_broken_template(false).await,
+        "broken.html|Some(2)|"
+    );
 }

@@ -520,7 +520,11 @@ mod rehash_race_tests {
         let before = stored(&db).await;
 
         assert!(authenticate_user(&db, "alice", NEW).await.is_none());
-        assert_eq!(stored(&db).await, before, "a wrong password rewrites nothing");
+        assert_eq!(
+            stored(&db).await,
+            before,
+            "a wrong password rewrites nothing"
+        );
 
         let user = authenticate_user(&db, "alice", OLD).await.unwrap();
         let stored = stored(&db).await;

@@ -254,7 +254,9 @@ mod tests {
         let asked: Arc<Mutex<Vec<(String, Vec<DestructiveItem>)>>> = Arc::default();
         let seen = Arc::clone(&asked);
         let console = Console::Ask(Box::new(move |table: &str, items: &[DestructiveItem]| {
-            seen.lock().unwrap().push((table.to_string(), items.to_vec()));
+            seen.lock()
+                .unwrap()
+                .push((table.to_string(), items.to_vec()));
             true
         }));
 

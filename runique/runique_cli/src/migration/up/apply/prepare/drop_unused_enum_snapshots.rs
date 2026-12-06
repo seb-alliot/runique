@@ -119,7 +119,8 @@ mod tests {
     };
 
     const BOOKS: &str = r#"model! { Book, table: "books", pk: id => i32, enums: { Genre: [Roman] }, { genre: choice [enum(Genre), required] } }"#;
-    const NOTES: &str = r#"model! { Note, table: "notes", pk: id => i32, { title: text [required] } }"#;
+    const NOTES: &str =
+        r#"model! { Note, table: "notes", pk: id => i32, { title: text [required] } }"#;
 
     fn table_snapshot(path: &str, table: &str, model: &str) -> (PathBuf, SourceItems) {
         let schema = parse_model_from_source(model).unwrap().unwrap().schema;

@@ -1,6 +1,6 @@
 //! `ErrorContext`: what an error page is rendered from — status, type, message,
 //! and in debug the template, the request and the chain of causes.
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 
 use axum::{
     http::StatusCode,
@@ -9,7 +9,7 @@ use axum::{
 use chrono::Utc;
 use sea_orm::DbErr;
 use serde::Serialize;
-use tera::{ErrorKind, Tera};
+use tera::Tera;
 
 use super::{
     debug_page::read_template_source,
@@ -18,25 +18,9 @@ use super::{
 };
 use crate::{
     config::env::is_debug,
-    templates::constants::{ADMIN_TEMPLATES, ERROR_CORPS, FIELD_TEMPLATES, SIMPLE_TEMPLATES},
     translation::{t, tf},
-    utils::aliases::StrMap,
+    utils::{aliases::StrMap, dev_templates, tera_error_template},
 };
-
-static INTERNAL_TEMPLATES: OnceLock<Vec<&'static str>> = OnceLock::new();
-fn get_internal_templates() -> &'static [&'static str] {
-    INTERNAL_TEMPLATES
-        .get_or_init(|| {
-            SIMPLE_TEMPLATES
-                .iter()
-                .chain(ERROR_CORPS.iter())
-                .chain(FIELD_TEMPLATES.iter())
-                .chain(ADMIN_TEMPLATES.iter())
-                .map(|(name, _)| *name)
-                .collect::<Vec<&'static str>>()
-        })
-        .as_slice()
-}
 
 /// Rich context of an HTTP error: status, type, debug info, template, request.
 /// Attached to response extensions to be rendered by the error middleware.
@@ -170,14 +154,7 @@ impl ErrorContext {
         tera: &Tera,
         templates_dirs: &[String],
     ) -> Self {
-        let failing = match error.kind() {
-            ErrorKind::RenderingError(report) | ErrorKind::SyntaxError(report)
-                if !report.filename().is_empty() =>
-            {
-                report.filename()
-            }
-            _ => template_name,
-        };
+        let failing = tera_error_template(error).unwrap_or(template_name);
         let mut ctx = Self::new(
             ErrorType::Template,
             StatusCode::INTERNAL_SERVER_ERROR,
@@ -191,11 +168,7 @@ impl ErrorContext {
             name: failing.to_string(),
             source: read_template_source(failing, templates_dirs),
             line_number: tera_error_line(error),
-            available_templates: tera
-                .get_template_names()
-                .filter(|name| !get_internal_templates().contains(name))
-                .map(std::string::ToString::to_string)
-                .collect(),
+            available_templates: dev_templates(tera),
         });
         ctx.build_stack_trace(error);
         ctx
@@ -352,8 +325,9 @@ impl ErrorContext {
 
         ctx.build_stack_trace(err);
 
-        if let (RuniqueError::Template { line, .. }, Some(tera), Some(name)) =
-            (err, tera, template_name)
+        // The template the error was raised in, else the one the caller names.
+        if let (RuniqueError::Template { template, line, .. }, Some(tera)) = (err, tera)
+            && let Some(name) = template.as_deref().or(template_name)
         {
             ctx.template_info = Some(TemplateInfo {
                 name: name.to_string(),
@@ -361,10 +335,7 @@ impl ErrorContext {
                 // The line is carried on the variant, filled by
                 // `RuniqueError::template` from the Tera error's span.
                 line_number: *line,
-                available_templates: tera
-                    .get_template_names()
-                    .map(std::string::ToString::to_string)
-                    .collect(),
+                available_templates: dev_templates(tera),
             });
         }
         ctx

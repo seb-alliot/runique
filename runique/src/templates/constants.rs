@@ -247,6 +247,10 @@ pub fn admin_block(name: &str) -> Option<&'static str> {
         .map(|(_, path)| *path)
 }
 
+/// The extensions of the template files the loader reads from the template
+/// folders, and the ones Tera escapes.
+pub const TEMPLATE_EXTENSIONS: [&str; 2] = ["html", "xml"];
+
 // ── Regex for the tags of a template source ──
 
 pub static BALISE_LINK: LazyLock<Regex> = LazyLock::new(|| {

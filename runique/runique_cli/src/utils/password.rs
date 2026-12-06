@@ -364,11 +364,7 @@ mod tests {
 
     #[test]
     fn scrypt_costs_at_each_bound_are_allowed() {
-        assert!(scrypt_allows(
-            MAX_SCRYPT_LOG_N,
-            MAX_SCRYPT_R,
-            MAX_SCRYPT_P
-        ));
+        assert!(scrypt_allows(MAX_SCRYPT_LOG_N, MAX_SCRYPT_R, MAX_SCRYPT_P));
         assert!(scrypt_allows(4, 1, 1));
         assert!(scrypt_allows(MAX_SCRYPT_LOG_N, 1, 1));
         assert!(scrypt_allows(4, MAX_SCRYPT_R, 1));
@@ -382,7 +378,10 @@ mod tests {
         assert!(!scrypt_allows(n, r + 1, p), "block size alone");
         assert!(!scrypt_allows(n, r, p + 1), "lanes alone");
         assert!(!scrypt_allows(n + 1, 1, 1), "memory alone, the others low");
-        assert!(!scrypt_allows(4, r + 1, 1), "block size alone, the others low");
+        assert!(
+            !scrypt_allows(4, r + 1, 1),
+            "block size alone, the others low"
+        );
         assert!(!scrypt_allows(4, 1, p + 1), "lanes alone, the others low");
         assert!(!scrypt_allows(n + 1, r + 1, p + 1), "all three");
     }
@@ -425,7 +424,10 @@ mod tests {
         let at_bound = scrypt_real(4, MAX_SCRYPT_R, 1);
         assert!(base.verify("secret", &at_bound), "block size at the bound");
         let too_big = scrypt_real(4, MAX_SCRYPT_R + 1, 1);
-        assert!(!base.verify("secret", &too_big), "block size over the bound");
+        assert!(
+            !base.verify("secret", &too_big),
+            "block size over the bound"
+        );
         let too_wide = scrypt_real(4, 1, MAX_SCRYPT_P + 1);
         assert!(!base.verify("secret", &too_wide), "lanes over the bound");
     }
@@ -453,7 +455,10 @@ mod tests {
         let base = BaseHash::new();
         assert_eq!(base.detect_algorithm("$argon2id$v=19$x"), Some("argon2"));
         assert_eq!(base.detect_algorithm("$2b$12$x"), Some("bcrypt"));
-        assert_eq!(base.detect_algorithm("$scrypt$ln=4,r=1,p=1$x"), Some("scrypt"));
+        assert_eq!(
+            base.detect_algorithm("$scrypt$ln=4,r=1,p=1$x"),
+            Some("scrypt")
+        );
         assert_eq!(base.detect_algorithm(""), None);
         assert_eq!(base.detect_algorithm("plain-text"), None);
         assert_eq!(base.detect_algorithm("$md5$x"), None);

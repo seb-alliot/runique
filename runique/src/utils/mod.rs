@@ -1,6 +1,8 @@
 //! Cross-cutting framework utilities: the type aliases and the helpers
 //! several places call.
 pub mod aliases;
+mod debug_templates_dirs;
+mod dev_templates;
 mod files_or_answer;
 mod hashed;
 #[cfg(test)]
@@ -11,8 +13,10 @@ mod read_text_field;
 mod render_group;
 #[cfg(test)]
 mod response_text;
+mod same_line_count;
 #[cfg(all(test, feature = "sqlite"))]
 mod sqlite_with;
+mod tera_error_template;
 #[cfg(test)]
 mod test_dir;
 #[cfg(feature = "admin")]
@@ -21,6 +25,8 @@ mod upload_failed;
 #[cfg(feature = "admin")]
 mod with_primary_key;
 pub use aliases::*;
+pub(crate) use debug_templates_dirs::debug_templates_dirs;
+pub(crate) use dev_templates::dev_templates;
 pub(crate) use files_or_answer::files_or_answer;
 pub(crate) use hashed::hashed;
 #[cfg(test)]
@@ -32,8 +38,10 @@ pub(crate) use render_group::render_group;
 #[cfg(test)]
 pub(crate) use response_text::response_text;
 pub use runique_atomic::private_file;
+pub(crate) use same_line_count::same_line_count;
 #[cfg(all(test, feature = "sqlite"))]
 pub(crate) use sqlite_with::sqlite_with;
+pub(crate) use tera_error_template::tera_error_template;
 #[cfg(test)]
 pub(crate) use test_dir::test_dir;
 #[cfg(feature = "admin")]

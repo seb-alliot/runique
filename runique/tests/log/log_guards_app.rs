@@ -1,7 +1,7 @@
 //! Alone in its process: the global subscriber installs once, so the app
 //! built here is the first to install it and keeps the writers of its files.
 #[allow(dead_code)]
-#[path = "helpers/mod.rs"]
+#[path = "../helpers/mod.rs"]
 mod helpers;
 
 use runique::{

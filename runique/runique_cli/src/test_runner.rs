@@ -893,8 +893,16 @@ mod tests {
                     &[stem, stem],
                 )
             };
-            assert!(outcome.stderr.contains(&warning("extra")), "{}", outcome.stderr);
-            assert!(!outcome.stderr.contains(&warning("user")), "{}", outcome.stderr);
+            assert!(
+                outcome.stderr.contains(&warning("extra")),
+                "{}",
+                outcome.stderr
+            );
+            assert!(
+                !outcome.stderr.contains(&warning("user")),
+                "{}",
+                outcome.stderr
+            );
         }
 
         #[test]
@@ -925,14 +933,15 @@ mod tests {
         fn one_file_runs_alone() {
             let project = Project::new();
             project.write("src/runique_test/mod.rs", "mod user;\nmod other;\n");
-            project.write(
-                "src/runique_test/other.rs",
-                "#[test]\nfn elsewhere() {}\n",
-            );
+            project.write("src/runique_test/other.rs", "#[test]\nfn elsewhere() {}\n");
             let outcome = project.run(Some("user"), None);
             assert_eq!(outcome.result, Ok(()));
             assert!(outcome.stdout.contains("user::adds"), "{}", outcome.stdout);
-            assert!(!outcome.stdout.contains("other::elsewhere"), "{}", outcome.stdout);
+            assert!(
+                !outcome.stdout.contains("other::elsewhere"),
+                "{}",
+                outcome.stdout
+            );
         }
 
         #[test]

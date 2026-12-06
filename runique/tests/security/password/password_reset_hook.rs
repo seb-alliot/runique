@@ -2,10 +2,10 @@
 //! (`pre_hash_hook`). The built-in reset judges the new password by it, as
 //! the forms' `finalize` does.
 #[allow(dead_code)]
-#[path = "helpers/mod.rs"]
+#[path = "../../helpers/mod.rs"]
 mod helpers;
 #[allow(dead_code)]
-#[path = "reset_modes/support.rs"]
+#[path = "../../reset_modes/support.rs"]
 mod support;
 
 use std::{sync::Arc, time::Duration};

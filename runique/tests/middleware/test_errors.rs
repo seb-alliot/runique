@@ -6,7 +6,7 @@ use axum::{Extension, Router, http::StatusCode, middleware, routing::get};
 use http_body_util::BodyExt;
 use runique::{
     config::app::RuniqueConfig,
-    errors::{AppError, ErrorContext, RequestSnapshot},
+    errors::{AppError, ErrorContext, RequestSnapshot, RuniqueError},
     middleware::errors::error::error_handler_middleware,
 };
 
@@ -421,34 +421,74 @@ async fn test_error_pages_carry_security_headers() {
 /// le bloc « source ».
 const SOURCE_MARKER: &str = "SOURCE_MARKER_7f3a";
 
-async fn get_template_error_page(debug: bool) -> (StatusCode, String) {
-    let dir = crate::helpers::temp::TempDir::new("rq_debug_source");
-    let source = format!("{SOURCE_MARKER}\n{{{{ missing.field }}}}");
-    std::fs::write(dir.join("page.html"), &source).unwrap();
-    let dirs = vec![dir.path().to_string_lossy().into_owned()];
+fn page_source() -> String {
+    format!("{SOURCE_MARKER}\n{{{{ missing.field }}}}")
+}
 
+/// `page.html` (`page_source`) rendered: the Tera that holds it, and the error.
+fn render_failing_page() -> (tera::Tera, tera::Error) {
+    let mut tera = tera::Tera::default();
+    tera.add_raw_template("page.html", &page_source()).unwrap();
+    let err = tera.render("page.html", &tera::Context::new()).unwrap_err();
+    (tera, err)
+}
+
+/// GET `/page` on `routes` behind the error middleware, with the framework's
+/// templates and `templates_dir` as the project's template folders.
+async fn get_error_page(
+    debug: bool,
+    templates_dir: Vec<String>,
+    routes: Router,
+) -> (StatusCode, String) {
     let engine = build_engine_with(|e| {
-        Arc::make_mut(&mut e.config).debug = debug;
+        let config = Arc::make_mut(&mut e.config);
+        config.debug = debug;
+        config.static_files.templates_dir = templates_dir;
         e.tera = Arc::new(internal_tera());
     })
     .await;
-    let app = Router::new()
-        .route(
-            "/page",
-            get(move || async move {
-                let mut tera = tera::Tera::default();
-                tera.add_raw_template("page.html", &source).unwrap();
-                let err = tera.render("page.html", &tera::Context::new()).unwrap_err();
-                AppError::map_tera(err, "page.html", &tera, &dirs)
-            }),
-        )
+    let app = routes
         .layer(middleware::from_fn(error_handler_middleware))
         .layer(Extension(engine));
-
     let resp = request::get(app, "/page").await;
     let status = resp.status();
     let body = resp.into_body().collect().await.unwrap().to_bytes();
     (status, String::from_utf8_lossy(&body).into_owned())
+}
+
+/// A handler's render failing through `AppError::map_tera` (what `render` does).
+async fn get_template_error_page(debug: bool) -> (StatusCode, String) {
+    let dir = crate::helpers::temp::TempDir::new("rq_debug_source");
+    std::fs::write(dir.join("page.html"), page_source()).unwrap();
+    let dirs = vec![dir.path().to_string_lossy().into_owned()];
+    let routes = Router::new().route(
+        "/page",
+        get({
+            let dirs = dirs.clone();
+            move || async move {
+                let (tera, err) = render_failing_page();
+                AppError::map_tera(err, "page.html", &tera, &dirs)
+            }
+        }),
+    );
+    get_error_page(debug, dirs, routes).await
+}
+
+/// A handler returning a `RuniqueError::Template`: the middleware builds the
+/// context itself, reading the source from the configured template folders.
+async fn get_runique_template_error_page(debug: bool) -> (StatusCode, String) {
+    let dir = crate::helpers::temp::TempDir::new("rq_debug_runique_source");
+    std::fs::write(dir.join("page.html"), page_source()).unwrap();
+    let routes = Router::new().route(
+        "/page",
+        get(|| async { RuniqueError::template(&render_failing_page().1) }),
+    );
+    get_error_page(
+        debug,
+        vec![dir.path().to_string_lossy().into_owned()],
+        routes,
+    )
+    .await
 }
 
 #[tokio::test]
@@ -464,4 +504,48 @@ async fn test_production_page_hides_the_failing_template_source() {
     assert_eq!(status, 500);
     assert!(!html.contains(SOURCE_MARKER), "{html}");
     assert!(!html.contains("missing.field"), "{html}");
+}
+
+#[tokio::test]
+async fn test_debug_runique_error_shows_the_failing_template_source() {
+    let (status, html) = get_runique_template_error_page(true).await;
+    assert_eq!(status, 500);
+    assert!(html.contains(SOURCE_MARKER), "{html}");
+}
+
+#[tokio::test]
+async fn test_production_runique_error_hides_the_failing_template_source() {
+    let (status, html) = get_runique_template_error_page(false).await;
+    assert_eq!(status, 500);
+    assert!(!html.contains(SOURCE_MARKER), "{html}");
+    assert!(!html.contains("page.html"), "{html}");
+}
+
+/// A template name outside the template folder, set by the handler: the
+/// debug page names it but never reads the file.
+#[tokio::test]
+async fn test_debug_runique_error_never_reads_outside_the_template_folder() {
+    const SECRET_MARKER: &str = "SECRET_MARKER_91c2";
+    let root = crate::helpers::temp::TempDir::new("rq_debug_outside");
+    std::fs::create_dir_all(root.join("tpl")).unwrap();
+    std::fs::write(root.join("secret.html"), SECRET_MARKER).unwrap();
+    let routes = Router::new().route(
+        "/page",
+        get(|| async {
+            RuniqueError::Template {
+                message: "boom".to_string(),
+                line: None,
+                template: Some("../secret.html".to_string()),
+            }
+        }),
+    );
+    let (status, html) = get_error_page(
+        true,
+        vec![root.join("tpl").to_string_lossy().into_owned()],
+        routes,
+    )
+    .await;
+    assert_eq!(status, 500);
+    assert!(html.contains("../secret.html"), "{html}");
+    assert!(!html.contains(SECRET_MARKER), "{html}");
 }

@@ -38,10 +38,6 @@ mod tests {
         };
 
         assert!(finds(&manager, &of_type("int4")).await.unwrap());
-        assert!(
-            !finds(&manager, &of_type("rq_no_such_type"))
-                .await
-                .unwrap()
-        );
+        assert!(!finds(&manager, &of_type("rq_no_such_type")).await.unwrap());
     }
 }

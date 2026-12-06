@@ -5,9 +5,9 @@
 //! rewritten with it at sign-in. The global config is set once, the same in
 //! every test.
 #[allow(dead_code)]
-#[path = "helpers/mod.rs"]
+#[path = "../../helpers/mod.rs"]
 mod helpers;
-#[path = "reset_modes/support.rs"]
+#[path = "../../reset_modes/support.rs"]
 mod support;
 
 use std::{

@@ -170,7 +170,10 @@ async fn a_renamed_key_takes_its_new_name_and_still_holds(variable: &str, tag: &
     rename::execute(&manager, &tables.child, &tables.key, new_key)
         .await
         .unwrap();
-    assert!(!tables.takes_an_orphan(&db).await, "the key is still enforced");
+    assert!(
+        !tables.takes_an_orphan(&db).await,
+        "the key is still enforced"
+    );
     // The old name is gone, the new one reaches the key.
     assert!(
         drop_in_place(&manager, &tables.child, &tables.key)
@@ -180,7 +183,10 @@ async fn a_renamed_key_takes_its_new_name_and_still_holds(variable: &str, tag: &
     drop_in_place(&manager, &tables.child, &renamed)
         .await
         .unwrap();
-    assert!(tables.takes_an_orphan(&db).await, "the key was the renamed one");
+    assert!(
+        tables.takes_an_orphan(&db).await,
+        "the key was the renamed one"
+    );
     tables.remove(&db).await;
 }
 

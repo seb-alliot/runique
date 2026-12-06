@@ -1268,11 +1268,12 @@ mod superuser_tests {
 #[cfg(test)]
 mod algorithm_step_tests {
     use super::{
-        AlgoChoice, step_algorithm,
+        AlgoChoice,
         scripted::{
             Answer::{Nothing, Select as Choose, Text},
             Scripted,
         },
+        step_algorithm,
     };
 
     fn ask(answers: impl IntoIterator<Item = super::scripted::Answer>) -> Option<AlgoChoice> {

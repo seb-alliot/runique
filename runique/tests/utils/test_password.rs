@@ -525,7 +525,14 @@ mod guarantees {
         ] {
             assert!(Plain.is_hash(hash), "{hash}");
         }
-        for plain in ["", "password", "$argon2$x", "$scrypt", "x$2b$12$x", "plain:pw"] {
+        for plain in [
+            "",
+            "password",
+            "$argon2$x",
+            "$scrypt",
+            "x$2b$12$x",
+            "plain:pw",
+        ] {
             assert!(!Plain.is_hash(plain), "{plain}");
         }
     }

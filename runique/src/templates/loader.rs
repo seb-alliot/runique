@@ -8,7 +8,10 @@ use super::constants::*;
 use crate::{
     config::RuniqueConfig,
     templates::{integrity::build_integrity_map, static_tera},
-    utils::aliases::{ARlockmap, StrMap},
+    utils::{
+        aliases::{ARlockmap, StrMap},
+        same_line_count,
+    },
 };
 
 /// Loads and configures the Tera instance with internal framework templates and project templates.
@@ -88,7 +91,7 @@ impl TemplateLoader {
         integrity_map: &Integrity,
     ) -> Result<Tera, Box<dyn Error>> {
         let mut tera = Tera::default();
-        tera.autoescape_on(vec!["html", "xml"]);
+        tera.autoescape_on(TEMPLATE_EXTENSIONS.to_vec());
 
         // 1b. Register custom filters (static, media, form, etc.)
         static_tera::register_asset_filters(
@@ -120,7 +123,7 @@ impl TemplateLoader {
         // The extensions Tera escapes (`autoescape_on` above), and no other.
         for dir_string in &config.static_files.templates_dir {
             let template_dir = Path::new(dir_string);
-            for extension in ["html", "xml"] {
+            for extension in TEMPLATE_EXTENSIONS {
                 let pattern = format!("{}/**/*.{extension}", template_dir.display());
 
                 if let Ok(paths) = glob::glob(&pattern) {
@@ -181,9 +184,13 @@ impl TemplateLoader {
             .replace_all(&content, |caps: &Captures| {
                 let name = &caps["name"];
                 match blocks.iter().find(|b| b.name == name) {
+                    // The developer's own text: no delimiter of Runique's to
+                    // hold the lines of a marker written over several.
                     Some(block) => block.content.clone(),
                     None => match admin_block(name) {
-                        Some(path) => format!(r#"{{% include "{path}" %}}"#),
+                        Some(path) => {
+                            same_line_count(&caps[0], format!(r#"{{% include "{path}" %}}"#))
+                        }
                         None => caps[0].to_string(),
                     },
                 }
@@ -201,14 +208,17 @@ impl TemplateLoader {
         // `| markdown` and `| sanitize`, which no longer need a rewrite at all.
         content = FORM_FIELD_REGEX
             .replace_all(&content, |caps: &Captures| {
-                format!(r"{{{{ {} | form(field='{}') }}}}", &caps[1], &caps[2])
+                same_line_count(
+                    &caps[0],
+                    format!(r"{{{{ {} | form(field='{}') }}}}", &caps[1], &caps[2]),
+                )
             })
             .to_string();
 
         // Form processing (Full form)
         content = FORM_FULL_REGEX
             .replace_all(&content, |caps: &Captures| {
-                format!("{{{{ {} | form }}}}", &caps[1])
+                same_line_count(&caps[0], format!("{{{{ {} | form }}}}", &caps[1]))
             })
             .to_string();
 
@@ -220,17 +230,20 @@ impl TemplateLoader {
                     .name("params")
                     .map(|m| m.as_str().trim())
                     .filter(|s| !s.is_empty());
-                match params {
+                let written = match params {
                     Some(p) => format!(r"{{{{ link(link='{}', {}) }}}}", name, p),
                     None => format!(r"{{{{ link(link='{}') }}}}", name),
-                }
+                };
+                same_line_count(&caps[0], written)
             })
             .to_string();
 
         // Admin form HTML ({{ form_fields.html }} → {{ form_fields.html | safe }})
         // form_fields.html is always Runique-generated HTML, never raw user input.
         content = ADMIN_FORM_HTML_REGEX
-            .replace_all(&content, "{{ form_fields.html | safe }}")
+            .replace_all(&content, |caps: &Captures| {
+                same_line_count(&caps[0], "{{ form_fields.html | safe }}".to_string())
+            })
             .to_string();
 
         // Static/Media processing — literal strings: {% static "path" %} / {% media "path" %}
@@ -245,7 +258,7 @@ impl TemplateLoader {
                     "runique_static" => &integrity_map.runique,
                     _ => &integrity_map.site,
                 };
-                match map.get(path) {
+                let written = match map.get(path) {
                     Some(hash) => {
                         format!(
                             r#"{}{}{} integrity="{}" crossorigin="anonymous""#,
@@ -253,14 +266,18 @@ impl TemplateLoader {
                         )
                     }
                     None => format!("{}{}{}", q, url, q),
-                }
+                };
+                same_line_count(&caps[0], written)
             })
             .to_string();
 
         // Static/Media processing — Tera variables: {% media var %} / {% static var %}
         content = BALISE_LINK_VAR
             .replace_all(&content, |caps: &Captures| {
-                format!("{{{{ {} | {} }}}}", &caps["var"], &caps["tag"])
+                same_line_count(
+                    &caps[0],
+                    format!("{{{{ {} | {} }}}}", &caps["var"], &caps["tag"]),
+                )
             })
             .to_string();
 
@@ -600,5 +617,90 @@ mod process_content_tests {
             process(r#"{% link "post", id=post.id %}"#),
             "{{ link(link='post', id=post.id) }}"
         );
+    }
+
+    /// A tag written over several lines is rewritten on one: the lines after
+    /// it keep their number, so a Tera error names the line of the file on disk.
+    #[test]
+    fn a_tag_over_several_lines_keeps_the_lines_after_it() {
+        for src in [
+            "{%\n form.f %}\nok\n{{ x }}",
+            "{% form.f.name\n %}\nok\n{{ x }}",
+            "{% link \"post\",\n id=1 %}\nok\n{{ x }}",
+            "'{%\n static \"a.css\" %}'\nok\n{{ x }}",
+            "{% media\n file %}\nok\n{{ x }}",
+            "{{\n form_fields.html }}\nok\n{{ x }}",
+        ] {
+            let out = process(src);
+            assert_ne!(out, src, "{src:?} is rewritten");
+            assert_eq!(
+                out.lines().count(),
+                src.lines().count(),
+                "{src:?} → {out:?}"
+            );
+            assert_eq!(out.lines().nth(3), Some("{{ x }}"), "{src:?} → {out:?}");
+        }
+    }
+
+    /// A tag on one line is rewritten as before: nothing is added to it.
+    #[test]
+    fn a_tag_on_one_line_gets_no_padding() {
+        assert_eq!(process("{% form.f %}"), "{{ f | form }}");
+        assert_eq!(
+            process(r#"{% link "post", id=1 %}"#),
+            "{{ link(link='post', id=1) }}"
+        );
+    }
+
+    /// The lines go inside the rewritten tag, before its closing delimiter.
+    #[test]
+    fn the_missing_lines_go_inside_the_closing_delimiter() {
+        assert_eq!(process("{%\n form.f %}"), "{{ f | form \n}}");
+        assert_eq!(
+            process("{% dev_block \"list_table\"\n %}"),
+            "{% include \"admin/blocks/list/table.html\" \n%}"
+        );
+    }
+
+    /// The padding renders nothing: the page is the same as with the tag on
+    /// one line.
+    #[test]
+    fn the_padding_writes_nothing_in_the_page() {
+        let out = process("<p>{{\n form_fields.html }}</p>");
+        let mut context = tera::Context::new();
+        context.insert("form_fields", &serde_json::json!({ "html": "<b>x</b>" }));
+        let html = tera::Tera::one_off(&out, &context, true).unwrap();
+        assert_eq!(html, "<p><b>x</b></p>");
+    }
+
+    /// A comment the developer wrote around a tag over several lines stays
+    /// closed where he closed it: nothing he commented out reaches the page.
+    #[test]
+    fn the_padding_keeps_a_dev_comment_closed() {
+        for src in [
+            "{#\n{% link \"post\",\n id=1 %}\n<p>hidden</p>\n#}after",
+            "{#\n{{\n form_fields.html }}\n<p>hidden</p>\n#}after",
+            "{#\n{%\n form.f %}\n<p>hidden</p>\n#}after",
+            "{#\n'{%\n static \"a.css\" %}'\n<p>hidden</p>\n#}after",
+        ] {
+            let out = process(src);
+            assert_eq!(
+                out.lines().count(),
+                src.lines().count(),
+                "{src:?} → {out:?}"
+            );
+            let html = tera::Tera::one_off(&out, &tera::Context::new(), true).unwrap();
+            assert_eq!(html, "after", "{src:?} → {out:?}");
+        }
+    }
+
+    /// In a `{% raw %}` block no comment marker shows: only the newlines the
+    /// tag already had.
+    #[test]
+    fn the_padding_adds_no_marker_in_a_raw_block() {
+        let out = process("{% raw %}{%\n form.f %}{% endraw %}");
+        let html = tera::Tera::one_off(&out, &tera::Context::new(), true).unwrap();
+        assert!(!html.contains("{#"), "{html:?}");
+        assert_eq!(html, "{{ f | form \n}}");
     }
 }

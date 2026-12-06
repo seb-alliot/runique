@@ -71,6 +71,7 @@ fn test_runique_error_template_display() {
     let err = RuniqueError::Template {
         message: "template.html manquant".to_string(),
         line: None,
+        template: None,
     };
     let msg = err.to_string();
     assert!(
@@ -185,6 +186,7 @@ fn test_to_error_context_template_500() {
     let err = RuniqueError::Template {
         message: "erreur template".to_string(),
         line: None,
+        template: None,
     };
     let ctx = err.to_error_context();
     assert_eq!(ctx.status_code, 500);
@@ -389,6 +391,7 @@ fn test_runique_error_clone_template() {
     let err = RuniqueError::Template {
         message: "template.html".to_string(),
         line: None,
+        template: None,
     };
     let cloned = err.clone();
     assert_eq!(cloned.to_string(), err.to_string());
@@ -476,6 +479,7 @@ fn test_from_runique_error_template() {
     let err = RuniqueError::Template {
         message: "rendu.html".to_string(),
         line: None,
+        template: None,
     };
     let ctx = ErrorContext::from_runique_error(&err, None, None, None, None, &[]);
     assert_eq!(ctx.status_code, 500);
@@ -570,14 +574,59 @@ fn test_read_template_source_prefere_le_dernier_dossier() {
 #[test]
 fn test_read_template_source_ignore_un_dossier_vide() {
     use runique::errors::read_template_source;
-    assert!(std::path::Path::new("Cargo.toml").exists());
-    assert!(read_template_source("Cargo.toml", &["".to_string()]).is_none());
+    let from_cwd = "templates/errors/corps-error/template-info.html";
+    assert!(read_template_source(from_cwd, &[".".to_string()]).is_some());
+    assert!(read_template_source(from_cwd, &["".to_string()]).is_none());
     assert!(
         read_template_source(
             "errors/corps-error/template-info.html",
             &["templates".to_string(), "".to_string()],
         )
         .is_some()
+    );
+}
+
+/// Seuls les fichiers que le loader charge (`.html`, `.xml`) sont lus : un
+/// `.env` ou des notes posés à côté des templates ne s'affichent jamais.
+#[test]
+fn test_read_template_source_ne_lit_que_les_templates() {
+    use runique::errors::read_template_source;
+    let dir = crate::helpers::temp::TempDir::new("rts_extensions");
+    std::fs::write(dir.join(".env"), "SECRET=1").unwrap();
+    std::fs::write(dir.join("notes.txt"), "notes").unwrap();
+    std::fs::write(dir.join("page.html"), "html").unwrap();
+    std::fs::write(dir.join("feed.xml"), "xml").unwrap();
+    let dirs = [dir.path().to_string_lossy().into_owned()];
+    assert!(read_template_source(".env", &dirs).is_none());
+    assert!(read_template_source("notes.txt", &dirs).is_none());
+    assert!(read_template_source("page", &dirs).is_none());
+    assert_eq!(
+        read_template_source("page.html", &dirs).as_deref(),
+        Some("html")
+    );
+    assert_eq!(
+        read_template_source("feed.xml", &dirs).as_deref(),
+        Some("xml")
+    );
+}
+
+/// Un lien du dossier de templates vers un autre dossier : seuls ses
+/// templates sont lus, comme le loader les charge, jamais ses autres fichiers.
+#[cfg(unix)]
+#[test]
+fn test_read_template_source_ne_lit_que_les_templates_derriere_un_lien() {
+    use runique::errors::read_template_source;
+    let root = crate::helpers::temp::TempDir::new("rts_symlink");
+    std::fs::create_dir_all(root.join("tpl")).unwrap();
+    std::fs::create_dir_all(root.join("shared")).unwrap();
+    std::fs::write(root.join("shared/.env"), "SECRET=1").unwrap();
+    std::fs::write(root.join("shared/part.html"), "part").unwrap();
+    std::os::unix::fs::symlink(root.join("shared"), root.join("tpl/shared")).unwrap();
+    let dirs = [root.join("tpl").to_string_lossy().into_owned()];
+    assert!(read_template_source("shared/.env", &dirs).is_none());
+    assert_eq!(
+        read_template_source("shared/part.html", &dirs).as_deref(),
+        Some("part")
     );
 }
 
@@ -588,11 +637,11 @@ fn test_read_template_source_refuse_de_sortir_d_un_dossier_absolu() {
     use runique::errors::read_template_source;
     let root = crate::helpers::temp::TempDir::new("rts_absolute");
     std::fs::create_dir_all(root.join("tpl")).unwrap();
-    std::fs::write(root.join("secret.txt"), "secret").unwrap();
+    std::fs::write(root.join("secret.html"), "secret").unwrap();
     std::fs::write(root.join("tpl/ok.html"), "ok").unwrap();
     let dirs = [root.join("tpl").to_string_lossy().into_owned()];
-    assert!(read_template_source("../secret.txt", &dirs).is_none());
-    assert!(read_template_source("tpl/../../secret.txt", &dirs).is_none());
+    assert!(read_template_source("../secret.html", &dirs).is_none());
+    assert!(read_template_source("tpl/../../secret.html", &dirs).is_none());
     assert_eq!(
         read_template_source("ok.html", &dirs).as_deref(),
         Some("ok")
@@ -675,6 +724,7 @@ fn test_log_all_variants_no_panic() {
     RuniqueError::Template {
         message: "tmpl".to_string(),
         line: None,
+        template: None,
     }
     .log();
     RuniqueError::Custom {
@@ -856,6 +906,7 @@ fn test_to_error_context_keeps_the_error_category() {
     let tpl = RuniqueError::Template {
         message: "broken".to_string(),
         line: None,
+        template: None,
     }
     .to_error_context();
     assert!(matches!(tpl.error_type, ErrorType::Template));
@@ -893,6 +944,119 @@ fn test_from_tera_error_reads_the_line_and_hides_internal_templates() {
     assert_eq!(no_line.template_info.unwrap().line_number, None);
 }
 
+/// L'erreur est dans le parent : la variante garde le template en faute,
+/// celui auquel appartient la ligne.
+#[test]
+fn test_runique_error_template_garde_le_template_en_faute() {
+    let mut tera = tera::Tera::default();
+    tera.add_raw_templates([
+        (
+            "base.html",
+            "ok\n{{ missing.field }}{% block body %}{% endblock %}",
+        ),
+        (
+            "child.html",
+            "{% extends \"base.html\" %}{% block body %}{% endblock %}",
+        ),
+    ])
+    .unwrap();
+    let err = tera
+        .render("child.html", &tera::Context::new())
+        .unwrap_err();
+    match RuniqueError::template(&err) {
+        RuniqueError::Template { template, line, .. } => {
+            assert_eq!(template.as_deref(), Some("base.html"));
+            assert_eq!(line, Some(2));
+        }
+        other => panic!("expected Template, got {other:?}"),
+    }
+}
+
+/// `from_runique_error` montre le template en faute porté par la variante,
+/// même sans nom donné par l'appelant (le middleware passe `None`).
+#[test]
+fn test_from_runique_error_montre_le_template_en_faute() {
+    let dir = crate::helpers::temp::TempDir::new("fre_template");
+    std::fs::write(dir.join("base.html"), "base source").unwrap();
+    let dirs = [dir.path().to_string_lossy().into_owned()];
+    let tera = tera::Tera::default();
+    let err = RuniqueError::Template {
+        message: "boom".to_string(),
+        line: Some(2),
+        template: Some("base.html".to_string()),
+    };
+
+    let ctx = ErrorContext::from_runique_error(&err, None, None, None, Some(&tera), &dirs);
+    let info = ctx.template_info.expect("template info");
+    assert_eq!(info.name, "base.html");
+    assert_eq!(info.line_number, Some(2));
+    assert_eq!(info.source.as_deref(), Some("base source"));
+
+    // Le template de la variante passe devant celui que nomme l'appelant.
+    let ctx =
+        ErrorContext::from_runique_error(&err, None, None, Some("child.html"), Some(&tera), &dirs);
+    assert_eq!(ctx.template_info.unwrap().name, "base.html");
+}
+
+/// Sans template dans la variante, c'est celui de l'appelant ; sans l'un ni
+/// l'autre, aucun bloc template.
+#[test]
+fn test_from_runique_error_sans_template_en_faute() {
+    let tera = tera::Tera::default();
+    let err = RuniqueError::Template {
+        message: "boom".to_string(),
+        line: None,
+        template: None,
+    };
+    let ctx =
+        ErrorContext::from_runique_error(&err, None, None, Some("page.html"), Some(&tera), &[]);
+    assert_eq!(ctx.template_info.unwrap().name, "page.html");
+
+    let ctx = ErrorContext::from_runique_error(&err, None, None, None, Some(&tera), &[]);
+    assert!(ctx.template_info.is_none());
+}
+
+/// Comme `from_tera_error`, la liste n'offre que les templates du dev, pas
+/// ceux de Runique.
+#[test]
+fn test_from_runique_error_cache_les_templates_internes() {
+    let mut tera = tera::Tera::default();
+    tera.add_raw_template("home.html", "x").unwrap();
+    tera.add_raw_template("404.html", "y").unwrap(); // a Runique builtin name
+    let err = RuniqueError::Template {
+        message: "boom".to_string(),
+        line: None,
+        template: Some("home.html".to_string()),
+    };
+    let ctx = ErrorContext::from_runique_error(&err, None, None, None, Some(&tera), &[]);
+    assert_eq!(
+        ctx.template_info.unwrap().available_templates,
+        ["home.html"]
+    );
+}
+
+/// Le nom porté par la variante passe la même garde que les autres.
+#[test]
+fn test_from_runique_error_refuse_un_template_hors_du_dossier() {
+    let root = crate::helpers::temp::TempDir::new("fre_outside");
+    std::fs::create_dir_all(root.join("tpl")).unwrap();
+    std::fs::write(root.join("secret.html"), "secret").unwrap();
+    let err = RuniqueError::Template {
+        message: "boom".to_string(),
+        line: None,
+        template: Some("../secret.html".to_string()),
+    };
+    let ctx = ErrorContext::from_runique_error(
+        &err,
+        None,
+        None,
+        None,
+        Some(&tera::Tera::default()),
+        &[root.join("tpl").to_string_lossy().into_owned()],
+    );
+    assert!(ctx.template_info.unwrap().source.is_none());
+}
+
 #[test]
 fn test_runique_error_template_carries_the_tera_line() {
     // The typed constructor fills both the message and the span's line.
@@ -905,7 +1069,12 @@ fn test_runique_error_template_carries_the_tera_line() {
     // No span (`Msg`) → no line, but still a Template error with its message.
     let err = RuniqueError::template(&tera::Error::message("boom"));
     match err {
-        RuniqueError::Template { message, line } => {
+        RuniqueError::Template {
+            message,
+            line,
+            template,
+        } => {
+            assert_eq!(template, None);
             assert_eq!(line, None);
             assert!(message.contains("boom"));
         }

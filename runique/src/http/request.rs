@@ -27,7 +27,10 @@ use crate::{
     security::{constants::CSRF_TOKEN_KEY, csp_nonce::CspNonce, csrf::CsrfToken},
     templates::loader::TemplateLoader,
     translation::{current_lang, t, tf},
-    utils::aliases::{ADb, AEngine, AppResult, StrMap},
+    utils::{
+        aliases::{ADb, AEngine, AppResult, StrMap},
+        debug_templates_dirs,
+    },
 };
 
 // Read once, on the first request: it never changes while the server runs,
@@ -306,7 +309,7 @@ impl Request {
                         tera_error,
                         template,
                         &self.engine.tera,
-                        &self.engine.config.static_files.templates_dir,
+                        debug_templates_dirs(&self.engine.config),
                     ));
                 }
             }
@@ -325,7 +328,7 @@ impl Request {
                     e,
                     template,
                     &self.engine.tera,
-                    &self.engine.config.static_files.templates_dir,
+                    debug_templates_dirs(&self.engine.config),
                 )
             })
     }

@@ -2,7 +2,7 @@
 //! tests set one. Here none is ever set, and the environment gives none.
 #![cfg(feature = "admin")]
 #[allow(dead_code)]
-#[path = "helpers/mod.rs"]
+#[path = "../helpers/mod.rs"]
 mod helpers;
 
 use axum::{extract::Path, routing::get};

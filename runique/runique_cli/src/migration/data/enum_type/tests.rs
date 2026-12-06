@@ -180,9 +180,15 @@ mod postgres_enums {
         create_enum_type(&manager, name, &["a", "b"]).await.unwrap();
 
         // The place does not exist: under PostgreSQL it is not touched.
-        rename_enum_value(&manager, "Rq_Enum_Value", "a", "z", &[("rq_no_table", "kind")])
-            .await
-            .unwrap();
+        rename_enum_value(
+            &manager,
+            "Rq_Enum_Value",
+            "a",
+            "z",
+            &[("rq_no_table", "kind")],
+        )
+        .await
+        .unwrap();
         assert_eq!(values_of(&db, name).await, ["z", "b"]);
         clean(&db, &[], &[name]).await;
     }
