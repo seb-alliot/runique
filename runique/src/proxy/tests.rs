@@ -1,0 +1,336 @@
+//! The proxy against a real upstream on a loopback port: what reaches it, what
+//! is refused before it, and what comes back.
+use std::{collections::BTreeMap, net::SocketAddr, time::Duration};
+
+use axum::{
+    Router,
+    body::{Body, to_bytes},
+    http::{HeaderMap, HeaderValue, Method, Request, StatusCode, header},
+    response::IntoResponse,
+    routing::any,
+};
+
+use super::*;
+use crate::{
+    auth::{current_user::CurrentUser, gate::test_support::fixtures::pk, permissions::rank::Rang},
+    middleware::security::trusted_proxies::ClientIp,
+    security::csrf::CsrfToken,
+};
+
+const LIMIT: usize = 1024;
+
+/// Answers with the headers and the body length it received.
+async fn echo(req: Request<Body>) -> axum::response::Response {
+    let headers: BTreeMap<String, String> = req
+        .headers()
+        .iter()
+        .map(|(k, v)| (k.to_string(), v.to_str().unwrap_or("?").to_string()))
+        .collect();
+    let body = to_bytes(req.into_body(), usize::MAX).await.unwrap();
+    axum::Json(serde_json::json!({ "headers": headers, "len": body.len() })).into_response()
+}
+
+async fn upstream() -> SocketAddr {
+    let app = Router::new()
+        .route("/echo", any(echo))
+        .route(
+            "/slow",
+            any(|| async {
+                tokio::time::sleep(Duration::from_secs(5)).await;
+                "late"
+            }),
+        )
+        .route(
+            "/cookies",
+            any(|| async {
+                let mut res = "ok".into_response();
+                let h = res.headers_mut();
+                h.append(
+                    header::SET_COOKIE,
+                    HeaderValue::from_static("id=evil; Path=/"),
+                );
+                h.append(
+                    header::SET_COOKIE,
+                    HeaderValue::from_static("theme=dark; Path=/"),
+                );
+                h.insert(header::CONNECTION, HeaderValue::from_static("x-hop"));
+                h.insert("x-hop", HeaderValue::from_static("1"));
+                res
+            }),
+        );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    addr
+}
+
+fn user() -> CurrentUser {
+    CurrentUser {
+        id: pk(7),
+        username: "zoé admin".into(),
+        rang: Rang::Admin,
+        groupes: Vec::new(),
+        droits: Vec::new(),
+    }
+}
+
+/// A request as the middlewares leave it: CSRF token issued, client address
+/// resolved.
+fn request(method: Method, path: &str, body: &'static str) -> Request<Body> {
+    let mut req = Request::builder()
+        .method(method)
+        .uri(path)
+        .body(Body::from(body))
+        .unwrap();
+    req.extensions_mut().insert(CsrfToken("t".into()));
+    req.extensions_mut()
+        .insert(ClientIp("203.0.113.9".parse().unwrap()));
+    req
+}
+
+async fn json(res: axum::response::Response) -> serde_json::Value {
+    let bytes = to_bytes(res.into_body(), usize::MAX).await.unwrap();
+    serde_json::from_slice(&bytes).unwrap()
+}
+
+#[tokio::test]
+async fn the_upstream_sees_only_what_runique_vouches_for() {
+    let api = Upstream::new(upstream().await).unwrap();
+    let mut req = request(Method::GET, "/echo?q=1", "");
+    req.extensions_mut().insert(user());
+    let h = req.headers_mut();
+    h.insert("x-runique-user-id", HeaderValue::from_static("1"));
+    h.insert("x-runique-rank", HeaderValue::from_static("superuser"));
+    h.insert(SECRET_HEADER, HeaderValue::from_static("guess"));
+    h.insert("x-forwarded-for", HeaderValue::from_static("6.6.6.6"));
+    h.insert("x-real-ip", HeaderValue::from_static("6.6.6.6"));
+    h.insert("forwarded", HeaderValue::from_static("for=6.6.6.6"));
+    h.insert(
+        header::COOKIE,
+        HeaderValue::from_static("id=session; theme=dark"),
+    );
+
+    let res = api.forward_with(req, false, LIMIT).await;
+    assert_eq!(res.status(), StatusCode::OK);
+    let seen = &json(res).await["headers"];
+
+    assert_eq!(seen[SECRET_HEADER], api.secret());
+    assert_eq!(seen[USER_ID_HEADER], pk(7).to_string());
+    assert_eq!(seen[USERNAME_HEADER], "zo%C3%A9%20admin");
+    assert_eq!(seen[RANK_HEADER], "admin");
+    assert_eq!(seen["x-forwarded-for"], "203.0.113.9");
+    assert!(seen.get("x-real-ip").is_none());
+    assert!(seen.get("forwarded").is_none());
+    assert_eq!(seen["cookie"], "theme=dark");
+}
+
+#[tokio::test]
+async fn a_visitor_gets_no_identity_and_a_forged_one_is_dropped() {
+    let api = Upstream::new(upstream().await).unwrap();
+    let mut req = request(Method::GET, "/echo", "");
+    req.headers_mut()
+        .insert("x-runique-user-id", HeaderValue::from_static("1"));
+    req.headers_mut()
+        .insert(header::COOKIE, HeaderValue::from_static("id=session"));
+    let seen = json(api.forward_with(req, false, LIMIT).await).await;
+    let seen = &seen["headers"];
+    assert!(seen.get(USER_ID_HEADER).is_none());
+    assert!(seen.get(USERNAME_HEADER).is_none());
+    assert!(seen.get(RANK_HEADER).is_none());
+    assert!(seen.get("cookie").is_none());
+    assert_eq!(seen[SECRET_HEADER], api.secret());
+}
+
+#[tokio::test]
+async fn a_form_without_csrf_header_never_reaches_the_upstream() {
+    let api = Upstream::new(upstream().await).unwrap();
+    for ct in [
+        "application/x-www-form-urlencoded",
+        "multipart/form-data; boundary=x",
+        "application/json",
+        "text/plain",
+    ] {
+        let mut req = request(Method::POST, "/echo", "a=1");
+        req.headers_mut()
+            .insert(header::CONTENT_TYPE, HeaderValue::from_str(ct).unwrap());
+        let res = api.forward_with(req, false, LIMIT).await;
+        assert_eq!(res.status(), StatusCode::FORBIDDEN, "{ct}");
+    }
+}
+
+#[tokio::test]
+async fn a_checked_csrf_header_or_an_exempt_path_goes_through() {
+    let api = Upstream::new(upstream().await).unwrap();
+    let mut req = request(Method::POST, "/echo", "{}");
+    req.headers_mut()
+        .insert("x-csrf-token", HeaderValue::from_static("masked"));
+    assert_eq!(
+        api.forward_with(req, false, LIMIT).await.status(),
+        StatusCode::OK
+    );
+
+    let req = request(Method::POST, "/echo", "{}");
+    assert_eq!(
+        api.forward_with(req, true, LIMIT).await.status(),
+        StatusCode::OK
+    );
+}
+
+#[tokio::test]
+async fn without_the_csrf_middleware_a_write_is_refused() {
+    let api = Upstream::new(upstream().await).unwrap();
+    let mut req = request(Method::DELETE, "/echo", "");
+    req.extensions_mut().remove::<CsrfToken>();
+    req.headers_mut()
+        .insert("x-csrf-token", HeaderValue::from_static("unchecked"));
+    let res = api.forward_with(req, false, LIMIT).await;
+    assert_eq!(res.status(), StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
+async fn a_body_over_the_limit_is_413_declared_or_streamed() {
+    let api = Upstream::new(upstream().await).unwrap();
+    let big = "x".repeat(LIMIT + 1).leak();
+
+    let mut declared = request(Method::POST, "/echo", big);
+    declared
+        .headers_mut()
+        .insert("x-csrf-token", HeaderValue::from_static("m"));
+    declared.headers_mut().insert(
+        header::CONTENT_LENGTH,
+        HeaderValue::from_str(&big.len().to_string()).unwrap(),
+    );
+    assert_eq!(
+        api.forward_with(declared, false, LIMIT).await.status(),
+        StatusCode::PAYLOAD_TOO_LARGE
+    );
+
+    // No Content-Length: a stream, cut while it is sent.
+    let chunks =
+        futures_util::stream::iter((0..4).map(|_| Ok::<_, std::io::Error>(vec![b'x'; LIMIT / 2])));
+    let mut streamed = request(Method::POST, "/echo", "");
+    *streamed.body_mut() = Body::from_stream(chunks);
+    streamed
+        .headers_mut()
+        .insert("x-csrf-token", HeaderValue::from_static("m"));
+    assert_eq!(
+        api.forward_with(streamed, false, LIMIT).await.status(),
+        StatusCode::PAYLOAD_TOO_LARGE
+    );
+
+    let mut fits = request(Method::POST, "/echo", "small");
+    fits.headers_mut()
+        .insert("x-csrf-token", HeaderValue::from_static("m"));
+    let res = api.forward_with(fits, false, LIMIT).await;
+    assert_eq!(json(res).await["len"], 5);
+}
+
+#[tokio::test]
+async fn a_slow_upstream_is_504_and_a_closed_one_502() {
+    let api = Upstream::new(upstream().await)
+        .unwrap()
+        .timeout(Duration::from_millis(200));
+    let res = api
+        .forward_with(request(Method::GET, "/slow", ""), false, LIMIT)
+        .await;
+    assert_eq!(res.status(), StatusCode::GATEWAY_TIMEOUT);
+
+    // A port just freed: nothing listens on it.
+    let free = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = free.local_addr().unwrap();
+    drop(free);
+    let closed = Upstream::new(addr).unwrap();
+    let res = closed
+        .forward_with(request(Method::GET, "/echo", ""), false, LIMIT)
+        .await;
+    assert_eq!(res.status(), StatusCode::BAD_GATEWAY);
+}
+
+#[tokio::test]
+async fn the_upstream_cannot_replace_the_session_cookie() {
+    let api = Upstream::new(upstream().await).unwrap();
+    let res = api
+        .forward_with(request(Method::GET, "/cookies", ""), false, LIMIT)
+        .await;
+    let cookies: Vec<_> = res
+        .headers()
+        .get_all(header::SET_COOKIE)
+        .iter()
+        .map(|v| v.to_str().unwrap().to_string())
+        .collect();
+    assert_eq!(cookies, ["theme=dark; Path=/"]);
+    assert!(res.headers().get("x-hop").is_none());
+    assert!(res.headers().get(header::CONNECTION).is_none());
+}
+
+#[test]
+fn only_loopback_addresses_are_accepted() {
+    assert!(Upstream::new("127.0.0.1:3001".parse().unwrap()).is_ok());
+    assert!(Upstream::new("127.8.0.1:3001".parse().unwrap()).is_ok());
+    assert!(Upstream::new("[::1]:3001".parse().unwrap()).is_ok());
+    for addr in ["0.0.0.0:3001", "192.168.1.10:3001", "[::]:3001"] {
+        let addr: SocketAddr = addr.parse().unwrap();
+        assert_eq!(Upstream::new(addr).unwrap_err(), NotLoopback(addr));
+    }
+    assert_eq!(
+        Upstream::local(3001).addr(),
+        "127.0.0.1:3001".parse().unwrap()
+    );
+}
+
+#[test]
+fn each_upstream_draws_its_own_secret_and_never_prints_it() {
+    let (a, b) = (Upstream::local(1), Upstream::local(1));
+    assert_eq!(a.secret().len(), 64);
+    assert_ne!(a.secret(), b.secret());
+    assert!(!format!("{a:?}").contains(a.secret()));
+}
+
+#[test]
+fn secrets_of_the_environment_are_not_handed_down() {
+    for name in [
+        "SECRET_KEY",
+        "DATABASE_URL",
+        "SMTP_PASSWORD",
+        "github_token",
+        "API_SECRET",
+    ] {
+        assert!(is_sensitive_env(name), "{name}");
+    }
+    for name in ["PATH", "NODE_ENV", "PORT", "DEBUG"] {
+        assert!(!is_sensitive_env(name), "{name}");
+    }
+}
+
+#[test]
+fn hop_by_hop_headers_and_those_connection_names_are_dropped() {
+    let mut h = HeaderMap::new();
+    h.insert(
+        header::CONNECTION,
+        HeaderValue::from_static("keep-alive, x-private"),
+    );
+    h.insert("x-private", HeaderValue::from_static("1"));
+    h.insert(header::UPGRADE, HeaderValue::from_static("websocket"));
+    h.insert(header::TE, HeaderValue::from_static("trailers"));
+    h.insert(header::ACCEPT, HeaderValue::from_static("*/*"));
+    drop_hop_by_hop(&mut h);
+    assert_eq!(h.len(), 1);
+    assert!(h.contains_key(header::ACCEPT));
+}
+
+#[test]
+fn every_rank_has_its_header_value() {
+    assert_eq!(rank_name(Rang::Lambda), "lambda");
+    assert_eq!(rank_name(Rang::Admin), "admin");
+    assert_eq!(rank_name(Rang::Dirigeant), "dirigeant");
+    assert_eq!(rank_name(Rang::Superuser), "superuser");
+}
+
+#[test]
+fn the_session_cookie_is_matched_by_name_only() {
+    let mut h = HeaderMap::new();
+    h.append(header::COOKIE, HeaderValue::from_static("idx=1; id=s"));
+    h.append(header::COOKIE, HeaderValue::from_static(" uid=2 ;id=t"));
+    strip_session_cookie(&mut h);
+    assert_eq!(h[header::COOKIE], "idx=1; uid=2");
+}

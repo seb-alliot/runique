@@ -2,7 +2,8 @@
   "error": {
     "bad_request": "Bad Request",
     "slot_collision": "Runique middleware slot collision: '{}' and '{}' both claim slot {}. Register fewer custom middlewares or give this one an explicit slot.",
-    "forbidden_redirect": "Forbidden redirect"
+    "forbidden_redirect": "Forbidden redirect",
+    "proxy_not_loopback": "Proxy target {} is not a loopback address: only 127.0.0.1 or ::1 are accepted"
   },
   "log": {
     "middleware_stack": "middleware stack",
@@ -11,7 +12,12 @@
     "host_rejected_not_allowlist": "host rejected: not in allowlist",
     "honeypot_field_name_insert_into_session": "honeypot field name insert into session failed",
     "open_redirect_blocked": "open redirect blocked",
-    "rate_limited": "rate limited"
+    "rate_limited": "rate limited",
+    "proxy_csrf_header_required": "proxy: write request without X-CSRF-Token refused",
+    "proxy_unreachable": "proxy: upstream unreachable",
+    "proxy_timeout": "proxy: upstream did not answer in time",
+    "proxy_body_too_large": "proxy: request body over the limit",
+    "proxy_spawn_failed": "proxy: could not start the upstream process"
   },
   "label": {
     "no_host": "<no host>",

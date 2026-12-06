@@ -2,6 +2,7 @@
 pub mod error {
     pub const BAD_REQUEST: &str = "framework.middleware.error.bad_request";
     pub const FORBIDDEN_REDIRECT: &str = "framework.middleware.error.forbidden_redirect";
+    pub const PROXY_NOT_LOOPBACK: &str = "framework.middleware.error.proxy_not_loopback";
     pub const SLOT_COLLISION: &str = "framework.middleware.error.slot_collision";
 }
 pub mod label {
@@ -18,5 +19,11 @@ pub mod log {
     pub const MIDDLEWARE_SLOT: &str = "framework.middleware.log.middleware_slot";
     pub const MIDDLEWARE_STACK: &str = "framework.middleware.log.middleware_stack";
     pub const OPEN_REDIRECT_BLOCKED: &str = "framework.middleware.log.open_redirect_blocked";
+    pub const PROXY_BODY_TOO_LARGE: &str = "framework.middleware.log.proxy_body_too_large";
+    pub const PROXY_CSRF_HEADER_REQUIRED: &str =
+        "framework.middleware.log.proxy_csrf_header_required";
+    pub const PROXY_SPAWN_FAILED: &str = "framework.middleware.log.proxy_spawn_failed";
+    pub const PROXY_TIMEOUT: &str = "framework.middleware.log.proxy_timeout";
+    pub const PROXY_UNREACHABLE: &str = "framework.middleware.log.proxy_unreachable";
     pub const RATE_LIMITED: &str = "framework.middleware.log.rate_limited";
 }

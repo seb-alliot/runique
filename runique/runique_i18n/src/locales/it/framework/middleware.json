@@ -2,7 +2,8 @@
   "error": {
     "bad_request": "Richiesta non valida",
     "slot_collision": "Collisione di slot middleware Runique: '{}' e '{}' rivendicano entrambi lo slot {}. Registra meno middleware personalizzati o assegna a questo uno slot esplicito.",
-    "forbidden_redirect": "Reindirizzamento non consentito"
+    "forbidden_redirect": "Reindirizzamento non consentito",
+    "proxy_not_loopback": "Il target del proxy {} non è un indirizzo di loopback: sono accettati solo 127.0.0.1 o ::1"
   },
   "log": {
     "middleware_stack": "pila di middleware",
@@ -11,7 +12,12 @@
     "host_rejected_not_allowlist": "host rifiutato: non è nella lista consentita",
     "honeypot_field_name_insert_into_session": "inserimento del nome del campo trappola nella sessione non riuscito",
     "open_redirect_blocked": "reindirizzamento aperto bloccato",
-    "rate_limited": "limite di richieste raggiunto"
+    "rate_limited": "limite di richieste raggiunto",
+    "proxy_csrf_header_required": "proxy: richiesta di scrittura senza X-CSRF-Token rifiutata",
+    "proxy_unreachable": "proxy: server a monte irraggiungibile",
+    "proxy_timeout": "proxy: il server a monte non ha risposto in tempo",
+    "proxy_body_too_large": "proxy: corpo della richiesta oltre il limite",
+    "proxy_spawn_failed": "proxy: impossibile avviare il processo a monte"
   },
   "label": {
     "no_host": "<nessun host>",

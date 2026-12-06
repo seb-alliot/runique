@@ -2,7 +2,8 @@
   "error": {
     "bad_request": "Mauvaise requête",
     "slot_collision": "Collision de slot middleware Runique : « {} » et « {} » revendiquent tous les deux le slot {}. Enregistrez moins de middlewares custom ou donnez à celui-ci un slot explicite.",
-    "forbidden_redirect": "Redirection interdite"
+    "forbidden_redirect": "Redirection interdite",
+    "proxy_not_loopback": "La cible du proxy {} n'est pas une adresse locale : seules 127.0.0.1 et ::1 sont acceptées"
   },
   "log": {
     "middleware_stack": "pile de middlewares",
@@ -11,7 +12,12 @@
     "host_rejected_not_allowlist": "hôte refusé : absent de la liste autorisée",
     "honeypot_field_name_insert_into_session": "échec de l'écriture du nom du champ pot de miel dans la session",
     "open_redirect_blocked": "redirection ouverte bloquée",
-    "rate_limited": "limite de requêtes atteinte"
+    "rate_limited": "limite de requêtes atteinte",
+    "proxy_csrf_header_required": "proxy : requête d'écriture sans X-CSRF-Token refusée",
+    "proxy_unreachable": "proxy : serveur amont injoignable",
+    "proxy_timeout": "proxy : le serveur amont n'a pas répondu à temps",
+    "proxy_body_too_large": "proxy : corps de requête au-delà de la limite",
+    "proxy_spawn_failed": "proxy : impossible de lancer le processus amont"
   },
   "label": {
     "no_host": "<aucun hôte>",

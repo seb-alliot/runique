@@ -2,7 +2,8 @@
   "error": {
     "bad_request": "请求格式错误",
     "slot_collision": "Runique 中间件插槽冲突：'{}' 和 '{}' 都占用了插槽 {}。请减少自定义中间件的数量，或为其指定一个明确的插槽。",
-    "forbidden_redirect": "禁止的重定向"
+    "forbidden_redirect": "禁止的重定向",
+    "proxy_not_loopback": "代理目标 {} 不是回环地址：只接受 127.0.0.1 或 ::1"
   },
   "log": {
     "middleware_stack": "中间件栈",
@@ -11,7 +12,12 @@
     "host_rejected_not_allowlist": "拒绝主机：不在允许列表中",
     "honeypot_field_name_insert_into_session": "将蜜罐字段名写入会话失败",
     "open_redirect_blocked": "已阻止开放重定向",
-    "rate_limited": "达到请求频率上限"
+    "rate_limited": "达到请求频率上限",
+    "proxy_csrf_header_required": "代理：已拒绝没有 X-CSRF-Token 的写入请求",
+    "proxy_unreachable": "代理：无法连接上游服务器",
+    "proxy_timeout": "代理：上游服务器未及时响应",
+    "proxy_body_too_large": "代理：请求体超出限制",
+    "proxy_spawn_failed": "代理：无法启动上游进程"
   },
   "label": {
     "no_host": "<无主机>",

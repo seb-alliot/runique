@@ -2,7 +2,8 @@
   "error": {
     "bad_request": "不正なリクエスト",
     "slot_collision": "Runiqueミドルウェアスロットの衝突: '{}' と '{}' が両方ともスロット {} を要求しています。カスタムミドルウェアの登録数を減らすか、明示的なスロットを指定してください。",
-    "forbidden_redirect": "禁止されたリダイレクト"
+    "forbidden_redirect": "禁止されたリダイレクト",
+    "proxy_not_loopback": "プロキシの宛先 {} はループバックアドレスではありません: 127.0.0.1 または ::1 のみ許可されます"
   },
   "log": {
     "middleware_stack": "ミドルウェアのスタック",
@@ -11,7 +12,12 @@
     "host_rejected_not_allowlist": "ホストを拒否：許可リストにありません",
     "honeypot_field_name_insert_into_session": "ハニーポットのフィールド名をセッションに書き込めませんでした",
     "open_redirect_blocked": "オープンリダイレクトをブロックしました",
-    "rate_limited": "リクエスト数の上限に達しました"
+    "rate_limited": "リクエスト数の上限に達しました",
+    "proxy_csrf_header_required": "プロキシ: X-CSRF-Token のない書き込みリクエストを拒否しました",
+    "proxy_unreachable": "プロキシ: 上流サーバーに到達できません",
+    "proxy_timeout": "プロキシ: 上流サーバーが時間内に応答しませんでした",
+    "proxy_body_too_large": "プロキシ: リクエスト本文が上限を超えています",
+    "proxy_spawn_failed": "プロキシ: 上流プロセスを起動できませんでした"
   },
   "label": {
     "no_host": "<ホストなし>",

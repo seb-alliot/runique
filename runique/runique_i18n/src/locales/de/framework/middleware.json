@@ -2,7 +2,8 @@
   "error": {
     "bad_request": "Ungültige Anfrage",
     "slot_collision": "Runique-Middleware-Slot-Kollision: „{}\" und „{}\" beanspruchen beide Slot {}. Registrieren Sie weniger benutzerdefinierte Middlewares oder weisen Sie diesem einen expliziten Slot zu.",
-    "forbidden_redirect": "Unzulässige Weiterleitung"
+    "forbidden_redirect": "Unzulässige Weiterleitung",
+    "proxy_not_loopback": "Das Proxy-Ziel {} ist keine Loopback-Adresse: nur 127.0.0.1 oder ::1 sind erlaubt"
   },
   "log": {
     "middleware_stack": "Middleware-Stapel",
@@ -11,7 +12,12 @@
     "host_rejected_not_allowlist": "Host abgelehnt: nicht in der Zulassungsliste",
     "honeypot_field_name_insert_into_session": "Einfügen des Honeypot-Feldnamens in die Sitzung fehlgeschlagen",
     "open_redirect_blocked": "offene Weiterleitung blockiert",
-    "rate_limited": "Anfragelimit erreicht"
+    "rate_limited": "Anfragelimit erreicht",
+    "proxy_csrf_header_required": "Proxy: Schreibanfrage ohne X-CSRF-Token abgelehnt",
+    "proxy_unreachable": "Proxy: Upstream nicht erreichbar",
+    "proxy_timeout": "Proxy: Upstream hat nicht rechtzeitig geantwortet",
+    "proxy_body_too_large": "Proxy: Anfragekörper über dem Limit",
+    "proxy_spawn_failed": "Proxy: Upstream-Prozess konnte nicht gestartet werden"
   },
   "label": {
     "no_host": "<kein Host>",

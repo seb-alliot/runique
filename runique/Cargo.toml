@@ -137,6 +137,10 @@ x509-parser = { version = "0.18", optional = true }
 axum-server = { version = "0.9", features = ["tls-rustls"], optional = true }
 rustls = { version = "=0.23.47", features = ["ring"], optional = true }
 
+# Reverse proxy to a local process (feature proxy): the client half of the
+# hyper-util that axum already pulls in for its server.
+hyper-util = { version = "0.1", features = ["client-legacy", "http1", "tokio"], optional = true }
+
 # CLI
 
 
@@ -171,6 +175,9 @@ all-databases = ["sqlite", "postgres", "mysql", "derive_form/all-databases"]
 big-pk = ["derive_form/big-pk", "runique_dsl/big-pk"]
 pk-uuid = ["derive_form/pk-uuid", "runique_dsl/pk-uuid", "sea-orm/with-uuid"]
 acme = ["dep:instant-acme", "dep:axum-server", "dep:rustls", "dep:x509-parser"]
+# `runique::proxy`: forwards a path prefix to a process on this machine (a
+# Node API, ...), with CSRF, identity and headers handled by Runique.
+proxy = ["dep:hyper-util"]
 # The admin panel: module, routes, templates, `.with_admin`. Off by default:
 # without it, none of it is compiled. With it, the admin is still only served
 # once `.with_admin(…)` is called. The gate and `ModelMeta` (in `auth`) don't

@@ -1,0 +1,505 @@
+//! Forwards a path prefix to a process on this machine — a Node API, a Python
+//! service — with Runique keeping the security on its side of the wire.
+//!
+//! ```rust,ignore
+//! use std::sync::LazyLock;
+//! use runique::proxy::Upstream;
+//!
+//! static API: LazyLock<Upstream> = LazyLock::new(|| {
+//!     let mut node = runique::tokio::process::Command::new("node");
+//!     node.arg("server/main.ts");
+//!     Upstream::local(3001).spawn(node).expect("node")
+//! });
+//!
+//! urlpatterns! {
+//!     "/api/{*path}" => any(|req| API.forward(req)),
+//! }
+//! ```
+//!
+//! What the upstream gets, whatever the client sent:
+//!
+//! - **CSRF**: a write request (anything but GET/HEAD) reaches it only with an
+//!   `X-CSRF-Token` the CSRF middleware has already checked. The form fallback
+//!   Runique allows elsewhere is closed here: nothing on the other side would
+//!   check a `csrf_token` field. Paths in `csrf_exempt` pass unchecked.
+//! - **Identity**: every `X-Runique-*` header the client sent is dropped. For
+//!   a signed-in user, `X-Runique-User-Id`, `X-Runique-Username` (percent-
+//!   encoded) and `X-Runique-Rank` are added, read from `CurrentUser`.
+//! - **Proof of origin**: `X-Runique-Proxy-Secret` carries a secret drawn at
+//!   start-up, given to a spawned process as `RUNIQUE_PROXY_SECRET`. Another
+//!   program of the machine calling the port directly can't produce it, so
+//!   can't pose as a user.
+//! - **Cookies**: the session cookie never leaves Runique, and a `Set-Cookie`
+//!   from the upstream that would overwrite it is dropped.
+//! - **Headers**: hop-by-hop headers (and those `Connection` names) are dropped
+//!   both ways; `Forwarded`, `X-Forwarded-*` and `X-Real-IP` from the client
+//!   are dropped, and `X-Forwarded-For` is set to `ClientIp`.
+//! - **Connection**: loopback only (checked when the `Upstream` is built), a
+//!   timeout (504), a body limit (413, Runique's `max_body_mb`), 502 when the
+//!   upstream is down.
+
+use std::{
+    error::Error as StdError,
+    fmt,
+    net::{IpAddr, Ipv4Addr, SocketAddr},
+    process::Stdio,
+    sync::{Arc, Mutex},
+    time::Duration,
+};
+
+use axum::{
+    body::Body,
+    http::{HeaderMap, HeaderName, HeaderValue, Request, StatusCode, Uri, Version, header},
+    response::{IntoResponse, Response},
+};
+use http_body_util::{LengthLimitError, Limited};
+use hyper_util::{
+    client::legacy::{Client, connect::HttpConnector},
+    rt::TokioExecutor,
+};
+use rand::RngExt;
+use tokio::process::{Child, Command};
+use tracing::Level;
+
+use crate::{
+    auth::{current_user::CurrentUser, permissions::rank::Rang},
+    errors::too_large,
+    forms::prisme::extractor::{csrf_required, is_csrf_exempt},
+    middleware::security::trusted_proxies::ClientIp,
+    security::csrf::CsrfToken,
+    translation::{t, tf},
+    utils::aliases::AEngine,
+};
+
+/// Header carrying the proxy's secret to the upstream.
+pub const SECRET_HEADER: &str = "x-runique-proxy-secret";
+/// Id of the signed-in user (absent for a visitor).
+pub const USER_ID_HEADER: &str = "x-runique-user-id";
+/// Username of the signed-in user, percent-encoded (absent for a visitor).
+pub const USERNAME_HEADER: &str = "x-runique-username";
+/// Rank of the signed-in user: `lambda`, `admin`, `dirigeant` or `superuser`.
+pub const RANK_HEADER: &str = "x-runique-rank";
+/// Environment variable giving a spawned process the secret.
+pub const SECRET_ENV: &str = "RUNIQUE_PROXY_SECRET";
+/// Environment variable giving a spawned process the port to listen on.
+pub const PORT_ENV: &str = "RUNIQUE_PROXY_PORT";
+
+/// Name of the session cookie (tower-sessions' default, kept by Runique).
+const SESSION_COOKIE: &str = "id";
+/// Prefix of the headers only Runique may write.
+const RUNIQUE_PREFIX: &str = "x-runique-";
+/// Body limit when no engine is reachable (never in a built app): 1 MB.
+const FALLBACK_BODY_LIMIT: usize = 1024 * 1024;
+const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// Headers that describe one connection, not the message: never forwarded.
+const HOP_BY_HOP: [&str; 9] = [
+    "connection",
+    "keep-alive",
+    "proxy-connection",
+    "proxy-authenticate",
+    "proxy-authorization",
+    "te",
+    "trailer",
+    "transfer-encoding",
+    "upgrade",
+];
+
+/// Headers a client could use to pass for another address or host.
+const CLIENT_FORWARDING: [&str; 7] = [
+    "forwarded",
+    "x-forwarded-for",
+    "x-forwarded-host",
+    "x-forwarded-proto",
+    "x-forwarded-port",
+    "x-forwarded-prefix",
+    "x-real-ip",
+];
+
+/// The address given is not on this machine.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NotLoopback(pub SocketAddr);
+
+impl fmt::Display for NotLoopback {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&tf(
+            runique_i18n::keys::framework::middleware::error::PROXY_NOT_LOOPBACK,
+            &[self.0.to_string()],
+        ))
+    }
+}
+
+impl StdError for NotLoopback {}
+
+/// A process on this machine that a path prefix is forwarded to. Cheap to
+/// clone: clones share the client, the secret and the spawned process.
+#[derive(Clone)]
+pub struct Upstream {
+    addr: SocketAddr,
+    secret: Arc<str>,
+    timeout: Duration,
+    client: Client<HttpConnector, Body>,
+    /// The spawned process, killed when the last clone is dropped.
+    child: Option<Arc<Mutex<Child>>>,
+}
+
+impl fmt::Debug for Upstream {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        // Never the secret.
+        f.debug_struct("Upstream")
+            .field("addr", &self.addr)
+            .field("timeout", &self.timeout)
+            .field("spawned", &self.child.is_some())
+            .finish_non_exhaustive()
+    }
+}
+
+impl Upstream {
+    /// `127.0.0.1:port`.
+    #[must_use]
+    pub fn local(port: u16) -> Self {
+        Self::build(SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), port))
+    }
+
+    /// Any loopback address (`127.0.0.0/8`, `::1`).
+    ///
+    /// # Errors
+    /// [`NotLoopback`] for any other address: the identity headers and the
+    /// secret travel in clear, they must not leave the machine.
+    pub fn new(addr: SocketAddr) -> Result<Self, NotLoopback> {
+        if addr.ip().is_loopback() {
+            Ok(Self::build(addr))
+        } else {
+            Err(NotLoopback(addr))
+        }
+    }
+
+    fn build(addr: SocketAddr) -> Self {
+        let mut bytes = [0u8; 32];
+        rand::rng().fill(&mut bytes);
+        Self {
+            addr,
+            secret: Arc::from(hex::encode(bytes)),
+            timeout: DEFAULT_TIMEOUT,
+            client: Client::builder(TokioExecutor::new()).build_http(),
+            child: None,
+        }
+    }
+
+    /// Longest wait for the upstream's response headers (30 s by default):
+    /// past it, 504.
+    #[must_use]
+    pub fn timeout(mut self, timeout: Duration) -> Self {
+        self.timeout = timeout;
+        self
+    }
+
+    /// The address requests are forwarded to.
+    #[must_use]
+    pub fn addr(&self) -> SocketAddr {
+        self.addr
+    }
+
+    /// The secret sent in [`SECRET_HEADER`], for an upstream not spawned by
+    /// [`spawn`](Self::spawn) (pass it through its environment yourself).
+    #[must_use]
+    pub fn secret(&self) -> &str {
+        &self.secret
+    }
+
+    /// Starts the upstream process with `command`, which gets:
+    ///
+    /// - [`SECRET_ENV`] and [`PORT_ENV`];
+    /// - a piped stdin: it closes when Runique stops, however it stops, so the
+    ///   process can exit on it (see the recipe in the docs);
+    /// - none of the inherited variables holding a secret (`SECRET_KEY`,
+    ///   `DATABASE_URL`, any name containing `PASSWORD`, `SECRET` or `TOKEN`),
+    ///   unless `command` sets one explicitly.
+    ///
+    /// The process is killed when the last clone of this `Upstream` is dropped.
+    ///
+    /// # Errors
+    /// The process couldn't be started (program not found, ...).
+    pub fn spawn(mut self, mut command: Command) -> std::io::Result<Self> {
+        let explicit: Vec<std::ffi::OsString> = command
+            .as_std()
+            .get_envs()
+            .map(|(name, _)| name.to_os_string())
+            .collect();
+        for (name, _) in std::env::vars_os() {
+            if is_sensitive_env(&name.to_string_lossy()) && !explicit.contains(&name) {
+                command.env_remove(&name);
+            }
+        }
+        command
+            .env(SECRET_ENV, &*self.secret)
+            .env(PORT_ENV, self.addr.port().to_string())
+            .stdin(Stdio::piped())
+            .kill_on_drop(true);
+        let child = command.spawn().inspect_err(|error| {
+            crate::runique_log!(
+                Level::ERROR,
+                error = %error,
+                "{}", t(runique_i18n::keys::framework::middleware::log::PROXY_SPAWN_FAILED)
+            );
+        })?;
+        self.child = Some(Arc::new(Mutex::new(child)));
+        Ok(self)
+    }
+
+    /// Forwards `req` to the upstream. Meant as the handler of a catch-all
+    /// route: `"/api/{*path}" => any(|req| API.forward(req))`.
+    pub async fn forward(&self, req: Request<Body>) -> Response {
+        let engine = req.extensions().get::<AEngine>().cloned();
+        let (exempt, limit) = match &engine {
+            Some(engine) => (
+                is_csrf_exempt(req.uri().path(), &engine.security.csrf_exempt_paths),
+                mb_to_bytes(engine.config.static_files.max_body_mb),
+            ),
+            None => (false, FALLBACK_BODY_LIMIT),
+        };
+        self.forward_with(req, exempt, limit).await
+    }
+
+    /// [`forward`](Self::forward) with the exemption and the limit resolved.
+    pub(crate) async fn forward_with(
+        &self,
+        mut req: Request<Body>,
+        csrf_exempt: bool,
+        body_limit: usize,
+    ) -> Response {
+        if let Some(refusal) = csrf_refusal(&req, csrf_exempt) {
+            return refusal;
+        }
+        if declared_length(req.headers()).is_some_and(|len| len > body_limit) {
+            return body_too_large(req.uri().path());
+        }
+        let path = req.uri().path().to_string();
+
+        let target = req.uri().path_and_query().map_or("/", |p| p.as_str());
+        let Ok(uri) = format!("http://{}{target}", self.addr).parse::<Uri>() else {
+            return StatusCode::BAD_REQUEST.into_response();
+        };
+
+        let user = req.extensions().get::<CurrentUser>().cloned();
+        let client_ip = req.extensions().get::<ClientIp>().map(|ip| ip.0);
+        sanitize_request_headers(req.headers_mut());
+        set_identity(req.headers_mut(), user.as_ref(), client_ip, &self.secret);
+
+        *req.uri_mut() = uri;
+        *req.version_mut() = Version::HTTP_11;
+        let req = req.map(|body| Body::new(Limited::new(body, body_limit)));
+
+        match tokio::time::timeout(self.timeout, self.client.request(req)).await {
+            Ok(Ok(response)) => {
+                let mut response = response.map(Body::new);
+                sanitize_response_headers(response.headers_mut());
+                response
+            }
+            Ok(Err(error)) if caused_by_limit(&error) => body_too_large(&path),
+            Ok(Err(error)) => {
+                crate::runique_log!(
+                    Level::WARN,
+                    path = %path,
+                    error = %error,
+                    "{}", t(runique_i18n::keys::framework::middleware::log::PROXY_UNREACHABLE)
+                );
+                StatusCode::BAD_GATEWAY.into_response()
+            }
+            Err(_) => {
+                crate::runique_log!(
+                    Level::WARN,
+                    path = %path,
+                    "{}", t(runique_i18n::keys::framework::middleware::log::PROXY_TIMEOUT)
+                );
+                StatusCode::GATEWAY_TIMEOUT.into_response()
+            }
+        }
+    }
+}
+
+/// A write request that reached the proxy with no checked `X-CSRF-Token`.
+///
+/// The CSRF middleware has already refused a wrong header; what it lets
+/// through without one is a form, whose `csrf_token` field nothing behind the
+/// proxy would check. A request the middleware never saw (no `CsrfToken`
+/// extension: middleware off) is refused too, failing closed.
+fn csrf_refusal(req: &Request<Body>, exempt: bool) -> Option<Response> {
+    if exempt || !csrf_required(req.method()) {
+        return None;
+    }
+    let checked =
+        req.extensions().get::<CsrfToken>().is_some() && req.headers().contains_key("x-csrf-token");
+    if checked {
+        return None;
+    }
+    crate::runique_log!(
+        Level::WARN,
+        path = %req.uri().path(),
+        "{}", t(runique_i18n::keys::framework::middleware::log::PROXY_CSRF_HEADER_REQUIRED)
+    );
+    Some(
+        (
+            StatusCode::FORBIDDEN,
+            t(runique_i18n::keys::framework::csrf::error::REQUIRED),
+        )
+            .into_response(),
+    )
+}
+
+fn body_too_large(path: &str) -> Response {
+    crate::runique_log!(
+        Level::WARN,
+        path = %path,
+        "{}", t(runique_i18n::keys::framework::middleware::log::PROXY_BODY_TOO_LARGE)
+    );
+    too_large(t(runique_i18n::keys::framework::forms::error::BODY_TOO_LARGE).to_string())
+}
+
+fn mb_to_bytes(mb: u64) -> usize {
+    usize::try_from(mb.saturating_mul(1024 * 1024)).unwrap_or(usize::MAX)
+}
+
+fn declared_length(headers: &HeaderMap) -> Option<usize> {
+    headers
+        .get(header::CONTENT_LENGTH)?
+        .to_str()
+        .ok()?
+        .parse()
+        .ok()
+}
+
+/// Whether the client error comes from the body going over its limit.
+fn caused_by_limit(error: &(dyn StdError + 'static)) -> bool {
+    let mut source = Some(error);
+    while let Some(current) = source {
+        if current.is::<LengthLimitError>() {
+            return true;
+        }
+        source = current.source();
+    }
+    false
+}
+
+/// An inherited variable a spawned process doesn't get unless asked.
+fn is_sensitive_env(name: &str) -> bool {
+    let upper = name.to_ascii_uppercase();
+    upper == "DATABASE_URL"
+        || ["SECRET", "PASSWORD", "TOKEN"]
+            .iter()
+            .any(|word| upper.contains(word))
+}
+
+/// Drops the headers named by `Connection`, then the hop-by-hop ones.
+fn drop_hop_by_hop(headers: &mut HeaderMap) {
+    let named: Vec<HeaderName> = headers
+        .get_all(header::CONNECTION)
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .flat_map(|value| value.split(','))
+        .filter_map(|name| HeaderName::from_bytes(name.trim().as_bytes()).ok())
+        .collect();
+    for name in named {
+        headers.remove(name);
+    }
+    for name in HOP_BY_HOP {
+        headers.remove(name);
+    }
+}
+
+/// What the client sent that the upstream must not believe or see.
+fn sanitize_request_headers(headers: &mut HeaderMap) {
+    drop_hop_by_hop(headers);
+    for name in CLIENT_FORWARDING {
+        headers.remove(name);
+    }
+    let runique: Vec<HeaderName> = headers
+        .keys()
+        .filter(|name| name.as_str().starts_with(RUNIQUE_PREFIX))
+        .cloned()
+        .collect();
+    for name in runique {
+        headers.remove(name);
+    }
+    strip_session_cookie(headers);
+}
+
+/// Keeps every cookie but the session's.
+fn strip_session_cookie(headers: &mut HeaderMap) {
+    let kept: Vec<String> = headers
+        .get_all(header::COOKIE)
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .flat_map(|value| value.split(';'))
+        .map(str::trim)
+        .filter(|pair| !pair.is_empty() && cookie_name(pair) != SESSION_COOKIE)
+        .map(str::to_string)
+        .collect();
+    headers.remove(header::COOKIE);
+    if !kept.is_empty()
+        && let Ok(value) = HeaderValue::from_str(&kept.join("; "))
+    {
+        headers.insert(header::COOKIE, value);
+    }
+}
+
+fn cookie_name(pair: &str) -> &str {
+    pair.split_once('=').map_or(pair, |(name, _)| name).trim()
+}
+
+/// The headers only Runique writes: who is asking, from where, and the proof
+/// the request comes from Runique.
+fn set_identity(
+    headers: &mut HeaderMap,
+    user: Option<&CurrentUser>,
+    client_ip: Option<IpAddr>,
+    secret: &str,
+) {
+    if let Ok(value) = HeaderValue::from_str(secret) {
+        headers.insert(SECRET_HEADER, value);
+    }
+    if let Some(ip) = client_ip
+        && let Ok(value) = HeaderValue::from_str(&ip.to_string())
+    {
+        headers.insert("x-forwarded-for", value);
+    }
+    let Some(user) = user else { return };
+    if let Ok(value) = HeaderValue::from_str(&user.id.to_string()) {
+        headers.insert(USER_ID_HEADER, value);
+    }
+    if let Ok(value) = HeaderValue::from_str(&urlencoding::encode(&user.username)) {
+        headers.insert(USERNAME_HEADER, value);
+    }
+    headers.insert(RANK_HEADER, HeaderValue::from_static(rank_name(user.rang)));
+}
+
+fn rank_name(rang: Rang) -> &'static str {
+    match rang {
+        Rang::Lambda => "lambda",
+        Rang::Admin => "admin",
+        Rang::Dirigeant => "dirigeant",
+        Rang::Superuser => "superuser",
+    }
+}
+
+/// Hop-by-hop headers, and any `Set-Cookie` that would replace the session's.
+fn sanitize_response_headers(headers: &mut HeaderMap) {
+    drop_hop_by_hop(headers);
+    let kept: Vec<HeaderValue> = headers
+        .get_all(header::SET_COOKIE)
+        .iter()
+        .filter(|value| {
+            value
+                .to_str()
+                .map_or(true, |cookie| cookie_name(cookie) != SESSION_COOKIE)
+        })
+        .cloned()
+        .collect();
+    headers.remove(header::SET_COOKIE);
+    for value in kept {
+        headers.append(header::SET_COOKIE, value);
+    }
+}
+
+#[cfg(test)]
+mod tests;

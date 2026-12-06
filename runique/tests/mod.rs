@@ -43,6 +43,8 @@ pub mod http;
 pub mod macros;
 pub mod middleware;
 pub mod migration;
+#[cfg(feature = "proxy")]
+pub mod proxy;
 pub mod router;
 pub mod security;
 pub mod templates;
