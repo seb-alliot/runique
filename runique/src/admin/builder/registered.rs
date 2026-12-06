@@ -666,7 +666,11 @@ where
 #[cfg(feature = "sqlite")]
 #[cfg(test)]
 mod tests {
-    use super::RegisteredModel;
+    use serial_test::serial;
+    use tracing::Level;
+    use tracing_test::traced_test;
+
+    use super::{RegisteredModel, log_crud};
     use crate::{
         admin::builder::model_admin::ModelAdmin,
         auth::{
@@ -678,6 +682,8 @@ mod tests {
             permissions::rank::Rang,
             user,
         },
+        log::{RuniqueLog, log_init, reset_log_for_test},
+        translation::t,
     };
 
     /// `[create, read, read_own, update, delete, update_own, delete_own]`, as `staff` takes them.
@@ -690,6 +696,30 @@ mod tests {
         "update_own",
         "delete_own",
     ];
+
+    #[traced_test]
+    #[test]
+    #[serial]
+    fn a_write_is_traced_on_the_crud_channel_with_its_outcome() {
+        reset_log_for_test();
+        log_init(RuniqueLog::new().admin(|a| a.crud(Level::INFO)));
+        log_crud("notes", runique_i18n::keys::admin::log::LIST);
+        reset_log_for_test();
+        assert!(logs_contain(&t(runique_i18n::keys::admin::log::WRITE)));
+        assert!(logs_contain("notes"));
+        assert!(logs_contain(&t(runique_i18n::keys::admin::log::LIST)));
+    }
+
+    #[traced_test]
+    #[test]
+    #[serial]
+    fn a_write_is_not_traced_when_the_crud_channel_is_off() {
+        reset_log_for_test();
+        log_init(RuniqueLog::new().admin(|a| a.list(Level::INFO)));
+        log_crud("notes", runique_i18n::keys::admin::log::LIST);
+        reset_log_for_test();
+        assert!(!logs_contain(&t(runique_i18n::keys::admin::log::WRITE)));
+    }
 
     #[test]
     fn a_model_is_visible_through_any_single_right_and_through_none() {

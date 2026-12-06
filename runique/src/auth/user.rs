@@ -439,7 +439,7 @@ mod rehash_race_tests {
             .await
             .unwrap();
         ActiveModel {
-            id: Set(pk(1)),
+            id: Set(pk(7)),
             username: Set("alice".into()),
             email: Set("alice@example.com".into()),
             password: Set(bcrypt::hash(OLD, 4).unwrap()),
@@ -458,7 +458,7 @@ mod rehash_race_tests {
     }
 
     async fn stored(db: &ADb) -> String {
-        Entity::find_by_id(pk(1))
+        Entity::find_by_id(pk(7))
             .one(db)
             .await
             .unwrap()
@@ -467,7 +467,7 @@ mod rehash_race_tests {
     }
 
     async fn updated_at(db: &ADb) -> Option<NaiveDateTime> {
-        Entity::find_by_id(pk(1))
+        Entity::find_by_id(pk(7))
             .one(db)
             .await
             .unwrap()
@@ -480,15 +480,17 @@ mod rehash_race_tests {
     #[tokio::test]
     async fn a_password_changed_during_the_sign_in_is_not_overwritten_by_its_rehash() {
         let db = account_under_bcrypt().await;
-        let read_by_the_sign_in = Entity::find_by_id(pk(1)).one(&db).await.unwrap().unwrap();
-        BuiltinUserEntity::update_password_by_id(&db, pk(1), &hash(NEW).unwrap())
+        let read_by_the_sign_in = Entity::find_by_id(pk(7)).one(&db).await.unwrap().unwrap();
+        BuiltinUserEntity::update_password_by_id(&db, pk(7), &hash(NEW).unwrap())
             .await
             .unwrap();
         let changed_at = updated_at(&db).await;
 
-        let _ = rehash_if_outdated(&db, read_by_the_sign_in, OLD).await;
+        let old_hash = read_by_the_sign_in.password.clone();
+        let returned = rehash_if_outdated(&db, read_by_the_sign_in, OLD).await;
 
         let stored = stored(&db).await;
+        assert_eq!(returned.password, old_hash, "no rewrite, none claimed");
         assert!(verify(NEW, &stored), "the change made meanwhile stays");
         assert!(!verify(OLD, &stored), "the old password doesn't come back");
         assert_eq!(updated_at(&db).await, changed_at, "nothing written");
@@ -497,7 +499,8 @@ mod rehash_race_tests {
     #[tokio::test]
     async fn an_outdated_hash_left_alone_meanwhile_is_rewritten() {
         let db = account_under_bcrypt().await;
-        let read_by_the_sign_in = Entity::find_by_id(pk(1)).one(&db).await.unwrap().unwrap();
+        let read_by_the_sign_in = Entity::find_by_id(pk(7)).one(&db).await.unwrap().unwrap();
+        assert_eq!(updated_at(&db).await, Some(long_ago()), "dated long ago");
 
         let signed_in = rehash_if_outdated(&db, read_by_the_sign_in, OLD).await;
 
@@ -509,5 +512,20 @@ mod rehash_race_tests {
             updated_at(&db).await.is_some_and(|at| at > long_ago()),
             "the rewrite dates the account"
         );
+    }
+
+    #[tokio::test]
+    async fn a_sign_in_rewrites_an_outdated_hash_only_with_the_right_password() {
+        let db = account_under_bcrypt().await;
+        let before = stored(&db).await;
+
+        assert!(authenticate_user(&db, "alice", NEW).await.is_none());
+        assert_eq!(stored(&db).await, before, "a wrong password rewrites nothing");
+
+        let user = authenticate_user(&db, "alice", OLD).await.unwrap();
+        let stored = stored(&db).await;
+        assert!(stored.starts_with("$argon2id$"), "{stored}");
+        assert_eq!(user.password, stored);
+        assert!(verify(OLD, &stored));
     }
 }

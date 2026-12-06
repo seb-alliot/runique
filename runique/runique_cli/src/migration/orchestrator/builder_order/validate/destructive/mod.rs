@@ -134,3 +134,153 @@ fn next_table(plan: &TreatOrder, asked: &[String]) -> Option<String> {
         .map(|item| item.table().to_string())
         .find(|table| !asked.contains(table))
 }
+
+#[cfg(test)]
+mod tests {
+    use chrono::Utc;
+
+    use super::*;
+    use crate::migration::types::{ColumnType, ParsedColumn, ParsedFk, ParsedSchema};
+
+    fn table(name: &str, columns: &[&str], keys_to: &[&str]) -> ParsedSchema {
+        ParsedSchema {
+            table_name: name.to_string(),
+            primary_key: Some(ParsedColumn {
+                name: "id".into(),
+                col_type: ColumnType::Integer,
+                ..ParsedColumn::default()
+            }),
+            columns: columns
+                .iter()
+                .map(|column| ParsedColumn {
+                    name: (*column).to_string(),
+                    col_type: ColumnType::String,
+                    max_length: Some(50),
+                    ..ParsedColumn::default()
+                })
+                .collect(),
+            foreign_keys: keys_to
+                .iter()
+                .map(|to| ParsedFk {
+                    from_column: format!("{to}_id"),
+                    to_table: (*to).to_string(),
+                    to_column: "id".into(),
+                    on_delete: crate::migration::FkAction::NoAction,
+                    on_update: crate::migration::FkAction::NoAction,
+                })
+                .collect(),
+            indexes: Vec::new(),
+        }
+    }
+
+    /// `users` loses a column, `menus` loses its key to `categories`: two
+    /// tables with something to ask about, the second one with a change of
+    /// key that SQLite refuses. The plan is the one the answers of an engine
+    /// that changes keys in place give.
+    fn plan() -> TreatOrder {
+        let state = ReadState {
+            models: vec![
+                table("users", &["username"], &[]),
+                table("menus", &["categories_id"], &[]),
+                table("categories", &[], &[]),
+            ],
+            snapshots: vec![
+                table("users", &["username", "email"], &[]),
+                table("menus", &["categories_id"], &["categories"]),
+                table("categories", &[], &[]),
+            ],
+            ..ReadState::default()
+        };
+        let diff = answers_of(&state, KeySupport::InPlace).unwrap();
+        assert_eq!(diff.destructive.len(), 2, "{:?}", diff.destructive);
+        TreatOrder::of(diff, state, Vec::new(), Utc::now())
+    }
+
+    fn letting_through(tables: &'static [&'static str]) -> Console {
+        Console::Ask(Box::new(move |table: &str, _: &[DestructiveItem]| {
+            tables.iter().any(|known| *known == table)
+        }))
+    }
+
+    // A table refused is set aside, and what stays is answered again with the
+    // engine's own refusals: the key `menus` drops is refused under SQLite.
+    #[test]
+    fn what_stays_is_answered_again_with_the_refusals_of_the_engine() {
+        let error = match SortDestructive::of(
+            plan(),
+            false,
+            &letting_through(&["menus"]),
+            KeySupport::Refused,
+        ) {
+            Err(error) => error,
+            Ok(_) => panic!("the key change of `menus` is refused under SQLite"),
+        };
+        assert!(
+            error.chain().any(|cause| {
+                cause
+                    .downcast_ref::<crate::utils::Refusal>()
+                    .is_some_and(|refusal| {
+                        refusal.key
+                            == runique_i18n::keys::cli::makemigrations::error::SQLITE_KEY_CHANGE
+                    })
+            }),
+            "{error:#}"
+        );
+    }
+
+    // Nothing refused, nothing set aside: the answers are not asked again,
+    // and the plan stays what it was handed.
+    #[test]
+    fn nothing_is_answered_again_when_no_table_is_refused() {
+        let sorted = SortDestructive::of(
+            plan(),
+            false,
+            &letting_through(&["menus", "users"]),
+            KeySupport::Refused,
+        )
+        .unwrap_or_else(|error| panic!("{error:#}"));
+
+        assert!(sorted.refused.is_empty());
+        assert!(sorted.followed.is_empty());
+        assert_eq!(sorted.plan.diff.destructive.len(), 2);
+    }
+
+    // Each question carries the elements of its own table, in the order the
+    // files run: `menus` before `users`.
+    #[test]
+    fn each_question_lists_the_elements_of_its_table_only() {
+        use std::sync::{Arc, Mutex};
+
+        let asked: Arc<Mutex<Vec<(String, Vec<DestructiveItem>)>>> = Arc::default();
+        let seen = Arc::clone(&asked);
+        let console = Console::Ask(Box::new(move |table: &str, items: &[DestructiveItem]| {
+            seen.lock().unwrap().push((table.to_string(), items.to_vec()));
+            true
+        }));
+
+        SortDestructive::of(plan(), false, &console, KeySupport::InPlace)
+            .unwrap_or_else(|error| panic!("{error:#}"));
+
+        let asked = asked.lock().unwrap();
+        assert_eq!(
+            *asked,
+            [
+                (
+                    "menus".to_string(),
+                    vec![DestructiveItem::DropKey {
+                        table: "menus".into(),
+                        column: "categories_id".into(),
+                        to_table: "categories".into(),
+                    }]
+                ),
+                (
+                    "users".to_string(),
+                    vec![DestructiveItem::DropColumn {
+                        table: "users".into(),
+                        column: "email".into(),
+                    }]
+                ),
+            ]
+        );
+    }
+}

@@ -52,6 +52,37 @@ pub(crate) fn migration_files(files: &[(&str, MigrationStatus)]) -> Vec<Migratio
         .collect()
 }
 
+/// A database whose `seaql_migrations` records `versions`, oldest first.
+#[cfg(all(test, feature = "sqlite"))]
+pub(crate) async fn database_recording(url: &str, versions: &[&str]) -> DatabaseConnection {
+    use sea_orm::{ActiveModelTrait, ConnectionTrait, Database, DbBackend, Schema, Set};
+    use sea_orm_migration::seaql_migrations;
+
+    let db = Database::connect(url).await.unwrap();
+    let table = Schema::new(DbBackend::Sqlite).create_table_from_entity(seaql_migrations::Entity);
+    db.execute(&table).await.unwrap();
+    for version in versions {
+        seaql_migrations::ActiveModel {
+            version: Set(version.to_string()),
+            applied_at: Set(0),
+        }
+        .insert(&db)
+        .await
+        .unwrap();
+    }
+    db
+}
+
+/// A `migration/src` whose `lib.rs` declares `modules` after the framework's.
+#[cfg(all(test, feature = "sqlite"))]
+pub(crate) fn lib_declaring(dir: &crate::atomic::tests::TempDir, modules: &[&str]) -> String {
+    let declared: String = modules.iter().map(|m| format!("mod {m};\n")).collect();
+    crate::migration::tests::plan_src(
+        dir,
+        Some(&format!("{declared}{}", crate::migration::initial_lib())),
+    )
+}
+
 /// The status of every migration: those of `lib.rs` in its order, then the
 /// ones only the database knows, in the order it applied them.
 pub(crate) async fn read(

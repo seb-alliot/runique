@@ -696,6 +696,15 @@ mod log_boot_tests {
         AdminStaging::new().site(|site| site.register(model))
     }
 
+    // `logs_contain("")` is false on a silent log, so the negative tests below
+    // would pass on an empty text: each warning has a text of its own.
+    #[test]
+    fn each_warning_has_a_text_of_its_own() {
+        assert!(!no_guard().is_empty());
+        assert!(!options_without_effect().is_empty());
+        assert_ne!(no_guard(), options_without_effect());
+    }
+
     #[traced_test]
     #[test]
     #[serial]

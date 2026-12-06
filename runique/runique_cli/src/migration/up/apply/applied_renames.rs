@@ -728,4 +728,46 @@ model! { Shop, table: "shops", pk: id => i32, { changed_from: text [label: "chan
             ]
         );
     }
+
+    /// What `collect_values` notes in `tokens` for the enums `targets`.
+    fn values_found<'a>(tokens: &'a str, targets: &[&str]) -> Vec<&'a str> {
+        let targets: Vec<String> = targets.iter().map(|name| name.to_string()).collect();
+        let mut ranges = Vec::new();
+        collect_values(tokens.parse().unwrap(), &targets, &mut ranges);
+        ranges.into_iter().map(|range| &tokens[range]).collect()
+    }
+
+    // The values of an enum are the bracket after its name, its type left
+    // aside; any other group there is no list of values, and what it holds
+    // is not read as one.
+    #[test]
+    fn only_a_bracket_after_the_name_of_an_enum_holds_its_values() {
+        let directive = r#"changed_from: "Poesie""#;
+        let enums = |entry: &str| format!("enums: {{ {entry} }}");
+
+        assert_eq!(
+            values_found(&enums(&format!("Genre: [Roman [{directive}]]")), &["genre"]),
+            [directive]
+        );
+        // A type between the name and the bracket: the bracket is still found.
+        assert_eq!(
+            values_found(
+                &enums(&format!("Genre: i32 [Roman [{directive}]]")),
+                &["genre"]
+            ),
+            [directive]
+        );
+        for opening_group in ["{", "("] {
+            let closing = if opening_group == "{" { "}" } else { ")" };
+            let entry = format!("Genre: {opening_group} Roman [{directive}] {closing}");
+            assert!(
+                values_found(&enums(&entry), &["genre"]).is_empty(),
+                "{entry}"
+            );
+        }
+        // The other side: not an enum of the targets, and no targets at all.
+        let source = enums(&format!("Genre: [Roman [{directive}]]"));
+        assert!(values_found(&source, &["mood"]).is_empty());
+        assert!(values_found(&source, &[]).is_empty());
+    }
 }

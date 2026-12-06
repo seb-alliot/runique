@@ -310,6 +310,8 @@ macro_rules! on_every_engine {
 
 mod apply;
 mod generation;
+mod migrator_record;
+mod orchestrator_plan;
 mod refusals;
 mod run;
 

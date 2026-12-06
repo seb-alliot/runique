@@ -20,6 +20,9 @@ pub mod migrations_table;
 pub mod resource_key;
 pub mod table_name;
 
+#[cfg(test)]
+mod tests;
+
 /// The accounts table (`eihwaz_users`): its name and its columns, as
 /// `runique::auth::user` declares them.
 pub mod user {

@@ -1264,3 +1264,41 @@ mod superuser_tests {
         assert!(BaseHash::new().verify("Belvedere-2026", &stored(&db, "admin").await.password));
     }
 }
+
+#[cfg(test)]
+mod algorithm_step_tests {
+    use super::{
+        AlgoChoice, step_algorithm,
+        scripted::{
+            Answer::{Nothing, Select as Choose, Text},
+            Scripted,
+        },
+    };
+
+    fn ask(answers: impl IntoIterator<Item = super::scripted::Answer>) -> Option<AlgoChoice> {
+        step_algorithm(&mut Scripted::new(answers))
+    }
+
+    #[test]
+    fn each_listed_algorithm_is_the_one_chosen() {
+        assert!(matches!(ask([Choose(0)]), Some(AlgoChoice::Argon2)));
+        assert!(matches!(ask([Choose(1)]), Some(AlgoChoice::Bcrypt)));
+        assert!(matches!(ask([Choose(2)]), Some(AlgoChoice::Scrypt)));
+    }
+
+    #[test]
+    fn a_custom_provider_keeps_its_path_and_a_blank_one_is_refused() {
+        match ask([Choose(3), Text("/opt/hash-provider")]) {
+            Some(AlgoChoice::Custom(path)) => assert_eq!(path, "/opt/hash-provider"),
+            other => panic!("{other:?}"),
+        }
+        assert!(ask([Choose(3), Text("   ")]).is_none());
+        assert!(ask([Choose(3), Text("")]).is_none());
+        assert!(ask([Choose(3), Nothing]).is_none());
+    }
+
+    #[test]
+    fn no_answer_is_no_algorithm() {
+        assert!(ask([Nothing]).is_none());
+    }
+}

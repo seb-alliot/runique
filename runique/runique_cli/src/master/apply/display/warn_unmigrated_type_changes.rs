@@ -32,3 +32,64 @@ pub(crate) fn warn_unmigrated_type_changes(lines: &[String]) {
         eprint!("{text}");
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        atomic::tests::TempDir,
+        utils::child::{self, Ran},
+    };
+
+    // What the parent reads: stderr is the process's own, and not a terminal.
+    #[test]
+    fn child_warns() {
+        let Some(case) = child::case() else {
+            return;
+        };
+        match case.as_str() {
+            "lines" => warn_unmigrated_type_changes(&["first".to_string(), "second".to_string()]),
+            "none" => warn_unmigrated_type_changes(&[]),
+            other => panic!("unknown case {other}"),
+        }
+    }
+
+    fn warned(case: &str, env: &[(&str, &str)]) -> Ran {
+        let dir = TempDir::new();
+        let ran = child::run(
+            concat!(module_path!(), "::child_warns"),
+            case,
+            dir.path(),
+            env,
+        );
+        assert!(ran.success, "{}", ran.stderr);
+        ran
+    }
+
+    fn heading() -> String {
+        t(runique_i18n::keys::cli::makemigrations::error::TYPE_CHANGE_NOT_MIGRATED).into_owned()
+    }
+
+    // Piped, whatever `NO_COLOR` says: plain text, no escape sequence, and
+    // the text is shown (not swallowed by a color attempt that did not print).
+    #[test]
+    fn the_lines_are_told_on_stderr_in_plain_text_when_piped() {
+        let expected = format!(
+            "\n{}\nfirst\nsecond\n{}\n",
+            heading(),
+            t(runique_i18n::keys::cli::makemigrations::error::TYPE_CHANGE_WRITE_BY_HAND)
+        );
+        for env in [&[][..], &[("NO_COLOR", "1")][..]] {
+            let ran = warned("lines", env);
+            assert!(ran.stderr.contains(&expected), "{}", ran.stderr);
+            assert!(!ran.stderr.contains('\x1b'), "{:?}", ran.stderr);
+        }
+    }
+
+    #[test]
+    fn without_lines_nothing_is_told() {
+        let ran = warned("none", &[]);
+        assert!(!ran.stderr.contains(&heading()), "{}", ran.stderr);
+        assert!(!ran.stdout.contains(&heading()), "{}", ran.stdout);
+    }
+}

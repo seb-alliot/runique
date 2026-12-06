@@ -168,7 +168,13 @@ impl StaticConfig {
             .unwrap_or_else(|_| format!("{}/templates", env!("CARGO_MANIFEST_DIR")));
 
         let templates_dir = std::env::var("TEMPLATES_DIR")
-            .map(|v| v.split(',').map(|s| s.trim().to_string()).collect())
+            .map(|v| {
+                v.split(',')
+                    .map(str::trim)
+                    .filter(|dir| !dir.is_empty())
+                    .map(str::to_string)
+                    .collect()
+            })
             .unwrap_or_else(|_| vec!["templates".to_string()]);
 
         let staticfiles_dirs =

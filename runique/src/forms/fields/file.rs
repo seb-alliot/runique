@@ -1741,6 +1741,23 @@ mod guarantees {
     }
 
     #[tokio::test]
+    async fn discarding_leaves_a_binary_value_that_is_not_a_staged_upload() {
+        let _g = crate::config::static_files::MEDIA_ENV_LOCK.lock().await;
+        let media = TestMedia::new();
+        let staged = media.staged("blob.bin", b"xyz");
+        let mut form = upload_form();
+        let fields = &mut form.forms_mut().fields;
+        fields.get_mut("blob").unwrap().set_value("stored/blob.bin");
+        discard_staged_uploads(fields).await;
+        assert_eq!(fields.get("blob").unwrap().value(), "stored/blob.bin");
+
+        fields.get_mut("blob").unwrap().set_value(&staged);
+        discard_staged_uploads(fields).await;
+        assert!(fields.get("blob").unwrap().value().is_empty());
+        assert!(!Path::new(&staged).exists());
+    }
+
+    #[tokio::test]
     async fn an_invalid_token_removes_the_staged_uploads() {
         let _g = crate::config::static_files::MEDIA_ENV_LOCK.lock().await;
         let media = TestMedia::new();

@@ -50,4 +50,42 @@ mod tests {
         assert_eq!(not_finished(files), ["m2", "m6"]);
         assert!(not_finished(Vec::new()).is_empty());
     }
+
+    #[cfg(feature = "sqlite")]
+    mod read {
+        use super::*;
+        use crate::{
+            atomic::tests::TempDir,
+            migration::utils::migration_status::{database_recording, lib_declaring},
+        };
+
+        const FIRST: &str = "m20260101_000000_create_first_table";
+        const SECOND: &str = "m20260102_000000_create_second_table";
+
+        // The database is read by its address: the migration the database
+        // applied whose file keeps the mark gets its end, the one applied and
+        // finished, and the one never applied, don't.
+        #[tokio::test]
+        async fn only_what_the_database_applied_and_still_marked_gets_its_end() {
+            let (project, base) = (TempDir::new(), TempDir::new());
+            let path = lib_declaring(&project, &[FIRST, SECOND]);
+            for name in [FIRST, SECOND] {
+                std::fs::write(
+                    format!("{path}/{name}.rs"),
+                    format!("{}\n", crate::migration::WAIT_MIGRATION),
+                )
+                .unwrap();
+            }
+            let raw = format!("sqlite://{}?mode=rwc", base.join("base.sqlite").display());
+            let url = crate::db::DatabaseConfig::from_url(raw)
+                .unwrap()
+                .build()
+                .url;
+            drop(database_recording(&url, &[FIRST]).await);
+
+            let validated = validate(&url, &path).await.unwrap();
+
+            assert_eq!(validated.to_finish, [FIRST]);
+        }
+    }
 }

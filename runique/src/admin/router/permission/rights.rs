@@ -801,5 +801,75 @@ mod grid_tests {
             let notes = kept_rights(&for_admin, "notes").unwrap();
             assert_eq!(notes.len(), 7);
         }
+
+        async fn request_sending(boxes: &[&str]) -> Request {
+            let conn = sea_orm::Database::connect("sqlite::memory:").await.unwrap();
+            let engine = Arc::new(crate::engine::RuniqueEngine::new(
+                crate::config::RuniqueConfig::default(),
+                tera::Tera::default(),
+                conn,
+            ));
+            let mut req = Request::new(
+                engine,
+                tower_sessions::Session::new(
+                    None,
+                    Arc::new(tower_sessions::MemoryStore::default()),
+                    None,
+                ),
+                crate::security::csrf::CsrfToken("ab".repeat(32)),
+                axum::http::Method::POST,
+            );
+            req.prisme.data = boxes
+                .iter()
+                .map(|name| (name.to_string(), "1".to_string()))
+                .collect();
+            req
+        }
+
+        /// On an admin's grid the groups offer their floor alone: a full right
+        /// on them, sent anyway, refuses the whole save before the gate.
+        #[tokio::test]
+        async fn a_full_right_on_the_groups_is_refused_on_an_admins_grid() {
+            let site = AdminSite::default().register(ModelAdmin::<Entity>::new());
+            for right in ["read", "update", "delete"] {
+                let name = table_box(GROUPES, right);
+                let req = request_sending(&["t__notes__read", name.as_str()]).await;
+                assert!(sent_grid(&site, &req, false).is_none(), "{right}");
+            }
+            for right in ["create", "read_own", "update_own", "delete_own"] {
+                let name = table_box(GROUPES, right);
+                let req = request_sending(&[name.as_str()]).await;
+                let grants = sent_grid(&site, &req, false).unwrap_or_else(|| panic!("{right}"));
+                let groupes = grants.iter().find(|g| g.resource_key == GROUPES).unwrap();
+                let t = groupes.table;
+                let ticked = [t.create, t.read_own, t.update_own, t.delete_own];
+                assert_eq!(ticked.iter().filter(|on| **on).count(), 1, "{right}");
+                assert!(!t.read && !t.update && !t.delete, "{right}");
+            }
+        }
+
+        /// The floor bears on the groups' table boxes: another table's full
+        /// rights stay accepted.
+        #[tokio::test]
+        async fn the_groups_floor_leaves_the_other_tables_alone() {
+            let site = AdminSite::default().register(ModelAdmin::<Entity>::new());
+            let req = request_sending(&["t__notes__read", "t__users__delete"]).await;
+            let grants = sent_grid(&site, &req, false).expect("accepted");
+            let notes = grants.iter().find(|g| g.resource_key == "notes").unwrap();
+            assert!(notes.table.read);
+            let users = grants.iter().find(|g| g.resource_key == "users").unwrap();
+            assert!(users.table.delete);
+        }
+
+        /// A group's grid has no groups table: the box is unknown there.
+        #[tokio::test]
+        async fn a_groups_box_is_unknown_on_a_groups_grid() {
+            let site = AdminSite::default().register(ModelAdmin::<Entity>::new());
+            let name = table_box(GROUPES, "create");
+            let req = request_sending(&[name.as_str()]).await;
+            assert!(sent_grid(&site, &req, true).is_none());
+            let req = request_sending(&["t__notes__read"]).await;
+            assert!(sent_grid(&site, &req, true).is_some());
+        }
     }
 }

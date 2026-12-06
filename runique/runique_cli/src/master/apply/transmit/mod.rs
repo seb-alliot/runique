@@ -124,3 +124,26 @@ impl ApplyConnection {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Each command takes its own lock, and only `create-superuser` takes
+    // none here: it takes its own once its questions are answered.
+    #[test]
+    fn each_command_takes_its_own_lock() {
+        assert_eq!(
+            Command::MakeMigrations { force: false }.locked(),
+            Some(Locked::MakeMigrations)
+        );
+        assert_eq!(
+            Command::MakeMigrations { force: true }.locked(),
+            Some(Locked::MakeMigrations)
+        );
+        assert_eq!(Command::Up.locked(), Some(Locked::Up));
+        assert_eq!(Command::Down { count: 1 }.locked(), Some(Locked::Down));
+        assert_eq!(Command::Status.locked(), Some(Locked::Status));
+        assert_eq!(Command::CreateSuperuser.locked(), None);
+    }
+}

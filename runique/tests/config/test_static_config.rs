@@ -120,6 +120,27 @@ fn test_static_config_templates_dir_multiples() {
     del_env("TEMPLATES_DIR");
 }
 
+/// Une virgule de trop ne donne pas de dossier vide : il désignerait le
+/// dossier courant (racine du projet, `.env` compris) ou, pour le chargement,
+/// la racine du disque.
+#[test]
+#[serial]
+fn test_static_config_templates_dir_ignore_les_elements_vides() {
+    set_env("TEMPLATES_DIR", "templates, ,front,");
+    let cfg = StaticConfig::from_env();
+    del_env("TEMPLATES_DIR");
+    assert_eq!(cfg.templates_dir, ["templates", "front"]);
+}
+
+#[test]
+#[serial]
+fn test_static_config_templates_dir_vide_ne_donne_aucun_dossier() {
+    set_env("TEMPLATES_DIR", "");
+    let cfg = StaticConfig::from_env();
+    del_env("TEMPLATES_DIR");
+    assert!(cfg.templates_dir.is_empty(), "{:?}", cfg.templates_dir);
+}
+
 #[test]
 #[serial]
 fn test_static_config_base_dir_personnalise() {

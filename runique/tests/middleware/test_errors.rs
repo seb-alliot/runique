@@ -411,3 +411,57 @@ async fn test_error_pages_carry_security_headers() {
         assert!(h.get("content-security-policy").is_some(), "{path}");
     }
 }
+
+// ═══════════════════════════════════════════════════════════════
+// Source du template en erreur : debug seulement
+// ═══════════════════════════════════════════════════════════════
+
+/// Ne figure que sur la première ligne du template : le rapport de Tera ne
+/// cite que la ligne en faute, le marqueur n'arrive donc sur la page que par
+/// le bloc « source ».
+const SOURCE_MARKER: &str = "SOURCE_MARKER_7f3a";
+
+async fn get_template_error_page(debug: bool) -> (StatusCode, String) {
+    let dir = crate::helpers::temp::TempDir::new("rq_debug_source");
+    let source = format!("{SOURCE_MARKER}\n{{{{ missing.field }}}}");
+    std::fs::write(dir.join("page.html"), &source).unwrap();
+    let dirs = vec![dir.path().to_string_lossy().into_owned()];
+
+    let engine = build_engine_with(|e| {
+        Arc::make_mut(&mut e.config).debug = debug;
+        e.tera = Arc::new(internal_tera());
+    })
+    .await;
+    let app = Router::new()
+        .route(
+            "/page",
+            get(move || async move {
+                let mut tera = tera::Tera::default();
+                tera.add_raw_template("page.html", &source).unwrap();
+                let err = tera.render("page.html", &tera::Context::new()).unwrap_err();
+                AppError::map_tera(err, "page.html", &tera, &dirs)
+            }),
+        )
+        .layer(middleware::from_fn(error_handler_middleware))
+        .layer(Extension(engine));
+
+    let resp = request::get(app, "/page").await;
+    let status = resp.status();
+    let body = resp.into_body().collect().await.unwrap().to_bytes();
+    (status, String::from_utf8_lossy(&body).into_owned())
+}
+
+#[tokio::test]
+async fn test_debug_page_shows_the_failing_template_source() {
+    let (status, html) = get_template_error_page(true).await;
+    assert_eq!(status, 500);
+    assert!(html.contains(SOURCE_MARKER), "{html}");
+}
+
+#[tokio::test]
+async fn test_production_page_hides_the_failing_template_source() {
+    let (status, html) = get_template_error_page(false).await;
+    assert_eq!(status, 500);
+    assert!(!html.contains(SOURCE_MARKER), "{html}");
+    assert!(!html.contains("missing.field"), "{html}");
+}

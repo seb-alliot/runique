@@ -144,3 +144,158 @@ pub(crate) fn treat_models(files: Vec<ModelFile>, extend_blocks: &[ParsedSchema]
         },
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::migration::{
+        FkAction,
+        data::table::sample_table,
+        types::{ParsedColumn, ParsedFk},
+    };
+
+    const FRAMEWORK: [&str; 7] = [
+        "eihwaz_users",
+        "eihwaz_groupes",
+        "eihwaz_groupes_droits",
+        "eihwaz_users_groupes",
+        "eihwaz_sessions",
+        "eihwaz_reset_tokens",
+        "eihwaz_history",
+    ];
+
+    fn model(module: &str, schema: ParsedSchema, managed: bool) -> ModelFile {
+        ModelFile {
+            module: module.to_string(),
+            model: ParsedModel {
+                name: module.to_string(),
+                schema,
+                lists: Vec::new(),
+                managed,
+                renames: Vec::new(),
+            },
+        }
+    }
+
+    fn pointing_at(table: &str, target: &str) -> ParsedSchema {
+        ParsedSchema {
+            foreign_keys: vec![ParsedFk {
+                from_column: format!("{target}_id"),
+                to_table: target.to_string(),
+                to_column: "id".into(),
+                on_delete: FkAction::Cascade,
+                on_update: FkAction::NoAction,
+            }],
+            ..sample_table(table)
+        }
+    }
+
+    fn tables(treated: &TreatedModels) -> Vec<&str> {
+        treated
+            .schemas
+            .iter()
+            .map(|schema| schema.table_name.as_str())
+            .collect()
+    }
+
+    // The tables the framework's migrations create are never migrated from a
+    // model, managed or not: each of the seven is left out, and only theirs.
+    #[test]
+    fn a_model_of_a_framework_table_is_left_out_and_the_others_kept() {
+        let mut files: Vec<ModelFile> = FRAMEWORK
+            .iter()
+            .map(|table| model(table, sample_table(table), true))
+            .collect();
+        files.push(model("note", sample_table("notes"), true));
+        files.push(model("eihwaz_other", sample_table("eihwaz_other"), true));
+
+        let treated = treat_models(files, &[]);
+
+        assert_eq!(tables(&treated), ["notes", "eihwaz_other"]);
+        assert!(treated.paused.is_empty());
+    }
+
+    // Left out before the question of `managed`: a framework table declared
+    // `managed: false` is not paused either, a project table is.
+    #[test]
+    fn a_paused_framework_table_is_not_paused() {
+        let files = vec![
+            model("eihwaz_history", sample_table("eihwaz_history"), false),
+            model("note", sample_table("notes"), false),
+        ];
+
+        let treated = treat_models(files, &[]);
+
+        assert_eq!(treated.paused, ["notes"]);
+        assert!(treated.schemas.is_empty());
+    }
+
+    // A key to a framework table is resolved without a model for it, each of
+    // the seven, to its table and its `id`; one to nothing is unknown.
+    #[test]
+    fn a_key_to_a_framework_table_is_resolved_and_one_to_nothing_is_not() {
+        let mut files: Vec<ModelFile> = FRAMEWORK
+            .iter()
+            .map(|target| {
+                model(
+                    &format!("from_{target}"),
+                    pointing_at(&format!("on_{target}"), target),
+                    true,
+                )
+            })
+            .collect();
+        files.push(model(
+            "lost",
+            pointing_at("lost_things", "eihwaz_unknown"),
+            true,
+        ));
+
+        let treated = treat_models(files, &[]);
+
+        for target in FRAMEWORK {
+            let schema = treated
+                .schemas
+                .iter()
+                .find(|schema| schema.table_name == format!("on_{target}"))
+                .unwrap();
+            assert_eq!(schema.foreign_keys[0].to_table, target);
+            assert_eq!(schema.foreign_keys[0].to_column, "id");
+        }
+        let unknown = &treated.checks.unknown_targets;
+        assert_eq!(unknown.len(), 1);
+        assert_eq!(
+            (
+                unknown[0].table.as_str(),
+                unknown[0].target.as_str(),
+                unknown[0].column.as_str()
+            ),
+            ("lost_things", "eihwaz_unknown", "eihwaz_unknown_id")
+        );
+    }
+
+    // A key to an entity module takes the table and the primary key of that
+    // module, not the name written in the key.
+    #[test]
+    fn a_key_to_an_entity_module_takes_its_table_and_its_key() {
+        let target = ParsedSchema {
+            primary_key: Some(ParsedColumn {
+                name: "post_id".into(),
+                ..ParsedColumn::default()
+            }),
+            ..sample_table("posts")
+        };
+        let files = vec![
+            model("post", target, true),
+            model("comment", pointing_at("comments", "post"), true),
+        ];
+
+        let treated = treat_models(files, &[]);
+
+        let fk = &treated.schemas[1].foreign_keys[0];
+        assert_eq!(
+            (fk.to_table.as_str(), fk.to_column.as_str()),
+            ("posts", "post_id")
+        );
+        assert!(treated.checks.unknown_targets.is_empty());
+    }
+}

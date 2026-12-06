@@ -429,21 +429,21 @@ fn test_to_error_context_stack_trace_presente() {
 #[test]
 fn test_from_runique_error_internal() {
     let err = RuniqueError::Internal;
-    let ctx = ErrorContext::from_runique_error(&err, None, None, None, None);
+    let ctx = ErrorContext::from_runique_error(&err, None, None, None, None, &[]);
     assert_eq!(ctx.status_code, 500);
 }
 
 #[test]
 fn test_from_runique_error_forbidden() {
     let err = RuniqueError::Forbidden;
-    let ctx = ErrorContext::from_runique_error(&err, None, None, None, None);
+    let ctx = ErrorContext::from_runique_error(&err, None, None, None, None, &[]);
     assert_eq!(ctx.status_code, 403);
 }
 
 #[test]
 fn test_from_runique_error_not_found_avec_path() {
     let err = RuniqueError::NotFound;
-    let ctx = ErrorContext::from_runique_error(&err, Some("/ma-page"), None, None, None);
+    let ctx = ErrorContext::from_runique_error(&err, Some("/ma-page"), None, None, None, &[]);
     assert_eq!(ctx.status_code, 404);
     assert!(ctx.message.contains("/ma-page"));
 }
@@ -451,14 +451,14 @@ fn test_from_runique_error_not_found_avec_path() {
 #[test]
 fn test_from_runique_error_not_found_sans_path() {
     let err = RuniqueError::NotFound;
-    let ctx = ErrorContext::from_runique_error(&err, None, None, None, None);
+    let ctx = ErrorContext::from_runique_error(&err, None, None, None, None, &[]);
     assert_eq!(ctx.status_code, 404);
 }
 
 #[test]
 fn test_from_runique_error_validation() {
     let err = RuniqueError::Validation("champ invalide".to_string());
-    let ctx = ErrorContext::from_runique_error(&err, None, None, None, None);
+    let ctx = ErrorContext::from_runique_error(&err, None, None, None, None, &[]);
     assert_eq!(ctx.status_code, 400);
     assert!(ctx.message.contains("champ invalide"));
 }
@@ -466,7 +466,7 @@ fn test_from_runique_error_validation() {
 #[test]
 fn test_from_runique_error_io() {
     let err = RuniqueError::Io("disk full".to_string());
-    let ctx = ErrorContext::from_runique_error(&err, None, None, None, None);
+    let ctx = ErrorContext::from_runique_error(&err, None, None, None, None, &[]);
     assert_eq!(ctx.status_code, 500);
     assert!(ctx.message.contains("disk full"));
 }
@@ -477,7 +477,7 @@ fn test_from_runique_error_template() {
         message: "rendu.html".to_string(),
         line: None,
     };
-    let ctx = ErrorContext::from_runique_error(&err, None, None, None, None);
+    let ctx = ErrorContext::from_runique_error(&err, None, None, None, None, &[]);
     assert_eq!(ctx.status_code, 500);
     assert!(ctx.message.contains("rendu.html"));
 }
@@ -488,7 +488,7 @@ fn test_from_runique_error_custom() {
         message: "erreur custom".to_string(),
         source: None,
     };
-    let ctx = ErrorContext::from_runique_error(&err, None, None, None, None);
+    let ctx = ErrorContext::from_runique_error(&err, None, None, None, None, &[]);
     assert_eq!(ctx.status_code, 500);
     assert!(ctx.message.contains("erreur custom"));
 }
@@ -496,7 +496,7 @@ fn test_from_runique_error_custom() {
 #[test]
 fn test_from_runique_error_a_stack_trace() {
     let err = RuniqueError::Internal;
-    let ctx = ErrorContext::from_runique_error(&err, None, None, None, None);
+    let ctx = ErrorContext::from_runique_error(&err, None, None, None, None, &[]);
     assert!(!ctx.stack_trace.is_empty());
 }
 
@@ -504,28 +504,135 @@ fn test_from_runique_error_a_stack_trace() {
 // read_template_source
 // ═══════════════════════════════════════════════════════════════
 
+fn templates() -> Vec<String> {
+    vec!["templates".to_string()]
+}
+
 #[test]
 fn test_read_template_source_inexistant_retourne_none() {
     use runique::errors::read_template_source;
-    let result = read_template_source("template_qui_nexiste_pas.html");
+    let result = read_template_source("template_qui_nexiste_pas.html", &templates());
     assert!(result.is_none());
 }
 
 #[test]
 fn test_read_template_source_lit_un_template_reel() {
     use runique::errors::read_template_source;
-    assert!(read_template_source("errors/corps-error/template-info.html").is_some());
+    assert!(read_template_source("errors/corps-error/template-info.html", &templates()).is_some());
+}
+
+#[test]
+fn test_read_template_source_sans_dossier_retourne_none() {
+    use runique::errors::read_template_source;
+    assert!(read_template_source("errors/corps-error/template-info.html", &[]).is_none());
+}
+
+/// `TEMPLATES_DIR` peut nommer un autre dossier que `templates/`, et plusieurs :
+/// le source est lu dans celui qui contient le fichier.
+#[test]
+fn test_read_template_source_lit_dans_chaque_dossier_configure() {
+    use runique::errors::read_template_source;
+    let first = crate::helpers::temp::TempDir::new("rts_first");
+    let second = crate::helpers::temp::TempDir::new("rts_second");
+    std::fs::create_dir_all(second.join("pages")).unwrap();
+    std::fs::write(second.join("pages/home.html"), "second").unwrap();
+    let dirs = [
+        first.path().to_string_lossy().into_owned(),
+        second.path().to_string_lossy().into_owned(),
+    ];
+    assert_eq!(
+        read_template_source("pages/home.html", &dirs).as_deref(),
+        Some("second")
+    );
+}
+
+/// Un même nom dans deux dossiers : Tera garde le dernier chargé, c'est lui
+/// qui a été rendu, c'est donc lui que la page de debug montre.
+#[test]
+fn test_read_template_source_prefere_le_dernier_dossier() {
+    use runique::errors::read_template_source;
+    let first = crate::helpers::temp::TempDir::new("rts_order_first");
+    let second = crate::helpers::temp::TempDir::new("rts_order_second");
+    std::fs::write(first.join("home.html"), "first").unwrap();
+    std::fs::write(second.join("home.html"), "second").unwrap();
+    let dirs = [
+        first.path().to_string_lossy().into_owned(),
+        second.path().to_string_lossy().into_owned(),
+    ];
+    assert_eq!(
+        read_template_source("home.html", &dirs).as_deref(),
+        Some("second")
+    );
+}
+
+/// Un dossier vide désignerait le dossier courant : la racine du projet, son
+/// `.env` compris. Il est ignoré, les autres dossiers restent lus.
+#[test]
+fn test_read_template_source_ignore_un_dossier_vide() {
+    use runique::errors::read_template_source;
+    assert!(std::path::Path::new("Cargo.toml").exists());
+    assert!(read_template_source("Cargo.toml", &["".to_string()]).is_none());
+    assert!(
+        read_template_source(
+            "errors/corps-error/template-info.html",
+            &["templates".to_string(), "".to_string()],
+        )
+        .is_some()
+    );
+}
+
+/// La garde ne dépend pas du dossier courant : avec un dossier de templates
+/// absolu, un fichier réel juste au-dessus reste hors d'atteinte.
+#[test]
+fn test_read_template_source_refuse_de_sortir_d_un_dossier_absolu() {
+    use runique::errors::read_template_source;
+    let root = crate::helpers::temp::TempDir::new("rts_absolute");
+    std::fs::create_dir_all(root.join("tpl")).unwrap();
+    std::fs::write(root.join("secret.txt"), "secret").unwrap();
+    std::fs::write(root.join("tpl/ok.html"), "ok").unwrap();
+    let dirs = [root.join("tpl").to_string_lossy().into_owned()];
+    assert!(read_template_source("../secret.txt", &dirs).is_none());
+    assert!(read_template_source("tpl/../../secret.txt", &dirs).is_none());
+    assert_eq!(
+        read_template_source("ok.html", &dirs).as_deref(),
+        Some("ok")
+    );
+}
+
+/// Le nom lu dans le rapport de Tera passe la même garde que celui donné à
+/// `render` : Tera enregistre n'importe quel nom, `../` compris.
+#[test]
+fn test_from_tera_error_refuse_un_nom_de_rapport_hors_du_dossier() {
+    let root = crate::helpers::temp::TempDir::new("fte_outside");
+    std::fs::create_dir_all(root.join("tpl")).unwrap();
+    let outside = "{{ missing.field }}";
+    std::fs::write(root.join("outside.html"), outside).unwrap();
+    let mut tera = tera::Tera::default();
+    tera.add_raw_template("../outside.html", outside).unwrap();
+    let err = tera
+        .render("../outside.html", &tera::Context::new())
+        .unwrap_err();
+
+    let ctx = ErrorContext::from_tera_error(
+        &err,
+        "page.html",
+        &tera,
+        &[root.join("tpl").to_string_lossy().into_owned()],
+    );
+    let info = ctx.template_info.expect("template info");
+    assert_eq!(info.name, "../outside.html");
+    assert!(info.source.is_none());
 }
 
 /// Le nom peut venir d'une requête : la page de debug ne doit pas montrer un
-/// fichier hors de `templates/`. `../Cargo.toml` existe bien, il serait lu sans la garde.
+/// fichier hors des dossiers de templates. `../Cargo.toml` existe bien, il serait lu sans la garde.
 #[test]
 fn test_read_template_source_refuse_de_sortir_de_templates() {
     use runique::errors::read_template_source;
     assert!(std::path::Path::new("templates/../Cargo.toml").exists());
-    assert!(read_template_source("../Cargo.toml").is_none());
-    assert!(read_template_source("errors/../../Cargo.toml").is_none());
-    assert!(read_template_source("/etc/hostname").is_none());
+    assert!(read_template_source("../Cargo.toml", &templates()).is_none());
+    assert!(read_template_source("errors/../../Cargo.toml", &templates()).is_none());
+    assert!(read_template_source("/etc/hostname", &templates()).is_none());
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -671,18 +778,74 @@ fn test_from_tera_error_status_500() {
     let tera = tera::Tera::default();
     let tera_err =
         tera::Tera::one_off("{{ invalid syntax }", &tera::Context::new(), false).unwrap_err();
-    let ctx = ErrorContext::from_tera_error(&tera_err, "broken.html", &tera);
+    let ctx = ErrorContext::from_tera_error(&tera_err, "broken.html", &tera, &[]);
     assert_eq!(ctx.status_code, 500);
     assert!(ctx.template_info.is_some());
 }
 
+/// Une erreur sans rapport (`Msg`) ne nomme aucun fichier : c'est la page
+/// demandée qui est montrée.
 #[test]
 fn test_from_tera_error_template_name_stored() {
     let tera = tera::Tera::default();
-    let tera_err = tera::Tera::one_off("{% for %}", &tera::Context::new(), false).unwrap_err();
-    let ctx = ErrorContext::from_tera_error(&tera_err, "mytemplate.html", &tera);
+    let tera_err = tera::Error::message("oops");
+    let ctx = ErrorContext::from_tera_error(&tera_err, "mytemplate.html", &tera, &[]);
     let info = ctx.template_info.unwrap();
     assert_eq!(info.name, "mytemplate.html");
+}
+
+/// L'erreur est dans le parent : la page de debug montre le parent, son
+/// source et sa ligne, pas la page demandée.
+#[test]
+fn test_from_tera_error_montre_le_template_parent_en_erreur() {
+    let dir = crate::helpers::temp::TempDir::new("fte_extends");
+    let base = "<html>\n{{ missing.field }}\n{% block body %}{% endblock %}</html>";
+    let child = "{% extends \"base.html\" %}{% block body %}ok{% endblock %}";
+    std::fs::write(dir.join("base.html"), base).unwrap();
+    std::fs::write(dir.join("child.html"), child).unwrap();
+    let mut tera = tera::Tera::default();
+    tera.add_raw_templates([("base.html", base), ("child.html", child)])
+        .unwrap();
+    let err = tera
+        .render("child.html", &tera::Context::new())
+        .unwrap_err();
+
+    let ctx = ErrorContext::from_tera_error(
+        &err,
+        "child.html",
+        &tera,
+        &[dir.path().to_string_lossy().into_owned()],
+    );
+    let info = ctx.template_info.expect("template info");
+    assert_eq!(info.name, "base.html");
+    assert_eq!(info.source.as_deref(), Some(base));
+    assert_eq!(info.line_number, Some(2));
+    assert!(ctx.title.contains("base.html"), "{}", ctx.title);
+}
+
+/// L'erreur est dans un include : c'est l'include qui est montré.
+#[test]
+fn test_from_tera_error_montre_le_template_inclus_en_erreur() {
+    let dir = crate::helpers::temp::TempDir::new("fte_include");
+    let part = "ok\nok\n{{ missing.field }}";
+    let page = "{% include \"part.html\" %}";
+    std::fs::write(dir.join("part.html"), part).unwrap();
+    std::fs::write(dir.join("page.html"), page).unwrap();
+    let mut tera = tera::Tera::default();
+    tera.add_raw_templates([("part.html", part), ("page.html", page)])
+        .unwrap();
+    let err = tera.render("page.html", &tera::Context::new()).unwrap_err();
+
+    let ctx = ErrorContext::from_tera_error(
+        &err,
+        "page.html",
+        &tera,
+        &[dir.path().to_string_lossy().into_owned()],
+    );
+    let info = ctx.template_info.expect("template info");
+    assert_eq!(info.name, "part.html");
+    assert_eq!(info.source.as_deref(), Some(part));
+    assert_eq!(info.line_number, Some(3));
 }
 
 // Written from cargo-mutants survivors (2026-10-02).
@@ -714,18 +877,19 @@ fn test_from_tera_error_reads_the_line_and_hides_internal_templates() {
     tera.add_raw_template("404.html", "y").unwrap(); // a Runique builtin name
 
     // Error on the first line.
-    let ctx = ErrorContext::from_tera_error(&tera_syntax_error("{{ x"), "home.html", &tera);
+    let ctx = ErrorContext::from_tera_error(&tera_syntax_error("{{ x"), "home.html", &tera, &[]);
     let info = ctx.template_info.expect("template info");
     assert_eq!(info.line_number, Some(1));
     assert_eq!(info.available_templates, ["home.html"]);
 
     // Error on a later line: the line is read, not hardcoded.
     let multiline =
-        ErrorContext::from_tera_error(&tera_syntax_error("ok\n{{ x"), "home.html", &tera);
+        ErrorContext::from_tera_error(&tera_syntax_error("ok\n{{ x"), "home.html", &tera, &[]);
     assert_eq!(multiline.template_info.unwrap().line_number, Some(2));
 
     // A kind without a span (`Msg`) yields no line.
-    let no_line = ErrorContext::from_tera_error(&tera::Error::message("oops"), "home.html", &tera);
+    let no_line =
+        ErrorContext::from_tera_error(&tera::Error::message("oops"), "home.html", &tera, &[]);
     assert_eq!(no_line.template_info.unwrap().line_number, None);
 }
 

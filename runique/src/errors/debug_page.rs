@@ -2,12 +2,12 @@
 //! template, and the name and version of the application.
 use std::path::{Component, Path};
 
-/// Reads a template's raw source from the `templates/` directory, returning `None`
-/// if the file doesn't exist or can't be read.
-pub fn read_template_source(template_name: &str) -> Option<String> {
+/// Reads a template's raw source from the template directories (`TEMPLATES_DIR`),
+/// returning `None` if no directory holds a readable file of that name.
+pub fn read_template_source(template_name: &str, templates_dirs: &[String]) -> Option<String> {
     // The name can come from a request (a template picked by a slug): only a
-    // plain relative path under `templates/` is read, never `../` nor an absolute
-    // one, which the debug page would otherwise show (`../../.env`).
+    // plain relative path inside a template directory is read, never `../` nor
+    // an absolute one, which the debug page would otherwise show (`../../.env`).
     let relative = Path::new(template_name);
     if !relative
         .components()
@@ -15,7 +15,15 @@ pub fn read_template_source(template_name: &str) -> Option<String> {
     {
         return None;
     }
-    std::fs::read_to_string(Path::new("templates").join(relative)).ok()
+    // Last directory first: the loader adds them in order and Tera keeps the
+    // last template of a name, so that is the one that was rendered.
+    // An empty directory would read from the working directory (`.env`):
+    // `templates_dir` is a public field, set without `from_env` too.
+    templates_dirs
+        .iter()
+        .rev()
+        .filter(|dir| !dir.is_empty())
+        .find_map(|dir| std::fs::read_to_string(Path::new(dir).join(relative)).ok())
 }
 
 /// The developer's package name and version, read from the `Cargo.toml` in

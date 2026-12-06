@@ -512,6 +512,24 @@ mod guarantees {
         }
     }
 
+    /// The default `is_hash` of a handler: a stored value is its own only
+    /// with a built-in prefix, so a plaintext password never passes for a hash.
+    #[test]
+    fn a_handlers_default_is_hash_knows_the_builtin_prefixes_only() {
+        for hash in [
+            "$argon2id$v=19$x",
+            "$argon2i$v=19$x",
+            "$argon2d$v=19$x",
+            "$2b$12$x",
+            "$scrypt$ln=4$x",
+        ] {
+            assert!(Plain.is_hash(hash), "{hash}");
+        }
+        for plain in ["", "password", "$argon2$x", "$scrypt", "x$2b$12$x", "plain:pw"] {
+            assert!(!Plain.is_hash(plain), "{plain}");
+        }
+    }
+
     #[test]
     fn a_custom_handler_is_used_and_named() {
         let config = PasswordConfig::custom(Plain);

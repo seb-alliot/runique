@@ -7,5 +7,8 @@ mod parsed_enum;
 pub(crate) mod rename;
 mod type_name;
 
+#[cfg(test)]
+mod tests;
+
 pub use parsed_enum::ParsedEnum;
 pub(crate) use type_name::type_name;

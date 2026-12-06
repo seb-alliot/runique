@@ -153,7 +153,12 @@ pub async fn error_handler_middleware(
             return page;
         }
 
-        let error_ctx = build_error_context(&response, &request_snapshot, &tera);
+        let error_ctx = build_error_context(
+            &response,
+            &request_snapshot,
+            &tera,
+            &config.static_files.templates_dir,
+        );
 
         // --- Render according to debug or production mode ---
         if config.debug {
@@ -186,6 +191,7 @@ fn build_error_context(
     response: &Response,
     request_snapshot: &RequestSnapshot,
     tera: &Tera,
+    templates_dirs: &[String],
 ) -> ErrorContext {
     let error_context_from_app = response.extensions().get::<Arc<ErrorContext>>().cloned();
     let error_runique = response
@@ -218,6 +224,7 @@ fn build_error_context(
             Some(request_snapshot),
             None,
             Some(tera),
+            templates_dirs,
         );
     }
 

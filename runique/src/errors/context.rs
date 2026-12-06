@@ -9,7 +9,7 @@ use axum::{
 use chrono::Utc;
 use sea_orm::DbErr;
 use serde::Serialize;
-use tera::Tera;
+use tera::{ErrorKind, Tera};
 
 use super::{
     debug_page::read_template_source,
@@ -160,19 +160,36 @@ impl ErrorContext {
     }
     /// Builds an `ErrorContext` from a Tera rendering error, resolving the failing
     /// template's source and the line number read from the error's span.
-    pub fn from_tera_error(error: &tera::Error, template_name: &str, tera: &Tera) -> Self {
+    ///
+    /// The failing template is the one named by the error's report: with
+    /// `{% extends %}` or `{% include %}` it is not `template_name`, the page
+    /// asked for, and the line read from the span belongs to it.
+    pub fn from_tera_error(
+        error: &tera::Error,
+        template_name: &str,
+        tera: &Tera,
+        templates_dirs: &[String],
+    ) -> Self {
+        let failing = match error.kind() {
+            ErrorKind::RenderingError(report) | ErrorKind::SyntaxError(report)
+                if !report.filename().is_empty() =>
+            {
+                report.filename()
+            }
+            _ => template_name,
+        };
         let mut ctx = Self::new(
             ErrorType::Template,
             StatusCode::INTERNAL_SERVER_ERROR,
             &tf(
                 runique_i18n::keys::framework::app::label::TEMPLATE_IN,
-                &[template_name],
+                &[failing],
             ),
             &error.to_string(),
         );
         ctx.template_info = Some(TemplateInfo {
-            name: template_name.to_string(),
-            source: read_template_source(template_name),
+            name: failing.to_string(),
+            source: read_template_source(failing, templates_dirs),
             line_number: tera_error_line(error),
             available_templates: tera
                 .get_template_names()
@@ -286,6 +303,7 @@ impl ErrorContext {
         request_snapshot: Option<&RequestSnapshot>,
         template_name: Option<&str>,
         tera: Option<&Tera>,
+        templates_dirs: &[String],
     ) -> Self {
         let mut ctx = match err {
             RuniqueError::Build(e) => Self::generic(
@@ -339,7 +357,7 @@ impl ErrorContext {
         {
             ctx.template_info = Some(TemplateInfo {
                 name: name.to_string(),
-                source: read_template_source(name),
+                source: read_template_source(name, templates_dirs),
                 // The line is carried on the variant, filled by
                 // `RuniqueError::template` from the Tera error's span.
                 line_number: *line,

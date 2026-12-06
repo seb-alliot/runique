@@ -1485,6 +1485,70 @@ mod tests {
         assert_eq!(row.batch_id, None);
     }
 
+    // --- the assertion helpers must refuse what they should ---
+
+    #[test]
+    fn assert_refused_accepts_only_the_gates_refusal() {
+        assert_refused(Err(DbErr::Custom(refusal_message())));
+    }
+
+    #[test]
+    #[should_panic(expected = "expected the gate's refusal")]
+    fn assert_refused_panics_on_success() {
+        assert_refused(Ok(()));
+    }
+
+    #[test]
+    #[should_panic]
+    fn assert_refused_panics_on_another_message() {
+        assert_refused(Err(DbErr::Custom("something else".into())));
+    }
+
+    #[test]
+    fn assert_fields_refused_accepts_only_the_fields_refusal() {
+        assert_fields_refused(Err(DbErr::Custom("fields refused: title".into())));
+    }
+
+    #[test]
+    #[should_panic(expected = "expected the fields' refusal")]
+    fn assert_fields_refused_panics_on_success() {
+        assert_fields_refused(Ok(()));
+    }
+
+    #[test]
+    #[should_panic]
+    fn assert_fields_refused_panics_on_another_message() {
+        assert_fields_refused(Err(DbErr::Custom("something else".into())));
+    }
+
+    fn trace_row(user: &CurrentUser) -> crate::auth::history::Model {
+        crate::auth::history::Model {
+            id: 1,
+            resource_key: "tickets".into(),
+            object_pk: "1".into(),
+            object_repr: "one".into(),
+            action: "update".into(),
+            user_id: user.id,
+            username: user.username.clone(),
+            created_at: chrono::NaiveDateTime::default(),
+            summary: None,
+            batch_id: None,
+        }
+    }
+
+    #[test]
+    fn assert_trace_accepts_a_matching_row() {
+        let user = member(pk(10), NOTHING);
+        assert_trace(&trace_row(&user), "update", "tickets", "1", "one", &user);
+    }
+
+    #[test]
+    #[should_panic]
+    fn assert_trace_panics_on_another_action() {
+        let user = member(pk(10), NOTHING);
+        assert_trace(&trace_row(&user), "delete", "tickets", "1", "one", &user);
+    }
+
     fn summary_of(row: &crate::auth::history::Model) -> serde_json::Value {
         serde_json::from_str(row.summary.as_deref().expect("a summary")).unwrap()
     }
@@ -1999,6 +2063,7 @@ mod tests {
         );
 
         let (db, su) = with_a_responsable().await;
+        assert!(account_exists(&db, 33).await, "there before the delete");
         bulk_as::<Entity>(&su, &[pk(33)], &BulkChange::Delete, &db)
             .await
             .unwrap();

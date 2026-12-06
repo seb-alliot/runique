@@ -368,3 +368,54 @@ async fn get_or_404_on_a_failed_lookup_is_a_500() {
         assert_ne!(context.message, "Compte introuvable", "{path}");
     }
 }
+
+// ── Tests — render en dev : erreur de syntaxe ajoutée après le démarrage ────
+
+/// En dev, Tera est rechargé à chaque rendu : un template cassé depuis le
+/// démarrage fait échouer le chargement. L'erreur Tera doit arriver entière
+/// à la page de debug : le template cassé, sa ligne et son source, pas
+/// seulement un texte.
+async fn handler_render_dev(mut tpl: TplRequest) -> String {
+    match tpl.render("home.html") {
+        Ok(_) => "ok".to_string(),
+        Err(e) => {
+            let info = e.context.template_info.expect("template info");
+            format!(
+                "{}|{:?}|{}",
+                info.name,
+                info.line_number,
+                info.source.as_deref().unwrap_or("")
+            )
+        }
+    }
+}
+
+#[tokio::test]
+async fn test_render_dev_erreur_de_syntaxe_montre_le_template_casse() {
+    let dir = crate::helpers::temp::TempDir::new("rq_dev_syntax");
+    std::fs::write(dir.join("home.html"), "<h1>ok</h1>").unwrap();
+    std::fs::write(dir.join("broken.html"), "ok\n{{ x").unwrap();
+
+    let engine = build_engine_with(|e| {
+        let mut config = (*e.config).clone();
+        config.dev = true;
+        config.static_files.templates_dir = vec![dir.path().to_string_lossy().into_owned()];
+        e.config = Arc::new(config);
+    })
+    .await;
+    let session_layer = SessionManagerLayer::new(MemoryStore::default());
+    let app = Router::new()
+        .route("/dev", get(handler_render_dev))
+        .layer(middleware::from_fn_with_state(
+            engine.clone(),
+            csrf_middleware,
+        ))
+        .layer(middleware::from_fn_with_state(
+            engine.clone(),
+            engine_inject,
+        ))
+        .layer(session_layer);
+
+    let body = body_str(request::get(app, "/dev").await).await;
+    assert_eq!(body, "broken.html|Some(2)|ok\n{{ x");
+}

@@ -127,10 +127,16 @@ pub(crate) fn lock_project(crate_dir: &Path, command: Locked) -> Result<Option<P
 
 #[cfg(test)]
 mod tests {
-    use std::{sync::mpsc, thread, time::Duration};
+    use std::{
+        io::{BufRead, BufReader},
+        process::Stdio,
+        sync::mpsc,
+        thread,
+        time::{Duration, Instant},
+    };
 
     use super::*;
-    use crate::atomic::tests::TempDir;
+    use crate::{atomic::tests::TempDir, utils::child};
 
     const ALL: [Locked; 6] = [
         Locked::MakeMigrations,
@@ -215,5 +221,62 @@ mod tests {
         let absent = dir.path().join("migration");
         assert!(lock_project(&absent, Locked::Up).unwrap().is_none());
         assert!(!absent.exists());
+    }
+
+    // The child of `a_waiting_command_says_so_once`: waits on the lock its
+    // parent holds, then takes it.
+    #[test]
+    fn child_waits_for_the_lock() {
+        if child::case().as_deref() != Some("wait") {
+            return;
+        }
+        lock_project(Path::new("."), Locked::MakeMigrations).unwrap();
+    }
+
+    // Said once, like cargo, as soon as the command has to wait.
+    #[test]
+    fn a_waiting_command_says_so_once() {
+        let dir = TempDir::new();
+        let held = lock_project(dir.path(), Locked::Up).unwrap().unwrap();
+        let mut waiting = child::command(
+            concat!(module_path!(), "::child_waits_for_the_lock"),
+            "wait",
+            dir.path(),
+        )
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+        let stderr = waiting.stderr.take().unwrap();
+        let (sent, lines) = mpsc::channel();
+        let reader = thread::spawn(move || {
+            for line in BufReader::new(stderr).lines().map_while(Result::ok) {
+                if sent.send(line).is_err() {
+                    break;
+                }
+            }
+        });
+        let message = t(runique_i18n::keys::cli::master::info::WAITING_LOCK).into_owned();
+        let deadline = Instant::now() + Duration::from_secs(30);
+        let mut told = 0;
+        loop {
+            let left = deadline.saturating_duration_since(Instant::now());
+            match lines.recv_timeout(left) {
+                Ok(line) if line == message => {
+                    told += 1;
+                    break;
+                }
+                Ok(_) => {}
+                Err(_) => {
+                    let _ = waiting.kill();
+                    panic!("the waiting command never said it waits");
+                }
+            }
+        }
+        drop(held);
+        assert!(waiting.wait().unwrap().success());
+        reader.join().unwrap();
+        told += lines.try_iter().filter(|line| *line == message).count();
+        assert_eq!(told, 1);
     }
 }

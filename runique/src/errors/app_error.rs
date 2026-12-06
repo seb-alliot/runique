@@ -26,7 +26,12 @@ impl AppError {
     }
 
     /// Converts a Tera rendering error into an `AppError`, logging detail in debug mode.
-    pub fn map_tera(e: tera::Error, route: &str, tera: &Tera) -> Box<Self> {
+    pub fn map_tera(
+        e: tera::Error,
+        route: &str,
+        tera: &Tera,
+        templates_dirs: &[String],
+    ) -> Box<Self> {
         // Log the detailed error in the console
         error!(
             template = route,
@@ -34,7 +39,7 @@ impl AppError {
             "{}", crate::translation::t(runique_i18n::keys::framework::debug::log::TEMPLATE_RENDERING_ERROR));
 
         Box::new(Self {
-            context: ErrorContext::from_tera_error(&e, route, tera),
+            context: ErrorContext::from_tera_error(&e, route, tera, templates_dirs),
         })
     }
 }

@@ -440,10 +440,10 @@ mod admin_access_constraint_tests {
     #[tokio::test]
     async fn the_constraint_carries_the_admitted_account() {
         let router = || Router::new().route("/who", get(who));
-        for (label, account) in [
-            ("admin", named("alice", 2, Rang::Admin)),
-            ("dirigeant", named("bob", 3, Rang::Dirigeant)),
-            ("superuser", named("carol", 4, Rang::Superuser)),
+        for (label, account, id, name) in [
+            ("admin", named("alice", 2, Rang::Admin), 2, "alice"),
+            ("dirigeant", named("bob", 3, Rang::Dirigeant), 3, "bob"),
+            ("superuser", named("carol", 4, Rang::Superuser), 4, "carol"),
             (
                 "staff group member",
                 CurrentUser {
@@ -451,12 +451,13 @@ mod admin_access_constraint_tests {
                     username: "dave".into(),
                     ..user(Rang::Lambda, true)
                 },
+                5,
+                "dave",
             ),
         ] {
-            let expected = format!("{}:{}", account.id, account.username);
             let (status, _, body) = call(router(), Some(account), "/admin", "/who").await;
             assert_eq!(status, StatusCode::OK, "{label}");
-            assert_eq!(body, expected, "{label}");
+            assert_eq!(body, format!("{}:{name}", pk(id)), "{label}");
         }
     }
 

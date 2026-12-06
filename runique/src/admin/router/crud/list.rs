@@ -427,8 +427,11 @@ fn list_context(
 #[cfg(test)]
 mod tests {
     use serde_json::json;
+    use serial_test::serial;
+    use tracing::Level;
+    use tracing_test::traced_test;
 
-    use super::{ListNavigation, list_context, list_entries};
+    use super::{ListNavigation, list_context, list_entries, log_page};
     use crate::{
         admin::{
             builder::{
@@ -440,6 +443,8 @@ mod tests {
             router::{context::ResourceLinks, path::AdminPaths},
         },
         auth::{gate::test_support::fixtures::note::Entity, permissions::rights::CrudAction},
+        log::{RuniqueLog, log_init, reset_log_for_test},
+        translation::t,
     };
 
     fn filter(column: &'static str, values: &[&str], page: u64) -> ListFilter {
@@ -463,6 +468,42 @@ mod tests {
             filters,
             actions: Vec::new(),
         }
+    }
+
+    #[traced_test]
+    #[test]
+    #[serial]
+    fn a_list_is_traced_on_its_channel_with_its_counts() {
+        reset_log_for_test();
+        log_init(RuniqueLog::new().admin(|a| a.list(Level::INFO)));
+        let mut page = page_with(3, Vec::new());
+        page.rows = vec![json!({}), json!({})];
+        let query = ListQuery {
+            search: Some("needle".into()),
+            filters: vec![("kind".into(), "a".into())],
+            ..Default::default()
+        };
+        log_page("notes", &page, &query);
+        reset_log_for_test();
+        assert!(logs_contain(&t(runique_i18n::keys::admin::log::LIST)));
+        assert!(logs_contain("resource=notes"));
+        assert!(logs_contain("page=3"));
+        assert!(logs_contain("rows=2"));
+        assert!(logs_contain("total=100"));
+        assert!(logs_contain("filters=1"));
+        assert!(logs_contain("search=true"));
+    }
+
+    #[traced_test]
+    #[test]
+    #[serial]
+    fn a_list_is_not_traced_when_its_channel_is_off() {
+        reset_log_for_test();
+        log_init(RuniqueLog::new());
+        log_page("notes", &page_with(1, Vec::new()), &ListQuery::default());
+        reset_log_for_test();
+        assert!(!logs_contain("resource=notes"));
+        assert!(!logs_contain(&t(runique_i18n::keys::admin::log::LIST)));
     }
 
     fn pair(k: &str, v: &str) -> (String, String) {

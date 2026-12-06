@@ -67,4 +67,91 @@ mod tests {
             0
         );
     }
+
+    #[cfg(feature = "sqlite")]
+    mod read {
+        use runique_i18n::tf;
+
+        use super::*;
+        use crate::{
+            atomic::tests::TempDir,
+            migration::utils::migration_status::{database_recording, lib_declaring},
+        };
+
+        const FIRST: &str = "m20260101_000000_create_first_table";
+        const SECOND: &str = "m20260102_000000_create_second_table";
+        const THIRD: &str = "m20260103_000000_create_third_table";
+
+        async fn connection(applied: &[&str]) -> Connection {
+            Connection {
+                db: database_recording("sqlite::memory:", applied).await,
+                url: String::new(),
+            }
+        }
+
+        fn names(status: &CollectStatus) -> Vec<&str> {
+            status
+                .to_undo
+                .iter()
+                .map(|file| file.name.as_str())
+                .collect()
+        }
+
+        // The last `count` of `lib.rs`, the most recent first, whatever
+        // their status: the one never applied is among them.
+        #[tokio::test]
+        async fn the_last_migrations_of_lib_come_most_recent_first() {
+            let dir = TempDir::new();
+            let path = lib_declaring(&dir, &[FIRST, SECOND, THIRD]);
+            let connection = connection(&[FIRST, SECOND]).await;
+
+            let two = status(&connection, &path, 2).await.unwrap();
+            assert_eq!(names(&two), [THIRD, SECOND]);
+            assert_eq!(two.applied(), 1);
+
+            let one = status(&connection, &path, 1).await.unwrap();
+            assert_eq!(names(&one), [THIRD]);
+            assert_eq!(one.applied(), 0);
+        }
+
+        // Asking for more than `lib.rs` holds takes them all; asking for
+        // none takes none.
+        #[tokio::test]
+        async fn more_than_lib_holds_takes_all_and_none_takes_none() {
+            let dir = TempDir::new();
+            let path = lib_declaring(&dir, &[FIRST, SECOND]);
+            let connection = connection(&[FIRST, SECOND]).await;
+
+            let all = status(&connection, &path, u32::MAX).await.unwrap();
+            assert_eq!(names(&all), [SECOND, FIRST]);
+            assert_eq!(all.applied(), 2);
+
+            let exact = status(&connection, &path, 2).await.unwrap();
+            assert_eq!(names(&exact), [SECOND, FIRST]);
+
+            let none = status(&connection, &path, 0).await.unwrap();
+            assert!(none.to_undo.is_empty());
+            assert_eq!(none.applied(), 0);
+        }
+
+        // A migration the database applied that `lib.rs` doesn't name stops
+        // the command before anything is rolled back.
+        #[tokio::test]
+        async fn a_migration_lib_does_not_name_stops_the_read() {
+            let dir = TempDir::new();
+            let path = lib_declaring(&dir, &[FIRST]);
+            let connection = connection(&[FIRST, THIRD]).await;
+
+            assert_eq!(
+                status(&connection, &path, 1)
+                    .await
+                    .err()
+                    .map(|error| error.to_string()),
+                Some(tf(
+                    runique_i18n::keys::cli::makemigrations::error::APPLIED_UNKNOWN,
+                    &[THIRD]
+                ))
+            );
+        }
+    }
 }

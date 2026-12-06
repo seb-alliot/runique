@@ -312,6 +312,88 @@ mod tests {
         );
     }
 
+    struct RecordedThree;
+
+    impl MigratorTrait for RecordedThree {
+        fn migrations() -> Vec<Box<dyn MigrationTrait>> {
+            let mut migrations = recorded(false);
+            migrations.push(Box::new(Create {
+                table: "third",
+                fails: false,
+            }));
+            migrations
+        }
+
+        fn migration_table_name() -> DynIden {
+            Alias::new(RECORDS).into_iden()
+        }
+    }
+
+    // The version taken is the highest one written plus one: with the
+    // versions 1 and 2 already there, the next is the 3, whichever way the
+    // rows are read.
+    #[tokio::test]
+    async fn the_next_version_follows_the_highest_of_several() {
+        let db = sqlite().await;
+        let migrator = RuniqueMigrator(RecordedThree);
+
+        migrator.up(&db, Some(1)).await.unwrap();
+        migrator.up(&db, Some(1)).await.unwrap();
+        migrator.up(&db, None).await.unwrap();
+
+        assert_eq!(
+            written(&db).await,
+            [
+                row(1, EIHWAZ_MIGRATION_NAME),
+                row(2, "first"),
+                row(3, "second"),
+                row(3, "third"),
+            ]
+        );
+    }
+
+    // A `down` that rolls nothing back takes nothing out, and the next `up`
+    // goes on from the same version.
+    #[tokio::test]
+    async fn a_down_of_no_step_takes_nothing_out() {
+        let db = sqlite().await;
+        let migrator = RuniqueMigrator(Recorded);
+        migrator.up(&db, Some(2)).await.unwrap();
+        let before = written(&db).await;
+
+        migrator.down(&db, Some(0)).await.unwrap();
+
+        assert_eq!(written(&db).await, before);
+        migrator.up(&db, None).await.unwrap();
+        assert_eq!(written(&db).await.last(), Some(&row(2, "second")));
+    }
+
+    // Rolled back, a migration leaves no row behind: applied again, it is
+    // written once, under the version after the highest left.
+    #[tokio::test]
+    async fn a_migration_applied_again_gets_a_new_version() {
+        let db = sqlite().await;
+        let migrator = RuniqueMigrator(RecordedThree);
+        migrator.up(&db, Some(2)).await.unwrap();
+        migrator.up(&db, None).await.unwrap();
+        migrator.down(&db, Some(2)).await.unwrap();
+        assert_eq!(
+            written(&db).await,
+            [row(1, "first"), row(1, EIHWAZ_MIGRATION_NAME)]
+        );
+
+        migrator.up(&db, Some(1)).await.unwrap();
+
+        assert_eq!(
+            written(&db).await,
+            [
+                row(1, "first"),
+                row(1, EIHWAZ_MIGRATION_NAME),
+                row(2, "second")
+            ]
+        );
+    }
+
     // A `down` takes out the migrations it rolled back, the others stay.
     #[tokio::test]
     async fn a_down_takes_out_what_it_rolled_back() {

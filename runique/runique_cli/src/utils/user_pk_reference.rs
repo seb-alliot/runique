@@ -12,3 +12,51 @@ pub(crate) fn user_pk_reference(name: &str) -> ColumnDef {
     };
     col
 }
+
+#[cfg(test)]
+mod tests {
+    use runique_dsl::with_project_pk;
+    use sea_query::{PostgresQueryBuilder, Table};
+
+    use super::*;
+
+    fn rendered(ty: PkType) -> String {
+        with_project_pk(ty, || {
+            let mut col = user_pk_reference("owner_id");
+            Table::create()
+                .table(Alias::new("t"))
+                .col(&mut col)
+                .to_string(PostgresQueryBuilder)
+        })
+    }
+
+    #[test]
+    fn the_column_has_the_type_of_the_key_it_points_at() {
+        assert!(rendered(PkType::I32).contains(r#""owner_id" integer"#));
+        assert!(rendered(PkType::I64).contains(r#""owner_id" bigint"#));
+        assert!(rendered(PkType::Uuid).contains(r#""owner_id" uuid"#));
+    }
+
+    #[test]
+    fn the_column_takes_the_name_given_and_nothing_else() {
+        for ty in [PkType::I32, PkType::I64, PkType::Uuid] {
+            let sql = rendered(ty);
+            assert!(!sql.contains("NOT NULL"), "{sql}");
+            assert!(!sql.contains("PRIMARY KEY"), "{sql}");
+            assert!(!sql.contains("UNIQUE"), "{sql}");
+            assert!(!sql.contains("serial"), "{sql}");
+            assert!(!sql.contains("DEFAULT"), "{sql}");
+        }
+    }
+
+    #[test]
+    fn the_caller_decides_whether_the_column_is_nullable() {
+        let mut col = user_pk_reference("owner_id");
+        col.not_null();
+        let sql = Table::create()
+            .table(Alias::new("t"))
+            .col(&mut col)
+            .to_string(PostgresQueryBuilder);
+        assert!(sql.contains("NOT NULL"), "{sql}");
+    }
+}

@@ -6,7 +6,7 @@ use sea_orm::{ConnectionTrait, Database, DatabaseConnection};
 use sea_orm_migration::SchemaManager;
 use sea_query::{Alias, ColumnDef, ForeignKey, ForeignKeyCreateStatement, Query, Table};
 
-use super::{add_in_place, drop_in_place};
+use super::{add_in_place, drop_in_place, rename};
 
 /// The connection to the server `variable` names, `None` without it.
 async fn connect(variable: &str) -> Option<DatabaseConnection> {
@@ -156,6 +156,34 @@ async fn a_key_that_is_not_there_cannot_be_dropped(variable: &str, tag: &str) {
     tables.remove(&db).await;
 }
 
+async fn a_renamed_key_takes_its_new_name_and_still_holds(variable: &str, tag: &str) {
+    let Some(db) = connect(variable).await else {
+        return;
+    };
+    let tables = Tables::of(tag);
+    tables.create(&db, true).await;
+    let manager = SchemaManager::new(&db);
+    let renamed = format!("{}_renamed", tables.key);
+    let mut new_key = tables.statement(&tables.child);
+    new_key.name(&renamed);
+
+    rename::execute(&manager, &tables.child, &tables.key, new_key)
+        .await
+        .unwrap();
+    assert!(!tables.takes_an_orphan(&db).await, "the key is still enforced");
+    // The old name is gone, the new one reaches the key.
+    assert!(
+        drop_in_place(&manager, &tables.child, &tables.key)
+            .await
+            .is_err()
+    );
+    drop_in_place(&manager, &tables.child, &renamed)
+        .await
+        .unwrap();
+    assert!(tables.takes_an_orphan(&db).await, "the key was the renamed one");
+    tables.remove(&db).await;
+}
+
 macro_rules! on_server {
     ($module:ident, $feature:literal, $variable:literal) => {
         #[cfg(feature = $feature)]
@@ -173,6 +201,11 @@ macro_rules! on_server {
             #[tokio::test]
             async fn a_key_dropped_in_place_is_no_more_enforced() {
                 super::a_key_dropped_in_place_is_no_more_enforced($variable, "drop").await;
+            }
+
+            #[tokio::test]
+            async fn a_renamed_key_takes_its_new_name_and_still_holds() {
+                super::a_renamed_key_takes_its_new_name_and_still_holds($variable, "rename").await;
             }
 
             #[tokio::test]

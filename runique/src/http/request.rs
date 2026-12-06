@@ -295,10 +295,18 @@ impl Request {
                         template = template,
                         error = %e,
                         "{}", crate::translation::t(runique_i18n::keys::framework::http::log::FAILED_INITIALIZE_TEMPLATELOADER_DEVELOPMENT));
+                    // The loader boxes Tera's error with its io/path ones: a
+                    // syntax error is taken back whole, its report names the
+                    // broken template and its line.
+                    let tera_error = e.downcast::<tera::Error>().map_or_else(
+                        |other| tera::Error::message(other.to_string()),
+                        |tera_error| *tera_error,
+                    );
                     return Err(AppError::map_tera(
-                        tera::Error::message(e.to_string()),
+                        tera_error,
                         template,
                         &self.engine.tera,
+                        &self.engine.config.static_files.templates_dir,
                     ));
                 }
             }
@@ -312,7 +320,14 @@ impl Request {
 
         html_result
             .map(|html| Html(html).into_response())
-            .map_err(|e| AppError::map_tera(e, template, &self.engine.tera))
+            .map_err(|e| {
+                AppError::map_tera(
+                    e,
+                    template,
+                    &self.engine.tera,
+                    &self.engine.config.static_files.templates_dir,
+                )
+            })
     }
 
     /// Fluent insertion with builder pattern

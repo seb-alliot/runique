@@ -147,3 +147,59 @@ pub async fn execute(command: Command, paths: Option<Paths>) -> Result<()> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod execute_tests {
+    use super::*;
+    use crate::{atomic::tests::TempDir, utils::child};
+
+    fn command_of(name: &str) -> Command {
+        match name {
+            "makemigrations" => Command::MakeMigrations { force: false },
+            "up" => Command::Up,
+            "down" => Command::Down { count: 1 },
+            "status" => Command::Status,
+            "create-superuser" => Command::CreateSuperuser,
+            other => panic!("unknown command {other}"),
+        }
+    }
+
+    // What the parent reads: the command runs in a folder of its own, which
+    // is no project.
+    #[test]
+    fn child_executes() {
+        let Some(name) = child::case() else {
+            return;
+        };
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        match runtime.block_on(execute(command_of(&name), None)) {
+            Ok(()) => println!("RESULT ok"),
+            Err(error) => println!("RESULT err: {error:#}"),
+        }
+    }
+
+    // Outside a project, every command ends on the error that says why, not
+    // on a success that did nothing.
+    #[test]
+    fn a_command_outside_a_project_fails() {
+        for name in ["makemigrations", "up", "down", "status", "create-superuser"] {
+            let dir = TempDir::new();
+            let ran = child::run(
+                concat!(module_path!(), "::child_executes"),
+                name,
+                dir.path(),
+                &[],
+            );
+            assert!(ran.success, "{name}: {}", ran.stderr);
+            assert!(
+                ran.stdout.contains("RESULT err"),
+                "{name}: {}{}",
+                ran.stdout,
+                ran.stderr
+            );
+        }
+    }
+}

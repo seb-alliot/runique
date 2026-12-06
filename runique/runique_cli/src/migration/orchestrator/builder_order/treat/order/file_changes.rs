@@ -131,4 +131,42 @@ mod tests {
         };
         assert_eq!(created.stage(), Stage::Tables);
     }
+
+    // The table of a file is the one it changes, whichever way; the files of
+    // an enum have none.
+    #[test]
+    fn a_file_names_the_table_it_changes_and_an_enum_file_names_none() {
+        let schema = |name: &str| ParsedSchema {
+            table_name: name.to_string(),
+            ..ParsedSchema::default()
+        };
+        let created = FileChanges::CreateTable {
+            table: CreateTable {
+                table: schema("orders"),
+            },
+            cycle: CycleKeys::default(),
+        };
+        let dropped = FileChanges::DropTable {
+            table: DeleteTable {
+                table: schema("carts"),
+            },
+            enums: Vec::new(),
+            cycle: CycleKeys::default(),
+        };
+        let altered = FileChanges::AlterTable {
+            table: "users".into(),
+            renamed_from: None,
+            rename: RenameAnswer::default(),
+            create: CreateAnswer::default(),
+            update: UpdateAnswer::default(),
+            delete: DeleteAnswer::default(),
+        };
+
+        assert_eq!(created.table(), Some("orders"));
+        assert_eq!(dropped.table(), Some("carts"));
+        assert_eq!(altered.table(), Some("users"));
+        for stage in [Stage::CreateEnums, Stage::RenameEnums, Stage::EnumValues] {
+            assert_eq!(FileChanges::of_stage(stage).table(), None, "{stage:?}");
+        }
+    }
 }

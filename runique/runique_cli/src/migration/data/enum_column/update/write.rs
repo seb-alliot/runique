@@ -77,3 +77,38 @@ pub(crate) fn write(table: &str, from: &ParsedColumn, to: &ParsedColumn) -> Stri
 
     out
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn column(enum_name: Option<&str>, values: &[&str]) -> ParsedColumn {
+        ParsedColumn {
+            name: "kind".into(),
+            enum_name: enum_name.map(str::to_string),
+            enum_string_values: values.iter().map(|value| value.to_string()).collect(),
+            ..ParsedColumn::default()
+        }
+    }
+
+    // The type is dropped when the column leaves it, and in no other case:
+    // not when it enters one, not when it goes from an enum to another, not
+    // when no enum is involved.
+    #[test]
+    fn the_old_type_is_dropped_only_when_the_column_leaves_its_enum() {
+        let (text, genre) = (column(None, &[]), column(Some("Genre"), &["Roman"]));
+        let other = column(Some("Mood"), &["Calm"]);
+        let drops = |from: &ParsedColumn, to: &ParsedColumn| {
+            write("books", from, to).contains("drop_enum_type")
+        };
+
+        assert!(drops(&genre, &text));
+        assert!(!drops(&text, &genre));
+        assert!(!drops(&genre, &other));
+        assert!(!drops(&text, &text));
+        assert!(
+            write("books", &genre, &text).contains(r#"drop_enum_type(manager, "genre")"#),
+            "the type of the column it leaves"
+        );
+    }
+}

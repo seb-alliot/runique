@@ -223,3 +223,159 @@ pub(crate) fn prepare(
         recorded: Recorded { finished, upgraded },
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        atomic::tests::TempDir,
+        migration::{generate_snapshot_file, parse_model_from_source},
+    };
+
+    const BOOKS: &str = r#"model! { Book, table: "books", pk: id => i32, enums: { Genre: [Roman] }, { genre: choice [enum(Genre), required] } }"#;
+    const DROP_BOOKS: &str = "m20260101_000000_drop_books_table";
+
+    /// A migrations folder whose only snapshot is the one of `books`, an
+    /// enum nothing records yet: the enum gets a snapshot of its own, an
+    /// upgrade.
+    fn books_without_enum_snapshot(dir: &TempDir) -> String {
+        let path = dir.join("src").to_str().unwrap().to_string();
+        let schema = parse_model_from_source(BOOKS).unwrap().unwrap().schema;
+        fs::create_dir_all(format!("{path}/snapshots/tables")).unwrap();
+        fs::write(
+            snapshot_file_path(&path, "books"),
+            generate_snapshot_file(&schema),
+        )
+        .unwrap();
+        path
+    }
+
+    // An upgrade the batch writes is counted, once.
+    #[test]
+    fn an_enum_snapshot_the_batch_writes_is_counted_as_an_upgrade() {
+        let dir = TempDir::new();
+        let path = books_without_enum_snapshot(&dir);
+
+        let prepared = prepare(&path, &path, &[]).unwrap();
+
+        assert_eq!(
+            prepared
+                .batch
+                .iter()
+                .map(|(path, _)| path.clone())
+                .collect::<Vec<_>>(),
+            [PathBuf::from(enum_snapshot_file_path(&path, "genre"))]
+        );
+        assert_eq!(prepared.recorded.upgraded, 1);
+    }
+
+    // An upgrade the batch ends up not writing is not counted, whatever else
+    // the batch holds: the last column that used the enum went with its
+    // table, and the enum with it.
+    #[test]
+    fn an_upgrade_the_batch_drops_again_is_not_counted() {
+        let dir = TempDir::new();
+        let path = books_without_enum_snapshot(&dir);
+        fs::write(
+            format!("{path}/{DROP_BOOKS}.rs"),
+            format!("{WAIT_MIGRATION}\n// drops books\n"),
+        )
+        .unwrap();
+
+        let prepared = prepare(&path, &path, &[DROP_BOOKS.to_string()]).unwrap();
+
+        assert_eq!(prepared.recorded.finished, [DROP_BOOKS]);
+        assert!(
+            prepared
+                .batch
+                .iter()
+                .all(|(planned, _)| *planned != Path::new(&enum_snapshot_file_path(&path, "genre"))),
+            "the enum snapshot is not written"
+        );
+        assert!(
+            prepared.batch.iter().any(|(planned, source)| {
+                *planned == Path::new(&snapshot_file_path(&path, "books"))
+                    && matches!(source, SourceItems::Remove)
+            }),
+            "the snapshot of the dropped table goes"
+        );
+        assert_eq!(prepared.recorded.upgraded, 0);
+    }
+
+    const NOTES: &str =
+        r#"model! { Note, table: "notes", pk: id => i32, { title: text [required] } }"#;
+
+    // A snapshot of the former folder written before lengths were recorded:
+    // it is found where it is (the former folder), written again from its
+    // model in `tables/`, counted as an upgrade, and the former file goes.
+    #[test]
+    fn a_former_snapshot_without_lengths_is_written_again_in_tables() {
+        let dir = TempDir::new();
+        let path = dir.join("src").to_str().unwrap().to_string();
+        let entities = dir.join("entities");
+        fs::create_dir_all(&entities).unwrap();
+        fs::write(entities.join("note.rs"), NOTES).unwrap();
+        let schema = parse_model_from_source(NOTES).unwrap().unwrap().schema;
+        let written = generate_snapshot_file(&schema);
+        let former = format!("{}/notes.rs", crate::migration::former_snapshot_dir(&path));
+        fs::create_dir_all(Path::new(&former).parent().unwrap()).unwrap();
+        fs::write(
+            &former,
+            without_marker(&written, super::super::SNAPSHOT_LENGTHS_MARKER),
+        )
+        .unwrap();
+
+        let prepared = prepare(entities.to_str().unwrap(), &path, &[]).unwrap();
+
+        let batch: Vec<(PathBuf, String)> = prepared
+            .batch
+            .iter()
+            .map(|(planned, source)| {
+                let what = match source {
+                    SourceItems::Bytes(content) => String::from_utf8(content.clone()).unwrap(),
+                    SourceItems::Remove => "<removed>".to_string(),
+                    SourceItems::File(_) => "<file>".to_string(),
+                };
+                (planned.clone(), what)
+            })
+            .collect();
+        assert_eq!(
+            batch,
+            [
+                (PathBuf::from(snapshot_file_path(&path, "notes")), written),
+                (PathBuf::from(&former), "<removed>".to_string()),
+            ]
+        );
+        assert_eq!(prepared.recorded.upgraded, 1);
+    }
+
+    // The same snapshot, which records its lengths: nothing is written
+    // again, it only moves, as it is.
+    #[test]
+    fn a_former_snapshot_with_lengths_only_moves() {
+        let dir = TempDir::new();
+        let path = dir.join("src").to_str().unwrap().to_string();
+        let entities = dir.join("entities");
+        fs::create_dir_all(&entities).unwrap();
+        fs::write(entities.join("note.rs"), NOTES).unwrap();
+        let schema = parse_model_from_source(NOTES).unwrap().unwrap().schema;
+        let written = generate_snapshot_file(&schema);
+        let former = format!("{}/notes.rs", crate::migration::former_snapshot_dir(&path));
+        fs::create_dir_all(Path::new(&former).parent().unwrap()).unwrap();
+        fs::write(&former, &written).unwrap();
+
+        let prepared = prepare(entities.to_str().unwrap(), &path, &[]).unwrap();
+
+        assert_eq!(prepared.recorded.upgraded, 0);
+        assert_eq!(prepared.batch.len(), 2);
+        assert_eq!(
+            prepared.batch[0].0,
+            PathBuf::from(snapshot_file_path(&path, "notes"))
+        );
+        assert!(
+            matches!(&prepared.batch[0].1, SourceItems::Bytes(content) if *content == written.as_bytes()),
+        );
+        assert_eq!(prepared.batch[1].0, PathBuf::from(&former));
+        assert!(matches!(prepared.batch[1].1, SourceItems::Remove));
+    }
+}
