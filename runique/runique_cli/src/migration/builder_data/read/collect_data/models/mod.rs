@@ -1,8 +1,10 @@
 //! Read 1.1: what the developer declares, one function per file: the
-//! `.rs` files of the entities folder, the `model!{}` and the `extend!{}`
-//! blocks they hold.
+//! `.rs` files of the entities folder and of its sub-folders, the
+//! `model!{}` and the `extend!{}` blocks they hold.
 pub(crate) mod read_rust_files;
+pub(crate) mod read_rust_tree;
 pub(crate) mod rust_files;
+pub(crate) mod rust_tree;
 
 mod macro_collector;
 mod parse_extend_blocks_from_source;
@@ -18,7 +20,7 @@ pub(crate) use macro_collector::MacroCollector;
 pub use parse_extend_blocks_from_source::parse_extend_blocks_from_source;
 pub(crate) use read_extend_blocks::read_extend_blocks;
 pub(crate) use read_models::{ModelFile, read_models};
-use read_rust_files::read_rust_files;
+use read_rust_tree::read_rust_tree;
 pub use scan_extend_blocks::scan_extend_blocks;
 pub use scan_models::scan_models;
 

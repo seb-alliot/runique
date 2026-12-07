@@ -30,6 +30,7 @@
     "invalid_model": "Invalid `model!` in {}",
     "invalid_extend": "Invalid `extend!` in {}",
     "models_in_one_file": "{} `model!` declarations in one file — one model per file",
+    "model_file_twice": "These model files share the name `{}`:\n{}\nA `belongs_to` names a model by the name of its file: two files of one name, in the entities folder or its sub-folders, can't be told apart. Rename one of them.\n`--force` doesn't lift this refusal. Nothing was written.",
     "belongs_to_unknown": "{}: `belongs_to: {} via {}` — no model `{}` ({}/{}.rs) and no framework table of that name",
     "destructive_drop_table": "  {}: DROP TABLE (data loss)",
     "destructive_drop_column": "  {}.{}: DROP COLUMN (data loss)",

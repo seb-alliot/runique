@@ -276,6 +276,7 @@ pub const ALL: &[&str] = &[
     self::cli::makemigrations::error::LONG_IDENTIFIER_RENAME_REQUIRED,
     self::cli::makemigrations::error::MIGRATIONS_WAITING,
     self::cli::makemigrations::error::MODELS_IN_ONE_FILE,
+    self::cli::makemigrations::error::MODEL_FILE_TWICE,
     self::cli::makemigrations::error::PARALLEL_CHANGES,
     self::cli::makemigrations::error::PARSE_ERROR,
     self::cli::makemigrations::error::PRIMARY_KEY_CHANGED,

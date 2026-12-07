@@ -30,6 +30,7 @@
     "invalid_model": "`model!` no válido en {}",
     "invalid_extend": "`extend!` no válido en {}",
     "models_in_one_file": "{} declaraciones `model!` en un mismo archivo — un modelo por archivo",
+    "model_file_twice": "Estos archivos de modelo tienen el mismo nombre `{}`:\n{}\nUn `belongs_to` designa un modelo por el nombre de su archivo: dos archivos con el mismo nombre, en la carpeta de entidades o sus subcarpetas, no se pueden distinguir. Cambie el nombre de uno de ellos.\n`--force` no levanta este rechazo. No se escribió nada.",
     "belongs_to_unknown": "{}: `belongs_to: {} via {}` — ningún modelo `{}` ({}/{}.rs) ni tabla del framework con ese nombre",
     "destructive_drop_table": "  {}: DROP TABLE (pérdida de datos)",
     "destructive_drop_column": "  {}.{}: DROP COLUMN (pérdida de datos)",

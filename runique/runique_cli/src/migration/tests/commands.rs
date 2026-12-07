@@ -2794,6 +2794,79 @@ fn a_key_to_a_paused_model_is_still_resolved() {
     );
 }
 
+// A model put in a sub-folder is organised, not taken away: it is read, at
+// any depth, and a key from another folder finds its real table and primary
+// key, by the name of its file.
+#[test]
+fn the_models_of_the_sub_folders_are_read_and_their_keys_resolved() {
+    let dir = TempDir::new();
+    let (entities, _) = project(&dir);
+    fs::create_dir_all(format!("{entities}/users")).unwrap();
+    fs::create_dir_all(format!("{entities}/blog/drafts")).unwrap();
+    fs::write(format!("{entities}/blog/mod.rs"), "pub mod post;").unwrap();
+    fs::write(
+        format!("{entities}/users/author.rs"),
+        r#"model! { Author, table: "authors", pk: code => i32, { name: text [required] } }"#,
+    )
+    .unwrap();
+    fs::write(
+        format!("{entities}/blog/post.rs"),
+        r#"model! { Post, table: "posts", pk: id => i32, { author_code: int [required] },
+            relations: { belongs_to: author via author_code [cascade] } }"#,
+    )
+    .unwrap();
+    fs::write(
+        format!("{entities}/blog/drafts/draft.rs"),
+        r#"model! { Draft, table: "drafts", pk: id => i32, { title: text [required] } }"#,
+    )
+    .unwrap();
+
+    let ScannedEntities { schemas, .. } = scan_models(&entities).unwrap();
+
+    let mut tables: Vec<&str> = schemas.iter().map(|s| s.table_name.as_str()).collect();
+    tables.sort();
+    assert_eq!(tables, ["authors", "drafts", "posts"]);
+    let posts = schemas.iter().find(|s| s.table_name == "posts").unwrap();
+    let fk = &posts.foreign_keys[0];
+    assert_eq!(
+        (fk.to_table.as_str(), fk.to_column.as_str()),
+        ("authors", "code")
+    );
+}
+
+// Two model files of one name in two sub-folders are refused, both named:
+// a `belongs_to` couldn't tell which one it names.
+#[test]
+fn two_model_files_of_one_name_in_two_sub_folders_are_refused() {
+    let dir = TempDir::new();
+    let (entities, _) = project(&dir);
+    for (folder, table) in [("blog", "blog_posts"), ("forum", "forum_posts")] {
+        fs::create_dir_all(format!("{entities}/{folder}")).unwrap();
+        fs::write(
+            format!("{entities}/{folder}/post.rs"),
+            format!(r#"model! {{ Post, table: "{table}", pk: id => i32, {{ title: text [required] }} }}"#),
+        )
+        .unwrap();
+    }
+
+    let error = scan_models(&entities).err().unwrap().to_string();
+
+    let file = |folder: &str| {
+        format!(
+            "  {}",
+            Path::new(&entities).join(folder).join("post.rs").display()
+        )
+    };
+    let listed = format!("{}\n{}", file("blog"), file("forum"));
+    assert_eq!(
+        error,
+        tf(
+            runique_i18n::keys::cli::makemigrations::error::MODEL_FILE_TWICE,
+            &["post", listed.as_str()]
+        )
+    );
+}
+
 // The tables of a paused model's list fields are paused with it.
 #[test]
 fn the_list_tables_of_a_paused_model_are_paused_with_it() {

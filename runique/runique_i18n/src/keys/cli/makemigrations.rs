@@ -43,6 +43,7 @@ pub mod error {
         "cli.makemigrations.error.long_identifier_rename_required";
     pub const MIGRATIONS_WAITING: &str = "cli.makemigrations.error.migrations_waiting";
     pub const MODELS_IN_ONE_FILE: &str = "cli.makemigrations.error.models_in_one_file";
+    pub const MODEL_FILE_TWICE: &str = "cli.makemigrations.error.model_file_twice";
     pub const PARALLEL_CHANGES: &str = "cli.makemigrations.error.parallel_changes";
     pub const PARSE_ERROR: &str = "cli.makemigrations.error.parse_error";
     pub const PRIMARY_KEY_CHANGED: &str = "cli.makemigrations.error.primary_key_changed";
