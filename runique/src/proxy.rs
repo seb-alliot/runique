@@ -41,8 +41,11 @@
 use std::{
     error::Error as StdError,
     fmt,
+    future::Future,
     net::{IpAddr, Ipv4Addr, SocketAddr},
+    pin::Pin,
     sync::Arc,
+    task::{Context, Poll},
     time::Duration,
 };
 
@@ -54,21 +57,29 @@ use axum::{
 use http_body_util::{LengthLimitError, Limited};
 use hyper_util::{
     client::legacy::{Client, connect::HttpConnector},
-    rt::TokioExecutor,
+    rt::{TokioExecutor, TokioIo},
 };
 use rand::RngExt;
-use tokio::process::Command;
+use tokio::{net::TcpStream, process::Command};
+use tower::Service;
 use tracing::Level;
 
 use crate::{
     auth::{current_user::CurrentUser, permissions::rank::Rang},
     errors::too_large,
     forms::prisme::extractor::{csrf_required, is_csrf_exempt},
-    middleware::security::trusted_proxies::ClientIp,
+    middleware::{security::trusted_proxies::ClientIp, session::SESSION_COOKIE},
     security::csrf::CsrfToken,
     translation::{t, tf},
-    utils::aliases::AEngine,
+    utils::{aliases::AEngine, owned_connection},
 };
+
+#[cfg(not(any(target_os = "linux", windows)))]
+compile_error!(
+    "the `proxy` feature runs on Linux and Windows only: before each connection it checks \
+     that the socket listening on the upstream's port belongs to the process Runique started, \
+     which this system's checks are not written for"
+);
 
 /// Header carrying the proxy's secret to the upstream.
 pub const SECRET_HEADER: &str = "x-runique-proxy-secret";
@@ -83,8 +94,6 @@ pub const SECRET_ENV: &str = "RUNIQUE_PROXY_SECRET";
 /// Environment variable giving a spawned process the port to listen on.
 pub const PORT_ENV: &str = "RUNIQUE_PROXY_PORT";
 
-/// Name of the session cookie (tower-sessions' default, kept by Runique).
-const SESSION_COOKIE: &str = "id";
 /// Prefix of the headers only Runique may write.
 const RUNIQUE_PREFIX: &str = "x-runique-";
 /// Body limit when no engine is reachable (never in a built app): 1 MB.
@@ -131,6 +140,82 @@ impl fmt::Display for NotLoopback {
 
 impl StdError for NotLoopback {}
 
+/// The socket listening on the upstream's port belongs to a process Runique
+/// did not start.
+#[derive(Debug)]
+struct NotOwned;
+
+impl fmt::Display for NotOwned {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&t(
+            runique_i18n::keys::framework::middleware::log::PROXY_NOT_OWNED,
+        ))
+    }
+}
+
+impl StdError for NotOwned {}
+
+/// Opens the connections to the upstream. For a process Runique started,
+/// each new connection goes through only once it is checked to reach that
+/// process or one of its descendants: another program that took the port
+/// gets the connection closed before a byte, never a request nor the secret.
+#[derive(Clone)]
+struct OwnedConnector {
+    http: HttpConnector,
+    owner: Option<Arc<supervise::State>>,
+}
+
+impl Service<Uri> for OwnedConnector {
+    type Response = TokioIo<TcpStream>;
+    type Error = Box<dyn StdError + Send + Sync>;
+    type Future = Pin<Box<dyn Future<Output = Result<Self::Response, Self::Error>> + Send>>;
+
+    fn poll_ready(&mut self, cx: &mut Context<'_>) -> Poll<Result<(), Self::Error>> {
+        self.http.poll_ready(cx).map_err(Into::into)
+    }
+
+    fn call(&mut self, uri: Uri) -> Self::Future {
+        Box::pin(checked(self.http.call(uri), self.owner.clone()))
+    }
+}
+
+/// The connection `connecting` opens, handed over only once it is checked
+/// to reach the process of `owner`. The start running before the connection
+/// must still be the one running after the check: a process that stopped,
+/// or a new one on the same port, gets nothing opened for the one before.
+async fn checked<E: Into<Box<dyn StdError + Send + Sync>>>(
+    connecting: impl Future<Output = Result<TokioIo<TcpStream>, E>>,
+    owner: Option<Arc<supervise::State>>,
+) -> Result<TokioIo<TcpStream>, Box<dyn StdError + Send + Sync>> {
+    let Some(state) = owner else {
+        return connecting.await.map_err(Into::into);
+    };
+    let Some(before) = state.current() else {
+        return Err(Box::new(NotOwned));
+    };
+    let stream = connecting.await.map_err(Into::into)?;
+    let (local, peer) = (stream.inner().local_addr()?, stream.inner().peer_addr()?);
+    let owned = peer.port() == before.port
+        && tokio::task::spawn_blocking(move || owned_connection(before.pid, local, peer))
+            .await
+            .unwrap_or(false)
+        && state.current() == Some(before);
+    if owned {
+        Ok(stream)
+    } else {
+        Err(Box::new(NotOwned))
+    }
+}
+
+/// The client of an upstream; `owner` is the state of the process Runique
+/// started, whose ownership of the port each connection checks.
+fn client(owner: Option<Arc<supervise::State>>) -> Client<OwnedConnector, Body> {
+    Client::builder(TokioExecutor::new()).build(OwnedConnector {
+        http: HttpConnector::new(),
+        owner,
+    })
+}
+
 /// A process on this machine that a path prefix is forwarded to. Cheap to
 /// clone: clones share the client, the secret and the spawned process.
 #[derive(Clone)]
@@ -139,7 +224,7 @@ pub struct Upstream {
     secret: Arc<str>,
     timeout: Duration,
     shutdown_grace: Duration,
-    client: Client<HttpConnector, Body>,
+    client: Client<OwnedConnector, Body>,
     /// The spawned process and the task watching it, stopped when the last
     /// clone is dropped.
     supervision: Option<Arc<supervise::Supervision>>,
@@ -184,7 +269,7 @@ impl Upstream {
             secret: Arc::from(hex::encode(bytes)),
             timeout: DEFAULT_TIMEOUT,
             shutdown_grace: DEFAULT_SHUTDOWN_GRACE,
-            client: Client::builder(TokioExecutor::new()).build_http(),
+            client: client(None),
             supervision: None,
         }
     }
@@ -219,7 +304,19 @@ impl Upstream {
     /// The address requests are forwarded to.
     #[must_use]
     pub fn addr(&self) -> SocketAddr {
-        self.addr
+        self.target().unwrap_or(self.addr)
+    }
+
+    /// Where a request goes now: for a process Runique started, its port once
+    /// it listens; `None` while it starts, between two starts, or once it
+    /// gave up.
+    fn target(&self) -> Option<SocketAddr> {
+        match &self.supervision {
+            None => Some(self.addr),
+            Some(supervision) => supervision
+                .listening()
+                .map(|port| SocketAddr::new(self.addr.ip(), port)),
+        }
     }
 
     /// The secret sent in [`SECRET_HEADER`], for an upstream not spawned by
@@ -282,13 +379,8 @@ impl Upstream {
         factory: Option<supervise::CommandFactory>,
         policy: supervise::RestartPolicy,
     ) -> std::io::Result<Self> {
-        let supervision = supervise::start(
-            first,
-            factory,
-            policy,
-            self.secret.clone(),
-            self.addr.port(),
-        )?;
+        let supervision = supervise::start(first, factory, policy, self.secret.clone(), self.addr)?;
+        self.client = client(Some(supervision.state()));
         self.supervision = Some(Arc::new(supervision));
         Ok(self)
     }
@@ -302,12 +394,17 @@ impl Upstream {
     /// Waits until something listens on the upstream's address, for at most
     /// `limit`. `false` past it, or as soon as the process gave up.
     pub async fn wait_ready(&self, limit: Duration) -> bool {
+        let Some(supervision) = &self.supervision else {
+            return tokio::time::timeout(limit, supervise::until_listening(self.addr))
+                .await
+                .is_ok();
+        };
         let deadline = tokio::time::Instant::now() + limit;
         loop {
-            if self.is_down() {
+            if supervision.is_down() {
                 return false;
             }
-            if tokio::net::TcpStream::connect(self.addr).await.is_ok() {
+            if supervision.listening().is_some() {
                 return true;
             }
             if tokio::time::Instant::now() >= deadline {
@@ -338,9 +435,9 @@ impl Upstream {
         csrf_exempt: bool,
         body_limit: usize,
     ) -> Response {
-        if self.is_down() {
+        let Some(addr) = self.target() else {
             return StatusCode::SERVICE_UNAVAILABLE.into_response();
-        }
+        };
         if let Some(refusal) = csrf_refusal(&req, csrf_exempt) {
             return refusal;
         }
@@ -350,7 +447,7 @@ impl Upstream {
         let path = req.uri().path().to_string();
 
         let target = req.uri().path_and_query().map_or("/", |p| p.as_str());
-        let Ok(uri) = format!("http://{}{target}", self.addr).parse::<Uri>() else {
+        let Ok(uri) = format!("http://{addr}{target}").parse::<Uri>() else {
             return StatusCode::BAD_REQUEST.into_response();
         };
 
@@ -369,7 +466,15 @@ impl Upstream {
                 sanitize_response_headers(response.headers_mut());
                 response
             }
-            Ok(Err(error)) if caused_by_limit(&error) => body_too_large(&path),
+            Ok(Err(error)) if caused_by::<LengthLimitError>(&error) => body_too_large(&path),
+            Ok(Err(error)) if caused_by::<NotOwned>(&error) => {
+                crate::runique_log!(
+                    Level::ERROR,
+                    path = %path,
+                    "{}", t(runique_i18n::keys::framework::middleware::log::PROXY_NOT_OWNED)
+                );
+                StatusCode::BAD_GATEWAY.into_response()
+            }
             Ok(Err(error)) => {
                 crate::runique_log!(
                     Level::WARN,
@@ -442,11 +547,11 @@ fn declared_length(headers: &HeaderMap) -> Option<usize> {
         .ok()
 }
 
-/// Whether the client error comes from the body going over its limit.
-fn caused_by_limit(error: &(dyn StdError + 'static)) -> bool {
+/// Whether `Cause` is in the chain of the client error.
+fn caused_by<Cause: StdError + 'static>(error: &(dyn StdError + 'static)) -> bool {
     let mut source = Some(error);
     while let Some(current) = source {
-        if current.is::<LengthLimitError>() {
+        if current.is::<Cause>() {
             return true;
         }
         source = current.source();
@@ -562,9 +667,12 @@ fn sanitize_response_headers(headers: &mut HeaderMap) {
         .get_all(header::SET_COOKIE)
         .iter()
         .filter(|value| {
-            value
-                .to_str()
-                .map_or(true, |cookie| cookie_name(cookie) != SESSION_COOKIE)
+            // Unreadable or nameless (`=id=x`, sent back by browsers as
+            // `id=x`): dropped like the session cookie itself.
+            value.to_str().is_ok_and(|cookie| {
+                let name = cookie_name(cookie);
+                !name.is_empty() && name != SESSION_COOKIE
+            })
         })
         .cloned()
         .collect();

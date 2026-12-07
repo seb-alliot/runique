@@ -141,6 +141,17 @@ rustls = { version = "=0.23.47", features = ["ring"], optional = true }
 # hyper-util that axum already pulls in for its server.
 hyper-util = { version = "0.1", features = ["client-legacy", "http1", "tokio"], optional = true }
 
+# Feature proxy on Windows: who owns the socket listening on the upstream's
+# port (TCP tables, process snapshot, creation times).
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", optional = true, features = [
+    "Win32_Foundation",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_Networking_WinSock",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_Threading",
+] }
+
 # CLI
 
 
@@ -177,7 +188,7 @@ pk-uuid = ["derive_form/pk-uuid", "runique_dsl/pk-uuid", "sea-orm/with-uuid"]
 acme = ["dep:instant-acme", "dep:axum-server", "dep:rustls", "dep:x509-parser"]
 # `runique::proxy`: forwards a path prefix to a process on this machine (a
 # Node API, ...), with CSRF, identity and headers handled by Runique.
-proxy = ["dep:hyper-util"]
+proxy = ["dep:hyper-util", "dep:windows-sys"]
 # The admin panel: module, routes, templates, `.with_admin`. Off by default:
 # without it, none of it is compiled. With it, the admin is still only served
 # once `.with_admin(…)` is called. The gate and `ModelMeta` (in `auth`) don't

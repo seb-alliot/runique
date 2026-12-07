@@ -15,6 +15,7 @@
     "rate_limited": "Anfragelimit erreicht",
     "proxy_csrf_header_required": "Proxy: Schreibanfrage ohne X-CSRF-Token abgelehnt",
     "proxy_unreachable": "Proxy: Upstream nicht erreichbar",
+    "proxy_not_owned": "Proxy: Der Port gehört einem Prozess, den Runique nicht gestartet hat, Verbindung abgelehnt",
     "proxy_timeout": "Proxy: Upstream hat nicht rechtzeitig geantwortet",
     "proxy_body_too_large": "Proxy: Anfragekörper über dem Limit",
     "proxy_spawn_failed": "Proxy: Upstream-Prozess konnte nicht gestartet werden",

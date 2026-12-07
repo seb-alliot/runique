@@ -15,6 +15,7 @@
     "rate_limited": "limite di richieste raggiunto",
     "proxy_csrf_header_required": "proxy: richiesta di scrittura senza X-CSRF-Token rifiutata",
     "proxy_unreachable": "proxy: server a monte irraggiungibile",
+    "proxy_not_owned": "proxy: la porta appartiene a un processo non avviato da Runique, connessione rifiutata",
     "proxy_timeout": "proxy: il server a monte non ha risposto in tempo",
     "proxy_body_too_large": "proxy: corpo della richiesta oltre il limite",
     "proxy_spawn_failed": "proxy: impossibile avviare il processo a monte",

@@ -55,7 +55,7 @@ use crate::{
         https_redirect_middleware, lang_middleware, open_redirect_middleware,
         security_headers_middleware,
         session::{
-            CleaningMemoryStore, auth_middleware, session_db::RuniqueSessionStore,
+            CleaningMemoryStore, SESSION_COOKIE, auth_middleware, session_db::RuniqueSessionStore,
             session_ttl_upgrade,
         },
         trusted_proxies_middleware,
@@ -295,6 +295,7 @@ impl MiddlewareStaging {
                     let store = store_for_layer
                         .expect("created by `session_stores` when no store is plugged in");
                     let layer = SessionManagerLayer::new((*store).clone())
+                        .with_name(SESSION_COOKIE)
                         .with_secure(!dev)
                         .with_http_only(true)
                         .with_same_site(SameSite::Strict)

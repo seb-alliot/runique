@@ -15,6 +15,7 @@
     "rate_limited": "リクエスト数の上限に達しました",
     "proxy_csrf_header_required": "プロキシ: X-CSRF-Token のない書き込みリクエストを拒否しました",
     "proxy_unreachable": "プロキシ: 上流サーバーに到達できません",
+    "proxy_not_owned": "プロキシ: ポートは Runique が起動していないプロセスが保持しています。接続を拒否しました",
     "proxy_timeout": "プロキシ: 上流サーバーが時間内に応答しませんでした",
     "proxy_body_too_large": "プロキシ: リクエスト本文が上限を超えています",
     "proxy_spawn_failed": "プロキシ: 上流プロセスを起動できませんでした",

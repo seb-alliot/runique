@@ -10,7 +10,7 @@ use crate::{
     errors::build::BuildError,
     middleware::{
         CompressionConfig, CorsConfig, CspConfig, HostConfig, MiddlewareConfig, PermissionsPolicy,
-        PermissionsPolicyConfig, SecurityPolicy, TrustedProxiesConfig,
+        PermissionsPolicyConfig, SecurityPolicy, TrustedProxiesConfig, session::SESSION_COOKIE,
     },
 };
 
@@ -310,6 +310,7 @@ impl MiddlewareStaging {
         self.session_applicator = Some(Box::new(
             move |router: Router, dev: bool, duration: Duration| {
                 let layer = SessionManagerLayer::new(store)
+                    .with_name(SESSION_COOKIE)
                     .with_secure(!dev)
                     .with_http_only(true)
                     .with_same_site(SameSite::Strict)

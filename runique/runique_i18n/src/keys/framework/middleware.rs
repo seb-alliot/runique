@@ -29,5 +29,6 @@ pub mod log {
     pub const PROXY_SPAWN_FAILED: &str = "framework.middleware.log.proxy_spawn_failed";
     pub const PROXY_TIMEOUT: &str = "framework.middleware.log.proxy_timeout";
     pub const PROXY_UNREACHABLE: &str = "framework.middleware.log.proxy_unreachable";
+    pub const PROXY_NOT_OWNED: &str = "framework.middleware.log.proxy_not_owned";
     pub const RATE_LIMITED: &str = "framework.middleware.log.rate_limited";
 }

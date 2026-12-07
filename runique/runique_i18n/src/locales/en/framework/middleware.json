@@ -15,6 +15,7 @@
     "rate_limited": "rate limited",
     "proxy_csrf_header_required": "proxy: write request without X-CSRF-Token refused",
     "proxy_unreachable": "proxy: upstream unreachable",
+    "proxy_not_owned": "proxy: the port is held by a process Runique did not start, connection refused",
     "proxy_timeout": "proxy: upstream did not answer in time",
     "proxy_body_too_large": "proxy: request body over the limit",
     "proxy_spawn_failed": "proxy: could not start the upstream process",

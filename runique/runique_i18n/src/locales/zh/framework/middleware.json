@@ -15,6 +15,7 @@
     "rate_limited": "达到请求频率上限",
     "proxy_csrf_header_required": "代理：已拒绝没有 X-CSRF-Token 的写入请求",
     "proxy_unreachable": "代理：无法连接上游服务器",
+    "proxy_not_owned": "代理：端口被非 Runique 启动的进程占用，已拒绝连接",
     "proxy_timeout": "代理：上游服务器未及时响应",
     "proxy_body_too_large": "代理：请求体超出限制",
     "proxy_spawn_failed": "代理：无法启动上游进程",

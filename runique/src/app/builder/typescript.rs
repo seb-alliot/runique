@@ -1,5 +1,7 @@
 //! `build()` step for `with_typescript`: each process started on a free local
 //! port, waited for, and its prefix mounted on the router.
+use std::net::Ipv4Addr;
+
 use axum::{Router, body::Body, http::Request, routing::any};
 
 use crate::{
@@ -7,15 +9,8 @@ use crate::{
     errors::build::BuildError,
     proxy::{Upstream, supervise::RestartPolicy},
     translation::tf,
+    utils::free_port,
 };
-
-/// A port the system says is free right now. Taken back at once: the process
-/// binds it a moment later (it reads it from `RUNIQUE_PROXY_PORT`).
-fn free_port() -> std::io::Result<u16> {
-    Ok(std::net::TcpListener::bind("127.0.0.1:0")?
-        .local_addr()?
-        .port())
-}
 
 /// Starts every TypeScript process and mounts `prefix` and `prefix/{*path}`.
 /// A process that can't start or doesn't listen in time fails the build —
@@ -33,7 +28,7 @@ pub(super) async fn mount(
                 &[ts.describe(), error.to_string()],
             ))
         };
-        let port = free_port().map_err(spawn_failed)?;
+        let port = free_port(Ipv4Addr::LOCALHOST.into()).map_err(spawn_failed)?;
         let upstream = Upstream::local(port)
             .timeout(ts.timeout)
             .shutdown_grace(ts.shutdown_timeout)
@@ -68,7 +63,7 @@ mod tests {
     use serial_test::serial;
     use tokio::net::TcpListener;
 
-    use crate::{app::RuniqueApp, config::RuniqueConfig};
+    use crate::{app::RuniqueApp, config::RuniqueConfig, utils::node_installed};
 
     /// `/api/slow` answers after 1.5 s; on stdin closed, the server finishes
     /// its requests, writes `clean` next to itself, and quits.
@@ -90,13 +85,6 @@ process.stdin.on('close', () => {
 });
 process.stdin.resume();
 "#;
-
-    fn node_installed() -> bool {
-        std::process::Command::new("node")
-            .arg("--version")
-            .output()
-            .is_ok_and(|out| out.status.success())
-    }
 
     #[tokio::test]
     #[serial]

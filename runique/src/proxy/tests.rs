@@ -9,12 +9,14 @@ use axum::{
     response::IntoResponse,
     routing::any,
 };
+use runique_i18n::keys::framework::middleware::log::{PROXY_NOT_OWNED, PROXY_UNREACHABLE};
 
 use super::*;
 use crate::{
     auth::{current_user::CurrentUser, gate::test_support::fixtures::pk, permissions::rank::Rang},
     middleware::security::trusted_proxies::ClientIp,
     security::csrf::CsrfToken,
+    utils::free_port,
 };
 
 const LIMIT: usize = 1024;
@@ -333,4 +335,320 @@ fn the_session_cookie_is_matched_by_name_only() {
     h.append(header::COOKIE, HeaderValue::from_static(" uid=2 ;id=t"));
     strip_session_cookie(&mut h);
     assert_eq!(h[header::COOKIE], "idx=1; uid=2");
+}
+
+/// A process that stays up without listening.
+fn idle() -> std::process::Child {
+    if cfg!(windows) {
+        std::process::Command::new("cmd")
+            .args(["/C", "ping", "-n", "30", "127.0.0.1", ">NUL"])
+            .spawn()
+            .unwrap()
+    } else {
+        std::process::Command::new("sh")
+            .args(["-c", "sleep 30"])
+            .spawn()
+            .unwrap()
+    }
+}
+
+/// The state of process `pid` listening on `port`; `pid` 0: none runs.
+fn running(pid: u32, port: u16) -> Arc<supervise::State> {
+    let state = supervise::State::default();
+    state.started(pid);
+    state.listens(port);
+    Arc::new(state)
+}
+
+#[tokio::test]
+async fn a_port_the_process_does_not_own_gets_no_byte() {
+    let impostor = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = impostor.local_addr().unwrap();
+    let received = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let seen = received.clone();
+    tokio::spawn(async move {
+        while let Ok((mut socket, _)) = impostor.accept().await {
+            let mut buffer = [0u8; 1024];
+            if let Ok(read) = tokio::io::AsyncReadExt::read(&mut socket, &mut buffer).await {
+                seen.fetch_add(read, std::sync::atomic::Ordering::SeqCst);
+            }
+        }
+    });
+    let mut other = idle();
+    let client = client(Some(running(other.id(), addr.port())));
+    let req = Request::get(format!("http://{addr}/echo"))
+        .header(SECRET_HEADER, "secret")
+        .body(Body::empty())
+        .unwrap();
+    let error = client.request(req).await.unwrap_err();
+    assert!(caused_by::<NotOwned>(&error), "{error:?}");
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert_eq!(received.load(std::sync::atomic::Ordering::SeqCst), 0);
+    let _ = other.kill();
+    let _ = other.wait();
+}
+
+#[tokio::test]
+async fn a_port_the_process_owns_goes_through() {
+    // The echo server listens inside this very process.
+    let addr = upstream().await;
+    let client = client(Some(running(std::process::id(), addr.port())));
+    let req = Request::get(format!("http://{addr}/echo"))
+        .body(Body::empty())
+        .unwrap();
+    let res = client.request(req).await.unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn no_running_process_means_no_connection() {
+    let addr = upstream().await;
+    let client = client(Some(running(0, addr.port())));
+    let req = Request::get(format!("http://{addr}/echo"))
+        .body(Body::empty())
+        .unwrap();
+    let error = client.request(req).await.unwrap_err();
+    assert!(caused_by::<NotOwned>(&error), "{error:?}");
+}
+
+#[tokio::test]
+async fn a_connection_to_another_port_than_the_running_one_is_refused() {
+    let addr = upstream().await;
+    let elsewhere = free_port(addr.ip()).unwrap();
+    let client = client(Some(running(std::process::id(), elsewhere)));
+    let req = Request::get(format!("http://{addr}/echo"))
+        .body(Body::empty())
+        .unwrap();
+    let error = client.request(req).await.unwrap_err();
+    assert!(caused_by::<NotOwned>(&error), "{error:?}");
+}
+
+#[test]
+fn an_unreadable_or_nameless_set_cookie_is_dropped() {
+    let mut h = HeaderMap::new();
+    h.append(
+        header::SET_COOKIE,
+        HeaderValue::from_bytes(b"id=x\xe9; Path=/").unwrap(),
+    );
+    h.append(header::SET_COOKIE, HeaderValue::from_static("=id=evil"));
+    h.append(header::SET_COOKIE, HeaderValue::from_static("id=evil"));
+    h.append(header::SET_COOKIE, HeaderValue::from_static("idx=1"));
+    h.append(header::SET_COOKIE, HeaderValue::from_static("theme=dark"));
+    sanitize_response_headers(&mut h);
+    let kept: Vec<_> = h
+        .get_all(header::SET_COOKIE)
+        .iter()
+        .map(|v| v.to_str().unwrap())
+        .collect();
+    assert_eq!(kept, ["idx=1", "theme=dark"]);
+}
+
+/// A connection to `addr`, as the connector's `HttpConnector` opens it.
+async fn connect(addr: SocketAddr) -> std::io::Result<TokioIo<TcpStream>> {
+    TcpStream::connect(addr).await.map(TokioIo::new)
+}
+
+fn not_owned(result: Result<TokioIo<TcpStream>, Box<dyn StdError + Send + Sync>>) -> bool {
+    result.is_err_and(|error| error.downcast_ref::<NotOwned>().is_some())
+}
+
+#[tokio::test]
+async fn the_process_running_before_and_after_the_check_gets_the_connection() {
+    let addr = upstream().await;
+    let state = running(std::process::id(), addr.port());
+    assert!(checked(connect(addr), Some(state)).await.is_ok());
+}
+
+#[tokio::test]
+async fn a_restart_while_connecting_gets_nothing_even_with_the_same_id_and_port() {
+    let addr = upstream().await;
+    let state = running(std::process::id(), addr.port());
+    let restarting = state.clone();
+    let connecting = async move {
+        restarting.exited();
+        restarting.started(std::process::id());
+        restarting.listens(addr.port());
+        connect(addr).await
+    };
+    assert!(not_owned(checked(connecting, Some(state)).await));
+}
+
+#[tokio::test]
+async fn an_exit_while_connecting_gets_nothing() {
+    let addr = upstream().await;
+    let state = running(std::process::id(), addr.port());
+    let exiting = state.clone();
+    let connecting = async move {
+        exiting.exited();
+        connect(addr).await
+    };
+    assert!(not_owned(checked(connecting, Some(state)).await));
+}
+
+#[tokio::test]
+async fn nothing_running_opens_no_connection_at_all() {
+    let addr = upstream().await;
+    for state in [
+        running(0, addr.port()),
+        running(std::process::id(), 0),
+        Arc::new(supervise::State::default()),
+    ] {
+        let tried = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let seen = tried.clone();
+        let connecting = async move {
+            seen.store(true, std::sync::atomic::Ordering::SeqCst);
+            connect(addr).await
+        };
+        assert!(not_owned(checked(connecting, Some(state)).await));
+        assert!(!tried.load(std::sync::atomic::Ordering::SeqCst));
+    }
+}
+
+#[tokio::test]
+async fn a_failed_connection_keeps_its_own_error() {
+    let addr = upstream().await;
+    let state = running(std::process::id(), addr.port());
+    let refused = async {
+        Err::<TokioIo<TcpStream>, _>(std::io::Error::from(std::io::ErrorKind::ConnectionRefused))
+    };
+    let error = checked(refused, Some(state)).await.unwrap_err();
+    assert!(error.downcast_ref::<NotOwned>().is_none());
+    assert!(error.downcast_ref::<std::io::Error>().is_some());
+}
+
+#[tokio::test]
+async fn an_upstream_runique_did_not_start_is_not_checked() {
+    let addr = upstream().await;
+    assert!(checked(connect(addr), None).await.is_ok());
+}
+
+#[tokio::test]
+async fn a_declared_length_over_the_limit_is_refused_before_any_connection() {
+    // Nothing listens: only a refusal before connecting answers 413.
+    let free = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = free.local_addr().unwrap();
+    drop(free);
+    let closed = Upstream::new(addr).unwrap();
+    let declared = |length: usize| {
+        let mut req = request(Method::POST, "/echo", "");
+        req.headers_mut()
+            .insert("x-csrf-token", HeaderValue::from_static("m"));
+        req.headers_mut()
+            .insert(header::CONTENT_LENGTH, HeaderValue::from(length));
+        req
+    };
+    assert_eq!(
+        closed
+            .forward_with(declared(LIMIT + 1), false, LIMIT)
+            .await
+            .status(),
+        StatusCode::PAYLOAD_TOO_LARGE
+    );
+    assert_eq!(
+        closed
+            .forward_with(declared(LIMIT), false, LIMIT)
+            .await
+            .status(),
+        StatusCode::BAD_GATEWAY
+    );
+}
+
+#[test]
+fn a_limit_in_megabytes_is_counted_in_bytes() {
+    assert_eq!(mb_to_bytes(0), 0);
+    assert_eq!(mb_to_bytes(1), 1024 * 1024);
+    assert_eq!(mb_to_bytes(5), 5 * 1024 * 1024);
+    assert_eq!(mb_to_bytes(u64::MAX), usize::MAX);
+}
+
+#[test]
+fn the_refusals_print_their_message() {
+    let addr: SocketAddr = "192.168.1.10:3001".parse().unwrap();
+    let printed = NotLoopback(addr).to_string();
+    assert_eq!(
+        printed,
+        tf(
+            runique_i18n::keys::framework::middleware::error::PROXY_NOT_LOOPBACK,
+            &[addr.to_string()],
+        )
+        .to_string()
+    );
+    assert!(printed.contains("192.168.1.10:3001"), "{printed}");
+    let printed = NotOwned.to_string();
+    assert!(!printed.is_empty());
+    assert_eq!(
+        printed,
+        t(runique_i18n::keys::framework::middleware::log::PROXY_NOT_OWNED).to_string()
+    );
+}
+
+#[test]
+fn the_debug_output_names_the_upstream_and_its_address() {
+    let printed = format!("{:?}", Upstream::local(3001));
+    assert!(printed.starts_with("Upstream"), "{printed}");
+    assert!(printed.contains("127.0.0.1:3001"), "{printed}");
+    assert!(printed.contains("spawned: false"), "{printed}");
+}
+
+/// Where a test's own subscriber writes.
+struct Captured(Arc<std::sync::Mutex<Vec<u8>>>);
+
+impl std::io::Write for Captured {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().unwrap().extend_from_slice(bytes);
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+/// The status `api` answers `req` with, and what it logs meanwhile. The
+/// subscriber is this thread's own: a build in another test may have set
+/// the global one first.
+async fn forwarded_and_logged(api: &Upstream, req: Request<Body>) -> (StatusCode, String) {
+    let written = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let sink = written.clone();
+    let subscriber = tracing_subscriber::fmt()
+        .with_writer(move || Captured(sink.clone()))
+        .with_ansi(false)
+        .with_max_level(tracing::Level::TRACE)
+        .finish();
+    let status = {
+        let _on_this_thread = tracing::subscriber::set_default(subscriber);
+        api.forward_with(req, false, LIMIT).await.status()
+    };
+    let logged = String::from_utf8_lossy(&written.lock().unwrap()).into_owned();
+    (status, logged)
+}
+
+#[tokio::test]
+async fn a_port_held_by_another_process_is_502_logged_as_not_owned() {
+    let impostor = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = impostor.local_addr().unwrap();
+    let mut other = idle();
+    // A connection handed over would wait for an answer that never comes.
+    let api = Upstream {
+        client: client(Some(running(other.id(), addr.port()))),
+        ..Upstream::new(addr).unwrap().timeout(Duration::from_secs(2))
+    };
+    let (status, logged) = forwarded_and_logged(&api, request(Method::GET, "/echo", "")).await;
+    let _ = other.kill();
+    let _ = other.wait();
+    assert_eq!(status, StatusCode::BAD_GATEWAY);
+    assert!(logged.contains(&*t(PROXY_NOT_OWNED)), "{logged}");
+    assert!(!logged.contains(&*t(PROXY_UNREACHABLE)), "{logged}");
+}
+
+#[tokio::test]
+async fn an_upstream_that_does_not_answer_is_logged_as_unreachable() {
+    let free = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = free.local_addr().unwrap();
+    drop(free);
+    let api = Upstream::new(addr).unwrap();
+    let (status, logged) = forwarded_and_logged(&api, request(Method::GET, "/echo", "")).await;
+    assert_eq!(status, StatusCode::BAD_GATEWAY);
+    assert!(logged.contains(&*t(PROXY_UNREACHABLE)), "{logged}");
+    assert!(!logged.contains(&*t(PROXY_NOT_OWNED)), "{logged}");
 }

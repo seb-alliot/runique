@@ -15,6 +15,7 @@
     "rate_limited": "limite de requêtes atteinte",
     "proxy_csrf_header_required": "proxy : requête d'écriture sans X-CSRF-Token refusée",
     "proxy_unreachable": "proxy : serveur amont injoignable",
+    "proxy_not_owned": "proxy : le port est tenu par un processus que Runique n'a pas lancé, connexion refusée",
     "proxy_timeout": "proxy : le serveur amont n'a pas répondu à temps",
     "proxy_body_too_large": "proxy : corps de requête au-delà de la limite",
     "proxy_spawn_failed": "proxy : impossible de lancer le processus amont",

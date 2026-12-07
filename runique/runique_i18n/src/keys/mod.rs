@@ -963,6 +963,7 @@ pub const ALL: &[&str] = &[
     self::framework::middleware::log::PROXY_SPAWN_FAILED,
     self::framework::middleware::log::PROXY_TIMEOUT,
     self::framework::middleware::log::PROXY_UNREACHABLE,
+    self::framework::middleware::log::PROXY_NOT_OWNED,
     self::framework::middleware::log::RATE_LIMITED,
     self::framework::reset::error::EMAIL_MISMATCH,
     self::framework::reset::error::INVALID_OR_EXPIRED,
