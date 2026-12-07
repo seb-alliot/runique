@@ -1,5 +1,3 @@
-//! `build()` step for `with_typescript`: each process started on a free local
-//! port, waited for, and its prefix mounted on the router.
 use std::net::Ipv4Addr;
 
 use axum::{Router, body::Body, http::Request, routing::any};
@@ -12,10 +10,6 @@ use crate::{
     utils::free_port,
 };
 
-/// Starts every TypeScript process and mounts `prefix` and `prefix/{*path}`.
-/// A process that can't start or doesn't listen in time fails the build —
-/// the processes already started stop with the dropped router. The
-/// upstreams come back too: `run()` stops them once the server is done.
 pub(super) async fn mount(
     mut router: Router,
     stagings: Vec<TypeScriptStaging>,
@@ -65,8 +59,6 @@ mod tests {
 
     use crate::{app::RuniqueApp, config::RuniqueConfig, utils::node_installed};
 
-    /// `/api/slow` answers after 1.5 s; on stdin closed, the server finishes
-    /// its requests, writes `clean` next to itself, and quits.
     const SERVER: &str = r#"
 import { createServer } from 'node:http';
 import { writeFileSync } from 'node:fs';
@@ -144,6 +136,60 @@ process.stdin.resume();
         assert_eq!(answer, "slow done");
         // Node quit on its own (stdin closed), not killed.
         assert_eq!(std::fs::read_to_string(&marker).unwrap(), "clean");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// A program run alone, with no entry: here a script made executable,
+    /// standing for a compiled one (`bun build --compile`).
+    #[cfg(unix)]
+    #[tokio::test]
+    #[serial]
+    async fn an_executable_with_no_entry_serves_the_prefix() {
+        use std::os::unix::fs::PermissionsExt;
+
+        if !node_installed() {
+            eprintln!("node absent: test skipped");
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("runique-ts-exe-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let program = dir.join("api");
+        std::fs::write(&program, format!("#!/usr/bin/env node\n{SERVER}")).unwrap();
+        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+        let mut config = RuniqueConfig::from_env();
+        config.dev = true;
+        config.server.secret_key = "a-long-enough-test-secret-key-for-production-0123456789".into();
+        let app = RuniqueApp::builder(config)
+            .with_database(sea_orm::Database::connect("sqlite::memory:").await.unwrap())
+            .with_typescript("/api", |ts| ts.executable(program.to_str().unwrap()))
+            .build()
+            .await
+            .expect("app builds");
+
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
+        let server = app.serve_until(listener, async {
+            let _ = stopped.await;
+        });
+        let client = async {
+            let answer = reqwest::get(format!("http://{addr}/api/fast"))
+                .await
+                .unwrap()
+                .text()
+                .await
+                .unwrap();
+            stop.send(()).unwrap();
+            answer
+        };
+        let (served, answer) = tokio::time::timeout(Duration::from_secs(30), async {
+            tokio::join!(server, client)
+        })
+        .await
+        .expect("stopped in time");
+        assert!(served.is_ok());
+        assert_eq!(answer, "slow done");
         let _ = std::fs::remove_dir_all(dir);
     }
 }

@@ -72,10 +72,14 @@
     "admin_route_name_twice": "le nom de route admin `{}` est déclaré plus d'une fois",
     "admin_template_missing": "{} : `{}`",
     "admin_template_unknown_variable_hint": "{} `{}` : `{}` (vouliez-vous dire `{}` ?)",
-    "typescript_prefix_invalid": "`with_typescript` : préfixe « {} » invalide : il doit commencer par / sans être / seul, sans {, } ni *",
+    "typescript_prefix_invalid": "`with_typescript` : préfixe « {} » invalide : il doit commencer par / sans être / seul ; chaque segment doit être non vide, ni . ni .., et composé uniquement de lettres, chiffres, -, _, . et ~",
     "typescript_prefix_conflict": "`with_typescript` : le préfixe « {} » chevauche « {} »",
     "typescript_spawn_failed": "`with_typescript` : impossible de lancer « {} » : {}",
-    "typescript_not_ready": "`with_typescript` : « {} » n'écoutait pas sur le port {} au bout de {}"
+    "typescript_not_ready": "`with_typescript` : « {} » n'écoutait pas sur le port {} au bout de {}",
+    "typescript_command_invalid": "`with_typescript` : « {} » : le programme et l'entrée ne doivent pas être vides, et ni eux ni les arguments ne doivent contenir d'octet nul",
+    "typescript_env_invalid": "`with_typescript` : « {} » : variable « {} » invalide : le nom ne doit être ni vide ni contenir = ou un octet nul, et la valeur ne doit pas contenir d'octet nul",
+    "typescript_env_reserved": "`with_typescript` : « {} » : la variable « {} » est posée par Runique lui-même",
+    "typescript_timeout_zero": "`with_typescript` : « {} » : timeout et ready_timeout doivent être supérieurs à zéro"
   },
   "hint": {
     "db_required": "Ajoutez .with_database(db) ou .with_database_config(config) à votre chaîne de construction",

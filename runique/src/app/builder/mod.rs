@@ -473,26 +473,6 @@ impl<S> RuniqueAppBuilder<S> {
 
     // ─── TypeScript API ───────────────────────────────────────────────────────
 
-    /// Serves `prefix` (and everything under it) from a TypeScript process
-    /// Runique starts, watches and stops with the app: `node server/main.ts`
-    /// by default. Every request goes through the whole middleware stack
-    /// first — CSRF, sessions, CSP, allowed hosts, rate limit — then
-    /// `runique::proxy` forwards it (identity headers, secret, limits).
-    ///
-    /// At `build()`: the prefix is checked, the process started on a free
-    /// local port (`RUNIQUE_PROXY_PORT`) and waited for — `build()` fails if
-    /// it can't start or doesn't listen in time. Afterwards, a process that
-    /// stops is started again (3 times in a row at most), then the prefix
-    /// answers 503.
-    ///
-    /// ```rust,ignore
-    /// RuniqueApp::builder(config)
-    ///     .with_typescript("/api", |ts| ts)
-    ///     .with_typescript("/jobs", |ts| ts
-    ///         .program("bun")
-    ///         .entry("jobs/main.ts")
-    ///         .timeout(Duration::from_secs(60)))
-    /// ```
     #[cfg(feature = "proxy")]
     pub fn with_typescript(
         mut self,

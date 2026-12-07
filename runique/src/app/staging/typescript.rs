@@ -1,23 +1,18 @@
-//! `with_typescript`: a TypeScript API (Node, Bun, Deno…) served under a
-//! prefix of the site, behind every Runique middleware.
 use std::{path::PathBuf, sync::Arc, time::Duration};
 
 use tokio::process::Command;
 
-use crate::{errors::build::BuildError, proxy::supervise::CommandFactory, translation::tf};
+use crate::{
+    errors::build::BuildError,
+    proxy::{PORT_ENV, SECRET_ENV, supervise::CommandFactory},
+    translation::tf,
+};
 
-/// What `with_typescript` starts and where it is mounted.
-///
-/// ```rust,ignore
-/// RuniqueApp::builder(config)
-///     .with_typescript("/api", |ts| ts)                       // node server/main.ts
-///     .with_typescript("/jobs", |ts| ts.program("bun").entry("jobs/main.ts"))
-/// ```
 #[derive(Debug, Clone)]
 pub struct TypeScriptStaging {
     pub(crate) prefix: String,
     pub(crate) program: String,
-    pub(crate) entry: PathBuf,
+    pub(crate) entry: Option<PathBuf>,
     pub(crate) args: Vec<String>,
     pub(crate) envs: Vec<(String, String)>,
     pub(crate) timeout: Duration,
@@ -27,13 +22,11 @@ pub struct TypeScriptStaging {
 }
 
 impl TypeScriptStaging {
-    /// `node server/main.ts`, 30 s per request, 10 s to start listening,
-    /// restarted 3 times in a row at most.
     pub(crate) fn new(prefix: &str) -> Self {
         Self {
             prefix: normalize_prefix(prefix),
             program: "node".into(),
-            entry: PathBuf::from("server/main.ts"),
+            entry: Some(PathBuf::from("server/main.ts")),
             args: Vec::new(),
             envs: Vec::new(),
             timeout: Duration::from_secs(30),
@@ -43,69 +36,63 @@ impl TypeScriptStaging {
         }
     }
 
-    /// The file the program runs, relative to where the app is started
-    /// (`server/main.ts` by default).
     #[must_use]
     pub fn entry(mut self, path: impl Into<PathBuf>) -> Self {
-        self.entry = path.into();
+        self.entry = Some(path.into());
         self
     }
 
-    /// The program that runs the entry: `node` by default, `bun`, `deno`…
+    /// A program that runs alone, with no entry file: a compiled executable
+    /// (`bun build --compile`, `deno compile`).
+    #[must_use]
+    pub fn executable(mut self, path: &str) -> Self {
+        self.program = path.to_string();
+        self.entry = None;
+        self
+    }
+
     #[must_use]
     pub fn program(mut self, program: &str) -> Self {
         self.program = program.to_string();
         self
     }
 
-    /// An argument placed before the entry (`--watch`, `run`…).
     #[must_use]
     pub fn arg(mut self, arg: &str) -> Self {
         self.args.push(arg.to_string());
         self
     }
 
-    /// A variable given to the process, even one whose name looks secret
-    /// (inherited ones holding `SECRET`, `PASSWORD` or `TOKEN` are not).
     #[must_use]
     pub fn env(mut self, name: &str, value: &str) -> Self {
         self.envs.push((name.to_string(), value.to_string()));
         self
     }
 
-    /// Longest wait for a response's headers (30 s by default): past it, 504.
     #[must_use]
     pub fn timeout(mut self, timeout: Duration) -> Self {
         self.timeout = timeout;
         self
     }
 
-    /// Longest wait for the process to listen at start (10 s by default):
-    /// past it, `build()` fails.
     #[must_use]
     pub fn ready_timeout(mut self, timeout: Duration) -> Self {
         self.ready_timeout = timeout;
         self
     }
 
-    /// Time the process gets to quit when the app stops (5 s by default),
-    /// once the server has finished its own requests: its stdin is closed,
-    /// then it is killed past this delay.
     #[must_use]
     pub fn shutdown_timeout(mut self, timeout: Duration) -> Self {
         self.shutdown_timeout = timeout;
         self
     }
 
-    /// Restarts in a row before giving up (3 by default; 0: never). Past it,
-    /// the prefix answers 503 until the app restarts.
     #[must_use]
     pub fn max_restarts(mut self, restarts: u32) -> Self {
         self.max_restarts = restarts;
         self
     }
 
-    /// Builds the command again for each (re)start.
     pub(crate) fn command_factory(&self) -> CommandFactory {
         let program = self.program.clone();
         let args = self.args.clone();
@@ -113,7 +100,10 @@ impl TypeScriptStaging {
         let envs = self.envs.clone();
         Arc::new(move || {
             let mut command = Command::new(&program);
-            command.args(&args).arg(&entry);
+            command.args(&args);
+            if let Some(entry) = &entry {
+                command.arg(entry);
+            }
             for (name, value) in &envs {
                 command.env(name, value);
             }
@@ -121,40 +111,100 @@ impl TypeScriptStaging {
         })
     }
 
-    /// `program entry`, as the messages name it.
     pub(crate) fn describe(&self) -> String {
-        format!("{} {}", self.program, self.entry.display())
+        match &self.entry {
+            Some(entry) => format!("{} {}", self.program, entry.display()),
+            None => self.program.clone(),
+        }
     }
 }
 
-/// `api`, `/api`, `/api/` all give `/api`.
 fn normalize_prefix(raw: &str) -> String {
     format!("/{}", raw.trim().trim_matches('/'))
 }
 
-/// One prefix inside the other, or the same: one would hide the other.
 fn overlaps(a: &str, b: &str) -> bool {
     let a = a.trim_end_matches('/');
     let b = b.trim_end_matches('/');
     a == b || a.starts_with(&format!("{b}/")) || b.starts_with(&format!("{a}/"))
 }
 
-/// Every prefix is a real path, and none hides another one or a path Runique
-/// already serves (`taken`: static files, media, admin).
 pub(crate) fn validate(stagings: &[TypeScriptStaging], taken: &[String]) -> Result<(), BuildError> {
     for (i, ts) in stagings.iter().enumerate() {
-        if ts.prefix == "/" || ts.prefix.contains(['{', '}', '*']) {
+        if !prefix_is_valid(&ts.prefix) {
             return Err(BuildError::validation(tf(
                 runique_i18n::keys::framework::build::error::TYPESCRIPT_PREFIX_INVALID,
                 &[ts.prefix.as_str()],
             )));
         }
+        validate_settings(ts)?;
         let others = stagings[..i].iter().map(|o| o.prefix.as_str());
         let reserved = taken.iter().map(String::as_str).filter(|p| !p.is_empty());
         if let Some(other) = others.chain(reserved).find(|o| overlaps(&ts.prefix, o)) {
             return Err(BuildError::validation(tf(
                 runique_i18n::keys::framework::build::error::TYPESCRIPT_PREFIX_CONFLICT,
                 &[ts.prefix.as_str(), other],
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// `/` then segments, none empty, `.` or `..`, each made of unreserved URL
+/// characters only.
+fn prefix_is_valid(prefix: &str) -> bool {
+    let Some(path) = prefix.strip_prefix('/') else {
+        return false;
+    };
+    !path.is_empty()
+        && path.split('/').all(|segment| {
+            !segment.is_empty()
+                && segment != "."
+                && segment != ".."
+                && segment
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b"-_.~".contains(&b))
+        })
+}
+
+/// The command can be started as written, its delays let it answer, and the
+/// variables it gets are valid and leave Runique's own alone.
+fn validate_settings(ts: &TypeScriptStaging) -> Result<(), BuildError> {
+    let entry_valid = ts.entry.as_ref().is_none_or(|entry| {
+        let entry = entry.as_os_str().as_encoded_bytes();
+        !entry.is_empty() && !entry.contains(&0)
+    });
+    let command_valid = !ts.program.is_empty()
+        && !ts.program.contains('\0')
+        && entry_valid
+        && ts.args.iter().all(|arg| !arg.contains('\0'));
+    if !command_valid {
+        return Err(BuildError::validation(tf(
+            runique_i18n::keys::framework::build::error::TYPESCRIPT_COMMAND_INVALID,
+            &[ts.prefix.as_str()],
+        )));
+    }
+    if ts.timeout.is_zero() || ts.ready_timeout.is_zero() {
+        return Err(BuildError::validation(tf(
+            runique_i18n::keys::framework::build::error::TYPESCRIPT_TIMEOUT_ZERO,
+            &[ts.prefix.as_str()],
+        )));
+    }
+    for (name, value) in &ts.envs {
+        let shown = name.escape_debug().to_string();
+        if name.is_empty() || name.contains(['=', '\0']) || value.contains('\0') {
+            return Err(BuildError::validation(tf(
+                runique_i18n::keys::framework::build::error::TYPESCRIPT_ENV_INVALID,
+                &[ts.prefix.as_str(), shown.as_str()],
+            )));
+        }
+        if [SECRET_ENV, PORT_ENV]
+            .iter()
+            .any(|own| name.eq_ignore_ascii_case(own))
+        {
+            return Err(BuildError::validation(tf(
+                runique_i18n::keys::framework::build::error::TYPESCRIPT_ENV_RESERVED,
+                &[ts.prefix.as_str(), shown.as_str()],
             )));
         }
     }
@@ -213,6 +263,86 @@ mod tests {
         let envs: Vec<_> = std.get_envs().collect();
         assert_eq!(envs, [("API_TOKEN".as_ref(), Some("t".as_ref()))]);
         assert_eq!(ts.describe(), "bun jobs/main.ts");
+    }
+
+    #[test]
+    fn a_prefix_is_plain_path_segments() {
+        for raw in ["/api", "/v1/api", "/a-b_c.d~e", "/API2"] {
+            assert!(validate(&prefixes(&[raw]), &[]).is_ok(), "{raw}");
+        }
+        for raw in [
+            "/api//x", "/api/./x", "/api/..", "/a b", "/api?x", "/api#x", "/%2e%2e", "/api:x", "/é",
+        ] {
+            assert!(validate(&prefixes(&[raw]), &[]).is_err(), "{raw}");
+        }
+    }
+
+    #[test]
+    fn a_command_that_cannot_be_started_as_written_is_refused() {
+        let base = || TypeScriptStaging::new("/api");
+        for ts in [
+            base().program(""),
+            base().program("no\0de"),
+            base().entry(""),
+            base().entry("server/ma\0in.ts"),
+            base().arg("--x\0"),
+        ] {
+            assert!(validate(std::slice::from_ref(&ts), &[]).is_err(), "{ts:?}");
+        }
+        assert!(validate(&[base().arg("")], &[]).is_ok());
+    }
+
+    #[test]
+    fn a_zero_delay_is_refused() {
+        let base = || TypeScriptStaging::new("/api");
+        assert!(validate(&[base().timeout(Duration::ZERO)], &[]).is_err());
+        assert!(validate(&[base().ready_timeout(Duration::ZERO)], &[]).is_err());
+        assert!(validate(&[base().shutdown_timeout(Duration::ZERO)], &[]).is_ok());
+    }
+
+    #[test]
+    fn an_invalid_or_runique_s_variable_is_refused() {
+        let base = || TypeScriptStaging::new("/api");
+        for (name, value) in [
+            ("", "v"),
+            ("A=B", "v"),
+            ("A\0", "v"),
+            ("A", "v\0"),
+            (SECRET_ENV, "v"),
+            (PORT_ENV, "80"),
+            ("runique_proxy_secret", "v"),
+        ] {
+            assert!(
+                validate(&[base().env(name, value)], &[]).is_err(),
+                "{name:?}"
+            );
+        }
+        assert!(validate(&[base().env("NODE_ENV", "")], &[]).is_ok());
+    }
+
+    #[test]
+    fn an_executable_runs_alone_with_no_entry() {
+        let ts = TypeScriptStaging::new("/api")
+            .executable("./api")
+            .arg("--quiet")
+            .env("API_TOKEN", "t");
+        let command = (ts.command_factory())();
+        let std = command.as_std();
+        assert_eq!(std.get_program(), "./api");
+        let args: Vec<_> = std.get_args().collect();
+        assert_eq!(args, ["--quiet"]);
+        assert_eq!(ts.describe(), "./api");
+        assert!(validate(std::slice::from_ref(&ts), &[]).is_ok());
+    }
+
+    #[test]
+    fn an_empty_executable_is_refused_and_an_entry_comes_back_after_it() {
+        let empty = TypeScriptStaging::new("/api").executable("");
+        assert!(validate(&[empty], &[]).is_err());
+        let back = TypeScriptStaging::new("/api")
+            .executable("node")
+            .entry("server/main.ts");
+        assert_eq!(back.describe(), "node server/main.ts");
     }
 
     #[test]

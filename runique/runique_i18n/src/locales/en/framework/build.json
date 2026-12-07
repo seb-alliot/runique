@@ -72,10 +72,14 @@
     "admin_route_name_twice": "admin route name `{}` is declared more than once",
     "admin_template_missing": "{}: `{}`",
     "admin_template_unknown_variable_hint": "{} `{}`: `{}` (did you mean `{}`?)",
-    "typescript_prefix_invalid": "`with_typescript`: invalid prefix \"{}\": it must start with / and not be / alone, with no {, } or *",
+    "typescript_prefix_invalid": "`with_typescript`: invalid prefix \"{}\": it must start with / and not be / alone; each segment must be non-empty, neither . nor .., and made only of letters, digits, -, _, . and ~",
     "typescript_prefix_conflict": "`with_typescript`: prefix \"{}\" overlaps \"{}\"",
     "typescript_spawn_failed": "`with_typescript`: could not start \"{}\": {}",
-    "typescript_not_ready": "`with_typescript`: \"{}\" did not listen on port {} within {}"
+    "typescript_not_ready": "`with_typescript`: \"{}\" did not listen on port {} within {}",
+    "typescript_command_invalid": "`with_typescript`: \"{}\": the program and the entry must not be empty, and neither they nor the arguments may contain a NUL byte",
+    "typescript_env_invalid": "`with_typescript`: \"{}\": invalid variable \"{}\": the name must not be empty or contain = or a NUL byte, and the value must not contain a NUL byte",
+    "typescript_env_reserved": "`with_typescript`: \"{}\": the variable \"{}\" is set by Runique itself",
+    "typescript_timeout_zero": "`with_typescript`: \"{}\": timeout and ready_timeout must be greater than zero"
   },
   "hint": {
     "db_required": "Add .with_database(db) or .with_database_config(config) to your construction chain",

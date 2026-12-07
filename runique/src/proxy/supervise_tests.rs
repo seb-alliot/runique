@@ -17,7 +17,7 @@ use tokio::process::Command;
 
 use super::{
     PORT_ENV, SECRET_ENV, Upstream,
-    supervise::{Ended, RestartPolicy, State, prepare, until_ended},
+    supervise::{Ended, RestartPolicy, State, is_runtime_env, prepare, until_ended},
 };
 use crate::utils::{free_port, node_installed, response_text};
 
@@ -123,6 +123,7 @@ async fn a_missing_program_fails_at_once() {
 }
 
 #[tokio::test]
+#[serial_test::serial]
 async fn ready_when_something_listens_not_before() {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let open = Upstream::new(listener.local_addr().unwrap()).unwrap();
@@ -615,12 +616,15 @@ fn envs_of(command: &Command) -> std::collections::HashMap<String, Option<String
 
 #[test]
 #[serial_test::serial]
-fn an_inherited_secret_is_withheld_unless_the_command_sets_it() {
-    const INHERITED: &str = "RUNIQUE_TEST_INHERITED_TOKEN";
-    const SET: &str = "RUNIQUE_TEST_SET_TOKEN";
+fn only_the_system_allowlist_and_what_the_command_sets_are_handed_down() {
+    // Secrets no name filter would catch: only an allowlist does.
+    const INHERITED: [&str; 3] = ["SMTP_PASS", "DATABASE_URL_PG", "RUNIQUE_TEST_INHERITED"];
+    const SET: &str = "RUNIQUE_TEST_SET";
     // SAFETY: serialized with the other tests that change the environment.
     unsafe {
-        std::env::set_var(INHERITED, "theirs");
+        for name in INHERITED {
+            std::env::set_var(name, "theirs");
+        }
         std::env::set_var(SET, "theirs");
     }
     let mut command = Command::new("node");
@@ -628,18 +632,113 @@ fn an_inherited_secret_is_withheld_unless_the_command_sets_it() {
     let envs = envs_of(&prepare(command, "s", 1));
     // SAFETY: as above.
     unsafe {
-        std::env::remove_var(INHERITED);
+        for name in INHERITED {
+            std::env::remove_var(name);
+        }
         std::env::remove_var(SET);
     }
-    assert_eq!(envs.get(INHERITED), Some(&None));
+    for name in INHERITED {
+        assert!(!envs.contains_key(name), "{name}");
+    }
     assert_eq!(envs.get(SET), Some(&Some("mine".to_string())));
-    assert!(std::env::var_os("PATH").is_some());
-    assert!(
-        !envs.contains_key("PATH"),
-        "an inherited variable is left as it is"
-    );
+    // Windows writes it `Path`, and ignores the case of names.
+    let handed = envs
+        .iter()
+        .find(|(name, _)| {
+            if cfg!(windows) {
+                name.eq_ignore_ascii_case("PATH")
+            } else {
+                *name == "PATH"
+            }
+        })
+        .and_then(|(_, value)| value.clone());
+    assert_eq!(handed, std::env::var("PATH").ok());
     assert_eq!(envs.get(SECRET_ENV), Some(&Some("s".to_string())));
     assert_eq!(envs.get(PORT_ENV), Some(&Some("1".to_string())));
+    assert!(
+        envs.keys().all(|name| is_runtime_env(name.as_ref())
+            || [SET, SECRET_ENV, PORT_ENV].contains(&name.as_str())),
+        "{envs:?}"
+    );
+}
+
+#[test]
+fn a_system_variable_the_command_removes_is_not_handed_down() {
+    let mut command = Command::new("node");
+    command.env_remove("PATH");
+    let envs = envs_of(&prepare(command, "s", 1));
+    assert!(!envs.contains_key("PATH"));
+}
+
+#[test]
+fn the_secret_and_the_port_are_runique_s_whatever_the_command_sets() {
+    let mut command = Command::new("node");
+    command.env(SECRET_ENV, "forged").env(PORT_ENV, "80");
+    let envs = envs_of(&prepare(command, "s", 1));
+    assert_eq!(envs.get(SECRET_ENV), Some(&Some("s".to_string())));
+    assert_eq!(envs.get(PORT_ENV), Some(&Some("1".to_string())));
+}
+
+#[test]
+fn the_allowlist_holds_only_what_a_process_needs_to_run() {
+    assert!(is_runtime_env("PATH".as_ref()));
+    for secret in [
+        "DATABASE_URL",
+        "SMTP_PASS",
+        "AWS_ACCESS_KEY_ID",
+        "GITHUB_TOKEN",
+        "HOME",
+        "NODE_OPTIONS",
+    ] {
+        assert!(!is_runtime_env(secret.as_ref()), "{secret}");
+    }
+    #[cfg(windows)]
+    {
+        assert!(is_runtime_env("systemroot".as_ref()));
+        assert!(is_runtime_env("Path".as_ref()));
+        assert!(is_runtime_env("TEMP".as_ref()));
+    }
+    #[cfg(not(windows))]
+    {
+        assert!(is_runtime_env("LANG".as_ref()));
+        assert!(!is_runtime_env("path".as_ref()));
+        assert!(!is_runtime_env("TEMP".as_ref()));
+    }
+}
+
+#[tokio::test]
+#[serial_test::serial]
+async fn the_started_process_sees_none_of_the_server_s_environment() {
+    const INHERITED: &str = "RUNIQUE_TEST_SERVER_ONLY";
+    // SAFETY: serialized with the other tests that change the environment.
+    unsafe { std::env::set_var(INHERITED, "theirs") };
+    let mut command = if cfg!(windows) {
+        let mut command = Command::new("cmd");
+        command.args(["/C", "set"]);
+        command
+    } else {
+        let mut command = Command::new("sh");
+        command.args(["-c", "env"]);
+        command
+    };
+    command.env("RUNIQUE_TEST_EXPLICIT", "passed");
+    let output = prepare(command, "s", 1)
+        .stdin(std::process::Stdio::null())
+        .output()
+        .await
+        .expect("the command starts");
+    // SAFETY: as above.
+    unsafe { std::env::remove_var(INHERITED) };
+    assert!(output.status.success());
+    let names: Vec<String> = String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .filter_map(|line| {
+            line.split_once('=')
+                .map(|(name, _)| name.to_ascii_uppercase())
+        })
+        .collect();
+    assert!(!names.iter().any(|name| name == INHERITED), "{names:?}");
+    assert!(names.iter().any(|name| name == "RUNIQUE_TEST_EXPLICIT"));
 }
 
 #[cfg(unix)]
@@ -654,4 +753,171 @@ async fn the_process_runs_in_a_group_of_its_own() {
     let _ = child.kill().await;
     assert_eq!(group, pid);
     assert_ne!(group, ours);
+}
+
+/// A launcher starting `sleep 300` in the background, writing its pid to
+/// `pid_file`, then running `then`.
+#[cfg(unix)]
+fn launcher(pid_file: &std::path::Path, then: &str) -> Command {
+    let mut command = Command::new("sh");
+    command.arg("-c").arg(format!(
+        "sleep 300 & echo $! > '{}'; {then}",
+        pid_file.display()
+    ));
+    command
+}
+
+/// The pid the launcher wrote, once written.
+#[cfg(unix)]
+async fn descendant(pid_file: &std::path::Path) -> libc::pid_t {
+    let read = || {
+        std::fs::read_to_string(pid_file)
+            .ok()
+            .and_then(|text| text.trim().parse::<libc::pid_t>().ok())
+    };
+    assert!(until(Duration::from_secs(5), || read().is_some()).await);
+    read().unwrap()
+}
+
+/// Gone, or a zombie waiting for whoever adopted it.
+#[cfg(unix)]
+fn dead(pid: libc::pid_t) -> bool {
+    match std::fs::read_to_string(format!("/proc/{pid}/stat")) {
+        Err(_) => true,
+        Ok(stat) => stat
+            .rsplit_once(')')
+            .is_some_and(|(_, rest)| rest.trim_start().starts_with('Z')),
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn a_descendant_dies_with_the_launcher_that_exits() {
+    let pid_file = std::env::temp_dir().join(format!("runique-tree-exit-{}", std::process::id()));
+    let _ = std::fs::remove_file(&pid_file);
+    let upstream = Upstream::local(free_port(Ipv4Addr::LOCALHOST.into()).unwrap())
+        .spawn(launcher(&pid_file, "exit 0"))
+        .unwrap();
+    let sleep = descendant(&pid_file).await;
+    assert!(until(Duration::from_secs(10), || upstream.is_down()).await);
+    assert!(
+        until(Duration::from_secs(5), || dead(sleep)).await,
+        "pid {sleep}"
+    );
+    let _ = std::fs::remove_file(&pid_file);
+}
+
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn a_descendant_dies_when_runique_stops_the_launcher() {
+    let pid_file = std::env::temp_dir().join(format!("runique-tree-stop-{}", std::process::id()));
+    let _ = std::fs::remove_file(&pid_file);
+    // `cat` quits when stdin closes, as asked; the `sleep` doesn't care.
+    let upstream = Upstream::local(free_port(Ipv4Addr::LOCALHOST.into()).unwrap())
+        .shutdown_grace(Duration::from_secs(2))
+        .spawn(launcher(&pid_file, "cat"))
+        .unwrap();
+    let sleep = descendant(&pid_file).await;
+    upstream.shutdown().await;
+    assert!(
+        until(Duration::from_secs(5), || dead(sleep)).await,
+        "pid {sleep}"
+    );
+    let _ = std::fs::remove_file(&pid_file);
+}
+
+/// Node starting `ping` for 300 s, writing its pid to `pid_file`, then
+/// quitting at once or once its stdin closes. `detached`: otherwise Node puts
+/// its children in a job of its own, which kills them with it, and the test
+/// would see Node's job, not Runique's.
+#[cfg(windows)]
+fn node_launcher(pid_file: &std::path::Path, quit_at_once: bool) -> Command {
+    let then = if quit_at_once {
+        "process.exit(0);"
+    } else {
+        "process.stdin.on('close', () => process.exit(0)); process.stdin.resume();"
+    };
+    let script = format!(
+        "const c = require('child_process').spawn('ping', ['-n', '300', '127.0.0.1'], {{ stdio: 'ignore', detached: true }}); \
+         require('fs').writeFileSync({:?}, String(c.pid)); {then}",
+        pid_file.display().to_string()
+    );
+    let mut command = Command::new("node");
+    command.arg("-e").arg(script);
+    command
+}
+
+#[cfg(windows)]
+async fn windows_descendant(pid_file: &std::path::Path) -> u32 {
+    let read = || {
+        std::fs::read_to_string(pid_file)
+            .ok()
+            .and_then(|text| text.trim().parse::<u32>().ok())
+    };
+    assert!(until(Duration::from_secs(15), || read().is_some()).await);
+    read().unwrap()
+}
+
+/// Still running, as Windows says it: a process gone can't be opened, or
+/// has an exit code.
+#[cfg(windows)]
+fn windows_alive(pid: u32) -> bool {
+    use windows_sys::Win32::{
+        Foundation::{CloseHandle, STILL_ACTIVE},
+        System::Threading::{GetExitCodeProcess, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION},
+    };
+    // SAFETY: opened to read its exit code only, closed below.
+    let process = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) };
+    if process.is_null() {
+        return false;
+    }
+    let mut code = 0u32;
+    // SAFETY: one `u32` written.
+    let read = unsafe { GetExitCodeProcess(process, &mut code) };
+    // SAFETY: closed once.
+    unsafe { CloseHandle(process) };
+    read != 0 && code == STILL_ACTIVE as u32
+}
+
+#[cfg(windows)]
+#[tokio::test]
+async fn a_descendant_dies_with_the_launcher_that_exits_on_windows() {
+    if !node_installed() {
+        eprintln!("node absent: test skipped");
+        return;
+    }
+    let pid_file = std::env::temp_dir().join(format!("runique-tree-exit-{}", std::process::id()));
+    let _ = std::fs::remove_file(&pid_file);
+    let upstream = Upstream::local(free_port(Ipv4Addr::LOCALHOST.into()).unwrap())
+        .spawn(node_launcher(&pid_file, true))
+        .unwrap();
+    let ping = windows_descendant(&pid_file).await;
+    assert!(until(Duration::from_secs(15), || upstream.is_down()).await);
+    assert!(
+        until(Duration::from_secs(10), || !windows_alive(ping)).await,
+        "pid {ping}"
+    );
+    let _ = std::fs::remove_file(&pid_file);
+}
+
+#[cfg(windows)]
+#[tokio::test]
+async fn a_descendant_dies_when_runique_stops_the_launcher_on_windows() {
+    if !node_installed() {
+        eprintln!("node absent: test skipped");
+        return;
+    }
+    let pid_file = std::env::temp_dir().join(format!("runique-tree-stop-{}", std::process::id()));
+    let _ = std::fs::remove_file(&pid_file);
+    let upstream = Upstream::local(free_port(Ipv4Addr::LOCALHOST.into()).unwrap())
+        .shutdown_grace(Duration::from_secs(2))
+        .spawn(node_launcher(&pid_file, false))
+        .unwrap();
+    let ping = windows_descendant(&pid_file).await;
+    upstream.shutdown().await;
+    assert!(
+        until(Duration::from_secs(10), || !windows_alive(ping)).await,
+        "pid {ping}"
+    );
+    let _ = std::fs::remove_file(&pid_file);
 }

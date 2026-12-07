@@ -289,19 +289,26 @@ fn each_upstream_draws_its_own_secret_and_never_prints_it() {
 }
 
 #[test]
-fn secrets_of_the_environment_are_not_handed_down() {
+fn reserved_headers_spelled_with_underscores_are_dropped_too() {
+    let mut h = HeaderMap::new();
     for name in [
-        "SECRET_KEY",
-        "DATABASE_URL",
-        "SMTP_PASSWORD",
-        "github_token",
-        "API_SECRET",
+        "x_runique_user_id",
+        "X_Runique_Rank",
+        "x-runique_username",
+        "x_forwarded_for",
+        "x_real_ip",
+        "forwarded",
+        "x_forwarded-host",
     ] {
-        assert!(is_sensitive_env(name), "{name}");
+        h.insert(
+            HeaderName::from_bytes(name.as_bytes()).unwrap(),
+            HeaderValue::from_static("forged"),
+        );
     }
-    for name in ["PATH", "NODE_ENV", "PORT", "DEBUG"] {
-        assert!(!is_sensitive_env(name), "{name}");
-    }
+    h.insert("x_other", HeaderValue::from_static("kept"));
+    sanitize_request_headers(&mut h);
+    assert_eq!(h.len(), 1, "{h:?}");
+    assert_eq!(h.get("x_other").unwrap(), "kept");
 }
 
 #[test]
@@ -441,6 +448,27 @@ fn an_unreadable_or_nameless_set_cookie_is_dropped() {
         .map(|v| v.to_str().unwrap())
         .collect();
     assert_eq!(kept, ["idx=1", "theme=dark"]);
+}
+
+#[test]
+fn cors_and_the_csrf_token_of_the_upstream_are_dropped() {
+    let mut h = HeaderMap::new();
+    for name in [
+        "access-control-allow-origin",
+        "access-control-allow-credentials",
+        "access-control-allow-headers",
+        "access-control-expose-headers",
+        "x-csrf-token",
+    ] {
+        h.insert(name, HeaderValue::from_static("forged"));
+    }
+    h.insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("application/json"),
+    );
+    sanitize_response_headers(&mut h);
+    assert_eq!(h.len(), 1, "{h:?}");
+    assert!(h.contains_key(header::CONTENT_TYPE));
 }
 
 /// A connection to `addr`, as the connector's `HttpConnector` opens it.

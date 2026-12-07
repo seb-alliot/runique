@@ -72,10 +72,14 @@
     "admin_route_name_twice": "имя маршрута админки `{}` объявлено более одного раза",
     "admin_template_missing": "{}: `{}`",
     "admin_template_unknown_variable_hint": "{} `{}`: `{}` (возможно, вы имели в виду `{}`?)",
-    "typescript_prefix_invalid": "`with_typescript`: недопустимый префикс \"{}\": он должен начинаться с /, не быть одним /, без {, } и *",
+    "typescript_prefix_invalid": "`with_typescript`: недопустимый префикс \"{}\": он должен начинаться с / и не быть одним /; каждый сегмент должен быть непустым, не . и не .., и состоять только из букв, цифр, -, _, . и ~",
     "typescript_prefix_conflict": "`with_typescript`: префикс \"{}\" пересекается с \"{}\"",
     "typescript_spawn_failed": "`with_typescript`: не удалось запустить \"{}\": {}",
-    "typescript_not_ready": "`with_typescript`: \"{}\" не начал слушать порт {} за {}"
+    "typescript_not_ready": "`with_typescript`: \"{}\" не начал слушать порт {} за {}",
+    "typescript_command_invalid": "`with_typescript`: \"{}\": программа и точка входа не должны быть пустыми, и ни они, ни аргументы не должны содержать байт NUL",
+    "typescript_env_invalid": "`with_typescript`: \"{}\": недопустимая переменная \"{}\": имя не должно быть пустым или содержать = или байт NUL, а значение не должно содержать байт NUL",
+    "typescript_env_reserved": "`with_typescript`: \"{}\": переменную \"{}\" задаёт сам Runique",
+    "typescript_timeout_zero": "`with_typescript`: \"{}\": timeout и ready_timeout должны быть больше нуля"
   },
   "hint": {
     "db_required": "Добавьте .with_database(db) или .with_database_config(config) в цепочку построения",

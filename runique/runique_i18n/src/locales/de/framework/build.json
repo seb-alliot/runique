@@ -72,10 +72,14 @@
     "admin_route_name_twice": "Admin-Routenname `{}` ist mehrfach deklariert",
     "admin_template_missing": "{}: `{}`",
     "admin_template_unknown_variable_hint": "{} `{}`: `{}` (meinten Sie `{}`?)",
-    "typescript_prefix_invalid": "`with_typescript`: ungültiges Präfix \"{}\": es muss mit / beginnen, darf nicht nur / sein und kein {, } oder * enthalten",
+    "typescript_prefix_invalid": "`with_typescript`: ungültiges Präfix \"{}\": es muss mit / beginnen und darf nicht nur / sein; jedes Segment muss nicht leer, weder . noch .. sein und nur aus Buchstaben, Ziffern, -, _, . und ~ bestehen",
     "typescript_prefix_conflict": "`with_typescript`: das Präfix \"{}\" überschneidet sich mit \"{}\"",
     "typescript_spawn_failed": "`with_typescript`: \"{}\" konnte nicht gestartet werden: {}",
-    "typescript_not_ready": "`with_typescript`: \"{}\" lauschte nicht auf Port {} nach {}"
+    "typescript_not_ready": "`with_typescript`: \"{}\" lauschte nicht auf Port {} nach {}",
+    "typescript_command_invalid": "`with_typescript`: \"{}\": Programm und Einstiegspunkt dürfen nicht leer sein, und weder sie noch die Argumente dürfen ein NUL-Byte enthalten",
+    "typescript_env_invalid": "`with_typescript`: \"{}\": ungültige Variable \"{}\": der Name darf weder leer sein noch = oder ein NUL-Byte enthalten, und der Wert darf kein NUL-Byte enthalten",
+    "typescript_env_reserved": "`with_typescript`: \"{}\": die Variable \"{}\" wird von Runique selbst gesetzt",
+    "typescript_timeout_zero": "`with_typescript`: \"{}\": timeout und ready_timeout müssen größer als null sein"
   },
   "hint": {
     "db_required": "Fügen Sie .with_database(db) oder .with_database_config(config) zu Ihrer Builder-Kette hinzu",

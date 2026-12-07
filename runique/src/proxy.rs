@@ -331,9 +331,9 @@ impl Upstream {
     /// - [`SECRET_ENV`] and [`PORT_ENV`];
     /// - a piped stdin: it closes when Runique stops, however it stops, so the
     ///   process can exit on it (see the recipe in the docs);
-    /// - none of the inherited variables holding a secret (`SECRET_KEY`,
-    ///   `DATABASE_URL`, any name containing `PASSWORD`, `SECRET` or `TOKEN`),
-    ///   unless `command` sets one explicitly.
+    /// - of the inherited environment, only what the operating system needs
+    ///   (`PATH`, locale, temporary directory): any other variable reaches it
+    ///   only when `command` sets it.
     ///
     /// The process is killed when the last clone of this `Upstream` is dropped.
     /// It is not started again if it stops: the proxy then answers 503 (see
@@ -559,15 +559,6 @@ fn caused_by<Cause: StdError + 'static>(error: &(dyn StdError + 'static)) -> boo
     false
 }
 
-/// An inherited variable a spawned process doesn't get unless asked.
-fn is_sensitive_env(name: &str) -> bool {
-    let upper = name.to_ascii_uppercase();
-    upper == "DATABASE_URL"
-        || ["SECRET", "PASSWORD", "TOKEN"]
-            .iter()
-            .any(|word| upper.contains(word))
-}
-
 /// Drops the headers named by `Connection`, then the hop-by-hop ones.
 fn drop_hop_by_hop(headers: &mut HeaderMap) {
     let named: Vec<HeaderName> = headers
@@ -588,18 +579,23 @@ fn drop_hop_by_hop(headers: &mut HeaderMap) {
 /// What the client sent that the upstream must not believe or see.
 fn sanitize_request_headers(headers: &mut HeaderMap) {
     drop_hop_by_hop(headers);
-    for name in CLIENT_FORWARDING {
-        headers.remove(name);
-    }
-    let runique: Vec<HeaderName> = headers
+    let forged: Vec<HeaderName> = headers
         .keys()
-        .filter(|name| name.as_str().starts_with(RUNIQUE_PREFIX))
+        .filter(|name| is_reserved(name))
         .cloned()
         .collect();
-    for name in runique {
+    for name in forged {
         headers.remove(name);
     }
     strip_session_cookie(headers);
+}
+
+/// A header only Runique may write: its own, or one naming the client's
+/// address. Also spelled with `_`: some servers (WSGI, CGI) read
+/// `x_runique_user_id` as `x-runique-user-id`.
+fn is_reserved(name: &HeaderName) -> bool {
+    let name = name.as_str().replace('_', "-");
+    name.starts_with(RUNIQUE_PREFIX) || CLIENT_FORWARDING.contains(&name.as_str())
 }
 
 /// Keeps every cookie but the session's.
@@ -660,9 +656,19 @@ fn rank_name(rang: Rang) -> &'static str {
     }
 }
 
-/// Hop-by-hop headers, and any `Set-Cookie` that would replace the session's.
+/// Hop-by-hop headers, any `Set-Cookie` that would replace the session's, and
+/// what only Runique answers: CORS (its `CorsConfig` alone decides which
+/// sites may read a response) and the CSRF token.
 fn sanitize_response_headers(headers: &mut HeaderMap) {
     drop_hop_by_hop(headers);
+    let runique_s: Vec<HeaderName> = headers
+        .keys()
+        .filter(|name| is_answered_by_runique(name))
+        .cloned()
+        .collect();
+    for name in runique_s {
+        headers.remove(name);
+    }
     let kept: Vec<HeaderValue> = headers
         .get_all(header::SET_COOKIE)
         .iter()
@@ -680,6 +686,12 @@ fn sanitize_response_headers(headers: &mut HeaderMap) {
     for value in kept {
         headers.append(header::SET_COOKIE, value);
     }
+}
+
+/// A response header the upstream may not set.
+fn is_answered_by_runique(name: &HeaderName) -> bool {
+    let name = name.as_str();
+    name.starts_with("access-control-") || name == "x-csrf-token"
 }
 
 pub(crate) mod supervise;

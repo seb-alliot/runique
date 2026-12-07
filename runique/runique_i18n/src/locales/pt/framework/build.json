@@ -72,10 +72,14 @@
     "admin_route_name_twice": "o nome de rota admin `{}` está declarado mais de uma vez",
     "admin_template_missing": "{}: `{}`",
     "admin_template_unknown_variable_hint": "{} `{}`: `{}` (você quis dizer `{}`?)",
-    "typescript_prefix_invalid": "`with_typescript`: prefixo \"{}\" inválido: deve começar por / sem ser / sozinho, sem {, } nem *",
+    "typescript_prefix_invalid": "`with_typescript`: prefixo \"{}\" inválido: deve começar por / sem ser / sozinho; cada segmento deve ser não vazio, nem . nem .., e conter apenas letras, dígitos, -, _, . e ~",
     "typescript_prefix_conflict": "`with_typescript`: o prefixo \"{}\" sobrepõe-se a \"{}\"",
     "typescript_spawn_failed": "`with_typescript`: não foi possível iniciar \"{}\": {}",
-    "typescript_not_ready": "`with_typescript`: \"{}\" não escutava na porta {} após {}"
+    "typescript_not_ready": "`with_typescript`: \"{}\" não escutava na porta {} após {}",
+    "typescript_command_invalid": "`with_typescript`: \"{}\": o programa e a entrada não podem estar vazios, e nem eles nem os argumentos podem conter um byte NUL",
+    "typescript_env_invalid": "`with_typescript`: \"{}\": variável \"{}\" inválida: o nome não pode estar vazio nem conter = ou um byte NUL, e o valor não pode conter um byte NUL",
+    "typescript_env_reserved": "`with_typescript`: \"{}\": a variável \"{}\" é definida pelo próprio Runique",
+    "typescript_timeout_zero": "`with_typescript`: \"{}\": timeout e ready_timeout devem ser maiores que zero"
   },
   "hint": {
     "db_required": "Adicione .with_database(db) ou .with_database_config(config) à sua cadeia de construção",
