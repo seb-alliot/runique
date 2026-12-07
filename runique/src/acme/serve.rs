@@ -232,6 +232,9 @@ impl RuniqueApp {
                     .into_make_service_with_connect_info::<SocketAddr>(),
             )
             .await?;
+        // After the requests in flight: a forwarded one still gets its answer.
+        #[cfg(feature = "proxy")]
+        crate::proxy::shutdown_all(&self.upstreams).await;
 
         Ok(())
     }

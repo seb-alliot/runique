@@ -1,0 +1,191 @@
+//! `with_typescript` end to end: a whole app built by the builder, a real
+//! Node process behind its prefix. Skipped (with a message) without `node`.
+use std::{
+    path::PathBuf,
+    time::{Duration, Instant},
+};
+
+use axum::{
+    Router,
+    body::{Body, to_bytes},
+    http::{Request, StatusCode},
+    response::Response,
+};
+use runique::{
+    app::{RuniqueApp, staging::TypeScriptStaging},
+    config::RuniqueConfig,
+    errors::BuildError,
+};
+use sea_orm::Database;
+use serial_test::serial;
+use tower::ServiceExt;
+
+/// Echoes what it got; `/api/crash` makes it exit (to be started again).
+const SERVER: &str = r#"
+import { createServer } from 'node:http';
+import { timingSafeEqual } from 'node:crypto';
+
+const secret = Buffer.from(process.env.RUNIQUE_PROXY_SECRET ?? '');
+const fromRunique = (req) => {
+  const sent = Buffer.from(String(req.headers['x-runique-proxy-secret'] ?? ''));
+  return secret.length > 0 && sent.length === secret.length && timingSafeEqual(sent, secret);
+};
+
+createServer((req, res) => {
+  if (req.url === '/api/crash') process.exit(1);
+  res.writeHead(200, { 'Content-Type': 'application/json' });
+  res.end(JSON.stringify({ fromRunique: fromRunique(req), url: req.url, pid: process.pid }));
+}).listen(Number(process.env.RUNIQUE_PROXY_PORT), '127.0.0.1');
+
+process.stdin.on('close', () => process.exit(0));
+process.stdin.resume();
+"#;
+
+fn node_installed() -> bool {
+    std::process::Command::new("node")
+        .arg("--version")
+        .output()
+        .is_ok_and(|out| out.status.success())
+}
+
+/// A script in its own temporary folder.
+fn script(name: &str, body: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("runique-ts-{}-{name}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("main.mjs");
+    std::fs::write(&path, body).unwrap();
+    path
+}
+
+async fn build(
+    prefix: &str,
+    ts: impl FnOnce(TypeScriptStaging) -> TypeScriptStaging,
+) -> Result<RuniqueApp, BuildError> {
+    let mut config = RuniqueConfig::from_env();
+    config.dev = true;
+    config.server.secret_key = "a-long-enough-test-secret-key-for-production-0123456789".into();
+    RuniqueApp::builder(config)
+        .with_database(Database::connect("sqlite::memory:").await.unwrap())
+        .with_typescript(prefix, ts)
+        .build()
+        .await
+}
+
+async fn get(app: &Router, uri: &str) -> Response {
+    app.clone()
+        .oneshot(Request::get(uri).body(Body::empty()).unwrap())
+        .await
+        .unwrap()
+}
+
+async fn json(res: Response) -> serde_json::Value {
+    let bytes = to_bytes(res.into_body(), usize::MAX).await.unwrap();
+    serde_json::from_slice(&bytes).unwrap()
+}
+
+#[tokio::test]
+#[serial]
+async fn the_prefix_is_served_by_node_behind_every_middleware() {
+    if !node_installed() {
+        eprintln!("node absent: test skipped");
+        return;
+    }
+    let entry = script("serve", SERVER);
+    let app = build("/api", |ts| ts.entry(&entry))
+        .await
+        .expect("app builds")
+        .router;
+
+    // The prefix alone and a path under it, with the query.
+    for (uri, seen) in [("/api", "/api"), ("/api/users/7?x=1", "/api/users/7?x=1")] {
+        let res = get(&app, uri).await;
+        assert_eq!(res.status(), StatusCode::OK, "{uri}");
+        // Set by Runique's middlewares, not by Node.
+        assert!(
+            res.headers().contains_key("x-content-type-options"),
+            "{uri}"
+        );
+        assert!(res.headers().contains_key("x-csrf-token"), "{uri}");
+        let body = json(res).await;
+        assert_eq!(body["url"], seen);
+        assert_eq!(body["fromRunique"], true);
+    }
+
+    // A form posted without token: the proxy refuses it.
+    let form = Request::post("/api/items")
+        .header("content-type", "application/x-www-form-urlencoded")
+        .body(Body::from("a=1"))
+        .unwrap();
+    assert_eq!(
+        app.clone().oneshot(form).await.unwrap().status(),
+        StatusCode::FORBIDDEN
+    );
+}
+
+#[tokio::test]
+#[serial]
+async fn node_that_crashes_is_started_again() {
+    if !node_installed() {
+        eprintln!("node absent: test skipped");
+        return;
+    }
+    let entry = script("restart", SERVER);
+    let app = build("/api", |ts| ts.entry(&entry))
+        .await
+        .expect("app builds")
+        .router;
+    let first = json(get(&app, "/api/ping").await).await["pid"].clone();
+
+    // Node exits on this one: no answer to forward.
+    let _ = get(&app, "/api/crash").await;
+
+    // Back after the first wait (1 s), with another process.
+    let deadline = Instant::now() + Duration::from_secs(15);
+    let again = loop {
+        let res = get(&app, "/api/ping").await;
+        if res.status() == StatusCode::OK {
+            break json(res).await["pid"].clone();
+        }
+        assert!(Instant::now() < deadline, "node never came back");
+        tokio::time::sleep(Duration::from_millis(200)).await;
+    };
+    assert_ne!(first, again, "a new process answers");
+}
+
+#[tokio::test]
+#[serial]
+async fn the_build_fails_when_node_cannot_listen() {
+    if !node_installed() {
+        eprintln!("node absent: test skipped");
+        return;
+    }
+    // Exits at once, every time: given up after its restart, well before
+    // the 30 s allowed to listen.
+    let entry = script("dies", "process.exit(1);");
+    let start = Instant::now();
+    let built = build("/api", |ts| {
+        ts.entry(&entry)
+            .max_restarts(1)
+            .ready_timeout(Duration::from_secs(30))
+    })
+    .await;
+    assert!(built.is_err());
+    assert!(
+        start.elapsed() < Duration::from_secs(15),
+        "{:?}",
+        start.elapsed()
+    );
+}
+
+#[tokio::test]
+#[serial]
+async fn the_build_fails_on_a_missing_program_or_a_taken_prefix() {
+    let missing = build("/api", |ts| ts.program("runique-no-such-program-0f3a")).await;
+    assert!(missing.is_err());
+
+    let on_statics = build("/static", |ts| ts.program("runique-no-such-program-0f3a")).await;
+    assert!(on_statics.is_err());
+
+    let root = build("/", |ts| ts).await;
+    assert!(root.is_err());
+}

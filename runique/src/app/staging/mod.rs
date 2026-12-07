@@ -5,6 +5,8 @@ mod applicator;
 pub mod core;
 pub mod middleware;
 pub mod statics;
+#[cfg(feature = "proxy")]
+pub mod typescript;
 
 pub use core::CoreStaging;
 
@@ -12,3 +14,5 @@ pub use core::CoreStaging;
 pub use admin::AdminStaging;
 pub use middleware::MiddlewareStaging;
 pub use statics::StaticStaging;
+#[cfg(feature = "proxy")]
+pub use typescript::TypeScriptStaging;

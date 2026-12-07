@@ -24,6 +24,9 @@ pub struct RuniqueApp {
     /// Keeps the non-blocking log file writers alive for the app's lifetime.
     /// Dropping these flushes and stops the background writer threads.
     pub _log_guards: Vec<tracing_appender::non_blocking::WorkerGuard>,
+    /// The `with_typescript` processes, stopped once the server is done.
+    #[cfg(feature = "proxy")]
+    pub(crate) upstreams: Vec<crate::proxy::Upstream>,
 }
 
 /// The startup line naming the database: its engine and, when the environment
@@ -149,15 +152,26 @@ impl RuniqueApp {
         }
 
         let listener = TcpListener::bind(&addr).await?;
+        self.serve_until(listener, shutdown_signal()).await
+    }
 
+    /// Serves until `stop` resolves, lets the requests in flight finish, then
+    /// stops the `with_typescript` processes — in that order, so a request
+    /// forwarded to one of them still gets its answer.
+    pub(crate) async fn serve_until(
+        self,
+        listener: TcpListener,
+        stop: impl std::future::Future<Output = ()> + Send + 'static,
+    ) -> Result<(), Box<dyn Error>> {
         axum::serve(
             listener,
             self.router
                 .into_make_service_with_connect_info::<SocketAddr>(),
         )
-        .with_graceful_shutdown(shutdown_signal())
+        .with_graceful_shutdown(stop)
         .await?;
-
+        #[cfg(feature = "proxy")]
+        crate::proxy::shutdown_all(&self.upstreams).await;
         Ok(())
     }
 }

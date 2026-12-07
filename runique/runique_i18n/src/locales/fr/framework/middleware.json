@@ -17,7 +17,11 @@
     "proxy_unreachable": "proxy : serveur amont injoignable",
     "proxy_timeout": "proxy : le serveur amont n'a pas répondu à temps",
     "proxy_body_too_large": "proxy : corps de requête au-delà de la limite",
-    "proxy_spawn_failed": "proxy : impossible de lancer le processus amont"
+    "proxy_spawn_failed": "proxy : impossible de lancer le processus amont",
+    "proxy_exited": "proxy : le processus amont s'est arrêté",
+    "proxy_restarting": "proxy : relance du processus amont ({}/{}) dans {}",
+    "proxy_gave_up": "proxy : processus amont arrêté définitivement, ses routes répondent 503",
+    "proxy_killed_at_stop": "proxy : le processus amont ne s'est pas arrêté en {}, il a été tué"
   },
   "label": {
     "no_host": "<aucun hôte>",

@@ -17,7 +17,11 @@
     "proxy_unreachable": "proxy: upstream unreachable",
     "proxy_timeout": "proxy: upstream did not answer in time",
     "proxy_body_too_large": "proxy: request body over the limit",
-    "proxy_spawn_failed": "proxy: could not start the upstream process"
+    "proxy_spawn_failed": "proxy: could not start the upstream process",
+    "proxy_exited": "proxy: upstream process exited",
+    "proxy_restarting": "proxy: restarting the upstream process ({}/{}) in {}",
+    "proxy_gave_up": "proxy: upstream process stopped for good, its routes answer 503",
+    "proxy_killed_at_stop": "proxy: the upstream process did not stop within {}, killed"
   },
   "label": {
     "no_host": "<no host>",

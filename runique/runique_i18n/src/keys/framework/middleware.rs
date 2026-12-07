@@ -22,6 +22,10 @@ pub mod log {
     pub const PROXY_BODY_TOO_LARGE: &str = "framework.middleware.log.proxy_body_too_large";
     pub const PROXY_CSRF_HEADER_REQUIRED: &str =
         "framework.middleware.log.proxy_csrf_header_required";
+    pub const PROXY_EXITED: &str = "framework.middleware.log.proxy_exited";
+    pub const PROXY_GAVE_UP: &str = "framework.middleware.log.proxy_gave_up";
+    pub const PROXY_KILLED_AT_STOP: &str = "framework.middleware.log.proxy_killed_at_stop";
+    pub const PROXY_RESTARTING: &str = "framework.middleware.log.proxy_restarting";
     pub const PROXY_SPAWN_FAILED: &str = "framework.middleware.log.proxy_spawn_failed";
     pub const PROXY_TIMEOUT: &str = "framework.middleware.log.proxy_timeout";
     pub const PROXY_UNREACHABLE: &str = "framework.middleware.log.proxy_unreachable";

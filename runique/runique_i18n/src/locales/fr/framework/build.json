@@ -71,7 +71,11 @@
     "admin_view_overridden_twice": "la vue admin {} du modèle `{}` est remplacée plus d'une fois",
     "admin_route_name_twice": "le nom de route admin `{}` est déclaré plus d'une fois",
     "admin_template_missing": "{} : `{}`",
-    "admin_template_unknown_variable_hint": "{} `{}` : `{}` (vouliez-vous dire `{}` ?)"
+    "admin_template_unknown_variable_hint": "{} `{}` : `{}` (vouliez-vous dire `{}` ?)",
+    "typescript_prefix_invalid": "`with_typescript` : préfixe « {} » invalide : il doit commencer par / sans être / seul, sans {, } ni *",
+    "typescript_prefix_conflict": "`with_typescript` : le préfixe « {} » chevauche « {} »",
+    "typescript_spawn_failed": "`with_typescript` : impossible de lancer « {} » : {}",
+    "typescript_not_ready": "`with_typescript` : « {} » n'écoutait pas sur le port {} au bout de {}"
   },
   "hint": {
     "db_required": "Ajoutez .with_database(db) ou .with_database_config(config) à votre chaîne de construction",

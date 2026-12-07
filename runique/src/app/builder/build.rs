@@ -123,6 +123,9 @@ impl<P> RuniqueAppBuilder<P> {
             routes::router_reset_password(router, &engine, self.password_reset, admin_reset);
         #[cfg(feature = "admin")]
         let router = routes::router_admin(router, &engine, self.admin, &integrity).await?;
+        // Mounted before the middlewares: they all apply to it.
+        #[cfg(feature = "proxy")]
+        let (router, upstreams) = super::typescript::mount(router, self.typescript).await?;
         routes::log_url_registry(&engine);
 
         let router = middleware.apply_middleware(router, engine.clone())?;
@@ -145,6 +148,8 @@ impl<P> RuniqueAppBuilder<P> {
             engine,
             router,
             _log_guards: log_guards,
+            #[cfg(feature = "proxy")]
+            upstreams,
         })
     }
 }

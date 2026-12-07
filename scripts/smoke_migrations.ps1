@@ -140,7 +140,7 @@ $Result = @{}
 try {
     # Build unique du CLI runique (compile la lib lourde une seule fois).
     Write-Host "--- build CLI runique (une fois) ---"
-    cargo build -q -p runique --bin runique
+    cargo build -q -p runique-cli
     if ($LASTEXITCODE -ne 0) { Write-Host "ECHEC: build du CLI runique"; exit 1 }
 
     # Docker uniquement si PG/MySQL sont demandes.

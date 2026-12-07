@@ -71,7 +71,11 @@
     "admin_view_overridden_twice": "представление админки {} модели `{}` заменено более одного раза",
     "admin_route_name_twice": "имя маршрута админки `{}` объявлено более одного раза",
     "admin_template_missing": "{}: `{}`",
-    "admin_template_unknown_variable_hint": "{} `{}`: `{}` (возможно, вы имели в виду `{}`?)"
+    "admin_template_unknown_variable_hint": "{} `{}`: `{}` (возможно, вы имели в виду `{}`?)",
+    "typescript_prefix_invalid": "`with_typescript`: недопустимый префикс \"{}\": он должен начинаться с /, не быть одним /, без {, } и *",
+    "typescript_prefix_conflict": "`with_typescript`: префикс \"{}\" пересекается с \"{}\"",
+    "typescript_spawn_failed": "`with_typescript`: не удалось запустить \"{}\": {}",
+    "typescript_not_ready": "`with_typescript`: \"{}\" не начал слушать порт {} за {}"
   },
   "hint": {
     "db_required": "Добавьте .with_database(db) или .with_database_config(config) в цепочку построения",

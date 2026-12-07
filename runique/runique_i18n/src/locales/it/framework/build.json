@@ -71,7 +71,11 @@
     "admin_view_overridden_twice": "la vista admin {} del modello `{}` è sostituita più di una volta",
     "admin_route_name_twice": "il nome di rotta admin `{}` è dichiarato più di una volta",
     "admin_template_missing": "{}: `{}`",
-    "admin_template_unknown_variable_hint": "{} `{}`: `{}` (intendevi `{}`?)"
+    "admin_template_unknown_variable_hint": "{} `{}`: `{}` (intendevi `{}`?)",
+    "typescript_prefix_invalid": "`with_typescript`: prefisso \"{}\" non valido: deve iniziare con / senza essere / da solo, senza {, } né *",
+    "typescript_prefix_conflict": "`with_typescript`: il prefisso \"{}\" si sovrappone a \"{}\"",
+    "typescript_spawn_failed": "`with_typescript`: impossibile avviare \"{}\": {}",
+    "typescript_not_ready": "`with_typescript`: \"{}\" non era in ascolto sulla porta {} dopo {}"
   },
   "hint": {
     "db_required": "Aggiungi .with_database(db) o .with_database_config(config) alla tua catena di costruzione",

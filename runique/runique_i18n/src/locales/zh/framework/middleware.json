@@ -17,7 +17,11 @@
     "proxy_unreachable": "代理：无法连接上游服务器",
     "proxy_timeout": "代理：上游服务器未及时响应",
     "proxy_body_too_large": "代理：请求体超出限制",
-    "proxy_spawn_failed": "代理：无法启动上游进程"
+    "proxy_spawn_failed": "代理：无法启动上游进程",
+    "proxy_exited": "代理：上游进程已退出",
+    "proxy_restarting": "代理：重启上游进程（{}/{}），{} 后",
+    "proxy_gave_up": "代理：上游进程已永久停止，其路由返回 503",
+    "proxy_killed_at_stop": "代理：上游进程未在 {} 内停止，已强制结束"
   },
   "label": {
     "no_host": "<无主机>",

@@ -71,7 +71,11 @@
     "admin_view_overridden_twice": "admin view {} for model `{}` is overridden more than once",
     "admin_route_name_twice": "admin route name `{}` is declared more than once",
     "admin_template_missing": "{}: `{}`",
-    "admin_template_unknown_variable_hint": "{} `{}`: `{}` (did you mean `{}`?)"
+    "admin_template_unknown_variable_hint": "{} `{}`: `{}` (did you mean `{}`?)",
+    "typescript_prefix_invalid": "`with_typescript`: invalid prefix \"{}\": it must start with / and not be / alone, with no {, } or *",
+    "typescript_prefix_conflict": "`with_typescript`: prefix \"{}\" overlaps \"{}\"",
+    "typescript_spawn_failed": "`with_typescript`: could not start \"{}\": {}",
+    "typescript_not_ready": "`with_typescript`: \"{}\" did not listen on port {} within {}"
   },
   "hint": {
     "db_required": "Add .with_database(db) or .with_database_config(config) to your construction chain",

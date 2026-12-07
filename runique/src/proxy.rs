@@ -42,8 +42,7 @@ use std::{
     error::Error as StdError,
     fmt,
     net::{IpAddr, Ipv4Addr, SocketAddr},
-    process::Stdio,
-    sync::{Arc, Mutex},
+    sync::Arc,
     time::Duration,
 };
 
@@ -58,7 +57,7 @@ use hyper_util::{
     rt::TokioExecutor,
 };
 use rand::RngExt;
-use tokio::process::{Child, Command};
+use tokio::process::Command;
 use tracing::Level;
 
 use crate::{
@@ -91,6 +90,7 @@ const RUNIQUE_PREFIX: &str = "x-runique-";
 /// Body limit when no engine is reachable (never in a built app): 1 MB.
 const FALLBACK_BODY_LIMIT: usize = 1024 * 1024;
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
+const DEFAULT_SHUTDOWN_GRACE: Duration = Duration::from_secs(5);
 
 /// Headers that describe one connection, not the message: never forwarded.
 const HOP_BY_HOP: [&str; 9] = [
@@ -138,9 +138,11 @@ pub struct Upstream {
     addr: SocketAddr,
     secret: Arc<str>,
     timeout: Duration,
+    shutdown_grace: Duration,
     client: Client<HttpConnector, Body>,
-    /// The spawned process, killed when the last clone is dropped.
-    child: Option<Arc<Mutex<Child>>>,
+    /// The spawned process and the task watching it, stopped when the last
+    /// clone is dropped.
+    supervision: Option<Arc<supervise::Supervision>>,
 }
 
 impl fmt::Debug for Upstream {
@@ -149,7 +151,7 @@ impl fmt::Debug for Upstream {
         f.debug_struct("Upstream")
             .field("addr", &self.addr)
             .field("timeout", &self.timeout)
-            .field("spawned", &self.child.is_some())
+            .field("spawned", &self.supervision.is_some())
             .finish_non_exhaustive()
     }
 }
@@ -181,8 +183,9 @@ impl Upstream {
             addr,
             secret: Arc::from(hex::encode(bytes)),
             timeout: DEFAULT_TIMEOUT,
+            shutdown_grace: DEFAULT_SHUTDOWN_GRACE,
             client: Client::builder(TokioExecutor::new()).build_http(),
-            child: None,
+            supervision: None,
         }
     }
 
@@ -192,6 +195,25 @@ impl Upstream {
     pub fn timeout(mut self, timeout: Duration) -> Self {
         self.timeout = timeout;
         self
+    }
+
+    /// Time the process gets to quit once Runique stops (5 s by default):
+    /// past it, killed. See [`shutdown`](Self::shutdown).
+    #[must_use]
+    pub fn shutdown_grace(mut self, grace: Duration) -> Self {
+        self.shutdown_grace = grace;
+        self
+    }
+
+    /// Stops the process in order: its stdin closed — the signal it waits for
+    /// — then [`shutdown_grace`](Self::shutdown_grace) to finish its requests
+    /// and quit, then killed. It is not started again; requests get 503.
+    /// `RuniqueApp::run` calls it once the server has finished its own
+    /// requests; call it yourself for an `Upstream` you mount by hand.
+    pub async fn shutdown(&self) {
+        if let Some(supervision) = &self.supervision {
+            supervision.shutdown(self.shutdown_grace).await;
+        }
     }
 
     /// The address requests are forwarded to.
@@ -217,34 +239,82 @@ impl Upstream {
     ///   unless `command` sets one explicitly.
     ///
     /// The process is killed when the last clone of this `Upstream` is dropped.
+    /// It is not started again if it stops: the proxy then answers 503 (see
+    /// [`supervise`](Self::supervise) for restarts). Called from inside a
+    /// Tokio runtime: a task watches the process.
     ///
     /// # Errors
     /// The process couldn't be started (program not found, ...).
-    pub fn spawn(mut self, mut command: Command) -> std::io::Result<Self> {
-        let explicit: Vec<std::ffi::OsString> = command
-            .as_std()
-            .get_envs()
-            .map(|(name, _)| name.to_os_string())
-            .collect();
-        for (name, _) in std::env::vars_os() {
-            if is_sensitive_env(&name.to_string_lossy()) && !explicit.contains(&name) {
-                command.env_remove(&name);
-            }
-        }
-        command
-            .env(SECRET_ENV, &*self.secret)
-            .env(PORT_ENV, self.addr.port().to_string())
-            .stdin(Stdio::piped())
-            .kill_on_drop(true);
-        let child = command.spawn().inspect_err(|error| {
-            crate::runique_log!(
-                Level::ERROR,
-                error = %error,
-                "{}", t(runique_i18n::keys::framework::middleware::log::PROXY_SPAWN_FAILED)
-            );
-        })?;
-        self.child = Some(Arc::new(Mutex::new(child)));
+    pub fn spawn(self, command: Command) -> std::io::Result<Self> {
+        self.start(command, None, supervise::RestartPolicy::new(0))
+    }
+
+    /// Like [`spawn`](Self::spawn), and started again by `factory` when it
+    /// stops: up to `max_restarts` times in a row (1 s, 2 s, 4 s… apart), the
+    /// count starting again after 30 s of run. Past it, or for a process
+    /// started by [`spawn`](Self::spawn) that stops, the proxy answers 503.
+    ///
+    /// # Errors
+    /// The first start failed (program not found, ...).
+    pub fn supervise(
+        self,
+        factory: impl Fn() -> Command + Send + Sync + 'static,
+        max_restarts: u32,
+    ) -> std::io::Result<Self> {
+        self.supervise_with(
+            Arc::new(factory),
+            supervise::RestartPolicy::new(max_restarts),
+        )
+    }
+
+    pub(crate) fn supervise_with(
+        self,
+        factory: supervise::CommandFactory,
+        policy: supervise::RestartPolicy,
+    ) -> std::io::Result<Self> {
+        let first = factory();
+        self.start(first, Some(factory), policy)
+    }
+
+    fn start(
+        mut self,
+        first: Command,
+        factory: Option<supervise::CommandFactory>,
+        policy: supervise::RestartPolicy,
+    ) -> std::io::Result<Self> {
+        let supervision = supervise::start(
+            first,
+            factory,
+            policy,
+            self.secret.clone(),
+            self.addr.port(),
+        )?;
+        self.supervision = Some(Arc::new(supervision));
         Ok(self)
+    }
+
+    /// The process gave up: every request gets a 503.
+    #[must_use]
+    pub fn is_down(&self) -> bool {
+        self.supervision.as_ref().is_some_and(|s| s.is_down())
+    }
+
+    /// Waits until something listens on the upstream's address, for at most
+    /// `limit`. `false` past it, or as soon as the process gave up.
+    pub async fn wait_ready(&self, limit: Duration) -> bool {
+        let deadline = tokio::time::Instant::now() + limit;
+        loop {
+            if self.is_down() {
+                return false;
+            }
+            if tokio::net::TcpStream::connect(self.addr).await.is_ok() {
+                return true;
+            }
+            if tokio::time::Instant::now() >= deadline {
+                return false;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
     }
 
     /// Forwards `req` to the upstream. Meant as the handler of a catch-all
@@ -268,6 +338,9 @@ impl Upstream {
         csrf_exempt: bool,
         body_limit: usize,
     ) -> Response {
+        if self.is_down() {
+            return StatusCode::SERVICE_UNAVAILABLE.into_response();
+        }
         if let Some(refusal) = csrf_refusal(&req, csrf_exempt) {
             return refusal;
         }
@@ -501,5 +574,14 @@ fn sanitize_response_headers(headers: &mut HeaderMap) {
     }
 }
 
+pub(crate) mod supervise;
+
+/// Stops every process together, each in order (see [`Upstream::shutdown`]).
+pub(crate) async fn shutdown_all(upstreams: &[Upstream]) {
+    futures_util::future::join_all(upstreams.iter().map(Upstream::shutdown)).await;
+}
+
+#[cfg(test)]
+mod supervise_tests;
 #[cfg(test)]
 mod tests;

@@ -763,8 +763,6 @@ pub fn verify(password: &str, hash: &str) -> bool {
 
 #[cfg(test)]
 mod cost_tests {
-    use argon2::password_hash::PasswordHasher as _;
-
     use super::*;
 
     const OUTPUT: &str = "RdescudvJCsgt3ub+b+dWRWJTmaaJObG";

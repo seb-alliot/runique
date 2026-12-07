@@ -90,6 +90,10 @@ pub mod error {
         "framework.build.error.subscriber_already_installed";
     pub const TEMPLATE_FAILED: &str = "framework.build.error.template_failed";
     pub const TIMEZONE_UNKNOWN: &str = "framework.build.error.timezone_unknown";
+    pub const TYPESCRIPT_NOT_READY: &str = "framework.build.error.typescript_not_ready";
+    pub const TYPESCRIPT_PREFIX_CONFLICT: &str = "framework.build.error.typescript_prefix_conflict";
+    pub const TYPESCRIPT_PREFIX_INVALID: &str = "framework.build.error.typescript_prefix_invalid";
+    pub const TYPESCRIPT_SPAWN_FAILED: &str = "framework.build.error.typescript_spawn_failed";
     pub const VALIDATION_FAILED: &str = "framework.build.error.validation_failed";
 }
 pub mod hint {

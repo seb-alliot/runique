@@ -290,8 +290,6 @@ static DUMMY_HASH_SCRYPT: std::sync::LazyLock<String> = std::sync::LazyLock::new
 
 #[cfg(test)]
 mod tests {
-    use argon2::password_hash::PasswordHasher as _;
-
     use super::*;
 
     const OUTPUT: &str = "RdescudvJCsgt3ub+b+dWRWJTmaaJObG";

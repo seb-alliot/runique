@@ -71,7 +71,11 @@
     "admin_view_overridden_twice": "管理视图 {}（模型 `{}`）被替换了不止一次",
     "admin_route_name_twice": "管理路由名 `{}` 被声明了不止一次",
     "admin_template_missing": "{}：`{}`",
-    "admin_template_unknown_variable_hint": "{} `{}`：`{}`（您是指 `{}` 吗？）"
+    "admin_template_unknown_variable_hint": "{} `{}`：`{}`（您是指 `{}` 吗？）",
+    "typescript_prefix_invalid": "`with_typescript`：前缀“{}”无效：必须以 / 开头，不能只是 /，且不能包含 {、} 或 *",
+    "typescript_prefix_conflict": "`with_typescript`：前缀“{}”与“{}”重叠",
+    "typescript_spawn_failed": "`with_typescript`：无法启动“{}”：{}",
+    "typescript_not_ready": "`with_typescript`：“{}”在 {} 端口上未在 {} 内开始监听"
   },
   "hint": {
     "db_required": "请在构建链中添加 .with_database(db) 或 .with_database_config(config)",

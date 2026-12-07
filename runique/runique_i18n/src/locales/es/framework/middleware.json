@@ -17,7 +17,11 @@
     "proxy_unreachable": "proxy: servidor de origen inalcanzable",
     "proxy_timeout": "proxy: el servidor de origen no respondió a tiempo",
     "proxy_body_too_large": "proxy: cuerpo de la solicitud por encima del límite",
-    "proxy_spawn_failed": "proxy: no se pudo iniciar el proceso de origen"
+    "proxy_spawn_failed": "proxy: no se pudo iniciar el proceso de origen",
+    "proxy_exited": "proxy: el proceso de origen se detuvo",
+    "proxy_restarting": "proxy: reinicio del proceso de origen ({}/{}) en {}",
+    "proxy_gave_up": "proxy: proceso de origen detenido definitivamente, sus rutas responden 503",
+    "proxy_killed_at_stop": "proxy: el proceso de origen no se detuvo en {}, se ha forzado su cierre"
   },
   "label": {
     "no_host": "<sin host>",

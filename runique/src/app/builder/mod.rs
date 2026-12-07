@@ -6,6 +6,8 @@ mod routes;
 mod start;
 mod static_files;
 mod templates;
+#[cfg(feature = "proxy")]
+mod typescript;
 
 use std::marker::PhantomData;
 
@@ -16,6 +18,8 @@ use tower_sessions::cookie::time::Duration;
 
 #[cfg(feature = "admin")]
 use super::staging::AdminStaging;
+#[cfg(feature = "proxy")]
+use super::staging::TypeScriptStaging;
 use super::staging::{CoreStaging, MiddlewareStaging, StaticStaging};
 #[cfg(feature = "orm")]
 use crate::db::DatabaseConfig;
@@ -120,6 +124,9 @@ pub struct RuniqueAppBuilder<S = Fresh> {
     #[cfg(feature = "admin")]
     pub(super) admin: AdminStaging,
     pub(super) password_reset: Option<PasswordResetStaging>,
+    /// The TypeScript APIs, in the order they were declared.
+    #[cfg(feature = "proxy")]
+    pub(super) typescript: Vec<TypeScriptStaging>,
     pub(super) state: PhantomData<S>,
 }
 
@@ -141,6 +148,8 @@ impl RuniqueAppBuilder<Fresh> {
             #[cfg(feature = "admin")]
             admin: AdminStaging::new(),
             password_reset: None,
+            #[cfg(feature = "proxy")]
+            typescript: Vec::new(),
             state: PhantomData,
         }
     }
@@ -159,6 +168,8 @@ impl<S> RuniqueAppBuilder<S> {
             #[cfg(feature = "admin")]
             admin: self.admin,
             password_reset: self.password_reset,
+            #[cfg(feature = "proxy")]
+            typescript: self.typescript,
             state: PhantomData,
         }
     }
@@ -457,6 +468,38 @@ impl<S> RuniqueAppBuilder<S> {
     #[cfg(feature = "admin")]
     pub fn with_admin(mut self, f: impl FnOnce(AdminStaging) -> AdminStaging) -> Self {
         self.admin = f(self.admin.enable());
+        self
+    }
+
+    // ─── TypeScript API ───────────────────────────────────────────────────────
+
+    /// Serves `prefix` (and everything under it) from a TypeScript process
+    /// Runique starts, watches and stops with the app: `node server/main.ts`
+    /// by default. Every request goes through the whole middleware stack
+    /// first — CSRF, sessions, CSP, allowed hosts, rate limit — then
+    /// `runique::proxy` forwards it (identity headers, secret, limits).
+    ///
+    /// At `build()`: the prefix is checked, the process started on a free
+    /// local port (`RUNIQUE_PROXY_PORT`) and waited for — `build()` fails if
+    /// it can't start or doesn't listen in time. Afterwards, a process that
+    /// stops is started again (3 times in a row at most), then the prefix
+    /// answers 503.
+    ///
+    /// ```rust,ignore
+    /// RuniqueApp::builder(config)
+    ///     .with_typescript("/api", |ts| ts)
+    ///     .with_typescript("/jobs", |ts| ts
+    ///         .program("bun")
+    ///         .entry("jobs/main.ts")
+    ///         .timeout(Duration::from_secs(60)))
+    /// ```
+    #[cfg(feature = "proxy")]
+    pub fn with_typescript(
+        mut self,
+        prefix: &str,
+        f: impl FnOnce(TypeScriptStaging) -> TypeScriptStaging,
+    ) -> Self {
+        self.typescript.push(f(TypeScriptStaging::new(prefix)));
         self
     }
 }

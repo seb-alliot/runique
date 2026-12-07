@@ -17,7 +17,11 @@
     "proxy_unreachable": "Proxy: Upstream nicht erreichbar",
     "proxy_timeout": "Proxy: Upstream hat nicht rechtzeitig geantwortet",
     "proxy_body_too_large": "Proxy: Anfragekörper über dem Limit",
-    "proxy_spawn_failed": "Proxy: Upstream-Prozess konnte nicht gestartet werden"
+    "proxy_spawn_failed": "Proxy: Upstream-Prozess konnte nicht gestartet werden",
+    "proxy_exited": "Proxy: Upstream-Prozess beendet",
+    "proxy_restarting": "Proxy: Neustart des Upstream-Prozesses ({}/{}) in {}",
+    "proxy_gave_up": "Proxy: Upstream-Prozess endgültig gestoppt, seine Routen antworten 503",
+    "proxy_killed_at_stop": "Proxy: der Upstream-Prozess hat nicht innerhalb von {} beendet, er wurde abgebrochen"
   },
   "label": {
     "no_host": "<kein Host>",

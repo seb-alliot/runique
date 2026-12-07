@@ -17,7 +17,11 @@
     "proxy_unreachable": "proxy: servidor de origem inacessível",
     "proxy_timeout": "proxy: o servidor de origem não respondeu a tempo",
     "proxy_body_too_large": "proxy: corpo do pedido acima do limite",
-    "proxy_spawn_failed": "proxy: não foi possível iniciar o processo de origem"
+    "proxy_spawn_failed": "proxy: não foi possível iniciar o processo de origem",
+    "proxy_exited": "proxy: o processo de origem terminou",
+    "proxy_restarting": "proxy: a reiniciar o processo de origem ({}/{}) em {}",
+    "proxy_gave_up": "proxy: processo de origem parado definitivamente, as suas rotas respondem 503",
+    "proxy_killed_at_stop": "proxy: o processo de origem não parou em {}, foi terminado à força"
   },
   "label": {
     "no_host": "<sem host>",

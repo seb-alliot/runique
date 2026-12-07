@@ -71,7 +71,11 @@
     "admin_view_overridden_twice": "Admin-Ansicht {} für Modell `{}` wird mehrfach ersetzt",
     "admin_route_name_twice": "Admin-Routenname `{}` ist mehrfach deklariert",
     "admin_template_missing": "{}: `{}`",
-    "admin_template_unknown_variable_hint": "{} `{}`: `{}` (meinten Sie `{}`?)"
+    "admin_template_unknown_variable_hint": "{} `{}`: `{}` (meinten Sie `{}`?)",
+    "typescript_prefix_invalid": "`with_typescript`: ungültiges Präfix \"{}\": es muss mit / beginnen, darf nicht nur / sein und kein {, } oder * enthalten",
+    "typescript_prefix_conflict": "`with_typescript`: das Präfix \"{}\" überschneidet sich mit \"{}\"",
+    "typescript_spawn_failed": "`with_typescript`: \"{}\" konnte nicht gestartet werden: {}",
+    "typescript_not_ready": "`with_typescript`: \"{}\" lauschte nicht auf Port {} nach {}"
   },
   "hint": {
     "db_required": "Fügen Sie .with_database(db) oder .with_database_config(config) zu Ihrer Builder-Kette hinzu",

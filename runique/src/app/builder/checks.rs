@@ -13,7 +13,23 @@ impl<P> RuniqueAppBuilder<P> {
         self.statics.validate()?;
         #[cfg(feature = "admin")]
         self.admin.validate()?;
+        #[cfg(feature = "proxy")]
+        self.validate_typescript()?;
         self.cross_validate()
+    }
+
+    /// The TypeScript prefixes against each other and the paths Runique
+    /// serves itself.
+    #[cfg(feature = "proxy")]
+    fn validate_typescript(&self) -> Result<(), BuildError> {
+        let statics = &self.config.static_files;
+        #[allow(unused_mut)]
+        let mut taken = vec![statics.static_url.clone(), statics.media_url.clone()];
+        #[cfg(feature = "admin")]
+        if self.admin.enabled {
+            taken.push(self.admin.public_prefix());
+        }
+        crate::app::staging::typescript::validate(&self.typescript, &taken)
     }
 
     fn cross_validate(&self) -> Result<(), BuildError> {

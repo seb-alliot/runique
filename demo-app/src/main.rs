@@ -83,6 +83,22 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 })
         })
         .with_admin(admin::config)
+        // API TypeScript servie sous /api, derrière tous les middlewares de
+        // Runique (CSRF, sessions, CSP, hôtes autorisés...). Nécessite la
+        // feature `proxy` de runique (voir Cargo.toml) et Node 22.18+.
+        // Runique lance `node server/main.ts` (relatif au dossier de lancement),
+        // lui donne RUNIQUE_PROXY_PORT et RUNIQUE_PROXY_SECRET, attend qu'il
+        // écoute, le relance s'il plante, et l'arrête avec l'application.
+        // Exemple de server/main.ts : runique/tests/proxy/README.md.
+        //
+        // .with_typescript("/api", |ts| {
+        //     ts.program("node")                                   // défaut : "node" (ou "bun", "deno")
+        //         .entry("server/main.ts")                         // défaut : "server/main.ts"
+        //         .timeout(std::time::Duration::from_secs(30))     // par requête, puis 504
+        //         .ready_timeout(std::time::Duration::from_secs(10)) // pour démarrer, sinon build() échoue
+        //         .shutdown_timeout(std::time::Duration::from_secs(5)) // pour quitter à l'arrêt, puis tué
+        //         .max_restarts(3)                                 // relances de suite, puis /api répond 503
+        // })
         .build()
         .await
         .map_err(|e| -> Box<dyn std::error::Error> { Box::new(e) })?
