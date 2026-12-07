@@ -30,7 +30,6 @@
     "invalid_model": "無効な `model!`: {}",
     "invalid_extend": "無効な `extend!`: {}",
     "models_in_one_file": "{} 個の `model!` 宣言が1つのファイルにあります — 1ファイルに1モデルです",
-    "model_file_twice": "これらのモデルファイルは同じ名前 `{}` です:\n{}\n`belongs_to` はモデルをそのファイル名で指定します。エンティティのフォルダーやそのサブフォルダーにある同名の2つのファイルは区別できません。どちらかの名前を変更してください。\n`--force` ではこの拒否は解除されません。何も書き込まれていません。",
     "belongs_to_unknown": "{}: `belongs_to: {} via {}` — モデル `{}` ({}/{}.rs) も、その名前のフレームワークのテーブルもありません",
     "destructive_drop_table": "  {}: DROP TABLE (データが失われます)",
     "destructive_drop_column": "  {}.{}: DROP COLUMN (データが失われます)",

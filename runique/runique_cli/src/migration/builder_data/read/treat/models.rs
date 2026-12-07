@@ -40,10 +40,6 @@ pub(crate) struct ModelChecks {
     pub(crate) enums: BTreeMap<String, Vec<String>>,
     /// In the order of the models, then of their keys.
     pub(crate) unknown_targets: Vec<UnknownTarget>,
-    /// Each module that more than one model file is named after, with
-    /// those files, in the order they were read: a `belongs_to` names a
-    /// model by its file, and couldn't tell them apart.
-    pub(crate) modules_twice: BTreeMap<String, Vec<String>>,
 }
 
 /// The models of a project, put together.
@@ -72,21 +68,13 @@ pub(crate) fn treat_models(files: Vec<ModelFile>, extend_blocks: &[ParsedSchema]
     // List fields' tables: their key to the owner is already resolved.
     let mut list_schemas: Vec<ParsedSchema> = Vec::new();
 
-    // module name → the model files of that name
-    let mut module_files: BTreeMap<String, Vec<String>> = BTreeMap::new();
     // module name → (table, primary key column)
     let mut targets: HashMap<String, (String, String)> = FRAMEWORK_TABLES
         .iter()
         .map(|t| (t.to_string(), (t.to_string(), "id".to_string())))
         .collect();
 
-    for ModelFile {
-        module,
-        path,
-        model,
-    } in files
-    {
-        module_files.entry(module.clone()).or_default().push(path);
+    for ModelFile { module, model } in files {
         let ParsedModel {
             schema,
             lists,
@@ -145,8 +133,6 @@ pub(crate) fn treat_models(files: Vec<ModelFile>, extend_blocks: &[ParsedSchema]
         }
     }
 
-    module_files.retain(|_, paths| paths.len() > 1);
-
     schemas.extend(list_schemas);
     TreatedModels {
         schemas,
@@ -155,7 +141,6 @@ pub(crate) fn treat_models(files: Vec<ModelFile>, extend_blocks: &[ParsedSchema]
         checks: ModelChecks {
             enums,
             unknown_targets,
-            modules_twice: module_files,
         },
     }
 }
@@ -182,7 +167,6 @@ mod tests {
     fn model(module: &str, schema: ParsedSchema, managed: bool) -> ModelFile {
         ModelFile {
             module: module.to_string(),
-            path: format!("src/entities/{module}.rs"),
             model: ParsedModel {
                 name: module.to_string(),
                 schema,
@@ -313,33 +297,5 @@ mod tests {
             ("posts", "post_id")
         );
         assert!(treated.checks.unknown_targets.is_empty());
-    }
-
-    // Two model files of one name, in two sub-folders, are noted with their
-    // files in the order they were read; a name used once is not.
-    #[test]
-    fn two_model_files_of_one_name_are_noted_with_their_files() {
-        let in_folder = |folder: &str, table: &str| ModelFile {
-            path: format!("src/entities/{folder}/post.rs"),
-            ..model("post", sample_table(table), true)
-        };
-        let files = vec![
-            in_folder("blog", "blog_posts"),
-            model("author", sample_table("authors"), true),
-            in_folder("forum", "forum_posts"),
-        ];
-
-        let treated = treat_models(files, &[]);
-
-        assert_eq!(
-            treated.checks.modules_twice.into_iter().collect::<Vec<_>>(),
-            [(
-                "post".to_string(),
-                vec![
-                    "src/entities/blog/post.rs".to_string(),
-                    "src/entities/forum/post.rs".to_string()
-                ]
-            )]
-        );
     }
 }

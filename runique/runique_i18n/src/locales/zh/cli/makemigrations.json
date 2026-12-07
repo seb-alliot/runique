@@ -30,7 +30,6 @@
     "invalid_model": "无效的 `model!`：{}",
     "invalid_extend": "无效的 `extend!`：{}",
     "models_in_one_file": "{} 个 `model!` 声明位于同一文件中 — 每个文件一个模型",
-    "model_file_twice": "这些模型文件同名 `{}`：\n{}\n`belongs_to` 通过文件名指定模型：实体目录或其子目录中的两个同名文件无法区分。请重命名其中一个。\n`--force` 不会解除此拒绝。未写入任何内容。",
     "belongs_to_unknown": "{}：`belongs_to: {} via {}` — 没有模型 `{}`（{}/{}.rs），也没有同名的框架表",
     "destructive_drop_table": "  {}：DROP TABLE（数据丢失）",
     "destructive_drop_column": "  {}.{}：DROP COLUMN（数据丢失）",

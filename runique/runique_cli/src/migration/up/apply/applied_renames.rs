@@ -18,7 +18,7 @@ use runique_i18n::tf;
 use syn::visit::Visit;
 
 use crate::{
-    migration::builder_data::read::collect_data::models::{MacroCollector, rust_tree::rust_tree},
+    migration::builder_data::read::collect_data::models::{MacroCollector, rust_files::rust_files},
     utils::Refusal,
 };
 
@@ -44,7 +44,7 @@ pub(crate) fn cleared_files(
     enum_targets: &[String],
 ) -> Result<Vec<(PathBuf, String)>> {
     let mut files = Vec::new();
-    for path in rust_tree(Path::new(entities_path))? {
+    for path in rust_files(Path::new(entities_path))? {
         let source = fs::read_to_string(&path).with_context(|| {
             Refusal::new(
                 runique_i18n::keys::cli::makemigrations::error::CANNOT_READ_FILE,
