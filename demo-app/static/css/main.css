@@ -376,7 +376,7 @@ code, pre {
     display: flex;
     align-items: center;
     padding: 4rem var(--gutter);
-    background: rgba(8, 12, 17, 0.66);
+    background: rgba(8, 12, 17, 0.45);
 }
 
 .hero-visual-inner {
