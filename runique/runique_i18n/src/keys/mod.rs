@@ -425,6 +425,7 @@ pub const ALL: &[&str] = &[
     self::crates::derive_form::error::FORM_SCHEMA_REQUIRED,
     self::crates::derive_form::error::FORM_UNKNOWN_ATTRIBUTE,
     self::crates::derive_form::error::RELATION_COLUMN_UNKNOWN,
+    self::crates::derive_form::error::RELATION_NOT_BELONGS_TO,
     self::crates::dsl::error::ATTRIBUTE_INVALID_FOR_TYPE,
     self::crates::dsl::error::AUTO_NOW_NULLABLE,
     self::crates::dsl::error::BELONGS_TO_NEEDS_ON_DELETE,

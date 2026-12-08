@@ -9,6 +9,7 @@
     "form_incomplete": "#[form]：声明不完整 — 请说明表单包含哪些字段：`fields = [a, b]`、`exclude = [a, b]` 或 `fields = All`",
     "form_primary_key_field": "#[form]：`{}` 是主键；由数据库设置，永远不是表单字段",
     "relation_column_unknown": "{}：`{}` 没有列 `{}`。列名必须与模型中声明的完全一致",
+    "relation_not_belongs_to": "{}：列 `{}`（属于 `{}`）不是指向 `{}` 的 belongs_to。关系必须经过其 belongs_to 指向该模型的列",
     "engine_type_unsupported": "`{}` 在 {} 上不受支持：该列无法读回为 Rust 的 `{}`。请改用 {}。",
     "engine_enum_i8_unsupported": "枚举 `{}` 为 `i8`，在 {} 上不受支持：该值无法读回为 Rust 的 `i8`。请改用 `i16`。",
     "engine_undetected": "derive_form：无法检测枚举 `{}` 所用的数据库引擎。请在 `.env` 中添加 `DB_ENGINE=postgres`（或 `mysql`/`sqlite`）。"

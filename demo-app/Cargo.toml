@@ -14,7 +14,7 @@ big-pk = ["runique/big-pk"]
 pk-uuid = ["runique/pk-uuid"]
 
 [dependencies]
-runique = { path = "../runique", features = ["admin", "proxy"] }
+runique = { path = "../runique", features = ["admin"] }
 
 serde = { version = "1", features = ["derive"] }
 reqwest = { version = "0.13.2", features = ["json"] }

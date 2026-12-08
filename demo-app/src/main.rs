@@ -4,7 +4,6 @@ mod backend;
 mod entities;
 mod forms;
 mod temp_custom_hasher;
-mod typescript;
 mod url;
 mod views;
 // TEMPORAIRE — page de test à deux formulaires, à supprimer après vérification.
@@ -84,7 +83,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 })
         })
         .with_admin(admin::config)
-        .with_typescript("/api", typescript::config)
         .build()
         .await
         .map_err(|e| -> Box<dyn std::error::Error> { Box::new(e) })?

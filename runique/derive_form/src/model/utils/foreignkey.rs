@@ -26,6 +26,16 @@ pub fn generate_schema(model: &ModelInput) -> TokenStream2 {
     let column_names: Vec<String> = std::iter::once(pk_name.clone())
         .chain(model.fields.iter().map(|f| f.name.to_string()))
         .collect();
+    let (fk_columns, fk_targets): (Vec<String>, Vec<String>) = model
+        .relations
+        .iter()
+        .filter_map(|rel| match rel {
+            RelationDef::BelongsTo { model, via, .. } => {
+                Some((via.to_string(), runique_dsl::snake_case(&model.to_string())))
+            }
+            _ => None,
+        })
+        .unzip();
 
     quote! {
         /// The primary key's column: the database sets it, `#[form]` refuses it.
@@ -34,6 +44,10 @@ pub fn generate_schema(model: &ModelInput) -> TokenStream2 {
         /// relation of another model that goes through one of them checks
         /// it here, at compile time.
         pub const COLUMNS: &[&str] = &[#(#column_names),*];
+        /// Each `belongs_to` of the model, its column and the model it goes
+        /// to: a relation of another model that goes back through one of
+        /// them checks here, at compile time, that it goes back to itself.
+        pub const BELONGS_TO: &[(&str, &str)] = &[#((#fk_columns, #fk_targets)),*];
         pub fn schema() -> ::runique::schema::ModelSchema {
             ::runique::schema::ModelSchema::new(stringify!(#name))
                 .table_name(#table)

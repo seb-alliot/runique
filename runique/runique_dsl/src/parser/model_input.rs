@@ -599,32 +599,32 @@ mod tests {
     }
 
     #[test]
-    fn has_many_with_as_alias_now_parses() {
+    fn has_many_with_via_and_as_parses() {
         crate::utils::assert_parses::<ModelInput>(
             &format!(
-                r#"Test, table: "tests", pk: id => i32, {BASE_FIELDS}, relations: {{ has_many: comment as user_comments, }},"#
+                r#"Test, table: "tests", pk: id => i32, {BASE_FIELDS}, relations: {{ has_many: comment via test_id as user_comments, }},"#
             ),
             true,
         );
     }
 
     #[test]
-    fn has_one_with_as_alias_now_parses() {
+    fn has_one_with_via_and_as_parses() {
         crate::utils::assert_parses::<ModelInput>(
             &format!(
-                r#"Test, table: "tests", pk: id => i32, {BASE_FIELDS}, relations: {{ has_one: profile as user_profile, }},"#
+                r#"Test, table: "tests", pk: id => i32, {BASE_FIELDS}, relations: {{ has_one: profile via test_id as user_profile, }},"#
             ),
             true,
         );
     }
 
     #[test]
-    fn has_many_without_alias_still_parses() {
+    fn has_many_without_via_and_as_rejected() {
         crate::utils::assert_parses::<ModelInput>(
             &format!(
                 r#"Test, table: "tests", pk: id => i32, {BASE_FIELDS}, relations: {{ has_many: comment, }},"#
             ),
-            true,
+            false,
         );
     }
 
@@ -632,7 +632,7 @@ mod tests {
     fn duplicate_relation_rejected() {
         crate::utils::assert_parses::<ModelInput>(
             &format!(
-                r#"Test, table: "tests", pk: id => i32, {BASE_FIELDS}, relations: {{ has_many: comment, has_many: comment, }},"#
+                r#"Test, table: "tests", pk: id => i32, {BASE_FIELDS}, relations: {{ has_many: comment via test_id as first, has_many: comment via test_id as second, }},"#
             ),
             false,
         );

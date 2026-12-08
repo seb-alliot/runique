@@ -2,7 +2,7 @@
 
 Ce qui reste à faire pour les deux prochaines versions. Un élément peut passer d'une version à l'autre en cours de route, s'il faut les livrer ensemble. La suite du projet est dans la [feuille de route](https://github.com/seb-alliot/runique/blob/main/docs/fr/ROADMAP.fr.md).
 
-**Dernière mise à jour** : 1er décembre 2026
+**Dernière mise à jour** : 8 décembre 2026
 
 ## 4.1 : infrastructure base de données (en cours)
 
@@ -82,6 +82,7 @@ La commande `runique` décidait du type de clé primaire et du moteur d'après s
 | ✓ | Valeurs d'enum renommées ou fusionnées seulement par `[changed_from: "ancienne"]` sur la valeur qui reste, jamais devinées d'après leur ordre ; une valeur retirée qu'une colonne emploie est refusée sans cela, `--force` ou non ; le `default` d'un champ enum doit être une de ses valeurs ; `changed_from` remplace `renamed_from` pour les tables, les colonnes et les champs liste |
 | ☐ | L'`UPDATE` des lignes d'une valeur d'enum fusionnée (d'ici là, le fichier contient un avertissement qui nomme la valeur) |
 | ✓ | Le changement de la valeur par défaut d'une colonne est migré (`SET DEFAULT` ; retirée : `SET DEFAULT NULL` sous PostgreSQL, la colonne redéfinie sous MySQL) ; une colonne enum redéfinie garde le type de son enum |
+| ✓ | Fichier de migration absent ou illisible : `makemigrations`, `migration up` et `migration down` s'arrêtent en le nommant, et la raison est écrite dans leur dossier d'erreurs. Avant, un tel fichier comptait comme « sans marque », ce qui pouvait faire passer une migration non terminée pour terminée |
 
 ### migration up et down
 
@@ -117,6 +118,7 @@ La commande `runique` décidait du type de clé primaire et du moteur d'après s
 
 | État | Étape |
 |:---:|---|
+| ☐ | Relations nommées comme dans Django : chaque relation porte son propre nom, la colonne pour `belongs_to`, le `as` obligatoire pour `has_many`, `has_one` et `many_to_many` ; plusieurs relations vers un même modèle sont acceptées. `via` est obligatoire sur `has_many` et `has_one`, `many_to_many` déclare ses deux colonnes (`via … to …`), ce qui permet le many-to-many vers soi-même. Les colonnes prises dans un autre modèle sont vérifiées à la compilation : elles doivent exister et être un `belongs_to` vers le bon modèle. Fait : le code. Reste : les tests et la documentation |
 | ☐ | Création et suppression automatiques des tables de relation du many-to-many (DSL, migrations, macro) |
 | ☐ | Respect de `cascade`, `restrict` et `set_null` sur ces tables |
 | ☐ | Chargement des relations en une requête, pour le many-to-many |

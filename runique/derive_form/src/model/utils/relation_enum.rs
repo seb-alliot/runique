@@ -79,7 +79,11 @@ pub fn generate_relation_enum(model: &ModelInput) -> TokenStream2 {
         .filter(|r| alone_toward(r, &model.relations))
         .map(generate_related_impl)
         .collect();
-    let checks: Vec<TokenStream2> = model.relations.iter().flat_map(column_checks).collect();
+    let checks: Vec<TokenStream2> = model
+        .relations
+        .iter()
+        .flat_map(|r| column_checks(r, &model.name))
+        .collect();
 
     quote! {
         #[derive(Copy, Clone, Debug, ::sea_orm::EnumIter)]
@@ -250,11 +254,14 @@ fn generate_related_impl(rel: &RelationDef) -> TokenStream2 {
     }
 }
 
-/// The columns `rel` takes from another model, each checked against that
-/// model's `COLUMNS`: a name written differently stops the compilation with
-/// its message. A `belongs_to` goes through a column of this model, which
-/// the DSL already checks; a framework table has no `COLUMNS`.
-fn column_checks(rel: &RelationDef) -> Vec<TokenStream2> {
+/// The columns `rel` takes from another model, each checked at compile
+/// time: first that the model declares it (`COLUMNS`), then that it is a
+/// `belongs_to` of that model toward the model it must lead to
+/// (`BELONGS_TO`). A wrong one would compile and join the wrong rows: it
+/// stops the compilation with its message. A `belongs_to` goes through a
+/// column of this model, which the DSL already checks; a framework table has
+/// neither list. `self_model` is the model the relation is declared in.
+fn column_checks(rel: &RelationDef, self_model: &syn::Ident) -> Vec<TokenStream2> {
     let (kind, model, columns) = match rel {
         RelationDef::BelongsTo { .. } => return Vec::new(),
         RelationDef::HasMany { model, .. } | RelationDef::HasOne { model, .. }
@@ -262,18 +269,33 @@ fn column_checks(rel: &RelationDef) -> Vec<TokenStream2> {
         {
             return Vec::new();
         }
-        RelationDef::HasMany { model, via, .. } => ("has_many", model, vec![via]),
-        RelationDef::HasOne { model, via, .. } => ("has_one", model, vec![via]),
+        // The target's column goes back to this model.
+        RelationDef::HasMany { model, via, .. } => ("has_many", model, vec![(via, self_model)]),
+        RelationDef::HasOne { model, via, .. } => ("has_one", model, vec![(via, self_model)]),
+        // The junction's `via` goes to this model, its `to` to the target.
         RelationDef::ManyToMany {
-            through, via, to, ..
-        } => ("many_to_many", through, vec![via, to]),
+            model: target,
+            through,
+            via,
+            to,
+            ..
+        } => (
+            "many_to_many",
+            through,
+            vec![(via, self_model), (to, target)],
+        ),
     };
     let module = sibling_module(model);
     columns
         .into_iter()
-        .map(|column| {
+        .map(|(column, toward)| {
             let name = column.to_string();
-            let message = say(error::RELATION_COLUMN_UNKNOWN, &[&kind, model, &name]);
+            let toward = snake_case(&toward.to_string());
+            let unknown = say(error::RELATION_COLUMN_UNKNOWN, &[&kind, model, &name]);
+            let not_belongs_to = say(
+                error::RELATION_NOT_BELONGS_TO,
+                &[&kind, &name, model, &toward],
+            );
             quote_spanned! { column.span()=>
                 {
                     let columns: &[&str] = super::#module::COLUMNS;
@@ -285,7 +307,20 @@ fn column_checks(rel: &RelationDef) -> Vec<TokenStream2> {
                         }
                         i += 1;
                     }
-                    assert!(found, #message);
+                    assert!(found, #unknown);
+
+                    let belongs_to: &[(&str, &str)] = super::#module::BELONGS_TO;
+                    let mut found = false;
+                    let mut i = 0;
+                    while i < belongs_to.len() {
+                        if ::runique::forms::__same_name(belongs_to[i].0, #name)
+                            && ::runique::forms::__same_name(belongs_to[i].1, #toward)
+                        {
+                            found = true;
+                        }
+                        i += 1;
+                    }
+                    assert!(found, #not_belongs_to);
                 }
             }
         })

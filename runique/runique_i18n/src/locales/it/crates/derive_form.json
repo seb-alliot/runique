@@ -9,6 +9,7 @@
     "form_incomplete": "#[form]: dichiarazione incompleta — indicate quali campi prende il modulo: `fields = [a, b]`, `exclude = [a, b]` oppure `fields = All`",
     "form_primary_key_field": "#[form]: `{}` è la chiave primaria; la imposta il database, non è mai un campo del modulo",
     "relation_column_unknown": "{}: `{}` non ha alcuna colonna `{}`. Il nome della colonna deve essere scritto esattamente come lo dichiara il modello",
+    "relation_not_belongs_to": "{}: la colonna `{}` di `{}` non è un belongs_to verso `{}`. La relazione deve passare per la colonna il cui belongs_to punta a quel modello",
     "engine_type_unsupported": "`{}` non è supportato su {}: la colonna non può essere riletta come un `{}` Rust. Usate invece {}.",
     "engine_enum_i8_unsupported": "l'enum `{}` è `i8`, che non è supportato su {}: il valore non può essere riletto come un `i8` Rust. Usate invece `i16`.",
     "engine_undetected": "derive_form: impossibile rilevare il motore di database per l'enum `{}`. Aggiungete `DB_ENGINE=postgres` (o `mysql`/`sqlite`) al vostro `.env`."

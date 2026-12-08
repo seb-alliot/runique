@@ -1,56 +1,56 @@
 /* ═══════════════════════════════════════════════════════════════
     AdminPanel — Variables & Tokens
-    Thème par défaut : sombre (ambre / obsidienne). Thème clair via [data-theme="light"].
+    Thème par défaut : sombre (sarcelle / neutres profonds). Thème clair via [data-theme="light"].
     Le toggle pose data-theme sur <html> ; tous les composants consomment ces vars.
-    Palette dérivée de DESIGN.md (Stitch) : surfaces obsidiennes plates, accent ambre,
+    Palette dérivée des maquettes Stitch : surfaces plates, accent vert-sarcelle,
     filets fins plutôt que grosses ombres.
    ═══════════════════════════════════════════════════════════════ */
 
 :root {
-    /* Surfaces — obsidienne profonde, plans plats séparés par des filets fins */
-    --bg-main:        #090d16;
-    --bg-card:        #0f172a;
-    --bg-sidebar:     #0b1326;
-    --bg-input:       #131b2e;
-    --bg-hover:       #1e293b;
-    --bg-active:      rgba(249, 115, 22, 0.14);
+    /* Surfaces — neutres profonds (jamais de noir pur), plans plats séparés par des filets fins */
+    --bg-main:        #101414;
+    --bg-card:        #181c1c;
+    --bg-sidebar:     #1c2020;
+    --bg-input:       #1c2020;
+    --bg-hover:       #262b2a;
+    --bg-active:      rgba(128, 213, 203, 0.12);
 
-    /* Texte — blanc froid, muted en slate */
-    --text-main:      #f8fafc;
-    --text-muted:     #f5f5f5;
-    --text-sidebar:   #cbd5e1;
+    /* Texte */
+    --text-main:      #e0e3e1;
+    --text-muted:     #bdc9c6;
+    --text-sidebar:   #bdc9c6;
 
-    /* Accent — ambre rust (réservé aux actions principales, états actifs, ancres) */
-    --accent:         #f97316;
-    --accent-hover:   #ea580c;
-    --accent-light:   rgba(249, 115, 22, 0.14);
-    --accent-gradient: linear-gradient(135deg, #f97316 0%, #fb923c 100%);
+    /* Accent — vert-sarcelle (réservé aux actions principales, états actifs, ancres) */
+    --accent:         #80d5cb;
+    --accent-hover:   #9cf2e8;
+    --accent-light:   rgba(128, 213, 203, 0.14);
+    --accent-gradient: linear-gradient(135deg, #0f766e 0%, #80d5cb 100%);
 
-    /* Secondaire — cyan électrique (télémétrie, liens secondaires) */
-    --info:           #38bdf8;
-    --info-light:     rgba(56, 189, 248, 0.15);
+    /* Secondaire */
+    --info:           #80d5cb;
+    --info-light:     #304e4b;
 
-    /* Étiquette — violet, ne recoupe aucun état (succès/danger/warning/info/accent) */
-    --label:          #a78bfa;
+    /* Étiquette */
+    --label:          #accdc8;
 
     /* Bords — filets fins, structure avant tout */
-    --border:         rgba(148, 163, 184, 0.12);
-    --border-light:   rgba(148, 163, 184, 0.18);
+    --border:         #3e4947;
+    --border-light:   #262b2a;
 
     /* États */
-    --success:        #10b981;
-    --success-light:  rgba(16, 185, 129, 0.15);
-    --danger:         #f43f5e;
-    --danger-light:   rgba(244, 63, 94, 0.15);
+    --success:        #4ade80;
+    --success-light:  #14532d;
+    --danger:         #ffb4ab;
+    --danger-light:   #93000a;
     --warning:        #fbbf24;
-    --warning-light:  rgba(251, 191, 36, 0.15);
+    --warning-light:  #78350f;
 
     /* Focus — halo accent réutilisable */
-    --focus-ring:     0 0 0 3px rgba(249, 115, 22, 0.35);
+    --focus-ring:     0 0 0 3px rgba(128, 213, 203, 0.28);
 
     /* Typographie — sans Google Fonts : police installée sinon repli système */
-    --font-sans:  "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-    --font-mono:  "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --font-sans:  "Instrument Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-mono:  "Spline Sans Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
     /* Layout */
     --sidebar-width:      15em;     /* 240px */
@@ -63,23 +63,23 @@
 
     /* Rayons */
     --radius:      0.375rem;
-    --radius-lg:   0.5rem;
+    --radius-lg:   0.625rem;
     --radius-sm:   0.25rem;
 
     /* Élévation — plans plats + filets ; ombre réservée aux menus/popovers */
     --shadow-sm:   0 1px 2px rgba(0, 0, 0, 0.30);
-    --shadow:      0 1px 2px rgba(0, 0, 0, 0.30), 0 8px 24px rgba(0, 0, 0, 0.38);
-    --shadow-lg:   0 8px 24px -4px rgba(0, 0, 0, 0.6);
+    --shadow:      0 2px 6px rgba(0, 0, 0, 0.35), 0 8px 24px rgba(0, 0, 0, 0.40);
+    --shadow-lg:   0 12px 32px rgba(0, 0, 0, 0.55);
 
-    --transition:  0.18s cubic-bezier(0.4, 0, 0.2, 1);
+    --transition:  0.15s cubic-bezier(0.2, 0, 0, 1);
 
     /* Texte posé sur l'accent ou le danger plein (boutons, avatar, logo) */
-    --on-accent:      #ffffff;
+    --on-accent:      #003733;
     /* Bordure et halo d'un élément en erreur / destructeur */
-    --danger-border:  rgba(244, 63, 94, 0.3);
-    --danger-ring:    0 0 0 3px rgba(244, 63, 94, 0.18);
+    --danger-border:  rgba(255, 180, 171, 0.35);
+    --danger-ring:    0 0 0 3px rgba(255, 180, 171, 0.18);
     /* Voile derrière un panneau superposé (sidebar, filtres, modale) */
-    --overlay:        rgba(0, 0, 0, 0.6);
+    --overlay:        rgba(0, 0, 0, 0.65);
 
     /* Empilement : une seule échelle, du plus bas au plus haut */
     --z-sticky:   5;
@@ -91,7 +91,7 @@
     --z-modal:    9999;
 
     /* Largeur max du contenu : au-delà, on centre au lieu d'étirer */
-    --content-max: 112.5em;
+    --content-max: 75em;
 
     color-scheme: dark;
 }
@@ -111,47 +111,48 @@
    ─────────────────────────────────────────────── */
 
 [data-theme="light"] {
-    --bg-main:        #f8fafc;
+    --bg-main:        #f7faf8;
     --bg-card:        #ffffff;
-    --bg-sidebar:     #ffffff;
-    --bg-input:       #f1f5f9;
-    --bg-hover:       #e2e8f0;
-    --bg-active:      rgba(234, 88, 12, 0.10);
+    --bg-sidebar:     #f1f4f3;
+    --bg-input:       #f1f4f3;
+    --bg-hover:       #ebefed;
+    --bg-active:      rgba(0, 92, 85, 0.08);
 
-    --text-main:      #0f172a;
-    --text-muted:     #475569;
-    --text-sidebar:   #334155;
+    --text-main:      #181c1c;
+    --text-muted:     #3e4947;
+    --text-sidebar:   #3e4947;
 
-    --accent:         #ea580c;
-    --accent-hover:   #c2410c;
-    --accent-light:   rgba(234, 88, 12, 0.10);
-    --accent-gradient: linear-gradient(135deg, #ea580c 0%, #f97316 100%);
+    --accent:         #005c55;
+    --accent-hover:   #0f766e;
+    --accent-light:   rgba(0, 92, 85, 0.10);
+    --accent-gradient: linear-gradient(135deg, #005c55 0%, #0f766e 100%);
+    --on-accent:      #ffffff;
 
-    --info:           #0284c7;
-    --info-light:     rgba(2, 132, 199, 0.10);
+    --info:           #0f766e;
+    --info-light:     #c5e6e1;
 
-    --label:          #7c3aed;
+    --label:          #466460;
 
-    --border:         rgba(15, 23, 42, 0.10);
-    --border-light:   rgba(15, 23, 42, 0.16);
+    --border:         #bdc9c6;
+    --border-light:   #d7dbd9;
 
-    --success:        #059669;
-    --success-light:  rgba(5, 150, 105, 0.12);
-    --danger:         #e11d48;
-    --danger-light:   rgba(225, 29, 72, 0.10);
-    --warning:        #d97706;
-    --warning-light:  rgba(217, 119, 6, 0.12);
+    --success:        #15803d;
+    --success-light:  #dcfce7;
+    --danger:         #ba1a1a;
+    --danger-light:   #ffdad6;
+    --warning:        #b45309;
+    --warning-light:  #fef3c7;
 
-    --focus-ring:     0 0 0 3px rgba(234, 88, 12, 0.25);
+    --focus-ring:     0 0 0 3px rgba(0, 92, 85, 0.22);
 
-    --danger-border:  rgba(225, 29, 72, 0.3);
-    --danger-ring:    0 0 0 3px rgba(225, 29, 72, 0.15);
-    --overlay:        rgba(15, 23, 42, 0.45);
+    --danger-border:  rgba(186, 26, 26, 0.35);
+    --danger-ring:    0 0 0 3px rgba(186, 26, 26, 0.16);
+    --overlay:        rgba(24, 28, 28, 0.45);
 
     /* Ombres douces, jamais de noir franc en clair */
-    --shadow-sm:   0 1px 2px rgba(15, 23, 42, 0.06);
-    --shadow:      0 1px 2px rgba(15, 23, 42, 0.06), 0 6px 18px rgba(15, 23, 42, 0.08);
-    --shadow-lg:   0 2px 4px rgba(15, 23, 42, 0.08), 0 14px 36px rgba(15, 23, 42, 0.14);
+    --shadow-sm:   0 1px 2px rgba(24, 28, 28, 0.05);
+    --shadow:      0 1px 3px rgba(24, 28, 28, 0.06), 0 6px 16px rgba(24, 28, 28, 0.06);
+    --shadow-lg:   0 8px 24px rgba(24, 28, 28, 0.10);
 
     color-scheme: light;
 }

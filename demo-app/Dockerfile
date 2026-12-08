@@ -20,8 +20,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     cp target/release/demo-app target/release/migration target/release/runique /tmp/
 
 # ── Runtime ──────────────────────────────────────────────────────────────────
-# Node 22.18+ runs demo-app/server/main.ts as is (`with_typescript`).
-FROM node:22-bookworm-slim AS runtime
+FROM debian:bookworm-slim AS runtime
 
 # psql: the demo seed loads seed.sql through it (COPY … FROM stdin).
 RUN apt-get update && apt-get install -y ca-certificates postgresql-client \
@@ -39,7 +38,6 @@ COPY demo-app/templates ./templates
 COPY demo-app/static ./static
 COPY demo-app/media ./media
 COPY demo-app/seed.sql demo-app/sitemap.xml ./
-COPY demo-app/server ./server
 
 ENV IP_SERVER=0.0.0.0 \
     PORT=3000 \

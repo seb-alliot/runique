@@ -18,13 +18,13 @@ Two separate things live in this repository:
 | Rust 1.94+ | The tests, demo-app on the machine | [rustup](https://rustup.rs) |
 | Docker | Postgres and MySQL (optional for the tests), or demo-app entirely | [docs.docker.com](https://docs.docker.com/get-docker/) |
 | `psql` | demo-app on the machine: the seed loads `seed.sql` (pages, code examples) through it | `postgresql-client` package (`apt install postgresql-client`) |
-| `runique` CLI | demo-app on the machine: migrations and the admin account | `cargo install --path runique/runique_cli` |
+| `runique` CLI | demo-app on the machine: migrations and the admin account | `cargo install --path runique/runique_cli --locked` |
 | Node 22+ | JavaScript tests (optional) | [nodejs.org](https://nodejs.org) |
 
 The `runique` CLI is installed from the workspace, to follow the framework's version: run the
-command at the root of the repository, where `--path runique` points to the framework's folder. The
-`postgres` feature is required: built on its own, the CLI enables no database driver. Reinstall
-it after each update of the workspace.
+command at the root of the repository, where `--path runique/runique_cli` points to the command's crate.
+It ships the three engines (SQLite, PostgreSQL, MySQL) by default: no feature to add. Reinstall
+it after each update of the workspace (`--force` replaces the installed version).
 
 ---
 

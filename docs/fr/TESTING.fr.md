@@ -18,13 +18,13 @@ Le dépôt contient deux choses distinctes :
 | Rust 1.94+ | Les tests, demo-app sur la machine | [rustup](https://rustup.rs) |
 | Docker | Postgres et MySQL (facultatif pour les tests), ou demo-app en entier | [docs.docker.com](https://docs.docker.com/get-docker/) |
 | `psql` | demo-app sur la machine : le seed charge `seed.sql` (pages, exemples de code) par cet outil | paquet `postgresql-client` (`apt install postgresql-client`) |
-| CLI `runique` | demo-app sur la machine : migrations et compte administrateur | `cargo install --path runique/runique_cli` |
+| CLI `runique` | demo-app sur la machine : migrations et compte administrateur | `cargo install --path runique/runique_cli --locked` |
 | Node 22+ | Les tests JavaScript (facultatif) | [nodejs.org](https://nodejs.org) |
 
 La CLI `runique` s'installe depuis le workspace, pour suivre la version du framework : lancez
-la commande à la racine du dépôt, là où `--path runique` désigne le dossier du framework. La feature
-`postgres` est nécessaire : compilée seule, la CLI n'active aucun pilote de base. Réinstallez-la
-après chaque mise à jour du workspace.
+la commande à la racine du dépôt, où `--path runique/runique_cli` désigne la crate de la commande.
+Elle embarque par défaut les trois moteurs (SQLite, PostgreSQL, MySQL) : aucune feature à ajouter.
+Réinstallez-la après chaque mise à jour du workspace (`--force` remplace la version installée).
 
 ---
 

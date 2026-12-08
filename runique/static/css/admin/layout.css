@@ -29,6 +29,9 @@ a { color: inherit; text-decoration: none; }
 button { cursor: pointer; font: inherit; }
 ul { list-style: none; }
 
+/* Sprite Papicons (admin_base.html) : ne sert que de réserve de <symbol>, jamais affiché */
+.admin-icon-sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+
 /* ───────────────────────────────────────────────
     Structure
    ─────────────────────────────────────────────── */

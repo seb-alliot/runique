@@ -73,10 +73,7 @@
     </div>
   {% else %}
     <div class="admin-empty-state">
-      <svg class="admin-empty-state__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-        <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/>
-        <rect x="9" y="3" width="6" height="4" rx="1"/>
-      </svg>
+      <svg class="admin-empty-state__icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#pi-tasks"/></svg>
       <p class="admin-empty-state__title">{% if admin_list_empty_title %}{{ admin_list_empty_title }}{% endif %}</p>
       <p class="admin-empty-state__desc">{% if admin_list_empty_desc %}{{ admin_list_empty_desc }}{% endif %}</p>
       {% if resource_links.create %}<a href="{{ resource_links.create }}" class="btn btn-primary mt-sm">{% if admin_list_btn_create_first %}{{ admin_list_btn_create_first }}{% endif %}</a>{% endif %}

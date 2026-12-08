@@ -19,9 +19,7 @@
     <div class="admin-page__header-actions">
     {% if resource_links.rights %}
     <a href="{{ resource_links.rights }}" class="btn btn-secondary">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15">
-        <path d="M12 2l8 4v6c0 5-3.5 9-8 10-4.5-1-8-5-8-10V6z"/>
-      </svg>
+      <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><use href="#pi-lock"/></svg>
       {{ admin_list_btn_rights }}
     </a>
     {% endif %}
@@ -29,9 +27,7 @@
     {# Desktop : bouton plein. Mobile : masqué (< 40em), l'action passe dans le kebab
        de ligne. Liste vide : pas de bouton ici, l'état vide porte le sien. #}
     <a href="{{ resource_links.create }}" class="btn btn-primary admin-page__create-btn">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15">
-        <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
-      </svg>
+      <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><use href="#pi-add"/></svg>
       {% if admin_list_btn_create %}{{ admin_list_btn_create }}{% endif %}
     </a>
     {% endif %}

@@ -22,11 +22,7 @@
 <div class="admin-card admin-card--full-width">
     <div class="admin-card__body">
         <div class="admin-empty-state">
-            <svg class="admin-empty-state__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-                <path d="M9 17H7A5 5 0 0 1 7 7h2"/>
-                <path d="M15 7h2a5 5 0 1 1 0 10h-2"/>
-                <line x1="8" y1="12" x2="16" y2="12"/>
-            </svg>
+            <svg class="admin-empty-state__icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#pi-link"/></svg>
             <p class="admin-empty-state__title">{% if admin_dashboard_empty_title %}{{ admin_dashboard_empty_title }}{% endif %}</p>
             <p class="admin-empty-state__desc">{% if admin_dashboard_empty_desc %}{{ admin_dashboard_empty_desc }}{% endif %}</p>
         </div>

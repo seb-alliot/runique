@@ -86,8 +86,12 @@ impl Parse for RelationDef {
 }
 
 /// The word `keyword`, then the name it introduces; `expected` when the word
-/// is not there.
+/// is not there, whatever comes instead (another word, a Rust keyword such
+/// as `as`, nothing).
 fn keyword_then_ident(input: ParseStream, keyword: &str, expected: &str) -> Result<Ident> {
+    if !input.peek(Ident) {
+        return Err(input.error(say(expected, &[])));
+    }
     let word: Ident = input.parse()?;
     if word != keyword {
         return Err(syn::Error::new(word.span(), say(expected, &[])));
@@ -127,7 +131,11 @@ mod tests {
 
     #[test]
     fn belongs_to_missing_via_rejected() {
-        assert!(parse("belongs_to: User").is_err());
+        let refusal = refused("belongs_to: User");
+        assert!(
+            refusal.contains(&say(error::EXPECTED_VIA, &[])),
+            "{refusal}"
+        );
     }
 
     #[test]
@@ -185,74 +193,111 @@ mod tests {
         assert!(parse("belongs_to: User via user_id [cascade, cascade, cascade]").is_err());
     }
 
+    /// The message of the refusal of `src`. At the end of the input, syn
+    /// puts "unexpected end of input, " before it: the tests look for the
+    /// message inside.
+    fn refused(src: &str) -> String {
+        parse(src).err().expect(src).to_string()
+    }
+
     #[test]
-    fn has_many_without_alias() {
-        let rel = parse("has_many: Comment").unwrap();
-        match rel {
-            RelationDef::HasMany { model, as_name } => {
-                assert_eq!(model.to_string(), "Comment");
-                assert!(as_name.is_none());
+    fn has_many_reads_its_column_and_its_name() {
+        let RelationDef::HasMany {
+            model,
+            via,
+            as_name,
+        } = parse("has_many: Comment via user_id as user_comments").unwrap()
+        else {
+            panic!("expected HasMany");
+        };
+        assert_eq!(model.to_string(), "Comment");
+        assert_eq!(via.to_string(), "user_id");
+        assert_eq!(as_name.to_string(), "user_comments");
+    }
+
+    #[test]
+    fn has_one_reads_its_column_and_its_name() {
+        let RelationDef::HasOne {
+            model,
+            via,
+            as_name,
+        } = parse("has_one: Profile via user_id as user_profile").unwrap()
+        else {
+            panic!("expected HasOne");
+        };
+        assert_eq!(model.to_string(), "Profile");
+        assert_eq!(via.to_string(), "user_id");
+        assert_eq!(as_name.to_string(), "user_profile");
+    }
+
+    // `via` and `as` are both mandatory, in that order: each one missing is
+    // refused with the word expected, whatever comes instead.
+    #[test]
+    fn has_many_and_has_one_need_via_then_as() {
+        for kind in ["has_many", "has_one"] {
+            for (src, expected) in [
+                (format!("{kind}: Comment"), error::EXPECTED_VIA),
+                (format!("{kind}: Comment as comments"), error::EXPECTED_VIA),
+                (
+                    format!("{kind}: Comment by user_id as comments"),
+                    error::EXPECTED_VIA,
+                ),
+                (format!("{kind}: Comment via user_id"), error::EXPECTED_AS),
+                (
+                    format!("{kind}: Comment as comments via user_id"),
+                    error::EXPECTED_VIA,
+                ),
+            ] {
+                let refusal = refused(&src);
+                assert!(refusal.contains(&say(expected, &[])), "{src}: {refusal}");
             }
-            _ => panic!("expected HasMany"),
         }
     }
 
     #[test]
-    fn has_many_with_as_alias() {
-        let rel = parse("has_many: Comment as user_comments").unwrap();
-        match rel {
-            RelationDef::HasMany { as_name, .. } => {
-                assert_eq!(as_name.unwrap().to_string(), "user_comments");
-            }
-            _ => panic!("expected HasMany"),
+    fn many_to_many_reads_its_junction_its_two_columns_and_its_name() {
+        let RelationDef::ManyToMany {
+            model,
+            through,
+            via,
+            to,
+            as_name,
+        } = parse("many_to_many: Role through user_roles via user_id to role_id as roles").unwrap()
+        else {
+            panic!("expected ManyToMany");
+        };
+        assert_eq!(model.to_string(), "Role");
+        assert_eq!(through.to_string(), "user_roles");
+        assert_eq!(via.to_string(), "user_id");
+        assert_eq!(to.to_string(), "role_id");
+        assert_eq!(as_name.to_string(), "roles");
+    }
+
+    // `through`, `via`, `to` and `as` are all mandatory, in that order.
+    #[test]
+    fn many_to_many_needs_through_via_to_then_as() {
+        for (src, expected) in [
+            (
+                "many_to_many: Role via user_id to role_id as roles",
+                error::EXPECTED_THROUGH,
+            ),
+            (
+                "many_to_many: Role through user_roles to role_id as roles",
+                error::EXPECTED_VIA,
+            ),
+            (
+                "many_to_many: Role through user_roles via user_id as roles",
+                error::EXPECTED_TO,
+            ),
+            (
+                "many_to_many: Role through user_roles via user_id to role_id",
+                error::EXPECTED_AS,
+            ),
+            ("many_to_many: Role through user_roles", error::EXPECTED_VIA),
+        ] {
+            let refusal = refused(src);
+            assert!(refusal.contains(&say(expected, &[])), "{src}: {refusal}");
         }
-    }
-
-    #[test]
-    fn has_one_without_alias() {
-        let rel = parse("has_one: Profile").unwrap();
-        assert!(matches!(rel, RelationDef::HasOne { as_name: None, .. }));
-    }
-
-    #[test]
-    fn has_one_with_as_alias() {
-        let rel = parse("has_one: Profile as user_profile").unwrap();
-        match rel {
-            RelationDef::HasOne { as_name, .. } => {
-                assert_eq!(as_name.unwrap().to_string(), "user_profile");
-            }
-            _ => panic!("expected HasOne"),
-        }
-    }
-
-    #[test]
-    fn many_to_many_basic() {
-        let rel = parse("many_to_many: Role through user_roles via user_id").unwrap();
-        match rel {
-            RelationDef::ManyToMany { model, through } => {
-                assert_eq!(model.to_string(), "Role");
-                assert_eq!(through.to_string(), "user_roles");
-            }
-            _ => panic!("expected ManyToMany"),
-        }
-    }
-
-    #[test]
-    fn many_to_many_via_column_required_but_not_stored() {
-        // `via <col>` stays mandatory in the grammar (readability at the call
-        // site), even though its value is no longer kept on `RelationDef`.
-        assert!(parse("many_to_many: Role through user_roles via user_id").is_ok());
-        assert!(parse("many_to_many: Role through user_roles via").is_err());
-    }
-
-    #[test]
-    fn many_to_many_missing_through_rejected() {
-        assert!(parse("many_to_many: Role via user_id").is_err());
-    }
-
-    #[test]
-    fn many_to_many_missing_via_rejected() {
-        assert!(parse("many_to_many: Role through user_roles").is_err());
     }
 
     #[test]

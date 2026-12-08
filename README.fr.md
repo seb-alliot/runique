@@ -93,9 +93,20 @@ Rien de tout ça n'est ajouté après coup — c'est la base dont vous partez :
 
 ## Démarrage rapide
 
+> **Installer la commande `runique`, selon la version**
+>
+> | Version | Installation |
+> | --- | --- |
+> | 4.0.0, publiée sur crates.io | `cargo install runique --features sqlite --locked` (`postgres` ou `mysql` pour ces bases) |
+> | 4.1.0, en développement (ce dépôt) | `cargo install --path runique/runique_cli --locked`, à la racine d'un clone |
+> | 4.1.0, une fois publiée | `cargo install runique-cli --locked` (les trois moteurs inclus) |
+>
+> À partir de 4.1.0, la commande vit dans sa propre crate, `runique-cli` : voir le [Changelog](https://github.com/seb-alliot/runique/blob/main/docs/fr/CHANGELOG.fr.md).
+
 ```bash
 runique new myapp
 cd myapp
+runique migration up # crée les tables du framework (comptes, sessions, droits)
 cargo run            # votre app est un binaire Rust normal
 ```
 

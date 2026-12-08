@@ -2,7 +2,7 @@
 
 What remains for the next two versions. An item may move from one version to the other along the way, when they have to ship together. What comes next for the project is in the [roadmap](https://github.com/seb-alliot/runique/blob/main/docs/en/ROADMAP.md).
 
-**Last update**: December 1, 2026
+**Last update**: December 8, 2026
 
 ## 4.1: database infrastructure (in progress)
 
@@ -82,6 +82,7 @@ The `runique` command decided the primary key type and the engine from its own f
 | ✓ | Enum values renamed or merged only by `[changed_from: "old"]` on the value that stays, never guessed from their order; a value taken out that a column uses is refused without it, `--force` or not; the `default` of an enum field must be one of its values; `changed_from` replaces `renamed_from` for tables, columns and list fields |
 | ☐ | The `UPDATE` of the rows of a merged enum value (the file holds a warning naming the value until then) |
 | ✓ | A change of a column's default value is migrated (`SET DEFAULT`; taken away: `SET DEFAULT NULL` under PostgreSQL, the redefined column under MySQL); a redefined enum column keeps the type of its enum |
+| ✓ | Missing or unreadable migration file: `makemigrations`, `migration up` and `migration down` stop and name it, and the reason is written in their errors folder. Before, such a file counted as "unmarked", which could pass an unfinished migration off as finished |
 
 ### migration up and down
 
@@ -117,6 +118,7 @@ The `runique` command decided the primary key type and the engine from its own f
 
 | Status | Step |
 |:---:|---|
+| ☐ | Relations named the way Django does: each relation has its own name, its column for `belongs_to`, its mandatory `as` for `has_many`, `has_one` and `many_to_many`; several relations toward one model are accepted. `via` is mandatory on `has_many` and `has_one`, `many_to_many` declares both its columns (`via … to …`), which allows a many-to-many toward the model itself. The columns taken from another model are checked at compile time: they must exist and be a `belongs_to` toward the right model. Done: the code. Left: the tests and the documentation |
 | ☐ | Automatic creation and removal of many-to-many relation tables (DSL, migrations, macro) |
 | ☐ | Honour `cascade`, `restrict` and `set_null` on those tables |
 | ☐ | Loading relations in one query, for many-to-many |

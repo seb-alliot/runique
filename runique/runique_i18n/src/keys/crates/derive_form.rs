@@ -14,4 +14,5 @@ pub mod error {
     pub const FORM_SCHEMA_REQUIRED: &str = "crates.derive_form.error.form_schema_required";
     pub const FORM_UNKNOWN_ATTRIBUTE: &str = "crates.derive_form.error.form_unknown_attribute";
     pub const RELATION_COLUMN_UNKNOWN: &str = "crates.derive_form.error.relation_column_unknown";
+    pub const RELATION_NOT_BELONGS_TO: &str = "crates.derive_form.error.relation_not_belongs_to";
 }

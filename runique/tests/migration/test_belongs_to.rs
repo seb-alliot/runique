@@ -33,9 +33,10 @@ mod book {
 
 use runique::sea_orm::{RelationTrait, sea_query::ForeignKeyAction};
 
+// The variant is named after the column, never after the target.
 #[test]
 fn relation_targets_the_primary_key_with_its_actions() {
-    let rel = book::Relation::Shelf.def();
+    let rel = book::Relation::ShelfCode.def();
     let to: Vec<String> = rel.to_col.iter().map(|c| c.to_string()).collect();
     assert_eq!(to, ["code"]);
     assert!(matches!(rel.on_delete, Some(ForeignKeyAction::SetNull)));

@@ -5,9 +5,7 @@
   <div class="admin-filter__header">
     <span class="admin-filter__title">{{ admin_list_filters }}</span>
     <button class="admin-filter__toggle" id="filterToggle" title="{{ admin_list_filters_hide }}">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
-        <polyline points="9 18 15 12 9 6"/>
-      </svg>
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><use href="#pi-chevron-right"/></svg>
     </button>
   </div>
   <div class="admin-filter__body">
@@ -26,9 +24,7 @@
       <div class="admin-filter__group" data-filter-col="{{ col }}">
         <button class="admin-filter__group-title" type="button" aria-expanded="true">
           {{ label }}
-          <svg class="admin-filter__chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="12" height="12">
-            <polyline points="6 9 12 15 18 9"/>
-          </svg>
+          <svg class="admin-filter__chevron" viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><use href="#pi-chevron-down"/></svg>
         </button>
         <div class="admin-filter__group-body">
           {% if filter_clear[col] %}

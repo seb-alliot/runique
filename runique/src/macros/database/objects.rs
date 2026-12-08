@@ -72,6 +72,8 @@ use crate::{
 /// Django-style ORM manager for entities
 ///
 #[doc = include_str!("../../../doc-tests/macro_db/model_complete.md")]
+///
+#[doc = include_str!("../../../doc-tests/macro_db/relations.md")]
 pub struct Objects<E: EntityTrait> {
     _phantom: PhantomData<E>,
 }

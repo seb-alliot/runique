@@ -128,7 +128,7 @@ fn relations_source() -> &'static str {
         },
         relations: {
             belongs_to: User via user_id [no_action],
-            has_many: Comment,
+            has_many: Comment via post_id as comments,
         }
     }
     "#
@@ -149,7 +149,7 @@ fn relations_cascade_source() -> &'static str {
         relations: {
             belongs_to: Post via post_id [cascade],
             belongs_to: EihwazUsers via author_id [cascade, restrict],
-            has_one: CommentMeta,
+            has_one: CommentMeta via comment_id as meta,
         }
     }
     "#
@@ -198,7 +198,7 @@ fn full_model_source() -> &'static str {
             cache_key: text [nullable, readonly],
         },
         relations: {
-            has_many: Post,
+            has_many: Post via user_profile_id as posts,
         },
         meta: {
             ordering: [-created_at],
@@ -993,7 +993,7 @@ fn test_has_one_ne_genere_pas_de_fk() {
         .unwrap()
         .unwrap()
         .schema;
-    // has_one: CommentMeta ne doit pas créer de FK
+    // has_one: CommentMeta via comment_id as meta ne doit pas créer de FK
     assert!(
         s.foreign_keys
             .iter()

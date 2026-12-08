@@ -93,9 +93,20 @@ None of this is bolted on afterward — it's part of the base you start from:
 
 ## Quick start
 
+> **Installing the `runique` command, by version**
+>
+> | Version | Install |
+> | --- | --- |
+> | 4.0.0, published on crates.io | `cargo install runique --features sqlite --locked` (`postgres` or `mysql` for those databases) |
+> | 4.1.0, in development (this repository) | `cargo install --path runique/runique_cli --locked`, from the root of a clone |
+> | 4.1.0, once published | `cargo install runique-cli --locked` (the three engines included) |
+>
+> From 4.1.0 on, the command lives in its own crate, `runique-cli`: see the [Changelog](https://github.com/seb-alliot/runique/blob/main/docs/en/CHANGELOG.md).
+
 ```bash
 runique new myapp
 cd myapp
+runique migration up # creates the framework's tables (accounts, sessions, rights)
 cargo run            # your app is a normal Rust binary
 ```
 
