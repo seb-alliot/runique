@@ -7,6 +7,8 @@
     "theme_toggle": "Design wechseln",
     "back_to_site": "← Website",
     "dashboard": "Dashboard",
-    "history": "Verlauf"
+    "history": "Verlauf",
+    "modal_delete": "Löschen",
+    "modal_cancel": "Abbrechen"
   }
 }

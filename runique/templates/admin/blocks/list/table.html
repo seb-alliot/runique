@@ -1,6 +1,10 @@
 {# One card per entry, every field shown directly — no secondary-column
    hiding or expand-row, the grid reflows to one column on narrow screens
-   on its own. The empty state at the bottom is unchanged. #}
+   on its own. The header holds the id, the first visible column as the
+   title (an account's rank beside it) and every yes/no column as a badge;
+   the other columns follow, label left, value right; the footer keeps the
+   entry's page, its edit and, on desktop, its delete in reach. The empty state at the
+   bottom is unchanged. #}
 <div class="admin-card admin-card--flat">
   {% if entries is defined and entries | length > 0 %}
     <div class="admin-list__toolbar">
@@ -34,38 +38,80 @@
       {% for entry in entries %}
         <div class="admin-list__card">
           <div class="admin-list__card-header">
-            {% if resource_links.bulk %}<input type="checkbox" class="admin-table__bulk-check" value="{{ entry.id }}">{% endif %}
-            <span class="admin-badge--id">#{{ entry.id }}</span>
+            <span class="admin-list__card-select">
+              {% if resource_links.bulk %}<input type="checkbox" class="admin-table__bulk-check" value="{{ entry.id }}">{% endif %}
+              <span class="admin-badge--id">#{{ entry.id }}</span>
+            </span>
+            {% for col in visible_columns %}{% if loop.first %}
+              {% set value = entry.values[col] %}
+              <span class="admin-list__card-title">{% if value == true %}
+                <span class="admin-badge admin-badge--green">{% if admin_list_bool_true %}{{ admin_list_bool_true }}{% endif %}</span>
+              {% elif value == false %}
+                <span class="admin-badge admin-badge--neutral">{% if admin_list_bool_false %}{{ admin_list_bool_false }}{% endif %}</span>
+              {% elif value %}
+                <span class="admin-list__card-title-text">{% if rich_fields and col in rich_fields %}{{ value | plaintext }}{% else %}{{ value | display_time }}{% endif %}</span>
+              {% else %}
+                <span class="admin-text--muted">—</span>
+              {% endif %}</span>
+              {% if entry.account %}<span class="admin-badge {% if entry.account.rank == "superuser" %}admin-badge--red{% elif entry.account.rank == "dirigeant" %}admin-badge--yellow{% elif entry.account.rank == "admin" %}admin-badge--blue{% else %}admin-badge--neutral{% endif %}" data-account-rank="{{ entry.account.rank }}">{{ entry.account.rank_label }}</span>{% endif %}
+            {% endif %}{% endfor %}
+            {# Each yes/no column, the title's aside: a badge named after its
+               column, green when true, grey when false. #}
+            {% for col in visible_columns %}{% if not loop.first %}
+              {% set value = entry.values[col] %}
+              {% if value == true or value == false %}
+              <span class="admin-badge admin-list__flag {% if value %}admin-badge--green{% else %}admin-badge--neutral{% endif %}">{% if column_labels[col] %}{{ column_labels[col] }}{% else %}{{ col | replace(from="_", to=" ") }}{% endif %}</span>
+              {% endif %}
+            {% endif %}{% endfor %}
             {% if entry.taken_by %}<span class="admin-badge admin-badge--red" data-taken-by>{{ admin_list_responsable_pending }} ({{ admin_list_taken_by }} {{ entry.taken_by }})</span>{% endif %}
             <div class="admin-list__card-actions admin-table__td-actions">
               {% dev_block "kebab" %}
             </div>
           </div>
           <div class="admin-list__card-body">
-            {% for col in visible_columns %}
+            {% for col in visible_columns %}{% if not loop.first %}
               {% set value = entry.values[col] %}
+              {% if value != true and value != false %}
               <div class="admin-list__field">
                 <span class="admin-list__field-label">{% if column_labels[col] %}{{ column_labels[col] }}{% else %}{{ col | replace(from="_", to=" ") }}{% endif %}</span>
-                <div class="admin-list__field-box">{% if value == true %}
-                  <span class="admin-badge admin-badge--green">{% if admin_list_bool_true %}{{ admin_list_bool_true }}{% endif %}</span>
-                {% elif value == false %}
-                  <span class="admin-badge admin-badge--neutral">{% if admin_list_bool_false %}{{ admin_list_bool_false }}{% endif %}</span>
-                {% elif value %}
+                <div class="admin-list__field-box">{% if value %}
                   <span class="admin-list__field-value{% if rich_fields and col in rich_fields %} admin-list__field-value--rich{% endif %}">{% if rich_fields and col in rich_fields %}{{ value | plaintext }}{% else %}{{ value | display_time }}{% endif %}</span>
                 {% else %}
                   <span class="admin-text--muted">—</span>
                 {% endif %}</div>
               </div>
-            {% endfor %}
+              {% endif %}
+            {% endif %}{% endfor %}
             {% if entry.account %}
-              <div class="admin-list__field">
-                <span class="admin-list__field-label">{{ admin_list_rank_label }}</span>
-                <div class="admin-list__field-box"><span class="admin-badge {% if entry.account.rank == "superuser" %}admin-badge--red{% elif entry.account.rank == "dirigeant" %}admin-badge--yellow{% elif entry.account.rank == "admin" %}admin-badge--blue{% else %}admin-badge--neutral{% endif %}" data-account-rank="{{ entry.account.rank }}">{{ entry.account.rank_label }}</span></div>
-              </div>
               <div class="admin-list__field">
                 <span class="admin-list__field-label">{{ admin_list_groups_label }}</span>
                 <div class="admin-list__field-box">{% if entry.account.groups | length > 0 %}<span class="admin-badge admin-badge--neutral" data-account-group>{{ entry.account.groups | join(sep=", ") }}</span>{% else %}<span class="admin-text--muted">—</span>{% endif %}</div>
               </div>
+            {% endif %}
+          </div>
+          <div class="admin-list__card-footer">
+            <a href="{{ entry.links.detail }}{% if return_qs %}?return_qs={{ return_qs | urlencode }}{% endif %}" class="admin-list__card-link">
+              <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><use href="#pi-eye"/></svg>
+              {% if admin_list_btn_detail %}{{ admin_list_btn_detail }}{% else %}Voir{% endif %}
+            </a>
+            {% if entry.links.edit %}
+            <a href="{{ entry.links.edit }}" class="admin-list__card-link">
+              <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><use href="#pi-pen"/></svg>
+              {% if admin_list_btn_edit %}{{ admin_list_btn_edit }}{% else %}Modifier{% endif %}
+            </a>
+            {% endif %}
+            {# Desktop only (the row menu carries it on mobile): the delete
+               page's own form, confirmed in the page's modal instead of a
+               page of its own; the gate decides again on the POST. #}
+            {% if entry.links.delete %}
+            <form method="POST" action="{{ entry.links.delete }}" class="admin-list__card-delete">
+              {% csrf %}
+              <input type="hidden" name="runique_form" value="admin_delete">
+              <button type="submit" class="admin-list__card-link admin-list__card-link--danger" data-confirm-delete="{% if admin_list_confirm_delete %}{{ admin_list_confirm_delete }}{% endif %}">
+                <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><use href="#pi-trash"/></svg>
+                {% if admin_list_btn_delete %}{{ admin_list_btn_delete }}{% else %}Supprimer{% endif %}
+              </button>
+            </form>
             {% endif %}
           </div>
         </div>

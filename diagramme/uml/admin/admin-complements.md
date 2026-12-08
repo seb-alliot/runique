@@ -55,7 +55,7 @@ classDiagram
         +resolve() &str
     }
     class AdminTemplate {
-        +PathAdminTemplate dashboard/login/list/create/edit/detail/delete
+        +PathAdminTemplate dashboard/login/list/create/edit/detail
         +PathAdminTemplate htmx / history / history_diff
         +ModelBlocks blocks
         +Overrides~GlobalBlock~ global_blocks

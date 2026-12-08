@@ -7,6 +7,8 @@
     "theme_toggle": "テーマを切り替え",
     "back_to_site": "← サイト",
     "dashboard": "ダッシュボード",
-    "history": "履歴"
+    "history": "履歴",
+    "modal_delete": "削除",
+    "modal_cancel": "キャンセル"
   }
 }

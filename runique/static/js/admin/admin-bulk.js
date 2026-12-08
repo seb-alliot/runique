@@ -60,14 +60,16 @@
 
     if (action === "delete") {
       e.preventDefault();
-      const msg = "Supprimer " + n + " élément(s) ? Cette action est irréversible.";
+      // The page's translated text, the count in place of `{}`.
+      const text = btn.dataset.confirmMessage || "Delete {} item(s)?";
+      const msg = text.replace("{}", n);
       const doDelete = () => {
         actionInput.value = "delete";
         idsInput.value = collectIds();
         bulkForm.submit();
       };
       if (typeof window.runique_confirm === "function") {
-        window.runique_confirm(msg, { okLabel: "Supprimer", cancelLabel: "Annuler" }).then(
+        window.runique_confirm(msg).then(
           (ok) => { if (ok) doDelete(); }
         );
       } else if (window.confirm(msg)) {

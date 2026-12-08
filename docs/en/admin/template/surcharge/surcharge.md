@@ -72,7 +72,7 @@ Blocks come in two kinds:
 
 | Kind | Type | Replaceable | Examples |
 | --- | --- | --- | --- |
-| Block of a model's pages | `Block` | for every model **or** for one | `ListTable`, `FormActions`, `DeleteWarning` |
+| Block of a model's pages | `Block` | for every model **or** for one | `ListTable`, `FormActions`, `DetailFields` |
 | Block of the layout, or of a page about no model | `GlobalBlock` | for every model only | `Sidebar`, `Topbar`, `DashboardTable` |
 
 The full list of keys, with the page showing each block and Runique's template to copy as a starting point, is in the [block reference](/docs/en/admin/template-surcharge-blocks).
@@ -82,20 +82,18 @@ The full list of keys, with the page showing each block and Runique's template t
 The block takes your HTML; Runique's stylesheet stays loaded.
 
 ```rust
-.templates(|t| t.block(Block::DeleteWarning, "my_theme/delete_warning.html"))
+.templates(|t| t.block(Block::FormActions, "my_theme/form_actions.html"))
 ```
 
 ```html
-{# templates/my_theme/delete_warning.html #}
-<div class="admin-warning">
-  <p>
-    <strong>{{ admin_delete_warning_title }}</strong>
-    {{ resource.title }} #{{ object_id }} will be deleted for good.
-  </p>
+{# templates/my_theme/form_actions.html: send before cancel #}
+<div class="admin-form__actions">
+  <button type="submit" class="btn btn-primary">{{ submit_label }}</button>
+  <a href="{{ cancel_url }}" class="btn btn-secondary">{{ cancel_label }}</a>
 </div>
 ```
 
-A block's template gets the context of the page including it (here the delete page's: `resource`, `object_id`, the `admin_delete_*` translations…). See [Context keys](/docs/en/admin/template-clef). The safest start is Runique's template (`runique/templates/admin/blocks/…`), modified.
+A block's template gets the context of the page including it (here the create or edit page's: `cancel_url`, `cancel_label`, `submit_label`, `resource`…). See [Context keys](/docs/en/admin/template-clef). The safest start is Runique's template (`runique/templates/admin/blocks/…`), modified.
 
 ### The CSS only
 
@@ -144,7 +142,6 @@ For a block of the layout or of a page about no model, the same three cases with
 | `.with_create(path)` | create |
 | `.with_edit(path)` | edit |
 | `.with_detail(path)` | detail |
-| `.with_delete(path)` | delete confirmation |
 | `.with_login(path)` | login |
 | `.with_history(path)` | history |
 | `.with_history_diff(path)` | one history entry |
@@ -160,7 +157,7 @@ ModelAdmin::new()
     .templates(|t| t.page(Page::List, "articles/list.html"))
 ```
 
-Only `Page::List`, `Page::Create`, `Page::Edit`, `Page::Detail` and `Page::Delete` can be replaced per model. Another page refuses the boot. The detail page can also be replaced by a route ([declared admin routes](/docs/en/admin/declaration)); both at once refuse the boot: the route would win and the template never render.
+Only `Page::List`, `Page::Create`, `Page::Edit` and `Page::Detail` can be replaced per model. Another page refuses the boot. The detail page can also be replaced by a route ([declared admin routes](/docs/en/admin/declaration)); both at once refuse the boot: the route would win and the template never render.
 
 ### A page's template
 

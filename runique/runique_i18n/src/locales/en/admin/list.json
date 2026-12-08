@@ -21,6 +21,7 @@
     "filter_per_page": "Values per page",
     "bulk_selected": "selected",
     "bulk_delete": "Delete",
+    "bulk_confirm_delete": "Delete {} item(s)? This cannot be undone.",
     "filters": "Filters",
     "filters_hide": "Hide the filters",
     "filters_clear": "✕ All",

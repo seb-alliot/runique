@@ -21,6 +21,7 @@
     "filter_per_page": "Valeurs par page",
     "bulk_selected": "sélectionné(s)",
     "bulk_delete": "Supprimer",
+    "bulk_confirm_delete": "Supprimer {} élément(s) ? Cette action est irréversible.",
     "filters": "Filtres",
     "filters_hide": "Masquer les filtres",
     "filters_clear": "✕ Tout",

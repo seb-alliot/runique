@@ -59,13 +59,6 @@ impl PathAdminTemplate {
             runique: "admin/detail.html",
         }
     }
-    /// Default template for the admin delete confirmation view (`admin/delete.html`), no dev override.
-    pub fn delete() -> Self {
-        Self {
-            dev: None,
-            runique: "admin/delete.html",
-        }
-    }
     /// Default template for HTMX partial list responses (fragment only, no layout).
     pub fn htmx() -> Self {
         Self {
@@ -111,7 +104,6 @@ pub struct AdminTemplate {
     pub create: PathAdminTemplate,
     pub edit: PathAdminTemplate,
     pub detail: PathAdminTemplate,
-    pub delete: PathAdminTemplate,
     pub login: PathAdminTemplate,
     /// Template for HTMX partial responses (fragment only, no layout).
     pub htmx: PathAdminTemplate,
@@ -149,7 +141,6 @@ impl AdminTemplate {
             Page::Create => &self.create,
             Page::Edit => &self.edit,
             Page::Detail => &self.detail,
-            Page::Delete => &self.delete,
             Page::History => &self.history,
             Page::HistoryDiff => &self.history_diff,
             Page::Rights | Page::Transfer => return None,
@@ -194,7 +185,6 @@ impl AdminTemplate {
             create: PathAdminTemplate::create(),
             edit: PathAdminTemplate::edit(),
             detail: PathAdminTemplate::detail(),
-            delete: PathAdminTemplate::delete(),
             login: PathAdminTemplate::login(),
             htmx: PathAdminTemplate::htmx(),
             history: PathAdminTemplate::history(),
@@ -232,12 +222,6 @@ impl AdminTemplate {
     #[must_use]
     pub fn with_detail(mut self, path: &str) -> Self {
         self.detail.dev = Some(path.to_string());
-        self
-    }
-    /// Overrides the delete confirmation template with a developer-provided path.
-    #[must_use]
-    pub fn with_delete(mut self, path: &str) -> Self {
-        self.delete.dev = Some(path.to_string());
         self
     }
     /// Overrides the login page template with a developer-provided path.
@@ -296,8 +280,8 @@ impl ModelTemplates {
         self
     }
 
-    /// Replaces one of this model's pages (list, create, edit, detail,
-    /// delete) with the template `path`. Another page refuses the boot.
+    /// Replaces one of this model's pages (list, create, edit, detail) with
+    /// the template `path`. Another page refuses the boot.
     #[must_use]
     pub fn page(mut self, page: super::stylesheet::Page, path: &str) -> Self {
         self.pages.insert(page, path.to_string());
@@ -342,7 +326,6 @@ mod tests {
             .with_create("c.html")
             .with_edit("e.html")
             .with_detail("dt.html")
-            .with_delete("de.html")
             .with_login("lo.html")
             .with_htmx("h.html")
             .with_history("hi.html")
@@ -353,7 +336,6 @@ mod tests {
             (&t.create, "c.html"),
             (&t.edit, "e.html"),
             (&t.detail, "dt.html"),
-            (&t.delete, "de.html"),
             (&t.login, "lo.html"),
             (&t.htmx, "h.html"),
             (&t.history, "hi.html"),

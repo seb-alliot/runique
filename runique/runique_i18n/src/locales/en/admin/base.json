@@ -7,6 +7,8 @@
     "theme_toggle": "Toggle theme",
     "back_to_site": "← Site",
     "dashboard": "Dashboard",
-    "history": "History"
+    "history": "History",
+    "modal_delete": "Delete",
+    "modal_cancel": "Cancel"
   }
 }

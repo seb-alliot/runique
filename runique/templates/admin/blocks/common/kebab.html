@@ -27,12 +27,18 @@
         </a>
         {% endif %}
 
+        {# Delete: posted from here once confirmed in the page's modal; the
+           gate decides again on the POST. #}
         {% if entry.links.delete %}
         <div class="admin-menu__separator"></div>
-        <a href="{{ entry.links.delete }}" class="admin-menu__item admin-menu__item--danger">
-            <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><use href="#pi-trash"/></svg>
-            {% if admin_list_btn_delete %}{{ admin_list_btn_delete }}{% else %}Supprimer{% endif %}
-        </a>
+        <form method="POST" action="{{ entry.links.delete }}" class="admin-menu__form">
+            {% csrf %}
+            <input type="hidden" name="runique_form" value="admin_delete">
+            <button type="submit" class="admin-menu__item admin-menu__item--danger" data-confirm-delete="{% if admin_list_confirm_delete %}{{ admin_list_confirm_delete }}{% endif %}">
+                <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><use href="#pi-trash"/></svg>
+                {% if admin_list_btn_delete %}{{ admin_list_btn_delete }}{% else %}Supprimer{% endif %}
+            </button>
+        </form>
         {% endif %}
 
     </div>

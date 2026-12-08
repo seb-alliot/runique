@@ -38,8 +38,9 @@
             if (!overlay) { resolve(window.confirm(msg)); return; }
             titleEl.textContent  = opts.title      || '';
             msgEl.textContent    = msg;
-            okBtn.textContent    = opts.okLabel     || 'Confirmer';
-            cancelBtn.textContent = opts.cancelLabel || 'Annuler';
+            // Labels: the caller's, else the page's translated ones.
+            okBtn.textContent    = opts.okLabel     || overlay.dataset.okLabel     || 'OK';
+            cancelBtn.textContent = opts.cancelLabel || overlay.dataset.cancelLabel || 'Cancel';
             _resolve = resolve;
             overlay.classList.add('open');
             cancelBtn.focus();

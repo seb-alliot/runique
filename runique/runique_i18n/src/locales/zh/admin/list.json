@@ -21,6 +21,7 @@
     "filter_per_page": "每页显示的值数",
     "bulk_selected": "已选择",
     "bulk_delete": "删除",
+    "bulk_confirm_delete": "删除 {} 项？此操作不可撤销。",
     "filters": "筛选",
     "filters_hide": "隐藏筛选",
     "filters_clear": "✕ 全部",

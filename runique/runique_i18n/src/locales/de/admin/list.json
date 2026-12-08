@@ -21,6 +21,7 @@
     "filter_per_page": "Werte pro Seite",
     "bulk_selected": "ausgewählt",
     "bulk_delete": "Löschen",
+    "bulk_confirm_delete": "{} Element(e) löschen? Dies kann nicht rückgängig gemacht werden.",
     "filters": "Filter",
     "filters_hide": "Filter ausblenden",
     "filters_clear": "✕ Alle",

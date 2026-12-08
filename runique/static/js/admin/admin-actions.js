@@ -8,7 +8,7 @@
 
     function confirm_then(msg, callback) {
         if (typeof window.runique_confirm === 'function') {
-            window.runique_confirm(msg, { okLabel: 'Supprimer', cancelLabel: 'Annuler' })
+            window.runique_confirm(msg)
                 .then(function (ok) { if (ok) callback(); });
         } else if (window.confirm(msg)) {
             callback();

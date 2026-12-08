@@ -49,7 +49,6 @@ pub enum Page {
     Create,
     Edit,
     Detail,
-    Delete,
     History,
     HistoryDiff,
     Rights,
@@ -57,14 +56,13 @@ pub enum Page {
 }
 
 impl Page {
-    pub const ALL: [Page; 11] = [
+    pub const ALL: [Page; 10] = [
         Page::Login,
         Page::Dashboard,
         Page::List,
         Page::Create,
         Page::Edit,
         Page::Detail,
-        Page::Delete,
         Page::History,
         Page::HistoryDiff,
         Page::Rights,
@@ -74,10 +72,7 @@ impl Page {
     /// Whether its pages are about one model: its blocks may then be
     /// replaced for that model.
     pub(crate) fn per_model(self) -> bool {
-        matches!(
-            self,
-            Page::List | Page::Create | Page::Edit | Page::Detail | Page::Delete
-        )
+        matches!(self, Page::List | Page::Create | Page::Edit | Page::Detail)
     }
 
     /// The model blocks it shows.
@@ -99,7 +94,6 @@ impl Page {
                 Block::DetailTransfer,
                 Block::Kebab,
             ],
-            Page::Delete => &[Block::DeleteWarning, Block::DeleteActions],
             _ => &[],
         }
     }
@@ -427,8 +421,8 @@ mod tests {
         for page in [Page::Create, Page::Edit] {
             assert!(has(page, &model(Block::FormFields)), "{page:?}");
         }
-        assert!(has(Page::Delete, &model(Block::DeleteWarning)));
-        assert!(!has(Page::List, &model(Block::DeleteWarning)));
+        assert!(has(Page::Detail, &model(Block::DetailFields)));
+        assert!(!has(Page::List, &model(Block::DetailFields)));
         assert!(has(Page::Dashboard, &global(GlobalBlock::DashboardTable)));
         assert!(!has(Page::List, &global(GlobalBlock::DashboardTable)));
         assert!(has(Page::Dashboard, &global(GlobalBlock::DashboardGroups)));

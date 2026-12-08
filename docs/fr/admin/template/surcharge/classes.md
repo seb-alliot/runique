@@ -66,14 +66,13 @@ La recherche, le tri et la pagination de la liste passent par des attributs HTMX
 | `detail_groups` | `admin-rights__table`, `admin-rights__box` |
 | `detail_transfer` | `admin-search__input--sm` |
 
-### Formulaires et suppression
+### Formulaires
 
 | Bloc | Classes |
 | --- | --- |
 | pages création / édition | `admin-card--form` |
 | `form_fields` | `form-grid` (le reste vient des templates de champs du framework) |
-| `form_actions`, `delete_actions` | `admin-form__actions`, `admin-form--inline` |
-| `delete_warning` | `admin-warning` |
+| `form_actions` | `admin-form__actions` |
 
 ### Tableau de bord, historique, droits, transfert
 

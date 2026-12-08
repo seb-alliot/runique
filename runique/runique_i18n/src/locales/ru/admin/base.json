@@ -7,6 +7,8 @@
     "theme_toggle": "Сменить тему",
     "back_to_site": "← Сайт",
     "dashboard": "Панель управления",
-    "history": "История"
+    "history": "История",
+    "modal_delete": "Удалить",
+    "modal_cancel": "Отмена"
   }
 }

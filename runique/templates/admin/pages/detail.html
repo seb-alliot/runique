@@ -24,7 +24,8 @@
     {% block detail_table %}{% dev_block "detail_fields" %}{% endblock %}
     {% block detail_groups %}{% dev_block "detail_groups" %}{% endblock %}
     {% block detail_transfer %}{% dev_block "detail_transfer" %}{% endblock %}
-    {# Delete, set apart from the page's other actions. #}
+    {# Delete, set apart from the page's other actions: confirmed in the
+       page's modal, then posted; the gate decides again on the POST. #}
     {% if links.delete %}
     <div class="admin-card admin-detail__danger">
       <div class="admin-card__header">
@@ -32,7 +33,11 @@
       </div>
       <div class="admin-card__body">
         <p class="admin-detail__danger-desc">{{ admin_detail_danger_desc }}</p>
-        <a href="{{ links.delete }}" class="btn btn-danger btn-sm">{{ admin_detail_btn_delete }}</a>
+        <form method="POST" action="{{ links.delete }}" class="admin-form--inline">
+          {% csrf %}
+          <input type="hidden" name="runique_form" value="admin_delete">
+          <button type="submit" class="btn btn-danger btn-sm" data-confirm-delete="{% if admin_detail_confirm_delete %}{{ admin_detail_confirm_delete }}{% endif %}">{{ admin_detail_btn_delete }}</button>
+        </form>
       </div>
     </div>
     {% endif %}

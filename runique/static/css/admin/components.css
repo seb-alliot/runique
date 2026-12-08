@@ -457,6 +457,9 @@
 }
 
 .admin-menu__item--danger { color: var(--danger); }
+
+/* Le formulaire de suppression du menu : son bouton prend toute la ligne */
+.admin-menu__form { display: block; margin: 0; }
 .admin-menu__item--danger:hover { background: var(--danger-light); color: var(--danger); }
 
 .admin-menu__separator {
@@ -476,23 +479,6 @@
     .btn.admin-page__create-btn { display: inline-flex; }
     .admin-menu__item--create-mobile { display: none; }
 }
-
-/* ───────────────────────────────────────────────
-    Avertissement (page de suppression)
-   ─────────────────────────────────────────────── */
-
-.admin-warning {
-    background: var(--danger-light);
-    border: 1px solid var(--danger-border);
-    border-radius: var(--radius);
-    padding: 1rem 1.25rem;
-    font-size: 0.88rem;
-    color: var(--danger);
-    line-height: 1.6;
-    margin-bottom: 1.5rem;
-}
-
-.admin-warning strong { color: var(--danger); }
 
 /* ───────────────────────────────────────────────
     Actions d'une page (détail) — barre fixe pleine largeur en bas sous

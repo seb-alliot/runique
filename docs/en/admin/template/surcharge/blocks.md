@@ -28,8 +28,6 @@ Replaceable for every model (`AdminTemplate`) or for one (`ModelTemplates`).
 | `Block::DetailTransfer` | `detail_transfer` | detail | `admin/blocks/detail/transfer.html` | — |
 | `Block::FormFields` | `form_fields` | create, edit | `admin/blocks/form/fields.html` | — |
 | `Block::FormActions` | `form_actions` | create, edit | `admin/blocks/form/actions.html` | — |
-| `Block::DeleteWarning` | `delete_warning` | delete | `admin/blocks/delete/warning.html` | — |
-| `Block::DeleteActions` | `delete_actions` | delete | `admin/blocks/delete/actions.html` | — |
 
 `FormFields` and `FormActions` are shared by create and edit: replacing them changes both pages.
 
@@ -64,7 +62,6 @@ Used by `ModelTemplates::page` and `page_stylesheet` (global and per model).
 | `Page::Create` | `.with_create` | yes |
 | `Page::Edit` | `.with_edit` | yes |
 | `Page::Detail` | `.with_detail` | yes |
-| `Page::Delete` | `.with_delete` | yes |
 | `Page::History` | `.with_history` | no |
 | `Page::HistoryDiff` | `.with_history_diff` | no |
 | `Page::Rights` | no | no |
@@ -85,7 +82,6 @@ A page that **extends** one of Runique's templates can redefine its Tera `{% blo
 | `admin/create.html` | `title`, `breadcrumb`, `content`, `create_header`, `create_form`, `create_form_fields`, `create_form_actions`, `extra_js` |
 | `admin/edit.html` | `title`, `breadcrumb`, `content`, `edit_header`, `edit_form`, `edit_form_fields`, `edit_form_actions`, `extra_js` |
 | `admin/detail.html` | `title`, `breadcrumb`, `content`, `detail_header`, `detail_actions`, `detail_table`, `detail_groups`, `detail_transfer` |
-| `admin/delete.html` | `title`, `breadcrumb`, `content`, `delete_header`, `delete_warning`, `delete_actions` |
 | `admin/dashboard.html` | `title`, `breadcrumb`, `content`, `dashboard_header`, `dashboard_groups`, `dashboard_stats`, `dashboard_table` |
 | `admin/history.html` | `title`, `breadcrumb`, `content`, `history_header`, `history_filters`, `history_table`, `history_pagination` |
 | `admin/history_diff.html` | `title`, `breadcrumb`, `content`, `history_entry_header`, `history_entry_changes` |

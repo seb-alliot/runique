@@ -16,7 +16,7 @@ Links always come ready-made (`nav.*`, `resource_links.*`, `links.*`, `form_acti
 | `stylesheets` | The page's stylesheets, each `{ href, integrity }`; written by `admin_base.html` |
 | `resources` | Models the user may see, in menu order: `{ key, title, list_url }` |
 | `current_resource` | The page's model key (a string), empty on the dashboard |
-| `current_page` | `"dashboard"`, `"list"`, `"detail"`, `"create"`, `"edit"`, `"delete"`, `"history"`, `"rights"`, `"transfer"` |
+| `current_page` | `"dashboard"`, `"list"`, `"detail"`, `"create"`, `"edit"`, `"history"`, `"rights"`, `"transfer"` |
 | `current_user` | Signed-in account: `id`, `username`, `rang`, `groupes`, `droits` |
 | `nav.dashboard` | Dashboard |
 | `nav.history` | History, `none` when the account reads none |
@@ -42,7 +42,6 @@ Each page gets its section's translations, as `admin.<screen>.<section>.<key>` â
 | detail | `base`, `detail`, `list` |
 | create | `base`, `create` |
 | edit | `base`, `edit` |
-| delete | `base`, `delete` |
 | history, history entry | `base`, `history` |
 | rights | `base`, `rights` |
 | group transfer | `base`, `transfer` |
@@ -120,7 +119,7 @@ Also rendered, without layout, for HTMX requests (`admin/list_partial.html`).
 | `detail_columns` | The row's readable columns, in display order |
 | `rich_fields` | HTML columns, shown sanitized |
 | `list_url` | Back to the list |
-| `links` | `{ detail, edit, delete }` |
+| `links` | `{ detail, edit, delete }`; `delete` is where the delete posts, confirmed in the page's modal |
 | `reset_password_url` | On an account, with the right to update it |
 | `rank_choices`, `current_rank`, `rank_url` | On an account whose rank may be changed: ranks offered `(value, label)`, current rank, where to post |
 | `rights_url` | An admin's rights grid, when it may be set |
@@ -145,19 +144,6 @@ Also rendered, without layout, for HTMX requests (`admin/list_partial.html`).
 | `no_fields_label` | Shown when the form has no field |
 
 Write `{{ form_fields.html }}`: at load, Runique rewrites it to `{{ form_fields.html | safe }}` (the form's HTML is produced by Runique, its values already escaped). The `form_fields` and `form_actions` blocks are included inside the `<form>` tag.
-
----
-
-## Delete
-
-| Variable | Content |
-| --- | --- |
-| `resource`, `resource_key` | The model |
-| `object_id` | The row's key |
-| `list_url` | Back to the list |
-| `form_action` | Where the confirmation posts |
-| `form_fields` | Confirmation form, with no field: `html` (CSRF token and name), `errors`, `form_errors` |
-| `cancel_url` | Back to the row |
 
 ---
 

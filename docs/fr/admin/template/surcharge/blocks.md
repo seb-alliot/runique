@@ -28,8 +28,6 @@ Remplaçables pour tous les modèles (`AdminTemplate`) ou pour un seul (`ModelTe
 | `Block::DetailTransfer` | `detail_transfer` | détail | `admin/blocks/detail/transfer.html` | — |
 | `Block::FormFields` | `form_fields` | création, édition | `admin/blocks/form/fields.html` | — |
 | `Block::FormActions` | `form_actions` | création, édition | `admin/blocks/form/actions.html` | — |
-| `Block::DeleteWarning` | `delete_warning` | suppression | `admin/blocks/delete/warning.html` | — |
-| `Block::DeleteActions` | `delete_actions` | suppression | `admin/blocks/delete/actions.html` | — |
 
 `FormFields` et `FormActions` sont partagés par la création et l'édition : les remplacer change les deux pages.
 
@@ -64,7 +62,6 @@ Utilisé par `ModelTemplates::page`, `page_stylesheet` (global et par modèle).
 | `Page::Create` | `.with_create` | oui |
 | `Page::Edit` | `.with_edit` | oui |
 | `Page::Detail` | `.with_detail` | oui |
-| `Page::Delete` | `.with_delete` | oui |
 | `Page::History` | `.with_history` | non |
 | `Page::HistoryDiff` | `.with_history_diff` | non |
 | `Page::Rights` | non | non |
@@ -85,7 +82,6 @@ Une page qui **étend** un template de Runique peut redéfinir ses `{% block %}`
 | `admin/create.html` | `title`, `breadcrumb`, `content`, `create_header`, `create_form`, `create_form_fields`, `create_form_actions`, `extra_js` |
 | `admin/edit.html` | `title`, `breadcrumb`, `content`, `edit_header`, `edit_form`, `edit_form_fields`, `edit_form_actions`, `extra_js` |
 | `admin/detail.html` | `title`, `breadcrumb`, `content`, `detail_header`, `detail_actions`, `detail_table`, `detail_groups`, `detail_transfer` |
-| `admin/delete.html` | `title`, `breadcrumb`, `content`, `delete_header`, `delete_warning`, `delete_actions` |
 | `admin/dashboard.html` | `title`, `breadcrumb`, `content`, `dashboard_header`, `dashboard_groups`, `dashboard_stats`, `dashboard_table` |
 | `admin/history.html` | `title`, `breadcrumb`, `content`, `history_header`, `history_filters`, `history_table`, `history_pagination` |
 | `admin/history_diff.html` | `title`, `breadcrumb`, `content`, `history_entry_header`, `history_entry_changes` |

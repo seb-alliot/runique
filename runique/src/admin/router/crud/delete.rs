@@ -1,5 +1,5 @@
-//! `GET/POST {admin}/{resource}/{id}/delete`: the confirmation, then the
-//! delete through the gate.
+//! `POST {admin}/{resource}/{id}/delete`: the delete through the gate,
+//! confirmed beforehand in the page's modal; there is no page of its own.
 use std::sync::Arc;
 
 use axum::{
@@ -11,15 +11,7 @@ use axum::{
 use crate::{
     admin::{
         builder::{registered::FormOutcome, site::AdminSite},
-        router::{
-            chrome,
-            context::{DeleteContext, ResourceRef, put},
-            failure,
-            routes::AdminState,
-            unknown_resource,
-        },
-        template::Page,
-        translation::insert_admin_messages,
+        router::{failure, routes::AdminState, unknown_resource},
     },
     auth::current_user::CurrentUser,
     http::request::Request,
@@ -27,48 +19,41 @@ use crate::{
     utils::aliases::AppResult,
 };
 
+/// Deletes row `id`, then goes back to the list: with the success, or with
+/// why the delete didn't go through (its form's errors, else the token).
 pub(crate) async fn delete_view(
     Path((resource, id)): Path<(String, String)>,
     Extension(site): Extension<Arc<AdminSite>>,
     Extension(admin): Extension<Arc<AdminState>>,
     Extension(user): Extension<CurrentUser>,
-    mut req: Request,
+    req: Request,
 ) -> AppResult<Response> {
     let Some(model) = site.model(&resource) else {
         return unknown_resource(&resource);
     };
-    let key = model.key();
-    let form = match model.delete(&req, &user, &id).await {
-        Ok(FormOutcome::Show(form)) => form,
+    let list = admin.paths.list_of(model.key());
+    match model.delete(&req, &user, &id).await {
         Ok(FormOutcome::Saved(_)) => {
             req.notices
                 .success(t(runique_i18n::keys::admin::delete::info::SUCCESS))
                 .await;
-            return Ok(Redirect::to(&admin.paths.list_of(key)).into_response());
+        }
+        Ok(FormOutcome::Show(form)) => {
+            let refused: Vec<&str> = form
+                .get("errors")
+                .and_then(|errors| errors.as_object())
+                .into_iter()
+                .flat_map(|errors| errors.values())
+                .filter_map(|message| message.as_str())
+                .collect();
+            let message = if refused.is_empty() {
+                t(runique_i18n::keys::framework::csrf::error::INVALID_OR_MISSING).into_owned()
+            } else {
+                refused.join(" ")
+            };
+            req.notices.error(message).await;
         }
         Err(error) => return failure(error, &req, &admin).await,
-    };
-    let cancel_url = admin.paths.detail_of(&site, key, &id);
-
-    chrome(&mut req, &admin, &site, &user, key, Page::Delete);
-    insert_admin_messages(&mut req.context, "delete");
-    put(
-        &mut req,
-        &DeleteContext {
-            resource: ResourceRef::new(key, model.title()),
-            resource_key: key,
-            current_page: "delete",
-            list_url: admin.paths.list_of(key),
-            form_action: admin.paths.delete_of(key, &id),
-            object_id: id,
-            form_fields: form,
-            cancel_url,
-        },
-    )?;
-    req.render(
-        admin
-            .config
-            .templates
-            .page_for(Page::Delete, Some(model.templates())),
-    )
+    }
+    Ok(Redirect::to(&list).into_response())
 }

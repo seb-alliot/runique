@@ -72,7 +72,7 @@ Les blocs sont de deux sortes :
 
 | Sorte | Type | Remplaçable | Exemples |
 | --- | --- | --- | --- |
-| Bloc des pages d'un modèle | `Block` | pour tous **ou** pour un modèle | `ListTable`, `FormActions`, `DeleteWarning` |
+| Bloc des pages d'un modèle | `Block` | pour tous **ou** pour un modèle | `ListTable`, `FormActions`, `DetailFields` |
 | Bloc du layout, ou d'une page sans modèle | `GlobalBlock` | pour tous seulement | `Sidebar`, `Topbar`, `DashboardTable` |
 
 La liste complète des clés, avec la page qui affiche chaque bloc et le template de Runique à copier comme point de départ, est dans la [référence des blocs](/docs/fr/admin/template-surcharge-blocks).
@@ -82,20 +82,18 @@ La liste complète des clés, avec la page qui affiche chaque bloc et le templat
 Le bloc prend votre HTML, la feuille de style de Runique reste chargée.
 
 ```rust
-.templates(|t| t.block(Block::DeleteWarning, "mon_theme/delete_warning.html"))
+.templates(|t| t.block(Block::FormActions, "mon_theme/form_actions.html"))
 ```
 
 ```html
-{# templates/mon_theme/delete_warning.html #}
-<div class="admin-warning">
-  <p>
-    <strong>{{ admin_delete_warning_title }}</strong>
-    {{ resource.title }} #{{ object_id }} sera supprimé définitivement.
-  </p>
+{# templates/mon_theme/form_actions.html : l'envoi avant l'annulation #}
+<div class="admin-form__actions">
+  <button type="submit" class="btn btn-primary">{{ submit_label }}</button>
+  <a href="{{ cancel_url }}" class="btn btn-secondary">{{ cancel_label }}</a>
 </div>
 ```
 
-Le template d'un bloc reçoit le contexte de la page qui l'inclut (ici celui de la page de suppression : `resource`, `object_id`, les traductions `admin_delete_*`…). Voir [Clés de contexte](/docs/fr/admin/template-clef). Le plus sûr est de partir du template de Runique (`runique/templates/admin/blocks/…`) et de le modifier.
+Le template d'un bloc reçoit le contexte de la page qui l'inclut (ici celui de la création ou de l'édition : `cancel_url`, `cancel_label`, `submit_label`, `resource`…). Voir [Clés de contexte](/docs/fr/admin/template-clef). Le plus sûr est de partir du template de Runique (`runique/templates/admin/blocks/…`) et de le modifier.
 
 ### Le CSS seul
 
@@ -144,7 +142,6 @@ Pour un bloc du layout ou d'une page sans modèle, mêmes trois cas avec `global
 | `.with_create(chemin)` | création |
 | `.with_edit(chemin)` | édition |
 | `.with_detail(chemin)` | détail |
-| `.with_delete(chemin)` | confirmation de suppression |
 | `.with_login(chemin)` | connexion |
 | `.with_history(chemin)` | historique |
 | `.with_history_diff(chemin)` | une entrée de l'historique |
@@ -160,7 +157,7 @@ ModelAdmin::new()
     .templates(|t| t.page(Page::List, "articles/list.html"))
 ```
 
-Seules `Page::List`, `Page::Create`, `Page::Edit`, `Page::Detail` et `Page::Delete` se remplacent par modèle. Une autre page refuse le boot. La page de détail peut aussi être remplacée par une route ([routes admin déclarées](/docs/fr/admin/declaration)) ; les deux à la fois refusent le boot : la route gagnerait et le template ne serait jamais rendu.
+Seules `Page::List`, `Page::Create`, `Page::Edit` et `Page::Detail` se remplacent par modèle. Une autre page refuse le boot. La page de détail peut aussi être remplacée par une route ([routes admin déclarées](/docs/fr/admin/declaration)) ; les deux à la fois refusent le boot : la route gagnerait et le template ne serait jamais rendu.
 
 ### Le template d'une page
 

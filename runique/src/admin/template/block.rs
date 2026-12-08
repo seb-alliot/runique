@@ -22,8 +22,6 @@ pub enum Block {
     DetailTransfer,
     FormFields,
     FormActions,
-    DeleteWarning,
-    DeleteActions,
 }
 
 /// A block of the layout, or of a page about no model: replaceable globally
@@ -41,7 +39,7 @@ pub enum GlobalBlock {
 }
 
 impl Block {
-    pub const ALL: [Block; 14] = [
+    pub const ALL: [Block; 12] = [
         Block::ListTable,
         Block::ListFilters,
         Block::ListSearch,
@@ -54,8 +52,6 @@ impl Block {
         Block::DetailTransfer,
         Block::FormFields,
         Block::FormActions,
-        Block::DeleteWarning,
-        Block::DeleteActions,
     ];
 
     /// The block's name, as `{% dev_block "…" %}` gives it.
@@ -73,8 +69,6 @@ impl Block {
             Block::DetailTransfer => "detail_transfer",
             Block::FormFields => "form_fields",
             Block::FormActions => "form_actions",
-            Block::DeleteWarning => "delete_warning",
-            Block::DeleteActions => "delete_actions",
         }
     }
 

@@ -14,7 +14,8 @@
       <button type="button" class="btn btn-sm btn-primary" data-bulk-action="a{{ action.index }}">{{ action.label }}</button>
       {% endfor %}
       {% if bulk_delete %}
-      <button type="button" class="btn btn-sm btn-danger" data-bulk-action="delete">{{ admin_list_bulk_delete }}</button>
+      {# The confirmation's text, translated; admin-bulk.js puts the count in place of `{}`. #}
+      <button type="button" class="btn btn-sm btn-danger" data-bulk-action="delete" data-confirm-message="{% if admin_list_bulk_confirm_delete %}{{ admin_list_bulk_confirm_delete }}{% endif %}">{{ admin_list_bulk_delete }}</button>
       {% endif %}
     </div>
   </div>

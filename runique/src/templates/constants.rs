@@ -89,7 +89,6 @@ pub const ADMIN_TEMPLATES: &[(&str, &str)] = tpls![
     ("admin/create.html", "admin/pages/create.html"),
     ("admin/edit.html", "admin/pages/edit.html"),
     ("admin/detail.html", "admin/pages/detail.html"),
-    ("admin/delete.html", "admin/pages/delete.html"),
     ("admin/history.html", "admin/pages/history.html"),
     ("admin/history_diff.html", "admin/pages/history_diff.html"),
     ("admin/rights.html", "admin/pages/rights.html"),
@@ -171,14 +170,6 @@ pub const ADMIN_TEMPLATES: &[(&str, &str)] = tpls![
         "admin/blocks/form/actions.html"
     ),
     (
-        "admin/blocks/delete/warning.html",
-        "admin/blocks/delete/warning.html"
-    ),
-    (
-        "admin/blocks/delete/actions.html",
-        "admin/blocks/delete/actions.html"
-    ),
-    (
         "admin/blocks/history/action_badge.html",
         "admin/blocks/history/action_badge.html"
     ),
@@ -224,8 +215,6 @@ pub const ADMIN_BLOCKS: &[(&str, &str)] = &[
     ("detail_transfer", "admin/blocks/detail/transfer.html"),
     ("form_fields", "admin/blocks/form/fields.html"),
     ("form_actions", "admin/blocks/form/actions.html"),
-    ("delete_warning", "admin/blocks/delete/warning.html"),
-    ("delete_actions", "admin/blocks/delete/actions.html"),
     ("sidebar", "admin/blocks/layout/sidebar.html"),
     ("topbar", "admin/blocks/layout/topbar_actions.html"),
     ("dashboard_table", "admin/blocks/dashboard/table.html"),

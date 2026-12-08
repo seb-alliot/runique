@@ -21,6 +21,7 @@
     "filter_per_page": "Valores por página",
     "bulk_selected": "selecionado(s)",
     "bulk_delete": "Excluir",
+    "bulk_confirm_delete": "Excluir {} item(ns)? Esta ação é irreversível.",
     "filters": "Filtros",
     "filters_hide": "Ocultar os filtros",
     "filters_clear": "✕ Tudo",

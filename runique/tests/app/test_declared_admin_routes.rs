@@ -1120,7 +1120,7 @@ async fn the_list_links_follow_the_rights_of_the_account() {
     for link in [
         format!("href=\"{notes}/1/detail"),
         format!("href=\"{notes}/1/edit\""),
-        format!("href=\"{notes}/1/delete\""),
+        format!("action=\"{notes}/1/delete\""),
         format!("href=\"{notes}/create\""),
         format!("action=\"{notes}/bulk\""),
     ] {
@@ -1156,7 +1156,7 @@ async fn the_detail_buttons_follow_the_rights_of_the_account() {
         "admin: edit"
     );
     assert!(
-        body.contains(&format!("href=\"{notes}/1/delete\"")),
+        body.contains(&format!("action=\"{notes}/1/delete\"")),
         "admin: delete"
     );
 
@@ -1462,16 +1462,17 @@ async fn without_the_create_right_there_is_no_create_page() {
     assert_eq!(rows(&client, &base).await, "seed");
 }
 
-// ── The delete page ───────────────────────────────────────────────────────
+// ── The delete ────────────────────────────────────────────────────────────
 
-/// Opens row `id`'s delete page, then confirms with the page's form only.
+/// Row `id`'s delete as its detail page sends it, once confirmed in the
+/// modal: the form's CSRF token and its name, nothing else.
 async fn confirm_delete(client: &reqwest::Client, base: &str, id: &str) -> reqwest::Response {
-    let url = format!("{base}/secret-admin/probe_notes/{id}/delete");
-    let page = text(client, url.clone()).await;
+    let notes = format!("{base}/secret-admin/probe_notes");
+    let page = text(client, format!("{notes}/{id}/detail")).await;
     let token = hidden_value(&page, "csrf_token").expect("the page carries a CSRF token");
     let name = hidden_value(&page, "runique_form").expect("the page carries the form's name");
     client
-        .post(url)
+        .post(format!("{notes}/{id}/delete"))
         .form(&[
             ("csrf_token", token.as_str()),
             ("runique_form", name.as_str()),
@@ -1481,11 +1482,12 @@ async fn confirm_delete(client: &reqwest::Client, base: &str, id: &str) -> reqwe
         .unwrap()
 }
 
-/// The confirmation sends no field of the model, and still deletes: the form
-/// Runique provides for it has none to fill.
+/// The delete has no page of its own, only its POST; it sends no field of
+/// the model, and still deletes: the form Runique provides for it has none
+/// to fill.
 #[tokio::test]
 #[serial]
-async fn the_delete_page_confirms_then_deletes_through_the_gate() {
+async fn the_delete_form_deletes_through_the_gate() {
     for n in [SUPERUSER, ADMIN] {
         let base = spawn_with("", probe_routes()).await;
         let client = signed_in(&base, n).await;
@@ -1496,10 +1498,10 @@ async fn the_delete_page_confirms_then_deletes_through_the_gate() {
             None,
         )
         .await;
-        assert_eq!(page.status(), reqwest::StatusCode::OK, "account {n}");
-        assert!(
-            !page.text().await.unwrap().contains("name=\"title\""),
-            "account {n}"
+        assert_eq!(
+            page.status(),
+            reqwest::StatusCode::METHOD_NOT_ALLOWED,
+            "account {n}: no delete page"
         );
 
         let deleted = confirm_delete(&client, &base, "1").await;
@@ -1522,20 +1524,12 @@ async fn the_delete_page_confirms_then_deletes_through_the_gate() {
     }
 }
 
-/// The staff group may not delete: no confirmation, and a forged POST deletes nothing.
+/// The staff group may not delete: a forged POST deletes nothing.
 #[tokio::test]
 #[serial]
-async fn without_the_delete_right_there_is_no_delete_page() {
+async fn without_the_delete_right_a_delete_deletes_nothing() {
     let base = spawn_with("", probe_routes()).await;
     let client = signed_in(&base, STAFF_MEMBER).await;
-    let page = fetch(
-        &client,
-        format!("{base}/secret-admin/probe_notes/1/delete"),
-        None,
-    )
-    .await;
-    assert_eq!(location(&page), Some("/secret-admin/"));
-
     let forged = client
         .post(format!("{base}/secret-admin/probe_notes/1/delete"))
         .form(&[("runique_form", "admin_delete")])
@@ -1546,8 +1540,8 @@ async fn without_the_delete_right_there_is_no_delete_page() {
     assert_eq!(rows(&client, &base).await, "seed");
 }
 
-/// Without the CSRF token the confirmation deletes nothing; a missing or
-/// unreadable row has no delete page.
+/// Without the CSRF token the delete deletes nothing, and goes back to the
+/// list with why; a missing or unreadable row is refused.
 #[tokio::test]
 #[serial]
 async fn a_delete_needs_the_token_and_an_existing_row() {
@@ -1559,18 +1553,24 @@ async fn a_delete_needs_the_token_and_an_existing_row() {
         .send()
         .await
         .unwrap();
-    assert_ne!(location(&forged), Some("/secret-admin/probe_notes/list"));
+    assert_eq!(location(&forged), Some("/secret-admin/probe_notes/list"));
     assert_eq!(rows(&client, &base).await, "seed");
 
+    let list = text(&client, format!("{base}/secret-admin/probe_notes/list")).await;
+    let token = hidden_value(&list, "csrf_token").unwrap();
     for id in ["99", "abc"] {
-        let page = fetch(
-            &client,
-            format!("{base}/secret-admin/probe_notes/{id}/delete"),
-            None,
-        )
-        .await;
-        assert_eq!(location(&page), Some("/secret-admin/"), "{id}");
+        let resp = client
+            .post(format!("{base}/secret-admin/probe_notes/{id}/delete"))
+            .form(&[
+                ("csrf_token", token.as_str()),
+                ("runique_form", "admin_delete"),
+            ])
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(location(&resp), Some("/secret-admin/"), "{id}");
     }
+    assert_eq!(rows(&client, &base).await, "seed");
 }
 
 /// A model registered without `.form()`: its edit page shows every field of
@@ -2470,17 +2470,16 @@ async fn a_demoted_responsable_hands_his_groups_back() {
 /// Deleting a responsable from his page hands his groups back first.
 #[tokio::test]
 #[serial]
-async fn the_delete_page_takes_a_responsables_groups_back() {
+async fn the_delete_takes_a_responsables_groups_back() {
     let base = spawn_with("", rank_routes()).await;
     let su = signed_in(&base, SUPERUSER).await;
-    let url = format!("{base}/secret-admin/users/{}/delete", pk(ADMIN));
-    let page = text(&su, url.clone()).await;
+    let account = format!("{base}/secret-admin/users/{}", pk(ADMIN));
+    let page = text(&su, format!("{account}/detail")).await;
     let token = hidden_value(&page, "csrf_token").unwrap();
-    let name = hidden_value(&page, "runique_form").unwrap();
-    su.post(url)
+    su.post(format!("{account}/delete"))
         .form(&[
             ("csrf_token", token.as_str()),
-            ("runique_form", name.as_str()),
+            ("runique_form", "admin_delete"),
         ])
         .send()
         .await
@@ -2559,10 +2558,6 @@ async fn every_way_to_a_row_follows_its_replaced_detail() {
         .await
         .unwrap();
     assert_eq!(location(&saved), Some(replaced.as_str()), "after the save");
-
-    // The delete page's cancel button.
-    let page = text(&su, format!("{base}/secret-admin/users/{id}/delete")).await;
-    assert!(page.contains(&link), "delete's cancel");
 
     // Back after a reset link and after a rank change.
     let resp = su
@@ -3314,10 +3309,9 @@ async fn deleting_a_group_takes_its_members_rights() {
         "the group gives the edit"
     );
 
-    let url = format!("{base}/secret-admin/groupes/1/delete");
-    let page = text(&su, url.clone()).await;
+    let page = text(&su, format!("{base}/secret-admin/groupes/1/detail")).await;
     let token = hidden_value(&page, "csrf_token").unwrap_or_default();
-    su.post(url)
+    su.post(format!("{base}/secret-admin/groupes/1/delete"))
         .form(&[
             ("csrf_token", token.as_str()),
             ("runique_form", "admin_delete"),
@@ -3939,7 +3933,6 @@ async fn every_page(base: &str) -> (reqwest::Client, Vec<(&'static str, String)>
         ("create", format!("{admin}/probe_notes/create")),
         ("edit", format!("{admin}/probe_notes/1/edit")),
         ("detail", format!("{admin}/probe_notes/1/detail")),
-        ("delete", format!("{admin}/probe_notes/1/delete")),
         (
             "account_detail",
             format!("{admin}/users/{}/detail", pk(ADMIN)),
@@ -4186,9 +4179,6 @@ async fn every_key_an_admin_page_provides_is_allowed() {
         ("detail", "/secret-admin/probe_notes/1/detail".into()),
         ("detail", format!("/secret-admin/users/{account}/detail")),
         ("detail", "/secret-admin/groupes/1/detail".into()),
-        ("delete", "/secret-admin/probe_notes/1/delete".into()),
-        ("delete", format!("/secret-admin/users/{account}/delete")),
-        ("delete", "/secret-admin/groupes/1/delete".into()),
         ("history", "/secret-admin/history".into()),
         ("history_diff", "/secret-admin/history/1".into()),
         ("rights", "/secret-admin/groupes/1/rights".into()),
@@ -4209,14 +4199,13 @@ async fn every_key_an_admin_page_provides_is_allowed() {
         page_keys.iter().map(|k| format!("{{{{ {k} }}}}")).collect()
     };
     type Global = fn(AdminTemplate) -> AdminTemplate;
-    let replaced: [(&str, Global); 10] = [
+    let replaced: [(&str, Global); 9] = [
         ("login", |t| t.with_login("read/page.html")),
         ("dashboard", |t| t.with_dashboard("read/page.html")),
         ("list", |t| t.with_list("read/page.html")),
         ("create", |t| t.with_create("read/page.html")),
         ("edit", |t| t.with_edit("read/page.html")),
         ("detail", |t| t.with_detail("read/page.html")),
-        ("delete", |t| t.with_delete("read/page.html")),
         ("history", |t| t.with_history("read/page.html")),
         ("history_diff", |t| t.with_history_diff("read/page.html")),
         ("rights", |t| {

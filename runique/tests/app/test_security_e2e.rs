@@ -496,12 +496,22 @@ async fn only_ranks_above_lambda_enter_the_admin() {
         "/secret-admin/probe_notes/list",
         "/secret-admin/probe_notes/1/detail",
         "/secret-admin/probe_notes/1/edit",
-        "/secret-admin/probe_notes/1/delete",
     ] {
         let resp = lambda.get(uri).await;
         assert_eq!(resp.status(), StatusCode::SEE_OTHER, "{uri}");
         assert_eq!(location(&resp), "/", "{uri}");
     }
+    // The delete, now only a POST, sends the lambda home too.
+    let token = lambda.token().await;
+    let resp = lambda
+        .post_form(
+            "/secret-admin/probe_notes/1/delete",
+            &[("csrf_token", &token), ("runique_form", "admin_delete")],
+            &[],
+        )
+        .await;
+    assert_eq!(resp.status(), StatusCode::SEE_OTHER, "delete");
+    assert_eq!(location(&resp), "/", "delete");
     assert_eq!(
         lambda.text("/whoami").await,
         "bob",
@@ -522,7 +532,7 @@ async fn an_admin_without_the_right_on_a_table_can_neither_read_nor_write_its_ro
     let app = build(Opts::seeded()).await;
     let (mut admin, token) = admin_client(&app, ADMIN).await;
 
-    for page in ["detail", "edit", "delete"] {
+    for page in ["detail", "edit"] {
         let resp = admin
             .get(&format!("/secret-admin/bare_notes/1/{page}"))
             .await;
@@ -739,7 +749,8 @@ async fn a_post_without_a_token_or_with_another_sessions_token_writes_nothing() 
             &[],
         )
         .await;
-    assert_ne!(location(&no_token), "/secret-admin/probe_notes/list");
+    // Refused, back to the list with why: the row stays.
+    assert_eq!(location(&no_token), "/secret-admin/probe_notes/list");
     assert_eq!(admin.text("/probe/rows").await, "seed|kept");
 
     let stolen = admin
@@ -752,7 +763,8 @@ async fn a_post_without_a_token_or_with_another_sessions_token_writes_nothing() 
             &[],
         )
         .await;
-    assert_ne!(location(&stolen), "/secret-admin/probe_notes/list");
+    // Refused, back to the list with why: the row stays.
+    assert_eq!(location(&stolen), "/secret-admin/probe_notes/list");
     assert_eq!(admin.text("/probe/rows").await, "seed|kept");
     assert_eq!(
         other.text("/whoami").await,
@@ -770,7 +782,8 @@ async fn a_post_without_a_token_or_with_another_sessions_token_writes_nothing() 
             &[],
         )
         .await;
-    assert_ne!(location(&garbage), "/secret-admin/probe_notes/list");
+    // Refused, back to the list with why: the row stays.
+    assert_eq!(location(&garbage), "/secret-admin/probe_notes/list");
     assert_eq!(admin.text("/probe/rows").await, "seed|kept");
 
     let own_token = admin.token().await;

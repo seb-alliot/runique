@@ -16,7 +16,7 @@ Les liens sont toujours fournis tout faits (`nav.*`, `resource_links.*`, `links.
 | `stylesheets` | Feuilles de style de la page, chacune `{ href, integrity }` ; écrites par `admin_base.html` |
 | `resources` | Modèles que l'utilisateur peut voir, dans l'ordre du menu : `{ key, title, list_url }` |
 | `current_resource` | Clé du modèle de la page (chaîne), vide sur le tableau de bord |
-| `current_page` | `"dashboard"`, `"list"`, `"detail"`, `"create"`, `"edit"`, `"delete"`, `"history"`, `"rights"`, `"transfer"` |
+| `current_page` | `"dashboard"`, `"list"`, `"detail"`, `"create"`, `"edit"`, `"history"`, `"rights"`, `"transfer"` |
 | `current_user` | Compte connecté : `id`, `username`, `rang`, `groupes`, `droits` |
 | `nav.dashboard` | Tableau de bord |
 | `nav.history` | Historique, `none` si le compte n'en lit aucun |
@@ -42,7 +42,6 @@ Chaque page reçoit les traductions de sa section, sous la forme `admin.<écran>
 | détail | `base`, `detail`, `list` |
 | création | `base`, `create` |
 | édition | `base`, `edit` |
-| suppression | `base`, `delete` |
 | historique, entrée de l'historique | `base`, `history` |
 | droits | `base`, `rights` |
 | transfert de groupe | `base`, `transfer` |
@@ -120,7 +119,7 @@ Aussi rendue, sans layout, pour les requêtes HTMX (`admin/list_partial.html`).
 | `detail_columns` | Colonnes lisibles de la ligne, dans l'ordre d'affichage |
 | `rich_fields` | Colonnes HTML, affichées assainies |
 | `list_url` | Retour à la liste |
-| `links` | `{ detail, edit, delete }` |
+| `links` | `{ detail, edit, delete }` ; `delete` est l'adresse où poste la suppression, confirmée dans la modale de la page |
 | `reset_password_url` | Sur un compte, avec le droit de le modifier |
 | `rank_choices`, `current_rank`, `rank_url` | Sur un compte dont on peut changer le rang : rangs proposés `(valeur, libellé)`, rang actuel, où poster |
 | `rights_url` | Grille de droits d'un admin, si on peut la régler |
@@ -145,19 +144,6 @@ Aussi rendue, sans layout, pour les requêtes HTMX (`admin/list_partial.html`).
 | `no_fields_label` | Affiché quand le formulaire n'a aucun champ |
 
 Écrivez `{{ form_fields.html }}` : au chargement, Runique le réécrit en `{{ form_fields.html | safe }}` (le HTML du formulaire est produit par Runique, ses valeurs déjà échappées). Les blocs `form_fields` et `form_actions` sont inclus dans la balise `<form>`.
-
----
-
-## Suppression
-
-| Variable | Contenu |
-| --- | --- |
-| `resource`, `resource_key` | Le modèle |
-| `object_id` | Clé de la ligne |
-| `list_url` | Retour à la liste |
-| `form_action` | Où poste la confirmation |
-| `form_fields` | Formulaire de confirmation, sans champ : `html` (token CSRF et nom), `errors`, `form_errors` |
-| `cancel_url` | Retour à la ligne |
 
 ---
 

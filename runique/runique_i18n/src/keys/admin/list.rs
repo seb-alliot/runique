@@ -10,6 +10,7 @@ pub mod label {
     pub const BTN_DETAIL: &str = "admin.list.label.btn_detail";
     pub const BTN_EDIT: &str = "admin.list.label.btn_edit";
     pub const BTN_RIGHTS: &str = "admin.list.label.btn_rights";
+    pub const BULK_CONFIRM_DELETE: &str = "admin.list.label.bulk_confirm_delete";
     pub const BULK_DELETE: &str = "admin.list.label.bulk_delete";
     pub const BULK_SELECTED: &str = "admin.list.label.bulk_selected";
     pub const CONFIRM_DELETE: &str = "admin.list.label.confirm_delete";

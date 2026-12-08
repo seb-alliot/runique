@@ -66,14 +66,13 @@ The list's search, sort and pagination go through HTMX attributes (`hx-get`, `hx
 | `detail_groups` | `admin-rights__table`, `admin-rights__box` |
 | `detail_transfer` | `admin-search__input--sm` |
 
-### Forms and delete
+### Forms
 
 | Block | Classes |
 | --- | --- |
 | create / edit pages | `admin-card--form` |
 | `form_fields` | `form-grid` (the rest comes from the framework's field templates) |
-| `form_actions`, `delete_actions` | `admin-form__actions`, `admin-form--inline` |
-| `delete_warning` | `admin-warning` |
+| `form_actions` | `admin-form__actions` |
 
 ### Dashboard, history, rights, transfer
 

@@ -226,7 +226,6 @@ fn message_sections(page: Page) -> &'static [&'static str] {
         Page::Create => &["create", "base"],
         Page::Edit => &["edit", "base"],
         Page::Detail => &["detail", "list", "base"],
-        Page::Delete => &["delete", "base"],
         Page::History | Page::HistoryDiff => &["history", "base"],
         Page::Rights | Page::Transfer => &["base"],
     }
@@ -248,7 +247,7 @@ fn provided_unread(page: Page) -> Vec<String> {
     }
     match page {
         Page::List => keys.push("page".to_string()),
-        Page::Create | Page::Edit | Page::Delete | Page::Rights => {
+        Page::Create | Page::Edit | Page::Rights => {
             keys.push("resource_key".to_string());
         }
         _ => {}

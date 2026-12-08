@@ -7,6 +7,8 @@
     "theme_toggle": "切换主题",
     "back_to_site": "← 网站",
     "dashboard": "仪表板",
-    "history": "历史记录"
+    "history": "历史记录",
+    "modal_delete": "删除",
+    "modal_cancel": "取消"
   }
 }

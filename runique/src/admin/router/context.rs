@@ -433,26 +433,6 @@ pub struct CreateContext {
     pub texts: FormTexts,
 }
 
-/// `admin/delete.html`.
-#[derive(Serialize)]
-pub struct DeleteContext {
-    pub resource: ResourceRef,
-    /// Same as `resource.key`.
-    pub resource_key: &'static str,
-    /// `"delete"`.
-    pub current_page: &'static str,
-    pub list_url: String,
-    /// Where the confirmation posts.
-    pub form_action: String,
-    /// The row's key, as in the URL.
-    pub object_id: String,
-    /// The confirmation form: `html` (its CSRF token and name), `errors`,
-    /// `form_errors`. It has no field.
-    pub form_fields: Value,
-    /// Where "cancel" leads: the row.
-    pub cancel_url: String,
-}
-
 /// One history entry as the pages show it.
 #[derive(Serialize)]
 pub struct HistoryRow {

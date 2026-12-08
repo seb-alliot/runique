@@ -63,7 +63,7 @@ pub(crate) fn refonte_router(paths: &AdminPaths, site: Arc<AdminSite>) -> Router
         &paths.reset_password => axum::routing::post(account::reset_password::reset_password_view), name = route_names::RESET_PASSWORD,
         &paths.history => get(history::history_view), name = route_names::HISTORY,
         &paths.history_entry => get(history::history_entry_view), name = route_names::HISTORY_ENTRY,
-        &paths.delete => get(crud::delete::delete_view).post(crud::delete::delete_view), name = route_names::DELETE,
+        &paths.delete => axum::routing::post(crud::delete::delete_view), name = route_names::DELETE,
         &paths.edit => get(crud::edit::edit_view).post(crud::edit::edit_view), name = route_names::EDIT,
     }
     .into_router()

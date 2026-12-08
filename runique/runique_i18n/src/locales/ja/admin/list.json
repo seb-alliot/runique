@@ -21,6 +21,7 @@
     "filter_per_page": "ページあたりの値の数",
     "bulk_selected": "件選択中",
     "bulk_delete": "削除",
+    "bulk_confirm_delete": "{} 件を削除しますか？この操作は元に戻せません。",
     "filters": "フィルター",
     "filters_hide": "フィルターを隠す",
     "filters_clear": "✕ すべて",

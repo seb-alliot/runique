@@ -21,6 +21,7 @@
     "filter_per_page": "Значений на странице",
     "bulk_selected": "выбрано",
     "bulk_delete": "Удалить",
+    "bulk_confirm_delete": "Удалить элементов: {}? Это действие необратимо.",
     "filters": "Фильтры",
     "filters_hide": "Скрыть фильтры",
     "filters_clear": "✕ Все",

@@ -295,45 +295,8 @@ pub const ADMIN_MESSAGE_KEYS: &[(&str, &str)] = &[
     ),
     // delete
     (
-        "admin_delete_title",
-        runique_i18n::keys::admin::delete::label::TITLE,
-    ),
-    (
-        "admin_delete_breadcrumb",
-        runique_i18n::keys::admin::delete::label::BREADCRUMB,
-    ),
-    (
-        "admin_delete_heading",
-        runique_i18n::keys::admin::delete::label::HEADING,
-    ),
-    (
-        "admin_delete_btn_cancel",
-        runique_i18n::keys::admin::delete::label::BTN_CANCEL,
-    ),
-    (
-        "admin_delete_btn_confirm",
-        runique_i18n::keys::admin::delete::label::BTN_CONFIRM,
-    ),
-    // delete.warning
-    (
         "admin_delete_not_found",
         runique_i18n::keys::admin::delete::error::NOT_FOUND,
-    ),
-    (
-        "admin_delete_warning_title",
-        runique_i18n::keys::admin::delete::label::WARNING_TITLE,
-    ),
-    (
-        "admin_delete_warning_desc",
-        runique_i18n::keys::admin::delete::label::WARNING_DESC,
-    ),
-    (
-        "admin_delete_warning_of",
-        runique_i18n::keys::admin::delete::label::WARNING_OF,
-    ),
-    (
-        "admin_delete_warning_irreversible",
-        runique_i18n::keys::admin::delete::label::WARNING_IRREVERSIBLE,
     ),
     // base
     (
@@ -359,6 +322,14 @@ pub const ADMIN_MESSAGE_KEYS: &[(&str, &str)] = &[
     (
         "admin_base_back_to_site",
         runique_i18n::keys::admin::base::label::BACK_TO_SITE,
+    ),
+    (
+        "admin_base_modal_delete",
+        runique_i18n::keys::admin::base::label::MODAL_DELETE,
+    ),
+    (
+        "admin_base_modal_cancel",
+        runique_i18n::keys::admin::base::label::MODAL_CANCEL,
     ),
     // flash messages
     (
@@ -563,6 +534,10 @@ pub const ADMIN_MESSAGE_KEYS: &[(&str, &str)] = &[
     (
         "admin_list_bulk_delete",
         runique_i18n::keys::admin::list::label::BULK_DELETE,
+    ),
+    (
+        "admin_list_bulk_confirm_delete",
+        runique_i18n::keys::admin::list::label::BULK_CONFIRM_DELETE,
     ),
     (
         "admin_list_filters",
