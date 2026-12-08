@@ -35,7 +35,7 @@ hyper-util = { version = "0.1", features = ["client-legacy", "http1", "tokio"] }
 `start` lance Node, `proxy` lui transmet les requêtes.
 
 ```rust
-use std::{process::Stdio, sync::LazyLock};
+use std::{process::Stdio, sync::LazyLock, time::Duration};
 
 use hyper_util::{
     client::legacy::{Client, connect::HttpConnector},
@@ -43,14 +43,20 @@ use hyper_util::{
 };
 use runique::{
     axum::{
-        body::Body,
+        body::{Body, to_bytes},
         extract::{Extension, Request},
-        http::{HeaderValue, StatusCode, Uri, Version, header},
+        http::{HeaderMap, HeaderValue, StatusCode, Uri, Version, header},
         response::{IntoResponse, Response},
     },
     middleware::ClientIp,
-    tokio::process::{Child, Command},
+    tokio::{
+        process::{Child, Command},
+        time::timeout,
+    },
 };
+
+const MAX_BODY: usize = 1024 * 1024;
+const API_TIMEOUT: Duration = Duration::from_secs(30);
 
 static PORT: LazyLock<u16> = LazyLock::new(|| {
     std::env::var("API_PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(3001)
@@ -71,6 +77,32 @@ pub fn start() -> Option<Child> {
         .ok()
 }
 
+fn strip_hop_by_hop(headers: &mut HeaderMap) {
+    // Headers named by `Connection` are hop-by-hop too.
+    let named: Vec<String> = headers
+        .get_all(header::CONNECTION)
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .flat_map(|value| value.split(','))
+        .map(|name| name.trim().to_ascii_lowercase())
+        .collect();
+    for name in &named {
+        headers.remove(name.as_str());
+    }
+    for name in [
+        "connection",
+        "keep-alive",
+        "proxy-connection",
+        "proxy-authorization",
+        "te",
+        "trailer",
+        "transfer-encoding",
+        "upgrade",
+    ] {
+        headers.remove(name);
+    }
+}
+
 pub async fn proxy(Extension(ClientIp(ip)): Extension<ClientIp>, mut req: Request) -> Response {
     let path = req.uri().path_and_query().map_or("/", |path| path.as_str());
     let Ok(uri) = format!("http://127.0.0.1:{}{path}", *PORT).parse::<Uri>() else {
@@ -80,24 +112,40 @@ pub async fn proxy(Extension(ClientIp(ip)): Extension<ClientIp>, mut req: Reques
     *req.version_mut() = Version::HTTP_11;
 
     let headers = req.headers_mut();
-    headers.remove(header::CONNECTION);
+    strip_hop_by_hop(headers);
+    for name in [
+        "forwarded",
+        "x-forwarded-host",
+        "x-forwarded-proto",
+        "x-forwarded-port",
+        "x-real-ip",
+    ] {
+        headers.remove(name);
+    }
     // Replaces whatever the client sent: Node reads a single, checked address.
     headers.remove("x-forwarded-for");
     if let Ok(ip) = HeaderValue::from_str(&ip.to_string()) {
         headers.insert("x-forwarded-for", ip);
     }
 
-    match CLIENT.request(req).await {
-        Ok(mut response) => {
-            let headers = response.headers_mut();
-            headers.remove(header::CONNECTION);
-            headers.remove(header::TRANSFER_ENCODING);
-            headers.remove("keep-alive");
+    let (parts, body) = req.into_parts();
+    let Ok(body) = to_bytes(body, MAX_BODY).await else {
+        return StatusCode::PAYLOAD_TOO_LARGE.into_response();
+    };
+    let req = Request::from_parts(parts, Body::from(body));
+
+    match timeout(API_TIMEOUT, CLIENT.request(req)).await {
+        Ok(Ok(mut response)) => {
+            strip_hop_by_hop(response.headers_mut());
             response.map(Body::new)
         }
-        Err(error) => {
+        Ok(Err(error)) => {
             eprintln!("TypeScript API unreachable: {error}");
             StatusCode::BAD_GATEWAY.into_response()
+        }
+        Err(_) => {
+            eprintln!("TypeScript API timed out");
+            StatusCode::GATEWAY_TIMEOUT.into_response()
         }
     }
 }
@@ -165,6 +213,7 @@ Le pipe stdin arrête Node même si Runique est tué brutalement. Sans lui, Node
 
 - `PORT` est déjà pris par Runique, d'où `API_PORT` (3001 par défaut).
 - Node hérite de tout l'environnement de Runique, `.env` compris, donc aussi de secrets comme `SECRET_KEY`. Pour en retirer un, ajoutez `.env_remove("SECRET_KEY")` à la commande dans `start`.
+- Chaque instance sur une même machine doit avoir son propre `API_PORT` : sinon le second Node ne démarre pas, et son Runique parle à l'API du premier.
 
 ---
 
@@ -198,9 +247,9 @@ Le résultat dépend des proxies auxquels Runique fait confiance. Avec ou sans r
 
 ## Erreurs et taille des requêtes
 
-- **Runique remplace certaines réponses de Node.** Les 404, 429 et 5xx deviennent ses pages d'erreur HTML. Côté navigateur, vérifiez `res.ok` avant `res.json()`. Pour renvoyer une erreur en JSON, utilisez un autre statut (400, 409, 422).
-- **Si Node est arrêté**, les pages marchent toujours. Le proxy répond 502, que le visiteur reçoit en 500 quand `DEBUG` est désactivé.
-- **La limite de taille de Runique ne s'applique pas** au corps transmis par le proxy : fixez-en une dans Node.
+- **La limite de taille de Runique ne s'applique pas** au corps transmis par le proxy : celui-ci fixe la sienne, 1 Mio (`MAX_BODY`), et répond 413 au-delà.
+- **Si Node ne répond pas** en 30 secondes (`API_TIMEOUT`), le proxy répond 504.
+- **Au démarrage**, `/api/*` répond 502 tant que Node n'écoute pas.
 
 ---
 
