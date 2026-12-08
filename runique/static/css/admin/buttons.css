@@ -7,6 +7,8 @@
 .btn {
     /* En tête : posé après, ce raccourci écraserait taille et graisse */
     font: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -33,9 +35,9 @@
 }
 
 .btn-secondary {
-    background: var(--bg-input);
+    background: var(--bg-card);
     color: var(--text-main);
-    border-color: var(--border-light);
+    border-color: var(--border);
 }
 
 .btn-secondary:hover {
@@ -75,7 +77,7 @@
 }
 
 /* Tailles */
-.btn-sm { height: var(--control-height-sm); padding: 0 0.65rem; font-size: 0.90rem; }
+.btn-sm { height: var(--control-height-sm); padding: 0 0.65rem; font-size: 0.8125rem; }
 
 /* Icône seule */
 .btn-icon {

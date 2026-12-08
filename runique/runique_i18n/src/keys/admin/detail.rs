@@ -10,7 +10,10 @@ pub mod label {
     pub const BTN_RIGHTS: &str = "admin.detail.label.btn_rights";
     pub const BTN_SAVE_GROUPS: &str = "admin.detail.label.btn_save_groups";
     pub const BTN_TRANSFER: &str = "admin.detail.label.btn_transfer";
+    pub const CARD_INFO: &str = "admin.detail.label.card_info";
     pub const CONFIRM_DELETE: &str = "admin.detail.label.confirm_delete";
+    pub const DANGER_DESC: &str = "admin.detail.label.danger_desc";
+    pub const DANGER_TITLE: &str = "admin.detail.label.danger_title";
     pub const ENTRY_LABEL: &str = "admin.detail.label.entry_label";
     pub const GROUPS_TITLE: &str = "admin.detail.label.groups_title";
     pub const TITLE: &str = "admin.detail.label.title";

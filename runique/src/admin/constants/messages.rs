@@ -258,6 +258,18 @@ pub const ADMIN_MESSAGE_KEYS: &[(&str, &str)] = &[
         runique_i18n::keys::admin::detail::label::ENTRY_LABEL,
     ),
     (
+        "admin_detail_card_info",
+        runique_i18n::keys::admin::detail::label::CARD_INFO,
+    ),
+    (
+        "admin_detail_danger_title",
+        runique_i18n::keys::admin::detail::label::DANGER_TITLE,
+    ),
+    (
+        "admin_detail_danger_desc",
+        runique_i18n::keys::admin::detail::label::DANGER_DESC,
+    ),
+    (
         "admin_detail_btn_list",
         runique_i18n::keys::admin::detail::label::BTN_LIST,
     ),

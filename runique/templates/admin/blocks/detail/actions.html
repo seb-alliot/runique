@@ -1,5 +1,6 @@
 {# Buttons of one row: back to the list, then what its links allow. A link only
-   offers the way; the gate decides again on the page it leads to. #}
+   offers the way; the gate decides again on the page it leads to. Delete is
+   not here: it has its own card at the foot of the page (detail.html). #}
 <div class="admin-page__actions">
   <a href="{{ list_url }}" class="btn btn-secondary btn-sm">{% if admin_detail_btn_list %}{{ admin_detail_btn_list }}{% endif %}</a>
   {% if links.edit %}
@@ -27,8 +28,5 @@
     </select>
     <button type="submit" class="btn btn-secondary btn-sm">{{ admin_detail_btn_rank }}</button>
   </form>
-  {% endif %}
-  {% if links.delete %}
-  <a href="{{ links.delete }}" class="btn btn-danger btn-sm">{% if admin_detail_btn_delete %}{{ admin_detail_btn_delete }}{% endif %}</a>
   {% endif %}
 </div>

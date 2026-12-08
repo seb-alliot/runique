@@ -7,8 +7,8 @@
    ═══════════════════════════════════════════════════════════════ */
 
 /* ───────────────────────────────────────────────
-    Grille du formulaire — label au-dessus du champ, puis à gauche
-    (colonne fixe) à partir de 40em
+    Grille du formulaire — label au-dessus du champ ; une colonne, puis
+    deux à partir de 40em (les champs larges gardent toute la ligne)
    ─────────────────────────────────────────────── */
 
 .form-grid { display: flex; flex-direction: column; gap: 1.1rem; }
@@ -36,7 +36,7 @@
 .form-label,
 .field-label {
     font-size: 0.82rem;
-    font-weight: 500;
+    font-weight: 600;
     color: var(--text-main);
 }
 
@@ -50,26 +50,25 @@
 @media (min-width: 40em) {
     .form-group { gap: 0.4rem; }
 
-    .form-grid > .form-group,
-    .form-grid > .form-field {
-        grid-template-columns: 11rem 1fr;
-        gap: 0.4rem 1.25rem;
+    .form-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1.25rem 1rem;
     }
 
-    /* Les champs qui ont besoin de place gardent le label au-dessus */
+    .form-grid > .form-group,
+    .form-grid > .form-field { gap: 0.4rem; }
+
+    /* Les champs qui ont besoin de place prennent toute la ligne */
+    .form-grid > :not(.form-group):not(.form-field),
     .form-grid > .form-group:has(textarea),
     .form-grid > .form-field:has(textarea),
+    .form-grid > .boolean-field,
     .form-grid > .checkbox-field,
     .form-grid > .radio-field,
     .form-grid > .select-field:has(select[multiple]),
     .form-grid > div:has(> input[type="file"]) {
-        grid-template-columns: 1fr;
-    }
-
-    /* Label aligné sur le texte du champ voisin */
-    .form-grid > .form-group > .form-label,
-    .form-grid > .form-field > .field-label {
-        padding-top: 0.6rem;
+        grid-column: 1 / -1;
     }
 }
 
@@ -90,7 +89,7 @@
     width: 100%;
     padding: 0.6rem 0.875rem;
     background: var(--bg-input);
-    border: 1px solid var(--border-light);
+    border: 1px solid var(--border);
     border-radius: var(--radius);
     color: var(--text-main);
     font-size: 16px;
@@ -181,7 +180,7 @@ textarea.form-control,
     height: 36px;
     padding: 2px;
     background: var(--bg-input);
-    border: 1px solid var(--border-light);
+    border: 1px solid var(--border);
     border-radius: var(--radius);
     cursor: pointer;
 }
@@ -303,9 +302,7 @@ textarea.form-control,
     padding: 0 0.4rem;
     font-size: 0.82rem;
     font-weight: 600;
-    color: var(--text-muted);
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+    color: var(--text-main);
 }
 
 .checkbox-option,
@@ -428,9 +425,11 @@ textarea.form-control,
 
     .admin-form__actions .btn { width: auto; }
 
+    /* Pied de carte : teinté, d'un bord à l'autre (annule le padding du corps) */
     .admin-card--form .admin-form__actions,
     .admin-rights__form .admin-form__actions {
-        padding-bottom: 1rem;
-        margin-bottom: -1.25rem;
+        background: var(--bg-sidebar);
+        margin: 1.5rem -1.25rem -1.25rem;
+        padding: 1rem 1.25rem;
     }
 }

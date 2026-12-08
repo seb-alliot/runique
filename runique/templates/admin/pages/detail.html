@@ -24,6 +24,18 @@
     {% block detail_table %}{% dev_block "detail_fields" %}{% endblock %}
     {% block detail_groups %}{% dev_block "detail_groups" %}{% endblock %}
     {% block detail_transfer %}{% dev_block "detail_transfer" %}{% endblock %}
+    {# Delete, set apart from the page's other actions. #}
+    {% if links.delete %}
+    <div class="admin-card admin-detail__danger">
+      <div class="admin-card__header">
+        <h2 class="admin-card__title">{{ admin_detail_danger_title }}</h2>
+      </div>
+      <div class="admin-card__body">
+        <p class="admin-detail__danger-desc">{{ admin_detail_danger_desc }}</p>
+        <a href="{{ links.delete }}" class="btn btn-danger btn-sm">{{ admin_detail_btn_delete }}</a>
+      </div>
+    </div>
+    {% endif %}
   </div>
   <script {% csp %} src="{% runique_static "js/admin/admin-actions.js" %}"></script>
   <script {% csp %} src="{% runique_static "js/admin/admin-kebab.js" %}"></script>

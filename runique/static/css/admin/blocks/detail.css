@@ -12,35 +12,46 @@
     margin-inline: auto;
 }
 
+/* Les champs, comme ceux du formulaire d'édition : libellé au-dessus, valeur
+   dans une case ; une colonne, puis deux à partir de 40em. */
 .admin-detail__fields {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.1rem;
+    padding: 0.875rem;
 }
 
-/* Label au-dessus de la valeur, puis côte à côte à partir de 40em */
 .admin-detail__field {
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
-    gap: 0.25rem;
-    padding: 0.75rem 1.25rem;
-    border-bottom: 1px solid var(--border);
-    font-size: 16px;
+    gap: 0.4rem;
+    min-width: 0;
 }
 
-.admin-detail__field:last-child { border-bottom: none; }
-
 .admin-detail__field-label {
-    flex-shrink: 0;
-    font-size: 0.75rem;
+    font-size: 0.82rem;
     font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--label);
+    color: var(--text-main);
+}
+
+/* La case de la valeur : l'habillage d'un champ du formulaire, en lecture */
+.admin-detail__field-box {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    min-height: var(--control-height);
+    padding: 0.45rem 0.875rem;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    font-size: 0.875rem;
+    color: var(--text-main);
+    min-width: 0;
 }
 
 /* A value may be one word or a whole article: it keeps its line breaks,
-   wraps anywhere, and a long one scrolls inside its row instead of
+   wraps anywhere, and a long one scrolls inside its box instead of
    stretching the page. */
 .admin-detail__field-value {
     min-width: 0;
@@ -55,19 +66,38 @@
 /* Rich/long-form content (rich_fields) — same distinction as the list. */
 .admin-detail__field-value--rich { color: var(--info); }
 
-/* From 40em: the labels in one column, the values in the other, both
-   starting at the same edge. Right-aligned, a value of several lines was
-   unreadable. */
 @media (min-width: 40em) {
-    .admin-detail__field {
-        display: grid;
-        grid-template-columns: 11rem minmax(0, 1fr);
-        align-items: start;
-        gap: 1.5rem;
+    .admin-detail__fields {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1.25rem 1rem;
+        padding: 1.25rem;
     }
 
-    .admin-detail__field-label { padding-top: 0.2rem; }
+    /* Un contenu long garde toute la ligne, comme une zone de texte */
+    .admin-detail__field:has(.admin-detail__field-value--rich) { grid-column: 1 / -1; }
+}
 
-    /* A badge keeps its own width instead of filling the column. */
-    .admin-detail__field > :not(.admin-detail__field-label) { justify-self: start; }
+/* Carte de suppression : titre en rouge, texte d'explication, bouton */
+.admin-detail__danger .admin-card__title { color: var(--danger); }
+
+.admin-detail__danger-desc {
+    margin-bottom: 1rem;
+    font-size: 0.875rem;
+    color: var(--text-muted);
+}
+
+/* ≥ 90em, quand la page a d'autres cartes (groupes, transfert) : les champs
+   sur deux tiers, ces cartes empilées dans le dernier tiers. */
+@media (min-width: 90em) {
+    .admin-detail__column:has(> .admin-card + .admin-card) {
+        display: grid;
+        grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+        gap: 1.5rem;
+        align-items: start;
+        max-width: none;
+    }
+
+    .admin-detail__column:has(> .admin-card + .admin-card) > .admin-card { margin-block: 0; }
+    .admin-detail__column:has(> .admin-card + .admin-card) > .admin-detail__card { grid-row: 1 / span 10; }
+    .admin-detail__column:has(> .admin-card + .admin-card) > .admin-card:not(.admin-detail__card) { grid-column: 2; }
 }

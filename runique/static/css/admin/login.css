@@ -18,7 +18,7 @@
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
     padding: 1.5rem;
-    box-shadow: var(--shadow);
+    box-shadow: var(--shadow-sm);
 }
 
 @media (min-width: 40em) {
@@ -34,7 +34,7 @@
     width: 48px;
     height: 48px;
     background: var(--accent);
-    border-radius: var(--radius-lg);
+    border-radius: var(--radius);
     display: flex;
     align-items: center;
     justify-content: center;

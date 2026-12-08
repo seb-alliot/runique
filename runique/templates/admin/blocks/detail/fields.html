@@ -1,16 +1,19 @@
 {# One row per readable column; a password column never shows its value. #}
-<div class="admin-card">
+<div class="admin-card admin-detail__card">
+  <div class="admin-card__header">
+    <h2 class="admin-card__title">{{ admin_detail_card_info }}</h2>
+  </div>
   <div class="admin-detail__fields">
     <div class="admin-detail__field">
       <span class="admin-detail__field-label">id</span>
-      <span class="admin-badge--id">#{{ object_id }}</span>
+      <div class="admin-detail__field-box"><span class="admin-badge--id">#{{ object_id }}</span></div>
     </div>
     {% for key in detail_columns %}
       {% set value = entry[key] %}
       {% if key != "id" %}
       <div class="admin-detail__field">
         <span class="admin-detail__field-label">{{ key | replace(from="_", to=" ") }}</span>
-        {% if key == "password" or key == "password_hash" %}
+        <div class="admin-detail__field-box">{% if key == "password" or key == "password_hash" %}
           <span class="admin-badge--id">••••••••</span>
         {% elif value == true %}
           <span class="admin-badge admin-badge--green">{% if admin_list_bool_true %}{{ admin_list_bool_true }}{% endif %}</span>
@@ -20,18 +23,18 @@
           <span class="admin-detail__field-value{% if rich_fields and key in rich_fields %} admin-detail__field-value--rich{% endif %}">{% if rich_fields and key in rich_fields %}{{ value | sanitize }}{% else %}{{ value | display_time }}{% endif %}</span>
         {% else %}
           <span class="admin-text--muted">—</span>
-        {% endif %}
+        {% endif %}</div>
       </div>
       {% endif %}
     {% endfor %}
     {% if account %}
       <div class="admin-detail__field">
         <span class="admin-detail__field-label">{{ admin_list_rank_label }}</span>
-        <span class="admin-badge {% if account.rank == "superuser" %}admin-badge--red{% elif account.rank == "dirigeant" %}admin-badge--yellow{% elif account.rank == "admin" %}admin-badge--blue{% else %}admin-badge--neutral{% endif %}" data-account-rank="{{ account.rank }}">{{ account.rank_label }}</span>
+        <div class="admin-detail__field-box"><span class="admin-badge {% if account.rank == "superuser" %}admin-badge--red{% elif account.rank == "dirigeant" %}admin-badge--yellow{% elif account.rank == "admin" %}admin-badge--blue{% else %}admin-badge--neutral{% endif %}" data-account-rank="{{ account.rank }}">{{ account.rank_label }}</span></div>
       </div>
       <div class="admin-detail__field">
         <span class="admin-detail__field-label">{{ admin_list_groups_label }}</span>
-        {% if account.groups | length > 0 %}<span class="admin-badge admin-badge--neutral" data-account-group>{{ account.groups | join(sep=", ") }}</span>{% else %}<span class="admin-text--muted">—</span>{% endif %}
+        <div class="admin-detail__field-box">{% if account.groups | length > 0 %}<span class="admin-badge admin-badge--neutral" data-account-group>{{ account.groups | join(sep=", ") }}</span>{% else %}<span class="admin-text--muted">—</span>{% endif %}</div>
       </div>
     {% endif %}
   </div>
