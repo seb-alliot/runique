@@ -1541,7 +1541,8 @@ async fn without_the_delete_right_a_delete_deletes_nothing() {
 }
 
 /// Without the CSRF token the delete deletes nothing, and goes back to the
-/// list with why; a missing or unreadable row is refused.
+/// list with why; a missing row deletes nothing either and goes back to the
+/// list; an unreadable key is refused.
 #[tokio::test]
 #[serial]
 async fn a_delete_needs_the_token_and_an_existing_row() {
@@ -1558,7 +1559,10 @@ async fn a_delete_needs_the_token_and_an_existing_row() {
 
     let list = text(&client, format!("{base}/secret-admin/probe_notes/list")).await;
     let token = hidden_value(&list, "csrf_token").unwrap();
-    for id in ["99", "abc"] {
+    for (id, to) in [
+        ("99", "/secret-admin/probe_notes/list"),
+        ("abc", "/secret-admin/"),
+    ] {
         let resp = client
             .post(format!("{base}/secret-admin/probe_notes/{id}/delete"))
             .form(&[
@@ -1568,7 +1572,7 @@ async fn a_delete_needs_the_token_and_an_existing_row() {
             .send()
             .await
             .unwrap();
-        assert_eq!(location(&resp), Some("/secret-admin/"), "{id}");
+        assert_eq!(location(&resp), Some(to), "{id}");
     }
     assert_eq!(rows(&client, &base).await, "seed");
 }
