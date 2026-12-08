@@ -2114,7 +2114,7 @@ fn two_migrations_of_a_table_from_the_same_point_are_refused() {
 }
 
 // A chain, two tables from `none`, a model's table and the extension of the
-// same name, migrations that say nothing, a module without a file: all pass.
+// same name, migrations that say nothing: all pass.
 #[test]
 fn migrations_that_follow_each_other_pass() {
     let dir = TempDir::new();
@@ -2139,16 +2139,43 @@ fn migrations_that_follow_each_other_pass() {
             ("m0_by_hand_too", Some("none")),
         ],
     );
+
+    check_parallel(&path).unwrap();
+}
+
+// A module of `lib.rs` whose file is missing: where it starts from is
+// unknown, the check is refused, about that file.
+#[test]
+fn a_module_without_its_file_is_refused_by_the_parallel_check() {
+    let dir = TempDir::new();
+    let path = with_migrations(
+        &dir,
+        &[("m20260101_000000_create_menus_table", Some("none"))],
+    );
+    let missing = "m20260109_000000_alter_menus_table";
     fs::write(
         lib_path(&path),
         format!(
-            "{}mod m20260109_000000_alter_menus_table;\n",
+            "{}mod {missing};\n",
             fs::read_to_string(lib_path(&path)).unwrap()
         ),
     )
     .unwrap();
+    let file = format!("{path}/{missing}.rs");
 
-    check_parallel(&path).unwrap();
+    let error = check_parallel(&path).unwrap_err();
+
+    assert_eq!(
+        error.to_string(),
+        tf(
+            runique_i18n::keys::cli::makemigrations::error::CANNOT_READ_FILE,
+            &[file.as_str()]
+        )
+    );
+    assert_eq!(
+        crate::utils::Refusal::about_of(&error),
+        [crate::utils::About::File(file)]
+    );
 }
 
 // The whole command: an alteration starts from the applied creation, and

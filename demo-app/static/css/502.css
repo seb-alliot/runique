@@ -32,7 +32,7 @@
     padding: 1rem;
     overflow-x: auto;
     background: var(--bg-code);
-    border: 1px solid rgba(148, 163, 184, 0.18);
+    border: 1px solid var(--border-code);
     border-radius: 0.5rem;
     font-family: var(--font-mono);
     font-size: 0.8125rem;
@@ -45,13 +45,13 @@
     display: block;
     margin-bottom: 0.75rem;
     font-size: 0.8125rem;
-    color: #94a3b8;
+    color: var(--syn-cm);
 }
 
-.keyword { color: #fb923c; }
-.string { color: #34d399; }
-.function { color: #38bdf8; }
-.comment { color: #94a3b8; }
+.keyword { color: var(--syn-kw); }
+.string { color: var(--syn-str); }
+.function { color: var(--syn-fn); }
+.comment { color: var(--syn-cm); }
 
 .spinner {
     display: inline-block;

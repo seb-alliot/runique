@@ -1,23 +1,29 @@
 <div class="footer-content">
-    <div class="footer-links">
-        <div>
-            <h2>{% if ui_lang == "fr" %}Apprendre{% else %}Learn{% endif %}</h2>
-            <a href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}">Documentation</a>
-            <a href="/readme/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}">Readme</a>
-            <a href="{% if ui_lang == "fr" %}/cours/fr{% else %}/cours/en{% endif %}">{% if ui_lang == "fr" %}Cours Rust{% else %}Rust Courses{% endif %}</a>
+    <div class="footer-top">
+        <div class="footer-brand">
+            <a href="{% link "index" %}" class="site-nav-logo"><span class="site-nav-mark" aria-hidden="true">R</span>Runique</a>
+            <p>{% if ui_lang == "fr" %}Le framework web Rust inspiré de Django : modèles, migrations, formulaires typés, administration et sécurité, sur Axum, SeaORM et Tera.{% else %}The Rust web framework inspired by Django: models, migrations, typed forms, administration and security, on Axum, SeaORM and Tera.{% endif %}</p>
         </div>
-        <div>
-            <h2>{% if ui_lang == "fr" %}Projet{% else %}Project{% endif %}</h2>
-            <a href="{% link "rust_django_framework" %}">{% if ui_lang == "fr" %}À propos de Runique{% else %}About Runique{% endif %}</a>
-            <a href="{% link "comparatif" %}">{% if ui_lang == "fr" %}Comparatif{% else %}Comparison{% endif %}</a>
-            <a href="{% link "releases" %}">{% if ui_lang == "fr" %}Versions{% else %}Releases{% endif %}</a>
-            <a href="{% link "releases_status" %}">{% if ui_lang == "fr" %}État du projet{% else %}Project status{% endif %}</a>
-        </div>
-        <div>
-            <h2>{% if ui_lang == "fr" %}Communauté{% else %}Community{% endif %}</h2>
-            <a href="{% link "contribution_list" %}">{% if ui_lang == "fr" %}Contribuer{% else %}Contribute{% endif %}</a>
-            <a href="https://github.com/seb-alliot/runique" target="_blank" rel="noopener">GitHub</a>
-            <a href="https://crates.io/crates/runique" target="_blank" rel="noopener">crates.io</a>
+        <div class="footer-links">
+            <div>
+                <h2>{% if ui_lang == "fr" %}Apprendre{% else %}Learn{% endif %}</h2>
+                <a href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}">Documentation</a>
+                <a href="/readme/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}">Readme</a>
+                <a href="{% if ui_lang == "fr" %}/cours/fr{% else %}/cours/en{% endif %}">{% if ui_lang == "fr" %}Cours Rust{% else %}Rust Courses{% endif %}</a>
+            </div>
+            <div>
+                <h2>{% if ui_lang == "fr" %}Projet{% else %}Project{% endif %}</h2>
+                <a href="{% link "rust_django_framework" %}">{% if ui_lang == "fr" %}À propos de Runique{% else %}About Runique{% endif %}</a>
+                <a href="{% link "comparatif" %}">{% if ui_lang == "fr" %}Comparatif{% else %}Comparison{% endif %}</a>
+                <a href="{% link "releases" %}">{% if ui_lang == "fr" %}Versions{% else %}Releases{% endif %}</a>
+                <a href="{% link "releases_status" %}">{% if ui_lang == "fr" %}État du projet{% else %}Project status{% endif %}</a>
+            </div>
+            <div>
+                <h2>{% if ui_lang == "fr" %}Communauté{% else %}Community{% endif %}</h2>
+                <a href="{% link "contribution_list" %}">{% if ui_lang == "fr" %}Contribuer{% else %}Contribute{% endif %}</a>
+                <a href="https://github.com/seb-alliot/runique" target="_blank" rel="noopener">GitHub ↗</a>
+                <a href="https://crates.io/crates/runique" target="_blank" rel="noopener">crates.io ↗</a>
+            </div>
         </div>
     </div>
     <p class="footer-bottom">{% if ui_lang == "fr" %}Créé par{% else %}Created by{% endif %} <strong>Itsuki</strong> {% if ui_lang == "fr" %}avec{% else %}with{% endif %} Runique &mdash; &copy; 2026 &middot; <a href="{% link "rgpd" %}">{% if ui_lang == "fr" %}Confidentialité{% else %}Privacy{% endif %}</a> &middot; <button type="button" class="footer-consent" data-consent-open>{% if ui_lang == "fr" %}Gérer les cookies{% else %}Manage cookies{% endif %}</button></p>

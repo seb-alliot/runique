@@ -15,4 +15,4 @@ pub use parser::{
     form_field::form_field_to_field_def,
     pk::{pk_alias, with_project_pk},
 };
-pub use transform_name::snake_case;
+pub use transform_name::{pascal_case, snake_case};

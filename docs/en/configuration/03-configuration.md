@@ -12,6 +12,7 @@ All configuration is handled through `.env` and loaded into a `RuniqueConfig` st
 | [Passwords](/docs/en/configuration/password) | `PasswordConfig`: Auto, Manual, Delegated, Custom — `password_init()`, `hash()`, `verify()` |
 | [Internationalisation (i18n)](/docs/en/configuration/i18n) | Languages, `.with_lang()`, `t()`, `tf()`, `LANG` variable, `locales/` folder, fallback |
 | [Structured Tracing](/docs/en/configuration/tracing) | `RuniqueLog`, per-domain activation, `.dev()`, `runique_log!` |
+| [TypeScript API](/docs/en/configuration/typescript) | `with_typescript`: a prefix forwarded to a Node, Bun or Deno process that Runique starts and supervises |
 
 ## Next Steps
 

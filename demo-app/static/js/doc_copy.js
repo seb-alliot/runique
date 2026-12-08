@@ -1,20 +1,21 @@
+"use strict";
 (function () {
-    if (!navigator.clipboard) return;
-
+    if (!navigator.clipboard)
+        return;
     const isFr = document.documentElement.lang === 'fr';
     const copy = isFr ? 'Copier' : 'Copy';
     const done = isFr ? 'Copié' : 'Copied';
-
     // A copy button on each code block of `root` that has none yet: run again
     // on content swapped in by htmx.
     function docCopyInit(root) {
         root.querySelectorAll('.doc-block-content pre').forEach(function (pre) {
-            if (pre.parentNode.classList.contains('doc-code-wrap')) return;
+            const parent = pre.parentNode;
+            if (parent.classList.contains('doc-code-wrap'))
+                return;
             const wrap = document.createElement('div');
             wrap.className = 'doc-code-wrap';
-            pre.parentNode.insertBefore(wrap, pre);
+            parent.insertBefore(wrap, pre);
             wrap.appendChild(pre);
-
             const btn = document.createElement('button');
             btn.type = 'button';
             btn.className = 'doc-copy-btn';
@@ -28,7 +29,6 @@
             wrap.appendChild(btn);
         });
     }
-
     window.docCopyInit = docCopyInit;
     docCopyInit(document);
 })();

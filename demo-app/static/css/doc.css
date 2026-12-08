@@ -13,6 +13,12 @@
     letter-spacing: -0.015em;
     margin-bottom: 0.625rem;
     text-align: center;
+    /* « Documentation » ne tient pas sur un écran de 240 px. */
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 18.75rem) {
+    .doc-index-container h1 { font-size: 1.625rem; }
 }
 
 .doc-index-lead {
@@ -438,7 +444,7 @@
     padding: 1rem;
     overflow-x: auto;
     background: var(--bg-code);
-    border: 1px solid rgba(148, 163, 184, 0.18);
+    border: 1px solid var(--border-code);
     border-radius: 0.5rem;
     font-size: 0.8125rem;
     line-height: 1.7;
@@ -463,9 +469,9 @@
     min-height: 2.25rem;
     padding: 0 0.625rem;
     background: var(--bg-code);
-    border: 1px solid rgba(148, 163, 184, 0.18);
+    border: 1px solid var(--border-code);
     border-radius: 0.25rem;
-    color: #94a3b8;
+    color: var(--code-muted);
     font: inherit;
     font-size: 0.8125rem;
     cursor: pointer;
@@ -473,10 +479,12 @@
 }
 
 .doc-copy-btn:hover {
-    color: #f8fafc;
+    color: var(--code-strong);
 }
 
 .doc-block-content code:not(pre code) {
+    /* Un long chemin (a::b::c…) passe à la ligne au lieu d'élargir la page. */
+    overflow-wrap: anywhere;
     padding: 0.1em 0.35em;
     background: var(--bg-code-inline);
     border-radius: 0.25rem;

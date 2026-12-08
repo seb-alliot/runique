@@ -23,10 +23,17 @@ pub fn generate_schema(model: &ModelInput) -> TokenStream2 {
         .collect();
     let fks: Vec<TokenStream2> = generate_foreign_keys(model);
     let meta = generate_meta(model);
+    let column_names: Vec<String> = std::iter::once(pk_name.clone())
+        .chain(model.fields.iter().map(|f| f.name.to_string()))
+        .collect();
 
     quote! {
         /// The primary key's column: the database sets it, `#[form]` refuses it.
         pub const PRIMARY_KEY: &str = #pk_name;
+        /// The names of the table's columns, as the model declares them: a
+        /// relation of another model that goes through one of them checks
+        /// it here, at compile time.
+        pub const COLUMNS: &[&str] = &[#(#column_names),*];
         pub fn schema() -> ::runique::schema::ModelSchema {
             ::runique::schema::ModelSchema::new(stringify!(#name))
                 .table_name(#table)

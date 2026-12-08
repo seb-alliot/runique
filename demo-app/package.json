@@ -1,0 +1,12 @@
+{
+  "name": "demo-app-frontend",
+  "private": true,
+  "description": "Scripts du navigateur de demo-app : sources TypeScript dans frontend/, compilées en local vers static/js/ (fichiers commités, servis tels quels par Runique).",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "watch": "tsc -p tsconfig.json --watch"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2"
+  }
+}

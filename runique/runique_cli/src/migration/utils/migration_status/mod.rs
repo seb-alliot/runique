@@ -73,14 +73,23 @@ pub(crate) async fn database_recording(url: &str, versions: &[&str]) -> Database
     db
 }
 
-/// A `migration/src` whose `lib.rs` declares `modules` after the framework's.
+/// A `migration/src` whose `lib.rs` declares `modules` after the framework's,
+/// each with its file, unmarked.
 #[cfg(all(test, feature = "sqlite"))]
 pub(crate) fn lib_declaring(dir: &crate::atomic::tests::TempDir, modules: &[&str]) -> String {
     let declared: String = modules.iter().map(|m| format!("mod {m};\n")).collect();
-    crate::migration::tests::plan_src(
+    let path = crate::migration::tests::plan_src(
         dir,
         Some(&format!("{declared}{}", crate::migration::initial_lib())),
-    )
+    );
+    for module in modules {
+        std::fs::write(
+            format!("{path}/{module}.rs"),
+            "use sea_orm_migration::prelude::*;\n",
+        )
+        .unwrap();
+    }
+    path
 }
 
 /// The status of every migration: those of `lib.rs` in its order, then the
@@ -110,10 +119,19 @@ mod tests {
 
     const OWN: &str = "m20260101_000000_create_notes_table";
 
-    /// A `migration/src` with the framework's `lib.rs`, plus `modules`.
+    /// A `migration/src` with the framework's `lib.rs`, plus `modules`, each
+    /// with its file, unmarked.
     fn migrations_src(dir: &TempDir, modules: &[&str]) -> String {
         let declared: String = modules.iter().map(|m| format!("mod {m};\n")).collect();
-        plan_src(dir, Some(&format!("{declared}{}", initial_lib())))
+        let path = plan_src(dir, Some(&format!("{declared}{}", initial_lib())));
+        for module in modules {
+            fs::write(
+                format!("{path}/{module}.rs"),
+                "use sea_orm_migration::prelude::*;\n",
+            )
+            .unwrap();
+        }
+        path
     }
 
     /// The statuses for a database that recorded `applied`, oldest first.
@@ -188,15 +206,31 @@ mod tests {
         );
     }
 
-    // A module only declared by `lib.rs` counts, though its file is missing:
-    // no file, no mark.
+    // A module only declared by `lib.rs`, its file missing: its mark is
+    // unknown, the reading is refused, about that file.
     #[test]
-    fn a_module_of_lib_without_its_file_carries_no_mark() {
+    fn a_module_of_lib_without_its_file_is_refused() {
         let dir = TempDir::new();
         let path = migrations_src(&dir, &[OWN]);
+        let file = format!("{path}/{OWN}.rs");
+        fs::remove_file(&file).unwrap();
 
-        assert_eq!(statuses(&[OWN], &path), named(&[(OWN, Finished)]));
-        assert_eq!(statuses(&[], &path), named(&[(OWN, NotAppliedHere)]));
+        for applied in [vec![OWN.to_string()], Vec::new()] {
+            let error = CollectMigrationStatus::from_applied(applied, &path)
+                .err()
+                .expect("a missing file is refused");
+            assert_eq!(
+                error.to_string(),
+                runique_i18n::tf(
+                    runique_i18n::keys::cli::makemigrations::error::CANNOT_READ_FILE,
+                    &[file.as_str()]
+                )
+            );
+            assert_eq!(
+                crate::utils::Refusal::about_of(&error),
+                [crate::utils::About::File(file.clone())]
+            );
+        }
     }
 
     #[test]

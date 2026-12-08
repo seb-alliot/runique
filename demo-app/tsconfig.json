@@ -1,0 +1,15 @@
+{
+  // Scripts du navigateur uniquement. server/main.ts (le processus Node de
+  // with_typescript) n'est pas concerné : Node l'exécute tel quel.
+  "compilerOptions": {
+    "target": "ES2020",
+    "lib": ["ES2020", "DOM", "DOM.Iterable"],
+    "rootDir": "frontend",
+    "outDir": "static/js",
+    "strict": true,
+    "removeComments": false,
+    "newLine": "lf",
+    "types": []
+  },
+  "include": ["frontend/**/*.ts"]
+}

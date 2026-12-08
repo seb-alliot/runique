@@ -24,9 +24,11 @@ pub mod error {
     pub const ENUM_STRING_DEPRECATED: &str = "crates.dsl.error.enum_string_deprecated";
     pub const ENUM_VALUE_REUSED: &str = "crates.dsl.error.enum_value_reused";
     pub const ENUM_VARIANT_DUPLICATE: &str = "crates.dsl.error.enum_variant_duplicate";
+    pub const EXPECTED_AS: &str = "crates.dsl.error.expected_as";
     pub const EXPECTED_PK_KEYWORD: &str = "crates.dsl.error.expected_pk_keyword";
     pub const EXPECTED_TABLE_KEYWORD: &str = "crates.dsl.error.expected_table_keyword";
     pub const EXPECTED_THROUGH: &str = "crates.dsl.error.expected_through";
+    pub const EXPECTED_TO: &str = "crates.dsl.error.expected_to";
     pub const EXPECTED_VIA: &str = "crates.dsl.error.expected_via";
     pub const EXTEND_EXPECTED_FIELDS: &str = "crates.dsl.error.extend_expected_fields";
     pub const EXTEND_EXPECTED_TABLE: &str = "crates.dsl.error.extend_expected_table";
@@ -48,6 +50,7 @@ pub mod error {
     pub const NOT_NULL_WITHOUT_VALUE: &str = "crates.dsl.error.not_null_without_value";
     pub const OWNER_NOT_LINKED: &str = "crates.dsl.error.owner_not_linked";
     pub const RELATION_DUPLICATE: &str = "crates.dsl.error.relation_duplicate";
+    pub const RELATION_NAME_TWICE: &str = "crates.dsl.error.relation_name_twice";
     pub const RENAMED_FROM_REPLACED: &str = "crates.dsl.error.renamed_from_replaced";
     pub const REQUIRED_AND_NULLABLE: &str = "crates.dsl.error.required_and_nullable";
     pub const SIZE_TOO_LARGE: &str = "crates.dsl.error.size_too_large";

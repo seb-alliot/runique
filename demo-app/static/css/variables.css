@@ -1,65 +1,94 @@
 /* =========================
     VARIABLES GLOBALES
-    Palette reprise de l'admin (runique/static/css/admin/variables.css)
+    Identité du site : encre + vert menthe.
+    Le thème sombre est celui par défaut ; [data-theme="light"] est posé
+    par js/theme_init.js et js/theme.js.
    ========================= */
 
 :root {
+    color-scheme: dark;
+
     /* ── Backgrounds ── */
-    --bg-base:    #090d16;
-    --bg-surface: #0f172a;
-    --bg-hover:   #1e293b;
+    --bg-base:    #0a0f14;
+    --bg-surface: #111821;
+    --bg-hover:   #1a2430;
+    --bg-raised:  #151e28;
 
     /* ── Text ── */
-    --text-main:  #f8fafc;
-    --text-muted: #94a3b8;
-    --text-dim:   #94a3b8;
-    --text-nav:   #cbd5e1;
-    --label:      #a78bfa;
+    --text-main:  #e6edf3;
+    --text-muted: #8b98a5;
+    --text-dim:   #8b98a5;
+    --text-nav:   #c3ccd5;
+    --label:      #7cc4ff;
 
     /* ── Accent ── */
-    --accent:         #fb923c;
-    --accent-hover:   #f97316;
-    --accent-indigo:  #a78bfa;
-    --accent-warning: #fbbf24;
-    --accent-active:  rgba(249, 115, 22, 0.14);
+    --accent:         #3ddc97;
+    --accent-hover:   #6ae8b1;
+    --accent-indigo:  #7cc4ff;
+    --accent-warning: #f5c451;
+    --accent-active:  rgba(61, 220, 151, 0.12);
+    --accent-soft:    rgba(61, 220, 151, 0.08);
+    --accent-ring:    rgba(61, 220, 151, 0.35);
 
-    /* Le blanc sur l'orange de l'admin reste sous 3:1 : texte sombre en thème sombre. */
-    --btn-bg:   #f97316;
-    --btn-text: #090d16;
+    /* Texte sombre sur le menthe : le blanc n'y atteint pas 3:1. */
+    --btn-bg:   #3ddc97;
+    --btn-text: #04150e;
 
     /* ── Borders ── */
-    --border:       rgba(148, 163, 184, 0.18);
-    --border-light: rgba(148, 163, 184, 0.12);
+    --border:       rgba(139, 152, 165, 0.18);
+    --border-light: rgba(139, 152, 165, 0.10);
 
     /* ── Semantic ── */
-    --error-color:   #f43f5e;
-    --success-color: #10b981;
-    --warning-color: #fbbf24;
-    --danger:        #f43f5e;
+    --error-color:   #ff6b81;
+    --success-color: #3ddc97;
+    --warning-color: #f5c451;
+    --danger:        #ff6b81;
 
-    --msg-error-text:   #fecdd3;
-    --msg-success-text: #a7f3d0;
-    --msg-info-text:    #bae6fd;
-    --msg-warning-text: #fde68a;
+    --msg-error-text:   #ffc9d2;
+    --msg-success-text: #b5f3d6;
+    --msg-info-text:    #c4e3ff;
+    --msg-warning-text: #fbe2a6;
 
     /* ── Spacing ── */
     --margin-top: 2%;
-    --page-max:   75rem;
-    --gutter:     1rem;
+    --page-max:   72rem;
+    --gutter:     1.25rem;
+
+    /* ── Shapes ── */
+    --radius:    0.75rem;
+    --radius-sm: 0.5rem;
+    --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 0.75rem 2rem -1.25rem rgba(0, 0, 0, 0.6);
 
     /* -- color-card -- */
-    --card-color: #a78bfa;
+    --card-color: #7cc4ff;
 
     --shadow-message: rgba(255, 255, 255, 0.03);
 
-    /* ── Fonts ── */
-    --font-sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    /* ── Fonts (polices système : aucune police web chargée) ── */
+    --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --font-mono: ui-monospace, "JetBrains Mono", SFMono-Regular, "Cascadia Code", Menlo, Consolas, monospace;
 
-    /* ── Code blocks (toujours sombres : highlight.js utilise un thème sombre) ── */
-    --bg-code:        #0b1326;
-    --bg-code-inline: rgba(255, 255, 255, 0.08);
-    --text-code:      #e2e8f0;
+    /* ── Code blocks : sombres ici, blanc cassé en mode clair (voir plus bas) ── */
+    --bg-code:        #0b1219;
+    --bg-code-inline: rgba(255, 255, 255, 0.07);
+    --text-code:      #dbe4ec;
+    --border-code:    rgba(139, 152, 165, 0.20);
+
+    /* Habillage des blocs de code : onglets, en-têtes, invite du terminal. */
+    --code-header: rgba(255, 255, 255, 0.02);
+    --code-muted:  #8b98a5;
+    --code-strong: #e6edf3;
+    --code-accent: #3ddc97;
+
+    /* Coloration syntaxique */
+    --syn-kw:   #ff8fa3;
+    --syn-ty:   #7cc4ff;
+    --syn-fn:   #3ddc97;
+    --syn-str:  #f0b37e;
+    --syn-attr: #f5c451;
+    --syn-num:  #f5c451;
+    --syn-cm:   #6b7a88;
+    --syn-op:   #c3ccd5;
 }
 
 @media (min-width: 48rem) {
@@ -68,40 +97,65 @@
 
 /* ── Mode clair ── */
 [data-theme="light"] {
-    --msg-error-text:   #9f1239;
-    --msg-success-text: #065f46;
-    --msg-info-text:    #075985;
-    --msg-warning-text: #92400e;
+    color-scheme: light;
 
-    --bg-base:    #f8fafc;
+    --msg-error-text:   #9b1530;
+    --msg-success-text: #075a3d;
+    --msg-info-text:    #154a8f;
+    --msg-warning-text: #7a4500;
+
+    --bg-base:    #f6f8f7;
     --bg-surface: #ffffff;
-    --bg-hover:   #e2e8f0;
+    --bg-hover:   #e9efec;
+    --bg-raised:  #ffffff;
 
-    --text-main:  #0f172a;
-    --text-muted: #475569;
-    --text-dim:   #475569;
-    --text-nav:   #334155;
-    --label:      #7c3aed;
+    --text-main:  #0f1720;
+    --text-muted: #4a5663;
+    --text-dim:   #4a5663;
+    --text-nav:   #2b3641;
+    --label:      #1d5fbf;
 
-    --accent:         #c2410c;
-    --accent-hover:   #9a3412;
-    --accent-indigo:  #7c3aed;
-    --accent-warning: #b45309;
-    --accent-active:  rgba(234, 88, 12, 0.10);
+    --accent:         #0b7a53;
+    --accent-hover:   #075f40;
+    --accent-indigo:  #1d5fbf;
+    --accent-warning: #a15c00;
+    --accent-active:  rgba(11, 122, 83, 0.10);
+    --accent-soft:    rgba(11, 122, 83, 0.06);
+    --accent-ring:    rgba(11, 122, 83, 0.30);
 
-    --btn-bg:   #c2410c;
+    --btn-bg:   #0b7a53;
     --btn-text: #ffffff;
 
-    --border:       rgba(15, 23, 42, 0.16);
-    --border-light: rgba(15, 23, 42, 0.10);
+    --border:       rgba(15, 23, 32, 0.14);
+    --border-light: rgba(15, 23, 32, 0.08);
 
-    --error-color:   #e11d48;
-    --success-color: #059669;
-    --warning-color: #b45309;
-    --danger:        #e11d48;
+    --error-color:   #c8233f;
+    --success-color: #0b7a53;
+    --warning-color: #a15c00;
+    --danger:        #c8233f;
 
-    --card-color: #7c3aed;
+    --card-color: #1d5fbf;
     --shadow-message: rgba(0, 0, 0, 0.04);
+    --shadow-card: 0 1px 2px rgba(15, 23, 32, 0.04), 0 0.75rem 2rem -1.25rem rgba(15, 23, 32, 0.18);
 
-    --bg-code-inline: rgba(15, 23, 42, 0.07);
+    --bg-code-inline: rgba(15, 23, 32, 0.06);
+
+    /* Blocs de code en blanc cassé, texte et syntaxe foncés (contraste ≥ 4,5:1). */
+    --bg-code:     #f5f3ee;
+    --text-code:   #1f2a33;
+    --border-code: rgba(15, 23, 32, 0.12);
+
+    --code-header: rgba(15, 23, 32, 0.03);
+    --code-muted:  #5b6672;
+    --code-strong: #0f1720;
+    --code-accent: #0b7a53;
+
+    --syn-kw:   #b4234a;
+    --syn-ty:   #1d5fbf;
+    --syn-fn:   #0b7a53;
+    --syn-str:  #9a4d00;
+    --syn-attr: #8a5a00;
+    --syn-num:  #8a5a00;
+    --syn-cm:   #5f6973;
+    --syn-op:   #3a4550;
 }

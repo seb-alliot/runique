@@ -1,6 +1,7 @@
 use proc_macro2::TokenStream as TokenStream2;
-use quote::quote;
-use runique_dsl::snake_case;
+use quote::{quote, quote_spanned};
+use runique_dsl::{message::say, snake_case};
+use runique_i18n::keys::crates::derive_form::error;
 
 use crate::model::{FkAction, ModelInput, RelationDef};
 
@@ -63,15 +64,22 @@ pub(crate) fn fk_action_tokens(action: FkAction) -> TokenStream2 {
 
 /// `Relation` and its `RelationTrait`, written out rather than derived: a
 /// `belongs_to` targets the related entity's real primary key and carries
-/// its ON DELETE / ON UPDATE actions.
+/// its ON DELETE / ON UPDATE actions. Each variant is named after the
+/// relation's name (`RelationDef::name`): its column for a `belongs_to`, its
+/// `as` for the others. `Related` is only written for a target one relation
+/// alone goes to: for two, which one it means can't be told. The columns a
+/// relation takes from another model are checked against that model's
+/// `COLUMNS`, at compile time.
 pub fn generate_relation_enum(model: &ModelInput) -> TokenStream2 {
     let variants: Vec<syn::Ident> = model.relations.iter().map(variant_name).collect();
     let defs: Vec<TokenStream2> = model.relations.iter().map(relation_def).collect();
     let related: Vec<TokenStream2> = model
         .relations
         .iter()
-        .map(|r| generate_related_impl(r, &model.name))
+        .filter(|r| alone_toward(r, &model.relations))
+        .map(generate_related_impl)
         .collect();
+    let checks: Vec<TokenStream2> = model.relations.iter().flat_map(column_checks).collect();
 
     quote! {
         #[derive(Copy, Clone, Debug, ::sea_orm::EnumIter)]
@@ -88,16 +96,46 @@ pub fn generate_relation_enum(model: &ModelInput) -> TokenStream2 {
         }
 
         #(#related)*
+
+        const _: () = { #(#checks)* };
     }
 }
 
+/// The variant of `rel` in `Relation`: its name, in PascalCase.
 fn variant_name(rel: &RelationDef) -> syn::Ident {
+    ident_pascal(rel.name())
+}
+
+/// The model `rel` goes to.
+fn target_of(rel: &RelationDef) -> &syn::Ident {
     match rel {
         RelationDef::BelongsTo { model, .. }
         | RelationDef::HasMany { model, .. }
         | RelationDef::HasOne { model, .. }
-        | RelationDef::ManyToMany { model, .. } => ident_pascal(model),
+        | RelationDef::ManyToMany { model, .. } => model,
     }
+}
+
+/// Whether `rel` is the only relation of `relations` toward its model.
+fn alone_toward(rel: &RelationDef, relations: &[RelationDef]) -> bool {
+    let target = snake_case(&target_of(rel).to_string());
+    relations
+        .iter()
+        .filter(|other| snake_case(&target_of(other).to_string()) == target)
+        .count()
+        == 1
+}
+
+/// Whether `target` is a table of the framework: its entity is written by
+/// hand in `runique`, its variants don't follow the DSL's naming.
+fn is_framework(target: &syn::Ident) -> bool {
+    let table = snake_case(&target.to_string());
+    FRAMEWORK_TABLES.iter().any(|(t, _)| *t == table)
+}
+
+/// The module of the model `name`, beside this one.
+fn sibling_module(name: &syn::Ident) -> syn::Ident {
+    quote::format_ident!("{}", snake_case(&name.to_string()))
 }
 
 fn relation_def(rel: &RelationDef) -> TokenStream2 {
@@ -122,28 +160,60 @@ fn relation_def(rel: &RelationDef) -> TokenStream2 {
                     .into()
             }
         }
-        RelationDef::HasMany { model: target, .. } => {
+        // A framework table keeps the `Related` its entity has.
+        RelationDef::HasMany { model: target, .. } if is_framework(target) => {
             let entity = target_entity(target);
             quote! { <Entity as ::sea_orm::EntityTrait>::has_many(#entity).into() }
         }
-        RelationDef::HasOne { model: target, .. } => {
+        RelationDef::HasOne { model: target, .. } if is_framework(target) => {
             let entity = target_entity(target);
             quote! { <Entity as ::sea_orm::EntityTrait>::has_one(#entity).into() }
         }
-        RelationDef::ManyToMany { through, .. } => {
-            let through_module = quote::format_ident!("{}", snake_case(&through.to_string()));
-            quote! { <Entity as ::sea_orm::EntityTrait>::has_many(super::#through_module::Entity).into() }
+        // The target's `belongs_to` through `via`, the other way round.
+        RelationDef::HasMany {
+            model: target, via, ..
+        } => {
+            let module = sibling_module(target);
+            let back = ident_pascal(via);
+            quote! {
+                <Entity as ::sea_orm::EntityTrait>::has_many_via(
+                    super::#module::Entity,
+                    super::#module::Relation::#back,
+                )
+                .into()
+            }
+        }
+        RelationDef::HasOne {
+            model: target, via, ..
+        } => {
+            let module = sibling_module(target);
+            let back = ident_pascal(via);
+            quote! {
+                ::sea_orm::RelationTrait::def(&super::#module::Relation::#back).rev()
+            }
+        }
+        // The junction's `belongs_to` toward this model, the other way round.
+        RelationDef::ManyToMany { through, via, .. } => {
+            let module = sibling_module(through);
+            let back = ident_pascal(via);
+            quote! {
+                <Entity as ::sea_orm::EntityTrait>::has_many_via(
+                    super::#module::Entity,
+                    super::#module::Relation::#back,
+                )
+                .into()
+            }
         }
     }
 }
 
-fn generate_related_impl(rel: &RelationDef, self_model: &syn::Ident) -> TokenStream2 {
+fn generate_related_impl(rel: &RelationDef) -> TokenStream2 {
     match rel {
         RelationDef::BelongsTo { model: target, .. }
         | RelationDef::HasMany { model: target, .. }
         | RelationDef::HasOne { model: target, .. } => {
-            let variant = ident_pascal(target);
-            let entity_tokens = related_module_tokens(&snake_case(&target.to_string()));
+            let variant = variant_name(rel);
+            let entity_tokens = target_entity(target);
             quote! {
                 impl ::sea_orm::Related<#entity_tokens> for Entity {
                     fn to() -> ::sea_orm::RelationDef {
@@ -152,37 +222,74 @@ fn generate_related_impl(rel: &RelationDef, self_model: &syn::Ident) -> TokenStr
                 }
             }
         }
-
+        // Through the junction: its `belongs_to` toward this model (`via`),
+        // then the one toward the target (`to`).
         RelationDef::ManyToMany {
             model: target,
             through,
+            via,
+            to,
             ..
         } => {
-            let target_entity = related_module_tokens(&snake_case(&target.to_string()));
-            let through_name = snake_case(&through.to_string());
-            let through_module = quote::format_ident!("{}", through_name);
-            let target_variant = ident_pascal(target);
-            // The through entity's `belongs_to` pointing back to *this* model is
-            // named after this model itself (`belongs_to`'s variant naming is
-            // always `ident_pascal(target)`) — using the real model name directly
-            // is exact, unlike guessing it from the `via_self` column string
-            // (only coincidentally correct when the column happens to be named
-            // `{self_model_snake_case}_id`).
-            let via_self_variant = ident_pascal(self_model);
-
+            let target_entity = target_entity(target);
+            let through_module = sibling_module(through);
+            let to_variant = ident_pascal(to);
+            let via_variant = ident_pascal(via);
             quote! {
                 impl ::sea_orm::Related<#target_entity> for Entity {
                     fn to() -> ::sea_orm::RelationDef {
-                        super::#through_module::Relation::#target_variant.def()
+                        super::#through_module::Relation::#to_variant.def()
                     }
 
                     fn via() -> Option<::sea_orm::RelationDef> {
-                        Some(super::#through_module::Relation::#via_self_variant.def().rev())
+                        Some(super::#through_module::Relation::#via_variant.def().rev())
                     }
                 }
             }
         }
     }
+}
+
+/// The columns `rel` takes from another model, each checked against that
+/// model's `COLUMNS`: a name written differently stops the compilation with
+/// its message. A `belongs_to` goes through a column of this model, which
+/// the DSL already checks; a framework table has no `COLUMNS`.
+fn column_checks(rel: &RelationDef) -> Vec<TokenStream2> {
+    let (kind, model, columns) = match rel {
+        RelationDef::BelongsTo { .. } => return Vec::new(),
+        RelationDef::HasMany { model, .. } | RelationDef::HasOne { model, .. }
+            if is_framework(model) =>
+        {
+            return Vec::new();
+        }
+        RelationDef::HasMany { model, via, .. } => ("has_many", model, vec![via]),
+        RelationDef::HasOne { model, via, .. } => ("has_one", model, vec![via]),
+        RelationDef::ManyToMany {
+            through, via, to, ..
+        } => ("many_to_many", through, vec![via, to]),
+    };
+    let module = sibling_module(model);
+    columns
+        .into_iter()
+        .map(|column| {
+            let name = column.to_string();
+            let message = say(error::RELATION_COLUMN_UNKNOWN, &[&kind, model, &name]);
+            quote_spanned! { column.span()=>
+                {
+                    let columns: &[&str] = super::#module::COLUMNS;
+                    let mut found = false;
+                    let mut i = 0;
+                    while i < columns.len() {
+                        if ::runique::forms::__same_name(columns[i], #name) {
+                            found = true;
+                        }
+                        i += 1;
+                    }
+                    assert!(found, #message);
+                }
+            }
+        })
+        .collect()
 }
 
 /// `name` in PascalCase (`author_id` gives `AuthorId`), as an identifier.

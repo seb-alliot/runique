@@ -1,15 +1,24 @@
 {# ══════════════════════════════════════════
-    Hero banner
+    HERO
     ══════════════════════════════════════════ #}
 <section class="hero">
     <div class="hero-visual">
+        {# Portrait (≤ 30rem) : carré 704×704 centré sur le crabe, seule partie visible
+           sur un téléphone. Au-delà : image entière. Le navigateur prend le premier
+           format qu'il sait lire : AVIF, puis WebP, puis JPEG. #}
         <picture>
-            <img src="{% media "runique_ecran.avif" %}" width="1472" height="704" fetchpriority="high" alt="{% if ui_lang == "fr" %}Runique : Rust porte Django vers de nouveaux horizons{% else %}Runique — Rust carrying Django to new horizons{% endif %}" class="hero-banner">
+            <source media="(max-width: 30rem)" type="image/avif" srcset="{% media "runique_hero_portrait.avif" %}" width="704" height="704">
+            <source media="(max-width: 30rem)" type="image/webp" srcset="{% media "runique_hero_portrait.webp" %}" width="704" height="704">
+            <source media="(max-width: 30rem)" srcset="{% media "runique_hero_portrait.jpg" %}" width="704" height="704">
+            <source type="image/avif" srcset="{% media "runique_hero.avif" %}">
+            <source type="image/webp" srcset="{% media "runique_hero.webp" %}">
+            <img src="{% media "runique_hero.jpg" %}" width="1472" height="704" fetchpriority="high" alt="{% if ui_lang == "fr" %}Runique : Rust porte Django vers de nouveaux horizons{% else %}Runique — Rust carrying Django to new horizons{% endif %}" class="hero-banner">
         </picture>
         <div class="hero-visual-text">
             <div class="hero-visual-inner">
                 <div class="hero-copy">
-                    <h1 class="hero-heading">{% if ui_lang == "fr" %}Le framework web Rust inspiré de Django{% else %}The Rust web framework inspired by Django{% endif %}</h1>
+                    <p class="hero-eyebrow"><span class="hero-eyebrow-dot" aria-hidden="true"></span>{% if runique_release %}v{{ runique_release.version }} · {% endif %}Rust · Axum · SeaORM · Tera</p>
+                    <h1 class="hero-heading">{% if ui_lang == "fr" %}Le framework web Rust <span class="hero-heading-accent">inspiré de Django</span>{% else %}The Rust web framework <span class="hero-heading-accent">inspired by Django</span>{% endif %}</h1>
                     <p class="hero-sub">{% if ui_lang == "fr" %}Modèles, migrations, formulaires typés, administration et sécurité intégrés, sur Axum, SeaORM et Tera.{% else %}Models, migrations, typed forms, administration and security built in, on Axum, SeaORM and Tera.{% endif %}</p>
                     <div class="hero-cta">
                         <a href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}" class="hero-btn hero-btn--primary">{% if ui_lang == "fr" %}Lire la documentation{% else %}Read the documentation{% endif %}</a>
@@ -27,6 +36,7 @@
 <section class="home-section">
     <div class="home-split">
         <div>
+            <span class="section-eyebrow">{% if ui_lang == "fr" %}En code{% else %}In code{% endif %}</span>
             <h2>{% if ui_lang == "fr" %}Du code lisible et typé{% else %}Readable, typed code{% endif %}</h2>
             <p class="home-section-sub">{% if ui_lang == "fr" %}Le schéma, les routes, l'administration et la sécurité se déclarent en Rust et sont vérifiés à la compilation.{% else %}Schema, routes, administration and security are declared in Rust and checked at compile time.{% endif %}</p>
         </div>
@@ -101,216 +111,257 @@
     </div>
 </section>
 
-{# ══════════════════════════════════════════
-    STACK STRIP
-    ══════════════════════════════════════════ #}
-<section class="home-section">
-<div class="stack-strip">
-    <a href="https://crates.io/crates/axum" target="_blank" class="stack-chip">
-        <span class="stack-chip-label">Backend</span>
-        <span class="stack-chip-value">Axum</span>
-    </a>
-    <a href="https://crates.io/crates/sea-orm" target="_blank" class="stack-chip">
-        <span class="stack-chip-label">ORM</span>
-        <span class="stack-chip-value">SeaORM</span>
-    </a>
-    <a href="https://crates.io/crates/tera" target="_blank" class="stack-chip">
-        <span class="stack-chip-label">Templates</span>
-        <span class="stack-chip-value">Tera</span>
-    </a>
-    <a href="https://crates.io/crates/tokio" target="_blank" class="stack-chip">
-        <span class="stack-chip-label">Runtime</span>
-        <span class="stack-chip-value">Tokio</span>
-    </a>
-    <a href="https://crates.io/crates/tower-sessions" target="_blank" class="stack-chip">
-        <span class="stack-chip-label">Sessions</span>
-        <span class="stack-chip-value">tower-sessions</span>
-    </a>
-    <a href="https://crates.io/crates/sea-orm-migration" target="_blank" class="stack-chip">
-        <span class="stack-chip-label">Migrations</span>
-        <span class="stack-chip-value">sea-orm-migration</span>
-    </a>
-</div>
-</section>
+<!-- Icônes : Papicons (https://icons.papillon.bzh), licence MIT, (c) 2025 Association Papillon -->
+<svg class="icon-sprite" aria-hidden="true" focusable="false">
+    <defs>
+        <symbol id="pi-arrow-right" viewBox="0 0 24 24"><path d="M13.1963 4.43934C12.6105 3.85356 11.661 3.85355 11.0752 4.43934C10.4895 5.02513 10.4894 5.97468 11.0752 6.56043L14.9541 10.4384C12.1391 10.3004 9.32373 10.1634 6.50878 10.0253C6.33925 10.017 6.16952 10.0082 5.99999 9.99988C5.46956 9.9735 4.96003 10.1615 4.58495 10.537C4.21012 10.9116 4 11.4433 3.99999 11.9999C4.00004 12.5564 4.21016 13.0882 4.58495 13.4628C4.96 13.8382 5.46965 14.0263 5.99999 13.9999C6.16953 13.9916 6.33924 13.9828 6.50878 13.9745C9.22839 13.8411 11.9483 13.7074 14.668 13.5741L11.0752 17.1669C10.4895 17.7526 10.4896 18.7022 11.0752 19.288C11.661 19.8738 12.6105 19.8738 13.1963 19.288L19.5605 12.9247C20.1463 12.3389 20.1463 11.3884 19.5605 10.8026L13.1963 4.43934Z" fill="currentColor"/></symbol>
+        <symbol id="pi-arrow-right-up" viewBox="0 0 24 24"><path d="M19.5 15C19.5 15.8284 18.8284 16.5 18 16.5C17.1716 16.5 16.5 15.8284 16.5 15V9.62109L7.06056 19.0605C6.47477 19.6463 5.52525 19.6463 4.93946 19.0605C4.35368 18.4748 4.35368 17.5252 4.93946 16.9395L14.3789 7.5H9.00001C8.17158 7.5 7.50001 6.82843 7.50001 6C7.50001 5.17157 8.17158 4.5 9.00001 4.5H18C18.8284 4.5 19.5 5.17157 19.5 6V15Z" fill="currentColor"/></symbol>
+        <symbol id="pi-folder" viewBox="0 0 24 24"><path d="M18.2951 12C19.7572 12 20.4886 12.0001 20.9132 12.373C21.1023 12.5392 21.247 12.7507 21.3331 12.9873C21.5261 13.5183 21.2604 14.1996 20.7296 15.5615C20.0195 17.3837 19.6643 18.2954 19.005 18.915C18.7039 19.198 18.3604 19.4325 17.9874 19.6104C17.1707 19.9998 16.1923 20 14.2365 20H9.83216C7.88742 20 6.91479 20.0001 6.10462 19.6182C5.68919 19.4222 5.31062 19.1555 4.98548 18.8311C4.35134 18.1983 4.02084 17.2832 3.36146 15.4531C2.89275 14.1522 2.65852 13.5012 2.83997 12.9941C2.93109 12.7397 3.0895 12.5147 3.29798 12.3428C3.71355 12.0002 4.40527 12 5.78822 12H18.2951Z" fill="currentColor"/>
+<path d="M8.70033 4C9.18415 4 9.42625 4.00031 9.64661 4.05078C10.0597 4.14544 10.4322 4.36852 10.7101 4.68848C10.8584 4.8592 10.9725 5.07288 11.2003 5.5C11.428 5.92693 11.5414 6.14083 11.6896 6.31152C11.9674 6.63143 12.3401 6.85454 12.7531 6.94922C12.9735 6.99971 13.2162 7 13.7003 7H17.0001C18.6569 7.00011 20.0001 8.34321 20.0001 10H4.00013V8.57129C4.00013 7.10682 4.00001 6.37442 4.25013 5.80078C4.55276 5.10714 5.10631 4.55267 5.79994 4.25C6.37366 3.99969 7.1065 4 8.57142 4H8.70033Z" fill="currentColor"/></symbol>
+        <symbol id="pi-lock" viewBox="0 0 24 25"><path fill-rule="evenodd" clip-rule="evenodd" d="M12.3242 3.86597C15.6401 4.03712 17.8282 6.8295 17.96 10.2146C17.9802 10.7348 17.9905 11.2945 17.9951 11.8943C18.6507 11.9382 19.1124 12.0357 19.5 12.2595C19.9559 12.5228 20.3344 12.9013 20.5977 13.3572C20.9996 14.0533 21 14.9879 21 16.8572C21 18.7264 20.9996 19.661 20.5977 20.3572C20.3344 20.8131 19.9559 21.1916 19.5 21.4548C18.8038 21.8568 17.8692 21.8572 16 21.8572H8C6.13077 21.8572 5.19615 21.8568 4.5 21.4548C4.04408 21.1916 3.66561 20.8131 3.40234 20.3572C3.00042 19.661 3 18.7264 3 16.8572C3 14.9879 3.00042 14.0533 3.40234 13.3572C3.66561 12.9013 4.04408 12.5228 4.5 12.2595C4.88741 12.0358 5.34881 11.9383 6.00391 11.8943C6.00568 11.6703 6.00663 11.4519 6.01074 11.239L6.04004 10.2146C6.17609 6.72035 8.5031 3.85718 12 3.85718L12.3242 3.86597ZM12 6.85718C10.5026 6.85718 9.12777 8.02866 9.03809 10.3308C9.01972 10.8024 9.00974 11.311 9.00488 11.8572H14.9951C14.9903 11.311 14.9803 10.8024 14.9619 10.3308C14.8722 8.02866 13.4974 6.85718 12 6.85718Z" fill="currentColor"/></symbol>
+        <symbol id="pi-gears" viewBox="0 0 24 24"><path fill-rule="evenodd" clip-rule="evenodd" d="M11.9995 3C12.5927 3.00002 13.3086 3.20228 13.8921 3.41211C14.5527 3.64979 14.8812 4.36002 14.7143 5.04199L14.5307 5.78809C14.4327 6.18858 14.6447 6.59689 15.0014 6.80371C15.3585 7.01063 15.8146 6.98753 16.1128 6.70215L16.6684 6.1709C17.1756 5.68518 17.9554 5.61392 18.4917 6.06738C18.9651 6.46772 19.4979 6.98637 19.7944 7.5C20.091 8.01372 20.2733 8.7346 20.3833 9.34473C20.5078 10.0358 20.0565 10.6757 19.3823 10.8721L18.643 11.0869C18.2471 11.2022 18.0005 11.5876 18.0005 12C18.0005 12.4123 18.2463 12.7975 18.6421 12.9131L19.3833 13.1289C20.0571 13.3255 20.5077 13.9644 20.3833 14.6553C20.2733 15.2654 20.0909 15.9863 19.7944 16.5C19.4979 17.0136 18.965 17.5323 18.4917 17.9326C17.9555 18.386 17.1756 18.3156 16.6684 17.8301L16.1128 17.2979C15.8148 17.0124 15.3587 16.9888 15.0014 17.1953C14.6445 17.4017 14.4325 17.8105 14.5307 18.2109L14.7143 18.958C14.8813 19.6401 14.5528 20.3512 13.8921 20.5889C13.3087 20.7987 12.5926 21 11.9995 21C11.4065 20.9999 10.6911 20.7986 10.1079 20.5889C9.4471 20.3512 9.11864 19.6401 9.28562 18.958L9.46824 18.21C9.56604 17.8097 9.3543 17.4015 8.99754 17.1953C8.64021 16.989 8.18412 17.0124 7.88621 17.2979L7.33152 17.8301C6.82436 18.3157 6.04449 18.3859 5.50828 17.9326C5.03495 17.5323 4.50211 17.0136 4.20555 16.5C3.90903 15.9863 3.7257 15.2654 3.6157 14.6553C3.49135 13.9644 3.94281 13.3254 4.61668 13.1289L5.35594 12.9131C5.7518 12.7976 6.00041 12.4124 6.00047 12C6.00048 11.5876 5.75186 11.2022 5.35594 11.0869L4.61668 10.8721C3.94264 10.6756 3.49219 10.0357 3.61668 9.34473C3.72668 8.73456 3.90897 8.01373 4.20555 7.5C4.50212 6.98632 5.03487 6.46774 5.50828 6.06738C6.04452 5.61392 6.82432 5.68518 7.33152 6.1709L7.88621 6.70215C8.18437 6.98742 8.64039 7.01053 8.99754 6.80371C9.35438 6.59702 9.56625 6.18865 9.46824 5.78809L9.28562 5.04199C9.1187 4.35995 9.44713 3.64975 10.1079 3.41211C10.6912 3.20234 11.4064 3.00008 11.9995 3ZM12.0005 9C10.3436 9 9.00047 10.3431 9.00047 12C9.00047 13.6569 10.3436 15 12.0005 15C13.6571 14.9997 15.0005 13.6567 15.0005 12C15.0005 10.3433 13.6571 9.00026 12.0005 9Z" fill="currentColor"/></symbol>
+        <symbol id="pi-tasks" viewBox="0 0 24 24"><path fill-rule="evenodd" clip-rule="evenodd" d="M12.0002 3.00012C13.4833 3.00013 14.7483 3.07262 15.8049 3.17883C18.5278 3.45259 20.5476 5.47159 20.8215 8.19446C20.9277 9.25118 21.0002 10.5168 21.0002 12.0001C21.0002 13.4832 20.9277 14.7482 20.8215 15.8048C20.5477 18.5279 18.5279 20.5476 15.8049 20.8214C14.7483 20.9276 13.4833 21.0001 12.0002 21.0001C10.5169 21.0001 9.25124 20.9277 8.19452 20.8214C5.47162 20.5475 3.45265 18.5278 3.17889 15.8048C3.07268 14.7482 3.00019 13.4832 3.00018 12.0001C3.00018 10.5168 3.07266 9.25118 3.17889 8.19446C3.4528 5.47171 5.47175 3.4527 8.19452 3.17883C9.25124 3.07259 10.5169 3.00012 12.0002 3.00012ZM17.6291 7.22278C17.1997 6.87551 16.5702 6.94195 16.2228 7.37122L10.4504 14.507L8.23651 12.2931L8.16034 12.2247C7.76757 11.9044 7.18856 11.927 6.82245 12.2931C6.43195 12.6836 6.43193 13.3166 6.82245 13.7072L9.03632 15.921C9.87617 16.7608 11.2591 16.6882 12.006 15.7648L17.7775 8.62903C18.1248 8.19971 18.0583 7.57014 17.6291 7.22278Z" fill="currentColor"/></symbol>
+        <symbol id="pi-code" viewBox="0 0 24 24"><path d="M7.89844 4.00888C8.41797 3.90461 8.98572 4.02996 9.45801 4.34482C9.93011 4.65974 10.2637 5.13577 10.3672 5.65537C10.4715 6.17558 10.3378 6.6978 10.0127 7.11826C9.93916 7.21355 9.86552 7.3091 9.79199 7.40439C8.60774 8.93905 7.42354 10.4742 6.23926 12.0089C7.42347 13.5434 8.60781 15.0788 9.79199 16.6134C9.86545 16.7086 9.93924 16.8043 10.0127 16.8995C10.3376 17.32 10.4716 17.8422 10.3672 18.3624C10.2636 18.882 9.93018 19.3581 9.45801 19.6729C8.9858 19.9877 8.41788 20.1131 7.89844 20.0089C7.37808 19.9052 6.94777 19.5799 6.68457 19.1183C6.62496 19.0138 6.5645 18.9092 6.50488 18.8048C5.42979 16.9218 4.35439 15.0374 3.2793 13.1544C3.21976 13.0501 3.16012 12.9452 3.10059 12.8409C2.99425 12.6543 2.93402 12.4428 2.91895 12.2257V11.7901C2.9341 11.5735 2.99449 11.3632 3.10059 11.1769C3.16018 11.0725 3.21971 10.9678 3.2793 10.8634C4.35444 8.98025 5.42974 7.09611 6.50488 5.21298C6.56456 5.10847 6.6249 5.00402 6.68457 4.89951C6.94774 4.43754 7.37788 4.1126 7.89844 4.00888Z" fill="currentColor"/>
+<path d="M13.9395 4.34482C14.4118 4.02991 14.9794 3.90451 15.499 4.00888C16.0195 4.11266 16.4498 4.43761 16.7129 4.89951C16.7725 5.0039 16.833 5.10859 16.8926 5.21298C17.9677 7.09599 19.0431 8.98037 20.1182 10.8634C20.1777 10.9676 20.2374 11.0726 20.2969 11.1769C20.4381 11.4251 20.4979 11.7166 20.4785 12.0079C20.4981 12.2997 20.4385 12.5923 20.2969 12.8409C20.2373 12.9452 20.1777 13.0501 20.1182 13.1544C19.0431 15.0374 17.9677 16.9217 16.8926 18.8048C16.833 18.9092 16.7725 19.0138 16.7129 19.1183C16.4497 19.5799 16.0193 19.9052 15.499 20.0089C14.9796 20.1132 14.4117 19.9876 13.9395 19.6729C13.4673 19.3582 13.1339 18.8819 13.0303 18.3624C12.9258 17.8421 13.0598 17.3201 13.3848 16.8995C13.4583 16.8043 13.532 16.7086 13.6055 16.6134C14.7897 15.0788 15.974 13.5435 17.1582 12.0089C15.9739 10.4743 14.7897 8.93902 13.6055 7.40439C13.532 7.3092 13.4582 7.21345 13.3848 7.11826C13.0597 6.69783 12.9261 6.17556 13.0303 5.65537C13.1338 5.13567 13.4672 4.65974 13.9395 4.34482Z" fill="currentColor"/></symbol>
+        <symbol id="pi-bolt" viewBox="0 0 24 24"><path d="M10.630 14.133C11.465 14.139 10.919 15.524 10.844 15.890C10.667 16.764 10.071 18.900 10.143 19.670C10.221 20.505 11.014 21.117 11.841 20.980C12.787 20.824 13.433 19.667 14.011 19.006C15.694 17.080 17.377 15.154 19.060 13.228C19.747 12.442 20.787 11.475 19.899 10.400C19.360 9.747 18.539 9.867 17.780 9.867C17.063 9.867 13.631 9.990 13.213 9.840C12.578 9.612 13.071 8.529 13.152 8.128C13.299 7.406 13.445 6.684 13.591 5.963C13.816 4.849 14.236 3.069 12.460 3.001C11.348 2.959 10.659 4.230 10.027 4.952C8.333 6.890 6.639 8.828 4.945 10.766C4.280 11.527 3.288 12.405 4.016 13.486C4.531 14.250 5.408 14.133 6.215 14.133C7.687 14.133 9.159 14.121 10.630 14.133Z" fill="currentColor"/></symbol>
+    </defs>
+</svg>
 
 {# ══════════════════════════════════════════
-        FEATURES
+    STACK : chaque outil, son rôle dans Runique
     ══════════════════════════════════════════ #}
-<section class="home-section">
-    <div>
-        <h2 class="features-title">{% if ui_lang == "fr" %}ORM, admin et formulaires à la Django, en Rust{% else %}A Django-style ORM, admin and forms for Rust{% endif %}</h2>
-        <p class="features-sub">{% if ui_lang == "fr" %}Un framework complet, sans compromis sur la sécurité.{% else %}A complete framework, without compromising on security.{% endif %}</p>
-        <div class="features-grid">
-            <a href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/orm" class="feature-item">
-                <h3>{% if ui_lang == "fr" %}ORM à la Django{% else %}Django-like ORM{% endif %}</h3>
-                <p>{% if ui_lang == "fr" %}search!, objects, migrations générées depuis vos modèles Rust{% else %}search!, objects, auto-generated migrations from your Rust models{% endif %}</p>
-            </a>
-            <a href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/middleware" class="feature-item">
-                <h3>{% if ui_lang == "fr" %}Sécurité native{% else %}Native Security{% endif %}</h3>
-                <p>{% if ui_lang == "fr" %}CSRF, CSP, limitation de débit, validation des hôtes : intégrés, pas en option{% else %}CSRF, CSP, rate limiting, host validation — built-in, not optional{% endif %}</p>
-            </a>
-            <a href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/admin" class="feature-item">
-                <h3>{% if ui_lang == "fr" %}Administration typée{% else %}Typed Admin{% endif %}</h3>
-                <p>{% if ui_lang == "fr" %}Interface CRUD typée depuis vos modèles avec <code>ModelAdmin</code>, personnalisable{% else %}Typed CRUD interface from your models via <code>ModelAdmin</code>, customizable{% endif %}</p>
-            </a>
-            <a href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/formulaire" class="feature-item">
-                <h3>{% if ui_lang == "fr" %}Formulaires typés{% else %}Typed Forms{% endif %}</h3>
-                <p>{% if ui_lang == "fr" %}Déclaration statique, validation automatique, envoi de fichiers{% else %}Static declaration, automatic validation, file uploads{% endif %}</p>
-            </a>
-            <a href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/template" class="feature-item">
-                <h3>{% if ui_lang == "fr" %}Templates Tera{% else %}Tera Templates{% endif %}</h3>
-                <p>{% if ui_lang == "fr" %}Filtres et balises personnalisés, i18n, messages flash, macros{% else %}Custom filters, tags, i18n, flash messages, macros{% endif %}</p>
-            </a>
-            <a href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/installation" class="feature-item">
-                <h3>Axum / Tokio</h3>
-                <p>{% if ui_lang == "fr" %}Performances de Rust, async natif, sans surcoût à l'exécution{% else %}Rust performance, native async, zero runtime overhead{% endif %}</p>
-            </a>
-        </div>
+<section class="home-section" id="stack">
+    <span class="section-eyebrow">Stack</span>
+    <h2>{% if ui_lang == "fr" %}Construit sur des outils éprouvés{% else %}Built on proven tools{% endif %}</h2>
+    <p class="home-section-sub">{% if ui_lang == "fr" %}Runique ne réinvente pas la base : il assemble des briques reconnues de l'écosystème Rust et y ajoute la couche « à la Django ».{% else %}Runique doesn't reinvent the foundations: it assembles well-known pieces of the Rust ecosystem and adds the Django-style layer on top.{% endif %}</p>
+    <div class="stack-grid-home">
+        <a href="https://crates.io/crates/axum" target="_blank" rel="noopener" class="stack-tool">
+            <span class="stack-tool-role">{% if ui_lang == "fr" %}Serveur HTTP{% else %}HTTP server{% endif %}</span>
+            <span class="stack-tool-name">Axum</span>
+            <span class="stack-tool-desc">{% if ui_lang == "fr" %}Le framework HTTP de l'équipe Tokio. Runique s'appuie dessus pour le routage, les extracteurs et la pile de middlewares Tower.{% else %}The Tokio team's HTTP framework. Runique builds on it for routing, extractors and the Tower middleware stack.{% endif %}</span>
+            <span class="stack-tool-link">crates.io <svg class="icon" aria-hidden="true" focusable="false"><use href="#pi-arrow-right-up"/></svg></span>
+        </a>
+        <a href="https://crates.io/crates/sea-orm" target="_blank" rel="noopener" class="stack-tool">
+            <span class="stack-tool-role">ORM</span>
+            <span class="stack-tool-name">SeaORM</span>
+            <span class="stack-tool-desc">{% if ui_lang == "fr" %}ORM asynchrone pour PostgreSQL, MySQL et SQLite. Runique génère les entités depuis vos modèles et ajoute un gestionnaire à la Django : <code>objects</code> et <code>search!</code>.{% else %}Async ORM for PostgreSQL, MySQL and SQLite. Runique generates the entities from your models and adds a Django-style manager: <code>objects</code> and <code>search!</code>.{% endif %}</span>
+            <span class="stack-tool-link">crates.io <svg class="icon" aria-hidden="true" focusable="false"><use href="#pi-arrow-right-up"/></svg></span>
+        </a>
+        <a href="https://crates.io/crates/tera" target="_blank" rel="noopener" class="stack-tool">
+            <span class="stack-tool-role">Templates</span>
+            <span class="stack-tool-name">Tera</span>
+            <span class="stack-tool-desc">{% if ui_lang == "fr" %}Moteur de templates proche de Jinja2 et de Django. Runique y ajoute ses balises : <code>static</code>, <code>link</code>, <code>media</code>, <code>messages</code>, le rendu des formulaires.{% else %}A template engine close to Jinja2 and Django. Runique adds its own tags: <code>static</code>, <code>link</code>, <code>media</code>, <code>messages</code>, form rendering.{% endif %}</span>
+            <span class="stack-tool-link">crates.io <svg class="icon" aria-hidden="true" focusable="false"><use href="#pi-arrow-right-up"/></svg></span>
+        </a>
+        <a href="https://crates.io/crates/tokio" target="_blank" rel="noopener" class="stack-tool">
+            <span class="stack-tool-role">Runtime</span>
+            <span class="stack-tool-name">Tokio</span>
+            <span class="stack-tool-desc">{% if ui_lang == "fr" %}Le runtime asynchrone de Rust. Il exécute le serveur, les requêtes en base et les tâches de fond, sans bloquer.{% else %}Rust's async runtime. It runs the server, the database queries and the background tasks without blocking.{% endif %}</span>
+            <span class="stack-tool-link">crates.io <svg class="icon" aria-hidden="true" focusable="false"><use href="#pi-arrow-right-up"/></svg></span>
+        </a>
+        <a href="https://crates.io/crates/tower-sessions" target="_blank" rel="noopener" class="stack-tool">
+            <span class="stack-tool-role">Sessions</span>
+            <span class="stack-tool-name">tower-sessions</span>
+            <span class="stack-tool-desc">{% if ui_lang == "fr" %}Sessions côté serveur, liées à un cookie. Runique y garde l'utilisateur connecté, les messages flash et le jeton CSRF.{% else %}Server-side sessions tied to a cookie. Runique keeps the signed-in user, the flash messages and the CSRF token there.{% endif %}</span>
+            <span class="stack-tool-link">crates.io <svg class="icon" aria-hidden="true" focusable="false"><use href="#pi-arrow-right-up"/></svg></span>
+        </a>
+        <a href="https://crates.io/crates/sea-orm-migration" target="_blank" rel="noopener" class="stack-tool">
+            <span class="stack-tool-role">Migrations</span>
+            <span class="stack-tool-name">sea-orm-migration</span>
+            <span class="stack-tool-desc">{% if ui_lang == "fr" %}Le format de migration de SeaORM. <code>runique makemigrations</code> écrit les fichiers depuis vos modèles, <code>runique migration up</code> les applique.{% else %}SeaORM's migration format. <code>runique makemigrations</code> writes the files from your models, <code>runique migration up</code> applies them.{% endif %}</span>
+            <span class="stack-tool-link">crates.io <svg class="icon" aria-hidden="true" focusable="false"><use href="#pi-arrow-right-up"/></svg></span>
+        </a>
+        <a href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/configuration/typescript" class="stack-tool stack-tool--new">
+            <span class="stack-tool-badge">{% if ui_lang == "fr" %}Nouveau{% else %}New{% endif %}</span>
+            <span class="stack-tool-role">{% if ui_lang == "fr" %}API JavaScript{% else %}JavaScript API{% endif %}</span>
+            <span class="stack-tool-name">Node / TypeScript</span>
+            <span class="stack-tool-desc">{% if ui_lang == "fr" %}Un préfixe du site (<code>/api</code>) servi par votre programme Node, Bun ou Deno. Runique le lance, le surveille, et lui relaie les requêtes après CSRF, sessions et CSP, avec l'utilisateur connecté.{% else %}A site prefix (<code>/api</code>) served by your Node, Bun or Deno program. Runique starts it, supervises it, and forwards requests to it after CSRF, sessions and CSP, along with the signed-in user.{% endif %}</span>
+            <span class="stack-tool-link">Documentation <svg class="icon" aria-hidden="true" focusable="false"><use href="#pi-arrow-right"/></svg></span>
+        </a>
     </div>
 </section>
 
-    {# ══════════════════════════════════════════
-        DEMO — SECTIONS
+{# ══════════════════════════════════════════
+    FEATURES
     ══════════════════════════════════════════ #}
 <section class="home-section">
-    <div>
-        <h2 class="demo-section-title">{% if ui_lang == "fr" %}Explorer Runique en démo : modèles, formulaires, sécurité{% else %}Explore the Runique demo: models, forms and security{% endif %}</h2>
-        <p class="demo-section-sub">{% if ui_lang == "fr" %}Chaque section est une page interactive de la demo-app.{% else %}Each section is an interactive page of the demo-app.{% endif %}</p>
+    <span class="section-eyebrow">{% if ui_lang == "fr" %}Fonctionnalités{% else %}Features{% endif %}</span>
+    <h2 class="features-title">{% if ui_lang == "fr" %}ORM, admin et formulaires à la Django, en Rust{% else %}A Django-style ORM, admin and forms for Rust{% endif %}</h2>
+    <p class="features-sub">{% if ui_lang == "fr" %}Un framework complet, sans compromis sur la sécurité.{% else %}A complete framework, without compromising on security.{% endif %}</p>
+    <div class="features-grid">
+        <a href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/orm" class="feature-item">
+            <span class="feature-icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#pi-folder"/></svg></span>
+            <h3>{% if ui_lang == "fr" %}ORM à la Django{% else %}Django-like ORM{% endif %} <svg class="icon feature-arrow" aria-hidden="true" focusable="false"><use href="#pi-arrow-right"/></svg></h3>
+            <p>{% if ui_lang == "fr" %}search!, objects, migrations générées depuis vos modèles Rust{% else %}search!, objects, auto-generated migrations from your Rust models{% endif %}</p>
+        </a>
+        <a href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/middleware" class="feature-item">
+            <span class="feature-icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#pi-lock"/></svg></span>
+            <h3>{% if ui_lang == "fr" %}Sécurité native{% else %}Native Security{% endif %} <svg class="icon feature-arrow" aria-hidden="true" focusable="false"><use href="#pi-arrow-right"/></svg></h3>
+            <p>{% if ui_lang == "fr" %}CSRF, CSP, limitation de débit, validation des hôtes : intégrés, pas en option{% else %}CSRF, CSP, rate limiting, host validation — built-in, not optional{% endif %}</p>
+        </a>
+        <a href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/admin" class="feature-item">
+            <span class="feature-icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#pi-gears"/></svg></span>
+            <h3>{% if ui_lang == "fr" %}Administration typée{% else %}Typed Admin{% endif %} <svg class="icon feature-arrow" aria-hidden="true" focusable="false"><use href="#pi-arrow-right"/></svg></h3>
+            <p>{% if ui_lang == "fr" %}Interface CRUD typée depuis vos modèles avec <code>ModelAdmin</code>, personnalisable{% else %}Typed CRUD interface from your models via <code>ModelAdmin</code>, customizable{% endif %}</p>
+        </a>
+        <a href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/formulaire" class="feature-item">
+            <span class="feature-icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#pi-tasks"/></svg></span>
+            <h3>{% if ui_lang == "fr" %}Formulaires typés{% else %}Typed Forms{% endif %} <svg class="icon feature-arrow" aria-hidden="true" focusable="false"><use href="#pi-arrow-right"/></svg></h3>
+            <p>{% if ui_lang == "fr" %}Déclaration statique, validation automatique, envoi de fichiers{% else %}Static declaration, automatic validation, file uploads{% endif %}</p>
+        </a>
+        <a href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/template" class="feature-item">
+            <span class="feature-icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#pi-code"/></svg></span>
+            <h3>{% if ui_lang == "fr" %}Templates Tera{% else %}Tera Templates{% endif %} <svg class="icon feature-arrow" aria-hidden="true" focusable="false"><use href="#pi-arrow-right"/></svg></h3>
+            <p>{% if ui_lang == "fr" %}Filtres et balises personnalisés, i18n, messages flash, macros{% else %}Custom filters, tags, i18n, flash messages, macros{% endif %}</p>
+        </a>
+        <a href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/installation" class="feature-item">
+            <span class="feature-icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#pi-bolt"/></svg></span>
+            <h3>Axum / Tokio <svg class="icon feature-arrow" aria-hidden="true" focusable="false"><use href="#pi-arrow-right"/></svg></h3>
+            <p>{% if ui_lang == "fr" %}Performances de Rust, async natif, sans surcoût à l'exécution{% else %}Rust performance, native async, zero runtime overhead{% endif %}</p>
+        </a>
+    </div>
+</section>
 
-        <div class="demo-sections">
+{# ══════════════════════════════════════════
+    DÉMO — tout est visible, groupé par thème
+    ══════════════════════════════════════════ #}
+<section class="home-section" id="demo">
+    <span class="section-eyebrow">{% if ui_lang == "fr" %}Démo{% else %}Demo{% endif %}</span>
+    <h2 class="demo-section-title">{% if ui_lang == "fr" %}Explorer Runique en démo : modèles, formulaires, sécurité{% else %}Explore the Runique demo: models, forms and security{% endif %}</h2>
+    <p class="demo-section-sub">{% if ui_lang == "fr" %}Chaque carte ouvre une page interactive de la demo-app.{% else %}Each card opens an interactive page of the demo-app.{% endif %}</p>
 
-            <div class="demo-section">
-                <details>
-                    <summary><h2>{% if ui_lang == "fr" %}Authentification{% else %}Authentication{% endif %}</h2></summary>
-                    <div class="demo-cards">
-                        <a href="{% link "inscription" %}" class="feature-card">
-                            <h3>{% if ui_lang == "fr" %}Inscription{% else %}Registration{% endif %}</h3>
-                            <p>{% if ui_lang == "fr" %}Formulaire lié au modèle, validation, hachage du mot de passe{% else %}Model-based form, validation, password hashing{% endif %}</p>
-                        </a>
-                        <a href="{% link "login" %}" class="feature-card">
-                            <h3>{% if ui_lang == "fr" %}Authentification{% else %}Authentication{% endif %}</h3>
-                            <p>{% if ui_lang == "fr" %}Connexion, déconnexion, sessions, protection des routes{% else %}Login / logout, sessions, route protection{% endif %}</p>
-                        </a>
-                        <a href="{% link "profil" %}" class="feature-card">
-                            <h3>{% if ui_lang == "fr" %}Profil utilisateur{% else %}User Profile{% endif %}</h3>
-                            <p>{% if ui_lang == "fr" %}Session active, données du compte, déconnexion{% else %}Active session, user data, logout{% endif %}</p>
-                        </a>
-                    </div>
-                </details>
+    <div class="demo-groups">
+        <div class="demo-group">
+            <div class="demo-group-head">
+                <h3>{% if ui_lang == "fr" %}Authentification{% else %}Authentication{% endif %}</h3>
+                <p>{% if ui_lang == "fr" %}Comptes, connexion et sessions protégées.{% else %}Accounts, sign-in and protected sessions.{% endif %}</p>
             </div>
-
-            <div class="demo-section">
-                <details>
-                    <summary><h2>{% if ui_lang == "fr" %}Formulaires{% else %}Forms{% endif %}</h2></summary>
-                    <div class="demo-cards">
-                        <a href="{% link "formulaires_hub" %}" class="feature-card">
-                            <h3>{% if ui_lang == "fr" %}Formulaires{% else %}Forms{% endif %}</h3>
-                            <p>{% if ui_lang == "fr" %}Déclaration, champs disponibles, rendu Tera{% else %}Declaration, available fields, Tera rendering{% endif %}</p>
-                        </a>
-                        <a href="{% link "upload_image" %}" class="feature-card">
-                            <h3>{% if ui_lang == "fr" %}Envoi de fichiers{% else %}File Upload{% endif %}</h3>
-                            <p>{% if ui_lang == "fr" %}Image, contrôle de la taille et de l'extension{% else %}Image, size and extension validation{% endif %}</p>
-                        </a>
-                    </div>
-                </details>
+            <div class="demo-cards">
+                <a href="{% link "inscription" %}" class="feature-card">
+                    <h4>{% if ui_lang == "fr" %}Inscription{% else %}Registration{% endif %}</h4>
+                    <p>{% if ui_lang == "fr" %}Formulaire lié au modèle, validation, hachage du mot de passe{% else %}Model-based form, validation, password hashing{% endif %}</p>
+                </a>
+                <a href="{% link "login" %}" class="feature-card">
+                    <h4>{% if ui_lang == "fr" %}Authentification{% else %}Authentication{% endif %}</h4>
+                    <p>{% if ui_lang == "fr" %}Connexion, déconnexion, sessions, protection des routes{% else %}Login / logout, sessions, route protection{% endif %}</p>
+                </a>
+                <a href="{% link "profil" %}" class="feature-card">
+                    <h4>{% if ui_lang == "fr" %}Profil utilisateur{% else %}User Profile{% endif %}</h4>
+                    <p>{% if ui_lang == "fr" %}Session active, données du compte, déconnexion{% else %}Active session, user data, logout{% endif %}</p>
+                </a>
             </div>
-
-            <div class="demo-section">
-                <details>
-                    <summary><h2>{% if ui_lang == "fr" %}Base de données{% else %}Database{% endif %}</h2></summary>
-                    <div class="demo-cards">
-                        <a href="{% link "orm_demo" %}" class="feature-card">
-                            <h3>{% if ui_lang == "fr" %}ORM : requêtes{% else %}ORM — Queries{% endif %}</h3>
-                            <p>{% if ui_lang == "fr" %}objects, filtres, pagination, relations, création, modification, suppression{% else %}objects, filter, paginate, relations, create/update/delete{% endif %}</p>
-                        </a>
-                        <a href="{% link "database_demo" %}" class="feature-card">
-                            <h3>{% if ui_lang == "fr" %}Base de données{% else %}Database{% endif %}</h3>
-                            <p>{% if ui_lang == "fr" %}DatabaseConfig, from_env, from_url, pool, délais{% else %}DatabaseConfig, from_env, from_url, pool, timeouts{% endif %}</p>
-                        </a>
-                        <a href="{% link "model_demo" %}" class="feature-card">
-                            <h3>{% if ui_lang == "fr" %}Modèles et schémas{% else %}Models & Schemas{% endif %}</h3>
-                            <p>{% if ui_lang == "fr" %}Définir un modèle, types, contraintes, relations, migrations{% else %}Define a model, types, constraints, relations, migrations{% endif %}</p>
-                        </a>
-                    </div>
-                </details>
+        </div>
+        <div class="demo-group">
+            <div class="demo-group-head">
+                <h3>{% if ui_lang == "fr" %}Formulaires{% else %}Forms{% endif %}</h3>
+                <p>{% if ui_lang == "fr" %}Déclaration typée, validation, envoi de fichiers.{% else %}Typed declaration, validation, file uploads.{% endif %}</p>
             </div>
-
-            <div class="demo-section">
-                <details>
-                    <summary><h2>{% if ui_lang == "fr" %}Démarrer{% else %}Getting Started{% endif %}</h2></summary>
-                    <div class="demo-cards">
-                        <a href="{% link "installation_demo" %}" class="feature-card">
-                            <h3>Installation</h3>
-                            <p>{% if ui_lang == "fr" %}Prérequis, .env, commandes de la CLI, démarrage rapide{% else %}Prerequisites, .env, CLI commands, quick start{% endif %}</p>
-                        </a>
-                        <a href="{% link "configuration_demo" %}" class="feature-card">
-                            <h3>{% if ui_lang == "fr" %}Builder de configuration{% else %}Configuration Builder{% endif %}</h3>
-                            <p>{% if ui_lang == "fr" %}RuniqueApp::builder(), middlewares, secrets, fichiers statiques{% else %}RuniqueApp::builder(), middlewares, secrets, assets{% endif %}</p>
-                        </a>
-                        <a href="{% link "migrations_demo" %}" class="feature-card">
-                            <h3>Migrations</h3>
-                            <p>{% if ui_lang == "fr" %}Macro model!, makemigrations, migration up/down/status{% else %}model! macro, makemigrations, migration up/down/status{% endif %}</p>
-                        </a>
-                        <a href="{% link "comparatif" %}" class="feature-card">
-                            <h3>{% if ui_lang == "fr" %}Comparatif{% else %}Comparison{% endif %}</h3>
-                            <p>{% if ui_lang == "fr" %}Runique face à Loco, Cot et Django, limites connues, à venir{% else %}Runique next to Loco, Cot and Django, known limits, what's coming{% endif %}</p>
-                        </a>
-                    </div>
-                </details>
+            <div class="demo-cards">
+                <a href="{% link "formulaires_hub" %}" class="feature-card">
+                    <h4>{% if ui_lang == "fr" %}Formulaires{% else %}Forms{% endif %}</h4>
+                    <p>{% if ui_lang == "fr" %}Déclaration, champs disponibles, rendu Tera{% else %}Declaration, available fields, Tera rendering{% endif %}</p>
+                </a>
+                <a href="{% link "upload_image" %}" class="feature-card">
+                    <h4>{% if ui_lang == "fr" %}Envoi de fichiers{% else %}File Upload{% endif %}</h4>
+                    <p>{% if ui_lang == "fr" %}Image, contrôle de la taille et de l'extension{% else %}Image, size and extension validation{% endif %}</p>
+                </a>
             </div>
-
-            <div class="demo-section">
-                <details>
-                    <summary><h2>Framework</h2></summary>
-                    <div class="demo-cards">
-                        <a href="{% link "router_demo" %}" class="feature-card">
-                            <h3>{% if ui_lang == "fr" %}Routeur{% else %}Router{% endif %}</h3>
-                            <p>{% if ui_lang == "fr" %}urlpatterns!, paramètres de chemin, liens nommés{% else %}urlpatterns!, path parameters, named links{% endif %}</p>
-                        </a>
-                        <a href="{% link "template_demo" %}" class="feature-card">
-                            <h3>{% if ui_lang == "fr" %}Templates et balises{% else %}Templates & Tags{% endif %}</h3>
-                            <p>{% raw %}{% static %}, {% link %}, {% media %}, {% messages %}, {% form.xxx %}{% endraw %}</p>
-                        </a>
-                        <a href="{% link "middleware_hub" %}" class="feature-card">
-                            <h3>Middlewares</h3>
-                            <p>{% if ui_lang == "fr" %}CSRF, CSP, limitation de débit, Login Guard, validation des hôtes, HTTPS{% else %}CSRF, CSP, Rate Limiter, Login Guard, Host Validation, HTTPS{% endif %}</p>
-                        </a>
-                        <a href="{% link "about" %}" class="feature-card">
-                            <h3>{% if ui_lang == "fr" %}Messages flash{% else %}Flash Messages{% endif %}</h3>
-                            <p>{% if ui_lang == "fr" %}Succès, information, avertissement, erreur{% else %}Success, info, warning, error{% endif %}</p>
-                        </a>
-                        <a href="{% link "i18n_demo" %}" class="feature-card">
-                            <h3>{% if ui_lang == "fr" %}Internationalisation{% else %}Internationalization{% endif %}</h3>
-                            <p>{% if ui_lang == "fr" %}Langue des templates de Runique : 9 langues disponibles{% else %}Runique template language — 9 languages available{% endif %}</p>
-                        </a>
-                        <a href="{% link "session_demo" %}" class="feature-card">
-                            <h3>Sessions</h3>
-                            <p>{% if ui_lang == "fr" %}MemoryStore, limites de mémoire, nettoyage périodique automatique{% else %}MemoryStore, memory limits, automatic periodic cleanup{% endif %}</p>
-                        </a>
-                        <a href="{% link "macros_demo" %}" class="feature-card">
-                            <h3>Macros</h3>
-                            <p>context_update!, context!, impl_from_error!</p>
-                        </a>
-                        <a href="{% link "propos_template_error" %}" class="feature-card">
-                            <h3>{% if ui_lang == "fr" %}Pages d'erreur{% else %}Error Pages{% endif %}</h3>
-                            <p>{% if ui_lang == "fr" %}404, 500, 429, 502 : vérification des pages de Runique{% else %}404, 500, 429, 502 — Runique page verification{% endif %}</p>
-                        </a>
-                    </div>
-                </details>
+        </div>
+        <div class="demo-group">
+            <div class="demo-group-head">
+                <h3>{% if ui_lang == "fr" %}Base de données{% else %}Database{% endif %}</h3>
+                <p>{% if ui_lang == "fr" %}Requêtes, configuration et modèles.{% else %}Queries, configuration and models.{% endif %}</p>
             </div>
-
-            <div class="demo-section">
-                <details>
-                    <summary><h2>Administration</h2></summary>
-                    <div class="demo-cards">
-                        <a href="{% link "admin_hub" %}" class="feature-card feature-card-admin">
-                            <h3>Administration</h3>
-                            <p>{% if ui_lang == "fr" %}CRUD typé, droits, tableau de bord, surcharge des templates{% else %}Typed CRUD, permissions, dashboard, template overrides{% endif %}</p>
-                        </a>
-                    </div>
-                </details>
+            <div class="demo-cards">
+                <a href="{% link "orm_demo" %}" class="feature-card">
+                    <h4>{% if ui_lang == "fr" %}ORM : requêtes{% else %}ORM — Queries{% endif %}</h4>
+                    <p>{% if ui_lang == "fr" %}objects, filtres, pagination, relations, création, modification, suppression{% else %}objects, filter, paginate, relations, create/update/delete{% endif %}</p>
+                </a>
+                <a href="{% link "database_demo" %}" class="feature-card">
+                    <h4>{% if ui_lang == "fr" %}Base de données{% else %}Database{% endif %}</h4>
+                    <p>{% if ui_lang == "fr" %}DatabaseConfig, from_env, from_url, pool, délais{% else %}DatabaseConfig, from_env, from_url, pool, timeouts{% endif %}</p>
+                </a>
+                <a href="{% link "model_demo" %}" class="feature-card">
+                    <h4>{% if ui_lang == "fr" %}Modèles et schémas{% else %}Models & Schemas{% endif %}</h4>
+                    <p>{% if ui_lang == "fr" %}Définir un modèle, types, contraintes, relations, migrations{% else %}Define a model, types, constraints, relations, migrations{% endif %}</p>
+                </a>
             </div>
-
+        </div>
+        <div class="demo-group">
+            <div class="demo-group-head">
+                <h3>{% if ui_lang == "fr" %}Démarrer{% else %}Getting Started{% endif %}</h3>
+                <p>{% if ui_lang == "fr" %}Installer, configurer, migrer.{% else %}Install, configure, migrate.{% endif %}</p>
+            </div>
+            <div class="demo-cards">
+                <a href="{% link "installation_demo" %}" class="feature-card">
+                    <h4>Installation</h4>
+                    <p>{% if ui_lang == "fr" %}Prérequis, .env, commandes de la CLI, démarrage rapide{% else %}Prerequisites, .env, CLI commands, quick start{% endif %}</p>
+                </a>
+                <a href="{% link "configuration_demo" %}" class="feature-card">
+                    <h4>{% if ui_lang == "fr" %}Builder de configuration{% else %}Configuration Builder{% endif %}</h4>
+                    <p>{% if ui_lang == "fr" %}RuniqueApp::builder(), middlewares, secrets, fichiers statiques{% else %}RuniqueApp::builder(), middlewares, secrets, assets{% endif %}</p>
+                </a>
+                <a href="{% link "migrations_demo" %}" class="feature-card">
+                    <h4>Migrations</h4>
+                    <p>{% if ui_lang == "fr" %}Macro model!, makemigrations, migration up/down/status{% else %}model! macro, makemigrations, migration up/down/status{% endif %}</p>
+                </a>
+                <a href="{% link "comparatif" %}" class="feature-card">
+                    <h4>{% if ui_lang == "fr" %}Comparatif{% else %}Comparison{% endif %}</h4>
+                    <p>{% if ui_lang == "fr" %}Runique face à Loco, Cot et Django, limites connues, à venir{% else %}Runique next to Loco, Cot and Django, known limits, what's coming{% endif %}</p>
+                </a>
+            </div>
+        </div>
+        <div class="demo-group">
+            <div class="demo-group-head">
+                <h3>Framework</h3>
+                <p>{% if ui_lang == "fr" %}Routeur, templates, middlewares et outils.{% else %}Router, templates, middlewares and tools.{% endif %}</p>
+            </div>
+            <div class="demo-cards">
+                <a href="{% link "router_demo" %}" class="feature-card">
+                    <h4>{% if ui_lang == "fr" %}Routeur{% else %}Router{% endif %}</h4>
+                    <p>{% if ui_lang == "fr" %}urlpatterns!, paramètres de chemin, liens nommés{% else %}urlpatterns!, path parameters, named links{% endif %}</p>
+                </a>
+                <a href="{% link "template_demo" %}" class="feature-card">
+                    <h4>{% if ui_lang == "fr" %}Templates et balises{% else %}Templates & Tags{% endif %}</h4>
+                    <p>{% raw %}{% static %}, {% link %}, {% media %}, {% messages %}, {% form.xxx %}{% endraw %}</p>
+                </a>
+                <a href="{% link "middleware_hub" %}" class="feature-card">
+                    <h4>Middlewares</h4>
+                    <p>{% if ui_lang == "fr" %}CSRF, CSP, limitation de débit, Login Guard, validation des hôtes, HTTPS{% else %}CSRF, CSP, Rate Limiter, Login Guard, Host Validation, HTTPS{% endif %}</p>
+                </a>
+                <a href="{% link "about" %}" class="feature-card">
+                    <h4>{% if ui_lang == "fr" %}Messages flash{% else %}Flash Messages{% endif %}</h4>
+                    <p>{% if ui_lang == "fr" %}Succès, information, avertissement, erreur{% else %}Success, info, warning, error{% endif %}</p>
+                </a>
+                <a href="{% link "i18n_demo" %}" class="feature-card">
+                    <h4>{% if ui_lang == "fr" %}Internationalisation{% else %}Internationalization{% endif %}</h4>
+                    <p>{% if ui_lang == "fr" %}Langue des templates de Runique : 9 langues disponibles{% else %}Runique template language — 9 languages available{% endif %}</p>
+                </a>
+                <a href="{% link "session_demo" %}" class="feature-card">
+                    <h4>Sessions</h4>
+                    <p>{% if ui_lang == "fr" %}MemoryStore, limites de mémoire, nettoyage périodique automatique{% else %}MemoryStore, memory limits, automatic periodic cleanup{% endif %}</p>
+                </a>
+                <a href="{% link "macros_demo" %}" class="feature-card">
+                    <h4>Macros</h4>
+                    <p>context_update!, context!, impl_from_error!</p>
+                </a>
+                <a href="{% link "propos_template_error" %}" class="feature-card">
+                    <h4>{% if ui_lang == "fr" %}Pages d'erreur{% else %}Error Pages{% endif %}</h4>
+                    <p>{% if ui_lang == "fr" %}404, 500, 429, 502 : vérification des pages de Runique{% else %}404, 500, 429, 502 — Runique page verification{% endif %}</p>
+                </a>
+            </div>
+        </div>
+        <div class="demo-group">
+            <div class="demo-group-head">
+                <h3>Administration</h3>
+                <p>{% if ui_lang == "fr" %}L'interface d'administration typée.{% else %}The typed administration interface.{% endif %}</p>
+            </div>
+            <div class="demo-cards">
+                <a href="{% link "admin_hub" %}" class="feature-card feature-card-admin">
+                    <h4>Administration</h4>
+                    <p>{% if ui_lang == "fr" %}CRUD typé, droits, tableau de bord, surcharge des templates{% else %}Typed CRUD, permissions, dashboard, template overrides{% endif %}</p>
+                </a>
+            </div>
         </div>
     </div>
 </section>
@@ -321,15 +372,21 @@
 <section class="home-section home-section--last" id="get-started">
     <div class="home-split">
         <div>
+            <span class="section-eyebrow">{% if ui_lang == "fr" %}Cinq commandes{% else %}Five commands{% endif %}</span>
             <h2>{% if ui_lang == "fr" %}Démarrer{% else %}Get started{% endif %}</h2>
             <p class="home-section-sub">{% if ui_lang == "fr" %}Installez la CLI, créez un projet et ses tables, lancez-le.{% else %}Install the CLI, create a project, create its tables, run it.{% endif %}</p>
             <a href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/installation" class="hero-btn hero-btn--secondary">{% if ui_lang == "fr" %}Guide d'installation{% else %}Installation guide{% endif %}</a>
         </div>
         <div class="terminal-block">
+            <div class="terminal-comment"># {% if ui_lang == "fr" %}Installe la commande runique. <code>--features sqlite</code> choisit le moteur de base qu'elle pilote, <code>--locked</code> reprend les versions exactes des dépendances publiées avec Runique.{% else %}Installs the runique command. <code>--features sqlite</code> picks the database engine it drives, <code>--locked</code> keeps the exact dependency versions published with Runique.{% endif %}</div>
             <div><span>$</span> cargo install runique --features sqlite --locked</div>
+            <div class="terminal-comment"># {% if ui_lang == "fr" %}Crée le projet : pages de départ (accueil, inscription, connexion, à propos), templates, CSS, crate migration, et un <code>.env</code> réglé sur SQLite avec sa propre <code>SECRET_KEY</code>.{% else %}Creates the project: starter pages (home, sign-up, sign-in, about), templates, CSS, a migration crate, and a <code>.env</code> set to SQLite with its own <code>SECRET_KEY</code>.{% endif %}</div>
             <div><span>$</span> runique new {% if ui_lang == "fr" %}mon_projet{% else %}my_project{% endif %}</div>
+            <div class="terminal-comment"># {% if ui_lang == "fr" %}Les commandes suivantes se lancent depuis le dossier du projet : elles lisent son <code>.env</code>.{% else %}The next commands run from the project folder: they read its <code>.env</code>.{% endif %}</div>
             <div><span>$</span> cd {% if ui_lang == "fr" %}mon_projet{% else %}my_project{% endif %}</div>
+            <div class="terminal-comment"># {% if ui_lang == "fr" %}Crée la base SQLite (<code>data.db</code>) et les tables du framework : comptes, groupes, droits, sessions. Sans elles, la première requête échoue.{% else %}Creates the SQLite database (<code>data.db</code>) and the framework's tables: accounts, groups, rights, sessions. Without them, the first request fails.{% endif %}</div>
             <div><span>$</span> runique migration up</div>
+            <div class="terminal-comment"># {% if ui_lang == "fr" %}Compile et lance le site en mode développement, sur <code>127.0.0.1:3000</code> (adresse et port dans le <code>.env</code>).{% else %}Builds and starts the site in development mode, on <code>127.0.0.1:3000</code> (address and port in the <code>.env</code>).{% endif %}</div>
             <div><span>$</span> cargo run</div>
         </div>
     </div>

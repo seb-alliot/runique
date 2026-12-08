@@ -8,3 +8,17 @@ pub fn snake_case(name: &str) -> String {
     }
     result
 }
+
+/// `name` in PascalCase (`author_id` gives `AuthorId`): the name of the
+/// variant a relation gets in the entity's `Relation`.
+pub fn pascal_case(name: &str) -> String {
+    name.split('_')
+        .map(|w| {
+            let mut c = w.chars();
+            match c.next() {
+                None => String::new(),
+                Some(f) => f.to_uppercase().collect::<String>() + c.as_str(),
+            }
+        })
+        .collect()
+}

@@ -15,23 +15,16 @@ use crate::{
 impl Parse for RelationDef {
     fn parse(input: ParseStream) -> Result<Self> {
         // belongs_to: users via user_id [cascade],
-        // has_many: comments as user_comments,
-        // has_one: profile as user_profile,
-        // many_to_many: roles through user_roles,
+        // has_many: comments via user_id as user_comments,
+        // has_one: profile via user_id as user_profile,
+        // many_to_many: roles through user_roles via user_id to role_id as roles,
         let kind: Ident = input.parse()?;
         input.parse::<Token![:]>()?;
         let model: Ident = input.parse()?;
 
         let relation = match kind.to_string().as_str() {
             "belongs_to" => {
-                let via_kw: Ident = input.parse()?;
-                if via_kw != "via" {
-                    return Err(syn::Error::new(
-                        via_kw.span(),
-                        say(error::EXPECTED_VIA, &[]),
-                    ));
-                }
-                let via: Ident = input.parse()?;
+                let via = keyword_then_ident(input, "via", error::EXPECTED_VIA)?;
                 // [on_delete] or [on_delete, on_update]
                 let mut actions = Vec::new();
                 if input.peek(syn::token::Bracket) {
@@ -62,53 +55,23 @@ impl Parse for RelationDef {
                     on_update: actions.next().unwrap_or(FkAction::NoAction),
                 }
             }
-            "has_many" => {
-                // `as` is a strict Rust keyword — `input.peek(Ident)` structurally
-                // never matches it, it must be peeked/consumed via `Token![as]`.
-                let as_name = if input.peek(Token![as]) {
-                    input.parse::<Token![as]>()?;
-                    Some(input.parse::<Ident>()?)
-                } else {
-                    None
-                };
-                RelationDef::HasMany { model, as_name }
-            }
-            "has_one" => {
-                let as_name = if input.peek(Token![as]) {
-                    input.parse::<Token![as]>()?;
-                    Some(input.parse::<Ident>()?)
-                } else {
-                    None
-                };
-                RelationDef::HasOne { model, as_name }
-            }
-            "many_to_many" => {
-                let through_kw: Ident = input.parse()?;
-                if through_kw != "through" {
-                    return Err(syn::Error::new(
-                        through_kw.span(),
-                        say(error::EXPECTED_THROUGH, &[]),
-                    ));
-                }
-                let through: Ident = input.parse()?;
-
-                // via ViaIdent — kept in the DSL grammar for readability at the
-                // call site (`many_to_many: Target through Junction via col`),
-                // but the column name itself is no longer stored: the generator
-                // derives the through entity's self-pointing relation from the
-                // declaring model's own name instead, which is exact rather
-                // than guessed from this column.
-                let via_kw: Ident = input.parse()?;
-                if via_kw != "via" {
-                    return Err(syn::Error::new(
-                        via_kw.span(),
-                        say(error::EXPECTED_VIA, &[]),
-                    ));
-                }
-                let _via_self: Ident = input.parse()?;
-
-                RelationDef::ManyToMany { model, through }
-            }
+            "has_many" => RelationDef::HasMany {
+                model,
+                via: keyword_then_ident(input, "via", error::EXPECTED_VIA)?,
+                as_name: as_then_ident(input)?,
+            },
+            "has_one" => RelationDef::HasOne {
+                model,
+                via: keyword_then_ident(input, "via", error::EXPECTED_VIA)?,
+                as_name: as_then_ident(input)?,
+            },
+            "many_to_many" => RelationDef::ManyToMany {
+                model,
+                through: keyword_then_ident(input, "through", error::EXPECTED_THROUGH)?,
+                via: keyword_then_ident(input, "via", error::EXPECTED_VIA)?,
+                to: keyword_then_ident(input, "to", error::EXPECTED_TO)?,
+                as_name: as_then_ident(input)?,
+            },
             other => {
                 return Err(syn::Error::new(
                     kind.span(),
@@ -120,6 +83,26 @@ impl Parse for RelationDef {
         let _ = input.parse::<Token![,]>();
         Ok(relation)
     }
+}
+
+/// The word `keyword`, then the name it introduces; `expected` when the word
+/// is not there.
+fn keyword_then_ident(input: ParseStream, keyword: &str, expected: &str) -> Result<Ident> {
+    let word: Ident = input.parse()?;
+    if word != keyword {
+        return Err(syn::Error::new(word.span(), say(expected, &[])));
+    }
+    input.parse()
+}
+
+/// `as`, then the name the relation is given. `as` is a strict Rust keyword:
+/// it is no `Ident`, it is read as `Token![as]`.
+fn as_then_ident(input: ParseStream) -> Result<Ident> {
+    if !input.peek(Token![as]) {
+        return Err(input.error(say(error::EXPECTED_AS, &[])));
+    }
+    input.parse::<Token![as]>()?;
+    input.parse()
 }
 
 #[cfg(test)]

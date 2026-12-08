@@ -8,6 +8,7 @@
     "form_schema_required": "#[form]: `schema` は必須です",
     "form_incomplete": "#[form]: 宣言が不完全です — フォームが扱うフィールドを指定してください: `fields = [a, b]`、`exclude = [a, b]` または `fields = All`",
     "form_primary_key_field": "#[form]: `{}` は主キーです。データベースが設定するため、フォームのフィールドにはなりません",
+    "relation_column_unknown": "{}：`{}` にカラム `{}` はありません。カラム名はモデルで宣言されたとおりに正確に書く必要があります",
     "engine_type_unsupported": "`{}` は {} ではサポートされていません: このカラムは Rust の `{}` として読み戻せません。代わりに {} を使用してください。",
     "engine_enum_i8_unsupported": "列挙型 `{}` は `i8` ですが、{} ではサポートされていません: この値は Rust の `i8` として読み戻せません。代わりに `i16` を使用してください。",
     "engine_undetected": "derive_form: 列挙型 `{}` のデータベースエンジンを検出できません。`.env` に `DB_ENGINE=postgres` (または `mysql`/`sqlite`) を追加してください。"

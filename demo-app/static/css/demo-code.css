@@ -61,10 +61,10 @@
     align-items: center;
     gap: 0.75rem;
     padding: 0.6rem 1rem;
-    border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+    border-bottom: 1px solid var(--border-code);
     font-family: var(--font-mono);
     font-size: 0.8125rem;
-    color: #94a3b8;
+    color: var(--code-muted);
 }
 
 .demo-code pre {
@@ -113,10 +113,10 @@
 .demo-code-badge {
     margin-left: auto;
     padding: 0.1rem 0.5rem;
-    border: 1px solid rgba(148, 163, 184, 0.18);
+    border: 1px solid var(--border-code);
     border-radius: 0.25rem;
     font-size: 0.75rem;
-    color: #a78bfa;
+    color: var(--syn-ty);
 }
 
 /* =========================
@@ -172,17 +172,17 @@
     line-height: 1.6;
 }
 
-/* Syntaxe (blocs toujours sombres) */
-.kw  { color: #fb923c; }
-.ty  { color: #a78bfa; }
-.st  { color: #34d399; }
-.cm  { color: #94a3b8; }
-.at  { color: #fbbf24; }
-.mc  { color: #38bdf8; }
-.fn_ { color: #38bdf8; }
-.nb  { color: #fbbf24; }
-.op  { color: #cbd5e1; }
-.field { color: #e2e8f0; }
+/* Syntaxe : suit le thème (variables --syn-*) */
+.kw  { color: var(--syn-kw); }
+.ty  { color: var(--syn-ty); }
+.st  { color: var(--syn-str); }
+.cm  { color: var(--syn-cm); }
+.at  { color: var(--syn-attr); }
+.mc  { color: var(--syn-fn); }
+.fn_ { color: var(--syn-fn); }
+.nb  { color: var(--syn-num); }
+.op  { color: var(--syn-op); }
+.field { color: var(--text-code); }
 
 /* Rendu visuel champ — field_test.html */
 .field-visual {

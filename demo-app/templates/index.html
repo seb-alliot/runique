@@ -83,57 +83,64 @@
     {% endif %}
 
     {% block header %}
-    <nav class="site-nav" id="site-nav">
-        <a href="{% link "index" %}" class="site-nav-logo">Runique</a>
+    {# Page courante : met en avant le lien de sa rubrique. #}
+    {% set cp = "" %}{% if current_path is defined and current_path %}{% set cp = current_path %}{% endif %}
+    {% if ui_lang == "fr" %}{% set doc_lang = "fr" %}{% else %}{% set doc_lang = "en" %}{% endif %}
+    <nav class="site-nav" id="site-nav" aria-label="{% if ui_lang == "fr" %}Navigation principale{% else %}Main navigation{% endif %}">
+        <a href="{% link "index" %}" class="site-nav-logo"><span class="site-nav-mark" aria-hidden="true">R</span>Runique</a>
         {% if runique_release %}<span class="site-nav-version">v{{ runique_release.version }}</span>{% endif %}
         <div class="site-nav-links">
-            <a href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}">Documentation</a>
-            <a href="{% link "comparatif" %}">{% if ui_lang == "fr" %}Comparatif{% else %}Comparison{% endif %}</a>
-            <a href="{% link "releases" %}">{% if ui_lang == "fr" %}Versions{% else %}Releases{% endif %}</a>
-            <a href="{% link "contribution_list" %}">{% if ui_lang == "fr" %}Contribuer{% else %}Contribute{% endif %}</a>
-            <a href="{% if ui_lang == "fr" %}/cours/fr{% else %}/cours/en{% endif %}">{% if ui_lang == "fr" %}Cours{% else %}Courses{% endif %}</a>
-            <a href="{% if ui_lang == "fr" %}{% link "ai_usage_fr" %}{% else %}{% link "ai_usage_en" %}{% endif %}">{% if ui_lang == "fr" %}Usage de l'IA{% else %}AI usage{% endif %}</a>
+            <a href="/docs/{{ doc_lang }}"{% if cp is starting_with(pat="/docs") %} aria-current="page"{% endif %}>Documentation</a>
+            <a href="/cours/{{ doc_lang }}"{% if cp is starting_with(pat="/cours") %} aria-current="page"{% endif %}>{% if ui_lang == "fr" %}Cours{% else %}Courses{% endif %}</a>
+            <a href="{% link "comparatif" %}"{% if cp is starting_with(pat="/comparatif") %} aria-current="page"{% endif %}>{% if ui_lang == "fr" %}Comparatif{% else %}Comparison{% endif %}</a>
+            <a href="{% link "releases" %}"{% if cp is starting_with(pat="/releases") %} aria-current="page"{% endif %}>{% if ui_lang == "fr" %}Versions{% else %}Releases{% endif %}</a>
+            <a href="{% link "contribution_list" %}"{% if cp is starting_with(pat="/contributions") %} aria-current="page"{% endif %}>{% if ui_lang == "fr" %}Contribuer{% else %}Contribute{% endif %}</a>
+            <a href="{% if ui_lang == "fr" %}{% link "ai_usage_fr" %}{% else %}{% link "ai_usage_en" %}{% endif %}"{% if cp is starting_with(pat="/ai-usage") %} aria-current="page"{% endif %}>{% if ui_lang == "fr" %}Usage de l'IA{% else %}AI usage{% endif %}</a>
         </div>
         <div class="site-nav-actions">
             {% if user %}
                 {% if user.rang != "Lambda" %}
-                    <a href="{% link "admin_login" %}" class="site-nav-link-action">admin</a>
+                    <a href="{% link "admin_login" %}" class="site-nav-link-action">Admin</a>
                 {% endif %}
-                <a href="{% link "profil" %}" class="site-nav-link-action">{{ user.username }}</a>
+                <a href="{% link "profil" %}" class="site-nav-link-action site-nav-link-action--user">{{ user.username }}</a>
             {% else %}
-                <a href="{% link "login" %}" class="site-nav-link-action">{% if ui_lang == "fr" %}Connexion{% else %}Login{% endif %}</a>
+                <a href="{% link "login" %}" class="site-nav-link-action site-nav-link-action--user">{% if ui_lang == "fr" %}Connexion{% else %}Login{% endif %}</a>
             {% endif %}
         </div>
         <div class="site-nav-tools">
             {% if ui_lang == "fr" %}<a class="site-nav-tool" href="/lang/en{% if current_path %}?next={{ current_path }}{% endif %}" rel="nofollow" hreflang="en" aria-label="Switch to English">EN</a>{% else %}<a class="site-nav-tool" href="/lang/fr{% if current_path %}?next={{ current_path }}{% endif %}" rel="nofollow" hreflang="fr" aria-label="Passer en français">FR</a>{% endif %}
             <button id="theme-toggle" class="site-nav-tool" type="button" data-light="{% if ui_lang == "fr" %}Clair{% else %}Light{% endif %}" data-dark="{% if ui_lang == "fr" %}Sombre{% else %}Dark{% endif %}" aria-label="{% if ui_lang == "fr" %}Changer de thème{% else %}Toggle light or dark theme{% endif %}">{% if ui_lang == "fr" %}Clair{% else %}Light{% endif %}</button>
         </div>
-        <button class="site-nav-toggle" id="site-nav-toggle" aria-label="Menu">☰</button>
+        <button class="site-nav-toggle" id="site-nav-toggle" type="button" aria-label="Menu" aria-controls="site-nav-panel">☰</button>
     </nav>
     <div class="site-nav-overlay" id="site-nav-overlay"></div>
     <div class="site-nav-panel" id="site-nav-panel">
         <div class="site-nav-panel-header">
-            <span>Runique</span>
-            <button class="site-nav-panel-close" id="site-nav-panel-close">✕</button>
+            <span class="site-nav-logo"><span class="site-nav-mark" aria-hidden="true">R</span>Runique</span>
+            <button class="site-nav-panel-close" id="site-nav-panel-close" type="button" aria-label="{% if ui_lang == "fr" %}Fermer le menu{% else %}Close menu{% endif %}">✕</button>
         </div>
-        <a href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}">Documentation</a>
-        <a href="{% if ui_lang == "fr" %}/cours/fr{% else %}/cours/en{% endif %}">{% if ui_lang == "fr" %}Cours{% else %}Courses{% endif %}</a>
-        <a href="{% link "comparatif" %}">{% if ui_lang == "fr" %}Comparatif{% else %}Comparison{% endif %}</a>
-        <a href="{% link "releases" %}">{% if ui_lang == "fr" %}Versions{% else %}Releases{% endif %}</a>
-        <a href="{% link "contribution_list" %}">{% if ui_lang == "fr" %}Contribuer{% else %}Contribute{% endif %}</a>
-        <a href="{% if ui_lang == "fr" %}{% link "ai_usage_fr" %}{% else %}{% link "ai_usage_en" %}{% endif %}">{% if ui_lang == "fr" %}Usage de l'IA{% else %}AI usage{% endif %}</a>
-        {% if user %}
-            {% if user.rang != "Lambda" %}
-                <a href="{% link "admin_login" %}">Admin</a>
+        <div class="site-nav-panel-group">
+            <a href="/docs/{{ doc_lang }}"{% if cp is starting_with(pat="/docs") %} aria-current="page"{% endif %}>Documentation</a>
+            <a href="/cours/{{ doc_lang }}"{% if cp is starting_with(pat="/cours") %} aria-current="page"{% endif %}>{% if ui_lang == "fr" %}Cours{% else %}Courses{% endif %}</a>
+            <a href="{% link "comparatif" %}"{% if cp is starting_with(pat="/comparatif") %} aria-current="page"{% endif %}>{% if ui_lang == "fr" %}Comparatif{% else %}Comparison{% endif %}</a>
+            <a href="{% link "releases" %}"{% if cp is starting_with(pat="/releases") %} aria-current="page"{% endif %}>{% if ui_lang == "fr" %}Versions{% else %}Releases{% endif %}</a>
+            <a href="{% link "contribution_list" %}"{% if cp is starting_with(pat="/contributions") %} aria-current="page"{% endif %}>{% if ui_lang == "fr" %}Contribuer{% else %}Contribute{% endif %}</a>
+            <a href="{% if ui_lang == "fr" %}{% link "ai_usage_fr" %}{% else %}{% link "ai_usage_en" %}{% endif %}"{% if cp is starting_with(pat="/ai-usage") %} aria-current="page"{% endif %}>{% if ui_lang == "fr" %}Usage de l'IA{% else %}AI usage{% endif %}</a>
+        </div>
+        <div class="site-nav-panel-group">
+            {% if user %}
+                {% if user.rang != "Lambda" %}
+                    <a href="{% link "admin_login" %}">Admin</a>
+                {% endif %}
+                <a href="{% link "profil" %}">{{ user.username }}</a>
+            {% else %}
+                <a href="{% link "login" %}">{% if ui_lang == "fr" %}Connexion{% else %}Login{% endif %}</a>
             {% endif %}
-            <a href="{% link "profil" %}">{{ user.username }}</a>
-        {% else %}
-            <a href="{% link "login" %}">{% if ui_lang == "fr" %}Connexion{% else %}Login{% endif %}</a>
-        {% endif %}
-        {% if runique_release %}
-        <a href="{{ runique_release.github_url }}" target="_blank" rel="noopener">GitHub</a>
-        <a href="{{ runique_release.crates_url }}" target="_blank" rel="noopener">crates.io</a>
-        {% endif %}
+            {% if runique_release %}
+            <a href="{{ runique_release.github_url }}" target="_blank" rel="noopener">GitHub ↗</a>
+            <a href="{{ runique_release.crates_url }}" target="_blank" rel="noopener">crates.io ↗</a>
+            {% endif %}
+        </div>
     </div>
     {% endblock %}
 

@@ -19,6 +19,41 @@ runique = { version = "...", features = ["sqlite", "proxy"] }
 
 Un seul moteur de base parmi `sqlite`, `postgres` et `mysql`.
 
+### Attention : le Node des distributions Linux
+
+Avec `node` (le programme par défaut), Runique lance `node server/main.ts` : il faut un Node qui exécute le TypeScript sans compilation. Le Node officiel le fait depuis la version 22.18. **Mais le paquet `nodejs` de certaines distributions est compilé sans ce support**, quel que soit son numéro de version : c'est le cas d'Ubuntu (paquet `22.22.1+dfsg…-1ubuntu1`, installé par `apt` dans `/usr/bin/node`).
+
+Le symptôme, au démarrage de l'application :
+
+```text
+TypeError [ERR_UNKNOWN_FILE_EXTENSION]: Unknown file extension ".ts" for …/server/main.ts
+proxy : processus amont arrêté définitivement, ses routes répondent 503
+Error: BuildError { failure: ValidationFailed("`with_typescript` : « node server/main.ts » n'écoutait pas sur le port … au bout de 10s"), … }
+```
+
+Vérifier son Node avant de commencer :
+
+```sh
+node -p process.features.typescript
+# strip (ou transform) → le Node exécute les .ts, rien à faire
+# false                 → ce Node ne peut pas lancer server/main.ts
+```
+
+Avec `false`, ajouter `--experimental-strip-types` n'y change rien : ce Node répond `ERR_NO_TYPESCRIPT`. Les solutions :
+
+- installer un Node officiel (nodejs.org, ou un gestionnaire de versions comme `nvm`), qui passe devant `/usr/bin/node` dans le `PATH` :
+
+  ```sh
+  curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.41.0/install.sh | bash
+  source ~/.bashrc
+  nvm install --lts
+  node -p process.features.typescript   # doit afficher strip
+  ```
+
+- ou lancer le fichier avec Bun ou Deno, qui exécutent le TypeScript eux-mêmes : `.program("bun")`, `.program("deno")`.
+
+Le processus reçoit le `PATH` du terminal qui lance Runique : c'est ce `PATH` qui décide quel `node` est utilisé. En revanche, `NODE_OPTIONS` ne lui parvient pas (voir [Environnement](#environnement)) : une option de Node se passe avec `.arg(...)`.
+
 ---
 
 ## Exemple minimal

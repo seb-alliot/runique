@@ -1,1 +1,2 @@
+"use strict";
 hljs.highlightAll();

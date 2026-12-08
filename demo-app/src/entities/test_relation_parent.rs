@@ -10,8 +10,8 @@ model! {
         name: text [required],
     },
     relations: {
-        has_many: TestRelationChild,
-        has_one: TestRelationProfile,
-        many_to_many: TestRelationTag through TestRelationParentTag via parent_id,
+        has_many: TestRelationChild via parent_id as children,
+        has_one: TestRelationProfile via parent_id as profile,
+        many_to_many: TestRelationTag through TestRelationParentTag via parent_id to tag_id as tags,
     }
 }

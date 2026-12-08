@@ -8,6 +8,7 @@
     "form_schema_required": "#[form]: `schema` ist erforderlich",
     "form_incomplete": "#[form]: unvollständige Deklaration — geben Sie an, welche Felder das Formular enthält: `fields = [a, b]`, `exclude = [a, b]` oder `fields = All`",
     "form_primary_key_field": "#[form]: `{}` ist der Primärschlüssel; die Datenbank setzt ihn, er ist nie ein Formularfeld",
+    "relation_column_unknown": "{}: `{}` hat keine Spalte `{}`. Der Spaltenname muss genau so geschrieben werden, wie er im Modell deklariert ist",
     "engine_type_unsupported": "`{}` wird auf {} nicht unterstützt: die Spalte lässt sich nicht als Rust-`{}` zurücklesen. Verwenden Sie stattdessen {}.",
     "engine_enum_i8_unsupported": "Enum `{}` ist `i8`, was auf {} nicht unterstützt wird: der Wert lässt sich nicht als Rust-`i8` zurücklesen. Verwenden Sie stattdessen `i16`.",
     "engine_undetected": "derive_form: Die Datenbank-Engine für das Enum `{}` konnte nicht erkannt werden. Fügen Sie `DB_ENGINE=postgres` (oder `mysql`/`sqlite`) zu Ihrer `.env` hinzu."

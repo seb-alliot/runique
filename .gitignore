@@ -24,6 +24,9 @@ Thumbs.db
 # Verrous des commandes runique : une seule à la fois sur un projet
 **/migration/.runique/
 
+# Node : dépendances de compilation (TypeScript de demo-app/frontend)
+node_modules/
+
 # Outils (Claude Code, MCP)
 tmpclaude-*
 /.claude/

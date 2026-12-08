@@ -1,13 +1,13 @@
 use std::fs;
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 
 use crate::{migration::*, utils::Refusal};
 
 /// Refuses two migrations of `lib.rs` that say they start from the same one
 /// for the same table: they were written in parallel, and Runique can't tell
 /// which one the table should follow. A migration that doesn't say where it
-/// starts from is left out.
+/// starts from is left out; one whose file can't be read is refused.
 pub fn check_parallel(migrations_path: &str) -> Result<()> {
     // (what it is about, started from, module)
     let mut seen: Vec<(String, String, String)> = Vec::new();
@@ -18,9 +18,14 @@ pub fn check_parallel(migrations_path: &str) -> Result<()> {
         let Some(target) = module_target(&module) else {
             continue;
         };
-        let Ok(content) = fs::read_to_string(format!("{migrations_path}/{module}.rs")) else {
-            continue;
-        };
+        let path = format!("{migrations_path}/{module}.rs");
+        let content = fs::read_to_string(&path).with_context(|| {
+            Refusal::new(
+                runique_i18n::keys::cli::makemigrations::error::CANNOT_READ_FILE,
+                [&path],
+            )
+            .about_file(&path)
+        })?;
         let Some(from) = started_from(&content) else {
             continue;
         };

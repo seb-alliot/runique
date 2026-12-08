@@ -23,6 +23,7 @@ use crate::{
         RelationDef,
     },
     message::say,
+    transform_name::pascal_case,
 };
 
 /// `(fields, form_fields, lists, column_names)` — the SQL-level `FieldDef`s
@@ -212,29 +213,35 @@ fn parse_optional_relations_block(input: ParseStream) -> Result<Vec<RelationDef>
     let rel_content;
     syn::braced!(rel_content in input);
     let mut seen_relations: HashSet<(&'static str, String, String)> = HashSet::new();
+    // The names of the variants of the entity's `Relation`, one per relation.
+    let mut seen_names: HashSet<String> = HashSet::new();
     while !rel_content.is_empty() {
         let rel = RelationDef::parse(&rel_content)?;
-        let (kind, model_ident, disambiguator) = match &rel {
+        // A relation is the same one when it goes through the same columns.
+        let (kind, model_ident, columns) = match &rel {
             RelationDef::BelongsTo { model, via, .. } => ("belongs_to", model, via.to_string()),
-            RelationDef::HasMany { model, as_name } => (
-                "has_many",
+            RelationDef::HasMany { model, via, .. } => ("has_many", model, via.to_string()),
+            RelationDef::HasOne { model, via, .. } => ("has_one", model, via.to_string()),
+            RelationDef::ManyToMany {
                 model,
-                as_name.as_ref().map(|a| a.to_string()).unwrap_or_default(),
-            ),
-            RelationDef::HasOne { model, as_name } => (
-                "has_one",
-                model,
-                as_name.as_ref().map(|a| a.to_string()).unwrap_or_default(),
-            ),
-            RelationDef::ManyToMany { model, through, .. } => {
-                ("many_to_many", model, through.to_string())
-            }
+                through,
+                via,
+                to,
+                ..
+            } => ("many_to_many", model, format!("{through} {via} {to}")),
         };
-        let key = (kind, model_ident.to_string(), disambiguator);
+        let key = (kind, model_ident.to_string(), columns);
         if !seen_relations.insert(key.clone()) {
             return Err(syn::Error::new(
                 model_ident.span(),
                 say(error::RELATION_DUPLICATE, &[&key.0, &key.1]),
+            ));
+        }
+        let name = rel.name();
+        if !seen_names.insert(pascal_case(&name.to_string())) {
+            return Err(syn::Error::new(
+                name.span(),
+                say(error::RELATION_NAME_TWICE, &[name]),
             ));
         }
         relations.push(rel);

@@ -89,6 +89,8 @@
 
 .content .rgpd-section p {
     line-height: 1.7;
+    /* L'adresse e-mail passe à la ligne sur un très petit écran. */
+    overflow-wrap: anywhere;
 }
 
 .rgpd-section ul {
