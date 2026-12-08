@@ -302,7 +302,7 @@ textarea.form-control,
     padding: 0 0.4rem;
     font-size: 0.82rem;
     font-weight: 600;
-    color: var(--text-main);
+    color: var(--text-muted);
 }
 
 .checkbox-option,

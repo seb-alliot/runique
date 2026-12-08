@@ -85,7 +85,7 @@
 
 .admin-rights__row--head {
     display: none;
-    background: var(--bg-sidebar);
+    background: var(--bg-main);
     color: var(--text-muted);
 }
 

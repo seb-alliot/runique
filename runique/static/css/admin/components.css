@@ -177,14 +177,14 @@
     font-size: 0.82rem;
 }
 
-.admin-table thead { background: var(--bg-sidebar); }
+.admin-table thead { background: var(--bg-main); }
 
 .admin-table th {
     padding: 0.6rem 0.75rem;
     font-weight: 500;
     font-size: 0.78rem;
     text-align: left;
-    color: var(--text-muted);
+    color: var(--text-sidebar);
     border-bottom: 1px solid var(--border);
     white-space: nowrap;
 }
@@ -231,21 +231,20 @@
     .admin-table { min-width: 0; }
 }
 
-/* Ancienne et nouvelle valeur (page de détail d'une entrée de l'historique) */
-.admin-diff {
-    display: inline-block;
-    padding: 0.2rem 0.6rem;
-    border-radius: var(--radius-sm);
+/* Ancienne et nouvelle valeur (page de détail d'une entrée de l'historique) :
+   2e et 3e colonnes du tableau. Les cellules restent de simples <td>. */
+.admin-diff td:nth-child(2),
+.admin-diff td:nth-child(3) {
     font-family: var(--font-mono);
     font-size: 0.8rem;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
 }
 
-.admin-diff--old { background: var(--danger-light);  color: var(--danger); }
-.admin-diff--new { background: var(--success-light); color: var(--success); }
-.admin-diff--old::before { content: "− "; }
-.admin-diff--new::before { content: "+ "; }
+.admin-diff td:nth-child(2) { background: var(--danger-light);  color: var(--danger); }
+.admin-diff td:nth-child(3) { background: var(--success-light); color: var(--success); }
+.admin-diff td:nth-child(2)::before { content: "− "; }
+.admin-diff td:nth-child(3)::before { content: "+ "; }
 
 /* Identifiant d'une entrée (#12) */
 .admin-badge--id {
@@ -625,7 +624,7 @@
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.06em;
-    color: var(--text-muted);
+    color: var(--label);
     white-space: nowrap;
     overflow: hidden;
     opacity: 1;

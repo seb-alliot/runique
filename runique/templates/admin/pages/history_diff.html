@@ -22,14 +22,14 @@
   <div class="admin-card">
     {% if changes | length > 0 %}
     <div class="admin-table__wrapper">
-      <table class="admin-table">
+      <table class="admin-table admin-diff">
         <thead><tr><th>{{ admin_history_th_column }}</th><th>{{ admin_history_th_old }}</th><th>{{ admin_history_th_new }}</th></tr></thead>
         <tbody>
           {% for change in changes %}
           <tr>
             <td class="admin-table__key">{{ change.column | replace(from="_", to=" ") }}</td>
-            <td><span class="admin-diff admin-diff--old">{{ change.old }}</span></td>
-            <td><span class="admin-diff admin-diff--new">{{ change.new }}</span></td>
+            <td>{{ change.old }}</td>
+            <td>{{ change.new }}</td>
           </tr>
           {% endfor %}
         </tbody>

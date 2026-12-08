@@ -31,7 +31,7 @@
 .admin-detail__field-label {
     font-size: 0.82rem;
     font-weight: 600;
-    color: var(--text-main);
+    color: var(--label);
 }
 
 /* La case de la valeur : l'habillage d'un champ du formulaire, en lecture */

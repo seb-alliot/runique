@@ -1,4 +1,5 @@
-{# The registered resources, one stat-card each: label, count, list link. #}
+{# The registered resources, one stat-card each, the whole card a link to
+   the resource's list: label, count, list hint. #}
 {% if resources %}
 <div class="admin-card admin-card--flat">
     <div class="admin-card__header">
@@ -7,15 +8,16 @@
     <div class="admin-card__body">
         <div class="admin-stats__grid">
         {% for resource in resources %}
-            <div class="admin-stats__card">
+            <a href="{{ resource.list_url }}" class="admin-stats__card">
                 <div class="admin-stats__body">
-                    <span class="admin-stats__label decoration">{{ resource.title }}</span>
+                    <span class="admin-stats__label">{{ resource.title }}</span>
                     <span class="admin-stats__value">{{ resource_counts[resource.key] | default(value="—") }}</span>
                 </div>
-                <a href="{{ resource.list_url }}" class="btn btn-secondary btn-sm admin-stats__action">
+                <span class="admin-stats__action">
                     {{ admin_dashboard_btn_list }}
-                </a>
-            </div>
+                    <svg class="admin-stats__arrow" viewBox="0 0 24 24" aria-hidden="true"><use href="#pi-chevron-right"/></svg>
+                </span>
+            </a>
         {% endfor %}
         </div>
     </div>
