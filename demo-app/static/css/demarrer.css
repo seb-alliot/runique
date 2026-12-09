@@ -118,6 +118,9 @@
 }
 
 .start-stage {
+    /* Unité de la scène : toutes ses tailles en dépendent. 1rem par défaut,
+       fluide sur grand écran (voir plus bas). */
+    --u: 1rem;
     position: sticky;
     top: 4.5rem;
     z-index: 10;
@@ -128,8 +131,8 @@
 
 .start-halo {
     position: absolute;
-    width: 14rem;
-    height: 14rem;
+    width: calc(14 * var(--u));
+    height: calc(14 * var(--u));
     border-radius: 50%;
     filter: blur(60px);
     opacity: 0.35;
@@ -137,14 +140,14 @@
 }
 
 .start-halo--a {
-    top: -2rem;
-    left: -3rem;
+    top: calc(-2 * var(--u));
+    left: calc(-3 * var(--u));
     background: var(--accent);
 }
 
 .start-halo--b {
-    right: -3rem;
-    bottom: -2rem;
+    right: calc(-3 * var(--u));
+    bottom: calc(-2 * var(--u));
     background: var(--accent-indigo);
 }
 
@@ -158,34 +161,34 @@
     border-radius: var(--radius);
     background: #0d141b;
     color: #dbe4ec;
-    box-shadow: 0 1.5rem 3rem -1.5rem rgba(0, 0, 0, 0.7);
+    box-shadow: 0 calc(1.5 * var(--u)) calc(3 * var(--u)) calc(-1.5 * var(--u)) rgba(0, 0, 0, 0.7);
 }
 
 .start-editor {
-    inset: 0 0 0.75rem 0;
+    inset: 0 0 calc(0.75 * var(--u)) 0;
 }
 
 .start-titlebar {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
+    gap: calc(0.75 * var(--u));
     flex-shrink: 0;
-    height: 1.9rem;
-    padding: 0 0.75rem;
+    height: calc(1.9 * var(--u));
+    padding: 0 calc(0.75 * var(--u));
     border-bottom: 1px solid rgba(139, 152, 165, 0.18);
     background: #111a23;
-    font-size: 0.75rem;
+    font-size: calc(0.75 * var(--u));
     color: #8b98a5;
 }
 
 .start-dots {
     display: inline-flex;
-    gap: 0.35rem;
+    gap: calc(0.35 * var(--u));
 }
 
 .start-dots i {
-    width: 0.6rem;
-    height: 0.6rem;
+    width: calc(0.6 * var(--u));
+    height: calc(0.6 * var(--u));
     border-radius: 50%;
     background: #3a4652;
 }
@@ -203,18 +206,18 @@
 .start-activity {
     display: flex;
     flex-direction: column;
-    gap: 0.6rem;
+    gap: calc(0.6 * var(--u));
     flex-shrink: 0;
-    width: 2.25rem;
-    padding: 0.75rem 0;
+    width: calc(2.25 * var(--u));
+    padding: calc(0.75 * var(--u)) 0;
     align-items: center;
     border-right: 1px solid rgba(139, 152, 165, 0.12);
     background: #0a1016;
 }
 
 .start-activity i {
-    width: 1.1rem;
-    height: 1.1rem;
+    width: calc(1.1 * var(--u));
+    height: calc(1.1 * var(--u));
     background-color: #5d6b78;
     -webkit-mask: center / contain no-repeat;
     mask: center / contain no-repeat;
@@ -241,16 +244,16 @@
 .start-sidebar {
     display: none;
     flex-shrink: 0;
-    width: 12rem;
-    padding: 0.6rem 0.5rem 0.6rem 1.25rem;
+    width: calc(12 * var(--u));
+    padding: calc(0.6 * var(--u)) calc(0.5 * var(--u)) calc(0.6 * var(--u)) calc(1.25 * var(--u));
     overflow: hidden;
     border-right: 1px solid rgba(139, 152, 165, 0.12);
-    font-size: 0.75rem;
+    font-size: calc(0.75 * var(--u));
 }
 
 .start-sidebar-title {
-    margin-bottom: 0.5rem;
-    font-size: 0.6875rem;
+    margin-bottom: calc(0.5 * var(--u));
+    font-size: calc(0.6875 * var(--u));
     font-weight: 600;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -264,15 +267,15 @@
 /* À la place de l'arborescence, sans la pousser vers le bas. */
 .start-sidebar-empty {
     position: absolute;
-    top: 2.1rem;
-    left: 1.25rem;
+    top: calc(2.1 * var(--u));
+    left: calc(1.25 * var(--u));
     color: #6b7a88;
 }
 
 .start-tree {
     list-style: none;
     font-family: var(--font-mono);
-    font-size: 0.6875rem;
+    font-size: calc(0.6875 * var(--u));
     line-height: 1.4;
 }
 
@@ -286,11 +289,11 @@
 
 /* Profondeur : un retrait par niveau, comme l'explorateur d'un éditeur. */
 .start-d0 { padding-left: 0; font-weight: 600; color: #e6edf3 !important; }
-.start-d1 { padding-left: 0.9rem; }
-.start-d2 { padding-left: 1.8rem; }
-.start-d3 { padding-left: 2.7rem; }
-.start-d4 { padding-left: 3.6rem; }
-.start-d5 { padding-left: 4.5rem; }
+.start-d1 { padding-left: calc(0.9 * var(--u)); }
+.start-d2 { padding-left: calc(1.8 * var(--u)); }
+.start-d3 { padding-left: calc(2.7 * var(--u)); }
+.start-d4 { padding-left: calc(3.6 * var(--u)); }
+.start-d5 { padding-left: calc(4.5 * var(--u)); }
 
 /* Icône devant chaque entrée : flèche pour un dossier ouvert, pastille
    colorée selon le type de fichier. */
@@ -300,15 +303,15 @@
 .start-tree li::before {
     content: "";
     display: inline-block;
-    width: 1.75rem;
-    height: 0.75rem;
-    margin-left: -0.9rem;
-    vertical-align: -0.1rem;
+    width: calc(1.75 * var(--u));
+    height: calc(0.75 * var(--u));
+    margin-left: calc(-0.9 * var(--u));
+    vertical-align: calc(-0.1 * var(--u));
     background-color: currentColor;
-    -webkit-mask-position: 0.85rem center;
-    mask-position: 0.85rem center;
-    -webkit-mask-size: 0.75rem;
-    mask-size: 0.75rem;
+    -webkit-mask-position: calc(0.85 * var(--u)) center;
+    mask-position: calc(0.85 * var(--u)) center;
+    -webkit-mask-size: calc(0.75 * var(--u));
+    mask-size: calc(0.75 * var(--u));
     -webkit-mask-repeat: no-repeat;
     mask-repeat: no-repeat;
 }
@@ -316,10 +319,10 @@
 .start-tree-dir { color: #e6edf3 !important; }
 .start-tree li.start-tree-dir::before,
 .start-tree li.start-tree-closed::before {
-    -webkit-mask-position: left center, 0.85rem center;
-    mask-position: left center, 0.85rem center;
-    -webkit-mask-size: 0.7rem, 0.75rem;
-    mask-size: 0.7rem, 0.75rem;
+    -webkit-mask-position: left center, calc(0.85 * var(--u)) center;
+    mask-position: left center, calc(0.85 * var(--u)) center;
+    -webkit-mask-size: calc(0.7 * var(--u)), calc(0.75 * var(--u));
+    mask-size: calc(0.7 * var(--u)), calc(0.75 * var(--u));
     color: #8b98a5;
 }
 
@@ -359,9 +362,9 @@
 .start-ext {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
-    margin: 1rem;
-    padding: 0.75rem;
+    gap: calc(0.75 * var(--u));
+    margin: var(--u);
+    padding: calc(0.75 * var(--u));
     border: 1px solid rgba(61, 220, 151, 0.35);
     border-radius: var(--radius-sm);
     background: rgba(61, 220, 151, 0.06);
@@ -371,8 +374,8 @@
     display: grid;
     place-items: center;
     flex-shrink: 0;
-    width: 2.25rem;
-    height: 2.25rem;
+    width: calc(2.25 * var(--u));
+    height: calc(2.25 * var(--u));
     border-radius: var(--radius-sm);
     background: #1b2733;
     font-family: var(--font-mono);
@@ -385,7 +388,7 @@
     flex-direction: column;
     flex: 1;
     min-width: 0;
-    font-size: 0.8125rem;
+    font-size: calc(0.8125 * var(--u));
 }
 
 .start-ext-text small {
@@ -394,8 +397,8 @@
 
 .start-ext-check {
     flex-shrink: 0;
-    width: 1rem;
-    height: 1rem;
+    width: var(--u);
+    height: var(--u);
     color: #3ddc97;
     background-color: currentColor;
     -webkit-mask: url("../icons/papicons/check.svg") center / contain no-repeat;
@@ -437,21 +440,21 @@
 .start-file-tab {
     flex-shrink: 0;
     align-self: flex-start;
-    padding: 0.35rem 0.9rem;
+    padding: calc(0.35 * var(--u)) calc(0.9 * var(--u));
     border-right: 1px solid rgba(139, 152, 165, 0.18);
     border-bottom: 1px solid #3ddc97;
     background: #111a23;
     font-family: var(--font-mono);
-    font-size: 0.6875rem;
+    font-size: calc(0.6875 * var(--u));
     color: #e6edf3;
 }
 
 .start-file-body {
     flex: 1;
     overflow: hidden;
-    padding: 0.6rem 0.9rem;
+    padding: calc(0.6 * var(--u)) calc(0.9 * var(--u));
     font-family: var(--font-mono);
-    font-size: 0.6875rem;
+    font-size: calc(0.6875 * var(--u));
     line-height: 1.5;
     color: #dbe4ec;
 }
@@ -469,8 +472,8 @@
 }
 
 .start-line--new {
-    margin: 0 -0.9rem;
-    padding: 0 0.9rem;
+    margin: 0 calc(-0.9 * var(--u));
+    padding: 0 calc(0.9 * var(--u));
     background: rgba(61, 220, 151, 0.12);
     box-shadow: inset 2px 0 0 #3ddc97;
 }
@@ -496,15 +499,15 @@
 
 .start-terminal-tabs {
     flex-shrink: 0;
-    padding: 0.3rem 0.75rem;
-    font-size: 0.6875rem;
+    padding: calc(0.3 * var(--u)) calc(0.75 * var(--u));
+    font-size: calc(0.6875 * var(--u));
     letter-spacing: 0.06em;
     text-transform: uppercase;
     color: #8b98a5;
 }
 
 .start-terminal-tabs span {
-    padding-bottom: 0.2rem;
+    padding-bottom: calc(0.2 * var(--u));
     border-bottom: 1px solid #3ddc97;
     color: #e6edf3;
 }
@@ -512,9 +515,9 @@
 .start-terminal-body {
     flex: 1;
     overflow: hidden;
-    padding: 0.4rem 0.75rem 0.75rem;
+    padding: calc(0.4 * var(--u)) calc(0.75 * var(--u)) calc(0.75 * var(--u));
     font-family: var(--font-mono);
-    font-size: 0.6875rem;
+    font-size: calc(0.6875 * var(--u));
     line-height: 1.6;
     white-space: pre-wrap;
     word-break: break-word;
@@ -541,7 +544,7 @@
 /* Navigateur : la page que `runique new` génère, en réduit. Les couleurs
    et les proportions sont celles de son main.css et de son variables.css. */
 .start-browser {
-    inset: 6% 0 0.75rem 10%;
+    inset: 6% 0 calc(0.75 * var(--u)) 10%;
     visibility: hidden;
     background: #0f1216;
     color: #f9fafb;
@@ -549,11 +552,11 @@
 
 .start-url {
     flex: 1;
-    padding: 0.15rem 0.6rem;
+    padding: calc(0.15 * var(--u)) calc(0.6 * var(--u));
     border-radius: 999px;
     background: #0a1016;
     font-family: var(--font-mono);
-    font-size: 0.6875rem;
+    font-size: calc(0.6875 * var(--u));
     color: #c3ccd5;
 }
 
@@ -564,7 +567,7 @@
     min-height: 0;
     overflow: hidden;
     font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    font-size: 0.5rem;
+    font-size: calc(0.5 * var(--u));
     line-height: 1.5;
 }
 
@@ -724,8 +727,8 @@
     color: #6b7280;
 }
 
-@media (min-width: 64rem) {
-    .start-site { font-size: 0.5625rem; }
+@media (min-width: calc(64 * var(--u))) {
+    .start-site { font-size: calc(0.5625 * var(--u)); }
 }
 
 /* --- Étapes --- */
@@ -958,7 +961,7 @@
 /* Téléphone : un code plus petit, pour voir plus de chaque ligne. */
 @media (max-width: 39.99rem) {
     .start-file-body,
-    .start-terminal-body { font-size: 0.625rem; }
+    .start-terminal-body { font-size: calc(0.625 * var(--u)); }
 }
 
 /* Écran bas (téléphone en paysage) : la scène laisse de la place au texte. */
@@ -980,15 +983,17 @@
 
     .start-stage {
         top: 6rem;
-        height: min(calc(100vh - 7rem), 44rem);
+        /* La scène suit la hauteur de l'écran : 16px à 1080px, entre 14 et 20px. */
+        --u: clamp(0.875rem, 1.48vh, 1.25rem);
+        height: min(calc(100vh - 7rem), calc(44 * var(--u)));
         padding-bottom: 0;
         background: transparent;
     }
 
-    .start-editor { inset: 0 0 1rem 0; }
+    .start-editor { inset: 0 0 var(--u) 0; }
 
-    .start-terminal-body { font-size: 0.75rem; }
-    .start-sidebar { width: 14rem; }
+    .start-terminal-body { font-size: calc(0.75 * var(--u)); }
+    .start-sidebar { width: calc(14 * var(--u)); }
 
     .start-step {
         min-height: 80vh;
@@ -1005,7 +1010,7 @@
     border-color: rgba(15, 23, 32, 0.14);
     background: #f7f6f2;
     color: #24292f;
-    box-shadow: 0 1.5rem 3rem -1.5rem rgba(15, 23, 32, 0.25);
+    box-shadow: 0 calc(1.5 * var(--u)) calc(3 * var(--u)) calc(-1.5 * var(--u)) rgba(15, 23, 32, 0.25);
 }
 [data-theme="light"] .start-site {
     background: #0f1216;
