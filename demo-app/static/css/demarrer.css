@@ -6,7 +6,7 @@
 
 .start-page {
     width: 100%;
-    max-width: 120rem;
+    max-width: 88rem;
     margin: 0 auto;
     padding: 2.5rem var(--gutter) 4rem;
     /* Les halos de la scène dépassent de la page sans la faire défiler de côté.
@@ -728,7 +728,10 @@
 }
 
 @media (min-width: calc(64 * var(--u))) {
-    .start-site { font-size: calc(0.5625 * var(--u)); }
+    .start-site { font-size: calc(0.5625 * var(--u));
+    .start-page { max-width: 120rem};
+ }
+
 }
 
 /* --- Étapes --- */
