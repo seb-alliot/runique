@@ -6,7 +6,7 @@
 
 .start-page {
     width: 100%;
-    max-width: 88rem;
+    max-width: 120rem;
     margin: 0 auto;
     padding: 2.5rem var(--gutter) 4rem;
     /* Les halos de la scène dépassent de la page sans la faire défiler de côté.
@@ -985,7 +985,7 @@
         top: 6rem;
         /* La scène suit la plus petite dimension de la fenêtre : 16px pour 1920×960,
            entre 14 et 20px. */
-        --u: clamp(0.875rem, min(1.667vh, 0.833vw), 1.25rem);
+        --u: clamp(1.2rem, min(1.667vh, 0.833vw), 1.25rem);
         height: min(calc(100vh - 7rem), calc(44 * var(--u)));
         padding-bottom: 0;
         background: transparent;
