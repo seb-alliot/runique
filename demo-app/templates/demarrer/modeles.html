@@ -8,8 +8,8 @@
 <meta name="description" content="Declare a Runique model with model!, generate its migration with makemigrations, apply it with migration up, then make it evolve: step by step.">
 <meta property="og:description" content="Declare a Runique model with model!, generate its migration with makemigrations, apply it with migration up, then make it evolve: step by step.">
 {% endif %}
-<meta property="og:url" content="https://runique.io/demarrer/modeles">
-<link rel="canonical" href="https://runique.io/demarrer/modeles">
+<meta property="og:url" content="https://runique.io/start/models">
+<link rel="canonical" href="https://runique.io/start/models">
 {% endblock %}
 
 {% block start_intro %}
@@ -269,7 +269,7 @@ runique migration down</code></pre>
         <p>Field types, options, relations and enums are detailed in the models documentation.</p>
         {% endif %}
         <div class="start-end-actions">
-            <a class="hero-btn hero-btn--primary" href="{% link "demarrer_formulaires" %}">{% if ui_lang == "fr" %}Les formulaires →{% else %}Forms →{% endif %}</a>
+            <a class="hero-btn hero-btn--primary" href="{% link "start_forms" %}">{% if ui_lang == "fr" %}Les formulaires →{% else %}Forms →{% endif %}</a>
             <a class="hero-btn hero-btn--secondary" href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/model/dsl">{% if ui_lang == "fr" %}La syntaxe de model!{% else %}The model! syntax{% endif %}</a>
             <a class="hero-btn hero-btn--secondary" href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/orm">ORM</a>
         </div>

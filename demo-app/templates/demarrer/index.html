@@ -8,8 +8,8 @@
 <meta name="description" content="Install Rust and the Runique CLI, create a project, apply its migrations and run it: the whole path, step by step.">
 <meta property="og:description" content="Install Rust and the Runique CLI, create a project, apply its migrations and run it: the whole path, step by step.">
 {% endif %}
-<meta property="og:url" content="https://runique.io/demarrer">
-<link rel="canonical" href="https://runique.io/demarrer">
+<meta property="og:url" content="https://runique.io/start">
+<link rel="canonical" href="https://runique.io/start">
 {% endblock %}
 
 {% block start_intro %}
@@ -476,7 +476,7 @@ runique migration up</code></pre>
         <p>The project runs: declare your first model, the next tab shows how.</p>
         {% endif %}
         <div class="start-end-actions">
-            <a class="hero-btn hero-btn--primary" href="{% link "demarrer_modeles" %}">{% if ui_lang == "fr" %}Les modèles →{% else %}Models →{% endif %}</a>
+            <a class="hero-btn hero-btn--primary" href="{% link "start_models" %}">{% if ui_lang == "fr" %}Les modèles →{% else %}Models →{% endif %}</a>
             <a class="hero-btn hero-btn--secondary" href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}">Documentation</a>
         </div>
     </section>

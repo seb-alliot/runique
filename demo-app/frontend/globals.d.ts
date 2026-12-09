@@ -6,7 +6,7 @@ declare const hljs: {
     highlightElement(el: HTMLElement): void;
 };
 
-// gsap.min.js and ScrollTrigger.min.js (/demarrer): only what the pages use.
+// gsap.min.js and ScrollTrigger.min.js (/start): only what the pages use.
 type GsapTarget = Element | Element[] | string | object;
 type GsapVars = Record<string, unknown>;
 

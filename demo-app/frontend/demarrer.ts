@@ -1,4 +1,4 @@
-// /demarrer and its tabs: the scene next to the steps plays the step on
+// /start and its tabs: the scene next to the steps plays the step on
 // screen. GSAP and ScrollTrigger are loaded before this script (classic
 // scripts, globals). The scene is described by the page itself:
 // - `data-layer` names a part of the scene (terminal, tree, an open file…);

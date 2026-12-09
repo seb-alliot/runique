@@ -9,6 +9,9 @@
     max-width: 88rem;
     margin: 0 auto;
     padding: 2.5rem var(--gutter) 4rem;
+    /* Les halos de la scène dépassent de la page sans la faire défiler de côté.
+       `clip`, pas `hidden` : la scène reste collée (sticky). */
+    overflow-x: clip;
 }
 
 /* --- Introduction et sommaire --- */
@@ -108,6 +111,9 @@
 .start-story {
     position: relative;
     display: grid;
+    /* Sans `minmax(0, …)`, la colonne prend la largeur du bloc de code le plus
+       long et la page déborde de l'écran. */
+    grid-template-columns: minmax(0, 1fr);
     gap: 1.5rem;
 }
 
@@ -849,6 +855,20 @@
 
 @media (min-width: 40rem) {
     .start-sidebar { display: block; }
+}
+
+/* Téléphone : un code plus petit, pour voir plus de chaque ligne. */
+@media (max-width: 39.99rem) {
+    .start-file-body,
+    .start-terminal-body { font-size: 0.625rem; }
+}
+
+/* Écran bas (téléphone en paysage) : la scène laisse de la place au texte. */
+@media (max-width: 63.99rem) and (max-height: 30rem) {
+    .start-stage {
+        top: 4rem;
+        height: 42vh;
+    }
 }
 
 @media (min-width: 64rem) {
