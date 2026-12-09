@@ -983,8 +983,9 @@
 
     .start-stage {
         top: 6rem;
-        /* La scène suit la hauteur de l'écran : 16px à 1080px, entre 14 et 20px. */
-        --u: clamp(0.875rem, 1.48vh, 1.25rem);
+        /* La scène suit la plus petite dimension de la fenêtre : 16px pour 1920×960,
+           entre 14 et 20px. */
+        --u: clamp(0.875rem, min(1.667vh, 0.833vw), 1.25rem);
         height: min(calc(100vh - 7rem), calc(44 * var(--u)));
         padding-bottom: 0;
         background: transparent;
