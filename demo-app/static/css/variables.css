@@ -62,6 +62,9 @@
     --btn-height:    2.75rem;
     --btn-height-sm: 2.25rem;
     --btn-min-width: 10rem;
+    --btn-max-width: 20rem;
+    --btn-font-size:    0.9375rem;
+    --btn-font-size-sm: 0.875rem;
     --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 0.75rem 2rem -1.25rem rgba(0, 0, 0, 0.6);
 
     /* -- color-card -- */

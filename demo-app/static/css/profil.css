@@ -117,7 +117,9 @@
 }
 
 .profile-actions .btn {
+    display: flex;
     width: 100%;
+    margin-inline: auto;
 }
 
 .btn-danger {
@@ -212,7 +214,7 @@
         justify-content: center;
     }
 
-    .profile-actions .btn { width: auto; }
+    .profile-actions .btn { width: auto; margin-inline: 0; }
 }
 
 /* Account deletion confirmation (profil.js). */

@@ -104,14 +104,16 @@ form .error-message,
 form button {
     display: block;
     width: 100%;
-    min-height: 2.75rem;
-    margin-top: 1rem;
+    max-width: var(--btn-max-width);
+    min-height: var(--btn-height);
+    margin: 1rem auto 0;
     padding: 0 1rem;
     background: var(--btn-bg);
     border: 1px solid transparent;
     border-radius: 0.375rem;
     color: var(--btn-text);
     font: inherit;
+    font-size: var(--btn-font-size);
     font-weight: 500;
     cursor: pointer;
     transition: opacity 0.15s;
@@ -193,5 +195,4 @@ form button:active { opacity: 0.8; }
         min-height: 0;
     }
 
-    form button { min-height: 2.5rem; }
 }
