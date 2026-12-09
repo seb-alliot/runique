@@ -19,6 +19,7 @@ All notable changes to this project will be documented in this file.
 * **URL field: only `http` and `https` pass**: `TextField::url` accepted any scheme, and relied on the word `javascript:` being removed from the text, which could be bypassed (`java<TAB>script:`, read as `javascript:` by a browser). The URL is now read by the parser browsers follow and must be absolute, in `http` or `https`. **To check**: a URL field that received `ftp://`, `mailto:` or a relative URL now refuses them.
 * **Empty host**: an empty `Host` (`Host: .`) no longer matches any entry of the list, even an empty one.
 * **`cleaned` could return a URL value that was never validated**: when a field was empty, `cleaned("x")` returned the path or query string parameter of the same name instead, with none of the field's rules applied. A link `/profile/edit?bio=text` was enough: the victim left the field empty, sent the form to the current address, and `cleaned("bio")` returned the link's text. `cleaned` now reads fields only. `save()` wasn't concerned (it reads fields).
+* **ACME: TLS on aws-lc-rs, post-quantum key exchange**: the HTTPS server of the `acme` feature used rustls' *ring* provider, which rustls 0.23.48 deprecates for its lack of post-quantum algorithms. It now runs on rustls' aws-lc-rs provider: recent browsers negotiate a post-quantum key exchange (X25519MLKEM768), older clients fall back to X25519 as before. aws-lc-rs was already built through `instant-acme`: no new dependency.
 
 ### Breaking changes
 

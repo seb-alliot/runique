@@ -24,7 +24,7 @@ impl RuniqueApp {
     pub(crate) async fn run_with_acme(self) -> Result<(), Box<dyn Error>> {
         // Err = a crypto provider is already installed (rustls idiom) → harmless, not a
         // swallowed error: the goal (a default provider is in place) is met.
-        let _ = rustls::crypto::ring::default_provider().install_default();
+        let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
         use std::{collections::HashMap, path::Path as FsPath, sync::Arc};
 
         use axum::{
