@@ -1,6 +1,6 @@
 {
   "info": {
-    "complete_up": "Migration terminé.",
+    "complete_up": "Migration terminée.",
     "finished": "Migration(s) terminée(s) :\n  {}",
     "applied_before_failure": "Appliquée(s) avant l'erreur, à terminer par le prochain `runique migration up` :\n  {}",
     "snapshots_upgraded": "{} snapshot(s) mis à jour pour enregistrer les longueurs de colonnes (aucune migration).",

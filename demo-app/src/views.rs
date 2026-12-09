@@ -567,6 +567,18 @@ pub async fn comparatif(mut request: Request) -> AppResult<Response> {
     comparatif_intro_page(&mut request).await
 }
 
+/// From an empty machine to a running Runique project, one step per screen.
+pub async fn demarrer(mut request: Request) -> AppResult<Response> {
+    inject_globals(&mut request).await;
+    let title = msg(
+        &request.headers,
+        "Get started: from zero to your first Runique site",
+        "Démarrer : de zéro à ton premier site Runique",
+    );
+    context_update!(request => { "title" => title });
+    request.render("demarrer/index.html")
+}
+
 pub async fn limites(mut request: Request) -> AppResult<Response> {
     limites_page(&mut request).await
 }

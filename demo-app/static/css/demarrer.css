@@ -1,0 +1,848 @@
+/* =========================
+    DÉMARRER — de zéro à un projet Runique qui tourne
+    Mobile d'abord : la scène reste collée en haut, les étapes défilent dessous.
+    À partir de 64rem : la scène à gauche, les étapes à droite.
+   ========================= */
+
+.start-page {
+    width: 100%;
+    max-width: 88rem;
+    margin: 0 auto;
+    padding: 2.5rem var(--gutter) 4rem;
+}
+
+/* --- Introduction et sommaire --- */
+
+.start-intro {
+    max-width: 44rem;
+    margin-bottom: 2rem;
+}
+
+.start-kicker {
+    margin-bottom: 0.5rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+}
+
+.start-intro h1 {
+    font-size: 2rem;
+    line-height: 1.12;
+    letter-spacing: -0.02em;
+    margin-bottom: 1rem;
+}
+
+.start-lead {
+    font-size: 1.0625rem;
+    color: var(--text-muted);
+    margin-bottom: 1.5rem;
+}
+
+.start-toc ol {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    list-style: none;
+    counter-reset: start-toc;
+}
+
+.start-toc li {
+    counter-increment: start-toc;
+}
+
+.start-toc a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.3rem 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    font-size: 0.8125rem;
+    color: var(--text-nav);
+    transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+
+.start-toc a::before {
+    content: counter(start-toc, decimal-leading-zero);
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    color: var(--text-dim);
+}
+
+.start-toc a:hover,
+.start-toc a[aria-current="step"] {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--accent-soft);
+}
+
+/* --- Barre de progression (pilotée par le défilement) --- */
+
+.start-progress {
+    position: sticky;
+    top: 4rem;
+    z-index: 20;
+    height: 3px;
+    margin: 0 calc(var(--gutter) * -1) 1.5rem;
+    background: var(--border-light);
+}
+
+.start-progress-bar {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+    transform: scaleX(0);
+    transform-origin: left center;
+}
+
+/* --- Récit : scène + étapes --- */
+
+.start-story {
+    position: relative;
+    display: grid;
+    gap: 1.5rem;
+}
+
+.start-stage {
+    position: sticky;
+    top: 4.5rem;
+    z-index: 10;
+    height: min(50vh, 24rem);
+    padding-bottom: 0.75rem;
+    background: var(--bg-base);
+}
+
+.start-glow {
+    position: absolute;
+    width: 14rem;
+    height: 14rem;
+    border-radius: 50%;
+    filter: blur(60px);
+    opacity: 0.35;
+    pointer-events: none;
+}
+
+.start-glow--a {
+    top: -2rem;
+    left: -3rem;
+    background: var(--accent);
+}
+
+.start-glow--b {
+    right: -3rem;
+    bottom: -2rem;
+    background: var(--accent-indigo);
+}
+
+/* Les fenêtres restent sombres quel que soit le thème, comme un vrai terminal. */
+.start-window {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid rgba(139, 152, 165, 0.25);
+    border-radius: var(--radius);
+    background: #0d141b;
+    color: #dbe4ec;
+    box-shadow: 0 1.5rem 3rem -1.5rem rgba(0, 0, 0, 0.7);
+}
+
+.start-editor {
+    inset: 0 0 0.75rem 0;
+}
+
+.start-titlebar {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-shrink: 0;
+    height: 1.9rem;
+    padding: 0 0.75rem;
+    border-bottom: 1px solid rgba(139, 152, 165, 0.18);
+    background: #111a23;
+    font-size: 0.75rem;
+    color: #8b98a5;
+}
+
+.start-dots {
+    display: inline-flex;
+    gap: 0.35rem;
+}
+
+.start-dots i {
+    width: 0.6rem;
+    height: 0.6rem;
+    border-radius: 50%;
+    background: #3a4652;
+}
+
+.start-dots i:first-child { background: #ff6b81; }
+.start-dots i:nth-child(2) { background: #f5c451; }
+.start-dots i:nth-child(3) { background: #3ddc97; }
+
+.start-editor-body {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+}
+
+.start-activity {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    flex-shrink: 0;
+    width: 2.25rem;
+    padding: 0.75rem 0;
+    align-items: center;
+    border-right: 1px solid rgba(139, 152, 165, 0.12);
+    background: #0a1016;
+}
+
+.start-activity i {
+    width: 1rem;
+    height: 1rem;
+    border-radius: 0.25rem;
+    background: #2a3540;
+}
+
+.start-activity i:first-child { background: #3ddc97; opacity: 0.8; }
+
+.start-sidebar {
+    display: none;
+    flex-shrink: 0;
+    width: 12rem;
+    padding: 0.6rem 0.5rem 0.6rem 1.25rem;
+    overflow: hidden;
+    border-right: 1px solid rgba(139, 152, 165, 0.12);
+    font-size: 0.75rem;
+}
+
+.start-sidebar-title {
+    margin-bottom: 0.5rem;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #8b98a5;
+}
+
+.start-sidebar-empty {
+    color: #6b7a88;
+}
+
+.start-tree {
+    list-style: none;
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    line-height: 1.4;
+}
+
+.start-tree li {
+    position: relative;
+    white-space: nowrap;
+    color: #c3ccd5;
+}
+
+/* Profondeur : un retrait par niveau, comme l'explorateur d'un éditeur. */
+.start-d0 { padding-left: 0; font-weight: 600; color: #e6edf3 !important; }
+.start-d1 { padding-left: 0.9rem; }
+.start-d2 { padding-left: 1.8rem; }
+.start-d3 { padding-left: 2.7rem; }
+.start-d4 { padding-left: 3.6rem; }
+
+/* Icône devant chaque entrée : flèche pour un dossier ouvert, pastille
+   colorée selon le type de fichier. */
+.start-tree li::before {
+    display: inline-block;
+    width: 0.9rem;
+    margin-left: -0.9rem;
+    text-align: center;
+}
+
+.start-tree-dir { color: #e6edf3 !important; }
+.start-tree-dir::before { content: "▾"; color: #8b98a5; }
+.start-tree li:not(.start-tree-dir)::before { content: "●"; font-size: 0.5rem; vertical-align: 0.1rem; }
+.start-tree-rs::before { color: #f0b37e; }
+.start-tree-html::before { color: #ff8fa3; }
+.start-tree-css::before { color: #7cc4ff; }
+.start-tree-toml::before { color: #8b98a5; }
+.start-tree-md::before { color: #7cc4ff; }
+.start-tree-env::before { color: #f5c451; }
+.start-tree-git::before { color: #ff6b81; }
+.start-tree-img::before,
+.start-tree-ico::before { color: #3ddc97; }
+
+.start-main {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.start-ext {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin: 1rem;
+    padding: 0.75rem;
+    border: 1px solid rgba(61, 220, 151, 0.35);
+    border-radius: var(--radius-sm);
+    background: rgba(61, 220, 151, 0.06);
+}
+
+.start-ext-icon {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: var(--radius-sm);
+    background: #1b2733;
+    font-family: var(--font-mono);
+    font-weight: 700;
+    color: #f0b37e;
+}
+
+.start-ext-text {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    font-size: 0.8125rem;
+}
+
+.start-ext-text small {
+    color: #8b98a5;
+}
+
+.start-ext-check {
+    color: #3ddc97;
+    font-weight: 700;
+}
+
+/* Fichier ouvert dans l'éditeur (étape .env). */
+.start-file {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    visibility: hidden;
+    background: #0d141b;
+}
+
+.start-file-tab {
+    flex-shrink: 0;
+    align-self: flex-start;
+    padding: 0.35rem 0.9rem;
+    border-right: 1px solid rgba(139, 152, 165, 0.18);
+    border-bottom: 1px solid #3ddc97;
+    background: #111a23;
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    color: #e6edf3;
+}
+
+.start-file-body {
+    flex: 1;
+    overflow: hidden;
+    padding: 0.6rem 0.9rem;
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    line-height: 1.5;
+    color: #dbe4ec;
+}
+
+.start-k { color: #7cc4ff; }
+.start-v { color: #f0b37e; }
+.start-c { color: #6b7a88; }
+.start-secret { color: #f5c451; }
+
+/* L'entrée de l'arborescence ouverte dans l'éditeur. */
+.start-tree li.is-open {
+    background: rgba(61, 220, 151, 0.14);
+    color: #e6edf3;
+}
+
+.start-terminal {
+    position: absolute;
+    inset: auto 0 0 0;
+    height: 72%;
+    display: flex;
+    flex-direction: column;
+    border-top: 1px solid rgba(139, 152, 165, 0.2);
+    background: #0a0f14;
+}
+
+.start-terminal-tabs {
+    flex-shrink: 0;
+    padding: 0.3rem 0.75rem;
+    font-size: 0.6875rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #8b98a5;
+}
+
+.start-terminal-tabs span {
+    padding-bottom: 0.2rem;
+    border-bottom: 1px solid #3ddc97;
+    color: #e6edf3;
+}
+
+.start-terminal-body {
+    flex: 1;
+    overflow: hidden;
+    padding: 0.4rem 0.75rem 0.75rem;
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.start-terminal-body p {
+    min-height: 1.6em;
+}
+
+.start-prompt { color: #3ddc97; }
+.start-typed { color: #e6edf3; }
+.start-dim { color: #6b7a88; }
+.start-ok { color: #3ddc97; }
+
+.start-caret {
+    display: inline-block;
+    width: 0.5em;
+    height: 1em;
+    margin-left: 1px;
+    vertical-align: text-bottom;
+    background: #e6edf3;
+}
+
+/* Navigateur : la page que `runique new` génère, en réduit. Les couleurs
+   et les proportions sont celles de son main.css et de son variables.css. */
+.start-browser {
+    inset: 6% 0 0.75rem 10%;
+    visibility: hidden;
+    background: #0f1216;
+    color: #f9fafb;
+}
+
+.start-url {
+    flex: 1;
+    padding: 0.15rem 0.6rem;
+    border-radius: 999px;
+    background: #0a1016;
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    color: #c3ccd5;
+}
+
+.start-site {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 0.5rem;
+    line-height: 1.5;
+}
+
+.start-site-debug {
+    flex-shrink: 0;
+    padding: 0.5em;
+    background: linear-gradient(90deg, #b91c1c, #ef4444);
+    color: #fff;
+    text-align: center;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+}
+
+.start-site-body {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+
+.start-site-header {
+    position: absolute;
+    inset: 0 0 50% 0;
+    overflow: hidden;
+    background: #111827;
+    border-bottom: 1px solid #1f2937;
+}
+
+.start-site-header img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0.5;
+    filter: contrast(1.05) saturate(1.1);
+}
+
+.start-site-header::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to bottom, rgba(15, 18, 22, 0.45), rgba(15, 18, 22, 0.85));
+}
+
+.start-site-card {
+    position: relative;
+    z-index: 1;
+    width: 90%;
+    max-width: 47.5em;
+    margin: 2em auto;
+    padding: 2em 2.5em;
+    border-radius: 2em;
+    background: #111827;
+    box-shadow: 0 0.625em 1.875em rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.03);
+    text-align: center;
+}
+
+.start-site-title {
+    font-size: 2em;
+    font-weight: 700;
+    margin-bottom: 0.5em;
+    color: #3b82f6;
+}
+
+.start-site-lead {
+    font-size: 1.05em;
+    margin-bottom: 1.6667em;
+    color: #9ca3af;
+}
+
+.start-site-steps {
+    margin-bottom: 1.75em;
+    padding: 1.25em 1.5em;
+    border: 1px solid #374151;
+    border-radius: 1em;
+    background: #0f1216;
+    text-align: left;
+}
+
+.start-site-h2 {
+    margin-bottom: 0.9em;
+    font-weight: 700;
+    color: #f9fafb;
+}
+
+.start-site-steps ol {
+    padding-left: 1.3587em;
+    font-size: 0.92em;
+    color: #9ca3af;
+}
+
+.start-site-steps li + li {
+    margin-top: 0.8152em;
+}
+
+.start-site code {
+    padding: 0.1176em 0.4118em;
+    border-radius: 0.4118em;
+    background: #1f2937;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.9239em;
+    color: #f9fafb;
+}
+
+.start-site pre {
+    margin-top: 0.4348em;
+    padding: 0.6522em 0.8696em;
+    border-radius: 0.5435em;
+    background: #1f2937;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.start-site pre code {
+    padding: 0;
+}
+
+.start-site-actions {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 0.75em;
+}
+
+.start-site-btn {
+    padding: 0.6522em 1.413em;
+    border: 1px solid #3b82f6;
+    border-radius: 0.6522em;
+    background: #3b82f6;
+    font-size: 0.92em;
+    font-weight: 600;
+    color: #fff;
+}
+
+.start-site-btn--ghost {
+    background: transparent;
+    color: #f9fafb;
+}
+
+.start-site-footer {
+    flex-shrink: 0;
+    padding: 1.5em 1em;
+    border-top: 1px solid #1f2937;
+    background: #0f1216;
+    text-align: center;
+}
+
+.start-site-footer span {
+    margin: 0 0.8889em;
+    font-size: 0.9em;
+    color: #9ca3af;
+}
+
+.start-site-footer p {
+    margin-top: 1em;
+    font-size: 0.8em;
+    color: #6b7280;
+}
+
+@media (min-width: 64rem) {
+    .start-site { font-size: 0.5625rem; }
+}
+
+/* --- Étapes --- */
+
+.start-step {
+    min-height: 62vh;
+    padding: 1.25rem 0 2rem;
+    opacity: 0.45;
+    transition: opacity 0.3s;
+}
+
+.start-step.is-active,
+.start-step:last-child {
+    opacity: 1;
+}
+
+/* Sans JavaScript, tout reste lisible. */
+.start-page:not(.is-animated) .start-step {
+    opacity: 1;
+    min-height: 0;
+}
+
+.start-step-num {
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    color: var(--accent);
+    margin-bottom: 0.25rem;
+}
+
+.start-step h2 {
+    font-size: 1.375rem;
+    line-height: 1.25;
+    margin-bottom: 0.75rem;
+}
+
+.start-step p {
+    color: var(--text-muted);
+    margin-bottom: 0.75rem;
+}
+
+.start-step p code,
+.start-step h2 code {
+    padding: 0.1rem 0.35rem;
+    border-radius: 0.3rem;
+    background: var(--bg-code-inline);
+    font-size: 0.875em;
+    color: var(--text-main);
+}
+
+.start-step kbd {
+    padding: 0.05rem 0.4rem;
+    border: 1px solid var(--border);
+    border-bottom-width: 2px;
+    border-radius: 0.3rem;
+    font-family: var(--font-mono);
+    font-size: 0.8125em;
+    color: var(--text-main);
+}
+
+.start-tables {
+    margin: 0 0 0.75rem 1.1rem;
+    color: var(--text-muted);
+    font-size: 0.9375rem;
+}
+
+.start-tables li + li {
+    margin-top: 0.3rem;
+}
+
+.start-tables code {
+    padding: 0.1rem 0.35rem;
+    border-radius: 0.3rem;
+    background: var(--bg-code-inline);
+    font-size: 0.8125em;
+    color: var(--text-main);
+}
+
+.start-env {
+    margin-bottom: 0.75rem;
+}
+
+.start-env dt {
+    margin-top: 0.75rem;
+    font-weight: 600;
+    color: var(--text-main);
+}
+
+.start-env dd {
+    color: var(--text-muted);
+    font-size: 0.9375rem;
+}
+
+.start-env code {
+    padding: 0.1rem 0.35rem;
+    border-radius: 0.3rem;
+    background: var(--bg-code-inline);
+    font-size: 0.8125em;
+    color: var(--text-main);
+}
+
+.start-os {
+    margin: 1rem 0 0.35rem !important;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--label) !important;
+}
+
+.start-cmd {
+    margin-bottom: 0.75rem;
+    padding: 0.75rem 1rem;
+    overflow-x: auto;
+    border: 1px solid var(--border-code);
+    border-radius: var(--radius-sm);
+    background: var(--bg-code);
+    color: var(--text-code);
+    font-size: 0.8125rem;
+    line-height: 1.6;
+}
+
+/* Terminal fixe : le résultat attendu d'une commande, à côté de son explication. */
+.start-output {
+    margin-bottom: 0.75rem;
+    overflow: hidden;
+    border: 1px solid rgba(139, 152, 165, 0.25);
+    border-radius: var(--radius-sm);
+    background: #0a0f14;
+}
+
+.start-output-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.4rem 0.75rem;
+    border-bottom: 1px solid rgba(139, 152, 165, 0.18);
+    background: #111a23;
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    color: #8b98a5;
+}
+
+.start-output pre {
+    margin: 0;
+    padding: 0.75rem 1rem;
+    overflow-x: auto;
+    font-size: 0.75rem;
+    line-height: 1.6;
+    color: #dbe4ec;
+}
+
+.start-badge {
+    display: inline-block;
+    margin-left: 0.4rem;
+    padding: 0.1rem 0.55rem;
+    border: 1px solid var(--accent-warning);
+    border-radius: 999px;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    vertical-align: middle;
+    color: var(--accent-warning);
+}
+
+.start-badge--ok {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+.start-os .start-badge {
+    text-transform: none;
+    letter-spacing: 0;
+}
+
+/* --- Fin --- */
+
+.start-end {
+    margin-top: 2rem;
+    padding: 2rem 1.5rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg-surface);
+    text-align: center;
+}
+
+.start-end h2 {
+    margin-bottom: 0.5rem;
+}
+
+.start-end p {
+    color: var(--text-muted);
+    margin-bottom: 1.25rem;
+}
+
+.start-end-actions {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+/* --- Écrans larges : scène à gauche, étapes à droite --- */
+
+@media (min-width: 40rem) {
+    .start-sidebar { display: block; }
+}
+
+@media (min-width: 64rem) {
+    .start-intro h1 { font-size: 2.75rem; }
+
+    .start-story {
+        grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+        gap: 3rem;
+        align-items: start;
+    }
+
+    .start-stage {
+        top: 6rem;
+        height: min(calc(100vh - 7rem), 44rem);
+        padding-bottom: 0;
+        background: transparent;
+    }
+
+    .start-editor { inset: 0 0 1rem 0; }
+
+    .start-terminal-body { font-size: 0.75rem; }
+    .start-sidebar { width: 14rem; }
+
+    .start-step {
+        min-height: 80vh;
+        padding-top: 4rem;
+    }
+
+    .start-step:first-child { padding-top: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .start-step { transition: none; }
+}

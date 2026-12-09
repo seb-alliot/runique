@@ -375,10 +375,10 @@
             <span class="section-eyebrow">{% if ui_lang == "fr" %}Cinq commandes{% else %}Five commands{% endif %}</span>
             <h2>{% if ui_lang == "fr" %}Démarrer{% else %}Get started{% endif %}</h2>
             <p class="home-section-sub">{% if ui_lang == "fr" %}Installez la CLI, créez un projet et ses tables, lancez-le.{% else %}Install the CLI, create a project, create its tables, run it.{% endif %}</p>
-            <a href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/installation" class="hero-btn hero-btn--secondary">{% if ui_lang == "fr" %}Guide d'installation{% else %}Installation guide{% endif %}</a>
+            <a href="{% link "demarrer" %}" class="hero-btn hero-btn--secondary">{% if ui_lang == "fr" %}Démarrer pas à pas{% else %}Step-by-step start{% endif %}</a>
         </div>
         <div class="terminal-block">
-            <div class="terminal-comment"># {% if ui_lang == "fr" %}Installe la commande runique. <code>--features sqlite</code> choisit le moteur de base qu'elle pilote, <code>--locked</code> reprend les versions exactes des dépendances publiées avec Runique.{% else %}Installs the runique command. <code>--features sqlite</code> picks the database engine it drives, <code>--locked</code> keeps the exact dependency versions published with Runique.{% endif %}</div>
+            <div class="terminal-comment"># Runique 4.0.0 (crates.io) — {% if ui_lang == "fr" %}Installe la commande runique. <code>--features sqlite</code> choisit le moteur de base qu'elle pilote, <code>--locked</code> reprend les versions exactes des dépendances publiées avec Runique.{% else %}Installs the runique command. <code>--features sqlite</code> picks the database engine it drives, <code>--locked</code> keeps the exact dependency versions published with Runique.{% endif %}</div>
             <div><span>$</span> cargo install runique --features sqlite --locked</div>
             <div class="terminal-comment"># {% if ui_lang == "fr" %}Crée le projet : pages de départ (accueil, inscription, connexion, à propos), templates, CSS, crate migration, et un <code>.env</code> réglé sur SQLite avec sa propre <code>SECRET_KEY</code>.{% else %}Creates the project: starter pages (home, sign-up, sign-in, about), templates, CSS, a migration crate, and a <code>.env</code> set to SQLite with its own <code>SECRET_KEY</code>.{% endif %}</div>
             <div><span>$</span> runique new {% if ui_lang == "fr" %}mon_projet{% else %}my_project{% endif %}</div>

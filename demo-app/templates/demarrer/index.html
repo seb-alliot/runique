@@ -1,0 +1,464 @@
+{% extends "index.html" %}
+
+{% block meta %}
+{% if ui_lang == "fr" %}
+<meta name="description" content="Installer Rust, la CLI Runique, créer un projet, appliquer ses migrations et le lancer : tout le parcours, étape par étape.">
+<meta property="og:description" content="Installer Rust, la CLI Runique, créer un projet, appliquer ses migrations et le lancer : tout le parcours, étape par étape.">
+{% else %}
+<meta name="description" content="Install Rust and the Runique CLI, create a project, apply its migrations and run it: the whole path, step by step.">
+<meta property="og:description" content="Install Rust and the Runique CLI, create a project, apply its migrations and run it: the whole path, step by step.">
+{% endif %}
+<meta name="robots" content="index, follow">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Runique">
+<meta property="og:title" content="{{ title }}">
+<meta property="og:url" content="https://runique.io/demarrer">
+<meta property="og:image" content="{{ og_image }}">
+<link rel="canonical" href="https://runique.io/demarrer">
+{% endblock %}
+
+{% block style %}
+    {{ super() }}
+    <link rel="stylesheet" href="{% static "css/demarrer.css" %}">
+{% endblock %}
+
+{% block content %}
+<div class="start-page">
+
+    <header class="start-intro">
+        {% if ui_lang == "fr" %}
+        <p class="start-kicker">Démarrer</p>
+        <h1>De zéro à ton premier site Runique</h1>
+        <p class="start-lead">Un éditeur, Rust, la CLI Runique, puis trois commandes : le projet tourne dans ton navigateur. Fais défiler, chaque étape s'anime à côté de son explication.</p>
+        {% else %}
+        <p class="start-kicker">Get started</p>
+        <h1>From zero to your first Runique site</h1>
+        <p class="start-lead">An editor, Rust, the Runique CLI, then three commands: the project runs in your browser. Scroll down, each step plays next to its explanation.</p>
+        {% endif %}
+
+        <nav class="start-toc" aria-label="{% if ui_lang == "fr" %}Étapes{% else %}Steps{% endif %}">
+            <ol>
+                <li><a href="#editeur">{% if ui_lang == "fr" %}Éditeur{% else %}Editor{% endif %}</a></li>
+                <li><a href="#terminal">Terminal</a></li>
+                <li><a href="#rust">Rust</a></li>
+                <li><a href="#cli">{% if ui_lang == "fr" %}CLI Runique{% else %}Runique CLI{% endif %}</a></li>
+                <li><a href="#nouveau-projet">runique new</a></li>
+                <li><a href="#env">.env</a></li>
+                <li><a href="#migrations">Migrations</a></li>
+                <li><a href="#lancement">cargo run</a></li>
+            </ol>
+        </nav>
+    </header>
+
+    <div class="start-progress" aria-hidden="true"><span class="start-progress-bar"></span></div>
+
+    <div class="start-story">
+
+        {# The animated scene: decoration only, every command and every
+           explanation is in the steps' text next to it. #}
+        <div class="start-stage" aria-hidden="true">
+            <span class="start-glow start-glow--a"></span>
+            <span class="start-glow start-glow--b"></span>
+
+            <div class="start-window start-editor">
+                <div class="start-titlebar">
+                    <span class="start-dots"><i></i><i></i><i></i></span>
+                    <span class="start-titlebar-text" data-editor-title>{% if ui_lang == "fr" %}Éditeur{% else %}Editor{% endif %}</span>
+                </div>
+                <div class="start-editor-body">
+                    <div class="start-activity"><i></i><i></i><i></i><i></i></div>
+                    <div class="start-sidebar">
+                        <p class="start-sidebar-title">{% if ui_lang == "fr" %}Explorateur{% else %}Explorer{% endif %}</p>
+                        <p class="start-sidebar-empty" data-tree-empty>{% if ui_lang == "fr" %}Aucun dossier ouvert{% else %}No folder open{% endif %}</p>
+                        {# What `runique new` writes, folders first as in an editor (runique_cli/src/new_project). #}
+                        <ul class="start-tree" data-tree>
+                            <li class="start-tree-dir start-d0">mon_site</li>
+                            <li class="start-tree-dir start-d1">media</li>
+                            <li class="start-tree-dir start-d2">favicon</li>
+                            <li class="start-tree-ico start-d3">favicon.ico</li>
+                            <li class="start-tree-img start-d2">runique.avif</li>
+                            <li class="start-tree-dir start-d1">migration</li>
+                            <li class="start-tree-dir start-d2">src</li>
+                            <li class="start-tree-rs start-d3">lib.rs</li>
+                            <li class="start-tree-rs start-d3">main.rs</li>
+                            <li class="start-tree-toml start-d2">Cargo.toml</li>
+                            <li class="start-tree-dir start-d1">src</li>
+                            <li class="start-tree-dir start-d2">entities</li>
+                            <li class="start-tree-rs start-d3">mod.rs</li>
+                            <li class="start-tree-dir start-d2">forms</li>
+                            <li class="start-tree-rs start-d3">login.rs</li>
+                            <li class="start-tree-rs start-d3">mod.rs</li>
+                            <li class="start-tree-rs start-d3">signup.rs</li>
+                            <li class="start-tree-rs start-d2">main.rs</li>
+                            <li class="start-tree-rs start-d2">url.rs</li>
+                            <li class="start-tree-rs start-d2">views.rs</li>
+                            <li class="start-tree-dir start-d1">static</li>
+                            <li class="start-tree-dir start-d2">css</li>
+                            <li class="start-tree-dir start-d3">forms</li>
+                            <li class="start-tree-css start-d4">forms-label.css</li>
+                            <li class="start-tree-css start-d4">forms.css</li>
+                            <li class="start-tree-css start-d3">about.css</li>
+                            <li class="start-tree-css start-d3">main.css</li>
+                            <li class="start-tree-css start-d3">variables.css</li>
+                            <li class="start-tree-dir start-d2">js</li>
+                            <li class="start-tree-dir start-d1">templates</li>
+                            <li class="start-tree-html start-d2">about.html</li>
+                            <li class="start-tree-html start-d2">base.html</li>
+                            <li class="start-tree-html start-d2">index.html</li>
+                            <li class="start-tree-html start-d2">login.html</li>
+                            <li class="start-tree-html start-d2">signup.html</li>
+                            <li class="start-tree-env start-d1" data-env-file>.env</li>
+                            <li class="start-tree-git start-d1">.gitignore</li>
+                            <li class="start-tree-toml start-d1">Cargo.toml</li>
+                            <li class="start-tree-md start-d1">README.fr.md</li>
+                            <li class="start-tree-md start-d1">README.md</li>
+                        </ul>
+                    </div>
+                    <div class="start-main">
+                        <div class="start-ext" data-ext>
+                            <span class="start-ext-icon">rs</span>
+                            <span class="start-ext-text">
+                                <strong>rust-analyzer</strong>
+                                <small>{% if ui_lang == "fr" %}Extension installée{% else %}Extension installed{% endif %}</small>
+                            </span>
+                            <span class="start-ext-check">✓</span>
+                        </div>
+                        <div class="start-file" data-file>
+                            <div class="start-file-tab">.env</div>
+                            <pre class="start-file-body"><span class="start-k">IP_SERVER</span>=127.0.0.1
+<span class="start-k">PORT</span>=3000
+
+<span class="start-k">RUNIQUE_ENV</span>=dev
+<span class="start-k">DEBUG</span>=true
+<span class="start-k">TIME_ZONE</span>=UTC
+
+<span class="start-k">SECRET_KEY</span>=<span class="start-secret">9f2c4be8…71a3</span>
+
+<span class="start-k">DB_ENGINE</span>=sqlite
+<span class="start-c"># DB_HOST=localhost</span>
+<span class="start-c"># DB_PORT=5432</span>
+<span class="start-k">DB_NAME</span>=data.db
+<span class="start-c"># DB_USER=db-user</span>
+<span class="start-c"># DB_PASSWORD=db-password</span>
+
+<span class="start-k">DATABASE_URL</span>=<span class="start-v">"sqlite://data.db?mode=rwc"</span>
+
+<span class="start-c"># DB_MAX_CONNECTIONS=10</span>
+<span class="start-c"># RUNIQUE_MAX_UPLOAD_MB=20</span></pre>
+                        </div>
+                        <div class="start-terminal" data-terminal>
+                            <div class="start-terminal-tabs"><span>Terminal</span></div>
+                            <div class="start-terminal-body" data-term></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="start-window start-browser" data-browser>
+                <div class="start-titlebar">
+                    <span class="start-dots"><i></i><i></i><i></i></span>
+                    <span class="start-url">127.0.0.1:3000</span>
+                </div>
+                {# A small copy of the page `runique new` generates: its
+                   base.html and index.html, with its main.css colours. #}
+                <div class="start-site">
+                    <div class="start-site-debug">Debug mode enabled</div>
+                    <div class="start-site-body">
+                        <div class="start-site-header"><img src="{% media "start_runique.avif" %}" alt=""></div>
+                        <div class="start-site-card">
+                            <p class="start-site-title">Welcome to Runique</p>
+                            <p class="start-site-lead">A web framework inspired by Django.</p>
+                            <div class="start-site-steps">
+                                <p class="start-site-h2">Next steps</p>
+                                <ol>
+                                    <li>Declare a model in <code>src/entities/</code> with <code>model!</code>, and list it in <code>src/entities/mod.rs</code>.</li>
+                                    <li>Write its migration:<pre><code>runique makemigrations</code></pre></li>
+                                    <li>Apply it:<pre><code>runique migration up</code></pre></li>
+                                </ol>
+                            </div>
+                            <div class="start-site-actions"><span class="start-site-btn">Documentation</span><span class="start-site-btn start-site-btn--ghost">About</span></div>
+                        </div>
+                    </div>
+                    <div class="start-site-footer">
+                        <span>Home</span><span>About</span><span>Sign up</span><span>Sign in</span>
+                        <p>&copy; 2026 My Web Application</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="start-steps">
+
+            {# 1 #}
+            <article class="start-step" id="editeur" data-step="editeur">
+                <p class="start-step-num">01</p>
+                {% if ui_lang == "fr" %}
+                <h2>Choisis ton éditeur</h2>
+                <p>N'importe quel éditeur fait l'affaire : <a href="https://code.visualstudio.com/" target="_blank" rel="noopener">VS Code</a>, <a href="https://cursor.com/" target="_blank" rel="noopener">Cursor</a>, <a href="https://antigravity.google/" target="_blank" rel="noopener">Antigravity</a> ou celui que tu utilises déjà.</p>
+                <p>Ajoute-lui l'extension <strong>rust-analyzer</strong> : complétion, erreurs au fil de la frappe, navigation dans le code de Runique.</p>
+                {% else %}
+                <h2>Pick your editor</h2>
+                <p>Any editor will do: <a href="https://code.visualstudio.com/" target="_blank" rel="noopener">VS Code</a>, <a href="https://cursor.com/" target="_blank" rel="noopener">Cursor</a>, <a href="https://antigravity.google/" target="_blank" rel="noopener">Antigravity</a> or the one you already use.</p>
+                <p>Add the <strong>rust-analyzer</strong> extension: completion, errors as you type, navigation through Runique's code.</p>
+                {% endif %}
+            </article>
+
+            {# 2 #}
+            <article class="start-step" id="terminal" data-step="terminal">
+                <p class="start-step-num">02</p>
+                {% if ui_lang == "fr" %}
+                <h2>Ouvre le terminal intégré</h2>
+                <p>Toutes les commandes qui suivent se tapent dans le terminal de l'éditeur. Dans VS Code, Cursor et Antigravity, il s'ouvre avec <kbd>Ctrl</kbd> + <kbd>`</kbd>, ou par le menu <em>Terminal → Nouveau terminal</em>.</p>
+                {% else %}
+                <h2>Open the built-in terminal</h2>
+                <p>Every command that follows is typed in the editor's terminal. In VS Code, Cursor and Antigravity it opens with <kbd>Ctrl</kbd> + <kbd>`</kbd>, or from the <em>Terminal → New Terminal</em> menu.</p>
+                {% endif %}
+                <template class="start-term" data-cwd="~">
+                    <p data-cmd>echo "Runique"</p>
+                    <p>Runique</p>
+                </template>
+            </article>
+
+            {# 3 #}
+            <article class="start-step" id="rust" data-step="rust">
+                <p class="start-step-num">03</p>
+                {% if ui_lang == "fr" %}
+                <h2>Installe Rust</h2>
+                <p>Rust s'installe avec <a href="https://rustup.rs/" target="_blank" rel="noopener">rustup</a>, qui apporte le compilateur et <code>cargo</code>.</p>
+                <p class="start-os">Linux / macOS</p>
+                {% else %}
+                <h2>Install Rust</h2>
+                <p>Rust is installed with <a href="https://rustup.rs/" target="_blank" rel="noopener">rustup</a>, which brings the compiler and <code>cargo</code>.</p>
+                <p class="start-os">Linux / macOS</p>
+                {% endif %}
+                <pre class="start-cmd"><code>curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh</code></pre>
+                <p class="start-os">Windows</p>
+                {% if ui_lang == "fr" %}
+                <p>Télécharge et lance <code>rustup-init.exe</code> depuis <a href="https://rustup.rs/" target="_blank" rel="noopener">rustup.rs</a>, puis rouvre le terminal.</p>
+                {% else %}
+                <p>Download and run <code>rustup-init.exe</code> from <a href="https://rustup.rs/" target="_blank" rel="noopener">rustup.rs</a>, then reopen the terminal.</p>
+                {% endif %}
+                <template class="start-term" data-cwd="~">
+                    <p data-cmd>curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh</p>
+                    <p>info: downloading installer</p>
+                    <p class="start-dim">…</p>
+                    <p class="start-ok">Rust is installed now. Great!</p>
+                </template>
+            </article>
+
+            {# 4 #}
+            <article class="start-step" id="cli" data-step="cli">
+                <p class="start-step-num">04</p>
+                {% if ui_lang == "fr" %}
+                <h2>Installe la CLI Runique</h2>
+                <p>La commande <code>runique</code> crée les projets et gère leurs migrations. Ce parcours suit Runique 4.1.0, où elle a son propre crate, <code>runique-cli</code>, avec les trois moteurs de base inclus.</p>
+                <p class="start-os">Runique 4.1.0 <span class="start-badge">bientôt sur crates.io</span></p>
+                <pre class="start-cmd"><code>cargo install runique-cli --locked</code></pre>
+                <p>En attendant sa publication sur crates.io, elle s'installe depuis le dépôt :</p>
+                {% else %}
+                <h2>Install the Runique CLI</h2>
+                <p>The <code>runique</code> command creates projects and handles their migrations. This walkthrough follows Runique 4.1.0, where it has its own crate, <code>runique-cli</code>, with the three database engines included.</p>
+                <p class="start-os">Runique 4.1.0 <span class="start-badge">soon on crates.io</span></p>
+                <pre class="start-cmd"><code>cargo install runique-cli --locked</code></pre>
+                <p>Until it is published on crates.io, it installs from the repository:</p>
+                {% endif %}
+                <pre class="start-cmd"><code>cargo install --git https://github.com/seb-alliot/runique runique-cli --locked</code></pre>
+                <p class="start-os">Runique 4.0.0 <span class="start-badge start-badge--ok">crates.io</span></p>
+                {% if ui_lang == "fr" %}
+                <p>La version publiée aujourd'hui garde la commande dans le crate <code>runique</code>, avec le moteur de base choisi à l'installation (<code>postgres</code> ou <code>mysql</code> à la place de <code>sqlite</code>) :</p>
+                {% else %}
+                <p>The version published today keeps the command in the <code>runique</code> crate, with the database engine picked at install time (<code>postgres</code> or <code>mysql</code> instead of <code>sqlite</code>):</p>
+                {% endif %}
+                <pre class="start-cmd"><code>cargo install runique --features sqlite --locked</code></pre>
+                <template class="start-term" data-cwd="~">
+                    <p data-cmd>cargo install runique-cli --locked</p>
+                    <p class="start-dim">…</p>
+                    <p class="start-ok">  Installed package `runique-cli v0.1.0` (executable `runique`)</p>
+                </template>
+            </article>
+
+            {# 5 #}
+            <article class="start-step" id="nouveau-projet" data-step="nouveau-projet">
+                <p class="start-step-num">05</p>
+                {% if ui_lang == "fr" %}
+                <h2>Crée ton projet</h2>
+                <p><code>runique new</code> écrit un projet complet : routes, vues, formulaires d'inscription et de connexion, templates, CSS, le crate <code>migration</code> et un <code>.env</code> avec sa propre <code>SECRET_KEY</code>. Il démarre sur SQLite, sans rien à installer.</p>
+                {% else %}
+                <h2>Create your project</h2>
+                <p><code>runique new</code> writes a complete project: routes, views, sign-up and sign-in forms, templates, CSS, the <code>migration</code> crate and a <code>.env</code> with its own <code>SECRET_KEY</code>. It starts on SQLite, nothing to install.</p>
+                {% endif %}
+                <pre class="start-cmd"><code>runique new mon_site</code></pre>
+                <template class="start-term" data-cwd="~">
+                    <p data-cmd>runique new mon_site</p>
+                    {% if ui_lang == "fr" %}
+                    <p>🦀 Création du projet 'mon_site'...</p>
+                    <p class="start-ok">  Projet 'mon_site' créé avec succès !</p>
+                    <p>&nbsp;</p>
+                    <p>  Pour démarrer :</p>
+                    {% else %}
+                    <p>🦀 Creating project 'mon_site'...</p>
+                    <p class="start-ok">  Project 'mon_site' created successfully!</p>
+                    <p>&nbsp;</p>
+                    <p>  To get started:</p>
+                    {% endif %}
+                    <p>  cd mon_site</p>
+                    <p>  runique migration up</p>
+                    <p>  cargo run</p>
+                </template>
+            </article>
+
+            {# 6 #}
+            <article class="start-step" id="env" data-step="env">
+                <p class="start-step-num">06</p>
+                {% if ui_lang == "fr" %}
+                <h2>Le fichier <code>.env</code></h2>
+                <p>À la racine du projet, <code>runique new</code> a écrit un <code>.env</code> : c'est lui qui configure le site, pas le code. Il est déjà dans le <code>.gitignore</code> : il ne part jamais sur le dépôt.</p>
+                <dl class="start-env">
+                    <dt><code>SECRET_KEY</code></dt>
+                    <dd>Générée au hasard pour ton projet, elle signe les jetons CSRF et les sessions. Garde-la secrète et prends-en une nouvelle pour chaque déploiement.</dd>
+                    <dt><code>RUNIQUE_ENV</code>, <code>DEBUG</code></dt>
+                    <dd><code>dev</code> et <code>true</code> pour développer : pages d'erreur détaillées, et le bandeau rouge « Debug mode enabled » sur le site. En production : <code>RUNIQUE_ENV=prod</code> et <code>DEBUG=false</code>, sinon chaque visiteur voit ces pages.</dd>
+                    <dt><code>IP_SERVER</code>, <code>PORT</code></dt>
+                    <dd>L'adresse du serveur : <code>127.0.0.1:3000</code>, celle que <code>cargo run</code> ouvrira.</dd>
+                    <dt><code>DB_ENGINE</code>, <code>DB_NAME</code>, <code>DATABASE_URL</code></dt>
+                    <dd>SQLite par défaut : la base est un simple fichier <code>data.db</code>, créé à la racine au premier accès. Pour PostgreSQL ou MySQL, change ces clés, et la feature du moteur dans les deux <code>Cargo.toml</code> : celui du projet et celui de <code>migration/</code>.</dd>
+                    <dt><code>TIME_ZONE</code></dt>
+                    <dd>Le fuseau du site (<code>Europe/Paris</code>…), UTC si vide.</dd>
+                </dl>
+                <p>Les lignes en commentaire (connexions à la base, taille des envois de fichiers) sont expliquées dans le fichier lui-même : décommente-les quand tu en as besoin.</p>
+                {% else %}
+                <h2>The <code>.env</code> file</h2>
+                <p>At the project's root, <code>runique new</code> wrote a <code>.env</code>: it configures the site, not the code. It is already in <code>.gitignore</code>: it never goes to the repository.</p>
+                <dl class="start-env">
+                    <dt><code>SECRET_KEY</code></dt>
+                    <dd>Randomly generated for your project, it signs the CSRF tokens and the sessions. Keep it secret and take a new one for each deployment.</dd>
+                    <dt><code>RUNIQUE_ENV</code>, <code>DEBUG</code></dt>
+                    <dd><code>dev</code> and <code>true</code> while developing: detailed error pages, and the red "Debug mode enabled" banner on the site. In production: <code>RUNIQUE_ENV=prod</code> and <code>DEBUG=false</code>, or every visitor sees those pages.</dd>
+                    <dt><code>IP_SERVER</code>, <code>PORT</code></dt>
+                    <dd>The server's address: <code>127.0.0.1:3000</code>, the one <code>cargo run</code> will open.</dd>
+                    <dt><code>DB_ENGINE</code>, <code>DB_NAME</code>, <code>DATABASE_URL</code></dt>
+                    <dd>SQLite by default: the database is a plain <code>data.db</code> file, created at the root on first use. For PostgreSQL or MySQL, change these keys, and the engine feature in both <code>Cargo.toml</code>: the project's and <code>migration/</code>'s.</dd>
+                    <dt><code>TIME_ZONE</code></dt>
+                    <dd>The site's time zone (<code>Europe/Paris</code>…), UTC when empty.</dd>
+                </dl>
+                <p>The commented lines (database connections, upload size) are explained in the file itself: uncomment them when you need them.</p>
+                {% endif %}
+            </article>
+
+            {# 7 #}
+            <article class="start-step" id="migrations" data-step="migrations">
+                <p class="start-step-num">07</p>
+                {% if ui_lang == "fr" %}
+                <h2>Applique les migrations</h2>
+                <p>Avant le premier lancement, <code>runique migration up</code> crée les tables du framework, chacune après celles qu'elle référence :</p>
+                <ul class="start-tables">
+                    <li><code>eihwaz_users</code> : les comptes</li>
+                    <li><code>eihwaz_sessions</code> : les sessions</li>
+                    <li><code>eihwaz_groupes</code>, <code>eihwaz_groupes_droits</code>, <code>eihwaz_users_groupes</code> : les groupes et les droits</li>
+                    <li><code>eihwaz_history</code> : l'historique des actions</li>
+                    <li><code>eihwaz_reset_tokens</code> : la réinitialisation des mots de passe</li>
+                    <li><code>eihwaz_migration</code> : le suivi des migrations</li>
+                </ul>
+                <p>Plus tard, quand tu déclareras tes propres modèles avec <code>model!</code>, <code>runique makemigrations</code> générera leurs fichiers de migration. Ensuite, <code>runique migration up</code> et <code>runique migration down</code> pilotent la base : appliquer, ou revenir en arrière.</p>
+                {% else %}
+                <h2>Apply the migrations</h2>
+                <p>Before the first run, <code>runique migration up</code> creates the framework's tables, each one after those it references:</p>
+                <ul class="start-tables">
+                    <li><code>eihwaz_users</code>: accounts</li>
+                    <li><code>eihwaz_sessions</code>: sessions</li>
+                    <li><code>eihwaz_groupes</code>, <code>eihwaz_groupes_droits</code>, <code>eihwaz_users_groupes</code>: groups and rights</li>
+                    <li><code>eihwaz_history</code>: the action history</li>
+                    <li><code>eihwaz_reset_tokens</code>: password resets</li>
+                    <li><code>eihwaz_migration</code>: migration tracking</li>
+                </ul>
+                <p>Later, once you declare your own models with <code>model!</code>, <code>runique makemigrations</code> generates their migration files. Then <code>runique migration up</code> and <code>runique migration down</code> drive the database: apply, or roll back.</p>
+                {% endif %}
+                <pre class="start-cmd"><code>cd mon_site
+runique migration up</code></pre>
+                <template class="start-term" data-cwd="~">
+                    <p data-cmd>cd mon_site</p>
+                    <p data-cmd data-cwd="~/mon_site">runique migration up</p>
+                    <p class="start-dim">…</p>
+                    <p class="start-ok">{% if ui_lang == "fr" %}Migration terminée.{% else %}Migration complete.{% endif %}</p>
+                </template>
+            </article>
+
+            {# 8 #}
+            <article class="start-step" id="lancement" data-step="lancement">
+                <p class="start-step-num">08</p>
+                {% if ui_lang == "fr" %}
+                <h2>Lance le site</h2>
+                <p><code>cargo run</code> compile et démarre le serveur. Ouvre <code>http://127.0.0.1:3000</code> : la page d'accueil fournie par Runique t'attend, avec l'inscription et la connexion déjà en place.</p>
+                {% else %}
+                <h2>Run the site</h2>
+                <p><code>cargo run</code> builds and starts the server. Open <code>http://127.0.0.1:3000</code>: the home page Runique provides is waiting, with sign-up and sign-in already in place.</p>
+                {% endif %}
+                <pre class="start-cmd"><code>cargo run</code></pre>
+                {% if ui_lang == "fr" %}
+                <p class="start-os">Résultat attendu</p>
+                {% else %}
+                <p class="start-os">Expected output</p>
+                {% endif %}
+                <div class="start-output">
+                    <div class="start-output-bar"><span class="start-dots"><i></i><i></i><i></i></span><span>~/mon_site</span></div>
+<pre><span class="start-prompt">~/mon_site $</span> cargo run
+<span class="start-dim">   Compiling mon_site v0.1.0
+   …
+     Running `target/debug/mon_site`</span>
+{% if ui_lang == "fr" %}<span class="start-ok">   Runique est opérationnel</span>
+      └──&gt;  Serveur lancé sur http://127.0.0.1:3000
+          └──&gt;  Connecté à la base de données Sqlite -&gt; data.db
+<span class="start-dim">              └──&gt; ctrl + c pour arrêter</span>{% else %}<span class="start-ok">   Runique is operational</span>
+      └──&gt;  Server launched on http://127.0.0.1:3000
+          └──&gt;  Connected to database Sqlite -&gt; data.db
+<span class="start-dim">              └──&gt; ctrl + c to stop</span>{% endif %}</pre>
+                </div>
+                {% if ui_lang == "fr" %}
+                <p>La première compilation prend quelques minutes : cargo compile aussi toutes les dépendances. Les suivantes ne recompilent que ton code.</p>
+                {% else %}
+                <p>The first build takes a few minutes: cargo also compiles every dependency. The next ones only rebuild your code.</p>
+                {% endif %}
+                <template class="start-term" data-cwd="~/mon_site">
+                    <p data-cmd>cargo run</p>
+                    <p>   Compiling mon_site v0.1.0</p>
+                    <p class="start-dim">…</p>
+                    <p>     Running `target/debug/mon_site`</p>
+                    {% if ui_lang == "fr" %}
+                    <p class="start-ok">   Runique est opérationnel</p>
+                    <p>      └──&gt;  Serveur lancé sur http://127.0.0.1:3000</p>
+                    <p>          └──&gt;  Connecté à la base de données Sqlite -&gt; data.db</p>
+                    <p class="start-dim">              └──&gt; ctrl + c pour arrêter</p>
+                    {% else %}
+                    <p class="start-ok">   Runique is operational</p>
+                    <p>      └──&gt;  Server launched on http://127.0.0.1:3000</p>
+                    <p>          └──&gt;  Connected to database Sqlite -&gt; data.db</p>
+                    <p class="start-dim">              └──&gt; ctrl + c to stop</p>
+                    {% endif %}
+                </template>
+            </article>
+
+        </div>
+    </div>
+
+    <section class="start-end">
+        {% if ui_lang == "fr" %}
+        <h2>Et ensuite ?</h2>
+        <p>Déclare ton premier modèle, explore l'admin, ou suis le cours pas à pas.</p>
+        {% else %}
+        <h2>What's next?</h2>
+        <p>Declare your first model, explore the admin, or follow the course step by step.</p>
+        {% endif %}
+        <div class="start-end-actions">
+            <a class="hero-btn hero-btn--primary" href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}">Documentation</a>
+            <a class="hero-btn hero-btn--secondary" href="/cours/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}">{% if ui_lang == "fr" %}Cours{% else %}Course{% endif %}</a>
+        </div>
+    </section>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script defer {% csp %} src="{% static "js/gsap.min.js" %}"></script>
+<script defer {% csp %} src="{% static "js/ScrollTrigger.min.js" %}"></script>
+<script defer {% csp %} src="{% static "js/demarrer.js" %}"></script>
+{% endblock %}
