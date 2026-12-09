@@ -8,7 +8,7 @@
     width: 100%;
     /* 88rem jusqu'à 2253px de large, puis grandit avec la fenêtre jusqu'à
        120rem à 3072px (un écran 4K à 125 %). */
-    max-width: clamp(88rem, 62.5vw, 120rem);
+    max-width: clamp(88rem, 70vw, 120rem);
     margin: 0 auto;
     padding: 2.5rem var(--gutter) 4rem;
     /* Les halos de la scène dépassent de la page sans la faire défiler de côté.
