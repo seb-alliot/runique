@@ -728,10 +728,8 @@
 }
 
 @media (min-width: calc(64 * var(--u))) {
-    .start-site { font-size: calc(0.5625 * var(--u));
-    .start-page { max-width: 120rem};
- }
-
+    .start-site { font-size: calc(0.5625 * var(--u)); }
+    .start-page { max-width: 120rem; }
 }
 
 /* --- Étapes --- */
