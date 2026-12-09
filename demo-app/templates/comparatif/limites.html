@@ -55,13 +55,13 @@
         <h2>{% if ui_lang == "fr" %}À venir{% else %}What's coming{% endif %}</h2>
         <p class="compare-source">{% if ui_lang == "fr" %}Sans date ni engagement : un bug ou une faille découverts passent avant les chantiers prévus.{% else %}No dates, no commitment: a bug or a security flaw comes before planned work.{% endif %}</p>
         <div class="compare-tabs" data-tabs="local">
-            <div class="hero-code-tabs" role="tablist">
+            <div class="code-window-tabs" role="tablist">
                 {% for section in roadmap %}
-                <button class="hero-tab{% if loop.first %} active{% endif %}" data-tab="roadmap-{{ loop.index }}" role="tab" type="button">{{ section.heading }}</button>
+                <button class="site-tab{% if loop.first %} active{% endif %}" data-tab="roadmap-{{ loop.index }}" role="tab" type="button">{{ section.heading }}</button>
                 {% endfor %}
             </div>
             {% for section in roadmap %}
-            <div class="hero-tab-panel doc-block-content{% if loop.first %} active{% endif %}" data-panel="roadmap-{{ loop.index }}">
+            <div class="site-tab-panel doc-block-content{% if loop.first %} active{% endif %}" data-panel="roadmap-{{ loop.index }}">
                 {{ section.content | markdown }}
             </div>
             {% endfor %}

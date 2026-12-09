@@ -27,48 +27,48 @@
 }
 
 /* Onglets : sans JS, tous les panneaux restent visibles. */
-.compare-tabs .hero-code-tabs {
+.compare-tabs .code-window-tabs {
     display: none;
     justify-content: center;
     margin-bottom: 1.5rem;
     border-bottom: 1px solid var(--border);
 }
 
-.compare-tabs.is-ready .hero-code-tabs {
+.compare-tabs.is-ready .code-window-tabs {
     display: flex;
 }
 
 /* Tabs on the page background, not in the dark code block: the theme's own
    colours, or the active one stays white on a light page. */
-.compare-tabs .hero-tab,
-.compare-links .hero-tab,
-.release-tabs .hero-tab {
+.compare-tabs .site-tab,
+.compare-links .site-tab,
+.release-tabs .site-tab {
     color: var(--text-muted);
 }
 
-.compare-tabs .hero-tab:hover,
-.compare-links .hero-tab:hover,
-.release-tabs .hero-tab:hover {
+.compare-tabs .site-tab:hover,
+.compare-links .site-tab:hover,
+.release-tabs .site-tab:hover {
     color: var(--text-main);
 }
 
-.compare-tabs .hero-tab.active,
-.compare-links .hero-tab.active,
-.release-tabs .hero-tab.active {
+.compare-tabs .site-tab.active,
+.compare-links .site-tab.active,
+.release-tabs .site-tab.active {
     color: var(--text-main);
     border-bottom-color: var(--accent);
 }
 
-.compare-tabs .hero-tab-panel {
+.compare-tabs .site-tab-panel {
     display: block;
     margin-bottom: 2rem;
 }
 
-.compare-tabs.is-ready .hero-tab-panel {
+.compare-tabs.is-ready .site-tab-panel {
     display: none;
 }
 
-.compare-tabs.is-ready .hero-tab-panel.active {
+.compare-tabs.is-ready .site-tab-panel.active {
     display: block;
 }
 
@@ -192,7 +192,7 @@
 }
 
 /* Laisse les onglets visibles au-dessus du panneau ouvert. */
-.compare-tabs .hero-tab-panel {
+.compare-tabs .site-tab-panel {
     scroll-margin-top: calc(var(--compare-nav-height) + 7rem);
 }
 
@@ -364,7 +364,7 @@
         scroll-margin-top: 5.5rem;
     }
 
-    .compare-tabs .hero-tab-panel {
+    .compare-tabs .site-tab-panel {
         scroll-margin-top: 9rem;
     }
 
@@ -454,29 +454,30 @@
 .compare-choose .compare-source {
     font-size: 1rem;
     line-height: 1.6;
+    margin-top: 1rem;
 }
 
-.compare-rivals .feature-card {
+.compare-rivals .link-card {
     padding: 1.25rem 1.375rem;
 }
 
-.compare-rivals .feature-card h3 {
+.compare-rivals .link-card h3 {
     font-size: 1.125rem;
     margin-bottom: 0.5rem;
 }
 
-.compare-rivals .feature-card p {
+.compare-rivals .link-card p {
     font-size: 1rem;
     line-height: 1.6;
 }
 
 /* The framework names in violet, like the site's labels; the hover keeps the
    cards' own colour. */
-.compare-rivals .feature-card h3 {
+.compare-rivals .link-card h3 {
     color: var(--label);
 }
 
-.compare-rivals .feature-card:hover h3 {
+.compare-rivals .link-card:hover h3 {
     color: var(--accent);
 }
 
@@ -489,13 +490,13 @@
         gap: 1rem;
     }
 
-    .compare-rivals .feature-card {
+    .compare-rivals .link-card {
         flex: 1;
         display: flex;
         flex-direction: column;
     }
 
-    .compare-rivals .feature-card p:last-child {
+    .compare-rivals .link-card p:last-child {
         margin-top: auto;
         padding-top: 0.5rem;
     }

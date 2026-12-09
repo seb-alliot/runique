@@ -8,27 +8,27 @@
     </p>
 
     <div class="demo-cards">
-        <a href="{% link "middleware_csrf" %}" class="feature-card">
+        <a href="{% link "middleware_csrf" %}" class="link-card">
             <h3>CSRF</h3>
             <p>{% if ui_lang == "fr" %}Protection automatique, transparente dans les formulaires via{% else %}Automatic protection — transparent in forms via{% endif %} <code>request.form("name")</code></p>
         </a>
-        <a href="{% link "middleware_csp" %}" class="feature-card">
+        <a href="{% link "middleware_csp" %}" class="link-card">
             <h3>CSP</h3>
             <p>{% if ui_lang == "fr" %}Content Security Policy : directives, nonce, profils prédéfinis{% else %}Content Security Policy — directives, nonce, predefined profiles{% endif %}</p>
         </a>
-        <a href="{% link "middleware_rate_limit" %}" class="feature-card">
+        <a href="{% link "middleware_rate_limit" %}" class="link-card">
             <h3>{% if ui_lang == "fr" %}Limitation de débit{% else %}Rate Limiter{% endif %}</h3>
             <p>{% if ui_lang == "fr" %}Limitation des requêtes par IP avec fenêtre glissante{% else %}Request limiting per IP with sliding window{% endif %}</p>
         </a>
-        <a href="{% link "middleware_login_guard" %}" class="feature-card">
+        <a href="{% link "middleware_login_guard" %}" class="link-card">
             <h3>Login Guard</h3>
             <p>{% if ui_lang == "fr" %}Anti brute force par nom d'utilisateur, avec blocage configurable{% else %}Anti brute-force by username — configurable lockout{% endif %}</p>
         </a>
-        <a href="{% link "middleware_hosts" %}" class="feature-card">
+        <a href="{% link "middleware_hosts" %}" class="link-card">
             <h3>{% if ui_lang == "fr" %}Validation des hôtes{% else %}Host Validation{% endif %}</h3>
             <p>{% if ui_lang == "fr" %}Validation des hôtes autorisés : jokers, ports, IPv6{% else %}Allowed hosts validation — wildcards, ports, IPv6{% endif %}</p>
         </a>
-        <a href="{% link "middleware_https" %}" class="feature-card">
+        <a href="{% link "middleware_https" %}" class="link-card">
             <h3>HTTPS</h3>
             <p>{% if ui_lang == "fr" %}Redirection HTTP → HTTPS et en-têtes de sécurité (HSTS){% else %}HTTP → HTTPS redirection and security headers (HSTS){% endif %}</p>
         </a>

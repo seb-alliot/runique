@@ -1,8 +1,8 @@
 // ── Onglets, groupe par groupe ───────────────────────────────
 (function () {
-    document.querySelectorAll<HTMLElement>('.hero-code, [data-tabs]').forEach(group => {
-        const tabs   = group.querySelectorAll<HTMLElement>('.hero-tab');
-        const panels = group.querySelectorAll<HTMLElement>('.hero-tab-panel');
+    document.querySelectorAll<HTMLElement>('.code-window, [data-tabs]').forEach(group => {
+        const tabs   = group.querySelectorAll<HTMLElement>('.site-tab');
+        const panels = group.querySelectorAll<HTMLElement>('.site-tab-panel');
         if (!tabs.length) return;
 
         const show = (target: string | undefined) => {
@@ -23,7 +23,7 @@
             const wanted = location.hash.slice(1);
             if (!wanted) return;
             const target = document.getElementById(wanted);
-            const panel = target && target.closest<HTMLElement>('.hero-tab-panel');
+            const panel = target && target.closest<HTMLElement>('.site-tab-panel');
             if (!panel || !group.contains(panel)) return;
             show(panel.dataset.panel);
             target.scrollIntoView();

@@ -135,7 +135,7 @@ runique_atomic.workspace = true
 instant-acme = { version = "0.8.5", features = ["rcgen"], optional = true }
 x509-parser = { version = "0.18", optional = true }
 axum-server = { version = "0.9", features = ["tls-rustls"], optional = true }
-rustls = { version = "=0.23.47", features = ["ring"], optional = true }
+rustls = { version = "=0.23.48", features = ["ring"], optional = true }
 
 # Reverse proxy to a local process (feature proxy): the client half of the
 # hyper-util that axum already pulls in for its server.
@@ -144,7 +144,7 @@ hyper-util = { version = "0.1", features = ["client-legacy", "http1", "tokio"], 
 # Feature proxy on Windows: who owns the socket listening on the upstream's
 # port (TCP tables, process snapshot, creation times).
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", optional = true, features = [
+windows-sys = { version = "0.101", optional = true, features = [
     "Win32_Foundation",
     "Win32_NetworkManagement_IpHelper",
     "Win32_Networking_WinSock",

@@ -40,17 +40,17 @@
         </div>
 
         {% if code_examples %}
-        <div class="hero-code">
-            <div class="hero-code-header">
-                <span class="hero-code-dots">● ● ●</span>
-                <div class="hero-code-tabs" role="tablist">
+        <div class="code-window">
+            <div class="code-window-header">
+                <span class="code-window-dots">● ● ●</span>
+                <div class="code-window-tabs" role="tablist">
                     {% for example in code_examples %}
-                    <button class="hero-tab{% if loop.first %} active{% endif %}" data-tab="{{ loop.index0 }}" role="tab">{% set tr_text = example.title %}{% include "utils/tr.html" %}</button>
+                    <button class="site-tab{% if loop.first %} active{% endif %}" data-tab="{{ loop.index0 }}" role="tab">{% set tr_text = example.title %}{% include "utils/tr.html" %}</button>
                     {% endfor %}
                 </div>
             </div>
             {% for example in code_examples %}
-            <pre class="hero-code-body hero-tab-panel{% if loop.first %} active{% endif %}" data-panel="{{ loop.index0 }}"><code class="language-{{ example.language }}">{{ example.code }}</code></pre>
+            <pre class="code-window-body site-tab-panel{% if loop.first %} active{% endif %}" data-panel="{{ loop.index0 }}"><code class="language-{{ example.language }}">{{ example.code }}</code></pre>
             {% endfor %}
         </div>
         {% endif %}

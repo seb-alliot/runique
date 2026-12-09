@@ -8,19 +8,19 @@
     </p>
 
     <div class="demo-cards">
-        <a href="{% link "force_404" %}" class="feature-card">
+        <a href="{% link "force_404" %}" class="link-card">
             <h3>{% if ui_lang == "fr" %}404 - Page introuvable{% else %}404 - Page Not Found{% endif %}</h3>
             <p>{% if ui_lang == "fr" %}Protection automatique, transparente dans les formulaires via{% else %}Automatic protection — transparent in forms via{% endif %} <code>request.form("name")</code></p>
         </a>
-        <a href="{% link "force_500" %}" class="feature-card">
+        <a href="{% link "force_500" %}" class="link-card">
             <h3>{% if ui_lang == "fr" %}500 - Erreur interne du serveur{% else %}500 - Internal Server Error{% endif %}</h3>
             <p>{% if ui_lang == "fr" %}Content Security Policy : directives, nonce, profils prédéfinis{% else %}Content Security Policy — directives, nonce, predefined profiles{% endif %}</p>
         </a>
-        <a href="{% link "force_429" %}" class="feature-card">
+        <a href="{% link "force_429" %}" class="link-card">
             <h3>{% if ui_lang == "fr" %}429 - Trop de requêtes{% else %}429 - Too Many Requests{% endif %}</h3>
             <p>{% if ui_lang == "fr" %}Limitation par IP avec fenêtre glissante{% else %}Rate limiting per IP with sliding window{% endif %}</p>
         </a>
-        <a href="{% link "test-502" %}" class="feature-card">
+        <a href="{% link "test-502" %}" class="link-card">
             <h3>{% if ui_lang == "fr" %}502 - Page d'erreur Nginx{% else %}502 - Nginx Error Page{% endif %}</h3>
             <p>{% if ui_lang == "fr" %}Voir le design de la page de maintenance{% else %}View the maintenance page design{% endif %}</p>
         </a>

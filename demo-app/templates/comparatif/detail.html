@@ -16,10 +16,10 @@
     <p class="compare-source"><a href="{% link "comparatif" %}">{% if ui_lang == "fr" %}← Choisir un framework web{% else %}← Choosing a web framework{% endif %}</a></p>
     <h1>Runique vs {{ rival }}</h1>
 
-    <nav class="hero-code-tabs compare-links" aria-label="{% if ui_lang == "fr" %}Comparaisons{% else %}Comparisons{% endif %}"
+    <nav class="code-window-tabs compare-links" aria-label="{% if ui_lang == "fr" %}Comparaisons{% else %}Comparisons{% endif %}"
          hx-boost="true" hx-target=".compare-page" hx-select=".compare-page" hx-swap="outerHTML show:window:top">
         {% for r in rivals %}
-        <a class="hero-tab{% if r[0] == rival_slug %} active{% endif %}" href="/comparatif/{{ r[0] }}">{{ r[1] }}</a>
+        <a class="site-tab{% if r[0] == rival_slug %} active{% endif %}" href="/comparatif/{{ r[0] }}">{{ r[1] }}</a>
         {% endfor %}
     </nav>
 

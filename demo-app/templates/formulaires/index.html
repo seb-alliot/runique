@@ -8,19 +8,19 @@
     </p>
 
     <div class="demo-cards">
-        <a href="{% link "test_fields" %}" class="feature-card">
+        <a href="{% link "test_fields" %}" class="link-card">
             <h3>{% if ui_lang == "fr" %}Rendu visuel des champs{% else %}Field visual rendering{% endif %}</h3>
             <p>{% if ui_lang == "fr" %}Aperçu de tous les types de champs de Runique{% else %}Preview of all field types available in Runique{% endif %}</p>
         </a>
-        <a href="{% link "formulaires_champs" %}" class="feature-card">
+        <a href="{% link "formulaires_champs" %}" class="link-card">
             <h3>{% if ui_lang == "fr" %}Déclarer un champ{% else %}Declare a field{% endif %}</h3>
             <p>{% if ui_lang == "fr" %}Déclaration manuelle ou avec la macro{% else %}Manual declaration and via the{% endif %} <code>#[form]</code>{% if ui_lang == "fr" %}{% else %} proc macro{% endif %}</p>
         </a>
-        <a href="{% link "formulaires_templates" %}" class="feature-card">
+        <a href="{% link "formulaires_templates" %}" class="link-card">
             <h3>{% if ui_lang == "fr" %}Rendu dans les templates{% else %}Rendering in templates{% endif %}</h3>
             <p><code>{% raw %}{%{% endraw %} form.mon_form {% raw %}%}{% endraw %}</code> vs <code>{% raw %}{%{% endraw %} form.nom_form.champ {% raw %}%}{% endraw %}</code></p>
         </a>
-        <a href="{% link "formulaires_helpers" %}" class="feature-card">
+        <a href="{% link "formulaires_helpers" %}" class="link-card">
             <h3>{% if ui_lang == "fr" %}Helpers et accès à l'URL{% else %}Helpers & URL access{% endif %}</h3>
             <p>{% if ui_lang == "fr" %}Conversions typées,{% else %}Typed conversions,{% endif %} <code>get_path()</code>, <code>get_query()</code> {% if ui_lang == "fr" %}et{% else %}and whitelisted{% endif %} <code>cleaned()</code>{% if ui_lang == "fr" %} en liste blanche{% else %}{% endif %}</p>
         </a>

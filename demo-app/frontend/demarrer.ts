@@ -176,11 +176,11 @@
             });
         }
 
-        // A slight parallax on the scene's background glow, unless motion is reduced.
+        // A slight parallax on the scene's background halo, unless motion is reduced.
         const mm = gsap.matchMedia();
         mm.add('(prefers-reduced-motion: no-preference)', () => {
-            gsap.to(stage.querySelector('.start-glow--a')!, { yPercent: 60, ease: 'none', scrollTrigger: { trigger: story, start: 'top bottom', end: 'bottom top', scrub: true } });
-            gsap.to(stage.querySelector('.start-glow--b')!, { yPercent: -60, ease: 'none', scrollTrigger: { trigger: story, start: 'top bottom', end: 'bottom top', scrub: true } });
+            gsap.to(stage.querySelector('.start-halo--a')!, { yPercent: 60, ease: 'none', scrollTrigger: { trigger: story, start: 'top bottom', end: 'bottom top', scrub: true } });
+            gsap.to(stage.querySelector('.start-halo--b')!, { yPercent: -60, ease: 'none', scrollTrigger: { trigger: story, start: 'top bottom', end: 'bottom top', scrub: true } });
         });
 
         // The first step plays as soon as the page opens, without waiting for a scroll.

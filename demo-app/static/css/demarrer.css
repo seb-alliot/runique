@@ -81,7 +81,7 @@
     background: var(--accent-soft);
 }
 
-/* --- Onglets des parcours (style des onglets du site, .hero-tab) --- */
+/* --- Onglets des parcours (style des onglets du site, .site-tab) --- */
 
 .start-tabs {
     margin-bottom: 1rem;
@@ -126,7 +126,7 @@
     background: var(--bg-base);
 }
 
-.start-glow {
+.start-halo {
     position: absolute;
     width: 14rem;
     height: 14rem;
@@ -136,13 +136,13 @@
     pointer-events: none;
 }
 
-.start-glow--a {
+.start-halo--a {
     top: -2rem;
     left: -3rem;
     background: var(--accent);
 }
 
-.start-glow--b {
+.start-halo--b {
     right: -3rem;
     bottom: -2rem;
     background: var(--accent-indigo);

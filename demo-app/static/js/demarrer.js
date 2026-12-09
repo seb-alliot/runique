@@ -85,7 +85,7 @@
                 prompt.textContent = `${source.dataset.cwd || cwd} $ `;
                 el.append(prompt);
             }
-            return { el, text, cmd };
+            return { el, text, cmd, source };
         }
         // A new line at the bottom of the terminal, which follows it like a real one.
         function push(el) {
@@ -105,7 +105,7 @@
             if (script && term) {
                 const cwd = script.dataset.cwd || '~';
                 const lines = [...script.content.querySelectorAll('p')].map(p => line(p, cwd));
-                for (const { el, text, cmd } of lines) {
+                for (const { el, text, cmd, source } of lines) {
                     if (cmd) {
                         const typed = document.createElement('span');
                         typed.className = 'start-typed';
@@ -123,7 +123,8 @@
                         typing.call(() => { caret.remove(); }, [], instant ? '>' : '+=0.25');
                     }
                     else {
-                        el.textContent = text;
+                        // Copied with its elements: an icon (a check) stays.
+                        el.replaceChildren(...[...source.childNodes].map(n => n.cloneNode(true)));
                         typing.call(() => { push(el); }, [], instant ? '>' : '+=0.18');
                     }
                 }
@@ -177,11 +178,11 @@
                 scrollTrigger: { trigger: story, start: 'top 65%', end: 'bottom 65%', scrub: true },
             });
         }
-        // A slight parallax on the scene's background glow, unless motion is reduced.
+        // A slight parallax on the scene's background halo, unless motion is reduced.
         const mm = gsap.matchMedia();
         mm.add('(prefers-reduced-motion: no-preference)', () => {
-            gsap.to(stage.querySelector('.start-glow--a'), { yPercent: 60, ease: 'none', scrollTrigger: { trigger: story, start: 'top bottom', end: 'bottom top', scrub: true } });
-            gsap.to(stage.querySelector('.start-glow--b'), { yPercent: -60, ease: 'none', scrollTrigger: { trigger: story, start: 'top bottom', end: 'bottom top', scrub: true } });
+            gsap.to(stage.querySelector('.start-halo--a'), { yPercent: 60, ease: 'none', scrollTrigger: { trigger: story, start: 'top bottom', end: 'bottom top', scrub: true } });
+            gsap.to(stage.querySelector('.start-halo--b'), { yPercent: -60, ease: 'none', scrollTrigger: { trigger: story, start: 'top bottom', end: 'bottom top', scrub: true } });
         });
         // The first step plays as soon as the page opens, without waiting for a scroll.
         if (steps[0])
