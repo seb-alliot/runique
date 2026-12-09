@@ -1,6 +1,6 @@
 /* =========================
     VARIABLES GLOBALES
-    Identité du site : encre + vert menthe.
+    Identité du site : encre + orange (#dc4c3d), menthe en second.
     Le thème sombre est celui par défaut ; [data-theme="light"] est posé
     par js/theme_init.js et js/theme.js.
    ========================= */
@@ -19,20 +19,20 @@
     --text-muted: #8b98a5;
     --text-dim:   #8b98a5;
     --text-nav:   #c3ccd5;
-    --label:      #7cc4ff;
+    --label:      #3ddc97;
 
     /* ── Accent ── */
-    --accent:         #3ddc97;
-    --accent-hover:   #6ae8b1;
-    --accent-indigo:  #7cc4ff;
+    --accent:         #dc4c3d;
+    --accent-hover:   #e5695b;
+    --accent-indigo:  #3ddc97;
     --accent-warning: #f5c451;
-    --accent-active:  rgba(61, 220, 151, 0.12);
-    --accent-soft:    rgba(61, 220, 151, 0.08);
-    --accent-ring:    rgba(61, 220, 151, 0.35);
+    --accent-active:  rgba(220, 76, 61, 0.12);
+    --accent-soft:    rgba(220, 76, 61, 0.08);
+    --accent-ring:    rgba(220, 76, 61, 0.35);
 
-    /* Texte sombre sur le menthe : le blanc n'y atteint pas 3:1. */
-    --btn-bg:   #3ddc97;
-    --btn-text: #04150e;
+    /* Texte sombre sur l'orange : le blanc n'y atteint que 4,1:1, le sombre 4,8:1. */
+    --btn-bg:   #dc4c3d;
+    --btn-text: #1a0604;
 
     /* ── Borders ── */
     --border:       rgba(139, 152, 165, 0.18);
@@ -68,7 +68,7 @@
     --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 0.75rem 2rem -1.25rem rgba(0, 0, 0, 0.6);
 
     /* -- color-card -- */
-    --card-color: #7cc4ff;
+    --card-color: #3ddc97;
 
     --shadow-message: rgba(255, 255, 255, 0.03);
 
@@ -86,7 +86,7 @@
     --code-header: rgba(255, 255, 255, 0.02);
     --code-muted:  #8b98a5;
     --code-strong: #e6edf3;
-    --code-accent: #3ddc97;
+    --code-accent: #dc4c3d;
 
     /* Coloration syntaxique */
     --syn-kw:   #ff8fa3;
@@ -121,17 +121,17 @@
     --text-muted: #4a5663;
     --text-dim:   #4a5663;
     --text-nav:   #2b3641;
-    --label:      #1d5fbf;
+    --label:      #0b7a53;
 
-    --accent:         #0b7a53;
-    --accent-hover:   #075f40;
-    --accent-indigo:  #1d5fbf;
+    --accent:         #b83a2c;
+    --accent-hover:   #962e22;
+    --accent-indigo:  #0b7a53;
     --accent-warning: #a15c00;
-    --accent-active:  rgba(11, 122, 83, 0.10);
-    --accent-soft:    rgba(11, 122, 83, 0.06);
-    --accent-ring:    rgba(11, 122, 83, 0.30);
+    --accent-active:  rgba(184, 58, 44, 0.10);
+    --accent-soft:    rgba(184, 58, 44, 0.06);
+    --accent-ring:    rgba(184, 58, 44, 0.30);
 
-    --btn-bg:   #0b7a53;
+    --btn-bg:   #b83a2c;
     --btn-text: #ffffff;
 
     --border:       rgba(15, 23, 32, 0.14);
@@ -142,7 +142,7 @@
     --warning-color: #a15c00;
     --danger:        #c8233f;
 
-    --card-color: #1d5fbf;
+    --card-color: #0b7a53;
     --shadow-message: rgba(0, 0, 0, 0.04);
     --shadow-card: 0 1px 2px rgba(15, 23, 32, 0.04), 0 0.75rem 2rem -1.25rem rgba(15, 23, 32, 0.18);
 
@@ -156,7 +156,7 @@
     --code-header: rgba(15, 23, 32, 0.03);
     --code-muted:  #5b6672;
     --code-strong: #0f1720;
-    --code-accent: #0b7a53;
+    --code-accent: #b83a2c;
 
     --syn-kw:   #b4234a;
     --syn-ty:   #1d5fbf;

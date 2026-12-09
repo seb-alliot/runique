@@ -398,7 +398,7 @@ code, pre {
 }
 
 .intro-title-em {
-    color: #3ddc97;
+    color: #dc4c3d;
 }
 
 .intro-lead {
@@ -455,12 +455,12 @@ code, pre {
 
 /* Sur l'image, toujours sombre : couleurs fixes, quel que soit le thème. */
 .intro-picture .button-link--primary {
-    background: #3ddc97;
-    color: #04150e;
+    background: #dc4c3d;
+    color: #1a0604;
 }
 
 .intro-picture .button-link--primary:hover {
-    background: #6ae8b1;
+    background: #e5695b;
 }
 
 .intro-picture .button-link--secondary {
