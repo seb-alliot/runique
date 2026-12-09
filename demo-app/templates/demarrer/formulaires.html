@@ -142,6 +142,7 @@
                 </ul>
                 <p>Either way, it's a <code>RuniqueForm</code>: the view builds it, validates it and renders it the same way.</p>
                 {% endif %}
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/formulaire{% else %}en/formulaire{% endif %}">{% if ui_lang == "fr" %}Formulaires{% else %}Forms{% endif %}</a></p>
             </article>
 
             {# 2 #}
@@ -170,6 +171,7 @@
 pub struct ArticleForm;
 
 impl RuniqueForm for ArticleForm {}</code></pre>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/model/formulaires{% else %}en/model/forms{% endif %}">{% if ui_lang == "fr" %}Lien avec les formulaires{% else %}Link with forms{% endif %}</a></p>
             </article>
 
             {# 3 #}
@@ -184,6 +186,7 @@ impl RuniqueForm for ArticleForm {}</code></pre>
                 {% endif %}
                 <pre class="start-cmd"><code>pub mod article;
 pub use article::ArticleForm;</code></pre>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/model/formulaires{% else %}en/model/forms{% endif %}">{% if ui_lang == "fr" %}Lien avec les formulaires{% else %}Link with forms{% endif %}</a></p>
             </article>
 
             {# 4 #}
@@ -212,6 +215,7 @@ pub use article::ArticleForm;</code></pre>
                 </ul>
                 <p>An error returned by <code>clean()</code> shows under its field.</p>
                 {% endif %}
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/formulaire/trait{% else %}en/formulaire/trait{% endif %}">{% if ui_lang == "fr" %}Trait <code>RuniqueForm</code>{% else %}<code>RuniqueForm</code> trait{% endif %}</a></p>
             </article>
 
             {# 5 #}
@@ -234,6 +238,7 @@ pub use article::ArticleForm;</code></pre>
                     <li><code>save</code> writes the row. <code>Err(form)</code> if the database refuses (a unique constraint, for instance): the error is already set on the form</li>
                 </ul>
                 {% endif %}
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/formulaire/prisme{% else %}en/formulaire/prisme{% endif %}">{% if ui_lang == "fr" %}Extraction de formulaire{% else %}Form extraction{% endif %}</a></p>
             </article>
 
             {# 6 #}
@@ -253,6 +258,7 @@ pub use article::ArticleForm;</code></pre>
 
 {% if ui_lang == "fr" %}// ou GET et POST seulement{% else %}// or GET and POST only{% endif %}
 "/article" =&gt; get(nouvel_article).post(nouvel_article), name = "article",</code></pre>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/routing/macros{% else %}en/routing/macros{% endif %}">{% if ui_lang == "fr" %}Macros de routage{% else %}Routing macros{% endif %}</a></p>
             </article>
 
             {# 7 #}
@@ -263,16 +269,17 @@ pub use article::ArticleForm;</code></pre>
                 <p><code>&#123;% form.article_form %&#125;</code> rend tout le formulaire : les champs, leurs libellés, les erreurs et le jeton CSRF. Le nom est celui donné dans <code>context_update!</code>.</p>
                 <p>Pour placer les champs toi-même : <code>&#123;% form.article_form.titre %&#125;</code>, champ par champ. Le premier champ déclaré emporte avec lui le jeton CSRF : rends-le toujours. Les scripts du formulaire se placent avec <code>&#123;% form.article_form.js %&#125;</code>.</p>
                 <p>Ces balises ne sont pas du Tera : au chargement des templates, le préprocesseur de Runique les réécrit en filtre <code>form</code>.</p>
-                <pre class="start-cmd"><code>&#123;% form.article_form %&#125;        →  {% raw %}{{ article_form | form }}{% endraw %}
-&#123;% form.article_form.titre %&#125;  →  {% raw %}{{ article_form | form(field='titre') }}{% endraw %}</code></pre>
+                <pre class="start-cmd"><code>&#123;% form.article_form %&#125;        <span class="start-arrow" aria-hidden="true"></span>  {% raw %}{{ article_form | form }}{% endraw %}
+&#123;% form.article_form.titre %&#125;  <span class="start-arrow" aria-hidden="true"></span>  {% raw %}{{ article_form | form(field='titre') }}{% endraw %}</code></pre>
                 {% else %}
                 <h2>Render it</h2>
                 <p><code>&#123;% form.article_form %&#125;</code> renders the whole form: the fields, their labels, the errors and the CSRF token. The name is the one given in <code>context_update!</code>.</p>
                 <p>To place the fields yourself: <code>&#123;% form.article_form.titre %&#125;</code>, field by field. The first declared field carries the CSRF token with it: always render it. The form's scripts go where you put <code>&#123;% form.article_form.js %&#125;</code>.</p>
                 <p>These tags aren't Tera: when the templates load, Runique's preprocessor rewrites them into the <code>form</code> filter.</p>
-                <pre class="start-cmd"><code>&#123;% form.article_form %&#125;        →  {% raw %}{{ article_form | form }}{% endraw %}
-&#123;% form.article_form.titre %&#125;  →  {% raw %}{{ article_form | form(field='titre') }}{% endraw %}</code></pre>
+                <pre class="start-cmd"><code>&#123;% form.article_form %&#125;        <span class="start-arrow" aria-hidden="true"></span>  {% raw %}{{ article_form | form }}{% endraw %}
+&#123;% form.article_form.titre %&#125;  <span class="start-arrow" aria-hidden="true"></span>  {% raw %}{{ article_form | form(field='titre') }}{% endraw %}</code></pre>
                 {% endif %}
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/formulaire/templates{% else %}en/formulaire/templates{% endif %}">{% if ui_lang == "fr" %}Rendu dans les templates{% else %}Template rendering{% endif %}</a> · <a href="/docs/{% if ui_lang == "fr" %}fr/template/tags{% else %}en/template/tags{% endif %}">{% if ui_lang == "fr" %}Tags Django-like{% else %}Django-like tags{% endif %}</a></p>
             </article>
 
             {# 8 #}
@@ -295,6 +302,7 @@ pub use article::ArticleForm;</code></pre>
                 </ul>
                 <p><code>.no_hash()</code>: the password stays as typed, to be compared, never stored.</p>
                 {% endif %}
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/formulaire/trait{% else %}en/formulaire/trait{% endif %}">{% if ui_lang == "fr" %}Trait <code>RuniqueForm</code>{% else %}<code>RuniqueForm</code> trait{% endif %}</a></p>
             </article>
 
             {# 9 #}
@@ -307,6 +315,7 @@ pub use article::ArticleForm;</code></pre>
                 <h2>Without a table, you read the values</h2>
                 <p>The view starts the same way: <code>request.form</code>, then <code>try_form</code>. But a form without a model has no <code>save</code>: you read the validated values with <code>cleaned::&lt;T&gt;("name")</code> and do what you need with them. Here, <code>sign_in</code> checks the account and opens the session.</p>
                 {% endif %}
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/formulaire/helpers{% else %}en/formulaire/helpers{% endif %}">{% if ui_lang == "fr" %}Helpers de conversion typée{% else %}Typed conversion helpers{% endif %}</a></p>
             </article>
 {% endblock %}
 

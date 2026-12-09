@@ -156,7 +156,9 @@
         const terminal = layers.get('terminal');
         if (terminal)
             gsap.set(terminal, { yPercent: 100 });
-        gsap.set(appearing, { display: 'none', autoAlpha: 0 });
+        // A page where no file appears (Installer) has none: GSAP warns on an empty target.
+        if (appearing.length)
+            gsap.set(appearing, { display: 'none', autoAlpha: 0 });
         // Each step takes the scene when it reaches the reading line.
         steps.forEach(step => {
             ScrollTrigger.create({

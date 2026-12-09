@@ -99,7 +99,7 @@
                                 <strong>rust-analyzer</strong>
                                 <small>{% if ui_lang == "fr" %}Extension installée{% else %}Extension installed{% endif %}</small>
                             </span>
-                            <span class="start-ext-check">✓</span>
+                            <span class="start-ext-check" aria-hidden="true"></span>
                         </div>
                         <div class="start-file" data-layer="file-env">
                             <div class="start-file-tab">.env</div>
@@ -142,7 +142,7 @@
                 <div class="start-site">
                     <div class="start-site-debug">Debug mode enabled</div>
                     <div class="start-site-body">
-                        <div class="start-site-header"><img src="{% media "start_runique.avif" %}" alt=""></div>
+                        <div class="start-site-header"><img src="{% media "runique_hero_portrait.jpg" %}" alt=""></div>
                         <div class="start-site-card">
                             <p class="start-site-title">Welcome to Runique</p>
                             <p class="start-site-lead">A web framework inspired by Django.</p>
@@ -185,10 +185,10 @@
                 <p class="start-step-num">02</p>
                 {% if ui_lang == "fr" %}
                 <h2>Ouvre le terminal intégré</h2>
-                <p>Toutes les commandes qui suivent se tapent dans le terminal de l'éditeur. Dans VS Code, Cursor et Antigravity, il s'ouvre avec <kbd>Ctrl</kbd> + <kbd>`</kbd>, ou par le menu <em>Terminal → Nouveau terminal</em>.</p>
+                <p>Toutes les commandes qui suivent se tapent dans le terminal de l'éditeur. Dans VS Code, Cursor et Antigravity, il s'ouvre avec <kbd>Ctrl</kbd> + <kbd>`</kbd>, ou par le menu <em>Terminal <span class="start-arrow" aria-hidden="true"></span> Nouveau terminal</em>.</p>
                 {% else %}
                 <h2>Open the built-in terminal</h2>
-                <p>Every command that follows is typed in the editor's terminal. In VS Code, Cursor and Antigravity it opens with <kbd>Ctrl</kbd> + <kbd>`</kbd>, or from the <em>Terminal → New Terminal</em> menu.</p>
+                <p>Every command that follows is typed in the editor's terminal. In VS Code, Cursor and Antigravity it opens with <kbd>Ctrl</kbd> + <kbd>`</kbd>, or from the <em>Terminal <span class="start-arrow" aria-hidden="true"></span> New Terminal</em> menu.</p>
                 {% endif %}
                 <template class="start-term" data-cwd="~">
                     <p data-cmd>echo "Runique"</p>
@@ -221,6 +221,7 @@
                     <p class="start-dim">…</p>
                     <p class="start-ok">Rust is installed now. Great!</p>
                 </template>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/installation/prerequis{% else %}en/installation/prerequisites{% endif %}">{% if ui_lang == "fr" %}Prérequis &amp; premier projet{% else %}Prerequisites &amp; first project{% endif %}</a></p>
             </article>
 
             {# 4 #}
@@ -252,6 +253,7 @@
                     <p class="start-dim">…</p>
                     <p class="start-ok">  Installed package `runique-cli v0.1.0` (executable `runique`)</p>
                 </template>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/installation/cli{% else %}en/installation/cli{% endif %}">{% if ui_lang == "fr" %}CLI Runique{% else %}Runique CLI{% endif %}</a></p>
             </article>
 
             {# 5 #}
@@ -282,6 +284,7 @@
                     <p>  runique migration up</p>
                     <p>  cargo run</p>
                 </template>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/installation/prerequis{% else %}en/installation/prerequisites{% endif %}">{% if ui_lang == "fr" %}Prérequis &amp; premier projet{% else %}Prerequisites &amp; first project{% endif %}</a></p>
             </article>
 
             {# 6 #}
@@ -320,6 +323,7 @@
                 </dl>
                 <p>The commented lines (database connections, upload size) are explained in the file itself: uncomment them when you need them.</p>
                 {% endif %}
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/env/application{% else %}en/env/application{% endif %}">{% if ui_lang == "fr" %}Application, Serveur &amp; Base de données{% else %}Application, Server &amp; Database{% endif %}</a></p>
             </article>
 
             {# 7 #}
@@ -358,6 +362,7 @@ runique migration up</code></pre>
                     <p class="start-dim">…</p>
                     <p class="start-ok">{% if ui_lang == "fr" %}Migration terminée.{% else %}Migration complete.{% endif %}</p>
                 </template>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/installation/migrations{% else %}en/installation/migrations{% endif %}">{% if ui_lang == "fr" %}Migrations{% else %}Migrations{% endif %}</a></p>
             </article>
 
             {# 8 #}
@@ -379,36 +384,37 @@ runique migration up</code></pre>
                     <p data-cmd>runique create-superuser</p>
                     {% if ui_lang == "fr" %}
                     <p>=== Créer un superutilisateur ===</p>
-                    <p><span class="start-ok">✔</span> [1/5] Algorithme de hachage · Argon2 (recommandé)</p>
-                    <p><span class="start-ok">✔</span> [2/5] Nom d'utilisateur · admin</p>
-                    <p><span class="start-ok">✔</span> [3/5] Email · admin@example.com</p>
-                    <p><span class="start-ok">✔</span> [4/5] Mot de passe · ********</p>
-                    <p><span class="start-ok">✔</span> [5/5] Confirmer le mot de passe · ********</p>
+                    <p><span class="start-ok"><span class="start-check" aria-hidden="true"></span></span> [1/5] Algorithme de hachage · Argon2 (recommandé)</p>
+                    <p><span class="start-ok"><span class="start-check" aria-hidden="true"></span></span> [2/5] Nom d'utilisateur · admin</p>
+                    <p><span class="start-ok"><span class="start-check" aria-hidden="true"></span></span> [3/5] Email · admin@example.com</p>
+                    <p><span class="start-ok"><span class="start-check" aria-hidden="true"></span></span> [4/5] Mot de passe · ********</p>
+                    <p><span class="start-ok"><span class="start-check" aria-hidden="true"></span></span> [5/5] Confirmer le mot de passe · ********</p>
                     <p class="start-dim">──────────────────────────────────</p>
                     <p>  Algorithme  : Argon2</p>
                     <p>  Utilisateur : admin</p>
                     <p>  Email       : admin@example.com</p>
                     <p>  Mot de passe : ••••••••</p>
                     <p class="start-dim">──────────────────────────────────</p>
-                    <p><span class="start-ok">✔</span> Action · Confirmer et créer</p>
-                    <p class="start-ok">✓ Superutilisateur créé avec succès !</p>
+                    <p><span class="start-ok"><span class="start-check" aria-hidden="true"></span></span> Action · Confirmer et créer</p>
+                    <p class="start-ok"><span class="start-check" aria-hidden="true"></span> Superutilisateur créé avec succès !</p>
                     {% else %}
                     <p>=== Create Superuser ===</p>
-                    <p><span class="start-ok">✔</span> [1/5] Hashing algorithm · Argon2 (recommended)</p>
-                    <p><span class="start-ok">✔</span> [2/5] Username · admin</p>
-                    <p><span class="start-ok">✔</span> [3/5] Email · admin@example.com</p>
-                    <p><span class="start-ok">✔</span> [4/5] Password · ********</p>
-                    <p><span class="start-ok">✔</span> [5/5] Confirm password · ********</p>
+                    <p><span class="start-ok"><span class="start-check" aria-hidden="true"></span></span> [1/5] Hashing algorithm · Argon2 (recommended)</p>
+                    <p><span class="start-ok"><span class="start-check" aria-hidden="true"></span></span> [2/5] Username · admin</p>
+                    <p><span class="start-ok"><span class="start-check" aria-hidden="true"></span></span> [3/5] Email · admin@example.com</p>
+                    <p><span class="start-ok"><span class="start-check" aria-hidden="true"></span></span> [4/5] Password · ********</p>
+                    <p><span class="start-ok"><span class="start-check" aria-hidden="true"></span></span> [5/5] Confirm password · ********</p>
                     <p class="start-dim">──────────────────────────────────</p>
                     <p>  Algorithm   : Argon2</p>
                     <p>  Username    : admin</p>
                     <p>  Email       : admin@example.com</p>
                     <p>  Password    : ••••••••</p>
                     <p class="start-dim">──────────────────────────────────</p>
-                    <p><span class="start-ok">✔</span> Action · Confirm and create</p>
-                    <p class="start-ok">✓ Superuser created successfully!</p>
+                    <p><span class="start-ok"><span class="start-check" aria-hidden="true"></span></span> Action · Confirm and create</p>
+                    <p class="start-ok"><span class="start-check" aria-hidden="true"></span> Superuser created successfully!</p>
                     {% endif %}
                 </template>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/installation/cli{% else %}en/installation/cli{% endif %}">{% if ui_lang == "fr" %}CLI Runique{% else %}Runique CLI{% endif %}</a></p>
             </article>
 
             {# 9 #}
@@ -463,6 +469,7 @@ runique migration up</code></pre>
                     <p class="start-dim">              └──&gt; ctrl + c to stop</p>
                     {% endif %}
                 </template>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/installation/prerequis{% else %}en/installation/prerequisites{% endif %}">{% if ui_lang == "fr" %}Prérequis &amp; premier projet{% else %}Prerequisites &amp; first project{% endif %}</a></p>
             </article>
 {% endblock %}
 
@@ -476,7 +483,7 @@ runique migration up</code></pre>
         <p>The project runs: declare your first model, the next tab shows how.</p>
         {% endif %}
         <div class="start-end-actions">
-            <a class="hero-btn hero-btn--primary" href="{% link "start_models" %}">{% if ui_lang == "fr" %}Les modèles →{% else %}Models →{% endif %}</a>
+            <a class="hero-btn hero-btn--primary" href="{% link "start_models" %}">{% if ui_lang == "fr" %}Les modèles{% else %}Models{% endif %} <span class="start-arrow" aria-hidden="true"></span></a>
             <a class="hero-btn hero-btn--secondary" href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}">Documentation</a>
         </div>
     </section>

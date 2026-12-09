@@ -57,6 +57,11 @@
     /* ── Shapes ── */
     --radius:    0.75rem;
     --radius-sm: 0.5rem;
+
+    /* ── Boutons : une taille réglée pour tout le site (hors admin) ── */
+    --btn-height:    2.75rem;
+    --btn-height-sm: 2.25rem;
+    --btn-min-width: 10rem;
     --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 0.75rem 2rem -1.25rem rgba(0, 0, 0, 0.6);
 
     /* -- color-card -- */

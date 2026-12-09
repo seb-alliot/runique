@@ -130,6 +130,7 @@
         created_at: datetime  [auto_now],
     }
 }</code></pre>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/model/dsl{% else %}en/model/dsl{% endif %}">{% if ui_lang == "fr" %}DSL <code>model!</code> &amp; <code>extend!</code>{% else %}<code>model!</code> DSL &amp; <code>extend!</code>{% endif %}</a></p>
             </article>
 
             {# 2 #}
@@ -143,6 +144,7 @@
                 <p><code>runique new</code> left <code>src/entities/mod.rs</code> empty. One line per model, so that Rust compiles the file with the rest of the project.</p>
                 {% endif %}
                 <pre class="start-cmd"><code>pub mod article;</code></pre>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/model/dsl{% else %}en/model/dsl{% endif %}">{% if ui_lang == "fr" %}DSL <code>model!</code> &amp; <code>extend!</code>{% else %}<code>model!</code> DSL &amp; <code>extend!</code>{% endif %}</a></p>
             </article>
 
             {# 3 #}
@@ -176,6 +178,7 @@
                     <p>Apply the pending migrations with: runique migration up</p>
                     {% endif %}
                 </template>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/installation/migrations{% else %}en/installation/migrations{% endif %}">{% if ui_lang == "fr" %}Migrations{% else %}Migrations{% endif %}</a></p>
             </article>
 
             {# 4 #}
@@ -203,6 +206,7 @@
                     <p class="start-ok">Migration complete.</p>
                     {% endif %}
                 </template>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/installation/cli{% else %}en/installation/cli{% endif %}">{% if ui_lang == "fr" %}CLI Runique{% else %}Runique CLI{% endif %}</a></p>
             </article>
 
             {# 5 #}
@@ -216,6 +220,7 @@
                 <p>The model evolves: a summary, optional. It is declared <code>nullable</code>, since the articles already in the database have no value for it.</p>
                 {% endif %}
                 <pre class="start-cmd"><code>resume:     textarea  [nullable],</code></pre>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/model/dsl{% else %}en/model/dsl{% endif %}">{% if ui_lang == "fr" %}DSL <code>model!</code> &amp; <code>extend!</code>{% else %}<code>model!</code> DSL &amp; <code>extend!</code>{% endif %}</a></p>
             </article>
 
             {# 6 #}
@@ -256,6 +261,7 @@ runique migration down</code></pre>
                     <p class="start-dim">…</p>
                     <p class="start-ok">{% if ui_lang == "fr" %}Retour arrière terminé.{% else %}Rollback complete.{% endif %}</p>
                 </template>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/installation/migrations{% else %}en/installation/migrations{% endif %}">{% if ui_lang == "fr" %}Migrations{% else %}Migrations{% endif %}</a></p>
             </article>
 {% endblock %}
 
@@ -269,7 +275,7 @@ runique migration down</code></pre>
         <p>Field types, options, relations and enums are detailed in the models documentation.</p>
         {% endif %}
         <div class="start-end-actions">
-            <a class="hero-btn hero-btn--primary" href="{% link "start_forms" %}">{% if ui_lang == "fr" %}Les formulaires →{% else %}Forms →{% endif %}</a>
+            <a class="hero-btn hero-btn--primary" href="{% link "start_forms" %}">{% if ui_lang == "fr" %}Les formulaires{% else %}Forms{% endif %} <span class="start-arrow" aria-hidden="true"></span></a>
             <a class="hero-btn hero-btn--secondary" href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/model/dsl">{% if ui_lang == "fr" %}La syntaxe de model!{% else %}The model! syntax{% endif %}</a>
             <a class="hero-btn hero-btn--secondary" href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/orm">ORM</a>
         </div>

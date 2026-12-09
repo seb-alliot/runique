@@ -440,8 +440,10 @@ code, pre {
     align-items: center;
     justify-content: center;
     gap: 0.4rem;
-    min-height: 2.875rem;
+    min-height: var(--btn-height);
+    min-width: min(var(--btn-min-width), 100%);
     padding: 0 1.35rem;
+    text-align: center;
     border: 1px solid transparent;
     border-radius: 999px;
     font-weight: 600;
@@ -1597,7 +1599,8 @@ footer strong {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-height: 2.75rem;
+    min-height: var(--btn-height);
+    min-width: min(var(--btn-min-width), 100%);
     padding: 0 1.25rem;
     border-radius: var(--radius-sm);
     font: inherit;
@@ -1628,7 +1631,8 @@ footer strong {
 }
 
 .btn-sm {
-    min-height: 2.25rem;
+    min-height: var(--btn-height-sm);
+    min-width: 0;
     padding: 0 0.75rem;
     font-size: 0.875rem;
 }

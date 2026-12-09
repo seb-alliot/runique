@@ -1,0 +1,78 @@
+/* Page crédits : reprend la mise en page de la page confidentialité (rgpd.css),
+   avec la ligne d'auteur et de licence, et le texte de licence dépliable. */
+
+.content .credits-item h2 a {
+    color: var(--accent);
+}
+
+.content .credits-item h2 a:hover {
+    text-decoration: underline;
+}
+
+.content .credits-meta {
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    color: var(--label);
+}
+
+.credits-license {
+    margin-top: 0.5rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+}
+
+.credits-license summary {
+    padding: 0.5rem 0.875rem;
+    font-size: 0.875rem;
+    color: var(--text-muted);
+    cursor: pointer;
+}
+
+.credits-license summary:hover {
+    color: var(--text-main);
+}
+
+.credits-license pre {
+    margin: 0;
+    padding: 0.875rem;
+    overflow-x: auto;
+    border-top: 1px solid var(--border);
+    background: var(--bg-code);
+    color: var(--text-code);
+    font-size: 0.75rem;
+    line-height: 1.6;
+    white-space: pre-wrap;
+}
+
+/* Encadré de remerciement : les crates sur lesquelles Runique repose. */
+.credits-thanks {
+  margin: 0.7rem;
+  padding: 1.2rem;
+}
+
+.content .credits-thanks p {
+    color: var(--text-muted);
+    line-height: 1.65;
+}
+
+.credits-crates {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+    margin-top: 0.75rem;
+    list-style: none;
+}
+
+.credits-crates li {
+    color: var(--text-muted);
+    font-size: 0.9375rem;
+    line-height: 1.5;
+}
+
+.credits-crates a {
+    font-weight: 600;
+}
+
+@media (min-width: 40rem) {
+    .credits-crates { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

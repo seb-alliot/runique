@@ -272,8 +272,8 @@ fn write_project_files(project_dir: &Path, name: &str, version: &str) -> Result<
             "static/css/forms/forms-label.css",
         ),
         (
-            include_bytes!("starter/image/runique.avif"),
-            "media/runique.avif",
+            include_bytes!("starter/image/runique.jpg"),
+            "media/runique.jpg",
         ),
         (
             include_bytes!("starter/image/favicon.ico"),

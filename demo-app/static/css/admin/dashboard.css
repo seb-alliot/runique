@@ -292,6 +292,8 @@ main {
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    /* Hors de la taille réglée du site (main.css) : l'admin garde la sienne. */
+    min-width: 0;
     padding: 0.75rem 1.5rem;
     border-radius: 12px;
     font-weight: 600;

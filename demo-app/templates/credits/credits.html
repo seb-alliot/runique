@@ -1,0 +1,228 @@
+{% extends "index.html" %}
+
+{% block style %}
+    {{ super() }}
+    <link rel="stylesheet" href="{% static "css/rgpd.css" %}">
+    <link rel="stylesheet" href="{% static "css/credits.css" %}">
+{% endblock %}
+
+{% block content %}
+<div class="content rgpd credits">
+    <header class="rgpd-header">
+        <h1>{{ title }}</h1>
+        {% if ui_lang == "fr" %}
+        <p class="rgpd-lead">
+            runique.io sert ces bibliothèques et ces icônes depuis son propre serveur, sans CDN.
+            Merci à leurs auteurs : voici qui ils sont, et sous quelle licence chacune est utilisée.
+        </p>
+        <p class="rgpd-updated">Dernière mise à jour : 9 décembre 2026</p>
+        {% else %}
+        <p class="rgpd-lead">
+            runique.io serves these libraries and icons from its own server, without a CDN.
+            Thanks to their authors: here is who they are, and the license each one is used under.
+        </p>
+        <p class="rgpd-updated">Last updated: December 9, 2026</p>
+        {% endif %}
+    </header>
+
+    {% if ui_lang == "fr" %}
+    <section class="rgpd-section credits-item">
+        <h2><a href="https://icons.papillon.bzh" target="_blank" rel="noopener">Papicons</a></h2>
+        <p class="credits-meta">Icônes · © 2025 Association Papillon · <a href="https://github.com/PapillonApp/papicons" target="_blank" rel="noopener">GitHub</a> · <a href="https://opensource.org/license/mit" target="_blank" rel="noopener">MIT</a></p>
+        <p>Les icônes du site et des pages Démarrer, servies depuis runique.io.</p>
+        <details class="credits-license">
+            <summary>Texte de la licence</summary>
+            <pre>MIT License
+
+Copyright (c) 2025 Association Papillon
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the &quot;Software&quot;), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED &quot;AS IS&quot;, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre>
+        </details>
+    </section>
+
+    <section class="rgpd-section credits-item">
+        <h2><a href="https://gsap.com" target="_blank" rel="noopener">GSAP &amp; ScrollTrigger</a></h2>
+        <p class="credits-meta">3.15.1 · © 2026 GreenSock · <a href="https://gsap.com/standard-license" target="_blank" rel="noopener">GSAP Standard License</a></p>
+        <p>Les animations des pages Démarrer. Licence gratuite, mais pas une licence libre : ses conditions sont sur le site de GSAP.</p>
+    </section>
+
+    <section class="rgpd-section credits-item">
+        <h2><a href="https://htmx.org" target="_blank" rel="noopener">htmx</a></h2>
+        <p class="credits-meta">2.0.4 · Big Sky Software · <a href="https://opensource.org/license/0bsd" target="_blank" rel="noopener">0BSD</a></p>
+        <p>Les onglets et la navigation sans rechargement complet de la page.</p>
+    </section>
+
+    <section class="rgpd-section credits-item">
+        <h2><a href="https://highlightjs.org" target="_blank" rel="noopener">highlight.js</a></h2>
+        <p class="credits-meta">11.9.0 · © 2006 Ivan Sagalaev et contributeurs · <a href="https://opensource.org/license/bsd-3-clause" target="_blank" rel="noopener">BSD-3-Clause</a></p>
+        <p>La coloration du code de la documentation, avec son thème GitHub Dark.</p>
+        <details class="credits-license">
+            <summary>Texte de la licence</summary>
+            <pre>BSD 3-Clause License
+
+Copyright (c) 2006, Ivan Sagalaev.
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+* Redistributions of source code must retain the above copyright notice, this
+  list of conditions and the following disclaimer.
+
+* Redistributions in binary form must reproduce the above copyright notice,
+  this list of conditions and the following disclaimer in the documentation
+  and/or other materials provided with the distribution.
+
+* Neither the name of the copyright holder nor the names of its
+  contributors may be used to endorse or promote products derived from
+  this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS &quot;AS IS&quot;
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.</pre>
+        </details>
+    </section>
+
+    <section class="rgpd-section credits-item">
+        <h2><a href="https://github.com/seb-alliot/runique" target="_blank" rel="noopener">Runique</a></h2>
+        <p class="credits-meta">© 2026 Sébastien Alliot · <a href="https://opensource.org/license/mit" target="_blank" rel="noopener">MIT</a></p>
+        <p>Le framework qui fait tourner ce site, et le site lui-même.</p>
+    </section>
+    {% else %}
+    <section class="rgpd-section credits-item">
+        <h2><a href="https://icons.papillon.bzh" target="_blank" rel="noopener">Papicons</a></h2>
+        <p class="credits-meta">Icons · © 2025 Association Papillon · <a href="https://github.com/PapillonApp/papicons" target="_blank" rel="noopener">GitHub</a> · <a href="https://opensource.org/license/mit" target="_blank" rel="noopener">MIT</a></p>
+        <p>The icons of the site and of the Get started pages, served from runique.io.</p>
+        <details class="credits-license">
+            <summary>License text</summary>
+            <pre>MIT License
+
+Copyright (c) 2025 Association Papillon
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the &quot;Software&quot;), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED &quot;AS IS&quot;, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre>
+        </details>
+    </section>
+
+    <section class="rgpd-section credits-item">
+        <h2><a href="https://gsap.com" target="_blank" rel="noopener">GSAP &amp; ScrollTrigger</a></h2>
+        <p class="credits-meta">3.15.1 · © 2026 GreenSock · <a href="https://gsap.com/standard-license" target="_blank" rel="noopener">GSAP Standard License</a></p>
+        <p>The animations of the Get started pages. A no-charge license, but not an open-source one: its terms are on GSAP's site.</p>
+    </section>
+
+    <section class="rgpd-section credits-item">
+        <h2><a href="https://htmx.org" target="_blank" rel="noopener">htmx</a></h2>
+        <p class="credits-meta">2.0.4 · Big Sky Software · <a href="https://opensource.org/license/0bsd" target="_blank" rel="noopener">0BSD</a></p>
+        <p>Tabs and navigation without a full page reload.</p>
+    </section>
+
+    <section class="rgpd-section credits-item">
+        <h2><a href="https://highlightjs.org" target="_blank" rel="noopener">highlight.js</a></h2>
+        <p class="credits-meta">11.9.0 · © 2006 Ivan Sagalaev and contributors · <a href="https://opensource.org/license/bsd-3-clause" target="_blank" rel="noopener">BSD-3-Clause</a></p>
+        <p>Code highlighting in the documentation, with its GitHub Dark theme.</p>
+        <details class="credits-license">
+            <summary>License text</summary>
+            <pre>BSD 3-Clause License
+
+Copyright (c) 2006, Ivan Sagalaev.
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+* Redistributions of source code must retain the above copyright notice, this
+  list of conditions and the following disclaimer.
+
+* Redistributions in binary form must reproduce the above copyright notice,
+  this list of conditions and the following disclaimer in the documentation
+  and/or other materials provided with the distribution.
+
+* Neither the name of the copyright holder nor the names of its
+  contributors may be used to endorse or promote products derived from
+  this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS &quot;AS IS&quot;
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.</pre>
+        </details>
+    </section>
+
+    <section class="rgpd-section credits-item">
+        <h2><a href="https://github.com/seb-alliot/runique" target="_blank" rel="noopener">Runique</a></h2>
+        <p class="credits-meta">© 2026 Sébastien Alliot · <a href="https://opensource.org/license/mit" target="_blank" rel="noopener">MIT</a></p>
+        <p>The framework that runs this site, and the site itself.</p>
+    </section>
+    {% endif %}
+
+    <aside class="rgpd-card credits-thanks">
+        <h2>{% if ui_lang == "fr" %}Merci{% else %}Thank you{% endif %}</h2>
+        {% if ui_lang == "fr" %}
+        <p>Merci aux piliers de Runique, sans qui rien de tout ça n'existerait :</p>
+        {% else %}
+        <p>Thanks to Runique's pillars, without which none of this would exist:</p>
+        {% endif %}
+        <ul class="credits-crates">
+            <li><a href="https://github.com/tokio-rs/axum" target="_blank" rel="noopener">Axum</a> <span class="credits-meta">0.8.9 · MIT</span><br>{% if ui_lang == "fr" %}le routage et les requêtes HTTP{% else %}routing and HTTP requests{% endif %}</li>
+            <li><a href="https://tokio.rs" target="_blank" rel="noopener">Tokio</a> <span class="credits-meta">1.54.1 · MIT</span><br>{% if ui_lang == "fr" %}l'exécution asynchrone{% else %}the async runtime{% endif %}</li>
+            <li><a href="https://keats.github.io/tera/" target="_blank" rel="noopener">Tera</a> <span class="credits-meta">2.4.0 · MIT</span><br>{% if ui_lang == "fr" %}les templates{% else %}templates{% endif %}</li>
+            <li><a href="https://www.sea-ql.org/SeaORM/" target="_blank" rel="noopener">SeaORM</a> <span class="credits-meta">2.0.4 · MIT / Apache-2.0</span><br>{% if ui_lang == "fr" %}la base de données et les migrations{% else %}the database and migrations{% endif %}</li>
+            <li><a href="https://github.com/tower-rs/tower" target="_blank" rel="noopener">Tower</a> <span class="credits-meta">0.5.3 · tower-http 0.7.1 · MIT</span><br>{% if ui_lang == "fr" %}la pile de middlewares sous Axum{% else %}the middleware stack under Axum{% endif %}</li>
+            <li><a href="https://serde.rs" target="_blank" rel="noopener">Serde</a> <span class="credits-meta">1.0.229 · MIT / Apache-2.0</span><br>{% if ui_lang == "fr" %}la sérialisation : contexte des templates, formulaires, JSON{% else %}serialization: template context, forms, JSON{% endif %}</li>
+        </ul>
+        {% if ui_lang == "fr" %}
+        <p>Et merci à toutes les autres crates de son <a href="https://github.com/seb-alliot/runique/blob/main/runique/Cargo.toml" target="_blank" rel="noopener"><code>Cargo.toml</code></a> : moins visibles, elles font tourner chaque page tout autant.</p>
+        {% else %}
+        <p>And thanks to every other crate in its <a href="https://github.com/seb-alliot/runique/blob/main/runique/Cargo.toml" target="_blank" rel="noopener"><code>Cargo.toml</code></a>: less visible, they run every page just as much.</p>
+        {% endif %}
+    </aside>
+
+    <div class="back-link">
+        <a href="{% link "index" %}">{% if ui_lang == "fr" %}← Retour à l'accueil{% else %}← Back to home{% endif %}</a>
+    </div>
+</div>
+{% endblock %}

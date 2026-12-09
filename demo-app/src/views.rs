@@ -228,6 +228,23 @@ pub async fn rgpd(mut request: Request) -> AppResult<Response> {
     request.render("rgpd/rgpd.html")
 }
 
+/// Credits: the third-party code and assets runique.io serves, with their licenses.
+pub async fn credits(mut request: Request) -> AppResult<Response> {
+    inject_globals(&mut request).await;
+    let title = msg(
+        &request.headers,
+        "Credits & licenses",
+        "Crédits et licences",
+    );
+    let description = msg(
+        &request.headers,
+        "The third-party libraries and icons runique.io uses, with their authors and licenses.",
+        "Les bibliothèques et icônes tierces qu'utilise runique.io, avec leurs auteurs et leurs licences.",
+    );
+    context_update!(request => { "title" => title, "description" => description });
+    request.render("credits/credits.html")
+}
+
 pub async fn rust_django_framework(mut request: Request) -> AppResult<Response> {
     inject_globals(&mut request).await;
     context_update!(request => {

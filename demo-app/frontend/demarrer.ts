@@ -71,7 +71,7 @@
         }
 
         // One line of the terminal: a command typed after its prompt, or an output.
-        function line(source: HTMLElement, cwd: string): { el: HTMLElement; text: string; cmd: boolean } {
+        function line(source: HTMLElement, cwd: string): { el: HTMLElement; text: string; cmd: boolean; source: HTMLElement } {
             const el = document.createElement('p');
             el.className = source.className;
             const text = source.textContent || '';
@@ -82,7 +82,7 @@
                 prompt.textContent = `${source.dataset.cwd || cwd} $ `;
                 el.append(prompt);
             }
-            return { el, text, cmd };
+            return { el, text, cmd, source };
         }
 
         // A new line at the bottom of the terminal, which follows it like a real one.
@@ -103,7 +103,7 @@
             if (script && term) {
                 const cwd = script.dataset.cwd || '~';
                 const lines = [...script.content.querySelectorAll<HTMLElement>('p')].map(p => line(p, cwd));
-                for (const { el, text, cmd } of lines) {
+                for (const { el, text, cmd, source } of lines) {
                     if (cmd) {
                         const typed = document.createElement('span');
                         typed.className = 'start-typed';
@@ -120,7 +120,8 @@
                         });
                         typing.call(() => { caret.remove(); }, [], instant ? '>' : '+=0.25');
                     } else {
-                        el.textContent = text;
+                        // Copied with its elements: an icon (a check) stays.
+                        el.replaceChildren(...[...source.childNodes].map(n => n.cloneNode(true)));
                         typing.call(() => { push(el); }, [], instant ? '>' : '+=0.18');
                     }
                 }
@@ -153,7 +154,8 @@
         gsap.set([...layers.values()], { autoAlpha: 0 });
         const terminal = layers.get('terminal');
         if (terminal) gsap.set(terminal, { yPercent: 100 });
-        gsap.set(appearing, { display: 'none', autoAlpha: 0 });
+        // A page where no file appears (Installer) has none: GSAP warns on an empty target.
+        if (appearing.length) gsap.set(appearing, { display: 'none', autoAlpha: 0 });
 
         // Each step takes the scene when it reaches the reading line.
         steps.forEach(step => {

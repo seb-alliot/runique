@@ -213,13 +213,30 @@
 }
 
 .start-activity i {
-    width: 1rem;
-    height: 1rem;
-    border-radius: 0.25rem;
-    background: #2a3540;
+    width: 1.1rem;
+    height: 1.1rem;
+    background-color: #5d6b78;
+    -webkit-mask: center / contain no-repeat;
+    mask: center / contain no-repeat;
 }
 
-.start-activity i:first-child { background: #3ddc97; opacity: 0.8; }
+.start-activity i:nth-child(1) {
+    background-color: #3ddc97;
+    -webkit-mask-image: url("../icons/papicons/paper.svg");
+    mask-image: url("../icons/papicons/paper.svg");
+}
+.start-activity i:nth-child(2) {
+    -webkit-mask-image: url("../icons/papicons/search.svg");
+    mask-image: url("../icons/papicons/search.svg");
+}
+.start-activity i:nth-child(3) {
+    -webkit-mask-image: url("../icons/papicons/code.svg");
+    mask-image: url("../icons/papicons/code.svg");
+}
+.start-activity i:nth-child(4) {
+    -webkit-mask-image: url("../icons/papicons/grid.svg");
+    mask-image: url("../icons/papicons/grid.svg");
+}
 
 .start-sidebar {
     display: none;
@@ -277,28 +294,59 @@
 
 /* Icône devant chaque entrée : flèche pour un dossier ouvert, pastille
    colorée selon le type de fichier. */
+/* Icônes : Papicons (https://icons.papillon.bzh), licence MIT, (c) 2025 Association
+   Papillon. Servies en local depuis static/icons/papicons, en masque : `color` les teinte. */
+/* Chevron dans le retrait, puis l'icône du dossier ou du fichier. */
 .start-tree li::before {
+    content: "";
     display: inline-block;
-    width: 0.9rem;
+    width: 1.75rem;
+    height: 0.75rem;
     margin-left: -0.9rem;
-    text-align: center;
+    vertical-align: -0.1rem;
+    background-color: currentColor;
+    -webkit-mask-position: 0.85rem center;
+    mask-position: 0.85rem center;
+    -webkit-mask-size: 0.75rem;
+    mask-size: 0.75rem;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
 }
 
 .start-tree-dir { color: #e6edf3 !important; }
-.start-tree-dir::before { content: "▾"; color: #8b98a5; }
-/* Dossier fermé : son contenu n'est pas déplié. */
+.start-tree li.start-tree-dir::before,
+.start-tree li.start-tree-closed::before {
+    -webkit-mask-position: left center, 0.85rem center;
+    mask-position: left center, 0.85rem center;
+    -webkit-mask-size: 0.7rem, 0.75rem;
+    mask-size: 0.7rem, 0.75rem;
+    color: #8b98a5;
+}
+
+.start-tree li.start-tree-dir::before {
+    -webkit-mask-image: url("../icons/papicons/chevron-down.svg"), url("../icons/papicons/folder.svg");
+    mask-image: url("../icons/papicons/chevron-down.svg"), url("../icons/papicons/folder.svg");
+}
+
 .start-tree-closed { color: #e6edf3 !important; }
-.start-tree li.start-tree-closed::before { content: "▸"; font-size: inherit; vertical-align: 0; color: #8b98a5; }
-.start-tree li:not(.start-tree-dir):not(.start-tree-closed)::before { content: "●"; font-size: 0.5rem; vertical-align: 0.1rem; }
-.start-tree-rs::before { color: #f0b37e; }
-.start-tree-html::before { color: #ff8fa3; }
-.start-tree-css::before { color: #7cc4ff; }
-.start-tree-toml::before { color: #8b98a5; }
-.start-tree-md::before { color: #7cc4ff; }
-.start-tree-env::before { color: #f5c451; }
-.start-tree-git::before { color: #ff6b81; }
-.start-tree-img::before,
-.start-tree-ico::before { color: #3ddc97; }
+.start-tree li.start-tree-closed::before {
+    -webkit-mask-image: url("../icons/papicons/chevron-right.svg"), url("../icons/papicons/folder.svg");
+    mask-image: url("../icons/papicons/chevron-right.svg"), url("../icons/papicons/folder.svg");
+}
+
+.start-tree li:not(.start-tree-dir):not(.start-tree-closed)::before {
+    -webkit-mask-image: url("../icons/papicons/paper.svg");
+    mask-image: url("../icons/papicons/paper.svg");
+}
+.start-tree li.start-tree-rs::before { color: #f0b37e; }
+.start-tree li.start-tree-html::before { color: #ff8fa3; }
+.start-tree li.start-tree-css::before { color: #7cc4ff; }
+.start-tree li.start-tree-toml::before { color: #8b98a5; }
+.start-tree li.start-tree-md::before { color: #7cc4ff; }
+.start-tree li.start-tree-env::before { color: #f5c451; }
+.start-tree li.start-tree-git::before { color: #ff6b81; }
+.start-tree li.start-tree-img::before,
+.start-tree li.start-tree-ico::before { color: #3ddc97; }
 
 .start-main {
     position: relative;
@@ -345,8 +393,35 @@
 }
 
 .start-ext-check {
+    flex-shrink: 0;
+    width: 1rem;
+    height: 1rem;
     color: #3ddc97;
-    font-weight: 700;
+    background-color: currentColor;
+    -webkit-mask: url("../icons/papicons/check.svg") center / contain no-repeat;
+    mask: url("../icons/papicons/check.svg") center / contain no-repeat;
+}
+
+/* Coche Papicons, dans la sortie d'un terminal. */
+.start-check {
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    vertical-align: -0.15em;
+    background-color: currentColor;
+    -webkit-mask: url("../icons/papicons/check.svg") center / contain no-repeat;
+    mask: url("../icons/papicons/check.svg") center / contain no-repeat;
+}
+
+/* Flèche Papicons, après un lien ou dans un bouton. */
+.start-arrow {
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    vertical-align: -0.15em;
+    background-color: currentColor;
+    -webkit-mask: url("../icons/papicons/arrow-right.svg") center / contain no-repeat;
+    mask: url("../icons/papicons/arrow-right.svg") center / contain no-repeat;
 }
 
 /* Fichier ouvert dans l'éditeur (étape .env). */
@@ -772,6 +847,29 @@
     line-height: 1.6;
 }
 
+/* Sous chaque étape : la page de la doc qui la détaille. */
+.start-step .start-doc {
+    margin-top: 0.25rem;
+    font-size: 0.8125rem;
+    color: var(--text-dim);
+}
+
+.start-doc a {
+    color: var(--accent);
+    font-weight: 500;
+}
+
+.start-doc a:hover {
+    text-decoration: underline;
+}
+
+.start-step .start-doc code {
+    padding: 0;
+    background: none;
+    font-size: 0.9em;
+    color: inherit;
+}
+
 /* Terminal fixe : le résultat attendu d'une commande, à côté de son explication. */
 .start-output {
     margin-bottom: 0.75rem;
@@ -932,17 +1030,17 @@
 [data-theme="light"] .start-d0,
 [data-theme="light"] .start-tree-dir,
 [data-theme="light"] .start-tree-closed { color: #1f2328 !important; }
-[data-theme="light"] .start-tree-dir::before,
+[data-theme="light"] .start-tree li.start-tree-dir::before,
 [data-theme="light"] .start-tree li.start-tree-closed::before,
-[data-theme="light"] .start-tree-toml::before { color: #6b7480; }
-[data-theme="light"] .start-tree-rs::before { color: var(--syn-str); }
-[data-theme="light"] .start-tree-html::before,
-[data-theme="light"] .start-tree-git::before { color: var(--syn-kw); }
-[data-theme="light"] .start-tree-css::before,
-[data-theme="light"] .start-tree-md::before { color: var(--syn-ty); }
-[data-theme="light"] .start-tree-env::before { color: var(--syn-attr); }
-[data-theme="light"] .start-tree-img::before,
-[data-theme="light"] .start-tree-ico::before { color: var(--syn-fn); }
+[data-theme="light"] .start-tree li.start-tree-toml::before { color: #6b7480; }
+[data-theme="light"] .start-tree li.start-tree-rs::before { color: var(--syn-str); }
+[data-theme="light"] .start-tree li.start-tree-html::before,
+[data-theme="light"] .start-tree li.start-tree-git::before { color: var(--syn-kw); }
+[data-theme="light"] .start-tree li.start-tree-css::before,
+[data-theme="light"] .start-tree li.start-tree-md::before { color: var(--syn-ty); }
+[data-theme="light"] .start-tree li.start-tree-env::before { color: var(--syn-attr); }
+[data-theme="light"] .start-tree li.start-tree-img::before,
+[data-theme="light"] .start-tree li.start-tree-ico::before { color: var(--syn-fn); }
 [data-theme="light"] .start-tree li.is-open {
     background: rgba(11, 122, 83, 0.12);
     color: #1f2328;
