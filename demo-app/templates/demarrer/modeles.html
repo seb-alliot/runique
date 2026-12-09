@@ -1,0 +1,277 @@
+{% extends "demarrer/base.html" %}
+
+{% block start_meta %}
+{% if ui_lang == "fr" %}
+<meta name="description" content="Déclarer un modèle Runique avec model!, générer sa migration avec makemigrations, l'appliquer avec migration up, puis le faire évoluer : étape par étape.">
+<meta property="og:description" content="Déclarer un modèle Runique avec model!, générer sa migration avec makemigrations, l'appliquer avec migration up, puis le faire évoluer : étape par étape.">
+{% else %}
+<meta name="description" content="Declare a Runique model with model!, generate its migration with makemigrations, apply it with migration up, then make it evolve: step by step.">
+<meta property="og:description" content="Declare a Runique model with model!, generate its migration with makemigrations, apply it with migration up, then make it evolve: step by step.">
+{% endif %}
+<meta property="og:url" content="https://runique.io/demarrer/modeles">
+<link rel="canonical" href="https://runique.io/demarrer/modeles">
+{% endblock %}
+
+{% block start_intro %}
+        {% if ui_lang == "fr" %}
+        <p class="start-kicker">Démarrer</p>
+        <h1>Ton premier modèle</h1>
+        <p class="start-lead">Un fichier dans <code>src/entities/</code>, une macro <code>model!</code>, deux commandes : la table existe. Puis on la fait évoluer, sans rien écrire en SQL.</p>
+        {% else %}
+        <p class="start-kicker">Get started</p>
+        <h1>Your first model</h1>
+        <p class="start-lead">A file in <code>src/entities/</code>, a <code>model!</code> macro, two commands: the table exists. Then we make it evolve, without writing any SQL.</p>
+        {% endif %}
+{% endblock %}
+
+{% block start_toc %}
+                <li><a href="#modele-ecrire">model!</a></li>
+                <li><a href="#modele-declarer">mod.rs</a></li>
+                <li><a href="#modele-makemigrations">makemigrations</a></li>
+                <li><a href="#modele-up">migration up</a></li>
+                <li><a href="#modele-champ">{% if ui_lang == "fr" %}Nouveau champ{% else %}New field{% endif %}</a></li>
+                <li><a href="#modele-evoluer">up / down</a></li>
+{% endblock %}
+
+{% block start_stage %}
+            <div class="start-window start-editor">
+                <div class="start-titlebar">
+                    <span class="start-dots"><i></i><i></i><i></i></span>
+                    <span class="start-titlebar-text">mon_site</span>
+                </div>
+                <div class="start-editor-body">
+                    <div class="start-activity"><i></i><i></i><i></i><i></i></div>
+                    <div class="start-sidebar">
+                        <p class="start-sidebar-title">{% if ui_lang == "fr" %}Explorateur{% else %}Explorer{% endif %}</p>
+                        {# The project `runique new` wrote, and what this walkthrough adds
+                           to it: `data-from` names the step a file appears at. #}
+                        <ul class="start-tree" data-layer="tree">
+                            <li class="start-tree-dir start-d0">mon_site</li>
+                            <li class="start-tree-dir start-d1">migration</li>
+                            <li class="start-tree-dir start-d2">src</li>
+                            <li class="start-tree-dir start-d3" data-from="modele-makemigrations">snapshots</li>
+                            <li class="start-tree-dir start-d4" data-from="modele-makemigrations">tables</li>
+                            <li class="start-tree-rs start-d5" data-from="modele-makemigrations" data-open="modele-makemigrations">articles.rs</li>
+                            <li class="start-tree-rs start-d3">lib.rs</li>
+                            <li class="start-tree-rs start-d3" data-from="modele-makemigrations" data-open="modele-makemigrations modele-up">m20261209_101500_create_articles_table.rs</li>
+                            <li class="start-tree-rs start-d3" data-from="modele-evoluer" data-open="modele-evoluer">m20261209_103000_alter_articles_table.rs</li>
+                            <li class="start-tree-rs start-d3">main.rs</li>
+                            <li class="start-tree-toml start-d2">Cargo.toml</li>
+                            <li class="start-tree-dir start-d1">src</li>
+                            <li class="start-tree-dir start-d2">entities</li>
+                            <li class="start-tree-rs start-d3" data-from="modele-ecrire" data-open="modele-ecrire modele-champ">article.rs</li>
+                            <li class="start-tree-rs start-d3" data-open="modele-declarer">mod.rs</li>
+                            <li class="start-tree-closed start-d2">forms</li>
+                            <li class="start-tree-rs start-d2">main.rs</li>
+                            <li class="start-tree-rs start-d2">url.rs</li>
+                            <li class="start-tree-rs start-d2">views.rs</li>
+                            <li class="start-tree-closed start-d1">media</li>
+                            <li class="start-tree-closed start-d1">static</li>
+                            <li class="start-tree-closed start-d1">templates</li>
+                            <li class="start-tree-env start-d1">.env</li>
+                            <li class="start-tree-toml start-d1">Cargo.toml</li>
+                        </ul>
+                    </div>
+                    <div class="start-main">
+                        <div class="start-file" data-layer="file-article">
+                            <div class="start-file-tab">article.rs</div>
+                            <pre class="start-file-body"><span class="start-line"><span class="start-kw">use</span> runique::prelude::*;</span><span class="start-line">&nbsp;</span><span class="start-line"><span class="start-fn">model!</span> {</span><span class="start-line">    <span class="start-ty">Article</span>,</span><span class="start-line">    table: <span class="start-v">"articles"</span>,</span><span class="start-line">    pk: id =&gt; <span class="start-ty">Pk</span>,</span><span class="start-line">    {</span><span class="start-line">        titre:      text      [required, max_length: <span class="start-num">150</span>],</span><span class="start-line">        contenu:    textarea  [required],</span><span class="start-line">        is_active:  bool      [default: <span class="start-kw">true</span>],</span><span class="start-line">        created_at: datetime  [auto_now],</span><span class="start-line">    }</span><span class="start-line">}</span></pre>
+                        </div>
+                        <div class="start-file" data-layer="file-mod">
+                            <div class="start-file-tab">mod.rs</div>
+                            <pre class="start-file-body"><span class="start-line start-line--new"><span class="start-kw">pub mod</span> article;</span></pre>
+                        </div>
+                        <div class="start-file" data-layer="file-article-champ">
+                            <div class="start-file-tab">article.rs</div>
+                            <pre class="start-file-body"><span class="start-line"><span class="start-kw">use</span> runique::prelude::*;</span><span class="start-line">&nbsp;</span><span class="start-line"><span class="start-fn">model!</span> {</span><span class="start-line">    <span class="start-ty">Article</span>,</span><span class="start-line">    table: <span class="start-v">"articles"</span>,</span><span class="start-line">    pk: id =&gt; <span class="start-ty">Pk</span>,</span><span class="start-line">    {</span><span class="start-line">        titre:      text      [required, max_length: <span class="start-num">150</span>],</span><span class="start-line start-line--new">        resume:     textarea  [nullable],</span><span class="start-line">        contenu:    textarea  [required],</span><span class="start-line">        is_active:  bool      [default: <span class="start-kw">true</span>],</span><span class="start-line">        created_at: datetime  [auto_now],</span><span class="start-line">    }</span><span class="start-line">}</span></pre>
+                        </div>
+                        <div class="start-terminal" data-layer="terminal">
+                            <div class="start-terminal-tabs"><span>Terminal</span></div>
+                            <div class="start-terminal-body" data-term></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+{% endblock %}
+
+{% block start_steps %}
+            {# 1 #}
+            <article class="start-step" id="modele-ecrire" data-step="modele-ecrire" data-show="tree file-article">
+                <p class="start-step-num">01</p>
+                {% if ui_lang == "fr" %}
+                <h2>Écris ton modèle</h2>
+                <p>Un modèle par fichier, dans <code>src/entities/</code>. La macro <code>model!</code> attend ses blocs dans cet ordre : le nom, la table, la clé primaire, puis les champs.</p>
+                <ul class="start-tables">
+                    <li><code>Article</code> : le nom du modèle, en PascalCase</li>
+                    <li><code>table: "articles"</code> : la table SQL</li>
+                    <li><code>pk: id =&gt; Pk</code> : la clé primaire. <code>Pk</code> suit le type de clé du projet (<code>i32</code> par défaut)</li>
+                    <li>les champs : un type (<code>text</code>, <code>textarea</code>, <code>bool</code>, <code>datetime</code>…) et ses options entre crochets</li>
+                </ul>
+                <p>De cette déclaration, Runique tire l'entité SeaORM, la migration et le formulaire du modèle.</p>
+                {% else %}
+                <h2>Write your model</h2>
+                <p>One model per file, in <code>src/entities/</code>. The <code>model!</code> macro expects its blocks in this order: the name, the table, the primary key, then the fields.</p>
+                <ul class="start-tables">
+                    <li><code>Article</code>: the model's name, in PascalCase</li>
+                    <li><code>table: "articles"</code>: the SQL table</li>
+                    <li><code>pk: id =&gt; Pk</code>: the primary key. <code>Pk</code> follows the project's key type (<code>i32</code> by default)</li>
+                    <li>the fields: a type (<code>text</code>, <code>textarea</code>, <code>bool</code>, <code>datetime</code>…) and its options in brackets</li>
+                </ul>
+                <p>From this declaration, Runique derives the SeaORM entity, the migration and the model's form.</p>
+                {% endif %}
+                <pre class="start-cmd"><code>model! {
+    Article,
+    table: "articles",
+    pk: id =&gt; Pk,
+    {
+        titre:      text      [required, max_length: 150],
+        contenu:    textarea  [required],
+        is_active:  bool      [default: true],
+        created_at: datetime  [auto_now],
+    }
+}</code></pre>
+            </article>
+
+            {# 2 #}
+            <article class="start-step" id="modele-declarer" data-step="modele-declarer" data-show="tree file-mod">
+                <p class="start-step-num">02</p>
+                {% if ui_lang == "fr" %}
+                <h2>Déclare-le dans <code>mod.rs</code></h2>
+                <p><code>runique new</code> a laissé <code>src/entities/mod.rs</code> vide. Une ligne par modèle, pour que Rust compile le fichier avec le reste du projet.</p>
+                {% else %}
+                <h2>Declare it in <code>mod.rs</code></h2>
+                <p><code>runique new</code> left <code>src/entities/mod.rs</code> empty. One line per model, so that Rust compiles the file with the rest of the project.</p>
+                {% endif %}
+                <pre class="start-cmd"><code>pub mod article;</code></pre>
+            </article>
+
+            {# 3 #}
+            <article class="start-step" id="modele-makemigrations" data-step="modele-makemigrations" data-show="tree terminal">
+                <p class="start-step-num">03</p>
+                {% if ui_lang == "fr" %}
+                <h2>Génère la migration</h2>
+                <p><code>runique makemigrations</code> lit les modèles de <code>src/entities/</code>, les compare à leur dernier état connu et génère les fichiers. Il n'écrit jamais par-dessus une migration existante.</p>
+                <ul class="start-tables">
+                    <li><code>m…_create_articles_table.rs</code> : la migration, avec son <code>up</code> et son <code>down</code></li>
+                    <li><code>snapshots/tables/articles.rs</code> : l'état de la table, que la prochaine comparaison prendra comme point de départ</li>
+                    <li><code>lib.rs</code> : mis à jour avec la nouvelle migration</li>
+                </ul>
+                {% else %}
+                <h2>Generate the migration</h2>
+                <p><code>runique makemigrations</code> reads the models in <code>src/entities/</code>, compares them with their last known state and generates the files. It never writes over an existing migration.</p>
+                <ul class="start-tables">
+                    <li><code>m…_create_articles_table.rs</code>: the migration, with its <code>up</code> and its <code>down</code></li>
+                    <li><code>snapshots/tables/articles.rs</code>: the table's state, which the next comparison starts from</li>
+                    <li><code>lib.rs</code>: updated with the new migration</li>
+                </ul>
+                {% endif %}
+                <pre class="start-cmd"><code>runique makemigrations</code></pre>
+                <template class="start-term" data-cwd="~/mon_site">
+                    <p data-cmd>runique makemigrations</p>
+                    {% if ui_lang == "fr" %}
+                    <p class="start-ok">1 fichier(s) prêt(s) à migrer.</p>
+                    <p>Appliquez les migrations en attente avec : runique migration up</p>
+                    {% else %}
+                    <p class="start-ok">1 file(s) ready to migrate.</p>
+                    <p>Apply the pending migrations with: runique migration up</p>
+                    {% endif %}
+                </template>
+            </article>
+
+            {# 4 #}
+            <article class="start-step" id="modele-up" data-step="modele-up" data-show="tree terminal">
+                <p class="start-step-num">04</p>
+                {% if ui_lang == "fr" %}
+                <h2>Applique-la</h2>
+                <p><code>runique migration up</code> applique les migrations en attente : la table <code>articles</code> existe. Le nom du fichier porte sa date de génération, et les migrations s'appliquent dans l'ordre de <code>lib.rs</code>, celui où elles ont été générées.</p>
+                <p><code>runique migration status</code> liste les migrations et indique pour chacune si elle est appliquée.</p>
+                {% else %}
+                <h2>Apply it</h2>
+                <p><code>runique migration up</code> applies the pending migrations: the <code>articles</code> table exists. The file's name carries its generation date, and migrations apply in the order of <code>lib.rs</code>, the one they were generated in.</p>
+                <p><code>runique migration status</code> lists the migrations and tells, for each one, whether it is applied.</p>
+                {% endif %}
+                <pre class="start-cmd"><code>runique migration up</code></pre>
+                <template class="start-term" data-cwd="~/mon_site">
+                    <p data-cmd>runique migration up</p>
+                    {% if ui_lang == "fr" %}
+                    <p>Migration(s) terminée(s) :</p>
+                    <p>  m20261209_101500_create_articles_table</p>
+                    <p class="start-ok">Migration terminée.</p>
+                    {% else %}
+                    <p>Finished migration(s):</p>
+                    <p>  m20261209_101500_create_articles_table</p>
+                    <p class="start-ok">Migration complete.</p>
+                    {% endif %}
+                </template>
+            </article>
+
+            {# 5 #}
+            <article class="start-step" id="modele-champ" data-step="modele-champ" data-show="tree file-article-champ">
+                <p class="start-step-num">05</p>
+                {% if ui_lang == "fr" %}
+                <h2>Ajoute un champ</h2>
+                <p>Le modèle évolue : un résumé, facultatif. Il se déclare <code>nullable</code>, car les articles déjà en base n'ont pas de valeur pour lui.</p>
+                {% else %}
+                <h2>Add a field</h2>
+                <p>The model evolves: a summary, optional. It is declared <code>nullable</code>, since the articles already in the database have no value for it.</p>
+                {% endif %}
+                <pre class="start-cmd"><code>resume:     textarea  [nullable],</code></pre>
+            </article>
+
+            {# 6 #}
+            <article class="start-step" id="modele-evoluer" data-step="modele-evoluer" data-show="tree terminal">
+                <p class="start-step-num">06</p>
+                {% if ui_lang == "fr" %}
+                <h2>Migre le changement</h2>
+                <p><code>makemigrations</code> voit la différence avec le snapshot et génère une migration <code>alter</code>. Ensuite, <code>migration up</code> et <code>migration down</code> pilotent la base : <code>up</code> applique, <code>down</code> annule la dernière migration appliquée (<code>-n 3</code> pour en annuler trois).</p>
+                <p>Ajouter un champ <code>nullable</code> ne détruit rien. La commande est encore incomplète, notamment pour les changements destructeurs, qui arrivent avec Runique 4.1 : ce qu'elle gère et ce qui reste à faire sont suivis dans <a href="{% link "releases_status" %}">l'état du projet</a>.</p>
+                {% else %}
+                <h2>Migrate the change</h2>
+                <p><code>makemigrations</code> sees the difference with the snapshot and generates an <code>alter</code> migration. Then <code>migration up</code> and <code>migration down</code> drive the database: <code>up</code> applies, <code>down</code> rolls back the last applied migration (<code>-n 3</code> to roll back three).</p>
+                <p>Adding a <code>nullable</code> field destroys nothing. The command is still incomplete, notably for destructive changes, which come with Runique 4.1: what it handles and what is left to do are tracked in <a href="{% link "releases_status" %}">the project status</a>.</p>
+                {% endif %}
+                <pre class="start-cmd"><code>runique makemigrations
+runique migration up
+runique migration down</code></pre>
+                <template class="start-term" data-cwd="~/mon_site">
+                    <p data-cmd>runique makemigrations</p>
+                    {% if ui_lang == "fr" %}
+                    <p class="start-ok">1 fichier(s) prêt(s) à migrer.</p>
+                    <p>Appliquez les migrations en attente avec : runique migration up</p>
+                    {% else %}
+                    <p class="start-ok">1 file(s) ready to migrate.</p>
+                    <p>Apply the pending migrations with: runique migration up</p>
+                    {% endif %}
+                    <p data-cmd>runique migration up</p>
+                    {% if ui_lang == "fr" %}
+                    <p>Migration(s) terminée(s) :</p>
+                    <p>  m20261209_103000_alter_articles_table</p>
+                    <p class="start-ok">Migration terminée.</p>
+                    {% else %}
+                    <p>Finished migration(s):</p>
+                    <p>  m20261209_103000_alter_articles_table</p>
+                    <p class="start-ok">Migration complete.</p>
+                    {% endif %}
+                    <p data-cmd>runique migration down</p>
+                    <p class="start-dim">…</p>
+                    <p class="start-ok">{% if ui_lang == "fr" %}Retour arrière terminé.{% else %}Rollback complete.{% endif %}</p>
+                </template>
+            </article>
+{% endblock %}
+
+{% block start_end %}
+    <section class="start-end">
+        {% if ui_lang == "fr" %}
+        <h2>Et ensuite ?</h2>
+        <p>Les types de champs, les options, les relations et les enums sont détaillés dans la documentation des modèles.</p>
+        {% else %}
+        <h2>What's next?</h2>
+        <p>Field types, options, relations and enums are detailed in the models documentation.</p>
+        {% endif %}
+        <div class="start-end-actions">
+            <a class="hero-btn hero-btn--primary" href="{% link "demarrer_formulaires" %}">{% if ui_lang == "fr" %}Les formulaires →{% else %}Forms →{% endif %}</a>
+            <a class="hero-btn hero-btn--secondary" href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/model/dsl">{% if ui_lang == "fr" %}La syntaxe de model!{% else %}The model! syntax{% endif %}</a>
+            <a class="hero-btn hero-btn--secondary" href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/orm">ORM</a>
+        </div>
+    </section>
+{% endblock %}

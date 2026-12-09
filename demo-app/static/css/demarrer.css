@@ -78,6 +78,12 @@
     background: var(--accent-soft);
 }
 
+/* --- Onglets des parcours (style des onglets du site, .hero-tab) --- */
+
+.start-tabs {
+    margin-bottom: 1rem;
+}
+
 /* --- Barre de progression (pilotée par le défilement) --- */
 
 .start-progress {
@@ -228,7 +234,15 @@
     color: #8b98a5;
 }
 
+.start-sidebar {
+    position: relative;
+}
+
+/* À la place de l'arborescence, sans la pousser vers le bas. */
 .start-sidebar-empty {
+    position: absolute;
+    top: 2.1rem;
+    left: 1.25rem;
     color: #6b7a88;
 }
 
@@ -241,7 +255,9 @@
 
 .start-tree li {
     position: relative;
+    overflow: hidden;
     white-space: nowrap;
+    text-overflow: ellipsis;
     color: #c3ccd5;
 }
 
@@ -251,6 +267,7 @@
 .start-d2 { padding-left: 1.8rem; }
 .start-d3 { padding-left: 2.7rem; }
 .start-d4 { padding-left: 3.6rem; }
+.start-d5 { padding-left: 4.5rem; }
 
 /* Icône devant chaque entrée : flèche pour un dossier ouvert, pastille
    colorée selon le type de fichier. */
@@ -263,7 +280,10 @@
 
 .start-tree-dir { color: #e6edf3 !important; }
 .start-tree-dir::before { content: "▾"; color: #8b98a5; }
-.start-tree li:not(.start-tree-dir)::before { content: "●"; font-size: 0.5rem; vertical-align: 0.1rem; }
+/* Dossier fermé : son contenu n'est pas déplié. */
+.start-tree-closed { color: #e6edf3 !important; }
+.start-tree li.start-tree-closed::before { content: "▸"; font-size: inherit; vertical-align: 0; color: #8b98a5; }
+.start-tree li:not(.start-tree-dir):not(.start-tree-closed)::before { content: "●"; font-size: 0.5rem; vertical-align: 0.1rem; }
 .start-tree-rs::before { color: #f0b37e; }
 .start-tree-html::before { color: #ff8fa3; }
 .start-tree-css::before { color: #7cc4ff; }
@@ -356,6 +376,23 @@
 }
 
 .start-k { color: #7cc4ff; }
+.start-kw { color: #ff8fa3; }
+.start-fn { color: #3ddc97; }
+.start-ty { color: #7cc4ff; }
+.start-num { color: #f5c451; }
+
+/* Une ligne de code d'un fichier ouvert ; --new : la ligne qui vient d'être ajoutée. */
+.start-line {
+    display: block;
+    min-height: 1.5em;
+}
+
+.start-line--new {
+    margin: 0 -0.9rem;
+    padding: 0 0.9rem;
+    background: rgba(61, 220, 151, 0.12);
+    box-shadow: inset 2px 0 0 #3ddc97;
+}
 .start-v { color: #f0b37e; }
 .start-c { color: #6b7a88; }
 .start-secret { color: #f5c451; }
@@ -842,6 +879,113 @@
 
     .start-step:first-child { padding-top: 0; }
 }
+
+/* Mode clair : l'IDE, ses terminaux et la barre du navigateur passent en blanc
+   cassé, la coloration reprend les --syn-* du thème clair. La page du starter,
+   dans le navigateur, reste sombre : c'est celle que `runique new` génère. */
+[data-theme="light"] .start-window {
+    border-color: rgba(15, 23, 32, 0.14);
+    background: #f7f6f2;
+    color: #24292f;
+    box-shadow: 0 1.5rem 3rem -1.5rem rgba(15, 23, 32, 0.25);
+}
+[data-theme="light"] .start-site {
+    background: #0f1216;
+    color: #f9fafb;
+}
+[data-theme="light"] .start-titlebar {
+    border-bottom-color: rgba(15, 23, 32, 0.1);
+    background: #ecebe6;
+    color: #5f6973;
+}
+[data-theme="light"] .start-dots i { background: #c9c6be; }
+[data-theme="light"] .start-activity {
+    border-right-color: rgba(15, 23, 32, 0.08);
+    background: #e9e7e1;
+}
+[data-theme="light"] .start-activity i { background: #c9c6be; }
+[data-theme="light"] .start-activity i:first-child { background: var(--syn-fn); }
+[data-theme="light"] .start-sidebar { border-right-color: rgba(15, 23, 32, 0.08); }
+[data-theme="light"] .start-sidebar-title { color: #5f6973; }
+[data-theme="light"] .start-sidebar-empty { color: #6b7480; }
+[data-theme="light"] .start-tree li { color: #3a4550; }
+[data-theme="light"] .start-d0,
+[data-theme="light"] .start-tree-dir,
+[data-theme="light"] .start-tree-closed { color: #1f2328 !important; }
+[data-theme="light"] .start-tree-dir::before,
+[data-theme="light"] .start-tree li.start-tree-closed::before,
+[data-theme="light"] .start-tree-toml::before { color: #6b7480; }
+[data-theme="light"] .start-tree-rs::before { color: var(--syn-str); }
+[data-theme="light"] .start-tree-html::before,
+[data-theme="light"] .start-tree-git::before { color: var(--syn-kw); }
+[data-theme="light"] .start-tree-css::before,
+[data-theme="light"] .start-tree-md::before { color: var(--syn-ty); }
+[data-theme="light"] .start-tree-env::before { color: var(--syn-attr); }
+[data-theme="light"] .start-tree-img::before,
+[data-theme="light"] .start-tree-ico::before { color: var(--syn-fn); }
+[data-theme="light"] .start-tree li.is-open {
+    background: rgba(11, 122, 83, 0.12);
+    color: #1f2328;
+}
+[data-theme="light"] .start-ext {
+    border-color: rgba(11, 122, 83, 0.35);
+    background: rgba(11, 122, 83, 0.06);
+}
+[data-theme="light"] .start-ext-icon {
+    background: #e9e7e1;
+    color: var(--syn-str);
+}
+[data-theme="light"] .start-ext-text small { color: #5f6973; }
+[data-theme="light"] .start-ext-check { color: var(--syn-fn); }
+[data-theme="light"] .start-file { background: #fbfaf7; }
+[data-theme="light"] .start-file-tab {
+    border-right-color: rgba(15, 23, 32, 0.1);
+    border-bottom-color: var(--syn-fn);
+    background: #ecebe6;
+    color: #1f2328;
+}
+[data-theme="light"] .start-file-body { color: #24292f; }
+[data-theme="light"] .start-k,
+[data-theme="light"] .start-ty { color: var(--syn-ty); }
+[data-theme="light"] .start-kw { color: var(--syn-kw); }
+[data-theme="light"] .start-fn { color: var(--syn-fn); }
+[data-theme="light"] .start-num,
+[data-theme="light"] .start-secret { color: var(--syn-num); }
+[data-theme="light"] .start-v { color: var(--syn-str); }
+[data-theme="light"] .start-c { color: var(--syn-cm); }
+[data-theme="light"] .start-line--new {
+    background: rgba(11, 122, 83, 0.1);
+    box-shadow: inset 2px 0 0 var(--syn-fn);
+}
+[data-theme="light"] .start-terminal {
+    border-top-color: rgba(15, 23, 32, 0.12);
+    background: #f1f0eb;
+}
+[data-theme="light"] .start-terminal-tabs { color: #5f6973; }
+[data-theme="light"] .start-terminal-tabs span {
+    border-bottom-color: var(--syn-fn);
+    color: #1f2328;
+}
+[data-theme="light"] .start-terminal-body,
+[data-theme="light"] .start-typed { color: #1f2328; }
+[data-theme="light"] .start-prompt,
+[data-theme="light"] .start-ok { color: var(--syn-fn); }
+[data-theme="light"] .start-dim { color: var(--syn-cm); }
+[data-theme="light"] .start-caret { background: #1f2328; }
+[data-theme="light"] .start-url {
+    background: #ffffff;
+    color: #3a4550;
+}
+[data-theme="light"] .start-output {
+    border-color: rgba(15, 23, 32, 0.14);
+    background: #f1f0eb;
+}
+[data-theme="light"] .start-output-bar {
+    border-bottom-color: rgba(15, 23, 32, 0.1);
+    background: #ecebe6;
+    color: #5f6973;
+}
+[data-theme="light"] .start-output pre { color: #24292f; }
 
 @media (prefers-reduced-motion: reduce) {
     .start-step { transition: none; }

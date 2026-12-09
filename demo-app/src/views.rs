@@ -575,8 +575,32 @@ pub async fn demarrer(mut request: Request) -> AppResult<Response> {
         "Get started: from zero to your first Runique site",
         "Démarrer : de zéro à ton premier site Runique",
     );
-    context_update!(request => { "title" => title });
+    context_update!(request => { "title" => title, "start_tab" => "installer" });
     request.render("demarrer/index.html")
+}
+
+/// The "Démarrer" walkthrough of a first model: `model!`, makemigrations, up/down.
+pub async fn demarrer_modeles(mut request: Request) -> AppResult<Response> {
+    inject_globals(&mut request).await;
+    let title = msg(
+        &request.headers,
+        "Get started: your first Runique model",
+        "Démarrer : ton premier modèle Runique",
+    );
+    context_update!(request => { "title" => title, "start_tab" => "modeles" });
+    request.render("demarrer/modeles.html")
+}
+
+/// The "Démarrer" walkthrough of forms: from a model with `#[form]`, then by hand.
+pub async fn demarrer_formulaires(mut request: Request) -> AppResult<Response> {
+    inject_globals(&mut request).await;
+    let title = msg(
+        &request.headers,
+        "Get started: your first Runique forms",
+        "Démarrer : tes premiers formulaires Runique",
+    );
+    context_update!(request => { "title" => title, "start_tab" => "formulaires" });
+    request.render("demarrer/formulaires.html")
 }
 
 pub async fn limites(mut request: Request) -> AppResult<Response> {

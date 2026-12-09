@@ -23,10 +23,11 @@ declare const gsap: {
     set(target: GsapTarget, vars: GsapVars): unknown;
     fromTo(target: GsapTarget, from: GsapVars, to: GsapVars): unknown;
     timeline(vars?: GsapVars): GsapTimeline;
-    matchMedia(): { add(query: string, setup: () => void): void };
+    matchMedia(): { add(query: string, setup: () => void): void; revert(): void };
 };
 
 declare const ScrollTrigger: {
+    getAll(): { kill(): void }[];
     create(vars: {
         trigger: Element;
         start?: string;

@@ -1,0 +1,327 @@
+{% extends "demarrer/base.html" %}
+
+{% block start_meta %}
+{% if ui_lang == "fr" %}
+<meta name="description" content="Les deux manières de déclarer un formulaire Runique : depuis un modèle avec #[form], ou à la main avec register_fields. Validation, vue, template : étape par étape.">
+<meta property="og:description" content="Les deux manières de déclarer un formulaire Runique : depuis un modèle avec #[form], ou à la main avec register_fields. Validation, vue, template : étape par étape.">
+{% else %}
+<meta name="description" content="The two ways to declare a Runique form: from a model with #[form], or by hand with register_fields. Validation, view, template: step by step.">
+<meta property="og:description" content="The two ways to declare a Runique form: from a model with #[form], or by hand with register_fields. Validation, view, template: step by step.">
+{% endif %}
+<meta property="og:url" content="https://runique.io/demarrer/formulaires">
+<link rel="canonical" href="https://runique.io/demarrer/formulaires">
+{% endblock %}
+
+{% block start_intro %}
+        {% if ui_lang == "fr" %}
+        <p class="start-kicker">Démarrer</p>
+        <h1>Tes premiers formulaires</h1>
+        <p class="start-lead">Deux manières de déclarer un formulaire : depuis un modèle, ou à la main. Le reste ne change pas : la même vue, la même validation, le même rendu.</p>
+        {% else %}
+        <p class="start-kicker">Get started</p>
+        <h1>Your first forms</h1>
+        <p class="start-lead">Two ways to declare a form: from a model, or by hand. The rest doesn't change: the same view, the same validation, the same rendering.</p>
+        {% endif %}
+{% endblock %}
+
+{% block start_toc %}
+                <li><a href="#form-deux">{% if ui_lang == "fr" %}Deux manières{% else %}Two ways{% endif %}</a></li>
+                <li><a href="#form-modele">#[form]</a></li>
+                <li><a href="#form-mod">mod.rs</a></li>
+                <li><a href="#form-clean">clean()</a></li>
+                <li><a href="#form-vue">{% if ui_lang == "fr" %}La vue{% else %}The view{% endif %}</a></li>
+                <li><a href="#form-route">url.rs</a></li>
+                <li><a href="#form-template">template</a></li>
+                <li><a href="#form-manuel">{% if ui_lang == "fr" %}À la main{% else %}By hand{% endif %}</a></li>
+                <li><a href="#form-manuel-vue">{% if ui_lang == "fr" %}Sans table{% else %}Without a table{% endif %}</a></li>
+{% endblock %}
+
+{% block start_stage %}
+            <div class="start-window start-editor">
+                <div class="start-titlebar">
+                    <span class="start-dots"><i></i><i></i><i></i></span>
+                    <span class="start-titlebar-text">mon_site</span>
+                </div>
+                <div class="start-editor-body">
+                    <div class="start-activity"><i></i><i></i><i></i><i></i></div>
+                    <div class="start-sidebar">
+                        <p class="start-sidebar-title">{% if ui_lang == "fr" %}Explorateur{% else %}Explorer{% endif %}</p>
+                        {# The project after the models walkthrough, and what this one adds
+                           to it: `data-from` names the step a file appears at. #}
+                        <ul class="start-tree" data-layer="tree">
+                            <li class="start-tree-dir start-d0">mon_site</li>
+                            <li class="start-tree-closed start-d1">migration</li>
+                            <li class="start-tree-dir start-d1">src</li>
+                            <li class="start-tree-dir start-d2">entities</li>
+                            <li class="start-tree-rs start-d3">article.rs</li>
+                            <li class="start-tree-rs start-d3">mod.rs</li>
+                            <li class="start-tree-dir start-d2">forms</li>
+                            <li class="start-tree-rs start-d3" data-from="form-modele" data-open="form-modele form-clean">article.rs</li>
+                            <li class="start-tree-rs start-d3" data-open="form-manuel">login.rs</li>
+                            <li class="start-tree-rs start-d3" data-open="form-deux form-mod">mod.rs</li>
+                            <li class="start-tree-rs start-d3">signup.rs</li>
+                            <li class="start-tree-rs start-d2">main.rs</li>
+                            <li class="start-tree-rs start-d2" data-open="form-route">url.rs</li>
+                            <li class="start-tree-rs start-d2" data-open="form-vue form-manuel-vue">views.rs</li>
+                            <li class="start-tree-closed start-d1">media</li>
+                            <li class="start-tree-closed start-d1">static</li>
+                            <li class="start-tree-dir start-d1">templates</li>
+                            <li class="start-tree-html start-d2">about.html</li>
+                            <li class="start-tree-html start-d2" data-from="form-template" data-open="form-template">article.html</li>
+                            <li class="start-tree-html start-d2">base.html</li>
+                            <li class="start-tree-html start-d2">index.html</li>
+                            <li class="start-tree-html start-d2">login.html</li>
+                            <li class="start-tree-html start-d2">signup.html</li>
+                            <li class="start-tree-env start-d1">.env</li>
+                            <li class="start-tree-toml start-d1">Cargo.toml</li>
+                        </ul>
+                    </div>
+                    <div class="start-main">
+                        {# src/forms/mod.rs as `runique new` writes it. #}
+                        <div class="start-file" data-layer="file-forms-mod">
+                            <div class="start-file-tab">forms/mod.rs</div>
+                            <pre class="start-file-body"><span class="start-line"><span class="start-kw">pub mod</span> login;</span><span class="start-line"><span class="start-kw">pub mod</span> signup;</span><span class="start-line">&nbsp;</span><span class="start-line"><span class="start-kw">pub use</span> login::<span class="start-ty">LoginForm</span>;</span><span class="start-line"><span class="start-kw">pub use</span> signup::<span class="start-ty">SignupForm</span>;</span></pre>
+                        </div>
+                        <div class="start-file" data-layer="file-article-form">
+                            <div class="start-file-tab">forms/article.rs</div>
+                            <pre class="start-file-body"><span class="start-line"><span class="start-kw">use</span> runique::prelude::*;</span><span class="start-line">&nbsp;</span><span class="start-line"><span class="start-kw">use</span> crate::entities::article;</span><span class="start-line">&nbsp;</span><span class="start-line start-line--new"><span class="start-fn">#[form(</span>schema = article, fields = [titre, resume, contenu]<span class="start-fn">)]</span></span><span class="start-line start-line--new"><span class="start-kw">pub struct</span> <span class="start-ty">ArticleForm</span>;</span><span class="start-line">&nbsp;</span><span class="start-line start-line--new"><span class="start-kw">impl</span> <span class="start-ty">RuniqueForm</span> <span class="start-kw">for</span> <span class="start-ty">ArticleForm</span> {}</span></pre>
+                        </div>
+                        <div class="start-file" data-layer="file-forms-mod-new">
+                            <div class="start-file-tab">forms/mod.rs</div>
+                            <pre class="start-file-body"><span class="start-line start-line--new"><span class="start-kw">pub mod</span> article;</span><span class="start-line"><span class="start-kw">pub mod</span> login;</span><span class="start-line"><span class="start-kw">pub mod</span> signup;</span><span class="start-line">&nbsp;</span><span class="start-line start-line--new"><span class="start-kw">pub use</span> article::<span class="start-ty">ArticleForm</span>;</span><span class="start-line"><span class="start-kw">pub use</span> login::<span class="start-ty">LoginForm</span>;</span><span class="start-line"><span class="start-kw">pub use</span> signup::<span class="start-ty">SignupForm</span>;</span></pre>
+                        </div>
+                        <div class="start-file" data-layer="file-article-clean">
+                            <div class="start-file-tab">forms/article.rs</div>
+                            <pre class="start-file-body"><span class="start-line"><span class="start-kw">use</span> runique::prelude::*;</span><span class="start-line">&nbsp;</span><span class="start-line"><span class="start-kw">use</span> crate::entities::article;</span><span class="start-line">&nbsp;</span><span class="start-line"><span class="start-fn">#[form(</span>schema = article, fields = [titre, resume, contenu]<span class="start-fn">)]</span></span><span class="start-line"><span class="start-kw">pub struct</span> <span class="start-ty">ArticleForm</span>;</span><span class="start-line">&nbsp;</span><span class="start-line start-line--new"><span class="start-fn">#[async_trait]</span></span><span class="start-line"><span class="start-kw">impl</span> <span class="start-ty">RuniqueForm</span> <span class="start-kw">for</span> <span class="start-ty">ArticleForm</span> {</span><span class="start-line start-line--new">    <span class="start-kw">async fn</span> <span class="start-fn">clean</span>(&amp;<span class="start-kw">mut</span> self) -&gt; <span class="start-ty">Result</span>&lt;(), <span class="start-ty">StrMap</span>&gt; {</span><span class="start-line start-line--new">        <span class="start-kw">let</span> titre = self.cleaned::&lt;<span class="start-ty">String</span>&gt;(<span class="start-v">"titre"</span>).unwrap_or_default();</span><span class="start-line start-line--new">        <span class="start-kw">let mut</span> errors = <span class="start-ty">StrMap</span>::new();</span><span class="start-line start-line--new">        <span class="start-kw">if</span> titre.len() &lt; <span class="start-num">5</span> {</span><span class="start-line start-line--new">            errors.insert(<span class="start-v">"titre"</span>.to_string(),</span><span class="start-line start-line--new">                <span class="start-v">{% if ui_lang == "fr" %}"Au moins 5 caractères."{% else %}"At least 5 characters."{% endif %}</span>.to_string());</span><span class="start-line start-line--new">        }</span><span class="start-line start-line--new">        <span class="start-kw">if</span> errors.is_empty() { <span class="start-ty">Ok</span>(()) } <span class="start-kw">else</span> { <span class="start-ty">Err</span>(errors) }</span><span class="start-line start-line--new">    }</span><span class="start-line">}</span></pre>
+                        </div>
+                        <div class="start-file" data-layer="file-views">
+                            <div class="start-file-tab">views.rs</div>
+                            <pre class="start-file-body"><span class="start-line"><span class="start-kw">use</span> crate::forms::{<span class="start-ty">ArticleForm</span>, <span class="start-ty">LoginForm</span>, <span class="start-ty">SignupForm</span>};</span><span class="start-line"><span class="start-c">// …</span></span><span class="start-line start-line--new"><span class="start-kw">pub async fn</span> <span class="start-fn">nouvel_article</span>(<span class="start-kw">mut</span> request: <span class="start-ty">Request</span>) -&gt; <span class="start-ty">AppResult</span>&lt;<span class="start-ty">Response</span>&gt; {</span><span class="start-line start-line--new">    <span class="start-kw">let</span> form: <span class="start-ty">ArticleForm</span> = request.form(<span class="start-v">"article"</span>);</span><span class="start-line start-line--new">    <span class="start-kw">let</span> template = <span class="start-v">"article.html"</span>;</span><span class="start-line start-line--new">&nbsp;</span><span class="start-line start-line--new">    <span class="start-kw">let</span> validated = <span class="start-kw">match</span> <span class="start-ty">ValidationForm</span>::try_form(form, &amp;request).<span class="start-kw">await</span> {</span><span class="start-line start-line--new">        <span class="start-ty">Ok</span>(validated) =&gt; validated,</span><span class="start-line start-line--new">        <span class="start-ty">Err</span>(form) =&gt; {</span><span class="start-line start-line--new">            <span class="start-fn">context_update!</span>(request =&gt; { <span class="start-v">"article_form"</span> =&gt; &amp;form });</span><span class="start-line start-line--new">            <span class="start-kw">return</span> request.render(template);</span><span class="start-line start-line--new">        }</span><span class="start-line start-line--new">    };</span><span class="start-line start-line--new">&nbsp;</span><span class="start-line start-line--new">    <span class="start-kw">match</span> validated.save(&amp;request.engine.db).<span class="start-kw">await</span> {</span><span class="start-line start-line--new">        <span class="start-ty">Ok</span>(_form) =&gt; <span class="start-ty">Ok</span>(<span class="start-ty">Redirect</span>::to(<span class="start-v">"/"</span>).into_response()),</span><span class="start-line start-line--new">        <span class="start-ty">Err</span>(form) =&gt; {</span><span class="start-line start-line--new">            <span class="start-fn">context_update!</span>(request =&gt; { <span class="start-v">"article_form"</span> =&gt; &amp;form });</span><span class="start-line start-line--new">            request.render(template)</span><span class="start-line start-line--new">        }</span><span class="start-line start-line--new">    }</span><span class="start-line start-line--new">}</span></pre>
+                        </div>
+                        <div class="start-file" data-layer="file-url">
+                            <div class="start-file-tab">url.rs</div>
+                            <pre class="start-file-body"><span class="start-line"><span class="start-kw">pub fn</span> <span class="start-fn">routes</span>() -&gt; <span class="start-ty">Routes</span> {</span><span class="start-line">    <span class="start-fn">urlpatterns!</span> {</span><span class="start-line">        <span class="start-v">"/"</span>        =&gt; <span class="start-fn">view!</span>{ index },   name = <span class="start-v">"index"</span>,</span><span class="start-line">        <span class="start-v">"/signup"</span>  =&gt; <span class="start-fn">view!</span>{ sign_up }, name = <span class="start-v">"signup"</span>,</span><span class="start-line">        <span class="start-v">"/login"</span>   =&gt; <span class="start-fn">view!</span>{ sign_in }, name = <span class="start-v">"login"</span>,</span><span class="start-line">        <span class="start-v">"/logout"</span>  =&gt; post(sign_out),   name = <span class="start-v">"logout"</span>,</span><span class="start-line">        <span class="start-v">"/about"</span>   =&gt; <span class="start-fn">view!</span>{ about },   name = <span class="start-v">"about"</span>,</span><span class="start-line start-line--new">        <span class="start-v">"/article"</span> =&gt; <span class="start-fn">view!</span>{ nouvel_article }, name = <span class="start-v">"article"</span>,</span><span class="start-line">    }</span><span class="start-line">}</span></pre>
+                        </div>
+                        <div class="start-file" data-layer="file-template">
+                            <div class="start-file-tab">templates/article.html</div>
+                            <pre class="start-file-body"><span class="start-line start-line--new"><span class="start-kw">{% raw %}{% extends{% endraw %}</span> <span class="start-v">"base.html"</span> <span class="start-kw">%}</span></span><span class="start-line start-line--new">&nbsp;</span><span class="start-line start-line--new"><span class="start-kw">{% raw %}{% block{% endraw %}</span> content <span class="start-kw">%}</span></span><span class="start-line start-line--new">    &lt;<span class="start-kw">form</span> <span class="start-k">method</span>=<span class="start-v">"post"</span> <span class="start-k">action</span>=<span class="start-v">'&#123;% link "article" %&#125;'</span>&gt;</span><span class="start-line start-line--new">        <span class="start-fn">&#123;% form.article_form %&#125;</span></span><span class="start-line start-line--new">        &lt;<span class="start-kw">button</span> <span class="start-k">type</span>=<span class="start-v">"submit"</span>&gt;{% if ui_lang == "fr" %}Publier{% else %}Publish{% endif %}&lt;/<span class="start-kw">button</span>&gt;</span><span class="start-line start-line--new">    &lt;/<span class="start-kw">form</span>&gt;</span><span class="start-line start-line--new"><span class="start-kw">{% raw %}{% endblock %}{% endraw %}</span></span></pre>
+                        </div>
+                        {# src/forms/login.rs as `runique new` writes it, comments left out. #}
+                        <div class="start-file" data-layer="file-login">
+                            <div class="start-file-tab">forms/login.rs</div>
+                            <pre class="start-file-body"><span class="start-line"><span class="start-kw">use</span> runique::prelude::*;</span><span class="start-line"><span class="start-kw">use</span> serde::<span class="start-ty">Serialize</span>;</span><span class="start-line">&nbsp;</span><span class="start-line"><span class="start-fn">#[derive(</span><span class="start-ty">Serialize</span>, <span class="start-ty">Debug</span>, <span class="start-ty">Clone</span><span class="start-fn">)]</span></span><span class="start-line"><span class="start-fn">#[serde(</span>transparent<span class="start-fn">)]</span></span><span class="start-line"><span class="start-kw">pub struct</span> <span class="start-ty">LoginForm</span> {</span><span class="start-line">    <span class="start-kw">pub</span> form: <span class="start-ty">Forms</span>,</span><span class="start-line">}</span><span class="start-line">&nbsp;</span><span class="start-line"><span class="start-kw">impl</span> <span class="start-ty">FormAccess</span> <span class="start-kw">for</span> <span class="start-ty">LoginForm</span> {</span><span class="start-line">    <span class="start-kw">fn</span> <span class="start-fn">register_fields</span>(form: &amp;<span class="start-kw">mut</span> <span class="start-ty">Forms</span>) {</span><span class="start-line">        form.field(</span><span class="start-line">            &amp;<span class="start-ty">TextField</span>::text(<span class="start-v">"username"</span>)</span><span class="start-line">                .label(<span class="start-v">"Username"</span>)</span><span class="start-line">                .required(),</span><span class="start-line">        );</span><span class="start-line">        form.field(</span><span class="start-line">            &amp;<span class="start-ty">TextField</span>::password(<span class="start-v">"password"</span>)</span><span class="start-line">                .label(<span class="start-v">"Password"</span>)</span><span class="start-line">                .no_hash()</span><span class="start-line">                .required(),</span><span class="start-line">        );</span><span class="start-line">    }</span><span class="start-line">    <span class="start-fn">impl_form_access!</span>();</span><span class="start-line">}</span><span class="start-line">&nbsp;</span><span class="start-line"><span class="start-kw">impl</span> <span class="start-ty">RuniqueForm</span> <span class="start-kw">for</span> <span class="start-ty">LoginForm</span> {}</span></pre>
+                        </div>
+                        {# The heart of `sign_in` in the starter's src/views.rs. #}
+                        <div class="start-file" data-layer="file-views-login">
+                            <div class="start-file-tab">views.rs</div>
+                            <pre class="start-file-body"><span class="start-line"><span class="start-kw">pub async fn</span> <span class="start-fn">sign_in</span>(<span class="start-kw">mut</span> request: <span class="start-ty">Request</span>) -&gt; <span class="start-ty">AppResult</span>&lt;<span class="start-ty">Response</span>&gt; {</span><span class="start-line">    <span class="start-kw">let</span> form: <span class="start-ty">LoginForm</span> = request.form(<span class="start-v">"login"</span>);</span><span class="start-line">    <span class="start-c">// …</span></span><span class="start-line">    <span class="start-kw">let</span> validated = <span class="start-kw">match</span> <span class="start-ty">ValidationForm</span>::try_form(form, &amp;request).<span class="start-kw">await</span> {</span><span class="start-line">        <span class="start-ty">Ok</span>(validated) =&gt; validated,</span><span class="start-line">        <span class="start-ty">Err</span>(form) =&gt; { <span class="start-c">/* {% if ui_lang == "fr" %}réaffiche le formulaire{% else %}shows the form again{% endif %} */</span> }</span><span class="start-line">    };</span><span class="start-line">&nbsp;</span><span class="start-line start-line--new">    <span class="start-kw">let</span> username = validated.cleaned::&lt;<span class="start-ty">String</span>&gt;(<span class="start-v">"username"</span>).unwrap_or_default();</span><span class="start-line start-line--new">    <span class="start-kw">let</span> password = validated.cleaned::&lt;<span class="start-ty">String</span>&gt;(<span class="start-v">"password"</span>).unwrap_or_default();</span><span class="start-line start-line--new">    <span class="start-kw">if let</span> <span class="start-ty">Some</span>(user) = authenticate_user(&amp;request.engine.db, &amp;username, &amp;password).<span class="start-kw">await</span></span><span class="start-line start-line--new">        &amp;&amp; login(&amp;request.session, &amp;user, <span class="start-ty">None</span>, <span class="start-kw">false</span>).<span class="start-kw">await</span>.is_ok()</span><span class="start-line">    {</span><span class="start-line">        <span class="start-kw">return</span> <span class="start-ty">Ok</span>(<span class="start-ty">Redirect</span>::to(<span class="start-v">"/"</span>).into_response());</span><span class="start-line">    }</span><span class="start-line">    <span class="start-c">// …</span></span><span class="start-line">}</span></pre>
+                        </div>
+                    </div>
+                </div>
+            </div>
+{% endblock %}
+
+{% block start_steps %}
+            {# 1 #}
+            <article class="start-step" id="form-deux" data-step="form-deux" data-show="tree file-forms-mod">
+                <p class="start-step-num">01</p>
+                {% if ui_lang == "fr" %}
+                <h2>Deux manières de déclarer un formulaire</h2>
+                <p><code>runique new</code> en a déjà écrit deux dans <code>src/forms/</code>, une de chaque sorte :</p>
+                <ul class="start-tables">
+                    <li><strong>Depuis un modèle</strong> (<code>signup.rs</code>) : <code>#[form(...)]</code> lit les champs dans le <code>model!</code>. Le formulaire écrit lui-même sa ligne en base.</li>
+                    <li><strong>À la main</strong> (<code>login.rs</code>) : tu déclares chaque champ. Pour un formulaire qui ne correspond à aucune table : connexion, recherche, contact.</li>
+                </ul>
+                <p>Dans les deux cas, c'est un <code>RuniqueForm</code> : la vue le construit, le valide et l'affiche de la même façon.</p>
+                {% else %}
+                <h2>Two ways to declare a form</h2>
+                <p><code>runique new</code> already wrote two of them in <code>src/forms/</code>, one of each kind:</p>
+                <ul class="start-tables">
+                    <li><strong>From a model</strong> (<code>signup.rs</code>): <code>#[form(...)]</code> reads the fields from the <code>model!</code>. The form writes its own row to the database.</li>
+                    <li><strong>By hand</strong> (<code>login.rs</code>): you declare each field. For a form that matches no table: sign in, search, contact.</li>
+                </ul>
+                <p>Either way, it's a <code>RuniqueForm</code>: the view builds it, validates it and renders it the same way.</p>
+                {% endif %}
+            </article>
+
+            {# 2 #}
+            <article class="start-step" id="form-modele" data-step="form-modele" data-show="tree file-article-form">
+                <p class="start-step-num">02</p>
+                {% if ui_lang == "fr" %}
+                <h2>Un formulaire depuis le modèle</h2>
+                <p>Un fichier dans <code>src/forms/</code>, pas dans <code>src/entities/</code> : <code>makemigrations</code> parcourt ce dossier-là. <code>schema</code> nomme le module du modèle, puis une seule de ces trois déclarations dit quels champs le formulaire prend :</p>
+                <ul class="start-tables">
+                    <li><code>fields = [titre, resume, contenu]</code> : seulement ceux-là, dans cet ordre</li>
+                    <li><code>exclude = [is_active]</code> : tous, sauf ceux-là</li>
+                    <li><code>fields = All</code> : tous</li>
+                </ul>
+                <p>Chaque champ reprend son type, son libellé et ses contraintes du modèle : <code>titre</code> est requis et limité à 150 caractères, <code>resume</code>, <code>nullable</code>, est facultatif. Un nom qui n'est pas une colonne ne compile pas, la clé primaire est refusée.</p>
+                {% else %}
+                <h2>A form from the model</h2>
+                <p>A file in <code>src/forms/</code>, not in <code>src/entities/</code>: <code>makemigrations</code> scans that one. <code>schema</code> names the model's module, then exactly one of these three declarations tells which fields the form takes:</p>
+                <ul class="start-tables">
+                    <li><code>fields = [titre, resume, contenu]</code>: only those, in that order</li>
+                    <li><code>exclude = [is_active]</code>: all of them, except those</li>
+                    <li><code>fields = All</code>: all of them</li>
+                </ul>
+                <p>Each field takes its type, its label and its constraints from the model: <code>titre</code> is required and capped at 150 characters, <code>resume</code>, <code>nullable</code>, is optional. A name that isn't a column doesn't compile, and the primary key is refused.</p>
+                {% endif %}
+                <pre class="start-cmd"><code>#[form(schema = article, fields = [titre, resume, contenu])]
+pub struct ArticleForm;
+
+impl RuniqueForm for ArticleForm {}</code></pre>
+            </article>
+
+            {# 3 #}
+            <article class="start-step" id="form-mod" data-step="form-mod" data-show="tree file-forms-mod-new">
+                <p class="start-step-num">03</p>
+                {% if ui_lang == "fr" %}
+                <h2>Déclare-le dans <code>forms/mod.rs</code></h2>
+                <p>Comme pour les modèles : <code>pub mod</code> pour que Rust compile le fichier, <code>pub use</code> pour que la vue écrive <code>crate::forms::ArticleForm</code>.</p>
+                {% else %}
+                <h2>Declare it in <code>forms/mod.rs</code></h2>
+                <p>As with models: <code>pub mod</code> so that Rust compiles the file, <code>pub use</code> so that the view can write <code>crate::forms::ArticleForm</code>.</p>
+                {% endif %}
+                <pre class="start-cmd"><code>pub mod article;
+pub use article::ArticleForm;</code></pre>
+            </article>
+
+            {# 4 #}
+            <article class="start-step" id="form-clean" data-step="form-clean" data-show="tree file-article-clean">
+                <p class="start-step-num">04</p>
+                {% if ui_lang == "fr" %}
+                <h2>Ajoute ta validation</h2>
+                <p>Les règles du modèle sont déjà vérifiées. Pour une règle à toi, surcharge <code>clean()</code> (avec <code>#[async_trait]</code>). La validation suit cet ordre :</p>
+                <ul class="start-tables">
+                    <li>chaque champ : requis, format, longueur</li>
+                    <li><code>clean_field(nom)</code>, si tu l'écris : pour chaque champ, même invalide</li>
+                    <li><code>clean()</code> : seulement si tout est valide jusque-là</li>
+                    <li>puis Runique prépare les champs lui-même, rien à écrire : le mot de passe est haché selon la <code>PasswordConfig</code> (sauf <code>no_hash()</code>), le chemin d'un fichier envoyé est préparé, le fichier n'est déplacé qu'à l'enregistrement</li>
+                    <li>enfin, chaque valeur doit pouvoir se lire au type de sa colonne</li>
+                </ul>
+                <p>Une erreur rendue par <code>clean()</code> s'affiche sous son champ.</p>
+                {% else %}
+                <h2>Add your validation</h2>
+                <p>The model's rules are already checked. For a rule of your own, override <code>clean()</code> (with <code>#[async_trait]</code>). Validation runs in this order:</p>
+                <ul class="start-tables">
+                    <li>each field: required, format, length</li>
+                    <li><code>clean_field(name)</code>, if you write it: for every field, even an invalid one</li>
+                    <li><code>clean()</code>: only if everything is valid so far</li>
+                    <li>then Runique prepares the fields itself, nothing to write: the password is hashed per the <code>PasswordConfig</code> (unless <code>no_hash()</code>), an uploaded file's path is prepared, the file is only moved when saving</li>
+                    <li>last, each value must read as its column's type</li>
+                </ul>
+                <p>An error returned by <code>clean()</code> shows under its field.</p>
+                {% endif %}
+            </article>
+
+            {# 5 #}
+            <article class="start-step" id="form-vue" data-step="form-vue" data-show="tree file-views">
+                <p class="start-step-num">05</p>
+                {% if ui_lang == "fr" %}
+                <h2>La vue</h2>
+                <p>Une seule vue pour l'affichage (GET) et l'envoi (POST) :</p>
+                <ul class="start-tables">
+                    <li><code>request.form("article")</code> construit le formulaire et le nomme : vide au GET, rempli au POST, jeton CSRF compris</li>
+                    <li><code>ValidationForm::try_form</code> le valide, seulement si la requête renvoie ce nom. <code>Err(form)</code> : pas envoyé, ou envoyé avec des erreurs, et on réaffiche la page</li>
+                    <li><code>save</code> écrit la ligne. <code>Err(form)</code> si la base refuse (une contrainte unique, par exemple) : l'erreur est déjà posée sur le formulaire</li>
+                </ul>
+                {% else %}
+                <h2>The view</h2>
+                <p>One view for displaying (GET) and sending (POST):</p>
+                <ul class="start-tables">
+                    <li><code>request.form("article")</code> builds the form and names it: empty on GET, filled on POST, CSRF token included</li>
+                    <li><code>ValidationForm::try_form</code> validates it, only when the request sends that name back. <code>Err(form)</code>: not sent, or sent with errors, and the page is shown again</li>
+                    <li><code>save</code> writes the row. <code>Err(form)</code> if the database refuses (a unique constraint, for instance): the error is already set on the form</li>
+                </ul>
+                {% endif %}
+            </article>
+
+            {# 6 #}
+            <article class="start-step" id="form-route" data-step="form-route" data-show="tree file-url">
+                <p class="start-step-num">06</p>
+                {% if ui_lang == "fr" %}
+                <h2>Donne-lui une route</h2>
+                <p>Une ligne dans <code>src/url.rs</code>. Le nom sert aux templates : <code>&#123;% link "article" %&#125;</code> plutôt que le chemin écrit en dur.</p>
+                <p><code>view!</code> donne au handler toutes les méthodes (GET, POST, PUT, DELETE, PATCH). Pour choisir, nomme-les : <code>get(…)</code>, <code>post(…)</code>, ou les deux enchaînés, avec un handler par méthode si tu veux. Une méthode absente reçoit une erreur 405. Le starter le fait pour <code>/logout</code>, en <code>post</code> seulement.</p>
+                {% else %}
+                <h2>Give it a route</h2>
+                <p>One line in <code>src/url.rs</code>. Templates use the name: <code>&#123;% link "article" %&#125;</code> rather than a hard-coded path.</p>
+                <p><code>view!</code> gives the handler every method (GET, POST, PUT, DELETE, PATCH). To choose, name them: <code>get(…)</code>, <code>post(…)</code>, or both chained, with one handler per method if you like. A missing method gets a 405 error. The starter does it for <code>/logout</code>, <code>post</code> only.</p>
+                {% endif %}
+                <pre class="start-cmd"><code>{% if ui_lang == "fr" %}// toutes les méthodes{% else %}// every method{% endif %}
+"/article" =&gt; view!{ nouvel_article }, name = "article",
+
+{% if ui_lang == "fr" %}// ou GET et POST seulement{% else %}// or GET and POST only{% endif %}
+"/article" =&gt; get(nouvel_article).post(nouvel_article), name = "article",</code></pre>
+            </article>
+
+            {# 7 #}
+            <article class="start-step" id="form-template" data-step="form-template" data-show="tree file-template">
+                <p class="start-step-num">07</p>
+                {% if ui_lang == "fr" %}
+                <h2>Affiche-le</h2>
+                <p><code>&#123;% form.article_form %&#125;</code> rend tout le formulaire : les champs, leurs libellés, les erreurs et le jeton CSRF. Le nom est celui donné dans <code>context_update!</code>.</p>
+                <p>Pour placer les champs toi-même : <code>&#123;% form.article_form.titre %&#125;</code>, champ par champ. Le premier champ déclaré emporte avec lui le jeton CSRF : rends-le toujours. Les scripts du formulaire se placent avec <code>&#123;% form.article_form.js %&#125;</code>.</p>
+                <p>Ces balises ne sont pas du Tera : au chargement des templates, le préprocesseur de Runique les réécrit en filtre <code>form</code>.</p>
+                <pre class="start-cmd"><code>&#123;% form.article_form %&#125;        →  {% raw %}{{ article_form | form }}{% endraw %}
+&#123;% form.article_form.titre %&#125;  →  {% raw %}{{ article_form | form(field='titre') }}{% endraw %}</code></pre>
+                {% else %}
+                <h2>Render it</h2>
+                <p><code>&#123;% form.article_form %&#125;</code> renders the whole form: the fields, their labels, the errors and the CSRF token. The name is the one given in <code>context_update!</code>.</p>
+                <p>To place the fields yourself: <code>&#123;% form.article_form.titre %&#125;</code>, field by field. The first declared field carries the CSRF token with it: always render it. The form's scripts go where you put <code>&#123;% form.article_form.js %&#125;</code>.</p>
+                <p>These tags aren't Tera: when the templates load, Runique's preprocessor rewrites them into the <code>form</code> filter.</p>
+                <pre class="start-cmd"><code>&#123;% form.article_form %&#125;        →  {% raw %}{{ article_form | form }}{% endraw %}
+&#123;% form.article_form.titre %&#125;  →  {% raw %}{{ article_form | form(field='titre') }}{% endraw %}</code></pre>
+                {% endif %}
+            </article>
+
+            {# 8 #}
+            <article class="start-step" id="form-manuel" data-step="form-manuel" data-show="tree file-login">
+                <p class="start-step-num">08</p>
+                {% if ui_lang == "fr" %}
+                <h2>Un formulaire à la main</h2>
+                <p>Le <code>LoginForm</code> du starter. Pas de modèle derrière : la struct porte un <code>form: Forms</code>, et deux traits.</p>
+                <ul class="start-tables">
+                    <li><code>FormAccess</code> : <code>register_fields</code> déclare chaque champ, son type, son libellé, ses contraintes. <code>impl_form_access!()</code> écrit le reste</li>
+                    <li><code>RuniqueForm</code> : vide ici, il accueille <code>clean()</code> comme pour l'autre manière</li>
+                </ul>
+                <p><code>.no_hash()</code> : le mot de passe reste tel qu'il a été tapé, pour être comparé, jamais enregistré.</p>
+                {% else %}
+                <h2>A form by hand</h2>
+                <p>The starter's <code>LoginForm</code>. No model behind it: the struct holds a <code>form: Forms</code>, and two traits.</p>
+                <ul class="start-tables">
+                    <li><code>FormAccess</code>: <code>register_fields</code> declares each field, its type, its label, its constraints. <code>impl_form_access!()</code> writes the rest</li>
+                    <li><code>RuniqueForm</code>: empty here, it takes <code>clean()</code> just like the other way</li>
+                </ul>
+                <p><code>.no_hash()</code>: the password stays as typed, to be compared, never stored.</p>
+                {% endif %}
+            </article>
+
+            {# 9 #}
+            <article class="start-step" id="form-manuel-vue" data-step="form-manuel-vue" data-show="tree file-views-login">
+                <p class="start-step-num">09</p>
+                {% if ui_lang == "fr" %}
+                <h2>Sans table, tu lis les valeurs</h2>
+                <p>Même début de vue : <code>request.form</code>, puis <code>try_form</code>. Mais un formulaire sans modèle n'a pas de <code>save</code> : tu lis les valeurs validées avec <code>cleaned::&lt;T&gt;("nom")</code> et tu en fais ce que tu veux. Ici, <code>sign_in</code> vérifie le compte et ouvre la session.</p>
+                {% else %}
+                <h2>Without a table, you read the values</h2>
+                <p>The view starts the same way: <code>request.form</code>, then <code>try_form</code>. But a form without a model has no <code>save</code>: you read the validated values with <code>cleaned::&lt;T&gt;("name")</code> and do what you need with them. Here, <code>sign_in</code> checks the account and opens the session.</p>
+                {% endif %}
+            </article>
+{% endblock %}
+
+{% block start_end %}
+    <section class="start-end">
+        {% if ui_lang == "fr" %}
+        <h2>Et ensuite ?</h2>
+        <p>Les types de champs, les helpers <code>cleaned_*</code>, les erreurs de base de données et le rendu dans les templates sont détaillés dans la documentation des formulaires.</p>
+        {% else %}
+        <h2>What's next?</h2>
+        <p>Field types, the <code>cleaned_*</code> helpers, database errors and template rendering are detailed in the forms documentation.</p>
+        {% endif %}
+        <div class="start-end-actions">
+            <a class="hero-btn hero-btn--primary" href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/formulaire">{% if ui_lang == "fr" %}Les formulaires{% else %}Forms{% endif %}</a>
+            <a class="hero-btn hero-btn--secondary" href="/docs/{% if ui_lang == "fr" %}fr/model/formulaires{% else %}en/model/forms{% endif %}">#[form]</a>
+        </div>
+    </section>
+{% endblock %}

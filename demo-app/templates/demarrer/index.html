@@ -1,6 +1,6 @@
-{% extends "index.html" %}
+{% extends "demarrer/base.html" %}
 
-{% block meta %}
+{% block start_meta %}
 {% if ui_lang == "fr" %}
 <meta name="description" content="Installer Rust, la CLI Runique, créer un projet, appliquer ses migrations et le lancer : tout le parcours, étape par étape.">
 <meta property="og:description" content="Installer Rust, la CLI Runique, créer un projet, appliquer ses migrations et le lancer : tout le parcours, étape par étape.">
@@ -8,24 +8,11 @@
 <meta name="description" content="Install Rust and the Runique CLI, create a project, apply its migrations and run it: the whole path, step by step.">
 <meta property="og:description" content="Install Rust and the Runique CLI, create a project, apply its migrations and run it: the whole path, step by step.">
 {% endif %}
-<meta name="robots" content="index, follow">
-<meta property="og:type" content="website">
-<meta property="og:site_name" content="Runique">
-<meta property="og:title" content="{{ title }}">
 <meta property="og:url" content="https://runique.io/demarrer">
-<meta property="og:image" content="{{ og_image }}">
 <link rel="canonical" href="https://runique.io/demarrer">
 {% endblock %}
 
-{% block style %}
-    {{ super() }}
-    <link rel="stylesheet" href="{% static "css/demarrer.css" %}">
-{% endblock %}
-
-{% block content %}
-<div class="start-page">
-
-    <header class="start-intro">
+{% block start_intro %}
         {% if ui_lang == "fr" %}
         <p class="start-kicker">Démarrer</p>
         <h1>De zéro à ton premier site Runique</h1>
@@ -36,8 +23,9 @@
         <p class="start-lead">An editor, Rust, the Runique CLI, then three commands: the project runs in your browser. Scroll down, each step plays next to its explanation.</p>
         {% endif %}
 
-        <nav class="start-toc" aria-label="{% if ui_lang == "fr" %}Étapes{% else %}Steps{% endif %}">
-            <ol>
+{% endblock %}
+
+{% block start_toc %}
                 <li><a href="#editeur">{% if ui_lang == "fr" %}Éditeur{% else %}Editor{% endif %}</a></li>
                 <li><a href="#terminal">Terminal</a></li>
                 <li><a href="#rust">Rust</a></li>
@@ -45,21 +33,11 @@
                 <li><a href="#nouveau-projet">runique new</a></li>
                 <li><a href="#env">.env</a></li>
                 <li><a href="#migrations">Migrations</a></li>
+                <li><a href="#superuser">create-superuser</a></li>
                 <li><a href="#lancement">cargo run</a></li>
-            </ol>
-        </nav>
-    </header>
+{% endblock %}
 
-    <div class="start-progress" aria-hidden="true"><span class="start-progress-bar"></span></div>
-
-    <div class="start-story">
-
-        {# The animated scene: decoration only, every command and every
-           explanation is in the steps' text next to it. #}
-        <div class="start-stage" aria-hidden="true">
-            <span class="start-glow start-glow--a"></span>
-            <span class="start-glow start-glow--b"></span>
-
+{% block start_stage %}
             <div class="start-window start-editor">
                 <div class="start-titlebar">
                     <span class="start-dots"><i></i><i></i><i></i></span>
@@ -69,9 +47,9 @@
                     <div class="start-activity"><i></i><i></i><i></i><i></i></div>
                     <div class="start-sidebar">
                         <p class="start-sidebar-title">{% if ui_lang == "fr" %}Explorateur{% else %}Explorer{% endif %}</p>
-                        <p class="start-sidebar-empty" data-tree-empty>{% if ui_lang == "fr" %}Aucun dossier ouvert{% else %}No folder open{% endif %}</p>
+                        <p class="start-sidebar-empty" data-layer="tree-empty">{% if ui_lang == "fr" %}Aucun dossier ouvert{% else %}No folder open{% endif %}</p>
                         {# What `runique new` writes, folders first as in an editor (runique_cli/src/new_project). #}
-                        <ul class="start-tree" data-tree>
+                        <ul class="start-tree" data-layer="tree">
                             <li class="start-tree-dir start-d0">mon_site</li>
                             <li class="start-tree-dir start-d1">media</li>
                             <li class="start-tree-dir start-d2">favicon</li>
@@ -107,7 +85,7 @@
                             <li class="start-tree-html start-d2">index.html</li>
                             <li class="start-tree-html start-d2">login.html</li>
                             <li class="start-tree-html start-d2">signup.html</li>
-                            <li class="start-tree-env start-d1" data-env-file>.env</li>
+                            <li class="start-tree-env start-d1" data-open="env">.env</li>
                             <li class="start-tree-git start-d1">.gitignore</li>
                             <li class="start-tree-toml start-d1">Cargo.toml</li>
                             <li class="start-tree-md start-d1">README.fr.md</li>
@@ -115,7 +93,7 @@
                         </ul>
                     </div>
                     <div class="start-main">
-                        <div class="start-ext" data-ext>
+                        <div class="start-ext" data-layer="ext">
                             <span class="start-ext-icon">rs</span>
                             <span class="start-ext-text">
                                 <strong>rust-analyzer</strong>
@@ -123,7 +101,7 @@
                             </span>
                             <span class="start-ext-check">✓</span>
                         </div>
-                        <div class="start-file" data-file>
+                        <div class="start-file" data-layer="file-env">
                             <div class="start-file-tab">.env</div>
                             <pre class="start-file-body"><span class="start-k">IP_SERVER</span>=127.0.0.1
 <span class="start-k">PORT</span>=3000
@@ -146,7 +124,7 @@
 <span class="start-c"># DB_MAX_CONNECTIONS=10</span>
 <span class="start-c"># RUNIQUE_MAX_UPLOAD_MB=20</span></pre>
                         </div>
-                        <div class="start-terminal" data-terminal>
+                        <div class="start-terminal" data-layer="terminal">
                             <div class="start-terminal-tabs"><span>Terminal</span></div>
                             <div class="start-terminal-body" data-term></div>
                         </div>
@@ -154,7 +132,7 @@
                 </div>
             </div>
 
-            <div class="start-window start-browser" data-browser>
+            <div class="start-window start-browser" data-layer="browser">
                 <div class="start-titlebar">
                     <span class="start-dots"><i></i><i></i><i></i></span>
                     <span class="start-url">127.0.0.1:3000</span>
@@ -185,12 +163,11 @@
                     </div>
                 </div>
             </div>
-        </div>
+{% endblock %}
 
-        <div class="start-steps">
-
+{% block start_steps %}
             {# 1 #}
-            <article class="start-step" id="editeur" data-step="editeur">
+            <article class="start-step" id="editeur" data-step="editeur" data-show="ext tree-empty">
                 <p class="start-step-num">01</p>
                 {% if ui_lang == "fr" %}
                 <h2>Choisis ton éditeur</h2>
@@ -204,7 +181,7 @@
             </article>
 
             {# 2 #}
-            <article class="start-step" id="terminal" data-step="terminal">
+            <article class="start-step" id="terminal" data-step="terminal" data-show="terminal tree-empty">
                 <p class="start-step-num">02</p>
                 {% if ui_lang == "fr" %}
                 <h2>Ouvre le terminal intégré</h2>
@@ -220,7 +197,7 @@
             </article>
 
             {# 3 #}
-            <article class="start-step" id="rust" data-step="rust">
+            <article class="start-step" id="rust" data-step="rust" data-show="terminal tree-empty">
                 <p class="start-step-num">03</p>
                 {% if ui_lang == "fr" %}
                 <h2>Installe Rust</h2>
@@ -247,7 +224,7 @@
             </article>
 
             {# 4 #}
-            <article class="start-step" id="cli" data-step="cli">
+            <article class="start-step" id="cli" data-step="cli" data-show="terminal tree-empty">
                 <p class="start-step-num">04</p>
                 {% if ui_lang == "fr" %}
                 <h2>Installe la CLI Runique</h2>
@@ -278,7 +255,7 @@
             </article>
 
             {# 5 #}
-            <article class="start-step" id="nouveau-projet" data-step="nouveau-projet">
+            <article class="start-step" id="nouveau-projet" data-step="nouveau-projet" data-show="terminal tree">
                 <p class="start-step-num">05</p>
                 {% if ui_lang == "fr" %}
                 <h2>Crée ton projet</h2>
@@ -308,7 +285,7 @@
             </article>
 
             {# 6 #}
-            <article class="start-step" id="env" data-step="env">
+            <article class="start-step" id="env" data-step="env" data-show="tree file-env">
                 <p class="start-step-num">06</p>
                 {% if ui_lang == "fr" %}
                 <h2>Le fichier <code>.env</code></h2>
@@ -346,7 +323,7 @@
             </article>
 
             {# 7 #}
-            <article class="start-step" id="migrations" data-step="migrations">
+            <article class="start-step" id="migrations" data-step="migrations" data-show="terminal tree">
                 <p class="start-step-num">07</p>
                 {% if ui_lang == "fr" %}
                 <h2>Applique les migrations</h2>
@@ -384,8 +361,59 @@ runique migration up</code></pre>
             </article>
 
             {# 8 #}
-            <article class="start-step" id="lancement" data-step="lancement">
+            <article class="start-step" id="superuser" data-step="superuser" data-show="terminal tree">
                 <p class="start-step-num">08</p>
+                {% if ui_lang == "fr" %}
+                <h2>Crée ton superutilisateur</h2>
+                <p>Les tables existent : <code>runique create-superuser</code> y ajoute le premier compte, avec tous les droits. Il pose cinq questions : l'algorithme de hachage (Argon2 recommandé), le nom d'utilisateur, l'email, puis le mot de passe deux fois.</p>
+                <p>Le mot de passe doit faire au moins 12 caractères, avec une minuscule, une majuscule, un chiffre et un caractère spécial. Un récapitulatif s'affiche avant la création, pour confirmer ou corriger.</p>
+                <p>Ce compte se connecte tout de suite par la page <em>Sign in</em> du site. Le projet généré n'active pas l'admin : il s'ajoute avec <code>with_admin</code>, voir <a href="{% link "admin_setup" %}">la mise en place de l'admin</a>.</p>
+                {% else %}
+                <h2>Create your superuser</h2>
+                <p>The tables exist: <code>runique create-superuser</code> adds the first account, with every right. It asks five questions: the hashing algorithm (Argon2 recommended), the username, the email, then the password twice.</p>
+                <p>The password needs at least 12 characters, with a lowercase letter, an uppercase letter, a digit and a special character. A summary shows before the account is created, to confirm or correct it.</p>
+                <p>This account can sign in right away through the site's <em>Sign in</em> page. The generated project doesn't turn the admin on: it comes with <code>with_admin</code>, see <a href="{% link "admin_setup" %}">setting up the admin</a>.</p>
+                {% endif %}
+                <pre class="start-cmd"><code>runique create-superuser</code></pre>
+                <template class="start-term" data-cwd="~/mon_site">
+                    <p data-cmd>runique create-superuser</p>
+                    {% if ui_lang == "fr" %}
+                    <p>=== Créer un superutilisateur ===</p>
+                    <p><span class="start-ok">✔</span> [1/5] Algorithme de hachage · Argon2 (recommandé)</p>
+                    <p><span class="start-ok">✔</span> [2/5] Nom d'utilisateur · admin</p>
+                    <p><span class="start-ok">✔</span> [3/5] Email · admin@example.com</p>
+                    <p><span class="start-ok">✔</span> [4/5] Mot de passe · ********</p>
+                    <p><span class="start-ok">✔</span> [5/5] Confirmer le mot de passe · ********</p>
+                    <p class="start-dim">──────────────────────────────────</p>
+                    <p>  Algorithme  : Argon2</p>
+                    <p>  Utilisateur : admin</p>
+                    <p>  Email       : admin@example.com</p>
+                    <p>  Mot de passe : ••••••••</p>
+                    <p class="start-dim">──────────────────────────────────</p>
+                    <p><span class="start-ok">✔</span> Action · Confirmer et créer</p>
+                    <p class="start-ok">✓ Superutilisateur créé avec succès !</p>
+                    {% else %}
+                    <p>=== Create Superuser ===</p>
+                    <p><span class="start-ok">✔</span> [1/5] Hashing algorithm · Argon2 (recommended)</p>
+                    <p><span class="start-ok">✔</span> [2/5] Username · admin</p>
+                    <p><span class="start-ok">✔</span> [3/5] Email · admin@example.com</p>
+                    <p><span class="start-ok">✔</span> [4/5] Password · ********</p>
+                    <p><span class="start-ok">✔</span> [5/5] Confirm password · ********</p>
+                    <p class="start-dim">──────────────────────────────────</p>
+                    <p>  Algorithm   : Argon2</p>
+                    <p>  Username    : admin</p>
+                    <p>  Email       : admin@example.com</p>
+                    <p>  Password    : ••••••••</p>
+                    <p class="start-dim">──────────────────────────────────</p>
+                    <p><span class="start-ok">✔</span> Action · Confirm and create</p>
+                    <p class="start-ok">✓ Superuser created successfully!</p>
+                    {% endif %}
+                </template>
+            </article>
+
+            {# 9 #}
+            <article class="start-step" id="lancement" data-step="lancement" data-show="terminal tree" data-show-after="browser">
+                <p class="start-step-num">09</p>
                 {% if ui_lang == "fr" %}
                 <h2>Lance le site</h2>
                 <p><code>cargo run</code> compile et démarre le serveur. Ouvre <code>http://127.0.0.1:3000</code> : la page d'accueil fournie par Runique t'attend, avec l'inscription et la connexion déjà en place.</p>
@@ -436,29 +464,20 @@ runique migration up</code></pre>
                     {% endif %}
                 </template>
             </article>
+{% endblock %}
 
-        </div>
-    </div>
-
+{% block start_end %}
     <section class="start-end">
         {% if ui_lang == "fr" %}
         <h2>Et ensuite ?</h2>
-        <p>Déclare ton premier modèle, explore l'admin, ou suis le cours pas à pas.</p>
+        <p>Le projet tourne : déclare ton premier modèle, l'onglet suivant montre comment.</p>
         {% else %}
         <h2>What's next?</h2>
-        <p>Declare your first model, explore the admin, or follow the course step by step.</p>
+        <p>The project runs: declare your first model, the next tab shows how.</p>
         {% endif %}
         <div class="start-end-actions">
-            <a class="hero-btn hero-btn--primary" href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}">Documentation</a>
-            <a class="hero-btn hero-btn--secondary" href="/cours/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}">{% if ui_lang == "fr" %}Cours{% else %}Course{% endif %}</a>
+            <a class="hero-btn hero-btn--primary" href="{% link "demarrer_modeles" %}">{% if ui_lang == "fr" %}Les modèles →{% else %}Models →{% endif %}</a>
+            <a class="hero-btn hero-btn--secondary" href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}">Documentation</a>
         </div>
     </section>
-
-</div>
-{% endblock %}
-
-{% block scripts %}
-<script defer {% csp %} src="{% static "js/gsap.min.js" %}"></script>
-<script defer {% csp %} src="{% static "js/ScrollTrigger.min.js" %}"></script>
-<script defer {% csp %} src="{% static "js/demarrer.js" %}"></script>
 {% endblock %}

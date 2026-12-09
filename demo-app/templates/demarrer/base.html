@@ -1,0 +1,74 @@
+{% extends "index.html" %}
+
+{# The frame every "Démarrer" walkthrough shares: the tabs, the table of
+   contents, the scene and its steps. The tabs are real links: opened
+   directly, each one is a whole page; through htmx, only `.start-swap` is
+   replaced (the pattern of comparatif/detail.html). #}
+
+{% block meta %}
+    {# htmx locked down: same-origin requests only, no script run from swapped
+       content, no eval. Read by htmx from this meta: no inline script. #}
+    <meta name="htmx-config" content='{"selfRequestsOnly":true,"allowScriptTags":false,"allowEval":false,"includeIndicatorStyles":false,"historyCacheSize":0,"refreshOnHistoryMiss":true}'>
+    <meta name="robots" content="index, follow">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Runique">
+    <meta property="og:title" content="{{ title }}">
+    <meta property="og:image" content="{{ og_image }}">
+    {% block start_meta %}{% endblock %}
+{% endblock %}
+
+{% block style %}
+    {{ super() }}
+    <link rel="stylesheet" href="{% static "css/demarrer.css" %}">
+{% endblock %}
+
+{% block content %}
+<div class="start-page">
+<div class="start-swap">
+
+    <header class="start-intro">
+        {% block start_intro %}{% endblock %}
+
+        <nav class="hero-code-tabs start-tabs" aria-label="{% if ui_lang == "fr" %}Parcours{% else %}Walkthroughs{% endif %}"
+             hx-boost="true" hx-target=".start-swap" hx-select=".start-swap" hx-swap="outerHTML show:window:top">
+            <a class="hero-tab{% if start_tab == "installer" %} active{% endif %}" href="{% link "demarrer" %}"{% if start_tab == "installer" %} aria-current="page"{% endif %}>{% if ui_lang == "fr" %}Installer{% else %}Install{% endif %}</a>
+            <a class="hero-tab{% if start_tab == "modeles" %} active{% endif %}" href="{% link "demarrer_modeles" %}"{% if start_tab == "modeles" %} aria-current="page"{% endif %}>{% if ui_lang == "fr" %}Modèles{% else %}Models{% endif %}</a>
+            <a class="hero-tab{% if start_tab == "formulaires" %} active{% endif %}" href="{% link "demarrer_formulaires" %}"{% if start_tab == "formulaires" %} aria-current="page"{% endif %}>{% if ui_lang == "fr" %}Formulaires{% else %}Forms{% endif %}</a>
+        </nav>
+
+        <nav class="start-toc" aria-label="{% if ui_lang == "fr" %}Étapes{% else %}Steps{% endif %}">
+            <ol>
+                {% block start_toc %}{% endblock %}
+            </ol>
+        </nav>
+    </header>
+
+    <div class="start-progress" aria-hidden="true"><span class="start-progress-bar"></span></div>
+
+    <div class="start-story">
+        {# The animated scene: decoration only, every command and every
+           explanation is in the steps' text next to it. Each step names, in
+           `data-show`, the parts of the scene (`data-layer`) it shows. #}
+        <div class="start-stage" aria-hidden="true">
+            <span class="start-glow start-glow--a"></span>
+            <span class="start-glow start-glow--b"></span>
+            {% block start_stage %}{% endblock %}
+        </div>
+
+        <div class="start-steps">
+            {% block start_steps %}{% endblock %}
+        </div>
+    </div>
+
+    {% block start_end %}{% endblock %}
+
+</div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script defer {% csp %} src="{% static "js/gsap.min.js" %}"></script>
+<script defer {% csp %} src="{% static "js/ScrollTrigger.min.js" %}"></script>
+<script defer {% csp %} src="{% static "js/htmx.min.js" %}"></script>
+<script defer {% csp %} src="{% static "js/demarrer.js" %}"></script>
+{% endblock %}
