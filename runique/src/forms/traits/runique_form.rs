@@ -323,7 +323,7 @@ pub(crate) fn build_form<T: RuniqueForm>(tera: ATera, csrf_token: &str) -> T {
     T::from_form(form)
 }
 
-/// [`build_form`] for tests, which have no request to build from, named as
+/// `build_form` for tests, which have no request to build from, named as
 /// `request.form(name)` names it.
 #[cfg(feature = "test-utils")]
 pub fn build_form_for_test<T: RuniqueForm>(tera: ATera, csrf_token: &str, name: &'static str) -> T {

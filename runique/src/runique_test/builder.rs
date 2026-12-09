@@ -23,9 +23,9 @@ static SERIAL: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 /// The last target announced, so it's shown again only when it changes.
 static LAST_TARGET: Mutex<Option<String>> = Mutex::new(None);
 
-/// The env file key that overrides [`DEFAULT_TIMEOUT`], in seconds.
+/// The env file key that overrides `DEFAULT_TIMEOUT`, in seconds.
 pub const TIMEOUT_KEY: &str = "RUNIQUE_TEST_TIMEOUT";
-pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
+const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
 /// How long the rollback and the transaction check get once the handler is done.
 const CLEANUP_TIMEOUT: Duration = Duration::from_secs(15);
 
