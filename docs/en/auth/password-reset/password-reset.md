@@ -16,8 +16,8 @@ Runique includes a complete, ready-to-use system:
 - Automatic email sending if the mailer is configured
 - Built-in rate limiting (5 requests / 5 min by default)
 - Included i18n messages
-- Once the reset succeeds: every session of the account closed, and the one of the browser it ran in (even signed in as another account) — in the same transaction as the password change. Showing the form signs nobody out
-- Depending on the account's state: activation link (pending account), reset link (active account), "account blocked" email with no link (deactivated account) — the page always answers the same. See [Account states](/docs/en/auth/model)
+- Once the reset succeeds: every session of the account closed, and the one of the browser it ran in (even signed in as another account), in the same transaction as the password change. Showing the form signs nobody out
+- Depending on the account's state: activation link (pending account), reset link (active account), "account blocked" email with no link (deactivated account). The page always answers the same. See [Account states](/docs/en/auth/model)
 
 ---
 
@@ -39,13 +39,13 @@ Without this declaration, an enabled admin still serves the page its links lead 
 
 In production, the app refuses to boot without a public address, and without a complete mailer in `.env` when `with_password_reset` is declared. The link is **never** built from the request's `Host` header, which an attacker chooses (`Host: evil.com` → the victim's token would go to them). In development (`RUNIQUE_ENV=dev`), the address is always `http://127.0.0.1:{PORT}`, whatever the builder was given: a test link never leads to the production site.
 
-> Accounts are those of `eihwaz_users`, the framework's user table — extend it with `extend!{ table: "eihwaz_users", ... }`.
+> Accounts are those of `eihwaz_users`, the framework's user table; extend it with `extend!{ table: "eihwaz_users", ... }`.
 
 ---
 
 ## Configuration
 
-All options are optional — the defaults work without any changes.
+All options are optional: the defaults work as they are.
 
 ```rust
 .with_password_reset(|pr| pr
@@ -76,7 +76,7 @@ Two templates can be overridden in `templates/`. When absent, the framework uses
 
 The form is rendered with `{% form.<name> %}`: it shows the fields, their errors and the CSRF token. Nothing else to add inside the `<form>`.
 
-### `auth/forgot_password.html` — "forgot email" form
+### `auth/forgot_password.html`: "forgot email" form
 
 ```html
 {% extends "base.html" %}
@@ -97,7 +97,7 @@ Variables available in the Tera context:
 | `title` | Translated page title |
 | `messages` | Flash messages: "check your inbox", or "unavailable" without a mailer |
 
-### `auth/reset_password.html` — reset form
+### `auth/reset_password.html`: reset form
 
 ```html
 {% extends "base.html" %}
@@ -155,7 +155,7 @@ A `<form>` without `action` posts to the page's address, `/reset-password/{token
    - Renders the page again with reset_done = true (no redirect)
 ```
 
-> **Active sessions after reset:** once the new password is saved, **every session of the account is closed**, on every device — a stolen one included —, and the session of the browser that did the reset. All of it happens in the password change's transaction: when the database refuses, nothing changes and the link stays usable. One link is live per account: a new request replaces the previous one. The user signs in again with the new password. Other accounts are left alone. Only Runique's stores are covered: a store plugged in with `with_session_store()` (Redis…) can't be searched by user — see [Revoking sessions](/docs/en/auth/session#revoking-sessions).
+> **Active sessions after reset:** once the new password is saved, **every session of the account is closed**, on every device (a stolen one included), and the session of the browser that did the reset. All of it happens in the password change's transaction: when the database refuses, nothing changes and the link stays usable. One link is live per account: a new request replaces the previous one. The user signs in again with the new password. Other accounts are left alone. Only Runique's stores are covered: a store plugged in with `with_session_store()` (Redis…) can't be searched by user (see [Revoking sessions](/docs/en/auth/session#revoking-sessions)).
 
 ---
 

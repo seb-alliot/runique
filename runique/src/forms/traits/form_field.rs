@@ -144,7 +144,7 @@ pub trait FormField: FieldAccess + DynClone + std::fmt::Debug + Send + Sync {
 
     /// Sets a value that came from the request (`Forms::fill`), as opposed to
     /// one set by code. Same as `set_value` unless the field has to check where
-    /// the value comes from — a file field only takes a path to a file this
+    /// the value comes from: a file field only takes a path to a file this
     /// request uploaded.
     fn set_submitted_value(&mut self, value: &str) {
         if is_staged_path(value) {
@@ -227,7 +227,7 @@ pub trait FormField: FieldAccess + DynClone + std::fmt::Debug + Send + Sync {
     /// Every [`FormField::render`] implementation starts from this and only adds
     /// its own variables. The `field_html/` templates all consume `field`,
     /// `readonly.choice` and `disabled.choice`: forgetting them was invisible
-    /// under Tera 1, which evaluated a missing variable as false — the attribute
+    /// under Tera 1, which evaluated a missing variable as false: the attribute
     /// was then simply never emitted, with no error at all. Nine renders out of
     /// eighteen were in that state.
     fn base_context(&self) -> Context {

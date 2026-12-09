@@ -1,4 +1,4 @@
-//! Test coverage entity — the other logical side of the `many_to_many`
+//! Test coverage entity: the other logical side of the `many_to_many`
 //! declared on `TestRelationParent`, navigated through `TestRelationParentTag`.
 use runique::prelude::*;
 

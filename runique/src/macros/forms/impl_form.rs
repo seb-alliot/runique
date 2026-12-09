@@ -1,4 +1,4 @@
-//! Macro `impl_form_access!` — the body of a form's `impl FormAccess`.
+//! Macro `impl_form_access!`: the body of a form's `impl FormAccess`.
 
 #[macro_export]
 macro_rules! impl_form_access {

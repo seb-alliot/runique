@@ -13,7 +13,7 @@ use syn::{
 // ─── Attributes parsed from #[form(schema = ..., fields = [...] | fields = All | exclude = [...])] ───
 
 /// Which columns the form takes: listed, all of them, or all but some. One of
-/// the three is required — a form taking every column unannounced would take
+/// the three is required: a form taking every column unannounced would take
 /// any column added to the model later.
 enum Columns {
     Only(Vec<Ident>),

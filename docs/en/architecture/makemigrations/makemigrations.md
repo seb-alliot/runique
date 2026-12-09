@@ -11,7 +11,7 @@ The `runique makemigrations` command bridges your Rust entities (`model!{}`, `ex
 `makemigrations` reads the `src/entities/*.rs` files without compiling them, with **the same parser as the `model!{}` macro**: the `runique_dsl` crate. A model the macro refuses is refused by the CLI, at the same place and with the same message:
 
 - an error (unknown type or attribute, unknown foreign key action, nullability rule broken…) stops the command with the **file, line and column**;
-- a file that isn't valid Rust, or that declares two `model!{}`, is an error — never a file silently skipped;
+- a file that isn't valid Rust, or that declares two `model!{}`, is an error, never a file silently skipped;
 - **only attributes decide**: a column's name (`created_at`, `cache_key`…) has no effect.
 
 `belongs_to` targets are then resolved the way the macro does: by module name (the `target.rs` file) or by framework table. The foreign key references the target's real table and real primary key; an unresolved target is an error. Every `belongs_to` column gets an index `idx_<table>_<column>` (unless it is already `unique` or leads an index of `meta`), and every list field (`multichoice` / `checkbox`) its table `{table}_{field}`.
@@ -35,7 +35,7 @@ The diff becomes SeaQuery statements (`Table::create()`, `Table::alter()`, `Inde
 
 1. **Order**: new tables are sorted so a referenced table is created before the tables referencing it; the order is deterministic.
 2. **Foreign keys**: declared in the `CREATE TABLE`. For a **cycle** of new tables referencing each other, the key that closes the cycle stays in the `CREATE TABLE` on SQLite (which only checks a key when rows are written), and is added by an `ALTER TABLE` on Postgres and MySQL, once the target table exists.
-3. **Framework tables**: `eihwaz_users`, sessions, the admin tables and reset tokens have their migrations in Runique; `makemigrations` puts them first in `lib.rs`. An `eihwaz_*` table declared in `src/entities/` is never recreated — extend it with `extend!{}`.
+3. **Framework tables**: `eihwaz_users`, sessions, the admin tables and reset tokens have their migrations in Runique; `makemigrations` puts them first in `lib.rs`. An `eihwaz_*` table declared in `src/entities/` is never recreated; extend it with `extend!{}`.
 
 ### One file, every engine
 
@@ -50,7 +50,7 @@ A migration file is written once and must apply on any engine. What only concern
 
 ## Atomic commit & destructive guard
 
-The passes above only *compute* an in-memory plan — nothing is written until the full plan (`model!{}` changes plus `extend!{}` changes) is assembled and validated:
+The passes above only *compute* an in-memory plan. Nothing is written until the full plan (`model!{}` changes plus `extend!{}` changes) is assembled and validated:
 
 1. **Destructive guard**: asked table by table (a table refused is set aside for the run), applied without a question with `makemigrations --force`, refused without a terminal:
     - `DROP COLUMN`;
@@ -63,7 +63,7 @@ The passes above only *compute* an in-memory plan — nothing is written until t
 
    The check covers both `model!{}` and `extend!{}` changes. An enum value taken out that a column uses, with no `changed_from` saying which value its rows take, stops the run on its own, after the questions, and `--force` doesn't lift it.
 
-   > **Exception — column type change**: `--force` unblocks the command, but **never** generates the real `ALTER` for a type change (`String → Decimal`, etc.). The generated file only contains a `// Manual migration required.` comment — write it yourself. The console says so in yellow after the generation, column by column. The other destructive categories generate the real SQL as soon as `--force` is passed. This exception is deliberate: a generic type conversion has no reliable cross-engine cast rule (Postgres needs an explicit `USING`, MySQL converts according to its SQL mode, SQLite doesn't support `ALTER COLUMN TYPE` at all).
+   > **Exception, column type change**: `--force` unblocks the command, but **never** generates the real `ALTER` for a type change (`String → Decimal`, etc.). The generated file only contains a `// Manual migration required.` comment, and you write it yourself. The console says so in yellow after the generation, column by column. The other destructive categories generate the real SQL as soon as `--force` is passed. This exception is deliberate: a generic type conversion has no reliable cross-engine cast rule (Postgres needs an explicit `USING`, MySQL converts according to its SQL mode, SQLite doesn't support `ALTER COLUMN TYPE` at all).
 2. **Protected writing**: the migrations, `lib.rs` and the folders created for them are written as one batch. On a write error, everything is undone: the generated files are removed, and `lib.rs` goes back to its previous state. A hard stop (power cut, `kill -9`) is repaired by the next run, from the journal left in `migration/src/`. See [Atomic file writes](/docs/en/architecture/atomic).
 
 ---
@@ -141,7 +141,7 @@ model! { Shop, table: "bakery", changed_from: "shop", pk: id => i32, { ... } }
 
 **Between the two commands.** As soon as you changed `table:`, your code targets the new name while the database still has the former one: queries on that table fail until `runique migration up`, as after adding a column.
 
-## Pausing a table — `managed: false`
+## Pausing a table: `managed: false`
 
 To have `makemigrations` leave a table alone without removing its model, declare it in the model's `meta`:
 

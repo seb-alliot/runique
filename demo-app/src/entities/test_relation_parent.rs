@@ -1,4 +1,4 @@
-//! Test coverage entity — exercises `has_many`/`has_one`/`many_to_many` in
+//! Test coverage entity: exercises `has_many`/`has_one`/`many_to_many` in
 //! `relations:`, never used by any other real entity in this project.
 use runique::prelude::*;
 

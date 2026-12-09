@@ -12,12 +12,12 @@ Runique includes configurable security middlewares automatically applied in the 
 | [Hosts & Cache](/docs/en/middleware/hosts-cache) | Allowed Hosts, Cache-Control, security headers |
 | [Builder & Configuration](/docs/en/middleware/builder) | Classic Builder, Intelligent Builder, environment variables |
 | [Rate Limiting](/docs/en/middleware/rate-limit) | Per-IP, per-route rate limiting, configurable |
-| [Login Required](/docs/en/middleware/login-required) | Route protection — redirects if not authenticated |
-| [CORS](/docs/en/middleware/cors) | Cross-Origin Resource Sharing — origins, credentials, preflight |
+| [Login Required](/docs/en/middleware/login-required) | Route protection, redirects if not authenticated |
+| [CORS](/docs/en/middleware/cors) | Cross-Origin Resource Sharing, origins, credentials, preflight |
 | [Trusted Proxies](/docs/en/middleware/trusted-proxies) | Real client IP, RFC 1918, CIDR, `ClientIp` |
 | [Permissions-Policy](/docs/en/middleware/permissions-policy) | Browser API restrictions via HTTP header |
 | [Open Redirect](/docs/en/middleware/open-redirect) | Automatic blocking of redirects to external origins |
-| [Anti-Bot Honeypot](/docs/en/middleware/anti-bot) | Invisible trap field — automatic bot rejection |
+| [Anti-Bot Honeypot](/docs/en/middleware/anti-bot) | Invisible trap field, automatic bot rejection |
 
 ## Execution Stack
 

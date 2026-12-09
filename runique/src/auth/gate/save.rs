@@ -147,8 +147,8 @@ async fn keeps_responsable<E: ModelMeta, C: ConnectionTrait>(
 }
 
 /// The list fields of `E` the form writes, with their values as the form
-/// holds them: in the form, not locked, ticked for this kind of write — the
-/// rule [`changes`] applies to a column, under the same name. A list has no
+/// holds them: in the form, not locked, ticked for this kind of write (the
+/// rule [`changes`] applies to a column, under the same name). A list has no
 /// column, so `changes` never sees it.
 fn list_changes<E: ModelMeta>(
     form: &Forms,

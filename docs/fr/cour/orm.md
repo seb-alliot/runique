@@ -1,4 +1,4 @@
-# ORM — Une API à la Django sur SeaORM
+# ORM : une API à la Django sur SeaORM
 
 > Comment Runique offre `Entity::objects.filter(...).all(db)` au-dessus de SeaORM : les notions Rust utilisées (traits, génériques, `PhantomData`, `const fn`, macros, `Into`), le code réel du gestionnaire et du constructeur de requêtes, et les différentes façons d'écrire la même requête.
 

@@ -1,4 +1,4 @@
-# Project status — 4.1 and 4.2
+# Project status: 4.1 and 4.2
 
 What remains for the next two versions. An item may move from one version to the other along the way, when they have to ship together. What comes next for the project is in the [roadmap](https://github.com/seb-alliot/runique/blob/main/docs/en/ROADMAP.md).
 

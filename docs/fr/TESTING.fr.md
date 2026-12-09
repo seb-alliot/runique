@@ -30,7 +30,7 @@ Réinstallez-la après chaque mise à jour du workspace (`--force` remplace la v
 
 ## 1. Lancer la suite de tests
 
-### SQLite seul — rien à installer
+### SQLite seul : rien à installer
 
 Chaque test qui a besoin d'une base en reçoit une neuve, en SQLite en mémoire. Les tests
 Postgres et MySQL sont ignorés, pas en échec, quand aucune URL n'est configurée.

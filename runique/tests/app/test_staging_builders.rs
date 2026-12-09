@@ -1,4 +1,4 @@
-//! Admin and core staging builders keep what they're given — written from
+//! Admin and core staging builders keep what they're given. Written from
 //! cargo-mutants survivors (2026-10-02): each could return a default staging,
 //! dropping the rest of the configuration, without a test failing.
 use axum::{Router, routing::get};

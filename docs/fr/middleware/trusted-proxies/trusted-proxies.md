@@ -4,9 +4,9 @@
 
 Extrait la vraie IP cliente depuis l'en-tête `X-Forwarded-For` lorsque la requête transite par un reverse proxy de confiance.
 
-Sans ce middleware, `X-Forwarded-For` est une entrée utilisateur non fiable — un attaquant peut forger n'importe quelle IP. Runique valide la chaîne : ce n'est que si l'IP de connexion directe est un proxy de confiance que l'en-tête XFF est parcouru de droite à gauche pour trouver la première adresse non fiable.
+Sans ce middleware, `X-Forwarded-For` est une entrée utilisateur non fiable : un attaquant peut forger n'importe quelle IP. Runique valide la chaîne : ce n'est que si l'IP de connexion directe est un proxy de confiance que l'en-tête XFF est parcouru de droite à gauche pour trouver la première adresse non fiable.
 
-**Actif par défaut.** Slot `2` — s'exécute immédiatement après les Extensions, avant tout autre middleware.
+**Actif par défaut.** Slot `2` : s'exécute juste après les Extensions, avant tout autre middleware.
 
 ---
 
@@ -37,15 +37,15 @@ Réseaux privés RFC 1918 et adresses de loopback :
 | `::1/128` | Loopback IPv6 |
 | `fc00::/7` | Local unique IPv6 |
 
-**Exception — edge TLS (ACME).** Si Runique termine lui-même le TLS (`ACME_ENABLED=true`) et que vous n'avez pas configuré `with_trusted_proxies`, le défaut bascule automatiquement en `none()` : quand Runique est le point d'entrée TLS, il n'y a **par construction** aucun proxy devant, donc `X-Forwarded-*` ne doit jamais être cru. Une configuration explicite reste prioritaire.
+**Exception : edge TLS (ACME).** Si Runique termine lui-même le TLS (`ACME_ENABLED=true`) et que vous n'avez pas configuré `with_trusted_proxies`, le défaut bascule automatiquement en `none()` : quand Runique est le point d'entrée TLS, il n'y a **par construction** aucun proxy devant, donc `X-Forwarded-*` ne doit jamais être cru. Une configuration explicite reste prioritaire.
 
 ---
 
-## Sécurité — quand utiliser `.none()`
+## Sécurité : quand utiliser `.none()`
 
 Le défaut « plages privées » est sûr **derrière un reverse proxy**. Il devient un risque si l'application est **exposée en direct** (sans proxy) tout en gardant ce défaut.
 
-Le danger : la confiance envers un réseau privé n'est sûre que si **seul votre proxy** vit dans ce réseau. Si un attaquant partage la plage privée de confiance — VPC voisin, conteneur latéral, autre machine du même LAN — son IP de connexion tombe dans `10.0.0.0/8` (etc.), il est donc traité comme un proxy de confiance, et il peut **forger `X-Forwarded-For`** pour usurper n'importe quelle IP cliente. Cela fausse tout ce qui repose sur l'IP : rate limiting, lockout, journaux.
+Le danger : la confiance envers un réseau privé n'est sûre que si **seul votre proxy** vit dans ce réseau. Si un attaquant partage la plage privée de confiance (VPC voisin, conteneur latéral, autre machine du même LAN), son IP de connexion tombe dans `10.0.0.0/8` (etc.), il est donc traité comme un proxy de confiance, et il peut **forger `X-Forwarded-For`** pour usurper n'importe quelle IP cliente. Cela fausse tout ce qui repose sur l'IP : rate limiting, lockout, journaux.
 
 Runique ne resserre pas cette liste tout seul. Tant que l'application garde le défaut, une machine du même réseau privé est un proxy de confiance.
 
@@ -112,7 +112,7 @@ pub async fn ma_vue(
 
 ## Garder la configuration par défaut
 
-Ne pas appeler `.with_trusted_proxies` — le preset RFC 1918 s'applique automatiquement.
+Ne pas appeler `.with_trusted_proxies` : le preset RFC 1918 s'applique automatiquement.
 
 ## Voir aussi
 

@@ -4,7 +4,7 @@ use quote::quote;
 
 use crate::model::ast::*;
 
-/// Generates `{ModelName}ModelForm` — the form registering each declared field.
+/// Generates `{ModelName}ModelForm`, the form registering each declared field.
 pub fn generate_admin_form(model: &ModelInput) -> TokenStream2 {
     let model_name = &model.name;
     let form_name = quote::format_ident!("{}ModelForm", model_name);

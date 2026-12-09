@@ -10,8 +10,8 @@ use crate::{
     translation::t,
 };
 
-/// A field's value read as its column, or as `default` — what the field type
-/// stores when no column was given to it. `Ok(None)` when empty.
+/// A field's value read as its column, or as `default` (what the field type
+/// stores when no column was given to it). `Ok(None)` when empty.
 pub(crate) fn read_field(
     config: &FieldConfig,
     raw: &str,

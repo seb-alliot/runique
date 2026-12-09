@@ -72,7 +72,7 @@ pub struct Request {
     /// Current user (None if not authenticated).
     pub user: Option<CurrentUser>,
     /// Parsed form data from the request (query params on GET, body on POST).
-    /// CSRF is validated — csrf_valid = false signals an invalid token.
+    /// CSRF is validated; csrf_valid = false signals an invalid token.
     pub prisme: Prisme,
     /// Honeypot field name injected by anti_bot middleware (None if middleware not active).
     pub honeypot: Option<String>,
@@ -193,8 +193,8 @@ where
     }
 }
 
-/// A page that carries a CSRF field — whatever wrote it: a form, `{% csrf %}`,
-/// the `csrf_field` filter or the `csrf_token` function — gets `csrf.js` once,
+/// A page that carries a CSRF field (whatever wrote it: a form, `{% csrf %}`,
+/// the `csrf_field` filter or the `csrf_token` function) gets `csrf.js` once,
 /// before `</body>`, with the request's nonce: it refreshes the token right
 /// before a form is sent (a tab left open, a restart). Left as it is: a page
 /// without a CSRF field, one already loading the script, or a fragment with
@@ -359,7 +359,7 @@ impl Request {
 
     /// Opens a transaction: shorthand for `request.engine.db.begin()`, without
     /// importing `TransactionTrait`. Every write given it (`form.save(&txn)`)
-    /// becomes real at `txn.commit()`; dropping `txn` — any early `return` —
+    /// becomes real at `txn.commit()`; dropping `txn` (any early `return`)
     /// rolls them all back.
     pub async fn db_atomic(&self) -> Result<DatabaseTransaction, DbErr> {
         TransactionTrait::begin(&self.engine.db).await
@@ -417,14 +417,14 @@ impl Request {
         })
     }
 
-    /// Returns an `UrlParams` combining path and query — to be passed to `form.cleaned()`
+    /// Returns an `UrlParams` combining path and query, to be passed to `form.cleaned()`
     pub fn url_params(&self) -> UrlParams<'_> {
         UrlParams::new(&self.path_params, &self.query)
     }
 
     /// Constructs the form `T` named `name`, and fills it from the request
-    /// only when that request is its own submission — `name` came back in its
-    /// hidden `FORM_NAME_KEY` field. Another form of the page, or a first
+    /// only when that request is its own submission (`name` came back in its
+    /// hidden `FORM_NAME_KEY` field). Another form of the page, or a first
     /// display, is left as built: it never shows what was typed in another
     /// form, nor that form's CSRF error. `cleaned` then reads nothing: it
     /// never falls back on the URL (`get_path` / `get_query` give those).

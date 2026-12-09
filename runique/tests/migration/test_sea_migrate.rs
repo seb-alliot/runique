@@ -1,4 +1,4 @@
-//! Tests — Pipeline complet via sea-orm-migration (cargo run -p migration)
+//! Tests : pipeline complet via sea-orm-migration (cargo run -p migration)
 //!
 //! Flux : fresh (applique toutes les migrations) → vérification tables → reset (rollback tout)
 //!

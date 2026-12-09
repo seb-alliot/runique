@@ -26,17 +26,17 @@ L'utilisateur peut se connecter
 
 | Étape | Comportement builtin |
 | --- | --- |
-| Création via admin | `is_active = false` — le compte est inactif à la création |
-| Champ `password` | Hash aléatoire injecté par le gate — le staff ne le voit jamais |
+| Création via admin | `is_active = false`, le compte est inactif à la création |
+| Champ `password` | Hash aléatoire injecté par le gate, le staff ne le voit jamais |
 | Email | Lien « choisir mon mot de passe » envoyé à l'adresse du formulaire |
 | Définition du mot de passe | Le compte en attente est activé : `is_active = true` et `activated_at` rempli. Un compte déjà activé (désactivé depuis) n'est **pas** réactivé |
 | Connexion | Refusée tant que le compte n'est pas actif et activé (`can_sign_in()`) |
 | Email perdu | Le staff renvoie le lien depuis la fiche du compte ; l'utilisateur le redemande lui-même via « mot de passe oublié » si le site a ouvert ce formulaire (`with_password_reset`) |
-| Activation par l'admin | Impossible : cocher `is_active` sur un compte en attente est refusé — la première activation appartient au propriétaire de l'email |
+| Activation par l'admin | Impossible : cocher `is_active` sur un compte en attente est refusé, la première activation appartient au propriétaire de l'email |
 
 ---
 
-## Formulaire comptes — plus de `create_form:` séparé
+## Formulaire comptes : plus de `create_form:` séparé
 
 Avec le builder `ModelAdmin`, le formulaire de création / édition des comptes vient du modèle (table `eihwaz_users` étendue via `extend!`). Tu configures les champs visibles :
 
@@ -149,9 +149,9 @@ Les deux emails de l'admin ont leurs propres gabarits, listés plus haut. Toutes
 
 ## Voir aussi
 
-- [Builder `ModelAdmin`](/docs/fr/admin/declaration-macro) — `.form()`, `accounts_users`
-- [Déclaration](/docs/fr/admin/declaration) — `AdminSite`
-- [Réinitialisation de mot de passe](/docs/fr/auth/password-reset) — flux forgot/reset
+- [Builder `ModelAdmin`](/docs/fr/admin/declaration-macro) : `.form()`, `accounts_users`
+- [Déclaration](/docs/fr/admin/declaration) : `AdminSite`
+- [Réinitialisation de mot de passe](/docs/fr/auth/password-reset) : flux forgot/reset
 
 ## Revenir au sommaire
 

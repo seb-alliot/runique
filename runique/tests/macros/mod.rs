@@ -1,4 +1,4 @@
-//! Tests — Macros utilitaires
+//! Tests : Macros utilitaires
 //!
 //! | Fichier                  | Ce qui est testé                             |
 //! | ------------------------ | -------------------------------------------- |

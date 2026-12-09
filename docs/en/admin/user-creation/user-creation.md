@@ -26,17 +26,17 @@ User can log in
 
 | Step | Builtin behaviour |
 | --- | --- |
-| Creation via admin | `is_active = false` — account is inactive at creation |
-| `password` field | Random hash injected by the gate — staff never sees it |
+| Creation via admin | `is_active = false`, account is inactive at creation |
+| `password` field | Random hash injected by the gate, staff never sees it |
 | Email | "Choose your password" link sent to the form address |
 | Password setup | The pending account is activated: `is_active = true` and `activated_at` set. An account activated before (deactivated since) is **not** reactivated |
 | Login | Refused until the account is active and activated (`can_sign_in()`) |
 | Lost email | The staff resends the link from the account's page; the user asks for one through "forgot password" when the site opened that form (`with_password_reset`) |
-| Activation by an admin | Not possible: ticking `is_active` on a pending account is refused — the first activation belongs to the email's owner |
+| Activation by an admin | Not possible: ticking `is_active` on a pending account is refused, the first activation belongs to the email's owner |
 
 ---
 
-## Accounts form — no separate `create_form:`
+## Accounts form: no separate `create_form:`
 
 With the `ModelAdmin` builder, create/edit forms for accounts come from the model (`eihwaz_users` extended via `extend!`). You configure the visible fields:
 
@@ -149,9 +149,9 @@ The admin's two emails have their own templates, listed above. Every option of `
 
 ## See also
 
-- [`ModelAdmin` builder](/docs/en/admin/declaration-macro) — `.form()`, `accounts_users`
-- [Declaration](/docs/en/admin/declaration) — `AdminSite`
-- [Password reset](/docs/en/auth/password-reset) — forgot/reset flow
+- [`ModelAdmin` builder](/docs/en/admin/declaration-macro): `.form()`, `accounts_users`
+- [Declaration](/docs/en/admin/declaration): `AdminSite`
+- [Password reset](/docs/en/auth/password-reset): forgot/reset flow
 
 ## Back to summary
 

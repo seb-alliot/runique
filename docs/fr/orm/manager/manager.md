@@ -6,7 +6,7 @@ Runique utilise **SeaORM** avec un manager Django-like via la macro `impl_object
 
 `model!{}` l'applique automatiquement à chaque entité : aucune déclaration manuelle. Une entité SeaORM écrite à la main l'obtient avec `impl_objects!(Entity)`.
 
-> **Note** : `impl_objects!` est du sucre syntaxique pur. Elle ne modifie pas les requêtes générées — le SQL produit est identique à du SeaORM natif.
+> **Note** : `impl_objects!` est du sucre syntaxique pur. Elle ne modifie pas les requêtes générées : le SQL produit est le même qu'en SeaORM natif.
 
 ```rust
 use demo_app::entities::users;
@@ -56,11 +56,11 @@ let user = users::Entity::find_by_id(user_id)
 
 | Méthode | Description |
 | --- | --- |
-| `all()` | Point d'entrée — retourne un `RuniqueQueryBuilder` chainable |
+| `all()` | Point d'entrée, retourne un `RuniqueQueryBuilder` chainable |
 | `filter(cond)` | Ajoute une condition WHERE (AND) |
 | `exclude(cond)` | Ajoute une condition WHERE NOT |
 | `asc(col)` / `desc(col)` | Tri ascendant / descendant par colonne |
-| `order_by_random()` | Tri aléatoire — `RANDOM()` ou `RAND()` choisi selon le moteur |
+| `order_by_random()` | Tri aléatoire, `RANDOM()` ou `RAND()` choisi selon le moteur |
 | `order_by_expr(expr, order)` | Tri par une expression SeaORM arbitraire |
 | `limit(n)` / `offset(n)` | Pagination |
 | `first(db)` | Exécute et retourne le premier résultat (`Option<Model>`) |
@@ -94,9 +94,9 @@ let results = MonForm::objects
     .await?;
 ```
 
-### `one()` — exactement un résultat
+### `one()` : exactement un résultat
 
-Analogue au `.get()` de Django : retourne `Err` si plusieurs lignes correspondent — sans scanner la table entière (fetche au plus 2 lignes).
+Analogue au `.get()` de Django : retourne `Err` si plusieurs lignes correspondent, sans scanner la table entière (fetche au plus 2 lignes).
 
 ```rust
 // Retourne Ok(None) si 0 résultats, Ok(Some(model)) si 1, Err si plusieurs
@@ -115,7 +115,7 @@ match unique {
 
 ---
 
-## Macro `search!` — DSL de filtrage
+## Macro `search!` : DSL de filtrage
 
 Pour les cas courants, la macro `search!` offre une syntaxe plus concise que le chaînage SeaORM :
 
@@ -137,11 +137,11 @@ let results = search!(users::Entity =>
 .await?;
 ```
 
-Voir [Requêtes CRUD — Macro search!](/docs/fr/orm/requetes#macro-search-dsl-de-filtrage) pour la référence complète.
+Voir [Requêtes CRUD : macro search!](/docs/fr/orm/requetes#macro-search-dsl-de-filtrage) pour la référence complète.
 
 ---
 
-## Accès via formulaire — `FormEntity`
+## Accès via formulaire : `FormEntity`
 
 Lorsqu'un form est déclaré avec `#[form(schema = …)]`, Runique génère automatiquement :
 
@@ -182,7 +182,7 @@ let results = search!(@UserForm =>
 .await?;
 ```
 
-> Le trait `FormEntity` est défini dans `runique::forms`. Il est implémenté automatiquement — aucune déclaration manuelle requise.
+> Le trait `FormEntity` est défini dans `runique::forms`. Il est implémenté automatiquement, sans déclaration manuelle.
 
 ---
 

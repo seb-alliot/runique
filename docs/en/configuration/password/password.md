@@ -39,7 +39,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Available modes
 
-### `Auto` — Automatic hashing (recommended)
+### `Auto`: automatic hashing (recommended)
 
 Runique detects whether a value is already hashed and only hashes it once. The algorithm is configurable.
 
@@ -81,7 +81,7 @@ It applies in the forms' `finalize()` and on the built-in reset page, in `Auto` 
 
 Moving to a custom algorithm (`Manual::Custom`) locks no account either: an Argon2, bcrypt or scrypt hash your `is_hash` doesn't recognize is still verified by Runique (see below).
 
-### `Manual` — Explicit hashing
+### `Manual`: explicit hashing
 
 Hashing is **not** applied automatically in `finalize()`. The developer calls `hash()` manually.
 
@@ -95,7 +95,7 @@ password_init(PasswordConfig::manual(Manual::Argon2));
 >
 > In **your own** forms, however, `finalize()` only hashes in `Auto` mode: in `Manual` or `Custom`, call `hash()` before writing to the database.
 
-### `Delegated` — External authentication (OAuth / SSO)
+### `Delegated`: external authentication (OAuth / SSO)
 
 No local password is managed by Runique: `verify()` always answers `false`, `hash()` fails, and the built-in reset is refused.
 
@@ -112,7 +112,7 @@ password_init(PasswordConfig::Delegated(External::Ldap("ldap://...".to_string())
 
 Available providers: `GoogleOAuth`, `Microsoft`, `Apple`, `Ldap(url)`, `Saml(url)`, `Custom { name, authorize_url, token_url }`.
 
-### `Custom` — Custom handler
+### `Custom`: custom handler
 
 Implement the `PasswordHandler` trait to plug in your own hashing/verification logic.
 
@@ -148,7 +148,7 @@ password_init(PasswordConfig::custom(MyHasher));
 
 **Unknown name at sign-in.** So that an unknown name is refused in as much time as a real account, the sign-in checks it against a dummy hash, made once. By default, `dummy_hash()` makes it with your `transform`; override it to provide your own. The handler also has `is_hash(value)`: what it recognizes as one of its stored values, kept as is when the code sets it (`add_value`). By default, the Argon2, bcrypt and scrypt prefixes: until you override it, a value of your handler set by `add_value` is not written.
 
-### `Manual::Custom` — Custom algorithm
+### `Manual::Custom`: custom algorithm
 
 To keep the `Auto` or `Manual` modes with your own algorithm, implement the `PasswordHasher` trait. Argon2, bcrypt and scrypt go through this same trait: hashing, verification, recognizing a hash and the sign-in's dummy hash always follow the configured algorithm.
 
@@ -208,7 +208,7 @@ In `Auto` mode, a password hashed with another algorithm than the configured one
 
 A password field left empty is not hashed. In an edit form (`PUT`, `PATCH`), it keeps the stored hash: see [the form example](/docs/en/formulaire/example).
 
-See → [Field types — TextField](/docs/en/formulaire/fields)
+See → [Field types: TextField](/docs/en/formulaire/fields)
 
 ---
 

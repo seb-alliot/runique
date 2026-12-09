@@ -517,7 +517,7 @@ Automatic detection (store in session if the response is a redirect, inject othe
 
 ## 11. Exercises
 
-### Exercise 1 — execution order
+### Exercise 1: execution order
 
 In which order does the request go through these layers?
 
@@ -531,7 +531,7 @@ Router::new()
 
 Answer: `c`, `d`, `b`, `a`, then the handler. The `ServiceBuilder` is added last, so it is the outermost, and inside it, `c` comes before `d`.
 
-### Exercise 2 — API key middleware
+### Exercise 2: API key middleware
 
 Write a middleware that rejects with 401 a request without an `x-api-key` header equal to a known key, comparing in constant time.
 
@@ -551,7 +551,7 @@ async fn api_key(req: Request, next: Next) -> Response {
 
 `ct_eq` compares all bytes whatever the position of the first difference: the duration does not reveal the correct start of the key. (A real key is read from the configuration, never hard-coded.)
 
-### Exercise 3 — `layer` or `route_layer`
+### Exercise 3: `layer` or `route_layer`
 
 A guard that redirects to the login page is set with `.layer()` on the public router. What is the symptom, and the fix?
 

@@ -1,4 +1,4 @@
-//! Auth tracing — session lifecycle + password events.
+//! Auth tracing: session lifecycle + password events.
 use tracing::Level;
 
 /// Auth tracing.

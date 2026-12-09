@@ -1,10 +1,10 @@
-//! Tests — FormRenderer
+//! Tests : FormRenderer
 //! Couvre : add_js (validation de chemins), validate_js_path (règles de sécurité)
 //! Accès via runique::forms::renderer::FormRenderer (méthode pub)
 
 use runique::forms::renderer::FormRenderer;
 
-/// Helper — crée un FormRenderer sans Tera (on ne teste que add_js)
+/// Helper : crée un FormRenderer sans Tera (on ne teste que add_js)
 fn renderer() -> FormRenderer {
     // FormRenderer::new attend un Arc<Tera>. On crée un Tera vide.
     let tera = std::sync::Arc::new(tera::Tera::default());

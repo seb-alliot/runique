@@ -19,7 +19,7 @@ Au build : validate() puis montage des routes CRUD
 
 Aucune génération de code, aucun daemon, aucun `src/admins/`.
 
-## `AdminStaging` — le site
+## `AdminStaging` : le site
 
 Reçu par la closure `.with_admin(...)`. Méthodes principales :
 
@@ -37,7 +37,7 @@ pub fn config(admin: AdminStaging) -> AdminStaging {
 }
 ```
 
-## `AdminSite` — les modèles
+## `AdminSite` : les modèles
 
 ```rust
 pub fn site(site: AdminSite) -> AdminSite {
@@ -55,7 +55,7 @@ pub fn site(site: AdminSite) -> AdminSite {
 
 Comptes et groupes sont toujours présents. Enregistrer un second modèle sous la clé comptes est refusé au boot.
 
-## `ModelAdmin<E>` — un modèle
+## `ModelAdmin<E>` : un modèle
 
 ```rust
 fn blog() -> ModelAdmin<blog::Entity> {

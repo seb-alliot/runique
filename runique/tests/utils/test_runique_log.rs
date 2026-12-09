@@ -1,4 +1,4 @@
-//! Tests — log
+//! Tests : log
 //! Couvre : RuniqueLog builder (arbre par module), dev(), subscriber_level
 
 use runique::log::{MigrationTracing, RuniqueLog, TemplatesTracing};

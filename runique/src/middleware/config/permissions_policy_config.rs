@@ -42,7 +42,7 @@ use crate::middleware::security::permissions_policy::{PermissionValue, Permissio
 /// })
 /// ```
 ///
-/// # Example — open up everything (not recommended)
+/// # Example: open up everything (not recommended)
 /// ```rust,ignore
 /// m.with_permissions_policy(|p| p.allow_any("camera").allow_any("microphone"))
 /// ```

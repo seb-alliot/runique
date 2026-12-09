@@ -1,4 +1,4 @@
-# Procedural macros — Attribute
+# Procedural macros: Attribute
 > An attribute macro receives an item (function, struct, module...) and **replaces** it with the code it produces. Reading its arguments, transforming a function or a struct, and adding compile-time checks.
 
 ## Objectives
@@ -622,7 +622,7 @@ traced!(fn b() { /* ... */ });
 
 ## 12. Exercises
 
-### Exercise 1 — `#[deprecate_to]`
+### Exercise 1: `#[deprecate_to]`
 
 Write `#[deprecate_to("new_function")]` that adds `#[deprecated(note = "use new_function")]` to the function, without changing anything else.
 
@@ -641,7 +641,7 @@ pub fn deprecate_to(attr: TokenStream, item: TokenStream) -> TokenStream {
 }
 ```
 
-### Exercise 2 — `#[repeat(n = 3)]`
+### Exercise 2: `#[repeat(n = 3)]`
 
 Write an attribute that runs the body of a function with no return value `n` times.
 
@@ -673,7 +673,7 @@ pub fn repeat(attr: TokenStream, item: TokenStream) -> TokenStream {
 }
 ```
 
-### Exercise 3 — checked name
+### Exercise 3: checked name
 
 In a `#[route(handler = name)]` attribute, have the compiler check that `name` is an existing function, with the error underlined on `name`.
 

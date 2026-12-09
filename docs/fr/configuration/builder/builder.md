@@ -1,6 +1,6 @@
-# Configuration Programmatique — Builder
+# Configuration programmatique : le builder
 
-`RuniqueApp::builder(config)` retourne un `RuniqueAppBuilder`. C'est le seul builder — il n'y a pas deux versions séparées.
+`RuniqueApp::builder(config)` retourne un `RuniqueAppBuilder`. C'est le seul builder.
 
 ## Exemple minimal
 
@@ -91,7 +91,7 @@ let app = RuniqueApp::builder(config)
 
 La validation des hosts se déclare via `.with_allowed_hosts(|h| h.host("..."))` dans le builder : active avec `RUNIQUE_ENV=prod`, inactive avec `RUNIQUE_ENV=dev`, et `.enabled(...)` a le dernier mot. Sans cet appel, rien n'est validé.
 
-> **`is_dev()`** — helper global disponible via `use runique::prelude::*`. Retourne `true` si `RUNIQUE_ENV=dev`. Lu une seule fois (`LazyLock`), après chargement du `.env`, disponible partout sans paramètre. **`is_debug()`** fait de même pour `DEBUG`, qui ne pilote que les pages d'erreur détaillées.
+> **`is_dev()`** : helper global disponible via `use runique::prelude::*`. Retourne `true` si `RUNIQUE_ENV=dev`. Lu une seule fois (`LazyLock`), après chargement du `.env`, disponible partout sans paramètre. **`is_debug()`** fait de même pour `DEBUG`, qui ne pilote que les pages d'erreur détaillées.
 
 ### Durée de session
 
@@ -115,9 +115,9 @@ Ou via `.middleware()` pour les options avancées :
 })
 ```
 
-### URL publique — `with_public_url`
+### URL publique : `with_public_url`
 
-L'adresse publique de l'application, celle que tape un visiteur : la base de tous les liens absolus qu'elle envoie — les liens de reset de mot de passe, côté public comme depuis l'admin — et du lien « voir le site » de l'admin s'il n'en définit pas un lui-même :
+L'adresse publique de l'application, celle que tape un visiteur : la base de tous les liens absolus qu'elle envoie (les liens de reset de mot de passe, côté public comme depuis l'admin) et du lien « voir le site » de l'admin s'il n'en définit pas un lui-même :
 
 ```rust
 let app = RuniqueApp::builder(config)
@@ -145,9 +145,9 @@ Elle ne s'appelle **qu'une fois** : un second `.with_public_url(...)` ne compile
 
 `RuniqueLog` centralise toute la configuration des logs : le niveau du subscriber tracing global **et** les catégories internes du framework.
 
-Le subscriber est initialisé automatiquement par `build()` — **aucun appel à `init_logging()` n'est nécessaire dans `main.rs`**.
+Le subscriber est initialisé automatiquement par `build()` : **aucun appel à `init_logging()` n'est nécessaire dans `main.rs`**.
 
-Tout passe par `.with_log(|l| ...)` — la closure reçoit un `RuniqueLog` vide et retourne la configuration finale.
+Tout passe par `.with_log(|l| ...)` : la closure reçoit un `RuniqueLog` vide et retourne la configuration finale.
 
 ```rust
 use runique::prelude::*; // LogLevel = tracing::Level
@@ -164,7 +164,7 @@ RuniqueApp::builder(config)
     .await?;
 ```
 
-#### `subscriber_level` — niveau du subscriber
+#### `subscriber_level` : niveau du subscriber
 
 Par défaut : `"debug"` si `RUNIQUE_ENV=dev`, sinon `"warn"`. La variable `RUST_LOG` a toujours la priorité.
 
@@ -176,9 +176,9 @@ RuniqueApp::builder(config)
     .await?;
 ```
 
-#### `.dev()` — tout activer en développement
+#### `.dev()` : tout activer en développement
 
-Preset qui active toutes les catégories au niveau `DEBUG`. Sans effet si `RUNIQUE_ENV` n'est pas `dev` — peut être utilisé inconditionnellement.
+Preset qui active toutes les catégories au niveau `DEBUG`. Sans effet si `RUNIQUE_ENV` n'est pas `dev`, donc il peut être appelé sans condition.
 
 ```rust
 // Dev uniquement (no-op si RUNIQUE_ENV != dev)
@@ -198,7 +198,7 @@ RuniqueApp::builder(config)
 
 #### Catégories disponibles
 
-`RuniqueLog` n'a que des méthodes racine par sous-module (`forms`, `middleware`, `session`, `auth`, `admin`, `db`, `mailer`, `migration`, `templates`, `errors`, `builder`), chacune prenant une closure vers son propre builder imbriqué — il n'y a pas de méthode plate `.csrf()`/`.session()` directement sur `RuniqueLog` :
+`RuniqueLog` n'a que des méthodes racine par sous-module (`forms`, `middleware`, `session`, `auth`, `admin`, `db`, `mailer`, `migration`, `templates`, `errors`, `builder`), chacune prenant une closure vers son propre builder imbriqué ; il n'y a pas de méthode plate `.csrf()`/`.session()` directement sur `RuniqueLog` :
 
 | Catégorie (feuille imbriquée)     | Accès                              | Ce qui est journalisé                                      |
 | ---------------------------------- | ----------------------------------- | ---------------------------------------------------------- |
@@ -208,13 +208,13 @@ RuniqueApp::builder(config)
 | `store`           | `.session(\|s\| s.store(...))`           | Watermarks mémoire, records volumineux, erreurs cleanup    |
 | `connect`         | `.db(\|d\| d.connect(...))`              | Connexion DB en cours / connexion établie                  |
 
-### Base de données secondaire — `with_custom_db`
+### Base de données secondaire : `with_custom_db`
 
 Attache n'importe quel type `Any + Send + Sync + 'static` dans le `RuniqueEngine`.
 Utile pour connecter MongoDB, Redis, ou toute autre source externe.
 Peut être appelé plusieurs fois avec des types différents.
 
-> **`with_custom_db` ne remplace pas la base de l'ORM.** La connexion SeaORM — entités, `search!`, `save`, l'admin et les migrations — reste celle de `with_database` / `with_database_config`. Les valeurs passées à `with_custom_db` ne sont accessibles **que manuellement** via `engine.custom_db::<T>()` ; l'ORM ne les utilise jamais. Pour changer le moteur de l'ORM, voir [Base de données](/docs/fr/installation/base-de-donnees).
+> **`with_custom_db` ne remplace pas la base de l'ORM.** La connexion SeaORM (entités, `search!`, `save`, l'admin et les migrations) reste celle de `with_database` / `with_database_config`. Les valeurs passées à `with_custom_db` ne sont accessibles **que manuellement** via `engine.custom_db::<T>()` ; l'ORM ne les utilise jamais. Pour changer le moteur de l'ORM, voir [Base de données](/docs/fr/installation/base-de-donnees).
 
 ```rust
 let mongo = mongodb::Client::with_uri_str("mongodb://localhost:27017").await?;
@@ -228,7 +228,7 @@ let app = RuniqueApp::builder(config)
     .await?;
 ```
 
-Récupération dans un handler via `engine.extension::<T>()` — retourne `Option<Arc<T>>` :
+Récupération dans un handler via `engine.extension::<T>()`, qui retourne `Option<Arc<T>>` :
 
 ```rust
 async fn mon_handler(req: Request) -> Response {
@@ -241,9 +241,9 @@ async fn mon_handler(req: Request) -> Response {
 }
 ```
 
-`engine.custom_db::<T>()` est un alias conservé pour la compatibilité ascendante — les deux méthodes sont équivalentes.
+`engine.custom_db::<T>()` est un alias conservé pour la compatibilité ascendante ; les deux méthodes sont équivalentes.
 
-#### Exemple complet — MongoDB (comme Campanile)
+#### Exemple complet : MongoDB (comme Campanile)
 
 Un helper centralise l'accès au client et à la base, avec une erreur claire si le client n'a pas été enregistré :
 
@@ -275,7 +275,7 @@ let app = RuniqueApp::builder(config)
     .await?;
 ```
 
-Un handler écrit ensuite dans une collection — ici un compteur de vues en upsert :
+Un handler écrit ensuite dans une collection, ici un compteur de vues en upsert :
 
 ```rust
 use mongodb::bson::{DateTime as BsonDateTime, doc};
@@ -331,7 +331,7 @@ L'erreur nomme le réglage, par exemple :
 error[E0277]: `routes()` has already been called on this builder
 ```
 
-Les réglages qui **composent** — `.core(…)`, `.middleware(…)`, `.static_files(…)`, `.with_admin(…)`, `.with_custom_db(…)`, `.statics()` — reprennent l'état existant : on peut les appeler plusieurs fois.
+Les réglages qui **composent** : `.core(…)`, `.middleware(…)`, `.static_files(…)`, `.with_admin(…)`, `.with_custom_db(…)`, `.statics()`. Ils reprennent l'état existant : on peut les appeler plusieurs fois.
 
 L'état est porté par le type du builder (`RuniqueAppBuilder<S>`), invisible tant qu'on enchaîne les appels. Une fonction qui renvoie un builder à mi-chemin doit l'écrire : `runique::app::builder::state::{No, Yes}`, un emplacement par réglage, dans l'ordre du tableau ci-dessus.
 
@@ -346,10 +346,10 @@ L'état est porté par le type du builder (`RuniqueAppBuilder<S>`), invisible ta
 | **CSRF protection** | ✅ Toujours activé | Non désactivable |
 | **Error handler** | ✅ Activé | |
 | **CSP + headers de sécurité** | ✅ Toujours actifs | Inconditionnel, quel que soit le mode ; `.with_csp(...)` personnalise, n'active pas |
-| **Host validation** | ❌ Désactivée | Aucune variable `.env` ne la contrôle — appeler `.with_allowed_hosts(...)` |
+| **Host validation** | ❌ Désactivée | Aucune variable `.env` ne la contrôle, appeler `.with_allowed_hosts(...)` |
 | **Cache control** | ✅ Activé | No-cache en développement ; `.with_cache(true)` le désactive |
 | **Static files** | ✅ Activés | Servis sous `STATIC_URL` et `MEDIA_URL` ; `.static_files(\|s\| s.enabled(false))` pour désactiver (fichiers servis par Nginx, par exemple) |
-| **URL publique** | — | Obligatoire en production si le reset ou l'admin est activé — `.with_public_url(...)` |
+| **URL publique** | — | Obligatoire en production si le reset ou l'admin est activé, `.with_public_url(...)` |
 | **Hot reload admin** | Selon `RUNIQUE_ENV` | Automatique via `is_dev()` |
 | **Logs framework** | ❌ Désactivés | Activer via `.with_log(\|l\| ...)` |
 

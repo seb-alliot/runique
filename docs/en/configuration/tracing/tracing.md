@@ -39,7 +39,7 @@ RuniqueApp::builder(config)
     // ...
 ```
 
-`.dev()` is a no-op if `RUNIQUE_ENV` is not `dev` — safe to use unconditionally.
+`.dev()` is a no-op if `RUNIQUE_ENV` is not `dev`, so it is safe to call unconditionally.
 
 ---
 
@@ -74,7 +74,7 @@ RuniqueApp::builder(config)
 
 ## Available domains
 
-### `forms` — Form pipeline
+### `forms`: form pipeline
 
 | Field | When | Logged data |
 |-------|------|-------------|
@@ -84,7 +84,7 @@ RuniqueApp::builder(config)
 | `render` | HTML rendering | field, ok/error |
 | `finalize` | Hash/file move | field, ok/error |
 
-### `admin` — Admin panel
+### `admin`: admin panel
 
 | Field | When | Logged data |
 |-------|------|-------------|
@@ -93,7 +93,7 @@ RuniqueApp::builder(config)
 | `list` | List shown; failed dashboard counts | resource, page, rows, total, filters, search |
 | `bulk` | Bulk action done or refused | resource, action, rows |
 
-### `auth` — Authentication
+### `auth`: authentication
 
 | Field | When | Logged data |
 |-------|------|-------------|
@@ -107,7 +107,7 @@ RuniqueApp::builder(config)
 |-------|------|-------------|
 | `send` | Email dispatch | backend, to, subject, ok/error |
 
-### `builder` — Startup (one-time)
+### `builder`: startup (one-time)
 
 | Field | When | Logged data |
 |-------|------|-------------|
@@ -117,14 +117,14 @@ RuniqueApp::builder(config)
 | `routes` | URL registry | count |
 | `statics` | Static files | static_url, static_dir, media_url, media_dir |
 
-### `templates` — Template engine
+### `templates`: template engine
 
 | Field | When | Data logged |
 |-------|------|-------------|
 | `load` | Reserved: no event emitted for now (loading is reported under `builder.templates`) | — |
 | `render` | Reserved: no event emitted for now (a render failure goes through `errors`) | — |
 
-### `migration` — Migrations
+### `migration`: migrations
 
 | Field | When | Data logged |
 |-------|------|-------------|
@@ -132,18 +132,18 @@ RuniqueApp::builder(config)
 | `apply` | Reserved: no event emitted for now | — |
 | `rollback` | Reserved: no event emitted for now (a plan's rollback is written to standard error) | — |
 
-### `errors` — HTTP error pages
+### `errors`: HTTP error pages
 
 | Field | When | Logged data |
 |-------|------|-------------|
 | `http` | Handled HTTP error (404/validation/forbidden) | method, path, type / error |
-| `render` | Error-template render failure (404/429/500) | template, error — **WARN floor** (always visible, see below) |
+| `render` | Error-template render failure (404/429/500) | template, error, **WARN floor** (always visible, see below) |
 
 ```rust
 .with_log(|l| l.errors(|e| e.http(LogLevel::INFO).render(LogLevel::WARN)))
 ```
 
-### `middleware` — Security (`.middleware(|m| m....)`)
+### `middleware`: security (`.middleware(|m| m....)`)
 
 | Field | When | Logged data |
 |-------|------|-------------|
@@ -154,9 +154,9 @@ RuniqueApp::builder(config)
 | `host_validation` | Host rejected | host |
 | `open_redirect` | Redirect refused | location |
 | `anti_bot` | Honeypot filled (form refused); failure reading the trap's name in the session | form / error |
-| `https` | Request received over HTTP redirected to HTTPS; the port 80 server stopping in ACME mode — **WARN floor** for that stop | host / error |
+| `https` | Request received over HTTP redirected to HTTPS; the port 80 server stopping in ACME mode, **WARN floor** for that stop | host / error |
 
-### `session` — Store (`.session(|s| s....)`)
+### `session`: store (`.session(|s| s....)`)
 
 | Field | When | Logged data |
 |-------|------|-------------|
@@ -164,14 +164,14 @@ RuniqueApp::builder(config)
 | `cleanup` | Error of the periodic purge of expired sessions (memory and database) | error |
 | `exclusive_login` | Invalidation of other sessions | — |
 
-### `db` — Database (`.db(\|d\| d....)`)
+### `db`: database (`.db(\|d\| d....)`)
 
 | Field | When | Logged data |
 |-------|------|-------------|
 | `connect` | DB connection in progress / established | — |
 | `query` | Database queries | query, duration |
 
-These three domains have no direct method on `RuniqueLog` — each goes through its own closure (`.middleware(|m| ...)`, `.session(|s| ...)`, `.db(|d| ...)`), same as `forms`/`admin`/`auth` above.
+These three domains have no direct method on `RuniqueLog`: each goes through its own closure (`.middleware(|m| ...)`, `.session(|s| ...)`, `.db(|d| ...)`), same as `forms`/`admin`/`auth` above.
 
 ---
 
@@ -196,7 +196,7 @@ use runique::prelude::{LogOutput, LogRotation};
 
 ## Custom sink
 
-To route logs to an arbitrary destination (database, HTTP collector, message queue), implement `LogSink` — no `tracing` type is exposed:
+To route logs to an arbitrary destination (database, HTTP collector, message queue), implement `LogSink`. No `tracing` type is exposed:
 
 ```rust
 use runique::prelude::{LogOutput, LogRecord, LogSink};
@@ -213,7 +213,7 @@ impl LogSink for MySink {
 .with_log(|l| l.output(LogOutput::sink(MySink)))
 ```
 
-The sink receives **all** events in the process (Runique **and** your application); tell them apart via `record.target` (Runique events have a target starting with `runique`). Runique deliberately ships **no** database sink (it would overload the DB) — `LogSink` is the hook to wire one yourself.
+The sink receives **all** events in the process (Runique **and** your application); tell them apart via `record.target` (Runique events have a target starting with `runique`). Runique deliberately ships **no** database sink (it would overload the DB); `LogSink` is the hook to wire one yourself.
 
 ## External subscriber
 
@@ -264,13 +264,13 @@ In `.external()` mode, `.output()` destinations are ignored (your subscriber dec
 
 Regardless of tracing config, some events are always emitted:
 
-- **Invalid template at startup** — `tracing::error!` (template name + line) before startup aborts.
-- **Critical server errors** (500: database, IO, template, internal) — `tracing::error!`.
-- **Security-critical sites with a `WARN` floor** — even with the domain disabled, these failures emit at least at `WARN`, because a silent failure there would break a guarantee: session ID rotation (anti-fixation), invalidation of other sessions (exclusive login), session persistence at login, reset-email dispatch, error-template render failure (`errors.render`), closing the session of a deleted or deactivated account, saving a session to the database, pruning rights at boot (`builder.registry`) the port 80 server stopping in ACME mode (`middleware.https`), an admin sign-in with neither a `LoginGuard` nor a limiter (outside development), list options with no effect (`links`, `search_help`, `empty_value`) and Runique's stylesheets not found (`STATIC_RUNIQUE_PATH`).
+- **Invalid template at startup**: `tracing::error!` (template name + line) before startup aborts.
+- **Critical server errors** (500: database, IO, template, internal): `tracing::error!`.
+- **Security-critical sites with a `WARN` floor**: even with the domain disabled, these failures emit at least at `WARN`, because a silent failure there would break a guarantee: session ID rotation (anti-fixation), invalidation of other sessions (exclusive login), session persistence at login, reset-email dispatch, error-template render failure (`errors.render`), closing the session of a deleted or deactivated account, saving a session to the database, pruning rights at boot (`builder.registry`) the port 80 server stopping in ACME mode (`middleware.https`), an admin sign-in with neither a `LoginGuard` nor a limiter (outside development), list options with no effect (`links`, `search_help`, `empty_value`) and Runique's stylesheets not found (`STATIC_RUNIQUE_PATH`).
 
 ---
 
 ## See also
 
-- [Environment variables](/docs/en/env) — `RUST_LOG`, `RUNIQUE_ENV`
-- [Programmatic configuration](/docs/en/configuration/builder) — `.with_log()`
+- [Environment variables](/docs/en/env): `RUST_LOG`, `RUNIQUE_ENV`
+- [Programmatic configuration](/docs/en/configuration/builder): `.with_log()`

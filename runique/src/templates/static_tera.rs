@@ -1,4 +1,4 @@
-//! Global registration of Tera filters/functions — `register_asset_filters` and `| markdown` filter.
+//! Global registration of Tera filters/functions: `register_asset_filters` and `| markdown` filter.
 use chrono::{DateTime, NaiveDateTime, NaiveTime};
 use pulldown_cmark::{Options, Parser, html};
 use tera::{Error, Filter, Kwargs, State, Tera, TeraResult, Value, escape_html};

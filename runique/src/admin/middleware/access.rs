@@ -1,4 +1,4 @@
-//! Axum middlewares for the admin space — redirection if not authenticated, permission verification.
+//! Axum middlewares for the admin space: redirection if not authenticated, permission verification.
 use std::sync::Arc;
 
 use axum::{
@@ -84,7 +84,7 @@ pub(crate) async fn admin_access(
 ///
 /// The session only says who signed in. The account's state (active, staff,
 /// superuser) and its groups' rights are read here on every admin request, so a
-/// change made anywhere — the admin, the CLI, raw SQL, another instance —
+/// change made anywhere (the admin, the CLI, raw SQL, another instance)
 /// applies to the very next request. An account that can no longer use the
 /// admin has its session closed.
 pub(crate) async fn load_admin_user(

@@ -1,6 +1,6 @@
 # Modules et Organisation
 
-**Structurer un projet Rust** — modules, fichiers, visibilité, chemins, `use`, re-exports, bibliothèque et binaires, avec les différentes façons d'écrire la même organisation.
+**Structurer un projet Rust** : modules, fichiers, visibilité, chemins, `use`, re-exports, bibliothèque et binaires, avec les différentes façons d'écrire la même organisation.
 
 ## Objectifs du cours
 
@@ -71,7 +71,7 @@ fn main() {
 
 ## 3. Module dans un fichier séparé
 
-### 3.1 — Déclarer, puis écrire le fichier
+### 3.1 Déclarer, puis écrire le fichier
 
 ```rust
 // src/main.rs
@@ -91,7 +91,7 @@ pub fn aire_carre(cote: f64) -> f64 {
 
 Un fichier `.rs` qui n'est déclaré par **aucun** `mod` n'est pas compilé du tout : ses erreurs n'apparaissent même pas.
 
-### 3.2 — Module avec sous-modules : deux dispositions
+### 3.2 Module avec sous-modules : deux dispositions
 
 ```
 Disposition 1 (édition 2018+, conseillée)     Disposition 2 (historique)
@@ -104,7 +104,7 @@ src/                                          src/
 
 Les deux sont équivalentes pour le compilateur. La première évite d'avoir dix onglets `mod.rs` ouverts dans l'éditeur ; la seconde garde tout le module dans un seul dossier. Choisis-en une et garde-la dans tout le projet (on ne peut pas avoir à la fois `geometrie.rs` et `geometrie/mod.rs`).
 
-### 3.3 — Chemin personnalisé
+### 3.3 Chemin personnalisé
 
 ```rust
 #[path = "outils/vieux_code.rs"]
@@ -170,7 +170,7 @@ use crate::utils::nettoyer;   // import : dans chaque fichier qui s'en sert
 
 ## 6. Visibilité
 
-### 6.1 — Privé par défaut
+### 6.1 Privé par défaut
 
 Tout élément (fonction, struct, module, constante, trait) est privé par défaut : visible dans le module où il est défini **et ses descendants**.
 
@@ -193,7 +193,7 @@ fn main() {
 
 La règle se lit dans un sens : un module voit vers le haut (ses ancêtres), pas vers le bas (le privé de ses enfants).
 
-### 6.2 — Les niveaux
+### 6.2 Les niveaux
 
 ```rust
 // Ces déclarations se trouvent dans un sous-module de crate::auth
@@ -214,13 +214,13 @@ fn prive() {}
 | `pub(crate)` | toute la crate | outils internes à la bibliothèque |
 | `pub` | tout le monde | API publique |
 
-### 6.3 — À quoi sert une visibilité restreinte
+### 6.3 À quoi sert une visibilité restreinte
 
 Tout ce qui est `pub` dans une bibliothèque publiée fait partie de son **API** : le modifier est une rupture de compatibilité. Tout ce qui est `pub(crate)` ou plus restreint peut être renommé ou supprimé librement.
 
 Runique s'en sert pour une garantie de sécurité : la preuve d'autorisation `Authorized` a un constructeur `pub(in crate::auth::gate)`. Seul le module qui décide des droits peut en fabriquer une ; tout autre code, même dans la crate, est obligé de passer par lui.
 
-### 6.4 — `pub` dans un module privé
+### 6.4 `pub` dans un module privé
 
 ```rust
 mod interne {
@@ -232,7 +232,7 @@ mod interne {
 
 ## 7. Visibilité des structs et des enums
 
-### 7.1 — Struct : chaque champ a sa visibilité
+### 7.1 Struct : chaque champ a sa visibilité
 
 ```rust
 pub mod banque {
@@ -262,7 +262,7 @@ fn main() {
 
 Rendre `Compte` public ne rend pas ses champs publics. Un seul champ privé oblige les autres modules à passer par un constructeur.
 
-### 7.2 — Enum : tout ou rien
+### 7.2 Enum : tout ou rien
 
 ```rust
 pub mod reseau {
@@ -277,7 +277,7 @@ let e = reseau::Etat::Connecte;
 
 Une enum publique expose toutes ses variantes et toutes leurs données. Pour cacher une représentation, on l'enveloppe dans une struct à champ privé.
 
-### 7.3 — Méthodes
+### 7.3 Méthodes
 
 Les méthodes ont leur propre visibilité : un `impl` sur un type public peut contenir des méthodes privées.
 
@@ -291,7 +291,7 @@ impl banque::Compte {
 
 ## 8. Chemins
 
-### 8.1 — Absolu ou relatif
+### 8.1 Absolu ou relatif
 
 ```rust
 // Absolu : depuis la racine de la crate
@@ -310,7 +310,7 @@ serde_json::to_string(&x);
 ::serde_json::to_string(&x);  // :: force une crate externe en cas d'ambiguïté avec un module local
 ```
 
-### 8.2 — Lequel choisir
+### 8.2 Lequel choisir
 
 - `crate::` : stable si le fichier courant déménage ; c'est la forme la plus lisible dans un projet de taille moyenne.
 - `super::` : pratique dans un sous-module qui utilise son parent, en particulier `use super::*;` dans les tests.
@@ -331,7 +331,7 @@ use super::Config;                                 // depuis le parent
 use self::interne::outil;                          // depuis un sous-module
 ```
 
-### 9.1 — Portée d'un `use`
+### 9.1 Portée d'un `use`
 
 Un `use` vaut pour le **module** (ou le bloc) où il est écrit, pas pour ses sous-modules.
 
@@ -349,7 +349,7 @@ fn f() {
 }
 ```
 
-### 9.2 — Résoudre un conflit de noms
+### 9.2 Résoudre un conflit de noms
 
 ```rust
 use std::fmt;
@@ -364,7 +364,7 @@ use std::fmt::Result as FmtResult;
 fn c() -> FmtResult { Ok(()) }
 ```
 
-### 9.3 — Importer un trait pour ses méthodes
+### 9.3 Importer un trait pour ses méthodes
 
 ```rust
 use std::io::Write;     // sans cet import, .write_all() n'existe pas
@@ -393,7 +393,7 @@ Les méthodes d'un trait ne sont appelables que si le trait est **en portée**. 
 
 ## 11. Re-exports et API publique
 
-### 11.1 — `pub use` : exposer sous un chemin plus court
+### 11.1 `pub use` : exposer sous un chemin plus court
 
 ```rust
 // src/lib.rs
@@ -406,7 +406,7 @@ pub use auth::login::{login, logout};
 
 L'organisation interne (`forms::fields::...`) peut changer sans casser personne : seul le chemin re-exporté fait partie de l'API.
 
-### 11.2 — Un prélude
+### 11.2 Un prélude
 
 ```rust
 // src/prelude.rs
@@ -427,7 +427,7 @@ use ma_lib::prelude::*;
 
 C'est ce que fait `runique::prelude` : un seul import donne accès aux types courants. Réserve le prélude aux éléments vraiment utilisés partout, sinon il entre en conflit avec les noms de l'utilisateur.
 
-### 11.3 — Re-exporter une dépendance
+### 11.3 Re-exporter une dépendance
 
 ```rust
 // src/lib.rs
@@ -436,7 +436,7 @@ pub use sea_orm;          // les utilisateurs écrivent ma_lib::sea_orm::...
 
 À quoi ça sert : l'utilisateur n'a pas à déclarer la dépendance lui-même, et il utilise **exactement** la version que ta bibliothèque utilise. Sans cela, s'il déclare une autre version, les types de l'une ne sont pas ceux de l'autre.
 
-### 11.4 — Masquer de la documentation
+### 11.4 Masquer de la documentation
 
 ```rust
 #[doc(hidden)]
@@ -487,7 +487,7 @@ mod tests {
 
 ## 13. Bibliothèque et binaires
 
-### 13.1 — Un package, plusieurs crates
+### 13.1 Un package, plusieurs crates
 
 ```
 mon_projet/
@@ -506,7 +506,7 @@ cargo run                  # lance main.rs
 cargo run --bin import
 ```
 
-### 13.2 — Le binaire utilise la bibliothèque comme une dépendance
+### 13.2 Le binaire utilise la bibliothèque comme une dépendance
 
 ```rust
 // src/main.rs
@@ -519,7 +519,7 @@ fn main() {
 
 Un binaire est une **crate à part** : il ne voit de la bibliothèque que ce qui est `pub`. Un élément `pub(crate)` de `lib.rs` est invisible depuis `main.rs` ou `src/bin/`. Pour qu'un outil en ligne de commande l'utilise, il doit être `pub`.
 
-### 13.3 — Pourquoi séparer
+### 13.3 Pourquoi séparer
 
 ```rust
 // Écriture 1 : tout dans main.rs — impossible à tester par les tests d'intégration
@@ -537,7 +537,7 @@ fn main() {
 
 La seconde forme permet aux tests (`tests/*.rs`), aux autres binaires et aux autres projets de réutiliser la logique.
 
-### 13.4 — Plusieurs crates : le workspace
+### 13.4 Plusieurs crates : le workspace
 
 Quand un projet contient plusieurs bibliothèques (par exemple un framework, ses macros procédurales et une application de démonstration), on les sépare en packages d'un même workspace. Voir `cargo-dependances`, section Workspaces.
 
@@ -639,7 +639,7 @@ Lecture : `database` est privé à la crate, `sauver` est `pub(crate)` (utilisab
 
 ## 16. Exercices
 
-### Exercice 1 — découper un fichier
+### Exercice 1 : découper un fichier
 
 Déplace ce code dans `src/maths.rs` et `src/maths/stats.rs`, et appelle-le depuis `main.rs`.
 
@@ -669,7 +669,7 @@ pub fn carre(x: i32) -> i32 { x * x }
 pub fn moyenne(v: &[f64]) -> f64 { v.iter().sum::<f64>() / v.len() as f64 }
 ```
 
-### Exercice 2 — visibilité minimale
+### Exercice 2 : visibilité minimale
 
 Dans une bibliothèque, `hash` ne doit être appelable que depuis le module `auth` et ses sous-modules, `verifier` depuis toute la crate, `login` par tout le monde. Donne les déclarations.
 
@@ -682,7 +682,7 @@ pub mod auth {
 }
 ```
 
-### Exercice 3 — API courte
+### Exercice 3 : API courte
 
 Les utilisateurs écrivent `ma_lib::forms::fields::text::TextField`. Fais en sorte qu'ils puissent écrire `ma_lib::TextField` et `use ma_lib::prelude::*;`, sans déplacer le fichier.
 

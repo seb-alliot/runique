@@ -1,5 +1,5 @@
-//! `ErrorContext`: what an error page is rendered from — status, type, message,
-//! and in debug the template, the request and the chain of causes.
+//! `ErrorContext`: what an error page is rendered from (status, type, message,
+//! and in debug the template, the request and the chain of causes).
 use std::sync::Arc;
 
 use axum::{

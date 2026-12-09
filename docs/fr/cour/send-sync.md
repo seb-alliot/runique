@@ -468,7 +468,7 @@ Dans du code applicatif ordinaire, il n'y a **jamais** besoin d'`unsafe impl Sen
 
 ## 12. Exercices
 
-### Exercice 1 — corriger
+### Exercice 1 : corriger
 
 Ce code ne compile pas. Corrige-le de deux façons.
 
@@ -500,7 +500,7 @@ fn main2() {
 }
 ```
 
-### Exercice 2 — futur non `Send`
+### Exercice 2 : futur non `Send`
 
 Pourquoi cette fonction ne peut-elle pas être passée à `tokio::spawn` ? Corrige-la.
 
@@ -524,7 +524,7 @@ async fn ajouter(etat: std::sync::Arc<std::sync::Mutex<Vec<u32>>>) {
 
 Attention : entre les deux `push`, une autre tâche peut modifier le `Vec`. Si les deux ajouts doivent être atomiques ensemble, il faut un `tokio::sync::Mutex` gardé pendant l'attente.
 
-### Exercice 3 — trait object partagé
+### Exercice 3 : trait object partagé
 
 Déclare un état d'application qui contient un `Box<dyn Stockage>` utilisable depuis plusieurs tâches tokio.
 

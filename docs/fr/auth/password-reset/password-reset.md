@@ -16,8 +16,8 @@ Runique intègre un système complet, prêt à l'emploi :
 - Envoi automatique de l'email si le mailer est configuré
 - Rate limiting intégré (5 requêtes / 5 min par défaut)
 - Messages i18n inclus
-- Une fois le reset réussi : toutes les sessions du compte fermées, ainsi que celle du navigateur où il a eu lieu (même connecté sous un autre compte) — dans la même transaction que le changement de mot de passe. Afficher le formulaire ne déconnecte personne
-- Selon l'état du compte : lien d'activation (compte en attente), lien de réinitialisation (compte actif), email « compte bloqué » sans lien (compte désactivé) — la page répond toujours la même chose. Voir [États d'un compte](/docs/fr/auth/modele)
+- Une fois le reset réussi : toutes les sessions du compte fermées, ainsi que celle du navigateur où il a eu lieu (même connecté sous un autre compte), dans la même transaction que le changement de mot de passe. Afficher le formulaire ne déconnecte personne
+- Selon l'état du compte : lien d'activation (compte en attente), lien de réinitialisation (compte actif), email « compte bloqué » sans lien (compte désactivé). La page répond toujours la même chose. Voir [États d'un compte](/docs/fr/auth/modele)
 
 ---
 
@@ -39,13 +39,13 @@ Sans cette déclaration, un admin actif sert quand même la page d'arrivée de s
 
 En production, l'application refuse de démarrer sans adresse publique, et sans mailer complet dans le `.env` quand `with_password_reset` est déclaré. Le lien n'est **jamais** construit à partir de l'en-tête `Host` de la requête, qu'un attaquant choisit (`Host: evil.com` → le jeton de la victime partirait chez lui). En développement (`RUNIQUE_ENV=dev`), l'adresse est toujours `http://127.0.0.1:{PORT}`, quelle que soit celle donnée au builder : un lien de test ne mène jamais au site de production.
 
-> Les comptes sont ceux de `eihwaz_users`, la table utilisateur du framework — à enrichir avec `extend!{ table: "eihwaz_users", ... }`.
+> Les comptes sont ceux de `eihwaz_users`, la table utilisateur du framework, à enrichir avec `extend!{ table: "eihwaz_users", ... }`.
 
 ---
 
 ## Configuration
 
-Toutes les options sont optionnelles — les valeurs par défaut fonctionnent sans rien changer.
+Toutes les options sont optionnelles : les valeurs par défaut fonctionnent telles quelles.
 
 ```rust
 .with_password_reset(|pr| pr
@@ -76,7 +76,7 @@ Deux templates peuvent être surchargés dans `templates/`. S'ils sont absents, 
 
 Le formulaire se rend avec `{% form.<nom> %}` : il affiche les champs, leurs erreurs et le jeton CSRF. Rien d'autre à ajouter dans le `<form>`.
 
-### `auth/forgot_password.html` — formulaire "email oublié"
+### `auth/forgot_password.html` : formulaire "email oublié"
 
 ```html
 {% extends "base.html" %}
@@ -97,7 +97,7 @@ Variables disponibles dans le contexte Tera :
 | `title` | Titre traduit de la page |
 | `messages` | Messages flash : « vérifiez votre boîte », ou « indisponible » sans mailer |
 
-### `auth/reset_password.html` — formulaire de reset
+### `auth/reset_password.html` : formulaire de reset
 
 ```html
 {% extends "base.html" %}
@@ -155,7 +155,7 @@ Le `<form>` sans `action` poste sur l'adresse de la page, `/reset-password/{toke
    - Réaffiche la page avec reset_done = true (pas de redirection)
 ```
 
-> **Sessions actives après reset :** une fois le nouveau mot de passe enregistré, **toutes les sessions du compte sont fermées**, sur tous les appareils — une session volée comprise —, ainsi que la session du navigateur qui a fait le reset. Le tout se fait dans la transaction du changement de mot de passe : si la base refuse, rien n'est changé et le lien reste utilisable. Un seul lien est actif par compte : une nouvelle demande remplace le précédent. L'utilisateur se reconnecte avec le nouveau mot de passe. Les autres comptes ne sont pas touchés. Seuls les stores de Runique sont concernés : un store branché avec `with_session_store()` (Redis…) ne peut pas être parcouru par utilisateur — voir [Révocation des sessions](/docs/fr/auth/session#revocation-des-sessions).
+> **Sessions actives après reset :** une fois le nouveau mot de passe enregistré, **toutes les sessions du compte sont fermées**, sur tous les appareils (une session volée comprise), ainsi que la session du navigateur qui a fait le reset. Le tout se fait dans la transaction du changement de mot de passe : si la base refuse, rien n'est changé et le lien reste utilisable. Un seul lien est actif par compte : une nouvelle demande remplace le précédent. L'utilisateur se reconnecte avec le nouveau mot de passe. Les autres comptes ne sont pas touchés. Seuls les stores de Runique sont concernés : un store branché avec `with_session_store()` (Redis…) ne peut pas être parcouru par utilisateur (voir [Révocation des sessions](/docs/fr/auth/session#revocation-des-sessions)).
 
 ---
 

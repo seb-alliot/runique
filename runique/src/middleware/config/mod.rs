@@ -1,4 +1,4 @@
-//! Centralized configuration of Runique middlewares — session, CSP, CSRF, debug errors, rate limit.
+//! Centralized configuration of Runique middlewares: session, CSP, CSRF, debug errors, rate limit.
 //!
 //! The settings a developer writes in `.middleware(|m| ...)` are here too, one
 //! file per middleware: the application's builder (`app::staging`) takes them

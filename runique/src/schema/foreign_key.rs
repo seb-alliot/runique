@@ -1,4 +1,4 @@
-//! Foreign key definition — target table, column, ON DELETE / ON UPDATE actions.
+//! Foreign key definition: target table, column, ON DELETE / ON UPDATE actions.
 //!
 //! [`ForeignKeyDef`] follows the builder pattern:
 //! `ForeignKeyDef::new("user_id").references("users").on_delete(ForeignKeyAction::Cascade)`.

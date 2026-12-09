@@ -1,4 +1,4 @@
-//! `RouterExt` — Axum `Router` extension to attach a rate limiter or a login guard to a route.
+//! `RouterExt`: Axum `Router` extension to attach a rate limiter or a login guard to a route.
 use std::sync::Arc;
 
 use axum::{Router, http::Method, routing::MethodRouter};
@@ -11,13 +11,13 @@ use crate::{
 
 /// `RouterExt` extension to add routes with rate limiting in a fluent way.
 ///
-/// # Example — single route
+/// # Example: single route
 /// ```rust,ignore
 /// urlpatterns! { ... }
 ///     .rate_limit("/upload-image", "upload_image", view!(upload_image_submit), 5, 60)
 /// ```
 ///
-/// # Example — multiple routes, shared counter
+/// # Example: multiple routes, shared counter
 /// ```rust,ignore
 /// urlpatterns! { ... }
 ///     .rate_limit_many(5, 60, vec![
@@ -26,7 +26,7 @@ use crate::{
 ///     ])
 /// ```
 pub trait RouterExt {
-    /// Adds a route protected by `login_required` — redirects to `redirect_url` if not authenticated.
+    /// Adds a route protected by `login_required`: redirects to `redirect_url` if not authenticated.
     ///
     /// # Example
     /// ```rust,ignore
@@ -42,7 +42,7 @@ pub trait RouterExt {
     ) -> Self;
 
     /// Adds a route protected by a rate limiter.
-    /// `methods`: HTTP methods to count — empty vec counts all methods.
+    /// `methods`: HTTP methods to count; an empty vec counts all methods.
     fn rate_limit(
         self,
         path: impl Into<String>,
@@ -54,7 +54,7 @@ pub trait RouterExt {
     ) -> Self;
 
     /// Adds multiple routes sharing the same rate limiter (common counter).
-    /// `methods`: HTTP methods to count — empty vec counts all methods.
+    /// `methods`: HTTP methods to count; an empty vec counts all methods.
     fn rate_limit_many(
         self,
         max_requests: u32,

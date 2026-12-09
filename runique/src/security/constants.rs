@@ -24,7 +24,7 @@ pub static RICH_CONTENT_FIELDS: LazyLock<HashSet<&'static str>> = LazyLock::new(
 });
 
 /// HTML Policy: allowed tags (security).
-/// Structural/text tags only — no script-bearing or interactive elements.
+/// Structural/text tags only: no script-bearing or interactive elements.
 /// Covers both rich-text fields and Markdown output (tables, headings, etc.).
 pub static ALLOWED_TAGS: LazyLock<HashSet<&'static str>> = LazyLock::new(|| {
     HashSet::from([
@@ -68,7 +68,7 @@ pub static ALLOWED_TAGS: LazyLock<HashSet<&'static str>> = LazyLock::new(|| {
 });
 
 /// HTML Policy: allowed attributes per tag.
-/// No `style` (CSS-based vectors) and no event handlers — only inert metadata.
+/// No `style` (CSS-based vectors) and no event handlers, only inert metadata.
 pub static ALLOWED_ATTRS: LazyLock<HashMap<&'static str, HashSet<&'static str>>> =
     LazyLock::new(|| {
         let mut map = HashMap::new();

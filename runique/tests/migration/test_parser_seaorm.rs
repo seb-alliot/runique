@@ -1,4 +1,4 @@
-//! Tests — migration/utils/parser_seaorm.rs
+//! Tests : migration/utils/parser_seaorm.rs
 //! Couvre : parse_seaorm_source (table name, columns, FK, indexes)
 
 use runique_cli::migration::parse_seaorm_source;

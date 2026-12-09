@@ -31,7 +31,7 @@ impl HostPolicy {
     /// the allowlist. An entry of `*` matches anything; an entry prefixed
     /// with `.` matches that suffix and any subdomain of it, but not
     /// look-alike domains (e.g. `.exemple.com` does not match
-    /// `malicious-exemple.com`). Does not consult `enabled` — that gate is
+    /// `malicious-exemple.com`). Does not consult `enabled`: that gate is
     /// applied by the caller (see `HostPolicy::validate` and the middleware).
     #[must_use]
     pub fn is_host_allowed(&self, host: &str) -> bool {

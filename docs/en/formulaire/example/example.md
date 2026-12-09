@@ -113,7 +113,7 @@ pub async fn register(mut request: Request) -> AppResult<Response> {
 
 ---
 
-## Edit form — PATCH mode
+## Edit form: PATCH mode
 
 On a `PATCH` or `PUT` request, `fill()` automatically relaxes the `required` constraint on `Password` fields. This allows an edit form where the password is optional: if left empty, the existing hash is preserved.
 

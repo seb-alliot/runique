@@ -1,4 +1,4 @@
-//! Tests — `reset_token::generate` on Postgres and MySQL (Docker), against the
+//! Tests: `reset_token::generate` on Postgres and MySQL (Docker), against the
 //! table the real migration creates: its `UNIQUE (user_id)` is what makes a
 //! second request overwrite the first link. Postgres refuses `ON CONFLICT
 //! (user_id)` without that index; MySQL's `ON DUPLICATE KEY UPDATE` would

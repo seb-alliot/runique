@@ -48,8 +48,8 @@ Le **premier champ déclaré** du formulaire emporte avec lui les champs cachés
 {% endif %}
 ```
 
-> `form_errors` → `Vec<String>` — erreurs non liées à un champ (ex: "Identifiants invalides").
-> `errors` → map `{ field_name: message }` — erreurs par champ + erreurs globales sous la clé `global`.
+> `form_errors` → `Vec<String>`, les erreurs non liées à un champ (ex: "Identifiants invalides").
+> `errors` → map `{ field_name: message }`, les erreurs par champ plus les erreurs globales sous la clé `global`.
 
 ---
 

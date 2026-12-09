@@ -31,9 +31,9 @@ pub struct FieldConfig {
     /// not in an audit trail, not in an admin view.
     ///
     /// Private, with no way to turn it back off: the only way to set it is
-    /// [`FieldConfig::mark_password`] — there's no way to unset it. Read via
+    /// [`FieldConfig::mark_password`]; there's no way to unset it. Read via
     /// [`FieldConfig::is_password`], which also returns `true` for any field of
-    /// type `password` — so a sensitive field stays protected even if no one
+    /// type `password`, so a sensitive field stays protected even if no one
     /// thought to set the flag.
     #[serde(default)]
     is_password: bool,

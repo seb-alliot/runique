@@ -1,4 +1,4 @@
-//! `text_eq_ci`: the lookup behind `bulk_create`'s duplicate check — `Gluten`
+//! `text_eq_ci`: the lookup behind `bulk_create`'s duplicate check. `Gluten`
 //! and `gluten` are the same value, `Lait` is not.
 use runique::{
     db::sql_dialect::text_eq_ci,

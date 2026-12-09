@@ -1,4 +1,4 @@
-# Macros procédurales — Derive
+# Macros procédurales : Derive
 > Écrire son propre `#[derive(...)]` : une crate `proc-macro`, `syn` pour lire la struct, `quote` pour écrire le code, et les techniques pour gérer les génériques, les attributs et les erreurs.
 
 ## Objectifs
@@ -764,7 +764,7 @@ getters!(B { nom: String, age: u32 });
 
 ## 17. Exercices
 
-### Exercice 1 — `NomsDesChamps`
+### Exercice 1 : `NomsDesChamps`
 
 Écris un derive qui ajoute `fn noms_des_champs() -> &'static [&'static str]`.
 
@@ -790,7 +790,7 @@ pub fn derive_noms(entree: TokenStream) -> TokenStream {
 }
 ```
 
-### Exercice 2 — setters avec `format_ident!`
+### Exercice 2 : setters avec `format_ident!`
 
 Ajoute un `set_<champ>` pour chaque champ, sauf ceux marqués `#[setters(non)]`.
 
@@ -811,7 +811,7 @@ fn marque_non(c: &syn::Field) -> bool {
 }
 ```
 
-### Exercice 3 — erreur au bon endroit
+### Exercice 3 : erreur au bon endroit
 
 Fais en sorte que ton derive refuse un champ de type `f64` en soulignant **ce champ**.
 

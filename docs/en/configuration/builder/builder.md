@@ -1,6 +1,6 @@
-# Programmatic Configuration — Builder
+# Programmatic Configuration: builder
 
-`RuniqueApp::builder(config)` returns a `RuniqueAppBuilder`. There is only one builder — there are no two separate versions.
+`RuniqueApp::builder(config)` returns a `RuniqueAppBuilder`. There is only one builder.
 
 ## Minimal example
 
@@ -91,7 +91,7 @@ let app = RuniqueApp::builder(config)
 
 Host validation is declared via `.with_allowed_hosts(|h| h.host("..."))` in the builder: on with `RUNIQUE_ENV=prod`, off with `RUNIQUE_ENV=dev`, and `.enabled(...)` has the last word. Without this call, nothing is validated.
 
-> **`is_dev()`** — global helper available via `use runique::prelude::*`. Returns `true` if `RUNIQUE_ENV=dev`. Read once (`LazyLock`), after loading `.env`, available everywhere without passing a parameter. **`is_debug()`** does the same for `DEBUG`, which only drives the detailed error pages.
+> **`is_dev()`**: global helper available via `use runique::prelude::*`. Returns `true` if `RUNIQUE_ENV=dev`. Read once (`LazyLock`), after loading `.env`, available everywhere without passing a parameter. **`is_debug()`** does the same for `DEBUG`, which only drives the detailed error pages.
 
 ### Session duration
 
@@ -115,9 +115,9 @@ Or via `.middleware()` for advanced options:
 })
 ```
 
-### Public URL — `with_public_url`
+### Public URL: `with_public_url`
 
-The application's public address, the one a visitor types: the base of every absolute link it sends out — password reset links, from the public pages and from the admin — and of the admin's "view site" link unless the admin sets its own:
+The application's public address, the one a visitor types: the base of every absolute link it sends out (password reset links, from the public pages and from the admin) and of the admin's "view site" link unless the admin sets its own:
 
 ```rust
 let app = RuniqueApp::builder(config)
@@ -145,9 +145,9 @@ It's called **once**: a second `.with_public_url(...)` doesn't compile ("`with_p
 
 `RuniqueLog` centralises all logging configuration: the global tracing subscriber level **and** the internal framework categories.
 
-The subscriber is initialised automatically by `build()` — **no call to `init_logging()` is needed in `main.rs`**.
+The subscriber is initialised automatically by `build()`: **no call to `init_logging()` is needed in `main.rs`**.
 
-Everything goes through `.with_log(|l| ...)` — the closure receives an empty `RuniqueLog` and returns the final configuration.
+Everything goes through `.with_log(|l| ...)`: the closure receives an empty `RuniqueLog` and returns the final configuration.
 
 ```rust
 use runique::prelude::*; // LogLevel = tracing::Level
@@ -164,7 +164,7 @@ RuniqueApp::builder(config)
     .await?;
 ```
 
-#### `subscriber_level` — subscriber level
+#### `subscriber_level`: subscriber level
 
 Default: `"debug"` if `RUNIQUE_ENV=dev`, otherwise `"warn"`. The `RUST_LOG` environment variable always takes priority.
 
@@ -176,9 +176,9 @@ RuniqueApp::builder(config)
     .await?;
 ```
 
-#### `.dev()` — enable everything in development
+#### `.dev()`: enable everything in development
 
-Preset that activates all categories at `DEBUG` level. No-op if `RUNIQUE_ENV` is not `dev` — safe to use unconditionally.
+Preset that activates all categories at `DEBUG` level. No-op if `RUNIQUE_ENV` is not `dev`, so it is safe to call unconditionally.
 
 ```rust
 // Dev only (no-op if RUNIQUE_ENV != dev)
@@ -198,7 +198,7 @@ RuniqueApp::builder(config)
 
 #### Available categories
 
-`RuniqueLog` only exposes root methods per submodule (`forms`, `middleware`, `session`, `auth`, `admin`, `db`, `mailer`, `migration`, `templates`, `errors`, `builder`), each taking a closure into its own nested builder — there is no flat `.csrf()`/`.session()` method directly on `RuniqueLog`:
+`RuniqueLog` only exposes root methods per submodule (`forms`, `middleware`, `session`, `auth`, `admin`, `db`, `mailer`, `migration`, `templates`, `errors`, `builder`), each taking a closure into its own nested builder; there is no flat `.csrf()`/`.session()` method directly on `RuniqueLog`:
 
 | Category (nested leaf) | Access | What is logged |
 | ----------------------- | ------ | --------------- |
@@ -208,13 +208,13 @@ RuniqueApp::builder(config)
 | `store`           | `.session(\|s\| s.store(...))`           | Memory watermarks, large records, cleanup errors |
 | `connect`         | `.db(\|d\| d.connect(...))`              | DB connection in progress / connection established |
 
-### Secondary database — `with_custom_db`
+### Secondary database: `with_custom_db`
 
 Attaches any `Any + Send + Sync + 'static` value into the `RuniqueEngine`.
 Useful for connecting MongoDB, Redis, or any other external source.
 Can be called multiple times with different types.
 
-> **`with_custom_db` does not replace the ORM's database.** The SeaORM connection — entities, `search!`, `save`, the admin and migrations — stays the one from `with_database` / `with_database_config`. Values passed to `with_custom_db` are reachable **only manually** via `engine.custom_db::<T>()`; the ORM never uses them. To change the ORM engine, see [Database](/docs/en/installation/database).
+> **`with_custom_db` does not replace the ORM's database.** The SeaORM connection (entities, `search!`, `save`, the admin and migrations) stays the one from `with_database` / `with_database_config`. Values passed to `with_custom_db` are reachable **only manually** via `engine.custom_db::<T>()`; the ORM never uses them. To change the ORM engine, see [Database](/docs/en/installation/database).
 
 ```rust
 let mongo = mongodb::Client::with_uri_str("mongodb://localhost:27017").await?;
@@ -228,7 +228,7 @@ let app = RuniqueApp::builder(config)
     .await?;
 ```
 
-Accessing in a handler via `engine.extension::<T>()` — returns `Option<Arc<T>>`:
+Accessing in a handler via `engine.extension::<T>()`, which returns `Option<Arc<T>>`:
 
 ```rust
 async fn my_handler(req: Request) -> Response {
@@ -241,9 +241,9 @@ async fn my_handler(req: Request) -> Response {
 }
 ```
 
-`engine.custom_db::<T>()` is kept as a backward-compatible alias — both methods are equivalent.
+`engine.custom_db::<T>()` is kept as a backward-compatible alias; both methods are equivalent.
 
-#### Full example — MongoDB (as in Campanile)
+#### Full example: MongoDB (as in Campanile)
 
 A helper centralises access to the client and the database, with a clear error when the client was not registered:
 
@@ -275,7 +275,7 @@ let app = RuniqueApp::builder(config)
     .await?;
 ```
 
-A handler then writes into a collection — here a view counter via upsert:
+A handler then writes into a collection, here a view counter via upsert:
 
 ```rust
 use mongodb::bson::{DateTime as BsonDateTime, doc};
@@ -331,7 +331,7 @@ The error names the setting, for instance:
 error[E0277]: `routes()` has already been called on this builder
 ```
 
-Settings that **compose** — `.core(…)`, `.middleware(…)`, `.static_files(…)`, `.with_admin(…)`, `.with_custom_db(…)`, `.statics()` — continue from the existing state: they can be called several times.
+Settings that **compose**: `.core(…)`, `.middleware(…)`, `.static_files(…)`, `.with_admin(…)`, `.with_custom_db(…)`, `.statics()`. They continue from the existing state: they can be called several times.
 
 The state lives in the builder's type (`RuniqueAppBuilder<S>`), invisible while calls are chained. A function returning a half-built builder has to spell it: `runique::app::builder::state::{No, Yes}`, one slot per setting, in the order of the table above.
 
@@ -346,10 +346,10 @@ The state lives in the builder's type (`RuniqueAppBuilder<S>`), invisible while 
 | **CSRF protection** | ✅ Always enabled | Cannot be disabled |
 | **Error handler** | ✅ Enabled | |
 | **CSP + security headers** | ✅ Always on | Unconditional, regardless of mode; `.with_csp(...)` customizes, doesn't enable |
-| **Host validation** | ❌ Disabled | No `.env` variable controls it — call `.with_allowed_hosts(...)` |
+| **Host validation** | ❌ Disabled | No `.env` variable controls it, call `.with_allowed_hosts(...)` |
 | **Cache control** | ✅ Enabled | No-cache in development; `.with_cache(true)` turns it off |
 | **Static files** | ✅ Enabled | Served under `STATIC_URL` and `MEDIA_URL`; `.static_files(\|s\| s.enabled(false))` to disable (files served by Nginx, for instance) |
-| **Public URL** | — | Required in production when the password reset or the admin is enabled — `.with_public_url(...)` |
+| **Public URL** | — | Required in production when the password reset or the admin is enabled, `.with_public_url(...)` |
 | **Admin hot reload** | Follows `RUNIQUE_ENV` | Automatic via `is_dev()` |
 | **Framework logs** | ❌ Disabled | Enable via `.with_log(\|l\| ...)` |
 

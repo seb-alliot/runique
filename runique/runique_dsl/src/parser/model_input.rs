@@ -1,5 +1,5 @@
 //! `model! { Name, table: "...", pk: id => i32, enums: {...}, { fields }, relations: {...}, meta: {...} }`
-//! — the top-level DSL invocation. `Parse` is split into one function per
+//! The top-level DSL invocation. `Parse` is split into one function per
 //! concern (header, `enums:` block, fields block, `relations:`/`meta:`
 //! trailing blocks) so a parsing failure in one area points at a small,
 //! independently readable/testable function instead of a single ~170-line
@@ -26,7 +26,7 @@ use crate::{
     transform_name::pascal_case,
 };
 
-/// `(fields, form_fields, lists, column_names)` — the SQL-level `FieldDef`s
+/// `(fields, form_fields, lists, column_names)`: the SQL-level `FieldDef`s
 /// derived from each declaration, the raw declarations themselves (needed
 /// downstream to generate SeaORM form-field registration code), the list
 /// fields (no column), and the column names (fed into the `meta:` check).
@@ -37,7 +37,7 @@ type FieldsBlock = (
     HashSet<String>,
 );
 
-/// `ModelName, table: "...", pk: name => type,` — the three always-present,
+/// `ModelName, table: "...", pk: name => type,`: the three always-present,
 /// always-in-order header fields.
 struct ModelHeader {
     name: Ident,
@@ -267,7 +267,7 @@ fn parse_optional_meta_block(input: ParseStream) -> Result<Option<MetaDef>> {
 }
 
 /// `meta: { ordering:, unique_together:, indexes: }` reference field names as
-/// free-standing idents with no link back to `fields` at parse time — a typo'd
+/// free-standing idents with no link back to `fields` at parse time: a typo'd
 /// or renamed column silently produced dead/broken generated code instead of
 /// failing here, where the mistake actually is.
 fn validate_meta_field_refs(

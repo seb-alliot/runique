@@ -300,7 +300,7 @@ impl DatabaseConfig {
     ///
     /// # Environment Variables
     ///
-    /// **Connection (URL directe — prioritaire)**
+    /// **Connection (URL directe, prioritaire)**
     /// - `DATABASE_URL` - Full connection URL (e.g., `postgres://user:pass@host/db`). Takes priority over all component variables. Compatible with `sea-orm-cli`.
     ///
     /// **Connection (variables composantes)**

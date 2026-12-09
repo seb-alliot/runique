@@ -1,5 +1,5 @@
-//! The `runique` command — `new`, `create-superuser`, `test`, `makemigrations`,
-//! `migration up|down|status` — read with clap. Only calls: what each command
+//! The `runique` command (`new`, `create-superuser`, `test`, `makemigrations`,
+//! `migration up|down|status`), read with clap. Only calls: what each command
 //! does lives in this crate's library.
 use anyhow::Result;
 use clap::{Parser, Subcommand};

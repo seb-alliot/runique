@@ -1,4 +1,4 @@
-//! `context!` macro — ergonomic constructor for `ContextBuilder` (Tera context).
+//! `context!` macro: ergonomic constructor for `ContextBuilder` (Tera context).
 
 #[macro_export]
 macro_rules! context {

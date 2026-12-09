@@ -1,4 +1,4 @@
-//! Security middlewares — allowed hosts, CSP, CSRF, open redirect, permissions policy, rate limiting.
+//! Security middlewares: allowed hosts, CSP, CSRF, open redirect, permissions policy, rate limiting.
 pub mod allowed_hosts;
 pub mod anti_bot;
 pub mod csp;

@@ -24,7 +24,7 @@ L'accès à l'admin repose sur le **rang** du compte, trois drapeaux de `eihwaz_
 | Superuser | Tout, avec contournement |
 | Dirigeant | Tout, sans contournement |
 | Admin | Sa propre grille, posée par le dirigeant (`eihwaz_groupes_droits`, lignes rattachées à son compte) |
-| Lambda | L'union (OU logique) des droits de ses groupes — **jamais** sur les tables du framework (comptes, groupes, droits, appartenances) |
+| Lambda | L'union (OU logique) des droits de ses groupes, **jamais** sur les tables du framework (comptes, groupes, droits, appartenances) |
 
 Les droits se règlent par table et par colonne :
 
@@ -97,7 +97,7 @@ Le filtre de rang limite les lignes qu'une preuve peut toucher, selon le rang d�
 
 - `ModelAdmin` ne déclare pas de permissions : la configuration est entièrement en base.
 - Pour un lambda, les droits sont l'union (OU logique) de ses groupes, recalculée à chaque requête.
-- Un utilisateur peut avoir `can_read` sans `can_create` — il voit la liste mais ne peut pas créer.
+- Un utilisateur peut avoir `can_read` sans `can_create` : il voit la liste mais ne peut pas créer.
 - Cocher `can_read` sur une table **sans cocher aucune colonne** rend la liste inaccessible : il n'y a rien à montrer (une page de clés nues), donc elle est refusée. La ressource apparaît quand même dans le menu. Il faut cocher au moins une colonne en lecture.
 - Les colonnes secrètes et les rangs restent hors formulaire, y compris pour un superuser (refus au boot). Le détail des drapeaux est au-dessus.
 

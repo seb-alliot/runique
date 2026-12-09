@@ -1,4 +1,4 @@
-//! Tests — forms/form.rs
+//! Tests : forms/form.rs
 //! Couvre : fill(), clear_values(), finalize(), database_error(), set_path_params(), sérialisation
 
 use std::collections::HashMap;

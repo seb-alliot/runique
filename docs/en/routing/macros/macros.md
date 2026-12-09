@@ -107,7 +107,7 @@ pub fn routes() -> Routes {
 }
 ```
 
-> With the Axum combinators, only the declared methods are accepted: any other method automatically returns `405 Method Not Allowed`. By contrast, `view!` accepts all five methods — it's up to the handler to filter.
+> With the Axum combinators, only the declared methods are accepted: any other method automatically returns `405 Method Not Allowed`. By contrast, `view!` accepts all five methods, and the handler filters.
 
 Per-method handlers share the same signature as any other Runique handler:
 

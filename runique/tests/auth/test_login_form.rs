@@ -1,4 +1,4 @@
-//! Tests — middleware/auth/form/login.rs + forms/field.rs (méthodes par défaut)
+//! Tests : middleware/auth/form/login.rs + forms/field.rs (méthodes par défaut)
 //!
 //! Couvre :
 //! - LoginAdmin::register_fields, from_form, forms, forms_mut

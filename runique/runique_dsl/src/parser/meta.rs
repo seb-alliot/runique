@@ -9,7 +9,7 @@ use syn::{
 use crate::{ast::MetaDef, message::say};
 
 /// A `[(col, col), (col, col), ...]` list, as used by both `unique_together`
-/// and `indexes` — same shape, parsed once here instead of twice.
+/// and `indexes`: same shape, parsed once here instead of twice.
 fn parse_ident_group_list(input: ParseStream) -> Result<Vec<Vec<Ident>>> {
     let content;
     syn::bracketed!(content in input);

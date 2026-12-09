@@ -1,4 +1,4 @@
-//! `FromRequestParts` implementation for `Request` — aggregates engine, session, CSRF, and flash into a single extractor.
+//! `FromRequestParts` implementation for `Request`: aggregates engine, session, CSRF, and flash into a single extractor.
 use axum::{
     extract::FromRequestParts,
     http::{StatusCode, request::Parts},
@@ -9,9 +9,9 @@ use crate::{flash::Message, http::Request, security::csrf::CsrfToken, utils::ali
 
 /// Main context for a Runique handler
 /// Contains:
-/// — The main engine (`RuniqueEngine`)
-/// — The template engine (`TemplateEngine`)
-/// — The flash messages manager (`Message`)
+/// - The main engine (`RuniqueEngine`)
+/// - The template engine (`TemplateEngine`)
+/// - The flash messages manager (`Message`)
 pub struct RuniqueContext {
     pub engine: AEngine,
     pub tpl: Request,

@@ -1,4 +1,4 @@
-//! Password hashing and verification — Argon2, bcrypt, scrypt via `PasswordHasher` trait.
+//! Password hashing and verification: Argon2, bcrypt, scrypt via `PasswordHasher` trait.
 //! Copied from `runique::security::password`: the algorithms, without the
 //! application's configuration around them.
 
@@ -43,7 +43,7 @@ impl Clone for Box<dyn PasswordHasher> {
 #[derive(Debug, Clone)]
 pub struct BaseHash;
 
-/// Runs `verify_once(hash)`. If it errors — the hash doesn't even parse — re-runs it
+/// Runs `verify_once(hash)`. If it errors (the hash doesn't even parse), re-runs it
 /// against `dummy` to burn the same computation time before returning `false`: a
 /// malformed stored hash must not answer faster than a well-formed one with the wrong
 /// password, or timing leaks which stored hashes are well-formed (same principle as
@@ -112,7 +112,7 @@ fn verify_constant_time<E>(
 }
 
 impl BaseHash {
-    /// Creates a new `BaseHash`. Stateless — equivalent to `Default::default()`.
+    /// Creates a new `BaseHash`. Stateless, equivalent to `Default::default()`.
     pub fn new() -> Self {
         Self
     }
@@ -266,7 +266,7 @@ static DUMMY_HASH: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
 });
 
 /// Returns a pre-computed dummy hash for constant-time authentication.
-/// Always use this when the user is not found — never short-circuit before `verify()`.
+/// Always use this when the user is not found; never short-circuit before `verify()`.
 #[must_use]
 pub fn dummy_hash() -> &'static str {
     &DUMMY_HASH

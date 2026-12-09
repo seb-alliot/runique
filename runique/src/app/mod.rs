@@ -1,4 +1,4 @@
-//! App module — `RuniqueAppBuilder` constructor, final `RuniqueApp` application, build errors, and staging.
+//! App module: `RuniqueAppBuilder` constructor, final `RuniqueApp` application, build errors, and staging.
 pub mod builder;
 pub mod runique_app;
 pub mod staging;

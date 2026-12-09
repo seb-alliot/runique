@@ -1,4 +1,4 @@
-# Runique — l'expérience développeur Django, en Rust type-safe
+# Runique : l'expérience développeur de Django en Rust type-safe
 
 ![Rust](https://img.shields.io/badge/rust-1.94%2B-orange)
 ![Tests passing](https://img.shields.io/badge/tests-3702%20passing-green)
@@ -8,9 +8,9 @@
 [![GitHub stars](https://img.shields.io/github/stars/seb-alliot/runique?style=social)](https://github.com/seb-alliot/runique)
 [![Runique](https://img.shields.io/badge/Runique-brightgreen)](https://runique.io)
 
-Déclarez un modèle une fois, et vous récupérez la table en base, la migration, un formulaire type-safe et un panel admin complet — sans câblage supplémentaire. Runique apporte la productivité de Django à Rust sans vous demander de renoncer à sa sécurité ni à ses performances. Construit sur Axum, SeaORM et Tera, il s'efface une fois le code répétitif écarté.
+Déclarez un modèle une fois et vous obtenez la table en base, la migration, un formulaire type-safe et un panel admin, sans câblage supplémentaire. Runique apporte la productivité de Django à Rust et garde la sécurité et les performances de Rust. Il est construit sur Axum, SeaORM et Tera.
 
-> **Statut, sans détour :** développement actif. Le crate du framework (`runique`) fait foi ; `demo-app` est une vraie application testée contre lui, pas une démo jetable. Le panel admin est en **aperçu**. Rien ci-dessous n'est enjolivé — voir les [limites connues](https://runique.io/docs/fr/limites) pour la version sans filtre.
+> **Statut :** développement actif. Le crate du framework (`runique`) fait foi ; `demo-app` est une vraie application construite contre lui. Le panel admin est en **aperçu**. Les [limites connues](https://runique.io/docs/fr/limites) listent ce qui manque.
 
 🌍 **Langues** : [English](https://runique.io/readme/en) | Français
 
@@ -18,7 +18,7 @@ Documentation, commentaires et tests écrits avec une IA : [pourquoi](https://ru
 
 ---
 
-## Des macros déclaratives, pas du code répétitif
+## Des macros déclaratives
 
 ```rust
 model! {
@@ -36,7 +36,7 @@ model! {
 }
 ```
 
-`model!` génère l'entité SeaORM (`article::Model`) et sa migration SQL (`runique makemigrations`) à partir de la même déclaration. Ajoutez `#[form]` et vous obtenez un formulaire type-safe correspondant, validé côté serveur et dérivable directement du schéma. Enregistrez la ressource avec le builder typé `ModelAdmin` et le CRUD est déjà là — liste, recherche, filtres, permissions, tout y est :
+`model!` génère l'entité SeaORM (`article::Model`) et sa migration SQL (`runique makemigrations`) à partir de la même déclaration. Ajoutez `#[form]` et vous obtenez un formulaire type-safe correspondant, validé côté serveur et dérivable directement du schéma. Enregistrez la ressource avec le builder typé `ModelAdmin` et vous obtenez le CRUD, avec liste, recherche, filtres et permissions :
 
 ```rust
 use runique::admin::ModelAdmin;
@@ -60,7 +60,7 @@ fn articles() -> ModelAdmin<article::Entity> {
 
 ## Pourquoi Runique
 
-Rust a déjà de bonnes briques web, rapides et bas niveau — ce qui lui manque, c'est un framework offrant d'entrée la productivité quotidienne de Django. Assembler soi-même un ORM, un moteur de templates, une couche de formulaires et un admin est un projet à part entière avant même d'avoir écrit une seule fonctionnalité. Runique fait ce câblage à votre place, selon un jeu de conventions cohérent, pour que le temps aille dans votre application plutôt que dans sa plomberie — sans rien perdre de la sécurité des types ni des performances de Rust.
+Rust a des briques web rapides et bas niveau, mais pas de framework qui offre d'entrée la productivité quotidienne de Django. Assembler un ORM, un moteur de templates, une couche de formulaires et un admin est un projet à part entière avant la première fonctionnalité. Runique fait ce câblage avec un seul jeu de conventions, et garde la sécurité des types et les performances de Rust.
 
 | Django (Python) | Runique (Rust) |
 |---|---|
@@ -78,7 +78,7 @@ Pour le tableau complet : [Runique vs Django](https://runique.io/comparatif/runi
 
 ## Sécurité par défaut
 
-Rien de tout ça n'est ajouté après coup — c'est la base dont vous partez :
+Ces protections sont dans le framework, actives par défaut :
 
 - le CSRF compare les tokens en temps constant (`ct_eq`), pour qu'aucun timing ne trahisse une correspondance, et un formulaire envoyé depuis un autre site est refusé avant le handler
 - le CSP embarque un nonce par réponse, configurable via le builder
@@ -110,8 +110,8 @@ runique migration up # crée les tables du framework (comptes, sessions, droits)
 cargo run            # votre app est un binaire Rust normal
 ```
 
-> Préférez un simple `cargo run`. Câblez l'admin avec `.with_admin(...)` et le
-> builder typé `ModelAdmin` dans `src/admin.rs` — pas d'étape de génération
+> L'application se lance avec un simple `cargo run`. L'admin se câble avec `.with_admin(...)` et le
+> builder typé `ModelAdmin` dans `src/admin.rs`, sans étape de génération
 > (voir [Admin (aperçu)](#admin-aperçu)).
 
 Un `main.rs` allégé (version complète dans `demo-app/src/main.rs`) :
@@ -155,9 +155,9 @@ Pour le guide complet : [Installation](https://runique.io/docs/fr/installation)
 
 ## Contenu de ce dépôt
 
-- `runique/` — le crate du framework lui-même, le produit et la source de vérité
-- `demo-app/` — une vraie application construite contre le framework, utilisée pour le valider
-- `docs/` — documentation en anglais et en français
+- `runique/` : le crate du framework, le produit et la source de vérité
+- `demo-app/` : une application construite contre le framework, utilisée pour le valider
+- `docs/` : documentation en anglais et en français
 
 Version du workspace (source de vérité) : **4.1.0-preview**, en développement. Dernière version publiée sur crates.io : **4.0.0**.
 
@@ -179,7 +179,7 @@ Pas de `runique start` : l'app est un binaire Rust normal (`cargo run`). L'admin
 
 ## Admin (aperçu)
 
-L'admin est un builder typé — pas de macro, pas de fichiers générés sous `src/admins/`.
+L'admin est un builder typé : pas de macro, pas de fichiers générés sous `src/admins/`.
 
 1. déclarez chaque ressource avec `ModelAdmin::<Entity>::new()` dans `src/admin.rs`
 2. enregistrez-les sur `AdminSite` via `.with_admin(admin::config)` dans `main`
@@ -195,13 +195,13 @@ Documentation admin : [Admin](https://runique.io/docs/fr/admin)
 
 Activée par défaut : `orm`, qui apporte SeaORM (entités, requêtes, migrations, sessions) mais **aucun pilote de base de données** : un build avec `orm` seul compile, mais ni l'application ni `makemigrations` ne peuvent se connecter à quoi que ce soit.
 
-Choisir explicitement un seul backend : `sqlite`, `postgres`, `mysql` (mutuellement exclusifs — en activer deux à la fois est une erreur de compilation). Chacun active aussi `orm` : `features = ["postgres"]` suffit. La feature `all-databases` reste disponible pour le tooling multi-moteur qui doit parler à tous les backends à la fois.
+Choisir explicitement un seul backend : `sqlite`, `postgres`, `mysql` (mutuellement exclusifs : en activer deux à la fois est une erreur de compilation). Chacun active aussi `orm` : `features = ["postgres"]` suffit. La feature `all-databases` reste disponible pour le tooling multi-moteur qui doit parler à tous les backends à la fois.
 
 ---
 
 ## Sessions
 
-`CleaningMemoryStore` remplace le `MemoryStore` par défaut : il ajoute un nettoyage automatique des sessions expirées, un système de double watermark (128 Mo / 256 Mo) pour borner la mémoire, et une priorité pour les sessions authentifiées — elles sont purgées en dernier sous pression, et survivent aux redémarrages grâce à un fallback chiffré en base.
+`CleaningMemoryStore` remplace le `MemoryStore` par défaut : il ajoute un nettoyage automatique des sessions expirées, un système de double watermark (128 Mo / 256 Mo) pour borner la mémoire, et une priorité pour les sessions authentifiées : elles sont purgées en dernier quand la mémoire manque, et survivent aux redémarrages grâce à un fallback chiffré en base.
 
 Référence complète : [Sessions](https://runique.io/docs/fr/session)
 
@@ -241,10 +241,10 @@ Détail complet par fichier : [docs/couverture_test.md](docs/couverture_test.md)
 
 ## État du projet & ressources
 
-- [État du projet](https://github.com/seb-alliot/runique/blob/main/docs/fr/PROJECT_STATUS.md) — avancement des versions 4.1 et 4.2
+- [État du projet](https://github.com/seb-alliot/runique/blob/main/docs/fr/PROJECT_STATUS.md) : avancement des versions 4.1 et 4.2
 - [Changelog](https://github.com/seb-alliot/runique/blob/main/docs/fr/CHANGELOG.fr.md)
 - [Passer de la 3.0 à la 4.0](https://github.com/seb-alliot/runique/blob/main/docs/fr/MIGRATION-4.0.fr.md)
-- [Runique vs Django — comparatif des fonctionnalités](https://runique.io/comparatif/runique-vs-django)
+- [Runique vs Django : comparatif des fonctionnalités](https://runique.io/comparatif/runique-vs-django)
 - [Crates.io](https://crates.io/crates/runique)
 - [Politique de sécurité](https://github.com/seb-alliot/runique/blob/main/SECURITY.md)
 
@@ -252,4 +252,4 @@ Détail complet par fichier : [docs/couverture_test.md](docs/couverture_test.md)
 
 ## Licence
 
-MIT — voir [LICENSE](https://github.com/seb-alliot/runique/blob/main/LICENSE)
+MIT, voir [LICENSE](https://github.com/seb-alliot/runique/blob/main/LICENSE)

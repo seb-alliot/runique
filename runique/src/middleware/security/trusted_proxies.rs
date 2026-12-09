@@ -94,7 +94,7 @@ impl TrustedProxies {
         Self { exact, cidrs }
     }
 
-    /// No trusted proxies — forwarded headers (`X-Forwarded-For`,
+    /// No trusted proxies: forwarded headers (`X-Forwarded-For`,
     /// `X-Forwarded-Proto`) are never believed. Use for direct internet exposure;
     /// auto-selected when Runique terminates TLS itself (ACME edge, no proxy).
     pub fn none() -> Self {

@@ -11,7 +11,7 @@ Runique includes a ready-to-use user model that requires no configuration.
 | `id` | `Pk` | Primary key (`i32` by default, `i64` with `big-pk`, `Uuid` with `pk-uuid`) |
 | `username` | `String` | Unique username |
 | `email` | `String` | Email address |
-| `password` | `String` | Hash (the `PasswordConfig`'s algorithm) — never stored in plain text |
+| `password` | `String` | Hash (the `PasswordConfig`'s algorithm), never stored in plain text |
 | `is_active` | `bool` | Account active |
 | `is_admin` | `bool` | Admin rank: panel access, with its own rights (table × column) |
 | `is_dirigeant` | `bool` | Dirigeant rank: every right on the project's models |
@@ -29,8 +29,8 @@ runique create-superuser
 
 ### i64 or UUID primary key
 
-By default, the primary key is `i32`. To switch to `i64` or `Uuid` — **only one feature at a
-time**, enabling both together is a deliberate compile-time error:
+By default, the primary key is `i32`. To switch to `i64` or `Uuid`, enable one feature. **Only one at a
+time**: enabling both together is a deliberate compile-time error:
 
 ```toml
 # project Cargo.toml
@@ -38,7 +38,7 @@ runique = { version = "4.0.0", features = ["postgres", "big-pk"] }    # Pk = i64
 runique = { version = "4.0.0", features = ["postgres", "pk-uuid"] }   # Pk = Uuid (Uuid::now_v7())
 ```
 
-The choice must be made before the first migration — see
+The choice must be made before the first migration. See
 [`model!` DSL & `extend!`](/docs/en/model/dsl) for full details (compatible types, FK
 constraints, switching mode after the fact).
 
@@ -54,10 +54,10 @@ did its owner activate it, through the emailed link?).
 
 | `is_active` | `activated_at` | State | Sign-in | "Forgot password" |
 | --- | --- | --- | --- | --- |
-| `false` | empty | **Pending** — created, never activated | Refused | Link that **activates** the account |
+| `false` | empty | **Pending**: created, never activated | Refused | Link that **activates** the account |
 | `true` | set | **Active** | Allowed | Reset link |
 | `false` | set | **Deactivated** from the admin | Refused | "Account blocked" email, no link |
-| `true` | empty | Impossible — refused by the database | — | — |
+| `true` | empty | Impossible, refused by the database | — | — |
 
 - The **first activation** belongs to the email's owner: an admin can't tick `is_active` on a
   pending account.

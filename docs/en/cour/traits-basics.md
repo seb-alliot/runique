@@ -1,4 +1,4 @@
-# Traits — The basics
+# Traits: the basics
 > A trait describes a behavior that several types can share. This course shows how to define them, implement them, use them as parameters, and implement the standard library traits.
 
 ## Objectives
@@ -671,7 +671,7 @@ Note: a trait with an **associated constant** cannot be used as `dyn Taxable` (s
 
 ## 15. Practical exercises
 
-### Exercise 1 — `Convertible` trait
+### Exercise 1: `Convertible` trait
 
 Define `Convertible` with `fn to_text(&self) -> String` and a default method `fn to_uppercase_text(&self) -> String`. Implement it for `i32` and for a struct `Person { name: String }`.
 
@@ -695,7 +695,7 @@ impl Convertible for Person {
 }
 ```
 
-### Exercise 2 — `FromStr` and `Display`
+### Exercise 2: `FromStr` and `Display`
 
 Write `struct Version { major: u32, minor: u32 }` that is read from `"4.0"` and printed as `"4.0"`.
 
@@ -729,7 +729,7 @@ assert_eq!(v.to_string(), "4.0");
 
 `ok_or("...")?` and `map_err(|_| "...")?` work here because `String: From<&str>`: `?` converts the `&str` into a `String`.
 
-### Exercise 3 — sorting by a chosen order
+### Exercise 3: sorting by a chosen order
 
 Sort a `Vec<Version>` from newest to oldest, without implementing `Ord`, then by implementing it.
 

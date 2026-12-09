@@ -1,7 +1,7 @@
 //! What authentication must guarantee, checked on its outcome.
 //!
 //! Written from cargo-mutants survivors (2026-10-02): each test fails if the
-//! matching piece of code is altered — a password check loosened, a superuser
+//! matching piece of code is altered: a password check loosened, a superuser
 //! flag forced, a login that silently does nothing. The code was right; nothing
 //! would have noticed if it stopped being.
 use std::sync::Arc;
@@ -242,7 +242,7 @@ async fn login_refuses_an_account_that_cannot_sign_in() {
 }
 
 /// Activation returns the account as it now is, so it can sign in at once;
-/// it happens once only — a second call, or an activated account, gets `None`.
+/// it happens once only: a second call, or an activated account, gets `None`.
 #[tokio::test]
 async fn activate_account_returns_the_account_ready_to_sign_in() {
     let db = users_db().await;
@@ -337,7 +337,7 @@ async fn account_state(db: &ADb, n: u32) -> (bool, bool) {
     (user.is_active, user.activated_at.is_some())
 }
 
-/// A password change never reactivates a blocked account — it used to, which
+/// A password change never reactivates a blocked account. It used to, which
 /// let a deactivated user unblock themselves through "forgot password".
 #[tokio::test]
 async fn a_new_password_never_reactivates_a_blocked_account() {

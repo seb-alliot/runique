@@ -113,7 +113,7 @@ pub async fn inscription(mut request: Request) -> AppResult<Response> {
 
 ---
 
-## Formulaire d'édition — mode PATCH
+## Formulaire d'édition : mode PATCH
 
 Sur une requête `PATCH` ou `PUT`, `fill()` relâche automatiquement le `required` des champs `Password`. Cela permet un formulaire d'édition où le mot de passe est optionnel : s'il est laissé vide, l'ancien hash est conservé.
 

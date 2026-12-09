@@ -19,7 +19,7 @@ The inline would show an editable table (add, remove, update) on the parent's cr
 
 Public generic views (in the manner of Django's), with overridable templates. The shape of the declaration is still to define.
 
-Target routes: paginated list, detail, create, edit, delete — framework templates overridable block by block, like the admin.
+Target routes: paginated list, detail, create, edit, delete. The framework templates can be overridden block by block, like the admin's.
 
 ## Custom business filters
 

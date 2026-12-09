@@ -1,4 +1,4 @@
-# Macros procédurales — Function-like
+# Macros procédurales : Function-like
 > `ma_macro!(...)` écrite en Rust : inventer une syntaxe, l'analyser avec `syn`, la valider à la compilation et générer du code. Avec, en exemple réel, le DSL `model!{}` de Runique.
 
 ## Objectifs
@@ -567,7 +567,7 @@ Choix :
 
 ## 12. Exercices
 
-### Exercice 1 — `couleur!`
+### Exercice 1 : `couleur!`
 
 Écris `couleur!("#ff8800")` qui produit `(255u8, 136u8, 0u8)` et refuse à la compilation un texte qui n'est pas une couleur hexadécimale de 6 chiffres.
 
@@ -589,7 +589,7 @@ pub fn couleur(entree: TokenStream) -> TokenStream {
 
 L'`unwrap` est sûr ici : la ligne précédente a vérifié les six chiffres hexadécimaux.
 
-### Exercice 2 — `enum_texte!`
+### Exercice 2 : `enum_texte!`
 
 Écris `enum_texte! { Statut: brouillon, publie, archive }` qui génère `enum Statut { Brouillon, Publie, Archive }` avec `fn as_str(&self) -> &'static str` renvoyant le nom en minuscules.
 
@@ -627,7 +627,7 @@ pub fn enum_texte(entree: TokenStream) -> TokenStream {
 }
 ```
 
-### Exercice 3 — clé en double
+### Exercice 3 : clé en double
 
 Teste, sans macro, que l'analyseur de la section 7.2 refuse `ordre: "a", ordre: "b"`.
 

@@ -1,4 +1,4 @@
-//! Password hashing and verification — Argon2, bcrypt, scrypt via `PasswordHasher` trait.
+//! Password hashing and verification: Argon2, bcrypt, scrypt via `PasswordHasher` trait.
 use std::{fmt::Debug, sync::LazyLock};
 
 // === password/hasher.rs ===
@@ -20,7 +20,7 @@ use crate::{
 };
 
 /// A password hashing algorithm: every one Runique hashes, verifies and
-/// recognizes passwords with goes through it — the built-in ones ([`Manual`]
+/// recognizes passwords with goes through it: the built-in ones ([`Manual`]
 /// implements it) and a custom one, plugged in via `Manual::Custom`.
 /// Implementors must be `Send + Sync + Debug` and cloneable behind a
 /// `Box<dyn PasswordHasher>` (via `DynClone`), since the config that holds it
@@ -73,7 +73,7 @@ impl Clone for Box<dyn PasswordHasher> {
 #[derive(Debug, Clone)]
 pub struct BaseHash;
 
-/// Runs `verify_once(hash)`. If it errors — the hash doesn't even parse — re-runs it
+/// Runs `verify_once(hash)`. If it errors (the hash doesn't even parse), re-runs it
 /// against `dummy` to burn the same computation time before returning `false`: a
 /// malformed stored hash must not answer faster than a well-formed one with the wrong
 /// password, or timing leaks which stored hashes are well-formed (same principle as
@@ -125,7 +125,7 @@ fn verify_constant_time<E>(
 }
 
 impl BaseHash {
-    /// Creates a new `BaseHash`. Stateless — equivalent to `Default::default()`.
+    /// Creates a new `BaseHash`. Stateless, equivalent to `Default::default()`.
     pub fn new() -> Self {
         Self
     }
@@ -257,7 +257,7 @@ impl Default for BaseHash {
 /// [`PasswordService`]'s code paths `hash()`/`verify()`/`auto_process()` take.
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub enum PasswordConfig {
-    /// Authentication is delegated to an external provider — Runique never
+    /// Authentication is delegated to an external provider: Runique never
     /// hashes, stores, or verifies a password itself. `hash()` always errors
     /// and `verify()` always returns `false` in this mode.
     Delegated(External),
@@ -265,7 +265,7 @@ pub enum PasswordConfig {
     /// processing (see [`PasswordService::auto_process`]), using `AutoConfig`'s algorithm.
     Auto(AutoConfig),
     /// The app calls [`PasswordService::hash`]/[`PasswordService::verify`]
-    /// explicitly with the given algorithm — no automatic hashing on form save.
+    /// explicitly with the given algorithm, with no automatic hashing on form save.
     Manual(Manual),
     /// Fully custom hashing/verification, delegated to a [`PasswordHandler`] implementation.
     #[serde(skip)]
@@ -384,7 +384,7 @@ pub struct AutoConfig {
     /// Algorithm used to hash password fields automatically.
     pub algorithm: Manual,
     /// Optional hook run on the plaintext password right before hashing (after
-    /// the empty/already-hashed checks) — lets the app enforce custom password
+    /// the empty/already-hashed checks). Lets the app enforce custom password
     /// rules (e.g. strength) and reject the value by returning `Err` before it
     /// is ever hashed.
     #[serde(skip)]
@@ -488,7 +488,7 @@ impl PasswordConfig {
 
 use crate::forms::{TextField, TextFormat};
 
-/// Runtime facade over a [`PasswordConfig`] — hashes/verifies passwords and
+/// Runtime facade over a [`PasswordConfig`]: hashes/verifies passwords and
 /// auto-processes password form fields consistently with the app's chosen mode.
 #[derive(Debug)]
 pub struct PasswordService {
@@ -610,7 +610,7 @@ impl PasswordService {
         }
     }
     /// In `Auto` mode, whether `hash` was produced with the currently
-    /// configured algorithm — `false` triggers the rehash at the next sign-in
+    /// configured algorithm; `false` triggers the rehash at the next sign-in
     /// (see [`crate::auth::authenticate_user`]). Only `false` when that is
     /// certain: a built-in hash ([`BaseHash::detect_algorithm`]) of another
     /// algorithm than the configured one ([`PasswordHasher::algorithm_name`]),
@@ -633,7 +633,7 @@ impl PasswordService {
     }
     /// Whether `value` is a hash of the configured algorithm
     /// ([`PasswordHasher::is_hash`], [`PasswordHandler::is_hash`]; the built-in
-    /// prefixes in `Delegated`) — used to avoid re-hashing an already-hashed value.
+    /// prefixes in `Delegated`), used to avoid re-hashing an already-hashed value.
     #[must_use]
     pub fn is_already_hashed(&self, value: &str) -> bool {
         match &self.config {
@@ -667,7 +667,7 @@ static DUMMY_HASH: LazyLock<String> = LazyLock::new(|| {
 });
 
 /// Returns a pre-computed dummy hash for constant-time authentication.
-/// Always use this when the user is not found — never short-circuit before `verify()`.
+/// Always use this when the user is not found; never short-circuit before `verify()`.
 #[must_use]
 pub fn dummy_hash() -> &'static str {
     &DUMMY_HASH
@@ -678,8 +678,8 @@ pub fn dummy_hash() -> &'static str {
 static SIGN_IN_DUMMY_HASH: OnceLock<Option<String>> = OnceLock::new();
 
 /// The dummy hash a sign-in checks an unknown name against: the configured
-/// algorithm's or handler's own `dummy_hash` — another algorithm's would take
-/// another time to refuse than a real account; [`dummy_hash`] when it fails,
+/// algorithm's or handler's own `dummy_hash` (another algorithm's would take
+/// another time to refuse than a real account); [`dummy_hash`] when it fails,
 /// or in `Delegated`.
 #[must_use]
 pub(crate) fn sign_in_dummy_hash() -> &'static str {
@@ -720,7 +720,7 @@ static DUMMY_HASH_SCRYPT: LazyLock<String> = LazyLock::new(|| {
 });
 
 /// Registers the global password configuration. A no-op (logged) if called
-/// more than once — the first configuration set wins.
+/// more than once: the first configuration set wins.
 pub fn password_init(config: PasswordConfig) {
     if PASSWORD_CONFIG.set(config).is_err()
         && let Some(level) = crate::log::log_level!(auth.password_init)
@@ -741,20 +741,20 @@ pub fn password_get() -> PasswordConfig {
     PASSWORD_CONFIG.get_or_init(PasswordConfig::auto).clone()
 }
 
-/// Hashes `password` using the globally configured [`PasswordConfig`] —
+/// Hashes `password` using the globally configured [`PasswordConfig`];
 /// shorthand for `PasswordService::new(password_get()).hash(password)`.
 pub fn hash(password: &str) -> Result<String, String> {
     let svc = PasswordService::new(password_get());
     svc.hash(password)
 }
-/// Whether `hash` was produced with the globally configured algorithm — see
+/// Whether `hash` was produced with the globally configured algorithm: see
 /// [`PasswordService::is_algorithm_current`].
 #[must_use]
 pub fn is_algorithm_current(hash: &str) -> bool {
     PasswordService::new(password_get()).is_algorithm_current(hash)
 }
 /// Verifies `password` against `hash` using the globally configured
-/// [`PasswordConfig`] — shorthand for `PasswordService::new(password_get()).verify(...)`.
+/// [`PasswordConfig`]; shorthand for `PasswordService::new(password_get()).verify(...)`.
 #[must_use]
 pub fn verify(password: &str, hash: &str) -> bool {
     let svc = PasswordService::new(password_get());

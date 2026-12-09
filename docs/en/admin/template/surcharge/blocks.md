@@ -1,4 +1,4 @@
-# Block reference — admin
+# Block reference: admin
 
 The keys to pass to `.block(…)`, `.block_stylesheet(…)`, `.global_block(…)` and `.global_block_stylesheet(…)`. How they work is described in [Template override](/docs/en/admin/template-surcharge).
 
@@ -10,7 +10,7 @@ Each block's Runique template is the best starting point: copy it into your temp
 
 ---
 
-## Blocks of a model's pages — `Block`
+## Blocks of a model's pages: `Block`
 
 Replaceable for every model (`AdminTemplate`) or for one (`ModelTemplates`).
 
@@ -31,7 +31,7 @@ Replaceable for every model (`AdminTemplate`) or for one (`ModelTemplates`).
 
 `FormFields` and `FormActions` are shared by create and edit: replacing them changes both pages.
 
-## Blocks of the layout and of pages about no model — `GlobalBlock`
+## Blocks of the layout and of pages about no model: `GlobalBlock`
 
 Replaceable for every model only (`AdminTemplate`).
 
@@ -50,7 +50,7 @@ Reminder: when a block has a stylesheet in Runique, `block_stylesheet` / `global
 
 ---
 
-## Pages — `Page`
+## Pages: `Page`
 
 Used by `ModelTemplates::page` and `page_stylesheet` (global and per model).
 
@@ -90,7 +90,7 @@ To change a single block, prefer `.block(…)`: it doesn't depend on the page's 
 
 ---
 
-## CSS theme — variables
+## CSS theme: variables
 
 Every admin stylesheet reads the variables of `css/admin/variables.css`. The default theme is dark (`:root`); the light theme is defined under `[data-theme="light"]`, set on `<html>` by the theme button. A stylesheet changing the theme must therefore redefine both.
 

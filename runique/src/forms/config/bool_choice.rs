@@ -1,4 +1,4 @@
-//! `BoolChoice` — validation option for boolean fields (expected value true/false/any).
+//! `BoolChoice`: validation option for boolean fields (expected value true/false/any).
 use serde::{Deserialize, Serialize};
 
 /// A boolean validation flag (e.g. "is this field required?") paired with an

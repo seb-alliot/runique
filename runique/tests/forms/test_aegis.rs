@@ -1,4 +1,4 @@
-//! Tests — forms/prisme/aegis.rs
+//! Tests : forms/prisme/aegis.rs
 //! Couvre : aegis<S> avec content-type urlencoded et json.
 
 use std::sync::Arc;

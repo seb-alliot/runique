@@ -67,7 +67,7 @@ pub fn generate_partial_update(model: &ModelInput) -> TokenStream2 {
 
     quote! {
         /// Builds an `ActiveModel` for partial updates: only fields present in `data` are set.
-        /// Fields absent from the map stay `NotSet` — SeaORM won't touch them.
+        /// Fields absent from the map stay `NotSet`: SeaORM won't touch them.
         #[allow(clippy::needless_update)]
         pub fn admin_partial_update(
             __data: &::std::collections::HashMap<::std::string::String, ::std::string::String>,

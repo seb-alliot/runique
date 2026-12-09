@@ -1,4 +1,4 @@
-//! Tests — middleware/auth/user.rs
+//! Tests : middleware/auth/user.rs
 //! Couvre : RuniqueUser trait, BuiltinUserEntity (DB), schema()
 
 use runique::auth::{

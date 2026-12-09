@@ -27,7 +27,7 @@ pub fn kwargs<const N: usize>(pairs: [(&'static str, Value); N]) -> Kwargs {
     Kwargs::new(Arc::new(map))
 }
 
-/// Builds an empty `Kwargs` — for filters and functions called without arguments.
+/// Builds an empty `Kwargs`, for filters and functions called without arguments.
 pub fn no_kwargs() -> Kwargs {
     Kwargs::new(Arc::new(Map::new()))
 }

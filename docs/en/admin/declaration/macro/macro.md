@@ -42,7 +42,7 @@ Keep `use …::Column::*` **inside** the model function so two models with a `Ti
 | `.with_form::<F>()` | Builds create / edit from a form of the project, see "Project form" below |
 | `.templates(…)` | Overrides of this model's blocks or pages (HTML, CSS), see [Template override](/docs/en/admin/template-surcharge) |
 
-## List — `ListConfig`
+## List: `ListConfig`
 
 | Method | Effect |
 | --- | --- |
@@ -73,7 +73,7 @@ Boot rules:
 - action column must be **writable** on edit (in `fields`, not `readonly` / `create_only`)
 - forbidden on secrets and the owner, and, on the accounts table only, on the rank flags and the activation (`is_superuser`, `is_dirigeant`, `is_admin`, `is_active`)
 
-## Form — `FormConfig`
+## Form: `FormConfig`
 
 | Method | Effect |
 | --- | --- |
@@ -93,7 +93,7 @@ Boot rules:
 
 Without `.form()`, every field of the model's form (`ModelMeta::Form`) is used. The gate still decides what the current account may read or write.
 
-## Project form — `with_form`
+## Project form: `with_form`
 
 By default, the create / edit pages are built from the form `model!{}` generates. `.with_form::<F>()` builds them from a `#[form(schema = …)]` form of the project: its `customize()` and its `clean` then apply in the admin too.
 

@@ -11,7 +11,7 @@ La commande `runique makemigrations` fait le pont entre vos entités Rust (`mode
 `makemigrations` lit les fichiers `src/entities/*.rs` sans les compiler, avec **le même parseur que la macro `model!{}`** : la crate `runique_dsl`. Un modèle refusé par la macro est refusé par la CLI, au même endroit et avec le même message :
 
 - une erreur (type ou attribut inconnu, action de clé étrangère inconnue, règle de nullabilité non respectée…) arrête la commande avec le **fichier, la ligne et la colonne** ;
-- un fichier qui n'est pas du Rust valide, ou qui déclare deux `model!{}`, est une erreur — jamais un fichier ignoré en silence ;
+- un fichier qui n'est pas du Rust valide, ou qui déclare deux `model!{}`, est une erreur, jamais un fichier ignoré en silence ;
 - **seuls les attributs décident** : le nom d'une colonne (`created_at`, `cache_key`…) n'a aucun effet.
 
 Les cibles de `belongs_to` sont ensuite résolues comme le fait la macro : par le nom du module (le fichier `cible.rs`) ou d'une table du framework. La clé étrangère vise la vraie table et la vraie clé primaire de la cible ; une cible introuvable est une erreur. Chaque colonne de `belongs_to` reçoit un index `idx_<table>_<colonne>` (sauf si elle est déjà `unique` ou en tête d'un index de `meta`), et chaque champ liste (`multichoice` / `checkbox`) sa table `{table}_{champ}`.
@@ -35,7 +35,7 @@ Le diff devient des instructions SeaQuery (`Table::create()`, `Table::alter()`, 
 
 1. **Ordre** : les nouvelles tables sont triées pour qu'une table référencée soit créée avant celles qui la référencent ; l'ordre est déterministe.
 2. **Clés étrangères** : déclarées dans le `CREATE TABLE`. Pour un **cycle** de tables nouvelles qui se référencent l'une l'autre, la clé qui ferme le cycle reste dans le `CREATE TABLE` sous SQLite (qui ne vérifie une clé qu'à l'écriture des lignes), et est ajoutée par un `ALTER TABLE` sous Postgres et MySQL, une fois la table visée créée.
-3. **Tables du framework** : `eihwaz_users`, les sessions, les tables de l'admin et les jetons de réinitialisation ont leurs migrations dans Runique ; `makemigrations` les place en tête de `lib.rs`. Une table `eihwaz_*` déclarée dans `src/entities/` n'est jamais recréée — on l'étend avec `extend!{}`.
+3. **Tables du framework** : `eihwaz_users`, les sessions, les tables de l'admin et les jetons de réinitialisation ont leurs migrations dans Runique ; `makemigrations` les place en tête de `lib.rs`. Une table `eihwaz_*` déclarée dans `src/entities/` n'est jamais recréée ; on l'étend avec `extend!{}`.
 
 ### Un fichier, tous les moteurs
 
@@ -50,7 +50,7 @@ Un fichier de migration est écrit une fois et doit pouvoir s'appliquer sur n'im
 
 ## Commit atomique & garde destructif
 
-Les phases ci-dessus ne font que *calculer* un plan en mémoire — rien n'est écrit tant que le plan complet (changements `model!{}` plus changements `extend!{}`) n'est pas assemblé et validé :
+Les phases ci-dessus ne font que *calculer* un plan en mémoire. Rien n'est écrit tant que le plan complet (changements `model!{}` plus changements `extend!{}`) n'est pas assemblé et validé :
 
 1. **Garde destructif** : demandés table par table (une table refusée est mise en pause pour le lancement), appliqués sans question avec `makemigrations --force`, refusés sans terminal :
     - `DROP COLUMN` ;
@@ -63,7 +63,7 @@ Les phases ci-dessus ne font que *calculer* un plan en mémoire — rien n'est �
 
    Le contrôle couvre les changements `model!{}` comme `extend!{}`. Une valeur d'enum retirée qu'une colonne emploie, sans `changed_from` qui dise quelle valeur ses lignes prennent, arrête le lancement à elle seule, après les questions, et `--force` ne lève pas ce refus.
 
-   > **Exception — changement de type de colonne** : `--force` débloque l'exécution de la commande, mais ne génère **jamais** l'`ALTER` réel pour un changement de type (`String → Decimal`, etc.). Le fichier généré contient uniquement un commentaire `// Manual migration required.` — à écrire vous-même. La console le signale en jaune après la génération, colonne par colonne. Les autres catégories destructives génèrent le vrai SQL dès que `--force` est passé. Cette exception est volontaire : une conversion de type générique n'a pas de règle de cast fiable inter-moteurs (Postgres exige un `USING` explicite, MySQL convertit selon son mode SQL, SQLite ne supporte pas `ALTER COLUMN TYPE` du tout).
+   > **Exception, changement de type de colonne** : `--force` débloque l'exécution de la commande, mais ne génère **jamais** l'`ALTER` réel pour un changement de type (`String → Decimal`, etc.). Le fichier généré contient uniquement un commentaire `// Manual migration required.`, à écrire vous-même. La console le signale en jaune après la génération, colonne par colonne. Les autres catégories destructives génèrent le vrai SQL dès que `--force` est passé. Cette exception est volontaire : une conversion de type générique n'a pas de règle de cast fiable inter-moteurs (Postgres exige un `USING` explicite, MySQL convertit selon son mode SQL, SQLite ne supporte pas `ALTER COLUMN TYPE` du tout).
 2. **Écriture protégée** : les migrations, `lib.rs` et les dossiers créés pour eux sont écrits en un seul lot. En cas d'erreur d'écriture, tout est annulé : les fichiers générés sont retirés, et `lib.rs` revient à son état précédent. Un arrêt brutal (coupure, `kill -9`) est réparé au lancement suivant, à partir du journal laissé dans `migration/src/`. Voir [Écriture atomique des fichiers](/docs/fr/architecture/atomic).
 
 ---
@@ -141,7 +141,7 @@ model! { Magasin, table: "boulangerie", changed_from: "magasin", pk: id => i32, 
 
 **Entre les deux commandes.** Dès que vous avez changé `table:`, votre code vise le nouveau nom alors que la base a encore l'ancien : les requêtes sur cette table échouent jusqu'à `runique migration up`, comme après l'ajout d'une colonne.
 
-## Mettre une table en pause — `managed: false`
+## Mettre une table en pause : `managed: false`
 
 Pour que `makemigrations` laisse une table tranquille sans que vous retiriez son modèle, déclarez-le dans son `meta` :
 

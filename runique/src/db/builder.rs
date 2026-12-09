@@ -1,4 +1,4 @@
-//! `DatabaseConfigBuilder` — fluent API for configuring database parameters.
+//! `DatabaseConfigBuilder`: fluent API for configuring database parameters.
 use std::time::Duration;
 
 use super::config::DatabaseConfig;

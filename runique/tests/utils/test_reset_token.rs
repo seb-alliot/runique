@@ -1,4 +1,4 @@
-//! Tests — security/reset_token
+//! Tests : security/reset_token
 //! Couvre : generate, consume et peek (DB-backed).
 
 use std::time::Duration;

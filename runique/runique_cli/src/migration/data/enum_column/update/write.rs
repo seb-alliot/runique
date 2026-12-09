@@ -7,12 +7,12 @@ use crate::migration::{
 };
 
 /// A column entering or leaving enum-ness, both directions (`up`: old -> new,
-/// `down`: new -> old) — reusing sea-query's builder (`ColumnDef::using`) rather
+/// `down`: new -> old), reusing sea-query's builder (`ColumnDef::using`) rather
 /// than hand-written SQL for the `ALTER COLUMN ... TYPE ... USING` cast: bare
 /// `modify_column` renders `ALTER COLUMN x TYPE enum_type` with no `USING`
 /// clause at all, which Postgres rejects on an existing non-enum column (it
 /// requires an explicit cast to know how to reinterpret each row's data).
-/// `.using()` is Postgres-specific — the other backends' `TableAlterOption`
+/// `.using()` is Postgres-specific: the other backends' `TableAlterOption`
 /// renderers never read `column_def.spec.using`, so setting it unconditionally
 /// is harmless there; MySQL's `ENUM(...)` is inline (no separate type to create
 /// first) and SQLite has no native enum (plain column either way).

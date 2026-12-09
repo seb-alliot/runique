@@ -1,4 +1,4 @@
-//! Tests — le routage (`runique::router`)
+//! Tests : le routage (`runique::router`)
 //!
 //! | Fichier             | Ce qui est testé                                |
 //! | ------------------- | ----------------------------------------------- |

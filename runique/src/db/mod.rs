@@ -1,4 +1,4 @@
-//! Database configuration and connection — `DatabaseConfig` and SeaORM connection helper.
+//! Database configuration and connection: `DatabaseConfig` and SeaORM connection helper.
 pub mod adb;
 pub mod builder;
 pub mod config;

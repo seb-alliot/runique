@@ -20,7 +20,7 @@ use crate::{
 dyn_clone::clone_trait_object!(FormField);
 
 /// Common logic for all `cleaned_*`: the value of a declared field, nothing
-/// else. The URL is never read here — a value that didn't go through the
+/// else. The URL is never read here: a value that didn't go through the
 /// field's rules must not come out of something called "cleaned"
 /// (`request.get_path` / `request.get_query` give the raw ones).
 fn cleaned_value(form: &Forms, name: &str) -> Option<String> {
@@ -75,8 +75,8 @@ pub trait RuniqueForm: FormAccess {
 
     // ── Whitelisted access to values (declared fields only) ─────────────────────
 
-    /// The value of `name` as `T`, read the way the field's column reads it —
-    /// the one reading the write makes too, so `Decimal` keeps every digit.
+    /// The value of `name` as `T`, read the way the field's column reads it
+    /// (the one reading the write makes too), so `Decimal` keeps every digit.
     /// `T` must be that column's Rust type: `cleaned::<i64>` on an `i32`
     /// column is `None`, whatever the value, rather than right only while the
     /// value happens to fit. A field with no column (a form without a model)
@@ -100,7 +100,7 @@ pub trait RuniqueForm: FormAccess {
         log_convert_failure(name, &raw, read)
     }
 
-    /// An enum of `model!{}` (text or integer) — `None` if unknown, empty, or
+    /// An enum of `model!{}` (text or integer); `None` if unknown, empty, or
     /// not a valid variant.
     fn cleaned_enum<T: FromStr>(&self, name: &str) -> Option<T> {
         let raw = cleaned_value(self.forms(), name)?;
@@ -184,7 +184,7 @@ pub trait RuniqueForm: FormAccess {
         Ok(())
     }
 
-    /// Whether this form has been submitted — `true` once a POST-class request
+    /// Whether this form has been submitted: `true` once a POST-class request
     /// is reached, `true` for a GET-class request only once its fields
     /// actually carry data. After [`ValidationForm::try_form`](crate::forms::ValidationForm::try_form),
     /// only for the form whose name came back: on `Err(form)`, it tells a form
@@ -201,12 +201,12 @@ pub trait RuniqueForm: FormAccess {
     ///
     /// GET/HEAD are the only methods CSRF-exempt (`csrf_required()`), so a form
     /// that auto-validated on GET by default would let its `is_valid()`-gated
-    /// side effects (DB write, login, email) run from a plain crafted link —
+    /// side effects (DB write, login, email) run from a plain crafted link:
     /// `?field=value` query params, no CSRF token needed. Defaulting to `false`
     /// means every form is safe unless it deliberately opts in.
     ///
     /// A read-only GET search/filter form is the one legitimate case that
-    /// *should* auto-validate — override explicitly:
+    /// *should* auto-validate, override explicitly:
     /// ```ignore
     /// fn allow_get(&self, _request: &Request) -> bool {
     ///     self.is_submitted()
@@ -218,7 +218,7 @@ pub trait RuniqueForm: FormAccess {
 
     /// Whether [`ValidationForm`](crate::forms::ValidationForm) should attempt
     /// validation on a POST-class request (POST, PUT, PATCH, DELETE, CONNECT).
-    /// Default: reuses [`is_submitted`](Self::is_submitted) — effectively
+    /// Default: reuses [`is_submitted`](Self::is_submitted), effectively
     /// always `true`, since these methods are always submissions regardless
     /// of field content.
     fn allow_post(&self, _request: &Request) -> bool {

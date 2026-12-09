@@ -1,4 +1,4 @@
-//! `Forms` — main form container: fields, validation, rendering, CSRF management.
+//! `Forms`: main form container (fields, validation, rendering, CSRF management).
 use std::future::Future;
 
 use axum::http::Method;
@@ -276,7 +276,7 @@ impl Forms {
     }
 
     /// Creates a `Forms` container pre-loaded with a CSRF hidden field set to `csrf_token`.
-    /// The CSRF token is validated upstream by the Prisme pipeline — `set_expected_value` is not called here.
+    /// The CSRF token is validated upstream by the Prisme pipeline; `set_expected_value` is not called here.
     pub fn new(csrf_token: &str) -> Self {
         let mut fields: FieldsMap = IndexMap::new();
         // The form's name comes first, CSRF second — CSRF must still precede

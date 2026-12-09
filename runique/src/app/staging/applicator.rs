@@ -5,7 +5,7 @@
 //! The developer configures their middlewares in the order they want.
 //! Each middleware has a fixed SLOT (priority).
 //! At build time, staging sorts by slot and applies in the
-//! optimal order — automatically.
+//! optimal order, automatically.
 //!
 //! CSRF reads/writes a token in the session → it DEPENDS on Session.
 //! With raw Axum, if you put CSRF before Session → silent bug.
@@ -32,7 +32,7 @@
 //!   → OpenRedirect(25) → CSP(30) → Cache(40) → Session(50) → CSRF(60) → Handler
 //!
 //! Host validation sits right after ErrorHandler (still covered by its panic
-//! handling) but before Session/Auth/CSRF — a request with a spoofed Host
+//! handling) but before Session/Auth/CSRF: a request with a spoofed Host
 //! header is rejected before paying for session load, auth lookup and CSRF
 //! checks. Moving it any lower than ErrorHandler would remove that panic net.
 use std::{cmp::Reverse, collections::HashMap, sync::Arc};
@@ -256,7 +256,7 @@ impl MiddlewareStaging {
 
     /// The session stores, created once before the engine: the database
     /// store given, and the memory store that backs its authenticated
-    /// sessions up in it — none when the developer plugged in their own.
+    /// sessions up in it (none when the developer plugged in their own).
     pub(crate) fn session_stores(
         &self,
         database: Option<Arc<RuniqueSessionStore>>,
@@ -326,7 +326,7 @@ fn session_upgrade_entry(duration: Duration) -> MiddlewareEntry {
 
 /// Refuses two middlewares on one slot instead of applying them in an
 /// undefined relative order (the exact class of silent bug this slot system
-/// exists to prevent — see the CSRF/Session story at the top of this file).
+/// exists to prevent; see the CSRF/Session story at the top of this file).
 /// Most likely trigger: enough custom middlewares registered that
 /// `SLOT_CUSTOM_BASE + i` walks into a fixed slot (e.g. 6+ custom
 /// middlewares reaches 25 = SLOT_OPEN_REDIRECT).

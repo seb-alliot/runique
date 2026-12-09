@@ -1,4 +1,4 @@
-//! Middleware/security tracing — one field per security middleware.
+//! Middleware/security tracing: one field per security middleware.
 use tracing::Level;
 
 /// Middleware/security tracing.

@@ -58,16 +58,16 @@ impl Function<TeraResult<Value>> for CsrfTokenFunction {
     }
 }
 
-/// Issues/refreshes the session's CSRF token — always, on every request,
-/// exempt or not — and enforces it on every non-safe method (`csrf_required`
-/// — everything except GET/HEAD, so also OPTIONS/TRACE, fail-closed), unless
+/// Issues/refreshes the session's CSRF token (always, on every request,
+/// exempt or not) and enforces it on every non-safe method (`csrf_required`:
+/// everything except GET/HEAD, so also OPTIONS/TRACE, fail-closed), unless
 /// the path is in `csrf_exempt_paths` (`is_csrf_exempt`). Both checks are
 /// shared with `Request::form()`'s own guard (`forms/extractor.rs`) so this
 /// middleware and the extractor can never silently diverge. OPTIONS
-/// preflight never actually reaches this far when CORS is configured — see
+/// preflight never actually reaches this far when CORS is configured: see
 /// `SLOT_CORS`'s doc comment.
 ///
-/// `csrf_exempt_paths` only skips *validation* — the token is still
+/// `csrf_exempt_paths` only skips *validation*: the token is still
 /// generated and injected into request extensions for exempt paths too, so
 /// `Request`/`RuniqueContext` (which unconditionally expect a `CsrfToken`
 /// extension) keep working for a handler that's exempt from CSRF but still
@@ -77,7 +77,7 @@ impl Function<TeraResult<Value>> for CsrfTokenFunction {
 /// (`ct_eq`) against the session token, so a wrong guess can't be
 /// distinguished from a right one by response timing. Requests without that
 /// header are only allowed through when they are form submissions
-/// (urlencoded/multipart) — Prisme then validates the `csrf_token` form field
+/// (urlencoded/multipart); Prisme then validates the `csrf_token` form field
 /// itself; a JSON request with no header is rejected outright, and so is a form
 /// sent from another site. The
 /// token exposed back to the client via the `X-CSRF-Token` response header
@@ -239,8 +239,8 @@ pub async fn csrf_middleware(
 /// (`cross-site`) or of a subdomain (`same-site`). The browser sets it, a page
 /// can neither set nor remove it; a client that doesn't send it (an old
 /// browser, curl) is left to the token.
-/// One line per CSRF refusal, whoever decides it — this middleware, a form,
-/// the admin, an upload: without it, nothing says the token is why a request
+/// One line per CSRF refusal, whoever decides it (this middleware, a form,
+/// the admin, an upload). Without it, nothing says the token is why a request
 /// or a form was turned down. `at` is the path, or the form's name.
 pub(crate) fn log_refusal(at: &str, reason: &'static str) {
     if let Some(level) = crate::log::log_level!(middleware.csrf) {

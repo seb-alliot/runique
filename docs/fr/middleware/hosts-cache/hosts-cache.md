@@ -10,7 +10,7 @@
 
 ### HTTP/2 et le header `Host`
 
-HTTP/2 n'envoie pas de header `Host` — il utilise le pseudo-header `:authority`.
+HTTP/2 n'envoie pas de header `Host` ; il utilise le pseudo-header `:authority`.
 Runique gère ce cas automatiquement : si le header `Host` est absent, le middleware
 lit l'authority depuis `request.uri().authority()`.
 
@@ -29,7 +29,7 @@ En production, `WARN` est recommandé pour détecter des attaques ou des mauvais
 
 ### Configuration via le builder
 
-La validation des hosts se configure dans `main.rs` via le builder — la liste ne passe pas par une variable d'environnement :
+La validation des hosts se configure dans `main.rs` via le builder ; la liste ne passe pas par une variable d'environnement :
 
 ```rust
 .middleware(|m| {
@@ -42,9 +42,9 @@ La validation des hosts se configure dans `main.rs` via le builder — la liste 
 
 ### Patterns supportés
 
-- `"localhost"` — match exact
-- `".example.com"` — match `example.com` et `*.example.com`
-- `"*"` — tous les hosts (⚠️ dangereux en production)
+- `"localhost"` : match exact
+- `".example.com"` : match `example.com` et `*.example.com`
+- `"*"` : tous les hosts (⚠️ dangereux en production)
 
 La comparaison ignore la casse et le point final : `Example.COM` et `example.com.` désignent le même host que `example.com`. Un host vide n'est jamais accepté.
 
@@ -58,7 +58,7 @@ La validation est active avec `RUNIQUE_ENV=prod` dès qu'un hôte est déclaré,
 
 ### Mode développement (`RUNIQUE_ENV=dev` **et** accès via `localhost`/`127.0.0.1`/`[::1]`)
 
-Les deux conditions sont requises — un accès en `RUNIQUE_ENV=dev` via un autre nom d'hôte (LAN, tunnel, staging) ne déclenche pas ces headers. Ajoutés pour forcer le rechargement :
+Les deux conditions sont requises : un accès en `RUNIQUE_ENV=dev` via un autre nom d'hôte (LAN, tunnel, staging) ne déclenche pas ces headers. Ajoutés pour forcer le rechargement :
 
 ```http
 Cache-Control: no-cache, no-store, must-revalidate

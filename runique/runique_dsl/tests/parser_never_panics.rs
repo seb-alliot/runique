@@ -1,5 +1,5 @@
 //! Property: whatever the input, the DSL parser answers with an AST or a
-//! `syn::Error` — it never panics. Inside the `model!{}` / `extend!{}` macros a
+//! `syn::Error`; it never panics. Inside the `model!{}` / `extend!{}` macros a
 //! panic becomes an unreadable compile error, with no position in the
 //! developer's code.
 //!

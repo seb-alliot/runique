@@ -1,4 +1,4 @@
-//! Tests — middleware/security/trusted_proxies.rs : CIDR matching.
+//! Tests: CIDR matching in middleware/security/trusted_proxies.rs.
 //! Written from cargo-mutants survivors (2026-10-07): IPv6 ranges and the
 //! exact-prefix boundaries were never checked.
 

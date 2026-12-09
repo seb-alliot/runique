@@ -1,4 +1,4 @@
-//! Test coverage entity — the `has_one` side of `TestRelationParent`.
+//! Test coverage entity: the `has_one` side of `TestRelationParent`.
 //! `parent_id` is `unique` so the FK actually enforces a 1-1 relationship,
 //! not just 1-N.
 use runique::prelude::*;

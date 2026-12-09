@@ -1,4 +1,4 @@
-//! Macro `impl_from_error!` — generates `From<Err>` to `AppError` implementations in a single line.
+//! Macro `impl_from_error!`: generates `From<Err>` to `AppError` implementations in a single line.
 
 // Factorization of conversions with a simple internal macro
 #[macro_export]

@@ -14,7 +14,7 @@
 //!
 //! The on-disk **format is inferred from the file extension**: `.json` produces
 //! structured JSON, anything else produces the same plain layout as the console
-//! (without ANSI escapes). File writing is non-blocking — see the `WorkerGuard`
+//! (without ANSI escapes). File writing is non-blocking: see the `WorkerGuard`
 //! returned by [`RuniqueLog::init_subscriber`](super::RuniqueLog::init_subscriber).
 //!
 //! Runique ships **no database sink** on purpose (writing every event to the main
@@ -124,7 +124,7 @@ impl LogOutput {
 
 // ─── Custom sink ──────────────────────────────────────────────────────────────
 
-/// A single log event, flattened for a [`LogSink`] — no `tracing` types exposed.
+/// A single log event, flattened for a [`LogSink`], with no `tracing` types exposed.
 #[derive(Debug)]
 pub struct LogRecord<'a> {
     /// Severity of the event.
@@ -143,8 +143,8 @@ pub struct LogRecord<'a> {
 
 /// A dev-provided log destination.
 ///
-/// Implement this to send Runique (and your app's) log events anywhere — a
-/// database table, an HTTP collector, a message queue — and register it with
+/// Implement this to send Runique (and your app's) log events anywhere (a
+/// database table, an HTTP collector, a message queue) and register it with
 /// [`LogOutput::sink`]. [`log`](LogSink::log) is called **synchronously** on the
 /// emitting thread, so an async sink must hand the record off to its own channel
 /// and drain it from a background task (it owns that task's lifecycle).

@@ -32,10 +32,10 @@ use crate::middleware::security::trusted_proxies::TrustedProxies;
 /// Starts from the private networks default. Call `.none()` to clear it before
 /// adding your own entries.
 ///
-/// # Example — behind nginx on the same machine
+/// # Example: behind nginx on the same machine
 /// The default already covers it: no configuration needed.
 ///
-/// # Example — specific cloud proxy IP
+/// # Example: specific cloud proxy IP
 /// ```rust,ignore
 /// .middleware(|m| {
 ///     m.with_trusted_proxies(|t| {
@@ -45,7 +45,7 @@ use crate::middleware::security::trusted_proxies::TrustedProxies;
 /// })
 /// ```
 ///
-/// # Example — disable all proxy trust (direct exposure to internet)
+/// # Example: disable all proxy trust (direct exposure to internet)
 /// ```rust,ignore
 /// m.with_trusted_proxies(|t| t.none())
 /// ```

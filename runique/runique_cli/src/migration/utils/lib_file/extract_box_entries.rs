@@ -1,4 +1,4 @@
-/// Extracts each `Box::new(...)` entry inside a `vec![...]` span, in order —
+/// Extracts each `Box::new(...)` entry inside a `vec![...]` span, in order. It
 /// works regardless of the original line layout (one entry per line, several
 /// per line, or all on a single line).
 pub(crate) fn extract_box_entries(vec_content: &str) -> Vec<String> {

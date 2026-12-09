@@ -2,7 +2,7 @@
 
 ## Default store
 
-Runique uses `CleaningMemoryStore` by default — memory-first, with automatic cleanup of expired sessions and a database fallback for authenticated sessions (which survive restarts). Full detail: [Sessions](/docs/en/session).
+Runique uses `CleaningMemoryStore` by default: memory-first, with automatic cleanup of expired sessions and a database fallback for authenticated sessions (which survive restarts). Full detail: [Sessions](/docs/en/session).
 
 ---
 
@@ -34,7 +34,7 @@ Decryption only happens when restoring after a restart. A session still in memor
 ## Configuration
 
 The duration of an **authenticated** session is set **only via the builder**
-`with_session_duration(...)` — there is **no** `.env` variable for it (deliberate: a
+`with_session_duration(...)`. There is **no** `.env` variable for it (deliberate: a
 **single source** of truth). It is the equivalent of Django's `SESSION_COOKIE_AGE`.
 
 ```rust
@@ -58,10 +58,10 @@ diverge**. If `with_session_duration` is never called, the default is **24h** (8
 
 > **Anonymous** sessions (logged-out visitors) have their own, shorter duration via
 > `with_anonymous_session_duration(Duration)` (default 5 min). The CSRF token lives in the
-> session, so a public form left open longer than that will have its token expire — see
+> session, so a public form left open longer than that will have its token expire. See
 > [CSRF Protection](/docs/en/middleware/csrf), "Token expiry & automatic refresh" section.
 
-### "Remember me" — not possible yet
+### "Remember me": not possible yet
 
 A different duration on one session ("remember me" box → 30 days) **does not hold today**:
 

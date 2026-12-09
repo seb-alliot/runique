@@ -1,8 +1,8 @@
 # Parameter Extractors
 
-## Path — URL parameters
+## Path: URL parameters
 
-### Typed value — `request.get_path_as()`
+### Typed value: `request.get_path_as()`
 
 Parses the path segment directly into the target type.
 Returns `None` if the key is absent or the value cannot be parsed.
@@ -17,7 +17,7 @@ async fn user_detail(mut request: Request) -> AppResult<Response> {
 }
 ```
 
-### Raw string — `request.get_path()`
+### Raw string: `request.get_path()`
 
 ```rust
 async fn user_detail(mut request: Request) -> AppResult<Response> {
@@ -25,7 +25,7 @@ async fn user_detail(mut request: Request) -> AppResult<Response> {
 }
 ```
 
-### Multiple params — Axum `Path` extractor
+### Multiple params: axum `Path` extractor
 
 For multiple path segments at once, the Axum extractor is still available:
 
@@ -48,9 +48,9 @@ async fn user_post(
 
 ---
 
-## Query — Query parameters
+## Query: query parameters
 
-### Typed struct — `request.query()`
+### Typed struct: `request.query()`
 
 Deserializes the full query string into any struct deriving `Deserialize`.
 Unknown keys are ignored; an empty value (`?page=`) is dropped, so an `Option` field gets `None`.
@@ -72,7 +72,7 @@ async fn list(mut request: Request) -> AppResult<Response> {
 }
 ```
 
-### Single value — `request.get_query(key)`
+### Single value: `request.get_query(key)`
 
 ```rust
 async fn list(mut request: Request) -> AppResult<Response> {
@@ -85,7 +85,7 @@ async fn list(mut request: Request) -> AppResult<Response> {
 
 ---
 
-## Headers — `request.headers`
+## Headers: `request.headers`
 
 The full HTTP header map is available directly on `Request`. Useful for reading `Host`, `Accept-Language`, custom headers, etc.
 
@@ -109,7 +109,7 @@ async fn handler(mut request: Request) -> AppResult<Response> {
 
 ---
 
-## Database — `request.db()`
+## Database: `request.db()`
 
 Returns the engine's connection (`&ADb`), ready to pass to SeaORM queries.
 
@@ -125,7 +125,7 @@ Equivalent to `&request.engine.db`, only shorter.
 
 ---
 
-## Forms — `req.form("name")`
+## Forms: `req.form("name")`
 
 ```rust
 use runique::prelude::*;
@@ -148,7 +148,7 @@ async fn signup(mut request: Request) -> AppResult<Response> {
 
 ---
 
-## Json — JSON body
+## Json: JSON body
 
 A handler that takes `Json` instead of `Request` reads the body itself. The CSRF middleware still applies: a JSON POST must carry the `X-CSRF-Token` header (the token the template gets in `{{ csrf_token }}`), otherwise it is refused with a 403 before reaching the handler. A route called by an outside service (webhook) is exempted with `csrf_exempt`, and checks the call's signature itself.
 

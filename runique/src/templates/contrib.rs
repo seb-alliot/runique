@@ -8,7 +8,7 @@
 //! framework's documentation to diverge from Tera's.
 //!
 //! `register_filter` accepts any name, so an alias only costs one extra table
-//! entry — the underlying function still exists just once.
+//! entry; the underlying function still exists just once.
 //!
 //! The only two upstream renames, whose old name is still accepted:
 //! `slugify` → `slug`, `filesizeformat` → `filesize_format`.

@@ -20,7 +20,7 @@ Les champs les plus utilisés : `request.engine.db` pour les requêtes, `request
 
 ---
 
-## 2. Request — L'extracteur principal
+## 2. Request : L'extracteur principal
 
 `Request` est l'extracteur central de Runique : il réunit tout ce dont un handler a besoin.
 
@@ -56,8 +56,8 @@ pub async fn index(mut request: Request) -> AppResult<Response> {
 
 **Méthodes principales :**
 
-- `request.render("template.html")` — rendu avec le contexte courant
-- `request.form::<F>("nom")` — construit le formulaire `F` avec les données envoyées (voir ci-dessous)
+- `request.render("template.html")` : rendu avec le contexte courant
+- `request.form::<F>("nom")` : construit le formulaire `F` avec les données envoyées (voir ci-dessous)
 
 ---
 

@@ -44,8 +44,8 @@ pub struct CoreStaging {
 
     pub(crate) url_registry: ARlockmap,
 
-    /// Extension map — custom external connections (MongoDB, Redis, etc.).
-    /// Supports multiple types simultaneously — each type is stored under its `TypeId`.
+    /// Extension map: custom external connections (MongoDB, Redis, etc.).
+    /// Supports multiple types simultaneously: each type is stored under its `TypeId`.
     pub(crate) extensions: HashMap<TypeId, Arc<dyn Any + Send + Sync>>,
 }
 
@@ -92,7 +92,7 @@ impl CoreStaging {
         self.extensions.insert(TypeId::of::<T>(), Arc::new(db));
         self
     }
-    /// Registers a DB configuration — the connection will be established during build.
+    /// Registers a DB configuration; the connection will be established during build.
     ///
     /// Staging validates the driver and connects automatically:
     /// ```rust,ignore
@@ -138,7 +138,7 @@ impl CoreStaging {
     /// and establishes the connection. If a direct connection was provided
     /// (path 1), returns it as is.
     ///
-    /// Called during `build()` — after `validate()`.
+    /// Called during `build()`, after `validate()`.
     #[cfg(feature = "orm")]
     pub(crate) async fn connect(&mut self) -> Result<DatabaseConnection, BuildError> {
         // Path 1: connection already provided by the dev

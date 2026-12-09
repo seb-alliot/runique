@@ -193,7 +193,7 @@ pub(crate) async fn ensure_safe_upload_dir(root: &Path, parent: &Path) -> Result
 /// A submitted form that did not reach `finalize`. Removes the staged uploads
 /// its file and binary fields still hold, and clears those values. A text
 /// field is left as it is, even when its text contains a comma. A path that
-/// is not a staged upload — a file already stored — is left on disk and in
+/// is not a staged upload (a file already stored) is left on disk and in
 /// the field.
 pub(crate) async fn discard_staged_uploads(fields: &mut FieldsMap) {
     for field in fields.values_mut() {
@@ -380,7 +380,7 @@ impl AllowedExtensions {}
 
 pub type UploadPathFn = Option<Arc<dyn Fn(&str) -> String + Send + Sync>>;
 
-/// Explicit file size unit — avoids ambiguity between bytes and MB.
+/// Explicit file size unit, to avoid ambiguity between bytes and MB.
 ///
 /// Usage: `FileSize::mb(5)`, `FileSize::kb(512)`, `FileSize::gb(1)`
 #[derive(Debug, Clone, Copy)]
@@ -739,7 +739,7 @@ mod finalize_tests {
     }
 
     /// `upload_to_env` is a subdirectory named after the field, under
-    /// MEDIA_ROOT — not MEDIA_ROOT nested into itself, which would also put
+    /// MEDIA_ROOT, not MEDIA_ROOT nested into itself, which would also put
     /// the server's absolute path into the stored value and the public URL.
     #[tokio::test]
     async fn upload_to_env_commits_under_a_folder_named_after_the_field() {
@@ -1813,7 +1813,7 @@ mod guarantees {
 
     /// A refused upload's message gives the reason only: no staging path
     /// (`MEDIA_ROOT` and the folders above it stay off the visitor's page),
-    /// and no file name either — the stored name is a random UUID.
+    /// and no file name either: the stored name is a random UUID.
     #[tokio::test]
     async fn a_refused_upload_message_never_shows_the_server_path() {
         let _g = crate::config::static_files::MEDIA_ENV_LOCK.lock().await;

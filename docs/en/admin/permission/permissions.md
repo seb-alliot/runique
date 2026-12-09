@@ -24,7 +24,7 @@ Admin access rests on the account's **rank**, three flags of `eihwaz_users` of w
 | Superuser | Everything, with bypass |
 | Dirigeant | Everything, no bypass |
 | Admin | Its own grid, set by the dirigeant (`eihwaz_groupes_droits`, rows tied to its account) |
-| Lambda | The union (logical OR) of its groups' rights — **never** on the framework's tables (accounts, groups, rights, memberships) |
+| Lambda | The union (logical OR) of its groups' rights, **never** on the framework's tables (accounts, groups, rights, memberships) |
 
 Rights are set per table and per column:
 
@@ -97,7 +97,7 @@ The rank filter limits which rows a proof may touch, from the rank already store
 
 - `ModelAdmin` does not declare permissions: configuration is entirely in the database.
 - Permissions are aggregated with logical OR across all of the user's groups.
-- A user can have `can_read` without `can_create` — they see the list but cannot create.
+- A user can have `can_read` without `can_create`: they see the list but cannot create.
 - Ticking `can_read` on a table **without ticking any column** makes the list unreachable: there is nothing to show (a page of bare keys), so it is refused. The resource still appears in the menu. Tick at least one column for reading.
 - Secret columns and ranks stay out of forms, including for a superuser (refused at boot). The rank-flag detail is above.
 

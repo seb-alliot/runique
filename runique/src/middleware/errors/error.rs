@@ -28,7 +28,7 @@ use crate::{
 };
 
 /// Level for non-critical HTTP error diagnostics (status/path of handled errors).
-/// `None` (disabled) by default — opt-in observability via `errors.http`.
+/// `None` (disabled) by default; opt-in observability via `errors.http`.
 fn errors_http_level() -> Option<Level> {
     crate::log::log_level!(errors.http)
 }
@@ -72,7 +72,7 @@ fn redact_sensitive_path(path: &str) -> String {
 
 /// Principal Runique middleware with tracing + debug.
 ///
-/// The span records only `method` + `uri` — never the full `request` Debug, which
+/// The span records only `method` + `uri`, never the full `request` Debug, which
 /// would dump every header onto every child log line and drown the console.
 #[instrument(
     name = "RuniqueRequest",

@@ -56,7 +56,7 @@ use std::collections::{BTreeMap, BTreeSet, BinaryHeap, HashMap, HashSet, VecDequ
 
 ## 2. `Vec<T>`: create
 
-### 2.1 — The different ways
+### 2.1 The different ways
 
 ```rust
 let v1: Vec<i32> = Vec::new();             // empty, type annotated
@@ -72,7 +72,7 @@ let v8: Vec<char> = "abc".chars().collect();
 let v9 = [1, 2].to_vec();                   // copy of a slice
 ```
 
-### 2.2 — Capacity and length
+### 2.2 Capacity and length
 
 ```rust
 let mut v = Vec::with_capacity(100);   // reserves room for 100 elements, length 0
@@ -89,7 +89,7 @@ v.shrink_to_fit();                      // gives back unused memory
 
 When `len` reaches `capacity`, `push` allocates a block about twice as large and copies everything into it. What `with_capacity` is for: when you know the final size, it avoids these successive copies. `collect` does it on its own when the iterator knows its size.
 
-### 2.3 — `vec![x; n]` and cloning
+### 2.3 `vec![x; n]` and cloning
 
 ```rust
 let rows = vec![Vec::<i32>::new(); 3];   // three independent Vecs (each one cloned)
@@ -99,7 +99,7 @@ let rows = vec![Vec::<i32>::new(); 3];   // three independent Vecs (each one clo
 
 ## 3. `Vec<T>`: add and remove
 
-### 3.1 — At the end (fast)
+### 3.1 At the end (fast)
 
 ```rust
 let mut v = vec![1, 2, 3];
@@ -107,7 +107,7 @@ v.push(4);                     // [1, 2, 3, 4]
 let last = v.pop();            // Some(4); None if empty
 ```
 
-### 3.2 — In the middle (slow: shifts the elements)
+### 3.2 In the middle (slow: shifts the elements)
 
 ```rust
 let mut v = vec![1, 2, 3];
@@ -115,7 +115,7 @@ v.insert(1, 10);               // [1, 10, 2, 3]
 let removed = v.remove(0);     // 1; [10, 2, 3] — panics if the index does not exist
 ```
 
-### 3.3 — Removing without keeping the order (fast)
+### 3.3 Removing without keeping the order (fast)
 
 ```rust
 let mut v = vec![1, 2, 3, 4];
@@ -124,7 +124,7 @@ let x = v.swap_remove(0);      // 1; the last one takes its place: [4, 2, 3]
 
 `remove` shifts all the following elements (cost proportional to the size), `swap_remove` moves only one. Use it when the order does not matter.
 
-### 3.4 — Several elements
+### 3.4 Several elements
 
 ```rust
 let mut v = vec![1, 2, 3];
@@ -140,7 +140,7 @@ let extracted: Vec<i32> = v.drain(..1).collect();   // removes a range and retur
 v.clear();                               // empties (keeps the capacity)
 ```
 
-### 3.5 — Removing based on a condition
+### 3.5 Removing based on a condition
 
 ```rust
 let mut v = vec![1, 2, 3, 4, 5, 6];
@@ -161,7 +161,7 @@ Never remove elements by index in a `for i in 0..v.len()` loop: the indexes shif
 
 ## 4. `Vec<T>`: read
 
-### 4.1 — By index or with `get`
+### 4.1 By index or with `get`
 
 ```rust
 let v = vec![10, 20, 30];
@@ -182,7 +182,7 @@ let x = v.get(5).copied().unwrap_or(0);
 | `v[i]` | panics | the index is guaranteed valid (computed from `len`) |
 | `v.get(i)` | `None` | the index comes from outside (user, file, URL) |
 
-### 4.2 — First, last, pieces
+### 4.2 First, last, pieces
 
 ```rust
 let v = vec![1, 2, 3, 4];
@@ -194,7 +194,7 @@ v.is_empty();
 v.len();
 ```
 
-### 4.3 — Modifying an element
+### 4.3 Modifying an element
 
 ```rust
 let mut v = vec![1, 2, 3];
@@ -212,7 +212,7 @@ v.swap(0, 2);            // swaps two elements
 v.fill(7);               // replaces everything
 ```
 
-### 4.4 — Borrowing and modifying
+### 4.4 Borrowing and modifying
 
 ```rust
 let mut v = vec![1, 2, 3];
@@ -226,7 +226,7 @@ v.push(4);               // OK: `first` is no longer used
 
 ## 5. `Vec<T>`: sort, search, deduplicate
 
-### 5.1 — Sorting
+### 5.1 Sorting
 
 ```rust
 let mut v = vec![3, 1, 2];
@@ -248,7 +248,7 @@ f.sort_by(|a, b| a.total_cmp(b));          // floats do not have Ord
 
 `sort_by_key` with an expensive key (a `String` created at each comparison): prefer `sort_by_cached_key`, which computes it once per element.
 
-### 5.2 — Searching
+### 5.2 Searching
 
 ```rust
 let v = vec![10, 20, 30, 40];
@@ -263,7 +263,7 @@ v.binary_search(&25);                     // Err(2): position where to insert it
 
 `contains` and `position` go through everything (cost proportional to the size). `binary_search` halves the range at each step (1,000,000 elements: 20 comparisons), but requires a sorted `Vec`.
 
-### 5.3 — Deduplicating
+### 5.3 Deduplicating
 
 ```rust
 let mut v = vec![1, 1, 2, 3, 3, 3, 1];
@@ -282,7 +282,7 @@ let uniques: Vec<i32> = v.into_iter().filter(|x| seen.insert(*x)).collect();   /
 
 ## 6. `Vec<T>`: iterate and transform
 
-### 6.1 — The three ways to iterate
+### 6.1 The three ways to iterate
 
 ```rust
 let mut v = vec![1, 2, 3];
@@ -294,7 +294,7 @@ for x in v { }               // i32: consumes v
 
 The details of these three forms are in the `structures-et-controle` course.
 
-### 6.2 — Transforming
+### 6.2 Transforming
 
 ```rust
 let v = vec![1, 2, 3];
@@ -308,7 +308,7 @@ let (evens, odds): (Vec<i32>, Vec<i32>) = v.iter().copied().partition(|x| x % 2 
 
 Iterators are covered in the `closures-iterateurs` course.
 
-### 6.3 — Flattening and concatenating
+### 6.3 Flattening and concatenating
 
 ```rust
 let matrix = vec![vec![1, 2], vec![3]];
@@ -321,7 +321,7 @@ let sentence = words.join("-");                                // "a-b-c"
 
 ## 7. Slices and `Vec`
 
-### 7.1 — Accepting a slice
+### 7.1 Accepting a slice
 
 ```rust
 // Version 1: &Vec<i32> — only accepts a Vec
@@ -341,7 +341,7 @@ fn main() {
 
 `clippy` flags `&Vec<T>` as a parameter (`ptr_arg`): `&[T]` does the same thing while accepting more types. Likewise, prefer `&str` to `&String`.
 
-### 7.2 — Slice methods
+### 7.2 Slice methods
 
 All the read, sort and search methods of `Vec` actually come from slices: `sort`, `contains`, `iter`, `first`, `binary_search`, `windows`, `chunks`, `split_at`, `starts_with`, `concat`, `join`... They therefore also work on an array or a piece of a `Vec`.
 
@@ -386,7 +386,7 @@ for event in ["a", "b", "c", "d"] {
 
 ## 9. `HashMap<K, V>`: create and fill
 
-### 9.1 — Creating
+### 9.1 Creating
 
 ```rust
 use std::collections::HashMap;
@@ -399,7 +399,7 @@ let lengths: HashMap<&str, usize> = names.iter().map(|n| (*n, n.len())).collect(
 let reserved: HashMap<u32, String> = HashMap::with_capacity(1000);
 ```
 
-### 9.2 — Conditions on the key
+### 9.2 Conditions on the key
 
 The key must implement `Eq` and `Hash`. Consequences:
 
@@ -414,7 +414,7 @@ let mut grid: HashMap<Coord, char> = HashMap::new();
 grid.insert(Coord { x: 0, y: 0 }, '#');
 ```
 
-### 9.3 — Inserting
+### 9.3 Inserting
 
 ```rust
 let mut scores = HashMap::new();
@@ -424,13 +424,13 @@ let old = scores.insert("Alice", 15);   // Some(10): the value is replaced
 
 `insert` **always replaces**. To insert only if the key is absent: `entry(...).or_insert(...)` (section 11).
 
-### 9.4 — The order is not guaranteed
+### 9.4 The order is not guaranteed
 
 The iteration order of a `HashMap` is **random** and can change from one run to the next (the hashing is deliberately unpredictable, which protects against collision attacks). For a stable order: `BTreeMap` (sorted) or sort the keys before displaying.
 
 ## 10. `HashMap<K, V>`: read and modify
 
-### 10.1 — Reading
+### 10.1 Reading
 
 ```rust
 let mut scores = HashMap::from([("Alice".to_string(), 10)]);
@@ -443,7 +443,7 @@ let s = scores["Alice"];                     // panics if the key is absent
 
 `get` accepts a borrowed form of the key: with `String` keys, you search with a `&str`, without creating a `String`.
 
-### 10.2 — Modifying
+### 10.2 Modifying
 
 ```rust
 if let Some(s) = scores.get_mut("Alice") {
@@ -455,7 +455,7 @@ let pair = scores.remove_entry("Bob");               // Some(("Bob", v)) or None
 scores.retain(|_name, score| *score > 5);            // keeps based on a condition
 ```
 
-### 10.3 — Iterating
+### 10.3 Iterating
 
 ```rust
 let scores = HashMap::from([("Alice", 10), ("Bob", 7)]);
@@ -479,7 +479,7 @@ pairs.sort();
 
 `entry(key)` gives access to the slot of a key, **present or not**, in a single lookup.
 
-### 11.1 — Counting: four ways
+### 11.1 Counting: four ways
 
 ```rust
 use std::collections::HashMap;
@@ -515,7 +515,7 @@ for word in text.split_whitespace() {
 }
 ```
 
-### 11.2 — All the `entry` methods
+### 11.2 All the `entry` methods
 
 ```rust
 let mut m: HashMap<&str, Vec<u32>> = HashMap::new();
@@ -533,7 +533,7 @@ let key = "d";
 m.entry(key).or_insert_with_key(|k| vec![k.len() as u32]);   // the value depends on the key
 ```
 
-### 11.3 — Grouping
+### 11.3 Grouping
 
 ```rust
 let words = ["tree", "tent", "boat", "bus", "car"];
@@ -545,7 +545,7 @@ for word in words {
 // {'t': ["tree", "tent"], 'b': ["boat", "bus"], 'c': ["car"]}
 ```
 
-### 11.4 — Matching on the entry
+### 11.4 Matching on the entry
 
 ```rust
 use std::collections::hash_map::Entry;
@@ -600,7 +600,7 @@ Choose `BTreeMap` when order matters (display, stable output for tests, export) 
 
 A set: **unique** values, with no associated value.
 
-### 13.1 — Creating and adding
+### 13.1 Creating and adding
 
 ```rust
 use std::collections::HashSet;
@@ -616,7 +616,7 @@ let s3 = HashSet::from([1, 2, 3]);
 
 `insert` returns `false` for a duplicate: handy for detecting duplicates along the way.
 
-### 13.2 — Membership: `Vec` or `HashSet`
+### 13.2 Membership: `Vec` or `HashSet`
 
 ```rust
 let forbidden_vec = vec!["admin", "root", "system"];
@@ -629,7 +629,7 @@ forbidden_set.contains(name);      // one hash lookup
 
 For a few elements, there is no difference. For thousands of checks on thousands of elements, the `HashSet` is vastly faster.
 
-### 13.3 — Set operations
+### 13.3 Set operations
 
 ```rust
 let a: HashSet<i32> = [1, 2, 3, 4].into();
@@ -648,7 +648,7 @@ a.is_subset(&b);           // false
 a.is_disjoint(&b);         // false
 ```
 
-### 13.4 — `BTreeSet`
+### 13.4 `BTreeSet`
 
 ```rust
 use std::collections::BTreeSet;
@@ -691,7 +691,7 @@ What it is for: processing tasks by priority, keeping the N largest values of a 
 
 ## 15. Ownership and collections
 
-### 15.1 — Inserting moves the value
+### 15.1 Inserting moves the value
 
 ```rust
 let name = String::from("Alice");
@@ -720,7 +720,7 @@ c.push(name);             // 3. move, and access the value through the collectio
 println!("{}", c[0]);
 ```
 
-### 15.2 — Taking a value out of a collection
+### 15.2 Taking a value out of a collection
 
 ```rust
 let mut v = vec![String::from("a"), String::from("b")];
@@ -760,7 +760,7 @@ When in doubt, start with a `Vec`: it is the simplest and, for small sizes, ofte
 
 ## 17. The same task written in several ways
 
-### 17.1 — Statistics on a `Vec`
+### 17.1 Statistics on a `Vec`
 
 ```rust
 fn stats_loop(v: &[f64]) -> Option<(f64, f64, f64)> {
@@ -789,7 +789,7 @@ fn stats_iter(v: &[f64]) -> Option<(f64, f64, f64)> {
 
 `f64` does not have `Ord`, so there is no `.min()` on the iterator: use `fold` with `f64::min`.
 
-### 17.2 — Removing duplicates
+### 17.2 Removing duplicates
 
 ```rust
 use std::collections::{BTreeSet, HashSet};
@@ -809,7 +809,7 @@ let mut seen = HashSet::new();
 let c: Vec<i32> = v.iter().copied().filter(|x| seen.insert(*x)).collect();   // [3, 1, 2]
 ```
 
-### 17.3 — The most frequent word
+### 17.3 The most frequent word
 
 ```rust
 use std::collections::HashMap;
@@ -827,7 +827,7 @@ In case of a tie, the result depends on the order of the `HashMap`, so it can ch
 
 ## 18. Exercises
 
-### Exercise 1 — statistics
+### Exercise 1: statistics
 
 Write `average`, `median` and `mode` (most frequent value) for a `&[i32]`, returning `None` on an empty list.
 
@@ -865,7 +865,7 @@ fn mode(v: &[i32]) -> Option<i32> {
 }
 ```
 
-### Exercise 2 — anagrams
+### Exercise 2: anagrams
 
 Group words by anagrams (`["listen", "silent", "cat"]` → `[["listen", "silent"], ["cat"]]`).
 
@@ -884,7 +884,7 @@ fn anagrams<'a>(words: &[&'a str]) -> Vec<Vec<&'a str>> {
 }
 ```
 
-### Exercise 3 — intersection of lists
+### Exercise 3: intersection of lists
 
 Return the elements common to two `Vec<String>`, without duplicates and sorted.
 

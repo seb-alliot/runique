@@ -73,7 +73,7 @@ let b = plus_grand(&['a', 'z']);      // T = char
 
 ## 2. Fonctions génériques
 
-### 2.1 — Syntaxe
+### 2.1 Syntaxe
 
 ```rust
 fn identite<T>(x: T) -> T {
@@ -91,7 +91,7 @@ fn premier<T>(v: &[T]) -> Option<&T> {
 
 Sans contrainte, on ne peut presque rien faire avec un `T` : le déplacer, le renvoyer, le stocker. Pas l'afficher, ni le comparer, ni le copier.
 
-### 2.2 — Préciser le type à l'appel
+### 2.2 Préciser le type à l'appel
 
 ```rust
 let a = identite(5);                  // déduit : i32
@@ -147,7 +147,7 @@ fn afficher_deux<T: Display + Clone>(x: T) {
 
 ## 4. Les trois façons d'écrire une contrainte
 
-### 4.1 — La même fonction écrite trois fois
+### 4.1 La même fonction écrite trois fois
 
 ```rust
 use std::fmt::{Debug, Display};
@@ -172,7 +172,7 @@ fn resume_v3(a: impl Display + Clone, b: impl Debug) -> String {
 }
 ```
 
-### 4.2 — Les différences
+### 4.2 Les différences
 
 | | En ligne / `where` | `impl Trait` en argument |
 |---|---|---|
@@ -189,7 +189,7 @@ fn egaux<T: PartialEq>(a: T, b: T) -> bool { a == b }
 fn deux(a: impl Display, b: impl Display) {}
 ```
 
-### 4.3 — `where` sur des types construits
+### 4.3 `where` sur des types construits
 
 ```rust
 use std::collections::HashMap;
@@ -217,7 +217,7 @@ where
 }
 ```
 
-### 4.4 — `impl Trait` en retour
+### 4.4 `impl Trait` en retour
 
 ```rust
 fn pairs(limite: u32) -> impl Iterator<Item = u32> {
@@ -231,7 +231,7 @@ En retour, `impl Trait` signifie « un type précis, que je ne nomme pas ». Ce 
 
 ## 5. Structs et enums génériques
 
-### 5.1 — Struct
+### 5.1 Struct
 
 ```rust
 struct Point<T> {
@@ -250,7 +250,7 @@ struct Point2<T, U> {
 let melange = Point2 { x: 5, y: 4.0 };     // OK
 ```
 
-### 5.2 — Enum
+### 5.2 Enum
 
 Les deux enums les plus utilisées de Rust sont génériques :
 
@@ -266,7 +266,7 @@ enum Arbre<T> {
 }
 ```
 
-### 5.3 — Où mettre la contrainte
+### 5.3 Où mettre la contrainte
 
 ```rust
 // 1. Sur la struct : toute utilisation de Trie<T> exige Ord, même celles qui ne trient pas
@@ -289,7 +289,7 @@ Mettre la contrainte sur la struct oblige à la répéter **partout** où le typ
 
 ## 6. Blocs `impl` génériques
 
-### 6.1 — Pour tous les `T`
+### 6.1 Pour tous les `T`
 
 ```rust
 impl<T> Point<T> {
@@ -301,7 +301,7 @@ impl<T> Point<T> {
 
 `impl<T>` déclare `T`, `Point<T>` l'utilise. Sans le `<T>` après `impl`, Rust chercherait un type qui s'appelle réellement `T`.
 
-### 6.2 — Pour un type précis
+### 6.2 Pour un type précis
 
 ```rust
 impl Point<f64> {
@@ -316,7 +316,7 @@ let q = Point { x: 3, y: 4 };
 // q.distance_origine();         // ERREUR : n'existe que pour Point<f64>
 ```
 
-### 6.3 — Une méthode avec ses propres paramètres de type
+### 6.3 Une méthode avec ses propres paramètres de type
 
 ```rust
 impl<T> Point2<T, T> {
@@ -332,7 +332,7 @@ impl<T> Point2<T, T> {
 
 ## 7. Méthodes conditionnelles et implémentations globales
 
-### 7.1 — Méthodes qui n'existent que si `T` le permet
+### 7.1 Méthodes qui n'existent que si `T` le permet
 
 ```rust
 use std::fmt::Display;
@@ -356,7 +356,7 @@ impl<T: Display + PartialOrd> Paire<T> {
 
 `Paire<Vec<i32>>` existe, mais n'a pas `afficher_le_plus_grand` (`Vec` n'est pas `Display`).
 
-### 7.2 — Implémenter un trait pour tous les types qui en ont un autre
+### 7.2 Implémenter un trait pour tous les types qui en ont un autre
 
 ```rust
 trait Resume {
@@ -384,7 +384,7 @@ C'est une **implémentation globale** (blanket impl). La bibliothèque standard 
 
 ## 8. Monomorphisation
 
-### 8.1 — Ce que fait le compilateur
+### 8.1 Ce que fait le compilateur
 
 ```rust
 fn double<T: std::ops::Add<Output = T> + Copy>(x: T) -> T { x + x }
@@ -400,14 +400,14 @@ fn double_i32(x: i32) -> i32 { x + x }
 fn double_f64(x: f64) -> f64 { x + x }
 ```
 
-### 8.2 — Conséquences
+### 8.2 Conséquences
 
 | Avantage | Coût |
 |---|---|
 | aucun coût à l'exécution : chaque copie est optimisée pour son type | binaire plus gros (une copie par type) |
 | appels directs, souvent intégrés (inlining) | compilation plus longue |
 
-### 8.3 — Réduire la duplication
+### 8.3 Réduire la duplication
 
 ```rust
 // Toute la fonction est dupliquée pour chaque type qui implémente AsRef<Path>
@@ -507,7 +507,7 @@ let t = Tampon::<64>::new();
 
 ## 11. Paramètres par défaut et `PhantomData`
 
-### 11.1 — Type par défaut
+### 11.1 Type par défaut
 
 ```rust
 struct Compteur<T = u32> {
@@ -520,7 +520,7 @@ let b: Compteur<u64> = Compteur { valeur: 5 };
 
 C'est ainsi que `HashMap<K, V, S = RandomState>` laisse choisir l'algorithme de hachage sans l'imposer à tout le monde.
 
-### 11.2 — `PhantomData` : un paramètre sans donnée
+### 11.2 `PhantomData` : un paramètre sans donnée
 
 ```rust
 use std::marker::PhantomData;
@@ -625,7 +625,7 @@ Toutes renvoient une `Option` : une liste vide n'a pas de maximum, alors que la 
 
 ## 14. Erreurs fréquentes
 
-### 14.1 — Opération sans contrainte
+### 14.1 Opération sans contrainte
 
 ```rust
 // fn somme<T>(a: T, b: T) -> T { a + b }
@@ -636,7 +636,7 @@ fn somme<T: Add<Output = T>>(a: T, b: T) -> T { a + b }
 
 Le compilateur propose souvent la contrainte manquante dans son message (`consider restricting type parameter T`).
 
-### 14.2 — Méthode introuvable
+### 14.2 Méthode introuvable
 
 ```rust
 // fn afficher<T>(x: T) { println!("{}", x); }
@@ -644,7 +644,7 @@ Le compilateur propose souvent la contrainte manquante dans son message (`consid
 fn afficher<T: std::fmt::Display>(x: T) { println!("{x}"); }
 ```
 
-### 14.3 — Type impossible à deviner
+### 14.3 Type impossible à deviner
 
 ```rust
 // let v = Vec::new();            // ERREUR E0282 : type annotations needed
@@ -652,7 +652,7 @@ let v: Vec<i32> = Vec::new();
 let w = Vec::<i32>::new();
 ```
 
-### 14.4 — Déplacer hors d'une tranche
+### 14.4 Déplacer hors d'une tranche
 
 ```rust
 // fn premier<T>(v: &[T]) -> T { v[0] }   // ERREUR : cannot move out of index
@@ -665,7 +665,7 @@ fn premier_clone<T: Clone>(v: &[T]) -> T { v[0].clone() }
 
 ## 15. Exercices
 
-### Exercice 1 — pile générique
+### Exercice 1 : pile générique
 
 Écris `Pile<T>` avec `new`, `empiler`, `depiler -> Option<T>`, `sommet -> Option<&T>` et `est_vide`.
 
@@ -684,7 +684,7 @@ impl<T> Pile<T> {
 }
 ```
 
-### Exercice 2 — méthode conditionnelle
+### Exercice 2 : méthode conditionnelle
 
 Ajoute à `Pile<T>` une méthode `afficher` qui n'existe que si `T: Debug`.
 
@@ -697,7 +697,7 @@ impl<T: std::fmt::Debug> Pile<T> {
 }
 ```
 
-### Exercice 3 — moyenne générique
+### Exercice 3 : moyenne générique
 
 Écris une moyenne pour tout type convertible en `f64` sans perte (`i32`, `u8`, `f32`...).
 

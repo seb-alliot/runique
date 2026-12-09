@@ -35,7 +35,7 @@ impl RuniqueForm for UsernameForm {}
 
 > **💡 Split:** `FormAccess` owns `register_fields` + accessors; `RuniqueForm` owns validation hooks. `impl_form_access!()` generates `from_form()`, `forms()` and `forms_mut()` inside `impl FormAccess`. It's meant for a struct whose field is named `form`. A form taken from a model (`#[form(schema = …)]`) needs neither block: the macro writes them.
 >
-> With `#[form(schema = …)]`, the macro generates `impl FormAccess` for you — user code only writes `impl RuniqueForm` (`clean`, `customize`…).
+> With `#[form(schema = …)]`, the macro generates `impl FormAccess` for you; user code only writes `impl RuniqueForm` (`clean`, `customize`…).
 >
 > **Security note:** `forms()` provides access to the internal structure. For extracting cleaned data, always use the `cleaned_*` methods of the trait (see below). Direct extraction methods on `Forms` are reserved for internal framework use.
 
@@ -85,27 +85,27 @@ clear()                      → [optional] empty the form after processing
 
 **Method reference:**
 
-**`register_fields(form)`** (`FormAccess`) — Declare the form fields.
+**`register_fields(form)`** (`FormAccess`): declares the form fields.
 
-**`from_form(form)`** (`FormAccess`) — Build the instance from a `Forms`.
+**`from_form(form)`** (`FormAccess`): builds the instance from a `Forms`.
 
-**`forms()` / `forms_mut()`** (`FormAccess`) — Low-level accessors for the internal `Forms` (useful for rendering or dynamic field configuration). Do not use for data extraction.
+**`forms()` / `forms_mut()`** (`FormAccess`): low-level accessors for the internal `Forms` (useful for rendering or dynamic field configuration). Do not use for data extraction.
 
-**`clean_field(name)`** *(optional)* — Per-field business validation. Returns `bool`. Called for **every** field after the `validate()` calls, including a field whose standard validation failed (empty, wrong format): test the value before setting an error, otherwise you replace the standard message.
+**`clean_field(name)`** *(optional)*: per-field business validation. Returns `bool`. Called for **every** field after the `validate()` calls, including a field whose standard validation failed (empty, wrong format): test the value before setting an error, otherwise you replace the standard message.
 
-**`clean()`** *(optional)* — Cross-field validation. Returns `Result<(), StrMap>`. Called only if every field is valid **and** every `clean_field` returned `true`. It still sees passwords in clear: `finalize()` comes after.
+**`clean()`** *(optional)*: cross-field validation. Returns `Result<(), StrMap>`. Called only if every field is valid **and** every `clean_field` returned `true`. It still sees passwords in clear: `finalize()` comes after.
 
-**`is_valid()`** — Orchestrates the full pipeline. Safe to call on both GET and POST: returns `false` without setting field errors if no data has been submitted (first page load), validates normally otherwise.
+**`is_valid()`**: orchestrates the full pipeline. Safe to call on both GET and POST: returns `false` without setting field errors if no data has been submitted (first page load), validates normally otherwise.
 
-**`save(&db)` / `delete(&db)`** — On the validated form `try_form` returns, for a form tied to an entity: writes the row, returns `Ok(form)` or `Err(form)`. See "Writing" below.
+**`save(&db)` / `delete(&db)`**: on the validated form `try_form` returns, for a form tied to an entity: writes the row, returns `Ok(form)` or `Err(form)`. See "Writing" below.
 
-**`database_error(&err)`** — Parses a DB error and attaches it to the correct field. `ValidationForm::save` already calls it: the `Err(form)` comes back with the error. Call it yourself only after a hand-written save that returns a `DbErr`.
+**`database_error(&err)`**: parses a DB error and attaches it to the correct field. `ValidationForm::save` already calls it: the `Err(form)` comes back with the error. Call it yourself only after a hand-written save that returns a `DbErr`.
 
-**`clear()`** — Clears all field values (except CSRF and the form's name) and resets `submitted` to `false`. Call it after reading cleaned data, before a redirect or empty re-render.
+**`clear()`**: clears all field values (except CSRF and the form's name) and resets `submitted` to `false`. Call it after reading cleaned data, before a redirect or empty re-render.
 
 ---
 
-## Accessing data — `cleaned_*()`
+## Accessing data: `cleaned_*()`
 
 After `is_valid()`, access data via the `cleaned_*` methods on the trait:
 
@@ -123,7 +123,7 @@ These methods are **whitelisted**: they return `None` if the field is not declar
 
 ---
 
-## Field overrides — display and constraints
+## Field overrides: display and constraints
 
 These methods let you modify a field's behaviour **after** `register_fields()`, without changing its declaration. They are chainable and available directly on the `RuniqueForm` trait.
 
@@ -158,7 +158,7 @@ if let Err(msg) = form.max_size("photo", FileSize::mb(6)) {
 
 ---
 
-## Form name — several forms on one page
+## Form name: several forms on one page
 
 `request.form("name")` builds the form and names it. The name is rendered as a hidden `runique_form` field (first, before CSRF) and prefixes the fields' HTML ids (`id_name-field`). The form is only **filled** with the request's data when the request sends **that same name** back; `try_form` only validates that form. On a page showing several forms:
 
@@ -175,13 +175,13 @@ let email_form = ValidationForm::try_form(request.form::<EmailForm>("email"), &r
 
 ---
 
-## `is_valid()` — calling on GET and POST
+## `is_valid()`: calling on GET and POST
 
-`is_valid()` validates regardless of the HTTP method, but it **never looks at the method itself** — that's `ValidationForm::try_form(form, &request)`'s job, via `allow_get`/`allow_post`, deciding whether validation should even be attempted. `allow_get` defaults to `false` (CSRF protection: GET is the only method exempt from CSRF, and a mutating form must never auto-validate on it). A read-only search form is the case that must **explicitly** lift that guard:
+`is_valid()` validates regardless of the HTTP method, but it **never looks at the method itself**: that's `ValidationForm::try_form(form, &request)`'s job, via `allow_get`/`allow_post`, deciding whether validation should even be attempted. `allow_get` defaults to `false` (CSRF protection: GET is the only method exempt from CSRF, and a mutating form must never auto-validate on it). A read-only search form is the case that must **explicitly** lift that guard:
 
-- **First GET (empty form)** — `allow_get` falls back to `is_submitted()` → `false`, `try_form` returns `Err` without attempting validation, no errors set. The template renders a clean empty form.
-- **GET with query params (search form)** — `is_submitted()` → `true`, `try_form` validates and returns `Ok`. Enables GET-based searches without extra code.
-- **POST** — standard behavior: validates and sets field errors if invalid (also needs an `allow_post` that permits it — the default already covers this case).
+- **First GET (empty form)**: `allow_get` falls back to `is_submitted()` → `false`, `try_form` returns `Err` without attempting validation, no errors set. The template renders a clean empty form.
+- **GET with query params (search form)**: `is_submitted()` → `true`, `try_form` validates and returns `Ok`. Enables GET-based searches without extra code.
+- **POST**: validates and sets field errors if invalid. It also needs an `allow_post` that permits it, which the default already does.
 
 ```rust
 impl RuniqueForm for SearchForm {
@@ -222,15 +222,15 @@ pub async fn search(mut request: Request) -> AppResult<Response> {
 
 Calling `form.is_valid().await` triggers **5 steps in order** (only if the form is submitted):
 
-1. **Field validation** — Each field runs `validate()`: required, length, format (email via `validator`, URL via `validator`, JSON via `serde_json`, UUID via `uuid`, IP via `std::net::IpAddr`, …)
-2. **`clean_field(name)`** — Per-field business validation, called for **every** field after step 1, even a field whose standard validation failed
-3. **`clean()`** — Cross-field validation (e.g. `pwd1 == pwd2`), only if steps 1 and 2 accepted everything; passwords are still plain text at this step
-4. **`finalize()`** — Final transformations (automatic hashing for `Password` fields if the global config is in `Auto` mode, upload paths prepared)
-5. **Type check** — Each field bound to a column must read as that column's type: a valid form is one the write can't refuse on a type
+1. **Field validation**: each field runs `validate()`, which checks required, length and format (email via `validator`, URL via `validator`, JSON via `serde_json`, UUID via `uuid`, IP via `std::net::IpAddr`, …)
+2. **`clean_field(name)`**: per-field business validation, called for **every** field after step 1, even a field whose standard validation failed
+3. **`clean()`**: cross-field validation (e.g. `pwd1 == pwd2`), only if steps 1 and 2 accepted everything; passwords are still plain text at this step
+4. **`finalize()`**: final transformations (automatic hashing for `Password` fields if the global config is in `Auto` mode, upload paths prepared)
+5. **Type check**: each field bound to a column must read as that column's type, so the write can't refuse a valid form on a type
 
 ---
 
-## `clean_field` — per-field business validation
+## `clean_field`: per-field business validation
 
 `clean_field` is called for each field after the standard validations, whether they passed or not. Use it to implement a business rule on a specific field (reserved value, custom format, lightweight uniqueness check…).
 
@@ -260,11 +260,11 @@ impl RuniqueForm for UsernameForm {
 
 > **💡** `clean_field` is ideal for isolated rules on a single field. For rules that involve multiple fields at once, use `clean()`.
 >
-> **⚠️ Do not call `clean_field` from within `clean`**: the pipeline guarantees that `clean_field` has already run for every field before `clean` is called. Calling it again would be redundant and could set a duplicate error on a field. Furthermore, `clean` is only invoked if all `clean_field` calls returned `true` — so from within `clean`, all fields are already individually valid.
+> **⚠️ Do not call `clean_field` from within `clean`**: the pipeline guarantees that `clean_field` has already run for every field before `clean` is called. Calling it again would be redundant and could set a duplicate error on a field. Furthermore, `clean` is only invoked if all `clean_field` calls returned `true`: inside `clean`, every field is already valid on its own.
 
 ---
 
-## `clean` — cross-field validation
+## `clean`: cross-field validation
 
 `clean` is called once **all** fields have passed validation (standard + `clean_field`). Use it to cross-check values across fields.
 
@@ -293,14 +293,14 @@ impl RuniqueForm for RegisterForm {
 }
 ```
 
-> **⚠️ Important**: `Password` fields are hashed during `finalize()` only if the global config is `PasswordConfig::Auto` (the default mode) **and** `.no_hash()` was not applied to the field. In `Manual`, `Delegated`, or `Custom` mode, `finalize()` does not hash — the application is responsible.
-> Use `clean()` for any password comparison — it is the only step where they are still readable.
+> **⚠️ Important**: `Password` fields are hashed during `finalize()` only if the global config is `PasswordConfig::Auto` (the default mode) **and** `.no_hash()` was not applied to the field. In `Manual`, `Delegated`, or `Custom` mode, `finalize()` does not hash: hashing is up to the application.
+> Use `clean()` for any password comparison: it is the only step where passwords are still readable.
 >
-> **Login form**: the password field must **not** be hashed — it will be compared against the stored hash. Disable automatic hashing with `.no_hash()`: `TextField::password("password").no_hash().required()`
+> **Login form**: the password field must **not** be hashed: it is compared against the stored hash. Disable automatic hashing with `.no_hash()`: `TextField::password("password").no_hash().required()`
 
 ---
 
-## Writing — `save` and `delete`
+## Writing: `save` and `delete`
 
 A form tied to an entity (`model!{}`, `extend!{}`, `#[form(schema = …)]`) is written from the validated form `ValidationForm::try_form` returns. Runique walks its fields and writes the row: there is no write method to implement. A form without an entity has neither `save` nor `delete`: its handler does the work after `try_form`.
 
@@ -329,7 +329,7 @@ match ValidationForm::try_form(form, &request).await {
 
 The key is looked up in the route's parameters, by the name given to `try_form`:
 
-1. `{<name>_<key>}` — e.g. `{article_id}` for the form `"article"`;
+1. `{<name>_<key>}`, e.g. `{article_id}` for the form `"article"`;
 2. else none: `save` creates the row.
 
 A plain `{id}` is not the form's row. On `/articles/{id}/comment` it is the article's: the form `"comment"` therefore creates a comment, and the handler reads the article with `request.get_path_as::<Pk>("id")`.
@@ -339,21 +339,21 @@ With a key, `save` updates that row; `delete` needs one. A key that doesn't read
 ### What is written
 
 - **Outside the admin**: SeaORM writes (`insert` on a create, `ActiveModel::save()` on an update); the model's behavior (`ActiveModelBehavior::before_save` / `after_save`, `auto_now`) runs. Every field the form declares is written, secret columns included: a password field only as its hash (never the text typed in, never a `.no_hash()` field), and left empty on an update, it keeps the old value. Locked fields (`readonly`, `disabled`) are never written. A column that is no field is written only if the code gave it a value through `add_value`. A locked field isn't filled from the request either: `cleaned()` returns the value set by code, never one a visitor sent back. Checking that the user may touch the row is the handler's job, as with `search!`.
-- **Inside the admin** (panel and routes declared `admin`): the gate writes, as the checked account — rights, owner, history, in one transaction. Secret columns are never written there.
+- **Inside the admin** (panel and routes declared `admin`): the gate writes as the checked account, with rights, owner and history in one transaction. Secret columns are never written there.
 
 ### Where business logic goes
 
 - Values to check or adjust: `clean_field`, `clean`.
-- Values imposed by the code (signed-in account, parent row): `add_value` before `try_form`, on a column that is no field — see [Columns set by the code](/docs/en/formulaire/helpers).
+- Values imposed by the code (signed-in account, parent row): `add_value` before `try_form`, on a column that is no field (see [Columns set by the code](/docs/en/formulaire/helpers)).
 - Outside effects (email, cache) and writes to other tables: in the handler, after a successful `save`.
 
 ---
 
-## `clear()` — empty the form after processing
+## `clear()`: empty the form after processing
 
 `clear()` resets all field values (except the CSRF token) and sets `submitted` back to `false`.
 
-Available anywhere `self` is `&mut Self` — from a handler or from a method on the form itself.
+Available anywhere `self` is `&mut Self`: in a handler or in a method of the form itself.
 
 ### From a handler
 
@@ -373,7 +373,7 @@ if let Ok(validated) = ValidationForm::try_form(form, &request).await {
 
 ### From the form itself (`save(&mut self)`)
 
-Declaring `save` with `&mut self` lets you encapsulate the clear inside — the handler does nothing extra:
+Declaring `save` with `&mut self` lets you encapsulate the clear inside, and the handler does nothing extra:
 
 ```rust
 impl BlogForm {
@@ -397,10 +397,10 @@ impl BlogForm {
 
 ### Where `clear()` cannot be called
 
-- In a `&self` method (immutable) — does not compile
-- In `clean()` or `clean_field()` — these run **during** `is_valid()`, before `save()` reads the data; calling `clear()` here would wipe the form before it is saved
+- In a `&self` method (immutable): does not compile
+- In `clean()` or `clean_field()`: these run **during** `is_valid()`, before `save()` reads the data; calling `clear()` here would wipe the form before it is saved
 
-> **💡 With redirect (PRG)**: if the handler redirects after success (`Redirect::to(...)`), `clear()` is not needed — the new GET request automatically creates a fresh empty instance.
+> **💡 With redirect (PRG)**: if the handler redirects after success (`Redirect::to(...)`), `clear()` is not needed: the new GET request creates a fresh empty instance.
 
 ---
 

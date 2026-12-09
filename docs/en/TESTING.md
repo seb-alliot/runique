@@ -30,7 +30,7 @@ it after each update of the workspace (`--force` replaces the installed version)
 
 ## 1. Run the test suite
 
-### SQLite only — nothing to install
+### SQLite only: nothing to install
 
 Every test that needs a database gets a fresh in-memory SQLite one. The Postgres and MySQL
 tests are skipped, not failed, when no URL is configured.

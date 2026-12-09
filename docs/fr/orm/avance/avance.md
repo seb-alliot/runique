@@ -1,10 +1,10 @@
-# Avancé — Transactions, Relations & Pattern complet
+# Avancé : transactions, relations et pattern complet
 
 ## Transactions
 
-Une transaction regroupe plusieurs écritures : elles deviennent toutes réelles au `commit()`, ou aucune. Sans `commit()`, la transaction est annulée (rollback) d'elle-même à la sortie du handler — un `return`, une erreur remontée par `?` —, sans `rollback()` à écrire.
+Une transaction regroupe plusieurs écritures : elles deviennent toutes réelles au `commit()`, ou aucune. Sans `commit()`, la transaction est annulée (rollback) d'elle-même à la sortie du handler (un `return`, une erreur remontée par `?`), sans `rollback()` à écrire.
 
-### Dans un handler — `request.db_atomic()`
+### Dans un handler : `request.db_atomic()`
 
 `request.db_atomic()` n'est qu'un raccourci d'écriture : il fait exactement `request.engine.db.begin()`, la transaction de SeaORM, sans importer `TransactionTrait`. C'est la forme à utiliser dans un handler.
 
@@ -42,11 +42,11 @@ pub async fn publier(mut request: Request) -> AppResult<Response> {
 
 À l'intérieur, `save` ouvre sa propre transaction ; sur une transaction déjà ouverte, SeaORM en fait un savepoint. Un `save` qui échoue n'annule que sa propre écriture et rend le formulaire avec ses erreurs ; c'est la sortie sans `commit()` qui annule le reste.
 
-**Fichiers.** `save` déplace le fichier entre son écriture et la fin de son savepoint. Si le handler sort ensuite sans `commit()`, la ligne est annulée mais le fichier déplacé reste sur le disque, orphelin — jamais une ligne qui pointe vers un fichier absent. Voir [Champs](/docs/fr/formulaire/champs).
+**Fichiers.** `save` déplace le fichier entre son écriture et la fin de son savepoint. Si le handler sort ensuite sans `commit()`, la ligne est annulée mais le fichier déplacé reste sur le disque, orphelin. Jamais une ligne qui pointe vers un fichier absent. Voir [Champs](/docs/fr/formulaire/champs).
 
 **Routes `admin`.** Sur une route déclarée `admin` dans `urlpatterns!`, `save` écrit par la porte de l'admin, qui lit et écrit par la connexion : un formulaire de ces routes refuse une transaction (message de refus habituel). Passez-lui `&request.engine.db`.
 
-### Hors requête — CLI, tâches
+### Hors requête : CLI, tâches
 
 Sans `Request`, on ouvre la transaction directement sur la connexion, avec `TransactionTrait` importé :
 

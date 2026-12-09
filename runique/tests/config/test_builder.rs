@@ -1,4 +1,4 @@
-//! Tests — app/builder.rs + errors/build.rs + app/staging/*.rs
+//! Tests : app/builder.rs + errors/build.rs + app/staging/*.rs
 //!
 //! Couvre :
 //! - BuildError / BuildFailure / CheckError / CheckReport

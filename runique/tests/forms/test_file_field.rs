@@ -1,4 +1,4 @@
-//! Tests — forms/fields/file.rs
+//! Tests : forms/fields/file.rs
 //! Couvre : AllowedExtensions, FileUploadConfig, IntoUploadPath, FileField builders, FileField::validate()
 
 use runique::{

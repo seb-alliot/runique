@@ -5,7 +5,7 @@ use crate::migration::data::column::Columns;
 /// rename is ONE operation: the old and the new names are left out of what
 /// is dropped and added, so the migration writes a RENAME COLUMN (no data
 /// loss). The old name must exist in the snapshot and be gone from the
-/// model, and the new name must be genuinely new — otherwise the hint is
+/// model, and the new name must be genuinely new; otherwise the hint is
 /// stale and the column falls back to add and drop.
 pub(crate) fn find(
     table: &str,

@@ -1,6 +1,6 @@
 # Gestion des erreurs
 
-**`panic!`, `Result`, `Option` et `?`** — distinguer une erreur attendue d'un bug, propager, convertir et définir ses propres erreurs, avec les différentes façons d'écrire chaque cas.
+**`panic!`, `Result`, `Option` et `?`** : distinguer une erreur attendue d'un bug, propager, convertir et définir ses propres erreurs, avec les différentes façons d'écrire chaque cas.
 
 ## Objectifs du cours
 
@@ -46,7 +46,7 @@ Rust n'a pas d'exceptions : une erreur récupérable est une **valeur** renvoyé
 
 ## 2. `panic!`
 
-### 2.1 — Déclencher une panique
+### 2.1 Déclencher une panique
 
 ```rust
 fn main() {
@@ -66,7 +66,7 @@ let v = vec![1, 2, 3];
 // None::<i32>.unwrap();           // called `Option::unwrap()` on a `None` value
 ```
 
-### 2.2 — Ce qui se passe
+### 2.2 Ce qui se passe
 
 Une panique **déroule** la pile du thread : chaque valeur est libérée (`Drop` appelé), puis le thread s'arrête. Si c'est le thread principal, le programme s'arrête avec le code 101.
 
@@ -76,7 +76,7 @@ RUST_BACKTRACE=1 cargo run      # affiche la pile d'appels qui a mené à la pan
 
 Dans un serveur web, une panique dans un handler n'arrête que la tâche de la requête : axum renvoie une erreur 500 et continue de servir les autres.
 
-### 2.3 — Quand paniquer
+### 2.3 Quand paniquer
 
 - Dans les **tests** (`assert!`, `unwrap`) : un échec doit arrêter le test.
 - Dans un **prototype**, en attendant de traiter les erreurs.
@@ -167,7 +167,7 @@ fn age_v5(t: &str) -> u32 {
 }
 ```
 
-### 4.1 — Les méthodes de `Result`
+### 4.1 Les méthodes de `Result`
 
 ```rust
 let r: Result<i32, String> = Ok(2);
@@ -237,7 +237,7 @@ Partout ailleurs, `unwrap` dans du code de production transforme une erreur réc
 
 ## 6. L'opérateur `?`
 
-### 6.1 — Ce qu'il fait
+### 6.1 Ce qu'il fait
 
 ```rust
 use std::fs;
@@ -264,7 +264,7 @@ Trois effets :
 2. en cas d'erreur, **quitte la fonction** immédiatement ;
 3. **convertit** l'erreur avec `From`, vers le type d'erreur de la fonction.
 
-### 6.2 — Enchaîner
+### 6.2 Enchaîner
 
 ```rust
 fn lire_port() -> Result<u16, Box<dyn std::error::Error>> {
@@ -275,7 +275,7 @@ fn lire_port() -> Result<u16, Box<dyn std::error::Error>> {
 
 Chaque `?` peut faire sortir la fonction. La ligne se lit de gauche à droite : lire, puis découper, puis convertir.
 
-### 6.3 — `?` sur une `Option`
+### 6.3 `?` sur une `Option`
 
 ```rust
 fn initiale_du_nom(texte: &str) -> Option<char> {
@@ -286,7 +286,7 @@ fn initiale_du_nom(texte: &str) -> Option<char> {
 
 `?` fonctionne sur `Option` dans une fonction qui renvoie `Option`, sur `Result` dans une fonction qui renvoie `Result`. On ne mélange pas directement les deux (section 7).
 
-### 6.4 — Où `?` ne marche pas
+### 6.4 Où `?` ne marche pas
 
 ```rust
 fn main() {
@@ -308,7 +308,7 @@ fn tous(v: &[&str]) -> Result<Vec<i32>, std::num::ParseIntError> {
 
 ## 7. `Option` et `Result` ensemble
 
-### 7.1 — `Option` vers `Result`
+### 7.1 `Option` vers `Result`
 
 ```rust
 fn trouver(id: u32) -> Option<String> { (id == 1).then(|| "Ada".to_string()) }
@@ -329,7 +329,7 @@ fn nom(id: u32) -> Result<String, String> {
 }
 ```
 
-### 7.2 — `Result` vers `Option`
+### 7.2 `Result` vers `Option`
 
 ```rust
 fn port(t: &str) -> Option<u16> {
@@ -337,7 +337,7 @@ fn port(t: &str) -> Option<u16> {
 }
 ```
 
-### 7.3 — Inverser l'imbrication
+### 7.3 Inverser l'imbrication
 
 ```rust
 let a: Option<Result<i32, String>> = Some(Ok(1));
@@ -381,7 +381,7 @@ fn lire_ou_creer(chemin: &str) -> std::io::Result<String> {
 
 ## 9. Définir son propre type d'erreur
 
-### 9.1 — Une enum par sous-système
+### 9.1 Une enum par sous-système
 
 ```rust
 #[derive(Debug)]
@@ -394,7 +394,7 @@ pub enum ErreurInscription {
 
 Une enum laisse l'appelant **réagir** à chaque cas (afficher un message sous le bon champ, renvoyer un 409...), ce qu'une simple `String` ne permet pas.
 
-### 9.2 — `Display` : le message
+### 9.2 `Display` : le message
 
 ```rust
 use std::fmt;
@@ -412,7 +412,7 @@ impl fmt::Display for ErreurInscription {
 }
 ```
 
-### 9.3 — `Error` : le trait commun
+### 9.3 `Error` : le trait commun
 
 ```rust
 impl std::error::Error for ErreurInscription {}
@@ -420,7 +420,7 @@ impl std::error::Error for ErreurInscription {}
 
 `Error` demande `Debug` et `Display`. Il rend ton erreur compatible avec `Box<dyn Error>`, `anyhow` et tous les outils qui affichent une chaîne de causes.
 
-### 9.4 — Garder la cause : `source`
+### 9.4 Garder la cause : `source`
 
 ```rust
 #[derive(Debug)]
@@ -450,7 +450,7 @@ impl std::error::Error for ErreurConfig {
 
 `source` relie l'erreur à celle qui l'a causée. Un outil d'affichage peut alors écrire « impossible de lire la configuration : fichier introuvable ». Règle : le `Display` décrit **ton** niveau, la cause est dans `source` ; ne répète pas le message de la cause dans les deux.
 
-### 9.5 — Afficher toute la chaîne
+### 9.5 Afficher toute la chaîne
 
 ```rust
 fn afficher_chaine(e: &dyn std::error::Error) {
@@ -463,13 +463,13 @@ fn afficher_chaine(e: &dyn std::error::Error) {
 }
 ```
 
-### 9.6 — Ne pas fuiter d'information
+### 9.6 Ne pas fuiter d'information
 
 Le message d'une erreur finit souvent devant un utilisateur ou dans une réponse HTTP. Ne mets pas dans le `Display` destiné au public : chemin de fichier du serveur, requête SQL, mot de passe, jeton, trace interne. Garde ces détails dans les logs (`Debug`, `source`), et montre au visiteur un message générique.
 
 ## 10. Convertir les erreurs pour `?`
 
-### 10.1 — Le problème
+### 10.1 Le problème
 
 ```rust
 fn lire_port() -> Result<u16, ErreurConfig> {
@@ -480,7 +480,7 @@ fn lire_port() -> Result<u16, ErreurConfig> {
 // ERREUR : `?` couldn't convert the error to `ErreurConfig`
 ```
 
-### 10.2 — Trois solutions
+### 10.2 Trois solutions
 
 ```rust
 // 1. map_err à chaque appel
@@ -681,7 +681,7 @@ fn somme_v5(chemin: &str) -> std::io::Result<i64> {
 
 ## 15. Exercices
 
-### Exercice 1 — division sûre
+### Exercice 1 : division sûre
 
 Écris `diviser(a: i32, b: i32) -> Result<i32, String>` qui refuse la division par zéro **et** `i32::MIN / -1`.
 
@@ -695,7 +695,7 @@ fn diviser(a: i32, b: i32) -> Result<i32, String> {
 }
 ```
 
-### Exercice 2 — erreur d'inscription
+### Exercice 2 : erreur d'inscription
 
 Valide un email (contient `@`) et un mot de passe (8 caractères minimum) avec l'enum `ErreurInscription` de la section 9, puis affiche le message.
 
@@ -719,7 +719,7 @@ fn main() {
 }
 ```
 
-### Exercice 3 — conversion avec `From`
+### Exercice 3 : conversion avec `From`
 
 Fais compiler `lire_port_v2` (section 10) en n'écrivant que les deux `impl From`, puis vérifie qu'un fichier absent donne `ErreurConfig::Lecture`.
 

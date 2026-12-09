@@ -5,7 +5,7 @@ use runique_i18n::keys::crates::derive_form::error;
 
 use crate::model::{FkAction, ModelInput, RelationDef};
 
-/// Tables provided by the framework — their SeaORM entities are in `runique`, not in `super::`.
+/// Tables provided by the framework: their SeaORM entities are in `runique`, not in `super::`.
 const FRAMEWORK_TABLES: &[(&str, &str)] = &[
     ("eihwaz_users", "::runique::auth::user"),
     ("eihwaz_groupes", "::runique::auth::permissions::group"),

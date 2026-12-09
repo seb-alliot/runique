@@ -1,4 +1,4 @@
-//! Tests — Flux de migration complet (end-to-end)
+//! Tests : flux de migration complet (end-to-end)
 //! Couvre : scan_entities → la comparaison par les variantes → generate_create_file / generate_alter_file
 //!          → arborescence des fichiers produits
 //!

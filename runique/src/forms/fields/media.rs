@@ -1,4 +1,4 @@
-//! `Upload`: the upload mechanism every field taking files shares —
+//! `Upload`: the upload mechanism every field taking files shares:
 //! what it accepts, the staged files waiting to move, the ones moved, and the
 //! value they replace. `MediaField`: images, audio and video, each checked by
 //! its content.
@@ -524,8 +524,8 @@ async fn remove_replaced(previous: &str) {
     }
 }
 
-/// What a [`MediaField`] takes. Each kind checks the file's content — its
-/// signature — not only its extension: a file renamed `.mp4` is refused.
+/// What a [`MediaField`] takes. Each kind checks the file's content (its
+/// signature), not only its extension: a file renamed `.mp4` is refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 pub enum MediaType {
     Image,
@@ -536,7 +536,7 @@ pub enum MediaType {
 /// Upload field for images, audio and video: [`MediaField::image`],
 /// [`::audio`](MediaField::audio), [`::video`](MediaField::video). Shares the
 /// upload mechanism of every file field ([`Upload`]); on top, checks the
-/// content of each file — an image's signature and dimensions, an audio or
+/// content of each file: an image's signature and dimensions, an audio or
 /// video file's signature. Documents and other files: [`FileField`](super::FileField).
 #[derive(Clone, Debug)]
 pub struct MediaField {

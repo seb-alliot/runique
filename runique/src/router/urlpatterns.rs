@@ -1,4 +1,4 @@
-//! Macro `urlpatterns!` — keeps route declarations until application assembly.
+//! Macro `urlpatterns!`: keeps route declarations until application assembly.
 //!
 //! A declaration set can include admin views, which are separated from public
 //! routes and mounted inside the admin boundary during `build()`.

@@ -1,4 +1,4 @@
-# Vue liste — Pagination, tri, recherche et filtres
+# Vue liste : pagination, tri, recherche et filtres
 
 La vue liste admin travaille **au SQL** : pagination, tri, recherche et filtres. Rien n'est chargé en mémoire pour paginer.
 
@@ -44,7 +44,7 @@ Tri par défaut (SQL) :
 })
 ```
 
-Tri cliquable depuis l'UI / l'URL — **uniquement** les colonnes déclarées :
+Tri cliquable depuis l'UI / l'URL, sur les colonnes déclarées **uniquement** :
 
 ```rust
 .sortable([Title, Status])

@@ -69,13 +69,13 @@ Scripts loaded from an allowed URL in `script-src` do not need a nonce:
 
 ## The nonce cannot be disabled
 
-It is generated and injected unconditionally by `security_headers_middleware`, on every response — there is currently no builder option to turn it off. If your application cannot use a nonce (e.g. client-side generated templates), the only option is adding `'unsafe-inline'` to `script-src`/`style-src` via `.scripts(...)`/`.styles(...)` — which neutralizes CSP protection against XSS for those directives.
+It is generated and injected unconditionally by `security_headers_middleware`, on every response; there is currently no builder option to turn it off. If your application cannot use a nonce (e.g. client-side generated templates), the only option is adding `'unsafe-inline'` to `script-src`/`style-src` via `.scripts(...)`/`.styles(...)`, which removes the CSP protection against XSS for those directives.
 
 ---
 
 ## False positives in developer tools
 
-### Firefox DevTools — `sandbox eval code`
+### Firefox DevTools: `sandbox eval code`
 
 With a strict CSP (nonce active), Firefox may display an error like this in the console:
 
@@ -94,4 +94,4 @@ Content-Security-Policy: Page's settings blocked the loading of a resource
 
 ## Back
 
-- [CSP — Overview](/docs/en/middleware/csp)
+- [CSP: overview](/docs/en/middleware/csp)

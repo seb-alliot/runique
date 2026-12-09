@@ -2,8 +2,8 @@ use super::*;
 
 /// Scans every `.rs` file in `entities_path` for `model!{}` schemas and
 /// parses each one. A `belongs_to` target is resolved the way the `model!{}`
-/// macro resolves it — the entity module of that name, i.e. the file
-/// `<target>.rs`, or a framework table — and its FK then references that
+/// macro resolves it (the entity module of that name, i.e. the file
+/// `<target>.rs`, or a framework table), and its FK then references that
 /// model's real table and primary key; a target that matches nothing is an
 /// error. Skips the framework's own tables (`eihwaz_*`).
 ///

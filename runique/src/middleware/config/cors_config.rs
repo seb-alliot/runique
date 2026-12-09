@@ -1,9 +1,9 @@
 /// CORS configuration passed via closure to `.with_cors(|c| { ... })`.
 ///
-/// Disabled by default — explicitly configure origins.
+/// Disabled by default: configure origins explicitly.
 /// Validation at build time: wildcard origin + `allow_credentials(true)` = BuildError.
 ///
-/// # Example — separate frontend
+/// # Example: separate frontend
 /// ```rust,ignore
 /// .middleware(|m| {
 ///     m.with_cors(|c| {
@@ -13,7 +13,7 @@
 /// })
 /// ```
 ///
-/// # Example — public API without a session
+/// # Example: public API without a session
 /// ```rust,ignore
 /// m.with_cors(|c| c.any_origin())
 /// ```
@@ -38,7 +38,7 @@ impl CorsConfig {
     }
 
     /// Allows cross-origin cookies and auth headers.
-    /// Forbidden if `any_origin()` is configured — BuildError at startup.
+    /// Forbidden if `any_origin()` is configured: BuildError at startup.
     pub fn allow_credentials(mut self, allow: bool) -> Self {
         self.allow_credentials = allow;
         self

@@ -1,4 +1,4 @@
-//! Tests — Migration Diff
+//! Tests : Migration Diff
 //! Couvre : la comparaison par les variantes, db_columns
 
 use runique_cli::migration::{

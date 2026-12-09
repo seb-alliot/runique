@@ -530,7 +530,7 @@ impl sea_orm_migration::MigrationTrait for EihwazHistoryMigration {
 ///
 /// Stores **hashed** password-reset tokens (never the raw token) so a DB read leak
 /// cannot be replayed. `user_id` is the authoritative target of the reset, derived
-/// from the token row — never from a URL/form field.
+/// from the token row, never from a URL/form field.
 pub fn create_eihwaz_reset_tokens_table() -> TableCreateStatement {
     let mut user_id_col = user_pk_reference("user_id");
     user_id_col.not_null().unique_key();

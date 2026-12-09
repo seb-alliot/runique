@@ -1,4 +1,4 @@
-//! Admin module — administration interface: routes, configuration, permissions.
+//! Admin module: administration interface (routes, configuration, permissions).
 pub mod builder;
 pub mod config;
 pub mod constants;

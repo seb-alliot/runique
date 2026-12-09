@@ -10,7 +10,7 @@ use runique::prelude::*;
 
 ## Login
 
-### `login` — open the session
+### `login`: open the session
 
 Two steps: `authenticate_user` checks the credentials (password, active and activated account), then `login` records the account in the session. `login` renews the session id and the CSRF token, and writes only the id: the account is read from the database on every request (`request.user`).
 
@@ -35,7 +35,7 @@ match login(&session, &user, None, false).await {
 }
 ```
 
-> **An account loaded another way** (after a registration, OAuth, a magic link) signs in with the same `login`. It must come from the server — an account just created, an identity verified — never from an id received in the request.
+> **An account loaded another way** (after a registration, OAuth, a magic link) signs in with the same `login`. It must come from the server (an account just created, an identity verified), never from an id received in the request.
 
 ### Activate, then sign in
 
@@ -108,7 +108,7 @@ It deletes the account's sessions from the database (`eihwaz_sessions`), then th
 
 > **This fallback assumes the `RuniqueUser` model returns the version.** The built-in model does; a custom model must implement `fn session_version(&self) -> i32` (reading the account's column). Without it, the trait default is `0`, so the version never changes as far as the check is concerned, and revocation **in a custom store never fires**. The default store is unaffected: it deletes the `eihwaz_sessions` rows by `user_id`, whatever the version.
 
-To revoke only the **other** devices while keeping the current session, use `invalidate_other_sessions(user_id, &cookie_id)` on the DB store — this is exactly what [exclusive login](#login) does.
+To revoke only the **other** devices while keeping the current session, use `invalidate_other_sessions(user_id, &cookie_id)` on the DB store. This is what [exclusive login](#login) does.
 
 ---
 

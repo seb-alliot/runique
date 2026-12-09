@@ -1,4 +1,4 @@
-//! Tests — forms/base.rs (trait FormField — implémentations par défaut)
+//! Tests : forms/base.rs (trait FormField, implémentations par défaut)
 //! Couvre : set_name, set_label, set_placeholder, set_readonly, set_disabled,
 //!          clear_error, set_html_attribute, to_json_value, to_json_readonly,
 //!          to_json_disabled, to_json_attributes, to_json_meta, finalize.

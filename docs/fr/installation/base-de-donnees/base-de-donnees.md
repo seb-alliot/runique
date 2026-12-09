@@ -31,14 +31,14 @@ Ne changez pas cette version à la main : quand vous mettez Runique à jour, ali
 
 Un projet créé par `runique new` est en SQLite. Pour passer à un autre moteur, modifiez **les trois** :
 
-**1. `Cargo.toml`** — la feature de `runique` :
+**1. `Cargo.toml`** : la feature de `runique` :
 
 ```toml
 [dependencies]
 runique = { version = "4.0.0", features = ["postgres"] }
 ```
 
-**2. `migration/Cargo.toml`** — la feature de `runique` **et** le pilote de `sea-orm-migration` :
+**2. `migration/Cargo.toml`** : la feature de `runique` **et** le pilote de `sea-orm-migration` :
 
 ```toml
 [dependencies]
@@ -55,7 +55,7 @@ sea-orm-migration = { version = "=2.0.4", features = [
 | PostgreSQL | `postgres` | `sqlx-postgres` |
 | MySQL | `mysql` | `sqlx-mysql` |
 
-**3. `.env`** — `DB_ENGINE` et `DATABASE_URL` :
+**3. `.env`** : `DB_ENGINE` et `DATABASE_URL` :
 
 ```env
 DB_ENGINE=postgres
@@ -208,7 +208,7 @@ psql -U runique_user -d mon_projet -h localhost
 
 ## Limites actuelles
 
-- **Un moteur par compilation.** L'ORM (SeaORM) ne parle qu'à un moteur à la fois (sauf `all-databases`, réservé aux outils). Rien n'empêche d'attacher **en plus** une base externe — Redis, MongoDB, un PostgreSQL de rab : clin d'œil à [`with_custom_db`](/docs/fr/configuration/builder).
+- **Un moteur par compilation.** L'ORM (SeaORM) ne parle qu'à un moteur à la fois (sauf `all-databases`, réservé aux outils). Rien n'empêche d'attacher **en plus** une base externe (Redis, MongoDB, un PostgreSQL de rab) avec [`with_custom_db`](/docs/fr/configuration/builder).
 - **SQLite n'accepte qu'un écrivain à la fois** sur toute la base : sous forte charge en écriture, une requête peut attendre puis échouer (`SQLITE_BUSY`). C'est le moteur de développement ; préférez PostgreSQL en production.
 - **Les migrations générées sont écrites pour le moteur du projet** : une partie de ce qui ne concerne qu'un moteur est choisie à l'exécution, dans le fichier (les clés étrangères d'un cycle), mais les migrations d'un enum sont écrites pour le moteur du projet. Changer de moteur un projet migré demande une **base neuve et des migrations neuves** : les données ne sont pas transférées d'un moteur à l'autre.
 

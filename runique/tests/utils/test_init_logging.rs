@@ -1,4 +1,4 @@
-//! Tests — utils/runique_log
+//! Tests : utils/runique_log
 //! Couvre : log_init, get_log, reset_log_for_test, activation par domaine
 
 use runique::log::{RuniqueLog, get_log, log_init, reset_log_for_test};

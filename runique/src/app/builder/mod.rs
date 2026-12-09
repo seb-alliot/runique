@@ -1,4 +1,4 @@
-//! RuniqueAppBuilder — collection phase: stores configuration without executing it.
+//! RuniqueAppBuilder: collection phase, stores configuration without executing it.
 use std::any::Any;
 mod build;
 mod checks;
@@ -34,8 +34,8 @@ use crate::{
 /// calling one of them a second time doesn't compile, rather than silently
 /// replacing the first call.
 ///
-/// The state is a tuple with one slot per setting — public URL, routes, logs,
-/// password reset, database, session duration — each [`No`] until
+/// The state is a tuple with one slot per setting (public URL, routes, logs,
+/// password reset, database, session duration), each [`No`] until
 /// set, [`Yes`] after. Settings that compose (`core`, `middleware`,
 /// `static_files`, `with_admin`, `with_custom_db`, `statics`) take no slot.
 ///
@@ -184,7 +184,7 @@ impl<S> RuniqueAppBuilder<S> {
 impl<PU, RT, LG, PR, DB, SD> RuniqueAppBuilder<(PU, RT, LG, PR, DB, SD)> {
     /// Sets the public URL of the application (`https://mysite.com`): the
     /// address a visitor types, base of every absolute link the app sends out
-    /// — password reset links among them — and of the admin's "view site"
+    /// (password reset links among them) and of the admin's "view site"
     /// link unless the admin sets its own. Required in production when the
     /// password reset or the admin is enabled. Ignored with `RUNIQUE_ENV=dev`,
     /// where the public URL is always `http://127.0.0.1:{port}`.
@@ -214,7 +214,7 @@ impl<PU, RT, LG, PR, DB, SD> RuniqueAppBuilder<(PU, RT, LG, PR, DB, SD)> {
     }
 
     /// Defines the application routes, once. Accepts a `Router` or the
-    /// declaration set returned by `urlpatterns!` — a second call doesn't compile.
+    /// declaration set returned by `urlpatterns!`; a second call doesn't compile.
     ///
     /// ```compile_fail,E0277
     /// # use runique::{app::RuniqueApp, config::RuniqueConfig};
@@ -269,8 +269,8 @@ impl<PU, RT, LG, PR, DB, SD> RuniqueAppBuilder<(PU, RT, LG, PR, DB, SD)> {
     /// once: a second call doesn't compile.
     ///
     /// Automatically registers two routes:
-    ///   - `{config.forgot_route}` — email form (step 1)
-    ///   - `{config.reset_route}/{token}` — new password (step 2)
+    ///   - `{config.forgot_route}`: email form (step 1)
+    ///   - `{config.reset_route}/{token}`: new password (step 2)
     ///
     /// Minimal example (built-in entity):
     /// ```rust,ignore
@@ -326,7 +326,7 @@ impl<PU, RT, LG, PR, DB, SD> RuniqueAppBuilder<(PU, RT, LG, PR, DB, SD)> {
         self.retype()
     }
 
-    /// Shortcut: adds a DB configuration — auto-connection during `build()`.
+    /// Shortcut: adds a DB configuration, connected automatically during `build()`.
     /// The database is set once, by this method or
     /// [`with_database`](Self::with_database).
     ///
@@ -350,7 +350,7 @@ impl<PU, RT, LG, PR, DB, SD> RuniqueAppBuilder<(PU, RT, LG, PR, DB, SD)> {
     /// set once: a second call doesn't compile.
     ///
     /// Single source, settable **only here** (no `.env`): applies to the cookie, to the
-    /// `eihwaz_sessions` row (`expires_at`), and to the per-request refresh — `login()`
+    /// `eihwaz_sessions` row (`expires_at`), and to the per-request refresh; `login()`
     /// reads the same value, so nothing can drift. Default when not called: **24h**.
     /// Anonymous sessions:
     /// [`with_anonymous_session_duration`](MiddlewareStaging::with_anonymous_session_duration).

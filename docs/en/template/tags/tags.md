@@ -2,7 +2,7 @@
 
 Runique pre-processes templates to transform Django-like syntax into standard Tera syntax.
 
-## {% static %} — Static assets
+## {% static %}: static assets
 
 ```html
 <link rel="stylesheet" href='{% static "css/main.css" %}'>
@@ -18,7 +18,7 @@ In production, the tag also adds the file's fingerprint: `integrity="sha384-…"
 
 ---
 
-## {% runique_static %} — Runique's static files
+## {% runique_static %}: runique's static files
 
 ```html
 <link rel="stylesheet" href='{% runique_static "css/auth.css" %}'>
@@ -28,7 +28,7 @@ Like `{% static %}`, but for the files Runique provides (admin, authentication p
 
 ---
 
-## {% media %} — Media files (uploads)
+## {% media %}: media files (uploads)
 
 ```html
 <img src='{% media "avatars/photo.jpg" %}' alt="Profile photo">
@@ -38,7 +38,7 @@ Like `{% static %}`, but for the files Runique provides (admin, authentication p
 
 ### With a variable
 
-`{% static %}` and `{% media %}` also take a **Tera variable**, with no quotes — typically the path of an uploaded file, stored in the database:
+`{% static %}` and `{% media %}` also take a **Tera variable**, with no quotes, typically the path of an uploaded file stored in the database:
 
 ```html
 <img src="{% media user.avatar %}" alt="Avatar">
@@ -48,7 +48,7 @@ Like `{% static %}`, but for the files Runique provides (admin, authentication p
 
 ---
 
-## {% csrf %} — CSRF protection
+## {% csrf %}: CSRF protection
 
 ```html
 <form method="post" action="/signup">
@@ -59,11 +59,11 @@ Like `{% static %}`, but for the files Runique provides (admin, authentication p
 
 **Transformed into:** `{% include "csrf.html" %}`
 
-> Not required inside Runique forms (`{% form.xxx %}`) — the CSRF token is injected automatically.
+> Not required inside Runique forms (`{% form.xxx %}`): the CSRF token is injected automatically.
 
 ---
 
-## {% messages %} — Flash messages
+## {% messages %}: flash messages
 
 ```html
 {% messages %}
@@ -73,7 +73,7 @@ Like `{% static %}`, but for the files Runique provides (admin, authentication p
 
 ---
 
-## {% csp %} — CSP nonce
+## {% csp %}: CSP nonce
 
 ```html
 <script {% csp %}>
@@ -85,7 +85,7 @@ Like `{% static %}`, but for the files Runique provides (admin, authentication p
 
 ---
 
-## {% link %} — Named route links
+## {% link %}: named route links
 
 ```html
 <a href='{% link "index" %}'>Home</a>
@@ -96,7 +96,7 @@ Like `{% static %}`, but for the files Runique provides (admin, authentication p
 
 ---
 
-## {% form.xxx %} — Full form rendering
+## {% form.xxx %}: full form rendering
 
 ```html
 <form method="post" action="/signup">
@@ -105,13 +105,13 @@ Like `{% static %}`, but for the files Runique provides (admin, authentication p
 </form>
 ```
 
-**Transformed into:** `{{ signup_form | form }}` (the `form` filter declares `is_safe()` — no `| safe` needed)
+**Transformed into:** `{{ signup_form | form }}` (the `form` filter declares `is_safe()`, no `| safe` needed)
 
 Renders the entire form: all HTML fields, validation errors, the CSRF token, and required JS scripts.
 
 ---
 
-## {% form.xxx.field %} — Single field rendering
+## {% form.xxx.field %}: single field rendering
 
 ```html
 <form method="post" action="/signup">
@@ -126,11 +126,11 @@ Renders the entire form: all HTML fields, validation errors, the CSRF token, and
 
 **Transformed into:** `{{ signup_form | form(field='username') }}`
 
-> In field-by-field rendering, the form's JS scripts are **not** auto-injected (unlike full `{% form.xxx %}`). Place them explicitly with `{% form.xxx.js %}` — see below.
+> In field-by-field rendering, the form's JS scripts are **not** auto-injected (unlike full `{% form.xxx %}`). Place them explicitly with `{% form.xxx.js %}` (see below).
 
 ---
 
-## {% form.xxx.js %} — Form JS scripts
+## {% form.xxx.js %}: form JS scripts
 
 Emits the form's `<script>` block: one per file declared via `add_js`, with the request's CSP nonce, the file's SRI hash and the resolved static URL. Use it **only in field-by-field rendering**, wherever you want the scripts (typically just before `</form>`).
 
@@ -149,7 +149,7 @@ Emits the form's `<script>` block: one per file declared via `add_js`, with the 
 
 **Transformed into:** `{{ signup_form | form(field='js') }}`
 
-> Not needed with `{% form.xxx %}` (full rendering): scripts are already included there, in last position. Don't combine the two — you would get the `<script>` tags twice.
+> Not needed with `{% form.xxx %}` (full rendering): scripts are already included there, in last position. Don't combine the two, or the `<script>` tags appear twice.
 
 ---
 

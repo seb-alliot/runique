@@ -14,7 +14,7 @@ pub struct EnumVariant {
     pub name: syn::Ident,
     pub value: Option<syn::Lit>,
     pub label: Option<syn::Lit>,
-    /// `[changed_from: "old"]` — migration-only: the stored value the rows
+    /// `[changed_from: "old"]`, migration-only: the stored value the rows
     /// held before. A value the enum no longer has is renamed into this
     /// one; a value it still had before is merged into it. The macro
     /// ignores it.
@@ -57,7 +57,7 @@ pub struct EnumDef {
 pub struct ModelInput {
     pub name: syn::Ident,
     pub table: String,
-    /// `changed_from: "old"` after `table:` — migration-only: the table used
+    /// `changed_from: "old"` after `table:`, migration-only: the table used
     /// to be called that. The macro ignores it.
     pub changed_from: Option<String>,
     pub pk: PkDef,
@@ -67,7 +67,7 @@ pub struct ModelInput {
     pub meta: Option<MetaDef>,
     pub form_fields: Vec<FormFieldDecl>,
     /// `multichoice` / `checkbox` fields: a list of enum values, stored in
-    /// their own table, never a column of this one — kept out of `fields`
+    /// their own table, never a column of this one, so they are kept out of `fields`
     /// and `form_fields`.
     pub lists: Vec<FormFieldDecl>,
 }
@@ -150,31 +150,31 @@ pub enum FormFieldAttr {
     Max(i64),
     MinF(f64),
     MaxF(f64),
-    /// `max_digits: n` — a decimal's total number of digits (SQL precision).
+    /// `max_digits: n`: a decimal's total number of digits (SQL precision).
     MaxDigits(u32),
-    /// `decimal_places: n` — a decimal's digits after the point (SQL scale).
+    /// `decimal_places: n`: a decimal's digits after the point (SQL scale).
     DecimalPlaces(u32),
     Default(syn::Lit),
     UploadTo(String),
     MaxSize(u64),
     Rows(u32),
-    /// Reference to an enum declared in `enums:` — used with `choice` and `radio`.
+    /// Reference to an enum declared in `enums:`, used with `choice` and `radio`.
     EnumRef(syn::Ident),
-    /// Automatically filled on creation — excludes the field from the form.
+    /// Automatically filled on creation; excludes the field from the form.
     AutoNow,
-    /// Automatically filled on every update — excludes the field from the form.
+    /// Automatically filled on every update; excludes the field from the form.
     AutoNowUpdate,
     /// UNIQUE constraint on the SQL column.
     Unique,
     /// Excludes the column from generated migrations (Rust field exists, `derive_form`
-    /// doesn't manage it) — distinct from `#[form]`'s `field_readonly()`, which only
+    /// doesn't manage it). Distinct from `#[form]`'s `field_readonly()`, which only
     /// affects HTML rendering of a specific form instance.
     Readonly,
     /// Overrides the default auto-generated form label for this field.
     Label(String),
     /// Field present in SQL schema but excluded from generated forms.
     Skip,
-    /// `changed_from: "old"` — migration-only: the column used to be called
+    /// `changed_from: "old"`, migration-only: the column used to be called
     /// `old`, so `makemigrations` renames it instead of dropping and re-adding it.
     ChangedFrom(String),
 }
@@ -199,7 +199,7 @@ pub enum PkType {
 
 pub struct FieldDef {
     pub name: syn::Ident,
-    /// The DSL type the field was declared with — see [`crate::types`].
+    /// The DSL type the field was declared with; see [`crate::types`].
     pub field_type: FormFieldType,
     /// The enum a `choice` / `radio` / `checkbox` field draws from (`[enum(X)]`).
     pub enum_ref: Option<syn::Ident>,
@@ -285,7 +285,7 @@ pub enum FkAction {
 }
 
 pub enum RelationDef {
-    /// `belongs_to: Model via column [on_delete, on_update]` — both actions
+    /// `belongs_to: Model via column [on_delete, on_update]`; both actions
     /// default to `NoAction`.
     BelongsTo {
         model: syn::Ident,
@@ -338,7 +338,7 @@ pub struct MetaDef {
     pub verbose_name: Option<String>,
     pub verbose_name_plural: Option<String>,
     pub indexes: Vec<Vec<syn::Ident>>,
-    /// `owner: field` — the field that owns this entity, for admin permissions.
+    /// `owner: field`: the field that owns this entity, for admin permissions.
     pub owner: Option<syn::Ident>,
     /// `label: field` - the field a row is known by(history, list).
     pub label: Option<syn::Ident>,

@@ -62,7 +62,7 @@ impl Prisme {
 }
 
 /// Non-generic pipeline: Aegis → CSRF check.
-/// Runs on every request — aegis handles GET (query params) and POST (body).
+/// Runs on every request: aegis handles GET (query params) and POST (body).
 pub async fn prisme_pipeline<S>(req: Request<Body>, state: &S) -> Result<Prisme, BodyRefusal>
 where
     S: Send + Sync,
@@ -134,8 +134,8 @@ where
 }
 
 /// **Single** source of truth for the per-method CSRF policy: only GET/HEAD (safe,
-/// no expected side effect) are exempt. **Every** other method — POST/PUT/PATCH/DELETE,
-/// but also OPTIONS/TRACE/unknown methods — requires a valid token (fail-closed).
+/// no expected side effect) are exempt. **Every** other method (POST/PUT/PATCH/DELETE,
+/// but also OPTIONS/TRACE/unknown methods) requires a valid token (fail-closed).
 /// Shared by the pipeline (`check_csrf`) and the guard in `Request::form()` so they
 /// can never drift apart.
 pub(crate) fn csrf_required(method: &Method) -> bool {
@@ -144,7 +144,7 @@ pub(crate) fn csrf_required(method: &Method) -> bool {
 
 /// **Single** source of truth for the per-path CSRF exemption policy: `true` if
 /// `path` is in `exempt_paths` (webhooks with their own signature check). An
-/// exempt path only skips **validation** — the CSRF token is still generated and
+/// exempt path only skips **validation**: the CSRF token is still generated and
 /// injected unconditionally by `csrf_middleware`, so `Request`/`RuniqueContext`
 /// keep working normally on exempt routes for anything unrelated to CSRF
 /// (session, template context, etc.); see the CSRF docs for the full behavior.
@@ -155,11 +155,11 @@ pub(crate) fn is_csrf_exempt(path: &str, exempt_paths: &[String]) -> bool {
 /// Returns true if CSRF is valid or not required (safe method).
 ///
 /// The token is read from the `csrf_token` body/query field first, falling back to the
-/// `X-CSRF-Token` header when absent — needed for JSON/fetch clients that can't add a
+/// `X-CSRF-Token` header when absent, needed for JSON/fetch clients that can't add a
 /// hidden form field. Safe: a plain cross-site `<form>` can't set custom headers at all,
 /// and a `fetch`/XHR that does triggers a CORS preflight the browser only lets through
 /// for origins the app explicitly allowed (`CorsConfig`, disabled by default, and its
-/// `any_origin() + allow_credentials(true)` combination is a build-time error) — so this
+/// `any_origin() + allow_credentials(true)` combination is a build-time error), so this
 /// fallback opens no path a body-only check didn't already have to guard against.
 fn check_csrf(
     parsed: &StrVecMap,
@@ -205,7 +205,7 @@ fn convert_for_form(parsed: StrVecMap) -> StrMap {
 mod checked_data_tests {
     use super::*;
 
-    /// C2: `checked_data` is fail-closed — None as long as CSRF isn't validated,
+    /// C2: `checked_data` is fail-closed: None as long as CSRF isn't validated,
     /// even if `.data` (raw) contains fields.
     #[test]
     fn checked_data_gates_on_csrf_valid() {
@@ -264,7 +264,7 @@ mod checked_data_tests {
 }
 
 /// Written from cargo-mutants survivors (2026-10-02): the CSRF check that
-/// protects every HTML form going through Prisme had no POST test at all —
+/// protects every HTML form going through Prisme had no POST test at all:
 /// it could have accepted anything without a test failing.
 #[cfg(test)]
 mod csrf_tests {

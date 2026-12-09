@@ -1,6 +1,6 @@
 # Exemple complet & AdminPanel
 
-## Exemple complet — Login / Logout
+## Exemple complet : login / logout
 
 ```rust
 use runique::prelude::*;

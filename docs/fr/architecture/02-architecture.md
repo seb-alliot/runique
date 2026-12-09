@@ -31,7 +31,7 @@ mon_projet/
 
 ## Rôle de chaque fichier
 
-**`main.rs`** — Configure et lance l'application via le builder :
+**`main.rs`** : configure et lance l'application via le builder :
 
 ```rust
 use runique::prelude::*;
@@ -62,7 +62,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-**`url.rs`** — Déclare les routes via `urlpatterns!` :
+**`url.rs`** : déclare les routes via `urlpatterns!` :
 
 ```rust
 use crate::views;
@@ -76,7 +76,7 @@ pub fn routes() -> Routes {
 }
 ```
 
-**`views.rs`** — Handlers de requêtes :
+**`views.rs`** : handlers de requêtes :
 
 ```rust
 use runique::prelude::*;
@@ -87,7 +87,7 @@ pub async fn index(mut request: Request) -> AppResult<Response> {
 }
 ```
 
-**`forms/`** — Formulaires typés. Un formulaire déclaré à la main :
+**`forms/`** : formulaires typés. Un formulaire déclaré à la main :
 
 ```rust
 use runique::prelude::*;
@@ -112,7 +112,7 @@ impl RuniqueForm for ContactForm {}
 
 Un formulaire tiré d'un modèle s'écrit en une ligne : `#[form(schema = blog, fields = [title, content])]`. Voir [Formulaires](/docs/fr/formulaire).
 
-**`admin.rs`** — Déclaration typée de l'admin (`ModelAdmin` + `AdminSite`) :
+**`admin.rs`** : déclaration typée de l'admin (`ModelAdmin` + `AdminSite`) :
 
 ```rust
 use crate::entities::demo_category;

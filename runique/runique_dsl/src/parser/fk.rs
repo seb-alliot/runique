@@ -4,8 +4,8 @@ use syn::{Ident, Result};
 
 use crate::{ast::FkAction, message::say};
 
-/// A foreign key action keyword — `cascade`, `set_null`, `restrict`,
-/// `set_default` or `no_action`; anything else is refused.
+/// A foreign key action keyword (`cascade`, `set_null`, `restrict`,
+/// `set_default` or `no_action`); anything else is refused.
 pub(super) fn parse_fk_action(ident: &Ident) -> Result<FkAction> {
     match ident.to_string().as_str() {
         "no_action" => Ok(FkAction::NoAction),

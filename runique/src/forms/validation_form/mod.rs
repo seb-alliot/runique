@@ -11,14 +11,14 @@ mod write;
 
 /// A form that has passed validation. The only way to obtain one is
 /// [`ValidationForm::try_form`], so a function taking `ValidationForm<F>` instead
-/// of `&mut F` proves at the type level that its caller already validated —
+/// of `&mut F` proves at the type level that its caller already validated:
 /// no need to re-check `is_valid()` or trust a convention.
 pub struct ValidationForm<F: RuniqueForm> {
     form: F,
 }
 
 impl<F: RuniqueForm> ValidationForm<F> {
-    /// Registers dynamic fields, then validates the form — only when the
+    /// Registers dynamic fields, then validates the form, only when the
     /// request sends back the name `request.form(name)` gave it, and the HTTP
     /// method allows it (`allow_get`/`allow_post`).
     ///
@@ -27,7 +27,7 @@ impl<F: RuniqueForm> ValidationForm<F> {
     /// never filled from the request, no field error is set on it, and its
     /// `is_submitted()` is false. On
     /// a failed validation, `form` comes back with its field errors so the
-    /// caller can re-render it — `is_submitted()` true, to show its message:
+    /// caller can re-render it (`is_submitted()` true, to show its message):
     ///
     /// ```rust,ignore
     /// Err(form) if form.is_submitted() => { /* sent and refused: errors + message */ }
@@ -55,7 +55,7 @@ impl<F: RuniqueForm> ValidationForm<F> {
         self.form
     }
 
-    /// Records a DB error on the validated form's error state — e.g. a unique
+    /// Records a DB error on the validated form's error state, e.g. a unique
     /// constraint violation caught by the caller's own save logic, after
     /// `is_valid()` already passed. Lets the caller re-render the form with
     /// that error without unwrapping it via `into_form()` first.

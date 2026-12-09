@@ -32,15 +32,15 @@ pub enum FormWidget {
     Text,
     /// Email input, always required.
     Email,
-    /// The account's password — never a form field: a new account gets a
+    /// The account's password, never a form field: a new account gets a
     /// random hash nobody knows (its owner sets theirs from the email link),
     /// an edit leaves it untouched. Changing it is the reset flow's job.
     Password,
-    /// Boolean checkbox — absent in form data = false.
+    /// Boolean checkbox: absent in form data = false.
     Bool,
-    /// Auto-managed timestamp — skipped in form and in ActiveModel.
+    /// Auto-managed timestamp, skipped in form and in ActiveModel.
     AutoDateTime,
-    /// PK and junction columns — skipped entirely.
+    /// PK and junction columns, skipped entirely.
     Skip,
 }
 

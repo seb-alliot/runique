@@ -1,13 +1,13 @@
-//! Tests — `RuniqueQueryBuilder::order_by_random()` on the 3 supported engines
+//! Tests: `RuniqueQueryBuilder::order_by_random()` on the 3 supported engines
 //! (SQLite, Postgres, MySQL via Docker).
 //!
 //! This is a regression test for the 2026-09-20 fix: `order_by_random()` used
 //! to emit a hardcoded `RANDOM()`, which SQLite/Postgres accept but MySQL/
-//! MySQL reject (they require `RAND()`). A syntax read isn't proof — this
+//! MySQL reject (they require `RAND()`). A syntax read isn't proof: this
 //! actually executes the query against each live engine and checks two real
 //! properties of the result, not just "it didn't error":
-//!   1. completeness — every seeded row comes back, none lost/duplicated
-//!   2. actual randomization — repeated runs don't all return the same order
+//!   1. completeness: every seeded row comes back, none lost/duplicated
+//!   2. actual randomization: repeated runs don't all return the same order
 //!      (if `order_by_random()` silently degraded to a no-op/default order,
 //!      this would catch it; a plain "not empty" check would not)
 //!
@@ -102,11 +102,11 @@ async fn seed_users(db: &DatabaseConnection) -> HashSet<runique::schema::Pk> {
     ids
 }
 
-/// The actual regression check — not just "did it error", but does the
+/// The actual regression check: not just "did it error", but does the
 /// *result* hold up: every seeded row comes back exactly once (completeness),
 /// on every one of `RUNS` executions, and at least two of those executions
 /// return the rows in a different order (proof `order_by_random()` is really
-/// randomizing, not silently falling back to a stable default order — which
+/// randomizing, not silently falling back to a stable default order, which
 /// a mere "not empty"/"no SQL error" check would miss entirely).
 async fn assert_order_by_random_result(db: &ADb, expected_ids: &HashSet<runique::schema::Pk>) {
     let mut orderings = Vec::with_capacity(RUNS);

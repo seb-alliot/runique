@@ -46,7 +46,7 @@
 /// })
 /// ```
 ///
-/// # Disable — do not call `.with_allowed_hosts` at all.
+/// # Disable: do not call `.with_allowed_hosts` at all.
 #[derive(Default)]
 pub struct HostConfig {
     pub(crate) hosts: Vec<String>,

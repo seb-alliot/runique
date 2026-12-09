@@ -1,6 +1,6 @@
 //! A field declared in `model!{}` gets the same form field, with the same
 //! limits, whether the form is the admin's or a `#[form]` built from the
-//! schema — both read `runique_dsl::types`.
+//! schema: both read `runique_dsl::types`.
 //! Regressions covered: `#[form]` guessed the field from the column's name
 //! (`contact: email` was plain text), accepted any `i64` for an `i16`, lost
 //! enum choices outside Postgres, ignored `[label]` and `[min]`; the admin

@@ -11,7 +11,7 @@ Runique inclut un modèle utilisateur prêt à l'emploi, sans aucune configurati
 | `id` | `Pk` | Clé primaire (`i32` par défaut, `i64` avec `big-pk`, `Uuid` avec `pk-uuid`) |
 | `username` | `String` | Nom d'utilisateur unique |
 | `email` | `String` | Adresse email |
-| `password` | `String` | Hash (algorithme de la `PasswordConfig`) — jamais en clair |
+| `password` | `String` | Hash (algorithme de la `PasswordConfig`), jamais en clair |
 | `is_active` | `bool` | Compte actif |
 | `is_admin` | `bool` | Rang admin : accès au panneau, avec ses droits propres (table × colonne) |
 | `is_dirigeant` | `bool` | Rang dirigeant : tous les droits sur les modèles du projet |
@@ -29,7 +29,7 @@ runique create-superuser
 
 ### Clé primaire i64 ou UUID
 
-Par défaut, la clé primaire est un `i32`. Pour passer à `i64` ou `Uuid` — **une seule feature à
+Par défaut, la clé primaire est un `i32`. Pour passer à `i64` ou `Uuid`, activez une feature. **Une seule à
 la fois**, activer les deux ensemble est une erreur de compilation volontaire :
 
 ```toml
@@ -38,7 +38,7 @@ runique = { version = "4.0.0", features = ["postgres", "big-pk"] }    # Pk = i64
 runique = { version = "4.0.0", features = ["postgres", "pk-uuid"] }   # Pk = Uuid (Uuid::now_v7())
 ```
 
-Le choix doit être fait avant la première migration — voir
+Le choix doit être fait avant la première migration. Voir
 [DSL `model!` & `extend!`](/docs/fr/model/dsl) pour le détail complet (types compatibles,
 contraintes FK, changement de mode après coup).
 
@@ -54,10 +54,10 @@ Deux colonnes décrivent l'état d'un compte : `is_active` (est-il actif ?) et `
 
 | `is_active` | `activated_at` | État | Connexion | « Mot de passe oublié » |
 | --- | --- | --- | --- | --- |
-| `false` | vide | **En attente** — créé, jamais activé | Refusée | Lien qui **active** le compte |
+| `false` | vide | **En attente** : créé, jamais activé | Refusée | Lien qui **active** le compte |
 | `true` | rempli | **Actif** | Autorisée | Lien de réinitialisation |
 | `false` | rempli | **Désactivé** depuis l'admin | Refusée | Email « compte bloqué », sans lien |
-| `true` | vide | Impossible — refusé par la base | — | — |
+| `true` | vide | Impossible, refusé par la base | — | — |
 
 - La **première activation** appartient au propriétaire de l'email : un admin ne peut pas cocher
   `is_active` sur un compte en attente.

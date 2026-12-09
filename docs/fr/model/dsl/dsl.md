@@ -2,9 +2,9 @@
 
 ## Macros exposées
 
-- `model! { ... }` — déclare un modèle (entité SeaORM + migrations + formulaire admin)
-- `extend! { ... }` — ajoute des colonnes à une table framework existante
-- `#[form(...)]` — lie un formulaire Rust à un `model!` (voir [Formulaires & enjeux](/docs/fr/model/formulaires))
+- `model! { ... }` : déclare un modèle (entité SeaORM + migrations + formulaire admin)
+- `extend! { ... }` : ajoute des colonnes à une table framework existante
+- `#[form(...)]` : lie un formulaire Rust à un `model!` (voir [Formulaires & enjeux](/docs/fr/model/formulaires))
 
 Toutes sont disponibles via `use runique::prelude::*`.
 
@@ -41,8 +41,8 @@ model! {
 ```
 
 > Le bloc de champs est **toujours** un bloc anonyme `{ ... }`, jamais précédé du mot-clé
-> `fields:`. Ne pas confondre avec `extend!{}`, qui lui exige `fields:` — deux macros
-> différentes, deux grammaires différentes (voir plus bas).
+> `fields:`. Ne pas confondre avec `extend!{}`, qui lui exige `fields:`. Ce sont deux macros
+> différentes, avec deux grammaires différentes (voir plus bas).
 
 ---
 
@@ -59,7 +59,7 @@ pk: nom_champ => type
 | `uuid` | `UUID`                | `VARCHAR(36)`            | ❌ Non          | `Uuid::now_v7()` côté Rust        |
 | `Pk`   | alias `i32`/`i64`/`Uuid` | idem                   | selon le type   | selon la feature active          |
 
-**L'alias `Pk`** défère au type global de l'application, résolu par feature Cargo — **une seule**
+**L'alias `Pk`** défère au type global de l'application, résolu par feature Cargo. **Une seule**
 peut être active à la fois (`compile_error!` si deux sont déclarées ensemble) :
 
 ```toml
@@ -97,7 +97,7 @@ model! {
 
 **À éviter** : déclarer une FK avec un type figé (`cour_id: int [required]`) quand la table
 référencée utilise `pk: id => Pk`. Ça compile et fonctionne tant que `Pk` vaut `i32`, mais se
-désynchronise silencieusement dès qu'une feature (`big-pk`/`pk-uuid`) change — le même type de
+désynchronise silencieusement dès qu'une feature (`big-pk`/`pk-uuid`) change. C'est le même type de
 bug que documenté plus bas pour `big-pk`. Utiliser `Pk` sur le champ FK élimine le risque à la
 source, sans code de conversion (`.try_into()`) à maintenir.
 
@@ -108,7 +108,7 @@ si vous changez de feature après coup.
 
 > **Le choix de `big-pk`/`pk-uuid` doit être fait avant la première migration.**
 > Une fois les migrations appliquées, basculer de mode est un changement cassant : les colonnes
-> en base ont déjà un type concret, et changer la feature ne modifie que le type Rust — le
+> en base ont déjà un type concret, et changer la feature ne modifie que le type Rust ; le
 > schéma reste intact. Changer après coup nécessite une migration manuelle pour `ALTER` chaque
 > colonne PK et FK, avec un risque de troncature (`big-pk` → défaut) ou d'incompatibilité totale
 > de format (`pk-uuid` ↔ n'importe quel type entier). Choisissez un mode au démarrage du projet.
@@ -128,13 +128,13 @@ Le type Rust indiqué est celui d'une colonne NOT NULL ; une colonne `nullable` 
 |--------------------|---------------------------|---------------------------------|
 | `text`             | `String`                  | `VARCHAR`, ou `VARCHAR(n)` avec `max_length: n` |
 | `char`             | `String`                  | `VARCHAR`                       |
-| `email`            | `String`                  | `VARCHAR(254)` — format validé  |
-| `password`         | `String`                  | `VARCHAR` — haché automatiquement |
-| `richtext`         | `String`                  | `TEXT` — HTML écrit dans une zone de texte, nettoyé à l'enregistrement (pas d'éditeur visuel) |
-| `textarea`         | `String`                  | `TEXT` — multi-ligne            |
-| `url`              | `String`                  | `VARCHAR` — format validé       |
+| `email`            | `String`                  | `VARCHAR(254)`, format validé  |
+| `password`         | `String`                  | `VARCHAR`, haché automatiquement |
+| `richtext`         | `String`                  | `TEXT`, HTML écrit dans une zone de texte, nettoyé à l'enregistrement (pas d'éditeur visuel) |
+| `textarea`         | `String`                  | `TEXT`, multi-ligne            |
+| `url`              | `String`                  | `VARCHAR`, format validé       |
 | `slug`             | `String`                  | `VARCHAR`                       |
-| `color`            | `String`                  | `VARCHAR` — couleur hex         |
+| `color`            | `String`                  | `VARCHAR`, couleur hex         |
 | `phone`            | `String`                  | `VARCHAR(20)`, ou `VARCHAR(n)` avec `max_length: n` |
 | `i8`               | `i8`                      | `TINYINT`                       |
 | `i16`              | `i16`                     | `SMALLINT`                      |
@@ -144,8 +144,8 @@ Le type Rust indiqué est celui d'une colonne NOT NULL ; une colonne `nullable` 
 | `u64`              | `u64`                     | `BIGINT UNSIGNED`               |
 | `f32`              | `f32`                     | `FLOAT`                         |
 | `float`            | `f64`                     | `DOUBLE`                        |
-| `percent`          | `f64`                     | `DOUBLE` — formulaire borné à 0–100 |
-| `decimal`          | `Decimal`                 | `DECIMAL(p, s)` — exige `max_digits` et `decimal_places` |
+| `percent`          | `f64`                     | `DOUBLE`, formulaire borné à 0–100 |
+| `decimal`          | `Decimal`                 | `DECIMAL(p, s)`, exige `max_digits` et `decimal_places` |
 | `bool`             | `bool`                    | `BOOLEAN`                       |
 | `date`             | `NaiveDate`                | `DATE`                          |
 | `time`             | `NaiveTime`                | `TIME`                          |
@@ -153,24 +153,24 @@ Le type Rust indiqué est celui d'une colonne NOT NULL ; une colonne `nullable` 
 | `timestamp`        | `NaiveDateTime`            | `DATETIME`                      |
 | `timestamp_tz`     | `DateTime<Utc>`            | `TIMESTAMP WITH TIME ZONE`      |
 | `uuid`             | `Uuid`                     | `UUID`                          |
-| `Pk`               | `i32`/`i64`/`Uuid`         | selon la feature — voir ci-dessus |
+| `Pk`               | `i32`/`i64`/`Uuid`         | selon la feature, voir ci-dessus |
 | `json`             | `serde_json::Value`        | `JSON`                          |
 | `json_binary`      | `serde_json::Value`        | `JSON`                          |
-| `binary`           | `Vec<u8>`                  | `BINARY(n)` — 255 par défaut, `max_length: n` |
-| `var_binary`       | `Vec<u8>`                  | `VARBINARY(n)` — 255 par défaut, `max_length: n` |
+| `binary`           | `Vec<u8>`                  | `BINARY(n)`, 255 par défaut, `max_length: n` |
+| `var_binary`       | `Vec<u8>`                  | `VARBINARY(n)`, 255 par défaut, `max_length: n` |
 | `blob`             | `Vec<u8>`                  | `BLOB`                          |
-| `ip`               | `String`                   | `VARCHAR` — format validé       |
+| `ip`               | `String`                   | `VARCHAR`, format validé       |
 | `cidr`             | `String`                   | `VARCHAR`                       |
 | `mac_address`      | `String`                   | `VARCHAR`                       |
 | `interval`         | `String`                   | `VARCHAR`                       |
-| `image`            | `String`                   | `VARCHAR` — chemin du fichier   |
-| `audio`            | `String`                   | `VARCHAR` — chemin du fichier   |
-| `video`            | `String`                   | `VARCHAR` — chemin du fichier   |
-| `document`         | `String`                   | `VARCHAR` — chemin du fichier   |
-| `file`             | `String`                   | `VARCHAR` — chemin du fichier   |
-| `choice`           | `NomEnum`                  | colonne de l'enum — requiert `enum(NomEnum)`, rendu `<select>` |
+| `image`            | `String`                   | `VARCHAR`, chemin du fichier   |
+| `audio`            | `String`                   | `VARCHAR`, chemin du fichier   |
+| `video`            | `String`                   | `VARCHAR`, chemin du fichier   |
+| `document`         | `String`                   | `VARCHAR`, chemin du fichier   |
+| `file`             | `String`                   | `VARCHAR`, chemin du fichier   |
+| `choice`           | `NomEnum`                  | colonne de l'enum, requiert `enum(NomEnum)`, rendu `<select>` |
 | `radio`            | `NomEnum`                  | idem `choice`, rendu en boutons radio |
-| `multichoice`      | — (liste, voir plus bas)   | table à part `{table}_{champ}` — rendu `<select multiple>` |
+| `multichoice`      | — (liste, voir plus bas)   | table à part `{table}_{champ}`, rendu `<select multiple>` |
 | `checkbox`         | — (liste, voir plus bas)   | idem `multichoice`, rendu en cases à cocher |
 
 `VARCHAR` sans longueur prend la valeur par défaut du moteur : illimité sous Postgres,
@@ -204,26 +204,26 @@ username: text [required, max_length: 150, unique],
 | Option                   | Description                                                     |
 |--------------------------|-------------------------------------------------------------------|
 | `required`               | Champ **obligatoire dans le formulaire**. Ne dit rien de la colonne |
-| `nullable`               | Colonne `NULL` — type Rust `Option<T>`                           |
+| `nullable`               | Colonne `NULL`, type Rust `Option<T>`                           |
 | `unique`                 | Contrainte `UNIQUE`                                              |
 | `max_length: n`          | Longueur max : validation **et** taille de colonne (`VARCHAR(n)`, `BINARY(n)`, `VARBINARY(n)`) |
 | `min_length: n`          | Longueur min (validation)                                        |
-| `min: n` / `max: n`      | Bornes entières (validation) — types entiers seulement           |
-| `min: n.0` / `max: n.0`  | Bornes flottantes (validation) — `float`, `f32`, `decimal` ; une seule borne suffit |
-| `max_digits: n`          | `decimal` uniquement — nombre total de chiffres (obligatoire)     |
-| `decimal_places: n`      | `decimal` uniquement — chiffres après la virgule (obligatoire)    |
+| `min: n` / `max: n`      | Bornes entières (validation), types entiers seulement           |
+| `min: n.0` / `max: n.0`  | Bornes flottantes (validation), `float`, `f32`, `decimal` ; une seule borne suffit |
+| `max_digits: n`          | `decimal` uniquement, nombre total de chiffres (obligatoire)     |
+| `decimal_places: n`      | `decimal` uniquement, chiffres après la virgule (obligatoire)    |
 | `default: valeur`        | Valeur par défaut SQL (`true`, `0`, `"draft"`, etc.) ; sur un champ enum, une de ses valeurs stockées |
-| `auto_now`               | Rempli à la création — exclu des formulaires                    |
-| `auto_now_update`        | Rempli à chaque enregistrement — exclu des formulaires          |
+| `auto_now`               | Rempli à la création, exclu des formulaires                    |
+| `auto_now_update`        | Rempli à chaque enregistrement, exclu des formulaires          |
 | `readonly`               | Exclu de la migration générée (colonne existe côté Rust, non gérée par `derive_form`) |
 | `label: "str"`           | Libellé personnalisé dans les formulaires                        |
-| `upload_to: "path"`      | Champ fichier — dossier d'upload                                 |
-| `max_size: n MB`         | Champ fichier — taille max (`KB`/`MB`/`GB`)                      |
-| `rows: n`                | `textarea` / `richtext` / `json` — hauteur du widget             |
+| `upload_to: "path"`      | Champ fichier, dossier d'upload                                 |
+| `max_size: n MB`         | Champ fichier, taille max (`KB`/`MB`/`GB`)                      |
+| `rows: n`                | `textarea` / `richtext` / `json`, hauteur du widget             |
 | `enum(NomEnum)`          | Lie le champ à un enum déclaré dans `enums:`                     |
 | `changed_from: "x"`      | Renomme la colonne, ou le champ liste (voir plus bas)             |
 | `skip`                   | Exclu des formulaires générés                                    |
-| `no_hash`                | Champs `password` uniquement — désactive le hachage automatique  |
+| `no_hash`                | Champs `password` uniquement, désactive le hachage automatique  |
 
 Un attribut inconnu ou non valide pour le type est une **erreur de compilation**, qui nomme le
 champ et l'attribut. `makemigrations` lit le DSL avec le même parseur que la macro : un modèle
@@ -246,7 +246,7 @@ le formulaire. Le parseur refuse, à la compilation :
 - `required` et `nullable` ensemble ;
 - `nullable` sur `auto_now` / `auto_now_update` : le framework les remplit toujours ;
 - un champ qui n'est pas de type texte (nombre, date, choix, uuid, json…) déclaré sans
-  `required`, `nullable` ni `default` — un champ facultatif laissé vide n'aurait rien à
+  `required`, `nullable` ni `default` : un champ facultatif laissé vide n'aurait rien à
   enregistrer dans une colonne NOT NULL. Les champs texte, fichier, binaire et `bool` sont
   acceptés sans ces attributs.
 
@@ -291,7 +291,7 @@ modèle. Un formulaire peut les **resserrer** dans `customize`, jamais les **des
 `customize` qui allonge un `max_length`, abaisse un `min`, etc. provoque un panic à la
 construction du formulaire, avec un message qui nomme le champ et la borne.
 
-### Renommer une colonne — `changed_from`
+### Renommer une colonne : `changed_from`
 
 Renommer un champ sans cette option produit un `DROP COLUMN` + `ADD COLUMN` → **perte de données**.
 L'outil étant non interactif, il ne peut pas deviner l'intention : il faut le signaler explicitement.
@@ -309,7 +309,7 @@ l'ancienne colonne existe toujours dans le snapshot (hint périmé), aucun renam
 
 Fonctionne aussi bien dans `model!{}` que dans `extend!{}`.
 
-### Renommer une table ou un champ liste — `changed_from`
+### Renommer une table ou un champ liste : `changed_from`
 
 Le même mot sert aux tables. Vous écrivez le **nouveau** nom, et `changed_from` dit comment la
 table s'appelait :
@@ -381,7 +381,7 @@ model! {
 }
 ```
 
-### Quatre formes de variant — à ne jamais confondre
+### Quatre formes de variant : à ne jamais confondre
 
 > **Attention, piège fréquent** : `:` et `=` ne font **pas** la même chose. Une seule
 > différence de symbole change complètement le comportement, sans erreur de compilation pour
@@ -389,25 +389,25 @@ model! {
 
 | Syntaxe                              | Valeur stockée en DB | Libellé affiché (`Display`)                  |
 |---------------------------------------|----------------------|-----------------------------------------------|
-| `Variant`                             | `"Variant"` (le nom)  | `"Variant"` — retombe sur la valeur DB         |
+| `Variant`                             | `"Variant"` (le nom)  | `"Variant"`, retombe sur la valeur DB         |
 | `Variant: "Libellé"`                  | `"Variant"` (**inchangé**) | `"Libellé"`                               |
-| `Variant = "valeur_db"`               | `"valeur_db"`         | `"valeur_db"` — retombe sur la valeur DB, **pas** sur `Variant` |
+| `Variant = "valeur_db"`               | `"valeur_db"`         | `"valeur_db"`, retombe sur la valeur DB, **pas** sur `Variant` |
 | `Variant = ("valeur_db", "Libellé")`  | `"valeur_db"`         | `"Libellé"`                                    |
 
 Résumé de la règle :
-- `:` (deux-points) ne touche **que l'affichage** — la valeur stockée reste toujours le nom du variant.
-- `=` seul (sans parenthèses) ne touche **que la valeur stockée** — l'affichage retombe dessus, jamais sur le nom du variant.
-- `= (a, b)` fixe les deux indépendamment — c'est la seule forme qui permet un nom de variant, une valeur DB et un libellé tous différents.
+- `:` (deux-points) ne touche **que l'affichage** : la valeur stockée reste toujours le nom du variant.
+- `=` seul (sans parenthèses) ne touche **que la valeur stockée** : l'affichage retombe dessus, jamais sur le nom du variant.
+- `= (a, b)` fixe les deux indépendamment. C'est la seule forme qui permet un nom de variant, une valeur DB et un libellé tous différents.
 
 **Le libellé est purement cosmétique.** Il n'affecte :
 - ni le stockage réel (`#[sea_orm(string_value = ...)]` / `#[sea_orm(num_value = ...)]` utilisent toujours la valeur DB, jamais le libellé),
-- ni la comparaison de parsing (`FromStr` compare en priorité contre la valeur DB et le nom du variant Rust — le libellé n'est accepté qu'en repli, seulement s'il diffère des deux autres).
+- ni la comparaison de parsing (`FromStr` compare en priorité contre la valeur DB et le nom du variant Rust ; le libellé n'est accepté qu'en repli, seulement s'il diffère des deux autres).
 
 Changer un libellé (`Published: "Publié"` → `Published: "Mis en ligne"`) n'a donc **aucun** impact sur les données stockées ni sur le code qui compare des valeurs d'enum.
 
 > **La valeur DB est stockée exactement telle qu'écrite.** Aucune transformation automatique.
 
-### Changer une valeur — `changed_from`
+### Changer une valeur : `changed_from`
 
 Une valeur d'un enum texte se renomme, ou se fond dans une autre, en disant sur la valeur qui
 reste ce qu'elle était avant. Runique ne devine jamais : une valeur qui change sans
@@ -457,7 +457,7 @@ la compilation. Un champ qui peut ne rien contenir se déclare `nullable`, sans 
 | Syntaxe              | Stockage DB                                     |
 |----------------------|--------------------------------------------------|
 | `NomEnum: [A, B]`     | `ENUM` natif (Postgres) ou `VARCHAR` (MySQL/SQLite) |
-| `NomEnum: i8 [...]`   | `TINYINT` — refusé sous Postgres                  |
+| `NomEnum: i8 [...]`   | `TINYINT`, refusé sous Postgres                  |
 | `NomEnum: i16 [...]`  | `SMALLINT`                                        |
 | `NomEnum: i32 [...]`  | `INTEGER`                                         |
 | `NomEnum: i64 [...]`  | `BIGINT`                                          |
@@ -514,9 +514,9 @@ model! {
 
 | Type      | Extensions autorisées              | Champ de formulaire                       |
 |-----------|------------------------------------|-------------------------------------------|
-| `image`   | `jpg jpeg png gif webp avif`       | `MediaField::image` — contenu vérifié     |
-| `audio`   | `mp3 ogg oga wav m4a flac aac`     | `MediaField::audio` — contenu vérifié     |
-| `video`   | `mp4 webm mov ogv`                 | `MediaField::video` — contenu vérifié     |
+| `image`   | `jpg jpeg png gif webp avif`       | `MediaField::image`, contenu vérifié     |
+| `audio`   | `mp3 ogg oga wav m4a flac aac`     | `MediaField::audio`, contenu vérifié     |
+| `video`   | `mp4 webm mov ogv`                 | `MediaField::video`, contenu vérifié     |
 | `document`| `pdf doc docx txt odt`             | `FileField::document`                     |
 | `file`    | aucun filtre (sauf extensions actives : `.svg`, `.html`, `.js`…) | `FileField::any`                          |
 
@@ -543,23 +543,23 @@ relations: {
 | `has_one`        | ❌ code seul     | Relation 1-1                 |
 | `many_to_many`   | ❌ code seul     | Relation N-N via une table pivot déclarée à part |
 
-### `belongs_to` — la clé étrangère
+### `belongs_to` : la clé étrangère
 
 `belongs_to: cible via colonne [on_delete, on_update]` est la **seule** façon de déclarer une
 clé étrangère. Elle produit à la fois la contrainte SQL et la relation SeaORM :
 
-- **`cible`** est le module de l'entité visée — le fichier `cible.rs` de `src/entities/` — ou une
+- **`cible`** est le module de l'entité visée (le fichier `cible.rs` de `src/entities/`) ou une
   table du framework (`eihwaz_users`, …). Le nom du modèle en PascalCase est accepté aussi :
   `Cour` est converti en `cour`. La clé vise la **vraie table et la vraie clé
   primaire** de ce modèle, quel que soit son nom (`pk: code => i32` compris). Une cible
   introuvable est une erreur de `makemigrations`.
 - **`colonne`** doit être un champ déclaré du modèle (de préférence `Pk`, voir plus haut).
 - **Actions** entre crochets : la première pour `ON DELETE`, la seconde (facultative) pour
-  `ON UPDATE` — `cascade`, `set_null`, `restrict`, `set_default`, `no_action`. L'action `ON DELETE`
+  `ON UPDATE` : `cascade`, `set_null`, `restrict`, `set_default`, `no_action`. L'action `ON DELETE`
   est obligatoire : sans elle, erreur de compilation. Sans action `ON UPDATE`, c'est `no_action`. Une
   action inconnue est une erreur de compilation, et `set_null` exige une colonne `nullable`.
 - **Index** : `makemigrations` crée un index `idx_<table>_<colonne>` sur chaque colonne de
-  `belongs_to`, comme Django — sauf si la colonne est déjà `unique` ou en tête d'un index déclaré
+  `belongs_to`, comme Django, sauf si la colonne est déjà `unique` ou en tête d'un index déclaré
   dans `meta`.
 - **Cycles** : deux nouvelles tables qui se référencent l'une l'autre sont gérées. Sous SQLite,
   la clé reste dans le `CREATE TABLE` ; sous Postgres et MySQL, celle qui ferme le cycle est
@@ -570,7 +570,7 @@ clé étrangère. Elle produit à la fois la contrainte SQL et la relation SeaOR
 
 ---
 
-## Champs liste — `multichoice` et `checkbox`
+## Champs liste : `multichoice` et `checkbox`
 
 Un champ liste contient **plusieurs valeurs d'un enum**. `multichoice` est rendu en
 `<select multiple>`, `checkbox` en cases à cocher ; les deux se stockent et s'utilisent de la
@@ -680,14 +680,14 @@ meta: {
 
 ---
 
-## `extend!{}` — extension des tables framework
+## `extend!{}` : extension des tables framework
 
 Ajoute des colonnes à une table Runique et génère une entité SeaORM complète sur cette table.
 
 `extend!{}` produit deux choses :
 
-1. **Schema SQL** — `makemigrations` détecte le bloc et génère des instructions `ALTER TABLE ADD COLUMN`
-2. **Entité complète** — `Model`, `Column`, `Entity`, `Form`, `admin_from_form`, `admin_partial_update` couvrant **toutes** les colonnes de la table (colonnes de base + colonnes étendues)
+1. **Schema SQL** : `makemigrations` détecte le bloc et génère des instructions `ALTER TABLE ADD COLUMN`
+2. **Entité complète** : `Model`, `Column`, `Entity`, `Form`, `admin_from_form`, `admin_partial_update` couvrant **toutes** les colonnes de la table (colonnes de base + colonnes étendues)
 
 ```rust
 // src/entities/user_profile.rs
@@ -706,7 +706,7 @@ extend! {
 }
 ```
 
-> `extend!{}` exige **toujours** le mot-clé `fields:` avant le bloc de champs — contrairement à
+> `extend!{}` exige **toujours** le mot-clé `fields:` avant le bloc de champs, contrairement à
 > `model!{}` (bloc anonyme direct). Ce sont deux macros différentes, deux grammaires
 > différentes ; ne pas transposer la syntaxe de l'une à l'autre.
 
@@ -771,14 +771,14 @@ site.accounts_users(user_profiles())
 | ------- | ----------- |
 | `Model` | Struct avec toutes les colonnes (base + étendues) |
 | `Column` | Enum SeaORM pour les colonnes |
-| `Entity` | `EntityTrait` complet — utilisable avec `search!` |
+| `Entity` | `EntityTrait` complet, utilisable avec `search!` |
 | `Form` | Formulaire du modèle (`{Table}ModelForm`) couvrant toutes les colonnes |
 | `admin_from_form` | Construit un `ActiveModel` depuis les données du formulaire |
 | `admin_partial_update` | Construit un `ActiveModel` partiel pour la mise à jour |
 
 ### Requêtes depuis les vues
 
-L'entité générée est un `EntityTrait` SeaORM standard — `search!` fonctionne directement :
+L'entité générée est un `EntityTrait` SeaORM standard, donc `search!` fonctionne directement :
 
 ```rust
 // Tous les profils vérifiés

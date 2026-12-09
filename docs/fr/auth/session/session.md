@@ -10,7 +10,7 @@ use runique::prelude::*;
 
 ## Connexion
 
-### `login` — ouvrir la session
+### `login` : ouvrir la session
 
 Deux étapes : `authenticate_user` vérifie les identifiants (mot de passe, compte actif et activé), puis `login` inscrit le compte dans la session. `login` renouvelle l'identifiant de session et le jeton CSRF, et n'y écrit que l'id : le compte est relu en base à chaque requête (`request.user`).
 
@@ -35,7 +35,7 @@ match login(&session, &user, None, false).await {
 }
 ```
 
-> **Un compte chargé autrement** (après une inscription, un OAuth, un lien magique) se connecte avec le même `login`. Il doit venir du serveur — compte tout juste créé, identité vérifiée — jamais d'un id reçu dans la requête.
+> **Un compte chargé autrement** (après une inscription, un OAuth, un lien magique) se connecte avec le même `login`. Il doit venir du serveur (compte tout juste créé, identité vérifiée), jamais d'un id reçu dans la requête.
 
 ### Activer puis connecter
 
@@ -108,7 +108,7 @@ Elle supprime les sessions du compte en base (`eihwaz_sessions`), puis leurs cop
 
 > **Ce repli suppose que le modèle `RuniqueUser` renvoie la version.** Le modèle intégré le fait ; un modèle personnalisé doit implémenter `fn session_version(&self) -> i32` (lire la colonne du compte). Sans ça, la valeur par défaut du trait est `0`, la version ne change donc jamais du point de vue du contrôle, et la révocation **dans un store personnalisé ne se déclenche pas**. Le store par défaut n'est pas concerné : il supprime les lignes `eihwaz_sessions` par `user_id`, quelle que soit la version.
 
-Pour ne révoquer que les **autres** appareils en gardant la session courante, utilisez `invalidate_other_sessions(user_id, &cookie_id)` côté DB — c'est exactement ce que fait la [connexion exclusive](#connexion).
+Pour ne révoquer que les **autres** appareils en gardant la session courante, utilisez `invalidate_other_sessions(user_id, &cookie_id)` côté DB. C'est ce que fait la [connexion exclusive](#connexion).
 
 ---
 

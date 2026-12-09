@@ -1,4 +1,4 @@
-//! Tests de sécurité — collisions de session, isolation, nettoyage au login.
+//! Tests de sécurité : collisions de session, isolation, nettoyage au login.
 //!
 //! Ces tests vérifient les propriétés de sécurité critiques :
 //! - Un login avec un user différent nettoie la session précédente

@@ -26,7 +26,7 @@ pub async fn handler(request: Request) -> AppResult<Response> {
 
 ---
 
-## Configuration (builder — no `.env` variable)
+## Configuration (builder, no `.env` variable)
 
 Nothing controls the watermarks or the cleanup interval via `.env`: it's all builder-based.
 
@@ -45,7 +45,7 @@ Session cookies are configured with the following security attributes by default
 
 | Attribute | Value | Description |
 | --- | --- | --- |
-| `HttpOnly` | `true` | Always enabled — inaccessible to JavaScript |
+| `HttpOnly` | `true` | Always enabled, inaccessible to JavaScript |
 | `SameSite` | `Strict` | Blocks cross-site requests |
 | `Secure` | `true` in production | HTTPS only (disabled with `RUNIQUE_ENV=dev`) |
 

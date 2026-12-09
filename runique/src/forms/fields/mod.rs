@@ -1,4 +1,4 @@
-//! Form field types — text, number, boolean, choice, datetime, file, media, binary, hidden, special.
+//! Form field types: text, number, boolean, choice, datetime, file, media, binary, hidden, special.
 
 // Defined before the modules below so they all see it.
 /// What every field type repeats: access to its `base` config and, unless the

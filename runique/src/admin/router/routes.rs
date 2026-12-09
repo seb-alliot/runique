@@ -155,7 +155,7 @@ struct AdminLogin {
 }
 
 /// Builds the complete admin Axum router: public login routes, protected
-/// dashboard/history/logout routes, and the CRUD router of the registered models —
+/// dashboard/history/logout routes, and the CRUD router of the registered models,
 /// all mounted under the resolved public prefix (`mount_prefix` + admin's own
 /// `path`) and wrapped with the auth-required, session-loading and
 /// `X-Robots-Tag: noindex` layers.

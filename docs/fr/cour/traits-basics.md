@@ -1,4 +1,4 @@
-# Traits — Les bases
+# Traits : les bases
 > Un trait décrit un comportement que plusieurs types peuvent partager. Ce cours montre comment en définir, en implémenter, les utiliser en paramètre, et implémenter les traits de la bibliothèque standard.
 
 ## Objectifs
@@ -671,7 +671,7 @@ Note : un trait avec une **constante associée** n'est pas utilisable en `dyn Ta
 
 ## 15. Exercices pratiques
 
-### Exercice 1 — trait `Convertible`
+### Exercice 1 : trait `Convertible`
 
 Définis `Convertible` avec `fn en_texte(&self) -> String` et une méthode par défaut `fn en_texte_majuscules(&self) -> String`. Implémente-le pour `i32` et pour une struct `Personne { nom: String }`.
 
@@ -695,7 +695,7 @@ impl Convertible for Personne {
 }
 ```
 
-### Exercice 2 — `FromStr` et `Display`
+### Exercice 2 : `FromStr` et `Display`
 
 Écris `struct Version { majeur: u32, mineur: u32 }` qui se lit depuis `"4.0"` et s'affiche `"4.0"`.
 
@@ -729,7 +729,7 @@ assert_eq!(v.to_string(), "4.0");
 
 `ok_or("...")?` et `map_err(|_| "...")?` fonctionnent ici parce que `String: From<&str>` : `?` convertit le `&str` en `String`.
 
-### Exercice 3 — tri par un ordre choisi
+### Exercice 3 : tri par un ordre choisi
 
 Trie un `Vec<Version>` de la plus récente à la plus ancienne, sans implémenter `Ord`, puis en l'implémentant.
 

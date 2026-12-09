@@ -11,7 +11,7 @@ pub trait RuniqueUser: Send + Sync {
     fn email(&self) -> &str;
     /// Whether the account is enabled. Inactive users cannot log in.
     fn is_active(&self) -> bool;
-    /// Full admin access — bypasses all permission checks.
+    /// Full admin access: bypasses all permission checks.
     fn is_superuser(&self) -> bool;
 
     /// Whether the account may sign in. Default: `is_active()`. The built-in

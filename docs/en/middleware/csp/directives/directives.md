@@ -1,6 +1,6 @@
 # CSP Directives
 
-Each CSP directive is configurable via the builder — environment variables are no longer used.
+Each CSP directive is configurable via the builder; environment variables are no longer used.
 
 ---
 
@@ -21,7 +21,7 @@ Each CSP directive is configurable via the builder — environment variables are
 | `.base_uri(vec![...])` | `base-uri` | `'self'` |
 | `.form_action(vec![...])` | `form-action` | `'self'` |
 
-`style-src` includes `'unsafe-inline'` by default — required for libraries like htmx that inject inline styles (`style="display:none"`) without a nonce.
+`style-src` includes `'unsafe-inline'` by default, required for libraries like htmx that inject inline styles (`style="display:none"`) without a nonce.
 
 ### Toggles
 
@@ -35,15 +35,15 @@ HSTS, X-Frame-Options, COEP, COOP, CORP, and the per-request nonce (injected int
 
 | Builder method | Description |
 | --- | --- |
-| `.policy(SecurityPolicy::default())` | Default policy — `'self'` on most directives (`default-src`/`object-src`/`frame-src`/`frame-ancestors` stay `'none'`) |
-| `.policy(SecurityPolicy::strict())` | Strict — `upgrade-insecure-requests`, `frame-ancestors 'none'` |
-| `.policy(SecurityPolicy::permissive())` | Permissive — `unsafe-eval` allowed, images from `https:` |
+| `.policy(SecurityPolicy::default())` | Default policy, `'self'` on most directives (`default-src`/`object-src`/`frame-src`/`frame-ancestors` stay `'none'`) |
+| `.policy(SecurityPolicy::strict())` | Strict, `upgrade-insecure-requests`, `frame-ancestors 'none'` |
+| `.policy(SecurityPolicy::permissive())` | Permissive, `unsafe-eval` allowed, images from `https:` |
 
 ---
 
 ## Common examples
 
-### Minimal — CSP enabled with no customization
+### Minimal: CSP enabled with no customization
 
 ```rust,ignore
 RuniqueApp::builder(config)
@@ -133,7 +133,7 @@ RuniqueApp::builder(config)
 
 ## Nonce behavior on `script-src` and `style-src`
 
-The nonce is always active — on every response:
+The nonce is always active, on every response:
 
 - `'nonce-{value}'` is automatically appended to `script-src` and `style-src`
 - `'unsafe-inline'` is **automatically removed** from those directives if present
@@ -149,4 +149,4 @@ Content-Security-Policy: default-src 'none'; script-src 'self' 'nonce-abc123'; s
 
 ## Back
 
-- [CSP — Overview](/docs/en/middleware/csp)
+- [CSP: overview](/docs/en/middleware/csp)

@@ -1,4 +1,4 @@
-//! Reads the `extend!{}` blocks of a Rust source file — the fields an app adds
+//! Reads the `extend!{}` blocks of a Rust source file: the fields an app adds
 //! to a framework table. Parsed by `runique_dsl`, like the `extend!{}` macro.
 //!
 //! ```rust,ignore
@@ -22,7 +22,7 @@ use crate::migration::{
 };
 
 /// Parses all `extend!{}` blocks in a Rust source file, one [`ParsedSchema`]
-/// per block, with `primary_key = None` — these extend existing tables. An
+/// per block, with `primary_key = None`, since these extend existing tables. An
 /// error when the file isn't valid Rust or a block doesn't parse.
 pub fn parse_extend_blocks_from_source(source: &str) -> Result<Vec<ParsedSchema>> {
     let file = syn::parse_str::<syn::File>(source).map_err(|e| anyhow::anyhow!(located(&e)))?;

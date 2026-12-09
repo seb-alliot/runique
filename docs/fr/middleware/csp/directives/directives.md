@@ -1,6 +1,6 @@
 # Directives CSP
 
-Chaque directive CSP est configurable via le builder — plus via variables d'environnement.
+Chaque directive CSP est configurable via le builder, et plus par variables d'environnement.
 
 ---
 
@@ -21,7 +21,7 @@ Chaque directive CSP est configurable via le builder — plus via variables d'en
 | `.base_uri(vec![...])` | `base-uri` | `'self'` |
 | `.form_action(vec![...])` | `form-action` | `'self'` |
 
-`style-src` inclut `'unsafe-inline'` par défaut — nécessaire pour des bibliothèques comme htmx qui injectent des styles inline (`style="display:none"`) sans nonce.
+`style-src` inclut `'unsafe-inline'` par défaut, nécessaire pour des bibliothèques comme htmx qui injectent des styles inline (`style="display:none"`) sans nonce.
 
 ### Toggles
 
@@ -35,15 +35,15 @@ HSTS, X-Frame-Options, COEP, COOP, CORP, et le nonce par requête (injecté dans
 
 | Méthode builder | Description |
 | --- | --- |
-| `.policy(SecurityPolicy::default())` | Politique par défaut — `'self'` sur la plupart des directives (`default-src`/`object-src`/`frame-src`/`frame-ancestors` restent `'none'`) |
-| `.policy(SecurityPolicy::strict())` | Strict — `upgrade-insecure-requests`, `frame-ancestors 'none'` |
-| `.policy(SecurityPolicy::permissive())` | Permissif — `unsafe-eval` autorisé, images depuis `https:` |
+| `.policy(SecurityPolicy::default())` | Politique par défaut, `'self'` sur la plupart des directives (`default-src`/`object-src`/`frame-src`/`frame-ancestors` restent `'none'`) |
+| `.policy(SecurityPolicy::strict())` | Strict, `upgrade-insecure-requests`, `frame-ancestors 'none'` |
+| `.policy(SecurityPolicy::permissive())` | Permissif, `unsafe-eval` autorisé, images depuis `https:` |
 
 ---
 
 ## Exemples courants
 
-### Minimal — CSP activée sans personnalisation
+### Minimal : CSP activée sans personnalisation
 
 ```rust,ignore
 RuniqueApp::builder(config)
@@ -133,7 +133,7 @@ RuniqueApp::builder(config)
 
 ## Comportement du nonce sur `script-src` et `style-src`
 
-Le nonce est toujours actif — sur toutes les réponses :
+Le nonce est toujours actif, sur toutes les réponses :
 
 - `'nonce-{valeur}'` est ajouté automatiquement à `script-src` et `style-src`
 - `'unsafe-inline'` est **retiré automatiquement** de ces directives si présent
@@ -149,4 +149,4 @@ Content-Security-Policy: default-src 'none'; script-src 'self' 'nonce-abc123'; s
 
 ## Retour
 
-- [CSP — Vue d'ensemble](/docs/fr/middleware/csp)
+- [CSP : vue d'ensemble](/docs/fr/middleware/csp)

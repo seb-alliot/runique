@@ -1,4 +1,4 @@
-//! Tests — Session Auth (login, logout, is_authenticated)
+//! Tests : Session Auth (login, logout, is_authenticated)
 //!
 //! Ces tests utilisent un router Axum minimal avec MemoryStore pour créer
 //! de vraies sessions sans démarrer de serveur persistant.

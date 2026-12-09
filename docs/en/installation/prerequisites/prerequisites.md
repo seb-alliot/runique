@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-- **Rust 1.94+** — [install rustup](https://rustup.rs/)
+- **Rust 1.94+**: [install rustup](https://rustup.rs/)
 - A database: **SQLite** (nothing to install, the default), **PostgreSQL 12+**, or **MySQL**
 
 ```bash

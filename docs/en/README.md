@@ -1,4 +1,4 @@
-# Runique — the Django developer experience, in type-safe Rust
+# Runique: Django's developer experience in type-safe Rust
 
 ![Rust](https://img.shields.io/badge/rust-1.94%2B-orange)
 ![Tests passing](https://img.shields.io/badge/tests-3702%20passing-green)
@@ -8,9 +8,9 @@
 [![GitHub stars](https://img.shields.io/github/stars/seb-alliot/runique?style=social)](https://github.com/seb-alliot/runique)
 [![Runique](https://img.shields.io/badge/Runique-brightgreen)](https://runique.io)
 
-Declare a model once, and you get the database table, the migration, a type-safe form, and a full admin panel — no extra wiring. Runique brings Django's productivity to Rust without asking you to give up Rust's safety or performance. It's built on Axum, SeaORM and Tera, and it stays out of your way once the boilerplate is gone.
+Declare a model once and you get the database table, the migration, a type-safe form and an admin panel, with no extra wiring. Runique brings Django's productivity to Rust and keeps Rust's safety and performance. It is built on Axum, SeaORM and Tera.
 
-> **Status, plainly:** active development. The framework crate (`runique`) is the source of truth; `demo-app` is a real application exercised against it, not a toy. The admin panel is in **preview**. Nothing below is dressed up — see the [known limits](https://runique.io/docs/en/limites) for the unfiltered version.
+> **Status:** active development. The framework crate (`runique`) is the source of truth; `demo-app` is a real application built against it. The admin panel is in **preview**. The [known limits](https://runique.io/docs/en/limites) list what is missing.
 
 🌍 **Languages**: English | [Français](https://runique.io/readme/fr)
 
@@ -18,7 +18,7 @@ Documentation, comments and tests written with an AI: [why](https://runique.io/a
 
 ---
 
-## Declarative macros, not boilerplate
+## Declarative macros
 
 ```rust
 model! {
@@ -36,7 +36,7 @@ model! {
 }
 ```
 
-`model!` generates the SeaORM entity (`article::Model`) and its SQL migration (`runique makemigrations`) from the same declaration. Pair it with `#[form]` and you get a matching type-safe form, validated server-side and derivable straight from the schema. Register the resource with the typed `ModelAdmin` builder and the CRUD panel is already there — list view, search, filters, permissions, all of it:
+`model!` generates the SeaORM entity (`article::Model`) and its SQL migration (`runique makemigrations`) from the same declaration. Pair it with `#[form]` and you get a matching type-safe form, validated server-side and derivable straight from the schema. Register the resource with the typed `ModelAdmin` builder and you get the CRUD panel, with list view, search, filters and permissions:
 
 ```rust
 use runique::admin::ModelAdmin;
@@ -60,7 +60,7 @@ fn articles() -> ModelAdmin<article::Entity> {
 
 ## Why Runique
 
-Rust already has fast, low-level building blocks for the web — what it doesn't have is a framework that gives you Django's day-to-day productivity out of the box. Wiring an ORM, a template engine, a forms layer and an admin together yourself is a project of its own before you've written a single feature. Runique does that wiring for you, following one set of conventions, so the time goes into your app instead of your plumbing — and you keep Rust's type safety and performance the whole way through.
+Rust has fast, low-level building blocks for the web, but no framework with Django's day-to-day productivity built in. Wiring an ORM, a template engine, a forms layer and an admin together is a project of its own before the first feature. Runique does that wiring with one set of conventions, and keeps Rust's type safety and performance.
 
 | Django (Python) | Runique (Rust) |
 |---|---|
@@ -78,7 +78,7 @@ For the full picture: [Runique vs Django](https://runique.io/comparatif/runique-
 
 ## Security by default
 
-None of this is bolted on afterward — it's part of the base you start from:
+These come with the framework, on by default:
 
 - CSRF protection compares tokens in constant time (`ct_eq`), so timing can't leak a match, and a form sent from another site is refused before the handler
 - CSP ships with a per-response nonce, configurable through the builder
@@ -110,8 +110,8 @@ runique migration up # creates the framework's tables (accounts, sessions, right
 cargo run            # your app is a normal Rust binary
 ```
 
-> Prefer plain `cargo run`. Wire the admin with `.with_admin(...)` and the
-> typed `ModelAdmin` builder in `src/admin.rs` — no code generation step
+> Run the app with plain `cargo run`. The admin is wired with `.with_admin(...)` and the
+> typed `ModelAdmin` builder in `src/admin.rs`, with no code generation step
 > (see [Admin (preview)](#admin-preview)).
 
 A trimmed-down `main.rs` (the full version lives in `demo-app/src/main.rs`):
@@ -155,9 +155,9 @@ For the full walkthrough: [Installation](https://runique.io/docs/en/installation
 
 ## What's in this repository
 
-- `runique/` — the framework crate itself, the product and the source of truth
-- `demo-app/` — a real application built against the framework, used to validate it
-- `docs/` — documentation in English and French
+- `runique/`: the framework crate, the product and the source of truth
+- `demo-app/`: an application built against the framework, used to validate it
+- `docs/`: documentation in English and French
 
 Workspace version (source of truth): **4.1.0-preview**, in development. Last version published on crates.io: **4.0.0**.
 
@@ -179,7 +179,7 @@ There is no `runique start`: the app is a normal Rust binary (`cargo run`). Admi
 
 ## Admin (preview)
 
-Admin is a typed builder — no macro, no generated files under `src/admins/`.
+The admin is a typed builder: no macro, no generated files under `src/admins/`.
 
 1. declare each resource with `ModelAdmin::<Entity>::new()` in `src/admin.rs`
 2. register them on `AdminSite` via `.with_admin(admin::config)` in `main`
@@ -195,13 +195,13 @@ Admin docs: [Admin](https://runique.io/docs/en/admin)
 
 Enabled by default: `orm`, which brings SeaORM (entities, queries, migrations, sessions) but **no database driver**: a build with `orm` alone compiles, but neither the app nor `makemigrations` can connect to anything.
 
-Pick exactly one backend explicitly: `sqlite`, `postgres`, `mysql` (mutually exclusive — enabling two at once is a compile error). Each one enables `orm` too, so `features = ["postgres"]` is enough. The `all-databases` feature stays available for multi-engine tooling that needs to talk to every backend at once.
+Pick exactly one backend explicitly: `sqlite`, `postgres`, `mysql` (mutually exclusive: enabling two at once is a compile error). Each one enables `orm` too, so `features = ["postgres"]` is enough. The `all-databases` feature stays available for multi-engine tooling that needs to talk to every backend at once.
 
 ---
 
 ## Sessions
 
-`CleaningMemoryStore` stands in for the default `MemoryStore`, adding automatic cleanup of expired sessions, a two-tier watermark (128 MB / 256 MB) to keep memory bounded, and priority for authenticated sessions — they're the last to be purged under pressure, and they survive restarts through an encrypted database fallback.
+`CleaningMemoryStore` stands in for the default `MemoryStore`, adding automatic cleanup of expired sessions, a two-tier watermark (128 MB / 256 MB) to keep memory bounded, and priority for authenticated sessions: they are purged last under memory pressure, and survive restarts through an encrypted database fallback.
 
 Full reference: [Sessions](https://runique.io/docs/en/session)
 
@@ -241,10 +241,10 @@ Full per-file breakdown: [docs/couverture_test.md](docs/couverture_test.md)
 
 ## Project status & resources
 
-- [Project status](https://github.com/seb-alliot/runique/blob/main/docs/en/PROJECT_STATUS.en.md) — progress of versions 4.1 and 4.2
+- [Project status](https://github.com/seb-alliot/runique/blob/main/docs/en/PROJECT_STATUS.en.md): progress of versions 4.1 and 4.2
 - [Changelog](https://github.com/seb-alliot/runique/blob/main/docs/en/CHANGELOG.md)
 - [Upgrading from 3.0 to 4.0](https://github.com/seb-alliot/runique/blob/main/docs/en/MIGRATION-4.0.md)
-- [Runique vs Django — feature comparison](https://runique.io/comparatif/runique-vs-django)
+- [Runique vs Django: feature comparison](https://runique.io/comparatif/runique-vs-django)
 - [Crates.io](https://crates.io/crates/runique)
 - [Security policy](https://github.com/seb-alliot/runique/blob/main/SECURITY.md)
 
@@ -252,4 +252,4 @@ Full per-file breakdown: [docs/couverture_test.md](docs/couverture_test.md)
 
 ## License
 
-MIT — see [LICENSE](https://github.com/seb-alliot/runique/blob/main/LICENSE)
+MIT, see [LICENSE](https://github.com/seb-alliot/runique/blob/main/LICENSE)

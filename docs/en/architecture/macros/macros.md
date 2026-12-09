@@ -82,7 +82,7 @@ pub async fn contact(mut request: Request) -> AppResult<Response> {
 }
 ```
 
-> `success!` / `error!` / `info!` / `warning!` write to the session (visible after a redirect). `flash_now!` produces an immediate message without a session — useful when re-rendering the same page without redirecting.
+> `success!` / `error!` / `info!` / `warning!` write to the session (visible after a redirect). `flash_now!` produces an immediate message without a session, useful when re-rendering the same page without redirecting.
 
 ---
 

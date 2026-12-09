@@ -1,4 +1,4 @@
-//! Enum types declared in `enums:` — the Rust enums, and the label
+//! Enum types declared in `enums:`: the Rust enums, and the label
 //! resolver the admin display layer uses.
 use proc_macro2::TokenStream as TokenStream2;
 use quote::quote;
@@ -7,7 +7,7 @@ use runique_i18n::keys::crates::derive_form::error;
 
 use crate::model::{ast::*, utils::*};
 
-/// Generates `apply_enum_labels(row)` — rewrites this model's enum columns of a
+/// Generates `apply_enum_labels(row)`: rewrites this model's enum columns of a
 /// serialized JSON row to their display label (`Display` = the DSL label). Called
 /// by the admin display layer (list/detail/delete), never on the edit-form data
 /// path which needs the raw db value to pre-select the right choice. No-op when

@@ -1,4 +1,4 @@
-//! Tests — the routes declared `admin` in `urlpatterns!`: their boundary, which
+//! Tests: the routes declared `admin` in `urlpatterns!`: their boundary, which
 //! lives at the site's own paths (a refusal must neither show the admin's
 //! prefix to a stranger nor close a site session), the `Detail` override, and
 //! the forms the macro accepts.
@@ -66,7 +66,7 @@ const ORPHAN_STAFF_MEMBER: u32 = 5;
 const IDLE_STAFF_MEMBER: u32 = 6;
 
 /// Accounts: an admin, a member without any group, a superuser, and three
-/// members of a staff group — one whose responsable is the admin (the group
+/// members of a staff group: one whose responsable is the admin (the group
 /// counts), one whose responsable is a plain member (it doesn't: rule A), one
 /// whose group is disabled.
 async fn seed(dbc: &runique::sea_orm::DatabaseConnection) {
@@ -933,7 +933,7 @@ async fn a_refused_write_comes_back_on_the_form() {
 }
 
 /// The same handler on a route that isn't declared `admin`: no gate, SeaORM
-/// writes, whoever asks — the handler's own check is the developer's.
+/// writes, whoever asks; the handler's own check is the developer's.
 #[tokio::test]
 #[serial]
 async fn outside_the_constraint_the_same_handler_writes_without_the_gate() {

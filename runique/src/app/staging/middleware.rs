@@ -167,11 +167,11 @@ impl MiddlewareStaging {
     /// Configures the Content Security Policy via a closure.
     ///
     /// The closure receives a [`CspConfig`] and returns the configured `CspConfig`.
-    /// CSP is always active (`security_headers_middleware` runs unconditionally) —
+    /// CSP is always active (`security_headers_middleware` runs unconditionally):
     /// this only lets you customize the policy's directives; there is currently
     /// no way to disable CSP entirely.
     ///
-    /// # Example — custom configuration
+    /// # Example: custom configuration
     /// ```rust,ignore
     /// .middleware(|m| {
     ///     m.with_csp(|c| {
@@ -182,7 +182,7 @@ impl MiddlewareStaging {
     /// })
     /// ```
     ///
-    /// # Example — strict preset
+    /// # Example: strict preset
     /// ```rust,ignore
     /// use runique::middleware::SecurityPolicy;
     ///
@@ -193,7 +193,7 @@ impl MiddlewareStaging {
     /// })
     /// ```
     ///
-    /// # Example — CSP with defaults only
+    /// # Example: CSP with defaults only
     /// ```rust,ignore
     /// .middleware(|m| m.with_csp(|c| c))
     /// ```
@@ -283,7 +283,7 @@ impl MiddlewareStaging {
     /// Enables or disables exclusive login (only one device at a time).
     ///
     /// Defaults to `false`. If `true`, any new connection automatically invalidates
-    /// existing sessions of the same user — without modifying handlers.
+    /// existing sessions of the same user, without modifying handlers.
     ///
     /// # Example
     /// ```rust,ignore
@@ -327,7 +327,7 @@ impl MiddlewareStaging {
 
     /// Adds a custom middleware.
     ///
-    /// Automatic position: `len + 1` — always AFTER all
+    /// Automatic position: `len + 1`, always AFTER all
     /// built-in middlewares, closest to the handler.
     ///
     /// If multiple customs are added, they are placed in
@@ -349,7 +349,7 @@ impl MiddlewareStaging {
     /// Enables the anti-bot honeypot middleware.
     ///
     /// Injects a rotating hidden field into every form. On POST, if the field
-    /// is filled the form is automatically marked invalid — no handler change needed.
+    /// is filled the form is automatically marked invalid, with no handler change needed.
     pub fn with_anti_bot(mut self) -> Self {
         self.anti_bot = true;
         self
@@ -374,7 +374,7 @@ impl MiddlewareStaging {
     /// Exempts paths from CSRF validation.
     ///
     /// Use this for endpoints that receive signed third-party requests
-    /// (Stripe, GitHub webhooks, etc.) — these endpoints must implement their
+    /// (Stripe, GitHub webhooks, etc.); these endpoints must implement their
     /// own signature check in place of CSRF.
     ///
     /// # Example
@@ -419,7 +419,7 @@ impl MiddlewareStaging {
     /// Disabled by default. Call `.origin()` or `.any_origin()` to enable it.
     /// Combining `any_origin()` + `allow_credentials(true)` triggers a `BuildError`.
     ///
-    /// # Example — authenticated cross-origin frontend
+    /// # Example: authenticated cross-origin frontend
     /// ```rust,ignore
     /// .middleware(|m| {
     ///     m.with_cors(|c| {
@@ -429,7 +429,7 @@ impl MiddlewareStaging {
     /// })
     /// ```
     ///
-    /// # Example — public API without a session
+    /// # Example: public API without a session
     /// ```rust,ignore
     /// m.with_cors(|c| c.any_origin())
     /// ```
@@ -475,7 +475,7 @@ impl MiddlewareStaging {
     /// Starts from a secure default (private networks: RFC 1918 + loopback).
     /// The middleware always runs and injects `ClientIp` into every request.
     ///
-    /// # Example — behind nginx + Cloudflare
+    /// # Example: behind nginx + Cloudflare
     /// ```rust,ignore
     /// .middleware(|m| {
     ///     m.with_trusted_proxies(|t| {
@@ -485,7 +485,7 @@ impl MiddlewareStaging {
     /// })
     /// ```
     ///
-    /// # Example — direct internet exposure (no proxy)
+    /// # Example: direct internet exposure (no proxy)
     /// ```rust,ignore
     /// m.with_trusted_proxies(|t| t.none())
     /// ```

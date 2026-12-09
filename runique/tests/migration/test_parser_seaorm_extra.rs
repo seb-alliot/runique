@@ -1,4 +1,4 @@
-//! Tests supplémentaires — parser_seaorm (FK, indexes, types variés)
+//! Tests supplémentaires : parser_seaorm (FK, indexes, types variés)
 
 use runique_cli::migration::parse_seaorm_source;
 

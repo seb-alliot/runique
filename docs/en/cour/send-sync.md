@@ -468,7 +468,7 @@ In ordinary application code, you **never** need `unsafe impl Send`: if the comp
 
 ## 12. Exercises
 
-### Exercise 1 — fix it
+### Exercise 1: fix it
 
 This code does not compile. Fix it in two ways.
 
@@ -500,7 +500,7 @@ fn main2() {
 }
 ```
 
-### Exercise 2 — non-`Send` future
+### Exercise 2: non-`Send` future
 
 Why can this function not be passed to `tokio::spawn`? Fix it.
 
@@ -524,7 +524,7 @@ async fn add(state: std::sync::Arc<std::sync::Mutex<Vec<u32>>>) {
 
 Warning: between the two `push` calls, another task can modify the `Vec`. If both additions must be atomic together, you need a `tokio::sync::Mutex` held during the wait.
 
-### Exercise 3 — shared trait object
+### Exercise 3: shared trait object
 
 Declare an application state that contains a `Box<dyn Storage>` usable from several tokio tasks.
 

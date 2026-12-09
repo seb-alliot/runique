@@ -14,7 +14,7 @@ Guide pas à pas pour activer l'interface d'administration avec le builder `Mode
 - Des modèles déclarés via `model!` (entités SeaORM générées)
 - Un mailer complet dans le `.env` (`EMAIL_BACKEND=console` suffit en développement) pour créer des comptes depuis l'admin : sans lui, l'admin refuse la création. Voir [Création d'utilisateurs](/docs/fr/admin/user-creation)
 
-## Étape 1 — Créer `src/admin.rs`
+## Étape 1 : créer `src/admin.rs`
 
 Une fonction de config reçoit `AdminStaging` et enregistre les modèles :
 
@@ -63,7 +63,7 @@ Points importants :
 - `register(...)` ajoute un modèle métier. **Enregistrez tous vos `model!{}`** : au démarrage, les droits qui visent un modèle non enregistré (ceux des groupes comme les grilles des admins) sont **supprimés définitivement** de la base.
 - Comptes et groupes existent déjà côté framework ; tu n'as pas à les recréer
 
-## Étape 2 — Déclarer le module
+## Étape 2 : déclarer le module
 
 ```rust
 // src/main.rs
@@ -72,7 +72,7 @@ mod admin;
 
 Plus de dossier `src/admins/` généré : tout vit dans ton `admin.rs`.
 
-## Étape 3 — Câbler `.with_admin()`
+## Étape 3 : câbler `.with_admin()`
 
 ```rust
 use runique::app::builder::RuniqueAppBuilder as builder;

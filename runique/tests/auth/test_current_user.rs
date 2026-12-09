@@ -1,4 +1,4 @@
-//! Tests — CurrentUser
+//! Tests : CurrentUser
 //! Couvre : rights_on (union des groupes), can_access_resource, can_access_admin
 
 use runique::auth::{

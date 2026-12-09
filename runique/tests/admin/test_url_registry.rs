@@ -1,4 +1,4 @@
-//! Tests — URL Resolution (LinkFunction Tera)
+//! Tests : URL Resolution (LinkFunction Tera)
 //! Couvre : reverse via LinkFunction, substitution de paramètres dynamiques
 //! Bug fix vérifié : link() ignorait les paramètres dynamiques {id}, {slug}, etc.
 //!

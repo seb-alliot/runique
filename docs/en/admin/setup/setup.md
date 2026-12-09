@@ -14,7 +14,7 @@ Step-by-step guide to enable the admin with the `ModelAdmin` builder.
 - Models declared via `model!` (generated SeaORM entities)
 - A complete mailer in `.env` (`EMAIL_BACKEND=console` is enough in development) to create accounts from the admin: without it, the admin refuses the creation. See [User creation](/docs/en/admin/user-creation)
 
-## Step 1 — Create `src/admin.rs`
+## Step 1: create `src/admin.rs`
 
 A config function takes `AdminStaging` and registers models:
 
@@ -63,7 +63,7 @@ Notes:
 - `register(...)` adds a business model. **Register every `model!{}`**: at boot, the rights targeting an unregistered model (the groups' as well as the admins' grids) are **permanently deleted** from the database.
 - Accounts and groups already exist in the framework; you do not recreate them
 
-## Step 2 — Declare the module
+## Step 2: declare the module
 
 ```rust
 // src/main.rs
@@ -72,7 +72,7 @@ mod admin;
 
 No generated `src/admins/` folder: everything lives in your `admin.rs`.
 
-## Step 3 — Wire `.with_admin()`
+## Step 3: wire `.with_admin()`
 
 ```rust
 use runique::app::builder::RuniqueAppBuilder as builder;

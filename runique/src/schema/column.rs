@@ -1,9 +1,9 @@
-//! Table column definition — type, constraints, validation.
+//! Table column definition: type, constraints, validation.
 //!
 //! [`ColumnDef`] is the entry point. It follows the builder pattern:
 //! `ColumnDef::new("slug").varchar(200).unique().nullable()`.
 //! The [`ColumnDef::to_form_field`] method automatically generates the appropriate form field.
-/// What a file column takes — drives the form widget and the allowed
+/// What a file column takes. It drives the form widget and the allowed
 /// extension whitelist when the schema rebuilds a `FileField`. The DSL's own
 /// type: a model declares it, the schema carries it as it was read.
 pub use runique_dsl::ast::UploadType;
@@ -54,7 +54,7 @@ pub struct ColumnDef {
     pub min_value: Option<i64>,
     pub max_float: Option<f64>,
     pub min_float: Option<f64>,
-    /// File upload metadata — pure form concern.
+    /// File upload metadata, a pure form concern.
     pub is_file: bool,
     pub upload_type: Option<UploadType>,
     pub max_size: Option<u64>, // bytes
@@ -381,7 +381,7 @@ impl ColumnDef {
         self
     }
 
-    /// Excludes the column from generated form fields — it exists on the
+    /// Excludes the column from generated form fields: it exists on the
     /// model but not in the schema.
     pub fn ignore(mut self) -> Self {
         self.ignored = true;
@@ -411,7 +411,7 @@ impl ColumnDef {
     }
 
     /// Choices of an enum column for its form field, as `(stored value,
-    /// label shown)` — without touching the SQL type, which only Postgres
+    /// label shown)`, without touching the SQL type, which only Postgres
     /// makes a native enum.
     pub fn choices(mut self, choices: Vec<(String, String)>) -> Self {
         (self.enum_variants, self.enum_labels) = choices.into_iter().unzip();

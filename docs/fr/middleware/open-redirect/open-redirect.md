@@ -14,8 +14,8 @@ Protège contre les attaques de phishing où un attaquant forge un lien du type
 
 Une destination de redirection est considérée sûre si :
 
-- C'est un **chemin relatif** (`/tableau-de-bord`, `../profil`) — toujours sûr
-- L'hôte est **localhost ou loopback** (`localhost`, `127.x.x.x`, `[::1]`, IPv6 mappé IPv4) — toujours sûr
+- C'est un **chemin relatif** (`/tableau-de-bord`, `../profil`) : toujours sûr
+- L'hôte est **localhost ou loopback** (`localhost`, `127.x.x.x`, `[::1]`, IPv6 mappé IPv4) : toujours sûr
 - L'hôte correspond à une entrée de **`with_allowed_hosts`** (exact ou sous-domaine wildcard)
 
 Toute autre URL absolue est bloquée avec HTTP 400.
@@ -24,7 +24,7 @@ Toute autre URL absolue est bloquée avec HTTP 400.
 
 ## Configuration
 
-Pas de configuration dédiée — le middleware lit `with_allowed_hosts` automatiquement :
+Pas de configuration dédiée : le middleware lit `with_allowed_hosts` automatiquement :
 
 ```rust
 .middleware(|m| {

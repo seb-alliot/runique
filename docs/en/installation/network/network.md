@@ -6,7 +6,7 @@ Runique natively supports **HTTP/1.1** and **HTTP/2** via Axum/Hyper.
 
 ### HTTP/2 and the `Host` header
 
-HTTP/2 does not send a `Host` header — it uses the `:authority` pseudo-header instead.
+HTTP/2 does not send a `Host` header; it uses the `:authority` pseudo-header instead.
 Runique handles this automatically: the `allowed_hosts` middleware and the HTTPS redirect
 middleware first read the `Host` header, then fall back to `request.uri().authority()`
 when absent.
@@ -44,7 +44,7 @@ ACME_CERTS_DIR=/absolute/path/to/certs   # default: ./certs
 ```
 
 > `ACME_CERTS_DIR` should be an **absolute path** in production. A relative path
-> depends on the systemd `WorkingDirectory` — if not set correctly, the certificate
+> depends on the systemd `WorkingDirectory`: if it is wrong, the certificate
 > is not found and the server crashes on every restart.
 >
 > If `ACME_ENABLED=true` but the `acme` feature is not compiled in, Runique
@@ -52,9 +52,9 @@ ACME_CERTS_DIR=/absolute/path/to/certs   # default: ./certs
 
 **Renewal.** The certificate (90 days) is checked at startup, then every 12 hours. After 60 days, Runique asks for a new one, writes it to `ACME_CERTS_DIR` and reloads it without restarting the server. When the request fails, the current certificate is kept and the failure is logged: the next attempt comes 12 hours later.
 
-### Limitation — one site per machine
+### Limitation: one site per machine
 
-ACME requires **exclusive use of port 80**. If multiple applications run on the same server, only one can use ACME — the others cannot obtain their certificates simultaneously.
+ACME requires **exclusive use of port 80**. If multiple applications run on the same server, only one can use ACME; the others cannot obtain their certificates simultaneously.
 
 In a multi-site setup, use a reverse proxy (nginx, Caddy) that manages Let's Encrypt itself, and run each Runique instance on a separate internal port with `ACME_ENABLED=false`.
 
@@ -94,7 +94,7 @@ HTTPS redirection can be done by the proxy, by Runique (`ENFORCE_HTTPS=true`), o
 both without a double redirect: see [Forced HTTPS](/docs/en/middleware/csp).
 The proxy must pass `Host` and `X-Forwarded-Proto`.
 
-## Nginx — recommended production configuration
+## Nginx: recommended production configuration
 
 ### TLS hardening
 
@@ -111,7 +111,7 @@ server_tokens off;
 
 Runique injects its security headers (CSP, HSTS, `X-Content-Type-Options`, etc.)
 into every response it generates. But files served directly by Nginx via `alias`
-(a `location /media/` block) **bypass Runique entirely** — Nginx must add the
+(a `location /media/` block) **bypass Runique entirely**: nginx must add the
 security headers itself.
 
 ```nginx

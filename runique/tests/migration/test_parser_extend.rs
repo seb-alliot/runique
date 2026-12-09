@@ -1,4 +1,4 @@
-//! Tests — migration/utils/parser_extend
+//! Tests : migration/utils/parser_extend
 //! Couvre : parse_extend_blocks_from_source
 
 use runique_cli::migration::parse_extend_blocks_from_source;

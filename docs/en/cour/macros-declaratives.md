@@ -787,7 +787,7 @@ Here, the macro only brings a bit of syntax: `HashMap::from` is enough. It is ju
 
 ## 16. Exercises
 
-### Exercise 1 — `min!`
+### Exercise 1: `min!`
 
 Write `min!` that accepts one or more arguments and evaluates each only once.
 
@@ -805,7 +805,7 @@ macro_rules! min {
 assert_eq!(min!(5, 2, 8), 2);
 ```
 
-### Exercise 2 — enum with a list
+### Exercise 2: enum with a list
 
 Write `enum_list!` that generates an enum and a constant `ALL` containing all its variants.
 
@@ -826,7 +826,7 @@ enum_list!(pub enum Color { Red, Green, Blue });
 assert_eq!(Color::ALL.len(), 3);
 ```
 
-### Exercise 3 — clear error
+### Exercise 3: clear error
 
 Write `size!` that accepts `small`, `medium`, `large` and returns 1, 2, 3, with a readable compile error for any other word.
 

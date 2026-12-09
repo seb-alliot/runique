@@ -14,8 +14,8 @@ Protects against phishing attacks where an attacker crafts a link like
 
 A redirect destination is considered safe if:
 
-- It is a **relative path** (`/dashboard`, `../profile`) — always safe
-- The host is **localhost or loopback** (`localhost`, `127.x.x.x`, `[::1]`, IPv4-mapped IPv6) — always safe
+- It is a **relative path** (`/dashboard`, `../profile`): always safe
+- The host is **localhost or loopback** (`localhost`, `127.x.x.x`, `[::1]`, IPv4-mapped IPv6): always safe
 - The host matches an entry in **`with_allowed_hosts`** (exact or wildcard subdomain)
 
 Any other absolute URL is blocked with HTTP 400.
@@ -24,7 +24,7 @@ Any other absolute URL is blocked with HTTP 400.
 
 ## Configuration
 
-No dedicated configuration — the middleware reads `with_allowed_hosts` automatically:
+No dedicated configuration: the middleware reads `with_allowed_hosts` automatically:
 
 ```rust
 .middleware(|m| {

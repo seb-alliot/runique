@@ -17,7 +17,7 @@ pub fn generate_active_model(model: &ModelInput) -> TokenStream2 {
 
 /// `ActiveModelBehavior` for a model's entity: fills its `auto_now` columns on
 /// insert (unless the row already sets them) and its `auto_now_update` columns
-/// on every save — in SeaORM, the same on every engine, instead of a database
+/// on every save: in SeaORM, the same on every engine, instead of a database
 /// trigger only some engines had. `extra` runs in the same hook, for the
 /// columns an `extend!{}` inherits instead of declaring.
 ///

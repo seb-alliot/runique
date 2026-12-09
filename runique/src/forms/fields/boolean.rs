@@ -29,7 +29,7 @@ impl BooleanField {
         }
     }
 
-    /// The value the box sends when checked (`"true"` by default) — for a
+    /// The value the box sends when checked (`"true"` by default), for a
     /// hand-written template whose box sends something else, `"on"` for one
     /// with no `value` attribute.
     pub fn checked_value(mut self, value: &str) -> Self {
@@ -39,7 +39,7 @@ impl BooleanField {
 
     /// The box's state: `Ok(true)` checked, `Ok(false)` unchecked (`fill()`
     /// turns an absent box into "false"), `Err` for anything the rendered box
-    /// can't send — a forged request.
+    /// can't send: a forged request.
     fn state(&self) -> Result<bool, ()> {
         match self.base.value.as_str() {
             "" | "false" => Ok(false),

@@ -65,7 +65,7 @@ Chaque test s'exécute dans **son propre thread**, en parallèle des autres.
 
 ## 2. Les macros d'assertion
 
-### 2.1 — Les trois macros de base
+### 2.1 Les trois macros de base
 
 ```rust
 #[test]
@@ -79,7 +79,7 @@ fn assertions() {
 
 `assert_eq!` et `assert_ne!` demandent que les valeurs implémentent `PartialEq` et `Debug`.
 
-### 2.2 — Ajouter un message
+### 2.2 Ajouter un message
 
 ```rust
 #[test]
@@ -92,7 +92,7 @@ fn avec_message() {
 
 Le message s'affiche **en plus** des valeurs comparées. Il sert à dire ce que le test vérifiait, surtout dans une boucle.
 
-### 2.3 — Pourquoi préférer `assert_eq!` à `assert!(a == b)`
+### 2.3 Pourquoi préférer `assert_eq!` à `assert!(a == b)`
 
 ```rust
 assert!(resultat == 42);       // échec : "assertion failed: resultat == 42"
@@ -101,7 +101,7 @@ assert_eq!(resultat, 42);      // échec : "left: 41, right: 42"
 
 La seconde forme montre la valeur obtenue, ce qui évite de relancer le test avec des `println!`.
 
-### 2.4 — Tester une forme : `matches!`
+### 2.4 Tester une forme : `matches!`
 
 ```rust
 #[derive(Debug)]
@@ -130,7 +130,7 @@ fn refuse_l_anonyme() {
 }
 ```
 
-### 2.5 — Comparer des flottants
+### 2.5 Comparer des flottants
 
 ```rust
 #[test]
@@ -141,7 +141,7 @@ fn flottants() {
 }
 ```
 
-### 2.6 — Comparer des collections
+### 2.6 Comparer des collections
 
 ```rust
 use std::collections::HashSet;
@@ -164,7 +164,7 @@ Si l'ordre d'un résultat n'est pas garanti (parcours d'une `HashMap`), trie-le 
 
 ## 3. Tester un échec
 
-### 3.1 — `#[should_panic]`
+### 3.1 `#[should_panic]`
 
 ```rust
 pub fn diviser(a: i32, b: i32) -> i32 {
@@ -189,7 +189,7 @@ fn panique_avec_le_bon_message() {
 
 Sans `expected`, le test réussit sur **n'importe quelle** panique, y compris un bug sans rapport (un index hors limites ailleurs). Mets toujours `expected` : c'est une sous-chaîne du message de panique.
 
-### 3.2 — Tester un `Result` d'erreur
+### 3.2 Tester un `Result` d'erreur
 
 La plupart des fonctions renvoient une erreur plutôt que de paniquer. On vérifie alors la valeur :
 
@@ -214,7 +214,7 @@ fn refuse_un_texte() {
 
 `is_err` seul vérifie qu'il y a une erreur, pas que c'est **la bonne**. Vérifie le contenu quand plusieurs erreurs sont possibles.
 
-### 3.3 — Capturer une panique dans le test
+### 3.3 Capturer une panique dans le test
 
 ```rust
 #[test]
@@ -284,7 +284,7 @@ Attention : un test sauté ainsi apparaît comme **réussi**. Garde une trace (m
 
 ## 6. Le module de tests unitaires
 
-### 6.1 — Dans le même fichier
+### 6.1 Dans le même fichier
 
 ```rust
 // src/calcul.rs
@@ -315,7 +315,7 @@ mod tests {
 }
 ```
 
-### 6.2 — Dans un fichier séparé
+### 6.2 Dans un fichier séparé
 
 ```rust
 // src/calcul.rs
@@ -335,7 +335,7 @@ fn moyenne_simple() {
 
 À quoi ça sert : garder le fichier de code lisible quand les tests deviennent longs, tout en conservant l'accès au privé.
 
-### 6.3 — Fonctions d'aide dans le module de tests
+### 6.3 Fonctions d'aide dans le module de tests
 
 ```rust
 #[cfg(test)]
@@ -357,7 +357,7 @@ mod tests {
 
 ## 7. Tests d'intégration
 
-### 7.1 — Le dossier `tests/`
+### 7.1 Le dossier `tests/`
 
 ```
 mon_projet/
@@ -387,7 +387,7 @@ fn calcul_complet() {
 - Ils ne voient que le `pub` : ils vérifient l'API telle que les utilisateurs la verront.
 - Un package qui n'a qu'un `main.rs` (pas de `lib.rs`) ne peut pas avoir de tests d'intégration sur sa logique : une raison de plus de mettre la logique dans `lib.rs`.
 
-### 7.2 — Code partagé entre fichiers de test
+### 7.2 Code partagé entre fichiers de test
 
 ```rust
 // tests/common/mod.rs
@@ -409,7 +409,7 @@ fn avec_aide() {
 
 Pourquoi `common/mod.rs` et pas `common.rs` : un fichier `tests/common.rs` serait pris pour un binaire de test (affiché « running 0 tests »). Un sous-dossier n'est pas traité comme un test.
 
-### 7.3 — Un seul binaire pour tous les tests
+### 7.3 Un seul binaire pour tous les tests
 
 ```
 tests/
@@ -420,7 +420,7 @@ tests/
 
 Chaque fichier de `tests/` est lié séparément : avec beaucoup de fichiers, la compilation et l'édition de liens prennent du temps. Regrouper en un binaire (un `main.rs` qui déclare les autres comme modules) accélère nettement les gros projets.
 
-### 7.4 — Unitaire ou intégration
+### 7.4 Unitaire ou intégration
 
 | | Unitaire (`mod tests`) | Intégration (`tests/`) |
 |---|---|---|
@@ -433,7 +433,7 @@ Chaque fichier de `tests/` est lié séparément : avec beaucoup de fichiers, la
 
 ## 8. Tests de documentation
 
-### 8.1 — Les exemples sont des tests
+### 8.1 Les exemples sont des tests
 
 ```rust
 /// Additionne deux nombres.
@@ -451,7 +451,7 @@ pub fn ajouter(a: i32, b: i32) -> i32 {
 
 `cargo test` compile et exécute chaque bloc de code de la documentation. À quoi ça sert : la documentation ne peut pas devenir fausse sans que les tests échouent.
 
-### 8.2 — Lignes cachées
+### 8.2 Lignes cachées
 
 Dans un exemple de documentation, une ligne commençant par `# ` est exécutée mais n'est pas affichée dans la doc :
 
@@ -468,7 +468,7 @@ Dans un exemple de documentation, une ligne commençant par `# ` est exécutée 
 
 Elles servent à cacher les imports et l'enveloppe nécessaire à `?`.
 
-### 8.3 — Annotations de bloc
+### 8.3 Annotations de bloc
 
 | Annotation | Effet |
 |---|---|
@@ -494,7 +494,7 @@ pub struct Authorized { _prive: () }
 
 Rust n'a pas de `setUp`/`tearDown` intégrés. Trois façons d'obtenir le même effet :
 
-### 9.1 — Une fonction d'aide
+### 9.1 Une fonction d'aide
 
 ```rust
 fn panier_avec_deux_articles() -> Vec<(String, u32)> {
@@ -508,7 +508,7 @@ fn total() {
 }
 ```
 
-### 9.2 — Nettoyage automatique avec `Drop`
+### 9.2 Nettoyage automatique avec `Drop`
 
 ```rust
 struct DossierTemporaire(std::path::PathBuf);
@@ -537,7 +537,7 @@ fn ecrit_un_fichier() {
 
 `Drop` s'exécute aussi quand le test échoue : le nettoyage est garanti, contrairement à un appel en fin de fonction qui serait sauté par la panique. La crate `tempfile` fournit ce type tout fait.
 
-### 9.3 — Préparation partagée et coûteuse
+### 9.3 Préparation partagée et coûteuse
 
 ```rust
 use std::sync::LazyLock;
@@ -558,7 +558,7 @@ Réserve-la aux données **en lecture seule** : les tests tournent en parallèle
 
 ## 10. Tests paramétrés
 
-### 10.1 — Une boucle sur des cas
+### 10.1 Une boucle sur des cas
 
 ```rust
 fn est_pair(n: i32) -> bool { n % 2 == 0 }
@@ -574,7 +574,7 @@ fn est_pair_cas_multiples() {
 
 Simple, mais le test s'arrête au premier échec et n'apparaît que comme **un** test.
 
-### 10.2 — Une macro qui génère un test par cas
+### 10.2 Une macro qui génère un test par cas
 
 ```rust
 macro_rules! cas_pair {
@@ -598,7 +598,7 @@ cas_pair! {
 
 Chaque cas est un test séparé, avec son nom dans le rapport. Les crates `rstest` et `test-case` proposent la même chose avec un attribut (`#[case(0, true)]`).
 
-### 10.3 — Tester les deux côtés d'une condition
+### 10.3 Tester les deux côtés d'une condition
 
 Pour chaque condition du code, il faut au moins un cas où elle est vraie, un où elle est fausse, et la **limite** :
 
@@ -619,7 +619,7 @@ Un test qui ne vérifie que `peut_voter(30)` passerait aussi avec `age > 18` ou 
 
 ## 11. Tests asynchrones
 
-### 11.1 — `#[tokio::test]`
+### 11.1 `#[tokio::test]`
 
 ```rust
 async fn recuperer(id: u32) -> Option<String> {
@@ -638,7 +638,7 @@ async fn avec_plusieurs_threads() {}
 
 `#[test]` ne sait pas exécuter une fonction `async` : `#[tokio::test]` crée un runtime pour le test. Par défaut, il est mono-thread.
 
-### 11.2 — Contrôler le temps
+### 11.2 Contrôler le temps
 
 ```rust
 #[tokio::test(start_paused = true)]
@@ -655,7 +655,7 @@ Avec `start_paused` (feature `test-util` de tokio), le temps avance tout seul qu
 
 ## 12. Isoler les dépendances : base, temps, réseau
 
-### 12.1 — Passer la dépendance en paramètre
+### 12.1 Passer la dépendance en paramètre
 
 ```rust
 // Difficile à tester : l'heure est lue à l'intérieur
@@ -677,7 +677,7 @@ fn expiration_limite() {
 }
 ```
 
-### 12.2 — Un trait pour remplacer un service
+### 12.2 Un trait pour remplacer un service
 
 ```rust
 trait Envoi {
@@ -717,7 +717,7 @@ mod tests {
 
 Le code de production utilise un vrai envoi SMTP ; le test, un faux qui enregistre les appels. La crate `mockall` génère ces faux automatiquement.
 
-### 12.3 — Base de données : une transaction par test
+### 12.3 Base de données : une transaction par test
 
 Contre une vraie base, chaque test doit partir d'un état connu. La technique la plus sûre : ouvrir une transaction au début du test et l'**annuler** à la fin, quoi qu'il arrive. Aucun test ne voit les écritures d'un autre, même en parallèle.
 
@@ -729,7 +729,7 @@ Alternatives :
 - une base par test (isolation totale, plus lent) ;
 - tests en série (`serial_test`, ou `--test-threads=1`) si l'isolation est impossible.
 
-### 12.4 — Tests qui partagent un état global
+### 12.4 Tests qui partagent un état global
 
 Variables d'environnement, fichiers fixes, port réseau : les tests parallèles se marchent dessus.
 
@@ -800,7 +800,7 @@ Les options **avant** `--` sont pour Cargo, celles **après** pour le programme 
 
 ## 15. Vérifier la qualité des tests
 
-### 15.1 — Couverture
+### 15.1 Couverture
 
 ```bash
 cargo install cargo-llvm-cov
@@ -810,7 +810,7 @@ cargo llvm-cov --features admin
 
 La couverture dit quelles lignes ont été **exécutées**, pas si elles ont été **vérifiées** : un test sans assertion couvre du code sans rien prouver.
 
-### 15.2 — Tests de mutation
+### 15.2 Tests de mutation
 
 ```bash
 cargo install cargo-mutants
@@ -820,7 +820,7 @@ cargo mutants -f src/auth.rs      # un seul fichier
 
 Chaque mutation qui **survit** (les tests passent toujours) montre une ligne dont le comportement n'est vérifié par aucun test. C'est le meilleur moyen de trouver les limites oubliées (section 10.3).
 
-### 15.3 — Tests de propriétés
+### 15.3 Tests de propriétés
 
 ```rust
 // avec la crate proptest
@@ -872,7 +872,7 @@ fn ajout_au_panier() {
 
 ## 17. Exercices
 
-### Exercice 1 — validateur de mot de passe
+### Exercice 1 : validateur de mot de passe
 
 Teste `valide(mdp: &str) -> bool` (au moins 8 caractères et un chiffre) des deux côtés de chaque condition.
 
@@ -905,7 +905,7 @@ mod tests {
 }
 ```
 
-### Exercice 2 — erreur précise
+### Exercice 2 : erreur précise
 
 `parse_port(t: &str) -> Result<u16, String>` refuse le texte non numérique et le port 0. Vérifie le message de chaque erreur.
 
@@ -928,7 +928,7 @@ fn erreurs_de_port() {
 }
 ```
 
-### Exercice 3 — horloge injectée
+### Exercice 3 : horloge injectée
 
 Rends testable une fonction qui dit si une session de 30 minutes est expirée.
 

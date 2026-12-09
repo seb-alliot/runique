@@ -21,7 +21,7 @@ Elle génère :
 
 - la struct avec `form: Forms`
 - `impl ModelForm` (`schema()`, `fields()`, `exclude()`)
-- `impl FormAccess` (champs et accesseurs — pas de `impl_form_access!(model)` à écrire)
+- `impl FormAccess` (champs et accesseurs, pas de `impl_form_access!(model)` à écrire)
 - `impl FormEntity` + `pub const objects` (lien automatique vers `<schema>::Entity`)
 
 Le dev écrit ensuite seulement `impl RuniqueForm` (vide, ou avec ses hooks) :
@@ -97,7 +97,7 @@ pub struct UserForm;
 
 ### Avec validation métier (`clean`)
 
-Overrider `clean` directement dans `impl RuniqueForm` — comme Django.
+Overrider `clean` directement dans `impl RuniqueForm`, comme dans Django.
 `#[async_trait]` est requis uniquement quand on override une méthode async :
 
 ```rust
@@ -132,7 +132,7 @@ impl RuniqueForm for RegisterForm {
 - Contrat unique modèle/schéma centralisé
 - Génération cohérente migration + formulaire
 - Réduction de duplication de définition de champs
-- `clean` est l'override officiel du trait — uniforme entre formulaires manuels et basés modèle
+- `clean` est l'override officiel du trait, le même pour les formulaires manuels et basés modèle
 
 ### Points d'attention
 
@@ -140,7 +140,7 @@ impl RuniqueForm for RegisterForm {
 - `fields`/`exclude` mal alignés avec le schéma => erreurs de génération/exécution
 - `#[async_trait]` requis sur `impl RuniqueForm` uniquement quand on override `clean` ou `clean_field`
 
-### Personnaliser un champ — `customize()`
+### Personnaliser un champ : `customize()`
 
 Un formulaire `#[form]` se personnalise champ par champ sans réécrire `register_fields` : le hook `customize()` s'exécute juste après l'enregistrement des champs du modèle, à chaque construction du formulaire. Redéclarer un champ sous le même nom le remplace.
 

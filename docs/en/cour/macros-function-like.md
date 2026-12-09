@@ -1,4 +1,4 @@
-# Procedural macros — Function-like
+# Procedural macros: Function-like
 > `my_macro!(...)` written in Rust: invent a syntax, parse it with `syn`, validate it at compile time and generate code. With, as a real example, Runique's `model!{}` DSL.
 
 ## Objectives
@@ -567,7 +567,7 @@ Choice:
 
 ## 12. Exercises
 
-### Exercise 1 — `color!`
+### Exercise 1: `color!`
 
 Write `color!("#ff8800")` that produces `(255u8, 136u8, 0u8)` and rejects at compile time a text that is not a 6-digit hexadecimal colour.
 
@@ -589,7 +589,7 @@ pub fn color(input: TokenStream) -> TokenStream {
 
 The `unwrap` is safe here: the previous line checked the six hexadecimal digits.
 
-### Exercise 2 — `text_enum!`
+### Exercise 2: `text_enum!`
 
 Write `text_enum! { Status: draft, published, archived }` that generates `enum Status { Draft, Published, Archived }` with `fn as_str(&self) -> &'static str` returning the name in lowercase.
 
@@ -627,7 +627,7 @@ pub fn text_enum(input: TokenStream) -> TokenStream {
 }
 ```
 
-### Exercise 3 — duplicate key
+### Exercise 3: duplicate key
 
 Test, without a macro, that the parser from section 7.2 rejects `order: "a", order: "b"`.
 

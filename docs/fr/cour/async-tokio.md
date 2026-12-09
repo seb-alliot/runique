@@ -1,6 +1,6 @@
 # Async/Await et Tokio
 
-**Programmation asynchrone en Rust** — futurs, runtime, tâches, attente simultanée, canaux, limites de concurrence, annulation et arrêt propre, avec les différentes façons d'écrire la même opération.
+**Programmation asynchrone en Rust** : futurs, runtime, tâches, attente simultanée, canaux, limites de concurrence, annulation et arrêt propre, avec les différentes façons d'écrire la même opération.
 
 ## Objectifs du cours
 

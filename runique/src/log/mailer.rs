@@ -1,4 +1,4 @@
-//! Mailer tracing — email dispatch events.
+//! Mailer tracing: email dispatch events.
 use tracing::Level;
 
 /// Mailer tracing.

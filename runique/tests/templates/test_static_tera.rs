@@ -1,4 +1,4 @@
-//! Tests — templates/static_tera.rs
+//! Tests : templates/static_tera.rs
 //! Couvre : register_asset_filters, mask_filter, csrf_filter, register_filter
 
 use std::{

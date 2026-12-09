@@ -1,7 +1,7 @@
 //! A field declared `password` in `model!{}` stays a password field once a
 //! `#[form]` rebuilds it from the schema, whatever the column is called.
 //! Regression: the form used to guess from the name (`password`, `*_password`,
-//! `*_pwd`), so `secret: password` became a plain text field — value accepted
+//! `*_pwd`), so `secret: password` became a plain text field: value accepted
 //! from a GET, echoed back to templates, never hashed.
 use axum::http::Method;
 use runique::{forms::Forms, utils::aliases::StrMap};

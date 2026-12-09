@@ -1,4 +1,4 @@
-//! Tests — utils/config/url_params
+//! Tests : utils/config/url_params
 //! Couvre : UrlParams::new, UrlParams::get (path priority, query fallback, missing)
 
 use std::collections::HashMap;

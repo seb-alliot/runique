@@ -1,6 +1,6 @@
 //! A password reset link is never built from the request's `Host` in
 //! production: the app refuses to boot without a public URL when it can send
-//! one — through the public reset pages or the admin.
+//! one, through the public reset pages or the admin.
 
 use axum::Router;
 use runique::{

@@ -1,5 +1,5 @@
 //! A completed password reset closes every session of the account, on every
-//! device — a stolen one included — and nobody else's. It closes the browser
+//! device (a stolen one included) and nobody else's. It closes the browser
 //! it ran in too, whoever was signed in there, and only once it commits: a
 //! revocation the database refuses changes nothing. A logout or a sign-in
 //! that can't revoke the previous session says so instead of pretending.

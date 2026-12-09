@@ -29,7 +29,7 @@ use crate::{flash::FlashMessage, forms::traits::form_field::FormField};
 /// Tera
 pub type ATera = Arc<Tera>;
 
-/// Database connection — see [`crate::db::ADb`]. Re-exported here so
+/// Database connection; see [`crate::db::ADb`]. Re-exported here so
 /// existing `use runique::utils::ADb;` / `use runique::utils::aliases::ADb;`
 /// import paths keep working.
 pub use crate::db::ADb;

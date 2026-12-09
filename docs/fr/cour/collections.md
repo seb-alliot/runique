@@ -1,6 +1,6 @@
 # Les Collections en Rust
 
-**Vec, VecDeque, HashMap, BTreeMap, HashSet, BTreeSet, BinaryHeap** — créer, remplir, lire, modifier et parcourir chaque collection, avec les différentes façons de faire la même opération et le coût de chacune.
+**Vec, VecDeque, HashMap, BTreeMap, HashSet, BTreeSet, BinaryHeap** : créer, remplir, lire, modifier et parcourir chaque collection, avec les différentes façons de faire la même opération et le coût de chacune.
 
 ## Objectifs du cours
 
@@ -56,7 +56,7 @@ use std::collections::{BTreeMap, BTreeSet, BinaryHeap, HashMap, HashSet, VecDequ
 
 ## 2. `Vec<T>` : créer
 
-### 2.1 — Les différentes façons
+### 2.1 Les différentes façons
 
 ```rust
 let v1: Vec<i32> = Vec::new();             // vide, type annoté
@@ -72,7 +72,7 @@ let v8: Vec<char> = "abc".chars().collect();
 let v9 = [1, 2].to_vec();                   // copie d'une tranche
 ```
 
-### 2.2 — Capacité et longueur
+### 2.2 Capacité et longueur
 
 ```rust
 let mut v = Vec::with_capacity(100);   // réserve la place de 100 éléments, longueur 0
@@ -89,7 +89,7 @@ v.shrink_to_fit();                      // rend la mémoire inutilisée
 
 Quand `len` atteint `capacity`, `push` réalloue un bloc environ deux fois plus grand et y recopie tout. À quoi sert `with_capacity` : quand tu connais la taille finale, il évite ces copies successives. `collect` le fait tout seul quand l'itérateur connaît sa taille.
 
-### 2.3 — `vec![x; n]` et le clonage
+### 2.3 `vec![x; n]` et le clonage
 
 ```rust
 let lignes = vec![Vec::<i32>::new(); 3];   // trois Vec indépendants (chacun cloné)
@@ -99,7 +99,7 @@ let lignes = vec![Vec::<i32>::new(); 3];   // trois Vec indépendants (chacun cl
 
 ## 3. `Vec<T>` : ajouter et retirer
 
-### 3.1 — À la fin (rapide)
+### 3.1 À la fin (rapide)
 
 ```rust
 let mut v = vec![1, 2, 3];
@@ -107,7 +107,7 @@ v.push(4);                     // [1, 2, 3, 4]
 let dernier = v.pop();         // Some(4) ; None si vide
 ```
 
-### 3.2 — Au milieu (lent : décale les éléments)
+### 3.2 Au milieu (lent : décale les éléments)
 
 ```rust
 let mut v = vec![1, 2, 3];
@@ -115,7 +115,7 @@ v.insert(1, 10);               // [1, 10, 2, 3]
 let retire = v.remove(0);      // 1 ; [10, 2, 3] — panique si l'index n'existe pas
 ```
 
-### 3.3 — Retirer sans garder l'ordre (rapide)
+### 3.3 Retirer sans garder l'ordre (rapide)
 
 ```rust
 let mut v = vec![1, 2, 3, 4];
@@ -124,7 +124,7 @@ let x = v.swap_remove(0);      // 1 ; le dernier prend sa place : [4, 2, 3]
 
 `remove` décale tous les éléments suivants (coût proportionnel à la taille), `swap_remove` n'en déplace qu'un. À utiliser quand l'ordre n'a pas d'importance.
 
-### 3.4 — Plusieurs éléments
+### 3.4 Plusieurs éléments
 
 ```rust
 let mut v = vec![1, 2, 3];
@@ -140,7 +140,7 @@ let extraits: Vec<i32> = v.drain(..1).collect();   // retire une plage et la ren
 v.clear();                               // vide (garde la capacité)
 ```
 
-### 3.5 — Retirer selon une condition
+### 3.5 Retirer selon une condition
 
 ```rust
 let mut v = vec![1, 2, 3, 4, 5, 6];
@@ -161,7 +161,7 @@ Ne retire jamais des éléments par index dans une boucle `for i in 0..v.len()` 
 
 ## 4. `Vec<T>` : lire
 
-### 4.1 — Par index ou par `get`
+### 4.1 Par index ou par `get`
 
 ```rust
 let v = vec![10, 20, 30];
@@ -182,7 +182,7 @@ let x = v.get(5).copied().unwrap_or(0);
 | `v[i]` | panique | l'index est garanti valide (calculé à partir de `len`) |
 | `v.get(i)` | `None` | l'index vient de l'extérieur (utilisateur, fichier, URL) |
 
-### 4.2 — Premier, dernier, morceaux
+### 4.2 Premier, dernier, morceaux
 
 ```rust
 let v = vec![1, 2, 3, 4];
@@ -194,7 +194,7 @@ v.is_empty();
 v.len();
 ```
 
-### 4.3 — Modifier un élément
+### 4.3 Modifier un élément
 
 ```rust
 let mut v = vec![1, 2, 3];
@@ -212,7 +212,7 @@ v.swap(0, 2);            // échange deux éléments
 v.fill(7);               // remplace tout
 ```
 
-### 4.4 — Emprunt et modification
+### 4.4 Emprunt et modification
 
 ```rust
 let mut v = vec![1, 2, 3];
@@ -226,7 +226,7 @@ v.push(4);               // OK : `premier` ne sert plus
 
 ## 5. `Vec<T>` : trier, chercher, dédoublonner
 
-### 5.1 — Trier
+### 5.1 Trier
 
 ```rust
 let mut v = vec![3, 1, 2];
@@ -248,7 +248,7 @@ f.sort_by(|a, b| a.total_cmp(b));          // les flottants n'ont pas Ord
 
 `sort_by_key` avec une clé coûteuse (une `String` créée à chaque comparaison) : préfère `sort_by_cached_key`, qui la calcule une fois par élément.
 
-### 5.2 — Chercher
+### 5.2 Chercher
 
 ```rust
 let v = vec![10, 20, 30, 40];
@@ -263,7 +263,7 @@ v.binary_search(&25);                     // Err(2) : position où l'insérer po
 
 `contains` et `position` parcourent tout (coût proportionnel à la taille). `binary_search` divise par deux à chaque étape (1 000 000 d'éléments : 20 comparaisons), mais exige un `Vec` trié.
 
-### 5.3 — Dédoublonner
+### 5.3 Dédoublonner
 
 ```rust
 let mut v = vec![1, 1, 2, 3, 3, 3, 1];
@@ -282,7 +282,7 @@ let uniques: Vec<i32> = v.into_iter().filter(|x| vus.insert(*x)).collect();   //
 
 ## 6. `Vec<T>` : parcourir et transformer
 
-### 6.1 — Les trois parcours
+### 6.1 Les trois parcours
 
 ```rust
 let mut v = vec![1, 2, 3];
@@ -294,7 +294,7 @@ for x in v { }               // i32 : consomme v
 
 Le détail de ces trois formes est dans le cours `structures-et-controle`.
 
-### 6.2 — Transformer
+### 6.2 Transformer
 
 ```rust
 let v = vec![1, 2, 3];
@@ -308,7 +308,7 @@ let (pairs, impairs): (Vec<i32>, Vec<i32>) = v.iter().copied().partition(|x| x %
 
 Les itérateurs sont détaillés dans le cours `closures-iterateurs`.
 
-### 6.3 — Aplatir et concaténer
+### 6.3 Aplatir et concaténer
 
 ```rust
 let matrice = vec![vec![1, 2], vec![3]];
@@ -321,7 +321,7 @@ let phrase = mots.join("-");                                    // "a-b-c"
 
 ## 7. Tranches et `Vec`
 
-### 7.1 — Accepter une tranche
+### 7.1 Accepter une tranche
 
 ```rust
 // Écriture 1 : &Vec<i32> — n'accepte qu'un Vec
@@ -341,7 +341,7 @@ fn main() {
 
 `clippy` signale `&Vec<T>` en paramètre (`ptr_arg`) : `&[T]` fait la même chose en acceptant plus de types. De même, préfère `&str` à `&String`.
 
-### 7.2 — Méthodes des tranches
+### 7.2 Méthodes des tranches
 
 Toutes les méthodes de lecture, de tri et de recherche de `Vec` viennent en réalité des tranches : `sort`, `contains`, `iter`, `first`, `binary_search`, `windows`, `chunks`, `split_at`, `starts_with`, `concat`, `join`... Elles fonctionnent donc aussi sur un tableau ou un morceau de `Vec`.
 
@@ -386,7 +386,7 @@ for evenement in ["a", "b", "c", "d"] {
 
 ## 9. `HashMap<K, V>` : créer et remplir
 
-### 9.1 — Créer
+### 9.1 Créer
 
 ```rust
 use std::collections::HashMap;
@@ -399,7 +399,7 @@ let longueurs: HashMap<&str, usize> = noms.iter().map(|n| (*n, n.len())).collect
 let reserve: HashMap<u32, String> = HashMap::with_capacity(1000);
 ```
 
-### 9.2 — Conditions sur la clé
+### 9.2 Conditions sur la clé
 
 La clé doit implémenter `Eq` et `Hash`. Conséquences :
 
@@ -414,7 +414,7 @@ let mut grille: HashMap<Coord, char> = HashMap::new();
 grille.insert(Coord { x: 0, y: 0 }, '#');
 ```
 
-### 9.3 — Insérer
+### 9.3 Insérer
 
 ```rust
 let mut scores = HashMap::new();
@@ -424,13 +424,13 @@ let ancien = scores.insert("Alice", 15);   // Some(10) : la valeur est remplacé
 
 `insert` **remplace** toujours. Pour n'insérer que si la clé est absente : `entry(...).or_insert(...)` (section 11).
 
-### 9.4 — L'ordre n'est pas garanti
+### 9.4 L'ordre n'est pas garanti
 
 L'ordre de parcours d'une `HashMap` est **aléatoire** et peut changer d'une exécution à l'autre (le hachage est volontairement imprévisible, ce qui protège contre les attaques par collisions). Pour un ordre stable : `BTreeMap` (trié) ou trier les clés avant d'afficher.
 
 ## 10. `HashMap<K, V>` : lire et modifier
 
-### 10.1 — Lire
+### 10.1 Lire
 
 ```rust
 let mut scores = HashMap::from([("Alice".to_string(), 10)]);
@@ -443,7 +443,7 @@ let s = scores["Alice"];                     // panique si la clé est absente
 
 `get` accepte une forme empruntée de la clé : avec des clés `String`, on cherche avec une `&str`, sans créer de `String`.
 
-### 10.2 — Modifier
+### 10.2 Modifier
 
 ```rust
 if let Some(s) = scores.get_mut("Alice") {
@@ -455,7 +455,7 @@ let paire = scores.remove_entry("Bob");              // Some(("Bob", v)) ou None
 scores.retain(|_nom, score| *score > 5);             // garde selon une condition
 ```
 
-### 10.3 — Parcourir
+### 10.3 Parcourir
 
 ```rust
 let scores = HashMap::from([("Alice", 10), ("Bob", 7)]);
@@ -479,7 +479,7 @@ paires.sort();
 
 `entry(cle)` donne accès à l'emplacement d'une clé, **présente ou non**, en une seule recherche.
 
-### 11.1 — Compter : quatre écritures
+### 11.1 Compter : quatre écritures
 
 ```rust
 use std::collections::HashMap;
@@ -515,7 +515,7 @@ for mot in texte.split_whitespace() {
 }
 ```
 
-### 11.2 — Toutes les méthodes d'`entry`
+### 11.2 Toutes les méthodes d'`entry`
 
 ```rust
 let mut m: HashMap<&str, Vec<u32>> = HashMap::new();
@@ -533,7 +533,7 @@ let cle = "d";
 m.entry(cle).or_insert_with_key(|k| vec![k.len() as u32]);   // la valeur dépend de la clé
 ```
 
-### 11.3 — Regrouper
+### 11.3 Regrouper
 
 ```rust
 let mots = ["arbre", "abri", "bateau", "bus", "car"];
@@ -545,7 +545,7 @@ for mot in mots {
 // {'a': ["arbre", "abri"], 'b': ["bateau", "bus"], 'c': ["car"]}
 ```
 
-### 11.4 — Matcher l'entrée
+### 11.4 Matcher l'entrée
 
 ```rust
 use std::collections::hash_map::Entry;
@@ -600,7 +600,7 @@ Choisis `BTreeMap` quand l'ordre compte (affichage, sortie stable pour des tests
 
 Un ensemble : des valeurs **uniques**, sans valeur associée.
 
-### 13.1 — Créer et ajouter
+### 13.1 Créer et ajouter
 
 ```rust
 use std::collections::HashSet;
@@ -616,7 +616,7 @@ let s3 = HashSet::from([1, 2, 3]);
 
 `insert` renvoie `false` pour un doublon : pratique pour détecter les doublons au passage.
 
-### 13.2 — Appartenance : `Vec` ou `HashSet`
+### 13.2 Appartenance : `Vec` ou `HashSet`
 
 ```rust
 let interdits_vec = vec!["admin", "root", "system"];
@@ -629,7 +629,7 @@ interdits_set.contains(nom);      // une recherche par hachage
 
 Pour quelques éléments, la différence est nulle. Pour des milliers de vérifications sur des milliers d'éléments, le `HashSet` est incomparablement plus rapide.
 
-### 13.3 — Opérations d'ensemble
+### 13.3 Opérations d'ensemble
 
 ```rust
 let a: HashSet<i32> = [1, 2, 3, 4].into();
@@ -648,7 +648,7 @@ a.is_subset(&b);           // false
 a.is_disjoint(&b);         // false
 ```
 
-### 13.4 — `BTreeSet`
+### 13.4 `BTreeSet`
 
 ```rust
 use std::collections::BTreeSet;
@@ -691,7 +691,7 @@ taches.pop();          // Some((9, "urgente"))
 
 ## 15. Ownership et collections
 
-### 15.1 — Insérer déplace la valeur
+### 15.1 Insérer déplace la valeur
 
 ```rust
 let nom = String::from("Alice");
@@ -720,7 +720,7 @@ c.push(nom);              // 3. déplacer, et accéder à la valeur par la colle
 println!("{}", c[0]);
 ```
 
-### 15.2 — Sortir une valeur d'une collection
+### 15.2 Sortir une valeur d'une collection
 
 ```rust
 let mut v = vec![String::from("a"), String::from("b")];
@@ -760,7 +760,7 @@ En cas de doute, commence par un `Vec` : c'est la plus simple et, pour de petite
 
 ## 17. La même tâche écrite de plusieurs façons
 
-### 17.1 — Statistiques sur un `Vec`
+### 17.1 Statistiques sur un `Vec`
 
 ```rust
 fn stats_boucle(v: &[f64]) -> Option<(f64, f64, f64)> {
@@ -789,7 +789,7 @@ fn stats_iter(v: &[f64]) -> Option<(f64, f64, f64)> {
 
 `f64` n'a pas `Ord`, donc pas de `.min()` sur l'itérateur : on passe par `fold` avec `f64::min`.
 
-### 17.2 — Retirer les doublons
+### 17.2 Retirer les doublons
 
 ```rust
 use std::collections::{BTreeSet, HashSet};
@@ -809,7 +809,7 @@ let mut vus = HashSet::new();
 let c: Vec<i32> = v.iter().copied().filter(|x| vus.insert(*x)).collect();   // [3, 1, 2]
 ```
 
-### 17.3 — Le mot le plus fréquent
+### 17.3 Le mot le plus fréquent
 
 ```rust
 use std::collections::HashMap;
@@ -827,7 +827,7 @@ En cas d'égalité, le résultat dépend de l'ordre de la `HashMap`, donc il peu
 
 ## 18. Exercices
 
-### Exercice 1 — statistiques
+### Exercice 1 : statistiques
 
 Écris `moyenne`, `mediane` et `mode` (valeur la plus fréquente) pour un `&[i32]`, en renvoyant `None` sur une liste vide.
 
@@ -865,7 +865,7 @@ fn mode(v: &[i32]) -> Option<i32> {
 }
 ```
 
-### Exercice 2 — anagrammes
+### Exercice 2 : anagrammes
 
 Regroupe des mots par anagrammes (`["chien", "niche", "chat"]` → `[["chien", "niche"], ["chat"]]`).
 
@@ -884,7 +884,7 @@ fn anagrammes<'a>(mots: &[&'a str]) -> Vec<Vec<&'a str>> {
 }
 ```
 
-### Exercice 3 — intersection de listes
+### Exercice 3 : intersection de listes
 
 Renvoie les éléments communs à deux `Vec<String>`, sans doublon et triés.
 

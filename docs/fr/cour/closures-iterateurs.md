@@ -61,7 +61,7 @@ let paire = |(a, b): (i32, i32)| a * b;    // paramètre déstructuré
 println!("{}", ajouter(1, 2));
 ```
 
-### 1.1 — Les types sont fixés au premier usage
+### 1.1 Les types sont fixés au premier usage
 
 ```rust
 let identite = |x| x;
@@ -71,7 +71,7 @@ let a = identite(5);          // x est désormais i32
 
 Une closure n'est pas générique : ses types sont déduits une fois pour toutes.
 
-### 1.2 — Closure ou fonction ?
+### 1.2 Closure ou fonction ?
 
 | | Fonction `fn` | Closure |
 |---|---|---|
@@ -87,7 +87,7 @@ Une fonction peut toujours être passée là où une closure est attendue : `v.i
 
 ## 2. La capture de l'environnement
 
-### 2.1 — Les trois modes de capture
+### 2.1 Les trois modes de capture
 
 Une closure capture chaque variable de la façon **la moins contraignante** qui suffit à son corps :
 
@@ -110,7 +110,7 @@ consommer();
 // println!("{nom}");                    // ERREUR : nom a été déplacée
 ```
 
-### 2.2 — `move` : forcer la capture par valeur
+### 2.2 `move` : forcer la capture par valeur
 
 ```rust
 let texte = String::from("bonjour");
@@ -131,7 +131,7 @@ let h = thread::spawn(move || {
 h.join().unwrap();
 ```
 
-### 2.3 — `move` avec un type `Copy`
+### 2.3 `move` avec un type `Copy`
 
 ```rust
 let x = 5;
@@ -139,7 +139,7 @@ let f = move || x + 1;     // x est COPIÉ dans la closure
 println!("{x}");           // OK : x existe toujours
 ```
 
-### 2.4 — Garder l'original et donner une copie
+### 2.4 Garder l'original et donner une copie
 
 ```rust
 let config = String::from("prod");
@@ -159,7 +159,7 @@ println!("{config}");      // l'original est intact
 
 La seconde forme est courante avec les threads et les tâches tokio : elle garde le même nom de variable.
 
-### 2.5 — Capture de champs (édition 2021+)
+### 2.5 Capture de champs (édition 2021+)
 
 ```rust
 struct Etat { nom: String, total: u32 }
@@ -184,7 +184,7 @@ Chaque closure implémente automatiquement un ou plusieurs de ces traits, selon 
 | `FnMut` | modifie ses captures | plusieurs fois, une à la fois | `incrementer` ci-dessus |
 | `FnOnce` | déplace une capture hors de la closure | une seule fois | `consommer` ci-dessus |
 
-### 3.1 — La hiérarchie
+### 3.1 La hiérarchie
 
 ```
 Fn  ⊂  FnMut  ⊂  FnOnce
@@ -192,7 +192,7 @@ Fn  ⊂  FnMut  ⊂  FnOnce
 
 Toute closure `Fn` est aussi `FnMut` et `FnOnce`. Une fonction qui demande `FnOnce` accepte donc **toutes** les closures ; une fonction qui demande `Fn` n'accepte que celles qui ne modifient rien.
 
-### 3.2 — `move` ne décide pas du trait
+### 3.2 `move` ne décide pas du trait
 
 ```rust
 let nom = String::from("Ada");
@@ -203,7 +203,7 @@ f();                                 // appelable plusieurs fois
 
 `move` décide **comment** la valeur entre dans la closure ; le trait dépend de **ce que le corps en fait**.
 
-### 3.3 — Quel trait demander
+### 3.3 Quel trait demander
 
 | Ta fonction appelle la closure... | Demande |
 |---|---|
@@ -266,7 +266,7 @@ fn main() {
 
 ## 5. Stocker et renvoyer une closure
 
-### 5.1 — Renvoyer une closure
+### 5.1 Renvoyer une closure
 
 ```rust
 // 1. impl Fn : une seule sorte de closure possible, aucune allocation
@@ -292,7 +292,7 @@ fn main() {
 
 `impl Fn` ne marche pas pour `operation` : chaque closure a son propre type, et `impl Trait` exige un seul type concret.
 
-### 5.2 — Stocker dans une struct
+### 5.2 Stocker dans une struct
 
 ```rust
 // 1. Paramètre générique : rapide, un seul type de closure par instance
@@ -329,7 +329,7 @@ fn main() {
 
 `'static` signifie que la closure ne capture **aucune référence temporaire** : elle peut être gardée aussi longtemps que nécessaire. Pour la partager entre threads : `Box<dyn Fn(&str) + Send + Sync>`.
 
-### 5.3 — Closure récursive
+### 5.3 Closure récursive
 
 Une closure ne peut pas s'appeler elle-même. On utilise une fonction, éventuellement imbriquée :
 
@@ -393,7 +393,7 @@ Il suffit d'écrire `next` : toutes les autres méthodes viennent gratuitement.
 
 ## 8. Obtenir un itérateur
 
-### 8.1 — Depuis une collection
+### 8.1 Depuis une collection
 
 ```rust
 let mut v = vec![1, 2, 3];
@@ -405,7 +405,7 @@ let c = v.into_iter();     // éléments i32 : consomme v
 
 `for x in &v` appelle `iter()`, `for x in &mut v` appelle `iter_mut()`, `for x in v` appelle `into_iter()`.
 
-### 8.2 — Autres sources
+### 8.2 Autres sources
 
 ```rust
 let plage = 1..=5;
@@ -425,7 +425,7 @@ let compteur = iter::from_fn(|| { n += 1; (n <= 3).then_some(n) });       // 1, 
 let carres = (1..).map(|x| x * x);                    // infini : à limiter avec take
 ```
 
-### 8.3 — Itérateur sur un tableau
+### 8.3 Itérateur sur un tableau
 
 ```rust
 let t = [1, 2, 3];
@@ -452,7 +452,7 @@ v.iter().map(|x| {
 let doubles: Vec<i32> = v.iter().map(|x| x * 2).collect();   // collect déclenche le calcul
 ```
 
-### 9.1 — Ce que la paresse permet
+### 9.1 Ce que la paresse permet
 
 ```rust
 // Un itérateur infini, utilisable parce qu'on n'en prend que le début
@@ -465,7 +465,7 @@ let somme: i32 = (1..=1_000_000).filter(|x| x % 3 == 0).map(|x| x * 2).sum();
 let premier = (1..).map(|x| x * x).find(|&x| x > 50);    // Some(64)
 ```
 
-### 9.2 — L'ordre des opérations
+### 9.2 L'ordre des opérations
 
 Chaque élément traverse **toute la chaîne** avant que le suivant commence :
 
@@ -479,7 +479,7 @@ let _: Vec<_> = [1, 2].iter()
 
 Place les `filter` **avant** les `map` coûteux : les éléments écartés ne sont jamais transformés.
 
-### 9.3 — Coût
+### 9.3 Coût
 
 Une chaîne d'itérateurs est compilée en une boucle aussi rapide qu'une boucle écrite à la main (on parle d'abstraction sans coût). Les vérifications de bornes disparaissent souvent, ce qui la rend parfois plus rapide qu'une boucle avec index.
 
@@ -489,7 +489,7 @@ Une chaîne d'itérateurs est compilée en une boucle aussi rapide qu'une boucle
 
 Un adaptateur prend un itérateur et en renvoie un autre.
 
-### 10.1 — Transformer
+### 10.1 Transformer
 
 ```rust
 let n = vec![1, 2, 3];
@@ -502,7 +502,7 @@ n.iter().inspect(|x| println!("vu {x}"));      // regarder sans modifier (débog
 n.iter().scan(0, |acc, &x| { *acc += x; Some(*acc) });   // sommes cumulées : 1, 3, 6
 ```
 
-### 10.2 — Filtrer
+### 10.2 Filtrer
 
 ```rust
 n.iter().filter(|&&x| x > 1);                  // 2, 3
@@ -518,7 +518,7 @@ n.iter().step_by(2);                           // 1, 3
 
 `filter` continue après un élément refusé ; `take_while` s'arrête définitivement.
 
-### 10.3 — Combiner
+### 10.3 Combiner
 
 ```rust
 let a = [1, 2];
@@ -533,7 +533,7 @@ vec![vec![1], vec![2, 3]].into_iter().flatten();          // 1, 2, 3
 vec![Some(1), None, Some(3)].into_iter().flatten();       // 1, 3 : flatten sur des Option
 ```
 
-### 10.4 — Regarder l'élément suivant : `peekable`
+### 10.4 Regarder l'élément suivant : `peekable`
 
 ```rust
 let mut it = [1, 1, 2, 3, 3, 3].into_iter().peekable();
@@ -551,7 +551,7 @@ while let Some(x) = it.next() {
 
 À quoi ça sert : analyseurs (lire le caractère suivant pour savoir si un nombre continue), regroupement d'éléments consécutifs. `next_if(|x| ...)` consomme seulement si la condition est vraie.
 
-### 10.5 — `by_ref` : consommer en plusieurs fois
+### 10.5 `by_ref` : consommer en plusieurs fois
 
 ```rust
 let mut lignes = "titre\n---\ncorps 1\ncorps 2".lines();
@@ -592,7 +592,7 @@ mots.iter().max_by_key(|m| m.len());            // Some("python")
 mots.iter().min_by(|a, b| a.len().cmp(&b.len()));   // Some("go")
 ```
 
-### 11.1 — Consommateurs qui peuvent échouer
+### 11.1 Consommateurs qui peuvent échouer
 
 ```rust
 // try_fold : s'arrête à la première erreur
@@ -604,7 +604,7 @@ let r: Result<(), String> = ["1", "x"].iter().try_for_each(|s| {
 });
 ```
 
-### 11.2 — `sum` et `max` d'éléments vides
+### 11.2 `sum` et `max` d'éléments vides
 
 ```rust
 let vide: [i32; 0] = [];
@@ -612,7 +612,7 @@ vide.iter().sum::<i32>();      // 0
 vide.iter().max();             // None : pas de maximum
 ```
 
-### 11.3 — Les flottants
+### 11.3 Les flottants
 
 ```rust
 let f = [2.5, 1.0, 3.2];
@@ -625,7 +625,7 @@ f.iter().max_by(|a, b| a.total_cmp(b));              // Some(&3.2)
 
 ## 12. `collect` en détail
 
-### 12.1 — Dans n'importe quelle collection
+### 12.1 Dans n'importe quelle collection
 
 ```rust
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
@@ -640,7 +640,7 @@ let t2: String = ["un", "deux"].iter().map(|s| s.to_uppercase()).collect();
 let t3 = ["un", "deux"].join(", ");        // pour joindre avec un séparateur
 ```
 
-### 12.2 — Indiquer le type
+### 12.2 Indiquer le type
 
 ```rust
 let v: Vec<_> = (1..4).collect();          // annotation sur la variable
@@ -648,7 +648,7 @@ let v = (1..4).collect::<Vec<_>>();        // turbofish
 fn premiers() -> Vec<i32> { (1..4).collect() }   // type déduit du retour
 ```
 
-### 12.3 — Collecter des `Result` et des `Option`
+### 12.3 Collecter des `Result` et des `Option`
 
 ```rust
 let textes = ["1", "2", "x"];
@@ -671,14 +671,14 @@ let o: Option<Vec<i32>> = [Some(1), None].into_iter().collect();   // None
 
 `collect::<Result<Vec<_>, _>>()` s'arrête dès la première erreur : c'est la façon de valider toute une liste.
 
-### 12.4 — Séparer en deux
+### 12.4 Séparer en deux
 
 ```rust
 let (pairs, impairs): (Vec<i32>, Vec<i32>) = (1..=6).partition(|x| x % 2 == 0);
 let (noms, ages): (Vec<&str>, Vec<u32>) = [("a", 1), ("b", 2)].into_iter().unzip();
 ```
 
-### 12.5 — Ajouter à une collection existante
+### 12.5 Ajouter à une collection existante
 
 ```rust
 let mut v = vec![1];
@@ -689,7 +689,7 @@ v.extend((2..4).map(|x| x * 10));          // [1, 20, 30]
 
 ## 13. Écrire un itérateur
 
-### 13.1 — Implémenter `Iterator`
+### 13.1 Implémenter `Iterator`
 
 ```rust
 struct Compte { valeur: u32, max: u32 }
@@ -719,7 +719,7 @@ let somme: u32 = Compte::new(5)
 // Compte a toutes les méthodes d'Iterator gratuitement
 ```
 
-### 13.2 — Sans struct : `from_fn` et `successors`
+### 13.2 Sans struct : `from_fn` et `successors`
 
 ```rust
 use std::iter;
@@ -747,7 +747,7 @@ let f: Vec<u64> = fibonacci().take(8).collect();   // [0, 1, 1, 2, 3, 5, 8, 13]
 let c: Vec<u64> = collatz(6).collect();            // [6, 3, 10, 5, 16, 8, 4, 2, 1]
 ```
 
-### 13.3 — Renvoyer un itérateur
+### 13.3 Renvoyer un itérateur
 
 ```rust
 // 1. impl Iterator : le type exact reste caché, aucun coût
@@ -766,7 +766,7 @@ fn pairs_vec(v: &[i32]) -> Vec<i32> {
 }
 ```
 
-### 13.4 — Rendre son type utilisable dans un `for`
+### 13.4 Rendre son type utilisable dans un `for`
 
 ```rust
 struct Panier { articles: Vec<String> }
@@ -785,7 +785,7 @@ for a in &p {
 }
 ```
 
-### 13.5 — Traits complémentaires
+### 13.5 Traits complémentaires
 
 | Trait | Ce qu'il ajoute | Exemple |
 |---|---|---|
@@ -797,7 +797,7 @@ for a in &p {
 
 ## 14. La même fonction écrite de plusieurs façons
 
-### 14.1 — Les emails valides en minuscules
+### 14.1 Les emails valides en minuscules
 
 ```rust
 struct Utilisateur { email: String, actif: bool }
@@ -829,7 +829,7 @@ fn emails_v3(u: &[Utilisateur]) -> Vec<String> {
 }
 ```
 
-### 14.2 — Compter les mots
+### 14.2 Compter les mots
 
 ```rust
 use std::collections::HashMap;
@@ -854,7 +854,7 @@ fn compter_v2(t: &str) -> HashMap<&str, usize> {
 
 Ici la boucle est plus lisible : `fold` avec un accumulateur mutable n'apporte rien.
 
-### 14.3 — Choisir
+### 14.3 Choisir
 
 - Une **transformation** de données (filtrer, convertir, calculer un total) se lit mieux en chaîne d'itérateurs.
 - Une boucle avec des **effets** (afficher, écrire en base), plusieurs sorties anticipées, `?`, `break` ou `continue` reste plus claire en `for`.
@@ -864,7 +864,7 @@ Ici la boucle est plus lisible : `fold` avec un accumulateur mutable n'apporte r
 
 ## 15. Pièges courants
 
-### 15.1 — Les `&` en trop ou en moins
+### 15.1 Les `&` en trop ou en moins
 
 ```rust
 let v = vec![1, 2, 3];
@@ -877,7 +877,7 @@ v.iter().map(|x| x * 2);               // map reçoit &i32 ; * fonctionne sur &i
 
 `filter` reçoit **une référence vers l'élément** de l'itérateur ; si l'itérateur produit déjà des `&i32`, on obtient `&&i32`.
 
-### 15.2 — Utiliser après `into_iter`
+### 15.2 Utiliser après `into_iter`
 
 ```rust
 let v = vec![String::from("a")];
@@ -885,7 +885,7 @@ let m: Vec<String> = v.into_iter().map(|s| s + "!").collect();
 // println!("{v:?}");                  // ERREUR : v consommé
 ```
 
-### 15.3 — Modifier la source pendant l'itération
+### 15.3 Modifier la source pendant l'itération
 
 ```rust
 let mut v = vec![1, 2, 3];
@@ -894,14 +894,14 @@ let copie: Vec<i32> = v.clone();
 v.extend(copie);
 ```
 
-### 15.4 — `collect` sans type
+### 15.4 `collect` sans type
 
 ```rust
 // let v = (1..4).collect();           // ERREUR : type annotations needed
 let v: Vec<i32> = (1..4).collect();
 ```
 
-### 15.5 — `return` dans une closure
+### 15.5 `return` dans une closure
 
 ```rust
 fn premier_negatif(v: &[i32]) -> Option<i32> {
@@ -918,7 +918,7 @@ fn premier_negatif(v: &[i32]) -> Option<i32> {
 
 ## 16. Exercices
 
-### Exercice 1 — compteur
+### Exercice 1 : compteur
 
 Écris une fonction qui renvoie une closure comptant ses appels (`FnMut() -> u32`).
 
@@ -937,7 +937,7 @@ assert_eq!(c(), 1);
 assert_eq!(c(), 2);
 ```
 
-### Exercice 2 — valider une liste
+### Exercice 2 : valider une liste
 
 Convertis `&[&str]` en `Vec<u32>`, en renvoyant la première erreur si un élément n'est pas un nombre.
 
@@ -948,7 +948,7 @@ fn convertir(t: &[&str]) -> Result<Vec<u32>, std::num::ParseIntError> {
 }
 ```
 
-### Exercice 3 — moyenne glissante
+### Exercice 3 : moyenne glissante
 
 Pour `[1.0, 2.0, 3.0, 4.0]` et une fenêtre de 2, renvoie `[1.5, 2.5, 3.5]`.
 
@@ -959,7 +959,7 @@ fn moyenne_glissante(v: &[f64], n: usize) -> Vec<f64> {
 }
 ```
 
-### Exercice 4 — itérateur de dates
+### Exercice 4 : itérateur de dates
 
 Écris un itérateur qui produit les numéros de jour 1 à 31, sauf les dimanches (tous les 7 jours à partir du jour 7).
 

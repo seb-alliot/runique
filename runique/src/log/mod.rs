@@ -1,9 +1,9 @@
-//! Centralized Runique log configuration — a tree of per-module tracing categories,
+//! Centralized Runique log configuration: a tree of per-module tracing categories,
 //! the `runique_log!` macro, and the global subscriber init.
 //!
 //! The configuration mirrors the framework module map: one sub-struct per subsystem
 //! (`forms`, `middleware`, `session`, `auth`, `admin`, `db`, `mailer`, `migration`,
-//! `templates`, `errors`, `builder`). Each leaf is an `Option<Level>` — `None` means
+//! `templates`, `errors`, `builder`). Each leaf is an `Option<Level>`; `None` means
 //! the event is disabled (zero cost).
 use std::{
     ffi::OsStr,
@@ -49,7 +49,7 @@ pub use session::SessionTracing;
 pub use templates::TemplatesTracing;
 pub use trace_ext::TraceResult;
 
-/// Unified Runique log configuration — a tree of per-module categories.
+/// Unified Runique log configuration: a tree of per-module categories.
 ///
 /// # Exemple
 /// ```rust,ignore
@@ -118,7 +118,7 @@ impl RuniqueLog {
         self
     }
 
-    /// Adds a log destination. Repeatable — outputs are cumulative.
+    /// Adds a log destination. Repeatable: outputs are cumulative.
     ///
     /// With no `output`, logs go to a single colored `Stdout`. The
     /// `RUNIQUE_LOG_FILE` env var adds a file output at runtime without recompiling.
@@ -137,7 +137,7 @@ impl RuniqueLog {
     /// Delegates the tracing subscriber to the application: Runique will **not**
     /// install one (no `try_init`), so you can build and install your own
     /// `tracing-subscriber` stack in `main`. Runique still emits its events to the
-    /// `tracing` facade, so your subscriber receives them — filter the `runique`
+    /// `tracing` facade, so your subscriber receives them; filter the `runique`
     /// target out if you don't want them.
     ///
     /// Any [`output`](RuniqueLog::output) configured here is ignored in this mode
@@ -176,7 +176,7 @@ impl RuniqueLog {
     /// set by hand keeps its level; [`manual`](RuniqueLog::manual) skips this.
     ///
     /// - `DEBUG=true`: every channel. The useful ones at `INFO`, the chatty
-    ///   ones at `DEBUG` — each form field **with its value**, each admin
+    ///   ones at `DEBUG`: each form field **with its value**, each admin
     ///   request and list. Passwords stay hidden; everything else a visitor
     ///   types is written to the logs, in production too.
     /// - `RUNIQUE_ENV=dev` without `DEBUG`: the useful ones only (sign-ins,
@@ -260,7 +260,7 @@ impl RuniqueLog {
     }
 
     /// Initializes the global tracing subscriber and returns the file-writer
-    /// guards. Called automatically by `build()` — no effect if already initialized.
+    /// guards. Called automatically by `build()`; no effect if already initialized.
     ///
     /// The returned [`WorkerGuard`]s keep the non-blocking file-writer threads
     /// alive: they **must** be held for the lifetime of the app (stored in
@@ -460,7 +460,7 @@ impl RuniqueLog {
 
     /// Enables all categories at `DEBUG` level.
     ///
-    /// No effect unless `RUNIQUE_ENV=dev` —
+    /// No effect unless `RUNIQUE_ENV=dev`, so it
     /// can be used unconditionally in `.with_log()`.
     ///
     /// ```rust,ignore
@@ -489,7 +489,7 @@ impl RuniqueLog {
 
 static LOG_CONFIG: Mutex<Option<Arc<RuniqueLog>>> = Mutex::new(None);
 
-/// Initializes the log configuration — called once during `build()`.
+/// Initializes the log configuration, called once during `build()`.
 /// Silent no-op if already initialized.
 pub fn log_init(config: RuniqueLog) {
     if let Ok(mut guard) = LOG_CONFIG.lock()

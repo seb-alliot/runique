@@ -1,4 +1,4 @@
-//! Test coverage entity — the `has_many` side of `TestRelationParent`.
+//! Test coverage entity: the `has_many` side of `TestRelationParent`.
 use runique::prelude::*;
 
 model! {

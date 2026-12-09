@@ -1,4 +1,4 @@
-# CSS classes and JS hooks — admin
+# CSS classes and JS hooks: admin
 
 The classes Runique's templates use, block by block, and the `id`s / attributes the admin's scripts look for. Useful for:
 

@@ -1,7 +1,7 @@
-//! Builder startup tracing — one-time events during `build()`.
+//! Builder startup tracing: one-time events during `build()`.
 use tracing::Level;
 
-/// Builder startup tracing — one-time events during `build()`.
+/// Builder startup tracing: one-time events during `build()`.
 #[derive(Debug, Clone, Default)]
 pub struct BuilderTracing {
     /// Template loading: nb internal + user templates registered in Tera.

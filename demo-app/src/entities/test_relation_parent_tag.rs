@@ -1,16 +1,16 @@
-//! Test coverage entity — manually-declared junction table for the
+//! Test coverage entity: manually-declared junction table for the
 //! `TestRelationParent` <-> `TestRelationTag` many-to-many. `many_to_many:`
 //! only generates the SeaORM navigation code (no DB constraint of its own,
-//! see docs/*/model/dsl/dsl.md) — the pivot table and its FKs must exist as
+//! see docs/*/model/dsl/dsl.md); the pivot table and its FKs must exist as
 //! an ordinary entity, exactly like this one.
 //!
 //! FK columns are named `parent_id`/`tag_id` rather than the fuller
-//! `test_relation_parent_id`/`test_relation_tag_id` — combined with the table
+//! `test_relation_parent_id`/`test_relation_tag_id`: combined with the table
 //! name, the longer form pushes the generated `unique_together` index name
 //! past MySQL's 64-character identifier limit (`makemigrations`
 //! fails loudly rather than silently truncating it, see `helpers.rs`'s
 //! `check_sql_identifier_len`). Real schemas rarely stack this many
-//! long, repeated name segments — this is a test-only naming quirk.
+//! long, repeated name segments; this is a test-only naming quirk.
 use runique::prelude::*;
 
 model! {

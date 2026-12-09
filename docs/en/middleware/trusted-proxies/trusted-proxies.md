@@ -4,9 +4,9 @@
 
 Extracts the real client IP from the `X-Forwarded-For` header when the request comes through a trusted reverse proxy.
 
-Without this middleware, `X-Forwarded-For` is untrusted user input — an attacker can forge any IP. Runique validates the chain: only if the direct connection IP is a trusted proxy does it walk the XFF header from right to left and return the first untrusted address.
+Without this middleware, `X-Forwarded-For` is untrusted user input: an attacker can forge any IP. Runique validates the chain: only if the direct connection IP is a trusted proxy does it walk the XFF header from right to left and return the first untrusted address.
 
-**Active by default.** Slot `2` — runs immediately after Extensions, before any other middleware.
+**Active by default.** Slot `2`: runs right after Extensions, before any other middleware.
 
 ---
 
@@ -37,15 +37,15 @@ RFC 1918 private networks and loopback addresses:
 | `::1/128` | IPv6 loopback |
 | `fc00::/7` | IPv6 unique local |
 
-**Exception — edge TLS (ACME).** When Runique terminates TLS itself (`ACME_ENABLED=true`) and you did not configure `with_trusted_proxies`, the default automatically switches to `none()`: when Runique is the TLS entry point there is **by construction** no proxy in front, so `X-Forwarded-*` must never be believed. An explicit configuration still takes precedence.
+**Exception: edge TLS (ACME).** When Runique terminates TLS itself (`ACME_ENABLED=true`) and you did not configure `with_trusted_proxies`, the default automatically switches to `none()`: when Runique is the TLS entry point there is **by construction** no proxy in front, so `X-Forwarded-*` must never be believed. An explicit configuration still takes precedence.
 
 ---
 
-## Security — when to use `.none()`
+## Security: when to use `.none()`
 
 The "private ranges" default is safe **behind a reverse proxy**. It becomes a risk if the application is **directly exposed** (no proxy) while keeping that default.
 
-The danger: trusting a private network is only safe if **only your proxy** lives in that network. If an attacker shares the trusted private range — neighboring VPC, sidecar container, another machine on the same LAN — their connection IP falls inside `10.0.0.0/8` (etc.), so they are treated as a trusted proxy and can **forge `X-Forwarded-For`** to spoof any client IP. This corrupts everything that relies on the IP: rate limiting, lockout, logs.
+The danger: trusting a private network is only safe if **only your proxy** lives in that network. If an attacker shares the trusted private range (neighboring VPC, sidecar container, another machine on the same LAN), their connection IP falls inside `10.0.0.0/8` (etc.), so they are treated as a trusted proxy and can **forge `X-Forwarded-For`** to spoof any client IP. This corrupts everything that relies on the IP: rate limiting, lockout, logs.
 
 Runique does not narrow this list on its own. While the application keeps the default, a machine on the same private network is a trusted proxy.
 
@@ -112,7 +112,7 @@ pub async fn my_handler(
 
 ## Keeping the default
 
-Do not call `.with_trusted_proxies` — the RFC 1918 preset applies automatically.
+Do not call `.with_trusted_proxies`: the RFC 1918 preset applies automatically.
 
 ## See also
 

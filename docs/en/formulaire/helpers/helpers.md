@@ -6,7 +6,7 @@
 
 Form values are stored as `String`. Use the `cleaned_*` typed helpers to convert them securely (whitelisted) and with proper typing.
 
-## Recommended API — `cleaned_*()`
+## Recommended API: `cleaned_*()`
 
 Methods on the `RuniqueForm` trait. They are whitelisted (undeclared field → `None`) and read, in order: the field's value, then, when it is empty, a route parameter, then a query string parameter, of the same name. That URL fallback has not gone through the field's validation.
 
@@ -92,7 +92,7 @@ let page = request.get_query("page");    // Option<&str>
 
 A search form sent with `GET` isn't concerned: its fields are filled from the query string the way a `POST`'s are from the body.
 
-Example — pre-fill a field from a link (`GET /edit?title=My+Article`):
+Example: pre-fill a field from a link (`GET /edit?title=My+Article`):
 
 ```rust
 if request.method.is_safe()
@@ -106,7 +106,7 @@ The value is only shown in the field: it is validated when the visitor sends the
 
 ---
 
-## Columns set by the code — `add_value` outside the fields
+## Columns set by the code: `add_value` outside the fields
 
 A name given to `add_value` that is not a field of the form is kept for `save()`: when it names a column of the entity, `save()` writes it, read as the column's type; otherwise it is ignored. The visitor can never send it: it is no field, `fill()` never reads it.
 
@@ -261,7 +261,7 @@ form.add_value("author_id", &id.to_string());
 - A column the code does not set is not written: forgetting `add_value` leaves the column `NULL` or gets the insert refused, never a value from the visitor.
 - `add_value` on a name that **is** a field replaces the value the visitor sent for that field.
 
-## Inject dynamic choices — `field_choices`
+## Inject dynamic choices: `field_choices`
 
 `Forms::field_choices` replaces a field with a `ChoiceField` filled from a `Vec<(String, String)>` list of `(value, label)` pairs. The current value is preselected and the `required` flag is kept.
 

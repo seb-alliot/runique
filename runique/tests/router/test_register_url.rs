@@ -1,4 +1,4 @@
-//! Tests — router/register_url.rs
+//! Tests : router/register_url.rs
 //! Couvre : register_pending, PENDING_URLS drain, reverse, reverse_with_parameters
 
 use std::sync::Arc;

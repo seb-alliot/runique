@@ -1,6 +1,6 @@
 # Structures et Enums en Rust
 
-**Modéliser ses données** — structs, enums, `Option`, `Result`, méthodes et traits dérivés, avec les différentes façons de construire, transformer et lire chaque valeur.
+**Modéliser ses données** : structs, enums, `Option`, `Result`, méthodes et traits dérivés, avec les différentes façons de construire, transformer et lire chaque valeur.
 
 ## Objectifs du cours
 
@@ -34,7 +34,7 @@
 
 ## 1. Les structs à champs nommés
 
-### 1.1 — Définition
+### 1.1 Définition
 
 ```rust
 struct Utilisateur {
@@ -47,7 +47,7 @@ struct Utilisateur {
 
 Noms de type en `PascalCase`, champs en `snake_case`. Une struct regroupe des valeurs qui vont **ensemble** : elle se passe, se renvoie et se stocke comme un tout.
 
-### 1.2 — Accès aux champs
+### 1.2 Accès aux champs
 
 ```rust
 let mut u = Utilisateur {
@@ -63,7 +63,7 @@ u.age += 1;          // il faut que toute la variable soit mut
 
 La mutabilité porte sur **toute** la variable : on ne peut pas rendre un seul champ modifiable. Pour cela, il faut une méthode qui ne modifie que ce champ, ou la mutabilité interne (`Cell`, `RefCell`, voir `smart-pointers`).
 
-### 1.3 — Visibilité des champs
+### 1.3 Visibilité des champs
 
 ```rust
 pub struct Compte {
@@ -83,7 +83,7 @@ impl Compte {
 
 À quoi ça sert : un champ privé garantit un invariant. Ici, personne ne peut fixer un solde arbitraire : il faut passer par les méthodes. Conséquence : un seul champ privé empêche de construire la struct avec un littéral hors du module ; il faut un constructeur.
 
-### 1.4 — Struct qui contient des références
+### 1.4 Struct qui contient des références
 
 ```rust
 struct Extrait<'a> {
@@ -95,7 +95,7 @@ Une struct qui emprunte doit déclarer une durée de vie : elle ne peut pas vivr
 
 ## 2. Construire une struct
 
-### 2.1 — Le littéral complet
+### 2.1 Le littéral complet
 
 ```rust
 let u = Utilisateur {
@@ -108,7 +108,7 @@ let u = Utilisateur {
 
 Tous les champs sont obligatoires, dans n'importe quel ordre.
 
-### 2.2 — Raccourci quand la variable porte le nom du champ
+### 2.2 Raccourci quand la variable porte le nom du champ
 
 ```rust
 fn creer(nom: String, email: String) -> Utilisateur {
@@ -122,7 +122,7 @@ fn creer_court(nom: String, email: String) -> Utilisateur {
 }
 ```
 
-### 2.3 — Mise à jour à partir d'une autre valeur
+### 2.3 Mise à jour à partir d'une autre valeur
 
 ```rust
 let u1 = Utilisateur { nom: "A".into(), email: "a@ex.com".into(), age: 30, actif: true };
@@ -138,7 +138,7 @@ println!("{}", u1.age);           // OK : age est Copy, il a été copié
 
 `..autre` déplace les champs non `Copy`. Pour garder `u1` entier, écris `..u1.clone()`.
 
-### 2.4 — Constructeur `new`
+### 2.4 Constructeur `new`
 
 ```rust
 impl Utilisateur {
@@ -157,7 +157,7 @@ let u = Utilisateur::new("Alice", "a@ex.com");
 
 `new` n'est pas un mot-clé, seulement une convention. On écrit d'autres constructeurs avec des noms parlants : `Utilisateur::invite()`, `Couleur::from_hex("#fff")`.
 
-### 2.5 — Constructeur qui peut échouer
+### 2.5 Constructeur qui peut échouer
 
 ```rust
 pub struct Email(String);
@@ -175,7 +175,7 @@ impl Email {
 
 À quoi ça sert : une fois construit, un `Email` est **forcément** valide. Toute fonction qui reçoit un `Email` n'a plus à vérifier. C'est le principe « parse, don't validate ».
 
-### 2.6 — `Default`
+### 2.6 `Default`
 
 ```rust
 #[derive(Default, Debug)]
@@ -203,7 +203,7 @@ impl Default for Config {
 
 Dériver `Default` sur une struct de limites donne 0 partout, ce qui peut tout bloquer (une taille maximale de 0). Dans ce cas, `Default` s'écrit toujours à la main.
 
-### 2.7 — Builder
+### 2.7 Builder
 
 ```rust
 pub struct Requete { url: String, delai: u64, essais: u32 }
@@ -224,7 +224,7 @@ impl RequeteBuilder {
 let r = RequeteBuilder::new("https://ex.com").delai(5).essais(3).build();
 ```
 
-### 2.8 — Choisir
+### 2.8 Choisir
 
 | Situation | Construction |
 |---|---|
@@ -235,7 +235,7 @@ let r = RequeteBuilder::new("https://ex.com").delai(5).essais(3).build();
 
 ## 3. Méthodes et fonctions associées
 
-### 3.1 — Les quatre récepteurs
+### 3.1 Les quatre récepteurs
 
 ```rust
 struct Rectangle { largeur: u32, hauteur: u32 }
@@ -279,7 +279,7 @@ fn main() {
 | `&mut self` | garde la valeur, modifiée | setters, ajout d'éléments |
 | `self` | perd la valeur | conversions (`into_*`), builders, fermeture d'une ressource |
 
-### 3.2 — Appel par méthode ou par chemin
+### 3.2 Appel par méthode ou par chemin
 
 ```rust
 let r = Rectangle::carre(2);
@@ -289,7 +289,7 @@ let a2 = Rectangle::aire(&r);    // syntaxe de chemin : la même fonction
 
 La syntaxe méthode prend automatiquement la référence (`&r` ou `&mut r`) selon ce que demande la méthode. La syntaxe de chemin sert à lever une ambiguïté quand deux traits ont une méthode du même nom.
 
-### 3.3 — Plusieurs blocs `impl`
+### 3.3 Plusieurs blocs `impl`
 
 ```rust
 impl Rectangle {
@@ -303,7 +303,7 @@ impl Rectangle {
 
 Autorisé : utile pour séparer des méthodes par thème, ou mettre certaines sous `#[cfg(feature = "...")]`.
 
-### 3.4 — Constantes associées
+### 3.4 Constantes associées
 
 ```rust
 impl Rectangle {
@@ -315,11 +315,11 @@ impl Rectangle {
 }
 ```
 
-### 3.5 — `Self`
+### 3.5 `Self`
 
 Dans un bloc `impl`, `Self` désigne le type courant. `Self { .. }`, `-> Self` et `Self::CONSTANTE` évitent de répéter le nom, et restent justes si on renomme le type.
 
-### 3.6 — Getter : par référence ou par copie
+### 3.6 Getter : par référence ou par copie
 
 ```rust
 pub struct Profil { nom: String, age: u32 }
@@ -335,7 +335,7 @@ En Rust, un getter s'appelle comme le champ (`nom()`, pas `get_nom()`).
 
 ## 4. Tuple structs et newtype
 
-### 4.1 — Définition
+### 4.1 Définition
 
 ```rust
 struct Couleur(u8, u8, u8);
@@ -348,7 +348,7 @@ let Point(x, y) = Point(1, 2);
 
 `Couleur` et `Point` sont deux types **différents** même si leurs champs ont des types proches.
 
-### 4.2 — Le newtype : un type pour un sens
+### 4.2 Le newtype : un type pour un sens
 
 ```rust
 struct IdUtilisateur(u32);
@@ -372,7 +372,7 @@ fn main() {
 
 Le newtype ne coûte rien à l'exécution : `IdUtilisateur` occupe exactement la place d'un `u32`.
 
-### 4.3 — Accéder à la valeur d'un newtype
+### 4.3 Accéder à la valeur d'un newtype
 
 ```rust
 struct Metres(f64);
@@ -408,7 +408,7 @@ Une struct sans champ n'occupe aucune place. Elle sert à porter un trait ou un 
 
 ## 6. Traits dérivés
 
-### 6.1 — Ce que permet chaque `derive`
+### 6.1 Ce que permet chaque `derive`
 
 ```rust
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
@@ -430,7 +430,7 @@ struct Version {
 | `Ord` | `.sort()`, `.max()`, clé de `BTreeMap` | avec `Eq` et `PartialOrd` |
 | `Default` | `::default()` | champs `Default` |
 
-### 6.2 — Comment la comparaison dérivée fonctionne
+### 6.2 Comment la comparaison dérivée fonctionne
 
 ```rust
 #[derive(PartialEq, PartialOrd)]
@@ -443,7 +443,7 @@ assert!(a < b);     // compare majeur d'abord, puis mineur : ordre des champs
 
 L'ordre dérivé suit **l'ordre de déclaration** des champs, et pour une enum, l'ordre des variantes.
 
-### 6.3 — Égalité à la main
+### 6.3 Égalité à la main
 
 ```rust
 struct Utilisateur { id: u32, nom: String }
@@ -455,7 +455,7 @@ impl PartialEq for Utilisateur {
 }
 ```
 
-### 6.4 — `Display` : l'affichage pour l'utilisateur
+### 6.4 `Display` : l'affichage pour l'utilisateur
 
 `Display` ne se dérive pas : il s'écrit.
 
@@ -475,13 +475,13 @@ println!("{v}");             // 4.0
 let texte = v.to_string();   // to_string vient avec Display
 ```
 
-### 6.5 — `Clone` ou `Copy` ?
+### 6.5 `Clone` ou `Copy` ?
 
 `Copy` est réservé aux petites valeurs sans ressource (nombres, coordonnées, identifiants). Dès qu'un champ alloue de la mémoire, seul `Clone` est possible, et l'appel `.clone()` reste visible dans le code : c'est voulu, car une copie a un coût.
 
 ## 7. Les enums
 
-### 7.1 — Définition simple
+### 7.1 Définition simple
 
 ```rust
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -497,7 +497,7 @@ let d = Direction::Nord;
 
 Une enum est un type dont la valeur est **exactement une** des variantes.
 
-### 7.2 — Importer les variantes
+### 7.2 Importer les variantes
 
 ```rust
 use Direction::*;          // à éviter hors d'un petit bloc local
@@ -514,7 +514,7 @@ fn opposee(d: Direction) -> Direction {
 
 Piège : si tu écris une variante mal orthographiée dans un `match` avec `use Direction::*`, elle devient une **variable** qui attrape tout. Le compilateur avertit, mais il vaut mieux écrire `Direction::Nord` ou `Self::Nord`.
 
-### 7.3 — Discriminants
+### 7.3 Discriminants
 
 ```rust
 #[derive(Debug, Clone, Copy)]
@@ -547,7 +547,7 @@ let s = Statut::try_from(1);    // Ok(Publie)
 let s: Result<Statut, _> = 5_u8.try_into();   // Err ; le suffixe u8 dit quelle conversion utiliser
 ```
 
-### 7.4 — Méthodes sur une enum
+### 7.4 Méthodes sur une enum
 
 ```rust
 impl Direction {
@@ -567,7 +567,7 @@ Rust ne fournit pas de moyen standard d'itérer sur les variantes : une constant
 
 ## 8. Enums avec données
 
-### 8.1 — Trois formes de variantes
+### 8.1 Trois formes de variantes
 
 ```rust
 enum Message {
@@ -584,7 +584,7 @@ let m3 = Message::Ecrire(String::from("salut"));
 
 Chaque variante porte ses propres données. Le compilateur garantit qu'on ne lit `x` que si la valeur est bien un `Deplacer`.
 
-### 8.2 — Taille en mémoire
+### 8.2 Taille en mémoire
 
 Une enum occupe la taille de **sa plus grande variante**, plus de quoi savoir laquelle est active. Une variante très grosse grossit toutes les valeurs de l'enum : on la met alors dans une `Box`.
 
@@ -595,7 +595,7 @@ enum Evenement {
 }
 ```
 
-### 8.3 — Enum récursive
+### 8.3 Enum récursive
 
 ```rust
 enum Expr {
@@ -618,7 +618,7 @@ println!("{}", evaluer(&e)); // 5
 
 Sans `Box`, la taille de `Expr` serait infinie : `Box` stocke la sous-expression ailleurs et ne garde qu'un pointeur.
 
-### 8.4 — Conversion vers une enum
+### 8.4 Conversion vers une enum
 
 ```rust
 enum Valeur { Entier(i64), Texte(String) }
@@ -634,7 +634,7 @@ let v: Valeur = 5.into();
 let t: Valeur = "abc".into();
 ```
 
-### 8.5 — `#[non_exhaustive]`
+### 8.5 `#[non_exhaustive]`
 
 ```rust
 #[non_exhaustive]
@@ -648,7 +648,7 @@ Hors de la crate qui la définit, un `match` sur `ErreurApi` doit avoir un bras 
 
 ## 9. `Option<T>`
 
-### 9.1 — Définition
+### 9.1 Définition
 
 ```rust
 enum Option<T> {
@@ -659,7 +659,7 @@ enum Option<T> {
 
 `Option` remplace `null` : une valeur qui peut être absente a le type `Option<T>`, et on ne peut pas utiliser le `T` sans traiter le `None`.
 
-### 9.2 — Extraire la valeur : toutes les façons
+### 9.2 Extraire la valeur : toutes les façons
 
 ```rust
 let x: Option<i32> = Some(5);
@@ -703,7 +703,7 @@ fn calcul() -> i32 { 0 }
 | `expect` | `None` serait un bug : le message dit pourquoi c'est impossible |
 | `unwrap` | tests et prototypes |
 
-### 9.3 — Transformer sans extraire
+### 9.3 Transformer sans extraire
 
 ```rust
 let nom: Option<&str> = Some("alice");
@@ -717,7 +717,7 @@ let res: Result<&str, &str> = nom.ok_or("nom manquant"); // Option -> Result
 let tout = nom.map_or(0, |n| n.len());                    // transforme ou valeur de secours
 ```
 
-### 9.4 — Tester
+### 9.4 Tester
 
 ```rust
 let x = Some(5);
@@ -727,7 +727,7 @@ x.is_some_and(|n| n > 3);     // true
 x.is_none_or(|n| n > 3);      // true si None ou si la condition est vraie
 ```
 
-### 9.5 — Emprunter le contenu
+### 9.5 Emprunter le contenu
 
 ```rust
 let nom: Option<String> = Some(String::from("alice"));
@@ -746,7 +746,7 @@ v.push(1);
 
 `as_deref` est la façon courante de passer un `Option<String>` à une fonction qui attend `Option<&str>`.
 
-### 9.6 — Combiner plusieurs `Option`
+### 9.6 Combiner plusieurs `Option`
 
 ```rust
 let a = Some(2);
@@ -769,7 +769,7 @@ fn additionner(a: Option<i32>, b: Option<i32>) -> Option<i32> {
 
 ## 10. `Result<T, E>`
 
-### 10.1 — Définition
+### 10.1 Définition
 
 ```rust
 enum Result<T, E> {
@@ -780,7 +780,7 @@ enum Result<T, E> {
 
 `Result` porte soit la valeur, soit **la raison** de l'échec. Il est marqué `#[must_use]` : ignorer un `Result` provoque un avertissement.
 
-### 10.2 — Extraire et transformer
+### 10.2 Extraire et transformer
 
 ```rust
 let r: Result<i32, String> = "42".parse::<i32>().map_err(|e| e.to_string());
@@ -799,7 +799,7 @@ let opt: Option<i32> = r.clone().ok();                  // Result -> Option (l'e
 let est_ok = r.is_ok();
 ```
 
-### 10.3 — `?` : propager
+### 10.3 `?` : propager
 
 ```rust
 fn lire_age(texte: &str) -> Result<u32, std::num::ParseIntError> {
@@ -819,7 +819,7 @@ let age = match texte.trim().parse::<u32>() {
 
 Les erreurs, leurs types et leur conversion sont détaillés dans `gestion-des-erreurs`.
 
-### 10.4 — `Option` ou `Result` ?
+### 10.4 `Option` ou `Result` ?
 
 - `Option` : l'absence est **normale** et n'a pas besoin d'explication (`v.first()`, `map.get(k)`).
 - `Result` : l'échec a une **cause** que l'appelant peut vouloir connaître ou afficher (fichier introuvable, saisie invalide).
@@ -828,7 +828,7 @@ Les erreurs, leurs types et leur conversion sont détaillés dans `gestion-des-e
 
 La même fonction, qui renvoie le texte d'un message, écrite de cinq façons.
 
-### 11.1 — `match` avec déstructuration
+### 11.1 `match` avec déstructuration
 
 ```rust
 enum Message {
@@ -846,7 +846,7 @@ fn decrire(m: &Message) -> String {
 }
 ```
 
-### 11.2 — Méthode sur l'enum avec `Self`
+### 11.2 Méthode sur l'enum avec `Self`
 
 ```rust
 impl Message {
@@ -860,7 +860,7 @@ impl Message {
 }
 ```
 
-### 11.3 — Un seul cas : `if let` ou `let else`
+### 11.3 Un seul cas : `if let` ou `let else`
 
 ```rust
 fn texte(m: &Message) -> Option<&str> {
@@ -877,7 +877,7 @@ fn texte_bis(m: &Message) -> Option<&str> {
 }
 ```
 
-### 11.4 — Tester la variante : `matches!`
+### 11.4 Tester la variante : `matches!`
 
 ```rust
 fn est_deplacement(m: &Message) -> bool {
@@ -889,7 +889,7 @@ fn deplacement_lointain(m: &Message) -> bool {
 }
 ```
 
-### 11.5 — Champs ignorés, liaison et gardes
+### 11.5 Champs ignorés, liaison et gardes
 
 ```rust
 fn resume(m: &Message) -> &'static str {
@@ -908,7 +908,7 @@ Tous les motifs disponibles sont dans le cours `pattern-matching`.
 
 ## 12. Bien modéliser
 
-### 12.1 — Des booléens qui se contredisent
+### 12.1 Des booléens qui se contredisent
 
 ```rust
 // Mauvais : quatre combinaisons, dont une impossible (payée ET annulée ?)
@@ -927,7 +927,7 @@ enum EtatCommande {
 
 Rends les états impossibles **impossibles à écrire** : le compilateur fait alors le travail de vérification.
 
-### 12.2 — Une donnée qui n'existe que dans un état
+### 12.2 Une donnée qui n'existe que dans un état
 
 ```rust
 // Mauvais : date_envoi n'a de sens que si envoyée == true
@@ -945,7 +945,7 @@ enum Colis2 {
 }
 ```
 
-### 12.3 — Struct, enum ou trait ?
+### 12.3 Struct, enum ou trait ?
 
 | Situation | Choix |
 |---|---|
@@ -970,7 +970,7 @@ enum Moyen {
 
 ## 13. Exemples pratiques
 
-### Exemple 1 — comptes et rôles
+### Exemple 1 : comptes et rôles
 
 ```rust
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -1025,7 +1025,7 @@ impl Compte {
 
 Ajouter une variante oblige alors à décider de ses droits ici, sinon le code ne compile pas.
 
-### Exemple 2 — calculatrice avec `Result`
+### Exemple 2 : calculatrice avec `Result`
 
 ```rust
 #[derive(Debug, Clone, Copy)]
@@ -1074,7 +1074,7 @@ fn main() {
 
 ## 14. Exercices
 
-### Exercice 1 — struct `Livre`
+### Exercice 1 : struct `Livre`
 
 Crée une struct `Livre` (titre, auteur, pages), un constructeur `new`, une méthode `est_long` (plus de 300 pages) et un affichage `Display` « titre, de auteur ».
 
@@ -1104,7 +1104,7 @@ impl fmt::Display for Livre {
 }
 ```
 
-### Exercice 2 — feu tricolore
+### Exercice 2 : feu tricolore
 
 Crée une enum `Feu` (Rouge, Orange, Vert) avec une méthode `suivant` et une méthode `duree_s` (30, 5, 25).
 
@@ -1131,7 +1131,7 @@ impl Feu {
 }
 ```
 
-### Exercice 3 — `Option` en trois écritures
+### Exercice 3 : `Option` en trois écritures
 
 Écris `premiere_initiale(nom: Option<&str>) -> Option<char>` avec `match`, avec `?`, puis avec `and_then`.
 
@@ -1153,7 +1153,7 @@ fn v3(nom: Option<&str>) -> Option<char> {
 }
 ```
 
-### Exercice 4 — newtype validé
+### Exercice 4 : newtype validé
 
 Crée `Pourcentage(u8)` qu'on ne peut construire qu'avec une valeur de 0 à 100.
 

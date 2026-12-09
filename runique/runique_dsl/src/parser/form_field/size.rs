@@ -9,7 +9,7 @@ use crate::message::say;
 ///
 /// The unit can follow the number (`5 MB`) or be glued to it (`500KB`): Rust
 /// reads the glued form as one integer literal whose suffix is the unit, so
-/// that suffix has to be read too — otherwise `500KB` silently meant 500 MB.
+/// that suffix has to be read too; otherwise `500KB` silently meant 500 MB.
 pub(super) fn parse_size(input: ParseStream) -> Result<u64> {
     let n: LitInt = input.parse()?;
     let value = n.base10_parse::<u64>()?;

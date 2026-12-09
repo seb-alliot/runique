@@ -605,7 +605,7 @@ Dans la plupart des programmes Rust, les versions 2 et 3 sont préférées à la
 
 ## 14. Exercices
 
-### Exercice 1 — journal de fermeture
+### Exercice 1 : journal de fermeture
 
 Écris un type `Chrono` qui affiche, quand il est libéré, le temps écoulé depuis sa création.
 
@@ -631,7 +631,7 @@ fn main() {
 }   // affiche la durée, même si le calcul panique
 ```
 
-### Exercice 2 — liste partagée
+### Exercice 2 : liste partagée
 
 Deux structs `Equipe` partagent la même liste de membres et doivent toutes deux pouvoir en ajouter. Choisis le type et écris-le.
 
@@ -652,7 +652,7 @@ fn main() {
 }
 ```
 
-### Exercice 3 — cache dans une méthode `&self`
+### Exercice 3 : cache dans une méthode `&self`
 
 Ajoute à `struct Article { texte: String }` une méthode `resume(&self) -> &str` qui calcule les 50 premiers caractères une seule fois.
 

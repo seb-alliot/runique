@@ -85,7 +85,7 @@ impl SecurityPolicy {
     /// A tighter preset: no `'unsafe-inline'` anywhere and
     /// `upgrade-insecure-requests` enabled. Note this drops the
     /// `'unsafe-inline'` style-src fallback htmx relies on for its injected
-    /// inline styles — pair with `merge_htmx_hashes()` if htmx is in use.
+    /// inline styles; pair with `merge_htmx_hashes()` if htmx is in use.
     pub fn strict() -> Self {
         Self {
             default_src: vec!["'none'".into()],
@@ -144,7 +144,7 @@ impl SecurityPolicy {
     /// Renders this policy into a `Content-Security-Policy` header value,
     /// joining non-empty directives with `; `. Whenever a non-empty `nonce`
     /// is given, it is appended to `script-src`/`style-src` and
-    /// `'unsafe-inline'` — and, for styles, `'unsafe-hashes'` — is stripped
+    /// `'unsafe-inline'` (and, for styles, `'unsafe-hashes'`) is stripped
     /// from those directives.
     #[must_use]
     pub fn to_header_value(&self, nonce: Option<&str>) -> String {

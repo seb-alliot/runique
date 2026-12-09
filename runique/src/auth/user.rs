@@ -127,7 +127,7 @@ impl RuniqueUser for Model {
 }
 
 // ─── Account lookups ─────────────────────────────────────────────────────────
-/// Access to the accounts of `eihwaz_users` — the framework's only user model,
+/// Access to the accounts of `eihwaz_users`, the framework's only user model,
 /// extended with `extend!{ table: "eihwaz_users", ... }`.
 pub struct BuiltinUserEntity;
 
@@ -174,7 +174,7 @@ impl BuiltinUserEntity {
             .flatten()
     }
 
-    /// Sets the password (already hashed) of the account with this id — the
+    /// Sets the password (already hashed) of the account with this id: the
     /// path for flows where the id comes from a secret (a reset token), never
     /// from a field the client controls. Open sessions stay. To close them,
     /// [`close_user_sessions`](crate::engine::RuniqueEngine::close_user_sessions).
@@ -196,8 +196,8 @@ impl BuiltinUserEntity {
         Ok(())
     }
 
-    /// Activates an account still waiting for its first activation —
-    /// `is_active` and `activated_at` together — and returns it, ready for
+    /// Activates an account still waiting for its first activation
+    /// (`is_active` and `activated_at` together) and returns it, ready for
     /// `login`. An account activated before (active, or deactivated since) is
     /// left as it is (`None`): activation happens once, reactivation is the staff's.
     /// `db` is the connection, or a transaction to create and activate together.
@@ -303,7 +303,7 @@ pub async fn authenticate_user(db: &ADb, username: &str, password: &str) -> Opti
 /// with another one. Only possible right after a successful sign-in: it's the
 /// one moment the plain password is at hand. Written only while the stored
 /// hash is still the one just verified: a password changed meanwhile (a reset)
-/// stays. A failed rewrite doesn't fail the sign-in — the next one tries again.
+/// stays. A failed rewrite doesn't fail the sign-in; the next one tries again.
 async fn rehash_if_outdated(db: &ADb, mut user: Model, password: &str) -> Model {
     if is_algorithm_current(&user.password) {
         return user;
@@ -353,7 +353,7 @@ pub async fn authenticate_admin(db: &ADb, username: &str, password: &str) -> Opt
 pub const PRIMARY_KEY: &str = "id";
 
 /// Returns the `ModelSchema` of the `eihwaz_users` table.
-/// Used by `#[form(schema = runique_users)]` — no need to declare the entity locally.
+/// Used by `#[form(schema = runique_users)]`, so there is no need to declare the entity locally.
 pub fn schema() -> ModelSchema {
     #[cfg(feature = "pk-uuid")]
     let pk = PrimaryKeyDef::new("id").uuid().no_auto_increment();

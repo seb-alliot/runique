@@ -35,7 +35,7 @@ use crate::middleware::SecurityPolicy;
 
 /// Content Security Policy configuration, passed via closure to `.with_csp(|c| { ... })`.
 ///
-/// CSP is always active — this closure only lets you customize the policy's
+/// CSP is always active: this closure only lets you customize the policy's
 /// directives; there is currently no way to disable CSP entirely.
 ///
 /// # Full Example
@@ -50,7 +50,7 @@ use crate::middleware::SecurityPolicy;
 /// })
 /// ```
 ///
-/// # Example — strict preset
+/// # Example: strict preset
 /// ```rust,ignore
 /// .middleware(|m| {
 ///     m.with_csp(|c| {

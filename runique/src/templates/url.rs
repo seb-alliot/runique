@@ -1,4 +1,4 @@
-//! Tera `link` function — named URL resolution from the global registry, with optional parameters.
+//! Tera `link` function: named URL resolution from the global registry, with optional parameters.
 use serde_json::Value;
 use tera::{Error, Function, Kwargs, State, TeraResult};
 

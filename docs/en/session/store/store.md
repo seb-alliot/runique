@@ -4,7 +4,7 @@
 
 ### Why
 
-The tower-sessions `MemoryStore` does not implement cleanup of expired sessions. Without purging, every request from a bot without cookies creates a session that is never deleted — memory grows unboundedly.
+The tower-sessions `MemoryStore` does not implement cleanup of expired sessions. Without purging, every request from a bot without cookies creates a session that is never deleted, and memory grows without bound.
 
 `CleaningMemoryStore` solves this with three mechanisms:
 
@@ -32,9 +32,9 @@ When the total store size exceeds this threshold, a non-blocking background clea
 
 When the size exceeds this threshold at session creation time:
 
-1. **Pass 1** — removes expired anonymous sessions
-2. **Pass 2** — if still exceeded, removes all expired sessions (including authenticated)
-3. **Refusal** — if still exceeded, returns `503 Service Unavailable`
+1. **Pass 1**: removes expired anonymous sessions
+2. **Pass 2**: if still exceeded, removes all expired sessions (including authenticated)
+3. **Refusal**: if still exceeded, returns `503 Service Unavailable`
 
 Protected sessions are never sacrificed in pass 1.
 
@@ -42,15 +42,15 @@ Protected sessions are never sacrificed in pass 1.
 
 ---
 
-## Persistence — database fallback
+## Persistence: database fallback
 
-By default, the store is purely in-memory. When the `orm` feature is active, a database fallback is **automatically enabled** for authenticated sessions — no additional configuration required.
+By default, the store is purely in-memory. When the `orm` feature is active, a database fallback is **automatically enabled** for authenticated sessions, with no configuration.
 
 - **Read**: memory first, DB on miss (session survives server restart)
 - **Write**: synchronous to memory + asynchronous to DB for sessions with `user_id`
 - **Anonymous sessions**: never persisted to DB
 
-> The `eihwaz_sessions` table must exist — it is created by the framework migrations (`runique migration up`). Without it, the first request looking a session up in the database fails (`no such table`).
+> The `eihwaz_sessions` table must exist; it is created by the framework migrations (`runique migration up`). Without it, the first request looking a session up in the database fails (`no such table`).
 >
 > With a custom store (`with_session_store(...)`), this fallback isn't installed, and Runique can't revoke a user's sessions (signing other devices out, password reset): that's the store's job.
 
@@ -69,7 +69,7 @@ Until a shared store exists for anonymous sessions, route each visitor to the sa
 
 ## Configuration
 
-All the thresholds described above are tunable from the builder, inside the `.middleware()` block. No manual store construction is needed — the framework instantiates `CleaningMemoryStore` and applies these values.
+All the thresholds described above are tunable from the builder, inside the `.middleware()` block. No manual store construction is needed: the framework instantiates `CleaningMemoryStore` and applies these values.
 
 ```rust
 use runique::prelude::*;

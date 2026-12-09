@@ -2,7 +2,7 @@
 
 ## Store par défaut
 
-Runique utilise `CleaningMemoryStore` par défaut — mémoire en premier lieu, avec nettoyage automatique des sessions expirées et fallback DB pour les sessions authentifiées (qui survivent aux redémarrages). Détail complet : [Sessions](/docs/fr/session).
+Runique utilise `CleaningMemoryStore` par défaut : la mémoire d'abord, avec nettoyage automatique des sessions expirées et fallback DB pour les sessions authentifiées (qui survivent aux redémarrages). Détail complet : [Sessions](/docs/fr/session).
 
 ---
 
@@ -34,7 +34,7 @@ Le déchiffrement n'a lieu qu'à la restauration après un redémarrage. Une ses
 ## Configuration
 
 La durée d'une session **authentifiée** se règle **uniquement via le builder**
-`with_session_duration(...)` — il n'existe **pas** de variable `.env` pour cette durée
+`with_session_duration(...)`. Il n'existe **pas** de variable `.env` pour cette durée
 (choix volontaire : une **source unique** de vérité). C'est l'équivalent du
 `SESSION_COOKIE_AGE` de Django.
 
@@ -60,10 +60,10 @@ Cette valeur s'applique **partout et de façon cohérente** :
 
 > Les sessions **anonymes** (visiteurs non connectés) ont leur propre durée, plus courte,
 > via `with_anonymous_session_duration(Duration)` (défaut 5 min). Le token CSRF vivant dans
-> la session, un formulaire public resté ouvert plus longtemps voit son token expirer —
-> voir [Protection CSRF](/docs/fr/middleware/csrf), section "Expiration du token & rafraîchissement automatique".
+> la session, un formulaire public resté ouvert plus longtemps voit son token expirer.
+> Voir [Protection CSRF](/docs/fr/middleware/csrf), section "Expiration du token & rafraîchissement automatique".
 
-### « Se souvenir de moi » — pas encore possible
+### « Se souvenir de moi » : pas encore possible
 
 Une durée différente sur une session précise (case « se souvenir de moi » → 30 jours) **ne tient pas aujourd'hui** :
 

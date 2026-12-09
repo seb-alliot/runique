@@ -350,7 +350,7 @@ pub fn may_receive_reset_link(account: &Model) -> bool {
 /// Mails `account`'s owner the link to choose a password: a fresh token valid
 /// `link.token_ttl`, to `{host}{reset_route}/{token}`. The one place a reset
 /// link is made, for the site's page and the admin alike. The email is never
-/// put in the URL — the form checks it against the account bound to the token.
+/// put in the URL; the form checks it against the account bound to the token.
 ///
 /// It waits for the send. The site's page runs it in the background along
 /// with the account's lookup, so neither its answer nor its timing tells

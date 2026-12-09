@@ -86,7 +86,7 @@ An annotation **does not change** the real lifetime of a value. It describes a r
 
 ## 4. Lifetimes in functions
 
-### 4.1 — The case that needs an annotation
+### 4.1 The case that needs an annotation
 
 ```rust
 // fn longest(a: &str, b: &str) -> &str {
@@ -105,7 +105,7 @@ fn longest<'a>(a: &'a str, b: &'a str) -> &'a str {
 
 Reading: "for a lifetime `'a`, if `a` and `b` live at least `'a`, the result also lives `'a`". In practice, the result is valid as long as **both** arguments are.
 
-### 4.2 — What the annotation allows and forbids
+### 4.2 What the annotation allows and forbids
 
 ```rust
 fn main() {
@@ -122,7 +122,7 @@ fn main() {
 
 The compiler does not look at **which** of the two is returned at run time: it applies the signature.
 
-### 4.3 — When the result depends on a single argument
+### 4.3 When the result depends on a single argument
 
 ```rust
 fn first_word<'a>(text: &'a str, _separator: &str) -> &'a str {
@@ -132,7 +132,7 @@ fn first_word<'a>(text: &'a str, _separator: &str) -> &'a str {
 
 `_separator` does not need `'a`: the result never comes from it. Linking only what is really linked makes the function easier to call.
 
-### 4.4 — You cannot return a reference to a local variable
+### 4.4 You cannot return a reference to a local variable
 
 ```rust
 // fn create<'a>() -> &'a str {
@@ -186,7 +186,7 @@ impl Dict {
 
 ## 6. Lifetimes in structs
 
-### 6.1 — A struct that borrows
+### 6.1 A struct that borrows
 
 ```rust
 struct Excerpt<'a> {
@@ -203,7 +203,7 @@ fn main() {
 
 `Excerpt<'a>` means: "an `Excerpt` cannot live longer than the text it borrows".
 
-### 6.2 — Owned or borrowed: the same struct twice
+### 6.2 Owned or borrowed: the same struct twice
 
 ```rust
 // 1. Borrows: no copy, but tied to the lifetime of the source
@@ -236,7 +236,7 @@ fn parse<'a>(text: &'a str) -> Vec<LineRef<'a>> {
 
 Rule of thumb: start with **owned** fields. Switch to references when a measurement shows that copies cost too much, or for temporary views (parser, iterator).
 
-### 6.3 — Propagation
+### 6.3 Propagation
 
 A struct that contains a struct with a lifetime has one too:
 
@@ -250,7 +250,7 @@ struct Document<'a> {
 
 ## 7. Lifetimes in `impl` blocks
 
-### 7.1 — Declare, then use
+### 7.1 Declare, then use
 
 ```rust
 impl<'a> Excerpt<'a> {
@@ -274,7 +274,7 @@ fn extract(novel: &str) -> &str {
 }
 ```
 
-### 7.2 — `'_` in an `impl`
+### 7.2 `'_` in an `impl`
 
 ```rust
 impl Excerpt<'_> {
@@ -292,7 +292,7 @@ impl Excerpt<'_> {
 
 `'static` has two meanings depending on where it appears.
 
-### 8.1 — `&'static T`: a reference valid until the end of the program
+### 8.1 `&'static T`: a reference valid until the end of the program
 
 ```rust
 let s: &'static str = "literal";      // literals are stored in the binary
@@ -307,7 +307,7 @@ let config: &'static str = Box::leak(String::from("read at startup").into_boxed_
 
 Keep this for values created once at startup and used until the end.
 
-### 8.2 — `T: 'static`: a type that contains no temporary reference
+### 8.2 `T: 'static`: a type that contains no temporary reference
 
 ```rust
 fn launch<T: Send + 'static>(value: T) {
@@ -324,7 +324,7 @@ let local = String::from("x");
 
 `T: 'static` does **not** mean the value lives for the whole program. It means it **could**: it depends on no borrow. A `String`, a `Vec<u8>`, an `Arc<T>` are `'static`. This is the bound of `thread::spawn` and `tokio::spawn`, because the task can outlive the function that launches it.
 
-### 8.3 — Fixing "borrowed value does not live long enough" with `spawn`
+### 8.3 Fixing "borrowed value does not live long enough" with `spawn`
 
 ```rust
 use std::sync::Arc;
@@ -350,7 +350,7 @@ std::thread::scope(|s| {
 
 ## 9. Several lifetimes and relations
 
-### 9.1 — Two independent lifetimes
+### 9.1 Two independent lifetimes
 
 ```rust
 struct Parser<'text, 'pattern> {
@@ -368,7 +368,7 @@ impl<'text, 'pattern> Parser<'text, 'pattern> {
 
 The result only depends on `'text`: the caller can free the pattern without losing the result. With a single lifetime `'a` for both, it could not.
 
-### 9.2 — `'a: 'b`: "`'a` lives at least as long as `'b`"
+### 9.2 `'a: 'b`: "`'a` lives at least as long as `'b`"
 
 ```rust
 fn choose<'long: 'short, 'short>(a: &'long str, _b: &'short str) -> &'short str {
@@ -376,7 +376,7 @@ fn choose<'long: 'short, 'short>(a: &'long str, _b: &'short str) -> &'short str 
 }
 ```
 
-### 9.3 — `T: 'a`: "`T` contains no reference shorter than `'a`"
+### 9.3 `T: 'a`: "`T` contains no reference shorter than `'a`"
 
 ```rust
 struct Cache<'a, T: 'a> {
@@ -390,7 +390,7 @@ The compiler infers this bound itself in most cases; you mostly see it in error 
 
 ## 10. Lifetimes, traits and closures
 
-### 10.1 — Trait objects
+### 10.1 Trait objects
 
 ```rust
 trait Rule { fn ok(&self, s: &str) -> bool; }
@@ -409,7 +409,7 @@ fn rules<'a>(word: &'a str) -> Vec<Box<dyn Rule + 'a>> {
 }
 ```
 
-### 10.2 — `impl Trait` in return position
+### 10.2 `impl Trait` in return position
 
 ```rust
 fn words(text: &str) -> impl Iterator<Item = &str> {
@@ -419,7 +419,7 @@ fn words(text: &str) -> impl Iterator<Item = &str> {
 
 In the 2024 edition, an `impl Trait` in return position **automatically captures** all the lifetimes of the parameters: the returned iterator is tied to `text`, without writing anything. In the 2021 edition, you often had to add `+ '_`. To restrict what is captured: `impl Iterator<Item = u32> + use<>`.
 
-### 10.3 — Closures that receive a reference
+### 10.3 Closures that receive a reference
 
 ```rust
 fn apply<F>(f: F) -> usize
@@ -439,7 +439,7 @@ apply(|s| s.len());
 
 ## 11. Common errors and fixes
 
-### 11.1 — E0106: missing lifetime
+### 11.1 E0106: missing lifetime
 
 ```rust
 // struct User { name: &str }
@@ -447,7 +447,7 @@ struct User1 { name: String }            // 1. own it
 struct User2<'a> { name: &'a str }       // 2. declare the lifetime
 ```
 
-### 11.2 — E0515: returning a reference to a local
+### 11.2 E0515: returning a reference to a local
 
 ```rust
 // fn full_name(f: &str, l: &str) -> &str { &format!("{f} {l}") }
@@ -456,7 +456,7 @@ fn full_name(f: &str, l: &str) -> String { format!("{f} {l}") }
 
 A value **created** in the function is returned owned.
 
-### 11.3 — E0597: does not live long enough
+### 11.3 E0597: does not live long enough
 
 ```rust
 let result;
@@ -470,7 +470,7 @@ let a = String::from("abc");
 
 Fixes: use the result inside the block; declare `b` in the same scope as `a`; or make a copy (`longest(&a, &b).to_string()`).
 
-### 11.4 — E0716: temporary value freed too early
+### 11.4 E0716: temporary value freed too early
 
 ```rust
 // let s: &str = String::from("abc").as_str();   // the temporary String dies at the end of the line
@@ -482,7 +482,7 @@ let s: &str = owned.as_str();
 let s2: &str = &String::from("abc");             // 2. a direct & extends the temporary to the end of the block
 ```
 
-### 11.5 — Struct that contains a reference to itself
+### 11.5 Struct that contains a reference to itself
 
 ```rust
 // struct Analysis {
@@ -550,7 +550,7 @@ fn longest_v4<'a>(a: &'a str, b: &'a str, uppercase: bool) -> Cow<'a, str> {
 
 ## 13. Exercises
 
-### Exercise 1 — annotate
+### Exercise 1: annotate
 
 Add the lifetimes that are needed, and only those.
 
@@ -569,7 +569,7 @@ fn find<'a>(text: &'a str, pattern: &str) -> Option<&'a str> {         // tied t
 }
 ```
 
-### Exercise 2 — struct that borrows
+### Exercise 2: struct that borrows
 
 Write `Words<'a>` that keeps a `&'a str` and a method `longest(&self) -> &'a str`.
 
@@ -586,7 +586,7 @@ impl<'a> Words<'a> {
 }
 ```
 
-### Exercise 3 — fix without an annotation
+### Exercise 3: fix without an annotation
 
 This function does not compile. Fix it in two ways without writing any lifetime.
 

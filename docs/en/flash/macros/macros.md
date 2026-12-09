@@ -37,7 +37,7 @@ warning!(request.notices => "This action cannot be undone");
 
 ---
 
-## flash_now! Macro — Immediate Messages
+## flash_now! macro: immediate messages
 
 `flash_now!` creates a `Vec<FlashMessage>` for **immediate display** in the current request. Ideal when there is no redirect (for example, re-rendering a form after validation errors).
 

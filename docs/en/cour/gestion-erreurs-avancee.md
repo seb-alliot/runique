@@ -1,4 +1,4 @@
-# Advanced error handling — thiserror and anyhow
+# Advanced error handling: thiserror and anyhow
 
 > Typed errors for libraries, errors with context for applications, and their translation into HTTP responses in Runique.
 
@@ -119,7 +119,7 @@ The same code as in section 1, in six lines. `thiserror` only generates code at 
 
 ## 3. The `thiserror` attributes
 
-### 3.1 — `#[error("...")]`: the message
+### 3.1 `#[error("...")]`: the message
 
 ```rust
 #[derive(Debug, thiserror::Error)]
@@ -149,7 +149,7 @@ You can also put `#[error]` on a **struct**:
 struct Quota { used: u32, limit: u32 }
 ```
 
-### 3.2 — `#[from]`: automatic conversion for `?`
+### 3.2 `#[from]`: automatic conversion for `?`
 
 ```rust
 #[derive(Debug, thiserror::Error)]
@@ -170,7 +170,7 @@ fn import(path: &str) -> Result<Vec<i64>, ImportError> {
 
 `#[from]` generates `impl From<std::io::Error> for ImportError` **and** declares the field as the `source`. Only one variant per source type: two `#[from] std::io::Error` variants would be ambiguous.
 
-### 3.3 — `#[source]`: keeping the cause without automatic conversion
+### 3.3 `#[source]`: keeping the cause without automatic conversion
 
 ```rust
 #[derive(Debug, thiserror::Error)]
@@ -193,7 +193,7 @@ fn read(path: &str) -> Result<String, ConfigError> {
 
 What it is for: when the variant needs **other** data than the cause (here the path), `#[from]` cannot guess it. A field named `source` is taken as the cause automatically, without an attribute.
 
-### 3.4 — `#[error(transparent)]`: delegating entirely
+### 3.4 `#[error(transparent)]`: delegating entirely
 
 ```rust
 #[derive(Debug, thiserror::Error)]
@@ -220,7 +220,7 @@ enum InternalError {
 }
 ```
 
-### 3.5 — Summary
+### 3.5 Summary
 
 | Attribute | Effect |
 |---|---|
@@ -239,7 +239,7 @@ enum InternalError {
 anyhow = "1"
 ```
 
-### 4.1 — `anyhow::Result`
+### 4.1 `anyhow::Result`
 
 ```rust
 use anyhow::Result;            // Result<T, anyhow::Error>
@@ -259,7 +259,7 @@ fn main() -> Result<()> {
 
 `anyhow::Error` accepts any error that implements `std::error::Error + Send + Sync + 'static`. It keeps the original cause, a call stack if `RUST_BACKTRACE=1`, and the context added along the way.
 
-### 4.2 — Creating a one-off error: three macros
+### 4.2 Creating a one-off error: three macros
 
 ```rust
 use anyhow::{anyhow, bail, ensure, Result};
@@ -288,7 +288,7 @@ The three forms give the same error; `bail!` and `ensure!` are shorter for check
 
 ## 5. Context with `anyhow`
 
-### 5.1 — `context`: a fixed message
+### 5.1 `context`: a fixed message
 
 ```rust
 use anyhow::{Context, Result};
@@ -302,7 +302,7 @@ fn read_config() -> Result<String> {
 
 The `Context` trait adds `.context()` and `.with_context()` to any `Result` whose error implements `Error`, and also to `Option` (a `None` becomes an error).
 
-### 5.2 — `with_context`: a message computed only on error
+### 5.2 `with_context`: a message computed only on error
 
 ```rust
 fn read(path: &str) -> Result<String> {
@@ -312,7 +312,7 @@ fn read(path: &str) -> Result<String> {
 
 `context(format!(...))` would build the `String` **on every call**, even on success; `with_context` only calls it on error.
 
-### 5.3 — On an `Option`
+### 5.3 On an `Option`
 
 ```rust
 use std::collections::HashMap;
@@ -323,7 +323,7 @@ fn port(env: &HashMap<String, String>) -> Result<u16> {
 }
 ```
 
-### 5.4 — Stacking context at each layer
+### 5.4 Stacking context at each layer
 
 ```rust
 fn read_users() -> Result<Vec<String>> {
@@ -349,7 +349,7 @@ Each layer says **what it was trying to do**; the original cause stays at the en
 
 ## 6. Reading an `anyhow` error
 
-### 6.1 — The display formats
+### 6.1 The display formats
 
 ```rust
 fn show(e: &anyhow::Error) {
@@ -361,7 +361,7 @@ fn show(e: &anyhow::Error) {
 
 Use `{e:#}` in one-line logs, `{e:?}` for the terminal or a bug report.
 
-### 6.2 — Walking the chain
+### 6.2 Walking the chain
 
 ```rust
 fn causes(e: &anyhow::Error) {
@@ -372,7 +372,7 @@ fn causes(e: &anyhow::Error) {
 }
 ```
 
-### 6.3 — Getting the original type back
+### 6.3 Getting the original type back
 
 ```rust
 fn react(e: &anyhow::Error) {
@@ -434,7 +434,7 @@ fn handle() {
 
 Each layer has its own vocabulary: the data layer talks about databases and rows, the business layer about rules, the HTTP layer about status codes.
 
-### 8.1 — Data layer
+### 8.1 Data layer
 
 ```rust
 #[derive(Debug, thiserror::Error)]
@@ -446,7 +446,7 @@ pub enum RepoError {
 }
 ```
 
-### 8.2 — Business layer
+### 8.2 Business layer
 
 ```rust
 #[derive(Debug, thiserror::Error)]
@@ -471,7 +471,7 @@ struct Article { author: i32 }
 async fn load(id: i32) -> Result<Article, RepoError> { Err(RepoError::NotFound(id)) }
 ```
 
-### 8.3 — HTTP layer: translating to a status
+### 8.3 HTTP layer: translating to a status
 
 ```rust
 fn status(e: &ArticleError) -> u16 {
@@ -490,7 +490,7 @@ The `match` is exhaustive: adding a variant forces you to decide its HTTP code.
 
 ## 9. Errors in Runique handlers
 
-### 9.1 — `AppResult` and `AppError`
+### 9.1 `AppResult` and `AppError`
 
 A Runique handler returns `AppResult<Response>`, an alias of `Result<Response, Box<AppError>>`. `AppError` is not an enum: it is a struct that carries an `ErrorContext` (HTTP code, title, message, information for the debug page).
 
@@ -506,7 +506,7 @@ pub type AppResult<T> = Result<T, Box<AppError>>;
 
 `AppError` implements `IntoResponse`: returning `Err(...)` from a handler produces the error page matching the status (404, 500...), or the debug page in development.
 
-### 9.2 — The conversions already provided
+### 9.2 The conversions already provided
 
 `DbErr`, `anyhow::Error` and session errors go through `?` without writing anything:
 
@@ -521,7 +521,7 @@ impl_from_error!(
 
 `impl_from_error!(Type => method, ...)` generates `From<Type> for AppError` and `From<Type> for Box<AppError>`, by calling `ErrorContext::method(&error)`. These errors become 500s: the detail is logged, the visitor sees a generic page.
 
-### 9.3 — Choosing the status yourself
+### 9.3 Choosing the status yourself
 
 ```rust
 use runique::prelude::*;
@@ -540,11 +540,11 @@ pub async fn article_detail(request: Request) -> AppResult<Response> {
 
 Constructors available on `ErrorContext`: `not_found(path)`, `bad_request(message)`, `database(error)`, `from_anyhow(&error)`, `generic(StatusCode, message)`.
 
-### 9.4 — Shortcut: `get_or_404`
+### 9.4 Shortcut: `get_or_404`
 
 For the most common access (one row by its key, 404 if it does not exist), the `objects` manager of an entity provides `get_or_404(db, id, &request, message)`, which returns the row or the handler's error, to propagate with `?` (404 if absent, 500 if the query fails).
 
-### 9.5 — Plugging your own error into `?`
+### 9.5 Plugging your own error into `?`
 
 ```rust
 use runique::prelude::*;
@@ -574,7 +574,7 @@ pub async fn publish_article(request: Request) -> AppResult<Response> {
 
 `From<ArticleError> for Box<AppError>` is allowed in your crate because `ArticleError` belongs to you (orphan rule, see `traits-avances`).
 
-### 9.6 — `anyhow` in services
+### 9.6 `anyhow` in services
 
 ```rust
 use anyhow::Context;
@@ -598,7 +598,7 @@ pub async fn create_article(
 
 The handler calls `create_article(...).await?`: the `anyhow::Error` becomes a 500 thanks to the conversions of section 9.2, with the whole context chain in the logs.
 
-### 9.7 — Form error: not an `AppError`
+### 9.7 Form error: not an `AppError`
 
 Invalid input is not an HTTP error: you redisplay the form with the messages under the fields. Runique forms (`ValidationForm::try_form`, `is_valid`) handle this case; `AppError` is reserved for what prevents producing the page.
 
@@ -677,7 +677,7 @@ fn load_v3(path: &str) -> Result<Settings, SettingsError> {
 
 ## 12. Exercises
 
-### Exercise 1 — error type with `thiserror`
+### Exercise 1: error type with `thiserror`
 
 Create `SignupError` with `InvalidEmail(String)`, `PasswordTooShort { min: usize }` and `Database(#[from] sea_orm::DbErr)`.
 
@@ -694,7 +694,7 @@ enum SignupError {
 }
 ```
 
-### Exercise 2 — context
+### Exercise 2: context
 
 Rewrite this function so that the error says which file and which line are the problem.
 
@@ -723,7 +723,7 @@ fn total(path: &str) -> anyhow::Result<i64> {
 }
 ```
 
-### Exercise 3 — towards a Runique response
+### Exercise 3: towards a Runique response
 
 Write `From<SignupError> for Box<AppError>`: 400 for the two input errors, 500 for the database.
 

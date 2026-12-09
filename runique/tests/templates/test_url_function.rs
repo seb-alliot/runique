@@ -1,4 +1,4 @@
-//! Tests — context/tera/url.rs
+//! Tests : context/tera/url.rs
 //! Couvre les chemins d'erreur manquants de LinkFunction (argument absent,
 //! route introuvable) et les cas nominaux avec paramètres.
 

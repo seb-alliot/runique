@@ -1,8 +1,8 @@
-//! Tests — Système de migration (parsing, diff, génération, paths).
+//! Tests : Système de migration (parsing, diff, génération, paths).
 //!
 //! | Fichier                 | Ce qui est testé                             |
 //! | ----------------------- | -------------------------------------------- |
-//! | `test_parser`           | Parser DSL (model!) — tous types et options  |
+//! | `test_parser`           | Parser DSL (model!), tous types et options   |
 //! | `test_parser_builder`   | parse_model_from_source                     |
 //! | `test_parser_seaorm`    | Parsing depuis source SeaORM                 |
 //! | `test_diff`             | la comparaison par les variantes, db_columns |

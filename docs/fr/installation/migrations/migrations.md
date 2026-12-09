@@ -69,9 +69,9 @@ runique makemigrations
 
 | Passe | Source | Résultat |
 | --- | --- | --- |
-| 1 — Tables de l'application | Blocs `model!{}` | `CREATE TABLE` / `ALTER TABLE` |
-| 2 — Extensions du framework | Blocs `extend!{}` | `ALTER TABLE ADD / DROP COLUMN` sur une table `eihwaz_*` |
-| 3 — Tables du framework | Automatique | Migrations `eihwaz_*` placées en tête de `lib.rs` |
+| 1, Tables de l'application | Blocs `model!{}` | `CREATE TABLE` / `ALTER TABLE` |
+| 2, Extensions du framework | Blocs `extend!{}` | `ALTER TABLE ADD / DROP COLUMN` sur une table `eihwaz_*` |
+| 3, Tables du framework | Automatique | Migrations `eihwaz_*` placées en tête de `lib.rs` |
 
 La commande se termine par le nombre de fichiers écrits, ou « No changes detected » si rien n'a changé, puis rappelle la commande suivante.
 
@@ -108,7 +108,7 @@ Ces commandes lancent le crate `migration` (`cargo run`), qui lit `DATABASE_URL`
 
 ---
 
-## Changements destructifs — `--force`
+## Changements destructifs : `--force`
 
 Avant d'écrire quoi que ce soit, `makemigrations` détecte les changements destructifs et **demande, table par table**, s'il faut les appliquer :
 
@@ -146,7 +146,7 @@ Changer de moteur ne demande donc pas de régénérer les migrations.
 
 ---
 
-## Tables du framework — fournies automatiquement
+## Tables du framework : fournies automatiquement
 
 Cinq migrations du framework sont placées en tête de `lib.rs`, sans rien à déclarer :
 
@@ -162,7 +162,7 @@ Cinq migrations du framework sont placées en tête de `lib.rs`, sans rien à d�
 
 ---
 
-## Étendre une table du framework — `extend!{}`
+## Étendre une table du framework : `extend!{}`
 
 ```rust
 use runique::prelude::*;
@@ -214,7 +214,7 @@ Fichiers laissés par une coupure, refus de réparer, marche à suivre : [Écrit
 
 ---
 
-## Quand une commande refuse — le dossier `errors/`
+## Quand une commande refuse : le dossier `errors/`
 
 Quand `makemigrations` s'arrête sur une table, un enum ou un fichier (un modèle illisible, deux tables du même nom, deux migrations écrites en parallèle…), il n'écrit aucune migration et range la raison dans `migration/src/errors/makemigrations/` : un fichier par table, par enum ou par fichier en cause, du nom de ce dont il parle. La console affiche un message court et le lien du dossier.
 
@@ -226,7 +226,7 @@ Quand `makemigrations` s'arrête sur une table, un enum ou un fichier (un modèl
 
 ---
 
-## Une seule commande à la fois — le dossier `.runique/`
+## Une seule commande à la fois : le dossier `.runique/`
 
 Deux commandes `runique` qui se gêneraient ne tournent pas ensemble sur un même projet. La seconde affiche qu'une autre commande tourne et attend sa fin, comme cargo, puis part d'elle-même.
 

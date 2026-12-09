@@ -1,4 +1,4 @@
-//! `enums: { Name [Variant, ...], ... }` entry parsing — one `EnumDef` per
+//! `enums: { Name [Variant, ...], ... }` entry parsing: one `EnumDef` per
 //! `Name: [...]` line.
 use std::collections::{HashMap, HashSet};
 
@@ -46,7 +46,7 @@ fn validate_string_aliases(
 }
 
 /// An `i32`/`i64` enum stores each variant as its number: every variant needs
-/// one, within the type's range, and no two may share it — otherwise rows
+/// one, within the type's range, and no two may share it; otherwise rows
 /// written as one variant would be read back as another.
 fn validate_int_values(
     name: &Ident,

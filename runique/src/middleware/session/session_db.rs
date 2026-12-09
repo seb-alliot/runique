@@ -26,7 +26,7 @@ pub struct Model {
     #[sea_orm(primary_key)]
     pub id: i32,
 
-    /// SHA-256 hash of the tower-sessions cookie ID — unique per device.
+    /// SHA-256 hash of the tower-sessions cookie ID, unique per device.
     #[sea_orm(unique)]
     pub cookie_id: String,
 
@@ -72,7 +72,7 @@ impl ActiveModelBehavior for ActiveModel {}
 
 /// Management of authenticated sessions in DB.
 ///
-/// Does not implement `tower_sessions::SessionStore` — tower-sessions
+/// Does not implement `tower_sessions::SessionStore`; tower-sessions
 /// continues to use the memory store for CSRF and anonymous sessions.
 ///
 /// Called explicitly at login and logout.

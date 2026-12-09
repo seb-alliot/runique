@@ -27,7 +27,7 @@ async fn engine_with_exempt(paths: Vec<&str>) -> Arc<RuniqueEngine> {
     .await
 }
 
-/// Returns 200 if a `CsrfToken` extension is present on the request, 404 otherwise —
+/// Returns 200 if a `CsrfToken` extension is present on the request, 404 otherwise;
 /// used to check that exempting a path from CSRF *validation* doesn't also skip
 /// *generating* the token (which would break `Request`/`RuniqueContext` for any
 /// exempt handler that still wants them).

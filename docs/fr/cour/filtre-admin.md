@@ -1,5 +1,5 @@
-# Système de filtres admin — Comment ça marche
-> Runique · Axum + SeaORM + Tera — de la déclaration `.filter([...])` à la barre latérale, avec le code réel et les techniques Rust utilisées à chaque étape.
+# Système de filtres admin : comment ça marche
+> Runique · Axum + SeaORM + Tera : de la déclaration `.filter([...])` à la barre latérale, avec le code réel et les techniques Rust utilisées à chaque étape.
 
 ## Objectifs
 
@@ -13,13 +13,13 @@
 ## Table des matières
 
 1. Vue d'ensemble
-2. Étape 1 — Déclarer un filtre
-3. Étape 2 — Vérification au démarrage
-4. Étape 3 — Les valeurs proposées
-5. Étape 4 — Appliquer les filtres choisis
-6. Étape 5 — Les liens de la barre latérale
-7. Étape 6 — Le template
-8. Étape 7 — Repli des groupes côté navigateur
+2. Étape 1 : déclarer un filtre
+3. Étape 2 : vérification au démarrage
+4. Étape 3 : les valeurs proposées
+5. Étape 4 : appliquer les filtres choisis
+6. Étape 5 : les liens de la barre latérale
+7. Étape 6 : le template
+8. Étape 7 : repli des groupes côté navigateur
 9. Sécurité
 10. Résumé des choix de conception
 11. Exercices
@@ -42,7 +42,7 @@ handler liste          1. valeurs distinctes de chaque colonne filtrable (barre 
 template Tera          groupes repliables, liens qui ajoutent ou retirent une valeur
 ```
 
-## 2. Étape 1 — Déclarer un filtre
+## 2. Étape 1 : déclarer un filtre
 
 ```rust
 // src/admin.rs
@@ -72,7 +72,7 @@ Ce que montre la signature :
 
 > **Conseil** : filtre sur des colonnes à **peu de valeurs** : booléens, énumérations, codes courts, clés étrangères. Filtrer sur un titre ou une date à la seconde produit autant de valeurs que de lignes.
 
-## 3. Étape 2 — Vérification au démarrage
+## 3. Étape 2 : vérification au démarrage
 
 Qu'une colonne existe, le compilateur le garantit. Ce qu'il ne peut pas savoir, c'est qu'une colonne est **secrète**. Chaque entité déclare ses colonnes secrètes (`E::SECRET`, par exemple le mot de passe), et le builder les refuse dans toutes les listes :
 
@@ -97,7 +97,7 @@ Un `.filter([Password])` arrête donc le **démarrage** avec un message qui nomm
 
 Technique Rust : `.into_iter().chain(...)` parcourt deux sources (listes de la vue liste, listes du formulaire) comme une seule, sans construire de collection intermédiaire.
 
-## 4. Étape 3 — Les valeurs proposées
+## 4. Étape 3 : les valeurs proposées
 
 ### 4.1 La requête
 
@@ -176,7 +176,7 @@ let offset = page.saturating_sub(1)        // 0 au lieu d'un dépassement (0 - 1
 
 Toute valeur numérique venue d'une URL peut être 0, énorme ou absurde : `saturating_*` la garde dans les bornes sans paniquer (cours `variables-et-fonctions`, section 5).
 
-## 5. Étape 4 — Appliquer les filtres choisis
+## 5. Étape 4 : appliquer les filtres choisis
 
 ### 5.1 L'URL
 
@@ -262,7 +262,7 @@ fn une_colonne_v3(valeurs: &[&str]) -> Condition {
 
 `IN` serait plus court, mais Runique compare en **texte** pour traiter tous les types de colonne de la même façon : la forme avec `cast_as` et `OR` garde un seul code pour un booléen, un entier ou une énumération.
 
-## 6. Étape 5 — Les liens de la barre latérale
+## 6. Étape 5 : les liens de la barre latérale
 
 Chaque valeur affichée est un lien qui **ajoute** le filtre s'il est inactif, ou le **retire** s'il est actif, en gardant tous les autres paramètres.
 
@@ -310,7 +310,7 @@ La chaîne d'itérateurs, ligne par ligne :
 
 Une fonction voisine, `filter_clear_qs`, construit le lien « tout effacer » d'un groupe : mêmes paramètres, sans aucun `filter_<colonne>`.
 
-## 7. Étape 6 — Le template
+## 7. Étape 6 : le template
 
 ```html
 {# runique/templates/admin/blocks/list/filters.html (extrait) #}
@@ -353,7 +353,7 @@ Une fonction voisine, `filter_clear_qs`, construit le lien « tout effacer » d'
 - `active_filters` et `filter_qs` : l'état des filtres actifs, repris par les liens de pagination et de tri pour ne pas perdre la sélection ;
 - `{{ option.value }}` est échappé par Tera (autoescape actif sur `.html`) : une valeur contenant du HTML s'affiche comme du texte, sans être exécutée.
 
-## 8. Étape 7 — Repli des groupes côté navigateur
+## 8. Étape 7 : repli des groupes côté navigateur
 
 Chaque groupe peut être replié. Les groupes sont **repliés par défaut** ; le choix est gardé dans le `sessionStorage` du navigateur, par ressource et par colonne :
 
@@ -399,13 +399,13 @@ clé : runique_fg_doc_page_lang
 
 ## 11. Exercices
 
-### Exercice 1 — lire la condition
+### Exercice 1 : lire la condition
 
 Quelle condition produit `?filter_statut=publie&filter_statut=brouillon&filter_auteur=7&filter_password=x` avec `.filter([Statut, Auteur])` ?
 
 Réponse : `(statut = 'publie' OR statut = 'brouillon') AND (auteur = '7')`, en comparaison texte. `filter_password` est ignoré : la colonne n'est pas déclarée.
 
-### Exercice 2 — page suivante
+### Exercice 2 : page suivante
 
 Écris une fonction qui reçoit les valeurs lues (au plus `size + 1`) et renvoie la page à afficher et la présence d'une page suivante.
 
@@ -421,7 +421,7 @@ assert_eq!(decouper(vec!["a".into(), "b".into(), "c".into()], 2), (vec!["a".into
 assert_eq!(decouper(vec!["a".into()], 2), (vec!["a".into()], false));
 ```
 
-### Exercice 3 — basculer un paramètre
+### Exercice 3 : basculer un paramètre
 
 Écris `basculer(params, nom, valeur) -> Vec<(String, String)>` qui ajoute `(nom, valeur)` s'il est absent, le retire s'il est présent, et garde le reste.
 

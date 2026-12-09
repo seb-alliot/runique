@@ -1,4 +1,4 @@
-//! Tests — ce que le handler reçoit (`runique::http`)
+//! Tests : ce que le handler reçoit (`runique::http`)
 //!
 //! | Fichier                   | Ce qui est testé                                   |
 //! | ------------------------- | -------------------------------------------------- |

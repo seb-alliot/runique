@@ -1,4 +1,4 @@
-//! Helper functions on aliases — `new()`, `new_registry()`, `new_serve()`.
+//! Helper functions on aliases: `new()`, `new_registry()`, `new_serve()`.
 use std::{
     collections::HashMap,
     path::Path,

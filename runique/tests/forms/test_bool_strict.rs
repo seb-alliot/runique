@@ -1,6 +1,6 @@
 //! A checkbox only accepts what it sends: its own value (checked) or nothing
 //! (unchecked, which `fill()` turns into "false"). A forged value
-//! (`is_active=banana`) is a form error, never read as `false` — it would
+//! (`is_active=banana`) is a form error, never read as `false`: it would
 //! otherwise deactivate an account without anyone having sent `false`.
 //! Below the field (a column, the generated write) a boolean reads six
 //! spellings and nothing else.

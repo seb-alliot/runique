@@ -1,4 +1,4 @@
-//! Tests — migration/generate/
+//! Tests : migration/generate/
 //! Couvre : generate_create_file, generate_alter_file,
 //!          generate_snapshot_file
 

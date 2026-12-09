@@ -3,7 +3,7 @@
 ## How it works
 
 - Token generated **automatically** for each session
-- **Session-side synchronizer token** pattern: the token is stored server-side in the session, exposed only through a hidden field or the `X-CSRF-Token` header — no separate JS-readable cookie (the session cookie itself is `HttpOnly`)
+- **Session-side synchronizer token** pattern: the token is stored server-side in the session, exposed only through a hidden field or the `X-CSRF-Token` header, with no separate JS-readable cookie (the session cookie itself is `HttpOnly`)
 - Verified on POST, PUT, PATCH, DELETE requests
 - Ignored on GET and HEAD; required on every other method (POST, PUT, PATCH, DELETE, but also OPTIONS and TRACE). With `with_cors`, every OPTIONS request gets the CORS response directly (slot 8) and reaches neither CSRF nor the handler
 
@@ -60,17 +60,17 @@ fetch('/api/endpoint', {
 
 The CSRF token lives in the session. **Anonymous** sessions (visitor not logged in) expire
 by default after **5 minutes of inactivity** (`with_anonymous_session_duration`, see
-[Sessions](/docs/en/middleware/sessions)) — a tab left open longer on a public form
+[Sessions](/docs/en/middleware/sessions)): a tab left open longer on a public form
 (`/login`, `/register`, etc.) then carries a stale token by the time it's submitted.
 
 Runique handles this at two levels:
 
 - **Explicit message**: a CSRF failure sets a global error on the form (i18n key
-  `csrf.invalid_or_missing`), rendered via `{% messages %}` — never a silent failure.
+  `csrf.invalid_or_missing`), rendered via `{% messages %}`, never a silent failure.
 - **Refresh before submission**: `js/csrf.js` intercepts every submission of a form
   carrying a `csrf_token` field, does a lightweight GET to the current page to fetch a
   fresh token (every response carries an `X-CSRF-Token` header), updates the field, then
-  submits — works even if the session fully expired (the server just issues a new one).
+  submits. This works even if the session fully expired (the server issues a new one).
   The user never loses what they typed, and only sees the CSRF failure if the network is
   down at the moment of submission.
   A form stopped by `preventDefault()` (sent by `fetch`, a check, a confirmation) is never sent
@@ -88,7 +88,7 @@ Only a page **without a form** that sends `fetch` POSTs, or an HTML response bui
 
 ## Exempt paths (webhooks, APIs)
 
-Some endpoints receive POST requests without a CSRF token — Stripe webhooks, third-party callbacks, JSON APIs called by other servers.
+Some endpoints receive POST requests without a CSRF token: Stripe webhooks, third-party callbacks, JSON APIs called by other servers.
 Use `.csrf_exempt()` to bypass CSRF validation on specific paths:
 
 ```rust
@@ -97,7 +97,7 @@ Use `.csrf_exempt()` to bypass CSRF validation on specific paths:
 })
 ```
 
-CSRF is always on — there is no `.with_csrf()` method to call, only the exemption exists.
+CSRF is always on. There is no `.with_csrf()` method to call, only the exemption.
 
 **A POST action with no form** (sign-out, a "delete" button) checks the token itself, computed when `Request` is extracted:
 
@@ -113,12 +113,12 @@ pub async fn logout_view(request: Request) -> AppResult<Response> {
 
 A native Axum extractor (`Form<T>`, `Json<T>` without the header, `Multipart`) doesn't go through that check: a route using one to write must check the token itself; refusing forms from another site (“Forms sent from another site”, below) doesn't replace it.
 
-Matching is **exact** — `/webhook/stripe` does not exempt `/webhook/stripe/sub`.
+Matching is **exact**: `/webhook/stripe` does not exempt `/webhook/stripe/sub`.
 
 > After exempting a path, verify the request authenticity by other means in your handler
 > (e.g. `Stripe-Signature` HMAC-SHA256 for Stripe webhooks).
 
-`csrf_exempt()` only skips *validation* — the CSRF token is still generated and available, so a handler on an exempt path can still use `Request`/`RuniqueContext` normally (session, template context, …) alongside its own verification logic.
+`csrf_exempt()` only skips *validation*: the CSRF token is still generated and available, so a handler on an exempt path can still use `Request`/`RuniqueContext` normally (session, template context, …) alongside its own verification logic.
 
 ---
 

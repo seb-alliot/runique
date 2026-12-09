@@ -1,4 +1,4 @@
-//! Tests — Migration Parser (DSL model!)
+//! Tests : Migration Parser (DSL model!)
 //! Couvre : parse_model_from_source (parser_builder)
 
 use runique_cli::migration::parse_model_from_source;
@@ -388,7 +388,7 @@ fn test_parse_different_tables_independent() {
 }
 
 /// `auto_now` / `auto_now_update` make a date-time column, except that a
-/// `timestamp_tz` keeps its time zone — in the CLI's schema and in the
+/// `timestamp_tz` keeps its time zone, in the CLI's schema and in the
 /// model's own. Its field is a `DateTime<Utc>`: on Postgres, a plain
 /// `TIMESTAMP` column can't be read into it.
 #[test]

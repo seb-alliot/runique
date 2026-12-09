@@ -256,7 +256,7 @@ async fn postgres_rights_table_guarantees() {
 /// Other tests leave tables on this database (`contributions` from the demo
 /// migrations, `eihwaz_reset_tokens`, …) with a foreign key onto these.
 /// MySQL keeps that key when the parent is dropped with checks off, then
-/// refuses to recreate the parent if the key's type differs — errno 150.
+/// refuses to recreate the parent if the key's type differs (errno 150).
 /// Under `pk-uuid` the new `id` is `binary(16)` and a leftover key is `int`.
 async fn drop_mysql(db: &DatabaseConnection) {
     let txn = db.begin().await.unwrap();

@@ -73,13 +73,13 @@ async fn un_article_cree_est_trouve_par_son_id() -> Result<(), TestFailure> {
 
 ### Ce qui fait échouer un test
 
-- le handler renvoie `Err`, panique, ou dépasse le délai (`RUNIQUE_TEST_TIMEOUT` dans le fichier d'environnement, 30 s par défaut) — `runique_test` ne panique jamais, il renvoie `Err(TestFailure)` avec son message ;
+- le handler renvoie `Err`, panique, ou dépasse le délai (`RUNIQUE_TEST_TIMEOUT` dans le fichier d'environnement, 30 s par défaut). `runique_test` ne panique jamais, il renvoie `Err(TestFailure)` avec son message ;
 - **une requête a échoué alors que le handler a renvoyé `Ok`** : une erreur a été avalée quelque part (`.ok()`, `unwrap_or_default()`…) ;
 - la transaction a été terminée depuis le test (un `COMMIT` brut, ou du DDL sous MySQL, qui valide implicitement).
 
 ### Refus attendus
 
-Un refus que vous *voulez* (contrainte unique, clé étrangère, `NOT NULL`) passe par `expect_db_error` : il s'exécute dans un savepoint — sous Postgres, une instruction en échec hors savepoint gâche toute la transaction — et il est marqué comme attendu dans la trace.
+Un refus que vous *voulez* (contrainte unique, clé étrangère, `NOT NULL`) passe par `expect_db_error` : il s'exécute dans un savepoint (sous Postgres, une instruction en échec hors savepoint gâche toute la transaction) et il est marqué comme attendu dans la trace.
 
 ```rust
 use runique::runique_test::expect_db_error;
@@ -100,7 +100,7 @@ runique test blog               # les tests de src/runique_test/blog.rs
 runique test blog un_article_cree_est_trouve_par_son_id   # un seul test
 ```
 
-`runique test` vérifie d'abord la mise en place — `test-utils` uniquement en `[dev-dependencies]` (refusé s'il atteint un build de production via `[dependencies]`, `[workspace.dependencies]` ou une entrée de `[features]`), le module `runique_test` derrière `cfg(test)`, chaque fichier déclaré dans `mod.rs` — puis lance `cargo test` un test à la fois, sortie affichée. `cargo test` seul fonctionne aussi : les tests sont sérialisés dans le processus.
+`runique test` vérifie d'abord la mise en place : `test-utils` uniquement en `[dev-dependencies]` (refusé s'il atteint un build de production via `[dependencies]`, `[workspace.dependencies]` ou une entrée de `[features]`), le module `runique_test` derrière `cfg(test)`, chaque fichier déclaré dans `mod.rs`. Puis il lance `cargo test` un test à la fois, sortie affichée. `cargo test` seul fonctionne aussi : les tests sont sérialisés dans le processus.
 
 `ADb` (SeaORM) est la seule implémentation fournie : elle couvre PostgreSQL, MySQL et SQLite. Un autre moteur (MongoDB…) demande deux choses distinctes :
 
@@ -129,7 +129,7 @@ runique test blog un_article_cree_est_trouve_par_son_id   # un seul test
 
 Ces contrôles ne vérifient **pas** que les migrations sont appliquées : une application lancée sans `runique migration up` démarre, puis échoue à la première requête qui touche une table absente (voir [Troubleshooting](/docs/fr/installation/troubleshooting)).
 
-`build()` renvoie alors une `BuildError` — `BuildFailure::CheckFailed(CheckReport)` pour les contrôles ci-dessus, CORS à part — affichée dans le terminal avec une suggestion pour chaque problème.
+`build()` renvoie alors une `BuildError` (`BuildFailure::CheckFailed(CheckReport)` pour les contrôles ci-dessus, CORS à part), affichée dans le terminal avec une suggestion pour chaque problème.
 
 ---
 

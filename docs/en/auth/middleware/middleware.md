@@ -1,8 +1,8 @@
 # Protection Middlewares & CurrentUser
 
-## Route protection — recommended pattern
+## Route protection: recommended pattern
 
-Two approaches coexist. The manual pattern below is written directly in the handler — more explicit, full control over the redirect URL. To protect an entire route without touching it, `login_required` (via the `RouterExt` trait, at the `urlpatterns!{}` level) is still available — see [Login Required](/docs/en/middleware/login-required).
+Two approaches coexist. The manual pattern below is written directly in the handler: more explicit, with full control over the redirect URL. To protect an entire route without touching it, `login_required` (via the `RouterExt` trait, at the `urlpatterns!{}` level) is still available (see [Login Required](/docs/en/middleware/login-required).
 
 ```rust
 use runique::prelude::*;
@@ -26,13 +26,13 @@ async fn login_page(mut request: Request) -> AppResult<Response> {
 
 ---
 
-## `request.user` — the signed-in user
+## `request.user`: the signed-in user
 
 No middleware to add: Runique injects a `CurrentUser` into every request of a signed-in user,
 available as `request.user`.
 
 The session only keeps **who** signed in. The account (active, rank, groups) is read from
-the database on every request — one lookup by primary key. A deleted or deactivated account
+the database on every request, with one lookup by primary key. A deleted or deactivated account
 therefore has its session closed on its next request: `request.user` is `None` and
 `is_authenticated` returns `false`, whatever made the change (admin, CLI, SQL, another instance).
 
@@ -59,7 +59,7 @@ pub struct CurrentUser {
 ```
 
 Groups and their rights are **not** loaded by default: most pages never look at them. A view
-that checks a right loads them first — they are read from the database, and `current_user` is
+that checks a right loads them first: they are read from the database, and `current_user` is
 updated in the template context:
 
 ```rust

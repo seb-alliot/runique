@@ -2,8 +2,8 @@
 
 Runique provides a flash message system for user notifications. There are **two types** of messages:
 
-1. **Redirect messages** (`success!`, `error!`, `info!`, `warning!`) — stored in the session and displayed after a redirect
-2. **Immediate messages** (`flash_now!`) — displayed on the current request without using the session
+1. **Redirect messages** (`success!`, `error!`, `info!`, `warning!`): stored in the session and displayed after a redirect
+2. **Immediate messages** (`flash_now!`): displayed on the current request without using the session
 
 ---
 

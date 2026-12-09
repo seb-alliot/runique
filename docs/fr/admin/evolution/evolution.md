@@ -19,7 +19,7 @@ L'inline afficherait un tableau éditable (ajout, suppression, modification) dan
 
 Des vues génériques publiques (à la manière de Django), avec templates surchargeables. La forme de la déclaration reste à définir.
 
-Routes visées : liste paginée, détail, create, edit, delete — templates framework overridables block par block, comme l'admin.
+Routes visées : liste paginée, détail, create, edit, delete. Les templates du framework se surchargent bloc par bloc, comme ceux de l'admin.
 
 ## Filtres métier custom
 

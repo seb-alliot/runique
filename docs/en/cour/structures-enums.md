@@ -1,6 +1,6 @@
 # Structs and Enums in Rust
 
-**Modelling your data** — structs, enums, `Option`, `Result`, methods and derived traits, with the different ways to build, transform and read each value.
+**Modelling your data**: structs, enums, `Option`, `Result`, methods and derived traits, with the different ways to build, transform and read each value.
 
 ## Course objectives
 
@@ -34,7 +34,7 @@ By the end of this course, you will be able to:
 
 ## 1. Structs with named fields
 
-### 1.1 — Definition
+### 1.1 Definition
 
 ```rust
 struct User {
@@ -47,7 +47,7 @@ struct User {
 
 Type names in `PascalCase`, fields in `snake_case`. A struct groups values that go **together**: it is passed, returned and stored as a whole.
 
-### 1.2 — Accessing fields
+### 1.2 Accessing fields
 
 ```rust
 let mut u = User {
@@ -63,7 +63,7 @@ u.age += 1;          // the whole variable must be mut
 
 Mutability applies to the **whole** variable: you cannot make a single field modifiable. For that you need a method that only modifies that field, or interior mutability (`Cell`, `RefCell`, see `smart-pointers`).
 
-### 1.3 — Field visibility
+### 1.3 Field visibility
 
 ```rust
 pub struct Account {
@@ -83,7 +83,7 @@ impl Account {
 
 What it is for: a private field guarantees an invariant. Here, nobody can set an arbitrary balance: they must go through the methods. Consequence: a single private field prevents building the struct with a literal outside the module; you need a constructor.
 
-### 1.4 — Struct that holds references
+### 1.4 Struct that holds references
 
 ```rust
 struct Excerpt<'a> {
@@ -95,7 +95,7 @@ A struct that borrows must declare a lifetime: it cannot live longer than what i
 
 ## 2. Building a struct
 
-### 2.1 — The full literal
+### 2.1 The full literal
 
 ```rust
 let u = User {
@@ -108,7 +108,7 @@ let u = User {
 
 All the fields are required, in any order.
 
-### 2.2 — Shorthand when the variable has the name of the field
+### 2.2 Shorthand when the variable has the name of the field
 
 ```rust
 fn create(name: String, email: String) -> User {
@@ -122,7 +122,7 @@ fn create_short(name: String, email: String) -> User {
 }
 ```
 
-### 2.3 — Update from another value
+### 2.3 Update from another value
 
 ```rust
 let u1 = User { name: "A".into(), email: "a@ex.com".into(), age: 30, active: true };
@@ -138,7 +138,7 @@ println!("{}", u1.age);           // OK: age is Copy, it was copied
 
 `..other` moves the non-`Copy` fields. To keep `u1` whole, write `..u1.clone()`.
 
-### 2.4 — `new` constructor
+### 2.4 `new` constructor
 
 ```rust
 impl User {
@@ -157,7 +157,7 @@ let u = User::new("Alice", "a@ex.com");
 
 `new` is not a keyword, only a convention. You write other constructors with meaningful names: `User::guest()`, `Color::from_hex("#fff")`.
 
-### 2.5 — Constructor that can fail
+### 2.5 Constructor that can fail
 
 ```rust
 pub struct Email(String);
@@ -175,7 +175,7 @@ impl Email {
 
 What it is for: once built, an `Email` is **necessarily** valid. Any function that receives an `Email` no longer has to check. This is the "parse, don't validate" principle.
 
-### 2.6 — `Default`
+### 2.6 `Default`
 
 ```rust
 #[derive(Default, Debug)]
@@ -203,7 +203,7 @@ impl Default for Config {
 
 Deriving `Default` on a struct of limits gives 0 everywhere, which can block everything (a maximum size of 0). In that case, `Default` is always written by hand.
 
-### 2.7 — Builder
+### 2.7 Builder
 
 ```rust
 pub struct Request { url: String, timeout: u64, retries: u32 }
@@ -224,7 +224,7 @@ impl RequestBuilder {
 let r = RequestBuilder::new("https://ex.com").timeout(5).retries(3).build();
 ```
 
-### 2.8 — Choosing
+### 2.8 Choosing
 
 | Situation | Construction |
 |---|---|
@@ -235,7 +235,7 @@ let r = RequestBuilder::new("https://ex.com").timeout(5).retries(3).build();
 
 ## 3. Methods and associated functions
 
-### 3.1 — The four receivers
+### 3.1 The four receivers
 
 ```rust
 struct Rectangle { width: u32, height: u32 }
@@ -279,7 +279,7 @@ fn main() {
 | `&mut self` | keeps the value, modified | setters, adding elements |
 | `self` | loses the value | conversions (`into_*`), builders, closing a resource |
 
-### 3.2 — Calling by method or by path
+### 3.2 Calling by method or by path
 
 ```rust
 let r = Rectangle::square(2);
@@ -289,7 +289,7 @@ let a2 = Rectangle::area(&r);    // path syntax: the same function
 
 The method syntax automatically takes the reference (`&r` or `&mut r`) depending on what the method asks for. The path syntax is used to resolve an ambiguity when two traits have a method with the same name.
 
-### 3.3 — Several `impl` blocks
+### 3.3 Several `impl` blocks
 
 ```rust
 impl Rectangle {
@@ -303,7 +303,7 @@ impl Rectangle {
 
 Allowed: useful to separate methods by theme, or to put some under `#[cfg(feature = "...")]`.
 
-### 3.4 — Associated constants
+### 3.4 Associated constants
 
 ```rust
 impl Rectangle {
@@ -315,11 +315,11 @@ impl Rectangle {
 }
 ```
 
-### 3.5 — `Self`
+### 3.5 `Self`
 
 In an `impl` block, `Self` refers to the current type. `Self { .. }`, `-> Self` and `Self::CONSTANT` avoid repeating the name, and stay correct if you rename the type.
 
-### 3.6 — Getter: by reference or by copy
+### 3.6 Getter: by reference or by copy
 
 ```rust
 pub struct Profile { name: String, age: u32 }
@@ -335,7 +335,7 @@ In Rust, a getter has the name of the field (`name()`, not `get_name()`).
 
 ## 4. Tuple structs and newtype
 
-### 4.1 — Definition
+### 4.1 Definition
 
 ```rust
 struct Color(u8, u8, u8);
@@ -348,7 +348,7 @@ let Point(x, y) = Point(1, 2);
 
 `Color` and `Point` are two **different** types even if their fields have similar types.
 
-### 4.2 — The newtype: a type for a meaning
+### 4.2 The newtype: a type for a meaning
 
 ```rust
 struct UserId(u32);
@@ -372,7 +372,7 @@ What it is for:
 
 The newtype costs nothing at runtime: `UserId` takes exactly the space of a `u32`.
 
-### 4.3 — Accessing the value of a newtype
+### 4.3 Accessing the value of a newtype
 
 ```rust
 struct Meters(f64);
@@ -408,7 +408,7 @@ A struct without fields takes no space. It is used to carry a trait or a type wi
 
 ## 6. Derived traits
 
-### 6.1 — What each `derive` allows
+### 6.1 What each `derive` allows
 
 ```rust
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
@@ -430,7 +430,7 @@ struct Version {
 | `Ord` | `.sort()`, `.max()`, `BTreeMap` key | with `Eq` and `PartialOrd` |
 | `Default` | `::default()` | `Default` fields |
 
-### 6.2 — How the derived comparison works
+### 6.2 How the derived comparison works
 
 ```rust
 #[derive(PartialEq, PartialOrd)]
@@ -443,7 +443,7 @@ assert!(a < b);     // compares major first, then minor: field order
 
 The derived order follows the **declaration order** of the fields, and for an enum, the order of the variants.
 
-### 6.3 — Equality by hand
+### 6.3 Equality by hand
 
 ```rust
 struct User { id: u32, name: String }
@@ -455,7 +455,7 @@ impl PartialEq for User {
 }
 ```
 
-### 6.4 — `Display`: the output for the user
+### 6.4 `Display`: the output for the user
 
 `Display` cannot be derived: it is written by hand.
 
@@ -475,13 +475,13 @@ println!("{v}");             // 4.0
 let text = v.to_string();    // to_string comes with Display
 ```
 
-### 6.5 — `Clone` or `Copy`?
+### 6.5 `Clone` or `Copy`?
 
 `Copy` is reserved for small values without a resource (numbers, coordinates, identifiers). As soon as a field allocates memory, only `Clone` is possible, and the `.clone()` call stays visible in the code: this is intended, because a copy has a cost.
 
 ## 7. Enums
 
-### 7.1 — Simple definition
+### 7.1 Simple definition
 
 ```rust
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -497,7 +497,7 @@ let d = Direction::North;
 
 An enum is a type whose value is **exactly one** of the variants.
 
-### 7.2 — Importing the variants
+### 7.2 Importing the variants
 
 ```rust
 use Direction::*;          // avoid outside a small local block
@@ -514,7 +514,7 @@ fn opposite(d: Direction) -> Direction {
 
 Pitfall: if you misspell a variant in a `match` with `use Direction::*`, it becomes a **variable** that catches everything. The compiler warns, but it is better to write `Direction::North` or `Self::North`.
 
-### 7.3 — Discriminants
+### 7.3 Discriminants
 
 ```rust
 #[derive(Debug, Clone, Copy)]
@@ -547,7 +547,7 @@ let s = Status::try_from(1);    // Ok(Published)
 let s: Result<Status, _> = 5_u8.try_into();   // Err; the u8 suffix says which conversion to use
 ```
 
-### 7.4 — Methods on an enum
+### 7.4 Methods on an enum
 
 ```rust
 impl Direction {
@@ -567,7 +567,7 @@ Rust provides no standard way to iterate over the variants: a constant like `ALL
 
 ## 8. Enums with data
 
-### 8.1 — Three forms of variants
+### 8.1 Three forms of variants
 
 ```rust
 enum Message {
@@ -584,7 +584,7 @@ let m3 = Message::Write(String::from("hello"));
 
 Each variant carries its own data. The compiler guarantees that you only read `x` if the value really is a `Move`.
 
-### 8.2 — Size in memory
+### 8.2 Size in memory
 
 An enum takes the size of **its largest variant**, plus enough to know which one is active. A very large variant makes every value of the enum bigger: you then put it in a `Box`.
 
@@ -595,7 +595,7 @@ enum Event {
 }
 ```
 
-### 8.3 — Recursive enum
+### 8.3 Recursive enum
 
 ```rust
 enum Expr {
@@ -618,7 +618,7 @@ println!("{}", evaluate(&e)); // 5
 
 Without `Box`, the size of `Expr` would be infinite: `Box` stores the sub-expression elsewhere and only keeps a pointer.
 
-### 8.4 — Conversion to an enum
+### 8.4 Conversion to an enum
 
 ```rust
 enum Value { Integer(i64), Text(String) }
@@ -634,7 +634,7 @@ let v: Value = 5.into();
 let t: Value = "abc".into();
 ```
 
-### 8.5 — `#[non_exhaustive]`
+### 8.5 `#[non_exhaustive]`
 
 ```rust
 #[non_exhaustive]
@@ -648,7 +648,7 @@ Outside the crate that defines it, a `match` on `ApiError` must have a `_` arm. 
 
 ## 9. `Option<T>`
 
-### 9.1 — Definition
+### 9.1 Definition
 
 ```rust
 enum Option<T> {
@@ -659,7 +659,7 @@ enum Option<T> {
 
 `Option` replaces `null`: a value that can be absent has the type `Option<T>`, and you cannot use the `T` without handling the `None`.
 
-### 9.2 — Extracting the value: all the ways
+### 9.2 Extracting the value: all the ways
 
 ```rust
 let x: Option<i32> = Some(5);
@@ -703,7 +703,7 @@ fn compute() -> i32 { 0 }
 | `expect` | `None` would be a bug: the message says why it is impossible |
 | `unwrap` | tests and prototypes |
 
-### 9.3 — Transforming without extracting
+### 9.3 Transforming without extracting
 
 ```rust
 let name: Option<&str> = Some("alice");
@@ -717,7 +717,7 @@ let res: Result<&str, &str> = name.ok_or("missing name"); // Option -> Result
 let all = name.map_or(0, |n| n.len());                    // transform or fallback value
 ```
 
-### 9.4 — Testing
+### 9.4 Testing
 
 ```rust
 let x = Some(5);
@@ -727,7 +727,7 @@ x.is_some_and(|n| n > 3);     // true
 x.is_none_or(|n| n > 3);      // true if None or if the condition is true
 ```
 
-### 9.5 — Borrowing the content
+### 9.5 Borrowing the content
 
 ```rust
 let name: Option<String> = Some(String::from("alice"));
@@ -746,7 +746,7 @@ v.push(1);
 
 `as_deref` is the common way to pass an `Option<String>` to a function that expects `Option<&str>`.
 
-### 9.6 — Combining several `Option` values
+### 9.6 Combining several `Option` values
 
 ```rust
 let a = Some(2);
@@ -769,7 +769,7 @@ fn add(a: Option<i32>, b: Option<i32>) -> Option<i32> {
 
 ## 10. `Result<T, E>`
 
-### 10.1 — Definition
+### 10.1 Definition
 
 ```rust
 enum Result<T, E> {
@@ -780,7 +780,7 @@ enum Result<T, E> {
 
 `Result` carries either the value, or **the reason** for the failure. It is marked `#[must_use]`: ignoring a `Result` causes a warning.
 
-### 10.2 — Extracting and transforming
+### 10.2 Extracting and transforming
 
 ```rust
 let r: Result<i32, String> = "42".parse::<i32>().map_err(|e| e.to_string());
@@ -799,7 +799,7 @@ let opt: Option<i32> = r.clone().ok();                  // Result -> Option (the
 let is_ok = r.is_ok();
 ```
 
-### 10.3 — `?`: propagating
+### 10.3 `?`: propagating
 
 ```rust
 fn read_age(text: &str) -> Result<u32, std::num::ParseIntError> {
@@ -819,7 +819,7 @@ let age = match text.trim().parse::<u32>() {
 
 Errors, their types and their conversion are detailed in `gestion-des-erreurs`.
 
-### 10.4 — `Option` or `Result`?
+### 10.4 `Option` or `Result`?
 
 - `Option`: the absence is **normal** and needs no explanation (`v.first()`, `map.get(k)`).
 - `Result`: the failure has a **cause** that the caller may want to know or display (file not found, invalid input).
@@ -828,7 +828,7 @@ Errors, their types and their conversion are detailed in `gestion-des-erreurs`.
 
 The same function, which returns the text of a message, written in five ways.
 
-### 11.1 — `match` with destructuring
+### 11.1 `match` with destructuring
 
 ```rust
 enum Message {
@@ -846,7 +846,7 @@ fn describe(m: &Message) -> String {
 }
 ```
 
-### 11.2 — Method on the enum with `Self`
+### 11.2 Method on the enum with `Self`
 
 ```rust
 impl Message {
@@ -860,7 +860,7 @@ impl Message {
 }
 ```
 
-### 11.3 — A single case: `if let` or `let else`
+### 11.3 A single case: `if let` or `let else`
 
 ```rust
 fn text(m: &Message) -> Option<&str> {
@@ -877,7 +877,7 @@ fn text_alt(m: &Message) -> Option<&str> {
 }
 ```
 
-### 11.4 — Testing the variant: `matches!`
+### 11.4 Testing the variant: `matches!`
 
 ```rust
 fn is_move(m: &Message) -> bool {
@@ -889,7 +889,7 @@ fn is_far_move(m: &Message) -> bool {
 }
 ```
 
-### 11.5 — Ignored fields, binding and guards
+### 11.5 Ignored fields, binding and guards
 
 ```rust
 fn summary(m: &Message) -> &'static str {
@@ -908,7 +908,7 @@ All the available patterns are in the `pattern-matching` course.
 
 ## 12. Modelling well
 
-### 12.1 — Booleans that contradict each other
+### 12.1 Booleans that contradict each other
 
 ```rust
 // Bad: four combinations, one of them impossible (paid AND cancelled?)
@@ -927,7 +927,7 @@ enum OrderState {
 
 Make impossible states **impossible to write**: the compiler then does the checking work.
 
-### 12.2 — Data that exists in only one state
+### 12.2 Data that exists in only one state
 
 ```rust
 // Bad: shipped_on only makes sense if shipped == true
@@ -945,7 +945,7 @@ enum Parcel2 {
 }
 ```
 
-### 12.3 — Struct, enum or trait?
+### 12.3 Struct, enum or trait?
 
 | Situation | Choice |
 |---|---|
@@ -970,7 +970,7 @@ enum Method {
 
 ## 13. Practical examples
 
-### Example 1 — accounts and roles
+### Example 1: accounts and roles
 
 ```rust
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -1025,7 +1025,7 @@ impl Account {
 
 Adding a variant then forces you to decide its permissions here, otherwise the code does not compile.
 
-### Example 2 — calculator with `Result`
+### Example 2: calculator with `Result`
 
 ```rust
 #[derive(Debug, Clone, Copy)]
@@ -1074,7 +1074,7 @@ fn main() {
 
 ## 14. Exercises
 
-### Exercise 1 — `Book` struct
+### Exercise 1: `Book` struct
 
 Create a `Book` struct (title, author, pages), a `new` constructor, an `is_long` method (more than 300 pages) and a `Display` output "title, by author".
 
@@ -1104,7 +1104,7 @@ impl fmt::Display for Book {
 }
 ```
 
-### Exercise 2 — traffic light
+### Exercise 2: traffic light
 
 Create a `Light` enum (Red, Yellow, Green) with a `next` method and a `duration_s` method (30, 5, 25).
 
@@ -1131,7 +1131,7 @@ impl Light {
 }
 ```
 
-### Exercise 3 — `Option` in three syntaxes
+### Exercise 3: `Option` in three syntaxes
 
 Write `first_initial(name: Option<&str>) -> Option<char>` with `match`, with `?`, then with `and_then`.
 
@@ -1153,7 +1153,7 @@ fn v3(name: Option<&str>) -> Option<char> {
 }
 ```
 
-### Exercise 4 — validated newtype
+### Exercise 4: validated newtype
 
 Create `Percentage(u8)` that can only be built with a value from 0 to 100.
 

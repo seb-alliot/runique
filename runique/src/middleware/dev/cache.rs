@@ -1,4 +1,4 @@
-//! Cache-control middleware — injects `Cache-Control: no-cache` in development to force reloading.
+//! Cache-control middleware: injects `Cache-Control: no-cache` in development to force reloading.
 use axum::{
     body::Body,
     extract::{Request, State},

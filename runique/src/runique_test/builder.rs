@@ -25,7 +25,7 @@ static LAST_TARGET: Mutex<Option<String>> = Mutex::new(None);
 
 /// The env file key that overrides [`DEFAULT_TIMEOUT`], in seconds.
 pub const TIMEOUT_KEY: &str = "RUNIQUE_TEST_TIMEOUT";
-const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
+pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
 /// How long the rollback and the transaction check get once the handler is done.
 const CLEANUP_TIMEOUT: Duration = Duration::from_secs(15);
 

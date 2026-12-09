@@ -1,4 +1,4 @@
-//! Global registry of URL names — `register_pending`, `reverse()`, `reverse_with_parameters()`.
+//! Global registry of URL names: `register_pending`, `reverse()`, `reverse_with_parameters()`.
 use std::sync::{LazyLock, Mutex};
 
 use crate::utils::aliases::{AEngine, ARlockmap, PendingUrls};

@@ -1,5 +1,5 @@
 //! Anti-bot middleware: injects a session-bound random honeypot field name into every request.
-//! The field name is generated on first visit and stored in session — no recognizable prefix.
+//! The field name is generated on first visit and stored in session, with no recognizable prefix.
 //! On POST, `Request::form()` checks if the field was filled and sets `force_invalid`.
 use axum::{body::Body, extract::State, http::Request, middleware::Next, response::Response};
 use tower_sessions::Session;

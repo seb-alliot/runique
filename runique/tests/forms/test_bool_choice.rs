@@ -1,4 +1,4 @@
-//! Tests — forms/options/bool_choice.rs
+//! Tests : forms/options/bool_choice.rs
 //! Couvre : BoolChoice::new, Default, champs choice et message.
 
 use runique::forms::config::BoolChoice;

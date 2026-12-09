@@ -1,4 +1,4 @@
-//! Macro `define_enum_field!` — generates the `Field` enum with one variant per field type.
+//! Macro `define_enum_field!`: generates the `Field` enum with one variant per field type.
 
 /// Generates the `Field` enum with one variant per registered field type,
 /// plus a `From<$field_type> for GenericField` impl for each variant so any

@@ -12,12 +12,12 @@ Runique intègre des middlewares de sécurité configurables appliqués automati
 | [Hosts & Cache](/docs/fr/middleware/hosts-cache) | Allowed Hosts, Cache-Control, headers de sécurité |
 | [Builder & configuration](/docs/fr/middleware/builder) | Builder classique, Builder Intelligent, variables d'env |
 | [Rate Limiting](/docs/fr/middleware/rate-limit) | Limitation de débit par IP, par route, configurable |
-| [Login Required](/docs/fr/middleware/login-required) | Protection de routes — redirige si non authentifié |
-| [CORS](/docs/fr/middleware/cors) | Cross-Origin Resource Sharing — origines, credentials, preflight |
+| [Login Required](/docs/fr/middleware/login-required) | Protection de routes, redirige si non authentifié |
+| [CORS](/docs/fr/middleware/cors) | Cross-Origin Resource Sharing, origines, credentials, preflight |
 | [Proxies de confiance](/docs/fr/middleware/trusted-proxies) | IP client réelle, RFC 1918, CIDR, `ClientIp` |
 | [Permissions-Policy](/docs/fr/middleware/permissions-policy) | Restrictions d'API navigateur par header HTTP |
 | [Open Redirect](/docs/fr/middleware/open-redirect) | Blocage automatique des redirections vers des origines externes |
-| [Anti-Bot Honeypot](/docs/fr/middleware/anti-bot) | Champ piège invisible — rejet automatique des bots |
+| [Anti-Bot Honeypot](/docs/fr/middleware/anti-bot) | Champ piège invisible, rejet automatique des bots |
 
 ## Stack d'exécution
 

@@ -5,7 +5,7 @@
 | Variable | Défaut | Description |
 |----------|--------|-------------|
 | `RUNIQUE_ENV` | `prod` | `dev` ou `prod`, quelle que soit la casse ; absente ou inconnue, c'est `prod` (avec un avertissement si la valeur est inconnue). Lue **une seule fois** au démarrage. En `dev` : cookie de session sans `Secure`, niveau de log `debug` (sauf `RUST_LOG`), templates relus à chaque requête, en-têtes no-cache sur `localhost`, page d'accueil par défaut si `/` n'est pas déclaré, URL publique à `http://127.0.0.1:{PORT}` (`.with_public_url()` ignorée), hôtes autorisés non validés, pas de `upgrade-insecure-requests`, pas de SRI et fichiers statiques en `no-cache` pour que le CSS modifié se recharge sans redémarrer. En `prod` : contrôles de sécurité au démarrage (`SECRET_KEY`, `with_public_url`, mailer du reset, ACME). |
-| `DEBUG` | `false` | Affiche les pages d'erreur détaillées et allume tous les canaux de log (voir [Tracing](/docs/fr/configuration/tracing)) — lu **une seule fois** au démarrage. Accepte `true`/`1`/`yes`/`on` et `false`/`0`/`no`/`off`, quelle que soit la casse. Fonctionne aussi avec `RUNIQUE_ENV=prod` pour diagnostiquer un problème en direct : déconseillé, car tous les visiteurs voient alors ces pages (un avertissement s'affiche au démarrage). |
+| `DEBUG` | `false` | Affiche les pages d'erreur détaillées et allume tous les canaux de log (voir [Tracing](/docs/fr/configuration/tracing)), lu **une seule fois** au démarrage. Accepte `true`/`1`/`yes`/`on` et `false`/`0`/`no`/`off`, quelle que soit la casse. Fonctionne aussi avec `RUNIQUE_ENV=prod` pour diagnostiquer un problème en direct : déconseillé, car tous les visiteurs voient alors ces pages (un avertissement s'affiche au démarrage). |
 | `BASE_DIR` | `.` | Répertoire racine de l'application |
 | `TIME_ZONE` | `UTC` | Fuseau horaire du site, sous la forme région/ville (`Europe/Paris`, `America/Toronto`). Un nom qui n'est pas un fuseau arrête le démarrage. L'administration affiche à cette heure les dates qui portent leur fuseau (colonnes `timestamp_tz`) ; une colonne `timestamp` classique reste affichée telle qu'elle est stockée. Dans un template : `{{ date \| date(format="%d/%m/%Y %H:%M", timezone=timezone) }}`. Dans le code : `config.timezone`. |
 | `LANG` | `en` | Langue de l'application et de la commande `runique` : une des neuf de Runique (`fr`, `en`, `de`, `es`, `it`, `pt`, `ja`, `zh`, `ru`) ou une langue du dossier `locales/` du projet. Application : `.with_lang()` du builder > `.env` > `en`. Commande : `.env` > locale système > `en`. Voir [i18n](/docs/fr/configuration/i18n) |
@@ -34,7 +34,7 @@
 | `DB_PASSWORD` | — | Mot de passe (requis sauf SQLite) |
 | `DB_HOST` | `localhost` | Host |
 | `DB_PORT` | `5432` / `3306` | Port (défaut selon le moteur) |
-| `DB_NAME` | `local_base.sqlite` (SQLite uniquement) | Nom de la base — **requis** pour postgres/mysql, échec au démarrage si absent |
+| `DB_NAME` | `local_base.sqlite` (SQLite uniquement) | Nom de la base, **requis** pour postgres/mysql, échec au démarrage si absent |
 
 ### Pool de connexions
 
@@ -106,9 +106,9 @@ Le mailer se configure ici, et nulle part ailleurs : rien à déclarer dans le b
 | Variable | Défaut | Description |
 |----------|--------|-------------|
 | `EMAIL_BACKEND` | `smtp` | `smtp` (envoi réel) ou `console` (affiche le courriel dans le terminal, pour le développement) |
-| `SMTP_HOST` | — | Serveur SMTP — **requis** avec `smtp` |
-| `SMTP_USER` | — | Identifiant SMTP — **requis** avec `smtp` |
-| `SMTP_PASS` | — | Mot de passe SMTP — **requis** avec `smtp` |
+| `SMTP_HOST` | — | Serveur SMTP, **requis** avec `smtp` |
+| `SMTP_USER` | — | Identifiant SMTP, **requis** avec `smtp` |
+| `SMTP_PASS` | — | Mot de passe SMTP, **requis** avec `smtp` |
 | `SMTP_PORT` | `587` | Port du serveur |
 | `SMTP_FROM` | `SMTP_USER` (`noreply@localhost` avec `console`) | Adresse d'expédition |
 | `SMTP_STARTTLS` | `true` | Passe la connexion en STARTTLS |
@@ -117,11 +117,11 @@ La configuration doit être complète : avec `smtp`, s'il manque une des trois v
 
 ---
 
-## Connexions secondaires — `with_custom_db`
+## Connexions secondaires : `with_custom_db`
 
-Pour attacher une connexion additionnelle (pool Redis, PostgreSQL secondaire, client MongoDB, etc.), utilisez `.with_custom_db()` sur le builder. La valeur est stockée dans une `HashMap<TypeId, Arc<dyn Any>>` interne à `RuniqueEngine` — **pas** injectée comme `Extension` Axum. Accès dans les handlers via `engine.custom_db::<T>()` (ou son alias `engine.extension::<T>()`), qui retourne `Option<Arc<T>>`.
+Pour attacher une connexion additionnelle (pool Redis, PostgreSQL secondaire, client MongoDB, etc.), utilisez `.with_custom_db()` sur le builder. La valeur est stockée dans une `HashMap<TypeId, Arc<dyn Any>>` interne à `RuniqueEngine`, **pas** injectée comme `Extension` Axum. Accès dans les handlers via `engine.custom_db::<T>()` (ou son alias `engine.extension::<T>()`), qui retourne `Option<Arc<T>>`.
 
-> **`with_custom_db` ne remplace pas la base de l'ORM.** La connexion SeaORM — entités, `search!`, `save`, l'admin et les migrations — reste celle de `with_database` / `with_database_config`. Les valeurs passées à `with_custom_db` ne sont accessibles **que manuellement** via `engine.custom_db::<T>()` ; l'ORM ne les utilise jamais. Pour changer le moteur de l'ORM, voir [Base de données](/docs/fr/installation/base-de-donnees).
+> **`with_custom_db` ne remplace pas la base de l'ORM.** La connexion SeaORM (entités, `search!`, `save`, l'admin et les migrations) reste celle de `with_database` / `with_database_config`. Les valeurs passées à `with_custom_db` ne sont accessibles **que manuellement** via `engine.custom_db::<T>()` ; l'ORM ne les utilise jamais. Pour changer le moteur de l'ORM, voir [Base de données](/docs/fr/installation/base-de-donnees).
 
 ```rust
 // main.rs

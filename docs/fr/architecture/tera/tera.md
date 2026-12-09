@@ -15,7 +15,7 @@
 | `{% form.xxx.field %}` | `{{ xxx \| form(field='field') }}` | Rendu d'un champ |
 | `{% form.xxx.js %}` | `{{ xxx \| form(field='js') }}` | Scripts JS du form (rendu champ par champ) |
 
-Le filtre `form` déclare `is_safe()` — son HTML est émis sans échappement, `\| safe` est inutile.
+Le filtre `form` déclare `is_safe()` : son HTML est émis sans échappement, sans `\| safe` à ajouter.
 
 ---
 

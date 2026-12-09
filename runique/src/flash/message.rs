@@ -1,4 +1,4 @@
-//! Flash message structs — `FlashMessage` and `MessageLevel` with CSS mapping.
+//! Flash message structs: `FlashMessage` and `MessageLevel` with CSS mapping.
 use serde::{Deserialize, Serialize};
 
 /// Serialized in lowercase: `message.html` builds the CSS class from it

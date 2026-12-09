@@ -1,4 +1,4 @@
-//! `TraceResult` — extension trait to log a swallowed `Result` with the caller's
+//! `TraceResult`: extension trait to log a swallowed `Result` with the caller's
 //! `file:line`, then discard the error.
 //!
 //! Replaces silent `.ok()` / `.unwrap_or_default()` on fallible operations:

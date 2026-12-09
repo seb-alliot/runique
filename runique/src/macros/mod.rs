@@ -1,4 +1,4 @@
-//! Framework macros — DB (objects), Tera context, forms, templates.
+//! Framework macros: DB (objects), Tera context, forms, templates.
 pub mod context;
 pub mod database;
 pub mod forms;

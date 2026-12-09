@@ -1,4 +1,4 @@
-//! SeaORM Hooks — before/after save/delete, ordered by execution slot.
+//! SeaORM Hooks: before/after save/delete, ordered by execution slot.
 //!
 //! [`HooksDef`] is optional in [`crate::schema::ModelSchema`]:
 //! absent = empty `impl ActiveModelBehavior for ActiveModel {}`.
@@ -20,7 +20,7 @@ pub struct Hook {
     pub handler_path: String, // path to the handler function
 }
 
-/// Definition of hooks — optional, None = empty ActiveModelBehavior
+/// Definition of hooks: optional, None = empty ActiveModelBehavior
 #[derive(Debug, Clone, Default)]
 pub struct HooksDef {
     pub hooks: Vec<Hook>,

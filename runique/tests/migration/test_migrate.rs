@@ -1,4 +1,4 @@
-//! Tests — cli/migrate.rs : `up()` délègue à `sea-orm-cli migrate up`.
+//! Tests : cli/migrate.rs. `up()` délègue à `sea-orm-cli migrate up`.
 
 use runique_cli::{Command, Paths, execute};
 use serial_test::serial;

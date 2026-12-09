@@ -1,4 +1,4 @@
-//! i18n injection for admin templates — `insert_admin_messages` by section.
+//! i18n injection for admin templates: `insert_admin_messages` by section.
 use tera::Context;
 
 use crate::{admin::constants::ADMIN_MESSAGE_KEYS, translation::t};

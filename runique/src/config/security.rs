@@ -29,7 +29,7 @@ pub struct SecurityConfig {
 
 impl Default for SecurityConfig {
     /// Preserves the historical "everything off" default for the pre-existing
-    /// fields, but gives HSTS **sane** defaults — a `max-age` of `0` (what a
+    /// fields, but gives HSTS **sane** defaults: a `max-age` of `0` (what a
     /// derived `Default` would produce) actively *disables* HSTS in browsers,
     /// so the default must be the real 1-year value, `includeSubDomains`, no
     /// preload. Emission stays gated by `should_emit_hsts()`.

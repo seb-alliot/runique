@@ -1,4 +1,4 @@
-//! User primary key type — `i32` by default, `i64` with `big-pk`, `Uuid` (v7) with `pk-uuid`.
+//! User primary key type: `i32` by default, `i64` with `big-pk`, `Uuid` (v7) with `pk-uuid`.
 
 #[cfg(all(feature = "big-pk", feature = "pk-uuid"))]
 compile_error!(
@@ -8,7 +8,7 @@ compile_error!(
 /// User primary key type.
 ///
 /// Defaults to `i32`. Enable `big-pk` to switch to `i64`, or `pk-uuid` to switch to
-/// `uuid::Uuid` (generated as UUIDv7 — time-ordered, avoids B-tree index fragmentation):
+/// `uuid::Uuid` (generated as UUIDv7: time-ordered, avoids B-tree index fragmentation):
 ///
 /// ```toml
 /// runique = { version = "...", features = ["big-pk"] }       # i64

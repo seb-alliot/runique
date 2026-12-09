@@ -1,5 +1,5 @@
 //! Alone in its process: the whole password pipeline with a custom hasher in
-//! `Auto` — a form hashes and writes, the sign-in verifies through the trait,
+//! `Auto`: a form hashes and writes, the sign-in verifies through the trait,
 //! an unknown name is checked against the hasher's own dummy, the built-in
 //! reset hashes with it, an account still under a built-in algorithm is
 //! rewritten with it at sign-in. The global config is set once, the same in

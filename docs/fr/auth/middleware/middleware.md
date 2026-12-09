@@ -1,8 +1,8 @@
 # Middlewares de protection & CurrentUser
 
-## Protection de routes — pattern recommandé
+## Protection de routes : pattern recommandé
 
-Deux approches coexistent. Le pattern manuel ci-dessous s'écrit directement dans le handler — plus explicite, contrôle total de l'URL de redirection. Pour protéger une route entière sans y toucher, `login_required` (via le trait `RouterExt`, au niveau de `urlpatterns!{}`) reste disponible — voir [Login Required](/docs/fr/middleware/login-required).
+Deux approches coexistent. Le pattern manuel ci-dessous s'écrit directement dans le handler : plus explicite, avec un contrôle total de l'URL de redirection. Pour protéger une route entière sans y toucher, `login_required` (via le trait `RouterExt`, au niveau de `urlpatterns!{}`) reste disponible (voir [Login Required](/docs/fr/middleware/login-required)).
 
 ```rust
 use runique::prelude::*;
@@ -26,13 +26,13 @@ async fn login_page(mut request: Request) -> AppResult<Response> {
 
 ---
 
-## `request.user` — l'utilisateur connecté
+## `request.user` : l'utilisateur connecté
 
 Aucun middleware à ajouter : Runique injecte un `CurrentUser` dans chaque requête d'un
 utilisateur connecté, accessible par `request.user`.
 
 La session ne garde que **qui** s'est connecté. Le compte (actif, rang, groupes) est relu en
-base à chaque requête — une lecture par clé primaire. Un compte supprimé ou désactivé voit donc
+base à chaque requête, avec une lecture par clé primaire. Un compte supprimé ou désactivé voit donc
 sa session fermée dès sa requête suivante : `request.user` vaut `None` et `is_authenticated`
 renvoie `false`, quel que soit le chemin de la modification (admin, CLI, SQL, autre instance).
 
@@ -59,7 +59,7 @@ pub struct CurrentUser {
 ```
 
 Les groupes et leurs droits ne sont **pas** chargés par défaut : la plupart des pages ne les
-consultent jamais. Une vue qui vérifie un droit les charge d'abord — ils sont relus en base, et
+consultent jamais. Une vue qui vérifie un droit les charge d'abord : ils sont relus en base, et
 `current_user` est mis à jour dans le contexte du template :
 
 ```rust

@@ -1,5 +1,5 @@
 /// Builds the FK constraint name. Length (MySQL hard-reject over 64 characters) is
-/// validated upfront, before any file generation runs — see `key::create::check` — so
+/// validated upfront, before any file generation runs (see `key::create::check`), so
 /// this stays a pure formatter.
 /// The create and drop statements for the same FK must always agree on the exact name, so
 /// this is the single place that builds it.

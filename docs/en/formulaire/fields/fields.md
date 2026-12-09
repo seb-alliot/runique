@@ -4,7 +4,7 @@
 
 ---
 
-## TextField — Text fields
+## TextField: text fields
 
 `TextField` supports 6 special formats via the `TextFormat` enum:
 
@@ -127,7 +127,7 @@ if !ok {
 
 ---
 
-## NumericField — Numeric fields
+## NumericField: numeric fields
 
 5 variants via the `NumericConfig` enum:
 
@@ -165,7 +165,7 @@ form.field(
 
 ---
 
-## BooleanField — Checkboxes / Single radio
+## BooleanField: checkboxes / single radio
 
 ```rust
 // Simple checkbox
@@ -188,7 +188,7 @@ form.field(&BooleanField::new("remember_me").label("Remember me").checked());
 
 ---
 
-## ChoiceField — Select / Dropdown
+## ChoiceField: select / dropdown
 
 ```rust
 use runique::forms::fields::choice::ChoiceOption;
@@ -220,7 +220,7 @@ form.field(
 
 ---
 
-## RadioField — Radio buttons
+## RadioField: radio buttons
 
 ```rust
 form.field(
@@ -237,7 +237,7 @@ form.field(
 
 ---
 
-## CheckboxField — Multiple checkboxes
+## CheckboxField: multiple checkboxes
 
 ```rust
 form.field(
@@ -255,7 +255,7 @@ form.field(
 
 ---
 
-## DateField, TimeField, DateTimeField — Date / Time
+## DateField, TimeField, DateTimeField: date / time
 
 ```rust
 use chrono::NaiveDate;
@@ -277,7 +277,7 @@ form.field(&DateTimeField::new("event_start").label("Event start"));
 
 ---
 
-## DurationField — Duration
+## DurationField: duration
 
 ```rust
 form.field(
@@ -290,12 +290,12 @@ form.field(
 
 ---
 
-## FileField and MediaField — File uploads
+## FileField and MediaField: file uploads
 
 Two fields share the same upload mechanism (staging folder, move between the write and the commit, size, count, destination):
 
-- **`MediaField`** — images, audio and video: `MediaField::image()`, `::audio()`, `::video()`. The **content** of each file is checked (its signature), not only its extension: a text file renamed `.mp4` is refused.
-- **`FileField`** — documents and other files: `FileField::document()`, `::any()`. Only the extension, size and count are checked.
+- **`MediaField`**: images, audio and video (`MediaField::image()`, `::audio()`, `::video()`). The **content** of each file is checked (its signature), not only its extension: a text file renamed `.mp4` is refused.
+- **`FileField`**: documents and other files (`FileField::document()`, `::any()`). Only the extension, size and count are checked.
 
 | Constructor | Extensions accepted by default | Content checked |
 | --- | --- | --- |
@@ -398,9 +398,9 @@ When the form edits a row that already had a file, the old one is deleted once t
 
 **Inside the handler's transaction** ([`request.db_atomic()`](/docs/en/orm/advanced)), the file is moved at the `save`. If the handler leaves without `commit()`, the row is rolled back but the file stays on disk, orphaned.
 
-> **Current limit**: the disk takes no part in the transaction. A hard stop of the process between moving the file and the database commit, or a commit failure that can't be caught, can leave an orphan file under `MEDIA_ROOT` — never a row pointing at a missing file.
+> **Current limit**: the disk takes no part in the transaction. A hard stop of the process between moving the file and the database commit, or a commit failure that can't be caught, can leave an orphan file under `MEDIA_ROOT`, but never a row pointing at a missing file.
 
-> **Security**: extensions a browser opens as a page of the site are **always rejected: `.svg`, `.svgz`, `.html`, `.htm`, `.xhtml`, `.xht`, `.shtml`, `.xml`, `.js`, `.mjs`** (XSS risk), whatever the field's list. `FileField::any` accepts every other extension and does not read the content: the security of that field is the application's responsibility. For a `MediaField`, validation checks the real format by reading the file's signature (not just the extension): image, audio or video. With `max_dimensions`, the `image` crate measures the file: if the measurement fails, the file is refused, for every format. Without that measurement, the width and height limits would not apply. Empty submissions (no file selected) are handled correctly — the `required` constraint works as expected.
+> **Security**: extensions a browser opens as a page of the site are **always rejected: `.svg`, `.svgz`, `.html`, `.htm`, `.xhtml`, `.xht`, `.shtml`, `.xml`, `.js`, `.mjs`** (XSS risk), whatever the field's list. `FileField::any` accepts every other extension and does not read the content: the security of that field is the application's responsibility. For a `MediaField`, validation checks the real format by reading the file's signature (not just the extension): image, audio or video. With `max_dimensions`, the `image` crate measures the file: if the measurement fails, the file is refused, for every format. Without that measurement, the width and height limits would not apply. With no file selected, the `required` constraint applies as for any other field.
 
 ### Associated JS files
 
@@ -415,7 +415,7 @@ JS files are automatically included in the form's HTML rendering, with the reque
 
 ---
 
-## ColorField — Color picker
+## ColorField: color picker
 
 ```rust
 form.field(
@@ -427,7 +427,7 @@ form.field(
 
 ---
 
-## SlugField — URL-friendly slug
+## SlugField: URL-friendly slug
 
 ```rust
 form.field(
@@ -454,7 +454,7 @@ form.field(
 
 ---
 
-## JSONField — Textarea with JSON validation
+## JSONField: textarea with JSON validation
 
 ```rust
 form.field(
@@ -467,7 +467,7 @@ form.field(
 
 ---
 
-## IPAddressField — IP address
+## IPAddressField: IP address
 
 ```rust
 // IPv4 + IPv6
@@ -482,7 +482,7 @@ form.field(&IPAddressField::new("ipv6").label("IPv6 address").ipv6_only());
 
 ---
 
-## HiddenField — Hidden field
+## HiddenField: hidden field
 
 An invisible field in the HTML form (`<input type="hidden">`). Main use: pass technical data without showing it to the user.
 
@@ -494,7 +494,7 @@ form.field(
 );
 ```
 
-> The CSRF field is **emitted naturally** by every `RuniqueForm` (`req.form("name")` / `form_fields.html` / `{% form.xxx %}`) — no need for `HiddenField::new_csrf()` or `{% csrf %}` in the template. `{% csrf %}` is only for a hand-written HTML `<form>`, outside `RuniqueForm`.
+> The CSRF field is **emitted naturally** by every `RuniqueForm` (`req.form("name")` / `form_fields.html` / `{% form.xxx %}`): no need for `HiddenField::new_csrf()` or `{% csrf %}` in the template. `{% csrf %}` is only for a hand-written HTML `<form>`, outside `RuniqueForm`.
 
 ---
 

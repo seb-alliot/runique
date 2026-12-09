@@ -1,6 +1,6 @@
 🌍 **Langues** : [English](../en/ROADMAP.md) | [Français](ROADMAP.fr.md)
 
-# Runique — Feuille de route
+# Runique : feuille de route
 
 Peu de chantiers à la fois, chacun livré fini. Ce qui est déjà livré est dans le
 [CHANGELOG](CHANGELOG.fr.md).

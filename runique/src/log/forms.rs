@@ -1,7 +1,7 @@
-//! Form pipeline tracing — each field covers one stage of `#[form]` processing.
+//! Form pipeline tracing: each field covers one stage of `#[form]` processing.
 use tracing::Level;
 
-/// Form pipeline tracing — each field covers one stage of `#[form]` processing.
+/// Form pipeline tracing: each field covers one stage of `#[form]` processing.
 #[derive(Debug, Clone, Default)]
 pub struct FormTracing {
     /// Field-level events: type resolution, conversion, missing/extra fields.

@@ -1,4 +1,4 @@
-/// Database engine detected at compile time — via the Cargo feature forwarded
+/// Database engine detected at compile time, via the Cargo feature forwarded
 /// from `runique` in priority, `.env` as a fallback. Used by the proc-macro to
 /// adapt generation according to the target engine.
 #[derive(Debug, Clone, PartialEq)]
@@ -13,11 +13,11 @@ impl DbEngine {
     /// Detects the engine at compile time.
     ///
     /// Priority:
-    /// 1. Cargo feature forwarded from `runique` (`postgres`/`mysql`/`sqlite`) —
+    /// 1. Cargo feature forwarded from `runique` (`postgres`/`mysql`/`sqlite`):
     ///    the source of truth: it can't drift from what's actually compiled,
     ///    unlike `.env`, which can lie (wrong file, value forgotten after
     ///    switching engines).
-    /// 2. `.env` fallback (`DB_ENGINE` then `DATABASE_URL`) — for a project whose
+    /// 2. `.env` fallback (`DB_ENGINE` then `DATABASE_URL`), for a project whose
     ///    `Cargo.toml` doesn't yet forward the feature to `derive_form`.
     pub fn detect() -> Self {
         if cfg!(feature = "postgres") {

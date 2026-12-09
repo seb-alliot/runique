@@ -47,8 +47,8 @@ pub(crate) fn connected_db_message(backend: sea_orm::DbBackend) -> String {
     }
 }
 
-/// Resolves when the server is asked to stop: Ctrl+C, or SIGTERM on Unix —
-/// what `systemctl stop` and `docker stop` send. Without the second, those
+/// Resolves when the server is asked to stop: Ctrl+C, or SIGTERM on Unix
+/// (what `systemctl stop` and `docker stop` send). Without the second, those
 /// cut the requests in flight (and a container, deaf to SIGTERM as PID 1,
 /// is killed after its grace period).
 pub(crate) async fn shutdown_signal() {
@@ -156,7 +156,7 @@ impl RuniqueApp {
     }
 
     /// Serves until `stop` resolves, lets the requests in flight finish, then
-    /// stops the `with_typescript` processes — in that order, so a request
+    /// stops the `with_typescript` processes, in that order, so a request
     /// forwarded to one of them still gets its answer.
     pub(crate) async fn serve_until(
         self,

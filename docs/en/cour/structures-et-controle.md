@@ -34,7 +34,7 @@ By the end of this course, you will be able to:
 
 A condition runs a block depending on whether an expression is `true` or `false`. In Rust, the condition is **always** a `bool`: there is no implicit conversion.
 
-### 1.1 — Simple `if`
+### 1.1 Simple `if`
 
 ```rust
 fn main() {
@@ -47,7 +47,7 @@ fn main() {
 
 No parentheses around the condition (the compiler accepts them but `clippy` flags them), and braces are **required** even for a single statement.
 
-### 1.2 — No implicit "truthy" value
+### 1.2 No implicit "truthy" value
 
 ```rust
 let x = 5;
@@ -65,7 +65,7 @@ if value.is_some() { } // OK
 
 What it is for: in JavaScript or Python, `0`, `""` or `null` are "false", which hides bugs (a counter at zero treated as missing). In Rust, you always write the test you really mean.
 
-### 1.3 — `else` and `else if`
+### 1.3 `else` and `else if`
 
 ```rust
 fn main() {
@@ -89,7 +89,7 @@ fn main() {
 
 Branches are tested in order and **only the first true one** runs.
 
-### 1.4 — Logical operators and short-circuiting
+### 1.4 Logical operators and short-circuiting
 
 ```rust
 let age = 20;
@@ -112,7 +112,7 @@ if !v.is_empty() && v[0] > 10 {
 
 What it is for: put the "can I" test on the left and the "should I" test on the right. `&` and `|` also exist on `bool`, but they do not stop evaluation: they are not used for conditions.
 
-### 1.5 — Comparing three cases: chained `if` or `cmp`
+### 1.5 Comparing three cases: chained `if` or `cmp`
 
 ```rust
 use std::cmp::Ordering;
@@ -144,7 +144,7 @@ The second form is preferable when all three cases matter: it is impossible to f
 
 In Rust, `if` **produces a value**. This is what replaces the ternary operator `cond ? a : b`, which does not exist.
 
-### 2.1 — Assigning the result of an `if`
+### 2.1 Assigning the result of an `if`
 
 ```rust
 fn main() {
@@ -166,7 +166,7 @@ fn main() {
 
 The second syntax is the idiomatic form: the variable is never in an intermediate state and stays immutable.
 
-### 2.2 — Branches must have the same type
+### 2.2 Branches must have the same type
 
 ```rust
 let condition = true;
@@ -180,7 +180,7 @@ let x = if condition {
 
 An `if` **without `else`** is `()` (the unit type). So you cannot write `let x = if c { 5 };`: the value for the false case would be missing.
 
-### 2.3 — A branch that does not return
+### 2.3 A branch that does not return
 
 A branch that does `return`, `panic!`, `break` or `continue` has type `!` ("never"): it is compatible with any type.
 
@@ -191,7 +191,7 @@ fn divide(a: i32, b: i32) -> Result<i32, String> {
 }
 ```
 
-### 2.4 — The last element of a block
+### 2.4 The last element of a block
 
 The value of a block is its last expression **without a semicolon**.
 
@@ -200,7 +200,7 @@ let x = if true { 5 } else { 6 };    // x = 5
 let y = if true { 5; } else { 6; };  // y = (): the ; turns the expression into a statement
 ```
 
-### 2.5 — `bool::then` and `then_some`: getting an `Option`
+### 2.5 `bool::then` and `then_some`: getting an `Option`
 
 ```rust
 let age = 20;
@@ -223,7 +223,7 @@ What it is for: building an `Option` from a condition, often in an iterator chai
 
 `loop` repeats a block **without a condition**. You leave it with `break`, `return` or `?`.
 
-### 3.1 — Infinite loop and exit
+### 3.1 Infinite loop and exit
 
 ```rust
 fn main() {
@@ -238,7 +238,7 @@ fn main() {
 }
 ```
 
-### 3.2 — `loop` that returns a value
+### 3.2 `loop` that returns a value
 
 `break expr` makes the loop an expression. **Only `loop`** allows it.
 
@@ -257,7 +257,7 @@ fn main() {
 
 Why not `for` or `while`? These loops can end without going through `break` (the condition becomes false, the iterator is empty): there would then be no value. The compiler therefore rejects `break 5` in a `while` (error E0571). `loop`, on the other hand, ends **only** with a `break`.
 
-### 3.3 — What `loop` is for: retrying
+### 3.3 What `loop` is for: retrying
 
 ```rust
 fn connect() -> Result<&'static str, &'static str> { Err("refused") }
@@ -276,7 +276,7 @@ fn main() {
 }
 ```
 
-### 3.4 — What `loop` is for: server or background task
+### 3.4 What `loop` is for: server or background task
 
 ```rust
 use std::time::Duration;
@@ -292,7 +292,7 @@ async fn periodic_cleanup() {
 
 A task that runs as long as the program lives is written with `loop`, never with `while true` (which `clippy` flags anyway: `while_true`).
 
-### 3.5 — `loop` with a state: state machine
+### 3.5 `loop` with a state: state machine
 
 ```rust
 enum State { Start, Reading(u32), End }
@@ -314,7 +314,7 @@ fn main() {
 
 `while` repeats a block **as long as a condition is true**, tested before each iteration.
 
-### 4.1 — Basic form
+### 4.1 Basic form
 
 ```rust
 fn main() {
@@ -327,7 +327,7 @@ fn main() {
 }
 ```
 
-### 4.2 — `while` is a `loop` with an `if`
+### 4.2 `while` is a `loop` with an `if`
 
 These two loops are equivalent:
 
@@ -348,7 +348,7 @@ loop {
 
 `while` is always `()`: you cannot exit it with a value.
 
-### 4.3 — When to use `while`
+### 4.3 When to use `while`
 
 When the number of iterations **depends on a state** you do not know in advance: user input, convergence, a buffer being emptied.
 
@@ -382,7 +382,7 @@ fn square_root(x: f64) -> f64 {
 }
 ```
 
-### 4.4 — `while` with an index: the pitfall
+### 4.4 `while` with an index: the pitfall
 
 ```rust
 let numbers = [10, 20, 30];
@@ -406,7 +406,7 @@ Each `numbers[i]` is checked at runtime (panic if out of bounds). `for` over the
 
 `for` iterates over **anything that implements `IntoIterator`**: ranges, arrays, `Vec`, `HashMap`, `String` (via `.chars()`), iterators.
 
-### 5.1 — What `for` really does
+### 5.1 What `for` really does
 
 ```rust
 for x in collection {
@@ -425,7 +425,7 @@ loop {
 
 All of `for`'s behaviour comes from there: what you give after `in` determines whether the collection is consumed, read or modified.
 
-### 5.2 — Ranges
+### 5.2 Ranges
 
 ```rust
 for i in 0..5 { }       // 0, 1, 2, 3, 4      (end excluded)
@@ -439,7 +439,7 @@ for i in 5..0 { }       // no iteration: empty range, no error
 
 To count down, you need `.rev()`: `5..0` does not count backwards, it is empty.
 
-### 5.3 — The three ways to iterate over a collection
+### 5.3 The three ways to iterate over a collection
 
 ```rust
 fn main() {
@@ -471,7 +471,7 @@ fn main() {
 
 Rule of thumb: start with `&v`. Move to `&mut v` to modify, and to `v` only when you want to **move** the elements elsewhere (put them in another collection, send them to a thread).
 
-### 5.4 — Modifying elements: three syntaxes
+### 5.4 Modifying elements: three syntaxes
 
 ```rust
 let mut v = vec![1, 2, 3];
@@ -492,7 +492,7 @@ v.iter_mut().for_each(|x| *x -= 1);
 println!("{v:?}"); // [2, 4, 6]
 ```
 
-### 5.5 — With the index: `enumerate`
+### 5.5 With the index: `enumerate`
 
 ```rust
 let names = ["Ada", "Linus", "Grace"];
@@ -509,7 +509,7 @@ for (i, name) in names.iter().enumerate() {
 
 Avoid `for i in 0..names.len() { names[i] }`: it is longer, each access is checked, and `clippy` flags it (`needless_range_loop`). The index is only useful when you need it **in addition to** the element.
 
-### 5.6 — Destructuring in the `for`
+### 5.6 Destructuring in the `for`
 
 ```rust
 use std::collections::HashMap;
@@ -532,7 +532,7 @@ for &n in &numbers {
 }
 ```
 
-### 5.7 — Iterating over several collections
+### 5.7 Iterating over several collections
 
 ```rust
 let names = ["Ada", "Linus"];
@@ -556,7 +556,7 @@ for name in &names {
 }
 ```
 
-### 5.8 — Iterating over a string
+### 5.8 Iterating over a string
 
 ```rust
 let text = "café";
@@ -570,7 +570,7 @@ for line in "a\nb".lines() { }
 
 `for c in text` does not compile: a `&str` is not directly iterable, you must choose between characters and bytes. `é` takes 2 bytes, hence the difference.
 
-### 5.9 — Windows and chunks
+### 5.9 Windows and chunks
 
 ```rust
 let v = [1, 2, 3, 4, 5];
@@ -581,7 +581,7 @@ for chunk in v.chunks(2) { }   // [1,2], [3,4], [5]           (split)
 
 What it is for: `windows` to compare each element with the next one (checking order, gaps), `chunks` to process in batches (database insertion in batches of 100).
 
-### 5.10 — Modifying the collection while iterating over it
+### 5.10 Modifying the collection while iterating over it
 
 ```rust
 let mut v = vec![1, 2, 3];
@@ -602,7 +602,7 @@ The borrow checker prevents iterator invalidation here, a classic bug in C++ or 
 
 ## 6. `break`, `continue` and labels
 
-### 6.1 — `break` and `continue`
+### 6.1 `break` and `continue`
 
 ```rust
 for i in 1..10 {
@@ -616,7 +616,7 @@ for i in 1..10 {
 }
 ```
 
-### 6.2 — `continue` to avoid nesting
+### 6.2 `continue` to avoid nesting
 
 ```rust
 struct User { active: bool, email: Option<String> }
@@ -644,7 +644,7 @@ fn send(users: &[User]) {
 
 The second form keeps the useful case at the first indentation level, whatever the number of conditions.
 
-### 6.3 — Labels: targeting a specific loop
+### 6.3 Labels: targeting a specific loop
 
 Without a label, `break` and `continue` act on the **nearest** loop. A label (`'name:`) lets you act on an outer loop.
 
@@ -665,7 +665,7 @@ fn main() {
 }
 ```
 
-### 6.4 — Label and value
+### 6.4 Label and value
 
 ```rust
 let grid = [[1, 2], [3, 4]];
@@ -683,7 +683,7 @@ let position = 'search: loop {
 println!("{position:?}"); // Some((1, 0))
 ```
 
-### 6.5 — Labeled block (Rust 1.65+)
+### 6.5 Labeled block (Rust 1.65+)
 
 An ordinary block can carry a label and be left with `break 'label value`. It is not a loop: `continue` is forbidden in it.
 
@@ -704,7 +704,7 @@ fn price(age: u32, student: bool) -> u32 {
 
 What it is for: leaving a computation early without making it a separate function or using `return` (which would leave the whole function). A separate function is often more readable; the labeled block is for when the computation uses many local variables.
 
-### 6.6 — `return` and `?` in a loop
+### 6.6 `return` and `?` in a loop
 
 `return` leaves the whole **function**, however deep the loop is. `?` does the same on error.
 
@@ -731,7 +731,7 @@ fn sum_texts(texts: &[&str]) -> Result<i32, std::num::ParseIntError> {
 
 A `for` loop and an iterator chain produce the same machine code in the vast majority of cases (the compiler optimises both). The choice is a matter of readability.
 
-### 7.1 — Sum from 1 to n
+### 7.1 Sum from 1 to n
 
 ```rust
 // Syntax 1: while
@@ -770,7 +770,7 @@ fn sum_formula(n: u64) -> u64 {
 }
 ```
 
-### 7.2 — Searching for an element
+### 7.2 Searching for an element
 
 ```rust
 let v = [3, 8, 12, 5];
@@ -795,7 +795,7 @@ let position: Option<usize> = v.iter().position(|&x| x == 12);
 
 `any`, `all`, `find` and `position` stop at the first result, like a `break`.
 
-### 7.3 — Filtering and transforming
+### 7.3 Filtering and transforming
 
 ```rust
 let v = vec![1, 2, 3, 4, 5, 6];
@@ -815,7 +815,7 @@ let even_squares: Vec<i32> = v.iter().filter(|&&x| x % 2 == 0).map(|x| x * x).co
 let even_squares: Vec<i32> = v.iter().filter_map(|&x| (x % 2 == 0).then_some(x * x)).collect();
 ```
 
-### 7.4 — Counting, minimum, maximum
+### 7.4 Counting, minimum, maximum
 
 ```rust
 let v = [4, 9, 1, 7];
@@ -830,7 +830,7 @@ let longest = words.iter().max_by_key(|w| w.len());     // Some("python")
 
 `min` and `max` return an `Option`: an empty collection has no minimum.
 
-### 7.5 — `for_each` or `for`?
+### 7.5 `for_each` or `for`?
 
 ```rust
 let v = [1, 2, 3];
@@ -844,7 +844,7 @@ v.iter().for_each(|x| println!("{x}"));
 
 Prefer `for` as soon as the body is more than one line or uses `break`, `continue`, `return` or `?`: these keywords do not cross a closure (`return` in the closure of `for_each` only leaves the closure). `for_each` is for the end of an iterator chain.
 
-### 7.6 — Which form to choose
+### 7.6 Which form to choose
 
 | Need | Recommended form |
 |---|---|
@@ -859,7 +859,7 @@ Prefer `for` as soon as the body is more than one line or uses `break`, `continu
 
 `match` compares a value with a series of patterns and runs the branch of the **first** one that matches. The compiler checks that **all** cases are covered.
 
-### 8.1 — Basic form and value
+### 8.1 Basic form and value
 
 ```rust
 let number = 2;
@@ -870,7 +870,7 @@ let text = match number {
 };
 ```
 
-### 8.2 — Multi-line branch
+### 8.2 Multi-line branch
 
 ```rust
 match number {
@@ -884,7 +884,7 @@ match number {
 
 A branch in braces does not need a comma.
 
-### 8.3 — Several values, ranges, binding
+### 8.3 Several values, ranges, binding
 
 ```rust
 let n = 42;
@@ -897,7 +897,7 @@ match n {
 }
 ```
 
-### 8.4 — Exhaustiveness
+### 8.4 Exhaustiveness
 
 ```rust
 let b = true;
@@ -915,7 +915,7 @@ match byte {
 
 What it is for: if you add a variant to an enum, every `match` that does not handle it becomes a compile error. This is the reason to avoid `_` on your own enums: it would silence this alert.
 
-### 8.5 — Guards
+### 8.5 Guards
 
 A guard adds a condition after the pattern.
 
@@ -931,7 +931,7 @@ match temperature {
 
 The compiler does not take guards into account for exhaustiveness: the `Some(_)` branch without a guard is still needed.
 
-### 8.6 — Tuples: combining several conditions
+### 8.6 Tuples: combining several conditions
 
 ```rust
 fn fizzbuzz(i: u32) -> String {
@@ -944,7 +944,7 @@ fn fizzbuzz(i: u32) -> String {
 }
 ```
 
-### 8.7 — Chained `if` or `match`: the same function
+### 8.7 Chained `if` or `match`: the same function
 
 ```rust
 fn category(age: u32) -> &'static str {
@@ -975,7 +975,7 @@ With `match`, the compiler flags a range that overlaps another or a gap (for exa
 
 These forms are shortcuts for `match` when **a single pattern** interests you.
 
-### 9.1 — `if let`
+### 9.1 `if let`
 
 ```rust
 let value: Option<i32> = Some(5);
@@ -999,7 +999,7 @@ if let Some(n) = value {
 }
 ```
 
-### 9.2 — Chained `else if let`
+### 9.2 Chained `else if let`
 
 ```rust
 enum Message { Text(String), Number(i32), Empty }
@@ -1017,7 +1017,7 @@ fn handle(m: Message) {
 
 As soon as you chain several `else if let` on the same value, a `match` is clearer and checks exhaustiveness.
 
-### 9.3 — `while let`
+### 9.3 `while let`
 
 ```rust
 let mut stack = vec![1, 2, 3];
@@ -1061,7 +1061,7 @@ async fn receive(mut rx: tokio::sync::mpsc::Receiver<String>) {
 }
 ```
 
-### 9.4 — `let ... else` (Rust 1.65+)
+### 9.4 `let ... else` (Rust 1.65+)
 
 `let ... else` extracts a value or **leaves**: the `else` block must diverge (`return`, `break`, `continue`, `panic!`).
 
@@ -1091,7 +1091,7 @@ What it is for: chaining checks at the start of a function without stacking inde
 
 Since Rust 1.88 in **2024 edition**, you can chain `let` and conditions with `&&` in an `if` or a `while`.
 
-### 10.1 — The same condition written three times
+### 10.1 The same condition written three times
 
 ```rust
 struct Session { user: Option<u32>, active: bool }
@@ -1119,7 +1119,7 @@ fn check(session: &Session) {
 }
 ```
 
-### 10.2 — Several `let` in the same chain
+### 10.2 Several `let` in the same chain
 
 ```rust
 fn city(json: &std::collections::HashMap<String, String>) {
@@ -1134,13 +1134,13 @@ fn city(json: &std::collections::HashMap<String, String>) {
 
 Each `let` can use the variables bound by the previous ones. The chain stops at the first failure.
 
-### 10.3 — Limits
+### 10.3 Limits
 
 - `||` is not allowed with a `let` in the chain: only `&&` is.
 - The crate must be on `edition = "2024"` in `Cargo.toml` (see the Cargo course).
 - `match` guards do not accept `let` yet (`Some(x) if let ...` is unstable): only boolean conditions are written there.
 
-### 10.4 — Scope of temporaries in the 2024 edition
+### 10.4 Scope of temporaries in the 2024 edition
 
 In the 2024 edition, temporary values created in the condition of an `if let` are dropped **before** the `else` block, and no longer at the end of the whole `if`.
 
@@ -1161,7 +1161,7 @@ if let Some(x) = *m.lock().unwrap() {
 
 `matches!(value, pattern)` returns a `bool`: true if the value matches the pattern.
 
-### 11.1 — The same function written twice
+### 11.1 The same function written twice
 
 ```rust
 enum Role { Admin, Moderator, Member }
@@ -1182,7 +1182,7 @@ fn can_moderate_alt(r: &Role) -> bool {
 
 `==` only works if the type implements `PartialEq`, and cannot test a shape (`Some(_)`) or a range. `matches!` handles everything a pattern can.
 
-### 11.2 — With a range and a guard
+### 11.2 With a range and a guard
 
 ```rust
 let c = 'x';
@@ -1192,7 +1192,7 @@ let grade: Option<u32> = Some(15);
 let honours = matches!(grade, Some(n) if n >= 14);
 ```
 
-### 11.3 — In a filter
+### 11.3 In a filter
 
 ```rust
 let roles = [Role::Admin, Role::Member, Role::Moderator];
@@ -1201,7 +1201,7 @@ let staff_count = roles.iter().filter(|r| matches!(r, Role::Admin | Role::Modera
 
 ## 12. Practical examples
 
-### Example 1 — calculator
+### Example 1: calculator
 
 ```rust
 fn calculate(operator: char, a: i32, b: i32) -> Option<i32> {
@@ -1232,7 +1232,7 @@ fn main() {
 
 `checked_*` returns `None` instead of panicking: `checked_div` covers both division by zero and `i32::MIN / -1`, which exceeds the capacity of an `i32`. The guard version shows the syntax, but it forgets this second case.
 
-### Example 2 — prime number, three syntaxes
+### Example 2: prime number, three syntaxes
 
 ```rust
 // Syntax 1: for with early exit
@@ -1269,7 +1269,7 @@ fn is_prime_iter(n: u32) -> bool {
 }
 ```
 
-### Example 3 — searching an array, four syntaxes
+### Example 3: searching an array, four syntaxes
 
 ```rust
 fn find_index(array: &[i32], value: i32) -> Option<usize> {
@@ -1298,7 +1298,7 @@ fn main() {
 }
 ```
 
-### Example 4 — reading a configuration line by line
+### Example 4: reading a configuration line by line
 
 ```rust
 fn read_config(text: &str) -> Vec<(String, String)> {
@@ -1321,7 +1321,7 @@ The cases to ignore are discarded first (`continue`), then `let ... else` extrac
 
 ## 13. Exercises
 
-### Exercise 1 — age classification
+### Exercise 1: age classification
 
 Classify an age: 0-12 child, 13-17 teenager, 18-64 adult, 65 and over senior. Write it with `if`, then with `match`.
 
@@ -1337,7 +1337,7 @@ fn classify_age(age: u32) -> &'static str {
 }
 ```
 
-### Exercise 2 — sum of multiples
+### Exercise 2: sum of multiples
 
 Compute the sum of the numbers from 1 to n divisible by 3 or by 5, first with `for`, then with an iterator.
 
@@ -1358,7 +1358,7 @@ fn sum_iter(n: u32) -> u32 {
 }
 ```
 
-### Exercise 3 — first even number
+### Exercise 3: first even number
 
 In a grid, return the position of the first even number, leaving both loops as soon as it is found.
 
@@ -1378,7 +1378,7 @@ fn first_even(grid: &[Vec<i32>]) -> Option<(usize, usize)> {
 }
 ```
 
-### Exercise 4 — countdown
+### Exercise 4: countdown
 
 Print 10, 8, 6, 4, 2, 0 without `while`.
 

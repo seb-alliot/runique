@@ -21,7 +21,7 @@ It generates:
 
 - a struct containing `form: Forms`
 - `impl ModelForm` (`schema()`, `fields()`, `exclude()`)
-- `impl FormAccess` (fields + accessors — no `impl_form_access!(model)` in user code)
+- `impl FormAccess` (fields + accessors, no `impl_form_access!(model)` in user code)
 - `impl FormEntity` + `pub const objects` (automatic link to `<schema>::Entity`)
 
 The developer then writes only `impl RuniqueForm` (empty, or with hooks):
@@ -97,7 +97,7 @@ pub struct UserForm;
 
 ### With business validation (`clean`)
 
-Override `clean` directly in `impl RuniqueForm` — just like Django.
+Override `clean` directly in `impl RuniqueForm`, as in Django.
 `#[async_trait]` is only required when overriding an async method:
 
 ```rust
@@ -131,7 +131,7 @@ impl RuniqueForm for RegisterForm {
 - Single model/schema contract, centralized
 - Coherent generation of migrations + forms
 - Reduced duplication of field definitions
-- `clean` is the official trait override — uniform between manual and model-based forms
+- `clean` is the official trait override, the same for manual and model-based forms
 
 ### Points of attention
 
@@ -139,7 +139,7 @@ impl RuniqueForm for RegisterForm {
 - Misaligned `fields`/`exclude` with the schema can cause generation or runtime errors
 - `#[async_trait]` required on `impl RuniqueForm` only when overriding `clean` or `clean_field`
 
-### Customizing one field — `customize()`
+### Customizing one field: `customize()`
 
 A `#[form]` form is customized field by field without rewriting `register_fields`: the `customize()` hook runs right after the model's fields are registered, every time the form is built. Declaring a field again under the same name replaces it.
 

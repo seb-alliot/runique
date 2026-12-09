@@ -1,4 +1,4 @@
-//! Tests supplémentaires — column/mod.rs
+//! Tests supplémentaires : column/mod.rs
 //! Couvre : to_form_field (types manquants), format_label, postgres types,
 //!          binary/char/var_binary
 

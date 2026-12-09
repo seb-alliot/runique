@@ -86,7 +86,7 @@ Une annotation **ne change pas** la durée de vie réelle d'une valeur. Elle dé
 
 ## 4. Durées de vie dans les fonctions
 
-### 4.1 — Le cas qui demande une annotation
+### 4.1 Le cas qui demande une annotation
 
 ```rust
 // fn plus_long(a: &str, b: &str) -> &str {
@@ -105,7 +105,7 @@ fn plus_long<'a>(a: &'a str, b: &'a str) -> &'a str {
 
 Lecture : « pour une durée `'a`, si `a` et `b` vivent au moins `'a`, le résultat vit aussi `'a` ». Concrètement, le résultat est valide tant que **les deux** arguments le sont.
 
-### 4.2 — Ce que l'annotation permet et interdit
+### 4.2 Ce que l'annotation permet et interdit
 
 ```rust
 fn main() {
@@ -122,7 +122,7 @@ fn main() {
 
 Le compilateur ne regarde pas **lequel** des deux est renvoyé à l'exécution : il applique la signature.
 
-### 4.3 — Quand le résultat ne dépend que d'un argument
+### 4.3 Quand le résultat ne dépend que d'un argument
 
 ```rust
 fn premier_mot<'a>(texte: &'a str, _separateur: &str) -> &'a str {
@@ -132,7 +132,7 @@ fn premier_mot<'a>(texte: &'a str, _separateur: &str) -> &'a str {
 
 `_separateur` n'a pas besoin de `'a` : le résultat ne vient jamais de lui. Ne lier que ce qui est réellement lié rend la fonction plus facile à appeler.
 
-### 4.4 — On ne peut pas renvoyer une référence vers une variable locale
+### 4.4 On ne peut pas renvoyer une référence vers une variable locale
 
 ```rust
 // fn creer<'a>() -> &'a str {
@@ -186,7 +186,7 @@ impl Dico {
 
 ## 6. Durées de vie dans les structs
 
-### 6.1 — Une struct qui emprunte
+### 6.1 Une struct qui emprunte
 
 ```rust
 struct Extrait<'a> {
@@ -203,7 +203,7 @@ fn main() {
 
 `Extrait<'a>` signifie : « un `Extrait` ne peut pas vivre plus longtemps que le texte qu'il emprunte ».
 
-### 6.2 — Possédé ou emprunté : la même struct deux fois
+### 6.2 Possédé ou emprunté : la même struct deux fois
 
 ```rust
 // 1. Emprunte : aucune copie, mais liée à la durée de vie de la source
@@ -236,7 +236,7 @@ fn analyser<'a>(texte: &'a str) -> Vec<LigneRef<'a>> {
 
 Règle pratique : commence par des champs **possédés**. Passe aux références quand une mesure montre que les copies coûtent, ou pour des vues temporaires (analyseur, itérateur).
 
-### 6.3 — Propagation
+### 6.3 Propagation
 
 Une struct qui contient une struct à durée de vie en a une aussi :
 
@@ -250,7 +250,7 @@ struct Document<'a> {
 
 ## 7. Durées de vie dans les blocs `impl`
 
-### 7.1 — Déclarer puis utiliser
+### 7.1 Déclarer puis utiliser
 
 ```rust
 impl<'a> Extrait<'a> {
@@ -274,7 +274,7 @@ fn extraire(roman: &str) -> &str {
 }
 ```
 
-### 7.2 — `'_` dans un `impl`
+### 7.2 `'_` dans un `impl`
 
 ```rust
 impl Extrait<'_> {
@@ -292,7 +292,7 @@ impl Extrait<'_> {
 
 `'static` a deux sens selon l'endroit.
 
-### 8.1 — `&'static T` : une référence valide jusqu'à la fin du programme
+### 8.1 `&'static T` : une référence valide jusqu'à la fin du programme
 
 ```rust
 let s: &'static str = "littéral";      // les littéraux sont dans le binaire
@@ -307,7 +307,7 @@ let config: &'static str = Box::leak(String::from("lue au démarrage").into_boxe
 
 À réserver aux valeurs créées une fois au démarrage et utilisées jusqu'à la fin.
 
-### 8.2 — `T: 'static` : un type qui ne contient pas de référence temporaire
+### 8.2 `T: 'static` : un type qui ne contient pas de référence temporaire
 
 ```rust
 fn lancer<T: Send + 'static>(valeur: T) {
@@ -324,7 +324,7 @@ let local = String::from("x");
 
 `T: 'static` ne veut **pas** dire que la valeur vit toute la durée du programme. Cela veut dire qu'elle **pourrait** : elle ne dépend d'aucun emprunt. Une `String`, un `Vec<u8>`, un `Arc<T>` sont `'static`. C'est la contrainte de `thread::spawn` et `tokio::spawn`, parce que la tâche peut survivre à la fonction qui la lance.
 
-### 8.3 — Corriger « borrowed value does not live long enough » avec `spawn`
+### 8.3 Corriger « borrowed value does not live long enough » avec `spawn`
 
 ```rust
 use std::sync::Arc;
@@ -350,7 +350,7 @@ std::thread::scope(|s| {
 
 ## 9. Plusieurs durées de vie et relations
 
-### 9.1 — Deux durées indépendantes
+### 9.1 Deux durées indépendantes
 
 ```rust
 struct Analyseur<'texte, 'motif> {
@@ -368,7 +368,7 @@ impl<'texte, 'motif> Analyseur<'texte, 'motif> {
 
 Le résultat ne dépend que de `'texte` : l'appelant peut libérer le motif sans perdre le résultat. Avec une seule durée `'a` pour les deux, il ne le pourrait pas.
 
-### 9.2 — `'a: 'b` : « `'a` vit au moins aussi longtemps que `'b` »
+### 9.2 `'a: 'b` : « `'a` vit au moins aussi longtemps que `'b` »
 
 ```rust
 fn choisir<'long: 'court, 'court>(a: &'long str, _b: &'court str) -> &'court str {
@@ -376,7 +376,7 @@ fn choisir<'long: 'court, 'court>(a: &'long str, _b: &'court str) -> &'court str
 }
 ```
 
-### 9.3 — `T: 'a` : « `T` ne contient pas de référence plus courte que `'a` »
+### 9.3 `T: 'a` : « `T` ne contient pas de référence plus courte que `'a` »
 
 ```rust
 struct Cache<'a, T: 'a> {
@@ -390,7 +390,7 @@ Le compilateur déduit lui-même cette contrainte dans la plupart des cas ; on l
 
 ## 10. Durées de vie, traits et closures
 
-### 10.1 — Trait objects
+### 10.1 Trait objects
 
 ```rust
 trait Regle { fn ok(&self, s: &str) -> bool; }
@@ -409,7 +409,7 @@ fn regles<'a>(mot: &'a str) -> Vec<Box<dyn Regle + 'a>> {
 }
 ```
 
-### 10.2 — `impl Trait` en retour
+### 10.2 `impl Trait` en retour
 
 ```rust
 fn mots(texte: &str) -> impl Iterator<Item = &str> {
@@ -419,7 +419,7 @@ fn mots(texte: &str) -> impl Iterator<Item = &str> {
 
 En édition 2024, un `impl Trait` en retour **capture automatiquement** toutes les durées de vie des paramètres : l'itérateur renvoyé est lié à `texte`, sans rien écrire. En édition 2021, il fallait souvent ajouter `+ '_`. Pour restreindre ce qui est capturé : `impl Iterator<Item = u32> + use<>`.
 
-### 10.3 — Closures qui reçoivent une référence
+### 10.3 Closures qui reçoivent une référence
 
 ```rust
 fn appliquer<F>(f: F) -> usize
@@ -439,7 +439,7 @@ appliquer(|s| s.len());
 
 ## 11. Erreurs courantes et corrections
 
-### 11.1 — E0106 : durée de vie manquante
+### 11.1 E0106 : durée de vie manquante
 
 ```rust
 // struct Utilisateur { nom: &str }
@@ -447,7 +447,7 @@ struct Utilisateur1 { nom: String }            // 1. posséder
 struct Utilisateur2<'a> { nom: &'a str }       // 2. déclarer la durée de vie
 ```
 
-### 11.2 — E0515 : renvoyer une référence vers du local
+### 11.2 E0515 : renvoyer une référence vers du local
 
 ```rust
 // fn nom_complet(p: &str, n: &str) -> &str { &format!("{p} {n}") }
@@ -456,7 +456,7 @@ fn nom_complet(p: &str, n: &str) -> String { format!("{p} {n}") }
 
 Une valeur **créée** dans la fonction se renvoie possédée.
 
-### 11.3 — E0597 : ne vit pas assez longtemps
+### 11.3 E0597 : ne vit pas assez longtemps
 
 ```rust
 let resultat;
@@ -470,7 +470,7 @@ let a = String::from("abc");
 
 Corrections : utiliser le résultat dans le bloc ; déclarer `b` dans la même portée que `a` ; ou faire une copie (`plus_long(&a, &b).to_string()`).
 
-### 11.4 — E0716 : valeur temporaire libérée trop tôt
+### 11.4 E0716 : valeur temporaire libérée trop tôt
 
 ```rust
 // let s: &str = String::from("abc").as_str();   // la String temporaire meurt à la fin de la ligne
@@ -482,7 +482,7 @@ let s: &str = possede.as_str();
 let s2: &str = &String::from("abc");             // 2. un & direct prolonge la temporaire jusqu'à la fin du bloc
 ```
 
-### 11.5 — Struct qui contient une référence vers elle-même
+### 11.5 Struct qui contient une référence vers elle-même
 
 ```rust
 // struct Analyse {
@@ -550,7 +550,7 @@ fn plus_long_v4<'a>(a: &'a str, b: &'a str, majuscules: bool) -> Cow<'a, str> {
 
 ## 13. Exercices
 
-### Exercice 1 — annoter
+### Exercice 1 : annoter
 
 Ajoute les durées de vie nécessaires, et seulement celles-là.
 
@@ -569,7 +569,7 @@ fn trouver<'a>(texte: &'a str, motif: &str) -> Option<&'a str> {       // lié �
 }
 ```
 
-### Exercice 2 — struct qui emprunte
+### Exercice 2 : struct qui emprunte
 
 Écris `Mots<'a>` qui garde un `&'a str` et une méthode `plus_long(&self) -> &'a str`.
 
@@ -586,7 +586,7 @@ impl<'a> Mots<'a> {
 }
 ```
 
-### Exercice 3 — corriger sans annotation
+### Exercice 3 : corriger sans annotation
 
 Cette fonction ne compile pas. Corrige-la de deux façons sans écrire de durée de vie.
 

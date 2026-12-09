@@ -1,12 +1,12 @@
-//! Tests — db/config.rs (DatabaseConfig, DatabaseEngine, DatabaseConfigBuilder)
+//! Tests : db/config.rs (DatabaseConfig, DatabaseEngine, DatabaseConfigBuilder)
 //!
 //! Couverture :
-//!   - DatabaseEngine::detect_from_url() — tous variants + erreurs
-//!   - DatabaseEngine::name() — tous variants
-//!   - DatabaseConfig::from_url() — tous types + invalide
-//!   - DatabaseConfigBuilder — max_connections, min_connections, pool_size, logging, timeout
-//!   - DatabaseConfig::from_env() — sqlite par défaut, postgres complet, cas d'erreur
-//!   - DatabaseConfig::connect() — Postgres Docker, MySQL Docker
+//!   - DatabaseEngine::detect_from_url() : tous variants + erreurs
+//!   - DatabaseEngine::name() : tous variants
+//!   - DatabaseConfig::from_url() : tous types + invalide
+//!   - DatabaseConfigBuilder : max_connections, min_connections, pool_size, logging, timeout
+//!   - DatabaseConfig::from_env() : sqlite par défaut, postgres complet, cas d'erreur
+//!   - DatabaseConfig::connect() : Postgres Docker, MySQL Docker
 
 use std::time::Duration;
 

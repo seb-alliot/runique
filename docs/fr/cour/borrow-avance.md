@@ -1,4 +1,4 @@
-# Borrow avancé — Cow, AsRef, Borrow, ToOwned
+# Borrow avancé : Cow, AsRef, Borrow, ToOwned
 
 > Les traits de conversion entre valeurs possédées et empruntées : écrire des fonctions qui acceptent plusieurs formes d'un même type, et n'allouer que lorsque c'est nécessaire.
 
@@ -617,7 +617,7 @@ fn capitaliser_v4(s: impl AsRef<str>) -> String {
 
 ## 12. Exercices
 
-### Exercice 1 — `AsRef`
+### Exercice 1 : `AsRef`
 
 Écris `extension(chemin: impl AsRef<Path>) -> Option<String>` qui renvoie l'extension en minuscules, et appelle-la avec une `&str`, une `String` et un `PathBuf`.
 
@@ -636,7 +636,7 @@ fn main() {
 }
 ```
 
-### Exercice 2 — `Cow`
+### Exercice 2 : `Cow`
 
 Écris `retirer_accents(s: &str) -> Cow<str>` qui remplace `é`, `è`, `ê` par `e` et `à` par `a`, sans allouer quand il n'y a rien à remplacer.
 
@@ -663,7 +663,7 @@ assert!(matches!(retirer_accents("rust"), Cow::Borrowed(_)));
 assert_eq!(retirer_accents("été"), "ete");
 ```
 
-### Exercice 3 — clé de recherche
+### Exercice 3 : clé de recherche
 
 Une `HashMap<String, u32>` est interrogée des milliers de fois avec des `&str`. Écris la recherche sans créer de `String`.
 

@@ -140,7 +140,7 @@ if let Some(x) = opt { }             // OK
 
 ## 4. Literals, constants and ranges
 
-### 4.1 — Literals
+### 4.1 Literals
 
 ```rust
 let value = 0;
@@ -164,7 +164,7 @@ match flag {
 }
 ```
 
-### 4.2 — Ranges
+### 4.2 Ranges
 
 ```rust
 let n = 42;
@@ -187,7 +187,7 @@ match c {
 
 Ranges work on integers and `char`. On floats they are accepted but discouraged (rounding problems).
 
-### 4.3 — Constants
+### 4.3 Constants
 
 ```rust
 const ADMIN: u32 = 1;
@@ -217,7 +217,7 @@ The compiler warns (`unreachable pattern` on the following arms, unused variable
 
 ## 5. Variables, `_` and `..`
 
-### 5.1 — Binding a variable
+### 5.1 Binding a variable
 
 ```rust
 match Some(5) {
@@ -226,7 +226,7 @@ match Some(5) {
 }
 ```
 
-### 5.2 — `_`: ignoring a value
+### 5.2 `_`: ignoring a value
 
 ```rust
 let (x, _) = (1, 2);           // the second element is ignored
@@ -249,7 +249,7 @@ if let Some(_t) = s { }         // _t is a real variable: s is moved
 
 `_t` only silences the unused variable warning; `_` does not bind at all.
 
-### 5.3 — `..`: ignoring the rest
+### 5.3 `..`: ignoring the rest
 
 ```rust
 struct Point3 { x: i32, y: i32, z: i32 }
@@ -298,7 +298,7 @@ The compiler checks that all four combinations are covered.
 
 ## 7. Structs
 
-### 7.1 — All the forms
+### 7.1 All the forms
 
 ```rust
 struct Point { x: i32, y: i32 }
@@ -316,7 +316,7 @@ match p {
 }
 ```
 
-### 7.2 — Tuple struct and nesting
+### 7.2 Tuple struct and nesting
 
 ```rust
 struct Color(u8, u8, u8);
@@ -335,7 +335,7 @@ match px {
 
 Patterns nest to any depth.
 
-### 7.3 — In parameters
+### 7.3 In parameters
 
 ```rust
 fn norm(&Point { x, y }: &Point) -> f64 {
@@ -433,7 +433,7 @@ let [a, b, c] = array;             // known size: irrefutable pattern
 
 ## 10. References and binding modes
 
-### 10.1 — The problem
+### 10.1 The problem
 
 ```rust
 let opt = Some(String::from("hello"));
@@ -445,7 +445,7 @@ match opt {
 // println!("{opt:?}");            // ERROR: opt was partially moved
 ```
 
-### 10.2 — Three ways not to move
+### 10.2 Three ways not to move
 
 ```rust
 let opt = Some(String::from("hello"));
@@ -471,7 +471,7 @@ match opt {
 println!("{opt:?}");               // OK in all three cases
 ```
 
-### 10.3 — Modifying through the pattern
+### 10.3 Modifying through the pattern
 
 ```rust
 let mut opt = Some(5);
@@ -490,7 +490,7 @@ if let Some(ref mut n) = opt {
 }
 ```
 
-### 10.4 — The binding mode rules
+### 10.4 The binding mode rules
 
 When you match a **reference** with a pattern that is not one (`Some(s)` against `&Option<String>`), Rust automatically switches to "borrow" mode: every bound variable becomes a reference.
 
@@ -502,7 +502,7 @@ When you match a **reference** with a pattern that is not one (`Some(s)` against
 | `Option<String>` | `Some(ref s)` | `&String` |
 | `&Option<i32>` | `&Some(n)` | `i32` (copied) |
 
-### 10.5 — The `&` pattern: dereferencing
+### 10.5 The `&` pattern: dereferencing
 
 ```rust
 let numbers = vec![1, 2, 3];
@@ -520,7 +520,7 @@ let evens: Vec<&i32> = numbers.iter().filter(|&&x| x % 2 == 0).collect();
 
 `&n` only works if the pointed value is `Copy`: you cannot move a `String` out of a reference.
 
-### 10.6 — Edition 2024: stricter rules
+### 10.6 Edition 2024: stricter rules
 
 In edition 2024, you can no longer write `ref`, `ref mut`, `mut` or `&` in a part of a pattern where Rust has already switched to automatic borrow mode.
 
@@ -695,7 +695,7 @@ match language.as_deref() {
 
 ## 15. The same match written in several ways
 
-### 15.1 — Extracting a value or leaving
+### 15.1 Extracting a value or leaving
 
 ```rust
 // 1. match
@@ -728,7 +728,7 @@ fn length_v4(name: Option<&str>) -> usize {
 }
 ```
 
-### 15.2 — Testing a shape
+### 15.2 Testing a shape
 
 ```rust
 enum State { Active { since: u32 }, Suspended, Deleted }
@@ -761,7 +761,7 @@ fn is_long_active_v2(s: &State) -> bool {
 }
 ```
 
-### 15.3 — Several levels
+### 15.3 Several levels
 
 ```rust
 struct Request { user: Option<User> }
@@ -791,7 +791,7 @@ fn email_chain(r: &Request) -> Option<&str> {
 }
 ```
 
-### 15.4 — Choosing
+### 15.4 Choosing
 
 | Need | Form |
 |---|---|
@@ -806,7 +806,7 @@ fn email_chain(r: &Request) -> Option<&str> {
 
 ## 16. Exercises
 
-### Exercise 1 — classifying a point
+### Exercise 1: classifying a point
 
 With a single `match` on `(x, y)`, return "origin", "X axis", "Y axis", "quadrant 1" to "quadrant 4".
 
@@ -827,7 +827,7 @@ fn quadrant(p: (i32, i32)) -> &'static str {
 
 Open ranges make the `match` exhaustive without `_`: the compiler checks that no point is forgotten.
 
-### Exercise 2 — command parser
+### Exercise 2: command parser
 
 Match a `&[&str]` slice: `["go", direction]`, `["take", items @ ..]` with at least one item, `["quit"]`, otherwise "unknown".
 
@@ -843,7 +843,7 @@ fn parse(words: &[&str]) -> String {
 }
 ```
 
-### Exercise 3 — without moving
+### Exercise 3: without moving
 
 Print the content of an `Option<String>` in a `match`, then reuse the variable. Write it in two ways.
 

@@ -10,7 +10,7 @@ use crate::migration::{
     data::key::fk_constraint_name,
 };
 
-/// True if `body` has a line that isn't blank or a `//` comment — i.e. it actually calls `manager`.
+/// True if `body` has a line that isn't blank or a `//` comment, i.e. it actually calls `manager`.
 /// A type-change diff only emits a `// Manual migration required.` comment, which is non-empty
 /// text but no real statement, so a plain `is_empty()` check picks `manager` and leaves it unused.
 pub(super) fn body_has_code(body: &str) -> bool {

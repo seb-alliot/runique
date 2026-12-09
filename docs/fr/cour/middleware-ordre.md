@@ -1,4 +1,4 @@
-# Middlewares — Pièges et Solutions
+# Middlewares : pièges et solutions
 > Retours d'expérience réels de la construction de Runique : l'ordre des couches, le corps de requête qu'on ne lit qu'une fois, les formulaires, les flash messages, et ce que les frameworks de haut niveau ne disent pas.
 
 ## Objectifs
@@ -517,7 +517,7 @@ Une détection automatique (stocker en session si la réponse est une redirectio
 
 ## 11. Exercices
 
-### Exercice 1 — ordre d'exécution
+### Exercice 1 : ordre d'exécution
 
 Dans quel ordre la requête traverse-t-elle ces couches ?
 
@@ -531,7 +531,7 @@ Router::new()
 
 Réponse : `c`, `d`, `b`, `a`, puis le handler. Le `ServiceBuilder` est ajouté en dernier, donc il est le plus extérieur, et à l'intérieur de lui, `c` est avant `d`.
 
-### Exercice 2 — middleware de clé d'API
+### Exercice 2 : middleware de clé d'API
 
 Écris un middleware qui refuse en 401 une requête sans en-tête `x-cle-api` égal à une clé connue, en comparant en temps constant.
 
@@ -551,7 +551,7 @@ async fn cle_api(req: Request, next: Next) -> Response {
 
 `ct_eq` compare tous les octets quelle que soit la position de la première différence : la durée ne révèle pas le début correct de la clé. (Une clé réelle se lit depuis la configuration, jamais en dur dans le code.)
 
-### Exercice 3 — `layer` ou `route_layer`
+### Exercice 3 : `layer` ou `route_layer`
 
 Une garde qui redirige vers la page de connexion est posée avec `.layer()` sur le routeur public. Quel est le symptôme, et la correction ?
 

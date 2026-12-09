@@ -1,4 +1,4 @@
-//! Tests d'intégration — permissions chargées depuis PostgreSQL (Docker requis).
+//! Tests d'intégration : permissions chargées depuis PostgreSQL (Docker requis).
 //!
 //! Nécessite : `DATABASE_URL_PG` dans `.env.test` et container actif.
 //! Si absent, les tests sont ignorés silencieusement.
@@ -75,7 +75,7 @@ async fn teardown(db: &runique::sea_orm::DatabaseConnection) {
         .await;
 }
 
-/// `eihwaz_users_groupes.user_id` porte une FK vers `eihwaz_users` — il faut
+/// `eihwaz_users_groupes.user_id` porte une FK vers `eihwaz_users` : il faut
 /// une ligne réelle pour l'id utilisé, sinon l'INSERT échoue en violation de
 /// contrainte. Même chose pour le responsable d'un groupe (`dirigeant`).
 async fn seed_user(

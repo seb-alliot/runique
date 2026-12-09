@@ -1,6 +1,6 @@
 # Protection des sessions
 
-## Protection automatique — `user_id`
+## Protection automatique : `user_id`
 
 Toute session contenant la clé `user_id` est considérée comme authentifiée et ne sera jamais supprimée sous pression mémoire (uniquement expirée normalement).
 
@@ -8,7 +8,7 @@ Cette clé est insérée automatiquement par le système d'authentification de R
 
 ---
 
-## Protection manuelle — `session_active`
+## Protection manuelle : `session_active`
 
 Pour protéger une session anonyme à valeur (panier, formulaire multi-étapes, wizard), utilisez `protect_session` :
 
@@ -19,7 +19,7 @@ use runique::prelude::*;
 protect_session(&session, 60 * 30).await?;
 ```
 
-La clé `session_active` stocke un timestamp Unix futur. La protection expire automatiquement à cette date — aucune clé à nettoyer manuellement.
+La clé `session_active` stocke un timestamp Unix futur. La protection expire automatiquement à cette date, sans clé à nettoyer à la main.
 
 Pour retirer la protection explicitement :
 
@@ -37,7 +37,7 @@ is_protected(record) = true si :
 
 ---
 
-## Cas d'usage — protection d'un panier
+## Cas d'usage : protection d'un panier
 
 ```rust
 use runique::prelude::*;

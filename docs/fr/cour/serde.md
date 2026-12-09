@@ -1,4 +1,4 @@
-# Sérialisation — serde
+# Sérialisation : serde
 
 > Transformer des structures Rust en JSON, TOML ou formulaires, et inversement : dériver, renommer, ignorer, valider, choisir la représentation des enums, et écrire ses propres conversions.
 

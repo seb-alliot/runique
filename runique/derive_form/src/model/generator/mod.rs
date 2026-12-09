@@ -1,4 +1,4 @@
-//! Code generation for `model!{}` — one file per thing generated.
+//! Code generation for `model!{}`: one file per thing generated.
 mod admin_form;
 mod conversion;
 mod enums;

@@ -1,4 +1,4 @@
-# Référence des blocs — admin
+# Référence des blocs : admin
 
 Les clés à passer à `.block(…)`, `.block_stylesheet(…)`, `.global_block(…)` et `.global_block_stylesheet(…)`. Le fonctionnement est décrit dans [Surcharge](/docs/fr/admin/template-surcharge).
 
@@ -10,7 +10,7 @@ Le template de Runique de chaque bloc est le meilleur point de départ : copiez-
 
 ---
 
-## Blocs des pages d'un modèle — `Block`
+## Blocs des pages d'un modèle : `Block`
 
 Remplaçables pour tous les modèles (`AdminTemplate`) ou pour un seul (`ModelTemplates`).
 
@@ -31,7 +31,7 @@ Remplaçables pour tous les modèles (`AdminTemplate`) ou pour un seul (`ModelTe
 
 `FormFields` et `FormActions` sont partagés par la création et l'édition : les remplacer change les deux pages.
 
-## Blocs du layout et des pages sans modèle — `GlobalBlock`
+## Blocs du layout et des pages sans modèle : `GlobalBlock`
 
 Remplaçables pour tous seulement (`AdminTemplate`).
 
@@ -50,7 +50,7 @@ Rappel : quand un bloc a une feuille chez Runique, `block_stylesheet` / `global_
 
 ---
 
-## Pages — `Page`
+## Pages : `Page`
 
 Utilisé par `ModelTemplates::page`, `page_stylesheet` (global et par modèle).
 
@@ -90,7 +90,7 @@ Pour changer un seul bloc, préférez `.block(…)` : il ne dépend pas de la st
 
 ---
 
-## Thème CSS — variables
+## Thème CSS : variables
 
 Toutes les feuilles de l'admin lisent les variables de `css/admin/variables.css`. Le thème par défaut est sombre (`:root`) ; le thème clair est défini sous `[data-theme="light"]`, posé sur `<html>` par le bouton de thème. Une feuille qui change le thème doit donc redéfinir les deux.
 

@@ -7,7 +7,7 @@ use regex::Regex;
 
 use crate::tpls;
 
-/// Built-in templates with no dependency on other internal templates —
+/// Built-in templates with no dependency on other internal templates,
 /// `(tera_name, embedded_content)` pairs, content embedded at compile time via
 /// `include_str!` (see the `tpls!` macro). Registered into Tera by
 /// `TemplateLoader::internal_templates`.
@@ -30,7 +30,7 @@ pub const SIMPLE_TEMPLATES: &[(&str, &str)] = tpls![
 ];
 
 /// Partials composing the built-in error page body (`errors/corps-error/`),
-/// `(tera_name, embedded_content)` pairs — see [`SIMPLE_TEMPLATES`].
+/// `(tera_name, embedded_content)` pairs; see [`SIMPLE_TEMPLATES`].
 pub const ERROR_CORPS: &[(&str, &str)] = tpls![
     ("header-error.html", "errors/corps-error/header-error.html"),
     (
@@ -47,7 +47,7 @@ pub const ERROR_CORPS: &[(&str, &str)] = tpls![
 ];
 
 /// Per-type field renderers used by the forms renderer (one per `FormField`
-/// widget kind), `(tera_name, embedded_content)` pairs — see [`SIMPLE_TEMPLATES`].
+/// widget kind), `(tera_name, embedded_content)` pairs; see [`SIMPLE_TEMPLATES`].
 pub const FIELD_TEMPLATES: &[(&str, &str)] = tpls![
     ("base_boolean.html", "field_html/base_boolean.html"),
     ("base_checkbox.html", "field_html/base_checkbox.html"),
@@ -66,14 +66,14 @@ pub const FIELD_TEMPLATES: &[(&str, &str)] = tpls![
 ];
 
 /// Built-in authentication pages (forgot/reset password), `(tera_name,
-/// embedded_content)` pairs — see [`SIMPLE_TEMPLATES`].
+/// embedded_content)` pairs; see [`SIMPLE_TEMPLATES`].
 pub const AUTH_TEMPLATES: &[(&str, &str)] = tpls![
     ("auth/forgot_password.html", "auth/forgot_password.html"),
     ("auth/reset_password.html", "auth/reset_password.html"),
 ];
 
 /// Built-in admin panel templates (login, dashboard, CRUD views, history,
-/// notification emails…), `(tera_name, embedded_content)` pairs — see
+/// notification emails…), `(tera_name, embedded_content)` pairs; see
 /// [`SIMPLE_TEMPLATES`].
 pub const ADMIN_TEMPLATES: &[(&str, &str)] = tpls![
     // Layout: the page frame every admin page extends.
@@ -271,7 +271,7 @@ pub static FORM_FIELD_REGEX: LazyLock<Regex> =
 pub static FORM_FULL_REGEX: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\{%\s*form\.([a-zA-Z0-9_]+)\s*%}").unwrap());
 
-/// Matches `{{ form_fields.html }}` — Runique-generated HTML, never user input.
+/// Matches `{{ form_fields.html }}`: Runique-generated HTML, never user input.
 /// Rewrites to `{{ form_fields.html | safe }}` during template preprocessing.
 pub static ADMIN_FORM_HTML_REGEX: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\{\{\s*form_fields\.html\s*\}\}").unwrap());

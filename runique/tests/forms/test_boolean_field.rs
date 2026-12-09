@@ -1,4 +1,4 @@
-//! Tests — forms/fields/boolean.rs : BooleanField builders et validate()
+//! Tests : forms/fields/boolean.rs (BooleanField builders et validate())
 
 use std::sync::Arc;
 

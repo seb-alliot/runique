@@ -1,5 +1,5 @@
 //! The typed gate: every operation asks it for a proof, every guarded write
-//! needs that proof — the admin's and `save_as`'s alike, with or without the
+//! needs that proof: the admin's and `save_as`'s alike, with or without the
 //! `admin` feature.
 //!
 //! Three levels, in this order; any "no" gives the same [`Refusal`]:

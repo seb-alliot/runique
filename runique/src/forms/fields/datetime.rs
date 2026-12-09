@@ -460,7 +460,7 @@ impl FormField for DurationField {
 }
 
 /// Reads a `DateTimeField` value: what the `datetime-local` input sends
-/// (`YYYY-MM-DDTHH:MM[:SS]`), and what a form filled from a model holds — a
+/// (`YYYY-MM-DDTHH:MM[:SS]`), and what a form filled from a model holds: a
 /// `timestamp` with a fractional part, or a `timestamp_tz` in RFC 3339, taken
 /// in UTC like `parse_utc_datetime` stores it. The input shows neither an
 /// offset nor more than seconds, so `render` rewrites the value into its shape.
@@ -475,7 +475,7 @@ pub fn parse_datetime_local(value: &str) -> Option<NaiveDateTime> {
 
 /// Reads a value meant for a `timestamp_tz` column. An RFC 3339 value keeps its
 /// offset; the `YYYY-MM-DDTHH:MM[:SS]` a `datetime-local` input sends carries
-/// none, so it's taken as UTC — the browser gives no way to know the user's zone.
+/// none, so it's taken as UTC: the browser gives no way to know the user's zone.
 pub fn parse_utc_datetime(value: &str) -> Option<DateTime<Utc>> {
     parse_datetime_local(value).map(|dt| dt.and_utc())
 }

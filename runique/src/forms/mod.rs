@@ -1,4 +1,4 @@
-//! Form system — fields, validation, Tera rendering, Prisme extractor, model forms.
+//! Form system: fields, validation, Tera rendering, Prisme extractor, model forms.
 pub mod config;
 pub mod constants;
 pub mod data;

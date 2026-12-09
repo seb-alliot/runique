@@ -8,7 +8,7 @@ use sea_orm::entity::prelude::*;
 
 use crate::schema::pk::Pk;
 
-/// SeaORM model for a row of `eihwaz_reset_tokens` — one outstanding
+/// SeaORM model for a row of `eihwaz_reset_tokens`: one outstanding
 /// password-reset request for a user.
 #[derive(Clone, Debug, PartialEq, DeriveEntityModel)]
 #[sea_orm(table_name = "eihwaz_reset_tokens")]

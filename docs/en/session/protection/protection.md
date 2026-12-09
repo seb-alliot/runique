@@ -1,6 +1,6 @@
 # Session protection
 
-## Automatic protection — `user_id`
+## Automatic protection: `user_id`
 
 Any session containing the `user_id` key is treated as authenticated and will never be removed under memory pressure (only expires normally).
 
@@ -8,7 +8,7 @@ This key is inserted automatically by Runique's authentication system on login.
 
 ---
 
-## Manual protection — `session_active`
+## Manual protection: `session_active`
 
 To protect a high-value anonymous session (cart, multi-step form, wizard), use `protect_session`:
 
@@ -19,7 +19,7 @@ use runique::prelude::*;
 protect_session(&session, 60 * 30).await?;
 ```
 
-The `session_active` key stores a future Unix timestamp. Protection expires automatically at that date — no manual cleanup needed.
+The `session_active` key stores a future Unix timestamp. Protection expires automatically at that date, with no manual cleanup.
 
 To remove protection explicitly:
 
@@ -37,7 +37,7 @@ is_protected(record) = true if:
 
 ---
 
-## Use case — protecting a shopping cart
+## Use case: protecting a shopping cart
 
 ```rust
 use runique::prelude::*;

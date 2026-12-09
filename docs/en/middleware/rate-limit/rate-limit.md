@@ -4,7 +4,7 @@ Runique provides two rate limiting approaches: **declarative** at the route leve
 
 ---
 
-## Declarative approach — route level
+## Declarative approach: route level
 
 Directly in `url.rs`, via the `RouterExt` trait:
 
@@ -36,7 +36,7 @@ Multiple routes sharing the **same counter**:
 
 ---
 
-## Handler approach — fine-grained logic
+## Handler approach: fine-grained logic
 
 For per-user limits, per-action logic, or a custom key:
 
@@ -82,13 +82,13 @@ RateLimiter::new().max_requests(100).retry_after(60)  // 100 requests per minute
 
 ## Behavior
 
-- The rate limit key is the request's **IP address** — the `ClientIp` extension set by the `trusted_proxies` middleware (always active) if present, otherwise the raw TCP peer address (`ConnectInfo`)
-- `X-Forwarded-For` support goes through this `trusted_proxies` mechanism (validated against a trusted CIDR list), not a direct header read here — `X-Real-IP` is never read anywhere in the code
+- The rate limit key is the request's **IP address**: the `ClientIp` extension set by the `trusted_proxies` middleware (always active) if present, otherwise the raw TCP peer address (`ConnectInfo`)
+- `X-Forwarded-For` support goes through this `trusted_proxies` mechanism (validated against a trusted CIDR list), not a direct header read here; `X-Real-IP` is never read anywhere in the code
 - An **IPv6** address is counted by its `/64` prefix: an IPv6 subscriber holds a whole `/64`, each address would otherwise get its own allowance. An IPv4 address is still counted alone, even seen through an IPv6 socket (`::ffff:1.2.3.4`)
 - **Fixed window**: the counter resets after `retry_after` seconds
 - Returns `429 Too Many Requests` when the limit is exceeded, with a `Retry-After: <seconds>` header
 
-> **⚠️ Security:** the reliability of the IP key depends entirely on `trusted_proxies` configuration (see [Trusted Proxies](/docs/en/middleware/trusted-proxies)) — it decides whether `X-Forwarded-For` is validated or ignored. Without a correctly declared trusted reverse proxy, an attacker can forge that header to switch rate-limit keys at will.
+> **⚠️ Security:** the reliability of the IP key depends entirely on `trusted_proxies` configuration (see [Trusted Proxies](/docs/en/middleware/trusted-proxies)): it decides whether `X-Forwarded-For` is validated or ignored. Without a correctly declared trusted reverse proxy, an attacker can forge that header to switch rate-limit keys at will.
 
 ---
 

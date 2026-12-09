@@ -1,4 +1,4 @@
-//! Tests — FlashMessage & MessageLevel
+//! Tests : FlashMessage & MessageLevel
 //! Couvre : constructeurs, level CSS classes, contenu
 
 use runique::flash::{FlashMessage, MessageLevel};

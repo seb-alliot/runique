@@ -23,7 +23,7 @@ use crate::{
 #[derive(Clone, Serialize, Debug)]
 pub struct BinaryField {
     pub base: FieldConfig,
-    /// Largest accepted upload, in bytes — the column's length for
+    /// Largest accepted upload, in bytes: the column's length for
     /// `binary(n)` / `var_binary(n)`.
     pub max_size: Option<u64>,
 }

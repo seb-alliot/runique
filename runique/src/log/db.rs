@@ -1,4 +1,4 @@
-//! Database tracing — connection + query events.
+//! Database tracing: connection + query events.
 use tracing::Level;
 
 /// Database tracing.

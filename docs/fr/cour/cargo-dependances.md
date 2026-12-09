@@ -1,5 +1,5 @@
 # Cargo & Dépendances
-> Gérer un projet Rust de A à Z : Cargo.toml, versions, features, workspaces, profils, publication — et ce que chaque déclaration change réellement à la compilation.
+> Gérer un projet Rust de A à Z : Cargo.toml, versions, features, workspaces, profils, publication, et ce que chaque déclaration change réellement à la compilation.
 
 ## Objectifs
 
@@ -394,14 +394,14 @@ Activée automatiquement sauf si l'utilisateur écrit `default-features = false`
 serde_json = { version = "1.0", optional = true }
 ```
 
-Écriture 1 — **sans** `dep:` : Cargo crée automatiquement une feature nommée `serde_json`. Les utilisateurs peuvent l'activer directement (`features = ["serde_json"]`), et ce nom fait partie de ton API publique.
+Écriture 1, **sans** `dep:` : Cargo crée automatiquement une feature nommée `serde_json`. Les utilisateurs peuvent l'activer directement (`features = ["serde_json"]`), et ce nom fait partie de ton API publique.
 
 ```toml
 [features]
 json = ["serde_json"]       # json active la feature implicite serde_json
 ```
 
-Écriture 2 — **avec** `dep:` (Rust 1.60+) : la feature implicite n'est plus créée. Seul `json` est visible.
+Écriture 2, **avec** `dep:` (Rust 1.60+) : la feature implicite n'est plus créée. Seul `json` est visible.
 
 ```toml
 [features]

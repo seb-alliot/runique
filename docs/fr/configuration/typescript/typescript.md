@@ -1,8 +1,8 @@
-# API TypeScript — `with_typescript`
+# API TypeScript : `with_typescript`
 
 `with_typescript` sert un préfixe du site (`/api`) par un processus TypeScript (Node, Bun, Deno…) que Runique lance, surveille et arrête avec l'application. Runique sert les pages ; tout ce qui commence par le préfixe est relayé au processus.
 
-Chaque requête traverse d'abord toute la pile de middlewares de Runique — CSRF, sessions, CSP et en-têtes de sécurité, hôtes autorisés, limitation de débit — puis le proxy la relaie.
+Chaque requête traverse d'abord toute la pile de middlewares de Runique (CSRF, sessions, CSP et en-têtes de sécurité, hôtes autorisés, limitation de débit), puis le proxy la relaie.
 
 ---
 
@@ -214,7 +214,7 @@ pub fn config(ts: TypeScriptStaging) -> TypeScriptStaging {
 2. **Vérifie les réglages.** Programme vide, entrée vide, octet nul dans le programme, l'entrée ou un argument ; `timeout` ou `ready_timeout` à zéro ; nom de variable vide ou contenant `=` ; variable `RUNIQUE_PROXY_SECRET` ou `RUNIQUE_PROXY_PORT` passée par `.env(...)` (Runique les pose lui-même) : erreur de build.
 3. **Choisit un port libre** de la machine et le donne au processus (`RUNIQUE_PROXY_PORT`) : aucun port à fixer, aucune collision.
 4. **Lance le processus**, depuis le dossier où l'application est démarrée. Programme introuvable : erreur de build.
-5. **Attend qu'il écoute** (`ready_timeout`) — et que ce soit bien lui, ou l'un de ses descendants, qui écoute là où vont les connexions : un autre programme qui tiendrait le port ne compte pas. Pas d'écoute à temps, ou processus qui s'arrête et épuise ses relances avant : erreur de build, Runique ne démarre pas.
+5. **Attend qu'il écoute** (`ready_timeout`), et que ce soit bien lui, ou l'un de ses descendants, qui écoute là où vont les connexions : un autre programme qui tiendrait le port ne compte pas. Pas d'écoute à temps, ou processus qui s'arrête et épuise ses relances avant : erreur de build, Runique ne démarre pas.
 6. **Monte `/api` et `/api/{*path}`** avant les middlewares, qui s'appliquent donc tous.
 
 Toutes ces erreurs arrivent au `build()`, avant que le serveur n'accepte une requête.
@@ -294,7 +294,7 @@ await fetch('/api/items', {
 
 Un processus qui s'arrête est relancé après 1 s, puis 2 s, puis 4 s…, chaque fois sur un **nouveau port** : le port libéré a pu être pris par un autre programme de la machine. Entre deux lancements, et tant que le nouveau processus n'écoute pas, le préfixe répond 503. Après `max_restarts` relances ratées de suite, il est déclaré hors service : le préfixe répond 503, le reste du site continue. Le compte repart de zéro si le processus a tenu 30 s, pour qu'un plantage occasionnel ne finisse pas par tout couper.
 
-Chaque connexion vers le processus est vérifiée à l'ouverture : si elle n'atteint pas le processus lancé par Runique (ou un descendant), elle est fermée avant le premier octet — ni requête, ni secret ne part — et le proxy répond 502.
+Chaque connexion vers le processus est vérifiée à l'ouverture : si elle n'atteint pas le processus lancé par Runique (ou un descendant), elle est fermée avant le premier octet (ni requête ni secret ne part), et le proxy répond 502.
 
 Journaux (ils suivent la langue configurée ; ici en français) :
 

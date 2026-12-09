@@ -1,4 +1,4 @@
-//! `{ name: type [attrs], ... }` field declaration — parsing, cross-attribute
+//! `{ name: type [attrs], ... }` field declaration: parsing, cross-attribute
 //! validation, and conversion to the SQL-level `FieldDef`.
 pub(crate) mod attr_name;
 pub(crate) mod parse;

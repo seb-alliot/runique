@@ -1,4 +1,4 @@
-# Classes CSS et crochets JS — admin
+# Classes CSS et crochets JS : admin
 
 Les classes utilisées par les templates de Runique, bloc par bloc, et les `id` / attributs que les scripts de l'admin vont chercher. Utile pour :
 

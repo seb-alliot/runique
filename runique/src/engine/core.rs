@@ -1,4 +1,4 @@
-//! `RuniqueEngine` implementation — construction, middleware attachment, store access.
+//! `RuniqueEngine` implementation: construction, middleware attachment, store access.
 use std::{
     any::{Any, TypeId},
     collections::HashMap,
@@ -38,7 +38,7 @@ pub struct RuniqueEngine {
     /// The memory store (anonymous sessions + CSRF) and the database store
     /// (authenticated sessions, table `eihwaz_sessions`).
     pub sessions: SessionStores,
-    /// Extension map — custom external connections registered via `with_custom_db()`.
+    /// Extension map: custom external connections registered via `with_custom_db()`.
     /// Keyed by `TypeId`, supports multiple types simultaneously.
     pub extensions: HashMap<TypeId, Arc<dyn Any + Send + Sync>>,
 }
@@ -62,7 +62,7 @@ impl RuniqueEngine {
         }
     }
 
-    /// `true` if the in-memory session store has reached its high watermark — a new
+    /// `true` if the in-memory session store has reached its high watermark: a new
     /// session would be refused. Lets a login handler fail fast and clean (503 +
     /// `Retry-After`) instead of letting tower's commit-time `create` error surface
     /// as a generic 500. Returns `false` when Runique owns no memory store.
@@ -107,7 +107,7 @@ impl RuniqueEngine {
 
     /// Retrieves a custom extension registered via `with_custom_db()`.
     ///
-    /// Returns `Option<Arc<T>>` — `None` if this type was not registered.
+    /// Returns `Option<Arc<T>>`; `None` if this type was not registered.
     ///
     /// # Examples
     /// ```rust,ignore
@@ -126,7 +126,7 @@ impl RuniqueEngine {
             .and_then(|arc| arc.clone().downcast::<T>().ok())
     }
 
-    /// Alias for [`extension`](Self::extension) — kept for backward compatibility.
+    /// Alias for [`extension`](Self::extension), kept for backward compatibility.
     pub fn custom_db<T: Any + Send + Sync + 'static>(&self) -> Option<Arc<T>> {
         self.extension::<T>()
     }

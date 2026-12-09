@@ -46,7 +46,7 @@ Rust has no exceptions: a recoverable error is a **value** returned by the funct
 
 ## 2. `panic!`
 
-### 2.1 — Triggering a panic
+### 2.1 Triggering a panic
 
 ```rust
 fn main() {
@@ -66,7 +66,7 @@ let v = vec![1, 2, 3];
 // None::<i32>.unwrap();           // called `Option::unwrap()` on a `None` value
 ```
 
-### 2.2 — What happens
+### 2.2 What happens
 
 A panic **unwinds** the thread's stack: each value is freed (`Drop` is called), then the thread stops. If it is the main thread, the program stops with exit code 101.
 
@@ -76,7 +76,7 @@ RUST_BACKTRACE=1 cargo run      # prints the call stack that led to the panic
 
 In a web server, a panic in a handler only stops the request's task: axum returns a 500 error and keeps serving the others.
 
-### 2.3 — When to panic
+### 2.3 When to panic
 
 - In **tests** (`assert!`, `unwrap`): a failure must stop the test.
 - In a **prototype**, until you handle the errors.
@@ -167,7 +167,7 @@ fn age_v5(t: &str) -> u32 {
 }
 ```
 
-### 4.1 — The methods of `Result`
+### 4.1 The methods of `Result`
 
 ```rust
 let r: Result<i32, String> = Ok(2);
@@ -237,7 +237,7 @@ Everywhere else, `unwrap` in production code turns a recoverable error into a ha
 
 ## 6. The `?` operator
 
-### 6.1 — What it does
+### 6.1 What it does
 
 ```rust
 use std::fs;
@@ -264,7 +264,7 @@ Three effects:
 2. on error, **leaves the function** immediately;
 3. **converts** the error with `From`, to the function's error type.
 
-### 6.2 — Chaining
+### 6.2 Chaining
 
 ```rust
 fn read_port() -> Result<u16, Box<dyn std::error::Error>> {
@@ -275,7 +275,7 @@ fn read_port() -> Result<u16, Box<dyn std::error::Error>> {
 
 Each `?` can make the function exit. The line reads from left to right: read, then trim, then convert.
 
-### 6.3 — `?` on an `Option`
+### 6.3 `?` on an `Option`
 
 ```rust
 fn name_initial(text: &str) -> Option<char> {
@@ -286,7 +286,7 @@ fn name_initial(text: &str) -> Option<char> {
 
 `?` works on `Option` in a function that returns `Option`, and on `Result` in a function that returns `Result`. You do not mix the two directly (section 7).
 
-### 6.4 — Where `?` does not work
+### 6.4 Where `?` does not work
 
 ```rust
 fn main() {
@@ -308,7 +308,7 @@ fn all(v: &[&str]) -> Result<Vec<i32>, std::num::ParseIntError> {
 
 ## 7. `Option` and `Result` together
 
-### 7.1 — `Option` to `Result`
+### 7.1 `Option` to `Result`
 
 ```rust
 fn find(id: u32) -> Option<String> { (id == 1).then(|| "Ada".to_string()) }
@@ -329,7 +329,7 @@ fn name(id: u32) -> Result<String, String> {
 }
 ```
 
-### 7.2 — `Result` to `Option`
+### 7.2 `Result` to `Option`
 
 ```rust
 fn port(t: &str) -> Option<u16> {
@@ -337,7 +337,7 @@ fn port(t: &str) -> Option<u16> {
 }
 ```
 
-### 7.3 — Swapping the nesting
+### 7.3 Swapping the nesting
 
 ```rust
 let a: Option<Result<i32, String>> = Some(Ok(1));
@@ -381,7 +381,7 @@ fn read_or_create(path: &str) -> std::io::Result<String> {
 
 ## 9. Defining your own error type
 
-### 9.1 — One enum per subsystem
+### 9.1 One enum per subsystem
 
 ```rust
 #[derive(Debug)]
@@ -394,7 +394,7 @@ pub enum SignupError {
 
 An enum lets the caller **react** to each case (show a message under the right field, return a 409...), which a plain `String` does not allow.
 
-### 9.2 — `Display`: the message
+### 9.2 `Display`: the message
 
 ```rust
 use std::fmt;
@@ -412,7 +412,7 @@ impl fmt::Display for SignupError {
 }
 ```
 
-### 9.3 — `Error`: the common trait
+### 9.3 `Error`: the common trait
 
 ```rust
 impl std::error::Error for SignupError {}
@@ -420,7 +420,7 @@ impl std::error::Error for SignupError {}
 
 `Error` requires `Debug` and `Display`. It makes your error compatible with `Box<dyn Error>`, `anyhow` and every tool that prints a chain of causes.
 
-### 9.4 — Keeping the cause: `source`
+### 9.4 Keeping the cause: `source`
 
 ```rust
 #[derive(Debug)]
@@ -450,7 +450,7 @@ impl std::error::Error for ConfigError {
 
 `source` links the error to the one that caused it. A display tool can then write "cannot read the configuration: file not found". Rule: the `Display` describes **your** level, the cause is in `source`; do not repeat the cause's message in both.
 
-### 9.5 — Printing the whole chain
+### 9.5 Printing the whole chain
 
 ```rust
 fn print_chain(e: &dyn std::error::Error) {
@@ -463,13 +463,13 @@ fn print_chain(e: &dyn std::error::Error) {
 }
 ```
 
-### 9.6 — Do not leak information
+### 9.6 Do not leak information
 
 An error message often ends up in front of a user or in an HTTP response. Do not put the following in a public `Display`: server file path, SQL query, password, token, internal trace. Keep these details in the logs (`Debug`, `source`), and show the visitor a generic message.
 
 ## 10. Converting errors for `?`
 
-### 10.1 — The problem
+### 10.1 The problem
 
 ```rust
 fn read_port() -> Result<u16, ConfigError> {
@@ -480,7 +480,7 @@ fn read_port() -> Result<u16, ConfigError> {
 // ERROR: `?` couldn't convert the error to `ConfigError`
 ```
 
-### 10.2 — Three solutions
+### 10.2 Three solutions
 
 ```rust
 // 1. map_err on each call
@@ -681,7 +681,7 @@ fn sum_v5(path: &str) -> std::io::Result<i64> {
 
 ## 15. Exercises
 
-### Exercise 1 — safe division
+### Exercise 1: safe division
 
 Write `divide(a: i32, b: i32) -> Result<i32, String>` that rejects division by zero **and** `i32::MIN / -1`.
 
@@ -695,7 +695,7 @@ fn divide(a: i32, b: i32) -> Result<i32, String> {
 }
 ```
 
-### Exercise 2 — signup error
+### Exercise 2: signup error
 
 Validate an email (contains `@`) and a password (8 characters minimum) with the `SignupError` enum from section 9, then print the message.
 
@@ -719,7 +719,7 @@ fn main() {
 }
 ```
 
-### Exercise 3 — conversion with `From`
+### Exercise 3: conversion with `From`
 
 Make `read_port_v2` (section 10) compile by writing only the two `impl From`, then check that a missing file gives `ConfigError::Read`.
 

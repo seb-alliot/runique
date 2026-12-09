@@ -65,7 +65,7 @@ Each test runs in **its own thread**, in parallel with the others.
 
 ## 2. Assertion macros
 
-### 2.1 — The three basic macros
+### 2.1 The three basic macros
 
 ```rust
 #[test]
@@ -79,7 +79,7 @@ fn assertions() {
 
 `assert_eq!` and `assert_ne!` require the values to implement `PartialEq` and `Debug`.
 
-### 2.2 — Adding a message
+### 2.2 Adding a message
 
 ```rust
 #[test]
@@ -92,7 +92,7 @@ fn with_message() {
 
 The message is printed **in addition** to the compared values. It says what the test was checking, especially in a loop.
 
-### 2.3 — Why prefer `assert_eq!` to `assert!(a == b)`
+### 2.3 Why prefer `assert_eq!` to `assert!(a == b)`
 
 ```rust
 assert!(result == 42);         // failure: "assertion failed: result == 42"
@@ -101,7 +101,7 @@ assert_eq!(result, 42);        // failure: "left: 41, right: 42"
 
 The second form shows the value you got, which saves rerunning the test with `println!`.
 
-### 2.4 — Testing a shape: `matches!`
+### 2.4 Testing a shape: `matches!`
 
 ```rust
 #[derive(Debug)]
@@ -130,7 +130,7 @@ fn refuses_anonymous() {
 }
 ```
 
-### 2.5 — Comparing floats
+### 2.5 Comparing floats
 
 ```rust
 #[test]
@@ -141,7 +141,7 @@ fn floats() {
 }
 ```
 
-### 2.6 — Comparing collections
+### 2.6 Comparing collections
 
 ```rust
 use std::collections::HashSet;
@@ -164,7 +164,7 @@ If the order of a result is not guaranteed (iterating over a `HashMap`), sort it
 
 ## 3. Testing a failure
 
-### 3.1 — `#[should_panic]`
+### 3.1 `#[should_panic]`
 
 ```rust
 pub fn divide(a: i32, b: i32) -> i32 {
@@ -189,7 +189,7 @@ fn panics_with_the_right_message() {
 
 Without `expected`, the test passes on **any** panic, including an unrelated bug (an out-of-bounds index elsewhere). Always set `expected`: it is a substring of the panic message.
 
-### 3.2 — Testing an error `Result`
+### 3.2 Testing an error `Result`
 
 Most functions return an error rather than panicking. You then check the value:
 
@@ -214,7 +214,7 @@ fn refuses_text() {
 
 `is_err` alone checks that there is an error, not that it is **the right one**. Check the content when several errors are possible.
 
-### 3.3 — Catching a panic inside the test
+### 3.3 Catching a panic inside the test
 
 ```rust
 #[test]
@@ -284,7 +284,7 @@ Careful: a test skipped this way shows up as **passed**. Keep a trace (message) 
 
 ## 6. The unit test module
 
-### 6.1 — In the same file
+### 6.1 In the same file
 
 ```rust
 // src/compute.rs
@@ -315,7 +315,7 @@ mod tests {
 }
 ```
 
-### 6.2 — In a separate file
+### 6.2 In a separate file
 
 ```rust
 // src/compute.rs
@@ -335,7 +335,7 @@ fn simple_mean() {
 
 What it is for: keeping the code file readable when the tests get long, while keeping access to private items.
 
-### 6.3 — Helper functions in the test module
+### 6.3 Helper functions in the test module
 
 ```rust
 #[cfg(test)]
@@ -357,7 +357,7 @@ mod tests {
 
 ## 7. Integration tests
 
-### 7.1 — The `tests/` folder
+### 7.1 The `tests/` folder
 
 ```
 my_project/
@@ -387,7 +387,7 @@ fn full_computation() {
 - They only see what is `pub`: they check the API as users will see it.
 - A package that only has a `main.rs` (no `lib.rs`) cannot have integration tests on its logic: one more reason to put the logic in `lib.rs`.
 
-### 7.2 — Code shared between test files
+### 7.2 Code shared between test files
 
 ```rust
 // tests/common/mod.rs
@@ -409,7 +409,7 @@ fn with_helper() {
 
 Why `common/mod.rs` and not `common.rs`: a `tests/common.rs` file would be taken for a test binary (shown as "running 0 tests"). A subfolder is not treated as a test.
 
-### 7.3 — A single binary for all tests
+### 7.3 A single binary for all tests
 
 ```
 tests/
@@ -420,7 +420,7 @@ tests/
 
 Each file in `tests/` is linked separately: with many files, compilation and linking take time. Grouping them into one binary (a `main.rs` that declares the others as modules) speeds up large projects noticeably.
 
-### 7.4 — Unit or integration
+### 7.4 Unit or integration
 
 | | Unit (`mod tests`) | Integration (`tests/`) |
 |---|---|---|
@@ -433,7 +433,7 @@ Each file in `tests/` is linked separately: with many files, compilation and lin
 
 ## 8. Documentation tests
 
-### 8.1 — Examples are tests
+### 8.1 Examples are tests
 
 ```rust
 /// Adds two numbers.
@@ -451,7 +451,7 @@ pub fn add(a: i32, b: i32) -> i32 {
 
 `cargo test` compiles and runs every code block in the documentation. What it is for: the documentation cannot become wrong without the tests failing.
 
-### 8.2 — Hidden lines
+### 8.2 Hidden lines
 
 In a documentation example, a line starting with `# ` is executed but not shown in the doc:
 
@@ -468,7 +468,7 @@ In a documentation example, a line starting with `# ` is executed but not shown 
 
 They are used to hide the imports and the wrapper needed by `?`.
 
-### 8.3 — Block annotations
+### 8.3 Block annotations
 
 | Annotation | Effect |
 |---|---|
@@ -494,7 +494,7 @@ pub struct Authorized { _private: () }
 
 Rust has no built-in `setUp`/`tearDown`. Three ways to get the same effect:
 
-### 9.1 — A helper function
+### 9.1 A helper function
 
 ```rust
 fn basket_with_two_items() -> Vec<(String, u32)> {
@@ -508,7 +508,7 @@ fn total() {
 }
 ```
 
-### 9.2 — Automatic cleanup with `Drop`
+### 9.2 Automatic cleanup with `Drop`
 
 ```rust
 struct TempFolder(std::path::PathBuf);
@@ -537,7 +537,7 @@ fn writes_a_file() {
 
 `Drop` also runs when the test fails: cleanup is guaranteed, unlike a call at the end of the function that a panic would skip. The `tempfile` crate provides this type ready-made.
 
-### 9.3 — Shared and expensive setup
+### 9.3 Shared and expensive setup
 
 ```rust
 use std::sync::LazyLock;
@@ -558,7 +558,7 @@ Keep it for **read-only** data: tests run in parallel and must not modify each o
 
 ## 10. Parameterized tests
 
-### 10.1 — A loop over cases
+### 10.1 A loop over cases
 
 ```rust
 fn is_even(n: i32) -> bool { n % 2 == 0 }
@@ -574,7 +574,7 @@ fn is_even_multiple_cases() {
 
 Simple, but the test stops at the first failure and only shows up as **one** test.
 
-### 10.2 — A macro that generates one test per case
+### 10.2 A macro that generates one test per case
 
 ```rust
 macro_rules! even_cases {
@@ -598,7 +598,7 @@ even_cases! {
 
 Each case is a separate test, with its name in the report. The `rstest` and `test-case` crates offer the same thing with an attribute (`#[case(0, true)]`).
 
-### 10.3 — Testing both sides of a condition
+### 10.3 Testing both sides of a condition
 
 For each condition in the code, you need at least one case where it is true, one where it is false, and the **boundary**:
 
@@ -619,7 +619,7 @@ A test that only checks `can_vote(30)` would also pass with `age > 18` or `age >
 
 ## 11. Asynchronous tests
 
-### 11.1 — `#[tokio::test]`
+### 11.1 `#[tokio::test]`
 
 ```rust
 async fn fetch(id: u32) -> Option<String> {
@@ -638,7 +638,7 @@ async fn with_several_threads() {}
 
 `#[test]` cannot run an `async` function: `#[tokio::test]` creates a runtime for the test. By default, it is single-threaded.
 
-### 11.2 — Controlling time
+### 11.2 Controlling time
 
 ```rust
 #[tokio::test(start_paused = true)]
@@ -655,7 +655,7 @@ With `start_paused` (tokio's `test-util` feature), time advances on its own when
 
 ## 12. Isolating dependencies: database, time, network
 
-### 12.1 — Pass the dependency as a parameter
+### 12.1 Pass the dependency as a parameter
 
 ```rust
 // Hard to test: the time is read inside
@@ -677,7 +677,7 @@ fn expiration_boundary() {
 }
 ```
 
-### 12.2 — A trait to replace a service
+### 12.2 A trait to replace a service
 
 ```rust
 trait Sender {
@@ -717,7 +717,7 @@ mod tests {
 
 Production code uses a real SMTP sender; the test uses a fake one that records the calls. The `mockall` crate generates such fakes automatically.
 
-### 12.3 — Database: one transaction per test
+### 12.3 Database: one transaction per test
 
 Against a real database, each test must start from a known state. The safest technique: open a transaction at the start of the test and **roll it back** at the end, whatever happens. No test sees the writes of another, even in parallel.
 
@@ -729,7 +729,7 @@ Alternatives:
 - one database per test (total isolation, slower);
 - serial tests (`serial_test`, or `--test-threads=1`) if isolation is impossible.
 
-### 12.4 — Tests that share global state
+### 12.4 Tests that share global state
 
 Environment variables, fixed files, network port: parallel tests step on each other.
 
@@ -800,7 +800,7 @@ Options **before** `--` are for Cargo, those **after** are for the test program.
 
 ## 15. Checking the quality of tests
 
-### 15.1 — Coverage
+### 15.1 Coverage
 
 ```bash
 cargo install cargo-llvm-cov
@@ -810,7 +810,7 @@ cargo llvm-cov --features admin
 
 Coverage tells you which lines were **executed**, not whether they were **checked**: a test with no assertion covers code without proving anything.
 
-### 15.2 — Mutation tests
+### 15.2 Mutation tests
 
 ```bash
 cargo install cargo-mutants
@@ -820,7 +820,7 @@ cargo mutants -f src/auth.rs      # a single file
 
 Each mutation that **survives** (the tests still pass) points to a line whose behavior no test checks. It is the best way to find forgotten boundaries (section 10.3).
 
-### 15.3 — Property tests
+### 15.3 Property tests
 
 ```rust
 // with the proptest crate
@@ -872,7 +872,7 @@ fn adding_to_the_basket() {
 
 ## 17. Exercises
 
-### Exercise 1 — password validator
+### Exercise 1: password validator
 
 Test `is_valid(pwd: &str) -> bool` (at least 8 characters and a digit) on both sides of each condition.
 
@@ -905,7 +905,7 @@ mod tests {
 }
 ```
 
-### Exercise 2 — precise error
+### Exercise 2: precise error
 
 `parse_port(t: &str) -> Result<u16, String>` rejects non-numeric text and port 0. Check the message of each error.
 
@@ -928,7 +928,7 @@ fn port_errors() {
 }
 ```
 
-### Exercise 3 — injected clock
+### Exercise 3: injected clock
 
 Make testable a function that tells whether a 30-minute session has expired.
 

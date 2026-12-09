@@ -1,4 +1,4 @@
-//! Macro `impl_objects!` — adds the `objects` constant to a SeaORM entity.
+//! Macro `impl_objects!`: adds the `objects` constant to a SeaORM entity.
 
 /// Adds a Django-style objects manager to a SeaORM entity.
 ///

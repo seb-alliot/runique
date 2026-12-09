@@ -1,4 +1,4 @@
-//! E-mail client (`lettre`) — SMTP + console backends, async sending, Tera template support.
+//! E-mail client (`lettre`): SMTP + console backends, async sending, Tera template support.
 use std::{env::var, sync::OnceLock};
 
 use lettre::{
@@ -20,7 +20,7 @@ pub enum MailerBackend {
     /// Sends over SMTP, using the credentials/host in [`MailerConfig`]. Default.
     #[default]
     Smtp,
-    /// Prints the email to stdout instead of sending it — for local dev.
+    /// Prints the email to stdout instead of sending it, for local dev.
     Console,
 }
 
@@ -43,7 +43,7 @@ pub struct MailerConfig {
     /// SMTP authentication username (unused for the `Console` backend).
     pub username: String,
     /// SMTP authentication password (unused for the `Console` backend). Never
-    /// printed — `Debug` redacts it as `***` to avoid leaking it via logs.
+    /// printed: `Debug` redacts it as `***` to avoid leaking it via logs.
     pub password: String,
     /// `From:` address used on every sent email.
     pub from: String,
@@ -69,7 +69,7 @@ impl std::fmt::Debug for MailerConfig {
 impl MailerConfig {
     /// Builds a config from environment variables: `EMAIL_BACKEND` (`"console"`
     /// or `"smtp"`, defaults to `"smtp"`), `SMTP_FROM`, and for the SMTP backend
-    /// `SMTP_HOST`/`SMTP_USER`/`SMTP_PASS` (required — returns `None` if any is
+    /// `SMTP_HOST`/`SMTP_USER`/`SMTP_PASS` (required; returns `None` if any is
     /// missing), plus optional `SMTP_PORT` (default `587`) and `SMTP_STARTTLS`
     /// (default `true`).
     pub fn from_env() -> Option<Self> {
@@ -113,7 +113,7 @@ impl MailerConfig {
 }
 
 /// Registers the mailer configuration globally. A no-op if it was already set
-/// (e.g. called twice) — the first configuration wins.
+/// (e.g. called twice): the first configuration wins.
 pub fn mailer_init(config: MailerConfig) {
     if MAILER_CONFIG.set(config).is_err()
         && let Some(level) = crate::log::log_level!(mailer.send)
@@ -156,7 +156,7 @@ pub fn mailer_configured() -> bool {
 
 // ─── Email builder ────────────────────────────────────────────────────────────
 
-/// Builder for a single outgoing email — chain the setters, then call
+/// Builder for a single outgoing email: chain the setters, then call
 /// [`Email::send`]. Requires either [`Email::html`], [`Email::text`], or
 /// [`Email::template`] to be called, and the global mailer to be configured
 /// (see [`mailer_init`]/[`mailer_init_from_env`]).
@@ -200,7 +200,7 @@ impl Email {
     }
 
     /// Sets a plain-text body. Ignored if [`Email::html`]/[`Email::template`]
-    /// was also called — `send()` prefers HTML when both are set.
+    /// was also called; `send()` prefers HTML when both are set.
     pub fn text(mut self, body: impl Into<String>) -> Self {
         self.text = Some(body.into());
         self

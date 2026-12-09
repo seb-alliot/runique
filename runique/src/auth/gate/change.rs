@@ -21,7 +21,7 @@ pub(crate) enum RowWrite {
 }
 
 /// Whether the write sets the model's secret columns. The admin never does;
-/// a form of the site writes every field it declares — a password field only
+/// a form of the site writes every field it declares, a password field only
 /// as the hash it made, its `to_value` never giving the text typed in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Secrets {

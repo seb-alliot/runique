@@ -1,4 +1,4 @@
-//! SeaORM entity `eihwaz_users_groupes` — user ↔ group junction table.
+//! SeaORM entity `eihwaz_users_groupes`: user ↔ group junction table.
 use sea_orm::entity::prelude::*;
 
 use crate::schema::pk::Pk;

@@ -1,5 +1,5 @@
 //! Form engine guarantees, written from cargo-mutants survivors (2026-10-02):
-//! each test fails when the matching check is altered — not only when the
+//! each test fails when the matching check is altered, not only when the
 //! form misbehaves today.
 use std::{collections::HashMap, sync::Arc};
 

@@ -1,6 +1,6 @@
 # CRUD Queries
 
-## SELECT — Retrieve
+## SELECT: retrieve
 
 ```rust
 // All records
@@ -27,7 +27,7 @@ let users = users::Entity::objects
 
 ---
 
-## COUNT — Count records
+## COUNT: count records
 
 ```rust
 let count = users::Entity::objects
@@ -38,7 +38,7 @@ let count = users::Entity::objects
 
 ---
 
-## WHERE — Filtering (native SeaORM)
+## WHERE: filtering (native SeaORM)
 
 ```rust
 use sea_orm::ColumnTrait;
@@ -76,7 +76,7 @@ let users = users::Entity::objects
 
 ---
 
-## `search!` macro — Filter DSL
+## `search!` macro: filter DSL
 
 The `search!` macro provides a Django-inspired syntax for building SeaORM filters.
 It returns a chainable `RuniqueQueryBuilder` (`.limit()`, `.order_by_asc()`, `.all()`, etc.).
@@ -176,7 +176,7 @@ let blocked: Vec<i32> = get_blocked_ids();
 let clean = search!(users::Entity => Id not_in (blocked)).all(&*db).await?;
 ```
 
-> **Note — type inference with `in (expr)`**
+> **Note: type inference with `in (expr)`**
 >
 > The macro internally converts `$val` to `Vec<_>` before passing it to `is_in`.
 > This prevents inference errors in contexts where the overall return type is complex
@@ -195,7 +195,7 @@ let mid     = search!(users::Entity => Age range (18, 30)).all(&*db).await?;
 let outside = search!(users::Entity => Age not_range (18, 30)).all(&*db).await?;
 ```
 
-### OR across columns — `or(...)`
+### OR across columns: `or(...)`
 
 ```rust
 // Search across multiple columns
@@ -207,7 +207,7 @@ let results = search!(posts::Entity => or(Title icontains term, Summary icontain
     .all(&*db).await?;
 ```
 
-### List fields — `has` / `has_any` / `has_all`
+### List fields: `has` / `has_any` / `has_all`
 
 A list field (`multichoice` / `checkbox`, see [the DSL](/docs/en/model/dsl)) has no column: it is filtered by its PascalCase name, like a column, with three dedicated operators.
 
@@ -222,7 +222,7 @@ They are portable, typed subqueries: a value of another enum doesn't compile.
 
 ### Multiple conditions (chained AND)
 
-Separate conditions with commas — each one is an AND.
+Separate conditions with commas: each one is an AND.
 
 ```rust
 let results = search!(users::Entity =>
@@ -249,7 +249,7 @@ search!(users::Entity =>
 )
 ```
 
-### `order_by_random()` — random order
+### `order_by_random()`: random order
 
 ```rust
 let picks = search!(product::Entity => Available eq true)
@@ -258,9 +258,9 @@ let picks = search!(product::Entity => Available eq true)
     .all(&*db).await?;
 ```
 
-### `order_by_expr(expr, order)` — custom expression
+### `order_by_expr(expr, order)`: custom expression
 
-Accepts any SeaORM `IntoSimpleExpr` — useful for computed columns, COALESCE, CASE, etc.
+Accepts any SeaORM `IntoSimpleExpr`, useful for computed columns, COALESCE, CASE, etc.
 
 ```rust
 use sea_orm::Order;
@@ -271,7 +271,7 @@ let results = search!(product::Entity)
     .all(&*db).await?;
 ```
 
-### `.one()` — expect exactly one result
+### `.one()`: expect exactly one result
 
 Returns `Ok(None)` if no row matches, `Ok(Some(model))` if exactly one, and `Err` if more than one row matches. Analogous to Django's `.get()`.
 
@@ -286,7 +286,7 @@ let admin = search!(users::Entity => IsStaff eq true, Username eq "alice")
 
 Use `.first()` instead when you only want the first row of a potentially multi-row result without erroring.
 
-### `.into_select()` — partial projection
+### `.into_select()`: partial projection
 
 For cases where `select_only()`, `column()`, `distinct()` or `into_tuple()` are needed,
 `.into_select()` exposes the underlying SeaORM `Select<E>`.
@@ -304,7 +304,7 @@ let difficulties: Vec<String> = search!(course::Entity => Lang eq "en")
 ```
 
 
-### Via `@Form` — FormEntity
+### Via `@Form`: FormEntity
 
 If the form is linked to its model module's entity via `#[form(schema = ...)]`, use `@Form` as a shorthand:
 
@@ -328,7 +328,7 @@ search!(@UserForm =>
 
 ---
 
-## INSERT — Create
+## INSERT: create
 
 ```rust
 use sea_orm::Set;
@@ -345,7 +345,7 @@ let user = new_user.insert(&*db).await?;
 
 ---
 
-## UPDATE — Modify
+## UPDATE: modify
 
 ```rust
 use sea_orm::{Set, Unchanged};
@@ -363,7 +363,7 @@ let updated = user.update(&*db).await?;
 
 ---
 
-## DELETE — Remove
+## DELETE: remove
 
 ```rust
 // Delete single record
@@ -380,18 +380,18 @@ let result = users::Entity::delete_many()
 
 ---
 
-## `search_cond!` — Raw Condition
+## `search_cond!`: raw Condition
 
 Returns a `sea_orm::Condition` to inject into an existing query builder, instead of creating a new one.
 
-Every arm takes the connection, `&ADb` (`request.db()`), as its first argument (even the two `?Col in`/`not_in` arms that don't use it internally) — `all_columns`/`or(...)` need it to pick the right `CAST` type per engine (`CHAR` on MySQL, `TEXT` elsewhere, via `text_cast_type`), and a macro can't have arms with differing signatures without parsing ambiguity.
+Every arm takes the connection, `&ADb` (`request.db()`), as its first argument (even the two `?Col in`/`not_in` arms that don't use it internally): `all_columns`/`or(...)` need it to pick the right `CAST` type per engine (`CHAR` on MySQL, `TEXT` elsewhere, via `text_cast_type`), and a macro can't have arms with differing signatures without parsing ambiguity.
 
 | Syntax | Result |
 | ------ | ------ |
 | `db => Entity => all_columns icontains val` | `OR ILIKE` across all columns |
 | `db => Entity => or("col1" icontains val, "col2" icontains val)` | `OR ILIKE` across named columns |
-| `db => Entity => ?Col in (expr)` | `Condition::all().add(col IN (...))` — no-op if empty |
-| `db => Entity => ?Col not_in (expr)` | `Condition::all().add(col NOT IN (...))` — no-op if empty |
+| `db => Entity => ?Col in (expr)` | `Condition::all().add(col IN (...))`, no-op if empty |
+| `db => Entity => ?Col not_in (expr)` | `Condition::all().add(col NOT IN (...))`, no-op if empty |
 
 ```rust
 // Typically used to inject a condition into an already-in-progress query
@@ -424,7 +424,7 @@ if !ids.is_empty() {
 }
 ```
 
-**Built-in workaround — `?Col in (expr)` :** if the vec may be empty, use the conditional syntax that skips the filter automatically:
+**Built-in workaround, `?Col in (expr)`:** if the vec may be empty, use the conditional syntax that skips the filter automatically:
 
 ```rust
 let ids: Vec<i32> = compute_ids();  // may be empty
@@ -438,7 +438,7 @@ Likewise `?Col not_in (expr)` for conditional exclusion.
 It is not possible to skip a filter inside a `search!` call based on an arbitrary boolean condition.
 If some filters are optional on a predicate unrelated to an empty vec, apply `.filter()` manually after the macro.
 
-### OR on the same field — multiple enum variants
+### OR on the same field: multiple enum variants
 
 `or(...)` operates on multiple **different columns**. To filter one column against several
 enum values, use `Col in [V1, V2]` (literal) or `.filter(Col.is_in(vec))`:

@@ -48,8 +48,8 @@ The form's **first declared field** carries the hidden fields along (CSRF token 
 {% endif %}
 ```
 
-> `form_errors` → `Vec<String>` — errors not tied to a specific field (e.g. "Invalid credentials").
-> `errors` → map `{ field_name: message }` — per-field errors + global errors under the `global` key.
+> `form_errors` → `Vec<String>`, the errors not tied to a specific field (e.g. "Invalid credentials").
+> `errors` → map `{ field_name: message }`, the per-field errors plus the global errors under the `global` key.
 
 ---
 

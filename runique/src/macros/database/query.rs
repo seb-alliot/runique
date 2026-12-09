@@ -1,4 +1,4 @@
-//! `RuniqueQueryBuilder<E>` — Django-style query builder: filter, exclude, order_by, limit, all, get, count…
+//! `RuniqueQueryBuilder<E>`: Django-style query builder (filter, exclude, order_by, limit, all, get, count…).
 use axum::http::StatusCode;
 use sea_orm::{
     ColumnTrait, Condition, DbErr, EntityTrait, ExprTrait, IntoSimpleExpr, JoinType, QueryFilter,
@@ -109,7 +109,7 @@ impl<E: EntityTrait> RuniqueQueryBuilder<E> {
         self
     }
 
-    /// Adds the negation of `condition` — rows matching it are excluded from the result.
+    /// Adds the negation of `condition`: rows matching it are excluded from the result.
     pub fn exclude<C>(mut self, condition: C) -> Self
     where
         C: Into<Condition>,
@@ -119,7 +119,7 @@ impl<E: EntityTrait> RuniqueQueryBuilder<E> {
     }
 
     // === NEW : vector version, simplified syntax ===
-    /// Shorthand for filtering on several `(column, value)` equality pairs at once —
+    /// Shorthand for filtering on several `(column, value)` equality pairs at once,
     /// equivalent to calling `.filter(col.eq(val))` for each pair (conditions are ANDed).
     pub fn filter_many<C, V, I>(mut self, filters: I) -> Self
     where
@@ -133,7 +133,7 @@ impl<E: EntityTrait> RuniqueQueryBuilder<E> {
         self
     }
 
-    /// Shorthand for excluding rows on several `(column, value)` pairs at once —
+    /// Shorthand for excluding rows on several `(column, value)` pairs at once,
     /// equivalent to calling `.exclude(col.eq(val))` for each pair (conditions are ANDed,
     /// so a row must differ from every pair's value to be kept).
     pub fn exclude_many<C, V, I>(mut self, filters: I) -> Self
@@ -174,7 +174,7 @@ impl<E: EntityTrait> RuniqueQueryBuilder<E> {
         self
     }
 
-    /// Orders results randomly (`RANDOM()`, or `RAND()` on MySQL —
+    /// Orders results randomly (`RANDOM()`, or `RAND()` on MySQL;
     /// sea-query picks it from the backend).
     pub fn order_by_random(mut self) -> Self {
         use sea_orm::Order;
@@ -261,7 +261,7 @@ impl<E: EntityTrait> RuniqueQueryBuilder<E> {
         self
     }
 
-    /// Loads the related entity at the same time — returns `Vec<(E::Model, Option<R::Model>)>`.
+    /// Loads the related entity at the same time; returns `Vec<(E::Model, Option<R::Model>)>`.
     ///
     /// ```rust,ignore
     /// search!(ContributionEntity => desc Id,)

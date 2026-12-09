@@ -1,4 +1,4 @@
-//! CSRF token generation and validation — HMAC-SHA256, base64 masking, anonymous/authenticated contexts.
+//! CSRF token generation and validation: HMAC-SHA256, base64 masking, anonymous/authenticated contexts.
 use base64::{Engine as _, engine::general_purpose};
 use hmac::{Hmac, KeyInit, Mac};
 use rand::{Rng, RngExt};
@@ -75,7 +75,7 @@ pub fn generation_token(secret_key: &str, option: &str) -> String {
 }
 
 /// HMAC-SHA256 generation for an authenticated user (keyed on the user id).
-/// Identical construction to [`generation_token`] — the context only changes
+/// Identical construction to [`generation_token`]: the context only changes
 /// what `option` carries, not the algorithm.
 #[must_use]
 pub fn generation_user_token(secret_key: &str, option: &str) -> String {

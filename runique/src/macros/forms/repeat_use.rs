@@ -1,4 +1,4 @@
-//! Macro `delegate_to_field` — dispatch to the `GeneratedField` variant without repetitive match blocks.
+//! Macro `delegate_to_field`: dispatch to the `GeneratedField` variant without repetitive match blocks.
 
 #[macro_export]
 macro_rules! delegate_to_field {

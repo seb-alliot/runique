@@ -1,4 +1,4 @@
-//! Admin panel tracing — per-operation granularity.
+//! Admin panel tracing, per-operation granularity.
 use tracing::Level;
 
 /// Admin panel tracing.
@@ -6,7 +6,7 @@ use tracing::Level;
 pub struct AdminTracing {
     /// Auth checks: login, permission gate, write-access guard.
     pub auth: Option<Level>,
-    /// Writes through the admin's forms: create, edit, delete — done or refused.
+    /// Writes through the admin's forms: create, edit, delete, done or refused.
     pub crud: Option<Level>,
     /// List view: page, rows, total, filters and search applied; dashboard counts.
     pub list: Option<Level>,

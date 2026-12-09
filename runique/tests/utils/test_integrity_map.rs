@@ -1,4 +1,4 @@
-//! Tests — utils/config/integrity.rs : the SRI hashes put on `<link>` / `<script>`.
+//! Tests: utils/config/integrity.rs, the SRI hashes put on `<link>` / `<script>`.
 //! Written from cargo-mutants survivors (2026-10-07): the map was never tested,
 //! and a stale map is exactly what blocked runique.io's CSS on 2026-10-07.
 

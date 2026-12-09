@@ -69,9 +69,9 @@ runique makemigrations
 
 | Pass | Source | Result |
 | --- | --- | --- |
-| 1 — App tables | `model!{}` blocks | `CREATE TABLE` / `ALTER TABLE` |
-| 2 — Framework extensions | `extend!{}` blocks | `ALTER TABLE ADD / DROP COLUMN` on an `eihwaz_*` table |
-| 3 — Framework tables | Automatic | `eihwaz_*` migrations placed at the top of `lib.rs` |
+| 1, App tables | `model!{}` blocks | `CREATE TABLE` / `ALTER TABLE` |
+| 2, Framework extensions | `extend!{}` blocks | `ALTER TABLE ADD / DROP COLUMN` on an `eihwaz_*` table |
+| 3, Framework tables | Automatic | `eihwaz_*` migrations placed at the top of `lib.rs` |
 
 The command ends with the number of files written, or "No changes detected" when nothing changed, then gives the next command.
 
@@ -108,7 +108,7 @@ These commands run the `migration` crate (`cargo run`), which reads `DATABASE_UR
 
 ---
 
-## Destructive changes — `--force`
+## Destructive changes: `--force`
 
 Before writing anything, `makemigrations` spots destructive changes and **asks, table by table**, whether to apply them:
 
@@ -146,7 +146,7 @@ Switching engines therefore needs no new migrations.
 
 ---
 
-## Framework tables — provided automatically
+## Framework tables: provided automatically
 
 Five framework migrations are placed at the top of `lib.rs`, with nothing to declare:
 
@@ -162,7 +162,7 @@ Five framework migrations are placed at the top of `lib.rs`, with nothing to dec
 
 ---
 
-## Extending a framework table — `extend!{}`
+## Extending a framework table: `extend!{}`
 
 ```rust
 use runique::prelude::*;
@@ -214,7 +214,7 @@ Files left by a cut, refusals to repair, what to do: [Atomic file writes](/docs/
 
 ---
 
-## When a command refuses — the `errors/` folder
+## When a command refuses: the `errors/` folder
 
 When `makemigrations` stops on a table, an enum or a file (a model it can't read, two tables of one name, two migrations written in parallel…), it writes no migration and puts the reason in `migration/src/errors/makemigrations/`: one file per table, enum or file involved, named after what it is about. The console shows a short message and the link to the folder.
 
@@ -226,7 +226,7 @@ When `makemigrations` stops on a table, an enum or a file (a model it can't read
 
 ---
 
-## One command at a time — the `.runique/` folder
+## One command at a time: the `.runique/` folder
 
 Two `runique` commands that would get in each other's way don't run together on one project. The second one says another command is running and waits for it to finish, like cargo, then goes on by itself.
 

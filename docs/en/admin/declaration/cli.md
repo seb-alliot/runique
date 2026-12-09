@@ -19,7 +19,7 @@ At build: validate() then mount CRUD routes
 
 No code generation, no daemon, no `src/admins/`.
 
-## `AdminStaging` — the site
+## `AdminStaging`: the site
 
 Received by the `.with_admin(...)` closure:
 
@@ -37,7 +37,7 @@ pub fn config(admin: AdminStaging) -> AdminStaging {
 }
 ```
 
-## `AdminSite` — the models
+## `AdminSite`: the models
 
 ```rust
 pub fn site(site: AdminSite) -> AdminSite {
@@ -55,7 +55,7 @@ pub fn site(site: AdminSite) -> AdminSite {
 
 Accounts and groups are always present. Registering a second model under the accounts key is refused at boot.
 
-## `ModelAdmin<E>` — one model
+## `ModelAdmin<E>`: one model
 
 ```rust
 fn blog() -> ModelAdmin<blog::Entity> {

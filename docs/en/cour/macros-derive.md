@@ -1,4 +1,4 @@
-# Procedural macros — Derive
+# Procedural macros: Derive
 > Write your own `#[derive(...)]`: a `proc-macro` crate, `syn` to read the struct, `quote` to write the code, and the techniques to handle generics, attributes and errors.
 
 ## Objectives
@@ -764,7 +764,7 @@ getters!(B { name: String, age: u32 });
 
 ## 17. Exercises
 
-### Exercise 1 — `FieldNames`
+### Exercise 1: `FieldNames`
 
 Write a derive that adds `fn field_names() -> &'static [&'static str]`.
 
@@ -790,7 +790,7 @@ pub fn derive_names(input: TokenStream) -> TokenStream {
 }
 ```
 
-### Exercise 2 — setters with `format_ident!`
+### Exercise 2: setters with `format_ident!`
 
 Add a `set_<field>` for each field, except those marked `#[setters(no)]`.
 
@@ -811,7 +811,7 @@ fn marked_no(c: &syn::Field) -> bool {
 }
 ```
 
-### Exercise 3 — error in the right place
+### Exercise 3: error in the right place
 
 Make your derive reject a field of type `f64`, underlining **that field**.
 

@@ -1,10 +1,10 @@
-# LoginGuard — Brute-force Protection
+# LoginGuard: brute-force protection
 
 `LoginGuard` tracks failed login attempts **per username**, independently of the IP address.
 
 Unlike IP rate limiting, there are no false positives from NAT or shared proxies: each account is tracked individually.
 
-`LoginGuard` is used **in the handler**, not as middleware — it is the only way to access the submitted username without consuming the request body before `request.form("name")`.
+`LoginGuard` is used **in the handler**, not as middleware: it is the only way to access the submitted username without consuming the request body before `request.form("name")`.
 
 ---
 
@@ -76,7 +76,7 @@ pub async fn sign_in(
 ## Why in the handler and not middleware?
 
 A middleware runs before the handler and cannot read the body without consuming it.
-`request.form("name")` extracts the form exactly once — the username is only available after that extraction.
+`request.form("name")` extracts the form exactly once, and the username is only available after that extraction.
 
 The session knows the authentication state, but at login time the user is not yet authenticated: `request.user` is `None` on this route, which does not protect the targeted account.
 
@@ -119,7 +119,7 @@ Returns the key to use based on context:
 - Non-empty username → key by username, `trim()`ed then lowercased (targeted account protection; a database comparing names without case, like MySQL, opens the same account for `admin` and `Admin`)
 - Empty or missing username → `"anonym:{ip}"` (anonymous protection per IP)
 
-Guarantees that two different anonymous IPs have independent counters — locking `"anonym:1.2.3.4"` does not affect `"anonym:5.6.7.8"`.
+Guarantees that two different anonymous IPs have independent counters: locking `"anonym:1.2.3.4"` does not affect `"anonym:5.6.7.8"`.
 
 > **Why not a global `"anonym"` key?** A single abusive attempt would lock out every anonymous user worldwide. The per-IP key isolates each attacker.
 
@@ -190,13 +190,13 @@ To reduce it:
 - block abusive addresses before the app, at the reverse proxy;
 - choose admin usernames that aren't public (not `admin`, not the name shown on the site).
 
-The counters live in the memory of each instance: see [Rate limiting — several instances](/docs/en/middleware/rate-limit).
+The counters live in the memory of each instance: see [Rate limiting: several instances](/docs/en/middleware/rate-limit).
 
 ---
 
 ## Current limit: no memory cap
 
-`LoginGuard` keeps one entry per username typed, including names that don't exist (otherwise the lockout would reveal which accounts exist), with no maximum number of entries. Made-up names sent in bulk therefore grow the memory until they expire. The reasons, and what to do until the cap is handled (a reverse proxy that rate-limits requests, a per-IP limiter in front): see [Rate limiting — current limit](/docs/en/middleware/rate-limit).
+`LoginGuard` keeps one entry per username typed, including names that don't exist (otherwise the lockout would reveal which accounts exist), with no maximum number of entries. Made-up names sent in bulk therefore grow the memory until they expire. The reasons, and what to do until the cap is handled (a reverse proxy that rate-limits requests, a per-IP limiter in front): see [Rate limiting: current limit](/docs/en/middleware/rate-limit).
 
 ---
 

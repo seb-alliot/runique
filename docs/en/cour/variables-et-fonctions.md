@@ -1,6 +1,6 @@
 # Rust fundamentals
 
-**Variables, types and functions** — every way to declare, convert, print and organize code into functions, and what each one brings.
+**Variables, types and functions**: every way to declare, convert, print and organize code into functions, and what each one brings.
 
 ## Objectives
 
@@ -36,7 +36,7 @@ By the end of this course, you will know how to:
 
 ## 1. Variables
 
-### 1.1 — Declaration
+### 1.1 Declaration
 
 ```rust
 fn main() {
@@ -48,7 +48,7 @@ fn main() {
 }
 ```
 
-### 1.2 — Immutable by default
+### 1.2 Immutable by default
 
 ```rust
 let x = 5;
@@ -57,7 +57,7 @@ let x = 5;
 
 What it is for: when a variable does not change, you know it by reading its declaration, without scanning the whole function. The compiler can also optimize better.
 
-### 1.3 — `mut`
+### 1.3 `mut`
 
 ```rust
 let mut counter = 0;
@@ -67,7 +67,7 @@ counter = counter * 2;
 
 `mut` tells the reader the value will change. The compiler warns (`unused_mut`) if you declare a variable `mut` that is never modified.
 
-### 1.4 — Declare now, initialize later
+### 1.4 Declare now, initialize later
 
 ```rust
 let result: i32;             // declared, not initialized
@@ -82,7 +82,7 @@ println!("{result}");        // OK: initialized in all branches
 
 No need for `mut`: the variable is assigned only **once**. The compiler refuses to read it before it is initialized on every path. In practice, `let result = if condition { 1 } else { 2 };` is more direct.
 
-### 1.5 — Destructuring at declaration
+### 1.5 Destructuring at declaration
 
 ```rust
 let (a, b) = (1, 2);
@@ -95,7 +95,7 @@ struct Point { x: i32, y: i32 }
 let Point { x, y } = Point { x: 1, y: 2 };
 ```
 
-### 1.6 — Unused variables
+### 1.6 Unused variables
 
 ```rust
 let _unused = 5;         // the _ prefix suppresses the warning
@@ -108,7 +108,7 @@ Subtle difference: `let _x = lock()` keeps the value until the end of the block,
 
 ## 2. Constants and statics
 
-### 2.1 — `const`
+### 2.1 `const`
 
 ```rust
 const MAX_POINTS: u32 = 100_000;
@@ -125,7 +125,7 @@ fn main() {
 - Can be declared anywhere, including outside functions.
 - The value is **copied** at each use: a constant has no fixed address.
 
-### 2.2 — `static`
+### 2.2 `static`
 
 ```rust
 static APP_NAME: &str = "Runique";
@@ -156,7 +156,7 @@ fn main() {
 }
 ```
 
-### 2.3 — Choosing
+### 2.3 Choosing
 
 | Need | Choice |
 |---|---|
@@ -166,7 +166,7 @@ fn main() {
 | Modifiable global counter | `static` + atomic or `Mutex` |
 | Value that depends on runtime inside a function | `let` |
 
-### 2.4 — `const fn`
+### 2.4 `const fn`
 
 ```rust
 const fn kilobytes(n: usize) -> usize {
@@ -186,7 +186,7 @@ A `const fn` can be called in a constant. Its body is limited (no allocation, no
 
 Redeclaring a variable with `let` creates a **new** variable that hides the old one.
 
-### 3.1 — Transforming a value in steps
+### 3.1 Transforming a value in steps
 
 ```rust
 let input = "  42  ";
@@ -195,7 +195,7 @@ let input: u32 = input.parse().unwrap();    // u32: the type changes
 println!("{input}");
 ```
 
-### 3.2 — `mut` or shadowing: the same thing written twice
+### 3.2 `mut` or shadowing: the same thing written twice
 
 ```rust
 // Version 1: mut — the type cannot change
@@ -216,7 +216,7 @@ let price = price + 5;
 | Suited to a loop | yes | no |
 | Suited to a series of transformations | less | yes |
 
-### 3.3 — Shadowing in a block
+### 3.3 Shadowing in a block
 
 ```rust
 let x = 5;
@@ -227,7 +227,7 @@ let x = 5;
 println!("after: {x}");              // 5: the old variable reappears
 ```
 
-### 3.4 — Making immutable after preparation
+### 3.4 Making immutable after preparation
 
 ```rust
 let mut list = vec![3, 1, 2];
@@ -237,7 +237,7 @@ let list = list;   // from here on, no more modification possible
 
 ## 4. Scalar types
 
-### 4.1 — Integers
+### 4.1 Integers
 
 | Signed | Unsigned | Size | Range (signed) |
 |---|---|---|---|
@@ -258,7 +258,7 @@ println!("{} {}", i32::MIN, i32::MAX);
 println!("{}", u8::MAX);   // 255
 ```
 
-### 4.2 — Writing a literal
+### 4.2 Writing a literal
 
 ```rust
 let million = 1_000_000;      // _ for readability
@@ -271,7 +271,7 @@ let big = 5_000_000_000i64;
 let float = 1e6;              // 1,000,000.0
 ```
 
-### 4.3 — Floats
+### 4.3 Floats
 
 ```rust
 let a = 2.0;        // f64 by default
@@ -291,7 +291,7 @@ A float is **not** exact: never use `f64` for money. Amounts are stored in cents
 
 `f64` implements neither `Eq` nor `Ord` (because of `NaN`): you cannot use it as a `HashMap` key or sort a `Vec<f64>` with `.sort()`. Use `v.sort_by(|a, b| a.total_cmp(b))`.
 
-### 4.4 — Operations
+### 4.4 Operations
 
 ```rust
 let sum = 5 + 10;
@@ -314,7 +314,7 @@ There is no `++` or `--` operator: write `x += 1`.
 
 Both operands must have **the same type**: `5_i32 + 2_i64` does not compile, you must convert (section 8).
 
-### 4.5 — Boolean and character
+### 4.5 Boolean and character
 
 ```rust
 let yes: bool = true;
@@ -329,7 +329,7 @@ let upper = 'a'.to_ascii_uppercase();
 
 ## 5. Integer overflow
 
-### 5.1 — The default behavior
+### 5.1 The default behavior
 
 ```rust
 fn add(a: u8, b: u8) -> u8 {
@@ -345,7 +345,7 @@ fn main() {
 
 In **debug**, an overflow panics. In **release**, it silently **wraps around**. Never count on one or the other: choose explicitly.
 
-### 5.2 — The four ways to handle an overflow
+### 5.2 The four ways to handle an overflow
 
 ```rust
 let a: u8 = 250;
@@ -372,7 +372,7 @@ let (r6, overflowed) = a.overflowing_add(10); // (4, true)
 | `wrapping_*` | hashing, random numbers, sequence numbers: wrap-around is intended |
 | `overflowing_*` | multi-word arithmetic (big numbers) |
 
-### 5.3 — The unsigned subtraction pitfall
+### 5.3 The unsigned subtraction pitfall
 
 ```rust
 let length: usize = 3;
@@ -385,7 +385,7 @@ let gap = length.abs_diff(index);          // 2
 
 ## 6. Compound types
 
-### 6.1 — Tuples
+### 6.1 Tuples
 
 ```rust
 let point: (i32, f64, &str) = (10, 3.5, "a");
@@ -398,7 +398,7 @@ let single = (5,);                  // one-element tuple: the comma is required
 let not_a_tuple = (5);              // simply 5 in parentheses
 ```
 
-### 6.2 — Arrays
+### 6.2 Arrays
 
 ```rust
 let numbers: [i32; 5] = [1, 2, 3, 4, 5];  // fixed size, known at compile time
@@ -413,7 +413,7 @@ let x = numbers.get(i);          // None, no panic
 
 An array cannot grow. For a variable size: `Vec<T>` (course `collections`).
 
-### 6.3 — Slices
+### 6.3 Slices
 
 ```rust
 let numbers = [1, 2, 3, 4, 5];
@@ -430,7 +430,7 @@ A slice is a **view** onto part of an array, a `Vec` or a string, without copyin
 
 Careful: `&text[0..3]` cuts in **bytes**. Cutting in the middle of an accented character panics.
 
-### 6.4 — `String` and `&str`
+### 6.4 `String` and `&str`
 
 ```rust
 let fixed: &str = "literal";          // text baked into the binary, not modifiable
@@ -448,7 +448,7 @@ The last four lines do the same thing. Rule for parameters: accept `&str`, retur
 
 ## 7. Type inference and annotation
 
-### 7.1 — Where the annotation is needed
+### 7.1 Where the annotation is needed
 
 ```rust
 let x = 5;                  // inferred: i32
@@ -459,7 +459,7 @@ v2.push(1u8);               // ...here it can: Vec<u8>
 let n = "42".parse().unwrap();      // ERROR: parse to which type?
 ```
 
-### 7.2 — Three ways to specify the type
+### 7.2 Three ways to specify the type
 
 ```rust
 // 1. Annotate the variable
@@ -483,7 +483,7 @@ The turbofish is useful when there is no variable to annotate: in the middle of 
 
 Rust **never** converts implicitly between numeric types.
 
-### 8.1 — `as`: the raw conversion
+### 8.1 `as`: the raw conversion
 
 ```rust
 let a: i32 = 300;
@@ -498,7 +498,7 @@ let h = true as i32;      // 1
 
 `as` cannot fail: it **silently loses** information. Keep it for cases where the loss is intended or impossible.
 
-### 8.2 — `From` / `Into`: the lossless conversion
+### 8.2 `From` / `Into`: the lossless conversion
 
 ```rust
 let small: u8 = 200;
@@ -510,7 +510,7 @@ let f: f64 = f64::from(3_i32);
 // let x: u8 = u8::from(300_u32);   // compile ERROR
 ```
 
-### 8.3 — `TryFrom` / `TryInto`: the conversion that can fail
+### 8.3 `TryFrom` / `TryInto`: the conversion that can fail
 
 ```rust
 use std::convert::TryFrom;
@@ -524,7 +524,7 @@ fn valid_index(i: i64) -> Option<usize> {
 }
 ```
 
-### 8.4 — `parse` and `to_string`: from and to text
+### 8.4 `parse` and `to_string`: from and to text
 
 ```rust
 let n: i32 = "42".parse().unwrap();
@@ -536,7 +536,7 @@ let t = 42.to_string();
 let t = format!("{:.2}", 3.14159);    // "3.14"
 ```
 
-### 8.5 — Choosing
+### 8.5 Choosing
 
 | Situation | Tool |
 |---|---|
@@ -548,7 +548,7 @@ let t = format!("{:.2}", 3.14159);    // "3.14"
 
 ## 9. Functions
 
-### 9.1 — Declaration
+### 9.1 Declaration
 
 ```rust
 fn greet() {
@@ -562,7 +562,7 @@ fn main() {
 
 Names in `snake_case`. The order of declaration does not matter: a function can be called before it is written in the file.
 
-### 9.2 — Parameters
+### 9.2 Parameters
 
 ```rust
 fn introduce(name: &str, age: u32) {
@@ -587,7 +587,7 @@ fn callback(_event: &str) {}
 
 The type of each parameter is **required**: there is no inference on the signature.
 
-### 9.3 — Return value: three ways to write it
+### 9.3 Return value: three ways to write it
 
 ```rust
 // 1. Last expression, without a semicolon (idiomatic form)
@@ -617,7 +617,7 @@ fn square_broken(x: i32) -> i32 {
 }
 ```
 
-### 9.4 — Returning several values
+### 9.4 Returning several values
 
 ```rust
 // 1. Tuple
@@ -647,7 +647,7 @@ fn main() {
 }
 ```
 
-### 9.5 — Returning "nothing" or "maybe"
+### 9.5 Returning "nothing" or "maybe"
 
 ```rust
 fn log(msg: &str) {}                       // returns () implicitly
@@ -667,7 +667,7 @@ fn divide(a: i32, b: i32) -> Result<i32, String> {  // a value or an error
 
 `first_even` with an empty `v` does not panic, unlike `min_max` above, which reads `v[0]`. Returning an `Option` is the way to make an impossible case visible in the signature.
 
-### 9.6 — A function that never returns
+### 9.6 A function that never returns
 
 ```rust
 fn abort(message: &str) -> ! {
@@ -683,7 +683,7 @@ fn server_loop() -> ! {
 
 The type `!` signals that the function never gives control back.
 
-### 9.7 — Parameters by value or by reference
+### 9.7 Parameters by value or by reference
 
 ```rust
 fn length(s: &String) -> usize { s.len() }         // borrows: the caller keeps the String
@@ -708,7 +708,7 @@ fn main() {
 | `x: &mut T` | modify the caller's value |
 | `x: T` (owned type: `String`, `Vec`) | the function keeps or transforms the value |
 
-### 9.8 — Nested function
+### 9.8 Nested function
 
 ```rust
 fn process(v: &[i32]) -> i32 {
@@ -721,7 +721,7 @@ fn process(v: &[i32]) -> i32 {
 
 A nested function is only visible inside the function that contains it, but it does **not capture** its variables. To capture, use a closure (`let double = |x| x * factor;`).
 
-### 9.9 — Methods and associated functions
+### 9.9 Methods and associated functions
 
 ```rust
 struct Rectangle { width: u32, height: u32 }
@@ -750,7 +750,7 @@ fn main() {
 
 Details in the course `structures-enums`.
 
-### 9.10 — Functions as values
+### 9.10 Functions as values
 
 ```rust
 fn double(x: i32) -> i32 { x * 2 }
@@ -767,7 +767,7 @@ fn main() {
 }
 ```
 
-### 9.11 — Documenting and marking a function
+### 9.11 Documenting and marking a function
 
 ```rust
 /// Computes the area of a circle.
@@ -791,7 +791,7 @@ fn main() {
 
 ## 10. Expressions and statements
 
-### 10.1 — The difference
+### 10.1 The difference
 
 - An **expression** produces a value: `5`, `x + 1`, `if`, `match`, a `{ }` block, a function call.
 - A **statement** does not: `let x = 5;`, an expression followed by `;`.
@@ -808,7 +808,7 @@ let z = {
 };                  // z = ()
 ```
 
-### 10.2 — What follows from this
+### 10.2 What follows from this
 
 ```rust
 // let x = (let y = 6);     // ERROR: let is not an expression
@@ -823,7 +823,7 @@ Almost everything is an expression in Rust: this is what lets you write immutabl
 
 ## 11. What does not exist in Rust and how to do without
 
-### 11.1 — Default parameters
+### 11.1 Default parameters
 
 There is no `fn f(x: i32 = 5)`. Four ways to get the same effect:
 
@@ -861,7 +861,7 @@ fn main() {
 
 The builder is the form Runique uses (`RuniqueAppBuilder::new(config).with_database()...`): it stays readable with many options and adding one breaks no existing call.
 
-### 11.2 — Overloading (same name, different parameters)
+### 11.2 Overloading (same name, different parameters)
 
 ```rust
 // Forbidden: two functions cannot have the same name
@@ -890,7 +890,7 @@ fn main() {
 }
 ```
 
-### 11.3 — Variable number of arguments
+### 11.3 Variable number of arguments
 
 ```rust
 // 1. A slice
@@ -912,17 +912,17 @@ fn main() {
 
 Only macros (`println!`, `vec!`) really accept a variable number of arguments.
 
-### 11.4 — Null value
+### 11.4 Null value
 
 There is no `null`. An absent value is written `Option<T>`: `None` or `Some(value)`. The compiler forces you to handle the `None` case before using the value.
 
-### 11.5 — Exceptions
+### 11.5 Exceptions
 
 There is no `try`/`catch`. An expected error is a `Result<T, E>` value, propagated with `?`. A programming error does `panic!`. See the course `gestion-des-erreurs`.
 
 ## 12. Printing values
 
-### 12.1 — The printing macros
+### 12.1 The printing macros
 
 ```rust
 println!("with a newline");
@@ -931,7 +931,7 @@ eprintln!("to the error output");
 let s: String = format!("into a String: {}", 5);
 ```
 
-### 12.2 — Placing values: four ways to write it
+### 12.2 Placing values: four ways to write it
 
 ```rust
 let name = "Ada";
@@ -945,7 +945,7 @@ println!("{name} is {age} years old");            // 4. captured variable (Rust 
 
 Form 4 only works with a **variable name**, not an expression: `{person.name}` or `{x + 1}` are rejected, so use form 1.
 
-### 12.3 — `Display` and `Debug`
+### 12.3 `Display` and `Debug`
 
 ```rust
 let v = vec![1, 2, 3];
@@ -959,7 +959,7 @@ println!("{:?}", Point { x: 1, y: 2 });   // Point { x: 1, y: 2 }
 
 `{}` requires the `Display` trait (output for the user, written by hand). `{:?}` requires `Debug` (often derived).
 
-### 12.4 — Width, alignment, precision
+### 12.4 Width, alignment, precision
 
 ```rust
 let x = 3.14159;
@@ -976,7 +976,7 @@ println!("[{:>width$}]", "a");   // width in a variable
 println!("[{:.*}]", 3, x);       // precision passed as an argument: 3.142
 ```
 
-### 12.5 — Bases and notations
+### 12.5 Bases and notations
 
 ```rust
 let n = 255;
@@ -992,7 +992,7 @@ println!("{{}}");     // {} : literal braces
 
 ## 13. Utility macros
 
-### 13.1 — `dbg!`
+### 13.1 `dbg!`
 
 ```rust
 let a = 2;
@@ -1002,7 +1002,7 @@ dbg!(&b);                  // pass a reference so as not to move the value
 
 Prints the file, the line, the expression and its value, then **returns** the value: you can insert it in the middle of a computation. Remove it before shipping (`clippy::dbg_macro` flags it).
 
-### 13.2 — `todo!`, `unimplemented!`, `unreachable!`
+### 13.2 `todo!`, `unimplemented!`, `unreachable!`
 
 ```rust
 fn export_pdf() -> Vec<u8> {
@@ -1025,7 +1025,7 @@ fn sign(x: i32) -> &'static str {
 
 All three panic; their name tells the reader **why**. They have the type `!` and so satisfy any return type.
 
-### 13.3 — `assert!` and `debug_assert!`
+### 13.3 `assert!` and `debug_assert!`
 
 ```rust
 fn mean(v: &[f64]) -> f64 {
@@ -1039,7 +1039,7 @@ fn mean(v: &[f64]) -> f64 {
 
 **Ownership** lets Rust free memory without a garbage collector, by checking everything at compile time. This chapter gives the basics; the course `borrow-bases` goes into detail.
 
-### 14.1 — The three rules
+### 14.1 The three rules
 
 1. Each value has an **owner**.
 2. There is only **one** owner at a time.
@@ -1054,7 +1054,7 @@ fn main() {
 }
 ```
 
-### 14.2 — Move, copy, clone
+### 14.2 Move, copy, clone
 
 ```rust
 let a = 5;
@@ -1067,7 +1067,7 @@ let u = s;                     // move: s is no longer usable
 
 These are `Copy`: integers, floats, `bool`, `char`, shared references `&T`, and tuples or arrays of `Copy` types. These are not `Copy`: `String`, `Vec`, `Box`, and anything that owns memory.
 
-### 14.3 — Passing to a function: three ways
+### 14.3 Passing to a function: three ways
 
 ```rust
 fn take(s: String) {}               // moves: the caller loses the value
@@ -1083,7 +1083,7 @@ fn main() {
 }
 ```
 
-### 14.4 — The borrowing rules
+### 14.4 The borrowing rules
 
 At any given moment, either **one** mutable reference, or **as many** shared references as you like, never both.
 
@@ -1100,7 +1100,7 @@ A borrow lasts until its **last use**, not until the end of the block.
 
 ## 15. Exercises
 
-### Exercise 1 — temperature conversion
+### Exercise 1: temperature conversion
 
 Write `celsius_to_fahrenheit(c: f64) -> f64` (`F = C × 9/5 + 32`), then print the result with one decimal.
 
@@ -1115,7 +1115,7 @@ fn main() {
 }
 ```
 
-### Exercise 2 — age in days, without overflow
+### Exercise 2: age in days, without overflow
 
 Compute a number of days from an age in `u32`, returning `None` on overflow.
 
@@ -1126,7 +1126,7 @@ fn days(age: u32) -> Option<u32> {
 }
 ```
 
-### Exercise 3 — reading a number
+### Exercise 3: reading a number
 
 Read a text, strip the spaces, convert it to `u8` and return `None` if that is not possible. Write it with `match`, then in one line.
 
@@ -1144,7 +1144,7 @@ fn read_u8_short(text: &str) -> Option<u8> {
 }
 ```
 
-### Exercise 4 — default parameter
+### Exercise 4: default parameter
 
 Write `greet(name: Option<&str>) -> String` that returns `"Hello, guest"` when the name is absent.
 

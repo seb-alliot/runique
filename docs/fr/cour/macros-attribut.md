@@ -1,4 +1,4 @@
-# Macros procédurales — Attribute
+# Macros procédurales : Attribute
 > Une macro attribut reçoit un élément (fonction, struct, module...) et le **remplace** par le code qu'elle produit. Lire ses arguments, transformer une fonction ou une struct, et ajouter des vérifications à la compilation.
 
 ## Objectifs
@@ -622,7 +622,7 @@ tracee!(fn b() { /* ... */ });
 
 ## 12. Exercices
 
-### Exercice 1 — `#[deprecie_vers]`
+### Exercice 1 : `#[deprecie_vers]`
 
 Écris `#[deprecie_vers("nouvelle_fonction")]` qui ajoute `#[deprecated(note = "utilise nouvelle_fonction")]` à la fonction, sans rien changer d'autre.
 
@@ -641,7 +641,7 @@ pub fn deprecie_vers(attr: TokenStream, item: TokenStream) -> TokenStream {
 }
 ```
 
-### Exercice 2 — `#[repeter(n = 3)]`
+### Exercice 2 : `#[repeter(n = 3)]`
 
 Écris un attribut qui exécute le corps d'une fonction sans valeur de retour `n` fois.
 
@@ -673,7 +673,7 @@ pub fn repeter(attr: TokenStream, item: TokenStream) -> TokenStream {
 }
 ```
 
-### Exercice 3 — nom vérifié
+### Exercice 3 : nom vérifié
 
 Dans un attribut `#[route(handler = nom)]`, fais vérifier par le compilateur que `nom` est une fonction existante, avec l'erreur soulignée sur `nom`.
 

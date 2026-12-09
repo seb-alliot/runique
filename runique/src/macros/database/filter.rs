@@ -1,4 +1,4 @@
-//! Macro `search_apply_op!` — maps Django operators to SeaORM conditions (eq, icontains, gte…).
+//! Macro `search_apply_op!`: maps Django operators to SeaORM conditions (eq, icontains, gte…).
 
 // ─────────────────────────────────────────────────────────────────────────────
 // search_apply_op! — maps a Django operator name to a SeaORM condition

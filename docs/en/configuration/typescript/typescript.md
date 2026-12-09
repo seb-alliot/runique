@@ -1,8 +1,8 @@
-# TypeScript API — `with_typescript`
+# TypeScript API: `with_typescript`
 
 `with_typescript` serves a site prefix (`/api`) with a TypeScript process (Node, Bun, Deno…) that Runique starts, supervises and stops along with the application. Runique serves the pages; everything under the prefix is forwarded to the process.
 
-Each request first goes through Runique's whole middleware stack — CSRF, sessions, CSP and security headers, allowed hosts, rate limiting — then the proxy forwards it.
+Each request first goes through Runique's whole middleware stack (CSRF, sessions, CSP and security headers, allowed hosts, rate limiting), then the proxy forwards it.
 
 ---
 
@@ -214,7 +214,7 @@ pub fn config(ts: TypeScriptStaging) -> TypeScriptStaging {
 2. **Checks the settings.** Empty program, empty entry, null byte in the program, the entry or an argument; `timeout` or `ready_timeout` set to zero; empty variable name or one containing `=`; a `RUNIQUE_PROXY_SECRET` or `RUNIQUE_PROXY_PORT` variable passed through `.env(...)` (Runique sets them itself): build error.
 3. **Picks a free port** on the machine and gives it to the process (`RUNIQUE_PROXY_PORT`): no port to set, no collision.
 4. **Starts the process**, from the folder the application is started from. Program not found: build error.
-5. **Waits for it to listen** (`ready_timeout`) — and for it to really be that process, or one of its descendants, listening where the connections go: another program holding the port does not count. No listening in time, or a process that exits and uses up its restarts before: build error, Runique does not start.
+5. **Waits for it to listen** (`ready_timeout`), and for it to really be that process, or one of its descendants, listening where the connections go: another program holding the port does not count. No listening in time, or a process that exits and uses up its restarts before: build error, Runique does not start.
 6. **Mounts `/api` and `/api/{*path}`** before the middlewares, which therefore all apply.
 
 All these errors happen at `build()`, before the server accepts a single request.
@@ -294,7 +294,7 @@ await fetch('/api/items', {
 
 A process that exits is restarted after 1 s, then 2 s, then 4 s…, each time on a **new port**: the freed port may have been taken by another program on the machine. Between two starts, and as long as the new process is not listening, the prefix answers 503. After `max_restarts` failed restarts in a row, it is declared out of service: the prefix answers 503, the rest of the site keeps going. The count starts over once the process has held for 30 s, so that an occasional crash does not end up cutting everything off.
 
-Each connection to the process is checked when it opens: if it does not reach the process started by Runique (or a descendant), it is closed before the first byte — neither request nor secret is sent — and the proxy answers 502.
+Each connection to the process is checked when it opens: if it does not reach the process started by Runique (or a descendant), it is closed before the first byte (neither request nor secret is sent), and the proxy answers 502.
 
 Logs (they follow the configured language; here in English):
 

@@ -1,5 +1,5 @@
 //! `auto_now` / `auto_now_update` are kept by the entity itself
-//! (`ActiveModelBehavior::before_save`), the same on every engine — they used
+//! (`ActiveModelBehavior::before_save`), the same on every engine. They used
 //! to rely on a Postgres trigger (and `ON UPDATE` on MySQL), SQLite had nothing.
 use runique::sea_orm::{ActiveModelTrait, ActiveValue::Set, EntityTrait, IntoActiveModel};
 

@@ -31,7 +31,7 @@ pub fn schema() -> runique::schema::ModelSchema {
 ### Methods used by forms
 
 - `fill_form(form, fields, exclude)`: fills a `#[form(schema = ...)]` form from the schema;
-- `enforce_limits(form)`: called after `customize`, checks the form didn't loosen what the model declares (`min_length`, `max_length`, `min`, `max`, a `decimal`'s digits, integer type, password field) — panics otherwise. It runs every time the form is built: the error shows on the first request that uses it, not at startup. Tightening a limit stays allowed.
+- `enforce_limits(form)`: called after `customize`, checks the form didn't loosen what the model declares (`min_length`, `max_length`, `min`, `max`, a `decimal`'s digits, integer type, password field), and panics otherwise. It runs every time the form is built: the error shows on the first request that uses it, not at startup. Tightening a limit stays allowed.
 
 ### `fill_form` behavior
 

@@ -1,4 +1,4 @@
-# Mailer — envoi d'emails
+# Mailer : envoi d'emails
 
 [← Retour](/docs/fr)
 
@@ -66,7 +66,7 @@ Dans les deux cas, l'admin affiche « L'envoi de courriel n'est pas configuré s
 
 ## Envoyer un email
 
-### Raccourci — texte brut
+### Raccourci : texte brut
 
 ```rust
 use runique::prelude::*;
@@ -74,7 +74,7 @@ use runique::prelude::*;
 dispatch_email("user@example.com", "Bienvenue", "Votre compte a été créé.").await?;
 ```
 
-### Builder complet — HTML, templates, reply-to
+### Builder complet : HTML, templates, reply-to
 
 ```rust
 use runique::prelude::Email;
@@ -165,7 +165,7 @@ pub async fn register(mut request: Request) -> AppResult<Response> {
 }
 ```
 
-> **Erreurs d'envoi** : `.send()` et `dispatch_email` retournent `Result<(), String>`. En production, logue l'erreur et continue — un email raté ne doit pas planter la requête.
+> **Erreurs d'envoi** : `.send()` et `dispatch_email` retournent `Result<(), String>`. En production, logue l'erreur et continue : un email raté ne doit pas planter la requête.
 
 ---
 

@@ -31,7 +31,7 @@ pub fn schema() -> runique::schema::ModelSchema {
 ### Méthodes utilisées par les formulaires
 
 - `fill_form(form, fields, exclude)` : remplit un formulaire `#[form(schema = ...)]` à partir du schéma ;
-- `enforce_limits(form)` : appelée après `customize`, vérifie que le formulaire n'a pas desserré ce que le modèle déclare (`min_length`, `max_length`, `min`, `max`, chiffres d'un `decimal`, type entier, champ mot de passe) — sinon panic. Elle tourne à chaque construction du formulaire : l'erreur apparaît à la première requête qui l'utilise, pas au démarrage. Resserrer une limite reste permis.
+- `enforce_limits(form)` : appelée après `customize`, vérifie que le formulaire n'a pas desserré ce que le modèle déclare (`min_length`, `max_length`, `min`, `max`, chiffres d'un `decimal`, type entier, champ mot de passe), et panique sinon. Elle tourne à chaque construction du formulaire : l'erreur apparaît à la première requête qui l'utilise, pas au démarrage. Resserrer une limite reste permis.
 
 ### Comportement de `fill_form`
 

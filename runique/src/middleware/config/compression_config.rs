@@ -15,7 +15,7 @@ type CompressWhen =
 /// On by default, with tower-http's own defaults (32 bytes, `CompressionLevel::Default`).
 /// Images, Server-Sent Events and gRPC responses are never compressed.
 ///
-/// # Example — bigger threshold, cheaper level
+/// # Example: bigger threshold, cheaper level
 /// ```rust,ignore
 /// use runique::tower_http::CompressionLevel;
 ///
@@ -24,7 +24,7 @@ type CompressWhen =
 /// })
 /// ```
 ///
-/// # Example — a reverse proxy already compresses
+/// # Example: a reverse proxy already compresses
 /// ```rust,ignore
 /// m.with_compression(|c| c.enabled(false))
 /// ```

@@ -6,7 +6,7 @@ use runique::axum::{
 };
 use runique::tower_sessions::Session;
 
-/// Route de bascule de template dashboard — spécifique à la démo.
+/// Route de bascule de template dashboard, spécifique à la démo.
 ///
 /// - Sans override session → passe au template Runique par défaut
 /// - Avec override session → supprime l'override (retour au template configuré)

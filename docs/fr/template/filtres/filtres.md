@@ -15,9 +15,9 @@
 |------------|--------------------------------------------------|----------------------------------|
 | `markdown` | Convertit du Markdown en HTML, sanitisé (anti-XSS) | `{{ page.content \| markdown }}` |
 
-> Le filtre `markdown` déclare `is_safe()` — son HTML est émis sans échappement, `\| safe` est inutile et n'a pas besoin d'être ajouté manuellement.
+> Le filtre `markdown` déclare `is_safe()` : son HTML est émis sans échappement, sans `\| safe` à ajouter.
 >
-> La sortie est **sanitisée via ammonia** : le HTML brut dangereux (`<script>`, gestionnaires `on*`) et les URL `javascript:` / `data:` des liens et images sont supprimés. Le Markdown légitime (titres, tables, listes, liens, images, code) est préservé — un Markdown rédigé par un utilisateur peut donc être rendu sans risque.
+> La sortie est **sanitisée via ammonia** : le HTML brut dangereux (`<script>`, gestionnaires `on*`) et les URL `javascript:` / `data:` des liens et images sont supprimés. Le Markdown légitime (titres, tables, listes, liens, images, code) est conservé : un Markdown rédigé par un utilisateur peut donc être rendu sans risque.
 
 ---
 
@@ -28,9 +28,9 @@
 | `sanitize`  | Re-sanitise du HTML rich stocké et le rend en HTML        | `{{ entry.description \| sanitize }}` |
 | `plaintext` | Strip de tous les tags + décodage des entités → texte brut | `{{ entry.description \| plaintext }}` |
 
-> `sanitize` relance **ammonia au moment du rendu** ; comme `markdown`, il déclare `is_safe()` directement (pas de `\| safe` à ajouter), donc le HTML émis est toujours fraîchement nettoyé — la sanitisation se fait à la **sortie**, sans jamais faire confiance à ce qui est stocké. À utiliser pour afficher un champ rich-text en HTML rendu.
+> `sanitize` relance **ammonia au moment du rendu** ; comme `markdown`, il déclare `is_safe()` directement (pas de `\| safe` à ajouter), donc le HTML émis est toujours fraîchement nettoyé : la sanitisation se fait à la **sortie**, sans jamais faire confiance à ce qui est stocké. À utiliser pour afficher un champ rich-text en HTML rendu.
 >
-> `plaintext` projette une valeur en texte brut via le sanitizer strict (tags retirés, entités décodées). Il reste **auto-échappé** (pas de `\| safe`), donc un `&gt;` stocké s'affiche `>`. À utiliser pour les aperçus — ex. cellules de liste — où du HTML bloc rendu casserait la mise en page.
+> `plaintext` projette une valeur en texte brut via le sanitizer strict (tags retirés, entités décodées). Il reste **auto-échappé** (pas de `\| safe`), donc un `&gt;` stocké s'affiche `>`. À utiliser pour les aperçus (cellules de liste, par exemple), où du HTML bloc rendu casserait la mise en page.
 >
 > Les vues admin detail/list les emploient automatiquement pour les colonnes classées comme contenu rich ; tu les appelles rarement à la main.
 
@@ -44,7 +44,7 @@
 | `form(field='xxx')` | Rendu d'un seul champ | `{{ nom_form \| form(field='email') }}` |
 | `csrf_field` | Génère un input hidden CSRF | `{{ csrf_token \| csrf_field }}` |
 
-Les trois déclarent `is_safe()` — leur sortie est émise sans échappement, `\| safe` est inutile.
+Les trois déclarent `is_safe()` : leur sortie est émise sans échappement, sans `\| safe` à ajouter.
 
 ---
 

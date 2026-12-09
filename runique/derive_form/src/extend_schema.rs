@@ -364,7 +364,7 @@ pub(crate) fn generate_entity(dsl: &ExtendDsl) -> TokenStream2 {
 }
 
 /// `ModelMeta` of an extended framework table: the base table's own rules,
-/// copied, never weakened — extending the accounts adds columns, not powers.
+/// copied, never weakened: extending the accounts adds columns, not powers.
 /// The admin rejects at boot an accounts model that lacks them anyway.
 fn generate_model_meta(table: &str) -> TokenStream2 {
     let rules = match table {

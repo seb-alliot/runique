@@ -1,4 +1,4 @@
-//! Staging steps — progressive configuration of the app before `build()` (core, middlewares, admin, static, CSP).
+//! Staging steps: progressive configuration of the app before `build()` (core, middlewares, admin, static, CSP).
 #[cfg(feature = "admin")]
 pub mod admin;
 mod applicator;

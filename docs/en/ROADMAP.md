@@ -1,6 +1,6 @@
 🌍 **Languages**: [English](ROADMAP.md) | [Français](../fr/ROADMAP.fr.md)
 
-# Runique — Roadmap
+# Runique: roadmap
 
 Few things at a time, each one shipped finished. What has already shipped is in the
 [CHANGELOG](CHANGELOG.md).

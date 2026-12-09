@@ -1,5 +1,5 @@
 //! `TempDir` : un dossier sous le répertoire temporaire du système, supprimé
-//! quand le garde est relâché — y compris quand le test échoue avant sa fin.
+//! quand le garde est relâché, y compris quand le test échoue avant sa fin.
 
 use std::path::{Path, PathBuf};
 

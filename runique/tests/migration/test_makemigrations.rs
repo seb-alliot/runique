@@ -1,4 +1,4 @@
-//! Tests — migration/makemigrations.rs
+//! Tests : migration/makemigrations.rs
 //! Couvre : seaorm_alter_module_name, seaorm_alter_file_path,
 //!          parse_create_file,
 //!          destructive_items

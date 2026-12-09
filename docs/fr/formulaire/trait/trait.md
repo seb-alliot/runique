@@ -83,27 +83,27 @@ clear()                      → [optionnel] vide le formulaire après traitemen
 
 **Référence des méthodes :**
 
-**`register_fields(form)`** — Déclare les champs du formulaire.
+**`register_fields(form)`** : déclare les champs du formulaire.
 
-**`from_form(form)`** — Construit l'instance depuis un `Forms`.
+**`from_form(form)`** : construit l'instance depuis un `Forms`.
 
-**`forms()` / `forms_mut()`** — Accesseurs de bas niveau vers le `Forms` interne (utile pour le rendu ou la configuration dynamique des champs). Ne pas utiliser pour extraire les données.
+**`forms()` / `forms_mut()`** : accesseurs de bas niveau vers le `Forms` interne (utile pour le rendu ou la configuration dynamique des champs). Ne pas utiliser pour extraire les données.
 
-**`clean_field(name)`** *(optionnel)* — Validation métier par champ individuel. Retourne `bool`. Appelée pour **chaque** champ après les `validate()`, y compris pour un champ dont la validation standard a échoué (vide, mauvais format) : testez la valeur avant de poser une erreur, sinon vous remplacez le message standard.
+**`clean_field(name)`** *(optionnel)* : validation métier par champ individuel. Retourne `bool`. Appelée pour **chaque** champ après les `validate()`, y compris pour un champ dont la validation standard a échoué (vide, mauvais format) : testez la valeur avant de poser une erreur, sinon vous remplacez le message standard.
 
-**`clean()`** *(optionnel)* — Validation croisée entre plusieurs champs. Retourne `Result<(), StrMap>`. Appelée seulement si tous les champs sont valides **et** si chaque `clean_field` a renvoyé `true`. Elle voit encore les mots de passe en clair : `finalize()` vient après.
+**`clean()`** *(optionnel)* : validation croisée entre plusieurs champs. Retourne `Result<(), StrMap>`. Appelée seulement si tous les champs sont valides **et** si chaque `clean_field` a renvoyé `true`. Elle voit encore les mots de passe en clair : `finalize()` vient après.
 
-**`is_valid()`** — Orchestre le pipeline complet. Peut être appelé sur GET comme sur POST : retourne `false` sans poser d'erreurs si aucune donnée n'a été soumise (premier affichage), valide normalement sinon.
+**`is_valid()`** : orchestre le pipeline complet. Peut être appelé sur GET comme sur POST : retourne `false` sans poser d'erreurs si aucune donnée n'a été soumise (premier affichage), valide normalement sinon.
 
-**`save(&db)` / `delete(&db)`** — Sur le formulaire validé rendu par `try_form`, pour un formulaire relié à une entité : écrit la ligne, rend `Ok(form)` ou `Err(form)`. Voir « Écriture » plus bas.
+**`save(&db)` / `delete(&db)`** : sur le formulaire validé rendu par `try_form`, pour un formulaire relié à une entité : écrit la ligne, rend `Ok(form)` ou `Err(form)`. Voir « Écriture » plus bas.
 
-**`database_error(&err)`** — Analyse une erreur DB et la positionne sur le bon champ. `ValidationForm::save` l'appelle déjà : le `Err(form)` revient avec l'erreur. À appeler soi-même seulement après une écriture maison qui renvoie un `DbErr`.
+**`database_error(&err)`** : analyse une erreur DB et la positionne sur le bon champ. `ValidationForm::save` l'appelle déjà : le `Err(form)` revient avec l'erreur. À appeler soi-même seulement après une écriture maison qui renvoie un `DbErr`.
 
-**`clear()`** — Vide toutes les valeurs des champs (hors CSRF et nom du formulaire) et remet `submitted` à `false`. À appeler après avoir lu les données nettoyées, avant un redirect ou un re-rendu vide.
+**`clear()`** : vide toutes les valeurs des champs (hors CSRF et nom du formulaire) et remet `submitted` à `false`. À appeler après avoir lu les données nettoyées, avant un redirect ou un re-rendu vide.
 
 ---
 
-## Accès aux données — `cleaned_*()`
+## Accès aux données : `cleaned_*()`
 
 Après `is_valid()`, accédez aux données via les méthodes `cleaned_*` du trait :
 
@@ -121,7 +121,7 @@ Ces méthodes sont **whitelistées** : elles retournent `None` si le champ n'est
 
 ---
 
-## Surcharge des champs — affichage et contraintes
+## Surcharge des champs : affichage et contraintes
 
 Ces méthodes permettent de modifier le comportement d'un champ **après** `register_fields()`, sans toucher à sa déclaration. Elles sont chainables et disponibles sur le trait `RuniqueForm` directement.
 
@@ -156,7 +156,7 @@ if let Err(msg) = form.max_size("photo", FileSize::mb(6)) {
 
 ---
 
-## Nom du formulaire — plusieurs formulaires sur une page
+## Nom du formulaire : plusieurs formulaires sur une page
 
 `request.form("nom")` construit le formulaire et lui donne son nom. Ce nom est rendu dans un champ caché `runique_form` (en premier, avant le CSRF), et préfixe les `id` HTML des champs (`id_nom-champ`). Le formulaire n'est **rempli** avec les données de la requête que si celle-ci renvoie **ce même nom** ; `try_form` ne valide que ce formulaire-là. Sur une page qui affiche plusieurs formulaires :
 
@@ -173,13 +173,13 @@ let email_form = ValidationForm::try_form(request.form::<EmailForm>("email"), &r
 
 ---
 
-## `is_valid()` — appel sur GET et POST
+## `is_valid()` : appel sur GET et POST
 
-`is_valid()` valide indifféremment sur GET et POST, mais **ne regarde jamais la méthode HTTP** — c'est `ValidationForm::try_form(form, &request)` qui décide, via `allow_get`/`allow_post`, si la validation doit même être tentée. Par défaut `allow_get` est `false` (protection CSRF : GET est la seule méthode exemptée, un formulaire mutant ne doit jamais s'auto-valider dessus). Un formulaire de recherche en lecture seule est le cas qui doit **explicitement** lever cette garde :
+`is_valid()` valide indifféremment sur GET et POST, mais **ne regarde jamais la méthode HTTP** : c'est `ValidationForm::try_form(form, &request)` qui décide, via `allow_get`/`allow_post`, si la validation doit même être tentée. Par défaut `allow_get` est `false` (protection CSRF : GET est la seule méthode exemptée, un formulaire mutant ne doit jamais s'auto-valider dessus). Un formulaire de recherche en lecture seule est le cas qui doit **explicitement** lever cette garde :
 
-- **Premier GET (formulaire vide)** — `allow_get` retombe sur `is_submitted()` → `false`, `try_form` renvoie `Err` sans tenter la validation, aucune erreur posée. Le template affiche un formulaire propre.
-- **GET avec query params (formulaire de recherche)** — `is_submitted()` → `true`, `try_form` valide et renvoie `Ok`. Permet de faire des recherches via GET sans code supplémentaire.
-- **POST** — comportement standard : valide, pose les erreurs sur les champs si invalide (nécessite aussi un `allow_post` qui l'autorise — le défaut couvre déjà ce cas).
+- **Premier GET (formulaire vide)** : `allow_get` retombe sur `is_submitted()` → `false`, `try_form` renvoie `Err` sans tenter la validation, aucune erreur posée. Le template affiche un formulaire propre.
+- **GET avec query params (formulaire de recherche)** : `is_submitted()` → `true`, `try_form` valide et renvoie `Ok`. Permet de faire des recherches via GET sans code supplémentaire.
+- **POST** : comportement standard : valide, pose les erreurs sur les champs si invalide (il faut aussi un `allow_post` qui l'autorise, ce que fait déjà le défaut).
 
 ```rust
 impl RuniqueForm for SearchForm {
@@ -220,15 +220,15 @@ pub async fn search(mut request: Request) -> AppResult<Response> {
 
 L'appel `form.is_valid().await` déclenche **5 étapes dans l'ordre** (uniquement si le formulaire est soumis) :
 
-1. **Validation des champs** — Chaque champ exécute son `validate()` : requis, longueur, format (email via `validator`, URL via `validator`, JSON via `serde_json`, UUID via `uuid`, IP via `std::net::IpAddr`…)
-2. **`clean_field(name)`** — Validation métier par champ, appelée pour **chaque** champ après l'étape 1, même pour un champ dont la validation standard a échoué
-3. **`clean()`** — Validation croisée sur l'ensemble du formulaire (ex: `mdp1 == mdp2`), seulement si les étapes 1 et 2 ont tout accepté ; les mots de passe sont encore en clair à cette étape
-4. **`finalize()`** — Transformations finales (hachage automatique des champs `Password` si la config globale est en mode `Auto`, préparation des chemins d'upload)
-5. **Contrôle de type** — Chaque champ relié à une colonne doit se lire au type de cette colonne : un formulaire valide est un formulaire que l'écriture ne peut pas refuser sur un type
+1. **Validation des champs** : chaque champ exécute son `validate()` : requis, longueur, format (email via `validator`, URL via `validator`, JSON via `serde_json`, UUID via `uuid`, IP via `std::net::IpAddr`…)
+2. **`clean_field(name)`** : validation métier par champ, appelée pour **chaque** champ après l'étape 1, même pour un champ dont la validation standard a échoué
+3. **`clean()`** : validation croisée sur l'ensemble du formulaire (ex: `mdp1 == mdp2`), seulement si les étapes 1 et 2 ont tout accepté ; les mots de passe sont encore en clair à cette étape
+4. **`finalize()`** : transformations finales (hachage automatique des champs `Password` si la config globale est en mode `Auto`, préparation des chemins d'upload)
+5. **Contrôle de type** : chaque champ relié à une colonne doit se lire au type de cette colonne : un formulaire valide est un formulaire que l'écriture ne peut pas refuser sur un type
 
 ---
 
-## `clean_field` — validation métier par champ
+## `clean_field` : validation métier par champ
 
 `clean_field` est appelée pour chaque champ après les validations standard, que celles-ci aient réussi ou non. Elle permet d'implémenter une règle métier sur un champ précis (unicité, format personnalisé, valeur interdite…).
 
@@ -258,11 +258,11 @@ impl RuniqueForm for UsernameForm {
 
 > **💡** `clean_field` est idéale pour les règles isolées sur un champ : valeur interdite, format personnalisé, vérification d'unicité légère. Pour les règles qui impliquent plusieurs champs à la fois, utilisez `clean()`.
 >
-> **⚠️ Ne pas appeler `clean_field` depuis `clean`** : le pipeline garantit que `clean_field` s'est déjà exécuté pour chaque champ avant l'appel de `clean`. Rappeler `clean_field` depuis `clean` serait redondant et risquerait de poser une erreur en double sur un champ. De plus, `clean` n'est invoquée que si tous les `clean_field` ont retourné `true` — depuis `clean`, tous les champs sont déjà individuellement valides.
+> **⚠️ Ne pas appeler `clean_field` depuis `clean`** : le pipeline garantit que `clean_field` s'est déjà exécuté pour chaque champ avant l'appel de `clean`. Rappeler `clean_field` depuis `clean` serait redondant et risquerait de poser une erreur en double sur un champ. De plus, `clean` n'est invoquée que si tous les `clean_field` ont retourné `true` : dans `clean`, chaque champ est déjà valide à lui seul.
 
 ---
 
-## `clean` — validation croisée
+## `clean` : validation croisée
 
 `clean` est appelée une fois que **tous** les champs ont passé leur validation (standard + `clean_field`). Elle permet de croiser les valeurs de plusieurs champs.
 
@@ -291,14 +291,14 @@ impl RuniqueForm for RegisterForm {
 }
 ```
 
-> **⚠️ Important** : Les champs `Password` sont hachés lors de `finalize()` uniquement si la config globale est `PasswordConfig::Auto` (mode par défaut) **et** que `.no_hash()` n'a pas été appliqué au champ. En mode `Manual`, `Delegated` ou `Custom`, `finalize()` ne hache pas — c'est à l'application de le faire.
-> Utilisez `clean()` pour toute comparaison de mots de passe en clair — c'est la seule étape où ils sont encore lisibles.
+> **⚠️ Important** : Les champs `Password` sont hachés lors de `finalize()` uniquement si la config globale est `PasswordConfig::Auto` (mode par défaut) **et** que `.no_hash()` n'a pas été appliqué au champ. En mode `Manual`, `Delegated` ou `Custom`, `finalize()` ne hache pas : c'est à l'application de le faire.
+> Utilisez `clean()` pour toute comparaison de mots de passe en clair : c'est la seule étape où ils sont encore lisibles.
 >
-> **Formulaire de connexion (login)** : le champ password ne doit **pas** être haché — il sera comparé au hash stocké en base. Désactivez le hachage automatique avec `.no_hash()` : `TextField::password("password").no_hash().required()`
+> **Formulaire de connexion (login)** : le champ password ne doit **pas** être haché : il est comparé au hash stocké en base. Désactivez le hachage automatique avec `.no_hash()` : `TextField::password("password").no_hash().required()`
 
 ---
 
-## Écriture — `save` et `delete`
+## Écriture : `save` et `delete`
 
 Un formulaire relié à une entité (`model!{}`, `extend!{}`, `#[form(schema = …)]`) s'écrit depuis le formulaire validé que rend `ValidationForm::try_form`. Runique parcourt ses champs et écrit la ligne : aucune méthode d'écriture à implémenter. Un formulaire sans entité n'a ni `save` ni `delete` : son handler fait le travail après `try_form`.
 
@@ -327,7 +327,7 @@ match ValidationForm::try_form(form, &request).await {
 
 La clé est cherchée dans les paramètres de la route, par le nom donné à `try_form` :
 
-1. `{<nom>_<clé>}` — par exemple `{article_id}` pour le formulaire `"article"` ;
+1. `{<nom>_<clé>}`, par exemple `{article_id}` pour le formulaire `"article"` ;
 2. sinon aucune : `save` crée la ligne.
 
 Un `{id}` tout court n'est pas la ligne du formulaire. Sur `/articles/{id}/commenter`, c'est l'identifiant de l'article : le formulaire `"commentaire"` crée donc un commentaire, et le handler lit l'article avec `request.get_path_as::<Pk>("id")`.
@@ -337,21 +337,21 @@ Avec une clé, `save` met à jour cette ligne ; `delete` exige une clé. Une cl�
 ### Ce qui est écrit
 
 - **Hors admin** : SeaORM écrit (`insert` en création, `ActiveModel::save()` en mise à jour) ; le comportement du modèle (`ActiveModelBehavior::before_save` / `after_save`, `auto_now`) s'exécute. Tous les champs déclarés par le formulaire sont écrits, colonnes secrètes comprises : un champ mot de passe ne l'est que sous la forme de son hash (jamais le texte saisi, jamais un champ `.no_hash()`), et laissé vide en mise à jour, il garde l'ancienne valeur. Les champs verrouillés (`readonly`, `disabled`) ne sont jamais écrits. Une colonne qui n'est pas un champ est écrite seulement si le code lui a donné une valeur par `add_value`. Un champ verrouillé n'est pas non plus rempli depuis la requête : `cleaned()` renvoie la valeur posée par le code, jamais celle qu'un visiteur aurait renvoyée. Vérifier que l'utilisateur a le droit de toucher la ligne est le rôle du handler, comme pour `search!`.
-- **Dans l'admin** (panneau et routes déclarées `admin`) : la porte écrit, au nom du compte vérifié — droits, propriétaire, historique, dans une transaction. Les colonnes secrètes n'y sont jamais écrites.
+- **Dans l'admin** (panneau et routes déclarées `admin`) : la porte écrit, au nom du compte vérifié, avec droits, propriétaire et historique dans une transaction. Les colonnes secrètes n'y sont jamais écrites.
 
 ### Où placer la logique métier
 
 - Valeurs à vérifier ou ajuster : `clean_field`, `clean`.
-- Valeurs imposées par le code (compte connecté, ligne parente) : `add_value` avant `try_form`, sur une colonne qui n'est pas un champ — voir [Colonnes posées par le code](/docs/fr/formulaire/helpers).
+- Valeurs imposées par le code (compte connecté, ligne parente) : `add_value` avant `try_form`, sur une colonne qui n'est pas un champ (voir [Colonnes posées par le code](/docs/fr/formulaire/helpers)).
 - Effets extérieurs (email, cache) et écritures dans d'autres tables : dans le handler, après un `save` réussi.
 
 ---
 
-## `clear()` — vider le formulaire après traitement
+## `clear()` : vider le formulaire après traitement
 
 `clear()` vide toutes les valeurs des champs (hors token CSRF) et remet `submitted` à `false`.
 
-Accessible partout où `self` est `&mut Self` — dans un handler ou dans une méthode du formulaire lui-même.
+Accessible partout où `self` est `&mut Self` : dans un handler ou dans une méthode du formulaire lui-même.
 
 ### Depuis un handler
 
@@ -371,7 +371,7 @@ if let Ok(validated) = ValidationForm::try_form(form, &request).await {
 
 ### Depuis le formulaire lui-même (`save(&mut self)`)
 
-Passer `save` en `&mut self` permet d'encapsuler le clear directement — le handler n'a rien à faire :
+Passer `save` en `&mut self` permet d'encapsuler le clear directement, et le handler n'a rien à faire :
 
 ```rust
 impl BlogForm {
@@ -395,10 +395,10 @@ impl BlogForm {
 
 ### Où `clear()` ne peut pas être appelé
 
-- Dans une méthode `&self` (lecture seule) — ne compile pas
-- Dans `clean()` ou `clean_field()` — s'exécutent **pendant** `is_valid()`, avant que les données soient lues par `save()` ; appeler `clear()` ici viderait le formulaire avant la sauvegarde
+- Dans une méthode `&self` (lecture seule) : ne compile pas
+- Dans `clean()` ou `clean_field()` : s'exécutent **pendant** `is_valid()`, avant que les données soient lues par `save()` ; appeler `clear()` ici viderait le formulaire avant la sauvegarde
 
-> **💡 Avec redirect (PRG)** : si le handler redirige après succès (`Redirect::to(...)`), `clear()` n'est pas nécessaire — la nouvelle requête GET crée automatiquement une instance fraîche et vide.
+> **💡 Avec redirect (PRG)** : si le handler redirige après succès (`Redirect::to(...)`), `clear()` n'est pas nécessaire : la nouvelle requête GET crée une instance fraîche et vide.
 
 ---
 

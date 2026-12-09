@@ -228,7 +228,7 @@ pub async fn is_authenticated(session: &Session) -> bool {
         .is_some()
 }
 
-/// The id the session was signed in with — for the middlewares that reload
+/// The id the session was signed in with, for the middlewares that reload
 /// the account. Handlers read `request.user`, the account as the database has it.
 pub(crate) async fn get_user_id(session: &Session) -> Option<Pk> {
     session
@@ -574,7 +574,7 @@ mod login_error_tests {
     }
 }
 
-/// Logs out a user — removes the memory session and the DB entry if provided.
+/// Logs out a user: removes the memory session and the DB entry if provided.
 /// Does nothing when no one is logged in.
 /// Whether this session was opened under the account's current version. A
 /// session holding none counts as version 0, so it ends with the account's

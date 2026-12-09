@@ -71,7 +71,7 @@ What it is for: grouping a small set of functions, or the test module at the bot
 
 ## 3. Module in a separate file
 
-### 3.1 — Declare, then write the file
+### 3.1 Declare, then write the file
 
 ```rust
 // src/main.rs
@@ -91,7 +91,7 @@ pub fn square_area(side: f64) -> f64 {
 
 A `.rs` file that is declared by **no** `mod` is not compiled at all: its errors do not even show up.
 
-### 3.2 — Module with submodules: two layouts
+### 3.2 Module with submodules: two layouts
 
 ```
 Layout 1 (2018+ edition, recommended)         Layout 2 (historical)
@@ -104,7 +104,7 @@ src/                                          src/
 
 Both are equivalent for the compiler. The first avoids having ten `mod.rs` tabs open in the editor; the second keeps the whole module in a single folder. Pick one and stick to it across the whole project (you cannot have both `geometry.rs` and `geometry/mod.rs`).
 
-### 3.3 — Custom path
+### 3.3 Custom path
 
 ```rust
 #[path = "tools/old_code.rs"]
@@ -170,7 +170,7 @@ use crate::utils::clean;      // import: in each file that uses it
 
 ## 6. Visibility
 
-### 6.1 — Private by default
+### 6.1 Private by default
 
 Every item (function, struct, module, constant, trait) is private by default: visible in the module where it is defined **and its descendants**.
 
@@ -193,7 +193,7 @@ fn main() {
 
 The rule reads in one direction: a module sees upward (its ancestors), not downward (the private items of its children).
 
-### 6.2 — The levels
+### 6.2 The levels
 
 ```rust
 // These declarations are in a submodule of crate::auth
@@ -214,13 +214,13 @@ fn private() {}
 | `pub(crate)` | the whole crate | tools internal to the library |
 | `pub` | everyone | public API |
 
-### 6.3 — What restricted visibility is for
+### 6.3 What restricted visibility is for
 
 Everything that is `pub` in a published library is part of its **API**: changing it breaks compatibility. Everything that is `pub(crate)` or more restricted can be renamed or removed freely.
 
 Runique uses this for a security guarantee: the `Authorized` permission proof has a `pub(in crate::auth::gate)` constructor. Only the module that decides permissions can build one; any other code, even inside the crate, has to go through it.
 
-### 6.4 — `pub` in a private module
+### 6.4 `pub` in a private module
 
 ```rust
 mod internal {
@@ -232,7 +232,7 @@ mod internal {
 
 ## 7. Visibility of structs and enums
 
-### 7.1 — Struct: each field has its own visibility
+### 7.1 Struct: each field has its own visibility
 
 ```rust
 pub mod bank {
@@ -262,7 +262,7 @@ fn main() {
 
 Making `Account` public does not make its fields public. A single private field forces the other modules to go through a constructor.
 
-### 7.2 — Enum: all or nothing
+### 7.2 Enum: all or nothing
 
 ```rust
 pub mod network {
@@ -277,7 +277,7 @@ let e = network::State::Connected;
 
 A public enum exposes all its variants and all their data. To hide a representation, wrap it in a struct with a private field.
 
-### 7.3 — Methods
+### 7.3 Methods
 
 Methods have their own visibility: an `impl` on a public type can contain private methods.
 
@@ -291,7 +291,7 @@ impl bank::Account {
 
 ## 8. Paths
 
-### 8.1 — Absolute or relative
+### 8.1 Absolute or relative
 
 ```rust
 // Absolute: from the root of the crate
@@ -310,7 +310,7 @@ serde_json::to_string(&x);
 ::serde_json::to_string(&x);  // :: forces an external crate in case of ambiguity with a local module
 ```
 
-### 8.2 — Which one to choose
+### 8.2 Which one to choose
 
 - `crate::`: stable if the current file moves; it is the most readable form in a medium-sized project.
 - `super::`: handy in a submodule that uses its parent, especially `use super::*;` in tests.
@@ -331,7 +331,7 @@ use super::Config;                                 // from the parent
 use self::internal::tool;                          // from a submodule
 ```
 
-### 9.1 — Scope of a `use`
+### 9.1 Scope of a `use`
 
 A `use` applies to the **module** (or block) where it is written, not to its submodules.
 
@@ -349,7 +349,7 @@ fn f() {
 }
 ```
 
-### 9.2 — Resolving a name conflict
+### 9.2 Resolving a name conflict
 
 ```rust
 use std::fmt;
@@ -364,7 +364,7 @@ use std::fmt::Result as FmtResult;
 fn c() -> FmtResult { Ok(()) }
 ```
 
-### 9.3 — Importing a trait for its methods
+### 9.3 Importing a trait for its methods
 
 ```rust
 use std::io::Write;     // without this import, .write_all() does not exist
@@ -393,7 +393,7 @@ What the convention on functions is for: `fs::read_to_string` says where the fun
 
 ## 11. Re-exports and public API
 
-### 11.1 — `pub use`: exposing under a shorter path
+### 11.1 `pub use`: exposing under a shorter path
 
 ```rust
 // src/lib.rs
@@ -406,7 +406,7 @@ pub use auth::login::{login, logout};
 
 The internal organization (`forms::fields::...`) can change without breaking anyone: only the re-exported path is part of the API.
 
-### 11.2 — A prelude
+### 11.2 A prelude
 
 ```rust
 // src/prelude.rs
@@ -427,7 +427,7 @@ use my_lib::prelude::*;
 
 This is what `runique::prelude` does: a single import gives access to the common types. Keep the prelude for items that are really used everywhere, otherwise it clashes with the user's own names.
 
-### 11.3 — Re-exporting a dependency
+### 11.3 Re-exporting a dependency
 
 ```rust
 // src/lib.rs
@@ -436,7 +436,7 @@ pub use sea_orm;          // users write my_lib::sea_orm::...
 
 What it is for: the user does not have to declare the dependency themselves, and they use **exactly** the version your library uses. Without this, if they declare another version, the types of one are not the types of the other.
 
-### 11.4 — Hiding from the documentation
+### 11.4 Hiding from the documentation
 
 ```rust
 #[doc(hidden)]
@@ -487,7 +487,7 @@ mod tests {
 
 ## 13. Library and binaries
 
-### 13.1 — One package, several crates
+### 13.1 One package, several crates
 
 ```
 my_project/
@@ -506,7 +506,7 @@ cargo run                  # runs main.rs
 cargo run --bin import
 ```
 
-### 13.2 — The binary uses the library like a dependency
+### 13.2 The binary uses the library like a dependency
 
 ```rust
 // src/main.rs
@@ -519,7 +519,7 @@ fn main() {
 
 A binary is a **separate crate**: it only sees what is `pub` in the library. A `pub(crate)` item in `lib.rs` is invisible from `main.rs` or `src/bin/`. For a command-line tool to use it, it must be `pub`.
 
-### 13.3 — Why separate them
+### 13.3 Why separate them
 
 ```rust
 // Option 1: everything in main.rs — impossible to test with integration tests
@@ -537,7 +537,7 @@ fn main() {
 
 The second form lets the tests (`tests/*.rs`), the other binaries and other projects reuse the logic.
 
-### 13.4 — Several crates: the workspace
+### 13.4 Several crates: the workspace
 
 When a project contains several libraries (for example a framework, its procedural macros and a demo application), they are split into packages of the same workspace. See `cargo-dependances`, Workspaces section.
 
@@ -639,7 +639,7 @@ Reading: `database` is private to the crate, `save` is `pub(crate)` (usable by `
 
 ## 16. Exercises
 
-### Exercise 1 — split a file
+### Exercise 1: split a file
 
 Move this code into `src/maths.rs` and `src/maths/stats.rs`, and call it from `main.rs`.
 
@@ -669,7 +669,7 @@ pub fn square(x: i32) -> i32 { x * x }
 pub fn mean(v: &[f64]) -> f64 { v.iter().sum::<f64>() / v.len() as f64 }
 ```
 
-### Exercise 2 — minimal visibility
+### Exercise 2: minimal visibility
 
 In a library, `hash` must only be callable from the `auth` module and its submodules, `verify` from the whole crate, `login` by everyone. Give the declarations.
 
@@ -682,7 +682,7 @@ pub mod auth {
 }
 ```
 
-### Exercise 3 — short API
+### Exercise 3: short API
 
 Users write `my_lib::forms::fields::text::TextField`. Make it so they can write `my_lib::TextField` and `use my_lib::prelude::*;`, without moving the file.
 

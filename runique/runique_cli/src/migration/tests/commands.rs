@@ -1,5 +1,5 @@
 //! Written from cargo-mutants survivors (2026-10-08): the private steps of
-//! `run` — snapshot upgrades, lib.rs editing, ordering, guards.
+//! `run`: snapshot upgrades, lib.rs editing, ordering, guards.
 use std::{
     fs,
     hash::{DefaultHasher, Hash, Hasher},
@@ -558,7 +558,7 @@ fn lib_entries_are_read_whatever_the_layout() {
 
 /// No model of the project's own yet: the framework's migrations still
 /// land in the `lib.rs` that `sea-orm-cli migrate init` wrote, its
-/// placeholder gone — otherwise `migrate up` doesn't even compile.
+/// placeholder gone; otherwise `migrate up` doesn't even compile.
 fn without_any_model_the_framework_migrations_are_wired_in(engine: &TestEngine) {
     let (entities, migrations) = (temp("ent_none"), temp("mig_none"));
     let (e, m) = (entities.to_str().unwrap(), migrations.to_str().unwrap());

@@ -3,13 +3,13 @@ use serde::{Deserialize, Serialize};
 /// Allowed origins for a Permissions-Policy directive.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub enum PermissionValue {
-    /// `feature=()` — deny all origins.
+    /// `feature=()`: deny all origins.
     Deny,
-    /// `feature=(self)` — allow same origin only.
+    /// `feature=(self)`: allow same origin only.
     AllowSelf,
-    /// `feature=*` — allow any origin.
+    /// `feature=*`: allow any origin.
     AllowAny,
-    /// `feature=("https://a.com" "https://b.com")` — explicit allowlist.
+    /// `feature=("https://a.com" "https://b.com")`: explicit allowlist.
     AllowList(Vec<String>),
 }
 

@@ -109,7 +109,7 @@ pub fn routes() -> Routes {
 }
 ```
 
-> Avec les combinateurs Axum, seules les méthodes déclarées sont acceptées : toute autre méthode renvoie automatiquement `405 Method Not Allowed`. À l'inverse, `view!` accepte les cinq méthodes — c'est au handler de filtrer.
+> Avec les combinateurs Axum, seules les méthodes déclarées sont acceptées : toute autre méthode renvoie automatiquement `405 Method Not Allowed`. À l'inverse, `view!` accepte les cinq méthodes, et c'est au handler de filtrer.
 
 Les handlers par méthode ont la même signature que les autres handlers Runique :
 

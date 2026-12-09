@@ -1,5 +1,5 @@
 //! What the middleware builders configure reaches the responses of a real app
-//! in production mode — written from cargo-mutants survivors (2026-10-02):
+//! in production mode. Written from cargo-mutants survivors (2026-10-02):
 //! each builder below could be replaced by its default without a test failing.
 use std::net::SocketAddr;
 

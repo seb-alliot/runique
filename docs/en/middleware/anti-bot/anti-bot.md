@@ -1,6 +1,6 @@
 # Anti-Bot Honeypot
 
-Runique provides a honeypot middleware that automatically protects forms against simple bots — without any modification to your handlers.
+Runique provides a honeypot middleware that automatically protects forms against simple bots, with no change to your handlers.
 
 ## How it works
 
@@ -9,7 +9,7 @@ Runique provides a honeypot middleware that automatically protects forms against
 3. `Request::form()` reads it and adds the field to the rendered HTML (invisible via `hp.css`).
 4. On any method other than GET and HEAD (POST, PUT, PATCH, DELETE…), if the field is non-empty → `force_invalid = true` → `form.is_valid()` returns `false` immediately.
 
-The handler sees a normal form validation failure — no special case needed.
+The handler sees a normal form validation failure, with no special case.
 
 ## Activation
 
@@ -38,11 +38,11 @@ The `honeypot_html` key is also available directly in the Tera context if you ne
 | --- | --- |
 | Field name | Random hex-16, session-bound |
 | Rotation | New name per session (persists across GET/POST) |
-| Visibility | Hidden via external CSS (`hp.css`) — CSP-safe, no inline style |
+| Visibility | Hidden via external CSS (`hp.css`), CSP-safe, no inline style |
 | Bot resistance | Blocks form-fillers that fill all fields unconditionally |
-| Human impact | None — the field is invisible and ignored by browsers |
+| Human impact | None, the field is invisible and ignored by browsers |
 
-The field name has no recognizable prefix — a bot cannot skip it by pattern matching.
+The field name has no recognizable prefix, so a bot cannot skip it by pattern matching.
 
 ## Local testing constraint
 
@@ -52,7 +52,7 @@ The session cookie uses `Secure=true` in production (`RUNIQUE_ENV=prod`). On an 
 
 ## Slot
 
-`65` — right after CSRF (60), before the handler. Requires the session middleware (slot 50) to be active.
+`65`, right after CSRF (60), before the handler. Requires the session middleware (slot 50) to be active.
 
 ## Back to summary
 

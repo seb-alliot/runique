@@ -15,7 +15,7 @@
 | `{% form.xxx.field %}` | `{{ xxx \| form(field='field') }}` | Single field rendering |
 | `{% form.xxx.js %}` | `{{ xxx \| form(field='js') }}` | Form JS scripts (field-by-field rendering) |
 
-The `form` filter declares `is_safe()` — its HTML is emitted unescaped, `\| safe` is unnecessary.
+The `form` filter declares `is_safe()`: its HTML is emitted unescaped, with no `\| safe` needed.
 
 ---
 

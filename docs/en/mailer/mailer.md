@@ -1,4 +1,4 @@
-# Mailer — sending emails
+# Mailer: sending emails
 
 [← Back](/docs/en)
 
@@ -66,7 +66,7 @@ In both cases the admin shows "Email sending is not configured on this site: thi
 
 ## Sending an email
 
-### Shorthand — plain text
+### Shorthand: plain text
 
 ```rust
 use runique::prelude::*;
@@ -74,7 +74,7 @@ use runique::prelude::*;
 dispatch_email("user@example.com", "Welcome", "Your account has been created.").await?;
 ```
 
-### Full builder — HTML, templates, reply-to
+### Full builder: HTML, templates, reply-to
 
 ```rust
 use runique::prelude::Email;
@@ -165,7 +165,7 @@ pub async fn register(mut request: Request) -> AppResult<Response> {
 }
 ```
 
-> **Send errors:** `.send()` and `dispatch_email` return `Result<(), String>`. In production, log the error and continue — a failed email should not crash the request.
+> **Send errors:** `.send()` and `dispatch_email` return `Result<(), String>`. In production, log the error and continue: a failed email should not crash the request.
 
 ---
 

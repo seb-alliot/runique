@@ -1,4 +1,4 @@
-//! Tests — middleware/session/session_db.rs : RuniqueSessionStore
+//! Tests : middleware/session/session_db.rs (RuniqueSessionStore)
 
 use runique::middleware::session::session_db::RuniqueSessionStore;
 

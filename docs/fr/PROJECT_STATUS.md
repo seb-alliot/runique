@@ -1,4 +1,4 @@
-# État du projet — 4.1 et 4.2
+# État du projet : 4.1 et 4.2
 
 Ce qui reste à faire pour les deux prochaines versions. Un élément peut passer d'une version à l'autre en cours de route, s'il faut les livrer ensemble. La suite du projet est dans la [feuille de route](https://github.com/seb-alliot/runique/blob/main/docs/fr/ROADMAP.fr.md).
 

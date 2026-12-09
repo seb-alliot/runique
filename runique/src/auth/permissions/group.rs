@@ -1,4 +1,4 @@
-//! SeaORM entity `eihwaz_groupes` — admin permission groups.
+//! SeaORM entity `eihwaz_groupes`: admin permission groups.
 use sea_orm::entity::prelude::*;
 
 use crate::schema::{ModelSchema, PrimaryKeyDef, pk::Pk};

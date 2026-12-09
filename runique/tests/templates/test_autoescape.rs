@@ -1,4 +1,4 @@
-//! Tests — contrat d'échappement des filtres (Tera 2)
+//! Tests : contrat d'échappement des filtres (Tera 2)
 //!
 //! Depuis la migration Tera 2, la marque « ce HTML est sûr » ne vient plus d'un
 //! `| safe` injecté par regex dans le source des templates, mais de `is_safe()` +
@@ -51,7 +51,7 @@ fn test_plain_variable_is_escaped() {
 
 /// `plaintext` retire les balises puis décode les entités : un `&lt;` stocké
 /// redevient un vrai `<`, que Tera doit ré-échapper une fois. Le filtre ne
-/// déclare donc pas `is_safe()` — sinon il émettrait comme HTML le balisage
+/// déclare donc pas `is_safe()`, sinon il émettrait comme HTML le balisage
 /// qu'on vient justement de lui demander de neutraliser.
 #[test]
 fn test_plaintext_stays_escaped() {

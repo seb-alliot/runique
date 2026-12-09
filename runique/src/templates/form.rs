@@ -1,4 +1,4 @@
-//! Tera `form` filter — HTML rendering of a form field by name from context.
+//! Tera `form` filter: HTML rendering of a form field by name from context.
 use tera::{Error, Filter, Kwargs, State, TeraResult, Value};
 
 // Dans src/tera_function/form_filter.rs
@@ -156,7 +156,7 @@ fn get_honeypot_html(value: &Value) -> Option<String> {
 /// Source of the `{% form.x.js %}` accessor: the form's pre-rendered `<script>`
 /// block (real CSP nonce + resolved static URLs), produced once by
 /// `renderer::render_js` via the `js.html` template and serialized as `rendered_js`.
-/// Read as-is — never rebuilt here with literal `{% csp %}` / `{% static %}` tags:
+/// Read as-is, never rebuilt here with literal `{% csp %}` / `{% static %}` tags:
 /// the load-time preprocessor never sees this runtime string, so `| safe` would
 /// ship the raw tags to the browser.
 fn render_scripts(value: &Value) -> Option<String> {

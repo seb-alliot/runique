@@ -77,7 +77,7 @@ Les méthodes surchargent le défaut pour cette directive. Les directives non me
 
 ## Conserver le défaut
 
-Ne pas appeler `.with_permissions_policy` — le preset sécurisé s'applique automatiquement.
+Ne pas appeler `.with_permissions_policy` : le preset sécurisé s'applique automatiquement.
 
 ---
 

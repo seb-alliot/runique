@@ -1,4 +1,4 @@
-//! Tests — auth/user.rs : authenticate_admin()
+//! Tests : auth/user.rs (authenticate_admin())
 
 use runique::auth::authenticate_admin;
 

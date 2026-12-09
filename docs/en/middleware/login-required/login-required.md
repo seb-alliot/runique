@@ -4,7 +4,7 @@
 
 ---
 
-## Usage — route level
+## Usage: route level
 
 In `url.rs`, via the `RouterExt` trait:
 
@@ -63,7 +63,7 @@ fn login_required(
 ## Notes
 
 - This protection applies to **any logged-in user**, regardless of role
-- For the admin interface, Runique uses its own `admin_access` middleware (rank admin, dirigeant or superuser, or member of a group that opens the admin) — `login_required` is not needed on the admin side
+- For the admin interface, Runique uses its own `admin_access` middleware (rank admin, dirigeant or superuser, or member of a group that opens the admin); `login_required` is not needed on the admin side
 
 ---
 

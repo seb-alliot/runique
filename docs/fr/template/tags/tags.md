@@ -2,7 +2,7 @@
 
 Runique pré-traite les templates pour transformer une syntaxe Django-like en syntaxe Tera standard.
 
-## {% static %} — Assets statiques
+## {% static %} : assets statiques
 
 ```html
 <link rel="stylesheet" href='{% static "css/main.css" %}'>
@@ -18,7 +18,7 @@ En production, la balise ajoute aussi l'empreinte du fichier : `integrity="sha38
 
 ---
 
-## {% runique_static %} — Fichiers statiques de Runique
+## {% runique_static %} : fichiers statiques de Runique
 
 ```html
 <link rel="stylesheet" href='{% runique_static "css/auth.css" %}'>
@@ -28,7 +28,7 @@ Comme `{% static %}`, mais pour les fichiers fournis par Runique (admin, pages d
 
 ---
 
-## {% media %} — Fichiers médias (uploads)
+## {% media %} : fichiers médias (uploads)
 
 ```html
 <img src='{% media "avatars/photo.jpg" %}' alt="Photo de profil">
@@ -38,7 +38,7 @@ Comme `{% static %}`, mais pour les fichiers fournis par Runique (admin, pages d
 
 ### Avec une variable
 
-`{% static %}` et `{% media %}` acceptent aussi une **variable Tera**, sans guillemets — typiquement le chemin d'un fichier envoyé, enregistré en base :
+`{% static %}` et `{% media %}` acceptent aussi une **variable Tera**, sans guillemets, typiquement le chemin d'un fichier envoyé, enregistré en base :
 
 ```html
 <img src="{% media user.avatar %}" alt="Avatar">
@@ -48,7 +48,7 @@ Comme `{% static %}`, mais pour les fichiers fournis par Runique (admin, pages d
 
 ---
 
-## {% csrf %} — Protection CSRF
+## {% csrf %} : protection CSRF
 
 ```html
 <form method="post" action="/inscription">
@@ -59,11 +59,11 @@ Comme `{% static %}`, mais pour les fichiers fournis par Runique (admin, pages d
 
 **Transformé en :** `{% include "csrf.html" %}`
 
-> Non nécessaire dans les formulaires Runique (`{% form.xxx %}`) — le token CSRF est injecté automatiquement.
+> Non nécessaire dans les formulaires Runique (`{% form.xxx %}`) : le token CSRF est injecté automatiquement.
 
 ---
 
-## {% messages %} — Flash messages
+## {% messages %} : flash messages
 
 ```html
 {% messages %}
@@ -73,7 +73,7 @@ Comme `{% static %}`, mais pour les fichiers fournis par Runique (admin, pages d
 
 ---
 
-## {% csp %} — Nonce CSP
+## {% csp %} : nonce CSP
 
 ```html
 <script {% csp %}>
@@ -85,7 +85,7 @@ Comme `{% static %}`, mais pour les fichiers fournis par Runique (admin, pages d
 
 ---
 
-## {% link %} — Liens vers des routes nommées
+## {% link %} : liens vers des routes nommées
 
 ```html
 <a href='{% link "index" %}'>Accueil</a>
@@ -96,7 +96,7 @@ Comme `{% static %}`, mais pour les fichiers fournis par Runique (admin, pages d
 
 ---
 
-## {% form.xxx %} — Rendu de formulaire complet
+## {% form.xxx %} : rendu de formulaire complet
 
 ```html
 <form method="post" action="/inscription">
@@ -105,13 +105,13 @@ Comme `{% static %}`, mais pour les fichiers fournis par Runique (admin, pages d
 </form>
 ```
 
-**Transformé en :** `{{ inscription_form | form }}` (le filtre `form` déclare `is_safe()` — pas besoin de `| safe`)
+**Transformé en :** `{{ inscription_form | form }}` (le filtre `form` déclare `is_safe()`, pas besoin de `| safe`)
 
 Rend l'intégralité du formulaire : tous les champs HTML, les erreurs de validation, le token CSRF, et les scripts JS nécessaires.
 
 ---
 
-## {% form.xxx.champ %} — Rendu d'un champ isolé
+## {% form.xxx.champ %} : rendu d'un champ isolé
 
 ```html
 <form method="post" action="/inscription">
@@ -126,11 +126,11 @@ Rend l'intégralité du formulaire : tous les champs HTML, les erreurs de valida
 
 **Transformé en :** `{{ inscription_form | form(field='username') }}`
 
-> En rendu champ par champ, les scripts JS du formulaire ne sont **pas** injectés automatiquement (contrairement à `{% form.xxx %}` complet). Place-les explicitement avec `{% form.xxx.js %}` — voir ci-dessous.
+> En rendu champ par champ, les scripts JS du formulaire ne sont **pas** injectés automatiquement (contrairement à `{% form.xxx %}` complet). Place-les explicitement avec `{% form.xxx.js %}` (voir ci-dessous).
 
 ---
 
-## {% form.xxx.js %} — Scripts JS du formulaire
+## {% form.xxx.js %} : scripts JS du formulaire
 
 Émet le bloc `<script>` du formulaire : un par fichier déclaré via `add_js`, avec le nonce CSP de la requête, le hash SRI du fichier et l'URL statique résolue. À utiliser **uniquement en rendu champ par champ**, là où tu veux les scripts (typiquement juste avant `</form>`).
 
@@ -149,7 +149,7 @@ Rend l'intégralité du formulaire : tous les champs HTML, les erreurs de valida
 
 **Transformé en :** `{{ inscription_form | form(field='js') }}`
 
-> Inutile avec `{% form.xxx %}` (rendu complet) : les scripts y sont déjà inclus, en dernière position. Ne combine pas les deux — tu obtiendrais les `<script>` en double.
+> Inutile avec `{% form.xxx %}` (rendu complet) : les scripts y sont déjà inclus, en dernière position. Ne combine pas les deux, sinon tu obtiens les `<script>` en double.
 
 ---
 

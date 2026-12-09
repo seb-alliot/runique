@@ -1,4 +1,4 @@
-//! `build_handler_req` : construit le `runique::http::Request` directement —
+//! `build_handler_req` : construit le `runique::http::Request` directement,
 //! tests unitaires des handlers sans monter de serveur. Passe par
 //! `Prisme::for_test`, d'où la feature `test-utils`.
 //!

@@ -1,6 +1,6 @@
 # Autres exemples
 
-## Flash messages — tous les types
+## Flash messages : tous les types
 
 Les macros `success!`, `info!`, `warning!`, `error!` stockent le message en session : il s'affiche à la page **suivante**, donc après une redirection.
 

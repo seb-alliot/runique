@@ -1,5 +1,5 @@
 # L'Ownership et le Borrow en Rust
-> Qui possède une valeur, quand elle est libérée, comment la prêter — et toutes les façons de résoudre les erreurs du borrow checker.
+> Qui possède une valeur, quand elle est libérée, comment la prêter, et toutes les façons de résoudre les erreurs du borrow checker.
 
 ## Objectifs
 
@@ -35,7 +35,7 @@
 
 ## 1. Pile, tas et libération de la mémoire
 
-### 1.1 — La pile et le tas
+### 1.1 La pile et le tas
 
 - **La pile** (stack) : mémoire rapide, de taille connue à la compilation. Les entiers, booléens, tableaux de taille fixe, et les « en-têtes » des valeurs y vivent. Elle se libère automatiquement à la sortie de chaque fonction.
 - **Le tas** (heap) : mémoire allouée à l'exécution, de taille variable. Le contenu d'une `String`, d'un `Vec`, d'une `Box` y vit.
@@ -46,7 +46,7 @@ let s = String::from("hello");   // sur la pile : pointeur, longueur, capacité
                                  // sur le tas  : les octets "hello"
 ```
 
-### 1.2 — Le problème à résoudre
+### 1.2 Le problème à résoudre
 
 Une mémoire allouée sur le tas doit être libérée **exactement une fois** :
 
@@ -81,7 +81,7 @@ fn main() {
 
 ## 3. Portée et ordre de libération
 
-### 3.1 — Une portée par bloc
+### 3.1 Une portée par bloc
 
 ```rust
 fn main() {
@@ -94,7 +94,7 @@ fn main() {
 }                                  // a est libérée ici
 ```
 
-### 3.2 — Ordre inverse de déclaration
+### 3.2 Ordre inverse de déclaration
 
 ```rust
 struct Bruyant(&'static str);
@@ -117,7 +117,7 @@ fn main() {
 
 Les variables sont libérées dans l'**ordre inverse** de leur déclaration : une valeur déclarée après peut emprunter une valeur déclarée avant, celle-ci est donc toujours libérée en dernier. Les champs d'une struct sont libérés dans l'ordre de déclaration.
 
-### 3.3 — Libérer plus tôt
+### 3.3 Libérer plus tôt
 
 ```rust
 let gros = vec![0u8; 100_000_000];
@@ -134,7 +134,7 @@ fn traiter(_: &[u8]) {}
 
 ## 4. Le déplacement (move)
 
-### 4.1 — À l'affectation
+### 4.1 À l'affectation
 
 ```rust
 let s1 = String::from("hello");
@@ -145,7 +145,7 @@ println!("{s2}");
 
 Seul l'en-tête (pointeur, longueur, capacité) est recopié ; les octets sur le tas ne bougent pas. Si `s1` restait valide, deux variables posséderaient le même bloc et le libéreraient deux fois. Rust invalide donc `s1`.
 
-### 4.2 — En passant à une fonction
+### 4.2 En passant à une fonction
 
 ```rust
 fn prendre(s: String) {
@@ -159,7 +159,7 @@ fn main() {
 }
 ```
 
-### 4.3 — En renvoyant une valeur
+### 4.3 En renvoyant une valeur
 
 ```rust
 fn creer() -> String {
@@ -180,7 +180,7 @@ fn main() {
 
 Prendre puis rendre fonctionne, mais c'est lourd : une référence fait la même chose plus simplement (section 6).
 
-### 4.4 — Dans une collection, un champ, une closure
+### 4.4 Dans une collection, un champ, une closure
 
 ```rust
 let nom = String::from("Ada");
@@ -193,7 +193,7 @@ afficher();
 // println!("{titre}");             // ERREUR
 ```
 
-### 4.5 — Dans une boucle
+### 4.5 Dans une boucle
 
 ```rust
 let s = String::from("a");
@@ -205,7 +205,7 @@ for _ in 0..3 {
 fn prendre(_: String) {}
 ```
 
-### 4.6 — Déplacement partiel
+### 4.6 Déplacement partiel
 
 ```rust
 struct Personne { nom: String, age: u32 }
@@ -217,7 +217,7 @@ println!("{}", p.age);              // OK : age est encore là
 // let q = p;                       // ERREUR : p est incomplète
 ```
 
-### 4.7 — Déplacement conditionnel
+### 4.7 Déplacement conditionnel
 
 ```rust
 let s = String::from("a");
@@ -234,7 +234,7 @@ Le compilateur raisonne sur **tous** les chemins possibles : si un seul chemin d
 
 ## 5. `Copy` et `Clone`
 
-### 5.1 — `Copy` : copie implicite
+### 5.1 `Copy` : copie implicite
 
 ```rust
 let x = 5;
@@ -251,7 +251,7 @@ Un type `Copy` est copié bit à bit au lieu d'être déplacé. Sont `Copy` :
 
 Ne sont **pas** `Copy` : `String`, `Vec`, `Box`, `HashMap`, `&mut T`, et tout type qui implémente `Drop`.
 
-### 5.2 — `Clone` : copie explicite
+### 5.2 `Clone` : copie explicite
 
 ```rust
 let s1 = String::from("hello");
@@ -261,7 +261,7 @@ println!("{s1} {s2}");            // les deux sont valides
 
 `.clone()` est visible dans le code : c'est voulu, car une copie de données sur le tas a un coût.
 
-### 5.3 — Comparaison
+### 5.3 Comparaison
 
 | | `Copy` | `Clone` |
 |---|---|---|
@@ -270,7 +270,7 @@ println!("{s1} {s2}");            // les deux sont valides
 | Types | petits, sans ressource | tout type qui l'implémente |
 | Relation | tout `Copy` est aussi `Clone` | |
 
-### 5.4 — Cloner : quand c'est la bonne solution
+### 5.4 Cloner : quand c'est la bonne solution
 
 Cloner n'est pas une faute. C'est la bonne solution quand :
 
@@ -284,7 +284,7 @@ C'est la mauvaise quand on clone pour faire taire le compilateur dans une boucle
 
 ## 6. Les références `&`
 
-### 6.1 — Emprunter au lieu de prendre
+### 6.1 Emprunter au lieu de prendre
 
 ```rust
 fn longueur(s: &String) -> usize {
@@ -300,7 +300,7 @@ fn main() {
 
 Une référence `&T` est un pointeur vers une valeur **possédée par quelqu'un d'autre**. Elle ne la libère jamais.
 
-### 6.2 — Plusieurs références partagées
+### 6.2 Plusieurs références partagées
 
 ```rust
 let s = String::from("hello");
@@ -310,7 +310,7 @@ let r3 = &s;
 println!("{r1} {r2} {r3}");       // autant de lecteurs que l'on veut
 ```
 
-### 6.3 — Une référence ne permet pas de modifier
+### 6.3 Une référence ne permet pas de modifier
 
 ```rust
 fn modifier(s: &String) {
@@ -318,7 +318,7 @@ fn modifier(s: &String) {
 }
 ```
 
-### 6.4 — Déréférencer
+### 6.4 Déréférencer
 
 ```rust
 let x = 5;
@@ -332,7 +332,7 @@ let somme = r + 1;                // les opérateurs aussi, pour les nombres
 
 ## 7. Les références `&mut`
 
-### 7.1 — Prêter en écriture
+### 7.1 Prêter en écriture
 
 ```rust
 fn ajouter_monde(s: &mut String) {
@@ -348,7 +348,7 @@ fn main() {
 
 Il faut `mut` à **deux** endroits : sur la variable (`let mut`) et sur l'emprunt (`&mut`).
 
-### 7.2 — Modifier à travers la référence
+### 7.2 Modifier à travers la référence
 
 ```rust
 fn doubler(n: &mut i32) {
@@ -360,7 +360,7 @@ doubler(&mut x);
 assert_eq!(x, 10);
 ```
 
-### 7.3 — Une seule à la fois
+### 7.3 Une seule à la fois
 
 ```rust
 let mut s = String::from("a");
@@ -375,7 +375,7 @@ r1.push('b');
 
 ## 8. Les règles du borrow checker
 
-### 8.1 — La règle
+### 8.1 La règle
 
 À tout instant, pour une valeur donnée :
 
@@ -385,7 +385,7 @@ r1.push('b');
 
 Et une référence ne vit jamais plus longtemps que la valeur qu'elle désigne.
 
-### 8.2 — Un emprunt dure jusqu'à sa dernière utilisation
+### 8.2 Un emprunt dure jusqu'à sa dernière utilisation
 
 ```rust
 let mut s = String::from("hello");
@@ -400,7 +400,7 @@ r3.push('!');
 
 Un emprunt ne dure pas jusqu'à la fin du bloc mais jusqu'à sa **dernière utilisation** (règle appelée NLL, Non-Lexical Lifetimes). Réordonner les lignes suffit souvent à corriger une erreur.
 
-### 8.3 — Pendant qu'une valeur est prêtée, son propriétaire est limité
+### 8.3 Pendant qu'une valeur est prêtée, son propriétaire est limité
 
 ```rust
 let mut v = vec![1, 2, 3];
@@ -412,7 +412,7 @@ v.push(4);                       // OK : premier ne sert plus
 
 `push` peut réallouer le tableau : `premier` pointerait alors vers une mémoire libérée.
 
-### 8.4 — Référence pendante
+### 8.4 Référence pendante
 
 ```rust
 // fn creer() -> &String {
@@ -425,7 +425,7 @@ fn creer() -> String {            // correction : renvoyer la valeur elle-même
 }
 ```
 
-### 8.5 — Réemprunt
+### 8.5 Réemprunt
 
 ```rust
 fn ajouter(v: &mut Vec<i32>) {
@@ -441,7 +441,7 @@ r.push(2);
 
 Passer une `&mut` à une fonction ne la déplace pas : Rust crée un réemprunt (`&mut *r`) qui dure le temps de l'appel.
 
-### 8.6 — Une exception commode
+### 8.6 Une exception commode
 
 ```rust
 let mut v: Vec<usize> = vec![1, 2, 3];
@@ -452,7 +452,7 @@ v.push(v.len());                  // OK : v.len() est évalué avant l'emprunt m
 
 ## 9. Emprunts et structs
 
-### 9.1 — Champs distincts : accepté directement
+### 9.1 Champs distincts : accepté directement
 
 ```rust
 struct Jeu { joueurs: Vec<String>, scores: Vec<u32> }
@@ -465,7 +465,7 @@ println!("{joueurs:?}");
 
 Le compilateur suit les emprunts **champ par champ**.
 
-### 9.2 — À travers une méthode : refusé
+### 9.2 À travers une méthode : refusé
 
 ```rust
 impl Jeu {
@@ -505,7 +505,7 @@ scores.push(10);
 
 Une tranche est une référence vers une **partie contiguë** d'une collection.
 
-### 10.1 — `&str`
+### 10.1 `&str`
 
 ```rust
 let s = String::from("hello world");
@@ -524,7 +524,7 @@ let x = mot.get(0..4);            // None, sans panique
 let premiers: String = mot.chars().take(3).collect();   // "caf", en caractères
 ```
 
-### 10.2 — `&[T]`
+### 10.2 `&[T]`
 
 ```rust
 let v = vec![1, 2, 3, 4, 5];
@@ -535,7 +535,7 @@ let debut = &t[..2];
 let (a, b) = v.split_at(2);       // deux tranches : [1, 2] et [3, 4, 5]
 ```
 
-### 10.3 — La tranche protège de l'invalidation
+### 10.3 La tranche protège de l'invalidation
 
 ```rust
 fn premier_mot(s: &str) -> &str {
@@ -550,7 +550,7 @@ println!("{mot}");
 
 Si la fonction renvoyait un index (`usize`), rien n'empêcherait de vider `s` puis d'utiliser l'index devenu faux. La tranche lie le résultat à la donnée.
 
-### 10.4 — Syntaxe des plages
+### 10.4 Syntaxe des plages
 
 | Écriture | Éléments |
 |---|---|
@@ -564,7 +564,7 @@ Si la fonction renvoyait un index (`usize`), rien n'empêcherait de vider `s` pu
 
 ## 11. Choisir la signature d'une fonction
 
-### 11.1 — La même fonction, quatre signatures
+### 11.1 La même fonction, quatre signatures
 
 ```rust
 // 1. Prend la String : l'appelant la perd
@@ -588,7 +588,7 @@ fn main() {
 }
 ```
 
-### 11.2 — Règles de choix
+### 11.2 Règles de choix
 
 | La fonction... | Paramètre |
 |---|---|
@@ -616,7 +616,7 @@ fn creer_v3(nom: impl Into<String>) -> Utilisateur { Utilisateur { nom: nom.into
 
 ## 12. Les erreurs courantes et leurs corrections
 
-### 12.1 — E0382 : utilisation après déplacement
+### 12.1 E0382 : utilisation après déplacement
 
 ```rust
 let s = String::from("a");
@@ -634,7 +634,7 @@ println!("{s}");
 let t = s;
 ```
 
-### 12.2 — E0499 : deux emprunts mutables
+### 12.2 E0499 : deux emprunts mutables
 
 ```rust
 let mut v = vec![1, 2];
@@ -658,7 +658,7 @@ v[0] += b;
 v.swap(0, 1);
 ```
 
-### 12.3 — E0502 : lecture et écriture en même temps
+### 12.3 E0502 : lecture et écriture en même temps
 
 ```rust
 let mut v = vec![1, 2, 3];
@@ -684,7 +684,7 @@ for i in 0..v.len() {
 }
 ```
 
-### 12.4 — E0505 : déplacer une valeur empruntée
+### 12.4 E0505 : déplacer une valeur empruntée
 
 ```rust
 let s = String::from("a");
@@ -695,7 +695,7 @@ println!("{r}");
 
 Correction : terminer l'utilisation de l'emprunt avant de déplacer (`println!` avant `drop`), ou cloner.
 
-### 12.5 — E0507 : sortir une valeur d'une référence
+### 12.5 E0507 : sortir une valeur d'une référence
 
 ```rust
 struct Boite { contenu: String }
@@ -712,7 +712,7 @@ fn lire(b: &Boite) -> String {
 
 Avec une `Option` : `opt.take()` prend la valeur et laisse `None`.
 
-### 12.6 — E0597 : la valeur ne vit pas assez longtemps
+### 12.6 E0597 : la valeur ne vit pas assez longtemps
 
 ```rust
 let r;
@@ -725,7 +725,7 @@ let r;
 
 Correction : déclarer `x` dans la même portée que `r` (ou avant), ou stocker la valeur elle-même plutôt qu'une référence.
 
-### 12.7 — E0106 : durée de vie manquante
+### 12.7 E0106 : durée de vie manquante
 
 ```rust
 // fn plus_long(a: &str, b: &str) -> &str { if a.len() > b.len() { a } else { b } }
@@ -768,7 +768,7 @@ mem::swap(&mut x, &mut y);
 
 ## 14. Exercices
 
-### Exercice 1 — move ou copy ?
+### Exercice 1 : move ou copy ?
 
 Pour chaque ligne, dis si la variable reste utilisable.
 
@@ -783,7 +783,7 @@ let r = (1, String::new()); let u = r;      // r ?
 
 Réponses : `a` oui (`i32` Copy), `s` non (déplacée), `c` oui, `v` oui (emprunt), `p` oui (tuple de Copy), `r` non (contient une `String`).
 
-### Exercice 2 — corriger sans cloner
+### Exercice 2 : corriger sans cloner
 
 ```rust
 fn main() {
@@ -806,7 +806,7 @@ println!("{premier}");
 liste.push(4);
 ```
 
-### Exercice 3 — vider une option dans une struct
+### Exercice 3 : vider une option dans une struct
 
 ```rust
 struct Session { jeton: Option<String> }
@@ -821,7 +821,7 @@ fn deconnecter(s: &mut Session) -> Option<String> {
 }
 ```
 
-### Exercice 4 — signature
+### Exercice 4 : signature
 
 Écris `compter_voyelles` qui accepte une `String`, une `&String` et un littéral sans rien copier.
 

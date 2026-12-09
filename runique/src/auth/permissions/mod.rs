@@ -231,7 +231,7 @@ pub struct Groupe {
 /// resource, closing the referential-integrity gap of the soft `resource_key`
 /// string (it points at a code-registry key, not a DB table, so the DB can't
 /// enforce it). Without this, a resource removed then replaced by a different one
-/// **reusing the same key** would silently inherit the old group's grants — a
+/// **reusing the same key** would silently inherit the old group's grants, a
 /// stealthy privilege escalation. Resources are static per process, so running
 /// this once at boot fully closes the window. Returns the number of pruned rows.
 ///
@@ -252,7 +252,7 @@ pub async fn prune_orphan_droits<C: ConnectionTrait>(
     Ok(res.rows_affected)
 }
 
-/// Loads a user's groups with their effective permissions — two queries
+/// Loads a user's groups with their effective permissions in two queries,
 /// whatever the number of groups. Only an active group whose responsable is
 /// active and admin at least is loaded: any other gives nothing, neither
 /// rights, nor Prisme role, nor staff access. An admin responsable caps his

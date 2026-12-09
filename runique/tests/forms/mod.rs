@@ -1,4 +1,4 @@
-//! Tests — Formulaires (champs, validation, rendu, mots de passe).
+//! Tests : Formulaires (champs, validation, rendu, mots de passe).
 //!
 //! | Fichier                | Ce qui est testé                        |
 //! | ---------------------- | --------------------------------------- |

@@ -1,4 +1,4 @@
-//! Tests — the app-wide auth middleware: `req.user` is the signed-in account
+//! Tests: the app-wide auth middleware. `req.user` is the signed-in account
 //! as the database knows it now, not the copy taken into the session at login.
 
 use axum::{Router, routing::get};

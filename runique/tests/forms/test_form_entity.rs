@@ -223,7 +223,7 @@ async fn a_schema_form_types_each_field_like_its_column() {
 }
 
 /// `cleaned` reads through the field's column: `T` must be that column's Rust
-/// type, whatever the value — an `i64` or `i16` on an `i32` column is `None`
+/// type, whatever the value: an `i64` or `i16` on an `i32` column is `None`
 /// even for a value both could hold. A text column of any length reads as
 /// `String`, and a value from the URL reads the same way as one posted.
 #[cfg(feature = "test-utils")]

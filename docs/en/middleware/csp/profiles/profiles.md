@@ -46,7 +46,7 @@ RuniqueApp::builder(config)
 
 ## `SecurityPolicy::strict()`
 
-More restrictive than `default()`: adds `upgrade-insecure-requests` and removes `'unsafe-inline'` from the `style-src` base (nonce-only styles). The nonce itself is already active on every profile — `strict()` doesn't change that. Use in production for maximum security.
+More restrictive than `default()`: adds `upgrade-insecure-requests` and removes `'unsafe-inline'` from the `style-src` base (nonce-only styles). The nonce itself is already active on every profile; `strict()` doesn't change that. Use in production for maximum security.
 
 ```rust,ignore
 RuniqueApp::builder(config)
@@ -122,4 +122,4 @@ RuniqueApp::builder(config)
 
 ## Back
 
-- [CSP — Overview](/docs/en/middleware/csp)
+- [CSP: overview](/docs/en/middleware/csp)

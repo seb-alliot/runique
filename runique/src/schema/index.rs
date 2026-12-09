@@ -1,4 +1,4 @@
-//! Table index definition — columns, uniqueness, optional name, SeaQuery generation.
+//! Table index definition: columns, uniqueness, optional name, SeaQuery generation.
 
 /// Index definition.
 #[derive(Debug, Clone)]

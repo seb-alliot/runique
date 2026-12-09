@@ -1,4 +1,4 @@
-//! `resolve_og_image` — absolute URL on `.with_public_url()`.
+//! `resolve_og_image`: absolute URL on `.with_public_url()`.
 use runique::http::og_image::resolve_og_image;
 
 #[test]

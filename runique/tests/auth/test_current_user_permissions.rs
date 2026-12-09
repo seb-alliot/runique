@@ -1,4 +1,4 @@
-//! Tests — rights of a `CurrentUser` aggregated across groups.
+//! Tests: rights of a `CurrentUser` aggregated across groups.
 
 use runique::auth::permissions::{Groupe, Permission};
 

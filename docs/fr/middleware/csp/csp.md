@@ -1,6 +1,6 @@
 # Content Security Policy (CSP)
 
-Runique applique une politique CSP **par défaut, sans configuration** — le middleware de sécurité (headers + CSP) est actif sur toutes les réponses, même sans jamais appeler `.with_csp(...)`. Un nonce unique est généré par requête et injecté dans les templates Tera.
+Runique applique une politique CSP **par défaut, sans configuration** : le middleware de sécurité (headers + CSP) est actif sur toutes les réponses, même sans jamais appeler `.with_csp(...)`. Un nonce unique est généré par requête et injecté dans les templates Tera.
 
 ---
 
@@ -8,7 +8,7 @@ Runique applique une politique CSP **par défaut, sans configuration** — le mi
 
 | Section | Description |
 | --- | --- |
-| [Profils CSP](/docs/fr/middleware/csp-profils) | `default()`, `strict()`, `permissive()` — comparaison et cas d'usage |
+| [Profils CSP](/docs/fr/middleware/csp-profils) | `default()`, `strict()`, `permissive()`, comparaison et cas d'usage |
 | [Directives](/docs/fr/middleware/csp-directives) | Toutes les directives configurables |
 | [Nonce CSP](/docs/fr/middleware/csp-nonce) | Fonctionnement du nonce, usage dans les templates |
 | [Headers de sécurité](/docs/fr/middleware/csp-headers) | Tous les headers injectés automatiquement |
@@ -17,7 +17,7 @@ Runique applique une politique CSP **par défaut, sans configuration** — le mi
 
 ## Démarrage rapide
 
-Sans rien configurer, la CSP par défaut (`SecurityPolicy::default()`) et tous les headers de sécurité (X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy, COEP/COOP/CORP, HSTS si HTTPS réel) sont déjà envoyés sur chaque réponse. `.with_csp(...)` ne les **active** pas — il remplace la politique par défaut par la vôtre :
+Sans rien configurer, la CSP par défaut (`SecurityPolicy::default()`) et tous les headers de sécurité (X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy, COEP/COOP/CORP, HSTS si HTTPS réel) sont déjà envoyés sur chaque réponse. `.with_csp(...)` ne les **active** pas : il remplace la politique par défaut par la vôtre :
 
 ```rust
 RuniqueApp::builder(config)
@@ -58,13 +58,13 @@ Dans vos templates :
 | --- | --- |
 | `http` | redirection **308** vers la même URL en `https://` (même hôte, même chemin, même query) |
 | `https` | la requête passe |
-| absent | la requête passe — sans l'en-tête, rien ne distingue une requête HTTP d'une requête que le proxy a reçue en HTTPS sans le dire ; la rediriger bouclerait à l'infini |
+| absent | la requête passe, sans l'en-tête, rien ne distingue une requête HTTP d'une requête que le proxy a reçue en HTTPS sans le dire ; la rediriger bouclerait à l'infini |
 
 Avec plusieurs proxys en chaîne (`http, https`), seule la première valeur compte : c'est celle vue par le client.
 
 L'hôte de l'URL de redirection est lu dans l'en-tête `Host`. La redirection s'exécute juste après la validation du Host (slot 17, après le slot 15) : avec la validation du Host activée (`.with_allowed_hosts(...)` dans le builder), un `Host` forgé est refusé avant d'être utilisé.
 
-Sans cet appel, la validation reste éteinte — c'est le défaut. L'hôte de la redirection est alors celui de la requête. Runique ne l'active pas à la place de l'application.
+Sans cet appel, la validation reste éteinte, et c'est le défaut. L'hôte de la redirection est alors celui de la requête. Runique ne l'active pas à la place de l'application.
 
 **Avec ACME** (`ACME_ENABLED=true`), la redirection n'est **pas montée** : Runique sert alors le TLS lui-même, aucune requête ne porte `X-Forwarded-Proto`, et son écouteur du port 80 redirige déjà vers HTTPS (en conservant le chemin et la query). `ENFORCE_HTTPS` n'a donc aucun effet sur la redirection dans ce mode.
 

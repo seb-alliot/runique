@@ -715,7 +715,7 @@ fn v4(textes: &[String]) -> HashMap<String, usize> {
 
 ## 15. Exercices pratiques
 
-### Exercice 1 — compteur concurrent
+### Exercice 1 : compteur concurrent
 
 Incrémente un compteur depuis 8 threads, 1 000 fois chacun, d'abord avec `Arc<Mutex<u64>>`, puis avec un atomique. Vérifie que le total vaut 8 000.
 
@@ -747,7 +747,7 @@ fn avec_atomique() -> u64 {
 }
 ```
 
-### Exercice 2 — cache avec `RwLock`
+### Exercice 2 : cache avec `RwLock`
 
 Écris un cache `get_or_compute(cle, f)` : lecture partagée si la clé existe, sinon calcul puis écriture.
 
@@ -771,7 +771,7 @@ impl Cache {
 
 `entry` sous le verrou d'écriture évite de calculer deux fois si deux threads ont raté la lecture en même temps.
 
-### Exercice 3 — configuration unique
+### Exercice 3 : configuration unique
 
 Fais en sorte qu'une configuration ne puisse être fixée qu'une fois au démarrage, puis lue partout.
 

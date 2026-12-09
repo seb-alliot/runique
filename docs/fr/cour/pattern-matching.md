@@ -140,7 +140,7 @@ if let Some(x) = opt { }             // OK
 
 ## 4. Littéraux, constantes et plages
 
-### 4.1 — Littéraux
+### 4.1 Littéraux
 
 ```rust
 let valeur = 0;
@@ -164,7 +164,7 @@ match drapeau {
 }
 ```
 
-### 4.2 — Plages
+### 4.2 Plages
 
 ```rust
 let n = 42;
@@ -187,7 +187,7 @@ match c {
 
 Les plages fonctionnent sur les entiers et les `char`. Sur les flottants, elles sont acceptées mais déconseillées (problèmes d'arrondi).
 
-### 4.3 — Constantes
+### 4.3 Constantes
 
 ```rust
 const ADMIN: u32 = 1;
@@ -217,7 +217,7 @@ Le compilateur avertit (`unreachable pattern` sur les bras suivants, variable in
 
 ## 5. Variables, `_` et `..`
 
-### 5.1 — Lier une variable
+### 5.1 Lier une variable
 
 ```rust
 match Some(5) {
@@ -226,7 +226,7 @@ match Some(5) {
 }
 ```
 
-### 5.2 — `_` : ignorer une valeur
+### 5.2 `_` : ignorer une valeur
 
 ```rust
 let (x, _) = (1, 2);           // le second élément est ignoré
@@ -249,7 +249,7 @@ if let Some(_t) = s { }         // _t est une vraie variable : s est déplacée
 
 `_t` supprime seulement l'avertissement de variable inutilisée ; `_` ne lie pas du tout.
 
-### 5.3 — `..` : ignorer le reste
+### 5.3 `..` : ignorer le reste
 
 ```rust
 struct Point3 { x: i32, y: i32, z: i32 }
@@ -298,7 +298,7 @@ Le compilateur vérifie que les quatre combinaisons sont couvertes.
 
 ## 7. Structs
 
-### 7.1 — Toutes les écritures
+### 7.1 Toutes les écritures
 
 ```rust
 struct Point { x: i32, y: i32 }
@@ -316,7 +316,7 @@ match p {
 }
 ```
 
-### 7.2 — Tuple struct et imbrication
+### 7.2 Tuple struct et imbrication
 
 ```rust
 struct Couleur(u8, u8, u8);
@@ -335,7 +335,7 @@ match px {
 
 Les motifs s'imbriquent à n'importe quelle profondeur.
 
-### 7.3 — Dans les paramètres
+### 7.3 Dans les paramètres
 
 ```rust
 fn norme(&Point { x, y }: &Point) -> f64 {
@@ -433,7 +433,7 @@ let [a, b, c] = tableau;           // taille connue : motif irréfutable
 
 ## 10. Références et modes de liaison
 
-### 10.1 — Le problème
+### 10.1 Le problème
 
 ```rust
 let opt = Some(String::from("bonjour"));
@@ -445,7 +445,7 @@ match opt {
 // println!("{opt:?}");            // ERREUR : opt a été partiellement déplacé
 ```
 
-### 10.2 — Trois façons de ne pas déplacer
+### 10.2 Trois façons de ne pas déplacer
 
 ```rust
 let opt = Some(String::from("bonjour"));
@@ -471,7 +471,7 @@ match opt {
 println!("{opt:?}");               // OK dans les trois cas
 ```
 
-### 10.3 — Modifier à travers le motif
+### 10.3 Modifier à travers le motif
 
 ```rust
 let mut opt = Some(5);
@@ -490,7 +490,7 @@ if let Some(ref mut n) = opt {
 }
 ```
 
-### 10.4 — Les règles des modes de liaison
+### 10.4 Les règles des modes de liaison
 
 Quand on matche une **référence** avec un motif qui n'en est pas une (`Some(s)` contre `&Option<String>`), Rust passe automatiquement en mode « emprunt » : chaque variable liée devient une référence.
 
@@ -502,7 +502,7 @@ Quand on matche une **référence** avec un motif qui n'en est pas une (`Some(s)
 | `Option<String>` | `Some(ref s)` | `&String` |
 | `&Option<i32>` | `&Some(n)` | `i32` (copiée) |
 
-### 10.5 — Le motif `&` : déréférencer
+### 10.5 Le motif `&` : déréférencer
 
 ```rust
 let nombres = vec![1, 2, 3];
@@ -520,7 +520,7 @@ let pairs: Vec<&i32> = nombres.iter().filter(|&&x| x % 2 == 0).collect();
 
 `&n` ne fonctionne que si la valeur pointée est `Copy` : on ne peut pas sortir une `String` d'une référence.
 
-### 10.6 — Édition 2024 : règles plus strictes
+### 10.6 Édition 2024 : règles plus strictes
 
 En édition 2024, on ne peut plus écrire `ref`, `ref mut`, `mut` ni `&` dans une partie de motif où Rust est déjà passé en mode emprunt automatique.
 
@@ -695,7 +695,7 @@ match langue.as_deref() {
 
 ## 15. La même correspondance écrite de plusieurs façons
 
-### 15.1 — Extraire une valeur ou sortir
+### 15.1 Extraire une valeur ou sortir
 
 ```rust
 // 1. match
@@ -728,7 +728,7 @@ fn longueur_v4(nom: Option<&str>) -> usize {
 }
 ```
 
-### 15.2 — Tester une forme
+### 15.2 Tester une forme
 
 ```rust
 enum Etat { Actif { depuis: u32 }, Suspendu, Supprime }
@@ -761,7 +761,7 @@ fn est_actif_ancien_bis(e: &Etat) -> bool {
 }
 ```
 
-### 15.3 — Plusieurs niveaux
+### 15.3 Plusieurs niveaux
 
 ```rust
 struct Requete { utilisateur: Option<Utilisateur> }
@@ -791,7 +791,7 @@ fn email_chaine(r: &Requete) -> Option<&str> {
 }
 ```
 
-### 15.4 — Choisir
+### 15.4 Choisir
 
 | Besoin | Forme |
 |---|---|
@@ -806,7 +806,7 @@ fn email_chaine(r: &Requete) -> Option<&str> {
 
 ## 16. Exercices
 
-### Exercice 1 — classer un point
+### Exercice 1 : classer un point
 
 Avec un seul `match` sur `(x, y)`, renvoie « origine », « axe X », « axe Y », « quadrant 1 » à « quadrant 4 ».
 
@@ -827,7 +827,7 @@ fn quadrant(p: (i32, i32)) -> &'static str {
 
 Les plages ouvertes rendent le `match` exhaustif sans `_` : le compilateur vérifie qu'aucun point n'est oublié.
 
-### Exercice 2 — analyseur de commande
+### Exercice 2 : analyseur de commande
 
 Matche une tranche `&[&str]` : `["aller", direction]`, `["prendre", objets @ ..]` avec au moins un objet, `["quitter"]`, sinon « inconnu ».
 
@@ -843,7 +843,7 @@ fn analyser(mots: &[&str]) -> String {
 }
 ```
 
-### Exercice 3 — sans déplacer
+### Exercice 3 : sans déplacer
 
 Affiche le contenu d'un `Option<String>` dans un `match`, puis réutilise la variable. Écris-le de deux façons.
 

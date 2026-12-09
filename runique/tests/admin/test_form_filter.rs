@@ -1,4 +1,4 @@
-//! Tests — Form filter (injection CSRF et accesseur js)
+//! Tests : Form filter (injection CSRF et accesseur js)
 //! Comportement vérifié :
 //!   - CSRF injecté sur le premier champ par index (rendu champ par champ)
 //!   - Scripts via l'accesseur explicite `{% form.x.js %}` (field='js') → bloc pré-rendu

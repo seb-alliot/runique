@@ -25,6 +25,6 @@ pub const SESSION_USER_ID_KEY: &str = "user_id";
 pub const SESSION_VERSION_KEY: &str = "session_version";
 /// Session key storing the Unix timestamp until which an anonymous session
 /// is protected from cleanup. Set manually by the app for anonymous sessions
-/// carrying value (cart, multi-step form) — the session cleaner skips any
+/// carrying value (cart, multi-step form): the session cleaner skips any
 /// session where this timestamp is still in the future.
 pub const SESSION_ACTIVE_KEY: &str = "session_active";

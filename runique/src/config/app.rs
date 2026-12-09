@@ -18,7 +18,7 @@ pub struct RuniqueConfig {
     pub security: SecurityConfig,
     pub password: PasswordConfig,
     pub static_files: StaticConfig,
-    /// Log configuration by category — initialized via `.with_log()`.
+    /// Log configuration by category, initialized via `.with_log()`.
     #[serde(skip)]
     pub log: RuniqueLog,
     pub base_dir: String,
@@ -26,7 +26,7 @@ pub struct RuniqueConfig {
     pub debug: bool,
     /// Development mode (env: `RUNIQUE_ENV=dev`); `false` means production.
     pub dev: bool,
-    /// IANA timezone name — read from `TIME_ZONE` env var. Default: `"UTC"`.
+    /// IANA timezone name, read from `TIME_ZONE` env var. Default: `"UTC"`.
     /// Parse with `chrono-tz`: `config.timezone.parse::<chrono_tz::Tz>()`.
     pub timezone: String,
     /// The language of the site, as the code asked for it (`.with_lang("fr")`).

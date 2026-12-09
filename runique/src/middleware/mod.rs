@@ -1,4 +1,4 @@
-//! Runique middlewares — security (CSP, CSRF, hosts), session, rate limit, error handling, language.
+//! Runique middlewares: security (CSP, CSRF, hosts), session, rate limit, error handling, language.
 pub mod dev;
 pub mod errors;
 pub mod lang;

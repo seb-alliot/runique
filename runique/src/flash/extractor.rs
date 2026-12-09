@@ -1,4 +1,4 @@
-//! `Message` — Axum extractor to read/write flash messages in session.
+//! `Message`: Axum extractor to read/write flash messages in session.
 use axum::{
     extract::FromRequestParts,
     http::{StatusCode, request::Parts},

@@ -1,4 +1,4 @@
-//! Tests — `Routes`, the set `urlpatterns!` returns: its own methods and the
+//! Tests: `Routes`, the set `urlpatterns!` returns: its own methods and the
 //! `RouterExt` ones keep every route they are given.
 
 use axum::{

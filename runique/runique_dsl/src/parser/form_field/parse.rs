@@ -1,4 +1,4 @@
-//! `{ name: type [attr1, attr2, ...], ... }` field declaration parsing —
+//! `{ name: type [attr1, attr2, ...], ... }` field declaration parsing:
 //! the anonymous-block v2 grammar.
 use runique_i18n::keys::crates::dsl::error;
 use syn::{

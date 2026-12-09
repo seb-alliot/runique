@@ -1,4 +1,4 @@
-//! Pure pipeline tests for `makemigrations` — no DB, no Docker.
+//! Pure pipeline tests for `makemigrations`: no DB, no Docker.
 //!
 //! These cover the regressions found during the 2026-06-11 session:
 //! - literal `[default: X]` values must be parsed and emitted,

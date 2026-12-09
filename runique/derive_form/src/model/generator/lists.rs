@@ -209,7 +209,7 @@ pub fn generate_lists(model: &ModelInput) -> TokenStream2 {
             }
 
             /// The values of this list field for every model of a page, in
-            /// one query — instead of one query per model.
+            /// one query, instead of one query per model.
             pub async fn #load_fn<C>(
                 db: &C,
                 models: &[Model],

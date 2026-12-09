@@ -43,7 +43,7 @@ fn paths_overlap(left: &str, right: &str) -> bool {
 }
 
 /// Admin panel configuration staged by the builder before the app is built.
-/// Disabled by default — enabled and configured by `.with_admin(|a| ...)`.
+/// Disabled by default; enabled and configured by `.with_admin(|a| ...)`.
 /// Accounts are those of `eihwaz_users`, let in when active and staff or
 /// superuser.
 pub struct AdminStaging {
@@ -62,7 +62,7 @@ pub struct AdminStaging {
     pub(crate) public_route_paths: Vec<String>,
 
     /// Segment mounted in front of the admin (`.prefix()`), empty by default.
-    /// Kept apart from `config.prefix` — which holds the admin's own path — so
+    /// Kept apart from `config.prefix` (which holds the admin's own path) so
     /// the two never overwrite each other, whatever the call order.
     pub(crate) mount_prefix: String,
 
@@ -161,7 +161,7 @@ impl AdminStaging {
     /// under `/secret/site-admin/…`. The two are independent: calling them in
     /// either order gives the same result.
     ///
-    /// Leading and trailing slashes are optional — `secret`, `/secret` and
+    /// Leading and trailing slashes are optional: `secret`, `/secret` and
     /// `/secret/` are equivalent.
     pub fn prefix(mut self, prefix: &str) -> Self {
         self.mount_prefix = normalize_segment(prefix);
@@ -171,7 +171,7 @@ impl AdminStaging {
     /// Public base URL of the admin: mount prefix + admin path.
     ///
     /// Single source for every generated link (`admin_prefix` in templates,
-    /// `scope_base`, redirects) — the router is mounted so that it answers
+    /// `scope_base`, redirects); the router is mounted so that it answers
     /// exactly here.
     pub(crate) fn public_prefix(&self) -> String {
         format!(

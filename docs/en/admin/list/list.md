@@ -1,4 +1,4 @@
-# List view — Pagination, sorting, search and filters
+# List view: pagination, sorting, search and filters
 
 The admin list works **at SQL level**: pagination, sort, search and filters. Nothing is loaded into memory just to page.
 
@@ -44,7 +44,7 @@ Default SQL order:
 })
 ```
 
-Clickable sort from the UI / URL — **only** declared columns:
+Clickable sort from the UI / URL, on declared columns **only**:
 
 ```rust
 .sortable([Title, Status])

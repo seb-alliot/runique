@@ -44,7 +44,7 @@ async fn engine_inject(
 
 // ── Routers ─────────────────────────────────────────────────────────────────
 
-/// Router GET seulement — utilise csrf_middleware (token réel).
+/// Router GET seulement : utilise csrf_middleware (token réel).
 fn csrf_router(engine: AEngine) -> Router {
     let session_layer = SessionManagerLayer::new(MemoryStore::default());
     Router::new()
@@ -84,7 +84,7 @@ async fn handler_insert(tpl: TplRequest) -> impl IntoResponse {
     StatusCode::OK
 }
 
-/// render() succès — engine avec un vrai template.
+/// render() succès : engine avec un vrai template.
 async fn handler_render_ok(mut tpl: TplRequest) -> Response {
     tpl.render("hello.html")
         .unwrap_or_else(|e| e.into_response())

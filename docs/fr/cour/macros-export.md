@@ -1,4 +1,4 @@
-# Macros — Visibilité et export
+# Macros : visibilité et export
 > Où une macro est visible, comment la rendre utilisable dans d'autres modules et d'autres crates, et comment écrire une macro qui fonctionne chez l'utilisateur quels que soient ses imports.
 
 ## Objectifs
@@ -440,7 +440,7 @@ Le code généré par `model!{}` contient des chemins `::runique::...`. Chez l'u
 
 ## 11. Exercices
 
-### Exercice 1 — utilisable partout
+### Exercice 1 : utilisable partout
 
 Cette macro marche dans sa crate mais pas chez l'utilisateur. Corrige-la.
 
@@ -461,7 +461,7 @@ macro_rules! compteur {
 }
 ```
 
-### Exercice 2 — macro interne à la crate
+### Exercice 2 : macro interne à la crate
 
 Rends la macro `verifier!` utilisable dans tous les modules de la crate, sans dépendre de l'ordre des `mod` et sans l'exporter aux autres crates.
 
@@ -477,7 +477,7 @@ pub(crate) use verifier;
 use crate::macros::verifier;
 ```
 
-### Exercice 3 — appel de méthode de trait
+### Exercice 3 : appel de méthode de trait
 
 Pourquoi cette macro exportée échoue-t-elle chez un utilisateur qui n'a pas importé `Afficher` ? Corrige-la.
 

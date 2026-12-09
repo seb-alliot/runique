@@ -16,7 +16,7 @@ pub trait HasLists {
 }
 
 /// A list field of the entity `O`: `C` is a column of its table, `V` the enum
-/// its values come from — passing another enum doesn't compile.
+/// its values come from; passing another enum doesn't compile.
 pub struct ListField<O, C, V> {
     owner_id: C,
     value: C,
@@ -68,7 +68,7 @@ where
 }
 
 /// Postgres only: the rows of `query` with the values of this list field, in
-/// one round trip — each row carries its list, read by a subquery
+/// one round trip: each row carries its list, read by a subquery
 /// (`string_agg`). Elsewhere, read the page then call `load_<field>()`.
 #[cfg(feature = "postgres")]
 impl<O, C, V> ListField<O, C, V>

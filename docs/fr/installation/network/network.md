@@ -6,7 +6,7 @@ Runique supporte nativement **HTTP/1.1** et **HTTP/2** via Axum/Hyper.
 
 ### HTTP/2 et le header `Host`
 
-HTTP/2 n'envoie pas de header `Host` — il utilise le pseudo-header `:authority`.
+HTTP/2 n'envoie pas de header `Host` ; il utilise le pseudo-header `:authority`.
 Runique gère ce cas automatiquement : le middleware `allowed_hosts` et le middleware
 HTTPS redirect lisent d'abord le header `Host`, puis tombent en fallback sur
 `request.uri().authority()` si absent.
@@ -44,7 +44,7 @@ ACME_CERTS_DIR=/chemin/absolu/vers/certs   # défaut : ./certs
 ```
 
 > `ACME_CERTS_DIR` doit être un **chemin absolu** en production. Un chemin relatif
-> dépend du `WorkingDirectory` systemd — s'il n'est pas correctement configuré,
+> dépend du `WorkingDirectory` systemd : s'il est mal configuré,
 > le certificat n'est pas trouvé et le serveur crash à chaque redémarrage.
 >
 > Si `ACME_ENABLED=true` mais que la feature `acme` n'est pas compilée, Runique
@@ -52,9 +52,9 @@ ACME_CERTS_DIR=/chemin/absolu/vers/certs   # défaut : ./certs
 
 **Renouvellement.** Le certificat (90 jours) est vérifié au démarrage, puis toutes les 12 heures. Après 60 jours, Runique en demande un nouveau, l'écrit dans `ACME_CERTS_DIR` et le recharge sans redémarrer le serveur. Si la demande échoue, le certificat en cours est gardé et l'échec est journalisé : la tentative suivante a lieu 12 heures plus tard.
 
-### Limitation — un seul site par machine
+### Limitation : un seul site par machine
 
-ACME requiert l'**exclusivité du port 80**. Si plusieurs applications tournent sur le même serveur, une seule peut utiliser ACME — les autres ne peuvent pas obtenir leurs certificats simultanément.
+ACME requiert l'**exclusivité du port 80**. Si plusieurs applications tournent sur le même serveur, une seule peut utiliser ACME ; les autres ne peuvent pas obtenir leurs certificats simultanément.
 
 Dans un contexte multi-site, utiliser un reverse proxy (nginx, Caddy) qui gère lui-même Let's Encrypt, et faire tourner chaque instance Runique sur un port interne distinct avec `ACME_ENABLED=false`.
 
@@ -94,7 +94,7 @@ La redirection HTTPS peut être faite par le proxy, par Runique (`ENFORCE_HTTPS=
 ou les deux sans double redirection : voir [HTTPS forcé](/docs/fr/middleware/csp).
 Le proxy doit transmettre `Host` et `X-Forwarded-Proto`.
 
-## Nginx — configuration recommandée en production
+## Nginx : configuration recommandée en production
 
 ### TLS et durcissement
 
@@ -111,7 +111,7 @@ server_tokens off;
 
 Runique injecte ses headers de sécurité (CSP, HSTS, `X-Content-Type-Options`, etc.)
 dans chaque réponse qu'il génère. Mais les fichiers servis directement par Nginx via
-`alias` (bloc `location /media/`) **contournent Runique entièrement** — Nginx doit
+`alias` (bloc `location /media/`) **contournent Runique entièrement** : nginx doit
 y ajouter les headers lui-même.
 
 ```nginx

@@ -77,7 +77,7 @@ Methods override the default for that directive. Directives not mentioned keep t
 
 ## Keeping the default
 
-Do not call `.with_permissions_policy` — the secure default applies automatically.
+Do not call `.with_permissions_policy`: the secure default applies automatically.
 
 ---
 

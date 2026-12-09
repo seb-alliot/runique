@@ -2,9 +2,9 @@
 
 ## Exposed macros
 
-- `model! { ... }` — declares a model (SeaORM entity + migrations + admin form)
-- `extend! { ... }` — adds columns to an existing framework table
-- `#[form(...)]` — links a Rust form to a `model!` (see [Forms & concepts](/docs/en/model/forms))
+- `model! { ... }`: declares a model (SeaORM entity + migrations + admin form)
+- `extend! { ... }`: adds columns to an existing framework table
+- `#[form(...)]`: links a Rust form to a `model!` (see [Forms & concepts](/docs/en/model/forms))
 
 All available via `use runique::prelude::*`.
 
@@ -41,8 +41,8 @@ model! {
 ```
 
 > The field block is **always** an anonymous `{ ... }` block, never prefixed with a `fields:`
-> keyword. Don't confuse this with `extend!{}`, which *does* require `fields:` — two different
-> macros, two different grammars (see below).
+> keyword. Don't confuse this with `extend!{}`, which *does* require `fields:`. They are two
+> different macros with two different grammars (see below).
 
 ---
 
@@ -59,8 +59,8 @@ pk: field_name => type
 | `uuid` | `UUID`                  | `VARCHAR(36)`               | ❌ No           | `Uuid::now_v7()` in Rust          |
 | `Pk`   | alias `i32`/`i64`/`Uuid`| same                        | depends on type | depends on the active feature   |
 
-**The `Pk` alias** defers to the application's global type, resolved by a Cargo feature —
-**only one** may be active at a time (`compile_error!` if two are declared together):
+**The `Pk` alias** defers to the application's global type, resolved by a Cargo feature.
+**Only one** may be active at a time (`compile_error!` if two are declared together):
 
 ```toml
 [dependencies]
@@ -97,7 +97,7 @@ model! {
 
 **Avoid**: declaring an FK with a fixed type (`course_id: int [required]`) when the
 referenced table uses `pk: id => Pk`. It compiles and works as long as `Pk` is `i32`, but
-silently drifts the moment a feature (`big-pk`/`pk-uuid`) changes — the same bug class
+silently drifts the moment a feature (`big-pk`/`pk-uuid`) changes. This is the same bug class
 documented below for `big-pk`. Using `Pk` on the FK field removes the risk at the source, with
 no conversion code (`.try_into()`) to maintain.
 
@@ -107,7 +107,7 @@ column fixed as `bigint`/`int`/`uuid` must be updated manually if you switch fea
 
 > **The `big-pk`/`pk-uuid` choice must be made before the first migration.**
 > Once migrations have been applied, switching mode is a breaking change: the database columns
-> already have a concrete type, and changing the feature only changes the Rust type — the
+> already have a concrete type, and changing the feature only changes the Rust type; the
 > schema stays untouched. Switching after the fact requires a manual migration to `ALTER` every
 > PK and FK column, risking truncation (`big-pk` → default) or total format incompatibility
 > (`pk-uuid` ↔ any integer type). Pick one mode at project start.
@@ -127,13 +127,13 @@ The Rust type shown is the one of a NOT NULL column; a `nullable` column gives `
 |--------------------|---------------------------|---------------------------------|
 | `text`             | `String`                  | `VARCHAR`, or `VARCHAR(n)` with `max_length: n` |
 | `char`             | `String`                  | `VARCHAR`                       |
-| `email`            | `String`                  | `VARCHAR(254)` — format validated |
-| `password`         | `String`                  | `VARCHAR` — hashed automatically |
-| `richtext`         | `String`                  | `TEXT` — HTML written in a text area, sanitized on save (no visual editor) |
-| `textarea`         | `String`                  | `TEXT` — multi-line             |
-| `url`              | `String`                  | `VARCHAR` — format validated    |
+| `email`            | `String`                  | `VARCHAR(254)`, format validated |
+| `password`         | `String`                  | `VARCHAR`, hashed automatically |
+| `richtext`         | `String`                  | `TEXT`, HTML written in a text area, sanitized on save (no visual editor) |
+| `textarea`         | `String`                  | `TEXT`, multi-line             |
+| `url`              | `String`                  | `VARCHAR`, format validated    |
 | `slug`             | `String`                  | `VARCHAR`                       |
-| `color`            | `String`                  | `VARCHAR` — hex color           |
+| `color`            | `String`                  | `VARCHAR`, hex color           |
 | `phone`            | `String`                  | `VARCHAR(20)`, or `VARCHAR(n)` with `max_length: n` |
 | `i8`               | `i8`                      | `TINYINT`                       |
 | `i16`              | `i16`                     | `SMALLINT`                      |
@@ -143,8 +143,8 @@ The Rust type shown is the one of a NOT NULL column; a `nullable` column gives `
 | `u64`              | `u64`                     | `BIGINT UNSIGNED`               |
 | `f32`              | `f32`                     | `FLOAT`                         |
 | `float`            | `f64`                     | `DOUBLE`                        |
-| `percent`          | `f64`                     | `DOUBLE` — form bounded to 0–100 |
-| `decimal`          | `Decimal`                 | `DECIMAL(p, s)` — needs `max_digits` and `decimal_places` |
+| `percent`          | `f64`                     | `DOUBLE`, form bounded to 0–100 |
+| `decimal`          | `Decimal`                 | `DECIMAL(p, s)`, needs `max_digits` and `decimal_places` |
 | `bool`             | `bool`                    | `BOOLEAN`                       |
 | `date`             | `NaiveDate`                | `DATE`                          |
 | `time`             | `NaiveTime`                | `TIME`                          |
@@ -152,24 +152,24 @@ The Rust type shown is the one of a NOT NULL column; a `nullable` column gives `
 | `timestamp`        | `NaiveDateTime`            | `DATETIME`                      |
 | `timestamp_tz`     | `DateTime<Utc>`            | `TIMESTAMP WITH TIME ZONE`      |
 | `uuid`             | `Uuid`                     | `UUID`                          |
-| `Pk`               | `i32`/`i64`/`Uuid`         | depends on the feature — see above |
+| `Pk`               | `i32`/`i64`/`Uuid`         | depends on the feature, see above |
 | `json`             | `serde_json::Value`        | `JSON`                          |
 | `json_binary`      | `serde_json::Value`        | `JSON`                          |
-| `binary`           | `Vec<u8>`                  | `BINARY(n)` — 255 by default, `max_length: n` |
-| `var_binary`       | `Vec<u8>`                  | `VARBINARY(n)` — 255 by default, `max_length: n` |
+| `binary`           | `Vec<u8>`                  | `BINARY(n)`, 255 by default, `max_length: n` |
+| `var_binary`       | `Vec<u8>`                  | `VARBINARY(n)`, 255 by default, `max_length: n` |
 | `blob`             | `Vec<u8>`                  | `BLOB`                          |
-| `ip`               | `String`                   | `VARCHAR` — format validated    |
+| `ip`               | `String`                   | `VARCHAR`, format validated    |
 | `cidr`             | `String`                   | `VARCHAR`                       |
 | `mac_address`      | `String`                   | `VARCHAR`                       |
 | `interval`         | `String`                   | `VARCHAR`                       |
-| `image`            | `String`                   | `VARCHAR` — file path           |
-| `audio`            | `String`                   | `VARCHAR` — file path           |
-| `video`            | `String`                   | `VARCHAR` — file path           |
-| `document`         | `String`                   | `VARCHAR` — file path           |
-| `file`             | `String`                   | `VARCHAR` — file path           |
-| `choice`           | `EnumName`                 | the enum's column — requires `enum(EnumName)`, rendered as `<select>` |
+| `image`            | `String`                   | `VARCHAR`, file path           |
+| `audio`            | `String`                   | `VARCHAR`, file path           |
+| `video`            | `String`                   | `VARCHAR`, file path           |
+| `document`         | `String`                   | `VARCHAR`, file path           |
+| `file`             | `String`                   | `VARCHAR`, file path           |
+| `choice`           | `EnumName`                 | the enum's column, requires `enum(EnumName)`, rendered as `<select>` |
 | `radio`            | `EnumName`                 | same as `choice`, rendered as radio buttons |
-| `multichoice`      | — (list, see below)        | a table of its own `{table}_{field}` — rendered as `<select multiple>` |
+| `multichoice`      | — (list, see below)        | a table of its own `{table}_{field}`, rendered as `<select multiple>` |
 | `checkbox`         | — (list, see below)        | same as `multichoice`, rendered as checkboxes |
 
 A `VARCHAR` without a length takes the engine's default: unbounded on Postgres, `VARCHAR(255)`
@@ -203,26 +203,26 @@ username: text [required, max_length: 150, unique],
 | Option                    | Description                                                        |
 |---------------------------|----------------------------------------------------------------------|
 | `required`                | Field **mandatory in the form**. Says nothing about the column     |
-| `nullable`                | `NULL` column — Rust type `Option<T>`                              |
+| `nullable`                | `NULL` column, Rust type `Option<T>`                              |
 | `unique`                  | `UNIQUE` constraint                                                |
 | `max_length: n`           | Max length: validation **and** column size (`VARCHAR(n)`, `BINARY(n)`, `VARBINARY(n)`) |
 | `min_length: n`           | Min length (validation)                                            |
-| `min: n` / `max: n`       | Integer bounds (validation) — integer types only                   |
-| `min: n.0` / `max: n.0`   | Float bounds (validation) — `float`, `f32`, `decimal`; one bound is enough |
-| `max_digits: n`           | `decimal` only — total number of digits (required)                 |
-| `decimal_places: n`       | `decimal` only — digits after the point (required)                 |
+| `min: n` / `max: n`       | Integer bounds (validation), integer types only                   |
+| `min: n.0` / `max: n.0`   | Float bounds (validation), `float`, `f32`, `decimal`; one bound is enough |
+| `max_digits: n`           | `decimal` only, total number of digits (required)                 |
+| `decimal_places: n`       | `decimal` only, digits after the point (required)                 |
 | `default: value`          | SQL default value (`true`, `0`, `"draft"`, etc.); on an enum field, one of its stored values |
-| `auto_now`                | Filled on creation — excluded from forms                           |
-| `auto_now_update`         | Filled on every save — excluded from forms                         |
+| `auto_now`                | Filled on creation, excluded from forms                           |
+| `auto_now_update`         | Filled on every save, excluded from forms                         |
 | `readonly`                | Excluded from the generated migration (column exists on the Rust side, not managed by `derive_form`) |
 | `label: "str"`            | Custom label in forms                                              |
-| `upload_to: "path"`       | File field — upload directory                                      |
-| `max_size: n MB`          | File field — max size (`KB`/`MB`/`GB`)                             |
-| `rows: n`                 | `textarea` / `richtext` / `json` — widget height                   |
+| `upload_to: "path"`       | File field, upload directory                                      |
+| `max_size: n MB`          | File field, max size (`KB`/`MB`/`GB`)                             |
+| `rows: n`                 | `textarea` / `richtext` / `json`, widget height                   |
 | `enum(EnumName)`          | Binds the field to an enum declared in `enums:`                    |
 | `changed_from: "x"`      | Renames the column, or the list field (see below)                 |
 | `skip`                    | Excluded from generated forms                                      |
-| `no_hash`                 | `password` fields only — disables automatic hashing                |
+| `no_hash`                 | `password` fields only, disables automatic hashing                |
 
 An unknown attribute, or one not valid for the type, is a **compile error** naming the field and
 the attribute. `makemigrations` reads the DSL with the same parser as the macro: a model one
@@ -244,7 +244,7 @@ parser refuses, at compile time:
 - `required` together with `nullable`;
 - `nullable` on `auto_now` / `auto_now_update`: the framework always fills them;
 - a field that isn't text-like (number, date, choice, uuid, json…) declared without `required`,
-  `nullable` or `default` — an optional field left empty would have nothing to store in a NOT
+  `nullable` or `default`: an optional field left empty would have nothing to store in a NOT
   NULL column. Text, file, binary and `bool` fields are accepted without these attributes.
 
 > **A text or file field left empty writes nothing to its column.** Runique does not store an
@@ -286,7 +286,7 @@ before 3.0 takes the model's lengths once, without producing a migration.
 `max_length`, lowers a `min`, etc. panics when the form is built, with a message naming the field
 and the bound.
 
-### Renaming a column — `changed_from`
+### Renaming a column: `changed_from`
 
 Renaming a field without this option produces a `DROP COLUMN` + `ADD COLUMN` → **data loss**.
 The tool is non-interactive and cannot guess intent: you must state it explicitly.
@@ -304,7 +304,7 @@ exists in the snapshot (stale hint), no rename is emitted.
 
 Works in both `model!{}` and `extend!{}`.
 
-### Renaming a table or a list field — `changed_from`
+### Renaming a table or a list field: `changed_from`
 
 The same word is used for tables. You write the **new** name, and `changed_from` says what the
 table used to be called:
@@ -375,7 +375,7 @@ model! {
 }
 ```
 
-### Four variant forms — never confuse these
+### Four variant forms: never confuse these
 
 > **Watch out, common trap**: `:` and `=` do **not** do the same thing. A single symbol
 > difference completely changes the behavior, with no compile error to warn you. Always check
@@ -383,25 +383,25 @@ model! {
 
 | Syntax                                | Stored DB value        | Displayed label (`Display`)                        |
 |-----------------------------------------|--------------------------|--------------------------------------------------------|
-| `Variant`                               | `"Variant"` (the name)   | `"Variant"` — falls back to the DB value                 |
+| `Variant`                               | `"Variant"` (the name)   | `"Variant"`, falls back to the DB value                 |
 | `Variant: "Label"`                      | `"Variant"` (**unchanged**) | `"Label"`                                            |
-| `Variant = "db_value"`                  | `"db_value"`              | `"db_value"` — falls back to the DB value, **not** `Variant` |
+| `Variant = "db_value"`                  | `"db_value"`              | `"db_value"`, falls back to the DB value, **not** `Variant` |
 | `Variant = ("db_value", "Label")`       | `"db_value"`              | `"Label"`                                                |
 
 Rule summary:
-- `:` (colon) affects **only the display** — the stored value is always the variant name.
-- `=` alone (no parentheses) affects **only the stored value** — display falls back to it, never to the variant name.
-- `= (a, b)` sets both independently — the only form that lets a variant name, a DB value and a label all differ.
+- `:` (colon) affects **only the display**: the stored value is always the variant name.
+- `=` alone (no parentheses) affects **only the stored value**: display falls back to it, never to the variant name.
+- `= (a, b)` sets both independently. It is the only form that lets a variant name, a DB value and a label all differ.
 
 **The label is purely cosmetic.** It affects neither:
 - the actual storage (`#[sea_orm(string_value = ...)]` / `#[sea_orm(num_value = ...)]` always use the DB value, never the label),
-- nor parsing comparisons (`FromStr` compares against the DB value and the Rust variant name first — the label is only accepted as a fallback, and only when it differs from the other two).
+- nor parsing comparisons (`FromStr` compares against the DB value and the Rust variant name first; the label is only accepted as a fallback, and only when it differs from the other two).
 
 Changing a label (`Published: "Published"` → `Published: "Live"`) therefore has **no** impact on stored data or on code comparing enum values.
 
 > **The DB value is stored exactly as written.** No automatic transformation.
 
-### Changing a value — `changed_from`
+### Changing a value: `changed_from`
 
 A value of a text enum is renamed, or merged into another, by saying on the value that stays what
 it was before. Runique never guesses: a value that changes without `changed_from` is a value taken
@@ -450,7 +450,7 @@ A field that may hold no value is declared `nullable`, without a default.
 | Syntax                | DB storage                                        |
 |-------------------------|------------------------------------------------------|
 | `EnumName: [A, B]`      | Native `ENUM` (Postgres) or `VARCHAR` (MySQL/SQLite)  |
-| `EnumName: i8 [...]`    | `TINYINT` — refused on Postgres                       |
+| `EnumName: i8 [...]`    | `TINYINT`, refused on Postgres                       |
 | `EnumName: i16 [...]`   | `SMALLINT`                                            |
 | `EnumName: i32 [...]`   | `INTEGER`                                             |
 | `EnumName: i64 [...]`   | `BIGINT`                                              |
@@ -506,9 +506,9 @@ model! {
 
 | Type      | Allowed extensions                 | Form field                                |
 |-----------|------------------------------------|-------------------------------------------|
-| `image`   | `jpg jpeg png gif webp avif`       | `MediaField::image` — content checked     |
-| `audio`   | `mp3 ogg oga wav m4a flac aac`     | `MediaField::audio` — content checked     |
-| `video`   | `mp4 webm mov ogv`                 | `MediaField::video` — content checked     |
+| `image`   | `jpg jpeg png gif webp avif`       | `MediaField::image`, content checked     |
+| `audio`   | `mp3 ogg oga wav m4a flac aac`     | `MediaField::audio`, content checked     |
+| `video`   | `mp4 webm mov ogv`                 | `MediaField::video`, content checked     |
 | `document`| `pdf doc docx txt odt`             | `FileField::document`                     |
 | `file`    | no filter (except active extensions: `.svg`, `.html`, `.js`…) | `FileField::any`                          |
 
@@ -535,23 +535,23 @@ relations: {
 | `has_one`      | ❌ code only     | 1-1 relation                  |
 | `many_to_many` | ❌ code only     | N-N through a pivot table declared separately |
 
-### `belongs_to` — the foreign key
+### `belongs_to`: the foreign key
 
 `belongs_to: target via column [on_delete, on_update]` is the **only** way to declare a foreign
 key. It produces both the SQL constraint and the SeaORM relation:
 
-- **`target`** is the module of the target entity — the file `target.rs` in `src/entities/` — or
+- **`target`** is the module of the target entity (the file `target.rs` in `src/entities/`) or
   a framework table (`eihwaz_users`, …). The model's PascalCase name is accepted too: `Cour`
   becomes `cour`. The key references that model's **real table and real
   primary key**, whatever its name (`pk: code => i32` included). An unresolved target is a
   `makemigrations` error.
 - **`column`** must be a declared field of the model (preferably `Pk`, see above).
-- **Actions** in brackets: the first for `ON DELETE`, the second (optional) for `ON UPDATE` —
+- **Actions** in brackets: the first for `ON DELETE`, the second (optional) for `ON UPDATE`:
   `cascade`, `set_null`, `restrict`, `set_default`, `no_action`. The `ON DELETE` action is
   required: without it, a compile error. Without an `ON UPDATE` action, it is `no_action`. An unknown action is a
   compile error, and `set_null` requires a `nullable` column.
 - **Index**: `makemigrations` creates an index `idx_<table>_<column>` on every `belongs_to`
-  column, as Django does — unless the column is already `unique` or leads an index declared in
+  column, as Django does, unless the column is already `unique` or leads an index declared in
   `meta`.
 - **Cycles**: two new tables referencing each other are handled. On SQLite, the key stays in the
   `CREATE TABLE`; on Postgres and MySQL, the one closing the cycle is added by an `ALTER TABLE`
@@ -562,7 +562,7 @@ key. It produces both the SQL constraint and the SeaORM relation:
 
 ---
 
-## List fields — `multichoice` and `checkbox`
+## List fields: `multichoice` and `checkbox`
 
 A list field holds **several values of an enum**. `multichoice` is rendered as a
 `<select multiple>`, `checkbox` as checkboxes; both are stored and used the same way.
@@ -670,14 +670,14 @@ meta: {
 
 ---
 
-## `extend!{}` — extending framework tables
+## `extend!{}`: extending framework tables
 
 Adds columns to a Runique table and generates a complete SeaORM entity for that table.
 
 `extend!{}` produces two things:
 
-1. **SQL schema** — `makemigrations` detects the block and generates `ALTER TABLE ADD COLUMN` statements
-2. **Full entity** — `Model`, `Column`, `Entity`, `Form`, `admin_from_form`, `admin_partial_update` covering **all** columns of the table (base columns + extended columns)
+1. **SQL schema**: `makemigrations` detects the block and generates `ALTER TABLE ADD COLUMN` statements
+2. **Full entity**: `Model`, `Column`, `Entity`, `Form`, `admin_from_form`, `admin_partial_update` covering **all** columns of the table (base columns + extended columns)
 
 ```rust
 // src/entities/user_profile.rs
@@ -696,7 +696,7 @@ extend! {
 }
 ```
 
-> `extend!{}` **always** requires the `fields:` keyword before the field block — unlike
+> `extend!{}` **always** requires the `fields:` keyword before the field block, unlike
 > `model!{}` (direct anonymous block). These are two different macros with two different
 > grammars; don't carry syntax from one over to the other.
 
@@ -759,14 +759,14 @@ fn accounts() -> ModelAdmin<user_profile::Entity> {
 | ------ | ----------- |
 | `Model` | Struct with all columns (base + extended) |
 | `Column` | SeaORM column enum |
-| `Entity` | Full `EntityTrait` — usable with `search!` |
+| `Entity` | Full `EntityTrait`, usable with `search!` |
 | `Form` | The model's form (`{Table}ModelForm`) covering all columns |
 | `admin_from_form` | Builds an `ActiveModel` from form data |
 | `admin_partial_update` | Builds a partial `ActiveModel` for updates |
 
 ### Queries from views
 
-The generated entity is a standard SeaORM `EntityTrait` — `search!` works directly:
+The generated entity is a standard SeaORM `EntityTrait`, so `search!` works directly:
 
 ```rust
 // All verified profiles

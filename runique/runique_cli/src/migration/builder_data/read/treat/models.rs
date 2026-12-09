@@ -57,8 +57,8 @@ pub(crate) struct TreatedModels {
 
 /// Puts the models read together: the framework's own tables are left out,
 /// the paused ones named apart, and each `belongs_to` is given the real
-/// table and primary key of its target — the entity module of that name, or
-/// a framework table. Nothing is refused here: what the validation needs is
+/// table and primary key of its target (the entity module of that name, or
+/// a framework table). Nothing is refused here: what the validation needs is
 /// in `checks`.
 pub(crate) fn treat_models(files: Vec<ModelFile>, extend_blocks: &[ParsedSchema]) -> TreatedModels {
     let mut paused: Vec<String> = Vec::new();

@@ -1,4 +1,4 @@
-//! Routing — the `urlpatterns!` and `view!` macros, `Routes`, the registry of URL names, `RouterExt`.
+//! Routing: the `urlpatterns!` and `view!` macros, `Routes`, the registry of URL names, `RouterExt`.
 pub mod get_post;
 pub mod register_url;
 pub mod router_ext;

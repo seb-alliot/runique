@@ -1,4 +1,4 @@
-# Serialization — serde
+# Serialization: serde
 
 > Turn Rust structures into JSON, TOML or forms, and back: derive, rename, skip, validate, choose the representation of enums, and write your own conversions.
 

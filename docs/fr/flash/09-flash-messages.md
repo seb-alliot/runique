@@ -2,8 +2,8 @@
 
 Runique fournit un système de messages flash pour les notifications utilisateur. Il existe **deux types** de messages :
 
-1. **Messages de redirection** (`success!`, `error!`, `info!`, `warning!`) — stockés en session, affichés après un redirect
-2. **Messages immédiats** (`flash_now!`) — affichés sur la requête courante, sans passer par la session
+1. **Messages de redirection** (`success!`, `error!`, `info!`, `warning!`) : stockés en session, affichés après un redirect
+2. **Messages immédiats** (`flash_now!`) : affichés sur la requête courante, sans passer par la session
 
 ---
 

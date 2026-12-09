@@ -1,4 +1,4 @@
-//! `new` command — scaffolds a new Runique project (files, dependencies, SECRET_KEY).
+//! `new` command: scaffolds a new Runique project (files, dependencies, SECRET_KEY).
 use std::{fs, path::Path};
 
 use anyhow::Result;

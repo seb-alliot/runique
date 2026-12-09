@@ -20,7 +20,7 @@ use crate::{middleware::security::trusted_proxies::ClientIp, translation::t};
 /// Entry per key: (request count in window, window start)
 type Store = Arc<Mutex<HashMap<String, (u32, Instant)>>>;
 
-/// Configurable rate limiter — fixed window per key (IP or other): the count
+/// Configurable rate limiter: fixed window per key (IP or other). The count
 /// starts at a key's first request and is dropped once the window has passed.
 #[derive(Clone)]
 pub struct RateLimiter {
@@ -190,7 +190,7 @@ fn client_ip(req: &Request<Body>) -> Option<IpAddr> {
     })
 }
 
-/// Rate limiting middleware — to be applied on sensitive routes (login, etc.)
+/// Rate limiting middleware, to be applied on sensitive routes (login, etc.)
 ///
 /// # Example
 /// ```rust,ignore

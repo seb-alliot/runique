@@ -1,5 +1,5 @@
 //! The audit trail (`eihwaz_history`): one row per traced write, written by
-//! `save_as` in the write's own transaction — the admin's writes and the
+//! `save_as` in the write's own transaction, for the admin's writes and the
 //! developer's `save_as` alike.
 use std::collections::BTreeMap;
 
@@ -59,7 +59,7 @@ pub struct ActionLog<'a> {
 /// Longest label kept in `object_repr`, in characters.
 pub const OBJECT_REPR_MAX: usize = 255;
 
-/// Inserts one row in `eihwaz_history`, on `db` — the write's transaction, so
+/// Inserts one row in `eihwaz_history`, on `db` (the write's transaction), so
 /// the row and its trace are committed or rolled back together: no write
 /// without its trace.
 pub async fn log_action<C: ConnectionTrait>(db: &C, log: ActionLog<'_>) -> Result<(), DbErr> {
@@ -81,7 +81,7 @@ pub async fn log_action<C: ConnectionTrait>(db: &C, log: ActionLog<'_>) -> Resul
 }
 
 /// Marker substituted for a sensitive field's value in an audit diff.
-/// The field itself stays listed — knowing *that* a password changed is
+/// The field itself stays listed: knowing *that* a password changed is
 /// legitimate audit information; knowing its value, never.
 pub const REDACTED: &str = "••••••";
 
@@ -91,7 +91,7 @@ pub const REDACTED: &str = "••••••";
 /// without access to the table in question: copying a password hash into it
 /// takes it out of the one table meant to hold it and hands out offline attack
 /// material. The check is name-based because that's the only signal available
-/// on **every** write path — including a custom `update_fn` that never goes
+/// on **every** write path, including a custom `update_fn` that never goes
 /// through any `PasswordField`.
 const SENSITIVE_HINTS: &[&str] = &[
     "password",

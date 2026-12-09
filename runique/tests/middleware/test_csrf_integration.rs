@@ -20,7 +20,7 @@ async fn fresh_app() -> axum::Router {
 // ── oneshot tests (isolated, no session persistence) ──────────────────────────
 
 /// A GET carrying `csrf_token` in its query is redirected to the same URL
-/// without it — the other parameters kept, so the token never lingers in the
+/// without it (the other parameters kept), so the token never lingers in the
 /// browser's history or a referrer.
 #[tokio::test]
 async fn test_csrf_get_query_token_is_stripped_other_params_kept() {

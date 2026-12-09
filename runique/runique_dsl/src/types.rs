@@ -236,7 +236,7 @@ impl FieldType {
 }
 
 impl FieldDef {
-    /// The column this field is stored in — computed from its declared type,
+    /// The column this field is stored in, computed from its declared type,
     /// never stored next to it.
     pub fn column_type(&self) -> FieldType {
         let max_length = self.options.iter().find_map(|o| match o {

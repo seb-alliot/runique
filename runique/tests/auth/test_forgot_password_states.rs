@@ -1,4 +1,4 @@
-//! "Forgot password" by account state — a link for a pending account (its lost
+//! "Forgot password" by account state: a link for a pending account (its lost
 //! activation email) and for an active one, nothing for a blocked one, and the
 //! same answer on the page whatever the address.
 

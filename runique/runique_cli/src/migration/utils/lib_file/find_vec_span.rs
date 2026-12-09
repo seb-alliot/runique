@@ -1,5 +1,5 @@
 /// Finds the byte range of the `vec![ ... ]` inside `Migrator::migrations()`,
-/// by bracket-depth balance from the first `vec![` — robust whether it's
+/// by bracket-depth balance from the first `vec![`, robust whether it's
 /// Runique's own multi-line output or a single-line `vec![Box::new(...)]`.
 pub(crate) fn find_vec_span(content: &str) -> Option<(usize, usize)> {
     let start = content.find("vec![")?;

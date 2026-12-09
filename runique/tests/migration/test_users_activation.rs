@@ -1,4 +1,4 @@
-//! `eihwaz_users` as the framework creates it — the database itself refuses an
+//! `eihwaz_users` as the framework creates it: the database itself refuses an
 //! active account that was never activated (`is_active` without
 //! `activated_at`), and an account holding two ranks, whatever writes it:
 //! checked here in raw SQL, without the ORM, on every engine available

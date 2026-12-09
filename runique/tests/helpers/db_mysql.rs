@@ -4,9 +4,9 @@
 //! soit défini dans `.env.test` ou dans l'environnement.
 //!
 //! Si la variable est absente, les tests appelant ce module retournent
-//! immédiatement (`skip` implicite — personne n'a demandé ces tests).
+//! immédiatement (`skip` implicite : personne n'a demandé ces tests).
 //! Si elle est définie mais le container n'est pas joignable, `connect()`
-//! **panique** — un test qui ne peut pas vérifier ce qu'il est censé vérifier
+//! **panique** : un test qui ne peut pas vérifier ce qu'il est censé vérifier
 //! ne doit pas se rapporter comme "passed". Visible par défaut, sans flag.
 //!
 //! # Lancer les containers

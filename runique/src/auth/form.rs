@@ -1,4 +1,4 @@
-//! `LoginAdmin` — admin login form with username/password fields.
+//! `LoginAdmin`: admin login form with username/password fields.
 use crate::{
     forms::{
         FormEntity, Forms,

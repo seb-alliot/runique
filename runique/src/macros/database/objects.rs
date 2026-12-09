@@ -1,4 +1,4 @@
-//! `Objects<E>` — Django-style manager for SeaORM entities, exposed via `impl_objects!`.
+//! `Objects<E>`: Django-style manager for SeaORM entities, exposed via `impl_objects!`.
 use std::marker::PhantomData;
 
 use axum::http::StatusCode;
@@ -94,7 +94,7 @@ impl<E: EntityTrait> Objects<E> {
         }
     }
 
-    /// Returns a builder over every row of the entity — equivalent to `E::find()`.
+    /// Returns a builder over every row of the entity, equivalent to `E::find()`.
     pub fn all(&self) -> RuniqueQueryBuilder<E> {
         RuniqueQueryBuilder::new(E::find())
     }

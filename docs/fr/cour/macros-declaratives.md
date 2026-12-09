@@ -787,7 +787,7 @@ Ici, la macro n'apporte qu'un peu de syntaxe : `HashMap::from` suffit. Elle se j
 
 ## 16. Exercices
 
-### Exercice 1 — `min!`
+### Exercice 1 : `min!`
 
 Écris `min!` qui accepte un ou plusieurs arguments et n'évalue chacun qu'une fois.
 
@@ -805,7 +805,7 @@ macro_rules! min {
 assert_eq!(min!(5, 2, 8), 2);
 ```
 
-### Exercice 2 — énumération avec liste
+### Exercice 2 : énumération avec liste
 
 Écris `enum_liste!` qui génère une enum et une constante `TOUTES` contenant toutes ses variantes.
 
@@ -826,7 +826,7 @@ enum_liste!(pub enum Couleur { Rouge, Vert, Bleu });
 assert_eq!(Couleur::TOUTES.len(), 3);
 ```
 
-### Exercice 3 — erreur claire
+### Exercice 3 : erreur claire
 
 Écris `taille!` qui accepte `petit`, `moyen`, `grand` et renvoie 1, 2, 3, avec une erreur de compilation lisible pour tout autre mot.
 

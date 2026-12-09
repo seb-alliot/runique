@@ -93,7 +93,7 @@ pub async fn delete_with_header(app: Router, uri: &str, hdr: &str, value: &str) 
 
 // ── Bare request builders (pas de dispatch) ───────────────────────────────────
 
-/// Construit une requête GET avec un header `Host` — utile pour les fonctions
+/// Construit une requête GET avec un header `Host`, utile pour les fonctions
 /// qui inspectent les headers directement (ex: `is_localhost()`).
 ///
 /// # Exemple

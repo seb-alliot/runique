@@ -69,13 +69,13 @@ Les scripts chargés depuis une URL autorisée dans `script-src` n'ont pas besoi
 
 ## Le nonce ne peut pas être désactivé
 
-Il est généré et injecté de façon inconditionnelle par `security_headers_middleware`, sur toutes les réponses — il n'existe actuellement aucune option builder pour le désactiver. Si votre application ne peut pas utiliser de nonce (ex. templates générés côté client), la seule solution est d'ajouter `'unsafe-inline'` à `script-src`/`style-src` via `.scripts(...)`/`.styles(...)` — ce qui neutralise la protection CSP contre le XSS pour ces directives.
+Il est généré et injecté de façon inconditionnelle par `security_headers_middleware`, sur toutes les réponses ; il n'existe actuellement aucune option builder pour le désactiver. Si votre application ne peut pas utiliser de nonce (ex. templates générés côté client), la seule solution est d'ajouter `'unsafe-inline'` à `script-src`/`style-src` via `.scripts(...)`/`.styles(...)`, ce qui retire la protection CSP contre le XSS pour ces directives.
 
 ---
 
 ## Faux positifs dans les outils de développement
 
-### Firefox DevTools — `sandbox eval code`
+### Firefox DevTools : `sandbox eval code`
 
 Avec une CSP stricte (nonce actif), Firefox peut afficher une erreur de ce type dans la console :
 
@@ -94,4 +94,4 @@ d'un script intégré (script-src-elem) [...] sandbox eval code:17
 
 ## Retour
 
-- [CSP — Vue d'ensemble](/docs/fr/middleware/csp)
+- [CSP : vue d'ensemble](/docs/fr/middleware/csp)

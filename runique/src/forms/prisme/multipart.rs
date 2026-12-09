@@ -1,4 +1,4 @@
-//! Multipart request parsing — text field extraction and file uploads to disk.
+//! Multipart request parsing: text field extraction and file uploads to disk.
 use std::{
     collections::{HashMap, HashSet},
     ffi::OsStr,
@@ -617,8 +617,8 @@ async fn has_recent_staged_file(dir: &Path) -> bool {
 /// Builds a safe on-disk name `{uuid}.{ext}`. The user-supplied basename is
 /// discarded (the UUID kills path traversal / name collisions); the extension is
 /// kept only as lowercase ASCII alphanumerics, capped at 10 chars. This strips
-/// exotic bytes — notably `:` which on NTFS would open an Alternate Data Stream
-/// (`photo.php:zone`) — and normalizes case to match the extension whitelist.
+/// exotic bytes (notably `:`, which on NTFS would open an Alternate Data Stream,
+/// `photo.php:zone`) and normalizes case to match the extension whitelist.
 fn sanitize_filename(filename: &str) -> String {
     let ext: String = Path::new(filename)
         .extension()

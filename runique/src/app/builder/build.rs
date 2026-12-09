@@ -163,7 +163,7 @@ fn links_to_this_machine(config: &mut RuniqueConfig) {
 }
 
 /// HSTS `preload` requires `includeSubDomains` + `max-age ≥ 1 an` to be
-/// accepted on the browser preload list — warn once at boot if the combo
+/// accepted on the browser preload list: warn once at boot if the combo
 /// is invalid (the header would otherwise be silently ignored for preload).
 fn warn_hsts_preload(config: &RuniqueConfig) {
     if config.security.hsts_preload_misconfigured() {

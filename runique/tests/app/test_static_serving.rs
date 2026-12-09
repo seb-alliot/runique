@@ -1,4 +1,4 @@
-//! Static and media files served by a built app, with their headers — written
+//! Static and media files served by a built app, with their headers. Written
 //! from cargo-mutants survivors (2026-10-02): `attach_static_files` and the
 //! cache builders could be dropped without a test failing.
 use axum::{

@@ -6,7 +6,7 @@ Runique uses **SeaORM** with a Django-like manager via the `impl_objects!` macro
 
 `model!{}` applies it automatically to every entity: nothing to declare. A SeaORM entity written by hand gets it with `impl_objects!(Entity)`.
 
-> **Note**: `impl_objects!` is pure syntactic sugar. It does not modify the generated queries — the SQL produced is identical to native SeaORM.
+> **Note**: `impl_objects!` is pure syntactic sugar. It does not modify the generated queries: the SQL is the same as native SeaORM's.
 
 ```rust
 use demo_app::entities::users;
@@ -56,11 +56,11 @@ let user = users::Entity::find_by_id(user_id)
 
 | Method | Description |
 | --- | --- |
-| `all()` | Entry point — returns a chainable `RuniqueQueryBuilder` |
+| `all()` | Entry point, returns a chainable `RuniqueQueryBuilder` |
 | `filter(cond)` | Add a WHERE condition (AND) |
 | `exclude(cond)` | Add a WHERE NOT condition |
 | `asc(col)` / `desc(col)` | Sort ascending / descending by column |
-| `order_by_random()` | Random order — picks `RANDOM()` or `RAND()` based on the backend |
+| `order_by_random()` | Random order, picks `RANDOM()` or `RAND()` based on the backend |
 | `order_by_expr(expr, order)` | Sort by an arbitrary SeaORM expression |
 | `limit(n)` / `offset(n)` | Pagination |
 | `first(db)` | Execute and return the first result (`Option<Model>`) |
@@ -94,9 +94,9 @@ let results = MyForm::objects
     .await?;
 ```
 
-### `one()` — exactly one result
+### `one()`: exactly one result
 
-Analogous to Django's `.get()`: returns `Err` if multiple rows match — without scanning the full table (fetches at most 2 rows).
+Analogous to Django's `.get()`: returns `Err` if multiple rows match, without scanning the full table (it fetches at most 2 rows).
 
 ```rust
 // Returns Ok(None) if 0 results, Ok(Some(model)) if 1, Err if multiple
@@ -115,7 +115,7 @@ match unique {
 
 ---
 
-## `search!` macro — Filter DSL
+## `search!` macro: filter DSL
 
 For common cases, the `search!` macro provides a more concise syntax than native SeaORM chaining:
 
@@ -137,11 +137,11 @@ let results = search!(users::Entity =>
 .await?;
 ```
 
-See [CRUD Queries — search! macro](/docs/en/orm/queries#search-macro-filter-dsl) for the full reference.
+See [CRUD queries: search! macro](/docs/en/orm/queries#search-macro-filter-dsl) for the full reference.
 
 ---
 
-## Access via form — `FormEntity`
+## Access via form: `FormEntity`
 
 When a form is declared with `#[form(schema = …)]`, Runique automatically generates:
 
@@ -182,7 +182,7 @@ let results = search!(@UserForm =>
 .await?;
 ```
 
-> The `FormEntity` trait is defined in `runique::forms`. It is implemented automatically — no manual declaration required.
+> The `FormEntity` trait is defined in `runique::forms`. It is implemented automatically, with no manual declaration.
 
 ---
 

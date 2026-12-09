@@ -1,10 +1,10 @@
 //! The page each admin view renders: Runique's, or the developer's override.
 use std::collections::HashMap;
 
-/// Admin template path — with fallback to Runique default.
+/// Admin template path, with fallback to Runique default.
 ///
 /// `runique` : Tera key of the framework template (immutable)
-/// `dev`     : optional dev path — replaces `runique` if defined
+/// `dev`     : optional dev path, replaces `runique` if defined
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PathAdminTemplate {
     pub dev: Option<String>,
@@ -85,8 +85,8 @@ impl PathAdminTemplate {
 /// Global configuration for admin templates.
 ///
 /// Resolution (decreasing priority):
-/// 1. `AdminTemplate.list.dev`     — the developer's override
-/// 2. `AdminTemplate.list.runique` — Runique's page
+/// 1. `AdminTemplate.list.dev`: the developer's override
+/// 2. `AdminTemplate.list.runique`: Runique's page
 ///
 /// ## Example
 /// ```rust,ignore

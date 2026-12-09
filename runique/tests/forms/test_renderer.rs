@@ -1,4 +1,4 @@
-//! Tests — forms/renderer.rs
+//! Tests : forms/renderer.rs
 //! Couvre : FormRenderer::new, add_js (validation des chemins JS),
 //!          render_field (sans tera pour les tests unitaires)
 

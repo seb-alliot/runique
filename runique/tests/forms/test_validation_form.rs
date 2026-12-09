@@ -1,4 +1,4 @@
-//! Tests — `ValidationForm<F>` (`forms/validation_form.rs`) et les hooks
+//! Tests : `ValidationForm<F>` (`forms/validation_form.rs`) et les hooks
 //! `allow_get`/`allow_post` de `RuniqueForm`.
 //!
 //! Chaque test vérifie un résultat concret (Ok/Err, contenu des erreurs, valeur
@@ -424,7 +424,7 @@ async fn the_form_name_is_never_filled_from_the_request() {
 // ═══════════════════════════════════════════════════════════════
 
 /// Two forms of a page sharing a field name: the one sent gets the value, the
-/// other stays as built — it never shows what was typed in the first.
+/// other stays as built: it never shows what was typed in the first.
 #[tokio::test]
 async fn only_the_form_sent_is_filled_even_with_a_shared_field_name() {
     let engine = build_engine().await;

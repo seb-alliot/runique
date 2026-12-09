@@ -1,5 +1,5 @@
-//! Forwards a path prefix to a process on this machine — a Node API, a Python
-//! service — with Runique keeping the security on its side of the wire.
+//! Forwards a path prefix to a process on this machine (a Node API, a Python
+//! service), with Runique keeping the security on its side of the wire.
 //!
 //! ```rust,ignore
 //! use std::sync::LazyLock;
@@ -290,8 +290,8 @@ impl Upstream {
         self
     }
 
-    /// Stops the process in order: its stdin closed — the signal it waits for
-    /// — then [`shutdown_grace`](Self::shutdown_grace) to finish its requests
+    /// Stops the process in order: its stdin closed (the signal it waits for),
+    /// then [`shutdown_grace`](Self::shutdown_grace) to finish its requests
     /// and quit, then killed. It is not started again; requests get 503.
     /// `RuniqueApp::run` calls it once the server has finished its own
     /// requests; call it yourself for an `Upstream` you mount by hand.

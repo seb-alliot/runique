@@ -1,4 +1,4 @@
-# Advanced borrowing — Cow, AsRef, Borrow, ToOwned
+# Advanced borrowing: Cow, AsRef, Borrow, ToOwned
 
 > The traits that convert between owned and borrowed values: write functions that accept several forms of the same type, and allocate only when necessary.
 
@@ -617,7 +617,7 @@ fn capitalize_v4(s: impl AsRef<str>) -> String {
 
 ## 12. Exercises
 
-### Exercise 1 — `AsRef`
+### Exercise 1: `AsRef`
 
 Write `extension(path: impl AsRef<Path>) -> Option<String>` that returns the extension in lowercase, and call it with a `&str`, a `String` and a `PathBuf`.
 
@@ -636,7 +636,7 @@ fn main() {
 }
 ```
 
-### Exercise 2 — `Cow`
+### Exercise 2: `Cow`
 
 Write `strip_accents(s: &str) -> Cow<str>` that replaces `é`, `è`, `ê` with `e` and `à` with `a`, without allocating when there is nothing to replace.
 
@@ -663,7 +663,7 @@ assert!(matches!(strip_accents("rust"), Cow::Borrowed(_)));
 assert_eq!(strip_accents("été"), "ete");
 ```
 
-### Exercise 3 — lookup key
+### Exercise 3: lookup key
 
 A `HashMap<String, u32>` is queried thousands of times with `&str` values. Write the lookup without creating a `String`.
 

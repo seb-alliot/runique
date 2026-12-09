@@ -35,7 +35,7 @@
 
 ## 1. Stack, heap and freeing memory
 
-### 1.1 — The stack and the heap
+### 1.1 The stack and the heap
 
 - **The stack**: fast memory, with a size known at compile time. Integers, booleans, fixed-size arrays, and the "headers" of values live there. It is freed automatically when each function exits.
 - **The heap**: memory allocated at runtime, with a variable size. The content of a `String`, a `Vec`, a `Box` lives there.
@@ -46,7 +46,7 @@ let s = String::from("hello");   // on the stack: pointer, length, capacity
                                  // on the heap : the bytes "hello"
 ```
 
-### 1.2 — The problem to solve
+### 1.2 The problem to solve
 
 Memory allocated on the heap must be freed **exactly once**:
 
@@ -81,7 +81,7 @@ fn main() {
 
 ## 3. Scope and drop order
 
-### 3.1 — One scope per block
+### 3.1 One scope per block
 
 ```rust
 fn main() {
@@ -94,7 +94,7 @@ fn main() {
 }                                  // a is freed here
 ```
 
-### 3.2 — Reverse order of declaration
+### 3.2 Reverse order of declaration
 
 ```rust
 struct Noisy(&'static str);
@@ -117,7 +117,7 @@ fn main() {
 
 Variables are freed in the **reverse order** of their declaration: a value declared later can borrow a value declared earlier, so the earlier one is always freed last. The fields of a struct are freed in declaration order.
 
-### 3.3 — Freeing earlier
+### 3.3 Freeing earlier
 
 ```rust
 let big = vec![0u8; 100_000_000];
@@ -134,7 +134,7 @@ fn process(_: &[u8]) {}
 
 ## 4. Moves
 
-### 4.1 — On assignment
+### 4.1 On assignment
 
 ```rust
 let s1 = String::from("hello");
@@ -145,7 +145,7 @@ println!("{s2}");
 
 Only the header (pointer, length, capacity) is copied; the bytes on the heap do not move. If `s1` stayed valid, two variables would own the same block and free it twice. Rust therefore invalidates `s1`.
 
-### 4.2 — When passing to a function
+### 4.2 When passing to a function
 
 ```rust
 fn take(s: String) {
@@ -159,7 +159,7 @@ fn main() {
 }
 ```
 
-### 4.3 — When returning a value
+### 4.3 When returning a value
 
 ```rust
 fn make() -> String {
@@ -180,7 +180,7 @@ fn main() {
 
 Taking then giving back works, but it is heavy: a reference does the same thing more simply (section 6).
 
-### 4.4 — In a collection, a field, a closure
+### 4.4 In a collection, a field, a closure
 
 ```rust
 let name = String::from("Ada");
@@ -193,7 +193,7 @@ show();
 // println!("{title}");             // ERROR
 ```
 
-### 4.5 — In a loop
+### 4.5 In a loop
 
 ```rust
 let s = String::from("a");
@@ -205,7 +205,7 @@ for _ in 0..3 {
 fn take(_: String) {}
 ```
 
-### 4.6 — Partial move
+### 4.6 Partial move
 
 ```rust
 struct Person { name: String, age: u32 }
@@ -217,7 +217,7 @@ println!("{}", p.age);              // OK: age is still there
 // let q = p;                       // ERROR: p is incomplete
 ```
 
-### 4.7 — Conditional move
+### 4.7 Conditional move
 
 ```rust
 let s = String::from("a");
@@ -234,7 +234,7 @@ The compiler reasons about **all** possible paths: if a single path moves the va
 
 ## 5. `Copy` and `Clone`
 
-### 5.1 — `Copy`: implicit copy
+### 5.1 `Copy`: implicit copy
 
 ```rust
 let x = 5;
@@ -251,7 +251,7 @@ A `Copy` type is copied bit by bit instead of being moved. These are `Copy`:
 
 These are **not** `Copy`: `String`, `Vec`, `Box`, `HashMap`, `&mut T`, and any type that implements `Drop`.
 
-### 5.2 — `Clone`: explicit copy
+### 5.2 `Clone`: explicit copy
 
 ```rust
 let s1 = String::from("hello");
@@ -261,7 +261,7 @@ println!("{s1} {s2}");            // both are valid
 
 `.clone()` is visible in the code: this is intended, because copying heap data has a cost.
 
-### 5.3 — Comparison
+### 5.3 Comparison
 
 | | `Copy` | `Clone` |
 |---|---|---|
@@ -270,7 +270,7 @@ println!("{s1} {s2}");            // both are valid
 | Types | small, without resources | any type that implements it |
 | Relation | every `Copy` is also `Clone` | |
 
-### 5.4 — Cloning: when it is the right solution
+### 5.4 Cloning: when it is the right solution
 
 Cloning is not a mistake. It is the right solution when:
 
@@ -284,7 +284,7 @@ It is the wrong one when you clone just to silence the compiler in a hot loop, o
 
 ## 6. `&` references
 
-### 6.1 — Borrowing instead of taking
+### 6.1 Borrowing instead of taking
 
 ```rust
 fn length(s: &String) -> usize {
@@ -300,7 +300,7 @@ fn main() {
 
 A reference `&T` is a pointer to a value **owned by someone else**. It never frees it.
 
-### 6.2 — Several shared references
+### 6.2 Several shared references
 
 ```rust
 let s = String::from("hello");
@@ -310,7 +310,7 @@ let r3 = &s;
 println!("{r1} {r2} {r3}");       // as many readers as you want
 ```
 
-### 6.3 — A reference does not allow modification
+### 6.3 A reference does not allow modification
 
 ```rust
 fn modify(s: &String) {
@@ -318,7 +318,7 @@ fn modify(s: &String) {
 }
 ```
 
-### 6.4 — Dereferencing
+### 6.4 Dereferencing
 
 ```rust
 let x = 5;
@@ -332,7 +332,7 @@ let total = r + 1;                // operators too, for numbers
 
 ## 7. `&mut` references
 
-### 7.1 — Lending for writing
+### 7.1 Lending for writing
 
 ```rust
 fn add_world(s: &mut String) {
@@ -348,7 +348,7 @@ fn main() {
 
 You need `mut` in **two** places: on the variable (`let mut`) and on the borrow (`&mut`).
 
-### 7.2 — Modifying through the reference
+### 7.2 Modifying through the reference
 
 ```rust
 fn double(n: &mut i32) {
@@ -360,7 +360,7 @@ double(&mut x);
 assert_eq!(x, 10);
 ```
 
-### 7.3 — Only one at a time
+### 7.3 Only one at a time
 
 ```rust
 let mut s = String::from("a");
@@ -375,7 +375,7 @@ What it is for: if two references could modify the same value, one could realloc
 
 ## 8. The borrow checker rules
 
-### 8.1 — The rule
+### 8.1 The rule
 
 At any moment, for a given value:
 
@@ -385,7 +385,7 @@ At any moment, for a given value:
 
 And a reference never lives longer than the value it points to.
 
-### 8.2 — A borrow lasts until its last use
+### 8.2 A borrow lasts until its last use
 
 ```rust
 let mut s = String::from("hello");
@@ -400,7 +400,7 @@ r3.push('!');
 
 A borrow does not last until the end of the block but until its **last use** (a rule called NLL, Non-Lexical Lifetimes). Reordering the lines is often enough to fix an error.
 
-### 8.3 — While a value is lent, its owner is restricted
+### 8.3 While a value is lent, its owner is restricted
 
 ```rust
 let mut v = vec![1, 2, 3];
@@ -412,7 +412,7 @@ v.push(4);                       // OK: first is no longer used
 
 `push` may reallocate the array: `first` would then point to freed memory.
 
-### 8.4 — Dangling reference
+### 8.4 Dangling reference
 
 ```rust
 // fn make() -> &String {
@@ -425,7 +425,7 @@ fn make() -> String {            // fix: return the value itself
 }
 ```
 
-### 8.5 — Reborrow
+### 8.5 Reborrow
 
 ```rust
 fn add(v: &mut Vec<i32>) {
@@ -441,7 +441,7 @@ r.push(2);
 
 Passing a `&mut` to a function does not move it: Rust creates a reborrow (`&mut *r`) that lasts for the duration of the call.
 
-### 8.6 — A handy exception
+### 8.6 A handy exception
 
 ```rust
 let mut v: Vec<usize> = vec![1, 2, 3];
@@ -452,7 +452,7 @@ v.push(v.len());                  // OK: v.len() is evaluated before the mutable
 
 ## 9. Borrows and structs
 
-### 9.1 — Distinct fields: accepted directly
+### 9.1 Distinct fields: accepted directly
 
 ```rust
 struct Game { players: Vec<String>, scores: Vec<u32> }
@@ -465,7 +465,7 @@ println!("{players:?}");
 
 The compiler tracks borrows **field by field**.
 
-### 9.2 — Through a method: rejected
+### 9.2 Through a method: rejected
 
 ```rust
 impl Game {
@@ -505,7 +505,7 @@ scores.push(10);
 
 A slice is a reference to a **contiguous part** of a collection.
 
-### 10.1 — `&str`
+### 10.1 `&str`
 
 ```rust
 let s = String::from("hello world");
@@ -524,7 +524,7 @@ let x = word.get(0..4);           // None, no panic
 let first: String = word.chars().take(3).collect();   // "caf", in characters
 ```
 
-### 10.2 — `&[T]`
+### 10.2 `&[T]`
 
 ```rust
 let v = vec![1, 2, 3, 4, 5];
@@ -535,7 +535,7 @@ let start = &t[..2];
 let (a, b) = v.split_at(2);       // two slices: [1, 2] and [3, 4, 5]
 ```
 
-### 10.3 — The slice protects against invalidation
+### 10.3 The slice protects against invalidation
 
 ```rust
 fn first_word(s: &str) -> &str {
@@ -550,7 +550,7 @@ println!("{word}");
 
 If the function returned an index (`usize`), nothing would prevent clearing `s` and then using the index, which is now wrong. The slice ties the result to the data.
 
-### 10.4 — Range syntax
+### 10.4 Range syntax
 
 | Syntax | Elements |
 |---|---|
@@ -564,7 +564,7 @@ If the function returned an index (`usize`), nothing would prevent clearing `s` 
 
 ## 11. Choosing a function signature
 
-### 11.1 — The same function, four signatures
+### 11.1 The same function, four signatures
 
 ```rust
 // 1. Takes the String: the caller loses it
@@ -588,7 +588,7 @@ fn main() {
 }
 ```
 
-### 11.2 — Rules for choosing
+### 11.2 Rules for choosing
 
 | The function... | Parameter |
 |---|---|
@@ -616,7 +616,7 @@ fn create_v3(name: impl Into<String>) -> User { User { name: name.into() } }
 
 ## 12. Common errors and their fixes
 
-### 12.1 — E0382: use after move
+### 12.1 E0382: use after move
 
 ```rust
 let s = String::from("a");
@@ -634,7 +634,7 @@ println!("{s}");
 let t = s;
 ```
 
-### 12.2 — E0499: two mutable borrows
+### 12.2 E0499: two mutable borrows
 
 ```rust
 let mut v = vec![1, 2];
@@ -658,7 +658,7 @@ v[0] += b;
 v.swap(0, 1);
 ```
 
-### 12.3 — E0502: reading and writing at the same time
+### 12.3 E0502: reading and writing at the same time
 
 ```rust
 let mut v = vec![1, 2, 3];
@@ -684,7 +684,7 @@ for i in 0..v.len() {
 }
 ```
 
-### 12.4 — E0505: moving a borrowed value
+### 12.4 E0505: moving a borrowed value
 
 ```rust
 let s = String::from("a");
@@ -695,7 +695,7 @@ println!("{r}");
 
 Fix: finish using the borrow before moving (`println!` before `drop`), or clone.
 
-### 12.5 — E0507: moving a value out of a reference
+### 12.5 E0507: moving a value out of a reference
 
 ```rust
 struct Container { content: String }
@@ -712,7 +712,7 @@ fn read(b: &Container) -> String {
 
 With an `Option`: `opt.take()` takes the value and leaves `None`.
 
-### 12.6 — E0597: the value does not live long enough
+### 12.6 E0597: the value does not live long enough
 
 ```rust
 let r;
@@ -725,7 +725,7 @@ let r;
 
 Fix: declare `x` in the same scope as `r` (or before), or store the value itself rather than a reference.
 
-### 12.7 — E0106: missing lifetime
+### 12.7 E0106: missing lifetime
 
 ```rust
 // fn longest(a: &str, b: &str) -> &str { if a.len() > b.len() { a } else { b } }
@@ -768,7 +768,7 @@ mem::swap(&mut x, &mut y);
 
 ## 14. Exercises
 
-### Exercise 1 — move or copy?
+### Exercise 1: move or copy?
 
 For each line, say whether the variable stays usable.
 
@@ -783,7 +783,7 @@ let r = (1, String::new()); let u = r;      // r?
 
 Answers: `a` yes (`i32` is Copy), `s` no (moved), `c` yes, `v` yes (borrow), `p` yes (tuple of Copy), `r` no (contains a `String`).
 
-### Exercise 2 — fix without cloning
+### Exercise 2: fix without cloning
 
 ```rust
 fn main() {
@@ -806,7 +806,7 @@ println!("{first}");
 list.push(4);
 ```
 
-### Exercise 3 — empty an option in a struct
+### Exercise 3: empty an option in a struct
 
 ```rust
 struct Session { token: Option<String> }
@@ -821,7 +821,7 @@ fn log_out(s: &mut Session) -> Option<String> {
 }
 ```
 
-### Exercise 4 — signature
+### Exercise 4: signature
 
 Write `count_vowels` that accepts a `String`, a `&String` and a literal without copying anything.
 

@@ -39,7 +39,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Modes disponibles
 
-### `Auto` — Hachage automatique (recommandé)
+### `Auto` : hachage automatique (recommandé)
 
 Runique détecte si la valeur est déjà hachée et n'applique le hachage qu'une seule fois. L'algorithme est configurable.
 
@@ -81,7 +81,7 @@ Elle s'applique dans `finalize()` des formulaires et sur la page de reset intég
 
 Passer à un algorithme personnel (`Manual::Custom`) ne bloque aucun compte non plus : un hash Argon2, bcrypt ou scrypt que votre `is_hash` ne reconnaît pas est toujours vérifié par Runique (voir plus bas).
 
-### `Manual` — Hachage explicite
+### `Manual` : hachage explicite
 
 Le hachage n'est **pas** appliqué automatiquement dans `finalize()`. C'est le développeur qui appelle `hash()` manuellement.
 
@@ -95,7 +95,7 @@ password_init(PasswordConfig::manual(Manual::Argon2));
 >
 > Dans **vos propres** formulaires, en revanche, `finalize()` ne hache qu'en mode `Auto` : en `Manual` ou `Custom`, appelez `hash()` avant d'écrire en base.
 
-### `Delegated` — Authentification externe (OAuth / SSO)
+### `Delegated` : authentification externe (OAuth / SSO)
 
 Aucun mot de passe local n'est géré par Runique : `verify()` répond toujours `false`, `hash()` échoue, et le reset intégré est refusé.
 
@@ -112,7 +112,7 @@ password_init(PasswordConfig::Delegated(External::Ldap("ldap://...".to_string())
 
 Fournisseurs disponibles : `GoogleOAuth`, `Microsoft`, `Apple`, `Ldap(url)`, `Saml(url)`, `Custom { name, authorize_url, token_url }`.
 
-### `Custom` — Handler personnalisé
+### `Custom` : handler personnalisé
 
 Implémente le trait `PasswordHandler` pour brancher ta propre logique de hachage/vérification.
 
@@ -148,7 +148,7 @@ password_init(PasswordConfig::custom(MyHasher));
 
 **Nom inconnu à la connexion.** Pour qu'un nom inconnu soit refusé en autant de temps qu'un vrai compte, la connexion le vérifie contre un hachage fictif, fait une seule fois. Par défaut, `dummy_hash()` le fait par votre `transform` ; redéfinissez-la pour fournir le vôtre. Le handler a aussi `is_hash(valeur)` : ce qu'il reconnaît comme une de ses valeurs stockées, gardée telle quelle quand le code la pose (`add_value`). Par défaut, les préfixes d'Argon2, bcrypt et scrypt : tant que vous ne le redéfinissez pas, une valeur de votre handler posée par `add_value` n'est pas écrite.
 
-### `Manual::Custom` — Algorithme personnel
+### `Manual::Custom` : algorithme personnel
 
 Pour garder les modes `Auto` ou `Manual` avec votre propre algorithme, implémentez le trait `PasswordHasher`. Argon2, bcrypt et scrypt passent par ce même trait : le hachage, la vérification, la reconnaissance d'un hash et le hachage fictif de la connexion suivent toujours l'algorithme configuré.
 
@@ -209,7 +209,7 @@ En mode `Auto`, un mot de passe haché avec un autre algorithme que celui config
 
 Un champ mot de passe laissé vide n'est pas haché. Dans un formulaire d'édition (`PUT`, `PATCH`), il garde le hash enregistré : voir [l'exemple de formulaire](/docs/fr/formulaire/exemple).
 
-Voir → [Types de champs — TextField](/docs/fr/formulaire/champs)
+Voir → [Types de champs : TextField](/docs/fr/formulaire/champs)
 
 ---
 

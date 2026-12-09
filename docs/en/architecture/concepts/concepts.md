@@ -20,7 +20,7 @@ The most used fields: `request.engine.db` for queries, `request.engine.config` f
 
 ---
 
-## 2. Request — The main extractor
+## 2. Request: the main extractor
 
 `Request` is Runique's central extractor: it gathers everything a handler needs.
 
@@ -56,8 +56,8 @@ pub async fn index(mut request: Request) -> AppResult<Response> {
 
 **Main methods:**
 
-- `request.render("template.html")` — renders with the current context
-- `request.form::<F>("name")` — builds form `F` with the submitted data (see below)
+- `request.render("template.html")`: renders with the current context
+- `request.form::<F>("name")`: builds form `F` with the submitted data (see below)
 
 ---
 

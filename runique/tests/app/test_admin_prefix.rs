@@ -282,7 +282,7 @@ async fn test_url_nommee_admin_login_suit_le_prefixe() {
     assert_eq!(url, "/secret/site-admin/login");
 }
 
-/// Idem pour le tableau de bord — c'est la cible des redirections apres login.
+/// Idem pour le tableau de bord : c'est la cible des redirections apres login.
 #[tokio::test]
 #[serial]
 async fn test_url_nommee_dashboard_suit_le_prefixe() {
@@ -311,7 +311,7 @@ async fn test_slashs_optionnels_dans_le_prefixe() {
     }
 }
 
-/// L'URL nommée `admin` (base publique) suit aussi le préfixe — écrit à partir
+/// L'URL nommée `admin` (base publique) suit aussi le préfixe. Écrit à partir
 /// des survivants cargo-mutants (2026-10-02).
 #[tokio::test]
 #[serial]
@@ -363,7 +363,7 @@ async fn login_page(view_site_url: Option<&str>) -> String {
 }
 
 /// Below the sign-in button, a link back to the site: `view_site_url` when
-/// set, else `/` — never the admin's own prefix.
+/// set, else `/`, never the admin's own prefix.
 #[tokio::test]
 #[serial]
 async fn the_login_page_links_back_to_the_site() {

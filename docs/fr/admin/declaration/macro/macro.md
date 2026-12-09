@@ -42,7 +42,7 @@ Le `use …::Column::*` reste **dans** la fonction du modèle : deux modèles av
 | `.with_form::<F>()` | Construit create / edit à partir d'un formulaire du projet, voir « Formulaire du projet » plus bas |
 | `.templates(…)` | Surcharge des blocs ou des pages de ce modèle (HTML, CSS), voir [Surcharge](/docs/fr/admin/template-surcharge) |
 
-## Liste — `ListConfig`
+## Liste : `ListConfig`
 
 | Méthode | Effet |
 | --- | --- |
@@ -73,7 +73,7 @@ Règles au boot :
 - la colonne d'action doit être **writable** à l'édition (dans `fields`, pas `readonly` / `create_only`)
 - interdites sur les secrets et le owner, et, sur la table des comptes seulement, sur les drapeaux de rang et l'activation (`is_superuser`, `is_dirigeant`, `is_admin`, `is_active`)
 
-## Formulaire — `FormConfig`
+## Formulaire : `FormConfig`
 
 | Méthode | Effet |
 | --- | --- |
@@ -93,7 +93,7 @@ Règles au boot :
 
 Sans `.form()`, tous les champs du formulaire du modèle (`ModelMeta::Form`) sont utilisés. La porte décide encore ce que le compte courant peut lire ou écrire.
 
-## Formulaire du projet — `with_form`
+## Formulaire du projet : `with_form`
 
 Par défaut, les pages create / edit sont construites à partir du formulaire que `model!{}` génère. `.with_form::<F>()` les construit à partir d'un formulaire `#[form(schema = …)]` du projet : son `customize()` et son `clean` s'appliquent alors aussi dans l'admin.
 

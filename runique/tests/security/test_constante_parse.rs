@@ -1,4 +1,4 @@
-//! Tests — forms/constants.rs et security/constants.rs
+//! Tests : forms/constants.rs et security/constants.rs
 //! Couvre : CONSTRAINT_REGEX, KEY_REGEX, FAILED_REGEX, FOR_KEY_REGEX,
 //!          RICH_CONTENT_FIELDS, ALLOWED_TAGS, ALLOWED_ATTRS
 

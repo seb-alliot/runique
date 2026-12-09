@@ -1,10 +1,10 @@
-# Advanced — Transactions, Relations & Complete Pattern
+# Advanced: transactions, relations and the complete pattern
 
 ## Transactions
 
-A transaction groups several writes: they all become real at `commit()`, or none does. Without `commit()`, the transaction is rolled back on its own when the handler leaves — a `return`, an error raised by `?` —, with no `rollback()` to write.
+A transaction groups several writes: they all become real at `commit()`, or none does. Without `commit()`, the transaction is rolled back on its own when the handler leaves (a `return`, an error raised by `?`), with no `rollback()` to write.
 
-### In a handler — `request.db_atomic()`
+### In a handler: `request.db_atomic()`
 
 `request.db_atomic()` is only a syntax shortcut: it does exactly `request.engine.db.begin()`, SeaORM's transaction, without importing `TransactionTrait`. It is the form to use in a handler.
 
@@ -42,11 +42,11 @@ pub async fn publish(mut request: Request) -> AppResult<Response> {
 
 Inside, `save` opens its own transaction; on one already open, SeaORM makes it a savepoint. A failing `save` only cancels its own write and gives the form back with its errors; leaving without `commit()` is what cancels the rest.
 
-**Files.** `save` moves the file between its write and the end of its savepoint. If the handler then leaves without `commit()`, the row is rolled back but the moved file stays on disk, orphaned — never a row pointing at a missing file. See [Fields](/docs/en/formulaire/fields).
+**Files.** `save` moves the file between its write and the end of its savepoint. If the handler then leaves without `commit()`, the row is rolled back but the moved file stays on disk, orphaned. A row never points at a missing file. See [Fields](/docs/en/formulaire/fields).
 
 **`admin` routes.** On a route declared `admin` in `urlpatterns!`, `save` writes through the admin's gate, which reads and writes through the connection: a form on those routes refuses a transaction (the usual refusal message). Hand it `&request.engine.db`.
 
-### Outside a request — CLI, tasks
+### Outside a request: CLI, tasks
 
 Without a `Request`, open the transaction on the connection directly, with `TransactionTrait` imported:
 

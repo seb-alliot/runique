@@ -1,4 +1,4 @@
-//! Tests — CSRF token crypto
+//! Tests : CSRF token crypto
 //! Couvre : generation_token, generation_user_token, mask_csrf_token, unmask_csrf_token
 
 use runique::security::csrf::{

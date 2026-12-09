@@ -62,7 +62,7 @@ m.with_cors(|c| {
 
 ## Webhooks Stripe / services tiers
 
-Stripe et les services similaires envoient leurs POST directement depuis leurs serveurs — **pas depuis un navigateur**.
+Stripe et les services similaires envoient leurs POST directement depuis leurs serveurs, **pas depuis un navigateur**.
 CORS ne s'applique pas aux appels serveur-à-serveur.
 Pour les webhooks Stripe, utilisez `.csrf_exempt()` (et vérifiez l'en-tête `Stripe-Signature` dans votre handler).
 

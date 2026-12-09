@@ -1,8 +1,8 @@
 # Extracteurs de paramètres
 
-## Path — Paramètres d'URL
+## Path : paramètres d'URL
 
-### Valeur typée — `request.get_path_as()`
+### Valeur typée : `request.get_path_as()`
 
 Parse le segment d'URL directement dans le type cible.
 Retourne `None` si la clé est absente ou si la valeur ne peut pas être parsée.
@@ -17,7 +17,7 @@ async fn menu_detail(mut request: Request) -> AppResult<Response> {
 }
 ```
 
-### Chaîne brute — `request.get_path()`
+### Chaîne brute : `request.get_path()`
 
 ```rust
 async fn article(mut request: Request) -> AppResult<Response> {
@@ -25,7 +25,7 @@ async fn article(mut request: Request) -> AppResult<Response> {
 }
 ```
 
-### Plusieurs segments — extracteur Axum `Path`
+### Plusieurs segments : extracteur Axum `Path`
 
 Pour extraire plusieurs segments à la fois, l'extracteur Axum reste disponible :
 
@@ -48,9 +48,9 @@ async fn user_post(
 
 ---
 
-## Query — Paramètres de requête
+## Query : paramètres de requête
 
-### Struct typée — `request.query()`
+### Struct typée : `request.query()`
 
 Désérialise la query string complète vers une struct dérivant `Deserialize`.
 Les clés inconnues sont ignorées ; une valeur vide (`?page=`) est retirée, un champ `Option` reçoit alors `None`.
@@ -72,7 +72,7 @@ async fn liste(mut request: Request) -> AppResult<Response> {
 }
 ```
 
-### Valeur unique — `request.get_query(clé)`
+### Valeur unique : `request.get_query(clé)`
 
 ```rust
 async fn liste(mut request: Request) -> AppResult<Response> {
@@ -85,7 +85,7 @@ async fn liste(mut request: Request) -> AppResult<Response> {
 
 ---
 
-## Headers — `request.headers`
+## Headers : `request.headers`
 
 La map HTTP complète des en-têtes est accessible directement sur `Request`. Utile pour lire `Host`, `Accept-Language`, des en-têtes custom, etc.
 
@@ -109,7 +109,7 @@ async fn handler(mut request: Request) -> AppResult<Response> {
 
 ---
 
-## Base de données — `request.db()`
+## Base de données : `request.db()`
 
 Retourne la connexion du moteur (`&ADb`), prête à passer aux requêtes SeaORM.
 
@@ -125,7 +125,7 @@ async fn handler(mut request: Request) -> AppResult<Response> {
 
 ---
 
-## Formulaires — `req.form("nom")`
+## Formulaires : `req.form("nom")`
 
 ```rust
 use runique::prelude::*;
@@ -148,7 +148,7 @@ async fn signup(mut request: Request) -> AppResult<Response> {
 
 ---
 
-## Json — Corps JSON
+## Json : corps JSON
 
 Un handler qui prend `Json` à la place de `Request` lit le corps lui-même. Le middleware CSRF s'applique quand même : un POST JSON doit porter l'en-tête `X-CSRF-Token` (le jeton que le template reçoit dans `{{ csrf_token }}`), sinon il est refusé en 403 avant d'atteindre le handler. Une route appelée par un service externe (webhook) s'exempte avec `csrf_exempt`, et vérifie elle-même la signature de l'appel.
 

@@ -39,7 +39,7 @@ RuniqueApp::builder(config)
     // ...
 ```
 
-`.dev()` est un no-op si `RUNIQUE_ENV` n'est pas `dev` — utilisable inconditionnellement.
+`.dev()` est un no-op si `RUNIQUE_ENV` n'est pas `dev`, donc utilisable sans condition.
 
 ---
 
@@ -74,7 +74,7 @@ RuniqueApp::builder(config)
 
 ## Domaines disponibles
 
-### `forms` — Pipeline formulaire
+### `forms` : pipeline formulaire
 
 | Champ | Moment | Données loggées |
 |-------|--------|-----------------|
@@ -84,7 +84,7 @@ RuniqueApp::builder(config)
 | `render` | Rendu HTML | champ, ok/error |
 | `finalize` | Hash/move fichier | champ, ok/error |
 
-### `admin` — Panel admin
+### `admin` : panel admin
 
 | Champ | Moment | Données loggées |
 |-------|--------|-----------------|
@@ -93,7 +93,7 @@ RuniqueApp::builder(config)
 | `list` | Liste affichée ; comptages du tableau de bord en échec | resource, page, rows, total, filters, search |
 | `bulk` | Action groupée faite ou refusée | resource, action, rows |
 
-### `auth` — Authentification
+### `auth` : authentification
 
 | Champ | Moment | Données loggées |
 |-------|--------|-----------------|
@@ -107,7 +107,7 @@ RuniqueApp::builder(config)
 |-------|--------|-----------------|
 | `send` | Envoi email | backend, to, subject, ok/error |
 
-### `builder` — Démarrage (one-time)
+### `builder` : démarrage (one-time)
 
 | Champ | Moment | Données loggées |
 |-------|--------|-----------------|
@@ -117,14 +117,14 @@ RuniqueApp::builder(config)
 | `routes` | Registry URL | count |
 | `statics` | Fichiers statiques | static_url, static_dir, media_url, media_dir |
 
-### `templates` — Moteur de templates
+### `templates` : moteur de templates
 
 | Champ | Moment | Données loggées |
 |-------|--------|-----------------|
 | `load` | Réservé : aucun événement émis pour l'instant (le chargement sort sous `builder.templates`) | — |
 | `render` | Réservé : aucun événement émis pour l'instant (un échec de rendu passe par `errors`) | — |
 
-### `migration` — Migrations
+### `migration` : migrations
 
 | Champ | Moment | Données loggées |
 |-------|--------|-----------------|
@@ -132,18 +132,18 @@ RuniqueApp::builder(config)
 | `apply` | Réservé : aucun événement émis pour l'instant | — |
 | `rollback` | Réservé : aucun événement émis pour l'instant (l'annulation d'un plan est écrite sur la sortie d'erreur) | — |
 
-### `errors` — Pages d'erreur HTTP
+### `errors` : pages d'erreur HTTP
 
 | Champ | Moment | Données loggées |
 |-------|--------|-----------------|
 | `http` | Erreur HTTP gérée (404/validation/forbidden) | method, path, type / erreur |
-| `render` | Échec de rendu d'un template d'erreur (404/429/500) | template, erreur — **plancher WARN** (toujours visible, voir plus bas) |
+| `render` | Échec de rendu d'un template d'erreur (404/429/500) | template, erreur, **plancher WARN** (toujours visible, voir plus bas) |
 
 ```rust
 .with_log(|l| l.errors(|e| e.http(LogLevel::INFO).render(LogLevel::WARN)))
 ```
 
-### `middleware` — Sécurité (`.middleware(|m| m....)`)
+### `middleware` : sécurité (`.middleware(|m| m....)`)
 
 | Champ | Moment | Données loggées |
 |-------|--------|-----------------|
@@ -154,9 +154,9 @@ RuniqueApp::builder(config)
 | `host_validation` | Hôte rejeté | host |
 | `open_redirect` | Redirection refusée | location |
 | `anti_bot` | Honeypot rempli (formulaire refusé) ; échec de lecture du nom du piège en session | form / erreur |
-| `https` | Requête reçue en HTTP redirigée vers HTTPS ; arrêt du serveur du port 80 en mode ACME — **plancher WARN** pour cet arrêt | host / erreur |
+| `https` | Requête reçue en HTTP redirigée vers HTTPS ; arrêt du serveur du port 80 en mode ACME, **plancher WARN** pour cet arrêt | host / erreur |
 
-### `session` — Store (`.session(|s| s....)`)
+### `session` : store (`.session(|s| s....)`)
 
 | Champ | Moment | Données loggées |
 |-------|--------|-----------------|
@@ -164,14 +164,14 @@ RuniqueApp::builder(config)
 | `cleanup` | Erreur de la purge périodique des sessions expirées (mémoire et base) | erreur |
 | `exclusive_login` | Invalidation des autres sessions | — |
 
-### `db` — Base de données (`.db(\|d\| d....)`)
+### `db` : base de données (`.db(\|d\| d....)`)
 
 | Champ | Moment | Données loggées |
 |-------|--------|-----------------|
 | `connect` | Connexion DB en cours / établie | — |
 | `query` | Requêtes base de données | query, duration |
 
-Ces trois domaines n'ont pas de méthode directe sur `RuniqueLog` — chacun passe par sa propre closure (`.middleware(|m| ...)`, `.session(|s| ...)`, `.db(|d| ...)`), au même titre que `forms`/`admin`/`auth` plus haut.
+Ces trois domaines n'ont pas de méthode directe sur `RuniqueLog` : chacun passe par sa propre closure (`.middleware(|m| ...)`, `.session(|s| ...)`, `.db(|d| ...)`), au même titre que `forms`/`admin`/`auth` plus haut.
 
 ---
 
@@ -196,7 +196,7 @@ use runique::prelude::{LogOutput, LogRotation};
 
 ## Sink personnalisé
 
-Pour router les logs vers une destination arbitraire (base de données, collecteur HTTP, file de messages), implémente `LogSink` — aucun type `tracing` n'est exposé :
+Pour router les logs vers une destination arbitraire (base de données, collecteur HTTP, file de messages), implémente `LogSink`. Aucun type `tracing` n'est exposé :
 
 ```rust
 use runique::prelude::{LogOutput, LogRecord, LogSink};
@@ -213,7 +213,7 @@ impl LogSink for MonSink {
 .with_log(|l| l.output(LogOutput::sink(MonSink)))
 ```
 
-Le sink reçoit **tous** les événements du process (Runique **et** ton application) ; distingue-les par `record.target` (les événements Runique ont un target commençant par `runique`). Runique ne fournit volontairement **pas** de sink base de données (cela surchargerait la DB) — `LogSink` est la porte pour le brancher toi-même.
+Le sink reçoit **tous** les événements du process (Runique **et** ton application) ; distingue-les par `record.target` (les événements Runique ont un target commençant par `runique`). Runique ne fournit volontairement **pas** de sink base de données (cela surchargerait la DB) ; `LogSink` est la porte pour le brancher toi-même.
 
 ## Subscriber externe
 
@@ -264,13 +264,13 @@ En mode `.external()`, les sorties `.output()` sont ignorées (c'est ton subscri
 
 Indépendamment de la config tracing, certains événements sont toujours émis :
 
-- **Template invalide au démarrage** — `tracing::error!` (nom du template + ligne) avant l'arrêt.
-- **Erreurs serveur critiques** (500 : base de données, IO, template, interne) — `tracing::error!`.
-- **Sites sensibles à plancher `WARN`** — même domaine désactivé, ces échecs émettent au moins en `WARN`, car un échec silencieux y casserait une garantie : rotation de l'ID de session (anti-fixation), invalidation des autres sessions (login exclusif), persistance de la session au login, envoi de l'email de reset, échec de rendu d'un template d'erreur (`errors.render`), fermeture de la session d'un compte supprimé ou désactivé, sauvegarde d'une session en base, élagage des droits au démarrage (`builder.registry`) arrêt du serveur du port 80 en mode ACME (`middleware.https`), connexion de l'admin sans `LoginGuard` ni limiteur (hors développement), options de liste sans effet (`links`, `search_help`, `empty_value`) et feuilles de style de Runique introuvables (`STATIC_RUNIQUE_PATH`).
+- **Template invalide au démarrage** : `tracing::error!` (nom du template + ligne) avant l'arrêt.
+- **Erreurs serveur critiques** (500 : base de données, IO, template, interne) : `tracing::error!`.
+- **Sites sensibles à plancher `WARN`** : même domaine désactivé, ces échecs émettent au moins en `WARN`, car un échec silencieux y casserait une garantie : rotation de l'ID de session (anti-fixation), invalidation des autres sessions (login exclusif), persistance de la session au login, envoi de l'email de reset, échec de rendu d'un template d'erreur (`errors.render`), fermeture de la session d'un compte supprimé ou désactivé, sauvegarde d'une session en base, élagage des droits au démarrage (`builder.registry`) arrêt du serveur du port 80 en mode ACME (`middleware.https`), connexion de l'admin sans `LoginGuard` ni limiteur (hors développement), options de liste sans effet (`links`, `search_help`, `empty_value`) et feuilles de style de Runique introuvables (`STATIC_RUNIQUE_PATH`).
 
 ---
 
 ## Voir aussi
 
-- [Variables d'environnement](/docs/fr/env) — `RUST_LOG`, `RUNIQUE_LOG_FILE`, `RUNIQUE_ENV`
-- [Configuration programmatique](/docs/fr/configuration/builder) — `.with_log()`
+- [Variables d'environnement](/docs/fr/env) : `RUST_LOG`, `RUNIQUE_LOG_FILE`, `RUNIQUE_ENV`
+- [Configuration programmatique](/docs/fr/configuration/builder) : `.with_log()`

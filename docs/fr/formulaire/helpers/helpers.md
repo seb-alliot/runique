@@ -6,7 +6,7 @@
 
 Les valeurs de formulaire sont stockées en `String`. Utilisez les helpers typés `cleaned_*` pour les convertir de façon sécurisée (whitelistée) et typée.
 
-## API recommandée — `cleaned_*()`
+## API recommandée : `cleaned_*()`
 
 Méthodes du trait `RuniqueForm`. Elles sont whitelistées (champ non déclaré → `None`) et lisent, dans l'ordre : la valeur du champ, puis, si elle est vide, un paramètre de route, puis de query string, de même nom. Ce repli sur l'URL n'est pas passé par la validation du champ.
 
@@ -92,7 +92,7 @@ let page = request.get_query("page");    // Option<&str>
 
 Un formulaire de recherche envoyé en `GET` n'est pas concerné : ses champs sont remplis depuis la query string comme ceux d'un `POST` le sont depuis le corps.
 
-Exemple — pré-remplir un champ depuis un lien (`GET /edit?title=Mon+Article`) :
+Exemple : pré-remplir un champ depuis un lien (`GET /edit?title=Mon+Article`) :
 
 ```rust
 if request.method.is_safe()
@@ -106,7 +106,7 @@ La valeur est seulement affichée dans le champ : elle sera validée quand le vi
 
 ---
 
-## Colonnes posées par le code — `add_value` hors champs
+## Colonnes posées par le code : `add_value` hors champs
 
 Un nom passé à `add_value` qui n'est pas un champ du formulaire est gardé pour `save()` : s'il nomme une colonne de l'entité, `save()` l'écrit, converti au type de la colonne ; sinon il est ignoré. Le visiteur ne peut jamais l'envoyer : ce n'est pas un champ, `fill()` ne le lit pas.
 
@@ -263,7 +263,7 @@ form.add_value("auteur_id", &id.to_string());
 
 ---
 
-## Injecter des choix dynamiques — `field_choices`
+## Injecter des choix dynamiques : `field_choices`
 
 `Forms::field_choices` remplace un champ par un `ChoiceField` peuplé depuis une liste `Vec<(String, String)>` de paires `(valeur, libellé)`. La valeur courante est pré-sélectionnée et le flag `required` est préservé.
 

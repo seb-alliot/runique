@@ -1,4 +1,4 @@
-//! CSP nonce generation — 16 random bytes encoded in base64, renewed for each request.
+//! CSP nonce generation: 16 random bytes encoded in base64, renewed for each request.
 
 /// CSP Nonce Generation
 ///

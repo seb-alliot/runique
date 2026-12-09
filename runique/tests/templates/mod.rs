@@ -1,4 +1,4 @@
-//! Tests — le moteur de templates (`runique::templates`)
+//! Tests : le moteur de templates (`runique::templates`)
 //!
 //! | Fichier             | Ce qui est testé                              |
 //! | ------------------- | --------------------------------------------- |

@@ -1,6 +1,6 @@
 # Traits avancés
 
-**Types associés, surcharge d'opérateurs, supertraits, implémentations globales, traits scellés, traits asynchrones** — les outils qui permettent de concevoir des API sûres et expressives, avec les différentes façons d'arriver au même résultat.
+**Types associés, surcharge d'opérateurs, supertraits, implémentations globales, traits scellés, traits asynchrones** : les outils qui permettent de concevoir des API sûres et expressives, avec les différentes façons d'arriver au même résultat.
 
 ## Objectifs du cours
 

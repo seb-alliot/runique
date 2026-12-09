@@ -1,4 +1,4 @@
-//! Application configuration — server, security, static files.
+//! Application configuration: server, security, static files.
 pub mod app;
 pub mod env;
 pub mod security;

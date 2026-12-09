@@ -100,13 +100,13 @@ fn tracked(macro_output: impl FnOnce() -> TokenStream) -> TokenStream {
 ///
 /// # Required attribute
 ///
-/// `schema = path::to::entity` — the SeaORM entity module (e.g. `crate::entities::contact`).
+/// `schema = path::to::entity`: the SeaORM entity module (e.g. `crate::entities::contact`).
 /// The macro reads the entity's column list to generate field accessors and validation.
 ///
 /// # Optional attributes
 ///
-/// - `fields = [field1, field2, ...]` — include only these fields (allowlist)
-/// - `exclude = [field1, field2, ...]` — exclude these fields (denylist)
+/// - `fields = [field1, field2, ...]`: include only these fields (allowlist)
+/// - `exclude = [field1, field2, ...]`: exclude these fields (denylist)
 ///
 /// # Example
 ///
@@ -139,7 +139,7 @@ pub fn model(input: TokenStream) -> TokenStream {
     tracked(|| model::model_impl(input))
 }
 
-/// Declares a framework table extension — used by `makemigrations` to generate
+/// Declares a framework table extension, used by `makemigrations` to generate
 /// the corresponding `ALTER TABLE ADD COLUMN` statements. Has no effect at compile time.
 ///
 /// # Example

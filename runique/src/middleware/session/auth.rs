@@ -21,7 +21,7 @@ use crate::{
 ///
 /// The session only holds who signed in: the account is read on every request
 /// of a signed-in user (one lookup by primary key), so deactivating it, or
-/// increasing its `session_version`, applies to the next request — its session
+/// increasing its `session_version`, applies to the next request: its session
 /// is closed and `req.user` is `None`.
 /// Groups and rights are not loaded here (`Request::load_user_rights`).
 pub(crate) async fn auth_middleware(mut req: Request<Body>, next: Next) -> Response {

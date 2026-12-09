@@ -1,12 +1,12 @@
-//! HTML sanitization via ammonia — pre-configured builder for rich-text, whitelist of tags/attributes.
+//! HTML sanitization via ammonia: pre-configured builder for rich-text, whitelist of tags/attributes.
 use std::{collections::HashSet, sync::LazyLock};
 
 use ammonia::Builder;
 
-/// Pre-configured ammonia builder — initialized once, reused for each request.
+/// Pre-configured ammonia builder, initialized once, reused for each request.
 use super::constants::{ALLOWED_ATTRS, ALLOWED_TAGS, RICH_CONTENT_FIELDS};
 
-/// Pre-configured ammonia builder — initialized once, reused for each request.
+/// Pre-configured ammonia builder, initialized once, reused for each request.
 static RICH_BUILDER: LazyLock<Builder<'static>> = LazyLock::new(|| {
     let mut builder = Builder::new();
 

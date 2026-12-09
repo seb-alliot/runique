@@ -1,5 +1,5 @@
 //! `admin_from_form` / `admin_partial_update`: form data into the entity.
-//! A value that can't be read is an error the admin shows on the form — it
+//! A value that can't be read is an error the admin shows on the form. It
 //! used to be replaced by a default (`0`, empty, unchanged) without a word.
 use runique::{forms::FormDataError, sea_orm::ActiveValue, utils::aliases::StrMap};
 

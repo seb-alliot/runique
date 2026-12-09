@@ -1,23 +1,23 @@
-//! Tests — `BuiltinUserEntity::find_by_id` sur les 3 moteurs (SQLite, Postgres,
+//! Tests : `BuiltinUserEntity::find_by_id` sur les 3 moteurs (SQLite, Postgres,
 //! MySQL via Docker), avec la MÊME rigueur d'assertion partout : égalité
 //! champ à champ (`assert_eq!(found, alice)`), pas juste `username`.
 //! `test_user_model.rs` a déjà des tests SQLite mais ne vérifie que
-//! `username` — ce fichier ajoute l'équivalent complet pour SQLite (parité,
+//! `username`. Ce fichier ajoute l'équivalent complet pour SQLite (parité,
 //! pas de doublon fonctionnel) et couvre Postgres/MySQL qui n'avaient
 //! aucun test.
 //!
 //! Objectif : vérifier que l'insertion puis la relecture des données passe
-//! identiquement sur les 3 moteurs — c'est exactement le chemin qu'exerce
+//! identiquement sur les 3 moteurs : c'est exactement le chemin qu'exerce
 //! `get_fn` dans l'admin (cf. `admin/builtin/user.rs`, correctif id invalide
 //! → `Ok(None)` au lieu d'une `DbErr`, 2026-08-31). La partie "id malformé"
 //! du correctif est indépendante du moteur DB (`id.parse::<Pk>()` est du Rust
-//! pur) — déjà couverte côté HTTP par `test_admin_password_security.rs`. Ce
+//! pur), déjà couverte côté HTTP par `test_admin_password_security.rs`. Ce
 //! fichier couvre l'autre moitié : les données sont-elles bien écrites et
 //! relues à l'identique, sur les 3 moteurs.
 //!
 //! Postgres/MySQL nécessitent `docker compose up -d` et
 //! `DATABASE_URL_PG`/`DATABASE_URL_MYSQL` dans `.env.test`. Si absentes,
-//! chaque test retourne immédiatement (skip implicite) — même convention que
+//! chaque test retourne immédiatement (skip implicite), même convention que
 //! `tests/db/test_postgres.rs`/`test_mysql.rs`. SQLite (`:memory:`) tourne
 //! toujours, sans dépendance externe.
 //!

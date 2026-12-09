@@ -275,7 +275,7 @@ async fn run_all(db: &DatabaseConnection, engine: &str) -> Vec<String> {
 /// - `u64`: sqlx only handles it on MySQL.
 const KNOWN_FAILING_SQLITE: &[&str] = &["u64"];
 const KNOWN_FAILING_POSTGRES: &[&str] = &["i8", "u32", "u64"];
-/// - `binary` (MySQL): `BINARY(n)` is fixed-length — MySQL pads the
+/// - `binary` (MySQL): `BINARY(n)` is fixed-length: MySQL pads the
 ///   value with `0x00` up to `n` bytes, so 4 bytes written come back as 255.
 ///   `var_binary` keeps the exact bytes.
 const KNOWN_FAILING_MYSQL: &[&str] = &["binary"];

@@ -1,4 +1,4 @@
-# Admin — Tera variables per page
+# Admin: Tera variables per page
 
 The variables each admin page gets, and so does any block or page replacing it (see [Template override](/docs/en/admin/template-surcharge)). The source of truth is `runique/src/admin/router/context.rs`: each page has its struct there (`ListContext`, `DetailContext`…).
 

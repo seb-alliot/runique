@@ -73,7 +73,7 @@ let b = largest(&['a', 'z']);      // T = char
 
 ## 2. Generic functions
 
-### 2.1 — Syntax
+### 2.1 Syntax
 
 ```rust
 fn identity<T>(x: T) -> T {
@@ -91,7 +91,7 @@ fn first<T>(v: &[T]) -> Option<&T> {
 
 Without a bound, you can do almost nothing with a `T`: move it, return it, store it. Not print it, compare it or copy it.
 
-### 2.2 — Specifying the type at the call
+### 2.2 Specifying the type at the call
 
 ```rust
 let a = identity(5);                  // inferred: i32
@@ -147,7 +147,7 @@ fn show_twice<T: Display + Clone>(x: T) {
 
 ## 4. The three ways to write a bound
 
-### 4.1 — The same function written three times
+### 4.1 The same function written three times
 
 ```rust
 use std::fmt::{Debug, Display};
@@ -172,7 +172,7 @@ fn summary_v3(a: impl Display + Clone, b: impl Debug) -> String {
 }
 ```
 
-### 4.2 — The differences
+### 4.2 The differences
 
 | | Inline / `where` | `impl Trait` as an argument |
 |---|---|---|
@@ -189,7 +189,7 @@ fn equal<T: PartialEq>(a: T, b: T) -> bool { a == b }
 fn two(a: impl Display, b: impl Display) {}
 ```
 
-### 4.3 — `where` on constructed types
+### 4.3 `where` on constructed types
 
 ```rust
 use std::collections::HashMap;
@@ -217,7 +217,7 @@ where
 }
 ```
 
-### 4.4 — `impl Trait` as a return type
+### 4.4 `impl Trait` as a return type
 
 ```rust
 fn evens(limit: u32) -> impl Iterator<Item = u32> {
@@ -231,7 +231,7 @@ As a return type, `impl Trait` means "one precise type, which I do not name". It
 
 ## 5. Generic structs and enums
 
-### 5.1 — Struct
+### 5.1 Struct
 
 ```rust
 struct Point<T> {
@@ -250,7 +250,7 @@ struct Point2<T, U> {
 let mixed = Point2 { x: 5, y: 4.0 };     // OK
 ```
 
-### 5.2 — Enum
+### 5.2 Enum
 
 The two most used enums in Rust are generic:
 
@@ -266,7 +266,7 @@ enum Tree<T> {
 }
 ```
 
-### 5.3 — Where to put the bound
+### 5.3 Where to put the bound
 
 ```rust
 // 1. On the struct: every use of SortedVec1<T> requires Ord, even those that do not sort
@@ -289,7 +289,7 @@ Putting the bound on the struct forces you to repeat it **everywhere** the type 
 
 ## 6. Generic `impl` blocks
 
-### 6.1 — For all `T`
+### 6.1 For all `T`
 
 ```rust
 impl<T> Point<T> {
@@ -301,7 +301,7 @@ impl<T> Point<T> {
 
 `impl<T>` declares `T`, `Point<T>` uses it. Without the `<T>` after `impl`, Rust would look for a type that is really named `T`.
 
-### 6.2 — For a specific type
+### 6.2 For a specific type
 
 ```rust
 impl Point<f64> {
@@ -316,7 +316,7 @@ let q = Point { x: 3, y: 4 };
 // q.distance_from_origin();         // ERROR: only exists for Point<f64>
 ```
 
-### 6.3 — A method with its own type parameters
+### 6.3 A method with its own type parameters
 
 ```rust
 impl<T> Point2<T, T> {
@@ -332,7 +332,7 @@ impl<T> Point2<T, T> {
 
 ## 7. Conditional methods and blanket implementations
 
-### 7.1 — Methods that exist only if `T` allows it
+### 7.1 Methods that exist only if `T` allows it
 
 ```rust
 use std::fmt::Display;
@@ -356,7 +356,7 @@ impl<T: Display + PartialOrd> Pair<T> {
 
 `Pair<Vec<i32>>` exists, but does not have `print_largest` (`Vec` is not `Display`).
 
-### 7.2 — Implementing a trait for every type that has another one
+### 7.2 Implementing a trait for every type that has another one
 
 ```rust
 trait Summary {
@@ -384,7 +384,7 @@ This is a **blanket implementation** (blanket impl). The standard library does t
 
 ## 8. Monomorphization
 
-### 8.1 — What the compiler does
+### 8.1 What the compiler does
 
 ```rust
 fn double<T: std::ops::Add<Output = T> + Copy>(x: T) -> T { x + x }
@@ -400,14 +400,14 @@ fn double_i32(x: i32) -> i32 { x + x }
 fn double_f64(x: f64) -> f64 { x + x }
 ```
 
-### 8.2 — Consequences
+### 8.2 Consequences
 
 | Advantage | Cost |
 |---|---|
 | no runtime cost: each copy is optimised for its type | bigger binary (one copy per type) |
 | direct calls, often inlined | longer compilation |
 
-### 8.3 — Reducing duplication
+### 8.3 Reducing duplication
 
 ```rust
 // The whole function is duplicated for each type that implements AsRef<Path>
@@ -507,7 +507,7 @@ What it is for: fixed-size arrays without allocation, matrices whose dimensions 
 
 ## 11. Default parameters and `PhantomData`
 
-### 11.1 — Default type
+### 11.1 Default type
 
 ```rust
 struct Counter<T = u32> {
@@ -520,7 +520,7 @@ let b: Counter<u64> = Counter { value: 5 };
 
 This is how `HashMap<K, V, S = RandomState>` lets you choose the hashing algorithm without imposing it on everyone.
 
-### 11.2 — `PhantomData`: a parameter without data
+### 11.2 `PhantomData`: a parameter without data
 
 ```rust
 use std::marker::PhantomData;
@@ -625,7 +625,7 @@ All of them return an `Option`: an empty list has no maximum, whereas the versio
 
 ## 14. Common errors
 
-### 14.1 — Operation without a bound
+### 14.1 Operation without a bound
 
 ```rust
 // fn sum<T>(a: T, b: T) -> T { a + b }
@@ -636,7 +636,7 @@ fn sum<T: Add<Output = T>>(a: T, b: T) -> T { a + b }
 
 The compiler often suggests the missing bound in its message (`consider restricting type parameter T`).
 
-### 14.2 — Method not found
+### 14.2 Method not found
 
 ```rust
 // fn show<T>(x: T) { println!("{}", x); }
@@ -644,7 +644,7 @@ The compiler often suggests the missing bound in its message (`consider restrict
 fn show<T: std::fmt::Display>(x: T) { println!("{x}"); }
 ```
 
-### 14.3 — Type that cannot be guessed
+### 14.3 Type that cannot be guessed
 
 ```rust
 // let v = Vec::new();            // ERROR E0282: type annotations needed
@@ -652,7 +652,7 @@ let v: Vec<i32> = Vec::new();
 let w = Vec::<i32>::new();
 ```
 
-### 14.4 — Moving out of a slice
+### 14.4 Moving out of a slice
 
 ```rust
 // fn first<T>(v: &[T]) -> T { v[0] }   // ERROR: cannot move out of index
@@ -665,7 +665,7 @@ fn first_clone<T: Clone>(v: &[T]) -> T { v[0].clone() }
 
 ## 15. Exercises
 
-### Exercise 1 — generic stack
+### Exercise 1: generic stack
 
 Write `Stack<T>` with `new`, `push`, `pop -> Option<T>`, `peek -> Option<&T>` and `is_empty`.
 
@@ -684,7 +684,7 @@ impl<T> Stack<T> {
 }
 ```
 
-### Exercise 2 — conditional method
+### Exercise 2: conditional method
 
 Add to `Stack<T>` a `print` method that only exists if `T: Debug`.
 
@@ -697,7 +697,7 @@ impl<T: std::fmt::Debug> Stack<T> {
 }
 ```
 
-### Exercise 3 — generic average
+### Exercise 3: generic average
 
 Write an average for any type convertible to `f64` without loss (`i32`, `u8`, `f32`...).
 

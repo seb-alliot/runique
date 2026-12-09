@@ -56,7 +56,7 @@ pub async fn open_redirect_middleware(
 /// The URLs a `Refresh` value may send the browser to (`5; url=/next`,
 /// `0;URL='/x'`, `0, /x`, `0; /x`); empty when it only reloads the page. The
 /// syntax is loose, so both readings of a leading `url` are returned: with it
-/// as the `url=` keyword, and as the start of the URL itself — the redirect is
+/// as the `url=` keyword, and as the start of the URL itself; the redirect is
 /// refused if either one leaves the site.
 fn refresh_targets(value: &str) -> Vec<String> {
     let rest = value

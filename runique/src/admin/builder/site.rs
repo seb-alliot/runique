@@ -509,7 +509,7 @@ mod tests {
     }
 
     /// No `display` declared: every column but the secret ones, and on the
-    /// accounts only their name, email and state — never the activation date.
+    /// accounts only their name, email and state, never the activation date.
     #[test]
     fn an_undeclared_display_shows_the_safe_columns() {
         let notes = ModelAdmin::<Entity>::new().with_default_display();

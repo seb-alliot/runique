@@ -1,6 +1,6 @@
 # Requêtes CRUD
 
-## SELECT — Récupérer
+## SELECT : récupérer
 
 ```rust
 // Tous les enregistrements
@@ -27,7 +27,7 @@ let users = users::Entity::objects
 
 ---
 
-## COUNT — Compter
+## COUNT : compter
 
 ```rust
 let count = users::Entity::objects
@@ -38,7 +38,7 @@ let count = users::Entity::objects
 
 ---
 
-## WHERE — Filtrage (SeaORM natif)
+## WHERE : filtrage (SeaORM natif)
 
 ```rust
 use sea_orm::ColumnTrait;
@@ -76,7 +76,7 @@ let users = users::Entity::objects
 
 ---
 
-## Macro `search!` — DSL de filtrage
+## Macro `search!` : DSL de filtrage
 
 La macro `search!` offre une syntaxe inspirée de Django pour construire des filtres SeaORM.
 Elle retourne un `RuniqueQueryBuilder` chainable (`.limit()`, `.order_by_asc()`, `.all()`, etc.).
@@ -176,7 +176,7 @@ let blocked: Vec<i32> = get_blocked_ids();
 let clean = search!(users::Entity => Id not_in (blocked)).all(&*db).await?;
 ```
 
-> **Note — inférence de type avec `in (expr)`**
+> **Note : inférence de type avec `in (expr)`**
 >
 > La macro convertit `$val` en `Vec<_>` en interne avant de l'appeler avec `is_in`.
 > Cela évite les erreurs d'inférence dans les contextes où le type de retour global
@@ -195,7 +195,7 @@ let mid  = search!(users::Entity => Age range (18, 30)).all(&*db).await?;
 let hors = search!(users::Entity => Age not_range (18, 30)).all(&*db).await?;
 ```
 
-### OR multi-colonnes — `or(...)`
+### OR multi-colonnes : `or(...)`
 
 ```rust
 // Recherche sur plusieurs colonnes
@@ -207,7 +207,7 @@ let results = search!(posts::Entity => or(Title icontains term, Summary icontain
     .all(&*db).await?;
 ```
 
-### Champs liste — `has` / `has_any` / `has_all`
+### Champs liste : `has` / `has_any` / `has_all`
 
 Un champ liste (`multichoice` / `checkbox`, voir [le DSL](/docs/fr/model/dsl)) n'a pas de colonne : il se filtre par son nom en PascalCase, comme une colonne, avec trois opérateurs dédiés.
 
@@ -222,7 +222,7 @@ Ce sont des sous-requêtes portables, typées : une valeur d'un autre enum ne co
 
 ### Multi-conditions (AND chainé)
 
-Séparer les conditions par des virgules — chaque condition est un AND.
+Séparer les conditions par des virgules : chaque condition est un AND.
 
 ```rust
 let results = search!(users::Entity =>
@@ -249,7 +249,7 @@ search!(users::Entity =>
 )
 ```
 
-### `order_by_random()` — ordre aléatoire
+### `order_by_random()` : ordre aléatoire
 
 ```rust
 let selection = search!(produit::Entity => Disponible eq true)
@@ -258,9 +258,9 @@ let selection = search!(produit::Entity => Disponible eq true)
     .all(&*db).await?;
 ```
 
-### `order_by_expr(expr, order)` — expression custom
+### `order_by_expr(expr, order)` : expression custom
 
-Accepte toute expression SeaORM `IntoSimpleExpr` — utile pour colonnes calculées, COALESCE, CASE, etc.
+Accepte toute expression SeaORM `IntoSimpleExpr`, utile pour les colonnes calculées, COALESCE, CASE, etc.
 
 ```rust
 use sea_orm::Order;
@@ -271,7 +271,7 @@ let results = search!(produit::Entity)
     .all(&*db).await?;
 ```
 
-### `.one()` — exactement un résultat attendu
+### `.one()` : exactement un résultat attendu
 
 Retourne `Ok(None)` si aucune ligne ne correspond, `Ok(Some(model))` si exactement une, et `Err` si plus d'une ligne correspond. Analogue au `.get()` de Django.
 
@@ -286,7 +286,7 @@ let admin = search!(users::Entity => IsStaff eq true, Username eq "alice")
 
 Utilisez `.first()` à la place si vous voulez seulement la première ligne d'un résultat potentiellement multiple, sans erreur.
 
-### `.into_select()` — projection partielle
+### `.into_select()` : projection partielle
 
 Pour les cas où `select_only()`, `column()`, `distinct()` ou `into_tuple()` sont nécessaires,
 `.into_select()` expose le `Select<E>` SeaORM interne.
@@ -304,7 +304,7 @@ let difficultes: Vec<String> = search!(cour::Entity => Lang eq "fr")
 ```
 
 
-### Via `@Form` — FormEntity
+### Via `@Form` : FormEntity
 
 Si le form est lié à l'entité de son module de modèle via `#[form(schema = ...)]`, utiliser `@Form` comme raccourci :
 
@@ -328,7 +328,7 @@ search!(@UserForm =>
 
 ---
 
-## INSERT — Créer
+## INSERT : créer
 
 ```rust
 use sea_orm::Set;
@@ -345,7 +345,7 @@ let user = new_user.insert(&*db).await?;
 
 ---
 
-## UPDATE — Modifier
+## UPDATE : modifier
 
 ```rust
 use sea_orm::{Set, Unchanged};
@@ -363,7 +363,7 @@ let updated = user.update(&*db).await?;
 
 ---
 
-## DELETE — Supprimer
+## DELETE : supprimer
 
 ```rust
 // Supprimer un seul
@@ -380,18 +380,18 @@ let result = users::Entity::delete_many()
 
 ---
 
-## `search_cond!` — Condition brute
+## `search_cond!` : condition brute
 
 Retourne une `sea_orm::Condition` à injecter dans un query builder existant, au lieu de créer un nouveau builder.
 
-Chaque forme prend la connexion `&ADb` (`request.db()`) en premier argument (même les deux formes `?Col in`/`not_in` qui ne l'utilisent pas en interne) — `all_columns`/`or(...)` en ont besoin pour choisir le type de `CAST` correct selon le moteur (`CHAR` sur MySQL, `TEXT` ailleurs, via `text_cast_type`), et une macro ne peut pas avoir des arms avec des signatures différentes sans ambiguïté de parsing.
+Chaque forme prend la connexion `&ADb` (`request.db()`) en premier argument (même les deux formes `?Col in`/`not_in` qui ne l'utilisent pas en interne) : `all_columns`/`or(...)` en ont besoin pour choisir le type de `CAST` correct selon le moteur (`CHAR` sur MySQL, `TEXT` ailleurs, via `text_cast_type`), et une macro ne peut pas avoir des arms avec des signatures différentes sans ambiguïté de parsing.
 
 | Syntaxe | Résultat |
 | ------- | -------- |
 | `db => Entity => all_columns icontains val` | `OR ILIKE` sur toutes les colonnes |
 | `db => Entity => or("col1" icontains val, "col2" icontains val)` | `OR ILIKE` sur les colonnes nommées |
-| `db => Entity => ?Col in (expr)` | `Condition::all().add(col IN (...))` — no-op si vide |
-| `db => Entity => ?Col not_in (expr)` | `Condition::all().add(col NOT IN (...))` — no-op si vide |
+| `db => Entity => ?Col in (expr)` | `Condition::all().add(col IN (...))`, no-op si vide |
+| `db => Entity => ?Col not_in (expr)` | `Condition::all().add(col NOT IN (...))`, no-op si vide |
 
 ```rust
 // Utilisé typiquement pour injecter une condition dans une requête déjà construite
@@ -424,7 +424,7 @@ if !ids.is_empty() {
 }
 ```
 
-**Workaround intégré — `?Col in (expr)` :** si la vec peut être vide, utiliser la syntaxe conditionnelle qui saute le filtre automatiquement :
+**Workaround intégré, `?Col in (expr)` :** si la vec peut être vide, utiliser la syntaxe conditionnelle qui saute le filtre automatiquement :
 
 ```rust
 let ids: Vec<i32> = compute_ids();  // peut être vide
@@ -439,7 +439,7 @@ Il n'est pas possible de sauter un filtre à l'intérieur d'un appel `search!` s
 booléenne arbitraire. Si certains filtres sont optionnels sur un prédicat autre qu'une vec vide,
 appliquer `.filter()` manuellement après le macro.
 
-### OR sur le même champ — plusieurs variantes enum
+### OR sur le même champ : plusieurs variantes enum
 
 `or(...)` opère sur plusieurs **colonnes** différentes. Pour filtrer une même colonne sur plusieurs
 valeurs enum, utiliser `Col in [V1, V2]` (littéral) ou `.filter(Col.is_in(vec))` :

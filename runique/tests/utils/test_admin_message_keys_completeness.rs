@@ -1,8 +1,8 @@
-//! Test — complétude i18n de `ADMIN_MESSAGE_KEYS` sur les 9 langues.
+//! Test : complétude i18n de `ADMIN_MESSAGE_KEYS` sur les 9 langues.
 //!
 //! Deuxième test du chantier "détection des bugs muets" (cf. mémoire projet
 //! `project_tests_detection_bugs_muets`). Motivation : `t()`/`Lang::get()`
-//! retombe silencieusement sur l'anglais puis sur la clé brute si absente —
+//! retombe silencieusement sur l'anglais puis sur la clé brute si absente :
 //! aucun test de rendu (route crawl inclus) ne peut voir une clé manquante
 //! dans une langue tant qu'elle existe en anglais. Ce test lit les fichiers `admin/*.json`
 //! de chacune des 9 langues directement (sur le disque, contournant le fallback de `Lang::get`)
@@ -34,7 +34,7 @@ fn admin_messages(code: &str) -> Value {
 }
 
 /// Résout une clé pointée (runique_i18n::keys::admin::login::label::TITLE) dans un JSON imbriqué, sans
-/// aucun fallback — contrairement à `Lang::get()`.
+/// aucun fallback, contrairement à `Lang::get()`.
 fn resolves_to_string(json: &Value, dotted_key: &str) -> bool {
     let mut current = json;
     for part in dotted_key.split('.') {

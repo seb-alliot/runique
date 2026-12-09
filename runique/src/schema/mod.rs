@@ -1,4 +1,4 @@
-//! `ModelSchema`: single source of truth for a model — columns, primary keys, FKs, indexes, hooks.
+//! `ModelSchema`: single source of truth for a model (columns, primary keys, FKs, indexes, hooks).
 use std::collections::HashSet;
 
 use crate::forms::Forms;
@@ -24,7 +24,7 @@ pub enum OrderDir {
     Desc,
 }
 
-/// The root struct — single source of truth for the model
+/// The root struct, single source of truth for the model
 #[derive(Debug, Clone)]
 pub struct ModelSchema {
     pub model_name: String,
@@ -81,7 +81,7 @@ impl ModelSchema {
 
     // ── Primary key ─────────────────────────────────────────────────────────
 
-    /// Sets the model's primary key. Required — [`ModelSchema::build`] fails without one.
+    /// Sets the model's primary key. Required: [`ModelSchema::build`] fails without one.
     pub fn primary_key(mut self, pk: PrimaryKeyDef) -> Self {
         self.primary_key = Some(pk);
         self
@@ -373,7 +373,7 @@ impl ModelSchema {
         }
     }
 
-    /// Diff between two ModelSchema — returns the changes to apply
+    /// Diff between two ModelSchema: returns the changes to apply
     pub fn diff(&self, other: &ModelSchema) -> SchemaDiff {
         let mut diff = SchemaDiff::new(&self.table_name);
 

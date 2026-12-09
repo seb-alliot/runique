@@ -1,4 +1,4 @@
-//! `DbWrite`: what `ValidationForm::save` and `delete` write through — the
+//! `DbWrite`: what `ValidationForm::save` and `delete` write through, either the
 //! connection (`ADb`), or a transaction the handler opened
 //! (`request.db_atomic()`) and commits once every write of it succeeded.
 use sea_orm::{ConnectionTrait, DatabaseTransaction, TransactionTrait};
@@ -12,7 +12,7 @@ mod sealed {
 }
 
 /// Sealed: a form on a route declared `admin` writes through the gate only
-/// when `as_adb` hands it the connection — a type claiming to be the
+/// when `as_adb` hands it the connection: a type claiming to be the
 /// connection while holding a transaction would slip a gated write into it.
 pub trait DbWrite:
     ConnectionTrait + TransactionTrait<Transaction = DatabaseTransaction> + sealed::Sealed

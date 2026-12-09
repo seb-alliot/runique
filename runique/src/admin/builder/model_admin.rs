@@ -140,7 +140,7 @@ where
     /// Builds the create and edit pages from `G`, a form of this model
     /// declared in the project (`#[form(schema = …)]`), instead of the
     /// model's own: its `customize` and its `clean` then apply in the admin
-    /// too. `G` is held to the model when the application starts — every
+    /// too. `G` is held to the model when the application starts: every
     /// field a column or a list field of the model, none secret, none
     /// missing to create a row. What an account may read and write stays the
     /// gate's decision: the form can only narrow it.
@@ -159,7 +159,7 @@ where
     }
 
     /// A list that declares no `display` shows every column but the secret
-    /// ones; on the accounts, only the name, email and state — an account's
+    /// ones; on the accounts, only the name, email and state. An account's
     /// other columns (rank, activation date) are never listed by default.
     pub(crate) fn with_default_display(mut self) -> Self {
         use sea_orm::Iterable;

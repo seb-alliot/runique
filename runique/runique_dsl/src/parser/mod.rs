@@ -1,4 +1,4 @@
-//! AST Parser for the `model!{}` DSL — extracts a [`crate::ast::ModelInput`]
+//! AST Parser for the `model!{}` DSL: extracts a [`crate::ast::ModelInput`]
 //! from the macro's token stream. Split by concern: one file per `impl Parse`
 //! (`model_input`, `enum_def`, `pk`, `fk`, `relation`, `meta`), and the
 //! `form_field/` submodule for the field-declaration grammar (parsing,

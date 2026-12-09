@@ -37,7 +37,7 @@ warning!(request.notices => "Cette action ne peut pas être annulée");
 
 ---
 
-## Macro flash_now! — Messages immédiats
+## Macro flash_now! : messages immédiats
 
 `flash_now!` crée un `Vec<FlashMessage>` pour affichage **immédiat** dans la requête courante. Idéal pour les cas où il n'y a pas de redirection (par exemple, ré-affichage du formulaire après une erreur de validation).
 

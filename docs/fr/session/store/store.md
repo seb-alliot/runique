@@ -4,7 +4,7 @@
 
 ### Pourquoi
 
-Le `MemoryStore` de tower-sessions n'implémente pas de nettoyage des sessions expirées. Sans purge, chaque requête d'un bot sans cookies crée une session qui ne sera jamais supprimée — la mémoire croît indéfiniment.
+Le `MemoryStore` de tower-sessions n'implémente pas de nettoyage des sessions expirées. Sans purge, chaque requête d'un bot sans cookies crée une session qui ne sera jamais supprimée, et la mémoire croît sans limite.
 
 `CleaningMemoryStore` résout ce problème avec trois mécanismes :
 
@@ -32,9 +32,9 @@ Lorsque la taille totale du store dépasse ce seuil, un cleanup non-bloquant est
 
 Lorsque la taille dépasse ce seuil au moment de créer une session :
 
-1. **Passe 1** — supprime les sessions anonymes expirées
-2. **Passe 2** — si toujours dépassé, supprime toutes les sessions expirées (y compris authentifiées)
-3. **Refus** — si toujours dépassé, retourne `503 Service Unavailable`
+1. **Passe 1** : supprime les sessions anonymes expirées
+2. **Passe 2** : si toujours dépassé, supprime toutes les sessions expirées (y compris authentifiées)
+3. **Refus** : si toujours dépassé, retourne `503 Service Unavailable`
 
 Les sessions protégées ne sont jamais sacrifiées en passe 1.
 
@@ -42,15 +42,15 @@ Les sessions protégées ne sont jamais sacrifiées en passe 1.
 
 ---
 
-## Persistance — fallback base de données
+## Persistance : fallback base de données
 
-Par défaut, le store est purement en mémoire. Lorsque la feature `orm` est active, un fallback base de données est **activé automatiquement** pour les sessions authentifiées — aucune configuration supplémentaire n'est nécessaire.
+Par défaut, le store est purement en mémoire. Lorsque la feature `orm` est active, un fallback base de données est **activé automatiquement** pour les sessions authentifiées, sans configuration.
 
 - **Lecture** : mémoire d'abord, DB en cas de miss (session survit à un redémarrage)
 - **Écriture** : synchrone en mémoire + asynchrone en DB pour les sessions avec `user_id`
 - **Sessions anonymes** : jamais persistées en DB
 
-> La table `eihwaz_sessions` doit exister — elle est créée par les migrations du framework (`runique migration up`). Sans elle, la première requête qui cherche une session en base échoue (`no such table`).
+> La table `eihwaz_sessions` doit exister ; elle est créée par les migrations du framework (`runique migration up`). Sans elle, la première requête qui cherche une session en base échoue (`no such table`).
 >
 > Avec un store personnalisé (`with_session_store(...)`), ce fallback n'est pas installé, et Runique ne sait pas révoquer les sessions d'un utilisateur (déconnexion des autres appareils, réinitialisation de mot de passe) : c'est au store de le faire.
 
@@ -69,7 +69,7 @@ Tant qu'il n'existe pas de store partagé pour les sessions anonymes, envoyez ch
 
 ## Configuration
 
-Tous les seuils décrits ci-dessus sont réglables depuis le builder, dans le bloc `.middleware()`. Aucune construction manuelle du store n'est nécessaire — le framework instancie `CleaningMemoryStore` et applique ces valeurs.
+Tous les seuils décrits ci-dessus sont réglables depuis le builder, dans le bloc `.middleware()`. Aucune construction manuelle du store n'est nécessaire : le framework instancie `CleaningMemoryStore` et applique ces valeurs.
 
 ```rust
 use runique::prelude::*;

@@ -1,10 +1,10 @@
-# LoginGuard — Protection contre le brute-force
+# LoginGuard : protection contre le brute-force
 
 `LoginGuard` suit les tentatives de connexion échouées **par username**, indépendamment de l'adresse IP.
 
 Contrairement au rate limiting IP, il n'y a pas de faux positifs liés au NAT ou aux proxies partagés : chaque compte est suivi individuellement.
 
-`LoginGuard` s'utilise **dans le handler**, pas comme middleware — c'est la seule façon d'accéder au username soumis dans le formulaire sans consommer le body avant l'extraction via `request.form("nom")`.
+`LoginGuard` s'utilise **dans le handler**, pas comme middleware : c'est la seule façon d'accéder au username soumis dans le formulaire sans consommer le body avant l'extraction via `request.form("nom")`.
 
 ---
 
@@ -76,7 +76,7 @@ pub async fn sign_in(
 ## Pourquoi dans le handler et pas en middleware ?
 
 Un middleware s'exécute avant le handler et ne peut pas lire le body sans le consommer.
-`request.form("nom")` extrait le formulaire une seule fois — le username n'est disponible qu'après cette extraction.
+`request.form("nom")` extrait le formulaire une seule fois, et le username n'est disponible qu'après cette extraction.
 
 La session connaît l'état d'authentification, mais au moment du login l'utilisateur n'est pas encore connecté : `request.user` vaut `None` sur cette route, ce qui ne protège pas le compte ciblé.
 
@@ -119,7 +119,7 @@ Retourne la clé à utiliser selon le contexte :
 - Username non vide → clé par username, `trim()` puis en minuscules (protection compte ciblé ; une base qui compare les noms sans tenir compte de la casse, comme MySQL, ouvre le même compte pour `admin` et `Admin`)
 - Username vide ou absent → `"anonym:{ip}"` (protection anonyme par IP)
 
-Garantit que deux IPs anonymes différentes ont des compteurs indépendants — bloquer `"anonym:1.2.3.4"` n'affecte pas `"anonym:5.6.7.8"`.
+Garantit que deux IPs anonymes différentes ont des compteurs indépendants : bloquer `"anonym:1.2.3.4"` n'affecte pas `"anonym:5.6.7.8"`.
 
 > **Pourquoi pas une clé `"anonym"` globale ?** Une seule tentative abusive suffirait à verrouiller tous les utilisateurs anonymes du monde entier. La clé par IP isole chaque attaquant.
 
@@ -190,13 +190,13 @@ Pour le limiter :
 - bloquez les adresses abusives avant l'application, au niveau du proxy inverse ;
 - choisissez des noms d'utilisateur d'admin qui ne sont pas publics (ni `admin`, ni le nom affiché sur le site).
 
-Les compteurs vivent dans la mémoire de chaque instance : voir [Rate limiting — plusieurs instances](/docs/fr/middleware/rate-limit).
+Les compteurs vivent dans la mémoire de chaque instance : voir [Rate limiting : plusieurs instances](/docs/fr/middleware/rate-limit).
 
 ---
 
 ## Limite actuelle : pas de plafond mémoire
 
-`LoginGuard` garde une entrée par nom d'utilisateur saisi, y compris les noms qui n'existent pas (sinon le verrouillage révélerait quels comptes existent), sans nombre maximal d'entrées. Des noms inventés envoyés en masse font donc grossir la mémoire jusqu'à leur expiration. Le pourquoi et les mesures à prendre en attendant une gestion du plafond (proxy inverse qui limite les requêtes, limiteur par IP devant) : voir [Rate limiting — limite actuelle](/docs/fr/middleware/rate-limit).
+`LoginGuard` garde une entrée par nom d'utilisateur saisi, y compris les noms qui n'existent pas (sinon le verrouillage révélerait quels comptes existent), sans nombre maximal d'entrées. Des noms inventés envoyés en masse font donc grossir la mémoire jusqu'à leur expiration. Le pourquoi et les mesures à prendre en attendant une gestion du plafond (proxy inverse qui limite les requêtes, limiteur par IP devant) : voir [Rate limiting : limite actuelle](/docs/fr/middleware/rate-limit).
 
 ---
 

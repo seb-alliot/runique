@@ -61,8 +61,8 @@ where
     <F::Entity as EntityTrait>::Model: IntoActiveModel<<F::Entity as EntityTrait>::ActiveModel>,
 {
     /// Creates the row, or updates the one the URL points at. Outside the
-    /// admin: every column the form carries, secret ones included — a password
-    /// field only as its hash, an empty one on an update leaving it as it is —
+    /// admin: every column the form carries, secret ones included (a password
+    /// field only as its hash, an empty one on an update leaving it as it is),
     /// minus the locked fields and the key on an update.
     pub async fn save(self, db: &impl DbWrite) -> Result<F, F> {
         let mut form = self.form;
@@ -176,7 +176,7 @@ where
 }
 
 /// The form back from its write: `Ok` once written, `Err` with the reason on
-/// it — refused fields already carry theirs; otherwise the refusal's message,
+/// it: refused fields already carry theirs; otherwise the refusal's message,
 /// or the database's error.
 async fn written<F: RuniqueForm>(mut form: F, result: Result<(), DbErr>) -> Result<F, F> {
     let Err(err) = result else {

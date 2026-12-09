@@ -1,4 +1,4 @@
-//! Execution environment — `RUNIQUE_ENV`, `DEBUG`, CSS token.
+//! Execution environment: `RUNIQUE_ENV`, `DEBUG`, CSS token.
 use std::sync::LazyLock;
 
 use crate::config::StaticConfig;
@@ -228,7 +228,7 @@ mod debug_tests {
     }
 
     /// The `?v=` token hashes every `.css` and `.js` under the static folder,
-    /// in name order — and nothing else. Written from cargo-mutants survivors
+    /// in name order, and nothing else. Written from cargo-mutants survivors
     /// (2026-10-08): env.rs:82, 88, 107 (the asset version behind the SRI bug).
     #[test]
     fn the_asset_token_hashes_css_and_js_only() {

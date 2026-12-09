@@ -4,7 +4,7 @@ Comparé à Django 6.1, vérifié le 5 novembre 2026 dans [sa documentation](htt
 
 ## CLI
 
-Commandes réelles du binaire `runique` (voir `runique/runique_cli/src/main.rs`) : `new`, `create-superuser`, `test`, `makemigrations`, `migration up | down | status`. Pas de `runique start` — l'admin est du Rust plain, `cargo run` suffit.
+Commandes réelles du binaire `runique` (voir `runique/runique_cli/src/main.rs`) : `new`, `create-superuser`, `test`, `makemigrations`, `migration up | down | status`. Pas de `runique start` : l'admin est du Rust simple, et `cargo run` suffit.
 
 | Commande | Django | Runique |
 |----------|--------|---------|
@@ -59,12 +59,12 @@ Commandes réelles du binaire `runique` (voir `runique/runique_cli/src/main.rs`)
 | Validation | `form.is_valid()` | `ValidationForm::try_form(form, &request).await` |
 | Champs disponibles | CharField, EmailField, FileField, etc. | TextField (+ constructeurs `::email`/`::password`/`::url`/`::phone` → bon `<input type>` + validation), NumericField, BooleanField, CheckboxField, RadioField, ChoiceField, FileField, DateField, TimeField, DateTimeField, DurationField, ColorField, SlugField, UUIDField, IPAddressField, JSONField, HiddenField, MediaField, BinaryField |
 | Rendu HTML | `{{ form.as_p }}` | `{% form.nom_form %}` (entier) ou `{% form.nom_form.champ %}` |
-| CSRF intégré | automatique | automatique — injecté avant le premier champ |
+| CSRF intégré | automatique | automatique, injecté avant le premier champ |
 | Sauvegarde | `form.save()` | `validated.save(&db).await`, sur le formulaire validé, pour tout formulaire qui porte son entité (`FormEntity`) : `#[form(schema = …)]` ou `impl FormEntity` |
 | Accès aux données | `form.cleaned_data['clé']` | `validated.cleaned::<String>("clé")`, `validated.cleaned::<i32>(...)`, etc. |
 | Validation async | non | oui (accès DB dans `clean()`) |
 | Validation croisée | `clean()` | `clean()` async |
-| Fichiers | `FileField` (pas de validation de contenu par défaut) | `FileField` / `MediaField` multipart natif — validation type/taille, **signature du contenu** pour les images, l'audio et la vidéo, extensions actives (`.svg`, `.html`, `.js`…) rejetées, écriture en **staging** seulement après le jeton CSRF, puis commit après validation (nom **UUID**, pas de path traversal) |
+| Fichiers | `FileField` (pas de validation de contenu par défaut) | `FileField` / `MediaField` multipart natif, validation type/taille, **signature du contenu** pour les images, l'audio et la vidéo, extensions actives (`.svg`, `.html`, `.js`…) rejetées, écriture en **staging** seulement après le jeton CSRF, puis commit après validation (nom **UUID**, pas de path traversal) |
 | Sanitisation HTML | non (à la main) | `sanitize_rich` / `sanitize_strict` appliquées aux champs `richtext` |
 
 ---
@@ -92,14 +92,14 @@ Commandes réelles du binaire `runique` (voir `runique/runique_cli/src/main.rs`)
 | Définition modèle | `class User(models.Model)` | macro `model!{}` (types sémantiques) |
 | Migrations auto | oui (détection changements) | `runique makemigrations` |
 | QuerySet chaînable | `User.objects.filter(...).order_by(...)` | `User::objects.filter(...).order_by_asc(Col)` |
-| `.get()` strict | lève `MultipleObjectsReturned` | `.one()` — retourne `Err` si plusieurs lignes |
+| `.get()` strict | lève `MultipleObjectsReturned` | `.one()`, retourne `Err` si plusieurs lignes |
 | Tri aléatoire | `order_by('?')` | `.order_by_random()` |
 | Tri par expression | `order_by(Lower("titre").desc())` | `.order_by_expr(expr, order)` |
 | Relations | ForeignKey, ManyToMany, OneToOne | Relations SeaORM standard |
 | Transactions | `with transaction.atomic()` | `request.db_atomic()` ou transaction SeaORM |
 | Multi-moteur SQL | oui | PostgreSQL, MySQL, SQLite (3 backends SeaORM) |
 | Connexions secondaires | `DATABASES` multi-entrées | `.with_custom_db(client)`, un client par type (TypeMap) |
-| Extension table framework | — | `extend!{}` — `ALTER TABLE ADD COLUMN` sur tables `eihwaz_*` |
+| Extension table framework | — | `extend!{}`, `ALTER TABLE ADD COLUMN` sur tables `eihwaz_*` |
 
 ---
 
@@ -114,7 +114,7 @@ Commandes réelles du binaire `runique` (voir `runique/runique_cli/src/main.rs`)
 | Sessions | natif | tower-sessions (MemoryStore + DB fallback) |
 | Protection brute force | `django-axes` (tiers) | `LoginGuard` natif (lockout auto) |
 | Hashage mot de passe | PBKDF2 par défaut, Argon2 en option | Argon2 par défaut |
-| Reset password | token signé lié au hash du mot de passe (stateless) | tokens persistés en DB, **hashés**, single-use (durcis IDOR — clé `user_id`), TTL configurable via `.token_ttl(...)`, template email personnalisable |
+| Reset password | token signé lié au hash du mot de passe (stateless) | tokens persistés en DB, **hashés**, single-use (durcis IDOR, clé `user_id`), TTL configurable via `.token_ttl(...)`, template email personnalisable |
 | Déconnexion forcée | changer le mot de passe ferme ses sessions | changer le mot de passe aussi ; `invalidate_all(user_id)` sur `RuniqueSessionStore` |
 
 ---
@@ -125,15 +125,15 @@ Commandes réelles du binaire `runique` (voir `runique/runique_cli/src/main.rs`)
 |----------------|--------|---------|
 | CSRF | natif | natif (comparaison constant-time) |
 | CSP | natif depuis Django 6.0 (`ContentSecurityPolicyMiddleware`), à activer | natif (nonce par requête toujours actif) |
-| HSTS | `SECURE_HSTS_SECONDS` | natif — émis **uniquement sur HTTPS réel** (`enforce_https`/ACME), `max-age`/`includeSubDomains`/`preload` configurables (preload **opt-in**) |
+| HSTS | `SECURE_HSTS_SECONDS` | natif, émis **uniquement sur HTTPS réel** (`enforce_https`/ACME), `max-age`/`includeSubDomains`/`preload` configurables (preload **opt-in**) |
 | SameSite cookies | configurable | `Strict` par défaut |
 | HttpOnly cookies | par défaut | toujours `true` |
-| Rate limiting | `django-ratelimit` (tiers) | `RateLimiter` natif, déclaré par route — clé = IP cliente résolue par les proxys de confiance, sinon le pair `ConnectInfo` ; jamais un en-tête non validé |
-| Open Redirect | — | natif — `Location` des réponses 3xx **et** en-tête `Refresh` de toute réponse, cible lue par l'analyseur d'URL WHATWG (le même que les navigateurs), refus en cas de doute |
+| Rate limiting | `django-ratelimit` (tiers) | `RateLimiter` natif, déclaré par route, clé = IP cliente résolue par les proxys de confiance, sinon le pair `ConnectInfo` ; jamais un en-tête non validé |
+| Open Redirect | — | natif, `Location` des réponses 3xx **et** en-tête `Refresh` de toute réponse, cible lue par l'analyseur d'URL WHATWG (le même que les navigateurs), refus en cas de doute |
 | CORS | `django-cors-headers` (tiers) | natif via `.with_cors(...)` |
-| Permissions-Policy | — | natif — preset sécurisé par défaut (~20 features refusées) |
-| Trusted Proxies / XFF | `SECURE_PROXY_SSL_HEADER` (partiel) | natif — validation chaîne XFF complète (droite→gauche), preset RFC 1918, **défaut edge-aware** : `none()` auto quand Runique termine le TLS (ACME = pas de proxy) ; une plage `/0` (faire confiance à tout le monde) est refusée au démarrage |
-| Secret key | manuel | générée auto à `runique new` — **refus de boot en prod** si absente / valeur par défaut / < 32 caractères |
+| Permissions-Policy | — | natif, preset sécurisé par défaut (~20 features refusées) |
+| Trusted Proxies / XFF | `SECURE_PROXY_SSL_HEADER` (partiel) | natif, validation chaîne XFF complète (droite→gauche), preset RFC 1918, **défaut edge-aware** : `none()` auto quand Runique termine le TLS (ACME = pas de proxy) ; une plage `/0` (faire confiance à tout le monde) est refusée au démarrage |
+| Secret key | manuel | générée auto à `runique new`, **refus de boot en prod** si absente / valeur par défaut / < 32 caractères |
 
 ---
 
@@ -144,9 +144,9 @@ Commandes réelles du binaire `runique` (voir `runique/runique_cli/src/main.rs`)
 | Activation | `admin.site.register(Model)` | builder typé `ModelAdmin` + `AdminSite.register(...)` |
 | CRUD complet | natif | natif |
 | Pagination liste | natif | `.page_size(n)` au site + `.per_page(n)` par modèle |
-| Colonnes affichées | `list_display` | `.list(\|l\| l.display([Title, Status]))` — colonnes SeaORM typées |
-| Recherche / filtres | natif | `.search([...])` + `.filter([...])` — colonnes directes uniquement, filtres cumulables |
-| Actions de groupe | `actions` | `.action(Col, value, "Libellé")` — valeur fixée dans le code, l'UI envoie l'index |
+| Colonnes affichées | `list_display` | `.list(\|l\| l.display([Title, Status]))`, colonnes SeaORM typées |
+| Recherche / filtres | natif | `.search([...])` + `.filter([...])`, colonnes directes uniquement, filtres cumulables |
+| Actions de groupe | `actions` | `.action(Col, value, "Libellé")`, valeur fixée dans le code, l'UI envoie l'index |
 | Édition en masse | `list_editable` (plusieurs lignes depuis la liste) | édition en lot sur une sélection |
 | Suppression en masse | natif | natif si le compte peut supprimer |
 | Relations M2M / listes | `filter_horizontal` / `ManyRelatedField` | champs liste du modèle (`multichoice` / `checkbox`) |
@@ -156,10 +156,10 @@ Commandes réelles du binaire `runique` (voir `runique/runique_cli/src/main.rs`)
 | Comptes superutilisateur | un staff ayant le droit de modifier les utilisateurs peut se rendre superutilisateur (la doc de Django le signale) | `is_superuser` jamais modifiable depuis l'admin, et le compte d'un superutilisateur (email, réinitialisation, suppression) n'est modifiable que par un superutilisateur |
 | Historique modifications | natif (`LogEntry`, lien « History ») ; diffs de champs avec `django-simple-history` (tiers) | historique natif (créé/modifié/supprimé) avec diff de champs, vue timeline et filtres (ressource/action/utilisateur) |
 | Comptes étendus | `AUTH_USER_MODEL` (modèle utilisateur personnalisé) | `extend!{}` + `AdminSite::accounts_users(ModelAdmin)` |
-| Verrouillage optimiste | — | natif — détecte les éditions concurrentes (`__original_updated_at`) |
-| Protection brute-force login | `django-axes` (tiers) | natif — `LoginGuard` + rate limiter sur le login admin |
-| Email création compte | plugin tiers | natif — lien « choisir mon mot de passe » envoyé à l'adresse du compte, activé à la première définition |
-| Rafraîchissement liste partiel | — | natif — `list_partial` HTMX sans rechargement page |
+| Verrouillage optimiste | — | natif, détecte les éditions concurrentes (`__original_updated_at`) |
+| Protection brute-force login | `django-axes` (tiers) | natif, `LoginGuard` + rate limiter sur le login admin |
+| Email création compte | plugin tiers | natif, lien « choisir mon mot de passe » envoyé à l'adresse du compte, activé à la première définition |
+| Rafraîchissement liste partiel | — | natif, `list_partial` HTMX sans rechargement page |
 | Champs lecture seule / create-only | `readonly_fields` | `.readonly([...])` / `.create_only([...])` sur le builder form |
 | Fieldsets | `fieldsets` | — |
 | Navigation par date | `date_hierarchy` | — |
@@ -183,11 +183,11 @@ Commandes réelles du binaire `runique` (voir `runique/runique_cli/src/main.rs`)
 
 | Fonctionnalité | Django | Runique |
 |----------------|--------|---------|
-| Config logging | dict `LOGGING` (`logging` Python) | arbre `RuniqueLog` par domaine (`forms`, `middleware`, `session`, `auth`, `admin`, `db`, `mailer`, `migration`, `templates`, `errors`, `builder`) — chaque feuille un `Option<LogLevel>` |
+| Config logging | dict `LOGGING` (`logging` Python) | arbre `RuniqueLog` par domaine (`forms`, `middleware`, `session`, `auth`, `admin`, `db`, `mailer`, `migration`, `templates`, `errors`, `builder`), chaque feuille un `Option<LogLevel>` |
 | Tracing structuré | tiers (`structlog`) | natif (`tracing`) ; les `Result` avalés loggent leur `file:line` via `TraceResult::trace` / `trace_or` |
 | Sorties | handlers (console / fichier / …) | `.output(...)` : stdout couleurs, fichier roulant (JSON ou texte, non bloquant), `LogSink` custom (DB / HTTP / file) |
 | Override fichier runtime | — | variable d'env `RUNIQUE_LOG_FILE` |
-| Subscriber côté app | le logging appartient à l'app | `.external()` — Runique n'installe rien, émet quand même vers la façade `tracing` |
+| Subscriber côté app | le logging appartient à l'app | `.external()`, Runique n'installe rien, émet quand même vers la façade `tracing` |
 
 ---
 
@@ -214,14 +214,14 @@ Commandes réelles du binaire `runique` (voir `runique/runique_cli/src/main.rs`)
 ## Ce qu'il manque encore (comparé à Django)
 
 - **Redimensionnement automatique d'images** : resize/cropping côté serveur non natif.
-- **Vues CRUD publiques génériques** : pas d'équivalent aux `DetailView`, `ListView`, `CreateView` de Django pour les vues publiques — envisagé (feuille de route, sans engagement). Le panel admin couvre le CRUD backoffice via `ModelAdmin`.
+- **Vues CRUD publiques génériques** : pas d'équivalent aux `DetailView`, `ListView`, `CreateView` de Django pour les vues publiques ; envisagé dans la feuille de route, sans engagement. Le panel admin couvre le CRUD backoffice via `ModelAdmin`.
 - **Signals / hooks modèles** : `before_save`, `after_save`, `before_delete`, `after_delete` ne se déclarent pas dans `model!{}`. La structure interne `HooksDef` existe, sans lien avec le DSL ; le comportement généré par `model!{}` ne remplit que les colonnes `auto_now`. Prévu à la feuille de route, sans engagement.
-- **Management commands** : pas d'équivalent à `manage.py custom_command` — les opérations one-shot passent par `src/bin/`.
+- **Management commands** : pas d'équivalent à `manage.py custom_command` ; les opérations one-shot passent par `src/bin/`.
 - **Test client intégré** : pas de client HTTP de test natif. `runique test` et `runique_test` couvrent le lancement et l'isolation de la base ; les requêtes passent par `reqwest` ou `tower::ServiceExt::oneshot`.
-- **Fixtures** : pas de `loaddata`/`dumpdata` — les seeds sont des fonctions Rust.
+- **Fixtures** : pas de `loaddata`/`dumpdata` ; les seeds sont des fonctions Rust.
 - **Admin inline** : pas d'édition d'objets liés directement dans le formulaire parent.
-- **Admin actions de groupe custom** : `.action(...)` ne supporte que des mises à jour de colonnes à valeur fixe — aucune logique Rust arbitraire possible sur la sélection (équivalent Django : `actions` avec une fonction quelconque).
-- **Admin filtre FK** : `.filter([...])` ne supporte que les colonnes directes — pas de traversée de relation (`article__auteur__nom`).
+- **Admin actions de groupe custom** : `.action(...)` ne supporte que des mises à jour de colonnes à valeur fixe, sans logique Rust arbitraire possible sur la sélection (équivalent Django : `actions` avec une fonction quelconque).
+- **Admin filtre FK** : `.filter([...])` ne supporte que les colonnes directes, sans traversée de relation (`article__auteur__nom`).
 - **Admin fieldsets** : pas de groupement de champs par section dans les formulaires admin (`fieldsets` Django).
 - **Admin navigation par date** : pas de `date_hierarchy` pour filtrer la liste par année/mois/jour.
 - **Admin export** : pas d'export CSV/JSON natif depuis la liste.

@@ -2,7 +2,7 @@
 //! of the `admin_from_form` / `admin_partial_update` code that `model!{}` and
 //! `extend!{}` generate.
 //!
-//! A value that can't be read is an error the caller shows on the form — never
+//! A value that can't be read is an error the caller shows on the form, never
 //! a default (`0`, `false`) saved in its place.
 use std::error::Error;
 
@@ -21,7 +21,7 @@ pub enum FormDataError {
     Invalid(String),
     /// Missing or empty, for a column that can't be left empty.
     Required(String),
-    /// The password couldn't be hashed — the submitted text is never saved instead.
+    /// The password couldn't be hashed; the submitted text is never saved instead.
     Password(String),
 }
 
@@ -76,7 +76,7 @@ pub fn required<T>(value: Option<T>, name: &str) -> Result<T, FormDataError> {
 }
 
 /// The password of an account created for someone else: a random one,
-/// hashed, that nobody knows — its owner sets theirs from the email link.
+/// hashed, that nobody knows; its owner sets theirs from the email link.
 pub fn unknown_password(name: &str) -> Result<String, FormDataError> {
     hash(&uuid::Uuid::new_v4().to_string()).map_err(|_| FormDataError::Password(name.to_string()))
 }

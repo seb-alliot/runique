@@ -123,7 +123,7 @@ fn remove_where(records: &mut HashMap<Id, Record>, gone: impl Fn(&Id, &Record) -
 /// # Session Protection
 ///
 /// Sessions with `user_id` or `session_active` (future timestamp) are never
-/// deleted under pressure — only valueless anonymous sessions are sacrificed.
+/// deleted under pressure; only valueless anonymous sessions are sacrificed.
 #[derive(Clone, Debug)]
 pub struct CleaningMemoryStore {
     data: Arc<Mutex<HashMap<Id, Record>>>,
@@ -166,7 +166,7 @@ impl CleaningMemoryStore {
     /// Enables or disables exclusive login.
     ///
     /// If `true`, any new connection automatically invalidates
-    /// existing sessions of the same user — only one device connected at a time.
+    /// existing sessions of the same user: only one device connected at a time.
     #[must_use]
     pub fn with_exclusive_login(mut self, exclusive: bool) -> Self {
         self.exclusive_login = exclusive;
@@ -184,7 +184,7 @@ impl CleaningMemoryStore {
     /// Mirrors a newly created authenticated record to the DB backup.
     ///
     /// No-op for anonymous sessions (no user_id) or when DB fallback is disabled.
-    /// A write failure is logged, never silently dropped — a silent backup failure
+    /// A write failure is logged, never silently dropped: a silent backup failure
     /// breaks the "transparent UX after restart" promise without any signal.
     #[cfg(feature = "orm")]
     async fn persist_to_db(&self, record: &Record) {
@@ -264,7 +264,7 @@ impl CleaningMemoryStore {
         self.size_bytes.load(Ordering::Relaxed)
     }
 
-    /// `true` if the store has reached its high watermark — a new session `create()`
+    /// `true` if the store has reached its high watermark: a new session `create()`
     /// would be refused after the emergency purge. Exposed so request handlers (login)
     /// can fail **fast and clean** (503 + `Retry-After`) instead of letting tower's
     /// commit-time `create` error bubble up as a generic 500.
@@ -277,7 +277,7 @@ impl CleaningMemoryStore {
     ///
     /// Used to implement exclusive login (only one device at a time).
     /// The current session (new login) should not yet contain `user_id`
-    /// at the time of call — it is thus preserved.
+    /// at the time of call, so it is preserved.
     pub async fn invalidate_user_sessions(&self, user_id: Pk) {
         let mut guard = self.data.lock().await;
         let freed = remove_where(&mut guard, |_, r| {

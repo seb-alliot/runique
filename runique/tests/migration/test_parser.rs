@@ -1,5 +1,5 @@
-//! Tests — Migration Parser DSL (model!)
-//! Couvre : parse_model_from_source — tous les types de champs, toutes les options,
+//! Tests : Migration Parser DSL (model!)
+//! Couvre : parse_model_from_source, tous les types de champs, toutes les options,
 //!          types de PK, blocs relations/meta, cas invalides.
 
 use runique_cli::migration::parse_model_from_source;

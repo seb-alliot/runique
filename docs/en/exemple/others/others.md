@@ -1,6 +1,6 @@
 # Other examples
 
-## Flash messages — every type
+## Flash messages: every type
 
 The `success!`, `info!`, `warning!`, `error!` macros store the message in the session: it shows on the **next** page, so after a redirect.
 

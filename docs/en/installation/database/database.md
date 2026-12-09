@@ -31,14 +31,14 @@ Don't change that version by hand: when you upgrade Runique, align `Cargo.toml` 
 
 A project created by `runique new` uses SQLite. To move to another engine, change **all three**:
 
-**1. `Cargo.toml`** — runique's feature:
+**1. `Cargo.toml`**: Runique's feature:
 
 ```toml
 [dependencies]
 runique = { version = "4.0.0", features = ["postgres"] }
 ```
 
-**2. `migration/Cargo.toml`** — runique's feature **and** the `sea-orm-migration` driver:
+**2. `migration/Cargo.toml`**: runique's feature **and** the `sea-orm-migration` driver:
 
 ```toml
 [dependencies]
@@ -55,7 +55,7 @@ sea-orm-migration = { version = "=2.0.4", features = [
 | PostgreSQL | `postgres` | `sqlx-postgres` |
 | MySQL | `mysql` | `sqlx-mysql` |
 
-**3. `.env`** — `DB_ENGINE` and `DATABASE_URL`:
+**3. `.env`**: `DB_ENGINE` and `DATABASE_URL`:
 
 ```env
 DB_ENGINE=postgres
@@ -208,7 +208,7 @@ psql -U runique_user -d my_project -h localhost
 
 ## Current limits
 
-- **One engine per build.** The ORM (SeaORM) talks to a single engine at a time (except `all-databases`, meant for tools). Nothing stops you from attaching **another** external database — Redis, MongoDB, a spare PostgreSQL: a nod to [`with_custom_db`](/docs/en/configuration/builder).
+- **One engine per build.** The ORM (SeaORM) talks to a single engine at a time (except `all-databases`, meant for tools). Nothing stops you from attaching **another** external database (Redis, MongoDB, a spare PostgreSQL) through [`with_custom_db`](/docs/en/configuration/builder).
 - **SQLite accepts one writer at a time** over the whole database: under heavy write load, a query may wait, then fail (`SQLITE_BUSY`). It is the development engine; prefer PostgreSQL in production.
 - **The generated migrations are written for the project's engine**: part of what concerns one engine only is chosen at run time, in the file (the foreign keys of a cycle), but an enum's migrations are written for the engine of the project. Switching engines on a migrated project needs a **fresh database and new migrations**: data isn't carried from one engine to another.
 

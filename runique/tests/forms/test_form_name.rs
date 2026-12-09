@@ -1,4 +1,4 @@
-//! Tests — nom du formulaire (`FormNameField`, `ValidationForm::try_form`) :
+//! Tests du nom du formulaire (`FormNameField`, `ValidationForm::try_form`) :
 //! champ caché `runique_form`, ordre des champs, `id` préfixés, rendu qui
 //! échoue sur un formulaire jamais nommé.
 //!

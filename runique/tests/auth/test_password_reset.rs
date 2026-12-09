@@ -1,4 +1,4 @@
-//! Tests — auth/password.rs
+//! Tests : auth/password.rs
 //! Couvre : PasswordResetConfig builder, PasswordResetForm fields and password policy,
 //!          ForgotPasswordForm.
 

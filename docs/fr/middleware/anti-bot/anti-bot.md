@@ -1,6 +1,6 @@
 # Anti-Bot Honeypot
 
-Runique intègre un middleware honeypot qui protège automatiquement les formulaires contre les bots simples — sans aucune modification de vos handlers.
+Runique intègre un middleware honeypot qui protège automatiquement les formulaires contre les bots simples, sans rien changer à vos handlers.
 
 ## Fonctionnement
 
@@ -9,7 +9,7 @@ Runique intègre un middleware honeypot qui protège automatiquement les formula
 3. `Request::form()` le lit et ajoute le champ au HTML rendu (invisible via `hp.css`).
 4. Sur toute méthode autre que GET et HEAD (POST, PUT, PATCH, DELETE…), si le champ est non vide → `force_invalid = true` → `form.is_valid()` retourne `false` immédiatement.
 
-Le handler voit un échec de validation normal — aucun cas particulier à gérer.
+Le handler voit un échec de validation normal, sans cas particulier à gérer.
 
 ## Activation
 
@@ -38,11 +38,11 @@ La clé `honeypot_html` est aussi disponible directement dans le contexte Tera p
 | --- | --- |
 | Nom du champ | Hex-16 aléatoire, lié à la session |
 | Rotation | Nouveau nom par session (persiste entre GET et POST) |
-| Visibilité | Caché via CSS externe (`hp.css`) — CSP-safe, pas de style inline |
+| Visibilité | Caché via CSS externe (`hp.css`), CSP-safe, pas de style inline |
 | Résistance aux bots | Bloque les form-fillers qui remplissent tous les champs |
-| Impact utilisateur | Aucun — le champ est invisible et ignoré par les navigateurs |
+| Impact utilisateur | Aucun, le champ est invisible et ignoré par les navigateurs |
 
-Le nom du champ n'a aucun préfixe reconnaissable — un bot ne peut pas le sauter par correspondance de motif.
+Le nom du champ n'a aucun préfixe reconnaissable : un bot ne peut pas le sauter par correspondance de motif.
 
 ## Contrainte de test local
 
@@ -52,7 +52,7 @@ Le cookie de session utilise `Secure=true` en production (`RUNIQUE_ENV=prod`). S
 
 ## Slot
 
-`65` — juste après CSRF (60), avant le handler. Nécessite que le middleware de session (slot 50) soit actif.
+`65`, juste après CSRF (60), avant le handler. Nécessite que le middleware de session (slot 50) soit actif.
 
 ## Retour au sommaire
 

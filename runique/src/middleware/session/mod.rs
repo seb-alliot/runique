@@ -1,4 +1,4 @@
-//! Session management — stores (memory, DB), automatic cleanup, and the two
+//! Session management: stores (memory, DB), automatic cleanup, and the two
 //! middlewares that run right after the session layer.
 pub(crate) mod auth;
 pub mod cleaning_store;

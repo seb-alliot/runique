@@ -5,7 +5,7 @@
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `RUNIQUE_ENV` | `prod` | `dev` or `prod`, whatever the case; unset or unknown means `prod` (with a warning for an unknown value). Read **once** at startup. In `dev`: session cookie without `Secure`, `debug` log level (unless `RUST_LOG`), templates read again on every request, no-cache headers on `localhost`, the default home page when `/` isn't declared, public URL set to `http://127.0.0.1:{PORT}` (`.with_public_url()` ignored), allowed hosts not validated, no `upgrade-insecure-requests`, no SRI and static files in `no-cache`, so edited CSS reloads without a restart. In `prod`: security checks at startup (`SECRET_KEY`, `with_public_url`, the reset's mailer, ACME). |
-| `DEBUG` | `false` | Shows the detailed error pages and turns every log channel on (see [Tracing](/docs/en/configuration/tracing)) — read **once** at startup. Accepts `true`/`1`/`yes`/`on` and `false`/`0`/`no`/`off`, whatever the case. Also works with `RUNIQUE_ENV=prod` to look into a problem on a live site: not recommended, as every visitor then sees those pages (a warning shows at startup). |
+| `DEBUG` | `false` | Shows the detailed error pages and turns every log channel on (see [Tracing](/docs/en/configuration/tracing)), read **once** at startup. Accepts `true`/`1`/`yes`/`on` and `false`/`0`/`no`/`off`, whatever the case. Also works with `RUNIQUE_ENV=prod` to look into a problem on a live site: not recommended, as every visitor then sees those pages (a warning shows at startup). |
 | `BASE_DIR` | `.` | Application root directory |
 | `TIME_ZONE` | `UTC` | Time zone of the site, written region/city (`Europe/Paris`, `America/Toronto`). A name that is no time zone stops the start. The admin shows at that hour the dates that carry their offset (`timestamp_tz` columns); a plain `timestamp` column is still shown as stored. In a template: `{{ date \| date(format="%d/%m/%Y %H:%M", timezone=timezone) }}`. In the code: `config.timezone`. |
 | `LANG` | `en` | Language of the application and of the `runique` command: one of Runique's nine (`fr`, `en`, `de`, `es`, `it`, `pt`, `ja`, `zh`, `ru`) or a language of the project's `locales/` folder. Application: the builder's `.with_lang()` > `.env` > `en`. Command: `.env` > system locale > `en`. See [i18n](/docs/en/configuration/i18n) |
@@ -34,7 +34,7 @@
 | `DB_PASSWORD` | — | Password (required except for SQLite) |
 | `DB_HOST` | `localhost` | Host |
 | `DB_PORT` | `5432` / `3306` | Port (default depends on engine) |
-| `DB_NAME` | `local_base.sqlite` (SQLite only) | Database name — **required** for postgres/mysql, startup fails if absent |
+| `DB_NAME` | `local_base.sqlite` (SQLite only) | Database name, **required** for postgres/mysql, startup fails if absent |
 
 ### Connection pool
 
@@ -106,9 +106,9 @@ The mailer is configured here, and nowhere else: nothing to declare in the build
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `EMAIL_BACKEND` | `smtp` | `smtp` (real sending) or `console` (prints the email to the terminal, for development) |
-| `SMTP_HOST` | — | SMTP server — **required** with `smtp` |
-| `SMTP_USER` | — | SMTP username — **required** with `smtp` |
-| `SMTP_PASS` | — | SMTP password — **required** with `smtp` |
+| `SMTP_HOST` | — | SMTP server, **required** with `smtp` |
+| `SMTP_USER` | — | SMTP username, **required** with `smtp` |
+| `SMTP_PASS` | — | SMTP password, **required** with `smtp` |
 | `SMTP_PORT` | `587` | Server port |
 | `SMTP_FROM` | `SMTP_USER` (`noreply@localhost` with `console`) | Sender address |
 | `SMTP_STARTTLS` | `true` | Upgrades the connection with STARTTLS |
@@ -117,11 +117,11 @@ The configuration must be complete: with `smtp`, if one of the three required va
 
 ---
 
-## Secondary connections — `with_custom_db`
+## Secondary connections: `with_custom_db`
 
-To attach an additional database connection (Redis pool, secondary PostgreSQL, MongoDB client, etc.), use `.with_custom_db()` on the builder. The value is stored in a `HashMap<TypeId, Arc<dyn Any>>` internal to `RuniqueEngine` — **not** injected as an Axum `Extension`. Access it in handlers via `engine.custom_db::<T>()` (or its alias `engine.extension::<T>()`), which returns `Option<Arc<T>>`.
+To attach an additional database connection (Redis pool, secondary PostgreSQL, MongoDB client, etc.), use `.with_custom_db()` on the builder. The value is stored in a `HashMap<TypeId, Arc<dyn Any>>` internal to `RuniqueEngine`, **not** injected as an Axum `Extension`. Access it in handlers via `engine.custom_db::<T>()` (or its alias `engine.extension::<T>()`), which returns `Option<Arc<T>>`.
 
-> **`with_custom_db` does not replace the ORM's database.** The SeaORM connection — entities, `search!`, `save`, the admin and migrations — stays the one from `with_database` / `with_database_config`. Values passed to `with_custom_db` are reachable **only manually** via `engine.custom_db::<T>()`; the ORM never uses them. To change the ORM engine, see [Database](/docs/en/installation/database).
+> **`with_custom_db` does not replace the ORM's database.** The SeaORM connection (entities, `search!`, `save`, the admin and migrations) stays the one from `with_database` / `with_database_config`. Values passed to `with_custom_db` are reachable **only manually** via `engine.custom_db::<T>()`; the ORM never uses them. To change the ORM engine, see [Database](/docs/en/installation/database).
 
 ```rust
 // main.rs

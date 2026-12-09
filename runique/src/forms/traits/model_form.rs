@@ -1,4 +1,4 @@
-//! `ModelForm` trait — links a form to a `ModelSchema`, generates fields automatically.
+//! `ModelForm` trait: links a form to a `ModelSchema` and generates its fields automatically.
 use crate::{forms::Forms, schema::ModelSchema};
 
 pub trait ModelForm: Sized + Send + Sync {
