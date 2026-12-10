@@ -7,20 +7,12 @@ use crate::{
         about, activate_account, admin_declaration, admin_hub, admin_setup, admin_surcharge,
         ai_usage_en, ai_usage_fr, blog_detail, blog_list, blog_save, comparatif, comparatif_detail,
         configuration_demo, contribution_list, contribution_submit, credits, database_demo,
-<<<<<<< HEAD
         deconnexion, demarrer, demarrer_formulaires, demarrer_modeles, demarrer_orm, demarrer_urls,
         docs_index_en, docs_index_fr, docs_page, docs_section, erreur_502, force_not_found,
         force_server_error, force_to_many_requests, formulaires_champs, formulaires_helpers,
         formulaires_hub, formulaires_templates, google_verify, i18n_demo, index, installation_demo,
         limites, llms_full_txt, llms_txt, login_user, macros_demo, middleware_csp, middleware_csrf,
-=======
-        deconnexion, demarrer, demarrer_admin, demarrer_flash, demarrer_formulaires,
-        demarrer_modeles, demarrer_orm, demarrer_templates, demarrer_urls, docs_index_en,
-        docs_index_fr, docs_page, docs_section, erreur_502, force_not_found, force_server_error,
-        force_to_many_requests, formulaires_champs, formulaires_helpers, formulaires_hub,
-        formulaires_templates, google_verify, i18n_demo, index, installation_demo, limites,
-        llms_full_txt, llms_txt, login_user, macros_demo, middleware_csp, middleware_csrf,
->>>>>>> doc-interactive
+        demarrer_admin, demarrer_flash, demarrer_templates,
         middleware_hosts, middleware_https, middleware_hub, middleware_login_guard,
         middleware_rate_limit, migrations_demo, model_demo, orm_demo, probleme_connu, profil,
         propos_template_error, readme_en, readme_fr, releases, releases_compatibility,
