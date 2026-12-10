@@ -186,6 +186,8 @@ pub async fn contact_submit(mut request: Request) -> AppResult<Response> {
 
 > Règle simple : `view!` quand un même handler gère plusieurs méthodes (dispatch interne), les combinateurs `get`/`post`/… quand chaque méthode mérite son propre handler ou que tu veux restreindre les méthodes autorisées.
 
+Pour transmettre tout un préfixe à un autre serveur, voir la recette [API TypeScript avec Node](/docs/fr/exemple/api-typescript).
+
 ---
 
 ## Macro impl_objects! (bonus)
@@ -211,6 +213,7 @@ Voir le [guide ORM](/docs/fr/orm) pour plus de détails.
 | --- | --- |
 | [Extracteurs](/docs/fr/routing/extracteurs) | Path, Query, req.form("nom"), Json |
 | [Réponses](/docs/fr/routing/reponses) | Types de réponses |
+| [API TypeScript avec Node](/docs/fr/exemple/api-typescript) | Transmettre `/api/*` à Node |
 
 ## Retour au sommaire
 

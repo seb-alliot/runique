@@ -120,6 +120,8 @@ Matching is **exact**: `/webhook/stripe` does not exempt `/webhook/stripe/sub`.
 
 `csrf_exempt()` only skips *validation*: the CSRF token is still generated and available, so a handler on an exempt path can still use `Request`/`RuniqueContext` normally (session, template context, …) alongside its own verification logic.
 
+For routes forwarded to a Node server, see the [TypeScript API with Node](/docs/en/exemple/api-typescript) recipe.
+
 ---
 
 ## Forms sent from another site
@@ -154,6 +156,7 @@ Two ways out, depending on who sends the request:
 | --- | --- |
 | [CSP & headers](/docs/en/middleware/csp) | Content Security Policy |
 | [Builder](/docs/en/middleware/builder) | Builder configuration |
+| [TypeScript API with Node](/docs/en/exemple/api-typescript) | CSRF in front of a proxy to Node |
 
 ## Back to summary
 

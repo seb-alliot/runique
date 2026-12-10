@@ -184,6 +184,8 @@ pub async fn contact_submit(mut request: Request) -> AppResult<Response> {
 
 > Simple rule: use `view!` when a single handler serves several methods (internal dispatch), and the `get`/`post`/… combinators when each method deserves its own handler or when you want to restrict the allowed methods.
 
+To forward a whole prefix to another server, see the [TypeScript API with Node](/docs/en/exemple/api-typescript) recipe.
+
 ---
 
 ## Macro impl_objects! (bonus)
@@ -209,6 +211,7 @@ See the [ORM guide](/docs/en/orm) for more details.
 | --- | --- |
 | [Extractors](/docs/en/routing/extractors) | Path, Query, req.form("name"), Json |
 | [Responses](/docs/en/routing/responses) | Response types |
+| [TypeScript API with Node](/docs/en/exemple/api-typescript) | Forward `/api/*` to Node |
 
 ## Back to summary
 
