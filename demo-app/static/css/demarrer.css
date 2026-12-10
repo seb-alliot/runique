@@ -87,6 +87,19 @@
 
 .start-tabs {
     margin-bottom: 1rem;
+    /* Sort de la largeur de l'intro (44rem) : la barre prend la largeur de ses
+       onglets, sans dépasser l'écran. Au-delà, elle défile. */
+    width: max-content;
+    max-width: calc(100vw - 2 * var(--gutter));
+}
+
+/* Trop étroit pour les huit onglets : un fondu à droite montre qu'il y en a
+   d'autres. La marge laisse le dernier onglet sortir du fondu en fin de défilement. */
+@media (max-width: 55.99rem) {
+    .start-tabs {
+        padding-right: 2.5rem;
+        mask-image: linear-gradient(to right, #000 calc(100% - 3rem), transparent);
+    }
 }
 
 /* --- Barre de progression (pilotée par le défilement) --- */
@@ -685,6 +698,17 @@
 
 .start-site pre code {
     padding: 0;
+}
+
+/* Le message flash affiché sur la page qui suit la redirection. */
+.start-site-flash {
+    margin-bottom: 1em;
+    padding: 0.6em 1em;
+    border: 1px solid #15803d;
+    border-radius: 0.6em;
+    background: #052e16;
+    color: #bbf7d0;
+    text-align: left;
 }
 
 .start-site-actions {

@@ -40,7 +40,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     builder::new(config)
         .routes(url::routes())
         .with_lang("fr")
-        .with_public_url("https://runique.io")
+        .with_public_url("https://localhost:3000")
         .with_database(db)
         .with_log(|l| l.dev())
         .with_password_reset(|mut pr| {

@@ -194,7 +194,7 @@ pub use article::ArticleForm;</code></pre>
                 <p class="start-step-num">04</p>
                 {% if ui_lang == "fr" %}
                 <h2>Ajoute ta validation</h2>
-                <p>Les règles du modèle sont déjà vérifiées. Pour une règle à toi, surcharge <code>clean()</code> (avec <code>#[async_trait]</code>). La validation suit cet ordre :</p>
+                <p>Les règles du modèle sont déjà vérifiées. Pour une règle à toi, surcharge <code>clean()</code> (avec <code>#[async_trait]</code>). Cet enchaînement est lancé par <code>ValidationForm::try_form</code>, dans la vue (étape suivante). La validation suit cet ordre :</p>
                 <ul class="start-tables">
                     <li>chaque champ : requis, format, longueur</li>
                     <li><code>clean_field(nom)</code>, si tu l'écris : pour chaque champ, même invalide</li>
@@ -202,10 +202,10 @@ pub use article::ArticleForm;</code></pre>
                     <li>puis Runique prépare les champs lui-même, rien à écrire : le mot de passe est haché selon la <code>PasswordConfig</code> (sauf <code>no_hash()</code>), le chemin d'un fichier envoyé est préparé, le fichier n'est déplacé qu'à l'enregistrement</li>
                     <li>enfin, chaque valeur doit pouvoir se lire au type de sa colonne</li>
                 </ul>
-                <p>Une erreur rendue par <code>clean()</code> s'affiche sous son champ.</p>
+                <p>Une erreur rendue par <code>clean()</code> s'affiche sous le champ nommé par sa clé, ou en haut du formulaire si la clé ne correspond à aucun champ.</p>
                 {% else %}
                 <h2>Add your validation</h2>
-                <p>The model's rules are already checked. For a rule of your own, override <code>clean()</code> (with <code>#[async_trait]</code>). Validation runs in this order:</p>
+                <p>The model's rules are already checked. For a rule of your own, override <code>clean()</code> (with <code>#[async_trait]</code>). This sequence is started by <code>ValidationForm::try_form</code>, in the view (next step). Validation runs in this order:</p>
                 <ul class="start-tables">
                     <li>each field: required, format, length</li>
                     <li><code>clean_field(name)</code>, if you write it: for every field, even an invalid one</li>
@@ -213,7 +213,7 @@ pub use article::ArticleForm;</code></pre>
                     <li>then Runique prepares the fields itself, nothing to write: the password is hashed per the <code>PasswordConfig</code> (unless <code>no_hash()</code>), an uploaded file's path is prepared, the file is only moved when saving</li>
                     <li>last, each value must read as its column's type</li>
                 </ul>
-                <p>An error returned by <code>clean()</code> shows under its field.</p>
+                <p>An error returned by <code>clean()</code> shows under the field its key names, or at the top of the form if the key matches no field.</p>
                 {% endif %}
                 <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/formulaire/trait{% else %}en/formulaire/trait{% endif %}">{% if ui_lang == "fr" %}Trait <code>RuniqueForm</code>{% else %}<code>RuniqueForm</code> trait{% endif %}</a></p>
             </article>

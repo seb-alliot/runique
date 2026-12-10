@@ -372,12 +372,12 @@ runique migration up</code></pre>
                 <h2>Crée ton superutilisateur</h2>
                 <p>Les tables existent : <code>runique create-superuser</code> y ajoute le premier compte, avec tous les droits. Il pose cinq questions : l'algorithme de hachage (Argon2 recommandé), le nom d'utilisateur, l'email, puis le mot de passe deux fois.</p>
                 <p>Le mot de passe doit faire au moins 12 caractères, avec une minuscule, une majuscule, un chiffre et un caractère spécial. Un récapitulatif s'affiche avant la création, pour confirmer ou corriger.</p>
-                <p>Ce compte se connecte tout de suite par la page <em>Sign in</em> du site. Le projet généré n'active pas l'admin : il s'ajoute avec <code>with_admin</code>, voir <a href="{% link "admin_setup" %}">la mise en place de l'admin</a>.</p>
+                <p>Ce compte se connecte tout de suite par la page <em>Sign in</em> du site. Le projet généré n'active pas l'admin : il s'ajoute avec <code>with_admin</code>, voir <a href="{% link "start_admin" %}">la mise en place de l'admin</a>.</p>
                 {% else %}
                 <h2>Create your superuser</h2>
                 <p>The tables exist: <code>runique create-superuser</code> adds the first account, with every right. It asks five questions: the hashing algorithm (Argon2 recommended), the username, the email, then the password twice.</p>
                 <p>The password needs at least 12 characters, with a lowercase letter, an uppercase letter, a digit and a special character. A summary shows before the account is created, to confirm or correct it.</p>
-                <p>This account can sign in right away through the site's <em>Sign in</em> page. The generated project doesn't turn the admin on: it comes with <code>with_admin</code>, see <a href="{% link "admin_setup" %}">setting up the admin</a>.</p>
+                <p>This account can sign in right away through the site's <em>Sign in</em> page. The generated project doesn't turn the admin on: it comes with <code>with_admin</code>, see <a href="{% link "start_admin" %}">setting up the admin</a>.</p>
                 {% endif %}
                 <pre class="start-cmd"><code>runique create-superuser</code></pre>
                 <template class="start-term" data-cwd="~/mon_site">

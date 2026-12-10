@@ -644,6 +644,39 @@ pub async fn demarrer_orm(mut request: Request) -> AppResult<Response> {
     request.render("demarrer/orm.html")
 }
 
+pub async fn demarrer_templates(mut request: Request) -> AppResult<Response> {
+    inject_globals(&mut request).await;
+    let title = msg(
+        &request.headers,
+        "Get started: your Runique templates",
+        "Démarrer : tes templates Runique",
+    );
+    context_update!(request => { "title" => title, "start_tab" => "templates" });
+    request.render("demarrer/templates.html")
+}
+
+pub async fn demarrer_flash(mut request: Request) -> AppResult<Response> {
+    inject_globals(&mut request).await;
+    let title = msg(
+        &request.headers,
+        "Get started: your Runique flash messages",
+        "Démarrer : tes messages flash Runique",
+    );
+    context_update!(request => { "title" => title, "start_tab" => "flash" });
+    request.render("demarrer/flash.html")
+}
+
+pub async fn demarrer_admin(mut request: Request) -> AppResult<Response> {
+    inject_globals(&mut request).await;
+    let title = msg(
+        &request.headers,
+        "Get started: your Runique admin",
+        "Démarrer : ton admin Runique",
+    );
+    context_update!(request => { "title" => title, "start_tab" => "admin" });
+    request.render("demarrer/admin.html")
+}
+
 pub async fn limites(mut request: Request) -> AppResult<Response> {
     limites_page(&mut request).await
 }

@@ -1,0 +1,220 @@
+{% extends "demarrer/base.html" %}
+
+{% block start_meta %}
+{% if ui_lang == "fr" %}
+<meta name="description" content="Les messages flash de Runique : success!, info!, warning!, error! avant une redirection, leur affichage avec messages, et flash_now! pour la page en cours. Étape par étape.">
+<meta property="og:description" content="Les messages flash de Runique : success!, info!, warning!, error! avant une redirection, leur affichage avec messages, et flash_now! pour la page en cours. Étape par étape.">
+{% else %}
+<meta name="description" content="Runique flash messages: success!, info!, warning!, error! before a redirect, shown with messages, and flash_now! for the current page. Step by step.">
+<meta property="og:description" content="Runique flash messages: success!, info!, warning!, error! before a redirect, shown with messages, and flash_now! for the current page. Step by step.">
+{% endif %}
+<meta property="og:url" content="https://runique.io/start/flash">
+<link rel="canonical" href="https://runique.io/start/flash">
+{% endblock %}
+
+{% block start_intro %}
+        {% if ui_lang == "fr" %}
+        <p class="start-kicker">Démarrer</p>
+        <h1>Tes messages flash</h1>
+        <p class="start-lead">« Article publié. » après l'envoi d'un formulaire : un message rangé dans la session, montré une fois sur la page suivante, puis oublié.</p>
+        {% else %}
+        <p class="start-kicker">Get started</p>
+        <h1>Your flash messages</h1>
+        <p class="start-lead">"Article published." after a form is sent: a message kept in the session, shown once on the next page, then forgotten.</p>
+        {% endif %}
+{% endblock %}
+
+{% block start_toc %}
+                <li><a href="#flash-envoyer">{% if ui_lang == "fr" %}Envoyer{% else %}Send{% endif %}</a></li>
+                <li><a href="#flash-afficher">{% if ui_lang == "fr" %}Afficher{% else %}Show{% endif %}</a></li>
+                <li><a href="#flash-maintenant">{% if ui_lang == "fr" %}Pour la page en cours{% else %}For the current page{% endif %}</a></li>
+                <li><a href="#flash-lance">{% if ui_lang == "fr" %}Lance{% else %}Run{% endif %}</a></li>
+{% endblock %}
+
+{% block start_stage %}
+            <div class="start-window start-editor">
+                <div class="start-titlebar">
+                    <span class="start-dots"><i></i><i></i><i></i></span>
+                    <span class="start-titlebar-text">mon_site</span>
+                </div>
+                <div class="start-editor-body">
+                    <div class="start-activity"><i></i><i></i><i></i><i></i></div>
+                    <div class="start-sidebar">
+                        <p class="start-sidebar-title">{% if ui_lang == "fr" %}Explorateur{% else %}Explorer{% endif %}</p>
+                        <ul class="start-tree" data-layer="tree">
+                            <li class="start-tree-dir start-d0">mon_site</li>
+                            <li class="start-tree-closed start-d1">migration</li>
+                            <li class="start-tree-dir start-d1">src</li>
+                            <li class="start-tree-closed start-d2">entities</li>
+                            <li class="start-tree-closed start-d2">forms</li>
+                            <li class="start-tree-rs start-d2">main.rs</li>
+                            <li class="start-tree-rs start-d2">url.rs</li>
+                            <li class="start-tree-rs start-d2" data-open="flash-envoyer flash-maintenant">views.rs</li>
+                            <li class="start-tree-closed start-d1">media</li>
+                            <li class="start-tree-closed start-d1">static</li>
+                            <li class="start-tree-closed start-d1">templates</li>
+                            <li class="start-tree-env start-d1">.env</li>
+                            <li class="start-tree-toml start-d1">Cargo.toml</li>
+                        </ul>
+                    </div>
+                    <div class="start-main">
+                        {# nouvel_article from the forms walkthrough: a message, then the redirect. #}
+                        <div class="start-file" data-layer="file-views-flash">
+                            <div class="start-file-tab">views.rs</div>
+                            <pre class="start-file-body"><span class="start-line"><span class="start-kw">pub async fn</span> <span class="start-fn">nouvel_article</span>(</span><span class="start-line">    <span class="start-kw">mut</span> request: <span class="start-ty">Request</span>,</span><span class="start-line">) -&gt; <span class="start-ty">AppResult</span>&lt;<span class="start-ty">Response</span>&gt; {</span><span class="start-line">    <span class="start-c">// …</span></span><span class="start-line">    <span class="start-kw">match</span> validated.save(&amp;request.engine.db).<span class="start-kw">await</span> {</span><span class="start-line start-line--new">        <span class="start-ty">Ok</span>(_form) =&gt; {</span><span class="start-line start-line--new">            <span class="start-fn">success!</span>(request.notices =&gt; <span class="start-v">{% if ui_lang == "fr" %}"Article publié."{% else %}"Article published."{% endif %}</span>);</span><span class="start-line start-line--new">            <span class="start-ty">Ok</span>(<span class="start-ty">Redirect</span>::to(<span class="start-v">"/articles"</span>).into_response())</span><span class="start-line start-line--new">        }</span><span class="start-line">        <span class="start-ty">Err</span>(form) =&gt; {</span><span class="start-line">            <span class="start-fn">context_update!</span>(request =&gt; {</span><span class="start-line">                <span class="start-v">"article_form"</span> =&gt; &amp;form,</span><span class="start-line">            });</span><span class="start-line">            request.render(template)</span><span class="start-line">        }</span><span class="start-line">    }</span><span class="start-line">}</span></pre>
+                        </div>
+                        {# Runique's own message.html, what the messages tag includes. #}
+                        <div class="start-file" data-layer="file-message-html">
+                            <div class="start-file-tab">message.html · Runique</div>
+                            <pre class="start-file-body"><span class="start-line"><span class="start-kw">&#123;% if</span> messages <span class="start-kw">%&#125;</span></span><span class="start-line">    &lt;<span class="start-kw">div</span> <span class="start-k">class</span>=<span class="start-v">"flash-messages"</span>&gt;</span><span class="start-line">        <span class="start-kw">&#123;% for</span> message in messages <span class="start-kw">%&#125;</span></span><span class="start-line">        &lt;<span class="start-kw">div</span> <span class="start-k">class</span>=<span class="start-v">"message message-&#123;&#123; message.level &#125;&#125;"</span>&gt;</span><span class="start-line">            &#123;&#123; message.content &#125;&#125;</span><span class="start-line">        &lt;/<span class="start-kw">div</span>&gt;</span><span class="start-line">        <span class="start-kw">&#123;% endfor %&#125;</span></span><span class="start-line">    &lt;/<span class="start-kw">div</span>&gt;</span><span class="start-line"><span class="start-kw">&#123;% endif %&#125;</span></span></pre>
+                        </div>
+                        {# The end of sign_in in the starter's src/views.rs. #}
+                        <div class="start-file" data-layer="file-views-login">
+                            <div class="start-file-tab">views.rs</div>
+                            <pre class="start-file-body"><span class="start-line"><span class="start-kw">pub async fn</span> <span class="start-fn">sign_in</span>(</span><span class="start-line">    <span class="start-kw">mut</span> request: <span class="start-ty">Request</span>,</span><span class="start-line">) -&gt; <span class="start-ty">AppResult</span>&lt;<span class="start-ty">Response</span>&gt; {</span><span class="start-line">    <span class="start-c">// …</span></span><span class="start-line">    {</span><span class="start-line">        <span class="start-fn">success!</span>(request.notices =&gt; <span class="start-fn">format!</span>(</span><span class="start-line">            <span class="start-v">"Welcome back &#123;&#125;!"</span>,</span><span class="start-line">            user.username</span><span class="start-line">        ));</span><span class="start-line">        <span class="start-kw">return</span> <span class="start-ty">Ok</span>(<span class="start-ty">Redirect</span>::to(<span class="start-v">"/"</span>).into_response());</span><span class="start-line">    }</span><span class="start-line">&nbsp;</span><span class="start-line">    <span class="start-fn">context_update!</span>(request =&gt; {</span><span class="start-line">        <span class="start-v">"title"</span> =&gt; <span class="start-v">"Sign in"</span>,</span><span class="start-line">        <span class="start-v">"login_form"</span> =&gt; &amp;*validated,</span><span class="start-line start-line--new">        <span class="start-v">"messages"</span> =&gt; <span class="start-fn">flash_now!</span>(</span><span class="start-line start-line--new">            error =&gt; <span class="start-v">"Invalid username or password."</span></span><span class="start-line start-line--new">        ),</span><span class="start-line">    });</span><span class="start-line">    request.render(template)</span><span class="start-line">}</span></pre>
+                        </div>
+                        <div class="start-terminal" data-layer="terminal">
+                            <div class="start-terminal-tabs"><span>Terminal</span></div>
+                            <div class="start-terminal-body" data-term></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="start-window start-browser" data-layer="browser">
+                <div class="start-titlebar">
+                    <span class="start-dots"><i></i><i></i><i></i></span>
+                    <span class="start-url">127.0.0.1:3000/articles</span>
+                </div>
+                {# articles.html right after the redirect: the message, shown once. #}
+                <div class="start-site">
+                    <div class="start-site-debug">Debug mode enabled</div>
+                    <div class="start-site-body">
+                        <div class="start-site-header"><img src="{% media "runique_hero_portrait.jpg" %}" alt=""></div>
+                        <p class="start-site-flash">{% if ui_lang == "fr" %}Article publié.{% else %}Article published.{% endif %}</p>
+                        <div class="start-site-card">
+                            <p class="start-site-title">Articles</p>
+                            <div class="start-site-steps">
+                                {% if ui_lang == "fr" %}
+                                <p class="start-site-h2">Mon deuxième article</p>
+                                <p class="start-site-lead">11/12/2026 09:30</p>
+                                <p class="start-site-h2">Mon premier article</p>
+                                <p class="start-site-lead">10/12/2026 14:03</p>
+                                {% else %}
+                                <p class="start-site-h2">My second article</p>
+                                <p class="start-site-lead">11/12/2026 09:30</p>
+                                <p class="start-site-h2">My first article</p>
+                                <p class="start-site-lead">10/12/2026 14:03</p>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="start-site-footer">
+                        <span>Home</span><span>About</span><span>Sign up</span><span>Sign in</span>
+                        <p>&copy; 2026 My Web Application</p>
+                    </div>
+                </div>
+            </div>
+{% endblock %}
+
+{% block start_steps %}
+            {# 1 #}
+            <article class="start-step" id="flash-envoyer" data-step="flash-envoyer" data-show="tree file-views-flash">
+                <p class="start-step-num">01</p>
+                {% if ui_lang == "fr" %}
+                <h2>Envoyer</h2>
+                <p>La vue de la page Formulaires, une fois l'article enregistré : <code>success!</code> range le message dans la session, puis la vue redirige vers la liste.</p>
+                <p>Quatre macros, une par niveau : <code>success!</code>, <code>info!</code>, <code>warning!</code>, <code>error!</code>. Chacune accepte plusieurs messages : <code>info!(request.notices =&gt; "A", "B")</code>.</p>
+                <p>Pourquoi la redirection : Runique lit les messages, et les efface, en construisant la <code>Request</code> suivante, avant le handler. Ils s'affichent donc une fois, sur la page d'après.</p>
+                {% else %}
+                <h2>Send</h2>
+                <p>The view from the Forms page, once the article is saved: <code>success!</code> puts the message in the session, then the view redirects to the list.</p>
+                <p>Four macros, one per level: <code>success!</code>, <code>info!</code>, <code>warning!</code>, <code>error!</code>. Each takes several messages: <code>info!(request.notices =&gt; "A", "B")</code>.</p>
+                <p>Why the redirect: Runique reads the messages, and clears them, while building the next <code>Request</code>, before the handler. So they show once, on the page after.</p>
+                {% endif %}
+                <pre class="start-cmd"><code>POST /article    <span class="start-c">success! {% if ui_lang == "fr" %}→ la session{% else %}→ the session{% endif %}</span>
+302  /articles   <span class="start-c">{% if ui_lang == "fr" %}la redirection{% else %}the redirect{% endif %}</span>
+GET  /articles   <span class="start-c">{% if ui_lang == "fr" %}lus, effacés, affichés{% else %}read, cleared, shown{% endif %}</span></code></pre>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/flash/macros">{% if ui_lang == "fr" %}Macros flash{% else %}Flash macros{% endif %}</a></p>
+            </article>
+
+            {# 2 #}
+            <article class="start-step" id="flash-afficher" data-step="flash-afficher" data-show="tree file-message-html">
+                <p class="start-step-num">02</p>
+                {% if ui_lang == "fr" %}
+                <h2>Afficher</h2>
+                <p>Le <code>base.html</code> du starter s'en charge déjà, pour toutes les pages : son bloc <code>messages</code> contient <code>&#123;% messages %&#125;</code>, qui inclut le <code>message.html</code> de Runique.</p>
+                <p>Une <code>div</code> par message, avec la classe de son niveau : <code>message-success</code>, <code>message-error</code>, <code>message-info</code>, <code>message-warning</code>. Pour un autre rendu, remplis le bloc <code>messages</code> et parcours <code>messages</code> toi-même.</p>
+                {% else %}
+                <h2>Show</h2>
+                <p>The starter's <code>base.html</code> already does it, for every page: its <code>messages</code> block holds <code>&#123;% messages %&#125;</code>, which includes Runique's <code>message.html</code>.</p>
+                <p>One <code>div</code> per message, with its level's class: <code>message-success</code>, <code>message-error</code>, <code>message-info</code>, <code>message-warning</code>. For another look, fill the <code>messages</code> block and loop over <code>messages</code> yourself.</p>
+                {% endif %}
+                <pre class="start-cmd"><code><span class="start-c">&#123;# base.html #&#125;</span>
+&#123;% block messages %&#125;
+    &#123;% messages %&#125;
+&#123;% endblock %&#125;</code></pre>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/flash/templates">{% if ui_lang == "fr" %}Affichage dans les templates{% else %}Showing them in templates{% endif %}</a></p>
+            </article>
+
+            {# 3 #}
+            <article class="start-step" id="flash-maintenant" data-step="flash-maintenant" data-show="tree file-views-login">
+                <p class="start-step-num">03</p>
+                {% if ui_lang == "fr" %}
+                <h2>Pour la page en cours</h2>
+                <p>La fin de <code>sign_in</code> dans le starter fait les deux. Connexion réussie : <code>success!</code>, puis une redirection. Échec : pas de redirection, la page est rendue tout de suite, et un message de session n'arriverait qu'à la page suivante.</p>
+                <p><code>flash_now!</code> construit les messages sans passer par la session, et <code>context_update!</code> les met dans <code>messages</code>. Cette ligne remplace les messages lus dans la session pour cette page.</p>
+                {% else %}
+                <h2>For the current page</h2>
+                <p>The end of <code>sign_in</code> in the starter does both. Signed in: <code>success!</code>, then a redirect. Failure: no redirect, the page is rendered at once, and a session message would only reach the next page.</p>
+                <p><code>flash_now!</code> builds the messages without the session, and <code>context_update!</code> puts them in <code>messages</code>. That line replaces the messages read from the session for this page.</p>
+                {% endif %}
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/flash/handlers">{% if ui_lang == "fr" %}Dans les handlers{% else %}In handlers{% endif %}</a></p>
+            </article>
+
+            {# 4 #}
+            <article class="start-step" id="flash-lance" data-step="flash-lance" data-show="terminal tree" data-show-after="browser">
+                <p class="start-step-num">04</p>
+                {% if ui_lang == "fr" %}
+                <h2>Lance et publie</h2>
+                <p><code>cargo run</code>, puis publie un article sur <code>/article</code> : la liste s'ouvre avec « Article publié. ». Recharge la page : le message a disparu.</p>
+                {% else %}
+                <h2>Run and publish</h2>
+                <p><code>cargo run</code>, then publish an article on <code>/article</code>: the list opens with "Article published.". Reload the page: the message is gone.</p>
+                {% endif %}
+                <pre class="start-cmd"><code>cargo run</code></pre>
+                <template class="start-term" data-cwd="~/mon_site">
+                    <p data-cmd>cargo run</p>
+                    <p>   Compiling mon_site v0.1.0</p>
+                    <p class="start-dim">…</p>
+                    <p>     Running `target/debug/mon_site`</p>
+                    {% if ui_lang == "fr" %}
+                    <p class="start-ok">   Runique est opérationnel</p>
+                    <p>      └──&gt;  Serveur lancé sur http://127.0.0.1:3000</p>
+                    <p>          └──&gt;  Connecté à la base de données Sqlite -&gt; data.db</p>
+                    <p class="start-dim">              └──&gt; ctrl + c pour arrêter</p>
+                    {% else %}
+                    <p class="start-ok">   Runique is operational</p>
+                    <p>      └──&gt;  Server launched on http://127.0.0.1:3000</p>
+                    <p>          └──&gt;  Connected to database Sqlite -&gt; data.db</p>
+                    <p class="start-dim">              └──&gt; ctrl + c to stop</p>
+                    {% endif %}
+                </template>
+            </article>
+{% endblock %}
+
+{% block start_end %}
+    <section class="start-end">
+        {% if ui_lang == "fr" %}
+        <h2>Et ensuite ?</h2>
+        <p>Les niveaux, les macros et l'affichage des messages sont détaillés dans la documentation des messages flash.</p>
+        {% else %}
+        <h2>What's next?</h2>
+        <p>Levels, macros and how messages are shown are detailed in the flash messages documentation.</p>
+        {% endif %}
+        <div class="start-end-actions">
+            <a class="button-link button-link--primary" href="{% link "start_admin" %}">{% if ui_lang == "fr" %}L'admin{% else %}The admin{% endif %} <span class="start-arrow" aria-hidden="true"></span></a>
+            <a class="button-link button-link--secondary" href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/flash">{% if ui_lang == "fr" %}Messages flash{% else %}Flash messages{% endif %}</a>
+        </div>
+    </section>
+{% endblock %}
