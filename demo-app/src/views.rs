@@ -620,6 +620,30 @@ pub async fn demarrer_formulaires(mut request: Request) -> AppResult<Response> {
     request.render("demarrer/formulaires.html")
 }
 
+/// The "Démarrer" walkthrough of views and routes: `urlpatterns!`, `link`, path and query parameters.
+pub async fn demarrer_urls(mut request: Request) -> AppResult<Response> {
+    inject_globals(&mut request).await;
+    let title = msg(
+        &request.headers,
+        "Get started: your Runique URLs and views",
+        "Démarrer : tes URL et tes vues Runique",
+    );
+    context_update!(request => { "title" => title, "start_tab" => "urls" });
+    request.render("demarrer/urls.html")
+}
+
+/// The "Démarrer" walkthrough of the ORM: `objects`, `search!`, writes and a transaction.
+pub async fn demarrer_orm(mut request: Request) -> AppResult<Response> {
+    inject_globals(&mut request).await;
+    let title = msg(
+        &request.headers,
+        "Get started: read and write the database with Runique",
+        "Démarrer : lire et écrire en base avec Runique",
+    );
+    context_update!(request => { "title" => title, "start_tab" => "orm" });
+    request.render("demarrer/orm.html")
+}
+
 pub async fn limites(mut request: Request) -> AppResult<Response> {
     limites_page(&mut request).await
 }

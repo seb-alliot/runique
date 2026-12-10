@@ -97,23 +97,17 @@ code, pre {
     white-space: nowrap;
 }
 
+/* Le R du favicon : l'image est en 16:9, la case carrée garde son centre. */
 .site-nav-mark {
-    display: inline-grid;
-    place-items: center;
+    display: inline-block;
     width: 1.75rem;
     height: 1.75rem;
     border-radius: 0.5rem;
-    background: var(--accent);
-    color: var(--btn-text);
-    font-size: 0.9375rem;
-    font-weight: 800;
-    line-height: 1;
+    object-fit: cover;
+    background: #000;
 }
 
 .site-nav-version {
-    padding: 0.1rem 0.45rem;
-    border: 1px solid var(--border);
-    border-radius: 999px;
     font-family: var(--font-mono);
     font-size: 0.6875rem;
     color: var(--text-muted);
@@ -196,7 +190,6 @@ code, pre {
 /* Très petits écrans : le carré « R » suffit comme lien vers l'accueil. */
 @media (max-width: 18.75rem) {
     .site-nav .site-nav-logo { font-size: 0; gap: 0; }
-    .site-nav .site-nav-mark { font-size: 0.9375rem; }
 }
 
 /* Mobile panel */

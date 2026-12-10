@@ -21,7 +21,7 @@
                     <p class="intro-lead">{% if ui_lang == "fr" %}Modèles, migrations, formulaires typés, administration et sécurité intégrés, sur Axum, SeaORM et Tera.{% else %}Models, migrations, typed forms, administration and security built in, on Axum, SeaORM and Tera.{% endif %}</p>
                     <div class="intro-links">
                         <a href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}" class="button-link button-link--primary">{% if ui_lang == "fr" %}Lire la documentation{% else %}Read the documentation{% endif %}</a>
-                        <a href="#get-started" class="button-link button-link--secondary">{% if ui_lang == "fr" %}Démarrer{% else %}Get started{% endif %}</a>
+                        <a href="{% link "start" %}" class="button-link button-link--secondary">{% if ui_lang == "fr" %}Démarrer{% else %}Get started{% endif %}</a>
                     </div>
                 </div>
             </div>
@@ -372,9 +372,8 @@
     <div class="home-split">
         <div>
             <span class="section-tag">{% if ui_lang == "fr" %}Cinq commandes{% else %}Five commands{% endif %}</span>
-            <h2>{% if ui_lang == "fr" %}Démarrer{% else %}Get started{% endif %}</h2>
+            <h2><a href="{% link "start" %}" >{% if ui_lang == "fr" %}Démarrer{% else %}Get started{% endif %}</a></h2>
             <p class="home-section-lead">{% if ui_lang == "fr" %}Installez la CLI, créez un projet et ses tables, lancez-le.{% else %}Install the CLI, create a project, create its tables, run it.{% endif %}</p>
-            <a href="{% link "start" %}" class="button-link button-link--secondary">{% if ui_lang == "fr" %}Démarrer pas à pas{% else %}Step-by-step start{% endif %}</a>
         </div>
         <div class="terminal-block">
             <div class="terminal-comment"># Runique 4.0.0 (crates.io) — {% if ui_lang == "fr" %}Installe la commande runique. <code>--features sqlite</code> choisit le moteur de base qu'elle pilote, <code>--locked</code> reprend les versions exactes des dépendances publiées avec Runique.{% else %}Installs the runique command. <code>--features sqlite</code> picks the database engine it drives, <code>--locked</code> keeps the exact dependency versions published with Runique.{% endif %}</div>

@@ -111,18 +111,18 @@
                         caret.className = 'start-caret';
                         el.append(typed, caret);
                         const count = { n: 0 };
-                        typing.call(() => { push(el); }, [], instant ? '>' : '+=0.3');
+                        typing.call(() => { push(el); }, [], instant ? '>' : '+=0.15');
                         typing.to(count, {
                             n: text.length,
-                            duration: instant ? 0 : Math.min(1.6, text.length * 0.035),
+                            duration: instant ? 0 : Math.min(0.8, text.length * 0.0175),
                             ease: 'none',
                             onUpdate: () => { typed.textContent = text.slice(0, Math.round(count.n)); },
                         });
-                        typing.call(() => { caret.remove(); }, [], instant ? '>' : '+=0.25');
+                        typing.call(() => { caret.remove(); }, [], instant ? '>' : '+=0.125');
                     } else {
                         // Copied with its elements: an icon (a check) stays.
                         el.replaceChildren(...[...source.childNodes].map(n => n.cloneNode(true)));
-                        typing.call(() => { push(el); }, [], instant ? '>' : '+=0.18');
+                        typing.call(() => { push(el); }, [], instant ? '>' : '+=0.09');
                     }
                 }
             }
@@ -132,8 +132,8 @@
                 if (!el) continue;
                 typing.fromTo(el,
                     { autoAlpha: 0, scale: 0.92 },
-                    { autoAlpha: 1, scale: 1, duration: instant ? 0 : 0.9, ease: 'power2.out' },
-                    instant ? '>' : '+=2.5');
+                    { autoAlpha: 1, scale: 1, duration: instant ? 0 : 0.45, ease: 'power2.out' },
+                    instant ? '>' : '+=1.25');
             }
         }
 
@@ -146,7 +146,7 @@
                 if (a.hash === `#${id}`) a.setAttribute('aria-current', 'step');
                 else a.removeAttribute('aria-current');
             });
-            setScene(step, reduced.matches ? 0 : 0.45);
+            setScene(step, reduced.matches ? 0 : 0.225);
             play(step);
         }
 

@@ -1,0 +1,303 @@
+{% extends "demarrer/base.html" %}
+
+{% block start_meta %}
+{% if ui_lang == "fr" %}
+<meta name="description" content="Les vues et les routes de Runique : une vue, urlpatterns!, des liens par leur nom avec link, un paramètre dans le chemin, les paramètres de requête. Étape par étape.">
+<meta property="og:description" content="Les vues et les routes de Runique : une vue, urlpatterns!, des liens par leur nom avec link, un paramètre dans le chemin, les paramètres de requête. Étape par étape.">
+{% else %}
+<meta name="description" content="Runique views and routes: a view, urlpatterns!, links by name with link, a path parameter, query parameters. Step by step.">
+<meta property="og:description" content="Runique views and routes: a view, urlpatterns!, links by name with link, a path parameter, query parameters. Step by step.">
+{% endif %}
+<meta property="og:url" content="https://runique.io/start/urls">
+<link rel="canonical" href="https://runique.io/start/urls">
+{% endblock %}
+
+{% block start_intro %}
+        {% if ui_lang == "fr" %}
+        <p class="start-kicker">Démarrer</p>
+        <h1>Tes URL et tes vues</h1>
+        <p class="start-lead">Une vue reçoit la requête et rend une page. Une route lui donne un chemin et un nom. Les templates pointent vers ce nom, jamais vers le chemin.</p>
+        {% else %}
+        <p class="start-kicker">Get started</p>
+        <h1>Your URLs and views</h1>
+        <p class="start-lead">A view takes the request and renders a page. A route gives it a path and a name. Templates point to the name, never to the path.</p>
+        {% endif %}
+{% endblock %}
+
+{% block start_toc %}
+                <li><a href="#url-vue">{% if ui_lang == "fr" %}La vue{% else %}The view{% endif %}</a></li>
+                <li><a href="#url-route">url.rs</a></li>
+                <li><a href="#url-main">main.rs</a></li>
+                <li><a href="#url-link">link</a></li>
+                <li><a href="#url-param">{id}</a></li>
+                <li><a href="#url-query">?page=</a></li>
+                <li><a href="#url-run">{% if ui_lang == "fr" %}Lance{% else %}Run{% endif %}</a></li>
+{% endblock %}
+
+{% block start_stage %}
+            <div class="start-window start-editor">
+                <div class="start-titlebar">
+                    <span class="start-dots"><i></i><i></i><i></i></span>
+                    <span class="start-titlebar-text">mon_site</span>
+                </div>
+                <div class="start-editor-body">
+                    <div class="start-activity"><i></i><i></i><i></i><i></i></div>
+                    <div class="start-sidebar">
+                        <p class="start-sidebar-title">{% if ui_lang == "fr" %}Explorateur{% else %}Explorer{% endif %}</p>
+                        {# The project after the forms walkthrough, and what this one adds
+                           to it: `data-from` names the step a file appears at. #}
+                        <ul class="start-tree" data-layer="tree">
+                            <li class="start-tree-dir start-d0">mon_site</li>
+                            <li class="start-tree-closed start-d1">migration</li>
+                            <li class="start-tree-dir start-d1">src</li>
+                            <li class="start-tree-dir start-d2">entities</li>
+                            <li class="start-tree-rs start-d3">article.rs</li>
+                            <li class="start-tree-rs start-d3">mod.rs</li>
+                            <li class="start-tree-dir start-d2">forms</li>
+                            <li class="start-tree-rs start-d3">article.rs</li>
+                            <li class="start-tree-rs start-d3">login.rs</li>
+                            <li class="start-tree-rs start-d3">mod.rs</li>
+                            <li class="start-tree-rs start-d3">signup.rs</li>
+                            <li class="start-tree-rs start-d2" data-open="url-main">main.rs</li>
+                            <li class="start-tree-rs start-d2" data-open="url-route">url.rs</li>
+                            <li class="start-tree-rs start-d2" data-open="url-vue url-param url-query">views.rs</li>
+                            <li class="start-tree-closed start-d1">media</li>
+                            <li class="start-tree-closed start-d1">static</li>
+                            <li class="start-tree-dir start-d1">templates</li>
+                            <li class="start-tree-html start-d2">about.html</li>
+                            <li class="start-tree-html start-d2">article.html</li>
+                            <li class="start-tree-html start-d2" data-from="url-param">article_detail.html</li>
+                            <li class="start-tree-html start-d2" data-from="url-query">articles.html</li>
+                            <li class="start-tree-html start-d2" data-open="url-link">base.html</li>
+                            <li class="start-tree-html start-d2">index.html</li>
+                            <li class="start-tree-html start-d2">login.html</li>
+                            <li class="start-tree-html start-d2">signup.html</li>
+                            <li class="start-tree-env start-d1">.env</li>
+                            <li class="start-tree-toml start-d1">Cargo.toml</li>
+                        </ul>
+                    </div>
+                    <div class="start-main">
+                        {# `index` in the starter's src/views.rs. #}
+                        <div class="start-file" data-layer="file-views-index">
+                            <div class="start-file-tab">views.rs</div>
+                            <pre class="start-file-body"><span class="start-line"><span class="start-kw">use</span> crate::forms::{<span class="start-ty">ArticleForm</span>, <span class="start-ty">LoginForm</span>, <span class="start-ty">SignupForm</span>};</span><span class="start-line"><span class="start-kw">use</span> runique::prelude::*;</span><span class="start-line">&nbsp;</span><span class="start-line"><span class="start-c">/// Home page</span></span><span class="start-line"><span class="start-kw">pub async fn</span> <span class="start-fn">index</span>(<span class="start-kw">mut</span> request: <span class="start-ty">Request</span>) -&gt; <span class="start-ty">AppResult</span>&lt;<span class="start-ty">Response</span>&gt; {</span><span class="start-line">    <span class="start-fn">context_update!</span>(request =&gt; {</span><span class="start-line">        <span class="start-v">"title"</span> =&gt; <span class="start-v">"Welcome to Runique"</span>,</span><span class="start-line">        <span class="start-v">"description"</span> =&gt; <span class="start-v">"A web framework inspired by Django."</span>,</span><span class="start-line">    });</span><span class="start-line">    request.render(<span class="start-v">"index.html"</span>)</span><span class="start-line">}</span></pre>
+                        </div>
+                        {# src/url.rs after the forms walkthrough. #}
+                        <div class="start-file" data-layer="file-url">
+                            <div class="start-file-tab">url.rs</div>
+                            <pre class="start-file-body"><span class="start-line"><span class="start-kw">use</span> crate::views::*;</span><span class="start-line"><span class="start-kw">use</span> runique::prelude::*;</span><span class="start-line">&nbsp;</span><span class="start-line"><span class="start-kw">pub fn</span> <span class="start-fn">routes</span>() -&gt; <span class="start-ty">Routes</span> {</span><span class="start-line">    <span class="start-fn">urlpatterns!</span> {</span><span class="start-line">        <span class="start-v">"/"</span>        =&gt; <span class="start-fn">view!</span>{ index },   name = <span class="start-v">"index"</span>,</span><span class="start-line">        <span class="start-v">"/signup"</span>  =&gt; <span class="start-fn">view!</span>{ sign_up }, name = <span class="start-v">"signup"</span>,</span><span class="start-line">        <span class="start-v">"/login"</span>   =&gt; <span class="start-fn">view!</span>{ sign_in }, name = <span class="start-v">"login"</span>,</span><span class="start-line">        <span class="start-v">"/logout"</span>  =&gt; post(sign_out),   name = <span class="start-v">"logout"</span>,</span><span class="start-line">        <span class="start-v">"/about"</span>   =&gt; <span class="start-fn">view!</span>{ about },   name = <span class="start-v">"about"</span>,</span><span class="start-line">        <span class="start-v">"/article"</span> =&gt; <span class="start-fn">view!</span>{ nouvel_article }, name = <span class="start-v">"article"</span>,</span><span class="start-line">    }</span><span class="start-line">}</span></pre>
+                        </div>
+                        {# The starter's src/main.rs, the middleware settings left out. #}
+                        <div class="start-file" data-layer="file-main">
+                            <div class="start-file-tab">main.rs</div>
+                            <pre class="start-file-body"><span class="start-line"><span class="start-kw">mod</span> entities;</span><span class="start-line"><span class="start-kw">mod</span> forms;</span><span class="start-line"><span class="start-kw">mod</span> url;</span><span class="start-line"><span class="start-kw">mod</span> views;</span><span class="start-line"><span class="start-c">// …</span></span><span class="start-line">    builder::new(config)</span><span class="start-line start-line--new">        .routes(url::routes())</span><span class="start-line">        .with_database(db)</span><span class="start-line">        .statics()</span><span class="start-line">        .middleware(|m| { <span class="start-c">/* … */</span> })</span><span class="start-line">        .build()</span><span class="start-line">        .<span class="start-kw">await</span><span class="start-c">// …</span></span><span class="start-line">        .run()</span><span class="start-line">        .<span class="start-kw">await</span>?;</span></pre>
+                        </div>
+                        {# The footer block of the starter's templates/base.html. #}
+                        <div class="start-file" data-layer="file-base">
+                            <div class="start-file-tab">templates/base.html</div>
+                            <pre class="start-file-body"><span class="start-line">&lt;<span class="start-kw">footer</span>&gt;</span><span class="start-line">    <span class="start-kw">&#123;% block</span> footer <span class="start-kw">%&#125;</span></span><span class="start-line start-line--new">        &lt;<span class="start-kw">a</span> <span class="start-k">href</span>=<span class="start-v">'&#123;% link "index" %&#125;'</span>&gt;Home&lt;/<span class="start-kw">a</span>&gt;</span><span class="start-line start-line--new">        &lt;<span class="start-kw">a</span> <span class="start-k">href</span>=<span class="start-v">'&#123;% link "about" %&#125;'</span>&gt;About&lt;/<span class="start-kw">a</span>&gt;</span><span class="start-line">        <span class="start-kw">&#123;% if</span> current_user <span class="start-kw">%&#125;</span></span><span class="start-line">            <span class="start-c">&#123;# … #&#125;</span></span><span class="start-line">        <span class="start-kw">&#123;% else %&#125;</span></span><span class="start-line start-line--new">            &lt;<span class="start-kw">a</span> <span class="start-k">href</span>=<span class="start-v">'&#123;% link "signup" %&#125;'</span>&gt;Sign up&lt;/<span class="start-kw">a</span>&gt;</span><span class="start-line start-line--new">            &lt;<span class="start-kw">a</span> <span class="start-k">href</span>=<span class="start-v">'&#123;% link "login" %&#125;'</span>&gt;Sign in&lt;/<span class="start-kw">a</span>&gt;</span><span class="start-line">        <span class="start-kw">&#123;% endif %&#125;</span></span><span class="start-line">    <span class="start-kw">&#123;% endblock %&#125;</span></span><span class="start-line">&lt;/<span class="start-kw">footer</span>&gt;</span></pre>
+                        </div>
+                        <div class="start-file" data-layer="file-views-detail">
+                            <div class="start-file-tab">views.rs</div>
+                            <pre class="start-file-body"><span class="start-line start-line--new"><span class="start-kw">use</span> crate::entities::article;</span><span class="start-line"><span class="start-kw">use</span> runique::prelude::*;</span><span class="start-line"><span class="start-c">// …</span></span><span class="start-line">&nbsp;</span><span class="start-line start-line--new"><span class="start-kw">pub async fn</span> <span class="start-fn">article_detail</span>(</span><span class="start-line start-line--new">    <span class="start-kw">mut</span> request: <span class="start-ty">Request</span>,</span><span class="start-line start-line--new">) -&gt; <span class="start-ty">AppResult</span>&lt;<span class="start-ty">Response</span>&gt; {</span><span class="start-line start-line--new">    <span class="start-kw">let</span> id = request.get_path_as::&lt;<span class="start-ty">Pk</span>&gt;(<span class="start-v">"id"</span>).unwrap_or_default();</span><span class="start-line start-line--new">    <span class="start-kw">let</span> article = article::<span class="start-ty">Entity</span>::objects</span><span class="start-line start-line--new">        .get_or_404(</span><span class="start-line start-line--new">            &amp;request.engine.db,</span><span class="start-line start-line--new">            id,</span><span class="start-line start-line--new">            &amp;request,</span><span class="start-line start-line--new">            <span class="start-v">{% if ui_lang == "fr" %}"Article introuvable"{% else %}"Article not found"{% endif %}</span>,</span><span class="start-line start-line--new">        )</span><span class="start-line start-line--new">        .<span class="start-kw">await</span>?;</span><span class="start-line start-line--new">    <span class="start-fn">context_update!</span>(request =&gt; { <span class="start-v">"article"</span> =&gt; &amp;article });</span><span class="start-line start-line--new">    request.render(<span class="start-v">"article_detail.html"</span>)</span><span class="start-line start-line--new">}</span></pre>
+                        </div>
+                        <div class="start-file" data-layer="file-views-list">
+                            <div class="start-file-tab">views.rs</div>
+                            <pre class="start-file-body"><span class="start-line"><span class="start-kw">use</span> crate::entities::article;</span><span class="start-line"><span class="start-kw">use</span> runique::prelude::*;</span><span class="start-line"><span class="start-c">// …</span></span><span class="start-line">&nbsp;</span><span class="start-line start-line--new"><span class="start-fn">#[derive(</span><span class="start-ty">Deserialize</span><span class="start-fn">)]</span></span><span class="start-line start-line--new"><span class="start-kw">pub struct</span> <span class="start-ty">Pagination</span> {</span><span class="start-line start-line--new">    page: <span class="start-ty">Option</span>&lt;<span class="start-ty">u64</span>&gt;,</span><span class="start-line start-line--new">}</span><span class="start-line start-line--new">&nbsp;</span><span class="start-line start-line--new"><span class="start-kw">pub async fn</span> <span class="start-fn">liste_articles</span>(</span><span class="start-line start-line--new">    <span class="start-kw">mut</span> request: <span class="start-ty">Request</span>,</span><span class="start-line start-line--new">) -&gt; <span class="start-ty">AppResult</span>&lt;<span class="start-ty">Response</span>&gt; {</span><span class="start-line start-line--new">    <span class="start-kw">let</span> pagination: <span class="start-ty">Pagination</span> = request.query()?;</span><span class="start-line start-line--new">    <span class="start-kw">let</span> page = pagination.page.unwrap_or(<span class="start-num">1</span>).max(<span class="start-num">1</span>);</span><span class="start-line start-line--new">    <span class="start-kw">let</span> articles = article::<span class="start-ty">Entity</span>::objects</span><span class="start-line start-line--new">        .filter(article::<span class="start-ty">Column</span>::<span class="start-ty">IsActive</span>.eq(<span class="start-kw">true</span>))</span><span class="start-line start-line--new">        .order_by_desc(article::<span class="start-ty">Column</span>::<span class="start-ty">CreatedAt</span>)</span><span class="start-line start-line--new">        .limit(<span class="start-num">10</span>)</span><span class="start-line start-line--new">        .offset((page - <span class="start-num">1</span>) * <span class="start-num">10</span>)</span><span class="start-line start-line--new">        .all(&amp;request.engine.db)</span><span class="start-line start-line--new">        .<span class="start-kw">await</span>?;</span><span class="start-line start-line--new">    <span class="start-fn">context_update!</span>(request =&gt; {</span><span class="start-line start-line--new">        <span class="start-v">"articles"</span> =&gt; &amp;articles,</span><span class="start-line start-line--new">        <span class="start-v">"page"</span> =&gt; page,</span><span class="start-line start-line--new">    });</span><span class="start-line start-line--new">    request.render(<span class="start-v">"articles.html"</span>)</span><span class="start-line start-line--new">}</span></pre>
+                        </div>
+                        <div class="start-terminal" data-layer="terminal">
+                            <div class="start-terminal-tabs"><span>Terminal</span></div>
+                            <div class="start-terminal-body" data-term></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="start-window start-browser" data-layer="browser">
+                <div class="start-titlebar">
+                    <span class="start-dots"><i></i><i></i><i></i></span>
+                    <span class="start-url">127.0.0.1:3000/articles/1</span>
+                </div>
+                {# article_detail.html rendered in the starter's base.html. #}
+                <div class="start-site">
+                    <div class="start-site-debug">Debug mode enabled</div>
+                    <div class="start-site-body">
+                        <div class="start-site-header"><img src="{% media "runique_hero_portrait.jpg" %}" alt=""></div>
+                        <div class="start-site-card">
+                            {% if ui_lang == "fr" %}
+                            <p class="start-site-title">Mon premier article</p>
+                            <p class="start-site-lead">Écrit avec le formulaire, lu par son id dans l'URL.</p>
+                            <div class="start-site-actions"><span class="start-site-btn">Tous les articles</span></div>
+                            {% else %}
+                            <p class="start-site-title">My first article</p>
+                            <p class="start-site-lead">Written with the form, read by its id in the URL.</p>
+                            <div class="start-site-actions"><span class="start-site-btn">All articles</span></div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="start-site-footer">
+                        <span>Home</span><span>About</span><span>Sign up</span><span>Sign in</span>
+                        <p>&copy; 2026 My Web Application</p>
+                    </div>
+                </div>
+            </div>
+{% endblock %}
+
+{% block start_steps %}
+            {# 1 #}
+            <article class="start-step" id="url-vue" data-step="url-vue" data-show="tree file-views-index">
+                <p class="start-step-num">01</p>
+                {% if ui_lang == "fr" %}
+                <h2>La vue</h2>
+                <p>Une vue est une fonction <code>async</code> : elle reçoit la <code>Request</code> et renvoie une <code>Response</code>. Celle-ci est la page d'accueil du starter.</p>
+                <ul class="start-tables">
+                    <li><code>context_update!</code> donne des valeurs au template : <code>title</code> et <code>description</code> s'y lisent par leur nom</li>
+                    <li><code>request.render</code> rend le template avec ce contexte</li>
+                    <li><code>AppResult</code> : une erreur renvoyée avec <code>?</code> devient la page d'erreur qui lui correspond (404, 500…)</li>
+                </ul>
+                {% else %}
+                <h2>The view</h2>
+                <p>A view is an <code>async</code> function: it takes the <code>Request</code> and returns a <code>Response</code>. This one is the starter's home page.</p>
+                <ul class="start-tables">
+                    <li><code>context_update!</code> hands values to the template: <code>title</code> and <code>description</code> are read there by name</li>
+                    <li><code>request.render</code> renders the template with that context</li>
+                    <li><code>AppResult</code>: an error returned with <code>?</code> becomes the matching error page (404, 500…)</li>
+                </ul>
+                {% endif %}
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/routing/reponses{% else %}en/routing/responses{% endif %}">{% if ui_lang == "fr" %}Réponses{% else %}Responses{% endif %}</a></p>
+            </article>
+
+            {# 2 #}
+            <article class="start-step" id="url-route" data-step="url-route" data-show="tree file-url">
+                <p class="start-step-num">02</p>
+                {% if ui_lang == "fr" %}
+                <h2>La route</h2>
+                <p><code>src/url.rs</code> rassemble les routes du site. Dans <code>urlpatterns!</code>, chaque ligne associe un chemin à sa vue et lui donne un nom. La fonction <code>routes()</code> renvoie le tout.</p>
+                <p>Le choix des méthodes HTTP (<code>view!</code>, <code>get</code>, <code>post</code>) est expliqué dans <a href="{% link "start_forms" %}#form-route">Formulaires</a>.</p>
+                {% else %}
+                <h2>The route</h2>
+                <p><code>src/url.rs</code> gathers the site's routes. In <code>urlpatterns!</code>, each line ties a path to its view and gives it a name. The <code>routes()</code> function returns them all.</p>
+                <p>Choosing the HTTP methods (<code>view!</code>, <code>get</code>, <code>post</code>) is explained in <a href="{% link "start_forms" %}#form-route">Forms</a>.</p>
+                {% endif %}
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/routing/macros{% else %}en/routing/macros{% endif %}">{% if ui_lang == "fr" %}Macros de routage{% else %}Routing macros{% endif %}</a></p>
+            </article>
+
+            {# 3 #}
+            <article class="start-step" id="url-main" data-step="url-main" data-show="tree file-main">
+                <p class="start-step-num">03</p>
+                {% if ui_lang == "fr" %}
+                <h2>Branchée à l'application</h2>
+                <p><code>.routes(url::routes())</code> est la ligne qui relie <code>url.rs</code> au serveur. Le starter l'a déjà écrite : pour ajouter une route, tu ne touches qu'à <code>url.rs</code> et à <code>views.rs</code>.</p>
+                {% else %}
+                <h2>Plugged into the app</h2>
+                <p><code>.routes(url::routes())</code> is the line that ties <code>url.rs</code> to the server. The starter already wrote it: to add a route, you only touch <code>url.rs</code> and <code>views.rs</code>.</p>
+                {% endif %}
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/routing{% else %}en/routing{% endif %}">{% if ui_lang == "fr" %}Routage{% else %}Routing{% endif %}</a></p>
+            </article>
+
+            {# 4 #}
+            <article class="start-step" id="url-link" data-step="url-link" data-show="tree file-base">
+                <p class="start-step-num">04</p>
+                {% if ui_lang == "fr" %}
+                <h2>Un lien par son nom</h2>
+                <p>Dans un template, <code>&#123;% link "about" %&#125;</code> donne le chemin de la route nommée <code>about</code>. Change le chemin dans <code>url.rs</code> : tous les liens suivent. Un nom inconnu fait échouer le rendu, au lieu d'un lien mort.</p>
+                <p>Comme <code>&#123;% form %&#125;</code>, cette balise n'est pas du Tera : le préprocesseur de Runique la réécrit en appel de la fonction <code>link</code>.</p>
+                {% else %}
+                <h2>A link by its name</h2>
+                <p>In a template, <code>&#123;% link "about" %&#125;</code> gives the path of the route named <code>about</code>. Change the path in <code>url.rs</code>: every link follows. An unknown name makes the render fail, instead of a dead link.</p>
+                <p>Like <code>&#123;% form %&#125;</code>, this tag isn't Tera: Runique's preprocessor rewrites it into a call to the <code>link</code> function.</p>
+                {% endif %}
+                <pre class="start-cmd"><code>&#123;% link "about" %&#125;  <span class="start-arrow" aria-hidden="true"></span>  /about</code></pre>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/template/tags{% else %}en/template/tags{% endif %}">{% if ui_lang == "fr" %}Tags Django-like{% else %}Django-like tags{% endif %}</a></p>
+            </article>
+
+            {# 5 #}
+            <article class="start-step" id="url-param" data-step="url-param" data-show="tree file-views-detail">
+                <p class="start-step-num">05</p>
+                {% if ui_lang == "fr" %}
+                <h2>Un paramètre dans le chemin</h2>
+                <p><code>{id}</code> dans le chemin capture un segment de l'URL. La vue le lit avec <code>get_path_as::&lt;Pk&gt;("id")</code>, qui renvoie <code>None</code> si le segment ne se lit pas comme un <code>Pk</code>.</p>
+                <p><code>unwrap_or_default()</code> donne alors 0 : aucun article n'a cet id, et <code>get_or_404</code> répond par la page 404. Sinon, l'article part au template.</p>
+                {% else %}
+                <h2>A parameter in the path</h2>
+                <p><code>{id}</code> in the path captures one segment of the URL. The view reads it with <code>get_path_as::&lt;Pk&gt;("id")</code>, which returns <code>None</code> if the segment doesn't read as a <code>Pk</code>.</p>
+                <p><code>unwrap_or_default()</code> then gives 0: no article has that id, and <code>get_or_404</code> answers with the 404 page. Otherwise, the article goes to the template.</p>
+                {% endif %}
+                <pre class="start-cmd"><code><span class="start-c">// url.rs</span>
+"/articles/{id}" =&gt; view!{ article_detail }, name = "article_detail",
+
+<span class="start-c">&#123;# {% if ui_lang == "fr" %}un template{% else %}a template{% endif %} #&#125;</span>
+&#123;% link "article_detail" id=article.id %&#125;  <span class="start-arrow" aria-hidden="true"></span>  /articles/42</code></pre>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/routing/extracteurs{% else %}en/routing/extractors{% endif %}">{% if ui_lang == "fr" %}Extracteurs de paramètres{% else %}Parameter extractors{% endif %}</a> · <a href="/docs/{% if ui_lang == "fr" %}fr/orm/manager{% else %}en/orm/manager{% endif %}">{% if ui_lang == "fr" %}Manager{% else %}Manager{% endif %}</a></p>
+            </article>
+
+            {# 6 #}
+            <article class="start-step" id="url-query" data-step="url-query" data-show="tree file-views-list">
+                <p class="start-step-num">06</p>
+                {% if ui_lang == "fr" %}
+                <h2>Les paramètres de requête</h2>
+                <p>Ce qui suit le <code>?</code> de l'URL. <code>request.query()</code> le lit dans une struct qui dérive <code>Deserialize</code> : les clés inconnues sont ignorées, une valeur vide donne <code>None</code>, et une valeur qui ne colle pas (<code>?page=abc</code>) répond par une erreur 400.</p>
+                <p>Pour une seule valeur, <code>request.get_query("page")</code> renvoie le texte tel quel. Dans un template, <code>query</code> ajoute la partie <code>?…</code> au lien.</p>
+                {% else %}
+                <h2>Query parameters</h2>
+                <p>What follows the <code>?</code> in the URL. <code>request.query()</code> reads it into a struct deriving <code>Deserialize</code>: unknown keys are ignored, an empty value gives <code>None</code>, and a value that doesn't fit (<code>?page=abc</code>) answers with a 400 error.</p>
+                <p>For a single value, <code>request.get_query("page")</code> returns the text as it is. In a template, <code>query</code> adds the <code>?…</code> part to the link.</p>
+                {% endif %}
+                <pre class="start-cmd"><code><span class="start-c">// url.rs</span>
+"/articles" =&gt; view!{ liste_articles }, name = "articles",
+
+<span class="start-c">&#123;# articles.html #&#125;</span>
+&#123;% for article in articles %&#125;
+    &lt;a href='&#123;% link "article_detail" id=article.id %&#125;'&gt;&#123;&#123; article.titre &#125;&#125;&lt;/a&gt;
+&#123;% endfor %&#125;
+&#123;% link "articles" query="page=2" %&#125;  <span class="start-arrow" aria-hidden="true"></span>  /articles?page=2</code></pre>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/routing/extracteurs{% else %}en/routing/extractors{% endif %}">{% if ui_lang == "fr" %}Extracteurs de paramètres{% else %}Parameter extractors{% endif %}</a> · <a href="/docs/{% if ui_lang == "fr" %}fr/orm/requetes{% else %}en/orm/queries{% endif %}">{% if ui_lang == "fr" %}Requêtes{% else %}Queries{% endif %}</a></p>
+            </article>
+
+            {# 7 #}
+            <article class="start-step" id="url-run" data-step="url-run" data-show="terminal tree" data-show-after="browser">
+                <p class="start-step-num">07</p>
+                {% if ui_lang == "fr" %}
+                <h2>Lance et clique</h2>
+                <p><code>cargo run</code>, puis ouvre <code>http://127.0.0.1:3000/articles</code> : la liste des articles écrits avec le formulaire. Chaque titre mène à <code>/articles/{id}</code>.</p>
+                {% else %}
+                <h2>Run and click</h2>
+                <p><code>cargo run</code>, then open <code>http://127.0.0.1:3000/articles</code>: the list of the articles written with the form. Each title leads to <code>/articles/{id}</code>.</p>
+                {% endif %}
+                <pre class="start-cmd"><code>cargo run</code></pre>
+                <template class="start-term" data-cwd="~/mon_site">
+                    <p data-cmd>cargo run</p>
+                    <p>   Compiling mon_site v0.1.0</p>
+                    <p class="start-dim">…</p>
+                    <p>     Running `target/debug/mon_site`</p>
+                    {% if ui_lang == "fr" %}
+                    <p class="start-ok">   Runique est opérationnel</p>
+                    <p>      └──&gt;  Serveur lancé sur http://127.0.0.1:3000</p>
+                    <p>          └──&gt;  Connecté à la base de données Sqlite -&gt; data.db</p>
+                    <p class="start-dim">              └──&gt; ctrl + c pour arrêter</p>
+                    {% else %}
+                    <p class="start-ok">   Runique is operational</p>
+                    <p>      └──&gt;  Server launched on http://127.0.0.1:3000</p>
+                    <p>          └──&gt;  Connected to database Sqlite -&gt; data.db</p>
+                    <p class="start-dim">              └──&gt; ctrl + c to stop</p>
+                    {% endif %}
+                </template>
+            </article>
+{% endblock %}
+
+{% block start_end %}
+    <section class="start-end">
+        {% if ui_lang == "fr" %}
+        <h2>Et ensuite ?</h2>
+        <p>Les réponses (redirections, JSON), les extracteurs, la limitation de débit et la protection des routes par connexion sont détaillés dans la documentation du routage.</p>
+        {% else %}
+        <h2>What's next?</h2>
+        <p>Responses (redirects, JSON), extractors, rate limiting and sign-in protected routes are detailed in the routing documentation.</p>
+        {% endif %}
+        <div class="start-end-actions">
+            <a class="button-link button-link--primary" href="{% link "start_orm" %}">{% if ui_lang == "fr" %}Lire et écrire en base{% else %}Read and write the database{% endif %} <span class="start-arrow" aria-hidden="true"></span></a>
+            <a class="button-link button-link--secondary" href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/routing">{% if ui_lang == "fr" %}Le routage{% else %}Routing{% endif %}</a>
+            <a class="button-link button-link--secondary" href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/template/tags">{% if ui_lang == "fr" %}Les tags{% else %}Tags{% endif %}</a>
+        </div>
+    </section>
+{% endblock %}

@@ -6,8 +6,8 @@
 
 .start-page {
     width: 100%;
-    /* 88rem jusqu'à 2253px de large, puis grandit avec la fenêtre jusqu'à
-       120rem à 3072px (un écran 4K à 125 %). */
+    /* 88rem jusqu'à 2011px de large, puis grandit avec la fenêtre jusqu'à
+       120rem à 2743px. */
     max-width: clamp(88rem, 70vw, 120rem);
     margin: 0 auto;
     padding: 2.5rem var(--gutter) 4rem;
@@ -247,7 +247,7 @@
     display: none;
     flex-shrink: 0;
     width: calc(12 * var(--u));
-    padding: calc(0.6 * var(--u)) calc(0.5 * var(--u)) calc(0.6 * var(--u)) calc(1.25 * var(--u));
+    padding: calc(0.6 * var(--u)) calc(0.5 * var(--u)) calc(0.6 * var(--u)) calc(0.5 * var(--u));
     overflow: hidden;
     border-right: 1px solid rgba(139, 152, 165, 0.12);
     font-size: calc(0.75 * var(--u));
@@ -850,6 +850,9 @@
     color: var(--text-code);
     font-size: 0.8125rem;
     line-height: 1.6;
+    /* Une ligne trop longue passe à la ligne au lieu de se cacher hors du bloc. */
+    white-space: pre-wrap;
+    word-break: break-word;
 }
 
 /* Sous chaque étape : la page de la doc qui la détaille. */
@@ -966,12 +969,34 @@
     .start-terminal-body { font-size: calc(0.625 * var(--u)); }
 }
 
-/* Écran bas (téléphone en paysage) : la scène laisse de la place au texte. */
-@media (max-width: 63.99rem) and (max-height: 30rem) {
-    .start-stage {
-        top: 4rem;
-        height: 42vh;
+/* Téléphone, portrait ou paysage : ce qui ne tient pas dans la fenêtre se fait
+   défiler au doigt au lieu d'être coupé. */
+@media (max-width: 39.99rem), (orientation: landscape) and (max-width: 63.99rem) and (max-height: 30rem) {
+    .start-file-body,
+    .start-terminal-body { overflow: auto; }
+}
+
+/* Téléphone en paysage : trop bas pour empiler la scène et le texte. Comme sur
+   grand écran, la scène à gauche sur toute la hauteur, les étapes à droite. */
+@media (orientation: landscape) and (max-width: 63.99rem) and (max-height: 30rem) {
+    .start-story {
+        grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+        gap: 1.25rem;
+        align-items: start;
     }
+
+    .start-stage {
+        --u: 0.75rem;
+        top: 4.5rem;
+        height: calc(100vh - 5rem);
+        padding-bottom: 0;
+        background: transparent;
+    }
+
+    /* L'explorateur prendrait la moitié de l'éditeur. */
+    .start-sidebar { display: none; }
+
+    .start-step { min-height: 80vh; }
 }
 
 @media (min-width: 64rem) {
@@ -996,7 +1021,7 @@
     .start-editor { inset: 0 0 var(--u) 0; }
 
     .start-terminal-body { font-size: calc(0.75 * var(--u)); }
-    .start-sidebar { width: calc(14 * var(--u)); }
+    .start-sidebar { width: calc(10 * var(--u)); }
 
     .start-step {
         min-height: 80vh;

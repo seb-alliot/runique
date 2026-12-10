@@ -87,7 +87,7 @@
     {% set cp = "" %}{% if current_path is defined and current_path %}{% set cp = current_path %}{% endif %}
     {% if ui_lang == "fr" %}{% set doc_lang = "fr" %}{% else %}{% set doc_lang = "en" %}{% endif %}
     <nav class="site-nav" id="site-nav" aria-label="{% if ui_lang == "fr" %}Navigation principale{% else %}Main navigation{% endif %}">
-        <a href="{% link "index" %}" class="site-nav-logo"><span class="site-nav-mark" aria-hidden="true">R</span>Runique</a>
+        <a href="{% link "index" %}" class="site-nav-logo"><img class="site-nav-mark" src="{{ icon_image }}" alt="" width="28" height="28">Runique</a>
         {% if runique_release %}<span class="site-nav-version">v{{ runique_release.version }}</span>{% endif %}
         <div class="site-nav-links">
             <a href="/docs/{{ doc_lang }}"{% if cp is starting_with(pat="/docs") %} aria-current="page"{% endif %}>Documentation</a>
@@ -116,7 +116,7 @@
     <div class="site-nav-overlay" id="site-nav-overlay"></div>
     <div class="site-nav-panel" id="site-nav-panel">
         <div class="site-nav-panel-header">
-            <span class="site-nav-logo"><span class="site-nav-mark" aria-hidden="true">R</span>Runique</span>
+            <span class="site-nav-logo"><img class="site-nav-mark" src="{{ icon_image }}" alt="" width="28" height="28">Runique</span>
             <button class="site-nav-panel-close" id="site-nav-panel-close" type="button" aria-label="{% if ui_lang == "fr" %}Fermer le menu{% else %}Close menu{% endif %}">✕</button>
         </div>
         <div class="site-nav-panel-group">

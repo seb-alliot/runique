@@ -348,14 +348,12 @@ let user = new_user.insert(&*db).await?;
 ## UPDATE: modify
 
 ```rust
-use sea_orm::{Set, Unchanged};
+// `Set` comes from Runique's prelude.
+// Missing row: DbErr::RecordNotFound, a 500 page with `?` in a handler (`get_or_404` for a 404).
+let user = users::Entity::objects.get(&*db, 1).await?;
 
-let mut user = users::Entity::find_by_id(1)
-    .one(&*db)
-    .await?
-    .ok_or("User not found")?;
-
-let mut user = user.into_active_model();
+// The Model becomes an ActiveModel: each field can then take `Set(...)`.
+let mut user: users::ActiveModel = user.into();
 user.email = Set("newemail@example.com".to_string());
 
 let updated = user.update(&*db).await?;

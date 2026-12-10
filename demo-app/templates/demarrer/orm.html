@@ -1,0 +1,228 @@
+{% extends "demarrer/base.html" %}
+
+{% block start_meta %}
+{% if ui_lang == "fr" %}
+<meta name="description" content="Lire et écrire en base avec Runique : le manager objects, get_or_404, la recherche avec search!, créer, modifier, supprimer, et une transaction tout-ou-rien. Étape par étape.">
+<meta property="og:description" content="Lire et écrire en base avec Runique : le manager objects, get_or_404, la recherche avec search!, créer, modifier, supprimer, et une transaction tout-ou-rien. Étape par étape.">
+{% else %}
+<meta name="description" content="Reading and writing the database with Runique: the objects manager, get_or_404, searching with search!, create, update, delete, and an all-or-nothing transaction. Step by step.">
+<meta property="og:description" content="Reading and writing the database with Runique: the objects manager, get_or_404, searching with search!, create, update, delete, and an all-or-nothing transaction. Step by step.">
+{% endif %}
+<meta property="og:url" content="https://runique.io/start/orm">
+<link rel="canonical" href="https://runique.io/start/orm">
+{% endblock %}
+
+{% block start_intro %}
+        {% if ui_lang == "fr" %}
+        <p class="start-kicker">Démarrer</p>
+        <h1>Lire et écrire en base</h1>
+        <p class="start-lead">Le modèle <code>Article</code> a sa table. Depuis une vue, on la lit, on y cherche, on y écrit : sans SQL, avec ce que <code>model!</code> a déjà généré.</p>
+        {% else %}
+        <p class="start-kicker">Get started</p>
+        <h1>Read and write the database</h1>
+        <p class="start-lead">The <code>Article</code> model has its table. From a view, we read it, search it, write to it: no SQL, with what <code>model!</code> already generated.</p>
+        {% endif %}
+{% endblock %}
+
+{% block start_toc %}
+                <li><a href="#orm-objects">objects</a></li>
+                <li><a href="#orm-get">{% if ui_lang == "fr" %}Une ligne{% else %}One row{% endif %}</a></li>
+                <li><a href="#orm-search">search!</a></li>
+                <li><a href="#orm-create">{% if ui_lang == "fr" %}Créer{% else %}Create{% endif %}</a></li>
+                <li><a href="#orm-update">{% if ui_lang == "fr" %}Modifier{% else %}Update{% endif %}</a></li>
+                <li><a href="#orm-delete">{% if ui_lang == "fr" %}Supprimer{% else %}Delete{% endif %}</a></li>
+                <li><a href="#orm-atomic">{% if ui_lang == "fr" %}Tout ou rien{% else %}All or nothing{% endif %}</a></li>
+{% endblock %}
+
+{% block start_stage %}
+            <div class="start-window start-editor">
+                <div class="start-titlebar">
+                    <span class="start-dots"><i></i><i></i><i></i></span>
+                    <span class="start-titlebar-text">mon_site</span>
+                </div>
+                <div class="start-editor-body">
+                    <div class="start-activity"><i></i><i></i><i></i><i></i></div>
+                    <div class="start-sidebar">
+                        <p class="start-sidebar-title">{% if ui_lang == "fr" %}Explorateur{% else %}Explorer{% endif %}</p>
+                        {# The project after the URLs walkthrough. Everything happens in views.rs. #}
+                        <ul class="start-tree" data-layer="tree">
+                            <li class="start-tree-dir start-d0">mon_site</li>
+                            <li class="start-tree-closed start-d1">migration</li>
+                            <li class="start-tree-dir start-d1">src</li>
+                            <li class="start-tree-dir start-d2">entities</li>
+                            <li class="start-tree-rs start-d3">article.rs</li>
+                            <li class="start-tree-rs start-d3">mod.rs</li>
+                            <li class="start-tree-closed start-d2">forms</li>
+                            <li class="start-tree-rs start-d2">main.rs</li>
+                            <li class="start-tree-rs start-d2">url.rs</li>
+                            <li class="start-tree-rs start-d2" data-open="orm-objects orm-get orm-search orm-create orm-update orm-delete orm-atomic">views.rs</li>
+                            <li class="start-tree-closed start-d1">media</li>
+                            <li class="start-tree-closed start-d1">static</li>
+                            <li class="start-tree-closed start-d1">templates</li>
+                            <li class="start-tree-env start-d1">.env</li>
+                            <li class="start-tree-toml start-d1">Cargo.toml</li>
+                        </ul>
+                    </div>
+                    <div class="start-main">
+                        <div class="start-file" data-layer="file-objects">
+                            <div class="start-file-tab">views.rs</div>
+                            <pre class="start-file-body"><span class="start-line"><span class="start-kw">use</span> crate::entities::article;</span><span class="start-line"><span class="start-kw">use</span> runique::prelude::*;</span><span class="start-line">&nbsp;</span><span class="start-line"><span class="start-kw">pub async fn</span> <span class="start-fn">liste_articles</span>(</span><span class="start-line">    <span class="start-kw">mut</span> request: <span class="start-ty">Request</span>,</span><span class="start-line">) -&gt; <span class="start-ty">AppResult</span>&lt;<span class="start-ty">Response</span>&gt; {</span><span class="start-line">    <span class="start-kw">let</span> db = &amp;request.engine.db;</span><span class="start-line start-line--new">    <span class="start-kw">let</span> articles = article::<span class="start-ty">Entity</span>::objects</span><span class="start-line start-line--new">        .filter(article::<span class="start-ty">Column</span>::<span class="start-ty">IsActive</span>.eq(<span class="start-kw">true</span>))</span><span class="start-line start-line--new">        .order_by_desc(article::<span class="start-ty">Column</span>::<span class="start-ty">CreatedAt</span>)</span><span class="start-line start-line--new">        .limit(<span class="start-num">10</span>)</span><span class="start-line start-line--new">        .all(db)</span><span class="start-line start-line--new">        .<span class="start-kw">await</span>?;</span><span class="start-line start-line--new">    <span class="start-kw">let</span> total = article::<span class="start-ty">Entity</span>::objects.count(db).<span class="start-kw">await</span>?;</span><span class="start-line">&nbsp;</span><span class="start-line">    <span class="start-fn">context_update!</span>(request =&gt; {</span><span class="start-line">        <span class="start-v">"articles"</span> =&gt; &amp;articles,</span><span class="start-line">        <span class="start-v">"total"</span> =&gt; total,</span><span class="start-line">    });</span><span class="start-line">    request.render(<span class="start-v">"articles.html"</span>)</span><span class="start-line">}</span></pre>
+                        </div>
+                        <div class="start-file" data-layer="file-get">
+                            <div class="start-file-tab">views.rs</div>
+                            <pre class="start-file-body"><span class="start-line"><span class="start-kw">let</span> db = &amp;request.engine.db;</span><span class="start-line">&nbsp;</span><span class="start-line"><span class="start-c">// {% if ui_lang == "fr" %}la ligne, ou la page 404{% else %}the row, or the 404 page{% endif %}</span></span><span class="start-line start-line--new"><span class="start-kw">let</span> article = article::<span class="start-ty">Entity</span>::objects</span><span class="start-line start-line--new">    .get_or_404(db, id, &amp;request, <span class="start-v">{% if ui_lang == "fr" %}"Article introuvable"{% else %}"Article not found"{% endif %}</span>)</span><span class="start-line start-line--new">    .<span class="start-kw">await</span>?;</span><span class="start-line">&nbsp;</span><span class="start-line"><span class="start-c">// Option&lt;article::Model&gt;</span></span><span class="start-line start-line--new"><span class="start-kw">let</span> peut_etre = article::<span class="start-ty">Entity</span>::objects</span><span class="start-line start-line--new">    .get_optional(db, id)</span><span class="start-line start-line--new">    .<span class="start-kw">await</span>?;</span><span class="start-line">&nbsp;</span><span class="start-line"><span class="start-c">// {% if ui_lang == "fr" %}le premier d'une requête{% else %}the first one of a query{% endif %}</span></span><span class="start-line start-line--new"><span class="start-kw">let</span> dernier = article::<span class="start-ty">Entity</span>::objects</span><span class="start-line start-line--new">    .all()</span><span class="start-line start-line--new">    .order_by_desc(article::<span class="start-ty">Column</span>::<span class="start-ty">CreatedAt</span>)</span><span class="start-line start-line--new">    .first(db)</span><span class="start-line start-line--new">    .<span class="start-kw">await</span>?;</span></pre>
+                        </div>
+                        <div class="start-file" data-layer="file-search">
+                            <div class="start-file-tab">views.rs</div>
+                            <pre class="start-file-body"><span class="start-line"><span class="start-kw">pub async fn</span> <span class="start-fn">recherche</span>(</span><span class="start-line">    <span class="start-kw">mut</span> request: <span class="start-ty">Request</span>,</span><span class="start-line">) -&gt; <span class="start-ty">AppResult</span>&lt;<span class="start-ty">Response</span>&gt; {</span><span class="start-line start-line--new">    <span class="start-kw">let</span> q = request.get_query(<span class="start-v">"q"</span>).unwrap_or_default().to_string();</span><span class="start-line start-line--new">    <span class="start-kw">let</span> articles = <span class="start-fn">search!</span>(article::<span class="start-ty">Entity</span> =&gt;</span><span class="start-line start-line--new">        <span class="start-ty">IsActive</span> eq <span class="start-kw">true</span>,</span><span class="start-line start-line--new">        <span class="start-ty">Titre</span> icontains q,</span><span class="start-line start-line--new">    )</span><span class="start-line start-line--new">    .order_by_desc(article::<span class="start-ty">Column</span>::<span class="start-ty">CreatedAt</span>)</span><span class="start-line start-line--new">    .all(&amp;request.engine.db)</span><span class="start-line start-line--new">    .<span class="start-kw">await</span>?;</span><span class="start-line">&nbsp;</span><span class="start-line">    <span class="start-fn">context_update!</span>(request =&gt; {</span><span class="start-line">        <span class="start-v">"articles"</span> =&gt; &amp;articles,</span><span class="start-line">        <span class="start-v">"q"</span> =&gt; &amp;q,</span><span class="start-line">    });</span><span class="start-line">    request.render(<span class="start-v">"articles.html"</span>)</span><span class="start-line">}</span></pre>
+                        </div>
+                        <div class="start-file" data-layer="file-create">
+                            <div class="start-file-tab">views.rs</div>
+                            <pre class="start-file-body"><span class="start-line"><span class="start-kw">let</span> article = article::<span class="start-ty">ActiveModel</span> {</span><span class="start-line start-line--new">    titre: <span class="start-ty">Set</span>(<span class="start-v">{% if ui_lang == "fr" %}"Bonjour"{% else %}"Hello"{% endif %}</span>.to_string()),</span><span class="start-line start-line--new">    contenu: <span class="start-ty">Set</span>(<span class="start-v">{% if ui_lang == "fr" %}"Mon premier article."{% else %}"My first article."{% endif %}</span>.to_string()),</span><span class="start-line start-line--new">    ..<span class="start-ty">Default</span>::default()</span><span class="start-line">}</span><span class="start-line start-line--new">.insert(&amp;request.engine.db)</span><span class="start-line start-line--new">.<span class="start-kw">await</span>?;</span><span class="start-line">&nbsp;</span><span class="start-line"><span class="start-c">// {% if ui_lang == "fr" %}article.id, article.created_at : remplis par la base{% else %}article.id, article.created_at: filled in by the database{% endif %}</span></span></pre>
+                        </div>
+                        <div class="start-file" data-layer="file-update">
+                            <div class="start-file-tab">views.rs</div>
+                            <pre class="start-file-body"><span class="start-line"><span class="start-kw">let</span> db = &amp;request.engine.db;</span><span class="start-line"><span class="start-kw">let</span> article = article::<span class="start-ty">Entity</span>::objects</span><span class="start-line">    .get_or_404(db, id, &amp;request, <span class="start-v">{% if ui_lang == "fr" %}"Article introuvable"{% else %}"Article not found"{% endif %}</span>)</span><span class="start-line">    .<span class="start-kw">await</span>?;</span><span class="start-line">&nbsp;</span><span class="start-line start-line--new"><span class="start-kw">let mut</span> article: article::<span class="start-ty">ActiveModel</span> = article.into();</span><span class="start-line start-line--new">article.is_active = <span class="start-ty">Set</span>(<span class="start-kw">false</span>);</span><span class="start-line start-line--new">article.update(db).<span class="start-kw">await</span>?;</span></pre>
+                        </div>
+                        <div class="start-file" data-layer="file-delete">
+                            <div class="start-file-tab">views.rs</div>
+                            <pre class="start-file-body"><span class="start-line"><span class="start-kw">let</span> db = &amp;request.engine.db;</span><span class="start-line">&nbsp;</span><span class="start-line"><span class="start-c">// {% if ui_lang == "fr" %}une ligne{% else %}one row{% endif %}</span></span><span class="start-line start-line--new">article.delete(db).<span class="start-kw">await</span>?;</span><span class="start-line">&nbsp;</span><span class="start-line"><span class="start-c">// {% if ui_lang == "fr" %}toutes celles qui correspondent{% else %}every matching row{% endif %}</span></span><span class="start-line start-line--new">article::<span class="start-ty">Entity</span>::delete_many()</span><span class="start-line start-line--new">    .filter(article::<span class="start-ty">Column</span>::<span class="start-ty">IsActive</span>.eq(<span class="start-kw">false</span>))</span><span class="start-line start-line--new">    .exec(db)</span><span class="start-line start-line--new">    .<span class="start-kw">await</span>?;</span></pre>
+                        </div>
+                        <div class="start-file" data-layer="file-atomic">
+                            <div class="start-file-tab">views.rs</div>
+                            <pre class="start-file-body"><span class="start-line start-line--new"><span class="start-kw">let</span> txn = request.db_atomic().<span class="start-kw">await</span>?;</span><span class="start-line">&nbsp;</span><span class="start-line"><span class="start-c">// {% if ui_lang == "fr" %}la nouvelle version{% else %}the new version{% endif %}</span></span><span class="start-line">article::<span class="start-ty">ActiveModel</span> {</span><span class="start-line">    titre: <span class="start-ty">Set</span>(source.titre.clone()),</span><span class="start-line">    contenu: <span class="start-ty">Set</span>(nouveau_contenu),</span><span class="start-line">    ..<span class="start-ty">Default</span>::default()</span><span class="start-line">}</span><span class="start-line start-line--new">.insert(&amp;txn)</span><span class="start-line">.<span class="start-kw">await</span>?;</span><span class="start-line">&nbsp;</span><span class="start-line"><span class="start-c">// {% if ui_lang == "fr" %}l'ancienne, retirée{% else %}the old one, withdrawn{% endif %}</span></span><span class="start-line"><span class="start-kw">let mut</span> ancien: article::<span class="start-ty">ActiveModel</span> = source.into();</span><span class="start-line">ancien.is_active = <span class="start-ty">Set</span>(<span class="start-kw">false</span>);</span><span class="start-line start-line--new">ancien.update(&amp;txn).<span class="start-kw">await</span>?;</span><span class="start-line">&nbsp;</span><span class="start-line start-line--new">txn.commit().<span class="start-kw">await</span>?;</span></pre>
+                        </div>
+                    </div>
+                </div>
+            </div>
+{% endblock %}
+
+{% block start_steps %}
+            {# 1 #}
+            <article class="start-step" id="orm-objects" data-step="orm-objects" data-show="tree file-objects">
+                <p class="start-step-num">01</p>
+                {% if ui_lang == "fr" %}
+                <h2>Le manager <code>objects</code></h2>
+                <p><code>model!</code> a donné à l'entité un manager : <code>article::Entity::objects</code>. On y enchaîne la requête, à la manière de Django : <code>filter</code>, <code>order_by_desc</code>, <code>limit</code>, <code>offset</code>. Rien ne part en base avant <code>.all(db)</code>, qui renvoie un <code>Vec&lt;article::Model&gt;</code>.</p>
+                <p><code>.count(db)</code> compte les lignes. Les colonnes s'écrivent en <code>CamelCase</code> : <code>is_active</code> devient <code>Column::IsActive</code>.</p>
+                {% else %}
+                <h2>The <code>objects</code> manager</h2>
+                <p><code>model!</code> gave the entity a manager: <code>article::Entity::objects</code>. The query is chained on it, the Django way: <code>filter</code>, <code>order_by_desc</code>, <code>limit</code>, <code>offset</code>. Nothing reaches the database before <code>.all(db)</code>, which returns a <code>Vec&lt;article::Model&gt;</code>.</p>
+                <p><code>.count(db)</code> counts the rows. Columns are written in <code>CamelCase</code>: <code>is_active</code> becomes <code>Column::IsActive</code>.</p>
+                {% endif %}
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/orm/manager{% else %}en/orm/manager{% endif %}">Manager</a></p>
+            </article>
+
+            {# 2 #}
+            <article class="start-step" id="orm-get" data-step="orm-get" data-show="tree file-get">
+                <p class="start-step-num">02</p>
+                {% if ui_lang == "fr" %}
+                <h2>Une seule ligne</h2>
+                <p>Par sa clé primaire :</p>
+                <ul class="start-tables">
+                    <li><code>get_or_404</code> : la ligne, ou la page 404 avec <code>?</code>. Celle de la page <a href="{% link "start_urls" %}#url-param">URL et vues</a></li>
+                    <li><code>get_optional</code> : un <code>Option</code>, quand l'absence n'est pas une erreur</li>
+                    <li><code>.first(db)</code> : la première ligne d'une requête, triée ou filtrée</li>
+                </ul>
+                {% else %}
+                <h2>A single row</h2>
+                <p>By its primary key:</p>
+                <ul class="start-tables">
+                    <li><code>get_or_404</code>: the row, or the 404 page with <code>?</code>. The one from the <a href="{% link "start_urls" %}#url-param">URLs and views</a> page</li>
+                    <li><code>get_optional</code>: an <code>Option</code>, when a missing row isn't an error</li>
+                    <li><code>.first(db)</code>: the first row of a query, sorted or filtered</li>
+                </ul>
+                {% endif %}
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/orm/manager{% else %}en/orm/manager{% endif %}">Manager</a></p>
+            </article>
+
+            {# 3 #}
+            <article class="start-step" id="orm-search" data-step="orm-search" data-show="tree file-search">
+                <p class="start-step-num">03</p>
+                {% if ui_lang == "fr" %}
+                <h2>Chercher avec <code>search!</code></h2>
+                <p>Les conditions s'écrivent <code>Colonne opérateur valeur</code>, séparées par des virgules : chacune s'ajoute aux autres (un AND). Ici, les articles en ligne dont le titre contient <code>?q=</code>, sans tenir compte de la casse.</p>
+                <p><code>icontains</code> prend la saisie à la lettre : un <code>%</code> ou un <code>_</code> tapé par le visiteur reste un caractère, pas un joker. Le résultat est le même constructeur qu'avec <code>objects</code> : on y trie, on y limite.</p>
+                {% else %}
+                <h2>Search with <code>search!</code></h2>
+                <p>Conditions are written <code>Column operator value</code>, separated by commas: each one adds to the others (an AND). Here, the published articles whose title contains <code>?q=</code>, ignoring case.</p>
+                <p><code>icontains</code> takes the input literally: a <code>%</code> or a <code>_</code> typed by the visitor stays a character, not a wildcard. The result is the same builder as with <code>objects</code>: you sort it, you limit it.</p>
+                {% endif %}
+                <pre class="start-cmd"><code>eq  ne  gt  gte  lt  lte
+contains  icontains  startswith  endswith  iexact
+in [a, b]  range (a, b)  isnull  or(…)  ! {% if ui_lang == "fr" %}(négation){% else %}(negation){% endif %}</code></pre>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/orm/requetes{% else %}en/orm/queries{% endif %}">{% if ui_lang == "fr" %}Requêtes{% else %}Queries{% endif %}</a></p>
+            </article>
+
+            {# 4 #}
+            <article class="start-step" id="orm-create" data-step="orm-create" data-show="tree file-create">
+                <p class="start-step-num">04</p>
+                {% if ui_lang == "fr" %}
+                <h2>Créer sans formulaire</h2>
+                <p>Un <code>ActiveModel</code> décrit la ligne à écrire : chaque champ donné passe par <code>Set(…)</code>, le reste vient de <code>..Default::default()</code>. <code>.insert(db)</code> l'écrit et renvoie le <code>Model</code> complet.</p>
+                <p><code>created_at</code> se remplit tout seul (<code>auto_now</code>), <code>is_active</code> prend son défaut. Avec un formulaire, tu n'écris rien de tout ça : <code>save()</code> s'en charge (<a href="{% link "start_forms" %}#form-vue">Formulaires</a>).</p>
+                {% else %}
+                <h2>Create without a form</h2>
+                <p>An <code>ActiveModel</code> describes the row to write: each field given goes through <code>Set(…)</code>, the rest comes from <code>..Default::default()</code>. <code>.insert(db)</code> writes it and returns the full <code>Model</code>.</p>
+                <p><code>created_at</code> fills itself in (<code>auto_now</code>), <code>is_active</code> takes its default. With a form, you write none of this: <code>save()</code> does it (<a href="{% link "start_forms" %}#form-vue">Forms</a>).</p>
+                {% endif %}
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/orm/requetes{% else %}en/orm/queries{% endif %}">{% if ui_lang == "fr" %}Requêtes{% else %}Queries{% endif %}</a></p>
+            </article>
+
+            {# 5 #}
+            <article class="start-step" id="orm-update" data-step="orm-update" data-show="tree file-update">
+                <p class="start-step-num">05</p>
+                {% if ui_lang == "fr" %}
+                <h2>Modifier</h2>
+                <p>Le <code>Model</code> lu devient un <code>ActiveModel</code> avec <code>.into()</code>. Seuls les champs passés par <code>Set(…)</code> partent dans l'<code>UPDATE</code> : ici, l'article est retiré du site sans être supprimé.</p>
+                {% else %}
+                <h2>Update</h2>
+                <p>The <code>Model</code> you read becomes an <code>ActiveModel</code> with <code>.into()</code>. Only the fields given <code>Set(…)</code> go into the <code>UPDATE</code>: here, the article is taken off the site without being deleted.</p>
+                {% endif %}
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/orm/requetes{% else %}en/orm/queries{% endif %}">{% if ui_lang == "fr" %}Requêtes{% else %}Queries{% endif %}</a></p>
+            </article>
+
+            {# 6 #}
+            <article class="start-step" id="orm-delete" data-step="orm-delete" data-show="tree file-delete">
+                <p class="start-step-num">06</p>
+                {% if ui_lang == "fr" %}
+                <h2>Supprimer</h2>
+                <p><code>.delete(db)</code> sur un <code>Model</code> supprime sa ligne. <code>delete_many()</code> supprime d'un coup toutes celles que le filtre désigne : sans filtre, c'est toute la table.</p>
+                {% else %}
+                <h2>Delete</h2>
+                <p><code>.delete(db)</code> on a <code>Model</code> deletes its row. <code>delete_many()</code> deletes every row the filter points to at once: without a filter, that's the whole table.</p>
+                {% endif %}
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/orm/requetes{% else %}en/orm/queries{% endif %}">{% if ui_lang == "fr" %}Requêtes{% else %}Queries{% endif %}</a></p>
+            </article>
+
+            {# 7 #}
+            <article class="start-step" id="orm-atomic" data-step="orm-atomic" data-show="tree file-atomic">
+                <p class="start-step-num">07</p>
+                {% if ui_lang == "fr" %}
+                <h2>Tout ou rien</h2>
+                <p>Deux écritures qui vont ensemble : la nouvelle version de l'article, et l'ancienne retirée. <code>request.db_atomic()</code> ouvre une transaction, et chaque écriture la reçoit à la place de <code>db</code>.</p>
+                <p>Tout devient réel au <code>commit()</code>. Une sortie avant (un <code>return</code>, une erreur remontée par <code>?</code>) annule les deux : jamais un article à moitié remplacé.</p>
+                {% else %}
+                <h2>All or nothing</h2>
+                <p>Two writes that go together: the new version of the article, and the old one withdrawn. <code>request.db_atomic()</code> opens a transaction, and each write gets it instead of <code>db</code>.</p>
+                <p>Everything becomes real at <code>commit()</code>. Leaving before that (a <code>return</code>, an error raised by <code>?</code>) cancels both: never a half-replaced article.</p>
+                {% endif %}
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/orm/avance{% else %}en/orm/advanced{% endif %}">{% if ui_lang == "fr" %}Transactions et relations{% else %}Transactions and relations{% endif %}</a></p>
+            </article>
+{% endblock %}
+
+{% block start_end %}
+    <section class="start-end">
+        {% if ui_lang == "fr" %}
+        <h2>Et ensuite ?</h2>
+        <p>Les relations entre modèles, la projection de colonnes et tous les opérateurs de <code>search!</code> sont détaillés dans la documentation de l'ORM.</p>
+        {% else %}
+        <h2>What's next?</h2>
+        <p>Relations between models, column projection and every <code>search!</code> operator are detailed in the ORM documentation.</p>
+        {% endif %}
+        <div class="start-end-actions">
+            <a class="button-link button-link--primary" href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/orm">ORM</a>
+            <a class="button-link button-link--secondary" href="/docs/{% if ui_lang == "fr" %}fr/orm/avance{% else %}en/orm/advanced{% endif %}">{% if ui_lang == "fr" %}Transactions et relations{% else %}Transactions and relations{% endif %}</a>
+        </div>
+    </section>
+{% endblock %}
