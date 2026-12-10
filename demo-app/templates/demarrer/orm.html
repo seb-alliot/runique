@@ -221,7 +221,8 @@ in [a, b]  range (a, b)  isnull  or(…)  ! {% if ui_lang == "fr" %}(négation){
         <p>Relations between models, column projection and every <code>search!</code> operator are detailed in the ORM documentation.</p>
         {% endif %}
         <div class="start-end-actions">
-            <a class="button-link button-link--primary" href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/orm">ORM</a>
+            <a class="button-link button-link--primary" href="{% link "start_templates" %}">{% if ui_lang == "fr" %}Tes templates{% else %}Your templates{% endif %} <span class="start-arrow" aria-hidden="true"></span></a>
+            <a class="button-link button-link--secondary" href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/orm">ORM</a>
             <a class="button-link button-link--secondary" href="/docs/{% if ui_lang == "fr" %}fr/orm/avance{% else %}en/orm/advanced{% endif %}">{% if ui_lang == "fr" %}Transactions et relations{% else %}Transactions and relations{% endif %}</a>
         </div>
     </section>

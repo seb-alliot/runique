@@ -1,0 +1,269 @@
+{% extends "demarrer/base.html" %}
+
+{% block start_meta %}
+{% if ui_lang == "fr" %}
+<meta name="description" content="L'admin de Runique : la feature admin, src/admin.rs avec AdminStaging et ModelAdmin, with_admin, ton propre formulaire avec with_form, puis la connexion. Étape par étape.">
+<meta property="og:description" content="L'admin de Runique : la feature admin, src/admin.rs avec AdminStaging et ModelAdmin, with_admin, ton propre formulaire avec with_form, puis la connexion. Étape par étape.">
+{% else %}
+<meta name="description" content="The Runique admin: the admin feature, src/admin.rs with AdminStaging and ModelAdmin, with_admin, your own form with with_form, then signing in. Step by step.">
+<meta property="og:description" content="The Runique admin: the admin feature, src/admin.rs with AdminStaging and ModelAdmin, with_admin, your own form with with_form, then signing in. Step by step.">
+{% endif %}
+<meta property="og:url" content="https://runique.io/start/admin">
+<link rel="canonical" href="https://runique.io/start/admin">
+{% endblock %}
+
+{% block start_intro %}
+        {% if ui_lang == "fr" %}
+        <p class="start-kicker">Démarrer</p>
+        <h1>Ton admin</h1>
+        <p class="start-lead">Lister, chercher, créer, modifier et supprimer tes articles sans écrire une vue : tu déclares le modèle, Runique construit les pages.</p>
+        {% else %}
+        <p class="start-kicker">Get started</p>
+        <h1>Your admin</h1>
+        <p class="start-lead">List, search, create, edit and delete your articles without writing a view: you declare the model, Runique builds the pages.</p>
+        {% endif %}
+{% endblock %}
+
+{% block start_toc %}
+                <li><a href="#admin-feature">{% if ui_lang == "fr" %}La feature{% else %}The feature{% endif %}</a></li>
+                <li><a href="#admin-config">{% if ui_lang == "fr" %}La config{% else %}The config{% endif %}</a></li>
+                <li><a href="#admin-modele">{% if ui_lang == "fr" %}Le modèle{% else %}The model{% endif %}</a></li>
+                <li><a href="#admin-site">{% if ui_lang == "fr" %}Le raccorder{% else %}Plug it in{% endif %}</a></li>
+                <li><a href="#admin-main">main.rs</a></li>
+                <li><a href="#admin-lance">{% if ui_lang == "fr" %}Lance{% else %}Run{% endif %}</a></li>
+{% endblock %}
+
+{% block start_stage %}
+            <div class="start-window start-editor">
+                <div class="start-titlebar">
+                    <span class="start-dots"><i></i><i></i><i></i></span>
+                    <span class="start-titlebar-text">mon_site</span>
+                </div>
+                <div class="start-editor-body">
+                    <div class="start-activity"><i></i><i></i><i></i><i></i></div>
+                    <div class="start-sidebar">
+                        <p class="start-sidebar-title">{% if ui_lang == "fr" %}Explorateur{% else %}Explorer{% endif %}</p>
+                        {# `data-from` names the step a file appears at. #}
+                        <ul class="start-tree" data-layer="tree">
+                            <li class="start-tree-dir start-d0">mon_site</li>
+                            <li class="start-tree-closed start-d1">migration</li>
+                            <li class="start-tree-dir start-d1">src</li>
+                            <li class="start-tree-rs start-d2" data-from="admin-config" data-open="admin-config admin-modele admin-site">admin.rs</li>
+                            <li class="start-tree-closed start-d2">entities</li>
+                            <li class="start-tree-closed start-d2">forms</li>
+                            <li class="start-tree-rs start-d2" data-open="admin-main">main.rs</li>
+                            <li class="start-tree-rs start-d2">url.rs</li>
+                            <li class="start-tree-rs start-d2">views.rs</li>
+                            <li class="start-tree-closed start-d1">media</li>
+                            <li class="start-tree-closed start-d1">static</li>
+                            <li class="start-tree-closed start-d1">templates</li>
+                            <li class="start-tree-env start-d1">.env</li>
+                            <li class="start-tree-toml start-d1" data-open="admin-feature">Cargo.toml</li>
+                        </ul>
+                    </div>
+                    <div class="start-main">
+                        {# The dependencies of the starter's Cargo.toml, admin added. #}
+                        <div class="start-file" data-layer="file-cargo">
+                            <div class="start-file-tab">Cargo.toml</div>
+                            <pre class="start-file-body"><span class="start-line">[<span class="start-kw">dependencies</span>]</span><span class="start-line"><span class="start-c"># …</span></span><span class="start-line start-line--new">runique = { <span class="start-k">version</span> = <span class="start-v">"…"</span>, <span class="start-k">features</span> = [<span class="start-v">"sqlite"</span>, <span class="start-v">"admin"</span>] }</span><span class="start-line">&nbsp;</span><span class="start-line">serde = { <span class="start-k">version</span> = <span class="start-v">"1"</span>, <span class="start-k">features</span> = [<span class="start-v">"derive"</span>] }</span><span class="start-line">chrono = <span class="start-v">"0.4"</span></span><span class="start-line"><span class="start-c"># …</span></span></pre>
+                        </div>
+                        {# src/admin.rs: the admin's configuration. #}
+                        <div class="start-file" data-layer="file-admin">
+                            <div class="start-file-tab">admin.rs</div>
+                            <pre class="start-file-body"><span class="start-line start-line--new"><span class="start-kw">use</span> crate::entities::article;</span><span class="start-line start-line--new"><span class="start-kw">use</span> crate::forms::<span class="start-ty">ArticleForm</span>;</span><span class="start-line start-line--new"><span class="start-kw">use</span> runique::prelude::*;</span><span class="start-line start-line--new">&nbsp;</span><span class="start-line start-line--new"><span class="start-kw">pub fn</span> <span class="start-fn">config</span>(admin: <span class="start-ty">AdminStaging</span>) -&gt; <span class="start-ty">AdminStaging</span> {</span><span class="start-line start-line--new">    admin</span><span class="start-line start-line--new">        .site_title(<span class="start-v">{% if ui_lang == "fr" %}"Mon site"{% else %}"My site"{% endif %}</span>)</span><span class="start-line start-line--new">        .path(<span class="start-v">"/admin/"</span>)</span><span class="start-line start-line--new">        .page_size(<span class="start-num">20</span>)</span><span class="start-line start-line--new">        .site(site)</span><span class="start-line start-line--new">}</span></pre>
+                        </div>
+                        {# The model registered, its form replaced by ArticleForm. #}
+                        <div class="start-file" data-layer="file-admin-modele">
+                            <div class="start-file-tab">admin.rs</div>
+                            <pre class="start-file-body"><span class="start-line"><span class="start-c">// …</span></span><span class="start-line">&nbsp;</span><span class="start-line start-line--new"><span class="start-kw">fn</span> <span class="start-fn">articles</span>() -&gt; <span class="start-ty">ModelAdmin</span>&lt;</span><span class="start-line start-line--new">    article::<span class="start-ty">Entity</span>,</span><span class="start-line start-line--new">    <span class="start-ty">ArticleForm</span>,</span><span class="start-line start-line--new">&gt; {</span><span class="start-line start-line--new">    <span class="start-kw">use</span> article::<span class="start-ty">Column</span>::*;</span><span class="start-line start-line--new">    <span class="start-ty">ModelAdmin</span>::&lt;article::<span class="start-ty">Entity</span>&gt;::new()</span><span class="start-line start-line--new">        .title(<span class="start-v">"Articles"</span>)</span><span class="start-line start-line--new">        .list(|l| {</span><span class="start-line start-line--new">            l.display([<span class="start-ty">Titre</span>, <span class="start-ty">IsActive</span>, <span class="start-ty">CreatedAt</span>])</span><span class="start-line start-line--new">                .search([<span class="start-ty">Titre</span>])</span><span class="start-line start-line--new">                .filter([<span class="start-ty">IsActive</span>])</span><span class="start-line start-line--new">                .sortable([<span class="start-ty">CreatedAt</span>])</span><span class="start-line start-line--new">        })</span><span class="start-line start-line--new">        .with_form::&lt;<span class="start-ty">ArticleForm</span>&gt;()</span><span class="start-line start-line--new">}</span></pre>
+                        </div>
+                        {# The model plugged into the admin's site. #}
+                        <div class="start-file" data-layer="file-admin-site">
+                            <div class="start-file-tab">admin.rs</div>
+                            <pre class="start-file-body"><span class="start-line"><span class="start-c">// …</span></span><span class="start-line">&nbsp;</span><span class="start-line start-line--new"><span class="start-kw">fn</span> <span class="start-fn">site</span>(site: <span class="start-ty">AdminSite</span>) -&gt; <span class="start-ty">AdminSite</span> {</span><span class="start-line start-line--new">    site.register(articles())</span><span class="start-line start-line--new">}</span></pre>
+                        </div>
+                        {# The starter's src/main.rs, the admin plugged in. #}
+                        <div class="start-file" data-layer="file-main-admin">
+                            <div class="start-file-tab">main.rs</div>
+                            <pre class="start-file-body"><span class="start-line start-line--new"><span class="start-kw">mod</span> admin;</span><span class="start-line"><span class="start-kw">mod</span> entities;</span><span class="start-line"><span class="start-kw">mod</span> forms;</span><span class="start-line"><span class="start-kw">mod</span> url;</span><span class="start-line"><span class="start-kw">mod</span> views;</span><span class="start-line"><span class="start-c">// …</span></span><span class="start-line">    builder::new(config)</span><span class="start-line">        .routes(url::routes())</span><span class="start-line">        .with_database(db)</span><span class="start-line start-line--new">        .with_admin(admin::config)</span><span class="start-line">        .statics()</span><span class="start-line">        .middleware(|m| { <span class="start-c">/* … */</span> })</span><span class="start-line">        .build()</span><span class="start-line">        .<span class="start-kw">await</span><span class="start-c">// …</span></span><span class="start-line">        .run()</span><span class="start-line">        .<span class="start-kw">await</span>?;</span></pre>
+                        </div>
+                        <div class="start-terminal" data-layer="terminal">
+                            <div class="start-terminal-tabs"><span>Terminal</span></div>
+                            <div class="start-terminal-body" data-term></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="start-window start-browser" data-layer="browser">
+                <div class="start-titlebar">
+                    <span class="start-dots"><i></i><i></i><i></i></span>
+                    <span class="start-url">127.0.0.1:3000/admin/articles/list</span>
+                </div>
+                {# The admin's list of articles, sketched. #}
+                <div class="start-site">
+                    <div class="start-site-body">
+                        <div class="start-site-card">
+                            <p class="start-site-title">Articles</p>
+                            <div class="start-site-steps">
+                                {% if ui_lang == "fr" %}
+                                <p class="start-site-h2">Mon deuxième article</p>
+                                <p class="start-site-lead">2026-12-11 09:30:00</p>
+                                <p class="start-site-h2">Mon premier article</p>
+                                <p class="start-site-lead">2026-12-10 14:03:00</p>
+                                {% else %}
+                                <p class="start-site-h2">My second article</p>
+                                <p class="start-site-lead">2026-12-11 09:30:00</p>
+                                <p class="start-site-h2">My first article</p>
+                                <p class="start-site-lead">2026-12-10 14:03:00</p>
+                                {% endif %}
+                            </div>
+                            <div class="start-site-actions"><span class="start-site-btn">{% if ui_lang == "fr" %}Ajouter{% else %}Add{% endif %}</span></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+{% endblock %}
+
+{% block start_steps %}
+            {# 1 #}
+            <article class="start-step" id="admin-feature" data-step="admin-feature" data-show="tree file-cargo">
+                <p class="start-step-num">01</p>
+                {% if ui_lang == "fr" %}
+                <h2>Active la feature</h2>
+                <p>Le projet généré n'embarque pas l'admin : ajoute <code>"admin"</code> aux features de <code>runique</code> dans <code>Cargo.toml</code>. Sans elle, rien de l'admin n'est compilé.</p>
+                {% else %}
+                <h2>Turn the feature on</h2>
+                <p>The generated project doesn't ship the admin: add <code>"admin"</code> to <code>runique</code>'s features in <code>Cargo.toml</code>. Without it, none of the admin is compiled.</p>
+                {% endif %}
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/admin/setup">{% if ui_lang == "fr" %}Mise en place de l'admin{% else %}Setting up the admin{% endif %}</a></p>
+            </article>
+
+            {# 2 #}
+            <article class="start-step" id="admin-config" data-step="admin-config" data-show="tree file-admin">
+                <p class="start-step-num">02</p>
+                {% if ui_lang == "fr" %}
+                <h2>Configure l'admin</h2>
+                <p>Un nouveau fichier, <code>src/admin.rs</code>. <code>config</code> reçoit l'<code>AdminStaging</code> et règle l'admin :</p>
+                <ul class="start-tables">
+                    <li><code>site_title</code> : le titre affiché dans l'admin</li>
+                    <li><code>path</code> : où il vit, <code>/admin</code> par défaut</li>
+                    <li><code>page_size</code> : les lignes par page de liste</li>
+                    <li><code>site</code> : la fonction qui enregistre les modèles (étape 04)</li>
+                </ul>
+                <p>D'autres réglages existent : <code>prefix</code>, <code>with_rate_limiter</code>, <code>with_login_guard</code>, <code>resource_order</code>…</p>
+                {% else %}
+                <h2>Configure the admin</h2>
+                <p>A new file, <code>src/admin.rs</code>. <code>config</code> gets the <code>AdminStaging</code> and sets the admin up:</p>
+                <ul class="start-tables">
+                    <li><code>site_title</code>: the title shown in the admin</li>
+                    <li><code>path</code>: where it lives, <code>/admin</code> by default</li>
+                    <li><code>page_size</code>: the rows per list page</li>
+                    <li><code>site</code>: the function that registers the models (step 04)</li>
+                </ul>
+                <p>More settings exist: <code>prefix</code>, <code>with_rate_limiter</code>, <code>with_login_guard</code>, <code>resource_order</code>…</p>
+                {% endif %}
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/admin/setup">{% if ui_lang == "fr" %}Mise en place de l'admin{% else %}Setting up the admin{% endif %}</a></p>
+            </article>
+
+            {# 3 #}
+            <article class="start-step" id="admin-modele" data-step="admin-modele" data-show="tree file-admin-modele">
+                <p class="start-step-num">03</p>
+                {% if ui_lang == "fr" %}
+                <h2>Déclare le modèle</h2>
+                <p>Une fonction par modèle. <code>ModelAdmin</code> décrit sa liste :</p>
+                <ul class="start-tables">
+                    <li><code>display</code> : les colonnes affichées. Sans lui, toutes sauf les secrètes</li>
+                    <li><code>search</code>, <code>filter</code>, <code>sortable</code> : la recherche, les filtres, les tris</li>
+                </ul>
+                <p>Par défaut, les pages de création et de modification utilisent le formulaire que <code>model!</code> génère. <code>.with_form::&lt;ArticleForm&gt;()</code> le remplace par celui de la page Formulaires : son <code>clean()</code> s'applique aussi dans l'admin. Au démarrage, Runique le confronte au modèle : chaque champ doit être une colonne, et rien d'obligatoire ne doit manquer pour créer une ligne.</p>
+                {% else %}
+                <h2>Declare the model</h2>
+                <p>One function per model. <code>ModelAdmin</code> describes its list:</p>
+                <ul class="start-tables">
+                    <li><code>display</code>: the columns shown. Without it, all but the secret ones</li>
+                    <li><code>search</code>, <code>filter</code>, <code>sortable</code>: search, filters, sorting</li>
+                </ul>
+                <p>By default, the create and edit pages use the form <code>model!</code> generates. <code>.with_form::&lt;ArticleForm&gt;()</code> replaces it with the one from the Forms page: its <code>clean()</code> applies in the admin too. At startup, Runique holds it to the model: each field must be a column, and nothing required to create a row may be missing.</p>
+                {% endif %}
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/admin/declaration">{% if ui_lang == "fr" %}Déclaration{% else %}Declaration{% endif %}</a></p>
+            </article>
+
+            {# 4 #}
+            <article class="start-step" id="admin-site" data-step="admin-site" data-show="tree file-admin-site">
+                <p class="start-step-num">04</p>
+                {% if ui_lang == "fr" %}
+                <h2>Raccorde le modèle</h2>
+                <p><code>site</code> reçoit l'<code>AdminSite</code> et y ajoute chaque modèle avec <code>register</code>. Un modèle déclaré mais pas enregistré n'apparaît pas dans l'admin.</p>
+                <p>Enregistre tous tes modèles : au démarrage, les droits qui visent un modèle non enregistré sont supprimés de la base.</p>
+                {% else %}
+                <h2>Plug the model in</h2>
+                <p><code>site</code> gets the <code>AdminSite</code> and adds each model to it with <code>register</code>. A model declared but not registered doesn't show in the admin.</p>
+                <p>Register all your models: at startup, the rights aimed at a model that isn't registered are deleted from the database.</p>
+                {% endif %}
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/admin/declaration">{% if ui_lang == "fr" %}Déclaration{% else %}Declaration{% endif %}</a></p>
+            </article>
+
+            {# 5 #}
+            <article class="start-step" id="admin-main" data-step="admin-main" data-show="tree file-main-admin">
+                <p class="start-step-num">05</p>
+                {% if ui_lang == "fr" %}
+                <h2>Déclare-le dans main.rs</h2>
+                <p><code>mod admin;</code> déclare le fichier, <code>.with_admin(admin::config)</code> active l'admin.</p>
+                <p>En production, <code>.with_public_url("https://…")</code> devient obligatoire dès que l'admin est actif : les liens envoyés par mail sont construits sur cette adresse, jamais sur l'en-tête <code>Host</code>.</p>
+                {% else %}
+                <h2>Declare it in main.rs</h2>
+                <p><code>mod admin;</code> declares the file, <code>.with_admin(admin::config)</code> turns the admin on.</p>
+                <p>In production, <code>.with_public_url("https://…")</code> becomes required as soon as the admin is on: the links sent by email are built on that address, never on the <code>Host</code> header.</p>
+                {% endif %}
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/admin/setup">{% if ui_lang == "fr" %}Mise en place de l'admin{% else %}Setting up the admin{% endif %}</a></p>
+            </article>
+
+            {# 6 #}
+            <article class="start-step" id="admin-lance" data-step="admin-lance" data-show="terminal tree" data-show-after="browser">
+                <p class="start-step-num">06</p>
+                {% if ui_lang == "fr" %}
+                <h2>Lance et connecte-toi</h2>
+                <p><code>cargo run</code>, puis ouvre <code>http://127.0.0.1:3000/admin</code> : sans session, il redirige vers <code>/admin/login</code>. Connecte-toi avec le superutilisateur créé <a href="{% link "start" %}#superuser">à l'installation</a>.</p>
+                <p>La liste des articles est à <code>/admin/articles/list</code> : <code>articles</code> est le nom de la table. Pour créer d'autres comptes depuis l'admin, il faut un mailer dans le <code>.env</code> (<code>EMAIL_BACKEND=console</code> suffit en développement).</p>
+                {% else %}
+                <h2>Run and sign in</h2>
+                <p><code>cargo run</code>, then open <code>http://127.0.0.1:3000/admin</code>: without a session, it redirects to <code>/admin/login</code>. Sign in with the superuser created <a href="{% link "start" %}#superuser">at install</a>.</p>
+                <p>The list of articles is at <code>/admin/articles/list</code>: <code>articles</code> is the table's name. To create other accounts from the admin, you need a mailer in <code>.env</code> (<code>EMAIL_BACKEND=console</code> is enough in development).</p>
+                {% endif %}
+                <pre class="start-cmd"><code>cargo run</code></pre>
+                <template class="start-term" data-cwd="~/mon_site">
+                    <p data-cmd>cargo run</p>
+                    <p>   Compiling mon_site v0.1.0</p>
+                    <p class="start-dim">…</p>
+                    <p>     Running `target/debug/mon_site`</p>
+                    {% if ui_lang == "fr" %}
+                    <p class="start-ok">   Runique est opérationnel</p>
+                    <p>      └──&gt;  Serveur lancé sur http://127.0.0.1:3000</p>
+                    <p>          └──&gt;  Connecté à la base de données Sqlite -&gt; data.db</p>
+                    <p class="start-dim">              └──&gt; ctrl + c pour arrêter</p>
+                    {% else %}
+                    <p class="start-ok">   Runique is operational</p>
+                    <p>      └──&gt;  Server launched on http://127.0.0.1:3000</p>
+                    <p>          └──&gt;  Connected to database Sqlite -&gt; data.db</p>
+                    <p class="start-dim">              └──&gt; ctrl + c to stop</p>
+                    {% endif %}
+                </template>
+            </article>
+{% endblock %}
+
+{% block start_end %}
+    <section class="start-end">
+        {% if ui_lang == "fr" %}
+        <h2>Et ensuite ?</h2>
+        <p>Les permissions et les groupes, les actions sur plusieurs lignes et la surcharge des templates de l'admin sont détaillés dans sa documentation.</p>
+        {% else %}
+        <h2>What's next?</h2>
+        <p>Permissions and groups, actions on several rows and overriding the admin's templates are detailed in its documentation.</p>
+        {% endif %}
+        <div class="start-end-actions">
+            <a class="button-link button-link--primary" href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/admin">Admin</a>
+            <a class="button-link button-link--secondary" href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/admin/permission">Permissions</a>
+        </div>
+    </section>
+{% endblock %}

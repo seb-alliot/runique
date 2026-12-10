@@ -36,6 +36,9 @@
             <a class="site-tab{% if start_tab == "formulaires" %} active{% endif %}" href="{% link "start_forms" %}"{% if start_tab == "formulaires" %} aria-current="page"{% endif %}>{% if ui_lang == "fr" %}Formulaires{% else %}Forms{% endif %}</a>
             <a class="site-tab{% if start_tab == "urls" %} active{% endif %}" href="{% link "start_urls" %}"{% if start_tab == "urls" %} aria-current="page"{% endif %}>{% if ui_lang == "fr" %}URL et vues{% else %}URLs and views{% endif %}</a>
             <a class="site-tab{% if start_tab == "orm" %} active{% endif %}" href="{% link "start_orm" %}"{% if start_tab == "orm" %} aria-current="page"{% endif %}>{% if ui_lang == "fr" %}Base de données{% else %}Database{% endif %}</a>
+            <a class="site-tab{% if start_tab == "templates" %} active{% endif %}" href="{% link "start_templates" %}"{% if start_tab == "templates" %} aria-current="page"{% endif %}>Templates</a>
+            <a class="site-tab{% if start_tab == "flash" %} active{% endif %}" href="{% link "start_flash" %}"{% if start_tab == "flash" %} aria-current="page"{% endif %}>{% if ui_lang == "fr" %}Messages flash{% else %}Flash messages{% endif %}</a>
+            <a class="site-tab{% if start_tab == "admin" %} active{% endif %}" href="{% link "start_admin" %}"{% if start_tab == "admin" %} aria-current="page"{% endif %}>Admin</a>
         </nav>
 
         <nav class="start-toc" aria-label="{% if ui_lang == "fr" %}Étapes{% else %}Steps{% endif %}">

@@ -29,8 +29,8 @@
                 <li><a href="#url-route">url.rs</a></li>
                 <li><a href="#url-main">main.rs</a></li>
                 <li><a href="#url-link">link</a></li>
-                <li><a href="#url-param">{id}</a></li>
-                <li><a href="#url-query">?page=</a></li>
+                <li><a href="#url-param">{% if ui_lang == "fr" %}Paramètre de chemin{% else %}Path parameter{% endif %}</a></li>
+                <li><a href="#url-query">{% if ui_lang == "fr" %}Paramètres de requête{% else %}Query parameters{% endif %}</a></li>
                 <li><a href="#url-run">{% if ui_lang == "fr" %}Lance{% else %}Run{% endif %}</a></li>
 {% endblock %}
 
