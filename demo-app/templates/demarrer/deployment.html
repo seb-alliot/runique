@@ -1,0 +1,479 @@
+{% extends "demarrer/base.html" %}
+
+{% block start_meta %}
+{% if ui_lang == "fr" %}
+<meta name="description" content="Prépare une application Runique pour la production : configuration, base de données, migrations, proxy HTTPS et lancement du binaire.">
+<meta property="og:description" content="Prépare une application Runique pour la production : configuration, base de données, migrations, proxy HTTPS et lancement du binaire.">
+{% else %}
+<meta name="description" content="Prepare a Runique application for production: configuration, database, migrations, HTTPS proxy and release binary.">
+<meta property="og:description" content="Prepare a Runique application for production: configuration, database, migrations, HTTPS proxy and release binary.">
+{% endif %}
+<meta property="og:url" content="https://runique.io/start/deployment">
+<link rel="canonical" href="https://runique.io/start/deployment">
+{% endblock %}
+
+{% block start_intro %}
+        {% if ui_lang == "fr" %}
+        <p class="start-kicker">Démarrer</p>
+        <h1>Préparer le déploiement</h1>
+        <p class="start-lead">Dernière étape : passe en production sans dépendre d'un hébergeur précis, en préparant la configuration, la base et le service qui lancera ton application.</p>
+        {% else %}
+        <p class="start-kicker">Get started</p>
+        <h1>Prepare for deployment</h1>
+        <p class="start-lead">The final step: prepare production without tying the walkthrough to one hosting provider — configure the app, database and process that runs it.</p>
+        {% endif %}
+{% endblock %}
+
+{% block start_toc %}
+                <li><a href="#deployment-config">{% if ui_lang == "fr" %}Configuration de production{% else %}Production configuration{% endif %}</a></li>
+                <li><a href="#deployment-database">{% if ui_lang == "fr" %}Base et migrations{% else %}Database and migrations{% endif %}</a></li>
+                <li><a href="#deployment-proxy">{% if ui_lang == "fr" %}URL publique et proxy{% else %}Public URL and proxy{% endif %}</a></li>
+                <li><a href="#deployment-sessions">{% if ui_lang == "fr" %}Sessions{% else %}Sessions{% endif %}</a></li>
+                <li><a href="#deployment-release">{% if ui_lang == "fr" %}Lancer la version release{% else %}Run the release build{% endif %}</a></li>
+                <li><a href="#deployment-dockerfile">Dockerfile</a></li>
+                <li><a href="#deployment-compose">Docker Compose</a></li>
+{% endblock %}
+
+{% block start_stage %}
+            <div class="start-window start-editor">
+                <div class="start-titlebar">
+                    <span class="start-dots"><i></i><i></i><i></i></span>
+                    <span class="start-titlebar-text">runique_app</span>
+                </div>
+                <div class="start-editor-body">
+                    <div class="start-activity"><i></i><i></i><i></i><i></i></div>
+                    <div class="start-sidebar">
+                        <p class="start-sidebar-title">{% if ui_lang == "fr" %}Explorateur{% else %}Explorer{% endif %}</p>
+                        <ul class="start-tree" data-layer="tree">
+                            <li class="start-tree-dir start-d0">runique_app</li>
+                            <li class="start-tree-dir start-d1">migration</li>
+                            <li class="start-tree-dir start-d1">src</li>
+                            <li class="start-tree-rs start-d2" data-open="deployment-proxy">main.rs</li>
+                            <li class="start-tree-toml start-d2" data-open="deployment-database">Cargo.toml</li>
+                            <li class="start-tree-closed start-d1">target/release</li>
+                            <li class="start-d1" data-open="deployment-dockerfile">Dockerfile</li>
+                            <li class="start-d1" data-open="deployment-compose">compose.demo.yml</li>
+                        </ul>
+                    </div>
+                    <div class="start-main">
+                        <div class="start-file" data-layer="file-prod-env">
+                            <div class="start-file-tab">{% if ui_lang == "fr" %}Variables du service · exemple{% else %}Service variables · example{% endif %}</div>
+                            <pre class="start-file-body"><span class="start-line"><span class="start-k">RUNIQUE_ENV</span>=<span class="start-v">prod</span></span><span class="start-line"><span class="start-k">DEBUG</span>=<span class="start-v">false</span></span><span class="start-line"><span class="start-k">SECRET_KEY</span>=<span class="start-v">{% if ui_lang == "fr" %}&lt;clé aléatoire propre au déploiement&gt;{% else %}&lt;random secret unique to this deployment&gt;{% endif %}</span></span><span class="start-line"><span class="start-k">DATABASE_URL</span>=<span class="start-v">postgres://…</span></span><span class="start-line"><span class="start-k">PORT</span>=<span class="start-num">3000</span></span></pre>
+                        </div>
+                        <div class="start-file" data-layer="file-migration">
+                            <div class="start-file-tab">release · {% if ui_lang == "fr" %}base de données{% else %}database{% endif %}</div>
+                            <pre class="start-file-body"><span class="start-line"><span class="start-c"># {% if ui_lang == "fr" %}Générer localement si le schéma a changé{% else %}Generate locally if the schema changed{% endif %}</span></span><span class="start-line">runique makemigrations</span><span class="start-line">&nbsp;</span><span class="start-line"><span class="start-c"># {% if ui_lang == "fr" %}Appliquer avant de lancer la nouvelle version{% else %}Apply before starting the new version{% endif %}</span></span><span class="start-line start-line--new">runique migration up</span></pre>
+                        </div>
+                        <div class="start-file" data-layer="file-main-deploy">
+                            <div class="start-file-tab">main.rs · application</div>
+                            <pre class="start-file-body"><span class="start-line"><span class="start-kw">let</span> config = RuniqueConfig::from_env();</span><span class="start-line"><span class="start-kw">let</span> db = DatabaseConfig::from_env()?</span><span class="start-line">    .build().connect().<span class="start-kw">await</span>?;</span><span class="start-line">&nbsp;</span><span class="start-line">builder::new(config)</span><span class="start-line">    .routes(url::routes())</span><span class="start-line">    .with_database(db)</span><span class="start-line start-line--new">    .with_public_url(<span class="start-v">"https://app.example.com"</span>)</span><span class="start-line">    .statics()</span><span class="start-line">    .build().<span class="start-kw">await</span>?</span></pre>
+                        </div>
+                        <div class="start-file" data-layer="file-sessions">
+                            <div class="start-file-tab">{% if ui_lang == "fr" %}main.rs · sessions et nettoyage{% else %}main.rs · sessions and cleanup{% endif %}</div>
+                            <pre class="start-file-body"><span class="start-line"><span class="start-kw">use</span> runique::prelude::*;</span><span class="start-line"><span class="start-kw">use</span> runique::tower_sessions::cookie::time::Duration;</span><span class="start-line">&nbsp;</span><span class="start-line"><span class="start-kw">let</span> app = RuniqueApp::builder(config)</span><span class="start-line">    .with_session_duration(Duration::hours(<span class="start-num">24</span>))</span><span class="start-line">    .middleware(|m| {</span><span class="start-line">        m.with_anonymous_session_duration(Duration::minutes(<span class="start-num">5</span>))</span><span class="start-line">            .with_session_memory_limit(</span><span class="start-line">                <span class="start-num">128</span> * <span class="start-num">1024</span> * <span class="start-num">1024</span>,</span><span class="start-line">                <span class="start-num">256</span> * <span class="start-num">1024</span> * <span class="start-num">1024</span>,</span><span class="start-line">            )</span><span class="start-line">            .with_session_cleanup_interval(<span class="start-num">60</span>)</span><span class="start-line">    })</span><span class="start-line">    .build().await?;</span></pre>
+                        </div>
+                        <div class="start-file" data-layer="file-release">
+                            <div class="start-file-tab">{% if ui_lang == "fr" %}Construire et lancer{% else %}Build and run{% endif %}</div>
+                            <pre class="start-file-body"><span class="start-line">cargo build --release</span><span class="start-line">&nbsp;</span><span class="start-line"><span class="start-c">{% if ui_lang == "fr" %}Le service lance le binaire généré{% else %}The service starts the generated binary{% endif %}</span></span></pre>
+                        </div>
+                        <div class="start-file" data-layer="file-dockerfile">
+                            <div class="start-file-tab">Dockerfile · demo-app</div>
+                            <pre class="start-file-body start-file-body--scroll"><code># syntax=docker/dockerfile:1
+# Built from the repository root (workspace).
+FROM rust:1.94-slim-bookworm AS builder
+
+RUN apt-get update &amp;&amp; apt-get install -y \
+    pkg-config libssl-dev cmake perl \
+    &amp;&amp; rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+COPY . .
+
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/app/target \
+    cargo build --release -p demo-app -p migration &amp;&amp; \
+    cargo build --release -p runique-cli &amp;&amp; \
+    cp target/release/demo-app target/release/migration target/release/runique /tmp/
+
+FROM debian:bookworm-slim AS runtime
+
+RUN apt-get update &amp;&amp; apt-get install -y ca-certificates postgresql-client \
+    &amp;&amp; rm -rf /var/lib/apt/lists/*
+
+COPY --from=builder /tmp/demo-app /tmp/migration /tmp/runique /usr/local/bin/
+COPY runique/static /app/runique/static
+COPY docs /app/docs
+
+WORKDIR /app/demo-app
+COPY demo-app/templates ./templates
+COPY demo-app/static ./static
+COPY demo-app/media ./media
+COPY demo-app/seed.sql demo-app/sitemap.xml ./
+
+ENV IP_SERVER=0.0.0.0 \
+    PORT=3000 \
+    STATIC_RUNIQUE_PATH=/app/runique/static
+
+EXPOSE 3000
+CMD ["sh", "-c", "migration up &amp;&amp; exec demo-app"]</code></pre>
+                        </div>
+                        <div class="start-file" data-layer="file-compose">
+                            <div class="start-file-tab">compose.demo.yml</div>
+                            <pre class="start-file-body start-file-body--scroll"><code>services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: runique_demo
+      POSTGRES_USER: runique
+      POSTGRES_PASSWORD: local-demo-password
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U runique -d runique_demo"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  demo:
+    profiles: ["demo"]
+    build:
+      context: .
+      dockerfile: demo-app/Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - path: demo-app/.env
+        required: false
+    environment:
+      RUNIQUE_ENV: dev
+      DEBUG: "true"
+      DB_ENGINE: postgres
+      DATABASE_URL: postgres://runique:local-demo-password@db:5432/runique_demo
+      SECRET_KEY: local-demo-only-secret-key-not-for-production
+      STATIC_RUNIQUE_PATH: /app/runique/static
+    ports:
+      - "3000:3000"</code></pre>
+                        </div>
+                        <div class="start-terminal" data-layer="terminal">
+                            <div class="start-terminal-tabs"><span>Shell</span></div>
+                            <div class="start-terminal-body start-terminal-body--scroll" data-term></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="start-window start-browser" data-layer="browser">
+                <div class="start-titlebar">
+                    <span class="start-dots"><i></i><i></i><i></i></span>
+                    <span class="start-url">https://app.example.com</span>
+                </div>
+                <div class="start-site">
+                    <div class="start-site-debug">{% if ui_lang == "fr" %}Architecture type · derrière un proxy{% else %}Typical setup · behind a proxy{% endif %}</div>
+                    <div class="start-site-body">
+                        <div class="start-site-card">
+                            <p class="start-site-title">runique_app</p>
+                            <div class="start-site-steps">
+                                {% if ui_lang == "fr" %}
+                                <ol>
+                                    <li>Navigateur · HTTPS</li>
+                                    <li>Proxy TLS · ports 80/443</li>
+                                    <li>Runique · port interne 3000</li>
+                                    <li>Base configurée pour l'application</li>
+                                </ol>
+                                {% else %}
+                                <ol>
+                                    <li>Browser · HTTPS</li>
+                                    <li>TLS proxy · ports 80/443</li>
+                                    <li>Runique · internal port 3000</li>
+                                    <li>Database configured for the app</li>
+                                </ol>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+{% endblock %}
+
+{% block start_steps %}
+            <article class="start-step" id="deployment-config" data-step="deployment-config" data-show="tree file-prod-env">
+                <p class="start-step-num">01</p>
+                {% if ui_lang == "fr" %}
+                <h2>Passe explicitement en production</h2>
+                <p>Définis <code>RUNIQUE_ENV=prod</code> et <code>DEBUG=false</code>. Fournis une <code>SECRET_KEY</code> aléatoire d'au moins 32 caractères, propre à ce déploiement ; ne la versionne pas et ne la change pas à chaque redémarrage.</p>
+                <p>Tu peux en générer une avec <code>openssl rand -hex 32</code>. Injecte les secrets via l'environnement sécurisé de ton hébergeur.</p>
+                {% else %}
+                <h2>Explicitly switch to production</h2>
+                <p>Set <code>RUNIQUE_ENV=prod</code> and <code>DEBUG=false</code>. Provide a random <code>SECRET_KEY</code> of at least 32 characters, unique to this deployment; don't commit it or change it on every restart.</p>
+                <p>Generate one with <code>openssl rand -hex 32</code>. Supply secrets through your host's secure environment settings.</p>
+                {% endif %}
+                <pre class="start-cmd"><code>RUNIQUE_ENV=prod
+DEBUG=false
+SECRET_KEY=&lt;{% if ui_lang == "fr" %}secret aléatoire propre à ce déploiement, 32+ caractères{% else %}random deployment-specific secret, 32+ characters{% endif %}&gt;
+DATABASE_URL=postgres://user:password@db:5432/my_app</code></pre>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/configuration/variables">{% if ui_lang == "fr" %}Variables de configuration{% else %}Configuration variables{% endif %}</a></p>
+            </article>
+
+            <article class="start-step" id="deployment-database" data-step="deployment-database" data-show="tree file-migration">
+                <p class="start-step-num">02</p>
+                {% if ui_lang == "fr" %}
+                <h2>Prépare la base avant le lancement</h2>
+                <p>Active le même pilote dans le <code>Cargo.toml</code> de l'application et dans celui de <code>migration/</code>. Si le schéma a changé, génère les migrations pendant le développement ; au déploiement, applique-les avec <code>runique migration up</code> avant de démarrer la nouvelle version.</p>
+                <p>Cette commande crée ou met à jour les tables de l'application et de Runique. Exécute-la une seule fois par release, pas depuis chaque instance si tu en lances plusieurs.</p>
+                {% else %}
+                <h2>Prepare the database before startup</h2>
+                <p>Enable the same database driver in the application's <code>Cargo.toml</code> and in <code>migration/</code>. If the schema changed, generate migrations during development; at deployment, apply them with <code>runique migration up</code> before starting the new version.</p>
+                <p>This command creates or updates the application's and Runique's tables. Run it once per release, not from every instance when deploying multiple replicas.</p>
+                {% endif %}
+                <pre class="start-cmd"><code>runique migration up</code></pre>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/installation/migrations">{% if ui_lang == "fr" %}Migrations{% else %}Migrations{% endif %}</a></p>
+            </article>
+
+            <article class="start-step" id="deployment-proxy" data-step="deployment-proxy" data-show="tree file-main-deploy">
+                <p class="start-step-num">03</p>
+                {% if ui_lang == "fr" %}
+                <h2>Raccorde le domaine et le proxy</h2>
+                <p>Si l'admin ou la réinitialisation de mot de passe est activée, définis <code>with_public_url</code> avec l'URL HTTPS publique. Déclare aussi les hôtes servis avec <code>with_allowed_hosts</code>.</p>
+                <p>Derrière un proxy TLS, garde Runique sur un port interne. Active <code>ENFORCE_HTTPS=true</code> seulement si le proxy transmet <code>Host</code> et <code>X-Forwarded-Proto</code>. La confiance accordée aux IP de proxy doit correspondre à ton réseau.</p>
+                {% else %}
+                <h2>Connect the domain and proxy</h2>
+                <p>If the admin or password reset is enabled, set <code>with_public_url</code> to the public HTTPS URL. Also declare the hosts the app serves with <code>with_allowed_hosts</code>.</p>
+                <p>Behind a TLS proxy, keep Runique on an internal port. Enable <code>ENFORCE_HTTPS=true</code> only when the proxy forwards <code>Host</code> and <code>X-Forwarded-Proto</code>. Configure trusted proxy IPs to match your network.</p>
+                {% endif %}
+                <pre class="start-cmd"><code>.with_public_url("https://app.example.com")
+.middleware(|m| {
+    m.with_allowed_hosts(|h| h.host("app.example.com"))
+})</code></pre>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/installation/network">{% if ui_lang == "fr" %}Réseau et HTTP{% else %}Network and HTTP{% endif %}</a></p>
+            </article>
+
+            <article class="start-step" id="deployment-sessions" data-step="deployment-sessions" data-show="tree file-sessions">
+                <p class="start-step-num">04</p>
+                {% if ui_lang == "fr" %}
+                <h2>Vérifie ce qui persiste</h2>
+                <p>Par défaut, Runique sauvegarde en base les sessions authentifiées pour qu'elles survivent aux redémarrages. Les sessions anonymes restent en mémoire : avec plusieurs instances, ne suppose pas qu'elles sont partagées.</p>
+                <p>La <code>SECRET_KEY</code> doit rester stable : la changer rend les sessions sauvegardées illisibles et oblige les utilisateurs concernés à se reconnecter.</p>
+                <p>Les durées sont réglables dans le builder (24 h pour les sessions authentifiées, 5 min pour les anonymes par défaut). Le nettoyage des sessions expirées tourne automatiquement toutes les 60 s ; les seuils mémoire par défaut sont de 128/256 Mo. Si la purge d'urgence ne suffit pas au seuil haut, la création de sessions est refusée avec un <code>503</code>.</p>
+                {% else %}
+                <h2>Check what persists</h2>
+                <p>By default, Runique saves authenticated sessions in the database so they survive restarts. Anonymous sessions stay in memory: with multiple instances, don't assume they are shared.</p>
+                <p>Keep <code>SECRET_KEY</code> stable: changing it makes saved sessions unreadable and requires affected users to sign in again.</p>
+                <p>Durations are configurable in the builder (24 h for authenticated sessions and 5 min for anonymous ones by default). Expired sessions are cleaned automatically every 60 s; the default memory thresholds are 128/256 MB. If emergency cleanup cannot bring usage below the high watermark, new sessions are refused with <code>503</code>.</p>
+                {% endif %}
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/middleware/sessions">{% if ui_lang == "fr" %}Sessions{% else %}Sessions{% endif %}</a></p>
+            </article>
+
+            <article class="start-step" id="deployment-release" data-step="deployment-release" data-show="tree file-release">
+                <p class="start-step-num">05</p>
+                {% if ui_lang == "fr" %}
+                <h2>Construis et lance le binaire release</h2>
+                <p>Compile avec <code>cargo build --release</code>, puis configure ton service ou ton conteneur pour lancer le binaire généré et lui fournir les variables de production.</p>
+                <p>Le serveur écoute par défaut sur <code>127.0.0.1:3000</code>. Dans un conteneur où le proxy doit joindre l'application, configure l'adresse d'écoute adaptée, souvent <code>IP_SERVER=0.0.0.0</code>, et publie le port via le réseau de ta plateforme.</p>
+                {% else %}
+                <h2>Build and run the release binary</h2>
+                <p>Build with <code>cargo build --release</code>, then configure your service or container to start the generated binary and provide its production environment variables.</p>
+                <p>The server listens on <code>127.0.0.1:3000</code> by default. In a container that the proxy must reach, configure the appropriate listen address—often <code>IP_SERVER=0.0.0.0</code>—and expose the port through your platform's network.</p>
+                {% endif %}
+                <pre class="start-cmd"><code>cargo build --release</code></pre>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/installation">{% if ui_lang == "fr" %}Installation et démarrage{% else %}Installation and getting started{% endif %}</a></p>
+            </article>
+
+            <article class="start-step" id="deployment-dockerfile" data-step="deployment-dockerfile" data-show="tree terminal">
+                <p class="start-step-num">06</p>
+                {% if ui_lang == "fr" %}
+                <h2>Construis l'image dans un Dockerfile</h2>
+                <p>Voici le Dockerfile de la démo du dépôt, construit depuis sa racine. Il compile l'application, la crate de migrations et le CLI, puis copie les exécutables et les fichiers nécessaires dans l'image runtime.</p>
+                <p>La copie de <code>runique/static</code> et <code>STATIC_RUNIQUE_PATH=/app/runique/static</code> est indispensable au CSS du panneau admin. Pour un lancement local depuis <code>demo-app/</code>, le nom exact de la variable dans <code>.env</code> est <code>STATIC_RUNIQUE_PATH</code>, avec la valeur <code>../runique/static</code>.</p>
+                <p><strong>Cette image reste une démo locale :</strong> elle embarque les données de démonstration et lance les migrations au démarrage.</p>
+                {% else %}
+                <h2>Build the image with a Dockerfile</h2>
+                <p>This is the repository's demo Dockerfile, built from the repository root. It compiles the app, migration crate and CLI, then copies the executables and required files into the runtime image.</p>
+                <p>Copying <code>runique/static</code> and setting <code>STATIC_RUNIQUE_PATH=/app/runique/static</code> is essential for the admin panel CSS. For a local run from <code>demo-app/</code>, the exact <code>.env</code> key is <code>STATIC_RUNIQUE_PATH</code>, with value <code>../runique/static</code>.</p>
+                <p><strong>This image is still for local demos:</strong> it bundles demo data and runs migrations at startup.</p>
+                {% endif %}
+                <pre class="start-cmd"><code>STATIC_RUNIQUE_PATH=../runique/static</code></pre>
+                <details class="start-docker-example">
+                    <summary>{% if ui_lang == "fr" %}Dockerfile · démo locale{% else %}Dockerfile · local demo{% endif %}</summary>
+                    <pre class="start-cmd"><code># syntax=docker/dockerfile:1
+# À construire depuis la racine du dépôt.
+FROM rust:1.94-slim-bookworm AS builder
+
+RUN apt-get update && apt-get install -y \
+    pkg-config libssl-dev cmake perl \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+COPY . .
+
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/app/target \
+    cargo build --release -p demo-app -p migration &amp;&amp; \
+    cargo build --release -p runique-cli &amp;&amp; \
+    cp target/release/demo-app target/release/migration target/release/runique /tmp/
+
+FROM debian:bookworm-slim AS runtime
+
+RUN apt-get update && apt-get install -y ca-certificates postgresql-client \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=builder /tmp/demo-app /tmp/migration /tmp/runique /usr/local/bin/
+COPY runique/static /app/runique/static
+COPY docs /app/docs
+
+WORKDIR /app/demo-app
+COPY demo-app/templates ./templates
+COPY demo-app/static ./static
+COPY demo-app/media ./media
+COPY demo-app/seed.sql demo-app/sitemap.xml ./
+
+ENV IP_SERVER=0.0.0.0 \
+    PORT=3000 \
+    STATIC_RUNIQUE_PATH=/app/runique/static
+
+EXPOSE 3000
+CMD ["sh", "-c", "migration up &amp;&amp; exec demo-app"]</code></pre>
+                </details>
+                <template class="start-term" data-cwd="~/runique">
+                    <p data-cmd>cat demo-app/Dockerfile</p>
+                    <p data-scroll-start># syntax=docker/dockerfile:1
+# Built from the repository root (workspace).
+FROM rust:1.94-slim-bookworm AS builder
+
+RUN apt-get update &amp;&amp; apt-get install -y \
+    pkg-config libssl-dev cmake perl \
+    &amp;&amp; rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+COPY . .
+
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/app/target \
+    cargo build --release -p demo-app -p migration &amp;&amp; \
+    cargo build --release -p runique-cli &amp;&amp; \
+    cp target/release/demo-app target/release/migration target/release/runique /tmp/
+
+FROM debian:bookworm-slim AS runtime
+
+RUN apt-get update &amp;&amp; apt-get install -y ca-certificates postgresql-client \
+    &amp;&amp; rm -rf /var/lib/apt/lists/*
+
+COPY --from=builder /tmp/demo-app /tmp/migration /tmp/runique /usr/local/bin/
+COPY runique/static /app/runique/static
+COPY docs /app/docs
+
+WORKDIR /app/demo-app
+COPY demo-app/templates ./templates
+COPY demo-app/static ./static
+COPY demo-app/media ./media
+COPY demo-app/seed.sql demo-app/sitemap.xml ./
+
+ENV IP_SERVER=0.0.0.0 \
+    PORT=3000 \
+    STATIC_RUNIQUE_PATH=/app/runique/static
+
+EXPOSE 3000
+CMD ["sh", "-c", "migration up &amp;&amp; exec demo-app"]</p>
+                </template>
+            </article>
+
+            <article class="start-step" id="deployment-compose" data-step="deployment-compose" data-show="tree terminal">
+                <p class="start-step-num">07</p>
+                {% if ui_lang == "fr" %}
+                <h2>Relie les services avec Docker Compose</h2>
+                <p>Enregistre l'exemple ci-dessous sous <code>compose.demo.yml</code> à la racine du dépôt. Compose attend que PostgreSQL soit prêt, puis lance l'application avec le chemin des statiques dans le conteneur.</p>
+                <p>Lance-le avec la commande ci-dessous. Cette configuration active le mode dev et le débogage, et ne persiste pas la base. Le seed de <code>demo-app</code> tronque plusieurs tables à chaque démarrage : n'y connecte aucune donnée réelle et ne l'utilise pas en production.</p>
+                {% else %}
+                <h2>Connect services with Docker Compose</h2>
+                <p>Save the example below as <code>compose.demo.yml</code> at the repository root. Compose waits for PostgreSQL, then starts the app with the container's static asset path.</p>
+                <p>Run it with the command below. This configuration enables dev mode and debugging, and does not persist the database. The <code>demo-app</code> seed truncates several tables on every start: never connect real data or use this in production.</p>
+                {% endif %}
+                <pre class="start-cmd"><code>docker compose -f compose.demo.yml --profile demo up --build</code></pre>
+                <details class="start-docker-example">
+                    <summary>{% if ui_lang == "fr" %}compose.demo.yml · démo locale{% else %}compose.demo.yml · local demo{% endif %}</summary>
+                    <pre class="start-cmd"><code>services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: runique_demo
+      POSTGRES_USER: runique
+      POSTGRES_PASSWORD: local-demo-password
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U runique -d runique_demo"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  demo:
+    profiles: ["demo"]
+    build:
+      context: .
+      dockerfile: demo-app/Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - path: demo-app/.env
+        required: false
+    environment:
+      RUNIQUE_ENV: dev
+      DEBUG: "true"
+      DB_ENGINE: postgres
+      DATABASE_URL: postgres://runique:local-demo-password@db:5432/runique_demo
+      SECRET_KEY: local-demo-only-secret-key-not-for-production
+      STATIC_RUNIQUE_PATH: /app/runique/static
+    ports:
+      - "3000:3000"</code></pre>
+                </details>
+                <template class="start-term" data-cwd="~/runique">
+                    <p data-cmd>cat compose.demo.yml</p>
+                    <p data-scroll-start>services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: runique_demo
+      POSTGRES_USER: runique
+      POSTGRES_PASSWORD: local-demo-password
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U runique -d runique_demo"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  demo:
+    profiles: ["demo"]
+    build:
+      context: .
+      dockerfile: demo-app/Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - path: demo-app/.env
+        required: false
+    environment:
+      RUNIQUE_ENV: dev
+      DEBUG: "true"
+      DB_ENGINE: postgres
+      DATABASE_URL: postgres://runique:local-demo-password@db:5432/runique_demo
+      SECRET_KEY: local-demo-only-secret-key-not-for-production
+      STATIC_RUNIQUE_PATH: /app/runique/static
+    ports:
+      - "3000:3000"</p>
+                </template>
+            </article>
+{% endblock %}
+
+{% block start_end %}
+    <section class="start-end">
+        {% if ui_lang == "fr" %}
+        <h2>Le socle est prêt</h2>
+        <p>Les dernières étapes dépendent de ton hébergeur : réseau, certificats, sauvegardes et surveillance du service.</p>
+        {% else %}
+        <h2>The foundation is ready</h2>
+        <p>The final details depend on your host: networking, certificates, backups and service monitoring.</p>
+        {% endif %}
+        <div class="start-end-actions">
+            <a class="button-link button-link--primary" href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/installation/network">{% if ui_lang == "fr" %}Réseau et HTTP{% else %}Network and HTTP{% endif %} <span class="start-arrow" aria-hidden="true"></span></a>
+            <a class="button-link button-link--secondary" href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/configuration/variables">{% if ui_lang == "fr" %}Configuration{% else %}Configuration{% endif %}</a>
+        </div>
+    </section>
+{% endblock %}

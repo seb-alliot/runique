@@ -677,6 +677,42 @@ pub async fn demarrer_admin(mut request: Request) -> AppResult<Response> {
     request.render("demarrer/admin.html")
 }
 
+/// The "Démarrer" walkthrough of sign-up, login and the user session.
+pub async fn demarrer_auth(mut request: Request) -> AppResult<Response> {
+    inject_globals(&mut request).await;
+    let title = msg(
+        &request.headers,
+        "Get started: authentication and sessions with Runique",
+        "Démarrer : authentification et sessions avec Runique",
+    );
+    context_update!(request => { "title" => title, "start_tab" => "auth" });
+    request.render("demarrer/auth.html")
+}
+
+/// The "Démarrer" walkthrough of route and middleware security.
+pub async fn demarrer_security(mut request: Request) -> AppResult<Response> {
+    inject_globals(&mut request).await;
+    let title = msg(
+        &request.headers,
+        "Get started: middleware and security with Runique",
+        "Démarrer : middleware et sécurité avec Runique",
+    );
+    context_update!(request => { "title" => title, "start_tab" => "security" });
+    request.render("demarrer/security.html")
+}
+
+/// The final "Démarrer" walkthrough: preparing a Runique app for deployment.
+pub async fn demarrer_deployment(mut request: Request) -> AppResult<Response> {
+    inject_globals(&mut request).await;
+    let title = msg(
+        &request.headers,
+        "Get started: deploying a Runique application",
+        "Démarrer : déployer une application Runique",
+    );
+    context_update!(request => { "title" => title, "start_tab" => "deployment" });
+    request.render("demarrer/deployment.html")
+}
+
 pub async fn limites(mut request: Request) -> AppResult<Response> {
     limites_page(&mut request).await
 }

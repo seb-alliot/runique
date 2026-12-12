@@ -435,7 +435,7 @@ runique migration up</code></pre>
                 {% endif %}
                 <div class="start-output">
                     <div class="start-output-bar"><span class="start-dots"><i></i><i></i><i></i></span><span>~/mon_site</span></div>
-<pre><span class="start-prompt">~/mon_site $</span> cargo run
+<pre><code><span class="start-prompt">~/mon_site $</span> cargo run
 <span class="start-dim">   Compiling mon_site v0.1.0
    …
      Running `target/debug/mon_site`</span>
@@ -445,7 +445,7 @@ runique migration up</code></pre>
 <span class="start-dim">              └──&gt; ctrl + c pour arrêter</span>{% else %}<span class="start-ok">   Runique is operational</span>
       └──&gt;  Server launched on http://127.0.0.1:3000
           └──&gt;  Connected to database Sqlite -&gt; data.db
-<span class="start-dim">              └──&gt; ctrl + c to stop</span>{% endif %}</pre>
+<span class="start-dim">              └──&gt; ctrl + c to stop</span>{% endif %}</code></pre>
                 </div>
                 {% if ui_lang == "fr" %}
                 <p>La première compilation prend quelques minutes : cargo compile aussi toutes les dépendances. Les suivantes ne recompilent que ton code.</p>

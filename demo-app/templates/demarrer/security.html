@@ -1,0 +1,273 @@
+{% extends "demarrer/base.html" %}
+
+{% block start_meta %}
+{% if ui_lang == "fr" %}
+<meta name="description" content="Protège tes routes et configure les middlewares de sécurité de Runique : CSRF, CSP, limitation de débit et hôtes autorisés.">
+<meta property="og:description" content="Protège tes routes et configure les middlewares de sécurité de Runique : CSRF, CSP, limitation de débit et hôtes autorisés.">
+{% else %}
+<meta name="description" content="Protect routes and configure Runique's security middleware: CSRF, CSP, rate limiting and allowed hosts.">
+<meta property="og:description" content="Protect routes and configure Runique's security middleware: CSRF, CSP, rate limiting and allowed hosts.">
+{% endif %}
+<meta property="og:url" content="https://runique.io/start/security">
+<link rel="canonical" href="https://runique.io/start/security">
+{% endblock %}
+
+{% block start_intro %}
+        {% if ui_lang == "fr" %}
+        <p class="start-kicker">Démarrer</p>
+        <h1>Middleware et sécurité</h1>
+        <p class="start-lead">Après l'authentification, décide qui peut accéder aux routes et laisse Runique contrôler les requêtes avant qu'elles arrivent à tes vues.</p>
+        {% else %}
+        <p class="start-kicker">Get started</p>
+        <h1>Middleware and security</h1>
+        <p class="start-lead">After authentication, decide who can access routes and let Runique check requests before they reach your views.</p>
+        {% endif %}
+{% endblock %}
+
+{% block start_toc %}
+                <li><a href="#security-route">{% if ui_lang == "fr" %}Protéger une route{% else %}Protect a route{% endif %}</a></li>
+                <li><a href="#security-stack">{% if ui_lang == "fr" %}Configurer la pile{% else %}Configure the stack{% endif %}</a></li>
+                <li><a href="#security-csp">CSP</a></li>
+                <li><a href="#security-csrf">CSRF</a></li>
+                <li><a href="#security-limits">{% if ui_lang == "fr" %}Limiter les tentatives{% else %}Limit attempts{% endif %}</a></li>
+                <li><a href="#security-hosts">{% if ui_lang == "fr" %}Hôtes autorisés{% else %}Allowed hosts{% endif %}</a></li>
+{% endblock %}
+
+{% block start_stage %}
+            <div class="start-window start-editor">
+                <div class="start-titlebar">
+                    <span class="start-dots"><i></i><i></i><i></i></span>
+                    <span class="start-titlebar-text">mon_site</span>
+                </div>
+                <div class="start-editor-body">
+                    <div class="start-activity"><i></i><i></i><i></i><i></i></div>
+                    <div class="start-sidebar">
+                        <p class="start-sidebar-title">{% if ui_lang == "fr" %}Explorateur{% else %}Explorer{% endif %}</p>
+                        <ul class="start-tree" data-layer="tree">
+                            <li class="start-tree-dir start-d0">mon_site</li>
+                            <li class="start-tree-dir start-d1">src</li>
+                            <li class="start-tree-rs start-d2" data-open="security-stack security-csp security-hosts">main.rs</li>
+                            <li class="start-tree-rs start-d2" data-open="security-route security-limits">url.rs</li>
+                            <li class="start-tree-rs start-d2" data-open="security-csrf">views.rs</li>
+                            <li class="start-tree-rs start-d2" data-open="security-limits">admin.rs</li>
+                            <li class="start-tree-dir start-d1">templates</li>
+                            <li class="start-tree-html start-d2" data-open="security-csp">base.html</li>
+                            <li class="start-tree-html start-d2" data-open="security-csrf">profile.html</li>
+                        </ul>
+                    </div>
+                    <div class="start-main">
+                        <div class="start-file" data-layer="file-url-protect">
+                            <div class="start-file-tab">url.rs · route protégée</div>
+                            <pre class="start-file-body"><span class="start-line"><span class="start-kw">pub fn</span> <span class="start-fn">routes</span>() -&gt; <span class="start-ty">Routes</span> {</span><span class="start-line">    <span class="start-fn">urlpatterns!</span> { <span class="start-c">/* … */</span> }</span><span class="start-line start-line--new">        .<span class="start-fn">login_required</span>(</span><span class="start-line start-line--new">            <span class="start-v">"/profil"</span>, <span class="start-v">"profil"</span>,</span><span class="start-line start-line--new">            <span class="start-fn">view!</span>(profil), <span class="start-v">"/login"</span>,</span><span class="start-line start-line--new">        )</span><span class="start-line">}</span></pre>
+                        </div>
+                        <div class="start-file" data-layer="file-main-security">
+                            <div class="start-file-tab">main.rs · configuration</div>
+                            <pre class="start-file-body"><span class="start-line">builder::new(config)</span><span class="start-line">    .routes(url::routes())</span><span class="start-line start-line--new">    .middleware(|m| {</span><span class="start-line start-line--new">        m.with_csp(|c| c.policy(SecurityPolicy::strict()))</span><span class="start-line start-line--new">         .with_allowed_hosts(|h| h.host(<span class="start-v">"monsite.fr"</span>))</span><span class="start-line start-line--new">    })</span><span class="start-line">    .build().await?;</span></pre>
+                        </div>
+                        <div class="start-file" data-layer="file-template-csp">
+                            <div class="start-file-tab">templates/base.html · CSP</div>
+                            <pre class="start-file-body"><span class="start-line">&lt;<span class="start-kw">script</span> &#123;% csp %&#125;&gt;</span><span class="start-line">    <span class="start-c">// Nonce unique pour cette réponse</span></span><span class="start-line">    console.log(<span class="start-v">"Runique"</span>);</span><span class="start-line">&lt;/<span class="start-kw">script</span>&gt;</span></pre>
+                        </div>
+                        <div class="start-file" data-layer="file-view-csrf">
+                            <div class="start-file-tab">views.rs · formulaire</div>
+                            <pre class="start-file-body"><span class="start-line"><span class="start-kw">let</span> form: <span class="start-ty">LoginForm</span> =</span><span class="start-line">    request.<span class="start-fn">form</span>(<span class="start-v">"login"</span>);</span><span class="start-line"><span class="start-kw">let</span> form = form.in_language(&amp;request.headers);</span><span class="start-line">handle_login(&amp;<span class="start-kw">mut</span> request, form).<span class="start-kw">await</span></span></pre>
+                        </div>
+                        <div class="start-file" data-layer="file-url-limit">
+                            <div class="start-file-tab">url.rs · limitation par route</div>
+                            <pre class="start-file-body"><span class="start-line"><span class="start-fn">urlpatterns!</span> { <span class="start-c">/* … */</span> }</span><span class="start-line start-line--new">    .<span class="start-fn">rate_limit</span>(</span><span class="start-line start-line--new">        <span class="start-v">"/login"</span>, <span class="start-v">"login"</span>,</span><span class="start-line start-line--new">        <span class="start-fn">view!</span>(sign_in), <span class="start-num">5</span>, <span class="start-num">60</span>,</span><span class="start-line start-line--new">        <span class="start-fn">vec!</span>[Method::POST],</span><span class="start-line start-line--new">    )</span></pre>
+                        </div>
+                        <div class="start-file" data-layer="file-admin-guard">
+                            <div class="start-file-tab">admin.rs · login guard</div>
+                            <pre class="start-file-body"><span class="start-line"><span class="start-kw">use</span> runique::auth::LoginGuard;</span><span class="start-line">&nbsp;</span><span class="start-line">admin</span><span class="start-line start-line--new">    .<span class="start-fn">with_login_guard</span>(</span><span class="start-line start-line--new">        LoginGuard::new()</span><span class="start-line start-line--new">            .max_attempts(<span class="start-num">5</span>)</span><span class="start-line start-line--new">            .lockout_secs(<span class="start-num">300</span>)</span><span class="start-line start-line--new">    )</span></pre>
+                        </div>
+                        <div class="start-file" data-layer="file-main-hosts">
+                            <div class="start-file-tab">main.rs · hôtes autorisés</div>
+                            <pre class="start-file-body"><span class="start-line">.middleware(|m| {</span><span class="start-line start-line--new">    m.with_allowed_hosts(|h| {</span><span class="start-line start-line--new">        h.host(<span class="start-v">"monsite.fr"</span>)</span><span class="start-line start-line--new">         .host(<span class="start-v">"www.monsite.fr"</span>)</span><span class="start-line start-line--new">    })</span><span class="start-line">})</span></pre>
+                        </div>
+                        <div class="start-terminal" data-layer="terminal">
+                            <div class="start-terminal-tabs"><span>HTTP</span></div>
+                            <div class="start-terminal-body" data-term></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="start-window start-browser" data-layer="browser">
+                <div class="start-titlebar">
+                    <span class="start-dots"><i></i><i></i><i></i></span>
+                    <span class="start-url">127.0.0.1:3000</span>
+                </div>
+                <div class="start-site">
+                    <div class="start-site-debug">Runique · middleware</div>
+                    <div class="start-site-body">
+                        <div class="start-site-card">
+                            <p class="start-site-title">{% if ui_lang == "fr" %}Une requête, plusieurs contrôles{% else %}One request, several checks{% endif %}</p>
+                            <div class="start-site-steps">
+                                {% if ui_lang == "fr" %}
+                                <p class="start-site-h2">Avant d'arriver à la vue</p>
+                                <ol>
+                                    <li>Trusted proxies · slot 2</li>
+                                    <li>Hôtes autorisés · slot 15, si configuré</li>
+                                    <li>Headers de sécurité et CSP · slot 30</li>
+                                    <li>Session, authentification et CSRF · slots 50–60</li>
+                                    <li>Handler de la route</li>
+                                </ol>
+                                {% else %}
+                                <p class="start-site-h2">Before reaching the view</p>
+                                <ol>
+                                    <li>Trusted proxies · slot 2</li>
+                                    <li>Allowed hosts · slot 15, when configured</li>
+                                    <li>Security headers and CSP · slot 30</li>
+                                    <li>Session, authentication and CSRF · slots 50–60</li>
+                                    <li>Route handler</li>
+                                </ol>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+{% endblock %}
+
+{% block start_steps %}
+            <article class="start-step" id="security-route" data-step="security-route" data-show="tree file-url-protect terminal">
+                <p class="start-step-num">01</p>
+                {% if ui_lang == "fr" %}
+                <h2>Protège une route avec la session</h2>
+                <p>Après avoir mis en place la connexion, tu peux protéger une route déclarativement. <code>login_required</code> laisse passer un utilisateur authentifié et redirige les autres vers la page de connexion.</p>
+                <p>La protection s'applique à cette route : elle ne remplace pas les vérifications de droits propres à tes données.</p>
+                {% else %}
+                <h2>Protect a route with the session</h2>
+                <p>After setting up sign-in, protect a route declaratively. <code>login_required</code> lets an authenticated user through and redirects everyone else to the sign-in page.</p>
+                <p>This protects access to the route; it doesn't replace permission checks for your data.</p>
+                {% endif %}
+                <pre class="start-cmd"><code>.login_required("/profil", "profil", view!(profil), "/login")</code></pre>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/middleware/login-required">Login required</a></p>
+                <template class="start-term" data-cwd="~/mon_site">
+                    {% if ui_lang == "fr" %}
+                    <p>Route /profil
+- session authentifiée : exécute la vue profil
+- sans session : redirige vers /login</p>
+                    {% else %}
+                    <p>Route /profil
+- authenticated session: runs the profil view
+- no session: redirects to /login</p>
+                    {% endif %}
+                </template>
+            </article>
+
+            <article class="start-step" id="security-stack" data-step="security-stack" data-show="tree file-main-security">
+                <p class="start-step-num">02</p>
+                {% if ui_lang == "fr" %}
+                <h2>Configure la pile au même endroit</h2>
+                <p>Les réglages globaux passent par <code>.middleware(|m| ...)</code> dans le builder. Tu déclares les contrôles utiles ; Runique place ses middlewares intégrés dans l'ordre prévu, avant le handler.</p>
+                <p>Certains contrôles sont déjà actifs par défaut. Les étapes suivantes distinguent ceux qui se personnalisent de ceux qui demandent une configuration explicite.</p>
+                {% else %}
+                <h2>Configure the stack in one place</h2>
+                <p>Global settings go through <code>.middleware(|m| ...)</code> in the builder. Declare the controls you need; Runique places its built-in middleware in the defined order before the handler.</p>
+                <p>Some protections are already active by default. The next steps distinguish what you can customize from what requires explicit configuration.</p>
+                {% endif %}
+                <pre class="start-cmd"><code>.middleware(|m| {
+    m.with_csp(|c| c.policy(SecurityPolicy::strict()))
+     .with_allowed_hosts(|h| h.host("monsite.fr"))
+})</code></pre>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/middleware/builder">{% if ui_lang == "fr" %}Configuration du builder{% else %}Builder configuration{% endif %}</a></p>
+            </article>
+
+            <article class="start-step" id="security-csp" data-step="security-csp" data-show="tree file-main-security file-template-csp">
+                <p class="start-step-num">03</p>
+                {% if ui_lang == "fr" %}
+                <h2>Personnalise la CSP sans l'activer</h2>
+                <p>La CSP et les principaux headers de sécurité sont déjà envoyés par Runique. <code>with_csp</code> personnalise la politique par défaut ; il ne l'active pas. Ici, <code>strict()</code> choisit un profil strict.</p>
+                <p>Pour un script inline autorisé par le nonce de la requête, ajoute le tag <code>&#123;% csp %&#125;</code> dans le template.</p>
+                {% else %}
+                <h2>Customize CSP; you don't need to enable it</h2>
+                <p>Runique already sends CSP and the main security headers. <code>with_csp</code> customizes the default policy; it doesn't enable it. Here, <code>strict()</code> selects a strict profile.</p>
+                <p>For an inline script allowed by the request's nonce, add the <code>&#123;% csp %&#125;</code> tag in the template.</p>
+                {% endif %}
+                <pre class="start-cmd"><code>.with_csp(|c| c.policy(SecurityPolicy::strict()))</code></pre>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/middleware/csp">CSP, nonce et headers</a></p>
+            </article>
+
+            <article class="start-step" id="security-csrf" data-step="security-csrf" data-show="tree file-view-csrf">
+                <p class="start-step-num">04</p>
+                {% if ui_lang == "fr" %}
+                <h2>Laisse le formulaire Runique porter le CSRF</h2>
+                <p>Un formulaire généré par le moteur Runique contient déjà son champ CSRF ; <code>request.form("login")</code> vérifie le jeton pendant l'extraction. Pour un formulaire HTML écrit à la main, ajoute <code>&#123;% csrf %&#125;</code>.</p>
+                <p>Si un handler traite une action sans passer par <code>request.form</code>, il doit vérifier lui-même <code>request.prisme.csrf_valid</code>.</p>
+                {% else %}
+                <h2>Let Runique forms carry the CSRF token</h2>
+                <p>A form generated by Runique's form engine already contains its CSRF field; <code>request.form("login")</code> checks the token during extraction. For hand-written HTML, add <code>&#123;% csrf %&#125;</code>.</p>
+                <p>If a handler processes an action without using <code>request.form</code>, it must check <code>request.prisme.csrf_valid</code> itself.</p>
+                {% endif %}
+                <pre class="start-cmd"><code>let form: LoginForm = request.form("login");
+handle_login(&amp;mut request, form.in_language(&amp;request.headers)).await</code></pre>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/middleware/csrf">Protection CSRF</a></p>
+            </article>
+
+            <article class="start-step" id="security-limits" data-step="security-limits" data-show="tree file-url-limit file-admin-guard terminal">
+                <p class="start-step-num">05</p>
+                {% if ui_lang == "fr" %}
+                <h2>Limite le trafic et les échecs de connexion</h2>
+                <p><code>rate_limit</code> limite une route par IP et renvoie <code>429</code> avec <code>Retry-After</code> quand le quota est dépassé. La fenêtre est fixe ; l'exemple compte les POST sur <code>/login</code>.</p>
+                <p>À distinguer du quota par IP : le store des compteurs n'a pas encore de plafond global de taille. Le nettoyage retire les clés expirées, mais ne garantit pas une limite mémoire stricte.</p>
+                <p>Pour l'admin, <code>LoginGuard</code> suit les échecs par nom d'utilisateur et peut verrouiller temporairement la connexion. Les seuils de l'exemple sont à adapter à ton application.</p>
+                {% else %}
+                <h2>Limit traffic and failed sign-ins</h2>
+                <p><code>rate_limit</code> limits a route by IP and returns <code>429</code> with <code>Retry-After</code> when the quota is exceeded. It uses a fixed window; this example counts POSTs to <code>/login</code>.</p>
+                <p>Separate from the per-IP quota, the counter store has no hard global size cap yet. Cleanup removes expired keys, but doesn't guarantee a strict memory bound.</p>
+                <p>For the admin, <code>LoginGuard</code> tracks failures by username and can temporarily lock sign-in. Adjust the example thresholds to your application.</p>
+                {% endif %}
+                <pre class="start-cmd"><code>.rate_limit(
+    "/login",
+    "login",
+    view!(sign_in),
+    5,
+    60,
+    vec![Method::POST],
+)</code></pre>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/middleware/rate-limit">{% if ui_lang == "fr" %}Limitation de débit{% else %}Rate limiting{% endif %}</a></p>
+                <template class="start-term" data-cwd="~/mon_site">
+                    {% if ui_lang == "fr" %}
+                    <p class="start-dim">Exemple de réponse après dépassement du quota :</p>
+                    {% else %}
+                    <p class="start-dim">Example response after exceeding the quota:</p>
+                    {% endif %}
+                    <p>HTTP/1.1 429 Too Many Requests</p>
+                </template>
+            </article>
+
+            <article class="start-step" id="security-hosts" data-step="security-hosts" data-show="tree file-main-hosts">
+                <p class="start-step-num">06</p>
+                {% if ui_lang == "fr" %}
+                <h2>Déclare les hôtes de ton application</h2>
+                <p>Sans <code>with_allowed_hosts</code>, Runique ne valide pas l'en-tête <code>Host</code>. Ajoute les domaines attendus ; la validation est activée en production et désactivée en développement par défaut. <code>enabled(...)</code> permet de forcer le choix.</p>
+                <p>Ajoute uniquement les noms réellement servis par l'application et garde cette liste cohérente avec ton déploiement.</p>
+                {% else %}
+                <h2>Declare your application's hosts</h2>
+                <p>Without <code>with_allowed_hosts</code>, Runique doesn't validate the <code>Host</code> header. List the expected domains; validation is enabled in production and disabled in development by default. <code>enabled(...)</code> lets you override that choice.</p>
+                <p>List only names actually served by the application and keep them aligned with your deployment.</p>
+                {% endif %}
+                <pre class="start-cmd"><code>.with_allowed_hosts(|h| {
+    h.host("monsite.fr")
+     .host("www.monsite.fr")
+})</code></pre>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/middleware/hosts-cache">{% if ui_lang == "fr" %}Hôtes autorisés{% else %}Allowed hosts{% endif %}</a></p>
+            </article>
+{% endblock %}
+
+{% block start_end %}
+    <section class="start-end">
+        {% if ui_lang == "fr" %}
+        <h2>Pour aller plus loin</h2>
+        <p>CSRF, CSP, sessions, hôtes, proxies et contrôle d'accès ont chacun leurs réglages et leurs cas particuliers.</p>
+        {% else %}
+        <h2>Go further</h2>
+        <p>CSRF, CSP, sessions, hosts, proxies and access control each have their own settings and edge cases.</p>
+        {% endif %}
+        <div class="start-end-actions">
+            <a class="button-link button-link--primary" href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/middleware">{% if ui_lang == "fr" %}Documentation Middleware &amp; Sécurité{% else %}Middleware &amp; Security docs{% endif %} <span class="start-arrow" aria-hidden="true"></span></a>
+            <a class="button-link button-link--secondary" href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/middleware/trusted-proxies">{% if ui_lang == "fr" %}Proxies de confiance{% else %}Trusted proxies{% endif %}</a>
+        </div>
+    </section>
+{% endblock %}

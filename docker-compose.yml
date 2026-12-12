@@ -94,5 +94,6 @@ services:
       DB_ENGINE: postgres
       DATABASE_URL: postgres://runique:runique_test@postgres:5432/runique_demo
       SECRET_KEY: ${SECRET_KEY:-local-demo-only-secret-key-not-for-production}
+      STATIC_RUNIQUE_PATH: /app/runique/static
     ports:
       - "3000:3000"

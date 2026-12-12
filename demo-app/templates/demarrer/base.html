@@ -39,6 +39,9 @@
             <a class="site-tab{% if start_tab == "templates" %} active{% endif %}" href="{% link "start_templates" %}"{% if start_tab == "templates" %} aria-current="page"{% endif %}>Templates</a>
             <a class="site-tab{% if start_tab == "flash" %} active{% endif %}" href="{% link "start_flash" %}"{% if start_tab == "flash" %} aria-current="page"{% endif %}>{% if ui_lang == "fr" %}Messages flash{% else %}Flash messages{% endif %}</a>
             <a class="site-tab{% if start_tab == "admin" %} active{% endif %}" href="{% link "start_admin" %}"{% if start_tab == "admin" %} aria-current="page"{% endif %}>Admin</a>
+            <a class="site-tab{% if start_tab == "auth" %} active{% endif %}" href="{% link "start_auth" %}"{% if start_tab == "auth" %} aria-current="page"{% endif %}>{% if ui_lang == "fr" %}Connexion{% else %}Authentication{% endif %}</a>
+            <a class="site-tab{% if start_tab == "security" %} active{% endif %}" href="{% link "start_security" %}"{% if start_tab == "security" %} aria-current="page"{% endif %}>{% if ui_lang == "fr" %}Sécurité{% else %}Security{% endif %}</a>
+            <a class="site-tab{% if start_tab == "deployment" %} active{% endif %}" href="{% link "start_deployment" %}"{% if start_tab == "deployment" %} aria-current="page"{% endif %}>{% if ui_lang == "fr" %}Déploiement{% else %}Deployment{% endif %}</a>
         </nav>
 
         <nav class="start-toc" aria-label="{% if ui_lang == "fr" %}Étapes{% else %}Steps{% endif %}">
@@ -75,5 +78,6 @@
 <script defer {% csp %} src="{% static "js/gsap.min.js" %}"></script>
 <script defer {% csp %} src="{% static "js/ScrollTrigger.min.js" %}"></script>
 <script defer {% csp %} src="{% static "js/htmx.min.js" %}"></script>
+<script defer {% csp %} src="{% static "js/doc_copy.js" %}"></script>
 <script defer {% csp %} src="{% static "js/demarrer.js" %}"></script>
 {% endblock %}

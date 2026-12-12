@@ -86,10 +86,10 @@
         }
 
         // A new line at the bottom of the terminal, which follows it like a real one.
-        function push(el: HTMLElement) {
+        function push(el: HTMLElement, startAtTop = false) {
             if (!term) return;
             term.append(el);
-            term.scrollTop = term.scrollHeight;
+            term.scrollTop = startAtTop ? 0 : term.scrollHeight;
         }
 
         // Plays the step's terminal (commands typed, outputs shown one by
@@ -122,7 +122,7 @@
                     } else {
                         // Copied with its elements: an icon (a check) stays.
                         el.replaceChildren(...[...source.childNodes].map(n => n.cloneNode(true)));
-                        typing.call(() => { push(el); }, [], instant ? '>' : '+=0.09');
+                        typing.call(() => { push(el, source.hasAttribute('data-scroll-start')); }, [], instant ? '>' : '+=0.09');
                     }
                 }
             }
@@ -203,6 +203,7 @@
         const page = document.querySelector<HTMLElement>('.start-page');
         if (!page) return;
         undo();
+        window.docCopyInit?.(page);
         undo = init(page);
     });
 })();

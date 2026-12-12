@@ -88,11 +88,11 @@
             return { el, text, cmd, source };
         }
         // A new line at the bottom of the terminal, which follows it like a real one.
-        function push(el) {
+        function push(el, startAtTop = false) {
             if (!term)
                 return;
             term.append(el);
-            term.scrollTop = term.scrollHeight;
+            term.scrollTop = startAtTop ? 0 : term.scrollHeight;
         }
         // Plays the step's terminal (commands typed, outputs shown one by
         // one), then shows the parts that wait for it.
@@ -113,19 +113,19 @@
                         caret.className = 'start-caret';
                         el.append(typed, caret);
                         const count = { n: 0 };
-                        typing.call(() => { push(el); }, [], instant ? '>' : '+=0.3');
+                        typing.call(() => { push(el); }, [], instant ? '>' : '+=0.15');
                         typing.to(count, {
                             n: text.length,
-                            duration: instant ? 0 : Math.min(1.6, text.length * 0.035),
+                            duration: instant ? 0 : Math.min(0.8, text.length * 0.0175),
                             ease: 'none',
                             onUpdate: () => { typed.textContent = text.slice(0, Math.round(count.n)); },
                         });
-                        typing.call(() => { caret.remove(); }, [], instant ? '>' : '+=0.25');
+                        typing.call(() => { caret.remove(); }, [], instant ? '>' : '+=0.125');
                     }
                     else {
                         // Copied with its elements: an icon (a check) stays.
                         el.replaceChildren(...[...source.childNodes].map(n => n.cloneNode(true)));
-                        typing.call(() => { push(el); }, [], instant ? '>' : '+=0.18');
+                        typing.call(() => { push(el, source.hasAttribute('data-scroll-start')); }, [], instant ? '>' : '+=0.09');
                     }
                 }
             }
@@ -134,7 +134,7 @@
                 const el = layers.get(name);
                 if (!el)
                     continue;
-                typing.fromTo(el, { autoAlpha: 0, scale: 0.92 }, { autoAlpha: 1, scale: 1, duration: instant ? 0 : 0.9, ease: 'power2.out' }, instant ? '>' : '+=2.5');
+                typing.fromTo(el, { autoAlpha: 0, scale: 0.92 }, { autoAlpha: 1, scale: 1, duration: instant ? 0 : 0.45, ease: 'power2.out' }, instant ? '>' : '+=1.25');
             }
         }
         function activate(step) {
@@ -149,7 +149,7 @@
                 else
                     a.removeAttribute('aria-current');
             });
-            setScene(step, reduced.matches ? 0 : 0.45);
+            setScene(step, reduced.matches ? 0 : 0.225);
             play(step);
         }
         // Starting state: the editor alone.
@@ -204,6 +204,7 @@
         if (!page)
             return;
         undo();
+        window.docCopyInit?.(page);
         undo = init(page);
     });
 })();

@@ -5,10 +5,11 @@
     const isFr = document.documentElement.lang === 'fr';
     const copy = isFr ? 'Copier' : 'Copy';
     const done = isFr ? 'Copié' : 'Copied';
+    const failed = isFr ? 'Échec' : 'Failed';
     // A copy button on each code block of `root` that has none yet: run again
     // on content swapped in by htmx.
     function docCopyInit(root) {
-        root.querySelectorAll('.doc-block-content pre').forEach(function (pre) {
+        root.querySelectorAll('.doc-block-content pre, .start-step pre.start-cmd').forEach(function (pre) {
             const parent = pre.parentNode;
             if (parent.classList.contains('doc-code-wrap'))
                 return;
@@ -23,6 +24,9 @@
             btn.addEventListener('click', function () {
                 navigator.clipboard.writeText(pre.innerText).then(function () {
                     btn.textContent = done;
+                    setTimeout(function () { btn.textContent = copy; }, 1500);
+                }).catch(function () {
+                    btn.textContent = failed;
                     setTimeout(function () { btn.textContent = copy; }, 1500);
                 });
             });
