@@ -93,8 +93,8 @@
     max-width: calc(100vw - 2 * var(--gutter));
 }
 
-/* Trop étroit pour les huit onglets : un fondu à droite montre qu'il y en a
-   d'autres. La marge laisse le dernier onglet sortir du fondu en fin de défilement. */
+/* Sur les écrans étroits, un fondu à droite montre qu'il y a d'autres onglets.
+   La marge laisse le dernier onglet sortir du fondu en fin de défilement. */
 @media (max-width: 55.99rem) {
     .start-tabs {
         padding-right: 2.5rem;

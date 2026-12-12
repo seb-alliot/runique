@@ -330,6 +330,7 @@ pub use article::ArticleForm;</code></pre>
         {% endif %}
         <div class="start-end-actions">
             <a class="button-link button-link--primary" href="{% link "start_urls" %}">{% if ui_lang == "fr" %}URL et vues{% else %}URLs and views{% endif %} <span class="start-arrow" aria-hidden="true"></span></a>
+            <a class="button-link button-link--secondary" href="{% link "start_uploads" %}">Uploads</a>
             <a class="button-link button-link--secondary" href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/formulaire">{% if ui_lang == "fr" %}Les formulaires{% else %}Forms{% endif %}</a>
             <a class="button-link button-link--secondary" href="/docs/{% if ui_lang == "fr" %}fr/model/formulaires{% else %}en/model/forms{% endif %}">#[form]</a>
         </div>

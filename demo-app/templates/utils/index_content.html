@@ -12,7 +12,7 @@
             <source media="(max-width: 30rem)" srcset="{% media "runique_hero_portrait.jpg" %}" width="704" height="704">
             <source type="image/avif" srcset="{% media "runique_hero.avif" %}">
             <source type="image/webp" srcset="{% media "runique_hero.webp" %}">
-            <img src="{% media "runique_hero.jpg" %}" width="1472" height="704" fetchpriority="high" alt="{% if ui_lang == "fr" %}Runique : Rust porte Django vers de nouveaux horizons{% else %}Runique — Rust carrying Django to new horizons{% endif %}" class="intro-image">
+            <img src="{% media "runique_hero.jpg" %}" width="1472" height="704" fetchpriority="high" alt="{% if ui_lang == "fr" %}Runique, framework web Rust inspiré de Django{% else %}Runique, a Rust web framework inspired by Django{% endif %}" class="intro-image">
         </picture>
         <div class="intro-overlay">
             <div class="intro-overlay-inner">
@@ -36,7 +36,7 @@
     <div class="home-split">
         <div>
             <span class="section-tag">{% if ui_lang == "fr" %}En code{% else %}In code{% endif %}</span>
-            <h2>{% if ui_lang == "fr" %}Du code lisible et typé{% else %}Readable, typed code{% endif %}</h2>
+            <h2>{% if ui_lang == "fr" %}Du code vérifié à la compilation{% else %}Code checked at compile time{% endif %}</h2>
             <p class="home-section-lead">{% if ui_lang == "fr" %}Le schéma, les routes, l'administration et la sécurité se déclarent en Rust et sont vérifiés à la compilation.{% else %}Schema, routes, administration and security are declared in Rust and checked at compile time.{% endif %}</p>
         </div>
 <div class="code-window" id="code-window">
@@ -131,8 +131,8 @@
     ══════════════════════════════════════════ #}
 <section class="home-section" id="stack">
     <span class="section-tag">Stack</span>
-    <h2>{% if ui_lang == "fr" %}Construit sur des outils éprouvés{% else %}Built on proven tools{% endif %}</h2>
-    <p class="home-section-lead">{% if ui_lang == "fr" %}Runique ne réinvente pas la base : il assemble des briques reconnues de l'écosystème Rust et y ajoute la couche « à la Django ».{% else %}Runique doesn't reinvent the foundations: it assembles well-known pieces of the Rust ecosystem and adds the Django-style layer on top.{% endif %}</p>
+    <h2>{% if ui_lang == "fr" %}Technologies utilisées{% else %}Technologies{% endif %}</h2>
+    <p class="home-section-lead">{% if ui_lang == "fr" %}Runique utilise Axum pour le HTTP, SeaORM pour les données, Tera pour les templates et Tokio pour les tâches asynchrones.{% else %}Runique uses Axum for HTTP, SeaORM for data access, Tera for templates and Tokio for async tasks.{% endif %}</p>
     <div class="stack-grid-home">
         <a href="https://crates.io/crates/axum" target="_blank" rel="noopener" class="stack-tool">
             <span class="stack-tool-role">{% if ui_lang == "fr" %}Serveur HTTP{% else %}HTTP server{% endif %}</span>
@@ -186,7 +186,7 @@
 <section class="home-section">
     <span class="section-tag">{% if ui_lang == "fr" %}Fonctionnalités{% else %}Features{% endif %}</span>
     <h2 class="topics-title">{% if ui_lang == "fr" %}ORM, admin et formulaires à la Django, en Rust{% else %}A Django-style ORM, admin and forms for Rust{% endif %}</h2>
-    <p class="topics-lead">{% if ui_lang == "fr" %}Un framework complet, sans compromis sur la sécurité.{% else %}A complete framework, without compromising on security.{% endif %}</p>
+    <p class="topics-lead">{% if ui_lang == "fr" %}Modèles, migrations, formulaires, administration et middlewares de sécurité.{% else %}Models, migrations, forms, admin and security middleware.{% endif %}</p>
     <div class="topic-grid">
         <a href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/orm" class="topic">
             <span class="topic-icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#pi-folder"/></svg></span>
@@ -195,8 +195,8 @@
         </a>
         <a href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/middleware" class="topic">
             <span class="topic-icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#pi-lock"/></svg></span>
-            <h3>{% if ui_lang == "fr" %}Sécurité native{% else %}Native Security{% endif %} <svg class="icon topic-arrow" aria-hidden="true" focusable="false"><use href="#pi-arrow-right"/></svg></h3>
-            <p>{% if ui_lang == "fr" %}CSRF, CSP, limitation de débit, validation des hôtes : intégrés, pas en option{% else %}CSRF, CSP, rate limiting, host validation — built-in, not optional{% endif %}</p>
+            <h3>{% if ui_lang == "fr" %}Middlewares de sécurité{% else %}Security middleware{% endif %} <svg class="icon topic-arrow" aria-hidden="true" focusable="false"><use href="#pi-arrow-right"/></svg></h3>
+            <p>{% if ui_lang == "fr" %}CSRF intégré ; CSP, limitation de débit et hôtes autorisés configurables{% else %}Built-in CSRF; configurable CSP, rate limiting and allowed hosts{% endif %}</p>
         </a>
         <a href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/admin" class="topic">
             <span class="topic-icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#pi-gears"/></svg></span>
@@ -226,7 +226,7 @@
     ══════════════════════════════════════════ #}
 <section class="home-section" id="demo">
     <span class="section-tag">{% if ui_lang == "fr" %}Démo{% else %}Demo{% endif %}</span>
-    <h2 class="demo-section-title">{% if ui_lang == "fr" %}Explorer Runique en démo : modèles, formulaires, sécurité{% else %}Explore the Runique demo: models, forms and security{% endif %}</h2>
+    <h2 class="demo-section-title">{% if ui_lang == "fr" %}Parcourir la démo Runique{% else %}Runique demo{% endif %}</h2>
     <p class="demo-section-lead">{% if ui_lang == "fr" %}Chaque carte ouvre une page interactive de la demo-app.{% else %}Each card opens an interactive page of the demo-app.{% endif %}</p>
 
     <div class="demo-groups">

@@ -15,7 +15,7 @@
         "name": "Existe-t-il un framework web de type Django pour Rust ?",
         "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Oui, il y en a plusieurs. Runique s'inspire de Django et Cot s'en inspire aussi pour son API ; tous deux sont des frameworks complets avec panneau d'administration. Loco, lui, s'inspire de Rails."
+            "text": "Oui. Runique et Cot s'inspirent de Django ; Loco s'inspire de Rails. Runique et Cot incluent un panneau d'administration."
         }
         },
         {
@@ -23,7 +23,7 @@
         "name": "Runique a-t-il un panneau d'administration comme l'admin de Django ?",
         "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Oui. Runique sert une administration CRUD complète à partir de vos modèles, avec colonnes de liste, recherche, filtres, actions groupées et droits, déclarée avec le builder typé ModelAdmin."
+            "text": "Oui. Runique sert une administration CRUD à partir de vos modèles, avec colonnes de liste, recherche, filtres, actions groupées et droits, déclarée avec le builder typé ModelAdmin."
         }
         },
         {
@@ -31,7 +31,7 @@
         "name": "Quelle alternative à Django choisir en Rust ?",
         "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Runique et Cot suivent tous deux l'approche de Django. Le choix dépend de vos besoins : la page Comparatif de ce site les met côte à côte, fonctionnalité par fonctionnalité."
+            "text": "Runique et Cot s'inspirent de Django. La page Comparatif présente leurs fonctionnalités côte à côte."
         }
         }
     ]
@@ -48,7 +48,7 @@
         "name": "Is there a Django-like web framework for Rust?",
         "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Yes, there are several. Runique is inspired by Django, and Cot models its API after Django too; both are batteries-included frameworks with an admin panel. Loco, for its part, is inspired by Rails."
+            "text": "Yes. Runique and Cot are inspired by Django; Loco is inspired by Rails. Runique and Cot include an admin panel."
         }
         },
         {
@@ -56,7 +56,7 @@
         "name": "Does Runique have an admin panel like Django admin?",
         "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Yes. Runique serves a full CRUD admin panel from your models with list display, search, filters, bulk actions and permissions, declared through the typed ModelAdmin builder."
+            "text": "Yes. Runique serves a CRUD admin panel from your models with list display, search, filters, bulk actions and permissions, declared through the typed ModelAdmin builder."
         }
         },
         {
@@ -64,7 +64,7 @@
         "name": "Which Django alternative should I choose in Rust?",
         "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Runique and Cot both follow the Django approach. The right choice depends on your needs: this site's Comparison page puts them side by side, feature by feature."
+            "text": "Runique and Cot are inspired by Django. The Runique vs Cot page compares their features."
         }
         }
     ]
@@ -85,9 +85,9 @@
     <h1>Runique : un framework web Rust inspiré de Django</h1>
 
     <p class="seo-lead">
-        <strong>Runique</strong> apporte l'expérience de développement de Django à Rust. C'est un
-        <strong>framework web Rust</strong> complet : administration typée, formulaires typés,
-        modèles et migrations, authentification et sécurité CSRF/CSP intégrée, construit sur
+        <strong>Runique</strong> est un <strong>framework web Rust</strong> inspiré de Django.
+        Il comprend une administration typée, des formulaires typés, des modèles et migrations,
+        l'authentification et des protections CSRF/CSP. Il s'appuie sur
         <a href="https://crates.io/crates/axum" target="_blank" rel="noopener">Axum</a>,
         <a href="https://crates.io/crates/sea-orm" target="_blank" rel="noopener">SeaORM</a> et Tera.
     </p>
@@ -100,15 +100,14 @@
 
     <h2>Pourquoi un framework de type Django en Rust ?</h2>
     <p>
-        Rust dispose de briques web rapides et de bas niveau, et aussi de frameworks complets : Cot s'inspire de Django, Loco de Rails.
-        Runique suit l'approche de Django : au lieu d'assembler à la main un ORM, un moteur de templates,
-        une administration et une couche de formulaires, vous les obtenez intégrés et guidés par des conventions,
-        en gardant la sûreté de typage et les performances de Rust.
+        Runique regroupe SeaORM pour l'accès aux données, Tera pour les templates, ainsi que l'administration
+        et les formulaires. Les modèles et formulaires sont déclarés en Rust ; leurs types sont vérifiés
+        à la compilation. Cot s'inspire également de Django, tandis que Loco s'inspire de Rails.
     </p>
 
     <h2>Une administration typée</h2>
     <p>
-        Comme l'admin de Django, Runique sert une interface CRUD complète à partir de vos modèles avec
+        Comme l'admin de Django, Runique sert une interface CRUD à partir de vos modèles avec
         le builder typé <code>ModelAdmin</code> : colonnes de liste, recherche, filtres latéraux, pagination,
         actions groupées et contrôle des droits. Voir la <a href="/docs/{{ ui_lang }}/admin">documentation de l'admin</a>.
     </p>
@@ -121,16 +120,16 @@
         <a href="/docs/{{ ui_lang }}/model">modèles et la macro <code>model!</code></a>.
     </p>
 
-    <h2>Tout est inclus : authentification, sessions, sécurité</h2>
+    <h2>Authentification, sessions et sécurité</h2>
     <p>
         L'authentification, les sessions persistantes, la réinitialisation du mot de passe, la protection CSRF,
-        une CSP configurable et la validation des hôtes sont fournies d'origine. Découvrez
+        une CSP configurable et la validation des hôtes sont disponibles. Consultez
         l'<a href="/docs/{{ ui_lang }}/auth">authentification</a>,
         les <a href="/docs/{{ ui_lang }}/session">sessions</a> et les
         <a href="/docs/{{ ui_lang }}/middleware">middlewares de sécurité</a>.
     </p>
 
-    <h2>De Django à Runique en un coup d'œil</h2>
+    <h2>Correspondances entre Django et Runique</h2>
     <table class="seo-table">
         <thead><tr><th>Django (Python)</th><th>Runique (Rust)</th></tr></thead>
         <tbody>
@@ -150,14 +149,14 @@
     <h2 class="seo-faq-title">FAQ</h2>
     <div class="seo-faq">
         <h3>Existe-t-il un framework web de type Django pour Rust ?</h3>
-        <p>Oui, il y en a plusieurs. Runique s'inspire de Django et Cot s'en inspire aussi pour son API ; tous deux sont des frameworks complets avec panneau d'administration. Loco, lui, s'inspire de Rails.</p>
+        <p>Oui. Runique et Cot s'inspirent de Django ; Loco s'inspire de Rails. Runique et Cot incluent un panneau d'administration.</p>
 
         <h3>Runique a-t-il un panneau d'administration comme l'admin de Django ?</h3>
-        <p>Oui. Il sert une administration CRUD complète à partir de vos modèles, avec recherche, filtres,
+        <p>Oui. Il sert une administration CRUD à partir de vos modèles, avec recherche, filtres,
         actions groupées et droits.</p>
 
         <h3>Quelle alternative à Django choisir en Rust ?</h3>
-        <p>Runique et Cot suivent tous deux l'approche de Django. Le choix dépend de vos besoins : la page <a href="/comparatif/runique-vs-cot">Runique vs Cot</a> les met côte à côte, fonctionnalité par fonctionnalité.</p>
+        <p>Runique et Cot s'inspirent de Django. La page <a href="/comparatif/runique-vs-cot">Runique vs Cot</a> compare leurs fonctionnalités.</p>
     </div>
 
     <div class="seo-links">
@@ -169,10 +168,10 @@
     <h1>Runique — a Rust web framework inspired by Django</h1>
 
     <p class="seo-lead">
-        <strong>Runique</strong> brings the Django developer experience to Rust. It is a
-        batteries-included <strong>Rust web framework</strong> with a typed admin panel,
-        type-safe forms, database models and migrations, authentication and built-in CSRF/CSP
-        security — built on <a href="https://crates.io/crates/axum" target="_blank" rel="noopener">Axum</a>,
+        <strong>Runique</strong> is a <strong>Rust web framework</strong> inspired by Django.
+        It includes a typed admin panel, type-safe forms, database models and migrations,
+        authentication, and CSRF/CSP protections. It is built on
+        <a href="https://crates.io/crates/axum" target="_blank" rel="noopener">Axum</a>,
         <a href="https://crates.io/crates/sea-orm" target="_blank" rel="noopener">SeaORM</a> and Tera.
     </p>
 
@@ -184,14 +183,14 @@
 
     <h2>Why a Django-like framework in Rust?</h2>
     <p>
-        Rust has fast, low-level web building blocks, and full frameworks too: Cot is inspired by Django, Loco by Rails.
-        Runique follows the Django approach: instead of wiring an ORM, a templating engine, an admin and a
-        form layer by hand, you get them integrated and convention-driven, while keeping Rust's type safety and performance.
+        Runique brings together SeaORM for data access, Tera for templates, and its admin and form systems.
+        Models and forms are declared in Rust, with their types checked at compile time. Cot is also inspired
+        by Django, while Loco draws on Rails.
     </p>
 
     <h2>A typed admin panel</h2>
     <p>
-        Like the Django admin, Runique serves a full CRUD back office from your models with the
+        Like the Django admin, Runique serves a CRUD back office from your models with the
         typed <code>ModelAdmin</code> builder: list display, search, side filters, pagination, bulk actions and
         permission checks. See the <a href="/docs/{{ ui_lang }}/admin">admin documentation</a>.
     </p>
@@ -204,16 +203,16 @@
         <a href="/docs/{{ ui_lang }}/model">models and the <code>model!</code> macro</a>.
     </p>
 
-    <h2>Batteries included: auth, sessions, security</h2>
+    <h2>Authentication, sessions and security</h2>
     <p>
         Authentication, persistent sessions, password reset, CSRF protection, a configurable CSP and
-        host validation ship in the box. Explore
+        host validation are available. See
         <a href="/docs/{{ ui_lang }}/auth">authentication</a>,
         <a href="/docs/{{ ui_lang }}/session">sessions</a> and
         <a href="/docs/{{ ui_lang }}/middleware">security middleware</a>.
     </p>
 
-    <h2>Django → Runique at a glance</h2>
+    <h2>Django and Runique: feature mapping</h2>
     <table class="seo-table">
         <thead><tr><th>Django (Python)</th><th>Runique (Rust)</th></tr></thead>
         <tbody>
@@ -233,14 +232,14 @@
     <h2 class="seo-faq-title">FAQ</h2>
     <div class="seo-faq">
         <h3>Is there a Django-like web framework for Rust?</h3>
-        <p>Yes, there are several. Runique is inspired by Django, and Cot models its API after Django too; both are batteries-included frameworks with an admin panel. Loco, for its part, is inspired by Rails.</p>
+        <p>Yes. Runique and Cot are inspired by Django; Loco is inspired by Rails. Runique and Cot include an admin panel.</p>
 
         <h3>Does Runique have an admin panel like Django admin?</h3>
-        <p>Yes. It serves a full CRUD admin from your models, with search, filters, bulk actions and
+        <p>Yes. It serves a CRUD admin from your models, with search, filters, bulk actions and
         permissions, declared through the typed ModelAdmin builder: no generated code.</p>
 
         <h3>Which Django alternative should I choose in Rust?</h3>
-        <p>Runique and Cot both follow the Django approach. The right choice depends on your needs: the <a href="/comparatif/runique-vs-cot">Runique vs Cot</a> page puts them side by side, feature by feature.</p>
+        <p>Runique and Cot are inspired by Django. The <a href="/comparatif/runique-vs-cot">Runique vs Cot</a> page compares their features.</p>
     </div>
 
     <div class="seo-links">

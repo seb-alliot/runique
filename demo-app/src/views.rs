@@ -620,6 +620,18 @@ pub async fn demarrer_formulaires(mut request: Request) -> AppResult<Response> {
     request.render("demarrer/formulaires.html")
 }
 
+/// The "Démarrer" walkthrough of file uploads: field, form, validation and media.
+pub async fn demarrer_uploads(mut request: Request) -> AppResult<Response> {
+    inject_globals(&mut request).await;
+    let title = msg(
+        &request.headers,
+        "Get started: file uploads with Runique",
+        "Démarrer : envoyer des fichiers avec Runique",
+    );
+    context_update!(request => { "title" => title, "start_tab" => "uploads" });
+    request.render("demarrer/uploads.html")
+}
+
 /// The "Démarrer" walkthrough of views and routes: `urlpatterns!`, `link`, path and query parameters.
 pub async fn demarrer_urls(mut request: Request) -> AppResult<Response> {
     inject_globals(&mut request).await;
