@@ -45,9 +45,7 @@
                     {% for section in group_sections %}
                     <a href="/docs/{{ lang }}/{{ section.slug }}" class="doc-index-nav-link">{{ section.title }}</a>
                     {% endfor %}
-                    {% if key_lower == "demarrage" %}
-                    <a href="{% if lang == 'fr' %}{% link "readme_fr" %}{% else %}{% link "readme_en" %}{% endif %}" class="doc-index-nav-link">Readme</a>
-                    {% elif key_lower == "admin" %}
+                    {% if key_lower == "admin" %}
                     <a href="/docs/{{ lang }}/admin/setup" class="doc-index-nav-link">{% if lang == "fr" %}Mise en place{% else %}Setup{% endif %}</a>
                     <a href="/docs/{{ lang }}/admin/{% if lang == "fr" %}liste{% else %}list{% endif %}" class="doc-index-nav-link">{% if lang == "fr" %}Liste et filtres{% else %}List and filters{% endif %}</a>
                     <a href="/docs/{{ lang }}/admin/permission" class="doc-index-nav-link">{% if lang == "fr" %}Rôles et droits{% else %}Roles and rights{% endif %}</a>
