@@ -398,7 +398,9 @@ When the form edits a row that already had a file, the old one is deleted once t
 
 **Inside the handler's transaction** ([`request.db_atomic()`](/docs/en/orm/advanced)), the file is moved at the `save`. If the handler leaves without `commit()`, the row is rolled back but the file stays on disk, orphaned.
 
-> **Current limit**: the disk takes no part in the transaction. A hard stop of the process between moving the file and the database commit, or a commit failure that can't be caught, can leave an orphan file under `MEDIA_ROOT`, but never a row pointing at a missing file.
+> **Limit**: the disk takes no part in the transaction, and Runique can't make it take part. A hard stop of the process between moving the file and the database commit, or a commit failure that can't be caught, can leave an orphan file under `MEDIA_ROOT`, but never a row pointing at a missing file. Likewise, if `rollback_uploads()` fails to remove a file already moved, the failure is logged (at `error` level) and the file stays.
+>
+> Files still waiting don't stay: they are received in a `.staging-*` folder under `MEDIA_ROOT`, removed when the request ends. The folder of a process that stopped is removed by a later file upload, once it holds no file less than an hour old.
 
 > **Security**: extensions a browser opens as a page of the site are **always rejected: `.svg`, `.svgz`, `.html`, `.htm`, `.xhtml`, `.xht`, `.shtml`, `.xml`, `.js`, `.mjs`** (XSS risk), whatever the field's list. `FileField::any` accepts every other extension and does not read the content: the security of that field is the application's responsibility. For a `MediaField`, validation checks the real format by reading the file's signature (not just the extension): image, audio or video. With `max_dimensions`, the `image` crate measures the file: if the measurement fails, the file is refused, for every format. Without that measurement, the width and height limits would not apply. With no file selected, the `required` constraint applies as for any other field.
 

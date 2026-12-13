@@ -61,36 +61,88 @@ sequenceDiagram
 ne doit déconnecter personne. Une session sans version compte pour 0 et prend fin à la première
 hausse. `fresh_user` refait la comparaison : si `logout` a échoué, le `user_id` est encore là.
 
-## Séquence : makemigrations (diff)
+## Séquence : makemigrations
 
-Chemin réel (3.0.0, 2026-10-06) — le `ModelSchema::diff` du schéma initial n'est pas sur ce
-chemin (voir AM1) :
+Relu dans le code le 2026-12-13 (commit `9331d826a`), CLI `runique_cli`. Chemins relatifs à
+[runique_cli/src/migration/](../../runique/runique_cli/src/migration/), sauf le master.
+Entrée : [master/mod.rs](../../runique/runique_cli/src/master/mod.rs) (`execute`),
+[master/apply/transmit/hand_over.rs](../../runique/runique_cli/src/master/apply/transmit/hand_over.rs),
+puis [orchestrator/mod.rs](../../runique/runique_cli/src/migration/orchestrator/mod.rs) (`run`).
 
 ```mermaid
 sequenceDiagram
-    participant CLI as runique makemigrations
-    participant DSL as runique_dsl (même parseur que la macro)
-    participant SC as scan_entities
-    participant SN as snapshots (parse::seaorm)
-    participant D as diff_schemas
-    participant G as generate (SeaQuery)
+    participant D as Dev
+    participant MA as master
+    participant OR as orchestrator::run
+    participant BD as builder_data
+    participant BO as builder_order
+    participant F as dossier migration/
 
-    CLI->>DSL: model!{} / extend!{} de chaque fichier
-    DSL-->>CLI: ParsedModel (schéma + tables des listes) ou erreur fichier:ligne:colonne
-    CLI->>SC: résout les cibles belongs_to (vraie table + PK)
-    CLI->>SN: snapshot précédent (longueurs adoptées si ancien)
-    SN->>D: previous
-    SC->>D: current
-    D-->>G: Changes { added, dropped, modified (type/nullable/unique/default/longueur), renamed, fk, index, enums }
-    G-->>CLI: CREATE (FK inline, cycles par moteur à l'exécution) / ALTER / index
+    D->>MA: runique makemigrations [--force]
+    MA->>MA: verrou du projet (lock_project)
+    MA->>MA: .env, cargo metadata, features, type de Pk
+    MA->>MA: valide features, crate migration présente, moteur compilé
+    MA->>MA: connexion à la base (FromMaster)
+    MA->>OR: hand_over → run(from_master, force, console)
+
+    OR->>F: recover : reprend un run coupé (avant de lire lib.rs)
+    OR->>BD: transmit → read
+    Note over BD: collect : modèles + extend!{} (Pk du projet),<br/>statut des migrations (base), dossier, snapshots<br/>validate : illisible · parallèles · Unknown · en attente<br/>(NeverApplied / NotAppliedHere / NotFinished → refus)
+    BD-->>OR: ReadState
+    OR->>F: crée snapshots/ si absent
+    OR->>BD: answers_of(state, key_support)
+    Note over BD: rename d'abord, puis create, update, delete<br/>(PK changée, clé refusée par SQLite… → arrêt)<br/>+ éléments destructifs, enums déclarés
+    BD-->>OR: Diff
+
+    alt rien n'a changé
+        OR->>OR: nothing_to_migrate (plan vide : sert à câbler lib.rs)
+    else des changements
+        OR->>BO: order : collect → treat (ordres, run_files, timestamp)
+        opt destructif et pas --force
+            alt console absente
+                BO-->>MA: refus (check_destructive)
+            else console
+                loop une question par table, dans l'ordre des fichiers
+                    BO->>D: accepter la perte ?
+                    D-->>BO: non → table mise de côté (+ celles qui la suivent),<br/>answers_of relancé, plan recalculé
+                end
+            end
+        end
+        BO->>BO: enum_value_without_change (refus, même avec --force)
+        BO->>BO: new_key_to_later_table
+        BO-->>OR: ExecutionPlan
+        OR->>OR: build : fichiers marqués WAIT_MIGRATION + FROM_MIGRATION
+    end
+
+    OR->>OR: validate_folder : lot = fichiers + lib.rs + retrait du placeholder et de errors/makemigrations/
+    OR->>F: validate_existing : fichier déjà présent → refus
+    OR->>OR: journal
+    OR->>F: write : lot atomique, tout ou rien
+    OR-->>MA: WriteFiles
+    MA->>D: Display : fichiers écrits, types de colonne non migrés
+    Note over MA,F: tout refus : raison écrite dans errors/makemigrations/ (display::refused)
 ```
+
+**Ce que makemigrations n'écrit jamais :** un snapshot. Le snapshot est l'état d'une table après
+`migration up`, écrit à ce moment-là depuis les modèles (`up/apply/mod.rs`). Relancé avant tout
+`up`, makemigrations refuse : les migrations en attente doivent d'abord être appliquées
+(`builder_data/read/validate/waiting`). La doc de `run` dit encore le contraire (M-C1 dans
+[anomalies.md](../anomalies.md)).
+
+**Tables du framework (`eihwaz_*`) :** jamais lues comme modèles (`scan_models` les saute) ;
+seul un bloc `extend!{}` les étend. Leurs 6 migrations sont placées en tête de `lib.rs`, dans
+leur ordre, par `utils/lib_file/position_framework_migrations.rs` : 5 viennent de
+`runique::migrations_table`, la 6ᵉ (`eihwaz_migration`) du CLI.
+
+Les bugs du SQL généré (M-B1 à M-B9) sont dans [anomalies.md](../anomalies.md), section migration.
 
 ## Anomalies / flux suspects
 
 ### ❌ AM1 — FAUX POSITIF (makemigrations gère bien les `ALTER COLUMN`)
-La CLI utilise `diff_schemas` ([cli_migration/plan.rs:33](../../runique/src/migration/cli_migration/plan.rs#L33))
-qui calcule `modified_columns`. Le `ModelSchema::diff` limité (add/drop) n'est **pas** le
-chemin de la CLI. Détecté en traçant le flux jusqu'au vrai `diff` appelé.
+Les colonnes modifiées sont trouvées par la variante `update`
+([data/column/update/find.rs](../../runique/runique_cli/src/migration/data/column/update/find.rs)) et écrites en `modify_column`
+([orchestrator/treat/build/alter.rs](../../runique/runique_cli/src/migration/orchestrator/treat/build/alter.rs)). Seul le
+changement de **type** reste manuel (M-B2).
 
 ### ❌ AM2 — FAUX POSITIF sur la divergence (résidu = perf seulement)
 Voir le diagramme ci-dessus : les `on_conflict.update_columns` sont disjoints et **aucun** ne

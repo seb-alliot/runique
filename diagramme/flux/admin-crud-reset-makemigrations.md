@@ -127,27 +127,10 @@ sequenceDiagram
   dans le CSRF du formulaire) et passent par un `RateLimiter` dédié.
 - Lien du mail : `public_link_base(public_url)` seulement, jamais le `Host` de la requête.
 
-## makemigrations (diff complet + commit atomique)
+## makemigrations
 
-```mermaid
-sequenceDiagram
-    participant CLI as runique makemigrations
-    participant P as runique_dsl (model!/extend!)
-    participant DS as diff_schemas
-    participant PL as build_plan
-    participant CM as commit_plan (atomique)
-
-    CLI->>P: parse sources → ParsedModel (erreur = arrêt, fichier:ligne:colonne)
-    CLI->>DS: diff_schemas(previous, current)
-    DS-->>CLI: Changes { added, dropped, MODIFIED, fk, index, enum_rename }
-    Note over DS: modified_columns géré (ALTER COLUMN émis)
-    CLI->>PL: build_plan (CREATE/ALTER/DROP, index FK via unless_mysql_fk, CycleKeys)
-    CLI->>CM: commit_plan — snapshots + rollback atomique
-```
-
-Tables framework (`eihwaz_*`) : migrations dédiées dans
-`auth/migrations_table.rs`, branchées par le `Migrator` généré du projet —
-pas via le DSL `model!{}`.
+Le flux de makemigrations est décrit une seule fois, d'après le code actuel :
+[auth-session-et-makemigrations.md](auth-session-et-makemigrations.md#séquence--makemigrations).
 
 ## Anomalies liées
 
