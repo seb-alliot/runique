@@ -34,7 +34,7 @@ Ne pas toucher `demo-app`. Écrire les diagrammes dans `diagramme/` (racine).
 - **AM1/M1** : makemigrations gère les ALTER (`diff_schemas`/`Changes.modified_columns`)
 - **AM2** divergence session_id : faux (on_conflict disjoints, jamais session_id) — résidu perf
 - **TR1** : ErrorContext gaté sur `config.debug`
-- **E1** : `enable_debug_errors=true` par défaut · **E2** : `attach_middlewares` code mort → ✅ supprimé (2026-09-21) · **E3** : bug réel ouvert (nonce CSP écrasé par slot 31, voir `anomalies.md`)
+- **E1** : `enable_debug_errors=true` par défaut (reste un problème de nom, voir `anomalies.md`) · **E2** : `attach_middlewares` code mort → ✅ supprimé (2026-09-21) · **E3** : ✅ corrigé (`csp_middleware` retiré, le slot 80 pose seul la CSP avec nonce)
 
 ## Diagrammes FAITS
 
@@ -315,3 +315,28 @@ A7 reste ouverte : le 3ᵉ niveau de la porte (règles métier) n'existe que dan
 Scan des diagrammes contre le code : 3 passages périmés corrigés (`render_503` → middleware
 d'erreurs, `AUTH_SESSION_TTL_HOURS` → `AUTH_SESSION_TTL_SECS`, `admin_required` → `admin_access`) ;
 les autres noms absents du code sont des notes historiques assumées ou des étiquettes de diagramme.
+
+## Session 2026-12-13 — diagrammes relus contre le code
+
+Chaque nom et chaque affirmation des fichiers ci-dessous a été vérifié dans le code actuel,
+puis corrigé : `anomalies.md` (reclassé par type de problème), `uml/app/*`, `uml/admin/*`,
+`uml/auth/authentification.md`, `uml/config/configuration.md`, `uml/context/*`,
+`uml/derive_form/proc-macro.md`, `uml/engine/engine-et-contexte.md`, `uml/forms/*`,
+`uml/macros/macros.md`, `uml/middleware/*`, `uml/transverse/utilitaires.md`,
+`uml/utils/tracing-securite-tokens.md`, `merise/modele-donnees.md`,
+`flux/requete-csrf-upload.md`, `flux/auth-session-et-makemigrations.md` (login, fermeture,
+makemigrations), `flux/admin-crud-reset-makemigrations.md` (renvoi), `README.md`.
+
+Corrections principales : slots des middlewares (10…115), `BuildFailure` (ex-`BuildErrorKind`),
+API des config builders, `AdminSite` / `ModelAdmin<E, F>` / `RegisteredModel`, `Page` sans
+`Delete`, contextes de page admin, `history::Model`, `Groupe` sans `is_active`, `LoginGuard`
+(`effective_key`), TTL de session (`auth_session_ttl_secs`), balise `{% link %}` (plus `{% url %}`), `define_enum_field!`, `MediaType`, `ValidationError`,
+`TraceResult::trace_or`, C7 en hors scope, `.replace()` des uploads.
+
+Commentaires du code corrigés le même jour : en-tête et deux commentaires de
+`app/staging/applicator.rs` (AP4), champ `CrudAction::can_read_own`. Le commentaire du champ
+`secret_key` (« A warning is issued if missing ») est juste : `ServerConfig::from_env` avertit.
+
+Non relu : `uml/migration/*` (décrit l'ancien `runique/src/migration/`, supprimé) et les plans
+`flux/makemigrations-4-1-*` — décision attendue de Sébastien.
+

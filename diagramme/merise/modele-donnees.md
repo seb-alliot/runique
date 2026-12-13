@@ -96,10 +96,15 @@ erDiagram
 | `eihwaz_groupes_droits` | `id` (int) | groupe_id?, user_id?, resource_key, **colonne** (défaut `""`), can_create/read/**read_own**/update/update_own/delete/delete_own | groupe_id → groupes.id **CASCADE** ; user_id → users.id **CASCADE** | CHECK un seul holder ; CHECK groupe ≠ framework keys ; CHECK ligne colonne = read/create/update only ; UNIQUE (groupe, resource, colonne) ; UNIQUE (user, resource, colonne) |
 | `eihwaz_users_groupes` | (`user_id`,`groupe_id`) | — | user_id → users.id **CASCADE**, groupe_id → groupes.id **CASCADE** | PK composite |
 | `eihwaz_sessions` | `id` (int) | cookie_id (hash SHA-256), user_id, session_id, session_data? (**chiffré**, format `v1:`), expires_at | user_id → users.id **CASCADE** | cookie_id UNIQUE |
-| `eihwaz_history` | `id` (bigint) | resource_key, object_pk, **object_repr**, action, user_id, username, created_at, summary?, batch_id? | **aucune** | object_repr tronqué à 255 |
+| `eihwaz_history` | `id` (bigint) | resource_key, object_pk, **object_repr**, action, user_id, username, created_at, summary?, batch_id? | **aucune** | object_repr tronqué à 255 (`OBJECT_REPR_MAX`) ; index (resource_key, object_pk) et (user_id) |
 | `eihwaz_reset_tokens` | `id` (bigint) | token_hash, user_id, expires_at | user_id → users.id **CASCADE** | token_hash UNIQUE ; user_id UNIQUE |
 
-Dans le MCD, `cle_compte` désigne ce type.
+Dans le MCD, `cle_compte` désigne ce type (ce n'est pas un nom du code).
+
+Migrations du framework (`FRAMEWORK_MIGRATION_NAMES`) : `m000000_000001_runique_eihwaz_users`,
+`…000002_runique_admin_table` (groupes, droits, users_groupes), `…000003_runique_eihwaz_sessions`,
+`…000004_runique_eihwaz_history`, `…000005_runique_reset_tokens`. La CLI place en tête de
+`lib.rs` ces cinq-là plus sa propre table (`EihwazMigrationMigration`).
 
 ¹ `id` / `user_id` = `uuid` si `pk-uuid`, sinon `bigint` si `big-pk`, sinon `integer`.
 `eihwaz_groupes.id` et `groupe_id` restent **toujours** `integer` (indépendants de `Pk`).
@@ -126,8 +131,8 @@ Le passage de 3.0 à 4.0 ne modifie pas une table existante (`IF NOT EXISTS`) : 
 | ID | Anomalie | Statut |
 |----|----------|--------|
 | **D1** | `users_groupes.user_id` hors cfg big-pk | ✅ corrigé (`user_pk_reference`) |
-| **D2** | `history.user_id` sans FK | voulu (audit) — à documenter côté produit |
-| **D3** | index manquants possibles (history composite, sessions.user_id, reset_tokens.expires_at) | ouvert — valider sous DB réelle |
-| **D4/S4** | double id session `cookie_id` / `session_id` | à documenter |
+| **D2** | `history.user_id` sans FK | voulu et documenté dans le code (`create_eihwaz_history_table`) : faux positif |
+| **D3** | index absents : `eihwaz_sessions(user_id)`, `eihwaz_reset_tokens(expires_at)` ; `eihwaz_history` a les siens | migration à ajouter (nouvelle migration du framework) |
+| **D4/S4** | double id session `cookie_id` / `session_id` | documentation |
 | **D5** | table fantôme `eihwaz_droits` | ✅ supprimée |
 | Rank CHECK | `ONE_RANK_AT_MOST` + `ACTIVE_NEEDS_ACTIVATION` | ✅ en base (pas seulement ORM) |

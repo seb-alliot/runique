@@ -3,12 +3,14 @@
 Objectif : représenter Runique en diagrammes (UML + Merise) pour **révéler les bugs latents
 et inconnus** en suivant les flux de données de bout en bout.
 
-Source de vérité : le code (`runique/`, `derive_form/`, `runique_dsl/`). Diagrammes en **Mermaid**
+Source de vérité : le code (`runique/src`, `derive_form/`, `runique_dsl/`, `runique_cli/`,
+`runique_atomic/`, `runique_i18n/`). Diagrammes en **Mermaid**
 (rendu natif GitHub/markdown, versionnable, sans outil binaire).
 
 > Périmètre : framework uniquement. `demo-app/` n'est ni lu ni modifié.
 > Version cible : **4.0** (refonte gate + ModelAdmin, formulaires nommés, sessions chiffrées,
-> `session_version`). Dernière passe : 2026-11-07, sans lecture de `demo-app/`.
+> `session_version`). Dernière passe : 2026-12-13, relue contre le code (sauf `uml/migration/`,
+> voir plus bas), sans lecture de `demo-app/`.
 
 ## Arborescence
 
@@ -26,7 +28,7 @@ diagramme/
 │   ├── forms/                ← Forms, champs, Prisme, ValidationForm
 │   ├── admin/                ← ModelAdmin, AdminSite, gate UI, templates
 │   ├── auth/                 ← session, CurrentUser, Rang, gate, reset
-│   ├── migration/            ← ColumnDef, ModelSchema, diff, DSL
+│   ├── migration/            ← ⚠ décrit l'ancien runique/src/migration/ (supprimé)
 │   ├── middleware/           ← sessions, sécurité
 │   ├── config/               ← RuniqueConfig, db
 │   ├── macros/               ← bdd, routeur, forms, template
@@ -63,8 +65,9 @@ sont consolidées dans [anomalies.md](anomalies.md) avec sévérité (🔴 bloqu
 - [uml/auth/authentification.md](uml/auth/authentification.md) ← **4.0 Rang + CurrentUser + gate**
 - [uml/middleware/sessions.md](uml/middleware/sessions.md)
 - [uml/middleware/securite.md](uml/middleware/securite.md)
-- [uml/migration/schema-et-diff.md](uml/migration/schema-et-diff.md)
-- [uml/migration/types-builder-et-parsed.md](uml/migration/types-builder-et-parsed.md)
+- [uml/migration/schema-et-diff.md](uml/migration/schema-et-diff.md) ⚠ périmé
+- [uml/migration/types-builder-et-parsed.md](uml/migration/types-builder-et-parsed.md) ⚠ périmé
+- [uml/migration/organisation-modules.md](uml/migration/organisation-modules.md) ⚠ périmé
 - [uml/transverse/utilitaires.md](uml/transverse/utilitaires.md)
 - [uml/derive_form/proc-macro.md](uml/derive_form/proc-macro.md)
 - [uml/config/configuration.md](uml/config/configuration.md)
@@ -78,6 +81,8 @@ sont consolidées dans [anomalies.md](anomalies.md) avec sévérité (🔴 bloqu
 - [flux/requete-csrf-upload.md](flux/requete-csrf-upload.md)
 - [flux/auth-session-et-makemigrations.md](flux/auth-session-et-makemigrations.md)
 - [flux/admin-crud-reset-makemigrations.md](flux/admin-crud-reset-makemigrations.md) ← **4.0 gate**
+- `flux/makemigrations-4-1-*.md` : plans du chantier makemigrations (existant, cas,
+  regroupement, suppression de table, chantier), pas des diagrammes du code
 
 ### Couverture des modules (lib runique)
 
@@ -89,9 +94,12 @@ sont consolidées dans [anomalies.md](anomalies.md) avec sévérité (🔴 bloqu
 | forms (+ prisme, ValidationForm) | uml/forms + flux/requete-csrf-upload |
 | **admin 4.0** (builder, site, router, template, config, middleware) | uml/admin + flux/admin-crud |
 | **auth 4.0** (gate, ModelMeta, Rang, permissions, history, migrations_table) | uml/auth + merise |
-| migration + runique_dsl | uml/migration (dont organisation-modules) + flux/makemigrations |
+| runique_dsl | uml/derive_form/proc-macro |
+| makemigrations (`runique_cli`) | flux/auth-session-et-makemigrations (séquence relue le 2026-12-13) ; uml/migration périmé |
+| schema (`ModelSchema`, `ColumnDef`) | uml/migration/schema-et-diff (partie schema, non relue) |
+| acme, proxy | non couverts |
 | middleware session / sécurité | uml/middleware |
 | tables eihwaz_* | merise/modele-donnees |
 
-Hors-scope assumé : `new_project/composant-bin/` et `migration/cli_migration/composant-bin/` (modèles
-de fichiers intégrés au binaire) ; `cli/` ne contient que des appels, couvert en flux.
+Hors-scope assumé : les modèles de fichiers intégrés au binaire par `runique new`.
+La CLI vit dans la crate `runique_cli` (plus de `runique/src/cli/`).

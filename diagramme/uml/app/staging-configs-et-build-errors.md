@@ -9,10 +9,15 @@ Complément de [builder-staging.md](builder-staging.md).
 ```mermaid
 classDiagram
     class BuildError {
-        +BuildErrorKind kind
+        +BuildFailure failure
         +Option~String~ context
+        +validation(msg) BuildError
+        +check(report: CheckReport) BuildError
+        +template(err) BuildError
+        +database_missing() BuildError
+        +with_context(context) BuildError
     }
-    class BuildErrorKind {
+    class BuildFailure {
         <<enum>>
         ValidationFailed(String)
         CheckFailed(CheckReport)
@@ -20,46 +25,131 @@ classDiagram
         DatabaseMissing
         ComponentNotReady(String)
     }
-    class CheckReport { +Vec~CheckError~ errors }
+    class CheckReport {
+        +Vec~CheckError~ errors
+        +new() CheckReport
+        +add(error: CheckError)
+        +has_errors() bool
+        +count() usize
+    }
     class CheckError {
         +String component
         +String message
         +Option~String~ suggestion
+        +new(component, message) CheckError
+        +with_suggestion(suggestion) CheckError
     }
-    BuildError *-- BuildErrorKind
-    BuildErrorKind ..> CheckReport
+    BuildError *-- BuildFailure
+    BuildFailure ..> CheckReport
     CheckReport *-- "*" CheckError
 ```
 
-`build()` agrège des `CheckError` (component/message/suggestion) → un échec de boot est
-**explicite et actionnable** (ex : "Database — connexion absente — appelez `.with_database()`").
+`validate()` ([`app/builder/checks.rs`](../../../runique/src/app/builder/checks.rs)) appelle
+`cross_validate()`. Hors dev, celle-ci remplit un `CheckReport` et renvoie
+`BuildError::check(report)` s'il contient au moins une erreur :
+
+| Composant | Condition |
+| --- | --- |
+| `Security` | `secret_key_is_weak(SECRET_KEY)` : vide, valeur par défaut ou moins de 32 caractères |
+| `PublicUrl` | reset de mot de passe ou admin actif, sans URL publique |
+| `Mailer` | reset de mot de passe actif, sans mailer dans le `.env` |
+| `ACME` (feature `acme`) | ACME actif, sans domaine ou sans email |
+
+En dev (`config.dev`), `cross_validate()` ne vérifie rien.
 
 ## Config builders (staging)
 
-[`app/staging/`](../../../runique/src/app/staging/) — chacun est un builder fluent passé à
-`.middleware(|m| ...)` / `.with_csp(|c| ...)` :
+[`middleware/config/`](../../../runique/src/middleware/config/) : chaque builder reçoit sa valeur
+par défaut dans une closure de [`MiddlewareStaging`](../../../runique/src/app/staging/middleware.rs),
+elle-même passée à `.middleware(|m| ...)`.
 
 ```mermaid
 classDiagram
-    class CspConfig { +script_src/style_src/... +build() SecurityPolicy }
-    class HostConfig { +Vec~String~ hosts +build() HostPolicy }
-    class CorsConfig { +Vec~String~ origins +bool allow_credentials +u64 max_age_secs }
-    class PermissionsPolicyConfig { +allow/deny/allow_self par feature +build() PermissionsPolicy }
-    class TrustedProxiesConfig { +cidr / private_networks / none +build() TrustedProxies }
+    class CspConfig {
+        -SecurityPolicy policy
+        +policy(SecurityPolicy) Self
+        +with_upgrade_insecure(bool) Self
+        +default_src / scripts / styles / images / fonts
+        +connect / objects / media / frames
+        +frame_ancestors / base_uri / form_action
+        +get_policy() SecurityPolicy
+    }
+    class HostConfig {
+        -Vec~String~ hosts
+        -Option~bool~ enabled
+        +host(h) Self
+        +hosts(v) Self
+        +enabled(bool) Self
+    }
+    class CorsConfig {
+        -Vec~String~ origins
+        -bool allow_credentials
+        -u64 max_age_secs
+        +origin(o) Self
+        +any_origin() Self
+        +allow_credentials(bool) Self
+        +max_age(secs) Self
+        ~layer() CorsLayer
+    }
+    class PermissionsPolicyConfig {
+        -PermissionsPolicy inner
+        +deny(feature) Self
+        +allow_self(feature) Self
+        +allow_any(feature) Self
+        +allow(feature, origins) Self
+        ~build() PermissionsPolicy
+    }
+    class TrustedProxiesConfig {
+        -Vec~IpAddr~ exact
+        -Vec~(IpAddr, u8)~ cidrs
+        +private_networks() Self
+        +proxy(ip) Self
+        +cidr(cidr) Self
+        +none() Self
+        ~build() TrustedProxies
+    }
+    class CompressionConfig {
+        -bool enabled
+        -u64 min_size
+        -CompressionLevel level
+        +enabled(bool) Self
+        +min_size(bytes) Self
+        +level(CompressionLevel) Self
+        ~layer() Option~CompressionLayer~
+    }
     CspConfig ..> SecurityPolicy
     HostConfig ..> HostPolicy
     PermissionsPolicyConfig ..> PermissionsPolicy
     TrustedProxiesConfig ..> TrustedProxies
 ```
 
-Ces builders (staging) produisent les structs runtime de [../middleware/securite.md](../middleware/securite.md).
+| Méthode de `MiddlewareStaging` | Ce qui est rangé |
+| --- | --- |
+| `with_csp(f)` | `security_policy = Some(csp.policy)` |
+| `with_allowed_hosts(f)` | `allowed_hosts = hosts` ; `enable_host_validation = enabled`, sinon `!dev && hosts non vide` |
+| `with_cors(f)` | `cors_config = Some(..)` |
+| `with_permissions_policy(f)` | `permissions_policy = Some(config.build())` |
+| `with_trusted_proxies(f)` | `trusted_proxies_config = Some(..)` |
+| `with_compression(f)` | `compression_config = ..` |
+
+Au `build()` ([`app/builder/build.rs`](../../../runique/src/app/builder/build.rs)), `SecurityPolicies`
+reçoit la CSP (sans `upgrade-insecure-requests` en dev, avec les hashes HTMX si l'admin est actif),
+`HostPolicy::new(allowed_hosts, enable_host_validation)`, la Permissions-Policy (défaut si absente)
+et `TrustedProxies` : la config explicite si elle existe, sinon
+`TrustedProxies::default_for_edge(acme_enabled)`.
+
+Ces structs runtime sont décrites dans [../middleware/securite.md](../middleware/securite.md).
 
 ## Anomalies / flux suspects
 
-### 🟡 CFG1 (rappel) — `secret_key` vide = warning, pas `CheckError` — ✅ CORRIGÉ
-**Corrigé (2.1.21).** `secret_key_is_weak()` (vide ‖ défaut ‖ < 32 car.) ; `cross_validate`
-refuse le boot en prod. En debug : warning seulement.
+### ✅ CFG1 — clé secrète faible : corrigé
 
-### 🟢 Boot validation = audit clean
-`BuildError` + `CheckReport` donnent des échecs de démarrage explicites avec suggestion.
-Bon design (fail-fast au boot plutôt qu'erreurs runtime opaques).
+`secret_key_is_weak()` ([`config/server.rs`](../../../runique/src/config/server.rs)) couvre vide,
+valeur par défaut et moins de 32 caractères ; `cross_validate()` refuse le boot hors dev.
+`ServerConfig::from_env` affiche en plus un avertissement (`SECRET_KEY_DEFAULT`) quand
+`SECRET_KEY` manque ou vaut la valeur par défaut, en dev comme en prod. Une clé présente mais
+trop courte n'est signalée qu'hors dev, par `cross_validate()`.
+
+### 🟢 Boot validation
+
+`BuildError` + `CheckReport` donnent des échecs de démarrage explicites, avec suggestion.

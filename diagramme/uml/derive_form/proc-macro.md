@@ -20,24 +20,25 @@ Flux `extend!{}` : `runique_dsl::extend::ExtendDsl` → `derive_form/extend_sche
 classDiagram
     class FormFieldDecl {
         +Ident name
-        +FormFieldKind kind
+        +FormFieldType field_type
         +Vec~FormFieldAttr~ attrs
     }
-    class FormFieldKind {
+    class FormFieldType {
         <<enum>> text/email/password/richtext/textarea/url/int/bigint/i8/i16/u32/u64/
         float/f32/decimal/percent/bool/date/time/datetime/timestamp/timestamp_tz/
         image/audio/video/document/file/color/slug/uuid/json/json_binary/binary/var_binary/
         blob/ip/cidr/mac_address/interval/choice/radio/checkbox/multichoice/char/phone
         +is_list() checkbox|multichoice
+        +column_type(…) FieldType
     }
     class FormFieldAttr {
-        <<enum>> Required/Nullable/NoHash/MaxLength/MinLength/Min/Max/MinF/MaxF/Default/
-        UploadTo/MaxSize/Rows/Step/EnumRef/AutoNow/AutoNowUpdate/Unique/Readonly/
-        Label(String)/Skip/RenamedFrom(String)
+        <<enum>> Required/Nullable/NoHash/MaxLength/MinLength/Min/Max/MinF/MaxF/
+        MaxDigits/DecimalPlaces/Default/UploadTo/MaxSize/Rows/EnumRef/AutoNow/
+        AutoNowUpdate/Unique/Readonly/Label(String)/Skip/ChangedFrom(String)
     }
     class PkDef { +Ident name +PkType ty }
     class PkType { <<enum>> I32/I64/Uuid }
-    FormFieldDecl "1" *-- "1" FormFieldKind
+    FormFieldDecl "1" *-- "1" FormFieldType
     FormFieldDecl "1" *-- "*" FormFieldAttr
 ```
 
@@ -48,7 +49,8 @@ classDiagram
 + `nullable` interdit, `nullable` sur `auto_now` interdit, type non texte sans
 `required`/`nullable`/`default` interdit), listes (`validate_list` : enum obligatoire, seuls
 `required`/`enum`/`label`), enums entiers (`validate_int_values` : une valeur par variante, dans
-les limites, sans doublon), `belongs_to` (action `ON DELETE` obligatoire, `[no_action]` permis s'il
+les limites, sans doublon), `renamed_from` refusé avec un message qui renvoie vers
+`changed_from` (`validate_changed_from`), `belongs_to` (action `ON DELETE` obligatoire, `[no_action]` permis s'il
 est écrit ; `validate_belongs_to` : colonne déclarée, `set_null` ⇒ `nullable`), `fk(...)` refusé avec un message qui renvoie vers `belongs_to`.
 
 ## AST — représentation universelle (ce que le générateur consomme)
@@ -58,6 +60,7 @@ classDiagram
     class ModelInput {
         +Ident name
         +String table
+        +Option~String~ changed_from
         +PkDef pk
         +Vec~EnumDef~ enums
         +Vec~FieldDef~ fields
@@ -68,35 +71,52 @@ classDiagram
     }
     class FieldDef {
         +Ident name
-        +FormFieldKind kind
+        +FormFieldType field_type
         +Option~Ident~ enum_ref
         +Vec~FieldOption~ options
         +column_type() FieldType
     }
     class FieldType {
-        <<enum>> String/Text/Char/Varchar/I8/I16/I32/I64/U32/U64/F32/F64/Decimal/Bool/
-        Date/Time/Datetime/Timestamp/TimestampTz/Uuid/Json/JsonBinary/Binary/VarBinary/
-        Blob/Enum/Inet/Cidr/MacAddress/Interval
+        <<enum>> String/Text/Char/Varchar(u32)/I8/I16/I32/I64/U32/U64/F32/F64/
+        Decimal(Option)/Bool/Date/Time/Datetime/Timestamp/TimestampTz/Uuid/Json/
+        JsonBinary/Binary(Option)/VarBinary(u32)/Blob/Enum(Ident)/Inet/Cidr/MacAddress/Interval
     }
     class FieldOption {
         <<enum>> Required/Nullable/Unique/Default/MaxLen/MinLen/Max/Min/MaxF/MinF/
-        AutoNow/AutoNowUpdate/Readonly/Label(String)/File(kind,upload_to)/MaxSize
+        DecimalLen(max_digits,decimal_places)/AutoNow/AutoNowUpdate/Readonly/
+        Label(String)/File(upload_type,upload_to)/MaxSize
     }
-    class FileKind { <<enum>> Image/Document/Any }
-    class EnumDef { +Ident name +Vec~EnumVariant~ variants +EnumBackingType }
+    class UploadType { <<enum>> Image/Audio/Video/Document/Any }
+    class EnumDef { +Ident name +EnumBackingType backing_type +Vec~EnumVariant~ variants }
+    class EnumVariant {
+        +Ident name
+        +Option~Lit~ value / label
+        +Option~String~ changed_from
+        +db_str() / int_value() / display_str()
+    }
     class EnumBackingType { <<enum>> Auto/I8/I16/I32/I64 }
+    class MetaDef {
+        +ordering / unique_together / indexes
+        +verbose_name / verbose_name_plural
+        +Option~Ident~ owner / label
+        +bool managed
+    }
     class RelationDef {
-        <<enum>> BelongsTo(model,via,on_delete,on_update)/HasMany/HasOne/ManyToMany
+        <<enum>> BelongsTo(model,via,on_delete,on_update)/HasMany(model,via,as_name)/
+        HasOne(model,via,as_name)/ManyToMany(model,through,via,to,as_name)
+        +name() Ident
     }
     class FkAction { <<enum>> NoAction/Cascade/SetNull/Restrict/SetDefault }
     ModelInput "1" *-- "*" FieldDef
     ModelInput "1" *-- "*" EnumDef
     ModelInput "1" *-- "*" RelationDef
     ModelInput "1" *-- "1" PkDef
+    ModelInput "1" *-- "0..1" MetaDef
     EnumDef *-- EnumBackingType
+    EnumDef "1" *-- "*" EnumVariant
     FieldDef "1" *-- "*" FieldOption
     FieldDef ..> FieldType : column_type()
-    FieldOption ..> FileKind
+    FieldOption ..> UploadType
     RelationDef ..> FkAction
 ```
 
@@ -113,14 +133,15 @@ flowchart LR
     GEN --> ENT[Entity SeaORM + Relation écrit à la main]
     GEN --> BEH[ActiveModelBehavior auto_now]
     GEN --> ENU[enums texte/entiers + form_value]
-    GEN --> FORM[AdminForm + admin_from_form]
+    GEN --> FORM["{Model}ModelForm + admin_from_form / admin_partial_update"]
     GEN --> SCH[schema → ModelSchema]
-    GEN --> LST[listes : sous-module entité, champ/set_champ/load_champ, List + HasLists, admin_save_lists]
+    GEN --> META[impl ModelMeta]
+    GEN --> LST["listes : pub mod {champ} (entité {table}_{champ}),<br/>{champ}() / set_{champ} / load_{champ}, List + HasLists,<br/>admin_save_lists / admin_list_values"]
     REG[registry.rs phantom builtins] --> EXTG
 
     SRC2[DSL extend! fields:] --> EXT[runique_dsl : ExtendDsl]
     EXT --> EXTG[extend_schema.rs]
-    EXTG --> ENT2[Entity SeaORM complet + AdminForm]
+    EXTG --> ENT2["Entity SeaORM complet + {Model}ModelForm + impl ModelMeta"]
 
     DSL -.même parseur.-> CLI[runique makemigrations]
 ```
@@ -153,8 +174,8 @@ Le parser émet `syn::Error::new(span, msg)` → `compile_error!` pointé sur le
 visible inline dans rust-analyzer. Bonne ergonomie, rien à corriger.
 
 ### 🟢 DF3 — Générateur : `let _ = write!(buf, …)` = bénins
-Les ~308 `let _ =` du générateur/parsers écrivent dans une `String` (infaillible). Pas des
-erreurs avalées.
+Les `let _ = write!(…)` du générateur/parsers écrivent dans une `String` (infaillible). Pas des
+erreurs avalées. (Le nombre exact n'a pas été recompté.)
 
 ### 🟢 DF4 — v1 supprimée, parité v2 fermée (2026-08)
 Le retrait de la grammaire v1 a révélé que v2 avait été livrée incomplète : trois vrais bugs
@@ -169,8 +190,8 @@ dans `form_field_to_field_def()` → **aucun effet** sur la validation/le schém
 La contrainte FK venait de `fk(table.col)` côté macro et de `belongs_to [action]` côté CLI ;
 `belongs_to` jetait ses actions dans la macro et visait `Column::Id` en dur. `belongs_to` est
 désormais la seule source (contrainte + relation), vers la vraie table et la vraie PK, avec ses
-actions ; `fk()` est refusé. `table_to_module` (pluriel deviné) et les pivots implicites
-supprimés.
+actions ; `fk()` est refusé. L'ancien `table_to_module` (pluriel deviné) et les pivots
+implicites ont été supprimés.
 
 ### ✅ CORRIGÉ (2026-10-06) — enums entiers sans valeur stockés à 0
 `Priority: i32 [Low, High]` donnait `num_value = 0` aux deux variantes (`_ => 0`,

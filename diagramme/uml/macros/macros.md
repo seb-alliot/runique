@@ -9,16 +9,19 @@ Module surtout déclaratif (`macro_rules!`) + quelques types support générique
 ```mermaid
 classDiagram
     class Objects~E~ {
-        +PhantomData~E~
+        -PhantomData~E~ _phantom
         +new() const
-        +all/filter/get/create… (API Django-like)
+        +all / filter / exclude / filter_many / exclude_many
+        +get / get_optional / get_or_404 / count
     }
     class RuniqueQueryBuilder~E~ {
-        +Select~E~ query
-        +all(db) / first / one / count
-        +filter / exclude / order_by / limit …
+        -Select~E~ query
+        +all(db) / first / one / count / get_or_404
+        +filter / filter_by_gate / exclude / filter_many / exclude_many
+        +order_by_asc / order_by_desc / asc / desc / order_by_random / order_by_expr
+        +limit / offset / join / left_join / also_related / into_select
     }
-    class Queryable { <<trait>> }
+    class Queryable { <<trait>> +objects() RuniqueQueryBuilder }
     class HasLists { <<trait>> +type List }
     class ListField~O,C,V~ {
         +has(v) / has_any(vs) / has_all(vs) Condition
@@ -30,7 +33,8 @@ classDiagram
 ```
 
 Macros associées :
-- `impl_objects!` — génère `Model::objects` (point d'entrée `Objects<E>`).
+- `impl_objects!` — ajoute la constante `Entity::objects` (point d'entrée `Objects<E>`) :
+  `Entity::objects.filter(...).all(&db).await`.
 - `search!{}` / `search_cond!` / `search_munch!` / `search_apply_op!` — DSL de filtres
   composables → `Condition` SeaORM (op `eq/like/gt/in/...`). Voir [filter.rs](../../../runique/src/macros/database/filter.rs).
   `contains` / `icontains` / `startswith` / `endswith` prennent la valeur **littéralement**
@@ -50,11 +54,11 @@ flowchart LR
     UP["urlpatterns!{ #quot;/path#quot; => view }"] --> RT[Router Axum]
     UP --> REG[register_url: nom → path reverse]
     V["view!"] --> H[handler GET/POST]
-    REG --> TAG["{% url %} Tera"]
+    REG --> TAG["{% link #quot;nom#quot; %} Tera"]
 ```
 
-- `urlpatterns!{}` — déclare les routes (`"/x" => view`, `[get:…, post:…]`), peuple le
-  registre d'URL nommées (reverse `{% url %}`).
+- `urlpatterns!{}` — déclare les routes (`"/x" => view, name = "…"`), peuple le
+  registre d'URL nommées (reverse `{% link "nom" %}`, fonction Tera `link`).
 - `view!` ([get_post.rs](../../../runique/src/router/get_post.rs)) — sépare handlers GET/POST.
 - `register_url` / `router_ext` — extension du Router + enregistrement reverse.
 
@@ -64,15 +68,16 @@ flowchart LR
 flowchart TB
     subgraph context
       CS[context_update! / context!]
-      FL["success!/error!/info!/warning! (flash)"]
-      IE[impl_error! → From pour AppError]
+      FL["success!/error!/info!/warning! / flash_now! (flash)"]
+      IE[impl_from_error! → From pour AppError]
     end
     subgraph forms
-      EK[define_enum_kind! → GeneratedField + From~Field~ GenericField]
+      EK["define_enum_field! → GeneratedField + From&lt;Field&gt; for GenericField"]
+      DF[delegate_to_field! → dispatch sur la variante]
       IFA["impl_form_access!(model) → register_fields+customize hook"]
     end
     subgraph template
-      CT[const_template! / tags Tera static·media·url]
+      CT["tpl! / tpls! (const_template.rs) : include_str! des templates Runique"]
     end
 ```
 
@@ -83,6 +88,6 @@ flowchart TB
 expansions écrivent dans des `String` (infaillible) — bénins (déjà classés).
 
 ### 🟡 Rappel F1 — `customize` câblé seulement sur `impl_form_access!(model)` — ✅ VÉRIFIÉ (voulu)
-Les forms non-`model` (arms `()`/`($field)`) ne déclenchent pas `customize` — comportement
+Les forms non-`model` (bras `()`) ne déclenchent pas `customize` — comportement
 voulu. Arm `(model)` dupliqué mort supprimé en 2.1.21. Voir
 [../forms/formulaires.md](../forms/formulaires.md).

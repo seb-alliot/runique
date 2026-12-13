@@ -2,7 +2,7 @@
 
 ## Séquence : login authentifié
 
-[`auth/session.rs:192`](../../runique/src/auth/session.rs#L192)
+[`auth/session.rs:264`](../../runique/src/auth/session.rs#L264) (`login`)
 
 ```mermaid
 sequenceDiagram
@@ -11,17 +11,19 @@ sequenceDiagram
     participant M as CleaningMemoryStore
     participant DB as RuniqueSessionStore
 
-    H->>S: existing? logout si user différent
-    H->>S: cycle_id() si élévation de privilège (anti-fixation)
+    Note over H: can_sign_in() faux → Err(CannotSignIn), rien d'écrit
+    H->>S: existing? logout si user différent (échec → login refusé)
+    H->>S: si élévation de privilège : cycle_session_id() (anti-fixation, un essai de plus)<br/>puis rotate_csrf_token()
     H->>S: insert(session_version, user_id)
     Note over S: l'identité seule : le compte est relu à chaque requête
-    H->>S: set_expiry(24h)
+    H->>S: set_expiry(OnInactivity(auth_session_ttl_secs())) — 24 h par défaut
     H->>S: save() → persist_to_db → upsert_session
     Note over M,DB: upsert INSERT (session_id=uuid_B, session_data chiffré)<br/>on_conflict update [SessionData, ExpiresAt]
     H->>DB: create(cookie_id, user_id, session_id=uuid_A, expires)
     Note over DB: create arrive en CONFLIT (ligne déjà insérée)<br/>on_conflict update [UserId, ExpiresAt] — PAS session_id<br/>⇒ session_id final = uuid_B, déterministe (pas de divergence)
-    alt exclusive_login
+    alt ExclusiveLogin::On ou Strict
         H->>DB: invalidate_other_sessions(user_id, keep=cookie_id)
+        Note over H,DB: échec : tracé en On, login refusé en Strict
     end
 ```
 
@@ -34,8 +36,8 @@ sequenceDiagram
 
 ## Séquence : fermeture des sessions d'un compte
 
-[`auth/session.rs:380`](../../runique/src/auth/session.rs#L380),
-[`auth/password.rs`](../../runique/src/auth/password.rs)
+[`engine/core.rs:90`](../../runique/src/engine/core.rs#L90) (`close_user_sessions`),
+[`auth/password.rs`](../../runique/src/auth/password.rs) (reset)
 
 ```mermaid
 sequenceDiagram
@@ -45,9 +47,10 @@ sequenceDiagram
     participant V as Requête volée (cookie d'avant)
     participant A as auth_middleware
 
-    R->>U: session_version + 1 (dans la transaction du reset)
-    R->>S: supprime les lignes du compte
-    Note over R: refus de la base : tout est annulé, sessions intactes
+    R->>U: session_version + 1 (dans la transaction pour le reset)
+    R->>S: supprime les lignes du compte (store DB seulement :<br/>invalidate_all, ou revoke_in_transaction au reset)
+    Note over R: reset : refus de la base → tout est annulé, sessions intactes
+    R->>R: forget_user_sessions (copies en mémoire)
     V->>A: requête
     A->>U: relit le compte (déjà fait à chaque requête)
     alt version de la session différente

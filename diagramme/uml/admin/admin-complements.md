@@ -10,7 +10,7 @@ Complément de [admin-resource-permissions.md](admin-resource-permissions.md).
 classDiagram
     class AdminConfig {
         +String prefix
-        +bool hot_reload / enabled
+        +bool enabled
         +String site_title
         +Option~String~ view_site_url
         +AdminTemplate templates
@@ -26,18 +26,30 @@ classDiagram
     }
     class AdminStaging {
         +AdminConfig config
-        +AdminSite site
-        +String mount_prefix
-        +Vec~DeclaredAdminRoute~ declared_routes
+        +bool enabled
+        +bool robots_txt
+        +Option~String~ sitemap_url
+        ~Vec~DeclaredAdminRoute~ declared_routes
+        ~Vec~String~ public_route_paths
+        ~String mount_prefix
+        ~AdminSite site
         +path() ≠ prefix()
-        +register / accounts_users
-        +with_rate_limiter / with_login_guard / templates
+        +site(f) / templates(f)
+        +with_rate_limiter / with_login_guard
         +page_size / filter_size / search_max_len
-        +view_site_url / sitemap / no_robots_txt
+        +site_title / resource_order / view_site_url
+        +sitemap / no_robots_txt / enable / disable
+        ~public_prefix() String
+    }
+    class AdminSite {
+        +register(ModelAdmin)
+        +accounts_users(ModelAdmin)
     }
     AdminStaging *-- AdminConfig
     AdminStaging *-- AdminSite
 ```
+
+Les modèles s'enregistrent sur `AdminSite`, via `.site(|s| s.register(…))`.
 
 Deux segments indépendants : `path()` = où vit l'admin (`/admin`) ;
 `prefix()` = ce qu'on met devant (`/secret` → `/secret/admin`). Ils ne
@@ -60,15 +72,19 @@ classDiagram
         +ModelBlocks blocks
         +Overrides~GlobalBlock~ global_blocks
         +HashMap~Page,String~ page_stylesheets
-        +with_list / with_detail / … (pages)
-        +block / global_block / *_stylesheet
-        -page_for(page, model) &str
+        +with_dashboard / with_list / … / with_history_diff
+        +block / block_stylesheet
+        +global_block / global_block_stylesheet
+        +page_stylesheet
+        ~page_template(page) Option
+        ~page_for(page, model) &str
     }
     class ModelTemplates {
-        -ModelBlocks blocks
-        -HashMap~Page,String~ pages
-        -HashMap~Page,String~ page_stylesheets
-        +block / page / *_stylesheet
+        ~ModelBlocks blocks
+        ~HashMap~Page,String~ pages
+        ~HashMap~Page,String~ page_stylesheets
+        +block / block_stylesheet
+        +page / page_stylesheet
     }
     class Overrides~K~ {
         -HashMap~K,String~ html
@@ -86,9 +102,9 @@ classDiagram
     }
     class Page {
         <<enum>>
-        Login Dashboard List Create Edit Detail Delete
+        Login Dashboard List Create Edit Detail
         History HistoryDiff Rights Transfer
-        +per_model() bool  « List…Delete »
+        ~per_model() bool  « List Create Edit Detail »
     }
     class Block {
         <<enum>> blocs d'une page modèle
@@ -97,9 +113,9 @@ classDiagram
         <<enum>> layout + pages sans modèle
     }
     class PageSheets {
-        +build(templates, models, statics)
-        +without_integrity()  « dev »
-        +of(page, resource) &[ServedStylesheet]
+        ~build(templates, models, statics)
+        ~without_integrity()  « dev »
+        ~of(page, resource) &[ServedStylesheet]
     }
     AdminTemplate *-- "*" PathAdminTemplate
     AdminTemplate *-- Overrides
@@ -112,7 +128,8 @@ classDiagram
 
 Priorité, pour une page comme pour un bloc : **modèle > global > Runique**
 (`page_for`, `Block::resolve`). Une page ne se remplace par modèle que si
-`Page::per_model()` (List, Create, Edit, Detail, Delete) ; sinon refus au boot.
+`Page::per_model()` (List, Create, Edit, Detail) ; sinon refus au boot.
+`ModelBlocks` est l'alias de `Overrides<Block>`.
 Les feuilles de style sont résolues et hashées **au boot** (`PageSheets`), sans
 `integrity` en développement (`without_integrity`), servies par page + ressource
 courante via `chrome()`.
@@ -120,7 +137,7 @@ courante via `chrome()`.
 ### Contrôles des surcharges au boot
 
 Toujours actifs quand l'admin est activé, **quel que soit `RUNIQUE_ENV` ou `DEBUG`**
-([`app/builder/build.rs`](../../../runique/src/app/builder/build.rs),
+([`app/builder/templates.rs`](../../../runique/src/app/builder/templates.rs),
 [`assemble.rs`](../../../runique/src/admin/template/assemble.rs)) :
 
 ```mermaid
@@ -130,11 +147,14 @@ sequenceDiagram
     participant T as TemplateLoader
     participant P as Tera vierge
 
+    Note over B: write_admin_blocks
     B->>A: check_replaced_views(models, routes Detail déclarées)
     Note over A: une vue remplacée par template ET par route → refus
     B->>A: dispatch(templates, models) → config.block_dispatch
     Note over A: page globale-seulement remplacée par modèle → refus
+    Note over B: load_templates
     B->>T: init_with_integrity (blocs écrits en include modèle > global > Runique)
+    Note over B: check_admin_pages
     B->>A: missing_pages(templates, models, loaded)
     Note over A: page surchargée (htmx compris) absente de Tera → refus, page + chemin nommés
     B->>T: load_without_replacements (config clonée, block_dispatch vidé)
@@ -146,7 +166,7 @@ sequenceDiagram
 Clés permises pour une page : celles que lit la page Runique d'origine
 (`get_template_variables` sur le Tera vierge), plus `provided_unread(page)` —
 clés de requête (`REQUEST_KEYS`), sections de traduction `admin_<section>_*`,
-`page` (List), `resource_key` (Create/Edit/Delete/Rights) — plus `__tera_context`.
+`page` (List), `resource_key` (Create/Edit/Rights) — plus `__tera_context`.
 Tera refuse déjà lui-même, au chargement, un filtre / test / fonction / composant
 inconnu ou un `include` absent ; une variable, il ne la refuse qu'au rendu : d'où ce contrôle.
 
@@ -157,6 +177,7 @@ inconnu ou un `include` absent ; une variable, il ne la refuse qu'au rendu : d'o
 ```mermaid
 classDiagram
     class ListContext {
+        +resource / resource_links / current_page
         +Vec~ListEntry~ entries
         +visible_columns / sortable_columns / column_labels
         +HashMap filter_values  « col → Vec~FilterOption~ »
@@ -166,10 +187,14 @@ classDiagram
         +HashMap~col,Pager~ filter_pagers
         +Option~Pager~ filter_size_pager
         +u64 total / page / page_count / page_size
+        +search / sort_by / sort_dir / sort_dir_toggle
+        +rich_fields / group_actions / bulk_delete / filter_qs
         +size_qs / filter_nav_qs / filter_nav / return_qs
     }
     class ListEntry {
-        +id / values / links
+        +String id
+        +Value values
+        +RowLinks links
         +Option~String~ taken_by
         +Option~AccountSummary~ account
     }
@@ -191,10 +216,15 @@ classDiagram
         +Vec~String~ groups
     }
     class DetailContext {
+        +resource / resource_key / current_page / object_id
         +Value entry
         +Vec detail_columns  « ordre de la fiche »
-        +Option~AccountSummary~ account
+        +rich_fields / list_url / links
         +Option reset_password_url
+        +rank_choices / current_rank / rank_url / rights_url
+        +memberships / memberships_url
+        +transfer_receivers / transfer_url
+        +Option~AccountSummary~ account
     }
     ListContext *-- "*" ListEntry
     ListContext *-- "*" Pager
@@ -206,12 +236,13 @@ classDiagram
 - Tailles : liste (`per_page`) et filtres (`fsize`) bornées à `PER_PAGE_OPTIONS`
   (10/25/50/100) ; une taille libre de l'URL est ignorée.
 - `AccountSummary` (rang + groupes, lecture seule) : chargé par `account_summaries`
+  ([`router/account/summary.rs`](../../../runique/src/admin/router/account/summary.rs))
   pour la liste et la fiche des comptes, en deux requêtes par page.
 - `detail_columns` : colonnes de la liste dans leur ordre, puis celles du formulaire,
   dates et heures en dernier (`ModelAdmin::detail_columns`).
-- `admin_page_context(req, admin, site, page, resource)` : une route déclarée `admin`
+- `admin_page_context(req, admin, site, page, current_resource)` : une route déclarée `admin`
   reçoit le chrome (feuilles, menu avec droits, barre du haut) sans aucun droit en plus.
-- La page de connexion porte un lien « ← Retour au site » (`site_url`, soit `.view_site_url(…)`, défaut `/`).
+- La page de connexion porte un lien « ← Retour au site » (`site_url` = `view_site_href()`, soit `.view_site_url(…)`, défaut `/`).
 
 ## Middleware admin
 
@@ -225,12 +256,13 @@ sequenceDiagram
     participant DR as declared_route_access
     participant H as handler
 
-    R->>LU: session → user_id
-    LU->>LU: relit compte + groupes + droits en DB, compare session_version
+    R->>LU: session → user_id (retire le CurrentUser du middleware Auth)
+    LU->>LU: fresh_user : compte (can_sign_in), session_is_current, load_rights
     Note over LU: pas de cache process-local (AM4 sans objet)
-    LU-->>R: Extension~CurrentUser~ si actif + (rang>Lambda ‖ staff)
+    LU-->>R: CurrentUser injecté si can_access_admin (rang>Lambda ‖ staff)
+    Note over LU: compte valide sans accès admin → message + redirect "/" ;<br/>compte disparu ou désactivé → session fermée ; DB illisible → 503
     R->>AA: can_access_admin ?
-    AA-->>AA: sinon redirect login
+    AA-->>AA: sinon redirect paths.login
     AA->>AA: insert AdminConstraint(user)
     Note over AA: le gate lit AdminConstraint, jamais req.user mutable
     R->>DR: routes déclarées `admin` hors préfixe
@@ -242,8 +274,10 @@ muter `req.user` sans influencer le gate.
 
 ## History (audit)
 
-[`auth/history.rs`](../../../runique/src/auth/history.rs) — écrit par `save_as`
-**dans la même transaction** que l'écriture (admin et `save_as` projet).
+[`auth/history.rs`](../../../runique/src/auth/history.rs) — table `eihwaz_history`. Écrit par
+`log_action`, **dans la même transaction** que l'écriture (`trace` dans
+[`auth/gate/save.rs`](../../../runique/src/auth/gate/save.rs)), ainsi que par les rangs, droits,
+groupes, transferts et le reset de mot de passe.
 
 ```mermaid
 classDiagram
@@ -253,7 +287,7 @@ classDiagram
         +&str object_repr / action
         +Option summary / batch_id
     }
-    class HistoryModel {
+    class HistoryEntry["history::Model"] {
         +i64 id
         +String resource_key / object_pk / object_repr
         +String action / username
@@ -266,14 +300,16 @@ classDiagram
         +ReadableColumns readable
         +bool label_readable
     }
-    ActionLog ..> HistoryModel : log_action
+    ActionLog ..> HistoryEntry : log_action
     RegisteredModel ..> HistoryScope : history_scope (read plein seulement)
 ```
 
-- `object_repr` : libellé figé au moment de l'action (lisible après rename/delete), max 255.
-- Pas de FK sur `user_id` (audit survit à la suppression du compte) — **D2** à documenter.
-- `read_own` seul n'ouvre **pas** l'historique d'une ressource (impossible de savoir
-  à qui appartenait une ligne passée).
+- `object_repr` : libellé figé au moment de l'action (lisible après rename/delete), max
+  `OBJECT_REPR_MAX` = 255.
+- Pas de FK sur `user_id` : l'audit survit à la suppression du compte (voulu, voir D2 en faux positif
+  dans [anomalies.md](../../anomalies.md)).
+- `history_scope` exige `can_read` : `read_own` seul n'ouvre **pas** l'historique d'une ressource
+  (impossible de savoir à qui appartenait une ligne passée).
 
 ## Forms internes admin (bulk / confirm)
 
@@ -282,13 +318,21 @@ classDiagram
 
 ```mermaid
 classDiagram
-    class BulkForm {
-        +ids + action index
-        +from_form / register_fields
+    class BulkForm~E~ {
+        -Forms form
+        clés des lignes + index de l'action
+        +register_fields / from_form
     }
-    class ConfirmForm {
-        +confirmation CSRF-bound
-        +from_form / register_fields
+    class ConfirmForm~E~ {
+        -Forms form
+        aucun champ : jeton CSRF + nom
+        +register_fields / from_form
+    }
+    class RegisteredModel {
+        <<trait>>
+        +bulk(req, user, site_page_size) BulkOutcome
+        +create / edit / delete FormOutcome
+        +reset_password Option~Pk~
     }
     class BulkOutcome {
         <<enum>>
@@ -301,30 +345,34 @@ classDiagram
         Show(Value)
         Saved(Option~email~)
     }
-    BulkForm ..> BulkOutcome
-    ConfirmForm ..> FormOutcome
+    RegisteredModel ..> BulkForm : bulk
+    RegisteredModel ..> ConfirmForm : delete / reset
+    RegisteredModel ..> BulkOutcome
+    RegisteredModel ..> FormOutcome
 ```
 
 Les actions groupées ne portent **jamais** la valeur à écrire : l'URL/form ne
 nomme que l'index d'une `Action` déclarée (colonne + valeur fixées dans le builder).
-Sur la table comptes, rangs et `is_active` sont interdits en action groupée.
+Sur la table comptes, les drapeaux de rang (`RANK_FLAGS`) et `is_active` sont refusés au boot
+en action groupée (`ModelAdmin::validate`).
 
 ## Router — pages spéciales
 
 | Route | Rôle |
 |-------|------|
-| `…/rank` | POST changement de rang (gate + `Rang::cibles_gerables`) |
+| `…/{resource}/rank` | POST changement de rang (gate + `Rang::cibles_gerables`) |
+| `…/{resource}/bulk` | action groupée |
 | `…/{id}/rights` | grille de droits d'un admin ou d'un groupe |
 | `…/{id}/groups` | memberships compte ↔ groupes |
 | `…/{id}/transfer` | transfert de responsabilité de groupe |
 | `…/{id}/reset-password` | lien reset (gate `ResetPassword`, rang protégé) |
-| `…/history` | journal filtré par `history_scopes` |
+| `…/history`, `…/history/{id}` | journal filtré par `history_scopes`, puis une entrée |
 
 ## Anomalies / notes
 
 | ID | Note |
 |----|------|
-| **D2** | `user_id` history sans FK — voulu (survie audit) ; documenter |
-| **D3** | Index manquants possibles (`history` composite, `sessions.user_id`, `reset_tokens.expires_at`) — valider sous DB réelle |
+| **D2** | `user_id` history sans FK — voulu (survie audit) et documenté dans le code : faux positif |
+| **D3** | Migration à ajouter : index `eihwaz_sessions(user_id)` et `eihwaz_reset_tokens(expires_at)` ; `eihwaz_history` a déjà ses index |
 | **AM4** | Cache permissions process-local **supprimé** : droits relus à chaque requête admin |
 | Templates | Contrat de contexte : `chrome()` injecte `resources`, `nav`, `current_user`, `stylesheets`, messages i18n ; toute variable lue par une surcharge est vérifiée au boot |

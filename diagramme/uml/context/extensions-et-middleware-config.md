@@ -11,6 +11,7 @@ classDiagram
         +Option~CsrfToken~ csrf_token
         +Option~CspNonce~ csp_nonce
         +Option~CurrentUser~ current_user
+        +new()
         +with_engine/with_csrf_token/with_csp_nonce/with_current_user()
         +inject_request(req)
     }
@@ -31,15 +32,23 @@ classDiagram
         +bool enable_debug_errors
         +bool enable_cache
         +bool exclusive_login
-        +default() / from_env() / production() / development() / api()
+        +default() / custom() / from_env() / production() / development()
+        +with_debug_errors(bool) / with_cache(bool)
     }
 ```
 
-Défauts : `enable_debug_errors=true` (handler d'erreurs toujours monté — cf. faux positif E1),
-`enable_host_validation=true`, `enable_cache=true`, `exclusive_login=false`.
+| Constructeur | `enable_host_validation` | `enable_debug_errors` | `enable_cache` | `exclusive_login` |
+| --- | --- | --- | --- | --- |
+| `default()` / `custom()` / `production()` | true | true | true | false |
+| `from_env()` | false | true | `RUNIQUE_ENV` ≠ dev | false |
+| `development()` | false | true | false | false |
 
-`enable_csp`/`enable_header_security` retirés (2026-09-21) : plus rien ne les lisait dans le
-pipeline vivant (`applicator.rs`) — voir CX2 ci-dessous, et E2/E3 dans `anomalies.md`.
+`enable_debug_errors` vaut toujours true : le handler d'erreurs est toujours monté, `config.debug`
+décide du contenu. En pratique, `MiddlewareStaging::with_allowed_hosts` recalcule
+`enable_host_validation` (voir [../app/staging-configs-et-build-errors.md](../app/staging-configs-et-build-errors.md)).
+
+`enable_csp`/`enable_header_security` ont été retirés (2026-09-21) : plus rien ne les lisait
+dans le pipeline (`applicator.rs`). Voir CX2 ci-dessous.
 
 ## Helpers Tera & cache dev (fonctions)
 
@@ -48,16 +57,20 @@ pipeline vivant (`applicator.rs`) — voir CX2 ci-dessous, et E2/E3 dans `anomal
 ```mermaid
 flowchart LR
     subgraph Tera helpers
-      F["{% form ... %} / filtre form"]
-      S["{% static #quot;...#quot; %}"]
+      F["{% form.nom %} / {% form.nom.champ %} → filtre form"]
+      S["{% static #quot;...#quot; %} / {% runique_static %}"]
       M["{% media var %}"]
-      U["{% url #quot;name#quot; %} reverse"]
+      U["{% link #quot;name#quot; %} → fonction link (reverse)"]
+      C["{% csrf %} / {% messages %} / {% csp %} → include"]
       I["filtre static_integrity<br/>(hash SRI d'un chemin connu au rendu)"]
       DT["filtre display_time<br/>(date-heure / heure lisible, sans T ni fraction)"]
+      O["autres filtres : markdown, sanitize, plaintext, mask,<br/>format_date, humanize, csrf_field, urlencode(_strict)"]
     end
     DEV["dev_no_cache_middleware<br/>(Cache-Control: no-store en dev)"]
 ```
 
+Les balises sont réécrites par le préprocesseur de `templates/loader.rs`, les filtres et
+fonctions enregistrés par `register_asset_filters` (`templates/static_tera.rs`).
 `{% static "x" %}` reçoit son `integrity` au chargement du template, le chemin étant écrit en
 toutes lettres. `add_js` donne une liste connue au rendu : `js.html` passe par `| static` et
 `| static_integrity`. Ce filtre est enregistré à vide par `register_asset_filters`, puis remplacé
@@ -67,24 +80,20 @@ inconnu. Modifier un de ces fichiers demande un redémarrage. En développement
 
 `display_time` (et `display_datetime` côté Rust) : une seule mise en forme
 (`2026-11-06 14:58:32`) pour les listes, fiches et l'historique de l'admin ; toute autre
-valeur ressort inchangée.
+valeur ressort inchangée. `register_time_zone` réenregistre `display_time` avec le fuseau du site.
 
 Le refus des formulaires d'un autre site n'a pas d'option : aucun drapeau dans `MiddlewareConfig`.
 
 ## Anomalies / flux suspects
 
-### 🟡 CX2 — `enable_header_security=false` par défaut → CSP seule sans headers durcis
-**Historique complet** : le fix 2.1.21 (`from_config` : `enable_header_security = security.strict_csp`)
-pensait ranimer `STRICT_CSP` (stocké mais jamais consommé). En réalité, **rien ne lisait
-`enable_header_security` non plus** — `security_headers_middleware` (HSTS/X-Frame/COOP/CORP + CSP+nonce)
-tournait déjà **inconditionnellement** dans `applicator.rs`, indépendamment de ce flag. Le fix de 2.1.21
-a donc réanimé un flag pour alimenter un autre flag tout aussi mort, sans jamais vérifier le bout
-consommateur. Trouvé et nettoyé le 2026-09-21 : `enable_csp`/`enable_header_security`
-(`MiddlewareConfig`), `enable_header_security`/`with_header_security()` (`CspConfig`), et
-`strict_csp`/`STRICT_CSP` (`SecurityConfig`) supprimés — plus aucune trace, le comportement réel
-(headers toujours actifs) reste inchangé. **HSTS reste gaté** sur `should_emit_hsts()`
-(`enforce_https‖acme_enabled`) → pas de lock-in HTTPS sur un déploiement HTTP. Test `hsts_tests`.
+### ✅ CX2 — drapeaux de sécurité morts : retirés (2026-09-21)
+`security_headers_middleware` (slot 80 : HSTS/X-Frame/COOP/CORP + CSP avec nonce) tourne
+**sans condition** dans `applicator.rs`. Les drapeaux qui prétendaient le piloter
+(`enable_csp`/`enable_header_security`, `with_header_security()`, `strict_csp`/`STRICT_CSP`)
+ne lisaient rien et ont été supprimés. **HSTS reste conditionné** à `should_emit_hsts()`
+(`SecurityConfig`) → pas de verrouillage HTTPS sur un déploiement HTTP. Tests : `hsts_tests`
+(`config/security.rs`).
 
 ### Rappel CX1 — couplage extraction ↔ slots
-`RequestExtensions` doit poser engine/session/csrf sinon `Request::from_request` → 500
+`AEngine`, `Session` et `CsrfToken` doivent être posés, sinon `Request::from_request` → 500
 (cf. [request-pipeline.md](request-pipeline.md)).

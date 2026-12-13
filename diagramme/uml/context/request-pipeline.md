@@ -1,7 +1,7 @@
 # UML / Flux — Pipeline d'extraction `Request`
 
 Construction du contexte handler via `FromRequest` (body-consuming → **dernier** paramètre).
-[`http/request.rs:123`](../../../runique/src/http/request.rs#L123)
+[`http/request.rs:99`](../../../runique/src/http/request.rs#L99)
 
 ```mermaid
 sequenceDiagram
@@ -13,9 +13,9 @@ sequenceDiagram
     A->>FR: from_request(req, state)
     FR->>EX: get AEngine / CsrfToken / Session (obligatoires)
     Note over FR: absent → 500 (middleware non monté)
-    FR->>EX: get CspNonce / CurrentUser / HoneypotFieldName (optionnels)
+    FR->>EX: get CspNonce / CurrentUser / HoneypotFieldName / AdminConstraint (optionnels)
     FR->>FR: notices.get_all() → messages flash
-    FR->>FR: build tera::Context (debug, csrf masqué, csp_nonce,<br/>static, messages, current_user, og/icon, current_path)
+    FR->>FR: build tera::Context (debug, dev, lang, csrf_token masqué, timezone,<br/>csp_nonce, static_runique, messages, current_user,<br/>icon_image, og_image, current_path)
     FR->>FR: extract path_params, raw_query, query_params
     FR->>P: prisme_pipeline(req, state)
     P-->>FR: Prisme { data, csrf_valid }
@@ -27,11 +27,14 @@ sequenceDiagram
 | Extension | Posée par (slot) | Lue par `Request` |
 |-----------|------------------|-------------------|
 | `AEngine` | Extensions (0) | obligatoire |
-| `Session` | Session (50) | obligatoire |
-| `CsrfToken` | CSRF (60) | obligatoire |
-| `CspNonce` | SecurityHeaders/CSP (30/31) | optionnel |
-| `CurrentUser` | Auth (57) | optionnel |
-| `HoneypotFieldName` | AntiBot (65) | optionnel |
+| `Session` | Session (100) | obligatoire |
+| `CsrfToken` | CSRF (110) | obligatoire |
+| `CspNonce` | SecurityHeaders/CSP (80) | optionnel |
+| `CurrentUser` | Auth (107) ; remplacé par `load_admin_user` sous l'admin | optionnel |
+| `HoneypotFieldName` | AntiBot (115) | optionnel |
+| `AdminConstraint` | `admin_access` / `declared_route_access` (admin) | optionnel |
+
+Slots : [`app/staging/applicator.rs`](../../../runique/src/app/staging/applicator.rs).
 
 ## Anomalies / flux suspects
 
@@ -47,7 +50,7 @@ lors de toute modification de l'ordre des slots ([../app/builder-staging.md](../
 
 ## Méthodes de `Request` liées au pipeline
 
-- `form::<T>(nom)` : construit le formulaire, ne le remplit que si le nom revient.
+- `form::<T>(nom)` : construit le formulaire (`T: RuniqueForm`), ne le remplit que si le nom revient.
 - `db_atomic()` : ouvre une transaction à passer à `save`/`delete`.
 - `render(template)` : ajoute `csrf.js` une seule fois quand la page contient un champ
   `csrf_token` (`with_csrf_script`).

@@ -61,7 +61,7 @@ sequenceDiagram
             V->>FS: publish_uploads (staging vers destination)
             V->>T: commit
             alt commit OK
-                V->>FS: complete_uploads (l'ancien fichier reste)
+                V->>FS: complete_uploads (supprime l'ancien fichier si .replace(), sinon il reste)
             else commit KO
                 V->>FS: rollback_uploads (le fichier repart)
             end
@@ -72,17 +72,21 @@ sequenceDiagram
 
 ## Points clés du flux
 
-- **`csrf_middleware`** ([csrf.rs:75](../../runique/src/middleware/security/csrf.rs#L75)) :
+- **`csrf_middleware`** ([csrf.rs:87](../../runique/src/middleware/security/csrf.rs#L87)) :
   - GET/HEAD : strip `csrf_token` de l'URL (anti-fuite en query) + 302.
-  - POST/PUT/DELETE/PATCH avec header `X-CSRF-Token` → valide en `ct_eq`, 403 si KO.
-  - POST **form HTML sans header** : refusé (403) si le navigateur annonce un autre site
-    (`from_another_site`, [csrf.rs:203](../../runique/src/middleware/security/csrf.rs#L203)),
+  - Méthodes de `csrf_required` (tout sauf GET/HEAD) avec header `X-CSRF-Token` → démasqué puis
+    comparé en `ct_eq`, 403 si KO.
+  - **Formulaire HTML sans header** (urlencoded / multipart) : refusé (403) si le navigateur
+    annonce un autre site (`from_another_site`, [csrf.rs:257](../../runique/src/middleware/security/csrf.rs#L257)),
     sinon délégué à Prisme/`form()`.
   - JSON sans header → 403 `CSRF token required`.
   - `csrf_exempt` saute ces contrôles ; le jeton reste généré.
-- **`prisme_pipeline`** ([extractor.rs:63](../../runique/src/forms/prisme/extractor.rs#L63)) : aegis
+- **`prisme_pipeline`** ([extractor.rs:66](../../runique/src/forms/prisme/extractor.rs#L66)) : aegis
   (parse) → `check_csrf` (flag seulement, **ne rejette pas**). Sentinel et `GuardRules` n'existent plus.
-- **Enforcement réel** : `request.form(nom)` ([request.rs:467](../../runique/src/http/request.rs#L467))
+  Le dossier `.staging-*` de la requête (`StagingDir`) est supprimé quand la requête se termine ;
+  `sweep_stale_staging` retire à chaque envoi multipart les dossiers restés au-delà d'une heure
+  (`DIRECT_UPLOAD_GRACE_PERIOD`).
+- **Enforcement réel** : `request.form(nom)` ([request.rs:473-511](../../runique/src/http/request.rs#L473))
   pose `force_invalid = true` si CSRF KO → `is_save_allowed()` renvoie false, et
   pousse un message (`t("csrf.invalid_or_missing")`) dans `Forms.errors`. Seul le formulaire
   dont le nom revient (`runique_form`) subit ce contrôle : les autres de la page restent vierges.
@@ -90,7 +94,7 @@ sequenceDiagram
   `allow_get`/`allow_post` selon `request.method.is_safe()`. Détail :
   [../uml/forms/formulaires.md](../uml/forms/formulaires.md).
 - **`csrf.js`** : `request.render()` ajoute une seule balise par page contenant un champ
-  `csrf_token` (`with_csrf_script`, [request.rs:244](../../runique/src/http/request.rs#L244)),
+  `csrf_token` (`with_csrf_script`, [request.rs:202](../../runique/src/http/request.rs#L202)),
   aucune si la page le charge déjà.
 
 ## Anomalies / flux suspects
@@ -127,7 +131,8 @@ et `form()`). Audit interne clean (admin/login/`form()` gardent tous la CSRF ava
 
 ### 🔴 C3 — Aucun rollback du fichier commité quand la requête est rejetée — ✅ CORRIGÉ
 **Corrigé (2.1.21).** Conséquence de C1, résolue par le même fix : le staging non commité est
-purgé par `sweep_stale_staging` (TTL), échecs tracés (jamais avalés). Plus de fichier orphelin
+supprimé à la fin de la requête (`StagingDir`), et `sweep_stale_staging` rattrape ce qu'un arrêt
+brutal a laissé (grâce d'une heure) ; échecs tracés (jamais avalés). Plus de fichier orphelin
 en MEDIA_ROOT après un rejet (CSRF/honeypot/validation).
 
 ### 🟡 C4 — `csrf_gate` : module mort / commentaire trompeur — ✅ CORRIGÉ
@@ -154,19 +159,22 @@ est poussé dans `Forms.errors` dès la détection, avant le court-circuit — b
 token au `submit` (`runique/static/js/csrf.js`) pour réduire l'occurrence réelle
 (TTL session anonyme par défaut 10 min).
 
-### 🟠 C7 — Formulaire d'un autre site vers un handler à extracteur Axum — ✅ DURCI (2026-11-04)
-Un handler lisant son corps avec `Form<T>`/`Multipart` ne vérifie pas le jeton. Le middleware
-refuse désormais (403) un formulaire annoncé `cross-site` ou `same-site` par `Sec-Fetch-Site`,
-toujours actif. Reste ouvert : une requête sans cet en-tête (HTTP hors localhost, ancien
-navigateur) n'est arrêtée que par un jeton que ce handler doit vérifier lui-même. Sorties :
-`csrf_exempt`, ou `X-CSRF-Token` par `fetch`.
+### ⚪ C7 — Formulaire d'un autre site vers un handler à extracteur Axum — hors scope (contournement de contrat)
+Un handler lisant son corps avec `Form<T>`/`Multipart` sort du chemin Runique (`request.form()` +
+`ValidationForm`) : il définit lui-même sa chaîne et ne vérifie pas le jeton. Runique durcit
+quand même ce cas : le middleware refuse (403) un formulaire annoncé `cross-site` ou `same-site`
+par `Sec-Fetch-Site`, toujours actif. Une requête sans cet en-tête n'est arrêtée que par un jeton
+que ce handler doit vérifier lui-même. Classé « Hors scope : contournement du contrat » dans
+[../anomalies.md](../anomalies.md) (décision du 2026-12-13).
 
 ### 🟠 C8 — Fichier et ligne d'un même `save` désaccordés — ✅ CORRIGÉ (2026-11-02)
 Le fichier est déplacé dans la transaction, entre l'écriture et le commit (`write_with_uploads`,
-[form.rs:65](../../runique/src/forms/form.rs#L65)) : une écriture refusée ne publie rien, et un
+[form.rs:74](../../runique/src/forms/form.rs#L74)) : une écriture refusée ne publie rien, et un
 lecteur ne voit jamais de ligne sans son fichier. Risque résiduel : arrêt brutal ou commit perdu
 après le déplacement, ou transaction du handler quittée sans commit → fichier orphelin, jamais de
-lien cassé. Runique ne supprime plus le fichier remplacé.
+lien cassé (limite documentée dans la doc des champs fichier, Runique ne peut pas la couvrir).
+Le fichier remplacé est gardé par défaut ; `.replace()` (champ à un seul fichier) le supprime
+après le commit.
 
 ### 🟠 C9 — Page à plusieurs formulaires — ✅ CORRIGÉ (2026-11-03)
 Remplir chaque formulaire depuis le même corps recopiait les valeurs et l'erreur CSRF d'un

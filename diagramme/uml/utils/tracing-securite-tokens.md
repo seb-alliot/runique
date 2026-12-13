@@ -19,16 +19,19 @@ classDiagram
         +Option~TemplatesTracing~ templates
         +Option~ErrorsTracing~ errors
         +Option~BuilderTracing~ builder
-        +Vec~LogOutput~ outputs
-        +output()/external()/dev()
+        -Vec~LogOutput~ outputs
+        -bool external / manual
+        +new() / subscriber_level / output / external / manual / dev
+        +forms / middleware / … / builder (closures par domaine)
+        +with_env_levels()
         +init_subscriber() Vec~WorkerGuard~
     }
     class LogOutput {
-        <<enum>> Stdout / File(path,rotation) / Custom(LogSink)
+        <<enum>> Stdout / File(path, rotation) / Custom(Arc~dyn LogSink~)
     }
-    class LogRotation { <<enum>> Daily / Hourly / Never }
-    class LogSink { <<trait>> +emit(LogRecord) }
-    class LogRecord { +level +target +fields… }
+    class LogRotation { <<enum>> Daily (défaut) / Hourly / Never }
+    class LogSink { <<trait>> +log(&LogRecord) }
+    class LogRecord { +Level level +&str target +file / line +String message +fields }
     RuniqueLog *-- "*" LogOutput
     LogOutput *-- LogRotation
     LogOutput ..> LogSink
@@ -47,14 +50,16 @@ Chaque `*Tracing` (FormTracing, AuthTracing, AdminTracing…) = sous-struct avec
 classDiagram
     class TraceResult~T~ {
         <<trait>>
-        +trace(level, ctx) Option~T~
-        +trace_or(level, default, ctx) T
+        +trace(level: Option~Level~, ctx) Option~T~
+        +trace_or(level: Option~Level~, default: Level, ctx) Option~T~
+        +variante renvoyant T::default()
     }
-    note for TraceResult "trace_or = plancher WARN sur sites sécurité-critiques\n(persist session, email reset, render erreur…)"
+    note for TraceResult "trace_or = jamais muet : niveau default si la catégorie est désactivée\n(sites sécurité-critiques : fixation de session, login exclusif, email reset…)"
 ```
 
 C'est l'outil canonique du chantier « zéro erreur avalée » : `result.trace(level, "ctx")`
-logge `file:line` + l'erreur puis renvoie `Option`, au lieu d'un `.ok()` muet.
+logge `file:line` + l'erreur puis renvoie `Option`, au lieu d'un `.ok()` muet. `ctx` est une clé
+de traduction `log.*`, résolue seulement quand une erreur est loggée.
 
 ## Tokens — CSRF & CSP nonce
 
@@ -62,11 +67,15 @@ logge `file:line` + l'erreur puis renvoie `Option`, au lieu d'un `.ok()` muet.
 
 ```mermaid
 classDiagram
-    class CsrfToken { +String +masked()/unmasked() HMAC }
+    class CsrfToken {
+        +String 0
+        +generate_with_context(ctx, secret)$
+        +masked() / unmasked(masked)$ / as_str()
+    }
     class CsrfContext { <<enum>> Anonymous(session_id) / Authenticated(user_id) }
-    class CspNonce { -String +as_str()/as_attr() }
+    class CspNonce { -String +generate()$ +as_str() +base64_encode(data)$ }
     class SessionKey {
-        -cle 32 octets
+        -[u8; 32]
         +derive(secret)$
         +seal(plain, bound_to)
         +open(sealed, bound_to)
@@ -74,29 +83,33 @@ classDiagram
     CsrfToken ..> CsrfContext : generate_with_context()
 ```
 
-`CsrfToken` : masquage/démasquage HMAC (anti BREACH) ; lié au contexte (anonyme vs
-authentifié) pour invalider le token à l'élévation de privilège. `CspNonce` : nonce par
+`CsrfToken` ([`security/csrf.rs`](../../../runique/src/security/csrf.rs)) : généré par
+HMAC-SHA256 (secret, étiquette de domaine, option, 32 octets aléatoires), masqué en base64
+(`mask_csrf_token` / `unmask_csrf_token`, anti BREACH) ; lié au contexte (anonyme vs
+authentifié) pour invalider le token à l'élévation de privilège. Le jeton est gardé en session
+et comparé en temps constant. `CspNonce` : nonce par
 requête injecté dans la CSP + les `<script nonce>`. `SessionKey` : chiffrement de `session_data`,
 clé jamais affichée par `Debug` (voir [../middleware/sessions.md](../middleware/sessions.md)).
 
 ## Reste utils (data/flux, pas de classe notable)
 
-- `cli/` : fichiers d'appel seulement (`makemigration`, `migrate`, `create_superuser`, `new_project` ;
-  `test_runner` garde encore sa logique). La logique vit dans `migration::cli_migration`,
-  `auth::create_superuser` et `new_project` (couverts par flux/makemigrations + commit atomique).
-- `reset_token/entity` : Model `eihwaz_reset_tokens` (cf. [merise](../../merise/modele-donnees.md) + [auth](../auth/authentification.md)).
-- `constante/`, `aliases/`, `config/{env,integrity,pk,url_params}`, `resolve_ogimage/`,
-  `init_error/` : constantes, alias de types, helpers — pas de modèle de données propre.
+- La CLI vit dans la crate [`runique_cli/`](../../../runique/runique_cli/src/) (`master`,
+  `migration`, `create_superuser`, `new_project`, `test_runner`, `table_runique`), plus dans
+  `runique/src/cli/`.
+- `security/reset_token/entity` : Model `eihwaz_reset_tokens` (cf. [merise](../../merise/modele-donnees.md) + [auth](../auth/authentification.md)).
+- `utils/` : `aliases/` (alias de types) et une série de petits helpers à un fichier
+  (`upload_failed`, `free_port`, `hashed`, `with_primary_key`, `tera_error_template`…) — pas de
+  modèle de données propre.
 - `config/env` : `is_dev()` (`RUNIQUE_ENV=dev`, `dev_from`, `runique_env_is_known`) et
   `is_debug()` (`DEBUG`, pages d'erreur seules), lus une fois après le `.env`
   (`read_after_dotenv`) ; `css_token()` = jeton `?v=` des statiques, calculé sur les
   fichiers du projet **et** ceux de Runique (un SRI nouveau sur une URL inchangée bloquait
   l'ancien fichier gardé en cache).
-- `private_file::write(path, bytes)` : fichier secret en `0600` (Unix), qu'il soit nouveau
-  ou déjà là — `.env` de `runique new`, `key.pem` d'ACME.
+- `private_file::write(path, bytes)` (crate `runique_atomic`, réexporté par `utils`) : fichier
+  secret en `0600` (Unix), qu'il soit nouveau ou déjà là — `.env` de `runique new`, `key.pem` d'ACME.
 
 ## Anomalies / flux suspects
 
 ### 🟢 Tracing infra = audit clean
-`TraceResult` + `RuniqueLog` arbre + `trace_or` plancher WARN sur sites critiques : c'est
+`TraceResult` + `RuniqueLog` arbre + `trace_or` jamais muet sur sites critiques : c'est
 l'infrastructure qui rend les correctifs « zéro erreur avalée » possibles. Rien à corriger ici.

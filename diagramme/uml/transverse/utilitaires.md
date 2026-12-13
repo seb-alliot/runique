@@ -4,7 +4,8 @@ Modules utilitaires sans flux de données propre, regroupés ici pour la complé
 
 ## errors — `RuniqueError` / `ErrorContext`
 
-[`errors/error.rs`](../../../runique/src/errors/error.rs)
+[`errors/error.rs`](../../../runique/src/errors/error.rs) ·
+[`errors/context.rs`](../../../runique/src/errors/context.rs)
 
 ```mermaid
 classDiagram
@@ -23,9 +24,10 @@ classDiagram
     }
     class RuniqueError {
         <<enum>>
-        Build / Internal / Forbidden / NotFound
-        Validation(String) / Database(String)
-        Template « message + Option~usize~ line »
+        Build(BuildError) / Internal / Forbidden / NotFound
+        Validation(String) / Database(String) / Io(String)
+        Template « message, Option~usize~ line, Option~String~ template »
+        Custom « message, Option source »
         +template(&tera::Error) Self
     }
     class StackFrame {
@@ -33,8 +35,8 @@ classDiagram
         +String message
         +Option~String~ debug_repr / location
     }
-    class TemplateInfo { +name +source +line_number +available_templates }
-    class RequestInfo { +method +path +query +headers }
+    class TemplateInfo { +String name +Option source +Option line_number +Vec available_templates }
+    class RequestInfo { +String method +String path +Option query +StrMap headers }
     class EnvironmentInfo { +debug_mode +rust_version « build.rs » +runique_version }
     ErrorContext *-- ErrorType
     ErrorContext *-- "*" StackFrame
@@ -46,28 +48,30 @@ classDiagram
 `RuniqueError::Template` lit sa ligne dans le span de l'erreur Tera (`tera_error_line`),
 plus par regex sur le texte. `rust_version` est relevé à la compilation (`build.rs`), pas
 par `rustc --version` à l'exécution. La version de l'application vient de
-`app_package(base_dir)` (lecture du `Cargo.toml` du projet, page de debug seulement) et
+`app_package(base_dir)` (`errors/debug_page.rs` : lecture du `Cargo.toml` du projet, page de
+debug seulement) et
 arrive dans le contexte (`app_name`, `app_version`).
 
-`debug_repr`/`stack_trace`/`request_info` ne doivent être exposés qu'en `debug_mode`
-(le rendu HTML d'erreur masque ces champs en prod — à vérifier côté template d'erreur).
+`debug_repr`/`stack_trace`/`request_info` ne sont rendus qu'avec `config.debug`
+(`middleware/errors/error.rs` : `debug_error.html` en debug, `status.html` sinon).
 
 ## flash — messages éphémères
 
-[`flash/message.rs`](../../../runique/src/flash/message.rs),
-[`flash/extractor.rs`](../../../runique/src/flash/extractor.rs)
+[`flash/message.rs`](../../../runique/src/flash/message.rs) (`FlashMessage`, `MessageLevel`),
+[`flash/extractor.rs`](../../../runique/src/flash/extractor.rs) (`Message`)
 
 ```mermaid
 classDiagram
     class Message {
         +Session session
-        +push(FlashMessage) [insert traced]
-        +success/error/info/warning(msg)
-        +get_all() Messages [read+remove]
+        -push(FlashMessage) [async, insert tracé]
+        +success/error/info/warning(msg) [async]
+        +get_all() Messages [async, read+remove]
     }
     class FlashMessage {
         +String content
         +MessageLevel level
+        +new / success / error / info / warning
     }
     class MessageLevel {
         <<enum>> Success / Error / Info / Warning
@@ -93,7 +97,10 @@ classDiagram
         +from_env() Option~Self~
     }
     class Email {
-        +template(tera, tpl, ctx) Result
+        -String to / subject
+        -Option~String~ html / text / reply_to
+        +new() / to / subject / reply_to
+        +template(…) Result
         +html(body) / text(body)
         +send() async Result
     }
@@ -102,6 +109,9 @@ classDiagram
     Email ..> MailerConfig : MAILER_CONFIG global
 ```
 
+Fonctions : `mailer_init(config)`, `mailer_init_from_env()`, `mailer_configured()`,
+`dispatch_email(to, subject, body)`. `MAILER_CONFIG` est un `OnceLock`.
+
 ## password — hash (argon2/bcrypt/scrypt)
 
 [`security/password.rs`](../../../runique/src/security/password.rs)
@@ -109,13 +119,21 @@ classDiagram
 ```mermaid
 classDiagram
     class PasswordService {
+        +new(config)
         +hash(password) Result~String~
         +verify(password, hash) bool
+        +auto_process(field) / check_typed(password)
+        +is_algorithm_current(hash) / is_already_hashed(value)
+    }
+    class BaseHash {
+        +hash(password, algorithm: &Manual) Result
+        +verify(password, hash) bool
+        +detect_algorithm(hash)
     }
     class Manual {
-        <<algorithme>>
-        +hash(password, algo) Result
-        +verify(password, hash) bool
+        <<enum>>
+        Argon2 / Bcrypt / Scrypt
+        Custom(Box~dyn PasswordHasher~)
     }
     class PasswordConfig {
         <<enum>>
@@ -123,9 +141,11 @@ classDiagram
         Auto(AutoConfig)
         Manual(Manual)
         Custom(Box~dyn PasswordHandler~)
+        +auto() / auto_with(algo) / manual(algo) / custom(handler)
     }
     PasswordService --> PasswordConfig
-    note for PasswordService "dummy_hash pour timing-constant (anti user-enumeration)"
+    BaseHash ..> Manual
+    note for PasswordService "dummy_hash / sign_in_dummy_hash pour timing-constant (anti user-enumeration)"
 ```
 
 Configuration globale : `password_init(config)` (`OnceLock`, le premier appel gagne,
@@ -143,19 +163,19 @@ p ≤ 4`, scrypt `log_n ≤ 17, r ≤ 8, p ≤ 4`, bcrypt `cost ≤ 14`.
 ```mermaid
 classDiagram
     class Lang {
-        <<enum 9 langues>>
+        <<enum 9 langues : Fr En It Es De Pt Ja Zh Ru>>
         +code() &str
-        +current_lang() / set_lang()
+        +from_env / find / from_dotenv / from_accept_language / available
     }
-    note for Lang "t(key) / tf(key, args) — résolveur imbriqué (clés a.b.c)"
+    note for Lang "fonctions : current_lang / set_lang / set_default_lang, t(key) / tf(key, args)"
 ```
 
 ## Anomalies / flux suspects
 
-### 🟡 TR1 — Exposition conditionnelle des détails d'erreur
-`ErrorContext` porte `debug_repr`, `stack_trace`, `request_info` (headers inclus). À
-**garantir** que le template d'erreur ne les rend qu'en `debug_mode` — une fuite en prod
-exposerait stack traces + en-têtes de requête. À vérifier dans le template `errors/*.html`.
+### ✅ TR1 — Exposition des détails d'erreur : faux positif
+`ErrorContext` porte `debug_repr`, `stack_trace`, `request_info` (headers inclus), mais le rendu
+détaillé dépend de `config.debug` (`middleware/errors/error.rs`). Classé « Faux positif » dans
+[../../anomalies.md](../../anomalies.md).
 
 ### 🟡 TR2 — `MailerConfig.password` en clair dans les logs — ✅ CORRIGÉ
 **Corrigé (2.1.21).** `MailerConfig` dérivait `Debug` → `{:?}` imprimait le mot de passe SMTP en

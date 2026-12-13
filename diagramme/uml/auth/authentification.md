@@ -18,7 +18,7 @@ classDiagram
         +can_sign_in() bool [défaut is_active()]
         +session_version() i32 [défaut 0]
     }
-    class UserModel {
+    class UserModel["user::Model"] {
         +Pk id
         +String username / email / password
         +bool is_active
@@ -28,14 +28,21 @@ classDiagram
     }
     class BuiltinUserEntity {
         <<unit helpers>>
-        +find_by_id / email / username
+        +find_by_id / find_by_email / find_by_username
+        ~lookup_by_id() Result
         +update_password_by_id
         +activate_account / set_password_and_activate
         +increase_session_version
     }
+    class authenticate_user {
+        <<fn>>
+        verify toujours (hash factice si inconnu)
+        puis can_sign_in ; rehash si algorithme périmé
+    }
     class authenticate_admin {
         <<fn>>
-        password d'abord, puis actif + can_access_admin
+        authenticate_user, puis rang > Lambda
+        ou un groupe is_staff
     }
     class ModelMeta {
         <<impl user::Entity>>
@@ -46,7 +53,8 @@ classDiagram
     }
     UserModel ..|> RuniqueUser
     BuiltinUserEntity ..> UserModel
-    authenticate_admin ..> BuiltinUserEntity
+    authenticate_user ..> BuiltinUserEntity
+    authenticate_admin ..> authenticate_user
     UserModel ..> ModelMeta
 ```
 
@@ -69,18 +77,20 @@ classDiagram
         +Vec~Groupe~ groupes
         +Vec~Permission~ droits
         +rights_on(key) Rights
-        +groups_union(key) Option~Permission~
+        ~groups_union(key) Option~Permission~
+        +can_access_resource(key) bool
         +can_access_admin() bool
         +is_staff() bool
     }
     class Rang {
         <<enum Ord>>
         Lambda < Admin < Dirigeant < Superuser
-        +cibles_gerables() Option~Condition~
+        ~cibles_gerables() Option~Condition~
     }
     class Groupe {
-        +id + nom
-        +bool is_staff / is_active
+        +i32 id
+        +String nom
+        +bool is_staff
         +Vec~Permission~ permissions
     }
     CurrentUser --> Rang
@@ -120,26 +130,33 @@ classDiagram
         +login / logout
         +protect_session / unprotect_session
         +is_authenticated
-        -session_is_current(session, user) bool
+        +set_auth_session_ttl_secs(secs)
+        ~get_user_id(session) Option~Pk~
+        ~session_is_current(session, user) bool
     }
     class LoginGuard {
-        -Store process-local
-        +max_attempts / lockout_secs
-        +record_failure / is_locked / reset
+        -Store store  « process-local »
+        +new / max_attempts / lockout_secs
+        +record_failure / record_success
+        +is_locked / attempts / remaining_lockout_secs
         +spawn_cleanup
-        -key(username, ip)  « nom trim + minuscules »
+        +effective_key(username, ip)  « nom trim + minuscules, sinon anonym:ip »
     }
     class LoginError {
         <<enum>>
+        CannotSignIn
+        Session(Error)
     }
     session ..> LoginError
     AdminConfig --> LoginGuard
 ```
 
-TTL session : source unique builder (`OnceLock`, défaut 24h) — **AM3** corrigé.
+TTL session : source unique, `AUTH_SESSION_TTL_SECS` (`OnceLock`), posée au build par
+`set_auth_session_ttl_secs` depuis `with_session_duration` ; défaut `DEFAULT_AUTH_SESSION_TTL_SECS`
+= 86 400 s (24 h) — **AM3** corrigé.
 Lockout / rate-limit restent process-local → limite multi-instance (roadmap).
 La clé du `LoginGuard` est le nom sans espaces autour et en minuscules : une base qui
-compare sans casse (MySQL/MariaDB) ouvre le même compte pour `admin`, `Admin`, `admin `,
+compare sans casse (collations MySQL) ouvre le même compte pour `admin`, `Admin`, `admin `,
 qui partagent donc un seul compteur. La déconnexion de l'admin exige un jeton CSRF valide.
 
 ## Reset password
@@ -161,10 +178,11 @@ classDiagram
     }
     class ForgotPasswordForm
     class PasswordResetForm
-    class ResetToken {
+    class ResetToken["reset_token::entity::Model"] {
         <<eihwaz_reset_tokens>>
+        +i64 id
         +token_hash UK
-        +user_id FK
+        +user_id UK, FK CASCADE
         +expires_at
     }
     class handle_forgot_password
@@ -177,18 +195,23 @@ classDiagram
     handle_password_reset ..> BuiltinUserEntity
 ```
 
-Token brut uniquement dans le mail ; DB = hash. `consume` single-use
+Token brut uniquement dans le mail ; DB = hash
+([`security/reset_token/`](../../../runique/src/security/reset_token/) : `generate`, `resolve`,
+`peek`, `consume`). Un seul jeton par compte (`user_id` unique). `consume` single-use
 (`rows_affected == 1`). `user_id` vient du token, jamais de l'URL → IDOR-safe.
 Réponse forgot identique si email inconnu (anti-énumération). Route reset :
 `{reset_route}/{token}` (jeton dans le chemin), servie en `no-store`. Le nouveau mot de
 passe est haché par `PasswordService::new(password_get())` : la stratégie déclarée par
-`password_init` (les champs du formulaire sont `.no_hash()` pour comparer les deux saisies).
+`password_init` (les champs de `PasswordResetForm` sont `.no_hash()` pour comparer les deux saisies).
 E-mails intégrés (`builtin_reset_body`, `builtin_blocked_body`) : nom et lien échappés,
 `{` compris (`tf` remplirait sinon un `{}` injecté). `success_redirect` n'existe plus :
 la page se réaffiche avec `reset_done = true`.
 
-Un reset réussi écrit dans **une seule transaction** : mot de passe, activation éventuelle,
-`session_version + 1`, suppression des sessions du compte. Détail :
+Un reset réussi écrit dans **une seule transaction** : jeton consommé
+(`consume_in_transaction`), mot de passe, activation éventuelle, `session_version + 1`
+(`set_password_and_activate_in_transaction`), suppression des sessions du compte en base
+(`revoke_in_transaction`, seulement avec le store DB). Après le commit :
+`forget_user_sessions` et déconnexion de la session courante. Détail :
 [../../flux/auth-session-et-makemigrations.md](../../flux/auth-session-et-makemigrations.md).
 
 ## Permissions en base
@@ -202,11 +225,12 @@ classDiagram
         is_active
         responsable_id FK users RESTRICT
         repris_par FK users SET NULL
+        id INTEGER, quel que soit Pk
     }
     class eihwaz_groupes_droits {
         id PK
-        groupe_id? FK CASCADE
-        user_id? FK CASCADE
+        groupe_id? FK groupes CASCADE
+        user_id? FK users CASCADE
         resource_key
         colonne  « "" = table »
         can_create/read/read_own
@@ -214,9 +238,9 @@ classDiagram
         can_delete/delete_own
     }
     class eihwaz_users_groupes {
-        user_id FK
-        groupe_id FK
-        PK composite
+        user_id FK CASCADE
+        groupe_id FK CASCADE
+        PK (user_id, groupe_id)
     }
     eihwaz_groupes "1" --> "*" eihwaz_groupes_droits : groupe
     eihwaz_users "1" --> "*" eihwaz_groupes_droits : admin grid
@@ -225,7 +249,9 @@ classDiagram
 ```
 
 CHECK : exactement un holder (`groupe_id` XOR `user_id`) ; un groupe ne cible
-jamais une table framework ; une ligne colonne n'a que read/create/update.
+jamais une table framework (`FRAMEWORK_KEYS`) ; une ligne colonne n'a que read/create/update.
+Index uniques : `(groupe_id, resource_key, colonne)` et `(user_id, resource_key, colonne)`
+(`create_droits_unique_par_groupe` / `_par_compte`).
 
 ## Anomalies / notes
 
@@ -233,7 +259,8 @@ jamais une table framework ; une ligne colonne n'a que read/create/update.
 |----|------|--------|
 | **AM3** | TTL session unique | ✅ |
 | **AM4** | cache permissions | ✅ supprimé (relecture DB) |
-| **S1/S2** | sessions anonymes / lock avant write | ouverts (DB) |
+| **S1** | sessions anonymes en mémoire seulement | limite connue (anomalies.md) |
+| **S2** | `save` relâche le verrou avant l'écriture en base | 🟠 bug ouvert (anomalies.md) |
 | **AU1** | lockout process-local | multi-instance roadmap |
 | **SU1** | create-superuser pk-uuid | ✅ |
 | **S6** | reset sous store personnalisé | ✅ `session_version` |

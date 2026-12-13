@@ -20,16 +20,17 @@
 //!
 //! OUR STRATEGY:
 //!   Low slot (0)   = external = first executed on the request
-//!   High slot (200+) = internal = closer to the handler
+//!   High slot (115) = internal = closer to the handler
 //!
 //!   We sort DESCENDING then apply `.layer()` in this order:
 //!   the highest slot is applied FIRST (.layer) = the most INTERNAL
 //!   the lowest slot is applied LAST (.layer) = the most EXTERNAL
 //!
 //! RESULT on an incoming request:
-//!   → Extensions(0) → TrustedProxies(2) → CORS(8) → Lang(9) → ErrorHandler(10) → Host(15)
-//!   → HttpsRedirect(17) → Custom(20+)
-//!   → OpenRedirect(25) → CSP(30) → Cache(40) → Session(50) → CSRF(60) → Handler
+//!   → Extensions(0) → TrustedProxies(10) → Compression(20) → CORS(30) → Lang(40)
+//!   → ErrorHandler(50) → Host(55) → HttpsRedirect(57) → Custom(60+)
+//!   → OpenRedirect(70) → SecurityHeaders/CSP(80) → NoCache(90) → Session(100)
+//!   → SessionUpgrade(105) → Auth(107) → CSRF(110) → AntiBot(115) → Handler
 //!
 //! Host validation sits right after ErrorHandler (still covered by its panic
 //! handling) but before Session/Auth/CSRF: a request with a spoofed Host
@@ -186,7 +187,7 @@ impl MiddlewareStaging {
                 https_redirect_middleware
             ));
         }
-        // The developer's middlewares, between ErrorHandler and CSP (slots 20+)
+        // The developer's middlewares, between HttpsRedirect and OpenRedirect (slots 60+)
         let custom = std::mem::take(&mut self.custom_middlewares);
         for (i, apply) in custom.into_iter().enumerate() {
             entries.push(MiddlewareEntry {
@@ -208,7 +209,7 @@ impl MiddlewareStaging {
         // applied after this one, its `insert()` silently overwrote the nonce-bearing header
         // from this middleware on every response where `.with_csp()` was used (the normal,
         // documented usage). Removed 2026-09-21: this middleware already covers everything
-        // csp_middleware did, correctly. See `diagramme/anomalies.md` entry E3.
+        // csp_middleware did, correctly.
         entries.push(with_engine!(
             SLOT_SECURITY_HEADERS,
             "SecurityHeaders",

@@ -6,34 +6,43 @@
 
 ## Builder & staging (pattern Builder)
 
+Relu contre le code le 2026-12-13.
+
 ```mermaid
 classDiagram
-    class RuniqueAppBuilder {
+    class RuniqueAppBuilder~S~ {
         -RuniqueConfig config
         -CoreStaging core
         -MiddlewareStaging middleware
         -StaticStaging statics
         -Option~Router~ router
-        -AdminStaging admin
+        -bool root_free
+        -AdminStaging admin  «feature admin»
         -Option~PasswordResetStaging~ password_reset
+        -Vec~TypeScriptStaging~ typescript  «feature proxy»
+        -PhantomData~S~ state
         +new(config) Self
-        +core(f) / middleware(f) / with_admin(f)
-        +with_database(db) / with_password_reset(f)
+        +core(f) / middleware(f) / with_admin(f) / statics()
+        +with_database(db) / with_public_url(url) / with_password_reset(f)
+        +with_typescript(..) «feature proxy»
         +routes(router) / build() RuniqueApp
     }
     class RuniqueApp {
         +AEngine engine
         +Router router
         +Vec~WorkerGuard~ _log_guards
-        +run() / run_http() / run_with_acme()
+        +run()
+        -run_http()
+        -run_with_acme() «feature acme, acme/serve.rs»
     }
     class CoreStaging
     class MiddlewareStaging {
         -bool dev
-        +Vec~CustomMiddleware~ custom_middlewares
         +MiddlewareConfig features
         +new(dev) / from_config(config)
-        +apply_middleware(router, engine) Result~Router~
+        +with_csp / with_allowed_hosts / with_cors / with_lang / with_anti_bot ...
+        +add_custom(f)
+        ~apply_middleware(router, engine) Result~Router~
     }
     class StaticStaging
     class AdminStaging
@@ -44,34 +53,42 @@ classDiagram
     RuniqueAppBuilder ..> RuniqueApp : build()
 ```
 
+Le paramètre d'état `S` du builder suit, au typage, ce qui est déjà fixé : `with_public_url` ne
+s'appelle qu'une fois (doctest `compile_fail,E0277` dans `app/builder/mod.rs`).
+
 Collecte différée : chaque `.core()/.middleware()/.with_admin()` **stocke** sans exécuter ;
 `build()` assemble (ordre indépendant de l'ordre d'appel du dev).
 
-Mode : `RUNIQUE_ENV` (`dev` ou `prod`, `prod` si absente ou inconnue) donne `config.dev`,
-qui choisit le profil (`MiddlewareConfig::development()` / `production()`), la validation
-des hôtes par défaut, l'URL publique, le SRI. `DEBUG` ne règle plus que les pages d'erreur
-détaillées.
+Mode : `RUNIQUE_ENV` (`dev` ou `prod`) donne `config.dev`, qui choisit le profil
+(`MiddlewareConfig::from_env()` en dev / `production()`), la validation des hôtes par défaut,
+l'URL publique, le SRI. `DEBUG` ne règle que les pages d'erreur détaillées.
 
 ## `build()` — étapes
 
-[`app/builder/build.rs`](../../../runique/src/app/builder/build.rs)
+[`app/builder/build.rs`](../../../runique/src/app/builder/build.rs),
+[`app/builder/templates.rs`](../../../runique/src/app/builder/templates.rs),
+[`app/builder/routes.rs`](../../../runique/src/app/builder/routes.rs)
 
 ```mermaid
 flowchart TB
-    L[0 log_init + subscriber] --> V[1 validate : staging + cross_validate + all_ready]
-    V --> D[2 connexion DB]
-    D --> X[3 destructuration ; dev → public_url = http://127.0.0.1:PORT]
+    L[1 start_logging, traductions du projet, check_timezone] --> V[2 validate + all_ready]
+    V --> D[3 core.connect : connexion DB]
+    D --> X[links_to_this_machine : en dev, public_url = http://127.0.0.1:PORT]
     X --> A1{admin activé ?}
-    A1 -- oui --> A2[check_replaced_views puis dispatch → block_dispatch]
+    A1 -- oui --> A2[write_admin_blocks : check_replaced_views puis dispatch → block_dispatch]
     A1 -- non --> T
-    A2 --> T[TemplateLoader::init_with_integrity]
+    A2 --> T[load_templates : TemplateLoader::init_with_integrity]
     T --> A3{admin activé ?}
-    A3 -- oui --> A4[missing_pages puis unknown_variables sur un Tera vierge]
+    A3 -- oui --> A4[check_admin_pages : missing_pages puis unknown_variables]
     A3 -- non --> P
-    A4 --> P[password_init config.password]
-    P --> E[engine + URLs + middlewares]
-    E --> AD[admin : prune droits orphelins, PageSheets, sans integrity en dev, routes]
-    AD --> R[RuniqueApp]
+    A4 --> P[password_init + sign_in_dummy_hash, avertissements HSTS / debug en prod]
+    P --> S[session_stores : store mémoire + store base partagé]
+    S --> E[RuniqueEngine + add_urls]
+    E --> RT[routes : page d'accueil, reset, admin : prune_orphan_droits, feuilles de style + integrity]
+    RT --> TS[with_typescript montés avant les middlewares «proxy»]
+    TS --> MW[apply_middleware : tri par slot]
+    MW --> ST[statiques, limite du corps, no-store de l'admin]
+    ST --> R[RuniqueApp]
 ```
 
 Les deux contrôles de l'admin (page absente, variable inconnue) refusent le démarrage
@@ -80,7 +97,8 @@ Les deux contrôles de l'admin (page absente, variable inconnue) refusent le dé
 
 ## ACME — renouvellement à chaud
 
-[`app/runique_app.rs`](../../../runique/src/app/runique_app.rs)
+[`acme/serve.rs`](../../../runique/src/acme/serve.rs),
+[`acme/renewal.rs`](../../../runique/src/acme/renewal.rs)
 
 ```mermaid
 sequenceDiagram
@@ -108,48 +126,52 @@ sequenceDiagram
 
 ## Pipeline middleware par slots (ordre réel exécuté)
 
-`apply_middleware` trie par slot. Ordre **extérieur → intérieur** (un slot bas = plus externe) :
+[`app/staging/applicator.rs`](../../../runique/src/app/staging/applicator.rs) (`SLOT_*`, `apply_middleware`).
+`apply_middleware` vérifie les slots (`check_slots`), les trie, puis les applique. Ordre
+**extérieur → intérieur** (un slot bas = plus externe, exécuté en premier) :
 
 ```mermaid
 flowchart TB
-    R[Requête] --> S0[0 Extensions: engine/Tera/config]
-    S0 --> S2[2 TrustedProxies: vraie IP client]
-    S2 --> S5[5 Compression]
-    S5 --> S8[8 CORS: preflight OPTIONS hors CSRF]
-    S8 --> S10[10 ErrorHandler: enveloppe toute la stack]
-    S10 --> S15[15 HostValidation: rejet avant coût session/auth/CSRF, encore couvert par ErrorHandler]
-    S15 --> S17[17 HttpsRedirect: redirection construite sur un Host vérifié]
-    S17 --> S20[20+ Custom dev]
-    S20 --> S25[25 OpenRedirect]
-    S25 --> S30[30 SecurityHeaders + CSP + nonce]
-    S30 --> S40[40 Cache]
-    S40 --> S50[50 Session]
-    S50 --> S55[55 SessionUpgrade TTL]
-    S55 --> S57[57 Auth: charge CurrentUser]
-    S57 --> S60[60 CSRF]
-    S60 --> S65[65 AntiBot: honeypot]
-    S65 --> H[Handler]
+    R[Requête] --> S0[0 Extensions : engine]
+    S0 --> S10[10 TrustedProxies : vraie IP client]
+    S10 --> S20[20 Compression, si configurée]
+    S20 --> S30[30 CORS, si configuré : preflight OPTIONS hors CSRF]
+    S30 --> S40[40 Lang, si with_lang : pages d'erreur dans la langue du visiteur]
+    S40 --> S50[50 ErrorHandler : enveloppe toute la stack]
+    S50 --> S55[55 HostValidation : rejet avant le coût session/auth/CSRF]
+    S55 --> S57[57 HttpsRedirect : ENFORCE_HTTPS, hors ACME]
+    S57 --> S60[60+ middlewares du dev, add_custom]
+    S60 --> S70[70 OpenRedirect : toujours]
+    S70 --> S80[80 SecurityHeaders + CSP + nonce : toujours]
+    S80 --> S90[90 NoCache, si le cache est désactivé]
+    S90 --> S100[100 Session]
+    S100 --> S105[105 SessionUpgrade TTL]
+    S105 --> S107[107 Auth : relit le compte, injecte CurrentUser]
+    S107 --> S110[110 CSRF : toujours]
+    S110 --> S115[115 AntiBot, si with_anti_bot : honeypot]
+    S115 --> H[Handler]
 ```
 
 ## Anomalies / flux suspects
 
-### ✅ AP1 — `RuniqueEngine::attach_middlewares` était du code mort (confirmait E2) — SUPPRIMÉ (2026-09-21)
-Le pipeline réel est `MiddlewareStaging::apply_middleware` (slots ci-dessus, `apply_to_router` jusqu'au 2026-11-28). Trouvé en creusant
-un bug réel du chemin vivant : slot 30 (`security_headers_middleware`, toujours actif) écrasé
-par slot 31 (`csp_middleware`, ajouté dès `.with_csp()`) — le nonce CSP disparaît du header final.
-Voir E3 dans `anomalies.md` pour ce bug encore ouvert.
+### ✅ AP1 — `RuniqueEngine::attach_middlewares` : code mort supprimé (2026-09-21)
+Le pipeline réel est `MiddlewareStaging::apply_middleware`. En creusant, un bug du chemin vivant
+était apparu : `csp_middleware` (ancien slot 31) écrasait l'en-tête CSP porteur du nonce posé par
+`security_headers_middleware`. `csp_middleware` a été retiré le même jour ; il ne reste que
+`security_headers_middleware` (slot 80), toujours actif.
 
-### 🟡 AP2 — ErrorHandler (slot 10) gaté par `enable_debug_errors` (confirme E1, rétrogradé)
-[`applicator.rs:348`](../../../runique/src/app/staging/applicator.rs#L348)
-Monté car le flag vaut `true` par défaut partout. Risque uniquement si désactivé
-explicitement (nom trompeur). Pas un bug par défaut.
+### 🟡 AP2 — ErrorHandler (slot 50) monté selon `enable_debug_errors`
+Problème de **nom**, pas de logique (E1 dans [anomalies.md](../../anomalies.md)) : le drapeau vaut
+`true` par défaut partout, le désactiver retire toutes les pages d'erreur.
 
 ### 🟢 AP3 — Ordre des slots : cohérent et justifié (pas d'anomalie)
-CORS (8) **hors** ErrorHandler (10) pour que le preflight OPTIONS n'atteigne jamais CSRF ;
-Session (50) avant CSRF (60) car CSRF en dépend ; Auth (57) après Session. Ordre sain,
-documenté slot par slot. À conserver tel quel.
+CORS (30) **hors** ErrorHandler (50) pour que le preflight OPTIONS n'atteigne jamais CSRF ;
+Lang (40) hors ErrorHandler pour qu'une page d'erreur soit aussi dans la langue du visiteur ;
+HostValidation (55) juste après ErrorHandler, avant le coût Session/Auth/CSRF ; HttpsRedirect (57)
+construit sa redirection sur un Host déjà vérifié ; Session (100) avant SessionUpgrade (105),
+Auth (107) et CSRF (110), qui en dépendent. `check_slots` refuse deux entrées sur le même slot.
 
-**HostValidation déplacé du slot 70 au slot 15** : auparavant dernier middleware avant le
-handler, il payait le coût Session/SessionUpgrade/Auth/CSRF/AntiBot sur une requête au Host
-invalide. Repositionné juste après ErrorHandler (10) — toujours couvert par son filet
-anti-panic, mais rejette désormais un Host invalide avant ce coût.
+### ✅ AP4 — Commentaires périmés dans `applicator.rs` : corrigés (2026-12-13)
+L'en-tête du module liste maintenant les slots réels (0 à 115), les middlewares du dev sont
+situés entre HttpsRedirect et OpenRedirect (slots 60+), et le renvoi à l'entrée E3 retirée
+d'`anomalies.md` a été supprimé.

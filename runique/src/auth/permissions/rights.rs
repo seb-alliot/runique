@@ -100,8 +100,7 @@ impl ColumnRights {
 pub struct CrudAction {
     pub can_create: bool,
     pub can_read: bool,
-    /// Not stored yet: needs its own column in `eihwaz_groupes_droits`.
-    /// Until then it is only ever `true` for a superuser.
+    /// Stored in `eihwaz_groupes_droits.can_read_own`, set from the rights grid.
     pub can_read_own: bool,
     pub can_update: bool,
     pub can_update_own: bool,

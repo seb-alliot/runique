@@ -16,26 +16,34 @@ classDiagram
         +SessionStores sessions
         +HashMap~TypeId, Arc~Any~~ extensions
         +new(config, tera, db) Self
-        +extension~T~() Option~Arc~T~~
+        +extension~T~() / custom_db~T~() Option~Arc~T~~
+        +session_store_saturated() bool
         +close_user_sessions(user_id) Result [tous les stores]
+        ~forget_user_sessions(user_id)
     }
-    RuniqueEngine "1" o-- "1" CleaningMemoryStore : sessions anonymes + CSRF
-    RuniqueEngine "1" o-- "1" RuniqueSessionStore : sessions authentifiées (DB)
+    class SessionStores {
+        +Option~Arc~CleaningMemoryStore~~ memory
+        +Option~Arc~RuniqueSessionStore~~ database
+    }
+    RuniqueEngine "1" *-- "1" SessionStores
+    SessionStores "1" o-- "0..1" CleaningMemoryStore : sessions anonymes + CSRF
+    SessionStores "1" o-- "0..1" RuniqueSessionStore : sessions authentifiées (DB)
     RuniqueEngine "1" *-- "1" RuniqueConfig
     RuniqueEngine "1" *-- "1" SecurityPolicies
     class SecurityPolicies {
         +ASecurityCsp csp
         +ASecurityHosts hosts
-        +Arc~Vec~String~~ csrf_exempt_paths
-        +Arc~PermissionsPolicy~ permissions_policy
-        +Arc~TrustedProxies~ trusted_proxies
+        +ACsrfExemptPath csrf_exempt_paths
+        +APermissionsPolicy permissions_policy
+        +ATrustedProxies trusted_proxies
     }
     RuniqueEngine "1" o-- "*" Any : extensions (custom_db)
 ```
 
 ## Request (contexte handler, via FromRequest)
 
-[`runique/src/http/request.rs:93`](../../../runique/src/http/request.rs#L93)
+[`runique/src/http/request.rs`](../../../runique/src/http/request.rs) ·
+[`http/context.rs`](../../../runique/src/http/context.rs)
 
 ```mermaid
 classDiagram
@@ -47,14 +55,16 @@ classDiagram
         +tera::Context context
         +Method method
         +HeaderMap headers
-        +HashMap~String,String~ path_params
+        +StrMap path_params
         +String raw_query
-        +HashMap~String,String~ query_params
+        +StrMap query
         +Option~CurrentUser~ user
         +Prisme prisme
-        +Option~String~ honeypot_field_name
+        +Option~String~ honeypot
+        ~Option~CurrentUser~ admin_constraint
         +form~T~(nom) T
         +db_atomic() Result~DatabaseTransaction~
+        +render(template) AppResult~Response~
     }
     class RuniqueContext {
         +AEngine engine
@@ -69,36 +79,31 @@ classDiagram
 
 `Request` est construit par `FromRequest` (body-consuming → dernier paramètre du handler) :
 il lit les extensions injectées par les middlewares (engine, CsrfToken, Session, CspNonce,
-CurrentUser, HoneypotFieldName) puis lance le pipeline Prisme.
+CurrentUser, HoneypotFieldName, AdminConstraint) puis lance le pipeline Prisme
+(détail : [../context/request-pipeline.md](../context/request-pipeline.md)).
 
 ## Anomalies / flux suspects
 
-### 🟠 E1 — `error_handler_middleware` conditionné à `enable_debug_errors`
-[`engine/core.rs:155`](../../../runique/src/engine/core.rs#L155)
-```rust
-if f.enable_debug_errors {
-    router = router.layer(middleware::from_fn(error_handler_middleware));
-}
-```
-Le handler d'erreurs (qui rend 404/429/500) n'est attaché **que si les erreurs de debug
-sont activées**. En production (`enable_debug_errors = false`), il n'y a **plus** de
-middleware d'erreurs → les pages d'erreur custom risquent de disparaître au profit des
-réponses brutes d'Axum. Soit le nom du flag est trompeur, soit le handler devrait être
-attaché inconditionnellement (et seul le *niveau de détail* gouverné par le flag). À lever.
+### 🟡 E1 — `enable_debug_errors` : nom trompeur (nommage)
+[`app/staging/applicator.rs`](../../../runique/src/app/staging/applicator.rs) monte
+`error_handler_middleware` (slot 50) seulement si `features.enable_debug_errors`. Tous les
+constructeurs de `MiddlewareConfig` le mettent à `true` et `config.debug` décide du contenu :
+le handler est donc toujours monté par défaut. `with_debug_errors(false)` retire **toutes** les
+pages d'erreur, pas seulement le détail. Classé « Nommage » dans [`../../anomalies.md`](../../anomalies.md).
 
 ### ✅ E2 — Deux chemins d'attache de middleware — RÉSOLU (2026-09-21)
 `RuniqueEngine::attach_middlewares` coexistait avec le système de slots de `MiddlewareStaging`
-(architecture : Extensions 0 → … → CSRF 60). Confirmé code mort (zéro appelant, y compris
+(slots de l'époque). Confirmé code mort (zéro appelant, y compris
 en tests d'intégration réels) → fonction + son fichier de tests dédié supprimés. Seul le
 système de slots (`applicator.rs`) est câblé au runtime.
 
-### 🟡 E3 — Ordre des couches Axum vs intention
-L'analyse ci-dessous portait sur `attach_middlewares` (désormais supprimé) ; le principe
-reste valable pour le pipeline vivant (`applicator.rs`). Les `.layer()` s'appliquent en ordre
-**inverse** d'ajout (Tower) : le dernier ajouté devient la couche la plus externe, et exécute
-son traitement de réponse **en dernier**. C'est exactement ce qui casse le nonce CSP dans
-`applicator.rs` (slot 31 ajouté après slot 30 → écrase son header en réponse) — voir l'entrée
-E3 détaillée dans [`../../anomalies.md`](../../anomalies.md), bug encore ouvert.
+### ✅ E3 — Ordre des couches Axum : nonce CSP écrasé — corrigé
+Les `.layer()` s'appliquent en ordre **inverse** d'ajout (Tower) : la dernière couche ajoutée
+est la plus externe et traite la réponse **en dernier**. L'ancien `csp_middleware` (slot 31)
+écrasait ainsi l'en-tête posé au slot 30. Il a été retiré : `security_headers_middleware`
+(slot 80) pose seul les en-têtes et la CSP avec nonce. L'entrée E3 a quitté `anomalies.md`
+(le renvoi du commentaire de `applicator.rs` a été retiré, voir AP4 dans
+[../app/builder-staging.md](../app/builder-staging.md)).
 
 ### 🟡 E4 — `session_store`/`session_db_store` en `LazyLock<RwLock<Option<Arc<…>>>>` — ✅ VÉRIFIÉ clean, puis remplacés le 2026-11-28 par `engine.sessions` (`SessionStores`, deux `Option<Arc<…>>` créés avant l'engine, sans verrou)
 **Vérifié (2.1.21).** Aucun `unwrap`/`expect` sur ces stores : écritures gardées `if let Ok(write())`,

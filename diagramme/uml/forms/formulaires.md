@@ -2,7 +2,7 @@
 
 ## Forms + hiérarchie de champs
 
-[`runique/src/forms/form.rs:30`](../../../runique/src/forms/form.rs#L30),
+[`runique/src/forms/form.rs:44`](../../../runique/src/forms/form.rs#L44),
 [`form_field.rs`](../../../runique/src/forms/traits/form_field.rs), [`field_config.rs`](../../../runique/src/forms/config/field_config.rs), [`generic.rs`](../../../runique/src/forms/generic.rs)
 
 ```mermaid
@@ -14,37 +14,42 @@ classDiagram
         -Option~FormRenderer~ renderer
         -bool submitted
         -bool validated
-        -HashMap path_params
-        -HashMap query_params
-        -bool force_invalid
-        -Option~String~ honeypot_field_name
-        -SaveMode save_mode
-        -Option~str~ name
-        -StrMap code_values  « add_value hors champ »
+        ~StrMap path_params
+        ~bool force_invalid
+        ~Option~String~ honeypot_field_name
+        ~SaveMode save_mode
+        ~Option~&str~ name
+        ~StrMap code_values  « add_value hors champ »
+        ~Option~u64~ server_upload_cap
         +field_label(name, v) &mut Self
         +field_placeholder(name, v) &mut Self
         +field_required/readonly/disabled(name, b) &mut Self
         +field_attr(name, k, v) &mut Self
         +field_max_size(name, size) Result
-        +fill(raw, method)
-        +finalize() / validate() / render() [async]
+        +fill(data, method)
+        +finalize() [async] / is_valid() [async] / render()
+        +add_value / clear_values / has_errors / errors
         +add_js(files) / set_csp_nonce(nonce)
         +publish_uploads() / rollback_uploads() / complete_uploads() [async]
-        -sent_by(request) bool
-        -keep_submitted_if(sent)
+        +is_submitted / is_save_allowed
+        ~set_name / set_honeypot / set_path_params / cap_uploads_to_server
+        ~sent_by(request) bool
+        ~keep_submitted_if(sent)
     }
     class FormField {
         <<trait, async_trait>>
-        +name()/label()/placeholder()/value()
-        +set_label()/set_placeholder()/set_value()
+        +get_field_config() / get_field_config_mut()
+        +name()/label()/placeholder()/value()/field_type()
+        +set_label()/set_placeholder()/set_value()/set_error()…
+        +set_required/set_readonly/set_disabled / is_locked()
         +validate() bool [async]
         +finalize() [async, défaut no-op]
-        +render()
-        +base_context() Context
+        +render() / render_template() / base_context() Context
         +is_password() bool
-        +model_max_size() Option~u64~
-        +set_max_size_bounded(size) Result
-        +apply_column_type(type) / column_type()
+        +model_max_size() / cap_max_size / set_max_size_bounded(size) Result
+        +apply_column_type(type) / column_type() / accepts_column
+        +publish_uploads / rollback_uploads / complete_uploads [async]
+        +to_json_value() / to_json_meta() …
     }
     class GenericField {
         +GeneratedField field
@@ -55,6 +60,7 @@ classDiagram
         Numeric(NumericField)
         File(FileField)
         Media(MediaField)
+        Binary(BinaryField)
         Boolean / Choice / Radio / Checkbox
         Date / Time / DateTime / Duration
         Color / Slug / UUID / JSON / IPAddress / Hidden
@@ -84,8 +90,11 @@ classDiagram
         +customize(form) [défaut no-op, statique]
         +allow_get(request) bool [défaut false — sécurité, opt-in]
         +allow_post(request) bool [défaut is_submitted()]
-        +label/placeholder/required/readonly/disabled/attr(name,..)
-        +cleaned~T~(name)
+        +label/placeholder/required/readonly/disabled/attr/max_size(name,..)
+        +add_value(name, v) / clear()
+        +cleaned~T~(name) / cleaned_enum / cleaned_enums
+        +clean_field(name) / clean() [async]
+        +is_submitted() / is_valid() [async] / database_error(err)
     }
     class ValidationForm~F~ {
         -F form
@@ -105,13 +114,14 @@ classDiagram
         +fields() Option~&[&str]~
         +exclude() Option~&[&str]~
         +model_register_fields(form)
+        +enforce_schema_limits(form)
     }
     class FileField {
         +FieldConfig base
         +FileType field_type
         +Upload upload
         +document(name)$ / any(name)$
-        +max_size(FileSize) Self
+        +upload_to / upload_to_env / max_size / max_files / replace / allowed_extensions
     }
     RuniqueForm ..> Forms
     ModelForm ..> ModelSchema : schema().fill_form()
@@ -125,7 +135,7 @@ classDiagram
 Flux de construction d'un `#[form(schema=…)]` :
 `request.form(nom)` → `build_form` → `register_fields` → `model_register_fields` →
 `ModelSchema::fill_form` → `ColumnDef::to_form_field` (recrée chaque champ) →
-**`Self::customize(form)`** → `enforce_limits` (`apply_column_type` en dernier) →
+**`Self::customize(form)`** → `ModelSchema::enforce_limits` (`apply_column_type` en dernier) →
 `set_name` + nonce + paramètres d'URL → `fill(raw)` seulement si le nom revient → `validate`.
 
 La clé primaire n'est jamais un champ : exclue par `fill_form` sans liste blanche, refusée à la
@@ -133,7 +143,8 @@ compilation dans `fields = [...]` (via `Schema::PRIMARY_KEY`, voir
 [../derive_form/proc-macro.md](../derive_form/proc-macro.md)) — avant, elle compilait puis
 `fill_form` paniquait à chaque requête.
 
-`FormAccess` est généré par `#[form]`. `build`/`build_with_data` n'existent plus ; en test : `build_form_for_test(tera, token, nom)`.
+`FormAccess` est généré par `#[form]`. Les anciens `build`/`build_with_data` n'existent plus ;
+`build_form` est `pub(crate)` ; en test : `build_form_for_test(tera, token, nom)`.
 
 Flux `ValidationForm<F>::try_form(form, request)` (remplace le boilerplate
 `if request.is_post() && form.is_valid() {...} else {...}` désormais **supprimé**) :
@@ -164,7 +175,7 @@ il garde la valeur du code et n'est jamais écrit.
 ### 🟡 F1 — `customize` câblé seulement sur l'arm `(model)` — ✅ VÉRIFIÉ (voulu)
 Le hook `customize` n'est appelé que dans le `register_fields` généré par
 `impl_form_access!(model)`. **C'est voulu** : `customize` ne sert qu'aux forms générés depuis
-un modèle ; un form écrit à la main (arms `()`/`($field)`) gère ses champs directement.
+un modèle ; un form écrit à la main (bras `()`) gère ses champs directement.
 **Bug corrigé au passage (2.1.21)** : l'arm `(model)` était **dupliqué** dans la macro (2ᵉ copie
 sans l'appel `customize`, inatteignable car `macro_rules!` prend le 1ᵉ match) → doublon mort supprimé.
 
@@ -229,9 +240,9 @@ Ces 4 méthodes n'avaient plus qu'un seul usage réel dans tout le framework : l
 check honeypot (`self.is_post()` → inliné en `self.method == Method::POST`).
 Leur unique raison d'être historique était le boilerplate de validation
 `if request.is_post() && form.is_valid() {...} else {...}`, remplacé par
-`ValidationForm::try_new()` (devenu `try_form` en 4.0, ci-dessus), qui dispatche lui-même sur la méthode
+l'ancien `ValidationForm::try_new()` (devenu `try_form` en 4.0, ci-dessus), qui dispatche lui-même sur la méthode
 via `http::Method::is_safe()`. Supprimées avec les tests associés ; nouveaux
-tests de régression honeypot ajoutés (`test_validation_form.rs`) puisque ce
+tests de régression honeypot ajoutés (`runique/tests/forms/test_validation_form.rs`) puisque ce
 comportement n'était pas testé directement avant.
 **Addendum (2026-09-24)** : 5 exemples de code dans `demo-app/seed.sql` (contenu du site de démo,
 hors framework) utilisaient encore `request.is_post()` — trouvés et corrigés un mois après cette
@@ -252,8 +263,8 @@ formulaire mutant y aurait nécessité une surcharge manuelle
 Le vrai défaut sûr doit vivre dans le framework, pas être délégué à chaque
 auteur d'app. `allow_get` retombe maintenant sur **`false`**
 inconditionnellement ; seul un formulaire de recherche/filtre GET (lecture
-seule) doit opter explicitement pour `is_submitted()` — cas du `UsernameForm`
-de demo-app. Les surcharges désormais redondantes (`ForgotPasswordForm`,
+seule) doit opter explicitement pour `is_submitted()`. Aucun formulaire de demo-app ne le fait
+aujourd'hui (le `UsernameForm` cité auparavant n'existe plus). Les surcharges désormais redondantes (`ForgotPasswordForm`,
 `PasswordResetForm`, et les 4 formulaires Campanile) ont été retirées.
 
 ### 🟠 F9 — Type de colonne absent sur les vrais formulaires — ✅ CORRIGÉ (2026-11-03)

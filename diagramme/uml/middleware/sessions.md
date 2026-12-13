@@ -15,8 +15,11 @@ classDiagram
         +with_watermarks(low, high)
         +with_exclusive_login(b)
         +with_db_fallback(db)
-        +is_saturated() bool
+        +is_saturated() bool / size_bytes()
+        +invalidate_user_sessions(user_id)
+        +spawn_cleanup(period)
         -persist_to_db(record) [snapshot complet]
+        -update_db_backup / evict_if_unchanged / purge_anonymous_expired
         +save(record) / load(id) / delete(id)
         +create(record) / delete_expired()
     }
@@ -30,15 +33,17 @@ classDiagram
         +find_by_cookie_id(cookie_id) Result~Option~Model~~
         +open_session_data(model) Option~String~ [déchiffre]
         +delete(cookie_id) / invalidate_other_sessions / invalidate_all
+        +revoke_in_transaction(txn, user_id, cookie_id)$
+        +spawn_cleanup(period)
     }
     class SessionKey {
         <<Debug masqué>>
-        -cle 32 octets
+        -[u8; 32]
         +derive(secret_key)$ [HMAC-SHA256, libellé fixe]
         +seal(plain, bound_to) Option~String~
         +open(sealed, bound_to) Option~String~
     }
-    class SessionModel {
+    class SessionModel["session_db::Model"] {
         +i32 id
         +String cookie_id
         +Pk user_id
@@ -76,32 +81,36 @@ restent en clair, le store en a besoin.
 
 ## Anomalies / flux suspects
 
-### 🟠 S1 — Sessions anonymes (et leur CSRF) perdues au redémarrage
+### 🟡 S1 — Sessions anonymes (et leur CSRF) perdues au redémarrage — limite connue
 `persist_to_db` est **no-op sans `user_id`** (sessions anonymes non persistées). Or le token
 CSRF d'un visiteur non connecté vit dans sa session anonyme. Après un restart serveur, sa
 session anonyme disparaît → le **POST d'un formulaire public** (login, contact…) échoue en
-CSRF invalide jusqu'à rechargement de la page. UX dégradée non signalée. À confirmer dans le
-flux CSRF/session.
+CSRF invalide jusqu'à rechargement de la page. Classé « Limite connue » dans
+[../../anomalies.md](../../anomalies.md).
 
 ### 🟠 S2 — Lock relâché avant l'écriture DB async (fenêtre de course)
-[`cleaning_store.rs:378`](../../../runique/src/middleware/session/cleaning_store.rs#L378)
-Le `save` relâche le `Mutex` mémoire **avant** le `persist_to_db().await`. Deux `save`
+[`cleaning_store.rs:496`](../../../runique/src/middleware/session/cleaning_store.rs#L496)
+Le `save` relâche le `Mutex` mémoire **avant** les écritures en base (« Release the lock before
+the async DB writes »), `create` fait de même avant `persist_to_db().await` (l. 418). Deux `save`
 concurrents sur la même session peuvent donc écrire en DB dans un ordre ≠ de l'ordre mémoire
 → backup DB potentiellement périmé d'un cran (le dernier writer DB gagne, pas le dernier
 writer mémoire). Mémoire reste cohérente (autoritaire), mais le fallback peut diverger.
+Bug ouvert (🟠 dans [../../anomalies.md](../../anomalies.md)).
 
 ### 🟠 S3 — High watermark : refus de nouvelles sessions sous pression — ✅ CORRIGÉ
 **Corrigé (2.1.21).** Le refus au-delà du high watermark était déjà propre côté store (Err
 typé, loggé), mais remontait en 500 générique. Ajout de `is_saturated()` +
 `RuniqueEngine::session_store_saturated()` → le login admin renvoie un **503 + Retry-After**
 clair au lieu d'un 500 : la route renvoie le statut, et le middleware d'erreurs l'affiche avec
-`errors/status.html` et l'en-tête `Retry-After` (`middleware/errors/error.rs`). Le login public se
-protège pareil via l'accesseur engine.
+`errors/status.html` et l'en-tête `Retry-After` (`middleware/errors/error.rs`). Seul le login de
+l'admin l'appelle (`admin/router/routes.rs`) ; un login de projet peut faire de même avec
+`engine.session_store_saturated()`, Runique ne le fait pas pour lui.
 
-### 🟡 S4 — Double identifiant `cookie_id` / `session_id` (rappel D4)
-`SessionModel` porte `cookie_id` (UNIQUE, identifiant d'opposabilité) et `session_id`
+### 🟡 S4 — Double identifiant `cookie_id` / `session_id` (documentation, D4/S4)
+`session_db::Model` porte `cookie_id` (UNIQUE, identifiant d'opposabilité) et `session_id`
 (stable par device). La distinction est subtile et a déjà causé une collision (corrigée
-2.1.19). À documenter dans le flux session pour éviter une régression.
+2.1.19). À documenter dans le flux session pour éviter une régression (classé « Documentation »
+dans [../../anomalies.md](../../anomalies.md)).
 
 ### 🟠 S5 — Contenu des sessions lisible en base — ✅ CORRIGÉ (2026-11-04)
 Une lecture de la base (sauvegarde, injection SQL) donnait le contenu des sessions, jeton CSRF
