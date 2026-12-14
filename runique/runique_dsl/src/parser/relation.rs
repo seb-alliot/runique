@@ -302,11 +302,11 @@ mod tests {
     #[test]
     fn many_to_many_needs_through_then_linked() {
         for (src, expected) in [
+            ("many_to_many: Role linked role_id", error::EXPECTED_THROUGH),
             (
-                "many_to_many: Role linked role_id",
-                error::EXPECTED_THROUGH,
+                "many_to_many: Role through user_roles",
+                error::EXPECTED_LINKED,
             ),
-            ("many_to_many: Role through user_roles", error::EXPECTED_LINKED),
             (
                 "many_to_many: Role through user_roles via user_id",
                 error::EXPECTED_LINKED,

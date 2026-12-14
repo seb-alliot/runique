@@ -189,11 +189,7 @@ async fn a_tag_without_link_reaches_no_parent() -> Result<(), TestFailure> {
             .find_linked(tag::linked::test_relation_parent_tag::ParentId)
             .all(db)
             .await?;
-        same(
-            "green, find_linked",
-            names(&linked, parent_name),
-            &[],
-        )?;
+        same("green, find_linked", names(&linked, parent_name), &[])?;
         Ok(())
     })
     .await

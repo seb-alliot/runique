@@ -105,7 +105,12 @@ pub fn generate_relation_enum(model: &ModelInput) -> TokenStream2 {
         .relations
         .iter()
         .flat_map(|r| column_checks(r, &model.name))
-        .chain(model.relations.iter().filter_map(|r| via_check(r, &model.name)))
+        .chain(
+            model
+                .relations
+                .iter()
+                .filter_map(|r| via_check(r, &model.name)),
+        )
         .collect();
 
     quote! {

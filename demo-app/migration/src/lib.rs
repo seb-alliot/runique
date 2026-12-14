@@ -34,8 +34,8 @@ mod m20261104_153221_alter_doc_page_table;
 mod m20261107_004426_alter_roadmap_entry_table;
 mod m20261121_162750_drop_known_issue_table;
 mod m20261121_162750_drop_site_config_table;
-mod m20261214_172758_create_test_relation_person_table;
 mod m20261214_172758_create_test_relation_follow_table;
+mod m20261214_172758_create_test_relation_person_table;
 mod m20261214_174528_create_test_relation_category_table;
 
 pub struct Migrator;
