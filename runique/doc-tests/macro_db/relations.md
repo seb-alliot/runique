@@ -138,8 +138,44 @@ mod follow {
 }
 
 fn main() {
-    let _ = <user::Entity as runique::sea_orm::Related<user::Entity>>::to();
     let _ = user::linked::follow::follower_id::FollowedId;
+}
+```
+
+## Belongs-to et has-many vers soi-même
+
+Une relation vers le modèle lui-même n'a pas de `Related` : `find_related`
+joindrait la même table deux fois sans alias. Elle a un `Linked`, du nom de sa
+variante dans `Relation`.
+
+```rust
+mod category {
+    use runique::prelude::*;
+
+    model! {
+        Category,
+        table: "doc_categories",
+        pk: id => i32,
+        {
+            name: text [required],
+            parent_id: int [nullable],
+        },
+        relations: {
+            belongs_to: Category via parent_id [cascade],
+            has_many: Category via parent_id as children,
+        }
+    }
+}
+
+fn category_to_category<L>(_: L)
+where
+    L: runique::sea_orm::Linked<FromEntity = category::Entity, ToEntity = category::Entity>,
+{
+}
+
+fn main() {
+    category_to_category(category::linked::ParentId);
+    category_to_category(category::linked::Children);
 }
 ```
 

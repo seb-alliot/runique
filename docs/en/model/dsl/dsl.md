@@ -652,6 +652,23 @@ same path declared twice is refused.
   `find_related(Target)` then works too, `many_to_many` included. For two relations toward the
   same target it couldn't tell which one to follow: go through the `Relation` variant or the
   `Linked`.
+- A relation of a model toward itself never gets `Related`: `find_related` puts no alias on its
+  joins, so the same table would appear twice in the query. `find_related(Entity)` toward itself
+  is therefore refused at compile time. These relations go through a `Linked`, which
+  `find_linked` joins under an alias: the one named after its path for a `many_to_many`, and for a
+  `belongs_to`, a `has_many` or a `has_one`, `linked::<Variant>`, named after its variant in
+  `Relation`:
+
+  ```rust
+  // belongs_to: Category via parent_id, has_many: Category via parent_id as children
+  let parent = cat.find_linked(category::linked::ParentId).one(&db).await?;
+  let children = cat.find_linked(category::linked::Children).all(&db).await?;
+  // every category with its parent, in one query
+  let pairs = category::Entity::find()
+      .find_also_linked(category::linked::ParentId)
+      .all(&db)
+      .await?;
+  ```
 
 ### Checked at compile time
 

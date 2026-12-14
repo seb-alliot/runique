@@ -85,7 +85,10 @@ pub(crate) fn fk_action_tokens(action: FkAction) -> TokenStream2 {
 /// `as` for a `has_many` or a `has_one`. A `many_to_many` has no variant: it
 /// goes through two hops, and is reached by its `Linked` (`linked_module`).
 /// `Related` is only written for a target one relation alone goes to: for
-/// two, which one it means can't be told. The columns a relation takes from
+/// two, which one it means can't be told. Never toward the model itself:
+/// `find_related` joins without aliases, so its own table would appear twice
+/// in the query, which the database refuses; such a relation gets a `Linked`
+/// instead, which `find_linked` joins under an alias. The columns a relation takes from
 /// another model are checked against that model's `COLUMNS`, at compile time.
 pub fn generate_relation_enum(model: &ModelInput) -> TokenStream2 {
     let (variants, defs): (Vec<syn::Ident>, Vec<TokenStream2>) =
@@ -94,9 +97,10 @@ pub fn generate_relation_enum(model: &ModelInput) -> TokenStream2 {
         .relations
         .iter()
         .filter(|r| alone_toward(r, &model.relations))
+        .filter(|r| !toward_self(r, &model.name))
         .map(generate_related_impl)
         .collect();
-    let linked = linked_module(&model.relations);
+    let linked = linked_module(&model.relations, &model.name);
     let checks: Vec<TokenStream2> = model
         .relations
         .iter()
@@ -150,6 +154,11 @@ fn alone_toward(rel: &RelationDef, relations: &[RelationDef]) -> bool {
         .filter(|other| snake_case(&target_of(other).to_string()) == target)
         .count()
         == 1
+}
+
+/// Whether `rel` goes to `self_model`, the model that declares it.
+fn toward_self(rel: &RelationDef, self_model: &syn::Ident) -> bool {
+    snake_case(&target_of(rel).to_string()) == snake_case(&self_model.to_string())
 }
 
 /// Whether `target` is a table of the framework: its entity is written by
@@ -313,9 +322,18 @@ fn junction_hops(
 /// way `find_linked` reaches its target. Each one is named after its path,
 /// one module per word of it: `linked::<junction>::<Linked>`, or
 /// `linked::<junction>::<via>::<Linked>` when `via` is written. Two paths
-/// that differ give two names; the DSL refuses the same path twice. Nothing
-/// is written for a model without `many_to_many`.
-fn linked_module(relations: &[RelationDef]) -> TokenStream2 {
+/// that differ give two names; the DSL refuses the same path twice. A
+/// `belongs_to`, `has_many` or `has_one` toward the model itself has a
+/// `Linked` too, `linked::<Variant>`, named after its variant in `Relation`.
+/// Nothing is written for a model without either.
+fn linked_module(relations: &[RelationDef], self_model: &syn::Ident) -> TokenStream2 {
+    // The relations toward the model itself, other than `many_to_many`.
+    let own: Vec<TokenStream2> = relations
+        .iter()
+        .filter(|rel| toward_self(rel, self_model))
+        .filter_map(self_linked_type)
+        .collect();
+
     // The junctions in the order they first come, each with its paths.
     let mut junctions: Vec<(String, Vec<&RelationDef>)> = Vec::new();
     for rel in relations {
@@ -328,7 +346,7 @@ fn linked_module(relations: &[RelationDef]) -> TokenStream2 {
             None => junctions.push((name, vec![rel])),
         }
     }
-    if junctions.is_empty() {
+    if own.is_empty() && junctions.is_empty() {
         return TokenStream2::new();
     }
 
@@ -369,11 +387,34 @@ fn linked_module(relations: &[RelationDef]) -> TokenStream2 {
 
     quote! {
         /// The `many_to_many` of the model, one `Linked` each, by its path:
-        /// `find_linked(linked::<junction>::[<via>::]<Linked>)`.
+        /// `find_linked(linked::<junction>::[<via>::]<Linked>)`; and the
+        /// other relations toward the model itself, by their variant:
+        /// `find_linked(linked::<Variant>)`.
         pub mod linked {
+            #(#own)*
             #(#modules)*
         }
     }
+}
+
+/// The `Linked` of a `belongs_to`, `has_many` or `has_one` toward the model
+/// itself, named after its variant in `Relation`: the variant's one hop.
+/// `None` for a `many_to_many`, which has its own (`linked_type`).
+fn self_linked_type(rel: &RelationDef) -> Option<TokenStream2> {
+    let name = ident_pascal(rel.name()?);
+    Some(quote! {
+        #[derive(Clone, Copy, Debug)]
+        pub struct #name;
+
+        impl ::sea_orm::Linked for #name {
+            type FromEntity = super::Entity;
+            type ToEntity = super::Entity;
+
+            fn link(&self) -> ::std::vec::Vec<::sea_orm::LinkDef> {
+                ::std::vec![::sea_orm::RelationTrait::def(&super::Relation::#name)]
+            }
+        }
+    })
 }
 
 /// The `Linked` of the `many_to_many` `rel`, written `depth` modules below

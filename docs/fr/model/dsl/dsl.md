@@ -660,6 +660,23 @@ Un même chemin déclaré deux fois est refusé.
   `find_related(Cible)` marche alors aussi, `many_to_many` compris. Pour deux relations vers la
   même cible, il ne saurait pas laquelle suivre : passez par la variante de `Relation` ou par le
   `Linked`.
+- Une relation d'un modèle vers lui-même n'a jamais de `Related` : `find_related` ne met pas
+  d'alias sur ses jointures, et la même table apparaîtrait deux fois dans la requête.
+  `find_related(Entity)` vers soi est donc refusé à la compilation. Ces relations passent par un
+  `Linked`, que `find_linked` joint sous un alias : celui de son chemin pour un `many_to_many`, et
+  pour un `belongs_to`, un `has_many` ou un `has_one`, `linked::<Variante>`, du nom de sa variante
+  dans `Relation` :
+
+  ```rust
+  // belongs_to: Category via parent_id, has_many: Category via parent_id as children
+  let parent = cat.find_linked(category::linked::ParentId).one(&db).await?;
+  let children = cat.find_linked(category::linked::Children).all(&db).await?;
+  // chaque catégorie avec son parent, en une requête
+  let pairs = category::Entity::find()
+      .find_also_linked(category::linked::ParentId)
+      .all(&db)
+      .await?;
+  ```
 
 ### Vérifié à la compilation
 
