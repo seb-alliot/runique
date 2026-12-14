@@ -575,7 +575,7 @@ clé étrangère. Elle produit à la fois la contrainte SQL et la relation SeaOR
 
 `has_many: cible via colonne as nom` (et `has_one`, même forme) :
 
-- **`colonne`** est la colonne **de la cible** qui pointe vers ce modèle : celle de son `belongs_to`.
+- **`colonne`** est la colonne de la cible qui pointe vers ce modèle : celle de son `belongs_to`.
 - **`as nom`** nomme la relation. `via` et `as` sont obligatoires.
 
 ```rust
@@ -599,17 +599,15 @@ relations: {
 `many_to_many: cible through jonction linked colonne` :
 
 - **`through jonction`** est la table de jonction : un modèle ordinaire, que vous écrivez, avec un
-  `belongs_to` vers chaque côté. Runique ne la crée pas à votre place. Par convention, les
-  jonctions se rangent dans `src/entities/relation/`.
-- **`linked colonne`** est la colonne **de la jonction** qui pointe vers la cible. Elle donne aussi
+  `belongs_to` vers chaque côté. Comme tout modèle, son fichier porte son nom (`user_role.rs`) et se range où vous voulez sous `src/entities/`.
+- **`linked colonne`** est la colonne de la jonction qui pointe vers la cible. Elle donne aussi
   son nom au chemin (voir plus bas).
 - **`via colonne`** est la colonne de la jonction qui revient vers ce modèle. Elle ne s'écrit
-  **que si la jonction a plusieurs `belongs_to` vers ce modèle**, c'est-à-dire dans une relation
-  d'un modèle vers lui-même. Dans tous les autres cas, elle est déduite, et l'écrire est refusé :
-  une relation ne s'écrit que d'une façon.
+  que si la jonction a plusieurs `belongs_to` vers ce modèle, c'est-à-dire dans une relation
+  d'un modèle vers lui-même. Dans les autres cas, elle est déduite, et l'écrire est refusé.
 
 ```rust
-// src/entities/relation/user_role.rs
+// user_role.rs
 model! {
     UserRole,
     table: "user_roles",
@@ -658,7 +656,7 @@ Un même chemin déclaré deux fois est refusé.
   `has_one` celui de leur `as` (`as commentaires` → `Relation::Commentaires`). Deux relations qui
   donneraient la même variante sont refusées. Un `many_to_many` n'a pas de variante : on
   l'atteint par son `Linked`.
-- `Related<Cible>` n'est généré que pour une cible visée par **une seule** relation du modèle ;
+- `Related<Cible>` n'est généré que pour une cible visée par une seule relation du modèle ;
   `find_related(Cible)` marche alors aussi, `many_to_many` compris. Pour deux relations vers la
   même cible, il ne saurait pas laquelle suivre : passez par la variante de `Relation` ou par le
   `Linked`.

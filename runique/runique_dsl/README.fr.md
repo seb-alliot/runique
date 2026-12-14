@@ -124,7 +124,7 @@ compilation :
   `belongs_to` de la cible : `colonne` est la colonne de la cible qui pointe vers ce modèle.
   `via` et `as` sont obligatoires ; `as` nomme la variante de `Relation`.
 - `many_to_many: cible through jonction linked colonne` — `jonction` est un modèle ordinaire,
-  écrit par le développeur (par convention dans `src/entities/relation/`), et `colonne` sa
+  écrit par le développeur (fichier à son nom, n'importe où sous `src/entities/`), et `colonne` sa
   colonne vers la cible. `via colonne` (sa colonne vers ce modèle) s'écrit entre `through` et
   `linked`, seulement quand la jonction a plusieurs `belongs_to` vers ce modèle :
   `many_to_many: User through Follow via follower_id linked followed_id`. Pas de variante de

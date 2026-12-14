@@ -567,7 +567,7 @@ key. It produces both the SQL constraint and the SeaORM relation:
 
 `has_many: target via column as name` (and `has_one`, same form):
 
-- **`column`** is the column **of the target** that points at this model: the one of its `belongs_to`.
+- **`column`** is the column of the target that points at this model: the one of its `belongs_to`.
 - **`as name`** names the relation. `via` and `as` are both required.
 
 ```rust
@@ -591,17 +591,16 @@ column is not checked.
 `many_to_many: target through junction linked column`:
 
 - **`through junction`** is the junction table: an ordinary model, written by you, with a
-  `belongs_to` toward each side. Runique does not create it for you. By convention, junctions go
-  in `src/entities/relation/`.
-- **`linked column`** is the column **of the junction** that points at the target. It also names
+  `belongs_to` toward each side. Like any model, its file is
+  named after it (`user_role.rs`) and goes anywhere under `src/entities/`.
+- **`linked column`** is the column of the junction that points at the target. It also names
   the path (see below).
-- **`via column`** is the junction's column that leads back to this model. It is written **only
-  when the junction has more than one `belongs_to` toward this model**, that is in a relation of a
-  model toward itself. In every other case it is deduced, and writing it is refused: a relation
-  is written one way only.
+- **`via column`** is the junction's column that leads back to this model. It is written only
+  when the junction has more than one `belongs_to` toward this model, that is in a relation of a
+  model toward itself. In every other case it is deduced, and writing it is refused.
 
 ```rust
-// src/entities/relation/user_role.rs
+// user_role.rs
 model! {
     UserRole,
     table: "user_roles",
@@ -649,7 +648,7 @@ same path declared twice is refused.
   `belongs_to` is named after its column (`via author_id` → `Relation::AuthorId`), `has_many` and
   `has_one` after their `as` (`as comments` → `Relation::Comments`). Two relations that would give
   the same variant are refused. A `many_to_many` has no variant: it is reached by its `Linked`.
-- `Related<Target>` is only generated for a target **one** relation of the model goes to;
+- `Related<Target>` is only generated for a target only one relation of the model goes to;
   `find_related(Target)` then works too, `many_to_many` included. For two relations toward the
   same target it couldn't tell which one to follow: go through the `Relation` variant or the
   `Linked`.

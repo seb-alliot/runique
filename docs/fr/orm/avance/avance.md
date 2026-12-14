@@ -88,10 +88,10 @@ if let Some(user) = user {
 
 ### Many-to-Many
 
-Runique ne crée ni la table de jonction ni de méthode d'accès : `many_to_many` génère seulement la navigation SeaORM, à travers un **modèle de jonction que vous déclarez vous-même**, avec ses deux `belongs_to`. Par convention, les jonctions se rangent dans `src/entities/relation/` :
+Runique ne crée ni la table de jonction ni de méthode d'accès : `many_to_many` génère seulement la navigation SeaORM, à travers un modèle de jonction que vous déclarez vous-même, avec ses deux `belongs_to`. Comme tout modèle, son fichier porte son nom (`user_role.rs`) et se range où vous voulez sous `src/entities/` :
 
 ```rust
-// src/entities/relation/user_role.rs — la jonction, un modèle ordinaire
+// user_role.rs — la jonction, un modèle ordinaire
 model! {
     UserRole,
     table: "user_role",

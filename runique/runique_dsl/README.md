@@ -121,7 +121,7 @@ A column is **NOT NULL unless declared `nullable`**. The parser refuses, at comp
   of a `belongs_to` of the target: `column` is the target's column pointing at this model.
   `via` and `as` are required; `as` names the `Relation` variant.
 - `many_to_many: target through junction linked column` — `junction` is an ordinary model,
-  written by the developer (by convention in `src/entities/relation/`), and `column` its column
+  written by the developer (file named after it, anywhere under `src/entities/`), and `column` its column
   toward the target. `via column` (its column toward this model) goes between `through` and
   `linked`, only when the junction has more than one `belongs_to` toward this model:
   `many_to_many: User through Follow via follower_id linked followed_id`. No `Relation`
