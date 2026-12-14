@@ -124,12 +124,13 @@ pub(crate) async fn run(
         false => route.nothing_to_migrate(),
         true => route.order(&orchestrator, &transmit)?.build(&orchestrator),
     };
-    let (folder, migrations_path) = (
+    let (folder, migrations_path, entities) = (
         &transmit.state.migrations_folder,
         orchestrator.migrations_path(),
+        &transmit.state.entities_folder,
     );
     migration
-        .validate_folder(folder, migrations_path)
+        .validate_folder(folder, migrations_path, entities)
         .validate_existing(folder, migrations_path)?
         .journal(&orchestrator, &transmit)?
         .write()

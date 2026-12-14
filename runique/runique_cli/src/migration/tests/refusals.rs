@@ -204,7 +204,8 @@ fn a_missing_entities_folder_is_refused(engine: &TestEngine) {
 on_every_engine!(a_missing_entities_folder_is_refused);
 
 // Bytes that are not text in a `.rs` of the entities: the file is named. In
-// a file that is not Rust, or in `mod.rs`, they are never read.
+// a file that is not Rust they are never read. `mod.rs` is read after the
+// models, to declare them: refused next, by its name.
 fn a_file_that_cannot_be_read_is_refused(engine: &TestEngine) {
     let dir = TempDir::new();
     let (entities, path) = project(&dir);
@@ -229,6 +230,13 @@ fn a_file_that_cannot_be_read_is_refused(engine: &TestEngine) {
     }
 
     fs::remove_file(format!("{entities}/broken.rs")).unwrap();
+    let error = run_on(&entities, &path, false, engine).unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        tf(key::CANNOT_READ_FILE, &[shown_in(&entities, "mod.rs")])
+    );
+
+    fs::write(format!("{entities}/mod.rs"), "pub mod user;\n").unwrap();
     run_on(&entities, &path, false, engine).unwrap();
     assert_eq!(generated(&path).len(), 1);
 }

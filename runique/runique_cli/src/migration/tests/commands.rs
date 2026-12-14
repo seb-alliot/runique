@@ -2619,6 +2619,12 @@ fn the_last_table_of_a_project_is_dropped_like_any_other(engine: &TestEngine) {
 
     assert_needs_force(&run_on(&entities, &path, false, engine).unwrap_err());
     run_on(&entities, &path, true, engine).unwrap();
+    // The run took the `mod` of the gone file out of `mod.rs`, which it wrote.
+    assert_eq!(
+        fs::read_to_string(format!("{entities}/mod.rs")).unwrap(),
+        ""
+    );
+    fs::remove_file(format!("{entities}/mod.rs")).unwrap();
     fs::remove_dir(&entities).unwrap();
     crate::migration::up::apply::record_applied(&entities, &path, &marked(&path)).unwrap();
 
@@ -2818,6 +2824,145 @@ fn a_key_to_a_paused_model_is_still_resolved() {
     assert_eq!(
         (fk.to_table.as_str(), fk.to_column.as_str()),
         ("library_shelves", "code")
+    );
+}
+
+// A model put in a sub-folder is organised, not taken away: it is read, at
+// any depth, and a key from another folder finds its real table and primary
+// key, by the name of its file.
+#[test]
+fn the_models_of_the_sub_folders_are_read_and_their_keys_resolved() {
+    let dir = TempDir::new();
+    let (entities, _) = project(&dir);
+    fs::create_dir_all(format!("{entities}/users")).unwrap();
+    fs::create_dir_all(format!("{entities}/blog/drafts")).unwrap();
+    fs::write(format!("{entities}/blog/mod.rs"), "pub mod post;").unwrap();
+    fs::write(
+        format!("{entities}/users/author.rs"),
+        r#"model! { Author, table: "authors", pk: code => i32, { name: text [required] } }"#,
+    )
+    .unwrap();
+    fs::write(
+        format!("{entities}/blog/post.rs"),
+        r#"model! { Post, table: "posts", pk: id => i32, { author_code: int [required] },
+            relations: { belongs_to: author via author_code [cascade] } }"#,
+    )
+    .unwrap();
+    fs::write(
+        format!("{entities}/blog/drafts/draft.rs"),
+        r#"model! { Draft, table: "drafts", pk: id => i32, { title: text [required] } }"#,
+    )
+    .unwrap();
+
+    let ScannedEntities { schemas, .. } = scan_models(&entities).unwrap();
+
+    let mut tables: Vec<&str> = schemas.iter().map(|s| s.table_name.as_str()).collect();
+    tables.sort();
+    assert_eq!(tables, ["authors", "drafts", "posts"]);
+    let posts = schemas.iter().find(|s| s.table_name == "posts").unwrap();
+    let fk = &posts.foreign_keys[0];
+    assert_eq!(
+        (fk.to_table.as_str(), fk.to_column.as_str()),
+        ("authors", "code")
+    );
+}
+
+// Two model files of one name in two sub-folders are refused, both named:
+// a `belongs_to` couldn't tell which one it names.
+#[test]
+fn two_model_files_of_one_name_in_two_sub_folders_are_refused() {
+    let dir = TempDir::new();
+    let (entities, _) = project(&dir);
+    for (folder, table) in [("blog", "blog_posts"), ("forum", "forum_posts")] {
+        fs::create_dir_all(format!("{entities}/{folder}")).unwrap();
+        fs::write(
+            format!("{entities}/{folder}/post.rs"),
+            format!(r#"model! {{ Post, table: "{table}", pk: id => i32, {{ title: text [required] }} }}"#),
+        )
+        .unwrap();
+    }
+
+    let error = scan_models(&entities).err().unwrap().to_string();
+
+    let file = |folder: &str| {
+        format!(
+            "  {}",
+            Path::new(&entities).join(folder).join("post.rs").display()
+        )
+    };
+    let listed = format!("{}\n{}", file("blog"), file("forum"));
+    assert_eq!(
+        error,
+        tf(
+            runique_i18n::keys::cli::makemigrations::error::ENTITY_FILE_TWICE,
+            &["post", listed.as_str()]
+        )
+    );
+}
+
+// The run declares the files of the sub-folders in the `mod.rs` of the
+// entities folder, by their path: what the developer wrote is kept, a `mod`
+// whose file is gone is taken away.
+fn the_run_declares_the_files_of_the_sub_folders(engine: &TestEngine) {
+    let dir = TempDir::new();
+    let (entities, path) = project(&dir);
+    fs::create_dir_all(format!("{entities}/users")).unwrap();
+    fs::create_dir_all(format!("{entities}/blog")).unwrap();
+    fs::write(
+        format!("{entities}/users/author.rs"),
+        r#"model! { Author, table: "authors", pk: code => i32, { name: text [required] } }"#,
+    )
+    .unwrap();
+    fs::write(
+        format!("{entities}/blog/post.rs"),
+        r#"model! { Post, table: "posts", pk: id => i32, { author_code: int [required] },
+            relations: { belongs_to: author via author_code [cascade] } }"#,
+    )
+    .unwrap();
+    let mod_file = format!("{entities}/mod.rs");
+    fs::write(&mod_file, "//! The entities.\npub mod gone;\n").unwrap();
+
+    run_on(&entities, &path, false, engine).unwrap();
+
+    assert_eq!(
+        fs::read_to_string(&mod_file).unwrap(),
+        "//! The entities.\n\
+         #[path = \"blog/post.rs\"]\n\
+         pub mod post;\n\
+         #[path = \"users/author.rs\"]\n\
+         pub mod author;\n"
+    );
+}
+on_every_engine!(the_run_declares_the_files_of_the_sub_folders);
+
+// A file that declares no model is a module of the entities folder too: one
+// of the name of a model file, in another folder, is refused with it.
+#[test]
+fn a_file_without_a_model_of_the_name_of_a_model_file_is_refused() {
+    let dir = TempDir::new();
+    let (entities, _) = project(&dir);
+    fs::create_dir_all(format!("{entities}/blog")).unwrap();
+    fs::write(
+        format!("{entities}/post.rs"),
+        r#"model! { Post, table: "posts", pk: id => i32, { title: text [required] } }"#,
+    )
+    .unwrap();
+    fs::write(format!("{entities}/blog/post.rs"), "pub fn helper() {}").unwrap();
+
+    let error = scan_models(&entities).err().unwrap().to_string();
+
+    let listed = format!(
+        "  {}
+  {}",
+        Path::new(&entities).join("blog").join("post.rs").display(),
+        Path::new(&entities).join("post.rs").display()
+    );
+    assert_eq!(
+        error,
+        tf(
+            runique_i18n::keys::cli::makemigrations::error::ENTITY_FILE_TWICE,
+            &["post", listed.as_str()]
+        )
     );
 }
 

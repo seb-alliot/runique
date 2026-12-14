@@ -30,6 +30,7 @@
     "invalid_model": "Invalid `model!` in {}",
     "invalid_extend": "Invalid `extend!` in {}",
     "models_in_one_file": "{} `model!` declarations in one file — one model per file",
+    "entity_file_twice": "These files of the entities folder share the name `{}`:\n{}\n`makemigrations` declares each file of the entities folder and of its sub-folders as a module of the folder, by the name of the file, and a `belongs_to` names a model by its file: two files of one name can't be told apart. Rename one of them.\n`--force` doesn't lift this refusal. Nothing was written.",
     "belongs_to_unknown": "{}: `belongs_to: {} via {}` — no model `{}` ({}/{}.rs) and no framework table of that name",
     "destructive_drop_table": "  {}: DROP TABLE (data loss)",
     "destructive_drop_column": "  {}.{}: DROP COLUMN (data loss)",

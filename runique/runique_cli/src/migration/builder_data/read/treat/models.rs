@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use crate::migration::{
     builder_data::read::{
-        collect_data::ModelFile,
+        collect_data::{EntitiesFolder, ModelFile},
         treat::{NameChange, ParsedModel},
         validate::enums_of::enums_of,
     },
@@ -40,6 +40,11 @@ pub(crate) struct ModelChecks {
     pub(crate) enums: BTreeMap<String, Vec<String>>,
     /// In the order of the models, then of their keys.
     pub(crate) unknown_targets: Vec<UnknownTarget>,
+    /// Each module that more than one file of the entities folder is named
+    /// after, with those files, sorted by path: `makemigrations` declares
+    /// each file as a module of the folder by its name, and a `belongs_to`
+    /// names a model by its file.
+    pub(crate) modules_twice: BTreeMap<String, Vec<String>>,
 }
 
 /// The models of a project, put together.
@@ -59,8 +64,12 @@ pub(crate) struct TreatedModels {
 /// the paused ones named apart, and each `belongs_to` is given the real
 /// table and primary key of its target (the entity module of that name, or
 /// a framework table). Nothing is refused here: what the validation needs is
-/// in `checks`.
-pub(crate) fn treat_models(files: Vec<ModelFile>, extend_blocks: &[ParsedSchema]) -> TreatedModels {
+/// in `checks`, the files of `folder` that share a name included.
+pub(crate) fn treat_models(
+    files: Vec<ModelFile>,
+    extend_blocks: &[ParsedSchema],
+    folder: &EntitiesFolder,
+) -> TreatedModels {
     let mut paused: Vec<String> = Vec::new();
     let mut renames: Vec<NameChange> = Vec::new();
     let mut schemas = Vec::new();
@@ -141,8 +150,30 @@ pub(crate) fn treat_models(files: Vec<ModelFile>, extend_blocks: &[ParsedSchema]
         checks: ModelChecks {
             enums,
             unknown_targets,
+            modules_twice: modules_twice(folder),
         },
     }
+}
+
+/// Each module name that more than one file of `folder` carries, `mod.rs`
+/// files aside, with those files sorted by path.
+fn modules_twice(folder: &EntitiesFolder) -> BTreeMap<String, Vec<String>> {
+    // module name → the files of that name
+    let mut module_files: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for path in &folder.files {
+        let Some(module) = path.file_stem().and_then(|n| n.to_str()) else {
+            continue;
+        };
+        if module == "mod" {
+            continue;
+        }
+        module_files
+            .entry(module.to_string())
+            .or_default()
+            .push(path.display().to_string());
+    }
+    module_files.retain(|_, paths| paths.len() > 1);
+    module_files
 }
 
 #[cfg(test)]
@@ -209,7 +240,7 @@ mod tests {
         files.push(model("note", sample_table("notes"), true));
         files.push(model("eihwaz_other", sample_table("eihwaz_other"), true));
 
-        let treated = treat_models(files, &[]);
+        let treated = treat_models(files, &[], &EntitiesFolder::default());
 
         assert_eq!(tables(&treated), ["notes", "eihwaz_other"]);
         assert!(treated.paused.is_empty());
@@ -224,7 +255,7 @@ mod tests {
             model("note", sample_table("notes"), false),
         ];
 
-        let treated = treat_models(files, &[]);
+        let treated = treat_models(files, &[], &EntitiesFolder::default());
 
         assert_eq!(treated.paused, ["notes"]);
         assert!(treated.schemas.is_empty());
@@ -250,7 +281,7 @@ mod tests {
             true,
         ));
 
-        let treated = treat_models(files, &[]);
+        let treated = treat_models(files, &[], &EntitiesFolder::default());
 
         for target in FRAMEWORK {
             let schema = treated
@@ -289,7 +320,7 @@ mod tests {
             model("comment", pointing_at("comments", "post"), true),
         ];
 
-        let treated = treat_models(files, &[]);
+        let treated = treat_models(files, &[], &EntitiesFolder::default());
 
         let fk = &treated.schemas[1].foreign_keys[0];
         assert_eq!(
@@ -297,5 +328,39 @@ mod tests {
             ("posts", "post_id")
         );
         assert!(treated.checks.unknown_targets.is_empty());
+    }
+
+    // Two files of one name in the entities folder, models or not, at any
+    // depth, are noted with their files sorted by path; a name used once is
+    // not, and the `mod.rs` files are no module of the folder.
+    #[test]
+    fn two_files_of_one_name_are_noted_with_their_files() {
+        let folder = EntitiesFolder {
+            path: "src/entities".into(),
+            declarations: None,
+            files: [
+                "src/entities/author.rs",
+                "src/entities/blog/mod.rs",
+                "src/entities/blog/post.rs",
+                "src/entities/forum/mod.rs",
+                "src/entities/forum/post.rs",
+                "src/entities/mod.rs",
+            ]
+            .map(std::path::PathBuf::from)
+            .to_vec(),
+        };
+
+        let treated = treat_models(Vec::new(), &[], &folder);
+
+        assert_eq!(
+            treated.checks.modules_twice.into_iter().collect::<Vec<_>>(),
+            [(
+                "post".to_string(),
+                vec![
+                    "src/entities/blog/post.rs".to_string(),
+                    "src/entities/forum/post.rs".to_string()
+                ]
+            )]
+        );
     }
 }

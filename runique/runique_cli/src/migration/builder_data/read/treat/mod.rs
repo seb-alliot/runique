@@ -128,7 +128,11 @@ pub(in crate::migration::builder_data::read) struct TreatRead {
 impl CollectSnapshots {
     /// Puts what was read together.
     pub(in crate::migration::builder_data::read) fn treat(self) -> TreatRead {
-        let treated = treat_models(self.declared.files, &self.declared.extensions);
+        let treated = treat_models(
+            self.declared.files,
+            &self.declared.extensions,
+            &self.declared.folder,
+        );
         let extensions = merge_extend_schemas(self.declared.extensions);
         let snapshots_without_lengths = without_lengths(&self.snapshots);
         let extension_snapshots = adopt_extension_lengths(self.extension_snapshots, &extensions);
@@ -140,6 +144,7 @@ impl CollectSnapshots {
                 renames: treated.renames,
                 migrations: self.migrations,
                 migrations_folder: self.folder,
+                entities_folder: self.declared.folder,
                 snapshots: self.snapshots.into_iter().map(|read| read.schema).collect(),
                 snapshots_without_lengths,
                 extension_snapshots,

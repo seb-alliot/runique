@@ -8,7 +8,7 @@ pub(crate) mod treat;
 pub mod validate;
 
 use anyhow::Result;
-use collect_data::{CollectModels, MigrationsFolder};
+use collect_data::{CollectModels, EntitiesFolder, MigrationsFolder};
 use treat::NameChange;
 pub use validate::{check_parallel, started_from};
 
@@ -35,6 +35,9 @@ pub(crate) struct ReadState {
     pub(crate) migrations: Vec<MigrationFile>,
     /// The folder of the migrations as the batch of the run finds it.
     pub(crate) migrations_folder: MigrationsFolder,
+    /// The entities folder as the batch of the run finds it: its `mod.rs`
+    /// and its files.
+    pub(crate) entities_folder: EntitiesFolder,
     /// The snapshots of the models' tables, as they are read.
     pub(crate) snapshots: Vec<ParsedSchema>,
     /// Those of them written before column lengths were recorded, by table.

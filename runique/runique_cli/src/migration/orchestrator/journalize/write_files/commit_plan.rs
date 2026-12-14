@@ -1,5 +1,8 @@
 use super::*;
-use crate::migration::{builder_data::read::collect_data::MigrationsFolder, utils::read_or_refuse};
+use crate::migration::{
+    builder_data::read::collect_data::{EntitiesFolder, MigrationsFolder},
+    utils::read_or_refuse,
+};
 
 /// For the tests of the batch: the whole plan written as one, the way a run
 /// writes it: the folder of the migrations read (`MigrationsFolder::read`),
@@ -16,7 +19,7 @@ pub(crate) fn commit_plan(plan: &Plan, migrations_path: &str) -> Result<()> {
         },
     };
     let validated = migration
-        .validate_folder(&folder, migrations_path)
+        .validate_folder(&folder, migrations_path, &EntitiesFolder::default())
         .validate_existing(&folder, migrations_path)?;
     write_files(journal(migrations_path, None, validated.files)?)?;
     Ok(())

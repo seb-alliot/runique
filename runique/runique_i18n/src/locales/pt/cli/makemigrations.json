@@ -30,6 +30,7 @@
     "invalid_model": "`model!` inválido em {}",
     "invalid_extend": "`extend!` inválido em {}",
     "models_in_one_file": "{} declarações `model!` em um mesmo arquivo — um modelo por arquivo",
+    "entity_file_twice": "Estes arquivos da pasta de entidades têm o mesmo nome `{}`:\n{}\n`makemigrations` declara cada arquivo da pasta de entidades e de suas subpastas como módulo da pasta, pelo nome do arquivo, e um `belongs_to` designa um modelo pelo seu arquivo: dois arquivos com o mesmo nome não se distinguem. Renomeie um deles.\n`--force` não suspende esta recusa. Nada foi escrito.",
     "belongs_to_unknown": "{}: `belongs_to: {} via {}` — nenhum modelo `{}` ({}/{}.rs) e nenhuma tabela do framework com esse nome",
     "destructive_drop_table": "  {}: DROP TABLE (perda de dados)",
     "destructive_drop_column": "  {}.{}: DROP COLUMN (perda de dados)",

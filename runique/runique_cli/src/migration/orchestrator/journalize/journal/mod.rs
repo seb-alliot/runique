@@ -33,7 +33,12 @@ impl Validated {
             (true, false) => MigrateResult::NothingToMigrate,
         };
         Ok(Journal {
-            batch: journal(orchestrator.migrations_path(), None, self.files)?,
+            // `mod.rs` of the entities folder may be in the batch.
+            batch: journal(
+                orchestrator.migrations_path(),
+                Some(orchestrator.entities_path()),
+                self.files,
+            )?,
             written: WriteFiles {
                 result,
                 repaired: transmit.recover.repaired,

@@ -9,17 +9,32 @@ use crate::{
     utils::Refusal,
 };
 
-/// Refuses the models that can't stand together, in this order: an enum
-/// declared twice, a `belongs_to` whose target is no model, two models of
-/// one table, two tables whose names only differ by upper and lower case.
-/// `schemas` and `paused` are the tables once put together, `checks` what
-/// the treatment found for the first two.
+/// Refuses the models that can't stand together, in this order: two files
+/// of one name in the entities folder, an enum declared twice, a `belongs_to` whose target is
+/// no model, two models of one table, two tables whose names only differ by
+/// upper and lower case. `schemas` and `paused` are the tables once put
+/// together, `checks` what the treatment found for the first three.
 pub(crate) fn validate_models(
     schemas: &[ParsedSchema],
     paused: &[String],
     checks: &ModelChecks,
     entities_path: &str,
 ) -> Result<()> {
+    // Each file of the entities folder, at any depth, is declared as a
+    // module of the folder by its name, and a `belongs_to` names a model by
+    // its file: two files of one name can't be told apart.
+    if let Some((module, files)) = checks.modules_twice.iter().next() {
+        let listed: Vec<String> = files.iter().map(|file| format!("  {file}")).collect();
+        let refusal = files.iter().fold(
+            Refusal::new(
+                runique_i18n::keys::cli::makemigrations::error::ENTITY_FILE_TWICE,
+                [module.clone(), listed.join("\n")],
+            ),
+            |refusal, file| refusal.about_file(file),
+        );
+        return Err(refusal.into());
+    }
+
     // One enum name is one type in the database: a second declaration would
     // silently get the values of the first, whose type already exists.
     let declared_twice: Vec<String> = checks
@@ -218,6 +233,68 @@ mod tests {
         ] {
             assert!(validate_models(&schemas, &[], &checks, "src/entities").is_ok());
         }
+    }
+
+    // Two files of one name are refused with their files, each one named as
+    // what the refusal is about.
+    #[test]
+    fn two_files_of_one_name_are_refused_with_their_files() {
+        let mut checks = ModelChecks::default();
+        checks.modules_twice.insert(
+            "post".into(),
+            vec![
+                "src/entities/blog/post.rs".into(),
+                "src/entities/forum/post.rs".into(),
+            ],
+        );
+
+        let error =
+            validate_models(&[sample_table("posts")], &[], &checks, "src/entities").unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            tf(
+                key::ENTITY_FILE_TWICE,
+                &[
+                    "post",
+                    "  src/entities/blog/post.rs\n  src/entities/forum/post.rs"
+                ]
+            )
+        );
+        assert_eq!(
+            Refusal::about_of(&error),
+            [
+                About::File("src/entities/blog/post.rs".into()),
+                About::File("src/entities/forum/post.rs".into()),
+            ]
+        );
+    }
+
+    // Two files of one name come before every other refusal: the targets of
+    // the keys can't be trusted until then.
+    #[test]
+    fn two_files_of_one_name_come_first() {
+        let mut checks = twice();
+        checks.unknown_targets.push(unknown_target());
+        checks
+            .modules_twice
+            .insert("post".into(), vec!["a/post.rs".into(), "b/post.rs".into()]);
+
+        let error = validate_models(
+            &[sample_table("books"), sample_table("books")],
+            &[],
+            &checks,
+            "e",
+        )
+        .unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            tf(
+                key::ENTITY_FILE_TWICE,
+                &["post", "  a/post.rs\n  b/post.rs"]
+            )
+        );
     }
 
     // The three refusals at once: the enum first, then the key, then the

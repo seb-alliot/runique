@@ -30,6 +30,7 @@
     "invalid_model": "Ungültiges `model!` in {}",
     "invalid_extend": "Ungültiges `extend!` in {}",
     "models_in_one_file": "{} `model!`-Deklarationen in einer Datei — ein Modell pro Datei",
+    "entity_file_twice": "Diese Dateien des Entitäten-Ordners tragen denselben Namen `{}`:\n{}\n`makemigrations` deklariert jede Datei des Entitäten-Ordners und seiner Unterordner unter dem Namen der Datei als Modul des Ordners, und ein `belongs_to` bezeichnet ein Modell über seine Datei: Zwei gleichnamige Dateien lassen sich nicht unterscheiden. Benennen Sie eine davon um.\n`--force` hebt diese Ablehnung nicht auf. Es wurde nichts geschrieben.",
     "belongs_to_unknown": "{}: `belongs_to: {} via {}` — kein Modell `{}` ({}/{}.rs) und keine Framework-Tabelle dieses Namens",
     "destructive_drop_table": "  {}: DROP TABLE (Datenverlust)",
     "destructive_drop_column": "  {}.{}: DROP COLUMN (Datenverlust)",

@@ -2,12 +2,14 @@
 //! of the folder of the migrations, never on the disk.
 use super::*;
 use crate::migration::{
-    builder_data::read::collect_data::MigrationsFolder,
+    builder_data::read::collect_data::{EntitiesFolder, MigrationsFolder},
     utils::lib_file::{SEA_ORM_CLI_PLACEHOLDER_MODULE, lib_path},
 };
 
+mod planned_entities_mod;
 mod planned_lib;
 
+use planned_entities_mod::planned_entities_mod;
 use planned_lib::planned_lib;
 
 /// The files of a run and the batch worked out for them.
@@ -22,12 +24,15 @@ impl Migration {
     /// order of the plan; the `lib.rs` that registers them, when it changes;
     /// the placeholder of `sea-orm-cli migrate init` taken away, whether
     /// `lib.rs` pre-existed or not, since the `lib.rs` of the batch doesn't
-    /// name it; and, a run that comes this far being refused nothing, what a
-    /// refused run left in `errors/makemigrations/` taken away.
+    /// name it; the `mod.rs` of `entities`, the entities folder as the read
+    /// found it, that declares each of its files, when it changes; and, a run
+    /// that comes this far being refused nothing, what a refused run left in
+    /// `errors/makemigrations/` taken away.
     pub(in crate::migration::orchestrator) fn validate_folder(
         self,
         folder: &MigrationsFolder,
         migrations_path: &str,
+        entities: &EntitiesFolder,
     ) -> ValidateFolder {
         let mut files: Vec<(PathBuf, SourceItems)> = self
             .files
@@ -44,6 +49,12 @@ impl Migration {
             files.push((
                 PathBuf::from(lib_path(migrations_path)),
                 SourceItems::Bytes(lib.into_bytes()),
+            ));
+        }
+        if let Some(declarations) = planned_entities_mod(entities) {
+            files.push((
+                entities.mod_file(),
+                SourceItems::Bytes(declarations.into_bytes()),
             ));
         }
         if folder.placeholder {

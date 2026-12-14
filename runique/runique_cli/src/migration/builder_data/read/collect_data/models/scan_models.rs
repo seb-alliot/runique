@@ -8,17 +8,18 @@ use super::*;
 /// error. Skips the framework's own tables (`eihwaz_*`).
 ///
 /// The three steps of the read, one after the other: the files are read
-/// (`read_models`, `read_extend_blocks`), put in form (`treat_models`), then
+/// (`read_models`, `read_extend_blocks`, `EntitiesFolder::read`), put in form (`treat_models`), then
 /// checked: what could not be read is refused first (`validate_files`), then
 /// the models that can't stand together (`validate_models`).
 pub fn scan_models(entities_path: &str) -> Result<ScannedEntities> {
-    let (files, blocks) = read_or_refuse(|unreadable| {
+    let (files, blocks, folder) = read_or_refuse(|unreadable| {
         (
             read_models(entities_path, unreadable),
             read_extend_blocks(entities_path, unreadable),
+            EntitiesFolder::read(entities_path, unreadable),
         )
     })?;
-    let treated = treat_models(files, &blocks);
+    let treated = treat_models(files, &blocks, &folder);
     validate_models(
         &treated.schemas,
         &treated.paused,
