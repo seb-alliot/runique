@@ -53,6 +53,30 @@
     color: var(--label);
 }
 
+/* Le préambule, au-dessus des groupes : un groupe sur toute la largeur,
+   avec un sous-titre par point et son texte. */
+.doc-index-preamble {
+    margin-bottom: 1rem;
+}
+
+.doc-index-preamble h3 {
+    margin-bottom: 0.5rem;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--accent);
+}
+
+.doc-index-preamble p {
+    margin-bottom: 0.5rem;
+    font-size: 0.9375rem;
+    line-height: 1.6;
+    color: var(--text-muted);
+}
+
+.doc-index-preamble p:last-child {
+    margin-bottom: 0;
+}
+
 .doc-index-nav {
     display: flex;
     flex-direction: column;

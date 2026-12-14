@@ -40,7 +40,7 @@ model! {
     },
     relations: {
         belongs_to: eihwaz_users via author_id [cascade],
-        has_many: Comment,
+        has_many: Comment via post_id as comments,
     },
     meta: {
         ordering: [-created_at],
@@ -58,7 +58,8 @@ produces both the SQL constraint and the SeaORM relation.
 | Item | Description |
 |------|-------------|
 | `Model`, `Entity`, `Column`, `ActiveModel`, `PrimaryKey` | The SeaORM entity (`nullable` → `Option<T>`) |
-| `Relation` + `Related<…>` | One variant per relation; `belongs_to` targets the related entity's real primary key, with its `ON DELETE` / `ON UPDATE` actions |
+| `Relation` + `Related<…>` | One variant per `belongs_to` / `has_many` / `has_one`; `belongs_to` targets the related entity's real primary key, with its `ON DELETE` / `ON UPDATE` actions. `Related<T>` only for a target a single relation goes to |
+| `linked::…` | One SeaORM `Linked` per `many_to_many`, at `linked::<junction>::[<via>::]<Column>` |
 | `ActiveModelBehavior` | Fills `auto_now` on insert and `auto_now_update` on every save, on every engine |
 | One Rust enum per entry of `enums:` | `DeriveActiveEnum`, `Display`, `FromStr`, `db_value()`, `form_value()` |
 | `AdminForm`, `admin_from_form`, `admin_partial_update` | Used by the generated admin |

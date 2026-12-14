@@ -118,7 +118,7 @@ La commande `runique` décidait du type de clé primaire et du moteur d'après s
 
 | État | Étape |
 |:---:|---|
-| ☐ | Relations nommées comme dans Django : chaque relation porte son propre nom, la colonne pour `belongs_to`, le `as` obligatoire pour `has_many`, `has_one` et `many_to_many` ; plusieurs relations vers un même modèle sont acceptées. `via` est obligatoire sur `has_many` et `has_one`, `many_to_many` déclare ses deux colonnes (`via … to …`), ce qui permet le many-to-many vers soi-même. Les colonnes prises dans un autre modèle sont vérifiées à la compilation : elles doivent exister et être un `belongs_to` vers le bon modèle. Fait : le code. Reste : les tests et la documentation |
+| ☐ | Relations nommées comme dans Django : chaque relation porte son propre nom, la colonne pour `belongs_to`, le `as` obligatoire pour `has_many` et `has_one`, le chemin `linked::<jonction>::[<via>::]<Colonne>` pour `many_to_many` ; plusieurs relations vers un même modèle sont acceptées. `via` est obligatoire sur `has_many` et `has_one` ; `many_to_many` déclare sa jonction et sa colonne vers la cible (`through … linked …`), et sa colonne vers ce modèle (`via`) seulement quand la jonction en a plusieurs, ce qui permet le many-to-many vers soi-même. Les colonnes prises dans un autre modèle sont vérifiées à la compilation : elles doivent exister et être un `belongs_to` vers le bon modèle. Fait : le code. Reste : les tests et la documentation |
 | ☐ | Création et suppression automatiques des tables de relation du many-to-many (DSL, migrations, macro) |
 | ☐ | Respect de `cascade`, `restrict` et `set_null` sur ces tables |
 | ☐ | Chargement des relations en une requête, pour le many-to-many |

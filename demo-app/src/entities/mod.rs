@@ -34,6 +34,8 @@ pub mod doc_page;
 pub mod doc_section;
 #[path = "docs/page_doc_link.rs"]
 pub mod page_doc_link;
+#[path = "relation/test_relation_parent_tag.rs"]
+pub mod test_relation_parent_tag;
 #[path = "tests/form_field.rs"]
 pub mod form_field;
 #[path = "tests/model_derive.rs"]
@@ -42,8 +44,6 @@ pub mod model_derive;
 pub mod test_relation_child;
 #[path = "tests/relations/test_relation_parent.rs"]
 pub mod test_relation_parent;
-#[path = "tests/relations/test_relation_parent_tag.rs"]
-pub mod test_relation_parent_tag;
 #[path = "tests/relations/test_relation_profile.rs"]
 pub mod test_relation_profile;
 #[path = "tests/relations/test_relation_tag.rs"]

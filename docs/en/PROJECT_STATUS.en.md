@@ -118,7 +118,7 @@ The `runique` command decided the primary key type and the engine from its own f
 
 | Status | Step |
 |:---:|---|
-| ☐ | Relations named the way Django does: each relation has its own name, its column for `belongs_to`, its mandatory `as` for `has_many`, `has_one` and `many_to_many`; several relations toward one model are accepted. `via` is mandatory on `has_many` and `has_one`, `many_to_many` declares both its columns (`via … to …`), which allows a many-to-many toward the model itself. The columns taken from another model are checked at compile time: they must exist and be a `belongs_to` toward the right model. Done: the code. Left: the tests and the documentation |
+| ☐ | Relations named the way Django does: each relation has its own name, its column for `belongs_to`, its mandatory `as` for `has_many` and `has_one`, the path `linked::<junction>::[<via>::]<Column>` for `many_to_many`; several relations toward one model are accepted. `via` is mandatory on `has_many` and `has_one`; `many_to_many` declares its junction and its column toward the target (`through … linked …`), and its column toward this model (`via`) only when the junction has several, which allows a many-to-many toward the model itself. The columns taken from another model are checked at compile time: they must exist and be a `belongs_to` toward the right model. Done: the code. Left: the tests and the documentation |
 | ☐ | Automatic creation and removal of many-to-many relation tables (DSL, migrations, macro) |
 | ☐ | Honour `cascade`, `restrict` and `set_null` on those tables |
 | ☐ | Loading relations in one query, for many-to-many |

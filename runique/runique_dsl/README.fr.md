@@ -120,8 +120,15 @@ compilation :
   vraie table et la vraie clé primaire de ce modèle. Actions : `cascade`, `set_null`,
   `restrict`, `set_default`, `no_action` (par défaut). `colonne` doit être un champ déclaré, et
   `nullable` quand une action est `set_null`.
-- `has_many: cible` et `has_one: cible`, suivis éventuellement de `as nom`.
-- `many_to_many: cible through table_de_jointure via colonne`.
+- `has_many: cible via colonne as nom` et `has_one: cible via colonne as nom` — l'inverse d'un
+  `belongs_to` de la cible : `colonne` est la colonne de la cible qui pointe vers ce modèle.
+  `via` et `as` sont obligatoires ; `as` nomme la variante de `Relation`.
+- `many_to_many: cible through jonction linked colonne` — `jonction` est un modèle ordinaire,
+  écrit par le développeur (par convention dans `src/entities/relation/`), et `colonne` sa
+  colonne vers la cible. `via colonne` (sa colonne vers ce modèle) s'écrit entre `through` et
+  `linked`, seulement quand la jonction a plusieurs `belongs_to` vers ce modèle :
+  `many_to_many: User through Follow via follower_id linked followed_id`. Pas de variante de
+  `Relation` : le chemin est un `Linked` généré, `linked::<jonction>::[<via>::]<Colonne>`.
 
 `makemigrations` crée un index `idx_<table>_<colonne>` sur chaque colonne de `belongs_to` (sauf
 si elle est déjà `unique` ou en tête d'un index de `meta`), et gère les cycles entre nouvelles

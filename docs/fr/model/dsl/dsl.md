@@ -528,20 +528,23 @@ model! {
 
 ```rust
 relations: {
-    belongs_to: cour via cour_id [cascade],          // clé étrangère
-    has_many: Commentaire,
-    has_many: Commentaire as commentaires,           // alias optionnel
-    has_one: Profil as profil,
-    many_to_many: Role through UserRole via user_id,
+    belongs_to: Cour via cour_id [cascade],                        // clé étrangère
+    has_many: Commentaire via article_id as commentaires,          // l'inverse d'un belongs_to
+    has_one: Profil via user_id as profil,
+    many_to_many: Role through UserRole linked role_id,            // par une table de jonction
 }
 ```
 
 | Type             | Contrainte DB   | Description                  |
 |------------------|-----------------|-------------------------------|
 | `belongs_to`     | ✅ `FOREIGN KEY` + index | Relation N-1             |
-| `has_many`       | ❌ code seul     | Relation 1-N                 |
-| `has_one`        | ❌ code seul     | Relation 1-1                 |
-| `many_to_many`   | ❌ code seul     | Relation N-N via une table pivot déclarée à part |
+| `has_many`       | ❌ code seul     | Relation 1-N, l'inverse d'un `belongs_to` de la cible |
+| `has_one`        | ❌ code seul     | Relation 1-1, l'inverse d'un `belongs_to` de la cible |
+| `many_to_many`   | ❌ code seul     | Relation N-N par une table de jonction déclarée à part |
+
+Seul `belongs_to` crée quelque chose en base. Les trois autres sont des chemins de requête
+construits sur des `belongs_to` déjà déclarés : celui de la cible pour `has_many` et `has_one`,
+les deux de la table de jonction pour `many_to_many`.
 
 ### `belongs_to` : la clé étrangère
 
@@ -567,6 +570,105 @@ clé étrangère. Elle produit à la fois la contrainte SQL et la relation SeaOR
 
 > Depuis la 3.0, l'ancienne option de champ `fk(table.col, action)` n'existe plus : elle produit
 > une erreur de compilation qui renvoie vers `belongs_to`.
+
+### `has_many` et `has_one` : l'inverse d'un `belongs_to`
+
+`has_many: cible via colonne as nom` (et `has_one`, même forme) :
+
+- **`colonne`** est la colonne **de la cible** qui pointe vers ce modèle : celle de son `belongs_to`.
+- **`as nom`** nomme la relation. `via` et `as` sont obligatoires.
+
+```rust
+// article.rs
+relations: {
+    has_many: Commentaire via article_id as commentaires,
+}
+
+// commentaire.rs
+relations: {
+    belongs_to: Article via article_id [cascade],
+}
+```
+
+**Vers une table du framework** (`eihwaz_users`, …), dont l'entité est écrite à la main dans
+`runique` : `has_many` et `has_one` génèrent la relation SeaORM classique
+(`has_many(entité)`, `has_one(entité)`), et la colonne `via` n'est pas vérifiée.
+
+### `many_to_many` : par une table de jonction
+
+`many_to_many: cible through jonction linked colonne` :
+
+- **`through jonction`** est la table de jonction : un modèle ordinaire, que vous écrivez, avec un
+  `belongs_to` vers chaque côté. Runique ne la crée pas à votre place. Par convention, les
+  jonctions se rangent dans `src/entities/relation/`.
+- **`linked colonne`** est la colonne **de la jonction** qui pointe vers la cible. Elle donne aussi
+  son nom au chemin (voir plus bas).
+- **`via colonne`** est la colonne de la jonction qui revient vers ce modèle. Elle ne s'écrit
+  **que si la jonction a plusieurs `belongs_to` vers ce modèle**, c'est-à-dire dans une relation
+  d'un modèle vers lui-même. Dans tous les autres cas, elle est déduite, et l'écrire est refusé :
+  une relation ne s'écrit que d'une façon.
+
+```rust
+// src/entities/relation/user_role.rs
+model! {
+    UserRole,
+    table: "user_roles",
+    pk: id => Pk,
+    {
+        user_id: Pk [required],
+        role_id: Pk [required],
+    },
+    relations: {
+        belongs_to: User via user_id [cascade],
+        belongs_to: Role via role_id [cascade],
+    },
+    meta: { unique_together: [(user_id, role_id)] }
+}
+
+// user.rs
+relations: {
+    many_to_many: Role through UserRole linked role_id,
+}
+```
+
+Un modèle relié à lui-même (abonnements entre utilisateurs) écrit `via` :
+
+```rust
+// user.rs : la jonction Follow a deux belongs_to vers User
+relations: {
+    many_to_many: User through Follow via follower_id linked followed_id,
+}
+```
+
+Un `many_to_many` génère, dans le module du modèle, un type `Linked` par chemin, rangé sous
+`linked::<jonction>::<Colonne>`, ou `linked::<jonction>::<via>::<Colonne>` quand `via` est écrit :
+
+```rust
+let roles = user.find_linked(user::linked::user_role::RoleId).all(&db).await?;
+let suivis = user.find_linked(user::linked::follow::follower_id::FollowedId).all(&db).await?;
+```
+
+Le nom reprend chaque mot du chemin : deux chemins différents ont toujours deux noms différents.
+Un même chemin déclaré deux fois est refusé.
+
+### Noms et `Related`
+
+- Chaque `belongs_to`, `has_many` et `has_one` est une variante de l'enum `Relation` du modèle :
+  `belongs_to` porte le nom de sa colonne (`via author_id` → `Relation::AuthorId`), `has_many` et
+  `has_one` celui de leur `as` (`as commentaires` → `Relation::Commentaires`). Deux relations qui
+  donneraient la même variante sont refusées. Un `many_to_many` n'a pas de variante : on
+  l'atteint par son `Linked`.
+- `Related<Cible>` n'est généré que pour une cible visée par **une seule** relation du modèle ;
+  `find_related(Cible)` marche alors aussi, `many_to_many` compris. Pour deux relations vers la
+  même cible, il ne saurait pas laquelle suivre : passez par la variante de `Relation` ou par le
+  `Linked`.
+
+### Vérifié à la compilation
+
+Les colonnes qu'une relation prend dans un autre modèle (`via` de `has_many` et `has_one`, `via`
+et `linked` de `many_to_many`) doivent exister dans ce modèle et y porter un `belongs_to` vers le
+bon modèle. Pour `many_to_many`, `via` manquant alors qu'il faut choisir, ou écrit alors qu'il est
+inutile, arrête aussi la compilation. Chaque refus donne un message qui dit quoi corriger.
 
 ---
 

@@ -307,27 +307,30 @@ pub enum RelationDef {
         via: syn::Ident,
         as_name: syn::Ident,
     },
-    /// `many_to_many: Model through junction via column to column as name`:
-    /// `via` is the column of `through` that points at this model, `to` the
-    /// one that points at `Model`.
+    /// `many_to_many: Model through junction [via column] linked column`:
+    /// `linked` is the column of `through` that points at `Model`; `via` the
+    /// one that points at this model, written only when `through` has more
+    /// than one `belongs_to` toward it.
     ManyToMany {
         model: syn::Ident,
         through: syn::Ident,
-        via: syn::Ident,
-        to: syn::Ident,
-        as_name: syn::Ident,
+        via: Option<syn::Ident>,
+        linked: syn::Ident,
     },
 }
 
 impl RelationDef {
-    /// What the relation is named after: its column for a `belongs_to`, its
-    /// `as` for every other kind. Each relation of a model has its own.
-    pub fn name(&self) -> &syn::Ident {
+    /// The name of the relation's variant in `Relation`: its column for a
+    /// `belongs_to`, its `as` for a `has_many` or a `has_one`. Each one of a
+    /// model has its own. A `many_to_many` has no variant: it is reached by
+    /// its `Linked`, named after its path.
+    pub fn name(&self) -> Option<&syn::Ident> {
         match self {
-            RelationDef::BelongsTo { via, .. } => via,
-            RelationDef::HasMany { as_name, .. }
-            | RelationDef::HasOne { as_name, .. }
-            | RelationDef::ManyToMany { as_name, .. } => as_name,
+            RelationDef::BelongsTo { via, .. } => Some(via),
+            RelationDef::HasMany { as_name, .. } | RelationDef::HasOne { as_name, .. } => {
+                Some(as_name)
+            }
+            RelationDef::ManyToMany { .. } => None,
         }
     }
 }

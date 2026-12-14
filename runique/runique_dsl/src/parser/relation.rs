@@ -17,7 +17,8 @@ impl Parse for RelationDef {
         // belongs_to: users via user_id [cascade],
         // has_many: comments via user_id as user_comments,
         // has_one: profile via user_id as user_profile,
-        // many_to_many: roles through user_roles via user_id to role_id as roles,
+        // many_to_many: Role through user_roles linked role_id,
+        // many_to_many: User through friends via from_id linked to_id,
         let kind: Ident = input.parse()?;
         input.parse::<Token![:]>()?;
         let model: Ident = input.parse()?;
@@ -68,9 +69,8 @@ impl Parse for RelationDef {
             "many_to_many" => RelationDef::ManyToMany {
                 model,
                 through: keyword_then_ident(input, "through", error::EXPECTED_THROUGH)?,
-                via: keyword_then_ident(input, "via", error::EXPECTED_VIA)?,
-                to: keyword_then_ident(input, "to", error::EXPECTED_TO)?,
-                as_name: as_then_ident(input)?,
+                via: optional_keyword_then_ident(input, "via")?,
+                linked: keyword_then_ident(input, "linked", error::EXPECTED_LINKED)?,
             },
             other => {
                 return Err(syn::Error::new(
@@ -97,6 +97,20 @@ fn keyword_then_ident(input: ParseStream, keyword: &str, expected: &str) -> Resu
         return Err(syn::Error::new(word.span(), say(expected, &[])));
     }
     input.parse()
+}
+
+/// The word `keyword`, then the name it introduces, when the word comes
+/// next; `None` when anything else does, left for what follows to read.
+fn optional_keyword_then_ident(input: ParseStream, keyword: &str) -> Result<Option<Ident>> {
+    let next_is_keyword = input
+        .fork()
+        .parse::<Ident>()
+        .is_ok_and(|word| word == keyword);
+    if !next_is_keyword {
+        return Ok(None);
+    }
+    input.parse::<Ident>()?;
+    Ok(Some(input.parse()?))
 }
 
 /// `as`, then the name the relation is given. `as` is a strict Rust keyword:
@@ -255,45 +269,56 @@ mod tests {
     }
 
     #[test]
-    fn many_to_many_reads_its_junction_its_two_columns_and_its_name() {
+    fn many_to_many_reads_its_junction_and_its_linked_column() {
         let RelationDef::ManyToMany {
             model,
             through,
             via,
-            to,
-            as_name,
-        } = parse("many_to_many: Role through user_roles via user_id to role_id as roles").unwrap()
+            linked,
+        } = parse("many_to_many: Role through user_roles linked role_id").unwrap()
         else {
             panic!("expected ManyToMany");
         };
         assert_eq!(model.to_string(), "Role");
         assert_eq!(through.to_string(), "user_roles");
-        assert_eq!(via.to_string(), "user_id");
-        assert_eq!(to.to_string(), "role_id");
-        assert_eq!(as_name.to_string(), "roles");
+        assert!(via.is_none());
+        assert_eq!(linked.to_string(), "role_id");
     }
 
-    // `through`, `via`, `to` and `as` are all mandatory, in that order.
+    // `via`, when written, comes between the junction and `linked`.
     #[test]
-    fn many_to_many_needs_through_via_to_then_as() {
+    fn many_to_many_reads_its_via_when_written() {
+        let RelationDef::ManyToMany { via, linked, .. } =
+            parse("many_to_many: User through friends via from_id linked to_id").unwrap()
+        else {
+            panic!("expected ManyToMany");
+        };
+        assert_eq!(via.map(|v| v.to_string()).as_deref(), Some("from_id"));
+        assert_eq!(linked.to_string(), "to_id");
+    }
+
+    // `through` and `linked` are mandatory, in that order; `as` and `to`
+    // are no longer read: what comes instead of `linked` is refused.
+    #[test]
+    fn many_to_many_needs_through_then_linked() {
         for (src, expected) in [
             (
-                "many_to_many: Role via user_id to role_id as roles",
+                "many_to_many: Role linked role_id",
                 error::EXPECTED_THROUGH,
             ),
+            ("many_to_many: Role through user_roles", error::EXPECTED_LINKED),
             (
-                "many_to_many: Role through user_roles to role_id as roles",
-                error::EXPECTED_VIA,
+                "many_to_many: Role through user_roles via user_id",
+                error::EXPECTED_LINKED,
             ),
             (
-                "many_to_many: Role through user_roles via user_id as roles",
-                error::EXPECTED_TO,
+                "many_to_many: Role through user_roles via user_id to role_id as roles",
+                error::EXPECTED_LINKED,
             ),
             (
-                "many_to_many: Role through user_roles via user_id to role_id",
-                error::EXPECTED_AS,
+                "many_to_many: Role through user_roles as roles",
+                error::EXPECTED_LINKED,
             ),
-            ("many_to_many: Role through user_roles", error::EXPECTED_VIA),
         ] {
             let refusal = refused(src);
             assert!(refusal.contains(&say(expected, &[])), "{src}: {refusal}");

@@ -23,19 +23,35 @@ const FRAMEWORK_TABLES: &[(&str, &str)] = &[
     ),
 ];
 
-fn related_module_tokens(table_name: &str) -> TokenStream2 {
+/// The entity of `table_name`, as written `depth` modules below the model's
+/// own module: a framework table by its absolute path, a model beside this
+/// one through as many `super::` as it takes to come back up.
+fn related_module_tokens(table_name: &str, depth: usize) -> TokenStream2 {
     if let Some((_, module)) = FRAMEWORK_TABLES.iter().find(|(t, _)| *t == table_name) {
         let path: syn::Path = syn::parse_str(&format!("{}::Entity", module)).unwrap();
         quote! { #path }
     } else {
         let module = quote::format_ident!("{}", table_name);
-        quote! { super::#module::Entity }
+        let up = up(depth + 1);
+        quote! { #up #module::Entity }
     }
+}
+
+/// `super::` written `levels` times.
+fn up(levels: usize) -> TokenStream2 {
+    let supers = std::iter::repeat_n(quote! { super:: }, levels);
+    quote! { #(#supers)* }
 }
 
 /// The target entity of a relation, as a path expression.
 pub(crate) fn target_entity(target: &syn::Ident) -> TokenStream2 {
-    related_module_tokens(&snake_case(&target.to_string()))
+    target_entity_at(target, 0)
+}
+
+/// The target entity of a relation, as written `depth` modules below the
+/// model's own module.
+fn target_entity_at(target: &syn::Ident, depth: usize) -> TokenStream2 {
+    related_module_tokens(&snake_case(&target.to_string()), depth)
 }
 
 /// The target entity's primary key column, read from the entity: a
@@ -66,23 +82,26 @@ pub(crate) fn fk_action_tokens(action: FkAction) -> TokenStream2 {
 /// `belongs_to` targets the related entity's real primary key and carries
 /// its ON DELETE / ON UPDATE actions. Each variant is named after the
 /// relation's name (`RelationDef::name`): its column for a `belongs_to`, its
-/// `as` for the others. `Related` is only written for a target one relation
-/// alone goes to: for two, which one it means can't be told. The columns a
-/// relation takes from another model are checked against that model's
-/// `COLUMNS`, at compile time.
+/// `as` for a `has_many` or a `has_one`. A `many_to_many` has no variant: it
+/// goes through two hops, and is reached by its `Linked` (`linked_module`).
+/// `Related` is only written for a target one relation alone goes to: for
+/// two, which one it means can't be told. The columns a relation takes from
+/// another model are checked against that model's `COLUMNS`, at compile time.
 pub fn generate_relation_enum(model: &ModelInput) -> TokenStream2 {
-    let variants: Vec<syn::Ident> = model.relations.iter().map(variant_name).collect();
-    let defs: Vec<TokenStream2> = model.relations.iter().map(relation_def).collect();
+    let (variants, defs): (Vec<syn::Ident>, Vec<TokenStream2>) =
+        model.relations.iter().filter_map(variant).unzip();
     let related: Vec<TokenStream2> = model
         .relations
         .iter()
         .filter(|r| alone_toward(r, &model.relations))
         .map(generate_related_impl)
         .collect();
+    let linked = linked_module(&model.relations);
     let checks: Vec<TokenStream2> = model
         .relations
         .iter()
         .flat_map(|r| column_checks(r, &model.name))
+        .chain(model.relations.iter().filter_map(|r| via_check(r, &model.name)))
         .collect();
 
     quote! {
@@ -101,13 +120,16 @@ pub fn generate_relation_enum(model: &ModelInput) -> TokenStream2 {
 
         #(#related)*
 
+        #linked
+
         const _: () = { #(#checks)* };
     }
 }
 
-/// The variant of `rel` in `Relation`: its name, in PascalCase.
-fn variant_name(rel: &RelationDef) -> syn::Ident {
-    ident_pascal(rel.name())
+/// The variant of `rel` in `Relation`, named after it in PascalCase, and
+/// what it joins; `None` for a `many_to_many`, which has none.
+fn variant(rel: &RelationDef) -> Option<(syn::Ident, TokenStream2)> {
+    Some((ident_pascal(rel.name()?), relation_def(rel)?))
 }
 
 /// The model `rel` goes to.
@@ -142,8 +164,9 @@ fn sibling_module(name: &syn::Ident) -> syn::Ident {
     quote::format_ident!("{}", snake_case(&name.to_string()))
 }
 
-fn relation_def(rel: &RelationDef) -> TokenStream2 {
-    match rel {
+/// What the variant of `rel` joins; `None` for a `many_to_many`.
+fn relation_def(rel: &RelationDef) -> Option<TokenStream2> {
+    let def = match rel {
         RelationDef::BelongsTo {
             model: target,
             via,
@@ -196,27 +219,29 @@ fn relation_def(rel: &RelationDef) -> TokenStream2 {
                 ::sea_orm::RelationTrait::def(&super::#module::Relation::#back).rev()
             }
         }
-        // The junction's `belongs_to` toward this model, the other way round.
-        RelationDef::ManyToMany { through, via, .. } => {
-            let module = sibling_module(through);
-            let back = ident_pascal(via);
-            quote! {
-                <Entity as ::sea_orm::EntityTrait>::has_many_via(
-                    super::#module::Entity,
-                    super::#module::Relation::#back,
-                )
-                .into()
-            }
-        }
-    }
+        RelationDef::ManyToMany { .. } => return None,
+    };
+    Some(def)
 }
 
 fn generate_related_impl(rel: &RelationDef) -> TokenStream2 {
     match rel {
-        RelationDef::BelongsTo { model: target, .. }
-        | RelationDef::HasMany { model: target, .. }
-        | RelationDef::HasOne { model: target, .. } => {
-            let variant = variant_name(rel);
+        RelationDef::BelongsTo {
+            model: target,
+            via: name,
+            ..
+        }
+        | RelationDef::HasMany {
+            model: target,
+            as_name: name,
+            ..
+        }
+        | RelationDef::HasOne {
+            model: target,
+            as_name: name,
+            ..
+        } => {
+            let variant = ident_pascal(name);
             let entity_tokens = target_entity(target);
             quote! {
                 impl ::sea_orm::Related<#entity_tokens> for Entity {
@@ -226,29 +251,157 @@ fn generate_related_impl(rel: &RelationDef) -> TokenStream2 {
                 }
             }
         }
-        // Through the junction: its `belongs_to` toward this model (`via`),
-        // then the one toward the target (`to`).
+        // Through the junction: its `belongs_to` toward this model, then
+        // the one toward the target (`linked`).
         RelationDef::ManyToMany {
             model: target,
             through,
             via,
-            to,
-            ..
+            linked,
         } => {
             let target_entity = target_entity(target);
-            let through_module = sibling_module(through);
-            let to_variant = ident_pascal(to);
-            let via_variant = ident_pascal(via);
+            let (back, forward) = junction_hops(through, via.as_ref(), linked, 0);
             quote! {
                 impl ::sea_orm::Related<#target_entity> for Entity {
                     fn to() -> ::sea_orm::RelationDef {
-                        super::#through_module::Relation::#to_variant.def()
+                        #forward
                     }
 
                     fn via() -> Option<::sea_orm::RelationDef> {
-                        Some(super::#through_module::Relation::#via_variant.def().rev())
+                        Some(#back)
                     }
                 }
+            }
+        }
+    }
+}
+
+/// The two hops of a `many_to_many`, as written `depth` modules below the
+/// model's own module: from this model down to the junction, then from the
+/// junction to the target. The first is the junction's `belongs_to` toward
+/// this model the other way round: by its column `via` when written, by the
+/// junction's `Related` to this model when not, its only one. The second is
+/// the junction's `belongs_to` through `linked`.
+fn junction_hops(
+    through: &syn::Ident,
+    via: Option<&syn::Ident>,
+    linked: &syn::Ident,
+    depth: usize,
+) -> (TokenStream2, TokenStream2) {
+    let junction = sibling_module(through);
+    let to_junction = up(depth + 1);
+    let to_self = up(depth);
+    let back = match via {
+        Some(via) => {
+            let via = ident_pascal(via);
+            quote! {
+                ::sea_orm::RelationTrait::def(&#to_junction #junction::Relation::#via).rev()
+            }
+        }
+        None => quote! {
+            <#to_junction #junction::Entity as ::sea_orm::Related<#to_self Entity>>::to().rev()
+        },
+    };
+    let linked = ident_pascal(linked);
+    let forward = quote! {
+        ::sea_orm::RelationTrait::def(&#to_junction #junction::Relation::#linked)
+    };
+    (back, forward)
+}
+
+/// The module `linked` of the model: one `Linked` per `many_to_many`, the
+/// way `find_linked` reaches its target. Each one is named after its path,
+/// one module per word of it: `linked::<junction>::<Linked>`, or
+/// `linked::<junction>::<via>::<Linked>` when `via` is written. Two paths
+/// that differ give two names; the DSL refuses the same path twice. Nothing
+/// is written for a model without `many_to_many`.
+fn linked_module(relations: &[RelationDef]) -> TokenStream2 {
+    // The junctions in the order they first come, each with its paths.
+    let mut junctions: Vec<(String, Vec<&RelationDef>)> = Vec::new();
+    for rel in relations {
+        let RelationDef::ManyToMany { through, .. } = rel else {
+            continue;
+        };
+        let name = snake_case(&through.to_string());
+        match junctions.iter_mut().find(|(n, _)| *n == name) {
+            Some((_, paths)) => paths.push(rel),
+            None => junctions.push((name, vec![rel])),
+        }
+    }
+    if junctions.is_empty() {
+        return TokenStream2::new();
+    }
+
+    let modules = junctions.iter().map(|(name, paths)| {
+        let module = quote::format_ident!("{}", name);
+        let direct = paths
+            .iter()
+            .filter(|rel| matches!(rel, RelationDef::ManyToMany { via: None, .. }))
+            .map(|rel| linked_type(rel, 2));
+        // The paths that write `via`, one module per `via` column.
+        let mut vias: Vec<(String, Vec<&RelationDef>)> = Vec::new();
+        for rel in paths {
+            let RelationDef::ManyToMany { via: Some(via), .. } = rel else {
+                continue;
+            };
+            let via = via.to_string();
+            match vias.iter_mut().find(|(v, _)| *v == via) {
+                Some((_, rels)) => rels.push(rel),
+                None => vias.push((via, vec![rel])),
+            }
+        }
+        let by_via = vias.iter().map(|(via, rels)| {
+            let via = quote::format_ident!("{}", via);
+            let types = rels.iter().map(|rel| linked_type(rel, 3));
+            quote! {
+                pub mod #via {
+                    #(#types)*
+                }
+            }
+        });
+        quote! {
+            pub mod #module {
+                #(#direct)*
+                #(#by_via)*
+            }
+        }
+    });
+
+    quote! {
+        /// The `many_to_many` of the model, one `Linked` each, by its path:
+        /// `find_linked(linked::<junction>::[<via>::]<Linked>)`.
+        pub mod linked {
+            #(#modules)*
+        }
+    }
+}
+
+/// The `Linked` of the `many_to_many` `rel`, written `depth` modules below
+/// the model's own module, named after its `linked` column in PascalCase.
+fn linked_type(rel: &RelationDef, depth: usize) -> TokenStream2 {
+    let RelationDef::ManyToMany {
+        model: target,
+        through,
+        via,
+        linked,
+    } = rel
+    else {
+        return TokenStream2::new();
+    };
+    let name = ident_pascal(linked);
+    let to_self = up(depth);
+    let target_entity = target_entity_at(target, depth);
+    let (back, forward) = junction_hops(through, via.as_ref(), linked, depth);
+    quote! {
+        #[derive(Clone, Copy, Debug)]
+        pub struct #name;
+
+        impl ::sea_orm::Linked for #name {
+            type FromEntity = #to_self Entity;
+            type ToEntity = #target_entity;
+
+            fn link(&self) -> ::std::vec::Vec<::sea_orm::LinkDef> {
+                ::std::vec![#back, #forward]
             }
         }
     }
@@ -272,18 +425,20 @@ fn column_checks(rel: &RelationDef, self_model: &syn::Ident) -> Vec<TokenStream2
         // The target's column goes back to this model.
         RelationDef::HasMany { model, via, .. } => ("has_many", model, vec![(via, self_model)]),
         RelationDef::HasOne { model, via, .. } => ("has_one", model, vec![(via, self_model)]),
-        // The junction's `via` goes to this model, its `to` to the target.
+        // The junction's `via`, when written, goes to this model; its
+        // `linked` to the target.
         RelationDef::ManyToMany {
             model: target,
             through,
             via,
-            to,
-            ..
-        } => (
-            "many_to_many",
-            through,
-            vec![(via, self_model), (to, target)],
-        ),
+            linked,
+        } => {
+            let mut columns = vec![(linked, target)];
+            if let Some(via) = via {
+                columns.insert(0, (via, self_model));
+            }
+            ("many_to_many", through, columns)
+        }
     };
     let module = sibling_module(model);
     columns
@@ -325,6 +480,58 @@ fn column_checks(rel: &RelationDef, self_model: &syn::Ident) -> Vec<TokenStream2
             }
         })
         .collect()
+}
+
+/// For a `many_to_many`, that `via` is written exactly when it must be, at
+/// compile time: when the junction has more than one `belongs_to` toward
+/// this model, the way back can't be told without it; when it has only
+/// one, `via` is refused, so that a relation has one writing only. `None`
+/// for the other kinds. `self_model` is the model the relation is declared
+/// in.
+fn via_check(rel: &RelationDef, self_model: &syn::Ident) -> Option<TokenStream2> {
+    let RelationDef::ManyToMany { through, via, .. } = rel else {
+        return None;
+    };
+    let module = sibling_module(through);
+    let toward = snake_case(&self_model.to_string());
+    let count = quote! {
+        let belongs_to: &[(&str, &str)] = super::#module::BELONGS_TO;
+        let mut count = 0;
+        let mut i = 0;
+        while i < belongs_to.len() {
+            if ::runique::forms::__same_name(belongs_to[i].1, #toward) {
+                count += 1;
+            }
+            i += 1;
+        }
+    };
+    let check = match via {
+        Some(via) => {
+            let useless = say(
+                error::RELATION_VIA_USELESS,
+                &[via, through, &self_model.to_string()],
+            );
+            quote_spanned! { via.span()=>
+                {
+                    #count
+                    assert!(count != 1, #useless);
+                }
+            }
+        }
+        None => {
+            let needed = say(
+                error::RELATION_VIA_NEEDED,
+                &[through, &self_model.to_string()],
+            );
+            quote_spanned! { through.span()=>
+                {
+                    #count
+                    assert!(count == 1, #needed);
+                }
+            }
+        }
+    };
+    Some(check)
 }
 
 /// `name` in PascalCase (`author_id` gives `AuthorId`), as an identifier.

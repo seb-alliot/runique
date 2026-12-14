@@ -10,6 +10,6 @@ model! {
         name: text [required, unique],
     },
     relations: {
-        many_to_many: TestRelationParent through TestRelationParentTag via tag_id to parent_id as parents,
+        many_to_many: TestRelationParent through TestRelationParentTag linked parent_id,
     }
 }

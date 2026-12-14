@@ -258,7 +258,7 @@ fn only_belongs_to_makes_a_foreign_key() {
     for relations in [
         "has_many: Comment via user_id as user_comments",
         "has_one: Profile via user_id as profile",
-        "many_to_many: Role through user_roles via user_id to role_id as roles",
+        "many_to_many: Role through user_roles linked role_id",
     ] {
         let schema = model_with(
             "",

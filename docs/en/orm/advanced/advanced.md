@@ -88,10 +88,10 @@ if let Some(user) = user {
 
 ### Many-to-Many
 
-Runique creates neither the pivot table nor an access method: `many_to_many` only generates the SeaORM navigation (`find_related`), through a **pivot model you declare yourself**, with its two `belongs_to`:
+Runique creates neither the junction table nor an access method: `many_to_many` only generates the SeaORM navigation, through a **junction model you declare yourself**, with its two `belongs_to`. By convention, junctions go in `src/entities/relation/`:
 
 ```rust
-// src/entities/user_role.rs — the pivot table, an ordinary model
+// src/entities/relation/user_role.rs — the junction, an ordinary model
 model! {
     UserRole,
     table: "user_role",
@@ -109,15 +109,20 @@ model! {
 
 // in the users model:
 relations: {
-    many_to_many: roles through user_role via user_id,
+    many_to_many: roles through user_role linked role_id,
 }
 ```
 
 ```rust
 if let Some(user) = users::Entity::objects.get_optional(&db, 1).await? {
+    // always available: the path named after the junction and the column
+    let roles = user.find_linked(users::linked::user_role::RoleId).all(&db).await?;
+    // available when it is the only relation of users toward roles
     let roles = user.find_related(roles::Entity).all(&db).await?;
 }
 ```
+
+`via` (the junction's column leading back to this model) is written only when the junction has more than one `belongs_to` toward this model, as in a relation of a model toward itself. The full syntax is in [Relations](/docs/en/model/dsl).
 
 Adding or removing a role means inserting or deleting a `user_role` row. The admin does not manage these relations yet (see [Limits](/docs/en/limites)).
 

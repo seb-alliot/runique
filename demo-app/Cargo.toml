@@ -5,7 +5,8 @@ edition = "2024"
 
 [features]
 # Le site tourne sur Postgres ; MySQL et SQLite servent aux tests :
-# `cargo test -p demo-app --no-default-features --features mysql`.
+# `cargo test -p demo-app --no-default-features --features mysql` (lit `.env.mysql`),
+# `cargo test -p demo-app --no-default-features --features sqlite` (lit `.env.sqlite`).
 default = ["postgres"]
 postgres = ["runique/postgres"]
 mysql = ["runique/mysql"]

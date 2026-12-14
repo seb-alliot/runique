@@ -88,10 +88,10 @@ if let Some(user) = user {
 
 ### Many-to-Many
 
-Runique ne crée ni la table pivot ni de méthode d'accès : `many_to_many` génère seulement la navigation SeaORM (`find_related`), à travers un **modèle pivot que vous déclarez vous-même**, avec ses deux `belongs_to` :
+Runique ne crée ni la table de jonction ni de méthode d'accès : `many_to_many` génère seulement la navigation SeaORM, à travers un **modèle de jonction que vous déclarez vous-même**, avec ses deux `belongs_to`. Par convention, les jonctions se rangent dans `src/entities/relation/` :
 
 ```rust
-// src/entities/user_role.rs — la table pivot, un modèle ordinaire
+// src/entities/relation/user_role.rs — la jonction, un modèle ordinaire
 model! {
     UserRole,
     table: "user_role",
@@ -109,15 +109,20 @@ model! {
 
 // dans le modèle users :
 relations: {
-    many_to_many: roles through user_role via user_id,
+    many_to_many: roles through user_role linked role_id,
 }
 ```
 
 ```rust
 if let Some(user) = users::Entity::objects.get_optional(&db, 1).await? {
+    // toujours disponible : le chemin nommé d'après la jonction et la colonne
+    let roles = user.find_linked(users::linked::user_role::RoleId).all(&db).await?;
+    // disponible quand c'est la seule relation de users vers roles
     let roles = user.find_related(roles::Entity).all(&db).await?;
 }
 ```
+
+`via` (la colonne de la jonction qui revient vers ce modèle) ne s'écrit que lorsque la jonction a plusieurs `belongs_to` vers ce modèle, comme dans une relation d'un modèle vers lui-même. La syntaxe complète est dans [Relations](/docs/fr/model/dsl).
 
 Ajouter ou retirer un rôle revient à insérer ou supprimer une ligne de `user_role`. L'admin ne gère pas encore ces relations (voir [Limites](/docs/fr/limites)).
 

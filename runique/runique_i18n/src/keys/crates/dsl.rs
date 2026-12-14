@@ -25,10 +25,10 @@ pub mod error {
     pub const ENUM_VALUE_REUSED: &str = "crates.dsl.error.enum_value_reused";
     pub const ENUM_VARIANT_DUPLICATE: &str = "crates.dsl.error.enum_variant_duplicate";
     pub const EXPECTED_AS: &str = "crates.dsl.error.expected_as";
+    pub const EXPECTED_LINKED: &str = "crates.dsl.error.expected_linked";
     pub const EXPECTED_PK_KEYWORD: &str = "crates.dsl.error.expected_pk_keyword";
     pub const EXPECTED_TABLE_KEYWORD: &str = "crates.dsl.error.expected_table_keyword";
     pub const EXPECTED_THROUGH: &str = "crates.dsl.error.expected_through";
-    pub const EXPECTED_TO: &str = "crates.dsl.error.expected_to";
     pub const EXPECTED_VIA: &str = "crates.dsl.error.expected_via";
     pub const EXTEND_EXPECTED_FIELDS: &str = "crates.dsl.error.extend_expected_fields";
     pub const EXTEND_EXPECTED_TABLE: &str = "crates.dsl.error.extend_expected_table";

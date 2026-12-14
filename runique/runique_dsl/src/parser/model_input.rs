@@ -23,7 +23,7 @@ use crate::{
         RelationDef,
     },
     message::say,
-    transform_name::pascal_case,
+    transform_name::{pascal_case, snake_case},
 };
 
 /// `(fields, form_fields, lists, column_names)`: the SQL-level `FieldDef`s
@@ -222,13 +222,18 @@ fn parse_optional_relations_block(input: ParseStream) -> Result<Vec<RelationDef>
             RelationDef::BelongsTo { model, via, .. } => ("belongs_to", model, via.to_string()),
             RelationDef::HasMany { model, via, .. } => ("has_many", model, via.to_string()),
             RelationDef::HasOne { model, via, .. } => ("has_one", model, via.to_string()),
+            // `via` is written only when it must be: a path has one writing.
             RelationDef::ManyToMany {
                 model,
                 through,
                 via,
-                to,
-                ..
-            } => ("many_to_many", model, format!("{through} {via} {to}")),
+                linked,
+            } => {
+                // The junction by its module: `PlatTag` and `plat_tag` are one.
+                let through = snake_case(&through.to_string());
+                let via = via.as_ref().map(|v| v.to_string()).unwrap_or_default();
+                ("many_to_many", model, format!("{through} {via} {linked}"))
+            }
         };
         let key = (kind, model_ident.to_string(), columns);
         if !seen_relations.insert(key.clone()) {
@@ -237,8 +242,11 @@ fn parse_optional_relations_block(input: ParseStream) -> Result<Vec<RelationDef>
                 say(error::RELATION_DUPLICATE, &[&key.0, &key.1]),
             ));
         }
-        let name = rel.name();
-        if !seen_names.insert(pascal_case(&name.to_string())) {
+        // A `many_to_many` has no variant: its `Linked` is named after its
+        // path, which the check above keeps unique.
+        if let Some(name) = rel.name()
+            && !seen_names.insert(pascal_case(&name.to_string()))
+        {
             return Err(syn::Error::new(
                 name.span(),
                 say(error::RELATION_NAME_TWICE, &[name]),
@@ -635,6 +643,40 @@ mod tests {
                 r#"Test, table: "tests", pk: id => i32, {BASE_FIELDS}, relations: {{ has_many: comment via test_id as first, has_many: comment via test_id as second, }},"#
             ),
             false,
+        );
+    }
+
+    // Two paths through one junction, toward two columns: two relations.
+    #[test]
+    fn many_to_many_through_one_junction_toward_two_columns_accepted() {
+        crate::utils::assert_parses::<ModelInput>(
+            &format!(
+                r#"Test, table: "tests", pk: id => i32, {BASE_FIELDS}, relations: {{ many_to_many: tag through test_tag linked tag_id, many_to_many: label through test_tag linked label_id, }},"#
+            ),
+            true,
+        );
+    }
+
+    // The same path written twice is refused, the junction named either way.
+    #[test]
+    fn many_to_many_same_path_twice_rejected() {
+        for second in ["test_tag", "TestTag"] {
+            crate::utils::assert_parses::<ModelInput>(
+                &format!(
+                    r#"Test, table: "tests", pk: id => i32, {BASE_FIELDS}, relations: {{ many_to_many: tag through test_tag linked tag_id, many_to_many: tag through {second} linked tag_id, }},"#
+                ),
+                false,
+            );
+        }
+    }
+
+    // A `many_to_many` has no variant in `Relation`: its `linked` column may
+    // bear the name of a `belongs_to` of the model.
+    #[test]
+    fn many_to_many_does_not_take_a_variant_name() {
+        crate::utils::assert_parses::<ModelInput>(
+            r#"Test, table: "tests", pk: id => i32, { tag_id: int [nullable] }, relations: { belongs_to: tag via tag_id [set_null], many_to_many: tag through test_tag linked tag_id, },"#,
+            true,
         );
     }
 

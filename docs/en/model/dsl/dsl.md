@@ -520,20 +520,23 @@ model! {
 
 ```rust
 relations: {
-    belongs_to: course via course_id [cascade],     // foreign key
-    has_many: Comment,
-    has_many: Comment as comments,                  // optional alias
-    has_one: Profile as profile,
-    many_to_many: Role through UserRole via user_id,
+    belongs_to: Course via course_id [cascade],                  // foreign key
+    has_many: Comment via article_id as comments,                // the reverse of a belongs_to
+    has_one: Profile via user_id as profile,
+    many_to_many: Role through UserRole linked role_id,          // through a junction table
 }
 ```
 
 | Type           | DB constraint   | Description                   |
 |----------------|-----------------|--------------------------------|
 | `belongs_to`   | ✅ `FOREIGN KEY` + index | N-1 relation         |
-| `has_many`     | ❌ code only     | 1-N relation                  |
-| `has_one`      | ❌ code only     | 1-1 relation                  |
-| `many_to_many` | ❌ code only     | N-N through a pivot table declared separately |
+| `has_many`     | ❌ code only     | 1-N relation, the reverse of a `belongs_to` of the target |
+| `has_one`      | ❌ code only     | 1-1 relation, the reverse of a `belongs_to` of the target |
+| `many_to_many` | ❌ code only     | N-N relation through a junction table declared separately |
+
+Only `belongs_to` creates something in the database. The other three are query paths built on
+`belongs_to` already declared: the target's for `has_many` and `has_one`, the junction table's
+two for `many_to_many`.
 
 ### `belongs_to`: the foreign key
 
@@ -559,6 +562,104 @@ key. It produces both the SQL constraint and the SeaORM relation:
 
 > Since 3.0, the former `fk(table.col, action)` field option no longer exists: it is a compile
 > error pointing to `belongs_to`.
+
+### `has_many` and `has_one`: the reverse of a `belongs_to`
+
+`has_many: target via column as name` (and `has_one`, same form):
+
+- **`column`** is the column **of the target** that points at this model: the one of its `belongs_to`.
+- **`as name`** names the relation. `via` and `as` are both required.
+
+```rust
+// article.rs
+relations: {
+    has_many: Comment via article_id as comments,
+}
+
+// comment.rs
+relations: {
+    belongs_to: Article via article_id [cascade],
+}
+```
+
+**Toward a framework table** (`eihwaz_users`, …), whose entity is written by hand in `runique`:
+`has_many` and `has_one` generate the classic SeaORM relation (`has_many(entity)`, `has_one(entity)`), and the `via`
+column is not checked.
+
+### `many_to_many`: through a junction table
+
+`many_to_many: target through junction linked column`:
+
+- **`through junction`** is the junction table: an ordinary model, written by you, with a
+  `belongs_to` toward each side. Runique does not create it for you. By convention, junctions go
+  in `src/entities/relation/`.
+- **`linked column`** is the column **of the junction** that points at the target. It also names
+  the path (see below).
+- **`via column`** is the junction's column that leads back to this model. It is written **only
+  when the junction has more than one `belongs_to` toward this model**, that is in a relation of a
+  model toward itself. In every other case it is deduced, and writing it is refused: a relation
+  is written one way only.
+
+```rust
+// src/entities/relation/user_role.rs
+model! {
+    UserRole,
+    table: "user_roles",
+    pk: id => Pk,
+    {
+        user_id: Pk [required],
+        role_id: Pk [required],
+    },
+    relations: {
+        belongs_to: User via user_id [cascade],
+        belongs_to: Role via role_id [cascade],
+    },
+    meta: { unique_together: [(user_id, role_id)] }
+}
+
+// user.rs
+relations: {
+    many_to_many: Role through UserRole linked role_id,
+}
+```
+
+A model linked to itself (users following users) writes `via`:
+
+```rust
+// user.rs: the junction Follow has two belongs_to toward User
+relations: {
+    many_to_many: User through Follow via follower_id linked followed_id,
+}
+```
+
+A `many_to_many` generates, in the model's module, one `Linked` type per path, under
+`linked::<junction>::<Column>`, or `linked::<junction>::<via>::<Column>` when `via` is written:
+
+```rust
+let roles = user.find_linked(user::linked::user_role::RoleId).all(&db).await?;
+let followed = user.find_linked(user::linked::follow::follower_id::FollowedId).all(&db).await?;
+```
+
+The name takes every word of the path: two different paths always get two different names. The
+same path declared twice is refused.
+
+### Names and `Related`
+
+- Each `belongs_to`, `has_many` and `has_one` is a variant of the model's `Relation` enum:
+  `belongs_to` is named after its column (`via author_id` → `Relation::AuthorId`), `has_many` and
+  `has_one` after their `as` (`as comments` → `Relation::Comments`). Two relations that would give
+  the same variant are refused. A `many_to_many` has no variant: it is reached by its `Linked`.
+- `Related<Target>` is only generated for a target **one** relation of the model goes to;
+  `find_related(Target)` then works too, `many_to_many` included. For two relations toward the
+  same target it couldn't tell which one to follow: go through the `Relation` variant or the
+  `Linked`.
+
+### Checked at compile time
+
+The columns a relation takes from another model (`via` of `has_many` and `has_one`, `via` and
+`linked` of `many_to_many`) must exist in that model and bear a `belongs_to` toward the right
+model there. For `many_to_many`, `via` missing when it is needed, or written when it is not, stops
+the compilation too. Each refusal comes with a message saying what to fix.
 
 ---
 

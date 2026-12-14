@@ -117,8 +117,15 @@ A column is **NOT NULL unless declared `nullable`**. The parser refuses, at comp
   model's real table and primary key. Actions: `cascade`, `set_null`, `restrict`,
   `set_default`, `no_action` (default). `column` must be a declared field, and `nullable` when
   an action is `set_null`.
-- `has_many: target` and `has_one: target`, optionally followed by `as name`.
-- `many_to_many: target through junction via column`.
+- `has_many: target via column as name` and `has_one: target via column as name` — the reverse
+  of a `belongs_to` of the target: `column` is the target's column pointing at this model.
+  `via` and `as` are required; `as` names the `Relation` variant.
+- `many_to_many: target through junction linked column` — `junction` is an ordinary model,
+  written by the developer (by convention in `src/entities/relation/`), and `column` its column
+  toward the target. `via column` (its column toward this model) goes between `through` and
+  `linked`, only when the junction has more than one `belongs_to` toward this model:
+  `many_to_many: User through Follow via follower_id linked followed_id`. No `Relation`
+  variant: the path is a generated `Linked`, `linked::<junction>::[<via>::]<Column>`.
 
 `makemigrations` creates an index `idx_<table>_<column>` on every `belongs_to` column (unless it
 is already `unique` or leads an index of `meta`), and handles cycles of new tables referencing

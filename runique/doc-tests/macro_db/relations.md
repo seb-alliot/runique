@@ -1,7 +1,9 @@
 # Relations de `model!{}`
 
 Chaque relation porte son propre nom : la colonne pour `belongs_to`, le `as`
-pour `has_many`, `has_one` et `many_to_many`. Plusieurs relations vers un même
+pour `has_many` et `has_one`. Un `many_to_many` n'a pas de variante dans
+`Relation` : il est atteint par son `Linked`, nommé d'après son chemin,
+`linked::<jonction>::[<via>::]<Colonne>`. Plusieurs relations vers un même
 modèle sont donc acceptées. `Related` n'est écrit que pour un modèle visé par
 une seule relation.
 
@@ -96,7 +98,9 @@ fn main() {
 ## Many-to-many vers soi-même
 
 La table de liaison a deux colonnes vers le même modèle : `via` est celle qui
-mène au modèle déclarant, `to` celle qui mène à la cible.
+mène au modèle déclarant, `linked` celle qui mène à la cible. `via` n'est écrit
+que dans ce cas, quand la jonction a plusieurs `belongs_to` vers le modèle
+déclarant.
 
 ```rust
 mod user {
@@ -110,7 +114,7 @@ mod user {
             name: text [required],
         },
         relations: {
-            many_to_many: User through Follow via follower_id to followed_id as following,
+            many_to_many: User through Follow via follower_id linked followed_id,
         }
     }
 }
@@ -135,10 +139,13 @@ mod follow {
 
 fn main() {
     let _ = <user::Entity as runique::sea_orm::Related<user::Entity>>::to();
+    let _ = user::linked::follow::follower_id::FollowedId;
 }
 ```
 
 ## Deux many-to-many par la même table de liaison
+
+La jonction n'a qu'un `belongs_to` vers `user` : `via` n'est pas écrit.
 
 ```rust
 mod user {
@@ -152,8 +159,8 @@ mod user {
             name: text [required],
         },
         relations: {
-            many_to_many: Choice through Settings via user_id to email_choice_id as email_choices,
-            many_to_many: Choice through Settings via user_id to sms_choice_id as sms_choices,
+            many_to_many: Choice through Settings linked email_choice_id,
+            many_to_many: Choice through Settings linked sms_choice_id,
         }
     }
 }
@@ -192,7 +199,10 @@ mod settings {
 }
 
 fn main() {
-    let _ = (user::Relation::EmailChoices, user::Relation::SmsChoices);
+    let _ = (
+        user::linked::settings::EmailChoiceId,
+        user::linked::settings::SmsChoiceId,
+    );
 }
 ```
 
@@ -290,8 +300,8 @@ mod article {
 fn main() {}
 ```
 
-Même refus pour un many-to-many dont `via` et `to` sont inversés : `via` doit
-mener au modèle déclarant.
+Même refus pour un many-to-many dont la colonne `linked` ne mène pas à la
+cible.
 
 ```compile_fail,E0080
 mod user {
@@ -305,7 +315,106 @@ mod user {
             name: text [required],
         },
         relations: {
-            many_to_many: Role through UserRole via role_id to user_id as roles,
+            many_to_many: Role through UserRole linked user_id,
+        }
+    }
+}
+
+mod role {
+    use runique::prelude::*;
+
+    model! {
+        Role,
+        table: "doc_roles",
+        pk: id => i32,
+        {
+            name: text [required],
+        }
+    }
+}
+
+mod user_role {
+    use runique::prelude::*;
+
+    model! {
+        UserRole,
+        table: "doc_user_roles",
+        pk: id => i32,
+        {
+            user_id: int [required],
+            role_id: int [required],
+        },
+        relations: {
+            belongs_to: User via user_id [cascade],
+            belongs_to: Role via role_id [cascade],
+        }
+    }
+}
+
+fn main() {}
+```
+
+## Refusé : `via` manquant quand il est nécessaire
+
+La jonction a deux `belongs_to` vers `user` : sans `via`, le chemin du retour
+ne peut pas être choisi. La compilation s'arrête et demande `via`.
+
+```compile_fail,E0080
+mod user {
+    use runique::prelude::*;
+
+    model! {
+        User,
+        table: "doc_users",
+        pk: id => i32,
+        {
+            name: text [required],
+        },
+        relations: {
+            many_to_many: User through Follow linked followed_id,
+        }
+    }
+}
+
+mod follow {
+    use runique::prelude::*;
+
+    model! {
+        Follow,
+        table: "doc_follows",
+        pk: id => i32,
+        {
+            follower_id: int [required],
+            followed_id: int [required],
+        },
+        relations: {
+            belongs_to: User via follower_id [cascade],
+            belongs_to: User via followed_id [cascade],
+        }
+    }
+}
+
+fn main() {}
+```
+
+## Refusé : `via` écrit alors qu'il est inutile
+
+La jonction n'a qu'un `belongs_to` vers `user` : une relation ne s'écrit que
+d'une façon, `via` est refusé.
+
+```compile_fail,E0080
+mod user {
+    use runique::prelude::*;
+
+    model! {
+        User,
+        table: "doc_users",
+        pk: id => i32,
+        {
+            name: text [required],
+        },
+        relations: {
+            many_to_many: Role through UserRole via user_id linked role_id,
         }
     }
 }

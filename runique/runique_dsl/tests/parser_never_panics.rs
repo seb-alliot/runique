@@ -48,6 +48,7 @@ fn dsl_token() -> impl Strategy<Value = String> {
         Just("many_to_many".into()),
         Just("via".into()),
         Just("through".into()),
+        Just("linked".into()),
         Just("as".into()),
         Just("ordering".into()),
         Just("unique_together".into()),

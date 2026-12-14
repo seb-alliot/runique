@@ -14,4 +14,5 @@ mod expected_failures;
 mod field_limits;
 mod form_save;
 mod form_upload;
+mod relations;
 mod user;
