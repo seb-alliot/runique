@@ -17,10 +17,10 @@ use crate::{
         middleware_hosts, middleware_https, middleware_hub, middleware_login_guard,
         middleware_rate_limit, migrations_demo, model_demo, orm_demo, probleme_connu, profil,
         propos_template_error, readme_en, readme_fr, releases, releases_compatibility,
-        releases_security, releases_status, rgpd, roadmap, router_demo, rust_django_framework,
-        security_txt, session_demo, set_language, sitemap_xml, soumission_inscription,
-        supprimer_compte, surcharge_exemple, template_demo, test_csrf, test_fields,
-        upload_image_submit, view_cours_detail, view_cours_index, view_cours_root,
+        releases_preview, releases_security, releases_status, rgpd, roadmap, router_demo,
+        rust_django_framework, security_txt, session_demo, set_language, sitemap_xml,
+        soumission_inscription, supprimer_compte, surcharge_exemple, template_demo, test_csrf,
+        test_fields, upload_image_submit, view_cours_detail, view_cours_index, view_cours_root,
     },
 };
 
@@ -82,6 +82,7 @@ pub fn routes() -> Routes {
         "/roadmap"                       => view! { roadmap },                name = "roadmap",
         "/releases"                      => view! { releases },               name = "releases",
         "/releases/security"             => view! { releases_security },      name = "releases_security",
+        "/releases/preview"              => view! { releases_preview },       name = "releases_preview",
         "/releases/status"               => view! { releases_status },        name = "releases_status",
         "/releases/compatibility"        => view! { releases_compatibility }, name = "releases_compatibility",
         "/problemes-connus"              => view! { probleme_connu },         name = "problemes_connus",

@@ -11,6 +11,7 @@ mod admin_table;
 mod eihwaz_groupes;
 mod eihwaz_groupes_droits;
 mod eihwaz_history;
+mod eihwaz_indexes;
 pub mod eihwaz_migration;
 mod eihwaz_reset_tokens;
 mod eihwaz_sessions;

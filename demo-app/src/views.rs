@@ -308,6 +308,27 @@ pub async fn releases_security(mut request: Request) -> AppResult<Response> {
     request.render("info/release_document.html")
 }
 
+pub async fn releases_preview(mut request: Request) -> AppResult<Response> {
+    inject_globals(&mut request).await;
+    let lang = visitor_lang(&request.headers);
+    let sections = split_markdown_sections(if lang == "fr" {
+        include_str!("../../PREVIEW.fr.md")
+    } else {
+        include_str!("../../PREVIEW.md")
+    });
+    context_update!(request => {
+        "title"       => if lang == "fr" { "Préversion" } else { "Preview" },
+        "description" => if lang == "fr" {
+            "Ce qui change dans la prochaine version de Runique, thème par thème : avant, après, et comment passer de l'un à l'autre."
+        } else {
+            "What changes in Runique's next version, theme by theme: before, after, and how to move from one to the other."
+        },
+        "sections"    => &sections,
+        "release_tab" => "preview",
+    });
+    request.render("info/release_document.html")
+}
+
 pub async fn releases_compatibility(mut request: Request) -> AppResult<Response> {
     crate::backend::compatibility::compatibility_page(&mut request).await
 }

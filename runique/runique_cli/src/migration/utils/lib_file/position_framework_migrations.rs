@@ -2,12 +2,13 @@ use super::LibState;
 
 /// The framework's migrations, in the order they must run: those of
 /// `runique`, then the command's own, by its full path.
-const FRAMEWORK_MIGRATIONS: [&str; 6] = [
+const FRAMEWORK_MIGRATIONS: [&str; 7] = [
     "Box::new(migrations_table::EihwazUsersMigration)",
     "Box::new(migrations_table::EihwazSessionsMigration)",
     "Box::new(migrations_table::AdminTableMigration)",
     "Box::new(migrations_table::EihwazHistoryMigration)",
     "Box::new(migrations_table::EihwazResetTokensMigration)",
+    "Box::new(migrations_table::EihwazIndexesMigration)",
     "Box::new(runique_cli::table_runique::eihwaz_migration::EihwazMigrationMigration)",
 ];
 
@@ -93,7 +94,7 @@ mod tests {
             mods: Vec::new(),
             entries: vec![
                 own("m9_create_notes_table"),
-                FRAMEWORK_MIGRATIONS[5].to_string(),
+                FRAMEWORK_MIGRATIONS[6].to_string(),
                 own("m10_create_posts_table"),
                 FRAMEWORK_MIGRATIONS[0].to_string(),
             ],
@@ -108,6 +109,6 @@ mod tests {
             state.entries.last().map(String::as_str),
             Some("Box::new(m10_create_posts_table::Migration)")
         );
-        assert!(state.entries[5].ends_with("eihwaz_migration::EihwazMigrationMigration)"));
+        assert!(state.entries[6].ends_with("eihwaz_migration::EihwazMigrationMigration)"));
     }
 }

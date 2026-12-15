@@ -159,6 +159,26 @@ fn expected_reference(ty: PkType) -> &'static str {
 mod names {
     use super::*;
 
+    // Only the keys no index starts with get one: not the account of a reset
+    // token (unique), nor that of a membership (head of the primary key), nor
+    // those of the rights (heads of their unique indexes).
+    #[test]
+    fn only_the_keys_no_index_starts_with_get_one() {
+        let names: Vec<String> = create_framework_fk_indexes()
+            .iter()
+            .filter_map(|index| index.get_index_spec().get_name().map(str::to_string))
+            .collect();
+        assert_eq!(
+            names,
+            [
+                "idx_eihwaz_groupes_responsable_id",
+                "idx_eihwaz_groupes_repris_par",
+                "idx_eihwaz_users_groupes_groupe_id",
+                "idx_eihwaz_sessions_user_id",
+            ]
+        );
+    }
+
     #[test]
     fn each_table_has_the_name_the_migrations_create_it_under() {
         assert_eq!(USERS, "eihwaz_users");
@@ -382,6 +402,31 @@ mod up_and_down {
         EihwazResetTokensMigration.down(&manager).await.unwrap();
         assert!(!has_table(&db, RESET_TOKENS).await);
         EihwazResetTokensMigration.down(&manager).await.unwrap();
+    }
+
+    // The keys no index covers and the expiry of the reset tokens get their
+    // index; down takes them away and leaves the tables.
+    #[tokio::test]
+    async fn the_indexes_migration_creates_its_indexes_and_down_takes_them_away() {
+        let db = framework_db().await;
+        let manager = SchemaManager::new(&db);
+        let indexes = [
+            (GROUPES, "idx_eihwaz_groupes_responsable_id"),
+            (GROUPES, "idx_eihwaz_groupes_repris_par"),
+            (USERS_GROUPES, "idx_eihwaz_users_groupes_groupe_id"),
+            (SESSIONS, "idx_eihwaz_sessions_user_id"),
+            (RESET_TOKENS, "idx_eihwaz_reset_tokens_expires_at"),
+        ];
+        EihwazIndexesMigration.up(&manager).await.unwrap();
+        for (table, index) in indexes {
+            assert!(has_index(&db, table, index).await, "{index} created");
+        }
+        EihwazIndexesMigration.down(&manager).await.unwrap();
+        for (table, index) in indexes {
+            assert!(!has_index(&db, table, index).await, "{index} dropped");
+        }
+        assert!(has_table(&db, SESSIONS).await);
+        assert!(has_table(&db, RESET_TOKENS).await);
     }
 
     #[tokio::test]

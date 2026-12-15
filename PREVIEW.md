@@ -1,0 +1,812 @@
+# Preview
+
+## Reading this page
+
+At the release, these changes go into the documentation and the changelog, and this page starts over.
+
+This page reaches runique.io when the site is deployed, which doesn't necessarily follow every change to the repository. What runique.io shows may therefore lag behind the repository: when in doubt, the repository is the reference.
+
+Since the preview isn't published, every install command and line on this page points to the GitHub repository.
+
+## Trying the preview
+
+All three lines come from the git repository, branch `main`.
+
+The `runique` command, which generates and applies the migrations:
+
+```bash
+cargo install --git https://github.com/seb-alliot/runique --branch main runique-cli
+```
+
+The framework, in the project's `Cargo.toml`. Put your engine (`postgres`, `mysql` or `sqlite`) and your options in `features`:
+
+```toml
+runique = { git = "https://github.com/seb-alliot/runique", branch = "main", features = ["postgres"] }
+```
+
+The framework and the framework's migrations, in `migration/Cargo.toml`. The generated `lib.rs` calls `runique-cli`:
+
+```toml
+runique = { git = "https://github.com/seb-alliot/runique", branch = "main" }
+runique-cli = { git = "https://github.com/seb-alliot/runique", branch = "main" }
+```
+
+`branch = "main"` follows every push to the repository. To pin a state, replace `branch = "main"` with `rev = "<commit>"`.
+
+## Passwords and login
+
+### `PasswordHasher::is_hash` is required
+
+**Status:** Stable
+
+**Before**
+
+The trait of a custom algorithm (`Manual::Custom`) required `hash` and `verify`.
+
+**After**
+
+It also requires `is_hash(&self, value: &str) -> bool`, which says whether a value is a hash of this algorithm. A value set by the code (`add_value`) that it recognizes is stored as is; a typed password is always hashed. `dummy_hash()` is added, with a default implementation.
+
+**Migrate:** implement `is_hash` on your hasher, never answering `true` for a plain-text password.
+
+### An empty password is always refused
+
+**Status:** Stable
+
+**Before**
+
+`AutoConfig::allow_empty` was meant to allow an empty password in `PasswordService::hash()` and `auto_process()`, but Argon2, bcrypt and scrypt refused `hash("")` anyway.
+
+**After**
+
+`allow_empty` is removed. `hash("")` and `auto_process` on an empty field are refused in every mode, custom hasher included. Forms don't change: an empty password field is never hashed, and an edit form left empty keeps the stored hash.
+
+**Migrate:** remove `allow_empty` from your `AutoConfig`.
+
+## Configuration and startup
+
+### Database connection: `DATABASE_URL`, then the `DB_*` keys
+
+**Status:** Stable
+
+**Before**
+
+A `DATABASE_URL` that didn't answer blocked startup. `DB_*` keys without `DB_ENGINE` were ignored in favor of SQLite.
+
+**After**
+
+The application, `makemigrations` and `migration up | down | status` read `DATABASE_URL` first, then the separate keys:
+
+- a complete `DATABASE_URL` that doesn't answer gives way to the keys, with a warning;
+- an incomplete `DATABASE_URL` gives way to the keys if they are enough; otherwise startup is refused, without falling back to SQLite;
+- keys without `DB_ENGINE` are an error;
+- an empty key (`DB_USER=`) counts as missing;
+- Runique encodes the user and password from the keys: a password with `@`, `/`, `:` or `#` is written as is in `DB_PASSWORD`.
+
+**Migrate:** remove any hand-made encoding in `DB_PASSWORD`; add `DB_ENGINE` to keys that had none; check that a `DB_ENGINE=sqlite` left next to a server address is intended, since it will be used if the server stops answering.
+
+### Smaller connection pool by default
+
+**Status:** Stable
+
+**Before**
+
+Without settings, the pool kept 20 connections, opened up to 100 and waited 500 ms to get one.
+
+**After**
+
+The defaults are 2 (`DB_MIN_CONNECTIONS`), 10 (`DB_MAX_CONNECTIONS`) and 5000 ms (`DB_ACQUIRE_TIMEOUT`).
+
+**Migrate:** a high-traffic site that relied on the former values writes `DB_MIN_CONNECTIONS=20` and `DB_MAX_CONNECTIONS=100` in its `.env`.
+
+### MariaDB removed
+
+**Status:** Stable
+
+**Before**
+
+A `mariadb` feature and a `mariadb` value for `DB_ENGINE` existed, but SeaORM refuses a `mariadb://` address: MariaDB never really worked.
+
+**After**
+
+The `mariadb` feature, `DatabaseEngine::MariaDB` and the `mariadb` values of `DB_ENGINE` and `DATABASE_URL` are removed.
+
+**Migrate:** switch to the `mysql` feature, with `DB_ENGINE=mysql` and a `mysql://` address.
+
+### The mailer is configured in the `.env` only
+
+**Status:** Stable
+
+**Before**
+
+```rust
+builder::new(config)
+    .with_mailer_from_env()
+```
+
+**After**
+
+`with_mailer()` and `with_mailer_from_env()` are removed. The mailer reads the `.env` (`EMAIL_BACKEND`, `SMTP_HOST`, `SMTP_USER`, `SMTP_PASS`…) at the first send; if a required variable is missing, there is no mailer. A missing mailer no longer prevents startup, except in production when `with_password_reset` is declared.
+
+**Migrate:** remove `.with_mailer_from_env()`; a project that passed a `MailerConfig` to `.with_mailer(…)` puts its values in the `.env`.
+
+### `MiddlewareConfig::api()` removed
+
+**Status:** Stable
+
+**Before**
+
+`MiddlewareConfig::api()` gave the same settings as `production()`, while its documentation described a minimal configuration.
+
+**After**
+
+What remains is `production()` (the same as `default()`), `development()` and `custom()`.
+
+**Migrate:** replace `MiddlewareConfig::api()` with `MiddlewareConfig::production()`.
+
+### Two middlewares on the same slot
+
+**Status:** Stable
+
+**Before**
+
+Startup stopped on a `panic!`.
+
+**After**
+
+`build()` returns a `BuildError`, with the same message, like the other configuration errors.
+
+**Migrate:** nothing, unless your code caught that `panic!`.
+
+## Migrations and the `runique` command
+
+### The command has its own crate, `runique-cli`
+
+**Status:** Stable
+
+**Before**
+
+```bash
+cargo install runique --features postgres --locked
+```
+
+The command chose the primary key type from its own features.
+
+**After**
+
+```bash
+cargo install --git https://github.com/seb-alliot/runique --branch main runique-cli
+```
+
+The command is still called `runique` and its subcommands don't change. It ships the three engines and reads the key type from each project's `Cargo.toml`. A project's `migration` crate depends on `runique-cli`, which holds the functions the generated migrations call. `runique::cli`, `runique::new_project` and `runique::auth::create_superuser` move to `runique-cli`; `runique::migration` disappears, and the model description becomes `runique::schema`.
+
+**Migrate:** reinstall the command from the repository, and add `runique-cli` to the `Cargo.toml` of `migration/`, with the lines from [Trying the preview](#trying-the-preview). An application that only uses `model!{}`, the prelude and its generated migrations has nothing else to change.
+
+### `makemigrations` needs the database, and compares it to the project
+
+**Status:** Stable
+
+**Before**
+
+`makemigrations` worked without connecting.
+
+**After**
+
+The command:
+
+- connects first, and stops if the database doesn't answer, without reading or writing anything;
+- checks that the engine in the `.env` is among the `runique` features in `Cargo.toml`, like `migration up`, `down`, `status` and `create-superuser`;
+- refuses a database where an applied migration isn't in `lib.rs` (another project's database, or a deleted file).
+
+It still writes nothing to the database: only `runique migration up` applies.
+
+**Migrate:** a script or CI job that ran `makemigrations` without a database must provide one.
+
+### `makemigrations` no longer writes the migrations crate
+
+**Status:** Stable
+
+**Before**
+
+A project without a `migration/` folder received one at its first `makemigrations`.
+
+**After**
+
+Only `runique new` creates that crate. `makemigrations` refuses a project that doesn't have it, like `migration up`, `down` and `status`.
+
+**Migrate:** a project set up by hand creates its `migration/` crate.
+
+### Snapshots are written by `migration up`
+
+**Status:** Stable
+
+**Before**
+
+`makemigrations` wrote the table snapshot along with the migration. Run again before applying, it added one more migration.
+
+**After**
+
+- a snapshot is the state of an applied table, written by `migration up` only, after reading the models again (`--entities`);
+- run again before applying, `makemigrations` recomputes and replaces the pending migrations: a table created then modified gives a single creation;
+- a pending migration carries a tag, which `migration up` removes; an applied migration is never replaced;
+- table snapshots have their own folder, `snapshots/tables/`; enum snapshots are in `snapshots/enums/`.
+
+**Migrate:** don't edit a pending migration by hand, it would be replaced at the next run; don't change a model between `makemigrations` and `migration up`. An already migrated project has nothing to do: the next `migration up` moves the snapshots into `snapshots/tables/`. A tool that read `migration/src/snapshots/<table>.rs` reads `migration/src/snapshots/tables/<table>.rs`.
+
+### Refused before writing
+
+**Status:** Stable
+
+**Before**
+
+Several cases were written, then refused at `migration up`, or went through silently.
+
+**After**
+
+`makemigrations` stops without writing anything, naming the cause, when:
+
+- two migrations in `lib.rs` start from the same point for the same table (written in parallel);
+- a snapshot can't be read, or is named differently from the table it describes;
+- on SQLite, a `belongs_to` is added to or removed from an existing table;
+- two models declare an enum with the same name;
+- an enum value a column uses is removed without `changed_from`.
+
+**Migrate:** nothing, beyond fixing what the command reports. A `.rs` file put by hand in `snapshots/` that isn't a snapshot must move out.
+
+### Enums have their own migrations
+
+**Status:** Stable
+
+**Before**
+
+An enum's changes were written in the files of the tables that use it.
+
+**After**
+
+An enum is compared once, on its own, and its changes go into a file of its own: `m<date>_create_<enum>_enum.rs`, `m<date>_alter_<enum>_enum.rs`, `m<date>_rename_<enum>_enum.rs`. An enum renamed in the model is recognized and renamed in place. Each enum has its snapshot, `snapshots/enums/<enum>.rs`.
+
+**Migrate:** nothing in the models. A `lib.rs` maintained by hand receives these modules like the others.
+
+## Models and DSL
+
+### `renamed_from` becomes `changed_from`
+
+**Status:** Stable
+
+**Before**
+
+```rust
+username: text [renamed_from: "name"],
+```
+
+**After**
+
+```rust
+username: text [changed_from: "name"],
+table: "bakery", changed_from: "shop",
+```
+
+Same meaning: written on the element as it is now, it names the former one. Its value is an identifier (letters, digits, `_`, at most 63 characters). `renamed_from` is refused, with a message giving the new word.
+
+**Migrate:** replace `renamed_from` with `changed_from` in the models that still carry one; `migration up` removes them once applied.
+
+### Enum values: explicit renames and merges
+
+**Status:** Stable
+
+**Before**
+
+A value that changed name at the same position in the list was taken for a rename.
+
+**After**
+
+Nothing is guessed. The value that takes another's place says so: `Novel [changed_from: "Roman"]`. Toward a new value, it's a rename; toward a value the enum already had, a merge.
+
+**Migrate:** a value renamed in a model not yet migrated gets its `changed_from`.
+
+### The `default` of an enum field is one of its values
+
+**Status:** Stable
+
+**Before**
+
+`default: ""` or a variant name were accepted.
+
+**After**
+
+`default: "…"` must be a stored value of the enum; otherwise compilation fails. A field that can be empty is declared `nullable`, without a default.
+
+**Migrate:** fix the defaults compilation reports.
+
+### Entities in subfolders
+
+**Status:** Stable
+
+**Before**
+
+Only the first level of `src/entities/` was read. A model moved into a subfolder counted as removed.
+
+**After**
+
+Subfolders are read, at any depth. `makemigrations` writes `src/entities/mod.rs` itself: each file in a subfolder is declared there with `#[path = "folder/x.rs"] pub mod x;`, so each entity stays `crate::entities::<name>`. These lines belong to the command and are rewritten at each run; the rest of the file is kept. Two files with the same name in the tree are refused.
+
+**Migrate:** nothing for a flat project. To file a model away, move it into a subfolder and run `runique makemigrations`.
+
+### Renamed types
+
+**Status:** Stable
+
+**Before / After**
+
+- `FileKind` → `UploadType` (`runique::schema::UploadType`, a single definition);
+- `FormFieldKind` → `FormFieldType` (`runique_dsl`);
+- `ContextHelper` → `ContextBuilder`;
+- `RequestInfoHelper` → `RequestSnapshot`, and `RuniqueError::with_request_helper` → `with_request_snapshot`;
+- `BuildErrorKind` → `BuildFailure`, and the field `BuildError::kind` → `failure`;
+- `ColumnDef::kind` and `.kind(…)` → `field_type` and `.field_type(…)`; `ColumnDef::file_kind` → `upload_type`.
+
+**Migrate:** only if your code names one of these types or fields; none is in the prelude, and `context!{}` and models are written as before.
+
+## Relations
+
+### `belongs_to`: the ON DELETE action is required
+
+**Status:** Stable
+
+**Before**
+
+Without an action in brackets, the foreign key was created as `NO ACTION`.
+
+```rust
+belongs_to: Course via course_id,
+```
+
+**After**
+
+The ON DELETE action is always written: `cascade`, `set_null`, `restrict`, `set_default` or `no_action`. Without it, the macro refuses the model.
+
+```rust
+belongs_to: Course via course_id [cascade],
+```
+
+**Migrate:** add `[no_action]` to keep the former behavior, or the action you want.
+
+### Names of the `Relation` variants
+
+**Status:** Stable
+
+**Before**
+
+Each variant was named after the target model: `belongs_to: User via author_id` gave `Relation::User`. Two relations toward the same model gave two variants of the same name, and compilation failed with a Rust error.
+
+**After**
+
+- a `belongs_to` is named after its column: `via author_id` gives `Relation::AuthorId`;
+- a `has_many` or a `has_one` is named after its `as`: `as comments` gives `Relation::Comments`.
+
+Two relations toward the same model are therefore possible. If two relations would get the same name, the macro refuses the model with a message saying so.
+
+**Migrate:** rename the `Relation::<Model>` in your code to `Relation::<Column>` or `Relation::<As>`.
+
+### `has_many` and `has_one`: `via` and `as` are required
+
+**Status:** Stable
+
+**Before**
+
+```rust
+has_many: Comment,
+has_many: Comment as comments,
+has_one: Profile as profile,
+```
+
+**After**
+
+`via` names the column of the target model that bears the `belongs_to` toward this model; `as` names the relation.
+
+```rust
+has_many: Comment via article_id as comments,
+has_one: Profile via user_id as profile,
+```
+
+**Migrate:** add `via <column>` and `as <name>` to each `has_many` and `has_one`.
+
+### `many_to_many`: `linked` replaces `via`
+
+**Status:** Stable
+
+**Before**
+
+`via` named the junction's column toward this model. It was read, then ignored. The relation had a variant in `Relation`.
+
+```rust
+many_to_many: Role through UserRole via user_id,
+```
+
+**After**
+
+`linked` names the junction's column that points at the target model. `via` is written only when the junction has more than one `belongs_to` toward this model, that is for a relation of a model toward itself; anywhere else it is refused.
+
+```rust
+many_to_many: Role through UserRole linked role_id,
+many_to_many: User through Follow via follower_id linked followed_id,
+```
+
+A `many_to_many` no longer has a variant in `Relation`. It has a `Linked` type, under `linked::<junction>::<Column>`, or `linked::<junction>::<via>::<Column>` when `via` is written:
+
+```rust
+let roles = user.find_linked(user::linked::user_role::RoleId).all(&db).await?;
+let followed = user.find_linked(user::linked::follow::follower_id::FollowedId).all(&db).await?;
+```
+
+By convention, junctions go in `src/entities/relation/`.
+
+**Migrate:** replace `via <column toward this model>` with `linked <column toward the target>`, and replace the uses of the variant with the `Linked`.
+
+### `Related`: only when there is no ambiguity
+
+**Status:** Stable
+
+**Before**
+
+Each relation generated a `Related<Target>`. Two relations toward the same model gave two conflicting `Related`. A relation toward the model itself compiled, but `find_related` failed in the database: the query joined the same table twice without an alias.
+
+**After**
+
+`Related<Target>`, and so `find_related(Target)`, is only generated when a single relation of the model goes to that target, and never toward the model itself. Otherwise, go through the `Relation` variant or the `Linked`.
+
+**Migrate:** a `find_related` that no longer compiles is replaced by the relation's `Linked`, or by a join on its variant.
+
+### Relations toward the model itself
+
+**Status:** Stable
+
+**Before**
+
+No `Linked`: `find_related(Entity)` compiled and failed in the database.
+
+**After**
+
+A `belongs_to`, `has_many` or `has_one` toward the model itself has a `Linked`, named like its variant: `linked::<Variant>`. Its joins use aliases, and the query works on the three engines.
+
+```rust
+// belongs_to: Category via parent_id [cascade],
+// has_many: Category via parent_id as children,
+let parent = cat.find_linked(category::linked::ParentId).one(&db).await?;
+let children = cat.find_linked(category::linked::Children).all(&db).await?;
+// every category with its parent, in one query
+let pairs = category::Entity::find()
+    .find_also_linked(category::linked::ParentId)
+    .all(&db)
+    .await?;
+```
+
+**Migrate:** replace `find_related(Entity)` toward the model itself with the `Linked`.
+
+### Columns checked at compile time
+
+**Status:** Stable
+
+**Before**
+
+A misspelled column in a relation gave an unhelpful Rust error, or nothing at all.
+
+**After**
+
+The columns a relation takes from another model (`via` of `has_many` and `has_one`, `via` and `linked` of `many_to_many`) must exist in that model, spelled exactly as it declares them, and bear a `belongs_to` toward the right model there. Otherwise compilation stops on a message naming the model and the column.
+
+**Migrate:** nothing, beyond fixing what compilation reports.
+
+## Forms
+
+### `cleaned` no longer reads the URL
+
+**Status:** Stable
+
+**Before**
+
+When a field was empty, `cleaned::<T>("x")` returned the path or query string parameter of the same name, without any rule of the field having validated it. `Forms::set_url_params(path, query)` gave the URL to the form.
+
+**After**
+
+`cleaned::<T>("x")` returns the value of field `x`, and nothing else. `Forms::set_url_params(path, query)` becomes `Forms::set_path_params(path)`: the query string is no longer given to the form. A search form sent with `GET` doesn't change.
+
+**Migrate:** for a value from the URL, use `request.get_path("x")`, `request.get_path_as::<T>("x")` or `request.get_query("x")`; to prefill a field from a link, `form.add_value("x", value)`.
+
+### A bound carries its message: `Limit<T>`
+
+**Status:** Stable
+
+**Before**
+
+Lengths went through `LengthConstraint`, and the `min` / `max` messages were stored in `extra_context`.
+
+**After**
+
+`runique::forms::Limit { value, message }` is used for text lengths (`Limit<u32>`) and for the bounds of date, time, datetime and duration fields: `min_date`, `max_date`, `min_time`, `max_time`, `min_datetime`, `max_datetime`, `min_seconds` and `max_seconds` become `Option<Limit<…>>`, whose value is read with `.value`. `NumericField` gains `min_message` and `max_message`.
+
+**Migrate:** only if your code reads these fields or `extra_context["min_message"]`; writing a form doesn't change (`.min(date, "")`, `.max_length(100, "Too long")`).
+
+### `readonly` and `disabled` are fields of `FieldConfig`
+
+**Status:** Stable
+
+**Before**
+
+`set_readonly` and `set_disabled` stored JSON in `extra_context`, under `"readonly"` and `"disabled"`.
+
+**After**
+
+They write `FieldConfig::readonly` and `FieldConfig::disabled`, of type `BoolChoice`. Templates still read `readonly.choice` and `disabled.choice`.
+
+**Migrate:** only if your code read these keys in `extra_context`.
+
+### Renamed form engine types
+
+**Status:** Stable
+
+**Before / After**
+
+- `CommonFieldConfig` → `FieldAccess`;
+- `SpecialFormat` → `TextFormat`;
+- `FileFieldType` → `FileType`;
+- `Range` (bounds of a number) → `MinMax`.
+
+**Migrate:** only if your code names one of these types.
+
+## Admin
+
+### The delete page is replaced by an in-place confirmation
+
+**Status:** Stable
+
+**Before**
+
+`GET {admin}/{resource}/{id}/delete` showed a confirmation page.
+
+**After**
+
+The list, a row's menu and the detail page send the deletion directly, after confirmation in an admin dialog. The route only answers `POST` (405 on `GET`) and returns to the list. Removed: `AdminTemplate::with_delete`, `Page::Delete`, `Block::DeleteWarning`, `Block::DeleteActions`, the `admin/delete.html` template and the `admin.delete.label.*` translations.
+
+**Migrate:** remove `.with_delete(…)`, `t.page(Page::Delete, …)` and the overrides of those two blocks. A hand-written link to `…/delete` becomes a `POST` form, with the CSRF token and `runique_form=admin_delete`, like the one in `admin/blocks/common/kebab.html`.
+
+### The admin without a mailer no longer creates accounts
+
+**Status:** Stable
+
+**Before**
+
+Without a mailer, the admin created the account without sending a link: nobody could open it.
+
+**After**
+
+Creating an account and resending a password are refused before anything is written, with a message, when the mailer isn't complete.
+
+**Migrate:** configure the mailer in the `.env` to create accounts from the admin.
+
+### Removed settings
+
+**Status:** Stable
+
+**Before**
+
+`AdminConfig.hot_reload` and `.hot_reload(…)`, and the `admin.filter_fn` and `admin.daemon` log channels, existed but no longer did anything.
+
+**After**
+
+They are removed. A list's filters appear in the `admin.list` log.
+
+**Migrate:** remove `.hot_reload(…)` from `with_admin`, and `.filter_fn(…)` and `.daemon(…)` from `with_log(|l| l.admin(…))`.
+
+### Admin constants
+
+**Status:** Stable
+
+**Before**
+
+`admin_route` and `admin_form`, among the constants of `runique::utils`.
+
+**After**
+
+`runique::admin::constants`: `route_names` (formerly `admin_route`), `form_names` (formerly `admin_form`) and `messages` (`ADMIN_MESSAGE_KEYS`, now a list of template variable and key pairs). The admin template variables don't change.
+
+**Migrate:** `admin_route::LIST` is written `route_names::LIST`, `admin_form::CREATE` is written `form_names::CREATE`.
+
+## Language and translations
+
+### The site language is set in the `.env` or on the builder
+
+**Status:** Stable
+
+**Before**
+
+```rust
+set_lang(Lang::Fr);
+```
+
+Without this call, the application stayed in English; only the `runique` command read `LANG`.
+
+**After**
+
+The application reads `LANG` from its `.env`, and `.with_lang("fr")` on the builder sets it from the code, with the last word. `set_lang()` leaves the prelude, and `switch_lang` and `set_default_lang` are no longer re-exported.
+
+**Migrate:** remove `set_lang(Lang::Fr);` and put `LANG=fr` in the `.env`, or write `.with_lang("fr")` on the builder. A project that already had `LANG=fr` in its `.env` for the command sees its application switch to French.
+
+### `Lang::Other`
+
+**Status:** Stable
+
+**Before**
+
+`Lang` only held Runique's languages.
+
+**After**
+
+`Lang::Other` stands for a language from the project's `locales/` folder. `Lang::code()` is no longer `const`.
+
+**Migrate:** a `match` on `Lang` without a catch-all adds one.
+
+### Framework translation keys
+
+**Status:** Stable
+
+**Before**
+
+```rust
+t("forms.required")
+```
+
+**After**
+
+Each key follows `folder.subject.kind.key` (`forms.required` becomes `framework.forms.error.required`) and is taken through a constant:
+
+```rust
+t(runique::translation::keys::framework::forms::error::REQUIRED)
+```
+
+A wrong key no longer compiles instead of being displayed as is.
+
+**Migrate:** replace the `t("…")` calls aimed at a Runique key with the constant.
+
+## Engine and requests
+
+### `get_or_404` returns a handler error
+
+**Status:** Stable
+
+**Before**
+
+```rust
+let article = match Article::objects.get_or_404(…).await {
+    Ok(a) => a,
+    Err(response) => return Ok(response),
+};
+```
+
+**After**
+
+`get_or_404` returns `AppResult<Model>`:
+
+```rust
+let article = Article::objects.get_or_404(…).await?;
+```
+
+The page sent is the same (404 if the row is missing, 500 if the query fails), and the error is logged like the others.
+
+**Migrate:** replace the `match` with `?`.
+
+### `RuniqueEngine` groups its fields
+
+**Status:** Stable
+
+**Before / After**
+
+- `engine.security_csp`, `security_hosts`, `csrf_exempt_paths`, `permissions_policy`, `trusted_proxies` → `engine.security.csp`, `.hosts`, `.csrf_exempt_paths`, `.permissions_policy`, `.trusted_proxies` (`runique::engine::SecurityPolicies`);
+- `engine.session_store` → `engine.sessions.memory`, `engine.session_db_store` → `engine.sessions.database` (`runique::engine::SessionStores`);
+- `engine.config` becomes an `Arc<RuniqueConfig>`: `engine.config.debug` is written the same;
+- `RequestExtensions::with_tera`, `with_config` and `inject` are removed, as are the `OATera` and `OARuniqueConfig` aliases.
+
+**Migrate:** only if your code reads these fields; a `RuniqueEngine { config: … }` literal takes `Arc::new(config)`.
+
+### `prisme_pipeline` and `aegis` return `BodyRefusal`
+
+**Status:** Stable
+
+**Before**
+
+`prisme_pipeline` returned `Result<Prisme, Response>`.
+
+**After**
+
+The refusal of a request body is a `runique::forms::prisme::BodyRefusal`, turned into a response when it is sent.
+
+**Migrate:** only for code that calls these functions directly: `.into_response()` gives back the former response.
+
+## Module paths
+
+Only a `use` that writes one of these paths needs fixing: the prelude and the macros (`urlpatterns!`, `search!`, `context!`…) are used as before. **Status:** Stable.
+
+### What leaves `runique::utils`
+
+- `utils::trad` → `runique::translation`
+- `utils::mailer` → `runique::mailer`
+- `utils::acme` → `runique::acme`
+- `utils::password` → `runique::security::password`
+- `utils::crypto::{csrf, csp_nonce}` → `runique::security::{csrf, csp_nonce}`
+- `utils::reset_token` → `runique::security::reset_token`
+- `utils::forms::sanitizer` → `runique::security::sanitizer`
+- `utils::forms::parse_html` → `runique::forms::prisme::multipart`
+- `utils::parse_bool` → removed
+- `utils::config::env` → `runique::config::env`
+- `utils::config::runique_log` and `utils::init_error` → `runique::log`
+- `utils::config::pk` (`Pk`) → `runique::schema`
+- `utils::config::url_params` and `utils::resolve_ogimage` → `runique::http`
+- `utils::config::integrity` → `runique::templates::integrity`
+- `utils::constante` → split among its owners: `runique::auth::constants` (user session keys, `resource_key`), `runique::security::constants` (`CSRF_TOKEN_KEY`), `runique::forms::constants` (`FORM_NAME_KEY`), `runique::flash::constants` (`FLASH_KEY`), `runique::templates::constants`, `runique::errors::constants`, `runique::admin::constants`
+
+`runique::utils` only keeps the type aliases.
+
+### Request, context and templates
+
+- `runique::context::request` → `runique::http::request`
+- `runique::context::request_extensions` → `runique::http::extension`
+- `RuniqueContext` → `runique::http::context`
+- `AppError` → `runique::errors`
+- `runique::context::tera` → `runique::templates`
+- `runique::app::templates` → `runique::templates::loader`
+- `RequestSnapshot` (formerly `RequestInfoHelper`) → `runique::errors`
+
+### Routing and database
+
+- `runique::macros::routeur` → `runique::router` (`urlpatterns!`, `view!`, `Routes`, `RouterExt`, `reverse`…)
+- `runique::macros::bdd` → `runique::macros::database`
+- `runique::migration::schema` → `runique::schema`
+
+### Application and middlewares
+
+- `runique::app::error_build` → `runique::errors::build` (`runique::app::BuildError` is still re-exported)
+- `runique::app::staging::{cors_config, csp_config, host_config, permissions_policy_config, trusted_proxies_config}` → `runique::middleware::config` (`runique::middleware::CorsConfig`…)
+- `runique::app::staging::{core_staging, static_staging, admin_staging, middleware_staging}` → `{core, statics, admin, middleware}`
+
+### Forms
+
+- `forms::base` → `forms::traits::form_field` (`FormField`) and `forms::config::field_config` (`FieldConfig`)
+- `forms::options` → `forms::config`
+- `forms::field` → `forms::traits::runique_form` (`RuniqueForm`, `FormAccess`)
+- `forms::model_form` → `forms::traits::model_form`
+- `forms::extractor` → `forms::prisme::extractor` (`Prisme`)
+- `forms::column_value`, `forms::form_data`, `forms::save` → `forms::data::…`
+
+The short names (`runique::forms::FormField`, `RuniqueForm`, `Prisme`…) don't change.
+
+### Authentication, admin, flash and tests
+
+- `runique::auth::permissions::{groupe, rang, groupes_droits, users_groupes}` → `{group, rank, group_rights, user_groups}` (the prelude exports `group` instead of `groupe`)
+- `runique::admin::builder::admin_builder` → `builder::model_admin`
+- `runique::admin::router::admin_router` → `router::routes`
+- `runique::admin::config::config_admin` → `config::settings`
+- `runique::flash::{flash_manager, flash_struct}` → `{extractor, message}`
+- `runique::runique_test::logic::{builder_test, expect_test, struct_test, transaction_test}` → `{builder, expect, outcome, transaction}`
+
+## Indexes of the framework's tables
+
+### Foreign key indexes and token expiry
+
+**Status:** In progress
+
+**Before**
+
+On Postgres and SQLite, several foreign keys of the framework's tables had no index: `eihwaz_sessions.user_id`, `eihwaz_groupes.responsable_id`, `eihwaz_groupes.repris_par` and `eihwaz_users_groupes.groupe_id`. `eihwaz_reset_tokens.expires_at`, which the purge of expired tokens filters on, had none on any engine.
+
+**After**
+
+A new framework migration, `m000000_000007_runique_eihwaz_indexes`, adds:
+
+- an `idx_{table}_{column}` index for each foreign key no index covers, except on MySQL, which already indexes every foreign key;
+- `idx_eihwaz_reset_tokens_expires_at`, on the three engines.
+
+**Migrate:** run `runique makemigrations`, which adds the migration to `lib.rs`, then `runique migration up`.
+
+## Additions, fixes and security
+
+This page only covers what requires changing code. The version's additions, fixes and security advisories are in the [4.1.0 changelog](/releases?version=4.1.0).

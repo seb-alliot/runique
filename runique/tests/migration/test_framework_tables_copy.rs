@@ -82,10 +82,22 @@ fn the_indexes_of_the_command_are_those_of_runique() {
             runique_cli::table_runique::migrations_table::create_history_index_user(),
             runique::auth::migrations_table::create_history_index_user(),
         ),
+        (
+            runique_cli::table_runique::migrations_table::create_reset_tokens_index_expires(),
+            runique::auth::migrations_table::create_reset_tokens_index_expires(),
+        ),
     ];
     for (copied, original) in &indexes {
         assert_eq!(index_sql(copied), index_sql(original));
     }
+
+    // The indexes of the uncovered foreign keys: the same, in the same order.
+    let copied = runique_cli::table_runique::migrations_table::create_framework_fk_indexes();
+    let original = runique::auth::migrations_table::create_framework_fk_indexes();
+    assert_eq!(
+        copied.iter().map(index_sql).collect::<Vec<_>>(),
+        original.iter().map(index_sql).collect::<Vec<_>>()
+    );
 }
 
 // Each entity of `runique` reads the table the command names.
