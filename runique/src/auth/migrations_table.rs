@@ -849,6 +849,7 @@ mod name_tests {
             EihwazSessionsMigration.name().to_string(),
             EihwazHistoryMigration.name().to_string(),
             EihwazResetTokensMigration.name().to_string(),
+            EihwazIndexesMigration.name().to_string(),
         ];
         names.sort();
         assert_eq!(names, FRAMEWORK_MIGRATION_NAMES);
