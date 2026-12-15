@@ -2,6 +2,8 @@
 
 ## Lire cette page
 
+Préversion **4.1.0**, comparée à la dernière version publiée, **4.0.0**.
+
 À la publication, ces changements passent dans la documentation et le journal des modifications, et cette page repart de zéro.
 
 Cette page est publiée sur runique.io au déploiement du site, qui ne suit pas forcément chaque modification du dépôt. Il peut donc y avoir un écart entre ce qu'affiche runique.io et le dépôt : en cas de doute, le dépôt fait foi.

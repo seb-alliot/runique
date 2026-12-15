@@ -2,6 +2,8 @@
 
 ## Reading this page
 
+Preview **4.1.0**, compared with the last published version, **4.0.0**.
+
 At the release, these changes go into the documentation and the changelog, and this page starts over.
 
 This page reaches runique.io when the site is deployed, which doesn't necessarily follow every change to the repository. What runique.io shows may therefore lag behind the repository: when in doubt, the repository is the reference.
