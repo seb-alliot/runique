@@ -1,0 +1,363 @@
+//! The one value the rows already there take in a required column added
+//! without a default: typed by the developer, written as Rust in the
+//! migration.
+use std::{fmt::Display, str::FromStr};
+
+use sea_orm::prelude::{Date, DateTime, DateTimeUtc, Decimal, Json, Time, Uuid};
+
+use crate::migration::{
+    data::{enum_type::type_name, text},
+    types::{ColumnType, ParsedColumn},
+};
+
+/// Whether one value can be typed for every row: not in a unique column,
+/// where two rows can't share it, nor in a column of bytes, nor in one of
+/// the types only PostgreSQL has.
+pub(crate) fn takes_one_value(column: &ParsedColumn) -> bool {
+    !column.unique
+        && !matches!(
+            column.col_type,
+            ColumnType::Binary
+                | ColumnType::VarBinary
+                | ColumnType::Blob
+                | ColumnType::Inet
+                | ColumnType::Cidr
+                | ColumnType::MacAddr
+                | ColumnType::Interval
+        )
+}
+
+/// What the column takes, as it is shown to the developer: the values of
+/// its enum, or its type with its length or the form of a date.
+pub(crate) fn expected(column: &ParsedColumn) -> String {
+    if !column.enum_string_values.is_empty() {
+        return column.enum_string_values.join(", ");
+    }
+    let name = column.col_type.as_str();
+    match (column.col_type, column.max_length, column.decimal_len) {
+        (ColumnType::String, Some(max), _) => format!("{name} (max {max})"),
+        (ColumnType::Decimal, _, Some((digits, places))) => format!("{name} ({digits}, {places})"),
+        (ColumnType::Boolean, ..) => format!("{name} (true, false)"),
+        (ColumnType::Date, ..) => format!("{name} (2026-01-31)"),
+        (ColumnType::Time, ..) => format!("{name} (14:30:00)"),
+        (ColumnType::DateTime | ColumnType::Timestamp, ..) => {
+            format!("{name} (2026-01-31 14:30:00)")
+        }
+        (ColumnType::TimestampWithTimeZone, ..) => format!("{name} (2026-01-31T14:30:00+00:00)"),
+        _ => name.to_string(),
+    }
+}
+
+/// `typed` as the Rust expression the migration gives the rows, of the type
+/// the entities write in such a column; `None` when the column doesn't take
+/// it. A text is kept as it was typed, its spaces included.
+pub(crate) fn one_value(column: &ParsedColumn, typed: &str) -> Option<String> {
+    if !takes_one_value(column) {
+        return None;
+    }
+    if !column.enum_string_values.is_empty() {
+        let name = column.enum_name.as_deref().unwrap_or(&column.name);
+        return column
+            .enum_string_values
+            .iter()
+            .any(|value| value == typed)
+            .then(|| {
+                format!(
+                    "Expr::val({}).as_enum(Alias::new({}))",
+                    text(typed),
+                    text(&type_name(name))
+                )
+            });
+    }
+    let trimmed = typed.trim();
+    let literal = match column.col_type {
+        ColumnType::String | ColumnType::Text | ColumnType::Char => {
+            let fits = column
+                .max_length
+                .is_none_or(|max| typed.chars().count() <= max as usize);
+            fits.then(|| text(typed))?
+        }
+        ColumnType::TinyInteger => integer::<i8>(trimmed)?,
+        ColumnType::SmallInteger => integer::<i16>(trimmed)?,
+        ColumnType::Integer => integer::<i32>(trimmed)?,
+        ColumnType::BigInteger => integer::<i64>(trimmed)?,
+        ColumnType::Unsigned => integer::<u32>(trimmed)?,
+        // sea gives PostgreSQL and SQLite an `i64`, and panics above it.
+        ColumnType::BigUnsigned => {
+            let value = trimmed.parse::<u64>().ok()?;
+            integer::<i64>(&value.to_string())?
+        }
+        ColumnType::Float => {
+            let value = trimmed.parse::<f32>().ok()?;
+            value.is_finite().then(|| format!("{value:?}f32"))?
+        }
+        ColumnType::Double => {
+            let value = trimmed.parse::<f64>().ok()?;
+            value.is_finite().then(|| format!("{value:?}f64"))?
+        }
+        ColumnType::Boolean => trimmed.parse::<bool>().ok()?.to_string(),
+        ColumnType::Decimal => {
+            let value = trimmed.parse::<Decimal>().ok()?.normalize();
+            decimal_fits(&value, column.decimal_len).then(|| parsed("Decimal", &value))?
+        }
+        ColumnType::Date => parsed("Date", &trimmed.parse::<Date>().ok()?),
+        ColumnType::Time => parsed("Time", &trimmed.parse::<Time>().ok()?),
+        ColumnType::DateTime | ColumnType::Timestamp => {
+            let value = trimmed.replacen(' ', "T", 1).parse::<DateTime>().ok()?;
+            parsed("DateTime", &format!("{value:?}"))
+        }
+        ColumnType::TimestampWithTimeZone => {
+            let value = trimmed.replacen(' ', "T", 1).parse::<DateTimeUtc>().ok()?;
+            parsed("DateTimeUtc", &value.to_rfc3339())
+        }
+        ColumnType::Uuid => parsed("Uuid", &trimmed.parse::<Uuid>().ok()?),
+        ColumnType::Json | ColumnType::JsonBinary => parsed("Json", &trimmed.parse::<Json>().ok()?),
+        ColumnType::Binary
+        | ColumnType::VarBinary
+        | ColumnType::Blob
+        | ColumnType::Inet
+        | ColumnType::Cidr
+        | ColumnType::MacAddr
+        | ColumnType::Interval
+        | ColumnType::Enum => return None,
+    };
+    Some(format!("Expr::val({literal})"))
+}
+
+/// A whole number the type `T` holds.
+fn integer<T: FromStr + Display>(typed: &str) -> Option<String> {
+    Some(format!("{}i64", typed.parse::<T>().ok()?))
+}
+
+/// Whether `value`, without its trailing zeros, has the digits and the
+/// places of `DECIMAL(digits, places)` at most.
+fn decimal_fits(value: &Decimal, len: Option<(u32, u32)>) -> bool {
+    let Some((digits, places)) = len else {
+        return true;
+    };
+    let whole = value.trunc().abs();
+    let before = if whole.is_zero() {
+        0
+    } else {
+        whole.to_string().len()
+    };
+    value.scale() <= places && before <= digits.saturating_sub(places) as usize
+}
+
+/// `value` read again when the migration runs, as `name` of sea's prelude.
+fn parsed(name: &str, value: &impl ToString) -> String {
+    format!(
+        "{}.parse::<sea_orm::prelude::{name}>().map_err(|error| DbErr::Custom(error.to_string()))?",
+        text(&value.to_string())
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn of(col_type: ColumnType) -> ParsedColumn {
+        ParsedColumn {
+            name: "c".into(),
+            col_type,
+            ..ParsedColumn::default()
+        }
+    }
+
+    fn read_again(name: &str, value: &str) -> String {
+        format!(
+            "Expr::val({value:?}.parse::<sea_orm::prelude::{name}>().map_err(|error| DbErr::Custom(error.to_string()))?)"
+        )
+    }
+
+    #[test]
+    fn a_value_is_written_in_the_type_of_its_column() {
+        let uuid = "67e55044-10b1-426f-9247-bb680e5fe0c8";
+        for (col_type, typed, written) in [
+            (
+                ColumnType::String,
+                " a \"b\" ",
+                r#"Expr::val(" a \"b\" ")"#.to_string(),
+            ),
+            (ColumnType::Text, "", r#"Expr::val("")"#.to_string()),
+            (
+                ColumnType::TinyInteger,
+                "-128",
+                "Expr::val(-128i64)".to_string(),
+            ),
+            (
+                ColumnType::SmallInteger,
+                "32767",
+                "Expr::val(32767i64)".to_string(),
+            ),
+            (ColumnType::Integer, " 7 ", "Expr::val(7i64)".to_string()),
+            (
+                ColumnType::BigInteger,
+                "3000000000",
+                "Expr::val(3000000000i64)".to_string(),
+            ),
+            (
+                ColumnType::Unsigned,
+                "4294967295",
+                "Expr::val(4294967295i64)".to_string(),
+            ),
+            (
+                ColumnType::BigUnsigned,
+                "9223372036854775807",
+                "Expr::val(9223372036854775807i64)".to_string(),
+            ),
+            (ColumnType::Float, "1", "Expr::val(1.0f32)".to_string()),
+            (ColumnType::Double, "1.5", "Expr::val(1.5f64)".to_string()),
+            (ColumnType::Boolean, "true", "Expr::val(true)".to_string()),
+            (ColumnType::Decimal, "12.50", read_again("Decimal", "12.5")),
+            (
+                ColumnType::Date,
+                "2026-01-31",
+                read_again("Date", "2026-01-31"),
+            ),
+            (ColumnType::Time, "14:30:00", read_again("Time", "14:30:00")),
+            (
+                ColumnType::DateTime,
+                "2026-01-31 14:30:00",
+                read_again("DateTime", "2026-01-31T14:30:00"),
+            ),
+            (
+                ColumnType::Timestamp,
+                "2026-01-31T14:30:00",
+                read_again("DateTime", "2026-01-31T14:30:00"),
+            ),
+            (
+                ColumnType::TimestampWithTimeZone,
+                "2026-01-31T14:30:00+02:00",
+                read_again("DateTimeUtc", "2026-01-31T12:30:00+00:00"),
+            ),
+            (ColumnType::Uuid, uuid, read_again("Uuid", uuid)),
+            (ColumnType::Json, "[1, 2]", read_again("Json", "[1,2]")),
+        ] {
+            assert_eq!(
+                one_value(&of(col_type), typed),
+                Some(written),
+                "{col_type:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn what_is_written_is_read_again() {
+        assert!("2026-01-31T14:30:00".parse::<DateTime>().is_ok());
+        assert!("2026-01-31T12:30:00+00:00".parse::<DateTimeUtc>().is_ok());
+    }
+
+    #[test]
+    fn a_value_of_another_type_or_out_of_its_bounds_is_refused() {
+        for (col_type, typed) in [
+            (ColumnType::TinyInteger, "128"),
+            (ColumnType::SmallInteger, "32768"),
+            (ColumnType::Integer, "2147483648"),
+            (ColumnType::Integer, "1.5"),
+            (ColumnType::Integer, ""),
+            (ColumnType::BigInteger, "9223372036854775808"),
+            (ColumnType::Unsigned, "-1"),
+            (ColumnType::BigUnsigned, "-1"),
+            (ColumnType::BigUnsigned, "9223372036854775808"),
+            (ColumnType::Float, "1e39"),
+            (ColumnType::Double, "NaN"),
+            (ColumnType::Boolean, "oui"),
+            (ColumnType::Decimal, "a"),
+            (ColumnType::Date, "2026-02-30"),
+            (ColumnType::Time, "25:00:00"),
+            (ColumnType::DateTime, "2026-01-31"),
+            (ColumnType::TimestampWithTimeZone, "2026-01-31T14:30:00"),
+            (ColumnType::Uuid, "a"),
+            (ColumnType::Json, "{"),
+        ] {
+            assert_eq!(one_value(&of(col_type), typed), None, "{col_type:?}");
+        }
+    }
+
+    #[test]
+    fn a_length_and_a_precision_bound_the_value() {
+        let text = ParsedColumn {
+            max_length: Some(2),
+            ..of(ColumnType::String)
+        };
+        assert!(one_value(&text, "éé").is_some());
+        assert!(one_value(&text, "ééé").is_none());
+
+        let price = ParsedColumn {
+            decimal_len: Some((4, 2)),
+            ..of(ColumnType::Decimal)
+        };
+        for (typed, taken) in [
+            ("99.99", true),
+            ("-99.99", true),
+            ("0.5", true),
+            ("1.500", true),
+            ("100", false),
+            ("1.234", false),
+        ] {
+            assert_eq!(one_value(&price, typed).is_some(), taken, "{typed}");
+        }
+    }
+
+    #[test]
+    fn an_enum_takes_one_of_its_values_only() {
+        let mood = ParsedColumn {
+            enum_name: Some("Mood".into()),
+            enum_string_values: vec!["Happy".into(), "Sad".into()],
+            ..of(ColumnType::String)
+        };
+        assert_eq!(
+            one_value(&mood, "Sad").as_deref(),
+            Some(r#"Expr::val("Sad").as_enum(Alias::new("mood"))"#)
+        );
+        assert_eq!(one_value(&mood, "sad"), None);
+        assert_eq!(expected(&mood), "Happy, Sad");
+    }
+
+    #[test]
+    fn a_unique_column_and_a_column_of_bytes_take_no_common_value() {
+        let unique = ParsedColumn {
+            unique: true,
+            ..of(ColumnType::String)
+        };
+        assert!(!takes_one_value(&unique));
+        assert_eq!(one_value(&unique, "a"), None);
+        for col_type in [ColumnType::Binary, ColumnType::VarBinary, ColumnType::Blob] {
+            assert!(!takes_one_value(&of(col_type)), "{col_type:?}");
+            assert_eq!(one_value(&of(col_type), "a"), None, "{col_type:?}");
+        }
+        assert!(takes_one_value(&of(ColumnType::String)));
+    }
+
+    #[test]
+    fn the_developer_is_told_what_the_column_takes() {
+        assert_eq!(expected(&of(ColumnType::Integer)), "Integer");
+        assert_eq!(expected(&of(ColumnType::Date)), "Date (2026-01-31)");
+        assert_eq!(
+            expected(&ParsedColumn {
+                max_length: Some(40),
+                ..of(ColumnType::String)
+            }),
+            "String (max 40)"
+        );
+        assert_eq!(
+            expected(&ParsedColumn {
+                decimal_len: Some((10, 2)),
+                ..of(ColumnType::Decimal)
+            }),
+            "Decimal (10, 2)"
+        );
+        // The example shown is a value the column takes.
+        for col_type in [
+            ColumnType::Date,
+            ColumnType::Time,
+            ColumnType::DateTime,
+            ColumnType::TimestampWithTimeZone,
+        ] {
+            let shown = expected(&of(col_type));
+            let example = shown.split_once('(').unwrap().1.trim_end_matches(')');
+            assert!(one_value(&of(col_type), example).is_some(), "{shown}");
+        }
+    }
+}

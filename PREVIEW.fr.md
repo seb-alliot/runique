@@ -255,6 +255,55 @@ Plusieurs cas étaient écrits, puis refusés au moment de `migration up`, ou pa
 
 **Migrer :** rien, sauf corriger ce que la commande signale. Un fichier `.rs` rangé à la main dans `snapshots/` qui n'est pas un snapshot doit en sortir.
 
+### Le type d'une colonne est migré, et SQLite redéfinit ses colonnes
+
+**Statut :** Stable
+
+**Avant**
+
+Un changement de type n'écrivait qu'un commentaire, « Manual migration required ». Sous SQLite, une colonne rendue obligatoire, facultative ou unique, ou dont la longueur ou le défaut changeait, restait telle quelle dans la base.
+
+**Après**
+
+La migration est écrite, `up` et `down` :
+
+- PostgreSQL convertit les valeurs et MySQL redéfinit la colonne ; une valeur impossible à convertir arrête `migration up` ;
+- SQLite reconstruit la table avec ses lignes, ses index et ses clés, et garde telle quelle une valeur qu'il ne peut pas convertir ; seule exception, une valeur qui n'est pas un uuid, dans une colonne qui devient `uuid`, arrête `migration up`.
+
+Une colonne qui entre dans un enum, ou en sort, suit le même chemin : elle garde son `NOT NULL` et son défaut, que MySQL perdait.
+
+Retirer `unique` d'un champ retire aussi la contrainte sous PostgreSQL et MySQL, où elle restait en place.
+
+`makemigrations` demande toujours l'accord avant un changement de type.
+
+**Migrer :** une migration déjà écrite avec le commentaire reste à compléter à la main. Sous SQLite, une colonne modifiée par une version précédente a gardé son ancienne définition ; sous MySQL, une colonne entrée dans un enum ou qui en est sortie a pu perdre son `NOT NULL` et son défaut. Sous PostgreSQL et MySQL, une colonne qui n'est plus unique dans le modèle peut l'être encore dans la base. Dans tous ces cas, comparer la base aux modèles.
+
+### Une colonne obligatoire s'ajoute à une table qui a des lignes
+
+**Statut :** Stable
+
+**Avant**
+
+Sans `default`, PostgreSQL et SQLite refusaient la migration. MySQL remplissait les lignes avec une valeur vide ou `0`, sans rien dire. SQLite refusait aussi d'ajouter une colonne `unique`, ou une colonne `auto_now` quand la table avait des lignes.
+
+**Après**
+
+`makemigrations` pose la question :
+
+```text
+Table `books` : la colonne obligatoire « pages » n'a pas de défaut
+> Donner une valeur aux lignes existantes
+  Mettre la table en pause pour ce lancement
+```
+
+La valeur est vérifiée, puis la migration ajoute la colonne, remplit les lignes et la rend obligatoire. La valeur ne devient pas un défaut. Si la table est mise en pause, le reste est migré.
+
+Une colonne obligatoire et `unique`, ou binaire, n'accepte pas une même valeur partout : sa table est mise en pause. Il faut d'abord ajouter la colonne `nullable`, la remplir, puis la rendre obligatoire.
+
+Sous SQLite, les colonnes `unique` et `auto_now` s'ajoutent en reconstruisant la table.
+
+**Migrer :** sans terminal, `makemigrations` s'arrête sur une telle colonne. Lui donner un `default`, ou passer `--force`, qui ne remplit pas les lignes. Sous MySQL, une colonne obligatoire ajoutée par une version précédente peut contenir des valeurs vides ou `0`.
+
 ### Les enums ont leurs propres migrations
 
 **Statut :** Stable
@@ -265,9 +314,11 @@ Les changements d'un enum étaient écrits dans les fichiers des tables qui l'em
 
 **Après**
 
-Un enum est comparé une fois, pour lui-même, et ses changements vont dans un fichier à lui : `m<date>_create_<enum>_enum.rs`, `m<date>_alter_<enum>_enum.rs`, `m<date>_rename_<enum>_enum.rs`. Un enum renommé dans le modèle est reconnu et renommé sur place. Chaque enum a son snapshot, `snapshots/enums/<enum>.rs`.
+Un enum est comparé une fois, pour lui-même, et ses changements vont dans un fichier à lui : `m<date>_create_<enum>_enum.rs`, `m<date>_rename_<enum>_enum.rs`, `m<date>_extend_<enum>_enum.rs` pour les valeurs ajoutées, `m<date>_alter_<enum>_enum.rs` pour les valeurs renommées ou fusionnées. Un enum renommé dans le modèle est reconnu et renommé sur place. Chaque enum a son snapshot, `snapshots/enums/<enum>.rs`.
 
-**Migrer :** rien dans les modèles. Un `lib.rs` tenu à la main reçoit ces modules comme les autres.
+Une valeur ajoutée passe avant les tables et sert dans le même `migration up`, comme défaut d'une colonne ou dans les lignes. Sous PostgreSQL, qui refusait ce cas, le type est remplacé par un nouveau qui contient la valeur : les tables qui emploient l'enum sont réécrites, et bloquées jusqu'à la fin de `migration up`.
+
+**Migrer :** rien dans les modèles. Un `lib.rs` tenu à la main reçoit ces modules comme les autres. Sous PostgreSQL, une vue créée à la main qui lit une colonne de l'enum fait refuser l'ajout d'une valeur : la retirer avant, la recréer après.
 
 ## Modèles et DSL
 
@@ -304,7 +355,15 @@ Une valeur qui changeait de nom à la même place de la liste était prise pour 
 
 Rien n'est deviné. La valeur qui prend la place d'une autre le dit : `Novel [changed_from: "Roman"]`. Vers une valeur nouvelle, c'est un renommage ; vers une valeur que l'enum avait déjà, une fusion.
 
-**Migrer :** une valeur renommée dans un modèle pas encore migré reçoit son `changed_from`.
+Une fusion est migrée, ce qui n'écrivait qu'un commentaire jusqu'ici. Avec `Roman [changed_from: "Poesie"]` :
+
+- les lignes `Poesie` prennent `Roman` ; dans un champ liste, un propriétaire qui avait les deux n'en garde qu'une ;
+- PostgreSQL recrée le type sans la valeur et réécrit les tables qui l'emploient, bloquées jusqu'à la fin de `migration up` ;
+- `migration down` rend `Poesie` à l'enum, pas aux lignes : rien ne dit lesquelles l'avaient.
+
+`makemigrations` demande l'accord avant une fusion. Refusée, elle met de côté les tables qui emploient l'enum, et le reste est migré.
+
+**Migrer :** une valeur renommée dans un modèle pas encore migré reçoit son `changed_from`. Une migration déjà écrite avec le commentaire reste à compléter à la main : des lignes peuvent encore porter une valeur retirée.
 
 ### Le `default` d'un champ enum est une de ses valeurs
 

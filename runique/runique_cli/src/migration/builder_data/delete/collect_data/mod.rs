@@ -307,6 +307,7 @@ mod tests {
             enum_name: enum_name.into(),
             value: value.into(),
             change_to: None,
+            places: Vec::new(),
         }
     }
 

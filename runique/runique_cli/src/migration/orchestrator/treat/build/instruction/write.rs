@@ -50,17 +50,10 @@ pub(crate) fn write(instruction: &Instruction) -> String {
                 file,
             } => data::index::delete::write(table, guard(named_for, *file), index),
             Delete::EnumType(DeleteEnumType { name, .. }) => data::enum_type::delete::write(name),
-            Delete::EnumValue(DeleteEnumValue {
-                enum_name,
-                value,
-                change_to,
-            }) => data::enum_value::delete::write(enum_name, value, change_to.as_deref()),
+            Delete::EnumValue(removed) => data::enum_value::delete::write(removed),
         },
         Instruction::Modify(what) => match what {
             Modify::Column { table, from, to } => data::column::update::write(table, from, to),
-            Modify::ColumnType { column, from, to } => {
-                data::column::update::type_change(column, *from, *to)
-            }
             Modify::EnumColumn { table, from, to } => {
                 data::enum_column::update::write(table, from, to)
             }

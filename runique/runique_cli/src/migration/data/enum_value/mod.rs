@@ -1,10 +1,13 @@
 //! A value of an enum: added to its type or renamed in it under PostgreSQL,
-//! renamed in the rows where an enum is kept as text. A value taken out is
-//! not migrated yet.
+//! renamed in the rows where an enum is kept as text; merged into another,
+//! on every engine.
 pub(crate) mod create;
 pub(crate) mod delete;
 pub(crate) mod rename;
 
 mod not_in;
+mod place_list;
+mod replace_type;
 
 use not_in::not_in;
+use place_list::place_list;

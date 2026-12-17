@@ -1,17 +1,28 @@
-use crate::migration::builder_data::{create::CreateAnswer, delete::DeleteAnswer, read::ReadState};
+use crate::migration::{
+    builder_data::{
+        create::CreateAnswer, delete::DeleteAnswer, read::ReadState, rename::RenameAnswer,
+    },
+    data::table::delete::FRAMEWORK_TABLE_PREFIX,
+    utils::enum_name_of,
+};
 
 /// The next table whose file depends on a table set aside in this run
 /// (`paused`), with the table it depends on: it follows into the pause.
 ///
 /// - a table dropped that a paused table still references, by the snapshot
 ///   that table keeps: its drop would fail;
-/// - a table created, or given a key, toward the new name of a paused
-///   rename: that name doesn't exist, the table keeps its former one.
+/// - a table created, or given a key, toward a name the database doesn't
+///   have: the new name of a paused rename, or a paused table still to be
+///   created;
+/// - a table that uses an enum the paused one uses too, when a value of it
+///   is merged into another: the enum is shared, it is merged for every
+///   table or for none.
 pub(crate) fn follows_pause(
     paused: &[String],
     state: &ReadState,
     create: &CreateAnswer,
     delete: &DeleteAnswer,
+    rename: &RenameAnswer,
 ) -> Option<(String, String)> {
     let dropped = delete.tables();
     for on in paused {
@@ -26,8 +37,11 @@ pub(crate) fn follows_pause(
         {
             return Some((key.to_table.clone(), on.clone()));
         }
-        let renamed_away = snapshot.is_none() && state.renames.iter().any(|c| c.to == *on);
-        if !renamed_away {
+        if let Some(table) = shares_a_merge(on, state, delete, rename) {
+            return Some((table, on.clone()));
+        }
+        let not_there = snapshot.is_none() && !on.starts_with(FRAMEWORK_TABLE_PREFIX);
+        if !not_there {
             continue;
         }
         let created = create.tables().into_iter().find(|created| {
@@ -51,14 +65,46 @@ pub(crate) fn follows_pause(
     None
 }
 
+/// A table that stays in the run and uses an enum with a value merged, when
+/// `on` uses this enum too: in the database, by its snapshot, under the name
+/// the enum has there.
+fn shares_a_merge(
+    on: &str,
+    state: &ReadState,
+    delete: &DeleteAnswer,
+    rename: &RenameAnswer,
+) -> Option<String> {
+    let used: Vec<String> = state
+        .snapshots
+        .iter()
+        .chain(&state.extension_snapshots)
+        .filter(|snapshot| snapshot.table_name == on)
+        .flat_map(|snapshot| &snapshot.columns)
+        .filter(|column| !column.enum_string_values.is_empty())
+        .map(enum_name_of)
+        .collect();
+    let types = rename.enum_types();
+    delete.merged_values().into_iter().find_map(|merged| {
+        let there = types
+            .iter()
+            .find(|renamed| renamed.to == merged.enum_name)
+            .map_or(&merged.enum_name, |renamed| &renamed.from);
+        if !used.contains(there) {
+            return None;
+        }
+        merged.places.first().map(|place| place.table.clone())
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::migration::{
-        Create, CreateKey, CreateTable, Delete, DeleteTable, ParsedSchema,
+        Create, CreateKey, CreateTable, Delete, DeleteEnumValue, DeleteTable, ParsedSchema, Rename,
+        RenameEnumType,
         builder_data::read::treat::NameChange,
-        tests::{created_of, deleted_of},
-        types::ParsedFk,
+        tests::{created_of, deleted_of, renamed_of},
+        types::{EnumPlace, ParsedColumn, ParsedFk},
     };
 
     fn schema(name: &str, keys_to: &[&str]) -> ParsedSchema {
@@ -113,16 +159,34 @@ mod tests {
         let none = CreateAnswer::default();
 
         assert_eq!(
-            follows_pause(&paused("menus"), &state, &none, &dropping(&["categories"])),
+            follows_pause(
+                &paused("menus"),
+                &state,
+                &none,
+                &dropping(&["categories"]),
+                &RenameAnswer::default()
+            ),
             Some(("categories".to_string(), "menus".to_string()))
         );
         assert_eq!(
-            follows_pause(&paused("menus"), &state, &none, &dropping(&["other"])),
+            follows_pause(
+                &paused("menus"),
+                &state,
+                &none,
+                &dropping(&["other"]),
+                &RenameAnswer::default()
+            ),
             None,
             "a key to a table that is not dropped"
         );
         assert_eq!(
-            follows_pause(&paused("menus"), &state, &none, &DeleteAnswer::default()),
+            follows_pause(
+                &paused("menus"),
+                &state,
+                &none,
+                &DeleteAnswer::default(),
+                &RenameAnswer::default()
+            ),
             None
         );
 
@@ -131,20 +195,32 @@ mod tests {
             ..ReadState::default()
         };
         assert_eq!(
-            follows_pause(&paused("menus"), &own, &none, &dropping(&["menus"])),
+            follows_pause(
+                &paused("menus"),
+                &own,
+                &none,
+                &dropping(&["menus"]),
+                &RenameAnswer::default()
+            ),
             None,
             "a table never follows itself"
         );
         assert_eq!(
-            follows_pause(&[], &state, &none, &dropping(&["categories"])),
+            follows_pause(
+                &[],
+                &state,
+                &none,
+                &dropping(&["categories"]),
+                &RenameAnswer::default()
+            ),
             None,
             "nothing paused, nothing followed"
         );
     }
 
-    // A table created with a key to the new name of a paused rename follows
-    // it; the rename must be one: a table with a snapshot, or a name no
-    // rename leads to, is not.
+    // A table created with a key to a name the database doesn't have, the new
+    // name of a paused rename for one, follows it; a key to a table that has
+    // a snapshot doesn't.
     #[test]
     fn a_table_keyed_to_the_new_name_of_a_paused_rename_follows_it_only_then() {
         let renamed = ReadState {
@@ -158,12 +234,36 @@ mod tests {
         let nothing = DeleteAnswer::default();
 
         assert_eq!(
-            follows_pause(&paused("bakery"), &renamed, &review, &nothing),
+            follows_pause(
+                &paused("bakery"),
+                &renamed,
+                &review,
+                &nothing,
+                &RenameAnswer::default()
+            ),
             Some(("review".to_string(), "bakery".to_string()))
         );
-        // No rename leads to the name, no snapshot has it: not a rename.
+        // No rename leads to the name: a table still to be created, set aside
+        // as well. A table of the framework is always there.
         assert_eq!(
-            follows_pause(&paused("bakery"), &ReadState::default(), &review, &nothing),
+            follows_pause(
+                &paused("bakery"),
+                &ReadState::default(),
+                &review,
+                &nothing,
+                &RenameAnswer::default()
+            ),
+            Some(("review".to_string(), "bakery".to_string()))
+        );
+        let of_user = creating(vec![schema("review", &["eihwaz_users"])]);
+        assert_eq!(
+            follows_pause(
+                &paused("eihwaz_users"),
+                &ReadState::default(),
+                &of_user,
+                &nothing,
+                &RenameAnswer::default()
+            ),
             None
         );
         // A rename leads to the name, but the table has a snapshot under it:
@@ -173,13 +273,25 @@ mod tests {
             ..renamed.clone()
         };
         assert_eq!(
-            follows_pause(&paused("bakery"), &known, &review, &nothing),
+            follows_pause(
+                &paused("bakery"),
+                &known,
+                &review,
+                &nothing,
+                &RenameAnswer::default()
+            ),
             None
         );
         // A created table whose keys go elsewhere does not follow.
         let elsewhere = creating(vec![schema("review", &["shop"])]);
         assert_eq!(
-            follows_pause(&paused("bakery"), &renamed, &elsewhere, &nothing),
+            follows_pause(
+                &paused("bakery"),
+                &renamed,
+                &elsewhere,
+                &nothing,
+                &RenameAnswer::default()
+            ),
             None
         );
     }
@@ -208,12 +320,109 @@ mod tests {
         let nothing = DeleteAnswer::default();
 
         assert_eq!(
-            follows_pause(&paused("bakery"), &renamed, &key("bakery"), &nothing),
+            follows_pause(
+                &paused("bakery"),
+                &renamed,
+                &key("bakery"),
+                &nothing,
+                &RenameAnswer::default()
+            ),
             Some(("product".to_string(), "bakery".to_string()))
         );
         assert_eq!(
-            follows_pause(&paused("bakery"), &renamed, &key("shop"), &nothing),
+            follows_pause(
+                &paused("bakery"),
+                &renamed,
+                &key("shop"),
+                &nothing,
+                &RenameAnswer::default()
+            ),
             None
         );
+    }
+
+    fn using(table: &str, enum_name: &str) -> ParsedSchema {
+        ParsedSchema {
+            columns: vec![ParsedColumn {
+                name: "genre".into(),
+                enum_name: Some(enum_name.into()),
+                enum_string_values: vec!["Roman".into(), "Poesie".into()],
+                ..ParsedColumn::default()
+            }],
+            ..schema(table, &[])
+        }
+    }
+
+    fn removing(change_to: Option<&str>, used_by: &[&str]) -> DeleteAnswer {
+        deleted_of(vec![Delete::EnumValue(DeleteEnumValue {
+            enum_name: "genre".into(),
+            value: "Poesie".into(),
+            change_to: change_to.map(str::to_string),
+            places: used_by
+                .iter()
+                .map(|table| EnumPlace {
+                    table: (*table).to_string(),
+                    column: "genre".into(),
+                })
+                .collect(),
+        })])
+    }
+
+    // An enum is merged for every table or for none: those that use it
+    // follow the one set aside, and a table of another enum doesn't.
+    #[test]
+    fn the_tables_of_a_merged_enum_follow_the_paused_one_that_uses_it() {
+        let state = ReadState {
+            snapshots: vec![using("books", "Genre"), using("moods", "Mood")],
+            extension_snapshots: vec![using("eihwaz_users", "Genre")],
+            ..ReadState::default()
+        };
+        let follows = |on: &str, delete: &DeleteAnswer| {
+            follows_pause(
+                &paused(on),
+                &state,
+                &CreateAnswer::default(),
+                delete,
+                &RenameAnswer::default(),
+            )
+        };
+        let merged = removing(Some("Roman"), &["movies", "songs"]);
+        for on in ["books", "eihwaz_users"] {
+            assert_eq!(
+                follows(on, &merged),
+                Some(("movies".to_string(), on.to_string()))
+            );
+        }
+        assert_eq!(follows("moods", &merged), None);
+        assert_eq!(follows("books", &removing(Some("Roman"), &[])), None);
+        assert_eq!(follows("books", &removing(None, &["movies"])), None);
+    }
+
+    // The enum takes another name in the same run: the paused table knows it
+    // by the former one.
+    #[test]
+    fn a_merged_enum_that_is_renamed_is_found_by_its_former_name() {
+        let state = ReadState {
+            snapshots: vec![using("books", "Style")],
+            ..ReadState::default()
+        };
+        let renamed = renamed_of(vec![Rename::EnumType(RenameEnumType {
+            from: "style".into(),
+            to: "genre".into(),
+        })]);
+        let follows = |rename: &RenameAnswer| {
+            follows_pause(
+                &paused("books"),
+                &state,
+                &CreateAnswer::default(),
+                &removing(Some("Roman"), &["movies"]),
+                rename,
+            )
+        };
+        assert_eq!(
+            follows(&renamed),
+            Some(("movies".to_string(), "books".to_string()))
+        );
+        assert_eq!(follows(&RenameAnswer::default()), None);
     }
 }

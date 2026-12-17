@@ -882,6 +882,13 @@ fn destructive_cases() -> Vec<Case> {
             line: tf(key::DESTRUCTIVE_MAKE_REQUIRED, &["items", "note"]),
         },
         Case {
+            what: "a required column added without a default",
+            before: alone("{ name: text [required] }"),
+            after: alone("{ name: text [required], pages: int [required] }"),
+            table: "items",
+            line: tf(key::DESTRUCTIVE_ADD_REQUIRED, &["items", "pages"]),
+        },
+        Case {
             what: "a length narrowed",
             before: alone("{ name: text [required, max_length: 100] }"),
             after: alone("{ name: text [required, max_length: 50] }"),
@@ -988,8 +995,7 @@ fn schemas_of(models: &[(&str, String)]) -> Vec<ParsedSchema> {
 }
 
 // Each case is reported by its own line, and by it alone: no other kind of
-// line comes with it. The type changes `--force` lets through unmigrated are
-// the plain ones only.
+// line comes with it.
 #[test]
 fn each_destructive_change_is_reported_by_its_own_line() {
     for case in destructive_cases() {
@@ -1006,18 +1012,6 @@ fn each_destructive_change_is_reported_by_its_own_line() {
         assert_eq!(
             crate::migration::tests::destructive_lines(&compare(&before, &after)),
             [case.line],
-            "{}",
-            case.what
-        );
-        let renamed = RenameFound::collect_columns(&before, &after);
-        assert_eq!(
-            UpdateFound::collect_columns(&before, &after, &renamed)
-                .treat()
-                .validate()
-                .unwrap()
-                .unmigrated_types
-                .len(),
-            usize::from(case.what == "a changed type"),
             "{}",
             case.what
         );
@@ -1119,6 +1113,7 @@ fn value_out(enum_name: &str, value: &str, change_to: Option<&str>) -> Delete {
         enum_name: enum_name.into(),
         value: value.into(),
         change_to: change_to.map(str::to_string),
+        places: Vec::new(),
     })
 }
 

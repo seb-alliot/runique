@@ -227,3 +227,50 @@ fn a_dropped_table_lists_the_enum_types_that_go_with_it() {
         [tf(key::DESTRUCTIVE_DROP_COLUMN, &["child", "kind"])]
     );
 }
+
+// A merge is one line, however many columns use the enum, about the first
+// table that does; a value taken out with no word on its rows, and a merge
+// no column is concerned by, give none.
+#[test]
+fn a_merged_enum_value_is_listed_once_with_its_columns() {
+    use runique_i18n::keys::cli::makemigrations::error as key;
+
+    let removed = |change_to: Option<&str>, places: &[(&str, &str)]| {
+        answered(
+            vec![],
+            vec![],
+            vec![Delete::EnumValue(DeleteEnumValue {
+                enum_name: "genre".into(),
+                value: "Poesie".into(),
+                change_to: change_to.map(str::to_string),
+                places: places
+                    .iter()
+                    .map(|(table, column)| EnumPlace {
+                        table: (*table).into(),
+                        column: (*column).into(),
+                    })
+                    .collect(),
+            })],
+        )
+    };
+    let places = [("books", "genre"), ("books_genres", "value")];
+
+    let merged = removed(Some("Roman"), &places);
+    assert_eq!(
+        destructive_lines(&merged),
+        [tf(
+            key::DESTRUCTIVE_MERGE_ENUM_VALUE,
+            &[
+                "genre",
+                "Poesie",
+                "Roman",
+                "books.genre, books_genres.value"
+            ]
+        )]
+    );
+    let items = destructive_items(&merged.create, &merged.update, &merged.delete);
+    assert_eq!(items[0].table(), "books");
+
+    assert!(destructive_lines(&removed(None, &places)).is_empty());
+    assert!(destructive_lines(&removed(Some("Roman"), &[])).is_empty());
+}

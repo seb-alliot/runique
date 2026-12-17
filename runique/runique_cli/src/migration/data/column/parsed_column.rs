@@ -29,6 +29,11 @@ pub struct ParsedColumn {
     /// "Poesie"]`), from the former stored value to the value. Transient
     /// like `changed_from`: from the model only, never in a snapshot.
     pub enum_changes: Vec<NameChange>,
+    /// The value the rows already there take when the column is added
+    /// required without a default, as the Rust expression the migration
+    /// writes. Transient: given by the developer at the console, never in a
+    /// model nor in a snapshot.
+    pub fill: Option<String>,
     /// Declared column length: `VARCHAR(n)` for text, `BINARY(n)`/`VARBINARY(n)`
     /// for bytes. `None` leaves the engine's default length.
     pub max_length: Option<u32>,

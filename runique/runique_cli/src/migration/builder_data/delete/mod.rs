@@ -101,6 +101,19 @@ fn enum_types<'a>(couples: impl Iterator<Item = &'a Delete>) -> Vec<DeleteEnumTy
     })
 }
 
+/// The values merged into another among `couples`, whatever their enum.
+fn merged_values<'a>(couples: impl Iterator<Item = &'a Delete>) -> Vec<DeleteEnumValue> {
+    picked(couples, |delete| match delete {
+        Delete::EnumValue(found) if found.change_to.is_some() => Some(found),
+        Delete::EnumValue(_)
+        | Delete::Table(_)
+        | Delete::Column(_)
+        | Delete::Key(_)
+        | Delete::Index(_)
+        | Delete::EnumType(_) => None,
+    })
+}
+
 /// The values removed from the enum `enum_name` among `couples`.
 fn enum_values<'a>(
     couples: impl Iterator<Item = &'a Delete>,

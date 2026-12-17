@@ -4,8 +4,6 @@
     "destructive_require_force": "回答できる端末がありません：テーブルごとに回答するには端末で makemigrations を実行するか、すべて適用するには --force を付けて実行してください。何も書き込まれていません。",
     "long_identifier_detected": "生成されたSQL識別子が長すぎます（MySQLの上限：64文字）：",
     "long_identifier_rename_required": "関係するテーブル名/カラム名を短くしてください — Runiqueは識別子を自動的に切り詰めません。",
-    "type_change_not_migrated": "警告：--force によりこれらの列の型変更は通過しましたが、まだマイグレーションされません。マイグレーションにはコメントしか含まれず、スナップショットにはすでに新しい型が記録されています：",
-    "type_change_write_by_hand": "`runique migration up` の前に、そのマイグレーションの up() と down() を手で書いてください（alter_table / modify_column）。そうしないと、データベースは古い型のままで、何も通知されません。",
     "applied_unknown": "次のマイグレーションはデータベースに記録されていますが、lib.rs にありません：\n  {}\nこのデータベースは別のプロジェクトのものか、マイグレーションファイルが削除されています。何も書き込まれていません。",
     "migrations_waiting": "これらのマイグレーションはまだ適用されていないか、完了していません:\n  {}\n先に `runique migration up` を実行してください。makemigrations はマイグレーションを上書きしません。何も書き込まれていません。",
     "snapshot_unreadable": "スナップショット {} は読み取れないか、スナップショットではありません。何も書き込まれていません。",
@@ -42,9 +40,12 @@
     "destructive_narrow_decimal": "  {}.{}: decimal {} -> {} (桁の多い値は丸められるか拒否されます)",
     "destructive_drop_key": "  {}.{}: DROP FOREIGN KEY -> {} (孤立した行が残る可能性があります)",
     "destructive_add_cascade_key": "  {}.{}: ADD FOREIGN KEY -> {} ON DELETE CASCADE (既存の行が削除される可能性があります)",
+    "destructive_add_required": "  {}.{}: デフォルト値のない新しい必須カラム (既存の行に入れる値がありません)",
+    "value_not_taken": "「{}」は使えません：{} が必要です",
     "key_name_too_long": "  {} ({} 文字、最大 {}) — テーブル名、'{}'、または参照先テーブル名を短くしてください",
     "index_name_too_long": "  {} ({} 文字、最大 {}) — このインデックスのテーブル名か列名を短くしてください",
     "destructive_drop_enum_type": "  {}：列挙型 {} は、どの列も使わなくなった時点でテーブルとともに削除されます",
+    "destructive_merge_enum_value": "  列挙型 {}：「{}」の行は「{}」になります ({})。`down` では元の行を区別できません",
     "enum_value_without_change": "値 `{}` は列挙型 `{}` から外れますが、次の列がその値を使っています：{}\nRunique は行がどうなるかを推測しません：行が取るべき値に `[changed_from: \"{}\"]` を宣言してください。`--force` ではこの拒否は解除されません。何も書き込まれていません。",
     "sqlite_key_change": "テーブル `{}`：この既存のテーブルに外部キーが追加または削除されます。SQLite ではテーブルを再構築しないとこれができず、Runique はまだ対応していません。モデルからキーの変更を取り除くか、PostgreSQL または MySQL で行ってください。`--force` ではこの拒否は解除されません。何も書き込まれていません。"
   },
@@ -54,6 +55,7 @@
     "no_changes": "変更は検出されませんでした：モデルはスナップショットと一致しています。",
     "paused_tables": "一時停止中のテーブル（`managed: false`）、makemigrations は無視します：{}",
     "destructive_table": "テーブル `{}` の破壊的な変更：",
+    "no_common_value": "テーブル `{}`：新しい必須カラム「{}」のすべての行に合う単一の値はありません。このテーブルは一時停止されます。まず `nullable` でカラムを追加し、値を埋めてから必須にしてください。",
     "refused_tables": "破壊的な変更が拒否され、今回の実行で一時停止されたテーブル：{}",
     "followed_table": "  {}：{} に依存しているため、同じく一時停止されます"
   },
@@ -64,6 +66,10 @@
     "default_length": "デフォルト",
     "destructive_apply": "適用しますか？適用しない場合、このテーブルは今回の実行で一時停止されます。",
     "answer_yes": "はい",
-    "answer_no": "いいえ"
+    "answer_no": "いいえ",
+    "required_column": "テーブル `{}`：必須カラム「{}」にデフォルト値がありません",
+    "give_value": "既存の行に値を設定する",
+    "set_aside": "今回の実行ではテーブルを一時停止する",
+    "column_value": "「{}」の値 ({})"
   }
 }

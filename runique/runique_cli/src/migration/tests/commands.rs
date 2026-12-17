@@ -21,7 +21,7 @@ use crate::{
         tests::{alter_file, compare, compare_renamed, created_of, deleted_of, updated_of},
         types::{ParsedColumn, ParsedFk},
         up::apply::prepare::{extend_snapshot_content, snapshot_upgrades},
-        utils::lib_file::*,
+        utils::{lib_file::*, treat::destructive::validate::Answer},
     },
 };
 
@@ -314,43 +314,6 @@ mod migrator_record;
 mod orchestrator_plan;
 mod refusals;
 mod run;
-
-/// Only a plain type change is listed: a change to or from an enum is
-/// migrated, and a column whose other attributes changed isn't concerned.
-#[test]
-fn only_plain_type_changes_are_reported_as_unmigrated() {
-    let col = |col_type: &str, enum_values: &[&str], nullable: bool| ParsedColumn {
-        name: "c".into(),
-        col_type: crate::migration::ColumnType::from_name(col_type)
-            .expect("the name of a column type"),
-        nullable,
-        enum_string_values: enum_values.iter().map(|v| v.to_string()).collect(),
-        ..ParsedColumn::default()
-    };
-    // What the validation of `update` notes of one column redefined.
-    let noted = |from: ParsedColumn, to: ParsedColumn| {
-        UpdateFound {
-            couples: vec![Update::Column(UpdateColumn {
-                table: "t".into(),
-                name: "c".into(),
-                from,
-                to,
-            })],
-            primary_keys: Vec::new(),
-        }
-        .treat()
-        .validate()
-        .unwrap()
-        .unmigrated_types
-    };
-
-    assert_eq!(
-        noted(col("Integer", &[], false), col("BigInteger", &[], false)),
-        vec!["  t.c: Integer -> BigInteger".to_string()]
-    );
-    assert!(noted(col("String", &[], false), col("Enum", &["a"], false)).is_empty());
-    assert!(noted(col("String", &[], true), col("String", &[], false)).is_empty());
-}
 
 fn temp(tag: &str) -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!("rq_mk_{tag}_{}", uuid::Uuid::new_v4()));
@@ -1285,9 +1248,10 @@ on_every_engine!(a_file_added_in_a_folder_the_run_created_stops_the_command);
 
 // ── The stages of a run ──────────────────────────────────────────────────────
 
-const STAGES: [(Stage, &str); 5] = [
+const STAGES: [(Stage, &str); 6] = [
     (Stage::CreateEnums, "create_enums"),
     (Stage::RenameEnums, "rename_enums"),
+    (Stage::AddEnumValues, "add_enum_values"),
     (Stage::Tables, "tables"),
     (Stage::EnumValues, "enum_values"),
     (Stage::DropTables, "drop_tables"),
@@ -4891,7 +4855,7 @@ fn where_the_column_is_text_the_enum_is_still_recorded(engine: &TestEngine) {
     )
     .unwrap();
     run_on(&entities, &path, false, engine).unwrap();
-    let added = migration(&path, "alter_genre_enum");
+    let added = migration(&path, "extend_genre_enum");
     match engine.engine {
         DatabaseEngine::PostgreSQL => assert!(added.contains("add_enum_value"), "{added}"),
         DatabaseEngine::MySQL | DatabaseEngine::SQLite => {
@@ -4980,9 +4944,9 @@ fn a_project_without_enum_snapshots_still_has_its_rename_found(engine: &TestEngi
 }
 on_every_engine!(a_project_without_enum_snapshots_still_has_its_rename_found);
 
-// An enum that is new and one whose values change, in one run: the first
-// before the tables, the second after them.
-fn a_created_enum_runs_before_the_tables_and_a_changed_one_after(engine: &TestEngine) {
+// An enum that is new and one that is given a value, in one run: both before
+// the tables.
+fn a_created_enum_and_an_added_value_run_before_the_tables(engine: &TestEngine) {
     let dir = TempDir::new();
     let (entities, path) = books_applied(&dir, engine);
     fs::write(
@@ -5001,9 +4965,13 @@ fn a_created_enum_runs_before_the_tables_and_a_changed_one_after(engine: &TestEn
 
     assert_eq!(
         migration_names(&path)[3..],
-        ["create_size_enum", "create_shops_table", "alter_genre_enum"]
+        [
+            "create_size_enum",
+            "extend_genre_enum",
+            "create_shops_table"
+        ]
     );
-    let of_enum = migration(&path, "alter_genre_enum");
+    let of_enum = migration(&path, "extend_genre_enum");
     match engine.engine {
         DatabaseEngine::PostgreSQL => assert!(
             of_enum.contains(r#"runtime::add_enum_value(manager, "genre", "Essai").await?;"#),
@@ -5017,7 +4985,51 @@ fn a_created_enum_runs_before_the_tables_and_a_changed_one_after(engine: &TestEn
         }
     }
 }
-on_every_engine!(a_created_enum_runs_before_the_tables_and_a_changed_one_after);
+on_every_engine!(a_created_enum_and_an_added_value_run_before_the_tables);
+
+// A value added and made the default of its column, beside one renamed: the
+// enum has the value before the table's default names it, and the rename
+// comes after the table. Two migrations of one enum, the second starting
+// from the first.
+fn an_added_value_comes_before_the_table_that_takes_it_as_default(engine: &TestEngine) {
+    let dir = TempDir::new();
+    let (entities, path) = books_applied(&dir, engine);
+    fs::write(
+        format!("{entities}/book.rs"),
+        BOOKS
+            .replace(
+                "[Roman, Policier]",
+                r#"[Novel [changed_from: "Roman"], Policier, Essai]"#,
+            )
+            .replace(
+                "genre: choice [enum(Genre), required]",
+                r#"genre: choice [enum(Genre), required, default: "Essai"]"#,
+            ),
+    )
+    .unwrap();
+
+    run_on(&entities, &path, false, engine).unwrap();
+
+    assert_eq!(
+        migration_names(&path)[3..],
+        ["extend_genre_enum", "alter_books_table", "alter_genre_enum"]
+    );
+    let added = lib_modules(&path).unwrap()[3].clone();
+    let values = migration(&path, "alter_genre_enum");
+    assert_eq!(started_from(&values), Some(added.as_str()));
+    assert!(!values.contains("add_enum_value"), "{values}");
+    let of_table = migration(&path, "alter_books_table");
+    assert!(of_table.contains(r#".default("Essai")"#), "{of_table}");
+
+    applied(&entities, &path, engine);
+    assert_eq!(
+        genre_recorded(&path).unwrap(),
+        ["Novel", "Policier", "Essai"]
+    );
+    run_on(&entities, &path, false, engine).unwrap();
+    assert_eq!(migration_names(&path).len(), 6);
+}
+on_every_engine!(an_added_value_comes_before_the_table_that_takes_it_as_default);
 
 // The enum goes with the last table that used it: once the drop is applied,
 // its snapshot is taken away, and the same enum declared again is a new one.
@@ -5480,7 +5492,7 @@ fn a_value_taken_out_while_a_column_uses_it_is_refused_even_forced(engine: &Test
             before.replace("[Roman, Policier]", r#"[Roman [changed_from: "Policier"]]"#),
         )
         .unwrap();
-        run_on(&entities, &path, false, engine).unwrap();
+        run_on(&entities, &path, true, engine).unwrap();
         assert_eq!(lib_modules(&path).unwrap().len(), modules.len() + 1);
     }
 }
@@ -5532,14 +5544,14 @@ fn a_value_taken_out_of_the_enum_of_an_extension_is_refused(engine: &TestEngine)
         USERS_STATUT.replace("[Actif, Inactif]", r#"[Actif [changed_from: "Inactif"]]"#),
     )
     .unwrap();
-    run_on(&entities, &path, false, engine).unwrap();
+    run_on(&entities, &path, true, engine).unwrap();
     assert_eq!(migration_names(&path).last().unwrap(), "alter_statut_enum");
 }
 on_every_engine!(a_value_taken_out_of_the_enum_of_an_extension_is_refused);
 
-// Merged into a value the enum had: the migration names it as the one the
-// rows are to take, and runs nothing for the removed value. No rename is
-// written, and no value is added.
+// Merged into a value the enum had: the migration hands both to the
+// `runtime`, with every column of the enum. No rename is written, and no
+// value is added.
 fn a_merged_value_is_written_with_the_value_its_rows_take(engine: &TestEngine) {
     let dir = TempDir::new();
     let (entities, path) = books_applied(&dir, engine);
@@ -5549,13 +5561,13 @@ fn a_merged_value_is_written_with_the_value_its_rows_take(engine: &TestEngine) {
     )
     .unwrap();
 
-    run_on(&entities, &path, false, engine).unwrap();
+    run_on(&entities, &path, true, engine).unwrap();
 
     let of_enum = migration(&path, "alter_genre_enum");
     let (up, down) = up_and_down(&of_enum);
     assert!(
         up.contains(
-            "// WARNING: value \"Policier\" removed from \"genre\", its rows are to take \"Roman\" — manual migration required (Postgres cannot drop an enum value).\n"
+            r#"runtime::merge_enum_value(manager, "genre", "Policier", "Roman", &[("books", "genre"), ("books_genres", "value")]).await?;"#
         ),
         "{up}"
     );
@@ -5773,13 +5785,13 @@ on_every_engine!(a_dropped_table_brings_its_enum_back_with_the_values_it_has);
 
 // ── The question per table ───────────────────────────────────────────────────
 
-/// `makemigrations` with a console that lets through the tables of `yes`
-/// and refuses any other; with the tables it was asked about, in order.
-fn run_answering(
+/// `makemigrations` with a console that answers `answer` about each table;
+/// with the tables it was asked about, in order.
+fn run_asking(
     entities: &str,
     path: &str,
     engine: &TestEngine,
-    yes: &[&str],
+    answer: impl Fn(&str) -> Answer + Send + Sync + 'static,
 ) -> (Result<()>, Vec<String>) {
     use std::sync::{Arc, Mutex};
 
@@ -5788,10 +5800,9 @@ fn run_answering(
     let metadata = metadata_with(engine.features);
     let asked = Arc::new(Mutex::new(Vec::new()));
     let seen = Arc::clone(&asked);
-    let yes: Vec<String> = yes.iter().map(|table| table.to_string()).collect();
     let console = Console::Ask(Box::new(move |table: &str, _: &[DestructiveItem]| {
         seen.lock().unwrap().push(table.to_string());
-        yes.iter().any(|known| known == table)
+        answer(table)
     }));
     let done = block_on(
         BuilderMaster::new()
@@ -5805,6 +5816,37 @@ fn run_answering(
     );
     let asked = asked.lock().unwrap().clone();
     (done, asked)
+}
+
+/// [`run_asking`], with a console that lets through the tables of `yes` and
+/// refuses any other.
+fn run_answering(
+    entities: &str,
+    path: &str,
+    engine: &TestEngine,
+    yes: &[&str],
+) -> (Result<()>, Vec<String>) {
+    let yes: Vec<String> = yes.iter().map(|table| table.to_string()).collect();
+    run_asking(entities, path, engine, move |table| {
+        yes.iter().any(|known| known == table).into()
+    })
+}
+
+/// [`run_asking`], with a console that gives `values` (column, value as
+/// typed) to the new required columns of every table.
+fn run_giving(
+    entities: &str,
+    path: &str,
+    engine: &TestEngine,
+    values: &[(&str, &str)],
+) -> (Result<()>, Vec<String>) {
+    let values: Vec<(String, String)> = values
+        .iter()
+        .map(|(column, value)| (column.to_string(), value.to_string()))
+        .collect();
+    run_asking(entities, path, engine, move |_| {
+        Answer::LetThrough(values.clone())
+    })
 }
 
 /// `users` and `posts` applied, then `users` loses `email` and `posts` goes.
@@ -5876,6 +5918,209 @@ fn every_table_let_through_is_migrated(engine: &TestEngine) {
     assert_eq!(new.len(), 2, "{new:?}");
 }
 on_every_engine!(every_table_let_through_is_migrated);
+
+/// `Policier` merged into `Roman`, and nothing else.
+fn policier_merged() -> String {
+    let merged = BOOKS.replace("[Roman, Policier]", r#"[Roman [changed_from: "Policier"]]"#);
+    assert_ne!(merged, BOOKS);
+    merged
+}
+
+// A merge loses what tells the rows apart: without `--force` and without a
+// console, the run stops and nothing is written.
+fn a_merged_value_needs_force_or_an_answer(engine: &TestEngine) {
+    let dir = TempDir::new();
+    let (entities, path) = books_applied(&dir, engine);
+    fs::write(format!("{entities}/book.rs"), policier_merged()).unwrap();
+    let before = generated(&path);
+
+    assert_needs_force(&run_on(&entities, &path, false, engine).unwrap_err());
+    assert_eq!(generated(&path), before);
+
+    let (done, asked) = run_answering(&entities, &path, engine, &["books"]);
+    done.unwrap();
+    // Once for the enum, though `books_genres` uses it too.
+    assert_eq!(asked, ["books"]);
+    assert_eq!(migration_names(&path).last().unwrap(), "alter_genre_enum");
+}
+on_every_engine!(a_merged_value_needs_force_or_an_answer);
+
+// The merge refused: every table that uses the enum is set aside, without
+// another question, and the migrations are worked out again: what the other
+// tables change is written. The merge is asked again on the next run.
+fn a_refused_merge_sets_the_tables_of_the_enum_aside(engine: &TestEngine) {
+    let dir = TempDir::new();
+    let (entities, path) = project(&dir);
+    fs::write(format!("{entities}/book.rs"), BOOKS).unwrap();
+    fs::write(format!("{entities}/user.rs"), USERS).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
+    applied(&entities, &path, engine);
+    let book = policier_merged().replace(
+        "{ title: text [required],",
+        "{ title: text [required], summary: text [nullable],",
+    );
+    assert!(book.contains("summary"));
+    fs::write(format!("{entities}/book.rs"), &book).unwrap();
+    fs::write(format!("{entities}/user.rs"), USERS_BIO).unwrap();
+    let before = migration_names(&path).len();
+
+    let (done, asked) = run_answering(&entities, &path, engine, &[]);
+    done.unwrap();
+
+    assert_eq!(asked, ["books"]);
+    assert_eq!(
+        migration_names(&path)[before..],
+        ["alter_users_table".to_string()]
+    );
+    applied(&entities, &path, engine);
+    assert!(
+        fs::read_to_string(format!("{entities}/book.rs"))
+            .unwrap()
+            .contains(r#"changed_from: "Policier""#),
+        "the declaration waits for the merge"
+    );
+    assert_needs_force(&run_on(&entities, &path, false, engine).unwrap_err());
+}
+on_every_engine!(a_refused_merge_sets_the_tables_of_the_enum_aside);
+
+/// `users` and `posts` applied, then `users` gains `added` and `posts` a
+/// nullable column.
+fn users_gain(dir: &TempDir, engine: &TestEngine, added: &str) -> (String, String) {
+    let (entities, path) = project(dir);
+    fs::write(format!("{entities}/user.rs"), USERS).unwrap();
+    fs::write(format!("{entities}/post.rs"), POSTS).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
+    applied(&entities, &path, engine);
+    let user = USERS.replace(
+        "email: text [required],",
+        &format!("email: text [required], {added},"),
+    );
+    assert_ne!(user, USERS);
+    fs::write(format!("{entities}/user.rs"), user).unwrap();
+    let post = POSTS.replace(
+        "title: text [required],",
+        "title: text [required], summary: text [nullable],",
+    );
+    assert_ne!(post, POSTS);
+    fs::write(format!("{entities}/post.rs"), post).unwrap();
+    (entities, path)
+}
+
+// The rows have nothing to put in a required column without a default: the
+// run stops without an answer; with a value, the migration adds the column
+// nullable, fills it, then makes it required, and the value is no default.
+fn a_required_column_is_filled_with_the_value_given(engine: &TestEngine) {
+    let dir = TempDir::new();
+    let (entities, path) = users_gain(&dir, engine, "age: int [required]");
+    let before = generated(&path);
+    assert_needs_force(&run_on(&entities, &path, false, engine).unwrap_err());
+    assert_eq!(generated(&path), before);
+
+    let (done, asked) = run_giving(&entities, &path, engine, &[("age", "18")]);
+    done.unwrap();
+
+    assert_eq!(asked, ["users"]);
+    let alter = migration(&path, "alter_users_table");
+    let up = alter.split("async fn down").next().unwrap();
+    let at = |text: &str| up.find(text).unwrap_or_else(|| panic!("{text} in {up}"));
+    let nullable = at(r#".add_column(ColumnDef::new(Alias::new("age")).integer().null())"#);
+    let filled = at(r#".value(Alias::new("age"), Expr::val(18i64))"#);
+    let required = at(r#".modify_column(ColumnDef::new(Alias::new("age")).integer().not_null())"#);
+    assert!(nullable < filled && filled < required, "{up}");
+    assert!(!up.contains(".default("), "{up}");
+    assert!(migration_names(&path).contains(&"alter_posts_table".to_string()));
+
+    applied(&entities, &path, engine);
+    let settled = generated(&path);
+    run_on(&entities, &path, false, engine).unwrap();
+    assert_eq!(generated(&path), settled, "nothing left to migrate");
+}
+on_every_engine!(a_required_column_is_filled_with_the_value_given);
+
+// The table set aside, or a value its column doesn't take: the others go on,
+// and the question comes back on the next run.
+fn a_required_column_left_without_a_value_sets_its_table_aside(engine: &TestEngine) {
+    for (added, given) in [
+        ("age: int [required]", None),
+        ("age: int [required]", Some("many")),
+        ("age: int [required, unique]", Some("18")),
+    ] {
+        nothing_applied(engine);
+        let dir = TempDir::new();
+        let (entities, path) = users_gain(&dir, engine, added);
+        let before = migration_names(&path).len();
+
+        let (done, asked) = match given {
+            Some(value) => run_giving(&entities, &path, engine, &[("age", value)]),
+            None => run_answering(&entities, &path, engine, &[]),
+        };
+        done.unwrap();
+
+        assert_eq!(asked, ["users"], "{added}, {given:?}");
+        assert_eq!(
+            migration_names(&path)[before..],
+            ["alter_posts_table".to_string()],
+            "{added}, {given:?}"
+        );
+        applied(&entities, &path, engine);
+        assert_needs_force(&run_on(&entities, &path, false, engine).unwrap_err());
+    }
+}
+on_every_engine!(a_required_column_left_without_a_value_sets_its_table_aside);
+
+// A default, or no row to fill: nothing to ask.
+fn a_column_with_something_to_put_in_the_rows_asks_nothing(engine: &TestEngine) {
+    for added in [
+        "age: int [nullable]",
+        "age: int [required, default: 18]",
+        "seen: datetime [auto_now]",
+        "age: int [nullable, unique]",
+    ] {
+        nothing_applied(engine);
+        let dir = TempDir::new();
+        let (entities, path) = users_gain(&dir, engine, added);
+        run_on(&entities, &path, false, engine).unwrap_or_else(|error| panic!("{added}: {error}"));
+    }
+}
+on_every_engine!(a_column_with_something_to_put_in_the_rows_asks_nothing);
+
+// A framework table the database doesn't have yet has no rows: a required
+// column its `extend!{}` block adds asks nothing. Once it is there, it does.
+fn a_framework_table_still_to_come_has_no_row_to_fill(engine: &TestEngine) {
+    for field in ["age: int [required]", "age: int [required, unique]"] {
+        let dir = TempDir::new();
+        let (entities, path) = project(&dir);
+        fs::write(
+            format!("{entities}/profile.rs"),
+            format!(r#"extend! {{ table: "eihwaz_users", fields: {{ {field} }} }}"#),
+        )
+        .unwrap();
+        run_on(&entities, &path, false, engine).unwrap();
+        assert_eq!(migration_names(&path), ["extend_eihwaz_users_table"]);
+    }
+
+    block_on(async {
+        use sea_orm_migration::prelude::{Alias, ColumnDef, Table};
+        let db = sea_orm::Database::connect(&engine.url).await.unwrap();
+        db.execute(
+            &Table::create()
+                .table(Alias::new("eihwaz_users"))
+                .col(ColumnDef::new(Alias::new("id")).integer().primary_key())
+                .to_owned(),
+        )
+        .await
+        .unwrap();
+        db.close().await.unwrap();
+    });
+    let dir = TempDir::new();
+    let (entities, path) = project(&dir);
+    fs::write(format!("{entities}/profile.rs"), PROFILE_BIO).unwrap();
+    assert_needs_force(&run_on(&entities, &path, false, engine).unwrap_err());
+    let (done, asked) = run_giving(&entities, &path, engine, &[("bio", "-")]);
+    done.unwrap();
+    assert_eq!(asked, ["eihwaz_users"]);
+}
+on_every_engine!(a_framework_table_still_to_come_has_no_row_to_fill);
 
 // Case 1: `menus` drops its key to `categories`, which goes. `menus`
 // refused keeps the key: the drop of `categories` would fail, it follows

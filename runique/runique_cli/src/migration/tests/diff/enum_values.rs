@@ -139,6 +139,10 @@ fn a_value_changed_without_a_declaration_is_one_dropped_and_one_added() {
             enum_name: "status".into(),
             value: "Published".into(),
             change_to: None,
+            places: vec![EnumPlace {
+                table: "post".into(),
+                column: "status".into(),
+            }],
         })]
     );
 }
@@ -159,6 +163,10 @@ fn a_value_merged_into_an_existing_one_is_dropped_with_its_target() {
             enum_name: "status".into(),
             value: "Published".into(),
             change_to: Some("Draft".into()),
+            places: vec![EnumPlace {
+                table: "post".into(),
+                column: "status".into(),
+            }],
         })]
     );
 }

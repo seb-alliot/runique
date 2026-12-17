@@ -63,6 +63,8 @@ pub mod test_paths;
 pub mod test_primary_key;
 #[cfg(feature = "all-databases")]
 pub mod test_rename_table_multi_db;
+#[cfg(feature = "all-databases")]
+pub mod test_required_column_multi_db;
 pub mod test_rights_tables;
 #[cfg(feature = "all-databases")]
 pub mod test_runtime_enum_multi_db;

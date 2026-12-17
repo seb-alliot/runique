@@ -49,6 +49,7 @@ mod previous_enums;
 mod adopt_extension_lengths;
 mod adopt_lengths;
 mod db_columns;
+mod fill;
 mod merge_extend_schemas;
 mod models;
 mod pause;
@@ -143,6 +144,7 @@ impl CollectSnapshots {
                 paused: treated.paused,
                 renames: treated.renames,
                 migrations: self.migrations,
+                tables_to_come: self.tables_to_come,
                 migrations_folder: self.folder,
                 entities_folder: self.declared.folder,
                 snapshots: self.snapshots.into_iter().map(|read| read.schema).collect(),

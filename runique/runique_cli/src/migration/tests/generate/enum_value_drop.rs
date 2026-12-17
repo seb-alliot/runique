@@ -8,6 +8,7 @@ fn enum_value_drop_warns_up_and_readds_down_on_postgres() {
         enum_name: "status".into(),
         value: "Legacy".into(),
         change_to: None,
+        places: Vec::new(),
     }];
     let file = |engine: &DatabaseEngine| {
         generate_enum_alter_file("status", &[], &[], &removed, EnumStorage::of(engine))
@@ -33,14 +34,19 @@ fn enum_value_drop_warns_up_and_readds_down_on_postgres() {
     }
 }
 
-// A value merged into another says which one its rows take, on every engine,
-// and `down` still gives the type its value back.
+// A value merged into another is run on every engine, with the columns that
+// hold it; `down` gives the type its value back, and the file says that the
+// rows don't follow.
 #[test]
-fn a_merged_value_names_the_value_its_rows_take() {
+fn a_merged_value_is_run_and_the_file_says_what_down_leaves() {
     let removed = [DeleteEnumValue {
         enum_name: "status".into(),
         value: "Legacy".into(),
         change_to: Some("Current".into()),
+        places: vec![EnumPlace {
+            table: "post".into(),
+            column: "status".into(),
+        }],
     }];
     for engine in [
         DatabaseEngine::PostgreSQL,
@@ -50,9 +56,12 @@ fn a_merged_value_names_the_value_its_rows_take() {
         let sql = generate_enum_alter_file("status", &[], &[], &removed, EnumStorage::of(&engine));
         let (up, down) = up_down(&sql);
         assert!(
-            up.contains(r#"// WARNING: value "Legacy" removed from "status", its rows are to take "Current""#),
+            up.contains(
+                r#"runique_cli::migration::runtime::merge_enum_value(manager, "status", "Legacy", "Current", &[("post", "status")]).await?;"#
+            ),
             "{up}"
         );
+        assert!(up.contains("they stay on \"Current\""), "{up}");
         assert_eq!(
             down.contains("add_enum_value"),
             matches!(engine, DatabaseEngine::PostgreSQL),

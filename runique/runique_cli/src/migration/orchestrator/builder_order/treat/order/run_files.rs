@@ -20,20 +20,28 @@ pub(crate) fn run_files(
         let module = seaorm_enum_rename_module_name(timestamp, &renamed.to);
         files.push((FileChanges::RenameEnum(renamed), module));
     }
-    // An enum has a file for its values when one of them is renamed, added
-    // or removed.
+    // An enum has a file for the values it is given, which the tables may
+    // use, and one for those renamed or removed, which come after them.
     for name in &diff.enums_declared {
         let (renamed, created, deleted) = (
             diff.rename.enum_values(name),
             diff.create.enum_values(name),
             diff.delete.enum_values(name),
         );
-        if !(renamed.is_empty() && created.is_empty() && deleted.is_empty()) {
+        if !created.is_empty() {
+            files.push((
+                FileChanges::AddEnumValues {
+                    name: name.clone(),
+                    created,
+                },
+                seaorm_enum_extend_module_name(timestamp, name),
+            ));
+        }
+        if !(renamed.is_empty() && deleted.is_empty()) {
             files.push((
                 FileChanges::EnumValues {
                     name: name.clone(),
                     renamed,
-                    created,
                     deleted,
                 },
                 seaorm_enum_alter_module_name(timestamp, name),
@@ -113,8 +121,9 @@ mod tests {
     const TS: &str = "20260101_000000";
 
     // Every kind of file of a run, named and in the order it is written:
-    // the enums created and renamed, the tables renamed, created, changed
-    // and extended, the values of the enums, the tables dropped.
+    // the enums created and renamed, the values added to them, the tables
+    // renamed, created, changed and extended, the values of the enums
+    // renamed, the tables dropped.
     #[test]
     fn the_files_of_a_run_are_listed_once_in_the_order_they_are_written() {
         let diff = Diff {
@@ -133,10 +142,18 @@ mod tests {
                 .0,
             ),
             rename: RenameAnswer(
-                RenameFound(vec![Rename::EnumType(RenameEnumType {
-                    from: "genre".into(),
-                    to: "category".into(),
-                })])
+                RenameFound(vec![
+                    Rename::EnumType(RenameEnumType {
+                        from: "genre".into(),
+                        to: "category".into(),
+                    }),
+                    Rename::EnumValue(RenameEnumValue {
+                        enum_name: "category".into(),
+                        from: "Roman".into(),
+                        to: "Novel".into(),
+                        places: Vec::new(),
+                    }),
+                ])
                 .treat()
                 .0,
             ),
@@ -170,6 +187,10 @@ mod tests {
             [
                 (Stage::CreateEnums, "m20260101_000000_create_mood_enum"),
                 (Stage::RenameEnums, "m20260101_000000_rename_category_enum"),
+                (
+                    Stage::AddEnumValues,
+                    "m20260101_000000_extend_category_enum"
+                ),
                 (Stage::Tables, "m20260101_000000_alter_bakery_table"),
                 (Stage::Tables, "m20260101_000000_create_page_table"),
                 (Stage::Tables, "m20260101_000000_alter_post_table"),

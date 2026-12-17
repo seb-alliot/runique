@@ -86,6 +86,7 @@ fn file_of(case: &EnumCase, storage: EnumStorage) -> String {
                     enum_name: case.name.clone(),
                     value: value.clone(),
                     change_to: None,
+                    places: case.places.clone(),
                 })
                 .collect();
             generate_enum_alter_file(&case.name, &renamed, &created, &deleted, storage)
@@ -260,11 +261,10 @@ fn postgres_a_value_taken_out_is_a_warning_and_down_gives_it_back() {
     assert_rust(&file);
 }
 
-// Renames first: a value takes its new name before the list changes around
-// it. Then what is added, then what the file only warns about. `down` runs
-// that backwards.
+// What is added first, as a run has it before the tables. Then the renames,
+// then what the file only warns about. `down` runs that backwards.
 #[test]
-fn postgres_renames_come_before_additions_and_warnings_last() {
+fn postgres_additions_come_before_renames_and_warnings_last() {
     let file = file_of(
         &EnumCase {
             // Given in another order than the one they run in.
@@ -281,12 +281,12 @@ fn postgres_renames_come_before_additions_and_warnings_last() {
     assert_eq!(
         calls(&up),
         [
-            r#"rename_enum_value(manager, "genre", "Roman", "Novel", &[("books", "genre")]).await?;"#,
             r#"add_enum_value(manager, "genre", "Drama").await?;"#,
+            r#"rename_enum_value(manager, "genre", "Roman", "Novel", &[("books", "genre")]).await?;"#,
         ]
     );
     assert!(
-        up.find("add_enum_value").unwrap() < up.find("// WARNING").unwrap(),
+        up.find("rename_enum_value").unwrap() < up.find("// WARNING").unwrap(),
         "{up}"
     );
     assert_eq!(

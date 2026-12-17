@@ -6,11 +6,15 @@ use super::*;
 pub(crate) enum FileChanges {
     CreateEnum(CreateEnumType),
     RenameEnum(RenameEnumType),
-    /// The values of the enum `name` renamed, added or removed.
+    /// The values added to the enum `name`.
+    AddEnumValues {
+        name: String,
+        created: Vec<CreateEnumValue>,
+    },
+    /// The values of the enum `name` renamed or removed.
     EnumValues {
         name: String,
         renamed: Vec<RenameEnumValue>,
-        created: Vec<CreateEnumValue>,
         deleted: Vec<DeleteEnumValue>,
     },
     /// A table created, with the keys of a cycle it is part of.
@@ -44,6 +48,7 @@ impl FileChanges {
         match self {
             Self::CreateEnum(_) => Stage::CreateEnums,
             Self::RenameEnum(_) => Stage::RenameEnums,
+            Self::AddEnumValues { .. } => Stage::AddEnumValues,
             Self::CreateTable { .. } | Self::AlterTable { .. } => Stage::Tables,
             Self::EnumValues { .. } => Stage::EnumValues,
             Self::DropTable { .. } => Stage::DropTables,
@@ -56,7 +61,10 @@ impl FileChanges {
             Self::CreateTable { table, .. } => Some(&table.table.table_name),
             Self::AlterTable { table, .. } => Some(table),
             Self::DropTable { table, .. } => Some(&table.table.table_name),
-            Self::CreateEnum(_) | Self::RenameEnum(_) | Self::EnumValues { .. } => None,
+            Self::CreateEnum(_)
+            | Self::RenameEnum(_)
+            | Self::AddEnumValues { .. }
+            | Self::EnumValues { .. } => None,
         }
     }
 
@@ -91,10 +99,13 @@ impl FileChanges {
                 update: UpdateAnswer::default(),
                 delete: DeleteAnswer::default(),
             },
+            Stage::AddEnumValues => Self::AddEnumValues {
+                name,
+                created: Vec::new(),
+            },
             Stage::EnumValues => Self::EnumValues {
                 name,
                 renamed: Vec::new(),
-                created: Vec::new(),
                 deleted: Vec::new(),
             },
             Stage::DropTables => Self::DropTable {
@@ -117,6 +128,7 @@ mod tests {
         for stage in [
             Stage::CreateEnums,
             Stage::RenameEnums,
+            Stage::AddEnumValues,
             Stage::Tables,
             Stage::EnumValues,
             Stage::DropTables,
@@ -165,7 +177,12 @@ mod tests {
         assert_eq!(created.table(), Some("orders"));
         assert_eq!(dropped.table(), Some("carts"));
         assert_eq!(altered.table(), Some("users"));
-        for stage in [Stage::CreateEnums, Stage::RenameEnums, Stage::EnumValues] {
+        for stage in [
+            Stage::CreateEnums,
+            Stage::RenameEnums,
+            Stage::AddEnumValues,
+            Stage::EnumValues,
+        ] {
             assert_eq!(FileChanges::of_stage(stage).table(), None, "{stage:?}");
         }
     }

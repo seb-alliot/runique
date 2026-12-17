@@ -51,6 +51,7 @@ pub(crate) fn decl_to_column(decl: &FormFieldDecl, enums: &[EnumDef]) -> ParsedC
         enum_string_values,
         changed_from,
         enum_changes,
+        fill: None,
         max_length,
         decimal_len,
         name,

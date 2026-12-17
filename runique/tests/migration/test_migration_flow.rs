@@ -507,7 +507,7 @@ fn test_flow_generate_alter_up_et_down_sont_inverses() {
 }
 
 #[test]
-fn test_flow_generate_alter_type_change_commente() {
+fn test_flow_generate_alter_type_change() {
     let old = col("count", "Integer");
     let new_col = col("count", "BigInteger");
 
@@ -518,8 +518,8 @@ fn test_flow_generate_alter_type_change_commente() {
     let content = alter_file("stats", &diff);
 
     assert!(
-        content.contains("WARNING") || content.contains("Manual migration required"),
-        "type change doit générer un avertissement"
+        content.contains(".modify_column(ColumnDef::new(Alias::new(\"count\")).big_integer()"),
+        "un changement de type doit être migré"
     );
 }
 

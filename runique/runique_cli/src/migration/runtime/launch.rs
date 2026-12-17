@@ -465,4 +465,246 @@ mod tests {
 
         assert!(!SchemaManager::new(&db).has_table(MIGRATION).await.unwrap());
     }
+
+    mod foreign_keys {
+        use runique_i18n::tf;
+        use sea_query::{Expr, ForeignKey, ForeignKeyAction, InsertStatement};
+
+        use super::*;
+
+        /// A parent table and a child table whose key goes `ON DELETE
+        /// CASCADE`, with one parent row and one child row.
+        struct ParentAndChild;
+
+        impl MigrationName for ParentAndChild {
+            fn name(&self) -> &str {
+                "parent_and_child"
+            }
+        }
+
+        fn child(id: i32, parent_id: i32) -> InsertStatement {
+            Query::insert()
+                .into_table(Alias::new("child"))
+                .columns([Alias::new("id"), Alias::new("parent_id")])
+                .values_panic([id.into(), parent_id.into()])
+                .to_owned()
+        }
+
+        #[sea_orm_migration::async_trait::async_trait]
+        impl MigrationTrait for ParentAndChild {
+            async fn up(&self, manager: &SchemaManager) -> Result<(), DbErr> {
+                let db = manager.get_connection();
+                manager
+                    .create_table(
+                        Table::create()
+                            .table(Alias::new("parent"))
+                            .col(ColumnDef::new(Alias::new("id")).integer().primary_key())
+                            .col(ColumnDef::new(Alias::new("label")).string())
+                            .to_owned(),
+                    )
+                    .await?;
+                manager
+                    .create_table(
+                        Table::create()
+                            .table(Alias::new("child"))
+                            .col(ColumnDef::new(Alias::new("id")).integer().primary_key())
+                            .col(ColumnDef::new(Alias::new("parent_id")).integer().not_null())
+                            .foreign_key(
+                                ForeignKey::create()
+                                    .from(Alias::new("child"), Alias::new("parent_id"))
+                                    .to(Alias::new("parent"), Alias::new("id"))
+                                    .on_delete(ForeignKeyAction::Cascade),
+                            )
+                            .to_owned(),
+                    )
+                    .await?;
+                db.execute(
+                    &Query::insert()
+                        .into_table(Alias::new("parent"))
+                        .columns([Alias::new("id"), Alias::new("label")])
+                        .values_panic([1.into(), "one".into()])
+                        .to_owned(),
+                )
+                .await?;
+                db.execute(&child(10, 1)).await?;
+                Ok(())
+            }
+
+            async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {
+                manager
+                    .drop_table(Table::drop().table(Alias::new("child")).to_owned())
+                    .await?;
+                manager
+                    .drop_table(Table::drop().table(Alias::new("parent")).to_owned())
+                    .await
+            }
+        }
+
+        /// The parent table rebuilt as SQLite rebuilds one: a new table,
+        /// filled from the former, which is dropped, then the new one renamed.
+        struct RebuildParent;
+
+        impl MigrationName for RebuildParent {
+            fn name(&self) -> &str {
+                "rebuild_parent"
+            }
+        }
+
+        #[sea_orm_migration::async_trait::async_trait]
+        impl MigrationTrait for RebuildParent {
+            async fn up(&self, manager: &SchemaManager) -> Result<(), DbErr> {
+                manager
+                    .create_table(
+                        Table::create()
+                            .table(Alias::new("new__parent"))
+                            .col(ColumnDef::new(Alias::new("id")).integer().primary_key())
+                            .col(ColumnDef::new(Alias::new("label")).string().not_null())
+                            .to_owned(),
+                    )
+                    .await?;
+                let mut copy = Query::insert()
+                    .into_table(Alias::new("new__parent"))
+                    .columns([Alias::new("id"), Alias::new("label")])
+                    .to_owned();
+                copy.select_from(
+                    Query::select()
+                        .columns([Alias::new("id"), Alias::new("label")])
+                        .from(Alias::new("parent"))
+                        .to_owned(),
+                )
+                .map_err(|error| DbErr::Custom(error.to_string()))?;
+                manager.get_connection().execute(&copy).await?;
+                manager
+                    .drop_table(Table::drop().table(Alias::new("parent")).to_owned())
+                    .await?;
+                manager
+                    .rename_table(
+                        Table::rename()
+                            .table(Alias::new("new__parent"), Alias::new("parent"))
+                            .to_owned(),
+                    )
+                    .await
+            }
+
+            async fn down(&self, _manager: &SchemaManager) -> Result<(), DbErr> {
+                Ok(())
+            }
+        }
+
+        /// A child row whose parent doesn't exist.
+        struct Orphan;
+
+        impl MigrationName for Orphan {
+            fn name(&self) -> &str {
+                "orphan"
+            }
+        }
+
+        #[sea_orm_migration::async_trait::async_trait]
+        impl MigrationTrait for Orphan {
+            async fn up(&self, manager: &SchemaManager) -> Result<(), DbErr> {
+                manager.get_connection().execute(&child(20, 99)).await?;
+                Ok(())
+            }
+
+            async fn down(&self, _manager: &SchemaManager) -> Result<(), DbErr> {
+                Ok(())
+            }
+        }
+
+        struct Rebuilt;
+
+        impl MigratorTrait for Rebuilt {
+            fn migrations() -> Vec<Box<dyn MigrationTrait>> {
+                vec![Box::new(ParentAndChild), Box::new(RebuildParent)]
+            }
+
+            fn migration_table_name() -> DynIden {
+                Alias::new(RECORDS).into_iden()
+            }
+        }
+
+        struct Orphaned;
+
+        impl MigratorTrait for Orphaned {
+            fn migrations() -> Vec<Box<dyn MigrationTrait>> {
+                vec![Box::new(ParentAndChild), Box::new(Orphan)]
+            }
+
+            fn migration_table_name() -> DynIden {
+                Alias::new(RECORDS).into_iden()
+            }
+        }
+
+        async fn children(db: &DatabaseConnection) -> Vec<i32> {
+            let select = Query::select()
+                .column(Alias::new("id"))
+                .from(Alias::new("child"))
+                .order_by(Alias::new("id"), Order::Asc)
+                .to_owned();
+            db.query_all(&select)
+                .await
+                .unwrap()
+                .iter()
+                .map(|row| row.try_get::<i32>("", "id").unwrap())
+                .collect()
+        }
+
+        // The parent table rebuilt in the run keeps the rows that point at
+        // it: dropping the former table didn't delete them through the
+        // CASCADE, and the key still points at `parent`.
+        #[tokio::test]
+        async fn a_table_rebuilt_keeps_the_rows_pointing_at_it() {
+            let db = sqlite().await;
+
+            RuniqueMigrator(Rebuilt).up(&db, None).await.unwrap();
+
+            assert_eq!(children(&db).await, [10]);
+            let parent = Query::select()
+                .expr(Expr::col(Alias::new("label")))
+                .from(Alias::new("parent"))
+                .to_owned();
+            let label: String = db
+                .query_one(&parent)
+                .await
+                .unwrap()
+                .unwrap()
+                .try_get("", "label")
+                .unwrap();
+            assert_eq!(label, "one");
+        }
+
+        // Once the run is over, the foreign keys are enforced again: a
+        // child row without its parent is refused.
+        #[tokio::test]
+        async fn the_foreign_keys_are_enforced_again_after_the_run() {
+            let db = sqlite().await;
+
+            RuniqueMigrator(Rebuilt).up(&db, None).await.unwrap();
+
+            assert!(db.execute(&child(30, 99)).await.is_err());
+            assert_eq!(children(&db).await, [10]);
+        }
+
+        // A run that leaves a row whose key points to no row is refused,
+        // the table named with the one it points at, and nothing stays.
+        #[tokio::test]
+        async fn a_run_that_breaks_a_key_is_refused_and_leaves_nothing() {
+            let db = sqlite().await;
+
+            let failure = RuniqueMigrator(Orphaned).up(&db, None).await;
+
+            assert_eq!(
+                failure.unwrap_err().to_string(),
+                DbErr::Custom(tf(
+                    runique_i18n::keys::cli::migrate::error::FOREIGN_KEYS_BROKEN,
+                    &["child -> parent"]
+                ))
+                .to_string()
+            );
+            let manager = SchemaManager::new(&db);
+            assert!(!manager.has_table("parent").await.unwrap());
+            assert!(!manager.has_table("child").await.unwrap());
+        }
+    }
 }

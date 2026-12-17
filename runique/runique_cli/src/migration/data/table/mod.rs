@@ -1,8 +1,9 @@
 //! A table: created with its columns, its primary key and its inline keys;
-//! renamed; dropped.
+//! renamed; rebuilt; dropped.
 pub(crate) mod create;
 pub(crate) mod delete;
 mod parsed_schema;
+pub(crate) mod rebuild;
 pub(crate) mod rename;
 
 pub use parsed_schema::ParsedSchema;

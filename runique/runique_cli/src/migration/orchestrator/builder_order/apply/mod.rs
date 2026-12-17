@@ -4,13 +4,12 @@ use super::*;
 /// What the build writes the files from: the files of the run in the order
 /// `up` runs them, each with its name, what it starts from and what it
 /// changes; the tables set aside by the question per table and those that
-/// followed them; the type changes not migrated yet.
+/// followed them.
 #[derive(Default)]
 pub(crate) struct ExecutionPlan {
     pub(crate) files: Vec<RunFile>,
     pub(crate) refused: Vec<String>,
     pub(crate) followed: Vec<Followed>,
-    pub(crate) unmigrated_types: Vec<String>,
 }
 
 /// What the organizer hands back: the execution plan.
@@ -27,7 +26,6 @@ impl ValidateOrder {
                 files: self.files,
                 refused: self.refused,
                 followed: self.followed,
-                unmigrated_types: self.unmigrated_types,
             },
         }
     }

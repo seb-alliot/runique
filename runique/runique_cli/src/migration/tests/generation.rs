@@ -9,7 +9,7 @@ use super::*;
 /// and the names it holds: `add column extra`, `rename table shop bakery`.
 fn steps(body: &str) -> Vec<String> {
     // (what the statement starts with, names to skip, names to keep, verb)
-    const STATEMENTS: [(&str, usize, usize, &str); 20] = [
+    const STATEMENTS: [(&str, usize, usize, &str); 23] = [
         ("Table::create()", 0, 1, "create table"),
         ("Table::drop()", 0, 1, "drop table"),
         ("Table::rename()", 0, 2, "rename table"),
@@ -17,6 +17,8 @@ fn steps(body: &str) -> Vec<String> {
         (".add_column(", 0, 1, "add column"),
         (".drop_column(", 0, 1, "drop column"),
         (".modify_column(", 0, 1, "modify column"),
+        ("Query::update()", 0, 2, "fill"),
+        ("runtime::drop_unique(", 1, 1, "drop unique"),
         ("Index::create()", 0, 1, "add index"),
         ("Index::drop()", 0, 1, "drop index"),
         ("runtime::add_foreign_key(", 1, 1, "add key"),
@@ -28,6 +30,7 @@ fn steps(body: &str) -> Vec<String> {
         ("runtime::create_enum_type(", 0, 1, "create enum"),
         ("runtime::rename_enum_type(", 0, 2, "rename enum"),
         ("runtime::rename_enum_value(", 0, 3, "rename value"),
+        ("runtime::merge_enum_value(", 0, 3, "merge value"),
         ("runtime::add_enum_value(", 0, 2, "add value"),
         ("runtime::drop_enum_type(", 0, 1, "drop enum"),
     ];
@@ -249,6 +252,8 @@ fn an_added_column_has_the_definition_a_created_one_has(engine: &TestEngine) {
             "add column a_len",
             "add column a_mood",
             "add column a_tz",
+            // SQLite, which refuses the uniqueness there, has its own.
+            "add column a_uniq",
             "add column a_uniq"
         ]
     );
@@ -720,12 +725,20 @@ fn a_redefined_column_is_written_with_its_new_definition_and_its_old_one_back(en
         };
         assert!(up.contains(&statement(now)), "{now}: {up}");
         assert!(down.contains(&statement(was)), "{was}: {down}");
-        assert_eq!(steps(&up), [format!("modify column {column}")], "{up}");
-        assert_eq!(steps(&down), [format!("modify column {column}")], "{down}");
+        // A uniqueness lost is dropped apart, before the column is redefined.
+        let expected = |from: &str, to: &str| {
+            let lost = from.contains(".unique_key()") && !to.contains(".unique_key()");
+            lost.then(|| format!("drop unique {column}"))
+                .into_iter()
+                .chain([format!("modify column {column}")])
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(steps(&up), expected(was, now), "{up}");
+        assert_eq!(steps(&down), expected(now, was), "{down}");
         for body in [&up, &down] {
             assert!(body.contains(SQLITE_CANNOT_MODIFY), "{body}");
             assert!(
-                body.contains("// WARNING: SQLite cannot ALTER a column"),
+                body.contains("runique_cli::migration::runtime::rebuild_table("),
                 "{body}"
             );
         }
@@ -773,7 +786,8 @@ fn a_column_added_dropped_or_renamed_is_one_statement_and_its_inverse(engine: &T
         USERS.replace("email: text [required]", "email: text [required, max_length: 90, unique, default: \"a@b\"]"),
         dropped,
         strings(&["drop column email"]),
-        strings(&["add column email"]),
+        // SQLite, which refuses the uniqueness there, has its own.
+        strings(&["add column email", "add column email"]),
         r#".drop_column(Alias::new("email"))"#,
         r#".add_column(ColumnDef::new(Alias::new("email")).string_len(90).not_null().unique_key().default("a@b"))"#,
     ));
@@ -787,9 +801,10 @@ fn a_column_added_dropped_or_renamed_is_one_statement_and_its_inverse(engine: &T
 }
 on_every_engine!(a_column_added_dropped_or_renamed_is_one_statement_and_its_inverse);
 
-// A column whose type changes is not migrated: the file only says so, and
-// there is nothing to undo.
-fn a_type_change_is_a_warning_with_nothing_to_undo(engine: &TestEngine) {
+// A column whose type changes is cast under PostgreSQL, the rest of it set
+// after, taken whole under MySQL and rebuilt under SQLite; its way back is
+// the same, the other way.
+fn a_type_change_is_migrated_both_ways(engine: &TestEngine) {
     let before = r#"model! { Item, table: "items", pk: id => i32, { n: int [required], } }"#;
     let (up, down) = altered(
         "items",
@@ -798,17 +813,28 @@ fn a_type_change_is_a_warning_with_nothing_to_undo(engine: &TestEngine) {
         true,
         engine,
     );
-    assert!(
-        up.contains("// WARNING: type change on column 'n': Integer -> BigInteger\n        // Manual migration required."),
-        "{up}"
-    );
-    assert!(
-        steps(&up).is_empty() && steps(&down).is_empty(),
-        "{up}{down}"
-    );
-    assert!(!down.contains("WARNING"), "{down}");
+    for (body, former, method, name) in [
+        (&up, "integer()", "big_integer()", "bigint"),
+        (&down, "big_integer()", "integer()", "integer"),
+    ] {
+        assert_eq!(steps(body), ["modify column n"; 4], "{body}");
+        for written in [
+            format!(
+                r#".modify_column(ColumnDef::new(Alias::new("n")).{former}.default(Option::<String>::None))"#
+            ),
+            format!(
+                r#".modify_column(ColumnDef::new(Alias::new("n")).{method}.using(Expr::col(Alias::new("n")).cast_as(Alias::new("{name}"))))"#
+            ),
+            r#".modify_column(ColumnDef::new(Alias::new("n")).not_null())"#.to_string(),
+            format!(r#".modify_column(ColumnDef::new(Alias::new("n")).{method}.not_null())"#),
+            format!(r#"vec![ColumnDef::new(Alias::new("n")).{method}.not_null().to_owned()]"#),
+        ] {
+            assert!(body.contains(&written), "{written} in {body}");
+        }
+        assert!(!body.contains("WARNING"), "{body}");
+    }
 }
-on_every_engine!(a_type_change_is_a_warning_with_nothing_to_undo);
+on_every_engine!(a_type_change_is_migrated_both_ways);
 
 // ── Indexes and keys ─────────────────────────────────────────────────────────
 
@@ -1190,11 +1216,12 @@ fn on_postgres(engine: &TestEngine, steps: &[&str]) -> Vec<String> {
     }
 }
 
-// The five kinds of file of a run, each in its place: the enums that are
-// created, the enums that are renamed, the tables, the values of the enums
-// that changed, and the tables that are dropped. Each enum file runs on
-// PostgreSQL only (a renamed value apart, which rewrites rows elsewhere).
-fn the_files_of_a_run_come_in_five_stages(engine: &TestEngine) {
+// The six kinds of file of a run, each in its place: the enums that are
+// created, the enums that are renamed, the values added to an enum, the
+// tables, the values of an enum that are renamed, and the tables that are
+// dropped. Each enum file runs on PostgreSQL only (a renamed value apart,
+// which rewrites rows elsewhere).
+fn the_files_of_a_run_come_in_six_stages(engine: &TestEngine) {
     let dir = TempDir::new();
     let (entities, path) = applied_models(
         &dir,
@@ -1215,7 +1242,13 @@ fn the_files_of_a_run_come_in_five_stages(engine: &TestEngine) {
                     "title: text [required], note: text [nullable],",
                 ),
             ),
-            ("poems", &POEMS.replace("[Ode, Epic]", "[Ode, Epic, Haiku]")),
+            (
+                "poems",
+                &POEMS.replace(
+                    "[Ode, Epic]",
+                    r#"[Ballad [changed_from: "Ode"], Epic, Haiku]"#,
+                ),
+            ),
             ("fresh", FRESH),
         ],
         true,
@@ -1227,6 +1260,7 @@ fn the_files_of_a_run_come_in_five_stages(engine: &TestEngine) {
         [
             "create_mood_enum",
             "rename_category_enum",
+            "extend_style_enum",
             "create_fresh_table",
             "alter_books_table",
             "alter_style_enum",
@@ -1249,24 +1283,32 @@ fn the_files_of_a_run_come_in_five_stages(engine: &TestEngine) {
         )
     );
     assert_eq!(
-        enum_file("alter_style_enum"),
+        enum_file("extend_style_enum"),
         (on_postgres(engine, &["add value style Haiku"]), vec![]),
         "a value that was added stays on the way back"
     );
+    assert_eq!(
+        enum_file("alter_style_enum"),
+        (
+            strings(&["rename value style Ode Ballad"]),
+            strings(&["rename value style Ballad Ode"])
+        )
+    );
 }
-on_every_engine!(the_files_of_a_run_come_in_five_stages);
+on_every_engine!(the_files_of_a_run_come_in_six_stages);
 
 const BOOKS_OF_THREE: &str = r#"model! { Book, table: "books", pk: id => i32, enums: { Genre: [Roman, Policier, Poesie] },
     { title: text [required], genre: choice [enum(Genre), required], genres: checkbox [enum(Genre)] } }"#;
 
-// What an enum's migration holds for a value renamed, added or taken out,
-// alone and together: renamed first, added next, taken out last; `down` is
-// that backwards. A value is renamed only when the model says so
+// What the migrations of an enum hold for a value added, renamed or taken
+// out, alone and together: added first, in a file of its own that runs
+// before the tables; then, after them, renamed and taken out last; `down`
+// is that backwards. A value is renamed only when the model says so
 // (`changed_from`); a value a column uses is taken out only when the model
-// says which value its rows take. A value taken out is not migrated, only
-// said; its way back gives it back on PostgreSQL. A renamed value is written
-// on every engine, with each place that holds it.
-fn the_values_of_an_enum_are_renamed_then_added_then_taken_out(engine: &TestEngine) {
+// says which value its rows take. Merged, it is written on every engine, like
+// a renamed one, with each place that holds it; its way back gives it back
+// to the type on PostgreSQL.
+fn the_values_of_an_enum_are_added_then_renamed_then_taken_out(engine: &TestEngine) {
     let places = r#"&[("books", "genre"), ("books_genres", "value")]"#;
     let rename = |from: &str, to: &str| format!(r#"rename value genre {from} {to}"#);
     let cases: [(&str, Vec<String>, Vec<String>); 4] = [
@@ -1282,15 +1324,15 @@ fn the_values_of_an_enum_are_renamed_then_added_then_taken_out(engine: &TestEngi
         ),
         (
             r#"[Roman [changed_from: "Poesie"], Policier]"#,
-            strings(&["warn value Poesie genre"]),
+            strings(&["merge value genre Poesie Roman"]),
             on_postgres(engine, &["add value genre Poesie"]),
         ),
         (
             r#"[Novel [changed_from: "Roman"], Poesie [changed_from: "Policier"], Essai]"#,
             [
-                vec![rename("Roman", "Novel")],
                 on_postgres(engine, &["add value genre Essai"]),
-                strings(&["warn value Policier genre"]),
+                vec![rename("Roman", "Novel")],
+                strings(&["merge value genre Policier Poesie"]),
             ]
             .concat(),
             [
@@ -1306,13 +1348,28 @@ fn the_values_of_an_enum_are_renamed_then_added_then_taken_out(engine: &TestEngi
         let after = BOOKS_OF_THREE.replace("[Roman, Policier, Poesie]", values);
         write_and_run(&entities, &path, &[("book", &after)], true, engine);
 
-        let file = migration(&path, "alter_genre_enum");
+        // Its files in the order they run; their ways back, last first.
+        let files: Vec<String> = ["extend_genre_enum", "alter_genre_enum"]
+            .into_iter()
+            .filter(|ending| written(&path).iter().any(|name| name == ending))
+            .map(|ending| migration(&path, ending))
+            .collect();
         assert_eq!(
-            both(&file),
-            (up_steps.clone(), down_steps),
-            "{values}: {file}"
+            written(&path)
+                .iter()
+                .any(|name| name == "extend_genre_enum"),
+            values.contains("Essai"),
+            "{values}"
         );
-        let (up, down) = up_and_down(&file);
+        let up_found: Vec<String> = files.iter().flat_map(|file| both(file).0).collect();
+        let down_found: Vec<String> = files.iter().rev().flat_map(|file| both(file).1).collect();
+        assert_eq!(
+            (up_found, down_found),
+            (up_steps.clone(), down_steps),
+            "{values}: {files:?}"
+        );
+        let up: String = files.iter().map(|file| up_and_down(file).0).collect();
+        let down: String = files.iter().map(|file| up_and_down(file).1).collect();
         if up_steps.iter().any(|step| step.starts_with("rename")) {
             let rename_text = |from: &str, to: &str| {
                 format!(
@@ -1330,7 +1387,9 @@ fn the_values_of_an_enum_are_renamed_then_added_then_taken_out(engine: &TestEngi
         }
         if values.starts_with("[Roman [changed_from") {
             assert!(
-                up.contains("// WARNING: value \"Poesie\" removed from \"genre\", its rows are to take \"Roman\" — manual migration required (Postgres cannot drop an enum value).\n"),
+                up.contains(&format!(
+                    r#"runtime::merge_enum_value(manager, "genre", "Poesie", "Roman", {places}).await?;"#
+                )),
                 "{up}"
             );
         }
@@ -1339,10 +1398,10 @@ fn the_values_of_an_enum_are_renamed_then_added_then_taken_out(engine: &TestEngi
         }
     }
 }
-on_every_engine!(the_values_of_an_enum_are_renamed_then_added_then_taken_out);
+on_every_engine!(the_values_of_an_enum_are_added_then_renamed_then_taken_out);
 
-// A column that becomes an enum, or stops being one, is one `modify_column`
-// that casts the rows, in its own direction; leaving an enum drops its type,
+// A column that becomes an enum, or stops being one, changes type like any
+// other: its rows are cast, in its own direction; leaving an enum drops its type,
 // which entering undoes by its way back. Entering needs the enum, created
 // by its own file before the table's.
 fn a_column_entering_or_leaving_an_enum_is_cast_both_ways(engine: &TestEngine) {
@@ -1370,13 +1429,17 @@ fn a_column_entering_or_leaving_an_enum_is_cast_both_ways(engine: &TestEngine) {
     );
     let entering = migration(&path, "alter_mug_table");
     let (up, down) = up_and_down(&entering);
-    assert_eq!(steps(up), ["modify column mood"]);
-    assert_eq!(steps(down), ["modify column mood", "drop enum mood"]);
+    const CHANGED: &str = "modify column mood";
+    assert_eq!(steps(up), [CHANGED; 4]);
+    assert_eq!(
+        steps(down),
+        [CHANGED, CHANGED, CHANGED, CHANGED, "drop enum mood"]
+    );
     assert!(up.contains(&to_enum), "{up}");
     assert!(down.contains(to_text), "{down}");
     assert!(up.contains(SQLITE_CANNOT_MODIFY) && down.contains(SQLITE_CANNOT_MODIFY));
     // The cast is written before the type goes.
-    assert!(down.find("modify_column").unwrap() < down.find("drop_enum_type").unwrap());
+    assert!(down.rfind("rebuild_table").unwrap() < down.find("drop_enum_type").unwrap());
 
     let dir = TempDir::new();
     let (entities, path) = applied_models(&dir, &[("mug", enum_column_model)], engine);
@@ -1385,8 +1448,11 @@ fn a_column_entering_or_leaving_an_enum_is_cast_both_ways(engine: &TestEngine) {
     assert_eq!(written(&path)[before..], ["alter_mug_table"]);
     let leaving = migration(&path, "alter_mug_table");
     let (up, down) = up_and_down(&leaving);
-    assert_eq!(steps(up), ["modify column mood", "drop enum mood"]);
-    assert_eq!(steps(down), ["modify column mood"]);
+    assert_eq!(
+        steps(up),
+        [CHANGED, CHANGED, CHANGED, CHANGED, "drop enum mood"]
+    );
+    assert_eq!(steps(down), [CHANGED; 4]);
     assert!(up.contains(to_text), "{up}");
     assert!(down.contains(&to_enum), "{down}");
 }

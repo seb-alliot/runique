@@ -20,7 +20,7 @@ use crate::migration::{
         enum_value::{create::CreateEnumValue, delete::DeleteEnumValue, rename::RenameEnumValue},
         key::fk_constraint_name,
     },
-    types::{ColumnType, EnumStorage, ParsedColumn, ParsedFk, ParsedIndex, ParsedSchema},
+    types::{EnumStorage, ParsedColumn, ParsedFk, ParsedIndex, ParsedSchema},
     utils::{
         Direction,
         treat::{down, up},
@@ -124,11 +124,6 @@ pub(crate) enum Modify {
         from: ParsedColumn,
         to: ParsedColumn,
     },
-    ColumnType {
-        column: String,
-        from: ColumnType,
-        to: ColumnType,
-    },
     EnumColumn {
         table: String,
         from: ParsedColumn,
@@ -187,9 +182,7 @@ impl Instruction {
                 Delete::EnumType(DeleteEnumType { .. }) => Order::DeleteEnumTypes,
             },
             Instruction::Modify(what) => match what {
-                Modify::Column { .. } | Modify::ColumnType { .. } | Modify::EnumColumn { .. } => {
-                    Order::ModifyColumns
-                }
+                Modify::Column { .. } | Modify::EnumColumn { .. } => Order::ModifyColumns,
             },
             Instruction::Rename(what) => match what {
                 Rename::Table { .. } => Order::RenameTable,
@@ -205,8 +198,8 @@ impl Instruction {
     /// Whether there is anything to run for this instruction on a database
     /// that keeps an enum as `storage`. Kept as an object of its own, an
     /// enum has a type to create, to rename, to give a value to and to drop;
-    /// kept as text, only a renamed value has something to write, in the
-    /// rows. Everything else runs everywhere.
+    /// kept as text, only a renamed or a merged value has something to write,
+    /// in the rows. Everything else runs everywhere.
     pub(super) fn runs_on(&self, storage: EnumStorage) -> bool {
         match storage {
             EnumStorage::Database => true,
@@ -251,7 +244,7 @@ pub(super) fn body(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::migration::types::{EnumPlace, FkAction};
+    use crate::migration::types::{ColumnType, EnumPlace, FkAction};
 
     fn column(name: &str, col_type: ColumnType) -> ParsedColumn {
         ParsedColumn {
@@ -265,6 +258,8 @@ mod tests {
     struct Data {
         title: ParsedColumn,
         summary: ParsedColumn,
+        /// `title`, once it has entered an enum.
+        genre: ParsedColumn,
         key: ParsedFk,
         fk_index: ParsedIndex,
         plain_index: ParsedIndex,
@@ -277,6 +272,11 @@ mod tests {
         fn new() -> Self {
             let title = column("title", ColumnType::String);
             Data {
+                genre: ParsedColumn {
+                    enum_name: Some("Genre".into()),
+                    enum_string_values: vec!["Roman".into()],
+                    ..title.clone()
+                },
                 schema: ParsedSchema {
                     table_name: "books".into(),
                     columns: vec![title.clone()],
@@ -576,9 +576,15 @@ mod tests {
             Instruction::Delete(Delete::EnumValue(DeleteEnumValue {
                 enum_name: "genre".into(),
                 value: "Essai".into(),
-                change_to: None,
+                change_to: Some("Roman".into()),
+                places: places.to_vec(),
             })),
-            data::enum_value::delete::write("genre", "Essai", None),
+            data::enum_value::delete::write(&DeleteEnumValue {
+                enum_name: "genre".into(),
+                value: "Essai".into(),
+                change_to: Some("Roman".into()),
+                places: places.to_vec(),
+            }),
             Order::DeleteEnumValues,
             Some(data::enum_value::create::write("genre", "Essai")),
             true
@@ -596,27 +602,15 @@ mod tests {
             true
         );
         case!(
-            "modify column type",
-            Instruction::Modify(Modify::ColumnType {
-                column: "title".into(),
-                from: ColumnType::String,
-                to: ColumnType::Integer
-            }),
-            data::column::update::type_change("title", ColumnType::String, ColumnType::Integer),
-            Order::ModifyColumns,
-            None,
-            true
-        );
-        case!(
             "modify enum column",
             Instruction::Modify(Modify::EnumColumn {
                 table: "books".into(),
                 from: title.clone(),
-                to: summary.clone()
+                to: d.genre.clone()
             }),
-            data::enum_column::update::write("books", title, summary),
+            data::enum_column::update::write("books", title, &d.genre),
             Order::ModifyColumns,
-            Some(data::enum_column::update::write("books", summary, title)),
+            Some(data::enum_column::update::write("books", &d.genre, title)),
             true
         );
         case!(
@@ -729,7 +723,7 @@ mod tests {
     #[test]
     fn every_instruction_is_written_by_its_own_function() {
         with_cases!(|cases| {
-            assert_eq!(cases.len(), 28);
+            assert_eq!(cases.len(), 27);
             for case in &cases {
                 assert!(!case.written.is_empty(), "{}", case.name);
                 assert_eq!(write(&case.instruction), case.written, "{}", case.name);
@@ -811,6 +805,7 @@ mod tests {
         let places = [
             CreateEnumTypes,
             RenameEnumTypes,
+            CreateEnumValues,
             CreateTable,
             RenameTable,
             RenameIndexes,
@@ -824,7 +819,6 @@ mod tests {
             CreateIndexes,
             CreateCycleKeys,
             RenameEnumValues,
-            CreateEnumValues,
             DeleteEnumValues,
             DeleteColumns,
             DeleteTable,
@@ -852,8 +846,7 @@ mod tests {
                 [
                     "create enum value",
                     "delete table if exists",
-                    "delete table",
-                    "modify column type"
+                    "delete table"
                 ]
             );
         });
@@ -1031,7 +1024,8 @@ mod tests {
             on_text
         );
 
-        // An added value stays on the way down: nothing undoes it.
+        // An added value stays on the way down: nothing undoes it. On the way
+        // up it comes before the column, which may take it as its default.
         let given = instructions(&d, &["enum value", "create column"]);
         assert_eq!(
             body(&given, Direction::Down, None),
@@ -1040,8 +1034,8 @@ mod tests {
         assert_eq!(
             body(&given, Direction::Up, None),
             [
-                data::column::create::write("books", &d.summary),
                 data::enum_value::create::write("genre", "Essai"),
+                data::column::create::write("books", &d.summary),
             ]
             .concat()
         );

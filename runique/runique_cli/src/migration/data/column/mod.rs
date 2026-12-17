@@ -1,8 +1,9 @@
-//! A column: added to an existing table, renamed, redefined, removed; and
-//! what several of these share, the columns of a table by name, its
+//! A column: added to an existing table, renamed, redefined, its uniqueness
+//! taken away, removed; and what several of these share, the columns of a table by name, its
 //! `ColumnDef` type method and its full definition.
 pub(crate) mod create;
 pub(crate) mod delete;
+pub(crate) mod drop_unique;
 pub(crate) mod rename;
 pub(crate) mod update;
 

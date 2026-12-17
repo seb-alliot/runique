@@ -9,8 +9,9 @@ use crate::migration::{
 /// the order of its couples: the tables dropped, with the enum types that go
 /// with them; on the tables that stay,
 /// the columns and the keys dropped; every column redefined that may lose
-/// data; and an `ON DELETE CASCADE` key added to a table that is not created
-/// in this run (one created now has no rows yet). The orchestrator puts them
+/// data; a required column without a default, or an `ON DELETE CASCADE` key, added to a table that is not created
+/// in this run (one created now has no rows yet); and each value of an enum
+/// merged into another. The orchestrator puts them
 /// in the order they run.
 pub fn destructive_items(
     create: &CreateAnswer,
@@ -80,6 +81,21 @@ pub fn destructive_items(
     }
     found.extend(
         create
+            .columns()
+            .into_iter()
+            .filter(|added| {
+                !added.column.nullable
+                    && added.column.default_value.is_none()
+                    && !added.column.has_default_now
+                    && !created.contains(&added.table)
+            })
+            .map(|added| DestructiveItem::AddRequired {
+                table: added.table,
+                column: Box::new(added.column),
+            }),
+    );
+    found.extend(
+        create
             .keys()
             .into_iter()
             .filter(|created_key| {
@@ -92,5 +108,22 @@ pub fn destructive_items(
                 to_table: created_key.key.to_table,
             }),
     );
+    for merged in delete.merged_values() {
+        // With no column that uses the enum, there is no row to lose.
+        let (Some(to), Some(first)) = (merged.change_to, merged.places.first()) else {
+            continue;
+        };
+        found.push(DestructiveItem::MergeEnumValue {
+            table: first.table.clone(),
+            enum_name: merged.enum_name,
+            from: merged.value,
+            to,
+            places: merged
+                .places
+                .iter()
+                .map(|place| format!("{}.{}", place.table, place.column))
+                .collect(),
+        });
+    }
     found
 }

@@ -6,7 +6,7 @@ pub use diff::Diff;
 
 use crate::migration::{
     builder_data::read::apply::compared::compared_enums,
-    utils::treat::destructive::treat::destructive_items,
+    utils::treat::destructive::treat::{DestructiveItem, destructive_items},
 };
 
 impl Transmit {
@@ -40,7 +40,6 @@ pub(in crate::migration::orchestrator) fn answers_of(
     let update = UpdateFound::collect(state, &renamed).treat().validate()?;
     let mut diff = Diff {
         create,
-        unmigrated_types: update.unmigrated_types.clone(),
         update: update.apply(),
         delete: DeleteFound::collect(state, &renamed)
             .treat()
@@ -53,6 +52,14 @@ pub(in crate::migration::orchestrator) fn answers_of(
     // What the run would lose, or may: found on the answers, put in
     // order by the sort.
     diff.destructive = destructive_items(&diff.create, &diff.update, &diff.delete);
+    // A table the database doesn't have yet has no row to fill.
+    diff.destructive.retain(|item| {
+        !(matches!(item, DestructiveItem::AddRequired { .. })
+            && state
+                .tables_to_come
+                .iter()
+                .any(|table| table == item.table()))
+    });
     let (_, enums_declared) = compared_enums(state);
     diff.enums_declared = enums_declared
         .into_iter()

@@ -11,8 +11,8 @@ use crate::migration::{
 };
 
 /// True if `body` has a line that isn't blank or a `//` comment, i.e. it actually calls `manager`.
-/// A type-change diff only emits a `// Manual migration required.` comment, which is non-empty
-/// text but no real statement, so a plain `is_empty()` check picks `manager` and leaves it unused.
+/// An enum value taken away only emits a `// WARNING` comment, which is non-empty text but no
+/// real statement, so a plain `is_empty()` check picks `manager` and leaves it unused.
 pub(super) fn body_has_code(body: &str) -> bool {
     body.lines()
         .any(|line| !line.trim().is_empty() && !line.trim_start().starts_with("//"))
@@ -75,15 +75,12 @@ pub(super) fn alter_plan(
         match update {
             // Becoming (or stopping being) an enum: `col_type` alone doesn't
             // capture this (an enum column keeps col_type "String"), so it
-            // is a couple of its own, found before the type change below.
+            // is a couple of its own.
             Update::EnumColumn(found) => {
                 plan.modify_enum_column(table, &found.from, &found.to);
             }
-            // type change => manual
-            Update::Column(found) if found.from.col_type != found.to.col_type => {
-                plan.modify_column_type(&found.to.name, found.from.col_type, found.to.col_type);
-            }
-            // nullable -> not_null included: written anyway, risky if NULLs exist.
+            // A change of type and nullable -> not_null included: written
+            // anyway, once the developer accepted what they may lose.
             Update::Column(found) => {
                 plan.modify_column(table, &found.from, &found.to);
             }

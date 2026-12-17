@@ -4,8 +4,6 @@
     "destructive_require_force": "没有可供回答的终端：请在终端中运行 makemigrations 以逐表回答，或使用 --force 全部应用。未写入任何内容。",
     "long_identifier_detected": "生成的 SQL 标识符过长（MySQL 限制：64 个字符）：",
     "long_identifier_rename_required": "请缩短相关的表名/列名 — Runique 不会自动截断标识符。",
-    "type_change_not_migrated": "警告：--force 放行了这些列类型变更，但它们尚未被迁移。其迁移只包含一条注释，而快照已记录新类型：",
-    "type_change_write_by_hand": "请在 `runique migration up` 之前手动编写该迁移的 up() 和 down()（alter_table / modify_column）：否则数据库将保留旧类型，且不会有任何提示。",
     "applied_unknown": "以下迁移已记录在数据库中，但 lib.rs 中不存在：\n  {}\n该数据库属于另一个项目，或迁移文件已被删除。未写入任何内容。",
     "migrations_waiting": "这些迁移尚未应用，或尚未完成：\n  {}\n请先运行 `runique migration up`：makemigrations 从不覆盖迁移。未写入任何内容。",
     "snapshot_unreadable": "快照 {} 无法读取或不是快照。未写入任何内容。",
@@ -42,9 +40,12 @@
     "destructive_narrow_decimal": "  {}.{}：decimal {} -> {}（位数更多的值会被四舍五入或拒绝）",
     "destructive_drop_key": "  {}.{}：DROP FOREIGN KEY -> {}（可能出现孤立记录）",
     "destructive_add_cascade_key": "  {}.{}：ADD FOREIGN KEY -> {} ON DELETE CASCADE（现有行可能被删除）",
+    "destructive_add_required": "  {}.{}：没有默认值的新必填列（现有行没有可填入的值）",
+    "value_not_taken": "“{}”不合适：应为 {}",
     "key_name_too_long": "  {}（{} 个字符，最多 {}）— 请缩短表名、'{}' 或目标表名",
     "index_name_too_long": "  {}（{} 个字符，最多 {}）— 请缩短此索引中的表名或列名",
     "destructive_drop_enum_type": "  {}：枚举类型 {} 将随表删除（在没有列再使用它之后）",
+    "destructive_merge_enum_value": "  枚举 {}：值为“{}”的行改为“{}”（{}）；`down` 无法再区分这些行",
     "enum_value_without_change": "值 `{}` 将从枚举 `{}` 中移除，但以下列使用了它：{}\nRunique 不会猜测这些行的去向：请在它们应取的值上声明 `[changed_from: \"{}\"]`。`--force` 不能解除此拒绝。未写入任何内容。",
     "sqlite_key_change": "表 `{}`：要在这个已有的表上添加或删除外键。SQLite 不重建表就无法做到，而 Runique 尚不支持重建。请从模型中撤回该键的更改，或在 PostgreSQL 或 MySQL 上进行。`--force` 不能解除此拒绝。未写入任何内容。"
   },
@@ -54,6 +55,7 @@
     "no_changes": "未检测到变更：您的模型与其快照一致。",
     "paused_tables": "已暂停的表（`managed: false`），makemigrations 将忽略：{}",
     "destructive_table": "表 `{}` 的破坏性更改：",
+    "no_common_value": "表 `{}`：没有一个值能适用于新必填列“{}”的所有行。该表已暂停。请先以 `nullable` 添加该列，填充后再设为必填。",
     "refused_tables": "本次运行中暂停的表（破坏性更改被拒绝）：{}",
     "followed_table": "  {}：同样暂停，它依赖于 {}"
   },
@@ -64,6 +66,10 @@
     "default_length": "默认",
     "destructive_apply": "是否应用？否则，该表在本次运行中暂停。",
     "answer_yes": "是",
-    "answer_no": "否"
+    "answer_no": "否",
+    "required_column": "表 `{}`：必填列“{}”没有默认值",
+    "give_value": "为现有行指定一个值",
+    "set_aside": "本次运行中暂停该表",
+    "column_value": "“{}”的值（{}）"
   }
 }

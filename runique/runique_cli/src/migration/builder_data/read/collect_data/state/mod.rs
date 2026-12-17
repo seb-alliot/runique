@@ -76,6 +76,8 @@ impl MigrationsFolder {
 pub(in crate::migration::builder_data::read) struct CollectState {
     pub(in crate::migration::builder_data::read) declared: CollectModels,
     pub(in crate::migration::builder_data::read) migrations: Vec<MigrationFile>,
+    /// The extended framework tables this database doesn't have yet.
+    pub(in crate::migration::builder_data::read) tables_to_come: Vec<String>,
     pub(in crate::migration::builder_data::read) folder: MigrationsFolder,
 }
 
@@ -90,6 +92,7 @@ impl CollectStatus {
         CollectState {
             declared: self.declared,
             migrations: self.migrations,
+            tables_to_come: self.tables_to_come,
             folder,
         }
     }

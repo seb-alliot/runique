@@ -4,7 +4,7 @@ use std::fmt;
 
 use runique_i18n::{t, tf};
 
-use crate::migration::data::Order;
+use crate::migration::{data::Order, types::ParsedColumn};
 
 /// One thing a run does that loses data, or may.
 #[derive(Debug, Clone, PartialEq)]
@@ -38,6 +38,13 @@ pub enum DestructiveItem {
         table: String,
         column: String,
     },
+    /// A required column without a default added to a table that already
+    /// exists: its rows have nothing to put in it. The column is whole: it
+    /// tells which value they can be given.
+    AddRequired {
+        table: String,
+        column: Box<ParsedColumn>,
+    },
     NarrowLength {
         table: String,
         column: String,
@@ -68,6 +75,16 @@ pub enum DestructiveItem {
         table: String,
         enum_name: String,
     },
+    /// A value merged into another: nothing tells their rows apart any more.
+    /// Asked once, about `table`, the first that uses the enum; `places` are
+    /// all its columns (`table.column`).
+    MergeEnumValue {
+        table: String,
+        enum_name: String,
+        from: String,
+        to: String,
+        places: Vec<String>,
+    },
 }
 
 impl DestructiveItem {
@@ -80,11 +97,13 @@ impl DestructiveItem {
             | Self::AddCascadeKey { table, .. }
             | Self::ChangeType { table, .. }
             | Self::MakeRequired { table, .. }
+            | Self::AddRequired { table, .. }
             | Self::NarrowLength { table, .. }
             | Self::NarrowDecimal { table, .. }
             | Self::EnterEnum { table, .. }
             | Self::LeaveEnum { table, .. }
-            | Self::DropEnumType { table, .. } => table,
+            | Self::DropEnumType { table, .. }
+            | Self::MergeEnumValue { table, .. } => table,
         }
     }
 
@@ -99,10 +118,12 @@ impl DestructiveItem {
             | Self::NarrowDecimal { .. }
             | Self::EnterEnum { .. }
             | Self::LeaveEnum { .. } => Order::ModifyColumns,
+            Self::AddRequired { .. } => Order::CreateColumns,
             Self::AddCascadeKey { .. } => Order::CreateKeys,
             Self::DropColumn { .. } => Order::DeleteColumns,
             Self::DropTable { .. } => Order::DeleteTable,
             Self::DropEnumType { .. } => Order::DeleteEnumTypes,
+            Self::MergeEnumValue { .. } => Order::DeleteEnumValues,
         }
     }
 }
@@ -133,6 +154,9 @@ impl fmt::Display for DestructiveItem {
             } => tf(error::DESTRUCTIVE_ENTER_ENUM, &[table, column, from]),
             Self::MakeRequired { table, column } => {
                 tf(error::DESTRUCTIVE_MAKE_REQUIRED, &[table, column])
+            }
+            Self::AddRequired { table, column } => {
+                tf(error::DESTRUCTIVE_ADD_REQUIRED, &[table, &column.name])
             }
             Self::NarrowLength {
                 table,
@@ -181,6 +205,16 @@ impl fmt::Display for DestructiveItem {
             Self::DropEnumType { table, enum_name } => {
                 tf(error::DESTRUCTIVE_DROP_ENUM_TYPE, &[table, enum_name])
             }
+            Self::MergeEnumValue {
+                enum_name,
+                from,
+                to,
+                places,
+                ..
+            } => tf(
+                error::DESTRUCTIVE_MERGE_ENUM_VALUE,
+                &[enum_name, from, to, &places.join(", ")],
+            ),
         };
         f.write_str(&line)
     }

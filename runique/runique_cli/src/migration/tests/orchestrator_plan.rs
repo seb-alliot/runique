@@ -32,7 +32,7 @@ fn run_recording(
         seen.lock()
             .unwrap()
             .push((table.to_string(), items.to_vec()));
-        yes.iter().any(|known| known == table)
+        yes.iter().any(|known| known == table).into()
     }));
     let done = block_on(
         BuilderMaster::new()
@@ -116,37 +116,3 @@ fn an_entity_file_a_cut_run_rewrote_is_put_back_before_the_next_run(engine: &Tes
     assert!(leftovers.is_empty(), "{leftovers:?}");
 }
 on_every_engine!(an_entity_file_a_cut_run_rewrote_is_put_back_before_the_next_run);
-
-// The answers hand on the type changes nothing migrates, for the run to
-// tell them once its files are written.
-#[test]
-fn the_answers_carry_the_type_changes_that_are_not_migrated() {
-    let model = |ty: &str| {
-        crate::migration::parse_model_from_source(&format!(
-            r#"model! {{ Mix, table: "mix", pk: id => i32, {{ amount: {ty} [required] }} }}"#
-        ))
-        .unwrap()
-        .unwrap()
-        .schema
-    };
-    let on = |now: &str, before: &str| {
-        answers_of(
-            &ReadState {
-                models: vec![model(now)],
-                snapshots: vec![model(before)],
-                ..ReadState::default()
-            },
-            KeySupport::InPlace,
-        )
-        .unwrap()
-    };
-
-    let changed = on("bigint", "int");
-    assert_eq!(changed.unmigrated_types.len(), 1, "{changed:?}");
-    assert!(
-        changed.unmigrated_types[0].contains("mix.amount"),
-        "{:?}",
-        changed.unmigrated_types
-    );
-    assert!(on("int", "int").unmigrated_types.is_empty());
-}

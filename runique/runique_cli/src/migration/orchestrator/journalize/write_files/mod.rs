@@ -29,9 +29,6 @@ pub(crate) struct WriteFiles {
     pub(crate) refused: Vec<String>,
     /// The tables that followed one of them.
     pub(crate) followed: Vec<Followed>,
-    /// The type changes that are not migrated yet: told once the files are
-    /// written. Leaves at morceau 6e, with the display.
-    pub(crate) unmigrated_types: Vec<String>,
 }
 
 impl Journal {

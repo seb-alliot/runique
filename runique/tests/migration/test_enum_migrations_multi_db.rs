@@ -9,7 +9,7 @@
 //!
 //! 1. the enum is created, then its two tables;
 //! 2. rows are written;
-//! 3. in one launch, the enum is renamed, a value is renamed and one added;
+//! 3. in one launch, the enum is renamed, a value is added and one renamed;
 //! 4. `down` takes the two launches back, last first.
 //!
 //! Under PostgreSQL a launch is one transaction: the second part is also
@@ -56,7 +56,7 @@ fn typed(manager: &SchemaManager) -> bool {
     manager.get_database_backend() == DbBackend::Postgres
 }
 
-// ── The four migrations, as the generated files hold them ───────────────────
+// ── The five migrations, as the generated files hold them ───────────────────
 
 struct CreateEnum;
 
@@ -164,15 +164,38 @@ impl MigrationTrait for RenameEnum {
     }
 }
 
-/// Renames a value on every engine, and adds one where the enum is a type.
-/// `fails`: stops once both are done, as a later instruction would.
+/// Adds a value where the enum is a type.
+struct AddValue;
+
+impl MigrationName for AddValue {
+    fn name(&self) -> &str {
+        "m4_extend_rq_em_category_enum"
+    }
+}
+
+#[async_trait::async_trait]
+impl MigrationTrait for AddValue {
+    async fn up(&self, manager: &SchemaManager) -> Result<(), DbErr> {
+        if typed(manager) {
+            add_enum_value(manager, CATEGORY, "Essai").await?;
+        }
+        Ok(())
+    }
+
+    async fn down(&self, _manager: &SchemaManager) -> Result<(), DbErr> {
+        Ok(())
+    }
+}
+
+/// Renames a value on every engine. `fails`: stops once it is done, as a
+/// later instruction would.
 struct AlterValues {
     fails: bool,
 }
 
 impl MigrationName for AlterValues {
     fn name(&self) -> &str {
-        "m4_alter_rq_em_category_enum"
+        "m5_alter_rq_em_category_enum"
     }
 }
 
@@ -180,9 +203,6 @@ impl MigrationName for AlterValues {
 impl MigrationTrait for AlterValues {
     async fn up(&self, manager: &SchemaManager) -> Result<(), DbErr> {
         rename_enum_value(manager, CATEGORY, "Roman", "Novel", &PLACES).await?;
-        if typed(manager) {
-            add_enum_value(manager, CATEGORY, "Essai").await?;
-        }
         if self.fails {
             return Err(DbErr::Custom("the launch fails here".to_owned()));
         }
@@ -203,6 +223,7 @@ impl MigratorTrait for Passing {
             Box::new(CreateEnum),
             Box::new(CreateTables),
             Box::new(RenameEnum),
+            Box::new(AddValue),
             Box::new(AlterValues { fails: false }),
         ]
     }
@@ -221,6 +242,7 @@ impl MigratorTrait for Failing {
             Box::new(CreateEnum),
             Box::new(CreateTables),
             Box::new(RenameEnum),
+            Box::new(AddValue),
             Box::new(AlterValues { fails: true }),
         ]
     }
@@ -278,13 +300,8 @@ fn the_migrations_of_this_file_run_what_the_generated_files_hold() {
         let files = [
             generate_enum_create_file(&created, EnumStorage::of(&engine)),
             generate_enum_rename_file(&renamed, EnumStorage::of(&engine)),
-            generate_enum_alter_file(
-                CATEGORY,
-                &value_renamed,
-                &value_added,
-                &[],
-                EnumStorage::of(&engine),
-            ),
+            generate_enum_alter_file(CATEGORY, &[], &value_added, &[], EnumStorage::of(&engine)),
+            generate_enum_alter_file(CATEGORY, &value_renamed, &[], &[], EnumStorage::of(&engine)),
         ];
         // What only an engine with enum types runs.
         for (file, call) in [
@@ -298,7 +315,7 @@ fn the_migrations_of_this_file_run_what_the_generated_files_hold() {
         }
         // What every engine runs.
         for call in [value, value_back] {
-            assert!(files[2].contains(call), "{engine:?}: {call}\n{}", files[2]);
+            assert!(files[3].contains(call), "{engine:?}: {call}\n{}", files[3]);
         }
         // And nothing else: one call per line above, no other.
         let calls: usize = files
@@ -437,13 +454,13 @@ async fn scenario(db: &DatabaseConnection) {
         assert!(has_type(db, GENRE).await);
     }
 
-    // One launch: the enum renamed, a value renamed, a value added.
+    // One launch: the enum renamed, a value added, a value renamed.
     RuniqueMigrator(Passing)
         .up(db, None)
         .await
         .expect("the second launch");
 
-    assert_eq!(recorded(db).await.len(), 4);
+    assert_eq!(recorded(db).await.len(), 5);
     assert_eq!(stored(db, BOOKS).await, ["Novel", "Policier", "Novel"]);
     assert_eq!(stored(db, MOODS).await, ["Novel", "Policier"]);
     if is_postgres(db) {
@@ -460,7 +477,7 @@ async fn scenario(db: &DatabaseConnection) {
 
     // Back over the second launch, last migration first.
     RuniqueMigrator(Passing)
-        .down(db, Some(2))
+        .down(db, Some(3))
         .await
         .expect("back over the second launch");
 
@@ -520,8 +537,8 @@ async fn mysql_an_enum_goes_through_its_migrations_and_back() {
 // ── A launch that fails half way ─────────────────────────────────────────────
 
 // PostgreSQL undoes what a failed launch did to an enum with the rest: the
-// type keeps its name and its values, the rows their value, and neither
-// migration is recorded.
+// type keeps its name and its values, the rows their value, and none of
+// its migrations is recorded.
 #[tokio::test]
 #[serial]
 async fn postgres_a_failed_launch_leaves_the_enum_as_it_was() {
@@ -556,7 +573,7 @@ async fn sqlite_a_failed_launch_leaves_the_rows_as_they_were() {
 }
 
 // MySQL validates each statement as it runs: the rows the failed launch
-// wrote stay written, and the migration before the one that failed stays
+// wrote stay written, and the migrations before the one that failed stay
 // recorded. This is what its compensation is for.
 #[tokio::test]
 #[serial]
@@ -570,32 +587,84 @@ async fn mysql_a_failed_launch_keeps_what_it_already_wrote() {
 
     assert!(failure.is_err());
     assert_eq!(stored(&db, BOOKS).await, ["Novel", "Policier", "Novel"]);
-    assert_eq!(recorded(&db).await.len(), 3);
+    assert_eq!(recorded(&db).await.len(), 4);
     clean(&db).await;
 }
 
 // ── A value added, then used before the launch is over ──────────────────────
 
-// Under PostgreSQL a value added to a type can't be used in the transaction
-// that added it. A launch is one transaction: a migration that adds a value
-// and one that writes it can't go in the same launch.
+/// Gives the column of a place `value` as its default, as the file of its
+/// table does.
+async fn set_default(manager: &SchemaManager<'_>, place: (&str, &str), value: &str) {
+    manager
+        .alter_table(
+            Table::alter()
+                .table(Alias::new(place.0))
+                .modify_column(ColumnDef::new(Alias::new(place.1)).default(value))
+                .to_owned(),
+        )
+        .await
+        .expect("set the default");
+}
+
+/// Writes a row that only says its `id`: the rest takes its default.
+async fn insert_default(db: &impl ConnectionTrait, table: &str, id: i32) {
+    db.execute(
+        &Query::insert()
+            .into_table(Alias::new(table))
+            .columns([Alias::new("id")])
+            .values_panic([id.into()])
+            .to_owned(),
+    )
+    .await
+    .expect("a row of defaults");
+}
+
+// A launch is one transaction under PostgreSQL: the value a migration adds
+// serves in the ones after it, as the default of a column, of a new column
+// and in the rows. The rows there were and the default the column had stay.
 #[tokio::test]
 #[serial]
-async fn postgres_a_value_added_in_a_launch_can_not_be_used_before_it_ends() {
+async fn postgres_a_value_added_in_a_launch_is_used_before_it_ends() {
     let Some(db) = db_postgres::connect().await else {
         return;
     };
     created_with_rows(&db).await;
+    set_default(&SchemaManager::new(&db), BOOKS, "Policier").await;
 
     let transaction = db.begin().await.expect("open the launch");
-    add_enum_value(&SchemaManager::new(&transaction), GENRE, "Essai")
+    let manager = SchemaManager::new(&transaction);
+    for value in ["Essai", "Conte", "Essai"] {
+        add_enum_value(&manager, GENRE, value)
+            .await
+            .expect("add the value");
+    }
+    insert_default(&transaction, BOOKS.0, 10).await;
+    set_default(&manager, BOOKS, "Essai").await;
+    insert_default(&transaction, BOOKS.0, 11).await;
+    insert(&transaction, MOODS, 10, "Conte", GENRE)
         .await
-        .expect("add the value");
-    let used = insert(&transaction, MOODS, 10, "Essai", GENRE).await;
-    transaction.rollback().await.expect("close the launch");
+        .expect("the added value in a row");
+    manager
+        .alter_table(
+            Table::alter()
+                .table(Alias::new(MOODS.0))
+                .add_column(enum_column(&manager, "second").not_null().default("Essai"))
+                .to_owned(),
+        )
+        .await
+        .expect("a new column with the added value as its default");
+    transaction.commit().await.expect("close the launch");
 
-    let refusal = used.expect_err("the value is not usable yet").to_string();
-    assert!(refusal.contains("Essai"), "{refusal}");
-    assert_eq!(stored(&db, MOODS).await, ["Roman", "Policier"]);
+    assert_eq!(
+        stored(&db, BOOKS).await,
+        ["Roman", "Policier", "Roman", "Policier", "Essai"]
+    );
+    assert_eq!(stored(&db, MOODS).await, ["Roman", "Policier", "Conte"]);
+    assert_eq!(
+        stored(&db, (MOODS.0, "second")).await,
+        ["Essai", "Essai", "Essai"]
+    );
+    assert!(!has_type(&db, &format!("{GENRE}_former")).await);
     clean(&db).await;
 }

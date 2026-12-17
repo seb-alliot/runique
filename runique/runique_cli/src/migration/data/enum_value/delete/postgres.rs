@@ -1,0 +1,39 @@
+use sea_orm::DbErr;
+use sea_orm_migration::SchemaManager;
+
+use super::rows::merge_rows;
+use crate::migration::data::{
+    enum_type::type_name,
+    enum_value::replace_type::{columns_of, replace_type, values_of},
+};
+
+/// Takes the value `from` out of the enum type `name`, its rows taking `to`.
+/// PostgreSQL takes no value out of a type: the type is replaced by one
+/// without it, `from` becoming `to` in the defaults too.
+///
+/// Nothing when the type doesn't have the value (any more).
+pub(super) async fn merge_in_type(
+    manager: &SchemaManager<'_>,
+    name: &str,
+    from: &str,
+    to: &str,
+) -> Result<(), DbErr> {
+    let name = type_name(name);
+    let former = values_of(manager, &name).await?;
+    if !former.iter().any(|value| value == from) {
+        return Ok(());
+    }
+    let used = columns_of(manager, &name).await?;
+
+    for place in &used {
+        let place = (place.table.as_str(), place.column.as_str());
+        merge_rows(manager, &name, place, from, to).await?;
+    }
+
+    let values: Vec<&str> = former
+        .iter()
+        .map(String::as_str)
+        .filter(|value| *value != from)
+        .collect();
+    replace_type(manager, &name, &used, &former, &values, Some((from, to))).await
+}

@@ -275,6 +275,7 @@ fn file_of(case: &EnumCase, storage: EnumStorage) -> String {
                     enum_name: case.name.clone(),
                     value: value.clone(),
                     change_to: None,
+                    places: case.places.clone(),
                 })
                 .collect();
             generate_enum_alter_file(&case.name, &renamed, &created, &deleted, storage)
@@ -606,7 +607,7 @@ fn test_create_file_pk_non_integer_no_autoinc() {
 // ═══════════════════════════════════════════════════════════════
 
 #[test]
-fn test_alter_file_type_change_generates_warning() {
+fn test_alter_file_type_change_is_migrated() {
     let old_col = ParsedColumn {
         name: "age".to_string(),
         col_type: runique_cli::migration::ColumnType::Integer,
@@ -623,10 +624,10 @@ fn test_alter_file_type_change_generates_warning() {
     };
     let content = alter_file("users", &diff);
     assert!(
-        content.contains("WARNING"),
-        "Changement de type doit générer un avertissement"
+        content.contains(".modify_column(ColumnDef::new(Alias::new(\"age\")).big_integer()"),
+        "un changement de type doit être migré"
     );
-    assert!(content.contains("Manual migration required"));
+    assert!(!content.contains("WARNING"));
 }
 
 #[test]

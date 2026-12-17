@@ -1,6 +1,12 @@
+use super::cast::cast;
 use crate::migration::{
-    data::{alter_table, column::col_type_method, enum_column::enum_column_type, unless_sqlite},
-    types::ParsedColumn,
+    data::{
+        alter_table,
+        column::{col_type_method, drop_unique},
+        enum_column::enum_column_type,
+        runtime_call_lines, text, unless_sqlite,
+    },
+    types::{ColumnType, ParsedColumn},
 };
 
 /// What a migration asks its connection to tell PostgreSQL from the others.
@@ -37,25 +43,92 @@ fn default_of(column: &ParsedColumn) -> String {
     }
 }
 
+/// Whether the type of the column changes: it enters an enum or leaves it,
+/// or takes another type. An enum column is of the type of its enum on both
+/// sides, whatever `col_type` an older snapshot gives it.
+fn retyped(from: &ParsedColumn, to: &ParsedColumn) -> bool {
+    match (
+        from.enum_string_values.is_empty(),
+        to.enum_string_values.is_empty(),
+    ) {
+        (true, true) => from.col_type != to.col_type,
+        (false, false) => false,
+        _ => true,
+    }
+}
+
+/// The column with its type alone, without its length or its precision: an
+/// enum has none, and a `char` is a `char(1)`, so without it, it is a text.
+fn bare(column: &ParsedColumn) -> String {
+    if !column.enum_string_values.is_empty() {
+        return definition(column);
+    }
+    let method = match column.col_type {
+        ColumnType::Char => "text()",
+        other => other.method(),
+    };
+    format!("ColumnDef::new(Alias::new(\"{}\")).{method}", column.name)
+}
+
+/// The change of type under PostgreSQL, in three statements: the default
+/// goes, since it would have to be cast too; the type changes, its values
+/// cast; then the rest of the definition (`rest`) is set.
+///
+/// The default goes with the length: on a `varchar(10)`, a default set to
+/// `NULL` stays as `NULL::character varying`, which is refused like another.
+/// One may be left there by an earlier migration, so this is always written.
+/// The type is alone in its statement: sea-query writes `USING` at the very
+/// end, after whatever the statement holds.
+fn retype_postgres(table: &str, from: &ParsedColumn, to: &ParsedColumn, rest: &str) -> String {
+    let indent = "                ";
+    let column = format!("ColumnDef::new(Alias::new(\"{}\"))", to.name);
+    [
+        format!("{}.default(Option::<String>::None)", bare(from)),
+        format!("{}.using({})", definition(to), cast(from, to)),
+        format!("{column}{rest}"),
+    ]
+    .iter()
+    .map(|change| alter_table(table, &format!("modify_column({change})"), indent))
+    .collect()
+}
+
 /// A column redefined, from what it was (`from`) to what it is (`to`): its
-/// length, its precision, whether it is required or unique, its default.
+/// type, its length, its precision, whether it is required or unique, its
+/// default.
 /// MySQL redefines the whole column, so a default taken away goes with it;
 /// PostgreSQL only sets a default it is given: one taken away is set to
-/// `NULL`, which is the same as none.
+/// `NULL`, which is the same as none. SQLite changes no column in place, and
+/// sea-query panics on a `modify_column` there: the `runtime` rebuilds the
+/// table with the same definition, and does nothing on the other engines.
+///
+/// PostgreSQL and MySQL keep the uniqueness apart from the column: written
+/// again, it would be there twice, and left out, it would stay. It is written
+/// in place only when the column becomes unique, and dropped by the `runtime`
+/// when it no longer is, before the rest: the values a new type or a shorter
+/// length makes equal must be taken.
 pub(crate) fn write(table: &str, from: &ParsedColumn, to: &ParsedColumn) -> String {
     let null = if to.nullable {
         ".null()"
     } else {
         ".not_null()"
     };
-    let uniq = if to.unique { ".unique_key()" } else { "" };
-    let change = format!(
-        "modify_column({}{null}{uniq}{})",
-        definition(to),
-        default_of(to)
-    );
-    let mut body = alter_table(table, &change, "            ");
-    if !default_of(from).is_empty() && default_of(to).is_empty() {
+    let required = |unique: bool| {
+        let uniq = if unique { ".unique_key()" } else { "" };
+        format!("{null}{uniq}{}", default_of(to))
+    };
+    let rest = required(to.unique && !from.unique);
+    let column = format!("{}{rest}", definition(to));
+    let whole = |indent: &str| alter_table(table, &format!("modify_column({column})"), indent);
+    let mut body = if retyped(from, to) {
+        format!(
+            "            if {POSTGRES} {{\n{}            }} else {{\n{}            }}\n",
+            retype_postgres(table, from, to, &rest),
+            whole("                ")
+        )
+    } else {
+        whole("            ")
+    };
+    if !retyped(from, to) && !default_of(from).is_empty() && default_of(to).is_empty() {
         let unset = format!(
             "modify_column({}.default(Option::<String>::None))",
             definition(to)
@@ -65,17 +138,23 @@ pub(crate) fn write(table: &str, from: &ParsedColumn, to: &ParsedColumn) -> Stri
             alter_table(table, &unset, "                ")
         ));
     }
-    // sea-query's SQLite backend `panic!`s unconditionally on ANY `modify_column`
-    // (its ALTER TABLE only ever supports ADD/RENAME/DROP COLUMN — a real SQLite
-    // limitation, not a sea-query gap), so this ALTER must be skipped there rather
-    // than merely guarded. Unlike the enum-transition case, skipping here genuinely
-    // loses the constraint change on SQLite (nullable/unique/type stays whatever it
-    // was) — flagged with a warning comment in the generated file rather than
-    // silently dropped, since there is no equivalent SQLite statement to fall back to.
-    format!(
-        "        // WARNING: SQLite cannot ALTER a column's type/nullable/unique constraint\n        // (sea-query panics on any `modify_column` there) — this change only applies on\n        // Postgres/MySQL; on SQLite the column keeps its current definition unchanged.\n{}\n",
-        unless_sqlite(&body)
-    )
+    let rebuilt = runtime_call_lines(
+        "rebuild_table",
+        &[
+            format!("            {}", text(table)),
+            format!(
+                "            vec![{}{}.to_owned()]",
+                definition(to),
+                required(to.unique)
+            ),
+        ],
+    );
+    let dropped = if from.unique && !to.unique {
+        drop_unique::write(table, &to.name)
+    } else {
+        String::new()
+    };
+    format!("{dropped}{}{rebuilt}", unless_sqlite(&body))
 }
 
 #[cfg(test)]
@@ -83,38 +162,238 @@ mod tests {
     use super::*;
     use crate::migration::data::column::sample_column;
 
-    fn written(column: &ParsedColumn, definition: &str) -> String {
+    fn written(column: &ParsedColumn, in_place: &str, rebuilt: &str) -> String {
         format!(
-            "        // WARNING: SQLite cannot ALTER a column's type/nullable/unique constraint\n        // (sea-query panics on any `modify_column` there) — this change only applies on\n        // Postgres/MySQL; on SQLite the column keeps its current definition unchanged.\n        if manager.get_connection().get_database_backend() != sea_orm::DbBackend::Sqlite {{\n            manager\n                .alter_table(\n                    Table::alter()\n                        .table(Alias::new(\"books\"))\n                        .modify_column(ColumnDef::new(Alias::new(\"title\")).{}{definition})\n                        .to_owned(),\n                )\n                .await?;\n        }}\n\n",
+            "        if manager.get_connection().get_database_backend() != sea_orm::DbBackend::Sqlite {{\n            manager\n                .alter_table(\n                    Table::alter()\n                        .table(Alias::new(\"books\"))\n                        .modify_column(ColumnDef::new(Alias::new(\"title\")).{0}{in_place})\n                        .to_owned(),\n                )\n                .await?;\n        }}\n        runique_cli::migration::runtime::rebuild_table(\n            manager,\n            \"books\",\n            vec![ColumnDef::new(Alias::new(\"title\")).{0}{rebuilt}.to_owned()],\n        )\n        .await?;\n\n",
             col_type_method(column)
         )
     }
 
-    // Required or not, unique or not: the four definitions a column can take.
+    // Required or not, and unique or not before and after: SQLite is always
+    // given the whole definition; in place, the uniqueness is written only
+    // when the column takes it, and dropped first when it loses it.
     #[test]
-    fn the_column_is_redefined_off_sqlite_with_what_it_requires() {
-        for (nullable, unique, definition) in [
-            (false, false, ".not_null()"),
-            (true, false, ".null()"),
-            (false, true, ".not_null().unique_key()"),
-            (true, true, ".null().unique_key()"),
-        ] {
-            let column = ParsedColumn {
-                nullable,
-                unique,
-                ..sample_column("title")
-            };
-            assert_eq!(
-                write("books", &column, &column),
-                written(&column, definition)
-            );
+    fn the_column_is_redefined_and_rebuilt_on_sqlite_with_what_it_requires() {
+        for (nullable, null) in [(false, ".not_null()"), (true, ".null()")] {
+            for (was, is) in [(false, false), (false, true), (true, true), (true, false)] {
+                let column = |unique| ParsedColumn {
+                    nullable,
+                    unique,
+                    ..sample_column("title")
+                };
+                let with = |unique| {
+                    let uniq = if unique { ".unique_key()" } else { "" };
+                    format!("{null}{uniq}")
+                };
+                let dropped = if was && !is {
+                    "        runique_cli::migration::runtime::drop_unique(manager, \"books\", \"title\").await?;\n\n"
+                } else {
+                    ""
+                };
+                assert_eq!(
+                    write("books", &column(was), &column(is)),
+                    format!(
+                        "{dropped}{}",
+                        written(&column(is), &with(is && !was), &with(is))
+                    ),
+                    "{was} -> {is}"
+                );
+            }
         }
     }
+
+    // The type changes once the uniqueness is gone, and a uniqueness that
+    // comes with it is set once the values are cast.
+    #[test]
+    fn a_type_and_a_uniqueness_change_together() {
+        let column = |col_type, unique| ParsedColumn {
+            unique,
+            ..typed(col_type, None)
+        };
+        let lost = write(
+            "books",
+            &column(ColumnType::String, true),
+            &column(ColumnType::Integer, false),
+        );
+        assert!(
+            lost.trim_start()
+                .starts_with("runique_cli::migration::runtime::drop_unique("),
+            "{lost}"
+        );
+        assert!(!lost.contains(".unique_key()"), "{lost}");
+
+        let taken = write(
+            "books",
+            &column(ColumnType::Integer, false),
+            &column(ColumnType::String, true),
+        );
+        assert!(!taken.contains("drop_unique"), "{taken}");
+        assert_eq!(
+            changes(&taken)
+                .iter()
+                .map(|change| change.contains(".unique_key()"))
+                .collect::<Vec<_>>(),
+            [false, false, true, true],
+            "{taken}"
+        );
+    }
+
     fn with_default(default_value: Option<&str>) -> ParsedColumn {
         ParsedColumn {
             default_value: default_value.map(str::to_string),
             ..sample_column("title")
         }
+    }
+
+    fn changes(written: &str) -> Vec<&str> {
+        written
+            .lines()
+            .filter_map(|line| line.trim().strip_prefix(".modify_column("))
+            .collect()
+    }
+
+    fn typed(col_type: ColumnType, default_value: Option<&str>) -> ParsedColumn {
+        ParsedColumn {
+            col_type,
+            ..with_default(default_value)
+        }
+    }
+
+    // PostgreSQL casts the values, the former default out of the way; MySQL
+    // takes the column whole, and SQLite has its table rebuilt with it.
+    #[test]
+    fn a_type_changes_with_the_rest_of_the_column() {
+        let from = ParsedColumn {
+            max_length: Some(10),
+            ..typed(ColumnType::String, Some("\"0\""))
+        };
+        let to = ParsedColumn {
+            nullable: true,
+            ..typed(ColumnType::Integer, Some("3"))
+        };
+        let written = write("books", &from, &to);
+        assert_eq!(
+            changes(&written),
+            [
+                r#"ColumnDef::new(Alias::new("title")).string().default(Option::<String>::None))"#,
+                r#"ColumnDef::new(Alias::new("title")).integer().using(Expr::col(Alias::new("title")).cast_as(Alias::new("integer"))))"#,
+                r#"ColumnDef::new(Alias::new("title")).null().default(3))"#,
+                r#"ColumnDef::new(Alias::new("title")).integer().null().default(3))"#,
+            ],
+            "{written}"
+        );
+        let (_, postgres) = written
+            .split_once("== sea_orm::DbBackend::Postgres {")
+            .expect("a PostgreSQL branch");
+        let (postgres, others) = postgres.split_once("} else {").expect("the others");
+        assert_eq!(changes(postgres).len(), 3, "{postgres}");
+        assert_eq!(changes(others).len(), 1, "{others}");
+        assert!(
+            others.contains(
+                r#"vec![ColumnDef::new(Alias::new("title")).integer().null().default(3).to_owned()]"#
+            ),
+            "{others}"
+        );
+    }
+
+    // The default is taken away once, under PostgreSQL, whether the snapshot
+    // knows of one or not.
+    #[test]
+    fn the_default_is_taken_away_once_before_the_type() {
+        for (from, to) in [
+            (None, None),
+            (None, Some("3")),
+            (Some("3"), None),
+            (Some("3"), Some("3")),
+        ] {
+            let written = write(
+                "books",
+                &typed(ColumnType::Integer, from),
+                &typed(ColumnType::BigInteger, to),
+            );
+            assert_eq!(
+                changes(&written)[0],
+                r#"ColumnDef::new(Alias::new("title")).integer().default(Option::<String>::None))"#
+            );
+            assert_eq!(
+                written.matches("Option::<String>::None").count(),
+                1,
+                "{from:?} -> {to:?}: {written}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_type_is_bare_without_its_length() {
+        for (col_type, method) in [
+            (ColumnType::String, "string()"),
+            (ColumnType::Decimal, "decimal()"),
+            (ColumnType::Char, "text()"),
+        ] {
+            let column = ParsedColumn {
+                max_length: Some(10),
+                decimal_len: Some((10, 2)),
+                ..typed(col_type, None)
+            };
+            assert_eq!(
+                bare(&column),
+                format!("ColumnDef::new(Alias::new(\"title\")).{method}")
+            );
+        }
+    }
+
+    // A column that enters an enum, or leaves it, keeps what it requires and
+    // its default, on every engine.
+    #[test]
+    fn a_column_enters_an_enum_and_leaves_it_with_the_rest_of_its_definition() {
+        let text = with_default(Some("\"Roman\""));
+        let genre = ParsedColumn {
+            enum_name: Some("Genre".into()),
+            enum_string_values: vec!["Roman".into()],
+            ..with_default(Some("\"Roman\""))
+        };
+        for (from, to, target) in [(&text, &genre, "Genre"), (&genre, &text, "text")] {
+            let written = write("books", from, to);
+            let (was, is) = (bare(from), definition(to));
+            assert_eq!(
+                changes(&written),
+                [
+                    format!("{was}.default(Option::<String>::None))"),
+                    format!(
+                        r#"{is}.using(Expr::col(Alias::new("title")).cast_as(Alias::new("{target}"))))"#
+                    ),
+                    r#"ColumnDef::new(Alias::new("title")).not_null().default("Roman"))"#
+                        .to_string(),
+                    format!(r#"{is}.not_null().default("Roman"))"#),
+                ],
+                "{written}"
+            );
+            assert!(
+                written.contains(&format!(
+                    r#"vec![{is}.not_null().default("Roman").to_owned()]"#
+                )),
+                "{written}"
+            );
+        }
+    }
+
+    // An older snapshot names the type of an enum column otherwise: the
+    // column is still of its enum, and nothing is cast.
+    #[test]
+    fn an_enum_column_is_not_of_another_type_for_its_snapshot() {
+        let genre = |col_type| ParsedColumn {
+            col_type,
+            enum_name: Some("genre".into()),
+            enum_string_values: vec!["Roman".into()],
+            ..sample_column("genre")
+        };
+        let written = write(
+            "books",
+            &genre(ColumnType::Enum),
+            &genre(ColumnType::String),
+        );
+        assert_eq!(changes(&written).len(), 1, "{written}");
+        assert!(!written.contains(".using("), "{written}");
     }
 
     // A default set or changed is written with the column: `SET DEFAULT`

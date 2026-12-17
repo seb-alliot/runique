@@ -10,6 +10,7 @@ pub mod error {
     pub const CANNOT_READ_FILE: &str = "cli.makemigrations.error.cannot_read_file";
     pub const DESTRUCTIVE_ADD_CASCADE_KEY: &str =
         "cli.makemigrations.error.destructive_add_cascade_key";
+    pub const DESTRUCTIVE_ADD_REQUIRED: &str = "cli.makemigrations.error.destructive_add_required";
     pub const DESTRUCTIVE_CHANGE_TYPE: &str = "cli.makemigrations.error.destructive_change_type";
     pub const DESTRUCTIVE_DETECTED: &str = "cli.makemigrations.error.destructive_detected";
     pub const DESTRUCTIVE_DROP_COLUMN: &str = "cli.makemigrations.error.destructive_drop_column";
@@ -21,6 +22,8 @@ pub mod error {
     pub const DESTRUCTIVE_LEAVE_ENUM: &str = "cli.makemigrations.error.destructive_leave_enum";
     pub const DESTRUCTIVE_MAKE_REQUIRED: &str =
         "cli.makemigrations.error.destructive_make_required";
+    pub const DESTRUCTIVE_MERGE_ENUM_VALUE: &str =
+        "cli.makemigrations.error.destructive_merge_enum_value";
     pub const DESTRUCTIVE_NARROW_DECIMAL: &str =
         "cli.makemigrations.error.destructive_narrow_decimal";
     pub const DESTRUCTIVE_NARROW_LENGTH: &str =
@@ -54,9 +57,7 @@ pub mod error {
     pub const SNAPSHOT_UNREADABLE: &str = "cli.makemigrations.error.snapshot_unreadable";
     pub const SQLITE_KEY_CHANGE: &str = "cli.makemigrations.error.sqlite_key_change";
     pub const TABLES_DIFFER_BY_CASE: &str = "cli.makemigrations.error.tables_differ_by_case";
-    pub const TYPE_CHANGE_NOT_MIGRATED: &str = "cli.makemigrations.error.type_change_not_migrated";
-    pub const TYPE_CHANGE_WRITE_BY_HAND: &str =
-        "cli.makemigrations.error.type_change_write_by_hand";
+    pub const VALUE_NOT_TAKEN: &str = "cli.makemigrations.error.value_not_taken";
 }
 pub mod hint {
     pub const APPLY: &str = "cli.makemigrations.hint.apply";
@@ -67,12 +68,17 @@ pub mod info {
     pub const FOLLOWED_TABLE: &str = "cli.makemigrations.info.followed_table";
     pub const LIB_UPDATED: &str = "cli.makemigrations.info.lib_updated";
     pub const NO_CHANGES: &str = "cli.makemigrations.info.no_changes";
+    pub const NO_COMMON_VALUE: &str = "cli.makemigrations.info.no_common_value";
     pub const PAUSED_TABLES: &str = "cli.makemigrations.info.paused_tables";
     pub const REFUSED_TABLES: &str = "cli.makemigrations.info.refused_tables";
 }
 pub mod label {
     pub const ANSWER_NO: &str = "cli.makemigrations.label.answer_no";
     pub const ANSWER_YES: &str = "cli.makemigrations.label.answer_yes";
+    pub const COLUMN_VALUE: &str = "cli.makemigrations.label.column_value";
     pub const DEFAULT_LENGTH: &str = "cli.makemigrations.label.default_length";
     pub const DESTRUCTIVE_APPLY: &str = "cli.makemigrations.label.destructive_apply";
+    pub const GIVE_VALUE: &str = "cli.makemigrations.label.give_value";
+    pub const REQUIRED_COLUMN: &str = "cli.makemigrations.label.required_column";
+    pub const SET_ASIDE: &str = "cli.makemigrations.label.set_aside";
 }

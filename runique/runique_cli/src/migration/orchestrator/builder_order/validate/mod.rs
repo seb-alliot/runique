@@ -11,13 +11,11 @@ use destructive::SortDestructive;
 pub(crate) use new_key_to_later_table::new_key_to_later_table;
 
 /// The plan, once the developer chose and it holds: the files of the run,
-/// the tables set aside and those that followed them, the type changes not
-/// migrated yet.
+/// the tables set aside and those that followed them.
 pub(in crate::migration::orchestrator) struct ValidateOrder {
     pub(in crate::migration::orchestrator) files: Vec<RunFile>,
     pub(in crate::migration::orchestrator) refused: Vec<String>,
     pub(in crate::migration::orchestrator) followed: Vec<Followed>,
-    pub(in crate::migration::orchestrator) unmigrated_types: Vec<String>,
 }
 
 impl TreatOrder {
@@ -49,7 +47,6 @@ impl TreatOrder {
             files: plan.files,
             refused,
             followed,
-            unmigrated_types: plan.diff.unmigrated_types,
         })
     }
 }

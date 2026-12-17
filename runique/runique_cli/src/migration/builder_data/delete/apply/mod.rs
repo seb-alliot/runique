@@ -48,6 +48,11 @@ impl DeleteAnswer {
         super::enum_types(self.couples())
     }
 
+    /// The values merged into another, whatever their enum.
+    pub fn merged_values(&self) -> Vec<DeleteEnumValue> {
+        super::merged_values(self.couples())
+    }
+
     /// The values removed from the enum `enum_name`.
     pub fn enum_values(&self, enum_name: &str) -> Vec<DeleteEnumValue> {
         super::enum_values(self.couples(), enum_name)

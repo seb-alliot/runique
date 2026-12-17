@@ -18,10 +18,6 @@ pub struct Diff {
     /// What the run would lose, or may, in the order of the couples: the
     /// sort puts them in the order they run.
     pub destructive: Vec<DestructiveItem>,
-    /// The type changes that are not migrated yet, as the validation of
-    /// `update` noted them: told once the files are written. Leaves at
-    /// morceau 6e, with the display.
-    pub unmigrated_types: Vec<String>,
     /// The names of the enums, in the order the models declare them: the
     /// order their files are written in.
     pub enums_declared: Vec<String>,

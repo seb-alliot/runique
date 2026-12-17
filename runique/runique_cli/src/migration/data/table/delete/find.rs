@@ -2,7 +2,7 @@ use super::DeleteTable;
 use crate::migration::types::ParsedSchema;
 
 /// Every table of the framework starts with this.
-const FRAMEWORK_TABLE_PREFIX: &str = "eihwaz_";
+pub(crate) const FRAMEWORK_TABLE_PREFIX: &str = "eihwaz_";
 
 /// The tables to drop: the ones Runique migrated (`snapshots`, the snapshots
 /// of `snapshots/tables/`) that no scanned model produces any more, by name.

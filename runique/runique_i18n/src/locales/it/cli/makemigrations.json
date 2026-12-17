@@ -4,8 +4,6 @@
     "destructive_require_force": "Nessun terminale in cui rispondere: esegui makemigrations in un terminale per rispondere tabella per tabella, oppure con --force per applicare tutto. Non è stato scritto nulla.",
     "long_identifier_detected": "Gli identificatori SQL generati sono troppo lunghi (limite MySQL: 64 caratteri):",
     "long_identifier_rename_required": "Accorcia i nomi di tabella/colonna coinvolti — Runique non tronca automaticamente gli identificatori.",
-    "type_change_not_migrated": "ATTENZIONE: --force ha lasciato passare queste modifiche di tipo di colonna, ma NON sono ancora migrate. La loro migrazione contiene solo un commento, mentre lo snapshot registra già il nuovo tipo:",
-    "type_change_write_by_hand": "Scrivi a mano up() e down() di quella migrazione (alter_table / modify_column) prima di `runique migration up`: altrimenti il database mantiene i vecchi tipi e niente te lo segnalerà.",
     "applied_unknown": "Queste migrazioni sono registrate nel database ma assenti da lib.rs:\n  {}\nQuesto database appartiene a un altro progetto, oppure dei file di migrazione sono stati eliminati. Non è stato scritto nulla.",
     "migrations_waiting": "Queste migrazioni non sono ancora applicate, o non sono terminate:\n  {}\nEseguite prima `runique migration up`: makemigrations non scrive mai sopra una migrazione. Non è stato scritto nulla.",
     "snapshot_unreadable": "Lo snapshot {} è illeggibile o non è uno snapshot. Non è stato scritto nulla.",
@@ -42,9 +40,12 @@
     "destructive_narrow_decimal": "  {}.{}: decimal {} -> {} (i valori con più cifre verrebbero arrotondati o rifiutati)",
     "destructive_drop_key": "  {}.{}: DROP FOREIGN KEY -> {} (possibili righe orfane)",
     "destructive_add_cascade_key": "  {}.{}: ADD FOREIGN KEY -> {} ON DELETE CASCADE (righe esistenti possono essere eliminate)",
+    "destructive_add_required": "  {}.{}: nuova colonna obbligatoria senza valore predefinito (le righe esistenti non hanno nulla da metterci)",
+    "value_not_taken": "«{}» non va bene: atteso {}",
     "key_name_too_long": "  {} ({} caratteri, max {}) — accorcia il nome della tabella, '{}' o il nome della tabella di destinazione",
     "index_name_too_long": "  {} ({} caratteri, max {}) — accorcia i nomi di tabella o di colonne di questo indice",
     "destructive_drop_enum_type": "  {}: il tipo enum {} viene eliminato con la tabella, quando nessuna colonna lo usa più",
+    "destructive_merge_enum_value": "  enum {}: le righe con «{}» prendono «{}» ({}); `down` non potrà più distinguerle",
     "enum_value_without_change": "Il valore `{}` esce dall'enum `{}`, ma queste colonne lo usano: {}\nRunique non indovina cosa diventano le loro righe: sul valore che devono prendere, dichiara `[changed_from: \"{}\"]`. `--force` non toglie questo rifiuto. Non è stato scritto nulla.",
     "sqlite_key_change": "Tabella `{}`: una chiave esterna viene aggiunta o rimossa da questa tabella esistente. SQLite non può farlo senza ricostruire la tabella, cosa che Runique non supporta ancora. Togli la modifica della chiave dal modello, oppure falla su PostgreSQL o MySQL. `--force` non toglie questo rifiuto. Non è stato scritto nulla."
   },
@@ -54,6 +55,7 @@
     "no_changes": "Nessuna modifica rilevata: i tuoi modelli corrispondono ai loro snapshot.",
     "paused_tables": "Tabelle in pausa (`managed: false`), ignorate da makemigrations: {}",
     "destructive_table": "Tabella `{}`, modifiche distruttive:",
+    "no_common_value": "Tabella `{}`: nessun valore può andare bene per tutte le righe della nuova colonna obbligatoria «{}». La tabella resta in pausa. Aggiungete prima la colonna come `nullable`, riempitela, poi rendetela obbligatoria.",
     "refused_tables": "In pausa per questa esecuzione, modifiche distruttive rifiutate: {}",
     "followed_table": "  {}: anch'essa in pausa, dipende da {}"
   },
@@ -64,6 +66,10 @@
     "default_length": "predefinita",
     "destructive_apply": "Applicarle? Altrimenti la tabella resta in pausa per questa esecuzione.",
     "answer_yes": "sì",
-    "answer_no": "no"
+    "answer_no": "no",
+    "required_column": "Tabella `{}`: la colonna obbligatoria «{}» non ha un valore predefinito",
+    "give_value": "Dare un valore alle righe esistenti",
+    "set_aside": "Mettere la tabella in pausa per questa esecuzione",
+    "column_value": "Valore di «{}» ({})"
   }
 }

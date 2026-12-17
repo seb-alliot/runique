@@ -13,15 +13,20 @@ mod launch;
 pub use launch::RuniqueMigrator;
 
 pub use crate::migration::data::{
+    column::drop_unique::execute as drop_unique,
     enum_type::{
         create::execute as create_enum_type, delete::execute as drop_enum_type,
         rename::execute as rename_enum_type,
     },
-    enum_value::{create::execute as add_enum_value, rename::execute as rename_enum_value},
+    enum_value::{
+        create::execute as add_enum_value, delete::execute as merge_enum_value,
+        rename::execute as rename_enum_value,
+    },
     key::{
         create::execute as add_foreign_key, delete::execute as drop_foreign_key,
         key_changes_supported, rename::execute as rename_foreign_key,
     },
+    table::rebuild::execute as rebuild_table,
 };
 
 #[cfg(all(test, feature = "sqlite"))]

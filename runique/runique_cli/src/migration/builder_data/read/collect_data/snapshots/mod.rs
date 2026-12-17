@@ -53,6 +53,8 @@ pub(crate) struct SnapshotRead {
 pub(in crate::migration::builder_data::read) struct CollectSnapshots {
     pub(in crate::migration::builder_data::read) declared: CollectModels,
     pub(in crate::migration::builder_data::read) migrations: Vec<MigrationFile>,
+    /// The extended framework tables this database doesn't have yet.
+    pub(in crate::migration::builder_data::read) tables_to_come: Vec<String>,
     pub(in crate::migration::builder_data::read) folder: MigrationsFolder,
     pub(in crate::migration::builder_data::read) snapshots: Vec<SnapshotRead>,
     pub(in crate::migration::builder_data::read) extension_snapshots: Vec<SnapshotRead>,
@@ -77,6 +79,7 @@ impl CollectState {
         CollectSnapshots {
             declared: self.declared,
             migrations: self.migrations,
+            tables_to_come: self.tables_to_come,
             folder: self.folder,
             snapshots,
             extension_snapshots,

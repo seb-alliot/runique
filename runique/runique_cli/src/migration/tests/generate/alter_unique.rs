@@ -31,6 +31,9 @@ fn alter_add_unique_via_modify_column() {
     );
     assert!(
         down.contains(r#".modify_column(ColumnDef::new(Alias::new("email")).string().not_null())"#),
-        "down must drop the unique:\n{down}"
+        "down must redefine the column:\n{down}"
     );
+    let dropped = r#"runtime::drop_unique(manager, "t", "email")"#;
+    assert!(down.contains(dropped), "down must drop the unique:\n{down}");
+    assert!(!up.contains(dropped), "up:\n{up}");
 }

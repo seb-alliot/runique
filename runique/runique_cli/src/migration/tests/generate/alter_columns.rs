@@ -48,8 +48,7 @@ fn alter_drop_column_up_drops_down_recreates() {
 }
 
 #[test]
-fn alter_type_change_emits_warning_not_modify() {
-    // A type change is never auto-applied (risk of data loss) — it's a manual WARNING.
+fn alter_type_change_modifies_and_reverses() {
     let old = ParsedColumn {
         name: "age".into(),
         col_type: crate::migration::ColumnType::Integer,
@@ -65,43 +64,16 @@ fn alter_type_change_emits_warning_not_modify() {
         ..Diff::default()
     };
     let sql = alter_file("t", &diff);
+    let (up, down) = up_down(&sql);
     assert!(
-        sql.contains("WARNING: type change on column 'age': Integer -> BigInteger"),
-        "type change must emit a manual WARNING:\n{sql}"
+        up.contains(
+            r#".modify_column(ColumnDef::new(Alias::new("age")).big_integer().not_null())"#
+        ),
+        "up:\n{up}"
     );
     assert!(
-        !sql.contains(".modify_column("),
-        "type change must NOT auto-modify:\n{sql}"
-    );
-}
-
-#[test]
-fn alter_type_change_only_body_uses_underscored_manager() {
-    // A type change emits only a `// WARNING` comment — no real statement touches `manager`.
-    // The generated fn must take `_manager`, otherwise the file fails to compile clean
-    // (`unused_variable: manager`).
-    let old = ParsedColumn {
-        name: "age".into(),
-        col_type: crate::migration::ColumnType::Integer,
-        ..Default::default()
-    };
-    let new = ParsedColumn {
-        name: "age".into(),
-        col_type: crate::migration::ColumnType::BigInteger,
-        ..Default::default()
-    };
-    let diff = Diff {
-        update: updated_of(vec![updated_column(old, new)]),
-        ..Diff::default()
-    };
-    let sql = alter_file("t", &diff);
-    assert!(
-        sql.contains("async fn up(&self, _manager: &SchemaManager)"),
-        "comment-only up body must use _manager:\n{sql}"
-    );
-    assert!(
-        sql.contains("async fn down(&self, _manager: &SchemaManager)"),
-        "empty down body must use _manager:\n{sql}"
+        down.contains(r#".modify_column(ColumnDef::new(Alias::new("age")).integer().not_null())"#),
+        "down must restore the former type:\n{down}"
     );
 }
 

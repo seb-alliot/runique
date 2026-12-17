@@ -1,9 +1,12 @@
 //! BuilderOrder 3, the question: the destructive elements, table by table, in the
 //! order the files of the tables run.
 use super::*;
-use crate::migration::utils::treat::destructive::{
-    treat::follows_pause,
-    validate::{Ask, Console, check_destructive, enum_value_without_change},
+use crate::migration::{
+    data::column::create::one_value,
+    utils::treat::destructive::{
+        treat::follows_pause,
+        validate::{Answer, Ask, Console, check_destructive, enum_value_without_change},
+    },
 };
 
 /// A table set aside because its file depends on a table set aside before
@@ -29,7 +32,9 @@ impl SortDestructive {
     /// their files run in `plan`. A table refused is set aside for the run
     /// (`ReadState::pause`), the data builder answers again without it and
     /// the plan is worked out again; a table whose file depends on it
-    /// follows, without a question. With `force`, nothing is asked. Without
+    /// follows, without a question. The value given to a required column is
+    /// recorded on it, and the plan is worked out again with it. With
+    /// `force`, nothing is asked. Without
     /// a console, the run stops. Then, on the tables that go on, a value
     /// that leaves an enum a column uses without a `changed_from` stops the
     /// run, `force` or not.
@@ -79,7 +84,9 @@ impl SortDestructive {
                 .into_iter()
                 .filter(|item| item.table() == table)
                 .collect();
-            if ask(table.as_str(), items.as_slice()) {
+            let answer = ask(table.as_str(), items.as_slice());
+            if let Some(values) = values_given(&items, &answer) {
+                self.fill(&table, &values)?;
                 continue;
             }
             self.set_aside(&table)?;
@@ -89,6 +96,7 @@ impl SortDestructive {
                 &self.plan.state,
                 &self.plan.diff.create,
                 &self.plan.diff.delete,
+                &self.plan.diff.rename,
             ) {
                 if self.plan.state.paused.contains(&table) {
                     break;
@@ -106,10 +114,47 @@ impl SortDestructive {
     fn set_aside(&mut self, table: &str) -> Result<()> {
         let mut state = self.plan.state.clone();
         state.pause(table);
+        self.work_out_again(state)
+    }
+
+    /// Records the value the rows of `table` take in each column of `values`
+    /// and works the plan out again with them.
+    fn fill(&mut self, table: &str, values: &[(String, String)]) -> Result<()> {
+        if values.is_empty() {
+            return Ok(());
+        }
+        let mut state = self.plan.state.clone();
+        for (column, value) in values {
+            state.fill(table, column, value);
+        }
+        self.work_out_again(state)
+    }
+
+    fn work_out_again(&mut self, state: ReadState) -> Result<()> {
         let diff = answers_of(&state, KeySupport::InPlace)?;
         self.plan = self.plan.again(diff, state);
         Ok(())
     }
+}
+
+/// The value of each required column of `items`, as the migration writes
+/// it; `None` when the table is to be set aside: refused, or a column left
+/// without a value it takes.
+fn values_given(items: &[DestructiveItem], answer: &Answer) -> Option<Vec<(String, String)>> {
+    let Answer::LetThrough(typed) = answer else {
+        return None;
+    };
+    items
+        .iter()
+        .filter_map(|item| match item {
+            DestructiveItem::AddRequired { column, .. } => Some(column),
+            _ => None,
+        })
+        .map(|column| {
+            let (_, value) = typed.iter().find(|(name, _)| *name == column.name)?;
+            Some((column.name.clone(), one_value(column, value)?))
+        })
+        .collect()
 }
 
 /// The destructive elements, by the file of their table in `plan`, then by
@@ -198,7 +243,7 @@ mod tests {
 
     fn letting_through(tables: &'static [&'static str]) -> Console {
         Console::Ask(Box::new(move |table: &str, _: &[DestructiveItem]| {
-            tables.contains(&table)
+            tables.contains(&table).into()
         }))
     }
 
@@ -257,7 +302,7 @@ mod tests {
             seen.lock()
                 .unwrap()
                 .push((table.to_string(), items.to_vec()));
-            true
+            true.into()
         }));
 
         SortDestructive::of(plan(), false, &console, KeySupport::InPlace)

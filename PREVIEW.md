@@ -255,6 +255,55 @@ Several cases were written, then refused at `migration up`, or went through sile
 
 **Migrate:** nothing, beyond fixing what the command reports. A `.rs` file put by hand in `snapshots/` that isn't a snapshot must move out.
 
+### A column's type is migrated, and SQLite redefines its columns
+
+**Status:** Stable
+
+**Before**
+
+A change of type only wrote a comment, "Manual migration required". On SQLite, a column made required, optional or unique, or whose length or default changed, stayed as it was in the database.
+
+**After**
+
+The migration is written, `up` and `down`:
+
+- PostgreSQL casts the values and MySQL redefines the column; a value that can't be converted stops `migration up`;
+- SQLite rebuilds the table with its rows, its indexes and its keys, and keeps a value it can't convert as it is; the one exception, a value that is no uuid in a column that becomes `uuid`, stops `migration up`.
+
+A column that enters an enum, or leaves it, goes the same way: it keeps its `NOT NULL` and its default, which MySQL lost.
+
+Removing `unique` from a field also drops the constraint on PostgreSQL and MySQL, where it stayed in place.
+
+`makemigrations` still asks before a change of type.
+
+**Migrate:** a migration already written with the comment is still to be completed by hand. On SQLite, a column modified by an earlier version kept its former definition; on MySQL, a column that entered an enum or left it may have lost its `NOT NULL` and its default. On PostgreSQL and MySQL, a column that is no longer unique in the model may still be in the database. In all these cases, compare the database with the models.
+
+### A required column can be added to a table that has rows
+
+**Status:** Stable
+
+**Before**
+
+Without a `default`, PostgreSQL and SQLite refused the migration. MySQL filled the rows with an empty value or `0`, without a word. SQLite also refused to add a `unique` column, or an `auto_now` column when the table had rows.
+
+**After**
+
+`makemigrations` asks:
+
+```text
+Table `books`: the required column "pages" has no default
+> Give the existing rows a value
+  Set the table aside for this run
+```
+
+The value is checked, then the migration adds the column, fills the rows and makes it required. The value doesn't become a default. If the table is set aside, the rest is migrated.
+
+A required column that is `unique`, or binary, can't take the same value everywhere: its table is set aside. Add the column as `nullable` first, fill it, then make it required.
+
+On SQLite, `unique` and `auto_now` columns are added by rebuilding the table.
+
+**Migrate:** without a terminal, `makemigrations` stops on such a column. Give it a `default`, or pass `--force`, which doesn't fill the rows. On MySQL, a required column added by an earlier version may hold empty values or `0`.
+
 ### Enums have their own migrations
 
 **Status:** Stable
@@ -265,9 +314,11 @@ An enum's changes were written in the files of the tables that use it.
 
 **After**
 
-An enum is compared once, on its own, and its changes go into a file of its own: `m<date>_create_<enum>_enum.rs`, `m<date>_alter_<enum>_enum.rs`, `m<date>_rename_<enum>_enum.rs`. An enum renamed in the model is recognized and renamed in place. Each enum has its snapshot, `snapshots/enums/<enum>.rs`.
+An enum is compared once, on its own, and its changes go into a file of its own: `m<date>_create_<enum>_enum.rs`, `m<date>_rename_<enum>_enum.rs`, `m<date>_extend_<enum>_enum.rs` for the values added, `m<date>_alter_<enum>_enum.rs` for the values renamed or merged. An enum renamed in the model is recognized and renamed in place. Each enum has its snapshot, `snapshots/enums/<enum>.rs`.
 
-**Migrate:** nothing in the models. A `lib.rs` maintained by hand receives these modules like the others.
+An added value comes before the tables and can be used in the same `migration up`, as the default of a column or in the rows. Under PostgreSQL, which refused this case, the type is replaced with a new one that holds the value: the tables that use the enum are rewritten, and locked until `migration up` ends.
+
+**Migrate:** nothing in the models. A `lib.rs` maintained by hand receives these modules like the others. Under PostgreSQL, a view created by hand that reads a column of the enum makes the addition of a value refused: drop it first, create it again after.
 
 ## Models and DSL
 
@@ -304,7 +355,15 @@ A value that changed name at the same position in the list was taken for a renam
 
 Nothing is guessed. The value that takes another's place says so: `Novel [changed_from: "Roman"]`. Toward a new value, it's a rename; toward a value the enum already had, a merge.
 
-**Migrate:** a value renamed in a model not yet migrated gets its `changed_from`.
+A merge is migrated, where it only wrote a comment until now. With `Roman [changed_from: "Poesie"]`:
+
+- the `Poesie` rows take `Roman`; in a list field, an owner that had both keeps only one;
+- PostgreSQL creates the type again without the value and rewrites the tables that use it, locked until `migration up` ends;
+- `migration down` gives `Poesie` back to the enum, not to the rows: nothing tells which ones had it.
+
+`makemigrations` asks before a merge. Refused, it sets aside the tables that use the enum, and the rest is migrated.
+
+**Migrate:** a value renamed in a model not yet migrated gets its `changed_from`. A migration already written with the comment is still to be completed by hand: rows may still hold a value taken out.
 
 ### The `default` of an enum field is one of its values
 

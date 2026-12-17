@@ -9,12 +9,14 @@ impl FileChanges {
         match self {
             Self::CreateEnum(created) => generate_enum_create_file(created, storage),
             Self::RenameEnum(renamed) => generate_enum_rename_file(renamed, storage),
+            Self::AddEnumValues { name, created } => {
+                generate_enum_alter_file(name, &[], created, &[], storage)
+            }
             Self::EnumValues {
                 name,
                 renamed,
-                created,
                 deleted,
-            } => generate_enum_alter_file(name, renamed, created, deleted, storage),
+            } => generate_enum_alter_file(name, renamed, &[], deleted, storage),
             Self::CreateTable { table, cycle } => generate_create_file_in_cycle(table, cycle),
             Self::AlterTable {
                 table,

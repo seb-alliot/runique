@@ -85,6 +85,7 @@ fn value_removed(enum_name: &str, value: &str) -> Delete {
         enum_name: enum_name.into(),
         value: value.into(),
         change_to: None,
+        places: genre(&[]).places,
     })
 }
 
@@ -93,6 +94,7 @@ fn value_merged(enum_name: &str, value: &str, into: &str) -> Delete {
         enum_name: enum_name.into(),
         value: value.into(),
         change_to: Some(into.into()),
+        places: genre(&[]).places,
     })
 }
 

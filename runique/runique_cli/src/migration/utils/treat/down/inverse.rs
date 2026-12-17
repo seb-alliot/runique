@@ -104,8 +104,6 @@ impl Instruction {
                     from: to.clone(),
                     to: from.clone(),
                 },
-                // Not migrated yet: nothing was done, nothing is undone.
-                Modify::ColumnType { .. } => return None,
                 Modify::EnumColumn { table, from, to } => Modify::EnumColumn {
                     table: table.clone(),
                     from: to.clone(),

@@ -105,6 +105,7 @@ impl SeaOrmVisitor {
                         enum_string_values: Vec::new(),
                         changed_from: None,
                         enum_changes: Vec::new(),
+                        fill: None,
                         max_length: None,
                         decimal_len: None,
                     });
@@ -123,6 +124,7 @@ impl SeaOrmVisitor {
                         enum_string_values,
                         changed_from: None,
                         enum_changes: Vec::new(),
+                        fill: None,
                     });
                 }
             }

@@ -3,7 +3,6 @@ mod errors_link;
 mod refused;
 mod run_repaired;
 mod show_applied;
-mod warn_unmigrated_type_changes;
 
 use std::path::Path;
 
@@ -12,7 +11,6 @@ pub(in crate::master) use refused::refused;
 pub(crate) use run_repaired::run_repaired;
 use runique_i18n::{t, tf};
 pub(crate) use show_applied::show_applied;
-pub(crate) use warn_unmigrated_type_changes::warn_unmigrated_type_changes;
 
 use crate::migration::orchestrator::{Followed, MigrateResult, WriteFiles};
 
@@ -29,8 +27,6 @@ pub(crate) struct Display {
     /// The tables that followed one of them.
     followed: Vec<Followed>,
     result: MigrateResult,
-    /// The type changes that are not migrated yet, one line each.
-    unmigrated_types: Vec<String>,
 }
 
 impl Display {
@@ -43,7 +39,6 @@ impl Display {
             refused: written.refused,
             followed: written.followed,
             result: written.result,
-            unmigrated_types: written.unmigrated_types,
         }
     }
 
@@ -116,7 +111,6 @@ impl Display {
                     "{}",
                     t(runique_i18n::keys::cli::makemigrations::hint::APPLY)
                 );
-                warn_unmigrated_type_changes(&self.unmigrated_types);
             }
         }
     }
@@ -137,7 +131,6 @@ mod tests {
             refused: Vec::new(),
             followed: Vec::new(),
             result,
-            unmigrated_types: Vec::new(),
         }
     }
 
@@ -160,7 +153,6 @@ mod tests {
                 result: MigrateResult::FilesReady {
                     modules: vec!["m1".to_string(), "m2".to_string()],
                 },
-                unmigrated_types: vec!["line one".to_string()],
             },
             "nothing" => display(MigrateResult::NothingToMigrate),
             "lib" => display(MigrateResult::LibUpdated),
@@ -242,8 +234,6 @@ mod tests {
         assert!(ran.stdout.contains(&apply_hint()), "{}", ran.stdout);
         assert!(!ran.stdout.contains(&lib_updated()), "{}", ran.stdout);
         assert!(!ran.stdout.contains(&no_changes()), "{}", ran.stdout);
-        // The type changes not migrated are told once the files are ready.
-        assert!(ran.stderr.contains("line one"), "{}", ran.stderr);
     }
 
     // A run that found nothing says so, and says what to do next; the lists
@@ -270,19 +260,11 @@ mod tests {
     }
 
     #[test]
-    fn files_ready_counts_the_modules_and_warns_of_nothing_without_type_changes() {
+    fn files_ready_counts_the_modules() {
         let ran = shown("ready");
         assert!(ran.stdout.contains(&files_ready(1)), "{}", ran.stdout);
         assert!(ran.stdout.contains(&apply_hint()), "{}", ran.stdout);
         assert!(!ran.stdout.contains(&lib_updated()), "{}", ran.stdout);
         assert!(!ran.stdout.contains(&no_changes()), "{}", ran.stdout);
-        assert!(
-            !ran.stderr.contains(
-                &t(runique_i18n::keys::cli::makemigrations::error::TYPE_CHANGE_NOT_MIGRATED)
-                    .into_owned()
-            ),
-            "{}",
-            ran.stderr
-        );
     }
 }

@@ -4,8 +4,6 @@
     "destructive_require_force": "Nenhum terminal para responder: execute makemigrations num terminal para responder tabela a tabela, ou com --force para aplicar tudo. Nada foi escrito.",
     "long_identifier_detected": "Os identificadores SQL gerados são muito longos (limite do MySQL: 64 caracteres):",
     "long_identifier_rename_required": "Encurte os nomes de tabela/coluna envolvidos — o Runique não trunca identificadores automaticamente.",
-    "type_change_not_migrated": "ATENÇÃO: --force deixou passar estas alterações de tipo de coluna, mas elas AINDA NÃO são migradas. A migração delas contém apenas um comentário, enquanto o snapshot já registra o novo tipo:",
-    "type_change_write_by_hand": "Escreva à mão o up() e o down() dessa migração (alter_table / modify_column) antes de `runique migration up`: caso contrário, o banco mantém os tipos antigos e nada vai avisá-lo.",
     "applied_unknown": "Estas migrações estão registradas no banco de dados, mas ausentes de lib.rs:\n  {}\nEste banco pertence a outro projeto, ou arquivos de migração foram excluídos. Nada foi escrito.",
     "migrations_waiting": "Estas migrações ainda não foram aplicadas, ou não estão terminadas:\n  {}\nExecute primeiro `runique migration up`: makemigrations nunca escreve por cima de uma migração. Nada foi escrito.",
     "snapshot_unreadable": "O snapshot {} está ilegível ou não é um snapshot. Nada foi escrito.",
@@ -42,9 +40,12 @@
     "destructive_narrow_decimal": "  {}.{}: decimal {} -> {} (valores com mais dígitos seriam arredondados ou recusados)",
     "destructive_drop_key": "  {}.{}: DROP FOREIGN KEY -> {} (possíveis linhas órfãs)",
     "destructive_add_cascade_key": "  {}.{}: ADD FOREIGN KEY -> {} ON DELETE CASCADE (linhas existentes podem ser apagadas)",
+    "destructive_add_required": "  {}.{}: nova coluna obrigatória sem valor padrão (as linhas existentes não têm nada para lá colocar)",
+    "value_not_taken": "«{}» não serve: esperado {}",
     "key_name_too_long": "  {} ({} caracteres, máx. {}) — encurte o nome da tabela, '{}' ou o nome da tabela de destino",
     "index_name_too_long": "  {} ({} caracteres, máx. {}) — encurte os nomes de tabela ou de colunas deste índice",
     "destructive_drop_enum_type": "  {}: o tipo enum {} é eliminado com a tabela, quando nenhuma coluna o usa",
+    "destructive_merge_enum_value": "  enum {}: as linhas com «{}» passam a «{}» ({}); `down` já não as poderá distinguir",
     "enum_value_without_change": "O valor `{}` sai do enum `{}`, mas estas colunas usam-no: {}\nO Runique não adivinha o que acontece às suas linhas: no valor que devem tomar, declare `[changed_from: \"{}\"]`. `--force` não levanta esta recusa. Nada foi escrito.",
     "sqlite_key_change": "Tabela `{}`: uma chave estrangeira é adicionada ou retirada desta tabela existente. O SQLite não o consegue fazer sem reconstruir a tabela, algo que o Runique ainda não suporta. Retire a alteração da chave do modelo, ou faça-a em PostgreSQL ou MySQL. `--force` não levanta esta recusa. Nada foi escrito."
   },
@@ -54,6 +55,7 @@
     "no_changes": "Nenhuma alteração detectada: seus modelos correspondem aos snapshots.",
     "paused_tables": "Tabelas em pausa (`managed: false`), ignoradas pelo makemigrations: {}",
     "destructive_table": "Tabela `{}`, alterações destrutivas:",
+    "no_common_value": "Tabela `{}`: nenhum valor pode servir para todas as linhas da nova coluna obrigatória «{}». A tabela fica em pausa. Adicione primeiro a coluna como `nullable`, preencha-a e depois torne-a obrigatória.",
     "refused_tables": "Em pausa nesta execução, alterações destrutivas recusadas: {}",
     "followed_table": "  {}: também em pausa, depende de {}"
   },
@@ -64,6 +66,10 @@
     "default_length": "padrão",
     "destructive_apply": "Aplicá-las? Se não, a tabela fica em pausa nesta execução.",
     "answer_yes": "sim",
-    "answer_no": "não"
+    "answer_no": "não",
+    "required_column": "Tabela `{}`: a coluna obrigatória «{}» não tem valor padrão",
+    "give_value": "Dar um valor às linhas existentes",
+    "set_aside": "Pôr a tabela em pausa nesta execução",
+    "column_value": "Valor de «{}» ({})"
   }
 }

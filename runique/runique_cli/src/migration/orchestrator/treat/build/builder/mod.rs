@@ -21,9 +21,7 @@ use crate::migration::{
         enum_type::{create::CreateEnumType, delete::DeleteEnumType, rename::RenameEnumType},
         enum_value::{create::CreateEnumValue, delete::DeleteEnumValue, rename::RenameEnumValue},
     },
-    types::{
-        ColumnType, EnumPlace, EnumStorage, ParsedColumn, ParsedFk, ParsedIndex, ParsedSchema,
-    },
+    types::{EnumPlace, EnumStorage, ParsedColumn, ParsedFk, ParsedIndex, ParsedSchema},
     utils::Direction,
 };
 
@@ -42,7 +40,6 @@ mod delete_index;
 mod delete_key;
 mod delete_table;
 mod modify_column;
-mod modify_column_type;
 mod modify_enum_column;
 mod rename_column;
 mod rename_enum_type;
@@ -305,11 +302,13 @@ mod tests {
                 enum_name: "genre".into(),
                 value: "Essai".into(),
                 change_to: None,
+                places: places.clone(),
             }),
             Instruction::Delete(Delete::EnumValue(DeleteEnumValue {
                 enum_name: "genre".into(),
                 value: "Essai".into(),
                 change_to: None,
+                places: places.clone(),
             }))
         );
         same!(
@@ -318,14 +317,6 @@ mod tests {
                 table: "books".into(),
                 from: title.clone(),
                 to: summary.clone()
-            })
-        );
-        same!(
-            modify_column_type("title", ColumnType::String, ColumnType::Integer),
-            Instruction::Modify(Modify::ColumnType {
-                column: "title".into(),
-                from: ColumnType::String,
-                to: ColumnType::Integer
             })
         );
         same!(

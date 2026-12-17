@@ -331,6 +331,10 @@ fn test_diff_enum_valeur_changee_sans_declaration_pas_de_rename() {
             enum_name: "status".to_string(),
             value: "Ajoute".to_string(),
             change_to: None,
+            places: vec![EnumPlace {
+                table: "articles".to_string(),
+                column: "status".to_string(),
+            }],
         })]
     );
 }
@@ -360,6 +364,10 @@ fn test_diff_enum_valeur_fusionnee_dit_ou_vont_ses_lignes() {
             enum_name: "status".to_string(),
             value: "Added".to_string(),
             change_to: Some("Fix".to_string()),
+            places: vec![EnumPlace {
+                table: "articles".to_string(),
+                column: "status".to_string(),
+            }],
         })]
     );
 }
@@ -394,8 +402,7 @@ fn test_diff_string_devenu_enum_pas_de_value_add() {
     // jamais être vue comme "valeurs ajoutées à un enum existant" — l'enum
     // lui-même n'a jamais été créé (`CREATE TYPE`), donc générer
     // `ALTER TYPE ... ADD VALUE` planterait à l'exécution. C'est un vrai
-    // changement de type, laissé au chemin générique `modified_columns`
-    // (avertissement, migration manuelle) comme tout autre type change risqué.
+    // changement de type, laissé au chemin générique `modified_columns`.
     let prev = schema("cour_block", "id", vec![col("block_type", "String")]);
     let curr = schema(
         "cour_block",

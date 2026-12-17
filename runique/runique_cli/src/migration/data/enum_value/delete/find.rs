@@ -24,6 +24,7 @@ pub(crate) fn find(
             .iter()
             .find(|change| change.from == value && previous.values.contains(&change.to))
             .map(|change| change.to.clone()),
+        places: current.places.clone(),
         value,
     })
     .collect()

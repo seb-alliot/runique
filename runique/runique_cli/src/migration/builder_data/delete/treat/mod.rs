@@ -46,6 +46,7 @@ mod tests {
             enum_name: "genre".into(),
             value: "Essai".into(),
             change_to: None,
+            places: Vec::new(),
         });
         let kind = Delete::EnumType(DeleteEnumType {
             name: "genre".into(),

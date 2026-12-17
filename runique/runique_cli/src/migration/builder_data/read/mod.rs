@@ -33,6 +33,9 @@ pub(crate) struct ReadState {
     pub(crate) renames: Vec<NameChange>,
     /// Every migration with its status.
     pub(crate) migrations: Vec<MigrationFile>,
+    /// The extended framework tables this database doesn't have yet: created
+    /// by the next `migration up`, they have no rows.
+    pub(crate) tables_to_come: Vec<String>,
     /// The folder of the migrations as the batch of the run finds it.
     pub(crate) migrations_folder: MigrationsFolder,
     /// The entities folder as the batch of the run finds it: its `mod.rs`

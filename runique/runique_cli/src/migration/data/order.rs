@@ -5,6 +5,7 @@
 pub enum Order {
     CreateEnumTypes,
     RenameEnumTypes,
+    CreateEnumValues,
     CreateTable,
     RenameTable,
     RenameIndexes,
@@ -18,7 +19,6 @@ pub enum Order {
     CreateIndexes,
     CreateCycleKeys,
     RenameEnumValues,
-    CreateEnumValues,
     DeleteEnumValues,
     DeleteColumns,
     DeleteTable,

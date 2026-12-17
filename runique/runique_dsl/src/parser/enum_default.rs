@@ -7,9 +7,8 @@ use crate::{
 };
 
 /// The `default` of a field drawn from an enum of the block is one of the
-/// values the enum stores, never a value from elsewhere: a migration that
-/// takes a value out of the enum puts the rows that hold it back to that
-/// default. An enum that is not declared in the block is not looked at.
+/// values the enum stores, never a value from elsewhere: the rows written
+/// with it could not be read. An enum that is not declared in the block is not looked at.
 pub(crate) fn validate_enum_defaults(
     enums: &[EnumDef],
     fields: &[FormFieldDecl],

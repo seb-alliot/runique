@@ -1,5 +1,5 @@
 use crate::migration::{
-    data::{enum_type::type_name, runtime_call, text},
+    data::{enum_type::type_name, enum_value::place_list, runtime_call, text},
     types::EnumPlace,
 };
 
@@ -7,18 +7,13 @@ use crate::migration::{
 /// the enum: in its type where it has one, in the rows of each of `places`
 /// where its columns are text.
 pub(crate) fn write(name: &str, from: &str, to: &str, places: &[EnumPlace]) -> String {
-    let places = places
-        .iter()
-        .map(|place| format!("({}, {})", text(&place.table), text(&place.column)))
-        .collect::<Vec<_>>()
-        .join(", ");
     runtime_call(
         "rename_enum_value",
         &[
             text(&type_name(name)),
             text(from),
             text(to),
-            format!("&[{places}]"),
+            place_list(places),
         ],
     )
 }

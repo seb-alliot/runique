@@ -45,7 +45,6 @@ impl Validated {
                 paused: transmit.state.paused.clone(),
                 refused: execution.refused,
                 followed: execution.followed,
-                unmigrated_types: execution.unmigrated_types,
             },
         })
     }
