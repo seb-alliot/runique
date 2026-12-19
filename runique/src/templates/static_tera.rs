@@ -55,8 +55,11 @@ impl Filter<&str, TeraResult<Value>> for CsrfFieldFilter {
 
 // Filter to format a NaiveDateTime string → "dd/mm/yyyy HH:MM"
 fn format_date_filter(value: &str, _: Kwargs, _: &State) -> String {
+    // Avec un `T` ou, comme l'ORM l'écrit en base, séparée par une espace.
     NaiveDateTime::parse_from_str(value, "%Y-%m-%dT%H:%M:%S%.f")
         .or_else(|_| NaiveDateTime::parse_from_str(value, "%Y-%m-%dT%H:%M:%S"))
+        .or_else(|_| NaiveDateTime::parse_from_str(value, "%Y-%m-%d %H:%M:%S%.f"))
+        .or_else(|_| NaiveDateTime::parse_from_str(value, "%Y-%m-%d %H:%M:%S"))
         .map(|dt| dt.format("%d/%m/%Y %H:%M").to_string())
         .unwrap_or_else(|_| value.to_string())
 }
@@ -79,6 +82,10 @@ fn display_time_text(value: &str, zone: Option<chrono_tz::Tz>) -> Option<String>
         return Some(display_datetime(&local));
     }
     if let Ok(datetime) = NaiveDateTime::parse_from_str(value, "%Y-%m-%dT%H:%M:%S%.f") {
+        return Some(display_datetime(&datetime));
+    }
+    // La même forme, séparée par une espace : celle que l'ORM écrit en base.
+    if let Ok(datetime) = NaiveDateTime::parse_from_str(value, "%Y-%m-%d %H:%M:%S%.f") {
         return Some(display_datetime(&datetime));
     }
     NaiveTime::parse_from_str(value, "%H:%M:%S%.f")
