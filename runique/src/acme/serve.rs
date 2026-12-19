@@ -233,8 +233,8 @@ impl RuniqueApp {
             )
             .await?;
         // After the requests in flight: a forwarded one still gets its answer.
-        #[cfg(feature = "proxy")]
-        crate::proxy::shutdown_all(&self.upstreams).await;
+        #[cfg(feature = "subprocess")]
+        crate::subprocess::shutdown_all(&self.upstreams).await;
 
         Ok(())
     }

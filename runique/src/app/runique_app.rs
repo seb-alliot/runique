@@ -25,8 +25,8 @@ pub struct RuniqueApp {
     /// Dropping these flushes and stops the background writer threads.
     pub _log_guards: Vec<tracing_appender::non_blocking::WorkerGuard>,
     /// The `with_typescript` processes, stopped once the server is done.
-    #[cfg(feature = "proxy")]
-    pub(crate) upstreams: Vec<crate::proxy::Upstream>,
+    #[cfg(feature = "subprocess")]
+    pub(crate) upstreams: Vec<crate::subprocess::Upstream>,
 }
 
 /// The startup line naming the database: its engine and, when the environment
@@ -170,8 +170,8 @@ impl RuniqueApp {
         )
         .with_graceful_shutdown(stop)
         .await?;
-        #[cfg(feature = "proxy")]
-        crate::proxy::shutdown_all(&self.upstreams).await;
+        #[cfg(feature = "subprocess")]
+        crate::subprocess::shutdown_all(&self.upstreams).await;
         Ok(())
     }
 }

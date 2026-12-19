@@ -43,10 +43,10 @@ pub mod http;
 pub mod macros;
 pub mod middleware;
 pub mod migration;
-#[cfg(feature = "proxy")]
-pub mod proxy;
 pub mod router;
 pub mod security;
+#[cfg(feature = "subprocess")]
+pub mod subprocess;
 pub mod templates;
 #[cfg(feature = "test-utils")]
 pub mod test_builder;

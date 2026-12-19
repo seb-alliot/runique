@@ -77,8 +77,8 @@ pub mod translation {
 pub mod admin;
 pub mod errors;
 pub mod middleware;
-#[cfg(feature = "proxy")]
-pub mod proxy;
+#[cfg(feature = "subprocess")]
+pub mod subprocess;
 
 pub mod utils;
 

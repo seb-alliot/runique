@@ -3,7 +3,7 @@
     "bad_request": "Ungültige Anfrage",
     "slot_collision": "Runique-Middleware-Slot-Kollision: „{}\" und „{}\" beanspruchen beide Slot {}. Registrieren Sie weniger benutzerdefinierte Middlewares oder weisen Sie diesem einen expliziten Slot zu.",
     "forbidden_redirect": "Unzulässige Weiterleitung",
-    "proxy_not_loopback": "Das Proxy-Ziel {} ist keine Loopback-Adresse: nur 127.0.0.1 oder ::1 sind erlaubt"
+    "subprocess_not_loopback": "Die Subprozess-Adresse {} ist keine Loopback-Adresse: nur 127.0.0.1 oder ::1 sind erlaubt"
   },
   "log": {
     "middleware_stack": "Middleware-Stapel",
@@ -13,16 +13,16 @@
     "honeypot_field_name_insert_into_session": "Einfügen des Honeypot-Feldnamens in die Sitzung fehlgeschlagen",
     "open_redirect_blocked": "offene Weiterleitung blockiert",
     "rate_limited": "Anfragelimit erreicht",
-    "proxy_csrf_header_required": "Proxy: Schreibanfrage ohne X-CSRF-Token abgelehnt",
-    "proxy_unreachable": "Proxy: Upstream nicht erreichbar",
-    "proxy_not_owned": "Proxy: Der Port gehört einem Prozess, den Runique nicht gestartet hat, Verbindung abgelehnt",
-    "proxy_timeout": "Proxy: Upstream hat nicht rechtzeitig geantwortet",
-    "proxy_body_too_large": "Proxy: Anfragekörper über dem Limit",
-    "proxy_spawn_failed": "Proxy: Upstream-Prozess konnte nicht gestartet werden",
-    "proxy_exited": "Proxy: Upstream-Prozess beendet",
-    "proxy_restarting": "Proxy: Neustart des Upstream-Prozesses ({}/{}) in {}",
-    "proxy_gave_up": "Proxy: Upstream-Prozess endgültig gestoppt, seine Routen antworten 503",
-    "proxy_killed_at_stop": "Proxy: der Upstream-Prozess hat nicht innerhalb von {} beendet, er wurde abgebrochen"
+    "subprocess_csrf_header_required": "subprocess: Schreibanfrage ohne X-CSRF-Token abgelehnt",
+    "subprocess_unreachable": "subprocess: Upstream nicht erreichbar",
+    "subprocess_not_owned": "subprocess: Der Port gehört einem Prozess, den Runique nicht gestartet hat, Verbindung abgelehnt",
+    "subprocess_timeout": "subprocess: Upstream hat nicht rechtzeitig geantwortet",
+    "subprocess_body_too_large": "subprocess: Anfragekörper über dem Limit",
+    "subprocess_spawn_failed": "subprocess: Upstream-Prozess konnte nicht gestartet werden",
+    "subprocess_exited": "subprocess: Upstream-Prozess beendet",
+    "subprocess_restarting": "subprocess: Neustart des Upstream-Prozesses ({}/{}) in {}",
+    "subprocess_gave_up": "subprocess: Upstream-Prozess endgültig gestoppt, seine Routen antworten 503",
+    "subprocess_killed_at_stop": "subprocess: der Upstream-Prozess hat nicht innerhalb von {} beendet, er wurde abgebrochen"
   },
   "label": {
     "no_host": "<kein Host>",

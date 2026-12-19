@@ -1,5 +1,5 @@
 //! The upstream process, watched: restarted when it stops, up to a limit;
-//! past it, the proxy answers 503 until Runique restarts.
+//! past it, Runique answers 503 until Runique restarts.
 use std::{
     ffi::{OsStr, OsString},
     net::SocketAddr,
@@ -69,7 +69,7 @@ pub(crate) struct Supervision {
     stop: Mutex<Option<oneshot::Sender<Stop>>>,
 }
 
-/// What the watching task tells the proxy.
+/// What the watching task tells the `Upstream`.
 #[derive(Default)]
 pub(crate) struct State {
     /// The process gave up, or was stopped: no restart left.
@@ -139,7 +139,7 @@ impl Supervision {
         Some(self.state.listening.load(Ordering::Acquire)).filter(|&port| port != 0)
     }
 
-    /// The state the watching task keeps, for the proxy's connector.
+    /// The state the watching task keeps, for the `Upstream`'s connector.
     pub(crate) fn state(&self) -> Arc<State> {
         self.state.clone()
     }
@@ -711,7 +711,7 @@ fn spawn_logged(command: Command) -> std::io::Result<(Child, Tree)> {
         crate::runique_log!(
             Level::ERROR,
             error = %error,
-            "{}", t(runique_i18n::keys::framework::middleware::log::PROXY_SPAWN_FAILED)
+            "{}", t(runique_i18n::keys::framework::middleware::log::SUBPROCESS_SPAWN_FAILED)
         );
     })
 }
@@ -738,7 +738,7 @@ async fn until_owned(pid: u32, target: SocketAddr) {
 }
 
 /// Starts `first` on `addr` and the task watching it. Without `factory`, a
-/// process that stops is not started again: the proxy is down at once.
+/// process that stops is not started again: the `Upstream` is down at once.
 pub(crate) fn start(
     first: Command,
     factory: Option<CommandFactory>,
@@ -839,7 +839,7 @@ async fn watch(
                         Level::WARN,
                         port = port,
                         status = %status,
-                        "{}", t(runique_i18n::keys::framework::middleware::log::PROXY_EXITED)
+                        "{}", t(runique_i18n::keys::framework::middleware::log::SUBPROCESS_EXITED)
                     );
                 }
                 Ended::Stopped(asked) => {
@@ -854,7 +854,7 @@ async fn watch(
                                     port = port,
                                     "{}",
                                     tf(
-                                        runique_i18n::keys::framework::middleware::log::PROXY_KILLED_AT_STOP,
+                                        runique_i18n::keys::framework::middleware::log::SUBPROCESS_KILLED_AT_STOP,
                                         &[format!("{grace:?}")],
                                     )
                                 );
@@ -884,7 +884,7 @@ async fn watch(
                 port = port,
                 restarts = restarts,
                 "{}",
-                t(runique_i18n::keys::framework::middleware::log::PROXY_GAVE_UP)
+                t(runique_i18n::keys::framework::middleware::log::SUBPROCESS_GAVE_UP)
             );
             return;
         };
@@ -895,7 +895,7 @@ async fn watch(
             port = port,
             "{}",
             tf(
-                runique_i18n::keys::framework::middleware::log::PROXY_RESTARTING,
+                runique_i18n::keys::framework::middleware::log::SUBPROCESS_RESTARTING,
                 &[
                     restarts.to_string(),
                     policy.max_restarts.to_string(),

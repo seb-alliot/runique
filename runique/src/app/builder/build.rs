@@ -124,7 +124,7 @@ impl<P> RuniqueAppBuilder<P> {
         #[cfg(feature = "admin")]
         let router = routes::router_admin(router, &engine, self.admin, &integrity).await?;
         // Mounted before the middlewares: they all apply to it.
-        #[cfg(feature = "proxy")]
+        #[cfg(feature = "subprocess")]
         let (router, upstreams) = super::typescript::mount(router, self.typescript).await?;
         routes::log_url_registry(&engine);
 
@@ -148,7 +148,7 @@ impl<P> RuniqueAppBuilder<P> {
             engine,
             router,
             _log_guards: log_guards,
-            #[cfg(feature = "proxy")]
+            #[cfg(feature = "subprocess")]
             upstreams,
         })
     }

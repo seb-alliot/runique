@@ -10,6 +10,6 @@ pub use cleaning_store::CleaningMemoryStore;
 pub use session_db::RuniqueSessionStore;
 pub(crate) use ttl_upgrade::session_ttl_upgrade;
 
-/// Name of the session cookie, given to the session layer: the proxy keeps
+/// Name of the session cookie, given to the session layer: `Upstream` keeps
 /// a cookie of this name from ever leaving Runique.
 pub(crate) const SESSION_COOKIE: &str = "id";

@@ -1,9 +1,11 @@
-//! Forwards a path prefix to a process on this machine (a Node API, a Python
-//! service), with Runique keeping the security on its side of the wire.
+//! Starts a program on this machine (a Node API, a Python service), watches it
+//! and forwards a path prefix to it, with Runique keeping the security on its
+//! side of the wire. An `Upstream` without `spawn` or `supervise` forwards to a
+//! program started elsewhere.
 //!
 //! ```rust,ignore
 //! use std::sync::LazyLock;
-//! use runique::proxy::Upstream;
+//! use runique::subprocess::Upstream;
 //!
 //! static API: LazyLock<Upstream> = LazyLock::new(|| {
 //!     let mut node = runique::tokio::process::Command::new("node");
@@ -25,8 +27,8 @@
 //! - **Identity**: every `X-Runique-*` header the client sent is dropped. For
 //!   a signed-in user, `X-Runique-User-Id`, `X-Runique-Username` (percent-
 //!   encoded) and `X-Runique-Rank` are added, read from `CurrentUser`.
-//! - **Proof of origin**: `X-Runique-Proxy-Secret` carries a secret drawn at
-//!   start-up, given to a spawned process as `RUNIQUE_PROXY_SECRET`. Another
+//! - **Proof of origin**: `X-Runique-Subprocess-Secret` carries a secret drawn at
+//!   start-up, given to a spawned process as `RUNIQUE_SUBPROCESS_SECRET`. Another
 //!   program of the machine calling the port directly can't produce it, so
 //!   can't pose as a user.
 //! - **Cookies**: the session cookie never leaves Runique, and a `Set-Cookie`
@@ -76,13 +78,13 @@ use crate::{
 
 #[cfg(not(any(target_os = "linux", windows)))]
 compile_error!(
-    "the `proxy` feature runs on Linux and Windows only: before each connection it checks \
+    "the `subprocess` feature runs on Linux and Windows only: before each connection it checks \
      that the socket listening on the upstream's port belongs to the process Runique started, \
      which this system's checks are not written for"
 );
 
-/// Header carrying the proxy's secret to the upstream.
-pub const SECRET_HEADER: &str = "x-runique-proxy-secret";
+/// Header carrying the secret to the upstream.
+pub const SECRET_HEADER: &str = "x-runique-subprocess-secret";
 /// Id of the signed-in user (absent for a visitor).
 pub const USER_ID_HEADER: &str = "x-runique-user-id";
 /// Username of the signed-in user, percent-encoded (absent for a visitor).
@@ -90,9 +92,9 @@ pub const USERNAME_HEADER: &str = "x-runique-username";
 /// Rank of the signed-in user: `lambda`, `admin`, `dirigeant` or `superuser`.
 pub const RANK_HEADER: &str = "x-runique-rank";
 /// Environment variable giving a spawned process the secret.
-pub const SECRET_ENV: &str = "RUNIQUE_PROXY_SECRET";
+pub const SECRET_ENV: &str = "RUNIQUE_SUBPROCESS_SECRET";
 /// Environment variable giving a spawned process the port to listen on.
-pub const PORT_ENV: &str = "RUNIQUE_PROXY_PORT";
+pub const PORT_ENV: &str = "RUNIQUE_SUBPROCESS_PORT";
 
 /// Prefix of the headers only Runique may write.
 const RUNIQUE_PREFIX: &str = "x-runique-";
@@ -132,7 +134,7 @@ pub struct NotLoopback(pub SocketAddr);
 impl fmt::Display for NotLoopback {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&tf(
-            runique_i18n::keys::framework::middleware::error::PROXY_NOT_LOOPBACK,
+            runique_i18n::keys::framework::middleware::error::SUBPROCESS_NOT_LOOPBACK,
             &[self.0.to_string()],
         ))
     }
@@ -148,7 +150,7 @@ struct NotOwned;
 impl fmt::Display for NotOwned {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&t(
-            runique_i18n::keys::framework::middleware::log::PROXY_NOT_OWNED,
+            runique_i18n::keys::framework::middleware::log::SUBPROCESS_NOT_OWNED,
         ))
     }
 }
@@ -336,7 +338,7 @@ impl Upstream {
     ///   only when `command` sets it.
     ///
     /// The process is killed when the last clone of this `Upstream` is dropped.
-    /// It is not started again if it stops: the proxy then answers 503 (see
+    /// It is not started again if it stops: Runique then answers 503 (see
     /// [`supervise`](Self::supervise) for restarts). Called from inside a
     /// Tokio runtime: a task watches the process.
     ///
@@ -349,7 +351,7 @@ impl Upstream {
     /// Like [`spawn`](Self::spawn), and started again by `factory` when it
     /// stops: up to `max_restarts` times in a row (1 s, 2 s, 4 s… apart), the
     /// count starting again after 30 s of run. Past it, or for a process
-    /// started by [`spawn`](Self::spawn) that stops, the proxy answers 503.
+    /// started by [`spawn`](Self::spawn) that stops, Runique answers 503.
     ///
     /// # Errors
     /// The first start failed (program not found, ...).
@@ -471,7 +473,7 @@ impl Upstream {
                 crate::runique_log!(
                     Level::ERROR,
                     path = %path,
-                    "{}", t(runique_i18n::keys::framework::middleware::log::PROXY_NOT_OWNED)
+                    "{}", t(runique_i18n::keys::framework::middleware::log::SUBPROCESS_NOT_OWNED)
                 );
                 StatusCode::BAD_GATEWAY.into_response()
             }
@@ -480,7 +482,7 @@ impl Upstream {
                     Level::WARN,
                     path = %path,
                     error = %error,
-                    "{}", t(runique_i18n::keys::framework::middleware::log::PROXY_UNREACHABLE)
+                    "{}", t(runique_i18n::keys::framework::middleware::log::SUBPROCESS_UNREACHABLE)
                 );
                 StatusCode::BAD_GATEWAY.into_response()
             }
@@ -488,7 +490,7 @@ impl Upstream {
                 crate::runique_log!(
                     Level::WARN,
                     path = %path,
-                    "{}", t(runique_i18n::keys::framework::middleware::log::PROXY_TIMEOUT)
+                    "{}", t(runique_i18n::keys::framework::middleware::log::SUBPROCESS_TIMEOUT)
                 );
                 StatusCode::GATEWAY_TIMEOUT.into_response()
             }
@@ -496,11 +498,11 @@ impl Upstream {
     }
 }
 
-/// A write request that reached the proxy with no checked `X-CSRF-Token`.
+/// A write request about to be forwarded with no checked `X-CSRF-Token`.
 ///
 /// The CSRF middleware has already refused a wrong header; what it lets
-/// through without one is a form, whose `csrf_token` field nothing behind the
-/// proxy would check. A request the middleware never saw (no `CsrfToken`
+/// through without one is a form, whose `csrf_token` field nothing behind
+/// Runique would check. A request the middleware never saw (no `CsrfToken`
 /// extension: middleware off) is refused too, failing closed.
 fn csrf_refusal(req: &Request<Body>, exempt: bool) -> Option<Response> {
     if exempt || !csrf_required(req.method()) {
@@ -514,7 +516,7 @@ fn csrf_refusal(req: &Request<Body>, exempt: bool) -> Option<Response> {
     crate::runique_log!(
         Level::WARN,
         path = %req.uri().path(),
-        "{}", t(runique_i18n::keys::framework::middleware::log::PROXY_CSRF_HEADER_REQUIRED)
+        "{}", t(runique_i18n::keys::framework::middleware::log::SUBPROCESS_CSRF_HEADER_REQUIRED)
     );
     Some(
         (
@@ -529,7 +531,7 @@ fn body_too_large(path: &str) -> Response {
     crate::runique_log!(
         Level::WARN,
         path = %path,
-        "{}", t(runique_i18n::keys::framework::middleware::log::PROXY_BODY_TOO_LARGE)
+        "{}", t(runique_i18n::keys::framework::middleware::log::SUBPROCESS_BODY_TOO_LARGE)
     );
     too_large(t(runique_i18n::keys::framework::forms::error::BODY_TOO_LARGE).to_string())
 }

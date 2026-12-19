@@ -5,7 +5,7 @@ use axum::{Router, body::Body, http::Request, routing::any};
 use crate::{
     app::staging::TypeScriptStaging,
     errors::build::BuildError,
-    proxy::{Upstream, supervise::RestartPolicy},
+    subprocess::{Upstream, supervise::RestartPolicy},
     translation::tf,
     utils::free_port,
 };
@@ -67,7 +67,7 @@ const server = createServer((req, res) => {
   const reply = () => res.end('slow done');
   if (req.url === '/api/slow') setTimeout(reply, 1500); else reply();
 });
-server.listen(Number(process.env.RUNIQUE_PROXY_PORT), '127.0.0.1');
+server.listen(Number(process.env.RUNIQUE_SUBPROCESS_PORT), '127.0.0.1');
 
 process.stdin.on('close', () => {
   server.close(() => {

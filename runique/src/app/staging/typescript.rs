@@ -4,7 +4,7 @@ use tokio::process::Command;
 
 use crate::{
     errors::build::BuildError,
-    proxy::{PORT_ENV, SECRET_ENV, supervise::CommandFactory},
+    subprocess::{PORT_ENV, SECRET_ENV, supervise::CommandFactory},
     translation::tf,
 };
 
@@ -310,7 +310,7 @@ mod tests {
             ("A", "v\0"),
             (SECRET_ENV, "v"),
             (PORT_ENV, "80"),
-            ("runique_proxy_secret", "v"),
+            ("runique_subprocess_secret", "v"),
         ] {
             assert!(
                 validate(&[base().env(name, value)], &[]).is_err(),

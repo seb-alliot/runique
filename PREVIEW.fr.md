@@ -160,6 +160,29 @@ Le démarrage s'arrêtait sur un `panic!`.
 
 **Migrer :** rien, sauf un code qui attrapait ce `panic!`.
 
+### API TypeScript : `with_typescript` et la feature `subprocess`
+
+**Statut :** En cours
+
+**Avant**
+
+Runique ne lançait pas d'autre programme : une API Node se démarrait et se sécurisait à part.
+
+**Après**
+
+```toml
+runique = { git = "https://github.com/seb-alliot/runique", branch = "main", features = ["postgres", "subprocess"] }
+```
+
+```rust
+RuniqueApp::builder(config)
+    .with_typescript("/api", |ts| ts)   // node server/main.ts
+```
+
+Runique lance le processus, lui transmet les requêtes du préfixe après ses propres middlewares (CSRF, sessions, en-têtes), le relance s'il s'arrête et l'arrête avec l'application. Pour un programme dans un autre langage, `runique::subprocess::Upstream` fait le même relais depuis une route. Linux et Windows seulement.
+
+**Migrer :** rien à changer, la feature est désactivée par défaut. Voir [API TypeScript](/docs/fr/configuration/typescript).
+
 ## Migrations et commande `runique`
 
 ### La commande est dans sa propre crate, `runique-cli`

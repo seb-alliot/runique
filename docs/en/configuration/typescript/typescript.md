@@ -2,19 +2,19 @@
 
 `with_typescript` serves a site prefix (`/api`) with a TypeScript process (Node, Bun, Deno…) that Runique starts, supervises and stops along with the application. Runique serves the pages; everything under the prefix is forwarded to the process.
 
-Each request first goes through Runique's whole middleware stack (CSRF, sessions, CSP and security headers, allowed hosts, rate limiting), then the proxy forwards it.
+Each request first goes through Runique's whole middleware stack (CSRF, sessions, CSP and security headers, allowed hosts, rate limiting), then Runique forwards it.
 
 ---
 
 ## Requirements
 
-- `proxy` feature: without it, `with_typescript` and `runique::proxy` do not exist.
-- **Linux or Windows** only: the `proxy` feature does not compile elsewhere (before each connection, Runique checks that the port belongs to the process it started, and that check is only written for these two systems).
+- `subprocess` feature: without it, `with_typescript` and `runique::subprocess` do not exist.
+- **Linux or Windows** only: the `subprocess` feature does not compile elsewhere (before each connection, Runique checks that the port belongs to the process it started, and that check is only written for these two systems).
 - The program (`node` by default) must be able to run the entry file as is: Runique runs `program [arguments] file`, with no compilation step.
 
 ```toml
 [dependencies]
-runique = { version = "...", features = ["sqlite", "proxy"] }
+runique = { version = "...", features = ["sqlite", "subprocess"] }
 ```
 
 A single database engine among `sqlite`, `postgres` and `mysql`.
@@ -27,7 +27,7 @@ The symptom, when the application starts (here with the logs in English):
 
 ```text
 TypeError [ERR_UNKNOWN_FILE_EXTENSION]: Unknown file extension ".ts" for …/server/main.ts
-proxy: upstream process stopped for good, its routes answer 503
+subprocess: upstream process stopped for good, its routes answer 503
 Error: BuildError { failure: ValidationFailed(…"node server/main.ts"…), … }
 ```
 
@@ -101,11 +101,11 @@ That's all on the Rust side: no route to declare, no process to manage.
 import { createServer, type IncomingMessage } from 'node:http';
 import { timingSafeEqual } from 'node:crypto';
 
-const secret = Buffer.from(process.env.RUNIQUE_PROXY_SECRET ?? '');
+const secret = Buffer.from(process.env.RUNIQUE_SUBPROCESS_SECRET ?? '');
 
 // True only for a request that came through Runique.
 function fromRunique(req: IncomingMessage): boolean {
-  const sent = Buffer.from(String(req.headers['x-runique-proxy-secret'] ?? ''));
+  const sent = Buffer.from(String(req.headers['x-runique-subprocess-secret'] ?? ''));
   return secret.length > 0 && sent.length === secret.length && timingSafeEqual(sent, secret);
 }
 
@@ -125,7 +125,7 @@ const server = createServer((req, res) => {
   res.end(JSON.stringify({ path: req.url, method: req.method, user }));
 });
 
-server.listen(Number(process.env.RUNIQUE_PROXY_PORT), '127.0.0.1');
+server.listen(Number(process.env.RUNIQUE_SUBPROCESS_PORT), '127.0.0.1');
 
 // Runique stops (or is killed): stdin closes. Finish the requests in flight,
 // then exit. Past shutdown_timeout, Runique kills the process.
@@ -135,7 +135,7 @@ process.stdin.resume();
 
 Three rules for this file:
 
-- **Listen on `RUNIQUE_PROXY_PORT` and `127.0.0.1`**: the port is chosen by Runique and changes at every start, restarts included.
+- **Listen on `RUNIQUE_SUBPROCESS_PORT` and `127.0.0.1`**: the port is chosen by Runique and changes at every start, restarts included.
 - **Check the secret with `timingSafeEqual`**, never with `===`: a comparison that stops at the first wrong character lets the secret be guessed from the response time. The secret protects the process from another program on the machine calling it directly, without going through Runique.
 - **Exit when stdin closes**, after `server.close`: that is Runique's stop signal, whether it stops cleanly or is killed abruptly. Without this line, the process is killed after `shutdown_timeout`.
 
@@ -211,8 +211,8 @@ pub fn config(ts: TypeScriptStaging) -> TypeScriptStaging {
 ## What `build()` does
 
 1. **Checks the prefix.** `api`, `/api` and `/api/` all give `/api`. Refused: `/` alone, an empty segment, `.` or `..`, any character other than letters, digits, `-`, `_`, `.` and `~` (so no `{id}` or `*rest` route pattern), a prefix that contains another one or is contained in it (`/api` and `/api/v2`), or that overlaps the static files URL, the media URL or the admin. `/staticky` is accepted next to `/static`.
-2. **Checks the settings.** Empty program, empty entry, null byte in the program, the entry or an argument; `timeout` or `ready_timeout` set to zero; empty variable name or one containing `=`; a `RUNIQUE_PROXY_SECRET` or `RUNIQUE_PROXY_PORT` variable passed through `.env(...)` (Runique sets them itself): build error.
-3. **Picks a free port** on the machine and gives it to the process (`RUNIQUE_PROXY_PORT`): no port to set, no collision.
+2. **Checks the settings.** Empty program, empty entry, null byte in the program, the entry or an argument; `timeout` or `ready_timeout` set to zero; empty variable name or one containing `=`; a `RUNIQUE_SUBPROCESS_SECRET` or `RUNIQUE_SUBPROCESS_PORT` variable passed through `.env(...)` (Runique sets them itself): build error.
+3. **Picks a free port** on the machine and gives it to the process (`RUNIQUE_SUBPROCESS_PORT`): no port to set, no collision.
 4. **Starts the process**, from the folder the application is started from. Program not found: build error.
 5. **Waits for it to listen** (`ready_timeout`), and for it to really be that process, or one of its descendants, listening where the connections go: another program holding the port does not count. No listening in time, or a process that exits and uses up its restarts before: build error, Runique does not start.
 6. **Mounts `/api` and `/api/{*path}`** before the middlewares, which therefore all apply.
@@ -225,9 +225,9 @@ All these errors happen at `build()`, before the server accepts a single request
 
 | Variable or header | Content |
 | --- | --- |
-| `RUNIQUE_PROXY_PORT` (env) | Port to listen on, chosen by Runique |
-| `RUNIQUE_PROXY_SECRET` (env) | Secret drawn at startup |
-| `X-Runique-Proxy-Secret` | The same secret, on every forwarded request |
+| `RUNIQUE_SUBPROCESS_PORT` (env) | Port to listen on, chosen by Runique |
+| `RUNIQUE_SUBPROCESS_SECRET` (env) | Secret drawn at startup |
+| `X-Runique-Subprocess-Secret` | The same secret, on every forwarded request |
 | `X-Runique-User-Id` | Id of the signed-in user (absent for a visitor) |
 | `X-Runique-Username` | Their name, URL-encoded: `decodeURIComponent` |
 | `X-Runique-Rank` | `lambda`, `admin`, `dirigeant` or `superuser` |
@@ -260,7 +260,7 @@ The process environment is **rebuilt from scratch**: it only inherits what the s
 
 ## CSRF
 
-The process does **not** have to check CSRF: a write (anything but `GET`/`HEAD`) only reaches the process with an `X-CSRF-Token` header already checked by the CSRF middleware. The fallback on a `csrf_token` form field, accepted elsewhere in Runique, is closed here: nothing behind the proxy would check that field. A form without the header therefore gets 403.
+The process does **not** have to check CSRF: a write (anything but `GET`/`HEAD`) only reaches the process with an `X-CSRF-Token` header already checked by the CSRF middleware. The fallback on a `csrf_token` form field, accepted elsewhere in Runique, is closed here: nothing behind Runique would check that field. A form without the header therefore gets 403.
 
 Paths declared in `csrf_exempt` go through without a check. If the CSRF middleware is missing, writes are refused (fail closed).
 
@@ -276,7 +276,7 @@ await fetch('/api/items', {
 
 ---
 
-## Proxy response codes
+## Forwarding response codes
 
 | Code | Cause |
 | --- | --- |
@@ -294,17 +294,17 @@ await fetch('/api/items', {
 
 A process that exits is restarted after 1 s, then 2 s, then 4 s…, each time on a **new port**: the freed port may have been taken by another program on the machine. Between two starts, and as long as the new process is not listening, the prefix answers 503. After `max_restarts` failed restarts in a row, it is declared out of service: the prefix answers 503, the rest of the site keeps going. The count starts over once the process has held for 30 s, so that an occasional crash does not end up cutting everything off.
 
-Each connection to the process is checked when it opens: if it does not reach the process started by Runique (or a descendant), it is closed before the first byte (neither request nor secret is sent), and the proxy answers 502.
+Each connection to the process is checked when it opens: if it does not reach the process started by Runique (or a descendant), it is closed before the first byte (neither request nor secret is sent), and Runique answers 502.
 
 Logs (they follow the configured language; here in English):
 
 | Event | Message |
 | --- | --- |
-| Process exited | `proxy: upstream process exited` |
-| Restart | `proxy: restarting the upstream process (1/3) in 1s` |
-| Out of service | `proxy: upstream process stopped for good, its routes answer 503` |
-| Killed on stop | `proxy: the upstream process did not stop within 5s, killed` |
-| Port held by another program | `proxy: the port is held by a process Runique did not start, connection refused` |
+| Process exited | `subprocess: upstream process exited` |
+| Restart | `subprocess: restarting the upstream process (1/3) in 1s` |
+| Out of service | `subprocess: upstream process stopped for good, its routes answer 503` |
+| Killed on stop | `subprocess: the upstream process did not stop within 5s, killed` |
+| Port held by another program | `subprocess: the port is held by a process Runique did not start, connection refused` |
 
 A process that is alive but stuck (no longer listening and not exiting) is not detected: its requests get 504, with no restart.
 

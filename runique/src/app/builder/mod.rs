@@ -6,7 +6,7 @@ mod routes;
 mod start;
 mod static_files;
 mod templates;
-#[cfg(feature = "proxy")]
+#[cfg(feature = "subprocess")]
 mod typescript;
 
 use std::marker::PhantomData;
@@ -18,7 +18,7 @@ use tower_sessions::cookie::time::Duration;
 
 #[cfg(feature = "admin")]
 use super::staging::AdminStaging;
-#[cfg(feature = "proxy")]
+#[cfg(feature = "subprocess")]
 use super::staging::TypeScriptStaging;
 use super::staging::{CoreStaging, MiddlewareStaging, StaticStaging};
 #[cfg(feature = "orm")]
@@ -125,7 +125,7 @@ pub struct RuniqueAppBuilder<S = Fresh> {
     pub(super) admin: AdminStaging,
     pub(super) password_reset: Option<PasswordResetStaging>,
     /// The TypeScript APIs, in the order they were declared.
-    #[cfg(feature = "proxy")]
+    #[cfg(feature = "subprocess")]
     pub(super) typescript: Vec<TypeScriptStaging>,
     pub(super) state: PhantomData<S>,
 }
@@ -148,7 +148,7 @@ impl RuniqueAppBuilder<Fresh> {
             #[cfg(feature = "admin")]
             admin: AdminStaging::new(),
             password_reset: None,
-            #[cfg(feature = "proxy")]
+            #[cfg(feature = "subprocess")]
             typescript: Vec::new(),
             state: PhantomData,
         }
@@ -168,7 +168,7 @@ impl<S> RuniqueAppBuilder<S> {
             #[cfg(feature = "admin")]
             admin: self.admin,
             password_reset: self.password_reset,
-            #[cfg(feature = "proxy")]
+            #[cfg(feature = "subprocess")]
             typescript: self.typescript,
             state: PhantomData,
         }
@@ -473,7 +473,7 @@ impl<S> RuniqueAppBuilder<S> {
 
     // ─── TypeScript API ───────────────────────────────────────────────────────
 
-    #[cfg(feature = "proxy")]
+    #[cfg(feature = "subprocess")]
     pub fn with_typescript(
         mut self,
         prefix: &str,

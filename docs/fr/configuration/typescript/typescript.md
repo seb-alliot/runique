@@ -2,19 +2,19 @@
 
 `with_typescript` sert un préfixe du site (`/api`) par un processus TypeScript (Node, Bun, Deno…) que Runique lance, surveille et arrête avec l'application. Runique sert les pages ; tout ce qui commence par le préfixe est relayé au processus.
 
-Chaque requête traverse d'abord toute la pile de middlewares de Runique (CSRF, sessions, CSP et en-têtes de sécurité, hôtes autorisés, limitation de débit), puis le proxy la relaie.
+Chaque requête traverse d'abord toute la pile de middlewares de Runique (CSRF, sessions, CSP et en-têtes de sécurité, hôtes autorisés, limitation de débit), puis Runique la relaie.
 
 ---
 
 ## Prérequis
 
-- Feature `proxy` : sans elle, `with_typescript` et `runique::proxy` n'existent pas.
-- **Linux ou Windows** uniquement : la feature `proxy` ne compile pas ailleurs (avant chaque connexion, Runique vérifie que le port appartient bien au processus qu'il a lancé, et cette vérification n'est écrite que pour ces deux systèmes).
+- Feature `subprocess` : sans elle, `with_typescript` et `runique::subprocess` n'existent pas.
+- **Linux ou Windows** uniquement : la feature `subprocess` ne compile pas ailleurs (avant chaque connexion, Runique vérifie que le port appartient bien au processus qu'il a lancé, et cette vérification n'est écrite que pour ces deux systèmes).
 - Le programme (`node` par défaut) doit pouvoir exécuter le fichier d'entrée tel quel : Runique lance `programme [arguments] fichier`, sans compilation préalable.
 
 ```toml
 [dependencies]
-runique = { version = "...", features = ["sqlite", "proxy"] }
+runique = { version = "...", features = ["sqlite", "subprocess"] }
 ```
 
 Un seul moteur de base parmi `sqlite`, `postgres` et `mysql`.
@@ -27,7 +27,7 @@ Le symptôme, au démarrage de l'application :
 
 ```text
 TypeError [ERR_UNKNOWN_FILE_EXTENSION]: Unknown file extension ".ts" for …/server/main.ts
-proxy : processus amont arrêté définitivement, ses routes répondent 503
+subprocess : processus amont arrêté définitivement, ses routes répondent 503
 Error: BuildError { failure: ValidationFailed("`with_typescript` : « node server/main.ts » n'écoutait pas sur le port … au bout de 10s"), … }
 ```
 
@@ -101,11 +101,11 @@ C'est tout côté Rust : pas de route à déclarer, pas de processus à gérer.
 import { createServer, type IncomingMessage } from 'node:http';
 import { timingSafeEqual } from 'node:crypto';
 
-const secret = Buffer.from(process.env.RUNIQUE_PROXY_SECRET ?? '');
+const secret = Buffer.from(process.env.RUNIQUE_SUBPROCESS_SECRET ?? '');
 
 // Vrai seulement pour une requête passée par Runique.
 function fromRunique(req: IncomingMessage): boolean {
-  const sent = Buffer.from(String(req.headers['x-runique-proxy-secret'] ?? ''));
+  const sent = Buffer.from(String(req.headers['x-runique-subprocess-secret'] ?? ''));
   return secret.length > 0 && sent.length === secret.length && timingSafeEqual(sent, secret);
 }
 
@@ -125,7 +125,7 @@ const server = createServer((req, res) => {
   res.end(JSON.stringify({ path: req.url, method: req.method, user }));
 });
 
-server.listen(Number(process.env.RUNIQUE_PROXY_PORT), '127.0.0.1');
+server.listen(Number(process.env.RUNIQUE_SUBPROCESS_PORT), '127.0.0.1');
 
 // Runique s'arrête (ou est tué) : stdin se ferme. Finir les requêtes en cours,
 // puis quitter. Au-delà de shutdown_timeout, Runique tue le processus.
@@ -135,7 +135,7 @@ process.stdin.resume();
 
 Trois règles pour ce fichier :
 
-- **Écouter sur `RUNIQUE_PROXY_PORT` et `127.0.0.1`** : le port est choisi par Runique et change à chaque démarrage, y compris à chaque relance.
+- **Écouter sur `RUNIQUE_SUBPROCESS_PORT` et `127.0.0.1`** : le port est choisi par Runique et change à chaque démarrage, y compris à chaque relance.
 - **Vérifier le secret avec `timingSafeEqual`**, jamais avec `===` : une comparaison qui s'arrête au premier caractère faux laisse deviner le secret au temps de réponse. Le secret protège le processus contre un autre programme de la machine qui l'appellerait directement, sans passer par Runique.
 - **Quitter à la fermeture de stdin**, après `server.close` : c'est le signal d'arrêt de Runique, qu'il s'arrête proprement ou soit tué brutalement. Sans cette ligne, le processus est tué au bout de `shutdown_timeout`.
 
@@ -211,8 +211,8 @@ pub fn config(ts: TypeScriptStaging) -> TypeScriptStaging {
 ## Ce que fait `build()`
 
 1. **Vérifie le préfixe.** `api`, `/api` et `/api/` donnent `/api`. Refusés : `/` seul, un segment vide, `.` ou `..`, tout caractère autre que lettres, chiffres, `-`, `_`, `.` et `~` (donc pas de motif de route `{id}` ou `*rest`), un préfixe qui en contient un autre ou y est contenu (`/api` et `/api/v2`), ou qui chevauche l'URL des fichiers statiques, celle des médias ou l'admin. `/staticky` est accepté à côté de `/static`.
-2. **Vérifie les réglages.** Programme vide, entrée vide, octet nul dans le programme, l'entrée ou un argument ; `timeout` ou `ready_timeout` à zéro ; nom de variable vide ou contenant `=` ; variable `RUNIQUE_PROXY_SECRET` ou `RUNIQUE_PROXY_PORT` passée par `.env(...)` (Runique les pose lui-même) : erreur de build.
-3. **Choisit un port libre** de la machine et le donne au processus (`RUNIQUE_PROXY_PORT`) : aucun port à fixer, aucune collision.
+2. **Vérifie les réglages.** Programme vide, entrée vide, octet nul dans le programme, l'entrée ou un argument ; `timeout` ou `ready_timeout` à zéro ; nom de variable vide ou contenant `=` ; variable `RUNIQUE_SUBPROCESS_SECRET` ou `RUNIQUE_SUBPROCESS_PORT` passée par `.env(...)` (Runique les pose lui-même) : erreur de build.
+3. **Choisit un port libre** de la machine et le donne au processus (`RUNIQUE_SUBPROCESS_PORT`) : aucun port à fixer, aucune collision.
 4. **Lance le processus**, depuis le dossier où l'application est démarrée. Programme introuvable : erreur de build.
 5. **Attend qu'il écoute** (`ready_timeout`), et que ce soit bien lui, ou l'un de ses descendants, qui écoute là où vont les connexions : un autre programme qui tiendrait le port ne compte pas. Pas d'écoute à temps, ou processus qui s'arrête et épuise ses relances avant : erreur de build, Runique ne démarre pas.
 6. **Monte `/api` et `/api/{*path}`** avant les middlewares, qui s'appliquent donc tous.
@@ -225,9 +225,9 @@ Toutes ces erreurs arrivent au `build()`, avant que le serveur n'accepte une req
 
 | Variable ou en-tête | Contenu |
 | --- | --- |
-| `RUNIQUE_PROXY_PORT` (env) | Port d'écoute, choisi par Runique |
-| `RUNIQUE_PROXY_SECRET` (env) | Secret tiré au démarrage |
-| `X-Runique-Proxy-Secret` | Le même secret, sur chaque requête relayée |
+| `RUNIQUE_SUBPROCESS_PORT` (env) | Port d'écoute, choisi par Runique |
+| `RUNIQUE_SUBPROCESS_SECRET` (env) | Secret tiré au démarrage |
+| `X-Runique-Subprocess-Secret` | Le même secret, sur chaque requête relayée |
 | `X-Runique-User-Id` | Id de l'utilisateur connecté (absent pour un visiteur) |
 | `X-Runique-Username` | Son nom, encodé façon URL : `decodeURIComponent` |
 | `X-Runique-Rank` | `lambda`, `admin`, `dirigeant` ou `superuser` |
@@ -260,7 +260,7 @@ L'environnement du processus est **reconstruit de zéro** : il n'hérite que de 
 
 ## CSRF
 
-Le processus n'a **pas** à vérifier le CSRF : une écriture (tout sauf `GET`/`HEAD`) n'atteint le processus qu'avec un en-tête `X-CSRF-Token` déjà vérifié par le middleware CSRF. Le repli par champ de formulaire `csrf_token`, accepté ailleurs dans Runique, est fermé ici : rien derrière le proxy ne vérifierait ce champ. Un formulaire sans en-tête reçoit donc 403.
+Le processus n'a **pas** à vérifier le CSRF : une écriture (tout sauf `GET`/`HEAD`) n'atteint le processus qu'avec un en-tête `X-CSRF-Token` déjà vérifié par le middleware CSRF. Le repli par champ de formulaire `csrf_token`, accepté ailleurs dans Runique, est fermé ici : rien derrière Runique ne vérifierait ce champ. Un formulaire sans en-tête reçoit donc 403.
 
 Les chemins déclarés dans `csrf_exempt` passent sans vérification. Si le middleware CSRF est absent, les écritures sont refusées (échec fermé).
 
@@ -276,7 +276,7 @@ await fetch('/api/items', {
 
 ---
 
-## Codes de réponse du proxy
+## Codes de réponse du relais
 
 | Code | Cause |
 | --- | --- |
@@ -294,17 +294,17 @@ await fetch('/api/items', {
 
 Un processus qui s'arrête est relancé après 1 s, puis 2 s, puis 4 s…, chaque fois sur un **nouveau port** : le port libéré a pu être pris par un autre programme de la machine. Entre deux lancements, et tant que le nouveau processus n'écoute pas, le préfixe répond 503. Après `max_restarts` relances ratées de suite, il est déclaré hors service : le préfixe répond 503, le reste du site continue. Le compte repart de zéro si le processus a tenu 30 s, pour qu'un plantage occasionnel ne finisse pas par tout couper.
 
-Chaque connexion vers le processus est vérifiée à l'ouverture : si elle n'atteint pas le processus lancé par Runique (ou un descendant), elle est fermée avant le premier octet (ni requête ni secret ne part), et le proxy répond 502.
+Chaque connexion vers le processus est vérifiée à l'ouverture : si elle n'atteint pas le processus lancé par Runique (ou un descendant), elle est fermée avant le premier octet (ni requête ni secret ne part), et Runique répond 502.
 
 Journaux (ils suivent la langue configurée ; ici en français) :
 
 | Événement | Message |
 | --- | --- |
-| Processus arrêté | `proxy : le processus amont s'est arrêté` |
-| Relance | `proxy : relance du processus amont (1/3) dans 1s` |
-| Hors service | `proxy : processus amont arrêté définitivement, ses routes répondent 503` |
-| Tué à l'arrêt | `proxy : le processus amont ne s'est pas arrêté en 5s, il a été tué` |
-| Port tenu par un autre programme | `proxy : le port est tenu par un processus que Runique n'a pas lancé, connexion refusée` |
+| Processus arrêté | `subprocess : le processus amont s'est arrêté` |
+| Relance | `subprocess : relance du processus amont (1/3) dans 1s` |
+| Hors service | `subprocess : processus amont arrêté définitivement, ses routes répondent 503` |
+| Tué à l'arrêt | `subprocess : le processus amont ne s'est pas arrêté en 5s, il a été tué` |
+| Port tenu par un autre programme | `subprocess : le port est tenu par un processus que Runique n'a pas lancé, connexion refusée` |
 
 Un processus vivant mais bloqué (qui n'écoute plus et ne quitte pas) n'est pas détecté : ses requêtes reçoivent 504, sans relance.
 

@@ -13,14 +13,14 @@ impl<P> RuniqueAppBuilder<P> {
         self.statics.validate()?;
         #[cfg(feature = "admin")]
         self.admin.validate()?;
-        #[cfg(feature = "proxy")]
+        #[cfg(feature = "subprocess")]
         self.validate_typescript()?;
         self.cross_validate()
     }
 
     /// The TypeScript prefixes against each other and the paths Runique
     /// serves itself.
-    #[cfg(feature = "proxy")]
+    #[cfg(feature = "subprocess")]
     fn validate_typescript(&self) -> Result<(), BuildError> {
         let statics = &self.config.static_files;
         #[allow(unused_mut)]

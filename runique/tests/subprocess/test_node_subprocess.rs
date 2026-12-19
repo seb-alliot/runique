@@ -1,4 +1,4 @@
-//! `runique::proxy` end to end: the CSRF and session middlewares in front, a
+//! `runique::subprocess` end to end: the CSRF and session middlewares in front, a
 //! real Node process behind, started by `Upstream::spawn`. Skipped (with a
 //! message) where `node` isn't installed.
 use std::{process::Stdio, sync::Arc, time::Duration};
@@ -14,7 +14,7 @@ use axum::{
 use runique::{
     engine::RuniqueEngine,
     middleware::security::csrf::csrf_middleware,
-    proxy::{SECRET_HEADER, Upstream},
+    subprocess::{SECRET_HEADER, Upstream},
     tokio::process::Command,
 };
 use tower::ServiceExt;
@@ -22,15 +22,15 @@ use tower_sessions::{MemoryStore, SessionManagerLayer};
 
 use crate::helpers::server::build_engine;
 
-/// Answers every request with what it received; checks the proxy's secret in
+/// Answers every request with what it received; checks the secret in
 /// constant time; exits when its stdin closes (Runique gone).
 const SERVER: &str = r#"
 import { createServer } from 'node:http';
 import { timingSafeEqual } from 'node:crypto';
 
-const secret = Buffer.from(process.env.RUNIQUE_PROXY_SECRET ?? '');
+const secret = Buffer.from(process.env.RUNIQUE_SUBPROCESS_SECRET ?? '');
 const fromRunique = (req) => {
-  const sent = Buffer.from(String(req.headers['x-runique-proxy-secret'] ?? ''));
+  const sent = Buffer.from(String(req.headers['x-runique-subprocess-secret'] ?? ''));
   return sent.length === secret.length && timingSafeEqual(sent, secret);
 };
 
@@ -48,7 +48,7 @@ createServer((req, res) => {
       sawSecretKey: process.env.SECRET_KEY !== undefined,
     }));
   });
-}).listen(Number(process.env.RUNIQUE_PROXY_PORT), '127.0.0.1');
+}).listen(Number(process.env.RUNIQUE_SUBPROCESS_PORT), '127.0.0.1');
 
 process.stdin.on('close', () => process.exit(0));
 process.stdin.resume();
@@ -112,7 +112,7 @@ async fn node_behind_runique_gets_only_checked_requests() {
         eprintln!("node absent: test skipped");
         return;
     }
-    let dir = std::env::temp_dir().join(format!("runique-proxy-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("runique-subprocess-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let script = dir.join("server.mjs");
     std::fs::write(&script, SERVER).unwrap();
@@ -146,7 +146,7 @@ async fn node_behind_runique_gets_only_checked_requests() {
     assert_eq!(seen["sawSecretKey"], true, "set explicitly on the command");
 
     // A form without X-CSRF-Token: the CSRF middleware lets it through,
-    // counting on `request.form()`; the proxy refuses it.
+    // counting on `request.form()`; `forward` refuses it.
     let form = Request::post("/api/items")
         .header(header::COOKIE, &session)
         .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
@@ -203,6 +203,9 @@ async fn node_behind_runique_gets_only_checked_requests() {
         }
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
-    assert!(closed, "node still listening after the proxy was dropped");
+    assert!(
+        closed,
+        "node still listening after the upstream was dropped"
+    );
     let _ = std::fs::remove_dir_all(dir);
 }

@@ -4,16 +4,16 @@ pub mod aliases;
 mod debug_templates_dirs;
 mod dev_templates;
 mod files_or_answer;
-#[cfg(feature = "proxy")]
+#[cfg(feature = "subprocess")]
 mod free_port;
 mod hashed;
 #[cfg(test)]
 mod multipart_request;
-#[cfg(all(test, feature = "proxy"))]
+#[cfg(all(test, feature = "subprocess"))]
 mod node_installed;
 #[cfg(test)]
 mod owned_pairs;
-#[cfg(feature = "proxy")]
+#[cfg(feature = "subprocess")]
 mod owned_port;
 mod read_text_field;
 mod render_group;
@@ -34,16 +34,16 @@ pub use aliases::*;
 pub(crate) use debug_templates_dirs::debug_templates_dirs;
 pub(crate) use dev_templates::dev_templates;
 pub(crate) use files_or_answer::files_or_answer;
-#[cfg(feature = "proxy")]
+#[cfg(feature = "subprocess")]
 pub(crate) use free_port::free_port;
 pub(crate) use hashed::hashed;
 #[cfg(test)]
 pub(crate) use multipart_request::multipart_request;
-#[cfg(all(test, feature = "proxy"))]
+#[cfg(all(test, feature = "subprocess"))]
 pub(crate) use node_installed::node_installed;
 #[cfg(test)]
 pub(crate) use owned_pairs::owned_pairs;
-#[cfg(feature = "proxy")]
+#[cfg(feature = "subprocess")]
 pub(crate) use owned_port::{owned_connection, owned_port};
 pub(crate) use read_text_field::read_text_field;
 pub(crate) use render_group::render_group;

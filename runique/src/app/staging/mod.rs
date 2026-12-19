@@ -5,7 +5,7 @@ mod applicator;
 pub mod core;
 pub mod middleware;
 pub mod statics;
-#[cfg(feature = "proxy")]
+#[cfg(feature = "subprocess")]
 pub mod typescript;
 
 pub use core::CoreStaging;
@@ -14,5 +14,5 @@ pub use core::CoreStaging;
 pub use admin::AdminStaging;
 pub use middleware::MiddlewareStaging;
 pub use statics::StaticStaging;
-#[cfg(feature = "proxy")]
+#[cfg(feature = "subprocess")]
 pub use typescript::TypeScriptStaging;

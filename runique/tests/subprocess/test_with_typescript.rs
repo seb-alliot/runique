@@ -25,9 +25,9 @@ const SERVER: &str = r#"
 import { createServer } from 'node:http';
 import { timingSafeEqual } from 'node:crypto';
 
-const secret = Buffer.from(process.env.RUNIQUE_PROXY_SECRET ?? '');
+const secret = Buffer.from(process.env.RUNIQUE_SUBPROCESS_SECRET ?? '');
 const fromRunique = (req) => {
-  const sent = Buffer.from(String(req.headers['x-runique-proxy-secret'] ?? ''));
+  const sent = Buffer.from(String(req.headers['x-runique-subprocess-secret'] ?? ''));
   return secret.length > 0 && sent.length === secret.length && timingSafeEqual(sent, secret);
 };
 
@@ -35,7 +35,7 @@ createServer((req, res) => {
   if (req.url === '/api/crash') process.exit(1);
   res.writeHead(200, { 'Content-Type': 'application/json' });
   res.end(JSON.stringify({ fromRunique: fromRunique(req), url: req.url, pid: process.pid }));
-}).listen(Number(process.env.RUNIQUE_PROXY_PORT), '127.0.0.1');
+}).listen(Number(process.env.RUNIQUE_SUBPROCESS_PORT), '127.0.0.1');
 
 process.stdin.on('close', () => process.exit(0));
 process.stdin.resume();
@@ -111,7 +111,7 @@ async fn the_prefix_is_served_by_node_behind_every_middleware() {
         assert_eq!(body["fromRunique"], true);
     }
 
-    // A form posted without token: the proxy refuses it.
+    // A form posted without token: `forward` refuses it.
     let form = Request::post("/api/items")
         .header("content-type", "application/x-www-form-urlencoded")
         .body(Body::from("a=1"))

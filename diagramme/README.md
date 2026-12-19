@@ -97,7 +97,7 @@ sont consolidées dans [anomalies.md](anomalies.md) avec sévérité (🔴 bloqu
 | runique_dsl | uml/derive_form/proc-macro |
 | makemigrations (`runique_cli`) | flux/auth-session-et-makemigrations (séquence relue le 2026-12-13) ; uml/migration périmé |
 | schema (`ModelSchema`, `ColumnDef`) | uml/migration/schema-et-diff (partie schema, non relue) |
-| acme, proxy | non couverts |
+| acme, subprocess | non couverts |
 | middleware session / sécurité | uml/middleware |
 | tables eihwaz_* | merise/modele-donnees |
 

@@ -3,7 +3,7 @@
     "bad_request": "Bad Request",
     "slot_collision": "Runique middleware slot collision: '{}' and '{}' both claim slot {}. Register fewer custom middlewares or give this one an explicit slot.",
     "forbidden_redirect": "Forbidden redirect",
-    "proxy_not_loopback": "Proxy target {} is not a loopback address: only 127.0.0.1 or ::1 are accepted"
+    "subprocess_not_loopback": "Subprocess address {} is not a loopback address: only 127.0.0.1 or ::1 are accepted"
   },
   "log": {
     "middleware_stack": "middleware stack",
@@ -13,16 +13,16 @@
     "honeypot_field_name_insert_into_session": "honeypot field name insert into session failed",
     "open_redirect_blocked": "open redirect blocked",
     "rate_limited": "rate limited",
-    "proxy_csrf_header_required": "proxy: write request without X-CSRF-Token refused",
-    "proxy_unreachable": "proxy: upstream unreachable",
-    "proxy_not_owned": "proxy: the port is held by a process Runique did not start, connection refused",
-    "proxy_timeout": "proxy: upstream did not answer in time",
-    "proxy_body_too_large": "proxy: request body over the limit",
-    "proxy_spawn_failed": "proxy: could not start the upstream process",
-    "proxy_exited": "proxy: upstream process exited",
-    "proxy_restarting": "proxy: restarting the upstream process ({}/{}) in {}",
-    "proxy_gave_up": "proxy: upstream process stopped for good, its routes answer 503",
-    "proxy_killed_at_stop": "proxy: the upstream process did not stop within {}, killed"
+    "subprocess_csrf_header_required": "subprocess: write request without X-CSRF-Token refused",
+    "subprocess_unreachable": "subprocess: upstream unreachable",
+    "subprocess_not_owned": "subprocess: the port is held by a process Runique did not start, connection refused",
+    "subprocess_timeout": "subprocess: upstream did not answer in time",
+    "subprocess_body_too_large": "subprocess: request body over the limit",
+    "subprocess_spawn_failed": "subprocess: could not start the upstream process",
+    "subprocess_exited": "subprocess: upstream process exited",
+    "subprocess_restarting": "subprocess: restarting the upstream process ({}/{}) in {}",
+    "subprocess_gave_up": "subprocess: upstream process stopped for good, its routes answer 503",
+    "subprocess_killed_at_stop": "subprocess: the upstream process did not stop within {}, killed"
   },
   "label": {
     "no_host": "<no host>",

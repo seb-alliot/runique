@@ -70,7 +70,7 @@ async fn until(limit: Duration, mut done: impl FnMut() -> bool) -> bool {
 }
 
 #[tokio::test]
-async fn three_restarts_then_the_proxy_answers_503() {
+async fn three_restarts_then_runique_answers_503() {
     let (upstream, starts) = crashing(fast(3, Duration::from_secs(3600)));
     assert!(until(Duration::from_secs(10), || upstream.is_down()).await);
     assert_eq!(starts.load(Ordering::SeqCst), 4, "first start + 3 restarts");
@@ -279,7 +279,7 @@ fn never_listens() -> Command {
     }
 }
 
-/// Node listening on `RUNIQUE_PROXY_PORT`: `real` to everything, exits on
+/// Node listening on `RUNIQUE_SUBPROCESS_PORT`: `real` to everything, exits on
 /// `/crash` without answering.
 fn node_server() -> Command {
     let mut command = Command::new("node");
@@ -288,7 +288,7 @@ fn node_server() -> Command {
         "require('node:http').createServer((req, res) => {
             if (req.url === '/crash') process.exit(1);
             res.end('real');
-        }).listen(Number(process.env.RUNIQUE_PROXY_PORT), '127.0.0.1');",
+        }).listen(Number(process.env.RUNIQUE_SUBPROCESS_PORT), '127.0.0.1');",
     ]);
     command
 }

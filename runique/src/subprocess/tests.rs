@@ -1,4 +1,4 @@
-//! The proxy against a real upstream on a loopback port: what reaches it, what
+//! `Upstream` against a real program on a loopback port: what reaches it, what
 //! is refused before it, and what comes back.
 use std::{collections::BTreeMap, net::SocketAddr, time::Duration};
 
@@ -9,7 +9,9 @@ use axum::{
     response::IntoResponse,
     routing::any,
 };
-use runique_i18n::keys::framework::middleware::log::{PROXY_NOT_OWNED, PROXY_UNREACHABLE};
+use runique_i18n::keys::framework::middleware::log::{
+    SUBPROCESS_NOT_OWNED, SUBPROCESS_UNREACHABLE,
+};
 
 use super::*;
 use crate::{
@@ -596,7 +598,7 @@ fn the_refusals_print_their_message() {
     assert_eq!(
         printed,
         tf(
-            runique_i18n::keys::framework::middleware::error::PROXY_NOT_LOOPBACK,
+            runique_i18n::keys::framework::middleware::error::SUBPROCESS_NOT_LOOPBACK,
             &[addr.to_string()],
         )
         .to_string()
@@ -606,7 +608,7 @@ fn the_refusals_print_their_message() {
     assert!(!printed.is_empty());
     assert_eq!(
         printed,
-        t(runique_i18n::keys::framework::middleware::log::PROXY_NOT_OWNED).to_string()
+        t(runique_i18n::keys::framework::middleware::log::SUBPROCESS_NOT_OWNED).to_string()
     );
 }
 
@@ -665,8 +667,8 @@ async fn a_port_held_by_another_process_is_502_logged_as_not_owned() {
     let _ = other.kill();
     let _ = other.wait();
     assert_eq!(status, StatusCode::BAD_GATEWAY);
-    assert!(logged.contains(&*t(PROXY_NOT_OWNED)), "{logged}");
-    assert!(!logged.contains(&*t(PROXY_UNREACHABLE)), "{logged}");
+    assert!(logged.contains(&*t(SUBPROCESS_NOT_OWNED)), "{logged}");
+    assert!(!logged.contains(&*t(SUBPROCESS_UNREACHABLE)), "{logged}");
 }
 
 #[tokio::test]
@@ -677,6 +679,6 @@ async fn an_upstream_that_does_not_answer_is_logged_as_unreachable() {
     let api = Upstream::new(addr).unwrap();
     let (status, logged) = forwarded_and_logged(&api, request(Method::GET, "/echo", "")).await;
     assert_eq!(status, StatusCode::BAD_GATEWAY);
-    assert!(logged.contains(&*t(PROXY_UNREACHABLE)), "{logged}");
-    assert!(!logged.contains(&*t(PROXY_NOT_OWNED)), "{logged}");
+    assert!(logged.contains(&*t(SUBPROCESS_UNREACHABLE)), "{logged}");
+    assert!(!logged.contains(&*t(SUBPROCESS_NOT_OWNED)), "{logged}");
 }
