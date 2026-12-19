@@ -738,7 +738,7 @@ mod tests {
     #[test]
     fn every_instruction_is_written_by_its_own_function() {
         with_cases!(|cases| {
-            assert_eq!(cases.len(), 27);
+            assert_eq!(cases.len(), 28);
             for case in &cases {
                 assert!(!case.written.is_empty(), "{}", case.name);
                 assert_eq!(write(&case.instruction), case.written, "{}", case.name);
