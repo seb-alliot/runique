@@ -58,7 +58,6 @@ quote.workspace = true
 proc-macro2.workspace = true
 
 # Console: the superuser's questions, the destructive changes' report.
-crossterm.workspace = true
 dialoguer.workspace = true
 
 # The superuser's password: the same algorithms as the framework.

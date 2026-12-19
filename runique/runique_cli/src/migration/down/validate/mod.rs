@@ -22,7 +22,8 @@ pub(super) fn one_value_fits(undone: &[Undone], to_fill: &[RowsToFill]) -> Resul
             continue;
         };
         let alone = found.rows == 1;
-        if !takes_one_value(column) && !(alone && takes_one_value(&not_unique(column))) {
+        let fits = takes_one_value(column) || (alone && takes_one_value(&not_unique(column)));
+        if !fits {
             return Err(Refusal::new(
                 runique_i18n::keys::cli::migrate::error::DOWN_NO_COMMON_VALUE,
                 [table, &column.name],
