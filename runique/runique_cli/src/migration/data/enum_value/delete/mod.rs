@@ -11,6 +11,8 @@ mod write;
 pub use delete_enum_value::DeleteEnumValue;
 pub use execute::execute;
 pub(crate) use find::find;
+pub(super) use postgres::merge_in_type;
+pub(super) use rows::{holds, merge_rows};
 pub(crate) use write::write;
 
 #[cfg(all(test, any(feature = "sqlite", feature = "postgres", feature = "mysql")))]

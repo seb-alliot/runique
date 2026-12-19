@@ -21,6 +21,16 @@
     "cargo_missing": "Impossibile avviare cargo. Rust è installato e cargo è nel PATH?",
     "failed": "Il crate delle migrazioni non è riuscito su 'migrate {}' (codice di uscita: {}).",
     "changed_from_kept": "{}: non è stato possibile rimuovere da questo file i `changed_from` applicati. Rimuovili a mano.",
-    "engine_defaulted": "Né DATABASE_URL né DB_ENGINE indicano un motore conosciuto: il crate delle migrazioni usa SQLite. Cambia la feature di runique in '{}' se necessario."
+    "engine_defaulted": "Né DATABASE_URL né DB_ENGINE indicano un motore conosciuto: il crate delle migrazioni usa SQLite. Cambia la feature di runique in '{}' se necessario.",
+    "column_without_value": "Tabella `{}`: la colonna «{}» torna obbligatoria, e alcune righe non hanno un valore.\nNon è stato dato alcun valore per loro. Eseguite `runique migration down` in un terminale: il comando lo chiede.",
+    "enum_rows_without_value": "Enum `{}`: alcune righe hanno il valore «{}», che esce dall'enum.\nNon è stato dato alcun valore per loro. Eseguite `runique migration down` in un terminale: il comando lo chiede.",
+    "down_values_missing": "Alcune righe hanno bisogno di un valore, e non ne è stato dato nessuno:\n{}\nEseguite `runique migration down` in un terminale e rispondete alle domande. Nulla è stato annullato.",
+    "down_no_common_value": "Tabella `{}`: la colonna «{}» torna obbligatoria, ma nessun valore va bene per tutte le righe che non ne hanno. Date a queste righe il loro valore, poi rieseguite il comando. Nulla è stato annullato.",
+    "down_value_held": "«{}» è già in una riga della tabella `{}`, e la sua colonna «{}» è unica. Nulla è stato annullato."
+  },
+  "label": {
+    "down_required_column": "Tabella `{}`: la colonna «{}» torna obbligatoria, e {} riga/righe non hanno un valore",
+    "down_enum_value": "Enum `{}`: alcune righe hanno il valore «{}», che esce dall'enum. Il valore che prendono",
+    "down_stop": "Fermarsi: nulla viene annullato"
   }
 }

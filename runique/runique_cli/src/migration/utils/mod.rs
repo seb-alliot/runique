@@ -7,7 +7,9 @@
 //! followed, the snapshot of a thing under its name or its former one, and
 //! the folder of the errors (`error_file`), and the indexes MySQL asks for
 //! (`mysql_indexes`), the renames that
-//! hold (`valid_renames`) and the order they can run in (`rename_steps`).
+//! hold (`valid_renames`) and the order they can run in (`rename_steps`),
+//! whether a table has a row (`has_rows`) and the values typed for
+//! `migration down` (`given_values`).
 mod action_and_name;
 mod brought_in_line;
 mod couple;
@@ -18,6 +20,8 @@ mod engine_of_backend;
 mod enum_name_of;
 mod error_file;
 mod following_renamed_enums;
+pub(crate) mod given_values;
+mod has_rows;
 mod journal;
 mod launch;
 pub(crate) mod lib_file;
@@ -53,6 +57,7 @@ pub(crate) use error_file::{
     DOWN, MAKEMIGRATIONS, UP, error_files, errors_dir, previous_files, same_name,
 };
 pub(crate) use following_renamed_enums::following_renamed_enums;
+pub(crate) use has_rows::has_rows;
 pub(crate) use journal::journal;
 pub(crate) use launch::{launch_crate, run_migrator};
 pub(crate) use max_name_length::MAX_NAME_LENGTH;

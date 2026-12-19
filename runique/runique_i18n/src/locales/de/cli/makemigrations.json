@@ -5,7 +5,7 @@
     "long_identifier_detected": "Generierte SQL-Bezeichner sind zu lang (MySQL-Limit: 64 Zeichen):",
     "long_identifier_rename_required": "Kürzen Sie die betroffenen Tabellen-/Spaltennamen — Runique kürzt Bezeichner nicht automatisch.",
     "applied_unknown": "Diese Migrationen sind in der Datenbank eingetragen, fehlen aber in lib.rs:\n  {}\nDiese Datenbank gehört zu einem anderen Projekt, oder Migrationsdateien wurden gelöscht. Es wurde nichts geschrieben.",
-    "migrations_waiting": "Diese Migrationen sind noch nicht angewendet oder nicht abgeschlossen:\n  {}\nFühren Sie zuerst `runique migration up` aus: makemigrations überschreibt nie eine Migration. Es wurde nichts geschrieben.",
+    "migrations_waiting": "Diese Migrationen sind auf dieser Datenbank nicht angewendet oder nicht abgeschlossen:\n  {}\nFühren Sie zuerst `runique migration up` aus. Es wurde nichts geschrieben.",
     "snapshot_unreadable": "Der Snapshot {} ist unlesbar oder kein Snapshot. Es wurde nichts geschrieben.",
     "snapshot_misnamed": "Der Snapshot {} beschreibt die Tabelle `{}`: Sein Dateiname muss dem der Tabelle entsprechen. Es wurde nichts geschrieben.",
     "enum_snapshot_misnamed": "Der Snapshot {} beschreibt das Enum `{}`: Sein Dateiname muss dem des Enums entsprechen. Es wurde nichts geschrieben.",
@@ -57,7 +57,9 @@
     "destructive_table": "Tabelle `{}`, destruktive Änderungen:",
     "no_common_value": "Tabelle `{}`: Kein einzelner Wert passt zu allen Zeilen der neuen Pflichtspalte „{}“. Die Tabelle wird pausiert. Fügen Sie die Spalte zuerst als `nullable` hinzu, füllen Sie sie und machen Sie sie dann zur Pflichtspalte.",
     "refused_tables": "Für diesen Lauf pausiert, destruktive Änderungen abgelehnt: {}",
-    "followed_table": "  {}: ebenfalls pausiert, sie hängt von {} ab"
+    "followed_table": "  {}: ebenfalls pausiert, sie hängt von {} ab",
+    "waiting_removed": "{} nie angewendete Migration(en) entfernt: Es gibt nichts mehr zu migrieren.",
+    "waiting_unchanged": "{} ausstehende Migration(en), unverändert: Es wurde nichts neu geschrieben."
   },
   "hint": {
     "apply": "Wenden Sie die ausstehenden Migrationen an mit: runique migration up"

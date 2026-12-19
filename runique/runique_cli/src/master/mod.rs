@@ -35,7 +35,7 @@ type Cargo<'a> = Box<dyn FnOnce() -> Result<String> + 'a>;
 pub(crate) struct BuilderMaster<'a> {
     env: Env<'a>,
     cargo: Cargo<'a>,
-    /// Who answers the question per table of `makemigrations`: no one
+    /// Who answers the questions of `makemigrations` and `migration down`: no one
     /// unless given, so that nothing waits on a terminal by default.
     console: Console,
     /// Who answers the questions of `create-superuser`.
@@ -61,7 +61,7 @@ impl<'a> BuilderMaster<'a> {
         self
     }
 
-    /// Who answers the question per table of `makemigrations`.
+    /// Who answers the questions of `makemigrations` and `migration down`.
     pub(crate) fn console(mut self, console: Console) -> Self {
         self.console = console;
         self

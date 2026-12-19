@@ -2,7 +2,10 @@ use super::cast::cast;
 use crate::migration::{
     data::{
         alter_table,
-        column::{col_type_method, create::default_value, default_of, drop_unique, fill_rows},
+        column::{
+            Fill, col_type_method, create::default_value, default_of, drop_unique, fill_empty_rows,
+            fill_rows,
+        },
         enum_column::enum_column_type,
         runtime_call_lines, text, unless_sqlite,
     },
@@ -84,14 +87,13 @@ fn retype_postgres(table: &str, from: &ParsedColumn, to: &ParsedColumn, rest: &s
 }
 
 /// A column that changes from `from` to `to`. One that becomes required has
-/// its empty rows filled first, with the value given by the developer or its
-/// default. With a new type or length, the column takes it while still
+/// its empty rows filled first, with the value given by the developer, its
+/// default, or the value `migration down` asks for. With a new type or length, the column takes it while still
 /// nullable: only then does it hold the value.
 pub(crate) fn write(table: &str, from: &ParsedColumn, to: &ParsedColumn) -> String {
-    let Some(value) = empty_rows_take(from, to) else {
+    let Some(filled) = empty_rows_filled(table, from, to) else {
         return redefine(table, from, to);
     };
-    let filled = fill_rows(table, &to.name, &value, true, "        ");
     if definition(from) == definition(to) {
         return format!("{filled}{}", redefine(table, from, to));
     }
@@ -106,13 +108,18 @@ pub(crate) fn write(table: &str, from: &ParsedColumn, to: &ParsedColumn) -> Stri
     )
 }
 
-/// What the rows without a value take when the column becomes required;
+/// The rows without a value given one, when the column becomes required;
 /// `None` when it doesn't, or when nothing was given and it has no default.
-fn empty_rows_take(from: &ParsedColumn, to: &ParsedColumn) -> Option<String> {
+fn empty_rows_filled(table: &str, from: &ParsedColumn, to: &ParsedColumn) -> Option<String> {
     if !from.nullable || to.nullable {
         return None;
     }
-    to.fill.clone().or_else(|| default_value(to))
+    let value = match &to.fill {
+        Some(Fill::AskedByDown) => return Some(fill_empty_rows::write(table, to)),
+        Some(Fill::Given(value)) => value.clone(),
+        None => default_value(to)?,
+    };
+    Some(fill_rows(table, &to.name, &value, true, "        "))
 }
 
 /// A column redefined, from what it was (`from`) to what it is (`to`): its
@@ -238,7 +245,7 @@ mod tests {
     fn the_empty_rows_are_filled_before_the_column_is_required() {
         let column = |nullable, default: Option<&str>, given: Option<&str>| ParsedColumn {
             nullable,
-            fill: given.map(str::to_string),
+            fill: given.map(|value| Fill::Given(value.to_string())),
             ..with_default(default)
         };
         let given = r#"Expr::val("given")"#;
@@ -280,13 +287,14 @@ mod tests {
     // The value is one of the new type, or may only fit the new length.
     #[test]
     fn a_new_type_or_length_comes_before_the_value() {
+        let (seven, longer_text) = ("Expr::val(7i64)", r#"Expr::val("longer")"#);
         let to = ParsedColumn {
-            fill: Some("Expr::val(7i64)".into()),
+            fill: Some(Fill::Given(seven.into())),
             max_length: None,
             ..typed(ColumnType::Integer, None)
         };
         let longer = ParsedColumn {
-            fill: Some(r#"Expr::val("longer")"#.into()),
+            fill: Some(Fill::Given(longer_text.into())),
             max_length: Some(10),
             ..with_default(None)
         };
@@ -295,7 +303,7 @@ mod tests {
             max_length: Some(3),
             ..with_default(None)
         };
-        for to in [to, longer] {
+        for (to, value) in [(to, seven), (longer, longer_text)] {
             let nullable = ParsedColumn {
                 nullable: true,
                 ..to.clone()
@@ -305,11 +313,41 @@ mod tests {
                 format!(
                     "{}{}{}",
                     redefine("books", &from, &nullable),
-                    empty_filled(to.fill.as_deref().unwrap()),
+                    empty_filled(value),
                     redefine("books", &nullable, &to)
                 )
             );
         }
+    }
+
+    // Made required again by `down`: the value is asked for, under the new
+    // type; nothing is asked when the column stays nullable.
+    #[test]
+    fn a_column_made_required_again_asks_for_its_value() {
+        let asked = |nullable| ParsedColumn {
+            nullable,
+            fill: Some(Fill::AskedByDown),
+            ..typed(ColumnType::Integer, None)
+        };
+        let from = ParsedColumn {
+            nullable: true,
+            ..with_default(None)
+        };
+        let to = asked(false);
+        let nullable = asked(true);
+        assert_eq!(
+            write("books", &from, &to),
+            format!(
+                "{}{}{}",
+                redefine("books", &from, &nullable),
+                fill_empty_rows::write("books", &to),
+                redefine("books", &nullable, &to)
+            )
+        );
+        assert_eq!(
+            write("books", &from, &nullable),
+            redefine("books", &from, &nullable)
+        );
     }
 
     // The type changes once the uniqueness is gone, and a uniqueness that

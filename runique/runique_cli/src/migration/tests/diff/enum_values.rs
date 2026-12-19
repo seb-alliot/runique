@@ -76,7 +76,12 @@ fn enum_value_addition_is_detected() {
         created.0,
         [Create::EnumValue(CreateEnumValue {
             enum_name: "status".into(),
-            value: "Archived".into()
+            value: "Archived".into(),
+            former_values: vec!["Draft".into(), "Published".into()],
+            places: vec![EnumPlace {
+                table: "post".into(),
+                column: "status".into(),
+            }],
         })]
     );
     assert!(renamed.0.is_empty() && deleted.0.is_empty());
@@ -130,7 +135,12 @@ fn a_value_changed_without_a_declaration_is_one_dropped_and_one_added() {
         created.0,
         [Create::EnumValue(CreateEnumValue {
             enum_name: "status".into(),
-            value: "Release".into()
+            value: "Release".into(),
+            former_values: vec!["Draft".into(), "Published".into()],
+            places: vec![EnumPlace {
+                table: "post".into(),
+                column: "status".into(),
+            }],
         })]
     );
     assert_eq!(

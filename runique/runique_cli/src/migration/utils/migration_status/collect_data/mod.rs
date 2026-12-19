@@ -70,7 +70,7 @@ impl CollectMigrationStatus {
 /// The content of the file of `module`, a module `lib.rs` declares: a
 /// refusal about the file when it is missing or can't be read, for its mark
 /// would be unknown.
-fn module_file(migrations_path: &str, module: &str) -> Result<String> {
+pub(crate) fn module_file(migrations_path: &str, module: &str) -> Result<String> {
     let path = format!("{migrations_path}/{module}.rs");
     fs::read_to_string(&path).with_context(|| {
         Refusal::new(

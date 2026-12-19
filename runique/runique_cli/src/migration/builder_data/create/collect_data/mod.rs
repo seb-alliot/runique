@@ -238,6 +238,7 @@ mod tests {
         CreateEnumValue {
             enum_name: enum_name.into(),
             value: value.into(),
+            ..CreateEnumValue::default()
         }
     }
 

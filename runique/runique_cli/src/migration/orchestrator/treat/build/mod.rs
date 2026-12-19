@@ -52,11 +52,13 @@ pub(crate) use migration_file::migration_file;
 use wrap_in_file::wrap_in_file;
 pub(in crate::migration::orchestrator) use written::written;
 
-/// The files of a run, built: the plan they were built from, and the
-/// files themselves, in the order of the plan.
+/// The files of a run, built: the plan they were built from, the files
+/// themselves, in the order of the plan, and what becomes of the migrations
+/// never applied.
 pub(crate) struct Migration {
     pub(crate) plan: ExecutionPlan,
     pub(crate) files: Plan,
+    pub(crate) waiting: Waiting,
 }
 
 impl ExecutionPlan {
@@ -71,7 +73,11 @@ impl ExecutionPlan {
             orchestrator.migrations_path(),
             orchestrator.enum_storage(),
         );
-        Migration { plan: self, files }
+        Migration {
+            plan: self,
+            files,
+            waiting: Waiting::None,
+        }
     }
 }
 

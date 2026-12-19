@@ -18,6 +18,8 @@ pub(crate) fn find(
     .map(|value| CreateEnumValue {
         enum_name: current.name.clone(),
         value,
+        former_values: previous.values.clone(),
+        places: previous.places.clone(),
     })
     .collect()
 }

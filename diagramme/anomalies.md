@@ -24,7 +24,6 @@ Repris le 2026-12-19. Description, preuve et fichier de chaque cas :
 
 | ID | Sév. | Moteur | Sens | Anomalie |
 |----|------|--------|------|----------|
-| **M-B6** | 🟠 | tous | `down` | pas de valeur pour une colonne obligatoire recréée, un `nullable` redevenu obligatoire, une valeur d'enum ajoutée |
 | **M-C4** | 🟡 | tous | `makemigrations` | snapshot d'enum illisible : la raison est perdue (`.ok()` dans [read_all_enum_snapshots.rs](../runique/runique_cli/src/migration/builder_data/read/collect_data/snapshots/read_all_enum_snapshots.rs)) |
 
 ## Documentation : pas de défaut de code
@@ -32,7 +31,6 @@ Repris le 2026-12-19. Description, preuve et fichier de chaque cas :
 | ID | Défaut | Localisation | Piste |
 |----|--------|--------------|-------|
 | **D4/S4** | `eihwaz_sessions` porte deux identifiants, `cookie_id` (unique) et `session_id`, sans explication dans la doc | [auth/migrations_table.rs](../runique/src/auth/migrations_table.rs) (`create_eihwaz_sessions_table`) | documenter le rôle de chacun |
-| **M-C1** | *Lu.* Doc de `orchestrator::run` : un nouveau run « takes the place of the migrations still waiting ». En réalité `validate_waiting` refuse dès qu'une migration est `NeverApplied`, `NotAppliedHere` ou `NotFinished` | [orchestrator/mod.rs](../runique/runique_cli/src/migration/orchestrator/mod.rs), [builder_data/read/validate/waiting/mod.rs](../runique/runique_cli/src/migration/builder_data/read/validate/waiting/mod.rs) | corriger le commentaire |
 
 ## Nommage : pas de défaut de logique
 
@@ -71,6 +69,7 @@ Runique ; ne pas le re-signaler comme tel.
 | **DUP1** | `to_snake_case` en trois versions | Une seule fonction, `snake_case` ([runique_dsl/src/transform_name.rs](../runique/runique_dsl/src/transform_name.rs)), utilisée par le CLI |
 | **DC2** | `detect_col_type_builder` : code mort | La fonction n'existe plus (ancien `runique/src/migration/` supprimé) |
 | **M-B10** à **M-B19** | Colonne unique sous SQLite, enum renommé en défaut, enum laissé en base, passage d'un enum à un autre, index et clés sous MySQL, défaut d'un texte long, noms échangés, `down` d'une colonne renommée | Un cas chacun, lancé sur les trois moteurs : [tests/cases/](../runique/runique_cli/src/migration/tests/cases/) |
+| **M-C1** | `makemigrations` relancé avant `migration up` s'arrêtait, alors que sa doc et le CHANGELOG annoncent le remplacement | Les migrations jamais appliquées sont remplacées : [treat/replace_waiting.rs](../runique/runique_cli/src/migration/orchestrator/treat/replace_waiting.rs) |
 | **M-B1** à **M-B5**, **M-B7**, **M-B8** | Redéfinition de colonne sous SQLite, changement de type, unicité, valeur d'enum fusionnée, colonne obligatoire ajoutée, enum sous MySQL, valeur d'enum ajoutée et employée dans le même `up` | Repris dans [makemigrations-4-1-cas.md](flux/makemigrations-4-1-cas.md) ; détail dans le CHANGELOG |
 | **D3** | Index absents sur `eihwaz_sessions(user_id)` et `eihwaz_reset_tokens(expires_at)` | Migration `m000000_000007_runique_eihwaz_indexes` ([auth/migrations_table.rs](../runique/src/auth/migrations_table.rs)) |
 

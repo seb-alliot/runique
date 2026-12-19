@@ -21,6 +21,16 @@
     "cargo_missing": "Unable to launch cargo. Is Rust installed and cargo on the PATH?",
     "failed": "The migration crate failed on 'migrate {}' (exit code: {}).",
     "changed_from_kept": "{}: the applied `changed_from` could not be removed from this file. Remove them by hand.",
-    "engine_defaulted": "Neither DATABASE_URL nor DB_ENGINE names a known engine: the migration crate uses SQLite. Change the runique feature in '{}' if needed."
+    "engine_defaulted": "Neither DATABASE_URL nor DB_ENGINE names a known engine: the migration crate uses SQLite. Change the runique feature in '{}' if needed.",
+    "column_without_value": "Table `{}`: the column \"{}\" becomes required again, and rows have no value in it.\nNo value was given for them. Run `runique migration down` in a terminal: it asks for it.",
+    "enum_rows_without_value": "Enum `{}`: rows hold the value \"{}\", which leaves the enum.\nNo value was given for them. Run `runique migration down` in a terminal: it asks for it.",
+    "down_values_missing": "Rows need a value, and none was given:\n{}\nRun `runique migration down` in a terminal and answer its questions. Nothing was rolled back.",
+    "down_no_common_value": "Table `{}`: the column \"{}\" becomes required again, but no single value can fit every row without one. Give these rows their value, then run the command again. Nothing was rolled back.",
+    "down_value_held": "\"{}\" is already in a row of table `{}`, and its column \"{}\" is unique. Nothing was rolled back."
+  },
+  "label": {
+    "down_required_column": "Table `{}`: the column \"{}\" becomes required again, and {} row(s) have no value in it",
+    "down_enum_value": "Enum `{}`: rows hold the value \"{}\", which leaves the enum. The value they take",
+    "down_stop": "Stop: nothing is rolled back"
   }
 }

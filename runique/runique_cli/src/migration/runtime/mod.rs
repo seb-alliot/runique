@@ -13,14 +13,17 @@ mod launch;
 pub use launch::RuniqueMigrator;
 
 pub use crate::migration::data::{
-    column::{delete::execute as drop_column, drop_unique::execute as drop_unique, text_default},
+    column::{
+        delete::execute as drop_column, drop_unique::execute as drop_unique,
+        fill_empty_rows::execute as fill_empty_rows, text_default,
+    },
     enum_type::{
         create::execute as create_enum_type, delete::execute as drop_enum_type,
         rename::execute as rename_enum_type,
     },
     enum_value::{
         create::execute as add_enum_value, delete::execute as merge_enum_value,
-        rename::execute as rename_enum_value,
+        remove::execute as remove_enum_value, rename::execute as rename_enum_value,
     },
     index::delete::execute as drop_index,
     key::{

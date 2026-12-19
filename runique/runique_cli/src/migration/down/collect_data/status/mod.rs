@@ -15,15 +15,17 @@ impl CollectStatus {
     /// How many of them the database applied: the `down` of SeaORM counts
     /// only those, from the end of `lib.rs`.
     pub(in crate::migration::down) fn applied(&self) -> u32 {
-        self.to_undo
-            .iter()
-            .filter(|file| match file.status {
-                MigrationStatus::NotFinished | MigrationStatus::Finished => true,
-                MigrationStatus::NeverApplied
-                | MigrationStatus::NotAppliedHere
-                | MigrationStatus::Unknown => false,
-            })
-            .count() as u32
+        self.applied_files().count() as u32
+    }
+
+    /// Those migrations, the most recent first.
+    pub(in crate::migration::down) fn applied_files(&self) -> impl Iterator<Item = &MigrationFile> {
+        self.to_undo.iter().filter(|file| match file.status {
+            MigrationStatus::NotFinished | MigrationStatus::Finished => true,
+            MigrationStatus::NeverApplied
+            | MigrationStatus::NotAppliedHere
+            | MigrationStatus::Unknown => false,
+        })
     }
 }
 

@@ -9,5 +9,5 @@ use crate::{master::Connection, migration::utils::launch_crate};
 
 /// Launches the migration crate with `up` and waits for its answer.
 pub(super) async fn treat(connection: Connection, migrations_path: &str) -> Result<()> {
-    launch_crate(connection, migrations_path, &["up"]).await
+    launch_crate(connection, migrations_path, &["up"], &[]).await
 }

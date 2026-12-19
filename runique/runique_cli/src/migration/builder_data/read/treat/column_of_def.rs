@@ -1,0 +1,41 @@
+use super::*;
+
+/// The column a `ColumnDef::new(...)` chain defines, in a snapshot or in a
+/// migration; `None` for another expression.
+pub(crate) fn column_of_def(expr: &Expr) -> Option<ParsedColumn> {
+    if !is_column_def(expr) {
+        return None;
+    }
+    let methods = method_names_in_expr(expr);
+    let has = |name: &str| methods.iter().any(|method| method == name);
+    let name = extract_alias_new_str(expr).or_else(|| extract_str_from_call(expr))?;
+    // Only a timestamp default sets `has_default_now`; a literal default
+    // (`.default(0)`, `.default(true)`, …) is kept separately so it round-trips
+    // through the snapshot without being mistaken for a CURRENT_TIMESTAMP default.
+    let default = extract_default_arg(expr);
+    let has_default_now = default
+        .as_deref()
+        .is_some_and(|value| value.contains("current_timestamp"));
+    let (enum_name, enum_string_values) = if has("enum_type") {
+        extract_enum_type_info(expr)
+    } else {
+        // ColumnDef::new_with_type(..., ColumnType::Enum { name: ..., variants: [...] })
+        extract_column_type_enum_struct(expr)
+    };
+    Some(ParsedColumn {
+        name,
+        col_type: ColumnType::from_methods(&methods),
+        nullable: has("null"),
+        unique: has("unique") || has("unique_key"),
+        ignored: false,
+        has_default_now,
+        default_value: default.filter(|_| !has_default_now),
+        enum_name,
+        enum_string_values,
+        changed_from: None,
+        enum_changes: Vec::new(),
+        fill: None,
+        max_length: extract_length_arg(expr),
+        decimal_len: extract_decimal_len_arg(expr),
+    })
+}

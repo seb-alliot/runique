@@ -1,7 +1,7 @@
 use crate::migration::{
     data::{
         NOT_SQLITE, alter_table,
-        column::{fill_rows, render_column_def, update},
+        column::{Fill, fill_empty_rows, fill_rows, render_column_def, update},
         runtime_call_lines, text,
     },
     orchestrator::instruction::File,
@@ -10,23 +10,28 @@ use crate::migration::{
 
 /// The column `column` added to the table `table`, which may have rows.
 ///
-/// When the developer gave the value those rows take (`fill`), the column is
-/// added nullable, the rows are filled, then it is made required: the value
-/// never becomes a default.
+/// When those rows take a value that is no default (`fill`), the column is
+/// added nullable and not unique, the rows are filled, then it is made what
+/// it is: the value never becomes a default.
 ///
 /// SQLite adds neither a unique column nor one whose default is the current
 /// time: there, it is added without either, filled, and the `runtime`
 /// rebuilds the table with the whole definition.
 pub(crate) fn write(table: &str, column: &ParsedColumn) -> String {
-    if let Some(value) = &column.fill {
+    if let Some(fill) = &column.fill {
         let empty = ParsedColumn {
             nullable: true,
+            unique: false,
             ..column.clone()
+        };
+        let filled = match fill {
+            Fill::Given(value) => fill_rows(table, &column.name, value, false, "        "),
+            Fill::AskedByDown => fill_empty_rows::write(table, column),
         };
         return format!(
             "{}{}{}",
             add(table, &empty, "        "),
-            fill_rows(table, &column.name, value, false, "        "),
+            filled,
             update::redefine(table, &empty, column)
         );
     }
@@ -100,7 +105,7 @@ mod tests {
     fn a_given_value_fills_the_rows_before_the_column_is_required() {
         let column = ParsedColumn {
             col_type: ColumnType::Integer,
-            fill: Some("Expr::val(7i64)".into()),
+            fill: Some(Fill::Given("Expr::val(7i64)".into())),
             ..sample_column("pages")
         };
         let empty = ParsedColumn {
@@ -124,6 +129,38 @@ mod tests {
             "{written}"
         );
         assert!(!written.contains(".default("), "{written}");
+    }
+
+    // Brought back by `down`: what the rows take is asked for then, and a
+    // unique column is made so once they are filled.
+    #[test]
+    fn a_column_brought_back_asks_for_its_value_before_it_is_required() {
+        for unique in [false, true] {
+            let column = ParsedColumn {
+                col_type: ColumnType::Integer,
+                unique,
+                fill: Some(Fill::AskedByDown),
+                ..sample_column("pages")
+            };
+            let empty = ParsedColumn {
+                nullable: true,
+                unique: false,
+                ..column.clone()
+            };
+            assert_eq!(
+                write("books", &column),
+                format!(
+                    "{}{}{}",
+                    added(
+                        "ColumnDef::new(Alias::new(\"pages\")).integer().null()",
+                        "        "
+                    ),
+                    fill_empty_rows::write("books", &column),
+                    update::redefine("books", &empty, &column)
+                ),
+                "unique {unique}"
+            );
+        }
     }
 
     // What SQLite refuses to add is left out there, then given by the

@@ -21,6 +21,16 @@
     "cargo_missing": "无法启动 cargo。是否已安装 Rust 且 cargo 在 PATH 中？",
     "failed": "迁移 crate 在 'migrate {}' 上失败（退出码：{}）。",
     "changed_from_kept": "{}：无法从该文件中移除已应用的 `changed_from`。请手动移除。",
-    "engine_defaulted": "DATABASE_URL 和 DB_ENGINE 都未指明已知的数据库引擎：迁移 crate 使用 SQLite。如有需要，请修改 '{}' 中的 runique feature。"
+    "engine_defaulted": "DATABASE_URL 和 DB_ENGINE 都未指明已知的数据库引擎：迁移 crate 使用 SQLite。如有需要，请修改 '{}' 中的 runique feature。",
+    "column_without_value": "表 `{}`：列“{}”重新变为必填，但有些行没有值。\n没有为这些行指定值。请在终端中运行 `runique migration down`：命令会询问该值。",
+    "enum_rows_without_value": "枚举 `{}`：有些行的值是“{}”，而该值将离开枚举。\n没有为这些行指定值。请在终端中运行 `runique migration down`：命令会询问该值。",
+    "down_values_missing": "有些行需要一个值，但没有指定：\n{}\n请在终端中运行 `runique migration down` 并回答问题。没有回滚任何内容。",
+    "down_no_common_value": "表 `{}`：列“{}”重新变为必填，但没有一个值适合所有缺少值的行。请先为这些行设置各自的值，然后重新运行命令。没有回滚任何内容。",
+    "down_value_held": "“{}”已存在于表 `{}` 的某一行中，而其列“{}”是唯一的。没有回滚任何内容。"
+  },
+  "label": {
+    "down_required_column": "表 `{}`：列“{}”重新变为必填，有 {} 行没有值",
+    "down_enum_value": "枚举 `{}`：有些行的值是“{}”，而该值将离开枚举。这些行改用的值",
+    "down_stop": "停止：不回滚任何内容"
   }
 }

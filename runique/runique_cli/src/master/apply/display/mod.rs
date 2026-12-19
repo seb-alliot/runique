@@ -112,6 +112,28 @@ impl Display {
                     t(runique_i18n::keys::cli::makemigrations::hint::APPLY)
                 );
             }
+            MigrateResult::WaitingUnchanged { count } => {
+                println!(
+                    "{}",
+                    tf(
+                        runique_i18n::keys::cli::makemigrations::info::WAITING_UNCHANGED,
+                        &[count]
+                    )
+                );
+                println!(
+                    "{}",
+                    t(runique_i18n::keys::cli::makemigrations::hint::APPLY)
+                );
+            }
+            MigrateResult::WaitingRemoved { count } => {
+                println!(
+                    "{}",
+                    tf(
+                        runique_i18n::keys::cli::makemigrations::info::WAITING_REMOVED,
+                        &[count]
+                    )
+                );
+            }
         }
     }
 }
@@ -159,6 +181,8 @@ mod tests {
             "ready" => display(MigrateResult::FilesReady {
                 modules: vec!["m1".to_string()],
             }),
+            "unchanged" => display(MigrateResult::WaitingUnchanged { count: 3 }),
+            "removed" => display(MigrateResult::WaitingRemoved { count: 3 }),
             other => panic!("unknown case {other}"),
         };
         display.show();
@@ -257,6 +281,33 @@ mod tests {
         assert!(!ran.stdout.contains(&no_changes()), "{}", ran.stdout);
         assert!(!ran.stdout.contains(&files_ready(0)), "{}", ran.stdout);
         assert!(!ran.stdout.contains(&files_ready(1)), "{}", ran.stdout);
+    }
+
+    // Those that stay are still to apply; once they are gone, nothing is.
+    #[test]
+    fn the_migrations_never_applied_are_counted() {
+        for (case, key, to_apply) in [
+            (
+                "unchanged",
+                runique_i18n::keys::cli::makemigrations::info::WAITING_UNCHANGED,
+                true,
+            ),
+            (
+                "removed",
+                runique_i18n::keys::cli::makemigrations::info::WAITING_REMOVED,
+                false,
+            ),
+        ] {
+            let ran = shown(case);
+            assert!(ran.stdout.contains(&tf(key, &[3])), "{}", ran.stdout);
+            assert_eq!(
+                ran.stdout.contains(&apply_hint()),
+                to_apply,
+                "{}",
+                ran.stdout
+            );
+            assert!(!ran.stdout.contains(&files_ready(3)), "{}", ran.stdout);
+        }
     }
 
     #[test]

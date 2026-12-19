@@ -1,4 +1,4 @@
-//! Read 3.4: a migration that is not applied, or not finished.
+//! Read 3.4: a migration not applied on this database, or not finished.
 use anyhow::Result;
 #[cfg(test)]
 use runique_i18n::tf;
@@ -14,10 +14,10 @@ pub(in crate::migration::builder_data::read) struct ValidateWaiting {
 }
 
 impl ValidateUnknown {
-    /// Stops on every migration of status `NeverApplied`, `NotAppliedHere`
-    /// or `NotFinished`, all named at once, and sends to `migration up`:
-    /// `makemigrations` never writes over a migration, and what it compares
-    /// with is only true once every migration is applied and finished.
+    /// Stops on every migration of status `NotAppliedHere` or `NotFinished`,
+    /// all named at once, and sends to `migration up`: the snapshots are only
+    /// true once these are applied and finished. A migration never applied
+    /// doesn't stop the run, which takes its place.
     pub(in crate::migration::builder_data::read) fn validate_waiting(
         self,
     ) -> Result<ValidateWaiting> {
@@ -26,11 +26,13 @@ impl ValidateUnknown {
             .migrations
             .iter()
             .filter_map(|file| match file.status {
-                MigrationStatus::NeverApplied
-                | MigrationStatus::NotAppliedHere
-                | MigrationStatus::NotFinished => Some(file.name.as_str()),
+                MigrationStatus::NotAppliedHere | MigrationStatus::NotFinished => {
+                    Some(file.name.as_str())
+                }
                 // `Unknown` is refused by the step before.
-                MigrationStatus::Finished | MigrationStatus::Unknown => None,
+                MigrationStatus::NeverApplied
+                | MigrationStatus::Finished
+                | MigrationStatus::Unknown => None,
             })
             .collect();
         if !waiting.is_empty() {
@@ -59,10 +61,10 @@ mod tests {
     }
 
     #[test]
-    fn migrations_all_finished_pass_and_keep_what_was_read() {
+    fn migrations_finished_or_never_applied_pass_and_keep_what_was_read() {
         let read = read_with(&[
             ("m1", MigrationStatus::Finished),
-            ("m2", MigrationStatus::Finished),
+            ("m2", MigrationStatus::NeverApplied),
         ])
         .validate_waiting()
         .unwrap();
@@ -70,11 +72,10 @@ mod tests {
         assert!(read_with(&[]).validate_waiting().is_ok());
     }
 
-    // Each of the three statuses stops the command on its own.
+    // Each of the two statuses stops the command on its own.
     #[test]
     fn each_status_that_waits_stops_the_command() {
         for status in [
-            MigrationStatus::NeverApplied,
             MigrationStatus::NotAppliedHere,
             MigrationStatus::NotFinished,
         ] {
@@ -96,8 +97,8 @@ mod tests {
         }
     }
 
-    // Every one of them is named, in the order of the status, and no
-    // finished one.
+    // Every one of them is named, in the order they are read, and neither a
+    // finished one nor one never applied.
     #[test]
     fn the_waiting_migrations_are_all_named_at_once() {
         let error = read_with(&[
@@ -113,7 +114,7 @@ mod tests {
             error.to_string(),
             tf(
                 runique_i18n::keys::cli::makemigrations::error::MIGRATIONS_WAITING,
-                &["m1\n  m3\n  m4"]
+                &["m1\n  m3"]
             )
         );
     }

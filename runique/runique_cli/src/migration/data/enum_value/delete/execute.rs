@@ -22,7 +22,7 @@ pub async fn execute(
     places: &[(&str, &str)],
 ) -> Result<(), DbErr> {
     match enum_storage(manager)? {
-        EnumStorage::Database => merge_in_type(manager, name, from, to).await,
+        EnumStorage::Database => merge_in_type(manager, name, from, Some(to)).await,
         EnumStorage::Text => {
             for (table, column) in places {
                 merge_rows(manager, name, (*table, *column), from, to).await?;

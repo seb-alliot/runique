@@ -17,6 +17,7 @@ pub(crate) fn commit_plan(plan: &Plan, migrations_path: &str) -> Result<()> {
             files: plan.files.clone(),
             lib_modules: plan.lib_modules.clone(),
         },
+        waiting: Waiting::None,
     };
     let validated = migration
         .validate_folder(&folder, migrations_path, &EntitiesFolder::default())

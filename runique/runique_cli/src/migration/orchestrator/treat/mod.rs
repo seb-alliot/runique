@@ -1,7 +1,9 @@
-//! Orchestrator 2: the files built from the execution plan.
+//! Orchestrator 2: the files built from the execution plan (`build`), then
+//! put in the place of the migrations never applied (`replace_waiting`).
 use super::*;
 
 mod build;
+mod replace_waiting;
 
 #[cfg(test)]
 pub(in crate::migration::orchestrator) use build::written;
@@ -16,6 +18,7 @@ pub use build::{
     seaorm_rename_module_name,
 };
 pub(crate) use build::{Migration, instruction, migration_file};
+pub(crate) use replace_waiting::Waiting;
 
 impl CollectRoute {
     /// The run found no change: no file is built, and the run goes on to
@@ -28,6 +31,7 @@ impl CollectRoute {
         Migration {
             plan: ExecutionPlan::default(),
             files: Plan::default(),
+            waiting: Waiting::None,
         }
     }
 }

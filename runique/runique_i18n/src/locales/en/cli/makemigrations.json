@@ -5,7 +5,7 @@
     "long_identifier_detected": "Generated SQL identifiers are too long (MySQL limit: 64 characters):",
     "long_identifier_rename_required": "Shorten the table/column names involved — Runique doesn't auto-truncate identifiers.",
     "applied_unknown": "These migrations are recorded in the database but missing from lib.rs:\n  {}\nThis database belongs to another project, or migration files were deleted. Nothing was written.",
-    "migrations_waiting": "These migrations are not applied yet, or not finished:\n  {}\nRun `runique migration up` first: makemigrations never writes over a migration. Nothing was written.",
+    "migrations_waiting": "These migrations are not applied on this database, or not finished:\n  {}\nRun `runique migration up` first. Nothing was written.",
     "snapshot_unreadable": "The snapshot {} is unreadable or is not a snapshot. Nothing was written.",
     "snapshot_misnamed": "The snapshot {} describes the table `{}`: its file name must be the table's. Nothing was written.",
     "enum_snapshot_misnamed": "The snapshot {} describes the enum `{}`: its file name must be the enum's. Nothing was written.",
@@ -57,7 +57,9 @@
     "destructive_table": "Table `{}`, destructive changes:",
     "no_common_value": "Table `{}`: no single value can suit every row of the new required column \"{}\". The table is set aside. Add the column as `nullable` first, fill it, then make it required.",
     "refused_tables": "Set aside for this run, destructive changes refused: {}",
-    "followed_table": "  {}: set aside too, it depends on {}"
+    "followed_table": "  {}: set aside too, it depends on {}",
+    "waiting_removed": "{} migration(s) never applied removed: there is nothing left to migrate.",
+    "waiting_unchanged": "{} pending migration(s), unchanged: nothing was rewritten."
   },
   "hint": {
     "apply": "Apply the pending migrations with: runique migration up"

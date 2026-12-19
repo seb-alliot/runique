@@ -2,7 +2,7 @@
 
 Ce qui reste à faire pour les deux prochaines versions. Un élément peut passer d'une version à l'autre en cours de route, s'il faut les livrer ensemble. La suite du projet est dans la [feuille de route](https://github.com/seb-alliot/runique/blob/main/docs/fr/ROADMAP.fr.md).
 
-**Dernière mise à jour** : 8 décembre 2026
+**Dernière mise à jour** : 19 décembre 2026
 
 ## 4.1 : infrastructure base de données (en cours)
 
@@ -44,31 +44,31 @@ La commande `runique` décidait du type de clé primaire et du moteur d'après s
 | ✓ | Opérations destructives demandées table par table (une table refusée est mise en pause pour le lancement, les tables qui en dépendent la suivent), appliquées avec `--force`, refusées sans terminal : `DROP COLUMN`, changement de type, nullable vers `NOT NULL`, longueur ou décimale réduite, `DROP FK`, nouvelle FK `CASCADE` |
 | ✓ | Limite de longueur des noms d'index et de clés étrangères : refus au-delà de 63 caractères, sur tous les moteurs, pour un nom créé ou renommé ; une clé ou un index supprimé n'est jamais refusé pour son nom |
 | ✓ | Connexion à la base avant tout calcul : `makemigrations` s'arrête avec une erreur si elle ne répond pas |
-| ✓ | Le crate `migration/` est obligatoire (écrit par `runique new` seulement) ; sous SQLite, une clé ajoutée ou retirée sur une table existante est refusée par `makemigrations`, avant l'écriture du fichier ; un crate `migration/` hors du workspace doit demander à `runique` le moteur du `.env` (un membre compile avec l'application) |
+| ✓ | Le crate `migration/` est obligatoire (écrit par `runique new` seulement) ; un crate `migration/` hors du workspace doit demander à `runique` le moteur du `.env` (un membre compile avec l'application) |
 | ✓ | Une seule règle de connexion pour l'application et les commandes : `DATABASE_URL` d'abord, repli sur les clés `DB_*` quand elle est incomplète ou ne répond pas ; clés sans `DB_ENGINE` refusées ; utilisateur et mot de passe des clés encodés |
 | ✓ | Refus d'une base qui ne correspond pas au projet : une migration inscrite en base et absente de `lib.rs` arrête la commande |
 | ✓ | Contrôle des snapshots avant tout calcul : un snapshot illisible, ou nommé autrement que sa table, arrête la commande |
-| ✓ | Migration générée marquée « en attente » : tant qu'une migration n'est pas appliquée et terminée, `makemigrations` s'arrête, la nomme et renvoie vers `runique migration up` ; il n'écrit jamais par-dessus une migration, même en attente, ni par-dessus un fichier du dossier qui porte le nom d'une migration du lancement : il s'arrête en le nommant |
+| ✓ | Migration générée marquée « en attente ». Jamais appliquée, elle est recalculée et remplacée au `makemigrations` suivant, ou gardée telle quelle si rien n'a changé. Pas encore appliquée sur cette base, ou appliquée mais pas terminée, elle arrête la commande, qui la nomme et renvoie vers `runique migration up`. Un fichier du dossier qui porte le nom d'une migration du lancement n'est jamais écrasé |
 | ✓ | Deux modifications parallèles d'une même table : refus, avec les tables concernées (chaque migration note celle dont elle part) |
-| ✓ | Suppression de table quand le modèle disparaît : demandée d'abord (ou `--force`), `DROP TABLE IF EXISTS` dans `up`, recréation dans `down`, ordre inverse des FK, types enum retirés quand plus aucune colonne ne s'en sert ; sous SQLite, le retrait de la clé d'une table qui reste attend la reconstruction de table |
+| ✓ | Suppression de table quand le modèle disparaît : demandée d'abord (ou `--force`), `DROP TABLE IF EXISTS` dans `up`, recréation dans `down`, ordre inverse des FK, types enum retirés quand plus aucune colonne ne s'en sert |
 | ✓ | `managed: false` dans le `meta` d'un modèle : `makemigrations` ne génère et ne supprime plus rien pour sa table, et rappelle les tables en pause à chaque lancement |
 | ✓ | Renommage de table et de champ liste (`changed_from`), avec index, clés et tables liste ; la directive est retirée du modèle après `migration up` |
 | ☐ | Changements destructeurs : indiquer ce qu'ils touchent, relations comprises |
-| ☐ | Vrai `ALTER` lors d'un changement de type, après `--force` (`USING` sur PostgreSQL et MySQL, snapshot fidèle) |
-| ☐ | SQLite : reconstruction de la table quand une colonne est modifiée, ou qu'une clé étrangère est ajoutée ou retirée (aujourd'hui la modification de colonne est sautée) |
-| ☐ | SQLite : colonne unique retirée, colonne unique ou `auto_now` ajoutée à une table qui a des lignes ; à confirmer par un test, puis par la reconstruction de la table |
-| ☐ | Passage de nullable à `NOT NULL` avec défaut : remplir les `NULL` existants avant la contrainte |
-| ☐ | Champ obligatoire ajouté à une table qui contient déjà des lignes : choix en console, donner la valeur des lignes existantes ou ne rien faire |
+| ✓ | Changement de type d'une colonne, après accord ou `--force` : valeurs converties sous PostgreSQL (`USING`), colonne redéfinie sous MySQL, table reconstruite sous SQLite |
+| ✓ | SQLite : table reconstruite quand une colonne est modifiée, ou qu'une clé étrangère est ajoutée ou retirée, avec ses lignes, ses index et ses clés |
+| ✓ | SQLite : colonne unique retirée, colonne unique ou `auto_now` ajoutée à une table qui a des lignes, par la reconstruction de la table |
+| ✓ | Passage de nullable à `NOT NULL` : les lignes à `NULL` prennent le défaut, sinon la valeur demandée en console |
+| ✓ | Champ obligatoire ajouté à une table qui contient déjà des lignes : choix en console, donner la valeur des lignes existantes ou mettre la table en pause pour le lancement |
 | ✓ | Colonne à la fois renommée et modifiée : la migration renomme puis modifie, et la modification passe par le garde habituel |
 | ✓ | Détection d'un changement de valeur par défaut |
 | ✓ | `auto_now` ou `auto_now_update` ajouté ou retiré sur une colonne existante : le défaut écrit ou retiré en base (sous SQLite, avec la reconstruction de la table) |
-| ☐ | `unique` retiré d'une colonne : la contrainte retirée en base (aujourd'hui le changement est détecté et écrit, aucun moteur ne l'applique) |
-| ☐ | Colonne redéfinie : pas de seconde contrainte d'unicité sous PostgreSQL pour une colonne déjà unique, à confirmer par un test ; son défaut est gardé sous MySQL (il est écrit avec la colonne) |
+| ✓ | `unique` retiré d'une colonne : la contrainte retirée en base, sur les trois moteurs |
+| ✓ | Colonne redéfinie : pas de seconde contrainte d'unicité sous PostgreSQL et MySQL pour une colonne déjà unique ; son défaut est gardé sous MySQL (il est écrit avec la colonne) |
 | ☐ | Noms de contraintes lus en base au lieu d'être supposés |
 | ✓ | Enums : un nom d'enum ne se déclare qu'une fois dans le projet, sinon `makemigrations` s'arrête en nommant l'enum et les modèles |
 | ✓ | Deux tables dont les noms ne diffèrent que par les majuscules (`Post` et `post`) sont refusées : sous Windows et macOS, leurs fichiers de migration et leurs snapshots se confondraient. Une majuscule seule reste acceptée |
 | ✓ | Une migration appliquée n'est jamais réécrite : un `makemigrations` lancé dans la même seconde, pour la même table, écrit une nouvelle migration au lieu d'écraser la précédente |
-| ☐ | Enums : valeur retirée prise en charge |
+| ✓ | Enums : valeur retirée prise en charge, par une fusion vers une valeur qui reste ; sans elle, refus si une colonne emploie l'enum |
 | ✓ | Bloc `extend!{}` retiré : ses colonnes sont retirées de la base (avec `--force`), la table du framework reste |
 | ✓ | Clé primaire changée (nom ou type) : refus avec la liste des tables, en attendant sa vraie migration ; l'alias `Pk` suit la feature du projet, lue dans son `Cargo.toml` |
 | ✓ | Dans une migration de modification, le retrait de colonne passe en dernier : c'est la seule instruction qui détruit des données, et `down` commence par remettre la colonne |
@@ -76,11 +76,11 @@ La commande `runique` décidait du type de clé primaire et du moteur d'après s
 | ✓ | Une seule entrée pour `makemigrations` et `migration up`, `down`, `status` : le projet est lu, vérifié et connecté une fois, de la même façon pour toutes |
 | ✓ | État de chaque migration lu une seule fois (présente dans `lib.rs`, inscrite en base, marquée « en attente »), à la place de trois lectures séparées |
 | ✓ | Branches `up` et `down` d'une migration séparées : `down` est `up` à l'envers, chaque instruction remplacée par son inverse |
-| ☐ | Étapes de la commande rangées en trois ensembles (lecture du projet et connexion, comparaison, écriture des fichiers) ; refus rendus comme des valeurs et affichés à un seul endroit. Fait : la lecture du projet et la connexion, puis la lecture des modèles et des snapshots, où un lancement refusé n'écrit plus rien au passage ; cette lecture ne s'arrête plus au premier fichier illisible : elle note ce qu'elle n'a pas pu lire, et le refus vient une fois que tout est lu. Fait aussi : la comparaison, qui rend chaque changement à part (une table créée, une colonne renommée, une clé retirée…), et l'écriture des fichiers à partir de ces changements ; le texte généré ne change pas ; puis l'écriture, étape par étape (ordre des fichiers, construction, validation, lot déclaré puis écrit). Fait aussi : les refus de `makemigrations` rendus comme des valeurs, et ce que la commande affiche montré à un seul endroit, une fois qu'elle a fini ; les étapes de `migration up`, et ce qu'il affiche montré au même endroit. Fait aussi : le message générique de `migration up` et `migration down`, avec le lien de leur dossier d'erreurs. Reste : les étapes de `migration down` |
+| ☐ | Étapes de la commande rangées en trois ensembles (lecture du projet et connexion, comparaison, écriture des fichiers) ; refus rendus comme des valeurs et affichés à un seul endroit. Fait : la lecture du projet et la connexion, puis la lecture des modèles et des snapshots, où un lancement refusé n'écrit plus rien au passage ; cette lecture ne s'arrête plus au premier fichier illisible : elle note ce qu'elle n'a pas pu lire, et le refus vient une fois que tout est lu. Fait aussi : la comparaison, qui rend chaque changement à part (une table créée, une colonne renommée, une clé retirée…), et l'écriture des fichiers à partir de ces changements ; le texte généré ne change pas ; puis l'écriture, étape par étape (ordre des fichiers, construction, validation, lot déclaré puis écrit). Fait aussi : les refus de `makemigrations` rendus comme des valeurs, et ce que la commande affiche montré à un seul endroit, une fois qu'elle a fini ; les étapes de `migration up`, et ce qu'il affiche montré au même endroit. Fait aussi : le message générique de `migration up` et `migration down`, avec le lien de leur dossier d'erreurs. Fait aussi : les étapes de `migration down` côté base. Reste : ses fichiers (snapshots, `lib.rs`, migrations défaites) |
 | ✓ | Un `makemigrations` refusé écrit la raison dans `migration/src/errors/makemigrations/`, un fichier par table, par enum ou par fichier en cause ; la console donne le lien du dossier. Le dossier ne décrit que le dernier lancement : un lancement sans erreur le vide. Il est hors de git pour un projet créé par `runique new`. `migration up` et `migration down` font de même dans `errors/up/` et `errors/down/`, avec un message générique qui nomme la commande ; un `up` sans erreur vide son dossier |
 | ✓ | Enums : une valeur renommée dans un enum que plusieurs colonnes utilisent est écrite une seule fois, dans la migration de l'enum, avec ses endroits |
 | ✓ | Valeurs d'enum renommées ou fusionnées seulement par `[changed_from: "ancienne"]` sur la valeur qui reste, jamais devinées d'après leur ordre ; une valeur retirée qu'une colonne emploie est refusée sans cela, `--force` ou non ; le `default` d'un champ enum doit être une de ses valeurs ; `changed_from` remplace `renamed_from` pour les tables, les colonnes et les champs liste |
-| ☐ | L'`UPDATE` des lignes d'une valeur d'enum fusionnée (d'ici là, le fichier contient un avertissement qui nomme la valeur) |
+| ✓ | Les lignes d'une valeur d'enum fusionnée prennent la valeur qui reste, sur les trois moteurs |
 | ✓ | Le changement de la valeur par défaut d'une colonne est migré (`SET DEFAULT` ; retirée : `SET DEFAULT NULL` sous PostgreSQL, la colonne redéfinie sous MySQL) ; une colonne enum redéfinie garde le type de son enum |
 | ✓ | Fichier de migration absent ou illisible : `makemigrations`, `migration up` et `migration down` s'arrêtent en le nommant, et la raison est écrite dans leur dossier d'erreurs. Avant, un tel fichier comptait comme « sans marque », ce qui pouvait faire passer une migration non terminée pour terminée |
 
@@ -88,14 +88,15 @@ La commande `runique` décidait du type de clé primaire et du moteur d'après s
 
 | État | Étape |
 |:---:|---|
-| ✓ | `migration up` en tout ou rien sous PostgreSQL et SQLite : si une migration échoue, aucune de celles du lancement ne reste appliquée (une transaction autour du lancement) |
-| ☐ | `migration up` en tout ou rien sous MySQL, par compensation |
+| ✓ | `migration up` et `migration down` en tout ou rien sous PostgreSQL et SQLite : si une migration échoue, aucune de celles du lancement ne reste appliquée ou défaite (une transaction autour du lancement) |
+| ☐ | `migration up` et `migration down` en tout ou rien sous MySQL, par compensation |
 | ✓ | Snapshots écrits à l'application : `makemigrations` n'en écrit plus, `migration up` écrit celui de chaque table touchée une fois le lancement réussi et retire la marque « en attente » |
 | ✓ | `migration up` relit dans la base ce qu'elle a appliqué : seule une migration appliquée perd sa marque et reçoit ses snapshots, migration par migration, en un seul lot de fichiers ; coupé entre la base et ses fichiers, il les termine au lancement suivant sans rejouer la migration ; une migration inscrite en base et absente de `lib.rs` l'arrête avant tout lancement ; il réécrit les snapshots d'avant la 3.0 (`makemigrations` ne les touche plus) ; il affiche les migrations terminées, ou en échec celles que la base a appliquées avant l'erreur |
 | ✓ | `migration up`, `down` et `status` réparent un lot de fichiers coupé (courant, processus tué) avant de partir, au lieu de refuser |
 | ☐ | Snapshots ramenés en arrière par `migration down` |
 | ☐ | Tables déjà présentes en base sans être inscrites : vérifiées, puis inscrites sans être recréées |
-| ☐ | `migration down` : défait la dernière migration, sans rien laisser à moitié fait, et supprime la migration générée ; retire aussi une migration générée et pas encore appliquée |
+| ☐ | `migration down` : défait la dernière migration, sans rien laisser à moitié fait, et supprime la migration générée ; retire aussi une migration générée et pas encore appliquée. Fait : la base revient en arrière. Reste : les fichiers, et la compensation sous MySQL |
+| ✓ | `migration down` donne une valeur aux lignes qui n'en ont plus : colonne obligatoire recréée, colonne qui redevient obligatoire, valeur ajoutée à un enum et qui en sort. Le défaut de la colonne, sinon la valeur est demandée en console avant de toucher à la base ; sans réponse ou sans terminal, rien n'est annulé |
 | ✓ | Une seule commande `runique` à la fois sur un projet : chaque commande attend son double et celles qui la gêneraient (verrous de `migration/.runique/`, libérés à la fin de la commande, même tuée). Tournent ensemble : `makemigrations` ou `migration status` avec `create-superuser` ou `runique test`, et `create-superuser` avec `runique test`. Un lancement refusé n'écrit rien, sauf ce dossier, créé au premier lancement |
 
 ### Requêtes

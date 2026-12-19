@@ -266,6 +266,8 @@ fn file_of(case: &EnumCase, storage: EnumStorage) -> String {
                 .map(|value| CreateEnumValue {
                     enum_name: case.name.clone(),
                     value: value.clone(),
+                    former_values: case.values.clone(),
+                    places: case.places.clone(),
                 })
                 .collect();
             let deleted: Vec<DeleteEnumValue> = case

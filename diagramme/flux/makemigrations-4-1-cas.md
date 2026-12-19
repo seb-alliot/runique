@@ -39,7 +39,7 @@ avec Django : [divergences-django.md](divergences-django.md).
 | ajoutée, unique | 🔶 | 🔶 ; ⛔ texte long, octets, JSON | 🔶 table reconstruite | supprimée |
 | ajoutée, obligatoire sans défaut (question) | ✅ valeur demandée | ✅ idem | ✅ idem | supprimée |
 | idem, unique ou en octets | table en pause : aucune valeur commune | idem | idem | |
-| supprimée (question) | ✅ | ✅ | ✅ table reconstruite si elle est unique ou porte une clé | recréée sans ses valeurs ; ❌ `M-B6` si obligatoire sans défaut |
+| supprimée (question) | ✅ | ✅ | ✅ table reconstruite si elle est unique ou porte une clé | recréée sans ses valeurs ; obligatoire sans défaut : valeur demandée par `migration down` |
 | renommée (`changed_from`) | ✅ | ✅ | ✅ | ✅ |
 | renommée, dans un index ou `unique_together` | ✅ | ✅ | ✅ | ✅ |
 | renommée, portant un `belongs_to` | ✅ clé renommée | ✅ | ✅ | ✅ |
@@ -48,7 +48,7 @@ avec Django : [divergences-django.md](divergences-django.md).
 | deux colonnes issues d'une même | ⛔ | ⛔ | ⛔ | |
 | type (question) | 🔶 conversion `USING` | 🔶 ; la base refuse tant qu'une clé tient la colonne | ✅ table reconstruite | type d'avant, 🔶 |
 | `nullable` → obligatoire (question) | ✅ lignes à `NULL` remplies par le défaut ou la valeur demandée | ✅ | ✅ | `nullable` rendu |
-| obligatoire → `nullable` | ✅ | ✅ | ✅ | ❌ `M-B6` s'il reste des `NULL` sans défaut |
+| obligatoire → `nullable` | ✅ | ✅ | ✅ | ✅ les `NULL` prennent le défaut, sinon la valeur demandée |
 | longueur, décimale (question si réduite) | 🔶 | 🔶 | ✅ table reconstruite, longueur non contrôlée | valeur d'avant, 🔶 |
 | défaut changé ou retiré | ✅ | ✅ | ✅ | défaut d'avant |
 | devient unique | 🔶 ; ⛔ `json` | 🔶 ; ⛔ texte long, octets, JSON | 🔶 | unicité retirée |
@@ -65,7 +65,7 @@ PostgreSQL garde un type ; sous MySQL et SQLite la colonne est un texte.
 |---|---|---|---|---|
 | enum créé | ✅ type créé | — | — | type supprimé |
 | enum renommé | ✅ | — | — | ancien nom rendu |
-| valeur ajoutée | ✅ type remplacé, utilisable dans le même lancement | — | — | rien (`inverse` rend `None`) ; ❌ `M-B6` |
+| valeur ajoutée | ✅ type remplacé, utilisable dans le même lancement | — | — | ✅ retirée, sur les trois moteurs ; ses lignes prennent l'ancienne valeur demandée |
 | valeur renommée (`changed_from`) | ✅ avant les tables | ✅ lignes mises à jour, après les tables | ✅ idem | ancienne valeur rendue |
 | valeur renommée qui sert de défaut | ✅ | ✅ | ✅ | ✅ |
 | valeur fusionnée dans une autre (question) | ✅ | ✅ | ✅ | valeur rendue au type, pas aux lignes (voulu) |
@@ -93,10 +93,10 @@ PostgreSQL garde un type ; sous MySQL et SQLite la colonne est un texte.
 
 ## Ce qui reste
 
-`M-B6`, au retour, sur les trois moteurs : le `down` n'a pas de valeur à donner à une colonne
-obligatoire recréée, à un `nullable` redevenu obligatoire ni à une valeur d'enum ajoutée et encore
-employée. La règle est décidée ([chantier](makemigrations-4-1-chantier.md#reste-à-écrire)), pas le
-mécanisme. Code : [inverse.rs](../../runique/runique_cli/src/migration/utils/treat/down/inverse.rs).
+Les valeurs du `down` (`M-B6`) sont écrites : `migration down` lit les fichiers à défaire, compte
+les lignes sans valeur, pose ses questions, puis passe les réponses à la crate par
+`RUNIQUE_DOWN_VALUES`. Les fichiers appellent `runtime::fill_empty_rows` et
+`runtime::remove_enum_value`. Code : [inverse.rs](../../runique/runique_cli/src/migration/utils/treat/down/inverse.rs).
 
 ## Le banc d'essai
 
@@ -108,7 +108,7 @@ moteurs. Un cas donne des modèles avant et après, et des lignes. Les migration
 | Après | Vérifié |
 |---|---|
 | un `up` | la base est la même que si elle avait été créée depuis les modèles ; les lignes ont la valeur attendue |
-| un `down` | la base est revenue à ce qu'elle était, valeur d'enum ajoutée à part |
+| un `down` | la base est revenue à ce qu'elle était |
 
 Quand le texte écrit par la commande change, `generated/` se réécrit par :
 

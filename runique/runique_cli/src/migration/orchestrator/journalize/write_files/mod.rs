@@ -15,6 +15,12 @@ pub(crate) enum MigrateResult {
     LibUpdated,
     /// The files of the run are written: the modules `lib.rs` registers.
     FilesReady { modules: Vec<String> },
+    /// The migrations never applied already say what the run found: that many
+    /// stay as they are.
+    WaitingUnchanged { count: usize },
+    /// Nothing is left to migrate: that many migrations never applied are
+    /// taken away.
+    WaitingRemoved { count: usize },
 }
 
 /// The batch of a run, written, and what the run came to: what the

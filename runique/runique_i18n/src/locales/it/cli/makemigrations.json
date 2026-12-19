@@ -5,7 +5,7 @@
     "long_identifier_detected": "Gli identificatori SQL generati sono troppo lunghi (limite MySQL: 64 caratteri):",
     "long_identifier_rename_required": "Accorcia i nomi di tabella/colonna coinvolti — Runique non tronca automaticamente gli identificatori.",
     "applied_unknown": "Queste migrazioni sono registrate nel database ma assenti da lib.rs:\n  {}\nQuesto database appartiene a un altro progetto, oppure dei file di migrazione sono stati eliminati. Non è stato scritto nulla.",
-    "migrations_waiting": "Queste migrazioni non sono ancora applicate, o non sono terminate:\n  {}\nEseguite prima `runique migration up`: makemigrations non scrive mai sopra una migrazione. Non è stato scritto nulla.",
+    "migrations_waiting": "Queste migrazioni non sono applicate su questo database, o non sono terminate:\n  {}\nEseguite prima `runique migration up`. Non è stato scritto nulla.",
     "snapshot_unreadable": "Lo snapshot {} è illeggibile o non è uno snapshot. Non è stato scritto nulla.",
     "snapshot_misnamed": "Lo snapshot {} descrive la tabella `{}`: il nome del file deve essere quello della tabella. Non è stato scritto nulla.",
     "enum_snapshot_misnamed": "Lo snapshot {} descrive l'enum `{}`: il nome del file deve essere quello dell'enum. Non è stato scritto nulla.",
@@ -57,7 +57,9 @@
     "destructive_table": "Tabella `{}`, modifiche distruttive:",
     "no_common_value": "Tabella `{}`: nessun valore può andare bene per tutte le righe della nuova colonna obbligatoria «{}». La tabella resta in pausa. Aggiungete prima la colonna come `nullable`, riempitela, poi rendetela obbligatoria.",
     "refused_tables": "In pausa per questa esecuzione, modifiche distruttive rifiutate: {}",
-    "followed_table": "  {}: anch'essa in pausa, dipende da {}"
+    "followed_table": "  {}: anch'essa in pausa, dipende da {}",
+    "waiting_removed": "{} migrazione/i mai applicata/e rimossa/e: non resta nulla da migrare.",
+    "waiting_unchanged": "{} migrazione/i in sospeso, invariata/e: non è stato riscritto nulla."
   },
   "hint": {
     "apply": "Applica le migrazioni in sospeso con: runique migration up"

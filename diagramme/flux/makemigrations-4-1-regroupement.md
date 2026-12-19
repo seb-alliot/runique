@@ -44,7 +44,7 @@ Ils s'appliquent aussi avec `--force`, sauf le premier. Rien n'est écrit, hors 
 | `belongs_to` vers un modèle inconnu | lecture |
 | deux migrations parties du même point pour une même table | lecture |
 | migration appliquée absente de `lib.rs` | lecture |
-| migration en attente ou pas terminée | lecture |
+| migration pas appliquée sur cette base, ou pas terminée | lecture |
 | deux tables renommées depuis la même | variante `rename` |
 | clé primaire changée | variante `update` |
 | nom de clé ou d'index trop long | variantes `rename` et `create` |
@@ -94,7 +94,7 @@ renommée reprend donc son ancien nom avant que ses index et sa clé reviennent.
 |---|---|---|
 | 1 | `CreateEnumTypes` | type supprimé |
 | 2 | `RenameEnumTypes` | renommage inverse |
-| 3 | `CreateEnumValues` | aucun (`M-B6`) |
+| 3 | `CreateEnumValues` | valeur retirée, ses lignes prennent une ancienne valeur |
 | 4 | `RenameTable` | renommage inverse |
 | 5 | `CreateTable` | table supprimée |
 | 6 | `RenameIndexes` | renommage inverse |
@@ -102,14 +102,14 @@ renommée reprend donc son ancien nom avant que ses index et sa clé reviennent.
 | 8 | `DeleteKeys` | clé recréée |
 | 9 | `DeleteIndexes` | index recréé |
 | 10 | `RenameColumns` | renommage inverse |
-| 11 | `ModifyColumns` | définition d'avant (`M-B6`) |
+| 11 | `ModifyColumns` | définition d'avant, lignes à `NULL` remplies si elle redevient obligatoire |
 | 12 | `CreateColumns` | colonne supprimée |
 | 13 | `CreateIndexes` | index retiré |
 | 14 | `CreateKeys` | clé retirée |
 | 15 | `CreateCycleKeys` | clés retirées |
 | 16 | `RenameEnumValues` | renommage inverse |
 | 17 | `DeleteEnumValues` | valeur rendue au type, pas aux lignes |
-| 18 | `DeleteColumns` | colonne recréée sans ses valeurs (`M-B6`) |
+| 18 | `DeleteColumns` | colonne recréée sans ses valeurs, lignes remplies si elle est obligatoire |
 | 19 | `DeleteTable` | table recréée vide, par son propre fichier |
 | 20 | `DeleteEnumTypes` | type recréé |
 

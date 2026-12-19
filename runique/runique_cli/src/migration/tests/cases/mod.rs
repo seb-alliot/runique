@@ -22,13 +22,32 @@ use structure::{read, structure};
 use written::{list as listed, written};
 
 use super::*;
-use crate::migration::utils::{Direction, mysql_indexes::take_back_lent_indexes};
+use crate::migration::utils::{
+    Direction,
+    given_values::{GivenValue, with_given_values},
+    mysql_indexes::take_back_lent_indexes,
+};
 
 /// The module of an entity, and its `model!{}`.
 type Model = (&'static str, &'static str);
 
 /// A request, and what it gives: one text per row.
 type Answer = (&'static str, &'static [&'static str]);
+
+/// A value typed for `down`.
+enum Typed {
+    /// For the empty rows of a column: its table, its name, its type with the
+    /// enum it has, the value.
+    Column(
+        &'static str,
+        &'static str,
+        (ColumnType, Option<&'static str>),
+        &'static str,
+    ),
+    /// For the rows on a value that leaves: its enum, the value that leaves,
+    /// the value they take.
+    EnumRows(&'static str, &'static str, &'static str),
+}
 
 /// Models as they were migrated, then as they are now.
 struct Case {
@@ -39,11 +58,13 @@ struct Case {
     fill: &'static [(&'static str, &'static str, &'static str)],
     /// What is written in the tables before they change.
     rows: &'static [&'static str],
+    /// What is written in the tables once changed, before `down`.
+    used: &'static [&'static str],
+    /// What `down` is given for the rows that have no value to go back to.
+    typed: &'static [Typed],
     /// What the rows hold once changed, then once the change is undone.
     changed: &'static [Answer],
     undone: &'static [Answer],
-    /// What `down` can't take back: a value added to an enum.
-    value_stays: bool,
 }
 
 impl Case {
@@ -53,10 +74,27 @@ impl Case {
         after: &[],
         fill: &[],
         rows: &[],
+        used: &[],
+        typed: &[],
         changed: &[],
         undone: &[],
-        value_stays: false,
     };
+
+    /// The values of `typed`, for the migrations of the case: all in one
+    /// file, they all have its name.
+    fn given(&self) -> Vec<GivenValue> {
+        self.typed
+            .iter()
+            .map(|typed| match typed {
+                Typed::Column(table, column, kind, value) => {
+                    GivenValue::to_column(self.name, table, column, *kind, value)
+                }
+                Typed::EnumRows(name, leaving, value) => {
+                    GivenValue::to_enum_rows(self.name, name, leaving, value)
+                }
+            })
+            .collect()
+    }
 }
 
 /// The migrations of a case: those of the former models, the change, and
@@ -148,6 +186,14 @@ async fn holds(step: &str, db: &DatabaseConnection, answers: &[Answer]) {
     }
 }
 
+async fn write_rows(db: &DatabaseConnection, rows: &[&str]) {
+    for row in rows {
+        db.execute_unprepared(row)
+            .await
+            .unwrap_or_else(|e| panic!("{row}: {e}"));
+    }
+}
+
 async fn check(name: &str, engine: Engine) {
     let case = CASES.iter().find(|case| case.name == name).unwrap();
     let migrations = generated::migrations(name, engine == Engine::Postgres)
@@ -166,11 +212,7 @@ async fn check(name: &str, engine: Engine) {
     run(db, &migrations.before, Direction::Up)
         .await
         .unwrap_or_else(done("before"));
-    for row in case.rows {
-        db.execute_unprepared(row)
-            .await
-            .unwrap_or_else(|e| panic!("{row}: {e}"));
-    }
+    write_rows(db, case.rows).await;
     let former = structure(db).await;
 
     for turn in ["first", "second"] {
@@ -178,15 +220,15 @@ async fn check(name: &str, engine: Engine) {
             .await
             .unwrap_or_else(done("up"));
         same(&format!("{turn} up"), &structure(db).await, &models);
-        holds("up", db, case.changed).await;
+        if turn == "first" || case.used.is_empty() {
+            holds("up", db, case.changed).await;
+        }
         if turn == "first" {
-            run(db, &migrations.after, Direction::Down)
+            write_rows(db, case.used).await;
+            with_given_values(case.given(), run(db, &migrations.after, Direction::Down))
                 .await
                 .unwrap_or_else(done("down"));
-            let left = structure(db).await;
-            if !case.value_stays || engine != Engine::Postgres {
-                same("down", &left, &former);
-            }
+            same("down", &structure(db).await, &former);
             holds("down", db, case.undone).await;
         }
     }
@@ -194,7 +236,7 @@ async fn check(name: &str, engine: Engine) {
         let broken = read::<1>(db, "SELECT \"table\" FROM pragma_foreign_key_check").await;
         assert!(broken.is_empty(), "keys without their row: {broken:?}");
     }
-    run(db, &migrations.after, Direction::Down)
+    with_given_values(case.given(), run(db, &migrations.after, Direction::Down))
         .await
         .unwrap_or_else(done("second down"));
     run(db, &migrations.before, Direction::Down)
@@ -277,6 +319,10 @@ on_each_engine!(
     enum_value_renamed_then_used,
     enum_value_merged,
     enum_value_added,
+    required_columns_dropped,
+    required_enum_column_dropped,
+    columns_made_nullable,
+    column_renamed_and_made_nullable,
     enum_renamed,
     enum_column_dropped,
     enum_column_left,

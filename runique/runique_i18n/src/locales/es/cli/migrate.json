@@ -21,6 +21,16 @@
     "cargo_missing": "No se puede iniciar cargo. ¿Está Rust instalado y cargo en el PATH?",
     "failed": "El crate de migraciones falló en 'migrate {}' (código de salida: {}).",
     "changed_from_kept": "{}: no se pudieron quitar de este archivo los `changed_from` aplicados. Quítelos a mano.",
-    "engine_defaulted": "Ni DATABASE_URL ni DB_ENGINE indican un motor conocido: el crate de migraciones usa SQLite. Cambie la feature de runique en '{}' si es necesario."
+    "engine_defaulted": "Ni DATABASE_URL ni DB_ENGINE indican un motor conocido: el crate de migraciones usa SQLite. Cambie la feature de runique en '{}' si es necesario.",
+    "column_without_value": "Tabla `{}`: la columna «{}» vuelve a ser obligatoria, y hay filas sin valor en ella.\nNo se ha dado ningún valor para ellas. Ejecute `runique migration down` en un terminal: el comando lo pide.",
+    "enum_rows_without_value": "Enum `{}`: hay filas con el valor «{}», que sale del enum.\nNo se ha dado ningún valor para ellas. Ejecute `runique migration down` en un terminal: el comando lo pide.",
+    "down_values_missing": "Hay filas que necesitan un valor, y no se ha dado ninguno:\n{}\nEjecute `runique migration down` en un terminal y responda a sus preguntas. No se ha deshecho nada.",
+    "down_no_common_value": "Tabla `{}`: la columna «{}» vuelve a ser obligatoria, pero ningún valor sirve para todas las filas que no tienen. Dé su valor a esas filas y vuelva a ejecutar el comando. No se ha deshecho nada.",
+    "down_value_held": "«{}» ya está en una fila de la tabla `{}`, y su columna «{}» es única. No se ha deshecho nada."
+  },
+  "label": {
+    "down_required_column": "Tabla `{}`: la columna «{}» vuelve a ser obligatoria, y {} fila(s) no tienen valor en ella",
+    "down_enum_value": "Enum `{}`: hay filas con el valor «{}», que sale del enum. El valor que toman",
+    "down_stop": "Parar: no se deshace nada"
   }
 }

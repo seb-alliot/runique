@@ -47,6 +47,7 @@ mod tests {
             Create::EnumValue(CreateEnumValue {
                 enum_name: "genre".into(),
                 value: "Essai".into(),
+                ..CreateEnumValue::default()
             }),
         );
         let column = Create::Column(CreateColumn {

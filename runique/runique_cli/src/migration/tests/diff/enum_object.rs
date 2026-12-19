@@ -80,10 +80,13 @@ fn value_renamed(of: &ParsedEnum, from: &str, to: &str) -> Rename {
     })
 }
 
-fn value_added(enum_name: &str, value: &str) -> Create {
+/// A value added to an enum that was `before`.
+fn value_added(before: &ParsedEnum, enum_name: &str, value: &str) -> Create {
     Create::EnumValue(CreateEnumValue {
         enum_name: enum_name.into(),
         value: value.into(),
+        former_values: before.values.clone(),
+        places: before.places.clone(),
     })
 }
 
@@ -157,7 +160,14 @@ fn a_value_changed_in_place_without_a_declaration_is_not_renamed() {
         &genre(&["Novel", "Policier"]),
     );
     assert!(renamed.0.is_empty(), "{renamed:?}");
-    assert_eq!(created.0, [value_added("genre", "Novel")]);
+    assert_eq!(
+        created.0,
+        [value_added(
+            &genre(&["Roman", "Policier"]),
+            "genre",
+            "Novel"
+        )]
+    );
     assert_eq!(deleted.0, [value_removed("genre", "Roman")]);
 }
 
@@ -208,17 +218,16 @@ fn several_values_are_renamed_each_at_its_place() {
 // Added values come out in the order the model declares them.
 #[test]
 fn values_added_are_given_in_the_order_of_the_model() {
-    let (renamed, created, deleted) = found_in(
-        Some(&genre(&["Roman"])),
-        &genre(&["Roman", "Zeta", "Alpha", "Mid"]),
-    );
+    let before = genre(&["Roman"]);
+    let (renamed, created, deleted) =
+        found_in(Some(&before), &genre(&["Roman", "Zeta", "Alpha", "Mid"]));
 
     assert_eq!(
         created.0,
         [
-            value_added("genre", "Zeta"),
-            value_added("genre", "Alpha"),
-            value_added("genre", "Mid")
+            value_added(&before, "genre", "Zeta"),
+            value_added(&before, "genre", "Alpha"),
+            value_added(&before, "genre", "Mid")
         ]
     );
     assert!(renamed.0.is_empty() && deleted.0.is_empty());
@@ -255,7 +264,10 @@ fn a_value_inserted_before_another_is_added_not_renamed() {
     let (renamed, created, deleted) =
         found_in(Some(&genre(&["a", "b"])), &genre(&["new", "a", "b"]));
 
-    assert_eq!(created.0, [value_added("genre", "new")]);
+    assert_eq!(
+        created.0,
+        [value_added(&genre(&["a", "b"]), "genre", "new")]
+    );
     assert!(renamed.0.is_empty() && deleted.0.is_empty());
 }
 
@@ -266,15 +278,13 @@ fn a_rename_an_addition_and_a_removal_are_not_confused() {
         &["Novel", "Policier", "Conte", "Drama"],
         &[("Roman", "Novel")],
     );
-    let (renamed, created, deleted) = found_in(
-        Some(&genre(&["Roman", "Policier", "Essai", "Conte"])),
-        &declared,
-    );
+    let before = genre(&["Roman", "Policier", "Essai", "Conte"]);
+    let (renamed, created, deleted) = found_in(Some(&before), &declared);
 
     // `Roman` is declared to have become `Novel`. `Essai` is gone, with no
     // declaration: taken out.
     assert_eq!(renamed.0, [value_renamed(&declared, "Roman", "Novel")]);
-    assert_eq!(created.0, [value_added("genre", "Drama")]);
+    assert_eq!(created.0, [value_added(&before, "genre", "Drama")]);
     assert_eq!(deleted.0, [value_removed("genre", "Essai")]);
 }
 
@@ -301,7 +311,10 @@ fn only_the_enums_with_something_to_migrate_come_out() {
 
     assert_eq!(
         created.0,
-        [type_created(&declared[1]), value_added("status", "Closed")]
+        [
+            type_created(&declared[1]),
+            value_added(&snapshots[1], "status", "Closed")
+        ]
     );
     assert!(renamed.0.is_empty() && deleted.0.is_empty());
 }
@@ -393,7 +406,7 @@ fn a_renamed_enum_has_its_values_compared_with_the_former_ones() {
             value_renamed(&declared[0], "Roman", "Novel"),
         ]
     );
-    assert_eq!(created.0, [value_added("category", "Essai")]);
+    assert_eq!(created.0, [value_added(&before[0], "category", "Essai")]);
     assert!(deleted.0.is_empty());
 }
 
@@ -439,7 +452,7 @@ fn an_enum_the_database_has_is_never_the_new_name_of_another() {
     )];
 
     let (renamed, created, deleted) = found(&before, &declared);
-    assert_eq!(created.0, [value_added("category", "Essai")]);
+    assert_eq!(created.0, [value_added(&before[1], "category", "Essai")]);
     assert!(renamed.0.is_empty());
     assert_eq!(deleted.0, [type_deleted(&before[0])]);
 }

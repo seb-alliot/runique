@@ -82,6 +82,14 @@ mod enum_value_merged;
 #[rustfmt::skip]
 mod enum_value_added;
 #[rustfmt::skip]
+mod required_columns_dropped;
+#[rustfmt::skip]
+mod required_enum_column_dropped;
+#[rustfmt::skip]
+mod columns_made_nullable;
+#[rustfmt::skip]
+mod column_renamed_and_made_nullable;
+#[rustfmt::skip]
 mod enum_renamed;
 #[rustfmt::skip]
 mod enum_column_dropped;
@@ -189,6 +197,14 @@ pub(super) fn migrations(case: &str, database: bool) -> Option<Migrations> {
         ("enum_value_merged", false) => Migrations { before: enum_value_merged::text::before::migrations(), after: enum_value_merged::text::after::migrations(), expected: enum_value_merged::text::expected::migrations() },
         ("enum_value_added", true) => Migrations { before: enum_value_added::database::before::migrations(), after: enum_value_added::database::after::migrations(), expected: enum_value_added::database::expected::migrations() },
         ("enum_value_added", false) => Migrations { before: enum_value_added::text::before::migrations(), after: enum_value_added::text::after::migrations(), expected: enum_value_added::text::expected::migrations() },
+        ("required_columns_dropped", true) => Migrations { before: required_columns_dropped::database::before::migrations(), after: required_columns_dropped::database::after::migrations(), expected: required_columns_dropped::database::expected::migrations() },
+        ("required_columns_dropped", false) => Migrations { before: required_columns_dropped::text::before::migrations(), after: required_columns_dropped::text::after::migrations(), expected: required_columns_dropped::text::expected::migrations() },
+        ("required_enum_column_dropped", true) => Migrations { before: required_enum_column_dropped::database::before::migrations(), after: required_enum_column_dropped::database::after::migrations(), expected: required_enum_column_dropped::database::expected::migrations() },
+        ("required_enum_column_dropped", false) => Migrations { before: required_enum_column_dropped::text::before::migrations(), after: required_enum_column_dropped::text::after::migrations(), expected: required_enum_column_dropped::text::expected::migrations() },
+        ("columns_made_nullable", true) => Migrations { before: columns_made_nullable::database::before::migrations(), after: columns_made_nullable::database::after::migrations(), expected: columns_made_nullable::database::expected::migrations() },
+        ("columns_made_nullable", false) => Migrations { before: columns_made_nullable::text::before::migrations(), after: columns_made_nullable::text::after::migrations(), expected: columns_made_nullable::text::expected::migrations() },
+        ("column_renamed_and_made_nullable", true) => Migrations { before: column_renamed_and_made_nullable::database::before::migrations(), after: column_renamed_and_made_nullable::database::after::migrations(), expected: column_renamed_and_made_nullable::database::expected::migrations() },
+        ("column_renamed_and_made_nullable", false) => Migrations { before: column_renamed_and_made_nullable::text::before::migrations(), after: column_renamed_and_made_nullable::text::after::migrations(), expected: column_renamed_and_made_nullable::text::expected::migrations() },
         ("enum_renamed", true) => Migrations { before: enum_renamed::database::before::migrations(), after: enum_renamed::database::after::migrations(), expected: enum_renamed::database::expected::migrations() },
         ("enum_renamed", false) => Migrations { before: enum_renamed::text::before::migrations(), after: enum_renamed::text::after::migrations(), expected: enum_renamed::text::expected::migrations() },
         ("enum_column_dropped", true) => Migrations { before: enum_column_dropped::database::before::migrations(), after: enum_column_dropped::database::after::migrations(), expected: enum_column_dropped::database::expected::migrations() },

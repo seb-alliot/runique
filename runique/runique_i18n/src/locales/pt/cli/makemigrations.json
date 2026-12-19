@@ -5,7 +5,7 @@
     "long_identifier_detected": "Os identificadores SQL gerados são muito longos (limite do MySQL: 64 caracteres):",
     "long_identifier_rename_required": "Encurte os nomes de tabela/coluna envolvidos — o Runique não trunca identificadores automaticamente.",
     "applied_unknown": "Estas migrações estão registradas no banco de dados, mas ausentes de lib.rs:\n  {}\nEste banco pertence a outro projeto, ou arquivos de migração foram excluídos. Nada foi escrito.",
-    "migrations_waiting": "Estas migrações ainda não foram aplicadas, ou não estão terminadas:\n  {}\nExecute primeiro `runique migration up`: makemigrations nunca escreve por cima de uma migração. Nada foi escrito.",
+    "migrations_waiting": "Estas migrações não foram aplicadas neste banco de dados, ou não estão terminadas:\n  {}\nExecute primeiro `runique migration up`. Nada foi escrito.",
     "snapshot_unreadable": "O snapshot {} está ilegível ou não é um snapshot. Nada foi escrito.",
     "snapshot_misnamed": "O snapshot {} descreve a tabela `{}`: o nome do arquivo deve ser o da tabela. Nada foi escrito.",
     "enum_snapshot_misnamed": "O snapshot {} descreve o enum `{}`: o nome do arquivo deve ser o do enum. Nada foi escrito.",
@@ -57,7 +57,9 @@
     "destructive_table": "Tabela `{}`, alterações destrutivas:",
     "no_common_value": "Tabela `{}`: nenhum valor pode servir para todas as linhas da nova coluna obrigatória «{}». A tabela fica em pausa. Adicione primeiro a coluna como `nullable`, preencha-a e depois torne-a obrigatória.",
     "refused_tables": "Em pausa nesta execução, alterações destrutivas recusadas: {}",
-    "followed_table": "  {}: também em pausa, depende de {}"
+    "followed_table": "  {}: também em pausa, depende de {}",
+    "waiting_removed": "{} migração(ões) nunca aplicada(s) removida(s): não resta nada a migrar.",
+    "waiting_unchanged": "{} migração(ões) pendente(s), inalterada(s): nada foi reescrito."
   },
   "hint": {
     "apply": "Aplique as migrações pendentes com: runique migration up"

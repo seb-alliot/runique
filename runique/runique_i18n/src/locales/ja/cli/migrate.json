@@ -21,6 +21,16 @@
     "cargo_missing": "cargo を起動できません。Rust がインストールされ、cargo が PATH にありますか？",
     "failed": "マイグレーションクレートが 'migrate {}' で失敗しました（終了コード: {}）。",
     "changed_from_kept": "{}：適用済みの `changed_from` をこのファイルから削除できませんでした。手動で削除してください。",
-    "engine_defaulted": "DATABASE_URL も DB_ENGINE も既知のエンジンを示していません。マイグレーションクレートは SQLite を使用します。必要に応じて '{}' の runique feature を変更してください。"
+    "engine_defaulted": "DATABASE_URL も DB_ENGINE も既知のエンジンを示していません。マイグレーションクレートは SQLite を使用します。必要に応じて '{}' の runique feature を変更してください。",
+    "column_without_value": "テーブル `{}`：カラム「{}」が再び必須になりますが、値のない行があります。\nその行の値が指定されていません。ターミナルで `runique migration down` を実行すると、値を尋ねられます。",
+    "enum_rows_without_value": "Enum `{}`：値「{}」は enum から外れますが、この値を持つ行があります。\nその行の値が指定されていません。ターミナルで `runique migration down` を実行すると、値を尋ねられます。",
+    "down_values_missing": "値が必要な行がありますが、指定されていません：\n{}\nターミナルで `runique migration down` を実行し、質問に答えてください。何も取り消されていません。",
+    "down_no_common_value": "テーブル `{}`：カラム「{}」が再び必須になりますが、値のないすべての行に使える値がありません。それらの行に値を設定してから、コマンドを再実行してください。何も取り消されていません。",
+    "down_value_held": "「{}」はテーブル `{}` の行にすでにあり、そのカラム「{}」は一意です。何も取り消されていません。"
+  },
+  "label": {
+    "down_required_column": "テーブル `{}`：カラム「{}」が再び必須になりますが、値のない行が {} 行あります",
+    "down_enum_value": "Enum `{}`：値「{}」は enum から外れますが、この値を持つ行があります。代わりの値",
+    "down_stop": "中止：何も取り消しません"
   }
 }

@@ -11,7 +11,10 @@ use runique::sea_orm::{
     ConnectionTrait, DatabaseConnection, DbBackend, ExecResult,
     prelude::{Date, DateTime, Decimal, Json, Uuid},
 };
-use runique_cli::migration::{ColumnType, Diff, types::ParsedColumn};
+use runique_cli::migration::{
+    ColumnType, Diff,
+    types::{Fill, ParsedColumn},
+};
 use sea_orm_migration::{MigrationTrait, SchemaManager};
 use sea_query::{
     Alias, ColumnDef, Expr, ExprTrait, Order, Query, Table, extension::postgres::Type,
@@ -35,7 +38,7 @@ fn filled(name: &str, col_type: ColumnType, value: &str) -> ParsedColumn {
     ParsedColumn {
         name: name.into(),
         col_type,
-        fill: Some(value.into()),
+        fill: Some(Fill::Given(value.into())),
         ..ParsedColumn::default()
     }
 }

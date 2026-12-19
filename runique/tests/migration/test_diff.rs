@@ -322,7 +322,12 @@ fn test_diff_enum_valeur_changee_sans_declaration_pas_de_rename() {
         created.0,
         [Create::EnumValue(CreateEnumValue {
             enum_name: "status".to_string(),
-            value: "Ajouté".to_string()
+            value: "Ajouté".to_string(),
+            former_values: vec!["Ajoute".to_string(), "Fix".to_string()],
+            places: vec![EnumPlace {
+                table: "articles".to_string(),
+                column: "status".to_string(),
+            }],
         })]
     );
     assert_eq!(

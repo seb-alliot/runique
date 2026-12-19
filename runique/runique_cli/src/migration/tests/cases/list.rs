@@ -1,5 +1,6 @@
 //! The cases, in the order they are run in.
-use super::Case;
+use super::{Case, Typed};
+use crate::migration::ColumnType;
 
 pub(super) const CASES: &[Case] = &[
     Case {
@@ -1089,15 +1090,117 @@ pub(super) const CASES: &[Case] = &[
             r#"model! { Book, table: "books", pk: id => i32, enums: { Genre: [Roman, Essai, Conte] }, { genre: choice [enum(Genre), default: "Conte"] } }"#,
         )],
         rows: &["INSERT INTO books (id, genre) VALUES (1, 'Roman'), (2, 'Essai')"],
+        used: &["INSERT INTO books (id, genre) VALUES (3, 'Conte')"],
+        typed: &[Typed::EnumRows("genre", "Conte", "Roman")],
         changed: &[(
             "SELECT concat(genre, '') FROM books ORDER BY id",
             &["Roman", "Essai"],
         )],
         undone: &[(
             "SELECT concat(genre, '') FROM books ORDER BY id",
-            &["Roman", "Essai"],
+            &["Roman", "Essai", "Roman"],
         )],
-        value_stays: true,
+        ..Case::EMPTY
+    },
+    Case {
+        name: "required_columns_dropped",
+        before: &[(
+            "book",
+            r#"model! { Book, table: "books", pk: id => i32, { title: text [nullable], pages: int [required], code: text [required, unique] } }"#,
+        )],
+        after: &[(
+            "book",
+            r#"model! { Book, table: "books", pk: id => i32, { title: text [nullable] } }"#,
+        )],
+        rows: &["INSERT INTO books (id, title, pages, code) VALUES (1, 'Gavroche', 7, 'g')"],
+        typed: &[
+            Typed::Column("books", "pages", (ColumnType::Integer, None), "5"),
+            Typed::Column("books", "code", (ColumnType::String, None), "c"),
+        ],
+        changed: &[("SELECT title FROM books", &["Gavroche"])],
+        undone: &[
+            ("SELECT pages FROM books", &["5"]),
+            ("SELECT code FROM books", &["c"]),
+        ],
+        ..Case::EMPTY
+    },
+    Case {
+        name: "required_enum_column_dropped",
+        before: &[(
+            "book",
+            r#"model! { Book, table: "books", pk: id => i32, enums: { Genre: [Roman, Essai] }, { title: text [nullable], genre: choice [enum(Genre), required] } }"#,
+        )],
+        after: &[(
+            "book",
+            r#"model! { Book, table: "books", pk: id => i32, { title: text [nullable] } }"#,
+        )],
+        rows: &["INSERT INTO books (id, genre) VALUES (1, 'Roman'), (2, 'Essai')"],
+        typed: &[Typed::Column(
+            "books",
+            "genre",
+            (ColumnType::String, Some("Genre")),
+            "Essai",
+        )],
+        changed: &[("SELECT count(*) FROM books", &["2"])],
+        undone: &[(
+            "SELECT concat(genre, '') FROM books ORDER BY id",
+            &["Essai", "Essai"],
+        )],
+        ..Case::EMPTY
+    },
+    Case {
+        name: "columns_made_nullable",
+        before: &[(
+            "book",
+            r#"model! { Book, table: "books", pk: id => i32, { title: text [required], pages: int [required] } }"#,
+        )],
+        after: &[(
+            "book",
+            r#"model! { Book, table: "books", pk: id => i32, { title: text [nullable], pages: bigint [nullable] } }"#,
+        )],
+        rows: &["INSERT INTO books (id, title, pages) VALUES (1, 'Gavroche', 7)"],
+        used: &["INSERT INTO books (id) VALUES (2)"],
+        typed: &[
+            Typed::Column("books", "title", (ColumnType::String, None), "Sans titre"),
+            Typed::Column("books", "pages", (ColumnType::Integer, None), "5"),
+        ],
+        changed: &[
+            ("SELECT title FROM books ORDER BY id", &["Gavroche"]),
+            ("SELECT pages FROM books ORDER BY id", &["7"]),
+        ],
+        undone: &[
+            (
+                "SELECT title FROM books ORDER BY id",
+                &["Gavroche", "Sans titre"],
+            ),
+            ("SELECT pages FROM books ORDER BY id", &["7", "5"]),
+        ],
+        ..Case::EMPTY
+    },
+    // Filled before it takes its former name back, under the one it has then.
+    Case {
+        name: "column_renamed_and_made_nullable",
+        before: &[(
+            "book",
+            r#"model! { Book, table: "books", pk: id => i32, { title: text [required] } }"#,
+        )],
+        after: &[(
+            "book",
+            r#"model! { Book, table: "books", pk: id => i32, { name: text [nullable, changed_from: "title"] } }"#,
+        )],
+        rows: &["INSERT INTO books (id, title) VALUES (1, 'Gavroche')"],
+        used: &["INSERT INTO books (id) VALUES (2)"],
+        typed: &[Typed::Column(
+            "books",
+            "name",
+            (ColumnType::String, None),
+            "Sans titre",
+        )],
+        changed: &[("SELECT name FROM books ORDER BY id", &["Gavroche"])],
+        undone: &[(
+            "SELECT title FROM books ORDER BY id",
+            &["Gavroche", "Sans titre"],
+        )],
         ..Case::EMPTY
     },
     Case {

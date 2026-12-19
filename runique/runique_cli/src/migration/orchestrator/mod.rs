@@ -35,7 +35,6 @@ pub(crate) use journalize::{MigrateResult, WriteFiles};
 use plan::Plan;
 #[cfg(test)]
 use runique_i18n::{t, tf};
-use treat::Migration;
 #[cfg(test)]
 use treat::written;
 pub use treat::{
@@ -48,6 +47,7 @@ pub use treat::{
     seaorm_enum_rename_module_name, seaorm_extend_file_path, seaorm_extend_module_name,
     seaorm_rename_module_name,
 };
+use treat::{Migration, Waiting};
 pub(crate) use treat::{instruction, migration_file};
 use validate::Validated;
 
@@ -105,7 +105,7 @@ impl<'a> BuilderOrchestrator<'a> {
 /// A snapshot is the state of a table once `migration up` applied it: this
 /// command never writes one. Run again before anything was applied, it starts
 /// from the same snapshots and its result takes the place of the migrations
-/// still waiting, instead of piling on them.
+/// never applied, instead of piling on them.
 ///
 /// `from_master` holds the project the master read and the database it is
 /// connected to. A run the power cut short is taken back first: the steps
@@ -130,6 +130,7 @@ pub(crate) async fn run(
         &transmit.state.entities_folder,
     );
     migration
+        .replace_waiting(&folder.waiting)
         .validate_folder(folder, migrations_path, entities)
         .validate_existing(folder, migrations_path)?
         .journal(&orchestrator, &transmit)?

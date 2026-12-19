@@ -4,8 +4,8 @@ use crate::migration::utils::lib_file::*;
 /// and the framework's migrations put first, or `None` when there is nothing
 /// to write: no `lib.rs` (`current`) and no module to register, or a
 /// `lib.rs` already as it should be. Works on what the read read, never on
-/// the disk. `makemigrations` takes no module out: it never writes over a
-/// migration; `migration down` will (morceau 12).
+/// the disk. `makemigrations` takes out the migrations never applied that it
+/// replaces.
 pub(crate) fn planned_lib(
     current: Option<&str>,
     modules: &[String],

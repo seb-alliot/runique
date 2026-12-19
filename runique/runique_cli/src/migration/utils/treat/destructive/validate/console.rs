@@ -33,9 +33,10 @@ impl From<bool> for Answer {
 /// Asks about one table, given its destructive elements.
 pub(crate) type Ask = Box<dyn Fn(&str, &[DestructiveItem]) -> Answer + Send + Sync>;
 
-/// Who answers the question per table.
+/// Who answers the questions of `makemigrations` and `migration down`.
 pub(crate) enum Console {
-    /// No one: a run with destructive elements stops, unless `--force`.
+    /// No one: a run with destructive elements stops, unless `--force`, and
+    /// so does a `down` whose rows need a value.
     None,
     /// The developer in the terminal, or the answers a test gives.
     Ask(Ask),
@@ -83,7 +84,9 @@ fn ask_in_terminal(table: &str, items: &[DestructiveItem]) -> Answer {
     }
     let mut values = Vec::new();
     for (column, give) in required {
-        let Some(value) = value_of(table, column, give) else {
+        let prompt = tf(label::REQUIRED_COLUMN, &[table, &column.name]);
+        let choices = [&*t(give), &*t(label::SET_ASIDE)];
+        let Some(value) = value_of(&prompt, column, choices) else {
             return Answer::SetAside;
         };
         values.push((column.name.clone(), value));
@@ -112,16 +115,15 @@ fn lost_accepted(table: &str, lost: &[&DestructiveItem]) -> bool {
     )
 }
 
-/// Asks for the value the rows of `table` take in its required `column`,
-/// again until the column takes it; `give` is the key of the choice that
-/// gives one. `None` when the table is set aside.
-fn value_of(table: &str, column: &ParsedColumn, give: &str) -> Option<String> {
+/// Asks, under `prompt`, for the value the rows take in the required
+/// `column`, again until the column takes it; `choices` are to give one or
+/// not. `None` when none is given.
+pub(crate) fn value_of(prompt: &str, column: &ParsedColumn, choices: [&str; 2]) -> Option<String> {
     use runique_i18n::keys::cli::makemigrations::{error, label};
     let theme = ColorfulTheme::default();
-    let choices = [t(give).to_string(), t(label::SET_ASIDE).to_string()];
     let choice = Select::with_theme(&theme)
-        .with_prompt(tf(label::REQUIRED_COLUMN, &[table, &column.name]))
-        .items(&choices)
+        .with_prompt(prompt)
+        .items(choices)
         .default(0)
         .interact();
     if !matches!(choice, Ok(0)) {

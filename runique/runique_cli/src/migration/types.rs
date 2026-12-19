@@ -10,7 +10,7 @@ pub use runique_dsl::ast::FkAction;
 /// and what a snapshot holds are both read into it. Each lives at the root
 /// of its type's folder in `data`.
 pub use crate::migration::data::{
-    column::ParsedColumn,
+    column::{Fill, ParsedColumn},
     enum_column::EnumPlace,
     enum_type::ParsedEnum,
     index::ParsedIndex,

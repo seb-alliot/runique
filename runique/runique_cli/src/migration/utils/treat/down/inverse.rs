@@ -1,10 +1,32 @@
 use crate::migration::{
     data::{
+        column::{Fill, create::default_value},
         enum_type::{create::CreateEnumType, delete::DeleteEnumType, rename::RenameEnumType},
         enum_value::{create::CreateEnumValue, delete::DeleteEnumValue, rename::RenameEnumValue},
     },
     orchestrator::instruction::{Create, Delete, Instruction, Modify, Rename},
+    types::ParsedColumn,
 };
+
+/// A column dropped, as `down` adds it again. Required without a default, its
+/// rows need a value: it is asked for then.
+fn brought_back(column: &ParsedColumn) -> ParsedColumn {
+    let given = column.nullable || column.has_default_now || column.default_value.is_some();
+    ParsedColumn {
+        fill: (!given).then_some(Fill::AskedByDown),
+        ..column.clone()
+    }
+}
+
+/// What a changed column was, as `down` gives it back. When it becomes
+/// required again, its empty rows take its default, or a value asked for
+/// then.
+fn required_again(column: &ParsedColumn) -> ParsedColumn {
+    ParsedColumn {
+        fill: default_value(column).is_none().then_some(Fill::AskedByDown),
+        ..column.clone()
+    }
+}
 
 impl Instruction {
     /// What undoes this instruction: what was created is deleted, what was
@@ -47,8 +69,7 @@ impl Instruction {
                         values: values.clone(),
                     })
                 }
-                // Postgres cannot take a value out of an enum type.
-                Create::EnumValue(CreateEnumValue { .. }) => return None,
+                Create::EnumValue(added) => Delete::AddedEnumValue(added.clone()),
             }),
             Instruction::Delete(what) => Instruction::Create(match what {
                 // The file that drops a table writes its way back itself,
@@ -56,7 +77,7 @@ impl Instruction {
                 Delete::Table { .. } => return None,
                 Delete::Column { table, column } => Create::Column {
                     table: table.clone(),
-                    column: column.clone(),
+                    column: brought_back(column),
                 },
                 Delete::Key {
                     table,
@@ -84,22 +105,28 @@ impl Instruction {
                     })
                 }
                 Delete::EnumValue(DeleteEnumValue {
-                    enum_name, value, ..
+                    enum_name,
+                    value,
+                    change_to,
+                    places,
                 }) => Create::EnumValue(CreateEnumValue {
                     enum_name: enum_name.clone(),
                     value: value.clone(),
+                    former_values: change_to.iter().cloned().collect(),
+                    places: places.clone(),
                 }),
+                Delete::AddedEnumValue(added) => Create::EnumValue(added.clone()),
             }),
             Instruction::Modify(what) => Instruction::Modify(match what {
                 Modify::Column { table, from, to } => Modify::Column {
                     table: table.clone(),
                     from: to.clone(),
-                    to: from.clone(),
+                    to: required_again(from),
                 },
                 Modify::EnumColumn { table, from, to } => Modify::EnumColumn {
                     table: table.clone(),
                     from: to.clone(),
-                    to: from.clone(),
+                    to: required_again(from),
                 },
             }),
             Instruction::Rename(what) => Instruction::Rename(match what {

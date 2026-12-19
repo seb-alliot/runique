@@ -1,4 +1,4 @@
-use crate::migration::builder_data::read::ReadState;
+use crate::migration::{builder_data::read::ReadState, data::column::Fill};
 
 impl ReadState {
     /// Records the value (`value`, as Rust) the rows of `table` take in its
@@ -11,7 +11,7 @@ impl ReadState {
             .filter(|schema| schema.table_name == table)
             .flat_map(|schema| &mut schema.columns)
             .filter(|found| found.name == column)
-            .for_each(|found| found.fill = Some(value.to_string()));
+            .for_each(|found| found.fill = Some(Fill::Given(value.to_string())));
     }
 }
 
@@ -19,7 +19,10 @@ impl ReadState {
 mod tests {
     use crate::migration::{
         builder_data::read::ReadState,
-        data::{column::sample_column, table::sample_table},
+        data::{
+            column::{Fill, sample_column},
+            table::sample_table,
+        },
         types::ParsedSchema,
     };
 
@@ -37,7 +40,7 @@ mod tests {
         state.fill("books", "pages", "1");
         state.fill("eihwaz_users", "title", "2");
 
-        let filled: Vec<(&str, &str, &str)> = state
+        let filled: Vec<(&str, &str, &Fill)> = state
             .models
             .iter()
             .chain(&state.extensions)
@@ -46,14 +49,17 @@ mod tests {
                     Some((
                         schema.table_name.as_str(),
                         column.name.as_str(),
-                        column.fill.as_deref()?,
+                        column.fill.as_ref()?,
                     ))
                 })
             })
             .collect();
         assert_eq!(
             filled,
-            [("books", "pages", "1"), ("eihwaz_users", "title", "2")]
+            [
+                ("books", "pages", &Fill::Given("1".into())),
+                ("eihwaz_users", "title", &Fill::Given("2".into()))
+            ]
         );
     }
 }

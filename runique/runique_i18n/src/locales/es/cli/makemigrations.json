@@ -5,7 +5,7 @@
     "long_identifier_detected": "Los identificadores SQL generados son demasiado largos (límite de MySQL: 64 caracteres):",
     "long_identifier_rename_required": "Acorte los nombres de tabla/columna involucrados — Runique no trunca automáticamente los identificadores.",
     "applied_unknown": "Estas migraciones están registradas en la base de datos pero no figuran en lib.rs:\n  {}\nEsta base pertenece a otro proyecto, o se eliminaron archivos de migración. No se ha escrito nada.",
-    "migrations_waiting": "Estas migraciones aún no están aplicadas, o no están terminadas:\n  {}\nEjecute primero `runique migration up`: makemigrations nunca escribe encima de una migración. No se ha escrito nada.",
+    "migrations_waiting": "Estas migraciones no están aplicadas en esta base de datos, o no están terminadas:\n  {}\nEjecute primero `runique migration up`. No se ha escrito nada.",
     "snapshot_unreadable": "El snapshot {} es ilegible o no es un snapshot. No se ha escrito nada.",
     "snapshot_misnamed": "El snapshot {} describe la tabla `{}`: su nombre de archivo debe ser el de la tabla. No se ha escrito nada.",
     "enum_snapshot_misnamed": "El snapshot {} describe el enum `{}`: su nombre de archivo debe ser el del enum. No se ha escrito nada.",
@@ -57,7 +57,9 @@
     "destructive_table": "Tabla `{}`, cambios destructivos:",
     "no_common_value": "Tabla `{}`: ningún valor puede servir para todas las filas de la nueva columna obligatoria «{}». La tabla queda en pausa. Añada primero la columna como `nullable`, rellénela y después hágala obligatoria.",
     "refused_tables": "En pausa en esta ejecución, cambios destructivos rechazados: {}",
-    "followed_table": "  {}: también en pausa, depende de {}"
+    "followed_table": "  {}: también en pausa, depende de {}",
+    "waiting_removed": "{} migración(es) nunca aplicada(s) eliminada(s): no queda nada que migrar.",
+    "waiting_unchanged": "{} migración(es) pendiente(s), sin cambios: no se ha reescrito nada."
   },
   "hint": {
     "apply": "Aplique las migraciones pendientes con: runique migration up"

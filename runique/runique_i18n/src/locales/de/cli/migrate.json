@@ -21,6 +21,16 @@
     "cargo_missing": "cargo kann nicht gestartet werden. Ist Rust installiert und cargo im PATH?",
     "failed": "Das Migrations-Crate ist bei 'migrate {}' fehlgeschlagen (Exit-Code: {}).",
     "changed_from_kept": "{}: Die angewendeten `changed_from` konnten nicht aus dieser Datei entfernt werden. Entfernen Sie sie von Hand.",
-    "engine_defaulted": "Weder DATABASE_URL noch DB_ENGINE nennen eine bekannte Engine: Das Migrations-Crate verwendet SQLite. Ändern Sie bei Bedarf das runique-Feature in '{}'."
+    "engine_defaulted": "Weder DATABASE_URL noch DB_ENGINE nennen eine bekannte Engine: Das Migrations-Crate verwendet SQLite. Ändern Sie bei Bedarf das runique-Feature in '{}'.",
+    "column_without_value": "Tabelle `{}`: Die Spalte „{}“ wird wieder zur Pflichtspalte, und Zeilen haben darin keinen Wert.\nFür sie wurde kein Wert angegeben. Führen Sie `runique migration down` in einem Terminal aus: Der Befehl fragt danach.",
+    "enum_rows_without_value": "Enum `{}`: Zeilen enthalten den Wert „{}“, der das Enum verlässt.\nFür sie wurde kein Wert angegeben. Führen Sie `runique migration down` in einem Terminal aus: Der Befehl fragt danach.",
+    "down_values_missing": "Zeilen brauchen einen Wert, und es wurde keiner angegeben:\n{}\nFühren Sie `runique migration down` in einem Terminal aus und beantworten Sie die Fragen. Es wurde nichts zurückgenommen.",
+    "down_no_common_value": "Tabelle `{}`: Die Spalte „{}“ wird wieder zur Pflichtspalte, aber kein einzelner Wert passt für alle Zeilen ohne Wert. Geben Sie diesen Zeilen ihren Wert und führen Sie den Befehl erneut aus. Es wurde nichts zurückgenommen.",
+    "down_value_held": "„{}“ steht schon in einer Zeile der Tabelle `{}`, und ihre Spalte „{}“ ist eindeutig. Es wurde nichts zurückgenommen."
+  },
+  "label": {
+    "down_required_column": "Tabelle `{}`: Die Spalte „{}“ wird wieder zur Pflichtspalte, und {} Zeile(n) haben darin keinen Wert",
+    "down_enum_value": "Enum `{}`: Zeilen enthalten den Wert „{}“, der das Enum verlässt. Der Wert, den sie erhalten",
+    "down_stop": "Anhalten: Es wird nichts zurückgenommen"
   }
 }

@@ -70,8 +70,8 @@ impl MigrationTrait for Migration {
         Ok(())
     }
 
-    async fn down(&self, _manager: &SchemaManager) -> Result<(), DbErr> {
-
+    async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {
+        runique_cli::migration::runtime::remove_enum_value(manager, self.name(), "genre", "Conte", &["Roman", "Essai"], &[("books", "genre")]).await?;
         Ok(())
     }
 }
@@ -298,8 +298,8 @@ impl MigrationTrait for Migration {
         Ok(())
     }
 
-    async fn down(&self, _manager: &SchemaManager) -> Result<(), DbErr> {
-
+    async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {
+        runique_cli::migration::runtime::remove_enum_value(manager, self.name(), "genre", "Conte", &["Roman", "Essai"], &[("books", "genre")]).await?;
         Ok(())
     }
 }

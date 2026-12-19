@@ -7,16 +7,17 @@ use crate::migration::data::{
     enum_value::replace_type::{columns_of, replace_type, values_of},
 };
 
-/// Takes the value `from` out of the enum type `name`, its rows taking `to`.
+/// Takes the value `from` out of the enum type `name`, its rows taking `to`;
+/// without it, no row holds `from`.
 /// PostgreSQL takes no value out of a type: the type is replaced by one
 /// without it, `from` becoming `to` in the defaults too.
 ///
 /// Nothing when the type doesn't have the value (any more).
-pub(super) async fn merge_in_type(
+pub(in crate::migration::data::enum_value) async fn merge_in_type(
     manager: &SchemaManager<'_>,
     name: &str,
     from: &str,
-    to: &str,
+    to: Option<&str>,
 ) -> Result<(), DbErr> {
     let name = type_name(name);
     let former = values_of(manager, &name).await?;
@@ -25,9 +26,11 @@ pub(super) async fn merge_in_type(
     }
     let used = columns_of(manager, &name).await?;
 
-    for place in &used {
-        let place = (place.table.as_str(), place.column.as_str());
-        merge_rows(manager, &name, place, from, to).await?;
+    if let Some(to) = to {
+        for place in &used {
+            let place = (place.table.as_str(), place.column.as_str());
+            merge_rows(manager, &name, place, from, to).await?;
+        }
     }
 
     let values: Vec<&str> = former
@@ -35,5 +38,6 @@ pub(super) async fn merge_in_type(
         .map(String::as_str)
         .filter(|value| *value != from)
         .collect();
-    replace_type(manager, &name, &used, &former, &values, Some((from, to))).await
+    let merged = to.map(|to| (from, to));
+    replace_type(manager, &name, &used, &former, &values, merged).await
 }

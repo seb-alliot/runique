@@ -1,8 +1,11 @@
 //! The one value the rows already there take in a required column: typed by
 //! the developer, or its default, written as Rust in the migration.
-use std::{fmt::Display, str::FromStr};
+use std::str::FromStr;
 
-use sea_orm::prelude::{Date, DateTime, DateTimeUtc, Decimal, Json, Time, Uuid};
+use sea_orm::{
+    Value,
+    prelude::{Date, DateTime, DateTimeUtc, Decimal, Json, Time, Uuid},
+};
 
 use crate::migration::{
     data::{enum_type::type_name, text},
@@ -76,27 +79,34 @@ pub(crate) fn default_value(column: &ParsedColumn) -> Option<String> {
 
 /// `typed` as the Rust expression of the type of `column`.
 fn written(column: &ParsedColumn, typed: &str) -> Option<String> {
+    let value = rust(&typed_value(column, typed)?)?;
+    if column.enum_string_values.is_empty() {
+        return Some(format!("Expr::val({value})"));
+    }
+    let name = column.enum_name.as_deref().unwrap_or(&column.name);
+    Some(format!(
+        "Expr::val({value}).as_enum(Alias::new({}))",
+        text(&type_name(name))
+    ))
+}
+
+/// `typed` in the type the entities write in such a column; `None` when the
+/// column doesn't take it. A text is kept as it was typed.
+pub(crate) fn typed_value(column: &ParsedColumn, typed: &str) -> Option<Value> {
     if !column.enum_string_values.is_empty() {
-        let name = column.enum_name.as_deref().unwrap_or(&column.name);
         return column
             .enum_string_values
             .iter()
             .any(|value| value == typed)
-            .then(|| {
-                format!(
-                    "Expr::val({}).as_enum(Alias::new({}))",
-                    text(typed),
-                    text(&type_name(name))
-                )
-            });
+            .then(|| typed.into());
     }
     let trimmed = typed.trim();
-    let literal = match column.col_type {
+    Some(match column.col_type {
         ColumnType::String | ColumnType::Text | ColumnType::Char => {
             let fits = column
                 .max_length
                 .is_none_or(|max| typed.chars().count() <= max as usize);
-            fits.then(|| text(typed))?
+            fits.then(|| typed.into())?
         }
         ColumnType::TinyInteger => integer::<i8>(trimmed)?,
         ColumnType::SmallInteger => integer::<i16>(trimmed)?,
@@ -104,35 +114,34 @@ fn written(column: &ParsedColumn, typed: &str) -> Option<String> {
         ColumnType::BigInteger => integer::<i64>(trimmed)?,
         ColumnType::Unsigned => integer::<u32>(trimmed)?,
         // sea gives PostgreSQL and SQLite an `i64`, and panics above it.
-        ColumnType::BigUnsigned => {
-            let value = trimmed.parse::<u64>().ok()?;
-            integer::<i64>(&value.to_string())?
-        }
+        ColumnType::BigUnsigned => integer::<u64>(trimmed)?,
         ColumnType::Float => {
             let value = trimmed.parse::<f32>().ok()?;
-            value.is_finite().then(|| format!("{value:?}f32"))?
+            value.is_finite().then(|| value.into())?
         }
         ColumnType::Double => {
             let value = trimmed.parse::<f64>().ok()?;
-            value.is_finite().then(|| format!("{value:?}f64"))?
+            value.is_finite().then(|| value.into())?
         }
-        ColumnType::Boolean => trimmed.parse::<bool>().ok()?.to_string(),
+        ColumnType::Boolean => trimmed.parse::<bool>().ok()?.into(),
         ColumnType::Decimal => {
             let value = trimmed.parse::<Decimal>().ok()?.normalize();
-            decimal_fits(&value, column.decimal_len).then(|| parsed("Decimal", &value))?
+            decimal_fits(&value, column.decimal_len).then(|| value.into())?
         }
-        ColumnType::Date => parsed("Date", &trimmed.parse::<Date>().ok()?),
-        ColumnType::Time => parsed("Time", &trimmed.parse::<Time>().ok()?),
-        ColumnType::DateTime | ColumnType::Timestamp => {
-            let value = trimmed.replacen(' ', "T", 1).parse::<DateTime>().ok()?;
-            parsed("DateTime", &format!("{value:?}"))
-        }
-        ColumnType::TimestampWithTimeZone => {
-            let value = trimmed.replacen(' ', "T", 1).parse::<DateTimeUtc>().ok()?;
-            parsed("DateTimeUtc", &value.to_rfc3339())
-        }
-        ColumnType::Uuid => parsed("Uuid", &trimmed.parse::<Uuid>().ok()?),
-        ColumnType::Json | ColumnType::JsonBinary => parsed("Json", &trimmed.parse::<Json>().ok()?),
+        ColumnType::Date => trimmed.parse::<Date>().ok()?.into(),
+        ColumnType::Time => trimmed.parse::<Time>().ok()?.into(),
+        ColumnType::DateTime | ColumnType::Timestamp => trimmed
+            .replacen(' ', "T", 1)
+            .parse::<DateTime>()
+            .ok()?
+            .into(),
+        ColumnType::TimestampWithTimeZone => trimmed
+            .replacen(' ', "T", 1)
+            .parse::<DateTimeUtc>()
+            .ok()?
+            .into(),
+        ColumnType::Uuid => trimmed.parse::<Uuid>().ok()?.into(),
+        ColumnType::Json | ColumnType::JsonBinary => trimmed.parse::<Json>().ok()?.into(),
         ColumnType::Binary
         | ColumnType::VarBinary
         | ColumnType::Blob
@@ -141,13 +150,32 @@ fn written(column: &ParsedColumn, typed: &str) -> Option<String> {
         | ColumnType::MacAddr
         | ColumnType::Interval
         | ColumnType::Enum => return None,
-    };
-    Some(format!("Expr::val({literal})"))
+    })
+}
+
+/// A value of `typed_value` as the migration writes it.
+fn rust(value: &Value) -> Option<String> {
+    Some(match value {
+        Value::String(Some(value)) => text(value),
+        Value::BigInt(Some(value)) => format!("{value}i64"),
+        Value::Float(Some(value)) => format!("{value:?}f32"),
+        Value::Double(Some(value)) => format!("{value:?}f64"),
+        Value::Bool(Some(value)) => value.to_string(),
+        Value::Decimal(Some(value)) => parsed("Decimal", value),
+        Value::ChronoDate(Some(value)) => parsed("Date", value),
+        Value::ChronoTime(Some(value)) => parsed("Time", value),
+        Value::ChronoDateTime(Some(value)) => parsed("DateTime", &format!("{value:?}")),
+        Value::ChronoDateTimeUtc(Some(value)) => parsed("DateTimeUtc", &value.to_rfc3339()),
+        Value::Uuid(Some(value)) => parsed("Uuid", value),
+        Value::Json(Some(value)) => parsed("Json", value),
+        _ => return None,
+    })
 }
 
 /// A whole number the type `T` holds.
-fn integer<T: FromStr + Display>(typed: &str) -> Option<String> {
-    Some(format!("{}i64", typed.parse::<T>().ok()?))
+fn integer<T: FromStr + TryInto<i64>>(typed: &str) -> Option<Value> {
+    let value: i64 = typed.parse::<T>().ok()?.try_into().ok()?;
+    Some(value.into())
 }
 
 /// Whether `value`, without its trailing zeros, has the digits and the

@@ -22,7 +22,7 @@ impl Transmit {
                 Ok(())
             }
             Command::Up => show_applied(up(from_master).await?),
-            Command::Down { count } => down(from_master, count).await,
+            Command::Down { count } => down(from_master, count, &self.console).await,
             Command::Status => status(from_master).await,
             Command::CreateSuperuser => {
                 crate::create_superuser::wizard(

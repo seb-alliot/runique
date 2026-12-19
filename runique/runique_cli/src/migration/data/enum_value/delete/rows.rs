@@ -7,10 +7,19 @@ use sea_query::{Alias, Expr, ExprTrait, Query};
 use super::list_table::{OWNER, is_list_table};
 use crate::migration::data::enum_type::type_name;
 
+/// The rows whose `column`, of the enum `name`, holds `value`.
+pub(in crate::migration::data::enum_value) fn holds(name: &str, column: &str, value: &str) -> Expr {
+    Expr::col(Alias::new(column)).eq(of_enum(name, value))
+}
+
+fn of_enum(name: &str, value: &str) -> Expr {
+    Expr::val(value).as_enum(Alias::new(type_name(name)))
+}
+
 /// Gives the rows of `place` (table, column) that hold `from` the value
 /// `to`. In the table of a list field, an owner that has both keeps `to`
 /// alone: it has each value once.
-pub(super) async fn merge_rows(
+pub(in crate::migration::data::enum_value) async fn merge_rows(
     manager: &SchemaManager<'_>,
     name: &str,
     place: (&str, &str),
@@ -19,8 +28,7 @@ pub(super) async fn merge_rows(
 ) -> Result<(), DbErr> {
     let db = manager.get_connection();
     let (table, column) = place;
-    let value = |value: &str| Expr::val(value).as_enum(Alias::new(type_name(name)));
-    let holds = |held: &str| Expr::col(Alias::new(column)).eq(value(held));
+    let holds = |held: &str| holds(name, column, held);
 
     if is_list_table(manager, table, column).await? {
         // MySQL refuses to read the table it deletes from, unless the
@@ -51,7 +59,7 @@ pub(super) async fn merge_rows(
     db.execute(
         &Query::update()
             .table(Alias::new(table))
-            .value(Alias::new(column), value(to))
+            .value(Alias::new(column), of_enum(name, to))
             .and_where(holds(from))
             .to_owned(),
     )

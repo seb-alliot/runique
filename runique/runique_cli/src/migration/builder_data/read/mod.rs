@@ -55,8 +55,8 @@ pub(crate) struct ReadState {
 /// Reads the project the master handed over: what it declares, the status
 /// of its migrations by its connection, what it has migrated. A model or a
 /// snapshot that can't be read, two parallel migrations, a migration the
-/// database applied that `lib.rs` doesn't name and a migration that is not
-/// applied or not finished are refused here, before anything is compared or
+/// database applied that `lib.rs` doesn't name and a migration not applied on
+/// this database or not finished are refused here, before anything is compared or
 /// written. The reading itself refuses nothing: it
 /// notes what it can't read, and the validation refuses it once everything
 /// is read.

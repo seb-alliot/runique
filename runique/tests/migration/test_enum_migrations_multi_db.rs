@@ -26,8 +26,8 @@ use runique_cli::{
         CreateEnumType, CreateEnumValue, EnumPlace, EnumStorage, RenameEnumType, RenameEnumValue,
         generate_enum_alter_file, generate_enum_create_file, generate_enum_rename_file,
         runtime::{
-            RuniqueMigrator, add_enum_value, create_enum_type, drop_enum_type, rename_enum_type,
-            rename_enum_value,
+            RuniqueMigrator, add_enum_value, create_enum_type, drop_enum_type, remove_enum_value,
+            rename_enum_type, rename_enum_value,
         },
     },
 };
@@ -164,7 +164,7 @@ impl MigrationTrait for RenameEnum {
     }
 }
 
-/// Adds a value where the enum is a type.
+/// Adds a value where the enum is a type, and takes it out on every engine.
 struct AddValue;
 
 impl MigrationName for AddValue {
@@ -182,8 +182,8 @@ impl MigrationTrait for AddValue {
         Ok(())
     }
 
-    async fn down(&self, _manager: &SchemaManager) -> Result<(), DbErr> {
-        Ok(())
+    async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {
+        remove_enum_value(manager, self.name(), CATEGORY, "Essai", &VALUES, &PLACES).await
     }
 }
 
@@ -283,6 +283,8 @@ fn the_migrations_of_this_file_run_what_the_generated_files_hold() {
     let value_added = [CreateEnumValue {
         enum_name: CATEGORY.to_owned(),
         value: "Essai".to_owned(),
+        former_values: created.values.clone(),
+        places: places(),
     }];
     let create = r#"create_enum_type(manager, "rq_em_genre", &["Roman", "Policier"]).await?;"#;
     let drop = r#"drop_enum_type(manager, "rq_em_genre").await?;"#;
@@ -291,6 +293,7 @@ fn the_migrations_of_this_file_run_what_the_generated_files_hold() {
     let value = r#"rename_enum_value(manager, "rq_em_category", "Roman", "Novel", &[("rq_em_books", "genre"), ("rq_em_moods", "value")]).await?;"#;
     let value_back = r#"rename_enum_value(manager, "rq_em_category", "Novel", "Roman", &[("rq_em_books", "genre"), ("rq_em_moods", "value")]).await?;"#;
     let add = r#"add_enum_value(manager, "rq_em_category", "Essai").await?;"#;
+    let remove = r#"remove_enum_value(manager, self.name(), "rq_em_category", "Essai", &["Roman", "Policier"], &[("rq_em_books", "genre"), ("rq_em_moods", "value")]).await?;"#;
 
     for (engine, typed) in [
         (DatabaseEngine::PostgreSQL, true),
@@ -317,12 +320,17 @@ fn the_migrations_of_this_file_run_what_the_generated_files_hold() {
         for call in [value, value_back] {
             assert!(files[3].contains(call), "{engine:?}: {call}\n{}", files[3]);
         }
+        assert!(
+            files[2].contains(remove),
+            "{engine:?}: {remove}\n{}",
+            files[2]
+        );
         // And nothing else: one call per line above, no other.
         let calls: usize = files
             .iter()
             .map(|file| file.matches("runique_cli::migration::runtime::").count())
             .sum();
-        assert_eq!(calls, if typed { 7 } else { 2 }, "{engine:?}");
+        assert_eq!(calls, if typed { 8 } else { 3 }, "{engine:?}");
     }
 }
 
@@ -475,6 +483,27 @@ async fn scenario(db: &DatabaseConnection) {
         .await
         .expect("the renamed value");
 
+    // A row holds the added value and none was given for it: nothing changes.
+    let refused = remove_enum_value(
+        &SchemaManager::new(db),
+        "m4_extend_rq_em_category_enum",
+        CATEGORY,
+        "Essai",
+        &VALUES,
+        &PLACES,
+    )
+    .await;
+    assert!(refused.is_err(), "a row would be left without a value");
+    assert_eq!(stored(db, MOODS).await, ["Novel", "Policier", "Essai"]);
+    db.execute(
+        &Query::delete()
+            .from_table(Alias::new(MOODS.0))
+            .and_where(Expr::col(Alias::new("id")).eq(10))
+            .to_owned(),
+    )
+    .await
+    .expect("the row taken away");
+
     // Back over the second launch, last migration first.
     RuniqueMigrator(Passing)
         .down(db, Some(3))
@@ -489,9 +518,12 @@ async fn scenario(db: &DatabaseConnection) {
         stored(db, BOOKS).await,
         ["Roman", "Policier", "Roman", "Roman"]
     );
-    // A value that was added stays, and so does the row that holds it.
-    assert_eq!(stored(db, MOODS).await, ["Roman", "Policier", "Essai"]);
+    assert_eq!(stored(db, MOODS).await, ["Roman", "Policier"]);
     if is_postgres(db) {
+        assert!(
+            insert(db, MOODS, 11, "Essai", GENRE).await.is_err(),
+            "the added value has left the type"
+        );
         assert!(has_type(db, GENRE).await && !has_type(db, CATEGORY).await);
     }
 

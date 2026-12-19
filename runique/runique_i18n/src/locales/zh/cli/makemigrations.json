@@ -5,7 +5,7 @@
     "long_identifier_detected": "生成的 SQL 标识符过长（MySQL 限制：64 个字符）：",
     "long_identifier_rename_required": "请缩短相关的表名/列名 — Runique 不会自动截断标识符。",
     "applied_unknown": "以下迁移已记录在数据库中，但 lib.rs 中不存在：\n  {}\n该数据库属于另一个项目，或迁移文件已被删除。未写入任何内容。",
-    "migrations_waiting": "这些迁移尚未应用，或尚未完成：\n  {}\n请先运行 `runique migration up`：makemigrations 从不覆盖迁移。未写入任何内容。",
+    "migrations_waiting": "这些迁移尚未应用到此数据库，或尚未完成：\n  {}\n请先运行 `runique migration up`。未写入任何内容。",
     "snapshot_unreadable": "快照 {} 无法读取或不是快照。未写入任何内容。",
     "snapshot_misnamed": "快照 {} 描述的是表 `{}`：其文件名必须与表名一致。未写入任何内容。",
     "enum_snapshot_misnamed": "快照 {} 描述的是枚举 `{}`：其文件名必须与枚举名一致。未写入任何内容。",
@@ -57,7 +57,9 @@
     "destructive_table": "表 `{}` 的破坏性更改：",
     "no_common_value": "表 `{}`：没有一个值能适用于新必填列“{}”的所有行。该表已暂停。请先以 `nullable` 添加该列，填充后再设为必填。",
     "refused_tables": "本次运行中暂停的表（破坏性更改被拒绝）：{}",
-    "followed_table": "  {}：同样暂停，它依赖于 {}"
+    "followed_table": "  {}：同样暂停，它依赖于 {}",
+    "waiting_removed": "已移除 {} 个从未应用的迁移：没有需要迁移的内容了。",
+    "waiting_unchanged": "{} 个待执行的迁移未变化：未重写任何内容。"
   },
   "hint": {
     "apply": "使用以下命令应用待执行的迁移：runique migration up"

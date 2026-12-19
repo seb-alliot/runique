@@ -115,6 +115,8 @@ pub(crate) enum Delete {
     },
     EnumType(DeleteEnumType),
     EnumValue(DeleteEnumValue),
+    /// The value the `up` of the same migration added.
+    AddedEnumValue(CreateEnumValue),
 }
 
 pub(crate) enum Modify {
@@ -174,7 +176,8 @@ impl Instruction {
             Instruction::Delete(what) => match what {
                 Delete::Index { .. } => Order::DeleteIndexes,
                 Delete::Key { .. } | Delete::CycleKeys { .. } => Order::DeleteKeys,
-                Delete::EnumValue(DeleteEnumValue { .. }) => Order::DeleteEnumValues,
+                Delete::EnumValue(DeleteEnumValue { .. })
+                | Delete::AddedEnumValue(CreateEnumValue { .. }) => Order::DeleteEnumValues,
                 Delete::Column { .. } => Order::DeleteColumns,
                 Delete::Table { .. } => Order::DeleteTable,
                 Delete::EnumType(DeleteEnumType { .. }) => Order::DeleteEnumTypes,
@@ -196,8 +199,8 @@ impl Instruction {
     /// Whether there is anything to run for this instruction on a database
     /// that keeps an enum as `storage`. Kept as an object of its own, an
     /// enum has a type to create, to rename, to give a value to and to drop;
-    /// kept as text, only a renamed or a merged value has something to write,
-    /// in the rows. Everything else runs everywhere.
+    /// kept as text, only a renamed, a merged or a removed value has something
+    /// to write, in the rows. Everything else runs everywhere.
     pub(super) fn runs_on(&self, storage: EnumStorage) -> bool {
         match storage {
             EnumStorage::Database => true,
@@ -248,7 +251,17 @@ mod tests {
         ParsedColumn {
             name: name.into(),
             col_type,
+            nullable: true,
             ..ParsedColumn::default()
+        }
+    }
+
+    fn essai(places: &[EnumPlace]) -> CreateEnumValue {
+        CreateEnumValue {
+            enum_name: "genre".into(),
+            value: "Essai".into(),
+            former_values: vec!["Roman".into()],
+            places: places.to_vec(),
         }
     }
 
@@ -452,14 +465,19 @@ mod tests {
         );
         case!(
             "create enum value",
-            Instruction::Create(Create::EnumValue(CreateEnumValue {
-                enum_name: "genre".into(),
-                value: "Essai".into()
-            })),
+            Instruction::Create(Create::EnumValue(essai(places))),
             data::enum_value::create::write("genre", "Essai"),
             Order::CreateEnumValues,
-            None,
+            Some(data::enum_value::remove::write(&essai(places))),
             false
+        );
+        case!(
+            "delete added enum value",
+            Instruction::Delete(Delete::AddedEnumValue(essai(places))),
+            data::enum_value::remove::write(&essai(places)),
+            Order::DeleteEnumValues,
+            Some(data::enum_value::create::write("genre", "Essai")),
+            true
         );
         case!(
             "delete table if exists",
@@ -810,7 +828,7 @@ mod tests {
     }
 
     // Every arm of `inverse`, by the text of what it gives, and `None` for
-    // the three cases nothing undoes.
+    // the two cases nothing undoes.
     #[test]
     fn every_instruction_has_its_inverse() {
         with_cases!(|cases| {
@@ -823,18 +841,12 @@ mod tests {
                 .filter(|case| case.inverse.is_none())
                 .map(|case| case.name)
                 .collect();
-            assert_eq!(
-                without,
-                [
-                    "create enum value",
-                    "delete table if exists",
-                    "delete table"
-                ]
-            );
+            assert_eq!(without, ["delete table if exists", "delete table"]);
         });
     }
 
-    // Undone twice, a case that can be undone is itself again.
+    // Undone twice, a case that can be undone is itself again. A merged value
+    // is not: it comes back, then leaves as an added one.
     #[test]
     fn the_inverse_of_an_inverse_is_the_instruction() {
         with_cases!(|cases| {
@@ -842,15 +854,14 @@ mod tests {
                 let Some(inverse) = case.instruction.inverse() else {
                     continue;
                 };
-                // A dropped table and a created value are not undone.
+                // A dropped table is not undone.
                 let Some(again) = inverse.inverse() else {
-                    assert!(
-                        ["create table", "delete enum value"].contains(&case.name),
-                        "{}",
-                        case.name
-                    );
+                    assert_eq!(case.name, "create table");
                     continue;
                 };
+                if case.name == "delete enum value" {
+                    continue;
+                }
                 assert_eq!(write(&again), case.written, "{}", case.name);
             }
         });
@@ -886,10 +897,7 @@ mod tests {
                     name: "genre".into(),
                     values: d.values.clone(),
                 })),
-                "enum value" => Instruction::Create(Create::EnumValue(CreateEnumValue {
-                    enum_name: "genre".into(),
-                    value: "Essai".into(),
-                })),
+                "enum value" => Instruction::Create(Create::EnumValue(essai(&d.places))),
                 "rename value" => Instruction::Rename(Rename::EnumValue(RenameEnumValue {
                     enum_name: "genre".into(),
                     from: "Roman".into(),
@@ -1006,13 +1014,17 @@ mod tests {
             on_text
         );
 
-        // An added value stays on the way down: nothing undoes it. On the way
-        // up it comes before the column, which may take it as its default.
+        // An added value comes before the column, which may take it as its
+        // default, and leaves after it. It has rows to write on every engine.
         let given = instructions(&d, &["enum value", "create column"]);
-        assert_eq!(
-            body(&given, Direction::Down, None),
-            data::column::delete::write("books", "summary")
-        );
+        let undone = [
+            data::column::delete::write("books", "summary"),
+            data::enum_value::remove::write(&essai(&d.places)),
+        ]
+        .concat();
+        for storage in [None, Some(EnumStorage::Database), Some(EnumStorage::Text)] {
+            assert_eq!(body(&given, Direction::Down, storage), undone);
+        }
         assert_eq!(
             body(&given, Direction::Up, None),
             [

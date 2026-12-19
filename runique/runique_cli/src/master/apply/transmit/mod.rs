@@ -91,7 +91,7 @@ pub(crate) struct FromMaster {
 /// What is handed over, ready for the command it names.
 pub(in crate::master) struct Transmit {
     from_master: FromMaster,
-    /// Who answers the question per table of `makemigrations`.
+    /// Who answers the questions of `makemigrations` and `migration down`.
     console: Console,
     /// Who answers the questions of `create-superuser`.
     prompter: Box<dyn Prompter + Send>,

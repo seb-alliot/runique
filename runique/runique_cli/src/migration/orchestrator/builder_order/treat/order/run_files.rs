@@ -152,6 +152,7 @@ mod tests {
                     Create::EnumValue(CreateEnumValue {
                         enum_name: "category".into(),
                         value: "Essai".into(),
+                        ..CreateEnumValue::default()
                     }),
                 ])
                 .treat()

@@ -9,7 +9,7 @@ use super::*;
 /// and the names it holds: `add column extra`, `rename table shop bakery`.
 fn steps(body: &str) -> Vec<String> {
     // (what the statement starts with, names to skip, names to keep, verb)
-    const STATEMENTS: [(&str, usize, usize, &str); 22] = [
+    const STATEMENTS: [(&str, usize, usize, &str); 24] = [
         ("Table::create()", 0, 1, "create table"),
         ("Table::drop()", 0, 1, "drop table"),
         ("Table::rename()", 0, 2, "rename table"),
@@ -18,6 +18,7 @@ fn steps(body: &str) -> Vec<String> {
         ("runtime::drop_column(", 1, 1, "drop column"),
         (".modify_column(", 0, 1, "modify column"),
         ("Query::update()", 0, 2, "fill"),
+        ("runtime::fill_empty_rows(", 0, 2, "fill empty"),
         ("runtime::drop_unique(", 1, 1, "drop unique"),
         ("Index::create()", 0, 1, "add index"),
         ("runtime::drop_index(", 1, 1, "drop index"),
@@ -31,6 +32,7 @@ fn steps(body: &str) -> Vec<String> {
         ("runtime::rename_enum_value(", 0, 3, "rename value"),
         ("runtime::merge_enum_value(", 0, 3, "merge value"),
         ("runtime::add_enum_value(", 0, 2, "add value"),
+        ("runtime::remove_enum_value(", 0, 2, "remove value"),
         ("runtime::drop_enum_type(", 0, 1, "drop enum"),
     ];
     let names = |from: usize, skip: usize, keep: usize| -> String {
@@ -721,7 +723,14 @@ fn a_redefined_column_is_written_with_its_new_definition_and_its_old_one_back(en
                 .collect::<Vec<_>>()
         };
         assert_eq!(steps(&up), expected(was, now), "{up}");
-        assert_eq!(steps(&down), expected(now, was), "{down}");
+        // Required again: its empty rows are filled first.
+        let required_again = now.contains(".null()") && !was.contains(".null()");
+        let back: Vec<String> = required_again
+            .then(|| format!("fill empty {table} {column}"))
+            .into_iter()
+            .chain(expected(now, was))
+            .collect();
+        assert_eq!(steps(&down), back, "{down}");
         for body in [&up, &down] {
             assert!(body.contains(SQLITE_CANNOT_MODIFY), "{body}");
             assert!(
@@ -733,8 +742,9 @@ fn a_redefined_column_is_written_with_its_new_definition_and_its_old_one_back(en
 }
 on_every_engine!(a_redefined_column_is_written_with_its_new_definition_and_its_old_one_back);
 
-// A column added, dropped or renamed is the statement of that action alone;
-// the way back of a dropped column brings its whole definition back.
+// A column added, dropped or renamed is the statement of that action alone.
+// The way back of a dropped column brings its whole definition back; required
+// without a default, it is filled before it is required.
 fn a_column_added_dropped_or_renamed_is_one_statement_and_its_inverse(engine: &TestEngine) {
     let renamed = USERS.replace(
         "email: text [required]",
@@ -754,9 +764,13 @@ fn a_column_added_dropped_or_renamed_is_one_statement_and_its_inverse(engine: &T
             USERS.to_string(),
             dropped.clone(),
             strings(&["drop column email"]),
-            strings(&["add column email"]),
+            strings(&[
+                "add column email",
+                "fill empty users email",
+                "modify column email",
+            ]),
             r#"runtime::drop_column(manager, "users", "email")"#,
-            r#".add_column(ColumnDef::new(Alias::new("email")).string().not_null())"#,
+            r#".add_column(ColumnDef::new(Alias::new("email")).string().null())"#,
         ),
         (
             USERS.to_string(),
@@ -1302,17 +1316,18 @@ fn the_files_of_a_run_come_in_their_stages(engine: &TestEngine) {
         strings(&["rename value style Ode Ballad"]),
         strings(&["rename value style Ballad Ode"]),
     );
-    // A value that was added stays on the way back.
+    // A value that was added leaves on the way back, on every engine.
+    let removed = strings(&["remove value style Haiku"]);
     match engine.engine {
         DatabaseEngine::PostgreSQL => assert_eq!(
             enum_file("extend_style_enum"),
             (
                 [strings(&["add value style Haiku"]), renamed.0].concat(),
-                renamed.1
+                [renamed.1, removed].concat()
             )
         ),
         DatabaseEngine::MySQL | DatabaseEngine::SQLite => {
-            assert_eq!(enum_file("extend_style_enum"), (vec![], vec![]));
+            assert_eq!(enum_file("extend_style_enum"), (vec![], removed));
             assert_eq!(enum_file("alter_style_enum"), renamed);
         }
     }
@@ -1332,8 +1347,8 @@ const BOOKS_OF_THREE: &str = r#"model! { Book, table: "books", pk: id => i32, en
 // What the migrations of an enum hold for a value added, renamed or taken
 // out, alone and together: added first, before the tables; then renamed, in
 // the same file where the enum is an object of the database and after the
-// tables where it is text; taken out last; `down`
-// is that backwards. A value is renamed only when the model says so
+// tables where it is text; taken out last. `down` is that backwards, and
+// takes the added value out on every engine. A value is renamed only when the model says so
 // (`changed_from`); a value a column uses is taken out only when the model
 // says which value its rows take. Merged, it is written on every engine, like
 // a renamed one, with each place that holds it; its way back gives it back
@@ -1345,7 +1360,7 @@ fn the_values_of_an_enum_are_added_then_renamed_then_taken_out(engine: &TestEngi
         (
             "[Roman, Policier, Poesie, Essai]",
             on_postgres(engine, &["add value genre Essai"]),
-            vec![],
+            strings(&["remove value genre Essai"]),
         ),
         (
             r#"[Novel [changed_from: "Roman"], Policier, Poesie]"#,
@@ -1368,6 +1383,7 @@ fn the_values_of_an_enum_are_added_then_renamed_then_taken_out(engine: &TestEngi
             [
                 on_postgres(engine, &["add value genre Policier"]),
                 vec![rename("Novel", "Roman")],
+                strings(&["remove value genre Essai"]),
             ]
             .concat(),
         ),
@@ -1414,6 +1430,15 @@ fn the_values_of_an_enum_are_added_then_renamed_then_taken_out(engine: &TestEngi
             assert!(
                 up.contains(r#"runtime::add_enum_value(manager, "genre", "Essai").await?;"#),
                 "{up}"
+            );
+        }
+        if values.contains("Essai") {
+            let former = r#"&["Roman", "Policier", "Poesie"]"#;
+            assert!(
+                down.contains(&format!(
+                    r#"runtime::remove_enum_value(manager, self.name(), "genre", "Essai", {former}, {places}).await?;"#
+                )),
+                "{down}"
             );
         }
         if values.starts_with("[Roman [changed_from") {
@@ -1610,6 +1635,8 @@ fn an_extension_alters_the_table_of_the_framework_like_a_model(engine: &TestEngi
         steps(down),
         [
             "add column website",
+            "fill empty eihwaz_users website",
+            "modify column website",
             "drop column nickname",
             "modify column bio"
         ]
@@ -1629,7 +1656,7 @@ fn an_extension_alters_the_table_of_the_framework_like_a_model(engine: &TestEngi
         "{up}"
     );
     assert!(
-        down.contains(r#".add_column(ColumnDef::new(Alias::new("website")).string().not_null())"#),
+        down.contains(r#".add_column(ColumnDef::new(Alias::new("website")).string().null())"#),
         "{down}"
     );
     assert_eq!(

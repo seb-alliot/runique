@@ -9,7 +9,10 @@
 //! URL in `.env.test`; without it, those tests return early.
 
 use runique::sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, DbErr, prelude::Date};
-use runique_cli::migration::{ColumnType, Diff, types::ParsedColumn};
+use runique_cli::migration::{
+    ColumnType, Diff,
+    types::{Fill, ParsedColumn},
+};
 use sea_orm_migration::{MigrationTrait, SchemaManager};
 use sea_query::{
     Alias, ColumnDef, Expr, ExprTrait, Order, Query, Table, extension::postgres::Type,
@@ -33,7 +36,7 @@ fn changes() -> Vec<(ParsedColumn, ParsedColumn)> {
         ParsedColumn {
             name: "pages".into(),
             col_type: ColumnType::Integer,
-            fill: Some("Expr::val(7i64)".into()),
+            fill: Some(Fill::Given("Expr::val(7i64)".into())),
             ..ParsedColumn::default()
         },
         ParsedColumn {

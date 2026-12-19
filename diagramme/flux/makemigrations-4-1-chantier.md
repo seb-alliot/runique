@@ -40,7 +40,7 @@ sequenceDiagram
     OR->>BD: read
     BD->>F: modèles, extend, lib.rs, fichiers, snapshots
     BD->>DB: migrations appliquées
-    BD->>BD: refuse illisible, parallèles, inconnues, en attente
+    BD->>BD: refuse illisible, parallèles, inconnues,<br/>pas appliquées ici ou pas terminées
     BD-->>OR: ReadState
     OR->>BD: rename, puis create, update, delete
     BD->>BD: refuse clé primaire changée, nom trop long, deux noms issus d'un même
@@ -137,11 +137,11 @@ Reprend un lot coupé, puis lance la crate avec `status` : l'affichage est celui
 
 | Sujet | État |
 |---|---|
-| `M-B6`, les valeurs du `down` | décidé le 2026-12-19 : le défaut, sinon une question en console posée par `migration down`, sinon échec ; jamais de repli en `nullable`. Mécanisme proposé, pas validé |
+| `M-B6`, les valeurs du `down` | décidé le 2026-12-19 : le défaut, sinon une question en console posée par `migration down`, sinon échec ; jamais de repli en `nullable`. Codé, tests verts le 2026-12-19 |
 | A1, les fichiers après un `down` | décidé : une fois la base revenue en arrière, snapshots ramenés par la section `down`, fichiers défaits retirés de `lib.rs` et supprimés, en un seul lot |
 | écarts avec Django | listés dans [divergences-django.md](divergences-django.md), à reprendre une fois tout codé |
 | clé primaire changée | refusée sur les trois moteurs |
-| MySQL, échec au milieu d'un `up` | ce qui est passé reste ; un index déjà créé bloque la relance |
+| MySQL, compensation après un échec | dans le chantier (décidé le 2026-12-19), rien d'écrit. Aujourd'hui, un `up` ou un `down` qui échoue au milieu garde ce qui est passé ; un index déjà créé bloque la relance |
 | `migration status` | affichage propre à Runique non écrit |
 | fichiers « Not written yet » hors de `down/` | six, à écrire ou à supprimer, voir [existant](makemigrations-4-1-existant.md#fichiers-vides) |
 

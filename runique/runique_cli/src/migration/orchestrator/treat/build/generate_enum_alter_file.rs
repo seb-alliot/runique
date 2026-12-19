@@ -10,8 +10,8 @@ use crate::migration::{
 /// after them (`run_files`).
 ///
 /// `down` is `up` read backwards, each instruction replaced by its inverse:
-/// a renamed value takes its former name back; a value that was added
-/// stays, no engine taking a value out of an enum; a merged value comes back
+/// a renamed value takes its former name back; a value that was added leaves
+/// the enum, its rows taking another; a merged value comes back
 /// to the enum, not to the rows. A value taken out with no word on its rows
 /// is not migrated: the file says so.
 ///
@@ -30,7 +30,7 @@ pub fn generate_enum_alter_file(
         plan.rename_enum_value(&rename.enum_name, &rename.from, &rename.to, &rename.places);
     }
     for value in created {
-        plan.create_enum_value(&value.enum_name, &value.value);
+        plan.create_enum_value(value);
     }
     for value in deleted {
         plan.delete_enum_value(value);

@@ -14,6 +14,7 @@ pub(crate) async fn status(from_master: FromMaster) -> Result<()> {
         from_master.connection,
         &from_master.paths.migrations,
         &["status"],
+        &[],
     )
     .await
 }

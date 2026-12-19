@@ -1,6 +1,6 @@
 //! Orchestrator 1.3: what the master gave, handed to the data builder.
 use super::*;
-use crate::migration::builder_data::read::read;
+use crate::migration::{builder_data::read::read, utils::migration_status::MigrationStatus};
 
 /// What the read handed back.
 pub(crate) struct Transmit {
@@ -12,13 +12,13 @@ pub(crate) struct Transmit {
 }
 
 impl Transmit {
-    /// The migrations a new one can start from: every migration of the
-    /// project, the read having stopped on one that is not applied and
-    /// finished.
+    /// The migrations a new one can start from: those that are applied. One
+    /// never applied leaves with this run, which takes its place.
     pub(crate) fn starting_points(&self) -> Vec<String> {
         self.state
             .migrations
             .iter()
+            .filter(|file| file.status != MigrationStatus::NeverApplied)
             .map(|file| file.name.clone())
             .collect()
     }

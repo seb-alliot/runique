@@ -350,6 +350,30 @@ The other rows keep their value. The value given doesn't become a default.
 
 **Migrate:** a `unique` or binary column without a default isn't filled: fill its `NULL` rows before `migration up`. Without a terminal, pass `--force`, which fills the rows only if the column has a default.
 
+### `migration down` asks for the values the rows no longer have
+
+**Status:** Stable
+
+**Before**
+
+Bringing back a required column without a default in a table that has rows stopped the rollback on PostgreSQL and SQLite; MySQL put an empty value or `0` in it. A column made `nullable` couldn't become required again while `NULL` rows were left. A value added to an enum stayed there.
+
+**After**
+
+The rows take the column's default. Without one, `migration down` asks for the value, before it touches the database:
+
+```text
+Table `books`: the column "pages" becomes required again, and 3 row(s) have no value in it
+> Give the NULL rows a value
+  Stop: nothing is rolled back
+```
+
+A value added to an enum leaves it. If rows hold it, the command asks which of the former values they take. Nothing is asked when no row needs it.
+
+Without an answer or a terminal, the command stops and nothing is rolled back. The same goes when no single value can fit: a `unique` column to fill in several rows.
+
+**Migrate:** nothing in the models. Migrations already written keep their former `down`. A task without a terminal that runs `migration down` fails if rows need a value.
+
 ### Enums have their own migrations
 
 **Status:** Stable

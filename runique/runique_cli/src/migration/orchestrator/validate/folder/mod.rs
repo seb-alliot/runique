@@ -21,7 +21,8 @@ pub(in crate::migration::orchestrator) struct ValidateFolder {
 impl Migration {
     /// Works out the batch of the run on `folder`, the folder of the
     /// migrations as the read found it: the files the build made, in the
-    /// order of the plan; the `lib.rs` that registers them, when it changes;
+    /// order of the plan; the migrations never applied that they replace,
+    /// taken away; the `lib.rs` that registers them, when it changes;
     /// the placeholder of `sea-orm-cli migrate init` taken away, whether
     /// `lib.rs` pre-existed or not, since the `lib.rs` of the batch doesn't
     /// name it; the `mod.rs` of `entities`, the entities folder as the read
@@ -45,7 +46,23 @@ impl Migration {
                 )
             })
             .collect();
-        if let Some(lib) = planned_lib(folder.lib.as_deref(), &self.files.lib_modules, &[]) {
+        let replaced = match &self.waiting {
+            Waiting::Replaced(modules) => modules.as_slice(),
+            Waiting::None | Waiting::Unchanged(_) => &[],
+        };
+        // One written again under its own name is replaced by its new file.
+        files.extend(
+            replaced
+                .iter()
+                .filter(|module| !self.files.lib_modules.contains(module))
+                .map(|module| {
+                    (
+                        PathBuf::from(module_file_path(migrations_path, module)),
+                        SourceItems::Remove,
+                    )
+                }),
+        );
+        if let Some(lib) = planned_lib(folder.lib.as_deref(), &self.files.lib_modules, replaced) {
             files.push((
                 PathBuf::from(lib_path(migrations_path)),
                 SourceItems::Bytes(lib.into_bytes()),

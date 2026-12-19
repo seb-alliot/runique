@@ -67,66 +67,16 @@ impl SeaOrmVisitor {
         }
         if method == "col"
             && let Some(arg) = mc.args.first()
-            && is_column_def(arg)
+            && let Some(column) = column_of_def(arg)
         {
-            let methods = method_names_in_expr(arg);
-            let name = extract_alias_new_str(arg).or_else(|| extract_str_from_call(arg));
-            if let Some(n) = name {
-                let is_pk = methods.contains(&"primary_key".to_string());
-                let col_type = ColumnType::from_methods(&methods);
-                let nullable = methods.contains(&"null".to_string());
-                let unique = methods.contains(&"unique".to_string())
-                    || methods.contains(&"unique_key".to_string());
-                // Only a timestamp default sets `has_default_now`; a literal default
-                // (`.default(0)`, `.default(true)`, …) is kept separately so it round-trips
-                // through the snapshot without being mistaken for a CURRENT_TIMESTAMP default.
-                let default_arg = extract_default_arg(arg);
-                let is_ts_default = default_arg
-                    .as_deref()
-                    .is_some_and(|s| s.contains("current_timestamp"));
-                let default_value = if is_ts_default { None } else { default_arg };
-                let (enum_name, enum_string_values) = if methods.contains(&"enum_type".to_string())
-                {
-                    extract_enum_type_info(arg)
-                } else {
-                    // ColumnDef::new_with_type(..., ColumnType::Enum { name: ..., variants: [...] })
-                    extract_column_type_enum_struct(arg)
-                };
-                if is_pk {
-                    self.primary_key = Some(ParsedColumn {
-                        name: n,
-                        col_type,
-                        nullable: false,
-                        unique: false,
-                        ignored: false,
-                        has_default_now: false,
-                        default_value: None,
-                        enum_name: None,
-                        enum_string_values: Vec::new(),
-                        changed_from: None,
-                        enum_changes: Vec::new(),
-                        fill: None,
-                        max_length: None,
-                        decimal_len: None,
-                    });
-                } else {
-                    self.columns.push(ParsedColumn {
-                        max_length: extract_length_arg(arg),
-                        decimal_len: extract_decimal_len_arg(arg),
-                        name: n,
-                        col_type,
-                        nullable,
-                        unique,
-                        ignored: false,
-                        has_default_now: is_ts_default,
-                        default_value,
-                        enum_name,
-                        enum_string_values,
-                        changed_from: None,
-                        enum_changes: Vec::new(),
-                        fill: None,
-                    });
-                }
+            if method_names_in_expr(arg).contains(&"primary_key".to_string()) {
+                self.primary_key = Some(ParsedColumn {
+                    name: column.name,
+                    col_type: column.col_type,
+                    ..ParsedColumn::default()
+                });
+            } else {
+                self.columns.push(column);
             }
         }
 

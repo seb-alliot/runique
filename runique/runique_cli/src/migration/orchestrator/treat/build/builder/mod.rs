@@ -232,12 +232,14 @@ mod tests {
                 values: values.clone()
             }))
         );
+        let essai = CreateEnumValue {
+            enum_name: "genre".into(),
+            value: "Essai".into(),
+            ..CreateEnumValue::default()
+        };
         same!(
-            create_enum_value("genre", "Essai"),
-            Instruction::Create(Create::EnumValue(CreateEnumValue {
-                enum_name: "genre".into(),
-                value: "Essai".into()
-            }))
+            create_enum_value(&essai),
+            Instruction::Create(Create::EnumValue(essai.clone()))
         );
         same!(
             delete_table("books", true),

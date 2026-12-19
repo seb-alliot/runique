@@ -2,13 +2,18 @@
 pub mod error {
     pub const CARGO_MISSING: &str = "cli.migrate.error.cargo_missing";
     pub const CHANGED_FROM_KEPT: &str = "cli.migrate.error.changed_from_kept";
+    pub const COLUMN_WITHOUT_VALUE: &str = "cli.migrate.error.column_without_value";
+    pub const DOWN_NO_COMMON_VALUE: &str = "cli.migrate.error.down_no_common_value";
+    pub const DOWN_VALUES_MISSING: &str = "cli.migrate.error.down_values_missing";
+    pub const DOWN_VALUE_HELD: &str = "cli.migrate.error.down_value_held";
     pub const ENGINE_DEFAULTED: &str = "cli.migrate.error.engine_defaulted";
     pub const ENGINE_UNSUPPORTED: &str = "cli.migrate.error.engine_unsupported";
+    pub const ENUM_ROWS_WITHOUT_VALUE: &str = "cli.migrate.error.enum_rows_without_value";
     pub const FAILED: &str = "cli.migrate.error.failed";
     pub const FOREIGN_KEYS_BROKEN: &str = "cli.migrate.error.foreign_keys_broken";
     pub const REBUILD_COLUMN_MISSING: &str = "cli.migrate.error.rebuild_column_missing";
-    pub const REBUILD_KEY_MISSING: &str = "cli.migrate.error.rebuild_key_missing";
     pub const REBUILD_KEYS_ENFORCED: &str = "cli.migrate.error.rebuild_keys_enforced";
+    pub const REBUILD_KEY_MISSING: &str = "cli.migrate.error.rebuild_key_missing";
     pub const REBUILD_NOT_CARRIED: &str = "cli.migrate.error.rebuild_not_carried";
     pub const REBUILD_NOT_UUID: &str = "cli.migrate.error.rebuild_not_uuid";
     pub const SEE_ERRORS: &str = "cli.migrate.error.see_errors";
@@ -22,4 +27,9 @@ pub mod info {
     pub const FINISHED: &str = "cli.migrate.info.finished";
     pub const RUNNING: &str = "cli.migrate.info.running";
     pub const SNAPSHOTS_UPGRADED: &str = "cli.migrate.info.snapshots_upgraded";
+}
+pub mod label {
+    pub const DOWN_ENUM_VALUE: &str = "cli.migrate.label.down_enum_value";
+    pub const DOWN_REQUIRED_COLUMN: &str = "cli.migrate.label.down_required_column";
+    pub const DOWN_STOP: &str = "cli.migrate.label.down_stop";
 }

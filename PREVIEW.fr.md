@@ -350,6 +350,30 @@ Les autres lignes gardent leur valeur. La valeur donnée ne devient pas un défa
 
 **Migrer :** une colonne `unique` ou binaire sans défaut n'est pas remplie : remplir ses lignes à `NULL` avant `migration up`. Sans terminal, passer `--force`, qui remplit les lignes seulement si la colonne a un défaut.
 
+### `migration down` demande les valeurs que les lignes n'ont plus
+
+**Statut :** Stable
+
+**Avant**
+
+Recréer une colonne obligatoire sans défaut dans une table qui a des lignes arrêtait le retour sous PostgreSQL et SQLite ; MySQL y mettait une valeur vide ou `0`. Une colonne rendue `nullable` ne redevenait pas obligatoire s'il restait des lignes à `NULL`. Une valeur ajoutée à un enum y restait.
+
+**Après**
+
+Les lignes prennent le défaut de la colonne. Sans défaut, `migration down` demande la valeur, avant de toucher à la base :
+
+```text
+Table `books` : la colonne « pages » redevient obligatoire, et 3 ligne(s) n'y ont pas de valeur
+> Donner une valeur aux lignes à NULL
+  Arrêter : rien n'est annulé
+```
+
+Une valeur ajoutée à un enum en sort. Si des lignes la portent, la commande demande laquelle des anciennes valeurs elles prennent. Rien n'est demandé quand aucune ligne n'en a besoin.
+
+Sans réponse ou sans terminal, la commande s'arrête et rien n'est annulé. Même chose si une seule valeur ne peut pas convenir : une colonne `unique` à remplir dans plusieurs lignes.
+
+**Migrer :** rien dans les modèles. Les migrations déjà écrites gardent leur `down` d'avant. Une tâche sans terminal qui lance `migration down` échoue si des lignes ont besoin d'une valeur.
+
 ### Les enums ont leurs propres migrations
 
 **Statut :** Stable

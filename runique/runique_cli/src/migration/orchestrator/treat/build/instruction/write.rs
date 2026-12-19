@@ -31,9 +31,9 @@ pub(crate) fn write(instruction: &Instruction) -> String {
             Create::EnumType(CreateEnumType { name, values }) => {
                 data::enum_type::create::write(name, values)
             }
-            Create::EnumValue(CreateEnumValue { enum_name, value }) => {
-                data::enum_value::create::write(enum_name, value)
-            }
+            Create::EnumValue(CreateEnumValue {
+                enum_name, value, ..
+            }) => data::enum_value::create::write(enum_name, value),
         },
         Instruction::Delete(what) => match what {
             Delete::Table { name, if_exists } => data::table::delete::write(name, *if_exists),
@@ -55,6 +55,7 @@ pub(crate) fn write(instruction: &Instruction) -> String {
             },
             Delete::EnumType(DeleteEnumType { name, .. }) => data::enum_type::delete::write(name),
             Delete::EnumValue(removed) => data::enum_value::delete::write(removed),
+            Delete::AddedEnumValue(added) => data::enum_value::remove::write(added),
         },
         Instruction::Modify(what) => match what {
             Modify::Column { table, from, to } => data::column::update::write(table, from, to),

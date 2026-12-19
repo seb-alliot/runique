@@ -1827,7 +1827,7 @@ fn marked(path: &str) -> Vec<String> {
         .collect()
 }
 
-/// A run stopped on the migrations `migration up` has not applied and
+/// A run stopped on the migrations not applied on this database or not
 /// finished: `waiting`, the modules of `lib.rs` it names, in its order.
 fn assert_waiting(error: &anyhow::Error, waiting: &[String]) {
     assert!(!waiting.is_empty());
@@ -1840,51 +1840,152 @@ fn assert_waiting(error: &anyhow::Error, waiting: &[String]) {
     );
 }
 
-// A migration no `migration up` applied yet stops the next run, whatever the
-// models became since and with `--force` too: `makemigrations` never writes
-// over a migration, not even one edited by hand, and not a file of the
-// migrations moves. Applied, the runs go on.
-fn a_run_stops_on_a_migration_that_was_never_applied(engine: &TestEngine) {
+// Nothing changed since the last run: not a file is rewritten, whatever the
+// second of the new run.
+fn a_run_again_without_a_change_rewrites_nothing(engine: &TestEngine) {
     let dir = TempDir::new();
     let (entities, path) = project(&dir);
-    let user = format!("{entities}/user.rs");
-    fs::write(&user, USERS).unwrap();
+    fs::write(format!("{entities}/user.rs"), USERS).unwrap();
     fs::write(format!("{entities}/post.rs"), POSTS).unwrap();
     run_on(&entities, &path, false, engine).unwrap();
-    let modules = lib_modules(&path).unwrap();
-    assert_eq!(modules.len(), 2);
-    let (name, content) = generated(&path).remove(0);
-    fs::write(format!("{path}/{name}"), format!("{content}// by hand\n")).unwrap();
-    let migrations = || -> Vec<(String, String)> {
-        everything(&dir)
-            .into_iter()
-            .filter(|(file, _)| file.starts_with("src/"))
-            .collect()
-    };
-    let before = migrations();
+    let before = everything(&dir);
 
-    for (what, model) in [
-        ("the same models", USERS),
-        ("a model changed", USERS_BIO),
-        ("a model paused", USERS_PAUSED),
-        ("a model that left", ""),
-    ] {
-        fs::write(&user, model).unwrap();
-        for force in [false, true] {
-            let error = run_on(&entities, &path, force, engine).unwrap_err();
-            assert_waiting(&error, &modules);
-            assert_eq!(migrations(), before, "{what}, force: {force}");
-        }
+    std::thread::sleep(std::time::Duration::from_secs(1));
+    for force in [false, true] {
+        run_on(&entities, &path, force, engine).unwrap();
+        assert_eq!(everything(&dir), before, "force: {force}");
     }
+}
+on_every_engine!(a_run_again_without_a_change_rewrites_nothing);
 
-    fs::write(&user, USERS).unwrap();
+// The model changed before the creation was applied: the creation is written
+// again, whole, under one name in `lib.rs`. Once applied, nothing is left to
+// migrate.
+fn a_change_before_applying_replaces_the_waiting_creation(engine: &TestEngine) {
+    for same_second in [true, false] {
+        nothing_applied(engine);
+        let dir = TempDir::new();
+        let (entities, path) = project(&dir);
+        fs::write(format!("{entities}/user.rs"), USERS).unwrap();
+        run_on(&entities, &path, false, engine).unwrap();
+        if !same_second {
+            std::thread::sleep(std::time::Duration::from_secs(1));
+        }
+
+        fs::write(format!("{entities}/user.rs"), USERS_BIO).unwrap();
+        run_on(&entities, &path, false, engine).unwrap();
+
+        let files = generated(&path);
+        assert_eq!(files.len(), 1, "{files:?}");
+        assert!(files[0].0.ends_with("_create_users_table.rs"), "{files:?}");
+        assert!(files[0].1.contains("bio"), "{}", files[0].1);
+        assert_eq!(started_from(&files[0].1), Some("none"));
+        assert_eq!(
+            lib_modules(&path).unwrap(),
+            [files[0].0.trim_end_matches(".rs")]
+        );
+
+        applied(&entities, &path, engine);
+        let settled = everything(&dir);
+        run_on(&entities, &path, false, engine).unwrap();
+        assert_eq!(everything(&dir), settled);
+    }
+}
+on_every_engine!(a_change_before_applying_replaces_the_waiting_creation);
+
+// The model the waiting creation was for left the project, or is paused, and
+// another one came: the creation leaves with its line in `lib.rs`.
+fn a_waiting_migration_of_a_model_that_left_is_removed(engine: &TestEngine) {
+    for user in ["", USERS_PAUSED] {
+        let dir = TempDir::new();
+        let (entities, path) = project(&dir);
+        fs::write(format!("{entities}/user.rs"), USERS).unwrap();
+        run_on(&entities, &path, false, engine).unwrap();
+
+        fs::write(format!("{entities}/user.rs"), user).unwrap();
+        fs::write(format!("{entities}/post.rs"), POSTS).unwrap();
+        run_on(&entities, &path, false, engine).unwrap();
+
+        let files = generated(&path);
+        assert_eq!(files.len(), 1, "{files:?}");
+        assert!(files[0].0.ends_with("_create_posts_table.rs"), "{files:?}");
+        assert_eq!(
+            lib_modules(&path).unwrap(),
+            [files[0].0.trim_end_matches(".rs")]
+        );
+        assert!(!crate::atomic::interrupted(Path::new(&path)));
+    }
+}
+on_every_engine!(a_waiting_migration_of_a_model_that_left_is_removed);
+
+// The change is taken back before it was applied: its migration leaves, and
+// the project is as it was before the change.
+fn a_change_undone_removes_the_waiting_migration(engine: &TestEngine) {
+    let dir = TempDir::new();
+    let (entities, path) = project(&dir);
+    fs::write(format!("{entities}/user.rs"), USERS).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
     applied(&entities, &path, engine);
+    let before = everything(&dir);
+
+    fs::write(format!("{entities}/user.rs"), USERS_BIO).unwrap();
     run_on(&entities, &path, false, engine).unwrap();
     assert_eq!(generated(&path).len(), 2);
-}
-on_every_engine!(a_run_stops_on_a_migration_that_was_never_applied);
 
-// The two other statuses that wait. A migration applied on another database:
+    fs::write(format!("{entities}/user.rs"), USERS).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
+    assert_eq!(everything(&dir), before);
+}
+on_every_engine!(a_change_undone_removes_the_waiting_migration);
+
+// Two changes in a row after an applied creation: one alteration, from the
+// applied state to the model, and it starts from the creation.
+fn a_waiting_alteration_is_replaced_and_the_applied_creation_stays(engine: &TestEngine) {
+    let dir = TempDir::new();
+    let (entities, path) = project(&dir);
+    fs::write(format!("{entities}/user.rs"), USERS).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
+    applied(&entities, &path, engine);
+    let create = generated(&path).remove(0);
+
+    fs::write(format!("{entities}/user.rs"), USERS_BIO).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
+    fs::write(format!("{entities}/user.rs"), USERS_NO_EMAIL).unwrap();
+    run_on(&entities, &path, true, engine).unwrap();
+
+    let files = generated(&path);
+    assert_eq!(files.len(), 2, "{files:?}");
+    assert!(files.contains(&create), "{files:?}");
+    let alter = files.iter().find(|file| **file != create).unwrap();
+    assert!(alter.0.ends_with("_alter_users_table.rs"), "{files:?}");
+    let (up, _) = up_and_down(&alter.1);
+    assert!(up.contains("bio") && up.contains("drop_column"), "{up}");
+    assert_eq!(
+        started_from(&alter.1),
+        Some(create.0.trim_end_matches(".rs"))
+    );
+}
+on_every_engine!(a_waiting_alteration_is_replaced_and_the_applied_creation_stays);
+
+// A run that is refused writes nothing: the migration of the run before stays
+// as it was.
+fn a_refused_run_leaves_the_waiting_migration_as_it_was(engine: &TestEngine) {
+    let dir = TempDir::new();
+    let (entities, path) = project(&dir);
+    fs::write(format!("{entities}/user.rs"), USERS).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
+    applied(&entities, &path, engine);
+    fs::write(format!("{entities}/user.rs"), USERS_BIO).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
+    let before = (generated(&path), lib_modules(&path).unwrap());
+
+    fs::write(format!("{entities}/user.rs"), USERS_NO_EMAIL).unwrap();
+    assert_needs_force(&run_on(&entities, &path, false, engine).unwrap_err());
+    assert_eq!((generated(&path), lib_modules(&path).unwrap()), before);
+}
+on_every_engine!(a_refused_run_leaves_the_waiting_migration_as_it_was);
+
+// The two statuses that stop a run. A migration applied on another database:
 // its mark is gone, and this database doesn't record it. A migration this
 // database applied whose files are not finished: recorded, still marked.
 // Each stops the run, and the run goes on once the migration is both.
@@ -2485,10 +2586,9 @@ fn a_forced_drop_keeps_the_snapshot_until_it_is_applied(engine: &TestEngine) {
     assert!(has_marker(&drop.1, WAIT_MIGRATION));
     assert!(Path::new(&snapshot_file_path(&path, "posts")).exists());
 
-    // Case 13: the drop waits, the run is stopped and not a file moves.
+    // Case 13: the drop waits, run again: not a file moves.
     let waiting = everything(&dir);
-    let error = run_on(&entities, &path, true, engine).unwrap_err();
-    assert_waiting(&error, &marked(&path));
+    run_on(&entities, &path, true, engine).unwrap();
     assert_eq!(everything(&dir), waiting);
 
     applied(&entities, &path, engine);
@@ -2534,27 +2634,27 @@ fn a_dropped_table_comes_back_with_its_columns_in_order(engine: &TestEngine) {
 }
 on_every_engine!(a_dropped_table_comes_back_with_its_columns_in_order);
 
-// Case 44: the model comes back. Before the drop is applied, the run is
-// stopped; once it is, the table is created again by a migration of its
-// own, and the two before are left as they are.
+// Case 44: the model comes back. Before the drop is applied, the drop leaves;
+// once it is, the table is created again by a migration of its own, and the
+// two before are left as they are.
 fn a_model_that_comes_back_after_its_drop_is_created_again(engine: &TestEngine) {
     let dir = TempDir::new();
     let (entities, path) = project(&dir);
     fs::write(format!("{entities}/post.rs"), POSTS).unwrap();
     run_on(&entities, &path, false, engine).unwrap();
     applied(&entities, &path, engine);
+    let before = everything(&dir);
 
     fs::remove_file(format!("{entities}/post.rs")).unwrap();
     run_on(&entities, &path, true, engine).unwrap();
     assert_eq!(generated(&path).len(), 2);
 
     fs::write(format!("{entities}/post.rs"), POSTS).unwrap();
-    let waiting = everything(&dir);
-    let error = run_on(&entities, &path, false, engine).unwrap_err();
-    assert_waiting(&error, &marked(&path));
-    assert_eq!(everything(&dir), waiting);
+    run_on(&entities, &path, false, engine).unwrap();
+    assert_eq!(everything(&dir), before);
 
     fs::remove_file(format!("{entities}/post.rs")).unwrap();
+    run_on(&entities, &path, true, engine).unwrap();
     applied(&entities, &path, engine);
     let before = generated(&path);
     fs::write(format!("{entities}/post.rs"), POSTS).unwrap();
@@ -3239,10 +3339,9 @@ fn an_applied_rename_moves_the_snapshot_and_is_not_generated_again(engine: &Test
     fs::write(format!("{entities}/shop.rs"), BAKERY).unwrap();
     run_on(&entities, &path, false, engine).unwrap();
 
-    // Run again before applying: stopped, nothing rewritten.
+    // Run again before applying: nothing rewritten.
     let waiting = everything(&dir);
-    let error = run_on(&entities, &path, false, engine).unwrap_err();
-    assert_waiting(&error, &marked(&path));
+    run_on(&entities, &path, false, engine).unwrap();
     assert_eq!(everything(&dir), waiting);
     assert!(Path::new(&snapshot_file_path(&path, "shop")).exists());
 
@@ -4391,10 +4490,9 @@ fn a_forced_block_removal_takes_its_snapshot_away_once_applied(engine: &TestEngi
     assert!(removal.1.contains("bio") && removal.1.contains("website"));
     assert!(Path::new(&snapshot).exists(), "not applied yet");
 
-    // Run again before applying: stopped, not a file moves.
+    // Run again before applying: not a file moves.
     let waiting = everything(&dir);
-    let error = run_on(&entities, &path, true, engine).unwrap_err();
-    assert_waiting(&error, &marked(&path));
+    run_on(&entities, &path, true, engine).unwrap();
     assert_eq!(everything(&dir), waiting);
 
     applied(&entities, &path, engine);
@@ -4484,11 +4582,11 @@ fn only_the_removed_block_loses_its_columns(engine: &TestEngine) {
 }
 on_every_engine!(only_the_removed_block_loses_its_columns);
 
-// The block put back before its removal is applied: the run is stopped, and
-// the removal waits as it was written.
-fn a_block_added_again_before_applying_stops_the_command(engine: &TestEngine) {
+// The block put back before its removal is applied: the removal leaves.
+fn a_block_added_again_before_applying_takes_its_removal_away(engine: &TestEngine) {
     let dir = TempDir::new();
     let (entities, path) = extended_project(&dir, &[("profile.rs", PROFILE)], engine);
+    let before = (generated(&path), lib_modules(&path).unwrap());
     fs::remove_file(format!("{entities}/profile.rs")).unwrap();
     run_on(&entities, &path, true, engine).unwrap();
     assert_eq!(generated(&path).len(), 1);
@@ -4499,14 +4597,10 @@ fn a_block_added_again_before_applying_stops_the_command(engine: &TestEngine) {
     );
 
     fs::write(format!("{entities}/profile.rs"), PROFILE).unwrap();
-    let waiting = everything(&dir);
-    for force in [false, true] {
-        let error = run_on(&entities, &path, force, engine).unwrap_err();
-        assert_waiting(&error, &marked(&path));
-        assert_eq!(everything(&dir), waiting, "force: {force}");
-    }
+    run_on(&entities, &path, false, engine).unwrap();
+    assert_eq!((generated(&path), lib_modules(&path).unwrap()), before);
 }
-on_every_engine!(a_block_added_again_before_applying_stops_the_command);
+on_every_engine!(a_block_added_again_before_applying_takes_its_removal_away);
 
 // ── An enum name declared by more than one model ─────────────────────────────
 
@@ -5671,9 +5765,9 @@ on_every_engine!(a_value_changed_without_saying_so_is_refused_not_renamed);
 
 // ── An enum's migration still waiting ────────────────────────────────────────
 
-// Run again before `migration up`: the waiting migration of the enum stops
-// the run, and is left as it is. Applied, nothing more is written for it.
-fn a_waiting_migration_of_an_enum_stops_the_next_run(engine: &TestEngine) {
+// The enum changed again before `migration up`: its waiting migration is
+// replaced. Applied, nothing more is written for it.
+fn a_waiting_migration_of_an_enum_is_replaced_by_the_next_run(engine: &TestEngine) {
     let dir = TempDir::new();
     let (entities, path) = books_applied(&dir, engine);
     fs::write(
@@ -5695,15 +5789,18 @@ fn a_waiting_migration_of_an_enum_stops_the_next_run(engine: &TestEngine) {
         BOOKS.replace(NOVEL.0, r#"[Story [changed_from: "Roman"], Policier]"#),
     )
     .unwrap();
-    let error = run_on(&entities, &path, false, engine).unwrap_err();
-    assert_waiting(&error, &marked(&path));
-    assert_eq!(migration(&path, &renaming_values(engine, "genre")), first);
+    run_on(&entities, &path, false, engine).unwrap();
+    let second = migration(&path, &renaming_values(engine, "genre"));
+    assert!(second.contains("Story"), "{second}");
+    assert_eq!(migration_names(&path).len(), 4);
 
     fs::write(
         format!("{entities}/book.rs"),
         BOOKS.replace(NOVEL.0, NOVEL.1),
     )
     .unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
+    assert_eq!(migration(&path, &renaming_values(engine, "genre")), first);
     applied(&entities, &path, engine);
     run_on(&entities, &path, false, engine).unwrap();
     assert_eq!(
@@ -5713,7 +5810,7 @@ fn a_waiting_migration_of_an_enum_stops_the_next_run(engine: &TestEngine) {
         migration_names(&path)
     );
 }
-on_every_engine!(a_waiting_migration_of_an_enum_stops_the_next_run);
+on_every_engine!(a_waiting_migration_of_an_enum_is_replaced_by_the_next_run);
 
 // Two migrations of an enum from the same point were written in parallel:
 // refused, naming the enum and both. A table, an extension and an enum of

@@ -90,7 +90,7 @@ sequenceDiagram
 
     OR->>F: recover : reprend un run coupé (avant de lire lib.rs)
     OR->>BD: transmit → read
-    Note over BD: collect : modèles + extend!{} (Pk du projet),<br/>statut des migrations (base), dossier, snapshots<br/>validate : illisible · parallèles · Unknown · en attente<br/>(NeverApplied / NotAppliedHere / NotFinished → refus)
+    Note over BD: collect : modèles + extend!{} (Pk du projet),<br/>statut des migrations (base), dossier, snapshots<br/>validate : illisible · parallèles · Unknown ·<br/>NotAppliedHere / NotFinished → refus
     BD-->>OR: ReadState
     OR->>F: crée snapshots/ si absent
     OR->>BD: answers_of(state, storage)
@@ -128,9 +128,9 @@ sequenceDiagram
 
 **Ce que makemigrations n'écrit jamais :** un snapshot. Le snapshot est l'état d'une table après
 `migration up`, écrit à ce moment-là depuis les modèles (`up/apply/mod.rs`). Relancé avant tout
-`up`, makemigrations refuse : les migrations en attente doivent d'abord être appliquées
-(`builder_data/read/validate/waiting`). La doc de `run` dit encore le contraire (M-C1 dans
-[anomalies.md](../anomalies.md)).
+`up`, makemigrations remplace les migrations jamais appliquées par le nouveau calcul
+(`orchestrator/treat/replace_waiting.rs`). Une migration pas appliquée sur cette base, ou pas
+terminée, l'arrête (`builder_data/read/validate/waiting`).
 
 **Tables du framework (`eihwaz_*`) :** jamais lues comme modèles (`scan_models` les saute) ;
 seul un bloc `extend!{}` les étend. Leurs 7 migrations sont placées en tête de `lib.rs`, dans

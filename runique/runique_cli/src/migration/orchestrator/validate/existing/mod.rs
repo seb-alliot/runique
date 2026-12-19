@@ -1,4 +1,4 @@
-//! Orchestrator 3.2: no file of a migration is ever written over.
+//! Orchestrator 3.2: no file is written over, but a migration never applied.
 use std::path::Path;
 
 use super::*;
@@ -10,15 +10,19 @@ use crate::{
 impl ValidateFolder {
     /// Refuses a file of a migration of the run that `folder` already
     /// holds, whatever the case of its name: the batch would replace it
-    /// without a word. The read stopped the run on a migration not applied
-    /// and finished; a file left under the same name stops it here, before
-    /// anything is written.
+    /// without a word. A migration never applied that the run replaces may
+    /// carry the same name, when both runs fall in the same second; any other
+    /// file stops the run here, before anything is written.
     pub(in crate::migration::orchestrator) fn validate_existing(
         self,
         folder: &MigrationsFolder,
         migrations_path: &str,
     ) -> Result<Validated> {
         for module in &self.migration.files.lib_modules {
+            if matches!(&self.migration.waiting, Waiting::Replaced(replaced) if replaced.contains(module))
+            {
+                continue;
+            }
             let file = module_file_path(migrations_path, module);
             if folder
                 .files

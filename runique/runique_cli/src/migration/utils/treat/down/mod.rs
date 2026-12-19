@@ -19,19 +19,26 @@ mod tests {
     use super::*;
     use crate::migration::{
         data::{self, enum_value::create::CreateEnumValue},
-        orchestrator::instruction::{Create, Rename, write},
+        orchestrator::instruction::{Create, Delete, Rename, write},
         utils::treat::renamed_column,
     };
 
-    // A value added to an enum has no inverse: it is not in the branch.
+    // A dropped table has no inverse: it is not in the branch.
     #[test]
     fn the_order_of_up_runs_backwards_with_inverses_and_without_what_nothing_undoes() {
+        let essai = CreateEnumValue {
+            enum_name: "genre".into(),
+            value: "Essai".into(),
+            former_values: vec!["Roman".into()],
+            ..CreateEnumValue::default()
+        };
         let given = [
             renamed_column("title", "name"),
-            Instruction::Create(Create::EnumValue(CreateEnumValue {
-                enum_name: "genre".into(),
-                value: "Essai".into(),
-            })),
+            Instruction::Create(Create::EnumValue(essai.clone())),
+            Instruction::Delete(Delete::Table {
+                name: "drafts".into(),
+                if_exists: true,
+            }),
             Instruction::Rename(Rename::Table {
                 from: "shelf".into(),
                 to: "books".into(),
@@ -45,6 +52,7 @@ mod tests {
                 data::column::rename::write("books", "date", "year"),
                 data::column::rename::write("books", "name", "title"),
                 data::table::rename::write("books", "shelf"),
+                data::enum_value::remove::write(&essai),
             ]
         );
     }

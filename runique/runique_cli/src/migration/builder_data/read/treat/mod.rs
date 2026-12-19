@@ -16,6 +16,7 @@ mod parse_model_from_source;
 mod parsed_model;
 
 // A snapshot, which is SeaORM code, into its table.
+mod column_of_def;
 mod extract_column_type_enum_struct;
 mod extract_decimal_len_arg;
 mod extract_default_arg;
@@ -62,6 +63,7 @@ use col_type::col_type;
 pub use collect_chain::collect_chain;
 use collect_method_names::collect_method_names;
 use collect_str_args::collect_str_args;
+pub(crate) use column_of_def::column_of_def;
 pub use db_columns::db_columns;
 pub(crate) use decl_to_column::decl_to_column;
 use declared_renames::declared_renames;

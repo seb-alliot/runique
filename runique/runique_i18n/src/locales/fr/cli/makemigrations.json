@@ -5,7 +5,7 @@
     "long_identifier_detected": "Identifiants SQL générés trop longs (limite MySQL : 64 caractères) :",
     "long_identifier_rename_required": "Raccourcissez les noms de table/colonne concernés — aucune troncature automatique n'est appliquée.",
     "applied_unknown": "Ces migrations sont inscrites dans la base mais absentes de lib.rs :\n  {}\nCette base appartient à un autre projet, ou des fichiers de migration ont été supprimés. Rien n'a été écrit.",
-    "migrations_waiting": "Ces migrations ne sont pas encore appliquées, ou pas terminées :\n  {}\nLancez d'abord `runique migration up` : makemigrations n'écrit jamais par-dessus une migration. Rien n'a été écrit.",
+    "migrations_waiting": "Ces migrations ne sont pas appliquées sur cette base, ou pas terminées :\n  {}\nLancez d'abord `runique migration up`. Rien n'a été écrit.",
     "snapshot_unreadable": "Le snapshot {} est illisible ou n'est pas un snapshot. Rien n'a été écrit.",
     "snapshot_misnamed": "Le snapshot {} décrit la table `{}` : son nom de fichier doit être celui de la table. Rien n'a été écrit.",
     "enum_snapshot_misnamed": "Le snapshot {} décrit l'enum `{}` : son nom de fichier doit être celui de l'enum. Rien n'a été écrit.",
@@ -57,7 +57,9 @@
     "destructive_table": "Table `{}`, changements destructifs :",
     "no_common_value": "Table `{}` : aucune valeur ne peut convenir à toutes les lignes de la nouvelle colonne obligatoire « {} ». La table est mise en pause. Ajoutez d'abord la colonne en `nullable`, remplissez-la, puis rendez-la obligatoire.",
     "refused_tables": "Mises en pause pour ce lancement, changements destructifs refusés : {}",
-    "followed_table": "  {} : mise en pause aussi, elle dépend de {}"
+    "followed_table": "  {} : mise en pause aussi, elle dépend de {}",
+    "waiting_removed": "{} migration(s) jamais appliquée(s) retirée(s) : il n'y a plus rien à migrer.",
+    "waiting_unchanged": "{} migration(s) en attente, inchangée(s) : rien n'a été réécrit."
   },
   "hint": {
     "apply": "Appliquez les migrations en attente avec : runique migration up"

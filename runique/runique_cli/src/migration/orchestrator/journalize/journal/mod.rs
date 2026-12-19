@@ -21,16 +21,21 @@ impl Validated {
         let Migration {
             plan: execution,
             files: plan,
+            waiting,
         } = self.migration;
         let lib = PathBuf::from(lib_path(orchestrator.migrations_path()));
         let lib_written = self.files.iter().any(|(path, _)| *path == lib);
         // Every table that changed may have been set aside.
-        let result = match (plan.lib_modules.is_empty(), lib_written) {
-            (false, _) => MigrateResult::FilesReady {
+        let result = match (plan.lib_modules.is_empty(), waiting, lib_written) {
+            (false, ..) => MigrateResult::FilesReady {
                 modules: plan.lib_modules,
             },
-            (true, true) => MigrateResult::LibUpdated,
-            (true, false) => MigrateResult::NothingToMigrate,
+            (true, Waiting::Unchanged(count), _) => MigrateResult::WaitingUnchanged { count },
+            (true, Waiting::Replaced(modules), _) => MigrateResult::WaitingRemoved {
+                count: modules.len(),
+            },
+            (true, Waiting::None, true) => MigrateResult::LibUpdated,
+            (true, Waiting::None, false) => MigrateResult::NothingToMigrate,
         };
         Ok(Journal {
             // `mod.rs` of the entities folder may be in the batch.

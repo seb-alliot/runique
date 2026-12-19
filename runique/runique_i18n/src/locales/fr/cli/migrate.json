@@ -21,6 +21,16 @@
     "cargo_missing": "Impossible de lancer cargo. Rust est-il installé et cargo dans le PATH ?",
     "failed": "Le crate de migrations a échoué sur 'migrate {}' (code de sortie : {}).",
     "changed_from_kept": "{} : les `changed_from` appliqués n'ont pas pu être retirés de ce fichier. Retirez-les à la main.",
-    "engine_defaulted": "Ni DATABASE_URL ni DB_ENGINE ne désignent un moteur connu : le crate de migrations utilise SQLite. Changez la feature runique dans '{}' si besoin."
+    "engine_defaulted": "Ni DATABASE_URL ni DB_ENGINE ne désignent un moteur connu : le crate de migrations utilise SQLite. Changez la feature runique dans '{}' si besoin.",
+    "column_without_value": "Table `{}` : la colonne « {} » redevient obligatoire, et des lignes n'y ont pas de valeur.\nAucune valeur n'a été donnée pour elles. Lancez `runique migration down` dans un terminal : la commande la demande.",
+    "enum_rows_without_value": "Enum `{}` : des lignes portent la valeur « {} », qui sort de l'enum.\nAucune valeur n'a été donnée pour elles. Lancez `runique migration down` dans un terminal : la commande la demande.",
+    "down_values_missing": "Des lignes ont besoin d'une valeur, et aucune n'a été donnée :\n{}\nLancez `runique migration down` dans un terminal et répondez à ses questions. Rien n'a été annulé.",
+    "down_no_common_value": "Table `{}` : la colonne « {} » redevient obligatoire, mais aucune valeur ne peut convenir à toutes les lignes qui n'en ont pas. Donnez leur valeur à ces lignes, puis relancez la commande. Rien n'a été annulé.",
+    "down_value_held": "« {} » est déjà dans une ligne de la table `{}`, et sa colonne « {} » est unique. Rien n'a été annulé."
+  },
+  "label": {
+    "down_required_column": "Table `{}` : la colonne « {} » redevient obligatoire, et {} ligne(s) n'y ont pas de valeur",
+    "down_enum_value": "Enum `{}` : des lignes portent la valeur « {} », qui sort de l'enum. La valeur qu'elles prennent",
+    "down_stop": "Arrêter : rien n'est annulé"
   }
 }

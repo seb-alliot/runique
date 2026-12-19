@@ -77,6 +77,8 @@ fn file_of(case: &EnumCase, storage: EnumStorage) -> String {
                 .map(|value| CreateEnumValue {
                     enum_name: case.name.clone(),
                     value: value.clone(),
+                    former_values: case.values.clone(),
+                    places: case.places.clone(),
                 })
                 .collect();
             let deleted: Vec<DeleteEnumValue> = case
@@ -97,6 +99,7 @@ fn file_of(case: &EnumCase, storage: EnumStorage) -> String {
 fn altered() -> EnumCase {
     EnumCase {
         name: "genre".into(),
+        values: strings(&["Roman", "Policier"]),
         places: places(&[("books", "genre"), ("books_moods", "value")]),
         ..EnumCase::default()
     }
@@ -207,9 +210,10 @@ fn down_takes_the_renames_back_in_reverse() {
     );
 }
 
-// Added in `up`; `down` has nothing to run and doesn't name its manager.
+// Added in `up`; `down` takes each out again, last first, and says which
+// values its rows can take: the ones the enum had.
 #[test]
-fn postgres_an_added_value_is_added_and_stays_on_the_way_down() {
+fn postgres_an_added_value_is_added_and_taken_out_by_down() {
     let file = file_of(
         &EnumCase {
             added_values: strings(&["Essai", "Conte"]),
@@ -226,12 +230,16 @@ fn postgres_an_added_value_is_added_and_stays_on_the_way_down() {
             r#"add_enum_value(manager, "genre", "Conte").await?;"#,
         ]
     );
-    assert!(calls(&down).is_empty(), "{down}");
-    assert!(up.starts_with("&self, manager: &SchemaManager"), "{up}");
-    assert!(
-        down.starts_with("&self, _manager: &SchemaManager"),
-        "{down}"
+    assert_eq!(
+        calls(&down),
+        [
+            r#"remove_enum_value(manager, self.name(), "genre", "Conte", &["Roman", "Policier"], &[("books", "genre"), ("books_moods", "value")]).await?;"#,
+            r#"remove_enum_value(manager, self.name(), "genre", "Essai", &["Roman", "Policier"], &[("books", "genre"), ("books_moods", "value")]).await?;"#,
+        ]
     );
+    for body in [&up, &down] {
+        assert!(body.starts_with("&self, manager: &SchemaManager"), "{body}");
+    }
     assert_rust(&file);
 }
 
@@ -294,6 +302,7 @@ fn postgres_additions_come_before_renames_and_warnings_last() {
         [
             r#"add_enum_value(manager, "genre", "Essai").await?;"#,
             r#"rename_enum_value(manager, "genre", "Novel", "Roman", &[("books", "genre")]).await?;"#,
+            r#"remove_enum_value(manager, self.name(), "genre", "Drama", &["Roman", "Policier"], &[("books", "genre")]).await?;"#,
         ]
     );
     assert_rust(&file);
@@ -314,6 +323,10 @@ fn the_enum_is_named_in_lowercase_in_every_call() {
     assert_eq!(
         file.matches(r#"(manager, "orderstatus","#).count(),
         3,
+        "{file}"
+    );
+    assert!(
+        file.contains(r#"remove_enum_value(manager, self.name(), "orderstatus", "c","#),
         "{file}"
     );
     let file = file_of(
@@ -400,9 +413,10 @@ fn where_the_column_is_text_a_created_enum_runs_nothing() {
     }
 }
 
-// A text column takes the new value as it is.
+// A text column takes the new value as it is. On the way down, the rows that
+// hold it have another to take.
 #[test]
-fn where_the_column_is_text_an_added_value_runs_nothing() {
+fn where_the_column_is_text_an_added_value_only_has_rows_on_the_way_down() {
     for engine in &TEXT {
         let file = file_of(
             &EnumCase {
@@ -413,7 +427,13 @@ fn where_the_column_is_text_an_added_value_runs_nothing() {
         );
         let (up, down) = bodies(&file);
 
-        assert!(calls(&up).is_empty() && calls(&down).is_empty(), "{file}");
+        assert!(calls(&up).is_empty(), "{up}");
+        assert_eq!(
+            calls(&down),
+            [
+                r#"remove_enum_value(manager, self.name(), "genre", "Essai", &["Roman", "Policier"], &[("books", "genre"), ("books_moods", "value")]).await?;"#
+            ]
+        );
         assert!(!file.contains("add_enum_value"), "{file}");
         assert!(up.contains(NOTHING), "{up}");
         assert!(up.starts_with("&self, _manager: &SchemaManager"), "{up}");
@@ -486,10 +506,10 @@ fn where_the_column_is_text_a_value_taken_out_is_a_warning_only() {
     }
 }
 
-// Everything at once where the column is text: the rename runs, and it is
-// all that runs, on the way up and on the way down.
+// Everything at once where the column is text: the rename alone has rows to
+// write on the way up; on the way down, the added value has some too.
 #[test]
-fn where_the_column_is_text_only_the_rename_runs() {
+fn where_the_column_is_text_only_the_rows_are_written() {
     for engine in &TEXT {
         let file = file_of(
             &EnumCase {
@@ -512,7 +532,8 @@ fn where_the_column_is_text_only_the_rename_runs() {
         assert_eq!(
             calls(&down),
             [
-                r#"rename_enum_value(manager, "genre", "Novel", "Roman", &[("books", "genre")]).await?;"#
+                r#"rename_enum_value(manager, "genre", "Novel", "Roman", &[("books", "genre")]).await?;"#,
+                r#"remove_enum_value(manager, self.name(), "genre", "Drama", &["Roman", "Policier"], &[("books", "genre")]).await?;"#,
             ]
         );
         assert!(!file.contains("add_enum_value"), "{file}");

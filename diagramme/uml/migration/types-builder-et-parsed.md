@@ -120,8 +120,7 @@ classDiagram
 ```
 
 `down` n'est pas écrit à part : c'est le `up` lu à l'envers, chaque instruction remplacée par son
-inverse. `None` pour une valeur d'enum ajoutée (`M-B6`) et pour une table supprimée, dont le
-fichier écrit lui-même son retour.
+inverse. `None` pour une table supprimée seulement, dont le fichier écrit lui-même son retour.
 
 ## Ce qui dépend du moteur
 

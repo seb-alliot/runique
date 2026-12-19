@@ -71,6 +71,8 @@ pub mod info {
     pub const NO_COMMON_VALUE: &str = "cli.makemigrations.info.no_common_value";
     pub const PAUSED_TABLES: &str = "cli.makemigrations.info.paused_tables";
     pub const REFUSED_TABLES: &str = "cli.makemigrations.info.refused_tables";
+    pub const WAITING_REMOVED: &str = "cli.makemigrations.info.waiting_removed";
+    pub const WAITING_UNCHANGED: &str = "cli.makemigrations.info.waiting_unchanged";
 }
 pub mod label {
     pub const ANSWER_NO: &str = "cli.makemigrations.label.answer_no";
