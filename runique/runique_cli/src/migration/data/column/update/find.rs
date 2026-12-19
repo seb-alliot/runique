@@ -5,7 +5,8 @@ use crate::migration::{
 };
 
 /// As it was and as it is, for every column of `table` that is in both
-/// schemas and redefined.
+/// schemas and redefined. A column that takes the name another one left is
+/// compared as the renamed column it is.
 pub(crate) fn find(
     table: &str,
     prev_cols: &Columns<'_>,
@@ -20,6 +21,7 @@ pub(crate) fn find(
     };
     let mut modified: Vec<UpdateColumn> = curr_cols
         .iter()
+        .filter(|(name, _)| !renamed.iter().any(|rename| rename.to == **name))
         .filter_map(|(name, curr)| {
             let prev = prev_cols.get(name)?;
             redefined(prev, curr).then(|| update((*prev).clone(), curr))

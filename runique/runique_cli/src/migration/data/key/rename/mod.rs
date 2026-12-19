@@ -2,7 +2,6 @@
 mod check;
 mod execute;
 mod find;
-pub(crate) mod place;
 mod rename_key;
 mod write;
 

@@ -79,7 +79,6 @@ impl Default for Paths {
 /// What the master hands to the command it starts: what it read of the
 /// project, the connection it opened, and what the command line asked for.
 pub(crate) struct FromMaster {
-    pub(crate) project: Project,
     /// The type of `Pk` in the project, by the features of `runique`.
     pub(crate) primary_key: PkType,
     /// How the project's database keeps an enum.
@@ -115,7 +114,6 @@ impl ApplyConnection {
                 // Decided here, once: the engine of `.env` was checked against
                 // the features of the project before the connection.
                 enum_storage: EnumStorage::of(&self.project.config.engine),
-                project: self.project,
                 primary_key: self.primary_key,
                 connection: self.connection,
                 paths,

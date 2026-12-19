@@ -24,8 +24,6 @@ pub(crate) use treat::{FileChanges, RunFile};
 pub(crate) use treat::{SortOrder, creation_order, from_point, run_files, run_order};
 pub(crate) use validate::Followed;
 use validate::ValidateOrder;
-#[cfg(test)]
-pub(crate) use validate::new_key_to_later_table;
 
 /// The organizer of a run: what the orchestrator holds, read by every
 /// step.

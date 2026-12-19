@@ -13,7 +13,7 @@ mod launch;
 pub use launch::RuniqueMigrator;
 
 pub use crate::migration::data::{
-    column::drop_unique::execute as drop_unique,
+    column::{delete::execute as drop_column, drop_unique::execute as drop_unique, text_default},
     enum_type::{
         create::execute as create_enum_type, delete::execute as drop_enum_type,
         rename::execute as rename_enum_type,
@@ -22,9 +22,12 @@ pub use crate::migration::data::{
         create::execute as add_enum_value, delete::execute as merge_enum_value,
         rename::execute as rename_enum_value,
     },
+    index::delete::execute as drop_index,
     key::{
-        create::execute as add_foreign_key, delete::execute as drop_foreign_key,
-        key_changes_supported, rename::execute as rename_foreign_key,
+        create::execute as add_foreign_key,
+        delete::{by_name as drop_foreign_key, execute as remove_foreign_key},
+        key_changes_supported,
+        rename::execute as rename_foreign_key,
     },
     table::rebuild::execute as rebuild_table,
 };
@@ -34,7 +37,7 @@ mod tests {
     use runique_i18n::tf;
     use sea_orm::{ConnectionTrait, Database, DbErr};
     use sea_orm_migration::SchemaManager;
-    use sea_query::{Alias, ColumnDef, ForeignKey, Table};
+    use sea_query::{Alias, ColumnDef, Table};
 
     use super::*;
 
@@ -52,43 +55,24 @@ mod tests {
         db
     }
 
-    // On SQLite the three entry points refuse, with the same message that
-    // names the table, and nothing is run: the library would panic otherwise.
+    // SQLite keeps no name of a key: a migration that only gives the name is
+    // refused, with a message that names the table and the key.
     #[tokio::test]
-    async fn sqlite_refuses_a_key_change_on_an_existing_table() {
+    async fn a_key_given_by_its_name_alone_is_refused_on_sqlite() {
         let db = sqlite().await;
-        let manager = SchemaManager::new(&db);
-        let refusal = tf(
-            runique_i18n::keys::cli::migrate::error::SQLITE_KEY_CHANGE,
-            &["menus"],
-        );
-        let key = ForeignKey::create()
-            .name("menus_cat_id_categories_fkey")
-            .from(Alias::new("menus"), Alias::new("cat_id"))
-            .to(Alias::new("categories"), Alias::new("id"))
-            .to_owned();
+        let name = "menus_cat_id_categories_fkey";
 
         assert_eq!(
-            key_changes_supported(&manager, "menus")
-                .unwrap_err()
-                .to_string(),
-            DbErr::Custom(refusal.clone()).to_string()
-        );
-        assert_eq!(
-            drop_foreign_key(&manager, "menus", "menus_cat_id_categories_fkey")
+            drop_foreign_key(&SchemaManager::new(&db), "menus", name)
                 .await
                 .unwrap_err()
                 .to_string(),
-            DbErr::Custom(refusal.clone()).to_string()
+            DbErr::Custom(tf(
+                runique_i18n::keys::cli::migrate::error::SQLITE_KEY_NAME,
+                &["menus", name],
+            ))
+            .to_string()
         );
-        assert_eq!(
-            add_foreign_key(&manager, "menus", key)
-                .await
-                .unwrap_err()
-                .to_string(),
-            DbErr::Custom(refusal).to_string()
-        );
-        assert!(manager.has_table("menus").await.unwrap());
     }
 
     // No enum type off PostgreSQL: nothing is asked of the engine.

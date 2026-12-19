@@ -1,14 +1,22 @@
 use super::RenameIndex;
-use crate::migration::types::ParsedSchema;
+use crate::migration::{data::column::rename::RenameColumn, types::ParsedSchema};
 
 /// The indexes named after the former name of a renamed table: an index of
 /// `previous` with the same columns under another name in `current`. A new
-/// name is taken once. `named_for` is the name `previous` has, the one the
-/// table had when its indexes were named.
-pub(crate) fn find(previous: &ParsedSchema, current: &ParsedSchema) -> Vec<RenameIndex> {
+/// name is taken once. One with a column among the `columns` renamed is left
+/// to what is created and deleted.
+pub(crate) fn find(
+    previous: &ParsedSchema,
+    current: &ParsedSchema,
+    columns: &[RenameColumn],
+) -> Vec<RenameIndex> {
     let mut indexes: Vec<RenameIndex> = Vec::new();
     for old in &previous.indexes {
-        if current.indexes.iter().any(|idx| idx.name == old.name) {
+        if current.indexes.iter().any(|idx| idx.name == old.name)
+            || columns
+                .iter()
+                .any(|rename| old.columns.contains(&rename.from))
+        {
             continue;
         }
         let Some(new) = current.indexes.iter().find(|idx| {
@@ -23,7 +31,6 @@ pub(crate) fn find(previous: &ParsedSchema, current: &ParsedSchema) -> Vec<Renam
             table: current.table_name.clone(),
             from: old.clone(),
             to: new.clone(),
-            named_for: previous.table_name.clone(),
         });
     }
     indexes

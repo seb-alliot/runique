@@ -13,7 +13,8 @@
     "tables_differ_by_case": "Tables `{}` and `{}` are named alike, only upper and lower case differ: on Windows and macOS their files would be one and the same. Rename one of them.",
     "see_errors": "makemigrations stopped on an error. The reason is written in: {}",
     "parallel_changes": "Two migrations start from the same point for the same table:\n  {}\nThey were written in parallel: Runique can't tell which one the table should follow. Nothing was written.",
-    "rename_with_new_key": "Table `{}` is renamed in this run and gets, at the same time, a new key to `{}`, created or renamed in this same run. Do it in two steps: the rename first, `runique migration up`, then the key.",
+    "column_not_indexed": "Column `{}` of table `{}` is of type {}: {} has no index for it, so it can't be unique, indexed, or hold a key. Give it a shorter type (`text` with a length), or remove `unique`, the index or the key. Nothing was written.",
+    "column_renamed_twice": "In table `{}`, two fields say they were renamed from `{}`: `{}` and `{}`. A column can only become one: remove one of the two `changed_from`.",
     "renamed_twice": "Two tables say they were renamed from `{}`: `{}` and `{}`. A table can only become one: remove one of the two `changed_from`.",
     "primary_key_changed": "The primary key of these tables changed, and Runique can't migrate a primary key yet:\n{}\nPut the former key back in the model. If the type changed on every table, the project's key feature (`big-pk`, `pk-uuid`) was added to or removed from its Cargo.toml: put it back as it was.\n`--force` doesn't lift this refusal. Nothing was written.",
     "enum_declared_twice": "These enums are declared by several models:\n{}\nAn enum name is one type in the database: it can only be declared once. Rename one of them (for example `StatutCommande`, `StatutFacture`).\n`--force` doesn't lift this refusal. Nothing was written.",
@@ -33,9 +34,9 @@
     "destructive_drop_table": "  {}: DROP TABLE (data loss)",
     "destructive_drop_column": "  {}.{}: DROP COLUMN (data loss)",
     "destructive_change_type": "  {}.{}: type {} -> {}",
-    "destructive_leave_enum": "  {}.{}: enum -> {} (manual migration required)",
-    "destructive_enter_enum": "  {}.{}: {} -> enum (manual migration required)",
-    "destructive_make_required": "  {}.{}: nullable -> not_null (requires a default or backfill)",
+    "destructive_leave_enum": "  {}.{}: enum -> {} (values converted to this type)",
+    "destructive_enter_enum": "  {}.{}: {} -> enum (values kept; one the enum doesn't have stops `migration up` on PostgreSQL and stays as it is elsewhere)",
+    "destructive_make_required": "  {}.{}: nullable -> not_null (the NULL rows take the default; without one, they must be given a value)",
     "destructive_narrow_length": "  {}.{}: length {} -> {} (longer values would be cut or refused)",
     "destructive_narrow_decimal": "  {}.{}: decimal {} -> {} (values with more digits would be rounded or refused)",
     "destructive_drop_key": "  {}.{}: DROP FOREIGN KEY -> {} (orphan records possible)",
@@ -46,8 +47,7 @@
     "index_name_too_long": "  {} ({} characters, max {}) — shorten the table or column names in this index",
     "destructive_drop_enum_type": "  {}: enum type {} dropped with the table, once no column uses it",
     "destructive_merge_enum_value": "  enum {}: the rows on \"{}\" take \"{}\" ({}); `down` can't tell them apart any more",
-    "enum_value_without_change": "The value `{}` leaves the enum `{}`, but these columns use it: {}\nRunique doesn't guess what becomes of their rows: on the value they are to take, declare `[changed_from: \"{}\"]`. `--force` doesn't lift this refusal. Nothing was written.",
-    "sqlite_key_change": "Table `{}`: a foreign key is added to or removed from this existing table. SQLite can't do it without rebuilding the table, which Runique doesn't support yet. Take the key change out of the model, or make it on PostgreSQL or MySQL. `--force` doesn't lift this refusal. Nothing was written."
+    "enum_value_without_change": "The value `{}` leaves the enum `{}`, but these columns use it: {}\nRunique doesn't guess what becomes of their rows: on the value they are to take, declare `[changed_from: \"{}\"]`. `--force` doesn't lift this refusal. Nothing was written."
   },
   "info": {
     "files_ready": "{} file(s) ready to migrate.",
@@ -69,6 +69,7 @@
     "answer_no": "no",
     "required_column": "Table `{}`: the required column \"{}\" has no default",
     "give_value": "Give the existing rows a value",
+    "give_value_to_empty": "Give the NULL rows a value",
     "set_aside": "Set the table aside for this run",
     "column_value": "Value of \"{}\" ({})"
   }

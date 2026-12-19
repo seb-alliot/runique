@@ -9,8 +9,8 @@ Source de vérité : le code (`runique/src`, `derive_form/`, `runique_dsl/`, `ru
 
 > Périmètre : framework uniquement. `demo-app/` n'est ni lu ni modifié.
 > Version cible : **4.0** (refonte gate + ModelAdmin, formulaires nommés, sessions chiffrées,
-> `session_version`). Dernière passe : 2026-12-13, relue contre le code (sauf `uml/migration/`,
-> voir plus bas), sans lecture de `demo-app/`.
+> `session_version`). Dernière passe : 2026-12-13, relue contre le code (migrations :
+> 2026-12-19), sans lecture de `demo-app/`.
 
 ## Arborescence
 
@@ -28,7 +28,7 @@ diagramme/
 │   ├── forms/                ← Forms, champs, Prisme, ValidationForm
 │   ├── admin/                ← ModelAdmin, AdminSite, gate UI, templates
 │   ├── auth/                 ← session, CurrentUser, Rang, gate, reset
-│   ├── migration/            ← ⚠ décrit l'ancien runique/src/migration/ (supprimé)
+│   ├── migration/            ← runique_cli : modules, comparaison, instructions
 │   ├── middleware/           ← sessions, sécurité
 │   ├── config/               ← RuniqueConfig, db
 │   ├── macros/               ← bdd, routeur, forms, template
@@ -65,9 +65,9 @@ sont consolidées dans [anomalies.md](anomalies.md) avec sévérité (🔴 bloqu
 - [uml/auth/authentification.md](uml/auth/authentification.md) ← **4.0 Rang + CurrentUser + gate**
 - [uml/middleware/sessions.md](uml/middleware/sessions.md)
 - [uml/middleware/securite.md](uml/middleware/securite.md)
-- [uml/migration/schema-et-diff.md](uml/migration/schema-et-diff.md) ⚠ périmé
-- [uml/migration/types-builder-et-parsed.md](uml/migration/types-builder-et-parsed.md) ⚠ périmé
-- [uml/migration/organisation-modules.md](uml/migration/organisation-modules.md) ⚠ périmé
+- [uml/migration/schema-et-diff.md](uml/migration/schema-et-diff.md)
+- [uml/migration/types-builder-et-parsed.md](uml/migration/types-builder-et-parsed.md)
+- [uml/migration/organisation-modules.md](uml/migration/organisation-modules.md)
 - [uml/transverse/utilitaires.md](uml/transverse/utilitaires.md)
 - [uml/derive_form/proc-macro.md](uml/derive_form/proc-macro.md)
 - [uml/config/configuration.md](uml/config/configuration.md)
@@ -81,8 +81,13 @@ sont consolidées dans [anomalies.md](anomalies.md) avec sévérité (🔴 bloqu
 - [flux/requete-csrf-upload.md](flux/requete-csrf-upload.md)
 - [flux/auth-session-et-makemigrations.md](flux/auth-session-et-makemigrations.md)
 - [flux/admin-crud-reset-makemigrations.md](flux/admin-crud-reset-makemigrations.md) ← **4.0 gate**
-- `flux/makemigrations-4-1-*.md` : plans du chantier makemigrations (existant, cas,
-  regroupement, suppression de table, chantier), pas des diagrammes du code
+- Migrations, réécrits d'après le code le 2026-12-19 :
+  - [flux/makemigrations-4-1-chantier.md](flux/makemigrations-4-1-chantier.md) : séquences des commandes, reste à écrire
+  - [flux/makemigrations-4-1-cas.md](flux/makemigrations-4-1-cas.md) : tous les cas par moteur, et le banc d'essai
+  - [flux/divergences-django.md](flux/divergences-django.md) : ce que `makemigrations` fait autrement que Django
+  - [flux/makemigrations-4-1-regroupement.md](flux/makemigrations-4-1-regroupement.md) : statuts, refus, ordre, questions
+  - [flux/makemigrations-4-1-existant.md](flux/makemigrations-4-1-existant.md) : où est le code, quels tests
+  - [flux/makemigrations-4-1-suppression-table.md](flux/makemigrations-4-1-suppression-table.md) : suppression de table
 
 ### Couverture des modules (lib runique)
 
@@ -95,8 +100,8 @@ sont consolidées dans [anomalies.md](anomalies.md) avec sévérité (🔴 bloqu
 | **admin 4.0** (builder, site, router, template, config, middleware) | uml/admin + flux/admin-crud |
 | **auth 4.0** (gate, ModelMeta, Rang, permissions, history, migrations_table) | uml/auth + merise |
 | runique_dsl | uml/derive_form/proc-macro |
-| makemigrations (`runique_cli`) | flux/auth-session-et-makemigrations (séquence relue le 2026-12-13) ; uml/migration périmé |
-| schema (`ModelSchema`, `ColumnDef`) | uml/migration/schema-et-diff (partie schema, non relue) |
+| migrations (`runique_cli`) | flux/makemigrations-4-1-* et uml/migration |
+| schema (`ModelSchema`, `ColumnDef`) | uml/migration/schema-et-diff |
 | acme, subprocess | non couverts |
 | middleware session / sécurité | uml/middleware |
 | tables eihwaz_* | merise/modele-donnees |

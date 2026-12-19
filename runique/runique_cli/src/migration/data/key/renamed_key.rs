@@ -5,8 +5,10 @@ use super::ParsedFk;
 /// names hold both table names.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RenamedKey {
-    /// The key's table and target when the key got its current name.
-    pub old_table: String,
+    /// The name of the key in the database, then the one it takes.
+    pub old_name: String,
+    pub name: String,
+    /// The name its target had before the run.
     pub old_target: String,
     /// The key as the model declares it now.
     pub key: ParsedFk,

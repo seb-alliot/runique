@@ -4,7 +4,7 @@
 //! PostgreSQL and MySQL do it in place. They refuse to drop a table as long
 //! as a key points to it, even when both tables are empty: removing the key
 //! first is what makes the drop possible. SQLite can't change the keys of an
-//! existing table: the migration is refused before it changes anything.
+//! existing table: the table is written again with the key, or without it.
 //!
 //! The tables carry Runique's primary key type, so the suites run under
 //! `big-pk` and `pk-uuid` exercise a key to a `bigint` and to a `uuid`.
@@ -12,8 +12,10 @@
 //! Postgres/MySQL need `docker compose -f docker-compose.yml up -d` and their
 //! URL in `.env.test`; without it, those tests return early.
 
-use runique::sea_orm::{ConnectionTrait, DatabaseConnection, DbErr};
-use runique_cli::migration::runtime::{add_foreign_key, drop_foreign_key, key_changes_supported};
+use runique::sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, DbErr, Statement};
+use runique_cli::migration::runtime::{
+    add_foreign_key, drop_foreign_key, key_changes_supported, remove_foreign_key,
+};
 use runique_i18n::tf;
 use sea_orm_migration::SchemaManager;
 use sea_query::{Alias, ColumnDef, ForeignKey, ForeignKeyCreateStatement, Table};
@@ -80,26 +82,39 @@ async fn drop_parent(db: &DatabaseConnection) -> Result<(), runique::sea_orm::Db
         .map(|_| ())
 }
 
-/// The key is added, holds the parent in place, is removed, and the parent
-/// can then go.
+/// Whether `CHILD` has a key to `PARENT`. A server refuses to drop the
+/// parent as long as there is one; SQLite lists the keys of a table.
+async fn has_the_key(db: &DatabaseConnection) -> bool {
+    if db.get_database_backend() == DbBackend::Sqlite {
+        let keys = db
+            .query_all_raw(Statement::from_string(
+                DbBackend::Sqlite,
+                format!("PRAGMA foreign_key_list({CHILD})"),
+            ))
+            .await
+            .expect("list the keys");
+        return !keys.is_empty();
+    }
+    drop_parent(db).await.is_err()
+}
+
+/// The key is added, then removed, and the parent can go.
 async fn a_key_is_added_then_removed(db: &DatabaseConnection) {
     two_tables(db).await;
     let manager = SchemaManager::new(db);
 
-    key_changes_supported(&manager, CHILD).expect("a server changes keys in place");
     add_foreign_key(&manager, CHILD, key())
         .await
         .expect("add the key");
-    let held = drop_parent(db).await;
+    let added = has_the_key(db).await;
 
-    drop_foreign_key(&manager, CHILD, KEY)
+    remove_foreign_key(&manager, CHILD, key())
         .await
         .expect("remove the key");
-    let freed = drop_parent(db).await;
+    let left = has_the_key(db).await;
     drop_both(db).await;
 
-    assert!(held.is_err(), "the key must hold the parent, even empty");
-    assert!(freed.is_ok(), "{freed:?}");
+    assert!(added && !left, "added: {added}, left: {left}");
 }
 
 #[tokio::test]
@@ -120,44 +135,61 @@ async fn a_key_is_added_then_removed_on_mysql() {
     a_key_is_added_then_removed(&db).await;
 }
 
-// SQLite: refused at each entry point, with the message that names the
-// table, and the tables are as they were: no key was added.
+// SQLite keeps the keys in the definition of the table, which is written
+// again: with the key, then without it.
 #[tokio::test]
 #[serial]
-async fn a_key_change_is_refused_on_sqlite() {
-    let db = db::fresh_db().await;
-    two_tables(&db).await;
-    let manager = SchemaManager::new(&db);
-    let refusal = DbErr::Custom(tf(
-        runique_i18n::keys::cli::migrate::error::SQLITE_KEY_CHANGE,
-        &[CHILD],
-    ))
-    .to_string();
+async fn a_key_is_added_then_removed_on_sqlite() {
+    a_key_is_added_then_removed(&db::fresh_db().await).await;
+}
 
-    assert_eq!(
-        key_changes_supported(&manager, CHILD)
-            .unwrap_err()
-            .to_string(),
-        refusal
-    );
-    assert_eq!(
-        add_foreign_key(&manager, CHILD, key())
-            .await
-            .unwrap_err()
-            .to_string(),
-        refusal
-    );
-    assert_eq!(
-        drop_foreign_key(&manager, CHILD, KEY)
-            .await
-            .unwrap_err()
-            .to_string(),
-        refusal
-    );
+// A migration generated before `remove_foreign_key` gives the name of the
+// key and nothing else, and SQLite keeps no name: refused, the key still
+// there. The servers find it.
+async fn a_key_asked_by_its_name(db: &DatabaseConnection, refused: bool) {
+    two_tables(db).await;
+    let manager = SchemaManager::new(db);
+    key_changes_supported(&manager, CHILD).expect("every engine changes keys");
+    add_foreign_key(&manager, CHILD, key())
+        .await
+        .expect("add the key");
 
-    assert!(manager.has_table(PARENT).await.unwrap());
-    assert!(manager.has_table(CHILD).await.unwrap());
-    // Had the key been added, SQLite would refuse to drop the parent.
-    drop_parent(&db).await.expect("no key points to the parent");
-    drop_both(&db).await;
+    let removed = drop_foreign_key(&manager, CHILD, KEY).await;
+    let left = has_the_key(db).await;
+    drop_both(db).await;
+
+    if refused {
+        let refusal = DbErr::Custom(tf(
+            runique_i18n::keys::cli::migrate::error::SQLITE_KEY_NAME,
+            &[CHILD, KEY],
+        ));
+        assert_eq!(removed.unwrap_err().to_string(), refusal.to_string());
+    } else {
+        removed.expect("remove the key");
+    }
+    assert_eq!(left, refused);
+}
+
+#[tokio::test]
+#[serial]
+async fn a_key_asked_by_its_name_is_refused_on_sqlite() {
+    a_key_asked_by_its_name(&db::fresh_db().await, true).await;
+}
+
+#[tokio::test]
+#[serial]
+async fn a_key_asked_by_its_name_is_removed_on_postgres() {
+    let Some(db) = db_postgres::connect().await else {
+        return;
+    };
+    a_key_asked_by_its_name(&db, false).await;
+}
+
+#[tokio::test]
+#[serial]
+async fn a_key_asked_by_its_name_is_removed_on_mysql() {
+    let Some(db) = db_mysql::connect().await else {
+        return;
+    };
+    a_key_asked_by_its_name(&db, false).await;
 }

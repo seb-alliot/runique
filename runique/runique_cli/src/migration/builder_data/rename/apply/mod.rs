@@ -65,6 +65,33 @@ impl RenameAnswer {
         }))
     }
 
+    /// What takes another name because the table does: its indexes and its
+    /// keys.
+    pub(crate) fn named_after_it(&self) -> Self {
+        Self(couples_where(&self.0, |couple| {
+            matches!(couple, Rename::Index(_) | Rename::Key(_))
+        }))
+    }
+
+    /// What is renamed in a table beside its name: its columns.
+    pub(crate) fn beside_its_name(&self) -> Self {
+        Self(couples_where(&self.0, |couple| {
+            matches!(couple, Rename::Column(_))
+        }))
+    }
+
+    /// The indexes renamed, to give each the name it waits under.
+    pub(crate) fn indexes_mut(&mut self) -> impl Iterator<Item = &mut RenameIndex> {
+        self.0.iter_mut().filter_map(|(_, couple)| match couple {
+            Rename::Index(renamed) => Some(renamed),
+            Rename::Table(_)
+            | Rename::Column(_)
+            | Rename::Key(_)
+            | Rename::EnumType(_)
+            | Rename::EnumValue(_) => None,
+        })
+    }
+
     /// The indexes renamed.
     pub fn indexes(&self) -> Vec<RenameIndex> {
         super::indexes(self.couples())
@@ -90,7 +117,8 @@ mod tests {
         RenameKey {
             table: table.into(),
             key: RenamedKey {
-                old_table: "old".into(),
+                old_name: "old_author_id_authors_fkey".into(),
+                name: format!("{table}_author_id_authors_fkey"),
                 old_target: "authors".into(),
                 key: sample_key(),
                 target_at_run: "authors".into(),

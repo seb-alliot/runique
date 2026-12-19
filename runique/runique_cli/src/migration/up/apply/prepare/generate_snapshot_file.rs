@@ -12,6 +12,7 @@ pub fn generate_snapshot_file(schema: &ParsedSchema) -> String {
     let mut up = vec![Instruction::Create(Create::Table {
         schema: schema.clone(),
         forward: Vec::new(),
+        renamed: Vec::new(),
         file: File::Snapshot,
     })];
     let mut down: Vec<Instruction> = Vec::new();
@@ -21,25 +22,25 @@ pub fn generate_snapshot_file(schema: &ParsedSchema) -> String {
             table: table.to_string(),
             name: name.clone(),
             key: key.clone(),
+            target: key.to_table.clone(),
             file: File::Snapshot,
         }));
         down.push(Instruction::Delete(Delete::Key {
             table: table.to_string(),
             name,
             key: key.clone(),
+            target: key.to_table.clone(),
             file: File::Snapshot,
         }));
     }
     for index in &schema.indexes {
         up.push(Instruction::Create(Create::Index {
             table: table.to_string(),
-            named_for: table.to_string(),
             index: index.clone(),
             file: File::Snapshot,
         }));
         down.push(Instruction::Delete(Delete::Index {
             table: table.to_string(),
-            named_for: table.to_string(),
             index: index.clone(),
             file: File::Snapshot,
         }));

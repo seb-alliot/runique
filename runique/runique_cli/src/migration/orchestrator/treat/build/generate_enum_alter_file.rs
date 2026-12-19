@@ -6,8 +6,8 @@ use crate::migration::{
 
 /// Generates the migration file that changes the values of the enum
 /// `enum_name`, for a database that keeps its enums as `storage`: the values
-/// added, renamed and removed. A run gives the added ones a file of their
-/// own, which runs before the tables.
+/// added, renamed and removed. A run writes one before the tables and one
+/// after them (`run_files`).
 ///
 /// `down` is `up` read backwards, each instruction replaced by its inverse:
 /// a renamed value takes its former name back; a value that was added

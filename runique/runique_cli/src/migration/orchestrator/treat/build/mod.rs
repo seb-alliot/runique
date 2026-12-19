@@ -12,6 +12,7 @@ mod generate_create_file_in_cycle;
 mod generate_drop_file;
 mod generate_enum_alter_file;
 mod generate_enum_create_file;
+mod generate_enum_drop_file;
 mod generate_enum_rename_file;
 pub(crate) mod instruction;
 mod mark_waiting;
@@ -24,10 +25,12 @@ mod seaorm_drop_file_path;
 mod seaorm_drop_module_name;
 mod seaorm_enum_alter_module_name;
 mod seaorm_enum_create_module_name;
+mod seaorm_enum_drop_module_name;
 mod seaorm_enum_extend_module_name;
 mod seaorm_enum_rename_module_name;
 mod seaorm_extend_file_path;
 mod seaorm_extend_module_name;
+mod seaorm_rename_module_name;
 mod wrap_in_file;
 mod written;
 
@@ -41,14 +44,13 @@ pub use generate_create_file_in_cycle::generate_create_file_in_cycle;
 pub use generate_drop_file::generate_drop_file;
 pub use generate_enum_alter_file::generate_enum_alter_file;
 pub use generate_enum_create_file::generate_enum_create_file;
+pub use generate_enum_drop_file::generate_enum_drop_file;
 pub use generate_enum_rename_file::generate_enum_rename_file;
 use instruction::File;
 use mark_waiting::mark_waiting;
 pub(crate) use migration_file::migration_file;
 use wrap_in_file::wrap_in_file;
 pub(in crate::migration::orchestrator) use written::written;
-
-use crate::migration::data::key::key_changes_guard;
 
 /// The files of a run, built: the plan they were built from, and the
 /// files themselves, in the order of the plan.
@@ -81,7 +83,9 @@ pub use seaorm_drop_file_path::seaorm_drop_file_path;
 pub use seaorm_drop_module_name::seaorm_drop_module_name;
 pub use seaorm_enum_alter_module_name::seaorm_enum_alter_module_name;
 pub use seaorm_enum_create_module_name::seaorm_enum_create_module_name;
+pub use seaorm_enum_drop_module_name::seaorm_enum_drop_module_name;
 pub use seaorm_enum_extend_module_name::seaorm_enum_extend_module_name;
 pub use seaorm_enum_rename_module_name::seaorm_enum_rename_module_name;
 pub use seaorm_extend_file_path::seaorm_extend_file_path;
 pub use seaorm_extend_module_name::seaorm_extend_module_name;
+pub use seaorm_rename_module_name::seaorm_rename_module_name;

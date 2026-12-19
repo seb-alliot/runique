@@ -1,20 +1,17 @@
-use super::col_type_method;
-use crate::migration::{data::enum_column::enum_column_type, types::ParsedColumn};
+use super::{col_type_method, default_of};
+use crate::migration::{
+    data::enum_column::enum_column_type, orchestrator::instruction::File, types::ParsedColumn,
+};
 
-pub(crate) fn render_column_def(col: &ParsedColumn) -> String {
+/// The whole definition of the column, as `file` holds it.
+pub(crate) fn render_column_def(col: &ParsedColumn, file: File) -> String {
     let null = if col.nullable {
         ".null()"
     } else {
         ".not_null()"
     };
     let uniq = if col.unique { ".unique_key()" } else { "" };
-    let default = if col.has_default_now {
-        ".default(Expr::current_timestamp())".to_string()
-    } else if let Some(v) = &col.default_value {
-        format!(".default({})", v)
-    } else {
-        String::new()
-    };
+    let default = default_of(col, file);
 
     if !col.enum_string_values.is_empty() {
         format!(

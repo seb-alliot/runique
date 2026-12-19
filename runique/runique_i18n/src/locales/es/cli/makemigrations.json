@@ -13,7 +13,8 @@
     "tables_differ_by_case": "Las tablas `{}` y `{}` solo se diferencian por las mayúsculas: en Windows y macOS sus archivos serían uno solo. Renombre una de las dos.",
     "see_errors": "makemigrations se detuvo por un error. El motivo está escrito en: {}",
     "parallel_changes": "Dos migraciones parten del mismo punto para la misma tabla:\n  {}\nSe escribieron en paralelo: Runique no puede saber cuál debe seguir la tabla. No se ha escrito nada.",
-    "rename_with_new_key": "La tabla `{}` se renombra en esta ejecución y recibe al mismo tiempo una nueva clave hacia `{}`, creada o renombrada en esta misma ejecución. Hágalo en dos pasos: primero el renombrado, `runique migration up`, y después la clave.",
+    "column_not_indexed": "La columna `{}` de la tabla `{}` es de tipo {}: {} no tiene índice para ella, así que no puede ser única, estar indexada ni llevar una clave. Dele un tipo más corto (`text` con una longitud) o quite `unique`, el índice o la clave. No se ha escrito nada.",
+    "column_renamed_twice": "En la tabla `{}`, dos campos dicen haber sido renombrados desde `{}`: `{}` y `{}`. Una columna solo puede convertirse en una: quite uno de los dos `changed_from`.",
     "renamed_twice": "Dos tablas dicen haber sido renombradas desde `{}`: `{}` y `{}`. Una tabla solo puede convertirse en una: retire uno de los dos `changed_from`.",
     "primary_key_changed": "La clave primaria de estas tablas ha cambiado, y Runique aún no sabe migrar una clave primaria:\n{}\nVuelva a poner la clave original en el modelo. Si el tipo ha cambiado en todas las tablas, es la feature de clave del proyecto (`big-pk`, `pk-uuid`) la que se ha añadido o retirado en su Cargo.toml: déjela como estaba.\n`--force` no levanta este rechazo. No se ha escrito nada.",
     "enum_declared_twice": "Estos enums están declarados por varios modelos:\n{}\nUn nombre de enum es un solo tipo en la base de datos: solo puede declararse una vez. Renombre uno de ellos (por ejemplo `StatutCommande`, `StatutFacture`).\n`--force` no levanta este rechazo. No se ha escrito nada.",
@@ -33,9 +34,9 @@
     "destructive_drop_table": "  {}: DROP TABLE (pérdida de datos)",
     "destructive_drop_column": "  {}.{}: DROP COLUMN (pérdida de datos)",
     "destructive_change_type": "  {}.{}: tipo {} -> {}",
-    "destructive_leave_enum": "  {}.{}: enum -> {} (migración manual necesaria)",
-    "destructive_enter_enum": "  {}.{}: {} -> enum (migración manual necesaria)",
-    "destructive_make_required": "  {}.{}: nullable -> not_null (requiere un valor por defecto o un relleno)",
+    "destructive_leave_enum": "  {}.{}: enum -> {} (valores convertidos a este tipo)",
+    "destructive_enter_enum": "  {}.{}: {} -> enum (valores conservados; un valor ajeno al enum detiene `migration up` en PostgreSQL y queda tal cual en los demás)",
+    "destructive_make_required": "  {}.{}: nullable -> not_null (las filas con NULL toman el valor por defecto; sin él, hay que darles un valor)",
     "destructive_narrow_length": "  {}.{}: longitud {} -> {} (los valores más largos se cortarían o rechazarían)",
     "destructive_narrow_decimal": "  {}.{}: decimal {} -> {} (los valores con más dígitos se redondearían o rechazarían)",
     "destructive_drop_key": "  {}.{}: DROP FOREIGN KEY -> {} (posibles filas huérfanas)",
@@ -46,8 +47,7 @@
     "index_name_too_long": "  {} ({} caracteres, máx. {}) — acorte los nombres de tabla o de columnas de este índice",
     "destructive_drop_enum_type": "  {}: el tipo enum {} se elimina con la tabla, cuando ninguna columna lo usa",
     "destructive_merge_enum_value": "  enum {}: las filas con «{}» toman «{}» ({}); `down` ya no podrá distinguirlas",
-    "enum_value_without_change": "El valor `{}` sale del enum `{}`, pero estas columnas lo usan: {}\nRunique no adivina qué pasa con sus filas: en el valor que deben tomar, declare `[changed_from: \"{}\"]`. `--force` no levanta este rechazo. No se escribió nada.",
-    "sqlite_key_change": "Tabla `{}`: se añade o se quita una clave foránea de esta tabla existente. SQLite no puede hacerlo sin reconstruir la tabla, algo que Runique aún no admite. Quite el cambio de clave del modelo, o hágalo en PostgreSQL o MySQL. `--force` no levanta este rechazo. No se escribió nada."
+    "enum_value_without_change": "El valor `{}` sale del enum `{}`, pero estas columnas lo usan: {}\nRunique no adivina qué pasa con sus filas: en el valor que deben tomar, declare `[changed_from: \"{}\"]`. `--force` no levanta este rechazo. No se escribió nada."
   },
   "info": {
     "files_ready": "{} archivo(s) listo(s) para migrar.",
@@ -69,6 +69,7 @@
     "answer_no": "no",
     "required_column": "Tabla `{}`: la columna obligatoria «{}» no tiene valor por defecto",
     "give_value": "Dar un valor a las filas existentes",
+    "give_value_to_empty": "Dar un valor a las filas con NULL",
     "set_aside": "Poner la tabla en pausa en esta ejecución",
     "column_value": "Valor de «{}» ({})"
   }

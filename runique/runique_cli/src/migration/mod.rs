@@ -64,7 +64,7 @@ pub use data::{
     key::{
         create::{CreateKey, place::cycle_keys},
         delete::DeleteKey,
-        rename::{RenameKey, place::resolve_renamed_keys},
+        rename::RenameKey,
     },
     primary_key::find as primary_key_change,
     table::{
@@ -76,11 +76,12 @@ pub use data::{
 pub use orchestrator::{
     CycleKeys, Diff, drop_order, generate_alter_file, generate_create_file,
     generate_create_file_in_cycle, generate_drop_file, generate_enum_alter_file,
-    generate_enum_create_file, generate_enum_rename_file, seaorm_alter_file_path,
-    seaorm_alter_module_name, seaorm_create_file_path, seaorm_create_module_name,
-    seaorm_drop_file_path, seaorm_drop_module_name, seaorm_enum_alter_module_name,
-    seaorm_enum_create_module_name, seaorm_enum_extend_module_name, seaorm_enum_rename_module_name,
-    seaorm_extend_file_path, seaorm_extend_module_name,
+    generate_enum_create_file, generate_enum_drop_file, generate_enum_rename_file,
+    seaorm_alter_file_path, seaorm_alter_module_name, seaorm_create_file_path,
+    seaorm_create_module_name, seaorm_drop_file_path, seaorm_drop_module_name,
+    seaorm_enum_alter_module_name, seaorm_enum_create_module_name, seaorm_enum_drop_module_name,
+    seaorm_enum_extend_module_name, seaorm_enum_rename_module_name, seaorm_extend_file_path,
+    seaorm_extend_module_name, seaorm_rename_module_name,
 };
 pub use sea_query::ForeignKeyAction;
 pub use types::*;

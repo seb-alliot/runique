@@ -2,11 +2,13 @@ use super::cast::cast;
 use crate::migration::{
     data::{
         alter_table,
-        column::{col_type_method, drop_unique},
+        column::{col_type_method, create::default_value, default_of, drop_unique, fill_rows},
         enum_column::enum_column_type,
         runtime_call_lines, text, unless_sqlite,
     },
+    orchestrator::instruction::File,
     types::{ColumnType, ParsedColumn},
+    utils::enum_name_of,
 };
 
 /// What a migration asks its connection to tell PostgreSQL from the others.
@@ -32,27 +34,16 @@ fn definition(column: &ParsedColumn) -> String {
     }
 }
 
-/// Its default, as `.default(...)`; nothing when it has none.
-fn default_of(column: &ParsedColumn) -> String {
-    if column.has_default_now {
-        ".default(Expr::current_timestamp())".to_string()
-    } else if let Some(value) = &column.default_value {
-        format!(".default({value})")
-    } else {
-        String::new()
-    }
-}
-
-/// Whether the type of the column changes: it enters an enum or leaves it,
-/// or takes another type. An enum column is of the type of its enum on both
-/// sides, whatever `col_type` an older snapshot gives it.
+/// Whether the type of the column changes: it enters an enum, leaves it or
+/// moves to another, or takes another type. An enum column is of the type of
+/// its enum, whatever `col_type` an older snapshot gives it.
 fn retyped(from: &ParsedColumn, to: &ParsedColumn) -> bool {
     match (
         from.enum_string_values.is_empty(),
         to.enum_string_values.is_empty(),
     ) {
         (true, true) => from.col_type != to.col_type,
-        (false, false) => false,
+        (false, false) => enum_name_of(from) != enum_name_of(to),
         _ => true,
     }
 }
@@ -92,6 +83,38 @@ fn retype_postgres(table: &str, from: &ParsedColumn, to: &ParsedColumn, rest: &s
     .collect()
 }
 
+/// A column that changes from `from` to `to`. One that becomes required has
+/// its empty rows filled first, with the value given by the developer or its
+/// default. With a new type or length, the column takes it while still
+/// nullable: only then does it hold the value.
+pub(crate) fn write(table: &str, from: &ParsedColumn, to: &ParsedColumn) -> String {
+    let Some(value) = empty_rows_take(from, to) else {
+        return redefine(table, from, to);
+    };
+    let filled = fill_rows(table, &to.name, &value, true, "        ");
+    if definition(from) == definition(to) {
+        return format!("{filled}{}", redefine(table, from, to));
+    }
+    let nullable = ParsedColumn {
+        nullable: true,
+        ..to.clone()
+    };
+    format!(
+        "{}{filled}{}",
+        redefine(table, from, &nullable),
+        redefine(table, &nullable, to)
+    )
+}
+
+/// What the rows without a value take when the column becomes required;
+/// `None` when it doesn't, or when nothing was given and it has no default.
+fn empty_rows_take(from: &ParsedColumn, to: &ParsedColumn) -> Option<String> {
+    if !from.nullable || to.nullable {
+        return None;
+    }
+    to.fill.clone().or_else(|| default_value(to))
+}
+
 /// A column redefined, from what it was (`from`) to what it is (`to`): its
 /// type, its length, its precision, whether it is required or unique, its
 /// default.
@@ -106,7 +129,7 @@ fn retype_postgres(table: &str, from: &ParsedColumn, to: &ParsedColumn, rest: &s
 /// in place only when the column becomes unique, and dropped by the `runtime`
 /// when it no longer is, before the rest: the values a new type or a shorter
 /// length makes equal must be taken.
-pub(crate) fn write(table: &str, from: &ParsedColumn, to: &ParsedColumn) -> String {
+pub(crate) fn redefine(table: &str, from: &ParsedColumn, to: &ParsedColumn) -> String {
     let null = if to.nullable {
         ".null()"
     } else {
@@ -114,7 +137,7 @@ pub(crate) fn write(table: &str, from: &ParsedColumn, to: &ParsedColumn) -> Stri
     };
     let required = |unique: bool| {
         let uniq = if unique { ".unique_key()" } else { "" };
-        format!("{null}{uniq}{}", default_of(to))
+        format!("{null}{uniq}{}", default_of(to, File::Migration))
     };
     let rest = required(to.unique && !from.unique);
     let column = format!("{}{rest}", definition(to));
@@ -128,7 +151,10 @@ pub(crate) fn write(table: &str, from: &ParsedColumn, to: &ParsedColumn) -> Stri
     } else {
         whole("            ")
     };
-    if !retyped(from, to) && !default_of(from).is_empty() && default_of(to).is_empty() {
+    if !retyped(from, to)
+        && !default_of(from, File::Migration).is_empty()
+        && default_of(to, File::Migration).is_empty()
+    {
         let unset = format!(
             "modify_column({}.default(Option::<String>::None))",
             definition(to)
@@ -199,6 +225,90 @@ mod tests {
                     "{was} -> {is}"
                 );
             }
+        }
+    }
+
+    fn empty_filled(value: &str) -> String {
+        fill_rows("books", "title", value, true, "        ")
+    }
+
+    // The value given goes first, then the default; without either, or when
+    // the column doesn't become required, no row is touched.
+    #[test]
+    fn the_empty_rows_are_filled_before_the_column_is_required() {
+        let column = |nullable, default: Option<&str>, given: Option<&str>| ParsedColumn {
+            nullable,
+            fill: given.map(str::to_string),
+            ..with_default(default)
+        };
+        let given = r#"Expr::val("given")"#;
+        for (default, typed, value) in [
+            (None, Some(given), given),
+            (Some("\"draft\""), None, r#"Expr::val("draft")"#),
+            (Some("\"draft\""), Some(given), given),
+        ] {
+            let (from, to) = (column(true, default, None), column(false, default, typed));
+            let written = write("books", &from, &to);
+            assert_eq!(
+                written,
+                format!("{}{}", empty_filled(value), redefine("books", &from, &to))
+            );
+            assert!(
+                written.contains(".and_where(Expr::col(Alias::new(\"title\")).is_null())"),
+                "{written}"
+            );
+        }
+        for (was, is) in [(false, true), (false, false), (true, true)] {
+            let written = write(
+                "books",
+                &column(was, Some("\"draft\""), None),
+                &column(is, Some("\"draft\""), Some(given)),
+            );
+            assert!(
+                !written.contains("Query::update"),
+                "{was} -> {is}: {written}"
+            );
+        }
+        let written = write(
+            "books",
+            &column(true, None, None),
+            &column(false, None, None),
+        );
+        assert!(!written.contains("Query::update"), "{written}");
+    }
+
+    // The value is one of the new type, or may only fit the new length.
+    #[test]
+    fn a_new_type_or_length_comes_before_the_value() {
+        let to = ParsedColumn {
+            fill: Some("Expr::val(7i64)".into()),
+            max_length: None,
+            ..typed(ColumnType::Integer, None)
+        };
+        let longer = ParsedColumn {
+            fill: Some(r#"Expr::val("longer")"#.into()),
+            max_length: Some(10),
+            ..with_default(None)
+        };
+        let from = ParsedColumn {
+            nullable: true,
+            max_length: Some(3),
+            ..with_default(None)
+        };
+        for to in [to, longer] {
+            let nullable = ParsedColumn {
+                nullable: true,
+                ..to.clone()
+            };
+            assert_eq!(
+                write("books", &from, &to),
+                format!(
+                    "{}{}{}",
+                    redefine("books", &from, &nullable),
+                    empty_filled(to.fill.as_deref().unwrap()),
+                    redefine("books", &nullable, &to)
+                )
+            );
         }
     }
 

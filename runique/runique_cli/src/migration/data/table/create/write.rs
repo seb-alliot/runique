@@ -1,14 +1,20 @@
 use super::columns::columns;
 use crate::migration::{
-    data::key::render_fk_create,
+    data::{key::render_fk_create, table::rename::RenameTable},
     orchestrator::instruction::File,
     types::{ParsedFk, ParsedSchema},
 };
 
 /// `forward`: the table's keys to tables created after it, in an FK cycle.
 /// In a migration the other keys are written inside the CREATE TABLE; a
-/// snapshot keeps them apart.
-pub(crate) fn write(schema: &ParsedSchema, forward: &[&ParsedFk], file: File) -> String {
+/// snapshot keeps them apart. `renamed`: the tables that have another name
+/// at that moment than the one `schema` points to.
+pub(crate) fn write(
+    schema: &ParsedSchema,
+    forward: &[&ParsedFk],
+    renamed: &[RenameTable],
+    file: File,
+) -> String {
     // FKs inline in CREATE TABLE: SQLite cannot ALTER-ADD a foreign key to an
     // existing table. Only the forward keys of a cycle wait on other engines.
     let inline = ParsedSchema {
@@ -20,7 +26,7 @@ pub(crate) fn write(schema: &ParsedSchema, forward: &[&ParsedFk], file: File) ->
             .collect(),
         ..schema.clone()
     };
-    let cols = columns(&inline, matches!(file, File::Migration));
+    let cols = columns(&inline, renamed, file);
 
     let mut up = String::new();
     if forward.is_empty() {

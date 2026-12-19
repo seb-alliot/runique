@@ -79,7 +79,10 @@ fn the_questions_follow_the_order_of_the_files_and_show_their_own_table(engine: 
                 "z_posts".to_string(),
                 vec![DestructiveItem::MakeRequired {
                     table: "z_posts".into(),
-                    column: "title".into(),
+                    column: Box::new(ParsedColumn {
+                        name: "title".into(),
+                        ..ParsedColumn::default()
+                    }),
                 }]
             ),
         ]

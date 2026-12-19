@@ -39,42 +39,10 @@ impl EnumStorage {
     }
 }
 
-/// How a database lets the keys of an existing table change: PostgreSQL and
-/// MySQL add and remove a key in place; SQLite refuses, the table would have
-/// to be rebuilt.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum KeySupport {
-    InPlace,
-    Refused,
-}
-
-impl KeySupport {
-    /// By the engine of `.env` for `makemigrations`, which refuses the file
-    /// before it is written; by the connection for a migration that runs.
-    pub(crate) fn of_engine(engine: &crate::db::DatabaseEngine) -> Self {
-        use crate::db::DatabaseEngine;
-        match engine {
-            DatabaseEngine::PostgreSQL | DatabaseEngine::MySQL => Self::InPlace,
-            DatabaseEngine::SQLite => Self::Refused,
-        }
-    }
-}
-
 #[cfg(test)]
 mod enum_storage_tests {
-    use super::{EnumStorage, KeySupport};
+    use super::EnumStorage;
     use crate::db::DatabaseEngine;
-
-    #[test]
-    fn only_sqlite_refuses_to_change_the_keys_of_an_existing_table() {
-        for (engine, support) in [
-            (DatabaseEngine::PostgreSQL, KeySupport::InPlace),
-            (DatabaseEngine::MySQL, KeySupport::InPlace),
-            (DatabaseEngine::SQLite, KeySupport::Refused),
-        ] {
-            assert_eq!(KeySupport::of_engine(&engine), support, "{engine:?}");
-        }
-    }
 
     #[test]
     fn only_postgresql_keeps_an_enum_as_an_object_of_the_database() {

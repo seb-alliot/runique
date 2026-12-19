@@ -1,38 +1,47 @@
-# Migration — organisation des modules (2026-11-12)
+# Migration : organisation des modules
 
-Le dossier `migration/` suit les étapes que traverse `makemigrations`. `cli/` ne contient que les
-appels des commandes ; la logique vit dans son domaine.
+Réécrit le 2026-12-19. Le code des migrations vit dans
+[runique_cli/src/migration/](../../../runique/runique_cli/src/migration/). Il ne reste dans la
+crate `runique` que [schema/](../../../runique/src/schema/) et les migrations des tables du
+framework.
 
 ```mermaid
-flowchart LR
-    BIN["bin/runique.rs"] --> CLI["cli/<br/>makemigration · migrate · new_project · create_superuser<br/>(appels seulement)"]
-    CLI --> RUN["migration/cli_migration<br/>run · migrate · init_migrate"]
-    CLI --> NP["new_project/<br/>runique new"]
-    CLI --> SU["auth/create_superuser"]
-    NP --> INIT["cli_migration/init_migrate<br/>crate migration/"]
+flowchart TB
+    MASTER["master/<br/>.env, cargo, moteur, connexion"] -->|FromMaster| ORCH
+    MASTER --> UP["up/"]
+    MASTER --> DOWN["down/"]
+    MASTER --> STATUS["status/"]
 
-    subgraph pipeline["makemigrations (migration/)"]
+    subgraph MM["makemigrations"]
         direction LR
-        SCAN["cli_migration/scan<br/>+ snapshot"] --> PARSE["① parse/<br/>builder · extend · seaorm<br/>→ ParsedSchema"]
-        PARSE --> DIFF["② diff.rs<br/>→ Changes"]
-        DIFF --> CHG["③ changes/<br/>ordering · destructive_changes<br/>· name_length_limit"]
-        CHG --> REP["cli_migration/report<br/>refus sans --force"]
-        CHG --> GEN["④ generate/<br/>create · alter · columns<br/>· constraints · enums"]
-        GEN --> PLAN["cli_migration/plan<br/>écriture atomique + lib_file"]
+        ORCH["orchestrator/"] --> READ["builder_data/read/<br/>ReadState"]
+        READ --> VAR["builder_data/<br/>rename, create, update, delete"]
+        VAR --> ORDER["orchestrator/builder_order/<br/>ExecutionPlan"]
+        ORDER --> BUILD["orchestrator/treat/build/<br/>texte des fichiers"]
+        BUILD --> JOURNAL["orchestrator/journalize/<br/>un lot"]
     end
-    RUN --> SCAN
 
-    SCHEMA["schema/<br/>ModelSchema · ColumnDef · FK · index · hooks<br/>(utilisé à l'exécution par model!{})"]
+    VAR -->|find| DATA["data/<br/>un dossier par type,<br/>un par action"]
+    BUILD -->|write| DATA
+    ORDER --> UTILS["utils/treat/<br/>destructive, up, down"]
+    BUILD --> UTILS
+
+    UP --> LAUNCH["utils/launch/"]
+    DOWN --> LAUNCH
+    STATUS --> LAUNCH
+    LAUNCH --> CRATE["crate migration/ du projet"]
+    CRATE --> RUNTIME["runtime/"]
+    RUNTIME -->|execute| DATA
 ```
 
-| Dossier | Pur ? | Rôle |
+| Dossier | Rôle | Écrit des fichiers |
 |---|---|---|
-| `schema/` | oui | décrire un modèle (code généré par `model!{}`, formulaires) |
-| `parse/` | oui | lire le DSL, `extend!{}` et les fichiers SeaORM existants |
-| `diff.rs` | oui | comparer le snapshot et le modèle |
-| `changes/` | oui | trier par FK, lister les changements destructifs et les noms trop longs |
-| `generate/` | oui | produire le texte des fichiers de migration |
-| `cli_migration/` | non (fichiers, terminal) | scanner, lire les snapshots, refuser, écrire, `migration up/down/status`, crate `migration/` |
+| `orchestrator/` | enchaîne les étapes de `makemigrations` | oui, un lot à la fin |
+| `builder_data/` | lit le projet, puis répond par variante | non |
+| `data/` | chaque type (table, colonne, clé, index, enum) avec ses actions | non |
+| `utils/` | statut, reprise, lancement, pertes de données, inverses | reprise d'un lot coupé |
+| `runtime/` | fonctions appelées par les migrations générées | non, agit sur la base |
+| `up/`, `down/`, `status/` | les trois commandes `migration` | `up` seulement |
 
-Règle : `cli_migration/` appelle les dossiers purs, jamais l'inverse ; `cli/` n'appelle que
-`cli_migration/`, `new_project/` et `auth/`.
+Dans `data/`, une action tient en quatre fonctions au plus : `find` (comparer), `write` (texte
+généré), `execute` (exécution par moteur), `check` (refus).

@@ -60,10 +60,10 @@ impl CreateFound {
         current: &ParsedSchema,
         renamed: &RenameFound,
     ) -> Vec<Create> {
-        let renamed = renamed.in_table(&current.table_name);
-        let mut found = Self::collect_columns(previous, current, &renamed).0;
-        found.extend(Self::collect_keys(previous, current, &renamed).0);
-        found.extend(Self::collect_indexes(previous, current, &renamed).0);
+        let in_table = renamed.in_table(&current.table_name);
+        let mut found = Self::collect_columns(previous, current, &in_table).0;
+        found.extend(Self::collect_keys(previous, current, renamed).0);
+        found.extend(Self::collect_indexes(previous, current, &in_table).0);
         found
     }
 
@@ -145,15 +145,16 @@ impl CreateFound {
 
     /// The keys created in a table, `previous` being its snapshot and
     /// `current` its model: those the model has and the snapshot has not.
-    /// `renamed` is what the variant `rename` found in the table: a key
-    /// that only changes its name is not created.
+    /// `renamed` is what the variant `rename` found in the run: a key that
+    /// only changes its name is not created.
     pub fn collect_keys(
         previous: &ParsedSchema,
         current: &ParsedSchema,
         renamed: &RenameFound,
     ) -> Self {
+        let columns = renamed.in_table(&current.table_name).columns();
         Self(
-            key::create::find(previous, current, &renamed.keys())
+            key::create::find(previous, current, &renamed.tables(), &columns)
                 .into_iter()
                 .map(Create::Key)
                 .collect(),
@@ -170,7 +171,7 @@ impl CreateFound {
         renamed: &RenameFound,
     ) -> Self {
         Self(
-            index::create::find(previous, current, &renamed.indexes())
+            index::create::find(previous, current, &renamed.indexes(), &renamed.columns())
                 .into_iter()
                 .map(Create::Index)
                 .collect(),

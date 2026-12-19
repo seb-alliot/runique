@@ -9,17 +9,24 @@ pub(crate) enum Stage {
     /// Enums that take another name: before the tables, which name them as
     /// the models do.
     RenameEnums,
-    /// Values added to an enum: before the tables, which may use them as a
+    /// Values added to an enum, and those renamed in an enum that is an
+    /// object of the database: before the tables, which may use them as a
     /// default or in their rows.
     AddEnumValues,
+    /// Tables that take another name, with their indexes and their keys:
+    /// before the others, which name them as the models do.
+    RenameTables,
     /// Tables created or changed, models then `extend!{}` blocks.
     Tables,
-    /// Values renamed in an enum or taken out of it: once every table has
-    /// its new names.
+    /// Values taken out of an enum, or renamed in the rows of an enum kept as
+    /// text: once every table has its new names.
     EnumValues,
     /// Tables dropped: what destroys closes the run, once the keys of the
     /// tables that stay were removed by their own migrations.
     DropTables,
+    /// Enums no model declares any more: once no column uses them, and
+    /// first on the way down.
+    DropEnums,
 }
 
 impl Order {
@@ -29,9 +36,11 @@ impl Order {
             Stage::CreateEnums => Order::CreateEnumTypes,
             Stage::RenameEnums => Order::RenameEnumTypes,
             Stage::AddEnumValues => Order::CreateEnumValues,
+            Stage::RenameTables => Order::RenameTable,
             Stage::Tables => Order::CreateTable,
             Stage::EnumValues => Order::RenameEnumValues,
             Stage::DropTables => Order::DeleteTable,
+            Stage::DropEnums => Order::DeleteEnumTypes,
         }
     }
 }
@@ -48,5 +57,6 @@ mod tests {
         assert!(Order::of(Stage::Tables) == Order::CreateTable);
         assert!(Order::of(Stage::EnumValues) == Order::RenameEnumValues);
         assert!(Order::of(Stage::DropTables) == Order::DeleteTable);
+        assert!(Order::of(Stage::DropEnums) == Order::DeleteEnumTypes);
     }
 }

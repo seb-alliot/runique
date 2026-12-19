@@ -50,7 +50,8 @@ pub(crate) fn prepare(
     let mut targets: Vec<(bool, String)> = Vec::new();
     let mut enum_targets: Vec<String> = Vec::new();
     // Tables an applied migration dropped, and former names of the ones it
-    // renamed: their snapshot goes.
+    // renamed: their snapshot goes. The last migration about a name decides:
+    // a table may take the name another one left.
     let mut gone: Vec<String> = Vec::new();
     for module in to_finish {
         let path = Path::new(migrations_path).join(format!("{module}.rs"));
@@ -60,14 +61,19 @@ pub(crate) fn prepare(
             // A table renamed by this migration: the snapshot of its
             // former name goes, the new one is written below.
             if let Some(old) = renamed_table(&content) {
+                targets.retain(|(extend, table)| *extend || table != old);
                 gone.push(old.to_string());
             }
             files.push((path, without_marker(&content, WAIT_MIGRATION)));
             finished.push(module.clone());
 
             if let Some(table) = dropped_table(module) {
+                targets.retain(|(extend, known)| *extend || known != table);
                 gone.push(table.to_string());
             } else if let Some((extend, table)) = migration_target(module) {
+                if !extend {
+                    gone.retain(|name| name != table);
+                }
                 if !targets.iter().any(|(e, t)| *e == extend && t == table) {
                     targets.push((extend, table.to_string()));
                 }
@@ -89,9 +95,6 @@ pub(crate) fn prepare(
         extend_snapshot_file_path(migrations_path, table)
     })?;
 
-    // Dropped in this very run: no snapshot is written for it, even when a
-    // model of that name is back.
-    targets.retain(|(extend, table)| *extend || !gone.contains(table));
     // The models are only read when a snapshot is to be written from them: a
     // run that drops the last tables of a project has none left to read.
     let (models, extends) = if targets.is_empty()

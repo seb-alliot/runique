@@ -272,7 +272,8 @@ Several cases were written, then refused at `migration up`, or went through sile
 
 - two migrations in `lib.rs` start from the same point for the same table (written in parallel);
 - a snapshot can't be read, or is named differently from the table it describes;
-- on SQLite, a `belongs_to` is added to or removed from an existing table;
+- two tables, or two columns of a table, come from the same one with `changed_from`;
+- a long field (`textarea`, `richtext`) or a JSON one is `unique` or indexed on MySQL, a `json` field on PostgreSQL;
 - two models declare an enum with the same name;
 - an enum value a column uses is removed without `changed_from`.
 
@@ -327,6 +328,28 @@ On SQLite, `unique` and `auto_now` columns are added by rebuilding the table.
 
 **Migrate:** without a terminal, `makemigrations` stops on such a column. Give it a `default`, or pass `--force`, which doesn't fill the rows. On MySQL, a required column added by an earlier version may hold empty values or `0`.
 
+### A `nullable` column can become required, even with `NULL` rows
+
+**Status:** Stable
+
+**Before**
+
+On PostgreSQL and MySQL, a `NULL` row stopped `migration up`, even when the column had a `default`.
+
+**After**
+
+The `NULL` rows take the default. Without one, `makemigrations` asks for the value:
+
+```text
+Table `books`: the required column "pages" has no default
+> Give the NULL rows a value
+  Set the table aside for this run
+```
+
+The other rows keep their value. The value given doesn't become a default.
+
+**Migrate:** a `unique` or binary column without a default isn't filled: fill its `NULL` rows before `migration up`. Without a terminal, pass `--force`, which fills the rows only if the column has a default.
+
 ### Enums have their own migrations
 
 **Status:** Stable
@@ -337,11 +360,27 @@ An enum's changes were written in the files of the tables that use it.
 
 **After**
 
-An enum is compared once, on its own, and its changes go into a file of its own: `m<date>_create_<enum>_enum.rs`, `m<date>_rename_<enum>_enum.rs`, `m<date>_extend_<enum>_enum.rs` for the values added, `m<date>_alter_<enum>_enum.rs` for the values renamed or merged. An enum renamed in the model is recognized and renamed in place. Each enum has its snapshot, `snapshots/enums/<enum>.rs`.
+An enum is compared once, on its own, and its changes go into a file of its own: `m<date>_create_<enum>_enum.rs`, `m<date>_rename_<enum>_enum.rs`, `m<date>_extend_<enum>_enum.rs` for the values added, `m<date>_alter_<enum>_enum.rs` for the values merged, `m<date>_drop_<enum>_enum.rs` once no model declares it. A renamed value is in `extend` under PostgreSQL, in `alter` under MySQL and SQLite. An enum renamed in the model is recognized and renamed in place. Each enum has its snapshot, `snapshots/enums/<enum>.rs`.
 
 An added value comes before the tables and can be used in the same `migration up`, as the default of a column or in the rows. Under PostgreSQL, which refused this case, the type is replaced with a new one that holds the value: the tables that use the enum are rewritten, and locked until `migration up` ends.
 
 **Migrate:** nothing in the models. A `lib.rs` maintained by hand receives these modules like the others. Under PostgreSQL, a view created by hand that reads a column of the enum makes the addition of a value refused: drop it first, create it again after.
+
+### Foreign keys and indexes, on the three engines
+
+**Status:** Stable
+
+**Before**
+
+Under SQLite, adding or removing a `belongs_to` on an existing table stopped `migration up`. Under MySQL, the index of a `belongs_to` was not created, and a composite index that starts with its column could no longer be dropped.
+
+**After**
+
+SQLite rebuilds the table with the key, or without it. The index of a `belongs_to` is created under MySQL as elsewhere, and any index can be dropped.
+
+A renamed table has its own migration, `m<date>_rename_<table>_table.rs`, which comes before those of the other tables.
+
+**Migrate:** nothing in the models. Under SQLite, a migration written by a previous version that removes a key with `drop_foreign_key` is refused. If it is still waiting, delete it, remove its two lines from `lib.rs`, then run `makemigrations` again.
 
 ## Models and DSL
 
@@ -362,7 +401,7 @@ username: text [changed_from: "name"],
 table: "bakery", changed_from: "shop",
 ```
 
-Same meaning: written on the element as it is now, it names the former one. Its value is an identifier (letters, digits, `_`, at most 63 characters). `renamed_from` is refused, with a message giving the new word.
+Same meaning: written on the element as it is now, it names the former one. Two names can also be exchanged. Its value is an identifier (letters, digits, `_`, at most 63 characters). `renamed_from` is refused, with a message giving the new word.
 
 **Migrate:** replace `renamed_from` with `changed_from` in the models that still carry one; `migration up` removes them once applied.
 

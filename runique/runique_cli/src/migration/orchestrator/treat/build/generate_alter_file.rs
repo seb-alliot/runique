@@ -12,11 +12,5 @@ pub fn generate_alter_file(
     updated: &UpdateAnswer,
     deleted: &DeleteAnswer,
 ) -> String {
-    let mut plan = alter_plan(table, renamed, created, updated, deleted);
-    // Before anything else: an engine that can't change the keys of an
-    // existing table stops here, the table untouched.
-    if !(created.keys().is_empty() && deleted.keys().is_empty()) {
-        plan.guard(key_changes_guard(table));
-    }
-    plan.build()
+    alter_plan(table, renamed, created, updated, deleted).build()
 }

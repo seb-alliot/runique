@@ -7,11 +7,12 @@ pub mod error {
     pub const FAILED: &str = "cli.migrate.error.failed";
     pub const FOREIGN_KEYS_BROKEN: &str = "cli.migrate.error.foreign_keys_broken";
     pub const REBUILD_COLUMN_MISSING: &str = "cli.migrate.error.rebuild_column_missing";
+    pub const REBUILD_KEY_MISSING: &str = "cli.migrate.error.rebuild_key_missing";
     pub const REBUILD_KEYS_ENFORCED: &str = "cli.migrate.error.rebuild_keys_enforced";
     pub const REBUILD_NOT_CARRIED: &str = "cli.migrate.error.rebuild_not_carried";
     pub const REBUILD_NOT_UUID: &str = "cli.migrate.error.rebuild_not_uuid";
     pub const SEE_ERRORS: &str = "cli.migrate.error.see_errors";
-    pub const SQLITE_KEY_CHANGE: &str = "cli.migrate.error.sqlite_key_change";
+    pub const SQLITE_KEY_NAME: &str = "cli.migrate.error.sqlite_key_name";
 }
 pub mod info {
     pub const APPLIED_BEFORE_FAILURE: &str = "cli.migrate.info.applied_before_failure";

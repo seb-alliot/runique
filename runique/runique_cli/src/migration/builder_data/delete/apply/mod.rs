@@ -5,6 +5,7 @@ use crate::migration::data::{
     enum_value::delete::DeleteEnumValue, index::delete::DeleteIndex, key::delete::DeleteKey,
     table::delete::DeleteTable,
 };
+use crate::migration::utils::couples_where;
 
 /// Each couple with its place: what the orchestrator writes its files from.
 #[derive(Clone, Debug, PartialEq, Default)]
@@ -21,6 +22,34 @@ impl DeleteAnswer {
     /// The couples, without their place.
     fn couples(&self) -> impl Iterator<Item = &Delete> {
         self.0.iter().map(|(_, couple)| couple)
+    }
+
+    /// What goes with the former name of a renamed table: the indexes and
+    /// the keys named after it.
+    pub(crate) fn named_after_it(&self) -> Self {
+        Self(couples_where(&self.0, |couple| {
+            matches!(couple, Delete::Index(_) | Delete::Key(_))
+        }))
+    }
+
+    /// What is deleted in a table beside what is named after it: its columns.
+    pub(crate) fn beside_its_name(&self) -> Self {
+        Self(couples_where(&self.0, |couple| {
+            matches!(couple, Delete::Column(_))
+        }))
+    }
+
+    /// The keys deleted, to give each where it points while its migration
+    /// runs.
+    pub(crate) fn keys_mut(&mut self) -> impl Iterator<Item = &mut DeleteKey> {
+        self.0.iter_mut().filter_map(|(_, couple)| match couple {
+            Delete::Key(deleted) => Some(deleted),
+            Delete::Table(_)
+            | Delete::Column(_)
+            | Delete::Index(_)
+            | Delete::EnumType(_)
+            | Delete::EnumValue(_) => None,
+        })
     }
 
     /// The tables deleted.

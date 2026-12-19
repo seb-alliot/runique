@@ -1,21 +1,15 @@
-//! An index: created, dropped, renamed; and what creating and dropping
-//! share, the indexes one side has alone and the check a foreign key's own
-//! index is written under.
+//! An index: created, dropped, renamed; and what tells two indexes apart.
 pub(crate) mod create;
 pub(crate) mod delete;
 pub(crate) mod rename;
 
-mod fk_index_column;
-mod guarded;
 mod index_identity;
+mod left_behind;
 mod parsed_index;
-mod unless_mysql_fk;
 
-use fk_index_column::fk_index_column;
-use guarded::guarded;
 use index_identity::index_identity;
+use left_behind::left_behind;
 pub use parsed_index::ParsedIndex;
-use unless_mysql_fk::unless_mysql_fk;
 
 #[cfg(test)]
 pub(crate) fn sample_index(name: &str, column: &str) -> crate::migration::types::ParsedIndex {

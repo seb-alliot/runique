@@ -625,25 +625,34 @@ mod tests {
         );
     }
 
-    // Dropped and created again in the same run: the table is not there to
-    // write a snapshot for, though its model is.
+    // Dropped and created in the same run: the last of the two migrations says
+    // whether the table is there, and so whether it has a snapshot.
     #[test]
-    fn a_table_dropped_in_the_run_gets_no_snapshot_whatever_its_model() {
-        let dir = TempDir::new();
-        let path = migrations(
-            &dir,
-            &[DROP_MENUS, CREATE_MENUS],
-            &[
-                (&format!("{DROP_MENUS}.rs"), tagged()),
-                (&format!("{CREATE_MENUS}.rs"), tagged()),
-            ],
-        );
-        old_snapshot(&path, "menus");
-        let models = entities(&dir, &[("menus.rs", MENUS)]);
+    fn the_last_migration_of_a_table_says_whether_it_keeps_a_snapshot() {
+        for (order, kept) in [
+            ([DROP_MENUS, CREATE_MENUS], true),
+            ([CREATE_MENUS, DROP_MENUS], false),
+        ] {
+            let dir = TempDir::new();
+            let path = migrations(
+                &dir,
+                &order,
+                &[
+                    (&format!("{DROP_MENUS}.rs"), tagged()),
+                    (&format!("{CREATE_MENUS}.rs"), tagged()),
+                ],
+            );
+            old_snapshot(&path, "menus");
+            let models = entities(&dir, &[("menus.rs", MENUS)]);
 
-        record_all(&models, &path).unwrap();
+            record_all(&models, &path).unwrap();
 
-        assert!(!Path::new(&snapshot_file_path(&path, "menus")).exists());
+            assert_eq!(
+                Path::new(&snapshot_file_path(&path, "menus")).exists(),
+                kept,
+                "{order:?}"
+            );
+        }
     }
 
     // The extension of a table is not the table: dropping the table doesn't

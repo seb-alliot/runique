@@ -205,7 +205,7 @@ fn found(
 ) -> (RenameFound, CreateFound, DeleteFound) {
     let renamed = RenameFound::collect_enums(previous, current);
     let created = CreateFound::collect_enums(previous, current, &renamed);
-    let deleted = DeleteFound::collect_enums(previous, current, &renamed);
+    let deleted = DeleteFound::collect_enums(previous, current, &renamed, &[]);
     (renamed, created, deleted)
 }
 

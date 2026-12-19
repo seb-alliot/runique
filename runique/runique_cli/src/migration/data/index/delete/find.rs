@@ -1,26 +1,33 @@
 use super::DeleteIndex;
 use crate::migration::{
-    data::index::{index_identity, rename::RenameIndex},
+    data::{
+        column::rename::RenameColumn,
+        index::{left_behind, rename::RenameIndex},
+    },
     types::ParsedSchema,
-    utils::{brought_in_line, not_in},
 };
 
 /// The indexes the snapshot has and the model has no more, those `renamed`
-/// aside: an index that only changes its name is not dropped. `named_for`:
-/// the name the table had when its indexes were named.
+/// aside: an index that only changes its name is not dropped. One left
+/// behind by the `columns` renamed is.
 pub(crate) fn find(
     previous: &ParsedSchema,
     current: &ParsedSchema,
     renamed: &[RenameIndex],
-    named_for: &str,
+    columns: &[RenameColumn],
 ) -> Vec<DeleteIndex> {
-    let in_line = brought_in_line(&previous.indexes, renamed.iter().map(RenameIndex::sides));
-    not_in(&in_line, &current.indexes, index_identity)
-        .into_iter()
+    previous
+        .indexes
+        .iter()
+        .filter(|index| {
+            left_behind(index, &current.indexes, columns)
+                || !(current.indexes.iter().any(|now| now.name == index.name)
+                    || renamed.iter().any(|rename| rename.from.name == index.name))
+        })
+        .cloned()
         .map(|index| DeleteIndex {
             table: current.table_name.clone(),
             index,
-            named_for: named_for.to_string(),
         })
         .collect()
 }

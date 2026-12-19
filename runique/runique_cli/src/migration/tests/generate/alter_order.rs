@@ -75,7 +75,9 @@ fn a_dropped_column_is_last_in_up_and_first_in_down() {
     let sql = alter_file("t", &diff);
     let (up, down) = sql.split_once("async fn down").unwrap();
 
-    let dropped = up.find(r#".drop_column(Alias::new("gone"))"#).expect(up);
+    let dropped = up
+        .find(r#"runtime::drop_column(manager, "t", "gone")"#)
+        .expect(up);
     for earlier in [
         "rename_column",
         "modify_column",
@@ -97,7 +99,7 @@ fn a_dropped_column_is_last_in_up_and_first_in_down() {
         .expect(down);
     for later in [
         "drop_index",
-        "drop_foreign_key",
+        "remove_foreign_key",
         "drop_column",
         "modify_column",
         "rename_column",

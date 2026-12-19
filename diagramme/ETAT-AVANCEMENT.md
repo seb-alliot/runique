@@ -340,3 +340,12 @@ Commentaires du code corrigés le même jour : en-tête et deux commentaires de
 Non relu : `uml/migration/*` (décrit l'ancien `runique/src/migration/`, supprimé) et les plans
 `flux/makemigrations-4-1-*` — décision attendue de Sébastien.
 
+## Session 2026-12-19 — migrations réécrites d'après le code
+
+Réécrits : les cinq `flux/makemigrations-4-1-*` (ils décrivaient le plan de novembre) et les trois
+`uml/migration/*` (ils décrivaient l'ancien `runique/src/migration/`). Corrigés : la partie migration
+de `anomalies.md`, `README.md`, la séquence `makemigrations` de `flux/auth-session-et-makemigrations.md`.
+
+Le tableau des cas a fait sortir dix cas manquants, `M-B10` à `M-B19`. Codés le même jour, avec un
+banc de 52 cas lancés sur les trois moteurs ; les cinq `flux/` et les trois `uml/migration/`
+suivent. Les écarts avec Django sont dans `flux/divergences-django.md`.

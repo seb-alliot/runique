@@ -12,6 +12,7 @@ impl BuilderPlan {
             table: table.to_string(),
             name,
             key: key.clone(),
+            target: key.to_table.clone(),
             file,
         }))
     }

@@ -1,4 +1,4 @@
-use crate::migration::types::ParsedColumn;
+use crate::migration::{types::ParsedColumn, utils::enum_name_of};
 
 /// Whether a column's definition changed, its name aside.
 pub(super) fn redefined(prev: &ParsedColumn, curr: &ParsedColumn) -> bool {
@@ -10,9 +10,15 @@ pub(super) fn redefined(prev: &ParsedColumn, curr: &ParsedColumn) -> bool {
         || prev.max_length != curr.max_length
         || prev.decimal_len != curr.decimal_len
         // Becoming (or stopping being) an enum: `col_type` alone doesn't
-        // capture this (an enum column keeps col_type "String"). Two enums
-        // with different values are handled by the enum diff, not here.
-        || prev.enum_string_values.is_empty() != curr.enum_string_values.is_empty()
+        // capture this (an enum column keeps col_type "String"). Moving to
+        // another enum is one too; the values of an enum that stays are
+        // handled by the enum diff, not here.
+        || enum_of(prev) != enum_of(curr)
+}
+
+/// The name of the enum the column uses; `None` for another type.
+fn enum_of(column: &ParsedColumn) -> Option<String> {
+    (!column.enum_string_values.is_empty()).then(|| enum_name_of(column))
 }
 
 #[cfg(test)]

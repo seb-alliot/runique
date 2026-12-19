@@ -657,11 +657,19 @@ mod hashing_tests {
         assert!(BaseHash::new().verify("s3cret-pass", &hash));
     }
 
+    /// Another process writes the file. Opened for writing here, it could be
+    /// inherited by a process that another test starts at the same time, and
+    /// Linux refuses to run a file still open for writing ("Text file busy").
     #[cfg(unix)]
     fn script(dir: &std::path::Path, name: &str, body: &str) -> String {
         use std::os::unix::fs::PermissionsExt;
         let path = dir.join(name);
-        std::fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
+        let written = std::process::Command::new("sh")
+            .args(["-c", r#"printf '#!/bin/sh\n%s\n' "$1" > "$2""#, "sh", body])
+            .arg(&path)
+            .status()
+            .unwrap();
+        assert!(written.success(), "{written}");
         std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
         path.to_string_lossy().into_owned()
     }
@@ -680,11 +688,8 @@ mod hashing_tests {
             t(runique_i18n::keys::cli::superuser::error::PROVIDER_OUTPUT_EMPTY)
         );
         let failing = script(&dir, "fail.sh", "exit 3");
-        assert!(
-            hash_via_provider("x", &failing)
-                .unwrap_err()
-                .contains("exit code")
-        );
+        let error = hash_via_provider("x", &failing).unwrap_err();
+        assert!(error.contains("exit code"), "{error}");
 
         assert!(
             hash_via_provider("x", &dir.join("none").to_string_lossy())

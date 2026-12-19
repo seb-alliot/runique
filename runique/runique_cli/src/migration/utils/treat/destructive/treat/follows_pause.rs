@@ -12,8 +12,8 @@ use crate::migration::{
 /// - a table dropped that a paused table still references, by the snapshot
 ///   that table keeps: its drop would fail;
 /// - a table created, or given a key, toward a name the database doesn't
-///   have: the new name of a paused rename, or a paused table still to be
-///   created;
+///   have, or has for another table: the new name of a paused rename, or a
+///   paused table still to be created;
 /// - a table that uses an enum the paused one uses too, when a value of it
 ///   is merged into another: the enum is shared, it is merged for every
 ///   table or for none.
@@ -40,8 +40,16 @@ pub(crate) fn follows_pause(
         if let Some(table) = shares_a_merge(on, state, delete, rename) {
             return Some((table, on.clone()));
         }
+        // A paused rename leaves the name to the table it was to take it from.
+        let renamed_to_it = state.renames.iter().any(|change| {
+            change.to == *on
+                && state
+                    .snapshots
+                    .iter()
+                    .any(|known| known.table_name == change.from)
+        });
         let not_there = snapshot.is_none() && !on.starts_with(FRAMEWORK_TABLE_PREFIX);
-        if !not_there {
+        if !(not_there || renamed_to_it) {
             continue;
         }
         let created = create.tables().into_iter().find(|created| {
@@ -293,6 +301,32 @@ mod tests {
                 &RenameAnswer::default()
             ),
             None
+        );
+    }
+
+    // Two tables exchange their names and the exchange is paused: both names
+    // have a snapshot, each the one of the other table.
+    #[test]
+    fn a_table_keyed_to_a_name_two_paused_tables_exchange_follows() {
+        let change = |from: &str, to: &str| NameChange {
+            from: from.into(),
+            to: to.into(),
+        };
+        let swapped = ReadState {
+            snapshots: vec![schema("shop", &[]), schema("bakery", &[])],
+            renames: vec![change("shop", "bakery"), change("bakery", "shop")],
+            ..ReadState::default()
+        };
+        let review = creating(vec![schema("review", &["bakery"])]);
+        assert_eq!(
+            follows_pause(
+                &paused("bakery"),
+                &swapped,
+                &review,
+                &DeleteAnswer::default(),
+                &RenameAnswer::default()
+            ),
+            Some(("review".to_string(), "bakery".to_string()))
         );
     }
 

@@ -93,8 +93,8 @@ sequenceDiagram
     Note over BD: collect : modèles + extend!{} (Pk du projet),<br/>statut des migrations (base), dossier, snapshots<br/>validate : illisible · parallèles · Unknown · en attente<br/>(NeverApplied / NotAppliedHere / NotFinished → refus)
     BD-->>OR: ReadState
     OR->>F: crée snapshots/ si absent
-    OR->>BD: answers_of(state, key_support)
-    Note over BD: rename d'abord, puis create, update, delete<br/>(PK changée, clé refusée par SQLite… → arrêt)<br/>+ éléments destructifs, enums déclarés
+    OR->>BD: answers_of(state, storage)
+    Note over BD: rename d'abord, puis create, update, delete<br/>(PK changée, nom trop long… → arrêt)<br/>+ éléments destructifs, enums déclarés
     BD-->>OR: Diff
 
     alt rien n'a changé
@@ -112,7 +112,7 @@ sequenceDiagram
             end
         end
         BO->>BO: enum_value_without_change (refus, même avec --force)
-        BO->>BO: new_key_to_later_table
+        BO->>BO: not_indexed (unicité ou index que le moteur n'a pas)
         BO-->>OR: ExecutionPlan
         OR->>OR: build : fichiers marqués WAIT_MIGRATION + FROM_MIGRATION
     end
@@ -122,7 +122,7 @@ sequenceDiagram
     OR->>OR: journal
     OR->>F: write : lot atomique, tout ou rien
     OR-->>MA: WriteFiles
-    MA->>D: Display : fichiers écrits, types de colonne non migrés
+    MA->>D: Display : fichiers écrits, tables en pause
     Note over MA,F: tout refus : raison écrite dans errors/makemigrations/ (display::refused)
 ```
 
@@ -133,19 +133,20 @@ sequenceDiagram
 [anomalies.md](../anomalies.md)).
 
 **Tables du framework (`eihwaz_*`) :** jamais lues comme modèles (`scan_models` les saute) ;
-seul un bloc `extend!{}` les étend. Leurs 6 migrations sont placées en tête de `lib.rs`, dans
-leur ordre, par `utils/lib_file/position_framework_migrations.rs` : 5 viennent de
-`runique::migrations_table`, la 6ᵉ (`eihwaz_migration`) du CLI.
+seul un bloc `extend!{}` les étend. Leurs 7 migrations sont placées en tête de `lib.rs`, dans
+leur ordre, par `utils/lib_file/position_framework_migrations.rs` : 6 viennent de
+`runique::migrations_table`, la dernière (`eihwaz_migration`) du CLI.
 
-Les bugs du SQL généré (M-B1 à M-B9) sont dans [anomalies.md](../anomalies.md), section migration.
+Les cas par moteur sont dans
+[makemigrations-4-1-cas.md](makemigrations-4-1-cas.md).
 
 ## Anomalies / flux suspects
 
 ### ❌ AM1 — FAUX POSITIF (makemigrations gère bien les `ALTER COLUMN`)
 Les colonnes modifiées sont trouvées par la variante `update`
 ([data/column/update/find.rs](../../runique/runique_cli/src/migration/data/column/update/find.rs)) et écrites en `modify_column`
-([orchestrator/treat/build/alter.rs](../../runique/runique_cli/src/migration/orchestrator/treat/build/alter.rs)). Seul le
-changement de **type** reste manuel (M-B2).
+([orchestrator/treat/build/alter.rs](../../runique/runique_cli/src/migration/orchestrator/treat/build/alter.rs)). Un
+changement de type l'est aussi, avec conversion des valeurs.
 
 ### ❌ AM2 — FAUX POSITIF sur la divergence (résidu = perf seulement)
 Voir le diagramme ci-dessus : les `on_conflict.update_columns` sont disjoints et **aucun** ne

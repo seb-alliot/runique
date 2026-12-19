@@ -13,7 +13,8 @@
     "tables_differ_by_case": "Le tabelle `{}` e `{}` differiscono solo per le maiuscole: su Windows e macOS i loro file sarebbero uno solo. Rinomina una delle due.",
     "see_errors": "makemigrations si è fermato per un errore. Il motivo è scritto in: {}",
     "parallel_changes": "Due migrazioni partono dallo stesso punto per la stessa tabella:\n  {}\nSono state scritte in parallelo: Runique non può sapere quale la tabella debba seguire. Non è stato scritto nulla.",
-    "rename_with_new_key": "La tabella `{}` viene rinominata in questa esecuzione e riceve allo stesso tempo una nuova chiave verso `{}`, creata o rinominata nella stessa esecuzione. Procedete in due passaggi: prima la rinomina, `runique migration up`, poi la chiave.",
+    "column_not_indexed": "La colonna `{}` della tabella `{}` è di tipo {}: {} non ha un indice per essa, quindi non può essere unica, indicizzata né portare una chiave. Datele un tipo più corto (`text` con una lunghezza) oppure togliete `unique`, l'indice o la chiave. Non è stato scritto nulla.",
+    "column_renamed_twice": "Nella tabella `{}`, due campi dicono di essere stati rinominati da `{}`: `{}` e `{}`. Una colonna può diventarne solo una: togliete uno dei due `changed_from`.",
     "renamed_twice": "Due tabelle dichiarano di essere state rinominate da `{}`: `{}` e `{}`. Una tabella può diventarne una sola: rimuovete uno dei due `changed_from`.",
     "primary_key_changed": "La chiave primaria di queste tabelle è cambiata, e Runique non sa ancora migrare una chiave primaria:\n{}\nRimettete la chiave d'origine nel modello. Se il tipo è cambiato in tutte le tabelle, è la feature di chiave del progetto (`big-pk`, `pk-uuid`) che è stata aggiunta o rimossa nel suo Cargo.toml: rimettetela com'era.\n`--force` non toglie questo rifiuto. Non è stato scritto nulla.",
     "enum_declared_twice": "Questi enum sono dichiarati da più modelli:\n{}\nUn nome di enum è un solo tipo nel database: può essere dichiarato una sola volta. Rinominatene uno (ad esempio `StatutCommande`, `StatutFacture`).\n`--force` non toglie questo rifiuto. Non è stato scritto nulla.",
@@ -33,9 +34,9 @@
     "destructive_drop_table": "  {}: DROP TABLE (perdita di dati)",
     "destructive_drop_column": "  {}.{}: DROP COLUMN (perdita di dati)",
     "destructive_change_type": "  {}.{}: tipo {} -> {}",
-    "destructive_leave_enum": "  {}.{}: enum -> {} (migrazione manuale necessaria)",
-    "destructive_enter_enum": "  {}.{}: {} -> enum (migrazione manuale necessaria)",
-    "destructive_make_required": "  {}.{}: nullable -> not_null (richiede un valore predefinito o un riempimento)",
+    "destructive_leave_enum": "  {}.{}: enum -> {} (valori convertiti in questo tipo)",
+    "destructive_enter_enum": "  {}.{}: {} -> enum (valori mantenuti; un valore estraneo all'enum ferma `migration up` su PostgreSQL e resta invariato altrove)",
+    "destructive_make_required": "  {}.{}: nullable -> not_null (le righe a NULL prendono il valore predefinito; senza, bisogna dare loro un valore)",
     "destructive_narrow_length": "  {}.{}: lunghezza {} -> {} (i valori più lunghi verrebbero tagliati o rifiutati)",
     "destructive_narrow_decimal": "  {}.{}: decimal {} -> {} (i valori con più cifre verrebbero arrotondati o rifiutati)",
     "destructive_drop_key": "  {}.{}: DROP FOREIGN KEY -> {} (possibili righe orfane)",
@@ -46,8 +47,7 @@
     "index_name_too_long": "  {} ({} caratteri, max {}) — accorcia i nomi di tabella o di colonne di questo indice",
     "destructive_drop_enum_type": "  {}: il tipo enum {} viene eliminato con la tabella, quando nessuna colonna lo usa più",
     "destructive_merge_enum_value": "  enum {}: le righe con «{}» prendono «{}» ({}); `down` non potrà più distinguerle",
-    "enum_value_without_change": "Il valore `{}` esce dall'enum `{}`, ma queste colonne lo usano: {}\nRunique non indovina cosa diventano le loro righe: sul valore che devono prendere, dichiara `[changed_from: \"{}\"]`. `--force` non toglie questo rifiuto. Non è stato scritto nulla.",
-    "sqlite_key_change": "Tabella `{}`: una chiave esterna viene aggiunta o rimossa da questa tabella esistente. SQLite non può farlo senza ricostruire la tabella, cosa che Runique non supporta ancora. Togli la modifica della chiave dal modello, oppure falla su PostgreSQL o MySQL. `--force` non toglie questo rifiuto. Non è stato scritto nulla."
+    "enum_value_without_change": "Il valore `{}` esce dall'enum `{}`, ma queste colonne lo usano: {}\nRunique non indovina cosa diventano le loro righe: sul valore che devono prendere, dichiara `[changed_from: \"{}\"]`. `--force` non toglie questo rifiuto. Non è stato scritto nulla."
   },
   "info": {
     "files_ready": "{} file pronti per la migrazione.",
@@ -69,6 +69,7 @@
     "answer_no": "no",
     "required_column": "Tabella `{}`: la colonna obbligatoria «{}» non ha un valore predefinito",
     "give_value": "Dare un valore alle righe esistenti",
+    "give_value_to_empty": "Dare un valore alle righe a NULL",
     "set_aside": "Mettere la tabella in pausa per questa esecuzione",
     "column_value": "Valore di «{}» ({})"
   }

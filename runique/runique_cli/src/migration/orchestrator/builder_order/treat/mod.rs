@@ -1,7 +1,6 @@
 //! BuilderOrder 2: the provisional plan: the changes put in order of
 //! priority (the files of the enums before or after the tables, the tables
-//! in the order of their keys), each renamed key given the target it has
-//! when it runs, then the files of the run, their names and what each
+//! in the order of their keys), then the files of the run, their names and what each
 //! starts from.
 use chrono::DateTime;
 
@@ -20,38 +19,37 @@ pub(crate) use order::{FileChanges, SortOrder, run_files};
 pub(crate) use order::{creation_order, run_order};
 
 /// The plan of the answers, before or after the developer is asked: what
-/// it is worked out from, the order of the tables and the files of the run
-/// in the order they are written.
+/// it is worked out from and the files of the run in the order they are
+/// written.
 pub(in crate::migration::orchestrator) struct TreatOrder {
     pub(in crate::migration::orchestrator) diff: Diff,
     pub(in crate::migration::orchestrator) state: ReadState,
+    pub(in crate::migration::orchestrator) storage: EnumStorage,
     pub(in crate::migration::orchestrator) starting_points: Vec<String>,
     pub(in crate::migration::orchestrator) now: DateTime<Utc>,
-    pub(in crate::migration::orchestrator) order: SortOrder,
     pub(in crate::migration::orchestrator) files: Vec<RunFile>,
 }
 
 impl TreatOrder {
     /// Works the plan out on `diff`, answered on `state`: the order of the
-    /// tables, the target each renamed key has when it runs, the files of
-    /// the run named with the first second from `now` that no migration of
+    /// tables, the files of the run named with the first second from `now` that no migration of
     /// `starting_points` carries, and the migration each file starts from.
     pub(in crate::migration::orchestrator) fn of(
-        mut diff: Diff,
+        diff: Diff,
         state: ReadState,
+        storage: EnumStorage,
         starting_points: Vec<String>,
         now: DateTime<Utc>,
     ) -> Self {
         let order = SortOrder::of(&state, &diff);
-        resolve_renamed_keys(&order.renamed, diff.rename.keys_mut());
         let stamp = timestamp(now, &starting_points);
-        let files = from_point(run_files(&stamp, &diff, &order), &starting_points);
+        let files = from_point(run_files(&stamp, &diff, &order, storage), &starting_points);
         Self {
             diff,
             state,
+            storage,
             starting_points,
             now,
-            order,
             files,
         }
     }
@@ -59,7 +57,13 @@ impl TreatOrder {
     /// The plan worked out again on answers given again (`diff`), on the
     /// state they were given on: what a question changed.
     pub(in crate::migration::orchestrator) fn again(&self, diff: Diff, state: ReadState) -> Self {
-        Self::of(diff, state, self.starting_points.clone(), self.now)
+        Self::of(
+            diff,
+            state,
+            self.storage,
+            self.starting_points.clone(),
+            self.now,
+        )
     }
 
     /// The tables of the plan in the order their files run.
@@ -75,6 +79,12 @@ impl CollectOrder {
     /// Works out the provisional plan, before the developer is asked
     /// anything.
     pub(in crate::migration::orchestrator) fn treat(self) -> TreatOrder {
-        TreatOrder::of(self.diff, self.state, self.starting_points, self.now)
+        TreatOrder::of(
+            self.diff,
+            self.state,
+            self.storage,
+            self.starting_points,
+            self.now,
+        )
     }
 }

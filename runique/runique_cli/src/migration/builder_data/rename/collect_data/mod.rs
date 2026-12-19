@@ -36,9 +36,10 @@ impl RenameFound {
         );
         let mut found: Vec<Rename> = tables.iter().cloned().map(Rename::Table).collect();
         for (previous, current) in compared_tables(state, &tables) {
-            found.extend(Self::collect_keys(&previous, current, &tables).0);
-            found.extend(Self::collect_indexes(&previous, current).0);
-            found.extend(Self::collect_columns(&previous, current).0);
+            let columns = Self::collect_columns(&previous, current);
+            found.extend(Self::collect_keys(&previous, current, &tables, &columns).0);
+            found.extend(Self::collect_indexes(&previous, current, &columns).0);
+            found.extend(columns.0);
         }
         for (previous, block) in compared_extensions(state) {
             if let Some(previous) = previous {
@@ -123,14 +124,16 @@ impl RenameFound {
 
     /// The keys of a table whose name holds a renamed table, `previous`
     /// being its snapshot, under the name the table had, and `current` its
-    /// model: `renames` are the tables renamed in the run.
+    /// model: `renames` are the tables renamed in the run, `columns` what is
+    /// renamed in the columns of the table.
     pub fn collect_keys(
         previous: &ParsedSchema,
         current: &ParsedSchema,
         renames: &[RenameTable],
+        columns: &Self,
     ) -> Self {
         Self(
-            key::rename::find(previous, current, renames)
+            key::rename::find(previous, current, renames, &columns.columns())
                 .into_iter()
                 .map(Rename::Key)
                 .collect(),
@@ -139,12 +142,17 @@ impl RenameFound {
 
     /// The indexes of a renamed table that were named after its former
     /// name, `previous` being its snapshot, under that name, and `current`
-    /// its model. None when the table keeps its name.
-    pub fn collect_indexes(previous: &ParsedSchema, current: &ParsedSchema) -> Self {
+    /// its model, `columns` what is renamed in its columns. None when the
+    /// table keeps its name.
+    pub fn collect_indexes(
+        previous: &ParsedSchema,
+        current: &ParsedSchema,
+        columns: &Self,
+    ) -> Self {
         match previous.table_name == current.table_name {
             true => Self::default(),
             false => Self(
-                index::rename::find(previous, current)
+                index::rename::find(previous, current, &columns.columns())
                     .into_iter()
                     .map(Rename::Index)
                     .collect(),

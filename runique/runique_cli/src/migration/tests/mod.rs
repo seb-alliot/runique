@@ -10,6 +10,7 @@
 //! Laid out by what is tested: `parser`, `diff`, `generate`, `changes`, and
 //! `pipeline` for what goes through all of them. What several of them share
 //! is here.
+mod cases;
 mod changes;
 mod diff;
 mod generate;
@@ -131,22 +132,25 @@ pub(crate) fn compare_renamed(
         .cloned()
         .map(Rename::Table)
         .collect();
-    renamed.extend(RenameFound::collect_keys(previous, current, renames).0);
-    renamed.extend(RenameFound::collect_indexes(previous, current).0);
-    renamed.extend(RenameFound::collect_columns(previous, current).0);
+    let columns = RenameFound::collect_columns(previous, current);
+    renamed.extend(RenameFound::collect_keys(previous, current, renames, &columns).0);
+    renamed.extend(RenameFound::collect_indexes(previous, current, &columns).0);
+    renamed.extend(columns.0);
     let renamed = RenameFound(renamed);
     let in_table = renamed.in_table(&current.table_name);
+    let mut in_run = in_table.clone();
+    in_run.0.extend(renames.iter().cloned().map(Rename::Table));
     // A key or an index that goes still has the name it was given under
     // the name the snapshot has.
     let named_for = previous.table_name.as_str();
 
     let mut created = CreateFound::collect_columns(previous, current, &in_table).0;
-    created.extend(CreateFound::collect_keys(previous, current, &in_table).0);
+    created.extend(CreateFound::collect_keys(previous, current, &in_run).0);
     created.extend(CreateFound::collect_indexes(previous, current, &in_table).0);
     let updated = UpdateFound::collect_columns(previous, current, &in_table);
     let mut deleted = DeleteFound::collect_columns(previous, current, &in_table).0;
-    deleted.extend(DeleteFound::collect_keys(previous, current, &in_table, named_for).0);
-    deleted.extend(DeleteFound::collect_indexes(previous, current, &in_table, named_for).0);
+    deleted.extend(DeleteFound::collect_keys(previous, current, &in_run, named_for).0);
+    deleted.extend(DeleteFound::collect_indexes(previous, current, &in_table).0);
     Diff {
         rename: RenameAnswer(renamed.treat().0),
         create: created_of(created),
@@ -224,6 +228,7 @@ fn dropped_column(column: ParsedColumn) -> Delete {
 fn dropped_key(key: ParsedFk) -> Delete {
     Delete::Key(DeleteKey {
         table: "t".into(),
+        target_at_run: key.to_table.clone(),
         key,
         named_for: "t".into(),
     })
@@ -233,7 +238,6 @@ fn dropped_index(index: ParsedIndex) -> Delete {
     Delete::Index(DeleteIndex {
         table: "t".into(),
         index,
-        named_for: "t".into(),
     })
 }
 

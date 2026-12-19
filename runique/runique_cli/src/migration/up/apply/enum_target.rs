@@ -1,7 +1,7 @@
 use crate::migration::utils::action_and_name;
 
-/// The enum a generated migration module creates, renames, adds values to or
-/// changes, by the name the database gives it once the migration is applied.
+/// The enum a generated migration module creates, renames, adds values to,
+/// changes or drops, by the name the database gives it once the migration is applied.
 /// `None` for any other module: a module of a table ends on `_table`, never on `_enum`.
 pub fn enum_target(module: &str) -> Option<&str> {
     let rest = action_and_name(module, "enum")?;
@@ -9,6 +9,7 @@ pub fn enum_target(module: &str) -> Option<&str> {
         .or_else(|| rest.strip_prefix("rename_"))
         .or_else(|| rest.strip_prefix("extend_"))
         .or_else(|| rest.strip_prefix("alter_"))
+        .or_else(|| rest.strip_prefix("drop_"))
         .filter(|name| !name.is_empty())
 }
 
@@ -18,7 +19,8 @@ mod tests {
     use crate::migration::{
         dropped_table, migration_target, module_file_path, seaorm_create_module_name,
         seaorm_enum_alter_module_name, seaorm_enum_create_module_name,
-        seaorm_enum_extend_module_name, seaorm_enum_rename_module_name,
+        seaorm_enum_drop_module_name, seaorm_enum_extend_module_name,
+        seaorm_enum_rename_module_name,
     };
 
     const BASE: &str = "/project/migration/src";
@@ -39,6 +41,9 @@ mod tests {
         let extended = seaorm_enum_extend_module_name(TS, "genre");
         assert_eq!(extended, "m20250218_143000_extend_genre_enum");
         assert_eq!(enum_target(&extended), Some("genre"));
+        let dropped = seaorm_enum_drop_module_name(TS, "genre");
+        assert_eq!(dropped, "m20250218_143000_drop_genre_enum");
+        assert_eq!(enum_target(&dropped), Some("genre"));
         assert_eq!(
             module_file_path(BASE, &created),
             "/project/migration/src/m20250218_143000_create_genre_enum.rs"
@@ -58,7 +63,6 @@ mod tests {
     fn a_module_runique_did_not_name_is_no_enum_module() {
         for module in [
             "m20250218_143000_seed_genre_enum",
-            "m20250218_143000_drop_genre_enum",
             "m20250218_143000_create_genre",
             "m20250218_143000_create__enum",
             "20250218_143000_create_genre_enum",

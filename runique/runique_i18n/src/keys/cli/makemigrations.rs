@@ -50,12 +50,12 @@ pub mod error {
     pub const PARALLEL_CHANGES: &str = "cli.makemigrations.error.parallel_changes";
     pub const PARSE_ERROR: &str = "cli.makemigrations.error.parse_error";
     pub const PRIMARY_KEY_CHANGED: &str = "cli.makemigrations.error.primary_key_changed";
-    pub const RENAME_WITH_NEW_KEY: &str = "cli.makemigrations.error.rename_with_new_key";
+    pub const COLUMN_NOT_INDEXED: &str = "cli.makemigrations.error.column_not_indexed";
+    pub const COLUMN_RENAMED_TWICE: &str = "cli.makemigrations.error.column_renamed_twice";
     pub const RENAMED_TWICE: &str = "cli.makemigrations.error.renamed_twice";
     pub const SEE_ERRORS: &str = "cli.makemigrations.error.see_errors";
     pub const SNAPSHOT_MISNAMED: &str = "cli.makemigrations.error.snapshot_misnamed";
     pub const SNAPSHOT_UNREADABLE: &str = "cli.makemigrations.error.snapshot_unreadable";
-    pub const SQLITE_KEY_CHANGE: &str = "cli.makemigrations.error.sqlite_key_change";
     pub const TABLES_DIFFER_BY_CASE: &str = "cli.makemigrations.error.tables_differ_by_case";
     pub const VALUE_NOT_TAKEN: &str = "cli.makemigrations.error.value_not_taken";
 }
@@ -79,6 +79,7 @@ pub mod label {
     pub const DEFAULT_LENGTH: &str = "cli.makemigrations.label.default_length";
     pub const DESTRUCTIVE_APPLY: &str = "cli.makemigrations.label.destructive_apply";
     pub const GIVE_VALUE: &str = "cli.makemigrations.label.give_value";
+    pub const GIVE_VALUE_TO_EMPTY: &str = "cli.makemigrations.label.give_value_to_empty";
     pub const REQUIRED_COLUMN: &str = "cli.makemigrations.label.required_column";
     pub const SET_ASIDE: &str = "cli.makemigrations.label.set_aside";
 }

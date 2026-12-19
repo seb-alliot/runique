@@ -72,6 +72,7 @@ fn destructive_drop_fk_is_flagged() {
                 on_update: crate::migration::FkAction::NoAction,
             },
             named_for: "t".into(),
+            target_at_run: "post".into(),
         })],
     );
     let msgs = destructive_lines(&diff);
@@ -152,8 +153,8 @@ fn a_dropped_table_is_listed_with_the_other_destructive_elements() {
     );
 }
 
-// A dropped table takes the types of its enum columns with it: one line per
-// type, once however many columns use it, right after the table's own line;
+// The enums that go with a dropped table: one line per enum, once however
+// many columns use it, after the tables' own lines;
 // a table with no enum column, and a table that stays, give none.
 #[test]
 fn a_dropped_table_lists_the_enum_types_that_go_with_it() {
@@ -176,6 +177,12 @@ fn a_dropped_table_lists_the_enum_types_that_go_with_it() {
         ],
         ..ParsedSchema::default()
     };
+    let gone = |name: &str| {
+        Delete::EnumType(crate::migration::DeleteEnumType {
+            name: name.into(),
+            values: vec!["Big".into(), "Small".into()],
+        })
+    };
     let diff = answered(
         vec![],
         vec![],
@@ -184,6 +191,8 @@ fn a_dropped_table_lists_the_enum_types_that_go_with_it() {
             Delete::Table(DeleteTable {
                 table: sample_table("plain"),
             }),
+            gone("kind"),
+            gone("size"),
         ],
     );
 

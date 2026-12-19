@@ -11,21 +11,19 @@ use crate::migration::{
 
 impl Transmit {
     /// Takes the answers of the data builder on what the read handed back,
-    /// for a database that changes keys as `keys` says.
-    pub(in crate::migration::orchestrator) fn answers(&self, keys: KeySupport) -> Result<Diff> {
-        answers_of(&self.state, keys)
+    /// for a database that keeps its enums as `storage`.
+    pub(in crate::migration::orchestrator) fn answers(&self, storage: EnumStorage) -> Result<Diff> {
+        answers_of(&self.state, storage)
     }
 }
 
 /// The answers of the data builder on `state`: what the four variants found
 /// in the run, `rename` first, the others receiving what it found. Nothing
 /// is written. Asked again on a state where a table is set aside
-/// (`ReadState::pause`). `keys` says whether the database changes the keys
-/// of an existing table in place: under SQLite, `create` and `delete`
-/// refuse such a key.
+/// (`ReadState::pause`). `storage`: how the database keeps an enum.
 pub(in crate::migration::orchestrator) fn answers_of(
     state: &ReadState,
-    keys: KeySupport,
+    storage: EnumStorage,
 ) -> Result<Diff> {
     // Two tables that come from one, or a renamed key or index whose
     // name is too long, stop the run before anything else is compared.
@@ -33,17 +31,19 @@ pub(in crate::migration::orchestrator) fn answers_of(
     let rename = renamed.clone().treat().validate()?.apply();
     let create = CreateFound::collect(state, &renamed)
         .treat()
-        .validate(keys)?
+        .validate()?
         .apply();
     // A primary key that changed stops the run here: the validation of
     // `update` refuses it.
-    let update = UpdateFound::collect(state, &renamed).treat().validate()?;
+    let update = UpdateFound::collect(state, &renamed, storage)
+        .treat()
+        .validate()?;
     let mut diff = Diff {
         create,
         update: update.apply(),
-        delete: DeleteFound::collect(state, &renamed)
+        delete: DeleteFound::collect(state, &renamed, storage)
             .treat()
-            .validate(keys)?
+            .validate()?
             .apply(),
         rename,
         ..Diff::default()

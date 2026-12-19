@@ -7,25 +7,27 @@ pub(crate) fn write(instruction: &Instruction) -> String {
             Create::Table {
                 schema,
                 forward,
+                renamed,
                 file,
-            } => data::table::create::write(schema, &forward.iter().collect::<Vec<_>>(), *file),
+            } => data::table::create::write(
+                schema,
+                &forward.iter().collect::<Vec<_>>(),
+                renamed,
+                *file,
+            ),
             Create::Column { table, column } => data::column::create::write(table, column),
             Create::Key {
                 table,
                 name,
                 key,
+                target,
                 file,
             } => match file {
-                File::Migration => data::key::create::write(table, name, key),
+                File::Migration => data::key::create::write(table, name, key, target),
                 File::Snapshot => data::key::create::snapshot_key(table, name, key),
             },
             Create::CycleKeys { keys } => data::key::create::cycle_keys(&borrowed(keys)),
-            Create::Index {
-                table,
-                named_for,
-                index,
-                file,
-            } => data::index::create::write(table, guard(named_for, *file), index),
+            Create::Index { table, index, .. } => data::index::create::write(table, index),
             Create::EnumType(CreateEnumType { name, values }) => {
                 data::enum_type::create::write(name, values)
             }
@@ -37,18 +39,20 @@ pub(crate) fn write(instruction: &Instruction) -> String {
             Delete::Table { name, if_exists } => data::table::delete::write(name, *if_exists),
             Delete::Column { table, column } => data::column::delete::write(table, &column.name),
             Delete::Key {
-                table, name, file, ..
+                table,
+                name,
+                key,
+                target,
+                file,
             } => match file {
-                File::Migration => data::key::delete::write(table, name),
+                File::Migration => data::key::delete::write(table, name, key, target),
                 File::Snapshot => data::key::delete::snapshot_key(table, name),
             },
             Delete::CycleKeys { keys } => data::key::delete::cycle_keys(&borrowed(keys)),
-            Delete::Index {
-                table,
-                named_for,
-                index,
-                file,
-            } => data::index::delete::write(table, guard(named_for, *file), index),
+            Delete::Index { table, index, file } => match file {
+                File::Migration => data::index::delete::write(table, index),
+                File::Snapshot => data::index::delete::snapshot_index(table, index),
+            },
             Delete::EnumType(DeleteEnumType { name, .. }) => data::enum_type::delete::write(name),
             Delete::EnumValue(removed) => data::enum_value::delete::write(removed),
         },
@@ -67,18 +71,8 @@ pub(crate) fn write(instruction: &Instruction) -> String {
                 to,
                 key,
                 target,
-            } => data::key::rename::write(
-                table,
-                &fk_constraint_name(&from.0, &key.from_column, &from.1),
-                (to.0.as_str(), to.1.as_str()),
-                key,
-                target,
-            ),
-            Rename::Index { table, from, to } => data::index::rename::write(
-                table,
-                (&from.0, from.1.as_str()),
-                (&to.0, to.1.as_str()),
-            ),
+            } => data::key::rename::write(table, from, to, key, target),
+            Rename::Index { table, from, to } => data::index::rename::write(table, from, to),
             Rename::EnumType(RenameEnumType { from, to }) => {
                 data::enum_type::rename::write(from, to)
             }

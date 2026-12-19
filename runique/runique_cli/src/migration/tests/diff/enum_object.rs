@@ -33,7 +33,7 @@ fn found(
 ) -> (RenameFound, CreateFound, DeleteFound) {
     let renamed = RenameFound::collect_enums(previous, current);
     let created = CreateFound::collect_enums(previous, current, &renamed);
-    let deleted = DeleteFound::collect_enums(previous, current, &renamed);
+    let deleted = DeleteFound::collect_enums(previous, current, &renamed, &[]);
     (renamed, created, deleted)
 }
 
@@ -51,6 +51,13 @@ fn found_in(
 
 fn type_created(of: &ParsedEnum) -> Create {
     Create::EnumType(CreateEnumType {
+        name: of.name.clone(),
+        values: of.values.clone(),
+    })
+}
+
+fn type_deleted(of: &ParsedEnum) -> Delete {
+    Delete::EnumType(DeleteEnumType {
         name: of.name.clone(),
         values: of.values.clone(),
     })
@@ -311,19 +318,25 @@ fn an_enum_is_matched_to_the_snapshot_of_its_own_name() {
         ..named("genres", &["Roman"])
     };
     let declared = named("genre", &["Roman"]);
-    let (renamed, created, deleted) = found(&[elsewhere], std::slice::from_ref(&declared));
+    let (renamed, created, deleted) = found(
+        std::slice::from_ref(&elsewhere),
+        std::slice::from_ref(&declared),
+    );
     assert_eq!(created.0, [type_created(&declared)]);
-    assert!(renamed.0.is_empty() && deleted.0.is_empty());
+    assert!(renamed.0.is_empty());
+    assert_eq!(deleted.0, [type_deleted(&elsewhere)]);
 }
 
-// An enum no model declares any more is not in what is found.
+// An enum no model declares any more goes, with the values it has.
 #[test]
-fn an_enum_the_models_no_longer_declare_is_left_out() {
+fn an_enum_the_models_no_longer_declare_is_dropped() {
     let snapshots = [named("genre", &["Roman"])];
-    for previous in [&snapshots[..], &[]] {
-        let (renamed, created, deleted) = found(previous, &[]);
-        assert!(renamed.0.is_empty() && created.0.is_empty() && deleted.0.is_empty());
-    }
+    let (renamed, created, deleted) = found(&snapshots, &[]);
+    assert_eq!(deleted.0, [type_deleted(&snapshots[0])]);
+    assert!(renamed.0.is_empty() && created.0.is_empty());
+
+    let (renamed, created, deleted) = found(&[], &[]);
+    assert!(renamed.0.is_empty() && created.0.is_empty() && deleted.0.is_empty());
 }
 
 // ── An enum renamed ──────────────────────────────────────────────────────────
@@ -407,7 +420,8 @@ fn an_enum_is_not_renamed_without_a_column_in_common() {
 
     let (renamed, created, deleted) = found(&before, &declared);
     assert_eq!(created.0, [type_created(&declared[0])]);
-    assert!(renamed.0.is_empty() && deleted.0.is_empty());
+    assert!(renamed.0.is_empty());
+    assert_eq!(deleted.0, [type_deleted(&before[0])]);
 }
 
 // The new enum already exists in the database: its values are compared,
@@ -426,7 +440,8 @@ fn an_enum_the_database_has_is_never_the_new_name_of_another() {
 
     let (renamed, created, deleted) = found(&before, &declared);
     assert_eq!(created.0, [value_added("category", "Essai")]);
-    assert!(renamed.0.is_empty() && deleted.0.is_empty());
+    assert!(renamed.0.is_empty());
+    assert_eq!(deleted.0, [type_deleted(&before[0])]);
 }
 
 // A former enum is taken once: the first new enum that shares a column with

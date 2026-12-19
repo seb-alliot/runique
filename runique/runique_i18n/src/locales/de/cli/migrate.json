@@ -10,10 +10,11 @@
   },
   "error": {
     "see_errors": "`runique migration {}` wurde wegen eines Fehlers abgebrochen. Der Grund steht in: {}",
-    "sqlite_key_change": "{}: Diese Migration fügt einer bestehenden Tabelle einen Fremdschlüssel hinzu oder entfernt ihn. SQLite kann das nicht, ohne die Tabelle neu aufzubauen, was Runique noch nicht unterstützt. Diese Migration hat nichts geändert.",
+    "sqlite_key_name": "{}: SQLite behält die Namen der Fremdschlüssel nicht, und diese mit einer früheren Version von Runique erzeugte Migration entfernt `{}` über den Namen. Löschen Sie sie und führen Sie `runique makemigrations` erneut aus. Diese Migration hat nichts geändert.",
     "engine_unsupported": "Datenbank-Engine für diesen Vorgang nicht unterstützt: {}.",
     "foreign_keys_broken": "Der Lauf hinterlässt Zeilen, deren Fremdschlüssel auf keine Zeile zeigt, in: {}. Nichts wurde angewendet.",
     "rebuild_column_missing": "{}: Die Spalte `{}` existiert in dieser Tabelle nicht. Diese Migration hat nichts geändert.",
+    "rebuild_key_missing": "{}: Diese Tabelle hat keinen Fremdschlüssel auf der Spalte `{}`. Diese Migration hat nichts geändert.",
     "rebuild_not_carried": "{}: Um eine Spalte zu ändern, muss SQLite die Tabelle neu aufbauen, und Runique kann `{}` nicht sicher übernehmen (Trigger, von Hand geschriebene Einschränkung der Spalte, Kommentar). Bauen Sie die Tabelle von Hand neu auf. Diese Migration hat nichts geändert.",
     "rebuild_not_uuid": "{}: Die Spalte `{}` wird zu einer UUID, aber einer ihrer Werte ist keine. Korrigieren Sie ihn und starten Sie den Befehl erneut. Diese Migration hat nichts geändert.",
     "rebuild_keys_enforced": "{}: Diese Tabelle muss neu aufgebaut werden, aber Fremdschlüssel sind aktiv: Zeilen, die auf sie verweisen, könnten gelöscht werden. Starten Sie die Migration mit `runique migration`. Diese Migration hat nichts geändert.",

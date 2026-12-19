@@ -42,7 +42,6 @@ impl SortDestructive {
         plan: TreatOrder,
         force: bool,
         console: &Console,
-        keys: KeySupport,
     ) -> Result<Self> {
         let mut sorted = Self {
             plan,
@@ -58,24 +57,13 @@ impl SortDestructive {
                 }
             }
         }
-        // Once every table is set aside, what stays is answered again with
-        // the engine's own refusals, and the plan worked out a last time: a
-        // key that only changed because the table it points to was set
-        // aside left with the table that followed it.
-        if !sorted.refused.is_empty() {
-            let diff = answers_of(&sorted.plan.state, keys)?;
-            let state = sorted.plan.state.clone();
-            sorted.plan = sorted.plan.again(diff, state);
-        }
         enum_value_without_change(&sorted.plan.state, &sorted.plan.diff.delete)?;
         Ok(sorted)
     }
 
     /// The question, table by table. `set_aside_before` is the number of
     /// tables the models set aside themselves (`managed: false`): those
-    /// after it are set aside by this run. While tables are set aside, the
-    /// data builder answers without the engine's refusals of keys
-    /// (`KeySupport::InPlace`): they are asked once, on what stays (`of`).
+    /// after it are set aside by this run.
     fn ask_per_table(&mut self, ask: &Ask, set_aside_before: usize) -> Result<()> {
         let mut asked: Vec<String> = Vec::new();
         while let Some(table) = next_table(&self.plan, &asked) {
@@ -131,7 +119,7 @@ impl SortDestructive {
     }
 
     fn work_out_again(&mut self, state: ReadState) -> Result<()> {
-        let diff = answers_of(&state, KeySupport::InPlace)?;
+        let diff = answers_of(&state, self.plan.storage)?;
         self.plan = self.plan.again(diff, state);
         Ok(())
     }
@@ -146,10 +134,7 @@ fn values_given(items: &[DestructiveItem], answer: &Answer) -> Option<Vec<(Strin
     };
     items
         .iter()
-        .filter_map(|item| match item {
-            DestructiveItem::AddRequired { column, .. } => Some(column),
-            _ => None,
-        })
+        .filter_map(DestructiveItem::column_to_fill)
         .map(|column| {
             let (_, value) = typed.iter().find(|(name, _)| *name == column.name)?;
             Some((column.name.clone(), one_value(column, value)?))
@@ -236,9 +221,9 @@ mod tests {
             ],
             ..ReadState::default()
         };
-        let diff = answers_of(&state, KeySupport::InPlace).unwrap();
+        let diff = answers_of(&state, EnumStorage::Database).unwrap();
         assert_eq!(diff.destructive.len(), 2, "{:?}", diff.destructive);
-        TreatOrder::of(diff, state, Vec::new(), Utc::now())
+        TreatOrder::of(diff, state, EnumStorage::Database, Vec::new(), Utc::now())
     }
 
     fn letting_through(tables: &'static [&'static str]) -> Console {
@@ -247,43 +232,12 @@ mod tests {
         }))
     }
 
-    // A table refused is set aside, and what stays is answered again with the
-    // engine's own refusals: the key `menus` drops is refused under SQLite.
-    #[test]
-    fn what_stays_is_answered_again_with_the_refusals_of_the_engine() {
-        let error = match SortDestructive::of(
-            plan(),
-            false,
-            &letting_through(&["menus"]),
-            KeySupport::Refused,
-        ) {
-            Err(error) => error,
-            Ok(_) => panic!("the key change of `menus` is refused under SQLite"),
-        };
-        assert!(
-            error.chain().any(|cause| {
-                cause
-                    .downcast_ref::<crate::utils::Refusal>()
-                    .is_some_and(|refusal| {
-                        refusal.key
-                            == runique_i18n::keys::cli::makemigrations::error::SQLITE_KEY_CHANGE
-                    })
-            }),
-            "{error:#}"
-        );
-    }
-
     // Nothing refused, nothing set aside: the answers are not asked again,
     // and the plan stays what it was handed.
     #[test]
     fn nothing_is_answered_again_when_no_table_is_refused() {
-        let sorted = SortDestructive::of(
-            plan(),
-            false,
-            &letting_through(&["menus", "users"]),
-            KeySupport::Refused,
-        )
-        .unwrap_or_else(|error| panic!("{error:#}"));
+        let sorted = SortDestructive::of(plan(), false, &letting_through(&["menus", "users"]))
+            .unwrap_or_else(|error| panic!("{error:#}"));
 
         assert!(sorted.refused.is_empty());
         assert!(sorted.followed.is_empty());
@@ -305,8 +259,7 @@ mod tests {
             true.into()
         }));
 
-        SortDestructive::of(plan(), false, &console, KeySupport::InPlace)
-            .unwrap_or_else(|error| panic!("{error:#}"));
+        SortDestructive::of(plan(), false, &console).unwrap_or_else(|error| panic!("{error:#}"));
 
         let asked = asked.lock().unwrap();
         assert_eq!(

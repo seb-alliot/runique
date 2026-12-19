@@ -25,9 +25,7 @@ use builder_order::Stage;
 pub use builder_order::drop_order;
 use builder_order::{ExecutionPlan, FileChanges, RunFile};
 #[cfg(test)]
-pub(crate) use builder_order::{
-    creation_order, from_point, new_key_to_later_table, run_files, run_order,
-};
+pub(crate) use builder_order::{creation_order, from_point, run_files, run_order};
 use chrono::Utc;
 pub use collect_data::Diff;
 use collect_data::{CollectRoute, Transmit, answers_of};
@@ -43,11 +41,12 @@ use treat::written;
 pub use treat::{
     CycleKeys, generate_alter_file, generate_create_file, generate_create_file_in_cycle,
     generate_drop_file, generate_enum_alter_file, generate_enum_create_file,
-    generate_enum_rename_file, seaorm_alter_file_path, seaorm_alter_module_name,
-    seaorm_create_file_path, seaorm_create_module_name, seaorm_drop_file_path,
-    seaorm_drop_module_name, seaorm_enum_alter_module_name, seaorm_enum_create_module_name,
-    seaorm_enum_extend_module_name, seaorm_enum_rename_module_name, seaorm_extend_file_path,
-    seaorm_extend_module_name,
+    generate_enum_drop_file, generate_enum_rename_file, seaorm_alter_file_path,
+    seaorm_alter_module_name, seaorm_create_file_path, seaorm_create_module_name,
+    seaorm_drop_file_path, seaorm_drop_module_name, seaorm_enum_alter_module_name,
+    seaorm_enum_create_module_name, seaorm_enum_drop_module_name, seaorm_enum_extend_module_name,
+    seaorm_enum_rename_module_name, seaorm_extend_file_path, seaorm_extend_module_name,
+    seaorm_rename_module_name,
 };
 pub(crate) use treat::{instruction, migration_file};
 use validate::Validated;
@@ -69,7 +68,7 @@ use crate::{
 
 #[cfg(test)]
 #[path = "../tests/commands.rs"]
-mod tests;
+pub(crate) mod tests;
 
 pub(crate) struct BuilderOrchestrator<'a> {
     /// What the master handed over: every step reads it, and it is
@@ -120,7 +119,7 @@ pub(crate) async fn run(
     let orchestrator = BuilderOrchestrator::new(from_master, console).force(force);
     // Before `lib.rs` is read: a cut run may have left it half written.
     let transmit = orchestrator.recover()?.transmit(&orchestrator).await?;
-    let route = transmit.answers(orchestrator.key_support())?.route();
+    let route = transmit.answers(orchestrator.enum_storage())?.route();
     let migration = match route.changed() {
         false => route.nothing_to_migrate(),
         true => route.order(&orchestrator, &transmit)?.build(&orchestrator),

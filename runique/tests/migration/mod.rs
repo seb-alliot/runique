@@ -48,6 +48,8 @@ pub mod test_index_def;
 #[cfg(feature = "all-databases")]
 pub mod test_launch_transaction_multi_db;
 pub mod test_list_fields;
+#[cfg(feature = "all-databases")]
+pub mod test_made_required_multi_db;
 pub mod test_makemigrations;
 pub mod test_migrate;
 pub mod test_migration_flow;
@@ -87,17 +89,22 @@ use runique_cli::migration::{
 /// snapshot and `current` its model: `rename` first, the others receiving
 /// what it found.
 pub(crate) fn compare(previous: &ParsedSchema, current: &ParsedSchema) -> Diff {
-    // A key or an index that goes has the name it was given under the name
-    // the snapshot has.
+    // A key that goes has the name it was given under the name the snapshot
+    // has.
     let named_for = previous.table_name.as_str();
-    let renamed = RenameFound::collect_columns(previous, current);
+    let columns = RenameFound::collect_columns(previous, current);
+    let mut renamed = RenameFound::collect_indexes(previous, current, &columns);
+    renamed
+        .0
+        .extend(RenameFound::collect_keys(previous, current, &[], &columns).0);
+    renamed.0.extend(columns.0);
     let mut created = CreateFound::collect_columns(previous, current, &renamed).0;
     created.extend(CreateFound::collect_keys(previous, current, &renamed).0);
     created.extend(CreateFound::collect_indexes(previous, current, &renamed).0);
     let updated = UpdateFound::collect_columns(previous, current, &renamed);
     let mut deleted = DeleteFound::collect_columns(previous, current, &renamed).0;
     deleted.extend(DeleteFound::collect_keys(previous, current, &renamed, named_for).0);
-    deleted.extend(DeleteFound::collect_indexes(previous, current, &renamed, named_for).0);
+    deleted.extend(DeleteFound::collect_indexes(previous, current, &renamed).0);
     Diff {
         rename: RenameAnswer(renamed.treat().0),
         create: created_of(created),
@@ -169,6 +176,7 @@ pub(crate) fn dropped_column(table: &str, column: ParsedColumn) -> Delete {
 pub(crate) fn dropped_key(table: &str, key: ParsedFk) -> Delete {
     Delete::Key(DeleteKey {
         table: table.to_string(),
+        target_at_run: key.to_table.clone(),
         key,
         named_for: table.to_string(),
     })
@@ -178,7 +186,6 @@ pub(crate) fn dropped_index(table: &str, index: ParsedIndex) -> Delete {
     Delete::Index(DeleteIndex {
         table: table.to_string(),
         index,
-        named_for: table.to_string(),
     })
 }
 

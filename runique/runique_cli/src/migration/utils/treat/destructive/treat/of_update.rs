@@ -1,8 +1,8 @@
 use super::{DestructiveItem, decimal_may_shrink, length_may_shrink};
-use crate::migration::types::ParsedColumn;
+use crate::migration::{types::ParsedColumn, utils::enum_name_of};
 
 /// What a column of `table` redefined from `from` to `to` may lose: its type
-/// changed, or its entry into or exit from an enum (an enum column keeps the
+/// changed, or its move to another enum, or its entry into or exit from one (an enum column keeps the
 /// type of its values, the change is in `enum_string_values`); and, the type
 /// kept, the column made required, its length or its decimal narrowed.
 pub(super) fn of_update(
@@ -35,15 +35,23 @@ pub(super) fn of_update(
                 from: from.col_type.to_string(),
             },
         });
-    }
-    if from.col_type != to.col_type {
-        return found;
+    } else if !to.enum_string_values.is_empty() && enum_name_of(from) != enum_name_of(to) {
+        // The other enum may not have the value of a row.
+        found.push(DestructiveItem::ChangeType {
+            table: table.clone(),
+            column: column.clone(),
+            from: enum_name_of(from),
+            to: enum_name_of(to),
+        });
     }
     if from.nullable && !to.nullable {
         found.push(DestructiveItem::MakeRequired {
             table: table.clone(),
-            column: column.clone(),
+            column: Box::new(to.clone()),
         });
+    }
+    if from.col_type != to.col_type {
+        return found;
     }
     if length_may_shrink(from.max_length, to.max_length) {
         found.push(DestructiveItem::NarrowLength {

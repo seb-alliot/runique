@@ -1,25 +1,20 @@
 use super::*;
 
 /// The two bodies around a table: what creates it, and what takes it away.
-/// `drop_if_exists`: the file is the one that drops the table, and `enums`
-/// are the enum types that go with it.
+/// `renamed`: the renames the run does before. `drop_if_exists`: the file is
+/// the one that drops the table.
 pub(super) fn create_bodies(
     schema: &ParsedSchema,
     keys: &CycleKeys,
-    enums: &[DeleteEnumType],
+    renamed: &[RenameTable],
     drop_if_exists: bool,
 ) -> (String, String) {
     let table = schema.table_name.as_str();
-    // A table that is created finds its enums there: each has its own
-    // migration, earlier in the run. A table that is dropped takes with it
-    // the enums nothing uses any more, and its way back brings them again.
+    // A table finds its enums there: each has its own migration.
     let mut creating = BuilderPlan::for_every_engine();
-    for deleted in enums {
-        creating.create_enum_type(&deleted.name, &deleted.values);
-    }
-    creating.create_table(schema, &keys.forward, File::Migration);
+    creating.create_table(schema, &keys.forward, renamed, File::Migration);
     for index in &schema.indexes {
-        creating.create_index(table, table, index, File::Migration);
+        creating.create_index(table, index, File::Migration);
     }
     if !keys.closing.is_empty() {
         creating.create_cycle_keys(&keys.closing);
@@ -34,9 +29,6 @@ pub(super) fn create_bodies(
         dropping.delete_cycle_keys(&keys.closing);
     }
     dropping.delete_table(table, drop_if_exists);
-    for deleted in enums {
-        dropping.delete_enum_type(&deleted.name, &deleted.values);
-    }
 
     (
         format!("{}        Ok(())\n", creating.up()),

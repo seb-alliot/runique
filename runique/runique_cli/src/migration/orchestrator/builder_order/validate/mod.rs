@@ -4,11 +4,11 @@
 use super::*;
 
 mod destructive;
-mod new_key_to_later_table;
+mod not_indexed;
 
 pub(crate) use destructive::Followed;
 use destructive::SortDestructive;
-pub(crate) use new_key_to_later_table::new_key_to_later_table;
+use not_indexed::not_indexed;
 
 /// The plan, once the developer chose and it holds: the files of the run,
 /// the tables set aside and those that followed them.
@@ -21,8 +21,8 @@ pub(in crate::migration::orchestrator) struct ValidateOrder {
 impl TreatOrder {
     /// Asks about each table that loses data, in the order of the plan,
     /// sets aside the ones refused and those that depend on them, the plan
-    /// worked out again each time, then refuses a key that is new to a
-    /// renamed table and can't wait for its target.
+    /// worked out again each time, then refuses a column the engine of the
+    /// project has no index for.
     pub(in crate::migration::orchestrator) fn validate(
         self,
         builder: &BuilderOrder<'_>,
@@ -32,17 +32,17 @@ impl TreatOrder {
             plan,
             refused,
             followed,
-        } = SortDestructive::of(
-            self,
-            orchestrator.force,
-            orchestrator.console,
-            orchestrator.key_support(),
-        )?;
-        new_key_to_later_table(
-            &plan.order.renamed,
-            &plan.order.created,
-            &plan.diff.create.keys(),
-        )?;
+        } = SortDestructive::of(self, orchestrator.force, orchestrator.console)?;
+        let changed = plan.run_tables();
+        let tables = plan
+            .state
+            .models
+            .iter()
+            .chain(&plan.state.extensions)
+            .filter(|schema| changed.contains(&schema.table_name.as_str()));
+        if let Some(engine) = orchestrator.engine() {
+            not_indexed(tables, &engine)?;
+        }
         Ok(ValidateOrder {
             files: plan.files,
             refused,

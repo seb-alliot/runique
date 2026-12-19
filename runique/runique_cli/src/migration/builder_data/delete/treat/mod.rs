@@ -28,16 +28,13 @@ fn place(couple: &Delete) -> Order {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::migration::{
-        data::{
-            column::{delete::DeleteColumn, sample_column},
-            enum_type::delete::DeleteEnumType,
-            enum_value::delete::DeleteEnumValue,
-            index::{delete::DeleteIndex, sample_index},
-            key::{delete::DeleteKey, sample_key},
-            table::{delete::DeleteTable, sample_table},
-        },
-        types::KeySupport,
+    use crate::migration::data::{
+        column::{delete::DeleteColumn, sample_column},
+        enum_type::delete::DeleteEnumType,
+        enum_value::delete::DeleteEnumValue,
+        index::{delete::DeleteIndex, sample_index},
+        key::{delete::DeleteKey, sample_key},
+        table::{delete::DeleteTable, sample_table},
     };
 
     #[test]
@@ -63,11 +60,11 @@ mod tests {
             table: "books".into(),
             key: sample_key(),
             named_for: "books".into(),
+            target_at_run: "authors".into(),
         });
         let index = Delete::Index(DeleteIndex {
             table: "books".into(),
             index: sample_index("idx_books_title", "title"),
-            named_for: "books".into(),
         });
         let placed = DeleteFound(vec![
             value.clone(),
@@ -87,16 +84,11 @@ mod tests {
             (Order::DeleteIndexes, index),
         ];
         assert_eq!(placed.0, expected);
-        // Under SQLite, the key taken off a table that stays stops the run.
-        assert!(placed.clone().validate(KeySupport::Refused).is_err());
-        assert_eq!(
-            placed.validate(KeySupport::InPlace).unwrap().apply().0,
-            expected
-        );
+        assert_eq!(placed.validate().unwrap().apply().0, expected);
         assert!(
             DeleteFound::default()
                 .treat()
-                .validate(KeySupport::Refused)
+                .validate()
                 .unwrap()
                 .apply()
                 .0

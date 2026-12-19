@@ -26,22 +26,18 @@ impl Instruction {
                     table,
                     name,
                     key,
+                    target,
                     file,
                 } => Delete::Key {
                     table: table.clone(),
                     name: name.clone(),
                     key: key.clone(),
+                    target: target.clone(),
                     file: *file,
                 },
                 Create::CycleKeys { keys } => Delete::CycleKeys { keys: keys.clone() },
-                Create::Index {
-                    table,
-                    named_for,
-                    index,
-                    file,
-                } => Delete::Index {
+                Create::Index { table, index, file } => Delete::Index {
                     table: table.clone(),
-                    named_for: named_for.clone(),
                     index: index.clone(),
                     file: *file,
                 },
@@ -66,22 +62,18 @@ impl Instruction {
                     table,
                     name,
                     key,
+                    target,
                     file,
                 } => Create::Key {
                     table: table.clone(),
                     name: name.clone(),
                     key: key.clone(),
+                    target: target.clone(),
                     file: *file,
                 },
                 Delete::CycleKeys { keys } => Create::CycleKeys { keys: keys.clone() },
-                Delete::Index {
-                    table,
-                    named_for,
-                    index,
-                    file,
-                } => Create::Index {
+                Delete::Index { table, index, file } => Create::Index {
                     table: table.clone(),
-                    named_for: named_for.clone(),
                     index: index.clone(),
                     file: *file,
                 },

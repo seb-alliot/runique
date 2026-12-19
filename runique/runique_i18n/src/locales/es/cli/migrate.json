@@ -10,10 +10,11 @@
   },
   "error": {
     "see_errors": "`runique migration {}` se detuvo por un error. El motivo está escrito en: {}",
-    "sqlite_key_change": "{}: esta migración añade o elimina una clave foránea en una tabla existente. SQLite no puede hacerlo sin reconstruir la tabla, algo que Runique aún no admite. Esta migración no ha modificado nada.",
+    "sqlite_key_name": "{}: SQLite no conserva los nombres de las claves foráneas, y esta migración, generada por una versión anterior de Runique, quita `{}` por su nombre. Elimínela y vuelva a ejecutar `runique makemigrations`. Esta migración no ha modificado nada.",
     "engine_unsupported": "Motor de base de datos no compatible con esta operación: {}.",
     "foreign_keys_broken": "La ejecución deja filas cuya clave foránea no apunta a ninguna fila, en: {}. No se ha aplicado nada.",
     "rebuild_column_missing": "{}: la columna `{}` no existe en esta tabla. Esta migración no ha modificado nada.",
+    "rebuild_key_missing": "{}: esta tabla no tiene ninguna clave foránea en la columna `{}`. Esta migración no ha modificado nada.",
     "rebuild_not_carried": "{}: para modificar una columna, SQLite debe reconstruir la tabla, y Runique no puede conservar `{}` de forma segura (disparador, restricción escrita a mano en la columna, comentario). Reconstruya la tabla a mano. Esta migración no ha modificado nada.",
     "rebuild_not_uuid": "{}: la columna `{}` pasa a ser un uuid, pero uno de sus valores no lo es. Corríjalo y vuelva a ejecutar el comando. Esta migración no ha modificado nada.",
     "rebuild_keys_enforced": "{}: hay que reconstruir esta tabla, pero las claves foráneas están activas: las filas que apuntan a ella podrían eliminarse. Ejecute la migración con `runique migration`. Esta migración no ha modificado nada.",

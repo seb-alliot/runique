@@ -13,7 +13,8 @@
     "tables_differ_by_case": "テーブル `{}` と `{}` は大文字と小文字の違いしかありません：Windows と macOS では両方のファイルが同じものになります。どちらかの名前を変更してください。",
     "see_errors": "makemigrations はエラーで停止しました。理由はこちらに書かれています: {}",
     "parallel_changes": "同じテーブルに対して、2 つのマイグレーションが同じ地点から始まっています：\n  {}\n並行して書かれたものです：Runique はテーブルがどちらに従うべきか判断できません。何も書き込まれていません。",
-    "rename_with_new_key": "テーブル `{}` はこの実行で名前変更され、同時に `{}` への新しい外部キーが追加されていますが、その対象もこの実行で作成または名前変更されます。2 段階に分けてください：まず名前変更、`runique migration up`、その後に外部キー。",
+    "column_not_indexed": "列 `{}`（テーブル `{}`）の型は {} です。{} はこの型にインデックスを作れないため、一意にすることも、インデックスや外部キーを付けることもできません。より短い型（長さ付きの `text`）にするか、`unique`、インデックス、外部キーを外してください。何も書き込まれていません。",
+    "column_renamed_twice": "テーブル `{}` で、2 つのフィールドが `{}` からの名前変更を宣言しています：`{}` と `{}`。1 つの列は 1 つにしかなれません。どちらかの `changed_from` を削除してください。",
     "renamed_twice": "2 つのテーブルが `{}` から名前変更されたと宣言しています：`{}` と `{}`。1 つのテーブルは 1 つにしかなれません：どちらかの `changed_from` を削除してください。",
     "primary_key_changed": "これらのテーブルの主キーが変更されましたが、Runique はまだ主キーを移行できません：\n{}\nモデルに元のキーを戻してください。すべてのテーブルで型が変わった場合は、プロジェクトの Cargo.toml でキーの feature（`big-pk`、`pk-uuid`）が追加または削除されています：元に戻してください。\n`--force` でもこの拒否は解除されません。何も書き込まれていません。",
     "enum_declared_twice": "これらの enum は複数のモデルで宣言されています：\n{}\nenum の名前はデータベース内で 1 つの型です：宣言できるのは 1 回だけです。どちらかの名前を変更してください（例：`StatutCommande`、`StatutFacture`）。\n`--force` でもこの拒否は解除されません。何も書き込まれていません。",
@@ -33,9 +34,9 @@
     "destructive_drop_table": "  {}: DROP TABLE (データが失われます)",
     "destructive_drop_column": "  {}.{}: DROP COLUMN (データが失われます)",
     "destructive_change_type": "  {}.{}: 型 {} -> {}",
-    "destructive_leave_enum": "  {}.{}: enum -> {} (手動のマイグレーションが必要です)",
-    "destructive_enter_enum": "  {}.{}: {} -> enum (手動のマイグレーションが必要です)",
-    "destructive_make_required": "  {}.{}: nullable -> not_null (デフォルト値か既存行の埋め込みが必要です)",
+    "destructive_leave_enum": "  {}.{}: enum -> {} (値はこの型に変換されます)",
+    "destructive_enter_enum": "  {}.{}: {} -> enum (値は保持されます。enum にない値は PostgreSQL では `migration up` を停止させ、他ではそのまま残ります)",
+    "destructive_make_required": "  {}.{}: nullable -> not_null (NULL の行にはデフォルト値が入ります。デフォルト値がない場合は値を指定する必要があります)",
     "destructive_narrow_length": "  {}.{}: 長さ {} -> {} (長い値は切り詰められるか拒否されます)",
     "destructive_narrow_decimal": "  {}.{}: decimal {} -> {} (桁の多い値は丸められるか拒否されます)",
     "destructive_drop_key": "  {}.{}: DROP FOREIGN KEY -> {} (孤立した行が残る可能性があります)",
@@ -46,8 +47,7 @@
     "index_name_too_long": "  {} ({} 文字、最大 {}) — このインデックスのテーブル名か列名を短くしてください",
     "destructive_drop_enum_type": "  {}：列挙型 {} は、どの列も使わなくなった時点でテーブルとともに削除されます",
     "destructive_merge_enum_value": "  列挙型 {}：「{}」の行は「{}」になります ({})。`down` では元の行を区別できません",
-    "enum_value_without_change": "値 `{}` は列挙型 `{}` から外れますが、次の列がその値を使っています：{}\nRunique は行がどうなるかを推測しません：行が取るべき値に `[changed_from: \"{}\"]` を宣言してください。`--force` ではこの拒否は解除されません。何も書き込まれていません。",
-    "sqlite_key_change": "テーブル `{}`：この既存のテーブルに外部キーが追加または削除されます。SQLite ではテーブルを再構築しないとこれができず、Runique はまだ対応していません。モデルからキーの変更を取り除くか、PostgreSQL または MySQL で行ってください。`--force` ではこの拒否は解除されません。何も書き込まれていません。"
+    "enum_value_without_change": "値 `{}` は列挙型 `{}` から外れますが、次の列がその値を使っています：{}\nRunique は行がどうなるかを推測しません：行が取るべき値に `[changed_from: \"{}\"]` を宣言してください。`--force` ではこの拒否は解除されません。何も書き込まれていません。"
   },
   "info": {
     "files_ready": "{}個のファイルが移行の準備ができています。",
@@ -69,6 +69,7 @@
     "answer_no": "いいえ",
     "required_column": "テーブル `{}`：必須カラム「{}」にデフォルト値がありません",
     "give_value": "既存の行に値を設定する",
+    "give_value_to_empty": "NULL の行に値を設定する",
     "set_aside": "今回の実行ではテーブルを一時停止する",
     "column_value": "「{}」の値 ({})"
   }

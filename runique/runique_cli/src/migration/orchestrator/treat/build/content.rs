@@ -9,36 +9,47 @@ impl FileChanges {
         match self {
             Self::CreateEnum(created) => generate_enum_create_file(created, storage),
             Self::RenameEnum(renamed) => generate_enum_rename_file(renamed, storage),
-            Self::AddEnumValues { name, created } => {
-                generate_enum_alter_file(name, &[], created, &[], storage)
-            }
+            Self::AddEnumValues {
+                name,
+                renamed,
+                created,
+            } => generate_enum_alter_file(name, renamed, created, &[], storage),
             Self::EnumValues {
                 name,
                 renamed,
                 deleted,
             } => generate_enum_alter_file(name, renamed, &[], deleted, storage),
             Self::CreateTable { table, cycle } => generate_create_file_in_cycle(table, cycle),
+            // The first line is what `migration up` reads to take the former
+            // snapshot away.
+            Self::RenameTable {
+                table,
+                rename,
+                delete,
+            } => format!(
+                "{}{}",
+                renamed_table_line(&table.from),
+                generate_alter_file(
+                    &table.to,
+                    rename,
+                    &CreateAnswer::default(),
+                    &UpdateAnswer::default(),
+                    delete
+                )
+            ),
             Self::AlterTable {
                 table,
-                renamed_from,
                 rename,
                 create,
                 update,
                 delete,
-            } => {
-                let file = generate_alter_file(table, rename, create, update, delete);
-                match renamed_from {
-                    // What `migration up` reads to take the former snapshot
-                    // away.
-                    Some(from) => format!("{}{file}", renamed_table_line(from)),
-                    None => file,
-                }
-            }
+            } => generate_alter_file(table, rename, create, update, delete),
             Self::DropTable {
                 table,
-                enums,
                 cycle,
-            } => generate_drop_file(table, enums, cycle),
+                renamed,
+            } => generate_drop_file(table, cycle, renamed),
+            Self::DropEnum(deleted) => generate_enum_drop_file(deleted, storage),
         }
     }
 }
@@ -47,8 +58,8 @@ impl FileChanges {
 mod tests {
     use super::*;
 
-    // A renamed table's file is the file of its change, under the line that
-    // says the name it had; a table that keeps its name has no such line.
+    // The former name is above the statements: `migration up` reads it to take
+    // the snapshot of that name away.
     #[test]
     fn a_renamed_table_says_the_name_it_had_above_its_change() {
         let rename = RenameAnswer(
@@ -59,14 +70,6 @@ mod tests {
             .treat()
             .0,
         );
-        let altered = |renamed_from: Option<&str>| FileChanges::AlterTable {
-            table: "bakery".into(),
-            renamed_from: renamed_from.map(str::to_string),
-            rename: rename.clone(),
-            create: CreateAnswer::default(),
-            update: UpdateAnswer::default(),
-            delete: DeleteAnswer::default(),
-        };
         let change = generate_alter_file(
             "bakery",
             &rename,
@@ -74,11 +77,18 @@ mod tests {
             &UpdateAnswer::default(),
             &DeleteAnswer::default(),
         );
+        let file = FileChanges::RenameTable {
+            table: RenameTable {
+                from: "shop".into(),
+                to: "bakery".into(),
+            },
+            rename,
+            delete: DeleteAnswer::default(),
+        };
 
         assert_eq!(
-            altered(Some("shop")).content(EnumStorage::Database),
+            file.content(EnumStorage::Database),
             format!("{}{change}", renamed_table_line("shop"))
         );
-        assert_eq!(altered(None).content(EnumStorage::Database), change);
     }
 }

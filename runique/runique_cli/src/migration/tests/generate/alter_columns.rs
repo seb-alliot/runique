@@ -20,7 +20,7 @@ fn alter_add_column_up_adds_down_drops() {
         "up:\n{up}"
     );
     assert!(
-        down.contains(r#".drop_column(Alias::new("nickname"))"#),
+        down.contains(r#"runtime::drop_column(manager, "t", "nickname")"#),
         "down:\n{down}"
     );
 }
@@ -38,7 +38,7 @@ fn alter_drop_column_up_drops_down_recreates() {
     let sql = alter_file("t", &diff);
     let (up, down) = up_down(&sql);
     assert!(
-        up.contains(r#".drop_column(Alias::new("legacy"))"#),
+        up.contains(r#"runtime::drop_column(manager, "t", "legacy")"#),
         "up:\n{up}"
     );
     assert!(

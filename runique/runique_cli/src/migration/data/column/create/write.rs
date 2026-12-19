@@ -1,9 +1,10 @@
 use crate::migration::{
     data::{
         NOT_SQLITE, alter_table,
-        column::{render_column_def, update},
+        column::{fill_rows, render_column_def, update},
         runtime_call_lines, text,
     },
+    orchestrator::instruction::File,
     types::ParsedColumn,
 };
 
@@ -25,8 +26,8 @@ pub(crate) fn write(table: &str, column: &ParsedColumn) -> String {
         return format!(
             "{}{}{}",
             add(table, &empty, "        "),
-            fill(table, &column.name, value, "        "),
-            update::write(table, &empty, column)
+            fill_rows(table, &column.name, value, false, "        "),
+            update::redefine(table, &empty, column)
         );
     }
     if !column.unique && !column.has_default_now {
@@ -40,7 +41,13 @@ pub(crate) fn write(table: &str, column: &ParsedColumn) -> String {
     };
     let indent = "            ";
     let now = if column.has_default_now {
-        fill(table, &column.name, "Expr::current_timestamp()", indent)
+        fill_rows(
+            table,
+            &column.name,
+            "Expr::current_timestamp()",
+            false,
+            indent,
+        )
     } else {
         String::new()
     };
@@ -48,7 +55,10 @@ pub(crate) fn write(table: &str, column: &ParsedColumn) -> String {
         "rebuild_table",
         &[
             format!("{indent}{}", text(table)),
-            format!("{indent}vec![{}.to_owned()]", render_column_def(column)),
+            format!(
+                "{indent}vec![{}.to_owned()]",
+                render_column_def(column, File::Migration)
+            ),
         ],
     );
     format!(
@@ -59,17 +69,8 @@ pub(crate) fn write(table: &str, column: &ParsedColumn) -> String {
 }
 
 fn add(table: &str, column: &ParsedColumn, indent: &str) -> String {
-    let change = format!("add_column({})", render_column_def(column));
+    let change = format!("add_column({})", render_column_def(column, File::Migration));
     alter_table(table, &change, indent)
-}
-
-/// Every row of `table` given `value` in `column`.
-fn fill(table: &str, column: &str, value: &str, indent: &str) -> String {
-    format!(
-        "{indent}manager\n{indent}    .get_connection()\n{indent}    .execute(\n{indent}        &Query::update()\n{indent}            .table(Alias::new({}))\n{indent}            .value(Alias::new({}), {value})\n{indent}            .to_owned(),\n{indent}    )\n{indent}    .await?;\n",
-        text(table),
-        text(column)
-    )
 }
 
 #[cfg(test)]
@@ -88,7 +89,7 @@ mod tests {
             write("books", &column),
             format!(
                 "        manager\n            .alter_table(\n                Table::alter()\n                    .table(Alias::new(\"books\"))\n                    .add_column({})\n                    .to_owned(),\n            )\n            .await?;\n\n",
-                render_column_def(&column)
+                render_column_def(&column, File::Migration)
             )
         );
     }
@@ -115,7 +116,7 @@ mod tests {
                     "ColumnDef::new(Alias::new(\"pages\")).integer().null()",
                     "        "
                 ),
-                update::write("books", &empty, &column)
+                update::redefine("books", &empty, &column)
             )
         );
         assert!(
@@ -144,9 +145,15 @@ mod tests {
                 nullable,
                 ..sample_column("c")
             };
-            let whole = render_column_def(&column);
+            let whole = render_column_def(&column, File::Migration);
             let filled = if now {
-                fill("books", "c", "Expr::current_timestamp()", "            ")
+                fill_rows(
+                    "books",
+                    "c",
+                    "Expr::current_timestamp()",
+                    false,
+                    "            ",
+                )
             } else {
                 String::new()
             };

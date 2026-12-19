@@ -2,8 +2,8 @@ use crate::migration::builder_data::read::ReadState;
 
 impl ReadState {
     /// Records the value (`value`, as Rust) the rows of `table` take in its
-    /// column `column`, added by this run: kept on the column, so that the
-    /// answers given again still have it.
+    /// column `column`, added or made required by this run: kept on the
+    /// column, so that the answers given again still have it.
     pub(crate) fn fill(&mut self, table: &str, column: &str, value: &str) {
         self.models
             .iter_mut()

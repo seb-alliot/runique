@@ -7,4 +7,4 @@ mod write;
 
 pub(crate) use find::find;
 pub use update_column::UpdateColumn;
-pub(crate) use write::write;
+pub(crate) use write::{redefine, write};

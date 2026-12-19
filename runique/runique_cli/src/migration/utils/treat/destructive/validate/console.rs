@@ -13,8 +13,8 @@ use crate::migration::{
 pub(crate) enum Answer {
     /// The table is set aside for this run.
     SetAside,
-    /// Its changes go on; with, by name, the value typed for each required
-    /// column added without a default.
+    /// Its changes go on; with, by name, the value typed for each column to
+    /// fill ([`DestructiveItem::column_to_fill`]).
     LetThrough(Vec<(String, String)>),
 }
 
@@ -54,21 +54,27 @@ impl Console {
 }
 
 /// Asks about `table`: first its destructive elements, listed, then each
-/// required column added without a default. Anything but a "yes" or a value,
-/// a question left (Esc) included, sets the table aside. So does a column
-/// that can't be given one value for every row: no question is asked then.
+/// column added required, or made required, without a default. Anything but
+/// a "yes" or a value, a question left (Esc) included, sets the table aside.
+/// So does a new column that can't be given one value for every row: no
+/// question is asked then.
 fn ask_in_terminal(table: &str, items: &[DestructiveItem]) -> Answer {
-    use runique_i18n::keys::cli::makemigrations::info;
+    use runique_i18n::keys::cli::makemigrations::{info, label};
     let mut required = Vec::new();
     let mut lost = Vec::new();
     for item in items {
-        match item {
-            DestructiveItem::AddRequired { column, .. } => required.push(column.as_ref()),
-            _ => lost.push(item),
-        }
+        let Some(column) = item.column_to_fill() else {
+            lost.push(item);
+            continue;
+        };
+        let give = match item {
+            DestructiveItem::MakeRequired { .. } => label::GIVE_VALUE_TO_EMPTY,
+            _ => label::GIVE_VALUE,
+        };
+        required.push((column, give));
     }
 
-    if let Some(column) = required.iter().find(|column| !takes_one_value(column)) {
+    if let Some((column, _)) = required.iter().find(|(column, _)| !takes_one_value(column)) {
         eprintln!("\n{}", tf(info::NO_COMMON_VALUE, &[table, &column.name]));
         return Answer::SetAside;
     }
@@ -76,8 +82,8 @@ fn ask_in_terminal(table: &str, items: &[DestructiveItem]) -> Answer {
         return Answer::SetAside;
     }
     let mut values = Vec::new();
-    for column in required {
-        let Some(value) = value_of(table, column) else {
+    for (column, give) in required {
+        let Some(value) = value_of(table, column, give) else {
             return Answer::SetAside;
         };
         values.push((column.name.clone(), value));
@@ -106,15 +112,13 @@ fn lost_accepted(table: &str, lost: &[&DestructiveItem]) -> bool {
     )
 }
 
-/// Asks for the value the rows of `table` take in its new `column`, again
-/// until the column takes it; `None` when the table is set aside.
-fn value_of(table: &str, column: &ParsedColumn) -> Option<String> {
+/// Asks for the value the rows of `table` take in its required `column`,
+/// again until the column takes it; `give` is the key of the choice that
+/// gives one. `None` when the table is set aside.
+fn value_of(table: &str, column: &ParsedColumn, give: &str) -> Option<String> {
     use runique_i18n::keys::cli::makemigrations::{error, label};
     let theme = ColorfulTheme::default();
-    let choices = [
-        t(label::GIVE_VALUE).to_string(),
-        t(label::SET_ASIDE).to_string(),
-    ];
+    let choices = [t(give).to_string(), t(label::SET_ASIDE).to_string()];
     let choice = Select::with_theme(&theme)
         .with_prompt(tf(label::REQUIRED_COLUMN, &[table, &column.name]))
         .items(&choices)

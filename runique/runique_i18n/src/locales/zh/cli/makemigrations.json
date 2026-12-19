@@ -13,7 +13,8 @@
     "tables_differ_by_case": "表 `{}` 和 `{}` 仅大小写不同：在 Windows 和 macOS 上，它们的文件会是同一个。请重命名其中一个。",
     "see_errors": "makemigrations 因错误而停止。原因已写入：{}",
     "parallel_changes": "两个迁移针对同一张表从同一起点出发：\n  {}\n它们是并行编写的：Runique 无法判断该表应遵循哪一个。未写入任何内容。",
-    "rename_with_new_key": "表 `{}` 在本次运行中被重命名，同时又新增了一个指向 `{}` 的外键，而后者也在本次运行中被创建或重命名。请分两步进行：先重命名，执行 `runique migration up`，再添加外键。",
+    "column_not_indexed": "列 `{}`（表 `{}`）的类型为 {}：{} 无法为其建立索引，因此它不能是唯一列、不能被索引，也不能带外键。请改用更短的类型（带长度的 `text`），或去掉 `unique`、索引或外键。未写入任何内容。",
+    "column_renamed_twice": "在表 `{}` 中，有两个字段都声明由 `{}` 重命名而来：`{}` 和 `{}`。一列只能变成一列：请去掉其中一个 `changed_from`。",
     "renamed_twice": "有两张表都声明是从 `{}` 重命名而来：`{}` 和 `{}`。一张表只能变成一张表：请删除其中一个 `changed_from`。",
     "primary_key_changed": "这些表的主键已更改，而 Runique 尚不能迁移主键：\n{}\n请在模型中恢复原来的主键。如果所有表的类型都变了，说明项目 Cargo.toml 中的主键 feature（`big-pk`、`pk-uuid`）被添加或移除了：请将其恢复原状。\n`--force` 不会解除此拒绝。未写入任何内容。",
     "enum_declared_twice": "这些 enum 被多个模型声明：\n{}\n一个 enum 名称在数据库中是同一个类型：只能声明一次。请重命名其中一个（例如 `StatutCommande`、`StatutFacture`）。\n`--force` 不会解除此拒绝。未写入任何内容。",
@@ -33,9 +34,9 @@
     "destructive_drop_table": "  {}：DROP TABLE（数据丢失）",
     "destructive_drop_column": "  {}.{}：DROP COLUMN（数据丢失）",
     "destructive_change_type": "  {}.{}：类型 {} -> {}",
-    "destructive_leave_enum": "  {}.{}：enum -> {}（需要手动迁移）",
-    "destructive_enter_enum": "  {}.{}：{} -> enum（需要手动迁移）",
-    "destructive_make_required": "  {}.{}：nullable -> not_null（需要默认值或回填）",
+    "destructive_leave_enum": "  {}.{}：enum -> {}（值会转换为该类型）",
+    "destructive_enter_enum": "  {}.{}：{} -> enum（值会保留；enum 中没有的值在 PostgreSQL 上会使 `migration up` 停止，在其他数据库中保持原样）",
+    "destructive_make_required": "  {}.{}：nullable -> not_null（NULL 行取默认值；没有默认值时必须为其指定一个值）",
     "destructive_narrow_length": "  {}.{}：长度 {} -> {}（更长的值会被截断或拒绝）",
     "destructive_narrow_decimal": "  {}.{}：decimal {} -> {}（位数更多的值会被四舍五入或拒绝）",
     "destructive_drop_key": "  {}.{}：DROP FOREIGN KEY -> {}（可能出现孤立记录）",
@@ -46,8 +47,7 @@
     "index_name_too_long": "  {}（{} 个字符，最多 {}）— 请缩短此索引中的表名或列名",
     "destructive_drop_enum_type": "  {}：枚举类型 {} 将随表删除（在没有列再使用它之后）",
     "destructive_merge_enum_value": "  枚举 {}：值为“{}”的行改为“{}”（{}）；`down` 无法再区分这些行",
-    "enum_value_without_change": "值 `{}` 将从枚举 `{}` 中移除，但以下列使用了它：{}\nRunique 不会猜测这些行的去向：请在它们应取的值上声明 `[changed_from: \"{}\"]`。`--force` 不能解除此拒绝。未写入任何内容。",
-    "sqlite_key_change": "表 `{}`：要在这个已有的表上添加或删除外键。SQLite 不重建表就无法做到，而 Runique 尚不支持重建。请从模型中撤回该键的更改，或在 PostgreSQL 或 MySQL 上进行。`--force` 不能解除此拒绝。未写入任何内容。"
+    "enum_value_without_change": "值 `{}` 将从枚举 `{}` 中移除，但以下列使用了它：{}\nRunique 不会猜测这些行的去向：请在它们应取的值上声明 `[changed_from: \"{}\"]`。`--force` 不能解除此拒绝。未写入任何内容。"
   },
   "info": {
     "files_ready": "{}个文件已准备好迁移。",
@@ -69,6 +69,7 @@
     "answer_no": "否",
     "required_column": "表 `{}`：必填列“{}”没有默认值",
     "give_value": "为现有行指定一个值",
+    "give_value_to_empty": "为 NULL 行指定一个值",
     "set_aside": "本次运行中暂停该表",
     "column_value": "“{}”的值（{}）"
   }

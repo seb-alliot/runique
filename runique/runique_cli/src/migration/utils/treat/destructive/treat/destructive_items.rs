@@ -1,13 +1,15 @@
 use super::{DestructiveItem, of_update::of_update};
 use crate::migration::{
-    builder_data::{create::CreateAnswer, delete::DeleteAnswer, update::UpdateAnswer},
-    data::enum_type,
+    builder_data::{
+        create::CreateAnswer, delete::DeleteAnswer, read::treat::enums_of_schemas,
+        update::UpdateAnswer,
+    },
     types::FkAction,
 };
 
 /// The destructive elements of a run, as the data builder answered it, in
-/// the order of its couples: the tables dropped, with the enum types that go
-/// with them; on the tables that stay,
+/// the order of its couples: the tables dropped, with the enums only they
+/// used; on the tables that stay,
 /// the columns and the keys dropped; every column redefined that may lose
 /// data; a required column without a default, or an `ON DELETE CASCADE` key, added to a table that is not created
 /// in this run (one created now has no rows yet); and each value of an enum
@@ -36,19 +38,15 @@ pub fn destructive_items(
             table: table.clone(),
         })
         .collect();
+    let dropped_types = delete.enum_types();
     for deleted in &deleted_tables {
-        let mut types: Vec<String> = Vec::new();
-        for dropped_type in enum_type::delete::find(&deleted.table) {
-            if !types.contains(&dropped_type.name) {
-                types.push(dropped_type.name);
-            }
-        }
+        let used = enums_of_schemas(std::slice::from_ref(&deleted.table));
         found.extend(
-            types
-                .into_iter()
-                .map(|enum_name| DestructiveItem::DropEnumType {
+            used.into_iter()
+                .filter(|used| dropped_types.iter().any(|gone| gone.name == used.name))
+                .map(|used| DestructiveItem::DropEnumType {
                     table: deleted.table.table_name.clone(),
-                    enum_name,
+                    enum_name: used.name,
                 }),
         );
     }

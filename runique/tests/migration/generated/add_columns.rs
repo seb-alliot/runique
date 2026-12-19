@@ -274,77 +274,21 @@ impl MigrationTrait for Migration {
     }
 
     async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {
-        manager
-            .alter_table(
-                Table::alter()
-                    .table(Alias::new("rq_req_books"))
-                    .drop_column(Alias::new("tag"))
-                    .to_owned(),
-            )
-            .await?;
+        runique_cli::migration::runtime::drop_column(manager, "rq_req_books", "tag").await?;
 
-        manager
-            .alter_table(
-                Table::alter()
-                    .table(Alias::new("rq_req_books"))
-                    .drop_column(Alias::new("seen"))
-                    .to_owned(),
-            )
-            .await?;
+        runique_cli::migration::runtime::drop_column(manager, "rq_req_books", "seen").await?;
 
-        manager
-            .alter_table(
-                Table::alter()
-                    .table(Alias::new("rq_req_books"))
-                    .drop_column(Alias::new("mood"))
-                    .to_owned(),
-            )
-            .await?;
+        runique_cli::migration::runtime::drop_column(manager, "rq_req_books", "mood").await?;
 
-        manager
-            .alter_table(
-                Table::alter()
-                    .table(Alias::new("rq_req_books"))
-                    .drop_column(Alias::new("extras"))
-                    .to_owned(),
-            )
-            .await?;
+        runique_cli::migration::runtime::drop_column(manager, "rq_req_books", "extras").await?;
 
-        manager
-            .alter_table(
-                Table::alter()
-                    .table(Alias::new("rq_req_books"))
-                    .drop_column(Alias::new("code"))
-                    .to_owned(),
-            )
-            .await?;
+        runique_cli::migration::runtime::drop_column(manager, "rq_req_books", "code").await?;
 
-        manager
-            .alter_table(
-                Table::alter()
-                    .table(Alias::new("rq_req_books"))
-                    .drop_column(Alias::new("day"))
-                    .to_owned(),
-            )
-            .await?;
+        runique_cli::migration::runtime::drop_column(manager, "rq_req_books", "day").await?;
 
-        manager
-            .alter_table(
-                Table::alter()
-                    .table(Alias::new("rq_req_books"))
-                    .drop_column(Alias::new("price"))
-                    .to_owned(),
-            )
-            .await?;
+        runique_cli::migration::runtime::drop_column(manager, "rq_req_books", "price").await?;
 
-        manager
-            .alter_table(
-                Table::alter()
-                    .table(Alias::new("rq_req_books"))
-                    .drop_column(Alias::new("pages"))
-                    .to_owned(),
-            )
-            .await?;
+        runique_cli::migration::runtime::drop_column(manager, "rq_req_books", "pages").await?;
         Ok(())
     }
 }

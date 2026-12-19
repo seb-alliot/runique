@@ -1,21 +1,16 @@
 use crate::migration::{
-    data::{
-        key::{fk_constraint_name, statement},
-        runtime_call_lines,
-    },
+    data::{key::statement, runtime_call_lines},
     types::ParsedFk,
 };
 
-/// The key `fk` of `table` takes the name of `named_for`'s tables in place of
-/// `old_name`. It points to `target`, the name its target has at that moment.
+/// The key `fk` of `table` takes the name `name` in place of `old_name`. It points to `target`, the name its target has at that moment.
 pub(crate) fn write(
     table: &str,
     old_name: &str,
-    named_for: (&str, &str),
+    name: &str,
     fk: &ParsedFk,
     target: &str,
 ) -> String {
-    let new_name = fk_constraint_name(named_for.0, &fk.from_column, named_for.1);
     runtime_call_lines(
         "rename_foreign_key",
         &[
@@ -23,7 +18,7 @@ pub(crate) fn write(
             format!("            \"{old_name}\""),
             format!(
                 "{}\n                .to_owned()",
-                statement(&new_name, table, fk, target, "            ")
+                statement(name, table, fk, target, "            ")
             ),
         ],
     )
@@ -40,7 +35,7 @@ mod tests {
             write(
                 "works",
                 "books_author_id_authors_fkey",
-                ("works", "writers"),
+                "works_author_id_writers_fkey",
                 &sample_key(),
                 "writers"
             ),

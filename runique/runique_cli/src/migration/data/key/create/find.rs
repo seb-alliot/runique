@@ -1,19 +1,29 @@
 use super::CreateKey;
 use crate::migration::{
-    data::key::{key_identity, rename::RenameKey},
-    types::ParsedSchema,
-    utils::{brought_in_line, not_in},
+    data::{
+        column::rename::RenameColumn,
+        key::{key_identity, key_now},
+        table::rename::RenameTable,
+    },
+    types::{ParsedFk, ParsedSchema},
+    utils::not_in,
 };
 
-/// The keys the model has and the snapshot has not, those `renamed` aside:
-/// a key that only changes its name is not created.
+/// The keys the model has and the snapshot has not, once the `tables` of
+/// the run and the `columns` of the table are renamed: a key that only
+/// changes its name is not created.
 pub(crate) fn find(
     previous: &ParsedSchema,
     current: &ParsedSchema,
-    renamed: &[RenameKey],
+    tables: &[RenameTable],
+    columns: &[RenameColumn],
 ) -> Vec<CreateKey> {
-    let in_line = brought_in_line(&previous.foreign_keys, renamed.iter().map(RenameKey::sides));
-    not_in(&current.foreign_keys, &in_line, key_identity)
+    let kept: Vec<ParsedFk> = previous
+        .foreign_keys
+        .iter()
+        .filter_map(|key| key_now(key, tables, columns))
+        .collect();
+    not_in(&current.foreign_keys, &kept, key_identity)
         .into_iter()
         .map(|key| CreateKey {
             table: current.table_name.clone(),

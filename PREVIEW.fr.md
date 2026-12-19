@@ -272,7 +272,8 @@ Plusieurs cas étaient écrits, puis refusés au moment de `migration up`, ou pa
 
 - deux migrations de `lib.rs` partent du même point pour la même table (écrites en parallèle) ;
 - un snapshot est illisible, ou nommé autrement que la table qu'il décrit ;
-- sous SQLite, un `belongs_to` est ajouté ou retiré sur une table existante ;
+- deux tables, ou deux colonnes d'une table, viennent de la même par `changed_from` ;
+- un champ long (`textarea`, `richtext`) ou JSON est `unique` ou indexé sous MySQL, un champ `json` sous PostgreSQL ;
 - deux modèles déclarent un enum du même nom ;
 - une valeur d'enum qu'une colonne emploie est retirée sans `changed_from`.
 
@@ -327,6 +328,28 @@ Sous SQLite, les colonnes `unique` et `auto_now` s'ajoutent en reconstruisant la
 
 **Migrer :** sans terminal, `makemigrations` s'arrête sur une telle colonne. Lui donner un `default`, ou passer `--force`, qui ne remplit pas les lignes. Sous MySQL, une colonne obligatoire ajoutée par une version précédente peut contenir des valeurs vides ou `0`.
 
+### Une colonne `nullable` devient obligatoire, même avec des lignes à `NULL`
+
+**Statut :** Stable
+
+**Avant**
+
+Sous PostgreSQL et MySQL, une ligne à `NULL` arrêtait `migration up`, même quand la colonne avait un `default`.
+
+**Après**
+
+Les lignes à `NULL` prennent le défaut. Sans défaut, `makemigrations` demande la valeur :
+
+```text
+Table `books` : la colonne obligatoire « pages » n'a pas de défaut
+> Donner une valeur aux lignes à NULL
+  Mettre la table en pause pour ce lancement
+```
+
+Les autres lignes gardent leur valeur. La valeur donnée ne devient pas un défaut.
+
+**Migrer :** une colonne `unique` ou binaire sans défaut n'est pas remplie : remplir ses lignes à `NULL` avant `migration up`. Sans terminal, passer `--force`, qui remplit les lignes seulement si la colonne a un défaut.
+
 ### Les enums ont leurs propres migrations
 
 **Statut :** Stable
@@ -337,11 +360,27 @@ Les changements d'un enum étaient écrits dans les fichiers des tables qui l'em
 
 **Après**
 
-Un enum est comparé une fois, pour lui-même, et ses changements vont dans un fichier à lui : `m<date>_create_<enum>_enum.rs`, `m<date>_rename_<enum>_enum.rs`, `m<date>_extend_<enum>_enum.rs` pour les valeurs ajoutées, `m<date>_alter_<enum>_enum.rs` pour les valeurs renommées ou fusionnées. Un enum renommé dans le modèle est reconnu et renommé sur place. Chaque enum a son snapshot, `snapshots/enums/<enum>.rs`.
+Un enum est comparé une fois, pour lui-même, et ses changements vont dans un fichier à lui : `m<date>_create_<enum>_enum.rs`, `m<date>_rename_<enum>_enum.rs`, `m<date>_extend_<enum>_enum.rs` pour les valeurs ajoutées, `m<date>_alter_<enum>_enum.rs` pour les valeurs fusionnées, `m<date>_drop_<enum>_enum.rs` quand plus aucun modèle ne le déclare. Une valeur renommée est dans `extend` sous PostgreSQL, dans `alter` sous MySQL et SQLite. Un enum renommé dans le modèle est reconnu et renommé sur place. Chaque enum a son snapshot, `snapshots/enums/<enum>.rs`.
 
 Une valeur ajoutée passe avant les tables et sert dans le même `migration up`, comme défaut d'une colonne ou dans les lignes. Sous PostgreSQL, qui refusait ce cas, le type est remplacé par un nouveau qui contient la valeur : les tables qui emploient l'enum sont réécrites, et bloquées jusqu'à la fin de `migration up`.
 
 **Migrer :** rien dans les modèles. Un `lib.rs` tenu à la main reçoit ces modules comme les autres. Sous PostgreSQL, une vue créée à la main qui lit une colonne de l'enum fait refuser l'ajout d'une valeur : la retirer avant, la recréer après.
+
+### Clés étrangères et index, sur les trois moteurs
+
+**Statut :** Stable
+
+**Avant**
+
+Sous SQLite, ajouter ou retirer un `belongs_to` sur une table existante arrêtait `migration up`. Sous MySQL, l'index d'un `belongs_to` n'était pas créé, et un index composé qui commence par sa colonne ne pouvait plus être retiré.
+
+**Après**
+
+SQLite reconstruit la table avec la clé, ou sans elle. L'index d'un `belongs_to` est créé sous MySQL comme ailleurs, et tout index peut être retiré.
+
+Une table renommée a sa propre migration, `m<date>_rename_<table>_table.rs`, qui passe avant celles des autres tables.
+
+**Migrer :** rien dans les modèles. Sous SQLite, une migration écrite par une version précédente qui retire une clé par `drop_foreign_key` est refusée. Si elle attend encore, la supprimer, retirer ses deux lignes de `lib.rs`, puis relancer `makemigrations`.
 
 ## Modèles et DSL
 
@@ -362,7 +401,7 @@ username: text [changed_from: "name"],
 table: "bakery", changed_from: "shop",
 ```
 
-Même sens : écrit sur l'élément tel qu'il est maintenant, il nomme l'ancien. Sa valeur est un identifiant (lettres, chiffres, `_`, 63 caractères au plus). `renamed_from` est refusé, avec un message qui donne le nouveau mot.
+Même sens : écrit sur l'élément tel qu'il est maintenant, il nomme l'ancien. Deux noms peuvent aussi s'échanger. Sa valeur est un identifiant (lettres, chiffres, `_`, 63 caractères au plus). `renamed_from` est refusé, avec un message qui donne le nouveau mot.
 
 **Migrer :** remplacer `renamed_from` par `changed_from` dans les modèles qui en portent encore un ; `migration up` les retire une fois appliqués.
 

@@ -4,7 +4,13 @@ use std::fmt;
 
 use runique_i18n::{t, tf};
 
-use crate::migration::{data::Order, types::ParsedColumn};
+use crate::migration::{
+    data::{
+        Order,
+        column::create::{default_value, takes_one_value},
+    },
+    types::ParsedColumn,
+};
 
 /// One thing a run does that loses data, or may.
 #[derive(Debug, Clone, PartialEq)]
@@ -34,9 +40,12 @@ pub enum DestructiveItem {
         from: String,
         to: String,
     },
+    /// A nullable column that becomes required: its rows without a value take
+    /// its default, or the value given. The column is whole, as in
+    /// [`Self::AddRequired`].
     MakeRequired {
         table: String,
-        column: String,
+        column: Box<ParsedColumn>,
     },
     /// A required column without a default added to a table that already
     /// exists: its rows have nothing to put in it. The column is whole: it
@@ -107,6 +116,21 @@ impl DestructiveItem {
         }
     }
 
+    /// The column whose rows the developer must give a value. A column made
+    /// required is not one when its default serves, nor when no value suits
+    /// every row: the developer has filled it beforehand.
+    pub(crate) fn column_to_fill(&self) -> Option<&ParsedColumn> {
+        match self {
+            Self::AddRequired { column, .. } => Some(column.as_ref()),
+            Self::MakeRequired { column, .. }
+                if takes_one_value(column) && default_value(column).is_none() =>
+            {
+                Some(column.as_ref())
+            }
+            _ => None,
+        }
+    }
+
     /// Its place in a migration, the one of the action it belongs to: in
     /// SQL some run before others.
     pub fn order(&self) -> Order {
@@ -153,7 +177,7 @@ impl fmt::Display for DestructiveItem {
                 ..
             } => tf(error::DESTRUCTIVE_ENTER_ENUM, &[table, column, from]),
             Self::MakeRequired { table, column } => {
-                tf(error::DESTRUCTIVE_MAKE_REQUIRED, &[table, column])
+                tf(error::DESTRUCTIVE_MAKE_REQUIRED, &[table, &column.name])
             }
             Self::AddRequired { table, column } => {
                 tf(error::DESTRUCTIVE_ADD_REQUIRED, &[table, &column.name])

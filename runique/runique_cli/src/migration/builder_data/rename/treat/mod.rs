@@ -66,7 +66,8 @@ mod tests {
         let key = Rename::Key(RenameKey {
             table: "books".into(),
             key: RenamedKey {
-                old_table: "shelf".into(),
+                old_name: "shelf_author_id_authors_fkey".into(),
+                name: "books_author_id_authors_fkey".into(),
                 old_target: "authors".into(),
                 key: sample_key(),
                 target_at_run: "authors".into(),
@@ -76,7 +77,6 @@ mod tests {
             table: "books".into(),
             from: sample_index("idx_shelf_title", "title"),
             to: sample_index("idx_books_title", "title"),
-            named_for: "shelf".into(),
         });
         let placed = RenameFound(vec![
             value.clone(),

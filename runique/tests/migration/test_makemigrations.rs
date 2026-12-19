@@ -534,6 +534,7 @@ fn dropped_fk_detected() {
                 runique_cli::migration::FkAction::Restrict,
             ),
             named_for: "comments".to_string(),
+            target_at_run: "posts".to_string(),
         })],
     );
     assert_eq!(msgs.len(), 1);

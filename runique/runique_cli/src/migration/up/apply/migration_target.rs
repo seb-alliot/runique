@@ -9,6 +9,7 @@ pub fn migration_target(module: &str) -> Option<(bool, &str)> {
     }
     rest.strip_prefix("create_")
         .or_else(|| rest.strip_prefix("alter_"))
+        .or_else(|| rest.strip_prefix("rename_"))
         .or_else(|| rest.strip_prefix("drop_"))
         .map(|table| (false, table))
 }

@@ -7,10 +7,7 @@ use sea_orm_migration::SchemaManager;
 
 use crate::{
     db::DatabaseEngine,
-    migration::{
-        types::{EnumStorage, KeySupport},
-        utils::engine_of_backend,
-    },
+    migration::{types::EnumStorage, utils::engine_of_backend},
 };
 
 pub(crate) fn backend(manager: &SchemaManager<'_>) -> DbBackend {
@@ -28,11 +25,6 @@ fn engine(manager: &SchemaManager<'_>) -> Result<DatabaseEngine, DbErr> {
 /// How the database a migration runs on keeps an enum.
 pub(crate) fn enum_storage(manager: &SchemaManager<'_>) -> Result<EnumStorage, DbErr> {
     Ok(EnumStorage::of(&engine(manager)?))
-}
-
-/// How the database a migration runs on lets the keys of a table change.
-pub(crate) fn key_support(manager: &SchemaManager<'_>) -> Result<KeySupport, DbErr> {
-    Ok(KeySupport::of_engine(&engine(manager)?))
 }
 
 pub(crate) fn unsupported(backend: DbBackend) -> DbErr {

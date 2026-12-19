@@ -9,24 +9,23 @@ use super::*;
 /// and the names it holds: `add column extra`, `rename table shop bakery`.
 fn steps(body: &str) -> Vec<String> {
     // (what the statement starts with, names to skip, names to keep, verb)
-    const STATEMENTS: [(&str, usize, usize, &str); 23] = [
+    const STATEMENTS: [(&str, usize, usize, &str); 22] = [
         ("Table::create()", 0, 1, "create table"),
         ("Table::drop()", 0, 1, "drop table"),
         ("Table::rename()", 0, 2, "rename table"),
         (".rename_column(", 0, 2, "rename column"),
         (".add_column(", 0, 1, "add column"),
-        (".drop_column(", 0, 1, "drop column"),
+        ("runtime::drop_column(", 1, 1, "drop column"),
         (".modify_column(", 0, 1, "modify column"),
         ("Query::update()", 0, 2, "fill"),
         ("runtime::drop_unique(", 1, 1, "drop unique"),
         ("Index::create()", 0, 1, "add index"),
-        ("Index::drop()", 0, 1, "drop index"),
+        ("runtime::drop_index(", 1, 1, "drop index"),
         ("runtime::add_foreign_key(", 1, 1, "add key"),
-        ("runtime::drop_foreign_key(", 1, 1, "drop key"),
+        ("runtime::remove_foreign_key(", 1, 1, "drop key"),
         ("runtime::rename_foreign_key(", 1, 2, "rename key"),
         (".create_foreign_key(", 0, 1, "add cycle key"),
         (".drop_foreign_key(", 1, 1, "drop cycle key"),
-        ("runtime::key_changes_supported(", 0, 1, "guard keys"),
         ("runtime::create_enum_type(", 0, 1, "create enum"),
         ("runtime::rename_enum_type(", 0, 2, "rename enum"),
         ("runtime::rename_enum_value(", 0, 3, "rename value"),
@@ -419,12 +418,6 @@ fn a_key_added_later_keeps_its_actions_and_its_way_back(engine: &TestEngine) {
         let after = format!(
             r#"model! {{ Child, table: "child", pk: id => i32, {{ owner_id: int [nullable] }}, relations: {{ belongs_to: owner via owner_id {action} }} }}"#
         );
-        if let DatabaseEngine::SQLite = engine.engine {
-            fs::write(format!("{entities}/child.rs"), &after).unwrap();
-            let error = run_on(&entities, &path, true, engine).unwrap_err();
-            assert!(is_sqlite_key_refusal(&error), "{error}");
-            continue;
-        }
         write_and_run(&entities, &path, &[("child", &after)], true, engine);
 
         let alter = migration(&path, "alter_child_table");
@@ -438,17 +431,15 @@ fn a_key_added_later_keeps_its_actions_and_its_way_back(engine: &TestEngine) {
         assert_eq!(
             steps(up),
             [
-                "guard keys child",
-                "add key child_owner_id_owner_fkey",
-                "add index idx_child_owner_id"
+                "add index idx_child_owner_id",
+                "add key child_owner_id_owner_fkey"
             ]
         );
         assert_eq!(
             steps(down),
             [
-                "guard keys child",
-                "drop index idx_child_owner_id",
-                "drop key child_owner_id_owner_fkey"
+                "drop key child_owner_id_owner_fkey",
+                "drop index idx_child_owner_id"
             ]
         );
     }
@@ -472,11 +463,11 @@ const SHOP_AFTER: &str = r#"model! { Shop, table: "bakery", changed_from: "shop"
     relations: { belongs_to: owner via owner_id [cascade], belongs_to: other via other_id [set_default, cascade] },
     meta: { indexes: [(city), (cap)] } }"#;
 
-// One migration that holds every statement an alteration has: the table, the
-// indexes and the keys it renames, the column it renames, the index and the
-// key that go, the column it changes, the column, the key and the index that
-// come, and last the column that goes. `down` is the same list backwards,
-// each statement undone; the table takes its former name last.
+// Every statement an alteration has, in two migrations: the table, with the
+// indexes and the keys named after it; then the key and the index that go,
+// the column it renames, the one it changes, the column, the index and the
+// key that come, and last the column that goes. `down` is the same list
+// backwards, each statement undone; the table takes its former name last.
 fn an_altered_table_runs_its_statements_in_order_and_undoes_them_backwards(engine: &TestEngine) {
     let dir = TempDir::new();
     let (entities, path) = applied_models(
@@ -490,54 +481,52 @@ fn an_altered_table_runs_its_statements_in_order_and_undoes_them_backwards(engin
         engine,
     );
     let applied_module = written(&path).len();
-    // Under SQLite, the keys of `bakery` that change stop the run.
-    if let DatabaseEngine::SQLite = engine.engine {
-        fs::write(format!("{entities}/shop.rs"), SHOP_AFTER).unwrap();
-        let error = run_on(&entities, &path, true, engine).unwrap_err();
-        assert!(is_sqlite_key_refusal(&error), "{error}");
-        return;
-    }
     write_and_run(&entities, &path, &[("shop", SHOP_AFTER)], true, engine);
-    assert_eq!(written(&path).len(), applied_module + 1);
+    assert_eq!(
+        written(&path)[applied_module..],
+        ["rename_bakery_table", "alter_bakery_table"]
+    );
 
+    let renaming = migration(&path, "rename_bakery_table");
     let alter = migration(&path, "alter_bakery_table");
-    let (up_steps, down_steps) = both(&alter);
+    let (renamed_up, renamed_down) = both(&renaming);
+    let (altered_up, altered_down) = both(&alter);
+    let up_steps = [renamed_up, altered_up].concat();
+    let down_steps = [altered_down, renamed_down].concat();
     assert_eq!(
         up_steps,
         [
-            "guard keys bakery",
             "rename table shop bakery",
             "add index idx_bakery_city",
             "drop index idx_shop_city",
             "add index idx_bakery_owner_id",
             "drop index idx_shop_owner_id",
             "rename key shop_owner_id_owner_fkey bakery_owner_id_owner_fkey",
-            "rename column title label",
+            "drop key shop_rival_id_rival_fkey",
             "drop index idx_shop_name",
             "drop index idx_shop_rival_id",
-            "drop key shop_rival_id_rival_fkey",
+            "rename column title label",
             "modify column cap",
             "add column extra",
-            "add key bakery_other_id_other_fkey",
             "add index idx_bakery_cap",
             "add index idx_bakery_other_id",
+            "add key bakery_other_id_other_fkey",
             "drop column old_note",
         ]
     );
     assert_eq!(
         down_steps,
         [
-            "guard keys bakery",
             "add column old_note",
+            "drop key bakery_other_id_other_fkey",
             "drop index idx_bakery_other_id",
             "drop index idx_bakery_cap",
-            "drop key bakery_other_id_other_fkey",
             "drop column extra",
             "modify column cap",
-            "add key shop_rival_id_rival_fkey",
+            "rename column label title",
             "add index idx_shop_rival_id",
             "add index idx_shop_name",
-            "rename column label title",
+            "add key shop_rival_id_rival_fkey",
             "rename key bakery_owner_id_owner_fkey shop_owner_id_owner_fkey",
             "add index idx_shop_owner_id",
             "drop index idx_bakery_owner_id",
@@ -547,7 +536,8 @@ fn an_altered_table_runs_its_statements_in_order_and_undoes_them_backwards(engin
         ]
     );
 
-    let (up, down) = up_and_down(&alter);
+    let up = [up_and_down(&renaming).0, up_and_down(&alter).0].concat();
+    let down = [up_and_down(&alter).1, up_and_down(&renaming).1].concat();
     // What each statement says, and what its way back says.
     assert!(
         up.contains(r#".table(Alias::new("shop"), Alias::new("bakery"))"#),
@@ -598,10 +588,9 @@ fn an_altered_table_runs_its_statements_in_order_and_undoes_them_backwards(engin
         "{down}"
     );
     // The index created again is the one that was dropped, on the table as
-    // it is called at that moment, and the one of the new key is wrapped
-    // for MySQL, which indexes a key by itself.
+    // it is called at that moment.
     assert!(
-        up.contains(".drop_index(Index::drop().name(\"idx_shop_name\").table(Alias::new(\"bakery\")).to_owned())"),
+        up.contains("runtime::drop_index(manager, \"bakery\", \"idx_shop_name\")"),
         "{up}"
     );
     assert!(
@@ -609,10 +598,8 @@ fn an_altered_table_runs_its_statements_in_order_and_undoes_them_backwards(engin
             && down.contains(".table(Alias::new(\"bakery\"))\n"),
         "{down}"
     );
-    assert!(up.contains(r#".eq("other_id")"#), "{up}");
-
     // The first lines of a migration that renames a table.
-    let head: Vec<&str> = alter.lines().take(3).collect();
+    let head: Vec<&str> = renaming.lines().take(3).collect();
     assert_eq!(
         head,
         [
@@ -761,14 +748,14 @@ fn a_column_added_dropped_or_renamed_is_one_statement_and_its_inverse(engine: &T
             strings(&["add column bio"]),
             strings(&["drop column bio"]),
             r#".add_column(ColumnDef::new(Alias::new("bio")).string().null())"#,
-            r#".drop_column(Alias::new("bio"))"#,
+            r#"runtime::drop_column(manager, "users", "bio")"#,
         ),
         (
             USERS.to_string(),
             dropped.clone(),
             strings(&["drop column email"]),
             strings(&["add column email"]),
-            r#".drop_column(Alias::new("email"))"#,
+            r#"runtime::drop_column(manager, "users", "email")"#,
             r#".add_column(ColumnDef::new(Alias::new("email")).string().not_null())"#,
         ),
         (
@@ -788,7 +775,7 @@ fn a_column_added_dropped_or_renamed_is_one_statement_and_its_inverse(engine: &T
         strings(&["drop column email"]),
         // SQLite, which refuses the uniqueness there, has its own.
         strings(&["add column email", "add column email"]),
-        r#".drop_column(Alias::new("email"))"#,
+        r#"runtime::drop_column(manager, "users", "email")"#,
         r#".add_column(ColumnDef::new(Alias::new("email")).string_len(90).not_null().unique_key().default("a@b"))"#,
     ));
     for (before, after, up_steps, down_steps, up_text, down_text) in cases {
@@ -846,11 +833,8 @@ fn posts_with(meta: &str, relations: &str) -> String {
     )
 }
 
-/// An index of `posts`, as the file writes it. One column, not unique and
-/// named like the index of a key: MySQL is asked first whether a key already
-/// indexes that column, so the statement is one level deeper.
+/// An index of `posts`, as the file writes it.
 fn index_statement(name: &str, columns: &[&str], unique: bool) -> String {
-    let guarded = !unique && columns.len() == 1 && name == format!("idx_posts_{}", columns[0]);
     let columns: String = columns
         .iter()
         .map(|column| format!("                    .col(Alias::new(\"{column}\"))\n"))
@@ -860,17 +844,9 @@ fn index_statement(name: &str, columns: &[&str], unique: bool) -> String {
     } else {
         ""
     };
-    let statement = format!(
+    format!(
         "                Index::create()\n                    .name(\"{name}\")\n                    .table(Alias::new(\"posts\"))\n{columns}{unique}                    .to_owned(),\n"
-    );
-    if guarded {
-        statement
-            .lines()
-            .map(|line| format!("        {line}\n"))
-            .collect()
-    } else {
-        statement
-    }
+    )
 }
 
 // An index created is dropped by its way back, and one dropped is created
@@ -902,7 +878,12 @@ fn an_index_is_created_and_dropped_with_its_way_back(engine: &TestEngine) {
         let (up, down) = altered("posts", POSTS_PLAIN, model, false, engine);
         assert!(up.contains(&statement), "{statement} in {up}");
         assert_eq!((steps(&up), steps(&down)), (create.to_vec(), drop.to_vec()));
-        assert!(down.contains(&format!(".drop_index(Index::drop().name(\"{name}\").table(Alias::new(\"posts\")).to_owned())")), "{down}");
+        assert!(
+            down.contains(&format!(
+                "runtime::drop_index(manager, \"posts\", \"{name}\")"
+            )),
+            "{down}"
+        );
         assert_eq!(up.contains(".unique()"), is_unique);
 
         let (up, down) = altered("posts", model, POSTS_PLAIN, false, engine);
@@ -912,8 +893,7 @@ fn an_index_is_created_and_dropped_with_its_way_back(engine: &TestEngine) {
 }
 on_every_engine!(an_index_is_created_and_dropped_with_its_way_back);
 
-// A key dropped goes after its own index, and comes back before it; the
-// engine is asked first, in both bodies.
+// A key dropped goes before its own index, and comes back after it.
 fn a_key_dropped_is_added_again_by_its_way_back(engine: &TestEngine) {
     let dir = TempDir::new();
     let with_key = posts_with(
@@ -921,12 +901,6 @@ fn a_key_dropped_is_added_again_by_its_way_back(engine: &TestEngine) {
         r#", relations: { belongs_to: users via author_id [set_default, restrict] }"#,
     );
     let (entities, path) = applied_models(&dir, &[("users", USERS), ("post", &with_key)], engine);
-    if let DatabaseEngine::SQLite = engine.engine {
-        fs::write(format!("{entities}/post.rs"), POSTS_PLAIN).unwrap();
-        let error = run_on(&entities, &path, true, engine).unwrap_err();
-        assert!(is_sqlite_key_refusal(&error), "{error}");
-        return;
-    }
     write_and_run(&entities, &path, &[("post", POSTS_PLAIN)], true, engine);
 
     let alter = migration(&path, "alter_posts_table");
@@ -934,21 +908,19 @@ fn a_key_dropped_is_added_again_by_its_way_back(engine: &TestEngine) {
     assert_eq!(
         steps(up),
         [
-            "guard keys posts",
-            "drop index idx_posts_author_id",
-            "drop key posts_author_id_users_fkey"
+            "drop key posts_author_id_users_fkey",
+            "drop index idx_posts_author_id"
         ]
     );
     assert_eq!(
         steps(down),
         [
-            "guard keys posts",
-            "add key posts_author_id_users_fkey",
-            "add index idx_posts_author_id"
+            "add index idx_posts_author_id",
+            "add key posts_author_id_users_fkey"
         ]
     );
     assert!(
-        up.contains(r#"runtime::drop_foreign_key(manager, "posts", "posts_author_id_users_fkey")"#),
+        up.contains(r#".name("posts_author_id_users_fkey")"#),
         "{up}"
     );
     assert!(
@@ -1110,8 +1082,8 @@ fn the_tables_of_a_run_are_ordered_by_what_they_do_to_the_schema(engine: &TestEn
     assert_eq!(
         written(&path)[before..],
         [
-            "alter_r_a_table",
-            "alter_r_b_table",
+            "rename_r_a_table",
+            "rename_r_b_table",
             "create_n_0_table",
             "create_n_c_table",
             "create_n_b_table",
@@ -1128,7 +1100,7 @@ fn the_tables_of_a_run_are_ordered_by_what_they_do_to_the_schema(engine: &TestEn
         ["create table n_a", "add index idx_n_a_to_id"]
     );
     assert_eq!(
-        both(&migration(&path, "alter_r_b_table")),
+        both(&migration(&path, "rename_r_b_table")),
         (
             strings(&["rename table old_b r_b"]),
             strings(&["rename table r_b old_b"])
@@ -1144,8 +1116,9 @@ const CHILD_WITH_ENUM: &str = r#"model! { Child, table: "child", pk: id => i32, 
     relations: { belongs_to: owner via owner_id [cascade] }, meta: { indexes: [(name)] } }"#;
 
 // The file that drops a table is its creation read the other way: `up` drops
-// the table if it is there, then the enum nothing uses any more; `down`
-// creates the enum, then the table with its key inside, then its indexes.
+// the table if it is there; `down` creates the table with its key inside,
+// then its indexes. The enum nothing uses any more goes after it, in a file
+// of its own, and comes back before it.
 fn a_dropped_table_comes_back_from_its_way_back(engine: &TestEngine) {
     let dir = TempDir::new();
     let (entities, path) = applied_models(
@@ -1158,7 +1131,7 @@ fn a_dropped_table_comes_back_from_its_way_back(engine: &TestEngine) {
 
     let file = migration(&path, "drop_child_table");
     let (up, down) = up_and_down(&file);
-    assert_eq!(steps(up), ["drop table child", "drop enum kind"]);
+    assert_eq!(steps(up), ["drop table child"]);
     assert!(
         up.contains(
             "                .table(Alias::new(\"child\"))\n                .if_exists()\n"
@@ -1168,7 +1141,6 @@ fn a_dropped_table_comes_back_from_its_way_back(engine: &TestEngine) {
     assert_eq!(
         steps(down),
         [
-            "create enum kind",
             "create table child",
             "add index idx_child_name",
             "add index idx_child_owner_id"
@@ -1180,9 +1152,24 @@ fn a_dropped_table_comes_back_from_its_way_back(engine: &TestEngine) {
         )),
         "{down}"
     );
-    assert!(
-        down.contains(r#"runtime::create_enum_type(manager, "kind", &["Big", "Small"]).await?;"#),
-        "{down}"
+    let of_enum = migration(&path, "drop_kind_enum");
+    assert_eq!(
+        both(&of_enum),
+        (
+            on_postgres(engine, &["drop enum kind"]),
+            on_postgres(engine, &["create enum kind"])
+        )
+    );
+    assert_eq!(
+        of_enum
+            .contains(r#"runtime::create_enum_type(manager, "kind", &["Big", "Small"]).await?;"#),
+        matches!(engine.engine, DatabaseEngine::PostgreSQL),
+        "{of_enum}"
+    );
+    let modules = written(&path);
+    assert_eq!(
+        modules[modules.len() - 2..],
+        ["drop_child_table", "drop_kind_enum"]
     );
     assert!(
         !down.contains("drop_table") && !down.contains("if_exists"),
@@ -1203,7 +1190,8 @@ const BOOK_SHELF: &str = r#"model! { Book, table: "books", pk: id => i32, enums:
     { title: text [required], genre: choice [enum(Genre), required] } }"#;
 const POEMS: &str = r#"model! { Poem, table: "poems", pk: id => i32, enums: { Style: [Ode, Epic] },
     { style: choice [enum(Style), required] } }"#;
-const GONE: &str = r#"model! { Gone, table: "gone", pk: id => i32, { name: text [required], } }"#;
+const GONE: &str = r#"model! { Gone, table: "gone", pk: id => i32, enums: { Size: [Big, Small] },
+    { size: choice [enum(Size), required] } }"#;
 const FRESH: &str = r#"model! { Fresh, table: "fresh", pk: id => i32, enums: { Mood: [Happy, Sad] },
     { mood: choice [enum(Mood), required] } }"#;
 
@@ -1216,16 +1204,22 @@ fn on_postgres(engine: &TestEngine, steps: &[&str]) -> Vec<String> {
     }
 }
 
-// The six kinds of file of a run, each in its place: the enums that are
-// created, the enums that are renamed, the values added to an enum, the
-// tables, the values of an enum that are renamed, and the tables that are
-// dropped. Each enum file runs on PostgreSQL only (a renamed value apart,
-// which rewrites rows elsewhere).
-fn the_files_of_a_run_come_in_six_stages(engine: &TestEngine) {
+// Every kind of file of a run, each in its place: the enums that are created,
+// the enums that are renamed, the values added to an enum, the tables that
+// are renamed, the tables, the values renamed in the rows of an enum kept as
+// text, the tables that are dropped and the enums that go after them. Where
+// the enum is an object of the database its values are renamed in it, with
+// the ones it is given.
+fn the_files_of_a_run_come_in_their_stages(engine: &TestEngine) {
     let dir = TempDir::new();
     let (entities, path) = applied_models(
         &dir,
-        &[("books", BOOK_SHELF), ("poems", POEMS), ("gone", GONE)],
+        &[
+            ("books", BOOK_SHELF),
+            ("poems", POEMS),
+            ("gone", GONE),
+            ("owner", OWNER),
+        ],
         engine,
     );
     let before = written(&path).len();
@@ -1250,23 +1244,45 @@ fn the_files_of_a_run_come_in_six_stages(engine: &TestEngine) {
                 ),
             ),
             ("fresh", FRESH),
+            (
+                "owner",
+                &OWNER.replace(
+                    r#"table: "owner","#,
+                    r#"table: "keeper", changed_from: "owner","#,
+                ),
+            ),
         ],
         true,
         engine,
     );
 
-    assert_eq!(
-        written(&path)[before..],
-        [
-            "create_mood_enum",
-            "rename_category_enum",
-            "extend_style_enum",
-            "create_fresh_table",
-            "alter_books_table",
-            "alter_style_enum",
-            "drop_gone_table",
-        ]
-    );
+    let files = written(&path)[before..].to_vec();
+    let tables = [
+        "rename_keeper_table",
+        "create_fresh_table",
+        "alter_books_table",
+    ];
+    let expected = match engine.engine {
+        DatabaseEngine::PostgreSQL => [
+            &[
+                "create_mood_enum",
+                "rename_category_enum",
+                "extend_style_enum",
+            ][..],
+            &tables,
+            &["drop_gone_table", "drop_size_enum"],
+        ],
+        DatabaseEngine::MySQL | DatabaseEngine::SQLite => [
+            &[
+                "create_mood_enum",
+                "rename_category_enum",
+                "extend_style_enum",
+            ][..],
+            &tables,
+            &["alter_style_enum", "drop_gone_table", "drop_size_enum"],
+        ],
+    };
+    assert_eq!(files, expected.concat());
     let enum_file = |ending: &str| both(&migration(&path, ending));
     assert_eq!(
         enum_file("create_mood_enum"),
@@ -1282,27 +1298,41 @@ fn the_files_of_a_run_come_in_six_stages(engine: &TestEngine) {
             on_postgres(engine, &["rename enum category genre"])
         )
     );
-    assert_eq!(
-        enum_file("extend_style_enum"),
-        (on_postgres(engine, &["add value style Haiku"]), vec![]),
-        "a value that was added stays on the way back"
+    let renamed = (
+        strings(&["rename value style Ode Ballad"]),
+        strings(&["rename value style Ballad Ode"]),
     );
+    // A value that was added stays on the way back.
+    match engine.engine {
+        DatabaseEngine::PostgreSQL => assert_eq!(
+            enum_file("extend_style_enum"),
+            (
+                [strings(&["add value style Haiku"]), renamed.0].concat(),
+                renamed.1
+            )
+        ),
+        DatabaseEngine::MySQL | DatabaseEngine::SQLite => {
+            assert_eq!(enum_file("extend_style_enum"), (vec![], vec![]));
+            assert_eq!(enum_file("alter_style_enum"), renamed);
+        }
+    }
     assert_eq!(
-        enum_file("alter_style_enum"),
+        enum_file("drop_size_enum"),
         (
-            strings(&["rename value style Ode Ballad"]),
-            strings(&["rename value style Ballad Ode"])
+            on_postgres(engine, &["drop enum size"]),
+            on_postgres(engine, &["create enum size"])
         )
     );
 }
-on_every_engine!(the_files_of_a_run_come_in_six_stages);
+on_every_engine!(the_files_of_a_run_come_in_their_stages);
 
 const BOOKS_OF_THREE: &str = r#"model! { Book, table: "books", pk: id => i32, enums: { Genre: [Roman, Policier, Poesie] },
     { title: text [required], genre: choice [enum(Genre), required], genres: checkbox [enum(Genre)] } }"#;
 
 // What the migrations of an enum hold for a value added, renamed or taken
-// out, alone and together: added first, in a file of its own that runs
-// before the tables; then, after them, renamed and taken out last; `down`
+// out, alone and together: added first, before the tables; then renamed, in
+// the same file where the enum is an object of the database and after the
+// tables where it is text; taken out last; `down`
 // is that backwards. A value is renamed only when the model says so
 // (`changed_from`); a value a column uses is taken out only when the model
 // says which value its rows take. Merged, it is written on every engine, like
@@ -1358,7 +1388,8 @@ fn the_values_of_an_enum_are_added_then_renamed_then_taken_out(engine: &TestEngi
             written(&path)
                 .iter()
                 .any(|name| name == "extend_genre_enum"),
-            values.contains("Essai"),
+            values.contains("Essai")
+                || matches!(engine.engine, DatabaseEngine::PostgreSQL) && values.contains("Novel"),
             "{values}"
         );
         let up_found: Vec<String> = files.iter().flat_map(|file| both(file).0).collect();
@@ -1401,9 +1432,9 @@ fn the_values_of_an_enum_are_added_then_renamed_then_taken_out(engine: &TestEngi
 on_every_engine!(the_values_of_an_enum_are_added_then_renamed_then_taken_out);
 
 // A column that becomes an enum, or stops being one, changes type like any
-// other: its rows are cast, in its own direction; leaving an enum drops its type,
-// which entering undoes by its way back. Entering needs the enum, created
-// by its own file before the table's.
+// other: its rows are cast, in its own direction. Entering needs the enum, created
+// by its own file before the table's; leaving is followed by the file that
+// drops it.
 fn a_column_entering_or_leaving_an_enum_is_cast_both_ways(engine: &TestEngine) {
     let plain_column = r#"model! { Mug, table: "mug", pk: id => i32, { mood: text [required], } }"#;
     let enum_column_model = r#"model! { Mug, table: "mug", pk: id => i32, enums: { Mood: [Happy, Sad] }, { mood: choice [enum(Mood), required] } }"#;
@@ -1431,27 +1462,23 @@ fn a_column_entering_or_leaving_an_enum_is_cast_both_ways(engine: &TestEngine) {
     let (up, down) = up_and_down(&entering);
     const CHANGED: &str = "modify column mood";
     assert_eq!(steps(up), [CHANGED; 4]);
-    assert_eq!(
-        steps(down),
-        [CHANGED, CHANGED, CHANGED, CHANGED, "drop enum mood"]
-    );
+    assert_eq!(steps(down), [CHANGED; 4]);
     assert!(up.contains(&to_enum), "{up}");
     assert!(down.contains(to_text), "{down}");
     assert!(up.contains(SQLITE_CANNOT_MODIFY) && down.contains(SQLITE_CANNOT_MODIFY));
-    // The cast is written before the type goes.
-    assert!(down.rfind("rebuild_table").unwrap() < down.find("drop_enum_type").unwrap());
 
     let dir = TempDir::new();
     let (entities, path) = applied_models(&dir, &[("mug", enum_column_model)], engine);
     let before = written(&path).len();
     write_and_run(&entities, &path, &[("mug", plain_column)], true, engine);
-    assert_eq!(written(&path)[before..], ["alter_mug_table"]);
+    // The cast comes before the type goes.
+    assert_eq!(
+        written(&path)[before..],
+        ["alter_mug_table", "drop_mood_enum"]
+    );
     let leaving = migration(&path, "alter_mug_table");
     let (up, down) = up_and_down(&leaving);
-    assert_eq!(
-        steps(up),
-        [CHANGED, CHANGED, CHANGED, CHANGED, "drop enum mood"]
-    );
+    assert_eq!(steps(up), [CHANGED; 4]);
     assert_eq!(steps(down), [CHANGED; 4]);
     assert!(up.contains(to_text), "{up}");
     assert!(down.contains(&to_enum), "{down}");

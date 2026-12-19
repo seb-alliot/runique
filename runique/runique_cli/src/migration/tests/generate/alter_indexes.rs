@@ -18,7 +18,7 @@ fn alter_add_unique_index_up_creates_down_drops() {
     assert!(up.contains(r#".name("idx_t_email")"#), "up:\n{up}");
     assert!(up.contains(".unique()"), "unique index:\n{up}");
     assert!(
-        down.contains(r#".drop_index(Index::drop().name("idx_t_email")"#),
+        down.contains(r#"runtime::drop_index(manager, "t", "idx_t_email")"#),
         "down:\n{down}"
     );
 }
@@ -36,7 +36,7 @@ fn alter_drop_index_up_drops_down_recreates() {
     let sql = alter_file("t", &diff);
     let (up, down) = up_down(&sql);
     assert!(
-        up.contains(r#".drop_index(Index::drop().name("idx_t_slug")"#),
+        up.contains(r#"runtime::drop_index(manager, "t", "idx_t_slug")"#),
         "up:\n{up}"
     );
     assert!(down.contains(".create_index("), "down:\n{down}");

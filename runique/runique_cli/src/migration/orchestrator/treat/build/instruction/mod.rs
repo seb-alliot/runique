@@ -18,7 +18,7 @@ use crate::migration::{
         self, Order,
         enum_type::{create::CreateEnumType, delete::DeleteEnumType, rename::RenameEnumType},
         enum_value::{create::CreateEnumValue, delete::DeleteEnumValue, rename::RenameEnumValue},
-        key::fk_constraint_name,
+        table::rename::RenameTable,
     },
     types::{EnumStorage, ParsedColumn, ParsedFk, ParsedIndex, ParsedSchema},
     utils::{
@@ -29,17 +29,15 @@ use crate::migration::{
 
 mod borrowed;
 mod chain;
-mod guard;
 mod write;
 
 use borrowed::borrowed;
 pub(crate) use chain::chain;
-use guard::guard;
 pub(crate) use write::write;
 
 /// Which file an instruction is written for: a migration, which runs, or a
 /// snapshot, which `parser/seaorm.rs` reads back and so keeps to plain
-/// statements (keys apart from their table, no check around an index).
+/// statements (keys apart from their table, an index dropped by SeaORM).
 #[derive(Clone, Copy)]
 pub(crate) enum File {
     Migration,
@@ -54,30 +52,32 @@ pub(crate) enum Instruction {
 }
 
 pub(crate) enum Create {
+    /// `renamed`: the tables that have another name at that moment than the
+    /// one `schema` points to.
     Table {
         schema: ParsedSchema,
         forward: Vec<ParsedFk>,
+        renamed: Vec<RenameTable>,
         file: File,
     },
     Column {
         table: String,
         column: ParsedColumn,
     },
+    /// `target`: the name the table it points to has at that moment.
     Key {
         table: String,
         name: String,
         key: ParsedFk,
+        target: String,
         file: File,
     },
     /// Each key with the table it starts from.
     CycleKeys {
         keys: Vec<(String, ParsedFk)>,
     },
-    /// `named_for`: the table name the index is named for, the one it has,
-    /// had or will have.
     Index {
         table: String,
-        named_for: String,
         index: ParsedIndex,
         file: File,
     },
@@ -96,21 +96,20 @@ pub(crate) enum Delete {
         table: String,
         column: ParsedColumn,
     },
+    /// `target`: the name the table it points to has at that moment.
     Key {
         table: String,
         name: String,
         key: ParsedFk,
+        target: String,
         file: File,
     },
     /// Each key with the table it starts from.
     CycleKeys {
         keys: Vec<(String, ParsedFk)>,
     },
-    /// `named_for`: the table name the index is named for, the one it has,
-    /// had or will have.
     Index {
         table: String,
-        named_for: String,
         index: ParsedIndex,
         file: File,
     },
@@ -141,20 +140,19 @@ pub(crate) enum Rename {
         from: String,
         to: String,
     },
-    /// `from` and `to`: the (table, target) names the key is named for,
-    /// before and after. `target`: the name its target has at that moment.
+    /// `from` and `to`: the name of the key, before and after. `target`: the
+    /// name the table it points to has at that moment.
     Key {
         table: String,
-        from: (String, String),
-        to: (String, String),
+        from: String,
+        to: String,
         key: ParsedFk,
         target: String,
     },
-    /// `from` and `to`: the index, and the table name it is named for.
     Index {
         table: String,
-        from: (ParsedIndex, String),
-        to: (ParsedIndex, String),
+        from: ParsedIndex,
+        to: ParsedIndex,
     },
     EnumType(RenameEnumType),
     EnumValue(RenameEnumValue),
@@ -355,9 +353,10 @@ mod tests {
             Instruction::Create(Create::Table {
                 schema: d.schema.clone(),
                 forward: forward.iter().map(|key| (*key).clone()).collect(),
+                renamed: Vec::new(),
                 file: File::Migration
             }),
-            data::table::create::write(&d.schema, forward, File::Migration),
+            data::table::create::write(&d.schema, forward, &[], File::Migration),
             Order::CreateTable,
             Some(data::table::delete::write("books", false)),
             true
@@ -379,11 +378,17 @@ mod tests {
                 table: "books".into(),
                 name: key_name(),
                 key: key.clone(),
+                target: "authors".into(),
                 file: File::Migration
             }),
-            data::key::create::write("books", &key_name(), key),
+            data::key::create::write("books", &key_name(), key, "authors"),
             Order::CreateKeys,
-            Some(data::key::delete::write("books", &key_name())),
+            Some(data::key::delete::write(
+                "books",
+                &key_name(),
+                key,
+                "authors"
+            )),
             true
         );
         case!(
@@ -392,6 +397,7 @@ mod tests {
                 table: "books".into(),
                 name: key_name(),
                 key: key.clone(),
+                target: "authors".into(),
                 file: File::Snapshot
             }),
             data::key::create::snapshot_key("books", &key_name(), key),
@@ -413,30 +419,24 @@ mod tests {
             "create index",
             Instruction::Create(Create::Index {
                 table: "library".into(),
-                named_for: "books".into(),
                 index: fk_index.clone(),
                 file: File::Migration
             }),
-            data::index::create::write("library", Some("books"), fk_index),
+            data::index::create::write("library", fk_index),
             Order::CreateIndexes,
-            Some(data::index::delete::write(
-                "library",
-                Some("books"),
-                fk_index
-            )),
+            Some(data::index::delete::write("library", fk_index)),
             true
         );
         case!(
             "create index in a snapshot",
             Instruction::Create(Create::Index {
                 table: "library".into(),
-                named_for: "books".into(),
                 index: fk_index.clone(),
                 file: File::Snapshot
             }),
-            data::index::create::write("library", None, fk_index),
+            data::index::create::write("library", fk_index),
             Order::CreateIndexes,
-            Some(data::index::delete::write("library", None, fk_index)),
+            Some(data::index::delete::snapshot_index("library", fk_index)),
             true
         );
         case!(
@@ -500,11 +500,17 @@ mod tests {
                 table: "books".into(),
                 name: key_name(),
                 key: key.clone(),
+                target: "authors".into(),
                 file: File::Migration
             }),
-            data::key::delete::write("books", &key_name()),
+            data::key::delete::write("books", &key_name(), key, "authors"),
             Order::DeleteKeys,
-            Some(data::key::create::write("books", &key_name(), key)),
+            Some(data::key::create::write(
+                "books",
+                &key_name(),
+                key,
+                "authors"
+            )),
             true
         );
         case!(
@@ -513,6 +519,7 @@ mod tests {
                 table: "books".into(),
                 name: key_name(),
                 key: key.clone(),
+                target: "authors".into(),
                 file: File::Snapshot
             }),
             data::key::delete::snapshot_key("books", &key_name()),
@@ -534,30 +541,24 @@ mod tests {
             "delete index",
             Instruction::Delete(Delete::Index {
                 table: "library".into(),
-                named_for: "books".into(),
                 index: fk_index.clone(),
                 file: File::Migration
             }),
-            data::index::delete::write("library", Some("books"), fk_index),
+            data::index::delete::write("library", fk_index),
             Order::DeleteIndexes,
-            Some(data::index::create::write(
-                "library",
-                Some("books"),
-                fk_index
-            )),
+            Some(data::index::create::write("library", fk_index)),
             true
         );
         case!(
             "delete index in a snapshot",
             Instruction::Delete(Delete::Index {
                 table: "library".into(),
-                named_for: "books".into(),
                 index: fk_index.clone(),
                 file: File::Snapshot
             }),
-            data::index::delete::write("library", None, fk_index),
+            data::index::delete::snapshot_index("library", fk_index),
             Order::DeleteIndexes,
-            Some(data::index::create::write("library", None, fk_index)),
+            Some(data::index::create::write("library", fk_index)),
             true
         );
         case!(
@@ -640,23 +641,23 @@ mod tests {
             "rename key",
             Instruction::Rename(Rename::Key {
                 table: "library".into(),
-                from: ("books".into(), "authors".into()),
-                to: ("library".into(), "writers".into()),
+                from: key_name(),
+                to: "library_author_id_writers_fkey".into(),
                 key: key.clone(),
                 target: "authors".into()
             }),
             data::key::rename::write(
                 "library",
-                &fk_constraint_name("books", "author_id", "authors"),
-                ("library", "writers"),
+                "books_author_id_authors_fkey",
+                "library_author_id_writers_fkey",
                 key,
                 "authors"
             ),
             Order::RenameKeys,
             Some(data::key::rename::write(
                 "library",
-                &fk_constraint_name("library", "author_id", "writers"),
-                ("books", "authors"),
+                "library_author_id_writers_fkey",
+                "books_author_id_authors_fkey",
                 key,
                 "authors"
             )),
@@ -666,16 +667,12 @@ mod tests {
             "rename index",
             Instruction::Rename(Rename::Index {
                 table: "library".into(),
-                from: (fk_index.clone(), "books".into()),
-                to: (plain.clone(), "library".into())
+                from: fk_index.clone(),
+                to: plain.clone()
             }),
-            data::index::rename::write("library", (fk_index, "books"), (plain, "library")),
+            data::index::rename::write("library", fk_index, plain),
             Order::RenameIndexes,
-            Some(data::index::rename::write(
-                "library",
-                (plain, "library"),
-                (fk_index, "books")
-            )),
+            Some(data::index::rename::write("library", plain, fk_index)),
             true
         );
         case!(
@@ -730,46 +727,31 @@ mod tests {
             }
             for (i, a) in cases.iter().enumerate() {
                 for b in &cases[i + 1..] {
+                    // Created the same way in both files; only its drop
+                    // differs, which `inverse` covers.
+                    if (a.name, b.name) == ("create index", "create index in a snapshot") {
+                        continue;
+                    }
                     assert_ne!(a.written, b.written, "{} / {}", a.name, b.name);
                 }
             }
         });
     }
 
-    // `guard` gives the check of a key's own index to a migration and not to a
-    // snapshot: the same index is wrapped in one and plain in the other.
+    // An index is dropped through the runtime in a migration, by a plain
+    // statement in a snapshot.
     #[test]
-    fn a_snapshot_writes_an_index_without_the_mysql_check() {
+    fn an_index_is_dropped_differently_in_a_migration_and_in_a_snapshot() {
         let d = Data::new();
-        for (make, name) in [
-            (
-                (|d: &Data, file| {
-                    write(&Instruction::Create(Create::Index {
-                        table: "library".into(),
-                        named_for: "books".into(),
-                        index: d.fk_index.clone(),
-                        file,
-                    }))
-                }) as fn(&Data, File) -> String,
-                "create",
-            ),
-            (
-                |d, file| {
-                    write(&Instruction::Delete(Delete::Index {
-                        table: "library".into(),
-                        named_for: "books".into(),
-                        index: d.fk_index.clone(),
-                        file,
-                    }))
-                },
-                "delete",
-            ),
-        ] {
-            let migration = make(&d, File::Migration);
-            let snapshot = make(&d, File::Snapshot);
-            assert!(migration.contains("backs_fk"), "{name}: {migration}");
-            assert!(!snapshot.contains("backs_fk"), "{name}: {snapshot}");
-        }
+        let dropped = |file| {
+            write(&Instruction::Delete(Delete::Index {
+                table: "library".into(),
+                index: d.fk_index.clone(),
+                file,
+            }))
+        };
+        assert!(dropped(File::Migration).contains("runtime::drop_index("));
+        assert!(!dropped(File::Snapshot).contains("runtime"));
     }
 
     // A key in a migration is created whole, in a snapshot as a plain statement.
@@ -806,17 +788,17 @@ mod tests {
             CreateEnumTypes,
             RenameEnumTypes,
             CreateEnumValues,
-            CreateTable,
             RenameTable,
+            CreateTable,
             RenameIndexes,
             RenameKeys,
-            RenameColumns,
-            DeleteIndexes,
             DeleteKeys,
+            DeleteIndexes,
+            RenameColumns,
             ModifyColumns,
             CreateColumns,
-            CreateKeys,
             CreateIndexes,
+            CreateKeys,
             CreateCycleKeys,
             RenameEnumValues,
             DeleteEnumValues,

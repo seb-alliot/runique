@@ -5,6 +5,10 @@
 // paths they had when they lived in `runique`: the command's own copies, so
 // that it builds without the framework. `table_runique` is the copy of the
 // framework's tables, one file per table.
+// The generated migrations call the crate by its name: the tests run them here.
+#[cfg(test)]
+extern crate self as runique_cli;
+
 pub(crate) mod atomic;
 pub mod create_superuser;
 pub mod db;

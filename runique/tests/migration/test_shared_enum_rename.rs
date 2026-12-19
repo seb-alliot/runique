@@ -63,7 +63,7 @@ fn the_rename_is_written_once_for_the_enum_with_every_place() {
     let (previous, declared) = (previous_enums(&before, &[]), enums_of_schemas(&after));
     let renamed = RenameFound::collect_enums(&previous, &declared);
     let created = CreateFound::collect_enums(&previous, &declared, &renamed);
-    let deleted = DeleteFound::collect_enums(&previous, &declared, &renamed);
+    let deleted = DeleteFound::collect_enums(&previous, &declared, &renamed, &[]);
     assert_eq!(renamed.0.len(), 1, "{renamed:?}");
     assert!(created.0.is_empty() && deleted.0.is_empty());
     let values = renamed.enum_values("genre");

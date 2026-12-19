@@ -657,9 +657,9 @@ fn identifier_lengths_at_the_postgres_limit() {
         })])
     };
     assert!(long_names(created(63).0.iter()).is_empty());
-    assert!(created(63).treat().validate(KeySupport::InPlace).is_ok());
+    assert!(created(63).treat().validate().is_ok());
     assert_eq!(long_names(created(64).0.iter()).len(), 2);
-    assert!(created(64).treat().validate(KeySupport::InPlace).is_err());
+    assert!(created(64).treat().validate().is_err());
 }
 
 /// In a cycle of new tables, the key to a table created later waits for
@@ -747,6 +747,17 @@ fn an_extend_change_enters_the_plan_with_its_module_and_no_snapshot() {
     assert!(empty.files.is_empty() && empty.lib_modules.is_empty());
 }
 
+/// The migrations a run on `state` writes for a database that keeps its
+/// enums as `storage`: the name of each module and its content.
+pub(crate) fn files_of(state: &ReadState, storage: EnumStorage) -> Result<Vec<(String, String)>> {
+    let diff = answers_of(state, storage)?;
+    let sorted = SortOrder::of(state, &diff);
+    Ok(run_files("20260101_000000", &diff, &sorted, storage)
+        .into_iter()
+        .map(|(changes, module)| (module, changes.content(storage)))
+        .collect())
+}
+
 /// The files of a run on `sorted` and `diff` as the build writes them under
 /// `migrations_path`: named with the date the tests of the plans use, each
 /// tagged as waiting and starting from the last migration of
@@ -758,7 +769,7 @@ fn built(
     starting_points: &[String],
 ) -> Plan {
     written_from(
-        run_files("20260101_000000", diff, sorted),
+        run_files("20260101_000000", diff, sorted, EnumStorage::Database),
         migrations_path,
         starting_points,
     )
@@ -1686,19 +1697,6 @@ fn everything(dir: &TempDir) -> Vec<(String, String)> {
         .collect()
 }
 
-/// Whether `error` is the refusal of a key added to or taken off an
-/// existing table under SQLite: what the other engines write is not
-/// written there.
-fn is_sqlite_key_refusal(error: &anyhow::Error) -> bool {
-    error.chain().any(|cause| {
-        cause
-            .downcast_ref::<crate::utils::Refusal>()
-            .is_some_and(|refusal| {
-                refusal.key == runique_i18n::keys::cli::makemigrations::error::SQLITE_KEY_CHANGE
-            })
-    })
-}
-
 /// A run that changes destructive elements, without `--force`.
 fn assert_needs_force(error: &anyhow::Error) {
     assert_eq!(
@@ -2608,12 +2606,6 @@ fn the_key_of_a_table_that_stays_is_removed_before_the_drop(engine: &TestEngine)
 
     fs::remove_file(format!("{entities}/categorie.rs")).unwrap();
     fs::write(format!("{entities}/menu.rs"), MENUS_ALONE).unwrap();
-    // Under SQLite, the key of `menus` can't go before the table is rebuilt.
-    if let DatabaseEngine::SQLite = engine.engine {
-        let error = run_on(&entities, &path, true, engine).unwrap_err();
-        assert!(is_sqlite_key_refusal(&error), "{error}");
-        return;
-    }
     run_on(&entities, &path, true, engine).unwrap();
 
     let order = run_order(&path);
@@ -2631,7 +2623,7 @@ fn the_key_of_a_table_that_stays_is_removed_before_the_drop(engine: &TestEngine)
         .unwrap()
         .1;
     assert!(
-        alter.contains("runtime::drop_foreign_key(manager, \"menus\""),
+        alter.contains("runtime::remove_foreign_key(\n            manager,\n            \"menus\""),
         "{alter}"
     );
 }
@@ -3111,7 +3103,7 @@ fn a_renamed_table_is_one_alteration_and_loses_nothing(engine: &TestEngine) {
             .any(|(name, _)| name.contains("_drop_") || name.ends_with("_create_bakery_table.rs")),
         "{files:?}"
     );
-    let alter = generated_file(&path, "_alter_bakery_table.rs");
+    let alter = generated_file(&path, "_rename_bakery_table.rs");
     assert!(has_marker(&alter, WAIT_MIGRATION));
     assert_eq!(renamed_table(&alter), Some("shop"));
     let (up, down) = up_and_down(&alter);
@@ -3138,7 +3130,7 @@ fn the_indexes_and_keys_of_a_renamed_table_take_its_name(engine: &TestEngine) {
     fs::write(format!("{entities}/shop.rs"), BAKERY).unwrap();
     run_on(&entities, &path, false, engine).unwrap();
 
-    let alter = generated_file(&path, "_alter_bakery_table.rs");
+    let alter = generated_file(&path, "_rename_bakery_table.rs");
     let (up, down) = up_and_down(&alter);
     // The index of the model, and the one of its key.
     for index in ["city", "owner_id"] {
@@ -3147,11 +3139,18 @@ fn the_indexes_and_keys_of_a_renamed_table_take_its_name(engine: &TestEngine) {
             .find(&format!(r#".name("{new}")"#))
             .expect("created in up");
         let dropped = up
-            .find(&format!(r#".name("{old}")"#))
+            .find(&format!(
+                r#"runtime::drop_index(manager, "bakery", "{old}")"#
+            ))
             .expect("dropped in up");
         assert!(created < dropped, "the new index before the old one goes");
         assert!(down.contains(&format!(r#".name("{old}")"#)), "{down}");
-        assert!(down.contains(&format!(r#".name("{new}")"#)), "{down}");
+        assert!(
+            down.contains(&format!(
+                r#"runtime::drop_index(manager, "bakery", "{new}")"#
+            )),
+            "{down}"
+        );
     }
     // Every index statement runs on the table as it is called at that moment.
     assert!(!up.contains(r#".table(Alias::new("shop"))"#), "{up}");
@@ -3174,12 +3173,8 @@ fn the_indexes_and_keys_of_a_renamed_table_take_its_name(engine: &TestEngine) {
         ),
         "{down}"
     );
-    for refused_on_sqlite in [
-        "key_changes_supported",
-        "drop_foreign_key",
-        "add_foreign_key",
-    ] {
-        assert!(!alter.contains(refused_on_sqlite), "{alter}");
+    for other_key in ["remove_foreign_key", "add_foreign_key"] {
+        assert!(!alter.contains(other_key), "{alter}");
     }
 
     // In `up` the table is renamed first, in `down` last.
@@ -3224,14 +3219,13 @@ fn the_key_of_a_table_pointing_to_a_renamed_one_follows(engine: &TestEngine) {
         "{down}"
     );
     assert!(!product.contains("rename_table"), "{product}");
-    assert!(!product.contains("key_changes_supported"), "{product}");
     // Its own index doesn't hold the renamed table's name: left alone.
     assert!(!product.contains("create_index") && !product.contains("drop_index"));
 
     let order = run_order(&path);
     let at = |kind: &str| order.iter().position(|m| m.ends_with(kind)).unwrap();
     assert!(
-        at("_alter_bakery_table") < at("_alter_product_table"),
+        at("_rename_bakery_table") < at("_alter_product_table"),
         "{order:?}"
     );
 }
@@ -3265,6 +3259,53 @@ fn an_applied_rename_moves_the_snapshot_and_is_not_generated_again(engine: &Test
 }
 on_every_engine!(an_applied_rename_moves_the_snapshot_and_is_not_generated_again);
 
+const LEFT: &str =
+    r#"model! { Left, table: "left_side", pk: id => i32, { weight: int [required] } }"#;
+const RIGHT: &str =
+    r#"model! { Right, table: "right_side", pk: id => i32, { label: text [required] } }"#;
+
+// Two tables exchange their names: once applied, each snapshot is the one of
+// the table that has the name now, and nothing is found again.
+fn tables_that_exchange_their_names_are_recorded_under_the_new_ones(engine: &TestEngine) {
+    let dir = TempDir::new();
+    let (entities, path) = project(&dir);
+    fs::write(format!("{entities}/left.rs"), LEFT).unwrap();
+    fs::write(format!("{entities}/right.rs"), RIGHT).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
+    applied(&entities, &path, engine);
+
+    let exchanged = |model: &str, from: &str, to: &str| {
+        model.replace(
+            &format!(r#"table: "{from}""#),
+            &format!(r#"table: "{to}", changed_from: "{from}""#),
+        )
+    };
+    fs::write(
+        format!("{entities}/left.rs"),
+        exchanged(LEFT, "left_side", "right_side"),
+    )
+    .unwrap();
+    fs::write(
+        format!("{entities}/right.rs"),
+        exchanged(RIGHT, "right_side", "left_side"),
+    )
+    .unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
+    applied(&entities, &path, engine);
+
+    for (table, column) in [("right_side", "weight"), ("left_side", "label")] {
+        let columns = parse_create_file(&snapshot_file_path(&path, table))
+            .unwrap()
+            .columns;
+        assert_eq!(columns.len(), 1, "{table}");
+        assert_eq!(columns[0].name, column, "{table}");
+    }
+    let settled = everything(&dir);
+    run_on(&entities, &path, true, engine).unwrap();
+    assert_eq!(everything(&dir), settled);
+}
+on_every_engine!(tables_that_exchange_their_names_are_recorded_under_the_new_ones);
+
 // Without the declaration the same change is a table dropped and another
 // created: blocked without `--force`, and nothing is written.
 fn a_table_name_changed_without_saying_so_is_a_drop_and_a_creation(engine: &TestEngine) {
@@ -3273,13 +3314,9 @@ fn a_table_name_changed_without_saying_so_is_a_drop_and_a_creation(engine: &Test
     let before = everything(&dir);
 
     fs::write(format!("{entities}/shop.rs"), BAKERY_UNDECLARED).unwrap();
-    // The list (`shop: DROP TABLE`) goes to the console. Under SQLite, the
-    // key of `product` moved to `bakery` stops the run first.
+    // The list (`shop: DROP TABLE`) goes to the console.
     let error = run_on(&entities, &path, false, engine).unwrap_err();
-    match engine.engine {
-        DatabaseEngine::SQLite => assert!(is_sqlite_key_refusal(&error), "{error}"),
-        DatabaseEngine::PostgreSQL | DatabaseEngine::MySQL => assert_needs_force(&error),
-    }
+    assert_needs_force(&error);
 
     let after: Vec<_> = everything(&dir)
         .into_iter()
@@ -3293,9 +3330,9 @@ fn a_table_name_changed_without_saying_so_is_a_drop_and_a_creation(engine: &Test
 }
 on_every_engine!(a_table_name_changed_without_saying_so_is_a_drop_and_a_creation);
 
-// A rename and a real change in the same run: both are in the one file, the
-// change under the table's new name.
-fn a_rename_and_a_change_share_the_file_of_the_table(engine: &TestEngine) {
+// A rename and a real change in the same run: the rename first, with every
+// other rename of the run, then the change under the table's new name.
+fn a_table_renamed_and_changed_has_a_file_for_each(engine: &TestEngine) {
     let dir = TempDir::new();
     let (entities, path) = shop_project(&dir, engine);
 
@@ -3309,17 +3346,25 @@ fn a_rename_and_a_change_share_the_file_of_the_table(engine: &TestEngine) {
     .unwrap();
     run_on(&entities, &path, false, engine).unwrap();
 
+    let renaming = generated_file(&path, "_rename_bakery_table.rs");
+    assert!(!renaming.contains("add_column"), "{renaming}");
     let alter = generated_file(&path, "_alter_bakery_table.rs");
     let (up, _) = up_and_down(&alter);
-    assert!(up.find("rename_table").unwrap() < up.find("add_column").unwrap());
     assert!(up.contains(r#"Alias::new("phone")"#), "{up}");
+    assert!(!up.contains("rename_table"), "{up}");
+    let order = run_order(&path);
+    let at = |kind: &str| order.iter().position(|m| m.ends_with(kind)).unwrap();
+    assert!(
+        at("_rename_bakery_table") < at("_alter_bakery_table"),
+        "{order:?}"
+    );
     assert!(
         !generated(&path)
             .iter()
             .any(|(name, _)| name.ends_with("_alter_shop_table.rs"))
     );
 }
-on_every_engine!(a_rename_and_a_change_share_the_file_of_the_table);
+on_every_engine!(a_table_renamed_and_changed_has_a_file_for_each);
 
 const BOOK_GENRES: &str = r#"model! { Book, table: "books", pk: id => i32, enums: { Genre: [Roman, Policier] },
     { title: text [required], genres: checkbox [enum(Genre)] } }"#;
@@ -3371,7 +3416,7 @@ fn a_list_table_follows_its_model_and_its_field(engine: &TestEngine) {
         let dir = TempDir::new();
         let path = renamed_list(&dir, &model, engine);
 
-        let list = generated_file(&path, &format!("_alter_{table}_table.rs"));
+        let list = generated_file(&path, &format!("_rename_{table}_table.rs"));
         assert_eq!(renamed_table(&list), Some("books_genres"), "{table}");
         let (up, _) = up_and_down(&list);
         assert!(
@@ -3385,7 +3430,7 @@ fn a_list_table_follows_its_model_and_its_field(engine: &TestEngine) {
             "{up}"
         );
         assert!(
-            up.contains(r#".name("books_genres_owner_id_value_uniq")"#),
+            up.contains(r#""books_genres_owner_id_value_uniq")"#),
             "{up}"
         );
         assert!(!list.contains("drop_table") && !list.contains("create_table"));
@@ -3556,7 +3601,7 @@ fn a_rename_alone_leaves_the_diff_empty() {
         .iter()
         .map(|k| {
             (
-                k.key.old_table.as_str(),
+                k.key.old_name.as_str(),
                 k.key.old_target.as_str(),
                 k.key.key.to_table.as_str(),
                 k.key.target_at_run.as_str(),
@@ -3566,8 +3611,8 @@ fn a_rename_alone_leaves_the_diff_empty() {
     assert_eq!(
         keys,
         [
-            ("shop", "owner", "owner", "owner"),
-            ("shop", "shop", "bakery", "bakery")
+            ("shop_owner_id_owner_fkey", "owner", "owner", "owner"),
+            ("shop_shop_id_shop_fkey", "shop", "bakery", "bakery")
         ]
     );
     let renamed_indexes = diff.rename.indexes();
@@ -3621,11 +3666,11 @@ fn a_table_that_keeps_its_name_only_renames_its_keys_to_a_renamed_one() {
     assert_eq!(renamed_keys.len(), 1);
     assert_eq!(
         (
-            renamed_keys[0].key.old_table.as_str(),
+            renamed_keys[0].key.old_name.as_str(),
             renamed_keys[0].key.old_target.as_str(),
             renamed_keys[0].key.key.from_column.as_str()
         ),
-        ("product", "shop", "shop_id")
+        ("product_shop_id_shop_fkey", "shop", "shop_id")
     );
     assert!(diff.rename.indexes().is_empty());
     assert!(diff.create.keys().is_empty() && diff.delete.keys().is_empty());
@@ -3678,10 +3723,7 @@ fn a_key_or_an_index_that_really_changed_is_left_to_the_diff() {
     // In the file, the key that goes still has the name of the former table.
     let alter = alter_file("bakery", &diff);
     let (up, down) = up_and_down(&alter);
-    assert!(
-        up.contains(r#""bakery", "shop_owner_id_owner_fkey")"#),
-        "{up}"
-    );
+    assert!(up.contains(r#".name("shop_owner_id_owner_fkey")"#), "{up}");
     assert!(
         up.contains(r#".name("bakery_owner_id_owner_fkey")"#),
         "{up}"
@@ -3691,29 +3733,9 @@ fn a_key_or_an_index_that_really_changed_is_left_to_the_diff() {
         "{down}"
     );
     assert!(
-        down.contains(r#""bakery", "bakery_owner_id_owner_fkey")"#),
+        down.contains(r#".name("bakery_owner_id_owner_fkey")"#),
         "{down}"
     );
-    // Keys are added and removed: the engine is asked first.
-    assert!(alter.contains("key_changes_supported"), "{alter}");
-}
-
-/// The keys of the table `table` to `targets`, renamed: `from` is the name
-/// the table had, when it is renamed itself.
-fn renamed_keys(table: &str, from: Option<&str>, targets: &[&str]) -> Vec<RenameKey> {
-    schema(table, targets)
-        .foreign_keys
-        .into_iter()
-        .map(|key| RenameKey {
-            table: table.to_string(),
-            key: crate::migration::types::RenamedKey {
-                old_table: from.unwrap_or(table).to_string(),
-                old_target: key.to_table.clone(),
-                target_at_run: key.to_table.clone(),
-                key,
-            },
-        })
-        .collect()
 }
 
 fn rename_of(from: &str, to: &str) -> RenameTable {
@@ -3723,74 +3745,57 @@ fn rename_of(from: &str, to: &str) -> RenameTable {
     }
 }
 
-// A renamed key names its target as it is called when the migration runs:
-// by its former name while the target isn't renamed yet.
+// A renamed key, and one that goes, name their target as it is called when
+// their migration runs: by its former name while it isn't renamed yet.
 #[test]
-fn a_renamed_key_names_its_target_as_it_is_at_that_moment() {
-    // `a` runs first: `b` still has its former name, `a` already its new one.
-    let renamed = [rename_of("a_old", "a"), rename_of("b_old", "b")];
-    let mut keys = [
-        renamed_keys("a", Some("a_old"), &["b", "a", "c"]),
-        renamed_keys("b", Some("b_old"), &["a"]),
-        renamed_keys("z", None, &["a", "b"]),
-    ]
-    .concat();
-
-    resolve_renamed_keys(&renamed, keys.iter_mut());
-
-    let targets: Vec<&str> = keys
-        .iter()
-        .map(|renamed| renamed.key.target_at_run.as_str())
-        .collect();
-    assert_eq!(targets, ["b_old", "a", "c", "a", "a", "b"]);
-}
-
-// A key that is new to a renamed table would be named for a target that
-// isn't there yet: refused when the target is created or renamed later in
-// the run, accepted otherwise.
-#[test]
-fn a_new_key_of_a_renamed_table_can_not_wait_for_its_target() {
-    let new_key = |table: &str, to: &str| CreateKey {
-        table: table.to_string(),
-        key: schema(table, &[to]).foreign_keys.remove(0),
+fn a_key_names_its_target_as_it_is_at_that_moment() {
+    let renames = [rename_of("a_old", "a"), rename_of("b_old", "b")];
+    // A schema as its snapshot has it: `a` and `b` under their former names,
+    // the columns under the ones they keep.
+    let named_before = |mut schema: ParsedSchema| {
+        let former = |name: &str| {
+            renames
+                .iter()
+                .find(|rename| rename.to == name)
+                .map_or(name.to_string(), |rename| rename.from.clone())
+        };
+        schema.table_name = former(&schema.table_name);
+        for key in &mut schema.foreign_keys {
+            key.to_table = former(&key.to_table);
+        }
+        schema
     };
-    let created = |table: &str| CreateTable {
-        table: schema(table, &[]),
+    let state = ReadState {
+        models: vec![
+            schema("a", &["b", "c"]),
+            schema("b", &["a"]),
+            schema("z", &["a"]),
+        ],
+        snapshots: vec![
+            named_before(schema("a", &["b", "c"])),
+            named_before(schema("b", &["a"])),
+            named_before(schema("z", &["a", "b"])),
+        ],
+        renames: renames
+            .iter()
+            .map(|rename| NameChange {
+                from: rename.from.clone(),
+                to: rename.to.clone(),
+            })
+            .collect(),
+        ..ReadState::default()
     };
-    let refused = |renamed: &[RenameTable], created: &[CreateTable], new_keys: &[CreateKey]| {
-        new_key_to_later_table(renamed, created, new_keys).map_err(|e| e.to_string())
+    let files = files_of(&state, EnumStorage::Text).unwrap();
+    let names: Vec<&str> = files.iter().map(|(module, _)| kind_of(module)).collect();
+    assert_eq!(names, ["rename_a_table", "rename_b_table", "alter_z_table"]);
+    let points_to = |file: usize, target: &str| {
+        files[file]
+            .1
+            .contains(&format!(r#".to(Alias::new("{target}")"#))
     };
-    let (a, b) = (rename_of("a_old", "a"), rename_of("b_old", "b"));
-
-    // To a table this run creates.
-    let error = refused(
-        std::slice::from_ref(&a),
-        &[created("n")],
-        &[new_key("a", "n")],
-    )
-    .unwrap_err();
-    assert_eq!(
-        error,
-        tf(
-            runique_i18n::keys::cli::makemigrations::error::RENAME_WITH_NEW_KEY,
-            &["a", "n"]
-        )
-    );
-    // To a table renamed later in the run.
-    assert!(refused(&[a.clone(), b.clone()], &[], &[new_key("a", "b")]).is_err());
-    // To a table renamed before, to itself, or to a table that doesn't move.
-    assert!(refused(&[a.clone(), b.clone()], &[], &[new_key("b", "a")]).is_ok());
-    assert!(refused(std::slice::from_ref(&a), &[], &[new_key("a", "a")]).is_ok());
-    assert!(refused(std::slice::from_ref(&a), &[], &[new_key("a", "c")]).is_ok());
-    // A table that keeps its name takes any new key: it runs after them all.
-    assert!(
-        refused(
-            std::slice::from_ref(&b),
-            &[created("n")],
-            &[new_key("z", "n"), new_key("y", "b")],
-        )
-        .is_ok()
-    );
+    assert!(points_to(0, "b_old") && points_to(0, "c") && !points_to(0, "b"));
+    assert!(points_to(1, "a") && !points_to(1, "a_old"));
+    assert!(points_to(2, "a") && points_to(2, "b") && !points_to(2, "b_old"));
 }
 
 // Renamed tables run before the tables created and the other alterations.
@@ -3863,7 +3868,6 @@ fn a_rename_giving_a_name_too_long_is_reported() {
         table: "bakery".into(),
         from: named_index("idx_shop_title", &["title"], false),
         to: named_index(&"i".repeat(64), &["title"], false),
-        named_for: "shop".into(),
     })]);
     assert_eq!(long_names(index_too_long.0.iter()).len(), 1);
     assert!(index_too_long.treat().validate().is_err());
@@ -3876,7 +3880,8 @@ fn renamed_key(table: &str, from: &str, target: &str) -> Rename {
     Rename::Key(RenameKey {
         table: table.to_string(),
         key: crate::migration::types::RenamedKey {
-            old_table: from.to_string(),
+            old_name: format!("{from}_owner_id_{target}_fkey"),
+            name: format!("{table}_owner_id_{target}_fkey"),
             old_target: key.to_table.clone(),
             target_at_run: key.to_table.clone(),
             key,
@@ -4193,8 +4198,8 @@ fn extend_diff(entities: &str, path: &str) -> (Vec<String>, Diff) {
     let renamed = RenameFound::collect(&state);
     let diff = Diff {
         create: created_of(CreateFound::collect(&state, &renamed).0),
-        update: updated_of(UpdateFound::collect(&state, &renamed).couples),
-        delete: deleted_of(DeleteFound::collect(&state, &renamed).0),
+        update: updated_of(UpdateFound::collect(&state, &renamed, EnumStorage::Text).couples),
+        delete: deleted_of(DeleteFound::collect(&state, &renamed, EnumStorage::Text).0),
         rename: RenameAnswer(renamed.treat().0),
         ..Diff::default()
     };
@@ -4691,6 +4696,16 @@ fn migration(path: &str, ending: &str) -> String {
     fs::read_to_string(format!("{path}/{module}.rs")).unwrap()
 }
 
+/// The migration that renames values of the enum `name`: the one that
+/// extends it, before the tables, where it is an object of the database; the
+/// one that rewrites the rows, after them, where it is text.
+fn renaming_values(engine: &TestEngine, name: &str) -> String {
+    match engine.engine {
+        DatabaseEngine::PostgreSQL => format!("extend_{name}_enum"),
+        DatabaseEngine::MySQL | DatabaseEngine::SQLite => format!("alter_{name}_enum"),
+    }
+}
+
 /// The values the snapshot of the enum `genre` holds, when there is one.
 fn genre_recorded(path: &str) -> Option<Vec<String>> {
     read_enum_snapshots(path)
@@ -4771,7 +4786,7 @@ fn an_applied_enum_is_recorded_and_not_migrated_again(engine: &TestEngine) {
 on_every_engine!(an_applied_enum_is_recorded_and_not_migrated_again);
 
 // A value renamed in an enum two columns use: one migration, the enum's,
-// after the tables, with one rename that names both columns. No table has a
+// with one rename that names both columns. No table has a
 // migration of its own.
 fn a_renamed_value_is_one_migration_of_the_enum_with_every_place(engine: &TestEngine) {
     let dir = TempDir::new();
@@ -4790,10 +4805,10 @@ fn a_renamed_value_is_one_migration_of_the_enum_with_every_place(engine: &TestEn
             "create_genre_enum",
             "create_books_table",
             "create_books_genres_table",
-            "alter_genre_enum"
+            &renaming_values(engine, "genre")
         ]
     );
-    let of_enum = migration(&path, "alter_genre_enum");
+    let of_enum = migration(&path, &renaming_values(engine, "genre"));
     let up = of_enum.split("async fn down").next().unwrap();
     assert_eq!(up.matches("rename_enum_value").count(), 1, "{of_enum}");
     assert!(
@@ -4920,14 +4935,17 @@ fn a_project_without_enum_snapshots_still_has_its_rename_found(engine: &TestEngi
 
     run_on(&entities, &path, false, engine).unwrap();
 
-    assert_eq!(migration_names(&path).last().unwrap(), "alter_genre_enum");
+    assert_eq!(
+        *migration_names(&path).last().unwrap(),
+        renaming_values(engine, "genre")
+    );
     assert_eq!(
         migration_names(&path).len(),
         4,
         "{:?}",
         migration_names(&path)
     );
-    let of_enum = migration(&path, "alter_genre_enum");
+    let of_enum = migration(&path, &renaming_values(engine, "genre"));
     assert!(
         of_enum.contains(r#"rename_enum_value(manager, "genre", "Roman", "Novel","#),
         "{of_enum}"
@@ -4988,9 +5006,9 @@ fn a_created_enum_and_an_added_value_run_before_the_tables(engine: &TestEngine) 
 on_every_engine!(a_created_enum_and_an_added_value_run_before_the_tables);
 
 // A value added and made the default of its column, beside one renamed: the
-// enum has the value before the table's default names it, and the rename
-// comes after the table. Two migrations of one enum, the second starting
-// from the first.
+// enum has the value before the table's default names it. Where the enum is
+// text, the rename rewrites the rows after the table's migration: two
+// migrations of one enum, the second starting from the first.
 fn an_added_value_comes_before_the_table_that_takes_it_as_default(engine: &TestEngine) {
     let dir = TempDir::new();
     let (entities, path) = books_applied(&dir, engine);
@@ -5010,14 +5028,19 @@ fn an_added_value_comes_before_the_table_that_takes_it_as_default(engine: &TestE
 
     run_on(&entities, &path, false, engine).unwrap();
 
-    assert_eq!(
-        migration_names(&path)[3..],
-        ["extend_genre_enum", "alter_books_table", "alter_genre_enum"]
-    );
-    let added = lib_modules(&path).unwrap()[3].clone();
-    let values = migration(&path, "alter_genre_enum");
-    assert_eq!(started_from(&values), Some(added.as_str()));
-    assert!(!values.contains("add_enum_value"), "{values}");
+    let files: &[&str] = match engine.engine {
+        DatabaseEngine::PostgreSQL => &["extend_genre_enum", "alter_books_table"],
+        DatabaseEngine::MySQL | DatabaseEngine::SQLite => {
+            &["extend_genre_enum", "alter_books_table", "alter_genre_enum"]
+        }
+    };
+    assert_eq!(migration_names(&path)[3..], *files);
+    let values = migration(&path, files[files.len() - 1]);
+    if files.len() == 3 {
+        let added = lib_modules(&path).unwrap()[3].clone();
+        assert_eq!(started_from(&values), Some(added.as_str()));
+        assert!(!values.contains("add_enum_value"), "{values}");
+    }
     let of_table = migration(&path, "alter_books_table");
     assert!(of_table.contains(r#".default("Essai")"#), "{of_table}");
 
@@ -5027,7 +5050,7 @@ fn an_added_value_comes_before_the_table_that_takes_it_as_default(engine: &TestE
         ["Novel", "Policier", "Essai"]
     );
     run_on(&entities, &path, false, engine).unwrap();
-    assert_eq!(migration_names(&path).len(), 6);
+    assert_eq!(migration_names(&path).len(), 3 + files.len());
 }
 on_every_engine!(an_added_value_comes_before_the_table_that_takes_it_as_default);
 
@@ -5180,9 +5203,9 @@ fn a_renamed_enum_with_a_renamed_value_is_two_migrations(engine: &TestEngine) {
 
     assert_eq!(
         migration_names(&path)[3..],
-        ["rename_category_enum", "alter_category_enum"]
+        ["rename_category_enum", &renaming_values(engine, "category")]
     );
-    let values = migration(&path, "alter_category_enum");
+    let values = migration(&path, &renaming_values(engine, "category"));
     // The second starts from the first: two migrations of one enum that
     // started from the same point would be taken for a parallel change.
     let renaming = lib_modules(&path).unwrap()[3].clone();
@@ -5307,11 +5330,12 @@ fn a_value_renamed_with_its_column_names_the_column_as_it_is_by_then(engine: &Te
 
     run_on(&entities, &path, false, engine).unwrap();
 
-    assert_eq!(
-        migration_names(&path)[3..],
-        ["alter_books_table", "alter_genre_enum"]
-    );
-    let of_enum = migration(&path, "alter_genre_enum");
+    let order = match engine.engine {
+        DatabaseEngine::PostgreSQL => ["extend_genre_enum", "alter_books_table"],
+        DatabaseEngine::MySQL | DatabaseEngine::SQLite => ["alter_books_table", "alter_genre_enum"],
+    };
+    assert_eq!(migration_names(&path)[3..], order);
+    let of_enum = migration(&path, &renaming_values(engine, "genre"));
     assert!(
         of_enum.contains(r#"&[("books", "style"), ("books_genres", "value")]"#),
         "{of_enum}"
@@ -5339,14 +5363,15 @@ fn a_value_renamed_with_its_table_names_the_table_as_it_is_by_then(engine: &Test
     run_on(&entities, &path, false, engine).unwrap();
 
     let written = migration_names(&path);
-    assert_eq!(written.last().unwrap(), "alter_genre_enum");
-    assert!(
-        written[3..written.len() - 1]
-            .iter()
-            .all(|name| name.ends_with("_table")),
-        "{written:?}"
-    );
-    let of_enum = migration(&path, "alter_genre_enum");
+    let tables = ["rename_library_table", "rename_library_genres_table"];
+    let order = match engine.engine {
+        DatabaseEngine::PostgreSQL => ["extend_genre_enum", tables[0], tables[1]],
+        DatabaseEngine::MySQL | DatabaseEngine::SQLite => {
+            [tables[0], tables[1], "alter_genre_enum"]
+        }
+    };
+    assert_eq!(written[3..], order);
+    let of_enum = migration(&path, &renaming_values(engine, "genre"));
     assert!(
         of_enum.contains(r#"&[("library", "genre"), ("library_genres", "value")]"#),
         "{of_enum}"
@@ -5407,8 +5432,11 @@ fn the_enum_of_an_extension_has_its_own_migrations(engine: &TestEngine) {
     .unwrap();
     run_on(&entities, &path, false, engine).unwrap();
 
-    assert_eq!(migration_names(&path).last().unwrap(), "alter_statut_enum");
-    let of_enum = migration(&path, "alter_statut_enum");
+    assert_eq!(
+        *migration_names(&path).last().unwrap(),
+        renaming_values(engine, "statut")
+    );
+    let of_enum = migration(&path, &renaming_values(engine, "statut"));
     assert!(
         of_enum.contains(
             r#"runtime::rename_enum_value(manager, "statut", "Actif", "Active", &[("eihwaz_users", "statut")]).await?;"#
@@ -5596,7 +5624,7 @@ fn a_value_changed_from_another_is_a_rename_and_nothing_else(engine: &TestEngine
 
     run_on(&entities, &path, false, engine).unwrap();
 
-    let of_enum = migration(&path, "alter_genre_enum");
+    let of_enum = migration(&path, &renaming_values(engine, "genre"));
     let (up, down) = up_and_down(&of_enum);
     assert!(
         up.contains(
@@ -5654,7 +5682,7 @@ fn a_waiting_migration_of_an_enum_stops_the_next_run(engine: &TestEngine) {
     )
     .unwrap();
     run_on(&entities, &path, false, engine).unwrap();
-    let first = migration(&path, "alter_genre_enum");
+    let first = migration(&path, &renaming_values(engine, "genre"));
     assert_eq!(
         migration_names(&path).len(),
         4,
@@ -5669,7 +5697,7 @@ fn a_waiting_migration_of_an_enum_stops_the_next_run(engine: &TestEngine) {
     .unwrap();
     let error = run_on(&entities, &path, false, engine).unwrap_err();
     assert_waiting(&error, &marked(&path));
-    assert_eq!(migration(&path, "alter_genre_enum"), first);
+    assert_eq!(migration(&path, &renaming_values(engine, "genre")), first);
 
     fs::write(
         format!("{entities}/book.rs"),
@@ -5772,12 +5800,21 @@ fn a_dropped_table_brings_its_enum_back_with_the_values_it_has(engine: &TestEngi
 
     run_on(&entities, &path, true, engine).unwrap();
 
-    let dropping = migration(&path, "drop_books_table");
-    let down = dropping.split("async fn down").nth(1).unwrap();
-    assert!(
+    // The enum has its own file, the last in `up` and the first in `down`.
+    assert_eq!(migration_names(&path).last().unwrap(), "drop_genre_enum");
+    let dropping = migration(&path, "drop_genre_enum");
+    let (up, down) = up_and_down(&dropping);
+    let of_type = matches!(engine.engine, DatabaseEngine::PostgreSQL);
+    assert_eq!(
+        up.contains(r#"runtime::drop_enum_type(manager, "genre").await?;"#),
+        of_type,
+        "{dropping}"
+    );
+    assert_eq!(
         down.contains(
             r#"runtime::create_enum_type(manager, "genre", &["Roman", "Policier", "Essai"]).await?;"#
         ),
+        of_type,
         "{dropping}"
     );
 }
@@ -6084,6 +6121,110 @@ fn a_column_with_something_to_put_in_the_rows_asks_nothing(engine: &TestEngine) 
 }
 on_every_engine!(a_column_with_something_to_put_in_the_rows_asks_nothing);
 
+/// `users` applied with `before` as its third field, which becomes `after`.
+fn users_change(dir: &TempDir, engine: &TestEngine, before: &str, after: &str) -> (String, String) {
+    let (entities, path) = project(dir);
+    let with = |field: &str| {
+        let user = USERS.replace(
+            "email: text [required],",
+            &format!("email: text [required], {field},"),
+        );
+        assert_ne!(user, USERS);
+        user
+    };
+    fs::write(format!("{entities}/user.rs"), with(before)).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
+    applied(&entities, &path, engine);
+    fs::write(format!("{entities}/user.rs"), with(after)).unwrap();
+    (entities, path)
+}
+
+// A nullable column becomes required: its rows without a value take the one
+// given, or the default, before the column is made required, and the rows
+// that have one keep it. A unique column takes no common value: the
+// developer has filled it, and nothing is written in its rows.
+fn a_column_made_required_fills_its_empty_rows(engine: &TestEngine) {
+    let only_empty = r#".and_where(Expr::col(Alias::new("age")).is_null())"#;
+    for (before, after, given, filled) in [
+        (
+            "age: int [nullable]",
+            "age: int [required]",
+            Some("18"),
+            Some("Expr::val(18i64)"),
+        ),
+        (
+            "age: text [nullable]",
+            "age: int [required]",
+            Some("18"),
+            Some("Expr::val(18i64)"),
+        ),
+        (
+            "age: int [nullable]",
+            "age: int [required, default: 21]",
+            None,
+            Some("Expr::val(21i64)"),
+        ),
+        (
+            "age: int [nullable, unique]",
+            "age: int [required, unique]",
+            None,
+            None,
+        ),
+    ] {
+        nothing_applied(engine);
+        let dir = TempDir::new();
+        let (entities, path) = users_change(&dir, engine, before, after);
+        assert_needs_force(&run_on(&entities, &path, false, engine).unwrap_err());
+
+        let (done, asked) = match given {
+            Some(value) => run_giving(&entities, &path, engine, &[("age", value)]),
+            None => run_answering(&entities, &path, engine, &["users"]),
+        };
+        done.unwrap();
+
+        assert_eq!(asked, ["users"], "{after}");
+        let alter = migration(&path, "alter_users_table");
+        let (up, down) = alter.split_once("async fn down").unwrap();
+        match filled {
+            Some(value) => {
+                let at = |text: &str| up.find(text).unwrap_or_else(|| panic!("{text} in {up}"));
+                let set = at(&format!(r#".value(Alias::new("age"), {value})"#));
+                assert!(set < at(only_empty), "{up}");
+                assert!(set < at(".not_null()"), "{up}");
+            }
+            None => assert!(!up.contains("Query::update"), "{up}"),
+        }
+        assert!(!down.contains("Query::update"), "{down}");
+
+        applied(&entities, &path, engine);
+        let settled = generated(&path);
+        run_on(&entities, &path, false, engine).unwrap();
+        assert_eq!(generated(&path), settled, "nothing left to migrate");
+    }
+}
+on_every_engine!(a_column_made_required_fills_its_empty_rows);
+
+// Without a value its column takes, the table is set aside and the question
+// comes back on the next run.
+fn a_column_made_required_without_a_value_sets_its_table_aside(engine: &TestEngine) {
+    let nothing: &[(&str, &str)] = &[];
+    for given in [nothing, &[("age", "many")]] {
+        nothing_applied(engine);
+        let dir = TempDir::new();
+        let (entities, path) =
+            users_change(&dir, engine, "age: int [nullable]", "age: int [required]");
+        let before = generated(&path);
+
+        let (done, asked) = run_giving(&entities, &path, engine, given);
+        done.unwrap();
+
+        assert_eq!(asked, ["users"], "{given:?}");
+        assert_eq!(generated(&path), before, "{given:?}");
+        assert_needs_force(&run_on(&entities, &path, false, engine).unwrap_err());
+    }
+}
+on_every_engine!(a_column_made_required_without_a_value_sets_its_table_aside);
+
 // A framework table the database doesn't have yet has no rows: a required
 // column its `extend!{}` block adds asks nothing. Once it is there, it does.
 fn a_framework_table_still_to_come_has_no_row_to_fill(engine: &TestEngine) {
@@ -6137,14 +6278,6 @@ fn a_dropped_table_follows_the_refused_table_that_references_it(engine: &TestEng
     let before = generated(&path);
 
     let (done, asked) = run_answering(&entities, &path, engine, &["categories"]);
-    // Under SQLite, the key `menus` drops stops the run before any question.
-    if let DatabaseEngine::SQLite = engine.engine {
-        let error = done.unwrap_err();
-        assert!(is_sqlite_key_refusal(&error), "{error}");
-        assert!(asked.is_empty());
-        assert_eq!(generated(&path), before);
-        return;
-    }
     done.unwrap();
 
     assert_eq!(asked, ["menus"]);
@@ -6175,16 +6308,18 @@ fn a_table_keyed_to_a_refused_rename_follows_it(engine: &TestEngine) {
 }
 on_every_engine!(a_table_keyed_to_a_refused_rename_follows_it);
 
-// ── Keys of an existing table under SQLite ───────────────────────────────────
+// ── Keys of an existing table ────────────────────────────────────────────────
 
-// A key added to, or taken off, a table that exists: under SQLite the table
-// would have to be rebuilt, so `makemigrations` stops before the file is
-// written, `--force` or not, and names the table. The other engines change
-// the key in place.
-fn a_key_change_on_an_existing_table_is_refused_under_sqlite_only(engine: &TestEngine) {
-    for (before, after) in [
-        (MENUS_ALONE, MENUS_IN_CATEGORY),
-        (MENUS_IN_CATEGORY, MENUS_ALONE),
+// A key added to, or taken off, a table that exists is migrated under every
+// engine.
+fn a_key_change_on_an_existing_table_is_migrated(engine: &TestEngine) {
+    for (before, after, change) in [
+        (MENUS_ALONE, MENUS_IN_CATEGORY, "runtime::add_foreign_key("),
+        (
+            MENUS_IN_CATEGORY,
+            MENUS_ALONE,
+            "runtime::remove_foreign_key(",
+        ),
     ] {
         nothing_applied(engine);
         let dir = TempDir::new();
@@ -6194,35 +6329,14 @@ fn a_key_change_on_an_existing_table_is_refused_under_sqlite_only(engine: &TestE
         run_on(&entities, &path, false, engine).unwrap();
         applied(&entities, &path, engine);
         fs::write(format!("{entities}/menu.rs"), after).unwrap();
-        let untouched = generated(&path);
 
-        match engine.engine {
-            DatabaseEngine::SQLite => {
-                for force in [false, true] {
-                    let error = run_on(&entities, &path, force, engine).unwrap_err();
-                    assert_eq!(
-                        error.to_string(),
-                        tf(
-                            runique_i18n::keys::cli::makemigrations::error::SQLITE_KEY_CHANGE,
-                            &["menus"]
-                        ),
-                        "force: {force}"
-                    );
-                    assert_eq!(
-                        crate::utils::Refusal::about_of(&error),
-                        [crate::utils::About::Table("menus".into())]
-                    );
-                    assert_eq!(generated(&path), untouched, "force: {force}");
-                }
-            }
-            DatabaseEngine::PostgreSQL | DatabaseEngine::MySQL => {
-                run_on(&entities, &path, true, engine).unwrap();
-                assert_ne!(generated(&path), untouched);
-            }
-        }
+        run_on(&entities, &path, true, engine).unwrap();
+
+        let menus = generated_file(&path, "_alter_menus_table.rs");
+        assert!(up_and_down(&menus).0.contains(change), "{menus}");
     }
 }
-on_every_engine!(a_key_change_on_an_existing_table_is_refused_under_sqlite_only);
+on_every_engine!(a_key_change_on_an_existing_table_is_migrated);
 
 // A key on a table created in the run is written with the table: SQLite
 // creates it, nothing is refused.

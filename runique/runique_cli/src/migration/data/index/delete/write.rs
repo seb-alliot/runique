@@ -1,12 +1,12 @@
-use crate::migration::{data::index::guarded, types::ParsedIndex};
+use crate::migration::{
+    data::{runtime_call, text},
+    types::ParsedIndex,
+};
 
-/// `guard_for`: as for the creation of an index (see `guarded`).
-pub(crate) fn write(table: &str, guard_for: Option<&str>, index: &ParsedIndex) -> String {
-    let statement = format!(
-        "        manager\n            .drop_index(Index::drop().name(\"{}\").table(Alias::new(\"{table}\")).to_owned())\n            .await?;\n",
-        index.name
-    );
-    guarded(table, guard_for, index, statement)
+/// The index `index` dropped from the table `table`, through Runique
+/// (`migration::runtime`): MySQL may need it for a foreign key.
+pub(crate) fn write(table: &str, index: &ParsedIndex) -> String {
+    runtime_call("drop_index", &[text(table), text(&index.name)])
 }
 
 #[cfg(test)]
@@ -15,14 +15,10 @@ mod tests {
     use crate::migration::data::index::sample_index;
 
     #[test]
-    fn an_index_is_dropped_by_its_name_and_its_table() {
+    fn the_index_is_named_to_the_runtime_with_its_table() {
         assert_eq!(
-            write(
-                "library",
-                None,
-                &sample_index("idx_books_by_title", "title")
-            ),
-            "        manager\n            .drop_index(Index::drop().name(\"idx_books_by_title\").table(Alias::new(\"library\")).to_owned())\n            .await?;\n\n"
+            write("library", &sample_index("idx_books_by_title", "title")),
+            "        runique_cli::migration::runtime::drop_index(manager, \"library\", \"idx_books_by_title\").await?;\n\n"
         );
     }
 }

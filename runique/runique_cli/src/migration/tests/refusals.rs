@@ -609,8 +609,8 @@ const BAKERY_WITH_BOSS: &str = r#"model! { Bakery, table: "bakery", changed_from
     relations: { belongs_to: boss via boss_id [set_null] } }"#;
 
 // A renamed table that gets, in the same run, a key to a table of that run:
-// two steps. Once the target is applied, the rename and the key go together.
-fn a_rename_with_a_key_to_a_table_of_the_same_run_is_refused(engine: &TestEngine) {
+// its rename first, the target, then the key.
+fn a_renamed_table_takes_a_key_to_a_table_of_the_same_run(engine: &TestEngine) {
     let dir = TempDir::new();
     let (entities, path) = project(&dir);
     fs::write(format!("{entities}/shop.rs"), SHOP_ONLY).unwrap();
@@ -619,46 +619,89 @@ fn a_rename_with_a_key_to_a_table_of_the_same_run_is_refused(engine: &TestEngine
     fs::remove_file(format!("{entities}/shop.rs")).unwrap();
     fs::write(format!("{entities}/bakery.rs"), BAKERY_WITH_BOSS).unwrap();
     fs::write(format!("{entities}/boss.rs"), BOSS).unwrap();
+
+    run_on(&entities, &path, false, engine).unwrap();
+
+    let lib = fs::read_to_string(format!("{path}/lib.rs")).unwrap();
+    let place = |name: &str| lib.find(name).unwrap_or_else(|| panic!("no {name}: {lib}"));
+    assert!(place("_rename_bakery_table") < place("_create_boss_table"));
+    assert!(place("_create_boss_table") < place("_alter_bakery_table"));
+}
+on_every_engine!(a_renamed_table_takes_a_key_to_a_table_of_the_same_run);
+
+// Two columns of a model that both come from one: one of them would get the
+// rows of the column, the other none.
+fn two_columns_changed_from_the_same_one_are_refused(engine: &TestEngine) {
+    let dir = TempDir::new();
+    let (entities, path) = project(&dir);
+    fs::write(format!("{entities}/shop.rs"), SHOP_ONLY).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
+    applied(&entities, &path, engine);
+    fs::write(
+        format!("{entities}/shop.rs"),
+        SHOP_ONLY.replace(
+            "name: text [required],",
+            r#"title: text [required, changed_from: "name"], label: text [required, changed_from: "name"],"#,
+        ),
+    )
+    .unwrap();
     let before = everything(&dir);
 
     for force in [false, true] {
         let error = run_on(&entities, &path, force, engine).unwrap_err();
-        // Under SQLite, the key added to `bakery`, which exists, is refused
-        // first.
-        match engine.engine {
-            DatabaseEngine::SQLite => assert!(is_sqlite_key_refusal(&error), "{error}"),
-            DatabaseEngine::PostgreSQL | DatabaseEngine::MySQL => assert_eq!(
-                error.to_string(),
-                tf(key::RENAME_WITH_NEW_KEY, &["bakery", "boss"]),
-                "force: {force}"
+        assert_eq!(
+            error.to_string(),
+            tf(
+                key::COLUMN_RENAMED_TWICE,
+                &["shop", "name", "title", "label"]
             ),
-        }
+            "force: {force}"
+        );
         assert_eq!(
             Refusal::about_of(&error),
-            [About::Table("bakery".to_string())]
+            [About::Table("shop".to_string())]
         );
         assert_eq!(everything(&dir), before, "force: {force}");
     }
+}
+on_every_engine!(two_columns_changed_from_the_same_one_are_refused);
 
-    // The second step: the target alone, applied; then the rename with its key.
-    fs::remove_file(format!("{entities}/bakery.rs")).unwrap();
-    fs::write(format!("{entities}/shop.rs"), SHOP_ONLY).unwrap();
-    run_on(&entities, &path, false, engine).unwrap();
-    applied(&entities, &path, engine);
-    fs::remove_file(format!("{entities}/shop.rs")).unwrap();
-    fs::write(format!("{entities}/bakery.rs"), BAKERY_WITH_BOSS).unwrap();
-    // Under SQLite, `bakery` exists: its new key waits for the table rebuild.
-    match engine.engine {
-        DatabaseEngine::SQLite => {
-            let error = run_on(&entities, &path, false, engine).unwrap_err();
-            assert!(is_sqlite_key_refusal(&error), "{error}");
+// MySQL has no index for a whole long text: a model that asks for one is
+// refused when the migration is written, created or changed. The other
+// engines have one.
+fn an_index_the_engine_does_not_have_is_refused(engine: &TestEngine) {
+    let dir = TempDir::new();
+    let (entities, path) = project(&dir);
+    let notes = |asked: &str| {
+        format!(
+            r#"model! {{ Note, table: "notes", pk: id => i32, {{ body: textarea [required{asked}], }} }}"#
+        )
+    };
+    let file = format!("{entities}/note.rs");
+
+    for applied_before in [false, true] {
+        fs::write(&file, notes(", unique")).unwrap();
+        if let DatabaseEngine::MySQL = engine.engine {
+            let before = everything(&dir);
+            let error = run_on(&entities, &path, true, engine).unwrap_err();
+            assert_eq!(
+                error.to_string(),
+                tf(key::COLUMN_NOT_INDEXED, &["body", "notes", "Text", "MySQL"])
+            );
+            assert_eq!(everything(&dir), before);
+        } else {
+            run_on(&entities, &path, true, engine).unwrap();
         }
-        DatabaseEngine::PostgreSQL | DatabaseEngine::MySQL => {
-            run_on(&entities, &path, false, engine).unwrap()
+        if !applied_before {
+            fs::write(&file, notes("")).unwrap();
+            if generated(&path).is_empty() {
+                run_on(&entities, &path, true, engine).unwrap();
+            }
+            applied(&entities, &path, engine);
         }
     }
 }
-on_every_engine!(a_rename_with_a_key_to_a_table_of_the_same_run_is_refused);
+on_every_engine!(an_index_the_engine_does_not_have_is_refused);
 
 // ── Names too long for the database ──────────────────────────────────────────
 
@@ -762,15 +805,10 @@ fn the_names_too_long_are_listed_with_their_length() {
         table: over.clone(),
         key: owner_key(&over),
         named_for: over.clone(),
+        target_at_run: "owner".to_string(),
     })]);
     assert_eq!(
-        key_dropped
-            .treat()
-            .validate(KeySupport::InPlace)
-            .unwrap()
-            .apply()
-            .keys()
-            .len(),
+        key_dropped.treat().validate().unwrap().apply().keys().len(),
         1
     );
 
@@ -789,12 +827,11 @@ fn the_names_too_long_are_listed_with_their_length() {
     let index_dropped = DeleteFound(vec![Delete::Index(DeleteIndex {
         table: "t".to_string(),
         index: named_index(&long, &["city"], false),
-        named_for: "t".to_string(),
     })]);
     assert_eq!(
         index_dropped
             .treat()
-            .validate(KeySupport::Refused)
+            .validate()
             .unwrap()
             .apply()
             .indexes()
@@ -1047,19 +1084,6 @@ fn every_destructive_change_is_refused_without_force_and_written_with_it(engine:
         let modules = lib_modules(&path).unwrap().len();
 
         let error = run_on(&entities, &path, false, engine).unwrap_err();
-        // The two cases on a key of an existing table: under SQLite, refused
-        // with or without `--force`, and nothing is written either way. Every
-        // other case goes through the question as on the other engines.
-        let on_a_key = matches!(case.what, "a dropped key" | "a cascade key added");
-        if let DatabaseEngine::SQLite = engine.engine
-            && on_a_key
-        {
-            assert!(is_sqlite_key_refusal(&error), "{}: {error}", case.what);
-            let forced = run_on(&entities, &path, true, engine).unwrap_err();
-            assert!(is_sqlite_key_refusal(&forced), "{}: {forced}", case.what);
-            assert_eq!(everything(&dir), before, "{}", case.what);
-            continue;
-        }
         assert_eq!(
             error.to_string(),
             t(key::DESTRUCTIVE_REQUIRE_FORCE),

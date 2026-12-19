@@ -20,6 +20,7 @@ use crate::migration::{
     data::{
         enum_type::{create::CreateEnumType, delete::DeleteEnumType, rename::RenameEnumType},
         enum_value::{create::CreateEnumValue, delete::DeleteEnumValue, rename::RenameEnumValue},
+        table::rename::RenameTable,
     },
     types::{EnumPlace, EnumStorage, ParsedColumn, ParsedFk, ParsedIndex, ParsedSchema},
     utils::Direction,
@@ -51,7 +52,6 @@ mod rename_table;
 pub(super) struct BuilderPlan {
     storage: Option<EnumStorage>,
     instructions: Vec<Instruction>,
-    guard: String,
     when_nothing_runs: String,
 }
 
@@ -73,7 +73,6 @@ impl BuilderPlan {
         Self {
             storage,
             instructions: Vec::new(),
-            guard: String::new(),
             when_nothing_runs: String::new(),
         }
     }
@@ -84,13 +83,6 @@ impl BuilderPlan {
     }
 
     // ── What surrounds the cases ────────────────────────────────────────────
-
-    /// What both `up` and `down` start with, before any case: a check that
-    /// stops the migration while nothing is changed yet.
-    pub(super) fn guard(&mut self, check: String) -> &mut Self {
-        self.guard = check;
-        self
-    }
 
     /// What `up` holds when no case has anything to run on the engine: a
     /// note, the migration being still written for what applying it records.
@@ -117,10 +109,7 @@ impl BuilderPlan {
         } else {
             &up
         };
-        wrap_in_file(
-            &format!("{}{up}", self.guard),
-            &format!("{}{}", self.guard, self.down()),
-        )
+        wrap_in_file(up, &self.down())
     }
 }
 
@@ -192,11 +181,16 @@ mod tests {
             }};
         }
 
+        let renamed = [RenameTable {
+            from: "authors".into(),
+            to: "writers".into(),
+        }];
         same!(
-            create_table(&schema, &forward, File::Migration),
+            create_table(&schema, &forward, &renamed, File::Migration),
             Instruction::Create(Create::Table {
                 schema: schema.clone(),
                 forward: vec![fk.clone()],
+                renamed: renamed.to_vec(),
                 file: File::Migration
             })
         );
@@ -213,6 +207,7 @@ mod tests {
                 table: "books".into(),
                 name: name(),
                 key: fk.clone(),
+                target: "authors".into(),
                 file: File::Migration
             })
         );
@@ -223,10 +218,9 @@ mod tests {
             })
         );
         same!(
-            create_index("library", "books", &by_title, File::Migration),
+            create_index("library", &by_title, File::Migration),
             Instruction::Create(Create::Index {
                 table: "library".into(),
-                named_for: "books".into(),
                 index: by_title.clone(),
                 file: File::Migration
             })
@@ -267,11 +261,12 @@ mod tests {
             })
         );
         same!(
-            delete_key("books", name(), &fk, File::Migration),
+            delete_key("books", name(), &fk, "writers", File::Migration),
             Instruction::Delete(Delete::Key {
                 table: "books".into(),
                 name: name(),
                 key: fk.clone(),
+                target: "writers".into(),
                 file: File::Migration
             })
         );
@@ -282,10 +277,9 @@ mod tests {
             })
         );
         same!(
-            delete_index("library", "books", &by_title, File::Migration),
+            delete_index("library", &by_title, File::Migration),
             Instruction::Delete(Delete::Index {
                 table: "library".into(),
-                named_for: "books".into(),
                 index: by_title.clone(),
                 file: File::Migration
             })
@@ -345,25 +339,25 @@ mod tests {
         same!(
             rename_key(
                 "library",
-                ("books", "authors"),
-                ("library", "writers"),
+                "books_author_id_authors_fkey",
+                "library_author_id_writers_fkey",
                 &fk,
                 "authors"
             ),
             Instruction::Rename(Rename::Key {
                 table: "library".into(),
-                from: ("books".into(), "authors".into()),
-                to: ("library".into(), "writers".into()),
+                from: "books_author_id_authors_fkey".into(),
+                to: "library_author_id_writers_fkey".into(),
                 key: fk.clone(),
                 target: "authors".into()
             })
         );
         same!(
-            rename_index("library", (&by_title, "books"), (&by_name, "library")),
+            rename_index("library", &by_title, &by_name),
             Instruction::Rename(Rename::Index {
                 table: "library".into(),
-                from: (by_title.clone(), "books".into()),
-                to: (by_name.clone(), "library".into())
+                from: by_title.clone(),
+                to: by_name.clone()
             })
         );
         same!(
@@ -460,24 +454,6 @@ mod tests {
         // The way back is filtered too: no type to drop there.
         assert!(!text.down().contains("drop_enum_type"));
         assert!(postgres.down().contains("drop_enum_type"));
-    }
-
-    // The guard opens both bodies, before any case.
-    #[test]
-    fn the_guard_opens_both_bodies() {
-        let fresh = column("fresh");
-        let mut plan = BuilderPlan::for_every_engine();
-        plan.create_column("books", &fresh)
-            .guard("        // CHECK FIRST\n".to_string());
-        let file = plan.build();
-        let (up, down) = file.split_once("async fn down").unwrap();
-
-        assert!(at(up, "// CHECK FIRST") < at(up, "add_column"), "{up}");
-        assert!(
-            at(down, "// CHECK FIRST") < at(down, "drop_column"),
-            "{down}"
-        );
-        assert_eq!(file.matches("// CHECK FIRST").count(), 2);
     }
 
     // The note stands in for `up` only when nothing runs there.

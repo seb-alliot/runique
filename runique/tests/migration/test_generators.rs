@@ -756,8 +756,8 @@ fn test_alter_file_drop_fk_in_up() {
     };
     let content = alter_file("comments", &diff);
     assert!(
-        content.contains("drop_foreign_key"),
-        "UP doit contenir drop_foreign_key pour FK supprimée"
+        content.contains("runtime::remove_foreign_key("),
+        "UP doit contenir remove_foreign_key pour FK supprimée"
     );
 }
 
@@ -870,8 +870,8 @@ fn test_alter_file_string_to_enum_postgres_casts_to_the_enum() {
         "DOWN doit recaster vers text en repassant en string"
     );
     assert!(
-        down.contains("runtime::drop_enum_type(manager, \"courblocktype\").await?;"),
-        "DOWN doit supprimer le type après avoir déplacé la colonne dessus"
+        !down.contains("drop_enum_type"),
+        "le type est supprimé par le fichier de l'enum, plus tard dans le retour"
     );
 }
 
@@ -949,11 +949,9 @@ fn snapshot_avec_fk_contient_add_fk() {
     assert!(content.contains("users"));
 }
 
-// ── Foreign key indexes on MySQL (fixed 2026-10-07) ──────────────────
-// InnoDB indexes every foreign key column itself; an explicit index replaced
-// that one and then couldn't be dropped while the key existed (error 1553,
-// `migrate down`/`reset` failed on MySQL). A foreign key's own index is now
-// skipped there, checked at run time.
+// ── Foreign key indexes ──────────────────────────────────────────────
+// The index of a key is created on every engine. MySQL refuses to drop the
+// last one a key relies on (error 1553): the runtime lends it another.
 
 fn fk_index(table: &str, col: &str) -> ParsedIndex {
     ParsedIndex {
@@ -964,60 +962,54 @@ fn fk_index(table: &str, col: &str) -> ParsedIndex {
 }
 
 #[test]
-fn alter_wraps_a_foreign_key_index_in_the_mysql_check() {
+fn every_index_is_created_plainly_and_dropped_by_the_runtime() {
     let mut diff = simple_changes("posts");
-    diff.create
-        .0
-        .extend(created_of(vec![added_index("posts", fk_index("posts", "user_id"))]).0);
-    let out = alter_file("posts", &diff);
-    let up = &out[..out.find("async fn down").expect("down")];
-    let down = &out[out.find("async fn down").expect("down")..];
-    for (part, op) in [(up, "create_index"), (down, "drop_index")] {
-        let guard = part.find("KEY_COLUMN_USAGE").expect("checked on MySQL");
-        let stmt = part.find(op).expect(op);
-        assert!(guard < stmt, "the check comes before {op}");
-        assert!(part.contains(r#"eq("user_id")"#) && part.contains("if !backs_fk"));
-    }
-}
-
-#[test]
-fn other_indexes_are_not_wrapped() {
-    let mut diff = simple_changes("posts");
+    let indexes = [
+        fk_index("posts", "user_id"),
+        ParsedIndex {
+            name: "idx_posts_user_id_title".to_string(),
+            columns: vec!["user_id".to_string(), "title".to_string()],
+            unique: false,
+        },
+        ParsedIndex {
+            name: "idx_posts_slug".to_string(),
+            columns: vec!["slug".to_string()],
+            unique: true,
+        },
+    ];
     diff.create.0.extend(
-        created_of(vec![
-            added_index(
-                "posts",
-                ParsedIndex {
-                    name: "idx_posts_user_id_title".to_string(),
-                    columns: vec!["user_id".to_string(), "title".to_string()],
-                    unique: false,
-                },
-            ),
-            added_index(
-                "posts",
-                ParsedIndex {
-                    name: "idx_posts_slug".to_string(),
-                    columns: vec!["slug".to_string()],
-                    unique: true,
-                },
-            ),
-        ])
+        created_of(
+            indexes
+                .iter()
+                .map(|index| added_index("posts", index.clone()))
+                .collect(),
+        )
         .0,
     );
     let out = alter_file("posts", &diff);
-    assert!(out.contains("idx_posts_user_id_title") && out.contains("idx_posts_slug"));
+    let (up, down) = out.split_once("async fn down").expect("down");
+    for index in &indexes {
+        assert!(up.contains(&format!(".name(\"{}\")", index.name)), "{up}");
+        assert!(
+            down.contains(&format!(
+                "runtime::drop_index(manager, \"posts\", \"{}\")",
+                index.name
+            )),
+            "{down}"
+        );
+    }
     assert!(!out.contains("KEY_COLUMN_USAGE"), "{out}");
 }
 
+// The parser of the snapshots reads sea statements, not calls to the runtime.
 #[test]
-fn create_file_wraps_its_foreign_key_index_but_the_snapshot_does_not() {
+fn a_snapshot_creates_and_drops_the_index_of_a_key_with_plain_statements() {
     let mut schema = schema_with_fk();
     schema.indexes = vec![fk_index("posts", "user_id")];
-    assert!(generate_create_file(&schema).contains("KEY_COLUMN_USAGE"));
-    assert!(
-        !generate_snapshot_file(&schema).contains("KEY_COLUMN_USAGE"),
-        "snapshots stay plain statements for parser_seaorm"
-    );
+    let snapshot = generate_snapshot_file(&schema);
+    assert!(snapshot.contains(".create_index(") && snapshot.contains(".drop_index("));
+    assert!(!snapshot.contains("runtime::"), "{snapshot}");
+    assert!(generate_create_file(&schema).contains("idx_posts_user_id"));
 }
 
 // ═══════════════════════════════════════════════════════════════

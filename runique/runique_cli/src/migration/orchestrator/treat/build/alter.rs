@@ -8,7 +8,12 @@ use crate::migration::{
         update::{Update, UpdateAnswer},
     },
     data::key::fk_constraint_name,
+    utils::rename_steps,
 };
+
+/// The name a column waits under while another one takes its name. With its
+/// space, no field of a model can have it.
+const PROVISIONAL_COLUMN: &str = "provisional column";
 
 /// True if `body` has a line that isn't blank or a `//` comment, i.e. it actually calls `manager`.
 /// An enum value taken away only emits a `// WARNING` comment, which is non-empty text but no
@@ -36,37 +41,39 @@ pub(super) fn alter_plan(
         plan.rename_table(&rename.from, table);
     }
     for rename in renamed.indexes() {
-        plan.rename_index(
-            table,
-            (&rename.from, rename.named_for.as_str()),
-            (&rename.to, table),
-        );
+        plan.rename_index(table, &rename.from, &rename.to);
     }
     for rename in renamed.keys() {
         let key = &rename.key;
         plan.rename_key(
             table,
-            (key.old_table.as_str(), key.old_target.as_str()),
-            (table, key.key.to_table.as_str()),
+            &key.old_name,
+            &key.name,
             &key.key,
             &key.target_at_run,
         );
     }
-    for rename in renamed.columns() {
-        plan.rename_column(table, &rename.from, &rename.to);
+    let columns: Vec<(String, String)> = renamed
+        .columns()
+        .into_iter()
+        .map(|rename| (rename.from, rename.to))
+        .collect();
+    for (from, to) in rename_steps(&columns, || PROVISIONAL_COLUMN.to_string()) {
+        plan.rename_column(table, &from, &to);
     }
 
     // What is in the way of the columns goes first. A key of a renamed
     // table that goes still has the name it was given under the former
-    // table name, and so does its index.
+    // table name.
     for index in deleted.indexes() {
-        plan.delete_index(table, &index.named_for, &index.index, File::Migration);
+        plan.delete_index(table, &index.index, File::Migration);
     }
     for key in deleted.keys() {
         plan.delete_key(
             table,
             fk_constraint_name(&key.named_for, &key.key.from_column, &key.key.to_table),
             &key.key,
+            &key.target_at_run,
             File::Migration,
         );
     }
@@ -100,7 +107,7 @@ pub(super) fn alter_plan(
         );
     }
     for index in created.indexes() {
-        plan.create_index(table, table, &index.index, File::Migration);
+        plan.create_index(table, &index.index, File::Migration);
     }
 
     // What destroys data closes the migration, so a failure before it

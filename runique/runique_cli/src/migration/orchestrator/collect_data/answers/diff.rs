@@ -2,7 +2,7 @@ use crate::migration::{
     builder_data::{
         create::CreateAnswer, delete::DeleteAnswer, rename::RenameAnswer, update::UpdateAnswer,
     },
-    utils::{Couple, treat::destructive::treat::DestructiveItem},
+    utils::{Couple, of_table, treat::destructive::treat::DestructiveItem},
 };
 
 /// The answers of the data builder: what each variant found, placed and
@@ -30,6 +30,17 @@ impl Diff {
             && self.rename.0.is_empty()
             && self.update.0.is_empty()
             && self.delete.0.is_empty()
+    }
+
+    /// True when a renamed table changes otherwise: what its rename brings
+    /// along (`named_after_it`) is not looked at.
+    pub(crate) fn touches_beside_its_name(&self, table: &str) -> bool {
+        Self {
+            rename: self.rename.of_table(table).beside_its_name(),
+            delete: DeleteAnswer(of_table(&self.delete.0, table)).beside_its_name(),
+            ..self.clone()
+        }
+        .touches(table)
     }
 
     /// True when a variant found something in the table `table`: a column,

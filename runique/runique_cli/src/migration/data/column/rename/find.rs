@@ -1,30 +1,29 @@
 use super::RenameColumn;
-use crate::migration::data::column::Columns;
+use crate::migration::{data::column::Columns, utils::valid_renames};
 
-/// A column of `table` renamed, through the explicit `changed_from` hint. A
-/// rename is ONE operation: the old and the new names are left out of what
-/// is dropped and added, so the migration writes a RENAME COLUMN (no data
-/// loss). The old name must exist in the snapshot and be gone from the
-/// model, and the new name must be genuinely new; otherwise the hint is
-/// stale and the column falls back to add and drop.
+/// The columns of `table` renamed, through the explicit `changed_from`
+/// hints that hold (`valid_renames`). A rename is ONE operation: the old and
+/// the new names are left out of what is dropped and added, so the migration
+/// writes a RENAME COLUMN (no data loss). A hint that doesn't hold is stale,
+/// and the column falls back to add and drop.
 pub(crate) fn find(
     table: &str,
     prev_cols: &Columns<'_>,
     curr_cols: &Columns<'_>,
 ) -> Vec<RenameColumn> {
-    let mut renamed: Vec<RenameColumn> = Vec::new();
-    for (new_name, curr) in curr_cols {
-        if let Some(old) = curr.changed_from.as_deref()
-            && prev_cols.contains_key(old)
-            && !curr_cols.contains_key(old)
-            && !prev_cols.contains_key(*new_name)
-        {
-            renamed.push(RenameColumn {
-                table: table.to_string(),
-                from: old.to_string(),
-                to: new_name.to_string(),
-            });
-        }
-    }
-    renamed
+    valid_renames(
+        curr_cols.iter().filter_map(|(name, column)| {
+            let former = column.changed_from.clone()?;
+            Some((former, name.to_string()))
+        }),
+        |column| prev_cols.contains_key(column),
+        |column| curr_cols.contains_key(column),
+    )
+    .into_iter()
+    .map(|(from, to)| RenameColumn {
+        table: table.to_string(),
+        from,
+        to,
+    })
+    .collect()
 }

@@ -3,10 +3,13 @@ use sea_orm::{
     ConnectionTrait, DatabaseExecutor, DatabaseTransaction, DbBackend, DbErr, Statement,
     TransactionTrait,
 };
-use sea_orm_migration::{IntoSchemaManagerConnection, MigratorTrait};
+use sea_orm_migration::{IntoSchemaManagerConnection, MigratorTrait, SchemaManager};
 
 use super::migration_record::MigrationRecord;
-use crate::migration::{runtime::engine::unsupported, utils::Direction};
+use crate::migration::{
+    runtime::engine::unsupported,
+    utils::{Direction, mysql_indexes::take_back_lent_indexes},
+};
 
 /// The migrations of `M` run the way `direction` names: under PostgreSQL and
 /// SQLite in one transaction, all of them or none; under MySQL, where every
@@ -50,17 +53,32 @@ where
         }
         DbBackend::MySql => match &db {
             DatabaseExecutor::Connection(connection) => {
-                run::<M, _>(*connection, direction, steps).await
+                run_on_mysql::<M, _>(*connection, direction, steps).await
             }
             DatabaseExecutor::Transaction(transaction) => {
-                run::<M, _>(*transaction, direction, steps).await
+                run_on_mysql::<M, _>(*transaction, direction, steps).await
             }
             DatabaseExecutor::OwnedTransaction(transaction) => {
-                run::<M, _>(transaction, direction, steps).await
+                run_on_mysql::<M, _>(transaction, direction, steps).await
             }
         },
         other => Err(unsupported(other)),
     }
+}
+
+/// The migrations of `M` under MySQL, then the indexes the run lent to the
+/// foreign keys taken back, whether it failed or not.
+async fn run_on_mysql<'c, M, C>(
+    db: C,
+    direction: Direction,
+    steps: Option<u32>,
+) -> Result<(), DbErr>
+where
+    M: MigratorTrait,
+    C: IntoSchemaManagerConnection<'c> + Copy,
+{
+    let ran = run::<M, _>(db, direction, steps).await;
+    ran.and(take_back_lent_indexes(&SchemaManager::new(db)).await)
 }
 
 /// The migrations of `M` in one transaction: committed if they all ran and,

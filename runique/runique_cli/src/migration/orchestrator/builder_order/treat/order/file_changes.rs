@@ -6,12 +6,15 @@ use super::*;
 pub(crate) enum FileChanges {
     CreateEnum(CreateEnumType),
     RenameEnum(RenameEnumType),
-    /// The values added to the enum `name`.
+    /// The values added to the enum `name`, and those renamed where the
+    /// enum is an object of the database.
     AddEnumValues {
         name: String,
+        renamed: Vec<RenameEnumValue>,
         created: Vec<CreateEnumValue>,
     },
-    /// The values of the enum `name` renamed or removed.
+    /// The values of the enum `name` removed, and those renamed where the
+    /// enum is text in the rows.
     EnumValues {
         name: String,
         renamed: Vec<RenameEnumValue>,
@@ -22,24 +25,29 @@ pub(crate) enum FileChanges {
         table: CreateTable,
         cycle: CycleKeys,
     },
-    /// A table that stays and changes: renamed (`renamed_from`, the name it
-    /// had), declared by a model or extended. The four answers hold only
-    /// its couples.
+    /// A table that takes another name, with its indexes and its keys.
+    RenameTable {
+        table: RenameTable,
+        rename: RenameAnswer,
+        delete: DeleteAnswer,
+    },
+    /// A table that stays and changes, declared by a model or extended. The
+    /// four answers hold only its couples.
     AlterTable {
         table: String,
-        renamed_from: Option<String>,
         rename: RenameAnswer,
         create: CreateAnswer,
         update: UpdateAnswer,
         delete: DeleteAnswer,
     },
-    /// A table dropped, with the enum types that go with it and the keys of
-    /// a cycle it is part of.
+    /// A table dropped, with the keys of a cycle it is part of and the
+    /// tables renamed before.
     DropTable {
         table: DeleteTable,
-        enums: Vec<DeleteEnumType>,
         cycle: CycleKeys,
+        renamed: Vec<RenameTable>,
     },
+    DropEnum(DeleteEnumType),
 }
 
 impl FileChanges {
@@ -49,9 +57,11 @@ impl FileChanges {
             Self::CreateEnum(_) => Stage::CreateEnums,
             Self::RenameEnum(_) => Stage::RenameEnums,
             Self::AddEnumValues { .. } => Stage::AddEnumValues,
+            Self::RenameTable { .. } => Stage::RenameTables,
             Self::CreateTable { .. } | Self::AlterTable { .. } => Stage::Tables,
             Self::EnumValues { .. } => Stage::EnumValues,
             Self::DropTable { .. } => Stage::DropTables,
+            Self::DropEnum(_) => Stage::DropEnums,
         }
     }
 
@@ -59,12 +69,14 @@ impl FileChanges {
     pub(crate) fn table(&self) -> Option<&str> {
         match self {
             Self::CreateTable { table, .. } => Some(&table.table.table_name),
+            Self::RenameTable { table, .. } => Some(&table.to),
             Self::AlterTable { table, .. } => Some(table),
             Self::DropTable { table, .. } => Some(&table.table.table_name),
             Self::CreateEnum(_)
             | Self::RenameEnum(_)
             | Self::AddEnumValues { .. }
-            | Self::EnumValues { .. } => None,
+            | Self::EnumValues { .. }
+            | Self::DropEnum(_) => None,
         }
     }
 
@@ -91,9 +103,16 @@ impl FileChanges {
                 from: name.clone(),
                 to: name,
             }),
+            Stage::RenameTables => Self::RenameTable {
+                table: RenameTable {
+                    from: name.clone(),
+                    to: name,
+                },
+                rename: RenameAnswer::default(),
+                delete: DeleteAnswer::default(),
+            },
             Stage::Tables => Self::AlterTable {
                 table: name,
-                renamed_from: None,
                 rename: RenameAnswer::default(),
                 create: CreateAnswer::default(),
                 update: UpdateAnswer::default(),
@@ -101,6 +120,7 @@ impl FileChanges {
             },
             Stage::AddEnumValues => Self::AddEnumValues {
                 name,
+                renamed: Vec::new(),
                 created: Vec::new(),
             },
             Stage::EnumValues => Self::EnumValues {
@@ -112,9 +132,13 @@ impl FileChanges {
                 table: DeleteTable {
                     table: ParsedSchema::default(),
                 },
-                enums: Vec::new(),
                 cycle: CycleKeys::default(),
+                renamed: Vec::new(),
             },
+            Stage::DropEnums => Self::DropEnum(DeleteEnumType {
+                name,
+                values: Vec::new(),
+            }),
         }
     }
 }
@@ -129,9 +153,11 @@ mod tests {
             Stage::CreateEnums,
             Stage::RenameEnums,
             Stage::AddEnumValues,
+            Stage::RenameTables,
             Stage::Tables,
             Stage::EnumValues,
             Stage::DropTables,
+            Stage::DropEnums,
         ] {
             assert_eq!(FileChanges::of_stage(stage).stage(), stage);
         }
@@ -162,12 +188,11 @@ mod tests {
             table: DeleteTable {
                 table: schema("carts"),
             },
-            enums: Vec::new(),
             cycle: CycleKeys::default(),
+            renamed: Vec::new(),
         };
         let altered = FileChanges::AlterTable {
             table: "users".into(),
-            renamed_from: None,
             rename: RenameAnswer::default(),
             create: CreateAnswer::default(),
             update: UpdateAnswer::default(),
@@ -182,6 +207,7 @@ mod tests {
             Stage::RenameEnums,
             Stage::AddEnumValues,
             Stage::EnumValues,
+            Stage::DropEnums,
         ] {
             assert_eq!(FileChanges::of_stage(stage).table(), None, "{stage:?}");
         }

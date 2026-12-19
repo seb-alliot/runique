@@ -1,6 +1,5 @@
-//! The one value the rows already there take in a required column added
-//! without a default: typed by the developer, written as Rust in the
-//! migration.
+//! The one value the rows already there take in a required column: typed by
+//! the developer, or its default, written as Rust in the migration.
 use std::{fmt::Display, str::FromStr};
 
 use sea_orm::prelude::{Date, DateTime, DateTimeUtc, Decimal, Json, Time, Uuid};
@@ -55,6 +54,28 @@ pub(crate) fn one_value(column: &ParsedColumn, typed: &str) -> Option<String> {
     if !takes_one_value(column) {
         return None;
     }
+    written(column, typed)
+}
+
+/// What the rows without a value take from the default of `column`, when it
+/// becomes required; `None` when it has no default, or one its type doesn't
+/// take.
+pub(crate) fn default_value(column: &ParsedColumn) -> Option<String> {
+    if column.has_default_now {
+        return Some("Expr::current_timestamp()".into());
+    }
+    let default = match syn::parse_str::<syn::Lit>(column.default_value.as_deref()?).ok()? {
+        syn::Lit::Str(value) => value.value(),
+        syn::Lit::Int(value) => value.base10_digits().to_string(),
+        syn::Lit::Float(value) => value.base10_digits().to_string(),
+        syn::Lit::Bool(value) => value.value.to_string(),
+        _ => return None,
+    };
+    written(column, &default)
+}
+
+/// `typed` as the Rust expression of the type of `column`.
+fn written(column: &ParsedColumn, typed: &str) -> Option<String> {
     if !column.enum_string_values.is_empty() {
         let name = column.enum_name.as_deref().unwrap_or(&column.name);
         return column
@@ -328,6 +349,60 @@ mod tests {
             assert_eq!(one_value(&of(col_type), "a"), None, "{col_type:?}");
         }
         assert!(takes_one_value(&of(ColumnType::String)));
+    }
+
+    // Written in the type of the column, as a typed value is: bound as a
+    // text, a date or an enum value would be refused by PostgreSQL.
+    #[test]
+    fn a_default_is_given_to_the_rows_in_the_type_of_its_column() {
+        let with = |col_type, default: &str| ParsedColumn {
+            default_value: Some(default.into()),
+            ..of(col_type)
+        };
+        for (column, taken) in [
+            (
+                with(ColumnType::String, r#""a \"b\"""#),
+                r#"Expr::val("a \"b\"")"#.to_string(),
+            ),
+            (with(ColumnType::Integer, "3"), "Expr::val(3i64)".into()),
+            (with(ColumnType::Integer, "- 3"), "Expr::val(-3i64)".into()),
+            (with(ColumnType::Double, "1.5"), "Expr::val(1.5f64)".into()),
+            (with(ColumnType::Boolean, "true"), "Expr::val(true)".into()),
+            (
+                with(ColumnType::Decimal, "12.50"),
+                read_again("Decimal", "12.5"),
+            ),
+            (
+                with(ColumnType::Date, r#""2026-01-31""#),
+                read_again("Date", "2026-01-31"),
+            ),
+            (
+                ParsedColumn {
+                    enum_name: Some("Mood".into()),
+                    enum_string_values: vec!["Happy".into(), "Sad".into()],
+                    ..with(ColumnType::String, r#""Sad""#)
+                },
+                r#"Expr::val("Sad").as_enum(Alias::new("mood"))"#.into(),
+            ),
+            (
+                ParsedColumn {
+                    unique: true,
+                    ..with(ColumnType::String, r#""a""#)
+                },
+                r#"Expr::val("a")"#.into(),
+            ),
+            (
+                ParsedColumn {
+                    has_default_now: true,
+                    ..of(ColumnType::DateTime)
+                },
+                "Expr::current_timestamp()".into(),
+            ),
+        ] {
+            assert_eq!(default_value(&column), Some(taken), "{column:?}");
+        }
+        assert_eq!(default_value(&of(ColumnType::String)), None);
+        assert_eq!(default_value(&with(ColumnType::Date, r#""soon""#)), None);
     }
 
     #[test]

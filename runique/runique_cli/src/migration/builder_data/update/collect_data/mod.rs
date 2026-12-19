@@ -13,7 +13,8 @@ use crate::migration::{
         enum_column::{self, update::UpdateEnumColumn},
         primary_key,
     },
-    types::ParsedSchema,
+    types::{EnumStorage, ParsedSchema},
+    utils::following_renamed_enums,
 };
 
 /// What the finds found to redefine: the couples, and the tables whose
@@ -29,12 +30,14 @@ pub struct UpdateFound {
 impl UpdateFound {
     /// Everything redefined in the run, from what the read handed over:
     /// the columns of each table that has a snapshot, and those of the
-    /// extended framework tables; and the tables whose primary key changed. `renamed` is what the variant `rename`
-    /// found: a renamed column is compared to what it was under its former
-    /// name.
-    pub(crate) fn collect(state: &ReadState, renamed: &RenameFound) -> Self {
+    /// extended framework tables; and the tables whose primary key changed.
+    /// `renamed` is what the variant `rename` found: a renamed column is
+    /// compared to what it was under its former name, an enum column to what
+    /// its enum is by then. `storage`: how the database keeps an enum.
+    pub(crate) fn collect(state: &ReadState, renamed: &RenameFound, storage: EnumStorage) -> Self {
         let mut found = Self::default();
         for (previous, current) in compared_tables(state, &renamed.tables()) {
+            let previous = following_renamed_enums(&previous, renamed, storage);
             found
                 .primary_keys
                 .extend(primary_key::find(&previous, current));
@@ -45,10 +48,11 @@ impl UpdateFound {
         }
         for (previous, block) in compared_extensions(state) {
             if let Some(previous) = previous {
+                let previous = following_renamed_enums(previous, renamed, storage);
                 let renamed = renamed.in_table(&block.table_name);
                 found
                     .couples
-                    .extend(Self::collect_columns(previous, &block, &renamed).couples);
+                    .extend(Self::collect_columns(&previous, &block, &renamed).couples);
             }
         }
         found
