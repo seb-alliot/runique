@@ -73,13 +73,40 @@ async fn test_up_mysql_retourne_ok() {
     db_mysql::count(&db, "blog").await;
 }
 
+const MISSING: &str = "/chemin/inexistant/abc";
+/// Set for the process `test_up_chemin_inexistant_retourne_err` starts.
+const CHILD: &str = "RUNIQUE_TEST_UP_WITHOUT_CRATE";
+
+/// Does nothing in a normal run: the test below starts it in a process of its
+/// own.
 #[tokio::test]
-async fn test_up_chemin_inexistant_retourne_err() {
-    // up() avec chemin inexistant → sea-orm-cli échoue → Err attendu
-    let result = up(ENTITIES, "/chemin/inexistant/abc").await;
-    let err = result
+async fn child_up_chemin_inexistant() {
+    if std::env::var_os(CHILD).is_none() {
+        return;
+    }
+    let err = up(ENTITIES, MISSING)
+        .await
         .expect_err("up() chemin inexistant doit Err")
         .to_string();
     // Refused before sea-orm-cli runs: the message names the folder.
-    assert!(err.contains("/chemin/inexistant/abc"), "{err}");
+    assert!(err.contains(MISSING), "{err}");
+}
+
+/// The database is read before the folder, so the command needs one. It is
+/// given to another process: set in this one, the tests that run at the same
+/// time would read it too. Nothing connects to it.
+#[test]
+fn test_up_chemin_inexistant_retourne_err() {
+    let (_, module) = module_path!().split_once("::").unwrap();
+    let output = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", &format!("{module}::child_up_chemin_inexistant")])
+        .env(CHILD, "1")
+        .env("DATABASE_URL", "sqlite://unused.sqlite")
+        .output()
+        .unwrap();
+    let shown = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        output.status.success() && shown.contains("1 passed"),
+        "{shown}"
+    );
 }
