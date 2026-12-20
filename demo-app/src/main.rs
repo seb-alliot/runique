@@ -61,6 +61,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                         .host("localhost:3000")
                         .host("127.0.0.1:3000")
                 })
+                .with_anti_bot()
                 .with_csp(|c| {
                     c.policy(SecurityPolicy::strict())
                         .scripts(vec!["'strict-dynamic'"])
