@@ -6,23 +6,35 @@ use syn::{
     parse::{Parse, ParseStream},
 };
 
-use crate::{ast::MetaDef, message::say};
+use super::sql_identifier::validate_index_name;
+use crate::{
+    ast::{IndexGroup, MetaDef},
+    message::say,
+};
 
 /// A `[(col, col), (col, col), ...]` list, as used by both `unique_together`
-/// and `indexes`: same shape, parsed once here instead of twice.
-fn parse_ident_group_list(input: ParseStream) -> Result<Vec<Vec<Ident>>> {
+/// and `indexes`: same shape, parsed once here instead of twice. A group may
+/// name its index: `(col, col) as "name"`.
+fn parse_index_group_list(input: ParseStream) -> Result<Vec<IndexGroup>> {
     let content;
     syn::bracketed!(content in input);
     let mut groups = Vec::new();
     while !content.is_empty() {
         let tuple_content;
         syn::parenthesized!(tuple_content in content);
-        let mut group = Vec::new();
+        let mut columns = Vec::new();
         while !tuple_content.is_empty() {
-            group.push(tuple_content.parse::<Ident>()?);
+            columns.push(tuple_content.parse::<Ident>()?);
             let _ = tuple_content.parse::<Token![,]>();
         }
-        groups.push(group);
+        let mut name = None;
+        if content.peek(Token![as]) {
+            content.parse::<Token![as]>()?;
+            let given: LitStr = content.parse()?;
+            validate_index_name(&given)?;
+            name = Some(given.value());
+        }
+        groups.push(IndexGroup { columns, name });
         let _ = content.parse::<Token![,]>();
     }
     Ok(groups)
@@ -58,7 +70,7 @@ impl Parse for MetaDef {
                         let _ = content.parse::<Token![,]>();
                     }
                 }
-                "unique_together" => unique_together = parse_ident_group_list(input)?,
+                "unique_together" => unique_together = parse_index_group_list(input)?,
                 "verbose_name" => {
                     let s: LitStr = input.parse()?;
                     verbose_name = Some(s.value());
@@ -67,7 +79,7 @@ impl Parse for MetaDef {
                     let s: LitStr = input.parse()?;
                     verbose_name_plural = Some(s.value());
                 }
-                "indexes" => indexes = parse_ident_group_list(input)?,
+                "indexes" => indexes = parse_index_group_list(input)?,
                 "owner" => owner = Some(input.parse::<Ident>()?),
                 "label" => label = Some(input.parse::<Ident>()?),
                 "managed" => managed = input.parse::<syn::LitBool>()?.value,
@@ -117,7 +129,7 @@ mod tests {
     fn unique_together_tuple_list() {
         let m = parse("unique_together: [(a, b), (c, d)]").unwrap();
         assert_eq!(m.unique_together.len(), 2);
-        assert_eq!(m.unique_together[0].len(), 2);
+        assert_eq!(m.unique_together[0].columns.len(), 2);
     }
 
     #[test]
@@ -144,6 +156,38 @@ mod tests {
     #[test]
     fn is_abstract_rejected() {
         assert!(parse("is_abstract: true").is_err());
+    }
+
+    #[test]
+    fn an_index_group_takes_a_name_or_none() {
+        let m = parse(
+            r#"unique_together: [(a, b) as "ab_key", (c, d)], indexes: [(a), (b, c) as "bc_idx",]"#,
+        )
+        .unwrap();
+        let names = |groups: &[IndexGroup]| -> Vec<Option<String>> {
+            groups.iter().map(|g| g.name.clone()).collect()
+        };
+        assert_eq!(names(&m.unique_together), [Some("ab_key".into()), None]);
+        assert_eq!(names(&m.indexes), [None, Some("bc_idx".into())]);
+        assert_eq!(m.unique_together[0].columns.len(), 2);
+    }
+
+    // The name goes unescaped into the generated migrations.
+    #[test]
+    fn an_index_name_is_a_plain_identifier_of_63_characters_at_most() {
+        let named = |name: &str| parse(&format!("indexes: [(a) as {name:?}]"));
+        assert!(named(&"i".repeat(63)).is_ok());
+        for bad in ["", "1a", "a b", "a-b", "a\"b", "é", &"i".repeat(64)] {
+            let error = named(bad).err().expect(bad).to_string();
+            assert_eq!(error, say(error::INVALID_INDEX_NAME, &[&bad]));
+        }
+    }
+
+    #[test]
+    fn an_index_name_written_otherwise_is_rejected() {
+        assert!(parse("indexes: [(a) as]").is_err(), "no name");
+        assert!(parse("indexes: [(a) as my_idx]").is_err(), "not a string");
+        assert!(parse(r#"indexes: [(a) "my_idx"]"#).is_err(), "no `as`");
     }
 
     #[test]

@@ -16,9 +16,11 @@ fn user_pk_reference(name: &str) -> ColumnDef {
     let mut col = ColumnDef::new(Alias::new(name));
     #[cfg(feature = "pk-uuid")]
     col.uuid();
-    #[cfg(all(feature = "big-pk", not(feature = "pk-uuid")))]
+    #[cfg(feature = "pk-string")]
+    col.string();
+    #[cfg(feature = "big-pk")]
     col.big_integer();
-    #[cfg(not(any(feature = "big-pk", feature = "pk-uuid")))]
+    #[cfg(not(any(feature = "big-pk", feature = "pk-uuid", feature = "pk-string")))]
     col.integer();
     col
 }
@@ -30,13 +32,15 @@ pub fn create_eihwaz_users_table() -> TableCreateStatement {
     let mut pk_col = ColumnDef::new(Alias::new("id"));
     #[cfg(feature = "pk-uuid")]
     pk_col.uuid();
-    #[cfg(all(feature = "big-pk", not(feature = "pk-uuid")))]
+    #[cfg(feature = "pk-string")]
+    pk_col.string();
+    #[cfg(feature = "big-pk")]
     pk_col.big_integer();
-    #[cfg(not(any(feature = "big-pk", feature = "pk-uuid")))]
+    #[cfg(not(any(feature = "big-pk", feature = "pk-uuid", feature = "pk-string")))]
     pk_col.integer();
     pk_col.not_null().primary_key();
-    // UUID primary keys are generated application-side (Uuid::now_v7()), never DB auto-increment.
-    #[cfg(not(feature = "pk-uuid"))]
+    // UUID and text keys are generated application-side (Uuid::now_v7()), never DB auto-increment.
+    #[cfg(not(any(feature = "pk-uuid", feature = "pk-string")))]
     pk_col.auto_increment();
     Table::create()
         .table(Alias::new("eihwaz_users"))

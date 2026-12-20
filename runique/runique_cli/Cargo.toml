@@ -26,6 +26,7 @@ all-databases = ["sqlite", "postgres", "mysql"]
 # The key type of the models read without a project.
 big-pk = ["runique_dsl/big-pk"]
 pk-uuid = ["runique_dsl/pk-uuid", "sea-orm/with-uuid"]
+pk-string = ["runique_dsl/pk-string"]
 
 [dependencies]
 runique_dsl.workspace = true

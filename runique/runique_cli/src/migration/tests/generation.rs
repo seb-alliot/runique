@@ -907,6 +907,55 @@ fn an_index_is_created_and_dropped_with_its_way_back(engine: &TestEngine) {
 }
 on_every_engine!(an_index_is_created_and_dropped_with_its_way_back);
 
+// A name given by the model says nothing of the columns nor the uniqueness:
+// a change of either under the same name drops the index and creates it again.
+fn an_index_redefined_under_its_given_name_is_created_again(engine: &TestEngine) {
+    let one = posts_with(r#", meta: { indexes: [(title) as "posts_key"] }"#, "");
+    let two = posts_with(
+        r#", meta: { indexes: [(title, author_id) as "posts_key"] }"#,
+        "",
+    );
+    let unique = posts_with(
+        r#", meta: { unique_together: [(title) as "posts_key"] }"#,
+        "",
+    );
+    let again = ["drop index posts_key", "add index posts_key"];
+    let first = index_statement("posts_key", &["title"], false);
+    for (after, columns, is_unique) in [
+        (&two, vec!["title", "author_id"], false),
+        (&unique, vec!["title"], true),
+    ] {
+        let (up, down) = altered("posts", &one, after, false, engine);
+        assert_eq!(
+            (steps(&up), steps(&down)),
+            (
+                again.map(String::from).to_vec(),
+                again.map(String::from).to_vec()
+            )
+        );
+        let now = index_statement("posts_key", &columns, is_unique);
+        assert!(up.contains(&now), "{now} in {up}");
+        assert!(down.contains(&first), "{first} in {down}");
+    }
+}
+on_every_engine!(an_index_redefined_under_its_given_name_is_created_again);
+
+// A name given to an index that had the built one only renames it.
+fn an_index_given_a_name_is_renamed(engine: &TestEngine) {
+    let built = posts_with(", meta: { indexes: [(title)] }", "");
+    let given = posts_with(r#", meta: { indexes: [(title) as "posts_by_title"] }"#, "");
+    let (up, _) = altered("posts", &built, &given, false, engine);
+    assert!(
+        up.contains(&index_statement("posts_by_title", &["title"], false)),
+        "{up}"
+    );
+    assert!(
+        up.contains("runtime::drop_index(manager, \"posts\", \"idx_posts_title\")"),
+        "{up}"
+    );
+}
+on_every_engine!(an_index_given_a_name_is_renamed);
+
 // A key dropped goes before its own index, and comes back after it.
 fn a_key_dropped_is_added_again_by_its_way_back(engine: &TestEngine) {
     let dir = TempDir::new();

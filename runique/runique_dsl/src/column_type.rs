@@ -321,6 +321,7 @@ impl ColumnType {
             PkType::I32 => ColumnType::Integer,
             PkType::I64 => ColumnType::BigInteger,
             PkType::Uuid => ColumnType::Uuid,
+            PkType::String => ColumnType::String,
         }
     }
 }

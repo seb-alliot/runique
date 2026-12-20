@@ -2,7 +2,7 @@
   "error": {
     "destructive_detected": "Destructive changes detected:",
     "destructive_require_force": "No terminal to answer in: run makemigrations in a terminal to answer table by table, or with --force to apply them all. Nothing was written.",
-    "long_identifier_detected": "Generated SQL identifiers are too long (MySQL limit: 64 characters):",
+    "long_identifier_detected": "Generated SQL identifiers exceed Runique's shared limit for {} ({} characters):",
     "long_identifier_rename_required": "Shorten the table/column names involved — Runique doesn't auto-truncate identifiers.",
     "applied_unknown": "These migrations are recorded in the database but missing from lib.rs:\n  {}\nThis database belongs to another project, or migration files were deleted. Nothing was written.",
     "migrations_waiting": "These migrations are not applied on this database, or not finished:\n  {}\nRun `runique migration up` first. Nothing was written.",
@@ -16,7 +16,7 @@
     "column_not_indexed": "Column `{}` of table `{}` is of type {}: {} has no index for it, so it can't be unique, indexed, or hold a key. Give it a shorter type (`text` with a length), or remove `unique`, the index or the key. Nothing was written.",
     "column_renamed_twice": "In table `{}`, two fields say they were renamed from `{}`: `{}` and `{}`. A column can only become one: remove one of the two `changed_from`.",
     "renamed_twice": "Two tables say they were renamed from `{}`: `{}` and `{}`. A table can only become one: remove one of the two `changed_from`.",
-    "primary_key_changed": "The primary key of these tables changed, and Runique can't migrate a primary key yet:\n{}\nPut the former key back in the model. If the type changed on every table, the project's key feature (`big-pk`, `pk-uuid`) was added to or removed from its Cargo.toml: put it back as it was.\n`--force` doesn't lift this refusal. Nothing was written.",
+    "primary_key_changed": "The primary key of these tables changed, and Runique can't migrate a primary key yet:\n{}\nPut the former key back in the model. If the type changed on every table, the project's key feature (`big-pk`, `pk-uuid`, `pk-string`) was added to or removed from its Cargo.toml: put it back as it was.\n`--force` doesn't lift this refusal. Nothing was written.",
     "enum_declared_twice": "These enums are declared by several models:\n{}\nAn enum name is one type in the database: it can only be declared once. Rename one of them (for example `StatutCommande`, `StatutFacture`).\n`--force` doesn't lift this refusal. Nothing was written.",
     "folder_named_rs": "`{}` is a folder, but its name ends in `.rs`: Runique reads every `.rs` of this folder as a file. Rename the folder or move it elsewhere. Nothing was written.",
     "file_exists": "The file `{}` is already in the migrations folder: makemigrations never writes over a file. Rename it or move it elsewhere, then run makemigrations again. Nothing was written.",

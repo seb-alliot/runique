@@ -62,9 +62,11 @@ pub fn schema() -> ModelSchema {
     // The responsable is an account: its column is typed like the accounts' key.
     #[cfg(feature = "pk-uuid")]
     let account = |name: &str| ColumnDef::new(name).uuid();
-    #[cfg(all(feature = "big-pk", not(feature = "pk-uuid")))]
+    #[cfg(feature = "pk-string")]
+    let account = |name: &str| ColumnDef::new(name).string();
+    #[cfg(feature = "big-pk")]
     let account = |name: &str| ColumnDef::new(name).big_integer();
-    #[cfg(not(any(feature = "big-pk", feature = "pk-uuid")))]
+    #[cfg(not(any(feature = "big-pk", feature = "pk-uuid", feature = "pk-string")))]
     let account = |name: &str| ColumnDef::new(name).integer();
     ModelSchema::new("EihwazGroupes")
         .table_name("eihwaz_groupes")

@@ -2,7 +2,7 @@
   "error": {
     "destructive_detected": "Modifiche distruttive rilevate:",
     "destructive_require_force": "Nessun terminale in cui rispondere: esegui makemigrations in un terminale per rispondere tabella per tabella, oppure con --force per applicare tutto. Non è stato scritto nulla.",
-    "long_identifier_detected": "Gli identificatori SQL generati sono troppo lunghi (limite MySQL: 64 caratteri):",
+    "long_identifier_detected": "Gli identificatori SQL generati superano il limite condiviso di Runique per {} ({} caratteri):",
     "long_identifier_rename_required": "Accorcia i nomi di tabella/colonna coinvolti — Runique non tronca automaticamente gli identificatori.",
     "applied_unknown": "Queste migrazioni sono registrate nel database ma assenti da lib.rs:\n  {}\nQuesto database appartiene a un altro progetto, oppure dei file di migrazione sono stati eliminati. Non è stato scritto nulla.",
     "migrations_waiting": "Queste migrazioni non sono applicate su questo database, o non sono terminate:\n  {}\nEseguite prima `runique migration up`. Non è stato scritto nulla.",
@@ -16,7 +16,7 @@
     "column_not_indexed": "La colonna `{}` della tabella `{}` è di tipo {}: {} non ha un indice per essa, quindi non può essere unica, indicizzata né portare una chiave. Datele un tipo più corto (`text` con una lunghezza) oppure togliete `unique`, l'indice o la chiave. Non è stato scritto nulla.",
     "column_renamed_twice": "Nella tabella `{}`, due campi dicono di essere stati rinominati da `{}`: `{}` e `{}`. Una colonna può diventarne solo una: togliete uno dei due `changed_from`.",
     "renamed_twice": "Due tabelle dichiarano di essere state rinominate da `{}`: `{}` e `{}`. Una tabella può diventarne una sola: rimuovete uno dei due `changed_from`.",
-    "primary_key_changed": "La chiave primaria di queste tabelle è cambiata, e Runique non sa ancora migrare una chiave primaria:\n{}\nRimettete la chiave d'origine nel modello. Se il tipo è cambiato in tutte le tabelle, è la feature di chiave del progetto (`big-pk`, `pk-uuid`) che è stata aggiunta o rimossa nel suo Cargo.toml: rimettetela com'era.\n`--force` non toglie questo rifiuto. Non è stato scritto nulla.",
+    "primary_key_changed": "La chiave primaria di queste tabelle è cambiata, e Runique non sa ancora migrare una chiave primaria:\n{}\nRimettete la chiave d'origine nel modello. Se il tipo è cambiato in tutte le tabelle, è la feature di chiave del progetto (`big-pk`, `pk-uuid`, `pk-string`) che è stata aggiunta o rimossa nel suo Cargo.toml: rimettetela com'era.\n`--force` non toglie questo rifiuto. Non è stato scritto nulla.",
     "enum_declared_twice": "Questi enum sono dichiarati da più modelli:\n{}\nUn nome di enum è un solo tipo nel database: può essere dichiarato una sola volta. Rinominatene uno (ad esempio `StatutCommande`, `StatutFacture`).\n`--force` non toglie questo rifiuto. Non è stato scritto nulla.",
     "folder_named_rs": "`{}` è una cartella, ma il suo nome finisce con `.rs`: Runique legge ogni `.rs` di questa cartella come un file. Rinominate la cartella o spostatela altrove. Non è stato scritto nulla.",
     "file_exists": "Il file `{}` è già nella cartella delle migrazioni: makemigrations non scrive mai sopra un file. Rinominatelo o spostatelo altrove, poi eseguite di nuovo makemigrations. Non è stato scritto nulla.",

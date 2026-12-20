@@ -141,6 +141,24 @@ model! { Magasin, table: "boulangerie", changed_from: "magasin", pk: id => i32, 
 
 **Entre les deux commandes.** Dès que vous avez changé `table:`, votre code vise le nouveau nom alors que la base a encore l'ancien : les requêtes sur cette table échouent jusqu'à `runique migration up`, comme après l'ajout d'une colonne.
 
+## Nommer un index
+
+Le nom d'un index de `meta` est construit depuis la table et ses colonnes (`{table}_{colonnes}_uniq` pour `unique_together`, `idx_{table}_{colonnes}` pour `indexes`). S'il dépasse 63 caractères, `makemigrations` s'arrête en le nommant, avec ou sans `--force`, et n'écrit rien. Sans renommer la table ni une colonne, donnez à l'index un nom plus court avec `as` :
+
+```rust
+meta: {
+    unique_together: [(guild_id, date_key, user_id, target_user_id) as "member_interactions_key"],
+}
+```
+
+Au lancement suivant, pour un index déjà migré :
+
+- **seul le nom change** (ajout, retrait ou changement du `as`) : l'index est créé sous son nouveau nom, puis l'ancien est supprimé ;
+- **les colonnes ou l'unicité changent sous le même nom** : l'index est supprimé, puis recréé. `down` remet le précédent ;
+- **une de ses colonnes est renommée** avec `changed_from` : le moteur fait suivre l'index, qui garde son nom. Rien n'est recréé.
+
+Un nom construit suit le renommage de sa table ; un nom donné avec `as` ne change pas. La syntaxe complète est dans [le DSL](/docs/fr/model/dsl).
+
 ## Mettre une table en pause : `managed: false`
 
 Pour que `makemigrations` laisse une table tranquille sans que vous retiriez son modèle, déclarez-le dans son `meta` :

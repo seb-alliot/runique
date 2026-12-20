@@ -282,6 +282,8 @@ on_each_engine!(
     unique_column_dropped,
     unique_column_added,
     column_renamed_in_its_indexes,
+    named_index_redefined,
+    column_renamed_in_its_named_index,
     column_renamed_and_redefined,
     column_dropped_with_its_index,
     columns_redefined,

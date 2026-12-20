@@ -777,13 +777,21 @@ meta: {
 | Key                   | Syntax                | Effect                                      |
 |-----------------------|-----------------------|-----------------------------------------------|
 | `ordering`            | `[field, -field]`     | Default sort order, `-` = `DESC`              |
-| `unique_together`     | `[(col1, col2)]`      | Multi-column `UNIQUE` constraint              |
-| `indexes`             | `[(col1, col2)]`      | Multi-column simple index                     |
+| `unique_together`     | `[(col1, col2)]`, `[(col1, col2) as "name"]` | Multi-column `UNIQUE` constraint |
+| `indexes`             | `[(col1, col2)]`, `[(col1, col2) as "name"]` | Multi-column simple index |
 | `verbose_name`        | `"string"`            | Singular name in the admin interface          |
 | `verbose_name_plural` | `"string"`            | Plural name in the admin interface            |
 | `owner`               | `field`               | Column of the row's owner: a `belongs_to` to `eihwaz_users` (checked at compile time). Opens the `can_update_own` / `can_delete_own` rights, and the admin imposes it on create |
 | `label`               | `field`               | Column a row is named by in the admin history (its key otherwise) |
 | `managed`             | `true` / `false`      | `false` pauses the table: `makemigrations` no longer generates or drops anything for it (true by default). See [Pausing a table](/docs/en/architecture/makemigrations) |
+
+**Naming an index.** Without `as`, the name is built: `{table}_{columns}_uniq` or `idx_{table}_{columns}`. Over 63 characters, `makemigrations` refuses it: give a shorter one.
+
+```rust
+unique_together: [(group_id, source_message_id, relayed_channel_id) as "group_messages_origin_key"],
+```
+
+The name has 1 to 63 characters (letters, digits, underscores, no leading digit). Under PostgreSQL and SQLite it must be unique in the whole database (the schema, for PostgreSQL), not only in the table: two models giving the same name make `migration up` fail.
 
 ---
 

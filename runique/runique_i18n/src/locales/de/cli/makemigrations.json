@@ -2,7 +2,7 @@
   "error": {
     "destructive_detected": "Destruktive Änderungen erkannt:",
     "destructive_require_force": "Kein Terminal für eine Antwort: Führen Sie makemigrations in einem Terminal aus, um Tabelle für Tabelle zu antworten, oder mit --force, um alles anzuwenden. Es wurde nichts geschrieben.",
-    "long_identifier_detected": "Generierte SQL-Bezeichner sind zu lang (MySQL-Limit: 64 Zeichen):",
+    "long_identifier_detected": "Generierte SQL-Bezeichner überschreiten Runiques gemeinsame Grenze für {} ({} Zeichen):",
     "long_identifier_rename_required": "Kürzen Sie die betroffenen Tabellen-/Spaltennamen — Runique kürzt Bezeichner nicht automatisch.",
     "applied_unknown": "Diese Migrationen sind in der Datenbank eingetragen, fehlen aber in lib.rs:\n  {}\nDiese Datenbank gehört zu einem anderen Projekt, oder Migrationsdateien wurden gelöscht. Es wurde nichts geschrieben.",
     "migrations_waiting": "Diese Migrationen sind auf dieser Datenbank nicht angewendet oder nicht abgeschlossen:\n  {}\nFühren Sie zuerst `runique migration up` aus. Es wurde nichts geschrieben.",
@@ -16,7 +16,7 @@
     "column_not_indexed": "Die Spalte `{}` der Tabelle `{}` ist vom Typ {}: {} hat dafür keinen Index, sie kann also weder eindeutig noch indiziert sein noch einen Schlüssel tragen. Geben Sie ihr einen kürzeren Typ (`text` mit einer Länge) oder entfernen Sie `unique`, den Index oder den Schlüssel. Es wurde nichts geschrieben.",
     "column_renamed_twice": "In der Tabelle `{}` geben zwei Felder an, aus `{}` umbenannt worden zu sein: `{}` und `{}`. Aus einer Spalte kann nur eine werden: Entfernen Sie eines der beiden `changed_from`.",
     "renamed_twice": "Zwei Tabellen geben an, aus `{}` umbenannt worden zu sein: `{}` und `{}`. Aus einer Tabelle kann nur eine werden: Entfernen Sie eines der beiden `changed_from`.",
-    "primary_key_changed": "Der Primärschlüssel dieser Tabellen hat sich geändert, und Runique kann einen Primärschlüssel noch nicht migrieren:\n{}\nSetzen Sie den ursprünglichen Schlüssel wieder ins Modell. Hat sich der Typ in allen Tabellen geändert, wurde das Schlüssel-Feature des Projekts (`big-pk`, `pk-uuid`) in dessen Cargo.toml hinzugefügt oder entfernt: Stellen Sie es wieder her.\n`--force` hebt diese Ablehnung nicht auf. Es wurde nichts geschrieben.",
+    "primary_key_changed": "Der Primärschlüssel dieser Tabellen hat sich geändert, und Runique kann einen Primärschlüssel noch nicht migrieren:\n{}\nSetzen Sie den ursprünglichen Schlüssel wieder ins Modell. Hat sich der Typ in allen Tabellen geändert, wurde das Schlüssel-Feature des Projekts (`big-pk`, `pk-uuid`, `pk-string`) in dessen Cargo.toml hinzugefügt oder entfernt: Stellen Sie es wieder her.\n`--force` hebt diese Ablehnung nicht auf. Es wurde nichts geschrieben.",
     "enum_declared_twice": "Diese Enums werden von mehreren Modellen deklariert:\n{}\nEin Enum-Name ist ein einziger Typ in der Datenbank: Er kann nur einmal deklariert werden. Benennen Sie einen davon um (zum Beispiel `StatutCommande`, `StatutFacture`).\n`--force` hebt diese Ablehnung nicht auf. Es wurde nichts geschrieben.",
     "folder_named_rs": "`{}` ist ein Ordner, aber sein Name endet auf `.rs`: Runique liest jedes `.rs` dieses Ordners als Datei. Benennen Sie den Ordner um oder verschieben Sie ihn. Es wurde nichts geschrieben.",
     "file_exists": "Die Datei `{}` liegt bereits im Migrationsordner: makemigrations überschreibt nie eine Datei. Benennen Sie sie um oder verschieben Sie sie, und führen Sie makemigrations dann erneut aus. Es wurde nichts geschrieben.",

@@ -39,6 +39,7 @@ pub mod error {
     pub const FRAMEWORK_TABLE_NAME: &str = "crates.dsl.error.framework_table_name";
     pub const FRAMEWORK_TABLE_RENAME: &str = "crates.dsl.error.framework_table_rename";
     pub const INVALID_CHANGED_FROM: &str = "crates.dsl.error.invalid_changed_from";
+    pub const INVALID_INDEX_NAME: &str = "crates.dsl.error.invalid_index_name";
     pub const INVALID_TABLE_NAME: &str = "crates.dsl.error.invalid_table_name";
     pub const LIST_ATTRIBUTE_INVALID: &str = "crates.dsl.error.list_attribute_invalid";
     pub const LIST_FIELD_RESERVED_NAME: &str = "crates.dsl.error.list_field_reserved_name";

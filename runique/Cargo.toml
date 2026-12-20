@@ -187,6 +187,7 @@ mysql = ["orm", "sea-orm/sqlx-mysql", "sea-orm-migration/sqlx-mysql", "sea-orm/r
 all-databases = ["sqlite", "postgres", "mysql", "derive_form/all-databases"]
 big-pk = ["derive_form/big-pk", "runique_dsl/big-pk"]
 pk-uuid = ["derive_form/pk-uuid", "runique_dsl/pk-uuid", "sea-orm/with-uuid"]
+pk-string = ["derive_form/pk-string", "runique_dsl/pk-string"]
 acme = ["dep:instant-acme", "dep:axum-server", "dep:rustls", "dep:x509-parser"]
 # `runique::subprocess`: starts a program on this machine (a Node API, ...),
 # watches it and forwards a path prefix to it, with CSRF, identity and headers handled by Runique.

@@ -57,6 +57,36 @@ pub(super) const CASES: &[Case] = &[
         ..Case::EMPTY
     },
     Case {
+        name: "named_index_redefined",
+        before: &[(
+            "book",
+            r#"model! { Book, table: "books", pk: id => i32, { title: text [nullable], tome: int [nullable] }, meta: { unique_together: [(title, tome) as "books_key"] } }"#,
+        )],
+        after: &[(
+            "book",
+            r#"model! { Book, table: "books", pk: id => i32, { title: text [nullable], tome: int [nullable] }, meta: { indexes: [(tome) as "books_key"] } }"#,
+        )],
+        rows: &["INSERT INTO books (id, title) VALUES (1, 'Gavroche')"],
+        changed: &[("SELECT title FROM books", &["Gavroche"])],
+        undone: &[("SELECT title FROM books", &["Gavroche"])],
+        ..Case::EMPTY
+    },
+    Case {
+        name: "column_renamed_in_its_named_index",
+        before: &[(
+            "book",
+            r#"model! { Book, table: "books", pk: id => i32, { title: text [nullable] }, meta: { indexes: [(title) as "books_by_name"] } }"#,
+        )],
+        after: &[(
+            "book",
+            r#"model! { Book, table: "books", pk: id => i32, { name: text [changed_from: "title", nullable] }, meta: { indexes: [(name) as "books_by_name"] } }"#,
+        )],
+        rows: &["INSERT INTO books (id, title) VALUES (1, 'Gavroche')"],
+        changed: &[("SELECT name FROM books", &["Gavroche"])],
+        undone: &[("SELECT title FROM books", &["Gavroche"])],
+        ..Case::EMPTY
+    },
+    Case {
         name: "column_renamed_and_redefined",
         before: &[(
             "book",

@@ -117,7 +117,7 @@ fn generate_meta(model: &ModelInput) -> TokenStream2 {
         .unique_together
         .iter()
         .map(|group| {
-            let fields: Vec<String> = group.iter().map(|f| f.to_string()).collect();
+            let fields: Vec<String> = group.columns.iter().map(|f| f.to_string()).collect();
             quote! { .unique_together(vec![#(#fields.to_string()),*]) }
         })
         .collect();
@@ -126,8 +126,9 @@ fn generate_meta(model: &ModelInput) -> TokenStream2 {
         .indexes
         .iter()
         .map(|group| {
-            let fields: Vec<String> = group.iter().map(|f| f.to_string()).collect();
-            quote! { .index(::runique::schema::IndexDef::new(vec![#(#fields.to_string()),*])) }
+            let fields: Vec<String> = group.columns.iter().map(|f| f.to_string()).collect();
+            let name = group.name.as_ref().map(|name| quote! { .name(#name) });
+            quote! { .index(::runique::schema::IndexDef::new(vec![#(#fields.to_string()),*]) #name) }
         })
         .collect();
 

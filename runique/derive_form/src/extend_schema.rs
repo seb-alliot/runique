@@ -148,13 +148,18 @@ pub(crate) fn generate_entity(dsl: &ExtendDsl) -> TokenStream2 {
     let table = &dsl.table;
     let base_cols = phantom_columns(table);
 
-    // Both extendable tables have an `id` of the `Pk` alias (i32/i64/Uuid
-    // depending on `big-pk`/`pk-uuid`). Under `pk-uuid` there is no DB
-    // auto-increment to fall back on: a fresh id is generated here.
+    // Both extendable tables have an `id` of the `Pk` alias (i32/i64/Uuid/
+    // String depending on `big-pk`/`pk-uuid`/`pk-string`). Under the last two
+    // there is no DB auto-increment to fall back on: a fresh id is generated
+    // here.
     let id_ty = quote! { ::runique::schema::Pk };
     let id_none_arm = if cfg!(feature = "pk-uuid") {
         quote! {
-            ::std::option::Option::None => ::sea_orm::ActiveValue::Set(::sea_orm::prelude::Uuid::now_v7()),
+            ::std::option::Option::None => ::sea_orm::ActiveValue::Set(::runique::uuid::Uuid::now_v7()),
+        }
+    } else if cfg!(feature = "pk-string") {
+        quote! {
+            ::std::option::Option::None => ::sea_orm::ActiveValue::Set(::runique::uuid::Uuid::now_v7().to_string()),
         }
     } else {
         quote! {
@@ -177,7 +182,7 @@ pub(crate) fn generate_entity(dsl: &ExtendDsl) -> TokenStream2 {
                 // `auto_increment` from the literal type name — it can't see
                 // through an alias, so it silently defaults to `false`.
                 PkColumn::Auto => {
-                    let auto_increment = !cfg!(feature = "pk-uuid");
+                    let auto_increment = !cfg!(any(feature = "pk-uuid", feature = "pk-string"));
                     quote! {
                         #[sea_orm(primary_key, auto_increment = #auto_increment)]
                         pub #name: #ty,

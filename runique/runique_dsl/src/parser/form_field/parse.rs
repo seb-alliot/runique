@@ -74,6 +74,7 @@ impl Parse for FormFieldDecl {
             // principle as the `pk: id => Pk` keyword for the primary key itself.
             "Pk" => match crate::parser::pk::pk_alias() {
                 PkType::Uuid => FormFieldType::Uuid,
+                PkType::String => FormFieldType::Text,
                 PkType::I64 => FormFieldType::Bigint,
                 PkType::I32 => FormFieldType::Int,
             },

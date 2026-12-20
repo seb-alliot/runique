@@ -14,6 +14,7 @@ categories = ["parsing"]
 # Resolve the `Pk` alias: forwarded runique -> derive_form -> runique_dsl.
 big-pk = []
 pk-uuid = []
+pk-string = []
 
 [dependencies]
 runique_i18n.workspace = true

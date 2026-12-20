@@ -2,15 +2,15 @@ use super::CreateIndex;
 use crate::migration::{
     data::{
         column::rename::RenameColumn,
-        index::{index_identity, left_behind, rename::RenameIndex},
+        index::{index_identity, redefined, rename::RenameIndex},
     },
     types::{ParsedIndex, ParsedSchema},
     utils::{brought_in_line, not_in},
 };
 
 /// The indexes the model has and the snapshot has not, those `renamed`
-/// aside: an index that only changes its name is not created. One left
-/// behind by the `columns` renamed is created again on its columns.
+/// aside: an index that only changes its name is not created. One redefined
+/// under its name is created again.
 pub(crate) fn find(
     previous: &ParsedSchema,
     current: &ParsedSchema,
@@ -20,7 +20,7 @@ pub(crate) fn find(
     let staying: Vec<ParsedIndex> = previous
         .indexes
         .iter()
-        .filter(|index| !left_behind(index, &current.indexes, columns))
+        .filter(|index| !redefined(index, &current.indexes, columns))
         .cloned()
         .collect();
     let in_line = brought_in_line(&staying, renamed.iter().map(RenameIndex::sides));

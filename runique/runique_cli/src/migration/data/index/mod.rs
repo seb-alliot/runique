@@ -4,12 +4,12 @@ pub(crate) mod delete;
 pub(crate) mod rename;
 
 mod index_identity;
-mod left_behind;
 mod parsed_index;
+mod redefined;
 
 use index_identity::index_identity;
-use left_behind::left_behind;
 pub use parsed_index::ParsedIndex;
+use redefined::redefined;
 
 #[cfg(test)]
 pub(crate) fn sample_index(name: &str, column: &str) -> crate::migration::types::ParsedIndex {

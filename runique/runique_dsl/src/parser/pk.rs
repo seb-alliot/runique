@@ -17,7 +17,7 @@ thread_local! {
 }
 
 /// What `Pk` stands for: the type given by [`with_project_pk`] while it runs,
-/// else the one of this build's features (`pk-uuid`, `big-pk`, or `i32`).
+/// else the one of this build's features (`pk-uuid`, `pk-string`, `big-pk`, or `i32`).
 pub fn pk_alias() -> PkType {
     if let Some(ty) = PROJECT_PK.with(Cell::get) {
         return ty;
@@ -26,11 +26,18 @@ pub fn pk_alias() -> PkType {
     {
         PkType::Uuid
     }
-    #[cfg(all(feature = "big-pk", not(feature = "pk-uuid")))]
+    #[cfg(all(feature = "pk-string", not(feature = "pk-uuid")))]
+    {
+        PkType::String
+    }
+    #[cfg(all(
+        feature = "big-pk",
+        not(any(feature = "pk-uuid", feature = "pk-string"))
+    ))]
     {
         PkType::I64
     }
-    #[cfg(not(any(feature = "big-pk", feature = "pk-uuid")))]
+    #[cfg(not(any(feature = "big-pk", feature = "pk-uuid", feature = "pk-string")))]
     {
         PkType::I32
     }
@@ -66,6 +73,7 @@ impl Parse for PkDef {
             "i32" => PkType::I32,
             "i64" => PkType::I64,
             "uuid" => PkType::Uuid,
+            "String" => PkType::String,
             "Pk" => pk_alias(),
             other => {
                 return Err(syn::Error::new(
@@ -74,7 +82,11 @@ impl Parse for PkDef {
                 ));
             }
         };
-        Ok(PkDef { name, ty })
+        Ok(PkDef {
+            name,
+            ty,
+            is_alias: ty_ident == "Pk",
+        })
     }
 }
 
@@ -106,12 +118,33 @@ mod tests {
     }
 
     #[test]
+    fn string_type() {
+        let pk = parse("code => String").unwrap();
+        assert_eq!(pk.name.to_string(), "code");
+        assert_eq!(pk.ty, PkType::String);
+    }
+
+    // The two spellings give the same column, but only `Pk` is filled in.
+    #[test]
+    fn only_the_alias_is_marked_as_one() {
+        with_project_pk(PkType::String, || {
+            let alias = parse("id => Pk").unwrap();
+            assert_eq!((alias.ty, alias.is_alias), (PkType::String, true));
+            let written = parse("id => String").unwrap();
+            assert_eq!((written.ty, written.is_alias), (PkType::String, false));
+        });
+    }
+
+    #[test]
     fn pk_alias_resolves_to_a_concrete_type() {
-        // Resolves to whichever of i32/i64/uuid is active for the compiled
+        // Resolves to whichever of i32/i64/uuid/String is active for the compiled
         // feature set — just confirm it parses to *some* concrete PkType,
         // never left unresolved.
         let pk = parse("id => Pk").unwrap();
-        assert!(matches!(pk.ty, PkType::I32 | PkType::I64 | PkType::Uuid));
+        assert!(matches!(
+            pk.ty,
+            PkType::I32 | PkType::I64 | PkType::Uuid | PkType::String
+        ));
     }
 
     // `Pk` follows the project's type while `with_project_pk` runs, whatever
@@ -119,7 +152,7 @@ mod tests {
     #[test]
     fn pk_alias_follows_the_project_while_it_is_read() {
         let built = parse("id => Pk").unwrap().ty;
-        for ty in [PkType::I32, PkType::I64, PkType::Uuid] {
+        for ty in [PkType::I32, PkType::I64, PkType::Uuid, PkType::String] {
             let read = with_project_pk(ty, || parse("id => Pk").unwrap().ty);
             assert_eq!(read, ty);
             assert_eq!(parse("id => Pk").unwrap().ty, built, "back after {ty:?}");

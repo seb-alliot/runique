@@ -2,7 +2,7 @@
 //! command: the features of `runique` that are on in the project, then the
 //! type `Pk` stands for there.
 //!
-//! `Pk` follows a feature of `runique` (`big-pk`, `pk-uuid`). The command is
+//! `Pk` follows a feature of `runique` (`big-pk`, `pk-uuid`, `pk-string`). The command is
 //! built once and serves every project: its own features say nothing of the
 //! project's, so it asks cargo which ones the project turns on. The same
 //! answer names the engine the project is compiled for (`validate`).
@@ -49,6 +49,7 @@ mod tests {
         assert_eq!(key_of(&[]), PkType::I32);
         assert_eq!(key_of(&["postgres", "big-pk"]), PkType::I64);
         assert_eq!(key_of(&["pk-uuid", "admin"]), PkType::Uuid);
+        assert_eq!(key_of(&["pk-string", "admin"]), PkType::String);
         // The framework's own order when both are on.
         assert_eq!(key_of(&["big-pk", "pk-uuid"]), PkType::Uuid);
         // A name that only looks like one.

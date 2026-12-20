@@ -18,6 +18,7 @@ proc-macro = true
 [features]
 big-pk = ["runique_dsl/big-pk"]
 pk-uuid = ["runique_dsl/pk-uuid"]
+pk-string = ["runique_dsl/pk-string"]
 # Reflètent la feature DB active sur `runique` (forwardée via runique/Cargo.toml),
 # pour que le moteur soit connu au compile-time du macro sans lire `.env`.
 sqlite = []

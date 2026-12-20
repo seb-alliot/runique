@@ -298,7 +298,7 @@ fn validate_meta_field_refs(
         check(ident)?;
     }
     for group in m.unique_together.iter().chain(m.indexes.iter()) {
-        for ident in group {
+        for ident in &group.columns {
             check(ident)?;
         }
     }

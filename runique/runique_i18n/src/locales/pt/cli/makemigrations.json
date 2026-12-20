@@ -2,7 +2,7 @@
   "error": {
     "destructive_detected": "Alterações destrutivas detectadas:",
     "destructive_require_force": "Nenhum terminal para responder: execute makemigrations num terminal para responder tabela a tabela, ou com --force para aplicar tudo. Nada foi escrito.",
-    "long_identifier_detected": "Os identificadores SQL gerados são muito longos (limite do MySQL: 64 caracteres):",
+    "long_identifier_detected": "Os identificadores SQL gerados excedem o limite compartilhado do Runique para {} ({} caracteres):",
     "long_identifier_rename_required": "Encurte os nomes de tabela/coluna envolvidos — o Runique não trunca identificadores automaticamente.",
     "applied_unknown": "Estas migrações estão registradas no banco de dados, mas ausentes de lib.rs:\n  {}\nEste banco pertence a outro projeto, ou arquivos de migração foram excluídos. Nada foi escrito.",
     "migrations_waiting": "Estas migrações não foram aplicadas neste banco de dados, ou não estão terminadas:\n  {}\nExecute primeiro `runique migration up`. Nada foi escrito.",
@@ -16,7 +16,7 @@
     "column_not_indexed": "A coluna `{}` da tabela `{}` é do tipo {}: {} não tem índice para ela, por isso não pode ser única, indexada nem ter uma chave. Dê-lhe um tipo mais curto (`text` com um comprimento) ou retire `unique`, o índice ou a chave. Nada foi escrito.",
     "column_renamed_twice": "Na tabela `{}`, dois campos dizem ter sido renomeados a partir de `{}`: `{}` e `{}`. Uma coluna só pode tornar-se uma: retire um dos dois `changed_from`.",
     "renamed_twice": "Duas tabelas dizem ter sido renomeadas a partir de `{}`: `{}` e `{}`. Uma tabela só pode tornar-se uma: remova um dos dois `changed_from`.",
-    "primary_key_changed": "A chave primária destas tabelas mudou, e o Runique ainda não sabe migrar uma chave primária:\n{}\nReponha a chave original no modelo. Se o tipo mudou em todas as tabelas, foi a feature de chave do projeto (`big-pk`, `pk-uuid`) que foi adicionada ou removida no seu Cargo.toml: reponha-a como estava.\n`--force` não levanta esta recusa. Nada foi escrito.",
+    "primary_key_changed": "A chave primária destas tabelas mudou, e o Runique ainda não sabe migrar uma chave primária:\n{}\nReponha a chave original no modelo. Se o tipo mudou em todas as tabelas, foi a feature de chave do projeto (`big-pk`, `pk-uuid`, `pk-string`) que foi adicionada ou removida no seu Cargo.toml: reponha-a como estava.\n`--force` não levanta esta recusa. Nada foi escrito.",
     "enum_declared_twice": "Estes enums são declarados por vários modelos:\n{}\nUm nome de enum é um único tipo na base de dados: só pode ser declarado uma vez. Renomeie um deles (por exemplo `StatutCommande`, `StatutFacture`).\n`--force` não levanta esta recusa. Nada foi escrito.",
     "folder_named_rs": "`{}` é uma pasta, mas o seu nome termina em `.rs`: o Runique lê cada `.rs` desta pasta como um ficheiro. Renomeie a pasta ou mova-a para outro lugar. Nada foi escrito.",
     "file_exists": "O ficheiro `{}` já está na pasta das migrações: makemigrations nunca escreve por cima de um ficheiro. Renomeie-o ou mova-o para outro lugar e execute makemigrations de novo. Nada foi escrito.",

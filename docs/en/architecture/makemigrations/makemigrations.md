@@ -141,6 +141,24 @@ model! { Shop, table: "bakery", changed_from: "shop", pk: id => i32, { ... } }
 
 **Between the two commands.** As soon as you changed `table:`, your code targets the new name while the database still has the former one: queries on that table fail until `runique migration up`, as after adding a column.
 
+## Naming an index
+
+The name of an index of `meta` is built from the table and its columns (`{table}_{columns}_uniq` for `unique_together`, `idx_{table}_{columns}` for `indexes`). When it goes over 63 characters, `makemigrations` stops and names it, with or without `--force`, and writes nothing. Without renaming the table or a column, give the index a shorter name with `as`:
+
+```rust
+meta: {
+    unique_together: [(guild_id, date_key, user_id, target_user_id) as "member_interactions_key"],
+}
+```
+
+On the next run, for an index already migrated:
+
+- **only the name changes** (`as` added, removed or changed): the index is created under its new name, then the old one is dropped;
+- **the columns or the uniqueness change under the same name**: the index is dropped, then created again. `down` puts the former one back;
+- **one of its columns is renamed** with `changed_from`: the engine makes the index follow, under the same name. Nothing is created again.
+
+A built name follows the renaming of its table; a name given with `as` doesn't change. The full syntax is in [the DSL](/docs/en/model/dsl).
+
 ## Pausing a table: `managed: false`
 
 To have `makemigrations` leave a table alone without removing its model, declare it in the model's `meta`:

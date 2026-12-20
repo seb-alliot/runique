@@ -547,6 +547,7 @@ where
             |name| readable.iter().any(|c| c.as_str() == name) || lists.contains(&name),
             |name| {
                 columns.can_update(name)
+                    && !crate::auth::gate::change::is_primary_key::<E>(name)
                     && (self.form.is_empty() || self.form.writable_on_edit(name))
             },
         );
@@ -555,11 +556,12 @@ where
     /// The model's form as the create page shows it: its fields; locked when
     /// not ticked for create in `columns`, or declared read-only.
     pub(crate) fn shape_for_create(&self, form: &mut Forms, columns: &ColumnRights) {
+        let typed_key = crate::auth::gate::change::typed_key::<E>();
         self.shape(
             form,
             |_| true,
             |name| {
-                columns.can_create(name)
+                (columns.can_create(name) || typed_key.as_deref() == Some(name))
                     && (self.form.is_empty() || self.form.writable_on_create(name))
             },
         );

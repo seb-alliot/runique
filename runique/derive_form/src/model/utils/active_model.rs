@@ -1,14 +1,26 @@
 use proc_macro2::TokenStream as TokenStream2;
 use quote::quote;
 
-use crate::model::ast::{FieldDef, FieldOption, FieldType, ModelInput, PkType};
+use crate::model::ast::{FieldDef, FieldOption, FieldType, ModelInput, PkDef, PkType};
 
 // ── ActiveModel ───────────────────────────────────────────────
-/// The ActiveModel side of a model: its `ActiveModelBehavior` (a UUID primary
-/// key filled in when the key is a UUID) and `impl_objects!` on its `Entity`.
+/// The value Runique gives the key of a row inserted without one: a UUID, or
+/// its text for a `Pk` that is a `String`. `None` when the database counts the
+/// key, and for a key written `String`, which only the row's author knows.
+pub fn generated_key(pk: &PkDef) -> Option<TokenStream2> {
+    match pk.ty {
+        PkType::Uuid => Some(quote! { ::runique::uuid::Uuid::now_v7() }),
+        PkType::String if pk.is_alias => {
+            Some(quote! { ::runique::uuid::Uuid::now_v7().to_string() })
+        }
+        PkType::I32 | PkType::I64 | PkType::String => None,
+    }
+}
+
+/// The ActiveModel side of a model: its `ActiveModelBehavior` (the primary key
+/// filled in, or refused when missing) and `impl_objects!` on its `Entity`.
 pub fn generate_active_model(model: &ModelInput) -> TokenStream2 {
-    let uuid_key = matches!(model.pk.ty, PkType::Uuid).then_some(&model.pk.name);
-    let behavior = generate_active_model_behavior(&model.fields, uuid_key, None);
+    let behavior = generate_active_model_behavior(&model.fields, Some(&model.pk), None);
     quote! {
         #behavior
         ::runique::impl_objects!(Entity);
@@ -21,12 +33,13 @@ pub fn generate_active_model(model: &ModelInput) -> TokenStream2 {
 /// trigger only some engines had. `extra` runs in the same hook, for the
 /// columns an `extend!{}` inherits instead of declaring.
 ///
-/// `uuid_key` names a UUID primary key: no database generates it, so a row
-/// inserted without one gets it here, whoever inserts it (the admin's gate,
-/// a form, a view).
+/// `pk` is the primary key, unless `extra` takes care of it. No database
+/// generates a UUID or a text: a row inserted without one gets it here,
+/// whoever inserts it (the admin's gate, a form, a view), or is refused when
+/// the key is the author's to give (`id => String`).
 pub fn generate_active_model_behavior(
     fields: &[FieldDef],
-    uuid_key: Option<&syn::Ident>,
+    pk: Option<&PkDef>,
     extra: Option<TokenStream2>,
 ) -> TokenStream2 {
     let stamped = |field: &FieldDef, wanted: fn(&FieldOption) -> bool| {
@@ -36,10 +49,22 @@ pub fn generate_active_model_behavior(
             .any(wanted)
             .then(|| now_value(&field.column_type()))?
     };
-    let key = uuid_key.map(|name| {
+    let key = pk.filter(|pk| !pk.ty.auto_increments()).map(|pk| {
+        let name = &pk.name;
+        let when_missing = match generated_key(pk) {
+            Some(value) => quote! { self.#name = ::sea_orm::ActiveValue::Set(#value); },
+            None => {
+                let name = name.to_string();
+                quote! {
+                    return ::std::result::Result::Err(
+                        ::runique::forms::FormDataError::Required(#name.to_string()).into(),
+                    );
+                }
+            }
+        };
         quote! {
             if insert && ::sea_orm::ActiveValue::is_not_set(&self.#name) {
-                self.#name = ::sea_orm::ActiveValue::Set(::sea_orm::prelude::Uuid::now_v7());
+                #when_missing
             }
         }
     });

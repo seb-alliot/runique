@@ -787,13 +787,21 @@ meta: {
 | Clé                   | Syntaxe               | Effet                                       |
 |-----------------------|-----------------------|---------------------------------------------|
 | `ordering`            | `[champ, -champ]`     | Tri par défaut, `-` = `DESC`                |
-| `unique_together`     | `[(col1, col2)]`      | Contrainte `UNIQUE` multi-colonnes          |
-| `indexes`             | `[(col1, col2)]`      | Index simple multi-colonnes                 |
+| `unique_together`     | `[(col1, col2)]`, `[(col1, col2) as "nom"]` | Contrainte `UNIQUE` multi-colonnes |
+| `indexes`             | `[(col1, col2)]`, `[(col1, col2) as "nom"]` | Index simple multi-colonnes |
 | `verbose_name`        | `"chaîne"`            | Nom singulier dans l'interface admin        |
 | `verbose_name_plural` | `"chaîne"`            | Nom pluriel dans l'interface admin          |
 | `owner`               | `champ`               | Colonne du propriétaire de la ligne : un `belongs_to` vers `eihwaz_users` (vérifié à la compilation). Ouvre les droits `can_update_own` / `can_delete_own`, et l'admin l'impose à la création |
 | `label`               | `champ`               | Colonne par laquelle une ligne est nommée dans l'historique de l'admin (sinon sa clé) |
 | `managed`             | `true` / `false`      | `false` met la table en pause : `makemigrations` ne génère et ne supprime plus rien pour elle (vrai par défaut). Voir [Mettre une table en pause](/docs/fr/architecture/makemigrations) |
+
+**Nommer un index.** Sans `as`, le nom est construit : `{table}_{colonnes}_uniq` ou `idx_{table}_{colonnes}`. Au-delà de 63 caractères, `makemigrations` le refuse : donnez-en un plus court.
+
+```rust
+unique_together: [(group_id, source_message_id, relayed_channel_id) as "group_messages_origin_key"],
+```
+
+Le nom a 1 à 63 caractères (lettres, chiffres, tirets bas, sans chiffre au début). Sous PostgreSQL et SQLite, il doit être unique dans toute la base (le schéma, pour PostgreSQL), pas seulement dans la table : deux modèles qui donnent le même nom font échouer `migration up`.
 
 ---
 

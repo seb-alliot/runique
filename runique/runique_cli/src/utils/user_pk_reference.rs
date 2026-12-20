@@ -7,6 +7,7 @@ pub(crate) fn user_pk_reference(name: &str) -> ColumnDef {
     let mut col = ColumnDef::new(Alias::new(name));
     match pk_alias() {
         PkType::Uuid => col.uuid(),
+        PkType::String => col.string(),
         PkType::I64 => col.big_integer(),
         PkType::I32 => col.integer(),
     };
@@ -35,11 +36,12 @@ mod tests {
         assert!(rendered(PkType::I32).contains(r#""owner_id" integer"#));
         assert!(rendered(PkType::I64).contains(r#""owner_id" bigint"#));
         assert!(rendered(PkType::Uuid).contains(r#""owner_id" uuid"#));
+        assert!(rendered(PkType::String).contains(r#""owner_id" varchar"#));
     }
 
     #[test]
     fn the_column_takes_the_name_given_and_nothing_else() {
-        for ty in [PkType::I32, PkType::I64, PkType::Uuid] {
+        for ty in [PkType::I32, PkType::I64, PkType::Uuid, PkType::String] {
             let sql = rendered(ty);
             assert!(!sql.contains("NOT NULL"), "{sql}");
             assert!(!sql.contains("PRIMARY KEY"), "{sql}");

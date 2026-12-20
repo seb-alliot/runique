@@ -16,6 +16,9 @@ pub fn generate_pk(pk: &PkDef) -> TokenStream2 {
         PkType::Uuid => quote! {
             .primary_key(::runique::schema::PrimaryKeyDef::new(#name).uuid())
         },
+        PkType::String => quote! {
+            .primary_key(::runique::schema::PrimaryKeyDef::new(#name).string())
+        },
     }
 }
 

@@ -78,6 +78,7 @@ pub fn pk_rust_type(ty: PkType) -> TokenStream2 {
         PkType::I32 => quote! { i32 },
         PkType::I64 => quote! { i64 },
         PkType::Uuid => quote! { ::sea_orm::prelude::Uuid },
+        PkType::String => quote! { ::std::string::String },
     }
 }
 

@@ -40,18 +40,24 @@ pub(crate) fn model_to_parsed_schema(model: &ModelInput) -> ParsedSchema {
         |cols: &[syn::Ident]| -> Vec<String> { cols.iter().map(|c| c.to_string()).collect() };
     let mut indexes = Vec::new();
     if let Some(meta) = &model.meta {
-        for cols in &meta.unique_together {
-            let columns = names(cols);
+        for group in &meta.unique_together {
+            let columns = names(&group.columns);
             indexes.push(ParsedIndex {
-                name: format!("{}_{}_uniq", table, columns.join("_")),
+                name: group
+                    .name
+                    .clone()
+                    .unwrap_or_else(|| format!("{}_{}_uniq", table, columns.join("_"))),
                 columns,
                 unique: true,
             });
         }
-        for cols in &meta.indexes {
-            let columns = names(cols);
+        for group in &meta.indexes {
+            let columns = names(&group.columns);
             indexes.push(ParsedIndex {
-                name: format!("idx_{}_{}", table, columns.join("_")),
+                name: group
+                    .name
+                    .clone()
+                    .unwrap_or_else(|| format!("idx_{}_{}", table, columns.join("_"))),
                 columns,
                 unique: false,
             });

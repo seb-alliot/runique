@@ -8,6 +8,10 @@ mod unique_column_added;
 #[rustfmt::skip]
 mod column_renamed_in_its_indexes;
 #[rustfmt::skip]
+mod named_index_redefined;
+#[rustfmt::skip]
+mod column_renamed_in_its_named_index;
+#[rustfmt::skip]
 mod column_renamed_and_redefined;
 #[rustfmt::skip]
 mod column_dropped_with_its_index;
@@ -123,6 +127,10 @@ pub(super) fn migrations(case: &str, database: bool) -> Option<Migrations> {
         ("unique_column_added", false) => Migrations { before: unique_column_added::text::before::migrations(), after: unique_column_added::text::after::migrations(), expected: unique_column_added::text::expected::migrations() },
         ("column_renamed_in_its_indexes", true) => Migrations { before: column_renamed_in_its_indexes::database::before::migrations(), after: column_renamed_in_its_indexes::database::after::migrations(), expected: column_renamed_in_its_indexes::database::expected::migrations() },
         ("column_renamed_in_its_indexes", false) => Migrations { before: column_renamed_in_its_indexes::text::before::migrations(), after: column_renamed_in_its_indexes::text::after::migrations(), expected: column_renamed_in_its_indexes::text::expected::migrations() },
+        ("named_index_redefined", true) => Migrations { before: named_index_redefined::database::before::migrations(), after: named_index_redefined::database::after::migrations(), expected: named_index_redefined::database::expected::migrations() },
+        ("named_index_redefined", false) => Migrations { before: named_index_redefined::text::before::migrations(), after: named_index_redefined::text::after::migrations(), expected: named_index_redefined::text::expected::migrations() },
+        ("column_renamed_in_its_named_index", true) => Migrations { before: column_renamed_in_its_named_index::database::before::migrations(), after: column_renamed_in_its_named_index::database::after::migrations(), expected: column_renamed_in_its_named_index::database::expected::migrations() },
+        ("column_renamed_in_its_named_index", false) => Migrations { before: column_renamed_in_its_named_index::text::before::migrations(), after: column_renamed_in_its_named_index::text::after::migrations(), expected: column_renamed_in_its_named_index::text::expected::migrations() },
         ("column_renamed_and_redefined", true) => Migrations { before: column_renamed_and_redefined::database::before::migrations(), after: column_renamed_and_redefined::database::after::migrations(), expected: column_renamed_and_redefined::database::expected::migrations() },
         ("column_renamed_and_redefined", false) => Migrations { before: column_renamed_and_redefined::text::before::migrations(), after: column_renamed_and_redefined::text::after::migrations(), expected: column_renamed_and_redefined::text::expected::migrations() },
         ("column_dropped_with_its_index", true) => Migrations { before: column_dropped_with_its_index::database::before::migrations(), after: column_dropped_with_its_index::database::after::migrations(), expected: column_dropped_with_its_index::database::expected::migrations() },

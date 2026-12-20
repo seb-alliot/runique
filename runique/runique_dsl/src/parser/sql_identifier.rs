@@ -44,3 +44,16 @@ pub(crate) fn validate_changed_from(lit: &LitStr) -> Result<()> {
     }
     Ok(())
 }
+
+/// Same rule for the name an index of `meta:` is given, written unescaped into
+/// the migration too.
+pub(crate) fn validate_index_name(lit: &LitStr) -> Result<()> {
+    let value = lit.value();
+    if !is_sql_identifier(&value) {
+        return Err(syn::Error::new(
+            lit.span(),
+            say(error::INVALID_INDEX_NAME, &[&value]),
+        ));
+    }
+    Ok(())
+}

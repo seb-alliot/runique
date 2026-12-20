@@ -10,12 +10,13 @@ pub fn create_eihwaz_users_table() -> TableCreateStatement {
     let pk = pk_alias();
     match pk {
         PkType::Uuid => pk_col.uuid(),
+        PkType::String => pk_col.string(),
         PkType::I64 => pk_col.big_integer(),
         PkType::I32 => pk_col.integer(),
     };
     pk_col.not_null().primary_key();
-    // UUID primary keys are generated application-side (Uuid::now_v7()), never DB auto-increment.
-    if pk != PkType::Uuid {
+    // UUID and text keys are generated application-side (Uuid::now_v7()), never DB auto-increment.
+    if pk.auto_increments() {
         pk_col.auto_increment();
     }
     Table::create()

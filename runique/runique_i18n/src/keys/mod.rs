@@ -487,6 +487,7 @@ pub const ALL: &[&str] = &[
     self::crates::dsl::error::FRAMEWORK_TABLE_NAME,
     self::crates::dsl::error::FRAMEWORK_TABLE_RENAME,
     self::crates::dsl::error::INVALID_CHANGED_FROM,
+    self::crates::dsl::error::INVALID_INDEX_NAME,
     self::crates::dsl::error::INVALID_TABLE_NAME,
     self::crates::dsl::error::LIST_ATTRIBUTE_INVALID,
     self::crates::dsl::error::LIST_FIELD_RESERVED_NAME,

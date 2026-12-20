@@ -28,9 +28,15 @@ pub struct Model {
     // `Pk` is a type alias — SeaORM's derive macro infers `auto_increment` from
     // the literal type name (i32/i64/…), so it can't see through the alias and
     // silently defaults to `false`. Explicit per-feature attribute required,
-    // matching `schema()` below (i32/i64 auto-increment, Uuid never does).
-    #[cfg_attr(feature = "pk-uuid", sea_orm(primary_key, auto_increment = false))]
-    #[cfg_attr(not(feature = "pk-uuid"), sea_orm(primary_key, auto_increment = true))]
+    // matching `schema()` below (i32/i64 auto-increment, Uuid and String never do).
+    #[cfg_attr(
+        any(feature = "pk-uuid", feature = "pk-string"),
+        sea_orm(primary_key, auto_increment = false)
+    )]
+    #[cfg_attr(
+        not(any(feature = "pk-uuid", feature = "pk-string")),
+        sea_orm(primary_key, auto_increment = true)
+    )]
     pub id: Pk,
     pub username: String,
     pub email: String,
@@ -101,7 +107,7 @@ impl Related<crate::middleware::session::session_db::Entity> for Entity {
 
 #[async_trait::async_trait]
 impl ActiveModelBehavior for ActiveModel {
-    /// A UUID key comes from the application, never from the database: an
+    /// A UUID or text key comes from the application, never from the database: an
     /// account inserted without one gets it here, whoever inserts it (admin,
     /// CLI, a project's own registration form). Its dates too: a date the
     /// writer sets itself is kept.
@@ -112,6 +118,10 @@ impl ActiveModelBehavior for ActiveModel {
         #[cfg(feature = "pk-uuid")]
         if insert && self.id.is_not_set() {
             self.id = Set(uuid::Uuid::now_v7());
+        }
+        #[cfg(feature = "pk-string")]
+        if insert && self.id.is_not_set() {
+            self.id = Set(uuid::Uuid::now_v7().to_string());
         }
         let now = Utc::now().naive_utc();
         if insert && !self.created_at.is_set() {
@@ -380,9 +390,11 @@ pub const PRIMARY_KEY: &str = "id";
 pub fn schema() -> ModelSchema {
     #[cfg(feature = "pk-uuid")]
     let pk = PrimaryKeyDef::new("id").uuid().no_auto_increment();
-    #[cfg(all(feature = "big-pk", not(feature = "pk-uuid")))]
+    #[cfg(feature = "pk-string")]
+    let pk = PrimaryKeyDef::new("id").string();
+    #[cfg(feature = "big-pk")]
     let pk = PrimaryKeyDef::new("id").i64().auto_increment();
-    #[cfg(not(any(feature = "big-pk", feature = "pk-uuid")))]
+    #[cfg(not(any(feature = "big-pk", feature = "pk-uuid", feature = "pk-string")))]
     let pk = PrimaryKeyDef::new("id").i32().auto_increment();
 
     ModelSchema::new("EihwazUsers")

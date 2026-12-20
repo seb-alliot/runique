@@ -1,7 +1,7 @@
 use crate::migration::types::ParsedIndex;
 
-/// What makes an index the same index: its name, which holds its columns
-/// and whether it is unique, so any change gives it another.
+/// What makes an index the same index: its name. One redefined under the same
+/// name is told apart before, by `redefined`.
 pub(super) fn index_identity(index: &ParsedIndex) -> String {
     index.name.clone()
 }

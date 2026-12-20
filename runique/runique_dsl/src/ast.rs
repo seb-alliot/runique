@@ -188,6 +188,10 @@ pub struct FormFieldDecl {
 pub struct PkDef {
     pub name: syn::Ident,
     pub ty: PkType,
+    /// Written `Pk`: the project's key, which Runique fills in when the
+    /// database doesn't. A key written `String` is the row's own (a code, an
+    /// id from elsewhere): whoever inserts the row gives it.
+    pub is_alias: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -195,6 +199,14 @@ pub enum PkType {
     I32,
     I64,
     Uuid,
+    String,
+}
+
+impl PkType {
+    /// The database counts this key itself; any other comes with the row.
+    pub fn auto_increments(self) -> bool {
+        matches!(self, PkType::I32 | PkType::I64)
+    }
 }
 
 pub struct FieldDef {
@@ -335,12 +347,20 @@ impl RelationDef {
     }
 }
 
+/// The columns of one index of `meta:`, and its name when the model gives one:
+/// `(slug, lang) as "articles_slug_key"`. Without it, the name is built from
+/// the table and the columns.
+pub struct IndexGroup {
+    pub columns: Vec<syn::Ident>,
+    pub name: Option<String>,
+}
+
 pub struct MetaDef {
     pub ordering: Vec<(bool, syn::Ident)>, // (desc, field)
-    pub unique_together: Vec<Vec<syn::Ident>>,
+    pub unique_together: Vec<IndexGroup>,
     pub verbose_name: Option<String>,
     pub verbose_name_plural: Option<String>,
-    pub indexes: Vec<Vec<syn::Ident>>,
+    pub indexes: Vec<IndexGroup>,
     /// `owner: field`: the field that owns this entity, for admin permissions.
     pub owner: Option<syn::Ident>,
     /// `label: field` - the field a row is known by(history, list).

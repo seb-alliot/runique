@@ -556,7 +556,7 @@ async fn taken(db: &ADb, column: Column, value: &str) -> bool {
 ///
 /// The row is written column by column, never through the account entity:
 /// that one is compiled with the key type of this build, and the command
-/// serves projects of the three types. `pk` is the project's.
+/// serves projects of the four types. `pk` is the project's.
 async fn insert_superuser(
     db: &ADb,
     pk: PkType,
@@ -595,11 +595,15 @@ async fn insert_superuser(
         now.into(),
         now.into(),
     ];
-    // A UUID key comes from the application, never from the database.
-    let key = (pk == PkType::Uuid).then(uuid::Uuid::now_v7);
+    // A UUID or text key comes from the application, never from the database.
+    let key = (!pk.auto_increments()).then(uuid::Uuid::now_v7);
     if let Some(key) = key {
         columns.push(Column::Id);
-        values.push(key.into());
+        values.push(if pk == PkType::String {
+            key.to_string().into()
+        } else {
+            key.into()
+        });
     }
 
     let insert = Query::insert()
@@ -929,6 +933,8 @@ mod superuser_tests {
     fn built_pk() -> PkType {
         if cfg!(feature = "pk-uuid") {
             PkType::Uuid
+        } else if cfg!(feature = "pk-string") {
+            PkType::String
         } else if cfg!(feature = "big-pk") {
             PkType::I64
         } else {

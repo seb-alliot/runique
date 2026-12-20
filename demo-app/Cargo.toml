@@ -13,6 +13,7 @@ mysql = ["runique/mysql"]
 sqlite = ["runique/sqlite"]
 big-pk = ["runique/big-pk"]
 pk-uuid = ["runique/pk-uuid"]
+pk-string = ["runique/pk-string"]
 
 [dependencies]
 runique = { path = "../runique", features = ["admin"] }

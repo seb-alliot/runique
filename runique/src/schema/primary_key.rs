@@ -1,4 +1,4 @@
-//! Primary key definition: type (i32, i64, UUID), auto-increment, and SeaQuery generation.
+//! Primary key definition: type (i32, i64, UUID, text), auto-increment, and SeaQuery generation.
 use sea_query::ColumnType;
 
 /// Table primary key definition.
@@ -35,6 +35,14 @@ impl PrimaryKeyDef {
     /// generated client-side rather than by the database sequence.
     pub fn uuid(mut self) -> Self {
         self.col_type = ColumnType::Uuid;
+        self.auto_increment = false;
+        self
+    }
+
+    /// Uses a text primary key. Disables auto-increment: the database never
+    /// makes one up.
+    pub fn string(mut self) -> Self {
+        self.col_type = ColumnType::String(sea_query::StringLen::None);
         self.auto_increment = false;
         self
     }
