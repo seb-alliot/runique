@@ -11,8 +11,10 @@ use tera::Context;
 
 use crate::{
     forms::{
-        config::field_config::FieldConfig, constants::FORM_NAME_KEY,
-        data::column_value::read_field, traits::form_field::FormField,
+        config::field_config::{FieldConfig, hidden},
+        constants::FORM_NAME_KEY,
+        data::column_value::read_field,
+        traits::form_field::FormField,
     },
     translation::t,
     utils::aliases::ATera,
@@ -20,11 +22,25 @@ use crate::{
 
 /// Hidden input field. Used internally for CSRF tokens; also available for opaque data
 /// that should be submitted with the form but not displayed to the user.
-#[derive(Clone, Serialize, Debug)]
+#[derive(Clone, Serialize)]
 pub struct HiddenField {
     pub base: FieldConfig,
-    /// Expected session token (for CSRF validation)
+    /// Expected session token (for CSRF validation). Never serialized.
+    #[serde(skip)]
     pub expected_value: Option<String>,
+}
+
+/// Written by hand: the expected token never reaches a log.
+impl std::fmt::Debug for HiddenField {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("HiddenField")
+            .field("base", &self.base)
+            .field(
+                "expected_value",
+                &self.expected_value.as_deref().map(hidden),
+            )
+            .finish()
+    }
 }
 
 impl HiddenField {

@@ -247,7 +247,8 @@ The process environment is **rebuilt from scratch**: it only inherits what the s
 ### What is removed or replaced
 
 - **Forged identity**: any `X-Runique-*` header sent by the client is removed (including when written with `_`). Only Runique sets them, from the signed-in user.
-- **Forged address**: the client's `Forwarded`, `X-Forwarded-*` and `X-Real-IP` are removed; `X-Forwarded-For` is rewritten by Runique.
+- **Forged address**: the client's `Forwarded`, `X-Forwarded-*`, `X-Real-IP`, `X-Client-IP`, `True-Client-IP` and `CF-Connecting-IP` are removed; `X-Forwarded-For` is rewritten by Runique.
+- **Forged request**: client headers naming another user, path or method are removed (`Remote-*`, `X-Auth-Request-*`, `X-Original-*`, `X-Rewrite-URL`, `X-HTTP-Method-Override`), along with `Proxy` and `X-SSL-*`.
 - **Session cookie**: Runique's session cookie is never forwarded; other cookies are.
 - **Connection headers** (hop-by-hop, and those named by `Connection`): removed in both directions.
 
@@ -255,6 +256,7 @@ The process environment is **rebuilt from scratch**: it only inherits what the s
 
 - Replace the session cookie: a `Set-Cookie` aimed at it is removed, the others are kept.
 - Set CORS headers (`Access-Control-*`) or `X-CSRF-Token`: only Runique decides those, they are removed from the response.
+- Send back an `X-Runique-*` header: it is removed, so the secret never reaches the client that way.
 
 ---
 

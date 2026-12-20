@@ -379,6 +379,29 @@ async fn the_owners_first_password_activates_a_pending_account() {
     assert!(authenticate_user(&db, "gina", "gina's own").await.is_some());
 }
 
+/// The last of the writes failing undoes the others: a new password never
+/// stands while the sessions opened under the old one stay.
+#[tokio::test]
+async fn a_password_set_without_closing_the_sessions_is_undone() {
+    use runique::sea_orm::ConnectionTrait;
+    let db = users_db().await;
+    insert_user(&db, 9, "iris", true).await;
+    db.execute_unprepared(
+        "CREATE TRIGGER no_closing BEFORE UPDATE OF session_version ON eihwaz_users \
+         WHEN NEW.session_version <> OLD.session_version \
+         BEGIN SELECT RAISE(ABORT, 'refused'); END",
+    )
+    .await
+    .unwrap();
+    let hash = runique::security::password::hash("iris's new one").expect("hash");
+    assert!(
+        BuiltinUserEntity::set_password_and_activate(&db, pk(9), &hash)
+            .await
+            .is_err()
+    );
+    assert!(authenticate_user(&db, "iris", PASSWORD).await.is_some());
+}
+
 /// Active without having been activated can't sign in, whatever wrote it.
 #[tokio::test]
 async fn an_active_but_never_activated_account_cannot_sign_in() {

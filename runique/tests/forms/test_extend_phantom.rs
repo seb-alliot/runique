@@ -221,3 +221,55 @@ fn an_extended_account_table_replaces_the_accounts_admin() {
         "the groups can't stand in for the accounts"
     );
 }
+
+mod users_with_pin {
+    use runique::prelude::*;
+
+    extend! {
+        table: "eihwaz_users",
+        fields: {
+            pin: password [nullable],
+        }
+    }
+}
+
+/// A password added to the accounts is as secret as theirs: out of the admin,
+/// the JSON and the logs.
+#[test]
+fn an_extended_password_is_a_secret_column_too() {
+    use runique::{auth::meta::ModelMeta, sea_orm::IdenStatic};
+    let secret: Vec<&str> = <users_with_pin::Entity as ModelMeta>::SECRET
+        .iter()
+        .map(|c| c.as_str())
+        .collect();
+    assert_eq!(secret, ["password", "pin"]);
+
+    let row = users_with_pin::Model {
+        id: pk(1),
+        username: "alice".into(),
+        email: "alice@example.com".into(),
+        password: "HASH-1".into(),
+        is_active: true,
+        is_dirigeant: false,
+        is_admin: false,
+        is_superuser: false,
+        created_at: None,
+        updated_at: None,
+        activated_at: None,
+        session_version: 0,
+        pin: Some("HASH-2".into()),
+    };
+    let json = runique::serde_json::to_string(&row).unwrap();
+    assert!(json.contains("alice") && !json.contains("HASH"), "{json}");
+    let read: users_with_pin::Model = runique::serde_json::from_str(&json).unwrap();
+    assert_eq!((read.username.as_str(), &read.pin), ("alice", &None));
+    assert!(
+        !runique::security::password::verify("", &read.password),
+        "no password signs in with a row read back"
+    );
+    let shown = format!("{row:?}");
+    assert!(
+        shown.contains("alice") && !shown.contains("HASH"),
+        "{shown}"
+    );
+}

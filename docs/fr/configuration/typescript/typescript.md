@@ -247,7 +247,8 @@ L'environnement du processus est **reconstruit de zéro** : il n'hérite que de 
 ### Ce qui est retiré ou remplacé
 
 - **Identité forgée** : tout en-tête `X-Runique-*` envoyé par le client est supprimé (y compris écrit avec `_`). Seul Runique les pose, depuis l'utilisateur connecté.
-- **Adresse forgée** : `Forwarded`, `X-Forwarded-*` et `X-Real-IP` du client sont supprimés ; `X-Forwarded-For` est réécrit par Runique.
+- **Adresse forgée** : `Forwarded`, `X-Forwarded-*`, `X-Real-IP`, `X-Client-IP`, `True-Client-IP` et `CF-Connecting-IP` du client sont supprimés ; `X-Forwarded-For` est réécrit par Runique.
+- **Requête forgée** : les en-têtes du client qui désignent un autre utilisateur, un autre chemin ou une autre méthode sont supprimés (`Remote-*`, `X-Auth-Request-*`, `X-Original-*`, `X-Rewrite-URL`, `X-HTTP-Method-Override`), ainsi que `Proxy` et `X-SSL-*`.
 - **Cookie de session** : le cookie de session de Runique n'est jamais transmis ; les autres cookies le sont.
 - **En-têtes de connexion** (hop-by-hop, et ceux que nomme `Connection`) : supprimés dans les deux sens.
 
@@ -255,6 +256,7 @@ L'environnement du processus est **reconstruit de zéro** : il n'hérite que de 
 
 - Remplacer le cookie de session : un `Set-Cookie` qui le viserait est supprimé, les autres sont gardés.
 - Poser des en-têtes CORS (`Access-Control-*`) ou `X-CSRF-Token` : seul Runique en décide, ils sont supprimés de la réponse.
+- Renvoyer un en-tête `X-Runique-*` : il est supprimé, le secret n'atteint jamais le client par ce chemin.
 
 ---
 

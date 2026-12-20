@@ -120,8 +120,17 @@ pub async fn consume(db: &ADb, token: &str) -> Option<Pk> {
     Some(user_id)
 }
 
-/// Consumes a valid token inside the caller's transaction.
-pub(crate) async fn consume_in_transaction(
+/// Consumes a valid token inside the caller's transaction: what the token
+/// allows is written in the same one, so a failure keeps the link usable.
+///
+/// ```rust,ignore
+/// let txn = db.begin().await?;
+/// if let Some(id) = reset_token::consume_in_transaction(&txn, &token).await? {
+///     BuiltinUserEntity::activate_account(&txn, id).await?;
+///     txn.commit().await?;
+/// }
+/// ```
+pub async fn consume_in_transaction(
     txn: &DatabaseTransaction,
     token: &str,
 ) -> Result<Option<Pk>, DbErr> {

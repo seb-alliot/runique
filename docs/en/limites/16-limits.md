@@ -31,6 +31,7 @@ What Runique doesn't do yet (4.1 in development), or does with a restriction. Ea
 | At most 5 custom middlewares (a 6th makes startup panic); they run before the session, without the signed-in account | [Middleware stack](/docs/en/architecture/middleware) |
 | `Delegated` mode: no external provider (OAuth, LDAP, SAML) is implemented | [Passwords](/docs/en/configuration/password) |
 | ACME: one site per machine (port 80 exclusive) | [Network](/docs/en/installation/network) |
+| One Runique application per process: the password configuration, the session duration, the mailer, the logs and the route names are shared by the whole process | Run one process per application |
 
 ## Admin
 

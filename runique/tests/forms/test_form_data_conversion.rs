@@ -111,7 +111,7 @@ fn nothing_uploaded_or_typed_leaves_the_stored_value() {
 }
 
 #[test]
-fn a_password_is_hashed_and_a_hash_kept() {
+fn a_password_is_hashed_and_a_hash_refused() {
     let typed =
         items::admin_from_form(&data(&[("qty", "1"), ("secret", "hunter2")]), None).unwrap();
     let ActiveValue::Set(Some(stored)) = typed.secret else {
@@ -119,12 +119,32 @@ fn a_password_is_hashed_and_a_hash_kept() {
     };
     assert!(stored.starts_with("$argon2"), "hashed: {stored}");
 
-    let hashed = items::admin_from_form(&data(&[("qty", "1"), ("secret", &stored)]), None).unwrap();
-    assert_eq!(
-        hashed.secret,
-        ActiveValue::Set(Some(stored)),
-        "already a hash: kept"
-    );
+    let sent = data(&[("qty", "1"), ("secret", &stored)]);
+    let refused = FormDataError::Password("secret".into());
+    assert_eq!(items::admin_from_form(&sent, None).unwrap_err(), refused);
+    assert_eq!(items::admin_partial_update(&sent, 1).unwrap_err(), refused);
+}
+
+/// The hash stays in the row: neither its JSON nor its `Debug` carries it.
+#[test]
+fn a_password_hash_is_neither_serialized_nor_printed() {
+    let row = items::Model {
+        id: 1,
+        qty: 3,
+        title: "t".into(),
+        active: true,
+        note: None,
+        secret: Some("$argon2-HASH".into()),
+        photo: None,
+        level: 5,
+        kind: "draft".into(),
+    };
+    let json = serde_json::to_value(&row).unwrap();
+    assert!(json.get("secret").is_none(), "{json}");
+    assert_eq!(json["title"], "t");
+    let shown = format!("{row:?}");
+    assert!(!shown.contains("HASH"), "{shown}");
+    assert!(shown.contains(r#"title: "t""#), "{shown}");
 }
 
 #[test]
@@ -151,6 +171,7 @@ fn test_form_data_errors_name_their_field() {
             FormDataError::Invalid(f) | FormDataError::Required(f) | FormDataError::Password(f) => {
                 f.clone()
             }
+            FormDataError::PasswordRefused { field, .. } => field.clone(),
         };
         let shown = err.to_string();
         assert!(shown.contains(&field), "{shown}");

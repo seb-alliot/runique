@@ -23,11 +23,15 @@ pub enum FormDataError {
     Required(String),
     /// The password couldn't be hashed; the submitted text is never saved instead.
     Password(String),
+    /// The app's own rule (`pre_hash_hook`) refused the password typed.
+    PasswordRefused { field: String, message: String },
 }
 
 impl std::fmt::Display for FormDataError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let message = match self {
+            // The rule's own words, written by the app for its users.
+            Self::PasswordRefused { message, .. } => message.clone(),
             Self::Invalid(field) => tf(
                 runique_i18n::keys::framework::forms::error::DATA_INVALID,
                 &[field],
@@ -81,12 +85,18 @@ pub fn unknown_password(name: &str) -> Result<String, FormDataError> {
     hash(&uuid::Uuid::new_v4().to_string()).map_err(|_| FormDataError::Password(name.to_string()))
 }
 
-/// What to store for a password: kept as is when it's already a hash (the
-/// form's `finalize` hashed it), hashed otherwise. A failed hash is an error.
+/// What to store for a password read from the form data: judged by the app's
+/// rule (`pre_hash_hook`), then always hashed, as a form's `finalize` does.
+/// The data says nothing of where a value comes from, so a hash in it is never
+/// stored as is, with cost parameters of the sender's choosing: one in a
+/// built-in format is refused, a custom algorithm's is hashed like any text.
+/// Code that holds a hash sets it on the `ActiveModel`.
 pub fn password(value: &str, name: &str) -> Result<String, FormDataError> {
-    let service = PasswordService::new(password_get());
-    if service.is_already_hashed(value) {
-        return Ok(value.to_string());
-    }
+    PasswordService::new(password_get())
+        .check_typed(value)
+        .map_err(|message| FormDataError::PasswordRefused {
+            field: name.to_string(),
+            message,
+        })?;
     hash(value).map_err(|_| FormDataError::Password(name.to_string()))
 }

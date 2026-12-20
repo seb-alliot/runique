@@ -4,8 +4,8 @@ use proc_macro2::TokenStream as TokenStream2;
 use quote::quote;
 
 use crate::model::{
-    ast::{FormFieldType, ModelInput},
-    utils::ident_pascal,
+    ast::ModelInput,
+    utils::{ident_pascal, is_secret},
 };
 
 pub fn generate_model_meta(model: &ModelInput) -> TokenStream2 {
@@ -34,7 +34,7 @@ pub fn generate_model_meta(model: &ModelInput) -> TokenStream2 {
     let secrets: Vec<_> = model
         .fields
         .iter()
-        .filter(|f| f.field_type == FormFieldType::Password)
+        .filter(|f| is_secret(f))
         .map(|f| ident_pascal(&f.name))
         .collect();
     let secret = (!secrets.is_empty()).then(|| {

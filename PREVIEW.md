@@ -646,6 +646,34 @@ The columns a relation takes from another model (`via` of `has_many` and `has_on
 
 ## Forms
 
+### A hash in form data is refused
+
+**Status:** Stable
+
+**Before**
+
+`admin_from_form` and `admin_partial_update` kept a password that looked like a hash as is.
+
+**After**
+
+The password is always hashed, and text in the Argon2, bcrypt or scrypt format returns `FormDataError::Password`. A custom algorithm's hash is hashed like a password. `form.save()` doesn't change.
+
+**Migrate:** set an existing hash on the `ActiveModel`: `model.password = Set(hash)`.
+
+### A model no longer gives its password hashes
+
+**Status:** Stable
+
+**Before**
+
+A model serialized (JSON, template) or printed with `Debug` contained the hash of its `password` fields.
+
+**After**
+
+The field is absent from the JSON and the template, and `Debug` prints `***`. It can still be read on the model: `row.password`. A `password` field added by `extend!{}` is no longer shown or filled in by the admin.
+
+**Migrate:** read the hash on the model loaded from the database. Read back from its own JSON, a model has an unusable password.
+
 ### `cleaned` no longer reads the URL
 
 **Status:** Stable

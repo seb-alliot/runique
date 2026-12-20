@@ -146,6 +146,57 @@ async fn keeps_responsable<E: ModelMeta, C: ConnectionTrait>(
     take_back(db, actor, keys).await
 }
 
+/// The active dirigeants, their rows locked until the transaction ends.
+/// Called before any write that may take one away: two such writes at once
+/// run one after the other, so each sees what the other left. SQLite has no
+/// row lock and needs none, it runs one write at a time.
+pub(in crate::auth::gate) async fn lock_active_dirigeants<C: ConnectionTrait>(
+    db: &C,
+) -> Result<Vec<Pk>, DbErr> {
+    use sea_orm::{QueryOrder, QuerySelect};
+    user::Entity::find()
+        .select_only()
+        .column(user::Column::Id)
+        .filter(user::Column::IsDirigeant.eq(true))
+        .filter(user::Column::IsActive.eq(true))
+        .order_by_asc(user::Column::Id)
+        .lock_exclusive()
+        .into_tuple()
+        .all(db)
+        .await
+}
+
+/// Refuses a change that leaves admins without an active dirigeant. Called
+/// once the change is written, in its transaction: it reads the accounts as
+/// they would stay, and the refusal rolls the change back.
+pub(in crate::auth::gate) async fn admins_keep_a_dirigeant<C: ConnectionTrait>(
+    db: &C,
+) -> Result<(), DbErr> {
+    use sea_orm::PaginatorTrait;
+    if !lock_active_dirigeants(db).await?.is_empty() {
+        return Ok(());
+    }
+    let admins = user::Entity::find()
+        .filter(user::Column::IsAdmin.eq(true))
+        .count(db)
+        .await?;
+    if admins > 0 {
+        return Err(refused(Refusal::new(RefusalReason::NoRight)));
+    }
+    Ok(())
+}
+
+/// Whether a write that takes an account away (`leaves`: deleted or
+/// deactivated) could take the last active dirigeant: there is one to lose.
+/// The dirigeants' rows are then locked, and the write must be followed by
+/// [`admins_keep_a_dirigeant`].
+async fn may_lose_a_dirigeant<E: ModelMeta, C: ConnectionTrait>(
+    db: &C,
+    leaves: bool,
+) -> Result<bool, DbErr> {
+    Ok(E::IS_ACCOUNT_TABLE && leaves && !lock_active_dirigeants(db).await?.is_empty())
+}
+
 /// The list fields of `E` the form writes, with their values as the form
 /// holds them: in the form, not locked, ticked for this kind of write (the
 /// rule [`changes`] applies to a column, under the same name). A list has no
@@ -245,14 +296,8 @@ where
             if let Some(owner) = E::OWNER {
                 model.try_set(owner, Value::from(user.id))?;
             }
-            // A new account gets a password nobody knows: its owner chooses
-            // one through the emailed link, the staff never holds it.
-            if E::IS_ACCOUNT_TABLE
-                && let Some(password) = E::Column::iter().find(|c| c.as_str() == "password")
-            {
-                let unknown = format!("{}{}", uuid::Uuid::new_v4(), uuid::Uuid::new_v4());
-                let hash = crate::security::password::hash(&unknown).map_err(DbErr::Custom)?;
-                model.try_set(password, Value::from(hash))?;
+            if E::IS_ACCOUNT_TABLE {
+                set_unknown_passwords::<E>(&mut model)?;
             }
             missing_required::<E>(&model).map_err(|e| on_fields(form, e))?;
             let lists = list_changes::<E>(form, &rights.columns, RowWrite::Create);
@@ -286,6 +331,8 @@ where
             }
             write_replacing_uploads(form, async {
                 let txn = db.begin().await?;
+                let leaves = deactivates::<E>(&model);
+                let at_risk = may_lose_a_dirigeant::<E, _>(&txn, leaves).await?;
                 // The row as it was, read in the write's transaction: the trace
                 // compares against what the update replaces.
                 let Some(old) = E::find_by_id(id.clone()).one(&txn).await? else {
@@ -310,7 +357,7 @@ where
                     // write, nothing to trace.
                     return Ok((txn, Vec::new()));
                 }
-                keeps_responsable::<E, _>(&txn, &user, &old, deactivates::<E>(&model)).await?;
+                keeps_responsable::<E, _>(&txn, &user, &old, leaves).await?;
                 let summary = summary::<E>(&old, &model, &changed);
                 if model.is_changed() {
                     write::update(proof, model, &txn).await.map_err(refused)?;
@@ -318,6 +365,9 @@ where
                     // Only a list changes: no column to write, the proof is
                     // still replayed on the row.
                     write::still_granted(proof, &txn).await.map_err(refused)?;
+                }
+                if at_risk {
+                    admins_keep_a_dirigeant(&txn).await?;
                 }
                 E::save_lists(&old, &txn, &lists).await?;
                 trace::<E, _>(&txn, &user, &old, "update", summary, None).await?;
@@ -330,11 +380,15 @@ where
                 .await
                 .map_err(refused)?;
             let txn = db.begin().await?;
+            let at_risk = may_lose_a_dirigeant::<E, _>(&txn, true).await?;
             let Some(old) = E::find_by_id(id).one(&txn).await? else {
                 return Err(refused(Refusal::new(RefusalReason::StaleRow)));
             };
             keeps_responsable::<E, _>(&txn, &user, &old, true).await?;
             write::delete(proof, &txn).await.map_err(refused)?;
+            if at_risk {
+                admins_keep_a_dirigeant(&txn).await?;
+            }
             trace::<E, _>(&txn, &user, &old, "delete", None, None).await?;
             txn.commit().await
         }
@@ -395,17 +449,24 @@ where
                         .map_err(refused)?,
                 );
             }
+            let mut model = <E::ActiveModel as ActiveModelTrait>::default();
+            model.try_set(*col, value.clone())?;
+            let leaves = deactivates::<E>(&model);
             let txn = db.begin().await?;
+            let at_risk = may_lose_a_dirigeant::<E, _>(&txn, leaves).await?;
             for (id, proof) in ids.iter().zip(proofs) {
                 let Some(old) = E::find_by_id(id.clone()).one(&txn).await? else {
                     return Err(refused(Refusal::new(RefusalReason::NotFound)));
                 };
-                let mut model = <E::ActiveModel as ActiveModelTrait>::default();
-                model.try_set(*col, value.clone())?;
-                keeps_responsable::<E, _>(&txn, user, &old, deactivates::<E>(&model)).await?;
+                keeps_responsable::<E, _>(&txn, user, &old, leaves).await?;
                 let summary = summary::<E>(&old, &model, &[]);
-                write::update(proof, model, &txn).await.map_err(refused)?;
+                write::update(proof, model.clone(), &txn)
+                    .await
+                    .map_err(refused)?;
                 trace::<E, _>(&txn, user, &old, "update", summary, Some(&batch)).await?;
+            }
+            if at_risk {
+                admins_keep_a_dirigeant(&txn).await?;
             }
             txn.commit().await?;
         }
@@ -419,6 +480,7 @@ where
                 );
             }
             let txn = db.begin().await?;
+            let at_risk = may_lose_a_dirigeant::<E, _>(&txn, true).await?;
             for (id, proof) in ids.iter().zip(proofs) {
                 let Some(old) = E::find_by_id(id.clone()).one(&txn).await? else {
                     return Err(refused(Refusal::new(RefusalReason::NotFound)));
@@ -427,10 +489,42 @@ where
                 write::delete(proof, &txn).await.map_err(refused)?;
                 trace::<E, _>(&txn, user, &old, "delete", None, Some(&batch)).await?;
             }
+            if at_risk {
+                admins_keep_a_dirigeant(&txn).await?;
+            }
             txn.commit().await?;
         }
     }
     Ok(ids.len() as u64)
+}
+
+/// A new account gets passwords nobody knows: its owner chooses them, the
+/// first one through the emailed link, and the staff never holds any. Its own
+/// password, and each one `extend!{}` added that can't be left empty.
+fn set_unknown_passwords<E: ModelMeta>(model: &mut E::ActiveModel) -> Result<(), DbErr> {
+    let schema = E::schema();
+    for column in E::Column::iter() {
+        let name = column.as_str();
+        let added = E::SECRET.iter().any(|s| s.as_str() == name) && is_required(&schema, name);
+        if name == "password" || added {
+            let unknown = format!("{}{}", uuid::Uuid::new_v4(), uuid::Uuid::new_v4());
+            let hash = crate::security::password::hash(&unknown).map_err(DbErr::Custom)?;
+            model.try_set(column, Value::from(hash))?;
+        }
+    }
+    Ok(())
+}
+
+/// Whether an insert must give the column `name` a value: NOT NULL, without a
+/// default nor anything that fills it.
+fn is_required(schema: &crate::schema::ModelSchema, name: &str) -> bool {
+    schema
+        .columns
+        .iter()
+        .find(|c| c.name == name)
+        .is_some_and(|c| {
+            !(c.nullable || c.default.is_some() || c.auto_now || c.auto_now_update || c.ignored)
+        })
 }
 
 /// On create, once the gate set its own values: the NOT NULL columns without
@@ -439,20 +533,7 @@ where
 fn missing_required<E: ModelMeta>(model: &E::ActiveModel) -> Result<(), FieldErrors> {
     let schema = E::schema();
     let missing: FieldErrors = E::Column::iter()
-        .filter(|column| {
-            schema
-                .columns
-                .iter()
-                .find(|c| c.name == column.as_str())
-                .is_some_and(|c| {
-                    !(c.nullable
-                        || c.default.is_some()
-                        || c.auto_now
-                        || c.auto_now_update
-                        || c.ignored)
-                })
-                && model.get(*column).is_not_set()
-        })
+        .filter(|column| is_required(&schema, column.as_str()) && model.get(*column).is_not_set())
         .map(|column| {
             (
                 column.as_str().to_string(),
@@ -2000,6 +2081,35 @@ mod tests {
         assert_eq!(label_of::<locked::Entity>(&row), "4");
     }
 
+    // --- accounts ---
+
+    mod extended_users {
+        use crate::prelude::*;
+
+        extend! {
+            table: "eihwaz_users",
+            fields: {
+                pin: password [required],
+                spare: password [nullable],
+            }
+        }
+    }
+
+    /// The admin never types a password: a required one is filled, so the
+    /// account can still be created; an optional one stays empty.
+    #[test]
+    fn a_new_account_gets_every_password_it_needs() {
+        let mut model = <extended_users::ActiveModel as ActiveModelTrait>::default();
+        set_unknown_passwords::<extended_users::Entity>(&mut model).unwrap();
+        let (ActiveValue::Set(password), ActiveValue::Set(pin)) = (&model.password, &model.pin)
+        else {
+            panic!("both set");
+        };
+        assert!(password.starts_with("$argon2") && pin.starts_with("$argon2"));
+        assert_ne!(password, pin);
+        assert!(model.spare.is_not_set());
+    }
+
     // --- responsables ---
 
     /// The fixtures, with the delegate (33) answering for one group.
@@ -2069,6 +2179,40 @@ mod tests {
             .unwrap();
         assert!(!account_exists(&db, 33).await);
         assert_eq!(group_one(&db).await.responsable_id, pk(30));
+    }
+
+    /// The last active dirigeant is neither deactivated nor deleted while an
+    /// admin remains, whatever the path; he leaves with the last admin.
+    #[cfg(feature = "admin")]
+    #[tokio::test]
+    async fn the_last_dirigeant_does_not_leave_the_admins() {
+        use crate::auth::{
+            gate::test_support::fixtures::groups_db,
+            user::{Column, Entity},
+        };
+        let db = groups_db(pk(30)).await;
+        let mut su = ranked(member(pk(30), NOTHING), Rang::Superuser);
+        su.groupes.clear();
+        let off = BulkChange::<Entity>::Set(Column::IsActive, Value::from(false));
+        assert_refused(
+            bulk_as::<Entity>(&su, &[pk(32)], &off, &db)
+                .await
+                .map(|_| ()),
+        );
+        assert_refused(
+            bulk_as::<Entity>(&su, &[pk(32)], &BulkChange::Delete, &db)
+                .await
+                .map(|_| ()),
+        );
+        let boss = Entity::find_by_id(pk(32)).one(&db).await.unwrap().unwrap();
+        assert!(boss.is_active, "both writes rolled back");
+
+        // An account that is no dirigeant leaves freely.
+        bulk_as::<Entity>(&su, &[pk(31)], &off, &db).await.unwrap();
+        bulk_as::<Entity>(&su, &[pk(32), pk(33)], &BulkChange::Delete, &db)
+            .await
+            .unwrap();
+        assert!(!account_exists(&db, 32).await);
     }
 
     /// A dirigeant takes the groups back as the superuser does; an update

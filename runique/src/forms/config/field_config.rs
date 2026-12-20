@@ -1,15 +1,18 @@
 //! A field's configuration: `FieldConfig`, common to every field, and what
 //! the text and numeric fields add to it.
-use std::collections::HashMap;
+use std::{collections::HashMap, fmt};
 
 use sea_orm::sea_query::ColumnType;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, Serializer, ser::SerializeStruct};
 
 use super::{BoolChoice, Limit};
 use crate::utils::aliases::{JsonMap, StrMap};
 
 /// Common configuration for a form field (name, label, value, error, HTML attributes).
-#[derive(Serialize, Deserialize, Clone, Debug)]
+///
+/// `Debug` never shows the value, whatever the field. Serialized, a password's
+/// value is empty; the others keep theirs, which the templates show.
+#[derive(Deserialize, Clone)]
 pub struct FieldConfig {
     pub name: String,
     pub label: String,
@@ -46,6 +49,54 @@ pub struct FieldConfig {
     /// field's HTML `id` (`id_{form}-{field}`), unique across forms on a page.
     #[serde(skip)]
     pub form_name: Option<&'static str>,
+}
+
+impl fmt::Debug for FieldConfig {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("FieldConfig")
+            .field("name", &self.name)
+            .field("label", &self.label)
+            .field("value", &hidden(&self.value))
+            .field("placeholder", &self.placeholder)
+            .field("is_required", &self.is_required)
+            .field("readonly", &self.readonly)
+            .field("disabled", &self.disabled)
+            .field("error", &self.error)
+            .field("type_field", &self.type_field)
+            .field("html_attributes", &self.html_attributes)
+            .field("template_name", &self.template_name)
+            .field("extra_context", &self.extra_context)
+            .field("is_password", &self.is_password)
+            .field("column_type", &self.column_type)
+            .field("form_name", &self.form_name)
+            .finish()
+    }
+}
+
+/// What `Debug` shows of a value: whether there is one.
+pub(crate) fn hidden(value: &str) -> &'static str {
+    if value.is_empty() { "" } else { "***" }
+}
+
+impl Serialize for FieldConfig {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let value = if self.is_password() { "" } else { &self.value };
+        let mut state = serializer.serialize_struct("FieldConfig", 13)?;
+        state.serialize_field("name", &self.name)?;
+        state.serialize_field("label", &self.label)?;
+        state.serialize_field("value", value)?;
+        state.serialize_field("placeholder", &self.placeholder)?;
+        state.serialize_field("is_required", &self.is_required)?;
+        state.serialize_field("readonly", &self.readonly)?;
+        state.serialize_field("disabled", &self.disabled)?;
+        state.serialize_field("error", &self.error)?;
+        state.serialize_field("type_field", &self.type_field)?;
+        state.serialize_field("html_attributes", &self.html_attributes)?;
+        state.serialize_field("template_name", &self.template_name)?;
+        state.serialize_field("extra_context", &self.extra_context)?;
+        state.serialize_field("is_password", &self.is_password)?;
+        state.end()
+    }
 }
 
 impl FieldConfig {
@@ -152,4 +203,40 @@ pub struct FieldBounds {
 pub struct MinMax {
     pub min: f64,
     pub max: f64,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn field(type_field: &str) -> FieldConfig {
+        let mut field = FieldConfig::new("f", type_field, "base_string.html");
+        field.value = "typed-text".into();
+        field
+    }
+
+    #[test]
+    fn debug_shows_no_value() {
+        for type_field in ["text", "hidden", "password"] {
+            assert!(!format!("{:?}", field(type_field)).contains("typed-text"));
+        }
+    }
+
+    #[test]
+    fn only_a_password_is_serialized_without_its_value() {
+        let shown = |field: &FieldConfig| serde_json::to_value(field).unwrap()["value"].clone();
+        assert_eq!(shown(&field("text")), "typed-text");
+        assert_eq!(shown(&field("password")), "");
+        let mut key = field("text");
+        key.mark_password();
+        assert_eq!(shown(&key), "");
+    }
+
+    /// A field added to the struct must be added to `Serialize` too.
+    #[test]
+    fn what_is_serialized_is_read_back() {
+        let json = serde_json::to_value(field("text")).unwrap();
+        let read: FieldConfig = serde_json::from_value(json.clone()).unwrap();
+        assert_eq!(serde_json::to_value(read).unwrap(), json);
+    }
 }

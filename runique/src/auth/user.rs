@@ -3,7 +3,7 @@ use chrono::{NaiveDateTime, Utc};
 use sea_orm::{
     ActiveModelTrait,
     ActiveValue::Set,
-    DatabaseTransaction, EntityTrait,
+    DatabaseTransaction, EntityTrait, TransactionTrait,
     entity::prelude::*,
     sea_query::{Expr, ExprTrait},
 };
@@ -22,7 +22,7 @@ use crate::{
 // ─── SeaORM Model ───────────────────────────────────────────────────────────
 
 /// SeaORM model for Runique's built-in user table `eihwaz_users`.
-#[derive(Clone, Debug, PartialEq, DeriveEntityModel, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, DeriveEntityModel, serde::Serialize, serde::Deserialize)]
 #[sea_orm(table_name = "eihwaz_users")]
 pub struct Model {
     // `Pk` is a type alias — SeaORM's derive macro infers `auto_increment` from
@@ -34,6 +34,9 @@ pub struct Model {
     pub id: Pk,
     pub username: String,
     pub email: String,
+    /// The hash. Never serialized, and shown as `***` by `Debug`. An account
+    /// read back from its JSON has an unusable one.
+    #[serde(skip_serializing, default = "crate::security::password::unusable_hash")]
     pub password: String,
     pub is_active: bool,
     pub is_dirigeant: bool,
@@ -49,6 +52,26 @@ pub struct Model {
     /// them: a session opened under an older value ends at its next request.
     #[sea_orm(default_value = 0)]
     pub session_version: i32,
+}
+
+/// Written by hand: the password's hash never reaches a log.
+impl std::fmt::Debug for Model {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Model")
+            .field("id", &self.id)
+            .field("username", &self.username)
+            .field("email", &self.email)
+            .field("password", &"***")
+            .field("is_active", &self.is_active)
+            .field("is_dirigeant", &self.is_dirigeant)
+            .field("is_admin", &self.is_admin)
+            .field("is_superuser", &self.is_superuser)
+            .field("created_at", &self.created_at)
+            .field("updated_at", &self.updated_at)
+            .field("activated_at", &self.activated_at)
+            .field("session_version", &self.session_version)
+            .finish()
+    }
 }
 
 impl_objects!(Entity);
@@ -222,15 +245,15 @@ impl BuiltinUserEntity {
 
     /// The owner sets their password through the emailed link: a pending
     /// account is activated by it, any other only gets the new password. Sessions
-    /// opened before it end.
+    /// opened before it end. All of it or nothing.
     pub async fn set_password_and_activate(
         db: &ADb,
         id: Pk,
         new_hash: &str,
     ) -> Result<(), sea_orm::DbErr> {
-        Self::update_password_by_id(db, id, new_hash).await?;
-        Self::activate_account(db, id).await?;
-        Self::increase_session_version(db, id).await
+        let txn = db.begin().await?;
+        Self::set_password_and_activate_in_transaction(&txn, id, new_hash).await?;
+        txn.commit().await
     }
 
     /// Ends every session opened before this call, whatever store holds it.

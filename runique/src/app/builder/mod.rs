@@ -112,6 +112,10 @@ use state::{Fresh, Yes};
 
 /// Intelligent application builder for Runique
 ///
+/// One application per process: the password configuration, the session
+/// duration, the mailer, the logs and the route names are shared by the whole
+/// process, so two applications in one would mix theirs.
+///
 #[doc = include_str!("../../../doc-tests/builder/builder_basic.md")]
 pub struct RuniqueAppBuilder<S = Fresh> {
     pub(super) config: RuniqueConfig,

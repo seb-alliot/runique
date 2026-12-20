@@ -51,6 +51,19 @@ async fn test_with_watermarks_stored() {
 // ── create ────────────────────────────────────────────────────────────────────
 
 #[tokio::test]
+async fn debug_shows_neither_the_ids_nor_the_data() {
+    let store = CleaningMemoryStore::default();
+    let mut record = fresh_record(3600);
+    record
+        .data
+        .insert("note".into(), serde_json::json!("PRIVATE"));
+    store.create(&mut record).await.unwrap();
+    let shown = format!("{store:?}");
+    assert!(!shown.contains("PRIVATE"), "{shown}");
+    assert!(!shown.contains(&record.id.to_string()), "{shown}");
+}
+
+#[tokio::test]
 async fn test_create_increases_size() {
     let store = CleaningMemoryStore::default();
     let mut r = fresh_record(3600);

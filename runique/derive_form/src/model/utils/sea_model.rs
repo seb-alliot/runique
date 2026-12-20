@@ -1,7 +1,7 @@
-use proc_macro2::TokenStream as TokenStream2;
+use proc_macro2::{Ident, TokenStream as TokenStream2};
 use quote::quote;
 
-use crate::model::{FieldDef, FieldOption, FieldType, ModelInput, PkType};
+use crate::model::{FieldDef, FieldOption, FieldType, FormFieldType, ModelInput, PkType};
 
 // ── Struct SeaORM Model ───────────────────────────────────────
 
@@ -12,12 +12,62 @@ pub fn generate_sea_model(model: &ModelInput) -> TokenStream2 {
     let pk_field = generate_pk_field(model);
     let fields: Vec<TokenStream2> = model.fields.iter().map(generate_model_field).collect();
 
+    let debug = generate_model_debug(
+        std::iter::once((&model.pk.name, false))
+            .chain(model.fields.iter().map(|f| (&f.name, is_secret(f)))),
+    );
+
     quote! {
-        #[derive(Clone, Debug, PartialEq, ::sea_orm::DeriveEntityModel, ::serde::Serialize, ::serde::Deserialize)]
+        #[derive(Clone, PartialEq, ::sea_orm::DeriveEntityModel, ::serde::Serialize, ::serde::Deserialize)]
         #[sea_orm(table_name = #table)]
         pub struct Model {
             #pk_field
             #(#fields)*
+        }
+
+        #debug
+    }
+}
+
+/// Whether `field` holds a password's hash: never printed, never serialized,
+/// never shown by the admin.
+pub(crate) fn is_secret(field: &FieldDef) -> bool {
+    field.field_type == FormFieldType::Password
+}
+
+/// What keeps a secret field of a `Model` out of its JSON, and so out of the
+/// templates and the API answers. Read back from that JSON, the row has no
+/// password when the column is `nullable`, an unusable one otherwise.
+pub(crate) fn skip_secret(nullable: bool) -> TokenStream2 {
+    if nullable {
+        quote! { #[serde(skip_serializing, default)] }
+    } else {
+        quote! {
+            #[serde(skip_serializing, default = "::runique::security::password::unusable_hash")]
+        }
+    }
+}
+
+/// `Debug` of a `Model` whose `fields` are named with whether each is secret:
+/// as the derive writes it, a secret shown as `***`.
+pub(crate) fn generate_model_debug<'a>(
+    fields: impl Iterator<Item = (&'a Ident, bool)>,
+) -> TokenStream2 {
+    let shown = fields.map(|(name, secret)| {
+        let written = name.to_string();
+        let label = written.trim_start_matches("r#");
+        let value = if secret {
+            quote! { &"***" }
+        } else {
+            quote! { &self.#name }
+        };
+        quote! { .field(#label, #value) }
+    });
+    quote! {
+        impl ::std::fmt::Debug for Model {
+            fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+                f.debug_struct("Model") #(#shown)* .finish()
+            }
         }
     }
 }
@@ -60,8 +110,11 @@ pub(crate) fn generate_model_field(field: &FieldDef) -> TokenStream2 {
         quote! { #base_ty }
     };
 
+    let secret_attr = is_secret(field).then(|| skip_secret(nullable));
+
     quote! {
         #column_type_attr
+        #secret_attr
         pub #name: #ty,
     }
 }

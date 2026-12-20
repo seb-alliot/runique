@@ -1,5 +1,5 @@
 //! HTTP server configuration (address, port, secret key).
-use std::env;
+use std::{env, fmt};
 
 use serde::{Deserialize, Serialize};
 
@@ -18,7 +18,7 @@ pub fn secret_key_is_weak(key: &str) -> bool {
 }
 
 /// HTTP server binding parameters and HMAC secret key.
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[derive(Clone, Serialize, Deserialize, Default)]
 pub struct ServerConfig {
     /// Listening IP address (env: `IP_SERVER`, default: `127.0.0.1`).
     pub ip_server: String,
@@ -27,6 +27,9 @@ pub struct ServerConfig {
     /// Listening port (env: `PORT`, default: `3000`).
     pub port: u16,
     /// Secret key for HMAC/CSRF (env: `SECRET_KEY`). A warning is issued if missing.
+    /// Never serialized, and shown as `***` by `Debug`. Read back without it, a
+    /// configuration has an empty key, which production refuses at startup.
+    #[serde(skip_serializing, default)]
     pub secret_key: String,
     /// Public URL of the application, without trailing slash
     /// (`https://mysite.com`), set with the builder's `.with_public_url()`. The base of every absolute
@@ -34,6 +37,19 @@ pub struct ServerConfig {
     /// production when the password reset or the admin is enabled; with
     /// `RUNIQUE_ENV=dev`, the build replaces it with `http://127.0.0.1:{port}`.
     pub public_url: Option<String>,
+}
+
+/// Written by hand: the secret key never reaches a log.
+impl fmt::Debug for ServerConfig {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ServerConfig")
+            .field("ip_server", &self.ip_server)
+            .field("domain_server", &self.domain_server)
+            .field("port", &self.port)
+            .field("secret_key", &"***")
+            .field("public_url", &self.public_url)
+            .finish()
+    }
 }
 
 impl ServerConfig {
@@ -80,6 +96,20 @@ mod secret_key_tests {
             secret_key_is_weak(&"a".repeat(MIN_SECRET_KEY_LEN - 1)),
             "31 < 32"
         );
+    }
+
+    #[test]
+    fn the_key_is_neither_printed_nor_serialized() {
+        let key = "kZ9!xQ2_7pLmW4vR8nB1tY6cD3eF0sHj";
+        let config = crate::config::RuniqueConfig {
+            server: super::ServerConfig {
+                secret_key: key.to_string(),
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        assert!(!format!("{config:?}").contains(key));
+        assert!(!serde_json::to_string(&config).unwrap().contains(key));
     }
 
     #[test]

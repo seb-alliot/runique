@@ -124,7 +124,7 @@ fn remove_where(records: &mut HashMap<Id, Record>, gone: impl Fn(&Id, &Record) -
 ///
 /// Sessions with `user_id` or `session_active` (future timestamp) are never
 /// deleted under pressure; only valueless anonymous sessions are sacrificed.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct CleaningMemoryStore {
     data: Arc<Mutex<HashMap<Id, Record>>>,
     size_bytes: Arc<AtomicUsize>,
@@ -135,6 +135,18 @@ pub struct CleaningMemoryStore {
     /// DB store used to restore authenticated sessions after a restart (warm restart).
     #[cfg(feature = "orm")]
     db_fallback: Option<Arc<RuniqueSessionStore>>,
+}
+
+/// Written by hand: the sessions' ids and data never reach a log.
+impl std::fmt::Debug for CleaningMemoryStore {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CleaningMemoryStore")
+            .field("size_bytes", &self.size_bytes())
+            .field("low_watermark", &self.low_watermark)
+            .field("high_watermark", &self.high_watermark)
+            .field("exclusive_login", &self.exclusive_login)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Default for CleaningMemoryStore {

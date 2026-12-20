@@ -1,6 +1,9 @@
 /**
  * admin-actions.js
  * Gestion des confirmations admin - Compatible CSP
+ *
+ * requestSubmit(), pas submit() : csrf.js rafraîchit le jeton sur l'événement
+ * `submit`, que submit() ne déclenche pas.
  */
 
 (function() {
@@ -35,7 +38,7 @@
                 e.stopPropagation();
                 var form = btn.closest('form');
                 confirm_then(msg, function () {
-                    if (form) form.submit();
+                    if (form) form.requestSubmit();
                 });
             });
         });
@@ -52,7 +55,7 @@
                 const form = el.closest('form');
                 const href = el.href || null;
                 confirm_then(msg, function () {
-                    if (form) form.submit();
+                    if (form) form.requestSubmit();
                     else if (href) window.location.href = href;
                 });
             });

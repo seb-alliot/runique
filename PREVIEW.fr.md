@@ -646,6 +646,34 @@ Les colonnes qu'une relation prend dans un autre modèle (`via` de `has_many` et
 
 ## Formulaires
 
+### Un hash dans les données d'un formulaire est refusé
+
+**Statut :** Stable
+
+**Avant**
+
+`admin_from_form` et `admin_partial_update` gardaient tel quel un mot de passe qui ressemblait à un hash.
+
+**Après**
+
+Le mot de passe est toujours haché, et un texte au format Argon2, bcrypt ou scrypt rend `FormDataError::Password`. Un hash d'un algorithme personnel est haché comme un mot de passe. `form.save()` ne change pas.
+
+**Migrer :** poser un hash déjà fait sur l'`ActiveModel` : `model.password = Set(hash)`.
+
+### Un modèle ne donne plus le hash de ses mots de passe
+
+**Statut :** Stable
+
+**Avant**
+
+Un modèle sérialisé (JSON, template) ou affiché par `Debug` contenait le hash de ses champs `password`.
+
+**Après**
+
+Le champ est absent du JSON et du template, et `Debug` affiche `***`. Il se lit toujours sur le modèle : `row.password`. Un champ `password` ajouté par `extend!{}` n'est plus affiché ni rempli par l'admin.
+
+**Migrer :** lire le hash sur le modèle chargé de la base. Relu depuis son propre JSON, un modèle a un mot de passe inutilisable.
+
 ### `cleaned` ne lit plus l'URL
 
 **Statut :** Stable

@@ -31,6 +31,7 @@ Ce que Runique ne fait pas encore (4.1 en cours de développement), ou fait avec
 | Au plus 5 middlewares personnalisés (le 6ᵉ fait paniquer le démarrage) ; ils tournent avant la session, sans accès au compte connecté | [Stack middleware](/docs/fr/architecture/middleware) |
 | Mode `Delegated` : aucun fournisseur externe (OAuth, LDAP, SAML) n'est implémenté | [Mots de passe](/docs/fr/configuration/password) |
 | ACME : un seul site par machine (port 80 exclusif) | [Réseau](/docs/fr/installation/network) |
+| Une seule application Runique par processus : la configuration des mots de passe, la durée de session, le mailer, les journaux et les noms de routes sont communs à tout le processus | Lancer un processus par application |
 
 ## Admin
 

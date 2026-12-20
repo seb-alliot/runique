@@ -1,6 +1,6 @@
 //! Alone in its process: the global password config is `Auto` with a custom
-//! hasher, whose hash carries none of the built-in prefixes: `finalize`,
-//! `to_value` and `form_data::password` recognize it through the trait.
+//! hasher, whose hash carries none of the built-in prefixes: `finalize` and
+//! `to_value` recognize it through the trait.
 use runique::{
     forms::data::form_data,
     prelude::*,
@@ -144,9 +144,12 @@ async fn a_no_hash_field_never_leaves() {
 }
 
 #[test]
-fn form_data_keeps_a_custom_hash_and_hashes_a_plaintext() {
+fn form_data_hashes_whatever_it_reads_even_a_custom_hash() {
     init();
-    assert_eq!(form_data::password(HASHED, "password").unwrap(), HASHED);
+    assert_eq!(
+        form_data::password(HASHED, "password").unwrap(),
+        "rev$secret$ver"
+    );
     assert_eq!(form_data::password("secret", "password").unwrap(), HASHED);
 }
 

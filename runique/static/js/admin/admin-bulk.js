@@ -1,6 +1,9 @@
 (function () {
   "use strict";
 
+  // requestSubmit(), not submit(): csrf.js refreshes the token on the `submit`
+  // event, which submit() does not fire.
+
   function getChecked() {
     return Array.from(document.querySelectorAll(".admin-table__bulk-check:checked"));
   }
@@ -66,7 +69,7 @@
       const doDelete = () => {
         actionInput.value = "delete";
         idsInput.value = collectIds();
-        bulkForm.submit();
+        bulkForm.requestSubmit();
       };
       if (typeof window.runique_confirm === "function") {
         window.runique_confirm(msg).then(
@@ -80,7 +83,7 @@
 
     actionInput.value = action;
     idsInput.value = collectIds();
-    bulkForm.submit();
+    bulkForm.requestSubmit();
   });
 
   // Après chaque swap HTMX, rebind les checkboxes recréées

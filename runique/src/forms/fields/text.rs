@@ -10,7 +10,10 @@ use validator::ValidateEmail;
 pub use crate::forms::generic::GenericField;
 use crate::{
     forms::{
-        config::{FieldConfig, Limit, TextConfig, field_config::FieldBounds},
+        config::{
+            FieldConfig, Limit, TextConfig,
+            field_config::{FieldBounds, hidden},
+        },
         data::column_value::read_field,
         traits::form_field::{FormField, is_staged_path},
     },
@@ -32,7 +35,7 @@ fn is_web_url(value: &str) -> bool {
 /// Single-line text input. Construct with [`TextField::text`], [`::email`](TextField::email),
 /// [`::password`](TextField::password), [`::url`](TextField::url), [`::phone`](TextField::phone),
 /// [`::textarea`](TextField::textarea), or [`::richtext`](TextField::richtext).
-#[derive(Clone, Serialize, Debug)]
+#[derive(Clone, Serialize)]
 pub struct TextField {
     pub base: FieldConfig,
     pub config: TextConfig,
@@ -47,6 +50,20 @@ pub struct TextField {
     /// hashes look like. A value written any other way no longer matches it.
     #[serde(skip)]
     hashed: Option<String>,
+}
+
+/// Written by hand: the hash of a password never reaches a log.
+impl std::fmt::Debug for TextField {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("TextField")
+            .field("base", &self.base)
+            .field("config", &self.config)
+            .field("format", &self.format)
+            .field("hash_password", &self.hash_password)
+            .field("submitted", &self.submitted)
+            .field("hashed", &self.hashed.as_deref().map(hidden))
+            .finish()
+    }
 }
 
 /// Validation format applied to a [`TextField`].

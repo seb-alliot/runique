@@ -16,8 +16,15 @@ pub enum CsrfContext<'a> {
 }
 
 /// Typed CSRF token
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 pub struct CsrfToken(pub String);
+
+/// Written by hand: the token never reaches a log.
+impl std::fmt::Debug for CsrfToken {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("CsrfToken(..)")
+    }
+}
 
 impl CsrfToken {
     /// Generation according to context

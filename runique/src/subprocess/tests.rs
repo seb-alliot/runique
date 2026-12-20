@@ -301,6 +301,21 @@ fn reserved_headers_spelled_with_underscores_are_dropped_too() {
         "x_real_ip",
         "forwarded",
         "x_forwarded-host",
+        "x-forwarded-ssl",
+        "x-forwarded-scheme",
+        "x_forwarded_server",
+        "x-original-url",
+        "cf_connecting_ip",
+        "true-client-ip",
+        "x-client-ip",
+        "remote_user",
+        "x-rewrite-url",
+        "x-http-method-override",
+        "proxy",
+        "x.forwarded.for",
+        "x-remote-addr",
+        "x-auth-request-email",
+        "x-ssl-client-verify",
     ] {
         h.insert(
             HeaderName::from_bytes(name.as_bytes()).unwrap(),
@@ -311,6 +326,16 @@ fn reserved_headers_spelled_with_underscores_are_dropped_too() {
     sanitize_request_headers(&mut h);
     assert_eq!(h.len(), 1, "{h:?}");
     assert_eq!(h.get("x_other").unwrap(), "kept");
+}
+
+#[test]
+fn the_secret_never_comes_back_in_a_response() {
+    let mut h = HeaderMap::new();
+    h.insert(SECRET_HEADER, HeaderValue::from_static("secret"));
+    h.insert(USER_ID_HEADER, HeaderValue::from_static("7"));
+    h.insert("x-other", HeaderValue::from_static("kept"));
+    sanitize_response_headers(&mut h);
+    assert_eq!(h.len(), 1, "{h:?}");
 }
 
 #[test]

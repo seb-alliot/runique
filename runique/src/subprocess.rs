@@ -34,8 +34,10 @@
 //! - **Cookies**: the session cookie never leaves Runique, and a `Set-Cookie`
 //!   from the upstream that would overwrite it is dropped.
 //! - **Headers**: hop-by-hop headers (and those `Connection` names) are dropped
-//!   both ways; `Forwarded`, `X-Forwarded-*` and `X-Real-IP` from the client
-//!   are dropped, and `X-Forwarded-For` is set to `ClientIp`.
+//!   both ways. From the client, those naming another address, host, user,
+//!   path or method are dropped (`Forwarded`, `X-Forwarded-*`, `X-Original-*`,
+//!   `X-Real-IP`, `X-HTTP-Method-Override`…), and `X-Forwarded-For` is set to
+//!   `ClientIp`.
 //! - **Connection**: loopback only (checked when the `Upstream` is built), a
 //!   timeout (504), a body limit (413, Runique's `max_body_mb`), 502 when the
 //!   upstream is down.
@@ -96,8 +98,23 @@ pub const SECRET_ENV: &str = "RUNIQUE_SUBPROCESS_SECRET";
 /// Environment variable giving a spawned process the port to listen on.
 pub const PORT_ENV: &str = "RUNIQUE_SUBPROCESS_PORT";
 
-/// Prefix of the headers only Runique may write.
+/// Prefix of the headers Runique writes for the upstream.
 const RUNIQUE_PREFIX: &str = "x-runique-";
+/// Prefixes of the headers a client may not send: Runique's own, and those a
+/// proxy writes about the request it received (`X-Forwarded-For`,
+/// `X-Original-URL`…), the user it signed in (`Remote-User`,
+/// `X-Auth-Request-Email`…) or the TLS connection (`X-SSL-Client-Verify`…).
+const RESERVED_PREFIXES: [&str; 9] = [
+    RUNIQUE_PREFIX,
+    "x-forwarded",
+    "x-original-",
+    "x-envoy-",
+    "remote-",
+    "x-remote-",
+    "x-auth-request-",
+    "x-ssl-",
+    "ssl-client-",
+];
 /// Body limit when no engine is reachable (never in a built app): 1 MB.
 const FALLBACK_BODY_LIMIT: usize = 1024 * 1024;
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
@@ -116,15 +133,46 @@ const HOP_BY_HOP: [&str; 9] = [
     "upgrade",
 ];
 
-/// Headers a client could use to pass for another address or host.
-const CLIENT_FORWARDING: [&str; 7] = [
+/// The others a client may not send: a program that believes one would take it
+/// for another visitor, or read another request than the one Runique checked.
+const RESERVED_HEADERS: [&str; 30] = [
+    // The visitor's address.
     "forwarded",
-    "x-forwarded-for",
-    "x-forwarded-host",
-    "x-forwarded-proto",
-    "x-forwarded-port",
-    "x-forwarded-prefix",
+    "forwarded-for",
+    "client-ip",
+    "x-client-ip",
     "x-real-ip",
+    "x-cluster-client-ip",
+    "x-originating-ip",
+    "x-appengine-user-ip",
+    "x-azure-clientip",
+    "x-azure-socketip",
+    "true-client-ip",
+    "fastly-client-ip",
+    "proxy-client-ip",
+    "wl-proxy-client-ip",
+    "cf-connecting-ip",
+    "cf-connecting-ipv6",
+    "cf-pseudo-ipv4",
+    // The host or the scheme asked for.
+    "x-host",
+    "x-scheme",
+    "x-url-scheme",
+    "front-end-https",
+    // The signed-in user.
+    "x-authenticated-user",
+    "x-webauth-user",
+    "x-client-cert",
+    // Another path or method than the request's: the CSRF check and the
+    // routes judged the real ones.
+    "x-rewrite-url",
+    "x-http-method-override",
+    "x-http-method",
+    "x-method-override",
+    // Read as the `HTTP_PROXY` variable by CGI programs ("httpoxy"): their
+    // own requests would go through the client's proxy.
+    "proxy",
+    "x-proxyuser-ip",
 ];
 
 /// The address given is not on this machine.
@@ -592,12 +640,17 @@ fn sanitize_request_headers(headers: &mut HeaderMap) {
     strip_session_cookie(headers);
 }
 
-/// A header only Runique may write: its own, or one naming the client's
-/// address. Also spelled with `_`: some servers (WSGI, CGI) read
-/// `x_runique_user_id` as `x-runique-user-id`.
+/// A header the client may not send, see [`RESERVED_PREFIXES`] and
+/// [`RESERVED_HEADERS`]. Also spelled with `_`, `.` or any other sign: some
+/// servers (WSGI, CGI) read `x_runique_user_id` as `x-runique-user-id`.
 fn is_reserved(name: &HeaderName) -> bool {
-    let name = name.as_str().replace('_', "-");
-    name.starts_with(RUNIQUE_PREFIX) || CLIENT_FORWARDING.contains(&name.as_str())
+    let name = name
+        .as_str()
+        .replace(|c: char| !c.is_ascii_alphanumeric(), "-");
+    RESERVED_PREFIXES
+        .iter()
+        .any(|prefix| name.starts_with(prefix))
+        || RESERVED_HEADERS.contains(&name.as_str())
 }
 
 /// Keeps every cookie but the session's.
@@ -660,7 +713,8 @@ fn rank_name(rang: Rang) -> &'static str {
 
 /// Hop-by-hop headers, any `Set-Cookie` that would replace the session's, and
 /// what only Runique answers: CORS (its `CorsConfig` alone decides which
-/// sites may read a response) and the CSRF token.
+/// sites may read a response), the CSRF token, and the `X-Runique-*` headers,
+/// which a program echoing its request would send back with the secret.
 fn sanitize_response_headers(headers: &mut HeaderMap) {
     drop_hop_by_hop(headers);
     let runique_s: Vec<HeaderName> = headers
@@ -693,7 +747,9 @@ fn sanitize_response_headers(headers: &mut HeaderMap) {
 /// A response header the upstream may not set.
 fn is_answered_by_runique(name: &HeaderName) -> bool {
     let name = name.as_str();
-    name.starts_with("access-control-") || name == "x-csrf-token"
+    name.starts_with("access-control-")
+        || name.starts_with(RUNIQUE_PREFIX)
+        || name == "x-csrf-token"
 }
 
 pub(crate) mod supervise;

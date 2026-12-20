@@ -1,4 +1,4 @@
-use proc_macro2::TokenStream as TokenStream2;
+use proc_macro2::{Ident, TokenStream as TokenStream2};
 use quote::{format_ident, quote};
 pub(crate) use runique_dsl::extend::ExtendDsl;
 use runique_dsl::{ast::FieldDef, form_field_to_field_def};
@@ -10,7 +10,7 @@ use crate::{
             field_from_form, field_from_partial, generate_column, generate_enum_defs,
             generate_form_field_decl,
         },
-        utils::generate_model_field,
+        utils::{generate_model_debug, generate_model_field, ident_pascal, is_secret, skip_secret},
     },
     registry::{FormWidget, PhantomColumn, PkColumn, phantom_columns},
 };
@@ -183,9 +183,14 @@ pub(crate) fn generate_entity(dsl: &ExtendDsl) -> TokenStream2 {
                         pub #name: #ty,
                     }
                 }
-                PkColumn::NotPk => quote! {
-                    pub #name: #ty,
-                },
+                PkColumn::NotPk => {
+                    let secret_attr = matches!(col.widget, FormWidget::Password)
+                        .then(|| skip_secret(col.nullable));
+                    quote! {
+                        #secret_attr
+                        pub #name: #ty,
+                    }
+                }
             }
         })
         .collect();
@@ -209,6 +214,35 @@ pub(crate) fn generate_entity(dsl: &ExtendDsl) -> TokenStream2 {
         crate::model::utils::generate_active_model_behavior(&extended_defs, None, account_dates);
     let extended_fields: Vec<TokenStream2> =
         extended_defs.iter().map(generate_model_field).collect();
+
+    let base_names: Vec<(Ident, bool)> = base_cols
+        .iter()
+        .map(|col| {
+            (
+                format_ident!("{}", col.name),
+                matches!(col.widget, FormWidget::Password),
+            )
+        })
+        .collect();
+    let model_debug = generate_model_debug(
+        base_names
+            .iter()
+            .map(|(name, secret)| (name, *secret))
+            .chain(extended_defs.iter().map(|f| (&f.name, is_secret(f)))),
+    );
+    // The base table's password and the extended ones: the admin never
+    // touches them, as in `model!{}`.
+    let secrets: Vec<Ident> = base_names
+        .iter()
+        .filter(|(_, secret)| *secret)
+        .map(|(name, _)| ident_pascal(name))
+        .chain(
+            extended_defs
+                .iter()
+                .filter(|f| is_secret(f))
+                .map(|f| ident_pascal(&f.name)),
+        )
+        .collect();
 
     let form_name = table_to_form_ident(table);
 
@@ -270,7 +304,7 @@ pub(crate) fn generate_entity(dsl: &ExtendDsl) -> TokenStream2 {
 
     // extend!{} refuses list fields: the admin calls these, they do nothing.
     let admin_lists = crate::model::generator::generate_admin_lists(&[]);
-    let model_meta = generate_model_meta(table);
+    let model_meta = generate_model_meta(table, &secrets);
 
     quote! {
         #enum_defs
@@ -281,7 +315,7 @@ pub(crate) fn generate_entity(dsl: &ExtendDsl) -> TokenStream2 {
         }
 
         #[derive(
-            Clone, Debug, PartialEq,
+            Clone, PartialEq,
             ::sea_orm::DeriveEntityModel,
             ::serde::Serialize,
             ::serde::Deserialize,
@@ -291,6 +325,8 @@ pub(crate) fn generate_entity(dsl: &ExtendDsl) -> TokenStream2 {
             #(#phantom_fields)*
             #(#extended_fields)*
         }
+
+        #model_debug
 
         #[derive(Copy, Clone, Debug, ::sea_orm::EnumIter, ::sea_orm::DeriveRelation)]
         pub enum Relation {}
@@ -366,12 +402,11 @@ pub(crate) fn generate_entity(dsl: &ExtendDsl) -> TokenStream2 {
 /// `ModelMeta` of an extended framework table: the base table's own rules,
 /// copied, never weakened: extending the accounts adds columns, not powers.
 /// The admin rejects at boot an accounts model that lacks them anyway.
-fn generate_model_meta(table: &str) -> TokenStream2 {
+fn generate_model_meta(table: &str, secrets: &[Ident]) -> TokenStream2 {
     let rules = match table {
         "eihwaz_users" => quote! {
             const KEY: &'static str = "users";
             const IS_ACCOUNT_TABLE: bool = true;
-            const SECRET: &'static [Column] = &[Column::Password];
             const IS_FRAMEWORK_TABLE: bool = true;
             const LABEL: Option<Column> = Some(Column::Username);
         },
@@ -387,6 +422,7 @@ fn generate_model_meta(table: &str) -> TokenStream2 {
     quote! {
         impl ::runique::auth::meta::ModelMeta for Entity {
             #rules
+            const SECRET: &'static [Column] = &[#(Column::#secrets),*];
             type Form = Form;
             fn schema() -> ::runique::schema::ModelSchema {
                 self::schema()
@@ -439,13 +475,13 @@ mod tests {
     // accounts stay the accounts table.
     #[test]
     fn an_extended_table_keeps_its_key() {
-        let users = generate_model_meta(table_name::USERS).to_string();
+        let users = generate_model_meta(table_name::USERS, &[]).to_string();
         assert!(
             users.contains(&format!("\"{}\"", resource_key::USERS)),
             "{users}"
         );
         assert!(users.contains("IS_ACCOUNT_TABLE"), "{users}");
-        let groupes = generate_model_meta(table_name::GROUPES).to_string();
+        let groupes = generate_model_meta(table_name::GROUPES, &[]).to_string();
         assert!(
             groupes.contains(&format!("\"{}\"", resource_key::GROUPES)),
             "{groupes}"

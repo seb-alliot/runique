@@ -1,14 +1,11 @@
 //! A change of rank: never a form field, only this operation. The superuser
 //! names dirigeants, a dirigeant names admins; nobody touches their own rank
 //! or one equal to theirs, and the admin keeps a dirigeant above them.
-use sea_orm::{
-    ColumnTrait, ConnectionTrait, DbErr, EntityTrait, PaginatorTrait, QueryFilter,
-    TransactionTrait, sea_query::Expr,
-};
+use sea_orm::{ColumnTrait, DbErr, EntityTrait, QueryFilter, TransactionTrait, sea_query::Expr};
 
 use super::{
     refusal::{Refusal, RefusalReason},
-    save::take_back,
+    save::{admins_keep_a_dirigeant, lock_active_dirigeants, take_back},
 };
 use crate::{
     auth::{
@@ -36,22 +33,6 @@ fn flags(rang: Rang) -> (bool, bool, bool) {
     }
 }
 
-/// How many accounts outside `ids` hold `col`, active ones only when `active`.
-async fn others_with<C: ConnectionTrait>(
-    db: &C,
-    col: Column,
-    ids: &[Pk],
-    active: bool,
-) -> Result<u64, DbErr> {
-    let mut query = user::Entity::find()
-        .filter(col.eq(true))
-        .filter(Column::Id.is_not_in(ids.iter().copied()));
-    if active {
-        query = query.filter(Column::IsActive.eq(true));
-    }
-    query.count(db).await
-}
-
 /// Gives the accounts `ids` the rank `to`, as `actor`: all of them or none,
 /// with one history row each. Refused, with the gate's one message, when the
 /// actor's rank isn't strictly above `to`, when an account is the actor's
@@ -75,6 +56,7 @@ pub(crate) async fn set_rank(
     };
 
     let txn = db.begin().await?;
+    lock_active_dirigeants(&txn).await?;
     // Every account must exist and be of a rank strictly below the actor's.
     let targets = user::Entity::find()
         .filter(Column::Id.is_in(ids.iter().copied()))
@@ -95,16 +77,7 @@ pub(crate) async fn set_rank(
         .map(|t| t.id)
         .collect();
 
-    // No admin without an active dirigeant, once the change is made.
     let given = targets.len() as u64;
-    let dirigeants = others_with(&txn, Column::IsDirigeant, ids, true).await?
-        + if to == Rang::Dirigeant { given } else { 0 };
-    let admins = others_with(&txn, Column::IsAdmin, ids, false).await?
-        + if to == Rang::Admin { given } else { 0 };
-    if admins > 0 && dirigeants == 0 {
-        return Err(refused(RefusalReason::NoRight));
-    }
-
     let (superuser, dirigeant, admin) = flags(to);
     let written = user::Entity::update_many()
         .col_expr(Column::IsSuperuser, Expr::value(superuser))
@@ -118,6 +91,7 @@ pub(crate) async fn set_rank(
     if written.rows_affected != given {
         return Err(refused(RefusalReason::StaleRow));
     }
+    admins_keep_a_dirigeant(&txn).await?;
     // Leaving the admin rank drops the account's own rights: a later
     // promotion starts from none.
     if !leaving_admin.is_empty() {
@@ -153,7 +127,7 @@ pub(crate) async fn set_rank(
 
 #[cfg(all(test, feature = "sqlite"))]
 mod tests {
-    use sea_orm::{ActiveModelTrait, Set};
+    use sea_orm::{ActiveModelTrait, PaginatorTrait, Set};
 
     use super::*;
     use crate::auth::{
@@ -260,6 +234,25 @@ mod tests {
         assert_eq!(rank_of(&db, 31).await, Rang::Lambda);
     }
 
+    /// An inactive dirigeant is none: promoting one does not cover the admins.
+    #[tokio::test]
+    async fn an_inactive_dirigeant_does_not_count() {
+        let db = groups_db(pk(30)).await;
+        let su = as_rank(30, Rang::Superuser);
+        user::Entity::update_many()
+            .col_expr(Column::IsActive, Expr::value(false))
+            .filter(Column::Id.is_in([pk(31), pk(32)]))
+            .exec(&db)
+            .await
+            .unwrap();
+        assert!(
+            set_rank(&su, &[pk(31)], Rang::Dirigeant, &db)
+                .await
+                .is_err()
+        );
+        assert_eq!(rank_of(&db, 31).await, Rang::Lambda, "rolled back");
+    }
+
     /// One account changed: one history row, no batch; several: one batch.
     #[tokio::test]
     async fn several_accounts_share_one_batch() {
@@ -279,5 +272,127 @@ mod tests {
         assert_eq!(rows.len(), 3);
         assert!(rows[0].batch_id.is_none());
         assert!(rows[1].batch_id.is_some() && rows[1].batch_id == rows[2].batch_id);
+    }
+}
+
+#[cfg(all(test, any(feature = "postgres", feature = "mysql")))]
+#[path = "../../../tests/helpers/db_isolation.rs"]
+mod db_isolation;
+
+/// Two changes at once, on the engines that run them side by side. Each test
+/// has its own database, next to the one `tests/` uses: nothing is shared.
+#[cfg(all(test, any(feature = "postgres", feature = "mysql")))]
+mod concurrent_tests {
+    use sea_orm::{ActiveModelTrait, ConnectionTrait, Database, IntoActiveModel, Schema, Value};
+
+    use super::*;
+    use crate::auth::{
+        gate::{
+            save::{BulkChange, bulk_as},
+            test_support::fixtures::{account, as_rank, pk},
+        },
+        migrations_table::create_eihwaz_history_table,
+        permissions::group,
+    };
+
+    /// A database of this test's own, with the superuser 30, the dirigeants 32
+    /// and 34 and the admin 33. `None` when `key` isn't set: not asked for.
+    async fn two_dirigeants(key: &str) -> Option<ADb> {
+        let Some(shared) = db_isolation::isolated_url(key).await else {
+            eprintln!("SKIPPED: {key} is not set");
+            return None;
+        };
+        let (server, rest) = shared.rsplit_once('/').expect("a database in the URL");
+        let name = format!("{}_rank", rest.split('?').next().unwrap_or(rest));
+        let conn = Database::connect(&shared).await.expect("reachable");
+        for sql in [
+            format!("DROP DATABASE IF EXISTS {name}"),
+            format!("CREATE DATABASE {name}"),
+        ] {
+            conn.execute_unprepared(&sql).await.unwrap();
+        }
+        conn.close().await.unwrap();
+
+        let conn = Database::connect(format!("{server}/{name}")).await.unwrap();
+        let schema = Schema::new(conn.get_database_backend());
+        for table in [
+            schema.create_table_from_entity(user::Entity),
+            schema.create_table_from_entity(group::Entity),
+            schema.create_table_from_entity(group_rights::Entity),
+            create_eihwaz_history_table(),
+        ] {
+            conn.execute(&table).await.unwrap();
+        }
+        for row in [
+            account(30, Rang::Superuser),
+            account(32, Rang::Dirigeant),
+            account(33, Rang::Admin),
+            account(34, Rang::Dirigeant),
+        ] {
+            row.into_active_model()
+                .reset_all()
+                .insert(&conn)
+                .await
+                .unwrap();
+        }
+        Some(ADb::from_connection(conn))
+    }
+
+    async fn active_dirigeants(db: &ADb) -> usize {
+        user::Entity::find()
+            .filter(Column::IsDirigeant.eq(true))
+            .filter(Column::IsActive.eq(true))
+            .all(db)
+            .await
+            .unwrap()
+            .len()
+    }
+
+    /// Each change counts on the dirigeant the other takes away: one of the
+    /// two is refused, whichever comes first, whatever the path.
+    async fn one_dirigeant_stays(key: &str) {
+        let Some(db) = two_dirigeants(key).await else {
+            return;
+        };
+        let su = as_rank(30, Rang::Superuser);
+        let (first, second) = ([pk(32)], [pk(34)]);
+        let off = BulkChange::<user::Entity>::Set(Column::IsActive, Value::from(false));
+        for round in 0..10 {
+            let (a, b) = if round % 2 == 0 {
+                tokio::join!(
+                    set_rank(&su, &first, Rang::Lambda, &db),
+                    set_rank(&su, &second, Rang::Lambda, &db),
+                )
+            } else {
+                tokio::join!(
+                    set_rank(&su, &first, Rang::Lambda, &db),
+                    bulk_as::<user::Entity>(&su, &second, &off, &db),
+                )
+            };
+            assert_eq!(
+                (a.is_ok() ^ b.is_ok(), active_dirigeants(&db).await),
+                (true, 1),
+                "round {round}: {a:?} / {b:?}"
+            );
+            user::Entity::update_many()
+                .col_expr(Column::IsDirigeant, Expr::value(true))
+                .col_expr(Column::IsActive, Expr::value(true))
+                .filter(Column::Id.is_in([pk(32), pk(34)]))
+                .exec(&db)
+                .await
+                .unwrap();
+        }
+    }
+
+    #[cfg(feature = "postgres")]
+    #[tokio::test]
+    async fn one_dirigeant_stays_on_postgres() {
+        one_dirigeant_stays("DATABASE_URL_PG").await;
+    }
+
+    #[cfg(feature = "mysql")]
+    #[tokio::test]
+    async fn one_dirigeant_stays_on_mysql() {
+        one_dirigeant_stays("DATABASE_URL_MYSQL").await;
     }
 }

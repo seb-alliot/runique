@@ -735,6 +735,13 @@ pub fn password_init(config: PasswordConfig) {
     }
 }
 
+/// The hash of a model read from JSON without one, as a model's own JSON is:
+/// no algorithm wrote it, so no password signs in with it.
+#[must_use]
+pub fn unusable_hash() -> String {
+    "!".to_string()
+}
+
 /// Returns the global configuration, defaulting to [`PasswordConfig::auto`] if
 /// [`password_init`] was never called.
 pub fn password_get() -> PasswordConfig {

@@ -3,7 +3,10 @@
 
 use std::time::Duration;
 
-use runique::security::reset_token::{consume, generate, peek, resolve};
+use runique::{
+    sea_orm::TransactionTrait,
+    security::reset_token::{consume, consume_in_transaction, generate, peek, resolve},
+};
 
 use crate::helpers::{db, pk::pk};
 
@@ -57,6 +60,24 @@ async fn test_consume_returns_user_id() {
     let conn = runique::db::ADb::from_connection(db::fresh_db_with_schema(RESET_TOKENS_DDL).await);
     let token = generate(&conn, pk(42), ttl()).await.unwrap();
     assert_eq!(consume(&conn, &token).await, Some(pk(42)));
+}
+
+/// What the token allows failed: rolled back, the link still works.
+#[tokio::test]
+async fn test_a_rolled_back_consumption_keeps_the_token() {
+    let conn = runique::db::ADb::from_connection(db::fresh_db_with_schema(RESET_TOKENS_DDL).await);
+    let token = generate(&conn, pk(1), ttl()).await.unwrap();
+
+    let txn = conn.begin().await.unwrap();
+    let user = consume_in_transaction(&txn, &token).await.unwrap();
+    assert_eq!(user, Some(pk(1)));
+    txn.rollback().await.unwrap();
+    assert!(peek(&conn, &token).await);
+
+    let txn = conn.begin().await.unwrap();
+    consume_in_transaction(&txn, &token).await.unwrap();
+    txn.commit().await.unwrap();
+    assert!(!peek(&conn, &token).await);
 }
 
 #[tokio::test]
