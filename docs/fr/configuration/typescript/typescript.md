@@ -168,6 +168,7 @@ use std::time::Duration;
 | `.arg(a)` | aucun | Argument ajouté avant le fichier d'entrée (`run`, `--watch`…) ; cumulable |
 | `.env(nom, valeur)` | aucune | Variable donnée au processus ; cumulable |
 | `.accept_header(nom)` | aucun | En-tête propre au projet que le client a le droit d'envoyer ; cumulable (voir [Ce qui est retiré ou remplacé](#ce-qui-est-retiré-ou-remplacé)) |
+| `.websockets()` | refusés | Relaie les WebSockets (voir [WebSockets](#websockets)) |
 | `.timeout(d)` | 30 s | Attente maximale des en-têtes de réponse ; au-delà : 504 |
 | `.ready_timeout(d)` | 10 s | Attente maximale pour que le processus écoute au démarrage |
 | `.shutdown_timeout(d)` | 5 s | Temps laissé au processus pour quitter à l'arrêt ; au-delà : tué |
@@ -277,6 +278,14 @@ await fetch('/api/items', {
   body: JSON.stringify({ a: 1 }),
 });
 ```
+
+---
+
+## WebSockets
+
+Refusés par défaut : le processus reçoit alors un `GET` ordinaire. `.websockets()` les relaie, avec les mêmes en-têtes d'identité que les autres requêtes.
+
+Ni le CSRF ni le CORS ne couvrent un WebSocket : n'importe quel site peut en ouvrir un avec les cookies du visiteur. Le processus doit vérifier l'en-tête `Origin`, transmis tel quel, avant d'accepter.
 
 ---
 

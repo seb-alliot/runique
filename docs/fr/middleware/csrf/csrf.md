@@ -114,7 +114,14 @@ Utilisez `.csrf_exempt()` pour bypasser la validation CSRF sur des chemins spéc
 
 Le CSRF est toujours actif. Il n'y a pas de méthode `.with_csrf()` à appeler, seulement l'exemption.
 
-La correspondance est **exacte** : `/webhook/stripe` n'exempte pas `/webhook/stripe/sub`.
+Un chemin écrit tel quel n'exempte que lui : `/webhook/stripe` n'exempte pas `/webhook/stripe/sub`. Pour un chemin qui contient un identifiant, la syntaxe des routes est acceptée :
+
+| Motif | Exempte | N'exempte pas |
+| --- | --- | --- |
+| `/votes/{site_id}` | `/votes/42` | `/votes`, `/votes/42/secret` |
+| `/hooks/{*path}` | `/hooks/a`, `/hooks/a/b` | `/hooks` |
+
+Un chemin avec un segment `.` ou `..` n'est jamais exempté par un motif. Tous les chemins décrits perdent leur vérification : gardez le motif le plus étroit possible.
 
 > Après avoir exempté un chemin, vérifiez l'authenticité de la requête par d'autres moyens dans votre handler
 > (ex : HMAC-SHA256 sur l'en-tête `Stripe-Signature` pour les webhooks Stripe).

@@ -11,20 +11,21 @@ use crate::{
 };
 
 #[derive(Debug, Clone)]
-pub struct TypeScriptStaging {
+pub struct SubProcessStaging {
     pub(crate) prefix: String,
     pub(crate) program: String,
     pub(crate) entry: Option<PathBuf>,
     pub(crate) args: Vec<String>,
     pub(crate) envs: Vec<(String, String)>,
     pub(crate) accepted_headers: Vec<String>,
+    pub(crate) websockets: bool,
     pub(crate) timeout: Duration,
     pub(crate) ready_timeout: Duration,
     pub(crate) shutdown_timeout: Duration,
     pub(crate) max_restarts: u32,
 }
 
-impl TypeScriptStaging {
+impl SubProcessStaging {
     pub(crate) fn new(prefix: &str) -> Self {
         Self {
             prefix: normalize_prefix(prefix),
@@ -33,6 +34,7 @@ impl TypeScriptStaging {
             args: Vec::new(),
             envs: Vec::new(),
             accepted_headers: Vec::new(),
+            websockets: false,
             timeout: Duration::from_secs(30),
             ready_timeout: Duration::from_secs(10),
             shutdown_timeout: Duration::from_secs(5),
@@ -79,6 +81,14 @@ impl TypeScriptStaging {
     #[must_use]
     pub fn accept_header(mut self, name: &str) -> Self {
         self.accepted_headers.push(name.to_string());
+        self
+    }
+
+    /// Lets WebSockets through to the program, which must check their `Origin`
+    /// itself. See [`Upstream::websockets`](crate::subprocess::Upstream::websockets).
+    #[must_use]
+    pub fn websockets(mut self) -> Self {
+        self.websockets = true;
         self
     }
 
@@ -142,7 +152,7 @@ fn overlaps(a: &str, b: &str) -> bool {
     a == b || a.starts_with(&format!("{b}/")) || b.starts_with(&format!("{a}/"))
 }
 
-pub(crate) fn validate(stagings: &[TypeScriptStaging], taken: &[String]) -> Result<(), BuildError> {
+pub(crate) fn validate(stagings: &[SubProcessStaging], taken: &[String]) -> Result<(), BuildError> {
     for (i, ts) in stagings.iter().enumerate() {
         if !prefix_is_valid(&ts.prefix) {
             return Err(BuildError::validation(tf(
@@ -183,7 +193,7 @@ fn prefix_is_valid(prefix: &str) -> bool {
 /// The command can be started as written, its delays let it answer, the
 /// variables it gets are valid and leave Runique's own alone, and so do the
 /// headers it accepts.
-fn validate_settings(ts: &TypeScriptStaging) -> Result<(), BuildError> {
+fn validate_settings(ts: &SubProcessStaging) -> Result<(), BuildError> {
     let entry_valid = ts.entry.as_ref().is_none_or(|entry| {
         let entry = entry.as_os_str().as_encoded_bytes();
         !entry.is_empty() && !entry.contains(&0)
@@ -228,7 +238,7 @@ fn validate_settings(ts: &TypeScriptStaging) -> Result<(), BuildError> {
     Ok(())
 }
 
-pub(crate) fn header_refused(ts: &TypeScriptStaging, refused: &HeaderRefused) -> BuildError {
+pub(crate) fn header_refused(ts: &SubProcessStaging, refused: &HeaderRefused) -> BuildError {
     BuildError::validation(tf(
         runique_i18n::keys::framework::build::error::TYPESCRIPT_HEADER_REFUSED,
         &[ts.prefix.clone(), refused.to_string()],
@@ -239,16 +249,16 @@ pub(crate) fn header_refused(ts: &TypeScriptStaging, refused: &HeaderRefused) ->
 mod tests {
     use super::*;
 
-    fn prefixes(list: &[&str]) -> Vec<TypeScriptStaging> {
-        list.iter().map(|p| TypeScriptStaging::new(p)).collect()
+    fn prefixes(list: &[&str]) -> Vec<SubProcessStaging> {
+        list.iter().map(|p| SubProcessStaging::new(p)).collect()
     }
 
     #[test]
     fn a_prefix_is_written_one_way() {
         for raw in ["api", "/api", "/api/", " /api "] {
-            assert_eq!(TypeScriptStaging::new(raw).prefix, "/api");
+            assert_eq!(SubProcessStaging::new(raw).prefix, "/api");
         }
-        assert_eq!(TypeScriptStaging::new("/v1/api/").prefix, "/v1/api");
+        assert_eq!(SubProcessStaging::new("/v1/api/").prefix, "/v1/api");
     }
 
     #[test]
@@ -274,7 +284,7 @@ mod tests {
 
     #[test]
     fn the_command_carries_program_args_entry_and_env() {
-        let ts = TypeScriptStaging::new("/api")
+        let ts = SubProcessStaging::new("/api")
             .program("bun")
             .arg("--smol")
             .entry("jobs/main.ts")
@@ -303,7 +313,7 @@ mod tests {
 
     #[test]
     fn a_command_that_cannot_be_started_as_written_is_refused() {
-        let base = || TypeScriptStaging::new("/api");
+        let base = || SubProcessStaging::new("/api");
         for ts in [
             base().program(""),
             base().program("no\0de"),
@@ -318,7 +328,7 @@ mod tests {
 
     #[test]
     fn a_zero_delay_is_refused() {
-        let base = || TypeScriptStaging::new("/api");
+        let base = || SubProcessStaging::new("/api");
         assert!(validate(&[base().timeout(Duration::ZERO)], &[]).is_err());
         assert!(validate(&[base().ready_timeout(Duration::ZERO)], &[]).is_err());
         assert!(validate(&[base().shutdown_timeout(Duration::ZERO)], &[]).is_ok());
@@ -326,7 +336,7 @@ mod tests {
 
     #[test]
     fn an_invalid_or_runique_s_variable_is_refused() {
-        let base = || TypeScriptStaging::new("/api");
+        let base = || SubProcessStaging::new("/api");
         for (name, value) in [
             ("", "v"),
             ("A=B", "v"),
@@ -346,7 +356,7 @@ mod tests {
 
     #[test]
     fn a_header_a_client_may_never_send_is_refused() {
-        let base = || TypeScriptStaging::new("/api");
+        let base = || SubProcessStaging::new("/api");
         for name in [
             "X-Runique-User-Id",
             "x_forwarded_for",
@@ -368,7 +378,7 @@ mod tests {
 
     #[test]
     fn an_executable_runs_alone_with_no_entry() {
-        let ts = TypeScriptStaging::new("/api")
+        let ts = SubProcessStaging::new("/api")
             .executable("./api")
             .arg("--quiet")
             .env("API_TOKEN", "t");
@@ -383,9 +393,9 @@ mod tests {
 
     #[test]
     fn an_empty_executable_is_refused_and_an_entry_comes_back_after_it() {
-        let empty = TypeScriptStaging::new("/api").executable("");
+        let empty = SubProcessStaging::new("/api").executable("");
         assert!(validate(&[empty], &[]).is_err());
-        let back = TypeScriptStaging::new("/api")
+        let back = SubProcessStaging::new("/api")
             .executable("node")
             .entry("server/main.ts");
         assert_eq!(back.describe(), "node server/main.ts");
@@ -393,7 +403,7 @@ mod tests {
 
     #[test]
     fn defaults_are_node_server_main_three_restarts() {
-        let ts = TypeScriptStaging::new("/api");
+        let ts = SubProcessStaging::new("/api");
         assert_eq!(ts.describe(), "node server/main.ts");
         assert_eq!(ts.max_restarts, 3);
         assert_eq!(ts.timeout, Duration::from_secs(30));

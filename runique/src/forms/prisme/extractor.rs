@@ -143,13 +143,55 @@ pub(crate) fn csrf_required(method: &Method) -> bool {
 }
 
 /// **Single** source of truth for the per-path CSRF exemption policy: `true` if
-/// `path` is in `exempt_paths` (webhooks with their own signature check). An
+/// `path` is in `exempt_paths` (webhooks with their own signature check), as it
+/// is or through a pattern ([`covers`]). An
 /// exempt path only skips **validation**: the CSRF token is still generated and
 /// injected unconditionally by `csrf_middleware`, so `Request`/`RuniqueContext`
 /// keep working normally on exempt routes for anything unrelated to CSRF
 /// (session, template context, etc.); see the CSRF docs for the full behavior.
 pub(crate) fn is_csrf_exempt(path: &str, exempt_paths: &[String]) -> bool {
-    exempt_paths.iter().any(|p| p == path)
+    exempt_paths
+        .iter()
+        .any(|exempt| exempt == path || covers(exempt, path))
+}
+
+/// Whether `pattern` describes `path`, with the syntax of the routes: `{name}`
+/// is one segment, `{*name}`, at the end, all that is left.
+///
+/// A path with a `.` or `..` segment never matches: whoever reads it next
+/// may resolve it to a path outside the pattern.
+fn covers(pattern: &str, path: &str) -> bool {
+    if !pattern.contains('{') || path.contains('\\') || path.split('/').any(is_dots) {
+        return false;
+    }
+    let mut segments = path.split('/');
+    let mut parts = pattern.split('/').peekable();
+    while let Some(part) = parts.next() {
+        let Some(segment) = segments.next() else {
+            return false;
+        };
+        let is_parameter = part.starts_with('{') && part.ends_with('}');
+        if is_parameter && part.starts_with("{*") {
+            return parts.peek().is_none() && !segment.is_empty();
+        }
+        let matches = if is_parameter {
+            !segment.is_empty()
+        } else {
+            part == segment
+        };
+        if !matches {
+            return false;
+        }
+    }
+    segments.next().is_none()
+}
+
+/// `.` or `..`, percent-encoded or not.
+fn is_dots(segment: &str) -> bool {
+    matches!(
+        segment.to_ascii_lowercase().replace("%2e", ".").as_str(),
+        "." | ".."
+    )
 }
 
 /// Returns true if CSRF is valid or not required (safe method).

@@ -168,6 +168,7 @@ use std::time::Duration;
 | `.arg(a)` | none | Argument added before the entry file (`run`, `--watch`…); can be repeated |
 | `.env(name, value)` | none | Variable given to the process; can be repeated |
 | `.accept_header(name)` | none | Header of the project's own that the client may send; can be repeated (see [What is removed or replaced](#what-is-removed-or-replaced)) |
+| `.websockets()` | refused | Forwards WebSockets (see [WebSockets](#websockets)) |
 | `.timeout(d)` | 30 s | Maximum wait for the response headers; past it: 504 |
 | `.ready_timeout(d)` | 10 s | Maximum wait for the process to listen at startup |
 | `.shutdown_timeout(d)` | 5 s | Time the process gets to exit on stop; past it: killed |
@@ -277,6 +278,14 @@ await fetch('/api/items', {
   body: JSON.stringify({ a: 1 }),
 });
 ```
+
+---
+
+## WebSockets
+
+Refused by default: the process then gets an ordinary `GET`. `.websockets()` forwards them, with the same identity headers as the other requests.
+
+Neither CSRF nor CORS covers a WebSocket: any site can open one with the visitor's cookies. The process must check the `Origin` header, forwarded as it came, before accepting.
 
 ---
 

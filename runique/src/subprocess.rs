@@ -38,6 +38,8 @@
 //!   `Authorization`, `Content-Type`…), and those the project declares with
 //!   [`Upstream::accept_header`]; any other is dropped, its name logged at
 //!   `DEBUG`. `X-Forwarded-For` is set to `ClientIp`.
+//! - **WebSockets**: refused unless the project opens them with
+//!   [`Upstream::websockets`].
 //! - **Connection**: loopback only (checked when the `Upstream` is built), a
 //!   timeout (504), a body limit (413, Runique's `max_body_mb`), 502 when the
 //!   upstream is down.
@@ -351,6 +353,7 @@ pub struct Upstream {
     shutdown_grace: Duration,
     /// The project's own headers a client may send.
     accepted_headers: Arc<Vec<HeaderName>>,
+    websockets: bool,
     client: Client<OwnedConnector, Body>,
     /// The spawned process and the task watching it, stopped when the last
     /// clone is dropped.
@@ -397,6 +400,7 @@ impl Upstream {
             timeout: DEFAULT_TIMEOUT,
             shutdown_grace: DEFAULT_SHUTDOWN_GRACE,
             accepted_headers: Arc::default(),
+            websockets: false,
             client: client(None),
             supervision: None,
         }
@@ -429,6 +433,15 @@ impl Upstream {
         let name = acceptable_header(name)?;
         Arc::make_mut(&mut self.accepted_headers).push(name);
         Ok(self)
+    }
+
+    /// Lets WebSockets through. Neither CSRF nor CORS covers them: any site can
+    /// open one with the visitor's cookies. The upstream must check their
+    /// `Origin`, forwarded as it came, before it accepts them.
+    #[must_use]
+    pub fn websockets(mut self) -> Self {
+        self.websockets = true;
+        self
     }
 
     /// Stops the process in order: its stdin closed (the signal it waits for),
@@ -594,6 +607,10 @@ impl Upstream {
 
         let user = req.extensions().get::<CurrentUser>().cloned();
         let client_ip = req.extensions().get::<ClientIp>().map(|ip| ip.0);
+        let websocket = self
+            .websockets
+            .then(|| websocket::Opening::asked_by(&mut req))
+            .flatten();
         let dropped = sanitize_request_headers(req.headers_mut(), &self.accepted_headers);
         if !dropped.is_empty() {
             crate::runique_log!(
@@ -604,15 +621,24 @@ impl Upstream {
             );
         }
         set_identity(req.headers_mut(), user.as_ref(), client_ip, &self.secret);
+        if let Some(websocket) = &websocket {
+            websocket.ask(req.headers_mut());
+        }
 
         *req.uri_mut() = uri;
         *req.version_mut() = Version::HTTP_11;
         let req = req.map(|body| Body::new(Limited::new(body, body_limit)));
 
         match tokio::time::timeout(self.timeout, self.client.request(req)).await {
-            Ok(Ok(response)) => {
+            Ok(Ok(mut response)) => {
+                let accepted = websocket
+                    .filter(|_| response.status() == StatusCode::SWITCHING_PROTOCOLS)
+                    .map(|websocket| (websocket, hyper::upgrade::on(&mut response)));
                 let mut response = response.map(Body::new);
                 sanitize_response_headers(response.headers_mut());
+                if let Some((websocket, upstream)) = accepted {
+                    websocket.join(upstream, response.headers_mut());
+                }
                 response
             }
             Ok(Err(error)) if caused_by::<LengthLimitError>(&error) => body_too_large(&path),
@@ -874,6 +900,7 @@ fn is_answered_by_runique(name: &HeaderName) -> bool {
 }
 
 pub(crate) mod supervise;
+mod websocket;
 
 /// Stops every process together, each in order (see [`Upstream::shutdown`]).
 pub(crate) async fn shutdown_all(upstreams: &[Upstream]) {

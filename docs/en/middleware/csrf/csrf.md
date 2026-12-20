@@ -113,7 +113,14 @@ pub async fn logout_view(request: Request) -> AppResult<Response> {
 
 A native Axum extractor (`Form<T>`, `Json<T>` without the header, `Multipart`) doesn't go through that check: a route using one to write must check the token itself; refusing forms from another site (“Forms sent from another site”, below) doesn't replace it.
 
-Matching is **exact**: `/webhook/stripe` does not exempt `/webhook/stripe/sub`.
+A path written as it is exempts only itself: `/webhook/stripe` does not exempt `/webhook/stripe/sub`. For a path that holds an identifier, the syntax of the routes is accepted:
+
+| Pattern | Exempts | Doesn't exempt |
+| --- | --- | --- |
+| `/votes/{site_id}` | `/votes/42` | `/votes`, `/votes/42/secret` |
+| `/hooks/{*path}` | `/hooks/a`, `/hooks/a/b` | `/hooks` |
+
+A path with a `.` or `..` segment is never exempted by a pattern. Every path described loses its check: keep the pattern as narrow as possible.
 
 > After exempting a path, verify the request authenticity by other means in your handler
 > (e.g. `Stripe-Signature` HMAC-SHA256 for Stripe webhooks).

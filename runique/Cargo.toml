@@ -138,7 +138,9 @@ axum-server = { version = "0.9", features = ["tls-rustls"], optional = true }
 rustls = { version = "=0.23.48", features = ["aws_lc_rs"], optional = true }
 
 # Forwarding to a local process (feature subprocess): the client half of the
-# hyper-util that axum already pulls in for its server.
+# hyper-util that axum already pulls in for its server, and the hyper behind it
+# to join both ends of a WebSocket.
+hyper = { version = "1", optional = true }
 hyper-util = { version = "0.1", features = ["client-legacy", "http1", "tokio"], optional = true }
 
 # Feature subprocess on Windows: who owns the socket listening on the upstream's
@@ -191,7 +193,7 @@ pk-string = ["derive_form/pk-string", "runique_dsl/pk-string"]
 acme = ["dep:instant-acme", "dep:axum-server", "dep:rustls", "dep:x509-parser"]
 # `runique::subprocess`: starts a program on this machine (a Node API, ...),
 # watches it and forwards a path prefix to it, with CSRF, identity and headers handled by Runique.
-subprocess = ["dep:hyper-util", "dep:windows-sys"]
+subprocess = ["dep:hyper", "dep:hyper-util", "dep:windows-sys"]
 # The admin panel: module, routes, templates, `.with_admin`. Off by default:
 # without it, none of it is compiled. With it, the admin is still only served
 # once `.with_admin(…)` is called. The gate and `ModelMeta` (in `auth`) don't

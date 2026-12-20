@@ -378,10 +378,14 @@ impl MiddlewareStaging {
     /// (Stripe, GitHub webhooks, etc.); these endpoints must implement their
     /// own signature check in place of CSRF.
     ///
+    /// A path is exempt as it is written, or through the syntax of the routes:
+    /// `{name}` for one segment, `{*name}` at the end for all that is left.
+    /// Every path the pattern describes loses its check: keep it narrow.
+    ///
     /// # Example
     /// ```rust,ignore
     /// .middleware(|m| {
-    ///     m.csrf_exempt(vec!["/webhook/stripe", "/webhook/github"])
+    ///     m.csrf_exempt(vec!["/webhook/stripe", "/webhook/votes/{site_id}"])
     /// })
     /// ```
     pub fn csrf_exempt(mut self, paths: Vec<impl Into<String>>) -> Self {

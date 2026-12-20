@@ -26,6 +26,9 @@ pub(super) async fn mount(
         let mut upstream = Upstream::local(port)
             .timeout(ts.timeout)
             .shutdown_grace(ts.shutdown_timeout);
+        if ts.websockets {
+            upstream = upstream.websockets();
+        }
         for name in &ts.accepted_headers {
             upstream = upstream
                 .accept_header(name)
