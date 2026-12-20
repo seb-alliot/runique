@@ -79,6 +79,7 @@
     "typescript_command_invalid": "`with_typescript` : « {} » : le programme et l'entrée ne doivent pas être vides, et ni eux ni les arguments ne doivent contenir d'octet nul",
     "typescript_env_invalid": "`with_typescript` : « {} » : variable « {} » invalide : le nom ne doit être ni vide ni contenir = ou un octet nul, et la valeur ne doit pas contenir d'octet nul",
     "typescript_env_reserved": "`with_typescript` : « {} » : la variable « {} » est posée par Runique lui-même",
+    "typescript_header_refused": "`with_typescript` : « {} » : {}",
     "typescript_timeout_zero": "`with_typescript` : « {} » : timeout et ready_timeout doivent être supérieurs à zéro"
   },
   "hint": {

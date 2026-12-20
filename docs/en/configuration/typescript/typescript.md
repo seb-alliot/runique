@@ -153,6 +153,7 @@ use std::time::Duration;
     .entry("api/index.ts")                     // default: "server/main.ts"
     .arg("--smol")                             // argument placed before the file
     .env("API_TOKEN", "...")                   // variable given to the process
+    .accept_header("X-Api-Version")            // project header accepted from the client
     .timeout(Duration::from_secs(60))          // default 30 s per request, then 504
     .ready_timeout(Duration::from_secs(20))    // default 10 s to start
     .shutdown_timeout(Duration::from_secs(10)) // default 5 s to exit on stop
@@ -166,6 +167,7 @@ use std::time::Duration;
 | `.executable(path)` | — | Standalone program, with no entry file: a compiled executable (`bun build --compile`, `deno compile`). Replaces `program` and removes `entry` |
 | `.arg(a)` | none | Argument added before the entry file (`run`, `--watch`…); can be repeated |
 | `.env(name, value)` | none | Variable given to the process; can be repeated |
+| `.accept_header(name)` | none | Header of the project's own that the client may send; can be repeated (see [What is removed or replaced](#what-is-removed-or-replaced)) |
 | `.timeout(d)` | 30 s | Maximum wait for the response headers; past it: 504 |
 | `.ready_timeout(d)` | 10 s | Maximum wait for the process to listen at startup |
 | `.shutdown_timeout(d)` | 5 s | Time the process gets to exit on stop; past it: killed |
@@ -211,7 +213,7 @@ pub fn config(ts: TypeScriptStaging) -> TypeScriptStaging {
 ## What `build()` does
 
 1. **Checks the prefix.** `api`, `/api` and `/api/` all give `/api`. Refused: `/` alone, an empty segment, `.` or `..`, any character other than letters, digits, `-`, `_`, `.` and `~` (so no `{id}` or `*rest` route pattern), a prefix that contains another one or is contained in it (`/api` and `/api/v2`), or that overlaps the static files URL, the media URL or the admin. `/staticky` is accepted next to `/static`.
-2. **Checks the settings.** Empty program, empty entry, null byte in the program, the entry or an argument; `timeout` or `ready_timeout` set to zero; empty variable name or one containing `=`; a `RUNIQUE_SUBPROCESS_SECRET` or `RUNIQUE_SUBPROCESS_PORT` variable passed through `.env(...)` (Runique sets them itself): build error.
+2. **Checks the settings.** Empty program, empty entry, null byte in the program, the entry or an argument; `timeout` or `ready_timeout` set to zero; empty variable name or one containing `=`; a `RUNIQUE_SUBPROCESS_SECRET` or `RUNIQUE_SUBPROCESS_PORT` variable passed through `.env(...)` (Runique sets them itself); `.accept_header(...)` with an invalid or reserved name (`X-Runique-*`, `X-Forwarded-*`, `Remote-User`…): build error.
 3. **Picks a free port** on the machine and gives it to the process (`RUNIQUE_SUBPROCESS_PORT`): no port to set, no collision.
 4. **Starts the process**, from the folder the application is started from. Program not found: build error.
 5. **Waits for it to listen** (`ready_timeout`), and for it to really be that process, or one of its descendants, listening where the connections go: another program holding the port does not count. No listening in time, or a process that exits and uses up its restarts before: build error, Runique does not start.
@@ -246,9 +248,9 @@ The process environment is **rebuilt from scratch**: it only inherits what the s
 
 ### What is removed or replaced
 
-- **Forged identity**: any `X-Runique-*` header sent by the client is removed (including when written with `_`). Only Runique sets them, from the signed-in user.
-- **Forged address**: the client's `Forwarded`, `X-Forwarded-*`, `X-Real-IP`, `X-Client-IP`, `True-Client-IP` and `CF-Connecting-IP` are removed; `X-Forwarded-For` is rewritten by Runique.
-- **Forged request**: client headers naming another user, path or method are removed (`Remote-*`, `X-Auth-Request-*`, `X-Original-*`, `X-Rewrite-URL`, `X-HTTP-Method-Override`), along with `Proxy` and `X-SSL-*`.
+- **Client headers**: only the standard ones pass (`Accept`, `Accept-Language`, `Authorization`, `Content-Type`, `If-*`, `Range`, `Origin`, `Referer`, `User-Agent`, `Sec-Fetch-*`, `Sec-CH-*`…), with `X-CSRF-Token` and those declared with `.accept_header(...)`. Every other one is removed, and its name is logged at the `DEBUG` level.
+- **Identity and address**: `X-Runique-*` and `X-Forwarded-For` only come from Runique. They can't be declared, nor can the headers a proxy writes (`X-Forwarded-*`, `X-Real-IP`, `Remote-User`, `X-Original-URL`, `X-HTTP-Method-Override`…).
+- **A declared header is still written by the client**: it can carry a version or a key the process checks, never say who the user is. Read `X-Runique-User-Id` for that.
 - **Session cookie**: Runique's session cookie is never forwarded; other cookies are.
 - **Connection headers** (hop-by-hop, and those named by `Connection`): removed in both directions.
 

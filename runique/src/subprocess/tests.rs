@@ -10,7 +10,7 @@ use axum::{
     routing::any,
 };
 use runique_i18n::keys::framework::middleware::log::{
-    SUBPROCESS_NOT_OWNED, SUBPROCESS_UNREACHABLE,
+    SUBPROCESS_HEADERS_DROPPED, SUBPROCESS_NOT_OWNED, SUBPROCESS_UNREACHABLE,
 };
 
 use super::*;
@@ -291,8 +291,45 @@ fn each_upstream_draws_its_own_secret_and_never_prints_it() {
 }
 
 #[test]
-fn reserved_headers_spelled_with_underscores_are_dropped_too() {
+fn a_header_that_is_neither_standard_nor_declared_is_dropped() {
     let mut h = HeaderMap::new();
+    for name in [
+        "accept",
+        "authorization",
+        "content-type",
+        "sec-fetch-site",
+        "x-csrf-token",
+        "x-api-version",
+        // Dropped from here on.
+        "x-user-id",
+        "x_api_version",
+        "content_type",
+        "x-forwarded-for",
+        "remote-user",
+    ] {
+        h.insert(
+            HeaderName::from_bytes(name.as_bytes()).unwrap(),
+            HeaderValue::from_static("1"),
+        );
+    }
+    let mut dropped = sanitize_request_headers(&mut h, &[HeaderName::from_static("x-api-version")]);
+    dropped.sort();
+    assert_eq!(
+        dropped,
+        [
+            "content_type",
+            "remote-user",
+            "x-forwarded-for",
+            "x-user-id",
+            "x_api_version",
+        ]
+    );
+    assert_eq!(h.len(), 6, "{h:?}");
+    assert!(h.contains_key("x-api-version"));
+}
+
+#[test]
+fn a_reserved_header_is_never_accepted_however_it_is_spelled() {
     for name in [
         "x_runique_user_id",
         "X_Runique_Rank",
@@ -316,16 +353,57 @@ fn reserved_headers_spelled_with_underscores_are_dropped_too() {
         "x-remote-addr",
         "x-auth-request-email",
         "x-ssl-client-verify",
+        "connection",
+        "Transfer_Encoding",
     ] {
-        h.insert(
-            HeaderName::from_bytes(name.as_bytes()).unwrap(),
-            HeaderValue::from_static("forged"),
+        assert_eq!(
+            Upstream::local(1).accept_header(name).err(),
+            Some(HeaderRefused::Reserved(name.to_string())),
         );
     }
-    h.insert("x_other", HeaderValue::from_static("kept"));
-    sanitize_request_headers(&mut h);
-    assert_eq!(h.len(), 1, "{h:?}");
-    assert_eq!(h.get("x_other").unwrap(), "kept");
+    for name in ["", "two words", "x:y", "x\n"] {
+        assert_eq!(
+            Upstream::local(1).accept_header(name).err(),
+            Some(HeaderRefused::Invalid(name.to_string())),
+        );
+    }
+}
+
+/// A clone taken before keeps its own list.
+#[test]
+fn a_declared_header_stays_with_its_upstream() {
+    let api = Upstream::local(1);
+    let declared = api.clone().accept_header("X-Api-Version").unwrap();
+    assert!(api.accepted_headers.is_empty());
+    assert_eq!(*declared.accepted_headers, ["x-api-version"]);
+}
+
+#[tokio::test]
+async fn only_the_declared_header_reaches_the_upstream() {
+    let api = Upstream::new(upstream().await)
+        .unwrap()
+        .accept_header("X-Api-Version")
+        .unwrap();
+    let mut req = request(Method::GET, "/echo", "");
+    let h = req.headers_mut();
+    h.insert("x-api-version", HeaderValue::from_static("2"));
+    h.insert("x-user-id", HeaderValue::from_static("1"));
+    let seen = json(api.forward_with(req, false, LIMIT).await).await;
+    assert_eq!(seen["headers"]["x-api-version"], "2");
+    assert!(seen["headers"].get("x-user-id").is_none());
+}
+
+#[tokio::test]
+async fn a_dropped_header_is_logged_by_name_without_its_value() {
+    let api = Upstream::new(upstream().await).unwrap();
+    let mut req = request(Method::GET, "/echo", "");
+    req.headers_mut()
+        .insert("x-user-id", HeaderValue::from_static("typed-value"));
+    let (status, logged) = forwarded_and_logged(&api, req).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(logged.contains(&*t(SUBPROCESS_HEADERS_DROPPED)), "{logged}");
+    assert!(logged.contains("x-user-id"), "{logged}");
+    assert!(!logged.contains("typed-value"), "{logged}");
 }
 
 #[test]

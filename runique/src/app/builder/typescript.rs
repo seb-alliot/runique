@@ -3,7 +3,7 @@ use std::net::Ipv4Addr;
 use axum::{Router, body::Body, http::Request, routing::any};
 
 use crate::{
-    app::staging::TypeScriptStaging,
+    app::staging::{TypeScriptStaging, typescript::header_refused},
     errors::build::BuildError,
     subprocess::{Upstream, supervise::RestartPolicy},
     translation::tf,
@@ -23,9 +23,15 @@ pub(super) async fn mount(
             ))
         };
         let port = free_port(Ipv4Addr::LOCALHOST.into()).map_err(spawn_failed)?;
-        let upstream = Upstream::local(port)
+        let mut upstream = Upstream::local(port)
             .timeout(ts.timeout)
-            .shutdown_grace(ts.shutdown_timeout)
+            .shutdown_grace(ts.shutdown_timeout);
+        for name in &ts.accepted_headers {
+            upstream = upstream
+                .accept_header(name)
+                .map_err(|refused| header_refused(&ts, &refused))?;
+        }
+        let upstream = upstream
             .supervise_with(ts.command_factory(), RestartPolicy::new(ts.max_restarts))
             .map_err(spawn_failed)?;
         if !upstream.wait_ready(ts.ready_timeout).await {

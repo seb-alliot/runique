@@ -8,6 +8,8 @@ pub mod error {
     pub const CANNOT_PARSE: &str = "cli.makemigrations.error.cannot_parse";
     pub const CANNOT_READ_DIRECTORY: &str = "cli.makemigrations.error.cannot_read_directory";
     pub const CANNOT_READ_FILE: &str = "cli.makemigrations.error.cannot_read_file";
+    pub const COLUMN_NOT_INDEXED: &str = "cli.makemigrations.error.column_not_indexed";
+    pub const COLUMN_RENAMED_TWICE: &str = "cli.makemigrations.error.column_renamed_twice";
     pub const DESTRUCTIVE_ADD_CASCADE_KEY: &str =
         "cli.makemigrations.error.destructive_add_cascade_key";
     pub const DESTRUCTIVE_ADD_REQUIRED: &str = "cli.makemigrations.error.destructive_add_required";
@@ -31,6 +33,7 @@ pub mod error {
     pub const DESTRUCTIVE_REQUIRE_FORCE: &str =
         "cli.makemigrations.error.destructive_require_force";
     pub const DUPLICATE_TABLE: &str = "cli.makemigrations.error.duplicate_table";
+    pub const ENTITY_FILE_TWICE: &str = "cli.makemigrations.error.entity_file_twice";
     pub const ENUM_DECLARED_TWICE: &str = "cli.makemigrations.error.enum_declared_twice";
     pub const ENUM_SNAPSHOT_MISNAMED: &str = "cli.makemigrations.error.enum_snapshot_misnamed";
     pub const ENUM_VALUE_WITHOUT_CHANGE: &str =
@@ -46,12 +49,9 @@ pub mod error {
         "cli.makemigrations.error.long_identifier_rename_required";
     pub const MIGRATIONS_WAITING: &str = "cli.makemigrations.error.migrations_waiting";
     pub const MODELS_IN_ONE_FILE: &str = "cli.makemigrations.error.models_in_one_file";
-    pub const ENTITY_FILE_TWICE: &str = "cli.makemigrations.error.entity_file_twice";
     pub const PARALLEL_CHANGES: &str = "cli.makemigrations.error.parallel_changes";
     pub const PARSE_ERROR: &str = "cli.makemigrations.error.parse_error";
     pub const PRIMARY_KEY_CHANGED: &str = "cli.makemigrations.error.primary_key_changed";
-    pub const COLUMN_NOT_INDEXED: &str = "cli.makemigrations.error.column_not_indexed";
-    pub const COLUMN_RENAMED_TWICE: &str = "cli.makemigrations.error.column_renamed_twice";
     pub const RENAMED_TWICE: &str = "cli.makemigrations.error.renamed_twice";
     pub const SEE_ERRORS: &str = "cli.makemigrations.error.see_errors";
     pub const SNAPSHOT_MISNAMED: &str = "cli.makemigrations.error.snapshot_misnamed";

@@ -34,7 +34,7 @@ const fromRunique = (req) => {
 createServer((req, res) => {
   if (req.url === '/api/crash') process.exit(1);
   res.writeHead(200, { 'Content-Type': 'application/json' });
-  res.end(JSON.stringify({ fromRunique: fromRunique(req), url: req.url, pid: process.pid }));
+  res.end(JSON.stringify({ fromRunique: fromRunique(req), url: req.url, pid: process.pid, headers: req.headers }));
 }).listen(Number(process.env.RUNIQUE_SUBPROCESS_PORT), '127.0.0.1');
 
 process.stdin.on('close', () => process.exit(0));
@@ -124,6 +124,28 @@ async fn the_prefix_is_served_by_node_behind_every_middleware() {
 
 #[tokio::test]
 #[serial]
+async fn node_gets_the_declared_header_and_no_other() {
+    if !node_installed() {
+        eprintln!("node absent: test skipped");
+        return;
+    }
+    let entry = script("headers", SERVER);
+    let app = build("/api", |ts| ts.entry(&entry).accept_header("X-Api-Version"))
+        .await
+        .expect("app builds")
+        .router;
+    let req = Request::get("/api")
+        .header("x-api-version", "2")
+        .header("x-user-id", "1")
+        .body(Body::empty())
+        .unwrap();
+    let seen = json(app.oneshot(req).await.unwrap()).await;
+    assert_eq!(seen["headers"]["x-api-version"], "2");
+    assert!(seen["headers"].get("x-user-id").is_none());
+}
+
+#[tokio::test]
+#[serial]
 async fn node_that_crashes_is_started_again() {
     if !node_installed() {
         eprintln!("node absent: test skipped");
@@ -185,6 +207,9 @@ async fn the_build_fails_on_a_missing_program_or_a_taken_prefix() {
 
     let on_statics = build("/static", |ts| ts.program("runique-no-such-program-0f3a")).await;
     assert!(on_statics.is_err());
+
+    let forged = build("/api", |ts| ts.accept_header("X-Forwarded-For")).await;
+    assert!(forged.is_err());
 
     let root = build("/", |ts| ts).await;
     assert!(root.is_err());

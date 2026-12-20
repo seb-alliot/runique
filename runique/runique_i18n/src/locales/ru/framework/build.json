@@ -79,6 +79,7 @@
     "typescript_command_invalid": "`with_typescript`: \"{}\": программа и точка входа не должны быть пустыми, и ни они, ни аргументы не должны содержать байт NUL",
     "typescript_env_invalid": "`with_typescript`: \"{}\": недопустимая переменная \"{}\": имя не должно быть пустым или содержать = или байт NUL, а значение не должно содержать байт NUL",
     "typescript_env_reserved": "`with_typescript`: \"{}\": переменную \"{}\" задаёт сам Runique",
+    "typescript_header_refused": "`with_typescript`: \"{}\": {}",
     "typescript_timeout_zero": "`with_typescript`: \"{}\": timeout и ready_timeout должны быть больше нуля"
   },
   "hint": {

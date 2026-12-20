@@ -79,6 +79,7 @@
     "typescript_command_invalid": "`with_typescript`：“{}”：程序和入口不能为空，且它们和参数都不能包含 NUL 字节",
     "typescript_env_invalid": "`with_typescript`：“{}”：变量“{}”无效：名称不能为空，不能包含 = 或 NUL 字节，值也不能包含 NUL 字节",
     "typescript_env_reserved": "`with_typescript`：“{}”：变量“{}”由 Runique 自己设置",
+    "typescript_header_refused": "`with_typescript`：“{}”：{}",
     "typescript_timeout_zero": "`with_typescript`：“{}”：timeout 和 ready_timeout 必须大于零"
   },
   "hint": {

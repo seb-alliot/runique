@@ -3,7 +3,9 @@
     "bad_request": "Richiesta non valida",
     "slot_collision": "Collisione di slot middleware Runique: '{}' e '{}' rivendicano entrambi lo slot {}. Registra meno middleware personalizzati o assegna a questo uno slot esplicito.",
     "forbidden_redirect": "Reindirizzamento non consentito",
-    "subprocess_not_loopback": "L'indirizzo del sottoprocesso {} non è un indirizzo di loopback: sono accettati solo 127.0.0.1 o ::1"
+    "subprocess_not_loopback": "L'indirizzo del sottoprocesso {} non è un indirizzo di loopback: sono accettati solo 127.0.0.1 o ::1",
+    "subprocess_header_invalid": "\"{}\" non è un nome di intestazione valido",
+    "subprocess_header_reserved": "L'intestazione \"{}\" non può essere accettata dal client: la imposta Runique, un proxy o la connessione"
   },
   "log": {
     "middleware_stack": "pila di middleware",
@@ -18,6 +20,7 @@
     "subprocess_not_owned": "subprocess: la porta appartiene a un processo non avviato da Runique, connessione rifiutata",
     "subprocess_timeout": "subprocess: il server a monte non ha risposto in tempo",
     "subprocess_body_too_large": "subprocess: corpo della richiesta oltre il limite",
+    "subprocess_headers_dropped": "subprocess: intestazioni del client rimosse, né standard né dichiarate con accept_header",
     "subprocess_spawn_failed": "subprocess: impossibile avviare il processo a monte",
     "subprocess_exited": "subprocess: il processo a monte è terminato",
     "subprocess_restarting": "subprocess: riavvio del processo a monte ({}/{}) tra {}",

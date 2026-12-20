@@ -79,6 +79,7 @@
     "typescript_command_invalid": "`with_typescript`: \"{}\": プログラムとエントリは空にできず、それらや引数に NUL バイトを含めることはできません",
     "typescript_env_invalid": "`with_typescript`: \"{}\": 無効な変数 \"{}\": 名前は空にできず、= や NUL バイトを含められません。値にも NUL バイトを含められません",
     "typescript_env_reserved": "`with_typescript`: \"{}\": 変数 \"{}\" は Runique 自身が設定します",
+    "typescript_header_refused": "`with_typescript`: \"{}\": {}",
     "typescript_timeout_zero": "`with_typescript`: \"{}\": timeout と ready_timeout はゼロより大きくする必要があります"
   },
   "hint": {

@@ -79,6 +79,7 @@
     "typescript_command_invalid": "`with_typescript`: \"{}\": Programm und Einstiegspunkt dürfen nicht leer sein, und weder sie noch die Argumente dürfen ein NUL-Byte enthalten",
     "typescript_env_invalid": "`with_typescript`: \"{}\": ungültige Variable \"{}\": der Name darf weder leer sein noch = oder ein NUL-Byte enthalten, und der Wert darf kein NUL-Byte enthalten",
     "typescript_env_reserved": "`with_typescript`: \"{}\": die Variable \"{}\" wird von Runique selbst gesetzt",
+    "typescript_header_refused": "`with_typescript`: \"{}\": {}",
     "typescript_timeout_zero": "`with_typescript`: \"{}\": timeout und ready_timeout müssen größer als null sein"
   },
   "hint": {

@@ -153,6 +153,7 @@ use std::time::Duration;
     .entry("api/index.ts")                     // défaut : "server/main.ts"
     .arg("--smol")                             // argument placé avant le fichier
     .env("API_TOKEN", "...")                   // variable donnée au processus
+    .accept_header("X-Api-Version")            // en-tête du projet accepté du client
     .timeout(Duration::from_secs(60))          // défaut 30 s par requête, puis 504
     .ready_timeout(Duration::from_secs(20))    // défaut 10 s pour démarrer
     .shutdown_timeout(Duration::from_secs(10)) // défaut 5 s pour quitter à l'arrêt
@@ -166,6 +167,7 @@ use std::time::Duration;
 | `.executable(chemin)` | — | Programme autonome, sans fichier d'entrée : exécutable compilé (`bun build --compile`, `deno compile`). Remplace `program` et retire `entry` |
 | `.arg(a)` | aucun | Argument ajouté avant le fichier d'entrée (`run`, `--watch`…) ; cumulable |
 | `.env(nom, valeur)` | aucune | Variable donnée au processus ; cumulable |
+| `.accept_header(nom)` | aucun | En-tête propre au projet que le client a le droit d'envoyer ; cumulable (voir [Ce qui est retiré ou remplacé](#ce-qui-est-retiré-ou-remplacé)) |
 | `.timeout(d)` | 30 s | Attente maximale des en-têtes de réponse ; au-delà : 504 |
 | `.ready_timeout(d)` | 10 s | Attente maximale pour que le processus écoute au démarrage |
 | `.shutdown_timeout(d)` | 5 s | Temps laissé au processus pour quitter à l'arrêt ; au-delà : tué |
@@ -211,7 +213,7 @@ pub fn config(ts: TypeScriptStaging) -> TypeScriptStaging {
 ## Ce que fait `build()`
 
 1. **Vérifie le préfixe.** `api`, `/api` et `/api/` donnent `/api`. Refusés : `/` seul, un segment vide, `.` ou `..`, tout caractère autre que lettres, chiffres, `-`, `_`, `.` et `~` (donc pas de motif de route `{id}` ou `*rest`), un préfixe qui en contient un autre ou y est contenu (`/api` et `/api/v2`), ou qui chevauche l'URL des fichiers statiques, celle des médias ou l'admin. `/staticky` est accepté à côté de `/static`.
-2. **Vérifie les réglages.** Programme vide, entrée vide, octet nul dans le programme, l'entrée ou un argument ; `timeout` ou `ready_timeout` à zéro ; nom de variable vide ou contenant `=` ; variable `RUNIQUE_SUBPROCESS_SECRET` ou `RUNIQUE_SUBPROCESS_PORT` passée par `.env(...)` (Runique les pose lui-même) : erreur de build.
+2. **Vérifie les réglages.** Programme vide, entrée vide, octet nul dans le programme, l'entrée ou un argument ; `timeout` ou `ready_timeout` à zéro ; nom de variable vide ou contenant `=` ; variable `RUNIQUE_SUBPROCESS_SECRET` ou `RUNIQUE_SUBPROCESS_PORT` passée par `.env(...)` (Runique les pose lui-même) ; `.accept_header(...)` avec un nom invalide ou réservé (`X-Runique-*`, `X-Forwarded-*`, `Remote-User`…) : erreur de build.
 3. **Choisit un port libre** de la machine et le donne au processus (`RUNIQUE_SUBPROCESS_PORT`) : aucun port à fixer, aucune collision.
 4. **Lance le processus**, depuis le dossier où l'application est démarrée. Programme introuvable : erreur de build.
 5. **Attend qu'il écoute** (`ready_timeout`), et que ce soit bien lui, ou l'un de ses descendants, qui écoute là où vont les connexions : un autre programme qui tiendrait le port ne compte pas. Pas d'écoute à temps, ou processus qui s'arrête et épuise ses relances avant : erreur de build, Runique ne démarre pas.
@@ -246,9 +248,9 @@ L'environnement du processus est **reconstruit de zéro** : il n'hérite que de 
 
 ### Ce qui est retiré ou remplacé
 
-- **Identité forgée** : tout en-tête `X-Runique-*` envoyé par le client est supprimé (y compris écrit avec `_`). Seul Runique les pose, depuis l'utilisateur connecté.
-- **Adresse forgée** : `Forwarded`, `X-Forwarded-*`, `X-Real-IP`, `X-Client-IP`, `True-Client-IP` et `CF-Connecting-IP` du client sont supprimés ; `X-Forwarded-For` est réécrit par Runique.
-- **Requête forgée** : les en-têtes du client qui désignent un autre utilisateur, un autre chemin ou une autre méthode sont supprimés (`Remote-*`, `X-Auth-Request-*`, `X-Original-*`, `X-Rewrite-URL`, `X-HTTP-Method-Override`), ainsi que `Proxy` et `X-SSL-*`.
+- **En-têtes du client** : seuls les en-têtes standard passent (`Accept`, `Accept-Language`, `Authorization`, `Content-Type`, `If-*`, `Range`, `Origin`, `Referer`, `User-Agent`, `Sec-Fetch-*`, `Sec-CH-*`…), avec `X-CSRF-Token` et ceux déclarés par `.accept_header(...)`. Tous les autres sont supprimés, et leur nom est écrit dans les logs au niveau `DEBUG`.
+- **Identité et adresse** : `X-Runique-*` et `X-Forwarded-For` ne viennent que de Runique. Ils ne peuvent pas être déclarés, pas plus que les en-têtes qu'un proxy écrit (`X-Forwarded-*`, `X-Real-IP`, `Remote-User`, `X-Original-URL`, `X-HTTP-Method-Override`…).
+- **Un en-tête déclaré reste écrit par le client** : il peut porter une version ou une clé que le processus vérifie, jamais dire qui est l'utilisateur. Pour cela, lire `X-Runique-User-Id`.
 - **Cookie de session** : le cookie de session de Runique n'est jamais transmis ; les autres cookies le sont.
 - **En-têtes de connexion** (hop-by-hop, et ceux que nomme `Connection`) : supprimés dans les deux sens.
 

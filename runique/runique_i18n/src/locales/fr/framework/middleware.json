@@ -3,7 +3,9 @@
     "bad_request": "Mauvaise requête",
     "slot_collision": "Collision de slot middleware Runique : « {} » et « {} » revendiquent tous les deux le slot {}. Enregistrez moins de middlewares custom ou donnez à celui-ci un slot explicite.",
     "forbidden_redirect": "Redirection interdite",
-    "subprocess_not_loopback": "L'adresse du sous-processus {} n'est pas une adresse locale : seules 127.0.0.1 et ::1 sont acceptées"
+    "subprocess_not_loopback": "L'adresse du sous-processus {} n'est pas une adresse locale : seules 127.0.0.1 et ::1 sont acceptées",
+    "subprocess_header_invalid": "« {} » n'est pas un nom d'en-tête valide",
+    "subprocess_header_reserved": "L'en-tête « {} » ne peut pas être accepté du client : il est posé par Runique, un proxy ou la connexion"
   },
   "log": {
     "middleware_stack": "pile de middlewares",
@@ -18,6 +20,7 @@
     "subprocess_not_owned": "subprocess : le port est tenu par un processus que Runique n'a pas lancé, connexion refusée",
     "subprocess_timeout": "subprocess : le serveur amont n'a pas répondu à temps",
     "subprocess_body_too_large": "subprocess : corps de requête au-delà de la limite",
+    "subprocess_headers_dropped": "subprocess : en-têtes du client supprimés, ni standard ni déclarés par accept_header",
     "subprocess_spawn_failed": "subprocess : impossible de lancer le processus amont",
     "subprocess_exited": "subprocess : le processus amont s'est arrêté",
     "subprocess_restarting": "subprocess : relance du processus amont ({}/{}) dans {}",

@@ -34,10 +34,10 @@
 //! - **Cookies**: the session cookie never leaves Runique, and a `Set-Cookie`
 //!   from the upstream that would overwrite it is dropped.
 //! - **Headers**: hop-by-hop headers (and those `Connection` names) are dropped
-//!   both ways. From the client, those naming another address, host, user,
-//!   path or method are dropped (`Forwarded`, `X-Forwarded-*`, `X-Original-*`,
-//!   `X-Real-IP`, `X-HTTP-Method-Override`…), and `X-Forwarded-For` is set to
-//!   `ClientIp`.
+//!   both ways. From the client, only the standard ones pass (`Accept`,
+//!   `Authorization`, `Content-Type`…), and those the project declares with
+//!   [`Upstream::accept_header`]; any other is dropped, its name logged at
+//!   `DEBUG`. `X-Forwarded-For` is set to `ClientIp`.
 //! - **Connection**: loopback only (checked when the `Upstream` is built), a
 //!   timeout (504), a body limit (413, Runique's `max_body_mb`), 502 when the
 //!   upstream is down.
@@ -100,8 +100,8 @@ pub const PORT_ENV: &str = "RUNIQUE_SUBPROCESS_PORT";
 
 /// Prefix of the headers Runique writes for the upstream.
 const RUNIQUE_PREFIX: &str = "x-runique-";
-/// Prefixes of the headers a client may not send: Runique's own, and those a
-/// proxy writes about the request it received (`X-Forwarded-For`,
+/// Prefixes of the headers [`Upstream::accept_header`] refuses: Runique's own,
+/// and those a proxy writes about the request it received (`X-Forwarded-For`,
 /// `X-Original-URL`…), the user it signed in (`Remote-User`,
 /// `X-Auth-Request-Email`…) or the TLS connection (`X-SSL-Client-Verify`…).
 const RESERVED_PREFIXES: [&str; 9] = [
@@ -133,8 +133,8 @@ const HOP_BY_HOP: [&str; 9] = [
     "upgrade",
 ];
 
-/// The others a client may not send: a program that believes one would take it
-/// for another visitor, or read another request than the one Runique checked.
+/// The others it refuses: a program that believes one would take the client for
+/// another visitor, or read another request than the one Runique checked.
 const RESERVED_HEADERS: [&str; 30] = [
     // The visitor's address.
     "forwarded",
@@ -174,6 +174,81 @@ const RESERVED_HEADERS: [&str; 30] = [
     "proxy",
     "x-proxyuser-ip",
 ];
+
+/// The client's headers that reach the upstream without being declared: they
+/// describe the message or the browser, never who sends it. Compared as
+/// written: `content_type` is not one of them.
+const STANDARD_HEADERS: [&str; 38] = [
+    "accept",
+    "accept-charset",
+    "accept-encoding",
+    "accept-language",
+    "access-control-request-headers",
+    "access-control-request-method",
+    "authorization",
+    "cache-control",
+    "content-digest",
+    "content-disposition",
+    "content-encoding",
+    "content-language",
+    "content-length",
+    "content-location",
+    "content-range",
+    "content-type",
+    "cookie",
+    "date",
+    "dnt",
+    "host",
+    "if-match",
+    "if-modified-since",
+    "if-none-match",
+    "if-range",
+    "if-unmodified-since",
+    "last-event-id",
+    "origin",
+    "pragma",
+    "prefer",
+    "priority",
+    "range",
+    "referer",
+    "repr-digest",
+    "save-data",
+    "sec-gpc",
+    "upgrade-insecure-requests",
+    "user-agent",
+    "x-csrf-token",
+];
+/// Families of standard headers: what the browser says of the request's
+/// context and of itself.
+const STANDARD_PREFIXES: [&str; 2] = ["sec-fetch-", "sec-ch-"];
+
+/// A header [`Upstream::accept_header`] can't let through.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum HeaderRefused {
+    /// Not a header name.
+    Invalid(String),
+    /// Written by Runique or a proxy, or about one connection: a client's
+    /// would be forged.
+    Reserved(String),
+}
+
+impl fmt::Display for HeaderRefused {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let (key, name) = match self {
+            Self::Invalid(name) => (
+                runique_i18n::keys::framework::middleware::error::SUBPROCESS_HEADER_INVALID,
+                name,
+            ),
+            Self::Reserved(name) => (
+                runique_i18n::keys::framework::middleware::error::SUBPROCESS_HEADER_RESERVED,
+                name,
+            ),
+        };
+        f.write_str(&tf(key, &[name.escape_debug().to_string()]))
+    }
+}
+
+impl StdError for HeaderRefused {}
 
 /// The address given is not on this machine.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -274,6 +349,8 @@ pub struct Upstream {
     secret: Arc<str>,
     timeout: Duration,
     shutdown_grace: Duration,
+    /// The project's own headers a client may send.
+    accepted_headers: Arc<Vec<HeaderName>>,
     client: Client<OwnedConnector, Body>,
     /// The spawned process and the task watching it, stopped when the last
     /// clone is dropped.
@@ -319,6 +396,7 @@ impl Upstream {
             secret: Arc::from(hex::encode(bytes)),
             timeout: DEFAULT_TIMEOUT,
             shutdown_grace: DEFAULT_SHUTDOWN_GRACE,
+            accepted_headers: Arc::default(),
             client: client(None),
             supervision: None,
         }
@@ -338,6 +416,19 @@ impl Upstream {
     pub fn shutdown_grace(mut self, grace: Duration) -> Self {
         self.shutdown_grace = grace;
         self
+    }
+
+    /// Lets one of the project's own headers (`X-Api-Version`…) through from the
+    /// client; can be repeated. Its value is whatever the client wrote: never
+    /// read who is asking from it, `X-Runique-User-Id` says that.
+    ///
+    /// # Errors
+    /// [`HeaderRefused`] when `name` isn't a header name, or is one a client
+    /// may never send (`X-Runique-*`, `X-Forwarded-*`, `Remote-User`…).
+    pub fn accept_header(mut self, name: &str) -> Result<Self, HeaderRefused> {
+        let name = acceptable_header(name)?;
+        Arc::make_mut(&mut self.accepted_headers).push(name);
+        Ok(self)
     }
 
     /// Stops the process in order: its stdin closed (the signal it waits for),
@@ -503,7 +594,15 @@ impl Upstream {
 
         let user = req.extensions().get::<CurrentUser>().cloned();
         let client_ip = req.extensions().get::<ClientIp>().map(|ip| ip.0);
-        sanitize_request_headers(req.headers_mut());
+        let dropped = sanitize_request_headers(req.headers_mut(), &self.accepted_headers);
+        if !dropped.is_empty() {
+            crate::runique_log!(
+                Level::DEBUG,
+                path = %path,
+                headers = %dropped.join(", "),
+                "{}", t(runique_i18n::keys::framework::middleware::log::SUBPROCESS_HEADERS_DROPPED)
+            );
+        }
         set_identity(req.headers_mut(), user.as_ref(), client_ip, &self.secret);
 
         *req.uri_mut() = uri;
@@ -626,22 +725,43 @@ fn drop_hop_by_hop(headers: &mut HeaderMap) {
     }
 }
 
-/// What the client sent that the upstream must not believe or see.
-fn sanitize_request_headers(headers: &mut HeaderMap) {
+/// Keeps the standard headers and the `accepted` ones, without the session
+/// cookie. Returns the names of the others, dropped.
+fn sanitize_request_headers(headers: &mut HeaderMap, accepted: &[HeaderName]) -> Vec<String> {
     drop_hop_by_hop(headers);
-    let forged: Vec<HeaderName> = headers
+    let dropped: Vec<HeaderName> = headers
         .keys()
-        .filter(|name| is_reserved(name))
+        .filter(|name| !is_standard(name) && !accepted.contains(name))
         .cloned()
         .collect();
-    for name in forged {
+    for name in &dropped {
         headers.remove(name);
     }
     strip_session_cookie(headers);
+    dropped.iter().map(ToString::to_string).collect()
 }
 
-/// A header the client may not send, see [`RESERVED_PREFIXES`] and
-/// [`RESERVED_HEADERS`]. Also spelled with `_`, `.` or any other sign: some
+/// See [`STANDARD_HEADERS`] and [`STANDARD_PREFIXES`].
+fn is_standard(name: &HeaderName) -> bool {
+    let name = name.as_str();
+    STANDARD_HEADERS.contains(&name)
+        || STANDARD_PREFIXES
+            .iter()
+            .any(|prefix| name.starts_with(prefix))
+}
+
+/// The header `name` a project declares, refused when it can't be let through.
+pub(crate) fn acceptable_header(name: &str) -> Result<HeaderName, HeaderRefused> {
+    let header = HeaderName::from_bytes(name.as_bytes())
+        .map_err(|_| HeaderRefused::Invalid(name.to_string()))?;
+    if is_reserved(&header) {
+        return Err(HeaderRefused::Reserved(name.to_string()));
+    }
+    Ok(header)
+}
+
+/// A header no project may let through, see [`RESERVED_PREFIXES`],
+/// [`RESERVED_HEADERS`] and [`HOP_BY_HOP`]. Also spelled with `_`, `.` or any other sign: some
 /// servers (WSGI, CGI) read `x_runique_user_id` as `x-runique-user-id`.
 fn is_reserved(name: &HeaderName) -> bool {
     let name = name
@@ -651,6 +771,7 @@ fn is_reserved(name: &HeaderName) -> bool {
         .iter()
         .any(|prefix| name.starts_with(prefix))
         || RESERVED_HEADERS.contains(&name.as_str())
+        || HOP_BY_HOP.contains(&name.as_str())
 }
 
 /// Keeps every cookie but the session's.

@@ -181,7 +181,9 @@ RuniqueApp::builder(config)
 
 Runique lance le processus, lui transmet les requêtes du préfixe après ses propres middlewares (CSRF, sessions, en-têtes), le relance s'il s'arrête et l'arrête avec l'application. Pour un programme dans un autre langage, `runique::subprocess::Upstream` fait le même relais depuis une route. Linux et Windows seulement.
 
-**Migrer :** rien à changer, la feature est désactivée par défaut. Voir [API TypeScript](/docs/fr/configuration/typescript).
+Du client, le programme ne reçoit que les en-têtes standard et ceux que le projet déclare : `ts.accept_header("X-Api-Version")`. Les autres sont supprimés.
+
+**Migrer :** rien à changer, la feature est désactivée par défaut. Si vous l'utilisez déjà, déclarer les en-têtes propres à vos clients (`X-Api-Key`, `X-Requested-With`…). Voir [API TypeScript](/docs/fr/configuration/typescript).
 
 ## Migrations et commande `runique`
 

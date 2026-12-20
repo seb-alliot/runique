@@ -93,6 +93,7 @@ pub mod error {
     pub const TYPESCRIPT_COMMAND_INVALID: &str = "framework.build.error.typescript_command_invalid";
     pub const TYPESCRIPT_ENV_INVALID: &str = "framework.build.error.typescript_env_invalid";
     pub const TYPESCRIPT_ENV_RESERVED: &str = "framework.build.error.typescript_env_reserved";
+    pub const TYPESCRIPT_HEADER_REFUSED: &str = "framework.build.error.typescript_header_refused";
     pub const TYPESCRIPT_NOT_READY: &str = "framework.build.error.typescript_not_ready";
     pub const TYPESCRIPT_PREFIX_CONFLICT: &str = "framework.build.error.typescript_prefix_conflict";
     pub const TYPESCRIPT_PREFIX_INVALID: &str = "framework.build.error.typescript_prefix_invalid";

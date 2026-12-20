@@ -4,7 +4,9 @@ use tokio::process::Command;
 
 use crate::{
     errors::build::BuildError,
-    subprocess::{PORT_ENV, SECRET_ENV, supervise::CommandFactory},
+    subprocess::{
+        HeaderRefused, PORT_ENV, SECRET_ENV, acceptable_header, supervise::CommandFactory,
+    },
     translation::tf,
 };
 
@@ -15,6 +17,7 @@ pub struct TypeScriptStaging {
     pub(crate) entry: Option<PathBuf>,
     pub(crate) args: Vec<String>,
     pub(crate) envs: Vec<(String, String)>,
+    pub(crate) accepted_headers: Vec<String>,
     pub(crate) timeout: Duration,
     pub(crate) ready_timeout: Duration,
     pub(crate) shutdown_timeout: Duration,
@@ -29,6 +32,7 @@ impl TypeScriptStaging {
             entry: Some(PathBuf::from("server/main.ts")),
             args: Vec::new(),
             envs: Vec::new(),
+            accepted_headers: Vec::new(),
             timeout: Duration::from_secs(30),
             ready_timeout: Duration::from_secs(10),
             shutdown_timeout: Duration::from_secs(5),
@@ -66,6 +70,15 @@ impl TypeScriptStaging {
     #[must_use]
     pub fn env(mut self, name: &str, value: &str) -> Self {
         self.envs.push((name.to_string(), value.to_string()));
+        self
+    }
+
+    /// Lets one of the project's own headers (`X-Api-Version`…) through from the
+    /// client; can be repeated. Any other that isn't standard is dropped. See
+    /// [`Upstream::accept_header`](crate::subprocess::Upstream::accept_header).
+    #[must_use]
+    pub fn accept_header(mut self, name: &str) -> Self {
+        self.accepted_headers.push(name.to_string());
         self
     }
 
@@ -167,8 +180,9 @@ fn prefix_is_valid(prefix: &str) -> bool {
         })
 }
 
-/// The command can be started as written, its delays let it answer, and the
-/// variables it gets are valid and leave Runique's own alone.
+/// The command can be started as written, its delays let it answer, the
+/// variables it gets are valid and leave Runique's own alone, and so do the
+/// headers it accepts.
 fn validate_settings(ts: &TypeScriptStaging) -> Result<(), BuildError> {
     let entry_valid = ts.entry.as_ref().is_none_or(|entry| {
         let entry = entry.as_os_str().as_encoded_bytes();
@@ -208,7 +222,17 @@ fn validate_settings(ts: &TypeScriptStaging) -> Result<(), BuildError> {
             )));
         }
     }
+    for name in &ts.accepted_headers {
+        acceptable_header(name).map_err(|refused| header_refused(ts, &refused))?;
+    }
     Ok(())
+}
+
+pub(crate) fn header_refused(ts: &TypeScriptStaging, refused: &HeaderRefused) -> BuildError {
+    BuildError::validation(tf(
+        runique_i18n::keys::framework::build::error::TYPESCRIPT_HEADER_REFUSED,
+        &[ts.prefix.clone(), refused.to_string()],
+    ))
 }
 
 #[cfg(test)]
@@ -318,6 +342,28 @@ mod tests {
             );
         }
         assert!(validate(&[base().env("NODE_ENV", "")], &[]).is_ok());
+    }
+
+    #[test]
+    fn a_header_a_client_may_never_send_is_refused() {
+        let base = || TypeScriptStaging::new("/api");
+        for name in [
+            "X-Runique-User-Id",
+            "x_forwarded_for",
+            "Remote-User",
+            "Connection",
+            "",
+            "two words",
+        ] {
+            assert!(
+                validate(&[base().accept_header(name)], &[]).is_err(),
+                "{name:?}"
+            );
+        }
+        let own = base()
+            .accept_header("X-Api-Version")
+            .accept_header("X-Api-Key");
+        assert!(validate(&[own], &[]).is_ok());
     }
 
     #[test]

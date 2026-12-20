@@ -3,7 +3,9 @@
     "bad_request": "不正なリクエスト",
     "slot_collision": "Runiqueミドルウェアスロットの衝突: '{}' と '{}' が両方ともスロット {} を要求しています。カスタムミドルウェアの登録数を減らすか、明示的なスロットを指定してください。",
     "forbidden_redirect": "禁止されたリダイレクト",
-    "subprocess_not_loopback": "サブプロセスのアドレス {} はループバックアドレスではありません: 127.0.0.1 または ::1 のみ許可されます"
+    "subprocess_not_loopback": "サブプロセスのアドレス {} はループバックアドレスではありません: 127.0.0.1 または ::1 のみ許可されます",
+    "subprocess_header_invalid": "\"{}\" は有効なヘッダー名ではありません",
+    "subprocess_header_reserved": "ヘッダー \"{}\" はクライアントから受け入れられません: Runique、プロキシ、または接続が設定します"
   },
   "log": {
     "middleware_stack": "ミドルウェアのスタック",
@@ -18,6 +20,7 @@
     "subprocess_not_owned": "subprocess: ポートは Runique が起動していないプロセスが保持しています。接続を拒否しました",
     "subprocess_timeout": "subprocess: 上流サーバーが時間内に応答しませんでした",
     "subprocess_body_too_large": "subprocess: リクエスト本文が上限を超えています",
+    "subprocess_headers_dropped": "subprocess: 標準でも accept_header で宣言されてもいないクライアントのヘッダーを削除しました",
     "subprocess_spawn_failed": "subprocess: 上流プロセスを起動できませんでした",
     "subprocess_exited": "subprocess: 上流プロセスが終了しました",
     "subprocess_restarting": "subprocess: 上流プロセスを再起動します ({}/{})、{} 後",

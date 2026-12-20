@@ -79,6 +79,7 @@
     "typescript_command_invalid": "`with_typescript`: \"{}\": o programa e a entrada não podem estar vazios, e nem eles nem os argumentos podem conter um byte NUL",
     "typescript_env_invalid": "`with_typescript`: \"{}\": variável \"{}\" inválida: o nome não pode estar vazio nem conter = ou um byte NUL, e o valor não pode conter um byte NUL",
     "typescript_env_reserved": "`with_typescript`: \"{}\": a variável \"{}\" é definida pelo próprio Runique",
+    "typescript_header_refused": "`with_typescript`: \"{}\": {}",
     "typescript_timeout_zero": "`with_typescript`: \"{}\": timeout e ready_timeout devem ser maiores que zero"
   },
   "hint": {

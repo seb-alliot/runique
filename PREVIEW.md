@@ -181,7 +181,9 @@ RuniqueApp::builder(config)
 
 Runique starts the process, forwards the requests under the prefix to it after its own middlewares (CSRF, sessions, headers), restarts it when it stops and stops it with the application. For a program in another language, `runique::subprocess::Upstream` does the same forwarding from a route. Linux and Windows only.
 
-**Migrate:** nothing to change, the feature is off by default. See [TypeScript API](/docs/en/configuration/typescript).
+From the client, the program only gets the standard headers and those the project declares: `ts.accept_header("X-Api-Version")`. The others are dropped.
+
+**Migrate:** nothing to change, the feature is off by default. If you already use it, declare your clients' own headers (`X-Api-Key`, `X-Requested-With`…). See [TypeScript API](/docs/en/configuration/typescript).
 
 ## Migrations and the `runique` command
 

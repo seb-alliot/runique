@@ -3,7 +3,9 @@
     "bad_request": "Неверный запрос",
     "slot_collision": "Коллизия слота middleware Runique: «{}» и «{}» оба используют слот {}. Зарегистрируйте меньше пользовательских middleware или задайте этому явный слот.",
     "forbidden_redirect": "Запрещённое перенаправление",
-    "subprocess_not_loopback": "Адрес подпроцесса {} не является loopback-адресом: допускаются только 127.0.0.1 или ::1"
+    "subprocess_not_loopback": "Адрес подпроцесса {} не является loopback-адресом: допускаются только 127.0.0.1 или ::1",
+    "subprocess_header_invalid": "\"{}\" не является допустимым именем заголовка",
+    "subprocess_header_reserved": "Заголовок \"{}\" нельзя принять от клиента: его задаёт Runique, прокси или соединение"
   },
   "log": {
     "middleware_stack": "стек middleware",
@@ -18,6 +20,7 @@
     "subprocess_not_owned": "subprocess: порт занят процессом, который Runique не запускал, соединение отклонено",
     "subprocess_timeout": "subprocess: вышестоящий сервер не ответил вовремя",
     "subprocess_body_too_large": "subprocess: тело запроса превышает лимит",
+    "subprocess_headers_dropped": "subprocess: заголовки клиента удалены, они не стандартные и не объявлены через accept_header",
     "subprocess_spawn_failed": "subprocess: не удалось запустить вышестоящий процесс",
     "subprocess_exited": "subprocess: вышестоящий процесс завершился",
     "subprocess_restarting": "subprocess: перезапуск вышестоящего процесса ({}/{}) через {}",
