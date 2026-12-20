@@ -22,7 +22,8 @@
     "link_no_mailer": "nessun mailer configurato",
     "link_token_failed": "generazione del token non riuscita: {}",
     "link_render_failed": "rendering dell'email non riuscito: {}",
-    "link_send_failed": "invio dell'email non riuscito: {}"
+    "link_send_failed": "invio dell'email non riuscito: {}",
+    "password_max_length": "La password deve contenere al massimo {} byte."
   },
   "info": {
     "check_inbox": "Se questo indirizzo è associato a un account, riceverai un'email con le istruzioni."

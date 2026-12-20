@@ -7,6 +7,7 @@ pub mod error {
     pub const LINK_RENDER_FAILED: &str = "framework.reset.error.link_render_failed";
     pub const LINK_SEND_FAILED: &str = "framework.reset.error.link_send_failed";
     pub const LINK_TOKEN_FAILED: &str = "framework.reset.error.link_token_failed";
+    pub const PASSWORD_MAX_LENGTH: &str = "framework.reset.error.password_max_length";
     pub const PASSWORD_MIN_LENGTH: &str = "framework.reset.error.password_min_length";
     pub const PASSWORD_MISMATCH: &str = "framework.reset.error.password_mismatch";
     pub const PASSWORD_WEAK: &str = "framework.reset.error.password_weak";

@@ -1008,6 +1008,7 @@ pub const ALL: &[&str] = &[
     self::framework::reset::error::LINK_RENDER_FAILED,
     self::framework::reset::error::LINK_SEND_FAILED,
     self::framework::reset::error::LINK_TOKEN_FAILED,
+    self::framework::reset::error::PASSWORD_MAX_LENGTH,
     self::framework::reset::error::PASSWORD_MIN_LENGTH,
     self::framework::reset::error::PASSWORD_MISMATCH,
     self::framework::reset::error::PASSWORD_WEAK,

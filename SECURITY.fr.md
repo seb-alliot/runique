@@ -25,6 +25,18 @@ Runique 4.0 conserve les correctifs de sécurité de la 3.0.x et en ajoute d'aut
 - **Comment se protéger dès maintenant** : si vous changez d'algorithme, prévoyez un changement de mot de passe de tous les comptes déjà inscrits (par exemple en envoyant à chacun le lien de reset) : un compte dont le mot de passe est changé est haché avec le nouvel algorithme et ne se distingue plus. Activez la limite de tentatives de connexion (`LoginGuard`, désactivée par défaut), qui réduit le nombre de noms qu'un client peut essayer.
 - **Correctif** : Runique 4.1 fait le hash fictif avec l'algorithme configuré (personnel compris) : tous les comptes déjà dans cet algorithme répondent dans le même temps qu'un nom inconnu. Le cas d'un changement d'algorithme reste ouvert : le fermer imposerait à chaque connexion d'attendre le temps de l'algorithme le plus lent, quel que soit celui choisi.
 
+#### Un mot de passe de réinitialisation mesuré en octets, et tronqué au-delà de 72 par bcrypt — Faible, corrigée en 4.1
+
+- **Ce que ça fait** : la réinitialisation intégrée demandait au moins 10, mais comptait des octets : un mot de passe de moins de 10 caractères dans une écriture multi-octets (accents, alphabet non latin) atteignait le minimum. Elle ne posait pas non plus de maximum : sous bcrypt, qui ne lit que les 72 premiers octets, deux mots de passe partageant ces 72 premiers octets donnaient le même hash, et tous deux ouvraient la session.
+- **Qui est concerné** : les projets qui appellent `with_password_reset()`. La troncature ne concerne qu'une configuration bcrypt ; le comptage en octets, toute configuration.
+- **Correctif** : Runique 4.1 compte le minimum en caractères, et refuse un mot de passe plus long que ce que l'algorithme configuré lit (bcrypt : 72 octets ; Argon2 et scrypt le lisent en entier, donc sans maximum).
+
+#### Le défaut des proxys de confiance croyait tout `X-Forwarded-For` venant d'une plage privée — Faible, corrigée en 4.1
+
+- **Ce que ça fait** : sans configuration explicite des proxys de confiance, Runique faisait confiance à l'ensemble des plages privées (RFC 1918 + loopback). Un pair du même réseau privé (un conteneur voisin, un pair VPN) qui atteignait l'application en direct plutôt que par le proxy pouvait poser `X-Forwarded-For`, le voir cru, et usurper l'IP cliente et le schéma — les valeurs sur lesquelles s'appuient le limiteur de débit, la limite de tentatives de connexion et les journaux.
+- **Qui est concerné** : un déploiement qui n'appelle pas `with_trusted_proxies` et dont l'application est joignable depuis son propre réseau privé autrement que par le proxy.
+- **Correctif** : Runique 4.1 ne croit aucun en-tête transféré par défaut (le pair direct est le client). Un déploiement derrière proxy déclare ses proxys via `with_trusted_proxies(|t| t.private_networks()…)` ; le closure de configuration démarre lui aussi vide, si bien que déclarer un proxy n'embarque plus les plages privées de lui-même.
+
 ### Failles en cours (corrigées en 4.0)
 
 #### `extend!{}` de la table des comptes met `password` et `is_active` dans son formulaire d'admin — Élevée, corrigée en 4.0

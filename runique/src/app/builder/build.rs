@@ -218,11 +218,11 @@ fn security_policies(
         csrf_exempt_paths: Arc::new(middleware.csrf_exempt_paths.clone()),
         permissions_policy: Arc::new(middleware.permissions_policy.take().unwrap_or_default()),
         trusted_proxies: Arc::new(match middleware.trusted_proxies_config.take() {
-            // Explicit config always wins; otherwise the default is edge-aware
-            // (private ranges behind a proxy, but `none()` when Runique is the
-            // ACME TLS edge — closes SEC2). See `TrustedProxies::default_for_edge`.
+            // Secure by default: with no explicit config, no forwarded header is
+            // trusted, so a same-network peer can't spoof the client IP (SEC2).
+            // A proxy deployment declares its own with `with_trusted_proxies`.
             Some(c) => c.build(),
-            None => TrustedProxies::default_for_edge(config.security.acme_enabled),
+            None => TrustedProxies::none(),
         }),
     }
 }

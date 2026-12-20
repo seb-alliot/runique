@@ -59,6 +59,14 @@ pub trait PasswordHasher: Send + Sync + DynClone + Debug {
     }
     /// Short identifier for the algorithm (e.g. `"argon2"`), for diagnostics.
     fn algorithm_name(&self) -> &str;
+    /// The longest plaintext, in bytes, this algorithm takes into account, or
+    /// `None` when it has no such bound. A longer password must be refused
+    /// before hashing: past the bound the extra bytes are dropped (bcrypt stops
+    /// at 72), so two different passwords would hash to the same value. `None`
+    /// for argon2 and scrypt, which read the whole input.
+    fn max_input_len(&self) -> Option<usize> {
+        None
+    }
 }
 
 impl Clone for Box<dyn PasswordHasher> {
@@ -362,6 +370,13 @@ impl PasswordHasher for Manual {
             Manual::Custom(hasher) => hasher.algorithm_name(),
         }
     }
+    fn max_input_len(&self) -> Option<usize> {
+        match self {
+            Manual::Bcrypt => Some(72),
+            Manual::Custom(hasher) => hasher.max_input_len(),
+            Manual::Argon2 | Manual::Scrypt => None,
+        }
+    }
 }
 
 /// Whether `value` carries one of the built-in hash prefixes
@@ -440,6 +455,11 @@ pub trait PasswordHandler: Send + Sync + DynClone {
     fn is_hash(&self, value: &str) -> bool {
         is_builtin_hash(value)
     }
+    /// See [`PasswordHasher::max_input_len`]. `None` by default: the handler
+    /// enforces its own bound in [`validate_input`](Self::validate_input).
+    fn max_input_len(&self) -> Option<usize> {
+        None
+    }
 }
 
 dyn_clone::clone_trait_object!(PasswordHandler);
@@ -465,6 +485,18 @@ impl PasswordConfig {
     /// `Auto` mode with the default algorithm (Argon2).
     pub fn auto() -> Self {
         Self::Auto(AutoConfig::default())
+    }
+    /// The configured algorithm's [`PasswordHasher::max_input_len`]: the longest
+    /// password it takes into account, or `None` when it has no such bound.
+    /// `None` in `Delegated`, where Runique never hashes.
+    #[must_use]
+    pub fn max_input_len(&self) -> Option<usize> {
+        match self {
+            PasswordConfig::Auto(AutoConfig { algorithm, .. })
+            | PasswordConfig::Manual(algorithm) => algorithm.max_input_len(),
+            PasswordConfig::Custom(handler) => handler.max_input_len(),
+            PasswordConfig::Delegated(_) => None,
+        }
     }
     /// `Auto` mode using the given algorithm (other `AutoConfig` fields default).
     pub fn auto_with(algorithm: Manual) -> Self {
@@ -923,6 +955,26 @@ mod empty_password_tests {
             PasswordService::new(PasswordConfig::auto())
                 .hash("")
                 .is_err()
+        );
+    }
+
+    #[test]
+    fn the_configured_max_input_len_follows_the_algorithm() {
+        assert_eq!(PasswordConfig::auto().max_input_len(), None, "argon2");
+        assert_eq!(
+            PasswordConfig::auto_with(Manual::Bcrypt).max_input_len(),
+            Some(72),
+            "bcrypt stops at 72 bytes"
+        );
+        assert_eq!(
+            PasswordConfig::Manual(Manual::Scrypt).max_input_len(),
+            None,
+            "scrypt"
+        );
+        assert_eq!(
+            PasswordConfig::Manual(Manual::Custom(Box::new(Echo))).max_input_len(),
+            None,
+            "a custom algorithm imposes no bound unless it declares one"
         );
     }
 

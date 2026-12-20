@@ -95,31 +95,14 @@ impl TrustedProxies {
     }
 
     /// No trusted proxies: forwarded headers (`X-Forwarded-For`,
-    /// `X-Forwarded-Proto`) are never believed. Use for direct internet exposure;
-    /// auto-selected when Runique terminates TLS itself (ACME edge, no proxy).
+    /// `X-Forwarded-Proto`) are never believed, so the direct peer is always the
+    /// client. The default when the app declares no proxy: a same-network peer
+    /// then can't spoof the client IP or scheme (SEC2). A proxy deployment opts
+    /// back in with `with_trusted_proxies(...)`.
     pub fn none() -> Self {
         Self {
             exact: vec![],
             cidrs: vec![],
-        }
-    }
-
-    /// The default trusted-proxy set when the app didn't configure one explicitly.
-    ///
-    /// - Not an ACME edge → trust the private ranges ([`default`](Self::default)):
-    ///   assumes a reverse proxy on a private network (nginx same-host, Docker,
-    ///   k8s), the common deployment.
-    /// - ACME edge (`acme_edge = true`) → [`none`](Self::none): Runique terminates
-    ///   TLS itself, so there is provably no proxy in front. Trusting private-range
-    ///   `X-Forwarded-*` there would let a same-network client spoof the client IP
-    ///   or scheme (SEC2), so nothing is trusted.
-    ///
-    /// An explicit `with_trusted_proxies(...)` always overrides this.
-    pub fn default_for_edge(acme_edge: bool) -> Self {
-        if acme_edge {
-            Self::none()
-        } else {
-            Self::default()
         }
     }
 
@@ -236,7 +219,7 @@ mod tests {
     /// forged one first: every line is read, the proxy's last.
     #[test]
     fn a_forged_first_line_never_wins_over_the_proxys_own_line() {
-        let tp = TrustedProxies::default_for_edge(false);
+        let tp = TrustedProxies::default();
         let req = Request::builder()
             .header("x-forwarded-for", "9.9.9.9")
             .header("x-forwarded-for", "203.0.113.7")
@@ -268,7 +251,7 @@ mod tests {
     /// Skipping that entry would take the forged address for the client.
     #[test]
     fn an_entry_that_is_not_an_address_stops_the_walk_at_the_peer() {
-        let tp = TrustedProxies::default_for_edge(false);
+        let tp = TrustedProxies::default();
         let peer = ip("10.0.0.1");
         for xff in ["9.9.9.9, 203.0.113.7:4711", "9.9.9.9, unknown", "9.9.9.9,"] {
             let req = req_with_xff(Some(xff));
@@ -279,37 +262,23 @@ mod tests {
         assert_eq!(tp.extract_client_ip(&req, Some(peer)), ip("203.0.113.7"));
     }
 
-    // ── default_for_edge (SEC2 — edge-aware default) ─────────────────
+    // ── none(): the secure-by-default set (SEC2) ─────────────────────
 
     #[test]
-    fn default_for_edge_trusts_private_ranges_behind_proxy() {
-        // Not an ACME edge → private ranges trusted (behind-proxy default).
-        let tp = TrustedProxies::default_for_edge(false);
-        assert!(tp.is_trusted(&ip("10.0.0.1")), "10/8 trusted behind proxy");
-        assert!(tp.is_trusted(&ip("127.0.0.1")), "loopback trusted");
+    fn none_trusts_no_address_at_all() {
+        // The default when the app declares no proxy: not even a private range
+        // or loopback is trusted, so a forwarded header is never believed.
+        let tp = TrustedProxies::none();
+        assert!(!tp.is_trusted(&ip("10.0.0.1")), "private range not trusted");
+        assert!(!tp.is_trusted(&ip("127.0.0.1")), "loopback not trusted");
     }
 
     #[test]
-    fn default_for_edge_trusts_nothing_when_acme_edge() {
-        // ACME edge → no proxy in front → forwarded headers never trusted (SEC2).
-        let tp = TrustedProxies::default_for_edge(true);
-        assert!(
-            !tp.is_trusted(&ip("10.0.0.1")),
-            "private-range peer must NOT be trusted in edge mode"
-        );
-        assert!(
-            !tp.is_trusted(&ip("127.0.0.1")),
-            "loopback not trusted in edge mode"
-        );
-    }
-
-    #[test]
-    fn edge_mode_ignores_spoofed_xff() {
-        // End-to-end: in edge mode a same-network peer can't spoof the client IP.
-        let tp = TrustedProxies::default_for_edge(true);
+    fn none_ignores_spoofed_xff() {
+        // End-to-end: with nothing trusted a same-network peer can't spoof the
+        // client IP. The forged X-Forwarded-For is ignored, the real peer wins.
+        let tp = TrustedProxies::none();
         let req = req_with_xff(Some("1.2.3.4"));
-        // Peer is a private IP (would be trusted by the old default); in edge mode
-        // it's untrusted, so XFF is ignored and the real peer is returned.
         assert_eq!(
             tp.extract_client_ip(&req, Some(ip("10.0.0.9"))),
             ip("10.0.0.9")

@@ -22,7 +22,8 @@
     "link_no_mailer": "メーラーが設定されていません",
     "link_token_failed": "トークンの生成に失敗しました: {}",
     "link_render_failed": "メールのレンダリングに失敗しました: {}",
-    "link_send_failed": "メールの送信に失敗しました: {}"
+    "link_send_failed": "メールの送信に失敗しました: {}",
+    "password_max_length": "パスワードは{}バイト以下である必要があります。"
   },
   "info": {
     "check_inbox": "このアドレスがアカウントに関連付けられている場合、手順を記載したメールが届きます。"

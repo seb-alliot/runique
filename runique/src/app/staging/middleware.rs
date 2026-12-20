@@ -74,7 +74,8 @@ pub struct MiddlewareStaging {
     pub(crate) csrf_exempt_paths: Vec<String>,
     /// Permissions-Policy header configuration (None = default secure preset)
     pub(crate) permissions_policy: Option<PermissionsPolicy>,
-    /// Trusted proxies configuration (None = default: private networks)
+    /// Trusted proxies configuration (None = trust nothing; a proxy deployment
+    /// declares its own with `with_trusted_proxies`)
     pub(crate) trusted_proxies_config: Option<TrustedProxiesConfig>,
     /// Anti-bot honeypot middleware (false by default)
     pub(crate) anti_bot: bool,
@@ -472,7 +473,10 @@ impl MiddlewareStaging {
 
     /// Configures trusted proxies via a closure.
     ///
-    /// Starts from a secure default (private networks: RFC 1918 + loopback).
+    /// Without this call the app trusts no forwarded header (the direct peer is
+    /// the client). Calling it opts into proxy trust: the closure starts empty,
+    /// and you add the sources to trust — `.private_networks()` (RFC 1918 +
+    /// loopback), `.cidr(...)` or `.proxy(...)`.
     /// The middleware always runs and injects `ClientIp` into every request.
     ///
     /// # Example: behind nginx + Cloudflare

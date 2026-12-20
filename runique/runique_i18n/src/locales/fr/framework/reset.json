@@ -22,7 +22,8 @@
     "link_no_mailer": "aucun mailer configuré",
     "link_token_failed": "échec de la génération du jeton : {}",
     "link_render_failed": "échec du rendu de l'email : {}",
-    "link_send_failed": "échec de l'envoi de l'email : {}"
+    "link_send_failed": "échec de l'envoi de l'email : {}",
+    "password_max_length": "Le mot de passe doit contenir au plus {} octets."
   },
   "info": {
     "check_inbox": "Si cette adresse est associée à un compte, vous recevrez un email avec la marche à suivre."

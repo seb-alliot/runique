@@ -22,7 +22,8 @@
     "link_no_mailer": "未配置邮件发送",
     "link_token_failed": "令牌生成失败：{}",
     "link_render_failed": "邮件渲染失败：{}",
-    "link_send_failed": "邮件发送失败：{}"
+    "link_send_failed": "邮件发送失败：{}",
+    "password_max_length": "密码最多只能包含{}个字节。"
   },
   "info": {
     "check_inbox": "如果该地址关联了账户，您将收到一封包含操作说明的邮件。"

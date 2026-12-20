@@ -160,6 +160,16 @@ async fn test_reset_password_length_limit_is_ten() {
 }
 
 #[tokio::test]
+async fn test_reset_password_length_counts_characters_not_bytes() {
+    // Nine code points, but more than ten bytes (each `é` is two): counted in
+    // bytes this used to pass, counted in characters it is one short.
+    assert!(
+        password_error("Aééééé1!x").await,
+        "nine characters refused even above ten bytes"
+    );
+}
+
+#[tokio::test]
 async fn test_reset_password_needs_every_character_class() {
     assert!(password_error("abcdefgh1!").await, "no uppercase");
     assert!(password_error("ABCDEFGH1!").await, "no lowercase");

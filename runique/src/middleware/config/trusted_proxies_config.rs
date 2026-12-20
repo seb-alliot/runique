@@ -16,24 +16,28 @@ use crate::middleware::security::trusted_proxies::TrustedProxies;
 //       })
 //   })
 //
-// Default: private networks (RFC 1918 + loopback) — covers nginx same-machine,
-// Docker networks, Kubernetes clusters without any explicit configuration.
+// The closure starts empty: nothing is trusted. Add sources explicitly —
+// `private_networks()` for nginx same-machine, Docker or Kubernetes, `cidr` or
+// `proxy` for a specific range or address. Without `with_trusted_proxies` the
+// app trusts no forwarded header at all.
 //
 // METHODS:
 //   .private_networks()           — add 127/8, 10/8, 172.16/12, 192.168/16, ::1, fc00::/7
 //   .proxy("1.2.3.4")             — trust a single IP
 //   .cidr("10.0.0.0/8")          — trust a CIDR range
-//   .none()                       — clear all trusted proxies (direct exposure)
+//   .none()                       — reset to trusting nothing (clears the chain)
 //
 // ═══════════════════════════════════════════════════════════════
 
 /// Trusted proxies configuration, passed via closure to `.with_trusted_proxies(|t| { ... })`.
 ///
-/// Starts from the private networks default. Call `.none()` to clear it before
-/// adding your own entries.
+/// Starts empty: nothing is trusted. Add trusted sources with
+/// `.private_networks()`, `.cidr(...)` or `.proxy(...)`.
 ///
 /// # Example: behind nginx on the same machine
-/// The default already covers it: no configuration needed.
+/// ```rust,ignore
+/// m.with_trusted_proxies(|t| t.private_networks())
+/// ```
 ///
 /// # Example: specific cloud proxy IP
 /// ```rust,ignore
@@ -45,10 +49,8 @@ use crate::middleware::security::trusted_proxies::TrustedProxies;
 /// })
 /// ```
 ///
-/// # Example: disable all proxy trust (direct exposure to internet)
-/// ```rust,ignore
-/// m.with_trusted_proxies(|t| t.none())
-/// ```
+/// Direct exposure to the internet (no proxy) needs no call: trusting nothing
+/// is the default. `.none()` clears entries already added in the same closure.
 pub struct TrustedProxiesConfig {
     exact: Vec<IpAddr>,
     cidrs: Vec<(IpAddr, u8)>,
@@ -56,11 +58,13 @@ pub struct TrustedProxiesConfig {
 
 impl Default for TrustedProxiesConfig {
     fn default() -> Self {
+        // Empty: nothing is trusted until the app opts in. `private_networks()`,
+        // `cidr` and `proxy` add trusted sources; this is the secure-by-default
+        // starting point the `with_trusted_proxies` closure hands the app.
         Self {
             exact: vec![],
             cidrs: vec![],
         }
-        .private_networks()
     }
 }
 
@@ -121,10 +125,9 @@ impl TrustedProxiesConfig {
         self
     }
 
-    /// Clears all trusted proxies (no forwarded headers trusted).
-    ///
-    /// Use when the application is directly exposed to the internet
-    /// with no reverse proxy in front.
+    /// Clears every entry added so far in this closure, back to trusting
+    /// nothing. The closure already starts empty, so this only matters to reset
+    /// after a `private_networks()`/`cidr`/`proxy` earlier in the same chain.
     pub fn none(self) -> Self {
         Self {
             exact: vec![],
@@ -185,11 +188,23 @@ mod tests {
     }
 
     #[test]
-    fn default_trusts_private_networks() {
-        assert!(trusted(TrustedProxiesConfig::default(), "127.0.0.1"));
-        assert!(trusted(TrustedProxiesConfig::default(), "10.0.0.5"));
-        assert!(trusted(TrustedProxiesConfig::default(), "192.168.1.1"));
-        assert!(!trusted(TrustedProxiesConfig::default(), "8.8.8.8"));
+    fn default_trusts_nothing_and_private_networks_is_opt_in() {
+        // Secure by default: the closure starts empty, not even loopback trusted.
+        assert!(!trusted(TrustedProxiesConfig::default(), "127.0.0.1"));
+        assert!(!trusted(TrustedProxiesConfig::default(), "10.0.0.5"));
+        // `private_networks()` opts the ranges back in.
+        assert!(trusted(
+            TrustedProxiesConfig::default().private_networks(),
+            "127.0.0.1"
+        ));
+        assert!(trusted(
+            TrustedProxiesConfig::default().private_networks(),
+            "192.168.1.1"
+        ));
+        assert!(!trusted(
+            TrustedProxiesConfig::default().private_networks(),
+            "8.8.8.8"
+        ));
     }
 
     #[test]

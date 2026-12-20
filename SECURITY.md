@@ -25,6 +25,18 @@ Runique 4.0 keeps the 3.0.x security fixes and adds more (listed below). Runique
 - **How to protect yourself now**: if you change algorithm, plan a password change for every account already registered (for instance by sending each one the reset link): an account whose password is changed is hashed with the new algorithm and no longer stands apart. Turn on the sign-in attempt limit (`LoginGuard`, off by default), which reduces how many names a client can try.
 - **Fix**: Runique 4.1 makes the dummy hash with the configured algorithm (a custom one included): every account already in that algorithm answers in the same time as an unknown name. The change-of-algorithm case stays open: closing it would make every sign-in wait for the slowest algorithm's time, whichever one is chosen.
 
+#### A reset password was measured in bytes, and bcrypt dropped everything past 72 — Low, fixed in 4.1
+
+- **What it does**: the built-in password reset asked for at least 10, but counted bytes, so a password of fewer than 10 characters in a multi-byte script (accents, a non-Latin alphabet) met the minimum. It set no maximum either: under bcrypt, which reads only the first 72 bytes, two passwords sharing those first 72 bytes produced the same hash, and both signed in.
+- **Who is affected**: projects that call `with_password_reset()`. The truncation concerns a bcrypt configuration only; the byte count, any configuration.
+- **Fix**: Runique 4.1 counts the minimum in characters, and refuses a password longer than the configured algorithm reads (bcrypt: 72 bytes; Argon2 and scrypt read it whole, so they keep no maximum).
+
+#### Trusted-proxy default believed every private-range `X-Forwarded-For` — Low, fixed in 4.1
+
+- **What it does**: with no explicit trusted-proxy configuration, Runique trusted the whole private ranges (RFC 1918 + loopback) as proxies. A peer on the same private network (a sibling container, a VPN peer) reaching the app directly rather than through the proxy could set `X-Forwarded-For`, have it believed, and spoof the client IP and scheme — the values the rate limiter, the sign-in attempt limit and the logs rely on.
+- **Who is affected**: a deployment that does not call `with_trusted_proxies` and whose app is reachable from its own private network otherwise than through the proxy.
+- **Fix**: Runique 4.1 trusts no forwarded header by default (the direct peer is the client). A proxy deployment declares its proxies with `with_trusted_proxies(|t| t.private_networks()…)`; the configuration closure also starts empty, so declaring one proxy no longer pulls in the private ranges on its own.
+
 ### Active Advisories (fixed in 4.0)
 
 #### `extend!{}` of the accounts table puts `password` and `is_active` in its admin form — High, fixed in 4.0

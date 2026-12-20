@@ -22,7 +22,8 @@
     "link_no_mailer": "kein Mailer konfiguriert",
     "link_token_failed": "Token-Erzeugung fehlgeschlagen: {}",
     "link_render_failed": "Rendern der E-Mail fehlgeschlagen: {}",
-    "link_send_failed": "Senden der E-Mail fehlgeschlagen: {}"
+    "link_send_failed": "Senden der E-Mail fehlgeschlagen: {}",
+    "password_max_length": "Das Passwort darf höchstens {} Bytes lang sein."
   },
   "info": {
     "check_inbox": "Wenn diese Adresse mit einem Konto verknüpft ist, erhalten Sie eine E-Mail mit den nächsten Schritten."

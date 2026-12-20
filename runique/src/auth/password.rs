@@ -115,12 +115,22 @@ impl RuniqueForm for PasswordResetForm {
         let mut errors = StrMap::new();
 
         const SPECIAL: &str = "!@#$%^&*()_+-=[]{}|;':\",./<>?";
-        if password.len() < 10 {
+        let max_len = password_get().max_input_len();
+        if password.chars().count() < 10 {
             errors.insert(
                 "password".to_string(),
                 tf(
                     runique_i18n::keys::framework::reset::error::PASSWORD_MIN_LENGTH,
                     &["10"],
+                )
+                .clone(),
+            );
+        } else if let Some(max) = max_len.filter(|max| password.len() > *max) {
+            errors.insert(
+                "password".to_string(),
+                tf(
+                    runique_i18n::keys::framework::reset::error::PASSWORD_MAX_LENGTH,
+                    &[max],
                 )
                 .clone(),
             );

@@ -22,7 +22,8 @@
     "link_no_mailer": "no mailer configured",
     "link_token_failed": "token generation failed: {}",
     "link_render_failed": "email render failed: {}",
-    "link_send_failed": "email send failed: {}"
+    "link_send_failed": "email send failed: {}",
+    "password_max_length": "Password must be at most {} bytes."
   },
   "info": {
     "check_inbox": "If this address is linked to an account, you will receive an email with instructions."
