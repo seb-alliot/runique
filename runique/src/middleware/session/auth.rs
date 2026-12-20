@@ -13,6 +13,7 @@ use tracing::Level;
 use crate::{
     auth::{permissions::rank::Rang, user_trait::RuniqueUser},
     http::RequestExtensions,
+    schema::pk::copy_pk,
     translation::t,
     utils::aliases::AEngine,
 };
@@ -41,7 +42,7 @@ pub(crate) async fn auth_middleware(mut req: Request<Body>, next: Next) -> Respo
     if let (Some(session), Some(engine)) = (session, engine)
         && let Some(id) = get_user_id(&session).await
     {
-        let account = match BuiltinUserEntity::lookup_by_id(&engine.db, id).await {
+        let account = match BuiltinUserEntity::lookup_by_id(&engine.db, copy_pk(&id)).await {
             Ok(account) => account.filter(RuniqueUser::can_sign_in),
             // The database didn't answer: that says nothing about the account.
             // Its session is left as it is, and the request waits for better.

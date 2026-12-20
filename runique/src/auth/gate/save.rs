@@ -33,7 +33,7 @@ use crate::{
         data::save::{SaveAction, on_fields, url_key},
         form::{Forms, SaveMode, write_replacing_uploads, write_with_uploads},
     },
-    schema::pk::Pk,
+    schema::pk::{Pk, copy_pk},
     translation::t,
     utils::aliases::ADb,
 };
@@ -70,15 +70,21 @@ where
     let names: HashMap<Pk, String> = user::Entity::find()
         .select_only()
         .columns([user::Column::Id, user::Column::Username])
-        .filter(user::Column::Id.is_in(groups.iter().map(|g| g.responsable_id)))
+        .filter(user::Column::Id.is_in(groups.iter().map(|g| copy_pk(&g.responsable_id))))
         .into_tuple::<(Pk, String)>()
         .all(db)
         .await?
         .into_iter()
         .collect();
     group::Entity::update_many()
-        .col_expr(group::Column::ResponsableId, Expr::value(actor.id))
-        .col_expr(group::Column::ReprisPar, Expr::value(Some(actor.id)))
+        .col_expr(
+            group::Column::ResponsableId,
+            Expr::value(copy_pk(&actor.id)),
+        )
+        .col_expr(
+            group::Column::ReprisPar,
+            Expr::value(Some(copy_pk(&actor.id))),
+        )
         .filter(group::Column::Id.is_in(groups.iter().map(|g| g.id)))
         .exec(db)
         .await?;
@@ -94,7 +100,7 @@ where
         log_action(
             db,
             ActionLog {
-                user_id: actor.id,
+                user_id: copy_pk(&actor.id),
                 username: &actor.username,
                 resource_key: GROUPES,
                 object_pk: &group.id.to_string(),
@@ -294,7 +300,7 @@ where
                 .map_err(|e| on_fields(form, e))?;
             // Whoever creates the row owns it, whatever the form sent.
             if let Some(owner) = E::OWNER {
-                model.try_set(owner, Value::from(user.id))?;
+                model.try_set(owner, Value::from(copy_pk(&user.id)))?;
             }
             if E::IS_ACCOUNT_TABLE {
                 set_unknown_passwords::<E>(&mut model)?;
@@ -622,7 +628,7 @@ async fn trace<E: ModelMeta, C: ConnectionTrait>(
     log_action(
         db,
         ActionLog {
-            user_id: user.id,
+            user_id: copy_pk(&user.id),
             username: &user.username,
             resource_key: E::KEY,
             object_pk: &key_of::<E>(row),

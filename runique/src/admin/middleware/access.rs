@@ -24,7 +24,7 @@ use crate::{
     flash::extractor::Message,
     http::RequestExtensions,
     log::TraceResult,
-    schema::pk::Pk,
+    schema::pk::{Pk, copy_pk},
     translation::t,
     utils::aliases::AEngine,
 };
@@ -106,7 +106,7 @@ pub(crate) async fn load_admin_user(
 
     // Staff access comes from the groups: the account alone can't decide, so
     // the user is built first and judged after.
-    let account = match fresh_user(&engine, &session, user_id).await {
+    let account = match fresh_user(&engine, &session, copy_pk(&user_id)).await {
         Ok(account) => account,
         Err(error) => return account_not_read(user_id, &error),
     };
@@ -169,7 +169,7 @@ async fn fresh_user(
         return Ok(None);
     }
     let mut user = CurrentUser {
-        id: account.id,
+        id: copy_pk(&account.id),
         rang: Rang::from(&account),
         username: account.username,
         groupes: Vec::new(),
@@ -209,10 +209,12 @@ pub(crate) async fn declared_route_access(
     request.extensions_mut().remove::<CurrentUser>();
     let engine = request.extensions().get::<AEngine>().cloned();
     let user = match (get_user_id(&session).await, engine) {
-        (Some(user_id), Some(engine)) => match fresh_user(&engine, &session, user_id).await {
-            Ok(user) => user,
-            Err(error) => return account_not_read(user_id, &error),
-        },
+        (Some(user_id), Some(engine)) => {
+            match fresh_user(&engine, &session, copy_pk(&user_id)).await {
+                Ok(user) => user,
+                Err(error) => return account_not_read(user_id, &error),
+            }
+        }
         _ => None,
     };
     match user {

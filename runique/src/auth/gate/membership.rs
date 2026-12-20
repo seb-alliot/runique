@@ -19,7 +19,7 @@ use crate::{
         permissions::{group, rank::Rang, user_groups},
         user,
     },
-    schema::pk::Pk,
+    schema::pk::{Pk, copy_pk},
     utils::aliases::ADb,
 };
 
@@ -38,7 +38,7 @@ pub(crate) async fn managed_groups<C: ConnectionTrait>(
         query.all(db).await?
     } else {
         query
-            .filter(group::Column::ResponsableId.eq(actor.id))
+            .filter(group::Column::ResponsableId.eq(copy_pk(&actor.id)))
             .all(db)
             .await?
     };
@@ -65,7 +65,7 @@ pub(crate) async fn set_memberships(
     db: &ADb,
 ) -> Result<(), DbErr> {
     let txn = db.begin().await?;
-    let Some(account) = user::Entity::find_by_id(target).one(&txn).await? else {
+    let Some(account) = user::Entity::find_by_id(copy_pk(&target)).one(&txn).await? else {
         return Err(refused(RefusalReason::NotFound));
     };
     if !may_set_memberships(actor, &account) {
@@ -81,7 +81,7 @@ pub(crate) async fn set_memberships(
         let responsables: Vec<Pk> = managed
             .iter()
             .filter(|g| wanted.contains(&g.id))
-            .map(|g| g.responsable_id)
+            .map(|g| copy_pk(&g.responsable_id))
             .collect();
         let admin_answers = user::Entity::find()
             .filter(user::Column::Id.is_in(responsables))
@@ -95,7 +95,7 @@ pub(crate) async fn set_memberships(
     }
 
     let current: HashSet<i32> = user_groups::Entity::find()
-        .filter(user_groups::Column::UserId.eq(target))
+        .filter(user_groups::Column::UserId.eq(copy_pk(&target)))
         .filter(user_groups::Column::GroupeId.is_in(managed_ids.iter().copied()))
         .all(&txn)
         .await?
@@ -105,7 +105,7 @@ pub(crate) async fn set_memberships(
     let leaving: Vec<i32> = current.difference(&wanted).copied().collect();
     if !leaving.is_empty() {
         user_groups::Entity::delete_many()
-            .filter(user_groups::Column::UserId.eq(target))
+            .filter(user_groups::Column::UserId.eq(copy_pk(&target)))
             .filter(user_groups::Column::GroupeId.is_in(leaving))
             .exec(&txn)
             .await?;
@@ -113,7 +113,7 @@ pub(crate) async fn set_memberships(
     let joining: Vec<user_groups::ActiveModel> = wanted
         .difference(&current)
         .map(|id| user_groups::ActiveModel {
-            user_id: Set(target),
+            user_id: Set(copy_pk(&target)),
             groupe_id: Set(*id),
         })
         .collect();
@@ -135,7 +135,7 @@ pub(crate) async fn set_memberships(
     log_action(
         &txn,
         ActionLog {
-            user_id: actor.id,
+            user_id: copy_pk(&actor.id),
             username: &actor.username,
             resource_key: resource_key::USERS,
             object_pk: &target.to_string(),

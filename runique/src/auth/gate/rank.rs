@@ -15,7 +15,7 @@ use crate::{
         permissions::{group_rights, rank::Rang},
         user::{self, Column},
     },
-    schema::pk::Pk,
+    schema::pk::{Pk, copy_pk},
     utils::aliases::ADb,
 };
 
@@ -59,7 +59,7 @@ pub(crate) async fn set_rank(
     lock_active_dirigeants(&txn).await?;
     // Every account must exist and be of a rank strictly below the actor's.
     let targets = user::Entity::find()
-        .filter(Column::Id.is_in(ids.iter().copied()))
+        .filter(Column::Id.is_in(ids.iter().map(copy_pk)))
         .filter(reach.clone())
         .all(&txn)
         .await?;
@@ -69,12 +69,15 @@ pub(crate) async fn set_rank(
 
     // Any loss of rank caps a responsable's groups by the lower rank: the
     // actor takes them back first, whole.
-    let demoted = targets.iter().filter(|t| Rang::from(*t) > to).map(|t| t.id);
+    let demoted = targets
+        .iter()
+        .filter(|t| Rang::from(*t) > to)
+        .map(|t| copy_pk(&t.id));
     take_back(&txn, actor, demoted).await?;
     let leaving_admin: Vec<Pk> = targets
         .iter()
         .filter(|t| Rang::from(*t) == Rang::Admin && to != Rang::Admin)
-        .map(|t| t.id)
+        .map(|t| copy_pk(&t.id))
         .collect();
 
     let given = targets.len() as u64;
@@ -83,8 +86,8 @@ pub(crate) async fn set_rank(
         .col_expr(Column::IsSuperuser, Expr::value(superuser))
         .col_expr(Column::IsDirigeant, Expr::value(dirigeant))
         .col_expr(Column::IsAdmin, Expr::value(admin))
-        .filter(Column::Id.is_in(ids.iter().copied()))
-        .filter(Column::Id.ne(actor.id))
+        .filter(Column::Id.is_in(ids.iter().map(copy_pk)))
+        .filter(Column::Id.ne(copy_pk(&actor.id)))
         .filter(reach)
         .exec(&txn)
         .await?;
@@ -96,7 +99,7 @@ pub(crate) async fn set_rank(
     // promotion starts from none.
     if !leaving_admin.is_empty() {
         group_rights::Entity::delete_many()
-            .filter(group_rights::Column::UserId.is_in(leaving_admin.iter().copied()))
+            .filter(group_rights::Column::UserId.is_in(leaving_admin))
             .exec(&txn)
             .await?;
     }
@@ -109,7 +112,7 @@ pub(crate) async fn set_rank(
         log_action(
             &txn,
             ActionLog {
-                user_id: actor.id,
+                user_id: copy_pk(&actor.id),
                 username: &actor.username,
                 resource_key: resource_key::USERS,
                 object_pk: &target.id.to_string(),

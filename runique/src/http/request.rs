@@ -581,7 +581,7 @@ mod admin_constraint_tests {
     /// The account a form is gated as, `None` when it is open.
     fn gated_as(policy: &SaveMode) -> Option<crate::schema::pk::Pk> {
         match policy {
-            SaveMode::Gated { user } => Some(user.id),
+            SaveMode::Gated { user } => Some(crate::schema::pk::copy_pk(&user.id)),
             SaveMode::Open => None,
         }
     }

@@ -38,7 +38,7 @@ use crate::{
     },
     forms::validation_form::ValidationForm,
     http::request::Request,
-    schema::pk::Pk,
+    schema::pk::{Pk, copy_pk},
     translation::t,
     utils::aliases::{AppResult, StrMap},
 };
@@ -152,7 +152,7 @@ pub(crate) async fn transfer_view(
             .await;
         return Ok(Redirect::to(&back).into_response());
     };
-    let plan = match plan(&user, groupe_id, to, &req.engine.db).await {
+    let plan = match plan(&user, groupe_id, copy_pk(&to), &req.engine.db).await {
         Ok(plan) => plan,
         Err(DbErr::Custom(message)) => {
             req.notices.error(message).await;

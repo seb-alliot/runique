@@ -42,7 +42,7 @@ use crate::{
     },
     forms::{traits::runique_form::FormAccess, validation_form::ValidationForm},
     http::request::Request,
-    schema::pk::Pk,
+    schema::pk::{Pk, copy_pk},
     translation::t,
     utils::aliases::{ADb, AppResult, StrMap},
 };
@@ -250,7 +250,8 @@ pub(crate) async fn rights_view(
     let Ok(target) = id.parse::<Pk>() else {
         return failure(not_found(), &req, &admin).await;
     };
-    let Some(account) = BuiltinUserEntity::find_by_id(&req.engine.db, target).await else {
+    let Some(account) = BuiltinUserEntity::find_by_id(&req.engine.db, copy_pk(&target)).await
+    else {
         return failure(not_found(), &req, &admin).await;
     };
     if may_set(&user, &account).is_err() {

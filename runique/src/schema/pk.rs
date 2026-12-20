@@ -36,3 +36,17 @@ pub type Pk = i64;
 
 #[cfg(not(any(feature = "big-pk", feature = "pk-uuid", feature = "pk-string")))]
 pub type Pk = i32;
+
+/// The value behind `id`. The one place that knows whether [`Pk`] is `Copy`:
+/// a `String` is cloned, an integer or a `Uuid` copied.
+#[cfg(feature = "pk-string")]
+pub(crate) fn copy_pk(id: &Pk) -> Pk {
+    id.clone()
+}
+
+/// The value behind `id`. The one place that knows whether [`Pk`] is `Copy`:
+/// a `String` is cloned, an integer or a `Uuid` copied.
+#[cfg(not(feature = "pk-string"))]
+pub(crate) fn copy_pk(id: &Pk) -> Pk {
+    *id
+}

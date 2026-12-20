@@ -1,7 +1,10 @@
 //! Admin permissions: groups and rights loaded from the database.
 use sea_orm::DbErr;
 
-use crate::{auth::current_user::CurrentUser, schema::pk::Pk};
+use crate::{
+    auth::current_user::CurrentUser,
+    schema::pk::{Pk, copy_pk},
+};
 pub mod group;
 pub mod group_rights;
 pub mod rank;
@@ -274,7 +277,7 @@ pub async fn pull_groupes_db<C: ConnectionTrait>(db: &C, user_id: Pk) -> Vec<Gro
         .column(user::Column::IsAdmin)
         .join(JoinType::InnerJoin, group::Relation::UsersGroupes.def())
         .join(JoinType::InnerJoin, group::Relation::Responsable.def())
-        .filter(user_groups::Column::UserId.eq(user_id))
+        .filter(user_groups::Column::UserId.eq(copy_pk(&user_id)))
         .filter(group::Column::IsActive.eq(true))
         .filter(user::Column::IsActive.eq(true))
         .filter(
@@ -303,7 +306,7 @@ pub async fn pull_groupes_db<C: ConnectionTrait>(db: &C, user_id: Pk) -> Vec<Gro
     let admins = rows
         .iter()
         .filter(|r| Rang::of(r.4, r.5, r.6) == Rang::Admin)
-        .map(|r| r.3);
+        .map(|r| copy_pk(&r.3));
     let droits = match group_rights::Entity::find()
         .filter(
             Condition::any()
@@ -331,7 +334,7 @@ pub async fn pull_groupes_db<C: ConnectionTrait>(db: &C, user_id: Pk) -> Vec<Gro
                 let grid = assemble(
                     droits
                         .iter()
-                        .filter(|m| m.user_id == Some(responsable))
+                        .filter(|m| m.user_id.as_ref() == Some(&responsable))
                         .cloned(),
                 );
                 permissions = permissions
@@ -357,9 +360,9 @@ pub async fn pull_groupes_db<C: ConnectionTrait>(db: &C, user_id: Pk) -> Vec<Gro
 /// summary, Prisme's roles), the account's own grid for an admin. The one
 /// loader of the admin and of the developer's views alike.
 pub async fn load_rights<C: ConnectionTrait>(db: &C, user: &mut CurrentUser) {
-    user.groupes = pull_groupes_db(db, user.id).await;
+    user.groupes = pull_groupes_db(db, copy_pk(&user.id)).await;
     user.droits = if user.rang == crate::auth::permissions::rank::Rang::Admin {
-        pull_droits_compte(db, user.id).await
+        pull_droits_compte(db, copy_pk(&user.id)).await
     } else {
         Vec::new()
     };
@@ -370,7 +373,7 @@ pub async fn load_rights<C: ConnectionTrait>(db: &C, user: &mut CurrentUser) {
 /// grants nothing and is traced, never swallowed.
 pub async fn pull_droits_compte<C: ConnectionTrait>(db: &C, user_id: Pk) -> Vec<Permission> {
     match group_rights::Entity::find()
-        .filter(group_rights::Column::UserId.eq(user_id))
+        .filter(group_rights::Column::UserId.eq(copy_pk(&user_id)))
         .all(db)
         .await
     {

@@ -16,7 +16,7 @@ use super::{
 };
 use crate::{
     auth::{current_user::CurrentUser, meta::ModelMeta},
-    schema::Pk,
+    schema::pk::{Pk, copy_pk},
     utils::aliases::ADb,
 };
 
@@ -63,8 +63,8 @@ pub async fn authorize_row<O: AdminOperation, E: ModelMeta>(
                 .one(db)
                 .await
                 .map_err(lookup_failed)?;
-            if owner.flatten() == Some(ctx.user.id) {
-                conditions = conditions.add(owner_col.eq(ctx.user.id));
+            if owner.flatten().as_ref() == Some(&ctx.user.id) {
+                conditions = conditions.add(owner_col.eq(copy_pk(&ctx.user.id)));
                 Ownership::Owner
             } else {
                 Ownership::NotOwner
@@ -92,7 +92,7 @@ fn read_scope<E: ModelMeta>(ctx: &GateCtx<'_>) -> Result<Condition, Refusal> {
     } else if rights.has(Crud::ReadOwn)
         && let Some(owner_col) = E::OWNER
     {
-        Ok(Condition::all().add(owner_col.eq(ctx.user.id)))
+        Ok(Condition::all().add(owner_col.eq(copy_pk(&ctx.user.id))))
     } else {
         Err(Refusal::new(RefusalReason::NoRight))
     }

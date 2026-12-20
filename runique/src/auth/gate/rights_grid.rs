@@ -17,7 +17,7 @@ use crate::{
         permissions::{Permission, group, group_rights, group_rows_within, rank::Rang},
         user,
     },
-    schema::pk::Pk,
+    schema::pk::{Pk, copy_pk},
     utils::aliases::ADb,
 };
 
@@ -188,7 +188,7 @@ pub(crate) async fn set_admin_rights(
     db: &ADb,
 ) -> Result<(), DbErr> {
     let txn = db.begin().await?;
-    let Some(account) = user::Entity::find_by_id(target).one(&txn).await? else {
+    let Some(account) = user::Entity::find_by_id(copy_pk(&target)).one(&txn).await? else {
         return Err(refused(RefusalReason::NotFound));
     };
     may_set(actor, &account)?;
@@ -197,18 +197,18 @@ pub(crate) async fn set_admin_rights(
     }
 
     let before = group_rights::Entity::find()
-        .filter(group_rights::Column::UserId.eq(target))
+        .filter(group_rights::Column::UserId.eq(copy_pk(&target)))
         .all(&txn)
         .await?;
     group_rights::Entity::delete_many()
-        .filter(group_rights::Column::UserId.eq(target))
+        .filter(group_rights::Column::UserId.eq(copy_pk(&target)))
         .exec(&txn)
         .await?;
     for grant in grants.iter().filter(|g| g.table.any()) {
         let t = grant.table;
         group_rights::ActiveModel {
             groupe_id: Set(None),
-            user_id: Set(Some(target)),
+            user_id: Set(Some(copy_pk(&target))),
             resource_key: Set(grant.resource_key.clone()),
             colonne: Set(String::new()),
             can_create: Set(t.create),
@@ -229,7 +229,7 @@ pub(crate) async fn set_admin_rights(
         {
             group_rights::ActiveModel {
                 groupe_id: Set(None),
-                user_id: Set(Some(target)),
+                user_id: Set(Some(copy_pk(&target))),
                 resource_key: Set(grant.resource_key.clone()),
                 colonne: Set(col.column.clone()),
                 can_create: Set(col.create),
@@ -252,13 +252,13 @@ pub(crate) async fn set_admin_rights(
     let groups: Vec<i32> = group::Entity::find()
         .select_only()
         .column(group::Column::Id)
-        .filter(group::Column::ResponsableId.eq(target))
+        .filter(group::Column::ResponsableId.eq(copy_pk(&target)))
         .into_tuple()
         .all(&txn)
         .await?;
     if !groups.is_empty() {
         let grid = group_rights::Entity::find()
-            .filter(group_rights::Column::UserId.eq(target))
+            .filter(group_rights::Column::UserId.eq(copy_pk(&target)))
             .all(&txn)
             .await?;
         let rows = group_rights::Entity::find()
@@ -288,7 +288,7 @@ pub(crate) async fn set_admin_rights(
     log_action(
         &txn,
         ActionLog {
-            user_id: actor.id,
+            user_id: copy_pk(&actor.id),
             username: &actor.username,
             resource_key: resource_key::USERS,
             object_pk: &target.to_string(),
@@ -396,7 +396,7 @@ pub(crate) async fn set_group_rights(
     log_action(
         &txn,
         ActionLog {
-            user_id: actor.id,
+            user_id: copy_pk(&actor.id),
             username: &actor.username,
             resource_key: resource_key::GROUPES,
             object_pk: &group_id.to_string(),
@@ -422,7 +422,7 @@ fn grant_rows(
         let t = grant.table;
         rows.push(group_rights::ActiveModel {
             groupe_id: Set(groupe_id),
-            user_id: Set(user_id),
+            user_id: Set(user_id.as_ref().map(copy_pk)),
             resource_key: Set(grant.resource_key.clone()),
             colonne: Set(String::new()),
             can_create: Set(t.create),
@@ -441,7 +441,7 @@ fn grant_rows(
         {
             rows.push(group_rights::ActiveModel {
                 groupe_id: Set(groupe_id),
-                user_id: Set(user_id),
+                user_id: Set(user_id.as_ref().map(copy_pk)),
                 resource_key: Set(grant.resource_key.clone()),
                 colonne: Set(col.column.clone()),
                 can_create: Set(col.create),

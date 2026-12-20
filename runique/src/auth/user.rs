@@ -13,7 +13,10 @@ use crate::{
     auth::permissions::{pull_groupes_db, rank::Rang},
     impl_objects,
     log::TraceResult,
-    schema::{ColumnDef, ModelSchema, PrimaryKeyDef, pk::Pk},
+    schema::{
+        ColumnDef, ModelSchema, PrimaryKeyDef,
+        pk::{Pk, copy_pk},
+    },
     search,
     security::password::{is_algorithm_current, sign_in_dummy_hash, verify},
     utils::aliases::ADb,
@@ -137,7 +140,7 @@ impl ActiveModelBehavior for ActiveModel {
 // ─── RuniqueUser ─────────────────────────────────────────────────────────────
 impl RuniqueUser for Model {
     fn user_id(&self) -> Pk {
-        self.id
+        copy_pk(&self.id)
     }
     fn username(&self) -> &str {
         &self.username
@@ -291,12 +294,17 @@ impl BuiltinUserEntity {
         id: Pk,
         new_hash: &str,
     ) -> Result<(), sea_orm::DbErr> {
-        let user = Entity::find_by_id(id).one(db).await?.ok_or_else(|| {
-            sea_orm::DbErr::RecordNotFound(
-                crate::translation::t(runique_i18n::keys::framework::auth::error::USER_NOT_FOUND)
+        let user = Entity::find_by_id(copy_pk(&id))
+            .one(db)
+            .await?
+            .ok_or_else(|| {
+                sea_orm::DbErr::RecordNotFound(
+                    crate::translation::t(
+                        runique_i18n::keys::framework::auth::error::USER_NOT_FOUND,
+                    )
                     .into_owned(),
-            )
-        })?;
+                )
+            })?;
 
         let mut password_update: ActiveModel = user.clone().into();
         password_update.password = Set(new_hash.to_string());
@@ -351,7 +359,7 @@ async fn rehash_if_outdated(db: &ADb, mut user: Model, password: &str) -> Model 
     let replaced = Entity::update_many()
         .col_expr(Column::Password, Expr::value(rehashed.clone()))
         .col_expr(Column::UpdatedAt, Expr::value(Utc::now().naive_utc()))
-        .filter(Column::Id.eq(user.id))
+        .filter(Column::Id.eq(copy_pk(&user.id)))
         .filter(Column::Password.eq(user.password.as_str()))
         .exec(db)
         .await;
@@ -374,7 +382,7 @@ pub async fn authenticate_admin(db: &ADb, username: &str, password: &str) -> Opt
     if Rang::from(&user) > Rang::Lambda {
         return Some(user);
     }
-    pull_groupes_db(db, user.id)
+    pull_groupes_db(db, copy_pk(&user.id))
         .await
         .iter()
         .any(|g| g.is_staff)

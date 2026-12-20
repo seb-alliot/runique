@@ -34,7 +34,7 @@ use crate::{
         user::BuiltinUserEntity,
     },
     http::request::Request,
-    schema::pk::Pk,
+    schema::pk::{Pk, copy_pk},
     utils::aliases::AppResult,
 };
 
@@ -76,10 +76,10 @@ pub(crate) async fn detail_view(
     let mut account_summary = None;
     if model.is_account_table()
         && let Ok(pk) = id.parse::<Pk>()
-        && let Some(account) = BuiltinUserEntity::find_by_id(&req.engine.db, pk).await
+        && let Some(account) = BuiltinUserEntity::find_by_id(&req.engine.db, copy_pk(&pk)).await
     {
         let rang = Rang::from(&account);
-        account_summary = match account_summaries(&req.engine.db, &[pk]).await {
+        account_summary = match account_summaries(&req.engine.db, std::slice::from_ref(&pk)).await {
             Ok(mut summaries) => summaries.remove(&pk),
             Err(e) => {
                 return failure(AdminError::Db(e), &req, &admin).await;
@@ -98,7 +98,7 @@ pub(crate) async fn detail_view(
                 }
             };
             let member_of: Vec<i32> = match user_groups::Entity::find()
-                .filter(user_groups::Column::UserId.eq(account.id))
+                .filter(user_groups::Column::UserId.eq(copy_pk(&account.id)))
                 .all(db)
                 .await
             {

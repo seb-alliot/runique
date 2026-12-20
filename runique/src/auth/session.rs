@@ -12,7 +12,7 @@ use crate::{
     },
     log::TraceResult,
     middleware::{security::csrf::rotate_csrf_token, session::session_db::RuniqueSessionStore},
-    schema::pk::Pk,
+    schema::pk::{Pk, copy_pk},
     translation::{t, tf},
 };
 
@@ -284,7 +284,7 @@ pub async fn login(
         .get::<Pk>(SESSION_USER_ID_KEY)
         .await
         .map_err(LoginError::Session)?;
-    let is_privilege_elevation = existing_id != Some(user_id);
+    let is_privilege_elevation = existing_id.as_ref() != Some(&user_id);
     if let Some(existing) = existing_id
         && existing != user_id
     {
@@ -320,7 +320,9 @@ pub async fn login(
     session
         .insert(SESSION_VERSION_KEY, user.session_version())
         .await?;
-    session.insert(SESSION_USER_ID_KEY, user_id).await?;
+    session
+        .insert(SESSION_USER_ID_KEY, copy_pk(&user_id))
+        .await?;
 
     // Promote the session TTL to the authenticated duration on the login request
     // itself, so the first persisted row already carries the long expiry instead of
@@ -354,7 +356,7 @@ pub async fn login(
             .unwrap_or_else(|| Utc::now().naive_utc());
 
         store
-            .create(&cookie_id, user_id, &session_id, expires_at)
+            .create(&cookie_id, copy_pk(&user_id), &session_id, expires_at)
             .await
             .trace_or(
                 crate::log::log_level!(session.store),

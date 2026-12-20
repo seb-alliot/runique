@@ -17,7 +17,11 @@ use sea_orm::{
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
-use crate::{log::TraceResult, schema::pk::Pk, utils::aliases::ADb};
+use crate::{
+    log::TraceResult,
+    schema::pk::{Pk, copy_pk},
+    utils::aliases::ADb,
+};
 
 mod entity;
 
@@ -41,7 +45,7 @@ pub async fn generate(db: &ADb, user_id: Pk, ttl: Duration) -> Result<String, Db
 
     // Expired rows belonging to other accounts can be cleaned independently.
     if let Err(e) = entity::Entity::delete_many()
-        .filter(entity::Column::UserId.ne(user_id))
+        .filter(entity::Column::UserId.ne(copy_pk(&user_id)))
         .filter(entity::Column::ExpiresAt.lt(now))
         .exec(db)
         .await

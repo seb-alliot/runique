@@ -11,7 +11,7 @@ use crate::{
         permissions::{group, rank::Rang, user_groups},
         user,
     },
-    schema::pk::Pk,
+    schema::pk::{Pk, copy_pk},
     translation::t,
     utils::aliases::ADb,
 };
@@ -55,12 +55,12 @@ pub(crate) async fn account_summaries(
     ids: &[Pk],
 ) -> Result<HashMap<Pk, AccountSummary>, DbErr> {
     let accounts = user::Entity::find()
-        .filter(user::Column::Id.is_in(ids.iter().copied()))
+        .filter(user::Column::Id.is_in(ids.iter().map(copy_pk)))
         .all(db)
         .await?;
     let mut groups: HashMap<Pk, Vec<String>> = HashMap::new();
     let memberships = user_groups::Entity::find()
-        .filter(user_groups::Column::UserId.is_in(ids.iter().copied()))
+        .filter(user_groups::Column::UserId.is_in(ids.iter().map(copy_pk)))
         .find_also_related(group::Entity)
         .all(db)
         .await?;
@@ -84,7 +84,7 @@ pub(crate) async fn account_summaries(
                 rank_label: t(rank_label(rang)).into_owned(),
                 groups: names,
             };
-            (account.id, summary)
+            (copy_pk(&account.id), summary)
         })
         .collect())
 }

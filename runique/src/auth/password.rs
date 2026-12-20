@@ -32,6 +32,7 @@ use crate::{
     log::TraceResult,
     mailer::{Email, mailer_configured},
     middleware::{security::rate_limit::RateLimiter, session::session_db::RuniqueSessionStore},
+    schema::pk::copy_pk,
     security::{
         password::{PasswordService, password_get},
         reset_token::{consume_in_transaction, generate, resolve},
@@ -378,7 +379,7 @@ pub async fn send_reset_link(
     if !mailer_configured() {
         return Err(ResetLinkError::NoMailer);
     }
-    let token = generate(&engine.db, account.id, link.token_ttl)
+    let token = generate(&engine.db, copy_pk(&account.id), link.token_ttl)
         .await
         .map_err(ResetLinkError::Token)?;
     let reset_url = format!(
@@ -688,7 +689,7 @@ pub async fn handle_password_reset(
     let written = async {
         BuiltinUserEntity::set_password_and_activate_in_transaction(
             &txn,
-            consumed_user_id,
+            copy_pk(&consumed_user_id),
             &new_hash,
         )
         .await?;
@@ -696,7 +697,7 @@ pub async fn handle_password_reset(
         if revokes_rows {
             RuniqueSessionStore::revoke_in_transaction(
                 &txn,
-                consumed_user_id,
+                copy_pk(&consumed_user_id),
                 cookie_id.as_deref(),
             )
             .await?;

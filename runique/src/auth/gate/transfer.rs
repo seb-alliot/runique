@@ -23,7 +23,7 @@ use crate::{
         permissions::{group, group_rights, group_rows_within, rank::Rang, user_groups},
         user,
     },
-    schema::pk::Pk,
+    schema::pk::{Pk, copy_pk},
     translation::t,
     utils::aliases::ADb,
 };
@@ -65,7 +65,7 @@ pub(crate) async fn receivers<C: ConnectionTrait>(
         .select_only()
         .columns([user::Column::Id, user::Column::Username])
         .filter(may_receive())
-        .filter(user::Column::Id.ne(group.responsable_id))
+        .filter(user::Column::Id.ne(copy_pk(&group.responsable_id)))
         .order_by_asc(user::Column::Username)
         .into_tuple()
         .all(db)
@@ -92,7 +92,7 @@ pub(crate) async fn taken_by<C: ConnectionTrait>(
     let names: HashMap<Pk, String> = user::Entity::find()
         .select_only()
         .columns([user::Column::Id, user::Column::Username])
-        .filter(user::Column::Id.is_in(taken.iter().filter_map(|(_, by)| *by)))
+        .filter(user::Column::Id.is_in(taken.iter().filter_map(|(_, by)| by.as_ref().map(copy_pk))))
         .into_tuple::<(Pk, String)>()
         .all(db)
         .await?
@@ -157,7 +157,7 @@ fn fresh(row: &group_rights::Model) -> group_rights::ActiveModel {
     use sea_orm::Set;
     group_rights::ActiveModel {
         groupe_id: Set(row.groupe_id),
-        user_id: Set(row.user_id),
+        user_id: Set(row.user_id.as_ref().map(copy_pk)),
         resource_key: Set(row.resource_key.clone()),
         colonne: Set(row.colonne.clone()),
         can_create: Set(row.can_create),
@@ -238,7 +238,7 @@ fn shown_of(lines: &[Line]) -> String {
 }
 
 /// `grid`, the receiver's, with the rights of `keep` added.
-fn widened(grid: &[group_rights::Model], to: Pk, keep: &[Line]) -> Vec<group_rights::Model> {
+fn widened(grid: &[group_rights::Model], to: &Pk, keep: &[Line]) -> Vec<group_rights::Model> {
     let mut grid = grid.to_vec();
     for line in keep {
         let at = match grid
@@ -250,7 +250,7 @@ fn widened(grid: &[group_rights::Model], to: Pk, keep: &[Line]) -> Vec<group_rig
                 grid.push(group_rights::Model {
                     id: 0,
                     groupe_id: None,
-                    user_id: Some(to),
+                    user_id: Some(copy_pk(to)),
                     resource_key: line.resource_key.clone(),
                     colonne: line.colonne.clone(),
                     can_create: false,
@@ -291,14 +291,14 @@ pub(crate) async fn plan<C: ConnectionTrait>(
     if to == group.responsable_id {
         return Err(unsuitable("already the responsable"));
     }
-    let Some(receiver) = user::Entity::find_by_id(to)
+    let Some(receiver) = user::Entity::find_by_id(copy_pk(&to))
         .filter(may_receive())
         .one(db)
         .await?
     else {
         return Err(unsuitable("missing, inactive or below admin"));
     };
-    let from = user::Entity::find_by_id(group.responsable_id)
+    let from = user::Entity::find_by_id(copy_pk(&group.responsable_id))
         .one(db)
         .await?
         .map(|u| u.username)
@@ -390,7 +390,7 @@ pub(crate) async fn transfer_group(
     db: &ADb,
 ) -> Result<Transfer, DbErr> {
     let txn = db.begin().await?;
-    let plan = plan(actor, groupe_id, to, &txn).await?;
+    let plan = plan(actor, groupe_id, copy_pk(&to), &txn).await?;
     if plan.losses != shown {
         return Ok(Transfer::Changed);
     }
@@ -407,13 +407,13 @@ pub(crate) async fn transfer_group(
     let qualifies = Query::select()
         .expr(Expr::val(1))
         .from(user::Entity)
-        .cond_where(may_receive().add(user::Column::Id.eq(to)))
+        .cond_where(may_receive().add(user::Column::Id.eq(copy_pk(&to))))
         .to_owned();
     let written = group::Entity::update_many()
-        .col_expr(group::Column::ResponsableId, Expr::value(to))
+        .col_expr(group::Column::ResponsableId, Expr::value(copy_pk(&to)))
         .col_expr(group::Column::ReprisPar, Expr::value(Option::<Pk>::None))
         .filter(group::Column::Id.eq(groupe_id))
-        .filter(group::Column::ResponsableId.eq(plan.group.responsable_id))
+        .filter(group::Column::ResponsableId.eq(copy_pk(&plan.group.responsable_id)))
         .filter(Expr::exists(qualifies))
         .exec(&txn)
         .await?;
@@ -425,10 +425,10 @@ pub(crate) async fn transfer_group(
         "responsable": { "old": plan.from, "new": plan.to.username }
     });
     if let Some(grid) = plan.grid {
-        let grid_after = widened(&grid, to, &keep);
+        let grid_after = widened(&grid, &to, &keep);
         if !keep.is_empty() {
             group_rights::Entity::delete_many()
-                .filter(group_rights::Column::UserId.eq(to))
+                .filter(group_rights::Column::UserId.eq(copy_pk(&to)))
                 .exec(&txn)
                 .await?;
             group_rights::Entity::insert_many(grid_after.iter().map(fresh))
@@ -443,7 +443,7 @@ pub(crate) async fn transfer_group(
             log_action(
                 &txn,
                 ActionLog {
-                    user_id: actor.id,
+                    user_id: copy_pk(&actor.id),
                     username: &actor.username,
                     resource_key: resource_key::USERS,
                     object_pk: &to.to_string(),
@@ -472,7 +472,7 @@ pub(crate) async fn transfer_group(
     log_action(
         &txn,
         ActionLog {
-            user_id: actor.id,
+            user_id: copy_pk(&actor.id),
             username: &actor.username,
             resource_key: resource_key::GROUPES,
             object_pk: &groupe_id.to_string(),

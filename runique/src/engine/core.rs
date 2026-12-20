@@ -14,7 +14,7 @@ use crate::{
     config::RuniqueConfig,
     engine::{SecurityPolicies, SessionStores},
     middleware::MiddlewareConfig,
-    schema::pk::Pk,
+    schema::pk::{Pk, copy_pk},
     utils::aliases::{ADb, ARlockmap, ARuniqueConfig, ATera, new, new_registry},
 };
 /// Central machine of the framework: groups config, template engine,
@@ -88,9 +88,9 @@ impl RuniqueEngine {
     /// `eihwaz_sessions` and its copies in memory go. On a database error the
     /// error is returned and the sessions may survive: try again.
     pub async fn close_user_sessions(&self, user_id: Pk) -> Result<(), sea_orm::DbErr> {
-        BuiltinUserEntity::increase_session_version(&self.db, user_id).await?;
+        BuiltinUserEntity::increase_session_version(&self.db, copy_pk(&user_id)).await?;
         if let Some(store) = &self.sessions.database {
-            store.invalidate_all(user_id).await?;
+            store.invalidate_all(copy_pk(&user_id)).await?;
         }
         self.forget_user_sessions(user_id).await;
         Ok(())
