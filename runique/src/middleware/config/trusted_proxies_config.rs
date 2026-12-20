@@ -51,21 +51,10 @@ use crate::middleware::security::trusted_proxies::TrustedProxies;
 ///
 /// Direct exposure to the internet (no proxy) needs no call: trusting nothing
 /// is the default. `.none()` clears entries already added in the same closure.
+#[derive(Default)]
 pub struct TrustedProxiesConfig {
     exact: Vec<IpAddr>,
     cidrs: Vec<(IpAddr, u8)>,
-}
-
-impl Default for TrustedProxiesConfig {
-    fn default() -> Self {
-        // Empty: nothing is trusted until the app opts in. `private_networks()`,
-        // `cidr` and `proxy` add trusted sources; this is the secure-by-default
-        // starting point the `with_trusted_proxies` closure hands the app.
-        Self {
-            exact: vec![],
-            cidrs: vec![],
-        }
-    }
 }
 
 impl TrustedProxiesConfig {
