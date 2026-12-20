@@ -7,7 +7,7 @@ mod start;
 mod static_files;
 mod templates;
 #[cfg(feature = "subprocess")]
-mod typescript;
+mod subprocess;
 
 use std::marker::PhantomData;
 
@@ -19,7 +19,7 @@ use tower_sessions::cookie::time::Duration;
 #[cfg(feature = "admin")]
 use super::staging::AdminStaging;
 #[cfg(feature = "subprocess")]
-use super::staging::TypeScriptStaging;
+use super::staging::SubProcessStaging;
 use super::staging::{CoreStaging, MiddlewareStaging, StaticStaging};
 #[cfg(feature = "orm")]
 use crate::db::DatabaseConfig;
@@ -130,7 +130,7 @@ pub struct RuniqueAppBuilder<S = Fresh> {
     pub(super) password_reset: Option<PasswordResetStaging>,
     /// The TypeScript APIs, in the order they were declared.
     #[cfg(feature = "subprocess")]
-    pub(super) typescript: Vec<TypeScriptStaging>,
+    pub(super) subprocesses: Vec<SubProcessStaging>,
     pub(super) state: PhantomData<S>,
 }
 
@@ -153,7 +153,7 @@ impl RuniqueAppBuilder<Fresh> {
             admin: AdminStaging::new(),
             password_reset: None,
             #[cfg(feature = "subprocess")]
-            typescript: Vec::new(),
+            subprocesses: Vec::new(),
             state: PhantomData,
         }
     }
@@ -173,7 +173,7 @@ impl<S> RuniqueAppBuilder<S> {
             admin: self.admin,
             password_reset: self.password_reset,
             #[cfg(feature = "subprocess")]
-            typescript: self.typescript,
+            subprocesses: self.subprocesses,
             state: PhantomData,
         }
     }
@@ -478,12 +478,12 @@ impl<S> RuniqueAppBuilder<S> {
     // ─── TypeScript API ───────────────────────────────────────────────────────
 
     #[cfg(feature = "subprocess")]
-    pub fn with_typescript(
+    pub fn with_subprocess(
         mut self,
         prefix: &str,
-        f: impl FnOnce(TypeScriptStaging) -> TypeScriptStaging,
+        f: impl FnOnce(SubProcessStaging) -> SubProcessStaging,
     ) -> Self {
-        self.typescript.push(f(TypeScriptStaging::new(prefix)));
+        self.subprocesses.push(f(SubProcessStaging::new(prefix)));
         self
     }
 }

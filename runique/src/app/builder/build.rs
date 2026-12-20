@@ -125,7 +125,7 @@ impl<P> RuniqueAppBuilder<P> {
         let router = routes::router_admin(router, &engine, self.admin, &integrity).await?;
         // Mounted before the middlewares: they all apply to it.
         #[cfg(feature = "subprocess")]
-        let (router, upstreams) = super::typescript::mount(router, self.typescript).await?;
+        let (router, upstreams) = super::subprocess::mount(router, self.subprocesses).await?;
         routes::log_url_registry(&engine);
 
         let router = middleware.apply_middleware(router, engine.clone())?;

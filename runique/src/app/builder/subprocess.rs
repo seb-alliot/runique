@@ -3,7 +3,7 @@ use std::net::Ipv4Addr;
 use axum::{Router, body::Body, http::Request, routing::any};
 
 use crate::{
-    app::staging::{TypeScriptStaging, typescript::header_refused},
+    app::staging::{SubProcessStaging, subprocess::header_refused},
     errors::build::BuildError,
     subprocess::{Upstream, supervise::RestartPolicy},
     translation::tf,
@@ -12,7 +12,7 @@ use crate::{
 
 pub(super) async fn mount(
     mut router: Router,
-    stagings: Vec<TypeScriptStaging>,
+    stagings: Vec<SubProcessStaging>,
 ) -> Result<(Router, Vec<Upstream>), BuildError> {
     let mut upstreams = Vec::new();
     for ts in stagings {
@@ -106,7 +106,7 @@ process.stdin.resume();
         config.server.secret_key = "a-long-enough-test-secret-key-for-production-0123456789".into();
         let app = RuniqueApp::builder(config)
             .with_database(sea_orm::Database::connect("sqlite::memory:").await.unwrap())
-            .with_typescript("/api", |ts| {
+            .with_subprocess("/api", |ts| {
                 ts.entry(&entry).shutdown_timeout(Duration::from_secs(10))
             })
             .build()
@@ -171,7 +171,7 @@ process.stdin.resume();
         config.server.secret_key = "a-long-enough-test-secret-key-for-production-0123456789".into();
         let app = RuniqueApp::builder(config)
             .with_database(sea_orm::Database::connect("sqlite::memory:").await.unwrap())
-            .with_typescript("/api", |ts| ts.executable(program.to_str().unwrap()))
+            .with_subprocess("/api", |ts| ts.executable(program.to_str().unwrap()))
             .build()
             .await
             .expect("app builds");

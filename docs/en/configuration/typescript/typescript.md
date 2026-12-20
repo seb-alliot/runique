@@ -1,6 +1,6 @@
-# TypeScript API: `with_typescript`
+# TypeScript API: `with_subprocess`
 
-`with_typescript` serves a site prefix (`/api`) with a TypeScript process (Node, Bun, Deno…) that Runique starts, supervises and stops along with the application. Runique serves the pages; everything under the prefix is forwarded to the process.
+`with_subprocess` serves a site prefix (`/api`) with a TypeScript process (Node, Bun, Deno…) that Runique starts, supervises and stops along with the application. Runique serves the pages; everything under the prefix is forwarded to the process.
 
 Each request first goes through Runique's whole middleware stack (CSRF, sessions, CSP and security headers, allowed hosts, rate limiting), then Runique forwards it.
 
@@ -8,7 +8,7 @@ Each request first goes through Runique's whole middleware stack (CSRF, sessions
 
 ## Requirements
 
-- `subprocess` feature: without it, `with_typescript` and `runique::subprocess` do not exist.
+- `subprocess` feature: without it, `with_subprocess` and `runique::subprocess` do not exist.
 - **Linux or Windows** only: the `subprocess` feature does not compile elsewhere (before each connection, Runique checks that the port belongs to the process it started, and that check is only written for these two systems).
 - The program (`node` by default) must be able to run the entry file as is: Runique runs `program [arguments] file`, with no compilation step.
 
@@ -82,7 +82,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let db = DatabaseConfig::from_env()?.build().connect().await?;
 
     RuniqueApp::builder(config)
-        .with_typescript("/api", |ts| ts)   // node server/main.ts
+        .with_subprocess("/api", |ts| ts)   // node server/main.ts
         .with_database(db)
         .build()
         .await?
@@ -148,7 +148,7 @@ The closure receives a `TypeScriptStaging` already filled with the defaults; eac
 ```rust
 use std::time::Duration;
 
-.with_typescript("/api", |ts| ts
+.with_subprocess("/api", |ts| ts
     .program("bun")                            // default: "node"
     .entry("api/index.ts")                     // default: "server/main.ts"
     .arg("--smol")                             // argument placed before the file
@@ -176,18 +176,18 @@ use std::time::Duration;
 
 ### Several prefixes
 
-One `.with_typescript(...)` per prefix, each with its own process:
+One `.with_subprocess(...)` per prefix, each with its own process:
 
 ```rust
 RuniqueApp::builder(config)
-    .with_typescript("/api", |ts| ts)
-    .with_typescript("/jobs", |ts| ts.program("bun").entry("jobs/main.ts"))
+    .with_subprocess("/api", |ts| ts)
+    .with_subprocess("/jobs", |ts| ts.program("bun").entry("jobs/main.ts"))
 ```
 
 ### Compiled executable
 
 ```rust
-.with_typescript("/api", |ts| ts.executable("./bin/api"))
+.with_subprocess("/api", |ts| ts.executable("./bin/api"))
 ```
 
 ### Configuration in a separate module
@@ -206,7 +206,7 @@ pub fn config(ts: TypeScriptStaging) -> TypeScriptStaging {
 }
 
 // src/main.rs
-.with_typescript("/api", typescript::config)
+.with_subprocess("/api", typescript::config)
 ```
 
 ---
@@ -326,7 +326,7 @@ A process that is alive but stuck (no longer listening and not exiting) is not d
 The process and everything it starts are held together (process group on Linux, job on Windows): a launcher such as `npx` or `npm run` leaves no orphan server behind.
 
 ```rust
-.with_typescript("/api", |ts| ts.executable("npm").arg("run").arg("start"))
+.with_subprocess("/api", |ts| ts.executable("npm").arg("run").arg("start"))
 ```
 
 Use `.executable(...)`, not `.program(...)`: with `.program(...)`, the entry file (`server/main.ts` by default) is always added after the arguments, which would give `npm run start server/main.ts`.

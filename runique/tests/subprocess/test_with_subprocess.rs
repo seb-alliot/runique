@@ -1,4 +1,4 @@
-//! `with_typescript` end to end: a whole app built by the builder, a real
+//! `with_subprocess` end to end: a whole app built by the builder, a real
 //! Node process behind its prefix. Skipped (with a message) without `node`.
 use std::{
     path::PathBuf,
@@ -66,7 +66,7 @@ async fn build(
     config.server.secret_key = "a-long-enough-test-secret-key-for-production-0123456789".into();
     RuniqueApp::builder(config)
         .with_database(Database::connect("sqlite::memory:").await.unwrap())
-        .with_typescript(prefix, ts)
+        .with_subprocess(prefix, ts)
         .build()
         .await
 }

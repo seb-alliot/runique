@@ -24,7 +24,7 @@ classDiagram
         +new(config) Self
         +core(f) / middleware(f) / with_admin(f) / statics()
         +with_database(db) / with_public_url(url) / with_password_reset(f)
-        +with_typescript(..) «feature subprocess»
+        +with_subprocess(..) «feature subprocess»
         +routes(router) / build() RuniqueApp
     }
     class RuniqueApp {
@@ -85,7 +85,7 @@ flowchart TB
     P --> S[session_stores : store mémoire + store base partagé]
     S --> E[RuniqueEngine + add_urls]
     E --> RT[routes : page d'accueil, reset, admin : prune_orphan_droits, feuilles de style + integrity]
-    RT --> TS[with_typescript montés avant les middlewares «subprocess»]
+    RT --> TS[with_subprocess montés avant les middlewares «subprocess»]
     TS --> MW[apply_middleware : tri par slot]
     MW --> ST[statiques, limite du corps, no-store de l'admin]
     ST --> R[RuniqueApp]

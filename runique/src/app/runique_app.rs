@@ -24,7 +24,7 @@ pub struct RuniqueApp {
     /// Keeps the non-blocking log file writers alive for the app's lifetime.
     /// Dropping these flushes and stops the background writer threads.
     pub _log_guards: Vec<tracing_appender::non_blocking::WorkerGuard>,
-    /// The `with_typescript` processes, stopped once the server is done.
+    /// The `with_subprocess` processes, stopped once the server is done.
     #[cfg(feature = "subprocess")]
     pub(crate) upstreams: Vec<crate::subprocess::Upstream>,
 }
@@ -156,7 +156,7 @@ impl RuniqueApp {
     }
 
     /// Serves until `stop` resolves, lets the requests in flight finish, then
-    /// stops the `with_typescript` processes, in that order, so a request
+    /// stops the `with_subprocess` processes, in that order, so a request
     /// forwarded to one of them still gets its answer.
     pub(crate) async fn serve_until(
         self,

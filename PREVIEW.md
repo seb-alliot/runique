@@ -160,7 +160,7 @@ Startup stopped on a `panic!`.
 
 **Migrate:** nothing, unless your code caught that `panic!`.
 
-### TypeScript API: `with_typescript` and the `subprocess` feature
+### TypeScript API: `with_subprocess` and the `subprocess` feature
 
 **Status:** In progress
 
@@ -176,7 +176,7 @@ runique = { git = "https://github.com/seb-alliot/runique", branch = "main", feat
 
 ```rust
 RuniqueApp::builder(config)
-    .with_typescript("/api", |ts| ts)   // node server/main.ts
+    .with_subprocess("/api", |ts| ts)   // node server/main.ts
 ```
 
 Runique starts the process, forwards the requests under the prefix to it after its own middlewares (CSRF, sessions, headers), restarts it when it stops and stops it with the application. For a program in another language, `runique::subprocess::Upstream` does the same forwarding from a route. Linux and Windows only.

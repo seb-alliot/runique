@@ -1,6 +1,6 @@
-# API TypeScript : `with_typescript`
+# API TypeScript : `with_subprocess`
 
-`with_typescript` sert un préfixe du site (`/api`) par un processus TypeScript (Node, Bun, Deno…) que Runique lance, surveille et arrête avec l'application. Runique sert les pages ; tout ce qui commence par le préfixe est relayé au processus.
+`with_subprocess` sert un préfixe du site (`/api`) par un processus TypeScript (Node, Bun, Deno…) que Runique lance, surveille et arrête avec l'application. Runique sert les pages ; tout ce qui commence par le préfixe est relayé au processus.
 
 Chaque requête traverse d'abord toute la pile de middlewares de Runique (CSRF, sessions, CSP et en-têtes de sécurité, hôtes autorisés, limitation de débit), puis Runique la relaie.
 
@@ -8,7 +8,7 @@ Chaque requête traverse d'abord toute la pile de middlewares de Runique (CSRF, 
 
 ## Prérequis
 
-- Feature `subprocess` : sans elle, `with_typescript` et `runique::subprocess` n'existent pas.
+- Feature `subprocess` : sans elle, `with_subprocess` et `runique::subprocess` n'existent pas.
 - **Linux ou Windows** uniquement : la feature `subprocess` ne compile pas ailleurs (avant chaque connexion, Runique vérifie que le port appartient bien au processus qu'il a lancé, et cette vérification n'est écrite que pour ces deux systèmes).
 - Le programme (`node` par défaut) doit pouvoir exécuter le fichier d'entrée tel quel : Runique lance `programme [arguments] fichier`, sans compilation préalable.
 
@@ -28,7 +28,7 @@ Le symptôme, au démarrage de l'application :
 ```text
 TypeError [ERR_UNKNOWN_FILE_EXTENSION]: Unknown file extension ".ts" for …/server/main.ts
 subprocess : processus amont arrêté définitivement, ses routes répondent 503
-Error: BuildError { failure: ValidationFailed("`with_typescript` : « node server/main.ts » n'écoutait pas sur le port … au bout de 10s"), … }
+Error: BuildError { failure: ValidationFailed("`with_subprocess` : « node server/main.ts » n'écoutait pas sur le port … au bout de 10s"), … }
 ```
 
 Vérifier son Node avant de commencer :
@@ -82,7 +82,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let db = DatabaseConfig::from_env()?.build().connect().await?;
 
     RuniqueApp::builder(config)
-        .with_typescript("/api", |ts| ts)   // node server/main.ts
+        .with_subprocess("/api", |ts| ts)   // node server/main.ts
         .with_database(db)
         .build()
         .await?
@@ -148,7 +148,7 @@ La closure reçoit un `TypeScriptStaging` déjà rempli des valeurs par défaut 
 ```rust
 use std::time::Duration;
 
-.with_typescript("/api", |ts| ts
+.with_subprocess("/api", |ts| ts
     .program("bun")                            // défaut : "node"
     .entry("api/index.ts")                     // défaut : "server/main.ts"
     .arg("--smol")                             // argument placé avant le fichier
@@ -176,18 +176,18 @@ use std::time::Duration;
 
 ### Plusieurs préfixes
 
-Un `.with_typescript(...)` par préfixe, chacun avec son propre processus :
+Un `.with_subprocess(...)` par préfixe, chacun avec son propre processus :
 
 ```rust
 RuniqueApp::builder(config)
-    .with_typescript("/api", |ts| ts)
-    .with_typescript("/jobs", |ts| ts.program("bun").entry("jobs/main.ts"))
+    .with_subprocess("/api", |ts| ts)
+    .with_subprocess("/jobs", |ts| ts.program("bun").entry("jobs/main.ts"))
 ```
 
 ### Exécutable compilé
 
 ```rust
-.with_typescript("/api", |ts| ts.executable("./bin/api"))
+.with_subprocess("/api", |ts| ts.executable("./bin/api"))
 ```
 
 ### Configuration dans un module séparé
@@ -206,7 +206,7 @@ pub fn config(ts: TypeScriptStaging) -> TypeScriptStaging {
 }
 
 // src/main.rs
-.with_typescript("/api", typescript::config)
+.with_subprocess("/api", typescript::config)
 ```
 
 ---
@@ -326,7 +326,7 @@ Un processus vivant mais bloqué (qui n'écoute plus et ne quitte pas) n'est pas
 Le processus et tous ceux qu'il lance sont tenus ensemble (groupe de processus sous Linux, job sous Windows) : un lanceur comme `npx` ou `npm run` ne laisse pas de serveur orphelin derrière lui.
 
 ```rust
-.with_typescript("/api", |ts| ts.executable("npm").arg("run").arg("start"))
+.with_subprocess("/api", |ts| ts.executable("npm").arg("run").arg("start"))
 ```
 
 Utiliser `.executable(...)` et non `.program(...)` : avec `.program(...)`, le fichier d'entrée (`server/main.ts` par défaut) est toujours ajouté après les arguments, ce qui donnerait `npm run start server/main.ts`.
