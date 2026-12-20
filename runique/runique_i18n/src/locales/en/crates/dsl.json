@@ -8,7 +8,7 @@
     "invalid_table_name": "Invalid table name '{}': must be 1-63 characters, start with a letter or underscore, and contain only letters, digits, and underscores.",
     "invalid_changed_from": "Invalid `changed_from` '{}': must be 1-63 characters, start with a letter or underscore, and contain only letters, digits, and underscores.",
     "invalid_index_name": "Invalid index name '{}': must be 1-63 characters, start with a letter or underscore, and contain only letters, digits, and underscores.",
-    "unknown_pk_type": "Unknown PK type: '{}'. Expected: i32, i64, Pk, String, uuid",
+    "unknown_pk_type": "Unknown PK type: '{}'. Expected: i32, i64, Pk, uuid",
     "enum_alias_clash": "Enum '{}': \"{}\" is a value, name or label of both '{}' and '{}' — a submitted \"{}\" would be read as '{}'",
     "enum_int_value_missing": "Enum '{}' is `{}`: variant '{}' needs an integer value that fits in `{}` — `{} = 1` or `{} = (1, \"label\")`",
     "enum_value_reused": "Enum '{}': variant '{}' reuses the value {}",

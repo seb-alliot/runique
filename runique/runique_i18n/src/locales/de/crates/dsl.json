@@ -8,7 +8,7 @@
     "invalid_table_name": "Ungültiger Tabellenname '{}': muss 1 bis 63 Zeichen lang sein, mit einem Buchstaben oder Unterstrich beginnen und darf nur Buchstaben, Ziffern und Unterstriche enthalten.",
     "invalid_changed_from": "Ungültiges `changed_from` '{}': muss 1 bis 63 Zeichen lang sein, mit einem Buchstaben oder Unterstrich beginnen und darf nur Buchstaben, Ziffern und Unterstriche enthalten.",
     "invalid_index_name": "Ungültiger Indexname '{}': muss 1 bis 63 Zeichen lang sein, mit einem Buchstaben oder Unterstrich beginnen und darf nur Buchstaben, Ziffern und Unterstriche enthalten.",
-    "unknown_pk_type": "Unbekannter PK-Typ: '{}'. Erwartet: i32, i64, Pk, String, uuid",
+    "unknown_pk_type": "Unbekannter PK-Typ: '{}'. Erwartet: i32, i64, Pk, uuid",
     "enum_alias_clash": "Enum '{}': \"{}\" ist Wert, Name oder Bezeichnung von '{}' und von '{}' — ein übermitteltes \"{}\" würde als '{}' gelesen",
     "enum_int_value_missing": "Enum '{}' ist `{}`: Variante '{}' braucht einen ganzzahligen Wert, der in `{}` passt — `{} = 1` oder `{} = (1, \"label\")`",
     "enum_value_reused": "Enum '{}': Variante '{}' verwendet den Wert {} erneut",

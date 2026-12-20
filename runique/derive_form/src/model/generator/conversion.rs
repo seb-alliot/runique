@@ -11,23 +11,9 @@ pub fn generate_from_str_map(model: &ModelInput) -> TokenStream2 {
     let pk_name = &model.pk.name;
 
     // The PK value according to its type
-    let new_key = match crate::model::utils::generated_key(&model.pk) {
+    let new_key = match crate::model::utils::generated_key(model.pk.ty) {
         Some(value) => quote! { ::sea_orm::ActiveValue::Set(#value) },
-        None if model.pk.ty.auto_increments() => quote! { ::sea_orm::ActiveValue::NotSet },
-        // A key the author gives: read like a required field.
-        None => {
-            let name = pk_name.to_string();
-            quote! {
-                ::sea_orm::ActiveValue::Set(::runique::forms::data::form_data::required(
-                    ::runique::forms::data::form_data::read(
-                        __data,
-                        #name,
-                        |v: &str| Some(v.to_string()),
-                    )?,
-                    #name,
-                )?)
-            }
-        }
+        None => quote! { ::sea_orm::ActiveValue::NotSet },
     };
     let pk_set = quote! {
         #pk_name: match __id {
@@ -46,7 +32,7 @@ pub fn generate_from_str_map(model: &ModelInput) -> TokenStream2 {
     quote! {
         /// Builds an `ActiveModel` from a form data map (admin view).
         /// - `id = Some(pk)` → update (Unchanged on PK)
-        /// - `id = None`     → creation (NotSet, a UUIDv7, or the key typed in, by the PK type)
+        /// - `id = None`     → creation (NotSet, or a UUIDv7 when the PK type is Uuid or String)
         #[allow(clippy::needless_update)]
         pub fn admin_from_form(
             __data: &::std::collections::HashMap<::std::string::String, ::std::string::String>,

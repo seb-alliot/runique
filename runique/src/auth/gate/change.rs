@@ -44,7 +44,6 @@ pub(crate) fn changes<E: ModelMeta>(
 ) -> Result<E::ActiveModel, FieldErrors> {
     let mut model = <E::ActiveModel as ActiveModelTrait>::default();
     let mut errors = FieldErrors::new();
-    let typed_key = typed_key::<E>();
     for column in E::Column::iter() {
         let name = column.as_str();
         if (secrets == Secrets::Skip && E::SECRET.iter().any(|c| c.as_str() == name))
@@ -53,7 +52,7 @@ pub(crate) fn changes<E: ModelMeta>(
             continue;
         }
         let allowed = match kind {
-            RowWrite::Create => rights.can_create(name) || typed_key.as_deref() == Some(name),
+            RowWrite::Create => rights.can_create(name),
             RowWrite::Update => rights.can_update(name),
         };
         let def = column.def();
@@ -144,17 +143,7 @@ pub(crate) fn type_fields<E: EntityTrait>(form: &mut Forms) {
     }
 }
 
-/// The primary key of `E` when it is a text the author of the row gives. No
-/// right names a key: whoever may create the row sets it, and nobody changes
-/// it afterwards.
-pub(crate) fn typed_key<E: ModelMeta>() -> Option<String> {
-    E::schema()
-        .primary_key
-        .filter(|key| matches!(key.col_type, sea_orm::sea_query::ColumnType::String(_)))
-        .map(|key| key.name)
-}
-
-pub(crate) fn is_primary_key<E: EntityTrait>(name: &str) -> bool {
+fn is_primary_key<E: EntityTrait>(name: &str) -> bool {
     E::PrimaryKey::iter().any(|key| key.into_column().as_str() == name)
 }
 

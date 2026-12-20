@@ -188,10 +188,6 @@ pub struct FormFieldDecl {
 pub struct PkDef {
     pub name: syn::Ident,
     pub ty: PkType,
-    /// Written `Pk`: the project's key, which Runique fills in when the
-    /// database doesn't. A key written `String` is the row's own (a code, an
-    /// id from elsewhere): whoever inserts the row gives it.
-    pub is_alias: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -199,6 +195,7 @@ pub enum PkType {
     I32,
     I64,
     Uuid,
+    /// `Pk` under `pk-string`: no spelling of its own in a model.
     String,
 }
 

@@ -8,7 +8,7 @@
     "invalid_table_name": "Nome de tabela inválido '{}': deve ter de 1 a 63 caracteres, começar com uma letra ou sublinhado e conter apenas letras, dígitos e sublinhados.",
     "invalid_changed_from": "`changed_from` inválido '{}': deve ter de 1 a 63 caracteres, começar com uma letra ou sublinhado e conter apenas letras, dígitos e sublinhados.",
     "invalid_index_name": "Nome de índice inválido '{}': deve ter de 1 a 63 caracteres, começar com uma letra ou sublinhado e conter apenas letras, dígitos e sublinhados.",
-    "unknown_pk_type": "Tipo de PK desconhecido: '{}'. Esperado: i32, i64, Pk, String, uuid",
+    "unknown_pk_type": "Tipo de PK desconhecido: '{}'. Esperado: i32, i64, Pk, uuid",
     "enum_alias_clash": "Enum '{}': \"{}\" é valor, nome ou rótulo de '{}' e de '{}' ao mesmo tempo — um \"{}\" enviado seria lido como '{}'",
     "enum_int_value_missing": "O enum '{}' é `{}`: a variante '{}' precisa de um valor inteiro que caiba em `{}` — `{} = 1` ou `{} = (1, \"label\")`",
     "enum_value_reused": "Enum '{}': a variante '{}' reutiliza o valor {}",

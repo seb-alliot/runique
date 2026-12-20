@@ -8,7 +8,7 @@
     "invalid_table_name": "Nom de table invalide '{}' : 1 à 63 caractères, commençant par une lettre ou un tiret bas, avec uniquement des lettres, chiffres et tirets bas.",
     "invalid_changed_from": "`changed_from` invalide '{}' : 1 à 63 caractères, commençant par une lettre ou un tiret bas, avec uniquement des lettres, chiffres et tirets bas.",
     "invalid_index_name": "Nom d'index invalide '{}' : 1 à 63 caractères, commençant par une lettre ou un tiret bas, avec uniquement des lettres, chiffres et tirets bas.",
-    "unknown_pk_type": "Type de PK inconnu : '{}'. Attendu : i32, i64, Pk, String, uuid",
+    "unknown_pk_type": "Type de PK inconnu : '{}'. Attendu : i32, i64, Pk, uuid",
     "enum_alias_clash": "Enum '{}' : \"{}\" est la valeur, le nom ou le libellé à la fois de '{}' et de '{}' — un \"{}\" soumis serait lu comme '{}'",
     "enum_int_value_missing": "L'enum '{}' est `{}` : la variante '{}' doit avoir une valeur entière qui tient dans `{}` — `{} = 1` ou `{} = (1, \"label\")`",
     "enum_value_reused": "Enum '{}' : la variante '{}' réutilise la valeur {}",

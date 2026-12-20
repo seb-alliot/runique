@@ -9,17 +9,9 @@ pub fn generate_admin_form(model: &ModelInput) -> TokenStream2 {
     let model_name = &model.name;
     let form_name = quote::format_ident!("{}ModelForm", model_name);
 
-    // A key the author gives comes first: nothing else can fill it in.
-    let key = (!model.pk.ty.auto_increments()
-        && crate::model::utils::generated_key(&model.pk).is_none())
-    .then(|| FormFieldDecl {
-        name: model.pk.name.clone(),
-        field_type: FormFieldType::Text,
-        attrs: vec![FormFieldAttr::Required],
-    });
-    let field_registrations: Vec<TokenStream2> = key
+    let field_registrations: Vec<TokenStream2> = model
+        .form_fields
         .iter()
-        .chain(&model.form_fields)
         .chain(&model.lists)
         .map(|ff| generate_form_field_decl(ff, &model.enums))
         .collect();
@@ -30,8 +22,7 @@ pub fn generate_admin_form(model: &ModelInput) -> TokenStream2 {
         pub type Form = #form_name;
 
         /// Form auto-generated from the model.
-        /// Covers all model fields except auto_now/auto_now_update fields, and the
-        /// primary key when it is the author's to give (`id => String`).
+        /// Covers all model fields except auto_now/auto_now_update fields.
         #[derive(::runique::serde::Serialize, Debug, Clone)]
         pub struct #form_name {
             pub form: ::runique::forms::Forms,

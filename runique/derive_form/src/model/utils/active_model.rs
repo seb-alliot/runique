@@ -5,20 +5,17 @@ use crate::model::ast::{FieldDef, FieldOption, FieldType, ModelInput, PkDef, PkT
 
 // ── ActiveModel ───────────────────────────────────────────────
 /// The value Runique gives the key of a row inserted without one: a UUID, or
-/// its text for a `Pk` that is a `String`. `None` when the database counts the
-/// key, and for a key written `String`, which only the row's author knows.
-pub fn generated_key(pk: &PkDef) -> Option<TokenStream2> {
-    match pk.ty {
+/// its text for a `String`. `None` when the database counts the key.
+pub fn generated_key(ty: PkType) -> Option<TokenStream2> {
+    match ty {
         PkType::Uuid => Some(quote! { ::runique::uuid::Uuid::now_v7() }),
-        PkType::String if pk.is_alias => {
-            Some(quote! { ::runique::uuid::Uuid::now_v7().to_string() })
-        }
-        PkType::I32 | PkType::I64 | PkType::String => None,
+        PkType::String => Some(quote! { ::runique::uuid::Uuid::now_v7().to_string() }),
+        PkType::I32 | PkType::I64 => None,
     }
 }
 
-/// The ActiveModel side of a model: its `ActiveModelBehavior` (the primary key
-/// filled in, or refused when missing) and `impl_objects!` on its `Entity`.
+/// The ActiveModel side of a model: its `ActiveModelBehavior` (a primary key
+/// the database doesn't count filled in) and `impl_objects!` on its `Entity`.
 pub fn generate_active_model(model: &ModelInput) -> TokenStream2 {
     let behavior = generate_active_model_behavior(&model.fields, Some(&model.pk), None);
     quote! {
@@ -35,8 +32,8 @@ pub fn generate_active_model(model: &ModelInput) -> TokenStream2 {
 ///
 /// `pk` is the primary key, unless `extra` takes care of it. No database
 /// generates a UUID or a text: a row inserted without one gets it here,
-/// whoever inserts it (the admin's gate, a form, a view), or is refused when
-/// the key is the author's to give (`id => String`).
+/// whoever inserts it (the admin's gate, a form, a view). A key set beforehand
+/// is kept.
 pub fn generate_active_model_behavior(
     fields: &[FieldDef],
     pk: Option<&PkDef>,
@@ -49,24 +46,14 @@ pub fn generate_active_model_behavior(
             .any(wanted)
             .then(|| now_value(&field.column_type()))?
     };
-    let key = pk.filter(|pk| !pk.ty.auto_increments()).map(|pk| {
+    let key = pk.and_then(|pk| {
         let name = &pk.name;
-        let when_missing = match generated_key(pk) {
-            Some(value) => quote! { self.#name = ::sea_orm::ActiveValue::Set(#value); },
-            None => {
-                let name = name.to_string();
-                quote! {
-                    return ::std::result::Result::Err(
-                        ::runique::forms::FormDataError::Required(#name.to_string()).into(),
-                    );
-                }
-            }
-        };
-        quote! {
+        let value = generated_key(pk.ty)?;
+        Some(quote! {
             if insert && ::sea_orm::ActiveValue::is_not_set(&self.#name) {
-                #when_missing
+                self.#name = ::sea_orm::ActiveValue::Set(#value);
             }
-        }
+        })
     });
     let on_insert: Vec<TokenStream2> = key
         .into_iter()

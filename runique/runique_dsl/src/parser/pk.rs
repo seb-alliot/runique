@@ -73,7 +73,6 @@ impl Parse for PkDef {
             "i32" => PkType::I32,
             "i64" => PkType::I64,
             "uuid" => PkType::Uuid,
-            "String" => PkType::String,
             "Pk" => pk_alias(),
             other => {
                 return Err(syn::Error::new(
@@ -82,11 +81,7 @@ impl Parse for PkDef {
                 ));
             }
         };
-        Ok(PkDef {
-            name,
-            ty,
-            is_alias: ty_ident == "Pk",
-        })
+        Ok(PkDef { name, ty })
     }
 }
 
@@ -118,20 +113,10 @@ mod tests {
     }
 
     #[test]
-    fn string_type() {
-        let pk = parse("code => String").unwrap();
-        assert_eq!(pk.name.to_string(), "code");
-        assert_eq!(pk.ty, PkType::String);
-    }
-
-    // The two spellings give the same column, but only `Pk` is filled in.
-    #[test]
-    fn only_the_alias_is_marked_as_one() {
+    fn a_text_key_comes_from_the_feature_alone() {
         with_project_pk(PkType::String, || {
-            let alias = parse("id => Pk").unwrap();
-            assert_eq!((alias.ty, alias.is_alias), (PkType::String, true));
-            let written = parse("id => String").unwrap();
-            assert_eq!((written.ty, written.is_alias), (PkType::String, false));
+            assert_eq!(parse("code => Pk").unwrap().ty, PkType::String);
+            assert!(parse("code => String").is_err());
         });
     }
 
