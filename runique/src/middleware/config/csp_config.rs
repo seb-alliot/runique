@@ -112,6 +112,13 @@ impl CspConfig {
         self
     }
 
+    /// Reports what the policy would block without blocking it
+    /// (`Content-Security-Policy-Report-Only`), to try a policy first.
+    pub fn report_only(mut self, enable: bool) -> Self {
+        self.policy.report_only = enable;
+        self
+    }
+
     /// Configures `img-src`.
     pub fn images(mut self, src: Vec<impl Into<String>>) -> Self {
         self.policy.img_src = src.into_iter().map(Into::into).collect();

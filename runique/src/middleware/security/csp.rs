@@ -1,6 +1,7 @@
 //! Content Security Policy Middleware: generates CSP headers with nonce per request.
 use axum::http::header::{
-    CONTENT_SECURITY_POLICY, HOST, REFERRER_POLICY, X_CONTENT_TYPE_OPTIONS, X_FRAME_OPTIONS,
+    CONTENT_SECURITY_POLICY, CONTENT_SECURITY_POLICY_REPORT_ONLY, HOST, REFERRER_POLICY,
+    X_CONTENT_TYPE_OPTIONS, X_FRAME_OPTIONS,
 };
 
 use crate::{
@@ -50,6 +51,10 @@ pub struct SecurityPolicy {
     pub form_action: Vec<String>,
     /// Adds the `upgrade-insecure-requests` directive when `true`.
     pub upgrade_insecure_requests: bool,
+    /// Sends `Content-Security-Policy-Report-Only`: the browser reports what
+    /// the policy would block, without blocking it.
+    #[serde(default)]
+    pub report_only: bool,
 }
 
 impl Default for SecurityPolicy {
@@ -77,6 +82,7 @@ impl Default for SecurityPolicy {
             base_uri: vec!["'self'".into()],
             form_action: vec!["'self'".into()],
             upgrade_insecure_requests: false,
+            report_only: false,
         }
     }
 }
@@ -101,6 +107,7 @@ impl SecurityPolicy {
             base_uri: vec!["'self'".into()],
             form_action: vec!["'self'".into()],
             upgrade_insecure_requests: true,
+            report_only: false,
         }
     }
     /// A looser preset for local development: allows `'unsafe-inline'` and
@@ -125,6 +132,7 @@ impl SecurityPolicy {
             base_uri: vec!["'self'".into()],
             form_action: vec!["'self'".into()],
             upgrade_insecure_requests: false,
+            report_only: false,
         }
     }
 
@@ -229,10 +237,19 @@ pub async fn security_headers_middleware(
     let mut response = next.run(req).await;
     let headers = response.headers_mut();
 
+    // A response that brings its own policy keeps it: a proxied page or a
+    // handler that knows what its page loads.
+    let has_own_policy = headers.contains_key(CONTENT_SECURITY_POLICY)
+        || headers.contains_key(CONTENT_SECURITY_POLICY_REPORT_ONLY);
     // Use the nonce to build the CSP
     let csp_value = engine.security.csp.to_header_value(Some(nonce.as_str()));
-    if let Ok(header) = HeaderValue::from_str(&csp_value) {
-        headers.insert(CONTENT_SECURITY_POLICY, header);
+    if let (false, Ok(header)) = (has_own_policy, HeaderValue::from_str(&csp_value)) {
+        let name = if engine.security.csp.report_only {
+            CONTENT_SECURITY_POLICY_REPORT_ONLY
+        } else {
+            CONTENT_SECURITY_POLICY
+        };
+        headers.insert(name, header);
     }
 
     // Other security headers

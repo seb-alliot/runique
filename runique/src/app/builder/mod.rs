@@ -5,9 +5,9 @@ mod checks;
 mod routes;
 mod start;
 mod static_files;
-mod templates;
 #[cfg(feature = "subprocess")]
 mod subprocess;
+mod templates;
 
 use std::marker::PhantomData;
 
