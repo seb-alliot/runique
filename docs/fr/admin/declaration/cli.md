@@ -97,8 +97,8 @@ urlpatterns! {
 
 - `name` et `for_model` sont obligatoires ; le modèle doit être enregistré dans l'admin.
 - Sans `overrides`, la page s'ajoute (`AdminView::Standalone`), autant que vous voulez par modèle.
-- `overrides = AdminView::Detail` remplace la page de détail du modèle : les liens « voir » de la liste mènent à votre route. Le chemin doit contenir exactement un segment `{id}`, et rien d'autre. C'est la seule page qui se remplace par une route ; les autres se remplacent par un template (voir [Surcharge](/docs/fr/admin/template-surcharge)).
-- La route garde son propre chemin, hors du préfixe de l'admin, et ne doit chevaucher ni une route publique ni l'espace de l'admin.
+- `overrides = AdminView::Detail` remplace la page de détail du modèle : les liens « voir » de la liste mènent à votre route. Le chemin doit contenir exactement un segment `{id}`, sans autre paramètre que `{lang}` si le site utilise `.with_lang(vec![…])` : les liens de l'admin prennent alors la langue affichée. C'est la seule page qui se remplace par une route ; les autres se remplacent par un template (voir [Surcharge](/docs/fr/admin/template-surcharge)).
+- La route garde son propre chemin, hors du préfixe de l'admin, et ne doit chevaucher ni une route publique ni l'espace de l'admin. Avec `.with_lang(vec![…])`, `{lang}` ne vaut que les langues du site : une route publique `/{lang}` laisse `/stats` libre, pas `/fr`.
 - Accès : connecté avec accès à l'admin → votre handler ; connecté sans accès → renvoyé vers `/` avec un message, session gardée ; anonyme → `/` (ou la connexion de l'admin s'il venait de l'admin). Le préfixe de l'admin n'est jamais révélé à un inconnu.
 - La protection ne vérifie que l'**accès à l'admin**. Ce que votre handler lit ou écrit passe par la porte, comme dans le reste du framework : voir [Permissions](/docs/fr/admin/permission).
 

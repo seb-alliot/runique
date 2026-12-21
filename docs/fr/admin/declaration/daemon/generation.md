@@ -51,12 +51,12 @@ Les groupes sont servis par le framework. Les enregistrer toi-même est refusé.
 
 ### Sur le staging
 
-Le chemin de l'admin ne peut pas être vide, et tu ne peux pas déclarer de routes admin dans `urlpatterns!` si l'admin est désactivé.
+Le chemin de l'admin ne peut pas être vide ni contenir de paramètre (`{lang}` compris), et tu ne peux pas déclarer de routes admin dans `urlpatterns!` si l'admin est désactivé.
 
 Chaque route admin déclarée doit :
 
 - viser un modèle enregistré
-- avoir un chemin absolu, avec un seul segment `{id}` et rien d'autre si elle remplace le détail
+- avoir un chemin absolu, avec un seul segment `{id}` si elle remplace le détail, et `{lang}` pour seul autre paramètre permis, avec `.with_lang(vec![…])`
 - ne chevaucher ni une route publique ni l'espace de l'admin
 - n'être déclarée qu'une fois, chemin comme nom
 

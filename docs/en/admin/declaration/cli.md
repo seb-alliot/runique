@@ -97,8 +97,8 @@ urlpatterns! {
 
 - `name` and `for_model` are required; the model must be registered in the admin.
 - Without `overrides`, the page is added (`AdminView::Standalone`), as many as you like per model.
-- `overrides = AdminView::Detail` replaces the model's detail page: the list's "view" links lead to your route. The path must hold exactly one `{id}` segment, and nothing else. It is the only page replaced by a route; the others are replaced by a template (see [Template override](/docs/en/admin/template-surcharge)).
-- The route keeps its own path, outside the admin prefix, and must overlap neither a public route nor the admin's namespace.
+- `overrides = AdminView::Detail` replaces the model's detail page: the list's "view" links lead to your route. The path must hold exactly one `{id}` segment, with no other parameter than `{lang}` when the site uses `.with_lang(vec![…])`: the admin's links then take the language shown. It is the only page replaced by a route; the others are replaced by a template (see [Template override](/docs/en/admin/template-surcharge)).
+- The route keeps its own path, outside the admin prefix, and must overlap neither a public route nor the admin's namespace. With `.with_lang(vec![…])`, `{lang}` only stands for the site's languages: a public `/{lang}` route leaves `/stats` free, not `/fr`.
 - Access: signed in with admin access → your handler; signed in without it → sent to `/` with a notice, session kept; anonymous → `/` (or the admin login when coming from the admin). The admin prefix is never shown to a stranger.
 - The protection only checks **admin access**. What your handler reads or writes goes through the gate, as everywhere in the framework: see [Permissions](/docs/en/admin/permission).
 

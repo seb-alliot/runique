@@ -53,7 +53,7 @@ fn every_registered_model_passes_the_boot_checks() {
 
 - the admin path isn't empty;
 - admin routes declared in `urlpatterns!` while the admin is disabled: refused;
-- each declared admin route targets a registered model, has an absolute path (exactly one `{id}` segment, and nothing else, to replace the detail), overlaps neither a public route nor the admin's namespace, is declared once (path and name), and a view is replaced only once.
+- each declared admin route targets a registered model, has an absolute path (exactly one `{id}` segment to replace the detail, with `{lang}` as the only other parameter allowed, with `.with_lang(vec![…])`), overlaps neither a public route nor the admin's namespace, is declared once (path and name), and a view is replaced only once.
 
 ### Elsewhere at boot
 

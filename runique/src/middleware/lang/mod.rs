@@ -3,10 +3,12 @@
 //! else the one of its `Accept-Language` header.
 mod routes;
 
+#[cfg(feature = "admin")]
+pub(crate) use routes::LANG_SEGMENT;
 #[doc(hidden)]
 pub use routes::SiteLangs;
 pub use routes::{Alternate, LangRoute};
-pub(crate) use routes::{LANG_SEGMENT, lang_position, lang_route_middleware};
+pub(crate) use routes::{lang_position, lang_route_middleware};
 
 use std::sync::Arc;
 

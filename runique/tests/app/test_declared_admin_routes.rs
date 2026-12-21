@@ -465,6 +465,59 @@ async fn a_detail_override_replaces_the_generated_page() {
     );
 }
 
+/// On a site of several languages, with its home page at `/{lang}`: the admin
+/// routes at one segment are served, and the rows link to the override in the
+/// language chosen.
+#[tokio::test]
+#[serial]
+async fn admin_routes_live_beside_a_home_page_by_language() {
+    let routes = runique::urlpatterns! {
+        "/{lang}" => get(|| async { "home" }), name = "declared_test_lang_home",
+        "/sign-in/{n}" => get(sign_in), name = "declared_test_lang_sign_in",
+        admin "/stats" => get(|| async { "stats" }),
+            name = "declared_test_lang_stats",
+            for_model = runique::auth::user::Entity,
+        admin "/{lang}/accounts/{id}" => get(|| async { runique::translation::current_lang().code() }),
+            name = "declared_test_lang_detail",
+            for_model = runique::auth::user::Entity,
+            overrides = runique::admin::AdminView::Detail,
+    };
+    let dbc = db::fresh_db().await;
+    seed(&dbc).await;
+    let mut config = RuniqueConfig::from_env();
+    config.dev = true;
+    let app = RuniqueApp::builder(config)
+        .with_database(dbc)
+        .routes(routes)
+        .static_files(|s| s.enabled(false))
+        .middleware(|m| m.with_lang(vec!["en", "fr"]))
+        .with_admin(|a| a.path("/secret-admin"))
+        .build()
+        .await
+        .expect("app");
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, app.router).await.unwrap() });
+
+    let client = signed_in(&base, SUPERUSER).await;
+    assert_eq!(text(&client, format!("{base}/stats")).await, "stats");
+    assert_eq!(text(&client, format!("{base}/fr")).await, "home");
+    for code in ["fr", "en"] {
+        let list = client
+            .get(format!("{base}/secret-admin/users/list"))
+            .header(reqwest::header::ACCEPT_LANGUAGE, code)
+            .send()
+            .await
+            .unwrap()
+            .text()
+            .await
+            .unwrap();
+        let link = format!("/{code}/accounts/{}", pk(ADMIN));
+        assert!(list.contains(&link), "{link}");
+        assert_eq!(text(&client, format!("{base}{link}")).await, code);
+    }
+}
+
 // ── Build checks ───────────────────────────────────────────────────────────
 
 /// An admin route can't take a name a public route already holds.

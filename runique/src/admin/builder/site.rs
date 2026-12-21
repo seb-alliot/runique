@@ -1,5 +1,5 @@
 //! Every registered `ModelAdmin`, whatever its model.
-use std::collections::HashMap;
+use std::{collections::HashMap, sync::Arc};
 
 use sea_orm::{DbErr, IntoActiveModel};
 
@@ -11,6 +11,7 @@ use crate::{
     admin::{router::AdminView, template::ModelTemplates},
     auth::{current_user::CurrentUser, meta::ModelMeta, user},
     forms::{FormEntity, RuniqueForm},
+    middleware::lang::SiteLangs,
     translation::t,
     utils::aliases::ADb,
 };

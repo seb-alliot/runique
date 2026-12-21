@@ -194,17 +194,17 @@ mod tests {
 
         let paths = AdminPaths::new("/admin");
         let mut site = AdminSite::default();
+        site.override_view(
+            "notes".into(),
+            AdminView::Detail,
+            "/{lang}/notes/{id}".into(),
+        );
         site.site_langs = Some(Arc::new(SiteLangs::new(
             Lang::Fr,
             vec![Lang::En],
             &[],
             None,
         )));
-        site.override_view(
-            "notes".into(),
-            AdminView::Detail,
-            "/{lang}/notes/{id}".into(),
-        );
         // German isn't one of the site's: its own language instead.
         for (shown, path) in [
             (Lang::En, "/en/notes/3"),
