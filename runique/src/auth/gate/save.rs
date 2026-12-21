@@ -556,7 +556,18 @@ fn missing_required<E: ModelMeta>(model: &E::ActiveModel) -> Result<(), FieldErr
 
 /// A value as the trace shows it: text without its quotes.
 fn shown(value: &Value) -> String {
+    let is_temporal = matches!(
+        value,
+        Value::ChronoDate(_)
+            | Value::ChronoTime(_)
+            | Value::ChronoDateTime(_)
+            | Value::ChronoDateTimeUtc(_)
+            | Value::ChronoDateTimeLocal(_)
+            | Value::ChronoDateTimeWithTimeZone(_)
+    );
     match sea_value_to_json_value(value) {
+        // sea-query gives a date or a time as SQL writes it, in quotes.
+        serde_json::Value::String(text) if is_temporal => text.trim_matches('\'').to_string(),
         serde_json::Value::String(text) => text,
         other => other.to_string(),
     }
@@ -2027,6 +2038,26 @@ mod tests {
         assert_eq!(shown(&Value::Bool(Some(true))), "true");
         assert_eq!(shown(&Value::Int(None)), "null");
         assert_eq!(shown(&Value::String(None)), "null");
+    }
+
+    /// The key of a row is read back from this text: a quote around its date
+    /// would name no row.
+    #[test]
+    fn shown_gives_a_date_or_a_time_without_the_quotes_of_sql() {
+        let date = chrono::NaiveDate::from_ymd_opt(2026, 12, 20).unwrap();
+        let time = chrono::NaiveTime::from_hms_opt(8, 30, 0).unwrap();
+        for value in [
+            Value::from(date),
+            Value::from(time),
+            Value::from(date.and_time(time)),
+            Value::from(date.and_time(time).and_utc()),
+        ] {
+            let text = shown(&value);
+            assert!(!text.contains('\''), "{text}");
+        }
+        assert_eq!(shown(&Value::from(date)), "2026-12-20");
+        assert_eq!(shown(&Value::ChronoDate(None)), "null");
+        assert_eq!(shown(&Value::from("'quoted'".to_string())), "'quoted'");
     }
 
     fn ticket_row(id: i32) -> ticket::Model {
