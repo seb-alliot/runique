@@ -1858,11 +1858,13 @@ mod tests {
         assert_eq!(page.rows[0]["access_type"], "OPEN");
         assert_eq!(page.rows[0]["guild_id"], serde_json::json!(keys[2]));
 
-        let proof = authorize_view::<guild::Entity>(&ctx, keys[1].clone()).unwrap();
+        let closed = keys.swap_remove(1);
+        let shown_key = serde_json::json!(closed);
+        let proof = authorize_view::<guild::Entity>(&ctx, closed).unwrap();
         let entry = admin.fetch_detail(&db, &proof).await.unwrap().unwrap();
         assert_eq!(
             entry,
-            serde_json::json!({ "guild_id": keys[1], "access_type": "CLOSED", "kind": "B" })
+            serde_json::json!({ "guild_id": shown_key, "access_type": "CLOSED", "kind": "B" })
         );
     }
 }
