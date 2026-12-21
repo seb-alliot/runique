@@ -672,7 +672,10 @@ fn a_key_is_read_back_with_its_columns_and_actions() {
         read_keys(
             r#".name("fk").from(Alias::new("t"), Alias::new("a")).to(Alias::new("p"), Alias::new("c")).on_delete(ForeignKeyAction::Restrict).on_update(ForeignKeyAction::Cascade)"#
         ),
-        [fk("a", "p", "c", FkAction::Restrict, FkAction::Cascade)]
+        [ParsedFk {
+            name: Some("fk".into()),
+            ..fk("a", "p", "c", FkAction::Restrict, FkAction::Cascade)
+        }]
     );
     assert_eq!(
         read_keys(
@@ -692,7 +695,10 @@ fn a_key_with_less_than_everything_is_read_with_its_defaults_or_not_at_all() {
         read_keys(
             r#".name("fk").from(Alias::new("t"), Alias::new("a")).to(Alias::new("p"), Alias::new("c"))"#
         ),
-        [fk("a", "p", "c", FkAction::NoAction, FkAction::NoAction)]
+        [ParsedFk {
+            name: Some("fk".into()),
+            ..fk("a", "p", "c", FkAction::NoAction, FkAction::NoAction)
+        }]
     );
     assert_eq!(
         read_keys(

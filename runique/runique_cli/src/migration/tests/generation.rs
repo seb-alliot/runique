@@ -48,6 +48,11 @@ fn steps(body: &str) -> Vec<String> {
     let mut found: Vec<(usize, String)> = Vec::new();
     for (start, skip, keep, verb) in STATEMENTS {
         for (at, _) in body.match_indices(start) {
+            // The primary key of several columns, inside its table: no
+            // statement of its own.
+            if body[..at].ends_with(".primary_key(") {
+                continue;
+            }
             found.push((at, format!("{verb} {}", names(at, skip, keep))));
         }
     }
@@ -997,7 +1002,8 @@ on_every_engine!(a_key_dropped_is_added_again_by_its_way_back);
 // of the built one; the snapshot keeps it, so the next run has nothing to do.
 fn a_key_is_created_under_the_name_it_is_given(engine: &TestEngine) {
     let dir = TempDir::new();
-    let table = "t".repeat(50);
+    // The built name of the key is too long, the one of its index just fits.
+    let table = "t".repeat(49);
     let named = format!(
         r#"model! {{ Post, table: "{table}", pk: id => i32, {{ author_id: int [required] }}, relations: {{ belongs_to: users via author_id [cascade] as "posts_authorId_fkey" }} }}"#
     );
@@ -1062,7 +1068,7 @@ fn a_named_key_keeps_its_name_when_its_table_is_renamed(engine: &TestEngine) {
     );
     let renamed = model(r#""articles", changed_from: "posts""#);
     write_and_run(&entities, &path, &[("post", &renamed)], false, engine);
-    let (up, _) = both(&migration(&path, "alter_articles_table"));
+    let (up, _) = both(&migration(&path, "rename_articles_table"));
     assert_eq!(up[0], "rename table posts articles");
     assert!(up.iter().all(|step| !step.contains("key")), "{up:?}");
 }
@@ -1072,12 +1078,12 @@ on_every_engine!(a_named_key_keeps_its_name_when_its_table_is_renamed);
 
 fn day_stats(key: &str, more: &str) -> String {
     format!(
-        r#"model! {{ DayStat, table: "day_stats", columns: camelCase, pk: ({key}), {{ day: date [required], guild_id: text [required], total: int [required]{more} }}, relations: {{ belongs_to: owner via guild_id [cascade] }} }}"#
+        r#"model! {{ DayStat, table: "day_stats", columns: camelCase, pk: ({key}), {{ day: date [required], guild_id: int [required], total: int [required]{more} }}, relations: {{ belongs_to: owner via guild_id [cascade] }} }}"#
     )
 }
 
 const GUILDS: &str =
-    r#"model! { Owner, table: "guilds", pk: id => string, { name: text [required] } }"#;
+    r#"model! { Owner, table: "guilds", pk: id => i32, { name: text [required] } }"#;
 
 // The key is the table's, in the order the model gives; its first column
 // needs no index of its own for the foreign key. The snapshot keeps it: the
@@ -1105,7 +1111,7 @@ fn a_key_of_several_columns_is_created_and_read_back(engine: &TestEngine) {
     let wider = day_stats("guild_id, day", ", note: text [nullable]");
     write_and_run(&entities, &path, &[("day_stat", &wider)], false, engine);
     let (up, _) = both(&migration(&path, "alter_day_stats_table"));
-    assert_eq!(up, ["add note"]);
+    assert_eq!(up, ["add column note"]);
 }
 on_every_engine!(a_key_of_several_columns_is_created_and_read_back);
 
@@ -1128,10 +1134,10 @@ on_every_engine!(a_foreign_key_further_in_the_key_has_its_index);
 // that changes is refused, forced or not, and nothing is written.
 fn a_changed_key_of_several_columns_is_refused(engine: &TestEngine) {
     for (key, now) in [
-        ("day, guild_id", "day (Date), guildId (String)"),
+        ("day, guild_id", "day (Date), guildId (Integer)"),
         (
             "guild_id, day, total",
-            "guildId (String), day (Date), total (Integer)",
+            "guildId (Integer), day (Date), total (Integer)",
         ),
         ("", "id (Integer)"),
     ] {
@@ -1152,7 +1158,7 @@ fn a_changed_key_of_several_columns_is_refused(engine: &TestEngine) {
                 tf(
                     runique_i18n::keys::cli::makemigrations::error::PRIMARY_KEY_CHANGED,
                     &[&format!(
-                        "  day_stats: guildId (String), day (Date) -> {now}"
+                        "  day_stats: guildId (Integer), day (Date) -> {now}"
                     )]
                 )
             );
