@@ -26,6 +26,7 @@ pub const SIMPLE_TEMPLATES: &[(&str, &str)] = tpls![
     ("csrf.html", "csrf/csrf.html"),
     ("csrf_js.html", "csrf/csrf_js.html"),
     ("csp.html", "csp/csp.html"),
+    ("hreflang.html", "hreflang/hreflang.html"),
     ("js_files.html", "asset/js.html"),
 ];
 

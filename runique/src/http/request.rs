@@ -22,7 +22,10 @@ use crate::{
         traits::runique_form::RuniqueForm,
     },
     http::{og_image::resolve_og_image, url_params::UrlParams},
-    middleware::security::{anti_bot::HoneypotFieldName, csrf::log_refusal},
+    middleware::{
+        lang::LangRoute,
+        security::{anti_bot::HoneypotFieldName, csrf::log_refusal},
+    },
     schema::pk::Pk,
     security::{constants::CSRF_TOKEN_KEY, csp_nonce::CspNonce, csrf::CsrfToken},
     templates::loader::TemplateLoader,
@@ -161,6 +164,11 @@ where
         context.insert("og_image", &og_image);
 
         context.insert("current_path", parts.uri.path());
+
+        // Only on a `{lang}` route: `{% hreflang %}` fails without it.
+        if let Some(route) = parts.extensions.get::<LangRoute>() {
+            context.insert("hreflang", &route.alternates(public_url));
+        }
 
         let raw_query = parts.uri.query().unwrap_or_default().to_string();
         let query = serde_urlencoded::from_str::<StrMap>(&raw_query).unwrap_or_default();

@@ -43,12 +43,7 @@ pub async fn inject_globals(request: &mut Request) {
             .await
             .unwrap_or(None);
 
-    // A language in the URL wins, so a shared link shows what it was shared for.
-    let lang = match request.path_params.get("lang").map(|l| l.as_str()) {
-        Some("fr") => "fr",
-        Some("en") => "en",
-        _ => lang::visitor_lang(&request.headers),
-    };
+    let lang = lang::visitor_lang();
 
     context_update!(request =>{
         "runique_release" => &release,

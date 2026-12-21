@@ -74,6 +74,7 @@
         <link rel="stylesheet" href="{% static "css/inline.css" %}">
     {% endblock %}
     <link rel="icon" type="image/x-icon" href="{{ icon_image }}">
+    {% if hreflang is defined %}{% hreflang %}{% endif %}
 </head>
 <body>
     {% if debug %}

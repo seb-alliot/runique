@@ -2,7 +2,7 @@
 //! cookie: `set_lang` is global to the process, so one visitor would switch it
 //! for everyone.
 use runique::{
-    axum::http::{HeaderMap, HeaderValue, header},
+    axum::http::{HeaderValue, header},
     prelude::*,
 };
 
@@ -10,25 +10,18 @@ use crate::entities::{doc_page, doc_section};
 
 const ONE_YEAR: u32 = 31_536_000;
 
-/// Only ever `"fr"` or `"en"`: the cookie is the client's to write, and this
-/// value reaches templates and SQL filters.
-pub fn visitor_lang(headers: &HeaderMap) -> &'static str {
-    let chosen = headers
-        .get_all(header::COOKIE)
-        .iter()
-        .filter_map(|value| value.to_str().ok())
-        .flat_map(|value| value.split(';'))
-        .find_map(|pair| pair.trim().strip_prefix("lang="));
-    if chosen == Some("fr") { "fr" } else { "en" }
+/// The language Runique answers in: the address, the `lang` cookie, then the
+/// browser. Only ever `"fr"` or `"en"`, the two this site is written in.
+pub fn visitor_lang() -> &'static str {
+    match current_lang() {
+        Lang::Fr => "fr",
+        _ => "en",
+    }
 }
 
 /// `en` or `fr`, for the visitor's language.
-pub fn msg(headers: &HeaderMap, en: &'static str, fr: &'static str) -> &'static str {
-    if visitor_lang(headers) == "fr" {
-        fr
-    } else {
-        en
-    }
+pub fn msg(en: &'static str, fr: &'static str) -> &'static str {
+    if visitor_lang() == "fr" { fr } else { en }
 }
 
 /// `clean()` has no access to the request, so its errors are written in English
@@ -64,8 +57,8 @@ fn clean_error_fr(en: &str) -> Option<&'static str> {
     })
 }
 
-pub fn localize_errors(form: &mut Forms, headers: &HeaderMap) {
-    if visitor_lang(headers) != "fr" {
+pub fn localize_errors(form: &mut Forms) {
+    if visitor_lang() != "fr" {
         return;
     }
     for field in form.fields.values_mut() {
@@ -106,10 +99,22 @@ fn course_path_in_language(path: &str, lang: &str) -> Option<String> {
     })
 }
 
+/// The home page (`/{lang}`) in `lang`.
+fn home_in_language(path: &str, lang: &str) -> Option<String> {
+    let code = path.strip_prefix('/')?;
+    Lang::available()
+        .iter()
+        .any(|known| known.code() == code)
+        .then(|| format!("/{lang}"))
+}
+
 /// The same page in `lang` for pages whose language is in their URL. Doc pages
 /// don't always have the same name in both languages: without an equivalent,
 /// the section, then the documentation's index.
 async fn path_in_language(path: &str, lang: &str, request: &Request) -> String {
+    if let Some(home) = home_in_language(path, lang) {
+        return home;
+    }
     if path == "/readme/fr" || path == "/readme/en" {
         return format!("/readme/{lang}");
     }
@@ -172,22 +177,15 @@ pub async fn switch_language(code: &str, next: Option<&str>, request: &Request) 
 
 #[cfg(test)]
 mod tests {
+    use runique::translation::with_lang;
+
     use super::*;
 
-    fn headers(cookie: &str) -> HeaderMap {
-        let mut map = HeaderMap::new();
-        map.insert(header::COOKIE, HeaderValue::from_str(cookie).unwrap());
-        map
-    }
-
-    #[test]
-    fn the_cookie_only_selects_french_or_english() {
-        assert_eq!(visitor_lang(&headers("lang=fr")), "fr");
-        assert_eq!(visitor_lang(&headers("id=abc; lang=fr")), "fr");
-        assert_eq!(visitor_lang(&headers("lang=en")), "en");
-        assert_eq!(visitor_lang(&headers("lang=<script>")), "en");
-        assert_eq!(visitor_lang(&headers("id=abc")), "en");
-        assert_eq!(visitor_lang(&HeaderMap::new()), "en");
+    #[tokio::test]
+    async fn the_language_is_the_one_runique_answers_in() {
+        for (lang, code) in [(Lang::Fr, "fr"), (Lang::En, "en"), (Lang::De, "en")] {
+            assert_eq!(with_lang(lang, async { visitor_lang() }).await, code);
+        }
     }
 
     #[test]
@@ -206,6 +204,15 @@ mod tests {
             assert_eq!(local_path(Some(refused)), "/", "{refused:?}");
         }
         assert_eq!(local_path(None), "/");
+    }
+
+    #[test]
+    fn the_home_page_is_swapped_to_the_other_language() {
+        assert_eq!(home_in_language("/fr", "en").as_deref(), Some("/en"));
+        assert_eq!(home_in_language("/de", "fr").as_deref(), Some("/fr"));
+        for other in ["/", "/about", "/fr/x", "/readme/fr"] {
+            assert_eq!(home_in_language(other, "en"), None, "{other}");
+        }
     }
 
     #[test]

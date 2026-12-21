@@ -235,6 +235,7 @@ impl<PU, RT, LG, PR, DB, SD> RuniqueAppBuilder<(PU, RT, LG, PR, DB, SD)> {
     {
         let routes = routes.into();
         self.root_free = routes.root_is_free();
+        self.middleware.lang_home = routes.lang_home();
         self.router = Some(routes.router);
         #[cfg(feature = "admin")]
         self.admin.public_route_paths.extend(routes.public_paths);

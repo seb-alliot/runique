@@ -594,6 +594,7 @@ pub const ALL: &[&str] = &[
     self::framework::build::error::ADMIN_OVERRIDE_UNKNOWN_VARIABLE,
     self::framework::build::error::ADMIN_OVERRIDE_UNSAFE_CHAR,
     self::framework::build::error::ADMIN_PREFIX_EMPTY,
+    self::framework::build::error::ADMIN_PREFIX_PARAMETER,
     self::framework::build::error::ADMIN_RANK_FLAG_IN_FIELDS,
     self::framework::build::error::ADMIN_REQUIRED_MISSING,
     self::framework::build::error::ADMIN_REQUIRED_READONLY,

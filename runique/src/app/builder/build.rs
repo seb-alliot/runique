@@ -40,8 +40,13 @@ impl<P> RuniqueAppBuilder<P> {
         let log_guards = start_logging(&mut self.config);
         // The project's own translations, before anything is said in its
         // language: the checks below answer in it.
-        load_project_locales(self.config.lang.as_deref())?;
+        self.middleware.project_langs = load_project_locales(self.config.lang.as_deref())?;
         check_timezone(&self.config.timezone)?;
+        self.config.site_langs = self.middleware.site_langs()?;
+        #[cfg(feature = "admin")]
+        {
+            self.admin.site.site_langs = self.config.site_langs.clone();
+        }
 
         self.validate()?;
         if !self.all_ready() {
@@ -109,10 +114,12 @@ impl<P> RuniqueAppBuilder<P> {
         add_urls(&engine);
 
         let router = self.router.unwrap_or_default();
+        // A home page written with `{lang}` takes `/`: no welcome page there.
+        let has_home = config.site_langs.as_ref().is_some_and(|s| s.has_home());
         let router = routes::welcome_page(
             router,
             config.dev,
-            self.root_free,
+            self.root_free && !has_home,
             self.password_reset.as_ref(),
         );
         #[cfg(feature = "admin")]

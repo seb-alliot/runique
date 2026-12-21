@@ -58,7 +58,7 @@ pub async fn handle_delete_account(
     let mut form = match ValidationForm::try_form(form, request).await {
         Ok(validated) => validated.into_form(),
         Err(mut form) => {
-            localize_errors(form.forms_mut(), &request.headers);
+            localize_errors(form.forms_mut());
             let open = form.is_submitted();
             return render_profile(request, form, open).await;
         }
@@ -75,7 +75,6 @@ pub async fn handle_delete_account(
         .filter(|account| account.id == user_id);
     let Some(account) = account else {
         let error = msg(
-            &request.headers,
             "Wrong password: your account was not deleted.",
             "Mot de passe incorrect : votre compte n'a pas été supprimé.",
         );
@@ -88,7 +87,6 @@ pub async fn handle_delete_account(
     // dirigeant while admins remain.
     if !matches!(Rang::from(&account), Rang::Lambda) {
         let error = msg(
-            &request.headers,
             "A team account cannot delete itself: ask a dirigeant.",
             "Un compte de l'équipe ne peut pas se supprimer lui-même : adressez-vous à un dirigeant.",
         );
@@ -109,7 +107,6 @@ pub async fn handle_delete_account(
         Ok(result) if result.rows_affected == 1 => {}
         Ok(_) => {
             let error = msg(
-                &request.headers,
                 "Your account could not be deleted, try again later.",
                 "Votre compte n'a pas pu être supprimé, réessayez plus tard.",
             );
@@ -128,6 +125,6 @@ pub async fn handle_delete_account(
         tracing::warn!(error = %e, "account deletion: sessions not all closed");
     }
     logout(&request.session, None).await?;
-    success!(request.notices => msg(&request.headers, "Your account has been deleted.", "Votre compte a été supprimé."));
+    success!(request.notices => msg("Your account has been deleted.", "Votre compte a été supprimé."));
     Ok(Redirect::to("/").into_response())
 }

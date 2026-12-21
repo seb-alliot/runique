@@ -515,6 +515,17 @@ impl Lang {
     /// and only its first few entries are read.
     #[must_use]
     pub fn from_accept_language(header: &str) -> Option<Lang> {
+        Self::accepted(header, |_| true)
+    }
+
+    /// [`Lang::from_accept_language`], among `allowed` only: `de, fr;q=0.8`
+    /// is French for a site in French and English.
+    #[must_use]
+    pub fn from_accept_language_among(header: &str, allowed: &[Lang]) -> Option<Lang> {
+        Self::accepted(header, |lang| allowed.contains(&lang))
+    }
+
+    fn accepted(header: &str, allowed: impl Fn(Lang) -> bool) -> Option<Lang> {
         let registry = registry();
         let mut wanted: Vec<(u16, usize)> = header
             .split(',')
@@ -527,7 +538,10 @@ impl Lang {
                 if quality == 0 {
                     return None;
                 }
-                registry.position(&normalize(tag)).map(|at| (quality, at))
+                registry
+                    .position(&normalize(tag))
+                    .filter(|at| allowed(Lang::from_index(*at)))
+                    .map(|at| (quality, at))
             })
             .collect();
         // Stable: at the same weight, the order of the header decides.

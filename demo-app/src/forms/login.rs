@@ -1,4 +1,4 @@
-use runique::{axum::http::HeaderMap, prelude::*};
+use runique::prelude::*;
 use serde::Serialize;
 
 use crate::backend::lang::visitor_lang;
@@ -25,8 +25,8 @@ impl FormAccess for LoginForm {
 impl RuniqueForm for LoginForm {}
 
 impl LoginForm {
-    pub fn in_language(mut self, headers: &HeaderMap) -> Self {
-        if visitor_lang(headers) == "fr" {
+    pub fn in_language(mut self) -> Self {
+        if visitor_lang() == "fr" {
             self.forms_mut()
                 .field_label("username", "Nom d'utilisateur")
                 .field_label("password", "Mot de passe");

@@ -67,8 +67,12 @@ impl AdminPaths {
     /// so every link and redirect to a row goes through here.
     pub(crate) fn detail_of(&self, site: &AdminSite, key: &str, id: &str) -> String {
         match site.overridden_path(key, AdminView::Detail) {
-            // Checked at boot: `{id}` is the route's only parameter.
-            Some(path) => fill(path, &[("id", id)]),
+            // Checked at boot: `{id}` is the route's only parameter, with
+            // `{lang}` on a site of several languages.
+            Some(path) => match &site.site_langs {
+                Some(langs) => fill(path, &[("lang", langs.address_lang().code()), ("id", id)]),
+                None => fill(path, &[("id", id)]),
+            },
             None => fill(&self.detail, &[("resource", key), ("id", id)]),
         }
     }
@@ -177,6 +181,39 @@ mod tests {
             paths.history_with(&[("resource", "notes"), ("object", "a&b")]),
             "/admin/history?resource=notes&object=a%26b"
         );
+    }
+
+    #[tokio::test]
+    async fn a_detail_by_language_is_written_in_the_one_shown() {
+        use std::sync::Arc;
+
+        use crate::{
+            middleware::lang::SiteLangs,
+            translation::{Lang, with_lang},
+        };
+
+        let paths = AdminPaths::new("/admin");
+        let mut site = AdminSite::default();
+        site.site_langs = Some(Arc::new(SiteLangs::new(
+            Lang::Fr,
+            vec![Lang::En],
+            &[],
+            None,
+        )));
+        site.override_view(
+            "notes".into(),
+            AdminView::Detail,
+            "/{lang}/notes/{id}".into(),
+        );
+        // German isn't one of the site's: its own language instead.
+        for (shown, path) in [
+            (Lang::En, "/en/notes/3"),
+            (Lang::Fr, "/fr/notes/3"),
+            (Lang::De, "/fr/notes/3"),
+        ] {
+            let written = with_lang(shown, async { paths.detail_of(&site, "notes", "3") }).await;
+            assert_eq!(written, path);
+        }
     }
 
     #[test]

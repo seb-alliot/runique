@@ -79,8 +79,13 @@ pub struct MiddlewareStaging {
     pub(crate) trusted_proxies_config: Option<TrustedProxiesConfig>,
     /// Anti-bot honeypot middleware (false by default)
     pub(crate) anti_bot: bool,
-    /// Each visitor in the language of its browser (false by default)
-    pub(crate) lang: bool,
+    /// Each visitor in the language of its browser, among these codes; empty
+    /// for every loaded one (`None` by default: one language for all)
+    pub(crate) lang: Option<Vec<String>>,
+    /// The languages of the project's `locales/` folder
+    pub(crate) project_langs: Vec<crate::translation::Lang>,
+    /// The home page's route when it is written with `{lang}`
+    pub(crate) lang_home: Option<String>,
 }
 
 impl MiddlewareStaging {
@@ -111,7 +116,9 @@ impl MiddlewareStaging {
             permissions_policy: None,
             trusted_proxies_config: None,
             anti_bot: false,
-            lang: false,
+            lang: None,
+            project_langs: Vec::new(),
+            lang_home: None,
         }
     }
 
@@ -157,7 +164,9 @@ impl MiddlewareStaging {
             permissions_policy: None,
             trusted_proxies_config: None,
             anti_bot: false,
-            lang: false,
+            lang: None,
+            project_langs: Vec::new(),
+            lang_home: None,
         }
     }
 
@@ -356,15 +365,34 @@ impl MiddlewareStaging {
         self
     }
 
-    /// Answers each visitor in the language of its browser.
+    /// Answers each visitor in the language of its browser, among `langs`.
     ///
-    /// The `Accept-Language` header of the request picks the language, among
-    /// Runique's and the ones of the project's `locales/` folder; when none
-    /// of them is asked for, the application's own language stays (the one
-    /// of `.with_lang()` or of `LANG` in the `.env`). Without this call, every
-    /// visitor gets the application's language.
-    pub fn with_lang(mut self) -> Self {
-        self.lang = true;
+    /// The `Accept-Language` header of the request picks the language; when
+    /// none of `langs` is asked for, the application's own stays (the one of
+    /// the builder's `.with_lang()` or of `LANG` in the `.env`), which counts
+    /// even left out of the list. `vec![]` lists none: every loaded language
+    /// is served, Runique's and the ones of the project's `locales/` folder.
+    /// A code no loaded language answers to stops the start.
+    ///
+    /// A `lang` cookie holding one of the site's codes (`lang=en`) comes before
+    /// the browser: the project writes it when a visitor picks a language.
+    ///
+    /// On a route written with `{lang}`, the address picks the language
+    /// before the cookie and the browser, and a language the site doesn't have is a 404.
+    /// `{% link %}` writes such a route in the language being answered, unless
+    /// the tag gives a `lang`; `{% hreflang %}` links the page in the others.
+    /// With a home page at `/{lang}` declared in `urlpatterns!` and no route
+    /// at `/`, `/` redirects to it in the visitor's language. With `vec![]`,
+    /// `{lang}` takes the languages of the `locales/` folder, or every loaded
+    /// one without a folder.
+    ///
+    /// Without this call, every visitor gets the application's language.
+    ///
+    /// ```rust,ignore
+    /// .middleware(|m| m.with_lang(vec!["fr", "en", "de"]))
+    /// ```
+    pub fn with_lang(mut self, langs: Vec<&str>) -> Self {
+        self.lang = Some(langs.into_iter().map(str::to_string).collect());
         self
     }
 

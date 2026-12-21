@@ -128,7 +128,7 @@ fn engines_markdown(compose: &str, lang: &str) -> String {
 
 pub async fn compatibility_page(request: &mut Request) -> AppResult<Response> {
     inject_globals(request).await;
-    let lang = visitor_lang(&request.headers);
+    let lang = visitor_lang();
     let text = if lang == "fr" { TEXT_FR } else { TEXT_EN };
     let markdown = format!(
         "{}{}{text}",

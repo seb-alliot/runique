@@ -1,13 +1,19 @@
 //! Global registration of Tera filters/functions: `register_asset_filters` and `| markdown` filter.
+use std::sync::Arc;
+
 use chrono::{DateTime, NaiveDateTime, NaiveTime};
 use pulldown_cmark::{Options, Parser, html};
 use tera::{Error, Filter, Kwargs, State, Tera, TeraResult, Value, escape_html};
 
 use crate::{
     config::env::css_token,
-    middleware::CsrfTokenFunction,
+    middleware::{CsrfTokenFunction, lang::SiteLangs},
     security::sanitizer::{sanitize_markdown, sanitize_rich, sanitize_strict},
-    templates::{contrib::register_contrib, form::FormFilter, url::LinkFunction},
+    templates::{
+        contrib::register_contrib,
+        form::FormFilter,
+        url::{LangLinkFunction, LinkFunction},
+    },
     utils::aliases::{ARlockmap, StrMap},
 };
 
@@ -220,6 +226,12 @@ fn integrity_filter(hashes: StrMap) -> impl Fn(&str, Kwargs, &State) -> String {
 /// can't hash as it does a literal one. Registering again replaces the hashes.
 pub fn register_integrity_filter(tera: &mut Tera, hashes: StrMap) {
     tera.register_filter("static_integrity", integrity_filter(hashes));
+}
+
+/// Registers `link` for a site of several languages: a `{lang}` route is
+/// written in the one being answered. Replaces the `link` registered before.
+pub(crate) fn register_lang_link(tera: &mut Tera, url_registry: ARlockmap, site: Arc<SiteLangs>) {
+    tera.register_function("link", LangLinkFunction { url_registry, site });
 }
 
 /// Registers Runique's built-in Tera filters and functions on `tera`: contrib

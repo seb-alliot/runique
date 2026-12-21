@@ -1,4 +1,4 @@
-use runique::{axum::http::HeaderMap, prelude::*};
+use runique::prelude::*;
 
 use crate::{backend::lang::visitor_lang, entities::blog};
 
@@ -73,8 +73,8 @@ impl BlogForm {
 }
 
 impl BlogForm {
-    pub fn in_language(mut self, headers: &HeaderMap) -> Self {
-        if visitor_lang(headers) == "fr" {
+    pub fn in_language(mut self) -> Self {
+        if visitor_lang() == "fr" {
             self.forms_mut()
                 .field_label("title", "Titre")
                 .field_label("summary", "Résumé")

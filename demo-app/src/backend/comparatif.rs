@@ -56,7 +56,7 @@ async fn doc_blocks(
 /// alternatives, one card each leading to its detailed comparison.
 pub async fn comparatif_intro_page(request: &mut Request) -> AppResult<Response> {
     inject_globals(request).await;
-    let lang = visitor_lang(&request.headers);
+    let lang = visitor_lang();
     context_update!(request => {
         "title" => if lang == "fr" {
             "Choisir un framework web : Django, Loco, Cot et Runique"
@@ -71,7 +71,7 @@ pub async fn comparatif_intro_page(request: &mut Request) -> AppResult<Response>
 /// the comparisons have theirs, `/comparatif/runique-vs-…`.
 pub async fn limites_page(request: &mut Request) -> AppResult<Response> {
     inject_globals(request).await;
-    let lang = visitor_lang(&request.headers);
+    let lang = visitor_lang();
     // Same text as /docs/{lang}/limites: the template points its canonical
     // there, so search engines index the documentation page only.
     let limits = doc_blocks(lang, "limites", "index", request).await;
@@ -95,7 +95,7 @@ pub async fn comparatif_detail_page(slug: &str, request: &mut Request) -> AppRes
         return Ok(StatusCode::NOT_FOUND.into_response());
     };
     inject_globals(request).await;
-    let lang = visitor_lang(&request.headers);
+    let lang = visitor_lang();
     let blocks = doc_blocks(lang, "comparatif", page, request).await;
     if blocks.is_empty() {
         return Ok(StatusCode::NOT_FOUND.into_response());

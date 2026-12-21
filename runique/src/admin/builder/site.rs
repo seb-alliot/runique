@@ -32,6 +32,9 @@ pub struct AdminSite {
     /// manage them by their rank, an admin through his grid.
     groups: Box<dyn RegisteredModel>,
     overridden_views: HashMap<(String, AdminView), String>,
+    /// The languages `{lang}` takes in a declared route, set at build; `None`
+    /// on a site that answers in one language.
+    pub(crate) site_langs: Option<Arc<SiteLangs>>,
 }
 
 impl Default for AdminSite {
@@ -41,6 +44,7 @@ impl Default for AdminSite {
             accounts: Box::new(default_accounts()),
             groups: Box::new(default_groups()),
             overridden_views: HashMap::new(),
+            site_langs: None,
         }
     }
 }

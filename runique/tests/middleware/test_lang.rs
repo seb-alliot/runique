@@ -170,7 +170,7 @@ async fn built(with_lang: bool) -> Router {
         .static_files(|s| s.enabled(false))
         .middleware(move |m| {
             let m = m.with_session_store(tower_sessions::MemoryStore::default());
-            if with_lang { m.with_lang() } else { m }
+            if with_lang { m.with_lang(vec![]) } else { m }
         })
         .build()
         .await
@@ -242,7 +242,11 @@ async fn site(lang: Option<&str>, follow_browser: bool) -> Result<Router, String
         .static_files(|s| s.enabled(false))
         .middleware(move |m| {
             let m = m.with_session_store(tower_sessions::MemoryStore::default());
-            if follow_browser { m.with_lang() } else { m }
+            if follow_browser {
+                m.with_lang(vec![])
+            } else {
+                m
+            }
         });
     if let Some(code) = lang {
         builder = builder.with_lang(code);

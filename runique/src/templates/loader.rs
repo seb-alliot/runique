@@ -103,6 +103,10 @@ impl TemplateLoader {
             url_registry.clone(),
         );
 
+        if let Some(site) = &config.site_langs {
+            static_tera::register_lang_link(&mut tera, url_registry, site.clone());
+        }
+
         // `UTC`, the default, changes nothing: dates are stored in it.
         if let Ok(zone) = config.timezone.parse::<chrono_tz::Tz>()
             && zone != chrono_tz::UTC
@@ -199,6 +203,7 @@ impl TemplateLoader {
         content = content.replace("{% csrf %}", r#"{% include "csrf.html" %}"#);
         content = content.replace("{% messages %}", r#"{% include "message.html" %}"#);
         content = content.replace("{% csp %}", r#"{% include "csp.html" %}"#);
+        content = content.replace("{% hreflang %}", r#"{% include "hreflang.html" %}"#);
 
         // Form processing (Isolated fields)
         // No `| safe` is appended: the `form` filter declares `is_safe()`, so the

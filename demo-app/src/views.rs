@@ -46,7 +46,7 @@ pub async fn set_language(Path(code): Path<String>, request: Request) -> AppResu
 
 pub async fn soumission_inscription(mut request: Request) -> AppResult<Response> {
     let form: RegisterForm = request.form("inscription");
-    let form = form.in_language(&request.headers);
+    let form = form.in_language();
     handle_inscription(&mut request, form).await
 }
 
@@ -59,7 +59,7 @@ pub async fn activate_account(
 
 pub async fn login_user(mut request: Request) -> AppResult<Response> {
     let form: LoginForm = request.form("login");
-    let form = form.in_language(&request.headers);
+    let form = form.in_language();
     handle_login(&mut request, form).await
 }
 
@@ -78,17 +78,17 @@ pub async fn supprimer_compte(mut request: Request) -> AppResult<Response> {
         return Ok(Redirect::to("/login").into_response());
     }
     let form: DeleteAccountForm = request.form("delete_account");
-    let form = form.in_language(&request.headers);
+    let form = form.in_language();
     handle_delete_account(&mut request, form).await
 }
 
 pub async fn profil(mut request: Request) -> AppResult<Response> {
     if !is_authenticated(&request.session).await {
-        warning!(request.notices => msg(&request.headers, "Please log in to access your profile.", "Connectez-vous pour accéder à votre profil."));
+        warning!(request.notices => msg("Please log in to access your profile.", "Connectez-vous pour accéder à votre profil."));
         return Ok(Redirect::to("/login").into_response());
     }
     let delete_form: DeleteAccountForm = request.form("delete_account");
-    let delete_form = delete_form.in_language(&request.headers);
+    let delete_form = delete_form.in_language();
     render_profile(&mut request, delete_form, false).await
 }
 
@@ -96,7 +96,7 @@ pub async fn profil(mut request: Request) -> AppResult<Response> {
 
 pub async fn blog_list(mut request: Request) -> AppResult<Response> {
     let form: SearchDemoForm = request.form("search");
-    let form = form.in_language(&request.headers);
+    let form = form.in_language();
     inject_globals(&mut request).await;
     let form = match ValidationForm::try_form(form, &request).await {
         Ok(validated) => validated.into_form(),
@@ -116,9 +116,9 @@ pub async fn blog_list(mut request: Request) -> AppResult<Response> {
 
 pub async fn blog_save(mut request: Request) -> AppResult<Response> {
     let blog: BlogForm = request.form("blog");
-    let blog = blog.in_language(&request.headers);
+    let blog = blog.in_language();
     if !is_authenticated(&request.session).await {
-        warning!(request.notices => msg(&request.headers, "Please log in to access your profile.", "Connectez-vous pour accéder à votre profil."));
+        warning!(request.notices => msg("Please log in to access your profile.", "Connectez-vous pour accéder à votre profil."));
         return Ok(Redirect::to("/login").into_response());
     }
     handle_blog_save(&mut request, blog).await
@@ -130,7 +130,7 @@ pub async fn blog_detail(Path(id): Path<Pk>, mut request: Request) -> AppResult<
         context_update!(request => { "title" => &a.title, "article" => &a });
         request.render("blog/blog_detail.html")
     } else {
-        warning!(request.notices => msg(&request.headers, "Article not found.", "Article introuvable."));
+        warning!(request.notices => msg("Article not found.", "Article introuvable."));
         Ok(Redirect::to("/blog/liste").into_response())
     }
 }
@@ -139,9 +139,9 @@ pub async fn blog_detail(Path(id): Path<Pk>, mut request: Request) -> AppResult<
 
 pub async fn upload_image_submit(mut request: Request) -> AppResult<Response> {
     let form: ImageForm = request.form("image");
-    let form = form.in_language(&request.headers);
+    let form = form.in_language();
     if !is_authenticated(&request.session).await {
-        warning!(request.notices => msg(&request.headers, "Please log in to access your profile.", "Connectez-vous pour accéder à votre profil."));
+        warning!(request.notices => msg("Please log in to access your profile.", "Connectez-vous pour accéder à votre profil."));
         return Ok(Redirect::to("/login").into_response());
     }
     handle_upload_image(&mut request, form).await
@@ -170,7 +170,7 @@ pub async fn formulaires_templates(mut request: Request) -> AppResult<Response> 
 
 pub async fn formulaires_helpers(mut request: Request) -> AppResult<Response> {
     let form: SearchDemoForm = request.form("helpers");
-    let form = form.in_language(&request.headers);
+    let form = form.in_language();
     inject_globals(&mut request).await;
     let data = extract_helpers_data(&request, form.cleaned::<String>("search"));
     context_update!(request => {
@@ -187,9 +187,9 @@ pub async fn formulaires_helpers(mut request: Request) -> AppResult<Response> {
 
 pub async fn contribution_submit(mut request: Request) -> AppResult<Response> {
     let form: ContributionForm = request.form("contribution");
-    let form = form.in_language(&request.headers);
+    let form = form.in_language();
     if !is_authenticated(&request.session).await {
-        warning!(request.notices => msg(&request.headers, "Please log in to access your profile.", "Connectez-vous pour accéder à votre profil."));
+        warning!(request.notices => msg("Please log in to access your profile.", "Connectez-vous pour accéder à votre profil."));
         return Ok(Redirect::to("/login").into_response());
     }
     handle_contribution_submit(&mut request, form).await
@@ -197,7 +197,7 @@ pub async fn contribution_submit(mut request: Request) -> AppResult<Response> {
 
 pub async fn contribution_list(mut request: Request) -> AppResult<Response> {
     if !is_authenticated(&request.session).await {
-        warning!(request.notices => msg(&request.headers, "Please log in to access contributions.", "Connectez-vous pour accéder aux contributions."));
+        warning!(request.notices => msg("Please log in to access contributions.", "Connectez-vous pour accéder aux contributions."));
         return Ok(Redirect::to("/login").into_response());
     }
     inject_globals(&mut request).await;
@@ -210,10 +210,10 @@ pub async fn contribution_list(mut request: Request) -> AppResult<Response> {
 
 pub async fn about(mut request: Request) -> AppResult<Response> {
     inject_globals(&mut request).await;
-    success!(request.notices => msg(&request.headers, "Action successful.", "Action réussie."));
-    info!(request.notices => msg(&request.headers, "Information message.", "Message d'information."));
-    warning!(request.notices => msg(&request.headers, "Attention required.", "Attention requise."));
-    error!(request.notices => msg(&request.headers, "An error occurred.", "Une erreur est survenue."));
+    success!(request.notices => msg("Action successful.", "Action réussie."));
+    info!(request.notices => msg("Information message.", "Message d'information."));
+    warning!(request.notices => msg("Attention required.", "Attention requise."));
+    error!(request.notices => msg("An error occurred.", "Une erreur est survenue."));
     context_update!(request => {
         "title"   => "Flash messages",
         "description" => "Flash messages in Runique: success, info, warning and error notices shown after a redirect, with their macros and template tag.",
@@ -231,13 +231,8 @@ pub async fn rgpd(mut request: Request) -> AppResult<Response> {
 /// Credits: the third-party code and assets runique.io serves, with their licenses.
 pub async fn credits(mut request: Request) -> AppResult<Response> {
     inject_globals(&mut request).await;
-    let title = msg(
-        &request.headers,
-        "Credits & licenses",
-        "Crédits et licences",
-    );
+    let title = msg("Credits & licenses", "Crédits et licences");
     let description = msg(
-        &request.headers,
         "The third-party libraries and icons runique.io uses, with their authors and licenses.",
         "Les bibliothèques et icônes tierces qu'utilise runique.io, avec leurs auteurs et leurs licences.",
     );
@@ -256,7 +251,7 @@ pub async fn rust_django_framework(mut request: Request) -> AppResult<Response> 
 
 pub async fn releases(mut request: Request) -> AppResult<Response> {
     inject_globals(&mut request).await;
-    let lang = visitor_lang(&request.headers);
+    let lang = visitor_lang();
     let content = if lang == "fr" {
         include_str!("../../docs/fr/CHANGELOG.fr.md")
     } else {
@@ -289,7 +284,7 @@ pub async fn releases(mut request: Request) -> AppResult<Response> {
 
 pub async fn releases_security(mut request: Request) -> AppResult<Response> {
     inject_globals(&mut request).await;
-    let lang = visitor_lang(&request.headers);
+    let lang = visitor_lang();
     let sections = split_markdown_sections(if lang == "fr" {
         include_str!("../../SECURITY.fr.md")
     } else {
@@ -310,7 +305,7 @@ pub async fn releases_security(mut request: Request) -> AppResult<Response> {
 
 pub async fn releases_preview(mut request: Request) -> AppResult<Response> {
     inject_globals(&mut request).await;
-    let lang = visitor_lang(&request.headers);
+    let lang = visitor_lang();
     let sections = split_markdown_sections(if lang == "fr" {
         include_str!("../../PREVIEW.fr.md")
     } else {
@@ -335,7 +330,7 @@ pub async fn releases_compatibility(mut request: Request) -> AppResult<Response>
 
 pub async fn releases_status(mut request: Request) -> AppResult<Response> {
     inject_globals(&mut request).await;
-    let lang = visitor_lang(&request.headers);
+    let lang = visitor_lang();
     let content = if lang == "fr" {
         include_str!("../../docs/fr/PROJECT_STATUS.md")
     } else {
@@ -357,7 +352,7 @@ pub async fn releases_status(mut request: Request) -> AppResult<Response> {
 
 pub async fn probleme_connu(mut request: Request) -> AppResult<Response> {
     inject_globals(&mut request).await;
-    let lang = visitor_lang(&request.headers);
+    let lang = visitor_lang();
     let sections = split_markdown_sections(if lang == "fr" {
         include_str!("../../docs/fr/KNOWN_ISSUES.fr.md")
     } else {
@@ -501,8 +496,8 @@ pub async fn middleware_https(mut request: Request) -> AppResult<Response> {
 
 // ─── Courses ──────────────────────────────────────────────────────────────────
 
-pub async fn view_cours_root(request: Request) -> AppResult<Response> {
-    Ok(cours_root(&request))
+pub async fn view_cours_root() -> AppResult<Response> {
+    Ok(cours_root())
 }
 
 pub async fn view_cours_index(
@@ -609,7 +604,6 @@ pub async fn comparatif(mut request: Request) -> AppResult<Response> {
 pub async fn demarrer(mut request: Request) -> AppResult<Response> {
     inject_globals(&mut request).await;
     let title = msg(
-        &request.headers,
         "Get started: from zero to your first Runique site",
         "Démarrer : de zéro à ton premier site Runique",
     );
@@ -621,7 +615,6 @@ pub async fn demarrer(mut request: Request) -> AppResult<Response> {
 pub async fn demarrer_modeles(mut request: Request) -> AppResult<Response> {
     inject_globals(&mut request).await;
     let title = msg(
-        &request.headers,
         "Get started: your first Runique model",
         "Démarrer : ton premier modèle Runique",
     );
@@ -633,7 +626,6 @@ pub async fn demarrer_modeles(mut request: Request) -> AppResult<Response> {
 pub async fn demarrer_formulaires(mut request: Request) -> AppResult<Response> {
     inject_globals(&mut request).await;
     let title = msg(
-        &request.headers,
         "Get started: your first Runique forms",
         "Démarrer : tes premiers formulaires Runique",
     );
@@ -645,7 +637,6 @@ pub async fn demarrer_formulaires(mut request: Request) -> AppResult<Response> {
 pub async fn demarrer_uploads(mut request: Request) -> AppResult<Response> {
     inject_globals(&mut request).await;
     let title = msg(
-        &request.headers,
         "Get started: file uploads with Runique",
         "Démarrer : envoyer des fichiers avec Runique",
     );
@@ -657,7 +648,6 @@ pub async fn demarrer_uploads(mut request: Request) -> AppResult<Response> {
 pub async fn demarrer_urls(mut request: Request) -> AppResult<Response> {
     inject_globals(&mut request).await;
     let title = msg(
-        &request.headers,
         "Get started: your Runique URLs and views",
         "Démarrer : tes URL et tes vues Runique",
     );
@@ -669,7 +659,6 @@ pub async fn demarrer_urls(mut request: Request) -> AppResult<Response> {
 pub async fn demarrer_orm(mut request: Request) -> AppResult<Response> {
     inject_globals(&mut request).await;
     let title = msg(
-        &request.headers,
         "Get started: read and write the database with Runique",
         "Démarrer : lire et écrire en base avec Runique",
     );
@@ -680,7 +669,6 @@ pub async fn demarrer_orm(mut request: Request) -> AppResult<Response> {
 pub async fn demarrer_templates(mut request: Request) -> AppResult<Response> {
     inject_globals(&mut request).await;
     let title = msg(
-        &request.headers,
         "Get started: your Runique templates",
         "Démarrer : tes templates Runique",
     );
@@ -691,7 +679,6 @@ pub async fn demarrer_templates(mut request: Request) -> AppResult<Response> {
 pub async fn demarrer_flash(mut request: Request) -> AppResult<Response> {
     inject_globals(&mut request).await;
     let title = msg(
-        &request.headers,
         "Get started: your Runique flash messages",
         "Démarrer : tes messages flash Runique",
     );
@@ -702,7 +689,6 @@ pub async fn demarrer_flash(mut request: Request) -> AppResult<Response> {
 pub async fn demarrer_admin(mut request: Request) -> AppResult<Response> {
     inject_globals(&mut request).await;
     let title = msg(
-        &request.headers,
         "Get started: your Runique admin",
         "Démarrer : ton admin Runique",
     );
@@ -714,7 +700,6 @@ pub async fn demarrer_admin(mut request: Request) -> AppResult<Response> {
 pub async fn demarrer_auth(mut request: Request) -> AppResult<Response> {
     inject_globals(&mut request).await;
     let title = msg(
-        &request.headers,
         "Get started: authentication and sessions with Runique",
         "Démarrer : authentification et sessions avec Runique",
     );
@@ -726,7 +711,6 @@ pub async fn demarrer_auth(mut request: Request) -> AppResult<Response> {
 pub async fn demarrer_security(mut request: Request) -> AppResult<Response> {
     inject_globals(&mut request).await;
     let title = msg(
-        &request.headers,
         "Get started: middleware and security with Runique",
         "Démarrer : middleware et sécurité avec Runique",
     );
@@ -738,7 +722,6 @@ pub async fn demarrer_security(mut request: Request) -> AppResult<Response> {
 pub async fn demarrer_deployment(mut request: Request) -> AppResult<Response> {
     inject_globals(&mut request).await;
     let title = msg(
-        &request.headers,
         "Get started: deploying a Runique application",
         "Démarrer : déployer une application Runique",
     );
@@ -792,7 +775,7 @@ pub async fn i18n_demo(mut request: Request) -> AppResult<Response> {
 // ─── Errors / CSRF ────────────────────────────────────────────────────────────
 
 pub async fn test_csrf(request: Request) -> AppResult<Response> {
-    success!(request.notices => msg(&request.headers, "CSRF token validated successfully!", "Jeton CSRF validé !"));
+    success!(request.notices => msg("CSRF token validated successfully!", "Jeton CSRF validé !"));
     Ok(Redirect::to("/").into_response())
 }
 

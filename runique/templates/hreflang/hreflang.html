@@ -1,0 +1,6 @@
+{%- if hreflang is undefined -%}
+{{ throw(message="The hreflang tag needs a route written with {lang} in urlpatterns!.") }}
+{%- endif -%}
+{%- for alternate in hreflang %}
+<link rel="alternate" hreflang="{{ alternate.hreflang }}" href="{{ alternate.href }}">
+{%- endfor %}

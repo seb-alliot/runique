@@ -36,14 +36,14 @@ pub async fn handle_blog_save(request: &mut Request, blog: BlogForm) -> AppResul
     let mut blog = match ValidationForm::try_form(blog, request).await {
         Ok(validated) => validated.into_form(),
         Err(mut blog) => {
-            crate::backend::lang::localize_errors(blog.forms_mut(), &request.headers);
+            crate::backend::lang::localize_errors(blog.forms_mut());
             if !blog.is_submitted() {
                 context_update!(request => { "title" => "Create a blog post", "blog_form" => &blog });
             } else {
                 context_update!(request => {
                     "title"     => "Validation error",
                     "blog_form" => &blog,
-                    "messages"  => flash_now!(error => msg(&request.headers, "Please correct the errors below", "Veuillez corriger les erreurs ci-dessous")),
+                    "messages"  => flash_now!(error => msg("Please correct the errors below", "Veuillez corriger les erreurs ci-dessous")),
                 });
             }
             return request.render(template);
@@ -52,7 +52,7 @@ pub async fn handle_blog_save(request: &mut Request, blog: BlogForm) -> AppResul
 
     match save_blog(&mut blog, &request.engine.db).await {
         Ok(_) => {
-            success!(request.notices => msg(&request.headers, "Article saved!", "Article enregistré !"));
+            success!(request.notices => msg("Article saved!", "Article enregistré !"));
             Ok(Redirect::to("/blog/liste").into_response())
         }
         Err(err) => {

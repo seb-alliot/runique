@@ -26,7 +26,7 @@ use crate::{
 
 pub fn routes() -> Routes {
     urlpatterns! {
-        "/"                              => view! { index },                  name = "index",
+        "/{lang}"                        => view! { index },                  name = "index",
         "/lang/{code}"                   => view! { set_language },           name = "set_language",
         "/comparatif/{slug}"             => view! { comparatif_detail },      name = "comparatif_detail",
 

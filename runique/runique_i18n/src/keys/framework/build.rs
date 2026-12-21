@@ -36,6 +36,7 @@ pub mod error {
         "framework.build.error.admin_override_unknown_variable";
     pub const ADMIN_OVERRIDE_UNSAFE_CHAR: &str = "framework.build.error.admin_override_unsafe_char";
     pub const ADMIN_PREFIX_EMPTY: &str = "framework.build.error.admin_prefix_empty";
+    pub const ADMIN_PREFIX_PARAMETER: &str = "framework.build.error.admin_prefix_parameter";
     pub const ADMIN_RANK_FLAG_IN_FIELDS: &str = "framework.build.error.admin_rank_flag_in_fields";
     pub const ADMIN_REQUIRED_MISSING: &str = "framework.build.error.admin_required_missing";
     pub const ADMIN_REQUIRED_READONLY: &str = "framework.build.error.admin_required_readonly";

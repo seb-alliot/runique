@@ -67,8 +67,8 @@ impl Default for SecurityPolicy {
             style_src: vec!["'self'".into(), "'unsafe-inline'".into()],
             // Only `'self'` by default.
             // To allow inline base64 images (avatars, rich-text editors),
-            // add `data:` via the env variable:
-            //   RUNIQUE_POLICY_CSP_IMAGES='self',data:
+            // add `data:` in the builder:
+            //   .with_csp(|c| c.images(vec!["'self'", "data:"]))
             img_src: vec!["'self'".into()],
             font_src: vec!["'self'".into()],
             connect_src: vec!["'self'".into()],

@@ -252,6 +252,7 @@ pub(super) fn admin_cache_policy(admin: &AdminStaging) -> Option<AdminCachePolic
                 .iter()
                 .map(|route| route.path.clone())
                 .collect(),
+            admin.site.site_langs.clone(),
         )
     })
 }

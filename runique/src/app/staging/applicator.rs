@@ -28,7 +28,7 @@
 //!
 //! RESULT on an incoming request:
 //!   → Extensions(0) → TrustedProxies(10) → Compression(20) → CORS(30) → Lang(40)
-//!   → ErrorHandler(50) → Host(55) → HttpsRedirect(57) → Custom(60+)
+//!   → ErrorHandler(50) → LangRoute(52) → Host(55) → HttpsRedirect(57) → Custom(60+)
 //!   → OpenRedirect(70) → SecurityHeaders/CSP(80) → NoCache(90) → Session(100)
 //!   → SessionUpgrade(105) → Auth(107) → CSRF(110) → AntiBot(115) → Handler
 //!
@@ -53,15 +53,16 @@ use crate::{
         allowed_hosts_middleware, anti_bot_middleware,
         config::extensions::extensions_middleware,
         csrf_middleware, dev_no_cache_middleware, error_handler_middleware,
-        https_redirect_middleware, lang_middleware, open_redirect_middleware,
-        security_headers_middleware,
+        https_redirect_middleware,
+        lang::{SiteLangs, find_lang, lang_route_middleware, site_lang_middleware},
+        open_redirect_middleware, security_headers_middleware,
         session::{
             CleaningMemoryStore, SESSION_COOKIE, auth_middleware, session_db::RuniqueSessionStore,
             session_ttl_upgrade,
         },
         trusted_proxies_middleware,
     },
-    translation::tf,
+    translation::{current_lang, tf},
     utils::aliases::AEngine,
 };
 
@@ -73,6 +74,7 @@ const SLOT_COMPRESSION: u16 = 20; // Compression (external, before any other mid
 const SLOT_CORS: u16 = 30; // Outside ErrorHandler — OPTIONS preflight never reaches CSRF
 const SLOT_LANG: u16 = 40; // Outside ErrorHandler: an error page is in the visitor's language too
 const SLOT_ERROR_HANDLER: u16 = 50; // Catches errors of the WHOLE stack
+const SLOT_LANG_ROUTE: u16 = 52; // Inside ErrorHandler: its 404 gets the error page
 const SLOT_HOST_VALIDATION: u16 = 55; // After ErrorHandler (still caught on panic), before Session/Auth/CSRF cost
 const SLOT_HTTPS_REDIRECT: u16 = 57; // After HostValidation: the redirect is built from a checked Host
 const SLOT_CUSTOM_BASE: u16 = 60; // Dev's custom middlewares start here
@@ -111,6 +113,25 @@ macro_rules! with_engine {
 // ─── apply_middleware ────────────────────────────────────────────────────────
 
 impl MiddlewareStaging {
+    /// The languages of `.with_lang(vec![…])`, `None` without that call.
+    /// Refuses a code no loaded language answers to, as the builder's
+    /// `.with_lang("…")` does.
+    pub(crate) fn site_langs(&self) -> Result<Option<Arc<SiteLangs>>, BuildError> {
+        let Some(codes) = &self.lang else {
+            return Ok(None);
+        };
+        let listed = codes
+            .iter()
+            .map(|code| find_lang(code))
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(Some(Arc::new(SiteLangs::new(
+            current_lang(),
+            listed,
+            &self.project_langs,
+            self.lang_home.clone(),
+        ))))
+    }
+
     /// Builds the full middleware stack and applies it to the router.
     ///
     /// Every middleware is listed below with its fixed slot, in the order a
@@ -150,12 +171,14 @@ impl MiddlewareStaging {
             });
         }
         // The visitor's language, for everything inside — error pages included
-        if self.lang {
-            entries.push(MiddlewareEntry {
-                slot: SLOT_LANG,
-                name: "Lang",
-                apply: Box::new(|r| r.layer(middleware::from_fn(lang_middleware))),
-            });
+        if let Some(site) = &engine.config.site_langs {
+            entries.push(with_engine!(SLOT_LANG, "Lang", site, site_lang_middleware));
+            entries.push(with_engine!(
+                SLOT_LANG_ROUTE,
+                "LangRoute",
+                site,
+                lang_route_middleware
+            ));
         }
         // Wraps the WHOLE stack, catches all errors
         if self.features.enable_debug_errors {

@@ -1,10 +1,12 @@
 //! Main Runique application configuration.
+use std::sync::Arc;
+
 use serde::{Deserialize, Serialize};
 
 use crate::{
     config::{security::SecurityConfig, server::ServerConfig, static_files::StaticConfig},
     log::RuniqueLog,
-    middleware::MiddlewareConfig,
+    middleware::{MiddlewareConfig, lang::SiteLangs},
     security::password::PasswordConfig,
     templates::loader::BlockDispatch,
 };
@@ -38,6 +40,12 @@ pub struct RuniqueConfig {
     #[doc(hidden)]
     #[serde(skip)]
     pub block_dispatch: Vec<BlockDispatch>,
+    /// The languages of `.middleware(|m| m.with_lang(vec![…]))`, for
+    /// `{% link %}` to write its `{lang}` routes whenever Tera loads the
+    /// templates. `None` without that call. Set by the builder, never by hand.
+    #[doc(hidden)]
+    #[serde(skip)]
+    pub site_langs: Option<Arc<SiteLangs>>,
 }
 
 impl RuniqueConfig {
@@ -71,6 +79,7 @@ impl RuniqueConfig {
             dev: dev_from(runique_env.as_deref()),
             timezone: std::env::var("TIME_ZONE").unwrap_or_else(|_| "UTC".to_string()),
             block_dispatch: Vec::new(),
+            site_langs: None,
             log: RuniqueLog::default(),
             lang: None,
         }

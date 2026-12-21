@@ -1,8 +1,11 @@
 //! Tera `link` function: named URL resolution from the global registry, with optional parameters.
+use std::sync::Arc;
+
 use serde_json::Value;
 use tera::{Error, Function, Kwargs, State, TeraResult};
 
 use crate::{
+    middleware::lang::{SiteLangs, lang_position},
     router::register_url::resolve,
     utils::aliases::{ARlockmap, JsonMap},
 };
@@ -16,11 +19,37 @@ pub struct LinkFunction {
 
 impl Function<TeraResult<String>> for LinkFunction {
     fn call(&self, kwargs: Kwargs, _: &State) -> TeraResult<String> {
-        link_function(&kwargs, &self.url_registry)
+        link_function(&kwargs, &self.url_registry, None)
     }
 }
 
-fn link_function(kwargs: &Kwargs, url_registry: &ARlockmap) -> TeraResult<String> {
+/// [`LinkFunction`] on a site of several languages: a `{lang}` left out of the
+/// tag is the language being answered.
+pub(crate) struct LangLinkFunction {
+    pub url_registry: ARlockmap,
+    pub site: Arc<SiteLangs>,
+}
+
+impl Function<TeraResult<String>> for LangLinkFunction {
+    fn call(&self, kwargs: Kwargs, _: &State) -> TeraResult<String> {
+        link_function(&kwargs, &self.url_registry, Some(&self.site))
+    }
+}
+
+/// Whether the route named `name` is written with `{lang}`.
+fn takes_lang(url_registry: &ARlockmap, name: &str) -> bool {
+    url_registry
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(name)
+        .is_some_and(|route| lang_position(route).is_some())
+}
+
+fn link_function(
+    kwargs: &Kwargs,
+    url_registry: &ARlockmap,
+    site: Option<&SiteLangs>,
+) -> TeraResult<String> {
     // A missing or non-string `link` is reported by Tera itself.
     let link_name = kwargs.must_get::<&str>("link")?;
 
@@ -42,7 +71,13 @@ fn link_function(kwargs: &Kwargs, url_registry: &ARlockmap) -> TeraResult<String
             (k.as_str(), value)
         })
         .collect();
-    let params: Vec<(&str, &str)> = params.iter().map(|(k, v)| (*k, v.as_str())).collect();
+    let mut params: Vec<(&str, &str)> = params.iter().map(|(k, v)| (*k, v.as_str())).collect();
+    if let Some(site) = site
+        && !args.contains_key("lang")
+        && takes_lang(url_registry, link_name)
+    {
+        params.push(("lang", site.address_lang().code()));
+    }
     let mut result =
         resolve(url_registry, link_name, &params).map_err(|e| Error::message(e.to_string()))?;
 
@@ -85,6 +120,10 @@ fn link_function(kwargs: &Kwargs, url_registry: &ARlockmap) -> TeraResult<String
 // Route parameter:
 //   {% link "article_detail" id=article.id %}
 //   → /articles/42
+//
+// `{lang}` route of a site of several languages, answering in French:
+//   {% link "pricing" %}            → /fr/pricing
+//   {% link "pricing" lang="en" %}  → /en/pricing
 //
 // Without query:
 //   {% link "article_list" %}

@@ -31,7 +31,10 @@ use crate::{
     flash_now,
     http::request::Request,
     log::TraceResult,
-    middleware::security::{csrf::log_refusal, rate_limit_middleware, trusted_proxies::ClientIp},
+    middleware::{
+        lang::{LANG_SEGMENT, SiteLangs},
+        security::{csrf::log_refusal, rate_limit_middleware, trusted_proxies::ClientIp},
+    },
     security::constants::CSRF_TOKEN_KEY,
     translation::{current_lang, t, tf},
     urlpatterns,
@@ -55,13 +58,19 @@ pub struct AdminState {
 pub(crate) struct AdminCachePolicy {
     admin_prefix: String,
     declared_paths: Vec<String>,
+    site_langs: Option<Arc<SiteLangs>>,
 }
 
 impl AdminCachePolicy {
-    pub(crate) fn new(admin_prefix: String, declared_paths: Vec<String>) -> Self {
+    pub(crate) fn new(
+        admin_prefix: String,
+        declared_paths: Vec<String>,
+        site_langs: Option<Arc<SiteLangs>>,
+    ) -> Self {
         Self {
             admin_prefix: admin_prefix.trim_end_matches('/').to_string(),
             declared_paths,
+            site_langs,
         }
     }
 
@@ -71,11 +80,13 @@ impl AdminCachePolicy {
             || self
                 .declared_paths
                 .iter()
-                .any(|pattern| route_pattern_matches(pattern, path))
+                .any(|pattern| route_pattern_matches(pattern, path, self.site_langs.as_deref()))
     }
 }
 
-fn route_pattern_matches(pattern: &str, path: &str) -> bool {
+/// Whether `path` is one of `pattern`'s. On a site of several languages,
+/// `{lang}` only takes its languages: `/about/x` is not a `/{lang}/x`.
+fn route_pattern_matches(pattern: &str, path: &str, langs: Option<&SiteLangs>) -> bool {
     let pattern_segments = pattern.split('/').filter(|segment| !segment.is_empty());
     let path_segments = path.split('/').filter(|segment| !segment.is_empty());
     let mut path_segments = path_segments;
@@ -87,6 +98,14 @@ fn route_pattern_matches(pattern: &str, path: &str) -> bool {
         let Some(path_segment) = path_segments.next() else {
             return false;
         };
+        if segment == LANG_SEGMENT
+            && let Some(langs) = langs
+        {
+            if langs.find(path_segment).is_none() {
+                return false;
+            }
+            continue;
+        }
         if !(segment.starts_with('{') && segment.ends_with('}') || segment == path_segment) {
             return false;
         }
@@ -112,7 +131,10 @@ pub(crate) async fn admin_no_store(
 
 #[cfg(test)]
 mod cache_policy_tests {
+    use std::sync::Arc;
+
     use super::AdminCachePolicy;
+    use crate::{middleware::lang::SiteLangs, translation::Lang};
 
     #[test]
     fn protects_admin_prefix_and_declared_route_patterns() {
@@ -123,6 +145,7 @@ mod cache_policy_tests {
                 "/reports/{id}/detail".to_string(),
                 "/literal/{id".to_string(),
             ],
+            None,
         );
 
         for path in [
@@ -143,6 +166,20 @@ mod cache_policy_tests {
         ] {
             assert!(!policy.protects(path), "{path}");
         }
+    }
+
+    #[test]
+    fn a_route_by_language_only_protects_the_languages_of_the_site() {
+        let langs = SiteLangs::new(Lang::Fr, vec![Lang::En], &[], None);
+        let policy = AdminCachePolicy::new(
+            "/admin".to_string(),
+            vec!["/{lang}/stats".to_string()],
+            Some(Arc::new(langs)),
+        );
+        for path in ["/fr/stats", "/en/stats"] {
+            assert!(policy.protects(path), "{path}");
+        }
+        assert!(!policy.protects("/about/stats"));
     }
 }
 

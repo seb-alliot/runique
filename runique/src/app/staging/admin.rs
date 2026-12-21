@@ -6,7 +6,10 @@ use crate::{
     admin::{AdminConfig, builder::site::AdminSite, router::AdminView, template::AdminTemplate},
     auth::guard::LoginGuard,
     errors::build::{BuildError, CheckError, CheckReport},
-    middleware::security::RateLimiter,
+    middleware::{
+        lang::{LANG_SEGMENT, SiteLangs},
+        security::RateLimiter,
+    },
     translation::t,
 };
 
@@ -19,7 +22,10 @@ pub(crate) struct DeclaredAdminRoute {
     pub(crate) overrides: AdminView,
 }
 
-fn paths_overlap(left: &str, right: &str) -> bool {
+/// Whether one address may belong to both routes. On a site of several
+/// languages (`langs`), `{lang}` only takes its languages: `/{lang}` leaves
+/// `/stats` free, not `/fr`.
+fn paths_overlap(left: &str, right: &str, langs: Option<&SiteLangs>) -> bool {
     let left: Vec<_> = left
         .split('/')
         .filter(|segment| !segment.is_empty())
@@ -32,14 +38,38 @@ fn paths_overlap(left: &str, right: &str) -> bool {
         if a.starts_with("{*") || b.starts_with("{*") {
             return true;
         }
-        if a != b
-            && !(a.starts_with('{') && a.ends_with('}'))
-            && !(b.starts_with('{') && b.ends_with('}'))
-        {
+        if !segments_meet(a, b, langs) {
             return false;
         }
     }
     left.len() == right.len()
+}
+
+fn segments_meet(a: &str, b: &str, langs: Option<&SiteLangs>) -> bool {
+    let is_param = |segment: &str| segment.starts_with('{') && segment.ends_with('}');
+    match (is_param(a), is_param(b)) {
+        (true, true) => true,
+        (false, false) => a == b,
+        (true, false) => param_takes(a, b, langs),
+        (false, true) => param_takes(b, a, langs),
+    }
+}
+
+fn param_takes(param: &str, value: &str, langs: Option<&SiteLangs>) -> bool {
+    match langs {
+        Some(langs) if param == LANG_SEGMENT => langs.find(value).is_some(),
+        _ => true,
+    }
+}
+
+/// Whether the parameters of a route replacing Detail are the ones a row's
+/// link fills: `{id}`, and `{lang}` at most once on a site of several languages.
+fn detail_params_are_filled(path: &str, langs: Option<&SiteLangs>) -> bool {
+    let (lang, others): (Vec<&str>, Vec<&str>) = path
+        .split('/')
+        .filter(|part| part.starts_with('{'))
+        .partition(|part| langs.is_some() && *part == LANG_SEGMENT);
+    others == ["{id}"] && lang.len() <= 1
 }
 
 /// Admin panel configuration staged by the builder before the app is built.
@@ -276,6 +306,20 @@ impl AdminStaging {
             );
         }
 
+        // Every link and redirect of the admin is written from this prefix: a
+        // parameter in it would stay as it is, `{lang}` like any other.
+        let admin_prefix = self.public_prefix();
+        if admin_prefix.contains('{') {
+            report.add(CheckError::new(
+                "AdminPanel",
+                crate::translation::tf(
+                    runique_i18n::keys::framework::build::error::ADMIN_PREFIX_PARAMETER,
+                    &[&admin_prefix],
+                ),
+            ));
+        }
+
+        let langs = self.site.site_langs.as_deref();
         for (index, route) in self.declared_routes.iter().enumerate() {
             if self.site.model(&route.model_key).is_none() {
                 report.add(CheckError::new(
@@ -288,16 +332,8 @@ impl AdminStaging {
             }
             if !route.path.starts_with('/')
                 || (route.path != "/" && route.path.ends_with('/'))
-                || matches!(
-                    route.overrides,
-                    AdminView::Detail
-                        // The row's link fills `{id}` and nothing else.
-                        if route
-                            .path
-                            .split('/')
-                            .filter(|part| part.starts_with('{'))
-                            .ne(["{id}"])
-                )
+                || (route.overrides == AdminView::Detail
+                    && !detail_params_are_filled(&route.path, langs))
             {
                 report.add(CheckError::new(
                     "AdminPanel",
@@ -314,7 +350,7 @@ impl AdminStaging {
             if self
                 .public_route_paths
                 .iter()
-                .any(|path| paths_overlap(path, &route.path))
+                .any(|path| paths_overlap(path, &route.path, langs))
             {
                 report.add(CheckError::new(
                     "AdminPanel",
@@ -324,7 +360,6 @@ impl AdminStaging {
                     ),
                 ));
             }
-            let admin_prefix = self.public_prefix();
             if route.path == admin_prefix || route.path.starts_with(&format!("{admin_prefix}/")) {
                 report.add(CheckError::new(
                     "AdminPanel",
@@ -338,7 +373,7 @@ impl AdminStaging {
                 .declared_routes
                 .iter()
                 .take(index)
-                .any(|previous| paths_overlap(&previous.path, &route.path))
+                .any(|previous| paths_overlap(&previous.path, &route.path, langs))
             {
                 report.add(CheckError::new(
                     "AdminPanel",
@@ -470,8 +505,33 @@ impl Default for AdminStaging {
 
 #[cfg(test)]
 mod declared_route_tests {
+    use std::sync::Arc;
+
     use super::{AdminStaging, DeclaredAdminRoute, paths_overlap};
-    use crate::admin::router::AdminView;
+    use crate::{admin::router::AdminView, middleware::lang::SiteLangs, translation::Lang};
+
+    /// A site in French and English.
+    fn french_english() -> SiteLangs {
+        SiteLangs::new(Lang::Fr, vec![Lang::En], &[], None)
+    }
+
+    #[test]
+    fn a_lang_segment_only_takes_the_languages_of_the_site() {
+        let langs = french_english();
+        for (a, b) in [
+            ("/{lang}", "/fr"),
+            ("/en/x", "/{lang}/x"),
+            ("/{lang}/x", "/{page}/x"),
+            ("/{lang}/{id}", "/fr/42"),
+        ] {
+            assert!(paths_overlap(a, b, Some(&langs)), "{a} / {b}");
+        }
+        for (a, b) in [("/{lang}", "/stats"), ("/de/x", "/{lang}/x")] {
+            assert!(!paths_overlap(a, b, Some(&langs)), "{a} / {b}");
+            assert!(paths_overlap(a, b, None), "one language: {a} / {b}");
+        }
+        assert!(paths_overlap("/{page}", "/stats", Some(&langs)));
+    }
 
     #[test]
     fn overlapping_paths() {
@@ -484,7 +544,7 @@ mod declared_route_tests {
             ("/a/b/c", "/a/{*rest}"),
             ("a/b/", "/a/b"),
         ] {
-            assert!(paths_overlap(a, b), "{a} / {b}");
+            assert!(paths_overlap(a, b, None), "{a} / {b}");
         }
         for (a, b) in [
             ("/a/b", "/a/c"),
@@ -493,7 +553,7 @@ mod declared_route_tests {
             ("/a/{id", "/a/42"),
             ("/a/42", "/a/id}"),
         ] {
-            assert!(!paths_overlap(a, b), "{a} / {b}");
+            assert!(!paths_overlap(a, b, None), "{a} / {b}");
         }
     }
 
@@ -563,6 +623,50 @@ mod declared_route_tests {
                 errors(&[(path, "a", Detail)], &[]).contains("exactly one `{id}`"),
                 "{path}"
             );
+        }
+    }
+
+    fn errors_by_language(routes: &[(&str, &str, AdminView)], public: &[&str]) -> String {
+        let mut s = staging(routes, public);
+        s.site.site_langs = Some(Arc::new(french_english()));
+        s.validate()
+            .err()
+            .map(|e| e.to_string())
+            .unwrap_or_default()
+    }
+
+    #[test]
+    fn a_home_page_by_language_leaves_the_admin_routes_free() {
+        let stats = [("/stats", "a", Standalone)];
+        assert_eq!(errors_by_language(&stats, &["/{lang}"]), "");
+        let french = [("/fr", "a", Standalone)];
+        assert!(errors_by_language(&french, &["/{lang}"]).contains("overlaps a public route"));
+    }
+
+    #[test]
+    fn a_detail_override_takes_a_lang_on_a_site_of_several_languages() {
+        let by_language = [("/{lang}/accounts/{id}", "a", Detail)];
+        assert_eq!(errors_by_language(&by_language, &[]), "");
+        assert!(errors(&by_language, &[]).contains("exactly one `{id}`"));
+        for path in ["/{lang}/accounts", "/{lang}/{lang}/{id}", "/{lang}/{tab}/{id}"] {
+            assert!(
+                errors_by_language(&[(path, "a", Detail)], &[]).contains("exactly one `{id}`"),
+                "{path}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_parameter_in_the_admin_address_is_refused() {
+        for (mount, path) in [("{lang}", "/admin"), ("", "/{lang}/admin"), ("{x}", "/admin")] {
+            let mut s = AdminStaging::new().enable().path(path).prefix(mount);
+            s.site.site_langs = Some(Arc::new(french_english()));
+            let error = s
+                .validate()
+                .err()
+                .map(|e| e.to_string())
+                .unwrap_or_default();
+            assert!(error.contains("must be a fixed address"), "{mount} {path}: {error}");
         }
     }
 

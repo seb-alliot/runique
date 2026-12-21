@@ -2,7 +2,10 @@
 //! translations and its time zone.
 use tracing_appender::non_blocking::WorkerGuard;
 
-use crate::{config::RuniqueConfig, errors::build::BuildError, log::log_init};
+use crate::{
+    config::RuniqueConfig, errors::build::BuildError, log::log_init, middleware::lang::find_lang,
+    translation::Lang,
+};
 
 /// Turns the traces on, with the channels `.env` asks for (DEBUG, RUNIQUE_ENV)
 /// under those set by hand. First of all: `TemplateLoader::init()` and the
@@ -28,11 +31,11 @@ pub(super) fn check_timezone(timezone: &str) -> Result<(), BuildError> {
 /// Reads the project's `locales/` folder (`LOCALES_DIR`), then takes the
 /// language of the `.env` unless the code chose one. A folder that can't be
 /// read as translations stops the start; what it leaves untranslated or
-/// misspells is only said.
-pub(super) fn load_project_locales(wanted: Option<&str>) -> Result<(), BuildError> {
+/// misspells is only said. Gives the languages of the folder.
+pub(super) fn load_project_locales(wanted: Option<&str>) -> Result<Vec<Lang>, BuildError> {
     use runique_i18n::{set_default_lang, set_lang};
 
-    use crate::translation::{Lang, keys::framework::build, load_project, project_dir, tf};
+    use crate::translation::{keys::framework::build, load_project, project_dir, tf};
 
     let report = load_project(&project_dir())
         .map_err(|e| BuildError::validation(tf(build::error::LOCALES_INVALID, &[e])))?;
@@ -40,22 +43,18 @@ pub(super) fn load_project_locales(wanted: Option<&str>) -> Result<(), BuildErro
     // The file's own `LANG`, never the machine's: a server's locale isn't
     // the language of the site it serves.
     match wanted {
-        Some(code) => {
-            let Some(lang) = Lang::find(code) else {
-                let loaded: Vec<&str> = Lang::available().iter().map(Lang::code).collect();
-                return Err(BuildError::validation(tf(
-                    build::error::LANG_UNKNOWN,
-                    &[code.to_string(), loaded.join(", ")],
-                )));
-            };
-            set_lang(lang);
-        }
+        Some(code) => set_lang(find_lang(code)?),
         None => {
             if let Some(lang) = Lang::from_dotenv() {
                 set_default_lang(lang);
             }
         }
     }
+    let project: Vec<Lang> = report
+        .languages
+        .iter()
+        .filter_map(|language| Lang::find(&language.code))
+        .collect();
     for language in &report.languages {
         if !language.missing.is_empty() {
             let total: usize = language.missing.iter().map(|(_, count)| count).sum();
@@ -95,7 +94,7 @@ pub(super) fn load_project_locales(wanted: Option<&str>) -> Result<(), BuildErro
             );
         }
     }
-    Ok(())
+    Ok(project)
 }
 
 #[cfg(test)]

@@ -108,8 +108,8 @@ fn is_slug(segment: &str) -> bool {
 
 /// `/cours`: the visitor's language. A temporary redirect, since the target
 /// depends on the cookie.
-pub fn cours_root(request: &Request) -> Response {
-    let lang = crate::backend::lang::visitor_lang(&request.headers);
+pub fn cours_root() -> Response {
+    let lang = crate::backend::lang::visitor_lang();
     Redirect::temporary(&format!("/cours/{lang}")).into_response()
 }
 
@@ -120,7 +120,7 @@ pub async fn cours_index(segment: &str, request: &mut Request) -> AppResult<Resp
         if !is_slug(segment) {
             return Ok(StatusCode::NOT_FOUND.into_response());
         }
-        let lang = crate::backend::lang::visitor_lang(&request.headers);
+        let lang = crate::backend::lang::visitor_lang();
         return Ok(Redirect::temporary(&format!("/cours/{lang}/{segment}")).into_response());
     };
 

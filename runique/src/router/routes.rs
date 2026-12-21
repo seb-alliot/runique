@@ -99,6 +99,14 @@ impl Routes {
         self.paths_known && !self.public_paths.iter().any(|path| path == "/")
     }
 
+    /// The home page's route when it is written with `{lang}`.
+    pub(crate) fn lang_home(&self) -> Option<String> {
+        self.public_paths
+            .iter()
+            .find(|path| matches!(path.as_str(), "/{lang}" | "/{lang}/"))
+            .cloned()
+    }
+
     /// The ordinary routes as an Axum router, for Runique's own assembly.
     #[cfg(feature = "admin")]
     pub(crate) fn into_router(self) -> Router {
@@ -159,6 +167,16 @@ mod tests {
         assert!(Routes::new().root_is_free());
         assert!(Routes::new().route("/about", page()).root_is_free());
         assert!(!Routes::new().route("/", page()).root_is_free());
+    }
+
+    #[test]
+    fn the_home_page_in_each_language_is_the_lang_segment_alone() {
+        let home = |path: &str| Routes::new().route(path, page()).lang_home();
+        assert_eq!(home("/{lang}").as_deref(), Some("/{lang}"));
+        assert_eq!(home("/{lang}/").as_deref(), Some("/{lang}/"));
+        assert_eq!(home("/{lang}/pricing"), None);
+        assert_eq!(home("/{slug}"), None);
+        assert_eq!(home("/"), None);
     }
 
     // The paths of a plain Axum router can't be read back: `/` may be one.
