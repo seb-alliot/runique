@@ -5,10 +5,12 @@ use super::*;
 
 mod destructive;
 mod not_indexed;
+mod postgres_only;
 
 pub(crate) use destructive::Followed;
 use destructive::SortDestructive;
 use not_indexed::not_indexed;
+use postgres_only::postgres_only;
 
 /// The plan, once the developer chose and it holds: the files of the run,
 /// the tables set aside and those that followed them.
@@ -22,7 +24,7 @@ impl TreatOrder {
     /// Asks about each table that loses data, in the order of the plan,
     /// sets aside the ones refused and those that depend on them, the plan
     /// worked out again each time, then refuses a column the engine of the
-    /// project has no index for.
+    /// project can't create or has no index for.
     pub(in crate::migration::orchestrator) fn validate(
         self,
         builder: &BuilderOrder<'_>,
@@ -41,6 +43,7 @@ impl TreatOrder {
             .chain(&plan.state.extensions)
             .filter(|schema| changed.contains(&schema.table_name.as_str()));
         if let Some(engine) = orchestrator.engine() {
+            postgres_only(tables.clone(), &engine)?;
             not_indexed(tables, &engine)?;
         }
         Ok(ValidateOrder {

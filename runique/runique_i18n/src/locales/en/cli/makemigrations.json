@@ -14,6 +14,7 @@
     "see_errors": "makemigrations stopped on an error. The reason is written in: {}",
     "parallel_changes": "Two migrations start from the same point for the same table:\n  {}\nThey were written in parallel: Runique can't tell which one the table should follow. Nothing was written.",
     "column_not_indexed": "Column `{}` of table `{}` is of type {}: {} has no index for it, so it can't be unique, indexed, or hold a key. Give it a shorter type (`text` with a length), or remove `unique`, the index or the key. Nothing was written.",
+    "column_postgres_only": "Column `{}` of table `{}` is of type {}, which only PostgreSQL has: {} can't create it. Use `json` instead. Nothing was written.",
     "column_renamed_twice": "In table `{}`, two fields say they were renamed from `{}`: `{}` and `{}`. A column can only become one: remove one of the two `changed_from`.",
     "renamed_twice": "Two tables say they were renamed from `{}`: `{}` and `{}`. A table can only become one: remove one of the two `changed_from`.",
     "primary_key_changed": "The primary key of these tables changed, and Runique can't migrate a primary key yet:\n{}\nPut the former key back in the model. If the type changed on every table, the project's key feature (`big-pk`, `pk-uuid`, `pk-string`) was added to or removed from its Cargo.toml: put it back as it was.\n`--force` doesn't lift this refusal. Nothing was written.",

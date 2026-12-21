@@ -11,7 +11,7 @@ model! {
     pk: guild_id => Pk,
     {
         access_type: text [unique],
-        owner_id: Pk,
+        owner_id: Pk [required],
         kind: text [column: "type"],
     },
     relations: {

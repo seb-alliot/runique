@@ -29,6 +29,7 @@
     "unknown_relation": "Unbekannte Relation: '{}'. Erwartet: belongs_to, has_many, has_one, many_to_many",
     "expected_table_keyword": "`table:` erwartet",
     "expected_pk_keyword": "`pk:` erwartet",
+    "unknown_array_type": "Unbekannter Array-Typ: '{}' (Feld: {}). Erwartet: array(text), array(i32)",
     "unknown_column_case": "Unbekannter Wert für `columns:`: '{}'. Erwartet: camelCase, snake_case",
     "framework_table_name": "`eihwaz_`-Tabellen gehören dem Framework: erweitern Sie `eihwaz_users` oder `eihwaz_groupes` mit `extend!`, oder benennen Sie Ihre Tabelle anders",
     "framework_table_rename": "`eihwaz_`-Tabellen gehören dem Framework: die Tabelle eines Modells kann nicht von einer solchen umbenannt werden",

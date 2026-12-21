@@ -155,6 +155,8 @@ The Rust type shown is the one of a NOT NULL column; a `nullable` column gives `
 | `Pk`               | `i32`/`i64`/`Uuid`         | depends on the feature, see above |
 | `json`             | `serde_json::Value`        | `JSON`                          |
 | `json_binary`      | `serde_json::Value`        | `JSON`                          |
+| `array(text)`      | `Vec<String>`              | `TEXT[]`, Postgres only (see below) |
+| `array(i32)`       | `Vec<i32>`                 | `INTEGER[]`, Postgres only (see below) |
 | `binary`           | `Vec<u8>`                  | `BINARY(n)`, 255 by default, `max_length: n` |
 | `var_binary`       | `Vec<u8>`                  | `VARBINARY(n)`, 255 by default, `max_length: n` |
 | `blob`             | `Vec<u8>`                  | `BLOB`                          |
@@ -180,6 +182,22 @@ their native types only exist on Postgres.
 `u32` on Postgres, `u64` on Postgres and SQLite (the value can't be read back into the Rust
 type). On MySQL, `binary` is a **fixed-length** column padded with `0x00`: use
 `var_binary` to read back exactly the bytes written.
+
+**Arrays, on Postgres only.** `array(text)` and `array(i32)` keep several values in the column
+itself:
+
+```rust
+role_ids: array(text) [nullable, default: []],
+emojis:   array(text) [default: ["👍", "👎"]],
+steps:    array(i32)  [required],
+```
+
+- `default:` takes a list in brackets, empty or not.
+- In the admin and the forms, the value is typed as a JSON list: `["a", "b"]`, `[1, 2]`.
+- On MySQL and SQLite, the model is refused at compile time and `makemigrations` stops: use
+  `json`.
+- Turning an already migrated `json` column into `array(…)` doesn't convert its values: Postgres
+  refuses the migration.
 
 > **`decimal` needs its precision and scale**: `max_digits` (all digits) and
 > `decimal_places` (those after the point), otherwise a compile error. Without them,

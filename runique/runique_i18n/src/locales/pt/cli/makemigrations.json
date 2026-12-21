@@ -14,6 +14,7 @@
     "see_errors": "makemigrations parou por causa de um erro. O motivo está escrito em: {}",
     "parallel_changes": "Duas migrações partem do mesmo ponto para a mesma tabela:\n  {}\nForam escritas em paralelo: o Runique não tem como saber qual delas a tabela deve seguir. Nada foi escrito.",
     "column_not_indexed": "A coluna `{}` da tabela `{}` é do tipo {}: {} não tem índice para ela, por isso não pode ser única, indexada nem ter uma chave. Dê-lhe um tipo mais curto (`text` com um comprimento) ou retire `unique`, o índice ou a chave. Nada foi escrito.",
+    "column_postgres_only": "A coluna `{}` da tabela `{}` é do tipo {}, que só existe no PostgreSQL: {} não a pode criar. Use `json`. Nada foi escrito.",
     "column_renamed_twice": "Na tabela `{}`, dois campos dizem ter sido renomeados a partir de `{}`: `{}` e `{}`. Uma coluna só pode tornar-se uma: retire um dos dois `changed_from`.",
     "renamed_twice": "Duas tabelas dizem ter sido renomeadas a partir de `{}`: `{}` e `{}`. Uma tabela só pode tornar-se uma: remova um dos dois `changed_from`.",
     "primary_key_changed": "A chave primária destas tabelas mudou, e o Runique ainda não sabe migrar uma chave primária:\n{}\nReponha a chave original no modelo. Se o tipo mudou em todas as tabelas, foi a feature de chave do projeto (`big-pk`, `pk-uuid`, `pk-string`) que foi adicionada ou removida no seu Cargo.toml: reponha-a como estava.\n`--force` não levanta esta recusa. Nada foi escrito.",

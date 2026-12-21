@@ -53,7 +53,7 @@ fn by_integer(from: &str, to: &str) -> bool {
 /// The type as PostgreSQL names it, as sea-query writes it there. The
 /// strings are all `text`: a `varchar` or a `char` takes it back, its length
 /// checked.
-fn postgres_name(col_type: ColumnType) -> &'static str {
+pub(in crate::migration::data::column) fn postgres_name(col_type: ColumnType) -> &'static str {
     match col_type {
         ColumnType::String | ColumnType::Text | ColumnType::Char | ColumnType::Enum => "text",
         ColumnType::TinyInteger | ColumnType::SmallInteger => "smallint",
@@ -75,6 +75,8 @@ fn postgres_name(col_type: ColumnType) -> &'static str {
         ColumnType::Cidr => "cidr",
         ColumnType::MacAddr => "macaddr",
         ColumnType::Interval => "interval",
+        ColumnType::TextArray => "text[]",
+        ColumnType::IntegerArray => "integer[]",
     }
 }
 

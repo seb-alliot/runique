@@ -25,6 +25,8 @@ pub mod test_diff;
 // types that engine can't read back, which this test exercises on purpose.
 #[cfg(feature = "all-databases")]
 pub mod test_applied_multi_db;
+#[cfg(feature = "all-databases")]
+pub mod test_array_column_postgres;
 pub mod test_ast_helpers;
 #[cfg(feature = "all-databases")]
 pub mod test_column_type_alignment;

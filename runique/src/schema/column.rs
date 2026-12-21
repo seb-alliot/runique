@@ -595,7 +595,9 @@ impl ColumnDef {
                 }
                 f.into()
             }
-            ColumnType::Json | ColumnType::JsonBinary => JSONField::new(name).into(),
+            ColumnType::Json | ColumnType::JsonBinary | ColumnType::Array(_) => {
+                JSONField::new(name).into()
+            }
             ColumnType::Char(_) => TextField::text(name).into(),
             // Unsupported type (binary/blob/inet/cidr/interval…): falls back to a text field.
             // Logged so it stays visible (silent fallback otherwise), not a fatal error.

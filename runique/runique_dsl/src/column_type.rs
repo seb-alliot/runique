@@ -52,6 +52,10 @@ pub enum ColumnType {
     Cidr,
     MacAddr,
     Interval,
+    /// `text[]`, PostgreSQL only.
+    TextArray,
+    /// `integer[]`, PostgreSQL only.
+    IntegerArray,
     Enum,
 }
 
@@ -86,6 +90,8 @@ impl ColumnType {
         ColumnType::Cidr,
         ColumnType::MacAddr,
         ColumnType::Interval,
+        ColumnType::TextArray,
+        ColumnType::IntegerArray,
         ColumnType::Enum,
     ];
 
@@ -120,6 +126,8 @@ impl ColumnType {
             ColumnType::Cidr => "Cidr",
             ColumnType::MacAddr => "MacAddr",
             ColumnType::Interval => "Interval",
+            ColumnType::TextArray => "TextArray",
+            ColumnType::IntegerArray => "IntegerArray",
             ColumnType::Enum => "Enum",
         }
     }
@@ -172,6 +180,8 @@ impl ColumnType {
             ColumnType::Cidr => "cidr()",
             ColumnType::MacAddr => "mac_address()",
             ColumnType::Interval => "interval(None, None)",
+            ColumnType::TextArray => "array(ColumnType::Text)",
+            ColumnType::IntegerArray => "array(ColumnType::Integer)",
             ColumnType::Enum => "string()",
         }
     }
@@ -185,13 +195,22 @@ impl ColumnType {
     /// has none, its type being chosen when the migration runs. A method that
     /// is not in the list is read the same way.
     ///
+    /// An array is given with what it holds, its name alone not saying it:
+    /// `array(ColumnType::Text)`, as [`ColumnType::method`] writes it.
+    ///
     /// Only the type is read here. What a field of a model bounds its values
     /// with (`min`, `max`, `min_length`) never reaches the column: of these,
     /// the column holds a length (`max_length`) and a decimal's precision.
     pub fn from_methods(methods: &[String]) -> ColumnType {
         let has = |name: &str| methods.iter().any(|method| method == name);
+        // Arrays, before the type they hold
+        if has(ColumnType::TextArray.method()) {
+            ColumnType::TextArray
+        } else if has(ColumnType::IntegerArray.method()) {
+            ColumnType::IntegerArray
+        }
         // Binaries
-        if has("blob") {
+        else if has("blob") {
             ColumnType::Blob
         } else if has("binary") || has("binary_len") {
             ColumnType::Binary
@@ -302,6 +321,8 @@ impl ColumnType {
             FieldType::Binary(_) => ColumnType::Binary,
             FieldType::VarBinary(_) => ColumnType::VarBinary,
             FieldType::Blob => ColumnType::Blob,
+            FieldType::TextArray => ColumnType::TextArray,
+            FieldType::IntArray => ColumnType::IntegerArray,
             FieldType::Inet | FieldType::Cidr | FieldType::MacAddress | FieldType::Interval => {
                 ColumnType::String
             }

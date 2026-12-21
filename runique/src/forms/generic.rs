@@ -272,7 +272,12 @@ pub fn accepts(field: &GeneratedField, column: &sea_orm::sea_query::ColumnType) 
             C::DateTime | C::Timestamp | C::TimestampWithTimeZone
         ),
         GeneratedField::UUID(_) => matches!(column, C::Uuid),
-        GeneratedField::JSON(_) => matches!(column, C::Json | C::JsonBinary),
+        // An array is typed as a JSON list.
+        GeneratedField::JSON(_) => match column {
+            C::Json | C::JsonBinary => true,
+            C::Array(item) => matches!(item.as_ref(), C::Text | C::Integer),
+            _ => false,
+        },
         GeneratedField::Binary(_) => matches!(column, C::Binary(_) | C::VarBinary(_) | C::Blob),
         // An enum's stored value: text, an integer, or a native Postgres enum.
         GeneratedField::Choice(_) | GeneratedField::Radio(_) => {

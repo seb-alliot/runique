@@ -703,6 +703,34 @@ fn an_index_the_engine_does_not_have_is_refused(engine: &TestEngine) {
 }
 on_every_engine!(an_index_the_engine_does_not_have_is_refused);
 
+// Only PostgreSQL has arrays: the other engines refuse the model when the
+// migration is written.
+fn an_array_is_refused_outside_postgres(engine: &TestEngine) {
+    let dir = TempDir::new();
+    let (entities, path) = project(&dir);
+    fs::write(
+        format!("{entities}/note.rs"),
+        r#"model! { Note, table: "notes", pk: id => i32, { tags: array(text) [nullable, default: []] } }"#,
+    )
+    .unwrap();
+    let before = everything(&dir);
+    let done = run_on(&entities, &path, true, engine);
+    if let DatabaseEngine::PostgreSQL = engine.engine {
+        done.unwrap();
+        assert!(!generated(&path).is_empty());
+        return;
+    }
+    assert_eq!(
+        done.unwrap_err().to_string(),
+        tf(
+            key::COLUMN_POSTGRES_ONLY,
+            &["tags", "notes", "TextArray", engine.engine.name()]
+        )
+    );
+    assert_eq!(everything(&dir), before);
+}
+on_every_engine!(an_array_is_refused_outside_postgres);
+
 // ── Names too long for the database ──────────────────────────────────────────
 
 /// A model whose key to `owner` is named `{table}_owner_id_owner_fkey`.

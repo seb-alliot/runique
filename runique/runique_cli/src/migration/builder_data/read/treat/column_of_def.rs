@@ -6,7 +6,8 @@ pub(crate) fn column_of_def(expr: &Expr) -> Option<ParsedColumn> {
     if !is_column_def(expr) {
         return None;
     }
-    let methods = method_names_in_expr(expr);
+    let mut methods = method_names_in_expr(expr);
+    methods.extend(array_call(expr));
     let has = |name: &str| methods.iter().any(|method| method == name);
     let name = extract_alias_new_str(expr).or_else(|| extract_str_from_call(expr))?;
     // Only a timestamp default sets `has_default_now`; a literal default
@@ -37,5 +38,17 @@ pub(crate) fn column_of_def(expr: &Expr) -> Option<ParsedColumn> {
         fill: None,
         max_length: extract_length_arg(expr),
         decimal_len: extract_decimal_len_arg(expr),
+    })
+}
+
+/// The `.array(ColumnType::Text)` of a column chain, with what it holds, which
+/// the names of the methods don't say.
+fn array_call(expr: &Expr) -> Option<String> {
+    collect_chain(expr).into_iter().find_map(|call| {
+        let Some(Expr::Path(item)) = call.args.first() else {
+            return None;
+        };
+        let item = &item.path.segments.last()?.ident;
+        (call.method == "array").then(|| format!("array(ColumnType::{item})"))
     })
 }

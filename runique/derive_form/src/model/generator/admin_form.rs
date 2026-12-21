@@ -276,6 +276,10 @@ pub(crate) fn generate_form_field_decl(ff: &FormFieldDecl, enums: &[EnumDef]) ->
             let rows_suffix = rows_token(&ff.attrs);
             quote! { ::runique::forms::fields::JSONField::new(#name_str).label(#label) #rows_suffix #required_suffix }
         }
+        // Typed as a JSON list: `["a", "b"]`.
+        FormFieldType::TextArray | FormFieldType::IntArray => {
+            quote! { ::runique::forms::fields::JSONField::new(#name_str).label(#label) #required_suffix }
+        }
         FormFieldType::Ip => {
             quote! { ::runique::forms::fields::IPAddressField::new(#name_str).label(#label) #required_suffix }
         }

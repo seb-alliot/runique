@@ -87,7 +87,8 @@ impl FormFieldType {
             Color => Widget::Color,
             Slug => Widget::Slug,
             Uuid => Widget::Uuid,
-            Json | JsonBinary => Widget::Json,
+            // An array is typed as a JSON list: `["a", "b"]`.
+            Json | JsonBinary | TextArray | IntArray => Widget::Json,
             Ip => Widget::Ip,
             Binary | VarBinary | Blob => Widget::Binary,
             // No dedicated field yet: edited as text.
@@ -97,12 +98,13 @@ impl FormFieldType {
 
     /// Engines that can't read this type back into its Rust field: Postgres
     /// has no unsigned or one-byte integers (sqlx sends an `i8` as `"char"`),
-    /// and sqlx only decodes `u64` on MySQL.
+    /// and sqlx only decodes `u64` on MySQL. Arrays exist on Postgres alone.
     pub fn unsupported_on(self) -> &'static [Engine] {
         use FormFieldType::*;
         match self {
             I8 | U32 => &[Engine::Postgres],
             U64 => &[Engine::Postgres, Engine::Sqlite],
+            TextArray | IntArray => &[Engine::Mysql, Engine::Sqlite],
             _ => &[],
         }
     }
@@ -113,6 +115,11 @@ impl FormFieldType {
     /// of its own rather than a column.
     pub fn is_list(self) -> bool {
         matches!(self, FormFieldType::Checkbox | FormFieldType::Multichoice)
+    }
+
+    /// `array(…)`: several values in the column itself.
+    pub fn is_array(self) -> bool {
+        matches!(self, FormFieldType::TextArray | FormFieldType::IntArray)
     }
 }
 
@@ -187,6 +194,8 @@ impl FormFieldType {
             Binary => FieldType::Binary(max_length),
             VarBinary => FieldType::VarBinary(max_length.unwrap_or(255)),
             Blob => FieldType::Blob,
+            TextArray => FieldType::TextArray,
+            IntArray => FieldType::IntArray,
         }
     }
 }
@@ -200,6 +209,11 @@ impl FieldType {
     /// its own `DeriveActiveEnum`.
     pub fn sea_orm_column_type(&self) -> Option<String> {
         const STRING_LEN: &str = "sea_orm::sea_query::StringLen";
+        let array_of = |item: &str| {
+            format!(
+                "Array(sea_orm::sea_query::RcOrArc::new(sea_orm::sea_query::ColumnType::{item}))"
+            )
+        };
         let column_type = match self {
             FieldType::String
             | FieldType::Char
@@ -229,6 +243,8 @@ impl FieldType {
             FieldType::Binary(n) => format!("Binary({})", n.unwrap_or(255)),
             FieldType::VarBinary(n) => format!("VarBinary({STRING_LEN}::N({n}))"),
             FieldType::Blob => "Blob".to_string(),
+            FieldType::TextArray => array_of("Text"),
+            FieldType::IntArray => array_of("Integer"),
             FieldType::Enum(_) => return None,
         };
         Some(column_type)
@@ -279,6 +295,9 @@ mod tests {
         );
         assert!(FormFieldType::Int.unsupported_on().is_empty());
         assert!(FormFieldType::I16.unsupported_on().is_empty());
+        for array in [FormFieldType::TextArray, FormFieldType::IntArray] {
+            assert_eq!(array.unsupported_on(), &[Engine::Mysql, Engine::Sqlite]);
+        }
     }
 
     #[test]

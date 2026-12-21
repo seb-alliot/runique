@@ -156,6 +156,8 @@ Le type Rust indiqué est celui d'une colonne NOT NULL ; une colonne `nullable` 
 | `Pk`               | `i32`/`i64`/`Uuid`         | selon la feature, voir ci-dessus |
 | `json`             | `serde_json::Value`        | `JSON`                          |
 | `json_binary`      | `serde_json::Value`        | `JSON`                          |
+| `array(text)`      | `Vec<String>`              | `TEXT[]`, Postgres seulement (voir plus bas) |
+| `array(i32)`       | `Vec<i32>`                 | `INTEGER[]`, Postgres seulement (voir plus bas) |
 | `binary`           | `Vec<u8>`                  | `BINARY(n)`, 255 par défaut, `max_length: n` |
 | `var_binary`       | `Vec<u8>`                  | `VARBINARY(n)`, 255 par défaut, `max_length: n` |
 | `blob`             | `Vec<u8>`                  | `BLOB`                          |
@@ -181,6 +183,22 @@ Le type Rust indiqué est celui d'une colonne NOT NULL ; une colonne `nullable` 
 active : `i8` et `u32` sous Postgres, `u64` sous Postgres et SQLite (la valeur ne peut pas être
 relue dans le type Rust). Sous MySQL, `binary` est une colonne à **longueur fixe**,
 complétée par des `0x00` : utilisez `var_binary` pour relire exactement les octets écrits.
+
+**Tableaux, sous Postgres seulement.** `array(text)` et `array(i32)` rangent plusieurs valeurs dans
+la colonne elle-même :
+
+```rust
+role_ids: array(text) [nullable, default: []],
+emojis:   array(text) [default: ["👍", "👎"]],
+paliers:  array(i32)  [required],
+```
+
+- `default:` prend une liste entre crochets, vide ou non.
+- Dans l'admin et les formulaires, la valeur se tape comme une liste JSON : `["a", "b"]`, `[1, 2]`.
+- Sous MySQL et SQLite, le modèle est refusé à la compilation et `makemigrations` s'arrête :
+  utilisez `json`.
+- Passer une colonne `json` déjà migrée en `array(…)` ne convertit pas ses valeurs : Postgres
+  refuse la migration.
 
 > **`decimal` exige sa précision et son échelle** : `max_digits` (tous les chiffres) et
 > `decimal_places` (ceux après la virgule), sinon erreur de compilation. Sans elles,

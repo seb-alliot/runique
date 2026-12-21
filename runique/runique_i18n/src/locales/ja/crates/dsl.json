@@ -29,6 +29,7 @@
     "unknown_relation": "不明なリレーション: '{}'。次のいずれかが必要です: belongs_to, has_many, has_one, many_to_many",
     "expected_table_keyword": "`table:` が必要です",
     "expected_pk_keyword": "`pk:` が必要です",
+    "unknown_array_type": "不明な配列型: '{}' (フィールド: {})。次のいずれかが必要です: array(text), array(i32)",
     "unknown_column_case": "`columns:` の値 '{}' は不明です。次のいずれかが必要です: camelCase, snake_case",
     "framework_table_name": "`eihwaz_` のテーブルはフレームワークのものです: `eihwaz_users` または `eihwaz_groupes` は `extend!` で拡張するか、別の名前を付けてください",
     "framework_table_rename": "`eihwaz_` のテーブルはフレームワークのものです: モデルのテーブルをそれらからリネームすることはできません",

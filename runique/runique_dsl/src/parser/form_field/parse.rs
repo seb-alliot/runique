@@ -69,6 +69,7 @@ impl Parse for FormFieldDecl {
             "cidr" => FormFieldType::Cidr,
             "mac_address" => FormFieldType::MacAddress,
             "interval" => FormFieldType::Interval,
+            "array" => parse_array_type(&name, input)?,
             // Defers to the global `Pk` alias — resolved immediately to the concrete
             // kind so no downstream consumer needs to know "Pk" was ever written; same
             // principle as the `pk: id => Pk` keyword for the primary key itself.
@@ -159,8 +160,11 @@ impl Parse for FormFieldDecl {
                     }
                     "default" => {
                         attrs_content.parse::<Token![:]>()?;
-                        let lit: syn::Lit = attrs_content.parse()?;
-                        FormFieldAttr::Default(lit)
+                        FormFieldAttr::Default(if kind.is_array() {
+                            parse_array_default(&name, kind, &attrs_content)?
+                        } else {
+                            attrs_content.parse()?
+                        })
                     }
                     "upload_to" => {
                         attrs_content.parse::<Token![:]>()?;
@@ -248,6 +252,52 @@ impl Parse for FormFieldDecl {
             attrs,
         })
     }
+}
+
+/// `(text)` or `(i32)`, after `array`.
+fn parse_array_type(name: &Ident, input: ParseStream) -> Result<FormFieldType> {
+    let content;
+    syn::parenthesized!(content in input);
+    let item: Ident = content.parse()?;
+    if !content.is_empty() {
+        return Err(content.error(say(error::UNKNOWN_ARRAY_TYPE, &[&content, name])));
+    }
+    match item.to_string().as_str() {
+        "text" => Ok(FormFieldType::TextArray),
+        "i32" => Ok(FormFieldType::IntArray),
+        other => Err(syn::Error::new(
+            item.span(),
+            say(error::UNKNOWN_ARRAY_TYPE, &[&other, name]),
+        )),
+    }
+}
+
+/// `["a", "b"]` or `[1, 2]`, after `default:`, as the text PostgreSQL reads an
+/// array from: `{"a","b"}`, `{1,2}`.
+fn parse_array_default(name: &Ident, kind: FormFieldType, input: ParseStream) -> Result<syn::Lit> {
+    let content;
+    let brackets = syn::bracketed!(content in input);
+    let values = content.parse_terminated(syn::Lit::parse, Token![,])?;
+    let written = values
+        .iter()
+        .map(|value| match (kind, value) {
+            (FormFieldType::TextArray, syn::Lit::Str(text)) => {
+                let text = text.value().replace('\\', r"\\").replace('"', r#"\""#);
+                Ok(format!("\"{text}\""))
+            }
+            (FormFieldType::IntArray, syn::Lit::Int(number)) => {
+                Ok(number.base10_parse::<i32>()?.to_string())
+            }
+            _ => Err(syn::Error::new(
+                value.span(),
+                say(error::DEFAULT_TYPE_MISMATCH, &[&"array", name]),
+            )),
+        })
+        .collect::<Result<Vec<_>>>()?;
+    Ok(syn::Lit::Str(LitStr::new(
+        &format!("{{{}}}", written.join(",")),
+        brackets.span.join(),
+    )))
 }
 
 /// A list field draws from an enum and has no column of its own: an empty
@@ -380,6 +430,72 @@ mod tests {
                 &format!("tags: checkbox [enum(Tag), {attr}]"),
                 false,
             );
+        }
+    }
+
+    // ── arrays ────────────────────────────────────────────────────
+
+    #[test]
+    fn an_array_says_what_it_holds() {
+        for (src, kind) in [
+            ("tags: array(text) [nullable]", FormFieldType::TextArray),
+            ("days: array(i32) [required]", FormFieldType::IntArray),
+        ] {
+            assert_eq!(parse_field(src).unwrap().field_type, kind, "{src}");
+        }
+        for src in [
+            "tags: array [nullable]",
+            "tags: array() [nullable]",
+            "tags: array(bool) [nullable]",
+            "tags: array(text, i32) [nullable]",
+            // NOT NULL, and nothing says what fills it.
+            "tags: array(text)",
+            "tags: array(text) [nullable, max_length: 3]",
+        ] {
+            crate::utils::assert_parses::<FormFieldDecl>(src, false);
+        }
+    }
+
+    #[test]
+    fn the_default_of_an_array_is_a_list_of_what_it_holds() {
+        let default = |src: &str| {
+            let decl = parse_field(src).unwrap();
+            decl.attrs
+                .iter()
+                .find_map(|a| match a {
+                    FormFieldAttr::Default(syn::Lit::Str(text)) => Some(text.value()),
+                    _ => None,
+                })
+                .unwrap()
+        };
+        for (src, expected) in [
+            ("v: array(text) [default: []]", "{}"),
+            (
+                r#"v: array(text) [default: ["a", "b c",]]"#,
+                r#"{"a","b c"}"#,
+            ),
+            // What means something in the text of an array is kept as a value.
+            (
+                r#"v: array(text) [default: ["a\"b", "c\\d", "{,}"]]"#,
+                r#"{"a\"b","c\\d","{,}"}"#,
+            ),
+            ("v: array(i32) [default: []]", "{}"),
+            (
+                "v: array(i32) [default: [150, -100, 0x10]]",
+                "{150,-100,16}",
+            ),
+        ] {
+            assert_eq!(default(src), expected, "{src}");
+        }
+        for src in [
+            r#"v: array(text) [default: "a"]"#,
+            "v: array(text) [default: [1]]",
+            r#"v: array(i32) [default: ["1"]]"#,
+            "v: array(i32) [default: [3000000000]]",
+            "v: text [default: []]",
+            "v: json [default: []]",
+        ] {
+            crate::utils::assert_parses::<FormFieldDecl>(src, false);
         }
     }
 

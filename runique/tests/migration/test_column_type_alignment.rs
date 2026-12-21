@@ -7,14 +7,14 @@
 //! its generated file builds it.
 use runique::{
     runique_dsl::ast::FormFieldType,
-    sea_orm::sea_query::{ColumnType, StringLen},
+    sea_orm::sea_query::{ColumnType, RcOrArc, StringLen},
 };
 use runique_cli::migration::parse_model_from_source;
 
 /// One DSL type: a `model!{}` with a single field `v`, the same declaration
 /// as text for the CLI's parser, and the column each side declares.
 macro_rules! aligned {
-    ($module:ident, $kind:ident, [$($attr:tt)*]) => {
+    ($module:ident, $kind:ident $(($item:ident))?, [$($attr:tt)*]) => {
         mod $module {
             use runique::prelude::*;
 
@@ -23,13 +23,13 @@ macro_rules! aligned {
                 table: "align",
                 pk: id => i32,
                 {
-                    v: $kind [$($attr)*],
+                    v: $kind $(($item))? [$($attr)*],
                 }
             }
 
             pub const SOURCE: &str = concat!(
                 "model! { Case, table: \"align\", pk: id => i32, { v: ",
-                stringify!($kind),
+                stringify!($kind $(($item))?),
                 " [",
                 stringify!($($attr)*),
                 "], } }"
@@ -107,6 +107,8 @@ aligned!(t_blob, blob, [required]);
 aligned!(t_cidr, cidr, [required]);
 aligned!(t_mac_address, mac_address, [required]);
 aligned!(t_interval, interval, [required]);
+aligned!(t_text_array, array(text), [required]);
+aligned!(t_int_array, array(i32), [required, default: [1, 2]]);
 
 type Case = (
     &'static str,
@@ -166,6 +168,8 @@ fn cases_of(kind: FormFieldType) -> Vec<Case> {
         Cidr => of!(t_cidr),
         MacAddress => of!(t_mac_address),
         Interval => of!(t_interval),
+        TextArray => of!(t_text_array),
+        IntArray => of!(t_int_array),
         // An enum's column is typed by its own `DeriveActiveEnum`.
         Choice | Radio => vec![],
         // A list lives in a table of its own, not in a column.
@@ -203,6 +207,8 @@ fn migration_column_type(source: &str) -> ColumnType {
         "Binary" => ColumnType::Binary(column.max_length.unwrap_or(1)),
         "VarBinary" => ColumnType::VarBinary(StringLen::N(column.max_length.unwrap_or(255))),
         "Blob" => ColumnType::Blob,
+        "TextArray" => ColumnType::Array(RcOrArc::new(ColumnType::Text)),
+        "IntegerArray" => ColumnType::Array(RcOrArc::new(ColumnType::Integer)),
         other => panic!("the migration writes `{other}`, which this test doesn't know"),
     }
 }
@@ -226,7 +232,7 @@ fn every_type_declares_the_column_the_migration_creates() {
             checked += 1;
         }
     }
-    assert_eq!(checked, 43, "every declared case was checked");
+    assert_eq!(checked, 45, "every declared case was checked");
 }
 
 #[test]
@@ -241,5 +247,5 @@ fn every_generated_form_field_holds_its_column() {
             checked += 1;
         }
     }
-    assert_eq!(checked, 43, "a case was dropped");
+    assert_eq!(checked, 45, "a case was dropped");
 }

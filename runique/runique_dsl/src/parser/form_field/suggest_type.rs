@@ -49,6 +49,8 @@ pub(super) fn suggest_form_field_type(input: &str) -> String {
         "choice",
         "radio",
         "checkbox",
+        "array(text)",
+        "array(i32)",
     ];
     // The known type sharing the longest prefix with the input (2 characters at least).
     let common = |k: &str| {

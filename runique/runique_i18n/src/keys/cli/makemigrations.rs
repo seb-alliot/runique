@@ -9,6 +9,7 @@ pub mod error {
     pub const CANNOT_READ_DIRECTORY: &str = "cli.makemigrations.error.cannot_read_directory";
     pub const CANNOT_READ_FILE: &str = "cli.makemigrations.error.cannot_read_file";
     pub const COLUMN_NOT_INDEXED: &str = "cli.makemigrations.error.column_not_indexed";
+    pub const COLUMN_POSTGRES_ONLY: &str = "cli.makemigrations.error.column_postgres_only";
     pub const COLUMN_RENAMED_TWICE: &str = "cli.makemigrations.error.column_renamed_twice";
     pub const DESTRUCTIVE_ADD_CASCADE_KEY: &str =
         "cli.makemigrations.error.destructive_add_cascade_key";

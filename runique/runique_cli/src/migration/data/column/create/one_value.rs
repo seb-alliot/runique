@@ -8,7 +8,7 @@ use sea_orm::{
 };
 
 use crate::migration::{
-    data::{enum_type::type_name, text},
+    data::{column::update::postgres_name, enum_type::type_name, text},
     types::{ColumnType, ParsedColumn},
 };
 
@@ -26,6 +26,8 @@ pub(crate) fn takes_one_value(column: &ParsedColumn) -> bool {
                 | ColumnType::Cidr
                 | ColumnType::MacAddr
                 | ColumnType::Interval
+                | ColumnType::TextArray
+                | ColumnType::IntegerArray
         )
 }
 
@@ -77,8 +79,16 @@ pub(crate) fn default_value(column: &ParsedColumn) -> Option<String> {
     written(column, &default)
 }
 
-/// `typed` as the Rust expression of the type of `column`.
+/// `typed` as the Rust expression of the type of `column`. PostgreSQL reads
+/// an array from its text, once told which type it is.
 fn written(column: &ParsedColumn, typed: &str) -> Option<String> {
+    if let ColumnType::TextArray | ColumnType::IntegerArray = column.col_type {
+        return Some(format!(
+            "Expr::val({}).cast_as(Alias::new(\"{}\"))",
+            text(typed),
+            postgres_name(column.col_type)
+        ));
+    }
     let value = rust(&typed_value(column, typed)?)?;
     if column.enum_string_values.is_empty() {
         return Some(format!("Expr::val({value})"));
@@ -149,6 +159,8 @@ pub(crate) fn typed_value(column: &ParsedColumn, typed: &str) -> Option<Value> {
         | ColumnType::Cidr
         | ColumnType::MacAddr
         | ColumnType::Interval
+        | ColumnType::TextArray
+        | ColumnType::IntegerArray
         | ColumnType::Enum => return None,
     })
 }
@@ -346,6 +358,28 @@ mod tests {
             ("1.234", false),
         ] {
             assert_eq!(one_value(&price, typed).is_some(), taken, "{typed}");
+        }
+    }
+
+    // Bound as a text, an array needs its type named: PostgreSQL turns no
+    // text into an array on its own.
+    #[test]
+    fn the_default_of_an_array_is_given_to_the_rows_as_an_array() {
+        for (col_type, name) in [
+            (ColumnType::TextArray, "text[]"),
+            (ColumnType::IntegerArray, "integer[]"),
+        ] {
+            let column = ParsedColumn {
+                default_value: Some(r#""{}""#.into()),
+                ..of(col_type)
+            };
+            assert_eq!(
+                default_value(&column),
+                Some(format!(
+                    r#"Expr::val("{{}}").cast_as(Alias::new("{name}"))"#
+                ))
+            );
+            assert!(!takes_one_value(&column), "{col_type}");
         }
     }
 

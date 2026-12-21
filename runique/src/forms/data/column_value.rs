@@ -93,7 +93,17 @@ pub fn column_value(column: &ColumnType, raw: &str) -> Result<Value, String> {
         ColumnType::Binary(_) | ColumnType::VarBinary(_) | ColumnType::Blob => {
             Value::from(decode_binary(raw).ok_or_else(unreadable)?)
         }
-        // Native Postgres types, money, arrays, vectors…: the migration never
+        #[cfg(feature = "postgres")]
+        ColumnType::Array(item) => match item.as_ref() {
+            ColumnType::Text => {
+                Value::from(serde_json::from_str::<Vec<String>>(raw).map_err(|_| unreadable())?)
+            }
+            ColumnType::Integer => {
+                Value::from(serde_json::from_str::<Vec<i32>>(raw).map_err(|_| unreadable())?)
+            }
+            _ => return Err(unreadable()),
+        },
+        // Native Postgres types, money, other arrays, vectors…: the migration never
         // creates them from the DSL, and no field knows how to fill one.
         _ => return Err(unreadable()),
     };
@@ -129,6 +139,12 @@ pub(crate) fn null_value(column: &ColumnType) -> Option<Value> {
         ColumnType::Binary(_) | ColumnType::VarBinary(_) | ColumnType::Blob => {
             Value::from(None::<Vec<u8>>)
         }
+        #[cfg(feature = "postgres")]
+        ColumnType::Array(item) => match item.as_ref() {
+            ColumnType::Text => Value::from(None::<Vec<String>>),
+            ColumnType::Integer => Value::from(None::<Vec<i32>>),
+            _ => return None,
+        },
         _ => return None,
     })
 }
@@ -241,6 +257,38 @@ mod null_value_tests {
         ] {
             assert_eq!(null_value(&column), Some(Value::from(None::<Vec<u8>>)));
         }
+    }
+
+    #[cfg(feature = "postgres")]
+    #[test]
+    fn an_array_is_read_from_a_json_list_of_what_it_holds() {
+        use sea_orm::sea_query::RcOrArc;
+
+        let array = |item| ColumnType::Array(RcOrArc::new(item));
+        let (texts, numbers) = (array(ColumnType::Text), array(ColumnType::Integer));
+        assert_eq!(
+            column_value(&texts, r#"["a", "b"]"#),
+            Ok(Value::from(vec!["a".to_string(), "b".to_string()]))
+        );
+        assert_eq!(
+            column_value(&texts, "[]"),
+            Ok(Value::from(Vec::<String>::new()))
+        );
+        assert_eq!(
+            column_value(&numbers, "[3, -1]"),
+            Ok(Value::from(vec![3, -1]))
+        );
+        for (column, raw) in [
+            (&texts, "a, b"),
+            (&texts, "[1]"),
+            (&numbers, r#"["1"]"#),
+            (&numbers, "{}"),
+        ] {
+            assert!(column_value(column, raw).is_err(), "{raw}");
+        }
+        assert_eq!(null_value(&texts), Some(Value::from(None::<Vec<String>>)));
+        assert_eq!(null_value(&numbers), Some(Value::from(None::<Vec<i32>>)));
+        assert_eq!(null_value(&array(ColumnType::Boolean)), None);
     }
 
     #[test]

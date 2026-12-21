@@ -152,6 +152,10 @@ form_field_types! {
     Cidr,
     MacAddress,
     Interval,
+    /// `array(text)`: several texts in one column. PostgreSQL only.
+    TextArray,
+    /// `array(i32)`: several whole numbers in one column. PostgreSQL only.
+    IntArray,
 }
 
 pub enum FormFieldAttr {
@@ -168,6 +172,8 @@ pub enum FormFieldAttr {
     MaxDigits(u32),
     /// `decimal_places: n`: a decimal's digits after the point (SQL scale).
     DecimalPlaces(u32),
+    /// `default: value`. The list of an array is kept as the text PostgreSQL
+    /// reads it from: `["a", "b"]` is `{"a","b"}`.
     Default(syn::Lit),
     UploadTo(String),
     MaxSize(u64),
@@ -282,6 +288,8 @@ pub enum FieldType {
     Cidr,
     MacAddress,
     Interval,
+    TextArray,
+    IntArray,
 }
 
 pub enum FieldOption {

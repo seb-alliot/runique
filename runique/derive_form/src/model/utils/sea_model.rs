@@ -157,6 +157,8 @@ pub(crate) fn field_type_to_rust(ty: &FieldType) -> TokenStream2 {
         FieldType::Inet | FieldType::Cidr | FieldType::MacAddress | FieldType::Interval => {
             quote! { String }
         }
+        FieldType::TextArray => quote! { Vec<String> },
+        FieldType::IntArray => quote! { Vec<i32> },
         FieldType::Enum(name) => quote! { #name },
     }
 }

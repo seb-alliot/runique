@@ -117,6 +117,8 @@ pub fn check_engine_support(model: &crate::model::ast::ModelInput) -> syn::Resul
         (Engine::Postgres, "Postgres")
     } else if cfg!(feature = "sqlite") {
         (Engine::Sqlite, "SQLite")
+    } else if cfg!(feature = "mysql") {
+        (Engine::Mysql, "MySQL")
     } else {
         return Ok(());
     };
@@ -126,9 +128,14 @@ pub fn check_engine_support(model: &crate::model::ast::ModelInput) -> syn::Resul
         }
         let instead = match field.field_type {
             FormFieldType::I8 => "`i16`",
+            FormFieldType::TextArray | FormFieldType::IntArray => "`json`",
             _ => "`bigint` (i64)",
         };
-        let kind = format!("{:?}", field.field_type).to_lowercase();
+        let kind = match field.field_type {
+            FormFieldType::TextArray => "array(text)".to_string(),
+            FormFieldType::IntArray => "array(i32)".to_string(),
+            other => format!("{other:?}").to_lowercase(),
+        };
         return Err(syn::Error::new(
             field.name.span(),
             say(
@@ -164,17 +171,37 @@ mod tests {
         for kind in ["i8", "u32", "u64"] {
             assert!(check(kind).is_err(), "{kind} must be refused on Postgres");
         }
-        for kind in ["i16", "int", "bigint", "timestamp_tz"] {
+        for kind in [
+            "i16",
+            "int",
+            "bigint",
+            "timestamp_tz",
+            "array(text)",
+            "array(i32)",
+        ] {
             assert!(check(kind).is_ok(), "{kind} must be accepted on Postgres");
         }
     }
 
     #[test]
     #[cfg(all(feature = "sqlite", not(feature = "all-databases")))]
-    fn sqlite_refuses_only_u64() {
-        assert!(check("u64").is_err());
+    fn sqlite_refuses_u64_and_arrays() {
+        for kind in ["u64", "array(text)", "array(i32)"] {
+            assert!(check(kind).is_err(), "{kind} must be refused on SQLite");
+        }
         for kind in ["i8", "u32", "int"] {
             assert!(check(kind).is_ok(), "{kind} must be accepted on SQLite");
+        }
+    }
+
+    #[test]
+    #[cfg(all(feature = "mysql", not(feature = "all-databases")))]
+    fn mysql_refuses_only_arrays() {
+        for kind in ["array(text)", "array(i32)"] {
+            assert!(check(kind).is_err(), "{kind} must be refused on MySQL");
+        }
+        for kind in ["i8", "u32", "u64"] {
+            assert!(check(kind).is_ok(), "{kind} must be accepted on MySQL");
         }
     }
 

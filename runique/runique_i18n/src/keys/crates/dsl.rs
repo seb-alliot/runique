@@ -58,6 +58,7 @@ pub mod error {
     pub const RENAMED_FROM_REPLACED: &str = "crates.dsl.error.renamed_from_replaced";
     pub const REQUIRED_AND_NULLABLE: &str = "crates.dsl.error.required_and_nullable";
     pub const SIZE_TOO_LARGE: &str = "crates.dsl.error.size_too_large";
+    pub const UNKNOWN_ARRAY_TYPE: &str = "crates.dsl.error.unknown_array_type";
     pub const UNKNOWN_ATTRIBUTE: &str = "crates.dsl.error.unknown_attribute";
     pub const UNKNOWN_COLUMN_CASE: &str = "crates.dsl.error.unknown_column_case";
     pub const UNKNOWN_FIELD_TYPE: &str = "crates.dsl.error.unknown_field_type";

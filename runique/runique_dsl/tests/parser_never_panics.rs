@@ -171,6 +171,8 @@ fn field_type() -> impl Strategy<Value = String> {
         "slug",
         "color",
         "ip",
+        "array(text)",
+        "array(i32)",
     ])
     .prop_map(str::to_string)
 }
