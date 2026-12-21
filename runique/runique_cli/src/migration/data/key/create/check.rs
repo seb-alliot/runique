@@ -15,7 +15,7 @@ pub(crate) fn check(table: &str, key: &ParsedFk) -> Option<String> {
                 name.clone(),
                 name.len().to_string(),
                 MAX_NAME_LENGTH.to_string(),
-                key.from_columns().join("', '"),
+                key.own_columns().join("', '"),
             ],
         )
     })

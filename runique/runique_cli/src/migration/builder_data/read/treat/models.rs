@@ -191,7 +191,7 @@ pub(crate) fn treat_models(
                 table: schema.table_name.clone(),
                 target: fk.to_table.clone(),
                 column: match fk.has_several_columns() {
-                    true => format!("({})", fk.from_columns().join(", ")),
+                    true => format!("({})", fk.own_columns().join(", ")),
                     false => fk.from_column.clone(),
                 },
                 to: match fk.has_several_columns() {

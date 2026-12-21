@@ -6,7 +6,7 @@ use crate::migration::types::ParsedFk;
 pub(super) fn key_identity(fk: &ParsedFk) -> String {
     format!(
         "{}->{}:{}:{:?}:{:?}",
-        fk.from_columns().join(","),
+        fk.own_columns().join(","),
         fk.to_table,
         fk.to_columns().join(","),
         fk.on_delete,

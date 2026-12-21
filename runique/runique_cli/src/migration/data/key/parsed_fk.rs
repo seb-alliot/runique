@@ -27,7 +27,7 @@ impl ParsedFk {
     }
 
     /// Its own columns, in its order.
-    pub(crate) fn from_columns(&self) -> Vec<&str> {
+    pub(crate) fn own_columns(&self) -> Vec<&str> {
         self.columns().map(|(from, _)| from).collect()
     }
 
@@ -45,7 +45,7 @@ impl ParsedFk {
     /// Its name in the database, `table` being the table it belongs to.
     pub(crate) fn name_in(&self, table: &str) -> String {
         self.name.clone().unwrap_or_else(|| {
-            fk_constraint_name(table, &self.from_columns().join("_"), &self.to_table)
+            fk_constraint_name(table, &self.own_columns().join("_"), &self.to_table)
         })
     }
 }

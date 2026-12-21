@@ -88,7 +88,7 @@ pub(crate) fn model_to_parsed_schema(model: &ModelInput) -> ParsedSchema {
     // drops its implicit one once this exists). Skipped when the primary key,
     // a unique column or a declared index already starts with its columns.
     for fk in &foreign_keys {
-        let from: Vec<String> = fk.from_columns().into_iter().map(String::from).collect();
+        let from: Vec<String> = fk.own_columns().into_iter().map(String::from).collect();
         let key = match &primary_key {
             Some(pk) => std::slice::from_ref(&pk.name),
             None => key_columns.as_slice(),
