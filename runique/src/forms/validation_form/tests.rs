@@ -593,16 +593,21 @@ async fn a_gated_form_writes_columns_named_otherwise() {
     );
 }
 
-/// The database names its column in the error; the form shows it on the field.
+/// Outside the admin, the database names its column in the error and the form
+/// shows it on the field.
 #[cfg(feature = "admin")]
 #[tokio::test]
 async fn a_value_taken_shows_on_the_field_of_its_column() {
     let db = guild_db().await;
-    let first = guild_form(boss(), None, &[("access_type", "OPEN")]);
-    assert!(gated_write(first, SaveAction::Save, &db).await.is_ok());
+    let open_form = async || {
+        let mut form = guild_form(boss(), None, &[("access_type", "OPEN")]);
+        form.forms_mut().save_mode = SaveMode::Open;
+        assert!(form.is_valid().await);
+        ValidationForm { form }
+    };
+    assert!(open_form().await.save(&db).await.is_ok(), "created");
 
-    let second = guild_form(boss(), None, &[("access_type", "OPEN")]);
-    let Err(refused) = gated_write(second, SaveAction::Save, &db).await else {
+    let Err(refused) = open_form().await.save(&db).await else {
         panic!("the value is taken");
     };
     let forms = refused.forms();
