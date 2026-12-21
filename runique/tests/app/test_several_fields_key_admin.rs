@@ -232,6 +232,7 @@ async fn the_edit_page_locks_the_key_and_writes_the_row_it_names() {
     }
 }
 
+/// Refused like any row that doesn't exist: back to the dashboard.
 #[tokio::test]
 #[serial]
 async fn an_address_that_names_no_row_is_not_found() {
@@ -244,7 +245,7 @@ async fn an_address_that_names_no_row_is_not_found() {
         "111~2026-12-20~x",
         "111~yesterday~1",
         "111~2026-12-21~1",
-        "a%2Fb,~~?~2026-12-20~1",
+        "a%2Fb,~~%3F~2026-12-20~1",
     ] {
         for view in ["detail", "edit"] {
             let answer = client
@@ -254,7 +255,12 @@ async fn an_address_that_names_no_row_is_not_found() {
                 .unwrap();
             assert_eq!(
                 answer.status(),
-                reqwest::StatusCode::NOT_FOUND,
+                reqwest::StatusCode::SEE_OTHER,
+                "{key}/{view}"
+            );
+            assert_eq!(
+                answer.headers().get("location").unwrap(),
+                "/secret-admin/",
                 "{key}/{view}"
             );
         }
