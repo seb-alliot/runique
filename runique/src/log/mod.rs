@@ -347,7 +347,9 @@ impl RuniqueLog {
                 LogOutput::Stdout => {
                     layers.push(
                         fmt::layer()
-                            .with_timer(ChronoLocal::rfc_3339())
+                            // Read by a person: local time, to the second. The
+                            // files keep the offset and the fractions.
+                            .with_timer(ChronoLocal::new("%Y-%m-%d %H:%M:%S".to_owned()))
                             .with_span_events(FmtSpan::CLOSE)
                             .boxed(),
                     );
