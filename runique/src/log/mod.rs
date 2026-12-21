@@ -13,8 +13,8 @@ use std::{
 
 use tracing_appender::non_blocking::WorkerGuard;
 use tracing_subscriber::{
-    EnvFilter, Layer, Registry, fmt, fmt::format::FmtSpan, layer::SubscriberExt,
-    util::SubscriberInitExt,
+    EnvFilter, Layer, Registry, fmt, fmt::format::FmtSpan, fmt::time::ChronoLocal,
+    layer::SubscriberExt, util::SubscriberInitExt,
 };
 
 use crate::config::env::{is_debug, is_dev};
@@ -345,7 +345,12 @@ impl RuniqueLog {
         for output in outputs {
             match output {
                 LogOutput::Stdout => {
-                    layers.push(fmt::layer().with_span_events(FmtSpan::CLOSE).boxed());
+                    layers.push(
+                        fmt::layer()
+                            .with_timer(ChronoLocal::rfc_3339())
+                            .with_span_events(FmtSpan::CLOSE)
+                            .boxed(),
+                    );
                 }
                 LogOutput::File { path, rotation } => {
                     let dir = path
@@ -364,6 +369,7 @@ impl RuniqueLog {
                     guards.push(guard);
 
                     let layer = fmt::layer()
+                        .with_timer(ChronoLocal::rfc_3339())
                         .with_ansi(false)
                         .with_writer(writer)
                         .with_span_events(FmtSpan::CLOSE);
