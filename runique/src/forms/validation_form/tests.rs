@@ -1086,7 +1086,8 @@ async fn the_url_names_a_row_by_every_field_of_its_key() {
         ["111|2026-12-20||8", "222|2026-12-20||5"]
     );
 
-    let form = day_stat_form(&path, &[]);
+    let mut form = day_stat_form(&path, &[("messages", "8")]);
+    assert!(form.is_valid().await, "{:?}", form.forms().errors());
     assert!(ValidationForm { form }.delete(&db).await.is_ok());
     assert_eq!(day_stats(&db).await, ["222|2026-12-20||5"]);
 }
@@ -1098,34 +1099,47 @@ async fn the_url_names_a_row_by_every_field_of_its_key() {
 async fn a_key_given_in_part_is_not_found() {
     let db = day_stats_db().await;
     assert!(create_day_stat(&db, "111", "2026-12-20", "5").await.is_ok());
-    let paths: [&[(&str, &str)]; 3] = [
+    let values = [
+        ("guild_id", "333"),
+        ("day", "2026-12-20"),
+        ("messages", "1"),
+    ];
+    let not_found =
+        crate::translation::t(runique_i18n::keys::framework::app::error::NOT_FOUND).into_owned();
+    let paths: [&[(&str, &str)]; 2] = [
         &[("stat_guild_id", "111")],
         &[("stat_guild_id", "111"), ("stat_day", "2026-12-20")],
-        &[
-            ("stat_guild_id", "111"),
-            ("stat_day", "yesterday"),
-            ("stat_channel", ""),
-        ],
     ];
     for path in paths {
-        let values = [
-            ("guild_id", "333"),
-            ("day", "2026-12-20"),
-            ("messages", "1"),
-        ];
-        let saved = ValidationForm {
-            form: day_stat_form(path, &values),
+        // Validated first: the refusal is the key's, not the form's.
+        let valid = async || {
+            let mut form = day_stat_form(path, &values);
+            assert!(form.is_valid().await, "{:?}", form.forms().errors());
+            ValidationForm { form }
+        };
+        let Err(saved) = valid().await.save(&db).await else {
+            panic!("saved with {path:?}");
+        };
+        let Err(deleted) = valid().await.delete(&db).await else {
+            panic!("deleted with {path:?}");
+        };
+        for refused in [saved, deleted] {
+            assert_eq!(refused.forms().errors, [not_found.as_str()], "{path:?}");
         }
-        .save(&db)
-        .await;
-        let deleted = ValidationForm {
-            form: day_stat_form(path, &values),
-        }
-        .delete(&db)
-        .await;
-        assert!(saved.is_err() && deleted.is_err(), "{path:?}");
         assert_eq!(day_stats(&db).await, ["111|2026-12-20||5"]);
     }
+
+    // The whole key, one value of which is no date: the form is refused on
+    // that field, and the address reads as no key, never as a create.
+    let path = [
+        ("stat_guild_id", "111"),
+        ("stat_day", "yesterday"),
+        ("stat_channel", ""),
+    ];
+    let mut form = day_stat_form(&path, &values);
+    assert!(url_key::<day_stat::Entity>(form.forms()).is_err());
+    assert!(!form.is_valid().await);
+    assert!(form.forms().fields["day"].error().is_some());
 }
 
 /// Written without a form: a field of the key left out is refused, one with a
