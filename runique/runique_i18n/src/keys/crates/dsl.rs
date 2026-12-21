@@ -43,6 +43,9 @@ pub mod error {
     pub const INVALID_CHANGED_FROM: &str = "crates.dsl.error.invalid_changed_from";
     pub const INVALID_COLUMN_NAME: &str = "crates.dsl.error.invalid_column_name";
     pub const INVALID_INDEX_NAME: &str = "crates.dsl.error.invalid_index_name";
+    pub const INVALID_ENUM_TYPE_NAME: &str = "crates.dsl.error.invalid_enum_type_name";
+    pub const ENUM_TYPE_NAME_INT: &str = "crates.dsl.error.enum_type_name_int";
+    pub const ARRAY_ENUM_NOT_TEXT: &str = "crates.dsl.error.array_enum_not_text";
     pub const INVALID_TABLE_NAME: &str = "crates.dsl.error.invalid_table_name";
     pub const LIST_ATTRIBUTE_INVALID: &str = "crates.dsl.error.list_attribute_invalid";
     pub const LIST_FIELD_RESERVED_NAME: &str = "crates.dsl.error.list_field_reserved_name";

@@ -11,6 +11,7 @@ use syn::{
 use crate::{
     ast::{EnumBackingType, EnumDef, EnumVariant},
     message::say,
+    parser::sql_identifier::validate_enum_type_name,
 };
 
 /// A string enum reads a submitted value back by its stored value, its name or
@@ -115,6 +116,17 @@ fn parse_changed_from(content: ParseStream, variant: &Ident) -> Result<Option<St
     Ok(Some(old.value()))
 }
 
+/// The optional `as "Name"` after the name of an enum.
+fn parse_given_name(input: ParseStream) -> Result<Option<syn::LitStr>> {
+    if !input.peek(Token![as]) {
+        return Ok(None);
+    }
+    input.parse::<Token![as]>()?;
+    let given: syn::LitStr = input.parse()?;
+    validate_enum_type_name(&given)?;
+    Ok(Some(given))
+}
+
 /// A `changed_from` names a stored value the enum no longer has, once: a
 /// value it still has is not taken out, and one value can't become two. An
 /// `i8`…`i64` enum stores numbers the migrations don't follow: it takes
@@ -156,7 +168,9 @@ fn validate_changed_from(
 impl Parse for EnumDef {
     fn parse(input: ParseStream) -> Result<Self> {
         // Status: [Active, Inactive] or Status: String [Fix="fix"] or Priority: i32 [Low=1]
+        // or Status as "OrderStatus": [Active, Inactive]
         let name: Ident = input.parse()?;
+        let given_name = parse_given_name(input)?;
         input.parse::<Token![:]>()?;
 
         // Optional type: i8 | i16 | i32 | i64 (otherwise Auto — detected from .env)
@@ -191,6 +205,15 @@ impl Parse for EnumDef {
         } else {
             EnumBackingType::Auto
         };
+        // Stored as numbers, an enum has no type of its own to name.
+        if let Some(given) = &given_name
+            && !matches!(backing_type, EnumBackingType::Auto)
+        {
+            return Err(syn::Error::new(
+                given.span(),
+                say(error::ENUM_TYPE_NAME_INT, &[&name]),
+            ));
+        }
 
         let content;
         syn::bracketed!(content in input);
@@ -243,6 +266,7 @@ impl Parse for EnumDef {
         let _ = input.parse::<Token![,]>();
         Ok(EnumDef {
             name,
+            given_name: given_name.map(|given| given.value()),
             backing_type,
             variants,
         })
@@ -263,6 +287,32 @@ mod tests {
         assert_eq!(e.name.to_string(), "Status");
         assert!(matches!(e.backing_type, EnumBackingType::Auto));
         assert_eq!(e.variants.len(), 2);
+    }
+
+    #[test]
+    fn an_enum_may_name_its_type() {
+        for (src, expected) in [
+            ("OrderStatus: [Open]", "orderstatus"),
+            (r#"OrderStatus as "OrderStatus": [Open]"#, "OrderStatus"),
+            (r#"Status as "order_status": [Open]"#, "order_status"),
+        ] {
+            assert_eq!(parse(src).unwrap().type_name(), expected, "{src}");
+        }
+    }
+
+    #[test]
+    fn the_name_of_a_type_is_a_plain_name_of_a_text_enum() {
+        for src in [
+            r#"Status as "": [Open]"#,
+            r#"Status as "order status": [Open]"#,
+            r#"Status as "a\"b": [Open]"#,
+            r#"Status as "../x": [Open]"#,
+            "Status as OrderStatus: [Open]",
+            // A number in the column: there is no type to name.
+            r#"Status as "OrderStatus": i32 [Open = 1]"#,
+        ] {
+            assert!(parse(src).is_err(), "accepted: {src}");
+        }
     }
 
     #[test]

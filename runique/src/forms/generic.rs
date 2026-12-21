@@ -275,7 +275,9 @@ pub fn accepts(field: &GeneratedField, column: &sea_orm::sea_query::ColumnType) 
         // An array is typed as a JSON list.
         GeneratedField::JSON(_) => match column {
             C::Json | C::JsonBinary => true,
-            C::Array(item) => matches!(item.as_ref(), C::Text | C::Integer),
+            C::Array(item) => {
+                matches!(item.as_ref(), C::Text | C::Integer | C::Enum { .. })
+            }
             _ => false,
         },
         GeneratedField::Binary(_) => matches!(column, C::Binary(_) | C::VarBinary(_) | C::Blob),

@@ -128,12 +128,15 @@ pub fn check_engine_support(model: &crate::model::ast::ModelInput) -> syn::Resul
         }
         let instead = match field.field_type {
             FormFieldType::I8 => "`i16`",
-            FormFieldType::TextArray | FormFieldType::IntArray => "`json`",
+            FormFieldType::TextArray | FormFieldType::IntArray | FormFieldType::EnumArray => {
+                "`json`"
+            }
             _ => "`bigint` (i64)",
         };
         let kind = match field.field_type {
             FormFieldType::TextArray => "array(text)".to_string(),
             FormFieldType::IntArray => "array(i32)".to_string(),
+            FormFieldType::EnumArray => "array(enum)".to_string(),
             other => format!("{other:?}").to_lowercase(),
         };
         return Err(syn::Error::new(

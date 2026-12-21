@@ -65,7 +65,7 @@ La commande `runique` décidait du type de clé primaire et du moteur d'après s
 | ✓ | `unique` retiré d'une colonne : la contrainte retirée en base, sur les trois moteurs |
 | ✓ | Colonne redéfinie : pas de seconde contrainte d'unicité sous PostgreSQL et MySQL pour une colonne déjà unique ; son défaut est gardé sous MySQL (il est écrit avec la colonne) |
 | ☐ | Noms de contraintes lus en base au lieu d'être supposés |
-| ✓ | Enums : un nom d'enum ne se déclare qu'une fois dans le projet, sinon `makemigrations` s'arrête en nommant l'enum et les modèles |
+| ✓ | Enums : un nom d'enum ne se déclare qu'une fois dans le projet, ou à l'identique avec `as "Nom"`, sinon `makemigrations` s'arrête en nommant l'enum et les modèles |
 | ✓ | Deux tables dont les noms ne diffèrent que par les majuscules (`Post` et `post`) sont refusées : sous Windows et macOS, leurs fichiers de migration et leurs snapshots se confondraient. Une majuscule seule reste acceptée |
 | ✓ | Une migration appliquée n'est jamais réécrite : un `makemigrations` lancé dans la même seconde, pour la même table, écrit une nouvelle migration au lieu d'écraser la précédente |
 | ✓ | Enums : valeur retirée prise en charge, par une fusion vers une valeur qui reste ; sans elle, refus si une colonne emploie l'enum |

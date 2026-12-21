@@ -158,6 +158,7 @@ Le type Rust indiqué est celui d'une colonne NOT NULL ; une colonne `nullable` 
 | `json_binary`      | `serde_json::Value`        | `JSON`                          |
 | `array(text)`      | `Vec<String>`              | `TEXT[]`, Postgres seulement (voir plus bas) |
 | `array(i32)`       | `Vec<i32>`                 | `INTEGER[]`, Postgres seulement (voir plus bas) |
+| `array(NomEnum)`   | `Vec<NomEnum>`             | tableau du type de l'enum, Postgres seulement (voir plus bas) |
 | `binary`           | `Vec<u8>`                  | `BINARY(n)`, 255 par défaut, `max_length: n` |
 | `var_binary`       | `Vec<u8>`                  | `VARBINARY(n)`, 255 par défaut, `max_length: n` |
 | `blob`             | `Vec<u8>`                  | `BLOB`                          |
@@ -184,16 +185,20 @@ active : `i8` et `u32` sous Postgres, `u64` sous Postgres et SQLite (la valeur n
 relue dans le type Rust). Sous MySQL, `binary` est une colonne à **longueur fixe**,
 complétée par des `0x00` : utilisez `var_binary` pour relire exactement les octets écrits.
 
-**Tableaux, sous Postgres seulement.** `array(text)` et `array(i32)` rangent plusieurs valeurs dans
-la colonne elle-même :
+**Tableaux, sous Postgres seulement.** `array(text)`, `array(i32)` et `array(NomEnum)` rangent plusieurs
+valeurs dans la colonne elle-même :
 
 ```rust
 role_ids: array(text) [nullable, default: []],
 emojis:   array(text) [default: ["👍", "👎"]],
 paliers:  array(i32)  [required],
+actions:  array(Sanction) [nullable, default: ["BAN"]],
 ```
 
 - `default:` prend une liste entre crochets, vide ou non.
+- `array(NomEnum)` demande un enum texte déclaré dans `enums:` ; son `default:` est fait des valeurs
+  stockées de l'enum. Pour une liste sur les trois moteurs, voyez les champs `checkbox` et
+  `multichoice`.
 - Dans l'admin et les formulaires, la valeur se tape comme une liste JSON : `["a", "b"]`, `[1, 2]`.
 - Sous MySQL et SQLite, le modèle est refusé à la compilation et `makemigrations` s'arrête :
   utilisez `json`.
@@ -414,7 +419,7 @@ laisse le fichier tel quel et vous le dit : retirez-la alors à la main.
 
 Les enums se déclarent dans un bloc `enums: { ... }` distinct des champs, puis sont référencés via `enum(NomEnum)`.
 
-> **Un nom d'enum ne se déclare qu'une fois dans le projet.** Sous PostgreSQL, un enum texte est un type de la base, et il n'y en a qu'un par nom : deux modèles qui déclarent chacun un enum `Statut` se disputeraient le même type. `makemigrations` s'arrête donc en nommant l'enum et les modèles (`Statut: commandes, factures`), que les valeurs soient identiques ou non, avec ou sans `--force`, et un bloc `extend!{}` compte comme un modèle. Donnez à chacun son nom : `StatutCommande`, `StatutFacture`. Plusieurs champs d'un même modèle peuvent partager son enum. Un enum entier (`NomEnum: i16 [...]`) n'est pas un type de la base et n'est pas concerné.
+> **Un nom d'enum ne se déclare qu'une fois dans le projet.** Sous PostgreSQL, un enum texte est un type de la base, et il n'y en a qu'un par nom : deux modèles qui déclarent chacun un enum `Statut` se disputeraient le même type (sauf s'ils le partagent, voir [Nommer le type](#nommer-le-type-dun-enum)). `makemigrations` s'arrête donc en nommant l'enum et les modèles (`Statut: commandes, factures`), que les valeurs soient identiques ou non, avec ou sans `--force`, et un bloc `extend!{}` compte comme un modèle. Donnez à chacun son nom : `StatutCommande`, `StatutFacture`. Plusieurs champs d'un même modèle peuvent partager son enum. Un enum entier (`NomEnum: i16 [...]`) n'est pas un type de la base et n'est pas concerné.
 
 ```rust
 model! {
@@ -507,6 +512,29 @@ le dernier champ d'un enum, assurez-vous que ses valeurs ne servent plus.
 **Le `default` d'un champ enum** est toujours une de ses valeurs stockées : `default: "Crime"`.
 Tout autre texte (`default: ""`, un nom de variante dont la valeur stockée diffère) est refusé à
 la compilation. Un champ qui peut ne rien contenir se déclare `nullable`, sans défaut.
+
+### Nommer le type d'un enum
+
+Sous PostgreSQL, le type d'un enum porte son nom en minuscules : `StatutCommande` crée `statutcommande`.
+`as "Nom"`, facultatif, lui donne un autre nom, majuscules comprises. Un projet reprend ainsi les types
+d'une base existante :
+
+```rust
+enums: {
+    VerificationLevel as "VerificationLevel": [Low = "LOW", High = "HIGH"],
+},
+```
+
+- Le nom suit les règles d'un nom de table : lettres, chiffres et `_`, 63 caractères au plus.
+- MySQL et SQLite n'ont pas de types d'enum : le nom y est sans effet.
+- Un enum entier n'a pas de type à lui : `as` y est refusé à la compilation.
+- Sur un enum déjà migré, ajouter `as` renomme son type, sans toucher aux lignes.
+
+**Partager un enum entre plusieurs modèles.** Des modèles qui donnent le même `as "Nom"` et les mêmes
+valeurs, dans le même ordre, emploient le même type : il est créé une fois, et supprimé avec le dernier
+champ qui l'emploie. Chaque modèle garde son propre enum Rust. Si les valeurs diffèrent,
+`makemigrations` s'arrête en nommant l'enum et les modèles : une valeur s'ajoute ou se renomme dans tous
+les modèles à la fois.
 
 ### Types de backing
 

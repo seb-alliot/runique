@@ -1,5 +1,5 @@
 use super::*;
-use crate::utils::Refusal;
+use crate::{migration::data::enum_type::quoted_name, utils::Refusal};
 
 /// Finds the type an enum snapshot creates: the name given to `as_enum`, the
 /// values given to `values`.
@@ -38,7 +38,7 @@ pub fn parse_enum_snapshot(source: &str) -> Result<ParsedEnum> {
     found.visit_file(&file);
     match (found.name, found.values) {
         (Some(name), Some(values)) => Ok(ParsedEnum {
-            name,
+            name: quoted_name(&name),
             values,
             places: Vec::new(),
             changes: Vec::new(),

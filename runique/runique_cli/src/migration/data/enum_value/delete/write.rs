@@ -1,6 +1,6 @@
 use crate::migration::{
     data::{
-        enum_type::type_name,
+        enum_type::written_name,
         enum_value::{delete::DeleteEnumValue, place_list},
         runtime_call, text,
     },
@@ -20,7 +20,8 @@ pub(crate) fn write(removed: &DeleteEnumValue) -> String {
     } = removed;
     match change_to {
         None => format!(
-            "        // WARNING: value {value:?} removed from {enum_name:?} — manual migration required (Postgres cannot drop an enum value).\n\n"
+            "        // WARNING: value {value:?} removed from {:?} — manual migration required (Postgres cannot drop an enum value).\n\n",
+            enum_name.trim_matches('"')
         ),
         Some(to) => merged(enum_name, value, to, places),
     }
@@ -30,7 +31,7 @@ fn merged(enum_name: &str, value: &str, to: &str, places: &[EnumPlace]) -> Strin
     let call = runtime_call(
         "merge_enum_value",
         &[
-            text(&type_name(enum_name)),
+            text(&written_name(enum_name)),
             text(value),
             text(to),
             place_list(places),

@@ -5,8 +5,8 @@ use crate::migration::{builder_data::read::treat::NameChange, data::enum_column:
 /// an integer is not one of them: the database only sees a number.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct ParsedEnum {
-    /// The name the database gives it: the declared one in lowercase, which
-    /// is the name of its type under PostgreSQL.
+    /// The name of its type under PostgreSQL, as a migration writes it: the
+    /// declared one in lowercase, or the one of `as` in quotes.
     pub name: String,
     /// The values as they are stored, in the order they are declared in.
     pub values: Vec<String>,

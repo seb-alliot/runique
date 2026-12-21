@@ -88,7 +88,7 @@ impl FormFieldType {
             Slug => Widget::Slug,
             Uuid => Widget::Uuid,
             // An array is typed as a JSON list: `["a", "b"]`.
-            Json | JsonBinary | TextArray | IntArray => Widget::Json,
+            Json | JsonBinary | TextArray | IntArray | EnumArray => Widget::Json,
             Ip => Widget::Ip,
             Binary | VarBinary | Blob => Widget::Binary,
             // No dedicated field yet: edited as text.
@@ -104,7 +104,7 @@ impl FormFieldType {
         match self {
             I8 | U32 => &[Engine::Postgres],
             U64 => &[Engine::Postgres, Engine::Sqlite],
-            TextArray | IntArray => &[Engine::Mysql, Engine::Sqlite],
+            TextArray | IntArray | EnumArray => &[Engine::Mysql, Engine::Sqlite],
             _ => &[],
         }
     }
@@ -119,7 +119,10 @@ impl FormFieldType {
 
     /// `array(…)`: several values in the column itself.
     pub fn is_array(self) -> bool {
-        matches!(self, FormFieldType::TextArray | FormFieldType::IntArray)
+        matches!(
+            self,
+            FormFieldType::TextArray | FormFieldType::IntArray | FormFieldType::EnumArray
+        )
     }
 }
 
@@ -196,6 +199,9 @@ impl FormFieldType {
             Blob => FieldType::Blob,
             TextArray => FieldType::TextArray,
             IntArray => FieldType::IntArray,
+            EnumArray => {
+                enum_ref.map_or(FieldType::TextArray, |id| FieldType::EnumArray(id.clone()))
+            }
         }
     }
 }
@@ -205,8 +211,8 @@ impl FieldType {
     /// `#[sea_orm(column_type = ..)]` syntax: the column the migration creates,
     /// so the entity never guesses it from the Rust type. `ip`/`cidr`/
     /// `mac_address`/`interval` are created as text (their native types are
-    /// Postgres-only), `json_binary` as `json`. `None` for an enum, typed by
-    /// its own `DeriveActiveEnum`.
+    /// Postgres-only), `json_binary` as `json`. `None` for an enum or an
+    /// array of one, typed by its own `DeriveActiveEnum`.
     pub fn sea_orm_column_type(&self) -> Option<String> {
         const STRING_LEN: &str = "sea_orm::sea_query::StringLen";
         let array_of = |item: &str| {
@@ -245,7 +251,7 @@ impl FieldType {
             FieldType::Blob => "Blob".to_string(),
             FieldType::TextArray => array_of("Text"),
             FieldType::IntArray => array_of("Integer"),
-            FieldType::Enum(_) => return None,
+            FieldType::Enum(_) | FieldType::EnumArray(_) => return None,
         };
         Some(column_type)
     }
@@ -295,7 +301,11 @@ mod tests {
         );
         assert!(FormFieldType::Int.unsupported_on().is_empty());
         assert!(FormFieldType::I16.unsupported_on().is_empty());
-        for array in [FormFieldType::TextArray, FormFieldType::IntArray] {
+        for array in [
+            FormFieldType::TextArray,
+            FormFieldType::IntArray,
+            FormFieldType::EnumArray,
+        ] {
             assert_eq!(array.unsupported_on(), &[Engine::Mysql, Engine::Sqlite]);
         }
     }

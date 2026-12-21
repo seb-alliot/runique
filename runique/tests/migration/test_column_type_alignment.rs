@@ -170,8 +170,8 @@ fn cases_of(kind: FormFieldType) -> Vec<Case> {
         Interval => of!(t_interval),
         TextArray => of!(t_text_array),
         IntArray => of!(t_int_array),
-        // An enum's column is typed by its own `DeriveActiveEnum`.
-        Choice | Radio => vec![],
+        // An enum's column is typed by its own `DeriveActiveEnum`, its array too.
+        Choice | Radio | EnumArray => vec![],
         // A list lives in a table of its own, not in a column.
         Checkbox | Multichoice => vec![],
     }

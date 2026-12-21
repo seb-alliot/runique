@@ -1,6 +1,6 @@
 use crate::migration::tests::*;
 
-// ── `array(text)` and `array(i32)` ──
+// ── `array(text)`, `array(i32)` and the array of an enum ──
 
 const GUILD: &str = r#"
 use runique::prelude::*;
@@ -35,6 +35,46 @@ fn an_array_is_read_back_from_its_snapshot() {
     let read = parse_seaorm_source(&generate_snapshot_file(&schema)).unwrap();
     assert_eq!(col(&read, "emojis").col_type, ColumnType::TextArray);
     assert_eq!(col(&read, "levels").col_type, ColumnType::IntegerArray);
+    let diff = compare(&read, &schema);
+    assert!(diff.is_empty(), "{diff:?}");
+}
+
+const RULE: &str = r#"
+use runique::prelude::*;
+model! {
+    Rule,
+    table: "rules",
+    pk: id => i32,
+    enums: { Sanction as "Sanction": [Ban = "BAN", Kick = "KICK"] },
+    {
+        actions: array(Sanction) [nullable, default: ["BAN"]],
+        first: choice [enum(Sanction), required],
+    }
+}
+"#;
+
+const SANCTION: &str = r#"ColumnType::Enum { name: Alias::new("\"Sanction\"").into_iden(), variants: vec![Alias::new("BAN").into_iden(), Alias::new("KICK").into_iden()] }"#;
+
+#[test]
+fn the_array_of_an_enum_is_written_with_its_type_and_its_default() {
+    let file = generate_create_file(&parse_model(RULE));
+    let column = format!(
+        r#"ColumnDef::new_with_type(Alias::new("actions"), ColumnType::Array(sea_query::RcOrArc::new({SANCTION}))).null().default("{{\"BAN\"}}")"#
+    );
+    assert!(file.contains(&column), "{column}\n{file}");
+}
+
+#[test]
+fn the_array_of_an_enum_is_read_back_from_its_snapshot() {
+    let schema = parse_model(RULE);
+    let read = parse_seaorm_source(&generate_snapshot_file(&schema)).unwrap();
+    let (actions, first) = (col(&read, "actions"), col(&read, "first"));
+    assert_eq!(actions.col_type, ColumnType::EnumArray);
+    assert_eq!(first.col_type, ColumnType::String);
+    for column in [actions, first] {
+        assert_eq!(column.enum_name.as_deref(), Some("\"Sanction\""));
+        assert_eq!(column.enum_string_values, ["BAN", "KICK"]);
+    }
     let diff = compare(&read, &schema);
     assert!(diff.is_empty(), "{diff:?}");
 }

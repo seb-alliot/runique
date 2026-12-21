@@ -160,7 +160,7 @@ pub fn generate_enum_defs(enums: &[EnumDef]) -> TokenStream2 {
                         })
                         .collect();
 
-                    let enum_name_str = e.name.to_string().to_ascii_lowercase();
+                    let enum_name_str = e.type_name();
 
                     let engine = DbEngine::detect();
                     if engine.is_unknown() {

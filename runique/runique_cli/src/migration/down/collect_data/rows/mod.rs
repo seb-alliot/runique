@@ -3,8 +3,9 @@
 //! that run before the one that needs a value are read backwards, to find
 //! what it names under its present name, or not there yet.
 use anyhow::Result;
+use runique_dsl::array_literal;
 use sea_orm::{ConnectionTrait, DbBackend};
-use sea_query::{Alias, Expr, ExprTrait, Query};
+use sea_query::{Alias, Expr, ExprTrait, Func, Query, extension::postgres::PgExpr};
 
 use super::{Action, Undone};
 use crate::migration::{
@@ -97,7 +98,7 @@ pub(in crate::migration::down) async fn rows_hold(
             Action::ColumnAdded { table, column }
                 if *table == now.table && column.name == now.column =>
             {
-                let given = default_text(column).is_some_and(|default| default == value);
+                let given = default_text(column).is_some_and(|default| gives(&default, &value));
                 let present = present_table(&before[..index], &now.table);
                 return match present {
                     Some(table) if given => Ok(count(db, &table, None).await? > 0),
@@ -110,7 +111,9 @@ pub(in crate::migration::down) async fn rows_hold(
                 value: filled,
             } if *table == now.table
                 && *column == now.column
-                && filled.as_deref() == Some(value.as_str()) =>
+                && filled
+                    .as_deref()
+                    .is_some_and(|filled| gives(filled, &value)) =>
             {
                 let (rows, _) = empty_rows(db, &before[..index], table, column).await?;
                 if rows > 0 {
@@ -161,12 +164,23 @@ pub(in crate::migration::down) async fn rows_hold(
     .await?)
 }
 
-/// The rows whose `column` reads `value`. PostgreSQL compares no text with
-/// another type, nor with an enum that doesn't have the value.
+/// Whether `text`, written to a column, gives it `value`: alone, or among the
+/// values of an array.
+fn gives(text: &str, value: &str) -> bool {
+    text == value
+        || array_literal::read(text).is_some_and(|values| values.iter().any(|held| held == value))
+}
+
+/// The rows whose `column` reads `value`, or an array with it. PostgreSQL
+/// compares no text with another type, nor with an enum that doesn't have the
+/// value: in JSON, a text contains itself and an array what it holds.
 pub(in crate::migration::down) fn hold_text(engine: DbBackend, column: &str, value: &str) -> Expr {
     let column = Expr::col(Alias::new(column));
+    let json = |value: Expr| Expr::from(Func::cust(Alias::new("to_jsonb")).arg(value));
     match engine {
-        DbBackend::Postgres => column.cast_as(Alias::new("text")).eq(value),
+        DbBackend::Postgres => {
+            json(column).contains(json(Expr::val(value).cast_as(Alias::new("text"))))
+        }
         _ => column.eq(value),
     }
 }

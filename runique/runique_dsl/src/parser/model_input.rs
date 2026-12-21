@@ -13,7 +13,7 @@ use syn::{
 };
 
 use super::{
-    enum_default::validate_enum_defaults,
+    enum_default::{validate_enum_arrays, validate_enum_defaults},
     form_field::form_field_to_field_def,
     sql_identifier::{validate_changed_from, validate_sql_identifier},
 };
@@ -427,6 +427,7 @@ impl Parse for ModelInput {
         let meta = parse_optional_meta_block(input)?;
         let _ = input.parse::<Token![,]>();
         validate_meta_field_refs(&meta, &column_names)?;
+        validate_enum_arrays(&enums, &form_fields)?;
         validate_enum_defaults(&enums, &form_fields)?;
         validate_enum_defaults(&enums, &lists)?;
         validate_belongs_to(&relations, &fields)?;

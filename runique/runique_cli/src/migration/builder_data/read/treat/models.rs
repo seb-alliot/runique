@@ -4,8 +4,9 @@ use crate::migration::{
     builder_data::read::{
         collect_data::{EntitiesFolder, ModelFile},
         treat::{NameChange, ParsedModel},
-        validate::enums_of::enums_of,
+        validate::enums_of::{DeclaredEnum, enums_of},
     },
+    data::enum_type::file_name,
     types::ParsedSchema,
 };
 use crate::table_runique::table_name::{
@@ -35,9 +36,9 @@ pub(crate) struct UnknownTarget {
 /// What the validation looks at in the models once they are put together.
 #[derive(Default)]
 pub(crate) struct ModelChecks {
-    /// Each database enum, with the models and the `extend!{}` blocks that
-    /// declare it.
-    pub(crate) enums: BTreeMap<String, Vec<String>>,
+    /// Each database enum by the name of its files, as the models and the
+    /// `extend!{}` blocks declare it.
+    pub(crate) enums: BTreeMap<String, Vec<DeclaredEnum>>,
     /// In the order of the models, then of their keys.
     pub(crate) unknown_targets: Vec<UnknownTarget>,
     /// Each module that more than one file of the entities folder is named
@@ -73,7 +74,7 @@ pub(crate) fn treat_models(
     let mut paused: Vec<String> = Vec::new();
     let mut renames: Vec<NameChange> = Vec::new();
     let mut schemas = Vec::new();
-    let mut enums: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut enums: BTreeMap<String, Vec<DeclaredEnum>> = BTreeMap::new();
     // List fields' tables: their key to the owner is already resolved.
     let mut list_schemas: Vec<ParsedSchema> = Vec::new();
 
@@ -105,11 +106,11 @@ pub(crate) fn treat_models(
             paused.extend(lists.into_iter().map(|list| list.table_name));
             continue;
         }
-        for name in enums_of(&schema, &lists) {
+        for declared in enums_of(&schema.table_name, &schema, &lists) {
             enums
-                .entry(name)
+                .entry(file_name(&declared.name))
                 .or_default()
-                .push(schema.table_name.clone());
+                .push(declared);
         }
         schemas.push(schema);
         list_schemas.extend(lists);
@@ -117,11 +118,11 @@ pub(crate) fn treat_models(
     }
 
     for block in extend_blocks {
-        for name in enums_of(block, &[]) {
+        for declared in enums_of(&format!("extend!{{}} {}", block.table_name), block, &[]) {
             enums
-                .entry(name)
+                .entry(file_name(&declared.name))
                 .or_default()
-                .push(format!("extend!{{}} {}", block.table_name));
+                .push(declared);
         }
     }
 

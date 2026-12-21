@@ -50,8 +50,20 @@ impl EnumVariant {
 
 pub struct EnumDef {
     pub name: syn::Ident,
+    /// `as "Name"`: the name of its type in the database, upper case kept.
+    pub given_name: Option<String>,
     pub backing_type: EnumBackingType,
     pub variants: Vec<EnumVariant>,
+}
+
+impl EnumDef {
+    /// The name of its type in the database: the one given with `as`, or the
+    /// name of the enum in lower case.
+    pub fn type_name(&self) -> String {
+        self.given_name
+            .clone()
+            .unwrap_or_else(|| self.name.to_string().to_lowercase())
+    }
 }
 
 pub struct ModelInput {
@@ -156,6 +168,8 @@ form_field_types! {
     TextArray,
     /// `array(i32)`: several whole numbers in one column. PostgreSQL only.
     IntArray,
+    /// `array(Name)`: several values of an enum of the model, as a list.
+    EnumArray,
 }
 
 pub enum FormFieldAttr {
@@ -290,6 +304,7 @@ pub enum FieldType {
     Interval,
     TextArray,
     IntArray,
+    EnumArray(syn::Ident),
 }
 
 pub enum FieldOption {

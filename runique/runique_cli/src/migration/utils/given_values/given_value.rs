@@ -48,7 +48,7 @@ impl GivenValue {
     pub(crate) fn to_enum_rows(migration: &str, name: &str, leaving: &str, value: &str) -> Self {
         Self {
             migration: migration.to_string(),
-            owner: name.to_string(),
+            owner: type_name(name),
             item: leaving.to_string(),
             value: value.to_string(),
             column_type: None,

@@ -1,9 +1,9 @@
-use crate::migration::data::{enum_type::type_name, runtime_call, text};
+use crate::migration::data::{enum_type::written_name, runtime_call, text};
 
 /// Adds `value` to the enum `name`, through Runique: to its type, unless it
 /// has it already.
 pub(crate) fn write(name: &str, value: &str) -> String {
-    runtime_call("add_enum_value", &[text(&type_name(name)), text(value)])
+    runtime_call("add_enum_value", &[text(&written_name(name)), text(value)])
 }
 
 #[cfg(test)]

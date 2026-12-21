@@ -1,5 +1,5 @@
 use crate::migration::data::{
-    enum_type::type_name,
+    enum_type::written_name,
     enum_value::{create::CreateEnumValue, place_list},
     runtime_call, text, texts,
 };
@@ -12,7 +12,7 @@ pub(crate) fn write(added: &CreateEnumValue) -> String {
         "remove_enum_value",
         &[
             "self.name()".to_string(),
-            text(&type_name(&added.enum_name)),
+            text(&written_name(&added.enum_name)),
             text(&added.value),
             texts(&added.former_values),
             place_list(&added.places),

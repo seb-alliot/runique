@@ -11,4 +11,4 @@ mod type_name;
 mod tests;
 
 pub use parsed_enum::ParsedEnum;
-pub(crate) use type_name::type_name;
+pub(crate) use type_name::{file_name, quoted_name, type_name, written_name};

@@ -6,7 +6,7 @@ use crate::migration::{
     data::{
         enum_type::type_name,
         enum_value::{
-            delete::{holds, merge_in_type, merge_rows},
+            delete::{array_holds, holds, merge_in_type, merge_rows},
             replace_type::{columns_of, values_of},
         },
     },
@@ -30,39 +30,44 @@ pub async fn execute(
     former: &[&str],
     places: &[(&str, &str)],
 ) -> Result<(), DbErr> {
-    let name = type_name(name);
+    let of_database = type_name(name);
     let storage = enum_storage(manager)?;
-    let places: Vec<(String, String)> = match storage {
+    // (table, column, whether it is an array)
+    let places: Vec<(String, String, bool)> = match storage {
         EnumStorage::Database => {
-            if !values_of(manager, &name)
+            if !values_of(manager, &of_database)
                 .await?
                 .iter()
                 .any(|known| known == value)
             {
                 return Ok(());
             }
-            let used = columns_of(manager, &name).await?;
+            let used = columns_of(manager, &of_database).await?;
             used.into_iter()
-                .map(|place| (place.table, place.column))
+                .map(|place| (place.table, place.column, place.array))
                 .collect()
         }
         EnumStorage::Text => places
             .iter()
-            .map(|(table, column)| (table.to_string(), column.to_string()))
+            .map(|(table, column)| (table.to_string(), column.to_string(), false))
             .collect(),
     };
 
     let mut held = false;
-    for (table, column) in &places {
-        held |= has_rows(manager.get_connection(), table, holds(&name, column, value)).await?;
+    for (table, column, array) in &places {
+        let rows = match array {
+            true => array_holds(name, column, value),
+            false => holds(name, column, value),
+        };
+        held |= has_rows(manager.get_connection(), table, rows).await?;
     }
     let taken = if held {
-        let given = given_to(migration, &name, value)?
+        let given = given_to(migration, &of_database, value)?
             .filter(|given| former.contains(&given.value.as_str()))
             .ok_or_else(|| {
                 DbErr::Custom(tf(
                     runique_i18n::keys::cli::migrate::error::ENUM_ROWS_WITHOUT_VALUE,
-                    &[name.as_str(), value],
+                    &[of_database.as_str(), value],
                 ))
             })?;
         Some(given.value)
@@ -71,11 +76,11 @@ pub async fn execute(
     };
 
     match storage {
-        EnumStorage::Database => merge_in_type(manager, &name, value, taken.as_deref()).await,
+        EnumStorage::Database => merge_in_type(manager, name, value, taken.as_deref()).await,
         EnumStorage::Text => {
             if let Some(to) = &taken {
-                for (table, column) in &places {
-                    merge_rows(manager, &name, (table, column), value, to).await?;
+                for (table, column, _) in &places {
+                    merge_rows(manager, name, (table, column), value, to).await?;
                 }
             }
             Ok(())

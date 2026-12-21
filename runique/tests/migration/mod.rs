@@ -58,6 +58,8 @@ pub mod test_migration_flow;
 #[cfg(feature = "all-databases")]
 pub mod test_mixed_case_table_multi_db;
 pub mod test_model_schema;
+#[cfg(feature = "all-databases")]
+pub mod test_named_enum_postgres;
 pub mod test_parser;
 pub mod test_parser_builder;
 pub mod test_parser_extend;

@@ -12,6 +12,7 @@ use super::{
     validate_attrs::validate_form_field_attrs,
 };
 use crate::{
+    array_literal,
     ast::{FormFieldAttr, FormFieldDecl, FormFieldType, PkType},
     message::say,
     parser::sql_identifier::{validate_changed_from, validate_column_name},
@@ -23,6 +24,7 @@ impl Parse for FormFieldDecl {
         input.parse::<Token![:]>()?;
 
         let kind_ident: Ident = input.parse()?;
+        let mut array_enum = None;
         let kind = match kind_ident.to_string().as_str() {
             "text" => FormFieldType::Text,
             "email" => FormFieldType::Email,
@@ -69,7 +71,11 @@ impl Parse for FormFieldDecl {
             "cidr" => FormFieldType::Cidr,
             "mac_address" => FormFieldType::MacAddress,
             "interval" => FormFieldType::Interval,
-            "array" => parse_array_type(&name, input)?,
+            "array" => {
+                let (kind, item) = parse_array_type(&name, input)?;
+                array_enum = item;
+                kind
+            }
             // Defers to the global `Pk` alias — resolved immediately to the concrete
             // kind so no downstream consumer needs to know "Pk" was ever written; same
             // principle as the `pk: id => Pk` keyword for the primary key itself.
@@ -229,6 +235,9 @@ impl Parse for FormFieldDecl {
 
         // Validate attributes vs type
         validate_form_field_attrs(&name, &kind_ident, &kind, &attrs)?;
+        // The enum an array holds is the one of its type: `enum(…)` is refused
+        // there like on any other type.
+        attrs.extend(array_enum.map(FormFieldAttr::EnumRef));
         let has = |wanted: fn(&FormFieldAttr) -> bool| attrs.iter().any(wanted);
         if has(|a| matches!(a, FormFieldAttr::Required))
             && has(|a| matches!(a, FormFieldAttr::Nullable))
@@ -254,8 +263,9 @@ impl Parse for FormFieldDecl {
     }
 }
 
-/// `(text)` or `(i32)`, after `array`.
-fn parse_array_type(name: &Ident, input: ParseStream) -> Result<FormFieldType> {
+/// `(text)`, `(i32)` or `(Name)`, after `array`, with the enum it names. An
+/// enum is told from a type by its capital letter, as Rust writes them.
+fn parse_array_type(name: &Ident, input: ParseStream) -> Result<(FormFieldType, Option<Ident>)> {
     let content;
     syn::parenthesized!(content in input);
     let item: Ident = content.parse()?;
@@ -263,8 +273,11 @@ fn parse_array_type(name: &Ident, input: ParseStream) -> Result<FormFieldType> {
         return Err(content.error(say(error::UNKNOWN_ARRAY_TYPE, &[&content, name])));
     }
     match item.to_string().as_str() {
-        "text" => Ok(FormFieldType::TextArray),
-        "i32" => Ok(FormFieldType::IntArray),
+        "text" => Ok((FormFieldType::TextArray, None)),
+        "i32" => Ok((FormFieldType::IntArray, None)),
+        other if other.starts_with(char::is_uppercase) => {
+            Ok((FormFieldType::EnumArray, Some(item)))
+        }
         other => Err(syn::Error::new(
             item.span(),
             say(error::UNKNOWN_ARRAY_TYPE, &[&other, name]),
@@ -281,9 +294,8 @@ fn parse_array_default(name: &Ident, kind: FormFieldType, input: ParseStream) ->
     let written = values
         .iter()
         .map(|value| match (kind, value) {
-            (FormFieldType::TextArray, syn::Lit::Str(text)) => {
-                let text = text.value().replace('\\', r"\\").replace('"', r#"\""#);
-                Ok(format!("\"{text}\""))
+            (FormFieldType::TextArray | FormFieldType::EnumArray, syn::Lit::Str(text)) => {
+                Ok(array_literal::quoted(&text.value()))
             }
             (FormFieldType::IntArray, syn::Lit::Int(number)) => {
                 Ok(number.base10_parse::<i32>()?.to_string())
@@ -440,6 +452,10 @@ mod tests {
         for (src, kind) in [
             ("tags: array(text) [nullable]", FormFieldType::TextArray),
             ("days: array(i32) [required]", FormFieldType::IntArray),
+            (
+                "actions: array(Sanction) [nullable]",
+                FormFieldType::EnumArray,
+            ),
         ] {
             assert_eq!(parse_field(src).unwrap().field_type, kind, "{src}");
         }
@@ -451,6 +467,9 @@ mod tests {
             // NOT NULL, and nothing says what fills it.
             "tags: array(text)",
             "tags: array(text) [nullable, max_length: 3]",
+            "tags: array(text) [nullable, enum(Tag)]",
+            "tags: array(Tag) [nullable, enum(Tag)]",
+            "tags: array(Tag)",
         ] {
             crate::utils::assert_parses::<FormFieldDecl>(src, false);
         }
@@ -479,6 +498,7 @@ mod tests {
                 r#"v: array(text) [default: ["a\"b", "c\\d", "{,}"]]"#,
                 r#"{"a\"b","c\\d","{,}"}"#,
             ),
+            (r#"v: array(Tag) [default: ["Red"]]"#, r#"{"Red"}"#),
             ("v: array(i32) [default: []]", "{}"),
             (
                 "v: array(i32) [default: [150, -100, 0x10]]",

@@ -9,7 +9,8 @@ use crate::utils::About;
 /// folder and never a path out of it.
 pub(super) fn file_name(about: &About) -> String {
     let name = match about {
-        About::Table(name) | About::Enum(name) => name.as_str(),
+        About::Table(name) => name.as_str(),
+        About::Enum(name) => name.trim_matches('"'),
         About::File(path) => Path::new(path)
             .file_stem()
             .and_then(|stem| stem.to_str())
@@ -36,6 +37,7 @@ mod tests {
     fn a_table_and_an_enum_give_their_name_a_file_its_own_without_extension() {
         assert_eq!(file_name(&About::Table("blog_post".into())), "blog_post.rs");
         assert_eq!(file_name(&About::Enum("Genre".into())), "Genre.rs");
+        assert_eq!(file_name(&About::Enum("\"Genre\"".into())), "Genre.rs");
         assert_eq!(
             file_name(&About::File("src/entities/post.rs".into())),
             "post.rs"

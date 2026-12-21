@@ -64,8 +64,15 @@ fn generate_field_type(ty: &FieldType, enums: &[EnumDef]) -> TokenStream2 {
             .expect("`sea_orm_column_type` is valid Rust");
         return quote! { .column_type(::runique::sea_orm::sea_query::ColumnType::#column_type) };
     }
-    let FieldType::Enum(enum_name) = ty else {
-        unreachable!("every type but an enum has a `sea_orm_column_type`");
+    let enum_name = match ty {
+        FieldType::Enum(name) => name,
+        // The enum derives its own type: the array takes it from there.
+        FieldType::EnumArray(name) => {
+            return quote! {
+                .column_type(<Vec<#name> as ::runique::sea_orm::sea_query::ValueType>::column_type())
+            };
+        }
+        _ => unreachable!("every type but an enum has a `sea_orm_column_type`"),
     };
     let Some(def) = enums.iter().find(|e| e.name == *enum_name) else {
         return quote! { .string() };
@@ -76,7 +83,7 @@ fn generate_field_type(ty: &FieldType, enums: &[EnumDef]) -> TokenStream2 {
         EnumBackingType::I32 => quote! { .integer() },
         EnumBackingType::I64 => quote! { .big_integer() },
         EnumBackingType::Auto if DbEngine::detect().is_postgres() => {
-            let name_str = def.name.to_string().to_ascii_lowercase();
+            let name_str = def.type_name();
             let variants: Vec<String> = def
                 .variants
                 .iter()

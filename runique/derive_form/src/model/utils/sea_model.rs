@@ -159,6 +159,7 @@ pub(crate) fn field_type_to_rust(ty: &FieldType) -> TokenStream2 {
         }
         FieldType::TextArray => quote! { Vec<String> },
         FieldType::IntArray => quote! { Vec<i32> },
+        FieldType::EnumArray(name) => quote! { Vec<#name> },
         FieldType::Enum(name) => quote! { #name },
     }
 }

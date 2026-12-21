@@ -117,7 +117,7 @@ fn parser(ty: &FieldType) -> TokenStream2 {
         FieldType::Json | FieldType::JsonBinary => quote! {
             |v: &str| ::runique::serde_json::from_str::<::runique::serde_json::Value>(v).ok()
         },
-        FieldType::TextArray | FieldType::IntArray => {
+        FieldType::TextArray | FieldType::IntArray | FieldType::EnumArray(_) => {
             let rust = crate::model::utils::sea_model::field_type_to_rust(ty);
             quote! { |v: &str| ::runique::serde_json::from_str::<#rust>(v).ok() }
         }

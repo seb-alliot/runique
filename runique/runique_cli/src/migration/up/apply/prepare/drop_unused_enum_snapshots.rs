@@ -34,19 +34,17 @@ pub(crate) fn drop_unused_enum_snapshots(
     };
 
     // The enums that have a snapshot once the batch is written: (its file,
-    // its name, whether the file is on disk already).
-    let mut recorded: Vec<(PathBuf, String, bool)> = read_enum_snapshots(migrations_path)?
+    // whether the file is on disk already).
+    let mut recorded: Vec<(PathBuf, bool)> = read_enum_snapshots(migrations_path)?
         .into_iter()
         .map(|found| {
             let path = enum_snapshot_file_path(migrations_path, &found.name);
-            (PathBuf::from(path), found.name, true)
+            (PathBuf::from(path), true)
         })
         .collect();
     for (path, _) in written(&snapshot::enum_snapshot_dir(migrations_path)) {
-        if let Some(name) = path.file_stem().and_then(|stem| stem.to_str())
-            && !recorded.iter().any(|(known, ..)| *known == path)
-        {
-            recorded.push((path.clone(), name.to_string(), false));
+        if !recorded.iter().any(|(known, _)| *known == path) {
+            recorded.push((path, false));
         }
     }
     if recorded.is_empty() {
@@ -93,8 +91,12 @@ pub(crate) fn drop_unused_enum_snapshots(
     }
     let used = enums_of_schemas(&tables);
 
-    for (path, name, on_disk) in recorded {
-        if used.iter().any(|known| known.name == name) {
+    for (path, on_disk) in recorded {
+        // By file: an enum whose name only changes its case keeps the same one.
+        if used
+            .iter()
+            .any(|known| Path::new(&enum_snapshot_file_path(migrations_path, &known.name)) == path)
+        {
             continue;
         }
         batch.retain(|(planned, _)| *planned != path);

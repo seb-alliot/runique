@@ -1,10 +1,13 @@
-use crate::migration::data::{enum_type::type_name, runtime_call, text, texts};
+use crate::migration::data::{enum_type::written_name, runtime_call, text, texts};
 
 /// Creates the enum `name` with `values`, through Runique: its type, unless
 /// it is there already. Written for an engine that keeps an enum as an
 /// object of its own; which one runs it is read when the migration runs.
 pub(crate) fn write(name: &str, values: &[String]) -> String {
-    runtime_call("create_enum_type", &[text(&type_name(name)), texts(values)])
+    runtime_call(
+        "create_enum_type",
+        &[text(&written_name(name)), texts(values)],
+    )
 }
 
 #[cfg(test)]

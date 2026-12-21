@@ -56,6 +56,8 @@ pub enum ColumnType {
     TextArray,
     /// `integer[]`, PostgreSQL only.
     IntegerArray,
+    /// The array of an enum type, PostgreSQL only.
+    EnumArray,
     Enum,
 }
 
@@ -92,6 +94,7 @@ impl ColumnType {
         ColumnType::Interval,
         ColumnType::TextArray,
         ColumnType::IntegerArray,
+        ColumnType::EnumArray,
         ColumnType::Enum,
     ];
 
@@ -128,6 +131,7 @@ impl ColumnType {
             ColumnType::Interval => "Interval",
             ColumnType::TextArray => "TextArray",
             ColumnType::IntegerArray => "IntegerArray",
+            ColumnType::EnumArray => "EnumArray",
             ColumnType::Enum => "Enum",
         }
     }
@@ -149,7 +153,9 @@ impl ColumnType {
     /// `interval` takes its fields and its precision (none), and an enum
     /// column is never written by a method: its type is chosen when the
     /// migration runs, the Postgres enum type there, a string elsewhere.
-    /// Asked here, it is the string it is stored as.
+    /// Asked here, it is the string it is stored as. The array of an enum has
+    /// no method either: what it gives here only names it, for
+    /// [`ColumnType::from_methods`].
     pub fn method(self) -> &'static str {
         match self {
             ColumnType::String => "string()",
@@ -182,6 +188,7 @@ impl ColumnType {
             ColumnType::Interval => "interval(None, None)",
             ColumnType::TextArray => "array(ColumnType::Text)",
             ColumnType::IntegerArray => "array(ColumnType::Integer)",
+            ColumnType::EnumArray => "array(ColumnType::Enum)",
             ColumnType::Enum => "string()",
         }
     }
@@ -208,6 +215,8 @@ impl ColumnType {
             ColumnType::TextArray
         } else if has(ColumnType::IntegerArray.method()) {
             ColumnType::IntegerArray
+        } else if has(ColumnType::EnumArray.method()) {
+            ColumnType::EnumArray
         }
         // Binaries
         else if has("blob") {
@@ -323,6 +332,7 @@ impl ColumnType {
             FieldType::Blob => ColumnType::Blob,
             FieldType::TextArray => ColumnType::TextArray,
             FieldType::IntArray => ColumnType::IntegerArray,
+            FieldType::EnumArray(_) => ColumnType::EnumArray,
             FieldType::Inet | FieldType::Cidr | FieldType::MacAddress | FieldType::Interval => {
                 ColumnType::String
             }

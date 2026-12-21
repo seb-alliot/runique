@@ -5,7 +5,10 @@ use anyhow::Result;
 use runique_i18n::tf;
 
 use crate::{
-    migration::{builder_data::read::treat::ModelChecks, types::ParsedSchema},
+    migration::{
+        builder_data::read::{treat::ModelChecks, validate::enums_of::DeclaredEnum},
+        types::ParsedSchema,
+    },
     utils::Refusal,
 };
 
@@ -36,28 +39,40 @@ pub(crate) fn validate_models(
     }
 
     // One enum name is one type in the database: a second declaration would
-    // silently get the values of the first, whose type already exists.
+    // silently get the values of the first, whose type already exists. Models
+    // that say it is the same one, and give it the same values, share it.
+    let clash = |declared: &&Vec<DeclaredEnum>| {
+        !declared[1..]
+            .iter()
+            .all(|other| declared[0].shares_its_type(other))
+    };
     let declared_twice: Vec<String> = checks
         .enums
-        .iter()
-        .filter(|(_, models)| models.len() > 1)
-        .map(|(name, models)| {
-            let mut models = models.clone();
-            models.sort();
-            format!("  {name}: {}", models.join(", "))
+        .values()
+        .filter(clash)
+        .map(|declared| {
+            let mut models: Vec<&str> = declared.iter().map(|one| one.model.as_str()).collect();
+            models.sort_unstable();
+            let mut names: Vec<&str> = declared
+                .iter()
+                .map(|one| one.name.trim_matches('"'))
+                .collect();
+            names.sort_unstable();
+            names.dedup();
+            format!("  {}: {}", names.join(", "), models.join(", "))
         })
         .collect();
     if !declared_twice.is_empty() {
         let refusal = checks
             .enums
             .iter()
-            .filter(|(_, models)| models.len() > 1)
+            .filter(|(_, declared)| clash(declared))
             .fold(
                 Refusal::new(
                     runique_i18n::keys::cli::makemigrations::error::ENUM_DECLARED_TWICE,
                     [declared_twice.join("\n")],
                 ),
-                |refusal, (name, _)| refusal.about_enum(name),
+                |refusal, (_, declared)| refusal.about_enum(&declared[0].name),
             );
         return Err(refusal.into());
     }
@@ -117,11 +132,63 @@ mod tests {
 
     fn twice() -> ModelChecks {
         let mut checks = ModelChecks::default();
+        checks.enums.insert(
+            "genre".into(),
+            vec![
+                declared("works", "genre", &["Roman"]),
+                declared("books", "genre", &["Roman"]),
+            ],
+        );
         checks
             .enums
-            .insert("genre".into(), vec!["works".into(), "books".into()]);
-        checks.enums.insert("state".into(), vec!["books".into()]);
+            .insert("state".into(), vec![declared("books", "state", &["Open"])]);
         checks
+    }
+
+    fn declared(model: &str, name: &str, values: &[&str]) -> DeclaredEnum {
+        DeclaredEnum {
+            model: model.into(),
+            name: name.into(),
+            values: values.iter().map(ToString::to_string).collect(),
+        }
+    }
+
+    fn enums(declared: Vec<DeclaredEnum>) -> anyhow::Result<()> {
+        let mut checks = ModelChecks::default();
+        checks.enums.insert("genre".into(), declared);
+        validate_models(&[sample_table("books")], &[], &checks, "src/entities")
+    }
+
+    // The same `as` and the same values: one type, for as many models as
+    // wanted.
+    #[test]
+    fn models_share_the_enum_they_name_alike() {
+        let shared = |model: &str| declared(model, "\"Genre\"", &["Roman", "Essai"]);
+        enums(vec![shared("works"), shared("books"), shared("notes")]).unwrap();
+    }
+
+    #[test]
+    fn an_enum_is_not_shared_with_other_values_or_another_name() {
+        let first = || declared("books", "\"Genre\"", &["Roman", "Essai"]);
+        for (other, names) in [
+            (declared("works", "\"Genre\"", &["Roman"]), "Genre"),
+            (declared("works", "\"Genre\"", &["Essai", "Roman"]), "Genre"),
+            // The same files, but two types under PostgreSQL.
+            (
+                declared("works", "\"GENRE\"", &["Roman", "Essai"]),
+                "GENRE, Genre",
+            ),
+            (declared("works", "Genre", &["Roman", "Essai"]), "Genre"),
+        ] {
+            let error = enums(vec![first(), other]).unwrap_err();
+            assert_eq!(
+                error.to_string(),
+                tf(
+                    key::ENUM_DECLARED_TWICE,
+                    &[&format!("  {names}: books, works")]
+                )
+            );
+        }
     }
 
     fn unknown_target() -> UnknownTarget {
@@ -135,7 +202,9 @@ mod tests {
     #[test]
     fn models_that_stand_together_are_accepted() {
         let mut checks = ModelChecks::default();
-        checks.enums.insert("state".into(), vec!["books".into()]);
+        checks
+            .enums
+            .insert("state".into(), vec![declared("books", "state", &["Open"])]);
         validate_models(
             &[sample_table("books"), sample_table("authors")],
             &["notes".to_string()],

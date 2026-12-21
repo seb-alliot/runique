@@ -1,7 +1,7 @@
 use sea_orm::DbErr;
 use sea_orm_migration::SchemaManager;
 
-use super::rows::merge_rows;
+use super::{array_rows::merge_in_arrays, rows::merge_rows};
 use crate::migration::data::{
     enum_type::type_name,
     enum_value::replace_type::{columns_of, replace_type, values_of},
@@ -19,17 +19,22 @@ pub(in crate::migration::data::enum_value) async fn merge_in_type(
     from: &str,
     to: Option<&str>,
 ) -> Result<(), DbErr> {
-    let name = type_name(name);
-    let former = values_of(manager, &name).await?;
+    let of_database = type_name(name);
+    let former = values_of(manager, &of_database).await?;
     if !former.iter().any(|value| value == from) {
         return Ok(());
     }
-    let used = columns_of(manager, &name).await?;
+    let used = columns_of(manager, &of_database).await?;
 
     if let Some(to) = to {
         for place in &used {
+            let array = place.array;
             let place = (place.table.as_str(), place.column.as_str());
-            merge_rows(manager, &name, place, from, to).await?;
+            if array {
+                merge_in_arrays(manager, name, place, from, to).await?;
+            } else {
+                merge_rows(manager, name, place, from, to).await?;
+            }
         }
     }
 
@@ -39,5 +44,5 @@ pub(in crate::migration::data::enum_value) async fn merge_in_type(
         .filter(|value| *value != from)
         .collect();
     let merged = to.map(|to| (from, to));
-    replace_type(manager, &name, &used, &former, &values, merged).await
+    replace_type(manager, &of_database, &used, &former, &values, merged).await
 }

@@ -65,7 +65,7 @@ The `runique` command decided the primary key type and the engine from its own f
 | ✓ | `unique` removed from a column: the constraint removed in the database, on the three engines |
 | ✓ | Column redefined: no second unique constraint on PostgreSQL and MySQL for a column already unique; its default is kept on MySQL (it is written with the column) |
 | ☐ | Constraint names read from the database instead of assumed |
-| ✓ | Enums: an enum name is declared only once in the project, otherwise `makemigrations` stops, naming the enum and the models |
+| ✓ | Enums: an enum name is declared only once in the project, or alike with `as "Name"`, otherwise `makemigrations` stops, naming the enum and the models |
 | ✓ | Two tables whose names only differ by upper and lower case (`Post` and `post`) are refused: on Windows and macOS their migration files and their snapshots would be one and the same. An upper case alone is still accepted |
 | ✓ | A migration that was applied is never written again: a `makemigrations` run in the same second, for the same table, writes a new migration instead of overwriting the previous one |
 | ✓ | Enums: removed value handled, by a merge into a value that stays; without it, refused when a column uses the enum |

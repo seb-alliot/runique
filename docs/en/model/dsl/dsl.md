@@ -157,6 +157,7 @@ The Rust type shown is the one of a NOT NULL column; a `nullable` column gives `
 | `json_binary`      | `serde_json::Value`        | `JSON`                          |
 | `array(text)`      | `Vec<String>`              | `TEXT[]`, Postgres only (see below) |
 | `array(i32)`       | `Vec<i32>`                 | `INTEGER[]`, Postgres only (see below) |
+| `array(EnumName)`  | `Vec<EnumName>`            | array of the enum's type, Postgres only (see below) |
 | `binary`           | `Vec<u8>`                  | `BINARY(n)`, 255 by default, `max_length: n` |
 | `var_binary`       | `Vec<u8>`                  | `VARBINARY(n)`, 255 by default, `max_length: n` |
 | `blob`             | `Vec<u8>`                  | `BLOB`                          |
@@ -183,16 +184,19 @@ their native types only exist on Postgres.
 type). On MySQL, `binary` is a **fixed-length** column padded with `0x00`: use
 `var_binary` to read back exactly the bytes written.
 
-**Arrays, on Postgres only.** `array(text)` and `array(i32)` keep several values in the column
-itself:
+**Arrays, on Postgres only.** `array(text)`, `array(i32)` and `array(EnumName)` keep several values
+in the column itself:
 
 ```rust
 role_ids: array(text) [nullable, default: []],
 emojis:   array(text) [default: ["👍", "👎"]],
 steps:    array(i32)  [required],
+actions:  array(Sanction) [nullable, default: ["BAN"]],
 ```
 
 - `default:` takes a list in brackets, empty or not.
+- `array(EnumName)` needs a text enum declared in `enums:`; its `default:` is made of the stored values
+  of the enum. For a list on the three engines, see the `checkbox` and `multichoice` fields.
 - In the admin and the forms, the value is typed as a JSON list: `["a", "b"]`, `[1, 2]`.
 - On MySQL and SQLite, the model is refused at compile time and `makemigrations` stops: use
   `json`.
@@ -408,7 +412,7 @@ is and tells you: remove it by hand then.
 
 Declared in a separate `enums: { ... }` block, then referenced via `enum(EnumName)`.
 
-> **An enum name is declared only once in the project.** Under PostgreSQL, a text enum is a type of the database, and there is only one per name: two models each declaring a `Status` enum would fight over the same type. `makemigrations` therefore stops, naming the enum and the models (`Status: orders, invoices`), whether the values are identical or not, with or without `--force`, and an `extend!{}` block counts as a model. Give each its own name: `OrderStatus`, `InvoiceStatus`. Several fields of one model may share its enum. An integer enum (`EnumName: i16 [...]`) is not a type of the database and is not concerned.
+> **An enum name is declared only once in the project.** Under PostgreSQL, a text enum is a type of the database, and there is only one per name: two models each declaring a `Status` enum would fight over the same type (unless they share it, see [Naming the type](#naming-the-type-of-an-enum)). `makemigrations` therefore stops, naming the enum and the models (`Status: orders, invoices`), whether the values are identical or not, with or without `--force`, and an `extend!{}` block counts as a model. Give each its own name: `OrderStatus`, `InvoiceStatus`. Several fields of one model may share its enum. An integer enum (`EnumName: i16 [...]`) is not a type of the database and is not concerned.
 
 ```rust
 model! {
@@ -500,6 +504,28 @@ removing the last field of an enum, make sure its values are no longer needed.
 **The `default` of an enum field** is always one of its stored values: `default: "Crime"`. Any
 other text (`default: ""`, a variant name whose stored value differs) is refused at compile time.
 A field that may hold no value is declared `nullable`, without a default.
+
+### Naming the type of an enum
+
+Under PostgreSQL, the type of an enum has its name in lower case: `OrderStatus` creates `orderstatus`.
+`as "Name"`, optional, gives it another name, upper case included. A project can take over the types of
+an existing database this way:
+
+```rust
+enums: {
+    VerificationLevel as "VerificationLevel": [Low = "LOW", High = "HIGH"],
+},
+```
+
+- The name follows the rules of a table name: letters, digits and `_`, 63 characters at most.
+- MySQL and SQLite have no enum types: the name has no effect there.
+- An integer enum has no type of its own: `as` is refused there at compile time.
+- On an enum already migrated, adding `as` renames its type, without touching the rows.
+
+**Sharing an enum between several models.** Models that give the same `as "Name"` and the same values, in
+the same order, use the same type: it is created once, and dropped with the last field that uses it. Each
+model keeps its own Rust enum. If the values differ, `makemigrations` stops, naming the enum and the
+models: a value is added or renamed in all the models at once.
 
 ### Backing types
 

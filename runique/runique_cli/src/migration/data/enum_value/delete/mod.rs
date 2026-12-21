@@ -1,5 +1,6 @@
 //! A value removed from an enum: merged into another, its rows take that
 //! one; without a word on its rows, the file only says it is gone.
+mod array_rows;
 mod delete_enum_value;
 mod execute;
 mod find;
@@ -8,6 +9,7 @@ mod postgres;
 mod rows;
 mod write;
 
+pub(super) use array_rows::array_holds;
 pub use delete_enum_value::DeleteEnumValue;
 pub use execute::execute;
 pub(crate) use find::find;

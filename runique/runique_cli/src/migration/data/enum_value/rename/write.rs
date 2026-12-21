@@ -1,5 +1,5 @@
 use crate::migration::{
-    data::{enum_type::type_name, enum_value::place_list, runtime_call, text},
+    data::{enum_type::written_name, enum_value::place_list, runtime_call, text},
     types::EnumPlace,
 };
 
@@ -10,7 +10,7 @@ pub(crate) fn write(name: &str, from: &str, to: &str, places: &[EnumPlace]) -> S
     runtime_call(
         "rename_enum_value",
         &[
-            text(&type_name(name)),
+            text(&written_name(name)),
             text(from),
             text(to),
             place_list(places),

@@ -1,7 +1,8 @@
 use crate::migration::utils::action_and_name;
 
 /// The enum a generated migration module creates, renames, adds values to,
-/// changes or drops, by the name the database gives it once the migration is applied.
+/// changes or drops, by the name its files have once the migration is applied:
+/// the one the database gives it, in lowercase.
 /// `None` for any other module: a module of a table ends on `_table`, never on `_enum`.
 pub fn enum_target(module: &str) -> Option<&str> {
     let rest = action_and_name(module, "enum")?;
@@ -34,6 +35,8 @@ mod tests {
         assert_eq!(altered, "m20250218_143000_alter_order_status_enum");
         assert_eq!(enum_target(&created), Some("genre"));
         assert_eq!(enum_target(&altered), Some("order_status"));
+        let exact = seaorm_enum_create_module_name(TS, "\"BookGenre\"");
+        assert_eq!(enum_target(&exact), Some("bookgenre"));
         // A renamed enum is named as it is once renamed.
         let renamed = seaorm_enum_rename_module_name(TS, "category");
         assert_eq!(renamed, "m20250218_143000_rename_category_enum");

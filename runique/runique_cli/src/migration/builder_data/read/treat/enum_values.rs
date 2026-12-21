@@ -1,12 +1,17 @@
 use super::*;
 
 /// Name and stored values of a string-backed enum column, for the snapshot;
-/// `(None, [])` otherwise.
+/// `(None, [])` otherwise. The name `as` gives comes in quotes: it is the
+/// exact one, and the models that give it share the enum.
 pub(super) fn enum_values(ty: &FieldType, enums: &[EnumDef]) -> (Option<String>, Vec<String>) {
     match ty {
-        FieldType::Enum(id) => match find_enum(enums, id) {
+        FieldType::Enum(id) | FieldType::EnumArray(id) => match find_enum(enums, id) {
             Some(e) if matches!(e.backing_type, EnumBackingType::Auto) => (
-                Some(e.name.to_string()),
+                Some(
+                    e.given_name
+                        .as_ref()
+                        .map_or_else(|| e.name.to_string(), |given| format!("\"{given}\"")),
+                ),
                 e.variants.iter().map(|v| v.db_str()).collect(),
             ),
             _ => (None, Vec::new()),
@@ -18,7 +23,7 @@ pub(super) fn enum_values(ty: &FieldType, enums: &[EnumDef]) -> (Option<String>,
 /// The `changed_from` of the values of a string-backed enum column, from the
 /// former stored value to the value; none otherwise.
 pub(super) fn enum_changes(ty: &FieldType, enums: &[EnumDef]) -> Vec<NameChange> {
-    let FieldType::Enum(id) = ty else {
+    let (FieldType::Enum(id) | FieldType::EnumArray(id)) = ty else {
         return Vec::new();
     };
     match find_enum(enums, id) {
@@ -58,6 +63,7 @@ mod tests {
     fn mood(backing_type: EnumBackingType) -> Vec<EnumDef> {
         vec![EnumDef {
             name: ident("Mood"),
+            given_name: None,
             backing_type,
             variants: vec![variant("Happy", Some("Glad")), variant("Sad", None)],
         }]
@@ -82,6 +88,22 @@ mod tests {
             (Some("Mood".into()), vec!["Happy".into(), "Sad".into()])
         );
         assert_eq!(enum_changes(&of("Mood"), &enums), [change("Glad", "Happy")]);
+    }
+
+    #[test]
+    fn a_given_name_is_the_exact_one_for_a_value_and_for_an_array() {
+        let mut enums = mood(EnumBackingType::Auto);
+        enums[0].given_name = Some("UserMood".into());
+        for ty in [of("Mood"), FieldType::EnumArray(ident("Mood"))] {
+            assert_eq!(
+                enum_values(&ty, &enums),
+                (
+                    Some("\"UserMood\"".into()),
+                    vec!["Happy".into(), "Sad".into()]
+                )
+            );
+            assert_eq!(enum_changes(&ty, &enums), [change("Glad", "Happy")]);
+        }
     }
 
     // `matches!(.., Auto)`: an integer-backed enum carries neither, though a
@@ -114,6 +136,7 @@ mod tests {
     fn an_enum_without_a_changed_from_has_no_change() {
         let enums = vec![EnumDef {
             name: ident("Mood"),
+            given_name: None,
             backing_type: EnumBackingType::Auto,
             variants: vec![variant("Happy", None)],
         }];

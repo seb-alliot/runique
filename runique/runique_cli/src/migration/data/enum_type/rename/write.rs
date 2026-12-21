@@ -1,11 +1,11 @@
-use crate::migration::data::{enum_type::type_name, runtime_call, text};
+use crate::migration::data::{enum_type::written_name, runtime_call, text};
 
 /// Gives the enum `from` the name `to`, through Runique: its type is renamed
 /// in place, and every column that uses it follows.
 pub(crate) fn write(from: &str, to: &str) -> String {
     runtime_call(
         "rename_enum_type",
-        &[text(&type_name(from)), text(&type_name(to))],
+        &[text(&written_name(from)), text(&written_name(to))],
     )
 }
 

@@ -95,7 +95,8 @@ pub fn column_value(column: &ColumnType, raw: &str) -> Result<Value, String> {
         }
         #[cfg(feature = "postgres")]
         ColumnType::Array(item) => match item.as_ref() {
-            ColumnType::Text => {
+            // An enum's stored values: the entity refuses an unknown one.
+            ColumnType::Text | ColumnType::Enum { .. } => {
                 Value::from(serde_json::from_str::<Vec<String>>(raw).map_err(|_| unreadable())?)
             }
             ColumnType::Integer => {
@@ -141,7 +142,7 @@ pub(crate) fn null_value(column: &ColumnType) -> Option<Value> {
         }
         #[cfg(feature = "postgres")]
         ColumnType::Array(item) => match item.as_ref() {
-            ColumnType::Text => Value::from(None::<Vec<String>>),
+            ColumnType::Text | ColumnType::Enum { .. } => Value::from(None::<Vec<String>>),
             ColumnType::Integer => Value::from(None::<Vec<i32>>),
             _ => return None,
         },
@@ -266,6 +267,15 @@ mod null_value_tests {
 
         let array = |item| ColumnType::Array(RcOrArc::new(item));
         let (texts, numbers) = (array(ColumnType::Text), array(ColumnType::Integer));
+        let moods = array(ColumnType::Enum {
+            name: Alias::new("mood").into_iden(),
+            variants: Vec::new(),
+        });
+        assert_eq!(
+            column_value(&moods, r#"["Sad"]"#),
+            Ok(Value::from(vec!["Sad".to_string()]))
+        );
+        assert_eq!(null_value(&moods), Some(Value::from(None::<Vec<String>>)));
         assert_eq!(
             column_value(&texts, r#"["a", "b"]"#),
             Ok(Value::from(vec!["a".to_string(), "b".to_string()]))

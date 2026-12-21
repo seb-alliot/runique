@@ -46,7 +46,10 @@ fn retyped(from: &ParsedColumn, to: &ParsedColumn) -> bool {
         to.enum_string_values.is_empty(),
     ) {
         (true, true) => from.col_type != to.col_type,
-        (false, false) => enum_name_of(from) != enum_name_of(to),
+        (false, false) => {
+            let is_array = |column: &ParsedColumn| column.col_type == ColumnType::EnumArray;
+            enum_name_of(from) != enum_name_of(to) || is_array(from) != is_array(to)
+        }
         _ => true,
     }
 }

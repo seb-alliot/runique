@@ -57,6 +57,19 @@ pub(crate) fn validate_changed_from(lit: &LitStr) -> Result<()> {
     Ok(())
 }
 
+/// Same rule for the name `as` gives the type of an enum, written into the
+/// migration, and the files of the enum named after it.
+pub(crate) fn validate_enum_type_name(lit: &LitStr) -> Result<()> {
+    let value = lit.value();
+    if !is_sql_identifier(&value) {
+        return Err(syn::Error::new(
+            lit.span(),
+            say(error::INVALID_ENUM_TYPE_NAME, &[&value]),
+        ));
+    }
+    Ok(())
+}
+
 /// Same rule for the name an index of `meta:` is given, written unescaped into
 /// the migration too.
 pub(crate) fn validate_index_name(lit: &LitStr) -> Result<()> {

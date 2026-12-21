@@ -14,6 +14,7 @@ use crate::{
     migration::{
         ParsedEnum, ParsedSchema, WAIT_MIGRATION,
         builder_data::read::collect_data::snapshots as snapshot,
+        data::enum_type::file_name,
         dropped_table, enum_snapshot_file_path, enum_target, enums_of_schemas,
         extend_snapshot_file_path, generate_enum_snapshot_file, generate_snapshot_file, has_marker,
         merge_extend_schemas, migration_target, previous_enums, read_enum_snapshots, renamed_table,
@@ -142,7 +143,7 @@ pub(crate) fn prepare(
         let declared: Vec<ParsedSchema> = models.iter().chain(&extends).cloned().collect();
         let applied: Vec<ParsedEnum> = enums_of_schemas(&declared)
             .into_iter()
-            .filter(|found| enum_targets.contains(&found.name))
+            .filter(|found| enum_targets.contains(&file_name(&found.name)))
             .collect();
         for found in &applied {
             files.push((

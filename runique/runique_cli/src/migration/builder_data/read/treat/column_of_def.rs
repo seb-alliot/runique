@@ -8,6 +8,9 @@ pub(crate) fn column_of_def(expr: &Expr) -> Option<ParsedColumn> {
     }
     let mut methods = method_names_in_expr(expr);
     methods.extend(array_call(expr));
+    if holds_enum_array(expr) {
+        methods.push(ColumnType::EnumArray.method().to_string());
+    }
     let has = |name: &str| methods.iter().any(|method| method == name);
     let name = extract_alias_new_str(expr).or_else(|| extract_str_from_call(expr))?;
     // Only a timestamp default sets `has_default_now`; a literal default
@@ -50,5 +53,18 @@ fn array_call(expr: &Expr) -> Option<String> {
         };
         let item = &item.path.segments.last()?.ident;
         (call.method == "array").then(|| format!("array(ColumnType::{item})"))
+    })
+}
+
+/// Whether the column is an array of an enum: its type is then written whole,
+/// `ColumnType::Array(…::new(ColumnType::Enum { … }))`.
+fn holds_enum_array(expr: &Expr) -> bool {
+    let Expr::Call(definition) = get_root_expr(expr) else {
+        return false;
+    };
+    definition.args.iter().any(|arg| {
+        matches!(arg, Expr::Call(syn::ExprCall { func, .. })
+            if matches!(&**func, Expr::Path(path)
+                if path.path.segments.last().is_some_and(|name| name.ident == "Array")))
     })
 }

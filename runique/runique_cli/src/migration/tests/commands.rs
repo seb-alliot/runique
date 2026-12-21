@@ -4633,6 +4633,63 @@ fn an_enum_declared_by_two_models_is_refused() {
     assert!(error.contains("  Statut: commandes, factures"), "{error}");
 }
 
+// The same `as "Name"` and the same values: one type, which both tables use.
+// Other values, and it is refused like any name declared twice.
+#[test]
+fn two_models_share_an_enum_they_name_and_fill_alike() {
+    let shared = |model: &str| {
+        model
+            .replace("Statut: [", "Statut as \"OrderStatus\": [")
+            .replace("[Brouillon, Emise]", "[Attente, Payee]")
+    };
+    let (orders, invoices) = (shared(ORDERS), shared(INVOICES));
+    assert_eq!(
+        scanned(&[("order.rs", &orders), ("invoice.rs", &invoices)]).unwrap(),
+        ["factures", "commandes"]
+    );
+
+    let other = invoices.replace("[Attente, Payee]", "[Payee, Attente]");
+    let error = scanned(&[("order.rs", &orders), ("invoice.rs", &other)]).unwrap_err();
+    assert!(
+        error.contains("  OrderStatus: commandes, factures"),
+        "{error}"
+    );
+}
+
+// A shared enum has one file, named in lowercase, and its type keeps the
+// name it was given.
+fn a_shared_enum_is_created_once_under_its_given_name(engine: &TestEngine) {
+    let dir = TempDir::new();
+    let (entities, path) = project(&dir);
+    for (file, model) in [("order.rs", ORDERS), ("invoice.rs", INVOICES)] {
+        let model = model
+            .replace("Statut: [", "Statut as \"OrderStatus\": [")
+            .replace("[Brouillon, Emise]", "[Attente, Payee]");
+        fs::write(format!("{entities}/{file}"), model).unwrap();
+    }
+    run_on(&entities, &path, false, engine).unwrap();
+
+    let modules = lib_modules(&path).unwrap();
+    let created: Vec<&String> = modules
+        .iter()
+        .filter(|module| module.ends_with("_enum"))
+        .collect();
+    assert_eq!(created.len(), 1, "{modules:?}");
+    assert!(
+        created[0].ends_with("_create_orderstatus_enum"),
+        "{modules:?}"
+    );
+    if let DatabaseEngine::PostgreSQL = engine.engine {
+        let content = fs::read_to_string(format!("{path}/{}.rs", created[0])).unwrap();
+        assert!(content.contains(r#""\"OrderStatus\"""#), "{content}");
+    }
+    // Asked again, nothing is left to do.
+    let before = lib_modules(&path).unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
+    assert_eq!(lib_modules(&path).unwrap(), before);
+}
+on_every_engine!(a_shared_enum_is_created_once_under_its_given_name);
+
 // The other side: each model its own name, and both are read.
 #[test]
 fn two_models_with_their_own_enum_names_are_read() {

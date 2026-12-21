@@ -1,13 +1,9 @@
-use crate::migration::types::ParsedColumn;
+use crate::migration::{data::enum_type::written_name, types::ParsedColumn};
 
-/// The name of the enum `column` uses, as the database names it: the one
+/// The name of the enum `column` uses, as a migration writes it: the one
 /// its model gives, or the name of the column.
 pub(crate) fn enum_name_of(column: &ParsedColumn) -> String {
-    column
-        .enum_name
-        .as_deref()
-        .unwrap_or(&column.name)
-        .to_lowercase()
+    written_name(column.enum_name.as_deref().unwrap_or(&column.name))
 }
 
 #[cfg(test)]
@@ -22,6 +18,11 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(enum_name_of(&named), "genre");
+        let exact = ParsedColumn {
+            enum_name: Some("\"Genre\"".into()),
+            ..named.clone()
+        };
+        assert_eq!(enum_name_of(&exact), "\"Genre\"");
         let unnamed = ParsedColumn {
             enum_name: None,
             ..named

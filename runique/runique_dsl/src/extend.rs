@@ -9,7 +9,7 @@ use syn::{
 use crate::{
     ast::{EnumDef, FormFieldAttr, FormFieldDecl},
     message::say,
-    parser::enum_default::validate_enum_defaults,
+    parser::enum_default::{validate_enum_arrays, validate_enum_defaults},
 };
 
 /// The framework tables `extend!{}` accepts.
@@ -95,6 +95,7 @@ impl Parse for ExtendDsl {
             fields.push(field);
         }
         let _ = input.parse::<Token![,]>();
+        validate_enum_arrays(&enums, &fields)?;
         validate_enum_defaults(&enums, &fields)?;
 
         Ok(ExtendDsl {

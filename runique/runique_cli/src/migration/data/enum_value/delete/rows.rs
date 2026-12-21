@@ -12,7 +12,7 @@ pub(in crate::migration::data::enum_value) fn holds(name: &str, column: &str, va
     Expr::col(Alias::new(column)).eq(of_enum(name, value))
 }
 
-fn of_enum(name: &str, value: &str) -> Expr {
+pub(super) fn of_enum(name: &str, value: &str) -> Expr {
     Expr::val(value).as_enum(Alias::new(type_name(name)))
 }
 

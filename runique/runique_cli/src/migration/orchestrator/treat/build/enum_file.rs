@@ -14,6 +14,7 @@
 /// What the file holds when its engine has nothing to run for the enum.
 pub(super) fn nothing_to_run(name: &str) -> String {
     format!(
-        "        // Nothing to run on this engine for the enum {name:?}:\n        // applied, this migration records it.\n\n"
+        "        // Nothing to run on this engine for the enum {:?}:\n        // applied, this migration records it.\n\n",
+        name.trim_matches('"')
     )
 }

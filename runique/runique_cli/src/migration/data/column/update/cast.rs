@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use crate::migration::types::{ColumnType, ParsedColumn};
 
 /// The value of the column `from`, turned into the type `to` takes, for the
@@ -9,38 +11,48 @@ use crate::migration::types::{ColumnType, ParsedColumn};
 /// column itself refuses it, and nothing is lost.
 pub(super) fn cast(from: &ParsedColumn, to: &ParsedColumn) -> String {
     let (was, is) = (type_name(from), type_name(to));
+    let arrays = [from, to].iter().all(|column| {
+        matches!(
+            column.col_type,
+            ColumnType::TextArray | ColumnType::IntegerArray | ColumnType::EnumArray
+        )
+    });
     let mut value = format!("Expr::col(Alias::new(\"{}\"))", to.name);
     if by_text(from, to) {
-        value.push_str(&cast_as("text"));
-    } else if by_integer(was, is) {
+        value.push_str(&cast_as(if arrays { "text[]" } else { "text" }));
+    } else if by_integer(&was, &is) {
         value.push_str(&cast_as("integer"));
     }
-    value.push_str(&cast_as(is));
+    value.push_str(&cast_as(&is));
     value
 }
 
 fn cast_as(name: &str) -> String {
-    format!(".cast_as(Alias::new(\"{name}\"))")
+    format!(".cast_as(Alias::new({name:?}))")
 }
 
 /// The type of the column as PostgreSQL names it: that of its enum for an
 /// enum column.
-fn type_name(column: &ParsedColumn) -> &str {
+fn type_name(column: &ParsedColumn) -> Cow<'_, str> {
     if column.enum_string_values.is_empty() {
-        postgres_name(column.col_type)
-    } else {
-        column.enum_name.as_deref().unwrap_or(&column.name)
+        return postgres_name(column.col_type).into();
+    }
+    let name = column.enum_name.as_deref().unwrap_or(&column.name);
+    match column.col_type {
+        ColumnType::EnumArray => format!("{name}[]").into(),
+        _ => name.into(),
     }
 }
 
 /// Whether the cast goes through `text`: between an enum and what is not a
-/// string, PostgreSQL having no other.
+/// string, PostgreSQL having no other; through `text[]` between two arrays.
 fn by_text(from: &ParsedColumn, to: &ParsedColumn) -> bool {
     let (was_enum, is_enum) = (
         !from.enum_string_values.is_empty(),
         !to.enum_string_values.is_empty(),
     );
-    (was_enum && type_name(to) != "text") || (is_enum && type_name(from) != "text")
+    let is_text = |column: &ParsedColumn| matches!(&*type_name(column), "text" | "text[]");
+    (was_enum && !is_text(to)) || (is_enum && !is_text(from))
 }
 
 /// Whether the cast goes through `integer`: between a boolean and a whole
@@ -75,7 +87,8 @@ pub(in crate::migration::data::column) fn postgres_name(col_type: ColumnType) ->
         ColumnType::Cidr => "cidr",
         ColumnType::MacAddr => "macaddr",
         ColumnType::Interval => "interval",
-        ColumnType::TextArray => "text[]",
+        // An array of an enum is named after its enum: `type_name`.
+        ColumnType::TextArray | ColumnType::EnumArray => "text[]",
         ColumnType::IntegerArray => "integer[]",
     }
 }
@@ -152,6 +165,30 @@ mod tests {
             (&mood, &text, &["text"][..]),
             (&integer, &mood, &["text", "Mood"][..]),
             (&mood, &integer, &["text", "integer"][..]),
+        ] {
+            let casts: String = casts.iter().map(|name| cast_as(name)).collect();
+            assert_eq!(cast(from, to), format!("{column}{casts}"));
+        }
+    }
+
+    #[test]
+    fn the_array_of_an_enum_is_cast_through_an_array_of_text() {
+        let array = |name: &str| ParsedColumn {
+            col_type: ColumnType::EnumArray,
+            enum_name: Some(name.into()),
+            enum_string_values: vec!["1".into()],
+            ..sample_column("n")
+        };
+        let texts = ParsedColumn {
+            col_type: ColumnType::TextArray,
+            ..sample_column("n")
+        };
+        let (mood, kind) = (array("\"Mood\""), array("Kind"));
+        let column = r#"Expr::col(Alias::new("n"))"#;
+        for (from, to, casts) in [
+            (&texts, &mood, &["\"Mood\"[]"][..]),
+            (&mood, &texts, &["text[]"][..]),
+            (&mood, &kind, &["text[]", "Kind[]"][..]),
         ] {
             let casts: String = casts.iter().map(|name| cast_as(name)).collect();
             assert_eq!(cast(from, to), format!("{column}{casts}"));

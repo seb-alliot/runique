@@ -141,8 +141,9 @@ fn enums_block(trees: &[TokenTree]) -> Option<&proc_macro2::Group> {
 }
 
 /// Notes the `changed_from` of the values of the enums of `enum_targets`
-/// (the database name, the declared one in lowercase) that `tokens`
-/// declares: the bracket of values after `Name:` (and its type, if any).
+/// (the name of its files: the declared one or the one of `as`, in lowercase)
+/// that `tokens` declares: the bracket of values after `Name:` or
+/// `Name as "Type":` (and what they are stored as, if any).
 fn collect_values(tokens: TokenStream, enum_targets: &[String], ranges: &mut Vec<Range<usize>>) {
     if enum_targets.is_empty() {
         return;
@@ -156,12 +157,18 @@ fn collect_values(tokens: TokenStream, enum_targets: &[String], ranges: &mut Vec
         let TokenTree::Ident(name) = tree else {
             continue;
         };
-        if !matches!(entries.get(at + 1), Some(TokenTree::Punct(colon)) if colon.as_char() == ':')
-            || !enum_targets.contains(&name.to_string().to_lowercase())
+        let (type_name, colon) = match (entries.get(at + 1), entries.get(at + 2)) {
+            (Some(TokenTree::Ident(word)), Some(TokenTree::Literal(given))) if word == "as" => {
+                (given.to_string().trim_matches('"').to_string(), at + 3)
+            }
+            _ => (name.to_string(), at + 1),
+        };
+        if !matches!(entries.get(colon), Some(TokenTree::Punct(found)) if found.as_char() == ':')
+            || !enum_targets.contains(&type_name.to_lowercase())
         {
             continue;
         }
-        let values = entries[at + 2..]
+        let values = entries[colon + 1..]
             .iter()
             .take(2)
             .find_map(|tree| match tree {

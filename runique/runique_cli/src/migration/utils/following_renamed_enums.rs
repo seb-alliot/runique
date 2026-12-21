@@ -1,8 +1,10 @@
+use runique_dsl::array_literal;
+
 use super::enum_name_of;
 use crate::migration::{
     builder_data::rename::RenameFound,
     data::text,
-    types::{EnumStorage, ParsedSchema},
+    types::{ColumnType, EnumStorage, ParsedSchema},
 };
 
 /// `previous`, the snapshot of a table, with its enums as the database has
@@ -38,9 +40,30 @@ pub(crate) fn following_renamed_enums(
             if column.default_value.as_deref() == Some(text(&rename.from).as_str()) {
                 column.default_value = Some(text(&rename.to));
             }
+            if column.col_type == ColumnType::EnumArray {
+                column.default_value = column
+                    .default_value
+                    .as_deref()
+                    .map(|default| renamed_in_array(default, &rename.from, &rename.to));
+            }
         }
     }
     previous
+}
+
+/// `default`, the one of an array as a definition writes it, with `to` in the
+/// place of `from`.
+fn renamed_in_array(default: &str, from: &str, to: &str) -> String {
+    let values = syn::parse_str::<syn::LitStr>(default)
+        .ok()
+        .and_then(|written| array_literal::read(&written.value()));
+    let Some(mut values) = values else {
+        return default.to_string();
+    };
+    for value in values.iter_mut().filter(|value| *value == from) {
+        *value = to.to_string();
+    }
+    text(&array_literal::write(&values))
 }
 
 #[cfg(test)]
@@ -107,5 +130,19 @@ mod tests {
             found(EnumStorage::Text),
             [held("Roman", "Roman"), held("Roman", "Essai")]
         );
+    }
+
+    #[test]
+    fn a_renamed_value_is_renamed_in_the_default_of_an_array() {
+        for (default, expected) in [
+            (r#"{"Roman","Essai"}"#, r#"{"Novel","Essai"}"#),
+            (r#"{"Essai"}"#, r#"{"Essai"}"#),
+            ("{}", "{}"),
+        ] {
+            assert_eq!(
+                renamed_in_array(&text(default), "Roman", "Novel"),
+                text(expected)
+            );
+        }
     }
 }

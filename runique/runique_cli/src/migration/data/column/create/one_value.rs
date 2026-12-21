@@ -28,6 +28,7 @@ pub(crate) fn takes_one_value(column: &ParsedColumn) -> bool {
                 | ColumnType::Interval
                 | ColumnType::TextArray
                 | ColumnType::IntegerArray
+                | ColumnType::EnumArray
         )
 }
 
@@ -89,14 +90,21 @@ fn written(column: &ParsedColumn, typed: &str) -> Option<String> {
             postgres_name(column.col_type)
         ));
     }
+    let enum_name = type_name(column.enum_name.as_deref().unwrap_or(&column.name));
+    if column.col_type == ColumnType::EnumArray {
+        return Some(format!(
+            "Expr::val({}).as_enum(Alias::new({}))",
+            text(typed),
+            text(&format!("{enum_name}[]"))
+        ));
+    }
     let value = rust(&typed_value(column, typed)?)?;
     if column.enum_string_values.is_empty() {
         return Some(format!("Expr::val({value})"));
     }
-    let name = column.enum_name.as_deref().unwrap_or(&column.name);
     Some(format!(
         "Expr::val({value}).as_enum(Alias::new({}))",
-        text(&type_name(name))
+        text(&enum_name)
     ))
 }
 
@@ -161,6 +169,7 @@ pub(crate) fn typed_value(column: &ParsedColumn, typed: &str) -> Option<Value> {
         | ColumnType::Interval
         | ColumnType::TextArray
         | ColumnType::IntegerArray
+        | ColumnType::EnumArray
         | ColumnType::Enum => return None,
     })
 }
