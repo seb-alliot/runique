@@ -298,12 +298,11 @@ async fn a_row_is_created_with_its_key_and_a_taken_one_is_refused_whole() {
 
     let taken = send("111", "2026-12-20").await;
     assert_ne!(taken.status(), reqwest::StatusCode::SEE_OTHER);
-    let message = runique::translation::tf(
-        runique_i18n::keys::framework::forms::error::UNIQUE_FIELDS_TAKEN,
-        &["guild, day, slot"],
-    );
+    // The admin gives its one refusal; the database's reason stays in the logs.
+    let message =
+        runique::translation::t(runique_i18n::keys::admin::access::error::ACTION_NOT_ALLOWED);
     let shown = taken.text().await.unwrap();
-    assert!(shown.contains(&message), "{shown}");
+    assert!(shown.contains(message.as_ref()), "{shown}");
     assert_eq!(rows(&db).await.len(), 4);
 }
 
