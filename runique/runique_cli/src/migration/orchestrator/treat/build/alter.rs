@@ -7,7 +7,6 @@ use crate::migration::{
         rename::RenameAnswer,
         update::{Update, UpdateAnswer},
     },
-    data::key::fk_constraint_name,
     utils::rename_steps,
 };
 
@@ -71,7 +70,7 @@ pub(super) fn alter_plan(
     for key in deleted.keys() {
         plan.delete_key(
             table,
-            fk_constraint_name(&key.named_for, &key.key.from_column, &key.key.to_table),
+            key.key.name_in(&key.named_for),
             &key.key,
             &key.target_at_run,
             File::Migration,
@@ -99,12 +98,7 @@ pub(super) fn alter_plan(
         plan.create_column(table, &column.column);
     }
     for key in created.keys() {
-        plan.create_key(
-            table,
-            fk_constraint_name(table, &key.key.from_column, &key.key.to_table),
-            &key.key,
-            File::Migration,
-        );
+        plan.create_key(table, key.key.name_in(table), &key.key, File::Migration);
     }
     for index in created.indexes() {
         plan.create_index(table, &index.index, File::Migration);

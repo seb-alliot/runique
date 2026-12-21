@@ -9,9 +9,10 @@ use crate::migration::{
 
 /// Gives the foreign key `old_name` of `table` the name of `key`, which says
 /// the same thing: after a table rename, the name still holds the former
-/// table. PostgreSQL and MySQL have no statement that renames a key, it is
-/// removed and added again. Under SQLite a key follows its table by itself
-/// and has no name: nothing to do.
+/// table; the model may also name it otherwise. PostgreSQL and MySQL have no
+/// statement that renames a key, it is removed and added again. Under SQLite
+/// a key follows its table by itself and is never found by its name: nothing
+/// to do.
 pub async fn execute(
     manager: &SchemaManager<'_>,
     table: &str,

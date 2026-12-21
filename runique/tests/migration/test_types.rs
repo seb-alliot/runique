@@ -5,6 +5,7 @@ mod types_migration {
         let schema = ParsedSchema {
             table_name: "users".to_string(),
             primary_key: None,
+            key_columns: vec![],
             columns: vec![],
             foreign_keys: vec![],
             indexes: vec![],
@@ -30,8 +31,10 @@ mod types_migration {
             from_column: "user_id".to_string(),
             to_table: "accounts".to_string(),
             to_column: "id".to_string(),
+            more_columns: Vec::new(),
             on_delete: runique_cli::migration::FkAction::Cascade,
             on_update: runique_cli::migration::FkAction::NoAction,
+            name: None,
         };
         assert_eq!(fk.from_column, "user_id");
         assert_eq!(fk.to_table, "accounts");

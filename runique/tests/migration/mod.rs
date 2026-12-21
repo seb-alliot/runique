@@ -76,6 +76,8 @@ pub mod test_rights_tables;
 pub mod test_runtime_enum_multi_db;
 pub mod test_runtime_keys_multi_db;
 pub mod test_sea_migrate;
+pub mod test_several_columns_foreign_key;
+pub mod test_several_fields_key;
 pub mod test_shared_enum_rename;
 pub mod test_types;
 pub mod test_users_activation;

@@ -2,9 +2,9 @@ use proc_macro2::TokenStream as TokenStream2;
 use quote::quote;
 
 use crate::model::{
-    ModelInput, RelationDef,
+    KeyDef, ModelInput, RelationDef,
     generator::{generate_column, generate_pk},
-    utils::relation_enum::{fk_action_tokens, target_entity, target_pk_column},
+    utils::relation_enum::{fk_action_tokens, target_column, target_entity, target_pk_column},
 };
 
 // ── FK in generate_schema ───────────────────────────────────
@@ -16,8 +16,14 @@ use crate::model::{
 pub fn generate_schema(model: &ModelInput) -> TokenStream2 {
     let name = &model.name;
     let table = &model.table;
-    let pk_name = model.pk.name.to_string();
-    let pk = generate_pk(&model.pk, model.key_is_given());
+    let pk_name = model.pk.one().map(|pk| pk.name.to_string());
+    let pk = match &model.pk {
+        KeyDef::One(pk) => generate_pk(pk, model.key_is_given()),
+        KeyDef::Several(fields) => {
+            let names = fields.iter().map(|f| f.to_string());
+            quote! { .key_fields(&[#(#names),*]) }
+        }
+    };
     let columns: Vec<TokenStream2> = model
         .fields
         .iter()
@@ -25,15 +31,20 @@ pub fn generate_schema(model: &ModelInput) -> TokenStream2 {
         .collect();
     let fks: Vec<TokenStream2> = generate_foreign_keys(model);
     let meta = generate_meta(model);
-    let column_names: Vec<String> = std::iter::once(pk_name.clone())
+    let column_names: Vec<String> = pk_name
+        .clone()
+        .into_iter()
         .chain(model.fields.iter().map(|f| f.name.to_string()))
         .collect();
+    // The fields of a key of several are asked for like any other.
+    let own_key = pk_name.unwrap_or_default();
     let (fk_columns, fk_targets): (Vec<String>, Vec<String>) = model
         .relations
         .iter()
         .filter_map(|rel| match rel {
             RelationDef::BelongsTo { model, via, .. } => {
-                Some((via.to_string(), runique_dsl::snake_case(&model.to_string())))
+                let via: Vec<String> = via.iter().map(ToString::to_string).collect();
+                Some((via.join(", "), runique_dsl::snake_case(&model.to_string())))
             }
             _ => None,
         })
@@ -41,14 +52,15 @@ pub fn generate_schema(model: &ModelInput) -> TokenStream2 {
 
     quote! {
         /// The primary key's field. `#[form]` refuses it, since the database
-        /// sets it, unless a `belongs_to` goes through it.
-        pub const PRIMARY_KEY: &str = #pk_name;
+        /// sets it, unless a `belongs_to` goes through it. Empty when the key
+        /// is made of several fields.
+        pub const PRIMARY_KEY: &str = #own_key;
         /// The model's fields that have a column, by the name of the field: a
         /// relation of another model that goes through one of them checks
         /// it here, at compile time.
         pub const COLUMNS: &[&str] = &[#(#column_names),*];
-        /// Each `belongs_to` of the model, its column and the model it goes
-        /// to: a relation of another model that goes back through one of
+        /// Each `belongs_to` of the model, its column (`"a, b"` for several,
+        /// which no single column can be) and the model it goes to: a relation of another model that goes back through one of
         /// them checks here, at compile time, that it goes back to itself.
         pub const BELONGS_TO: &[(&str, &str)] = &[#((#fk_columns, #fk_targets)),*];
         pub fn schema() -> ::runique::schema::ModelSchema {
@@ -65,7 +77,8 @@ pub fn generate_schema(model: &ModelInput) -> TokenStream2 {
 }
 
 /// One FK constraint per `belongs_to`: its column references the target
-/// entity's table and primary key, read from the entity itself.
+/// entity's table and primary key, read from the entity itself; of several,
+/// each references the one it is given in `to (…)`.
 fn generate_foreign_keys(model: &ModelInput) -> Vec<TokenStream2> {
     model
         .relations
@@ -74,24 +87,31 @@ fn generate_foreign_keys(model: &ModelInput) -> Vec<TokenStream2> {
             let RelationDef::BelongsTo {
                 model: target,
                 via,
+                to,
                 on_delete,
                 on_update,
+                name,
             } = rel
             else {
                 return None;
             };
-            let via = via.to_string();
+            let mut via = via.iter().map(ToString::to_string);
+            let first = via.next()?;
             let entity = target_entity(target);
-            let pk_column = target_pk_column(target);
+            let mut to = to.iter().map(|column| target_column(target, column));
+            let first_to = to.next().unwrap_or_else(|| target_pk_column(target));
             let on_delete = fk_action_tokens(*on_delete);
             let on_update = fk_action_tokens(*on_update);
+            let name = name.as_ref().map(|name| quote! { .name(#name) });
             Some(quote! {
                 .foreign_key(
-                    ::runique::schema::ForeignKeyDef::new(#via)
+                    ::runique::schema::ForeignKeyDef::new(#first)
                         .references(::sea_orm::EntityName::table_name(&#entity))
-                        .to_column(::sea_orm::ColumnTrait::json_key(&#pk_column))
+                        .to_column(::sea_orm::ColumnTrait::json_key(&#first_to))
+                        #(.and_column(#via, ::sea_orm::ColumnTrait::json_key(&#to)))*
                         .on_delete(#on_delete)
                         .on_update(#on_update)
+                        #name
                 )
             })
         })

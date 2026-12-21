@@ -72,7 +72,7 @@ pub struct ModelInput {
     /// `changed_from: "old"` after `table:`, migration-only: the table used
     /// to be called that. The macro ignores it.
     pub changed_from: Option<String>,
-    pub pk: PkDef,
+    pub pk: KeyDef,
     pub enums: Vec<EnumDef>,
     pub fields: Vec<FieldDef>,
     pub relations: Vec<RelationDef>,
@@ -88,8 +88,10 @@ impl ModelInput {
     /// The database column of the field `field`, primary key included.
     /// `relations:` and `meta:` name fields; the migrations need their columns.
     pub fn column_of(&self, field: &syn::Ident) -> String {
-        if self.pk.name == *field {
-            return self.pk.column.clone();
+        if let Some(pk) = self.pk.one()
+            && pk.name == *field
+        {
+            return pk.column.clone();
         }
         self.fields
             .iter()
@@ -97,13 +99,31 @@ impl ModelInput {
             .map_or_else(|| field.to_string(), |f| f.column.clone())
     }
 
-    /// Whether whoever creates the row gives its primary key: a `belongs_to`
-    /// goes through it, so it is the key of a row that already exists, never
-    /// one the database counts or Runique makes up.
+    /// Whether whoever creates the row gives its primary key, never one the
+    /// database counts or Runique makes up: a `belongs_to` goes through it,
+    /// so it is the key of a row that already exists; or it is made of
+    /// several fields of the row.
     pub fn key_is_given(&self) -> bool {
+        let Some(pk) = self.pk.one() else {
+            return true;
+        };
         self.relations
             .iter()
-            .any(|r| matches!(r, RelationDef::BelongsTo { via, .. } if *via == self.pk.name))
+            .any(|r| matches!(r, RelationDef::BelongsTo { via, .. } if via.contains(&pk.name)))
+    }
+
+    /// The fields the primary key is made of when there are several, in the
+    /// order of `pk:`; none for a key of its own column.
+    pub fn key_fields(&self) -> impl Iterator<Item = &FieldDef> {
+        self.pk
+            .several()
+            .iter()
+            .filter_map(|name| self.fields.iter().find(|f| f.name == *name))
+    }
+
+    /// Whether `field` is one of the fields of a key of several.
+    pub fn is_key_field(&self, field: &FieldDef) -> bool {
+        self.pk.several().contains(&field.name)
     }
 }
 
@@ -246,6 +266,33 @@ impl FormFieldDecl {
     }
 }
 
+/// The primary key of a model.
+pub enum KeyDef {
+    /// `pk: id => Pk`: a column of its own, declared here.
+    One(PkDef),
+    /// `pk: (guild_id, date_key)`: declared fields that make the key together.
+    Several(Vec<syn::Ident>),
+}
+
+impl KeyDef {
+    /// The key's own column, unless the key is made of several fields.
+    pub fn one(&self) -> Option<&PkDef> {
+        match self {
+            KeyDef::One(pk) => Some(pk),
+            KeyDef::Several(_) => None,
+        }
+    }
+
+    /// The names of the fields that make the key, none when it has a column
+    /// of its own.
+    pub fn several(&self) -> &[syn::Ident] {
+        match self {
+            KeyDef::One(_) => &[],
+            KeyDef::Several(fields) => fields,
+        }
+    }
+}
+
 pub struct PkDef {
     pub name: syn::Ident,
     /// Its column in the database: `name`, unless `columns:` writes it otherwise.
@@ -362,13 +409,20 @@ pub enum FkAction {
 }
 
 pub enum RelationDef {
-    /// `belongs_to: Model via column [on_delete, on_update]`; both actions
-    /// default to `NoAction`.
+    /// `belongs_to: Model via column [on_delete, on_update] as "name"`; both
+    /// actions default to `NoAction`. `name`: the constraint's in the
+    /// database; without it, the name is built from the tables and the column.
+    ///
+    /// `via (a, b) to (c, d)` joins on several columns: `a` refers to `c` of
+    /// `Model`, `b` to `d`. `to` is empty for one column, which refers to the
+    /// primary key, and as long as `via` for several.
     BelongsTo {
         model: syn::Ident,
-        via: syn::Ident,
+        via: Vec<syn::Ident>,
+        to: Vec<syn::Ident>,
         on_delete: FkAction,
         on_update: FkAction,
+        name: Option<String>,
     },
     /// `has_many: Model via column as name`: `via` is the column of `Model`
     /// that points back at this model.
@@ -398,14 +452,19 @@ pub enum RelationDef {
 
 impl RelationDef {
     /// The name of the relation's variant in `Relation`: its column for a
-    /// `belongs_to`, its `as` for a `has_many` or a `has_one`. Each one of a
-    /// model has its own. A `many_to_many` has no variant: it is reached by
-    /// its `Linked`, named after its path.
-    pub fn name(&self) -> Option<&syn::Ident> {
+    /// `belongs_to` (`guild_id_user_id` for `via (guild_id, user_id)`), its
+    /// `as` for a `has_many` or a `has_one`. Each one of a model has its own.
+    /// A `many_to_many` has no variant: it is reached by its `Linked`, named
+    /// after its path.
+    pub fn name(&self) -> Option<syn::Ident> {
         match self {
-            RelationDef::BelongsTo { via, .. } => Some(via),
+            RelationDef::BelongsTo { via, .. } => {
+                let joined: Vec<String> = via.iter().map(ToString::to_string).collect();
+                let first = via.first()?;
+                Some(syn::Ident::new(&joined.join("_"), first.span()))
+            }
             RelationDef::HasMany { as_name, .. } | RelationDef::HasOne { as_name, .. } => {
-                Some(as_name)
+                Some(as_name.clone())
             }
             RelationDef::ManyToMany { .. } => None,
         }

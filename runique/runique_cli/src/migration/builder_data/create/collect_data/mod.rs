@@ -152,9 +152,8 @@ impl CreateFound {
         current: &ParsedSchema,
         renamed: &RenameFound,
     ) -> Self {
-        let columns = renamed.in_table(&current.table_name).columns();
         Self(
-            key::create::find(previous, current, &renamed.tables(), &columns)
+            key::create::find(previous, current, &renamed.tables(), &renamed.columns())
                 .into_iter()
                 .map(Create::Key)
                 .collect(),

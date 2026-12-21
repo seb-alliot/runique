@@ -31,7 +31,7 @@ use crate::{
     http::request::Request,
     schema::pk::Pk,
     translation::t,
-    utils::aliases::ADb,
+    utils::{aliases::ADb, key_fields, key_in_row, key_values, read_key},
 };
 
 /// Column aliases of `count_query`.
@@ -118,8 +118,8 @@ pub(crate) trait RegisteredModel: Send + Sync {
     /// The model as the boot log describes it.
     fn boot_summary(&self) -> BootSummary;
 
-    /// The primary key's column, as named in a list row.
-    fn pk_column(&self) -> &'static str;
+    /// The key of a list row, as text: what its links name it by.
+    fn row_key(&self, row: &Value) -> Option<String>;
 
     fn check(&self) -> Result<(), String>;
 
@@ -231,10 +231,8 @@ where
         }
     }
 
-    fn pk_column(&self) -> &'static str {
-        E::PrimaryKey::iter()
-            .next()
-            .map_or("id", |key| key.into_column().json_key())
+    fn row_key(&self, row: &Value) -> Option<String> {
+        key_in_row::<E>(row)
     }
 
     fn check(&self) -> Result<(), String> {
@@ -355,7 +353,7 @@ where
 
     async fn detail(&self, db: &ADb, user: &CurrentUser, id: &str) -> Result<Value, AdminError> {
         let not_found = || AdminError::Refused(Refusal::new(RefusalReason::NotFound));
-        let id = id.parse::<PkOf<E>>().map_err(|_| not_found())?;
+        let id = read_key::<E>(id).ok_or_else(not_found)?;
         let proof = authorize_view::<E>(&GateCtx { db, user }, id)?;
         self.fetch_detail(db, &proof).await?.ok_or_else(not_found)
     }
@@ -419,7 +417,7 @@ where
         if !E::IS_ACCOUNT_TABLE {
             return Err(not_found());
         }
-        let key = id.parse::<PkOf<E>>().map_err(|_| not_found())?;
+        let key = read_key::<E>(id).ok_or_else(not_found)?;
         let proof = authorize_row::<ResetPassword, E>(
             &GateCtx {
                 db: &req.engine.db,
@@ -467,14 +465,12 @@ where
         };
         // Every key must read as the model's: one that doesn't is refused,
         // never skipped. No more rows than a page shows.
-        // The parse error is dropped here: it needn't be `Send`, and only its
-        // existence matters.
-        let ids: Result<Vec<PkOf<E>>, ()> = value(BULK_IDS)
+        let ids: Option<Vec<PkOf<E>>> = value(BULK_IDS)
             .split(',')
             .filter(|id| !id.trim().is_empty())
-            .map(|id| id.trim().parse::<PkOf<E>>().map_err(|_| ()))
+            .map(|id| read_key::<E>(id.trim()))
             .collect();
-        let Ok(ids) = ids else {
+        let Some(ids) = ids else {
             return Ok(refused());
         };
         if ids.is_empty() {
@@ -527,17 +523,14 @@ where
     ) -> Result<FormOutcome, AdminError> {
         let db = &req.engine.db;
         let not_found = || AdminError::Refused(Refusal::new(RefusalReason::NotFound));
-        let key = id.parse::<PkOf<E>>().map_err(|_| not_found())?;
+        let key = read_key::<E>(id).ok_or_else(not_found)?;
         let gate = GateCtx { db, user };
         // Without the delete right on this row, not even the confirmation.
         authorize_row::<Delete, E>(&gate, key.clone()).await?;
 
         let mut form = req.form::<ConfirmForm<E>>(form_names::DELETE);
         let forms = form.forms_mut();
-        forms.path_params.insert(
-            row_param(form_names::DELETE, self.pk_column()),
-            id.to_string(),
-        );
+        name_row::<E>(forms, form_names::DELETE, id).ok_or_else(not_found)?;
 
         if req.method.is_safe() {
             // A confirmation names a row that exists: a rank that needs no
@@ -572,7 +565,7 @@ where
     ) -> Result<FormOutcome, AdminError> {
         let db = &req.engine.db;
         let not_found = || AdminError::Refused(Refusal::new(RefusalReason::NotFound));
-        let key = id.parse::<PkOf<E>>().map_err(|_| not_found())?;
+        let key = read_key::<E>(id).ok_or_else(not_found)?;
         let gate = GateCtx { db, user };
         // The page leads to an update: without that right on this row, it
         // shows nothing either.
@@ -592,13 +585,12 @@ where
         self.shape_for_edit(forms, &readable, &lists, &user.rights_on(E::KEY).columns);
         // `save_as` looks for the row under the form's name and the key's; the
         // route calls it `{id}` whatever the model names it.
-        forms.path_params.insert(
-            row_param(form_names::UPDATE, self.pk_column()),
-            id.to_string(),
-        );
+        name_row::<E>(forms, form_names::UPDATE, id).ok_or_else(not_found)?;
         // A form with a field for the key shows this row's, locked: it never
         // changes, and the request has no say in it.
-        forms.given_key(self.pk_column());
+        for field in key_fields::<E>() {
+            forms.given_key(field);
+        }
         forms.lock_given_key();
 
         if req.method.is_safe() {
@@ -635,6 +627,15 @@ fn log_crud(resource: &'static str, outcome: &'static str) {
             t(runique_i18n::keys::admin::log::WRITE)
         );
     }
+}
+
+/// Gives the form called `name` the address of the row `id`, as if its route
+/// named each column of the key. `None` when `id` is no key of `E`.
+fn name_row<E: ModelMeta>(form: &mut Forms, name: &str, id: &str) -> Option<()> {
+    for (field, value) in key_values::<E>(id)? {
+        form.path_params.insert(row_param(name, field), value);
+    }
+    Some(())
 }
 
 fn shown(form: &Forms) -> Value {

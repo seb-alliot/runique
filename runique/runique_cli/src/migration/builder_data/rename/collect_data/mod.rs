@@ -35,9 +35,17 @@ impl RenameFound {
             &state.snapshots,
         );
         let mut found: Vec<Rename> = tables.iter().cloned().map(Rename::Table).collect();
-        for (previous, current) in compared_tables(state, &tables) {
+        let compared = compared_tables(state, &tables);
+        // A key follows the columns renamed in the table it points to.
+        let in_run = Self(
+            compared
+                .iter()
+                .flat_map(|(previous, current)| Self::collect_columns(previous, current).0)
+                .collect(),
+        );
+        for (previous, current) in compared {
             let columns = Self::collect_columns(&previous, current);
-            found.extend(Self::collect_keys(&previous, current, &tables, &columns).0);
+            found.extend(Self::collect_keys(&previous, current, &tables, &in_run).0);
             found.extend(Self::collect_indexes(&previous, current, &columns).0);
             found.extend(columns.0);
         }
@@ -125,7 +133,7 @@ impl RenameFound {
     /// The keys of a table whose name holds a renamed table, `previous`
     /// being its snapshot, under the name the table had, and `current` its
     /// model: `renames` are the tables renamed in the run, `columns` what is
-    /// renamed in the columns of the table.
+    /// renamed in the columns of its tables.
     pub fn collect_keys(
         previous: &ParsedSchema,
         current: &ParsedSchema,

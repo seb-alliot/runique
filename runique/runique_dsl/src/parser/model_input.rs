@@ -15,12 +15,13 @@ use syn::{
 use super::{
     enum_default::{validate_enum_arrays, validate_enum_defaults},
     form_field::form_field_to_field_def,
+    pk::validate_key,
     sql_identifier::{validate_changed_from, validate_sql_identifier},
 };
 use crate::{
     ast::{
-        EnumDef, FieldDef, FieldOption, FkAction, FormFieldAttr, FormFieldDecl, MetaDef,
-        ModelInput, PkDef, RelationDef,
+        EnumDef, FieldDef, FieldOption, FkAction, FormFieldAttr, FormFieldDecl, KeyDef, MetaDef,
+        ModelInput, RelationDef,
     },
     message::say,
     transform_name::{camel_case, pascal_case, snake_case},
@@ -69,7 +70,7 @@ impl Parse for ColumnCase {
     }
 }
 
-/// `ModelName, table: "...", pk: name => type,`: the three always-present,
+/// `ModelName, table: "...", pk: name => type,` (or `pk: (field, field),`): the three always-present,
 /// always-in-order header fields, and the optional `changed_from:` and
 /// `columns:` between `table:` and `pk:`.
 struct ModelHeader {
@@ -77,7 +78,7 @@ struct ModelHeader {
     table: LitStr,
     changed_from: Option<String>,
     columns: Option<ColumnCase>,
-    pk: PkDef,
+    pk: KeyDef,
 }
 
 fn parse_header(input: ParseStream) -> Result<ModelHeader> {
@@ -144,8 +145,8 @@ fn parse_header(input: ParseStream) -> Result<ModelHeader> {
         ));
     }
     input.parse::<Token![:]>()?;
-    let mut pk = PkDef::parse(input)?;
-    if let Some(case) = columns {
+    let mut pk = KeyDef::parse(input)?;
+    if let (Some(case), KeyDef::One(pk)) = (columns, &mut pk) {
         pk.column = case.column(&pk.name);
     }
     input.parse::<Token![,]>()?;
@@ -206,20 +207,22 @@ const RESERVED_LIST_NAMES: &[&str] = &[
 /// The required anonymous `{ name: type [opts], ... }` fields block.
 /// The primary key's name is pre-seeded into the returned name set so a field
 /// re-declaring it (`pk: id => i32, { id: text }`) is caught by the caller
-/// instead of silently shadowing the primary key downstream. A field without
+/// instead of silently shadowing the primary key downstream. A key made of
+/// fields has no name of its own: they are all here. A field without
 /// its own `column:` gets the one `columns:` gives it.
 fn parse_fields_block(
     input: ParseStream,
-    pk: &PkDef,
+    pk: &KeyDef,
     case: Option<ColumnCase>,
 ) -> Result<FieldsBlock> {
-    let pk_name = pk.name.to_string();
+    let own_name = pk.one().map(|pk| pk.name.to_string());
     let mut fields = Vec::new();
     let mut form_fields = Vec::new();
     let mut lists = Vec::new();
-    let mut seen_field_names: HashSet<String> = HashSet::from([pk_name.clone()]);
-    let mut column_names: HashSet<String> = HashSet::from([pk_name]);
-    let mut seen_columns: HashSet<String> = HashSet::from([pk.column.clone()]);
+    let mut seen_field_names: HashSet<String> = own_name.clone().into_iter().collect();
+    let mut column_names: HashSet<String> = own_name.into_iter().collect();
+    let mut seen_columns: HashSet<String> =
+        pk.one().map(|pk| pk.column.clone()).into_iter().collect();
 
     let ff_content;
     syn::braced!(ff_content in input);
@@ -286,7 +289,10 @@ fn parse_optional_relations_block(input: ParseStream) -> Result<Vec<RelationDef>
         let rel = RelationDef::parse(&rel_content)?;
         // A relation is the same one when it goes through the same columns.
         let (kind, model_ident, columns) = match &rel {
-            RelationDef::BelongsTo { model, via, .. } => ("belongs_to", model, via.to_string()),
+            RelationDef::BelongsTo { model, via, .. } => {
+                let via: Vec<String> = via.iter().map(ToString::to_string).collect();
+                ("belongs_to", model, via.join(" "))
+            }
             RelationDef::HasMany { model, via, .. } => ("has_many", model, via.to_string()),
             RelationDef::HasOne { model, via, .. } => ("has_one", model, via.to_string()),
             // `via` is written only when it must be: a path has one writing.
@@ -316,7 +322,7 @@ fn parse_optional_relations_block(input: ParseStream) -> Result<Vec<RelationDef>
         {
             return Err(syn::Error::new(
                 name.span(),
-                say(error::RELATION_NAME_TWICE, &[name]),
+                say(error::RELATION_NAME_TWICE, &[&name]),
             ));
         }
         relations.push(rel);
@@ -381,9 +387,9 @@ fn validate_meta_field_refs(
     Ok(())
 }
 
-/// A `belongs_to` column must be the primary key or a declared field, and
-/// `nullable` when an action sets it to NULL: the primary key never is.
-fn validate_belongs_to(relations: &[RelationDef], pk: &PkDef, fields: &[FieldDef]) -> Result<()> {
+/// Each column of a `belongs_to` must be the primary key or a declared field,
+/// and `nullable` when an action sets it to NULL: the primary key never is.
+fn validate_belongs_to(relations: &[RelationDef], pk: &KeyDef, fields: &[FieldDef]) -> Result<()> {
     for rel in relations {
         let RelationDef::BelongsTo {
             via,
@@ -394,27 +400,29 @@ fn validate_belongs_to(relations: &[RelationDef], pk: &PkDef, fields: &[FieldDef
         else {
             continue;
         };
-        let field = fields.iter().find(|f| f.name == *via);
-        if field.is_none() && pk.name != *via {
-            return Err(syn::Error::new(
-                via.span(),
-                say(error::BELONGS_TO_UNKNOWN_FIELD, &[via]),
-            ));
-        }
         let set_null = [on_delete, on_update]
             .iter()
             .any(|a| matches!(a, FkAction::SetNull));
-        let nullable = field.is_some_and(|field| {
-            field
-                .options
-                .iter()
-                .any(|o| matches!(o, FieldOption::Nullable))
-        });
-        if set_null && !nullable {
-            return Err(syn::Error::new(
-                via.span(),
-                say(error::BELONGS_TO_SET_NULL_NOT_NULLABLE, &[via]),
-            ));
+        for via in via {
+            let field = fields.iter().find(|f| f.name == *via);
+            if field.is_none() && pk.one().is_none_or(|pk| pk.name != *via) {
+                return Err(syn::Error::new(
+                    via.span(),
+                    say(error::BELONGS_TO_UNKNOWN_FIELD, &[via]),
+                ));
+            }
+            let nullable = field.is_some_and(|field| {
+                field
+                    .options
+                    .iter()
+                    .any(|o| matches!(o, FieldOption::Nullable))
+            });
+            if set_null && !nullable {
+                return Err(syn::Error::new(
+                    via.span(),
+                    say(error::BELONGS_TO_SET_NULL_NOT_NULLABLE, &[via]),
+                ));
+            }
         }
     }
     Ok(())
@@ -433,6 +441,7 @@ impl Parse for ModelInput {
         validate_enum_arrays(&enums, &form_fields)?;
         validate_enum_defaults(&enums, &form_fields)?;
         validate_enum_defaults(&enums, &lists)?;
+        validate_key(&header.pk, &form_fields, &lists, &relations)?;
         validate_belongs_to(&relations, &header.pk, &fields)?;
         validate_owner(&meta, &relations)?;
 
@@ -460,7 +469,7 @@ fn validate_owner(meta: &Option<MetaDef>, relations: &[RelationDef]) -> Result<(
     };
     let linked_to_users = relations.iter().any(|rel| {
         matches!(rel, RelationDef::BelongsTo { model, via, .. }
-            if via == owner && model == "eihwaz_users")
+            if via.as_slice() == std::slice::from_ref(owner) && model == "eihwaz_users")
     });
     if linked_to_users {
         return Ok(());
@@ -850,6 +859,45 @@ mod tests {
         }
     }
 
+    // Each column of a `belongs_to` of several is checked like the one of a
+    // plain one.
+    #[test]
+    fn every_column_of_a_belongs_to_is_checked() {
+        let parsed = |b: &str, relation: &str| {
+            parse_model(&format!(
+                r#"Test, table: "tests", pk: id => i32, {{ a: int [nullable], b: int [{b}] }}, relations: {{ {relation} }},"#
+            ))
+        };
+        let refused = |b: &str, relation: &str| parsed(b, relation).err().unwrap().to_string();
+        assert_eq!(
+            refused("nullable", "belongs_to: t via (a, c) to (x, y) [cascade]"),
+            say(error::BELONGS_TO_UNKNOWN_FIELD, &[&"c"])
+        );
+        let set_null = "belongs_to: t via (a, b) to (x, y) [set_null]";
+        assert_eq!(
+            refused("required", set_null),
+            say(error::BELONGS_TO_SET_NULL_NOT_NULLABLE, &[&"b"])
+        );
+        assert!(parsed("nullable", set_null).is_ok());
+        assert_eq!(
+            refused(
+                "nullable",
+                "belongs_to: t via (a, b) to (x, y) [cascade], has_many: u via t_id as a_b"
+            ),
+            say(error::RELATION_NAME_TWICE, &[&"a_b"])
+        );
+        let one_beside =
+            "belongs_to: t via (a, b) to (x, y) [cascade], belongs_to: t via a [cascade]";
+        assert!(parsed("nullable", one_beside).is_ok());
+        for (via, given) in [("(id, a)", true), ("(a, b)", false)] {
+            let model = parsed(
+                "nullable",
+                &format!("belongs_to: t via {via} to (x, y) [cascade]"),
+            );
+            assert_eq!(model.unwrap().key_is_given(), given, "{via}");
+        }
+    }
+
     #[test]
     fn belongs_to_set_null_needs_a_nullable_column() {
         crate::utils::assert_parses::<ModelInput>(
@@ -956,7 +1004,7 @@ mod tests {
     /// The column of the primary key, then those of the fields.
     fn columns(src: &str) -> Vec<String> {
         let model = parse_model(src).unwrap();
-        let mut columns = vec![model.pk.column.clone()];
+        let mut columns = vec![model.pk.one().unwrap().column.clone()];
         for (decl, field) in model.form_fields.iter().zip(&model.fields) {
             assert_eq!(decl.column(), field.column);
             assert_eq!(model.column_of(&decl.name), field.column);

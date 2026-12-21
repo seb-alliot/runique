@@ -8,45 +8,78 @@ use crate::model::ast::*;
 /// Generates `pub fn admin_from_form(data, id) -> Result<ActiveModel, FormDataError>`
 /// This function is used by the admin view to create/update a DB entry from form data (HashMap<String, String>).
 pub fn generate_from_str_map(model: &ModelInput) -> TokenStream2 {
-    let pk_name = &model.pk.name;
-
-    // The PK value according to its type
-    let new_key = match crate::model::utils::generated_key(model.pk.ty) {
-        _ if model.key_is_given() => given_key(&model.pk),
-        Some(value) => quote! { ::sea_orm::ActiveValue::Set(#value) },
-        None => quote! { ::sea_orm::ActiveValue::NotSet },
+    let pk_set = match model.pk.one() {
+        Some(pk) => {
+            let pk_name = &pk.name;
+            // The PK value according to its type
+            let new_key = match crate::model::utils::generated_key(pk.ty) {
+                _ if model.key_is_given() => given_key(pk),
+                Some(value) => quote! { ::sea_orm::ActiveValue::Set(#value) },
+                None => quote! { ::sea_orm::ActiveValue::NotSet },
+            };
+            quote! {
+                let #pk_name = match __id {
+                    ::std::option::Option::Some(pk) => ::sea_orm::ActiveValue::Unchanged(pk),
+                    ::std::option::Option::None    => #new_key,
+                };
+            }
+        }
+        None => {
+            let names = model.pk.several();
+            let new_values = model.key_fields().map(|field| {
+                field_value(field).unwrap_or_else(|| quote! { ::sea_orm::ActiveValue::NotSet })
+            });
+            quote! {
+                let (#(#names),*) = match __id {
+                    ::std::option::Option::Some((#(#names),*)) => {
+                        (#(::sea_orm::ActiveValue::Unchanged(#names)),*)
+                    }
+                    ::std::option::Option::None => (#(#new_values),*),
+                };
+            }
+        }
     };
-    let pk_set = quote! {
-        #pk_name: match __id {
-            ::std::option::Option::Some(pk) => ::sea_orm::ActiveValue::Unchanged(pk),
-            ::std::option::Option::None    => #new_key,
-        },
-    };
+    let key_names = key_names(model);
 
     // One assignment per field (auto_now/auto_now_update fields are excluded from Model → ignored)
     let field_assignments: Vec<TokenStream2> =
-        model.fields.iter().filter_map(field_from_form).collect();
+        columns_but_key(model).filter_map(field_from_form).collect();
 
     // PK type for signature
-    let pk_type = crate::model::utils::pk_rust_type(model.pk.ty);
+    let pk_type = crate::model::utils::key_rust_type(model);
 
     quote! {
         /// Builds an `ActiveModel` from a form data map (admin view).
         /// - `id = Some(pk)` → update (Unchanged on PK)
         /// - `id = None`     → creation (NotSet, or a UUIDv7 when the PK type is Uuid or String;
-        ///   read from the data, and required, when a `belongs_to` goes through the PK)
+        ///   read from the data, and required, when a `belongs_to` goes through the PK or
+        ///   when it is made of several fields)
         #[allow(clippy::needless_update)]
         pub fn admin_from_form(
             __data: &::std::collections::HashMap<::std::string::String, ::std::string::String>,
             __id: ::std::option::Option<#pk_type>,
         ) -> ::std::result::Result<ActiveModel, ::runique::forms::FormDataError> {
+            #pk_set
             ::std::result::Result::Ok(ActiveModel {
-                #pk_set
+                #(#key_names,)*
                 #(#field_assignments)*
                 ..::std::default::Default::default()
             })
         }
     }
+}
+
+/// The fields of the `ActiveModel` that hold the key, in its order.
+fn key_names(model: &ModelInput) -> Vec<&syn::Ident> {
+    match model.pk.one() {
+        Some(pk) => vec![&pk.name],
+        None => model.pk.several().iter().collect(),
+    }
+}
+
+/// The declared fields that are not part of the key.
+fn columns_but_key(model: &ModelInput) -> impl Iterator<Item = &FieldDef> {
+    model.fields.iter().filter(|f| !model.is_key_field(f))
 }
 
 /// The key of a new row, read from the form data: missing, it is an error.
@@ -69,16 +102,17 @@ fn given_key(pk: &PkDef) -> TokenStream2 {
 /// Builds an `ActiveModel` for partial updates: only fields present in `data` are `Set`,
 /// absent fields stay `NotSet` so SeaORM skips them entirely (no overwrite).
 pub fn generate_partial_update(model: &ModelInput) -> TokenStream2 {
-    let pk_name = &model.pk.name;
-
-    let pk_set = quote! {
-        #pk_name: ::sea_orm::ActiveValue::Unchanged(__id),
+    let key_names = key_names(model);
+    let pk_set = match key_names.as_slice() {
+        [pk_name] => quote! { let #pk_name = __id; },
+        names => quote! { let (#(#names),*) = __id; },
     };
 
-    let pk_type = crate::model::utils::pk_rust_type(model.pk.ty);
+    let pk_type = crate::model::utils::key_rust_type(model);
 
-    let field_assignments: Vec<TokenStream2> =
-        model.fields.iter().filter_map(field_from_partial).collect();
+    let field_assignments: Vec<TokenStream2> = columns_but_key(model)
+        .filter_map(field_from_partial)
+        .collect();
 
     quote! {
         /// Builds an `ActiveModel` for partial updates: only fields present in `data` are set.
@@ -88,8 +122,9 @@ pub fn generate_partial_update(model: &ModelInput) -> TokenStream2 {
             __data: &::std::collections::HashMap<::std::string::String, ::std::string::String>,
             __id: #pk_type,
         ) -> ::std::result::Result<ActiveModel, ::runique::forms::FormDataError> {
+            #pk_set
             ::std::result::Result::Ok(ActiveModel {
-                #pk_set
+                #(#key_names: ::sea_orm::ActiveValue::Unchanged(#key_names),)*
                 #(#field_assignments)*
                 ..::std::default::Default::default()
             })

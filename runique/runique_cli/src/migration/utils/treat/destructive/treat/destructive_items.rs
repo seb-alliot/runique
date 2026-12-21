@@ -67,7 +67,7 @@ pub fn destructive_items(
             .filter(|deleted| stays(&deleted.table))
             .map(|deleted| DestructiveItem::DropKey {
                 table: deleted.table,
-                column: deleted.key.from_column,
+                column: deleted.key.from_columns().join(", "),
                 to_table: deleted.key.to_table,
             }),
     );
@@ -102,7 +102,7 @@ pub fn destructive_items(
             })
             .map(|created_key| DestructiveItem::AddCascadeKey {
                 table: created_key.table,
-                column: created_key.key.from_column,
+                column: created_key.key.from_columns().join(", "),
                 to_table: created_key.key.to_table,
             }),
     );

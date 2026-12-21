@@ -1,6 +1,5 @@
 use super::SNAPSHOT_LENGTHS_MARKER;
 use crate::migration::{
-    data::key::fk_constraint_name,
     orchestrator::instruction::{Create, Delete, File, Instruction, chain},
     types::ParsedSchema,
 };
@@ -17,7 +16,7 @@ pub fn generate_snapshot_file(schema: &ParsedSchema) -> String {
     })];
     let mut down: Vec<Instruction> = Vec::new();
     for key in &schema.foreign_keys {
-        let name = fk_constraint_name(table, &key.from_column, &key.to_table);
+        let name = key.name_in(table);
         up.push(Instruction::Create(Create::Key {
             table: table.to_string(),
             name: name.clone(),

@@ -73,6 +73,43 @@ La commande `runique` suit cette même feature : `makemigrations` et `migration 
 
 Utilisez `big-pk` quand vous anticipez plus de ~2 milliards de lignes dans une table, ou pour interopérer avec un schéma existant utilisant des clés primaires `BIGINT`. Utilisez `pk-uuid` pour des identifiants non séquentiels (multi-tenant, génération côté client, exposition publique des ids sans révéler le volume de lignes).
 
+### Clé de plusieurs champs
+
+Quand aucune colonne seule ne désigne une ligne, la clé est faite de plusieurs champs du modèle,
+nommés entre parenthèses :
+
+```rust
+model! {
+    StatJour,
+    table: "stats_jour",
+    pk: (guild_id, jour),
+    {
+        guild_id: text [required],
+        jour:     date [required],
+        messages: int [required],
+    }
+}
+```
+
+`guild_id` peut se répéter, `jour` aussi, jamais les deux ensemble. La base reçoit une seule clé
+primaire, `PRIMARY KEY (guild_id, jour)`, et aucune colonne `id`.
+
+- **Les champs** se déclarent dans le bloc comme les autres, avec leurs options. Leur ordre dans
+  `pk:` est celui de la clé, en base et en Rust : `Entity::find_by_id(("111".to_string(), jour))`.
+- **2 à 12 champs**, non `nullable`, de type `text`, `email`, `url`, `slug`, `char`, `i8`, `i16`,
+  `int`, `bigint`, `u32`, `u64`, `uuid`, `date`, `choice` ou `radio`.
+- **À la création**, chaque champ sans `default` doit recevoir sa valeur : Runique n'en invente pas,
+  et l'insertion est refusée sans elle. Ensuite, la clé ne change plus : formulaires et admin la
+  montrent verrouillée.
+- **Dans une route**, il faut un paramètre par champ : `{stat_guild_id}` et `{stat_jour}` pour le
+  formulaire `"stat"`. Si l'un manque, la ligne est « introuvable » et rien n'est créé.
+- **Dans l'admin**, l'adresse d'une ligne réunit les valeurs (`111~2026-12-20`), et chaque champ de
+  la clé a ses droits, comme une autre colonne.
+- **Refusés avec une telle clé** : un champ liste (`checkbox`, `multichoice`), `has_many`, `has_one`
+  et `many_to_many` dans ce modèle. Ils désignent une ligne par une seule colonne. Un autre modèle
+  pointe vers lui en nommant toute la clé : voir
+  [`belongs_to` sur plusieurs colonnes](#belongs_to-sur-plusieurs-colonnes).
+
 ### `Pk` sur un champ normal (pas seulement la PK)
 
 Le mot-clé `Pk` est aussi utilisable sur un **champ FK ordinaire**, pas uniquement dans
@@ -114,7 +151,7 @@ si vous changez de feature après coup.
 > de format (`pk-uuid` ↔ n'importe quel type entier). Choisissez un mode au démarrage du projet.
 >
 > `makemigrations` ne migre pas une clé primaire. Si le nom ou le type de la clé d'une table
-> déjà appliquée change (dans le modèle, ou par la feature pour une clé écrite `Pk`), la commande
+> déjà appliquée change, ou les champs d'une clé de plusieurs et leur ordre (dans le modèle, ou par la feature pour une clé écrite `Pk`), la commande
 > s'arrête, liste les tables concernées (`users: id (Integer) -> id (Uuid)`) et n'écrit rien,
 > avec ou sans `--force`. Remettez la clé d'origine pour continuer.
 
@@ -632,7 +669,7 @@ les deux de la table de jonction pour `many_to_many`.
 
 ### `belongs_to` : la clé étrangère
 
-`belongs_to: cible via colonne [on_delete, on_update]` est la **seule** façon de déclarer une
+`belongs_to: cible via colonne [on_delete, on_update] as "nom"` est la **seule** façon de déclarer une
 clé étrangère. Elle produit à la fois la contrainte SQL et la relation SeaORM :
 
 - **`cible`** est le module de l'entité visée (le fichier `cible.rs` de `src/entities/`) ou une
@@ -651,14 +688,65 @@ clé étrangère. Elle produit à la fois la contrainte SQL et la relation SeaOR
   est obligatoire : sans elle, erreur de compilation. Sans action `ON UPDATE`, c'est `no_action`. Une
   action inconnue est une erreur de compilation, et `set_null` exige une colonne `nullable`.
 - **Index** : `makemigrations` crée un index `idx_<table>_<colonne>` sur chaque colonne de
-  `belongs_to`, comme Django, sauf si la colonne est la clé primaire, déjà `unique` ou en tête d'un
+  `belongs_to`, comme Django, sauf si la colonne est la clé primaire ou le premier champ de celle-ci, déjà `unique` ou en tête d'un
   index déclaré dans `meta`.
+- **Nom** : `as "nom"`, facultatif, donne à la contrainte le nom écrit, tel quel. Sans lui, elle
+  s'appelle `<table>_<colonne>_<table visée>_fkey`. Il sert pour une base dont les clés ont déjà un
+  nom, ou quand le nom construit dépasse les 63 caractères de PostgreSQL. Il suit la règle des noms
+  d'index : 1 à 63 lettres, chiffres ou tirets bas, sans chiffre au début. L'ajouter, le changer ou
+  l'enlever renomme la clé en base ; renommer une table n'y touche pas.
 - **Cycles** : deux nouvelles tables qui se référencent l'une l'autre sont gérées. Sous SQLite,
   la clé reste dans le `CREATE TABLE` ; sous Postgres et MySQL, celle qui ferme le cycle est
   ajoutée par un `ALTER TABLE` une fois l'autre table créée.
 
 > Depuis la 3.0, l'ancienne option de champ `fk(table.col, action)` n'existe plus : elle produit
 > une erreur de compilation qui renvoie vers `belongs_to`.
+
+### `belongs_to` sur plusieurs colonnes
+
+Quand une ligne n'est connue que par plusieurs colonnes ensemble, le `belongs_to` les nomme
+entre parenthèses, et `to (…)` donne celles de la cible :
+
+```rust
+// membre.rs
+model! {
+    Membre,
+    table: "membres",
+    pk: id => Pk,
+    {
+        guild_id: text [required],
+        user_id:  text [required],
+    },
+    meta: {
+        unique_together: [(guild_id, user_id)],
+    }
+}
+
+// combat.rs
+relations: {
+    belongs_to: Membre via (guild_id, joueur_id) to (guild_id, user_id) [cascade],
+}
+```
+
+Chaque colonne va avec celle du même rang : `guild_id` désigne `guild_id` de `Membre`, `joueur_id`
+désigne `user_id`. La base reçoit une seule clé étrangère.
+
+- **2 à 12 colonnes**, autant des deux côtés, écrites par le nom de leur champ. `to` est
+  obligatoire ici, et refusé avec une seule colonne, qui vise toujours la clé primaire.
+- **Les colonnes de `to`** sont la [clé primaire](#clé-de-plusieurs-champs) de la cible ou l'un de
+  ses `unique_together`, dans le même ordre. Sinon, `makemigrations` s'arrête et le dit. Une table du
+  framework ne peut pas être visée ainsi.
+- **Actions et nom** s'écrivent comme pour une colonne. `set_null` les vide toutes : elles doivent
+  toutes être `nullable`. Si l'une d'elles est vide, la ligne ne pointe vers rien.
+- **Index et nom par défaut** réunissent les colonnes : `idx_combats_guild_id_joueur_id` et
+  `combats_guild_id_joueur_id_membres_fkey`.
+- **En Rust**, la variante aussi : `Relation::GuildIdJoueurId`. `find_related(membre::Entity)` marche
+  comme d'habitude. `has_many` et `has_one` ne prennent qu'une colonne : ils ne suivent pas cette
+  relation dans l'autre sens.
+- **Deux migrations** quand les deux tables existent déjà : créez d'abord le `unique_together`, puis le
+  `belongs_to`. Pour les retirer, l'ordre inverse. `makemigrations` refuse de faire les deux à la fois.
+- **Renommer une colonne visée** : la clé suit, à condition que le `unique_together` ait un nom
+  (`as "…"`). Sans nom, son index change de nom avec la colonne, et `makemigrations` refuse.
 
 ### `has_many` et `has_one` : l'inverse d'un `belongs_to`
 

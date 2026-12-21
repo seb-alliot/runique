@@ -2,10 +2,15 @@
 pub mod error {
     pub const ATTRIBUTE_INVALID_FOR_TYPE: &str = "crates.dsl.error.attribute_invalid_for_type";
     pub const AUTO_NOW_NULLABLE: &str = "crates.dsl.error.auto_now_nullable";
+    pub const BELONGS_TO_COLUMN_COUNT: &str = "crates.dsl.error.belongs_to_column_count";
+    pub const BELONGS_TO_COLUMN_TWICE: &str = "crates.dsl.error.belongs_to_column_twice";
     pub const BELONGS_TO_NEEDS_ON_DELETE: &str = "crates.dsl.error.belongs_to_needs_on_delete";
+    pub const BELONGS_TO_NEEDS_TO: &str = "crates.dsl.error.belongs_to_needs_to";
     pub const BELONGS_TO_SET_NULL_NOT_NULLABLE: &str =
         "crates.dsl.error.belongs_to_set_null_not_nullable";
     pub const BELONGS_TO_TOO_MANY_ACTIONS: &str = "crates.dsl.error.belongs_to_too_many_actions";
+    pub const BELONGS_TO_TO_WITH_ONE_COLUMN: &str =
+        "crates.dsl.error.belongs_to_to_with_one_column";
     pub const BELONGS_TO_UNKNOWN_FIELD: &str = "crates.dsl.error.belongs_to_unknown_field";
     pub const BOOL_REQUIRED_DEFAULT_TRUE: &str = "crates.dsl.error.bool_required_default_true";
     pub const COLUMN_DUPLICATE: &str = "crates.dsl.error.column_duplicate";
@@ -43,6 +48,7 @@ pub mod error {
     pub const INVALID_CHANGED_FROM: &str = "crates.dsl.error.invalid_changed_from";
     pub const INVALID_COLUMN_NAME: &str = "crates.dsl.error.invalid_column_name";
     pub const INVALID_INDEX_NAME: &str = "crates.dsl.error.invalid_index_name";
+    pub const INVALID_KEY_NAME: &str = "crates.dsl.error.invalid_key_name";
     pub const INVALID_ENUM_TYPE_NAME: &str = "crates.dsl.error.invalid_enum_type_name";
     pub const ENUM_TYPE_NAME_INT: &str = "crates.dsl.error.enum_type_name_int";
     pub const ARRAY_ENUM_NOT_TEXT: &str = "crates.dsl.error.array_enum_not_text";
@@ -56,6 +62,12 @@ pub mod error {
     pub const MIN_NOT_LESS_THAN_MAX: &str = "crates.dsl.error.min_not_less_than_max";
     pub const NOT_NULL_WITHOUT_VALUE: &str = "crates.dsl.error.not_null_without_value";
     pub const OWNER_NOT_LINKED: &str = "crates.dsl.error.owner_not_linked";
+    pub const PK_FIELD_COUNT: &str = "crates.dsl.error.pk_field_count";
+    pub const PK_FIELD_NULLABLE: &str = "crates.dsl.error.pk_field_nullable";
+    pub const PK_FIELD_TWICE: &str = "crates.dsl.error.pk_field_twice";
+    pub const PK_FIELD_TYPE: &str = "crates.dsl.error.pk_field_type";
+    pub const PK_SEVERAL_FIELDS_POINTED_AT: &str = "crates.dsl.error.pk_several_fields_pointed_at";
+    pub const PK_UNKNOWN_FIELD: &str = "crates.dsl.error.pk_unknown_field";
     pub const RELATION_DUPLICATE: &str = "crates.dsl.error.relation_duplicate";
     pub const RELATION_NAME_TWICE: &str = "crates.dsl.error.relation_name_twice";
     pub const RENAMED_FROM_REPLACED: &str = "crates.dsl.error.renamed_from_replaced";

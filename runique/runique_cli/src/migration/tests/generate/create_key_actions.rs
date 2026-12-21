@@ -6,6 +6,7 @@ fn fk_schema(table: &str, fk: ParsedFk) -> ParsedSchema {
     ParsedSchema {
         table_name: table.into(),
         primary_key: None,
+        key_columns: vec![],
         columns: vec![],
         foreign_keys: vec![fk],
         indexes: vec![],
@@ -20,8 +21,10 @@ fn fk_cascade_action_is_rendered() {
             from_column: "post_id".into(),
             to_table: "post".into(),
             to_column: "id".into(),
+            more_columns: Vec::new(),
             on_delete: crate::migration::FkAction::Cascade,
             on_update: crate::migration::FkAction::NoAction,
+            name: None,
         },
     ));
     assert!(
@@ -46,8 +49,10 @@ fn fk_set_null_and_restrict_actions_render() {
             from_column: "a_id".into(),
             to_table: "a".into(),
             to_column: "id".into(),
+            more_columns: Vec::new(),
             on_delete: crate::migration::FkAction::SetNull,
             on_update: crate::migration::FkAction::Restrict,
+            name: None,
         },
     ));
     assert!(

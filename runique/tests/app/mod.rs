@@ -14,6 +14,8 @@ pub mod test_runique_app;
 pub mod test_security_builders;
 #[cfg(feature = "admin")]
 pub mod test_security_e2e;
+#[cfg(feature = "admin")]
+pub mod test_several_fields_key_admin;
 pub mod test_staging_builders;
 pub mod test_static_serving;
 pub mod test_timezone;

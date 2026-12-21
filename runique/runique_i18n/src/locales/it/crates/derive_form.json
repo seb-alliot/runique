@@ -10,6 +10,7 @@
     "form_primary_key_field": "#[form]: `{}` è la chiave primaria; la imposta il database, non è mai un campo del modulo",
     "relation_column_unknown": "{}: `{}` non ha alcuna colonna `{}`. Il nome della colonna deve essere scritto esattamente come lo dichiara il modello",
     "relation_not_belongs_to": "{}: la colonna `{}` di `{}` non è un belongs_to verso `{}`. La relazione deve passare per la colonna il cui belongs_to punta a quel modello",
+    "relation_to_several_fields_key": "belongs_to: la chiave primaria di `{}` ha più campi, `{}` da solo non può indicarla: indicare i suoi campi con `via (…) to (…)`",
     "relation_via_needed": "many_to_many: `{}` deve avere esattamente un belongs_to verso `{}` perché `via` possa essere omesso. Altrimenti scrivere `via <colonna>`, la colonna della tabella di giunzione che punta a questo modello",
     "relation_via_useless": "many_to_many: `via {}` non serve: `{}` ha un solo belongs_to verso `{}`. Rimuoverlo: una relazione si scrive in un solo modo",
     "engine_type_unsupported": "`{}` non è supportato su {}: la colonna non può essere riletta come un `{}` Rust. Usate invece {}.",

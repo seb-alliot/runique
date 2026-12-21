@@ -165,6 +165,7 @@ fn schema_users() -> ParsedSchema {
     ParsedSchema {
         table_name: "users".to_string(),
         primary_key: Some(col("id", "Integer")),
+        key_columns: vec![],
         columns: vec![
             col_opt("username", "String", false, true, false),
             col_opt("email", "String", false, true, false),
@@ -183,6 +184,7 @@ fn schema_posts() -> ParsedSchema {
     ParsedSchema {
         table_name: "posts".to_string(),
         primary_key: Some(col("id", "BigInteger")),
+        key_columns: vec![],
         columns: vec![
             col("title", "String"),
             col_opt("body", "String", true, false, false),
@@ -196,8 +198,10 @@ fn schema_posts() -> ParsedSchema {
             from_column: "user_id".to_string(),
             to_table: "users".to_string(),
             to_column: "id".to_string(),
+            more_columns: Vec::new(),
             on_delete: runique_cli::migration::FkAction::Cascade,
             on_update: runique_cli::migration::FkAction::NoAction,
+            name: None,
         }],
         indexes: vec![ParsedIndex {
             name: "idx_posts_slug".to_string(),
@@ -314,6 +318,7 @@ fn test_flow_generate_create_pk_uuid_sans_auto_increment() {
     let schema = ParsedSchema {
         table_name: "sessions".to_string(),
         primary_key: Some(col("token", "Uuid")),
+        key_columns: vec![],
         columns: vec![col("user_id", "Integer")],
         foreign_keys: vec![],
         indexes: vec![],
@@ -333,6 +338,7 @@ fn test_flow_generate_create_colonne_nullable() {
     let schema = ParsedSchema {
         table_name: "profiles".to_string(),
         primary_key: Some(col("id", "Integer")),
+        key_columns: vec![],
         columns: vec![
             col("name", "String"),
             col_opt("bio", "String", true, false, false),
@@ -353,6 +359,7 @@ fn test_flow_generate_create_colonne_unique() {
     let schema = ParsedSchema {
         table_name: "accounts".to_string(),
         primary_key: Some(col("id", "Integer")),
+        key_columns: vec![],
         columns: vec![col_opt("email", "String", false, true, false)],
         foreign_keys: vec![],
         indexes: vec![],
@@ -422,8 +429,10 @@ fn test_flow_diff_ajout_fk() {
         from_column: "manager_id".to_string(),
         to_table: "users".to_string(),
         to_column: "id".to_string(),
+        more_columns: Vec::new(),
         on_delete: runique_cli::migration::FkAction::SetNull,
         on_update: runique_cli::migration::FkAction::NoAction,
+        name: None,
     });
     let diff = compare(&old, &new);
     assert_eq!(diff.create.keys().len(), 1);
@@ -584,6 +593,7 @@ fn test_flow_complet_migration_alter() {
     let old_schema = ParsedSchema {
         table_name: "users".to_string(),
         primary_key: Some(col("id", "Integer")),
+        key_columns: vec![],
         columns: vec![
             col_opt("username", "String", false, true, false),
             col_opt("email", "String", false, true, false),
@@ -596,6 +606,7 @@ fn test_flow_complet_migration_alter() {
     let new_schema = ParsedSchema {
         table_name: "users".to_string(),
         primary_key: Some(col("id", "Integer")),
+        key_columns: vec![],
         columns: vec![
             col_opt("username", "String", false, true, false),
             col("phone", "String"),

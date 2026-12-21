@@ -8,6 +8,8 @@ pub struct ParsedModel {
     /// The model's snake_case name.
     pub name: String,
     pub schema: ParsedSchema,
+    /// The column of each field that has one, primary key included.
+    pub columns: Vec<(String, String)>,
     pub lists: Vec<ParsedSchema>,
     pub managed: bool,
     /// What `changed_from` declares, from the former table to the table: the model's

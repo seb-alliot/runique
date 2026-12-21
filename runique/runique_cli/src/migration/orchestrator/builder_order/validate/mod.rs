@@ -4,11 +4,13 @@
 use super::*;
 
 mod destructive;
+mod key_targets;
 mod not_indexed;
 mod postgres_only;
 
 pub(crate) use destructive::Followed;
 use destructive::SortDestructive;
+use key_targets::key_targets;
 use not_indexed::not_indexed;
 use postgres_only::postgres_only;
 
@@ -23,8 +25,9 @@ pub(in crate::migration::orchestrator) struct ValidateOrder {
 impl TreatOrder {
     /// Asks about each table that loses data, in the order of the plan,
     /// sets aside the ones refused and those that depend on them, the plan
-    /// worked out again each time, then refuses a column the engine of the
-    /// project can't create or has no index for.
+    /// worked out again each time, then refuses a key of several columns its
+    /// target isn't ready for, and a column the engine of the project can't
+    /// create or has no index for.
     pub(in crate::migration::orchestrator) fn validate(
         self,
         builder: &BuilderOrder<'_>,
@@ -35,6 +38,7 @@ impl TreatOrder {
             refused,
             followed,
         } = SortDestructive::of(self, orchestrator.force, orchestrator.console)?;
+        key_targets(&plan.state.snapshots, &plan.diff)?;
         let changed = plan.run_tables();
         let tables = plan
             .state

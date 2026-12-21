@@ -39,6 +39,7 @@ fn simple_schema(table: &str) -> ParsedSchema {
     ParsedSchema {
         table_name: table.to_string(),
         primary_key: Some(col("id", "Integer")),
+        key_columns: vec![],
         columns: vec![col("name", "String"), col_nullable("bio", "String")],
         foreign_keys: vec![],
         indexes: vec![],
@@ -49,13 +50,16 @@ fn schema_with_fk() -> ParsedSchema {
     ParsedSchema {
         table_name: "posts".to_string(),
         primary_key: Some(col("id", "Integer")),
+        key_columns: vec![],
         columns: vec![col("title", "String"), col("user_id", "Integer")],
         foreign_keys: vec![ParsedFk {
             from_column: "user_id".to_string(),
             to_table: "users".to_string(),
             to_column: "id".to_string(),
+            more_columns: Vec::new(),
             on_delete: runique_cli::migration::FkAction::Cascade,
             on_update: runique_cli::migration::FkAction::NoAction,
+            name: None,
         }],
         indexes: vec![],
     }
@@ -65,6 +69,7 @@ fn schema_with_index() -> ParsedSchema {
     ParsedSchema {
         table_name: "articles".to_string(),
         primary_key: Some(col("id", "Integer")),
+        key_columns: vec![],
         columns: vec![col("slug", "String")],
         foreign_keys: vec![],
         indexes: vec![ParsedIndex {
@@ -148,6 +153,7 @@ fn test_create_file_schema_vide_colonnes() {
     let schema = ParsedSchema {
         table_name: "empty_table".to_string(),
         primary_key: Some(col("id", "Integer")),
+        key_columns: vec![],
         columns: vec![],
         foreign_keys: vec![],
         indexes: vec![],
@@ -161,6 +167,7 @@ fn test_create_file_sans_pk() {
     let schema = ParsedSchema {
         table_name: "junction_table".to_string(),
         primary_key: None,
+        key_columns: vec![],
         columns: vec![col("user_id", "Integer"), col("tag_id", "Integer")],
         foreign_keys: vec![],
         indexes: vec![],
@@ -203,8 +210,10 @@ fn test_alter_file_avec_ajout_fk() {
                 from_column: "author_id".to_string(),
                 to_table: "users".to_string(),
                 to_column: "id".to_string(),
+                more_columns: Vec::new(),
                 on_delete: runique_cli::migration::FkAction::Cascade,
                 on_update: runique_cli::migration::FkAction::NoAction,
+                name: None,
             },
         )]),
         ..Diff::default()
@@ -366,6 +375,7 @@ fn test_create_file_ne_cree_pas_le_type_enum() {
     let schema = ParsedSchema {
         table_name: "articles".to_string(),
         primary_key: Some(col("id", "Integer")),
+        key_columns: vec![],
         columns: vec![ParsedColumn {
             name: "status".to_string(),
             col_type: runique_cli::migration::ColumnType::String,
@@ -412,6 +422,7 @@ fn test_create_file_escapes_enum_values_as_rust_literals_everywhere() {
     let schema = ParsedSchema {
         table_name: "articles".to_string(),
         primary_key: Some(col("id", "Integer")),
+        key_columns: vec![],
         columns: vec![ParsedColumn {
             name: "status".to_string(),
             col_type: runique_cli::migration::ColumnType::String,
@@ -436,6 +447,7 @@ fn test_enum_file_postgres_down_supprime_le_type() {
     let schema = ParsedSchema {
         table_name: "articles".to_string(),
         primary_key: Some(col("id", "Integer")),
+        key_columns: vec![],
         columns: vec![ParsedColumn {
             name: "status".to_string(),
             col_type: runique_cli::migration::ColumnType::String,
@@ -489,6 +501,7 @@ fn test_create_file_postgres_updated_at_has_no_trigger() {
     let schema = ParsedSchema {
         table_name: "posts".to_string(),
         primary_key: Some(col("id", "Integer")),
+        key_columns: vec![],
         columns: vec![ParsedColumn {
             name: "updated_at".to_string(),
             col_type: runique_cli::migration::ColumnType::DateTime,
@@ -510,6 +523,7 @@ fn test_create_file_mysql_updated_at_has_no_on_update() {
     let schema = ParsedSchema {
         table_name: "posts".to_string(),
         primary_key: Some(col("id", "Integer")),
+        key_columns: vec![],
         columns: vec![ParsedColumn {
             name: "updated_at".to_string(),
             col_type: runique_cli::migration::ColumnType::DateTime,
@@ -532,6 +546,7 @@ fn test_create_file_col_nullable_unique_default_now() {
     let schema = ParsedSchema {
         table_name: "items".to_string(),
         primary_key: Some(col("id", "Integer")),
+        key_columns: vec![],
         columns: vec![ParsedColumn {
             name: "created_at".to_string(),
             col_type: runique_cli::migration::ColumnType::DateTime,
@@ -563,6 +578,7 @@ fn test_create_file_col_enum_values_columndef_with_type() {
     let schema = ParsedSchema {
         table_name: "events".to_string(),
         primary_key: Some(col("id", "Integer")),
+        key_columns: vec![],
         columns: vec![ParsedColumn {
             name: "kind".to_string(),
             col_type: runique_cli::migration::ColumnType::String,
@@ -589,6 +605,7 @@ fn test_create_file_pk_non_integer_no_autoinc() {
             col_type: runique_cli::migration::ColumnType::String,
             ..ParsedColumn::default()
         }),
+        key_columns: vec![],
         columns: vec![],
         foreign_keys: vec![],
         indexes: vec![],
@@ -750,8 +767,10 @@ fn test_alter_file_drop_fk_in_up() {
                 from_column: "post_id".to_string(),
                 to_table: "posts".to_string(),
                 to_column: "id".to_string(),
+                more_columns: Vec::new(),
                 on_delete: runique_cli::migration::FkAction::Cascade,
                 on_update: runique_cli::migration::FkAction::NoAction,
+                name: None,
             },
         )]),
         ..Diff::default()

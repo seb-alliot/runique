@@ -14,7 +14,7 @@ The `runique makemigrations` command bridges your Rust entities (`model!{}`, `ex
 - a file that isn't valid Rust, or that declares two `model!{}`, is an error, never a file silently skipped;
 - **only attributes decide**: a column's name (`created_at`, `cache_key`…) has no effect.
 
-`belongs_to` targets are then resolved the way the macro does: by module name (the `target.rs` file) or by framework table. The foreign key references the target's real table and real primary key; an unresolved target is an error. Every `belongs_to` column gets an index `idx_<table>_<column>` (unless it is already `unique` or leads an index of `meta`), and every list field (`multichoice` / `checkbox`) its table `{table}_{field}`.
+`belongs_to` targets are then resolved the way the macro does: by module name (the `target.rs` file) or by framework table. The foreign key references the target's real table and real primary key; an unresolved target is an error. A `belongs_to` on several columns references the ones `to (…)` names, which must be unique together in the target. Every `belongs_to` column gets an index `idx_<table>_<column>` (unless it is already `unique` or leads an index of `meta`), and every list field (`multichoice` / `checkbox`) its table `{table}_{field}`.
 
 ### Pass 2: diff and snapshots
 
@@ -125,7 +125,7 @@ model! { Shop, table: "bakery", changed_from: "shop", pk: id => i32, { ... } }
 
 1. renames the table;
 2. recreates under their new name the indexes whose name held the former one (`idx_shop_city` becomes `idx_bakery_city`): the new one is created, then the old one dropped;
-3. gives the table's foreign keys their new name (`shop_owner_id_…_fkey` becomes `bakery_owner_id_…_fkey`).
+3. gives the table's foreign keys their new name (`shop_owner_id_…_fkey` becomes `bakery_owner_id_…_fkey`). A key named with `as "name"` keeps its name.
 
 `down` goes the other way and gives the table its former name back last.
 

@@ -10,6 +10,7 @@
     "form_primary_key_field": "#[form] : `{}` est la clé primaire ; la base la fixe, ce n'est jamais un champ de formulaire",
     "relation_column_unknown": "{} : `{}` n'a pas de colonne `{}`. Le nom de la colonne doit être écrit exactement comme le modèle le déclare",
     "relation_not_belongs_to": "{} : la colonne `{}` de `{}` n'est pas un belongs_to vers `{}`. La relation doit passer par la colonne dont le belongs_to pointe vers ce modèle",
+    "relation_to_several_fields_key": "belongs_to : la clé primaire de `{}` a plusieurs champs, `{}` ne peut pas la désigner seul : nommez ses champs avec `via (…) to (…)`",
     "relation_via_needed": "many_to_many : `{}` doit avoir exactement un belongs_to vers `{}` pour que `via` puisse être omis. Sinon, écrivez `via <colonne>`, la colonne de la jonction qui pointe vers ce modèle",
     "relation_via_useless": "many_to_many : `via {}` est inutile : `{}` n'a qu'un seul belongs_to vers `{}`. Retirez-le : une relation ne s'écrit que d'une façon",
     "engine_type_unsupported": "`{}` n'est pas pris en charge sur {} : la colonne ne peut pas être relue comme un `{}` Rust. Utilisez plutôt {}.",

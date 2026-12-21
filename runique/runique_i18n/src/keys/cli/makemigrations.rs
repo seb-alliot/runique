@@ -1,6 +1,12 @@
 //! Keys of `cli.makemigrations`.
 pub mod error {
     pub const APPLIED_UNKNOWN: &str = "cli.makemigrations.error.applied_unknown";
+    pub const BELONGS_TO_COLUMNS_NOT_UNIQUE: &str =
+        "cli.makemigrations.error.belongs_to_columns_not_unique";
+    pub const BELONGS_TO_COLUMN_UNKNOWN: &str =
+        "cli.makemigrations.error.belongs_to_column_unknown";
+    pub const BELONGS_TO_SEVERAL_FIELDS_KEY: &str =
+        "cli.makemigrations.error.belongs_to_several_fields_key";
     pub const BELONGS_TO_UNKNOWN: &str = "cli.makemigrations.error.belongs_to_unknown";
     pub const CANNOT_EXTRACT_ENUM_TYPE: &str = "cli.makemigrations.error.cannot_extract_enum_type";
     pub const CANNOT_EXTRACT_TABLE_NAME: &str =
@@ -44,6 +50,9 @@ pub mod error {
     pub const INDEX_NAME_TOO_LONG: &str = "cli.makemigrations.error.index_name_too_long";
     pub const INVALID_EXTEND: &str = "cli.makemigrations.error.invalid_extend";
     pub const INVALID_MODEL: &str = "cli.makemigrations.error.invalid_model";
+    pub const KEY_COLUMNS_NOT_UNIQUE_YET: &str =
+        "cli.makemigrations.error.key_columns_not_unique_yet";
+    pub const KEY_COLUMNS_STILL_USED: &str = "cli.makemigrations.error.key_columns_still_used";
     pub const KEY_NAME_TOO_LONG: &str = "cli.makemigrations.error.key_name_too_long";
     pub const LONG_IDENTIFIER_DETECTED: &str = "cli.makemigrations.error.long_identifier_detected";
     pub const LONG_IDENTIFIER_RENAME_REQUIRED: &str =

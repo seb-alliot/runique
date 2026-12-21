@@ -73,6 +73,7 @@
     "image_too_tall": "图片过高，最大高度：{} px",
     "slug_unicode_invalid": "只能使用字母、数字、连字符和下划线",
     "unique_field_taken": "此 {} 已被占用",
+    "unique_fields_taken": "已存在以下字段值相同的行：{}",
     "unique_value_taken": "字段 '{}' 的值已被占用",
     "unique_constraint_violated": "违反了唯一性约束",
     "db": "数据库拒绝了这次保存。",

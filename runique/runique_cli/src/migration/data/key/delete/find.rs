@@ -9,7 +9,7 @@ use crate::migration::{
 };
 
 /// The keys the snapshot has and the model has no more, once the `tables`
-/// of the run and the `columns` of the table are renamed: a key that only
+/// and the `columns` of the run are renamed: a key that only
 /// changes its name is not removed. `named_for`: the name the table had
 /// when its keys were named.
 pub(crate) fn find(
@@ -24,7 +24,8 @@ pub(crate) fn find(
         .foreign_keys
         .iter()
         .filter(|key| {
-            key_now(key, tables, columns).is_none_or(|now| !declared.contains(&key_identity(&now)))
+            key_now(key, &current.table_name, tables, columns)
+                .is_none_or(|now| !declared.contains(&key_identity(&now)))
         })
         .map(|key| DeleteKey {
             table: current.table_name.clone(),

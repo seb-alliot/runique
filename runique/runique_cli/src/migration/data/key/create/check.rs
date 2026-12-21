@@ -1,13 +1,13 @@
 use runique_i18n::{keys::cli::makemigrations::error, tf};
 
-use crate::migration::{data::key::fk_constraint_name, types::ParsedFk, utils::MAX_NAME_LENGTH};
+use crate::migration::{types::ParsedFk, utils::MAX_NAME_LENGTH};
 
 /// The line that refuses the key `key` of `table` when the name it is given
 /// is too long for the database: the name, its length, the limit, and the
-/// column to shorten. `None` when the name fits. Runique won't guess a
+/// columns to shorten. `None` when the name fits. Runique won't guess a
 /// shorter name: it would no longer be told from the model alone.
 pub(crate) fn check(table: &str, key: &ParsedFk) -> Option<String> {
-    let name = fk_constraint_name(table, &key.from_column, &key.to_table);
+    let name = key.name_in(table);
     (name.len() > MAX_NAME_LENGTH).then(|| {
         tf(
             error::KEY_NAME_TOO_LONG,
@@ -15,7 +15,7 @@ pub(crate) fn check(table: &str, key: &ParsedFk) -> Option<String> {
                 name.clone(),
                 name.len().to_string(),
                 MAX_NAME_LENGTH.to_string(),
-                key.from_column.clone(),
+                key.from_columns().join("', '"),
             ],
         )
     })
@@ -42,5 +42,11 @@ mod tests {
                 &[name.as_str(), "64", "63", "author_id"]
             ))
         );
+        // The name the model gives takes the place of the long one.
+        let named = ParsedFk {
+            name: Some("books_authorId_fkey".into()),
+            ..sample_key()
+        };
+        assert_eq!(check(&over, &named), None);
     }
 }

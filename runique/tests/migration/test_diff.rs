@@ -38,6 +38,7 @@ fn schema(table: &str, pk_name: &str, columns: Vec<ParsedColumn>) -> ParsedSchem
     ParsedSchema {
         table_name: table.to_string(),
         primary_key: Some(col(pk_name, "Integer")),
+        key_columns: vec![],
         columns,
         foreign_keys: vec![],
         indexes: vec![],
@@ -104,6 +105,7 @@ fn test_changes_not_empty_for_new_table() {
     let empty = ParsedSchema {
         table_name: "blog".to_string(),
         primary_key: Some(col("id", "Integer")),
+        key_columns: vec![],
         columns: vec![],
         foreign_keys: vec![],
         indexes: vec![],

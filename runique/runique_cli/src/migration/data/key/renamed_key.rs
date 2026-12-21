@@ -1,8 +1,8 @@
 use super::ParsedFk;
 
-/// A foreign key that says what it said and changes its name, because the
-/// table it belongs to or the table it points to was renamed: constraint
-/// names hold both table names.
+/// A foreign key that says what it said and changes its name: the table it
+/// belongs to or the table it points to was renamed, constraint names holding
+/// both, or the model gives it another one.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RenamedKey {
     /// The name of the key in the database, then the one it takes.

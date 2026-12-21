@@ -73,6 +73,7 @@
     "image_too_tall": "Image too tall, maximum height: {} px",
     "slug_unicode_invalid": "Only letters, digits, hyphens and underscores allowed",
     "unique_field_taken": "This {} is already taken.",
+    "unique_fields_taken": "A row with the same values already exists for: {}.",
     "unique_value_taken": "Field '{}' value is already taken.",
     "unique_constraint_violated": "A uniqueness constraint was violated.",
     "db": "The database refused this save.",

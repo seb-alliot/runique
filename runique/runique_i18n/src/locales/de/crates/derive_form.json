@@ -10,6 +10,7 @@
     "form_primary_key_field": "#[form]: `{}` ist der Primärschlüssel; die Datenbank setzt ihn, er ist nie ein Formularfeld",
     "relation_column_unknown": "{}: `{}` hat keine Spalte `{}`. Der Spaltenname muss genau so geschrieben werden, wie er im Modell deklariert ist",
     "relation_not_belongs_to": "{}: Die Spalte `{}` von `{}` ist kein belongs_to zu `{}`. Die Relation muss über die Spalte laufen, deren belongs_to auf dieses Modell zeigt",
+    "relation_to_several_fields_key": "belongs_to: Der Primärschlüssel von `{}` hat mehrere Felder, `{}` allein kann nicht darauf verweisen: Nennen Sie seine Felder mit `via (…) to (…)`",
     "relation_via_needed": "many_to_many: `{}` muss genau ein belongs_to zu `{}` haben, damit `via` weggelassen werden kann. Andernfalls `via <Spalte>` schreiben, die Spalte der Verbindungstabelle, die auf dieses Modell zeigt",
     "relation_via_useless": "many_to_many: `via {}` ist unnötig: `{}` hat nur ein belongs_to zu `{}`. Entfernen: Eine Relation wird nur auf eine Weise geschrieben",
     "engine_type_unsupported": "`{}` wird auf {} nicht unterstützt: die Spalte lässt sich nicht als Rust-`{}` zurücklesen. Verwenden Sie stattdessen {}.",

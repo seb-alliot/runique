@@ -35,6 +35,9 @@ pub struct ModelSchema {
     pub table_name: String,     // snake_case of model_name by default
     pub schema: Option<String>, // PostgreSQL schema (e.g. "public")
     pub primary_key: Option<PrimaryKeyDef>,
+    /// The columns the primary key is made of when it has several, in its
+    /// order; `primary_key` is then `None`.
+    pub key_fields: Vec<String>,
     pub columns: Vec<ColumnDef>,
     pub foreign_keys: Vec<ForeignKeyDef>,
     pub indexes: Vec<IndexDef>,
@@ -48,7 +51,7 @@ pub struct ModelSchema {
 impl ModelSchema {
     /// Creates a schema for `model_name`, deriving its default table name via
     /// PascalCase → snake_case conversion. The primary key must still be set
-    /// with [`ModelSchema::primary_key`] before [`ModelSchema::build`] succeeds.
+    /// with [`ModelSchema::primary_key`] or [`ModelSchema::key_fields`] before [`ModelSchema::build`] succeeds.
     pub fn new(model_name: impl Into<String>) -> Self {
         let name: String = model_name.into();
         // PascalCase → snake_case conversion for table name
@@ -58,6 +61,7 @@ impl ModelSchema {
             table_name,
             schema: None,
             primary_key: None,
+            key_fields: Vec::new(),
             columns: Vec::new(),
             foreign_keys: Vec::new(),
             indexes: Vec::new(),
@@ -85,9 +89,16 @@ impl ModelSchema {
 
     // ── Primary key ─────────────────────────────────────────────────────────
 
-    /// Sets the model's primary key. Required: [`ModelSchema::build`] fails without one.
+    /// Sets the model's primary key. [`ModelSchema::build`] fails without one,
+    /// or without [`ModelSchema::key_fields`].
     pub fn primary_key(mut self, pk: PrimaryKeyDef) -> Self {
         self.primary_key = Some(pk);
+        self
+    }
+
+    /// Makes the primary key of several of the model's columns, in this order.
+    pub fn key_fields(mut self, fields: &[&str]) -> Self {
+        self.key_fields = fields.iter().map(|field| field.to_string()).collect();
         self
     }
 
@@ -154,7 +165,7 @@ impl ModelSchema {
 
     /// Finalizes the schema, failing if no primary key was set.
     pub fn build(self) -> Result<ModelSchema, String> {
-        if self.primary_key.is_none() {
+        if self.primary_key.is_none() && self.key_fields.is_empty() {
             return Err(crate::translation::tf(
                 runique_i18n::keys::framework::build::error::SCHEMA_NO_PRIMARY_KEY,
                 &[&self.model_name],
@@ -175,7 +186,7 @@ impl ModelSchema {
         let pk = self.primary_key.as_ref()?;
         self.foreign_keys
             .iter()
-            .any(|fk| fk.from_column == pk.name)
+            .any(|fk| fk.columns().any(|(from, _)| from == pk.name))
             .then(|| {
                 ColumnDef::new(&pk.name)
                     .column_type(pk.col_type.clone())
@@ -205,7 +216,8 @@ impl ModelSchema {
     /// - `exclude`: blacklist (these fields are excluded)
     ///
     /// If `fields` is provided, `exclude` is ignored.
-    /// The PK is excluded, unless a foreign key goes through it.
+    /// The PK is excluded, unless a foreign key goes through it or it is made
+    /// of several columns.
     pub fn fill_form(&self, form: &mut Forms, fields: Option<&[&str]>, exclude: Option<&[&str]>) {
         // Columns auto-excluded: PK, unless it is given with the row
         let pk_name = self.primary_key.as_ref().map(|pk| pk.name.as_str());
@@ -213,6 +225,9 @@ impl ModelSchema {
         let columns = self.columns_to_fill();
         if let Some(key) = &given_key {
             form.given_key(&key.name);
+        }
+        for key in &self.key_fields {
+            form.given_key(key);
         }
 
         if let Some(field_names) = fields {

@@ -729,13 +729,15 @@ async fn covers_db() -> (ADb, [String; 2]) {
     (ADb::from_connection(conn), keys)
 }
 
-/// `F` as `request.form` builds it on a route whose row is `target`.
+/// `F` as `request.form` builds it on a route whose row is `target`, its
+/// fields typed as the admin types those of a model's own form.
 #[cfg(feature = "admin")]
 fn cover_form<F: RuniqueForm>(target: Option<&str>, values: &[(&str, &str)]) -> F {
     use axum::http::Method;
 
     let mut forms = Forms::new("");
     F::register_fields(&mut forms);
+    crate::auth::gate::change::type_fields::<notebook_cover::Entity>(&mut forms);
     forms.set_name("cover");
     let path = target
         .map(|key| ("cover_notebook_id".to_string(), key.to_string()))
@@ -932,4 +934,225 @@ async fn a_given_key_is_written_through_the_gate_with_its_right() {
 
     assert!(save(&["notebook_id", "color"]).await.is_ok());
     assert_eq!(covers(&db).await, [(first, "red".to_string())]);
+}
+
+/// A model whose key is made of three of its fields, the last of which has a
+/// default.
+#[cfg(feature = "admin")]
+#[allow(dead_code)]
+mod day_stat {
+    use runique::prelude::*;
+
+    model! {
+        DayStat,
+        table: "gate_day_stats",
+        pk: (guild_id, day, channel),
+        {
+            guild_id: text [required],
+            day: date [required],
+            channel: text [default: ""],
+            messages: int [required],
+        }
+    }
+}
+
+#[cfg(feature = "admin")]
+async fn day_stats_db() -> ADb {
+    use sea_orm::{ConnectionTrait, Schema};
+
+    let conn = sea_orm::Database::connect("sqlite::memory:").await.unwrap();
+    let schema = Schema::new(sea_orm::DatabaseBackend::Sqlite);
+    conn.execute(&schema.create_table_from_entity(day_stat::Entity))
+        .await
+        .unwrap();
+    ADb::from_connection(conn)
+}
+
+/// The form `stat` on a route whose parameters are `path`, filled with `values`.
+#[cfg(feature = "admin")]
+fn day_stat_form(path: &[(&str, &str)], values: &[(&str, &str)]) -> day_stat::Form {
+    use axum::http::Method;
+
+    let owned = |pairs: &[(&str, &str)]| {
+        pairs
+            .iter()
+            .map(|(name, value)| (name.to_string(), value.to_string()))
+            .collect()
+    };
+    let mut forms = Forms::new("");
+    <day_stat::Form as FormAccess>::register_fields(&mut forms);
+    crate::auth::gate::change::type_fields::<day_stat::Entity>(&mut forms);
+    forms.set_name("stat");
+    forms.set_path_params(&owned(path));
+    forms.fill(&owned(values), Method::POST);
+    <day_stat::Form as FormAccess>::from_form(forms)
+}
+
+/// Every row, as `guild_id|day|channel|messages`.
+#[cfg(feature = "admin")]
+async fn day_stats(db: &ADb) -> Vec<String> {
+    let mut rows: Vec<String> = day_stat::Entity::find()
+        .all(&**db)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|r| format!("{}|{}|{}|{}", r.guild_id, r.day, r.channel, r.messages))
+        .collect();
+    rows.sort();
+    rows
+}
+
+/// Saves the row `guild`, `day` with the default channel, on a route that
+/// names no row.
+#[cfg(feature = "admin")]
+async fn create_day_stat(
+    db: &ADb,
+    guild: &str,
+    day: &str,
+    messages: &str,
+) -> Result<day_stat::Form, day_stat::Form> {
+    let values = [("guild_id", guild), ("day", day), ("messages", messages)];
+    let mut form = day_stat_form(&[], &values);
+    assert!(form.is_valid().await, "{:?}", form.forms().errors());
+    ValidationForm { form }.save(db).await
+}
+
+/// A guild has a row per day and a day one per guild: only the whole key is
+/// unique, and its refusal blames no field alone.
+#[cfg(feature = "admin")]
+#[tokio::test]
+async fn a_key_of_several_fields_is_unique_as_a_whole() {
+    let db = day_stats_db().await;
+    for (guild, day) in [
+        ("111", "2026-12-20"),
+        ("111", "2026-12-21"),
+        ("222", "2026-12-20"),
+    ] {
+        assert!(create_day_stat(&db, guild, day, "5").await.is_ok());
+    }
+    let rows = [
+        "111|2026-12-20||5",
+        "111|2026-12-21||5",
+        "222|2026-12-20||5",
+    ];
+    assert_eq!(day_stats(&db).await, rows);
+
+    let Err(taken) = create_day_stat(&db, "111", "2026-12-20", "9").await else {
+        panic!("the row exists");
+    };
+    assert_eq!(
+        taken.forms().errors,
+        [crate::translation::tf(
+            runique_i18n::keys::framework::forms::error::UNIQUE_FIELDS_TAKEN,
+            &["guild id, day, channel"],
+        )]
+    );
+    assert!(taken.forms().fields.values().all(|f| f.error().is_none()));
+    assert_eq!(day_stats(&db).await, rows);
+}
+
+/// The URL names the row by one parameter per field: the row it names is
+/// written, its key locked, the others untouched.
+#[cfg(feature = "admin")]
+#[tokio::test]
+async fn the_url_names_a_row_by_every_field_of_its_key() {
+    let db = day_stats_db().await;
+    for guild in ["111", "222"] {
+        assert!(create_day_stat(&db, guild, "2026-12-20", "5").await.is_ok());
+    }
+    let path = [
+        ("stat_guild_id", "111"),
+        ("stat_day", "2026-12-20"),
+        ("stat_channel", ""),
+    ];
+    let mut form = day_stat_form(
+        &path,
+        &[
+            ("guild_id", "222"),
+            ("day", "2020-01-01"),
+            ("channel", "x"),
+            ("messages", "8"),
+        ],
+    );
+    for (field, value) in [("guild_id", "111"), ("day", "2026-12-20"), ("channel", "")] {
+        let field = &form.forms().fields[field];
+        assert!(field.is_locked());
+        assert_eq!(field.value(), value);
+    }
+    assert!(form.is_valid().await, "{:?}", form.forms().errors());
+    assert!(ValidationForm { form }.save(&db).await.is_ok());
+    assert_eq!(
+        day_stats(&db).await,
+        ["111|2026-12-20||8", "222|2026-12-20||5"]
+    );
+
+    let form = day_stat_form(&path, &[]);
+    assert!(ValidationForm { form }.delete(&db).await.is_ok());
+    assert_eq!(day_stats(&db).await, ["222|2026-12-20||5"]);
+}
+
+/// A route that names a part of the key, or a value its column doesn't hold,
+/// points at no row: nothing is created or deleted in its place.
+#[cfg(feature = "admin")]
+#[tokio::test]
+async fn a_key_given_in_part_is_not_found() {
+    let db = day_stats_db().await;
+    assert!(create_day_stat(&db, "111", "2026-12-20", "5").await.is_ok());
+    let paths: [&[(&str, &str)]; 3] = [
+        &[("stat_guild_id", "111")],
+        &[("stat_guild_id", "111"), ("stat_day", "2026-12-20")],
+        &[
+            ("stat_guild_id", "111"),
+            ("stat_day", "yesterday"),
+            ("stat_channel", ""),
+        ],
+    ];
+    for path in paths {
+        let values = [
+            ("guild_id", "333"),
+            ("day", "2026-12-20"),
+            ("messages", "1"),
+        ];
+        let saved = ValidationForm {
+            form: day_stat_form(path, &values),
+        }
+        .save(&db)
+        .await;
+        let deleted = ValidationForm {
+            form: day_stat_form(path, &values),
+        }
+        .delete(&db)
+        .await;
+        assert!(saved.is_err() && deleted.is_err(), "{path:?}");
+        assert_eq!(day_stats(&db).await, ["111|2026-12-20||5"]);
+    }
+}
+
+/// Written without a form: a field of the key left out is refused, one with a
+/// default takes it.
+#[cfg(feature = "admin")]
+#[tokio::test]
+async fn a_row_inserted_without_a_field_of_its_key_is_refused_unless_it_has_a_default() {
+    use sea_orm::{ActiveModelTrait, Set};
+
+    let db = day_stats_db().await;
+    let row = day_stat::ActiveModel {
+        guild_id: Set("111".into()),
+        messages: Set(1),
+        ..Default::default()
+    };
+    assert_eq!(
+        row.clone().insert(&*db).await.unwrap_err(),
+        DbErr::AttrNotSet("day".into())
+    );
+    let day = chrono::NaiveDate::from_ymd_opt(2026, 12, 20).unwrap();
+    let written = day_stat::ActiveModel {
+        day: Set(day),
+        ..row
+    }
+    .insert(&*db)
+    .await
+    .unwrap();
+    assert_eq!(written.channel, "");
+    assert_eq!(day_stats(&db).await, ["111|2026-12-20||1"]);
 }

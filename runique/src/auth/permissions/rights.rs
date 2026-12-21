@@ -1,11 +1,14 @@
 //! What a user CAN do on a resource: the rights the admin's gate and the
 //! developer's own views both read.
-use sea_orm::{ColumnTrait, EntityTrait, Iterable, PrimaryKeyToColumn};
+use sea_orm::{ColumnTrait, EntityTrait};
 
-use crate::auth::{
-    constants::resource_key::FRAMEWORK_KEYS,
-    current_user::CurrentUser,
-    permissions::{ColumnRight, Permission, rank::Rang},
+use crate::{
+    auth::{
+        constants::resource_key::FRAMEWORK_KEYS,
+        current_user::CurrentUser,
+        permissions::{ColumnRight, Permission, rank::Rang},
+    },
+    utils::{has_several_keys, key_fields},
 };
 
 /// Everything a user may do on one resource, decided once by the rank: the
@@ -193,12 +196,14 @@ impl ReadableColumns {
         }
     }
 
-    /// `cols` reduced to what may be read, in their order; the key always passes.
+    /// `cols` reduced to what may be read, in their order. The key always
+    /// passes, being what a row is named by, unless it is made of several
+    /// columns: those are data of the row, each with its right.
     pub fn preserve<E: EntityTrait>(&self, cols: &[E::Column]) -> Vec<E::Column> {
         cols.iter()
             .copied()
             .filter(|c| {
-                E::PrimaryKey::iter().any(|k| k.into_column().json_key() == c.json_key())
+                (!has_several_keys::<E>() && key_fields::<E>().any(|key| key == c.json_key()))
                     || self.allows(c.json_key())
             })
             .collect()

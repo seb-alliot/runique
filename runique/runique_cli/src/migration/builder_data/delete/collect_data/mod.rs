@@ -188,12 +188,17 @@ impl DeleteFound {
         renamed: &RenameFound,
         named_for: &str,
     ) -> Self {
-        let columns = renamed.in_table(&current.table_name).columns();
         Self(
-            key::delete::find(previous, current, &renamed.tables(), &columns, named_for)
-                .into_iter()
-                .map(Delete::Key)
-                .collect(),
+            key::delete::find(
+                previous,
+                current,
+                &renamed.tables(),
+                &renamed.columns(),
+                named_for,
+            )
+            .into_iter()
+            .map(Delete::Key)
+            .collect(),
         )
     }
 

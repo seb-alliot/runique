@@ -92,8 +92,10 @@ fn cascade_fk() -> ParsedFk {
         from_column: "parent_id".into(),
         to_table: "parent".into(),
         to_column: "id".into(),
+        more_columns: Vec::new(),
         on_delete: crate::migration::FkAction::Cascade,
         on_update: crate::migration::FkAction::NoAction,
+        name: None,
     }
 }
 
@@ -270,8 +272,10 @@ fn fk(from: &str, to_table: &str) -> ParsedFk {
         from_column: from.into(),
         to_table: to_table.into(),
         to_column: "id".into(),
+        more_columns: Vec::new(),
         on_delete: crate::migration::FkAction::NoAction,
         on_update: crate::migration::FkAction::NoAction,
+        name: None,
     }
 }
 

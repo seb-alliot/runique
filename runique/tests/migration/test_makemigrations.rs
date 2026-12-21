@@ -504,8 +504,10 @@ fn fk(from: &str, to_table: &str, on_delete: runique_cli::migration::FkAction) -
         from_column: from.to_string(),
         to_table: to_table.to_string(),
         to_column: "id".to_string(),
+        more_columns: Vec::new(),
         on_delete,
         on_update: runique_cli::migration::FkAction::NoAction,
+        name: None,
     }
 }
 
@@ -634,6 +636,7 @@ fn extend_schema(table: &str, col_names: &[&str]) -> ParsedSchema {
     ParsedSchema {
         table_name: table.to_string(),
         primary_key: None,
+        key_columns: vec![],
         columns: col_names
             .iter()
             .map(|n| ParsedColumn {

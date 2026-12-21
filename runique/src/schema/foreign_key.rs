@@ -10,8 +10,12 @@ pub struct ForeignKeyDef {
     pub from_column: String,
     pub to_table: String,
     pub to_column: String,
+    /// The other columns of a key of several, each with the one it refers to.
+    pub more_columns: Vec<(String, String)>,
     pub on_delete: ForeignKeyAction,
     pub on_update: ForeignKeyAction,
+    /// The constraint's name in the database, when the model gives one.
+    pub name: Option<String>,
 }
 
 impl ForeignKeyDef {
@@ -22,8 +26,10 @@ impl ForeignKeyDef {
             from_column: from_column.into(),
             to_table: String::new(),
             to_column: "id".to_string(),
+            more_columns: Vec::new(),
             on_delete: ForeignKeyAction::NoAction,
             on_update: ForeignKeyAction::NoAction,
+            name: None,
         }
     }
 
@@ -39,6 +45,21 @@ impl ForeignKeyDef {
         self
     }
 
+    /// Adds a column to the key, with the one it refers to in the same table.
+    pub fn and_column(mut self, from: impl Into<String>, to: impl Into<String>) -> Self {
+        self.more_columns.push((from.into(), to.into()));
+        self
+    }
+
+    /// Each column of the key, with the one it refers to.
+    pub fn columns(&self) -> impl Iterator<Item = (&str, &str)> {
+        std::iter::once((self.from_column.as_str(), self.to_column.as_str())).chain(
+            self.more_columns
+                .iter()
+                .map(|(from, to)| (from.as_str(), to.as_str())),
+        )
+    }
+
     /// Sets the `ON DELETE` action.
     pub fn on_delete(mut self, action: ForeignKeyAction) -> Self {
         self.on_delete = action;
@@ -48,6 +69,12 @@ impl ForeignKeyDef {
     /// Sets the `ON UPDATE` action.
     pub fn on_update(mut self, action: ForeignKeyAction) -> Self {
         self.on_update = action;
+        self
+    }
+
+    /// Sets an explicit constraint name, overriding the auto-generated one.
+    pub fn name(mut self, name: impl Into<String>) -> Self {
+        self.name = Some(name.into());
         self
     }
 }

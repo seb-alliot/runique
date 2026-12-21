@@ -180,6 +180,7 @@ mod tests {
                 col_type: ColumnType::Integer,
                 ..ParsedColumn::default()
             }),
+            key_columns: vec![],
             columns: columns
                 .iter()
                 .map(|column| ParsedColumn {
@@ -195,8 +196,10 @@ mod tests {
                     from_column: format!("{to}_id"),
                     to_table: (*to).to_string(),
                     to_column: "id".into(),
+                    more_columns: Vec::new(),
                     on_delete: crate::migration::FkAction::NoAction,
                     on_update: crate::migration::FkAction::NoAction,
+                    name: None,
                 })
                 .collect(),
             indexes: Vec::new(),

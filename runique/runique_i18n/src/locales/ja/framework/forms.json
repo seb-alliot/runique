@@ -73,6 +73,7 @@
     "image_too_tall": "画像の高さが大きすぎます。最大高さ：{} px",
     "slug_unicode_invalid": "使用できるのは文字、数字、ハイフン、アンダースコアのみです",
     "unique_field_taken": "{} はすでに使用されています。",
+    "unique_fields_taken": "次の項目が同じ値の行がすでに存在します：{}。",
     "unique_value_taken": "フィールド '{}' の値はすでに使用されています。",
     "unique_constraint_violated": "一意制約が違反されました。",
     "db": "データベースが保存を拒否しました。",

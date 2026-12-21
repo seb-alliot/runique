@@ -1,7 +1,10 @@
-use proc_macro2::TokenStream as TokenStream2;
+use proc_macro2::{Ident, TokenStream as TokenStream2};
 use quote::quote;
 
-use crate::model::ast::{FieldDef, FieldOption, FieldType, ModelInput, PkDef, PkType};
+use crate::model::{
+    ast::{FieldDef, FieldOption, FieldType, ModelInput, PkDef, PkType},
+    utils::ident_pascal,
+};
 
 // ── ActiveModel ───────────────────────────────────────────────
 /// The value Runique gives the key of a row inserted without one: a UUID, or
@@ -17,15 +20,60 @@ pub fn generated_key(ty: PkType) -> Option<TokenStream2> {
 /// The ActiveModel side of a model: its `ActiveModelBehavior` (a primary key
 /// the database doesn't count filled in) and `impl_objects!` on its `Entity`.
 pub fn generate_active_model(model: &ModelInput) -> TokenStream2 {
-    let behavior = generate_active_model_behavior(
-        &model.fields,
-        Some((&model.pk, model.key_is_given())),
-        None,
-    );
+    let given: Vec<&Ident> = match model.pk.one() {
+        Some(pk) if model.key_is_given() => vec![&pk.name],
+        Some(_) => Vec::new(),
+        // One left out for the database to fill is no missing key.
+        None => model
+            .key_fields()
+            .filter(|f| {
+                !f.options
+                    .iter()
+                    .any(|o| matches!(o, FieldOption::Default(_)))
+            })
+            .map(|f| &f.name)
+            .collect(),
+    };
+    let made = model.pk.one().filter(|_| !model.key_is_given());
+    let behavior = generate_active_model_behavior(&model.fields, &given, made, key_defaults(model));
     quote! {
         #behavior
         ::runique::impl_objects!(Entity);
     }
+}
+
+/// The default of each field of a key of several, set on a row inserted
+/// without it. The database would set the same one, but a row is read back by
+/// its key, which an engine without `RETURNING` never gives.
+fn key_defaults(model: &ModelInput) -> Option<TokenStream2> {
+    if model.pk.one().is_some() {
+        return None;
+    }
+    let defaults: Vec<TokenStream2> = model
+        .key_fields()
+        .filter_map(|field| {
+            let text = field.options.iter().find_map(|option| match option {
+                FieldOption::Default(syn::Lit::Str(text)) => Some(text.value()),
+                FieldOption::Default(syn::Lit::Int(number)) => {
+                    Some(number.base10_digits().to_string())
+                }
+                _ => None,
+            })?;
+            let name = &field.name;
+            let column = ident_pascal(name);
+            Some(quote! {
+                if insert && ::sea_orm::ActiveValue::is_not_set(&self.#name) {
+                    let value = ::runique::forms::data::column_value::column_value(
+                        ::sea_orm::ColumnTrait::def(&Column::#column).get_column_type(),
+                        #text,
+                    )
+                    .map_err(::sea_orm::DbErr::Custom)?;
+                    ::sea_orm::ActiveModelTrait::try_set(&mut self, Column::#column, value)?;
+                }
+            })
+        })
+        .collect();
+    (!defaults.is_empty()).then(|| quote! { #(#defaults)* })
 }
 
 /// `ActiveModelBehavior` for a model's entity: fills its `auto_now` columns on
@@ -34,14 +82,16 @@ pub fn generate_active_model(model: &ModelInput) -> TokenStream2 {
 /// trigger only some engines had. `extra` runs in the same hook, for the
 /// columns an `extend!{}` inherits instead of declaring.
 ///
-/// `pk` is the primary key, unless `extra` takes care of it. No database
-/// generates a UUID or a text: a row inserted without one gets it here,
-/// whoever inserts it (the admin's gate, a form, a view). A key set beforehand
-/// is kept. With `true` beside it, the key is the one of another row
-/// (`ModelInput::key_is_given`): none is made up, an insert without it is refused.
+/// `made` is the primary key Runique may make, unless `extra` takes care of
+/// it. No database generates a UUID or a text: a row inserted without one gets
+/// it here, whoever inserts it (the admin's gate, a form, a view). A key set
+/// beforehand is kept. `given` is what comes with the row instead
+/// (`ModelInput::key_is_given`): none is made up, an insert without one of
+/// them is refused.
 pub fn generate_active_model_behavior(
     fields: &[FieldDef],
-    pk: Option<(&PkDef, bool)>,
+    given: &[&Ident],
+    made: Option<&PkDef>,
     extra: Option<TokenStream2>,
 ) -> TokenStream2 {
     let stamped = |field: &FieldDef, wanted: fn(&FieldOption) -> bool| {
@@ -51,18 +101,20 @@ pub fn generate_active_model_behavior(
             .any(wanted)
             .then(|| now_value(&field.column_type()))?
     };
-    let missing_key = pk.filter(|(_, given)| *given).map(|(pk, _)| {
-        let name = &pk.name;
-        let field = name.to_string();
-        quote! {
-            if insert && ::sea_orm::ActiveValue::is_not_set(&self.#name) {
-                return ::std::result::Result::Err(
-                    ::sea_orm::DbErr::AttrNotSet(#field.to_string()),
-                );
+    let missing_key: Vec<TokenStream2> = given
+        .iter()
+        .map(|name| {
+            let field = name.to_string();
+            quote! {
+                if insert && ::sea_orm::ActiveValue::is_not_set(&self.#name) {
+                    return ::std::result::Result::Err(
+                        ::sea_orm::DbErr::AttrNotSet(#field.to_string()),
+                    );
+                }
             }
-        }
-    });
-    let key = pk.filter(|(_, given)| !given).and_then(|(pk, _)| {
+        })
+        .collect();
+    let key = made.and_then(|pk| {
         let name = &pk.name;
         let value = generated_key(pk.ty)?;
         Some(quote! {
@@ -95,7 +147,7 @@ pub fn generate_active_model_behavior(
         .collect();
 
     let writes = !on_insert.is_empty() || !on_save.is_empty() || extra.is_some();
-    if !writes && missing_key.is_none() {
+    if !writes && missing_key.is_empty() {
         return quote! { impl ::sea_orm::ActiveModelBehavior for ActiveModel {} };
     }
     let this = if writes {
@@ -114,7 +166,7 @@ pub fn generate_active_model_behavior(
             where
                 C: ::sea_orm::ConnectionTrait,
             {
-                #missing_key
+                #(#missing_key)*
                 #(#on_insert)*
                 #(#on_save)*
                 #extra

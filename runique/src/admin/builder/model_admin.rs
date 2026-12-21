@@ -20,7 +20,7 @@ use crate::{
     },
     forms::{FormEntity, RuniqueForm, constants::FORM_NAME_KEY, form::Forms},
     security::constants::CSRF_TOKEN_KEY,
-    utils::{aliases::ADb, by_field_name},
+    utils::{aliases::ADb, by_field_name, has_several_keys, key_fields, with_primary_key},
 };
 
 /// `columns` with those holding a date or a time last, each group in its order.
@@ -429,9 +429,12 @@ where
             })
             .collect();
 
-        let keys: Vec<&str> = E::PrimaryKey::iter()
-            .map(|k| k.into_column().json_key())
-            .collect();
+        // The key is what the row's links are for. One of several columns is
+        // data of the row, shown like the others.
+        let keys: Vec<&str> = match has_several_keys::<E>() {
+            true => Vec::new(),
+            false => key_fields::<E>().collect(),
+        };
 
         let columns = list
             .display_columns()
@@ -494,14 +497,24 @@ where
             return Ok(None);
         };
         let columns = proof.readable().preserve::<E>(&self.detail_columns());
+        // The key is always read: a row none of whose columns is shown here
+        // still exists. What this account may not read of it goes no further.
+        let unread: Vec<&str> = key_fields::<E>()
+            .filter(|name| has_several_keys::<E>() && !proof.readable().allows(name))
+            .collect();
         let row = E::find_by_id(id.clone())
             .filter(proof.conditions())
             .select_only()
-            .columns(columns)
+            .columns(with_primary_key::<E>(columns))
             .into_json()
             .one(&**db)
             .await?;
-        Ok(row.map(by_field_name::<E>))
+        Ok(row.map(by_field_name::<E>).map(|mut row| {
+            if let Some(fields) = row.as_object_mut() {
+                fields.retain(|name, _| !unread.contains(&name.as_str()));
+            }
+            row
+        }))
     }
 }
 

@@ -16,6 +16,7 @@ pub(crate) fn not_indexed<'a>(
     for table in tables {
         let asked = |column: &ParsedColumn| {
             column.unique
+                || table.key_columns.contains(&column.name)
                 || table
                     .indexes
                     .iter()
@@ -23,7 +24,7 @@ pub(crate) fn not_indexed<'a>(
                 || table
                     .foreign_keys
                     .iter()
-                    .any(|key| key.from_column == column.name)
+                    .any(|key| key.columns().any(|(from, _)| from == column.name))
         };
         if let Some(column) = table
             .columns

@@ -564,10 +564,10 @@ fn shown(value: &Value) -> String {
 
 /// The key of `row` as text: the trace's `object_pk`.
 fn key_of<E: ModelMeta>(row: &E::Model) -> String {
-    E::PrimaryKey::iter()
+    let values: Vec<String> = E::PrimaryKey::iter()
         .map(|key| shown(&row.get(key.into_column())))
-        .collect::<Vec<_>>()
-        .join(",")
+        .collect();
+    crate::utils::join_key(&values)
 }
 
 /// The label of `row` as the history keeps it: its `LABEL` column, its key

@@ -1,7 +1,7 @@
 use crate::migration::{
     data::{
         column::render_column_def,
-        key::{fk_constraint_name, statement},
+        key::statement,
         primary_key,
         table::rename::{RenameTable, name_at},
     },
@@ -24,7 +24,7 @@ pub(super) fn columns(
         let given = schema
             .foreign_keys
             .iter()
-            .any(|fk| fk.from_column == pk.name);
+            .any(|fk| fk.columns().any(|(from, _)| from == pk.name));
         cols.push_str(&format!("{}\n", primary_key::write(pk, given)));
     }
 
@@ -32,6 +32,19 @@ pub(super) fn columns(
         cols.push_str(&format!(
             "                    .col({})\n",
             render_column_def(col, file)
+        ));
+    }
+
+    // Without a name: Postgres calls it `{table}_pkey` as it does that of one
+    // column, MySQL and SQLite name none.
+    if !schema.key_columns.is_empty() {
+        let key: String = schema
+            .key_columns
+            .iter()
+            .map(|name| format!(".col(Alias::new(\"{name}\"))"))
+            .collect();
+        cols.push_str(&format!(
+            "                    .primary_key(Index::create(){key})\n"
         ));
     }
 
@@ -43,7 +56,7 @@ pub(super) fn columns(
             .iter()
             .filter(|fk| !forward.contains(fk))
         {
-            let name = fk_constraint_name(&schema.table_name, &fk.from_column, &fk.to_table);
+            let name = fk.name_in(&schema.table_name);
             cols.push_str(&format!(
                 "                    .foreign_key(\n{}\n                    )\n",
                 statement(
@@ -80,6 +93,30 @@ mod tests {
             "                    .foreign_key(\n                        ForeignKey::create()\n                            .name(\"books_author_id_authors_fkey\")\n                            .from(Alias::new(\"books\"), Alias::new(\"author_id\"))\n                            .to(Alias::new(\"authors\"), Alias::new(\"id\"))\n                            .on_delete(ForeignKeyAction::Cascade)\n                            .on_update(ForeignKeyAction::NoAction)\n                    )\n"
         );
         assert_eq!(columns(&schema, &[], &[], File::Snapshot), "");
+    }
+
+    #[test]
+    fn a_key_of_several_columns_is_written_after_them_in_its_order() {
+        let column = |name: &str| ParsedColumn {
+            name: name.into(),
+            ..Default::default()
+        };
+        let schema = ParsedSchema {
+            table_name: "day_stats".into(),
+            key_columns: vec!["guildId".into(), "day".into()],
+            columns: vec![column("day"), column("guildId"), column("total")],
+            ..Default::default()
+        };
+        for file in [File::Migration, File::Snapshot] {
+            let written = columns(&schema, &[], &[], file);
+            assert!(
+                written.ends_with(
+                    "                    .primary_key(Index::create().col(Alias::new(\"guildId\")).col(Alias::new(\"day\")))\n"
+                ),
+                "{written}"
+            );
+            assert_eq!(written.matches("primary_key").count(), 1, "{written}");
+        }
     }
 
     // The key of another row is never counted, even when its foreign key is

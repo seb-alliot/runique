@@ -13,10 +13,12 @@ use crate::{
 };
 
 /// Refuses the models that can't stand together, in this order: two files
-/// of one name in the entities folder, an enum declared twice, a `belongs_to` whose target is
-/// no model, two models of one table, two tables whose names only differ by
+/// of one name in the entities folder, an enum declared twice, a `belongs_to`
+/// whose target is no model, one whose target has a primary key of several
+/// columns, one that names columns its target doesn't have or doesn't keep
+/// unique together, two models of one table, two tables whose names only differ by
 /// upper and lower case. `schemas` and `paused` are the tables once put
-/// together, `checks` what the treatment found for the first three.
+/// together, `checks` what the treatment found for the others.
 pub(crate) fn validate_models(
     schemas: &[ParsedSchema],
     paused: &[String],
@@ -93,6 +95,50 @@ pub(crate) fn validate_models(
         .into());
     }
 
+    if let Some(refused) = checks.several_columns_targets.first() {
+        return Err(Refusal::new(
+            runique_i18n::keys::cli::makemigrations::error::BELONGS_TO_SEVERAL_FIELDS_KEY,
+            [
+                refused.table.as_str(),
+                refused.target.as_str(),
+                refused.column.as_str(),
+                refused.target.as_str(),
+            ],
+        )
+        .about_table(&refused.table)
+        .into());
+    }
+
+    if let Some(refused) = checks.unknown_columns.first() {
+        return Err(Refusal::new(
+            runique_i18n::keys::cli::makemigrations::error::BELONGS_TO_COLUMN_UNKNOWN,
+            [
+                refused.table.as_str(),
+                refused.target.as_str(),
+                refused.column.as_str(),
+                refused.target.as_str(),
+                refused.to.as_str(),
+            ],
+        )
+        .about_table(&refused.table)
+        .into());
+    }
+
+    if let Some(refused) = checks.columns_not_unique.first() {
+        return Err(Refusal::new(
+            runique_i18n::keys::cli::makemigrations::error::BELONGS_TO_COLUMNS_NOT_UNIQUE,
+            [
+                refused.table.as_str(),
+                refused.target.as_str(),
+                refused.column.as_str(),
+                refused.to.as_str(),
+                refused.target.as_str(),
+            ],
+        )
+        .about_table(&refused.table)
+        .into());
+    }
+
     let mut seen = HashSet::new();
     // Windows and macOS keep one file for two names that only differ by
     // case: the migrations and the snapshots of the two tables would be the
@@ -126,7 +172,7 @@ mod tests {
 
     use super::*;
     use crate::{
-        migration::{builder_data::read::treat::UnknownTarget, data::table::sample_table},
+        migration::{builder_data::read::treat::RefusedTarget, data::table::sample_table},
         utils::About,
     };
 
@@ -191,11 +237,12 @@ mod tests {
         }
     }
 
-    fn unknown_target() -> UnknownTarget {
-        UnknownTarget {
+    fn refused_target() -> RefusedTarget {
+        RefusedTarget {
             table: "books".into(),
             target: "author".into(),
             column: "author_id".into(),
+            to: String::new(),
         }
     }
 
@@ -230,7 +277,7 @@ mod tests {
     #[test]
     fn a_key_to_no_model_is_refused_by_its_table_its_target_and_its_column() {
         let mut checks = ModelChecks::default();
-        checks.unknown_targets.push(unknown_target());
+        checks.unknown_targets.push(refused_target());
         let error =
             validate_models(&[sample_table("books")], &[], &checks, "src/entities").unwrap_err();
         assert_eq!(
@@ -245,6 +292,22 @@ mod tests {
                     "src/entities",
                     "author"
                 ]
+            )
+        );
+        assert_eq!(Refusal::about_of(&error), [About::Table("books".into())]);
+    }
+
+    #[test]
+    fn a_key_to_a_table_known_by_several_columns_is_refused() {
+        let mut checks = ModelChecks::default();
+        checks.several_columns_targets.push(refused_target());
+        let error =
+            validate_models(&[sample_table("books")], &[], &checks, "src/entities").unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            tf(
+                key::BELONGS_TO_SEVERAL_FIELDS_KEY,
+                &["books", "author", "author_id", "author"]
             )
         );
         assert_eq!(Refusal::about_of(&error), [About::Table("books".into())]);
@@ -344,7 +407,7 @@ mod tests {
     #[test]
     fn two_files_of_one_name_come_first() {
         let mut checks = twice();
-        checks.unknown_targets.push(unknown_target());
+        checks.unknown_targets.push(refused_target());
         checks
             .modules_twice
             .insert("post".into(), vec!["a/post.rs".into(), "b/post.rs".into()]);
@@ -372,7 +435,7 @@ mod tests {
     fn the_refusals_come_in_their_order() {
         let twice_books = [sample_table("books"), sample_table("books")];
         let mut checks = twice();
-        checks.unknown_targets.push(unknown_target());
+        checks.unknown_targets.push(refused_target());
         let first = validate_models(&twice_books, &[], &checks, "e").unwrap_err();
         assert_eq!(
             first.to_string(),

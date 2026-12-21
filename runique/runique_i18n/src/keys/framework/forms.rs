@@ -99,6 +99,7 @@ pub mod error {
     pub const TOO_SHORT: &str = "framework.forms.error.too_short";
     pub const UNIQUE_CONSTRAINT_VIOLATED: &str = "framework.forms.error.unique_constraint_violated";
     pub const UNIQUE_FIELD_TAKEN: &str = "framework.forms.error.unique_field_taken";
+    pub const UNIQUE_FIELDS_TAKEN: &str = "framework.forms.error.unique_fields_taken";
     pub const UNIQUE_VALUE_TAKEN: &str = "framework.forms.error.unique_value_taken";
     pub const UPLOAD_DESTINATION_INVALID: &str = "framework.forms.error.upload_destination_invalid";
     pub const UPLOAD_DIR: &str = "framework.forms.error.upload_dir";

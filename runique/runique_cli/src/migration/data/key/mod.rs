@@ -20,7 +20,7 @@ mod supported;
 use add_in_place::add_in_place;
 use drop_in_place::drop_in_place;
 use drop_statement::drop_statement;
-pub(crate) use fk_constraint_name::fk_constraint_name;
+use fk_constraint_name::fk_constraint_name;
 use key_identity::key_identity;
 use key_now::key_now;
 pub use parsed_fk::ParsedFk;
@@ -39,7 +39,9 @@ pub(crate) fn sample_key() -> crate::migration::types::ParsedFk {
         from_column: "author_id".into(),
         to_table: "authors".into(),
         to_column: "id".into(),
+        more_columns: Vec::new(),
         on_delete: FkAction::Cascade,
         on_update: FkAction::NoAction,
+        name: None,
     }
 }

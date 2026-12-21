@@ -6,14 +6,31 @@ use crate::model::{FieldDef, FieldOption, FieldType, FormFieldType, ModelInput, 
 // ── Struct SeaORM Model ───────────────────────────────────────
 
 /// The SeaORM `Model` struct of a model, on its table: its primary key, then
-/// one field per declared field.
+/// one field per other declared field.
 pub fn generate_sea_model(model: &ModelInput) -> TokenStream2 {
     let table = &model.table;
     let pk_field = generate_pk_field(model);
-    let fields: Vec<TokenStream2> = model.fields.iter().map(generate_model_field).collect();
+    // A key of several fields is a tuple in the order of the `Model`'s: they
+    // come first, in the order of `pk:`.
+    let key: Vec<TokenStream2> = model
+        .key_fields()
+        .map(|field| {
+            let declared = generate_model_field(field);
+            quote! { #[sea_orm(primary_key, auto_increment = false)] #declared }
+        })
+        .collect();
+    let fields = model
+        .fields
+        .iter()
+        .filter(|field| !model.is_key_field(field))
+        .map(generate_model_field);
 
     let debug = generate_model_debug(
-        std::iter::once((&model.pk.name, false))
+        model
+            .pk
+            .one()
+            .map(|pk| (&pk.name, false))
+            .into_iter()
             .chain(model.fields.iter().map(|f| (&f.name, is_secret(f)))),
     );
 
@@ -22,6 +39,7 @@ pub fn generate_sea_model(model: &ModelInput) -> TokenStream2 {
         #[sea_orm(table_name = #table)]
         pub struct Model {
             #pk_field
+            #(#key)*
             #(#fields)*
         }
 
@@ -72,6 +90,20 @@ pub(crate) fn generate_model_debug<'a>(
     }
 }
 
+/// The Rust type of the primary key of `model`: a tuple for a key of several
+/// fields, in the order of the key.
+pub fn key_rust_type(model: &ModelInput) -> TokenStream2 {
+    match model.pk.one() {
+        Some(pk) => pk_rust_type(pk.ty),
+        None => {
+            let types = model
+                .key_fields()
+                .map(|field| field_type_to_rust(&field.column_type()));
+            quote! { (#(#types),*) }
+        }
+    }
+}
+
 /// The Rust type of a primary key of type `ty`.
 pub fn pk_rust_type(ty: PkType) -> TokenStream2 {
     match ty {
@@ -88,20 +120,23 @@ fn column_name_attr(name: &Ident, column: &str) -> Option<TokenStream2> {
     (name != column).then(|| quote! { #[sea_orm(column_name = #column)] })
 }
 
-fn generate_pk_field(model: &ModelInput) -> TokenStream2 {
-    let name = &model.pk.name;
-    let ty = pk_rust_type(model.pk.ty);
-    let column_name = column_name_attr(name, &model.pk.column);
+/// The field of a key with a column of its own; nothing for a key made of
+/// declared fields.
+fn generate_pk_field(model: &ModelInput) -> Option<TokenStream2> {
+    let pk = model.pk.one()?;
+    let name = &pk.name;
+    let ty = pk_rust_type(pk.ty);
+    let column_name = column_name_attr(name, &pk.column);
     let primary_key = if model.key_is_given() {
         quote! { #[sea_orm(primary_key, auto_increment = false)] }
     } else {
         quote! { #[sea_orm(primary_key)] }
     };
-    quote! {
+    Some(quote! {
         #primary_key
         #column_name
         pub #name: #ty,
-    }
+    })
 }
 
 /// The field of the SeaORM `Model` for `field`: its Rust type, in an `Option`

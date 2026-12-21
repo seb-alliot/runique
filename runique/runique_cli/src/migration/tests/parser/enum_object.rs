@@ -19,6 +19,7 @@ fn table(name: &str, columns: Vec<ParsedColumn>) -> ParsedSchema {
             col_type: crate::migration::ColumnType::Integer,
             ..ParsedColumn::default()
         }),
+        key_columns: vec![],
         columns,
         foreign_keys: vec![],
         indexes: vec![],

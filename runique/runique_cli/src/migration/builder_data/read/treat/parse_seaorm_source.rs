@@ -28,6 +28,7 @@ pub fn parse_seaorm_source(source: &str) -> Result<ParsedSchema> {
     Ok(ParsedSchema {
         table_name,
         primary_key: visitor.primary_key,
+        key_columns: visitor.key_columns,
         columns,
         foreign_keys: visitor.foreign_keys,
         indexes: visitor.indexes,

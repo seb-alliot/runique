@@ -25,12 +25,54 @@ const FRAMEWORK_TABLES: &[&str] = &[
     HISTORY,
 ];
 
-/// The key of a model whose target is no entity module and no framework
-/// table.
-pub(crate) struct UnknownTarget {
+/// The key of a model whose target it can't point at: no entity module and
+/// no framework table, a table whose own key has several columns, or columns
+/// it doesn't have or doesn't keep unique together.
+#[derive(Default)]
+pub(crate) struct RefusedTarget {
     pub(crate) table: String,
     pub(crate) target: String,
+    /// The key's own column, `(a, b)` for several.
     pub(crate) column: String,
+    /// What `to` names in the target, `(a, b)`; the one it doesn't have when
+    /// that is why it is refused. Empty without `to`.
+    pub(crate) to: String,
+}
+
+/// What a `belongs_to` may refer to in the model or table it names.
+struct Target {
+    table: String,
+    /// The primary key; none when it has several columns.
+    pk: Option<String>,
+    /// The column of each field.
+    columns: Vec<(String, String)>,
+    /// The groups of columns no two rows share: the primary key of several
+    /// and the unique indexes.
+    unique: Vec<Vec<String>>,
+}
+
+impl Target {
+    fn of(schema: &ParsedSchema, columns: Vec<(String, String)>) -> Self {
+        let pk = match &schema.primary_key {
+            Some(pk) => Some(pk.name.clone()),
+            None if schema.key_columns.is_empty() => Some("id".to_string()),
+            None => None,
+        };
+        Self {
+            table: schema.table_name.clone(),
+            pk,
+            columns,
+            unique: schema.unique_groups(),
+        }
+    }
+
+    /// The column of the field `field`; none when it has no such field.
+    fn column_of(&self, field: &str) -> Option<String> {
+        self.columns
+            .iter()
+            .find(|(name, _)| name == field)
+            .map(|(_, column)| column.clone())
+    }
 }
 
 /// What the validation looks at in the models once they are put together.
@@ -40,7 +82,15 @@ pub(crate) struct ModelChecks {
     /// `extend!{}` blocks declare it.
     pub(crate) enums: BTreeMap<String, Vec<DeclaredEnum>>,
     /// In the order of the models, then of their keys.
-    pub(crate) unknown_targets: Vec<UnknownTarget>,
+    pub(crate) unknown_targets: Vec<RefusedTarget>,
+    /// The keys whose target is known by several columns, in the same order.
+    pub(crate) several_columns_targets: Vec<RefusedTarget>,
+    /// The keys that name a column their target doesn't have, in the same
+    /// order.
+    pub(crate) unknown_columns: Vec<RefusedTarget>,
+    /// The keys to columns their target doesn't keep unique together, in the
+    /// same order.
+    pub(crate) columns_not_unique: Vec<RefusedTarget>,
     /// Each module that more than one file of the entities folder is named
     /// after, with those files, sorted by path: `makemigrations` declares
     /// each file as a module of the folder by its name, and a `belongs_to`
@@ -78,10 +128,18 @@ pub(crate) fn treat_models(
     // List fields' tables: their key to the owner is already resolved.
     let mut list_schemas: Vec<ParsedSchema> = Vec::new();
 
-    // module name → (table, primary key column)
-    let mut targets: HashMap<String, (String, String)> = FRAMEWORK_TABLES
+    // module name → what a key may refer to
+    let mut targets: HashMap<String, Target> = FRAMEWORK_TABLES
         .iter()
-        .map(|t| (t.to_string(), (t.to_string(), "id".to_string())))
+        .map(|table| {
+            let target = Target {
+                table: table.to_string(),
+                pk: Some("id".to_string()),
+                columns: Vec::new(),
+                unique: Vec::new(),
+            };
+            (table.to_string(), target)
+        })
         .collect();
 
     for ModelFile { module, model } in files {
@@ -90,13 +148,10 @@ pub(crate) fn treat_models(
             lists,
             managed,
             renames: declared,
+            columns,
             ..
         } = model;
-        let pk = schema
-            .primary_key
-            .as_ref()
-            .map_or_else(|| "id".to_string(), |pk| pk.name.clone());
-        targets.insert(module, (schema.table_name.clone(), pk));
+        targets.insert(module, Target::of(&schema, columns));
         // Ignore tables provided by the framework (its own migrations)
         if FRAMEWORK_TABLES.contains(&schema.table_name.as_str()) {
             continue;
@@ -126,20 +181,63 @@ pub(crate) fn treat_models(
         }
     }
 
-    let mut unknown_targets: Vec<UnknownTarget> = Vec::new();
+    let mut unknown_targets: Vec<RefusedTarget> = Vec::new();
+    let mut several_columns_targets: Vec<RefusedTarget> = Vec::new();
+    let mut unknown_columns: Vec<RefusedTarget> = Vec::new();
+    let mut columns_not_unique: Vec<RefusedTarget> = Vec::new();
     for schema in &mut schemas {
         for fk in &mut schema.foreign_keys {
-            match targets.get(&fk.to_table) {
-                Some((table, pk)) => {
-                    fk.to_table = table.clone();
-                    fk.to_column = pk.clone();
+            let refused = RefusedTarget {
+                table: schema.table_name.clone(),
+                target: fk.to_table.clone(),
+                column: match fk.has_several_columns() {
+                    true => format!("({})", fk.from_columns().join(", ")),
+                    false => fk.from_column.clone(),
+                },
+                to: match fk.has_several_columns() {
+                    true => format!("({})", fk.to_columns().join(", ")),
+                    false => String::new(),
+                },
+            };
+            let Some(target) = targets.get(&fk.to_table) else {
+                unknown_targets.push(refused);
+                continue;
+            };
+            if !fk.has_several_columns() {
+                match &target.pk {
+                    Some(pk) => {
+                        fk.to_table = target.table.clone();
+                        fk.to_column = pk.clone();
+                    }
+                    None => several_columns_targets.push(refused),
                 }
-                None => unknown_targets.push(UnknownTarget {
-                    table: schema.table_name.clone(),
-                    target: fk.to_table.clone(),
-                    column: fk.from_column.clone(),
-                }),
+                continue;
             }
+            // The framework's tables are not among the models: their columns
+            // are not known here, nor any group of them.
+            let unknown = fk
+                .to_columns()
+                .into_iter()
+                .find(|field| !target.columns.is_empty() && target.column_of(field).is_none());
+            if let Some(field) = unknown {
+                unknown_columns.push(RefusedTarget {
+                    to: field.to_string(),
+                    ..refused
+                });
+                continue;
+            }
+            for to in std::iter::once(&mut fk.to_column)
+                .chain(fk.more_columns.iter_mut().map(|(_, to)| to))
+            {
+                if let Some(column) = target.column_of(to) {
+                    *to = column;
+                }
+            }
+            if !target.unique.iter().any(|group| *group == fk.to_columns()) {
+                columns_not_unique.push(refused);
+                continue;
+            }
+            fk.to_table = target.table.clone();
         }
     }
 
@@ -151,6 +249,9 @@ pub(crate) fn treat_models(
         checks: ModelChecks {
             enums,
             unknown_targets,
+            several_columns_targets,
+            unknown_columns,
+            columns_not_unique,
             modules_twice: modules_twice(folder),
         },
     }
@@ -201,6 +302,7 @@ mod tests {
             module: module.to_string(),
             model: ParsedModel {
                 name: module.to_string(),
+                columns: Vec::new(),
                 schema,
                 lists: Vec::new(),
                 managed,
@@ -215,8 +317,10 @@ mod tests {
                 from_column: format!("{target}_id"),
                 to_table: target.to_string(),
                 to_column: "id".into(),
+                more_columns: Vec::new(),
                 on_delete: FkAction::Cascade,
                 on_update: FkAction::NoAction,
+                name: None,
             }],
             ..sample_table(table)
         }
@@ -329,6 +433,35 @@ mod tests {
             ("posts", "post_id")
         );
         assert!(treated.checks.unknown_targets.is_empty());
+    }
+
+    // No single column names a row of such a table: the key is left as it was
+    // read, and noted for the validation to refuse.
+    #[test]
+    fn a_key_to_a_table_known_by_several_columns_is_noted() {
+        let target = ParsedSchema {
+            primary_key: None,
+            key_columns: vec!["guild".into(), "day".into()],
+            ..sample_table("day_stats")
+        };
+        let files = vec![
+            model("day_stat", target, true),
+            model("comment", pointing_at("comments", "day_stat"), true),
+        ];
+
+        let checks = treat_models(files, &[], &EntitiesFolder::default()).checks;
+
+        assert!(checks.unknown_targets.is_empty());
+        let noted = &checks.several_columns_targets;
+        assert_eq!(noted.len(), 1);
+        assert_eq!(
+            (
+                noted[0].table.as_str(),
+                noted[0].target.as_str(),
+                noted[0].column.as_str()
+            ),
+            ("comments", "day_stat", "day_stat_id")
+        );
     }
 
     // Two files of one name in the entities folder, models or not, at any

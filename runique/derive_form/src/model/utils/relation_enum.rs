@@ -67,6 +67,22 @@ pub(crate) fn target_pk_column(target: &syn::Ident) -> TokenStream2 {
     }
 }
 
+/// The column `name` of the target entity, as a path expression.
+pub(crate) fn target_column(target: &syn::Ident, name: &syn::Ident) -> TokenStream2 {
+    let table = snake_case(&target.to_string());
+    let column = ident_pascal(name);
+    match FRAMEWORK_TABLES.iter().find(|(t, _)| *t == table) {
+        Some((_, module)) => {
+            let path: syn::Path = syn::parse_str(module).unwrap();
+            quote! { #path::Column::#column }
+        }
+        None => {
+            let module = sibling_module(target);
+            quote! { super::#module::Column::#column }
+        }
+    }
+}
+
 /// The SeaORM `ForeignKeyAction` of the ON DELETE / ON UPDATE action `action`.
 pub(crate) fn fk_action_tokens(action: FkAction) -> TokenStream2 {
     match action {
@@ -138,7 +154,7 @@ pub fn generate_relation_enum(model: &ModelInput) -> TokenStream2 {
 /// The variant of `rel` in `Relation`, named after it in PascalCase, and
 /// what it joins; `None` for a `many_to_many`, which has none.
 fn variant(rel: &RelationDef) -> Option<(syn::Ident, TokenStream2)> {
-    Some((ident_pascal(rel.name()?), relation_def(rel)?))
+    Some((ident_pascal(&rel.name()?), relation_def(rel)?))
 }
 
 /// The model `rel` goes to.
@@ -184,20 +200,35 @@ fn relation_def(rel: &RelationDef) -> Option<TokenStream2> {
         RelationDef::BelongsTo {
             model: target,
             via,
+            to,
             on_delete,
             on_update,
+            name,
         } => {
             let entity = target_entity(target);
-            let via_col = ident_pascal(via);
-            let pk_column = target_pk_column(target);
+            let via: Vec<syn::Ident> = via.iter().map(ident_pascal).collect();
+            // Several columns are a tuple, one is itself.
+            let from = match via.as_slice() {
+                [one] => quote! { Column::#one },
+                several => quote! { (#(Column::#several),*) },
+            };
+            let to = match to.is_empty() {
+                true => target_pk_column(target),
+                false => {
+                    let to = to.iter().map(|column| target_column(target, column));
+                    quote! { (#(#to),*) }
+                }
+            };
             let on_delete = fk_action_tokens(*on_delete);
             let on_update = fk_action_tokens(*on_update);
+            let name = name.as_ref().map(|name| quote! { .fk_name(#name) });
             quote! {
                 <Entity as ::sea_orm::EntityTrait>::belongs_to(#entity)
-                    .from(Column::#via_col)
-                    .to(#pk_column)
+                    .from(#from)
+                    .to(#to)
                     .on_delete(#on_delete)
                     .on_update(#on_update)
+                    #name
                     .into()
             }
         }
@@ -240,22 +271,13 @@ fn relation_def(rel: &RelationDef) -> Option<TokenStream2> {
 
 fn generate_related_impl(rel: &RelationDef) -> TokenStream2 {
     match rel {
-        RelationDef::BelongsTo {
-            model: target,
-            via: name,
-            ..
-        }
-        | RelationDef::HasMany {
-            model: target,
-            as_name: name,
-            ..
-        }
-        | RelationDef::HasOne {
-            model: target,
-            as_name: name,
-            ..
-        } => {
-            let variant = ident_pascal(name);
+        RelationDef::BelongsTo { model: target, .. }
+        | RelationDef::HasMany { model: target, .. }
+        | RelationDef::HasOne { model: target, .. } => {
+            let Some(name) = rel.name() else {
+                return TokenStream2::new();
+            };
+            let variant = ident_pascal(&name);
             let entity_tokens = target_entity(target);
             quote! {
                 impl ::sea_orm::Related<#entity_tokens> for Entity {
@@ -406,7 +428,7 @@ fn linked_module(relations: &[RelationDef], self_model: &syn::Ident) -> TokenStr
 /// itself, named after its variant in `Relation`: the variant's one hop.
 /// `None` for a `many_to_many`, which has its own (`linked_type`).
 fn self_linked_type(rel: &RelationDef) -> Option<TokenStream2> {
-    let name = ident_pascal(rel.name()?);
+    let name = ident_pascal(&rel.name()?);
     Some(quote! {
         #[derive(Clone, Copy, Debug)]
         pub struct #name;
@@ -457,12 +479,23 @@ fn linked_type(rel: &RelationDef, depth: usize) -> TokenStream2 {
 /// time: first that the model declares it (`COLUMNS`), then that it is a
 /// `belongs_to` of that model toward the model it must lead to
 /// (`BELONGS_TO`). A wrong one would compile and join the wrong rows: it
-/// stops the compilation with its message. A `belongs_to` goes through a
-/// column of this model, which the DSL already checks; a framework table has
-/// neither list. `self_model` is the model the relation is declared in.
+/// stops the compilation with its message. A `belongs_to` goes through
+/// columns of this model, which the DSL already checks: only what it refers
+/// to is, the key of its target (`one_field_key_check`) or the columns `to`
+/// names there; a framework table has neither list. `self_model` is the model
+/// the relation is declared in.
 fn column_checks(rel: &RelationDef, self_model: &syn::Ident) -> Vec<TokenStream2> {
     let (kind, model, columns) = match rel {
-        RelationDef::BelongsTo { .. } => return Vec::new(),
+        RelationDef::BelongsTo { model, via, to, .. } => {
+            return match via.as_slice() {
+                [via] => vec![one_field_key_check(model, via)],
+                _ if is_framework(model) => Vec::new(),
+                _ => to
+                    .iter()
+                    .map(|column| declared_check("belongs_to", model, column))
+                    .collect(),
+            };
+        }
         RelationDef::HasMany { model, .. } | RelationDef::HasOne { model, .. }
             if is_framework(model) =>
         {
@@ -492,23 +525,14 @@ fn column_checks(rel: &RelationDef, self_model: &syn::Ident) -> Vec<TokenStream2
         .map(|(column, toward)| {
             let name = column.to_string();
             let toward = snake_case(&toward.to_string());
-            let unknown = say(error::RELATION_COLUMN_UNKNOWN, &[&kind, model, &name]);
+            let declared = declared_check(kind, model, column);
             let not_belongs_to = say(
                 error::RELATION_NOT_BELONGS_TO,
                 &[&kind, &name, model, &toward],
             );
             quote_spanned! { column.span()=>
                 {
-                    let columns: &[&str] = super::#module::COLUMNS;
-                    let mut found = false;
-                    let mut i = 0;
-                    while i < columns.len() {
-                        if ::runique::forms::__same_name(columns[i], #name) {
-                            found = true;
-                        }
-                        i += 1;
-                    }
-                    assert!(found, #unknown);
+                    #declared
 
                     let belongs_to: &[(&str, &str)] = super::#module::BELONGS_TO;
                     let mut found = false;
@@ -526,6 +550,42 @@ fn column_checks(rel: &RelationDef, self_model: &syn::Ident) -> Vec<TokenStream2
             }
         })
         .collect()
+}
+
+/// That `model` declares `column`, which a `kind` takes from it.
+fn declared_check(kind: &str, model: &syn::Ident, column: &syn::Ident) -> TokenStream2 {
+    let module = sibling_module(model);
+    let name = column.to_string();
+    let unknown = say(error::RELATION_COLUMN_UNKNOWN, &[&kind, model, &name]);
+    quote_spanned! { column.span()=>
+        {
+            let columns: &[&str] = super::#module::COLUMNS;
+            let mut found = false;
+            let mut i = 0;
+            while i < columns.len() {
+                if ::runique::forms::__same_name(columns[i], #name) {
+                    found = true;
+                }
+                i += 1;
+            }
+            assert!(found, #unknown);
+        }
+    }
+}
+
+/// That the primary key of `target` has one column, the one the
+/// `belongs_to` through `via` refers to: of a key of several, it would take
+/// the first and point at many rows.
+fn one_field_key_check(target: &syn::Ident, via: &syn::Ident) -> TokenStream2 {
+    let entity = target_entity(target);
+    let several = say(error::RELATION_TO_SEVERAL_FIELDS_KEY, &[target, via]);
+    quote_spanned! { target.span()=>
+        assert!(
+            <<<#entity as ::sea_orm::EntityTrait>::PrimaryKey as ::sea_orm::PrimaryKeyTrait>::ValueType
+                as ::sea_orm::PrimaryKeyArity>::ARITY == 1,
+            #several
+        );
+    }
 }
 
 /// For a `many_to_many`, that `via` is written exactly when it must be, at

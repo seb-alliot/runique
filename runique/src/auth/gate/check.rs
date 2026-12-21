@@ -16,7 +16,7 @@ use super::{
 use crate::{
     auth::{current_user::CurrentUser, meta::ModelMeta},
     schema::pk::{Pk, copy_pk},
-    utils::aliases::ADb,
+    utils::{aliases::ADb, has_several_keys, key_fields},
 };
 
 /// Who asks, and where to look the rows up.
@@ -97,13 +97,16 @@ fn read_scope<E: ModelMeta>(ctx: &GateCtx<'_>) -> Result<Condition, Refusal> {
     }
 }
 
-/// The columns of `E` the user may read, refused when none is but the key: a page of bare keys shows nothing,
-/// and still says wich rows exists. A secret column never counts.
+/// The columns of `E` the user may read, refused when none is but the key: a
+/// page of bare keys shows nothing, and still says which rows exist. A key of
+/// several columns is data of the row: its columns count like the others. A
+/// secret column never does.
 fn readable_columns<E: ModelMeta>(ctx: &GateCtx<'_>) -> Result<ReadableColumns, Refusal> {
     let cols = ReadableColumns::resolve(ctx.user, E::KEY);
-    let keys: Vec<&str> = E::PrimaryKey::iter()
-        .map(|k| k.into_column().json_key())
-        .collect();
+    let keys: Vec<&str> = match has_several_keys::<E>() {
+        true => Vec::new(),
+        false => key_fields::<E>().collect(),
+    };
     let one = E::Column::iter().any(|c| {
         let name = c.json_key();
         !keys.contains(&name)

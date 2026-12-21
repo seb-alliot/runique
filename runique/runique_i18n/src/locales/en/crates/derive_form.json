@@ -10,6 +10,7 @@
     "form_primary_key_field": "#[form]: `{}` is the primary key; the database sets it, it is never a form field",
     "relation_column_unknown": "{}: `{}` has no column `{}`. The column name must be written exactly as the model declares it",
     "relation_not_belongs_to": "{}: column `{}` of `{}` is no belongs_to toward `{}`. The relation must go through the column whose belongs_to points at that model",
+    "relation_to_several_fields_key": "belongs_to: the primary key of `{}` has several fields, `{}` alone can't refer to it: name its fields with `via (…) to (…)`",
     "relation_via_needed": "many_to_many: `{}` must have exactly one belongs_to toward `{}` for `via` to be left out. Otherwise write `via <column>`, the junction's column that points at this model",
     "relation_via_useless": "many_to_many: `via {}` is not needed: `{}` has only one belongs_to toward `{}`. Remove it: a relation is written one way only",
     "engine_type_unsupported": "`{}` isn't supported on {}: the column can't be read back as a Rust `{}`. Use {} instead.",

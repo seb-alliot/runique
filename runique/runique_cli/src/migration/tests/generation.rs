@@ -993,6 +993,473 @@ fn a_key_dropped_is_added_again_by_its_way_back(engine: &TestEngine) {
 }
 on_every_engine!(a_key_dropped_is_added_again_by_its_way_back);
 
+// The name given to a key is the one the database gets, whatever the length
+// of the built one; the snapshot keeps it, so the next run has nothing to do.
+fn a_key_is_created_under_the_name_it_is_given(engine: &TestEngine) {
+    let dir = TempDir::new();
+    let table = "t".repeat(50);
+    let named = format!(
+        r#"model! {{ Post, table: "{table}", pk: id => i32, {{ author_id: int [required] }}, relations: {{ belongs_to: users via author_id [cascade] as "posts_authorId_fkey" }} }}"#
+    );
+    let models = [("users", USERS), ("post", named.as_str())];
+    let (entities, path) = applied_models(&dir, &models, engine);
+    let create = migration(&path, &format!("create_{table}_table"));
+    assert!(
+        create.contains(r#".name("posts_authorId_fkey")"#),
+        "{create}"
+    );
+    assert!(!create.contains("_users_fkey"), "{create}");
+
+    let before = written(&path);
+    write_and_run(&entities, &path, &models, false, engine);
+    assert_eq!(written(&path), before);
+}
+on_every_engine!(a_key_is_created_under_the_name_it_is_given);
+
+// Giving a key a name, changing it or taking it back renames the key, both
+// ways, and needs no `--force`.
+fn a_key_given_another_name_is_renamed(engine: &TestEngine) {
+    let built = "posts_author_id_users_fkey";
+    let model = |name: &str| {
+        posts_with(
+            "",
+            &format!(", relations: {{ belongs_to: users via author_id [cascade]{name} }}"),
+        )
+    };
+    for (before, after, old, new) in [
+        ("", r#" as "by_author""#, built, "by_author"),
+        (
+            r#" as "by_author""#,
+            r#" as "by_writer""#,
+            "by_author",
+            "by_writer",
+        ),
+        (r#" as "by_author""#, "", "by_author", built),
+    ] {
+        let dir = TempDir::new();
+        let (entities, path) =
+            applied_models(&dir, &[("users", USERS), ("post", &model(before))], engine);
+        write_and_run(&entities, &path, &[("post", &model(after))], false, engine);
+        let (up, down) = both(&migration(&path, "alter_posts_table"));
+        assert_eq!(up, [format!("rename key {old} {new}")]);
+        assert_eq!(down, [format!("rename key {new} {old}")]);
+    }
+}
+on_every_engine!(a_key_given_another_name_is_renamed);
+
+// A given name holds no table name: renaming the table leaves it alone.
+fn a_named_key_keeps_its_name_when_its_table_is_renamed(engine: &TestEngine) {
+    let dir = TempDir::new();
+    let model = |table: &str| {
+        format!(
+            r#"model! {{ Post, table: {table}, pk: id => i32, {{ author_id: int [required] }}, relations: {{ belongs_to: users via author_id [cascade] as "by_author" }} }}"#
+        )
+    };
+    let (entities, path) = applied_models(
+        &dir,
+        &[("users", USERS), ("post", &model(r#""posts""#))],
+        engine,
+    );
+    let renamed = model(r#""articles", changed_from: "posts""#);
+    write_and_run(&entities, &path, &[("post", &renamed)], false, engine);
+    let (up, _) = both(&migration(&path, "alter_articles_table"));
+    assert_eq!(up[0], "rename table posts articles");
+    assert!(up.iter().all(|step| !step.contains("key")), "{up:?}");
+}
+on_every_engine!(a_named_key_keeps_its_name_when_its_table_is_renamed);
+
+// ── A primary key of several columns ─────────────────────────────────────────
+
+fn day_stats(key: &str, more: &str) -> String {
+    format!(
+        r#"model! {{ DayStat, table: "day_stats", columns: camelCase, pk: ({key}), {{ day: date [required], guild_id: text [required], total: int [required]{more} }}, relations: {{ belongs_to: owner via guild_id [cascade] }} }}"#
+    )
+}
+
+const GUILDS: &str =
+    r#"model! { Owner, table: "guilds", pk: id => string, { name: text [required] } }"#;
+
+// The key is the table's, in the order the model gives; its first column
+// needs no index of its own for the foreign key. The snapshot keeps it: the
+// next run has nothing to do.
+fn a_key_of_several_columns_is_created_and_read_back(engine: &TestEngine) {
+    let dir = TempDir::new();
+    let stats = day_stats("guild_id, day", "");
+    let models = [("owner", GUILDS), ("day_stat", stats.as_str())];
+    let (entities, path) = applied_models(&dir, &models, engine);
+    let create = migration(&path, "create_day_stats_table");
+    assert!(
+        create.contains(
+            r#".primary_key(Index::create().col(Alias::new("guildId")).col(Alias::new("day")))"#
+        ),
+        "{create}"
+    );
+    assert!(!create.contains("auto_increment"), "{create}");
+    assert!(!create.contains("idx_day_stats"), "{create}");
+
+    let before = written(&path);
+    write_and_run(&entities, &path, &models, false, engine);
+    assert_eq!(written(&path), before);
+
+    // A change beside the key is migrated alone.
+    let wider = day_stats("guild_id, day", ", note: text [nullable]");
+    write_and_run(&entities, &path, &[("day_stat", &wider)], false, engine);
+    let (up, _) = both(&migration(&path, "alter_day_stats_table"));
+    assert_eq!(up, ["add note"]);
+}
+on_every_engine!(a_key_of_several_columns_is_created_and_read_back);
+
+// A foreign key on another column of the key has its index: the key's own
+// starts with the first.
+fn a_foreign_key_further_in_the_key_has_its_index(engine: &TestEngine) {
+    let dir = TempDir::new();
+    let stats = day_stats("day, guild_id", "");
+    let (_, path) = applied_models(
+        &dir,
+        &[("owner", GUILDS), ("day_stat", stats.as_str())],
+        engine,
+    );
+    let create = migration(&path, "create_day_stats_table");
+    assert!(create.contains("idx_day_stats_guildId"), "{create}");
+}
+on_every_engine!(a_foreign_key_further_in_the_key_has_its_index);
+
+// Its columns, their order, or a column of its own instead: a primary key
+// that changes is refused, forced or not, and nothing is written.
+fn a_changed_key_of_several_columns_is_refused(engine: &TestEngine) {
+    for (key, now) in [
+        ("day, guild_id", "day (Date), guildId (String)"),
+        (
+            "guild_id, day, total",
+            "guildId (String), day (Date), total (Integer)",
+        ),
+        ("", "id (Integer)"),
+    ] {
+        let dir = TempDir::new();
+        let model = day_stats("guild_id, day", "");
+        let (entities, path) =
+            applied_models(&dir, &[("owner", GUILDS), ("day_stat", &model)], engine);
+        let before = written(&path);
+        let changed = match key {
+            "" => model.replace("pk: (guild_id, day)", "pk: id => i32"),
+            _ => day_stats(key, ""),
+        };
+        fs::write(format!("{entities}/day_stat.rs"), changed).unwrap();
+        for force in [false, true] {
+            let error = run_on(&entities, &path, force, engine).unwrap_err();
+            assert_eq!(
+                error.to_string(),
+                tf(
+                    runique_i18n::keys::cli::makemigrations::error::PRIMARY_KEY_CHANGED,
+                    &[&format!(
+                        "  day_stats: guildId (String), day (Date) -> {now}"
+                    )]
+                )
+            );
+            assert_eq!(written(&path), before);
+        }
+    }
+}
+on_every_engine!(a_changed_key_of_several_columns_is_refused);
+
+// ── A foreign key of several columns ─────────────────────────────────────────
+
+/// A member, known by its guild and its user together: `user` is the field of
+/// the second, `meta` what makes the group unique.
+fn members(user: &str, meta: &str) -> String {
+    format!(
+        r#"model! {{ Member, table: "members", columns: camelCase, pk: id => i32, {{ guild_id: text [required], {user}: text [required] }}, meta: {{ {meta} }} }}"#
+    )
+}
+
+const TOGETHER: &str = r#"unique_together: [(guild_id, user_id) as "members_key"]"#;
+
+fn battles(relation: &str) -> String {
+    format!(
+        r#"model! {{ Battle, table: "battles", columns: camelCase, pk: id => i32, {{ guild_id: text [required], player_id: text [required] }}, relations: {{ {relation} }} }}"#
+    )
+}
+
+const BATTLE_KEY: &str =
+    "belongs_to: member via (guild_id, player_id) to (guild_id, user_id) [cascade, cascade]";
+
+const TWO_COLUMNS: &str = r#".from(Alias::new("battles"), Alias::new("guildId"))
+                            .from_col(Alias::new("playerId"))
+                            .to(Alias::new("members"), Alias::new("guildId"))
+                            .to_col(Alias::new("userId"))
+                            .on_delete(ForeignKeyAction::Cascade)"#;
+
+// The key is in the table, each column beside the one it refers to, after the
+// table it points to; the snapshot keeps it, so the next run has nothing to do.
+fn a_key_of_several_columns_goes_with_its_table(engine: &TestEngine) {
+    let dir = TempDir::new();
+    let (member, battle) = (members("user_id", TOGETHER), battles(BATTLE_KEY));
+    let models = [("battle", battle.as_str()), ("member", member.as_str())];
+    let (entities, path) = applied_models(&dir, &models, engine);
+    assert_eq!(
+        written(&path),
+        ["create_members_table", "create_battles_table"]
+    );
+    let create = migration(&path, "create_battles_table");
+    assert!(create.contains(TWO_COLUMNS), "{create}");
+    assert!(
+        create.contains(r#".name("battles_guildId_playerId_members_fkey")"#),
+        "{create}"
+    );
+    assert!(create.contains("idx_battles_guildId_playerId"), "{create}");
+
+    let before = written(&path);
+    write_and_run(&entities, &path, &models, false, engine);
+    assert_eq!(written(&path), before);
+}
+on_every_engine!(a_key_of_several_columns_goes_with_its_table);
+
+// Added to a table that stays, then taken away, with its way back each time.
+fn a_key_of_several_columns_is_added_and_removed(engine: &TestEngine) {
+    let dir = TempDir::new();
+    let (without, with) = (battles(""), battles(BATTLE_KEY));
+    let member = members("user_id", TOGETHER);
+    let (entities, path) =
+        applied_models(&dir, &[("member", &member), ("battle", &without)], engine);
+    write_and_run(&entities, &path, &[("battle", &with)], true, engine);
+    let added = migration(&path, "alter_battles_table");
+    let (up, down) = both(&added);
+    assert_eq!(
+        up,
+        [
+            "add index idx_battles_guildId_playerId",
+            "add key battles_guildId_playerId_members_fkey"
+        ]
+    );
+    assert_eq!(
+        down,
+        [
+            "drop key battles_guildId_playerId_members_fkey",
+            "drop index idx_battles_guildId_playerId"
+        ]
+    );
+    assert_eq!(
+        added
+            .matches(r#".from_col(Alias::new("playerId"))"#)
+            .count(),
+        2
+    );
+    assert_eq!(added.matches(r#".to_col(Alias::new("userId"))"#).count(), 2);
+
+    let dir = TempDir::new();
+    let (entities, path) = applied_models(&dir, &[("member", &member), ("battle", &with)], engine);
+    write_and_run(&entities, &path, &[("battle", &without)], true, engine);
+    let (back_up, back_down) = both(&migration(&path, "alter_battles_table"));
+    assert_eq!((back_up, back_down), (down, up));
+}
+on_every_engine!(a_key_of_several_columns_is_added_and_removed);
+
+// The primary key of several fields is what a key of several refers to.
+fn a_key_may_refer_to_a_primary_key_of_several_columns(engine: &TestEngine) {
+    let dir = TempDir::new();
+    let member = members("user_id", "").replace("pk: id => i32", "pk: (guild_id, user_id)");
+    let (_, path) = applied_models(
+        &dir,
+        &[("member", &member), ("battle", &battles(BATTLE_KEY))],
+        engine,
+    );
+    let create = migration(&path, "create_battles_table");
+    assert!(create.contains(TWO_COLUMNS), "{create}");
+}
+on_every_engine!(a_key_may_refer_to_a_primary_key_of_several_columns);
+
+// A table that points to a group of its own takes its key once the index of
+// the group is there, except on SQLite, which takes it with the table. With
+// a primary key, the group is there with the table.
+fn a_key_to_a_group_of_its_own_table_comes_after_its_index(engine: &TestEngine) {
+    let node = |pk: &str, meta: &str| {
+        format!(
+            r#"model! {{ Node, table: "nodes", pk: {pk}, {{ tree: int [required], number: int [required], parent: int [nullable] }}, relations: {{ belongs_to: node via (tree, parent) to (tree, number) [cascade] }}, meta: {{ {meta} }} }}"#
+        )
+    };
+    for (pk, meta, up_steps, down_steps) in [
+        (
+            "id => i32",
+            r#"unique_together: [(tree, number) as "nodes_key"]"#,
+            vec![
+                "create table nodes",
+                "add index nodes_key",
+                "add index idx_nodes_tree_parent",
+                "add cycle key nodes_tree_parent_nodes_fkey",
+            ],
+            vec![
+                "drop cycle key nodes_tree_parent_nodes_fkey",
+                "drop table nodes",
+            ],
+        ),
+        (
+            "(tree, number)",
+            "",
+            vec!["create table nodes", "add index idx_nodes_tree_parent"],
+            vec!["drop table nodes"],
+        ),
+    ] {
+        let dir = TempDir::new();
+        let (entities, path) = project(&dir);
+        write_and_run(
+            &entities,
+            &path,
+            &[("node", &node(pk, meta))],
+            false,
+            engine,
+        );
+        let (up, down) = both(&migration(&path, "create_nodes_table"));
+        assert_eq!((up, down), (strings(&up_steps), strings(&down_steps)));
+    }
+}
+on_every_engine!(a_key_to_a_group_of_its_own_table_comes_after_its_index);
+
+// The database follows a renamed column in the keys that point to it: the
+// key is neither removed nor added.
+fn a_key_follows_the_renamed_columns_of_its_target(engine: &TestEngine) {
+    let dir = TempDir::new();
+    let (entities, path) = applied_models(
+        &dir,
+        &[
+            ("member", &members("user_id", TOGETHER)),
+            ("battle", &battles(BATTLE_KEY)),
+        ],
+        engine,
+    );
+    let renamed = members("person_id", &TOGETHER.replace("user_id", "person_id")).replace(
+        "person_id: text [",
+        r#"person_id: text [changed_from: "userId", "#,
+    );
+    let key = BATTLE_KEY.replace("(guild_id, user_id)", "(guild_id, person_id)");
+    write_and_run(
+        &entities,
+        &path,
+        &[("member", &renamed), ("battle", &battles(&key))],
+        false,
+        engine,
+    );
+    let (up, _) = both(&migration(&path, "alter_members_table"));
+    assert_eq!(up, ["rename column userId personId"]);
+    assert!(!written(&path).contains(&"alter_battles_table".to_string()));
+}
+on_every_engine!(a_key_follows_the_renamed_columns_of_its_target);
+
+// A model that names what its target doesn't have, or doesn't keep unique
+// together, in that order, is refused before anything is written.
+fn a_key_to_columns_that_name_no_row_is_refused(engine: &TestEngine) {
+    use runique_i18n::keys::cli::makemigrations::error;
+    let key = BATTLE_KEY;
+    let not_unique = |to: &str| {
+        tf(
+            error::BELONGS_TO_COLUMNS_NOT_UNIQUE,
+            &["battles", "member", "(guildId, playerId)", to, "member"],
+        )
+    };
+    for (relation, meta, expected) in [
+        (
+            key.replace("user_id)", "nobody)"),
+            TOGETHER,
+            tf(
+                error::BELONGS_TO_COLUMN_UNKNOWN,
+                &[
+                    "battles",
+                    "member",
+                    "(guildId, playerId)",
+                    "member",
+                    "nobody",
+                ],
+            ),
+        ),
+        (key.to_string(), "", not_unique("(guild_id, user_id)")),
+        (
+            key.to_string(),
+            "indexes: [(guild_id, user_id)]",
+            not_unique("(guild_id, user_id)"),
+        ),
+        (
+            key.replace("(guild_id, user_id)", "(user_id, guild_id)"),
+            TOGETHER,
+            not_unique("(user_id, guild_id)"),
+        ),
+    ] {
+        let dir = TempDir::new();
+        let (entities, path) = project(&dir);
+        let models = [
+            ("member", members("user_id", meta)),
+            ("battle", battles(&relation)),
+        ];
+        for (file, model) in &models {
+            fs::write(format!("{entities}/{file}.rs"), model).unwrap();
+        }
+        let before = written(&path);
+        let error = run_on(&entities, &path, true, engine).unwrap_err();
+        assert_eq!(error.to_string(), expected);
+        assert_eq!(written(&path), before);
+    }
+}
+on_every_engine!(a_key_to_columns_that_name_no_row_is_refused);
+
+// The files of two tables that change run by their names: a group made
+// unique, or no more, in the same run as a key that needs it would stop the
+// migration halfway. It is refused, forced or not; one after the other, the
+// two go through.
+fn a_group_and_the_key_that_needs_it_change_one_after_the_other(engine: &TestEngine) {
+    use runique_i18n::keys::cli::makemigrations::error;
+    let (group, no_group) = (members("user_id", TOGETHER), members("user_id", ""));
+    let (key, no_key) = (battles(BATTLE_KEY), battles(""));
+    let both_at_once = |before: [&String; 2], after: [&String; 2], step: [(&str, &String); 2]| {
+        let dir = TempDir::new();
+        let (entities, path) = applied_models(
+            &dir,
+            &[("member", before[0]), ("battle", before[1])],
+            engine,
+        );
+        let files = written(&path);
+        for (file, model) in [("member", after[0]), ("battle", after[1])] {
+            fs::write(format!("{entities}/{file}.rs"), model).unwrap();
+        }
+        let error = run_on(&entities, &path, true, engine).unwrap_err();
+        assert_eq!(written(&path), files);
+
+        // The other table as it was, then as it is.
+        let unchanged = if step[0].0 == "member" {
+            before[1]
+        } else {
+            before[0]
+        };
+        fs::write(format!("{entities}/{}.rs", step[1].0), unchanged).unwrap();
+        for (file, model) in step {
+            write_and_run(&entities, &path, &[(file, model)], true, engine);
+            applied(&entities, &path, engine);
+        }
+        assert_eq!(written(&path).len(), files.len() + 2);
+        error.to_string()
+    };
+    assert_eq!(
+        both_at_once(
+            [&no_group, &no_key],
+            [&group, &key],
+            [("member", &group), ("battle", &key)]
+        ),
+        tf(
+            error::KEY_COLUMNS_NOT_UNIQUE_YET,
+            &["battles", "(guildId, userId)", "members", "members"]
+        )
+    );
+    assert_eq!(
+        both_at_once(
+            [&group, &key],
+            [&no_group, &no_key],
+            [("battle", &no_key), ("member", &no_group)]
+        ),
+        tf(
+            error::KEY_COLUMNS_STILL_USED,
+            &["battles", "(guildId, userId)", "members"]
+        )
+    );
+}
+on_every_engine!(a_group_and_the_key_that_needs_it_change_one_after_the_other);
+
 // ── Keys between new tables ──────────────────────────────────────────────────
 
 const CYCLE_A: &str = r#"model! { A, table: "a", pk: id => i32, { b_id: int [nullable] }, relations: { belongs_to: b via b_id [cascade] } }"#;

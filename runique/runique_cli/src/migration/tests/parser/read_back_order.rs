@@ -19,6 +19,7 @@ fn columns_are_read_back_in_the_order_of_the_file() {
             col_type: crate::migration::ColumnType::Integer,
             ..ParsedColumn::default()
         }),
+        key_columns: vec![],
         columns: vec![
             column("zeta"),
             column("alpha"),

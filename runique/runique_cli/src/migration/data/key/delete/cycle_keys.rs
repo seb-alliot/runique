@@ -1,9 +1,5 @@
 use crate::migration::{
-    data::{
-        by_manager,
-        key::{drop_statement, fk_constraint_name},
-        unless_sqlite,
-    },
+    data::{by_manager, key::drop_statement, unless_sqlite},
     types::ParsedFk,
 };
 
@@ -13,7 +9,7 @@ pub(crate) fn cycle_keys(keys: &[(&str, &ParsedFk)]) -> String {
     let keys: String = keys
         .iter()
         .map(|(from_table, key)| {
-            let name = fk_constraint_name(from_table, &key.from_column, &key.to_table);
+            let name = key.name_in(from_table);
             by_manager(
                 "drop_foreign_key",
                 &drop_statement(from_table, &name, "                    "),

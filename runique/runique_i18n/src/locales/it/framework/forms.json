@@ -73,6 +73,7 @@
     "image_too_tall": "Immagine troppo alta, altezza massima: {} px",
     "slug_unicode_invalid": "Sono consentiti solo lettere, numeri, trattini e underscore",
     "unique_field_taken": "Questo {} è già utilizzato.",
+    "unique_fields_taken": "Esiste già una riga con gli stessi valori per: {}.",
     "unique_value_taken": "Il valore del campo '{}' è già utilizzato.",
     "unique_constraint_violated": "È stata violata una restrizione di unicità.",
     "db": "Il database ha rifiutato la registrazione.",

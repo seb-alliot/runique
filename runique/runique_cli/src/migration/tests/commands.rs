@@ -343,6 +343,7 @@ fn schema(table: &str, fks: &[&str]) -> ParsedSchema {
             col_type: crate::migration::ColumnType::Integer,
             ..ParsedColumn::default()
         }),
+        key_columns: vec![],
         columns: vec![ParsedColumn {
             name: "title".into(),
             col_type: crate::migration::ColumnType::String,
@@ -355,8 +356,10 @@ fn schema(table: &str, fks: &[&str]) -> ParsedSchema {
                 from_column: format!("{to}_id"),
                 to_table: (*to).to_string(),
                 to_column: "id".into(),
+                more_columns: Vec::new(),
                 on_delete: crate::migration::FkAction::Cascade,
                 on_update: crate::migration::FkAction::NoAction,
+                name: None,
             })
             .collect(),
         indexes: vec![],
@@ -637,8 +640,10 @@ fn identifier_lengths_at_the_postgres_limit() {
         to_table: "x".repeat(len - "t_c__fkey".len()),
         from_column: "c".into(),
         to_column: "id".into(),
+        more_columns: Vec::new(),
         on_delete: crate::migration::FkAction::Cascade,
         on_update: crate::migration::FkAction::NoAction,
+        name: None,
     };
     let index = |len: usize| crate::migration::types::ParsedIndex {
         name: "i".repeat(len),
@@ -3746,8 +3751,10 @@ fn a_table_that_keeps_its_name_only_renames_its_keys_to_a_renamed_one() {
                 from_column: "shop_id".into(),
                 to_table: "bakery".into(),
                 to_column: "id".into(),
+                more_columns: Vec::new(),
                 on_delete: crate::migration::FkAction::Cascade,
                 on_update: crate::migration::FkAction::NoAction,
+                name: None,
             },
             schema("product", &["owner"]).foreign_keys[0].clone(),
         ],

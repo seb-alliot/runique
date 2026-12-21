@@ -73,6 +73,43 @@ The `runique` command follows the same feature: `makemigrations` and `migration 
 
 Use `big-pk` when you expect more than ~2 billion rows in a table, or when you need to interoperate with an existing schema using `BIGINT` primary keys. Use `pk-uuid` for non-sequential identifiers (multi-tenant setups, client-side generation, exposing ids publicly without leaking row volume).
 
+### Key of several fields
+
+When no single column names a row, the key is made of several fields of the model, named in
+parentheses:
+
+```rust
+model! {
+    DayStat,
+    table: "day_stats",
+    pk: (guild_id, day),
+    {
+        guild_id: text [required],
+        day:      date [required],
+        messages: int [required],
+    }
+}
+```
+
+`guild_id` may repeat, and so may `day`, never both together. The database gets one primary key,
+`PRIMARY KEY (guild_id, day)`, and no `id` column.
+
+- **The fields** are declared in the block like the others, with their options. Their order in
+  `pk:` is the one of the key, in the database and in Rust:
+  `Entity::find_by_id(("111".to_string(), day))`.
+- **2 to 12 fields**, not `nullable`, of type `text`, `email`, `url`, `slug`, `char`, `i8`, `i16`,
+  `int`, `bigint`, `u32`, `u64`, `uuid`, `date`, `choice` or `radio`.
+- **On create**, each field without a `default` must be given its value: Runique makes none up, and
+  the insert is refused without it. The key never changes afterwards: forms and the admin show it
+  locked.
+- **In a route**, there is one parameter per field: `{stat_guild_id}` and `{stat_day}` for the form
+  `"stat"`. If one is missing, the row is "not found" and nothing is created.
+- **In the admin**, the address of a row joins the values (`111~2026-12-20`), and each field of the
+  key has its rights, like any other column.
+- **Refused with such a key**: a list field (`checkbox`, `multichoice`), `has_many`, `has_one` and
+  `many_to_many` in that model. They name a row by a single column. Another model points to it by
+  naming the whole key: see [`belongs_to` on several columns](#belongs_to-on-several-columns).
+
 ### `Pk` on a regular field (not just the primary key)
 
 The `Pk` keyword can also be used on an **ordinary FK field**, not only in `pk: id => Pk`.
@@ -113,7 +150,7 @@ column fixed as `bigint`/`int`/`uuid` must be updated manually if you switch fea
 > (`pk-uuid` ↔ any integer type). Pick one mode at project start.
 >
 > `makemigrations` doesn't migrate a primary key. If the name or the type of the key of a table
-> already applied changes (in the model, or through the feature for a key written `Pk`), the
+> already applied changes, or the fields of a key of several and their order (in the model, or through the feature for a key written `Pk`), the
 > command stops, lists the tables concerned (`users: id (Integer) -> id (Uuid)`) and writes
 > nothing, with or without `--force`. Put the former key back to go on.
 
@@ -622,7 +659,7 @@ two for `many_to_many`.
 
 ### `belongs_to`: the foreign key
 
-`belongs_to: target via column [on_delete, on_update]` is the **only** way to declare a foreign
+`belongs_to: target via column [on_delete, on_update] as "name"` is the **only** way to declare a foreign
 key. It produces both the SQL constraint and the SeaORM relation:
 
 - **`target`** is the module of the target entity (the file `target.rs` in `src/entities/`) or
@@ -641,14 +678,65 @@ key. It produces both the SQL constraint and the SeaORM relation:
   required: without it, a compile error. Without an `ON UPDATE` action, it is `no_action`. An unknown action is a
   compile error, and `set_null` requires a `nullable` column.
 - **Index**: `makemigrations` creates an index `idx_<table>_<column>` on every `belongs_to`
-  column, as Django does, unless the column is the primary key, already `unique` or leads an
+  column, as Django does, unless the column is the primary key or its first field, already `unique` or leads an
   index declared in `meta`.
+- **Name**: `as "name"`, optional, gives the constraint the written name, as is. Without it, it is
+  called `<table>_<column>_<target table>_fkey`. It serves a database whose keys already have a
+  name, or a built name over PostgreSQL's 63 characters. It follows the rule of index names: 1 to
+  63 letters, digits or underscores, with no digit first. Adding it, changing it or removing it
+  renames the key in the database; renaming a table leaves it alone.
 - **Cycles**: two new tables referencing each other are handled. On SQLite, the key stays in the
   `CREATE TABLE`; on Postgres and MySQL, the one closing the cycle is added by an `ALTER TABLE`
   once the other table exists.
 
 > Since 3.0, the former `fk(table.col, action)` field option no longer exists: it is a compile
 > error pointing to `belongs_to`.
+
+### `belongs_to` on several columns
+
+When a row is only known by several columns together, the `belongs_to` names them in parentheses,
+and `to (…)` gives the ones of the target:
+
+```rust
+// member.rs
+model! {
+    Member,
+    table: "members",
+    pk: id => Pk,
+    {
+        guild_id: text [required],
+        user_id:  text [required],
+    },
+    meta: {
+        unique_together: [(guild_id, user_id)],
+    }
+}
+
+// battle.rs
+relations: {
+    belongs_to: Member via (guild_id, player_id) to (guild_id, user_id) [cascade],
+}
+```
+
+Each column goes with the one of the same rank: `guild_id` refers to `guild_id` of `Member`,
+`player_id` to `user_id`. The database gets a single foreign key.
+
+- **2 to 12 columns**, as many on both sides, written by the name of their field. `to` is required
+  here, and refused with a single column, which always refers to the primary key.
+- **The columns of `to`** are the [primary key](#key-of-several-fields) of the target or one of its
+  `unique_together`, in the same order. Otherwise `makemigrations` stops and says so. A table of the
+  framework can't be the target.
+- **Actions and name** are written as for one column. `set_null` empties them all: they must all be
+  `nullable`. If one of them is empty, the row points to nothing.
+- **The index and the default name** join the columns: `idx_battles_guild_id_player_id` and
+  `battles_guild_id_player_id_members_fkey`.
+- **In Rust**, so does the variant: `Relation::GuildIdPlayerId`. `find_related(member::Entity)` works
+  as usual. `has_many` and `has_one` take a single column: they don't follow this relation the
+  other way.
+- **Two migrations** when both tables already exist: create the `unique_together` first, then the
+  `belongs_to`. To remove them, the other way round. `makemigrations` refuses to do both at once.
+- **Renaming a column it refers to**: the key follows, provided the `unique_together` has a name
+  (`as "…"`). Without one, its index changes name with the column, and `makemigrations` refuses.
 
 ### `has_many` and `has_one`: the reverse of a `belongs_to`
 

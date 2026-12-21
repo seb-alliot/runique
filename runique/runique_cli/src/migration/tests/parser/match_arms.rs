@@ -250,8 +250,10 @@ fn only_belongs_to_makes_a_foreign_key() {
             from_column: "owner_id".into(),
             to_table: "account".into(),
             to_column: "id".into(),
+            more_columns: Vec::new(),
             on_delete: FkAction::Cascade,
             on_update: FkAction::SetNull,
+            name: None,
         }]
     );
 
@@ -290,8 +292,10 @@ fn a_belongs_to_on_the_primary_key_adds_no_index() {
             from_column: "guildId".into(),
             to_table: "guild".into(),
             to_column: "id".into(),
+            more_columns: Vec::new(),
             on_delete: FkAction::Cascade,
             on_update: FkAction::Cascade,
+            name: None,
         }]
     );
     assert!(schema.indexes.is_empty());
@@ -653,8 +657,10 @@ fn fk(
         from_column: from.into(),
         to_table: to_table.into(),
         to_column: to_column.into(),
+        more_columns: Vec::new(),
         on_delete,
         on_update,
+        name: None,
     }
 }
 

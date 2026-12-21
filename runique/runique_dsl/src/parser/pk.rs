@@ -1,14 +1,15 @@
-//! `pk: name => type` primary key declaration parsing.
+//! `pk: name => type` and `pk: (field, field)`: the primary key.
 use std::cell::Cell;
 
 use runique_i18n::keys::crates::dsl::error;
 use syn::{
     Ident, Result, Token,
     parse::{Parse, ParseStream},
+    punctuated::Punctuated,
 };
 
 use crate::{
-    ast::{PkDef, PkType},
+    ast::{FormFieldAttr, FormFieldDecl, FormFieldType, KeyDef, PkDef, PkType, RelationDef},
     message::say,
 };
 
@@ -87,6 +88,108 @@ impl Parse for PkDef {
             ty,
         })
     }
+}
+
+/// How many fields may make a key together: SeaORM reads up to twelve.
+pub(super) const KEY_FIELDS: std::ops::RangeInclusive<usize> = 2..=12;
+
+impl Parse for KeyDef {
+    fn parse(input: ParseStream) -> Result<Self> {
+        if !input.peek(syn::token::Paren) {
+            return PkDef::parse(input).map(KeyDef::One);
+        }
+        // (guild_id, date_key)
+        let content;
+        let parens = syn::parenthesized!(content in input);
+        let fields: Vec<Ident> = Punctuated::<Ident, Token![,]>::parse_terminated(&content)?
+            .into_iter()
+            .collect();
+        if !KEY_FIELDS.contains(&fields.len()) {
+            return Err(syn::Error::new(
+                parens.span.join(),
+                say(error::PK_FIELD_COUNT, &[&fields.len()]),
+            ));
+        }
+        for (i, field) in fields.iter().enumerate() {
+            if fields[..i].contains(field) {
+                return Err(syn::Error::new(
+                    field.span(),
+                    say(error::PK_FIELD_TWICE, &[field]),
+                ));
+            }
+        }
+        Ok(KeyDef::Several(fields))
+    }
+}
+
+/// Whether a field of this type can be part of a key: compared exactly,
+/// indexed by the three engines, and written in a URL.
+fn may_be_in_a_key(ty: FormFieldType) -> bool {
+    use FormFieldType::*;
+    matches!(
+        ty,
+        Text | Email
+            | Url
+            | Slug
+            | Char
+            | Int
+            | Bigint
+            | I8
+            | I16
+            | U32
+            | U64
+            | Uuid
+            | Date
+            | Choice
+            | Radio
+    )
+}
+
+/// Refuses a key of several fields one of which is not a declared field, may
+/// be NULL or has a type no key takes; and beside such a key, what refers to
+/// a row by one column: a list field, the reverse of a `belongs_to`.
+pub(super) fn validate_key(
+    key: &KeyDef,
+    fields: &[FormFieldDecl],
+    lists: &[FormFieldDecl],
+    relations: &[RelationDef],
+) -> Result<()> {
+    let KeyDef::Several(names) = key else {
+        return Ok(());
+    };
+    for name in names {
+        let refused = |key: &'static str| Err(syn::Error::new(name.span(), say(key, &[name])));
+        let Some(field) = fields.iter().find(|f| f.name == *name) else {
+            return refused(error::PK_UNKNOWN_FIELD);
+        };
+        if field
+            .attrs
+            .iter()
+            .any(|a| matches!(a, FormFieldAttr::Nullable))
+        {
+            return refused(error::PK_FIELD_NULLABLE);
+        }
+        if !may_be_in_a_key(field.field_type) {
+            return refused(error::PK_FIELD_TYPE);
+        }
+    }
+    let by_one_column = lists
+        .iter()
+        .map(|list| &list.name)
+        .chain(relations.iter().filter_map(|rel| match rel {
+            RelationDef::BelongsTo { .. } => None,
+            RelationDef::HasMany { as_name, .. } | RelationDef::HasOne { as_name, .. } => {
+                Some(as_name)
+            }
+            RelationDef::ManyToMany { model, .. } => Some(model),
+        }));
+    if let Some(name) = by_one_column.into_iter().next() {
+        return Err(syn::Error::new(
+            name.span(),
+            say(error::PK_SEVERAL_FIELDS_POINTED_AT, &[name]),
+        ));
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -211,5 +314,116 @@ mod tests {
     #[test]
     fn missing_arrow_rejected() {
         assert!(parse("id i32").is_err());
+    }
+
+    fn model(pk: &str, fields: &str, rest: &str) -> Result<crate::ast::ModelInput> {
+        syn::parse_str(&format!(
+            r#"Stat, table: "stats", columns: camelCase, pk: {pk}, enums: {{ Kind: [A, B] }}, {{ {fields} }}, {rest}"#
+        ))
+    }
+
+    fn refusal(pk: &str, fields: &str, rest: &str) -> String {
+        match model(pk, fields, rest) {
+            Ok(_) => panic!("`{pk}` {{ {fields} }} {rest} was accepted"),
+            Err(error) => error.to_string(),
+        }
+    }
+
+    const FIELDS: &str = r#"guild_id: Pk [required], hits: int [required], date_key: date [required], page: text [default: ""], kind: choice [enum(Kind), required], tags: textarea [nullable]"#;
+
+    #[test]
+    fn a_key_is_made_of_declared_fields_in_its_own_order() {
+        let model = model("(guild_id, kind, date_key, page)", FIELDS, "").unwrap();
+        assert!(model.pk.one().is_none());
+        assert!(model.key_is_given());
+        let names: Vec<String> = model.key_fields().map(|f| f.name.to_string()).collect();
+        assert_eq!(names, ["guild_id", "kind", "date_key", "page"]);
+        let columns: Vec<String> = model.key_fields().map(|f| f.column.clone()).collect();
+        assert_eq!(columns, ["guildId", "kind", "dateKey", "page"]);
+        // They stay fields of the model, where it declares them.
+        assert_eq!(model.fields[1].name, "hits");
+        assert!(!model.is_key_field(&model.fields[1]));
+        assert!(model.is_key_field(&model.fields[2]));
+    }
+
+    #[test]
+    fn a_key_takes_two_to_twelve_fields() {
+        for (key, count) in [("()", 0), ("(guild_id)", 1)] {
+            assert_eq!(
+                refusal(key, FIELDS, ""),
+                say(error::PK_FIELD_COUNT, &[&count])
+            );
+        }
+        let names: Vec<String> = (0..13).map(|i| format!("f{i}")).collect();
+        let fields: Vec<String> = names
+            .iter()
+            .map(|n| format!("{n}: int [required]"))
+            .collect();
+        let key = |count: usize| format!("({})", names[..count].join(", "));
+        assert!(model(&key(12), &fields.join(", "), "").is_ok());
+        assert_eq!(
+            refusal(&key(13), &fields.join(", "), ""),
+            say(error::PK_FIELD_COUNT, &[&13])
+        );
+    }
+
+    #[test]
+    fn a_field_no_key_can_hold_is_refused() {
+        for (key, reason, name) in [
+            ("(guild_id, guild_id)", error::PK_FIELD_TWICE, "guild_id"),
+            ("(guild_id, user_id)", error::PK_UNKNOWN_FIELD, "user_id"),
+            ("(guild_id, tags)", error::PK_FIELD_NULLABLE, "tags"),
+        ] {
+            assert_eq!(refusal(key, FIELDS, ""), say(reason, &[&name]), "{key}");
+        }
+        for ty in ["float", "bool", "textarea", "json", "datetime"] {
+            let fields = format!("guild_id: Pk [required], at: {ty} [required]");
+            assert_eq!(
+                refusal("(guild_id, at)", &fields, ""),
+                say(error::PK_FIELD_TYPE, &[&"at"]),
+                "{ty}"
+            );
+        }
+    }
+
+    // Its own `belongs_to` goes through one of its fields, as any other.
+    #[test]
+    fn what_points_at_one_column_is_refused_beside_several() {
+        let key = "(guild_id, date_key)";
+        assert!(
+            model(
+                key,
+                FIELDS,
+                "relations: { belongs_to: guild via guild_id [cascade] }"
+            )
+            .is_ok()
+        );
+        for (fields, relations, name) in [
+            (
+                FIELDS,
+                "relations: { has_many: hit via stat_id as all_hits }",
+                "all_hits",
+            ),
+            (
+                FIELDS,
+                "relations: { has_one: hit via stat_id as last_hit }",
+                "last_hit",
+            ),
+            (
+                FIELDS,
+                "relations: { many_to_many: tag through stat_tag linked tag_id }",
+                "tag",
+            ),
+            (
+                "guild_id: Pk [required], date_key: date [required], kinds: checkbox [enum(Kind)]",
+                "",
+                "kinds",
+            ),
+        ] {
+            assert_eq!(
+                refusal(key, fields, relations),
+                say(error::PK_SEVERAL_FIELDS_POINTED_AT, &[&name])
+            );
+        }
     }
 }

@@ -1,8 +1,6 @@
 //! What `save` / `delete` and the gate's `save_as` share: the row read from
 //! the URL, and where a refused write's reasons go.
-use std::str::FromStr;
-
-use sea_orm::{ColumnTrait, DbErr, Iterable, PrimaryKeyToColumn};
+use sea_orm::DbErr;
 
 use crate::{
     auth::{
@@ -11,6 +9,7 @@ use crate::{
     },
     forms::form::Forms,
     translation::t,
+    utils::{key_fields, key_of_values},
 };
 
 /// What the handler asked: `save` (create or update, by the key) or `delete`.
@@ -29,20 +28,20 @@ pub(crate) fn row_param(name: &str, pk: &str) -> String {
 /// The row a form's write points at: the URL's `{<name>_<pk>}`; none means a
 /// create. A plain `{<pk>}` is not read: on `/articles/{id}/comment` it is the
 /// article's, and taking it for the comment's would update (or miss) comment
-/// `id` where the handler meant to add one. A key that doesn't read as the
-/// entity's key type is an error, never a create.
+/// `id` where the handler meant to add one. A key of several columns is read
+/// from one parameter each. A key that doesn't read as the entity's key type,
+/// or of which only a part is given, is an error, never a create.
 pub(crate) fn url_key<E: ModelMeta>(form: &Forms) -> Result<Option<PkOf<E>>, ()> {
-    let Some(pk) = E::PrimaryKey::iter().next() else {
+    let Some(name) = form.name else {
         return Ok(None);
     };
-    let pk = pk.into_column();
-    let text = form
-        .name
-        .and_then(|name| form.path_params.get(&row_param(name, pk.json_key())));
-    match text {
-        None => Ok(None),
-        Some(text) => PkOf::<E>::from_str(text).map(Some).map_err(|_| ()),
+    let given: Vec<String> = key_fields::<E>()
+        .filter_map(|field| form.path_params.get(&row_param(name, field)).cloned())
+        .collect();
+    if given.is_empty() {
+        return Ok(None);
     }
+    key_of_values::<E>(&given).map(Some).ok_or(())
 }
 
 /// Puts each refused column's reason on its field, for the form shown again;

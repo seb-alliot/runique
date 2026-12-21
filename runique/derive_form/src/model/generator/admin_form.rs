@@ -17,10 +17,10 @@ pub fn generate_admin_form(model: &ModelInput) -> TokenStream2 {
         .collect();
 
     // The key of the row this one belongs to: asked for like a column.
-    let given_key = model.key_is_given().then(|| {
+    let own_key = model.pk.one().filter(|_| model.key_is_given()).map(|pk| {
         let key = FormFieldDecl {
-            name: model.pk.name.clone(),
-            field_type: match model.pk.ty {
+            name: pk.name.clone(),
+            field_type: match pk.ty {
                 PkType::I32 => FormFieldType::Int,
                 PkType::I64 => FormFieldType::Bigint,
                 PkType::Uuid => FormFieldType::Uuid,
@@ -29,12 +29,14 @@ pub fn generate_admin_form(model: &ModelInput) -> TokenStream2 {
             attrs: vec![FormFieldAttr::Required],
         };
         let field = generate_form_field_decl(&key, &model.enums);
-        let name = model.pk.name.to_string();
+        let name = pk.name.to_string();
         quote! {
             #field
             form.given_key(#name);
         }
     });
+    // Those of a key of several are among the fields already.
+    let key_fields = model.pk.several().iter().map(|name| name.to_string());
 
     quote! {
         /// The model's form, always available as `{module}::Form`
@@ -50,8 +52,9 @@ pub fn generate_admin_form(model: &ModelInput) -> TokenStream2 {
 
         impl ::runique::forms::traits::runique_form::FormAccess for #form_name {
             fn register_fields(form: &mut ::runique::forms::Forms) {
-                #given_key
+                #own_key
                 #(#field_registrations)*
+                #(form.given_key(#key_fields);)*
             }
 
             fn from_form(form: ::runique::forms::Forms) -> Self {

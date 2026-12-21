@@ -59,9 +59,9 @@ pub struct Forms {
     /// The name `try_form` gave the form: `save` looks for its key under
     /// `{<name>_<pk>}` in the URL, and nowhere else.
     pub(crate) name: Option<&'static str>,
-    /// The primary key's field, when the key is given with the row: asked for
+    /// The primary key's fields, when the key is given with the row: asked for
     /// on create, shown locked on the form of a row that exists.
-    pub(crate) given_key: Option<String>,
+    pub(crate) given_key: Vec<String>,
     /// Values `add_value` gave to names that are not fields: `save` writes the
     /// ones naming a column of the entity, never filled from the request.
     pub(crate) code_values: StrMap,
@@ -313,7 +313,7 @@ impl Forms {
             honeypot_field_name: None,
             save_mode: SaveMode::Open,
             name: None,
-            given_key: None,
+            given_key: Vec::new(),
             code_values: StrMap::new(),
             server_upload_cap: None,
         }
@@ -353,24 +353,29 @@ impl Forms {
         self.lock_given_key();
     }
 
-    /// `name` is the field of the primary key, given with the row. Written by
-    /// `model!` and `#[form]` for a model whose `belongs_to` goes through its key.
+    /// `name` is a field of the primary key, given with the row. Written by
+    /// `model!` and `#[form]` for a model whose `belongs_to` goes through its
+    /// key, or whose key is made of several fields.
     #[doc(hidden)]
     pub fn given_key(&mut self, name: &str) {
-        self.given_key = Some(name.to_string());
+        if !self.given_key.iter().any(|key| key == name) {
+            self.given_key.push(name.to_string());
+        }
     }
 
     /// The URL names the row: its key is that one, shown and never read from
     /// the request.
     pub(crate) fn lock_given_key(&mut self) {
-        let (Some(name), Some(key)) = (self.name, &self.given_key) else {
+        let Some(name) = self.name else {
             return;
         };
-        if let Some(row) = self.path_params.get(&row_param(name, key))
-            && let Some(field) = self.fields.get_mut(key)
-        {
-            field.set_value(row);
-            field.set_readonly(true, None);
+        for key in &self.given_key {
+            if let Some(row) = self.path_params.get(&row_param(name, key))
+                && let Some(field) = self.fields.get_mut(key)
+            {
+                field.set_value(row);
+                field.set_readonly(true, None);
+            }
         }
     }
 

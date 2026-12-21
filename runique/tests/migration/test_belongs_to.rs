@@ -45,7 +45,7 @@ mod shelf_note {
             note: text [required],
         },
         relations: {
-            belongs_to: shelf via shelf_code [cascade, cascade],
+            belongs_to: shelf via shelf_code [cascade, cascade] as "shelf_notes_shelfCode_fkey",
         }
     }
 }
@@ -71,6 +71,20 @@ fn schema_fk_uses_the_target_table_and_primary_key() {
     assert_eq!(fk.to_column, "code");
     assert!(matches!(fk.on_delete, ForeignKeyAction::SetNull));
     assert!(matches!(fk.on_update, ForeignKeyAction::Cascade));
+}
+
+// The name `as` gives is the one of the constraint, in the relation and in
+// the schema; without it the schema has none.
+#[test]
+fn a_foreign_key_carries_the_name_it_is_given() {
+    let name = "shelf_notes_shelfCode_fkey";
+    let rel = shelf_note::Relation::ShelfCode.def();
+    assert_eq!(rel.fk_name.as_deref(), Some(name));
+    let schema = shelf_note::schema();
+    assert_eq!(schema.foreign_keys[0].name.as_deref(), Some(name));
+
+    assert_eq!(book::Relation::ShelfCode.def().fk_name, None);
+    assert_eq!(book::schema().foreign_keys[0].name, None);
 }
 
 // `Related` is what `find_related` / `find_also_related` go through.

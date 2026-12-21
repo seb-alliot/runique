@@ -20,6 +20,7 @@ mod read_text_field;
 mod render_group;
 #[cfg(test)]
 mod response_text;
+mod row_key;
 mod same_line_count;
 #[cfg(all(test, feature = "sqlite"))]
 mod sqlite_with;
@@ -53,6 +54,9 @@ pub(crate) use read_text_field::read_text_field;
 pub(crate) use render_group::render_group;
 #[cfg(test)]
 pub(crate) use response_text::response_text;
+pub(crate) use row_key::{has_several_keys, join_key, key_fields, key_of_values};
+#[cfg(feature = "admin")]
+pub(crate) use row_key::{key_in_row, key_values, read_key};
 pub use runique_atomic::private_file;
 pub(crate) use same_line_count::same_line_count;
 #[cfg(all(test, feature = "sqlite"))]

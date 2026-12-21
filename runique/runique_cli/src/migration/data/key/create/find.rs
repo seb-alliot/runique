@@ -9,9 +9,9 @@ use crate::migration::{
     utils::not_in,
 };
 
-/// The keys the model has and the snapshot has not, once the `tables` of
-/// the run and the `columns` of the table are renamed: a key that only
-/// changes its name is not created.
+/// The keys the model has and the snapshot has not, once the `tables` and
+/// the `columns` of the run are renamed: a key that only changes its name is
+/// not created.
 pub(crate) fn find(
     previous: &ParsedSchema,
     current: &ParsedSchema,
@@ -21,7 +21,7 @@ pub(crate) fn find(
     let kept: Vec<ParsedFk> = previous
         .foreign_keys
         .iter()
-        .filter_map(|key| key_now(key, tables, columns))
+        .filter_map(|key| key_now(key, &current.table_name, tables, columns))
         .collect();
     not_in(&current.foreign_keys, &kept, key_identity)
         .into_iter()

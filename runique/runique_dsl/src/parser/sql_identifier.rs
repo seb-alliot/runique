@@ -82,3 +82,15 @@ pub(crate) fn validate_index_name(lit: &LitStr) -> Result<()> {
     }
     Ok(())
 }
+
+/// Same rule for the name `as` gives the foreign key of a `belongs_to`.
+pub(crate) fn validate_key_name(lit: &LitStr) -> Result<()> {
+    let value = lit.value();
+    if !is_sql_identifier(&value) {
+        return Err(syn::Error::new(
+            lit.span(),
+            say(error::INVALID_KEY_NAME, &[&value]),
+        ));
+    }
+    Ok(())
+}

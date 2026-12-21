@@ -40,12 +40,15 @@ pub(crate) fn list_tables(model: &ModelInput, owner: &ParsedSchema) -> Vec<Parse
                         ..column("value", col_type(&ty, &model.enums))
                     },
                 ],
+                key_columns: Vec::new(),
                 foreign_keys: vec![ParsedFk {
                     from_column: "owner_id".to_string(),
                     to_table: owner.table_name.clone(),
                     to_column: owner_pk.name.clone(),
+                    more_columns: Vec::new(),
                     on_delete: FkAction::Cascade,
                     on_update: FkAction::NoAction,
+                    name: None,
                 }],
                 indexes: vec![
                     ParsedIndex {
@@ -137,8 +140,10 @@ mod tests {
                 from_column: "owner_id".into(),
                 to_table: "t".into(),
                 to_column: "id".into(),
+                more_columns: Vec::new(),
                 on_delete: FkAction::Cascade,
                 on_update: FkAction::NoAction,
+                name: None,
             }]
         );
         assert_eq!(

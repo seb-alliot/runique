@@ -56,7 +56,7 @@ mod tests {
             .to_string(PostgresQueryBuilder);
         assert_eq!(
             rows,
-            r#"SELECT 1 FROM "rules" WHERE CAST('BAN' AS "Sanction") = ANY("actions")"#
+            r#"SELECT 1 FROM "rules" WHERE (CAST('BAN' AS "Sanction")) = ANY("actions")"#
         );
     }
 }

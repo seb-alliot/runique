@@ -28,6 +28,14 @@ pub fn parse_model_from_source(source: &str) -> Result<Option<ParsedModel>> {
             lists: list_tables(&model, &schema),
             managed: model.meta.as_ref().is_none_or(|meta| meta.managed),
             renames: declared_renames(&model),
+            columns: model
+                .pk
+                .one()
+                .map(|pk| &pk.name)
+                .into_iter()
+                .chain(model.fields.iter().map(|field| &field.name))
+                .map(|field| (field.to_string(), model.column_of(field)))
+                .collect(),
             schema,
         }
     }))

@@ -91,7 +91,7 @@ pub use merge_extend_schemas::merge_extend_schemas;
 pub use method_names_in_expr::method_names_in_expr;
 use model_to_parsed_schema::model_to_parsed_schema;
 #[cfg(test)]
-pub(crate) use models::UnknownTarget;
+pub(crate) use models::RefusedTarget;
 pub(crate) use models::{ModelChecks, treat_models};
 pub use name_change::NameChange;
 pub use parse_enum_snapshot::parse_enum_snapshot;

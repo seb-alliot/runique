@@ -14,7 +14,7 @@ La commande `runique makemigrations` fait le pont entre vos entités Rust (`mode
 - un fichier qui n'est pas du Rust valide, ou qui déclare deux `model!{}`, est une erreur, jamais un fichier ignoré en silence ;
 - **seuls les attributs décident** : le nom d'une colonne (`created_at`, `cache_key`…) n'a aucun effet.
 
-Les cibles de `belongs_to` sont ensuite résolues comme le fait la macro : par le nom du module (le fichier `cible.rs`) ou d'une table du framework. La clé étrangère vise la vraie table et la vraie clé primaire de la cible ; une cible introuvable est une erreur. Chaque colonne de `belongs_to` reçoit un index `idx_<table>_<colonne>` (sauf si elle est déjà `unique` ou en tête d'un index de `meta`), et chaque champ liste (`multichoice` / `checkbox`) sa table `{table}_{champ}`.
+Les cibles de `belongs_to` sont ensuite résolues comme le fait la macro : par le nom du module (le fichier `cible.rs`) ou d'une table du framework. La clé étrangère vise la vraie table et la vraie clé primaire de la cible ; une cible introuvable est une erreur. Un `belongs_to` sur plusieurs colonnes vise celles que nomme `to (…)`, qui doivent être uniques ensemble dans la cible. Chaque colonne de `belongs_to` reçoit un index `idx_<table>_<colonne>` (sauf si elle est déjà `unique` ou en tête d'un index de `meta`), et chaque champ liste (`multichoice` / `checkbox`) sa table `{table}_{champ}`.
 
 ### Phase 2 : diff et snapshots
 
@@ -125,7 +125,7 @@ model! { Magasin, table: "boulangerie", changed_from: "magasin", pk: id => i32, 
 
 1. renomme la table ;
 2. recrée sous leur nouveau nom les index dont le nom contenait l'ancien (`idx_magasin_ville` devient `idx_boulangerie_ville`) : le nouveau est créé, puis l'ancien supprimé ;
-3. donne leur nouveau nom aux clés étrangères de la table (`magasin_proprietaire_id_…_fkey` devient `boulangerie_proprietaire_id_…_fkey`).
+3. donne leur nouveau nom aux clés étrangères de la table (`magasin_proprietaire_id_…_fkey` devient `boulangerie_proprietaire_id_…_fkey`). Une clé nommée par `as "nom"` garde son nom.
 
 `down` fait le chemin inverse et rend son ancien nom à la table en dernier.
 

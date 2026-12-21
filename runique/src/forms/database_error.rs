@@ -4,8 +4,8 @@
 use crate::translation::tf;
 use crate::{forms::form::Forms, translation::t};
 
-/// What a `field_of` is asked for the primary key, instead of a column: the
-/// name MySQL gives that constraint, the engines naming it each their way.
+/// The name MySQL gives the constraint of a primary key.
+#[cfg(any(feature = "sqlite", feature = "postgres", feature = "mysql"))]
 const PRIMARY_KEY: &str = "PRIMARY";
 
 /// What a driver error means for the form. The sentence is ours; the
@@ -62,15 +62,20 @@ fn unique_field(err: &sea_orm::DbErr) -> Option<String> {
     Forms::extract_field_name(db.message()).or_else(|| Forms::extract_field_name(&err.to_string()))
 }
 
-/// Whether the unique violation is the primary key's, on the engines that
-/// name the constraint and not its column: `books_pkey` on Postgres,
-/// `books.PRIMARY` on MySQL. SQLite names the column.
+/// The code SQLite gives a duplicate primary key, whose columns its message
+/// names as it does those of any unique constraint.
+#[cfg(any(feature = "sqlite", feature = "postgres", feature = "mysql"))]
+const SQLITE_PRIMARY_KEY: &str = "1555";
+
+/// Whether the unique violation is the primary key's: `books_pkey` on
+/// Postgres, `books.PRIMARY` on MySQL, a code of its own on SQLite.
 #[cfg(any(feature = "sqlite", feature = "postgres", feature = "mysql"))]
 fn violates_primary_key(err: &sea_orm::DbErr) -> bool {
-    driver_database(err)
-        .and_then(|db| db.constraint())
-        .is_some_and(|constraint| constraint.ends_with("_pkey"))
-        || unique_field(err).as_deref() == Some(PRIMARY_KEY)
+    driver_database(err).is_some_and(|db| {
+        db.constraint()
+            .is_some_and(|constraint| constraint.ends_with("_pkey"))
+            || db.code().as_deref() == Some(SQLITE_PRIMARY_KEY)
+    }) || unique_field(err).as_deref() == Some(PRIMARY_KEY)
 }
 
 impl Forms {
@@ -88,25 +93,21 @@ impl Forms {
     /// through `save` or the admin finds it under any name (`column:`,
     /// `columns:`), because its model is known there.
     pub fn database_error(&mut self, db_err: &sea_orm::DbErr) {
-        self.report_database_error(db_err, |_| None);
+        self.report_database_error(db_err, &[], |_| None);
     }
 
     /// [`database_error`](Self::database_error) for a write of `E`: a unique
     /// violation lands on the field its column belongs to, the primary key's
-    /// included when the form asks for it.
+    /// included when the form asks for it. A key of several columns is taken as
+    /// a whole: the form says so, and no field of it is blamed.
     pub(crate) fn database_error_of<E: sea_orm::EntityTrait>(&mut self, db_err: &sea_orm::DbErr) {
-        self.report_database_error(db_err, |column| {
-            if column == PRIMARY_KEY {
-                use sea_orm::{ColumnTrait, Iterable, PrimaryKeyToColumn};
-                return E::PrimaryKey::iter()
-                    .next()
-                    .map(|key| key.into_column().json_key());
-            }
-            crate::utils::field_name::<E>(column)
-        });
+        let key: Vec<&str> = crate::utils::key_fields::<E>().collect();
+        self.report_database_error(db_err, &key, |column| crate::utils::field_name::<E>(column));
     }
 
-    /// `field_of` gives the field of a column, `None` to keep the column's name.
+    /// `key` is the fields of the primary key, empty when the model isn't
+    /// known. `field_of` gives the field of a column, `None` to keep the
+    /// column's name.
     #[cfg_attr(
         not(any(feature = "sqlite", feature = "postgres", feature = "mysql")),
         allow(unused_variables)
@@ -114,6 +115,7 @@ impl Forms {
     fn report_database_error(
         &mut self,
         db_err: &sea_orm::DbErr,
+        key: &[&'static str],
         field_of: impl Fn(&str) -> Option<&'static str>,
     ) {
         if let sea_orm::DbErr::Custom(message) = db_err {
@@ -123,7 +125,7 @@ impl Forms {
         tracing::warn!(error = %db_err, "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::FORM_DATABASE_ERROR));
         #[cfg(any(feature = "sqlite", feature = "postgres", feature = "mysql"))]
         match classify_driver(db_err) {
-            Violation::Unique => self.push_unique(db_err, field_of),
+            Violation::Unique => self.push_unique(db_err, key, field_of),
             Violation::ForeignKey => self
                 .errors
                 .push(t(runique_i18n::keys::framework::forms::error::DB_FOREIGN_KEY).into_owned()),
@@ -146,11 +148,23 @@ impl Forms {
     fn push_unique(
         &mut self,
         db_err: &sea_orm::DbErr,
+        key: &[&'static str],
         field_of: impl Fn(&str) -> Option<&'static str>,
     ) {
-        if violates_primary_key(db_err)
-            && let Some(key) = field_of(PRIMARY_KEY)
-            && let Some(form_field) = self.fields.get_mut(key)
+        let key = match violates_primary_key(db_err) {
+            true => key,
+            false => &[],
+        };
+        if key.len() > 1 {
+            let names: Vec<String> = key.iter().map(|name| name.replace('_', " ")).collect();
+            self.errors.push(tf(
+                runique_i18n::keys::framework::forms::error::UNIQUE_FIELDS_TAKEN,
+                &[&names.join(", ")],
+            ));
+            return;
+        }
+        if let [key] = key
+            && let Some(form_field) = self.fields.get_mut(*key)
         {
             form_field.set_error(tf(
                 runique_i18n::keys::framework::forms::error::UNIQUE_FIELD_TAKEN,

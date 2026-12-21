@@ -296,16 +296,11 @@ fn list_entries(
     site: &AdminSite,
 ) -> AppResult<Vec<ListEntry>> {
     let key = model.key();
-    let pk = model.pk_column();
     let can_edit = rights.can_update || rights.can_update_own;
     let can_delete = rights.can_delete || rights.can_delete_own;
     let mut entries = Vec::with_capacity(rows.len());
     for values in rows {
-        let Some(id) = values.get(pk).and_then(|value| match value {
-            Value::String(id) => Some(id.clone()),
-            Value::Number(id) => Some(id.to_string()),
-            _ => None,
-        }) else {
+        let Some(id) = model.row_key(&values) else {
             return Err(Box::new(AppError::new(ErrorContext::generic(
                 StatusCode::INTERNAL_SERVER_ERROR,
                 &crate::translation::t(runique_i18n::keys::admin::common::error::ROW_WITHOUT_KEY),

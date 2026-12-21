@@ -10,7 +10,7 @@
 - le formulaire du modèle (`{Modele}ModelForm`, alias `Form`) et les fonctions utilisées par l'admin ;
 - pour chaque champ liste (`multichoice` / `checkbox`), l'entité de sa table et les méthodes `champ()`, `set_champ()`, `load_champ()` ;
 - une fonction `schema() -> ModelSchema` ;
-- une constante `PRIMARY_KEY`, le nom de la clé primaire (`#[form]` refuse ce nom dans `fields`, sauf si un `belongs_to` passe par la clé).
+- une constante `PRIMARY_KEY`, le nom de la clé primaire (`#[form]` refuse ce nom dans `fields`, sauf si un `belongs_to` passe par la clé). Elle est vide quand la clé a plusieurs champs.
 
 ```rust
 pub fn schema() -> runique::schema::ModelSchema {

@@ -2,11 +2,12 @@
 //! entry parsing.
 use runique_i18n::keys::crates::dsl::error;
 use syn::{
-    Ident, Result, Token,
+    Ident, LitStr, Result, Token,
     parse::{Parse, ParseStream},
+    punctuated::Punctuated,
 };
 
-use super::fk::parse_fk_action;
+use super::{fk::parse_fk_action, pk::KEY_FIELDS, sql_identifier::validate_key_name};
 use crate::{
     ast::{FkAction, RelationDef},
     message::say,
@@ -15,6 +16,8 @@ use crate::{
 impl Parse for RelationDef {
     fn parse(input: ParseStream) -> Result<Self> {
         // belongs_to: users via user_id [cascade],
+        // belongs_to: users via user_id [cascade] as "posts_userId_fkey",
+        // belongs_to: member via (guild_id, user_id) to (guild_id, user_id) [cascade],
         // has_many: comments via user_id as user_comments,
         // has_one: profile via user_id as user_profile,
         // many_to_many: Role through user_roles linked role_id,
@@ -25,7 +28,8 @@ impl Parse for RelationDef {
 
         let relation = match kind.to_string().as_str() {
             "belongs_to" => {
-                let via = keyword_then_ident(input, "via", error::EXPECTED_VIA)?;
+                let (via, to) = joined_columns(input, &model)?;
+                let place = via.first().map_or_else(|| model.span(), Ident::span);
                 // [on_delete] or [on_delete, on_update]
                 let mut actions = Vec::new();
                 if input.peek(syn::token::Bracket) {
@@ -34,7 +38,7 @@ impl Parse for RelationDef {
                     let parsed = opts.parse_terminated(Ident::parse, Token![,])?;
                     if parsed.len() > 2 {
                         return Err(syn::Error::new(
-                            via.span(),
+                            place,
                             say(error::BELONGS_TO_TOO_MANY_ACTIONS, &[]),
                         ));
                     }
@@ -45,15 +49,18 @@ impl Parse for RelationDef {
                 let mut actions = actions.into_iter();
                 let Some(on_delete) = actions.next() else {
                     return Err(syn::Error::new(
-                        via.span(),
+                        place,
                         say(error::BELONGS_TO_NEEDS_ON_DELETE, &[]),
                     ));
                 };
+                let on_update = actions.next().unwrap_or(FkAction::NoAction);
                 RelationDef::BelongsTo {
                     model,
                     via,
+                    to,
                     on_delete,
-                    on_update: actions.next().unwrap_or(FkAction::NoAction),
+                    on_update,
+                    name: optional_key_name(input)?,
                 }
             }
             "has_many" => RelationDef::HasMany {
@@ -85,32 +92,99 @@ impl Parse for RelationDef {
     }
 }
 
-/// The word `keyword`, then the name it introduces; `expected` when the word
-/// is not there, whatever comes instead (another word, a Rust keyword such
-/// as `as`, nothing).
-fn keyword_then_ident(input: ParseStream, keyword: &str, expected: &str) -> Result<Ident> {
+/// The columns of a `belongs_to`: `via column`, with no target column since
+/// it refers to the primary key, or `via (a, b) to (c, d)`, where each column
+/// has its own in `model`.
+fn joined_columns(input: ParseStream, model: &Ident) -> Result<(Vec<Ident>, Vec<Ident>)> {
+    keyword(input, "via", &say(error::EXPECTED_VIA, &[]))?;
+    if !input.peek(syn::token::Paren) {
+        let via: Ident = input.parse()?;
+        if next_is(input, "to") {
+            return Err(input.error(say(error::BELONGS_TO_TO_WITH_ONE_COLUMN, &[&via])));
+        }
+        return Ok((vec![via], Vec::new()));
+    }
+    let via = column_list(input)?;
+    let needs_to = say(error::BELONGS_TO_NEEDS_TO, &[model]);
+    keyword(input, "to", &needs_to)?;
+    if !input.peek(syn::token::Paren) {
+        return Err(input.error(needs_to));
+    }
+    let to = column_list(input)?;
+    if via.len() != to.len() || !KEY_FIELDS.contains(&via.len()) {
+        return Err(syn::Error::new(
+            model.span(),
+            say(error::BELONGS_TO_COLUMN_COUNT, &[&via.len(), &to.len()]),
+        ));
+    }
+    Ok((via, to))
+}
+
+/// `(a, b)`: the names of columns, each written once.
+fn column_list(input: ParseStream) -> Result<Vec<Ident>> {
+    let content;
+    syn::parenthesized!(content in input);
+    let columns: Vec<Ident> = Punctuated::<Ident, Token![,]>::parse_terminated(&content)?
+        .into_iter()
+        .collect();
+    for (i, column) in columns.iter().enumerate() {
+        if columns[..i].contains(column) {
+            return Err(syn::Error::new(
+                column.span(),
+                say(error::BELONGS_TO_COLUMN_TWICE, &[column]),
+            ));
+        }
+    }
+    Ok(columns)
+}
+
+/// The word `keyword`; refused with `expected` when it is not there, whatever
+/// comes instead (another word, a Rust keyword such as `as`, nothing).
+fn keyword(input: ParseStream, keyword: &str, expected: &str) -> Result<()> {
     if !input.peek(Ident) {
-        return Err(input.error(say(expected, &[])));
+        return Err(input.error(expected));
     }
     let word: Ident = input.parse()?;
     if word != keyword {
-        return Err(syn::Error::new(word.span(), say(expected, &[])));
+        return Err(syn::Error::new(word.span(), expected));
     }
+    Ok(())
+}
+
+/// The word `word`, then the name it introduces; `expected` is the key of the
+/// message when the word is not there.
+fn keyword_then_ident(input: ParseStream, word: &str, expected: &str) -> Result<Ident> {
+    keyword(input, word, &say(expected, &[]))?;
     input.parse()
+}
+
+/// Whether the word `keyword` comes next; nothing is read.
+fn next_is(input: ParseStream, keyword: &str) -> bool {
+    input
+        .fork()
+        .parse::<Ident>()
+        .is_ok_and(|word| word == keyword)
 }
 
 /// The word `keyword`, then the name it introduces, when the word comes
 /// next; `None` when anything else does, left for what follows to read.
 fn optional_keyword_then_ident(input: ParseStream, keyword: &str) -> Result<Option<Ident>> {
-    let next_is_keyword = input
-        .fork()
-        .parse::<Ident>()
-        .is_ok_and(|word| word == keyword);
-    if !next_is_keyword {
+    if !next_is(input, keyword) {
         return Ok(None);
     }
     input.parse::<Ident>()?;
     Ok(Some(input.parse()?))
+}
+
+/// The optional `as "name"` after the actions of a `belongs_to`.
+fn optional_key_name(input: ParseStream) -> Result<Option<String>> {
+    if !input.peek(Token![as]) {
+        return Ok(None);
+    }
+    input.parse::<Token![as]>()?;
+    let given: LitStr = input.parse()?;
+    validate_key_name(&given)?;
+    Ok(Some(given.value()))
 }
 
 /// `as`, then the name the relation is given. `as` is a strict Rust keyword:
@@ -137,9 +211,59 @@ mod tests {
         match rel {
             RelationDef::BelongsTo { model, via, .. } => {
                 assert_eq!(model.to_string(), "User");
-                assert_eq!(via.to_string(), "user_id");
+                assert_eq!(via, ["user_id"]);
             }
             _ => panic!("expected BelongsTo"),
+        }
+    }
+
+    #[test]
+    fn belongs_to_joins_on_several_columns() {
+        let src = r#"belongs_to: Member via (guild_id, user_id) to (guild, user) [cascade] as "k""#;
+        let rel = parse(src).unwrap();
+        assert_eq!(rel.name().unwrap(), "guild_id_user_id");
+        let RelationDef::BelongsTo { via, to, name, .. } = rel else {
+            panic!("expected BelongsTo");
+        };
+        assert_eq!(via, ["guild_id", "user_id"]);
+        assert_eq!(to, ["guild", "user"]);
+        assert_eq!(name.as_deref(), Some("k"));
+
+        let RelationDef::BelongsTo { to, .. } =
+            parse("belongs_to: User via user_id [cascade]").unwrap()
+        else {
+            panic!("expected BelongsTo");
+        };
+        assert!(to.is_empty());
+    }
+
+    #[test]
+    fn belongs_to_columns_that_do_not_pair_are_rejected() {
+        let count = |via: usize, to: usize| say(error::BELONGS_TO_COLUMN_COUNT, &[&via, &to]);
+        let needs_to = || say(error::BELONGS_TO_NEEDS_TO, &[&"M"]);
+        for (columns, expected) in [
+            ("via (a, b)", needs_to()),
+            ("via (a, b) [cascade]", needs_to()),
+            ("via (a, b) to c", needs_to()),
+            ("via (a, b) from (c, d)", needs_to()),
+            (
+                "via a to (c)",
+                say(error::BELONGS_TO_TO_WITH_ONE_COLUMN, &[&"a"]),
+            ),
+            ("via (a, b) to (c)", count(2, 1)),
+            ("via (a) to (c)", count(1, 1)),
+            ("via () to ()", count(0, 0)),
+            (
+                "via (a, a) to (c, d)",
+                say(error::BELONGS_TO_COLUMN_TWICE, &[&"a"]),
+            ),
+            (
+                "via (a, b) to (c, c)",
+                say(error::BELONGS_TO_COLUMN_TWICE, &[&"c"]),
+            ),
+        ] {
+            let refusal = refused(&format!("belongs_to: M {columns} [cascade]"));
+            assert!(refusal.contains(&expected), "{columns}: {refusal}");
         }
     }
 
@@ -164,6 +288,29 @@ mod tests {
         };
         assert_eq!(on_delete, FkAction::Cascade);
         assert_eq!(on_update, FkAction::SetNull);
+    }
+
+    #[test]
+    fn belongs_to_may_name_its_key() {
+        for (src, expected) in [
+            ("belongs_to: User via user_id [cascade]", None),
+            (
+                r#"belongs_to: User via user_id [cascade, cascade] as "posts_userId_fkey""#,
+                Some("posts_userId_fkey"),
+            ),
+        ] {
+            let RelationDef::BelongsTo { name, .. } = parse(src).unwrap() else {
+                panic!("expected BelongsTo");
+            };
+            assert_eq!(name.as_deref(), expected, "{src}");
+        }
+        let long = "k".repeat(64);
+        for bad in ["", "1key", "a key", "k;", long.as_str()] {
+            let refusal = refused(&format!(
+                r#"belongs_to: User via user_id [cascade] as "{bad}""#
+            ));
+            assert_eq!(refusal, say(error::INVALID_KEY_NAME, &[&bad]));
+        }
     }
 
     #[test]

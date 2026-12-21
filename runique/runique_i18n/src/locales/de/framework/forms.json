@@ -73,6 +73,7 @@
     "image_too_tall": "Bild zu hoch, maximale Höhe: {} px",
     "slug_unicode_invalid": "Nur Buchstaben, Zahlen, Bindestriche und Unterstriche sind erlaubt",
     "unique_field_taken": "Dieses {} wird bereits verwendet.",
+    "unique_fields_taken": "Es gibt bereits eine Zeile mit denselben Werten für: {}.",
     "unique_value_taken": "Der Wert des Feldes '{}' wird bereits verwendet.",
     "unique_constraint_violated": "Eine Eindeutigkeitsbeschränkung wurde verletzt.",
     "db": "Die Datenbank hat die Speicherung abgelehnt.",

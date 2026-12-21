@@ -11,6 +11,7 @@ use super::*;
 pub(super) struct SeaOrmVisitor {
     pub table_name: Option<String>,
     pub primary_key: Option<ParsedColumn>,
+    pub key_columns: Vec<String>,
     pub columns: Vec<ParsedColumn>,
     pub foreign_keys: Vec<ParsedFk>,
     pub indexes: Vec<ParsedIndex>,
@@ -22,6 +23,7 @@ impl SeaOrmVisitor {
         Self {
             table_name: None,
             primary_key: None,
+            key_columns: Vec::new(),
             columns: Vec::new(),
             foreign_keys: Vec::new(),
             indexes: Vec::new(),
@@ -80,6 +82,14 @@ impl SeaOrmVisitor {
             }
         }
 
+        // `.primary_key(Index::create().col(a).col(b))` on the table; the key
+        // of one column is a call without argument, on that column.
+        if method == "primary_key"
+            && let Some(arg) = mc.args.first()
+        {
+            self.key_columns = extract_all_str_args(arg);
+        }
+
         if method == "create_foreign_key"
             && let Some(arg) = mc.args.first()
             && let Some(fk) = extract_seaorm_fk(arg)
@@ -108,8 +118,10 @@ impl SeaOrmVisitor {
                 from_column,
                 to_table,
                 to_column,
+                more_columns: Vec::new(),
                 on_delete,
                 on_update,
+                name: None,
             });
         }
 

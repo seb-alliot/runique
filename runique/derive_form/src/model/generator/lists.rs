@@ -91,12 +91,14 @@ pub fn generate_admin_lists(lists: &[FormFieldDecl]) -> TokenStream2 {
 }
 
 pub fn generate_lists(model: &ModelInput) -> TokenStream2 {
-    if model.lists.is_empty() {
+    // The DSL refuses a list field beside a key of several fields: its table
+    // points at the row by one column.
+    let Some(key) = model.pk.one().filter(|_| !model.lists.is_empty()) else {
         return quote! {};
-    }
-    let pk = &model.pk.name;
+    };
+    let pk = &key.name;
     let pk_column = format_ident!("{}", pascal_case(&pk.to_string()));
-    let pk_ty = crate::model::utils::pk_rust_type(model.pk.ty);
+    let pk_ty = crate::model::utils::pk_rust_type(key.ty);
 
     let mut modules = Vec::new();
     let mut methods = Vec::new();
