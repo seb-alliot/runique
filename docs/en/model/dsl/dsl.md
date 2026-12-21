@@ -630,14 +630,19 @@ key. It produces both the SQL constraint and the SeaORM relation:
   becomes `cour`. The key references that model's **real table and real
   primary key**, whatever its name (`pk: code => i32` included). An unresolved target is a
   `makemigrations` error.
-- **`column`** must be a declared field of the model (preferably `Pk`, see above).
+- **`column`** is a declared field of the model (preferably `Pk`, see above) or its primary key:
+  `pk: guild_id => Pk` with `belongs_to: Guild via guild_id [cascade]` gives at most one row per
+  `Guild`, under the same key. The key is then given when the row is created, and must exist
+  in the target table: neither the database nor Runique makes one up, and an insert without it is
+  an error. Forms and the admin ask for it when the row is created, then show it without letting it
+  change.
 - **Actions** in brackets: the first for `ON DELETE`, the second (optional) for `ON UPDATE`:
   `cascade`, `set_null`, `restrict`, `set_default`, `no_action`. The `ON DELETE` action is
   required: without it, a compile error. Without an `ON UPDATE` action, it is `no_action`. An unknown action is a
   compile error, and `set_null` requires a `nullable` column.
 - **Index**: `makemigrations` creates an index `idx_<table>_<column>` on every `belongs_to`
-  column, as Django does, unless the column is already `unique` or leads an index declared in
-  `meta`.
+  column, as Django does, unless the column is the primary key, already `unique` or leads an
+  index declared in `meta`.
 - **Cycles**: two new tables referencing each other are handled. On SQLite, the key stays in the
   `CREATE TABLE`; on Postgres and MySQL, the one closing the cycle is added by an `ALTER TABLE`
   once the other table exists.

@@ -1,6 +1,8 @@
 use crate::migration::types::{ColumnType, ParsedColumn};
 
-pub(crate) fn write(pk: &ParsedColumn) -> String {
+/// `given`: a foreign key goes through it, so it is the key of a row of the
+/// target, and the database counts none.
+pub(crate) fn write(pk: &ParsedColumn, given: bool) -> String {
     let ty = pk.col_type.method();
 
     // auto_increment only makes sense for integer-ish PK.
@@ -20,7 +22,7 @@ pub(crate) fn write(pk: &ParsedColumn) -> String {
         ty = ty
     );
 
-    if autoinc_ok {
+    if autoinc_ok && !given {
         s.push_str(".auto_increment()");
     }
 

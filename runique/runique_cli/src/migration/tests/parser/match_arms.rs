@@ -271,6 +271,32 @@ fn only_belongs_to_makes_a_foreign_key() {
     }
 }
 
+// The key a table shares with its target: a foreign key on the column of the
+// primary key, without an index of its own.
+#[test]
+fn a_belongs_to_on_the_primary_key_adds_no_index() {
+    let schema = parse_model_from_source(
+        r#"model! {
+            T, table: "t", columns: camelCase, pk: guild_id => i32, { name: text [required] },
+            relations: { belongs_to: Guild via guild_id [cascade, cascade] }
+        }"#,
+    )
+    .unwrap()
+    .expect("model! source should parse")
+    .schema;
+    assert_eq!(
+        schema.foreign_keys,
+        [ParsedFk {
+            from_column: "guildId".into(),
+            to_table: "guild".into(),
+            to_column: "id".into(),
+            on_delete: FkAction::Cascade,
+            on_update: FkAction::Cascade,
+        }]
+    );
+    assert!(schema.indexes.is_empty());
+}
+
 // ── syn_extract: collect_method_names ────────────────────────────────────────
 
 // `MethodCall` arm: the method, then its receiver, then its arguments;

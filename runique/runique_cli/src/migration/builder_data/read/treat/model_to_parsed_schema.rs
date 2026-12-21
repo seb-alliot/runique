@@ -67,10 +67,11 @@ pub(crate) fn model_to_parsed_schema(model: &ModelInput) -> ParsedSchema {
 
     // One index per foreign key column, as Django does: joins and ON DELETE
     // read it, and Postgres/SQLite never create one by themselves (MySQL
-    // drops its implicit one once this exists). Skipped when a unique column
-    // or a declared index already starts with it.
+    // drops its implicit one once this exists). Skipped when the primary key,
+    // a unique column or a declared index already starts with it.
     for fk in &foreign_keys {
-        let covered = columns.iter().any(|c| c.name == fk.from_column && c.unique)
+        let covered = model.pk.column == fk.from_column
+            || columns.iter().any(|c| c.name == fk.from_column && c.unique)
             || indexes
                 .iter()
                 .any(|i| i.columns.first() == Some(&fk.from_column));

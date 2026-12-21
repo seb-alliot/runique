@@ -641,3 +641,295 @@ async fn a_right_on_a_field_opens_its_column_only() {
     assert_eq!(row.access_type, "OPEN");
     assert_eq!(row.kind, None, "not ticked: left out");
 }
+
+/// A model whose key is the one of the row it belongs to: `NotebookCover`
+/// takes the key of its `Notebook`.
+// `model!` also writes `objects`, which these tests don't use.
+#[cfg(feature = "admin")]
+#[allow(dead_code)]
+mod notebook {
+    use runique::prelude::*;
+
+    model! {
+        Notebook,
+        table: "gate_notebooks",
+        pk: id => Pk,
+        {
+            title: text [required],
+        }
+    }
+}
+
+#[cfg(feature = "admin")]
+#[allow(dead_code)]
+mod notebook_cover {
+    use runique::prelude::*;
+
+    model! {
+        NotebookCover,
+        table: "gate_notebook_covers",
+        pk: notebook_id => Pk,
+        {
+            color: text [required],
+        },
+        relations: {
+            belongs_to: notebook via notebook_id [cascade],
+        }
+    }
+}
+
+/// The same model through a form of the project.
+#[cfg(feature = "admin")]
+mod cover_form {
+    use runique::prelude::*;
+
+    use super::notebook_cover;
+
+    #[form(schema = notebook_cover, fields = [notebook_id, color])]
+    pub struct CoverForm;
+    impl RuniqueForm for CoverForm {}
+
+    #[form(schema = notebook_cover, fields = All)]
+    pub struct WholeCoverForm;
+    impl RuniqueForm for WholeCoverForm {}
+
+    #[form(schema = notebook_cover, exclude = [notebook_id])]
+    pub struct ColorForm;
+    impl RuniqueForm for ColorForm {}
+}
+
+/// Two notebooks and no cover; the keys of the notebooks.
+#[cfg(feature = "admin")]
+async fn covers_db() -> (ADb, [String; 2]) {
+    use sea_orm::{ActiveModelTrait, ConnectionTrait, Schema, Set};
+
+    let conn = sea_orm::Database::connect("sqlite::memory:").await.unwrap();
+    let schema = Schema::new(sea_orm::DatabaseBackend::Sqlite);
+    conn.execute(&schema.create_table_from_entity(notebook::Entity))
+        .await
+        .unwrap();
+    conn.execute(&schema.create_table_from_entity(notebook_cover::Entity))
+        .await
+        .unwrap();
+    conn.execute(&crate::auth::migrations_table::create_eihwaz_history_table())
+        .await
+        .unwrap();
+    let mut keys = Vec::new();
+    for title in ["first", "second"] {
+        let row = notebook::ActiveModel {
+            title: Set(title.into()),
+            ..Default::default()
+        }
+        .insert(&conn)
+        .await
+        .unwrap();
+        keys.push(row.id.to_string());
+    }
+    let keys = keys.try_into().unwrap();
+    (ADb::from_connection(conn), keys)
+}
+
+/// `F` as `request.form` builds it on a route whose row is `target`.
+#[cfg(feature = "admin")]
+fn cover_form<F: RuniqueForm>(target: Option<&str>, values: &[(&str, &str)]) -> F {
+    use axum::http::Method;
+
+    let mut forms = Forms::new("");
+    F::register_fields(&mut forms);
+    forms.set_name("cover");
+    let path = target
+        .map(|key| ("cover_notebook_id".to_string(), key.to_string()))
+        .into_iter()
+        .collect();
+    forms.set_path_params(&path);
+    let sent = values
+        .iter()
+        .map(|(name, value)| (name.to_string(), value.to_string()))
+        .collect();
+    forms.fill(&sent, Method::POST);
+    F::from_form(forms)
+}
+
+#[cfg(feature = "admin")]
+async fn covers(db: &ADb) -> Vec<(String, String)> {
+    notebook_cover::Entity::find()
+        .all(&**db)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|cover| (cover.notebook_id.to_string(), cover.color))
+        .collect()
+}
+
+/// Whichever form carries it, the key of a new row is the one sent.
+#[cfg(feature = "admin")]
+#[tokio::test]
+async fn a_key_given_with_the_row_is_the_one_written() {
+    async fn creates<F>()
+    where
+        F: RuniqueForm + FormEntity<Entity = notebook_cover::Entity>,
+    {
+        let (db, [_, second]) = covers_db().await;
+        let mut form = cover_form::<F>(None, &[("notebook_id", &second), ("color", "red")]);
+        assert!(form.is_valid().await, "{:?}", form.forms().errors());
+        assert!(ValidationForm { form }.save(&db).await.is_ok());
+        assert_eq!(covers(&db).await, [(second, "red".to_string())]);
+    }
+    creates::<notebook_cover::Form>().await;
+    creates::<cover_form::CoverForm>().await;
+    creates::<cover_form::WholeCoverForm>().await;
+}
+
+/// Left empty, the key is asked for: none is made up.
+#[cfg(feature = "admin")]
+#[tokio::test]
+async fn a_given_key_left_empty_is_an_error_on_its_field() {
+    for key in ["", "  "] {
+        let mut form =
+            cover_form::<notebook_cover::Form>(None, &[("notebook_id", key), ("color", "red")]);
+        assert!(!form.is_valid().await);
+        assert!(form.forms().fields["notebook_id"].error().is_some());
+        assert!(form.forms().fields["color"].error().is_none());
+    }
+}
+
+/// A form without the key: the handler gives it, or nothing is written.
+#[cfg(feature = "admin")]
+#[tokio::test]
+async fn a_form_without_the_given_key_waits_for_the_handler_to_set_it() {
+    let (db, [first, _]) = covers_db().await;
+    let form = async || {
+        let mut form = cover_form::<cover_form::ColorForm>(None, &[("color", "red")]);
+        assert!(form.forms().fields.get("notebook_id").is_none());
+        assert!(form.is_valid().await);
+        form
+    };
+    let refused = ValidationForm { form: form().await }.save(&db).await;
+    assert!(refused.is_err());
+    assert!(covers(&db).await.is_empty());
+
+    let mut given = form().await;
+    given.forms_mut().add_value("notebook_id", &first);
+    assert!(ValidationForm { form: given }.save(&db).await.is_ok());
+    assert_eq!(covers(&db).await, [(first, "red".to_string())]);
+}
+
+/// On the form of a row, the key is the one of the URL: shown, locked, and
+/// what the request sends for it is never read.
+#[cfg(feature = "admin")]
+#[tokio::test]
+async fn the_given_key_of_a_row_is_shown_and_never_changes() {
+    let (db, [first, second]) = covers_db().await;
+    let mut form =
+        cover_form::<notebook_cover::Form>(None, &[("notebook_id", &first), ("color", "red")]);
+    assert!(form.is_valid().await);
+    assert!(ValidationForm { form }.save(&db).await.is_ok());
+
+    for sent in [None, Some(second.as_str())] {
+        let mut values = vec![("color", "blue")];
+        values.extend(sent.map(|key| ("notebook_id", key)));
+        let mut form = cover_form::<notebook_cover::Form>(Some(&first), &values);
+        let key = &form.forms().fields["notebook_id"];
+        assert!(key.is_locked());
+        assert_eq!(key.value(), first);
+        assert!(form.is_valid().await, "{:?}", form.forms().errors());
+        assert!(ValidationForm { form }.save(&db).await.is_ok());
+        assert_eq!(covers(&db).await, [(first.clone(), "blue".to_string())]);
+    }
+}
+
+/// The key of no notebook, or of one that already has its cover.
+#[cfg(feature = "admin")]
+#[tokio::test]
+async fn a_given_key_unknown_or_taken_is_refused() {
+    let (db, [first, second]) = covers_db().await;
+    let save = async |key: &str| {
+        let mut form =
+            cover_form::<notebook_cover::Form>(None, &[("notebook_id", key), ("color", "red")]);
+        assert!(form.is_valid().await);
+        ValidationForm { form }.save(&db).await
+    };
+    assert!(save(&first).await.is_ok());
+
+    let Err(taken) = save(&first).await else {
+        panic!("the notebook has its cover");
+    };
+    assert!(taken.forms().fields["notebook_id"].error().is_some());
+
+    // A key of the right type that no notebook has.
+    notebook::Entity::delete_by_id(second.parse::<crate::schema::pk::Pk>().unwrap())
+        .exec(&*db)
+        .await
+        .unwrap();
+    let Err(unknown) = save(&second).await else {
+        panic!("no such notebook");
+    };
+    assert_eq!(
+        unknown.forms().errors,
+        [crate::translation::t(
+            runique_i18n::keys::framework::forms::error::DB_FOREIGN_KEY
+        )]
+    );
+    assert_eq!(covers(&db).await.len(), 1);
+}
+
+/// Written without a form, a row without its key is refused before the
+/// database is asked: SQLite would number it.
+#[cfg(feature = "admin")]
+#[tokio::test]
+async fn a_row_inserted_without_its_given_key_is_refused() {
+    use sea_orm::{ActiveModelTrait, Set};
+
+    let (db, _) = covers_db().await;
+    let error = notebook_cover::ActiveModel {
+        color: Set("red".into()),
+        ..Default::default()
+    }
+    .insert(&*db)
+    .await
+    .unwrap_err();
+    assert_eq!(error, DbErr::AttrNotSet("notebook_id".into()));
+    assert!(covers(&db).await.is_empty());
+}
+
+/// In the admin the key is a column like another on create: an account needs
+/// its right, without which the field is refused, never filled for it.
+#[cfg(feature = "admin")]
+#[tokio::test]
+async fn a_given_key_is_written_through_the_gate_with_its_right() {
+    use crate::auth::permissions::{ColumnRight, Permission};
+
+    let (db, [first, _]) = covers_db().await;
+    let user = |ticked: &[&str]| {
+        let mut right = Permission::zeroed("gate_notebook_covers".to_string());
+        right.can_create = true;
+        right.can_read = true;
+        right.colonnes = ticked
+            .iter()
+            .map(|name| ColumnRight {
+                colonne: name.to_string(),
+                can_read: true,
+                can_create: true,
+                can_update: true,
+            })
+            .collect();
+        let mut user = delegate(&[]);
+        user.droits = vec![right];
+        user
+    };
+    let save = async |ticked: &[&str]| {
+        let mut form =
+            cover_form::<notebook_cover::Form>(None, &[("notebook_id", &first), ("color", "red")]);
+        form.forms_mut().save_mode = SaveMode::Gated { user: user(ticked) };
+        gated_write(form, SaveAction::Save, &db).await
+    };
+
+    let Err(refused) = save(&["color"]).await else {
+        panic!("the key isn't ticked");
+    };
+    assert!(refused.forms().fields["notebook_id"].error().is_some());
+    assert!(covers(&db).await.is_empty());
+
+    assert!(save(&["notebook_id", "color"]).await.is_ok());
+    assert_eq!(covers(&db).await, [(first, "red".to_string())]);
+}

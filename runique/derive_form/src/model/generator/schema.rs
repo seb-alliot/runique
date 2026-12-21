@@ -4,14 +4,21 @@ use quote::quote;
 
 use crate::model::{ast::*, utils::*};
 
-pub fn generate_pk(pk: &PkDef) -> TokenStream2 {
+/// `given`: the key comes with the row (`ModelInput::key_is_given`), the
+/// database counts none.
+pub fn generate_pk(pk: &PkDef, given: bool) -> TokenStream2 {
     let name = pk.name.to_string();
+    let counted = if given {
+        quote! { .no_auto_increment() }
+    } else {
+        quote! { .auto_increment() }
+    };
     match pk.ty {
         PkType::I32 => quote! {
-            .primary_key(::runique::schema::PrimaryKeyDef::new(#name).i32().auto_increment())
+            .primary_key(::runique::schema::PrimaryKeyDef::new(#name).i32() #counted)
         },
         PkType::I64 => quote! {
-            .primary_key(::runique::schema::PrimaryKeyDef::new(#name).i64().auto_increment())
+            .primary_key(::runique::schema::PrimaryKeyDef::new(#name).i64() #counted)
         },
         PkType::Uuid => quote! {
             .primary_key(::runique::schema::PrimaryKeyDef::new(#name).uuid())

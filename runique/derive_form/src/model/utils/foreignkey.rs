@@ -17,7 +17,7 @@ pub fn generate_schema(model: &ModelInput) -> TokenStream2 {
     let name = &model.name;
     let table = &model.table;
     let pk_name = model.pk.name.to_string();
-    let pk = generate_pk(&model.pk);
+    let pk = generate_pk(&model.pk, model.key_is_given());
     let columns: Vec<TokenStream2> = model
         .fields
         .iter()
@@ -40,7 +40,8 @@ pub fn generate_schema(model: &ModelInput) -> TokenStream2 {
         .unzip();
 
     quote! {
-        /// The primary key's field: the database sets it, `#[form]` refuses it.
+        /// The primary key's field. `#[form]` refuses it, since the database
+        /// sets it, unless a `belongs_to` goes through it.
         pub const PRIMARY_KEY: &str = #pk_name;
         /// The model's fields that have a column, by the name of the field: a
         /// relation of another model that goes through one of them checks

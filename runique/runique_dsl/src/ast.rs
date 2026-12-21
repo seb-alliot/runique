@@ -96,6 +96,15 @@ impl ModelInput {
             .find(|f| f.name == *field)
             .map_or_else(|| field.to_string(), |f| f.column.clone())
     }
+
+    /// Whether whoever creates the row gives its primary key: a `belongs_to`
+    /// goes through it, so it is the key of a row that already exists, never
+    /// one the database counts or Runique makes up.
+    pub fn key_is_given(&self) -> bool {
+        self.relations
+            .iter()
+            .any(|r| matches!(r, RelationDef::BelongsTo { via, .. } if *via == self.pk.name))
+    }
 }
 
 // ── form_fields: block — semantic types ──────────────────────

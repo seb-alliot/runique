@@ -111,12 +111,17 @@ pub(crate) fn model_schema(attr: TokenStream, item: TokenStream) -> TokenStream 
         variant.set_span(field.span());
         quote_spanned! { field.span()=> let _ = #schema_path::Column::#variant; }
     });
-    // The key is the database's to set: listed in `fields`, refused here.
+    // The key is the database's to set: listed in `fields`, refused here,
+    // unless a `belongs_to` goes through it.
     let key_checks = fields.iter().flatten().map(|field| {
         let name = field.to_string();
         let message = say(error::FORM_PRIMARY_KEY_FIELD, &[&name]);
         quote_spanned! { field.span()=>
-            assert!(!::runique::forms::__same_name(#schema_path::PRIMARY_KEY, #name), #message);
+            assert!(
+                <#schema_path::Entity as ::runique::auth::meta::ModelMeta>::KEY_IS_GIVEN
+                    || !::runique::forms::__same_name(#schema_path::PRIMARY_KEY, #name),
+                #message
+            );
         }
     });
     let column_check = quote! { const _: () = { #(#checks)* #(#key_checks)* }; };

@@ -16,6 +16,26 @@ pub fn generate_admin_form(model: &ModelInput) -> TokenStream2 {
         .map(|ff| generate_form_field_decl(ff, &model.enums))
         .collect();
 
+    // The key of the row this one belongs to: asked for like a column.
+    let given_key = model.key_is_given().then(|| {
+        let key = FormFieldDecl {
+            name: model.pk.name.clone(),
+            field_type: match model.pk.ty {
+                PkType::I32 => FormFieldType::Int,
+                PkType::I64 => FormFieldType::Bigint,
+                PkType::Uuid => FormFieldType::Uuid,
+                PkType::String => FormFieldType::Text,
+            },
+            attrs: vec![FormFieldAttr::Required],
+        };
+        let field = generate_form_field_decl(&key, &model.enums);
+        let name = model.pk.name.to_string();
+        quote! {
+            #field
+            form.given_key(#name);
+        }
+    });
+
     quote! {
         /// The model's form, always available as `{module}::Form`
         /// (`ModelMeta::Form`).
@@ -30,6 +50,7 @@ pub fn generate_admin_form(model: &ModelInput) -> TokenStream2 {
 
         impl ::runique::forms::traits::runique_form::FormAccess for #form_name {
             fn register_fields(form: &mut ::runique::forms::Forms) {
+                #given_key
                 #(#field_registrations)*
             }
 

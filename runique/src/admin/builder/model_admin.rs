@@ -339,7 +339,7 @@ where
         };
 
         if self.custom_form {
-            for col in E::schema().columns {
+            for col in E::schema().columns_to_fill() {
                 let name = col.name.as_str();
                 // A secret column is never the form's to fill.
                 let secret = E::SECRET.iter().any(|s| s.json_key() == name);
@@ -353,7 +353,7 @@ where
         }
 
         if !self.form.is_empty() {
-            for col in E::schema().columns {
+            for col in E::schema().columns_to_fill() {
                 let name = col.name.as_str();
                 if filled_elsewhere(&col) || self.form.writable_on_create(name) {
                     continue;
@@ -551,7 +551,9 @@ where
             // gate lets it be read (`lists`).
             |name| readable.iter().any(|c| c.json_key() == name) || lists.contains(&name),
             |name| {
-                columns.can_update(name)
+                // The key of a row never changes, whoever edits it.
+                !E::PrimaryKey::iter().any(|k| k.into_column().json_key() == name)
+                    && columns.can_update(name)
                     && (self.form.is_empty() || self.form.writable_on_edit(name))
             },
         );
@@ -1780,6 +1782,102 @@ mod tests {
         assert!(!grid.contains(&"genres"), "{grid:?}");
     }
 
+    /// A model whose key is the one of the shelf it belongs to.
+    // `model!` also writes `ShelfLabel::objects`, which these tests don't use.
+    #[allow(dead_code)]
+    mod shelf_label {
+        use runique::prelude::*;
+
+        model! {
+            ShelfLabel,
+            table: "admin_shelf_labels",
+            pk: shelf_id => Pk,
+            {
+                text: text [required],
+                color: text [nullable],
+            },
+            relations: {
+                belongs_to: shelf via shelf_id [cascade],
+            }
+        }
+    }
+
+    /// Its form in the project, with the key and without.
+    mod shelf_label_form {
+        use runique::prelude::*;
+
+        use super::shelf_label;
+
+        #[form(schema = shelf_label, fields = [shelf_id, text])]
+        pub struct WithKey;
+        impl RuniqueForm for WithKey {}
+
+        #[form(schema = shelf_label, exclude = [shelf_id])]
+        pub struct WithoutKey;
+        impl RuniqueForm for WithoutKey {}
+    }
+
+    /// Writable when the row is created, locked once it exists: on the pages
+    /// of an account with every right, and in the rights grid of the others.
+    #[test]
+    fn a_key_given_with_the_row_is_asked_on_create_and_locked_on_edit() {
+        use crate::{
+            admin::builder::registered::RegisteredModel, auth::permissions::rights::ColumnRights,
+            forms::traits::runique_form::FormAccess,
+        };
+
+        let admin = ModelAdmin::<shelf_label::Entity>::new();
+        assert_eq!(admin.validate(), Ok(()));
+        assert_eq!(admin.grid_columns(), ["shelf_id", "text", "color"]);
+
+        let form = || {
+            let mut form = crate::forms::form::Forms::new("");
+            <shelf_label::Form as FormAccess>::register_fields(&mut form);
+            form
+        };
+        let mut create = form();
+        admin.shape_for_create(&mut create, &ColumnRights::All);
+        let key = create.fields.get("shelf_id").expect("asked for");
+        assert!(key.required() && !key.is_locked());
+
+        let mut edit = form();
+        admin.shape_for_edit(
+            &mut edit,
+            &[shelf_label::Column::ShelfId, shelf_label::Column::Text],
+            &[],
+            &ColumnRights::All,
+        );
+        assert!(edit.fields.get("shelf_id").expect("shown").is_locked());
+        assert!(!edit.fields.get("text").expect("shown").is_locked());
+    }
+
+    /// A page that could never create a row is refused when the site starts.
+    #[test]
+    fn an_admin_that_leaves_a_given_key_out_is_refused() {
+        use shelf_label::Column::{Color, ShelfId, Text};
+
+        let admin = || ModelAdmin::<shelf_label::Entity>::new();
+        let error = admin()
+            .form(|f| f.fields([Text, Color]))
+            .validate()
+            .unwrap_err();
+        assert!(error.contains("shelf_id"), "{error}");
+        let error = admin()
+            .with_form::<shelf_label_form::WithoutKey>()
+            .validate()
+            .unwrap_err();
+        assert!(error.contains("shelf_id"), "{error}");
+
+        assert_eq!(
+            admin().form(|f| f.fields([ShelfId, Text])).validate(),
+            Ok(())
+        );
+        assert_eq!(
+            admin().with_form::<shelf_label_form::WithKey>().validate(),
+            Ok(())
+        );
+    }
+
     /// A model whose columns have other names than its fields.
     // `model!` also writes `Guild::objects`, which these tests don't use.
     #[allow(dead_code)]
@@ -1858,13 +1956,12 @@ mod tests {
         assert_eq!(page.rows[0]["access_type"], "OPEN");
         assert_eq!(page.rows[0]["guild_id"], serde_json::json!(keys[2]));
 
-        let closed = keys.swap_remove(1);
-        let shown_key = serde_json::json!(closed);
-        let proof = authorize_view::<guild::Entity>(&ctx, closed).unwrap();
+        let proof =
+            authorize_view::<guild::Entity>(&ctx, crate::schema::pk::copy_pk(&keys[1])).unwrap();
         let entry = admin.fetch_detail(&db, &proof).await.unwrap().unwrap();
         assert_eq!(
             entry,
-            serde_json::json!({ "guild_id": shown_key, "access_type": "CLOSED", "kind": "B" })
+            serde_json::json!({ "guild_id": keys[1], "access_type": "CLOSED", "kind": "B" })
         );
     }
 }

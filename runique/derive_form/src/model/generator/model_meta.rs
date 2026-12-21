@@ -96,6 +96,11 @@ pub fn generate_model_meta(model: &ModelInput) -> TokenStream2 {
             }
         }
     });
+    let given_key = model.key_is_given().then(|| {
+        quote! {
+            const KEY_IS_GIVEN: bool = true;
+        }
+    });
     quote! {
         impl ::runique::auth::meta::ModelMeta for Entity {
             const KEY: &'static str = #key;
@@ -103,6 +108,7 @@ pub fn generate_model_meta(model: &ModelInput) -> TokenStream2 {
             fn schema() -> ::runique::schema::ModelSchema {
                 self::schema()
             }
+            #given_key
             #owner
             #label
             #secret

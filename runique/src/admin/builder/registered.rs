@@ -397,7 +397,11 @@ where
         E::Column::iter()
             .map(|c| c.json_key())
             .filter(|name| !E::SECRET.iter().any(|s| s.json_key() == *name))
-            .filter(|name| !E::PrimaryKey::iter().any(|k| k.into_column().json_key() == *name))
+            // The key too when it is given with the row: creating one writes it.
+            .filter(|name| {
+                E::KEY_IS_GIVEN
+                    || !E::PrimaryKey::iter().any(|k| k.into_column().json_key() == *name)
+            })
             .filter(|name| !(E::IS_ACCOUNT_TABLE && ACCOUNT_RULES.contains(name)))
             // The list fields have no column: a right reaches them by their
             // name, so the grid offers them after the columns.
@@ -592,6 +596,10 @@ where
             row_param(form_names::UPDATE, self.pk_column()),
             id.to_string(),
         );
+        // A form with a field for the key shows this row's, locked: it never
+        // changes, and the request has no say in it.
+        forms.given_key(self.pk_column());
+        forms.lock_given_key();
 
         if req.method.is_safe() {
             let mut row = self.fetch_detail(db, &view).await?.ok_or_else(not_found)?;

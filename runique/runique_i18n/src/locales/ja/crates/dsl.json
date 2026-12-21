@@ -43,7 +43,7 @@
     "relation_duplicate": "'{}' から '{}' へのリレーションが複数回宣言されています",
     "relation_name_twice": "2 つのリレーションが '{}' という名前です。各リレーションには固有の名前が必要です（belongs_to はカラム名、has_many・has_one は `as`）",
     "meta_unknown_field": "`meta` 内の '{}' は宣言されたフィールドではありません",
-    "belongs_to_unknown_field": "belongs_to: `{}` は宣言されたフィールドではありません",
+    "belongs_to_unknown_field": "belongs_to: `{}` は宣言されたフィールドでも主キーでもありません",
     "belongs_to_set_null_not_nullable": "belongs_to: `set_null` を使うには `{}` を `nullable` として宣言する必要があります",
     "owner_not_linked": "`owner: {}` は `belongs_to` リレーションで `eihwaz_users` モデルに結び付けられたカラムでなければなりません",
     "attribute_invalid_for_type": "`{}` は型 `{}` では使用できません (フィールド: {})",

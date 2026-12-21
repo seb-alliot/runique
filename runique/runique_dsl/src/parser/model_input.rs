@@ -381,9 +381,9 @@ fn validate_meta_field_refs(
     Ok(())
 }
 
-/// A `belongs_to` column must be a declared field, and `nullable` when an
-/// action sets it to NULL.
-fn validate_belongs_to(relations: &[RelationDef], fields: &[FieldDef]) -> Result<()> {
+/// A `belongs_to` column must be the primary key or a declared field, and
+/// `nullable` when an action sets it to NULL: the primary key never is.
+fn validate_belongs_to(relations: &[RelationDef], pk: &PkDef, fields: &[FieldDef]) -> Result<()> {
     for rel in relations {
         let RelationDef::BelongsTo {
             via,
@@ -394,19 +394,22 @@ fn validate_belongs_to(relations: &[RelationDef], fields: &[FieldDef]) -> Result
         else {
             continue;
         };
-        let Some(field) = fields.iter().find(|f| f.name == *via) else {
+        let field = fields.iter().find(|f| f.name == *via);
+        if field.is_none() && pk.name != *via {
             return Err(syn::Error::new(
                 via.span(),
                 say(error::BELONGS_TO_UNKNOWN_FIELD, &[via]),
             ));
-        };
+        }
         let set_null = [on_delete, on_update]
             .iter()
             .any(|a| matches!(a, FkAction::SetNull));
-        let nullable = field
-            .options
-            .iter()
-            .any(|o| matches!(o, FieldOption::Nullable));
+        let nullable = field.is_some_and(|field| {
+            field
+                .options
+                .iter()
+                .any(|o| matches!(o, FieldOption::Nullable))
+        });
         if set_null && !nullable {
             return Err(syn::Error::new(
                 via.span(),
@@ -430,7 +433,7 @@ impl Parse for ModelInput {
         validate_enum_arrays(&enums, &form_fields)?;
         validate_enum_defaults(&enums, &form_fields)?;
         validate_enum_defaults(&enums, &lists)?;
-        validate_belongs_to(&relations, &fields)?;
+        validate_belongs_to(&relations, &header.pk, &fields)?;
         validate_owner(&meta, &relations)?;
 
         Ok(ModelInput {
@@ -812,6 +815,39 @@ mod tests {
             r#"Test, table: "tests", pk: id => i32, { name: text }, relations: { belongs_to: users via user_id [no_action] },"#,
             false,
         );
+    }
+
+    // A row that shares the key of the one it belongs to: one per target.
+    #[test]
+    fn belongs_to_via_may_be_the_primary_key() {
+        crate::utils::assert_parses::<ModelInput>(
+            r#"Test, table: "tests", pk: user_id => Pk, { name: text }, relations: { belongs_to: users via user_id [cascade, cascade] },"#,
+            true,
+        );
+        for actions in ["set_null", "cascade, set_null"] {
+            crate::utils::assert_parses::<ModelInput>(
+                &format!(
+                    r#"Test, table: "tests", pk: user_id => Pk, {{ name: text }}, relations: {{ belongs_to: users via user_id [{actions}] }},"#
+                ),
+                false,
+            );
+        }
+    }
+
+    // Only a `belongs_to` through the key makes it the key of another row.
+    #[test]
+    fn a_key_is_given_when_a_belongs_to_goes_through_it() {
+        for (relation, given) in [
+            ("belongs_to: users via user_id [cascade]", true),
+            ("belongs_to: users via author_id [cascade]", false),
+            ("has_many: posts via user_id as posts", false),
+        ] {
+            let model: ModelInput = syn::parse_str(&format!(
+                r#"Test, table: "tests", pk: user_id => i32, {{ author_id: int [required] }}, relations: {{ {relation} }},"#
+            ))
+            .unwrap();
+            assert_eq!(model.key_is_given(), given, "{relation}");
+        }
     }
 
     #[test]

@@ -163,6 +163,41 @@ impl ModelSchema {
         Ok(self)
     }
 
+    // ── Primary key given with the row ───────────────────────────────────────
+
+    /// The primary key as a required column, when a foreign key goes through
+    /// it: it is then the key of a row that already exists, given on create.
+    /// `None` when the database counts the key or Runique makes it.
+    fn given_key(&self) -> Option<ColumnDef> {
+        use runique_dsl::ast::FormFieldType;
+        use sea_query::ColumnType;
+
+        let pk = self.primary_key.as_ref()?;
+        self.foreign_keys
+            .iter()
+            .any(|fk| fk.from_column == pk.name)
+            .then(|| {
+                ColumnDef::new(&pk.name)
+                    .column_type(pk.col_type.clone())
+                    .field_type(match pk.col_type {
+                        ColumnType::Integer => FormFieldType::Int,
+                        ColumnType::BigInteger => FormFieldType::Bigint,
+                        ColumnType::Uuid => FormFieldType::Uuid,
+                        _ => FormFieldType::Text,
+                    })
+                    .required()
+            })
+    }
+
+    /// The columns a create fills: the primary key when it is given with the
+    /// row, then `columns`.
+    pub(crate) fn columns_to_fill(&self) -> Vec<ColumnDef> {
+        self.given_key()
+            .into_iter()
+            .chain(self.columns.iter().cloned())
+            .collect()
+    }
+
     // ── Migration generation ─────────────────────────────────────────────────
 
     /// Fills a Forms with fields generated from the schema.
@@ -170,15 +205,20 @@ impl ModelSchema {
     /// - `exclude`: blacklist (these fields are excluded)
     ///
     /// If `fields` is provided, `exclude` is ignored.
-    /// The PK is always excluded.
+    /// The PK is excluded, unless a foreign key goes through it.
     pub fn fill_form(&self, form: &mut Forms, fields: Option<&[&str]>, exclude: Option<&[&str]>) {
-        // Columns always auto-excluded: PK
+        // Columns auto-excluded: PK, unless it is given with the row
         let pk_name = self.primary_key.as_ref().map(|pk| pk.name.as_str());
+        let given_key = self.given_key();
+        let columns = self.columns_to_fill();
+        if let Some(key) = &given_key {
+            form.given_key(&key.name);
+        }
 
         if let Some(field_names) = fields {
             // Whitelist: respect the order given by the developer
             for &field_name in field_names {
-                let col = self.columns.iter().find(|c| c.name == field_name);
+                let col = columns.iter().find(|c| c.name == field_name);
                 match col {
                     None => panic!(
                         "{}",
@@ -198,9 +238,9 @@ impl ModelSchema {
             // No whitelist: all fields except excluded
             let excluded: &[&str] = exclude.unwrap_or(&[]);
 
-            for col in &self.columns {
+            for col in &columns {
                 // Skip PK
-                if pk_name == Some(col.name.as_str()) {
+                if given_key.is_none() && pk_name == Some(col.name.as_str()) {
                     continue;
                 }
                 // Skip excluded
@@ -225,7 +265,8 @@ impl ModelSchema {
     pub fn enforce_limits(&self, form: &mut Forms) {
         use runique_dsl::types::Widget;
 
-        for col in self.columns.iter().filter(|c| !c.ignored) {
+        let columns = self.columns_to_fill();
+        for col in columns.iter().filter(|c| !c.ignored) {
             let Some(field) = form.fields.get_mut(&col.name) else {
                 continue;
             };
@@ -370,7 +411,7 @@ impl ModelSchema {
         // text field to its column also caps its length. The field then reads
         // and writes as its column does — `is_valid` refuses a value the
         // column can't store, `to_value` converts to it.
-        for col in self.columns.iter().filter(|c| !c.ignored) {
+        for col in columns.iter().filter(|c| !c.ignored) {
             if let Some(field) = form.fields.get_mut(&col.name) {
                 field.apply_column_type(&col.col_type);
             }

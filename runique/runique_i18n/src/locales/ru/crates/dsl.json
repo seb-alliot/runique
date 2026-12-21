@@ -43,7 +43,7 @@
     "relation_duplicate": "Связь '{}' с '{}' объявлена более одного раза",
     "relation_name_twice": "Две связи называются '{}': у каждой связи должно быть своё имя — её столбец для belongs_to, её `as` для has_many и has_one",
     "meta_unknown_field": "'{}' в `meta` не является объявленным полем",
-    "belongs_to_unknown_field": "belongs_to: `{}` не является объявленным полем",
+    "belongs_to_unknown_field": "belongs_to: `{}` не является ни объявленным полем, ни первичным ключом",
     "belongs_to_set_null_not_nullable": "belongs_to: для `set_null` поле `{}` должно быть объявлено как `nullable`",
     "owner_not_linked": "`owner: {}` должен быть столбцом, связанным с моделью `eihwaz_users` через связь `belongs_to`",
     "attribute_invalid_for_type": "`{}` недопустим для типа `{}` (поле: {})",

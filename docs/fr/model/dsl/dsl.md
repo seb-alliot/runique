@@ -640,14 +640,19 @@ clé étrangère. Elle produit à la fois la contrainte SQL et la relation SeaOR
   `Cour` est converti en `cour`. La clé vise la **vraie table et la vraie clé
   primaire** de ce modèle, quel que soit son nom (`pk: code => i32` compris). Une cible
   introuvable est une erreur de `makemigrations`.
-- **`colonne`** doit être un champ déclaré du modèle (de préférence `Pk`, voir plus haut).
+- **`colonne`** est un champ déclaré du modèle (de préférence `Pk`, voir plus haut) ou sa clé
+  primaire : `pk: guild_id => Pk` avec `belongs_to: Guild via guild_id [cascade]` donne une ligne au
+  plus par `Guild`, sous la même clé. La clé se donne alors à la création, et doit exister dans la
+  table visée : ni la base ni Runique n'en inventent une, et une insertion sans elle est une erreur.
+  Les formulaires et l'admin la demandent quand on crée la ligne, puis la montrent sans la laisser
+  modifier.
 - **Actions** entre crochets : la première pour `ON DELETE`, la seconde (facultative) pour
   `ON UPDATE` : `cascade`, `set_null`, `restrict`, `set_default`, `no_action`. L'action `ON DELETE`
   est obligatoire : sans elle, erreur de compilation. Sans action `ON UPDATE`, c'est `no_action`. Une
   action inconnue est une erreur de compilation, et `set_null` exige une colonne `nullable`.
 - **Index** : `makemigrations` crée un index `idx_<table>_<colonne>` sur chaque colonne de
-  `belongs_to`, comme Django, sauf si la colonne est déjà `unique` ou en tête d'un index déclaré
-  dans `meta`.
+  `belongs_to`, comme Django, sauf si la colonne est la clé primaire, déjà `unique` ou en tête d'un
+  index déclaré dans `meta`.
 - **Cycles** : deux nouvelles tables qui se référencent l'une l'autre sont gérées. Sous SQLite,
   la clé reste dans le `CREATE TABLE` ; sous Postgres et MySQL, celle qui ferme le cycle est
   ajoutée par un `ALTER TABLE` une fois l'autre table créée.

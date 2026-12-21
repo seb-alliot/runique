@@ -4,6 +4,10 @@
 use crate::translation::tf;
 use crate::{forms::form::Forms, translation::t};
 
+/// What a `field_of` is asked for the primary key, instead of a column: the
+/// name MySQL gives that constraint, the engines naming it each their way.
+const PRIMARY_KEY: &str = "PRIMARY";
+
 /// What a driver error means for the form. The sentence is ours; the
 /// engine's text stays in the log. Only built when an engine is compiled:
 /// without one there is no SQLx error to class.
@@ -58,6 +62,17 @@ fn unique_field(err: &sea_orm::DbErr) -> Option<String> {
     Forms::extract_field_name(db.message()).or_else(|| Forms::extract_field_name(&err.to_string()))
 }
 
+/// Whether the unique violation is the primary key's, on the engines that
+/// name the constraint and not its column: `books_pkey` on Postgres,
+/// `books.PRIMARY` on MySQL. SQLite names the column.
+#[cfg(any(feature = "sqlite", feature = "postgres", feature = "mysql"))]
+fn violates_primary_key(err: &sea_orm::DbErr) -> bool {
+    driver_database(err)
+        .and_then(|db| db.constraint())
+        .is_some_and(|constraint| constraint.ends_with("_pkey"))
+        || unique_field(err).as_deref() == Some(PRIMARY_KEY)
+}
+
 impl Forms {
     /// Translates a database error into a user-facing form error.
     ///
@@ -77,9 +92,18 @@ impl Forms {
     }
 
     /// [`database_error`](Self::database_error) for a write of `E`: a unique
-    /// violation lands on the field its column belongs to.
+    /// violation lands on the field its column belongs to, the primary key's
+    /// included when the form asks for it.
     pub(crate) fn database_error_of<E: sea_orm::EntityTrait>(&mut self, db_err: &sea_orm::DbErr) {
-        self.report_database_error(db_err, crate::utils::field_name::<E>);
+        self.report_database_error(db_err, |column| {
+            if column == PRIMARY_KEY {
+                use sea_orm::{ColumnTrait, Iterable, PrimaryKeyToColumn};
+                return E::PrimaryKey::iter()
+                    .next()
+                    .map(|key| key.into_column().json_key());
+            }
+            crate::utils::field_name::<E>(column)
+        });
     }
 
     /// `field_of` gives the field of a column, `None` to keep the column's name.
@@ -124,6 +148,16 @@ impl Forms {
         db_err: &sea_orm::DbErr,
         field_of: impl Fn(&str) -> Option<&'static str>,
     ) {
+        if violates_primary_key(db_err)
+            && let Some(key) = field_of(PRIMARY_KEY)
+            && let Some(form_field) = self.fields.get_mut(key)
+        {
+            form_field.set_error(tf(
+                runique_i18n::keys::framework::forms::error::UNIQUE_FIELD_TAKEN,
+                &[&key.replace('_', " ")],
+            ));
+            return;
+        }
         let Some(column) = unique_field(db_err) else {
             self.errors.push(
                 t(runique_i18n::keys::framework::forms::error::UNIQUE_CONSTRAINT_VIOLATED)

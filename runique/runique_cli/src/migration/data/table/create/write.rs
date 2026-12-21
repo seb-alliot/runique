@@ -17,16 +17,7 @@ pub(crate) fn write(
 ) -> String {
     // FKs inline in CREATE TABLE: SQLite cannot ALTER-ADD a foreign key to an
     // existing table. Only the forward keys of a cycle wait on other engines.
-    let inline = ParsedSchema {
-        foreign_keys: schema
-            .foreign_keys
-            .iter()
-            .filter(|fk| !forward.contains(fk))
-            .cloned()
-            .collect(),
-        ..schema.clone()
-    };
-    let cols = columns(&inline, renamed, file);
+    let cols = columns(schema, forward, renamed, file);
 
     let mut up = String::new();
     if forward.is_empty() {

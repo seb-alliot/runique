@@ -43,7 +43,7 @@
     "relation_duplicate": "La relation '{}' vers '{}' est déclarée plusieurs fois",
     "relation_name_twice": "Deux relations portent le nom '{}' : chaque relation a son propre nom, sa colonne pour belongs_to, son `as` pour has_many et has_one",
     "meta_unknown_field": "'{}' dans `meta` n'est pas un champ déclaré",
-    "belongs_to_unknown_field": "belongs_to : `{}` n'est pas un champ déclaré",
+    "belongs_to_unknown_field": "belongs_to : `{}` n'est ni un champ déclaré ni la clé primaire",
     "belongs_to_set_null_not_nullable": "belongs_to : `set_null` exige que `{}` soit déclaré `nullable`",
     "owner_not_linked": "`owner: {}` doit être une colonne liée au modèle `eihwaz_users` par une relation `belongs_to`",
     "attribute_invalid_for_type": "`{}` n'est pas valide pour le type `{}` (champ : {})",

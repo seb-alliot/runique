@@ -28,6 +28,10 @@ pub trait ModelMeta:
     /// Column holding the owner's id. Without one, `can_*_own` rights never
     /// open anything on this model.
     const OWNER: Option<Self::Column> = None;
+    /// The key comes with the row: a `belongs_to` goes through it, so it is
+    /// the key of a row that already exists. A form then asks for it on
+    /// create, and its right is ticked like a column's.
+    const KEY_IS_GIVEN: bool = false;
     /// `eihwaz_users`: its superuser accounts are protected by the gate.
     const IS_ACCOUNT_TABLE: bool = false;
     /// Columns never shown, searched, filtered, sorted or written through the

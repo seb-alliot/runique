@@ -43,7 +43,7 @@
     "relation_duplicate": "指向 '{}' 的关系 '{}' 被多次声明",
     "relation_name_twice": "有两个关系都名为 '{}'：每个关系都需要自己的名称，belongs_to 用其列名，has_many 和 has_one 用其 `as`",
     "meta_unknown_field": "`meta` 中的 '{}' 不是已声明的字段",
-    "belongs_to_unknown_field": "belongs_to：`{}` 不是已声明的字段",
+    "belongs_to_unknown_field": "belongs_to：`{}` 既不是已声明的字段，也不是主键",
     "belongs_to_set_null_not_nullable": "belongs_to：`set_null` 要求将 `{}` 声明为 `nullable`",
     "owner_not_linked": "`owner: {}` 必须是通过 `belongs_to` 关系关联到 `eihwaz_users` 模型的列",
     "attribute_invalid_for_type": "`{}` 对类型 `{}` 无效（字段：{}）",

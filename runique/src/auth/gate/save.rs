@@ -525,7 +525,7 @@ fn set_unknown_passwords<E: ModelMeta>(model: &mut E::ActiveModel) -> Result<(),
 /// default nor anything that fills it.
 fn is_required(schema: &crate::schema::ModelSchema, name: &str) -> bool {
     schema
-        .columns
+        .columns_to_fill()
         .iter()
         .find(|c| c.name == name)
         .is_some_and(|c| {

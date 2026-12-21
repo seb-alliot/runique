@@ -92,8 +92,13 @@ fn generate_pk_field(model: &ModelInput) -> TokenStream2 {
     let name = &model.pk.name;
     let ty = pk_rust_type(model.pk.ty);
     let column_name = column_name_attr(name, &model.pk.column);
+    let primary_key = if model.key_is_given() {
+        quote! { #[sea_orm(primary_key, auto_increment = false)] }
+    } else {
+        quote! { #[sea_orm(primary_key)] }
+    };
     quote! {
-        #[sea_orm(primary_key)]
+        #primary_key
         #column_name
         pub #name: #ty,
     }

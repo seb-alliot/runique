@@ -12,6 +12,7 @@ pub fn generate_from_str_map(model: &ModelInput) -> TokenStream2 {
 
     // The PK value according to its type
     let new_key = match crate::model::utils::generated_key(model.pk.ty) {
+        _ if model.key_is_given() => given_key(&model.pk),
         Some(value) => quote! { ::sea_orm::ActiveValue::Set(#value) },
         None => quote! { ::sea_orm::ActiveValue::NotSet },
     };
@@ -32,7 +33,8 @@ pub fn generate_from_str_map(model: &ModelInput) -> TokenStream2 {
     quote! {
         /// Builds an `ActiveModel` from a form data map (admin view).
         /// - `id = Some(pk)` → update (Unchanged on PK)
-        /// - `id = None`     → creation (NotSet, or a UUIDv7 when the PK type is Uuid or String)
+        /// - `id = None`     → creation (NotSet, or a UUIDv7 when the PK type is Uuid or String;
+        ///   read from the data, and required, when a `belongs_to` goes through the PK)
         #[allow(clippy::needless_update)]
         pub fn admin_from_form(
             __data: &::std::collections::HashMap<::std::string::String, ::std::string::String>,
@@ -44,6 +46,23 @@ pub fn generate_from_str_map(model: &ModelInput) -> TokenStream2 {
                 ..::std::default::Default::default()
             })
         }
+    }
+}
+
+/// The key of a new row, read from the form data: missing, it is an error.
+fn given_key(pk: &PkDef) -> TokenStream2 {
+    let name = pk.name.to_string();
+    let parse = parser(&match pk.ty {
+        PkType::I32 => FieldType::I32,
+        PkType::I64 => FieldType::I64,
+        PkType::Uuid => FieldType::Uuid,
+        PkType::String => FieldType::String,
+    });
+    quote! {
+        ::sea_orm::ActiveValue::Set(::runique::forms::data::form_data::required(
+            ::runique::forms::data::form_data::read(__data, #name, #parse)?,
+            #name,
+        )?)
     }
 }
 
