@@ -17,15 +17,15 @@
 <div class="demo-layout">
 
     <div id="form" class="demo-form-panel">
-        <form method="post" action="/inscription">
+        <form method="post" action="{% link "inscription" %}">
             {% form.inscription_form %}
-            <button type="submit">{% if ui_lang == "fr" %}S'inscrire{% else %}Sign up{% endif %}</button>
+            <button type="submit">{% if lang == "fr" %}S'inscrire{% else %}Sign up{% endif %}</button>
         </form>
 
         <div class="text-center mt-3">
-            <a href='{% link "login" %}'>{% if ui_lang == "fr" %}Déjà un compte ? Se connecter{% else %}Already have an account? Sign in{% endif %}</a>
-            <a href="/">{% if ui_lang == "fr" %}← Retour à l'accueil{% else %}← Back to home{% endif %}</a>
-            <p class="rgpd-notice">{% if ui_lang == "fr" %}Site de démonstration : utilisez une vraie adresse email, votre compte s'active par le lien qui y est envoyé.{% else %}Demo site — use a real email address: your account is activated through the link sent to it.{% endif %} <a href="{% link "rgpd" %}">{% if ui_lang == "fr" %}Confidentialité{% else %}Privacy{% endif %}</a>.</p>
+            <a href='{% link "login" %}'>{% if lang == "fr" %}Déjà un compte ? Se connecter{% else %}Already have an account? Sign in{% endif %}</a>
+            <a href="{% link "index" %}">{% if lang == "fr" %}← Retour à l'accueil{% else %}← Back to home{% endif %}</a>
+            <p class="rgpd-notice">{% if lang == "fr" %}Site de démonstration : utilisez une vraie adresse email, votre compte s'active par le lien qui y est envoyé.{% else %}Demo site — use a real email address: your account is activated through the link sent to it.{% endif %} <a href="{% link "rgpd" %}">{% if lang == "fr" %}Confidentialité{% else %}Privacy{% endif %}</a>.</p>
         </div>
     </div>
 

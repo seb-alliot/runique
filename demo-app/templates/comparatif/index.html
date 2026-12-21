@@ -1,7 +1,7 @@
 {% extends "index.html" %}
 
 {% block meta %}
-{% if ui_lang == "fr" %}
+{% if lang == "fr" %}
 <meta name="description" content="Comparatif des fonctionnalités de Django, Loco, Cot et Runique, avec des liens vers les fiches détaillées.">
 <meta property="og:description" content="Comparatif des fonctionnalités de Django, Loco, Cot et Runique, avec des liens vers les fiches détaillées.">
 {% else %}
@@ -11,7 +11,7 @@
 <meta name="robots" content="index, follow">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Runique">
-<meta property="og:title" content="{% if ui_lang == "fr" %}Choisir un framework web : Django, Loco, Cot et Runique{% else %}Choosing a web framework: Django, Loco, Cot and Runique{% endif %}">
+<meta property="og:title" content="{% if lang == "fr" %}Choisir un framework web : Django, Loco, Cot et Runique{% else %}Choosing a web framework: Django, Loco, Cot and Runique{% endif %}">
 <meta property="og:url" content="https://runique.io/comparatif">
 <meta property="og:image" content="{{ og_image }}">
 <link rel="canonical" href="https://runique.io/comparatif">
@@ -24,7 +24,7 @@
 
 {% block content %}
 <div class="compare-page compare-choose">
-    {% if ui_lang == "fr" %}
+    {% if lang == "fr" %}
     <h1>Choisir un framework web : Django, Loco, Cot et Runique</h1>
     <p class="compare-source compare-lead">Cette page présente les fonctionnalités de Django, Loco, Cot et Runique, avec des liens vers les comparatifs détaillés.</p>
     {% else %}
@@ -35,27 +35,27 @@
     {# One card per framework, same length and same shape for each: where it
        comes from, what it brings, which projects it suits. #}
     <div class="demo-cards compare-rivals">
-        <a href="/comparatif/runique-vs-django" class="link-card">
+        <a href="{% link "comparatif_detail" slug="runique-vs-django" %}" class="link-card">
             <h3>Django</h3>
-            {% if ui_lang == "fr" %}
+            {% if lang == "fr" %}
             <p>Django est un framework web Python avec une interface d'administration, un ORM et un large écosystème de paquets.</p>
             {% else %}
             <p>Django is a Python web framework with an admin interface, an ORM and a large package ecosystem.</p>
             {% endif %}
             <p>Runique vs Django →</p>
         </a>
-        <a href="/comparatif/runique-vs-loco" class="link-card">
+        <a href="{% link "comparatif_detail" slug="runique-vs-loco" %}" class="link-card">
             <h3>Loco</h3>
-            {% if ui_lang == "fr" %}
+            {% if lang == "fr" %}
             <p>Loco s'inspire de Rails et fournit des générateurs de code, des tâches de fond, un planificateur et un stockage de fichiers configurable.</p>
             {% else %}
             <p>Loco draws on Rails and provides code generators, background jobs, a scheduler and configurable file storage.</p>
             {% endif %}
             <p>Runique vs Loco →</p>
         </a>
-        <a href="/comparatif/runique-vs-cot" class="link-card">
+        <a href="{% link "comparatif_detail" slug="runique-vs-cot" %}" class="link-card">
             <h3>Cot</h3>
-            {% if ui_lang == "fr" %}
+            {% if lang == "fr" %}
             <p>Cot s'inspire de Django et comprend son propre ORM, des templates Askama vérifiés à la compilation et un panneau d'administration.</p>
             {% else %}
             <p>Cot draws on Django and includes its own ORM, Askama templates checked at compile time and an admin panel.</p>
@@ -64,7 +64,7 @@
         </a>
     </div>
 
-    {% if ui_lang == "fr" %}
+    {% if lang == "fr" %}
     <p class="compare-source">Runique s'inspire aussi de Django. Les modèles et formulaires sont typés ; l'administration s'appuie sur ces modèles. La protection CSRF est intégrée et la CSP est configurable.</p>
     <p class="compare-source">Les fiches détaillées s'appuient sur la documentation de chaque projet. Si une information est inexacte ou dépassée, <a href="https://github.com/seb-alliot/runique/issues" target="_blank" rel="noopener">signalez-la</a>.</p>
     {% else %}

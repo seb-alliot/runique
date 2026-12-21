@@ -406,58 +406,50 @@ fn find_readme(candidates: &[&str]) -> String {
     "README not found.".to_string()
 }
 
-pub async fn readme_fr(mut request: Request) -> AppResult<Response> {
+pub async fn readme(mut request: Request) -> AppResult<Response> {
     inject_globals(&mut request).await;
-    let content = find_readme(&[
-        "docs/fr/README.fr.md",
-        "../docs/fr/README.fr.md",
-        "/app/docs/fr/README.fr.md",
-    ]);
+    let (title, content) = if visitor_lang() == "fr" {
+        (
+            "README — French",
+            find_readme(&[
+                "docs/fr/README.fr.md",
+                "../docs/fr/README.fr.md",
+                "/app/docs/fr/README.fr.md",
+            ]),
+        )
+    } else {
+        (
+            "README — English",
+            find_readme(&[
+                "docs/en/README.md",
+                "../docs/en/README.md",
+                "/app/docs/en/README.md",
+            ]),
+        )
+    };
     context_update!(request => {
-        "title"   => "README — French",
+        "title"   => title,
         "content" => &content,
-        "lang"    => "fr",
-        "ui_lang" => "fr",
     });
     request.render("readme.html")
 }
 
-pub async fn readme_en(mut request: Request) -> AppResult<Response> {
+pub async fn ai_usage(mut request: Request) -> AppResult<Response> {
     inject_globals(&mut request).await;
-    let content = find_readme(&[
-        "docs/en/README.md",
-        "../docs/en/README.md",
-        "/app/docs/en/README.md",
-    ]);
+    let (title, content) = if visitor_lang() == "fr" {
+        (
+            "Pourquoi l'usage de l'IA ?",
+            include_str!("../../docs/fr/AI_USAGE.fr.md"),
+        )
+    } else {
+        (
+            "Why the use of AI?",
+            include_str!("../../docs/en/AI_USAGE.md"),
+        )
+    };
     context_update!(request => {
-        "title"   => "README — English",
-        "content" => &content,
-        "lang"    => "en",
-        "ui_lang" => "en",
-    });
-    request.render("readme.html")
-}
-
-pub async fn ai_usage_fr(mut request: Request) -> AppResult<Response> {
-    inject_globals(&mut request).await;
-    let content = include_str!("../../docs/fr/AI_USAGE.fr.md");
-    context_update!(request => {
-        "title"   => "Pourquoi l'usage de l'IA ?",
+        "title"   => title,
         "content" => content,
-        "lang"    => "fr",
-        "ui_lang" => "fr",
-    });
-    request.render("ai_usage.html")
-}
-
-pub async fn ai_usage_en(mut request: Request) -> AppResult<Response> {
-    inject_globals(&mut request).await;
-    let content = include_str!("../../docs/en/AI_USAGE.md");
-    context_update!(request => {
-        "title"   => "Why the use of AI?",
-        "content" => content,
-        "lang"    => "en",
-        "ui_lang" => "en",
     });
     request.render("ai_usage.html")
 }
@@ -532,12 +524,8 @@ pub async fn view_cours_exercice(
 
 // ─── Documentation ────────────────────────────────────────────────────────────
 
-pub async fn docs_index_fr(mut request: Request) -> AppResult<Response> {
-    doc_index("fr", &mut request).await
-}
-
-pub async fn docs_index_en(mut request: Request) -> AppResult<Response> {
-    doc_index("en", &mut request).await
+pub async fn docs_index(Path(lang): Path<String>, mut request: Request) -> AppResult<Response> {
+    doc_index(&lang, &mut request).await
 }
 
 pub async fn docs_section(

@@ -17,7 +17,7 @@
 
     {% if auth_error %}
         <div class="alert alert-danger">
-            {% if ui_lang == "fr" %}Nom d'utilisateur ou mot de passe incorrect.{% else %}Incorrect username or password.{% endif %}
+            {% if lang == "fr" %}Nom d'utilisateur ou mot de passe incorrect.{% else %}Incorrect username or password.{% endif %}
         </div>
     {% endif %}
 
@@ -26,16 +26,16 @@
         <div class="form-container demo-form-panel">
             <form id="login_form" method="post" action='{% link "login" %}'>
                 {% form.login_form %}
-                <button type="submit" class="btn btn-primary btn-submit">{% if ui_lang == "fr" %}Se connecter{% else %}Sign in{% endif %}</button>
+                <button type="submit" class="btn btn-primary btn-submit">{% if lang == "fr" %}Se connecter{% else %}Sign in{% endif %}</button>
             </form>
 
             <div class="text-center mt-3">
                 <div class="signup-prompt">
-                    <p>{% if ui_lang == "fr" %}Pas encore de compte ?{% else %}No account yet?{% endif %}</p>
-                    <a href='{% link "inscription" %}'>{% if ui_lang == "fr" %}S'inscrire{% else %}Sign up{% endif %}</a>
+                    <p>{% if lang == "fr" %}Pas encore de compte ?{% else %}No account yet?{% endif %}</p>
+                    <a href='{% link "inscription" %}'>{% if lang == "fr" %}S'inscrire{% else %}Sign up{% endif %}</a>
                 </div>
-                <p><a href='{% link "forgot_password" %}'>{% if ui_lang == "fr" %}Mot de passe oublié ou à changer ?{% else %}Forgot or want to change your password?{% endif %}</a></p>
-                <a href='{% link "index" %}'>{% if ui_lang == "fr" %}← Retour à l'accueil{% else %}← Back to home{% endif %}</a>
+                <p><a href='{% link "forgot_password" %}'>{% if lang == "fr" %}Mot de passe oublié ou à changer ?{% else %}Forgot or want to change your password?{% endif %}</a></p>
+                <a href='{% link "index" %}'>{% if lang == "fr" %}← Retour à l'accueil{% else %}← Back to home{% endif %}</a>
             </div>
         </div>
 

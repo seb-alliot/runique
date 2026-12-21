@@ -19,12 +19,12 @@
             <form id="image_form" method="post" enctype="multipart/form-data" action="{% link "upload_image" %}">
                 {% form.image_form %}
                 <button type="submit" class="btn btn-primary btn-submit">
-                    {% if ui_lang == "fr" %}Envoyer le fichier{% else %}Upload file{% endif %}
+                    {% if lang == "fr" %}Envoyer le fichier{% else %}Upload file{% endif %}
                 </button>
             </form>
 
             <div class="text-center mt-3">
-                <a href="{% link "index" %}">{% if ui_lang == "fr" %}← Retour à l'accueil{% else %}← Back to home{% endif %}</a>
+                <a href="{% link "index" %}">{% if lang == "fr" %}← Retour à l'accueil{% else %}← Back to home{% endif %}</a>
             </div>
         </div>
 

@@ -10,9 +10,6 @@
 <meta property="og:url" content="https://runique.io/readme/{{ lang }}">
 <meta property="og:image" content="{{ og_image }}">
 <link rel="canonical" href="https://runique.io/readme/{{ lang }}">
-<link rel="alternate" hreflang="fr" href="https://runique.io/readme/fr">
-<link rel="alternate" hreflang="en" href="https://runique.io/readme/en">
-<link rel="alternate" hreflang="x-default" href="https://runique.io/readme/en">
 {% endblock %}
 
 {% block style %}
@@ -22,7 +19,7 @@
 {% endblock %}
 
 {% block content %}
-    <div class="readme-bar"><a href="/docs/{{ lang }}" class="btn btn-sm btn-secondary">Documentation</a>
+    <div class="readme-bar"><a href="{% link "doc_index" %}" class="btn btn-sm btn-secondary">Documentation</a>
     <span class="readme-bar-title">README</span>
 </div>
 <div class="readme-container doc-block-content">

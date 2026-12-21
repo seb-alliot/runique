@@ -4,7 +4,7 @@
     "rust web framework with admin panel", "type-safe forms rust". #}
 
 {% block jsonld %}
-{% if ui_lang == "fr" %}
+{% if lang == "fr" %}
 <script type="application/ld+json" {% csp %}>
     {
     "@context": "https://schema.org",
@@ -80,7 +80,7 @@
 
 {% block content %}
 <main class="seo-page">
-{% if ui_lang == "fr" %}
+{% if lang == "fr" %}
 
     <h1>Runique : un framework web Rust inspiré de Django</h1>
 
@@ -93,7 +93,7 @@
     </p>
 
     <div class="seo-links">
-        <a href="/docs/{{ ui_lang }}/installation" class="button-link button-link--primary">Commencer →</a>
+        <a href="{% link "doc_section" section="installation" %}" class="button-link button-link--primary">Commencer →</a>
         <a href="https://crates.io/crates/runique" target="_blank" rel="noopener" class="button-link button-link--secondary">crates.io</a>
         <a href="https://github.com/seb-alliot/runique" target="_blank" rel="noopener" class="button-link button-link--secondary">GitHub</a>
     </div>
@@ -109,24 +109,24 @@
     <p>
         Comme l'admin de Django, Runique sert une interface CRUD à partir de vos modèles avec
         le builder typé <code>ModelAdmin</code> : colonnes de liste, recherche, filtres latéraux, pagination,
-        actions groupées et contrôle des droits. Voir la <a href="/docs/{{ ui_lang }}/admin">documentation de l'admin</a>.
+        actions groupées et contrôle des droits. Voir la <a href="{% link "doc_section" section="admin" %}">documentation de l'admin</a>.
     </p>
 
     <h2>Formulaires et modèles typés</h2>
     <p>
         Déclarez un modèle une fois : Runique en dérive l'entité SeaORM, la migration SQL et un formulaire
         typé avec validation côté serveur. En savoir plus sur les
-        <a href="/docs/{{ ui_lang }}/formulaire">formulaires</a> et les
-        <a href="/docs/{{ ui_lang }}/model">modèles et la macro <code>model!</code></a>.
+        <a href="{% link "doc_section" section="formulaire" %}">formulaires</a> et les
+        <a href="{% link "doc_section" section="model" %}">modèles et la macro <code>model!</code></a>.
     </p>
 
     <h2>Authentification, sessions et sécurité</h2>
     <p>
         L'authentification, les sessions persistantes, la réinitialisation du mot de passe, la protection CSRF,
         une CSP configurable et la validation des hôtes sont disponibles. Consultez
-        l'<a href="/docs/{{ ui_lang }}/auth">authentification</a>,
-        les <a href="/docs/{{ ui_lang }}/session">sessions</a> et les
-        <a href="/docs/{{ ui_lang }}/middleware">middlewares de sécurité</a>.
+        l'<a href="{% link "doc_section" section="auth" %}">authentification</a>,
+        les <a href="{% link "doc_section" section="session" %}">sessions</a> et les
+        <a href="{% link "doc_section" section="middleware" %}">middlewares de sécurité</a>.
     </p>
 
     <h2>Correspondances entre Django et Runique</h2>
@@ -143,7 +143,7 @@
         </tbody>
     </table>
     <p>
-        Une comparaison détaillée se trouve sur la page <a href="/comparatif/runique-vs-django">Comparatif Django et Runique</a>.
+        Une comparaison détaillée se trouve sur la page <a href="{% link "comparatif_detail" slug="runique-vs-django" %}">Comparatif Django et Runique</a>.
     </p>
 
     <h2 class="seo-faq-title">FAQ</h2>
@@ -156,11 +156,11 @@
         actions groupées et droits.</p>
 
         <h3>Quelle alternative à Django choisir en Rust ?</h3>
-        <p>Runique et Cot s'inspirent de Django. La page <a href="/comparatif/runique-vs-cot">Runique vs Cot</a> compare leurs fonctionnalités.</p>
+        <p>Runique et Cot s'inspirent de Django. La page <a href="{% link "comparatif_detail" slug="runique-vs-cot" %}">Runique vs Cot</a> compare leurs fonctionnalités.</p>
     </div>
 
     <div class="seo-links">
-        <a href="/docs/{{ ui_lang }}/installation" class="button-link button-link--primary">Lire la documentation →</a>
+        <a href="{% link "doc_section" section="installation" %}" class="button-link button-link--primary">Lire la documentation →</a>
         <a href="{% link "index" %}" class="button-link button-link--secondary">← Retour à l'accueil</a>
     </div>
 {% else %}
@@ -176,7 +176,7 @@
     </p>
 
     <div class="seo-links">
-        <a href="/docs/{{ ui_lang }}/installation" class="button-link button-link--primary">Get started →</a>
+        <a href="{% link "doc_section" section="installation" %}" class="button-link button-link--primary">Get started →</a>
         <a href="https://crates.io/crates/runique" target="_blank" rel="noopener" class="button-link button-link--secondary">crates.io</a>
         <a href="https://github.com/seb-alliot/runique" target="_blank" rel="noopener" class="button-link button-link--secondary">GitHub</a>
     </div>
@@ -192,24 +192,24 @@
     <p>
         Like the Django admin, Runique serves a CRUD back office from your models with the
         typed <code>ModelAdmin</code> builder: list display, search, side filters, pagination, bulk actions and
-        permission checks. See the <a href="/docs/{{ ui_lang }}/admin">admin documentation</a>.
+        permission checks. See the <a href="{% link "doc_section" section="admin" %}">admin documentation</a>.
     </p>
 
     <h2>Type-safe forms and models</h2>
     <p>
         Declare a model once and Runique derives the SeaORM entity, the SQL migration and a type-safe
         form with server-side validation. Read about
-        <a href="/docs/{{ ui_lang }}/formulaire">forms</a> and
-        <a href="/docs/{{ ui_lang }}/model">models and the <code>model!</code> macro</a>.
+        <a href="{% link "doc_section" section="formulaire" %}">forms</a> and
+        <a href="{% link "doc_section" section="model" %}">models and the <code>model!</code> macro</a>.
     </p>
 
     <h2>Authentication, sessions and security</h2>
     <p>
         Authentication, persistent sessions, password reset, CSRF protection, a configurable CSP and
         host validation are available. See
-        <a href="/docs/{{ ui_lang }}/auth">authentication</a>,
-        <a href="/docs/{{ ui_lang }}/session">sessions</a> and
-        <a href="/docs/{{ ui_lang }}/middleware">security middleware</a>.
+        <a href="{% link "doc_section" section="auth" %}">authentication</a>,
+        <a href="{% link "doc_section" section="session" %}">sessions</a> and
+        <a href="{% link "doc_section" section="middleware" %}">security middleware</a>.
     </p>
 
     <h2>Django and Runique: feature mapping</h2>
@@ -226,7 +226,7 @@
         </tbody>
     </table>
     <p>
-        A deeper side-by-side is on the <a href="/comparatif/runique-vs-django">Django vs Runique comparison</a> page.
+        A deeper side-by-side is on the <a href="{% link "comparatif_detail" slug="runique-vs-django" %}">Django vs Runique comparison</a> page.
     </p>
 
     <h2 class="seo-faq-title">FAQ</h2>
@@ -239,11 +239,11 @@
         permissions, declared through the typed ModelAdmin builder: no generated code.</p>
 
         <h3>Which Django alternative should I choose in Rust?</h3>
-        <p>Runique and Cot are inspired by Django. The <a href="/comparatif/runique-vs-cot">Runique vs Cot</a> page compares their features.</p>
+        <p>Runique and Cot are inspired by Django. The <a href="{% link "comparatif_detail" slug="runique-vs-cot" %}">Runique vs Cot</a> page compares their features.</p>
     </div>
 
     <div class="seo-links">
-        <a href="/docs/{{ ui_lang }}/installation" class="button-link button-link--primary">Read the docs →</a>
+        <a href="{% link "doc_section" section="installation" %}" class="button-link button-link--primary">Read the docs →</a>
         <a href="{% link "index" %}" class="button-link button-link--secondary">← Back home</a>
     </div>
 {% endif %}

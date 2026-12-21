@@ -13,20 +13,20 @@
 
 {% block content %}
 <div class="compare-page">
-    <p class="compare-source"><a href="{% link "comparatif" %}">{% if ui_lang == "fr" %}← Choisir un framework web{% else %}← Choosing a web framework{% endif %}</a></p>
+    <p class="compare-source"><a href="{% link "comparatif" %}">{% if lang == "fr" %}← Choisir un framework web{% else %}← Choosing a web framework{% endif %}</a></p>
     <h1>Runique vs {{ rival }}</h1>
 
-    <nav class="code-window-tabs compare-links" aria-label="{% if ui_lang == "fr" %}Comparaisons{% else %}Comparisons{% endif %}"
+    <nav class="code-window-tabs compare-links" aria-label="{% if lang == "fr" %}Comparaisons{% else %}Comparisons{% endif %}"
          hx-boost="true" hx-target=".compare-page" hx-select=".compare-page" hx-swap="outerHTML show:window:top">
         {% for r in rivals %}
-        <a class="site-tab{% if r[0] == rival_slug %} active{% endif %}" href="/comparatif/{{ r[0] }}">{{ r[1] }}</a>
+        <a class="site-tab{% if r[0] == rival_slug %} active{% endif %}" href="{% link "comparatif_detail" slug=r[0] %}">{{ r[1] }}</a>
         {% endfor %}
     </nav>
 
     <div class="compare-layout">
     <details class="compare-toc">
-        <summary>{% if ui_lang == "fr" %}Sommaire{% else %}Contents{% endif %}</summary>
-        <nav class="compare-toc-list" aria-label="{% if ui_lang == "fr" %}Sommaire{% else %}Contents{% endif %}">
+        <summary>{% if lang == "fr" %}Sommaire{% else %}Contents{% endif %}</summary>
+        <nav class="compare-toc-list" aria-label="{% if lang == "fr" %}Sommaire{% else %}Contents{% endif %}">
             {% for block in blocks %}{% if block.heading %}<a href="#{{ block.heading | slugify }}">{{ block.heading }}</a>{% endif %}{% endfor %}
         </nav>
     </details>
@@ -37,12 +37,12 @@
         {% endfor %}
 
         <p class="compare-known-issues">
-            <a href="{% link "limites" %}#a-venir">{% if ui_lang == "fr" %}Ce qui arrive dans Runique{% else %}What's coming in Runique{% endif %}</a>
+            <a href="{% link "limites" %}#a-venir">{% if lang == "fr" %}Ce qui arrive dans Runique{% else %}What's coming in Runique{% endif %}</a>
         </p>
     </div>
     </div>
 </div>
-<a class="compare-top" href="#top" aria-label="{% if ui_lang == "fr" %}Remonter en haut de la page{% else %}Back to top{% endif %}"></a>
+<a class="compare-top" href="#top" aria-label="{% if lang == "fr" %}Remonter en haut de la page{% else %}Back to top{% endif %}"></a>
 {% endblock %}
 
 {% block scripts %}

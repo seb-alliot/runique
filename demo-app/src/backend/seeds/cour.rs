@@ -308,6 +308,11 @@ const COURS: &[CourDef] = &[
     },
 ];
 
+/// The slug of every course, the same in both languages.
+pub fn slugs() -> impl Iterator<Item = &'static str> {
+    COURS.iter().map(|cours| cours.slug)
+}
+
 const LANGS: [&str; 2] = ["fr", "en"];
 
 fn find_cour_dir(lang: &str) -> Option<PathBuf> {

@@ -16,14 +16,14 @@
             <form id="blog_form" method="post" action="{% link "blog_info" %}">
                 {% form.blog_form %}
                 <button type="submit" class="btn btn-primary btn-submit">
-                    {% if ui_lang == "fr" %}Enregistrer l'article{% else %}Save article{% endif %}
+                    {% if lang == "fr" %}Enregistrer l'article{% else %}Save article{% endif %}
                 </button>
             </form>
 
             <div class="text-center mt-3">
-                <a href="{% link "blog_list" %}">{% if ui_lang == "fr" %}Voir les articles{% else %}View articles{% endif %}</a>
-                <a href="{% if ui_lang == "fr" %}/docs/fr/formulaire{% else %}/docs/en/formulaire{% endif %}" class="btn btn-secondary">Documentation</a>
-                <a href="{% link "index" %}">{% if ui_lang == "fr" %}← Retour à l'accueil{% else %}← Back to home{% endif %}</a>
+                <a href="{% link "blog_list" %}">{% if lang == "fr" %}Voir les articles{% else %}View articles{% endif %}</a>
+                <a href="{% if lang == "fr" %}/docs/fr/formulaire{% else %}/docs/en/formulaire{% endif %}" class="btn btn-secondary">Documentation</a>
+                <a href="{% link "index" %}">{% if lang == "fr" %}← Retour à l'accueil{% else %}← Back to home{% endif %}</a>
             </div>
         </div>
 

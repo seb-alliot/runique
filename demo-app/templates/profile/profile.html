@@ -11,7 +11,7 @@
     {% endblock %}
     </div>
     <div class="profile-card">
-        <h1>{% if ui_lang == "fr" %}Mon profil{% else %}My profile{% endif %}</h1>
+        <h1>{% if lang == "fr" %}Mon profil{% else %}My profile{% endif %}</h1>
 
         {% if profile_user %}
             <div class="profile-info">
@@ -20,78 +20,78 @@
                 </div>
                 <div class="profile-details">
                     <div class="profile-row">
-                        <span class="label">{% if ui_lang == "fr" %}Nom d'utilisateur{% else %}Username{% endif %}</span>
+                        <span class="label">{% if lang == "fr" %}Nom d'utilisateur{% else %}Username{% endif %}</span>
                         <span class="value">{{ profile_user.username }}</span>
                     </div>
                     <div class="profile-row">
-                        <span class="label">{% if ui_lang == "fr" %}Email{% else %}Email{% endif %}</span>
+                        <span class="label">{% if lang == "fr" %}Email{% else %}Email{% endif %}</span>
                         <span class="value">{{ profile_user.email }}</span>
                     </div>
                     <div class="profile-row">
-                        <span class="label">{% if ui_lang == "fr" %}Compte actif{% else %}Active account{% endif %}</span>
-                        <span class="value">{% if profile_user.is_active %}✅ {% if ui_lang == "fr" %}Oui{% else %}Yes{% endif %}{% else %}❌ {% if ui_lang == "fr" %}Non{% else %}No{% endif %}{% endif %}</span>
+                        <span class="label">{% if lang == "fr" %}Compte actif{% else %}Active account{% endif %}</span>
+                        <span class="value">{% if profile_user.is_active %}✅ {% if lang == "fr" %}Oui{% else %}Yes{% endif %}{% else %}❌ {% if lang == "fr" %}Non{% else %}No{% endif %}{% endif %}</span>
                     </div>
                     {% if profile_user.is_admin %}
                         <div class="profile-row">
-                            <span class="label">{% if ui_lang == "fr" %}Rôle{% else %}Role{% endif %}</span>
+                            <span class="label">{% if lang == "fr" %}Rôle{% else %}Role{% endif %}</span>
                             <span class="value badge-staff">Admin</span>
                         </div>
                     {% endif %}
                     {% if profile_user.is_dirigeant %}
                         <div class="profile-row">
-                            <span class="label">{% if ui_lang == "fr" %}Rôle{% else %}Role{% endif %}</span>
+                            <span class="label">{% if lang == "fr" %}Rôle{% else %}Role{% endif %}</span>
                             <span class="value badge-staff">Dirigeant</span>
                         </div>
                     {% endif %}
                     {% if profile_user.is_superuser %}
                         <div class="profile-row">
-                            <span class="label">{% if ui_lang == "fr" %}Rôle{% else %}Role{% endif %}</span>
+                            <span class="label">{% if lang == "fr" %}Rôle{% else %}Role{% endif %}</span>
                             <span class="value badge-admin">Superuser</span>
                         </div>
                     {% endif %}
                     {% if profile_user.created_at %}
                         <div class="profile-row">
-                            <span class="label">{% if ui_lang == "fr" %}Membre depuis{% else %}Member since{% endif %}</span>
+                            <span class="label">{% if lang == "fr" %}Membre depuis{% else %}Member since{% endif %}</span>
                             <span class="value">{{ profile_user.created_at | date(format="%d/%m/%Y") }}</span>
                         </div>
                     {% endif %}
                 </div>
             </div>
         {% else %}
-            <p>{% if ui_lang == "fr" %}Impossible de charger les informations du profil.{% else %}Unable to load profile information.{% endif %}</p>
+            <p>{% if lang == "fr" %}Impossible de charger les informations du profil.{% else %}Unable to load profile information.{% endif %}</p>
         {% endif %}
 
         <div class="profile-actions">
-            <a href='{% link "blog_info" %}' class="btn btn-primary">{% if ui_lang == "fr" %}Écrire un article{% else %}Write an article{% endif %}</a>
-            <a href='{% link "index" %}' class="btn btn-secondary">{% if ui_lang == "fr" %}Retour à l'accueil{% else %}Back to home{% endif %}</a>
-            <a href="{% if ui_lang == "fr" %}/docs/fr/session{% else %}/docs/en/session{% endif %}" class="btn btn-secondary">Documentation</a>
+            <a href='{% link "blog_info" %}' class="btn btn-primary">{% if lang == "fr" %}Écrire un article{% else %}Write an article{% endif %}</a>
+            <a href='{% link "index" %}' class="btn btn-secondary">{% if lang == "fr" %}Retour à l'accueil{% else %}Back to home{% endif %}</a>
+            <a href="{% if lang == "fr" %}/docs/fr/session{% else %}/docs/en/session{% endif %}" class="btn btn-secondary">Documentation</a>
             {# Strict CSP: use class="form-inline", not an inline style="display:inline" #}
             <form method="post" action='{% link "logout" %}' class="form-inline">
                 {% csrf %}
-                <button type="submit" class="btn btn-danger">{% if ui_lang == "fr" %}Se déconnecter{% else %}Sign out{% endif %}</button>
+                <button type="submit" class="btn btn-danger">{% if lang == "fr" %}Se déconnecter{% else %}Sign out{% endif %}</button>
             </form>
         </div>
 
         {% if profile_user %}
         <details class="profile-delete"{% if delete_open %} open{% endif %}>
-            <summary>{% if ui_lang == "fr" %}Supprimer mon compte{% else %}Delete my account{% endif %}</summary>
+            <summary>{% if lang == "fr" %}Supprimer mon compte{% else %}Delete my account{% endif %}</summary>
             <p>
-                {% if ui_lang == "fr" %}Votre compte et vos contributions seront supprimés définitivement. Confirmez avec votre mot de passe.{% else %}Your account and your contributions will be deleted for good. Confirm with your password.{% endif %}
+                {% if lang == "fr" %}Votre compte et vos contributions seront supprimés définitivement. Confirmez avec votre mot de passe.{% else %}Your account and your contributions will be deleted for good. Confirm with your password.{% endif %}
             </p>
             <form id="delete_account_form" method="post" action='{% link "supprimer_compte" %}' class="profile-delete-form">
                 {% form.delete_form %}
-                <button type="submit" class="btn btn-danger">{% if ui_lang == "fr" %}Supprimer définitivement{% else %}Delete for good{% endif %}</button>
+                <button type="submit" class="btn btn-danger">{% if lang == "fr" %}Supprimer définitivement{% else %}Delete for good{% endif %}</button>
             </form>
         </details>
 
         {# Last confirmation, opened by profil.js; without JavaScript the form
            posts straight away, the password being the confirmation. #}
         <dialog id="delete_account_dialog" class="profile-dialog" aria-labelledby="delete_account_dialog_title">
-            <h2 id="delete_account_dialog_title">{% if ui_lang == "fr" %}Supprimer votre compte ?{% else %}Delete your account?{% endif %}</h2>
-            <p>{% if ui_lang == "fr" %}Cette action est irréversible : votre compte et vos contributions seront effacés.{% else %}This cannot be undone: your account and your contributions will be erased.{% endif %}</p>
+            <h2 id="delete_account_dialog_title">{% if lang == "fr" %}Supprimer votre compte ?{% else %}Delete your account?{% endif %}</h2>
+            <p>{% if lang == "fr" %}Cette action est irréversible : votre compte et vos contributions seront effacés.{% else %}This cannot be undone: your account and your contributions will be erased.{% endif %}</p>
             <div class="profile-dialog-actions">
-                <button type="button" class="btn btn-secondary" data-dialog-cancel>{% if ui_lang == "fr" %}Annuler{% else %}Cancel{% endif %}</button>
-                <button type="button" class="btn btn-danger" data-dialog-confirm>{% if ui_lang == "fr" %}Oui, supprimer{% else %}Yes, delete{% endif %}</button>
+                <button type="button" class="btn btn-secondary" data-dialog-cancel>{% if lang == "fr" %}Annuler{% else %}Cancel{% endif %}</button>
+                <button type="button" class="btn btn-danger" data-dialog-confirm>{% if lang == "fr" %}Oui, supprimer{% else %}Yes, delete{% endif %}</button>
             </div>
         </dialog>
         {% endif %}

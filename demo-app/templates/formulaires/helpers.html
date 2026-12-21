@@ -9,30 +9,30 @@
 <div class="container">
     <h1>{% set tr_text = title %}{% include "utils/tr.html" %}</h1>
     <p class="lead lead-mb">
-        {% if ui_lang == "fr" %}Accès aux valeurs du formulaire et aux paramètres d'URL : helpers typés pour les champs, accès brut pour l'URL.{% else %}Access to form values and URL parameters — typed helpers for fields, raw access for the URL.{% endif %}
+        {% if lang == "fr" %}Accès aux valeurs du formulaire et aux paramètres d'URL : helpers typés pour les champs, accès brut pour l'URL.{% else %}Access to form values and URL parameters — typed helpers for fields, raw access for the URL.{% endif %}
     </p>
     <!-- Live demo -->
     <div class="demo-section section-top">
-        <h2>{% if ui_lang == "fr" %}Démo en direct{% else %}Live demo{% endif %}</h2>
+        <h2>{% if lang == "fr" %}Démo en direct{% else %}Live demo{% endif %}</h2>
         <p>
-            {% if ui_lang == "fr" %}Route active :{% else %}Active route:{% endif %} <code>/formulaires/helpers/<strong>{{ path_id | default(value="—") }}</strong></code>
+            {% if lang == "fr" %}Route active :{% else %}Active route:{% endif %} <code>/formulaires/helpers/<strong>{{ path_id | default(value="—") }}</strong></code>
             &nbsp;·&nbsp;
             <code>get_query("search")</code>: <strong>{{ search_value | default(value="—") }}</strong>
             &nbsp;·&nbsp;
             <code>cleaned::&lt;String&gt;("search")</code>: <strong>{{ cleaned_search | default(value="—") }}</strong>
         </p>
         <p class="hint-text">
-            {% if ui_lang == "fr" %}Testez en modifiant l'URL : <code>get_query</code> lit la valeur brute du lien, <code>cleaned</code> ne lit que les champs d'un formulaire envoyé et reste donc vide ici.{% else %}Test by modifying the URL: <code>get_query</code> reads the link's raw value, <code>cleaned</code> only reads the fields of a submitted form and so stays empty here.{% endif %}
+            {% if lang == "fr" %}Testez en modifiant l'URL : <code>get_query</code> lit la valeur brute du lien, <code>cleaned</code> ne lit que les champs d'un formulaire envoyé et reste donc vide ici.{% else %}Test by modifying the URL: <code>get_query</code> reads the link's raw value, <code>cleaned</code> only reads the fields of a submitted form and so stays empty here.{% endif %}
         </p>
         <div class="flex-row-wrap">
-            <a href="/formulaires/helpers/rust" class="btn btn-secondary">
+            <a href="{% link "formulaires_helpers_detail" id="rust" %}" class="btn btn-secondary">
                 /helpers/<strong>rust</strong>
             </a>
-            <a href="/formulaires/helpers/rust?search=framework" class="btn btn-secondary">
+            <a href="{% link "formulaires_helpers_detail" id="rust", query="search=framework" %}" class="btn btn-secondary">
                 /helpers/<strong>rust</strong>?search=framework
             </a>
-            <a href="/formulaires/helpers/rust?search=framework&is_admin=true" class="btn btn-secondary">
-                +is_admin=true <span class="label-sm">{% if ui_lang == "fr" %}(ignoré : pas un champ){% else %}(ignored — not a field){% endif %}</span>
+            <a href="{% link "formulaires_helpers_detail" id="rust", query="search=framework&is_admin=true" %}" class="btn btn-secondary">
+                +is_admin=true <span class="label-sm">{% if lang == "fr" %}(ignoré : pas un champ){% else %}(ignored — not a field){% endif %}</span>
             </a>
         </div>
     </div>
@@ -40,7 +40,7 @@
 
         <!-- Typed whitelisted helpers -->
         <div class="demo-code">
-            <div class="demo-code-title">{% if ui_lang == "fr" %}cleaned() — typé, champs du formulaire uniquement{% else %}cleaned() — typed, form fields only{% endif %}</div>
+            <div class="demo-code-title">{% if lang == "fr" %}cleaned() — typé, champs du formulaire uniquement{% else %}cleaned() — typed, form fields only{% endif %}</div>
             <pre><code><span class="cm">// Option&lt;T&gt;: None if the field is unknown, empty, or doesn't read as T.
 // Reads the form's fields only, never the URL.
 // T is the Rust type of the field's column:
@@ -59,7 +59,7 @@ let age  = form.<span class="fn_">cleaned</span>::&lt;<span class="ty">i32</span
 
         <!-- clear() — clear after processing -->
         <div class="demo-code">
-            <div class="demo-code-title">{% if ui_lang == "fr" %}clear() — vider le formulaire après traitement{% else %}clear() — clear the form after processing{% endif %}</div>
+            <div class="demo-code-title">{% if lang == "fr" %}clear() — vider le formulaire après traitement{% else %}clear() — clear the form after processing{% endif %}</div>
             <pre><code><span class="cm">// Re-render empty form after success (without redirect)</span>
 <span class="kw">if</span> form.<span class="fn_">is_valid</span>().<span class="kw">await</span> {
     <span class="kw">let</span> path = form.<span class="fn_">cleaned</span>::&lt;<span class="ty">String</span>&gt;(<span class="st">"image"</span>); <span class="cm">// 1. read before clear</span>
@@ -75,7 +75,7 @@ let age  = form.<span class="fn_">cleaned</span>::&lt;<span class="ty">i32</span
 
         <!-- Date / time helpers -->
         <div class="demo-code">
-            <div class="demo-code-title">{% if ui_lang == "fr" %}Helpers de date et d'heure{% else %}Date / time helpers{% endif %}</div>
+            <div class="demo-code-title">{% if lang == "fr" %}Helpers de date et d'heure{% else %}Date / time helpers{% endif %}</div>
             <pre><code>form.cleaned::&lt;<span class="ty">NaiveDate</span>&gt;(<span class="st">"birthday"</span>)
 form.cleaned::&lt;<span class="ty">NaiveTime</span>&gt;(<span class="st">"meeting"</span>)
 form.cleaned::&lt;<span class="ty">NaiveDateTime</span>&gt;(<span class="st">"event_start"</span>)
@@ -86,7 +86,7 @@ form.cleaned::&lt;<span class="ty">DateTime</span>&lt;<span class="ty">Utc</span
 
         <!-- Raw URL access from Request -->
         <div class="demo-code">
-            <div class="demo-code-title">{% if ui_lang == "fr" %}Accès brut aux paramètres d'URL — depuis Request{% else %}Raw URL parameter access — from Request{% endif %}</div>
+            <div class="demo-code-title">{% if lang == "fr" %}Accès brut aux paramètres d'URL — depuis Request{% else %}Raw URL parameter access — from Request{% endif %}</div>
             <pre><code><span class="cm">// Declared route: "/article/{id}"</span>
 <span class="kw">let</span> id   = request.<span class="fn_">get_path</span>(<span class="st">"id"</span>);    <span class="cm">// Option&lt;&amp;str&gt;</span>
 <span class="kw">let</span> id   = request.get_path_as::&lt;<span class="ty">Pk</span>&gt;(<span class="st">"id"</span>); <span class="cm">// Option&lt;Pk&gt;</span>
@@ -97,7 +97,7 @@ form.cleaned::&lt;<span class="ty">DateTime</span>&lt;<span class="ty">Utc</span
 
         <!-- Real example: blog search -->
         <div class="demo-code">
-            <div class="demo-code-title">{% if ui_lang == "fr" %}Exemple réel — la recherche du blog, envoyée en GET{% else %}Real example — the blog search, sent with GET{% endif %}</div>
+            <div class="demo-code-title">{% if lang == "fr" %}Exemple réel — la recherche du blog, envoyée en GET{% else %}Real example — the blog search, sent with GET{% endif %}</div>
             <pre><code><span class="cm">// views.rs — the search form of /blog/liste, sent by its own page</span>
 <span class="kw">pub async fn</span> <span class="fn_">blog_list</span>(
     <span class="kw">mut</span> request: <span class="ty">Request</span>,
@@ -121,8 +121,8 @@ form.cleaned::&lt;<span class="ty">DateTime</span>&lt;<span class="ty">Utc</span
     </div>
 
     <div class="back-link">
-        <a href="{% if ui_lang == "fr" %}/docs/fr/formulaire/helpers{% else %}/docs/en/formulaire/helpers{% endif %}" class="btn btn-secondary">Documentation</a>
-        <a href="{% link "formulaires_hub" %}">{% if ui_lang == "fr" %}← Formulaires{% else %}← Forms{% endif %}</a>
+        <a href="{% if lang == "fr" %}/docs/fr/formulaire/helpers{% else %}/docs/en/formulaire/helpers{% endif %}" class="btn btn-secondary">Documentation</a>
+        <a href="{% link "formulaires_hub" %}">{% if lang == "fr" %}← Formulaires{% else %}← Forms{% endif %}</a>
     </div>
 </div>
 {% endblock %}

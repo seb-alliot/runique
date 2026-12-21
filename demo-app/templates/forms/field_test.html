@@ -13,7 +13,7 @@
 
     {% if field_groups %}
     <div class="field-layout">
-        <nav class="field-nav" aria-label="{% if ui_lang == "fr" %}Types de champ{% else %}Field types{% endif %}">
+        <nav class="field-nav" aria-label="{% if lang == "fr" %}Types de champ{% else %}Field types{% endif %}">
             {% for group in field_groups %}
             <a href="#{{ group.type_name | lower }}">{{ group.type_name }}</a>
             {% endfor %}
@@ -46,8 +46,8 @@
     {% endif %}
 
     <div class="back-link">
-        <a href="{% if ui_lang == "fr" %}/docs/fr/formulaire/champs{% else %}/docs/en/formulaire/fields{% endif %}" class="btn btn-secondary">Documentation</a>
-        <a href="{% link "formulaires_champs" %}">{% if ui_lang == "fr" %}← Retour à la déclaration{% else %}← Back to declaration{% endif %}</a>
+        <a href="{% if lang == "fr" %}/docs/fr/formulaire/champs{% else %}/docs/en/formulaire/fields{% endif %}" class="btn btn-secondary">Documentation</a>
+        <a href="{% link "formulaires_champs" %}">{% if lang == "fr" %}← Retour à la déclaration{% else %}← Back to declaration{% endif %}</a>
     </div>
 </div>
 {% endblock %}

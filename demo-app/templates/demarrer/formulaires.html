@@ -1,7 +1,7 @@
 {% extends "demarrer/base.html" %}
 
 {% block start_meta %}
-{% if ui_lang == "fr" %}
+{% if lang == "fr" %}
 <meta name="description" content="Les deux manières de déclarer un formulaire Runique : depuis un modèle avec #[form], ou à la main avec register_fields. Validation, vue, template : étape par étape.">
 <meta property="og:description" content="Les deux manières de déclarer un formulaire Runique : depuis un modèle avec #[form], ou à la main avec register_fields. Validation, vue, template : étape par étape.">
 {% else %}
@@ -13,7 +13,7 @@
 {% endblock %}
 
 {% block start_intro %}
-        {% if ui_lang == "fr" %}
+        {% if lang == "fr" %}
         <p class="start-kicker">Démarrer</p>
         <h1>Tes premiers formulaires</h1>
         <p class="start-lead">Deux manières de déclarer un formulaire : depuis un modèle, ou à la main. Le reste ne change pas : la même vue, la même validation, le même rendu.</p>
@@ -25,15 +25,15 @@
 {% endblock %}
 
 {% block start_toc %}
-                <li><a href="#form-deux">{% if ui_lang == "fr" %}Deux manières{% else %}Two ways{% endif %}</a></li>
+                <li><a href="#form-deux">{% if lang == "fr" %}Deux manières{% else %}Two ways{% endif %}</a></li>
                 <li><a href="#form-modele">#[form]</a></li>
                 <li><a href="#form-mod">mod.rs</a></li>
                 <li><a href="#form-clean">clean()</a></li>
-                <li><a href="#form-vue">{% if ui_lang == "fr" %}La vue{% else %}The view{% endif %}</a></li>
+                <li><a href="#form-vue">{% if lang == "fr" %}La vue{% else %}The view{% endif %}</a></li>
                 <li><a href="#form-route">url.rs</a></li>
                 <li><a href="#form-template">template</a></li>
-                <li><a href="#form-manuel">{% if ui_lang == "fr" %}À la main{% else %}By hand{% endif %}</a></li>
-                <li><a href="#form-manuel-vue">{% if ui_lang == "fr" %}Sans table{% else %}Without a table{% endif %}</a></li>
+                <li><a href="#form-manuel">{% if lang == "fr" %}À la main{% else %}By hand{% endif %}</a></li>
+                <li><a href="#form-manuel-vue">{% if lang == "fr" %}Sans table{% else %}Without a table{% endif %}</a></li>
 {% endblock %}
 
 {% block start_stage %}
@@ -45,7 +45,7 @@
                 <div class="start-editor-body">
                     <div class="start-activity"><i></i><i></i><i></i><i></i></div>
                     <div class="start-sidebar">
-                        <p class="start-sidebar-title">{% if ui_lang == "fr" %}Explorateur{% else %}Explorer{% endif %}</p>
+                        <p class="start-sidebar-title">{% if lang == "fr" %}Explorateur{% else %}Explorer{% endif %}</p>
                         {# The project after the models walkthrough, and what this one adds
                            to it: `data-from` names the step a file appears at. #}
                         <ul class="start-tree" data-layer="tree">
@@ -92,7 +92,7 @@
                         </div>
                         <div class="start-file" data-layer="file-article-clean">
                             <div class="start-file-tab">forms/article.rs</div>
-                            <pre class="start-file-body"><span class="start-line"><span class="start-kw">use</span> runique::prelude::*;</span><span class="start-line">&nbsp;</span><span class="start-line"><span class="start-kw">use</span> crate::entities::article;</span><span class="start-line">&nbsp;</span><span class="start-line"><span class="start-fn">#[form(</span>schema = article, fields = [titre, resume, contenu]<span class="start-fn">)]</span></span><span class="start-line"><span class="start-kw">pub struct</span> <span class="start-ty">ArticleForm</span>;</span><span class="start-line">&nbsp;</span><span class="start-line start-line--new"><span class="start-fn">#[async_trait]</span></span><span class="start-line"><span class="start-kw">impl</span> <span class="start-ty">RuniqueForm</span> <span class="start-kw">for</span> <span class="start-ty">ArticleForm</span> {</span><span class="start-line start-line--new">    <span class="start-kw">async fn</span> <span class="start-fn">clean</span>(&amp;<span class="start-kw">mut</span> self) -&gt; <span class="start-ty">Result</span>&lt;(), <span class="start-ty">StrMap</span>&gt; {</span><span class="start-line start-line--new">        <span class="start-kw">let</span> titre = self</span><span class="start-line start-line--new">            .cleaned::&lt;<span class="start-ty">String</span>&gt;(<span class="start-v">"titre"</span>)</span><span class="start-line start-line--new">            .unwrap_or_default();</span><span class="start-line start-line--new">        <span class="start-kw">let mut</span> errors = <span class="start-ty">StrMap</span>::new();</span><span class="start-line start-line--new">        <span class="start-kw">if</span> titre.len() &lt; <span class="start-num">5</span> {</span><span class="start-line start-line--new">            errors.insert(<span class="start-v">"titre"</span>.to_string(),</span><span class="start-line start-line--new">                <span class="start-v">{% if ui_lang == "fr" %}"Au moins 5 caractères."{% else %}"At least 5 characters."{% endif %}</span>.to_string());</span><span class="start-line start-line--new">        }</span><span class="start-line start-line--new">        <span class="start-kw">if</span> errors.is_empty() { <span class="start-ty">Ok</span>(()) } <span class="start-kw">else</span> { <span class="start-ty">Err</span>(errors) }</span><span class="start-line start-line--new">    }</span><span class="start-line">}</span></pre>
+                            <pre class="start-file-body"><span class="start-line"><span class="start-kw">use</span> runique::prelude::*;</span><span class="start-line">&nbsp;</span><span class="start-line"><span class="start-kw">use</span> crate::entities::article;</span><span class="start-line">&nbsp;</span><span class="start-line"><span class="start-fn">#[form(</span>schema = article, fields = [titre, resume, contenu]<span class="start-fn">)]</span></span><span class="start-line"><span class="start-kw">pub struct</span> <span class="start-ty">ArticleForm</span>;</span><span class="start-line">&nbsp;</span><span class="start-line start-line--new"><span class="start-fn">#[async_trait]</span></span><span class="start-line"><span class="start-kw">impl</span> <span class="start-ty">RuniqueForm</span> <span class="start-kw">for</span> <span class="start-ty">ArticleForm</span> {</span><span class="start-line start-line--new">    <span class="start-kw">async fn</span> <span class="start-fn">clean</span>(&amp;<span class="start-kw">mut</span> self) -&gt; <span class="start-ty">Result</span>&lt;(), <span class="start-ty">StrMap</span>&gt; {</span><span class="start-line start-line--new">        <span class="start-kw">let</span> titre = self</span><span class="start-line start-line--new">            .cleaned::&lt;<span class="start-ty">String</span>&gt;(<span class="start-v">"titre"</span>)</span><span class="start-line start-line--new">            .unwrap_or_default();</span><span class="start-line start-line--new">        <span class="start-kw">let mut</span> errors = <span class="start-ty">StrMap</span>::new();</span><span class="start-line start-line--new">        <span class="start-kw">if</span> titre.len() &lt; <span class="start-num">5</span> {</span><span class="start-line start-line--new">            errors.insert(<span class="start-v">"titre"</span>.to_string(),</span><span class="start-line start-line--new">                <span class="start-v">{% if lang == "fr" %}"Au moins 5 caractères."{% else %}"At least 5 characters."{% endif %}</span>.to_string());</span><span class="start-line start-line--new">        }</span><span class="start-line start-line--new">        <span class="start-kw">if</span> errors.is_empty() { <span class="start-ty">Ok</span>(()) } <span class="start-kw">else</span> { <span class="start-ty">Err</span>(errors) }</span><span class="start-line start-line--new">    }</span><span class="start-line">}</span></pre>
                         </div>
                         <div class="start-file" data-layer="file-views">
                             <div class="start-file-tab">views.rs</div>
@@ -104,7 +104,7 @@
                         </div>
                         <div class="start-file" data-layer="file-template">
                             <div class="start-file-tab">templates/article.html</div>
-                            <pre class="start-file-body"><span class="start-line start-line--new"><span class="start-kw">{% raw %}{% extends{% endraw %}</span> <span class="start-v">"base.html"</span> <span class="start-kw">%}</span></span><span class="start-line start-line--new">&nbsp;</span><span class="start-line start-line--new"><span class="start-kw">{% raw %}{% block{% endraw %}</span> content <span class="start-kw">%}</span></span><span class="start-line start-line--new">    &lt;<span class="start-kw">form</span> <span class="start-k">method</span>=<span class="start-v">"post"</span> <span class="start-k">action</span>=<span class="start-v">'&#123;% link "article" %&#125;'</span>&gt;</span><span class="start-line start-line--new">        <span class="start-fn">&#123;% form.article_form %&#125;</span></span><span class="start-line start-line--new">        &lt;<span class="start-kw">button</span> <span class="start-k">type</span>=<span class="start-v">"submit"</span>&gt;{% if ui_lang == "fr" %}Publier{% else %}Publish{% endif %}&lt;/<span class="start-kw">button</span>&gt;</span><span class="start-line start-line--new">    &lt;/<span class="start-kw">form</span>&gt;</span><span class="start-line start-line--new"><span class="start-kw">{% raw %}{% endblock %}{% endraw %}</span></span></pre>
+                            <pre class="start-file-body"><span class="start-line start-line--new"><span class="start-kw">{% raw %}{% extends{% endraw %}</span> <span class="start-v">"base.html"</span> <span class="start-kw">%}</span></span><span class="start-line start-line--new">&nbsp;</span><span class="start-line start-line--new"><span class="start-kw">{% raw %}{% block{% endraw %}</span> content <span class="start-kw">%}</span></span><span class="start-line start-line--new">    &lt;<span class="start-kw">form</span> <span class="start-k">method</span>=<span class="start-v">"post"</span> <span class="start-k">action</span>=<span class="start-v">'&#123;% link "article" %&#125;'</span>&gt;</span><span class="start-line start-line--new">        <span class="start-fn">&#123;% form.article_form %&#125;</span></span><span class="start-line start-line--new">        &lt;<span class="start-kw">button</span> <span class="start-k">type</span>=<span class="start-v">"submit"</span>&gt;{% if lang == "fr" %}Publier{% else %}Publish{% endif %}&lt;/<span class="start-kw">button</span>&gt;</span><span class="start-line start-line--new">    &lt;/<span class="start-kw">form</span>&gt;</span><span class="start-line start-line--new"><span class="start-kw">{% raw %}{% endblock %}{% endraw %}</span></span></pre>
                         </div>
                         {# src/forms/login.rs as `runique new` writes it, comments left out. #}
                         <div class="start-file" data-layer="file-login">
@@ -114,7 +114,7 @@
                         {# The heart of `sign_in` in the starter's src/views.rs. #}
                         <div class="start-file" data-layer="file-views-login">
                             <div class="start-file-tab">views.rs</div>
-                            <pre class="start-file-body"><span class="start-line"><span class="start-kw">pub async fn</span> <span class="start-fn">sign_in</span>(<span class="start-kw">mut</span> request: <span class="start-ty">Request</span>) -&gt; <span class="start-ty">AppResult</span>&lt;<span class="start-ty">Response</span>&gt; {</span><span class="start-line">    <span class="start-kw">let</span> form: <span class="start-ty">LoginForm</span> = request.form(<span class="start-v">"login"</span>);</span><span class="start-line">    <span class="start-c">// …</span></span><span class="start-line">    <span class="start-kw">let</span> validated = <span class="start-kw">match</span> <span class="start-ty">ValidationForm</span>::try_form(form, &amp;request)</span><span class="start-line">        .<span class="start-kw">await</span></span><span class="start-line">    {</span><span class="start-line">        <span class="start-ty">Ok</span>(validated) =&gt; validated,</span><span class="start-line">        <span class="start-ty">Err</span>(form) =&gt; { <span class="start-c">/* {% if ui_lang == "fr" %}réaffiche le formulaire{% else %}shows the form again{% endif %} */</span> }</span><span class="start-line">    };</span><span class="start-line">&nbsp;</span><span class="start-line start-line--new">    <span class="start-kw">let</span> username = validated</span><span class="start-line start-line--new">        .cleaned::&lt;<span class="start-ty">String</span>&gt;(<span class="start-v">"username"</span>)</span><span class="start-line start-line--new">        .unwrap_or_default();</span><span class="start-line start-line--new">    <span class="start-kw">let</span> password = validated</span><span class="start-line start-line--new">        .cleaned::&lt;<span class="start-ty">String</span>&gt;(<span class="start-v">"password"</span>)</span><span class="start-line start-line--new">        .unwrap_or_default();</span><span class="start-line start-line--new">    <span class="start-kw">if let</span> <span class="start-ty">Some</span>(user) =</span><span class="start-line start-line--new">        authenticate_user(&amp;request.engine.db, &amp;username, &amp;password)</span><span class="start-line start-line--new">            .<span class="start-kw">await</span></span><span class="start-line start-line--new">        &amp;&amp; login(&amp;request.session, &amp;user, <span class="start-ty">None</span>, <span class="start-kw">false</span>).<span class="start-kw">await</span>.is_ok()</span><span class="start-line">    {</span><span class="start-line">        <span class="start-kw">return</span> <span class="start-ty">Ok</span>(<span class="start-ty">Redirect</span>::to(<span class="start-v">"/"</span>).into_response());</span><span class="start-line">    }</span><span class="start-line">    <span class="start-c">// …</span></span><span class="start-line">}</span></pre>
+                            <pre class="start-file-body"><span class="start-line"><span class="start-kw">pub async fn</span> <span class="start-fn">sign_in</span>(<span class="start-kw">mut</span> request: <span class="start-ty">Request</span>) -&gt; <span class="start-ty">AppResult</span>&lt;<span class="start-ty">Response</span>&gt; {</span><span class="start-line">    <span class="start-kw">let</span> form: <span class="start-ty">LoginForm</span> = request.form(<span class="start-v">"login"</span>);</span><span class="start-line">    <span class="start-c">// …</span></span><span class="start-line">    <span class="start-kw">let</span> validated = <span class="start-kw">match</span> <span class="start-ty">ValidationForm</span>::try_form(form, &amp;request)</span><span class="start-line">        .<span class="start-kw">await</span></span><span class="start-line">    {</span><span class="start-line">        <span class="start-ty">Ok</span>(validated) =&gt; validated,</span><span class="start-line">        <span class="start-ty">Err</span>(form) =&gt; { <span class="start-c">/* {% if lang == "fr" %}réaffiche le formulaire{% else %}shows the form again{% endif %} */</span> }</span><span class="start-line">    };</span><span class="start-line">&nbsp;</span><span class="start-line start-line--new">    <span class="start-kw">let</span> username = validated</span><span class="start-line start-line--new">        .cleaned::&lt;<span class="start-ty">String</span>&gt;(<span class="start-v">"username"</span>)</span><span class="start-line start-line--new">        .unwrap_or_default();</span><span class="start-line start-line--new">    <span class="start-kw">let</span> password = validated</span><span class="start-line start-line--new">        .cleaned::&lt;<span class="start-ty">String</span>&gt;(<span class="start-v">"password"</span>)</span><span class="start-line start-line--new">        .unwrap_or_default();</span><span class="start-line start-line--new">    <span class="start-kw">if let</span> <span class="start-ty">Some</span>(user) =</span><span class="start-line start-line--new">        authenticate_user(&amp;request.engine.db, &amp;username, &amp;password)</span><span class="start-line start-line--new">            .<span class="start-kw">await</span></span><span class="start-line start-line--new">        &amp;&amp; login(&amp;request.session, &amp;user, <span class="start-ty">None</span>, <span class="start-kw">false</span>).<span class="start-kw">await</span>.is_ok()</span><span class="start-line">    {</span><span class="start-line">        <span class="start-kw">return</span> <span class="start-ty">Ok</span>(<span class="start-ty">Redirect</span>::to(<span class="start-v">"/"</span>).into_response());</span><span class="start-line">    }</span><span class="start-line">    <span class="start-c">// …</span></span><span class="start-line">}</span></pre>
                         </div>
                     </div>
                 </div>
@@ -125,7 +125,7 @@
             {# 1 #}
             <article class="start-step" id="form-deux" data-step="form-deux" data-show="tree file-forms-mod">
                 <p class="start-step-num">01</p>
-                {% if ui_lang == "fr" %}
+                {% if lang == "fr" %}
                 <h2>Deux manières de déclarer un formulaire</h2>
                 <p><code>runique new</code> en a déjà écrit deux dans <code>src/forms/</code>, une de chaque sorte :</p>
                 <ul class="start-tables">
@@ -142,13 +142,13 @@
                 </ul>
                 <p>Either way, it's a <code>RuniqueForm</code>: the view builds it, validates it and renders it the same way.</p>
                 {% endif %}
-                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/formulaire{% else %}en/formulaire{% endif %}">{% if ui_lang == "fr" %}Formulaires{% else %}Forms{% endif %}</a></p>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="{% link "doc_section" section="formulaire" %}">{% if lang == "fr" %}Formulaires{% else %}Forms{% endif %}</a></p>
             </article>
 
             {# 2 #}
             <article class="start-step" id="form-modele" data-step="form-modele" data-show="tree file-article-form">
                 <p class="start-step-num">02</p>
-                {% if ui_lang == "fr" %}
+                {% if lang == "fr" %}
                 <h2>Un formulaire depuis le modèle</h2>
                 <p>Un fichier dans <code>src/forms/</code>, pas dans <code>src/entities/</code> : <code>makemigrations</code> parcourt ce dossier-là. <code>schema</code> nomme le module du modèle, puis une seule de ces trois déclarations dit quels champs le formulaire prend :</p>
                 <ul class="start-tables">
@@ -171,13 +171,13 @@
 pub struct ArticleForm;
 
 impl RuniqueForm for ArticleForm {}</code></pre>
-                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/model/formulaires{% else %}en/model/forms{% endif %}">{% if ui_lang == "fr" %}Lien avec les formulaires{% else %}Link with forms{% endif %}</a></p>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="{% if lang == "fr" %}{% link "doc_page" section="model", page="formulaires" %}{% else %}{% link "doc_page" section="model", page="forms" %}{% endif %}">{% if lang == "fr" %}Lien avec les formulaires{% else %}Link with forms{% endif %}</a></p>
             </article>
 
             {# 3 #}
             <article class="start-step" id="form-mod" data-step="form-mod" data-show="tree file-forms-mod-new">
                 <p class="start-step-num">03</p>
-                {% if ui_lang == "fr" %}
+                {% if lang == "fr" %}
                 <h2>Déclare-le dans <code>forms/mod.rs</code></h2>
                 <p>Comme pour les modèles : <code>pub mod</code> pour que Rust compile le fichier, <code>pub use</code> pour que la vue écrive <code>crate::forms::ArticleForm</code>.</p>
                 {% else %}
@@ -186,13 +186,13 @@ impl RuniqueForm for ArticleForm {}</code></pre>
                 {% endif %}
                 <pre class="start-cmd"><code>pub mod article;
 pub use article::ArticleForm;</code></pre>
-                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/model/formulaires{% else %}en/model/forms{% endif %}">{% if ui_lang == "fr" %}Lien avec les formulaires{% else %}Link with forms{% endif %}</a></p>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="{% if lang == "fr" %}{% link "doc_page" section="model", page="formulaires" %}{% else %}{% link "doc_page" section="model", page="forms" %}{% endif %}">{% if lang == "fr" %}Lien avec les formulaires{% else %}Link with forms{% endif %}</a></p>
             </article>
 
             {# 4 #}
             <article class="start-step" id="form-clean" data-step="form-clean" data-show="tree file-article-clean">
                 <p class="start-step-num">04</p>
-                {% if ui_lang == "fr" %}
+                {% if lang == "fr" %}
                 <h2>Ajoute ta validation</h2>
                 <p>Les règles du modèle sont déjà vérifiées. Pour une règle à toi, surcharge <code>clean()</code> (avec <code>#[async_trait]</code>). Cet enchaînement est lancé par <code>ValidationForm::try_form</code>, dans la vue (étape suivante). La validation suit cet ordre :</p>
                 <ul class="start-tables">
@@ -215,13 +215,13 @@ pub use article::ArticleForm;</code></pre>
                 </ul>
                 <p>An error returned by <code>clean()</code> shows under the field its key names, or at the top of the form if the key matches no field.</p>
                 {% endif %}
-                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/formulaire/trait{% else %}en/formulaire/trait{% endif %}">{% if ui_lang == "fr" %}Trait <code>RuniqueForm</code>{% else %}<code>RuniqueForm</code> trait{% endif %}</a></p>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="{% link "doc_page" section="formulaire", page="trait" %}">{% if lang == "fr" %}Trait <code>RuniqueForm</code>{% else %}<code>RuniqueForm</code> trait{% endif %}</a></p>
             </article>
 
             {# 5 #}
             <article class="start-step" id="form-vue" data-step="form-vue" data-show="tree file-views">
                 <p class="start-step-num">05</p>
-                {% if ui_lang == "fr" %}
+                {% if lang == "fr" %}
                 <h2>La vue</h2>
                 <p>Une seule vue pour l'affichage (GET) et l'envoi (POST) :</p>
                 <ul class="start-tables">
@@ -238,13 +238,13 @@ pub use article::ArticleForm;</code></pre>
                     <li><code>save</code> writes the row. <code>Err(form)</code> if the database refuses (a unique constraint, for instance): the error is already set on the form</li>
                 </ul>
                 {% endif %}
-                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/formulaire/prisme{% else %}en/formulaire/prisme{% endif %}">{% if ui_lang == "fr" %}Extraction de formulaire{% else %}Form extraction{% endif %}</a></p>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="{% link "doc_page" section="formulaire", page="prisme" %}">{% if lang == "fr" %}Extraction de formulaire{% else %}Form extraction{% endif %}</a></p>
             </article>
 
             {# 6 #}
             <article class="start-step" id="form-route" data-step="form-route" data-show="tree file-url">
                 <p class="start-step-num">06</p>
-                {% if ui_lang == "fr" %}
+                {% if lang == "fr" %}
                 <h2>Donne-lui une route</h2>
                 <p>Une ligne dans <code>src/url.rs</code>. Le nom sert aux templates : <code>&#123;% link "article" %&#125;</code> plutôt que le chemin écrit en dur.</p>
                 <p><code>view!</code> donne au handler toutes les méthodes (GET, POST, PUT, DELETE, PATCH). Pour choisir, nomme-les : <code>get(…)</code>, <code>post(…)</code>, ou les deux enchaînés, avec un handler par méthode si tu veux. Une méthode absente reçoit une erreur 405. Le starter le fait pour <code>/logout</code>, en <code>post</code> seulement.</p>
@@ -253,18 +253,18 @@ pub use article::ArticleForm;</code></pre>
                 <p>One line in <code>src/url.rs</code>. Templates use the name: <code>&#123;% link "article" %&#125;</code> rather than a hard-coded path.</p>
                 <p><code>view!</code> gives the handler every method (GET, POST, PUT, DELETE, PATCH). To choose, name them: <code>get(…)</code>, <code>post(…)</code>, or both chained, with one handler per method if you like. A missing method gets a 405 error. The starter does it for <code>/logout</code>, <code>post</code> only.</p>
                 {% endif %}
-                <pre class="start-cmd"><code>{% if ui_lang == "fr" %}// toutes les méthodes{% else %}// every method{% endif %}
+                <pre class="start-cmd"><code>{% if lang == "fr" %}// toutes les méthodes{% else %}// every method{% endif %}
 "/article" =&gt; view!{ nouvel_article }, name = "article",
 
-{% if ui_lang == "fr" %}// ou GET et POST seulement{% else %}// or GET and POST only{% endif %}
+{% if lang == "fr" %}// ou GET et POST seulement{% else %}// or GET and POST only{% endif %}
 "/article" =&gt; get(nouvel_article).post(nouvel_article), name = "article",</code></pre>
-                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/routing/macros{% else %}en/routing/macros{% endif %}">{% if ui_lang == "fr" %}Macros de routage{% else %}Routing macros{% endif %}</a></p>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="{% link "doc_page" section="routing", page="macros" %}">{% if lang == "fr" %}Macros de routage{% else %}Routing macros{% endif %}</a></p>
             </article>
 
             {# 7 #}
             <article class="start-step" id="form-template" data-step="form-template" data-show="tree file-template">
                 <p class="start-step-num">07</p>
-                {% if ui_lang == "fr" %}
+                {% if lang == "fr" %}
                 <h2>Affiche-le</h2>
                 <p><code>&#123;% form.article_form %&#125;</code> rend tout le formulaire : les champs, leurs libellés, les erreurs et le jeton CSRF. Le nom est celui donné dans <code>context_update!</code>.</p>
                 <p>Pour placer les champs toi-même : <code>&#123;% form.article_form.titre %&#125;</code>, champ par champ. Le premier champ déclaré emporte avec lui le jeton CSRF : rends-le toujours. Les scripts du formulaire se placent avec <code>&#123;% form.article_form.js %&#125;</code>.</p>
@@ -279,13 +279,13 @@ pub use article::ArticleForm;</code></pre>
                 <pre class="start-cmd"><code>&#123;% form.article_form %&#125;        <span class="start-arrow" aria-hidden="true"></span>  {% raw %}{{ article_form | form }}{% endraw %}
 &#123;% form.article_form.titre %&#125;  <span class="start-arrow" aria-hidden="true"></span>  {% raw %}{{ article_form | form(field='titre') }}{% endraw %}</code></pre>
                 {% endif %}
-                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/formulaire/templates{% else %}en/formulaire/templates{% endif %}">{% if ui_lang == "fr" %}Rendu dans les templates{% else %}Template rendering{% endif %}</a> · <a href="/docs/{% if ui_lang == "fr" %}fr/template/tags{% else %}en/template/tags{% endif %}">{% if ui_lang == "fr" %}Tags Django-like{% else %}Django-like tags{% endif %}</a></p>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="{% link "doc_page" section="formulaire", page="templates" %}">{% if lang == "fr" %}Rendu dans les templates{% else %}Template rendering{% endif %}</a> · <a href="{% link "doc_page" section="template", page="tags" %}">{% if lang == "fr" %}Tags Django-like{% else %}Django-like tags{% endif %}</a></p>
             </article>
 
             {# 8 #}
             <article class="start-step" id="form-manuel" data-step="form-manuel" data-show="tree file-login">
                 <p class="start-step-num">08</p>
-                {% if ui_lang == "fr" %}
+                {% if lang == "fr" %}
                 <h2>Un formulaire à la main</h2>
                 <p>Le <code>LoginForm</code> du starter. Pas de modèle derrière : la struct porte un <code>form: Forms</code>, et deux traits.</p>
                 <ul class="start-tables">
@@ -302,26 +302,26 @@ pub use article::ArticleForm;</code></pre>
                 </ul>
                 <p><code>.no_hash()</code>: the password stays as typed, to be compared, never stored.</p>
                 {% endif %}
-                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/formulaire/trait{% else %}en/formulaire/trait{% endif %}">{% if ui_lang == "fr" %}Trait <code>RuniqueForm</code>{% else %}<code>RuniqueForm</code> trait{% endif %}</a></p>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="{% link "doc_page" section="formulaire", page="trait" %}">{% if lang == "fr" %}Trait <code>RuniqueForm</code>{% else %}<code>RuniqueForm</code> trait{% endif %}</a></p>
             </article>
 
             {# 9 #}
             <article class="start-step" id="form-manuel-vue" data-step="form-manuel-vue" data-show="tree file-views-login">
                 <p class="start-step-num">09</p>
-                {% if ui_lang == "fr" %}
+                {% if lang == "fr" %}
                 <h2>Sans table, tu lis les valeurs</h2>
                 <p>Même début de vue : <code>request.form</code>, puis <code>try_form</code>. Mais un formulaire sans modèle n'a pas de <code>save</code> : tu lis les valeurs validées avec <code>cleaned::&lt;T&gt;("nom")</code> et tu en fais ce que tu veux. Ici, <code>sign_in</code> vérifie le compte et ouvre la session.</p>
                 {% else %}
                 <h2>Without a table, you read the values</h2>
                 <p>The view starts the same way: <code>request.form</code>, then <code>try_form</code>. But a form without a model has no <code>save</code>: you read the validated values with <code>cleaned::&lt;T&gt;("name")</code> and do what you need with them. Here, <code>sign_in</code> checks the account and opens the session.</p>
                 {% endif %}
-                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/formulaire/helpers{% else %}en/formulaire/helpers{% endif %}">{% if ui_lang == "fr" %}Helpers de conversion typée{% else %}Typed conversion helpers{% endif %}</a></p>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="{% link "doc_page" section="formulaire", page="helpers" %}">{% if lang == "fr" %}Helpers de conversion typée{% else %}Typed conversion helpers{% endif %}</a></p>
             </article>
 {% endblock %}
 
 {% block start_end %}
     <section class="start-end">
-        {% if ui_lang == "fr" %}
+        {% if lang == "fr" %}
         <h2>Et ensuite ?</h2>
         <p>Les types de champs, les helpers <code>cleaned_*</code>, les erreurs de base de données et le rendu dans les templates sont détaillés dans la documentation des formulaires.</p>
         {% else %}
@@ -329,10 +329,10 @@ pub use article::ArticleForm;</code></pre>
         <p>Field types, the <code>cleaned_*</code> helpers, database errors and template rendering are detailed in the forms documentation.</p>
         {% endif %}
         <div class="start-end-actions">
-            <a class="button-link button-link--primary" href="{% link "start_urls" %}">{% if ui_lang == "fr" %}URL et vues{% else %}URLs and views{% endif %} <span class="start-arrow" aria-hidden="true"></span></a>
+            <a class="button-link button-link--primary" href="{% link "start_urls" %}">{% if lang == "fr" %}URL et vues{% else %}URLs and views{% endif %} <span class="start-arrow" aria-hidden="true"></span></a>
             <a class="button-link button-link--secondary" href="{% link "start_uploads" %}">Uploads</a>
-            <a class="button-link button-link--secondary" href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/formulaire">{% if ui_lang == "fr" %}Les formulaires{% else %}Forms{% endif %}</a>
-            <a class="button-link button-link--secondary" href="/docs/{% if ui_lang == "fr" %}fr/model/formulaires{% else %}en/model/forms{% endif %}">#[form]</a>
+            <a class="button-link button-link--secondary" href="{% link "doc_section" section="formulaire" %}">{% if lang == "fr" %}Les formulaires{% else %}Forms{% endif %}</a>
+            <a class="button-link button-link--secondary" href="{% if lang == "fr" %}{% link "doc_page" section="model", page="formulaires" %}{% else %}{% link "doc_page" section="model", page="forms" %}{% endif %}">#[form]</a>
         </div>
     </section>
 {% endblock %}

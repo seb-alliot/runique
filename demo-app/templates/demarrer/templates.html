@@ -1,7 +1,7 @@
 {% extends "demarrer/base.html" %}
 
 {% block start_meta %}
-{% if ui_lang == "fr" %}
+{% if lang == "fr" %}
 <meta name="description" content="Les templates de Runique : l'héritage avec extends et block, super(), les fichiers static et media, les filtres, le contexte de chaque page et les balises de Runique. Étape par étape.">
 <meta property="og:description" content="Les templates de Runique : l'héritage avec extends et block, super(), les fichiers static et media, les filtres, le contexte de chaque page et les balises de Runique. Étape par étape.">
 {% else %}
@@ -13,7 +13,7 @@
 {% endblock %}
 
 {% block start_intro %}
-        {% if ui_lang == "fr" %}
+        {% if lang == "fr" %}
         <p class="start-kicker">Démarrer</p>
         <h1>Tes templates</h1>
         <p class="start-lead">Un parent porte ce que toutes les pages partagent, chaque page ne remplit que ses blocs. Runique y ajoute ses balises, ses filtres et un contexte que tu n'as pas à écrire.</p>
@@ -25,14 +25,14 @@
 {% endblock %}
 
 {% block start_toc %}
-                <li><a href="#tpl-parent">{% if ui_lang == "fr" %}Le parent{% else %}The parent{% endif %}</a></li>
-                <li><a href="#tpl-enfant">{% if ui_lang == "fr" %}L'enfant{% else %}The child{% endif %}</a></li>
-                <li><a href="#tpl-super">{% if ui_lang == "fr" %}Ajouter sans remplacer{% else %}Add, don't replace{% endif %}</a></li>
+                <li><a href="#tpl-parent">{% if lang == "fr" %}Le parent{% else %}The parent{% endif %}</a></li>
+                <li><a href="#tpl-enfant">{% if lang == "fr" %}L'enfant{% else %}The child{% endif %}</a></li>
+                <li><a href="#tpl-super">{% if lang == "fr" %}Ajouter sans remplacer{% else %}Add, don't replace{% endif %}</a></li>
                 <li><a href="#tpl-static">Static et media</a></li>
-                <li><a href="#tpl-donnees">{% if ui_lang == "fr" %}Les données{% else %}The data{% endif %}</a></li>
-                <li><a href="#tpl-contexte">{% if ui_lang == "fr" %}Le contexte{% else %}The context{% endif %}</a></li>
-                <li><a href="#tpl-balises">{% if ui_lang == "fr" %}Les balises{% else %}The tags{% endif %}</a></li>
-                <li><a href="#tpl-lance">{% if ui_lang == "fr" %}Lance{% else %}Run{% endif %}</a></li>
+                <li><a href="#tpl-donnees">{% if lang == "fr" %}Les données{% else %}The data{% endif %}</a></li>
+                <li><a href="#tpl-contexte">{% if lang == "fr" %}Le contexte{% else %}The context{% endif %}</a></li>
+                <li><a href="#tpl-balises">{% if lang == "fr" %}Les balises{% else %}The tags{% endif %}</a></li>
+                <li><a href="#tpl-lance">{% if lang == "fr" %}Lance{% else %}Run{% endif %}</a></li>
 {% endblock %}
 
 {% block start_stage %}
@@ -44,7 +44,7 @@
                 <div class="start-editor-body">
                     <div class="start-activity"><i></i><i></i><i></i><i></i></div>
                     <div class="start-sidebar">
-                        <p class="start-sidebar-title">{% if ui_lang == "fr" %}Explorateur{% else %}Explorer{% endif %}</p>
+                        <p class="start-sidebar-title">{% if lang == "fr" %}Explorateur{% else %}Explorer{% endif %}</p>
                         {# The project after the URLs walkthrough, and what this one adds
                            to it: `data-from` names the step a file appears at. #}
                         <ul class="start-tree" data-layer="tree">
@@ -92,8 +92,8 @@
                         </div>
                         {# What the static and media tags become, attributes put on their own lines. #}
                         <div class="start-file" data-layer="file-rendu">
-                            <div class="start-file-tab">{% if ui_lang == "fr" %}HTML reçu par le navigateur{% else %}HTML the browser receives{% endif %}</div>
-                            <pre class="start-file-body"><span class="start-line"><span class="start-c">&lt;!-- </span><span class="start-c">{% if ui_lang == "fr" %}variables.css et main.css, puis :{% else %}variables.css and main.css, then:{% endif %}</span><span class="start-c"> --&gt;</span></span><span class="start-line start-line--new">&lt;<span class="start-kw">link</span> <span class="start-k">rel</span>=<span class="start-v">"stylesheet"</span></span><span class="start-line start-line--new">    <span class="start-k">href</span>=<span class="start-v">'/static/css/articles.css?v=9c1e4a…'</span></span><span class="start-line start-line--new">    <span class="start-k">integrity</span>=<span class="start-v">"sha384-7fKp0b…"</span></span><span class="start-line start-line--new">    <span class="start-k">crossorigin</span>=<span class="start-v">"anonymous"</span>&gt;</span><span class="start-line"><span class="start-c">&lt;!-- … --&gt;</span></span><span class="start-line">&lt;<span class="start-kw">img</span> <span class="start-k">src</span>=<span class="start-v">'/media/runique.jpg'</span> <span class="start-k">alt</span>=<span class="start-v">"Logo"</span>&gt;</span></pre>
+                            <div class="start-file-tab">{% if lang == "fr" %}HTML reçu par le navigateur{% else %}HTML the browser receives{% endif %}</div>
+                            <pre class="start-file-body"><span class="start-line"><span class="start-c">&lt;!-- </span><span class="start-c">{% if lang == "fr" %}variables.css et main.css, puis :{% else %}variables.css and main.css, then:{% endif %}</span><span class="start-c"> --&gt;</span></span><span class="start-line start-line--new">&lt;<span class="start-kw">link</span> <span class="start-k">rel</span>=<span class="start-v">"stylesheet"</span></span><span class="start-line start-line--new">    <span class="start-k">href</span>=<span class="start-v">'/static/css/articles.css?v=9c1e4a…'</span></span><span class="start-line start-line--new">    <span class="start-k">integrity</span>=<span class="start-v">"sha384-7fKp0b…"</span></span><span class="start-line start-line--new">    <span class="start-k">crossorigin</span>=<span class="start-v">"anonymous"</span>&gt;</span><span class="start-line"><span class="start-c">&lt;!-- … --&gt;</span></span><span class="start-line">&lt;<span class="start-kw">img</span> <span class="start-k">src</span>=<span class="start-v">'/media/runique.jpg'</span> <span class="start-k">alt</span>=<span class="start-v">"Logo"</span>&gt;</span></pre>
                         </div>
                         {# The loop of articles.html, each article shown with Runique's filters. #}
                         <div class="start-file" data-layer="file-articles-data">
@@ -108,7 +108,7 @@
                         {# article.html from the forms walkthrough: two Runique tags. #}
                         <div class="start-file" data-layer="file-article-form">
                             <div class="start-file-tab">templates/article.html</div>
-                            <pre class="start-file-body"><span class="start-line"><span class="start-kw">&#123;% extends</span> <span class="start-v">"base.html"</span> <span class="start-kw">%&#125;</span></span><span class="start-line">&nbsp;</span><span class="start-line"><span class="start-kw">&#123;% block</span> content <span class="start-kw">%&#125;</span></span><span class="start-line">    &lt;<span class="start-kw">form</span> <span class="start-k">method</span>=<span class="start-v">"post"</span> <span class="start-k">action</span>=<span class="start-v">'&#123;% link "article" %&#125;'</span>&gt;</span><span class="start-line">        <span class="start-fn">&#123;% form.article_form %&#125;</span></span><span class="start-line">        &lt;<span class="start-kw">button</span> <span class="start-k">type</span>=<span class="start-v">"submit"</span>&gt;{% if ui_lang == "fr" %}Publier{% else %}Publish{% endif %}&lt;/<span class="start-kw">button</span>&gt;</span><span class="start-line">    &lt;/<span class="start-kw">form</span>&gt;</span><span class="start-line"><span class="start-kw">&#123;% endblock %&#125;</span></span></pre>
+                            <pre class="start-file-body"><span class="start-line"><span class="start-kw">&#123;% extends</span> <span class="start-v">"base.html"</span> <span class="start-kw">%&#125;</span></span><span class="start-line">&nbsp;</span><span class="start-line"><span class="start-kw">&#123;% block</span> content <span class="start-kw">%&#125;</span></span><span class="start-line">    &lt;<span class="start-kw">form</span> <span class="start-k">method</span>=<span class="start-v">"post"</span> <span class="start-k">action</span>=<span class="start-v">'&#123;% link "article" %&#125;'</span>&gt;</span><span class="start-line">        <span class="start-fn">&#123;% form.article_form %&#125;</span></span><span class="start-line">        &lt;<span class="start-kw">button</span> <span class="start-k">type</span>=<span class="start-v">"submit"</span>&gt;{% if lang == "fr" %}Publier{% else %}Publish{% endif %}&lt;/<span class="start-kw">button</span>&gt;</span><span class="start-line">    &lt;/<span class="start-kw">form</span>&gt;</span><span class="start-line"><span class="start-kw">&#123;% endblock %&#125;</span></span></pre>
                         </div>
                         <div class="start-terminal" data-layer="terminal">
                             <div class="start-terminal-tabs"><span>Terminal</span></div>
@@ -131,7 +131,7 @@
                         <div class="start-site-card">
                             <p class="start-site-title">Articles</p>
                             <div class="start-site-steps">
-                                {% if ui_lang == "fr" %}
+                                {% if lang == "fr" %}
                                 <p class="start-site-h2">Mon premier article</p>
                                 <p class="start-site-lead">10/12/2026 14:03</p>
                                 <p class="start-site-h2">Les templates de Runique</p>
@@ -157,7 +157,7 @@
             {# 1 #}
             <article class="start-step" id="tpl-parent" data-step="tpl-parent" data-show="tree file-base">
                 <p class="start-step-num">01</p>
-                {% if ui_lang == "fr" %}
+                {% if lang == "fr" %}
                 <h2>Le parent</h2>
                 <p><code>templates/base.html</code>, écrit par le starter, porte ce que toutes les pages partagent : le <code>&lt;head&gt;</code>, l'en-tête, le pied de page.</p>
                 <p>Chaque <code>&#123;% block %&#125;</code> est une place qu'une page peut remplir : <code>style</code>, <code>header</code>, <code>messages</code>, <code>content</code>, <code>footer</code>. Un bloc qu'une page ne remplit pas garde le contenu du parent.</p>
@@ -166,26 +166,26 @@
                 <p><code>templates/base.html</code>, written by the starter, holds what every page shares: the <code>&lt;head&gt;</code>, the header, the footer.</p>
                 <p>Each <code>&#123;% block %&#125;</code> is a spot a page can fill: <code>style</code>, <code>header</code>, <code>messages</code>, <code>content</code>, <code>footer</code>. A block a page doesn't fill keeps the parent's content.</p>
                 {% endif %}
-                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/template/syntaxe{% else %}en/template/syntax{% endif %}">{% if ui_lang == "fr" %}Syntaxe des templates{% else %}Template syntax{% endif %}</a></p>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="{% if lang == "fr" %}{% link "doc_page" section="template", page="syntaxe" %}{% else %}{% link "doc_page" section="template", page="syntax" %}{% endif %}">{% if lang == "fr" %}Syntaxe des templates{% else %}Template syntax{% endif %}</a></p>
             </article>
 
             {# 2 #}
             <article class="start-step" id="tpl-enfant" data-step="tpl-enfant" data-show="tree file-articles">
                 <p class="start-step-num">02</p>
-                {% if ui_lang == "fr" %}
+                {% if lang == "fr" %}
                 <h2>L'enfant</h2>
                 <p>La liste des articles de la page URL et vues. Elle commence par <code>&#123;% extends "base.html" %&#125;</code>, puis ne remplit que le bloc qui change : <code>content</code>. L'en-tête, les messages et le pied de page viennent du parent.</p>
                 {% else %}
                 <h2>The child</h2>
                 <p>The list of articles from the URLs and views page. It starts with <code>&#123;% extends "base.html" %&#125;</code>, then only fills the block that changes: <code>content</code>. The header, the messages and the footer come from the parent.</p>
                 {% endif %}
-                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/template/syntaxe{% else %}en/template/syntax{% endif %}">{% if ui_lang == "fr" %}Syntaxe des templates{% else %}Template syntax{% endif %}</a></p>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="{% if lang == "fr" %}{% link "doc_page" section="template", page="syntaxe" %}{% else %}{% link "doc_page" section="template", page="syntax" %}{% endif %}">{% if lang == "fr" %}Syntaxe des templates{% else %}Template syntax{% endif %}</a></p>
             </article>
 
             {# 3 #}
             <article class="start-step" id="tpl-super" data-step="tpl-super" data-show="tree file-articles-style">
                 <p class="start-step-num">03</p>
-                {% if ui_lang == "fr" %}
+                {% if lang == "fr" %}
                 <h2>Ajouter sans remplacer</h2>
                 <p>Remplir un bloc remplace son contenu. <code>&#123;&#123; super() &#125;&#125;</code> remet d'abord celui du parent : la page garde ses deux feuilles de style et ajoute la sienne, comme le fait <code>about.html</code> dans le starter.</p>
                 <p>Le fichier va dans <code>static/css/</code>.</p>
@@ -194,13 +194,13 @@
                 <p>Filling a block replaces its content. <code>&#123;&#123; super() &#125;&#125;</code> first puts the parent's back: the page keeps its two stylesheets and adds its own, as <code>about.html</code> does in the starter.</p>
                 <p>The file goes in <code>static/css/</code>.</p>
                 {% endif %}
-                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/template/syntaxe{% else %}en/template/syntax{% endif %}">{% if ui_lang == "fr" %}Syntaxe des templates{% else %}Template syntax{% endif %}</a></p>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="{% if lang == "fr" %}{% link "doc_page" section="template", page="syntaxe" %}{% else %}{% link "doc_page" section="template", page="syntax" %}{% endif %}">{% if lang == "fr" %}Syntaxe des templates{% else %}Template syntax{% endif %}</a></p>
             </article>
 
             {# 4 #}
             <article class="start-step" id="tpl-static" data-step="tpl-static" data-show="tree file-rendu">
                 <p class="start-step-num">04</p>
-                {% if ui_lang == "fr" %}
+                {% if lang == "fr" %}
                 <h2>Static et media</h2>
                 <p><code>&#123;% static %&#125;</code> sert les fichiers livrés avec le site, dans <code>static/</code>. Runique y ajoute :</p>
                 <ul class="start-tables">
@@ -219,13 +219,13 @@
                 <p><code>integrity</code> is computed when the templates load, for a path written out in full inside a quoted attribute: <code>href='&#123;% static "…" %&#125;'</code>.</p>
                 <p><code>&#123;% media %&#125;</code> serves the files users upload, in <code>media/</code>, without a fingerprint. It also takes a variable: <code>&#123;% media article.image %&#125;</code>.</p>
                 {% endif %}
-                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/template/tags{% else %}en/template/tags{% endif %}">{% if ui_lang == "fr" %}Tags Django-like{% else %}Django-like tags{% endif %}</a></p>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="{% link "doc_page" section="template", page="tags" %}">{% if lang == "fr" %}Tags Django-like{% else %}Django-like tags{% endif %}</a></p>
             </article>
 
             {# 5 #}
             <article class="start-step" id="tpl-donnees" data-step="tpl-donnees" data-show="tree file-articles-data">
                 <p class="start-step-num">05</p>
-                {% if ui_lang == "fr" %}
+                {% if lang == "fr" %}
                 <h2>Afficher les données</h2>
                 <p><code>&#123;&#123; article.titre &#125;&#125;</code> est échappé : un <code>&lt;</code> tapé dans un titre s'affiche tel quel, il ne devient pas une balise.</p>
                 <ul class="start-tables">
@@ -244,20 +244,20 @@
                 </ul>
                 <p>No <code>| safe</code> to add after <code>markdown</code> or <code>sanitize</code>: their HTML comes out already cleaned.</p>
                 {% endif %}
-                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/template/filtres{% else %}en/template/filters{% endif %}">{% if ui_lang == "fr" %}Filtres{% else %}Filters{% endif %}</a></p>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="{% if lang == "fr" %}{% link "doc_page" section="template", page="filtres" %}{% else %}{% link "doc_page" section="template", page="filters" %}{% endif %}">{% if lang == "fr" %}Filtres{% else %}Filters{% endif %}</a></p>
             </article>
 
             {# 6 #}
             <article class="start-step" id="tpl-contexte" data-step="tpl-contexte" data-show="tree file-base-context">
                 <p class="start-step-num">06</p>
-                {% if ui_lang == "fr" %}
+                {% if lang == "fr" %}
                 <h2>Ce que tu n'as pas écrit</h2>
                 <p>La vue donne <code>articles</code>. Runique ajoute à chaque page, sans rien écrire :</p>
                 <ul class="start-tables">
                     <li><code>current_user</code> : le compte connecté, absent sinon</li>
                     <li><code>debug</code> : le mode debug du <code>.env</code></li>
                     <li><code>messages</code> : les messages flash, affichés par <code>&#123;% messages %&#125;</code></li>
-                    <li><code>current_path</code>, <code>csp_nonce</code>… <a href="/docs/fr/template/formulaires">la liste complète</a></li>
+                    <li><code>current_path</code>, <code>csp_nonce</code>… <a href="{% link "doc_page" section="template", page="formulaires" %}">la liste complète</a></li>
                 </ul>
                 <p>Le starter s'en sert : la bannière de debug, et le pied de page qui change selon qu'on est connecté.</p>
                 {% else %}
@@ -267,17 +267,17 @@
                     <li><code>current_user</code>: the signed-in account, absent otherwise</li>
                     <li><code>debug</code>: the debug mode of <code>.env</code></li>
                     <li><code>messages</code>: the flash messages, shown by <code>&#123;% messages %&#125;</code></li>
-                    <li><code>current_path</code>, <code>csp_nonce</code>… <a href="/docs/en/template/forms">the full list</a></li>
+                    <li><code>current_path</code>, <code>csp_nonce</code>… <a href="{% link "doc_page" section="template", page="forms" %}">the full list</a></li>
                 </ul>
                 <p>The starter uses them: the debug banner, and the footer that changes when you're signed in.</p>
                 {% endif %}
-                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/template/formulaires{% else %}en/template/forms{% endif %}">{% if ui_lang == "fr" %}Formulaires, contexte &amp; pièges{% else %}Forms, context &amp; pitfalls{% endif %}</a></p>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="{% if lang == "fr" %}{% link "doc_page" section="template", page="formulaires" %}{% else %}{% link "doc_page" section="template", page="forms" %}{% endif %}">{% if lang == "fr" %}Formulaires, contexte &amp; pièges{% else %}Forms, context &amp; pitfalls{% endif %}</a></p>
             </article>
 
             {# 7 #}
             <article class="start-step" id="tpl-balises" data-step="tpl-balises" data-show="tree file-article-form">
                 <p class="start-step-num">07</p>
-                {% if ui_lang == "fr" %}
+                {% if lang == "fr" %}
                 <h2>Les balises de Runique</h2>
                 <p>Elles ne sont pas du Tera : au chargement des templates, le préprocesseur de Runique les réécrit. Il le fait partout, même dans <code>&#123;% raw %&#125;</code> : pour afficher une balise sans qu'elle soit réécrite, écris ses accolades en entités HTML (<code>&amp;#123;</code>).</p>
                 {% else %}
@@ -291,13 +291,13 @@
 &#123;% form.f %&#125;         <span class="start-arrow" aria-hidden="true"></span>  &#123;&#123; f | form &#125;&#125;
 &#123;% form.f.titre %&#125;   <span class="start-arrow" aria-hidden="true"></span>  &#123;&#123; f | form(field='titre') &#125;&#125;
 &#123;% media image %&#125;    <span class="start-arrow" aria-hidden="true"></span>  &#123;&#123; image | media &#125;&#125;</code></pre>
-                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/template/tags{% else %}en/template/tags{% endif %}">{% if ui_lang == "fr" %}Tags Django-like{% else %}Django-like tags{% endif %}</a></p>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="{% link "doc_page" section="template", page="tags" %}">{% if lang == "fr" %}Tags Django-like{% else %}Django-like tags{% endif %}</a></p>
             </article>
 
             {# 8 #}
             <article class="start-step" id="tpl-lance" data-step="tpl-lance" data-show="terminal tree" data-show-after="browser">
                 <p class="start-step-num">08</p>
-                {% if ui_lang == "fr" %}
+                {% if lang == "fr" %}
                 <h2>Lance</h2>
                 <p><code>cargo run</code>, puis ouvre <code>http://127.0.0.1:3000/articles</code> : la liste dans le cadre du parent, avec sa feuille de style et ses dates.</p>
                 {% else %}
@@ -310,7 +310,7 @@
                     <p>   Compiling mon_site v0.1.0</p>
                     <p class="start-dim">…</p>
                     <p>     Running `target/debug/mon_site`</p>
-                    {% if ui_lang == "fr" %}
+                    {% if lang == "fr" %}
                     <p class="start-ok">   Runique est opérationnel</p>
                     <p>      └──&gt;  Serveur lancé sur http://127.0.0.1:3000</p>
                     <p>          └──&gt;  Connecté à la base de données Sqlite -&gt; data.db</p>
@@ -327,7 +327,7 @@
 
 {% block start_end %}
     <section class="start-end">
-        {% if ui_lang == "fr" %}
+        {% if lang == "fr" %}
         <h2>Et ensuite ?</h2>
         <p>Tous les filtres, toutes les balises et le rendu des formulaires champ par champ sont détaillés dans la documentation des templates.</p>
         {% else %}
@@ -335,10 +335,10 @@
         <p>Every filter, every tag and rendering forms field by field are detailed in the templates documentation.</p>
         {% endif %}
         <div class="start-end-actions">
-            <a class="button-link button-link--primary" href="{% link "start_flash" %}">{% if ui_lang == "fr" %}Les messages flash{% else %}Flash messages{% endif %} <span class="start-arrow" aria-hidden="true"></span></a>
-            <a class="button-link button-link--secondary" href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/template">Templates</a>
-            <a class="button-link button-link--secondary" href="/docs/{% if ui_lang == "fr" %}fr/template/filtres{% else %}en/template/filters{% endif %}">{% if ui_lang == "fr" %}Les filtres{% else %}Filters{% endif %}</a>
-            <a class="button-link button-link--secondary" href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/template/tags">{% if ui_lang == "fr" %}Les tags{% else %}Tags{% endif %}</a>
+            <a class="button-link button-link--primary" href="{% link "start_flash" %}">{% if lang == "fr" %}Les messages flash{% else %}Flash messages{% endif %} <span class="start-arrow" aria-hidden="true"></span></a>
+            <a class="button-link button-link--secondary" href="{% link "doc_section" section="template" %}">Templates</a>
+            <a class="button-link button-link--secondary" href="{% if lang == "fr" %}{% link "doc_page" section="template", page="filtres" %}{% else %}{% link "doc_page" section="template", page="filters" %}{% endif %}">{% if lang == "fr" %}Les filtres{% else %}Filters{% endif %}</a>
+            <a class="button-link button-link--secondary" href="{% link "doc_page" section="template", page="tags" %}">{% if lang == "fr" %}Les tags{% else %}Tags{% endif %}</a>
         </div>
     </section>
 {% endblock %}

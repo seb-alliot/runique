@@ -160,7 +160,7 @@ Le démarrage s'arrêtait sur un `panic!`.
 
 **Migrer :** rien, sauf un code qui attrapait ce `panic!`.
 
-### API TypeScript : `with_subprocess` et la feature `subprocess`
+### Processus externe : `with_subprocess` et la feature `subprocess`
 
 **Statut :** En cours
 
@@ -183,7 +183,7 @@ Runique lance le processus, lui transmet les requêtes du préfixe après ses pr
 
 Du client, le programme ne reçoit que les en-têtes standard et ceux que le projet déclare : `ts.accept_header("X-Api-Version")`. Les autres sont supprimés.
 
-**Migrer :** rien à changer, la feature est désactivée par défaut. Si vous l'utilisez déjà, déclarer les en-têtes propres à vos clients (`X-Api-Key`, `X-Requested-With`…). Voir [API TypeScript](/docs/fr/configuration/typescript).
+**Migrer :** rien à changer, la feature est désactivée par défaut. Si vous l'utilisez déjà, déclarer les en-têtes propres à vos clients (`X-Api-Key`, `X-Requested-With`…). Voir [Processus externe](/docs/fr/configuration/subprocess).
 
 ## Migrations et commande `runique`
 

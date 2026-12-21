@@ -38,8 +38,6 @@ pub async fn doc_index(lang: &str, request: &mut Request) -> AppResult<Response>
         "cours_themes"       => &cours_difficultes,
         "cours_difficultes"  => &cours_difficultes,
         "cours"              => &cours,
-        "lang"               => lang,
-        "ui_lang"            => lang,
     });
 
     request.render("docs/doc_index.html")
@@ -60,6 +58,13 @@ pub async fn doc_page(
             _ => "django",
         };
         return Ok(Redirect::permanent(&format!("/comparatif/runique-vs-{rival}")).into_response());
+    }
+
+    // The page's address from before it was named after `with_subprocess`.
+    if section_slug == "configuration" && page_slug == "typescript" {
+        return Ok(
+            Redirect::permanent(&format!("/docs/{lang}/configuration/subprocess")).into_response(),
+        );
     }
 
     crate::backend::inject_globals(request).await;
@@ -113,7 +118,6 @@ pub async fn doc_page(
         "page"          => &page,
         "blocks"        => &blocks,
         "sidebar_pages" => &sidebar_pages,
-        "lang"          => lang,
         "section_slug"  => section_slug,
     });
 

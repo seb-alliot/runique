@@ -1,7 +1,7 @@
 {% extends "index.html" %}
 
 {% block meta %}
-{% if ui_lang == "fr" %}
+{% if lang == "fr" %}
 <meta name="description" content="Les limites connues de Runique et sa feuille de route : ce qu'il ne fait pas encore, ce qui arrive, et les problèmes connus par version.">
 <meta property="og:description" content="Les limites connues de Runique et sa feuille de route : ce qu'il ne fait pas encore, ce qui arrive, et les problèmes connus par version.">
 {% else %}
@@ -11,10 +11,10 @@
 <meta name="robots" content="index, follow">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Runique">
-<meta property="og:title" content="{% if ui_lang == "fr" %}Limites et feuille de route — Runique{% else %}Limits and roadmap — Runique{% endif %}">
-<meta property="og:url" content="https://runique.io/docs/{{ ui_lang }}/limites">
+<meta property="og:title" content="{% if lang == "fr" %}Limites et feuille de route — Runique{% else %}Limits and roadmap — Runique{% endif %}">
+<meta property="og:url" content="https://runique.io/docs/{{ lang }}/limites">
 <meta property="og:image" content="{{ og_image }}">
-<link rel="canonical" href="https://runique.io/docs/{{ ui_lang }}/limites">
+<link rel="canonical" href="https://runique.io/docs/{{ lang }}/limites">
 {% endblock %}
 
 {% block style %}
@@ -29,20 +29,20 @@
     {% set release_tab = "limits" %}{% include "info/release_tabs.html" %}
     <div class="compare-layout compare-hub">
     <details class="compare-toc">
-        <summary>{% if ui_lang == "fr" %}Sommaire{% else %}Contents{% endif %}</summary>
-        <nav class="compare-toc-list" aria-label="{% if ui_lang == "fr" %}Sommaire{% else %}Contents{% endif %}">
-            <a class="compare-toc-page" href="#limites">{% if ui_lang == "fr" %}Limites connues{% else %}Known limits{% endif %}</a>
+        <summary>{% if lang == "fr" %}Sommaire{% else %}Contents{% endif %}</summary>
+        <nav class="compare-toc-list" aria-label="{% if lang == "fr" %}Sommaire{% else %}Contents{% endif %}">
+            <a class="compare-toc-page" href="#limites">{% if lang == "fr" %}Limites connues{% else %}Known limits{% endif %}</a>
             <div class="compare-toc-group">
                 {% for block in limits %}{% if block.heading %}<a href="#limites-{{ block.heading | slugify }}">{{ block.heading }}</a>{% endif %}{% endfor %}
             </div>
-            <a class="compare-toc-page" href="#a-venir">{% if ui_lang == "fr" %}À venir{% else %}What's coming{% endif %}</a>
-            <a class="compare-toc-page" href="#problemes-connus">{% if ui_lang == "fr" %}Problèmes connus{% else %}Known issues{% endif %}</a>
+            <a class="compare-toc-page" href="#a-venir">{% if lang == "fr" %}À venir{% else %}What's coming{% endif %}</a>
+            <a class="compare-toc-page" href="#problemes-connus">{% if lang == "fr" %}Problèmes connus{% else %}Known issues{% endif %}</a>
         </nav>
     </details>
     <div class="compare-main">
 
     <section class="compare-section" id="limites">
-        <h2>{% if ui_lang == "fr" %}Limites connues{% else %}Known limits{% endif %}</h2>
+        <h2>{% if lang == "fr" %}Limites connues{% else %}Known limits{% endif %}</h2>
         <div class="doc-block-content">
             {% for block in limits %}
             {% if block.heading %}<h3 id="limites-{{ block.heading | slugify }}">{{ block.heading }}</h3>{% endif %}
@@ -52,8 +52,8 @@
     </section>
 
     <section class="compare-section" id="a-venir">
-        <h2>{% if ui_lang == "fr" %}À venir{% else %}What's coming{% endif %}</h2>
-        <p class="compare-source">{% if ui_lang == "fr" %}Sans date ni engagement : un bug ou une faille découverts passent avant les chantiers prévus.{% else %}No dates, no commitment: a bug or a security flaw comes before planned work.{% endif %}</p>
+        <h2>{% if lang == "fr" %}À venir{% else %}What's coming{% endif %}</h2>
+        <p class="compare-source">{% if lang == "fr" %}Sans date ni engagement : un bug ou une faille découverts passent avant les chantiers prévus.{% else %}No dates, no commitment: a bug or a security flaw comes before planned work.{% endif %}</p>
         <div class="compare-tabs" data-tabs="local">
             <div class="code-window-tabs" role="tablist">
                 {% for section in roadmap %}
@@ -69,12 +69,12 @@
     </section>
 
     <p class="compare-known-issues" id="problemes-connus">
-        <a href="{% link "problemes_connus" %}">{% if ui_lang == "fr" %}Voir les problèmes connus par version{% else %}See the known issues by version{% endif %}</a>
+        <a href="{% link "problemes_connus" %}">{% if lang == "fr" %}Voir les problèmes connus par version{% else %}See the known issues by version{% endif %}</a>
     </p>
     </div>
     </div>
 </div>
-<a class="compare-top" href="#top" aria-label="{% if ui_lang == "fr" %}Remonter en haut de la page{% else %}Back to top{% endif %}"></a>
+<a class="compare-top" href="#top" aria-label="{% if lang == "fr" %}Remonter en haut de la page{% else %}Back to top{% endif %}"></a>
 {% endblock %}
 
 {% block scripts %}

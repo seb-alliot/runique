@@ -1,7 +1,7 @@
 {% extends "demarrer/base.html" %}
 
 {% block start_meta %}
-{% if ui_lang == "fr" %}
+{% if lang == "fr" %}
 <meta name="description" content="Inscription, connexion et sessions avec Runique : comprendre le compte intégré, authenticate_user, request.user et la déconnexion protégée par CSRF.">
 <meta property="og:description" content="Inscription, connexion et sessions avec Runique : comprendre le compte intégré, authenticate_user, request.user et la déconnexion protégée par CSRF.">
 {% else %}
@@ -13,7 +13,7 @@
 {% endblock %}
 
 {% block start_intro %}
-        {% if ui_lang == "fr" %}
+        {% if lang == "fr" %}
         <p class="start-kicker">Démarrer</p>
         <h1>Inscription, connexion, session</h1>
         <p class="start-lead">Après les formulaires et les vues, relie-les au compte intégré de Runique : créer un compte, ouvrir une session, retrouver l'utilisateur à la requête suivante, puis se déconnecter proprement.</p>
@@ -25,11 +25,11 @@
 {% endblock %}
 
 {% block start_toc %}
-                <li><a href="#auth-compte">{% if ui_lang == "fr" %}Le compte{% else %}The account{% endif %}</a></li>
-                <li><a href="#auth-inscription">{% if ui_lang == "fr" %}Inscription{% else %}Sign-up{% endif %}</a></li>
-                <li><a href="#auth-connexion">{% if ui_lang == "fr" %}Connexion{% else %}Login{% endif %}</a></li>
-                <li><a href="#auth-requete">{% if ui_lang == "fr" %}Requête suivante{% else %}Next request{% endif %}</a></li>
-                <li><a href="#auth-deconnexion">{% if ui_lang == "fr" %}Déconnexion{% else %}Sign-out{% endif %}</a></li>
+                <li><a href="#auth-compte">{% if lang == "fr" %}Le compte{% else %}The account{% endif %}</a></li>
+                <li><a href="#auth-inscription">{% if lang == "fr" %}Inscription{% else %}Sign-up{% endif %}</a></li>
+                <li><a href="#auth-connexion">{% if lang == "fr" %}Connexion{% else %}Login{% endif %}</a></li>
+                <li><a href="#auth-requete">{% if lang == "fr" %}Requête suivante{% else %}Next request{% endif %}</a></li>
+                <li><a href="#auth-deconnexion">{% if lang == "fr" %}Déconnexion{% else %}Sign-out{% endif %}</a></li>
 {% endblock %}
 
 {% block start_stage %}
@@ -41,7 +41,7 @@
                 <div class="start-editor-body">
                     <div class="start-activity"><i></i><i></i><i></i><i></i></div>
                     <div class="start-sidebar">
-                        <p class="start-sidebar-title">{% if ui_lang == "fr" %}Explorateur{% else %}Explorer{% endif %}</p>
+                        <p class="start-sidebar-title">{% if lang == "fr" %}Explorateur{% else %}Explorer{% endif %}</p>
                         <ul class="start-tree" data-layer="tree">
                             <li class="start-tree-dir start-d0">mon_site</li>
                             <li class="start-tree-dir start-d1">src</li>
@@ -59,28 +59,28 @@
                     </div>
                     <div class="start-main">
                         <div class="start-file" data-layer="file-account">
-                            <div class="start-file-tab">{% if ui_lang == "fr" %}Table utilisateur · eihwaz_users{% else %}User table · eihwaz_users{% endif %}</div>
+                            <div class="start-file-tab">{% if lang == "fr" %}Table utilisateur · eihwaz_users{% else %}User table · eihwaz_users{% endif %}</div>
                             <div class="start-file-body start-user-schema">
-                                <table aria-label="{% if ui_lang == "fr" %}Structure de la table eihwaz_users{% else %}eihwaz_users table schema{% endif %}">
+                                <table aria-label="{% if lang == "fr" %}Structure de la table eihwaz_users{% else %}eihwaz_users table schema{% endif %}">
                                     <thead>
                                         <tr>
-                                            <th>{% if ui_lang == "fr" %}Champ{% else %}Field{% endif %}</th>
-                                            <th>{% if ui_lang == "fr" %}Type / rôle{% else %}Type / purpose{% endif %}</th>
+                                            <th>{% if lang == "fr" %}Champ{% else %}Field{% endif %}</th>
+                                            <th>{% if lang == "fr" %}Type / rôle{% else %}Type / purpose{% endif %}</th>
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        <tr><td><code>id</code></td><td>Pk · {% if ui_lang == "fr" %}clé primaire{% else %}primary key{% endif %}</td></tr>
-                                        <tr><td><code>username</code></td><td>VARCHAR(150) · {% if ui_lang == "fr" %}requis, unique{% else %}required, unique{% endif %}</td></tr>
-                                        <tr><td><code>email</code></td><td>VARCHAR(254) · {% if ui_lang == "fr" %}requis, unique{% else %}required, unique{% endif %}</td></tr>
-                                        <tr><td><code>password</code></td><td>String · {% if ui_lang == "fr" %}hash, jamais en clair{% else %}hash, never plaintext{% endif %}</td></tr>
-                                        <tr><td><code>is_active</code></td><td>bool · {% if ui_lang == "fr" %}faux par défaut{% else %}false by default{% endif %}</td></tr>
-                                        <tr><td><code>activated_at</code></td><td>datetime nullable · {% if ui_lang == "fr" %}date d'activation{% else %}activation date{% endif %}</td></tr>
-                                        <tr><td><code>is_admin</code></td><td>bool · {% if ui_lang == "fr" %}accès admin{% else %}admin access{% endif %}</td></tr>
-                                        <tr><td><code>is_dirigeant</code></td><td>bool · {% if ui_lang == "fr" %}droits sur les modèles{% else %}model permissions{% endif %}</td></tr>
-                                        <tr><td><code>is_superuser</code></td><td>bool · {% if ui_lang == "fr" %}tous les droits{% else %}all permissions{% endif %}</td></tr>
-                                        <tr><td><code>created_at</code></td><td>datetime nullable · {% if ui_lang == "fr" %}création{% else %}created{% endif %}</td></tr>
-                                        <tr><td><code>updated_at</code></td><td>datetime nullable · {% if ui_lang == "fr" %}dernière mise à jour{% else %}last updated{% endif %}</td></tr>
-                                        <tr><td><code>session_version</code></td><td>int · {% if ui_lang == "fr" %}version de révocation des sessions{% else %}session revocation version{% endif %}</td></tr>
+                                        <tr><td><code>id</code></td><td>Pk · {% if lang == "fr" %}clé primaire{% else %}primary key{% endif %}</td></tr>
+                                        <tr><td><code>username</code></td><td>VARCHAR(150) · {% if lang == "fr" %}requis, unique{% else %}required, unique{% endif %}</td></tr>
+                                        <tr><td><code>email</code></td><td>VARCHAR(254) · {% if lang == "fr" %}requis, unique{% else %}required, unique{% endif %}</td></tr>
+                                        <tr><td><code>password</code></td><td>String · {% if lang == "fr" %}hash, jamais en clair{% else %}hash, never plaintext{% endif %}</td></tr>
+                                        <tr><td><code>is_active</code></td><td>bool · {% if lang == "fr" %}faux par défaut{% else %}false by default{% endif %}</td></tr>
+                                        <tr><td><code>activated_at</code></td><td>datetime nullable · {% if lang == "fr" %}date d'activation{% else %}activation date{% endif %}</td></tr>
+                                        <tr><td><code>is_admin</code></td><td>bool · {% if lang == "fr" %}accès admin{% else %}admin access{% endif %}</td></tr>
+                                        <tr><td><code>is_dirigeant</code></td><td>bool · {% if lang == "fr" %}droits sur les modèles{% else %}model permissions{% endif %}</td></tr>
+                                        <tr><td><code>is_superuser</code></td><td>bool · {% if lang == "fr" %}tous les droits{% else %}all permissions{% endif %}</td></tr>
+                                        <tr><td><code>created_at</code></td><td>datetime nullable · {% if lang == "fr" %}création{% else %}created{% endif %}</td></tr>
+                                        <tr><td><code>updated_at</code></td><td>datetime nullable · {% if lang == "fr" %}dernière mise à jour{% else %}last updated{% endif %}</td></tr>
+                                        <tr><td><code>session_version</code></td><td>int · {% if lang == "fr" %}version de révocation des sessions{% else %}session revocation version{% endif %}</td></tr>
                                     </tbody>
                                 </table>
                             </div>
@@ -95,7 +95,7 @@
                         </div>
                         <div class="start-file" data-layer="file-current-user">
                             <div class="start-file-tab">base.html · chaque page</div>
-                            <pre class="start-file-body"><span class="start-line"><span class="start-kw">&#123;% if</span> current_user <span class="start-kw">%&#125;</span></span><span class="start-line">    &#123;&#123; current_user.username &#125;&#125;</span><span class="start-line"><span class="start-kw">&#123;% else %&#125;</span></span><span class="start-line">    <span class="start-c">{% if ui_lang == "fr" %}Se connecter{% else %}Sign in{% endif %}</span></span><span class="start-line"><span class="start-kw">&#123;% endif %&#125;</span></span></pre>
+                            <pre class="start-file-body"><span class="start-line"><span class="start-kw">&#123;% if</span> current_user <span class="start-kw">%&#125;</span></span><span class="start-line">    &#123;&#123; current_user.username &#125;&#125;</span><span class="start-line"><span class="start-kw">&#123;% else %&#125;</span></span><span class="start-line">    <span class="start-c">{% if lang == "fr" %}Se connecter{% else %}Sign in{% endif %}</span></span><span class="start-line"><span class="start-kw">&#123;% endif %&#125;</span></span></pre>
                         </div>
                         <div class="start-file" data-layer="file-logout">
                             <div class="start-file-tab">url.rs + views.rs</div>
@@ -121,15 +121,15 @@
                         <div class="start-site-card">
                             <p class="start-site-title">Welcome to Runique</p>
                             <div data-layer="browser-signed-in">
-                                <p class="start-site-lead">{% if ui_lang == "fr" %}Session ouverte pour{% else %}Signed in as{% endif %} <strong>alice</strong></p>
+                                <p class="start-site-lead">{% if lang == "fr" %}Session ouverte pour{% else %}Signed in as{% endif %} <strong>alice</strong></p>
                                 <div class="start-site-actions">
-                                    <span class="start-site-btn start-site-btn--ghost">{% if ui_lang == "fr" %}Déconnexion{% else %}Sign out{% endif %}</span>
+                                    <span class="start-site-btn start-site-btn--ghost">{% if lang == "fr" %}Déconnexion{% else %}Sign out{% endif %}</span>
                                 </div>
                             </div>
                             <div data-layer="browser-signed-out">
-                                <p class="start-site-lead">{% if ui_lang == "fr" %}Aucun utilisateur connecté{% else %}No user is signed in{% endif %}</p>
+                                <p class="start-site-lead">{% if lang == "fr" %}Aucun utilisateur connecté{% else %}No user is signed in{% endif %}</p>
                                 <div class="start-site-actions">
-                                    <span class="start-site-btn">{% if ui_lang == "fr" %}Se connecter{% else %}Sign in{% endif %}</span>
+                                    <span class="start-site-btn">{% if lang == "fr" %}Se connecter{% else %}Sign in{% endif %}</span>
                                 </div>
                             </div>
                         </div>
@@ -141,7 +141,7 @@
 {% block start_steps %}
             <article class="start-step" id="auth-compte" data-step="auth-compte" data-show="tree file-account">
                 <p class="start-step-num">01</p>
-                {% if ui_lang == "fr" %}
+                {% if lang == "fr" %}
                 <h2>Le compte est déjà là</h2>
                 <p>Runique fournit le modèle utilisateur intégré <code>eihwaz_users</code> : nom, email, mot de passe haché et état du compte. Tu n'as pas à redéclarer ce modèle ni à créer sa migration. La commande <code>runique migration up</code> applique aussi les tables du framework.</p>
                 <p>Dans le code source, l'entité SeaORM s'appelle <code>Model</code> (pas <code>User</code>) et correspond à cette table :</p>
@@ -188,12 +188,12 @@ pub struct Model {
 }</code></pre>
                 <p>An account can sign in only when active and activated. The starter activates the account right after sign-up; email activation is a different flow that you wire explicitly.</p>
                 {% endif %}
-                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/auth/modele">{% if ui_lang == "fr" %}Modèle utilisateur{% else %}User model{% endif %}</a></p>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="{% if lang == "fr" %}{% link "doc_page" section="auth", page="modele" %}{% else %}{% link "doc_page" section="auth", page="model" %}{% endif %}">{% if lang == "fr" %}Modèle utilisateur{% else %}User model{% endif %}</a></p>
             </article>
 
             <article class="start-step" id="auth-inscription" data-step="auth-inscription" data-show="tree file-signup">
                 <p class="start-step-num">02</p>
-                {% if ui_lang == "fr" %}
+                {% if lang == "fr" %}
                 <h2>Inscris un nouvel utilisateur</h2>
                 <p>Le formulaire du starter dérive ses champs de <code>runique_users</code>, puis ajoute ses propres règles de validation. Sa méthode <code>save()</code> crée le compte et l'active dans une transaction. En cas d'erreur, la transaction évite de laisser un compte incomplet.</p>
                 <p>La vue valide d'abord le formulaire avec <code>ValidationForm::try_form</code> ; elle n'appelle <code>save()</code> qu'après validation réussie.</p>
@@ -204,12 +204,12 @@ pub struct Model {
                 {% endif %}
                 <pre class="start-cmd"><code>#[form(schema = runique_users, fields = [username, email, password])]
 pub struct SignupForm;</code></pre>
-                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/auth/exemple">{% if ui_lang == "fr" %}Exemple complet{% else %}Complete example{% endif %}</a></p>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="{% if lang == "fr" %}{% link "doc_page" section="auth", page="exemple" %}{% else %}{% link "doc_page" section="auth", page="example" %}{% endif %}">{% if lang == "fr" %}Exemple complet{% else %}Complete example{% endif %}</a></p>
             </article>
 
             <article class="start-step" id="auth-connexion" data-step="auth-connexion" data-show="tree file-login">
                 <p class="start-step-num">03</p>
-                {% if ui_lang == "fr" %}
+                {% if lang == "fr" %}
                 <h2>Vérifie les identifiants, puis ouvre la session</h2>
                 <p><code>authenticate_user</code> vérifie le mot de passe et l'état du compte. Si l'utilisateur est valide, <code>login</code> ouvre la session et renouvelle son identifiant ainsi que le jeton CSRF.</p>
                 <p>Le mot de passe du formulaire de connexion est déclaré avec <code>.no_hash()</code> : il est vérifié tel que saisi et n'est pas enregistré comme un nouveau mot de passe.</p>
@@ -224,12 +224,12 @@ pub struct SignupForm;</code></pre>
     success!(request.notices =&gt; format!("Welcome back {}!", user.username));
     return Ok(Redirect::to("/").into_response());
 }</code></pre>
-                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/auth/session">{% if ui_lang == "fr" %}Helpers de session{% else %}Session helpers{% endif %}</a></p>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="{% link "doc_page" section="auth", page="session" %}">{% if lang == "fr" %}Helpers de session{% else %}Session helpers{% endif %}</a></p>
             </article>
 
             <article class="start-step" id="auth-requete" data-step="auth-requete" data-show="tree file-current-user">
                 <p class="start-step-num">04</p>
-                {% if ui_lang == "fr" %}
+                {% if lang == "fr" %}
                 <h2>Retrouve l'utilisateur à chaque requête</h2>
                 <p>La session contient l'identifiant du compte, pas une copie de ses données. Runique relit l'utilisateur en base pour chaque requête : la vue peut utiliser <code>request.user</code> et le template du starter, <code>current_user</code>.</p>
                 <p>Tu peux donc afficher un lien de connexion si personne n'est connecté, ou le nom du compte et un bouton de déconnexion dans le cas contraire.</p>
@@ -243,12 +243,12 @@ pub struct SignupForm;</code></pre>
 &#123;% else %&#125;
     &lt;a href='&#123;% link "login" %&#125;'&gt;Sign in&lt;/a&gt;
 &#123;% endif %&#125;</code></pre>
-                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/auth/middleware">{% if ui_lang == "fr" %}CurrentUser et protection des routes{% else %}CurrentUser and route protection{% endif %}</a></p>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="{% link "doc_page" section="auth", page="middleware" %}">{% if lang == "fr" %}CurrentUser et protection des routes{% else %}CurrentUser and route protection{% endif %}</a></p>
             </article>
 
             <article class="start-step" id="auth-deconnexion" data-step="auth-deconnexion" data-show="tree file-logout terminal" data-show-after="browser browser-signed-out">
                 <p class="start-step-num">05</p>
-                {% if ui_lang == "fr" %}
+                {% if lang == "fr" %}
                 <h2>Déconnecte-toi avec un POST</h2>
                 <p>La déconnexion modifie la session : sa route doit donc accepter uniquement <code>POST</code>. Un formulaire généré par Runique avec <code>&#123;% form.xxx %&#125;</code> contient déjà le jeton CSRF ; dans cet exemple, le formulaire HTML est écrit à la main, donc il inclut <code>&#123;% csrf %&#125;</code>.</p>
                 <p>Cette vue ne lit pas de formulaire avec <code>request.form</code> : elle vérifie donc elle-même <code>request.prisme.csrf_valid</code> avant d'appeler <code>logout</code>. Une déconnexion en lien GET pourrait être déclenchée par un autre site.</p>
@@ -266,7 +266,7 @@ pub struct SignupForm;</code></pre>
                     <p>   Compiling mon_site v0.1.0</p>
                     <p class="start-dim">…</p>
                     <p>     Running `target/debug/mon_site`</p>
-                    {% if ui_lang == "fr" %}
+                    {% if lang == "fr" %}
                     <p class="start-ok">   Runique est opérationnel</p>
                     <p>      └──&gt;  Serveur lancé sur http://127.0.0.1:3000</p>
                     <p>          └──&gt;  Connecté à la base de données Sqlite -&gt; data.db</p>
@@ -276,13 +276,13 @@ pub struct SignupForm;</code></pre>
                     <p>          └──&gt;  Connected to the Sqlite database -&gt; data.db</p>
                     {% endif %}
                 </template>
-                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/auth/session">{% if ui_lang == "fr" %}Connexion et déconnexion{% else %}Login and logout{% endif %}</a></p>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="{% link "doc_page" section="auth", page="session" %}">{% if lang == "fr" %}Connexion et déconnexion{% else %}Login and logout{% endif %}</a></p>
             </article>
 {% endblock %}
 
 {% block start_end %}
     <section class="start-end">
-        {% if ui_lang == "fr" %}
+        {% if lang == "fr" %}
         <h2>Et ensuite ?</h2>
         <p>Les sessions sont en place. La suite logique consiste à protéger certaines routes et à configurer les middlewares de sécurité.</p>
         {% else %}
@@ -290,8 +290,8 @@ pub struct SignupForm;</code></pre>
         <p>Sessions are in place. The natural next step is to protect selected routes and configure security middleware.</p>
         {% endif %}
         <div class="start-end-actions">
-            <a class="button-link button-link--primary" href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/auth">{% if ui_lang == "fr" %}Documentation Authentification{% else %}Authentication docs{% endif %} <span class="start-arrow" aria-hidden="true"></span></a>
-            <a class="button-link button-link--secondary" href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/auth/middleware">{% if ui_lang == "fr" %}Protection des routes{% else %}Route protection{% endif %}</a>
+            <a class="button-link button-link--primary" href="{% link "doc_section" section="auth" %}">{% if lang == "fr" %}Documentation Authentification{% else %}Authentication docs{% endif %} <span class="start-arrow" aria-hidden="true"></span></a>
+            <a class="button-link button-link--secondary" href="{% link "doc_page" section="auth", page="middleware" %}">{% if lang == "fr" %}Protection des routes{% else %}Route protection{% endif %}</a>
         </div>
     </section>
 {% endblock %}

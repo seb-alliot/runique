@@ -10,7 +10,7 @@
 <div class="content rgpd credits">
     <header class="rgpd-header">
         <h1>{{ title }}</h1>
-        {% if ui_lang == "fr" %}
+        {% if lang == "fr" %}
         <p class="rgpd-lead">
             runique.io sert ces bibliothèques et ces icônes depuis son propre serveur, sans CDN.
             Merci à leurs auteurs : voici qui ils sont, et sous quelle licence chacune est utilisée.
@@ -25,7 +25,7 @@
         {% endif %}
     </header>
 
-    {% if ui_lang == "fr" %}
+    {% if lang == "fr" %}
     <section class="rgpd-section credits-item">
         <h2><a href="https://icons.papillon.bzh" target="_blank" rel="noopener">Papicons</a></h2>
         <p class="credits-meta">Icônes · © 2025 Association Papillon · <a href="https://github.com/PapillonApp/papicons" target="_blank" rel="noopener">GitHub</a> · <a href="https://opensource.org/license/mit" target="_blank" rel="noopener">MIT</a></p>
@@ -200,21 +200,21 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.</pre>
     {% endif %}
 
     <aside class="rgpd-card credits-thanks">
-        <h2>{% if ui_lang == "fr" %}Merci{% else %}Thank you{% endif %}</h2>
-        {% if ui_lang == "fr" %}
+        <h2>{% if lang == "fr" %}Merci{% else %}Thank you{% endif %}</h2>
+        {% if lang == "fr" %}
         <p>Merci aux piliers de Runique, sans qui rien de tout ça n'existerait :</p>
         {% else %}
         <p>Thanks to Runique's pillars, without which none of this would exist:</p>
         {% endif %}
         <ul class="credits-crates">
-            <li><a href="https://github.com/tokio-rs/axum" target="_blank" rel="noopener">Axum</a> <span class="credits-meta">0.8.9 · MIT</span><br>{% if ui_lang == "fr" %}le routage et les requêtes HTTP{% else %}routing and HTTP requests{% endif %}</li>
-            <li><a href="https://tokio.rs" target="_blank" rel="noopener">Tokio</a> <span class="credits-meta">1.54.1 · MIT</span><br>{% if ui_lang == "fr" %}l'exécution asynchrone{% else %}the async runtime{% endif %}</li>
-            <li><a href="https://keats.github.io/tera/" target="_blank" rel="noopener">Tera</a> <span class="credits-meta">2.4.0 · MIT</span><br>{% if ui_lang == "fr" %}les templates{% else %}templates{% endif %}</li>
-            <li><a href="https://www.sea-ql.org/SeaORM/" target="_blank" rel="noopener">SeaORM</a> <span class="credits-meta">2.0.4 · MIT / Apache-2.0</span><br>{% if ui_lang == "fr" %}la base de données et les migrations{% else %}the database and migrations{% endif %}</li>
-            <li><a href="https://github.com/tower-rs/tower" target="_blank" rel="noopener">Tower</a> <span class="credits-meta">0.5.3 · tower-http 0.7.1 · MIT</span><br>{% if ui_lang == "fr" %}la pile de middlewares sous Axum{% else %}the middleware stack under Axum{% endif %}</li>
-            <li><a href="https://serde.rs" target="_blank" rel="noopener">Serde</a> <span class="credits-meta">1.0.229 · MIT / Apache-2.0</span><br>{% if ui_lang == "fr" %}la sérialisation : contexte des templates, formulaires, JSON{% else %}serialization: template context, forms, JSON{% endif %}</li>
+            <li><a href="https://github.com/tokio-rs/axum" target="_blank" rel="noopener">Axum</a> <span class="credits-meta">0.8.9 · MIT</span><br>{% if lang == "fr" %}le routage et les requêtes HTTP{% else %}routing and HTTP requests{% endif %}</li>
+            <li><a href="https://tokio.rs" target="_blank" rel="noopener">Tokio</a> <span class="credits-meta">1.54.1 · MIT</span><br>{% if lang == "fr" %}l'exécution asynchrone{% else %}the async runtime{% endif %}</li>
+            <li><a href="https://keats.github.io/tera/" target="_blank" rel="noopener">Tera</a> <span class="credits-meta">2.4.0 · MIT</span><br>{% if lang == "fr" %}les templates{% else %}templates{% endif %}</li>
+            <li><a href="https://www.sea-ql.org/SeaORM/" target="_blank" rel="noopener">SeaORM</a> <span class="credits-meta">2.0.4 · MIT / Apache-2.0</span><br>{% if lang == "fr" %}la base de données et les migrations{% else %}the database and migrations{% endif %}</li>
+            <li><a href="https://github.com/tower-rs/tower" target="_blank" rel="noopener">Tower</a> <span class="credits-meta">0.5.3 · tower-http 0.7.1 · MIT</span><br>{% if lang == "fr" %}la pile de middlewares sous Axum{% else %}the middleware stack under Axum{% endif %}</li>
+            <li><a href="https://serde.rs" target="_blank" rel="noopener">Serde</a> <span class="credits-meta">1.0.229 · MIT / Apache-2.0</span><br>{% if lang == "fr" %}la sérialisation : contexte des templates, formulaires, JSON{% else %}serialization: template context, forms, JSON{% endif %}</li>
         </ul>
-        {% if ui_lang == "fr" %}
+        {% if lang == "fr" %}
         <p>Et merci à toutes les autres crates de son <a href="https://github.com/seb-alliot/runique/blob/main/runique/Cargo.toml" target="_blank" rel="noopener"><code>Cargo.toml</code></a> : moins visibles, elles font tourner chaque page tout autant.</p>
         {% else %}
         <p>And thanks to every other crate in its <a href="https://github.com/seb-alliot/runique/blob/main/runique/Cargo.toml" target="_blank" rel="noopener"><code>Cargo.toml</code></a>: less visible, they run every page just as much.</p>
@@ -222,7 +222,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.</pre>
     </aside>
 
     <div class="back-link">
-        <a href="{% link "index" %}">{% if ui_lang == "fr" %}← Retour à l'accueil{% else %}← Back to home{% endif %}</a>
+        <a href="{% link "index" %}">{% if lang == "fr" %}← Retour à l'accueil{% else %}← Back to home{% endif %}</a>
     </div>
 </div>
 {% endblock %}

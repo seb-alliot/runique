@@ -10,10 +10,6 @@
 <meta property="og:url" content="https://runique.io/docs/{{ lang }}">
 <meta property="og:image" content="{{ og_image }}">
 <link rel="canonical" href="https://runique.io/docs/{{ lang }}">
-{# The two languages of the documentation, each pointing at the other. #}
-<link rel="alternate" hreflang="fr" href="https://runique.io/docs/fr">
-<link rel="alternate" hreflang="en" href="https://runique.io/docs/en">
-<link rel="alternate" hreflang="x-default" href="https://runique.io/docs/en">
 {% endblock %}
 
 {% block style %}
@@ -54,13 +50,13 @@
                 </h2>
                 <div class="doc-index-nav">
                     {% for section in group_sections %}
-                    <a href="/docs/{{ lang }}/{{ section.slug }}" class="doc-index-nav-link">{{ section.title }}</a>
+                    <a href="{% link "doc_section" section=section.slug %}" class="doc-index-nav-link">{{ section.title }}</a>
                     {% endfor %}
                     {% if key_lower == "admin" %}
-                    <a href="/docs/{{ lang }}/admin/setup" class="doc-index-nav-link">{% if lang == "fr" %}Mise en place{% else %}Setup{% endif %}</a>
-                    <a href="/docs/{{ lang }}/admin/{% if lang == "fr" %}liste{% else %}list{% endif %}" class="doc-index-nav-link">{% if lang == "fr" %}Liste et filtres{% else %}List and filters{% endif %}</a>
-                    <a href="/docs/{{ lang }}/admin/permission" class="doc-index-nav-link">{% if lang == "fr" %}Rôles et droits{% else %}Roles and rights{% endif %}</a>
-                    <a href="/docs/{{ lang }}/admin/template" class="doc-index-nav-link">Templates</a>
+                    <a href="{% link "doc_page" section="admin", page="setup" %}" class="doc-index-nav-link">{% if lang == "fr" %}Mise en place{% else %}Setup{% endif %}</a>
+                    <a href="{% if lang == "fr" %}{% link "doc_page" section="admin", page="liste" %}{% else %}{% link "doc_page" section="admin", page="list" %}{% endif %}" class="doc-index-nav-link">{% if lang == "fr" %}Liste et filtres{% else %}List and filters{% endif %}</a>
+                    <a href="{% link "doc_page" section="admin", page="permission" %}" class="doc-index-nav-link">{% if lang == "fr" %}Rôles et droits{% else %}Roles and rights{% endif %}</a>
+                    <a href="{% link "doc_page" section="admin", page="template" %}" class="doc-index-nav-link">Templates</a>
                     {% elif key_lower == "autres" %}
                     <a href="{% link "comparatif" %}" class="doc-index-nav-link">{% if lang == "fr" %}Comparatif{% else %}Comparison{% endif %}</a>
                     {% endif %}

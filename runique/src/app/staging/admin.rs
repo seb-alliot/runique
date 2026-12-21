@@ -648,7 +648,11 @@ mod declared_route_tests {
         let by_language = [("/{lang}/accounts/{id}", "a", Detail)];
         assert_eq!(errors_by_language(&by_language, &[]), "");
         assert!(errors(&by_language, &[]).contains("exactly one `{id}`"));
-        for path in ["/{lang}/accounts", "/{lang}/{lang}/{id}", "/{lang}/{tab}/{id}"] {
+        for path in [
+            "/{lang}/accounts",
+            "/{lang}/{lang}/{id}",
+            "/{lang}/{tab}/{id}",
+        ] {
             assert!(
                 errors_by_language(&[(path, "a", Detail)], &[]).contains("exactly one `{id}`"),
                 "{path}"
@@ -658,7 +662,11 @@ mod declared_route_tests {
 
     #[test]
     fn a_parameter_in_the_admin_address_is_refused() {
-        for (mount, path) in [("{lang}", "/admin"), ("", "/{lang}/admin"), ("{x}", "/admin")] {
+        for (mount, path) in [
+            ("{lang}", "/admin"),
+            ("", "/{lang}/admin"),
+            ("{x}", "/admin"),
+        ] {
             let mut s = AdminStaging::new().enable().path(path).prefix(mount);
             s.site.site_langs = Some(Arc::new(french_english()));
             let error = s
@@ -666,7 +674,10 @@ mod declared_route_tests {
                 .err()
                 .map(|e| e.to_string())
                 .unwrap_or_default();
-            assert!(error.contains("must be a fixed address"), "{mount} {path}: {error}");
+            assert!(
+                error.contains("must be a fixed address"),
+                "{mount} {path}: {error}"
+            );
         }
     }
 

@@ -1,7 +1,7 @@
 {% extends "demarrer/base.html" %}
 
 {% block start_meta %}
-{% if ui_lang == "fr" %}
+{% if lang == "fr" %}
 <meta name="description" content="Envoyer un fichier avec Runique : MediaField, formulaire multipart, validation, publication dans MEDIA_ROOT et affichage avec media.">
 <meta property="og:description" content="Envoyer un fichier avec Runique : MediaField, formulaire multipart, validation, publication dans MEDIA_ROOT et affichage avec media.">
 {% else %}
@@ -13,7 +13,7 @@
 {% endblock %}
 
 {% block start_intro %}
-        {% if ui_lang == "fr" %}
+        {% if lang == "fr" %}
         <p class="start-kicker">Démarrer</p>
         <h1>Envoyer un fichier</h1>
         <p class="start-lead">Du champ image à son URL publique : le navigateur envoie le fichier, Runique le valide, puis l’application décide quoi en faire.</p>
@@ -25,11 +25,11 @@
 {% endblock %}
 
 {% block start_toc %}
-                <li><a href="#upload-champ">{% if ui_lang == "fr" %}Déclarer le champ{% else %}Declare the field{% endif %}</a></li>
-                <li><a href="#upload-form">{% if ui_lang == "fr" %}Envoyer le formulaire{% else %}Send the form{% endif %}</a></li>
-                <li><a href="#upload-valider">{% if ui_lang == "fr" %}Valider{% else %}Validate{% endif %}</a></li>
-                <li><a href="#upload-publier">{% if ui_lang == "fr" %}Publier le fichier{% else %}Publish the file{% endif %}</a></li>
-                <li><a href="#upload-servir">{% if ui_lang == "fr" %}Servir et remplacer{% else %}Serve and replace{% endif %}</a></li>
+                <li><a href="#upload-champ">{% if lang == "fr" %}Déclarer le champ{% else %}Declare the field{% endif %}</a></li>
+                <li><a href="#upload-form">{% if lang == "fr" %}Envoyer le formulaire{% else %}Send the form{% endif %}</a></li>
+                <li><a href="#upload-valider">{% if lang == "fr" %}Valider{% else %}Validate{% endif %}</a></li>
+                <li><a href="#upload-publier">{% if lang == "fr" %}Publier le fichier{% else %}Publish the file{% endif %}</a></li>
+                <li><a href="#upload-servir">{% if lang == "fr" %}Servir et remplacer{% else %}Serve and replace{% endif %}</a></li>
 {% endblock %}
 
 {% block start_stage %}
@@ -41,7 +41,7 @@
                 <div class="start-editor-body">
                     <div class="start-activity"><i></i><i></i><i></i><i></i></div>
                     <div class="start-sidebar">
-                        <p class="start-sidebar-title">{% if ui_lang == "fr" %}Explorateur{% else %}Explorer{% endif %}</p>
+                        <p class="start-sidebar-title">{% if lang == "fr" %}Explorateur{% else %}Explorer{% endif %}</p>
                         <ul class="start-tree" data-layer="tree">
                             <li class="start-tree-dir start-d0">mon_site</li>
                             <li class="start-tree-closed start-d1">migration</li>
@@ -94,7 +94,7 @@
 {% block start_steps %}
             <article class="start-step" id="upload-champ" data-step="upload-champ" data-show="tree file-image-form">
                 <p class="start-step-num">01</p>
-                {% if ui_lang == "fr" %}
+                {% if lang == "fr" %}
                 <h2>Déclare le champ</h2>
                 <p>Choisis un champ adapté au contenu : <code>MediaField::image</code> vérifie qu’il s’agit bien d’une image. Ici, un seul fichier est autorisé, limité à 5 Mo et rangé sous <code>MEDIA_ROOT/uploads/images/</code>.</p>
                 <p>La limite du champ s’ajoute aux plafonds globaux de la requête. Pour des documents ou des pièces jointes, consulte les autres constructeurs <code>FileField</code>.</p>
@@ -103,12 +103,12 @@
                 <p>Choose a field for the content: <code>MediaField::image</code> checks that the file is actually an image. Here, one file is allowed, limited to 5 MB, and stored under <code>MEDIA_ROOT/uploads/images/</code>.</p>
                 <p>The field limit works alongside the request-wide limits. For documents or attachments, see the other <code>FileField</code> constructors.</p>
                 {% endif %}
-                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/formulaire/champs{% else %}en/formulaire/fields{% endif %}">{% if ui_lang == "fr" %}Champs de formulaire{% else %}Form fields{% endif %}</a></p>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="{% if lang == "fr" %}{% link "doc_page" section="formulaire", page="champs" %}{% else %}{% link "doc_page" section="formulaire", page="fields" %}{% endif %}">{% if lang == "fr" %}Champs de formulaire{% else %}Form fields{% endif %}</a></p>
             </article>
 
             <article class="start-step" id="upload-form" data-step="upload-form" data-show="tree file-upload-template">
                 <p class="start-step-num">02</p>
-                {% if ui_lang == "fr" %}
+                {% if lang == "fr" %}
                 <h2>Envoie le formulaire</h2>
                 <p>Le navigateur n’envoie les octets du fichier que si le formulaire utilise <code>enctype="multipart/form-data"</code>. Le tag <code>&#123;% form.image_form %&#125;</code> rend le champ et son jeton CSRF.</p>
                 {% else %}
@@ -121,7 +121,7 @@ Content-Type: multipart/form-data</code></pre>
 
             <article class="start-step" id="upload-valider" data-step="upload-valider" data-show="tree file-upload-validation">
                 <p class="start-step-num">03</p>
-                {% if ui_lang == "fr" %}
+                {% if lang == "fr" %}
                 <h2>Valide avant d’agir</h2>
                 <p><code>request.form("image")</code> extrait les champs et vérifie le CSRF. <code>ValidationForm::try_form</code> contrôle ensuite les valeurs et le fichier : type réel, taille, dimensions et nombre de fichiers selon le champ.</p>
                 <p>En cas d’erreur, réaffiche le formulaire avec ses erreurs ; ne publie pas un fichier refusé.</p>
@@ -130,12 +130,12 @@ Content-Type: multipart/form-data</code></pre>
                 <p><code>request.form("image")</code> extracts the fields and checks CSRF. <code>ValidationForm::try_form</code> then validates values and the file: actual content type, size, dimensions, and file count according to the field.</p>
                 <p>On error, render the form with its errors; do not publish a rejected file.</p>
                 {% endif %}
-                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/exemple/upload">{% if ui_lang == "fr" %}Exemple complet d’upload{% else %}Complete upload example{% endif %}</a></p>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="{% link "doc_page" section="exemple", page="upload" %}">{% if lang == "fr" %}Exemple complet d’upload{% else %}Complete upload example{% endif %}</a></p>
             </article>
 
             <article class="start-step" id="upload-publier" data-step="upload-publier" data-show="tree file-upload-publish">
                 <p class="start-step-num">04</p>
-                {% if ui_lang == "fr" %}
+                {% if lang == "fr" %}
                 <h2>Publie le fichier</h2>
                 <p>Pour un dépôt sans modèle, récupère le chemin relatif avec <code>cleaned()</code>, puis <code>publish_uploads()</code> déplace le fichier validé ; <code>complete_uploads()</code> finalise le flux. Traite explicitement l’erreur de publication.</p>
                 <p>Ce dépôt simple ne crée pas de ligne en base : c’est à l’application de conserver ce chemin. Pour lier le fichier à un modèle, utilise son formulaire et <code>validated.save(...)</code> ; Runique coordonne alors l’écriture et le déplacement.</p>
@@ -151,7 +151,7 @@ Content-Type: multipart/form-data</code></pre>
 
             <article class="start-step" id="upload-servir" data-step="upload-servir" data-show="tree file-upload-media terminal">
                 <p class="start-step-num">05</p>
-                {% if ui_lang == "fr" %}
+                {% if lang == "fr" %}
                 <h2>Affiche ou remplace</h2>
                 <p>Le modèle conserve le chemin relatif généré, pas le nom d’origine. Avec <code>.statics()</code> activé, <code>&#123;% media article.image %&#125;</code> le transforme en URL publique, sous <code>MEDIA_URL</code> (par défaut <code>/media</code>). Pour tester l’URL, définis <code>IMAGE_PATH</code> avec ce chemin relatif avant la commande.</p>
                 <p>Dans un formulaire lié à un modèle, ajoute le champ dans <code>RuniqueForm::customize()</code>. <code>.replace()</code> supprime l’ancien fichier après une sauvegarde réussie, seulement si un nouveau l’a remplacé et si le champ n’accepte qu’un fichier. Sans nouvel envoi, il ne fait rien. Un formulaire manuel gère lui-même ses fichiers.</p>
@@ -173,13 +173,13 @@ Content-Type: multipart/form-data</code></pre>
                 <template class="start-term" data-cwd="~/mon_site">
                     <p data-cmd>curl -I "http://127.0.0.1:3000/media/$IMAGE_PATH"</p>
                 </template>
-                <p class="start-doc">Docs <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/exemple/upload">{% if ui_lang == "fr" %}Upload{% else %}Uploads{% endif %}</a> · <a href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/template/tags">{% if ui_lang == "fr" %}Tag media{% else %}Media tag{% endif %}</a></p>
+                <p class="start-doc">Docs <span class="start-arrow" aria-hidden="true"></span> <a href="{% link "doc_page" section="exemple", page="upload" %}">{% if lang == "fr" %}Upload{% else %}Uploads{% endif %}</a> · <a href="{% link "doc_page" section="template", page="tags" %}">{% if lang == "fr" %}Tag media{% else %}Media tag{% endif %}</a></p>
             </article>
 {% endblock %}
 
 {% block start_end %}
     <section class="start-end">
-        {% if ui_lang == "fr" %}
+        {% if lang == "fr" %}
         <h2>Et ensuite ?</h2>
         <p>La documentation détaille les formulaires d’upload, les destinations, les limites et la gestion des fichiers remplacés.</p>
         {% else %}
@@ -187,9 +187,9 @@ Content-Type: multipart/form-data</code></pre>
         <p>The documentation covers upload forms, destinations, limits, and handling replaced files in more detail.</p>
         {% endif %}
         <div class="start-end-actions">
-            <a class="button-link button-link--primary" href="{% link "start_urls" %}">{% if ui_lang == "fr" %}URL et vues{% else %}URLs and views{% endif %} <span class="start-arrow" aria-hidden="true"></span></a>
-            <a class="button-link button-link--secondary" href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/exemple/upload">{% if ui_lang == "fr" %}Exemple complet{% else %}Full example{% endif %}</a>
-            <a class="button-link button-link--secondary" href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/template/tags">{% if ui_lang == "fr" %}Templates et médias{% else %}Templates and media{% endif %}</a>
+            <a class="button-link button-link--primary" href="{% link "start_urls" %}">{% if lang == "fr" %}URL et vues{% else %}URLs and views{% endif %} <span class="start-arrow" aria-hidden="true"></span></a>
+            <a class="button-link button-link--secondary" href="{% link "doc_page" section="exemple", page="upload" %}">{% if lang == "fr" %}Exemple complet{% else %}Full example{% endif %}</a>
+            <a class="button-link button-link--secondary" href="{% link "doc_page" section="template", page="tags" %}">{% if lang == "fr" %}Templates et médias{% else %}Templates and media{% endif %}</a>
         </div>
     </section>
 {% endblock %}

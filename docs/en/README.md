@@ -216,7 +216,7 @@ Full reference: [Sessions](https://runique.io/docs/en/session)
 cargo llvm-cov --package runique --features all-databases,admin,test-utils --summary-only
 ```
 
-Full per-file breakdown: [docs/couverture_test.md](docs/couverture_test.md)
+Full per-file breakdown: [docs/couverture_test.md](https://github.com/seb-alliot/runique/blob/main/docs/couverture_test.md)
 
 ---
 

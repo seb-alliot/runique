@@ -9,9 +9,6 @@
 <meta property="og:description" content="{% if lang == "fr" %}Cours Rust, du débutant à l'avancé.{% else %}Rust Courses, from beginner to advanced.{% endif %}">
 <meta property="og:url" content="https://runique.io/cours/{{ lang }}">
 <link rel="canonical" href="https://runique.io/cours/{{ lang }}">
-<link rel="alternate" hreflang="fr" href="https://runique.io/cours/fr">
-<link rel="alternate" hreflang="en" href="https://runique.io/cours/en">
-<link rel="alternate" hreflang="x-default" href="https://runique.io/cours/en">
 {% endblock %}
 
 {% block style %}
@@ -21,24 +18,24 @@
 
 {% block content %}
 <div class="cours-index-container">
-    <h1>{% if ui_lang == "fr" %}Cours Rust{% else %}Rust Courses{% endif %}</h1>
-    <p class="cours-index-lead">{% if ui_lang == "fr" %}Du débutant à l'avancé : tous les cours pour maîtriser Rust.{% else %}From beginner to advanced — all courses to master Rust.{% endif %}</p>
+    <h1>{% if lang == "fr" %}Cours Rust{% else %}Rust Courses{% endif %}</h1>
+    <p class="cours-index-lead">{% if lang == "fr" %}Du débutant à l'avancé : tous les cours pour maîtriser Rust.{% else %}From beginner to advanced — all courses to master Rust.{% endif %}</p>
 
     {% for niveau in niveaux %}
     {% set niveau_cours = [c for c in cours if c.difficulte == niveau] %}
     {% if niveau_cours %}
     <section class="cours-niveau-section cours-niveau-section--{{ niveau }}">
         <h2>
-            {% if niveau == "debutant" %}{% if ui_lang == "fr" %}Débutant{% else %}Beginner{% endif %}
-            {% elif niveau == "intermediaire" %}{% if ui_lang == "fr" %}Intermédiaire{% else %}Intermediate{% endif %}
-            {% elif niveau == "avance" %}{% if ui_lang == "fr" %}Avancé{% else %}Advanced{% endif %}
+            {% if niveau == "debutant" %}{% if lang == "fr" %}Débutant{% else %}Beginner{% endif %}
+            {% elif niveau == "intermediaire" %}{% if lang == "fr" %}Intermédiaire{% else %}Intermediate{% endif %}
+            {% elif niveau == "avance" %}{% if lang == "fr" %}Avancé{% else %}Advanced{% endif %}
             {% else %}Runique
             {% endif %}
-            {% if niveau == "runique" or niveau == "avance" %}<span class="cours-beta-badge">{% if ui_lang == "fr" %}Bêta{% else %}Beta{% endif %}</span>{% endif %}
+            {% if niveau == "runique" or niveau == "avance" %}<span class="cours-beta-badge">{% if lang == "fr" %}Bêta{% else %}Beta{% endif %}</span>{% endif %}
         </h2>
         <div class="cours-grid">
             {% for c in niveau_cours %}
-            <a href="/cours/{{ lang }}/{{ c.slug }}" class="cours-card">
+            <a href="{% link "cours_detail" slug=c.slug %}" class="cours-card">
                 <h3>{{ c.title }}</h3>
             </a>
             {% endfor %}

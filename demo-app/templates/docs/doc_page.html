@@ -16,13 +16,16 @@
 <meta property="og:url" content="{{ canonical_url }}">
 <meta property="og:image" content="{{ og_image }}">
 <link rel="canonical" href="{{ canonical_url }}">
-{# The same page in the other language (backend/doc_lang.rs), English as default. #}
+{# The same page in the other language (backend/doc_lang.rs), the site's own as default. #}
 {% if alternate_url %}
 <link rel="alternate" hreflang="{{ lang }}" href="{{ canonical_url }}">
 <link rel="alternate" hreflang="{{ alternate_lang }}" href="https://runique.io{{ alternate_url }}">
-<link rel="alternate" hreflang="x-default" href="{% if lang == "en" %}{{ canonical_url }}{% else %}https://runique.io{{ alternate_url }}{% endif %}">
+<link rel="alternate" hreflang="x-default" href="{% if lang == "fr" %}{{ canonical_url }}{% else %}https://runique.io{{ alternate_url }}{% endif %}">
 {% endif %}
 {% endblock %}
+
+{# Written above: the slug of a page may be translated, changing the language in the address is not enough. #}
+{% block hreflang %}{% endblock %}
 
 {% block style %}
     {{ super() }}
@@ -46,12 +49,13 @@
     {# ── Sidebar ── #}
     <aside class="doc-sidebar" id="doc-sidebar">
         <div class="doc-sidebar-header">
-            <a href="/docs/{{ lang }}" class="doc-back-link">← Documentation</a>
+            <a href="{% link "doc_index" %}" class="doc-back-link">← Documentation</a>
             <h3>{{ section.title }}</h3>
         </div>
         <nav class="doc-sidebar-nav">
+            {# The section's own page has one address: the section's, without `/index`. #}
             {% for p in sidebar_pages %}
-            <a href="/docs/{{ lang }}/{{ section_slug }}/{{ p.slug | replace(from=section_slug ~ "-", to="") }}"
+            <a href="{% if p.slug == section_slug ~ "-index" %}{% link "doc_section" section=section_slug %}{% else %}{% link "doc_page" section=section_slug, page=p.slug | replace(from=section_slug ~ "-", to="") %}{% endif %}"
                 class="doc-nav-link {% if p.id == page.id %}active{% endif %}">
                 {{ p.title }}
             </a>
@@ -63,7 +67,7 @@
     <main class="doc-content">
         <div class="doc-padding">
         <div class="doc-crumb">
-            <a href="/docs/{{ lang }}">Documentation</a> / <a href="/docs/{{ lang }}/{{ section_slug }}">{{ section.title }}</a> / {{ page.title }}
+            <a href="{% link "doc_index" %}">Documentation</a> / <a href="{% link "doc_section" section=section_slug %}">{{ section.title }}</a> / {{ page.title }}
         </div>
         <h1>{{ page.title }}</h1>
 
@@ -115,11 +119,11 @@
         <nav class="doc-pager" aria-label="{% if lang == "fr" %}Pages voisines{% else %}Adjacent pages{% endif %}">
             {% if loop.index0 > 0 %}
             {% set previous = sidebar_pages[loop.index0 - 1] %}
-            <a href="/docs/{{ lang }}/{{ section_slug }}/{{ previous.slug | replace(from=section_slug ~ "-", to="") }}"><small>{% if lang == "fr" %}Précédent{% else %}Previous{% endif %}</small>{{ previous.title }}</a>
+            <a href="{% if previous.slug == section_slug ~ "-index" %}{% link "doc_section" section=section_slug %}{% else %}{% link "doc_page" section=section_slug, page=previous.slug | replace(from=section_slug ~ "-", to="") %}{% endif %}"><small>{% if lang == "fr" %}Précédent{% else %}Previous{% endif %}</small>{{ previous.title }}</a>
             {% endif %}
             {% if not loop.last %}
             {% set next_page = sidebar_pages[loop.index0 + 1] %}
-            <a class="doc-pager-next" href="/docs/{{ lang }}/{{ section_slug }}/{{ next_page.slug | replace(from=section_slug ~ "-", to="") }}"><small>{% if lang == "fr" %}Suivant{% else %}Next{% endif %}</small>{{ next_page.title }}</a>
+            <a class="doc-pager-next" href="{% if next_page.slug == section_slug ~ "-index" %}{% link "doc_section" section=section_slug %}{% else %}{% link "doc_page" section=section_slug, page=next_page.slug | replace(from=section_slug ~ "-", to="") %}{% endif %}"><small>{% if lang == "fr" %}Suivant{% else %}Next{% endif %}</small>{{ next_page.title }}</a>
             {% endif %}
         </nav>
         {% endif %}

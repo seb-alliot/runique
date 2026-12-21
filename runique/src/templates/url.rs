@@ -130,7 +130,7 @@ fn link_function(
 //   → /articles
 //
 // With query (object):
-//   {% link "article_list" query={page: 2, search: "rust"} %}
+//   {% link "article_list" query={"page": 2, "search": "rust"} %}
 //   → /articles?page=2&search=rust
 //
 // With query (raw string):

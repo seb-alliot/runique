@@ -1,4 +1,4 @@
-# TypeScript API: `with_subprocess`
+# External process: `with_subprocess`
 
 `with_subprocess` serves a site prefix (`/api`) with a TypeScript process (Node, Bun, Deno…) that Runique starts, supervises and stops along with the application. Runique serves the pages; everything under the prefix is forwarded to the process.
 

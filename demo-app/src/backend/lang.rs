@@ -6,7 +6,10 @@ use runique::{
     prelude::*,
 };
 
-use crate::entities::{doc_page, doc_section};
+use crate::{
+    backend::doc_lang::{counterpart_slug, doc_page_path, other_lang},
+    entities::{doc_page, doc_section},
+};
 
 const ONE_YEAR: u32 = 31_536_000;
 
@@ -108,9 +111,18 @@ fn home_in_language(path: &str, lang: &str) -> Option<String> {
         .then(|| format!("/{lang}"))
 }
 
-/// The same page in `lang` for pages whose language is in their URL. Doc pages
-/// don't always have the same name in both languages: without an equivalent,
-/// the section, then the documentation's index.
+/// The slug in `lang` of the doc page `slug`, from an address written in `written`.
+fn doc_slug_in_language(written: &str, lang: &str, slug: &str) -> String {
+    if written == lang {
+        slug.to_string()
+    } else {
+        counterpart_slug(other_lang(lang), slug)
+    }
+}
+
+/// The same page in `lang` for pages whose language is in their URL. A doc page
+/// may have a translated name (`doc_lang::TRANSLATED_SLUGS`); one that doesn't
+/// exist in `lang` leads to its section, then to the documentation's index.
 async fn path_in_language(path: &str, lang: &str, request: &Request) -> String {
     if let Some(home) = home_in_language(path, lang) {
         return home;
@@ -127,7 +139,8 @@ async fn path_in_language(path: &str, lang: &str, request: &Request) -> String {
     let Some(rest) = path.strip_prefix("/docs/") else {
         return path.to_string();
     };
-    let mut parts = rest.split('/').filter(|part| !part.is_empty()).skip(1);
+    let mut parts = rest.split('/').filter(|part| !part.is_empty());
+    let written = parts.next().unwrap_or(lang);
     let home = format!("/docs/{lang}");
     let Some(section) = parts.next() else {
         return home;
@@ -143,12 +156,12 @@ async fn path_in_language(path: &str, lang: &str, request: &Request) -> String {
     let Some(page) = parts.next() else {
         return section_url;
     };
-    let full_slug = format!("{section}-{page}");
-    match search!(doc_page::Entity => SectionId eq found.id, Slug eq full_slug)
+    let slug = doc_slug_in_language(written, lang, &format!("{section}-{page}"));
+    match search!(doc_page::Entity => SectionId eq found.id, Slug eq slug)
         .first(&db)
         .await
     {
-        Ok(Some(_)) => format!("{section_url}/{page}"),
+        Ok(Some(page)) => doc_page_path(lang, section, &page.slug),
         _ => section_url,
     }
 }
@@ -243,6 +256,18 @@ mod tests {
         );
         assert_eq!(course_path_in_language("/coursx", "fr"), None);
         assert_eq!(course_path_in_language("/docs/fr/cour", "en"), None);
+    }
+
+    #[test]
+    fn a_doc_page_with_a_translated_name_is_swapped_to_the_other_language() {
+        for (written, lang, slug, expected) in [
+            ("fr", "en", "orm-requetes", "orm-queries"),
+            ("en", "fr", "orm-queries", "orm-requetes"),
+            ("fr", "en", "orm-manager", "orm-manager"),
+            ("en", "en", "orm-queries", "orm-queries"),
+        ] {
+            assert_eq!(doc_slug_in_language(written, lang, slug), expected);
+        }
     }
 
     #[test]

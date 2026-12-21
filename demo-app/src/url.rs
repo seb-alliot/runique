@@ -2,30 +2,31 @@ use runique::prelude::*;
 
 // TEMPORAIRE — à supprimer avec src/test_deux_formulaires.rs.
 use crate::{
+    backend::{cours::cours_moved, seeds},
     test_deux_formulaires::deux_formulaires,
     views::{
         about, activate_account, admin_declaration, admin_hub, admin_setup, admin_surcharge,
-        ai_usage_en, ai_usage_fr, blog_detail, blog_list, blog_save, comparatif, comparatif_detail,
+        ai_usage, blog_detail, blog_list, blog_save, comparatif, comparatif_detail,
         configuration_demo, contribution_list, contribution_submit, credits, database_demo,
         deconnexion, demarrer, demarrer_admin, demarrer_auth, demarrer_deployment, demarrer_flash,
         demarrer_formulaires, demarrer_modeles, demarrer_orm, demarrer_security,
-        demarrer_templates, demarrer_uploads, demarrer_urls, docs_index_en, docs_index_fr,
-        docs_page, docs_section, erreur_502, force_not_found, force_server_error,
-        force_to_many_requests, formulaires_champs, formulaires_helpers, formulaires_hub,
-        formulaires_templates, google_verify, i18n_demo, index, installation_demo, limites,
-        llms_full_txt, llms_txt, login_user, macros_demo, middleware_csp, middleware_csrf,
-        middleware_hosts, middleware_https, middleware_hub, middleware_login_guard,
-        middleware_rate_limit, migrations_demo, model_demo, orm_demo, probleme_connu, profil,
-        propos_template_error, readme_en, readme_fr, releases, releases_compatibility,
-        releases_preview, releases_security, releases_status, rgpd, roadmap, router_demo,
-        rust_django_framework, security_txt, session_demo, set_language, sitemap_xml,
-        soumission_inscription, supprimer_compte, surcharge_exemple, template_demo, test_csrf,
-        test_fields, upload_image_submit, view_cours_detail, view_cours_index, view_cours_root,
+        demarrer_templates, demarrer_uploads, demarrer_urls, docs_index, docs_page, docs_section,
+        erreur_502, force_not_found, force_server_error, force_to_many_requests,
+        formulaires_champs, formulaires_helpers, formulaires_hub, formulaires_templates,
+        google_verify, i18n_demo, index, installation_demo, limites, llms_full_txt, llms_txt,
+        login_user, macros_demo, middleware_csp, middleware_csrf, middleware_hosts,
+        middleware_https, middleware_hub, middleware_login_guard, middleware_rate_limit,
+        migrations_demo, model_demo, orm_demo, probleme_connu, profil, propos_template_error,
+        readme, releases, releases_compatibility, releases_preview, releases_security,
+        releases_status, rgpd, roadmap, router_demo, rust_django_framework, security_txt,
+        session_demo, set_language, sitemap_xml, soumission_inscription, supprimer_compte,
+        surcharge_exemple, template_demo, test_csrf, test_fields, upload_image_submit,
+        view_cours_detail, view_cours_index, view_cours_root,
     },
 };
 
 pub fn routes() -> Routes {
-    urlpatterns! {
+    let routes = urlpatterns! {
         "/{lang}"                        => view! { index },                  name = "index",
         "/lang/{code}"                   => view! { set_language },           name = "set_language",
         "/comparatif/{slug}"             => view! { comparatif_detail },      name = "comparatif_detail",
@@ -122,22 +123,18 @@ pub fn routes() -> Routes {
         "/llms-full.txt"                 => view! { llms_full_txt },          name = "llms_full_txt",
 
         // Readme
-        "/readme/fr"                     => view! { readme_fr },              name = "readme_fr",
-        "/readme/en"                     => view! { readme_en },              name = "readme_en",
-        "/ai-usage/fr"                   => view! { ai_usage_fr },            name = "ai_usage_fr",
-        "/ai-usage/en"                   => view! { ai_usage_en },            name = "ai_usage_en",
+        "/readme/{lang}"                 => view! { readme },                 name = "readme",
+        "/ai-usage/{lang}"               => view! { ai_usage },               name = "ai_usage",
 
         // Rust Courses
         "/cours"                         => view! { view_cours_root },        name = "cours_root",
-        // `{lang}` also takes the `/cours/{slug}` links from before, redirected.
         "/cours/{lang}"                  => view! { view_cours_index },       name = "cours_index",
         "/cours/{lang}/{slug}"           => view! { view_cours_detail },      name = "cours_detail",
         // Exercices IA : le code fonctionne, à faire évoluer plus tard. Réactiver aussi le tchat de cours_detail.html.
         // "/cours/{lang}/{slug}/exercice"         => view! { view_cours_exercice },    name = "cours_exercice",
 
         // Documentation
-        "/docs/fr"                       => view! { docs_index_fr },          name = "doc_index_fr",
-        "/docs/en"                       => view! { docs_index_en },          name = "doc_index_en",
+        "/docs/{lang}"                   => view! { docs_index },             name = "doc_index",
         "/docs/{lang}/{section}"         => view! { docs_section },           name = "doc_section",
         "/docs/{lang}/{section}/{page}"  => view! { docs_page },              name = "doc_page",
 
@@ -148,5 +145,14 @@ pub fn routes() -> Routes {
     .rate_limit("/upload-image",  "upload_image",  view!(upload_image_submit),   5,  60,  vec![Method::POST])
     .rate_limit("/inscription",   "inscription",   view!(soumission_inscription), 5, 300, vec![Method::POST])
     .rate_limit("/login",         "login",         view!(login_user),             10,  60, vec![Method::POST])
-    .rate_limit("/profil/supprimer", "supprimer_compte", view!(supprimer_compte), 3, 300, vec![Method::POST])
+    .rate_limit("/profil/supprimer", "supprimer_compte", view!(supprimer_compte), 3, 300, vec![Method::POST]);
+
+    // The course links from before the language was in the URL. One route per
+    // course: `/cours/{lang}` only takes a language.
+    seeds::cour::slugs().fold(routes, |routes, slug| {
+        routes.route(
+            format!("/cours/{slug}"),
+            get(move || async move { cours_moved(slug) }),
+        )
+    })
 }

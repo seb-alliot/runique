@@ -160,7 +160,7 @@ Startup stopped on a `panic!`.
 
 **Migrate:** nothing, unless your code caught that `panic!`.
 
-### TypeScript API: `with_subprocess` and the `subprocess` feature
+### External process: `with_subprocess` and the `subprocess` feature
 
 **Status:** In progress
 
@@ -183,7 +183,7 @@ Runique starts the process, forwards the requests under the prefix to it after i
 
 From the client, the program only gets the standard headers and those the project declares: `ts.accept_header("X-Api-Version")`. The others are dropped.
 
-**Migrate:** nothing to change, the feature is off by default. If you already use it, declare your clients' own headers (`X-Api-Key`, `X-Requested-With`…). See [TypeScript API](/docs/en/configuration/typescript).
+**Migrate:** nothing to change, the feature is off by default. If you already use it, declare your clients' own headers (`X-Api-Key`, `X-Requested-With`…). See [External process](/docs/en/configuration/subprocess).
 
 ## Migrations and the `runique` command
 

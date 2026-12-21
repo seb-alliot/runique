@@ -1,7 +1,7 @@
 {% extends "demarrer/base.html" %}
 
 {% block start_meta %}
-{% if ui_lang == "fr" %}
+{% if lang == "fr" %}
 <meta name="description" content="Déclarer un modèle Runique avec model!, générer sa migration avec makemigrations, l'appliquer avec migration up, puis le faire évoluer : étape par étape.">
 <meta property="og:description" content="Déclarer un modèle Runique avec model!, générer sa migration avec makemigrations, l'appliquer avec migration up, puis le faire évoluer : étape par étape.">
 {% else %}
@@ -13,7 +13,7 @@
 {% endblock %}
 
 {% block start_intro %}
-        {% if ui_lang == "fr" %}
+        {% if lang == "fr" %}
         <p class="start-kicker">Démarrer</p>
         <h1>Ton premier modèle</h1>
         <p class="start-lead">Un fichier dans <code>src/entities/</code>, une macro <code>model!</code>, deux commandes : la table existe. Puis on la fait évoluer, sans rien écrire en SQL.</p>
@@ -29,7 +29,7 @@
                 <li><a href="#modele-declarer">mod.rs</a></li>
                 <li><a href="#modele-makemigrations">makemigrations</a></li>
                 <li><a href="#modele-up">migration up</a></li>
-                <li><a href="#modele-champ">{% if ui_lang == "fr" %}Nouveau champ{% else %}New field{% endif %}</a></li>
+                <li><a href="#modele-champ">{% if lang == "fr" %}Nouveau champ{% else %}New field{% endif %}</a></li>
                 <li><a href="#modele-evoluer">up / down</a></li>
 {% endblock %}
 
@@ -42,7 +42,7 @@
                 <div class="start-editor-body">
                     <div class="start-activity"><i></i><i></i><i></i><i></i></div>
                     <div class="start-sidebar">
-                        <p class="start-sidebar-title">{% if ui_lang == "fr" %}Explorateur{% else %}Explorer{% endif %}</p>
+                        <p class="start-sidebar-title">{% if lang == "fr" %}Explorateur{% else %}Explorer{% endif %}</p>
                         {# The project `runique new` wrote, and what this walkthrough adds
                            to it: `data-from` names the step a file appears at. #}
                         <ul class="start-tree" data-layer="tree">
@@ -98,7 +98,7 @@
             {# 1 #}
             <article class="start-step" id="modele-ecrire" data-step="modele-ecrire" data-show="tree file-article">
                 <p class="start-step-num">01</p>
-                {% if ui_lang == "fr" %}
+                {% if lang == "fr" %}
                 <h2>Écris ton modèle</h2>
                 <p>Un modèle par fichier, dans <code>src/entities/</code>. La macro <code>model!</code> attend ses blocs dans cet ordre : le nom, la table, la clé primaire, puis les champs.</p>
                 <ul class="start-tables">
@@ -130,13 +130,13 @@
         created_at: datetime  [auto_now],
     }
 }</code></pre>
-                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/model/dsl{% else %}en/model/dsl{% endif %}">{% if ui_lang == "fr" %}DSL <code>model!</code> &amp; <code>extend!</code>{% else %}<code>model!</code> DSL &amp; <code>extend!</code>{% endif %}</a></p>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="{% link "doc_page" section="model", page="dsl" %}">{% if lang == "fr" %}DSL <code>model!</code> &amp; <code>extend!</code>{% else %}<code>model!</code> DSL &amp; <code>extend!</code>{% endif %}</a></p>
             </article>
 
             {# 2 #}
             <article class="start-step" id="modele-declarer" data-step="modele-declarer" data-show="tree file-mod">
                 <p class="start-step-num">02</p>
-                {% if ui_lang == "fr" %}
+                {% if lang == "fr" %}
                 <h2>Déclare-le dans <code>mod.rs</code></h2>
                 <p><code>runique new</code> a laissé <code>src/entities/mod.rs</code> vide. Une ligne par modèle, pour que Rust compile le fichier avec le reste du projet.</p>
                 {% else %}
@@ -144,13 +144,13 @@
                 <p><code>runique new</code> left <code>src/entities/mod.rs</code> empty. One line per model, so that Rust compiles the file with the rest of the project.</p>
                 {% endif %}
                 <pre class="start-cmd"><code>pub mod article;</code></pre>
-                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/model/dsl{% else %}en/model/dsl{% endif %}">{% if ui_lang == "fr" %}DSL <code>model!</code> &amp; <code>extend!</code>{% else %}<code>model!</code> DSL &amp; <code>extend!</code>{% endif %}</a></p>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="{% link "doc_page" section="model", page="dsl" %}">{% if lang == "fr" %}DSL <code>model!</code> &amp; <code>extend!</code>{% else %}<code>model!</code> DSL &amp; <code>extend!</code>{% endif %}</a></p>
             </article>
 
             {# 3 #}
             <article class="start-step" id="modele-makemigrations" data-step="modele-makemigrations" data-show="tree terminal">
                 <p class="start-step-num">03</p>
-                {% if ui_lang == "fr" %}
+                {% if lang == "fr" %}
                 <h2>Génère la migration</h2>
                 <p><code>runique makemigrations</code> lit les modèles de <code>src/entities/</code>, les compare à leur dernier état connu et génère les fichiers. Il n'écrit jamais par-dessus une migration existante.</p>
                 <ul class="start-tables">
@@ -170,7 +170,7 @@
                 <pre class="start-cmd"><code>runique makemigrations</code></pre>
                 <template class="start-term" data-cwd="~/mon_site">
                     <p data-cmd>runique makemigrations</p>
-                    {% if ui_lang == "fr" %}
+                    {% if lang == "fr" %}
                     <p class="start-ok">1 fichier(s) prêt(s) à migrer.</p>
                     <p>Appliquez les migrations en attente avec : runique migration up</p>
                     {% else %}
@@ -178,13 +178,13 @@
                     <p>Apply the pending migrations with: runique migration up</p>
                     {% endif %}
                 </template>
-                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/installation/migrations{% else %}en/installation/migrations{% endif %}">{% if ui_lang == "fr" %}Migrations{% else %}Migrations{% endif %}</a></p>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="{% link "doc_page" section="installation", page="migrations" %}">{% if lang == "fr" %}Migrations{% else %}Migrations{% endif %}</a></p>
             </article>
 
             {# 4 #}
             <article class="start-step" id="modele-up" data-step="modele-up" data-show="tree terminal">
                 <p class="start-step-num">04</p>
-                {% if ui_lang == "fr" %}
+                {% if lang == "fr" %}
                 <h2>Applique-la</h2>
                 <p><code>runique migration up</code> applique les migrations en attente : la table <code>articles</code> existe. Le nom du fichier porte sa date de génération, et les migrations s'appliquent dans l'ordre de <code>lib.rs</code>, celui où elles ont été générées.</p>
                 <p><code>runique migration status</code> liste les migrations et indique pour chacune si elle est appliquée.</p>
@@ -196,7 +196,7 @@
                 <pre class="start-cmd"><code>runique migration up</code></pre>
                 <template class="start-term" data-cwd="~/mon_site">
                     <p data-cmd>runique migration up</p>
-                    {% if ui_lang == "fr" %}
+                    {% if lang == "fr" %}
                     <p>Migration(s) terminée(s) :</p>
                     <p>  m20261209_101500_create_articles_table</p>
                     <p class="start-ok">Migration terminée.</p>
@@ -206,13 +206,13 @@
                     <p class="start-ok">Migration complete.</p>
                     {% endif %}
                 </template>
-                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/installation/cli{% else %}en/installation/cli{% endif %}">{% if ui_lang == "fr" %}CLI Runique{% else %}Runique CLI{% endif %}</a></p>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="{% link "doc_page" section="installation", page="cli" %}">{% if lang == "fr" %}CLI Runique{% else %}Runique CLI{% endif %}</a></p>
             </article>
 
             {# 5 #}
             <article class="start-step" id="modele-champ" data-step="modele-champ" data-show="tree file-article-champ">
                 <p class="start-step-num">05</p>
-                {% if ui_lang == "fr" %}
+                {% if lang == "fr" %}
                 <h2>Ajoute un champ</h2>
                 <p>Le modèle évolue : un résumé, facultatif. Il se déclare <code>nullable</code>, car les articles déjà en base n'ont pas de valeur pour lui.</p>
                 {% else %}
@@ -220,13 +220,13 @@
                 <p>The model evolves: a summary, optional. It is declared <code>nullable</code>, since the articles already in the database have no value for it.</p>
                 {% endif %}
                 <pre class="start-cmd"><code>resume:     textarea  [nullable],</code></pre>
-                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/model/dsl{% else %}en/model/dsl{% endif %}">{% if ui_lang == "fr" %}DSL <code>model!</code> &amp; <code>extend!</code>{% else %}<code>model!</code> DSL &amp; <code>extend!</code>{% endif %}</a></p>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="{% link "doc_page" section="model", page="dsl" %}">{% if lang == "fr" %}DSL <code>model!</code> &amp; <code>extend!</code>{% else %}<code>model!</code> DSL &amp; <code>extend!</code>{% endif %}</a></p>
             </article>
 
             {# 6 #}
             <article class="start-step" id="modele-evoluer" data-step="modele-evoluer" data-show="tree terminal">
                 <p class="start-step-num">06</p>
-                {% if ui_lang == "fr" %}
+                {% if lang == "fr" %}
                 <h2>Migre le changement</h2>
                 <p><code>makemigrations</code> voit la différence avec le snapshot et génère une migration <code>alter</code>. Ensuite, <code>migration up</code> et <code>migration down</code> pilotent la base : <code>up</code> applique, <code>down</code> annule la dernière migration appliquée (<code>-n 3</code> pour en annuler trois).</p>
                 <p>Ajouter un champ <code>nullable</code> ne détruit rien. La commande est encore incomplète, notamment pour les changements destructeurs, qui arrivent avec Runique 4.1 : ce qu'elle gère et ce qui reste à faire sont suivis dans <a href="{% link "releases_status" %}">l'état du projet</a>.</p>
@@ -240,7 +240,7 @@ runique migration up
 runique migration down</code></pre>
                 <template class="start-term" data-cwd="~/mon_site">
                     <p data-cmd>runique makemigrations</p>
-                    {% if ui_lang == "fr" %}
+                    {% if lang == "fr" %}
                     <p class="start-ok">1 fichier(s) prêt(s) à migrer.</p>
                     <p>Appliquez les migrations en attente avec : runique migration up</p>
                     {% else %}
@@ -248,7 +248,7 @@ runique migration down</code></pre>
                     <p>Apply the pending migrations with: runique migration up</p>
                     {% endif %}
                     <p data-cmd>runique migration up</p>
-                    {% if ui_lang == "fr" %}
+                    {% if lang == "fr" %}
                     <p>Migration(s) terminée(s) :</p>
                     <p>  m20261209_103000_alter_articles_table</p>
                     <p class="start-ok">Migration terminée.</p>
@@ -259,15 +259,15 @@ runique migration down</code></pre>
                     {% endif %}
                     <p data-cmd>runique migration down</p>
                     <p class="start-dim">…</p>
-                    <p class="start-ok">{% if ui_lang == "fr" %}Retour arrière terminé.{% else %}Rollback complete.{% endif %}</p>
+                    <p class="start-ok">{% if lang == "fr" %}Retour arrière terminé.{% else %}Rollback complete.{% endif %}</p>
                 </template>
-                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/installation/migrations{% else %}en/installation/migrations{% endif %}">{% if ui_lang == "fr" %}Migrations{% else %}Migrations{% endif %}</a></p>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="{% link "doc_page" section="installation", page="migrations" %}">{% if lang == "fr" %}Migrations{% else %}Migrations{% endif %}</a></p>
             </article>
 {% endblock %}
 
 {% block start_end %}
     <section class="start-end">
-        {% if ui_lang == "fr" %}
+        {% if lang == "fr" %}
         <h2>Et ensuite ?</h2>
         <p>Les types de champs, les options, les relations et les enums sont détaillés dans la documentation des modèles.</p>
         {% else %}
@@ -275,9 +275,9 @@ runique migration down</code></pre>
         <p>Field types, options, relations and enums are detailed in the models documentation.</p>
         {% endif %}
         <div class="start-end-actions">
-            <a class="button-link button-link--primary" href="{% link "start_forms" %}">{% if ui_lang == "fr" %}Les formulaires{% else %}Forms{% endif %} <span class="start-arrow" aria-hidden="true"></span></a>
-            <a class="button-link button-link--secondary" href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/model/dsl">{% if ui_lang == "fr" %}La syntaxe de model!{% else %}The model! syntax{% endif %}</a>
-            <a class="button-link button-link--secondary" href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}/orm">ORM</a>
+            <a class="button-link button-link--primary" href="{% link "start_forms" %}">{% if lang == "fr" %}Les formulaires{% else %}Forms{% endif %} <span class="start-arrow" aria-hidden="true"></span></a>
+            <a class="button-link button-link--secondary" href="{% link "doc_page" section="model", page="dsl" %}">{% if lang == "fr" %}La syntaxe de model!{% else %}The model! syntax{% endif %}</a>
+            <a class="button-link button-link--secondary" href="{% link "doc_section" section="orm" %}">ORM</a>
         </div>
     </section>
 {% endblock %}

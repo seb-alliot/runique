@@ -9,7 +9,7 @@
 <div class="content rgpd">
     <header class="rgpd-header">
         <h1>{% set tr_text = title %}{% include "utils/tr.html" %}</h1>
-        {% if ui_lang == "fr" %}
+        {% if lang == "fr" %}
         <p class="rgpd-lead">
             Ce site est une démonstration technique du framework <strong>Runique</strong>, sans but commercial.
             Voici ce qu'il collecte, pourquoi, combien de temps, et comment exercer vos droits.
@@ -24,7 +24,7 @@
         {% endif %}
     </header>
 
-    {% if ui_lang == "fr" %}
+    {% if lang == "fr" %}
     <div class="rgpd-identity">
         <section class="rgpd-card">
             <h2>Responsable du traitement</h2>
@@ -282,7 +282,7 @@
     {% endif %}
 
     <div class="back-link">
-        <a href="{% link "index" %}">{% if ui_lang == "fr" %}← Retour à l'accueil{% else %}← Back to home{% endif %}</a>
+        <a href="{% link "index" %}">{% if lang == "fr" %}← Retour à l'accueil{% else %}← Back to home{% endif %}</a>
     </div>
 </div>
 {% endblock %}

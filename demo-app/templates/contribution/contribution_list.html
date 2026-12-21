@@ -5,7 +5,7 @@
 <div class="content">
     <div class="blog-header">
         <h1>{% set tr_text = title %}{% include "utils/tr.html" %}</h1>
-        <a href="{% link "contribution" %}" class="btn btn-primary">{% if ui_lang == "fr" %}+ Nouvelle contribution{% else %}+ New contribution{% endif %}</a>
+        <a href="{% link "contribution" %}" class="btn btn-primary">{% if lang == "fr" %}+ Nouvelle contribution{% else %}+ New contribution{% endif %}</a>
     </div>
 
     {% if contributions %}
@@ -14,7 +14,7 @@
                 <article class="blog-card">
                     <div class="blog-card-header">
                         <h2 class="blog-card-title">{{ contribution.title }}</h2>
-                        <span class="blog-card-meta">{% if ui_lang == "fr" %}par{% else %}by{% endif %} {% if contribution.username %}{{ contribution.username }}{% else %}{% if ui_lang == "fr" %}Inconnu{% else %}Unknown{% endif %}{% endif %}</span>
+                        <span class="blog-card-meta">{% if lang == "fr" %}par{% else %}by{% endif %} {% if contribution.username %}{{ contribution.username }}{% else %}{% if lang == "fr" %}Inconnu{% else %}Unknown{% endif %}{% endif %}</span>
                     </div>
                     <p class="blog-card-summary">{{ contribution.content }}</p>
                 </article>
@@ -22,16 +22,16 @@
         </div>
     {% else %}
         <div class="empty-state">
-            <p>{% if ui_lang == "fr" %}Aucune contribution pour l'instant.{% else %}No contributions yet.{% endif %}</p>
-            <a href="{% link "contribution" %}" class="btn btn-primary">{% if ui_lang == "fr" %}Soyez le premier !{% else %}Be the first!{% endif %}</a>
+            <p>{% if lang == "fr" %}Aucune contribution pour l'instant.{% else %}No contributions yet.{% endif %}</p>
+            <a href="{% link "contribution" %}" class="btn btn-primary">{% if lang == "fr" %}Soyez le premier !{% else %}Be the first!{% endif %}</a>
         </div>
     {% endif %}
 
     <div class="back-link">
-        <a href="/docs/fr/orm" class="btn btn-secondary">Doc ORM FR</a>
-        <a href="/docs/en/orm" class="btn btn-secondary">Doc ORM EN</a>
-        <a href="https://github.com/seb-alliot/runique/blob/main/CONTRIBUTING.md" target="_blank" class="btn btn-secondary">{% if ui_lang == "fr" %}Contribuer{% else %}Contribute{% endif %}</a>
-        <a href="{% link "index" %}">{% if ui_lang == "fr" %}← Retour à l'accueil{% else %}← Back to home{% endif %}</a>
+        <a href="{% link "doc_section" lang="fr", section="orm" %}" class="btn btn-secondary">Doc ORM FR</a>
+        <a href="{% link "doc_section" lang="en", section="orm" %}" class="btn btn-secondary">Doc ORM EN</a>
+        <a href="https://github.com/seb-alliot/runique/blob/main/CONTRIBUTING.md" target="_blank" class="btn btn-secondary">{% if lang == "fr" %}Contribuer{% else %}Contribute{% endif %}</a>
+        <a href="{% link "index" %}">{% if lang == "fr" %}← Retour à l'accueil{% else %}← Back to home{% endif %}</a>
     </div>
 </div>
 {% endblock %}

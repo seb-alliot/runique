@@ -43,13 +43,9 @@ pub async fn inject_globals(request: &mut Request) {
             .await
             .unwrap_or(None);
 
-    let lang = lang::visitor_lang();
-
     context_update!(request =>{
         "runique_release" => &release,
         "user" => user,
-        "lang" => lang,
-        "ui_lang" => lang,
     }
     )
 }

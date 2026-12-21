@@ -1,7 +1,7 @@
 {% extends "demarrer/base.html" %}
 
 {% block start_meta %}
-{% if ui_lang == "fr" %}
+{% if lang == "fr" %}
 <meta name="description" content="Installer Rust, la CLI Runique, créer un projet, appliquer ses migrations et le lancer : tout le parcours, étape par étape.">
 <meta property="og:description" content="Installer Rust, la CLI Runique, créer un projet, appliquer ses migrations et le lancer : tout le parcours, étape par étape.">
 {% else %}
@@ -13,7 +13,7 @@
 {% endblock %}
 
 {% block start_intro %}
-        {% if ui_lang == "fr" %}
+        {% if lang == "fr" %}
         <p class="start-kicker">Démarrer</p>
         <h1>De zéro à ton premier site Runique</h1>
         <p class="start-lead">Un éditeur, Rust, la CLI Runique, puis trois commandes : le projet tourne dans ton navigateur. Fais défiler, chaque étape s'anime à côté de son explication.</p>
@@ -26,10 +26,10 @@
 {% endblock %}
 
 {% block start_toc %}
-                <li><a href="#editeur">{% if ui_lang == "fr" %}Éditeur{% else %}Editor{% endif %}</a></li>
+                <li><a href="#editeur">{% if lang == "fr" %}Éditeur{% else %}Editor{% endif %}</a></li>
                 <li><a href="#terminal">Terminal</a></li>
                 <li><a href="#rust">Rust</a></li>
-                <li><a href="#cli">{% if ui_lang == "fr" %}CLI Runique{% else %}Runique CLI{% endif %}</a></li>
+                <li><a href="#cli">{% if lang == "fr" %}CLI Runique{% else %}Runique CLI{% endif %}</a></li>
                 <li><a href="#nouveau-projet">runique new</a></li>
                 <li><a href="#env">.env</a></li>
                 <li><a href="#migrations">Migrations</a></li>
@@ -41,13 +41,13 @@
             <div class="start-window start-editor">
                 <div class="start-titlebar">
                     <span class="start-dots"><i></i><i></i><i></i></span>
-                    <span class="start-titlebar-text" data-editor-title>{% if ui_lang == "fr" %}Éditeur{% else %}Editor{% endif %}</span>
+                    <span class="start-titlebar-text" data-editor-title>{% if lang == "fr" %}Éditeur{% else %}Editor{% endif %}</span>
                 </div>
                 <div class="start-editor-body">
                     <div class="start-activity"><i></i><i></i><i></i><i></i></div>
                     <div class="start-sidebar">
-                        <p class="start-sidebar-title">{% if ui_lang == "fr" %}Explorateur{% else %}Explorer{% endif %}</p>
-                        <p class="start-sidebar-empty" data-layer="tree-empty">{% if ui_lang == "fr" %}Aucun dossier ouvert{% else %}No folder open{% endif %}</p>
+                        <p class="start-sidebar-title">{% if lang == "fr" %}Explorateur{% else %}Explorer{% endif %}</p>
+                        <p class="start-sidebar-empty" data-layer="tree-empty">{% if lang == "fr" %}Aucun dossier ouvert{% else %}No folder open{% endif %}</p>
                         {# What `runique new` writes, folders first as in an editor (runique_cli/src/new_project). #}
                         <ul class="start-tree" data-layer="tree">
                             <li class="start-tree-dir start-d0">mon_site</li>
@@ -97,7 +97,7 @@
                             <span class="start-ext-icon">rs</span>
                             <span class="start-ext-text">
                                 <strong>rust-analyzer</strong>
-                                <small>{% if ui_lang == "fr" %}Extension installée{% else %}Extension installed{% endif %}</small>
+                                <small>{% if lang == "fr" %}Extension installée{% else %}Extension installed{% endif %}</small>
                             </span>
                             <span class="start-ext-check" aria-hidden="true"></span>
                         </div>
@@ -169,7 +169,7 @@
             {# 1 #}
             <article class="start-step" id="editeur" data-step="editeur" data-show="ext tree-empty">
                 <p class="start-step-num">01</p>
-                {% if ui_lang == "fr" %}
+                {% if lang == "fr" %}
                 <h2>Choisis ton éditeur</h2>
                 <p>N'importe quel éditeur fait l'affaire : <a href="https://code.visualstudio.com/" target="_blank" rel="noopener">VS Code</a>, <a href="https://cursor.com/" target="_blank" rel="noopener">Cursor</a>, <a href="https://antigravity.google/" target="_blank" rel="noopener">Antigravity</a> ou celui que tu utilises déjà.</p>
                 <p>Ajoute-lui l'extension <strong>rust-analyzer</strong> : complétion, erreurs au fil de la frappe, navigation dans le code de Runique.</p>
@@ -183,7 +183,7 @@
             {# 2 #}
             <article class="start-step" id="terminal" data-step="terminal" data-show="terminal tree-empty">
                 <p class="start-step-num">02</p>
-                {% if ui_lang == "fr" %}
+                {% if lang == "fr" %}
                 <h2>Ouvre le terminal intégré</h2>
                 <p>Toutes les commandes qui suivent se tapent dans le terminal de l'éditeur. Dans VS Code, Cursor et Antigravity, il s'ouvre avec <kbd>Ctrl</kbd> + <kbd>`</kbd>, ou par le menu <em>Terminal <span class="start-arrow" aria-hidden="true"></span> Nouveau terminal</em>.</p>
                 {% else %}
@@ -199,7 +199,7 @@
             {# 3 #}
             <article class="start-step" id="rust" data-step="rust" data-show="terminal tree-empty">
                 <p class="start-step-num">03</p>
-                {% if ui_lang == "fr" %}
+                {% if lang == "fr" %}
                 <h2>Installe Rust</h2>
                 <p>Rust s'installe avec <a href="https://rustup.rs/" target="_blank" rel="noopener">rustup</a>, qui apporte le compilateur et <code>cargo</code>.</p>
                 <p class="start-os">Linux / macOS</p>
@@ -210,7 +210,7 @@
                 {% endif %}
                 <pre class="start-cmd"><code>curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh</code></pre>
                 <p class="start-os">Windows</p>
-                {% if ui_lang == "fr" %}
+                {% if lang == "fr" %}
                 <p>Télécharge et lance <code>rustup-init.exe</code> depuis <a href="https://rustup.rs/" target="_blank" rel="noopener">rustup.rs</a>, puis rouvre le terminal.</p>
                 {% else %}
                 <p>Download and run <code>rustup-init.exe</code> from <a href="https://rustup.rs/" target="_blank" rel="noopener">rustup.rs</a>, then reopen the terminal.</p>
@@ -221,13 +221,13 @@
                     <p class="start-dim">…</p>
                     <p class="start-ok">Rust is installed now. Great!</p>
                 </template>
-                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/installation/prerequis{% else %}en/installation/prerequisites{% endif %}">{% if ui_lang == "fr" %}Prérequis &amp; premier projet{% else %}Prerequisites &amp; first project{% endif %}</a></p>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="{% if lang == "fr" %}{% link "doc_page" section="installation", page="prerequis" %}{% else %}{% link "doc_page" section="installation", page="prerequisites" %}{% endif %}">{% if lang == "fr" %}Prérequis &amp; premier projet{% else %}Prerequisites &amp; first project{% endif %}</a></p>
             </article>
 
             {# 4 #}
             <article class="start-step" id="cli" data-step="cli" data-show="terminal tree-empty">
                 <p class="start-step-num">04</p>
-                {% if ui_lang == "fr" %}
+                {% if lang == "fr" %}
                 <h2>Installe la CLI Runique</h2>
                 <p>La commande <code>runique</code> crée les projets et gère leurs migrations. Ce parcours suit Runique 4.1.0, où elle a son propre crate, <code>runique-cli</code>, avec les trois moteurs de base inclus.</p>
                 <p class="start-os">Runique 4.1.0 <span class="start-badge">bientôt sur crates.io</span></p>
@@ -242,7 +242,7 @@
                 {% endif %}
                 <pre class="start-cmd"><code>cargo install --git https://github.com/seb-alliot/runique runique-cli --locked</code></pre>
                 <p class="start-os">Runique 4.0.0 <span class="start-badge start-badge--ok">crates.io</span></p>
-                {% if ui_lang == "fr" %}
+                {% if lang == "fr" %}
                 <p>La version publiée aujourd'hui garde la commande dans le crate <code>runique</code>, avec le moteur de base choisi à l'installation (<code>postgres</code> ou <code>mysql</code> à la place de <code>sqlite</code>) :</p>
                 {% else %}
                 <p>The version published today keeps the command in the <code>runique</code> crate, with the database engine picked at install time (<code>postgres</code> or <code>mysql</code> instead of <code>sqlite</code>):</p>
@@ -253,13 +253,13 @@
                     <p class="start-dim">…</p>
                     <p class="start-ok">  Installed package `runique-cli v0.1.0` (executable `runique`)</p>
                 </template>
-                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/installation/cli{% else %}en/installation/cli{% endif %}">{% if ui_lang == "fr" %}CLI Runique{% else %}Runique CLI{% endif %}</a></p>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="{% link "doc_page" section="installation", page="cli" %}">{% if lang == "fr" %}CLI Runique{% else %}Runique CLI{% endif %}</a></p>
             </article>
 
             {# 5 #}
             <article class="start-step" id="nouveau-projet" data-step="nouveau-projet" data-show="terminal tree">
                 <p class="start-step-num">05</p>
-                {% if ui_lang == "fr" %}
+                {% if lang == "fr" %}
                 <h2>Crée ton projet</h2>
                 <p><code>runique new</code> écrit un projet complet : routes, vues, formulaires d'inscription et de connexion, templates, CSS, le crate <code>migration</code> et un <code>.env</code> avec sa propre <code>SECRET_KEY</code>. Il démarre sur SQLite, sans rien à installer.</p>
                 {% else %}
@@ -269,7 +269,7 @@
                 <pre class="start-cmd"><code>runique new mon_site</code></pre>
                 <template class="start-term" data-cwd="~">
                     <p data-cmd>runique new mon_site</p>
-                    {% if ui_lang == "fr" %}
+                    {% if lang == "fr" %}
                     <p>🦀 Création du projet 'mon_site'...</p>
                     <p class="start-ok">  Projet 'mon_site' créé avec succès !</p>
                     <p>&nbsp;</p>
@@ -284,13 +284,13 @@
                     <p>  runique migration up</p>
                     <p>  cargo run</p>
                 </template>
-                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/installation/prerequis{% else %}en/installation/prerequisites{% endif %}">{% if ui_lang == "fr" %}Prérequis &amp; premier projet{% else %}Prerequisites &amp; first project{% endif %}</a></p>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="{% if lang == "fr" %}{% link "doc_page" section="installation", page="prerequis" %}{% else %}{% link "doc_page" section="installation", page="prerequisites" %}{% endif %}">{% if lang == "fr" %}Prérequis &amp; premier projet{% else %}Prerequisites &amp; first project{% endif %}</a></p>
             </article>
 
             {# 6 #}
             <article class="start-step" id="env" data-step="env" data-show="tree file-env">
                 <p class="start-step-num">06</p>
-                {% if ui_lang == "fr" %}
+                {% if lang == "fr" %}
                 <h2>Le fichier <code>.env</code></h2>
                 <p>À la racine du projet, <code>runique new</code> a écrit un <code>.env</code> : c'est lui qui configure le site, pas le code. Il est déjà dans le <code>.gitignore</code> : il ne part jamais sur le dépôt.</p>
                 <dl class="start-env">
@@ -323,13 +323,13 @@
                 </dl>
                 <p>The commented lines (database connections, upload size) are explained in the file itself: uncomment them when you need them.</p>
                 {% endif %}
-                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/env/application{% else %}en/env/application{% endif %}">{% if ui_lang == "fr" %}Application, Serveur &amp; Base de données{% else %}Application, Server &amp; Database{% endif %}</a></p>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="{% link "doc_page" section="env", page="application" %}">{% if lang == "fr" %}Application, Serveur &amp; Base de données{% else %}Application, Server &amp; Database{% endif %}</a></p>
             </article>
 
             {# 7 #}
             <article class="start-step" id="migrations" data-step="migrations" data-show="terminal tree">
                 <p class="start-step-num">07</p>
-                {% if ui_lang == "fr" %}
+                {% if lang == "fr" %}
                 <h2>Applique les migrations</h2>
                 <p>Avant le premier lancement, <code>runique migration up</code> crée les tables du framework, chacune après celles qu'elle référence :</p>
                 <ul class="start-tables">
@@ -360,15 +360,15 @@ runique migration up</code></pre>
                     <p data-cmd>cd mon_site</p>
                     <p data-cmd data-cwd="~/mon_site">runique migration up</p>
                     <p class="start-dim">…</p>
-                    <p class="start-ok">{% if ui_lang == "fr" %}Migration terminée.{% else %}Migration complete.{% endif %}</p>
+                    <p class="start-ok">{% if lang == "fr" %}Migration terminée.{% else %}Migration complete.{% endif %}</p>
                 </template>
-                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/installation/migrations{% else %}en/installation/migrations{% endif %}">{% if ui_lang == "fr" %}Migrations{% else %}Migrations{% endif %}</a></p>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="{% link "doc_page" section="installation", page="migrations" %}">{% if lang == "fr" %}Migrations{% else %}Migrations{% endif %}</a></p>
             </article>
 
             {# 8 #}
             <article class="start-step" id="superuser" data-step="superuser" data-show="terminal tree">
                 <p class="start-step-num">08</p>
-                {% if ui_lang == "fr" %}
+                {% if lang == "fr" %}
                 <h2>Crée ton superutilisateur</h2>
                 <p>Les tables existent : <code>runique create-superuser</code> y ajoute le premier compte, avec tous les droits. Il pose cinq questions : l'algorithme de hachage (Argon2 recommandé), le nom d'utilisateur, l'email, puis le mot de passe deux fois.</p>
                 <p>Le mot de passe doit faire au moins 12 caractères, avec une minuscule, une majuscule, un chiffre et un caractère spécial. Un récapitulatif s'affiche avant la création, pour confirmer ou corriger.</p>
@@ -382,7 +382,7 @@ runique migration up</code></pre>
                 <pre class="start-cmd"><code>runique create-superuser</code></pre>
                 <template class="start-term" data-cwd="~/mon_site">
                     <p data-cmd>runique create-superuser</p>
-                    {% if ui_lang == "fr" %}
+                    {% if lang == "fr" %}
                     <p>=== Créer un superutilisateur ===</p>
                     <p><span class="start-ok"><span class="start-check" aria-hidden="true"></span></span> [1/5] Algorithme de hachage · Argon2 (recommandé)</p>
                     <p><span class="start-ok"><span class="start-check" aria-hidden="true"></span></span> [2/5] Nom d'utilisateur · admin</p>
@@ -414,13 +414,13 @@ runique migration up</code></pre>
                     <p class="start-ok"><span class="start-check" aria-hidden="true"></span> Superuser created successfully!</p>
                     {% endif %}
                 </template>
-                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/installation/cli{% else %}en/installation/cli{% endif %}">{% if ui_lang == "fr" %}CLI Runique{% else %}Runique CLI{% endif %}</a></p>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="{% link "doc_page" section="installation", page="cli" %}">{% if lang == "fr" %}CLI Runique{% else %}Runique CLI{% endif %}</a></p>
             </article>
 
             {# 9 #}
             <article class="start-step" id="lancement" data-step="lancement" data-show="terminal tree" data-show-after="browser">
                 <p class="start-step-num">09</p>
-                {% if ui_lang == "fr" %}
+                {% if lang == "fr" %}
                 <h2>Lance le site</h2>
                 <p><code>cargo run</code> compile et démarre le serveur. Ouvre <code>http://127.0.0.1:3000</code> : la page d'accueil fournie par Runique t'attend, avec l'inscription et la connexion déjà en place.</p>
                 {% else %}
@@ -428,7 +428,7 @@ runique migration up</code></pre>
                 <p><code>cargo run</code> builds and starts the server. Open <code>http://127.0.0.1:3000</code>: the home page Runique provides is waiting, with sign-up and sign-in already in place.</p>
                 {% endif %}
                 <pre class="start-cmd"><code>cargo run</code></pre>
-                {% if ui_lang == "fr" %}
+                {% if lang == "fr" %}
                 <p class="start-os">Résultat attendu</p>
                 {% else %}
                 <p class="start-os">Expected output</p>
@@ -439,7 +439,7 @@ runique migration up</code></pre>
 <span class="start-dim">   Compiling mon_site v0.1.0
    …
      Running `target/debug/mon_site`</span>
-{% if ui_lang == "fr" %}<span class="start-ok">   Runique est opérationnel</span>
+{% if lang == "fr" %}<span class="start-ok">   Runique est opérationnel</span>
       └──&gt;  Serveur lancé sur http://127.0.0.1:3000
           └──&gt;  Connecté à la base de données Sqlite -&gt; data.db
 <span class="start-dim">              └──&gt; ctrl + c pour arrêter</span>{% else %}<span class="start-ok">   Runique is operational</span>
@@ -447,7 +447,7 @@ runique migration up</code></pre>
           └──&gt;  Connected to database Sqlite -&gt; data.db
 <span class="start-dim">              └──&gt; ctrl + c to stop</span>{% endif %}</code></pre>
                 </div>
-                {% if ui_lang == "fr" %}
+                {% if lang == "fr" %}
                 <p>La première compilation prend quelques minutes : cargo compile aussi toutes les dépendances. Les suivantes ne recompilent que ton code.</p>
                 {% else %}
                 <p>The first build takes a few minutes: cargo also compiles every dependency. The next ones only rebuild your code.</p>
@@ -457,7 +457,7 @@ runique migration up</code></pre>
                     <p>   Compiling mon_site v0.1.0</p>
                     <p class="start-dim">…</p>
                     <p>     Running `target/debug/mon_site`</p>
-                    {% if ui_lang == "fr" %}
+                    {% if lang == "fr" %}
                     <p class="start-ok">   Runique est opérationnel</p>
                     <p>      └──&gt;  Serveur lancé sur http://127.0.0.1:3000</p>
                     <p>          └──&gt;  Connecté à la base de données Sqlite -&gt; data.db</p>
@@ -469,13 +469,13 @@ runique migration up</code></pre>
                     <p class="start-dim">              └──&gt; ctrl + c to stop</p>
                     {% endif %}
                 </template>
-                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="/docs/{% if ui_lang == "fr" %}fr/installation/prerequis{% else %}en/installation/prerequisites{% endif %}">{% if ui_lang == "fr" %}Prérequis &amp; premier projet{% else %}Prerequisites &amp; first project{% endif %}</a></p>
+                <p class="start-doc">Doc <span class="start-arrow" aria-hidden="true"></span> <a href="{% if lang == "fr" %}{% link "doc_page" section="installation", page="prerequis" %}{% else %}{% link "doc_page" section="installation", page="prerequisites" %}{% endif %}">{% if lang == "fr" %}Prérequis &amp; premier projet{% else %}Prerequisites &amp; first project{% endif %}</a></p>
             </article>
 {% endblock %}
 
 {% block start_end %}
     <section class="start-end">
-        {% if ui_lang == "fr" %}
+        {% if lang == "fr" %}
         <h2>Et ensuite ?</h2>
         <p>Le projet tourne : déclare ton premier modèle, l'onglet suivant montre comment.</p>
         {% else %}
@@ -483,8 +483,8 @@ runique migration up</code></pre>
         <p>The project runs: declare your first model, the next tab shows how.</p>
         {% endif %}
         <div class="start-end-actions">
-            <a class="button-link button-link--primary" href="{% link "start_models" %}">{% if ui_lang == "fr" %}Les modèles{% else %}Models{% endif %} <span class="start-arrow" aria-hidden="true"></span></a>
-            <a class="button-link button-link--secondary" href="/docs/{% if ui_lang == "fr" %}fr{% else %}en{% endif %}">Documentation</a>
+            <a class="button-link button-link--primary" href="{% link "start_models" %}">{% if lang == "fr" %}Les modèles{% else %}Models{% endif %} <span class="start-arrow" aria-hidden="true"></span></a>
+            <a class="button-link button-link--secondary" href="{% link "doc_index" %}">Documentation</a>
         </div>
     </section>
 {% endblock %}
