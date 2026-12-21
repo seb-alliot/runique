@@ -1,7 +1,7 @@
 //! The bridge between the typed `ModelAdmin<E, F>` and the type-erased
 //! `AdminSite`: what a request can ask of a model without knowing `E`.
 use sea_orm::{
-    DbErr, IdenStatic, IntoActiveModel, Iterable, PrimaryKeyToColumn, sea_query::SelectStatement,
+    ColumnTrait, DbErr, IntoActiveModel, Iterable, PrimaryKeyToColumn, sea_query::SelectStatement,
 };
 use serde_json::Value;
 
@@ -234,7 +234,7 @@ where
     fn pk_column(&self) -> &'static str {
         E::PrimaryKey::iter()
             .next()
-            .map_or("id", |key| key.into_column().as_str())
+            .map_or("id", |key| key.into_column().json_key())
     }
 
     fn check(&self) -> Result<(), String> {
@@ -277,7 +277,7 @@ where
             && E::KEY == <crate::auth::user::Entity as ModelMeta>::KEY
             && E::IS_ACCOUNT_TABLE
             && E::IS_FRAMEWORK_TABLE
-            && E::SECRET.iter().any(|c| c.as_str() == "password")
+            && E::SECRET.iter().any(|c| c.json_key() == "password")
     }
 
     fn count_query(&self, db: &ADb, user: &CurrentUser) -> Option<SelectStatement> {
@@ -325,9 +325,9 @@ where
                 .iter()
                 .enumerate()
                 .filter(|(_, a)| {
-                    let name = a.col.as_str();
+                    let name = a.col.json_key();
                     rights.columns.can_update(name)
-                        && (crud.can_update || E::OWNER.is_none_or(|o| o.as_str() != name))
+                        && (crud.can_update || E::OWNER.is_none_or(|o| o.json_key() != name))
                 })
                 .map(|(index, a)| OfferedAction {
                     index,
@@ -344,7 +344,7 @@ where
         }
         let proof = authorize_list::<E>(&GateCtx { db, user }).ok()?;
         let readable = proof.readable().clone();
-        let label_readable = E::LABEL.is_some_and(|c| readable.allows(c.as_str()));
+        let label_readable = E::LABEL.is_some_and(|c| readable.allows(c.json_key()));
         Some(HistoryScope {
             key: E::KEY,
             title: self.title(),
@@ -361,7 +361,7 @@ where
     }
 
     fn detail_order(&self) -> Vec<&'static str> {
-        self.detail_columns().iter().map(|c| c.as_str()).collect()
+        self.detail_columns().iter().map(|c| c.json_key()).collect()
     }
 
     async fn create(&self, req: &Request, user: &CurrentUser) -> Result<FormOutcome, AdminError> {
@@ -395,9 +395,9 @@ where
             "session_version",
         ];
         E::Column::iter()
-            .map(|c| c.as_str())
-            .filter(|name| !E::SECRET.iter().any(|s| s.as_str() == *name))
-            .filter(|name| !E::PrimaryKey::iter().any(|k| k.into_column().as_str() == *name))
+            .map(|c| c.json_key())
+            .filter(|name| !E::SECRET.iter().any(|s| s.json_key() == *name))
+            .filter(|name| !E::PrimaryKey::iter().any(|k| k.into_column().json_key() == *name))
             .filter(|name| !(E::IS_ACCOUNT_TABLE && ACCOUNT_RULES.contains(name)))
             // The list fields have no column: a right reaches them by their
             // name, so the grid offers them after the columns.

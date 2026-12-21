@@ -7,7 +7,7 @@ pub(crate) fn decl_to_column(decl: &FormFieldDecl, enums: &[EnumDef]) -> ParsedC
     let has = |wanted: fn(&FieldOption) -> bool| field.options.iter().any(wanted);
     let auto_now = has(|o| matches!(o, FieldOption::AutoNow));
     let auto_now_update = has(|o| matches!(o, FieldOption::AutoNowUpdate));
-    let name = field.name.to_string();
+    let name = field.column.clone();
 
     let ty = field.column_type();
     let max_length = match &ty {

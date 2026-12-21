@@ -72,6 +72,20 @@ pub struct ModelInput {
     pub lists: Vec<FormFieldDecl>,
 }
 
+impl ModelInput {
+    /// The database column of the field `field`, primary key included.
+    /// `relations:` and `meta:` name fields; the migrations need their columns.
+    pub fn column_of(&self, field: &syn::Ident) -> String {
+        if self.pk.name == *field {
+            return self.pk.column.clone();
+        }
+        self.fields
+            .iter()
+            .find(|f| f.name == *field)
+            .map_or_else(|| field.to_string(), |f| f.column.clone())
+    }
+}
+
 // ── form_fields: block — semantic types ──────────────────────
 
 /// Declares `FormFieldType` and its `ALL` list from one list of variants:
@@ -177,6 +191,10 @@ pub enum FormFieldAttr {
     /// `changed_from: "old"`, migration-only: the column used to be called
     /// `old`, so `makemigrations` renames it instead of dropping and re-adding it.
     ChangedFrom(String),
+    /// `column: "accessType"`: the exact name of the SQL column, when it isn't
+    /// the field's. Under `columns: camelCase`, the parser adds it to each
+    /// field that doesn't write its own.
+    Column(String),
 }
 
 pub struct FormFieldDecl {
@@ -185,8 +203,24 @@ pub struct FormFieldDecl {
     pub attrs: Vec<FormFieldAttr>,
 }
 
+impl FormFieldDecl {
+    /// The field's column in the database: the one its `column:` gives, else
+    /// the field's own name.
+    pub fn column(&self) -> String {
+        self.attrs
+            .iter()
+            .find_map(|a| match a {
+                FormFieldAttr::Column(column) => Some(column.clone()),
+                _ => None,
+            })
+            .unwrap_or_else(|| self.name.to_string())
+    }
+}
+
 pub struct PkDef {
     pub name: syn::Ident,
+    /// Its column in the database: `name`, unless `columns:` writes it otherwise.
+    pub column: String,
     pub ty: PkType,
 }
 
@@ -208,6 +242,8 @@ impl PkType {
 
 pub struct FieldDef {
     pub name: syn::Ident,
+    /// Its column in the database; see [`FormFieldDecl::column`].
+    pub column: String,
     /// The DSL type the field was declared with; see [`crate::types`].
     pub field_type: FormFieldType,
     /// The enum a `choice` / `radio` / `checkbox` field draws from (`[enum(X)]`).

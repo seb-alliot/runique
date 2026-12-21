@@ -81,7 +81,11 @@ impl Parse for PkDef {
                 ));
             }
         };
-        Ok(PkDef { name, ty })
+        Ok(PkDef {
+            column: name.to_string(),
+            name,
+            ty,
+        })
     }
 }
 

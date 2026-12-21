@@ -19,17 +19,18 @@ use super::{
 };
 use crate::{
     ast::{
-        EnumDef, FieldDef, FieldOption, FkAction, FormFieldDecl, MetaDef, ModelInput, PkDef,
-        RelationDef,
+        EnumDef, FieldDef, FieldOption, FkAction, FormFieldAttr, FormFieldDecl, MetaDef,
+        ModelInput, PkDef, RelationDef,
     },
     message::say,
-    transform_name::{pascal_case, snake_case},
+    transform_name::{camel_case, pascal_case, snake_case},
 };
 
 /// `(fields, form_fields, lists, column_names)`: the SQL-level `FieldDef`s
 /// derived from each declaration, the raw declarations themselves (needed
 /// downstream to generate SeaORM form-field registration code), the list
-/// fields (no column), and the column names (fed into the `meta:` check).
+/// fields (no column), and the names of the fields that have a column (fed
+/// into the `meta:` check).
 type FieldsBlock = (
     Vec<FieldDef>,
     Vec<FormFieldDecl>,
@@ -37,12 +38,45 @@ type FieldsBlock = (
     HashSet<String>,
 );
 
+/// `columns:`, how the columns of a model are written from its fields.
+#[derive(Clone, Copy)]
+enum ColumnCase {
+    Camel,
+    Snake,
+}
+
+impl ColumnCase {
+    fn column(self, field: &Ident) -> String {
+        let field = field.to_string();
+        match self {
+            ColumnCase::Camel => camel_case(&field),
+            ColumnCase::Snake => snake_case(&field),
+        }
+    }
+}
+
+impl Parse for ColumnCase {
+    fn parse(input: ParseStream) -> Result<Self> {
+        let case: Ident = input.parse()?;
+        match case.to_string().as_str() {
+            "camelCase" => Ok(ColumnCase::Camel),
+            "snake_case" => Ok(ColumnCase::Snake),
+            other => Err(syn::Error::new(
+                case.span(),
+                say(error::UNKNOWN_COLUMN_CASE, &[&other]),
+            )),
+        }
+    }
+}
+
 /// `ModelName, table: "...", pk: name => type,`: the three always-present,
-/// always-in-order header fields.
+/// always-in-order header fields, and the optional `changed_from:` and
+/// `columns:` between `table:` and `pk:`.
 struct ModelHeader {
     name: Ident,
     table: LitStr,
     changed_from: Option<String>,
+    columns: Option<ColumnCase>,
     pk: PkDef,
 }
 
@@ -72,7 +106,7 @@ fn parse_header(input: ParseStream) -> Result<ModelHeader> {
     }
     input.parse::<Token![,]>()?;
 
-    // changed_from: "old_table",  — optional, then pk: id => i32,
+    // changed_from: "old_table", columns: camelCase,  — optional, then pk: id => i32,
     let mut changed_from = None;
     let mut pk_kw: Ident = input.parse()?;
     if pk_kw == "renamed_from" {
@@ -96,6 +130,13 @@ fn parse_header(input: ParseStream) -> Result<ModelHeader> {
         input.parse::<Token![,]>()?;
         pk_kw = input.parse()?;
     }
+    let mut columns = None;
+    if pk_kw == "columns" {
+        input.parse::<Token![:]>()?;
+        columns = Some(ColumnCase::parse(input)?);
+        input.parse::<Token![,]>()?;
+        pk_kw = input.parse()?;
+    }
     if pk_kw != "pk" {
         return Err(syn::Error::new(
             pk_kw.span(),
@@ -103,13 +144,17 @@ fn parse_header(input: ParseStream) -> Result<ModelHeader> {
         ));
     }
     input.parse::<Token![:]>()?;
-    let pk = PkDef::parse(input)?;
+    let mut pk = PkDef::parse(input)?;
+    if let Some(case) = columns {
+        pk.column = case.column(&pk.name);
+    }
     input.parse::<Token![,]>()?;
 
     Ok(ModelHeader {
         name,
         table,
         changed_from,
+        columns,
         pk,
     })
 }
@@ -159,20 +204,27 @@ const RESERVED_LIST_NAMES: &[&str] = &[
 ];
 
 /// The required anonymous `{ name: type [opts], ... }` fields block.
-/// `pk_name` is pre-seeded into the returned name set so a field re-declaring
-/// it (`pk: id => i32, { id: text }`) is caught by the caller instead of
-/// silently shadowing the primary key downstream.
-fn parse_fields_block(input: ParseStream, pk_name: &str) -> Result<FieldsBlock> {
+/// The primary key's name is pre-seeded into the returned name set so a field
+/// re-declaring it (`pk: id => i32, { id: text }`) is caught by the caller
+/// instead of silently shadowing the primary key downstream. A field without
+/// its own `column:` gets the one `columns:` gives it.
+fn parse_fields_block(
+    input: ParseStream,
+    pk: &PkDef,
+    case: Option<ColumnCase>,
+) -> Result<FieldsBlock> {
+    let pk_name = pk.name.to_string();
     let mut fields = Vec::new();
     let mut form_fields = Vec::new();
     let mut lists = Vec::new();
-    let mut seen_field_names: HashSet<String> = HashSet::from([pk_name.to_string()]);
-    let mut column_names: HashSet<String> = HashSet::from([pk_name.to_string()]);
+    let mut seen_field_names: HashSet<String> = HashSet::from([pk_name.clone()]);
+    let mut column_names: HashSet<String> = HashSet::from([pk_name]);
+    let mut seen_columns: HashSet<String> = HashSet::from([pk.column.clone()]);
 
     let ff_content;
     syn::braced!(ff_content in input);
     while !ff_content.is_empty() {
-        let ff = FormFieldDecl::parse(&ff_content)?;
+        let mut ff = FormFieldDecl::parse(&ff_content)?;
         if !seen_field_names.insert(ff.name.to_string()) {
             return Err(syn::Error::new(
                 ff.name.span(),
@@ -188,6 +240,21 @@ fn parse_fields_block(input: ParseStream, pk_name: &str) -> Result<FieldsBlock> 
             }
             lists.push(ff);
             continue;
+        }
+        if let Some(case) = case
+            && !ff
+                .attrs
+                .iter()
+                .any(|a| matches!(a, FormFieldAttr::Column(_)))
+        {
+            ff.attrs.push(FormFieldAttr::Column(case.column(&ff.name)));
+        }
+        let column = ff.column();
+        if !seen_columns.insert(column.clone()) {
+            return Err(syn::Error::new(
+                ff.name.span(),
+                say(error::COLUMN_DUPLICATE, &[&ff.name, &column]),
+            ));
         }
         column_names.insert(ff.name.to_string());
         fields.push(form_field_to_field_def(&ff));
@@ -355,7 +422,7 @@ impl Parse for ModelInput {
         let header = parse_header(input)?;
         let enums = parse_optional_enums_block(input)?;
         let (fields, form_fields, lists, column_names) =
-            parse_fields_block(input, &header.pk.name.to_string())?;
+            parse_fields_block(input, &header.pk, header.columns)?;
         let relations = parse_optional_relations_block(input)?;
         let meta = parse_optional_meta_block(input)?;
         let _ = input.parse::<Token![,]>();
@@ -847,5 +914,102 @@ mod tests {
         .expect("owner linked to the users table parses");
         let owner = m.meta.and_then(|meta| meta.owner).map(|o| o.to_string());
         assert_eq!(owner.as_deref(), Some("user_id"));
+    }
+
+    /// The column of the primary key, then those of the fields.
+    fn columns(src: &str) -> Vec<String> {
+        let model = parse_model(src).unwrap();
+        let mut columns = vec![model.pk.column.clone()];
+        for (decl, field) in model.form_fields.iter().zip(&model.fields) {
+            assert_eq!(decl.column(), field.column);
+            assert_eq!(model.column_of(&decl.name), field.column);
+            columns.push(field.column.clone());
+        }
+        columns
+    }
+
+    #[test]
+    fn a_column_has_the_name_of_its_field_unless_told_otherwise() {
+        let model = |columns: &str, attr: &str| {
+            format!(
+                r#"Guild, table: "guilds", {columns} pk: guild_id => i32, {{ access_type: text, kind: text {attr} }}"#
+            )
+        };
+        assert_eq!(columns(&model("", "")), ["guild_id", "access_type", "kind"]);
+        assert_eq!(
+            columns(&model("columns: snake_case,", "")),
+            ["guild_id", "access_type", "kind"]
+        );
+        assert_eq!(
+            columns(&model("columns: camelCase,", "")),
+            ["guildId", "accessType", "kind"]
+        );
+        // The field's own name wins, with or without `columns:`.
+        assert_eq!(
+            columns(&model("columns: camelCase,", r#"[column: "a_type"]"#)),
+            ["guildId", "accessType", "a_type"]
+        );
+        assert_eq!(
+            columns(&model("", r#"[column: "type"]"#)),
+            ["guild_id", "access_type", "type"]
+        );
+        // After `changed_from:`.
+        assert_eq!(
+            columns(&model(r#"changed_from: "old", columns: camelCase,"#, "")),
+            ["guildId", "accessType", "kind"]
+        );
+    }
+
+    #[test]
+    fn columns_takes_two_cases_only() {
+        for case in ["PascalCase", "camel_case", "\"camelCase\""] {
+            crate::utils::assert_parses::<ModelInput>(
+                &format!(r#"T, table: "t", columns: {case}, pk: id => i32, {BASE_FIELDS}"#),
+                false,
+            );
+        }
+    }
+
+    #[test]
+    fn two_fields_never_share_a_column() {
+        for (columns, fields) in [
+            ("", r#"a: text [column: "b"], b: text"#),
+            ("", r#"a: text [column: "id"]"#),
+            ("columns: camelCase,", "a_b: text, aB: text"),
+        ] {
+            crate::utils::assert_parses::<ModelInput>(
+                &format!(r#"T, table: "t", {columns} pk: id => i32, {{ {fields} }}"#),
+                false,
+            );
+        }
+        // Each other's name: two columns still.
+        assert_eq!(
+            columns(
+                r#"T, table: "t", pk: id => i32, { a: text [column: "b"], b: text [column: "a"] }"#
+            ),
+            ["id", "b", "a"]
+        );
+    }
+
+    #[test]
+    fn a_column_name_is_a_plain_identifier() {
+        for name in ["", "1a", "a b", "a\"); //", "../a"] {
+            crate::utils::assert_parses::<ModelInput>(
+                &format!(r#"T, table: "t", pk: id => i32, {{ a: text [column: {name:?}] }}"#),
+                false,
+            );
+        }
+    }
+
+    // A list field has no column: `columns:` leaves it alone, `column:` is refused.
+    #[test]
+    fn a_list_field_has_no_column_to_name() {
+        let model = |attr: &str| {
+            format!(
+                r#"T, table: "t", columns: camelCase, pk: id => i32, enums: {{ E: [A] }}, {{ my_tags: checkbox [enum(E) {attr}] }}"#
+            )
+        };
+        assert_eq!(columns(&model("")), ["id"]);
+        assert!(parse_model(&model(r#", column: "tags""#)).is_err());
     }
 }

@@ -2,7 +2,7 @@
 //! the URL, and where a refused write's reasons go.
 use std::str::FromStr;
 
-use sea_orm::{DbErr, IdenStatic, Iterable, PrimaryKeyToColumn};
+use sea_orm::{ColumnTrait, DbErr, Iterable, PrimaryKeyToColumn};
 
 use crate::{
     auth::{
@@ -38,7 +38,7 @@ pub(crate) fn url_key<E: ModelMeta>(form: &Forms) -> Result<Option<PkOf<E>>, ()>
     let pk = pk.into_column();
     let text = form
         .name
-        .and_then(|name| form.path_params.get(&row_param(name, pk.as_str())));
+        .and_then(|name| form.path_params.get(&row_param(name, pk.json_key())));
     match text {
         None => Ok(None),
         Some(text) => PkOf::<E>::from_str(text).map(Some).map_err(|_| ()),

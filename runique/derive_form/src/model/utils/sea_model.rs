@@ -82,17 +82,26 @@ pub fn pk_rust_type(ty: PkType) -> TokenStream2 {
     }
 }
 
+/// The `column_name` SeaORM needs for a field whose column has another name;
+/// nothing when they are the same.
+fn column_name_attr(name: &Ident, column: &str) -> Option<TokenStream2> {
+    (name != column).then(|| quote! { #[sea_orm(column_name = #column)] })
+}
+
 fn generate_pk_field(model: &ModelInput) -> TokenStream2 {
     let name = &model.pk.name;
     let ty = pk_rust_type(model.pk.ty);
+    let column_name = column_name_attr(name, &model.pk.column);
     quote! {
         #[sea_orm(primary_key)]
+        #column_name
         pub #name: #ty,
     }
 }
 
 /// The field of the SeaORM `Model` for `field`: its Rust type, in an `Option`
-/// when it is nullable, and its `column_type` when SeaORM needs it.
+/// when it is nullable, its `column_type` when SeaORM needs it, and the name
+/// of its column when it isn't the field's.
 pub(crate) fn generate_model_field(field: &FieldDef) -> TokenStream2 {
     let name = &field.name;
     let nullable = field
@@ -112,9 +121,11 @@ pub(crate) fn generate_model_field(field: &FieldDef) -> TokenStream2 {
     };
 
     let secret_attr = is_secret(field).then(|| skip_secret(nullable));
+    let column_name = column_name_attr(name, &field.column);
 
     quote! {
         #column_type_attr
+        #column_name
         #secret_attr
         pub #name: #ty,
     }

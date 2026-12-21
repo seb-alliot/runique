@@ -1,4 +1,5 @@
 //! What is read: a model, an `extend!{}` block, a snapshot read back.
+mod column_names;
 mod enum_object;
 mod extend_defaults;
 mod literal_defaults;

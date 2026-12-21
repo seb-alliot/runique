@@ -8,6 +8,7 @@ pub mod error {
     pub const BELONGS_TO_TOO_MANY_ACTIONS: &str = "crates.dsl.error.belongs_to_too_many_actions";
     pub const BELONGS_TO_UNKNOWN_FIELD: &str = "crates.dsl.error.belongs_to_unknown_field";
     pub const BOOL_REQUIRED_DEFAULT_TRUE: &str = "crates.dsl.error.bool_required_default_true";
+    pub const COLUMN_DUPLICATE: &str = "crates.dsl.error.column_duplicate";
     pub const DECIMAL_NEEDS_DIGITS: &str = "crates.dsl.error.decimal_needs_digits";
     pub const DECIMAL_PLACES_EXCEED_DIGITS: &str = "crates.dsl.error.decimal_places_exceed_digits";
     pub const DECIMAL_PLACES_TOO_MANY: &str = "crates.dsl.error.decimal_places_too_many";
@@ -30,6 +31,7 @@ pub mod error {
     pub const EXPECTED_TABLE_KEYWORD: &str = "crates.dsl.error.expected_table_keyword";
     pub const EXPECTED_THROUGH: &str = "crates.dsl.error.expected_through";
     pub const EXPECTED_VIA: &str = "crates.dsl.error.expected_via";
+    pub const EXTEND_COLUMN: &str = "crates.dsl.error.extend_column";
     pub const EXTEND_EXPECTED_FIELDS: &str = "crates.dsl.error.extend_expected_fields";
     pub const EXTEND_EXPECTED_TABLE: &str = "crates.dsl.error.extend_expected_table";
     pub const EXTEND_LIST_FIELD: &str = "crates.dsl.error.extend_list_field";
@@ -39,6 +41,7 @@ pub mod error {
     pub const FRAMEWORK_TABLE_NAME: &str = "crates.dsl.error.framework_table_name";
     pub const FRAMEWORK_TABLE_RENAME: &str = "crates.dsl.error.framework_table_rename";
     pub const INVALID_CHANGED_FROM: &str = "crates.dsl.error.invalid_changed_from";
+    pub const INVALID_COLUMN_NAME: &str = "crates.dsl.error.invalid_column_name";
     pub const INVALID_INDEX_NAME: &str = "crates.dsl.error.invalid_index_name";
     pub const INVALID_TABLE_NAME: &str = "crates.dsl.error.invalid_table_name";
     pub const LIST_ATTRIBUTE_INVALID: &str = "crates.dsl.error.list_attribute_invalid";
@@ -56,6 +59,7 @@ pub mod error {
     pub const REQUIRED_AND_NULLABLE: &str = "crates.dsl.error.required_and_nullable";
     pub const SIZE_TOO_LARGE: &str = "crates.dsl.error.size_too_large";
     pub const UNKNOWN_ATTRIBUTE: &str = "crates.dsl.error.unknown_attribute";
+    pub const UNKNOWN_COLUMN_CASE: &str = "crates.dsl.error.unknown_column_case";
     pub const UNKNOWN_FIELD_TYPE: &str = "crates.dsl.error.unknown_field_type";
     pub const UNKNOWN_FK_ACTION: &str = "crates.dsl.error.unknown_fk_action";
     pub const UNKNOWN_META_KEY: &str = "crates.dsl.error.unknown_meta_key";

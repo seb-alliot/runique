@@ -118,6 +118,7 @@ Toutes les modifications notables de ce projet sont documentées dans ce fichier
 
 ### Ajouté
 
+* **Les colonnes d'un modèle peuvent porter un autre nom que ses champs** : `columns: camelCase` (ou `snake_case`), écrit après `table:`, nomme toutes les colonnes du modèle, et `[column: "type"]` celle d'un seul champ. Un projet reprend ainsi une base existante sans renommer ses colonnes. Les deux sont facultatifs, et seul le SQL change : formulaires, admin, droits et relations gardent le nom du champ. Voir [Nommer les colonnes](/docs/fr/model/dsl).
 * **`csrf_exempt` accepte les motifs des routes** : `/votes/{site_id}` exempte un segment, `/hooks/{*path}` tout ce qui suit. Un chemin écrit tel quel n'exempte toujours que lui. Un chemin avec un segment `.` ou `..` n'est jamais exempté par un motif.
 * **`subprocess` relaie les WebSockets** : `Upstream::websockets()`, ou `.websockets()` dans `with_subprocess`. Refusés sans cet appel, comme avant. Le programme doit vérifier leur en-tête `Origin` lui-même.
 * **Un index de `meta` peut porter un nom** : `unique_together: [(a, b) as "nom"]`, et de même dans `indexes`. Le nom construit depuis la table et les colonnes pouvait dépasser 63 caractères, ce que `makemigrations` refuse, sans autre issue que de renommer la table ou une colonne. Changer les colonnes ou l'unicité d'un index en gardant son nom le supprime et le recrée.

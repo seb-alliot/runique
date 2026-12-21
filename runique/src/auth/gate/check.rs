@@ -1,8 +1,7 @@
 //! The async gate: reads what the decision needs from the database, decides
 //! (`decide`), and hands out the proof with the conditions it checked.
 use sea_orm::{
-    ColumnTrait, Condition, DbErr, IdenStatic, Iterable, PrimaryKeyToColumn, QueryFilter,
-    QuerySelect,
+    ColumnTrait, Condition, DbErr, Iterable, PrimaryKeyToColumn, QueryFilter, QuerySelect,
 };
 
 use super::{
@@ -103,11 +102,13 @@ fn read_scope<E: ModelMeta>(ctx: &GateCtx<'_>) -> Result<Condition, Refusal> {
 fn readable_columns<E: ModelMeta>(ctx: &GateCtx<'_>) -> Result<ReadableColumns, Refusal> {
     let cols = ReadableColumns::resolve(ctx.user, E::KEY);
     let keys: Vec<&str> = E::PrimaryKey::iter()
-        .map(|k| k.into_column().as_str())
+        .map(|k| k.into_column().json_key())
         .collect();
     let one = E::Column::iter().any(|c| {
-        let name = c.as_str();
-        !keys.contains(&name) && !E::SECRET.iter().any(|s| s.as_str() == name) && cols.allows(name)
+        let name = c.json_key();
+        !keys.contains(&name)
+            && !E::SECRET.iter().any(|s| s.json_key() == name)
+            && cols.allows(name)
     });
     if one {
         Ok(cols)

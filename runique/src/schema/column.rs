@@ -31,6 +31,7 @@ use crate::{
 /// Complete table column definition.
 #[derive(Debug, Clone)]
 pub struct ColumnDef {
+    /// The model's field; its column can have another name in the database.
     pub name: String,
     pub col_type: ColumnType,
     pub nullable: bool,

@@ -17,7 +17,7 @@ Le parseur attend les blocs **dans cet ordre strict** (les blocs optionnels peuv
 ```rust
 model! {
     NomModele,              // 1. Nom (PascalCase)
-    table: "nom_table",     // 2. Nom de la table SQL (suivi au besoin de changed_from: "ancien_nom",)
+    table: "nom_table",     // 2. Nom de la table SQL (suivi au besoin de changed_from: "ancien_nom", puis de columns: camelCase,)
     pk: champ => type,      // 3. Clé primaire
     enums: { ... },         // 4. Optionnel — enums locaux
     { ... },                // 5. Champs — bloc anonyme, types sémantiques
@@ -222,6 +222,7 @@ username: text [required, max_length: 150, unique],
 | `rows: n`                | `textarea` / `richtext` / `json`, hauteur du widget             |
 | `enum(NomEnum)`          | Lie le champ à un enum déclaré dans `enums:`                     |
 | `changed_from: "x"`      | Renomme la colonne, ou le champ liste (voir plus bas)             |
+| `column: "x"`            | Nom exact de la colonne SQL (voir plus bas)                       |
 | `skip`                   | Exclu des formulaires générés                                    |
 | `no_hash`                | Champs `password` uniquement, désactive le hachage automatique  |
 
@@ -290,6 +291,43 @@ produire de migration.
 modèle. Un formulaire peut les **resserrer** dans `customize`, jamais les **desserrer** : un
 `customize` qui allonge un `max_length`, abaisse un `min`, etc. provoque un panic à la
 construction du formulaire, avec un message qui nomme le champ et la borne.
+
+### Nommer les colonnes : `columns:` et `column:`
+
+Une colonne porte le nom de son champ. Pour reprendre une base qui existe déjà, avec ses propres
+noms, deux options facultatives :
+
+```rust
+model! {
+    Guild,
+    table: "guilds",
+    columns: camelCase,                    // toutes les colonnes du modèle
+    pk: guild_id => Pk,                    // → "guildId"
+    {
+        access_type: text,                 // → "accessType"
+        kind: text [column: "type"],       // → "type", ce champ seulement
+    }
+}
+```
+
+`columns:` se place après `table:` (et `changed_from:`), avant `pk:`, et accepte `camelCase` ou
+`snake_case`. `column:` l'emporte sur `columns:`. La clé primaire suit `columns:`.
+
+**Seul le SQL change.** `via:`, `meta:`, `#[form(fields = [...])]`, les formulaires, les droits et
+l'admin gardent le nom du champ (`access_type`). Ce qui s'écrit en SQL prend celui de la colonne :
+les migrations, le nom construit d'un index, `Column::AccessType.as_str()`, l'ancien nom donné à
+`changed_from`, les colonnes écrites en texte dans `search_cond!(… or("accessType" …))`, et les
+clés d'une ligne lue avec `into_json()`.
+
+Refusés à la compilation : une autre valeur pour `columns:`, un nom de colonne invalide (mêmes
+règles que `table:`) et deux champs sur la même colonne. Un champ liste (`checkbox`,
+`multichoice`) n'a pas de colonne : `column:` y est refusé, et sa table garde `owner_id` et
+`value`. `extend!{}` n'accepte ni l'un ni l'autre.
+
+> **Sur une table déjà migrée**, ajouter `columns:` ou `column:` change le nom des colonnes :
+> donnez l'ancien avec `changed_from`, sinon `makemigrations` y voit une colonne retirée et une
+> colonne ajoutée. `access_type: text [column: "accessType", changed_from: "access_type"]`.
+> Une clé primaire déjà migrée ne change pas de nom : `makemigrations` le refuse.
 
 ### Renommer une colonne : `changed_from`
 

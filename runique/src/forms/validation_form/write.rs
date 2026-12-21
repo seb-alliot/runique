@@ -178,7 +178,10 @@ where
 /// The form back from its write: `Ok` once written, `Err` with the reason on
 /// it: refused fields already carry theirs; otherwise the refusal's message,
 /// or the database's error.
-async fn written<F: RuniqueForm>(mut form: F, result: Result<(), DbErr>) -> Result<F, F> {
+async fn written<F: RuniqueForm + FormEntity>(
+    mut form: F,
+    result: Result<(), DbErr>,
+) -> Result<F, F> {
     let Err(err) = result else {
         return Ok(form);
     };
@@ -191,7 +194,7 @@ async fn written<F: RuniqueForm>(mut form: F, result: Result<(), DbErr>) -> Resu
     if !forms.has_errors() {
         match &err {
             DbErr::Custom(message) => forms.errors.push(message.clone()),
-            other => forms.database_error(other),
+            other => forms.database_error_of::<F::Entity>(other),
         }
     }
     Err(form)

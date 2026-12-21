@@ -2,7 +2,7 @@ use super::*;
 
 pub(crate) fn model_to_parsed_schema(model: &ModelInput) -> ParsedSchema {
     let primary_key = Some(ParsedColumn {
-        name: model.pk.name.to_string(),
+        name: model.pk.column.clone(),
         col_type: ColumnType::of_pk(model.pk.ty),
         ..ParsedColumn::default()
     });
@@ -23,7 +23,7 @@ pub(crate) fn model_to_parsed_schema(model: &ModelInput) -> ParsedSchema {
                 on_delete,
                 on_update,
             } => Some(ParsedFk {
-                from_column: via.to_string(),
+                from_column: model.column_of(via),
                 // The target's module name; `scan_entities` swaps in its real
                 // table and primary key.
                 to_table: snake_case(&target.to_string()),
@@ -36,8 +36,9 @@ pub(crate) fn model_to_parsed_schema(model: &ModelInput) -> ParsedSchema {
         .collect();
 
     let table = model.table.clone();
-    let names =
-        |cols: &[syn::Ident]| -> Vec<String> { cols.iter().map(|c| c.to_string()).collect() };
+    let names = |fields: &[syn::Ident]| -> Vec<String> {
+        fields.iter().map(|f| model.column_of(f)).collect()
+    };
     let mut indexes = Vec::new();
     if let Some(meta) = &model.meta {
         for group in &meta.unique_together {

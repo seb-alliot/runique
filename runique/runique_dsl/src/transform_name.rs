@@ -22,3 +22,14 @@ pub fn pascal_case(name: &str) -> String {
         })
         .collect()
 }
+
+/// `name` in camelCase (`access_type` gives `accessType`): its column under
+/// `columns: camelCase`.
+pub fn camel_case(name: &str) -> String {
+    let pascal = pascal_case(name);
+    let mut chars = pascal.chars();
+    match chars.next() {
+        None => String::new(),
+        Some(first) => first.to_lowercase().collect::<String>() + chars.as_str(),
+    }
+}

@@ -17,7 +17,7 @@ The parser expects blocks **in this strict order** (optional blocks may be absen
 ```rust
 model! {
     ModelName,              // 1. Name (PascalCase)
-    table: "table_name",   // 2. SQL table name (optionally followed by changed_from: "old_name",)
+    table: "table_name",   // 2. SQL table name (optionally followed by changed_from: "old_name", then columns: camelCase,)
     pk: field => type,     // 3. Primary key
     enums: { ... },        // 4. Optional — local enums
     { ... },               // 5. Fields — anonymous block, semantic types
@@ -221,6 +221,7 @@ username: text [required, max_length: 150, unique],
 | `rows: n`                 | `textarea` / `richtext` / `json`, widget height                   |
 | `enum(EnumName)`          | Binds the field to an enum declared in `enums:`                    |
 | `changed_from: "x"`      | Renames the column, or the list field (see below)                 |
+| `column: "x"`             | Exact name of the SQL column (see below)                           |
 | `skip`                    | Excluded from generated forms                                      |
 | `no_hash`                 | `password` fields only, disables automatic hashing                |
 
@@ -285,6 +286,43 @@ before 3.0 takes the model's lengths once, without producing a migration.
 **tighten** them in `customize`, never **loosen** them: a `customize` that lengthens a
 `max_length`, lowers a `min`, etc. panics when the form is built, with a message naming the field
 and the bound.
+
+### Naming the columns: `columns:` and `column:`
+
+A column has the name of its field. To take over a database that already exists, with its own
+names, two options, both optional:
+
+```rust
+model! {
+    Guild,
+    table: "guilds",
+    columns: camelCase,                    // every column of the model
+    pk: guild_id => Pk,                    // → "guildId"
+    {
+        access_type: text,                 // → "accessType"
+        kind: text [column: "type"],       // → "type", this field only
+    }
+}
+```
+
+`columns:` goes after `table:` (and `changed_from:`), before `pk:`, and takes `camelCase` or
+`snake_case`. `column:` wins over `columns:`. The primary key follows `columns:`.
+
+**Only the SQL changes.** `via:`, `meta:`, `#[form(fields = [...])]`, the forms, the rights and the
+admin keep the name of the field (`access_type`). What is written in SQL takes the column's: the
+migrations, the name built for an index, `Column::AccessType.as_str()`, the former name given to
+`changed_from`, the columns written as text in `search_cond!(… or("accessType" …))`, and the keys
+of a row read with `into_json()`.
+
+Refused at compile time: any other value for `columns:`, an invalid column name (same rules as
+`table:`), and two fields on the same column. A list field (`checkbox`, `multichoice`) has no
+column: `column:` is refused on it, and its table keeps `owner_id` and `value`. `extend!{}` takes
+neither.
+
+> **On a table already migrated**, adding `columns:` or `column:` changes the names of the columns:
+> give the former one with `changed_from`, otherwise `makemigrations` sees a column removed and a
+> column added. `access_type: text [column: "accessType", changed_from: "access_type"]`.
+> A primary key already migrated can't change its name: `makemigrations` refuses it.
 
 ### Renaming a column: `changed_from`
 

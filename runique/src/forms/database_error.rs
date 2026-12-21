@@ -68,7 +68,30 @@ impl Forms {
     /// one global sentence. The engine text is logged, never shown. Without
     /// a compiled engine there is nothing to class, so the sentence is the
     /// generic one.
+    ///
+    /// The field is looked up by the name of the column. A form written
+    /// through `save` or the admin finds it under any name (`column:`,
+    /// `columns:`), because its model is known there.
     pub fn database_error(&mut self, db_err: &sea_orm::DbErr) {
+        self.report_database_error(db_err, |_| None);
+    }
+
+    /// [`database_error`](Self::database_error) for a write of `E`: a unique
+    /// violation lands on the field its column belongs to.
+    pub(crate) fn database_error_of<E: sea_orm::EntityTrait>(&mut self, db_err: &sea_orm::DbErr) {
+        self.report_database_error(db_err, crate::utils::field_name::<E>);
+    }
+
+    /// `field_of` gives the field of a column, `None` to keep the column's name.
+    #[cfg_attr(
+        not(any(feature = "sqlite", feature = "postgres", feature = "mysql")),
+        allow(unused_variables)
+    )]
+    fn report_database_error(
+        &mut self,
+        db_err: &sea_orm::DbErr,
+        field_of: impl Fn(&str) -> Option<&'static str>,
+    ) {
         if let sea_orm::DbErr::Custom(message) = db_err {
             self.errors.push(message.clone());
             return;
@@ -76,7 +99,7 @@ impl Forms {
         tracing::warn!(error = %db_err, "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::FORM_DATABASE_ERROR));
         #[cfg(any(feature = "sqlite", feature = "postgres", feature = "mysql"))]
         match classify_driver(db_err) {
-            Violation::Unique => self.push_unique(db_err),
+            Violation::Unique => self.push_unique(db_err, field_of),
             Violation::ForeignKey => self
                 .errors
                 .push(t(runique_i18n::keys::framework::forms::error::DB_FOREIGN_KEY).into_owned()),
@@ -96,14 +119,19 @@ impl Forms {
     }
 
     #[cfg(any(feature = "sqlite", feature = "postgres", feature = "mysql"))]
-    fn push_unique(&mut self, db_err: &sea_orm::DbErr) {
-        let Some(field) = unique_field(db_err) else {
+    fn push_unique(
+        &mut self,
+        db_err: &sea_orm::DbErr,
+        field_of: impl Fn(&str) -> Option<&'static str>,
+    ) {
+        let Some(column) = unique_field(db_err) else {
             self.errors.push(
                 t(runique_i18n::keys::framework::forms::error::UNIQUE_CONSTRAINT_VIOLATED)
                     .into_owned(),
             );
             return;
         };
+        let field = field_of(&column).map_or(column, str::to_string);
         if let Some(form_field) = self.fields.get_mut(&field) {
             let friendly_name = field.replace("_", " ");
             form_field.set_error(tf(

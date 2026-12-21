@@ -42,8 +42,9 @@ pub trait ModelMeta:
     /// model's own fields (`{Model}ModelForm`). The admin builds its pages from
     /// it, unless the model is registered with `ModelAdmin::with_form`.
     type Form: RuniqueForm + FormEntity<Entity = Self>;
-    /// The model's columns as the migration creates them: nullability;
-    /// default, auto_now. The entity alone doesn't know a column's default.
+    /// The model's columns as the migration creates them, each under the name
+    /// of its field: nullability, default, auto_now. The entity alone doesn't
+    /// know a column's default.
     fn schema() -> ModelSchema;
     /// Column a row is known by in the history; its key when there is none.
     const LABEL: Option<Self::Column> = None;

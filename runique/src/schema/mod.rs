@@ -24,7 +24,11 @@ pub enum OrderDir {
     Desc,
 }
 
-/// The root struct, single source of truth for the model
+/// The root struct, single source of truth for the model.
+///
+/// Its columns, keys, indexes and ordering are named after the model's fields,
+/// as the forms and the admin name them. The database's own name of a column
+/// (`column:`, `columns:`) is on the entity, `Column::X.as_str()`.
 #[derive(Debug, Clone)]
 pub struct ModelSchema {
     pub model_name: String,

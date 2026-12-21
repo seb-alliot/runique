@@ -1,8 +1,7 @@
 //! The list page of one model.
 use sea_orm::{
-    ActiveModelTrait, ColumnTrait, ColumnType, Condition, DbBackend, EntityTrait, IdenStatic,
-    Iterable, Order, PrimaryKeyToColumn, QueryFilter, QueryOrder, QuerySelect, QueryTrait, Select,
-    Value,
+    ActiveModelTrait, ColumnTrait, ColumnType, Condition, DbBackend, EntityTrait, Iterable, Order,
+    PrimaryKeyToColumn, QueryFilter, QueryOrder, QuerySelect, QueryTrait, Select, Value,
     sea_query::{Alias, Asterisk, Expr, ExprTrait, Func, StringLen, WindowStatement},
 };
 
@@ -341,14 +340,14 @@ impl<E: EntityTrait> ListConfig<E> {
 
     /// The lists of this block that name the column `name`.
     pub(super) fn lists_using(&self, name: &str) -> Vec<&'static str> {
-        let named = |cols: &[E::Column]| cols.iter().any(|c| c.as_str() == name);
+        let named = |cols: &[E::Column]| cols.iter().any(|c| c.json_key() == name);
         let mut lists = Vec::new();
 
         if named(&self.display) {
             lists.push("display");
         }
 
-        if self.actions.iter().any(|a| a.col.as_str() == name) {
+        if self.actions.iter().any(|a| a.col.json_key() == name) {
             lists.push("action");
         }
 
@@ -358,7 +357,7 @@ impl<E: EntityTrait> ListConfig<E> {
         if named(&self.sortable) {
             lists.push("sortable");
         }
-        if self.ordering.iter().any(|(c, _)| c.as_str() == name) {
+        if self.ordering.iter().any(|(c, _)| c.json_key() == name) {
             lists.push("ordering");
         }
         if let Some(search) = &self.search
@@ -376,10 +375,10 @@ impl<E: EntityTrait> ListConfig<E> {
         let mut list_error = Vec::new();
         for (field, cols) in [("links", &self.links), ("sortable", &self.sortable)] {
             for col in cols {
-                if !self.display.iter().any(|c| c.as_str() == col.as_str()) {
+                if !self.display.iter().any(|c| c.json_key() == col.json_key()) {
                     list_error.push(crate::translation::tf(
                         runique_i18n::keys::framework::build::error::ADMIN_COLUMN_NOT_IN_DISPLAY,
-                        &[field, col.as_str()],
+                        &[field, col.json_key()],
                     ));
                 }
             }
@@ -395,8 +394,8 @@ impl<E: EntityTrait> ListConfig<E> {
         }
 
         for (i, action) in self.actions.iter().enumerate() {
-            let name = action.col.as_str();
-            if E::PrimaryKey::iter().any(|k| k.into_column().as_str() == name) {
+            let name = action.col.json_key();
+            if E::PrimaryKey::iter().any(|k| k.into_column().json_key() == name) {
                 list_error.push(crate::translation::tf(
                     runique_i18n::keys::framework::build::error::ADMIN_ACTION_ON_PRIMARY_KEY,
                     &[action.label.to_string(), name.to_string()],
@@ -410,7 +409,7 @@ impl<E: EntityTrait> ListConfig<E> {
             }
             if self.actions[..i]
                 .iter()
-                .any(|a| a.col.as_str() == name && a.value == action.value)
+                .any(|a| a.col.json_key() == name && a.value == action.value)
             {
                 list_error.push(crate::translation::tf(
                     runique_i18n::keys::framework::build::error::ADMIN_ACTION_VALUE_TWICE,
@@ -436,7 +435,7 @@ impl<E: EntityTrait> ListConfig<E> {
             _ => Order::Asc,
         };
         if let Some(name) = sort_by
-            && let Some(col) = self.sortable.iter().find(|c| c.as_str() == name)
+            && let Some(col) = self.sortable.iter().find(|c| c.json_key() == name)
         {
             vec![(*col, dir)]
         } else {
@@ -465,7 +464,7 @@ impl<E: EntityTrait> ListConfig<E> {
         for col in &self.filter {
             let one_of = filters
                 .iter()
-                .filter(|(name, _)| name == col.as_str())
+                .filter(|(name, _)| name == col.json_key())
                 .fold(Condition::any(), |any, (_, value)| {
                     any.add(
                         Expr::col((E::default(), *col))

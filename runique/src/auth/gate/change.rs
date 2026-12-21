@@ -1,8 +1,6 @@
 //! The columns a gated write sets, read from a validated form: Runique's
 //! floor first, then the account's rights, then each field's own value.
-use sea_orm::{
-    ActiveModelTrait, ColumnTrait, EntityTrait, IdenStatic, Iterable, PrimaryKeyToColumn,
-};
+use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, Iterable, PrimaryKeyToColumn};
 
 use crate::{
     auth::{meta::ModelMeta, permissions::rights::ColumnRights},
@@ -45,8 +43,8 @@ pub(crate) fn changes<E: ModelMeta>(
     let mut model = <E::ActiveModel as ActiveModelTrait>::default();
     let mut errors = FieldErrors::new();
     for column in E::Column::iter() {
-        let name = column.as_str();
-        if (secrets == Secrets::Skip && E::SECRET.iter().any(|c| c.as_str() == name))
+        let name = column.json_key();
+        if (secrets == Secrets::Skip && E::SECRET.iter().any(|c| c.json_key() == name))
             || (kind == RowWrite::Update && is_primary_key::<E>(name))
         {
             continue;
@@ -126,7 +124,8 @@ pub(crate) fn replaced_files<E: EntityTrait>(
                 return None;
             };
             let unchanged = matches!(&new, Value::String(Some(text)) if *text == stored);
-            (!unchanged && !stored.trim().is_empty()).then(|| (column.as_str().to_string(), stored))
+            (!unchanged && !stored.trim().is_empty())
+                .then(|| (column.json_key().to_string(), stored))
         })
         .collect()
 }
@@ -137,14 +136,14 @@ pub(crate) fn replaced_files<E: EntityTrait>(
 #[cfg(any(feature = "admin", test))]
 pub(crate) fn type_fields<E: EntityTrait>(form: &mut Forms) {
     for column in E::Column::iter() {
-        if let Some(field) = form.fields.get_mut(column.as_str()) {
+        if let Some(field) = form.fields.get_mut(column.json_key()) {
             field.apply_column_type(column.def().get_column_type());
         }
     }
 }
 
 fn is_primary_key<E: EntityTrait>(name: &str) -> bool {
-    E::PrimaryKey::iter().any(|key| key.into_column().as_str() == name)
+    E::PrimaryKey::iter().any(|key| key.into_column().json_key() == name)
 }
 
 #[cfg(test)]

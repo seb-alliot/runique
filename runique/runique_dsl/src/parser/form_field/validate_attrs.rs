@@ -96,9 +96,10 @@ pub(super) fn validate_form_field_attrs(
             (Unique, Image | Audio | Video | Document | File | Bool) => false,
             (Unique, _) => true,
 
-            // skip / changed_from — all types
+            // skip / changed_from / column — all types
             (FormFieldAttr::Skip, _) => true,
             (ChangedFrom(_), _) => true,
+            (Column(_), _) => true,
         };
 
         if !valid {

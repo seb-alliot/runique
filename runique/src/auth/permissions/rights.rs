@@ -1,6 +1,6 @@
 //! What a user CAN do on a resource: the rights the admin's gate and the
 //! developer's own views both read.
-use sea_orm::{EntityTrait, IdenStatic, Iterable, PrimaryKeyToColumn};
+use sea_orm::{ColumnTrait, EntityTrait, Iterable, PrimaryKeyToColumn};
 
 use crate::auth::{
     constants::resource_key::FRAMEWORK_KEYS,
@@ -198,8 +198,8 @@ impl ReadableColumns {
         cols.iter()
             .copied()
             .filter(|c| {
-                E::PrimaryKey::iter().any(|k| k.into_column().as_str() == c.as_str())
-                    || self.allows(c.as_str())
+                E::PrimaryKey::iter().any(|k| k.into_column().json_key() == c.json_key())
+                    || self.allows(c.json_key())
             })
             .collect()
     }

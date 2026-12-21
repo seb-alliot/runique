@@ -2,8 +2,8 @@
 use std::marker::PhantomData;
 
 use sea_orm::{
-    ColumnTrait, DbErr, FromQueryResult, IdenStatic, Iterable, PaginatorTrait, PrimaryKeyToColumn,
-    QueryFilter, QueryResult, QuerySelect,
+    ColumnTrait, DbErr, FromQueryResult, Iterable, PaginatorTrait, PrimaryKeyToColumn, QueryFilter,
+    QueryResult, QuerySelect,
 };
 use serde_json::Value;
 
@@ -20,7 +20,7 @@ use crate::{
     },
     forms::{FormEntity, RuniqueForm, constants::FORM_NAME_KEY, form::Forms},
     security::constants::CSRF_TOKEN_KEY,
-    utils::aliases::ADb,
+    utils::{aliases::ADb, by_field_name},
 };
 
 /// `columns` with those holding a date or a time last, each group in its order.
@@ -167,11 +167,11 @@ where
             return self;
         }
         let shown = E::Column::iter().filter(|c| {
-            let name = c.as_str();
+            let name = c.json_key();
             if E::IS_ACCOUNT_TABLE {
                 ["username", "email", "is_active"].contains(&name)
             } else {
-                !E::SECRET.iter().any(|s| s.as_str() == name)
+                !E::SECRET.iter().any(|s| s.json_key() == name)
             }
         });
         self.list = self.list.display(time_columns_last(shown));
@@ -214,7 +214,7 @@ where
             // A rank and the activation have their own rules (the rank rule,
             // `activated_at`): never a grouped action.
             for name in RANK_FLAGS.iter().chain(["is_active"].iter()) {
-                if self.list.actions.iter().any(|a| a.col.as_str() == *name) {
+                if self.list.actions.iter().any(|a| a.col.json_key() == *name) {
                     errors.push(crate::translation::tf(
                         runique_i18n::keys::framework::build::error::ADMIN_ACTION_OWN_RULES,
                         &[name],
@@ -231,7 +231,7 @@ where
             }
         }
         for secret in E::SECRET {
-            let name = secret.as_str();
+            let name = secret.json_key();
             for list in self
                 .list
                 .lists_using(name)
@@ -248,14 +248,14 @@ where
         // Without `.form()`, every field of the model's form is written: the
         // action only has to stay off what `.form()` would freeze.
         for action in &self.list.actions {
-            let name = action.col.as_str();
+            let name = action.col.json_key();
             if !self.form.is_empty() && !self.form.writable_on_edit(name) {
                 errors.push(crate::translation::tf(
                     runique_i18n::keys::framework::build::error::ADMIN_ACTION_NOT_WRITTEN_ON_EDIT,
                     &[action.label.to_string(), name.to_string()],
                 ));
             }
-            if E::OWNER.is_some_and(|owner| owner.as_str() == name) {
+            if E::OWNER.is_some_and(|owner| owner.json_key() == name) {
                 errors.push(crate::translation::tf(
                     runique_i18n::keys::framework::build::error::ADMIN_ACTION_ON_OWNER,
                     &[action.label.to_string(), name.to_string()],
@@ -269,7 +269,7 @@ where
         let mut model_form = crate::forms::Forms::new("");
         <F as crate::forms::FormAccess>::register_fields(&mut model_form);
         for col in self.form.field_columns() {
-            let name = col.as_str();
+            let name = col.json_key();
             match model_form.fields.get(name) {
                 None if self.custom_form => errors.push(crate::translation::tf(
                     runique_i18n::keys::framework::build::error::ADMIN_FIELD_NOT_IN_CUSTOM_FORM,
@@ -297,7 +297,7 @@ where
                 if name == CSRF_TOKEN_KEY || name == FORM_NAME_KEY {
                     continue;
                 }
-                let Some(col) = E::Column::iter().find(|c| c.as_str() == name) else {
+                let Some(col) = E::Column::iter().find(|c| c.json_key() == name) else {
                     if !E::LISTS.contains(&name) {
                         errors.push(crate::translation::tf(
                             runique_i18n::keys::framework::build::error::ADMIN_WITH_FORM_UNKNOWN,
@@ -306,7 +306,7 @@ where
                     }
                     continue;
                 };
-                if E::SECRET.iter().any(|s| s.as_str() == name) {
+                if E::SECRET.iter().any(|s| s.json_key() == name) {
                     errors.push(crate::translation::tf(
                         runique_i18n::keys::framework::build::error::ADMIN_WITH_FORM_SECRET,
                         &[name],
@@ -335,14 +335,14 @@ where
                 || col.ignored
                 || (E::IS_ACCOUNT_TABLE && name == "password")
                 // The gate sets it to the account creating the row.
-                || E::OWNER.is_some_and(|owner| owner.as_str() == name)
+                || E::OWNER.is_some_and(|owner| owner.json_key() == name)
         };
 
         if self.custom_form {
             for col in E::schema().columns {
                 let name = col.name.as_str();
                 // A secret column is never the form's to fill.
-                let secret = E::SECRET.iter().any(|s| s.as_str() == name);
+                let secret = E::SECRET.iter().any(|s| s.json_key() == name);
                 if !secret && !filled_elsewhere(&col) && !model_form.fields.contains_key(name) {
                     errors.push(crate::translation::tf(
                         runique_i18n::keys::framework::build::error::ADMIN_WITH_FORM_MISSING_REQUIRED,
@@ -358,7 +358,7 @@ where
                 if filled_elsewhere(&col) || self.form.writable_on_create(name) {
                     continue;
                 }
-                if E::SECRET.iter().any(|s| s.as_str() == name) {
+                if E::SECRET.iter().any(|s| s.json_key() == name) {
                     errors.push(crate::translation::tf(
                         runique_i18n::keys::framework::build::error::ADMIN_SECRET_REQUIRED,
                         &[name],
@@ -425,21 +425,25 @@ where
                 if let Some(fields) = row.fields.as_object_mut() {
                     fields.remove(TOTAL);
                 }
-                row.fields
+                by_field_name::<E>(row.fields)
             })
             .collect();
 
         let keys: Vec<&str> = E::PrimaryKey::iter()
-            .map(|k| k.into_column().as_str())
+            .map(|k| k.into_column().json_key())
             .collect();
 
         let columns = list
             .display_columns()
             .iter()
-            .map(|c| c.as_str())
+            .map(|c| c.json_key())
             .filter(|name| !keys.contains(name))
             .collect();
-        let sortable = list.sortable_columns().iter().map(|c| c.as_str()).collect();
+        let sortable = list
+            .sortable_columns()
+            .iter()
+            .map(|c| c.json_key())
+            .collect();
         let mut filters = Vec::new();
         for col in list.filter_columns() {
             let size = list.filter_page_size(query, site_filter_size);
@@ -448,7 +452,7 @@ where
                     .into_tuple::<String>()
                     .all(&**db)
             };
-            let mut filter_page = query.filter_page(col.as_str());
+            let mut filter_page = query.filter_page(col.json_key());
             let mut values = fetch(filter_page).await?;
             // A page past the last (an old link, values gone since): the
             // first page instead of an empty group with no way back.
@@ -459,7 +463,7 @@ where
             let has_next = values.len() as u64 > size;
             values.truncate(usize::try_from(size).unwrap_or(usize::MAX));
             filters.push(ListFilter {
-                column: col.as_str(),
+                column: col.json_key(),
                 values,
                 page: filter_page,
                 size,
@@ -490,13 +494,14 @@ where
             return Ok(None);
         };
         let columns = proof.readable().preserve::<E>(&self.detail_columns());
-        E::find_by_id(id.clone())
+        let row = E::find_by_id(id.clone())
             .filter(proof.conditions())
             .select_only()
             .columns(columns)
             .into_json()
             .one(&**db)
-            .await
+            .await?;
+        Ok(row.map(by_field_name::<E>))
     }
 }
 
@@ -510,7 +515,7 @@ where
     pub(crate) fn detail_columns(&self) -> Vec<E::Column> {
         let mut columns: Vec<E::Column> = self.list.display_columns().to_vec();
         for col in self.form_columns() {
-            if !columns.iter().any(|c| c.as_str() == col.as_str()) {
+            if !columns.iter().any(|c| c.json_key() == col.json_key()) {
                 columns.push(col);
             }
         }
@@ -524,9 +529,9 @@ where
             return self.form.read_columns();
         }
         E::Column::iter()
-            .filter(|c| !E::SECRET.iter().any(|s| s.as_str() == c.as_str()))
+            .filter(|c| !E::SECRET.iter().any(|s| s.json_key() == c.json_key()))
             // Bumped by the framework to revoke sessions: nothing to read or edit.
-            .filter(|c| !(E::IS_ACCOUNT_TABLE && c.as_str() == "session_version"))
+            .filter(|c| !(E::IS_ACCOUNT_TABLE && c.json_key() == "session_version"))
             .collect()
     }
 
@@ -544,7 +549,7 @@ where
             form,
             // A list field has no column: it is shown by its name, when the
             // gate lets it be read (`lists`).
-            |name| readable.iter().any(|c| c.as_str() == name) || lists.contains(&name),
+            |name| readable.iter().any(|c| c.json_key() == name) || lists.contains(&name),
             |name| {
                 columns.can_update(name)
                     && (self.form.is_empty() || self.form.writable_on_edit(name))
@@ -584,7 +589,7 @@ where
                 self.form
                     .field_columns()
                     .iter()
-                    .position(|c| c.as_str() == name)
+                    .position(|c| c.json_key() == name)
             };
             form.fields
                 .sort_by(|a, _, b, _| position(a).cmp(&position(b)));
@@ -1773,5 +1778,91 @@ mod tests {
         let grid = ModelAdmin::<article::Entity>::new().grid_columns();
         assert!(grid.contains(&"title"), "{grid:?}");
         assert!(!grid.contains(&"genres"), "{grid:?}");
+    }
+
+    /// A model whose columns have other names than its fields.
+    // `model!` also writes `Guild::objects`, which these tests don't use.
+    #[allow(dead_code)]
+    mod guild {
+        use runique::prelude::*;
+
+        model! {
+            Guild,
+            table: "admin_guilds",
+            columns: camelCase,
+            pk: guild_id => Pk,
+            {
+                access_type: text [required],
+                kind: text [required, column: "type"],
+            }
+        }
+    }
+
+    /// The list and the row's page read the columns by their name in the
+    /// database, and give, sort and filter them by the name of the field.
+    #[tokio::test]
+    async fn the_pages_name_a_column_after_its_field() {
+        use sea_orm::{ActiveModelTrait, ConnectionTrait, Schema, Set};
+
+        use crate::{
+            admin::builder::registered::RegisteredModel,
+            auth::gate::test_support::fixtures::as_rank,
+        };
+
+        let conn = sea_orm::Database::connect("sqlite::memory:").await.unwrap();
+        let schema = Schema::new(sea_orm::DatabaseBackend::Sqlite);
+        conn.execute(&schema.create_table_from_entity(guild::Entity))
+            .await
+            .unwrap();
+        let mut keys = Vec::new();
+        for (access, kind) in [("OPEN", "A"), ("CLOSED", "B"), ("OPEN", "C")] {
+            let row = guild::ActiveModel {
+                access_type: Set(access.into()),
+                kind: Set(kind.into()),
+                ..Default::default()
+            }
+            .insert(&conn)
+            .await
+            .unwrap();
+            keys.push(row.guild_id);
+        }
+        let db = crate::utils::aliases::ADb::from_connection(conn);
+
+        let admin = ModelAdmin::<guild::Entity>::new().list(|l| {
+            l.display([guild::Column::AccessType, guild::Column::Kind])
+                .sortable([guild::Column::Kind])
+                .filter([guild::Column::AccessType])
+        });
+        assert_eq!(admin.validate(), Ok(()));
+        assert_eq!(admin.grid_columns(), ["access_type", "kind"]);
+
+        let boss = as_rank(32, Rang::Dirigeant);
+        let ctx = GateCtx {
+            db: &db,
+            user: &boss,
+        };
+        let proof = authorize_list::<guild::Entity>(&ctx).unwrap();
+        let query = ListQuery {
+            sort_by: Some("kind".into()),
+            sort_dir: Some("desc".into()),
+            filters: vec![("access_type".into(), "OPEN".into())],
+            ..Default::default()
+        };
+        let page = admin.fetch_list(&db, &proof, &query, 25, 10).await.unwrap();
+        assert_eq!(page.columns, ["access_type", "kind"]);
+        assert_eq!(page.sortable, ["kind"]);
+        assert_eq!(page.filters[0].column, "access_type");
+        assert_eq!(page.filters[0].values, ["CLOSED", "OPEN"]);
+        let kinds: Vec<_> = page.rows.iter().map(|row| row["kind"].clone()).collect();
+        assert_eq!(kinds, ["C", "A"], "filtered, then sorted");
+        assert_eq!(page.rows[0]["access_type"], "OPEN");
+        assert_eq!(page.rows[0]["guild_id"], serde_json::json!(keys[2]));
+
+        let proof = authorize_view::<guild::Entity>(&ctx, keys[1].clone()).unwrap();
+        let entry = admin.fetch_detail(&db, &proof).await.unwrap().unwrap();
+        assert_eq!(
+            entry,
+            serde_json::json!({ "guild_id": keys[1], "access_type": "CLOSED", "kind": "B" })
+        );
     }
 }

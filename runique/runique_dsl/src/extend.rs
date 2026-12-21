@@ -7,7 +7,7 @@ use syn::{
 };
 
 use crate::{
-    ast::{EnumDef, FormFieldDecl},
+    ast::{EnumDef, FormFieldAttr, FormFieldDecl},
     message::say,
     parser::enum_default::validate_enum_defaults,
 };
@@ -78,6 +78,18 @@ impl Parse for ExtendDsl {
                 return Err(syn::Error::new(
                     field.name.span(),
                     say(error::EXTEND_LIST_FIELD, &[]),
+                ));
+            }
+            // The table is Runique's own: its columns keep the names of the
+            // fields.
+            if field
+                .attrs
+                .iter()
+                .any(|a| matches!(a, FormFieldAttr::Column(_)))
+            {
+                return Err(syn::Error::new(
+                    field.name.span(),
+                    say(error::EXTEND_COLUMN, &[&field.name]),
                 ));
             }
             fields.push(field);
@@ -153,5 +165,12 @@ mod tests {
     fn misplaced_keywords_are_refused() {
         assert!(parse(r#"tbl: "eihwaz_users", fields: { bio: text }"#).is_err());
         assert!(parse(r#"table: "eihwaz_users", columns: { bio: text }"#).is_err());
+    }
+
+    #[test]
+    fn a_column_name_is_refused_on_framework_tables() {
+        assert!(
+            parse(r#"table: "eihwaz_users", fields: { bio: text [column: "about"] }"#).is_err()
+        );
     }
 }

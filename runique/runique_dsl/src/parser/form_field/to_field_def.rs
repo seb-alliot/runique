@@ -141,6 +141,7 @@ pub fn form_field_to_field_def(ff: &FormFieldDecl) -> FieldDef {
 
     FieldDef {
         name: ff.name.clone(),
+        column: ff.column(),
         field_type: ff.field_type,
         enum_ref,
         options,

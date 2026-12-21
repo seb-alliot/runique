@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use sea_orm::{
-    ActiveModelTrait, ActiveValue, ColumnTrait, ConnectionTrait, DbErr, EntityTrait, IdenStatic,
+    ActiveModelTrait, ActiveValue, ColumnTrait, ConnectionTrait, DbErr, EntityTrait,
     IntoActiveModel, Iterable, ModelTrait, PrimaryKeyToColumn, QueryFilter, TransactionTrait,
     Value, sea_query::sea_value_to_json_value,
 };
@@ -131,7 +131,7 @@ pub(in crate::auth::gate) fn still_responsable() -> DbErr {
 /// Whether `model` turns an account inactive.
 fn deactivates<E: ModelMeta>(model: &E::ActiveModel) -> bool {
     E::Column::iter()
-        .find(|c| c.as_str() == "is_active")
+        .find(|c| c.json_key() == "is_active")
         .is_some_and(|c| matches!(model.get(c), ActiveValue::Set(Value::Bool(Some(false)))))
 }
 
@@ -430,13 +430,13 @@ where
     let gate = GateCtx { db, user };
     let rights = user.rights_on(E::KEY);
     if let BulkChange::Set(col, _) = change {
-        let name = col.as_str();
+        let name = col.json_key();
         // The same floor as a form: a secret, the key, a column not ticked
         // for update, the owner through `_own` alone.
-        if E::SECRET.iter().any(|s| s.as_str() == name)
-            || E::PrimaryKey::iter().any(|k| k.into_column().as_str() == name)
+        if E::SECRET.iter().any(|s| s.json_key() == name)
+            || E::PrimaryKey::iter().any(|k| k.into_column().json_key() == name)
             || !rights.columns.can_update(name)
-            || (!rights.crud.has(Crud::Update) && E::OWNER.is_some_and(|o| o.as_str() == name))
+            || (!rights.crud.has(Crud::Update) && E::OWNER.is_some_and(|o| o.json_key() == name))
         {
             return Err(refused(Refusal::new(RefusalReason::NoRight)));
         }
@@ -510,8 +510,8 @@ where
 fn set_unknown_passwords<E: ModelMeta>(model: &mut E::ActiveModel) -> Result<(), DbErr> {
     let schema = E::schema();
     for column in E::Column::iter() {
-        let name = column.as_str();
-        let added = E::SECRET.iter().any(|s| s.as_str() == name) && is_required(&schema, name);
+        let name = column.json_key();
+        let added = E::SECRET.iter().any(|s| s.json_key() == name) && is_required(&schema, name);
         if name == "password" || added {
             let unknown = format!("{}{}", uuid::Uuid::new_v4(), uuid::Uuid::new_v4());
             let hash = crate::security::password::hash(&unknown).map_err(DbErr::Custom)?;
@@ -539,10 +539,10 @@ fn is_required(schema: &crate::schema::ModelSchema, name: &str) -> bool {
 fn missing_required<E: ModelMeta>(model: &E::ActiveModel) -> Result<(), FieldErrors> {
     let schema = E::schema();
     let missing: FieldErrors = E::Column::iter()
-        .filter(|column| is_required(&schema, column.as_str()) && model.get(*column).is_not_set())
+        .filter(|column| is_required(&schema, column.json_key()) && model.get(*column).is_not_set())
         .map(|column| {
             (
-                column.as_str().to_string(),
+                column.json_key().to_string(),
                 t(runique_i18n::keys::framework::forms::error::REQUIRED).into_owned(),
             )
         })
@@ -574,7 +574,7 @@ fn key_of<E: ModelMeta>(row: &E::Model) -> String {
 /// when there is none, it is NULL or empty, or it is a secret.
 fn label_of<E: ModelMeta>(row: &E::Model) -> String {
     E::LABEL
-        .filter(|column| !E::SECRET.iter().any(|s| s.as_str() == column.as_str()))
+        .filter(|column| !E::SECRET.iter().any(|s| s.json_key() == column.json_key()))
         .map(|column| row.get(column))
         .filter(|value| *value != value.as_null())
         .map(|value| shown(&value))
@@ -598,7 +598,7 @@ fn summary<E: ModelMeta>(
         let before = old.get(column);
         if before != new {
             diff.insert(
-                column.as_str().to_string(),
+                column.json_key().to_string(),
                 serde_json::json!({ "old": shown(&before), "new": shown(&new) }),
             );
         }
@@ -792,7 +792,7 @@ mod tests {
     fn all_columns<C: ColumnTrait>() -> Vec<ColumnRight> {
         C::iter()
             .map(|c| ColumnRight {
-                colonne: IdenStatic::as_str(&c).into(),
+                colonne: sea_orm::IdenStatic::as_str(&c).into(),
                 can_read: true,
                 can_create: true,
                 can_update: true,
@@ -857,7 +857,7 @@ mod tests {
             register(&mut form, name);
         }
         for column in E::Column::iter() {
-            if let Some(field) = form.fields.get_mut(IdenStatic::as_str(&column)) {
+            if let Some(field) = form.fields.get_mut(sea_orm::IdenStatic::as_str(&column)) {
                 field.apply_column_type(column.def().get_column_type());
             }
         }

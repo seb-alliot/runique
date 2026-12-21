@@ -481,3 +481,158 @@ async fn a_locked_list_field_is_not_written() {
     .await;
     assert_eq!(the_shelf(&db).await.1, [Genre::Policier]);
 }
+
+/// A model whose columns have other names than its fields: `accessType`,
+/// and `type` for `kind`.
+// `model!` also writes `Guild::objects`, which this test doesn't use.
+#[cfg(feature = "admin")]
+#[allow(dead_code)]
+mod guild {
+    use runique::prelude::*;
+
+    model! {
+        Guild,
+        table: "gate_guilds",
+        columns: camelCase,
+        pk: guild_id => Pk,
+        {
+            access_type: text [required, unique],
+            kind: text [nullable, column: "type"],
+        }
+    }
+}
+
+#[cfg(feature = "admin")]
+async fn guild_db() -> ADb {
+    use sea_orm::{
+        ConnectionTrait, Schema,
+        sea_query::{Alias, Index},
+    };
+    let conn = sea_orm::Database::connect("sqlite::memory:").await.unwrap();
+    let schema = Schema::new(sea_orm::DatabaseBackend::Sqlite);
+    conn.execute(&schema.create_table_from_entity(guild::Entity))
+        .await
+        .unwrap();
+    // By its name in the database, as the migration writes it.
+    conn.execute(
+        &Index::create()
+            .unique()
+            .name("gate_guilds_accessType_key")
+            .table(Alias::new("gate_guilds"))
+            .col(Alias::new("accessType"))
+            .to_owned(),
+    )
+    .await
+    .unwrap();
+    // Every gated write leaves its history row in the same transaction.
+    conn.execute(&crate::auth::migrations_table::create_eihwaz_history_table())
+        .await
+        .unwrap();
+    ADb::from_connection(conn)
+}
+
+/// The model's own form, written as `user`; `target` is the row in the URL,
+/// under the name of the key's field.
+#[cfg(feature = "admin")]
+fn guild_form(
+    user: crate::auth::current_user::CurrentUser,
+    target: Option<&str>,
+    values: &[(&str, &str)],
+) -> guild::Form {
+    let mut forms = Forms::new("");
+    <guild::Form as FormAccess>::register_fields(&mut forms);
+    crate::auth::gate::change::type_fields::<guild::Entity>(&mut forms);
+    forms.save_mode = SaveMode::Gated { user };
+    if let Some(id) = target {
+        forms.set_name("guild");
+        forms.path_params.insert(
+            crate::forms::data::save::row_param("guild", "guild_id"),
+            id.to_string(),
+        );
+    }
+    for (name, value) in values {
+        forms.add_value(name, value);
+    }
+    <guild::Form as FormAccess>::from_form(forms)
+}
+
+/// Forms and history go by the names of the fields, the table by those of its
+/// columns.
+#[cfg(feature = "admin")]
+#[tokio::test]
+async fn a_gated_form_writes_columns_named_otherwise() {
+    use serde_json::json;
+
+    let db = guild_db().await;
+    let form = guild_form(boss(), None, &[("access_type", "OPEN"), ("kind", "GAME")]);
+    let created = gated_write(form, SaveAction::Save, &db).await;
+    assert!(created.is_ok(), "created");
+    let row = guild::Entity::find().one(&*db).await.unwrap().unwrap();
+    assert_eq!(row.access_type, "OPEN");
+    assert_eq!(row.kind.as_deref(), Some("GAME"));
+
+    let id = row.guild_id.to_string();
+    let form = guild_form(
+        boss(),
+        Some(&id),
+        &[("access_type", "CLOSED"), ("kind", "GAME")],
+    );
+    let updated = gated_write(form, SaveAction::Save, &db).await;
+    assert!(updated.is_ok(), "updated");
+    let rows = guild::Entity::find().all(&*db).await.unwrap();
+    assert_eq!(rows.len(), 1, "the key in the URL is read: no second row");
+    assert_eq!(rows[0].access_type, "CLOSED");
+
+    let last = history(&db).await.pop().unwrap();
+    assert_eq!(
+        last,
+        (
+            "update".to_string(),
+            Some(json!({ "access_type": { "old": "OPEN", "new": "CLOSED" } }))
+        )
+    );
+}
+
+/// The database names its column in the error; the form shows it on the field.
+#[cfg(feature = "admin")]
+#[tokio::test]
+async fn a_value_taken_shows_on_the_field_of_its_column() {
+    let db = guild_db().await;
+    let first = guild_form(boss(), None, &[("access_type", "OPEN")]);
+    assert!(gated_write(first, SaveAction::Save, &db).await.is_ok());
+
+    let second = guild_form(boss(), None, &[("access_type", "OPEN")]);
+    let Err(refused) = gated_write(second, SaveAction::Save, &db).await else {
+        panic!("the value is taken");
+    };
+    let forms = refused.forms();
+    assert!(forms.fields["access_type"].error().is_some());
+    assert!(forms.errors.is_empty(), "{:?}", forms.errors);
+}
+
+/// A right is given on the name of the field.
+#[cfg(feature = "admin")]
+#[tokio::test]
+async fn a_right_on_a_field_opens_its_column_only() {
+    use crate::auth::permissions::{ColumnRight, Permission};
+
+    let db = guild_db().await;
+    let mut right = Permission::zeroed("gate_guilds".to_string());
+    right.can_create = true;
+    right.can_read = true;
+    right.colonnes = vec![ColumnRight {
+        colonne: "access_type".to_string(),
+        can_read: true,
+        can_create: true,
+        can_update: false,
+    }];
+    let mut user = delegate(&[]);
+    user.droits = vec![right];
+
+    let form = guild_form(user, None, &[("access_type", "OPEN"), ("kind", "GAME")]);
+    let created = gated_write(form, SaveAction::Save, &db).await;
+    assert!(created.is_ok(), "created");
+    let row = guild::Entity::find().one(&*db).await.unwrap().unwrap();
+    assert_eq!(row.access_type, "OPEN");
+    assert_eq!(row.kind, None, "not ticked: left out");
+}

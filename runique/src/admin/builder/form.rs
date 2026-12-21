@@ -1,4 +1,4 @@
-use sea_orm::{EntityTrait, IdenStatic};
+use sea_orm::{ColumnTrait, EntityTrait};
 
 #[doc = include_str!("../../../doc-tests/admin/form_config.md")]
 pub struct FormConfig<E: EntityTrait> {
@@ -26,24 +26,24 @@ impl<E: EntityTrait> FormConfig<E> {
     }
 
     pub(super) fn has_field(&self, name: &str) -> bool {
-        self.fields.iter().any(|c| c.as_str() == name)
+        self.fields.iter().any(|c| c.json_key() == name)
     }
 
     /// What  a create form writes: in `fields`, not `readonly`.
     pub(super) fn writable_on_create(&self, name: &str) -> bool {
-        self.has_field(name) && !self.readonly.iter().any(|c| c.as_str() == name)
+        self.has_field(name) && !self.readonly.iter().any(|c| c.json_key() == name)
     }
 
     /// what an edit writes: the create ones, minus those frozen after creation.
     pub(super) fn writable_on_edit(&self, name: &str) -> bool {
-        self.writable_on_create(name) && !self.create_only.iter().any(|c| c.as_str() == name)
+        self.writable_on_create(name) && !self.create_only.iter().any(|c| c.json_key() == name)
     }
 
     /// The label declared for the column `name`, if any.
     pub(super) fn label_of(&self, name: &str) -> Option<&str> {
         self.labels
             .iter()
-            .find(|(c, _)| c.as_str() == name)
+            .find(|(c, _)| c.json_key() == name)
             .map(|(_, label)| label.as_str())
     }
 
@@ -91,13 +91,13 @@ impl<E: EntityTrait> FormConfig<E> {
         if self.has_field(name) {
             lists.push("fields");
         }
-        if self.readonly.iter().any(|c| c.as_str() == name) {
+        if self.readonly.iter().any(|c| c.json_key() == name) {
             lists.push("readonly");
         }
-        if self.create_only.iter().any(|c| c.as_str() == name) {
+        if self.create_only.iter().any(|c| c.json_key() == name) {
             lists.push("create_only")
         }
-        if self.labels.iter().any(|(c, _)| c.as_str() == name) {
+        if self.labels.iter().any(|(c, _)| c.json_key() == name) {
             lists.push("labels");
         }
         lists
@@ -110,28 +110,28 @@ impl<E: EntityTrait> FormConfig<E> {
             ("create_only", &self.create_only),
         ] {
             for col in cols {
-                if !self.fields.iter().any(|c| c.as_str() == col.as_str()) {
+                if !self.fields.iter().any(|c| c.json_key() == col.json_key()) {
                     form_error.push(crate::translation::tf(
                         runique_i18n::keys::framework::build::error::ADMIN_FIELD_NOT_IN_FIELDS,
-                        &[col.as_str(), field],
+                        &[col.json_key(), field],
                     ));
                 }
             }
         }
 
         for col in &self.create_only {
-            if self.readonly.iter().any(|c| c.as_str() == col.as_str()) {
+            if self.readonly.iter().any(|c| c.json_key() == col.json_key()) {
                 form_error.push(crate::translation::tf(
                     runique_i18n::keys::framework::build::error::ADMIN_FIELD_READONLY_AND_CREATE_ONLY,
-                    &[col.as_str()],
+                    &[col.json_key()],
                 ));
             }
         }
         for (col, _) in &self.labels {
-            if !self.fields.iter().any(|c| c.as_str() == col.as_str()) {
+            if !self.fields.iter().any(|c| c.json_key() == col.json_key()) {
                 form_error.push(crate::translation::tf(
                     runique_i18n::keys::framework::build::error::ADMIN_LABEL_NOT_IN_FIELDS,
-                    &[col.as_str()],
+                    &[col.json_key()],
                 ));
             }
         }

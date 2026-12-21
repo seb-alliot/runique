@@ -118,6 +118,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+* **The columns of a model can have other names than its fields**: `columns: camelCase` (or `snake_case`), written after `table:`, names every column of the model, and `[column: "type"]` the one of a single field. A project can take over an existing database without renaming its columns. Both are optional, and only the SQL changes: forms, admin, rights and relations keep the name of the field. See [Naming the columns](/docs/en/model/dsl).
 * **`csrf_exempt` accepts the patterns of the routes**: `/votes/{site_id}` exempts one segment, `/hooks/{*path}` all that follows. A path written as it is still exempts only itself. A path with a `.` or `..` segment is never exempted by a pattern.
 * **`subprocess` forwards WebSockets**: `Upstream::websockets()`, or `.websockets()` in `with_subprocess`. Refused without this call, as before. The program must check their `Origin` header itself.
 * **An index of `meta` can be given a name**: `unique_together: [(a, b) as "name"]`, and the same in `indexes`. The name built from the table and the columns could go over 63 characters, which `makemigrations` refuses, with no way out but renaming the table or a column. Changing the columns or the uniqueness of an index while keeping its name drops it and creates it again.

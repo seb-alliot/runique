@@ -10,7 +10,9 @@ use crate::model::{
 // ── FK in generate_schema ───────────────────────────────────
 
 /// `PRIMARY_KEY` and `schema()` of a model: its `ModelSchema`, with its primary
-/// key, its columns, its foreign keys and its meta.
+/// key, its columns, its foreign keys and its meta. All of them by the name of
+/// the field, which the forms and the admin use: only the entity and the
+/// migrations know a column named otherwise (`column:`, `columns:`).
 pub fn generate_schema(model: &ModelInput) -> TokenStream2 {
     let name = &model.name;
     let table = &model.table;
@@ -38,9 +40,9 @@ pub fn generate_schema(model: &ModelInput) -> TokenStream2 {
         .unzip();
 
     quote! {
-        /// The primary key's column: the database sets it, `#[form]` refuses it.
+        /// The primary key's field: the database sets it, `#[form]` refuses it.
         pub const PRIMARY_KEY: &str = #pk_name;
-        /// The names of the table's columns, as the model declares them: a
+        /// The model's fields that have a column, by the name of the field: a
         /// relation of another model that goes through one of them checks
         /// it here, at compile time.
         pub const COLUMNS: &[&str] = &[#(#column_names),*];
@@ -86,7 +88,7 @@ fn generate_foreign_keys(model: &ModelInput) -> Vec<TokenStream2> {
                 .foreign_key(
                     ::runique::schema::ForeignKeyDef::new(#via)
                         .references(::sea_orm::EntityName::table_name(&#entity))
-                        .to_column(::sea_orm::IdenStatic::as_str(&#pk_column))
+                        .to_column(::sea_orm::ColumnTrait::json_key(&#pk_column))
                         .on_delete(#on_delete)
                         .on_update(#on_update)
                 )

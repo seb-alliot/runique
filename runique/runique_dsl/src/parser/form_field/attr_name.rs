@@ -26,5 +26,6 @@ pub(super) fn attr_name_str(attr: &FormFieldAttr) -> &'static str {
         FormFieldAttr::Label(_) => "label",
         FormFieldAttr::Skip => "skip",
         FormFieldAttr::ChangedFrom(_) => "changed_from",
+        FormFieldAttr::Column(_) => "column",
     }
 }

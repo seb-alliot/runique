@@ -14,7 +14,7 @@ use super::{
 use crate::{
     ast::{FormFieldAttr, FormFieldDecl, FormFieldType, PkType},
     message::say,
-    parser::sql_identifier::validate_changed_from,
+    parser::sql_identifier::{validate_changed_from, validate_column_name},
 };
 
 impl Parse for FormFieldDecl {
@@ -204,6 +204,12 @@ impl Parse for FormFieldDecl {
                         let s: LitStr = attrs_content.parse()?;
                         validate_changed_from(&s)?;
                         FormFieldAttr::ChangedFrom(s.value())
+                    }
+                    "column" => {
+                        attrs_content.parse::<Token![:]>()?;
+                        let s: LitStr = attrs_content.parse()?;
+                        validate_column_name(&s)?;
+                        FormFieldAttr::Column(s.value())
                     }
                     other => {
                         return Err(syn::Error::new(
