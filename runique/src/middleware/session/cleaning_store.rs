@@ -2,8 +2,8 @@
 use std::{
     collections::HashMap,
     sync::{
-        Arc,
-        atomic::{AtomicUsize, Ordering},
+        Arc, Mutex, MutexGuard, PoisonError,
+        atomic::{AtomicBool, AtomicUsize, Ordering},
     },
 };
 
@@ -11,7 +11,7 @@ use async_trait::async_trait;
 #[cfg(feature = "orm")]
 use chrono::{DateTime, NaiveDateTime, Utc};
 use serde_json::Value;
-use tokio::{sync::Mutex, time::Duration};
+use tokio::time::Duration;
 use tower_sessions::{
     SessionStore,
     cookie::time::OffsetDateTime,
@@ -37,6 +37,10 @@ const HIGH_WATERMARK_DEFAULT: usize = 256 * 1024 * 1024; // 256 MB
 
 /// Alerts in logs if a session record exceeds this size.
 const MAX_SESSION_RECORD_SIZE: usize = 50 * 1024; // 50 KB
+
+/// Locks the sessions are split over. Two requests only wait for each other
+/// when their sessions fall under the same one.
+const SHARDS: usize = 64;
 
 // ═══════════════════════════════════════════════════════════════
 // Internal helpers
@@ -87,20 +91,91 @@ fn user_of(record: &Record, ctx: &'static str) -> Option<Pk> {
     serde_json::from_value::<Pk>(value.clone()).trace(crate::log::log_level!(session.store), ctx)
 }
 
-/// Removes the records `gone` picks, and returns the bytes they held.
-fn remove_where(records: &mut HashMap<Id, Record>, gone: impl Fn(&Id, &Record) -> bool) -> usize {
-    let ids: Vec<Id> = records
-        .iter()
-        .filter(|(id, record)| gone(id, record))
-        .map(|(id, _)| *id)
-        .collect();
-    let mut freed = 0usize;
-    for id in ids {
-        if let Some(record) = records.remove(&id) {
-            freed = freed.saturating_add(estimate_size(&record));
+/// A record and its estimated size, worked out once when it is stored.
+struct Kept {
+    record: Record,
+    size: usize,
+}
+
+type Shard = HashMap<Id, Kept>;
+
+/// The sessions, split by id over `SHARDS` locks. No lock is ever held across
+/// an `.await`: every method takes one, does its work and gives it back.
+struct Shards([Mutex<Shard>; SHARDS]);
+
+impl Shards {
+    fn new() -> Self {
+        Self(std::array::from_fn(|_| Mutex::new(HashMap::new())))
+    }
+
+    /// The locked shard `id` falls under. Ids are drawn at random, so their
+    /// remainder spreads them evenly. A panic under a lock leaves the map
+    /// whole (each change is one insert or one removal): it is used as is.
+    fn of(&self, id: &Id) -> MutexGuard<'_, Shard> {
+        let index = id.0.rem_euclid(SHARDS as i128) as usize;
+        self.0[index].lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The record `id` when it hasn't expired.
+    fn unexpired(&self, id: &Id) -> Option<Record> {
+        self.of(id)
+            .get(id)
+            .filter(|kept| kept.record.expiry_date > OffsetDateTime::now_utc())
+            .map(|kept| kept.record.clone())
+    }
+
+    /// Whether the record `id` is kept and satisfies `test`.
+    fn has(&self, id: &Id, test: impl FnOnce(&Record) -> bool) -> bool {
+        self.of(id).get(id).is_some_and(|kept| test(&kept.record))
+    }
+
+    /// Stores `record` under an id nothing else holds, drawing another one
+    /// while it is taken.
+    fn insert_new(&self, record: &mut Record, size: usize) {
+        loop {
+            let mut shard = self.of(&record.id);
+            if !shard.contains_key(&record.id) {
+                let record = record.clone();
+                shard.insert(record.id, Kept { record, size });
+                return;
+            }
+            drop(shard);
+            record.id = Id::default();
         }
     }
-    freed
+
+    /// Stores `record` and returns the size of the one it replaces.
+    fn put(&self, record: &Record, size: usize) -> Option<usize> {
+        let record = record.clone();
+        let replaced = self.of(&record.id).insert(record.id, Kept { record, size });
+        replaced.map(|kept| kept.size)
+    }
+
+    /// Removes the record `id` when `test` accepts it, and returns its size.
+    fn remove_if(&self, id: &Id, test: impl FnOnce(&Record) -> bool) -> Option<usize> {
+        let mut shard = self.of(id);
+        if !shard.get(id).is_some_and(|kept| test(&kept.record)) {
+            return None;
+        }
+        shard.remove(id).map(|kept| kept.size)
+    }
+
+    /// Removes the records `gone` picks, one shard locked at a time, and
+    /// returns the bytes they held.
+    fn remove_where(&self, gone: impl Fn(&Id, &Record) -> bool) -> usize {
+        let mut freed = 0usize;
+        for shard in &self.0 {
+            let mut shard = shard.lock().unwrap_or_else(PoisonError::into_inner);
+            shard.retain(|id, kept| {
+                let leaves = gone(id, &kept.record);
+                if leaves {
+                    freed = freed.saturating_add(kept.size);
+                }
+                !leaves
+            });
+        }
+        freed
+    }
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -109,11 +184,15 @@ fn remove_where(records: &mut HashMap<Id, Record>, gone: impl Fn(&Id, &Record) -
 
 /// `MemoryStore` with automatic purge and watermark protection.
 ///
+/// The sessions are split over several locks, so requests of different
+/// visitors don't wait for each other.
+///
 /// # Behavior
 ///
 /// **Timer (60s)**: purges all expired sessions (anonymous and authenticated).
 ///
-/// **Low watermark**: asynchronous (non-blocking) purge of expired anonymous sessions.
+/// **Low watermark**: asynchronous (non-blocking) purge of expired anonymous sessions,
+/// one at a time.
 ///
 /// **High watermark**: synchronous emergency purge.
 ///   - Phase 1: expired anonymous sessions
@@ -126,8 +205,10 @@ fn remove_where(records: &mut HashMap<Id, Record>, gone: impl Fn(&Id, &Record) -
 /// deleted under pressure; only valueless anonymous sessions are sacrificed.
 #[derive(Clone)]
 pub struct CleaningMemoryStore {
-    data: Arc<Mutex<HashMap<Id, Record>>>,
+    data: Arc<Shards>,
     size_bytes: Arc<AtomicUsize>,
+    /// Set while the low watermark purge runs: one at a time is enough.
+    purging: Arc<AtomicBool>,
     low_watermark: usize,
     high_watermark: usize,
     /// If `true`, any new connection invalidates existing sessions of the same user.
@@ -152,8 +233,9 @@ impl std::fmt::Debug for CleaningMemoryStore {
 impl Default for CleaningMemoryStore {
     fn default() -> Self {
         Self {
-            data: Arc::new(Mutex::new(HashMap::new())),
+            data: Arc::new(Shards::new()),
             size_bytes: Arc::new(AtomicUsize::new(0)),
+            purging: Arc::new(AtomicBool::new(false)),
             low_watermark: LOW_WATERMARK_DEFAULT,
             high_watermark: HIGH_WATERMARK_DEFAULT,
             exclusive_login: false,
@@ -260,13 +342,24 @@ impl CleaningMemoryStore {
 
     #[cfg(feature = "orm")]
     async fn evict_if_unchanged(&self, record: &Record) {
-        let mut guard = self.data.lock().await;
-        let unchanged = guard.get(&record.id).is_some_and(|cached| {
+        let evicted = self.data.remove_if(&record.id, |cached| {
             cached.expiry_date == record.expiry_date && cached.data == record.data
         });
-        if unchanged && let Some(cached) = guard.remove(&record.id) {
+        if let Some(size) = evicted {
+            self.size_bytes.fetch_sub(size, Ordering::Relaxed);
+        }
+    }
+
+    /// Stores `record`, whose estimated size is `size`, and keeps the store's
+    /// size in step with what it replaces.
+    fn keep(&self, record: &Record, size: usize) {
+        let replaced = self.data.put(record, size).unwrap_or(0);
+        if size >= replaced {
             self.size_bytes
-                .fetch_sub(estimate_size(&cached), Ordering::Relaxed);
+                .fetch_add(size.saturating_sub(replaced), Ordering::Relaxed);
+        } else {
+            self.size_bytes
+                .fetch_sub(replaced.saturating_sub(size), Ordering::Relaxed);
         }
     }
 
@@ -291,8 +384,7 @@ impl CleaningMemoryStore {
     /// The current session (new login) should not yet contain `user_id`
     /// at the time of call, so it is preserved.
     pub async fn invalidate_user_sessions(&self, user_id: Pk) {
-        let mut guard = self.data.lock().await;
-        let freed = remove_where(&mut guard, |_, r| {
+        let freed = self.data.remove_where(|_, r| {
             user_of(
                 r,
                 runique_i18n::keys::framework::session::log::DECODE_USER_FOR_INVALIDATE,
@@ -330,8 +422,9 @@ impl CleaningMemoryStore {
     /// Asynchronous purge of expired anonymous sessions (low watermark response).
     async fn purge_anonymous_expired(&self) {
         let now = OffsetDateTime::now_utc();
-        let mut guard = self.data.lock().await;
-        let freed = remove_where(&mut guard, |_, r| !is_protected(r) && r.expiry_date <= now);
+        let freed = self
+            .data
+            .remove_where(|_, r| !is_protected(r) && r.expiry_date <= now);
 
         if freed > 0 {
             self.size_bytes.fetch_sub(freed, Ordering::Relaxed);
@@ -353,27 +446,36 @@ impl SessionStore for CleaningMemoryStore {
     async fn create(&self, record: &mut Record) -> session_store::Result<()> {
         let current = self.size_bytes.load(Ordering::Relaxed);
 
-        // Low watermark — non-blocking background cleanup
-        if current >= self.low_watermark && current < self.high_watermark {
+        // Low watermark — non-blocking background cleanup, one at a time: a
+        // purge reads every session, and one for each new session would keep
+        // the whole store busy.
+        if current >= self.low_watermark
+            && current < self.high_watermark
+            && self
+                .purging
+                .compare_exchange(false, true, Ordering::AcqRel, Ordering::Relaxed)
+                .is_ok()
+        {
             let store = self.clone();
             tokio::spawn(async move {
                 store.purge_anonymous_expired().await;
+                store.purging.store(false, Ordering::Release);
             });
         }
 
-        let mut guard = self.data.lock().await;
-
-        // High watermark — synchronous emergency cleanup under the lock
+        // High watermark — synchronous emergency cleanup
         if self.size_bytes.load(Ordering::Relaxed) >= self.high_watermark {
             let now = OffsetDateTime::now_utc();
 
             // Phase 1: expired anonymous sessions
-            let freed = remove_where(&mut guard, |_, r| !is_protected(r) && r.expiry_date <= now);
+            let freed = self
+                .data
+                .remove_where(|_, r| !is_protected(r) && r.expiry_date <= now);
             self.size_bytes.fetch_sub(freed, Ordering::Relaxed);
 
             // Phase 2: all expired sessions (if still above)
             if self.size_bytes.load(Ordering::Relaxed) >= self.high_watermark {
-                let freed2 = remove_where(&mut guard, |_, r| r.expiry_date <= now);
+                let freed2 = self.data.remove_where(|_, r| r.expiry_date <= now);
                 self.size_bytes.fetch_sub(freed2, Ordering::Relaxed);
                 if let Some(level) = crate::log::log_level!(session.store) {
                     crate::runique_log!(
@@ -403,11 +505,6 @@ impl SessionStore for CleaningMemoryStore {
             }
         }
 
-        // Insertion
-        while guard.contains_key(&record.id) {
-            record.id = Id::default();
-        }
-
         let size = estimate_size(record);
         if size > MAX_SESSION_RECORD_SIZE
             && let Some(level) = crate::log::log_level!(session.store)
@@ -422,13 +519,11 @@ impl SessionStore for CleaningMemoryStore {
             );
         }
 
-        guard.insert(record.id, record.clone());
+        self.data.insert_new(record, size);
         self.size_bytes.fetch_add(size, Ordering::Relaxed);
 
-        // Release the lock before the async DB write (cycle_id path: tower-sessions calls
-        // create() instead of save() for a recycled session, so we persist here too).
-        drop(guard);
-
+        // cycle_id path: tower-sessions calls create() instead of save() for a
+        // recycled session, so we persist here too.
         // Mirror the authoritative in-memory record to the DB backup.
         #[cfg(feature = "orm")]
         self.persist_to_db(record).await;
@@ -437,8 +532,6 @@ impl SessionStore for CleaningMemoryStore {
     }
 
     async fn save(&self, record: &Record) -> session_store::Result<()> {
-        let mut guard = self.data.lock().await;
-        let old_size = guard.get(&record.id).map_or(0, estimate_size);
         let new_size = estimate_size(record);
 
         // Exclusive login: if user_id appears for the first time on this session,
@@ -447,16 +540,15 @@ impl SessionStore for CleaningMemoryStore {
         let mut exclusive_db_invalidate: Option<(Arc<RuniqueSessionStore>, Pk, String)> = None;
 
         if self.exclusive_login {
-            let had_user = guard
-                .get(&record.id)
-                .and_then(|r| r.data.get(SESSION_USER_ID_KEY))
-                .is_some();
+            let had_user = self
+                .data
+                .has(&record.id, |r| r.data.contains_key(SESSION_USER_ID_KEY));
             if let Some(user_id) = user_of(
                 record,
                 runique_i18n::keys::framework::session::log::DECODE_USER_EXCLUSIVE_CHECK,
             ) && !had_user
             {
-                let freed = remove_where(&mut guard, |id, r| {
+                let freed = self.data.remove_where(|id, r| {
                     *id != record.id
                         && user_of(
                             r,
@@ -495,18 +587,7 @@ impl SessionStore for CleaningMemoryStore {
             );
         }
 
-        guard.insert(record.id, record.clone());
-
-        if new_size >= old_size {
-            self.size_bytes
-                .fetch_add(new_size.saturating_sub(old_size), Ordering::Relaxed);
-        } else {
-            self.size_bytes
-                .fetch_sub(old_size.saturating_sub(new_size), Ordering::Relaxed);
-        }
-
-        // Release the lock before the async DB writes to avoid holding it during I/O.
-        drop(guard);
+        self.keep(record, new_size);
 
         #[cfg(feature = "orm")]
         if let Some((db, user_id, cookie_id)) = exclusive_db_invalidate {
@@ -529,13 +610,7 @@ impl SessionStore for CleaningMemoryStore {
     }
 
     async fn load(&self, session_id: &Id) -> session_store::Result<Option<Record>> {
-        let in_memory = self
-            .data
-            .lock()
-            .await
-            .get(session_id)
-            .filter(|r| r.expiry_date > OffsetDateTime::now_utc())
-            .cloned();
+        let in_memory = self.data.unexpired(session_id);
 
         if let Some(record) = in_memory {
             #[cfg(feature = "orm")]
@@ -597,10 +672,7 @@ impl SessionStore for CleaningMemoryStore {
                             expiry_date: expiry,
                         };
                         // Warm the memory cache
-                        let mut guard = self.data.lock().await;
-                        guard.insert(record.id, record.clone());
-                        self.size_bytes
-                            .fetch_add(estimate_size(&record), Ordering::Relaxed);
+                        self.keep(&record, estimate_size(&record));
                         return Ok(Some(record));
                     }
                 }
@@ -620,12 +692,9 @@ impl SessionStore for CleaningMemoryStore {
     }
 
     async fn delete(&self, session_id: &Id) -> session_store::Result<()> {
-        let mut guard = self.data.lock().await;
-        if let Some(r) = guard.remove(session_id) {
-            self.size_bytes
-                .fetch_sub(estimate_size(&r), Ordering::Relaxed);
+        if let Some(size) = self.data.remove_if(session_id, |_| true) {
+            self.size_bytes.fetch_sub(size, Ordering::Relaxed);
         }
-        drop(guard);
 
         // Remove from DB too (covers cycle_id() old-ID cleanup and explicit session.delete()).
         // logout() already calls store.delete() before session.flush(), so this is idempotent.
@@ -658,17 +727,7 @@ impl SessionStore for CleaningMemoryStore {
 impl ExpiredDeletion for CleaningMemoryStore {
     async fn delete_expired(&self) -> session_store::Result<()> {
         let now = OffsetDateTime::now_utc();
-        let mut guard = self.data.lock().await;
-        let mut freed = 0usize;
-
-        guard.retain(|_, r| {
-            if r.expiry_date <= now {
-                freed = freed.saturating_add(estimate_size(r));
-                false
-            } else {
-                true
-            }
-        });
+        let freed = self.data.remove_where(|_, r| r.expiry_date <= now);
 
         if freed > 0 {
             self.size_bytes.fetch_sub(freed, Ordering::Relaxed);
@@ -841,10 +900,7 @@ mod mutation_tests {
         use super::*;
 
         async fn cached(store: &CleaningMemoryStore, record: &Record) {
-            store.data.lock().await.insert(record.id, record.clone());
-            store
-                .size_bytes
-                .fetch_add(estimate_size(record), Ordering::Relaxed);
+            store.keep(record, estimate_size(record));
         }
 
         /// `(same expiry, same data)` of the record offered to `evict_if_unchanged`
@@ -864,7 +920,7 @@ mod mutation_tests {
             }
             store.evict_if_unchanged(&offered).await;
 
-            let gone = store.data.lock().await.get(&stored.id).is_none();
+            let gone = !store.data.has(&stored.id, |_| true);
             assert_eq!(
                 store.size_bytes.load(Ordering::Relaxed) == 0,
                 gone,
@@ -891,7 +947,7 @@ mod mutation_tests {
             let kept = record(3600);
             cached(&store, &kept).await;
             store.evict_if_unchanged(&record(3600)).await;
-            assert!(store.data.lock().await.contains_key(&kept.id));
+            assert!(store.data.has(&kept.id, |_| true));
             assert_eq!(
                 store.size_bytes.load(Ordering::Relaxed),
                 estimate_size(&kept)
