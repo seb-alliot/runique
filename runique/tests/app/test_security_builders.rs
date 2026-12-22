@@ -433,7 +433,7 @@ async fn the_acme_flag_alone_does_not_drop_the_https_redirect() {
 }
 
 /// An app in development or production mode with the default session store, CORS
-/// without a max age.
+/// without a max age. Its page hands out the CSRF token, so it opens a session.
 async fn spawn_mode_app(dev: bool) -> String {
     let db = Database::connect("sqlite::memory:").await.unwrap();
     let mut config = RuniqueConfig::from_env();
@@ -441,7 +441,7 @@ async fn spawn_mode_app(dev: bool) -> String {
     config.server.secret_key = "a-long-enough-test-secret-key-for-production-0123456789".into();
     let app = RuniqueApp::builder(config)
         .with_database(db)
-        .routes(Router::new().route("/", get(|| async { "ok" })))
+        .routes(Router::new().route("/", get(page_with_token)))
         .static_files(|s| s.enabled(false))
         .middleware(|m| {
             m.with_cors(|c| c.origin("https://app.example").max_age(0))
