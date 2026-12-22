@@ -22,6 +22,7 @@ use tower_sessions::{
 #[cfg(feature = "orm")]
 use tracing::Level;
 
+use super::freed_memory;
 #[cfg(feature = "orm")]
 use super::session_db::RuniqueSessionStore;
 use crate::{auth::constants::SESSION_USER_ID_KEY, log::TraceResult, schema::pk::Pk};
@@ -41,11 +42,11 @@ const MAX_SESSION_RECORD_SIZE: usize = 50 * 1024; // 50 KB
 
 /// What a stored record takes besides its data: its entry in the store, its
 /// id, its expiry and the map that holds its data.
-const STORED_RECORD_SIZE: usize = 160;
+const STORED_RECORD_SIZE: usize = 320;
 
 /// What each value of a record takes besides its text: its entry in the
 /// record's map and the two allocations of its key and its value.
-const DATA_ENTRY_SIZE: usize = 100;
+const DATA_ENTRY_SIZE: usize = 150;
 
 /// An emergency purge that freed nothing isn't tried again before this long:
 /// the requests in between are refused without reading the store.
@@ -54,6 +55,10 @@ const FUTILE_PURGE_PAUSE_MS: i64 = 1_000;
 /// A shard gives its table back once it holds this many times fewer
 /// sessions than it has room for.
 const SHRINK_RATIO: usize = 4;
+
+/// A purge that freed at least this much asks the allocator to give the
+/// memory back to the system; a smaller one isn't worth the walk of its heap.
+const RETURN_MEMORY_FLOOR: usize = 16 * 1024 * 1024;
 
 /// Below this capacity a shard keeps its table: there is nothing to gain.
 const SHRINK_FLOOR: usize = 1_024;
@@ -471,6 +476,18 @@ impl CleaningMemoryStore {
         });
     }
 
+    /// Takes `freed` bytes off the store's size after a purge, and has the
+    /// allocator return them to the system when they are worth it.
+    fn purged(&self, freed: usize) {
+        if freed == 0 {
+            return;
+        }
+        self.size_bytes.fetch_sub(freed, Ordering::Relaxed);
+        if freed >= RETURN_MEMORY_FLOOR {
+            freed_memory::return_soon();
+        }
+    }
+
     /// The emergency purge of the high watermark: the expired anonymous
     /// sessions, then every expired one when that isn't enough. It reads
     /// every session under its locks, so one runs at a time, and none for
@@ -496,14 +513,13 @@ impl CleaningMemoryStore {
         let freed = self
             .data
             .remove_where(|_, r| !is_protected(r) && r.expiry_date <= now);
-        self.size_bytes.fetch_sub(freed, Ordering::Relaxed);
+        self.purged(freed);
 
         // Phase 2: all expired sessions (if still above)
         let mut freed_signed_in = 0;
         if self.size_bytes.load(Ordering::Relaxed) >= self.high_watermark {
             freed_signed_in = self.data.remove_where(|_, r| r.expiry_date <= now);
-            self.size_bytes
-                .fetch_sub(freed_signed_in, Ordering::Relaxed);
+            self.purged(freed_signed_in);
             if let Some(level) = crate::log::log_level!(session.store) {
                 crate::runique_log!(
                     level,
@@ -530,7 +546,7 @@ impl CleaningMemoryStore {
             .remove_where(|_, r| !is_protected(r) && r.expiry_date <= now);
 
         if freed > 0 {
-            self.size_bytes.fetch_sub(freed, Ordering::Relaxed);
+            self.purged(freed);
             if let Some(level) = crate::log::log_level!(session.store) {
                 crate::runique_log!(
                     level,
@@ -808,10 +824,7 @@ impl ExpiredDeletion for CleaningMemoryStore {
     async fn delete_expired(&self) -> session_store::Result<()> {
         let now = OffsetDateTime::now_utc();
         let freed = self.data.remove_where(|_, r| r.expiry_date <= now);
-
-        if freed > 0 {
-            self.size_bytes.fetch_sub(freed, Ordering::Relaxed);
-        }
+        self.purged(freed);
         Ok(())
     }
 }

@@ -2,6 +2,7 @@
 //! middlewares that run right after the session layer.
 pub(crate) mod auth;
 pub mod cleaning_store;
+mod freed_memory;
 pub mod session_db;
 pub(crate) mod ttl_upgrade;
 
