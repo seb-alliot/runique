@@ -44,7 +44,7 @@ use tower_sessions::{
     cookie::{SameSite, time::Duration},
 };
 
-use super::MiddlewareStaging;
+use super::{MiddlewareStaging, shared_route::ShareRoute};
 use crate::{
     auth::session::set_auth_session_ttl_secs,
     engine::SessionStores,
@@ -273,9 +273,11 @@ impl MiddlewareStaging {
         entries.sort_by_key(|b| Reverse(b.slot));
         log_stack(&entries);
 
-        Ok(entries
-            .into_iter()
-            .fold(router, |router, entry| (entry.apply)(router)))
+        // A `ShareRoute` under each middleware: without it, every level
+        // copies the whole stack below it on each request.
+        Ok(entries.into_iter().fold(router, |router, entry| {
+            (entry.apply)(router.layer(ShareRoute))
+        }))
     }
 
     /// The session stores, created once before the engine: the database

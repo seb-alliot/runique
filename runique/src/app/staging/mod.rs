@@ -4,6 +4,7 @@ pub mod admin;
 mod applicator;
 pub mod core;
 pub mod middleware;
+mod shared_route;
 pub mod statics;
 #[cfg(feature = "subprocess")]
 pub mod subprocess;

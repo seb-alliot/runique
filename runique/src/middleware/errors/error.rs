@@ -22,6 +22,7 @@ use crate::{
         ErrorContext, ErrorType, FrameworkTooLarge, RequestSnapshot, RuniqueError, app_package,
         constants::DEBUG_MESSAGE_KEYS,
     },
+    middleware::session::cleaning_store::watch_session_refusal,
     security::{csrf::CsrfToken, escape::html_escape},
     translation::{current_lang, t},
     utils::{aliases::AEngine, debug_templates_dirs},
@@ -106,8 +107,14 @@ pub async fn error_handler_middleware(
 
     // --- Execute request within tracing span ---
     let span = Span::current();
-    let response = next.run(request).instrument(span.clone()).await;
+    let (mut response, session_refused) =
+        watch_session_refusal(next.run(request).instrument(span.clone())).await;
 
+    // The session layer answers a bare 500 when the store is full: it is an
+    // overload, which the 503 page says with the time to wait.
+    if session_refused && response.status() == StatusCode::INTERNAL_SERVER_ERROR {
+        *response.status_mut() = StatusCode::SERVICE_UNAVAILABLE;
+    }
     let status = response.status();
 
     // Only the 400s Runique built itself (`ErrorType::BadRequest`, e.g. a bad

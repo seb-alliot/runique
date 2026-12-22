@@ -1,9 +1,10 @@
 //! In-memory session store with automatic cleanup and watermarks to prevent leaks.
 use std::{
+    cell::Cell,
     collections::HashMap,
     sync::{
         Arc, Mutex, MutexGuard, PoisonError,
-        atomic::{AtomicBool, AtomicUsize, Ordering},
+        atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering},
     },
 };
 
@@ -38,6 +39,25 @@ const HIGH_WATERMARK_DEFAULT: usize = 256 * 1024 * 1024; // 256 MB
 /// Alerts in logs if a session record exceeds this size.
 const MAX_SESSION_RECORD_SIZE: usize = 50 * 1024; // 50 KB
 
+/// What a stored record takes besides its data: its entry in the store, its
+/// id, its expiry and the map that holds its data.
+const STORED_RECORD_SIZE: usize = 160;
+
+/// What each value of a record takes besides its text: its entry in the
+/// record's map and the two allocations of its key and its value.
+const DATA_ENTRY_SIZE: usize = 100;
+
+/// An emergency purge that freed nothing isn't tried again before this long:
+/// the requests in between are refused without reading the store.
+const FUTILE_PURGE_PAUSE_MS: i64 = 1_000;
+
+/// A shard gives its table back once it holds this many times fewer
+/// sessions than it has room for.
+const SHRINK_RATIO: usize = 4;
+
+/// Below this capacity a shard keeps its table: there is nothing to gain.
+const SHRINK_FLOOR: usize = 1_024;
+
 /// Locks the sessions are split over. Two requests only wait for each other
 /// when their sessions fall under the same one.
 const SHARDS: usize = 64;
@@ -62,14 +82,32 @@ fn db_snapshot(record: &Record) -> Option<(Pk, NaiveDateTime, Option<String>)> {
     Some((user_id, expires_at, data))
 }
 
-/// Estimated in-memory size of a record.
-/// UUID (16b) + `expiry_date` (8b) + serialized JSON data.
+tokio::task_local! {
+    /// Whether the store refused a session to the request being answered.
+    /// Set around the request by the error handler; outside of one there is none.
+    static SESSION_REFUSED: Cell<bool>;
+}
+
+/// Runs `handler`, and tells whether the store refused it a session
+/// meanwhile: the session layer only answers a bare 500 then.
+pub(crate) async fn watch_session_refusal<F: Future>(handler: F) -> (F::Output, bool) {
+    SESSION_REFUSED
+        .scope(Cell::new(false), async {
+            let output = handler.await;
+            (output, SESSION_REFUSED.with(Cell::get))
+        })
+        .await
+}
+
+/// Estimated in-memory size of a record: what the store keeps around it,
+/// what each of its values costs, and its data as JSON.
 fn estimate_size(record: &Record) -> usize {
-    24usize.saturating_add(
-        serde_json::to_string(&record.data)
-            .map(|s| s.len())
-            .unwrap_or(256),
-    )
+    let data = serde_json::to_string(&record.data)
+        .map(|s| s.len())
+        .unwrap_or(256);
+    STORED_RECORD_SIZE
+        .saturating_add(record.data.len().saturating_mul(DATA_ENTRY_SIZE))
+        .saturating_add(data)
 }
 
 /// A session is protected if it belongs to an authenticated user
@@ -161,7 +199,8 @@ impl Shards {
     }
 
     /// Removes the records `gone` picks, one shard locked at a time, and
-    /// returns the bytes they held.
+    /// returns the bytes they held. A shard left mostly empty gives its
+    /// table back: `retain` alone would keep the room of its largest burst.
     fn remove_where(&self, gone: impl Fn(&Id, &Record) -> bool) -> usize {
         let mut freed = 0usize;
         for shard in &self.0 {
@@ -173,6 +212,9 @@ impl Shards {
                 }
                 !leaves
             });
+            if shard.capacity() > SHRINK_FLOOR && shard.capacity() / SHRINK_RATIO > shard.len() {
+                shard.shrink_to_fit();
+            }
         }
         freed
     }
@@ -194,10 +236,12 @@ impl Shards {
 /// **Low watermark**: asynchronous (non-blocking) purge of expired anonymous sessions,
 /// one at a time.
 ///
-/// **High watermark**: synchronous emergency purge.
+/// **High watermark**: synchronous emergency purge, one at a time, and not
+/// again for a second once one freed nothing.
 ///   - Phase 1: expired anonymous sessions
 ///   - Phase 2: all expired sessions (if still exceeded)
-///   - If still exceeded → `Error::Backend` (503 for the client)
+///   - If still exceeded → `Error::Backend`: the error handler answers 503
+///     with `Retry-After`, a bare 500 leaves without it
 ///
 /// # Session Protection
 ///
@@ -209,6 +253,12 @@ pub struct CleaningMemoryStore {
     size_bytes: Arc<AtomicUsize>,
     /// Set while the low watermark purge runs: one at a time is enough.
     purging: Arc<AtomicBool>,
+    /// Set while the emergency purge runs: the requests that come meanwhile
+    /// don't read the whole store again.
+    emergency_purging: Arc<AtomicBool>,
+    /// When the last emergency purge freed nothing, in milliseconds since
+    /// the Unix epoch; `i64::MIN` while none did.
+    futile_purge_at: Arc<AtomicI64>,
     low_watermark: usize,
     high_watermark: usize,
     /// If `true`, any new connection invalidates existing sessions of the same user.
@@ -236,6 +286,8 @@ impl Default for CleaningMemoryStore {
             data: Arc::new(Shards::new()),
             size_bytes: Arc::new(AtomicUsize::new(0)),
             purging: Arc::new(AtomicBool::new(false)),
+            emergency_purging: Arc::new(AtomicBool::new(false)),
+            futile_purge_at: Arc::new(AtomicI64::new(i64::MIN)),
             low_watermark: LOW_WATERMARK_DEFAULT,
             high_watermark: HIGH_WATERMARK_DEFAULT,
             exclusive_login: false,
@@ -419,6 +471,57 @@ impl CleaningMemoryStore {
         });
     }
 
+    /// The emergency purge of the high watermark: the expired anonymous
+    /// sessions, then every expired one when that isn't enough. It reads
+    /// every session under its locks, so one runs at a time, and none for
+    /// `FUTILE_PURGE_PAUSE_MS` after one that freed nothing: a burst of new
+    /// visitors has nothing expired to give back, and each of them reading
+    /// the whole store would stop it.
+    fn purge_in_emergency(&self) {
+        let now = OffsetDateTime::now_utc();
+        let now_ms = (now.unix_timestamp_nanos() / 1_000_000) as i64;
+        let futile_at = self.futile_purge_at.load(Ordering::Relaxed);
+        if now_ms.saturating_sub(futile_at) < FUTILE_PURGE_PAUSE_MS {
+            return;
+        }
+        if self
+            .emergency_purging
+            .compare_exchange(false, true, Ordering::AcqRel, Ordering::Relaxed)
+            .is_err()
+        {
+            return;
+        }
+
+        // Phase 1: expired anonymous sessions
+        let freed = self
+            .data
+            .remove_where(|_, r| !is_protected(r) && r.expiry_date <= now);
+        self.size_bytes.fetch_sub(freed, Ordering::Relaxed);
+
+        // Phase 2: all expired sessions (if still above)
+        let mut freed_signed_in = 0;
+        if self.size_bytes.load(Ordering::Relaxed) >= self.high_watermark {
+            freed_signed_in = self.data.remove_where(|_, r| r.expiry_date <= now);
+            self.size_bytes
+                .fetch_sub(freed_signed_in, Ordering::Relaxed);
+            if let Some(level) = crate::log::log_level!(session.store) {
+                crate::runique_log!(
+                    level,
+                    "{}",
+                    crate::translation::tf(
+                        runique_i18n::keys::framework::session::log::HIGH_WATERMARK_BYTES_FREED_EMERGENCY,
+                        &[freed.to_string(), freed_signed_in.to_string()]
+                    )
+                );
+            }
+        }
+
+        let futile = freed == 0 && freed_signed_in == 0;
+        self.futile_purge_at
+            .store(if futile { now_ms } else { i64::MIN }, Ordering::Relaxed);
+        self.emergency_purging.store(false, Ordering::Release);
+    }
+
     /// Asynchronous purge of expired anonymous sessions (low watermark response).
     async fn purge_anonymous_expired(&self) {
         let now = OffsetDateTime::now_utc();
@@ -463,34 +566,11 @@ impl SessionStore for CleaningMemoryStore {
             });
         }
 
-        // High watermark — synchronous emergency cleanup
+        // High watermark — synchronous emergency cleanup, then refusal
         if self.size_bytes.load(Ordering::Relaxed) >= self.high_watermark {
-            let now = OffsetDateTime::now_utc();
-
-            // Phase 1: expired anonymous sessions
-            let freed = self
-                .data
-                .remove_where(|_, r| !is_protected(r) && r.expiry_date <= now);
-            self.size_bytes.fetch_sub(freed, Ordering::Relaxed);
-
-            // Phase 2: all expired sessions (if still above)
+            self.purge_in_emergency();
             if self.size_bytes.load(Ordering::Relaxed) >= self.high_watermark {
-                let freed2 = self.data.remove_where(|_, r| r.expiry_date <= now);
-                self.size_bytes.fetch_sub(freed2, Ordering::Relaxed);
-                if let Some(level) = crate::log::log_level!(session.store) {
-                    crate::runique_log!(
-                        level,
-                        "{}",
-                        crate::translation::tf(
-                            runique_i18n::keys::framework::session::log::HIGH_WATERMARK_BYTES_FREED_EMERGENCY,
-                            &[freed.to_string(), freed2.to_string()]
-                        )
-                    );
-                }
-            }
-
-            // Still above → refusal
-            if self.size_bytes.load(Ordering::Relaxed) >= self.high_watermark {
+                let _ = SESSION_REFUSED.try_with(|refused| refused.set(true));
                 if let Some(level) = crate::log::log_level!(session.store) {
                     crate::runique_log!(
                         level,
@@ -750,7 +830,10 @@ mod mutation_tests {
     use tracing::Level;
     use tracing_test::traced_test;
 
-    use super::{CleaningMemoryStore, MAX_SESSION_RECORD_SIZE, estimate_size};
+    use super::{
+        CleaningMemoryStore, DATA_ENTRY_SIZE, MAX_SESSION_RECORD_SIZE, STORED_RECORD_SIZE,
+        estimate_size,
+    };
     use crate::{
         log::{RuniqueLog, log_init, reset_log_for_test},
         schema::pk::Pk,
@@ -779,13 +862,14 @@ mod mutation_tests {
         }
     }
 
-    /// A record whose estimated size is exactly `total` bytes: 24 + the JSON
-    /// `{"k":"…"}`, which is 8 bytes around the value.
+    /// A record whose estimated size is exactly `total` bytes: the stored
+    /// record, its one value, and the JSON `{"k":"…"}`, which is 8 bytes
+    /// around the value.
     fn record_of_size(total: usize) -> Record {
         let mut r = record(3600);
         r.data.insert(
             "k".to_string(),
-            serde_json::json!("x".repeat(total - 24 - 8)),
+            serde_json::json!("x".repeat(total - STORED_RECORD_SIZE - DATA_ENTRY_SIZE - 8)),
         );
         assert_eq!(estimate_size(&r), total);
         r
