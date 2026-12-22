@@ -27,7 +27,11 @@ use crate::{
         security::{anti_bot::HoneypotFieldName, csrf::log_refusal},
     },
     schema::pk::Pk,
-    security::{constants::CSRF_TOKEN_KEY, csp_nonce::CspNonce, csrf::CsrfToken},
+    security::{
+        constants::CSRF_TOKEN_KEY,
+        csp_nonce::CspNonce,
+        csrf::{CsrfToken, note_token_handed_out},
+    },
     templates::loader::TemplateLoader,
     translation::{current_lang, t, tf},
     utils::{
@@ -136,10 +140,11 @@ where
         context.insert("debug", &engine.config.debug);
         context.insert("dev", &engine.config.dev);
         context.insert("lang", current_lang().code());
+        // Not handed out yet: `render` says so when the page carries it.
         context.insert(
             "csrf_token",
             &csrf_token
-                .masked()
+                .masked_unnoted()
                 .unwrap_or_else(|_| csrf_token.clone())
                 .as_str(),
         );
@@ -227,6 +232,19 @@ fn with_csrf_script(html: String, tera: &tera::Tera, context: &Context) -> Strin
     }
 }
 
+/// Tells the CSRF middleware when the page carries the context's CSRF token,
+/// wherever the template wrote it (`{% csrf %}`, a `<meta>`, a script): a
+/// visitor without a session then gets one, which keeps that token. A page
+/// without it opens no session.
+fn note_csrf_token_in_page(html: &str, context: &Context) {
+    if let Some(token) = context.get(CSRF_TOKEN_KEY).and_then(|v| v.as_str())
+        && !token.is_empty()
+        && html.contains(token)
+    {
+        note_token_handed_out();
+    }
+}
+
 impl Request {
     /// Builds a bare `Request` outside of the normal `FromRequest` extraction path
     /// (e.g. for tests or internally-constructed requests), with empty path/query
@@ -240,10 +258,11 @@ impl Request {
         context.insert("lang", current_lang().code());
         context.insert("timezone", &engine.config.timezone);
         context.insert("static_runique", &engine.config.static_files);
+        // Not handed out yet: `render` says so when the page carries it.
         context.insert(
             "csrf_token",
             &csrf_token
-                .masked()
+                .masked_unnoted()
                 .unwrap_or_else(|_| csrf_token.clone())
                 .as_str(),
         );
@@ -330,6 +349,7 @@ impl Request {
         };
 
         html_result
+            .inspect(|html| note_csrf_token_in_page(html, &self.context))
             .map(|html| Html(html).into_response())
             .map_err(|e| {
                 AppError::map_tera(

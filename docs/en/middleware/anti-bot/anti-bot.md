@@ -4,7 +4,7 @@ Runique provides a honeypot middleware that automatically protects forms against
 
 ## How it works
 
-1. On first visit, the middleware generates a random 16-character hex field name and stores it in the session.
+1. The middleware generates a random 16-character hex field name. It stores it in the session as soon as the session exists, or a page hands the CSRF token to the visitor (a page with a form): a page without a form opens no session for it.
 2. On every request, the name is injected as an Axum extension (`HoneypotFieldName`).
 3. `Request::form()` reads it and adds the field to the rendered HTML (invisible via `hp.css`).
 4. On any method other than GET and HEAD (POST, PUT, PATCH, DELETE…), if the field is non-empty → `force_invalid = true` → `form.is_valid()` returns `false` immediately.

@@ -4,7 +4,7 @@
 
 ### Why
 
-The tower-sessions `MemoryStore` does not implement cleanup of expired sessions. Without purging, every request from a bot without cookies creates a session that is never deleted, and memory grows without bound.
+The tower-sessions `MemoryStore` does not implement cleanup of expired sessions. Without purging, every request from a bot without cookies to a page with a form creates a session that is never deleted, and memory grows without bound (a page without a form opens no session).
 
 `CleaningMemoryStore` solves this with three mechanisms:
 

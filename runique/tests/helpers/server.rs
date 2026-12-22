@@ -21,7 +21,7 @@ use std::{
 };
 
 use axum::{
-    Router, middleware,
+    Extension, Router, middleware,
     routing::{delete, get, post},
 };
 use runique::{
@@ -31,6 +31,7 @@ use runique::{
         config::MiddlewareConfig,
         security::{allowed_hosts::HostPolicy, csrf::csrf_middleware},
     },
+    security::csrf::CsrfToken,
 };
 use sea_orm::Database;
 use tera::Tera;
@@ -137,18 +138,27 @@ async fn build_engine_cfg(enforce_https: bool, dev: bool) -> Arc<RuniqueEngine> 
 /// Builds the default test Router: CSRF middleware + session layer.
 ///
 /// Routes:
-///   GET  /         → 200 "ok"
+///   GET  /         → 200 "ok", hands the visitor its CSRF token (opens its session)
+///   GET  /plain    → 200 "ok", hands nothing out
 ///   POST /submit   → 200 "submitted"
 ///   DELETE /delete → 200 "deleted"
 pub fn build_default_router(engine: Arc<RuniqueEngine>) -> Router {
     let session_layer = SessionManagerLayer::new(MemoryStore::default());
 
     Router::new()
-        .route("/", get(|| async { "ok" }))
+        .route("/", get(page_with_token))
+        .route("/plain", get(|| async { "ok" }))
         .route("/submit", post(|| async { "submitted" }))
         .route("/delete", delete(|| async { "deleted" }))
         .layer(middleware::from_fn_with_state(engine, csrf_middleware))
         .layer(session_layer)
+}
+
+/// A page handing the visitor its token, as one with a form does: a visitor
+/// without a session gets one here.
+async fn page_with_token(Extension(token): Extension<CsrfToken>) -> &'static str {
+    let _ = token.masked();
+    "ok"
 }
 
 /// Builds a `reqwest::Client` pre-configured for the test server.

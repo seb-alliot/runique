@@ -3,9 +3,35 @@
 ## Fonctionnement
 
 - Token généré **automatiquement** pour chaque session
+- Un visiteur sans cookie ne reçoit une session que sur une page qui lui remet le jeton (voir « Quand la session est ouverte ») : une page sans formulaire ne pose aucun cookie
 - Pattern **synchronizer token côté session** : le token est stocké côté serveur en session, exposé uniquement via un champ hidden ou le header `X-CSRF-Token`, sans cookie séparé lisible en JS (le cookie de session lui-même est `HttpOnly`)
 - Vérifié sur les requêtes POST, PUT, PATCH, DELETE
 - Ignoré sur les requêtes GET et HEAD ; exigé sur toutes les autres (POST, PUT, PATCH, DELETE, mais aussi OPTIONS et TRACE). Avec `with_cors`, toute requête OPTIONS reçoit directement la réponse CORS (slot 8) et n'atteint ni le CSRF ni le handler
+
+---
+
+## Quand la session est ouverte
+
+Le jeton vit dans la session, mais une session n'est ouverte que s'il y a quelque chose à y mettre. Pour un visiteur sans cookie, c'est la page qui lui remet le jeton qui l'ouvre.
+
+| Situation | Effet |
+| --- | --- |
+| Pas de cookie, page sans formulaire | aucune session, aucun cookie, pas d'en-tête `X-CSRF-Token` |
+| Pas de cookie, page avec formulaire | session ouverte, jeton gardé dedans, cookie posé |
+| Cookie d'une session existante | la session est reprise ; le jeton est gardé, ou ajouté s'il manque |
+| Cookie d'une session expirée ou inconnue | comme un visiteur sans cookie |
+| Utilisateur connecté | inchangé : sa session existe déjà |
+
+Le jeton est « remis » quand il sort vers le navigateur :
+
+- un formulaire Runique (`request.form("nom")`) ;
+- `{% csrf %}`, le filtre `csrf_field`, la fonction `csrf_token()` ;
+- `{{ csrf_token }}` écrit dans une page rendue par `request.render()` (par exemple `<meta name="csrf-token" content="{{ csrf_token }}">`) ;
+- `masked()` sur le jeton, dans un handler (`request.csrf_token.masked()`, ou `Extension<CsrfToken>`) : c'est le moyen de le donner dans une réponse JSON.
+
+Une écriture refusée (403) à un visiteur sans session n'en ouvre pas non plus.
+
+Deux cas ne sont pas vus, et le formulaire y est refusé à l'envoi (jamais accepté à tort) : une page HTML rendue sans `request.render()` (appel direct à Tera) qui écrit `{{ csrf_token }}` ou `{% csrf %}`, et un jeton masqué dans une tâche lancée par `tokio::spawn`. Dans ces cas, appelez `request.csrf_token.masked()` dans le handler.
 
 ---
 
@@ -68,6 +94,12 @@ fetch('/api/endpoint', {
 });
 ```
 
+Une page **sans formulaire** qui envoie des `fetch` prend le jeton dans une balise `<meta>` : l'écrire dans la page suffit à ouvrir la session.
+
+```html
+<meta name="csrf-token" content="{{ csrf_token }}">
+```
+
 ---
 
 ## Expiration du token & rafraîchissement automatique
@@ -84,7 +116,7 @@ Runique gère ça à deux niveaux :
   `csrf.invalid_or_missing`), affichée via `{% messages %}`, jamais un échec silencieux.
 - **Rafraîchissement avant soumission** : `js/csrf.js` intercepte chaque soumission de
   formulaire portant un champ `csrf_token`, fait un GET léger vers la page courante pour
-  récupérer un token frais (chaque réponse porte un header `X-CSRF-Token`), met à jour le
+  récupérer un token frais (la réponse d'une page qui remet le jeton porte un header `X-CSRF-Token`), met à jour le
   champ, puis soumet. Ça fonctionne même si la session a totalement expiré (le serveur en
   recrée une). L'utilisateur ne perd jamais sa saisie et ne voit l'échec CSRF que si le
   réseau est indisponible au moment de soumettre.
@@ -126,7 +158,7 @@ Un chemin avec un segment `.` ou `..` n'est jamais exempté par un motif. Tous l
 > Après avoir exempté un chemin, vérifiez l'authenticité de la requête par d'autres moyens dans votre handler
 > (ex : HMAC-SHA256 sur l'en-tête `Stripe-Signature` pour les webhooks Stripe).
 
-`csrf_exempt()` ne saute que la *vérification* : le token CSRF est toujours généré et disponible, donc un handler sur un chemin exempté peut continuer à utiliser `Request`/`RuniqueContext` normalement (session, contexte de template, …) en plus de sa propre logique de vérification.
+`csrf_exempt()` ne saute que la *vérification* : le token CSRF reste disponible (et gardé en session dès qu'il est remis), donc un handler sur un chemin exempté peut continuer à utiliser `Request`/`RuniqueContext` normalement (session, contexte de template, …) en plus de sa propre logique de vérification.
 
 ---
 

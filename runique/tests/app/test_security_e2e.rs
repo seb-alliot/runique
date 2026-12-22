@@ -192,6 +192,12 @@ async fn whoami(req: Request) -> String {
         .map_or("anonymous".into(), |u| u.username.clone())
 }
 
+/// Hands the visitor its masked CSRF token, as a page with a form does: a
+/// visitor without a session gets one here, and nowhere else on this site.
+async fn token(req: Request) -> String {
+    req.csrf_token.masked().map(|t| t.0).unwrap_or_default()
+}
+
 /// `title|body` of every row of a table, one per line.
 async fn probe_rows(req: Request) -> String {
     probe::Entity::find()
@@ -260,6 +266,7 @@ fn site_routes() -> Router {
     Router::new()
         .route("/sign-in/{n}", get(sign_in))
         .route("/whoami", get(whoami))
+        .route("/token", get(token))
         .route("/probe/rows", get(probe_rows))
         .route("/bare/rows", get(bare_rows))
         .route("/go", get(go))
@@ -437,7 +444,7 @@ impl Client {
 
     /// The masked CSRF token the app hands this session.
     async fn token(&mut self) -> String {
-        let resp = self.get("/whoami").await;
+        let resp = self.get("/token").await;
         header_of(&resp, "x-csrf-token")
     }
 }
@@ -637,7 +644,7 @@ async fn the_superuser_reads_and_writes_the_table_the_admin_has_no_right_on() {
 async fn the_session_id_changes_at_login_so_a_planted_one_opens_nothing() {
     let app = build(Opts::seeded()).await;
     let mut client = Client::new(&app);
-    client.get("/whoami").await;
+    client.get("/token").await;
     let planted = client.cookie.clone().expect("anonymous session cookie");
 
     client.sign_in(ADMIN).await;
@@ -712,7 +719,7 @@ async fn a_logout_without_the_token_signs_nobody_out() {
 #[serial]
 async fn the_session_cookie_is_http_only_strict_and_secure_in_production() {
     let app = build(Opts::seeded()).await;
-    let resp = Client::new(&app).get("/whoami").await;
+    let resp = Client::new(&app).get("/token").await;
     let cookie = header_of(&resp, "set-cookie");
     assert!(cookie.contains("HttpOnly"), "{cookie}");
     assert!(cookie.contains("SameSite=Strict"), "{cookie}");
@@ -724,7 +731,7 @@ async fn the_session_cookie_is_http_only_strict_and_secure_in_production() {
         ..Opts::seeded()
     })
     .await;
-    let resp = Client::new(&prod).get("/whoami").await;
+    let resp = Client::new(&prod).get("/token").await;
     let cookie = header_of(&resp, "set-cookie");
     assert!(cookie.contains("HttpOnly"), "{cookie}");
     assert!(cookie.contains("SameSite=Strict"), "{cookie}");

@@ -12,7 +12,7 @@ use std::sync::Arc;
 #[cfg(feature = "orm")]
 use axum::extract::State;
 use axum::{
-    Router,
+    Extension, Router,
     body::Body,
     http::{Request, Response},
     middleware,
@@ -42,9 +42,16 @@ async fn log_out(session: Session) -> &'static str {
     "logged out"
 }
 
+/// A page handing the visitor its token, as one with a form does: a visitor
+/// without a session gets one here.
+async fn page_with_token(Extension(token): Extension<CsrfToken>) -> &'static str {
+    let _ = token.masked();
+    "ok"
+}
+
 async fn app() -> Router {
     Router::new()
-        .route("/", get(|| async { "ok" }))
+        .route("/", get(page_with_token))
         .route("/login", post(log_in))
         .route("/logout", post(log_out))
         .route("/submit", post(|| async { "submitted" }))
@@ -138,7 +145,7 @@ async fn login_hands_out_a_new_csrf_token_and_the_old_one_stops_working() {
 }
 
 #[tokio::test]
-async fn logout_hands_out_a_new_csrf_token_and_the_old_one_stops_working() {
+async fn logout_closes_the_session_and_its_csrf_token_stops_working() {
     let app = app().await;
 
     let visit = app
@@ -158,27 +165,38 @@ async fn logout_hands_out_a_new_csrf_token_and_the_old_one_stops_working() {
     let user_cookie = session_cookie(&logged_in);
     let user_token = masked_token(&logged_in);
 
+    // The session is closed and none replaces it: nothing is left to keep in one.
     let logged_out = app
         .clone()
         .oneshot(post_with("/logout", &user_cookie, &user_token))
         .await
         .expect("POST /logout");
     assert_status(&logged_out, 200);
-    let anonymous_cookie = session_cookie(&logged_out);
-    let anonymous_token = masked_token(&logged_out);
+    assert!(
+        !logged_out.headers().contains_key("X-CSRF-Token"),
+        "no session after logout, so no token to hand back"
+    );
+
+    let stale = app
+        .clone()
+        .oneshot(post_with("/submit", &user_cookie, &user_token))
+        .await
+        .expect("POST /submit with the logged-in token");
+    assert_status(&stale, 403);
+
+    // The next page with a token opens a new session, with a new token.
+    let visit = app
+        .clone()
+        .oneshot(Request::get("/").body(Body::empty()).expect("request"))
+        .await
+        .expect("GET / after logout");
+    let anonymous_cookie = session_cookie(&visit);
+    let anonymous_token = masked_token(&visit);
     assert_ne!(
         raw(&anonymous_token),
         raw(&user_token),
         "the CSRF token must change at logout"
     );
-
-    let stale = app
-        .clone()
-        .oneshot(post_with("/submit", &anonymous_cookie, &user_token))
-        .await
-        .expect("POST /submit with the logged-in token");
-    assert_status(&stale, 403);
-
     let fresh = app
         .clone()
         .oneshot(post_with("/submit", &anonymous_cookie, &anonymous_token))

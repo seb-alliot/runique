@@ -3,10 +3,20 @@
 //! each builder below could be replaced by its default without a test failing.
 use std::net::SocketAddr;
 
-use axum::{Router, routing::get};
-use runique::{app::RuniqueApp, config::RuniqueConfig, middleware::security::ClientIp};
+use axum::{Extension, Router, routing::get};
+use runique::{
+    app::RuniqueApp, config::RuniqueConfig, middleware::security::ClientIp,
+    security::csrf::CsrfToken,
+};
 use sea_orm::Database;
 use serial_test::serial;
+
+/// A page handing the visitor its CSRF token, as one with a form does: a
+/// visitor without a session gets one here.
+async fn page_with_token(Extension(token): Extension<CsrfToken>) -> &'static str {
+    let _ = token.masked();
+    "ok"
+}
 
 async fn spawn_prod_app() -> String {
     let db = Database::connect("sqlite::memory:").await.unwrap();
@@ -14,7 +24,7 @@ async fn spawn_prod_app() -> String {
     config.dev = false;
     config.server.secret_key = "a-long-enough-test-secret-key-for-production-0123456789".into();
 
-    let routes = Router::new().route("/", get(|| async { "ok" })).route(
+    let routes = Router::new().route("/", get(page_with_token)).route(
         "/ip",
         get(|axum::Extension(ip): axum::Extension<ClientIp>| async move { ip.0.to_string() }),
     );

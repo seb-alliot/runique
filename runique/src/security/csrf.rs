@@ -1,4 +1,6 @@
 //! CSRF token generation and validation: HMAC-SHA256, base64 masking, anonymous/authenticated contexts.
+use std::cell::Cell;
+
 use base64::{Engine as _, engine::general_purpose};
 use hmac::{Hmac, KeyInit, Mac};
 use rand::{Rng, RngExt};
@@ -8,6 +10,38 @@ use sha2::Sha256;
 use crate::schema::pk::Pk;
 
 type HmacSha256 = Hmac<Sha256>;
+
+tokio::task_local! {
+    /// Whether the request being answered has given its CSRF token to the
+    /// client. Set by the CSRF middleware around the handler; outside of a
+    /// request there is none.
+    static TOKEN_HANDED_OUT: Cell<bool>;
+}
+
+/// Notes that the request's CSRF token leaves for the client (a form, a page,
+/// a JSON answer). A visitor without a session only gets one when this is
+/// called: the CSRF middleware then keeps the token in it. Does nothing
+/// outside of a request.
+pub(crate) fn note_token_handed_out() {
+    let _ = TOKEN_HANDED_OUT.try_with(|handed_out| handed_out.set(true));
+}
+
+/// Whether the request being answered has handed its CSRF token out so far.
+/// `false` outside of a request.
+pub(crate) fn token_handed_out() -> bool {
+    TOKEN_HANDED_OUT.try_with(Cell::get).unwrap_or(false)
+}
+
+/// Runs `handler`, and tells whether the request's CSRF token was handed out
+/// meanwhile ([`note_token_handed_out`]).
+pub(crate) async fn watch_token_hand_out<F: Future>(handler: F) -> (F::Output, bool) {
+    TOKEN_HANDED_OUT
+        .scope(Cell::new(false), async {
+            let output = handler.await;
+            (output, TOKEN_HANDED_OUT.with(Cell::get))
+        })
+        .await
+}
 
 /// Context for token generation
 pub enum CsrfContext<'a> {
@@ -38,9 +72,18 @@ impl CsrfToken {
         };
         CsrfToken(raw)
     }
-    /// Masks the token for injection
+    /// Masks the token for injection. The token is taken as handed out to
+    /// the client: a visitor without a session gets one to keep it.
     pub fn masked(&self) -> Result<Self, &'static str> {
-        mask_csrf_token(&self.0).map(CsrfToken)
+        note_token_handed_out();
+        self.masked_unnoted()
+    }
+
+    /// [`masked`](Self::masked) for a copy that may never reach the client
+    /// (the template context, the response header): whoever sends it calls
+    /// [`note_token_handed_out`].
+    pub(crate) fn masked_unnoted(&self) -> Result<Self, &'static str> {
+        mask_token(&self.0).map(CsrfToken)
     }
 
     /// Unmasks the token
@@ -98,8 +141,14 @@ fn static_text(key: &'static str) -> &'static str {
     }
 }
 
-/// Masking for BREACH protection
+/// Masking for BREACH protection. The token is taken as handed out to the
+/// client, as with [`CsrfToken::masked`].
 pub fn mask_csrf_token(token_hex: &str) -> Result<String, &'static str> {
+    note_token_handed_out();
+    mask_token(token_hex)
+}
+
+fn mask_token(token_hex: &str) -> Result<String, &'static str> {
     let token_bytes = hex::decode(token_hex)
         .map_err(|_| static_text(runique_i18n::keys::framework::csrf::error::INVALID_HEX_TOKEN))?;
 

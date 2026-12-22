@@ -86,7 +86,7 @@ logout(&session, None).await?;
 logout(&session, Some(&store)).await?;
 ```
 
-Pour une session connectée, `logout()` vide **toute** la session (messages flash compris) et lui donne un nouvel identifiant : un message flash destiné à la page suivante s'ajoute **après** l'appel. Sur une session anonyme, il ne fait rien : la session, son jeton CSRF et ses messages restent.
+Pour une session connectée, `logout()` vide **toute** la session (messages flash compris) : le cookie est retiré, et une nouvelle session n'est ouverte que s'il y a quelque chose à y mettre (un message flash, une page avec formulaire). Un message flash destiné à la page suivante s'ajoute **après** l'appel. Sur une session anonyme, il ne fait rien : la session, son jeton CSRF et ses messages restent.
 
 Si la suppression échoue (base indisponible), `logout()` renvoie l'erreur et la session reste **entière**, cookie compris : l'utilisateur peut réessayer. Ne montrez pas « déconnecté » dans ce cas. De même, `login` sous un autre compte ferme d'abord la session précédente ; s'il n'y parvient pas, la nouvelle connexion est refusée (`LoginError::Session`).
 

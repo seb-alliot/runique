@@ -8,7 +8,10 @@ use tera::{Error, Filter, Kwargs, State, Tera, TeraResult, Value, escape_html};
 use crate::{
     config::env::css_token,
     middleware::{CsrfTokenFunction, lang::SiteLangs},
-    security::sanitizer::{sanitize_markdown, sanitize_rich, sanitize_strict},
+    security::{
+        csrf::note_token_handed_out,
+        sanitizer::{sanitize_markdown, sanitize_rich, sanitize_strict},
+    },
     templates::{
         contrib::register_contrib,
         form::FormFilter,
@@ -38,6 +41,7 @@ impl Filter<&str, TeraResult<Value>> for CsrfFieldFilter {
     }
 
     fn call(&self, token: &str, _: Kwargs, _: &State) -> TeraResult<Value> {
+        note_token_handed_out();
         // The token comes from Runique's own generator, so its alphabet is already
         // attribute-safe. It is escaped anyway: the surrounding string is emitted
         // unescaped, so the safety of this tag must not rest on a guarantee made

@@ -269,7 +269,9 @@ The process does **not** have to check CSRF: a write (anything but `GET`/`HEAD`)
 
 Paths declared in `csrf_exempt` go through without a check. If the CSRF middleware is missing, writes are refused (fail closed).
 
-On the client side, read the token from the `x-csrf-token` header of a `GET` response, then send it back:
+A visitor without a session only gets one, with its token, when the token is handed to it: by an HTML page served by the process (a successful `text/html` response, outside `csrf_exempt`), by a Runique page with a form, or by a project route calling `masked()` on the token. A forwarded JSON response or file opens no session. Once the session is open, every forwarded response carries the `x-csrf-token` header.
+
+On the client side, read the token from the `x-csrf-token` header of the page, or of a later `GET` response, then send it back:
 
 ```ts
 await fetch('/api/items', {
@@ -355,9 +357,13 @@ cargo run
 In another terminal (on Windows, `curl.exe` ships with the system):
 
 ```sh
-# Forwarded
-curl -s -c jar.txt -D - "http://127.0.0.1:3000/api/x?y=1"
-#    → 200, header x-csrf-token: <token>, {"path":"/api/x?y=1",...}
+# Forwarded: a JSON response, without a session or a token
+curl -s -D - "http://127.0.0.1:3000/api/x?y=1"
+#    → 200, {"path":"/api/x?y=1",...}
+
+# A page with a form (a Runique page, or an HTML page served by the process) opens the session
+curl -s -c jar.txt -o /dev/null -D - "http://127.0.0.1:3000/<page with a form>"
+#    → 200, set-cookie: id=..., header x-csrf-token: <token>
 
 # Form without a token: refused by Runique
 curl -s -o /dev/null -w "%{http_code}\n" -b jar.txt -X POST -d "a=1" http://127.0.0.1:3000/api/items

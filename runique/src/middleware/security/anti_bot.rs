@@ -1,10 +1,11 @@
 //! Anti-bot middleware: injects a session-bound random honeypot field name into every request.
-//! The field name is generated on first visit and stored in session, with no recognizable prefix.
+//! The field name is generated for a session that has none, with no recognizable prefix, and
+//! stored in it once a form may carry it: a page without a form opens no session.
 //! On POST, `Request::form()` checks if the field was filled and sets `force_invalid`.
 use axum::{body::Body, extract::State, http::Request, middleware::Next, response::Response};
 use tower_sessions::Session;
 
-use crate::{log::TraceResult, utils::aliases::AEngine};
+use crate::{log::TraceResult, security::csrf::token_handed_out, utils::aliases::AEngine};
 
 /// Session key under which the anti-bot middleware keeps the name it drew
 /// for the honeypot field of this session.
@@ -20,28 +21,35 @@ fn generate_field_name() -> String {
     hex::encode(bytes)
 }
 
+/// Gives every request the name of its honeypot field: the session's own, or
+/// a new one for a session that has none. The new name is written to the
+/// session once the handler has run, and only when a form may carry it (the
+/// CSRF token was handed out) or the session holds something already: a
+/// visitor without a session gets none for a page without a form.
 pub async fn anti_bot_middleware(
     State(_engine): State<AEngine>,
     session: Session,
     mut req: Request<Body>,
     next: Next,
 ) -> Response {
-    let field_name: String = session
-        .get::<String>(HP_FIELD_KEY)
-        .await
-        .trace(
-            crate::log::log_level!(middleware.anti_bot),
-            runique_i18n::keys::framework::forms::log::ANTI_BOT_READ_NAME,
-        )
-        .flatten()
-        .unwrap_or_else(generate_field_name);
+    let kept_name = session.get::<String>(HP_FIELD_KEY).await.trace(
+        crate::log::log_level!(middleware.anti_bot),
+        runique_i18n::keys::framework::forms::log::ANTI_BOT_READ_NAME,
+    );
+    let is_kept = matches!(kept_name, Some(Some(_)));
+    let field_name = kept_name.flatten().unwrap_or_else(generate_field_name);
 
-    if let Err(e) = session.insert(HP_FIELD_KEY, &field_name).await {
+    req.extensions_mut()
+        .insert(HoneypotFieldName(field_name.clone()));
+    let res = next.run(req).await;
+
+    if !is_kept
+        && (token_handed_out() || !session.is_empty().await)
+        && let Err(e) = session.insert(HP_FIELD_KEY, &field_name).await
+    {
         tracing::warn!(error = %e, "{}", crate::translation::t(runique_i18n::keys::framework::middleware::log::HONEYPOT_FIELD_NAME_INSERT_INTO_SESSION));
     }
-
-    req.extensions_mut().insert(HoneypotFieldName(field_name));
-    next.run(req).await
+    res
 }
 
 #[cfg(test)]

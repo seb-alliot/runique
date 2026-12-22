@@ -3,8 +3,8 @@
 //! page ends up in screenshots, shared screens and issues. Checked on the real
 //! page, rendered by a real app with the framework's templates.
 
-use axum::{Router, http::StatusCode, routing::get};
-use runique::{app::RuniqueApp, config::RuniqueConfig};
+use axum::{Extension, Router, http::StatusCode, routing::get};
+use runique::{app::RuniqueApp, config::RuniqueConfig, security::csrf::CsrfToken};
 use sea_orm::Database;
 use serial_test::serial;
 
@@ -53,6 +53,13 @@ const SECRET_HEADERS: &[(&str, &str)] = &[
 /// at all, so a missing secret means filtered, not absent.
 const VISIBLE_HEADER: (&str, &str) = ("X-Trace-Id", "TRACE-VISIBLE");
 
+/// A page handing the visitor its CSRF token, as one with a form does: a
+/// visitor without a session gets one here.
+async fn page_with_token(Extension(token): Extension<CsrfToken>) -> &'static str {
+    let _ = token.masked();
+    "ok"
+}
+
 async fn spawn(debug: bool) -> String {
     spawn_modes(debug, false).await
 }
@@ -67,7 +74,7 @@ async fn spawn_modes(debug: bool, dev: bool) -> String {
         .with_database(db)
         .routes(
             Router::new()
-                .route("/", get(|| async { "ok" }))
+                .route("/", get(page_with_token))
                 .route("/boom", get(|| async { StatusCode::INTERNAL_SERVER_ERROR })),
         )
         .static_files(|s| s.enabled(false))

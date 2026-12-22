@@ -4,7 +4,7 @@ Runique intègre un middleware honeypot qui protège automatiquement les formula
 
 ## Fonctionnement
 
-1. À la première visite, le middleware génère un nom de champ hexadécimal aléatoire de 16 caractères et le stocke en session.
+1. Le middleware génère un nom de champ hexadécimal aléatoire de 16 caractères. Il le stocke en session dès que la session existe, ou qu'une page remet le jeton CSRF au visiteur (une page avec formulaire) : une page sans formulaire n'ouvre aucune session pour lui.
 2. À chaque requête, ce nom est injecté comme extension Axum (`HoneypotFieldName`).
 3. `Request::form()` le lit et ajoute le champ au HTML rendu (invisible via `hp.css`).
 4. Sur toute méthode autre que GET et HEAD (POST, PUT, PATCH, DELETE…), si le champ est non vide → `force_invalid = true` → `form.is_valid()` retourne `false` immédiatement.

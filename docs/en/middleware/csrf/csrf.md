@@ -3,9 +3,35 @@
 ## How it works
 
 - Token generated **automatically** for each session
+- A visitor without a cookie only gets a session on a page that hands it the token (see "When the session is opened"): a page without a form sets no cookie
 - **Session-side synchronizer token** pattern: the token is stored server-side in the session, exposed only through a hidden field or the `X-CSRF-Token` header, with no separate JS-readable cookie (the session cookie itself is `HttpOnly`)
 - Verified on POST, PUT, PATCH, DELETE requests
 - Ignored on GET and HEAD; required on every other method (POST, PUT, PATCH, DELETE, but also OPTIONS and TRACE). With `with_cors`, every OPTIONS request gets the CORS response directly (slot 8) and reaches neither CSRF nor the handler
+
+---
+
+## When the session is opened
+
+The token lives in the session, but a session is only opened when there is something to put in it. For a visitor without a cookie, the page that hands it the token is the one that opens it.
+
+| Situation | Effect |
+| --- | --- |
+| No cookie, page without a form | no session, no cookie, no `X-CSRF-Token` header |
+| No cookie, page with a form | session opened, token kept in it, cookie set |
+| Cookie of an existing session | the session is reused; the token is kept, or added when missing |
+| Cookie of an expired or unknown session | like a visitor without a cookie |
+| Signed-in user | unchanged: the session already exists |
+
+The token is "handed out" when it leaves for the browser:
+
+- a Runique form (`request.form("name")`);
+- `{% csrf %}`, the `csrf_field` filter, the `csrf_token()` function;
+- `{{ csrf_token }}` written in a page rendered by `request.render()` (for example `<meta name="csrf-token" content="{{ csrf_token }}">`);
+- `masked()` on the token, in a handler (`request.csrf_token.masked()`, or `Extension<CsrfToken>`): this is how to give it in a JSON response.
+
+A write refused (403) to a visitor without a session opens none either.
+
+Two cases are not seen, and the form is then refused when sent (never wrongly accepted): an HTML page rendered without `request.render()` (a direct call to Tera) that writes `{{ csrf_token }}` or `{% csrf %}`, and a token masked in a task started by `tokio::spawn`. In those cases, call `request.csrf_token.masked()` in the handler.
 
 ---
 
@@ -54,6 +80,12 @@ fetch('/api/endpoint', {
 });
 ```
 
+A page **without a form** that sends `fetch` requests takes the token from a `<meta>` tag: writing it in the page is enough to open the session.
+
+```html
+<meta name="csrf-token" content="{{ csrf_token }}">
+```
+
 ---
 
 ## Token expiry & automatic refresh
@@ -69,7 +101,7 @@ Runique handles this at two levels:
   `csrf.invalid_or_missing`), rendered via `{% messages %}`, never a silent failure.
 - **Refresh before submission**: `js/csrf.js` intercepts every submission of a form
   carrying a `csrf_token` field, does a lightweight GET to the current page to fetch a
-  fresh token (every response carries an `X-CSRF-Token` header), updates the field, then
+  fresh token (the response of a page that hands the token out carries an `X-CSRF-Token` header), updates the field, then
   submits. This works even if the session fully expired (the server issues a new one).
   The user never loses what they typed, and only sees the CSRF failure if the network is
   down at the moment of submission.
@@ -125,7 +157,7 @@ A path with a `.` or `..` segment is never exempted by a pattern. Every path des
 > After exempting a path, verify the request authenticity by other means in your handler
 > (e.g. `Stripe-Signature` HMAC-SHA256 for Stripe webhooks).
 
-`csrf_exempt()` only skips *validation*: the CSRF token is still generated and available, so a handler on an exempt path can still use `Request`/`RuniqueContext` normally (session, template context, …) alongside its own verification logic.
+`csrf_exempt()` only skips *validation*: the CSRF token stays available (and kept in the session as soon as it is handed out), so a handler on an exempt path can still use `Request`/`RuniqueContext` normally (session, template context, …) alongside its own verification logic.
 
 ---
 

@@ -38,6 +38,11 @@ createServer((req, res) => {
   let body = '';
   req.on('data', (chunk) => { body += chunk; });
   req.on('end', () => {
+    if (req.url === '/api/page') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end('<!doctype html><title>page</title>');
+      return;
+    }
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({
       fromRunique: fromRunique(req),
@@ -129,16 +134,32 @@ async fn node_behind_runique_gets_only_checked_requests() {
     let app = app(engine, api.clone());
     wait_ready(&app).await;
 
-    // A GET: forwarded, with the proof it comes from Runique.
-    let res = app.clone().oneshot(get("/api/items?page=2")).await.unwrap();
+    // An API answer to a visitor without a session opens none: no cookie,
+    // no token.
+    let res = app.clone().oneshot(get("/api/items")).await.unwrap();
     assert_eq!(res.status(), StatusCode::OK);
-    let session = res
+    assert!(!res.headers().contains_key(header::SET_COOKIE));
+    assert!(!res.headers().contains_key("x-csrf-token"));
+
+    // A page of the upstream opens the session its scripts will write with.
+    let page = app.clone().oneshot(get("/api/page")).await.unwrap();
+    assert_eq!(page.status(), StatusCode::OK);
+    let session = page
         .headers()
         .get(header::SET_COOKIE)
         .and_then(|v| v.to_str().ok())
         .and_then(|v| v.split(';').next())
         .expect("session cookie")
         .to_string();
+
+    // A GET: forwarded, with the proof it comes from Runique. With the
+    // session, its answer carries the token.
+    let api_get = Request::get("/api/items?page=2")
+        .header(header::COOKIE, &session)
+        .body(Body::empty())
+        .unwrap();
+    let res = app.clone().oneshot(api_get).await.unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
     let token = res.headers()["x-csrf-token"].to_str().unwrap().to_string();
     let seen = json(res).await;
     assert_eq!(seen["fromRunique"], true);

@@ -4,7 +4,7 @@
 
 ### Pourquoi
 
-Le `MemoryStore` de tower-sessions n'implémente pas de nettoyage des sessions expirées. Sans purge, chaque requête d'un bot sans cookies crée une session qui ne sera jamais supprimée, et la mémoire croît sans limite.
+Le `MemoryStore` de tower-sessions n'implémente pas de nettoyage des sessions expirées. Sans purge, chaque requête d'un bot sans cookies vers une page avec formulaire crée une session qui ne sera jamais supprimée, et la mémoire croît sans limite (une page sans formulaire n'ouvre pas de session).
 
 `CleaningMemoryStore` résout ce problème avec trois mécanismes :
 

@@ -173,7 +173,12 @@ async fn build_with_body_limit(max_upload_mb: u64, max_body_mb: u64) -> Router {
     // MEDIA_ROOT (`target/test-media`), not in the repository; the staging
     // folder goes at the end of each request.
     config.static_files.media_root = runique::config::static_files::resolve_media_root();
-    async fn read_form(_request: runique::prelude::Request) -> &'static str {
+    // The GET stands for the page showing the form: it hands the token out,
+    // which opens the visitor's session.
+    async fn read_form(request: runique::prelude::Request) -> &'static str {
+        if request.method == axum::http::Method::GET {
+            let _ = request.csrf_token.masked();
+        }
         "read"
     }
     RuniqueApp::builder(config)

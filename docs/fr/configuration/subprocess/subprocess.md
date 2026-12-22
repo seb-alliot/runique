@@ -269,7 +269,9 @@ Le processus n'a **pas** à vérifier le CSRF : une écriture (tout sauf `GET`/`
 
 Les chemins déclarés dans `csrf_exempt` passent sans vérification. Si le middleware CSRF est absent, les écritures sont refusées (échec fermé).
 
-Côté client, récupérer le jeton depuis l'en-tête `x-csrf-token` d'une réponse `GET`, puis le renvoyer :
+Un visiteur sans session n'en reçoit une, avec son jeton, que lorsque le jeton lui est remis : par une page HTML servie par le processus (réponse `text/html` réussie, hors `csrf_exempt`), par une page Runique avec formulaire, ou par une route du projet qui appelle `masked()` sur le jeton. Une réponse JSON ou un fichier relayés n'ouvrent pas de session. Une fois la session ouverte, chaque réponse relayée porte l'en-tête `x-csrf-token`.
+
+Côté client, récupérer le jeton depuis l'en-tête `x-csrf-token` de la page, ou d'une réponse `GET` suivante, puis le renvoyer :
 
 ```ts
 await fetch('/api/items', {
@@ -355,9 +357,13 @@ cargo run
 Dans un autre terminal (sous Windows, `curl.exe` est fourni avec le système) :
 
 ```sh
-# Relayé
-curl -s -c jar.txt -D - "http://127.0.0.1:3000/api/x?y=1"
-#    → 200, en-tête x-csrf-token: <jeton>, {"path":"/api/x?y=1",...}
+# Relayé : une réponse JSON, sans session ni jeton
+curl -s -D - "http://127.0.0.1:3000/api/x?y=1"
+#    → 200, {"path":"/api/x?y=1",...}
+
+# Une page avec formulaire (page Runique, ou page HTML servie par le processus) ouvre la session
+curl -s -c jar.txt -o /dev/null -D - "http://127.0.0.1:3000/<page avec formulaire>"
+#    → 200, set-cookie: id=..., en-tête x-csrf-token: <jeton>
 
 # Formulaire sans jeton : refusé par Runique
 curl -s -o /dev/null -w "%{http_code}\n" -b jar.txt -X POST -d "a=1" http://127.0.0.1:3000/api/items

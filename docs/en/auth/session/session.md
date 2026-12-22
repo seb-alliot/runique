@@ -86,7 +86,7 @@ logout(&session, None).await?;
 logout(&session, Some(&store)).await?;
 ```
 
-For a signed-in session, `logout()` clears the **whole** session (flash messages included) and gives it a new id: a flash message meant for the next page is added **after** the call. On an anonymous session it does nothing: the session, its CSRF token and its messages stay.
+For a signed-in session, `logout()` clears the **whole** session (flash messages included): the cookie is removed, and a new session is only opened when there is something to put in it (a flash message, a page with a form). A flash message meant for the next page is added **after** the call. On an anonymous session it does nothing: the session, its CSRF token and its messages stay.
 
 When the deletion fails (database down), `logout()` returns the error and the session stays **whole**, cookie included: the user can try again. Don't show "signed out" then. Likewise, `login` as another account first closes the previous session; when it can't, the new sign-in is refused (`LoginError::Session`).
 

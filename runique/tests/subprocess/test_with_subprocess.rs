@@ -33,6 +33,11 @@ const fromRunique = (req) => {
 
 createServer((req, res) => {
   if (req.url === '/api/crash') process.exit(1);
+  if (req.url === '/api/page') {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.end('<!doctype html><title>page</title>');
+    return;
+  }
   res.writeHead(200, { 'Content-Type': 'application/json' });
   res.end(JSON.stringify({ fromRunique: fromRunique(req), url: req.url, pid: process.pid, headers: req.headers }));
 }).listen(Number(process.env.RUNIQUE_SUBPROCESS_PORT), '127.0.0.1');
@@ -105,11 +110,19 @@ async fn the_prefix_is_served_by_node_behind_every_middleware() {
             res.headers().contains_key("x-content-type-options"),
             "{uri}"
         );
-        assert!(res.headers().contains_key("x-csrf-token"), "{uri}");
+        // An API answer opens no session for a visitor who has none.
+        assert!(!res.headers().contains_key("x-csrf-token"), "{uri}");
+        assert!(!res.headers().contains_key("set-cookie"), "{uri}");
         let body = json(res).await;
         assert_eq!(body["url"], seen);
         assert_eq!(body["fromRunique"], true);
     }
+
+    // A page of Node's opens the session, and with it comes the token.
+    let page = get(&app, "/api/page").await;
+    assert_eq!(page.status(), StatusCode::OK);
+    assert!(page.headers().contains_key("set-cookie"));
+    assert!(page.headers().contains_key("x-csrf-token"));
 
     // A form posted without token: `forward` refuses it.
     let form = Request::post("/api/items")

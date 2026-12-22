@@ -57,7 +57,7 @@ if (!window.rustiCsrfInitialized) {
     // default, see MiddlewareStaging::anonymous_session_duration) carries a
     // stale embedded token — submitting as-is fails CSRF with no recovery
     // but re-typing everything. A lightweight GET just before submit reuses
-    // the rotation above (any response carries a fresh X-CSRF-Token header,
+    // the rotation above (the page of a form carries a fresh X-CSRF-Token header,
     // csrf.rs) and updates every csrf_token input on the page, including
     // this form's. Works even if the session fully expired: the server just
     // issues a new one, and the real submission that follows is consistent

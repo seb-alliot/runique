@@ -75,7 +75,7 @@ use crate::{
     errors::too_large,
     forms::prisme::extractor::{csrf_required, is_csrf_exempt},
     middleware::{security::trusted_proxies::ClientIp, session::SESSION_COOKIE},
-    security::csrf::CsrfToken,
+    security::csrf::{CsrfToken, note_token_handed_out},
     translation::{t, tf},
     utils::{aliases::AEngine, owned_connection},
 };
@@ -636,6 +636,13 @@ impl Upstream {
                     .map(|websocket| (websocket, hyper::upgrade::on(&mut response)));
                 let mut response = response.map(Body::new);
                 sanitize_response_headers(response.headers_mut());
+                // A page of the upstream can't carry the token itself: its
+                // scripts read it from the `X-CSRF-Token` header of their
+                // next answers, which only a session gives. Serving the page
+                // opens that session; an API answer or a file opens none.
+                if !csrf_exempt && is_page(&response) {
+                    note_token_handed_out();
+                }
                 if let Some((websocket, upstream)) = accepted {
                     websocket.join(upstream, response.headers_mut());
                 }
@@ -669,6 +676,21 @@ impl Upstream {
             }
         }
     }
+}
+
+/// Whether the upstream answered with a page: a success whose content is HTML.
+fn is_page(response: &Response) -> bool {
+    response.status().is_success()
+        && response
+            .headers()
+            .get(header::CONTENT_TYPE)
+            .and_then(|value| value.to_str().ok())
+            .is_some_and(|content_type| {
+                content_type
+                    .trim_start()
+                    .to_ascii_lowercase()
+                    .starts_with("text/html")
+            })
 }
 
 /// A write request about to be forwarded with no checked `X-CSRF-Token`.
