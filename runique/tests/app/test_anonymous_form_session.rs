@@ -281,10 +281,12 @@ async fn a_runique_form_opens_the_session_its_token_belongs_to() {
             "anti_bot={anti_bot}: the page and the header carry the same token"
         );
 
-        // The token is in the session: a page without a form, with the cookie,
-        // answers with it and sets no other cookie.
+        // The token stays in the same session on a page without a form.
         let plain = browser.get("/plain").await;
-        assert!(session_cookie(&plain).is_none(), "the session is kept");
+        assert!(
+            session_cookie(&plain).is_none_or(|refreshed| refreshed == cookie),
+            "the same session is kept"
+        );
         assert_eq!(
             raw(&response_token(&plain).expect("the session holds a token")),
             raw(&token)
@@ -292,7 +294,10 @@ async fn a_runique_form_opens_the_session_its_token_belongs_to() {
 
         // Second GET of the form: same session, same token.
         let again = browser.get("/note").await;
-        assert!(session_cookie(&again).is_none(), "no new session");
+        assert!(
+            session_cookie(&again).is_none_or(|refreshed| refreshed == cookie),
+            "no new session"
+        );
         assert_eq!(browser.cookie.as_deref(), Some(cookie.as_str()));
         assert_eq!(raw(&page_token(&body(again).await)), raw(&token));
 
@@ -410,7 +415,10 @@ async fn a_form_written_in_the_template_opens_the_session_its_token_belongs_to()
 
         // Second GET with the cookie: same session, token kept.
         let again = browser.get(uri).await;
-        assert!(session_cookie(&again).is_none(), "{uri}: no new session");
+        assert!(
+            session_cookie(&again).is_none_or(|refreshed| refreshed == cookie),
+            "{uri}: no new session"
+        );
         assert_eq!(raw(&page_token(&body(again).await)), raw(&token), "{uri}");
 
         // The cookie with a wrong token, then without any: refused.

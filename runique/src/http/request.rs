@@ -543,6 +543,12 @@ impl Request {
         }
 
         forms.fill(&self.prisme.data, self.method.clone());
+        if csrf_required(&self.method) && !self.prisme.csrf_valid {
+            let session_csrf_token = forms.session_csrf_token.clone();
+            if let Some(field) = forms.fields.get_mut(CSRF_TOKEN_KEY) {
+                field.set_value(&session_csrf_token);
+            }
+        }
         form
     }
 }
