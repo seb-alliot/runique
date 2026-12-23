@@ -70,6 +70,7 @@ aligned!(t_email, email, [required]);
 aligned!(t_password, password, [required]);
 aligned!(t_richtext, richtext, [required]);
 aligned!(t_textarea, textarea, [required]);
+aligned!(t_plaintext, plaintext, [required]);
 aligned!(t_url, url, [required]);
 aligned!(t_int, int, [required]);
 aligned!(t_float, float, [required]);
@@ -132,6 +133,7 @@ fn cases_of(kind: FormFieldType) -> Vec<Case> {
         Password => of!(t_password),
         Richtext => of!(t_richtext),
         Textarea => of!(t_textarea),
+        Plaintext => of!(t_plaintext),
         Url => of!(t_url),
         Int => of!(t_int),
         Float => of!(t_float),
@@ -232,7 +234,7 @@ fn every_type_declares_the_column_the_migration_creates() {
             checked += 1;
         }
     }
-    assert_eq!(checked, 45, "every declared case was checked");
+    assert_eq!(checked, 46, "every declared case was checked");
 }
 
 #[test]
@@ -247,5 +249,5 @@ fn every_generated_form_field_holds_its_column() {
             checked += 1;
         }
     }
-    assert_eq!(checked, 45, "a case was dropped");
+    assert_eq!(checked, 46, "a case was dropped");
 }

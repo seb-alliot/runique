@@ -12,6 +12,7 @@ pub enum Widget {
     Text,
     Textarea,
     Richtext,
+    Plaintext,
     Email,
     Url,
     Phone,
@@ -58,6 +59,7 @@ impl FormFieldType {
             Text | Char => Widget::Text,
             Textarea => Widget::Textarea,
             Richtext => Widget::Richtext,
+            Plaintext => Widget::Plaintext,
             Email => Widget::Email,
             Url => Widget::Url,
             Phone => Widget::Phone,
@@ -167,7 +169,7 @@ impl FormFieldType {
             Password | Url | Color | Slug | Image | Audio | Video | Document | File => {
                 FieldType::String
             }
-            Richtext | Textarea => FieldType::Text,
+            Richtext | Textarea | Plaintext => FieldType::Text,
             Char => FieldType::Char,
             Json => FieldType::Json,
             JsonBinary => FieldType::JsonBinary,

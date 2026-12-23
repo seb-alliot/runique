@@ -10,7 +10,7 @@
 //! | field of a model                              | column     |
 //! |-----------------------------------------------|------------|
 //! | `text`, `email`, `url`, `slug`, `password`... | `String`   |
-//! | `textarea`, `richtext`                        | `Text`     |
+//! | `textarea`, `richtext`, `plaintext`           | `Text`     |
 //! | `float`, `percent`                            | `Double`   |
 //! | `f32`                                         | `Float`    |
 //! | `timestamp`, `datetime`                       | `DateTime` |

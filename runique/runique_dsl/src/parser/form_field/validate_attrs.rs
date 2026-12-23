@@ -43,14 +43,14 @@ pub(super) fn validate_form_field_attrs(
             // max_length / min_length — textual types (also byte length for binary/var_binary)
             (
                 MaxLength(_),
-                Text | Email | Password | Richtext | Textarea | Url | Phone | Char | Binary
-                | VarBinary,
+                Text | Email | Password | Richtext | Textarea | Plaintext | Url | Phone | Char
+                | Binary | VarBinary,
             ) => true,
             (MaxLength(_), _) => false,
             (
                 MinLength(_),
-                Text | Email | Password | Richtext | Textarea | Url | Phone | Char | Binary
-                | VarBinary,
+                Text | Email | Password | Richtext | Textarea | Plaintext | Url | Phone | Char
+                | Binary | VarBinary,
             ) => true,
             (MinLength(_), _) => false,
 
@@ -83,7 +83,7 @@ pub(super) fn validate_form_field_attrs(
             (MaxSize(_), _) => false,
 
             // rows — multiline types
-            (Rows(_), Richtext | Textarea | Json) => true,
+            (Rows(_), Richtext | Textarea | Plaintext | Json) => true,
             (Rows(_), _) => false,
 
             // auto_now / auto_now_update — temporal types

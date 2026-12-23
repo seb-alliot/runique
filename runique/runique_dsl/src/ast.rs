@@ -151,6 +151,8 @@ form_field_types! {
     Password,
     Richtext,
     Textarea,
+    /// Multi-line text kept as typed, never read as HTML.
+    Plaintext,
     Url,
     Int,
     Float,

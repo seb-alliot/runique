@@ -25,6 +25,7 @@ mod attrs {
             title: text [required, min_length: 3, max_length: 20, label: "Titre"],
             body: textarea [nullable, rows: 7],
             data: json [nullable, rows: 5],
+            template: plaintext [nullable, rows: 6, max_length: 2000],
             qty: int [nullable, min: 0, max: 10],
             ratio: float [nullable, min: 0.5, max: 9.5],
             scan: file [nullable, upload_to: "scans/", max_size: 2KB],
@@ -70,6 +71,22 @@ fn a_textarea_and_a_json_field_keep_their_rows() {
     let form = admin_form();
     assert_eq!(rows(&form, "body"), Some(7));
     assert_eq!(rows(&form, "data"), Some(5));
+}
+
+/// The generated admin form and the one built from the schema both give a
+/// `plaintext` column a field that keeps its value as typed.
+#[test]
+fn a_plaintext_column_gets_a_field_that_keeps_tags() {
+    let mut from_schema = Forms::new("csrf");
+    attrs::schema().fill_form(&mut from_schema, Some(&["template"]), None);
+    let generated = admin_form();
+    assert_eq!(rows(&generated, "template"), Some(6));
+    for mut form in [generated, from_schema] {
+        let field = form.field_mut("template").unwrap();
+        assert_eq!(field.bounds().max_length, Some(2000));
+        field.set_value("<t:1700000000:R>");
+        assert_eq!(field.value(), "<t:1700000000:R>");
+    }
 }
 
 #[test]

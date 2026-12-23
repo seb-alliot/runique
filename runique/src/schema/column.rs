@@ -692,6 +692,7 @@ impl ColumnDef {
             Widget::Text => text(TextField::text(name)),
             Widget::Textarea => text(TextField::textarea(name)),
             Widget::Richtext => text(TextField::richtext(name)),
+            Widget::Plaintext => text(TextField::plaintext(name)),
             Widget::Email => text(TextField::email(name)),
             Widget::Url => text(TextField::url(name)),
             Widget::Phone => text(TextField::phone(name)),

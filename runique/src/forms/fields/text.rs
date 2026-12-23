@@ -35,7 +35,8 @@ fn is_web_url(value: &str) -> bool {
 
 /// Single-line text input. Construct with [`TextField::text`], [`::email`](TextField::email),
 /// [`::password`](TextField::password), [`::url`](TextField::url), [`::phone`](TextField::phone),
-/// [`::textarea`](TextField::textarea), or [`::richtext`](TextField::richtext).
+/// [`::textarea`](TextField::textarea), [`::richtext`](TextField::richtext),
+/// or [`::plaintext`](TextField::plaintext).
 #[derive(Clone, Serialize)]
 pub struct TextField {
     pub base: FieldConfig,
@@ -75,6 +76,9 @@ pub enum TextFormat {
     Url,
     Password,
     RichText,
+    /// Text that isn't HTML: nothing is removed from it. The protection is the
+    /// escaping on display, so never render it with `| safe`.
+    PlainText,
     Csrf,
     Phone,
 }
@@ -95,6 +99,15 @@ impl TextField {
     }
     fn hashed_by_finalize(&self) -> bool {
         self.hashed.as_deref() == Some(self.base.value.as_str())
+    }
+    /// Characters of `val`. A browser sends a line break as `\r\n` and counts
+    /// one for `maxlength`: plain text keeps both, the sanitizers don't.
+    fn length(&self, val: &str) -> u32 {
+        let pairs = match self.format {
+            TextFormat::PlainText => val.matches("\r\n").count(),
+            _ => 0,
+        };
+        (val.chars().count() - pairs) as u32
     }
     /// Disables automatic password hashing (helper)
     pub fn no_hash(mut self) -> Self {
@@ -124,6 +137,16 @@ impl TextField {
     /// Rich-text editor (HTML sanitized on save).
     pub fn richtext(name: &str) -> Self {
         Self::create(name, "richtext", TextFormat::RichText)
+    }
+    /// Multi-line `<textarea>` for text that isn't HTML but may look like it
+    /// (`<t:1700000000:R>`, `a < b`): no tag is removed and no entity decoded.
+    /// Validation only trims both ends, as for every text field.
+    ///
+    /// The value can hold any markup, scripts included: the protection is the
+    /// escaping on display. Never render it with `| safe`. The `plaintext`
+    /// template filter is something else: it removes the tags.
+    pub fn plaintext(name: &str) -> Self {
+        Self::create(name, "textarea", TextFormat::PlainText)
     }
     /// Password input. Value is auto-hashed on `finalize()` when password mode is `Auto`.
     ///
@@ -212,7 +235,7 @@ impl FormField for TextField {
 
     fn set_value(&mut self, value: &str) {
         let cleaned = match self.format {
-            TextFormat::Password | TextFormat::Csrf => value.to_string(),
+            TextFormat::Password | TextFormat::Csrf | TextFormat::PlainText => value.to_string(),
             TextFormat::RichText => sanitize_rich(value),
             // `sanitize_strict` already strips every tag (scripts included) via ammonia
             // and decodes entities, so legitimate `>`, `&`, `<` survive. The XSS guard
@@ -240,12 +263,17 @@ impl FormField for TextField {
         let mut val = self.base.value.trim().to_string();
 
         if val.is_empty() {
+            // The sanitizers already emptied the other formats: spaces alone
+            // must not be stored here either.
+            if self.format == TextFormat::PlainText {
+                self.base.value = val;
+            }
             return true;
         }
 
         // Minimum length validation
         if let Some(limits) = &self.config.min_length {
-            let count: u32 = val.chars().count() as u32;
+            let count = self.length(&val);
             if count < limits.value {
                 let msg = limits.message_or(|| {
                     tf(
@@ -260,7 +288,7 @@ impl FormField for TextField {
 
         // Maximum length validation
         if let Some(limits) = &self.config.max_length {
-            let count: u32 = val.chars().count() as u32;
+            let count = self.length(&val);
             if count > limits.value {
                 let msg = limits.message_or(|| {
                     tf(

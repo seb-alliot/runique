@@ -8,17 +8,17 @@ use crate::{
     http::RequestExtensions, security::csp_nonce::CspNonce, translation::t, utils::aliases::AEngine,
 };
 
-/// Hashes of inline styles injected by htmx (embedded version: 2.0.4).
+/// Hashes of inline styles injected by htmx (embedded version: 2.0.11).
 ///
 /// These hashes are deterministic: SHA-256 of the exact injected style value
 /// (e.g., `display:none`). They do not change for a given value, but must
 /// be updated if the htmx version changes and injects different values.
 ///
 /// Reference: `runique/templates/admin/pages/list.html`
-/// → `https://unpkg.com/htmx.org@2.0.4/dist/htmx.min.js`
+/// → `runique/static/js/htmx.min.js`
 ///
 /// To add a missing hash: the browser indicates it in the CSP console.
-pub const HTMX_STYLE_HASHES: &[&str] = &["'sha256-bsV5JivYxvGywDAZ22EZJKBFip65Ng9xoJVLbBg7bdo='"];
+pub const HTMX_STYLE_HASHES: &[&str] = &["'sha256-faU7yAF8NxuMTNEwVmBz+VcYeIoBQ2EMHW3WaVxCvnk='"];
 use axum::{
     body::Body,
     extract::State,

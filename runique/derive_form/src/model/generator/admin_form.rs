@@ -148,6 +148,10 @@ pub(crate) fn generate_form_field_decl(ff: &FormFieldDecl, enums: &[EnumDef]) ->
             let extras = text_attrs_tokens(&ff.attrs, true);
             quote! { ::runique::forms::fields::TextField::textarea(#name_str).label(#label) #extras #required_suffix }
         }
+        FormFieldType::Plaintext => {
+            let extras = text_attrs_tokens(&ff.attrs, true);
+            quote! { ::runique::forms::fields::TextField::plaintext(#name_str).label(#label) #extras #required_suffix }
+        }
         FormFieldType::Url => {
             let extras = text_attrs_tokens(&ff.attrs, false);
             quote! { ::runique::forms::fields::TextField::url(#name_str).label(#label) #extras #required_suffix }

@@ -370,6 +370,62 @@ fn test_password_value_is_kept_verbatim_and_richtext_keeps_its_markup() {
 }
 
 #[tokio::test]
+async fn test_plaintext_keeps_what_looks_like_markup() {
+    for typed in [
+        "<a:nom:123>",
+        "<t:1700000000:R>",
+        "<script>x</script>",
+        "a & b",
+        "&lt;b&gt;",
+        "one\r\ntwo",
+    ] {
+        let mut plain = TextField::plaintext("body");
+        plain.set_value(typed);
+        assert_eq!(plain.value(), typed);
+        assert!(plain.validate().await, "{typed}");
+        assert_eq!(plain.value(), typed, "validation changes nothing in it");
+    }
+    let mut area = TextField::textarea("body");
+    area.set_value("<b>x</b><t:1700000000:R>");
+    assert!(!area.value().contains('<'), "{}", area.value());
+}
+
+#[tokio::test]
+async fn test_plaintext_is_trimmed_by_validation_only() {
+    let mut plain = TextField::plaintext("body");
+    plain.set_value("  <b> \n");
+    assert_eq!(plain.value(), "  <b> \n");
+    assert!(plain.validate().await);
+    assert_eq!(plain.value(), "<b>");
+
+    // Spaces alone are an empty value, optional or not.
+    plain.set_value(" \n ");
+    assert!(plain.validate().await);
+    assert_eq!(plain.value(), "");
+    let mut required = TextField::plaintext("body").required();
+    required.set_value(" \n ");
+    assert!(!required.validate().await);
+}
+
+#[tokio::test]
+async fn test_plaintext_length_limits() {
+    for (typed, ok) in [
+        ("ab", false),
+        ("<b>", true),
+        ("<b>ab", true),
+        ("<b>abc", false),
+        ("ab\r\ncd", true), // a line break counts for one, as in the browser
+        ("ab\r\ncde", false),
+    ] {
+        let mut plain = TextField::plaintext("body")
+            .min_length(3, "")
+            .max_length(5, "");
+        plain.set_value(typed);
+        assert_eq!(plain.validate().await, ok, "{typed:?}");
+    }
+}
+
+#[tokio::test]
 async fn test_phone_rules() {
     for (val, ok) in [
         ("+33 6 12 34 56 78", true),

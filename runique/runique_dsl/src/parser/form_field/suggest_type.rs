@@ -10,6 +10,7 @@ pub(super) fn suggest_form_field_type(input: &str) -> String {
         "password",
         "richtext",
         "textarea",
+        "plaintext",
         "url",
         "int",
         "bigint",
@@ -78,6 +79,10 @@ mod tests {
         assert_eq!(
             suggest_form_field_type("datetim"),
             " — did you mean `datetime`?"
+        );
+        assert_eq!(
+            suggest_form_field_type("plain"),
+            " — did you mean `plaintext`?"
         );
     }
 

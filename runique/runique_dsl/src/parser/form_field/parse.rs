@@ -31,6 +31,7 @@ impl Parse for FormFieldDecl {
             "password" => FormFieldType::Password,
             "richtext" => FormFieldType::Richtext,
             "textarea" => FormFieldType::Textarea,
+            "plaintext" => FormFieldType::Plaintext,
             "url" => FormFieldType::Url,
             "int" => FormFieldType::Int,
             "float" => FormFieldType::Float,
@@ -352,6 +353,7 @@ fn has_empty_value(kind: &FormFieldType) -> bool {
             | Password
             | Richtext
             | Textarea
+            | Plaintext
             | Url
             | Color
             | Slug
@@ -892,6 +894,18 @@ mod tests {
     #[test]
     fn min_length_now_valid_on_richtext() {
         crate::utils::assert_parses::<FormFieldDecl>("body: richtext [min_length: 10]", true);
+    }
+
+    #[test]
+    fn plaintext_takes_the_attributes_of_a_textarea() {
+        let field: FormFieldDecl = syn::parse_str("body: plaintext").expect("parses");
+        assert_eq!(field.field_type, FormFieldType::Plaintext);
+        crate::utils::assert_parses::<FormFieldDecl>(
+            "body: plaintext [required, rows: 6, min_length: 2, max_length: 2000]",
+            true,
+        );
+        crate::utils::assert_parses::<FormFieldDecl>("body: plaintext [nullable]", true);
+        crate::utils::assert_parses::<FormFieldDecl>("body: plaintext [no_hash]", false);
     }
 
     #[test]

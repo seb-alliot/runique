@@ -554,10 +554,8 @@ fn test_render_js_sans_nonce_pas_d_attribut() {
     assert!(html.contains("form.js"));
 }
 
-/// Text in a `<textarea>` is decoded once by the browser: the value is escaped
-/// once, so the editor gets back exactly what was stored, `&lt;` included.
-#[test]
-fn a_richtext_value_comes_back_in_its_textarea_exactly() {
+/// Tera with the text component alone, as Runique loads it.
+fn text_component_tera() -> Arc<Tera> {
     let mut tera = Tera::default();
     tera.autoescape_on(vec!["html", "xml"]);
     runique::templates::register_asset_filters(
@@ -575,7 +573,14 @@ fn a_richtext_value_comes_back_in_its_textarea_exactly() {
         )),
     )
     .unwrap();
-    let tera = Arc::new(tera);
+    Arc::new(tera)
+}
+
+/// Text in a `<textarea>` is decoded once by the browser: the value is escaped
+/// once, so the editor gets back exactly what was stored, `&lt;` included.
+#[test]
+fn a_richtext_value_comes_back_in_its_textarea_exactly() {
+    let tera = text_component_tera();
     let render = |value: &str| {
         use runique::forms::traits::form_field::FormField;
         let mut field = runique::forms::fields::TextField::richtext("body");
@@ -590,6 +595,21 @@ fn a_richtext_value_comes_back_in_its_textarea_exactly() {
 
     let html = render("<p>bonjour</p>");
     assert!(html.contains(">&lt;p&gt;bonjour&lt;"), "{html}");
+}
+
+/// Nothing is removed from a plain text value: the escaping is what keeps it
+/// from closing its `<textarea>`.
+#[test]
+fn a_plaintext_value_is_escaped_in_its_textarea() {
+    use runique::forms::traits::form_field::FormField;
+    let mut field = runique::forms::fields::TextField::plaintext("body");
+    field.set_value("</textarea><script>x</script>");
+    field.base.form_name = Some("f");
+    let html = field.render(&text_component_tera()).unwrap();
+    assert!(html.contains("<textarea"), "{html}");
+    assert!(html.contains("&lt;script&gt;x"), "{html}");
+    assert!(!html.contains("<script>"), "{html}");
+    assert_eq!(html.matches("</textarea>").count(), 1, "{html}");
 }
 
 // ═══════════════════════════════════════════════════════════════
