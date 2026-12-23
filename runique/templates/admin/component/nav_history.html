@@ -1,0 +1,11 @@
+{# The history, when the account reads one. #}
+{% component admin.component.nav_history(
+    nav: map,
+    current_page: string = "",
+    @admin_base_history: string,
+) -%}
+{% if nav.history %}
+<div class="admin-nav__divider"></div>
+{{ <admin.component.nav_item href={nav.history} label={admin_base_history} icon="clock" active={current_page == "history"} /> }}
+{% endif %}
+{%- endcomponent admin.component.nav_history %}

@@ -1,20 +1,8 @@
 {% extends "admin_base.html" %}
 {% block title %}{{ admin_transfer_title }} — {{ group }}{% endblock %}
-{% block breadcrumb %}
-  <span class="admin-topbar__sep">/</span>
-  <a href="{{ list_url }}">{{ resource.title }}</a>
-  <span class="admin-topbar__sep">/</span>
-  <a href="{{ detail_url }}">{{ group }}</a>
-  <span class="admin-topbar__sep">/</span>
-  <span>{{ admin_transfer_title }}</span>
-{% endblock %}
 {% block content %}
   {% block transfer_header %}
-  <div class="admin-page__header">
-    <div>
-      <h1 class="admin-page__title">{{ admin_transfer_title }} — {{ group }}</h1>
-    </div>
-  </div>
+  {{ <admin.component.page_header title={admin_transfer_title ~ " — " ~ group} /> }}
   {% endblock %}
   {# Nothing is written by this page: the POST makes the transfer, for the
      losses listed here only. #}
@@ -47,7 +35,7 @@
         <input type="hidden" name="runique_form" value="admin_transfer">
         <input type="hidden" name="to" value="{{ to_id }}">
         <input type="hidden" name="shown" value="{{ shown }}">
-        <a href="{{ detail_url }}" class="btn btn-ghost">{{ admin_transfer_btn_cancel }}</a>
+        {{ <admin.component.button href={detail_url} label={admin_transfer_btn_cancel} kind="ghost" /> }}
         <button type="submit" class="btn btn-primary">{{ admin_transfer_btn_confirm }}</button>
       </form>
     </div>

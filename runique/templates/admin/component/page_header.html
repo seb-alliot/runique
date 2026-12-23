@@ -1,0 +1,20 @@
+{# A page's title; its body, when it has one, holds the buttons on the right. `plain`: the title alone, on a form page. #}
+{% component admin.component.page_header(
+    title: string,
+    subtitle: string = "",
+    plain: bool = false,
+) -%}
+{% if plain -%}
+<header class="admin-page__header">
+  <h1>{{ title }}</h1>
+</header>
+{%- else -%}
+<div class="admin-page__header">
+  <div>
+    <h1 class="admin-page__title">{{ title }}</h1>
+    {% if subtitle %}<p class="admin-page__subtitle">{{ subtitle }}</p>{% endif %}
+  </div>
+  {% if body %}{{ body }}{% endif %}
+</div>
+{%- endif %}
+{%- endcomponent admin.component.page_header %}

@@ -1,0 +1,7 @@
+{% component admin.component.nav_dashboard(
+    nav: map,
+    current_page: string = "",
+    @admin_base_dashboard: string,
+) -%}
+{{ <admin.component.nav_item href={nav.dashboard} label={admin_base_dashboard} icon="grid" active={current_page == "dashboard"} /> }}
+{%- endcomponent admin.component.nav_dashboard %}

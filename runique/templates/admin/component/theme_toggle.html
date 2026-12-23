@@ -1,0 +1,7 @@
+{# Light or dark (theme-toggle.js). #}
+{% component admin.component.theme_toggle(@admin_base_theme_toggle: string) -%}
+<button type="button" class="admin-theme-toggle" id="themeToggle" aria-label="{{ admin_base_theme_toggle }}" aria-pressed="false">
+  {{ <admin.component.icon name="sun" size={18} class="admin-theme-icon admin-theme-icon--sun" /> }}
+  {{ <admin.component.icon name="moon" size={18} class="admin-theme-icon admin-theme-icon--moon" /> }}
+</button>
+{%- endcomponent admin.component.theme_toggle %}

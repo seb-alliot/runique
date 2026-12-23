@@ -1,0 +1,7 @@
+{# The path to the page, after the admin's home; the crumb without a link is the page itself. #}
+{% component admin.component.breadcrumb(crumbs: array) -%}
+{% for crumb in crumbs %}
+<span class="admin-topbar__sep">/</span>
+{% if crumb.href %}<a href="{{ crumb.href }}">{{ crumb.label }}</a>{% else %}<span>{{ crumb.label }}</span>{% endif %}
+{% endfor %}
+{%- endcomponent admin.component.breadcrumb %}

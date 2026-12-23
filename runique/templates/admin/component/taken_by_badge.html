@@ -1,0 +1,8 @@
+{# A group taken back by `taken_by`: a responsable is to be named. #}
+{% component admin.component.taken_by_badge(
+    taken_by: string,
+    @admin_list_responsable_pending: string,
+    @admin_list_taken_by: string,
+) -%}
+<span class="admin-badge admin-badge--red" data-taken-by>{{ admin_list_responsable_pending }} ({{ admin_list_taken_by }} {{ taken_by }})</span>
+{%- endcomponent admin.component.taken_by_badge %}

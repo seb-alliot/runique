@@ -1,21 +1,8 @@
 {% extends "admin_base.html" %}
 {% block title %}{{ admin_rights_title }} — {{ account_name }}{% endblock %}
-{% block breadcrumb %}
-  <span class="admin-topbar__sep">/</span>
-  <a href="{{ list_url }}">{{ resource.title }}</a>
-  <span class="admin-topbar__sep">/</span>
-  <a href="{{ cancel_url }}">{{ account_name }}</a>
-  <span class="admin-topbar__sep">/</span>
-  <span>{{ admin_rights_title }}</span>
-{% endblock %}
 {% block content %}
   {% block rights_header %}
-  <div class="admin-page__header">
-    <div>
-      <h1 class="admin-page__title">{{ admin_rights_title }} — {{ account_name }}</h1>
-      <p class="admin-page__subtitle">{% if is_group %}{{ admin_rights_group_subtitle }}{% else %}{{ admin_rights_subtitle }}{% endif %}</p>
-    </div>
-  </div>
+  {{ <admin.component.page_header title={admin_rights_title ~ " — " ~ account_name} subtitle={admin_rights_group_subtitle if is_group else admin_rights_subtitle} /> }}
   {% endblock %}
   {# No right is checked here: the gate refused the page before any
      rendering, and decides again on the save. #}
@@ -32,7 +19,7 @@
       {% endfor %}
     </select>
     <button type="submit" class="btn btn-secondary">{{ admin_rights_btn_show }}</button>
-    <a href="{{ cancel_url }}" class="btn btn-ghost">{{ admin_rights_group_sheet }}</a>
+    {{ <admin.component.button href={cancel_url} label={admin_rights_group_sheet} kind="ghost" /> }}
   </form>
   {% endif %}
   <div class="admin-rights">
@@ -49,7 +36,7 @@
         {% dev_block "rights_table" %}
       {% endfor %}
       <div class="admin-form__actions mt-sm">
-        <a href="{{ cancel_url }}" class="btn btn-secondary">{{ admin_rights_btn_cancel }}</a>
+        {{ <admin.component.button href={cancel_url} label={admin_rights_btn_cancel} /> }}
         <button type="submit" class="btn btn-primary">{{ admin_rights_btn_save }}</button>
       </div>
     </form>

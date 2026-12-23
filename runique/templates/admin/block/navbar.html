@@ -1,0 +1,11 @@
+{# The side menu, and what covers the page behind it on mobile. #}
+{% component admin.block.navbar(
+    nav: map,
+    resources: array,
+    site_title: string,
+    current_page: string = "",
+    current_resource: string = "",
+) -%}
+<aside class="admin-sidebar" id="adminSidebar">{% components %}</aside>
+<div class="admin-sidebar__overlay" id="sidebarOverlay"></div>
+{%- endcomponent admin.block.navbar %}

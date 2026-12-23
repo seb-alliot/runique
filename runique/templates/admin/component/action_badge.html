@@ -1,0 +1,22 @@
+{# An action of the history; `data-action` names it whatever the language. #}
+{% component admin.component.action_badge(
+    action: string,
+    @admin_history_badge_create: string,
+    @admin_history_badge_update: string,
+    @admin_history_badge_delete: string,
+    @admin_history_badge_rights: string,
+    @admin_history_badge_rank: string,
+    @admin_history_badge_groups: string,
+    @admin_history_badge_transfer: string,
+    @admin_history_badge_reset_password: string,
+) -%}
+{% if action == "create" %}<span data-action="{{ action }}" class="admin-badge admin-badge--green">{{ admin_history_badge_create }}</span>
+{% elif action == "update" %}<span data-action="{{ action }}" class="admin-badge admin-badge--blue">{{ admin_history_badge_update }}</span>
+{% elif action == "delete" %}<span data-action="{{ action }}" class="admin-badge admin-badge--red">{{ admin_history_badge_delete }}</span>
+{% elif action == "rights" %}<span data-action="{{ action }}" class="admin-badge admin-badge--blue">{{ admin_history_badge_rights }}</span>
+{% elif action == "rank" %}<span data-action="{{ action }}" class="admin-badge admin-badge--blue">{{ admin_history_badge_rank }}</span>
+{% elif action == "groups" %}<span data-action="{{ action }}" class="admin-badge admin-badge--blue">{{ admin_history_badge_groups }}</span>
+{% elif action == "transfer" %}<span data-action="{{ action }}" class="admin-badge admin-badge--yellow">{{ admin_history_badge_transfer }}</span>
+{% elif action == "reset_password" %}<span data-action="{{ action }}" class="admin-badge admin-badge--neutral">{{ admin_history_badge_reset_password }}</span>
+{% else %}<span data-action="{{ action }}" class="admin-badge">{{ action }}</span>{% endif %}
+{%- endcomponent admin.component.action_badge %}

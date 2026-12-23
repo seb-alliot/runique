@@ -215,8 +215,16 @@ const REQUEST_KEYS: &[&str] = &[
     "dev",
     "messages",
     "static_runique",
+    // Read by the components, whose variables Tera doesn't report.
+    "stylesheets",
     "timezone",
 ];
+
+/// What a template may read though no page of Runique does: the field the tag
+/// `{% csrf %}` looks for, absent from the admin, and, below, the parent of a
+/// list or of a row, that a copy of an earlier template still tests.
+const CSRF_FIELD: &str = "field";
+const PARENT_KEYS: [&str; 4] = ["parent_base", "parent_id", "parent_key", "parent_title"];
 
 /// The translation sections `insert_admin_messages` gives `page`.
 fn message_sections(page: Page) -> &'static [&'static str] {
@@ -228,7 +236,8 @@ fn message_sections(page: Page) -> &'static [&'static str] {
         Page::Edit => &["edit", "base"],
         Page::Detail => &["detail", "list", "base"],
         Page::History | Page::HistoryDiff => &["history", "base"],
-        Page::Rights | Page::Transfer => &["base"],
+        Page::Rights => &["rights", "base"],
+        Page::Transfer => &["transfer", "base"],
     }
 }
 
@@ -246,12 +255,19 @@ fn provided_unread(page: Page) -> Vec<String> {
                 .map(|(variable, _)| variable.to_string()),
         );
     }
-    match page {
-        Page::List => keys.push("page".to_string()),
-        Page::Create | Page::Edit | Page::Rights => {
-            keys.push("resource_key".to_string());
-        }
-        _ => {}
+    keys.push(CSRF_FIELD.to_string());
+    let own: &[&str] = match page {
+        Page::List => &["page"],
+        Page::Create => &["resource_key", "list_url"],
+        Page::Edit => &["resource_key", "list_url", "object_id"],
+        Page::Rights => &["resource_key", "resource", "list_url"],
+        Page::Transfer => &["resource", "list_url"],
+        Page::HistoryDiff => &["history_url"],
+        _ => &[],
+    };
+    keys.extend(own.iter().map(|key| key.to_string()));
+    if matches!(page, Page::List | Page::Detail) {
+        keys.extend(PARENT_KEYS.map(str::to_string));
     }
     keys
 }

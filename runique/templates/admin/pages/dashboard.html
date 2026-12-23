@@ -1,31 +1,19 @@
 {% extends "admin_base.html" %}
 {% block title %}{% if admin_base_dashboard %}{{ admin_base_dashboard }}{% endif %}{% endblock %}
-{% block breadcrumb %}
-    <span class="admin-topbar__sep">/</span>
-    <span>{% if admin_base_dashboard %}{{ admin_base_dashboard }}{% endif %}</span>
-{% endblock %}
 {% block content %}
 {% block dashboard_header %}
-<div class="admin-page__header">
-    <div>
-        <h1 class="admin-page__title">{% if admin_base_dashboard %}{{ admin_base_dashboard }}{% endif %}</h1>
-        <p class="admin-page__subtitle">{% if admin_dashboard_subtitle %}{{ admin_dashboard_subtitle }}{% endif %}</p>
-    </div>
+{% <admin.component.page_header title={admin_base_dashboard} subtitle={admin_dashboard_subtitle}> %}
     {% if admin_has_session_override %}
-    <a href="{{ nav.toggle_template }}" class="btn btn-secondary btn-sm">{{ admin_dashboard_toggle_template }}</a>
+    {{ <admin.component.button href={nav.toggle_template} label={admin_dashboard_toggle_template} class="btn-sm" /> }}
     {% endif %}
-</div>
+{% </admin.component.page_header> %}
 {% endblock %}
 {% block dashboard_groups %}{% dev_block "dashboard_groups" %}{% endblock %}
 {% block dashboard_stats %}
 {% if not resources and not my_groups %}
 <div class="admin-card admin-card--full-width">
     <div class="admin-card__body">
-        <div class="admin-empty-state">
-            <svg class="admin-empty-state__icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#pi-link"/></svg>
-            <p class="admin-empty-state__title">{% if admin_dashboard_empty_title %}{{ admin_dashboard_empty_title }}{% endif %}</p>
-            <p class="admin-empty-state__desc">{% if admin_dashboard_empty_desc %}{{ admin_dashboard_empty_desc }}{% endif %}</p>
-        </div>
+        {{ <admin.component.empty_state title={admin_dashboard_empty_title} description={admin_dashboard_empty_desc} icon="link" /> }}
     </div>
 </div>
 {% endif %}

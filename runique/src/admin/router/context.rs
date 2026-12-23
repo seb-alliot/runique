@@ -2,9 +2,8 @@
 //! fields, under these names. They are the contract with a project's own
 //! templates: renaming one is a breaking change.
 //!
-//! Every page also gets the menu (`nav`, `resources`, `current_resource`,
-//! `current_user`, `site_title`, `lang`) and its translated texts
-//! (`admin_<page>_<key>`).
+//! Every page also gets what surrounds it ([`Chrome`]), `current_user`, `lang`
+//! and its translated texts (`admin_<page>_<key>`).
 //!
 //! Every link comes built: a page never assembles a URL from a route name
 //! or the admin's prefix. A link the account may not follow is `None`, and
@@ -49,6 +48,79 @@ impl ResourceRef {
             key,
             title,
             display: Display::default(),
+        }
+    }
+}
+
+/// What surrounds every page: the side menu, the top bar, the site's identity.
+#[derive(Serialize)]
+pub struct Chrome {
+    pub admin_prefix: String,
+    /// The one the project set, else the admin's own: never empty.
+    pub site_title: String,
+    pub nav: NavLinks,
+    /// The menu's models, the account's rights applied.
+    pub resources: Vec<NavResource>,
+    /// The key of the page's model, empty when it is about none.
+    pub current_resource: String,
+    /// Empty until the page gives its own.
+    pub current_page: &'static str,
+    /// Empty until the page gives its own.
+    pub crumbs: Vec<Crumb>,
+}
+
+impl Chrome {
+    /// Adds it to a page's context.
+    pub(crate) fn insert_into(&self, context: &mut Context) {
+        let Self {
+            admin_prefix,
+            site_title,
+            nav,
+            resources,
+            current_resource,
+            current_page,
+            crumbs,
+        } = self;
+        context.insert("admin_prefix", admin_prefix);
+        context.insert("site_title", site_title);
+        context.insert("nav", nav);
+        context.insert("resources", resources);
+        context.insert("current_resource", current_resource);
+        context.insert("current_page", current_page);
+        context.insert("crumbs", crumbs);
+    }
+}
+
+/// A model in the side menu.
+#[derive(Serialize)]
+pub struct NavResource {
+    pub key: String,
+    pub title: String,
+    pub list_url: String,
+}
+
+/// A step of the path to a page, in the top bar.
+#[derive(Serialize, Debug, Clone, PartialEq, Eq)]
+pub struct Crumb {
+    pub label: String,
+    /// `None`: the page itself.
+    pub href: Option<String>,
+}
+
+impl Crumb {
+    /// A page above this one.
+    pub(crate) fn link(label: impl Into<String>, href: impl Into<String>) -> Self {
+        Self {
+            label: label.into(),
+            href: Some(href.into()),
+        }
+    }
+
+    /// The page itself, last.
+    pub(crate) fn here(label: impl Into<String>) -> Self {
+        Self {
+            label: label.into(),
+            href: None,
         }
     }
 }
@@ -103,9 +175,9 @@ pub struct ListEntry {
 }
 
 /// Previous / next arrows and a page-size selector, the same for the list
-/// and for each filter group (`admin/blocks/list/pager.html` and
-/// `pager_size.html`). The links come built, every other parameter of the
-/// page kept.
+/// and for each filter group (`admin.component.pager` and
+/// `admin.component.page_size`). The links come built, every other parameter
+/// of the page kept.
 #[derive(Serialize)]
 pub struct Pager {
     pub page: u64,
@@ -580,6 +652,11 @@ pub(crate) fn put<T: Serialize>(req: &mut Request, page: &T) -> AppResult<()> {
     })?;
     req.context.extend(context);
     Ok(())
+}
+
+/// The path to the page, the page itself last.
+pub(crate) fn put_crumbs(req: &mut Request, crumbs: &[Crumb]) {
+    req.context.insert("crumbs", crumbs);
 }
 
 #[cfg(test)]

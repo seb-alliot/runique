@@ -1,0 +1,22 @@
+{# Previous / next arrows (the list's or a filter group's). The links come
+   built, the page's other parameters kept. Without `htmx`, plain links, and no
+   arrow where there is no page. #}
+{% component admin.component.pager(pager: map, htmx: bool = true) -%}
+<div class="admin-pagination">
+  {% if pager.prev_qs %}
+    <a href="{{ pager.prev_qs }}"{% if htmx %} hx-get="{{ pager.prev_qs }}"
+      hx-target="#list-content" hx-swap="outerHTML" hx-push-url="true"{% endif %}
+      class="btn btn-sm btn-secondary">&laquo;</a>
+  {% elif htmx %}
+    <span class="btn btn-sm btn-secondary disabled">&laquo;</span>
+  {% endif %}
+  <span class="admin-pagination__info">{{ pager.page }}{% if pager.page_count %} / {{ pager.page_count }}{% endif %}</span>
+  {% if pager.next_qs %}
+    <a href="{{ pager.next_qs }}"{% if htmx %} hx-get="{{ pager.next_qs }}"
+      hx-target="#list-content" hx-swap="outerHTML" hx-push-url="true"{% endif %}
+      class="btn btn-sm btn-secondary">&raquo;</a>
+  {% elif htmx %}
+    <span class="btn btn-sm btn-secondary disabled">&raquo;</span>
+  {% endif %}
+</div>
+{%- endcomponent admin.component.pager %}

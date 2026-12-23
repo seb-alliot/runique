@@ -23,7 +23,7 @@
       {% for col, vals in active_filters %}{% for val in vals %}<input type="hidden" name="filter_{{ col }}" value="{{ val }}">{% endfor %}{% endfor %}
       {% for pair in filter_nav %}<input type="hidden" name="{{ pair[0] }}" value="{{ pair[1] }}">{% endfor %}
       <button type="submit" class="btn btn-secondary admin-search__btn">
-        <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><use href="#pi-search"/></svg>
+        {{ <admin.component.icon name="search" size={14} /> }}
       </button>
       {% if search %}
       <a href="?{% if sort_by %}sort_by={{ sort_by }}&sort_dir={{ sort_dir }}{% endif %}{{ filter_qs }}{{ size_qs }}{{ filter_nav_qs }}"
@@ -33,7 +33,7 @@
   </form>
   {% if has_filters %}
   <button class="btn btn-ghost btn-icon admin-search__filter-toggle" id="mobileFilterToggle" type="button" aria-label="{{ admin_list_filters }}">
-    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><use href="#pi-filter"/></svg>
+    {{ <admin.component.icon name="filter" size={18} /> }}
     {% if active_filters %}<span class="admin-search__filter-badge">{{ active_filters | length }}</span>{% endif %}
   </button>
   {% endif %}

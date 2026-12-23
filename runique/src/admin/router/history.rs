@@ -14,8 +14,8 @@ use serde_json::{Map, Value};
 use super::{
     AdminPaths, chrome,
     context::{
-        HistoryChange, HistoryContext, HistoryEntryContext, HistoryLinks, HistoryResource,
-        HistoryRow, put,
+        Crumb, HistoryChange, HistoryContext, HistoryEntryContext, HistoryLinks, HistoryResource,
+        HistoryRow, put, put_crumbs,
     },
     failure,
 };
@@ -36,6 +36,7 @@ use crate::{
     },
     http::request::Request,
     templates::static_tera::display_datetime,
+    translation::t,
     utils::aliases::{AppResult, StrMap},
 };
 
@@ -156,6 +157,12 @@ pub(crate) async fn history_view(
 
     chrome(&mut req, &admin, &site, &user, "", Page::History);
     insert_admin_messages(&mut req.context, "history");
+    put_crumbs(
+        &mut req,
+        &[Crumb::here(t(
+            runique_i18n::keys::admin::base::label::HISTORY,
+        ))],
+    );
     put(
         &mut req,
         &HistoryContext {
@@ -203,6 +210,16 @@ pub(crate) async fn history_entry_view(
 
     chrome(&mut req, &admin, &site, &user, "", Page::HistoryDiff);
     insert_admin_messages(&mut req.context, "history");
+    put_crumbs(
+        &mut req,
+        &[
+            Crumb::link(
+                t(runique_i18n::keys::admin::base::label::HISTORY),
+                &admin.paths.history,
+            ),
+            Crumb::here(format!("#{}", entry.id)),
+        ],
+    );
     put(
         &mut req,
         &HistoryEntryContext {

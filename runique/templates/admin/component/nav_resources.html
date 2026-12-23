@@ -1,0 +1,14 @@
+{# The models the account sees, already filtered by the gate. #}
+{% component admin.component.nav_resources(
+    resources: array,
+    current_resource: string = "",
+    @admin_base_title: string,
+) -%}
+{% if resources %}
+<div class="admin-nav__divider"></div>
+<div class="admin-nav__section-label">{{ admin_base_title }}</div>
+{% for resource in resources %}
+{{ <admin.component.nav_item href={resource.list_url} label={resource.title} icon="paper" active={current_resource == resource.key} /> }}
+{% endfor %}
+{% endif %}
+{%- endcomponent admin.component.nav_resources %}

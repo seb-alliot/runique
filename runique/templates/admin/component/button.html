@@ -1,0 +1,12 @@
+{# A link shown as a button. #}
+{% component admin.component.button(
+    href: string,
+    label: string,
+    kind: string = "secondary",
+    icon: string = "",
+    class: string = "",
+) -%}
+<a href="{{ href }}" class="btn btn-{{ kind }}{% if class %} {{ class }}{% endif %}">
+{%- if icon %}{{ <admin.component.icon name={icon} size={15} /> }} {% endif -%}
+{{ label }}</a>
+{%- endcomponent admin.component.button %}

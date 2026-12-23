@@ -1,15 +1,5 @@
 {% extends "admin_base.html" %}
 {% block title %}{% if admin_detail_title %}{{ admin_detail_title }}{% endif %} — {{ resource.title | default(value=resource_key) }} #{{ object_id }}{% endblock %}
-{% block breadcrumb %}
-  {% if parent_key %}
-  <span class="admin-topbar__sep">/</span>
-  <a href="{{ parent_base }}/{{ parent_id }}/detail">{{ parent_title }}</a>
-  {% endif %}
-  <span class="admin-topbar__sep">/</span>
-  <a href="{{ list_url }}">{{ resource.title | default(value=resource_key) }}</a>
-  <span class="admin-topbar__sep">/</span>
-  <span>{% if admin_detail_breadcrumb %}{{ admin_detail_breadcrumb }}{% endif %} #{{ object_id }}</span>
-{% endblock %}
 {% block content %}
   {% block detail_header %}
   <div class="admin-page__header" data-admin-auto-init>
@@ -33,11 +23,7 @@
       </div>
       <div class="admin-card__body">
         <p class="admin-detail__danger-desc">{{ admin_detail_danger_desc }}</p>
-        <form method="POST" action="{{ links.delete }}" class="admin-form--inline">
-          {% csrf %}
-          <input type="hidden" name="runique_form" value="admin_delete">
-          <button type="submit" class="btn btn-danger btn-sm" data-confirm-delete="{% if admin_detail_confirm_delete %}{{ admin_detail_confirm_delete }}{% endif %}">{{ admin_detail_btn_delete }}</button>
-        </form>
+        {{ <admin.component.action_form action={links.delete} form_name="admin_delete" label={admin_detail_btn_delete} class="btn btn-danger btn-sm" confirm={admin_detail_confirm_delete} /> }}
       </div>
     </div>
     {% endif %}

@@ -1,0 +1,6 @@
+{# Opens the menu on mobile (admin.js). #}
+{% component admin.internal.burger() -%}
+<button class="btn btn-ghost btn-icon admin-topbar__burger" id="mobileBurger" type="button">
+  {{ <admin.component.icon name="menu" size={18} /> }}
+</button>
+{%- endcomponent admin.internal.burger %}

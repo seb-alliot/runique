@@ -1,0 +1,4 @@
+{# A drawing of admin.internal.icons, by its name without `pi-`; `size` 0 leaves it to the stylesheet. #}
+{% component admin.component.icon(name: string, size: integer = 0, class: string = "") -%}
+<svg{% if class %} class="{{ class }}"{% endif %} viewBox="0 0 24 24"{% if size %} width="{{ size }}" height="{{ size }}"{% endif %} aria-hidden="true"><use href="#pi-{{ name }}"/></svg>
+{%- endcomponent admin.component.icon %}

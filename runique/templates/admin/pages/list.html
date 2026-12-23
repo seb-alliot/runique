@@ -1,13 +1,5 @@
 {% extends "admin_base.html" %}
 {% block title %}{{ resource.title | default(value="Éléments") }}{% endblock %}
-{% block breadcrumb %}
-  {% if parent_key %}
-  <span class="admin-topbar__sep">/</span>
-  <a href="{{ parent_base }}/{{ parent_id }}/detail">{{ parent_title }}</a>
-  {% endif %}
-  <span class="admin-topbar__sep">/</span>
-  <span>{{ resource.title | default(value="Éléments") }}</span>
-{% endblock %}
 {% block content %}
   {% block list_header %}
   <div class="admin-page__header">
@@ -18,18 +10,12 @@
 
     <div class="admin-page__header-actions">
     {% if resource_links.rights %}
-    <a href="{{ resource_links.rights }}" class="btn btn-secondary">
-      <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><use href="#pi-lock"/></svg>
-      {{ admin_list_btn_rights }}
-    </a>
+    {{ <admin.component.button href={resource_links.rights} label={admin_list_btn_rights} icon="lock" /> }}
     {% endif %}
     {% if resource_links.create and entries is defined and entries | length > 0 %}
     {# Desktop : bouton plein. Mobile : masqué (< 40em), l'action passe dans le kebab
        de ligne. Liste vide : pas de bouton ici, l'état vide porte le sien. #}
-    <a href="{{ resource_links.create }}" class="btn btn-primary admin-page__create-btn">
-      <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><use href="#pi-add"/></svg>
-      {% if admin_list_btn_create %}{{ admin_list_btn_create }}{% endif %}
-    </a>
+    {{ <admin.component.button href={resource_links.create} label={admin_list_btn_create} kind="primary" icon="add" class="admin-page__create-btn" /> }}
     {% endif %}
     </div>
   </div>

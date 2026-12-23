@@ -1243,8 +1243,73 @@ async fn the_dashboard_has_the_same_menu_as_every_page() {
             ] {
                 assert!(body.contains(&link), "{page}: {link}");
             }
+            // No title set by the project: the admin's own.
+            assert!(body.contains("class=\"admin-sidebar__title\">"), "{page}");
+            assert!(
+                !body.contains("class=\"admin-sidebar__title\"></"),
+                "{page}"
+            );
         }
     }
+}
+
+/// The top bar gives the path to each page, the page itself last and without
+/// a link; the menu marks the page, and the model it is about.
+#[tokio::test]
+#[serial]
+async fn the_top_bar_and_the_menu_say_where_the_page_is() {
+    let base = spawn_with("", probe_routes()).await;
+    let client = signed_in(&base, SUPERUSER).await;
+    edit_title(&client, &base, 1, "changed").await;
+    let admin = "/secret-admin";
+    let list = format!("{admin}/probe_notes/list");
+    let detail = format!("{admin}/probe_notes/1/detail");
+    let history = format!("{admin}/history");
+    let group = format!("{admin}/groupes/1/detail");
+    let dashboard = format!("{admin}/");
+    // The links of the path, then the entry marked in the menu.
+    for (page, links, marked) in [
+        (dashboard.clone(), vec![], &dashboard),
+        (list.clone(), vec![], &list),
+        (detail.clone(), vec![&list], &list),
+        (format!("{admin}/probe_notes/create"), vec![&list], &list),
+        (
+            format!("{admin}/probe_notes/1/edit"),
+            vec![&list, &detail],
+            &list,
+        ),
+        (history.clone(), vec![], &history),
+        (format!("{history}/1"), vec![&history], &history),
+    ] {
+        let body = text(&client, format!("{base}{page}")).await;
+        assert_eq!(crumb_links(&body), links, "{page}");
+        let active: Vec<&str> = body
+            .split("<a href=\"")
+            .filter(|link| link.contains("class=\"admin-nav__item active\""))
+            .filter_map(|link| link.split('"').next())
+            .collect();
+        assert_eq!(active, [marked], "{page}");
+    }
+    let rights = text(&client, format!("{base}{admin}/groupes/1/rights")).await;
+    let groups = format!("{admin}/groupes/list");
+    assert_eq!(crumb_links(&rights), [&groups, &group]);
+}
+
+/// The links of a page's path after the admin's home, its last step checked:
+/// the page itself, a text.
+fn crumb_links(page: &str) -> Vec<&str> {
+    let (_, path) = page.split_once("admin-topbar__breadcrumb").unwrap();
+    let (path, _) = path.split_once("</div>").unwrap();
+    let steps: Vec<&str> = path.split("admin-topbar__sep").skip(1).collect();
+    let (last, above) = steps.split_last().expect("a path");
+    assert!(!last.contains("<a "), "{path}");
+    above
+        .iter()
+        .map(|step| {
+            let (_, href) = step.split_once("href=\"").expect("a link");
+            href.split('"').next().unwrap()
+        })
+        .collect()
 }
 
 /// A staff member sees their own groups on the dashboard, with the tables

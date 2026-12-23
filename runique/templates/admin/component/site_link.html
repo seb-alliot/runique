@@ -1,0 +1,3 @@
+{% component admin.component.site_link(nav: map, @admin_base_back_to_site: string) -%}
+{{ <admin.component.button href={nav.site} label={admin_base_back_to_site} kind="ghost" class="btn-sm" /> }}
+{%- endcomponent admin.component.site_link %}

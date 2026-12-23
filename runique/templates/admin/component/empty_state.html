@@ -1,0 +1,13 @@
+{# Nothing to show. Its body, when it has one, follows the text: a button to create. #}
+{% component admin.component.empty_state(
+    title: string,
+    description: string = "",
+    icon: string = "",
+) -%}
+<div class="admin-empty-state">
+  {% if icon %}{{ <admin.component.icon name={icon} class="admin-empty-state__icon" /> }}{% endif %}
+  <p class="admin-empty-state__title">{{ title }}</p>
+  {% if description %}<p class="admin-empty-state__desc">{{ description }}</p>{% endif %}
+  {% if body %}{{ body }}{% endif %}
+</div>
+{%- endcomponent admin.component.empty_state %}

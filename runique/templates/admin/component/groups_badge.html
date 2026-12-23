@@ -1,0 +1,3 @@
+{% component admin.component.groups_badge(account: map) -%}
+{% if account.groups %}<span class="admin-badge admin-badge--neutral" data-account-group>{{ account.groups | join(sep=", ") }}</span>{% else %}<span class="admin-text--muted">—</span>{% endif %}
+{%- endcomponent admin.component.groups_badge %}

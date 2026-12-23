@@ -49,17 +49,7 @@
 
 {% endblock %}
 
-{# The confirmation modal: its buttons' labels, translated, read by admin-modal.js. #}
-<div class="rq-modal-overlay" id="rqModalOverlay" role="dialog" aria-modal="true" aria-labelledby="rqModalTitle" data-ok-label="{% if admin_base_modal_delete %}{{ admin_base_modal_delete }}{% endif %}" data-cancel-label="{% if admin_base_modal_cancel %}{{ admin_base_modal_cancel }}{% endif %}">
-    <div class="rq-modal-box">
-        <p class="rq-modal-title" id="rqModalTitle"></p>
-        <p class="rq-modal-msg" id="rqModalMsg"></p>
-        <div class="rq-modal-actions">
-            <button type="button" class="btn btn-ghost btn-sm" id="rqModalCancel"></button>
-            <button type="button" class="btn btn-danger btn-sm" id="rqModalOk"></button>
-        </div>
-    </div>
-</div>
+{{ <admin.internal.modal /> }}
 
 <script {% csp %} src="{% runique_static "js/csrf.js" %}" defer></script>
 

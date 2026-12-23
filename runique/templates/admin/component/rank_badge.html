@@ -1,0 +1,3 @@
+{% component admin.component.rank_badge(account: map) -%}
+<span class="admin-badge {% if account.rank == "superuser" %}admin-badge--red{% elif account.rank == "dirigeant" %}admin-badge--yellow{% elif account.rank == "admin" %}admin-badge--blue{% else %}admin-badge--neutral{% endif %}" data-account-rank="{{ account.rank }}">{{ account.rank_label }}</span>
+{%- endcomponent admin.component.rank_badge %}

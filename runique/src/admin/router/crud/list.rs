@@ -22,8 +22,8 @@ use crate::{
             account::summary::account_summaries,
             chrome,
             context::{
-                Display, FilterOption, ListContext, ListEntry, Pager, ResourceLinks, ResourceRef,
-                RowLinks, filter_clear_qs, put,
+                Crumb, Display, FilterOption, ListContext, ListEntry, Pager, ResourceLinks,
+                ResourceRef, RowLinks, filter_clear_qs, put, put_crumbs,
             },
             failure,
             path::AdminPaths,
@@ -86,6 +86,7 @@ pub(crate) async fn list_view(
 
     chrome(&mut req, &admin, &site, &user, model.key(), Page::List);
     insert_admin_messages(&mut req.context, "list");
+    put_crumbs(&mut req, &[Crumb::here(model.title())]);
     put(
         &mut req,
         &list_context(model, page, entries, navigation, links, &rights, &query),

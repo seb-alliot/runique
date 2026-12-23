@@ -1,0 +1,8 @@
+{% component admin.block.nav(
+    nav: map,
+    resources: array,
+    current_page: string = "",
+    current_resource: string = "",
+) -%}
+<nav class="admin-sidebar__nav">{% components %}</nav>
+{%- endcomponent admin.block.nav %}

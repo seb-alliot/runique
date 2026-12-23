@@ -16,6 +16,6 @@
   {% if filter_user %}<input type="hidden" name="user" value="{{ filter_user }}">{% endif %}
   <button type="submit" class="btn btn-secondary">{{ admin_history_btn_filter }}</button>
   {% if filter_resource or filter_action or filter_object or filter_user %}
-    <a href="{{ history_url }}" class="btn btn-ghost">{{ admin_history_btn_reset }}</a>
+    {{ <admin.component.button href={history_url} label={admin_history_btn_reset} kind="ghost" /> }}
   {% endif %}
 </form>

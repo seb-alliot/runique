@@ -3,9 +3,10 @@
 //! `{prefix}/{resource}/{id}/detail`. The model pages hold only their
 //! routes: authentication, the current user, `noindex` and `AdminState` come
 //! from the layers `build_admin_router` wraps around them, never copied.
-use serde_json::Value;
-
-use crate::{admin::template::Page, translation::current_lang};
+use crate::{
+    admin::template::Page,
+    translation::{current_lang, t},
+};
 pub mod account;
 pub mod context;
 pub mod crud;
@@ -32,13 +33,13 @@ use axum::{
     response::{IntoResponse, Redirect, Response},
     routing::get,
 };
-use context::NavLinks;
+use context::{Chrome, NavLinks, NavResource};
 
 use crate::{
     admin::{
         builder::{registered::AdminError, site::AdminSite},
         constants::route_names,
-        translation::{inject_admin_prefix, insert_admin_messages},
+        translation::insert_admin_messages,
     },
     auth::current_user::CurrentUser,
     errors::{AppError, ErrorContext},
@@ -83,7 +84,8 @@ async fn failure(error: AdminError, req: &Request, admin: &AdminState) -> AppRes
 }
 
 /// The context every admin page shares: messages, prefix, site identity, the
-/// signed-in user and the navigation, built here with the rights applied.
+/// signed-in user and the navigation, built here with the rights applied. The
+/// page then replaces `current_page` and `crumbs` with its own.
 fn chrome(
     req: &mut Request,
     admin: &AdminState,
@@ -95,33 +97,40 @@ fn chrome(
     insert_admin_messages(&mut req.context, "base");
     req.context
         .insert("stylesheets", admin.sheets.of(page, current_resource));
-    inject_admin_prefix(&mut req.context, &admin.config.prefix);
-    let resources: Vec<Value> = site
-        .navigation(user, &admin.config.resource_order)
-        .into_iter()
-        .map(|entry| {
-            serde_json::json!({
-                "key": entry.key,
-                "title": entry.title,
-                "list_url": admin.paths.list_of(entry.key),
-            })
-        })
-        .collect();
-    req.context.insert("resources", &resources);
-    req.context.insert("current_resource", current_resource);
     req.context.insert("current_user", user);
     let paths = &admin.paths;
-    let nav = NavLinks {
-        dashboard: paths.dashboard.clone(),
-        // Only when there is a history this account may read.
-        history: (!site.history_scopes(&req.engine.db, user).is_empty())
-            .then(|| paths.history.clone()),
-        logout: paths.logout.clone(),
-        site: admin.config.view_site_href().to_string(),
-        toggle_template: paths.toggle_template.clone(),
+    let resources = site
+        .navigation(user, &admin.config.resource_order)
+        .into_iter()
+        .map(|entry| NavResource {
+            list_url: paths.list_of(entry.key),
+            key: entry.key.to_string(),
+            title: entry.title,
+        })
+        .collect();
+    let site_title = if admin.config.site_title.is_empty() {
+        t(runique_i18n::keys::admin::base::label::TITLE).into_owned()
+    } else {
+        admin.config.site_title.clone()
     };
-    req.context.insert("nav", &nav);
-    req.context.insert("site_title", &admin.config.site_title);
+    Chrome {
+        admin_prefix: admin.config.prefix.trim_end_matches('/').to_string(),
+        site_title,
+        nav: NavLinks {
+            dashboard: paths.dashboard.clone(),
+            // Only when there is a history this account may read.
+            history: (!site.history_scopes(&req.engine.db, user).is_empty())
+                .then(|| paths.history.clone()),
+            logout: paths.logout.clone(),
+            site: admin.config.view_site_href().to_string(),
+            toggle_template: paths.toggle_template.clone(),
+        },
+        resources,
+        current_resource: current_resource.to_string(),
+        current_page: "",
+        crumbs: Vec::new(),
+    }
+    .insert_into(&mut req.context);
     req.context.insert("lang", current_lang().code());
 }
 

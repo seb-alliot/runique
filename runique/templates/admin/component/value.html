@@ -1,0 +1,19 @@
+{# A column's value. `rich`: it holds HTML, shown formatted when `full`, as plain text otherwise. 0 is a value, not a blank. #}
+{% component admin.component.value(
+    value,
+    rich: bool = false,
+    full: bool = false,
+    class: string = "",
+    @admin_list_bool_true: string,
+    @admin_list_bool_false: string,
+) -%}
+{% if value == true -%}
+{{ <admin.component.badge label={admin_list_bool_true} kind="green" /> }}
+{%- elif value == false -%}
+{{ <admin.component.badge label={admin_list_bool_false} /> }}
+{%- elif value is number or value -%}
+<span class="{{ class }}{% if rich %} {{ class }}--rich{% endif %}">{% if rich and full %}{{ value | sanitize }}{% elif rich %}{{ value | plaintext }}{% else %}{{ value | display_time }}{% endif %}</span>
+{%- else -%}
+<span class="admin-text--muted">—</span>
+{%- endif %}
+{%- endcomponent admin.component.value %}

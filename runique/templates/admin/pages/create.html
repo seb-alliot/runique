@@ -1,16 +1,8 @@
 {% extends "admin_base.html" %}
 {% block title %}{% if admin_create_title %}{{ admin_create_title }}{% endif %} — {{ resource.title }}{% endblock %}
-{% block breadcrumb %}
-  <span class="admin-topbar__sep">/</span>
-  <a href="{{ list_url }}">{{ resource.title }}</a>
-  <span class="admin-topbar__sep">/</span>
-  <span>{% if admin_create_breadcrumb %}{{ admin_create_breadcrumb }}{% endif %}</span>
-{% endblock %}
 {% block content %}
   {% block create_header %}
-  <header class="admin-page__header">
-    <h1>{% if admin_create_title %}{{ admin_create_title }}{% endif %} — {{ resource.title }}</h1>
-  </header>
+  {{ <admin.component.page_header title={admin_create_title ~ " — " ~ resource.title} plain={true} /> }}
   {% endblock %}
 
   {# No right is checked here: the gate refused the page before any rendering,

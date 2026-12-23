@@ -13,7 +13,7 @@ use crate::{
         router::{
             account::reset_password::{AccountLink, send_account_link},
             chrome,
-            context::{CreateContext, FormTexts, ResourceRef, put},
+            context::{CreateContext, Crumb, FormTexts, ResourceRef, put, put_crumbs},
             failure,
             routes::AdminState,
             unknown_resource,
@@ -91,6 +91,13 @@ pub(crate) async fn create_view(
 
     chrome(&mut req, &admin, &site, &user, key, Page::Create);
     insert_admin_messages(&mut req.context, "create");
+    put_crumbs(
+        &mut req,
+        &[
+            Crumb::link(model.title(), &list),
+            Crumb::here(t(runique_i18n::keys::admin::create::label::BREADCRUMB)),
+        ],
+    );
     put(
         &mut req,
         &CreateContext {

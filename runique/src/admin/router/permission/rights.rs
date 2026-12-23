@@ -19,7 +19,9 @@ use crate::{
         constants::form_names,
         router::{
             chrome,
-            context::{GridBox, GridColumn, GridTable, ResourceRef, RightsContext, put},
+            context::{
+                Crumb, GridBox, GridColumn, GridTable, ResourceRef, RightsContext, put, put_crumbs,
+            },
             failure,
             routes::AdminState,
             unknown_resource,
@@ -230,6 +232,15 @@ fn sent_grid(site: &AdminSite, req: &Request, for_group: bool) -> Option<Vec<Tab
         .then_some(grants)
 }
 
+/// The path to a rights page: the list, the account or the group, the rights.
+fn rights_crumbs(model: &str, list_url: &str, name: &str, sheet_url: &str) -> [Crumb; 3] {
+    [
+        Crumb::link(model, list_url),
+        Crumb::link(name, sheet_url),
+        Crumb::here(t(runique_i18n::keys::admin::rights::label::TITLE)),
+    ]
+}
+
 pub(crate) async fn rights_view(
     Path((resource, id)): Path<(String, String)>,
     Extension(site): Extension<Arc<AdminSite>>,
@@ -299,13 +310,18 @@ pub(crate) async fn rights_view(
     let form_fields = serde_json::to_value(form.forms()).unwrap_or_default();
     chrome(&mut req, &admin, &site, &user, key, Page::Rights);
     insert_admin_messages(&mut req.context, "rights");
+    let list_url = admin.paths.list_of(key);
+    put_crumbs(
+        &mut req,
+        &rights_crumbs(&model.title(), &list_url, &account.username, &back),
+    );
     put(
         &mut req,
         &RightsContext {
             resource: ResourceRef::new(key, model.title()),
             resource_key: key,
             current_page: "rights",
-            list_url: admin.paths.list_of(key),
+            list_url,
             form_action: admin.paths.rights_of(key, &id),
             object_id: id,
             account_name: account.username,
@@ -444,13 +460,18 @@ async fn group_rights(
     let form_fields = serde_json::to_value(form.forms()).unwrap_or_default();
     chrome(&mut req, &admin, &site, &user, key, Page::Rights);
     insert_admin_messages(&mut req.context, "rights");
+    let list_url = admin.paths.list_of(key);
+    put_crumbs(
+        &mut req,
+        &rights_crumbs(&title, &list_url, &group.nom, &back),
+    );
     put(
         &mut req,
         &RightsContext {
             resource: ResourceRef::new(key, title),
             resource_key: key,
             current_page: "rights",
-            list_url: admin.paths.list_of(key),
+            list_url,
             form_action: admin.paths.rights_of(key, &id),
             object_id: id,
             account_name: group.nom,

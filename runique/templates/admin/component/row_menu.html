@@ -1,0 +1,42 @@
+{# A row's menu: its page, then what the row's links allow; create too on
+   mobile. A link only offers the way; the gate decides again on its page. #}
+{% component admin.component.row_menu(
+    entry: map,
+    resource_links: map,
+    return_qs: string = "",
+    @admin_list_btn_detail: string,
+    @admin_list_btn_edit: string,
+    @admin_list_btn_create: string,
+    @admin_list_btn_delete: string,
+    @admin_list_confirm_delete: string,
+) -%}
+<div class="admin-menu">
+  <button class="admin-menu__trigger" type="button" aria-haspopup="true" aria-expanded="false">
+    {{ <admin.component.icon name="dots-vertical" size={16} /> }}
+  </button>
+  <div class="admin-menu__dropdown">
+    <a href="{{ entry.links.detail }}{% if return_qs %}?return_qs={{ return_qs | urlencode }}{% endif %}" class="admin-menu__item">
+      {{ <admin.component.icon name="eye" size={14} /> }}
+      {{ admin_list_btn_detail }}
+    </a>
+    {% if entry.links.edit %}
+    <a href="{{ entry.links.edit }}" class="admin-menu__item">
+      {{ <admin.component.icon name="pen" size={14} /> }}
+      {{ admin_list_btn_edit }}
+    </a>
+    {% endif %}
+    {# The page's action, shown here on mobile, where its header hides the
+       button; hidden on desktop by the class. #}
+    {% if resource_links.create %}
+    <a href="{{ resource_links.create }}" class="admin-menu__item admin-menu__item--create-mobile">
+      {{ <admin.component.icon name="add" size={14} /> }}
+      {{ admin_list_btn_create }}
+    </a>
+    {% endif %}
+    {% if entry.links.delete %}
+    <div class="admin-menu__separator"></div>
+    {{ <admin.component.action_form action={entry.links.delete} form_name="admin_delete" label={admin_list_btn_delete} class="admin-menu__item admin-menu__item--danger" form_class="admin-menu__form" confirm={admin_list_confirm_delete} icon="trash" /> }}
+    {% endif %}
+  </div>
+</div>
+{%- endcomponent admin.component.row_menu %}

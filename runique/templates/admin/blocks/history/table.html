@@ -27,7 +27,7 @@
           <td>{% dev_block "history_action_badge" %}</td>
           <td class="admin-table__td-actions">
             {% if entry.links.entry %}
-            <a href="{{ entry.links.entry }}" class="btn btn-ghost btn-sm">{{ admin_history_btn_entry }}</a>
+            {{ <admin.component.button href={entry.links.entry} label={admin_history_btn_entry} kind="ghost" class="btn-sm" /> }}
             {% endif %}
           </td>
         </tr>
@@ -36,8 +36,6 @@
     </table>
   </div>
   {% else %}
-  <div class="admin-empty-state">
-    <p class="admin-empty-state__title">{{ admin_history_empty }}</p>
-  </div>
+  {{ <admin.component.empty_state title={admin_history_empty} /> }}
   {% endif %}
 </div>

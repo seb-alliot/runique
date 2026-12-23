@@ -1,0 +1,10 @@
+{# Folds the menu (admin.js). #}
+{% component admin.component.sidebar_toggle(@admin_base_toggle: string) -%}
+<div class="admin-sidebar__footer">
+  <div class="admin-sidebar__footer-center">
+    <button class="admin-sidebar__toggle" id="sidebarToggle" title="{{ admin_base_toggle }}">
+      {{ <admin.component.icon name="chevron-left" size={16} /> }}
+    </button>
+  </div>
+</div>
+{%- endcomponent admin.component.sidebar_toggle %}

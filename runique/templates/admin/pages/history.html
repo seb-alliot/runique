@@ -1,17 +1,8 @@
 {% extends "admin_base.html" %}
 {% block title %}{{ admin_base_history }}{% endblock %}
-{% block breadcrumb %}
-  <span class="admin-topbar__sep">/</span>
-  <span>{{ admin_base_history }}</span>
-{% endblock %}
 {% block content %}
   {% block history_header %}
-  <div class="admin-page__header">
-    <div>
-      <h1 class="admin-page__title">{{ admin_base_history }}</h1>
-      <p class="admin-page__subtitle">{{ admin_history_subtitle }}</p>
-    </div>
-  </div>
+  {{ <admin.component.page_header title={admin_base_history} subtitle={admin_history_subtitle} /> }}
   {% endblock %}
   {% block history_filters %}{% dev_block "history_filters" %}{% endblock %}
   {% block history_table %}{% dev_block "history_table" %}{% endblock %}

@@ -17,7 +17,11 @@ use crate::{
         builder::site::AdminSite,
         config::AdminConfig,
         middleware::{admin_access, declared_route_access},
-        router::{AdminPaths, AdminView, refonte_router},
+        router::{
+            AdminPaths, AdminView,
+            context::{Crumb, put_crumbs},
+            refonte_router,
+        },
         template::{Page, PageSheets},
         translation::{inject_admin_prefix, insert_admin_messages},
     },
@@ -368,6 +372,12 @@ async fn admin_dashboard(
     // models the dashboard counts.
     super::chrome(&mut req, &admin, &site, &current_user, "", Page::Dashboard);
     insert_admin_messages(&mut req.context, "dashboard");
+    put_crumbs(
+        &mut req,
+        &[Crumb::here(t(
+            runique_i18n::keys::admin::base::label::DASHBOARD,
+        ))],
+    );
     req = req
         .insert("resource_counts", &resource_counts)
         .insert("my_groups", &my_groups)

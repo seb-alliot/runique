@@ -15,7 +15,7 @@ use crate::{
                 summary::{account_summaries, rank_key},
             },
             chrome,
-            context::{DetailContext, ResourceRef, RowLinks, put},
+            context::{Crumb, DetailContext, ResourceRef, RowLinks, put, put_crumbs},
             failure,
             routes::AdminState,
             unknown_resource,
@@ -35,6 +35,7 @@ use crate::{
     },
     http::request::Request,
     schema::pk::{Pk, copy_pk},
+    translation::t,
     utils::aliases::AppResult,
 };
 
@@ -162,13 +163,22 @@ pub(crate) async fn detail_view(
     chrome(&mut req, &admin, &site, &user, key, Page::Detail);
     insert_admin_messages(&mut req.context, "detail");
     insert_admin_messages(&mut req.context, "list");
+    let list_url = paths.list_of(key);
+    let breadcrumb = t(runique_i18n::keys::admin::detail::label::BREADCRUMB);
+    put_crumbs(
+        &mut req,
+        &[
+            Crumb::link(model.title(), &list_url),
+            Crumb::here(format!("{breadcrumb} #{id}")),
+        ],
+    );
     put(
         &mut req,
         &DetailContext {
             resource: ResourceRef::new(key, model.title()),
             resource_key: key,
             current_page: "detail",
-            list_url: paths.list_of(key),
+            list_url,
             links: RowLinks {
                 detail: paths.detail_of(&site, key, &id),
                 edit: (rights.can_update || rights.can_update_own).then(|| paths.edit_of(key, &id)),

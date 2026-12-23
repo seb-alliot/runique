@@ -1,0 +1,17 @@
+{# The confirmation modal: its buttons' labels, translated, read by
+   admin-modal.js. Empty on a page that doesn't call `admin_page_context`. #}
+{% component admin.internal.modal(
+    @admin_base_modal_delete: string = "",
+    @admin_base_modal_cancel: string = "",
+) -%}
+<div class="rq-modal-overlay" id="rqModalOverlay" role="dialog" aria-modal="true" aria-labelledby="rqModalTitle" data-ok-label="{{ admin_base_modal_delete }}" data-cancel-label="{{ admin_base_modal_cancel }}">
+    <div class="rq-modal-box">
+        <p class="rq-modal-title" id="rqModalTitle"></p>
+        <p class="rq-modal-msg" id="rqModalMsg"></p>
+        <div class="rq-modal-actions">
+            <button type="button" class="btn btn-ghost btn-sm" id="rqModalCancel"></button>
+            <button type="button" class="btn btn-danger btn-sm" id="rqModalOk"></button>
+        </div>
+    </div>
+</div>
+{%- endcomponent admin.internal.modal %}

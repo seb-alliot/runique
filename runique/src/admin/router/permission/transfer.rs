@@ -18,7 +18,7 @@ use crate::{
         constants::form_names,
         router::{
             chrome,
-            context::{ResourceRef, TransferContext, TransferLine, put},
+            context::{Crumb, ResourceRef, TransferContext, TransferLine, put, put_crumbs},
             failure,
             routes::AdminState,
             unknown_resource,
@@ -163,12 +163,21 @@ pub(crate) async fn transfer_view(
 
     chrome(&mut req, &admin, &site, &user, model.key(), Page::Transfer);
     insert_admin_messages(&mut req.context, "transfer");
+    let list_url = paths.list_of(model.key());
+    put_crumbs(
+        &mut req,
+        &[
+            Crumb::link(model.title(), &list_url),
+            Crumb::link(&plan.group.nom, &back),
+            Crumb::here(t(runique_i18n::keys::admin::transfer::label::TITLE)),
+        ],
+    );
     put(
         &mut req,
         &TransferContext {
             resource: ResourceRef::new(model.key(), model.title()),
             current_page: "transfer",
-            list_url: paths.list_of(model.key()),
+            list_url,
             detail_url: back,
             form_action: here,
             group: plan.group.nom,

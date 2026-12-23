@@ -12,7 +12,7 @@ use crate::{
         builder::{registered::FormOutcome, site::AdminSite},
         router::{
             chrome,
-            context::{EditContext, FormTexts, ResourceRef, put},
+            context::{Crumb, EditContext, FormTexts, ResourceRef, put, put_crumbs},
             failure,
             routes::AdminState,
             unknown_resource,
@@ -48,17 +48,26 @@ pub(crate) async fn edit_view(
         Err(error) => return failure(error, &req, &admin).await,
     };
     let key = model.key();
+    let list_url = admin.paths.list_of(key);
     let cancel_url = admin.paths.detail_of(&site, key, &id);
 
     chrome(&mut req, &admin, &site, &user, key, Page::Edit);
     insert_admin_messages(&mut req.context, "edit");
+    put_crumbs(
+        &mut req,
+        &[
+            Crumb::link(model.title(), &list_url),
+            Crumb::link(format!("#{id}"), &cancel_url),
+            Crumb::here(t(runique_i18n::keys::admin::edit::label::BREADCRUMB)),
+        ],
+    );
     put(
         &mut req,
         &EditContext {
             resource: ResourceRef::new(key, model.title()),
             resource_key: key,
             current_page: "edit",
-            list_url: admin.paths.list_of(key),
+            list_url,
             texts: FormTexts {
                 form_action: admin.paths.edit_of(key, &id),
                 cancel_url,

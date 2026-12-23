@@ -5,7 +5,7 @@
 <div class="admin-card mt-sm">
   <div class="admin-card__header">
     <span class="admin-card__title">{{ admin_detail_transfer_title }}</span>
-    {% if taken_by %}<span class="admin-badge admin-badge--red" data-taken-by>{{ admin_list_responsable_pending }} ({{ admin_list_taken_by }} {{ taken_by }})</span>{% endif %}
+    {% if taken_by %}{{ <admin.component.taken_by_badge taken_by /> }}{% endif %}
   </div>
   {% if transfer_url %}
   <div class="admin-card__body">

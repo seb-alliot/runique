@@ -484,7 +484,10 @@ fn every_component_is_defined_under_its_name_and_only_once() {
     let forms = names.iter().filter(|name| name.starts_with("form."));
     assert_eq!(forms.count(), 14);
     assert_eq!(names.len(), all().count());
-    let closed: Vec<&str> = all().filter(|c| c.key.is_none()).map(|c| c.name).collect();
+    let closed: Vec<&str> = all()
+        .filter(|c| c.key.is_none() && c.name.starts_with("form."))
+        .map(|c| c.name)
+        .collect();
     assert_eq!(
         closed,
         [

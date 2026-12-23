@@ -1,0 +1,19 @@
+{# A button that posts, asking first in the page's modal when `confirm` is given. The gate decides again on the POST. #}
+{% component admin.component.action_form(
+    action: string,
+    form_name: string,
+    label: string,
+    class: string,
+    form_class: string = "admin-form--inline",
+    confirm: string = "",
+    icon: string = "",
+    @csrf_token: string,
+) -%}
+<form method="POST" action="{{ action }}" class="{{ form_class }}">
+  {% csrf %}
+  <input type="hidden" name="runique_form" value="{{ form_name }}">
+  <button type="submit" class="{{ class }}"{% if confirm %} data-confirm-delete="{{ confirm }}"{% endif %}>
+    {%- if icon %}{{ <admin.component.icon name={icon} size={14} /> }} {% endif -%}
+    {{ label }}</button>
+</form>
+{%- endcomponent admin.component.action_form %}

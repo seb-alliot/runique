@@ -1,0 +1,12 @@
+{# A link of the menu, its label hidden once the menu is folded. #}
+{% component admin.component.nav_item(
+    href: string,
+    label: string,
+    icon: string,
+    active: bool = false,
+) -%}
+<a href="{{ href }}" class="admin-nav__item{% if active %} active{% endif %}">
+  {{ <admin.component.icon name={icon} class="admin-nav__icon" /> }}
+  <span class="admin-nav__label">{{ label }}</span>
+</a>
+{%- endcomponent admin.component.nav_item %}
