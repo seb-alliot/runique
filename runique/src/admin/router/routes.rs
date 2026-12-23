@@ -19,11 +19,13 @@ use crate::{
         middleware::{admin_access, declared_route_access},
         router::{
             AdminPaths, AdminView,
-            context::{Crumb, put_crumbs},
+            context::{
+                Crumb, DashboardContext, LoginContext, LoginForm, ResourceCard, put, put_crumbs,
+            },
             refonte_router,
         },
         template::{Page, PageSheets},
-        translation::{inject_admin_prefix, insert_admin_messages},
+        translation::insert_admin_messages,
     },
     app::staging::AdminStaging,
     auth::{
@@ -261,7 +263,6 @@ pub fn build_admin_router(admin_staging: AdminStaging, sheets: PageSheets) -> Ro
         &paths.dashboard => get(admin_dashboard), name = "admin_dashboard",
         &paths.dashboard_redirect => get(admin_dashboard_redirect), name = "admin_dashboard_redirect",
         &paths.logout => post(admin_logout), name = "admin_logout",
-        &paths.toggle_template => get(admin_toggle_template), name = "admin_toggle_template",
     }
     .into_router();
 
@@ -324,18 +325,6 @@ pub fn build_admin_router(admin_staging: AdminStaging, sheets: PageSheets) -> Ro
         ))
 }
 
-/// Session key for runtime override of the dashboard template.
-///
-/// A developer can store a Tera template name in this key to temporarily replace
-/// the template configured via `.with_dashboard()`.
-/// If absent or empty, `resolve()` applies normally.
-///
-/// ## Example (in a custom handler):
-/// ```rust,ignore
-/// session.insert(ADMIN_TEMPLATE_SESSION_KEY, "admin/dashboard").await?;
-/// ```
-pub const ADMIN_TEMPLATE_SESSION_KEY: &str = "admin_template_override";
-
 async fn admin_dashboard_redirect(Extension(admin): Extension<Arc<AdminState>>) -> Response {
     Redirect::permanent(&admin.paths.dashboard).into_response()
 }
@@ -358,18 +347,6 @@ async fn admin_dashboard(
 
     let my_groups = my_groups(&current_user, &site);
 
-    let session_override: Option<String> = req
-        .session
-        .get(ADMIN_TEMPLATE_SESSION_KEY)
-        .await
-        .trace(
-            crate::log::log_level!(session.store),
-            runique_i18n::keys::framework::session::log::READ_DASHBOARD_TEMPLATE,
-        )
-        .flatten();
-
-    // The menu, rights applied, as on every page; its resources list the
-    // models the dashboard counts.
     super::chrome(&mut req, &admin, &site, &current_user, "", Page::Dashboard);
     insert_admin_messages(&mut req.context, "dashboard");
     put_crumbs(
@@ -378,24 +355,35 @@ async fn admin_dashboard(
             runique_i18n::keys::admin::base::label::DASHBOARD,
         ))],
     );
-    req = req
-        .insert("resource_counts", &resource_counts)
-        .insert("my_groups", &my_groups)
-        .insert("current_page", "dashboard")
-        .insert("admin_has_session_override", session_override.is_some());
+    let cards = super::nav_resources(&admin, &site, &current_user)
+        .into_iter()
+        .map(|resource| ResourceCard {
+            count: resource_counts.get(&resource.key).copied(),
+            key: resource.key,
+            title: resource.title,
+            list_url: resource.list_url,
+        })
+        .collect();
+    put(
+        &mut req,
+        &DashboardContext {
+            current_page: "dashboard",
+            cards,
+            my_groups,
+        },
+    )?;
 
-    let template = session_override
-        .as_deref()
-        .unwrap_or_else(|| admin.config.templates.dashboard.resolve());
-
-    req.render(template)
+    req.render(Page::Dashboard.template())
 }
 
 /// The account's own groups, as the dashboard shows them: each group's name,
 /// whether it is a staff group, and what it lets the account do, table by
 /// table. Read from the account already loaded (its effective rights, the
 /// responsable's ceiling applied), never from the framework's tables.
-fn my_groups(user: &CurrentUser, site: &AdminSite) -> Vec<crate::admin::router::context::MyGroup> {
+pub(crate) fn my_groups(
+    user: &CurrentUser,
+    site: &AdminSite,
+) -> Vec<crate::admin::router::context::MyGroup> {
     use crate::admin::router::{
         context::{MyGroup, MyGroupRight},
         permission::rights::{right_text, table_right_label},
@@ -452,30 +440,51 @@ async fn admin_login_get(
     Extension(admin): Extension<Arc<AdminState>>,
     Query(params): Query<StrMap>,
     current_user: Option<Extension<CurrentUser>>,
-    mut req: Request,
+    req: Request,
 ) -> AppResult<Response> {
     let from_logout = params.get("from").is_some_and(|v| v == "logout");
     if !from_logout && signed_in_admin(current_user.as_ref()) {
         return Ok(Redirect::to(&admin.paths.dashboard).into_response());
     }
 
+    render_login(req, &admin, None)
+}
+
+/// The sign-in page, saying why the last one failed, if it did.
+fn render_login(
+    mut req: Request,
+    admin: &AdminState,
+    error: Option<String>,
+) -> AppResult<Response> {
     insert_admin_messages(&mut req.context, "login");
     req.context
         .insert("stylesheets", admin.sheets.of(Page::Login, ""));
-    inject_admin_prefix(&mut req.context, &admin.config.prefix);
+    put(
+        &mut req,
+        &LoginContext {
+            admin_prefix: admin.config.prefix.trim_end_matches('/').to_string(),
+            site_title: super::site_title(&admin.config),
+            lang: current_lang().code(),
+            login: LoginForm {
+                action: admin.paths.login.clone(),
+                site_url: admin.config.view_site_href().to_string(),
+                error,
+            },
+        },
+    )?;
+    req.render(Page::Login.template())
+}
 
-    req = req
-        .insert("site_title", &admin.config.site_title)
-        .insert("site_url", admin.config.view_site_href())
-        .insert("lang", current_lang().code());
-    req.render(admin.config.templates.login.resolve())
+/// The same after a sign-in that failed.
+fn login_failed(req: Request, admin: &AdminState, error: String) -> Response {
+    render_login(req, admin, Some(error)).unwrap_or_else(IntoResponse::into_response)
 }
 
 async fn admin_login_post(
     Extension(admin): Extension<Arc<AdminState>>,
     current_user: Option<Extension<CurrentUser>>,
     client_ip: Option<Extension<ClientIp>>,
-    mut req: Request,
+    req: Request,
 ) -> Response {
     use crate::security::csrf::unmask_csrf_token;
     // Keys the guard's anonymous attempts (empty username) per client, not in one bucket.
@@ -517,21 +526,8 @@ async fn admin_login_post(
                 runique_i18n::keys::framework::csrf::log::REASON_ADMIN_LOGIN_MISMATCH
             },
         );
-        insert_admin_messages(&mut req.context, "login");
-        req.context
-            .insert("stylesheets", admin.sheets.of(Page::Login, ""));
-        inject_admin_prefix(&mut req.context, &admin.config.prefix);
-        req = req
-            .insert("lang", current_lang().code())
-            .insert("site_title", &admin.config.site_title)
-            .insert("site_url", admin.config.view_site_href())
-            .insert(
-                "error",
-                t(runique_i18n::keys::framework::csrf::error::INVALID_OR_MISSING).to_string(),
-            );
-        return req
-            .render(admin.config.templates.login.resolve())
-            .unwrap_or_else(axum::response::IntoResponse::into_response);
+        let error = t(runique_i18n::keys::framework::csrf::error::INVALID_OR_MISSING);
+        return login_failed(req, &admin, error.into_owned());
     }
 
     // Login guard verification (brute-force)
@@ -539,21 +535,8 @@ async fn admin_login_post(
         let key = LoginGuard::effective_key(&data.username, &ip);
         if guard.is_locked(&key) {
             let secs = guard.remaining_lockout_secs(&key).unwrap_or(0);
-            insert_admin_messages(&mut req.context, "login");
-            req.context
-                .insert("stylesheets", admin.sheets.of(Page::Login, ""));
-            inject_admin_prefix(&mut req.context, &admin.config.prefix);
-            req = req
-                .insert("lang", current_lang().code())
-                .insert("site_title", &admin.config.site_title)
-                .insert("site_url", admin.config.view_site_href())
-                .insert(
-                    "error",
-                    tf(runique_i18n::keys::admin::login::error::LOCKED, &[secs]),
-                );
-            return req
-                .render(admin.config.templates.login.resolve())
-                .unwrap_or_else(axum::response::IntoResponse::into_response);
+            let error = tf(runique_i18n::keys::admin::login::error::LOCKED, &[secs]);
+            return login_failed(req, &admin, error);
         }
     }
 
@@ -571,22 +554,8 @@ async fn admin_login_post(
             .await
             .is_err()
         {
-            insert_admin_messages(&mut req.context, "login");
-            req.context
-                .insert("stylesheets", admin.sheets.of(Page::Login, ""));
-            insert_admin_messages(&mut req.context, "base");
-            inject_admin_prefix(&mut req.context, &admin.config.prefix);
-            req = req
-                .insert("lang", current_lang().code())
-                .insert("site_title", &admin.config.site_title)
-                .insert("site_url", admin.config.view_site_href())
-                .insert(
-                    "error",
-                    t(runique_i18n::keys::admin::login::error::SESSION).to_string(),
-                );
-            return req
-                .render(admin.config.templates.login.resolve())
-                .unwrap_or_else(axum::response::IntoResponse::into_response);
+            let error = t(runique_i18n::keys::admin::login::error::SESSION);
+            return login_failed(req, &admin, error.into_owned());
         }
 
         Redirect::to(&admin.paths.dashboard).into_response()
@@ -596,56 +565,9 @@ async fn admin_login_post(
             guard.record_failure(&key);
         }
 
-        insert_admin_messages(&mut req.context, "login");
-        req.context
-            .insert("stylesheets", admin.sheets.of(Page::Login, ""));
-        insert_admin_messages(&mut req.context, "base");
-        inject_admin_prefix(&mut req.context, &admin.config.prefix);
-        req = req
-            .insert("lang", current_lang().code())
-            .insert("site_title", &admin.config.site_title)
-            .insert("site_url", admin.config.view_site_href())
-            .insert(
-                "error",
-                t(runique_i18n::keys::admin::login::error::CREDENTIALS).to_string(),
-            );
-        req.render(admin.config.templates.login.resolve())
-            .unwrap_or_else(axum::response::IntoResponse::into_response)
+        let error = t(runique_i18n::keys::admin::login::error::CREDENTIALS);
+        login_failed(req, &admin, error.into_owned())
     }
-}
-
-async fn admin_toggle_template(
-    Extension(admin): Extension<Arc<AdminState>>,
-    req: Request,
-) -> Response {
-    let current: Option<String> = req
-        .session
-        .get::<String>(ADMIN_TEMPLATE_SESSION_KEY)
-        .await
-        .trace(
-            crate::log::log_level!(session.store),
-            runique_i18n::keys::framework::session::log::READ_DASHBOARD_TEMPLATE,
-        )
-        .flatten();
-    let session_level = crate::log::log_level!(session.store);
-    if current.is_some() {
-        req.session
-            .remove::<String>(ADMIN_TEMPLATE_SESSION_KEY)
-            .await
-            .trace(
-                session_level,
-                runique_i18n::keys::admin::log::TEMPLATE_KEY_REMOVE,
-            );
-    } else {
-        req.session
-            .insert(ADMIN_TEMPLATE_SESSION_KEY, "admin/dashboard.html")
-            .await
-            .trace(
-                session_level,
-                runique_i18n::keys::admin::log::TEMPLATE_KEY_INSERT,
-            );
-    }
-    Redirect::to(&admin.paths.dashboard).into_response()
 }
 
 async fn admin_logout(

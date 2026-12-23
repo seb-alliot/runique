@@ -7,9 +7,15 @@ use std::sync::Arc;
 
 use axum::{Extension, extract::Path, routing::get};
 use runique::{
-    admin::{AdminSite, AdminState, admin_page_context, template::Page},
-    app::RuniqueApp,
+    admin::{
+        AdminSite, AdminState, admin_page_context, builder::model_admin::ModelAdmin, template::Page,
+    },
+    app::{RuniqueApp, RuniqueAppBuilder},
     auth::{BuiltinUserEntity, login},
+    component::{
+        admin::{Block, Component},
+        own,
+    },
     config::RuniqueConfig,
     flash::Message,
     http::request::Request,
@@ -164,7 +170,7 @@ async fn custom_page(
     Extension(site): Extension<Arc<AdminSite>>,
     mut req: Request,
 ) -> runique::utils::aliases::AppResult<axum::response::Response> {
-    admin_page_context(&mut req, &admin, &site, Page::Dashboard, "");
+    admin_page_context(&mut req, &admin, &site, Page::Dashboard, "").await;
     req.render("admin_base.html")
 }
 
@@ -1856,6 +1862,21 @@ async fn the_history_lists_an_edit_and_shows_its_changes() {
         page.contains(r#"data-action="update""#),
         "the update is listed"
     );
+    for action in [
+        "create",
+        "update",
+        "delete",
+        "rights",
+        "rank",
+        "groups",
+        "transfer",
+        "reset_password",
+    ] {
+        assert!(
+            page.contains(&format!(r#"<option value="{action}""#)),
+            "{action} can be picked"
+        );
+    }
     let id = first_entry_link(&page).expect("a link to the entry");
 
     let entry = text(&client, format!("{base}/secret-admin/history/{id}")).await;
@@ -3069,7 +3090,7 @@ async fn the_list_pages_and_sorts_through_its_links() {
     // Titles: "seed" and "added 0".."added 24"; 10 a page.
     let asc = text(&client, format!("{list}?sort_by=title&sort_dir=asc")).await;
     assert!(
-        asc.contains("?sort_by=title&sort_dir=desc"),
+        asc.contains("?sort_by=title&amp;sort_dir=desc"),
         "asc turns to desc"
     );
     assert!(
@@ -3082,7 +3103,7 @@ async fn the_list_pages_and_sorts_through_its_links() {
     );
     let desc = text(&client, format!("{list}?sort_by=title&sort_dir=desc")).await;
     assert!(
-        desc.contains("?sort_by=title&sort_dir=asc"),
+        desc.contains("?sort_by=title&amp;sort_dir=asc"),
         "desc turns to asc"
     );
     assert!(
@@ -3900,7 +3921,7 @@ async fn every_page_loads_its_sheets_in_its_head() {
     }
 }
 
-// ── Replaced templates ────────────────────────────────────────────────────
+// ── Replaced components ───────────────────────────────────────────────────
 
 /// A folder of the developer's templates, written for one test.
 fn theme_dir(files: &[(&str, &str)]) -> String {
@@ -3913,33 +3934,30 @@ fn theme_dir(files: &[(&str, &str)]) -> String {
     dir.to_string_lossy().into_owned()
 }
 
-/// The app with the developer's templates in `dir`, the global replacements
-/// of `global`, and the notes' own of `notes`.
+/// The app with the developer's templates in `dir`, what `everywhere` changes
+/// on every page, and `notes` on those of the notes.
 async fn spawn_themed(
     dir: String,
-    global: fn(runique::admin::template::AdminTemplate) -> runique::admin::template::AdminTemplate,
-    notes: fn(runique::admin::template::ModelTemplates) -> runique::admin::template::ModelTemplates,
+    everywhere: fn(RuniqueAppBuilder) -> RuniqueAppBuilder,
+    notes: fn(ModelAdmin<probe::Entity>) -> ModelAdmin<probe::Entity>,
 ) -> Result<String, String> {
     let dbc = db::fresh_db().await;
     seed(&dbc).await;
     let mut config = RuniqueConfig::from_env();
     config.dev = true;
     config.static_files.templates_dir = vec![dir];
-    let app = RuniqueApp::builder(config)
+    let app = everywhere(RuniqueApp::builder(config))
         .with_database(dbc)
         .routes(probe_routes())
         .static_files(|s| s.enabled(false))
         .with_admin(|a| {
-            a.path("/secret-admin").templates(global).site(|s| {
-                s.register(
-                    runique::admin::builder::model_admin::ModelAdmin::<probe::Entity>::new()
+            a.path("/secret-admin").site(|s| {
+                s.register(notes(
+                    ModelAdmin::<probe::Entity>::new()
                         .list(|l| l.display([probe::Column::Title]))
-                        .form(|f| f.fields([probe::Column::Title]))
-                        .templates(notes),
-                )
-                .register(runique::admin::builder::model_admin::ModelAdmin::<
-                    bare::Entity,
-                >::new())
+                        .form(|f| f.fields([probe::Column::Title])),
+                ))
+                .register(ModelAdmin::<bare::Entity>::new())
             })
         })
         .build()
@@ -3951,42 +3969,40 @@ async fn spawn_themed(
     Ok(format!("http://{addr}"))
 }
 
-/// A block replaced for one model shows on its pages only, over a global
-/// one shown everywhere else; a page replaced for a model renders for it;
-/// a layout block replaced shows on every page.
+/// A component replaced for one model shows on its pages only, over the one
+/// every other model has; a block composed for a model is its own; a component
+/// of the layout shows on every page.
 #[tokio::test]
 #[serial]
-async fn replaced_blocks_and_pages_show_where_declared() {
-    use runique::admin::template::{Block, GlobalBlock, Page};
-    let dir = theme_dir(&[
-        (
-            "theme/table.html",
-            "<p data-theme-table>{{ resource.key }}</p>",
-        ),
-        (
-            "notes/table.html",
-            "<p data-notes-table>{{ resource.key }}</p>",
-        ),
-        (
-            "notes/detail.html",
-            r#"{% extends "admin_base.html" %}{% block content %}<p data-notes-detail>{{ object_id }}</p>{% endblock %}"#,
-        ),
-        ("theme/sidebar.html", "<nav data-theme-sidebar></nav>"),
-        (
-            "theme/pagination.html",
-            r#"<div data-theme-pagination>{% include "admin/blocks/list/pagination.html" %}</div>"#,
-        ),
-    ]);
+async fn replaced_components_and_blocks_show_where_declared() {
     let base = spawn_themed(
-        dir,
-        |t| {
-            t.block(Block::ListTable, "theme/table.html")
-                .block(Block::ListPagination, "theme/pagination.html")
-                .global_block(GlobalBlock::Sidebar, "theme/sidebar.html")
+        theme_dir(&[]),
+        |app| {
+            app.with_component(
+                Component::ListCard,
+                "{% component admin.component.list_card(entry: map, ...rest) %}<p data-theme-card>{{ entry.id }}</p>{% endcomponent %}",
+            )
+            .with_component(
+                Component::Brand,
+                "{% component admin.component.brand(...rest) %}<b data-theme-brand></b>{% endcomponent %}",
+            )
         },
-        |t| {
-            t.block(Block::ListTable, "notes/table.html")
-                .page(Page::Detail, "notes/detail.html")
+        |notes| {
+            notes
+                .with_component(
+                    Component::ListCard,
+                    "{% component admin.component.list_card(entry: map, ...rest) %}<p data-notes-card>{{ entry.id }}</p>{% endcomponent %}",
+                )
+                .with_block(
+                    Block::DetailHeader,
+                    vec![
+                        own(
+                            "notes.component.key",
+                            "{% component notes.component.key(object_id: string) %}<p data-notes-key>{{ object_id }}</p>{% endcomponent %}",
+                        ),
+                        Block::DetailActions.into(),
+                    ],
+                )
         },
     )
     .await
@@ -3994,50 +4010,134 @@ async fn replaced_blocks_and_pages_show_where_declared() {
     let su = signed_in(&base, SUPERUSER).await;
 
     let notes = text(&su, format!("{base}/secret-admin/probe_notes/list")).await;
-    assert!(
-        notes.contains("<p data-notes-table>probe_notes</p>"),
-        "{notes}"
-    );
-    assert!(!notes.contains("data-theme-table"));
+    assert!(notes.contains("<p data-notes-card>1</p>"), "{notes}");
+    assert!(!notes.contains("data-theme-card"));
     let bare = text(&su, format!("{base}/secret-admin/bare_notes/list")).await;
-    assert!(
-        bare.contains("<p data-theme-table>bare_notes</p>"),
-        "{bare}"
-    );
-    // A replacement wrapping Runique's block includes it by its own name
-    // (the boot checked that include; one page shows no pagination inside).
-    assert!(bare.contains("data-theme-pagination"), "{bare}");
+    assert!(bare.contains("<p data-theme-card>1</p>"), "{bare}");
 
     let detail = text(&su, format!("{base}/secret-admin/probe_notes/1/detail")).await;
-    assert!(detail.contains("<p data-notes-detail>1</p>"), "{detail}");
+    assert!(detail.contains("<p data-notes-key>1</p>"), "{detail}");
     let other = text(&su, format!("{base}/secret-admin/bare_notes/1/detail")).await;
     assert!(
-        !other.contains("data-notes-detail"),
+        !other.contains("data-notes-key"),
         "Runique's for the others"
     );
 
     let dashboard = text(&su, format!("{base}/secret-admin/")).await;
-    assert!(dashboard.contains("data-theme-sidebar"), "{dashboard}");
+    assert!(dashboard.contains("data-theme-brand"), "{dashboard}");
 }
 
-/// A replacement naming a template that isn't there refuses the boot, as
-/// does a page about no model replaced for one.
+/// The row's menu and the action's badge are called by other components: they
+/// are replaced wherever these show them.
 #[tokio::test]
 #[serial]
-async fn a_replacement_that_cant_render_refuses_the_boot() {
-    use runique::admin::template::{Block, Page};
-    let missing = spawn_themed(
+async fn a_component_inside_a_card_or_a_line_is_replaced() {
+    let base = spawn_themed(
         theme_dir(&[]),
-        |t| t,
-        |t| t.block(Block::ListTable, "nowhere.html"),
+        |app| {
+            app.with_component(
+                Component::RowMenu,
+                "{% component admin.component.row_menu(entry: map, ...rest) %}<i data-theme-menu>{{ entry.id }}</i>{% endcomponent %}",
+            )
+            .with_component(
+                Component::ActionBadge,
+                "{% component admin.component.action_badge(action: string, ...rest) %}<i data-theme-badge>{{ action }}</i>{% endcomponent %}",
+            )
+        },
+        |notes| notes,
     )
-    .await;
-    assert!(missing.is_err(), "a missing template");
-    let dashboard =
-        spawn_themed(theme_dir(&[]), |t| t, |t| t.page(Page::Dashboard, "x.html")).await;
+    .await
+    .expect("boots");
+    let su = signed_in(&base, SUPERUSER).await;
+    let list = text(&su, format!("{base}/secret-admin/probe_notes/list")).await;
+    assert!(list.contains("<i data-theme-menu>1</i>"), "{list}");
+    assert!(!list.contains("admin-menu__trigger"), "{list}");
+
+    edit_title(&su, &base, 1, "changed").await;
+    let history = text(&su, format!("{base}/secret-admin/history")).await;
+    let badge = "<i data-theme-badge>update</i>";
+    assert!(history.contains(badge), "{history}");
+    let id = first_entry_link(&history).expect("a link to the entry");
+    let entry = text(&su, format!("{base}/secret-admin/history/{id}")).await;
+    assert!(entry.contains(badge), "{entry}");
+}
+
+const FAILING_CARD: &str =
+    "{% component admin.component.stat_card(...rest) %}{{ rest.nothing.at_all }}{% endcomponent %}";
+
+/// What only fails once rendered is found when the application starts, named
+/// with its page.
+#[tokio::test]
+#[serial]
+async fn a_component_that_cant_render_refuses_the_boot() {
+    let refusal = spawn_themed(
+        theme_dir(&[]),
+        |app| app.with_component(Component::StatCard, FAILING_CARD),
+        |notes| notes,
+    )
+    .await
+    .unwrap_err();
+    for part in [
+        "component::admin::Component::StatCard",
+        "admin/dashboard.html",
+    ] {
+        assert!(refusal.contains(part), "{refusal}");
+    }
+}
+
+/// The dashboard is about no model: a model can't change what it shows.
+#[tokio::test]
+#[serial]
+async fn a_model_changing_what_its_pages_dont_show_refuses_the_boot() {
+    let refusal = spawn_themed(
+        theme_dir(&[]),
+        |app| app,
+        |notes| {
+            notes.with_component(
+                Component::StatCard,
+                "{% component admin.component.stat_card(...rest) %}{% endcomponent %}",
+            )
+        },
+    )
+    .await
+    .unwrap_err();
+    for part in ["component::admin::Component::StatCard", "probe_notes"] {
+        assert!(refusal.contains(part), "{refusal}");
+    }
+}
+
+/// The former ways to replace a template say what to write instead, rather
+/// than being ignored.
+#[tokio::test]
+#[serial]
+async fn the_former_replacements_refuse_the_boot() {
+    for (file, content, said) in [
+        ("admin/list.html", "x", "component::admin::Block::ListTable"),
+        (
+            "admin/blocks/common/kebab.html",
+            "x",
+            "component::admin::Component::RowMenu",
+        ),
+        (
+            "mine.html",
+            r#"{% dev_block "list_table" %}"#,
+            ".with_block(",
+        ),
+    ] {
+        let dir = theme_dir(&[(file, content)]);
+        let refusal = spawn_themed(dir, |app| app, |notes| notes)
+            .await
+            .unwrap_err();
+        assert!(
+            refusal.contains(file) && refusal.contains(said),
+            "{refusal}"
+        );
+    }
+    let named_alike = theme_dir(&[("list.html", "x"), ("admin/mine.html", "x")]);
     assert!(
-        dashboard.unwrap_err().contains("Dashboard"),
-        "a page about no model"
+        spawn_themed(named_alike, |app| app, |notes| notes)
+            .await
+            .is_ok()
     );
 }
 
@@ -4238,185 +4338,6 @@ async fn a_group_name_is_escaped_on_the_accounts_pages() {
     assert!(html.contains("&lt;b&gt;x&lt;"));
 }
 
-/// The keys between `<keys>` and `</keys>` in `page`.
-fn dumped_keys(page: &str) -> std::collections::BTreeSet<String> {
-    let mut keys = std::collections::BTreeSet::new();
-    for chunk in page.split("<keys>").skip(1) {
-        let body = chunk.split("</keys>").next().unwrap_or("");
-        for key in body.split(['[', ']']).filter(|k| !k.is_empty()) {
-            keys.insert(key.to_string());
-        }
-    }
-    keys
-}
-
-/// Every key the admin really hands a page is one a template replacing that
-/// page may read: the boot check, built from Runique's own templates, never
-/// refuses a key the page provides. The keys are taken from the live pages
-/// (account, group and a project model), then each page is replaced by a
-/// template reading all of them, which must boot.
-#[tokio::test]
-#[serial]
-async fn every_key_an_admin_page_provides_is_allowed() {
-    use std::collections::{BTreeMap, BTreeSet};
-
-    use runique::admin::template::{AdminTemplate, GlobalBlock};
-    const DUMP: &str = "<keys>{% for key, value in __tera_context %}[{{ key }}]{% endfor %}</keys>";
-
-    // The account creation page isn't served without a mailer: set here too,
-    // or the test only passes when another one of the binary ran before.
-    console_mailer();
-    let dir = theme_dir(&[("dump/keys.html", DUMP)]);
-    let base = spawn_themed(
-        dir,
-        |t| {
-            t.global_block(GlobalBlock::Topbar, "dump/keys.html")
-                .with_login("dump/keys.html")
-        },
-        |t| t,
-    )
-    .await
-    .expect("dump app");
-
-    let mut keys: BTreeMap<&str, BTreeSet<String>> = BTreeMap::new();
-    let anonymous = client();
-    keys.entry("login").or_default().extend(dumped_keys(
-        &text(&anonymous, format!("{base}/secret-admin/login")).await,
-    ));
-
-    let admin = signed_in(&base, SUPERUSER).await;
-    text(&admin, format!("{base}/probe/trace-account")).await;
-    let account = pk(ADMIN);
-    let pages: Vec<(&str, String)> = vec![
-        ("dashboard", "/secret-admin/".into()),
-        ("list", "/secret-admin/probe_notes/list".into()),
-        ("list", "/secret-admin/users/list".into()),
-        ("list", "/secret-admin/groupes/list".into()),
-        ("create", "/secret-admin/probe_notes/create".into()),
-        ("create", "/secret-admin/users/create".into()),
-        ("create", "/secret-admin/groupes/create".into()),
-        ("edit", "/secret-admin/probe_notes/1/edit".into()),
-        ("edit", format!("/secret-admin/users/{account}/edit")),
-        ("edit", "/secret-admin/groupes/1/edit".into()),
-        ("detail", "/secret-admin/probe_notes/1/detail".into()),
-        ("detail", format!("/secret-admin/users/{account}/detail")),
-        ("detail", "/secret-admin/groupes/1/detail".into()),
-        ("history", "/secret-admin/history".into()),
-        ("history_diff", "/secret-admin/history/1".into()),
-        ("rights", "/secret-admin/groupes/1/rights".into()),
-        // The transfer page needs receivers to render; it only shows the
-        // layout blocks, whose keys the other pages already cover.
-    ];
-    for (page, path) in &pages {
-        let found = dumped_keys(&text(&admin, format!("{base}{path}")).await);
-        assert!(
-            !found.is_empty(),
-            "{path}: no key dumped, the page didn't render the topbar"
-        );
-        keys.entry(page).or_default().extend(found);
-    }
-
-    // Each page replaced by a template reading every key it was handed.
-    let reader = |page_keys: &BTreeSet<String>| -> String {
-        page_keys.iter().map(|k| format!("{{{{ {k} }}}}")).collect()
-    };
-    type Global = fn(AdminTemplate) -> AdminTemplate;
-    let replaced: [(&str, Global); 9] = [
-        ("login", |t| t.with_login("read/page.html")),
-        ("dashboard", |t| t.with_dashboard("read/page.html")),
-        ("list", |t| t.with_list("read/page.html")),
-        ("create", |t| t.with_create("read/page.html")),
-        ("edit", |t| t.with_edit("read/page.html")),
-        ("detail", |t| t.with_detail("read/page.html")),
-        ("history", |t| t.with_history("read/page.html")),
-        ("history_diff", |t| t.with_history_diff("read/page.html")),
-        ("rights", |t| {
-            t.global_block(GlobalBlock::RightsTable, "read/page.html")
-        }),
-    ];
-    let mut refused = Vec::new();
-    for (page, global) in replaced {
-        let page_keys = &keys[page];
-        let dir = theme_dir(&[("read/page.html", &reader(page_keys))]);
-        if let Err(e) = spawn_themed(dir, global, |t| t).await {
-            refused.push(format!("{page}: {e}"));
-        }
-    }
-    assert!(
-        refused.is_empty(),
-        "keys a page provides are refused:\n{}",
-        refused.join("\n")
-    );
-}
-
-/// A replaced page, block or model page reading a variable its page never
-/// provides refuses the boot, naming it with the closest real key; reading
-/// real keys boots.
-#[tokio::test]
-#[serial]
-async fn an_admin_override_reading_an_unknown_variable_refuses_the_boot() {
-    use runique::admin::template::{Block, GlobalBlock, Page};
-    let dir = theme_dir(&[
-        (
-            "ok/page.html",
-            "{{ resource.title }}{{ entries }}{{ admin_prefix }}",
-        ),
-        ("ok/block.html", "{{ entries }}{{ resource.key }}"),
-        ("ok/sidebar.html", "{{ nav.site }}{{ current_user }}"),
-        ("typo/page.html", "{{ resourse.title }}"),
-        ("typo/block.html", "{{ entriez }}"),
-        ("typo/unrelated.html", "{{ totally_made_up_key }}"),
-    ]);
-
-    assert!(
-        spawn_themed(
-            dir.clone(),
-            |t| t
-                .with_list("ok/page.html")
-                .block(Block::ListTable, "ok/block.html")
-                .global_block(GlobalBlock::Sidebar, "ok/sidebar.html"),
-            |t| t.page(Page::List, "ok/page.html"),
-        )
-        .await
-        .is_ok(),
-        "real keys boot"
-    );
-
-    let err = spawn_themed(dir.clone(), |t| t.with_list("typo/page.html"), |t| t)
-        .await
-        .unwrap_err();
-    assert!(
-        err.contains("`resourse` (did you mean `resource`?)"),
-        "{err}"
-    );
-
-    let err = spawn_themed(
-        dir.clone(),
-        |t| t.block(Block::ListTable, "typo/block.html"),
-        |t| t,
-    )
-    .await
-    .unwrap_err();
-    assert!(
-        err.contains("ListTable block") && err.contains("`entriez` (did you mean `entries`?)"),
-        "{err}"
-    );
-
-    let err = spawn_themed(
-        dir.clone(),
-        |t| t,
-        |t| t.page(Page::Detail, "typo/unrelated.html"),
-    )
-    .await
-    .unwrap_err();
-    assert!(
-        err.contains("model `probe_notes`, Detail page")
-            && err.contains("`totally_made_up_key`")
-            && !err.contains("did you mean"),
-        "{err}"
-    );
-}
-
 // ── Boundaries of the admin's own routes ──────────────────────────────────
 
 /// Exactly a page of rows is accepted, one more is refused whole: nothing is
@@ -4543,26 +4464,6 @@ async fn only_from_logout_shows_the_login_form_to_a_signed_in_admin() {
         reqwest::StatusCode::OK,
         "anonymous: the form"
     );
-}
-
-/// The template toggle answers with a redirect to the dashboard, each time.
-#[tokio::test]
-#[serial]
-async fn the_template_toggle_redirects_to_the_dashboard_and_the_dashboard_still_serves() {
-    let base = spawn_with("", probe_routes()).await;
-    let superuser = signed_in(&base, SUPERUSER).await;
-    for round in ["on", "off"] {
-        let resp = fetch(
-            &superuser,
-            format!("{base}/secret-admin/toggle-template"),
-            None,
-        )
-        .await;
-        assert_eq!(resp.status(), reqwest::StatusCode::SEE_OTHER, "{round}");
-        assert_eq!(location(&resp), Some("/secret-admin/"), "{round}");
-        let dashboard = fetch(&superuser, format!("{base}/secret-admin/"), None).await;
-        assert_eq!(dashboard.status(), reqwest::StatusCode::OK, "{round}");
-    }
 }
 
 /// The groups' floor right, ticked on an admin's grid, is saved as any other:

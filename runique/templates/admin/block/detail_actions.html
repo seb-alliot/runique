@@ -1,0 +1,5 @@
+{# Buttons of one row. A link only offers the way; the gate decides again on the
+   page it leads to. Delete has its own block, at the foot of the page. #}
+{% component admin.block.detail_actions(actions: map) -%}
+<div class="admin-page__actions">{% components %}</div>
+{%- endcomponent admin.block.detail_actions %}

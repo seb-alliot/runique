@@ -204,5 +204,5 @@ pub(crate) async fn transfer_view(
             shown: plan.losses,
         },
     )?;
-    req.render("admin/transfer.html")
+    req.render(Page::Transfer.template())
 }

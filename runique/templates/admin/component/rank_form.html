@@ -1,0 +1,20 @@
+{# On an account below the viewer: the ranks it may be given. #}
+{% component admin.component.rank_form(
+    actions: map,
+    @admin_detail_btn_rank: string,
+    @csrf_token: string,
+) -%}
+{% if actions.rank -%}
+<form method="POST" action="{{ actions.rank.action }}" class="admin-form--inline">
+  {% csrf %}
+  <input type="hidden" name="runique_form" value="admin_rank">
+  <input type="hidden" name="ids" value="{{ actions.rank.object_id }}">
+  <select name="bulk_action" class="admin-search__input admin-search__input--sm">
+    {% for choice in actions.rank.choices %}
+    <option value="{{ choice[0] }}" {% if choice[0] == actions.rank.current %}selected{% endif %}>{{ choice[1] }}</option>
+    {% endfor %}
+  </select>
+  <button type="submit" class="btn btn-secondary btn-sm">{{ admin_detail_btn_rank }}</button>
+</form>
+{%- endif %}
+{%- endcomponent admin.component.rank_form %}

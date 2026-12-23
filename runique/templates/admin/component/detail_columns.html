@@ -1,0 +1,4 @@
+{# The columns of the row the account may read, by `field_row`. #}
+{% component admin.component.detail_columns(sheet: map) -%}
+{% for field in sheet.fields %}{{ <admin.component.field_row label={field.label} value={field.value} rich={field.rich} secret={field.secret} /> }}{% endfor %}
+{%- endcomponent admin.component.detail_columns %}

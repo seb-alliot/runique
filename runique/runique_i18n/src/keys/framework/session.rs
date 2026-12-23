@@ -40,7 +40,6 @@ pub mod log {
         "framework.session.log.low_watermark_bytes_freed_expired_anonymous";
     pub const PERSIST_TO_DB: &str = "framework.session.log.persist_to_db";
     pub const READ_ACCOUNT: &str = "framework.session.log.read_account";
-    pub const READ_DASHBOARD_TEMPLATE: &str = "framework.session.log.read_dashboard_template";
     pub const READ_FLASH: &str = "framework.session.log.read_flash";
     pub const READ_VERSION: &str = "framework.session.log.read_version";
     pub const SERIALIZE_FOR_BACKUP: &str = "framework.session.log.serialize_for_backup";

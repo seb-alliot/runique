@@ -568,10 +568,6 @@ pub const ADMIN_MESSAGE_KEYS: &[(&str, &str)] = &[
         runique_i18n::keys::admin::base::label::HISTORY,
     ),
     (
-        "admin_dashboard_toggle_template",
-        runique_i18n::keys::admin::dashboard::label::TOGGLE_TEMPLATE,
-    ),
-    (
         "admin_dashboard_my_groups_title",
         runique_i18n::keys::admin::dashboard::label::MY_GROUPS_TITLE,
     ),

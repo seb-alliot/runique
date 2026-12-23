@@ -1,4 +1,4 @@
-/* The detail page's field list (`admin/blocks/detail/fields.html`): one
+/* The detail page's field list (`admin/block/detail_fields.html`): one
    entity, one row per column — label left, value right. Same field-row
    language as the list page's cards, kept separate (not shared classes)
    since the two blocks load their own stylesheet independently. */

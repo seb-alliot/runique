@@ -16,7 +16,7 @@ pub mod permission;
 pub mod routes;
 
 pub use path::AdminPaths;
-pub use routes::{ADMIN_TEMPLATE_SESSION_KEY, AdminState, build_admin_router};
+pub use routes::{AdminState, build_admin_router};
 
 /// Whether a declarative admin route replaces a generated view or stands alone.
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
@@ -37,6 +37,7 @@ use context::{Chrome, NavLinks, NavResource};
 
 use crate::{
     admin::{
+        AdminConfig,
         builder::{registered::AdminError, site::AdminSite},
         constants::route_names,
         translation::insert_admin_messages,
@@ -83,6 +84,27 @@ async fn failure(error: AdminError, req: &Request, admin: &AdminState) -> AppRes
     }
 }
 
+/// The models of the menu, `user`'s rights applied.
+fn nav_resources(admin: &AdminState, site: &AdminSite, user: &CurrentUser) -> Vec<NavResource> {
+    site.navigation(user, &admin.config.resource_order)
+        .into_iter()
+        .map(|entry| NavResource {
+            list_url: admin.paths.list_of(entry.key),
+            key: entry.key.to_string(),
+            title: entry.title,
+        })
+        .collect()
+}
+
+/// The site's name in the admin: the one the project set, else the admin's own.
+pub(crate) fn site_title(config: &AdminConfig) -> String {
+    if config.site_title.is_empty() {
+        t(runique_i18n::keys::admin::base::label::TITLE).into_owned()
+    } else {
+        config.site_title.clone()
+    }
+}
+
 /// The context every admin page shares: messages, prefix, site identity, the
 /// signed-in user and the navigation, built here with the rights applied. The
 /// page then replaces `current_page` and `crumbs` with its own.
@@ -99,23 +121,9 @@ fn chrome(
         .insert("stylesheets", admin.sheets.of(page, current_resource));
     req.context.insert("current_user", user);
     let paths = &admin.paths;
-    let resources = site
-        .navigation(user, &admin.config.resource_order)
-        .into_iter()
-        .map(|entry| NavResource {
-            list_url: paths.list_of(entry.key),
-            key: entry.key.to_string(),
-            title: entry.title,
-        })
-        .collect();
-    let site_title = if admin.config.site_title.is_empty() {
-        t(runique_i18n::keys::admin::base::label::TITLE).into_owned()
-    } else {
-        admin.config.site_title.clone()
-    };
     Chrome {
         admin_prefix: admin.config.prefix.trim_end_matches('/').to_string(),
-        site_title,
+        site_title: site_title(&admin.config),
         nav: NavLinks {
             dashboard: paths.dashboard.clone(),
             // Only when there is a history this account may read.
@@ -123,9 +131,8 @@ fn chrome(
                 .then(|| paths.history.clone()),
             logout: paths.logout.clone(),
             site: admin.config.view_site_href().to_string(),
-            toggle_template: paths.toggle_template.clone(),
         },
-        resources,
+        resources: nav_resources(admin, site, user),
         current_resource: current_resource.to_string(),
         current_page: "",
         crumbs: Vec::new(),
@@ -139,7 +146,9 @@ fn chrome(
 /// identity. `page` picks the stylesheets to load, `current_resource` the model
 /// the menu highlights. It only prepares the display: what the handler reads or
 /// writes still goes through the gate. Without a signed-in user, it adds nothing.
-pub fn admin_page_context(
+/// Asynchronous, though nothing in it waits yet: what the layout shows may one
+/// day be read from the database.
+pub async fn admin_page_context(
     req: &mut Request,
     admin: &AdminState,
     site: &AdminSite,

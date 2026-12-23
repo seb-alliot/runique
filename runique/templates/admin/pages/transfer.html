@@ -1,44 +1,8 @@
 {% extends "admin_base.html" %}
 {% block title %}{{ admin_transfer_title }} — {{ group }}{% endblock %}
 {% block content %}
-  {% block transfer_header %}
   {{ <admin.component.page_header title={admin_transfer_title ~ " — " ~ group} /> }}
-  {% endblock %}
   {# Nothing is written by this page: the POST makes the transfer, for the
      losses listed here only. #}
-  {% block transfer_body %}
-  <div class="admin-card">
-    <div class="admin-card__body">
-      <p><span class="admin-text--muted">{{ admin_transfer_from }} :</span> {{ from }}</p>
-      <p><span class="admin-text--muted">{{ admin_transfer_to }} :</span> {{ to }}</p>
-      {% if lines %}
-      <p class="mt-sm"><strong>{{ admin_transfer_losses }}</strong></p>
-      {# The box is the badge: full green when kept (the receiver gets the
-         right), empty red when lost. CSS alone switches the label. #}
-      <ul class="admin-transfer__lines" data-lines>
-        {% for line in lines %}
-        <li>
-          <label class="admin-transfer__line">
-            <input type="checkbox" class="admin-transfer__keep" name="{{ line.name }}" value="1" form="transfer-form"{% if line.kept %} checked{% endif %}{% if not line.keepable %} disabled{% endif %}>
-            <span>{{ line.table }} — {{ line.right }}</span>
-            <span class="admin-transfer__gained-right">{{ admin_transfer_gained_right }} {{ to }}</span>
-            <span class="admin-transfer__lost-right">{{ admin_transfer_lost_right }}</span>
-          </label>
-        </li>
-        {% endfor %}
-      </ul>
-      {% else %}
-      <p class="mt-sm" data-no-loss>{{ admin_transfer_no_loss }}</p>
-      {% endif %}
-      <form method="POST" action="{{ form_action }}" class="mt-sm" id="transfer-form">
-        {% csrf %}
-        <input type="hidden" name="runique_form" value="admin_transfer">
-        <input type="hidden" name="to" value="{{ to_id }}">
-        <input type="hidden" name="shown" value="{{ shown }}">
-        {{ <admin.component.button href={detail_url} label={admin_transfer_btn_cancel} kind="ghost" /> }}
-        <button type="submit" class="btn btn-primary">{{ admin_transfer_btn_confirm }}</button>
-      </form>
-    </div>
-  </div>
-  {% endblock %}
+  {{ <admin.block.transfer from to to_id lines shown form_action detail_url /> }}
 {% endblock %}

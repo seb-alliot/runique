@@ -1,0 +1,27 @@
+{# The rows, one card each, under their toolbar; without any, a way to create the first. #}
+{% component admin.block.list_table(
+    entries: array,
+    columns: array,
+    sorts: array,
+    pager: map,
+    resource_links: map,
+    return_qs: string = "",
+    @admin_list_per_page: string,
+    @admin_list_empty_title: string,
+    @admin_list_empty_desc: string,
+    @admin_list_btn_create_first: string,
+) {"css": "css/admin/blocks/list.css", "loop": "entry"} -%}
+<div class="admin-card admin-card--flat">
+  {% if entries %}
+    {{ <admin.block.list_toolbar resource_links sorts pager size_label={admin_list_per_page} list_url={resource_links.list} /> }}
+
+    <div class="admin-list__cards">
+      {% for entry in entries %}{% components %}{% endfor %}
+    </div>
+  {% else %}
+    {% <admin.component.empty_state title={admin_list_empty_title} description={admin_list_empty_desc} icon="tasks"> %}
+      {% if resource_links.create %}{{ <admin.component.button href={resource_links.create} label={admin_list_btn_create_first} kind="primary" class="mt-sm" /> }}{% endif %}
+    {% </admin.component.empty_state> %}
+  {% endif %}
+</div>
+{%- endcomponent admin.block.list_table %}

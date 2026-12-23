@@ -1,4 +1,4 @@
-/* The rights grid (`admin/blocks/rights/table.html`): a table's rights on
+/* The rights grid (`admin/block/rights_table.html`): a table's rights on
    one wrapping line, then a line per column with its three boxes. */
 
 .admin-rights__table {

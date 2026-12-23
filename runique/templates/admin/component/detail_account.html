@@ -1,0 +1,17 @@
+{# On an account: its rank and its groups. #}
+{% component admin.component.detail_account(
+    sheet: map,
+    @admin_list_rank_label: string,
+    @admin_list_groups_label: string,
+) -%}
+{% if sheet.account -%}
+<div class="admin-detail__field">
+  <span class="admin-detail__field-label">{{ admin_list_rank_label }}</span>
+  <div class="admin-detail__field-box">{{ <admin.component.rank_badge account={sheet.account} /> }}</div>
+</div>
+<div class="admin-detail__field">
+  <span class="admin-detail__field-label">{{ admin_list_groups_label }}</span>
+  <div class="admin-detail__field-box">{{ <admin.component.groups_badge account={sheet.account} /> }}</div>
+</div>
+{%- endif %}
+{%- endcomponent admin.component.detail_account %}

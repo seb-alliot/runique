@@ -1,18 +1,19 @@
 //! The bridge between the typed `ModelAdmin<E, F>` and the type-erased
 //! `AdminSite`: what a request can ask of a model without knowing `E`.
 use sea_orm::{
-    ColumnTrait, DbErr, IntoActiveModel, Iterable, PrimaryKeyToColumn, sea_query::SelectStatement,
+    ColumnTrait, DbErr, IntoActiveModel, Iterable, PrimaryKeyToColumn,
+    sea_query::{ColumnType, SelectStatement},
 };
-use serde_json::Value;
+use serde_json::{Map, Value, json};
 
 use super::{
     bulk_form::{BULK_ACTION, BULK_IDS, BulkForm},
     confirm_form::ConfirmForm,
     list::ListQuery,
-    model_admin::{ListPage, ModelAdmin, OfferedAction, prefill},
+    model_admin::{ListFilter, ListPage, ModelAdmin, OfferedAction, prefill},
 };
 use crate::{
-    admin::{constants::form_names, template::ModelTemplates},
+    admin::constants::form_names,
     auth::{
         current_user::CurrentUser,
         gate::{
@@ -24,6 +25,7 @@ use crate::{
         },
         meta::ModelMeta,
     },
+    component::Replacements,
     forms::{
         FormEntity, RuniqueForm, data::save::row_param, form::Forms,
         traits::runique_form::FormAccess, validation_form::ValidationForm,
@@ -31,7 +33,7 @@ use crate::{
     http::request::Request,
     schema::pk::Pk,
     translation::t,
-    utils::{aliases::ADb, key_fields, key_in_row, key_values, read_key},
+    utils::{aliases::ADb, has_several_keys, key_fields, key_in_row, key_values, read_key},
 };
 
 /// Column aliases of `count_query`.
@@ -88,13 +90,39 @@ pub(crate) enum FormOutcome {
     Saved(Option<String>),
 }
 
-/// A resource key as a title: `doc_page` → `Doc page`.
+/// A resource key or a column as a title: `doc_page` → `Doc page`.
 pub(crate) fn readable(key: &str) -> String {
     let spaced = key.replace('_', " ");
     let mut chars = spaced.chars();
     match chars.next() {
         Some(first) => first.to_uppercase().chain(chars).collect(),
         None => spaced,
+    }
+}
+
+/// A value of a column of this type, as a row read as JSON holds it.
+fn sample_value(column: &ColumnType) -> Value {
+    match column {
+        ColumnType::Boolean => json!(true),
+        ColumnType::TinyInteger
+        | ColumnType::SmallInteger
+        | ColumnType::Integer
+        | ColumnType::BigInteger
+        | ColumnType::TinyUnsigned
+        | ColumnType::SmallUnsigned
+        | ColumnType::Unsigned
+        | ColumnType::BigUnsigned
+        | ColumnType::Year => json!(1),
+        ColumnType::Float | ColumnType::Double => json!(1.5),
+        ColumnType::Decimal(_) | ColumnType::Money(_) => json!("1.50"),
+        ColumnType::DateTime | ColumnType::Timestamp => json!("2026-01-02T03:04:05"),
+        ColumnType::TimestampWithTimeZone => json!("2026-01-02T03:04:05Z"),
+        ColumnType::Date => json!("2026-01-02"),
+        ColumnType::Time => json!("03:04:05"),
+        ColumnType::Json | ColumnType::JsonBinary => json!({ "key": "value" }),
+        ColumnType::Uuid => json!("00000000-0000-0000-0000-000000000001"),
+        ColumnType::Array(_) => json!(["text"]),
+        _ => json!("text"),
     }
 }
 
@@ -127,8 +155,17 @@ pub(crate) trait RegisteredModel: Send + Sync {
     /// model's plural (or singular) verbose name, else its key made readable.
     fn title(&self) -> String;
 
-    /// Its pages, or blocks of them, replaced for it only.
-    fn templates(&self) -> &ModelTemplates;
+    /// The components replaced, and the blocks composed, on its pages only.
+    fn components(&self) -> &Replacements;
+
+    /// A row nobody wrote, a value in each column by its type; without
+    /// `full`, none where the column allows it. For the rendering of the
+    /// changed components when the application starts.
+    fn sample_row(&self, full: bool) -> Value;
+
+    /// The list with two such rows and everything it can offer; without `full`,
+    /// no row, no filter, no action.
+    fn sample_list(&self, full: bool) -> ListPage;
 
     /// Whether the navigation lists it for `user`: at least one right on it,
     /// as the gate resolves them. Listing opens nothing: each page still asks
@@ -162,7 +199,7 @@ pub(crate) trait RegisteredModel: Send + Sync {
     /// The columns of a row's page, in the order it shows them.
     fn detail_order(&self) -> Vec<&'static str>;
     /// The label a page gives the column `name`: the one declared for its
-    /// form, else its name made readable.
+    /// form, else its name with spaces and a capital (`Created at`).
     fn column_label(&self, name: &str) -> String;
     /// The columns holding HTML: the rich text fields of the admin's form.
     fn rich_columns(&self) -> Vec<String>;
@@ -248,8 +285,72 @@ where
         CrudAction::resolve(user, E::KEY)
     }
 
-    fn templates(&self) -> &ModelTemplates {
-        &self.templates
+    fn components(&self) -> &Replacements {
+        &self.components
+    }
+
+    fn sample_row(&self, full: bool) -> Value {
+        let schema = E::schema();
+        let row: Map<String, Value> = E::Column::iter()
+            .map(|col| {
+                let name = col.json_key();
+                let nullable = schema.columns.iter().any(|c| c.name == name && c.nullable);
+                let value = if full || !nullable {
+                    sample_value(col.def().get_column_type())
+                } else {
+                    Value::Null
+                };
+                (name.to_string(), value)
+            })
+            .collect();
+        Value::Object(row)
+    }
+
+    fn sample_list(&self, full: bool) -> ListPage {
+        let names = |columns: &[E::Column]| -> Vec<&'static str> {
+            columns.iter().map(|c| c.json_key()).collect()
+        };
+        let mut columns = names(self.list.display_columns());
+        // As the real list: a key of one column is in the links only.
+        if !has_several_keys::<E>() {
+            columns.retain(|name| !key_fields::<E>().any(|key| key == *name));
+        }
+        let mut page = ListPage {
+            columns,
+            sortable: names(self.list.sortable_columns()),
+            rows: Vec::new(),
+            total: 0,
+            page: 1,
+            page_size: 10,
+            filters: Vec::new(),
+            actions: Vec::new(),
+        };
+        if full {
+            page.rows = vec![self.sample_row(true), self.sample_row(false)];
+            page.total = 25;
+            page.page = 2;
+            page.filters = names(self.list.filter_columns())
+                .into_iter()
+                .map(|column| ListFilter {
+                    column,
+                    values: vec!["text".to_string()],
+                    page: 1,
+                    size: 1,
+                    has_next: true,
+                })
+                .collect();
+            page.actions = self
+                .list
+                .actions
+                .iter()
+                .enumerate()
+                .map(|(index, action)| OfferedAction {
+                    index,
+                    label: action.label.clone(),
+                })
+                .collect();
+        }
+        page
     }
 
     fn title(&self) -> String {
@@ -370,7 +471,7 @@ where
     fn column_label(&self, name: &str) -> String {
         self.form
             .label_of(name)
-            .map_or_else(|| name.replace('_', " "), str::to_string)
+            .map_or_else(|| readable(name), str::to_string)
     }
 
     fn rich_columns(&self) -> Vec<String> {
@@ -1048,5 +1149,20 @@ mod tests {
         assert_eq!(admin.detail_order(), ["id", "owner_id"]);
         let declared = ModelAdmin::<Entity>::new().form(|f| f.fields([Column::OwnerId]));
         assert_eq!(declared.detail_order(), ["owner_id", "id"]);
+    }
+
+    #[test]
+    fn a_column_shows_the_label_declared_for_it_else_its_name() {
+        let admin = ModelAdmin::<Entity>::new().form(|f| {
+            f.fields([Column::OwnerId])
+                .labels([(Column::OwnerId, "Owner")])
+        });
+        assert_eq!(admin.column_label("owner_id"), "Owner");
+        assert_eq!(admin.column_label("created_at"), "Created at");
+    }
+
+    #[test]
+    fn a_model_without_a_rich_text_field_has_no_rich_column() {
+        assert!(ModelAdmin::<Entity>::new().rich_columns().is_empty());
     }
 }

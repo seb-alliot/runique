@@ -1,0 +1,11 @@
+{% component admin.component.detail_title(
+    resource: map,
+    object_id: string,
+    @admin_detail_title: string,
+    @admin_detail_entry_label: string,
+) -%}
+<div>
+  <h1 class="admin-page__title">{{ admin_detail_title }} — {{ resource.title }}</h1>
+  <p class="admin-page__subtitle">{{ admin_detail_entry_label }} #{{ object_id }}</p>
+</div>
+{%- endcomponent admin.component.detail_title %}

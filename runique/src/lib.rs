@@ -182,9 +182,9 @@ pub mod prelude {
     pub use tracing::{self, Level as LogLevel};
     pub use uuid::Uuid;
 
-    // Declaring the admin: `src/admin.rs`, its models, their templates.
+    // Declaring the admin: `src/admin.rs`, its models, the page a view renders.
     #[cfg(feature = "admin")]
-    pub use crate::admin::template::{AdminTemplate, Block, GlobalBlock, ModelTemplates, Page};
+    pub use crate::admin::template::Page;
     // ========================================================================
     // Admin
     // ========================================================================

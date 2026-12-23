@@ -1,7 +1,8 @@
 //! The components Runique renders with, by theme (`form` for the fields of a
 //! form, `admin` for its panel), and the only ways to change them: a key and
 //! the new content, given to `.with_component(…)`; a block and the components
-//! it is made of, given to `.with_block(…)`.
+//! it is made of, given to `.with_block(…)`. In the admin, `ModelAdmin` has the
+//! same two for the pages of its model alone.
 use std::path::Path;
 
 use runique_i18n::keys::framework::build::error;
@@ -14,11 +15,17 @@ pub mod admin;
 mod block;
 mod body;
 pub mod form;
-mod source;
+#[cfg(feature = "admin")]
+mod model;
+pub(crate) mod source;
 
 #[cfg(feature = "admin")]
 use admin::{blocks, components as admin_components};
+#[cfg(feature = "admin")]
+pub(crate) use block::signature;
 pub use block::{BlockEntry, BlockKey, Part, named, own};
+#[cfg(feature = "admin")]
+pub(crate) use model::is_a_version;
 
 mod sealed {
     pub trait Sealed {}
@@ -60,9 +67,8 @@ pub struct Component {
 #[doc(hidden)]
 #[derive(Clone, Copy, Debug)]
 pub struct Implicit {
-    pub(crate) arg_type: ComponentArgType,
-    /// Held by every page: no default value needed.
-    pub(crate) every_page: bool,
+    /// `None` when it changes, or may be `none`: a typed parameter refuses it.
+    pub(crate) arg_type: Option<ComponentArgType>,
 }
 
 /// Without the admin: no block, and only the components of the forms.
@@ -106,13 +112,75 @@ pub(crate) fn refuse_file(name: &str, path: &Path) -> Result<(), String> {
     })
 }
 
+/// Refuses the project's file `path` when it holds a `{% dev_block %}`: the tag
+/// is gone, and Tera would only say it doesn't know it.
+pub(crate) fn refuse_dev_block(content: &str, path: &Path) -> Result<(), String> {
+    if source::tags(content).any(|tag| tag.word == "dev_block") {
+        return Err(tf(error::DEV_BLOCK_REMOVED, &[path.display().to_string()]));
+    }
+    Ok(())
+}
+
 /// What the project changed: the components it replaced, filled by
-/// `.with_component(…)` alone, and the blocks it composed, by `.with_block(…)`.
+/// `.with_component(…)` alone, and the blocks it composed, by `.with_block(…)`;
+/// then the same for the pages of one model, by its key.
 #[doc(hidden)]
 #[derive(Clone, Debug, Default)]
 pub struct Replacements {
     replaced: Vec<(Component, String)>,
     composed: Vec<(BlockEntry, Vec<Part>)>,
+    #[cfg(feature = "admin")]
+    models: Vec<(String, Replacements)>,
+}
+
+/// Which of the versions of a component a template holds.
+#[cfg(feature = "admin")]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Version {
+    /// The only one, or the one of every model without its own.
+    Common,
+    /// The one of the pages of this model.
+    Model(String),
+    /// None: the choice between them, under the name the pages call.
+    Choice,
+}
+
+/// The template of a component, as Tera loads it.
+#[derive(Clone, Debug)]
+pub(crate) struct Written {
+    pub(crate) component: Component,
+    /// The name it is loaded under and defines.
+    pub(crate) name: String,
+    pub(crate) content: String,
+    #[cfg(feature = "admin")]
+    pub(crate) version: Version,
+    /// The project gave its content: a block it only composed keeps Runique's.
+    pub(crate) replaced: bool,
+    /// The project replaced or composed it.
+    #[cfg(feature = "admin")]
+    pub(crate) changed: bool,
+}
+
+impl Written {
+    /// As a message names it: its key, and the model it is for.
+    pub(crate) fn label(&self) -> String {
+        #[cfg(feature = "admin")]
+        if let Version::Model(model) = &self.version {
+            return format!("{} ({model})", key_of(&self.component));
+        }
+        key_of(&self.component).to_string()
+    }
+
+    /// Whether it is a component, not the choice between its versions.
+    #[cfg(feature = "admin")]
+    pub(crate) fn is_a_version(&self) -> bool {
+        self.version != Version::Choice
+    }
+
+    #[cfg(not(feature = "admin"))]
+    pub(crate) fn is_a_version(&self) -> bool {
+        true
+    }
 }
 
 impl Replacements {
@@ -120,9 +188,43 @@ impl Replacements {
         self.replaced.push((component, content.to_string()));
     }
 
-    /// Whether a component is replaced, the compositions left aside.
-    pub(crate) fn replaces_a_component(&self) -> bool {
-        !self.replaced.is_empty()
+    /// Whether the project changed nothing.
+    pub(crate) fn is_empty(&self) -> bool {
+        #[cfg(feature = "admin")]
+        if !self.models.is_empty() {
+            return false;
+        }
+        self.replaced.is_empty() && self.composed.is_empty()
+    }
+
+    fn replaces(&self, component: &Component) -> bool {
+        self.replaced
+            .iter()
+            .any(|(replaced, _)| replaced.name == component.name)
+    }
+
+    /// Whether `component` is replaced, or composed when it is a block.
+    #[cfg(feature = "admin")]
+    fn changes(&self, component: &Component) -> bool {
+        self.replaces(component)
+            || self
+                .composed
+                .iter()
+                .any(|(block, _)| block.frame.name == component.name)
+    }
+
+    /// Whether a model has its own version of `component`: the pages
+    /// then call a choice between them, never a version itself.
+    #[cfg(feature = "admin")]
+    fn chosen_by_model(&self, component: &Component) -> bool {
+        self.models
+            .iter()
+            .any(|(_, model)| model.changes(component))
+    }
+
+    #[cfg(not(feature = "admin"))]
+    fn chosen_by_model(&self, _: &Component) -> bool {
+        false
     }
 
     /// The project's content for `component`, else Runique's.
@@ -134,20 +236,43 @@ impl Replacements {
     }
 
     /// The template of each component of the registry, the project's content
-    /// in place of Runique's, each block written with its components.
-    pub(crate) fn written(&self) -> Result<Vec<(Component, String)>, String> {
+    /// in place of Runique's, each block written with its components; one per
+    /// version when a model has its own.
+    pub(crate) fn written(&self) -> Result<Vec<Written>, String> {
         let components: Vec<Component> = components().collect();
-        let blocks = self.write_blocks(&components, &blocks())?;
-        Ok(components
-            .into_iter()
-            .map(|component| (component, self.content_of(&component).to_string()))
-            .chain(blocks)
-            .collect())
+        let blocks = blocks();
+        let common: Vec<Written> = components
+            .iter()
+            .map(|component| (*component, self.content_of(component).to_string()))
+            .chain(self.write_blocks(&components, &blocks)?)
+            .map(|(component, content)| Written {
+                name: component.name.to_string(),
+                content,
+                #[cfg(feature = "admin")]
+                version: Version::Common,
+                replaced: self.replaces(&component),
+                #[cfg(feature = "admin")]
+                changed: self.changes(&component),
+                component,
+            })
+            .collect();
+        #[cfg(feature = "admin")]
+        let common = self.with_models(common, &components, &blocks)?;
+        Ok(common)
     }
 
     /// Before Tera loads them: each component replaced once, by a content
     /// that defines it, and the compositions of the blocks.
     pub(crate) fn check_contents(&self) -> Result<(), String> {
+        let blocks = blocks();
+        self.check_replaced()?;
+        self.check_compositions(&blocks)?;
+        #[cfg(feature = "admin")]
+        self.check_models(&blocks)?;
+        Ok(())
+    }
+
+    fn check_replaced(&self) -> Result<(), String> {
         for (index, (component, content)) in self.replaced.iter().enumerate() {
             if self.replaced[..index]
                 .iter()
@@ -159,18 +284,23 @@ impl Replacements {
                 return Err(not_defined(component));
             }
         }
-        self.check_compositions(&blocks())
+        Ok(())
     }
 
     /// Every component in `loaded`, Runique's and the project's, reads only
     /// what it declares, and declares the CSRF token when it writes it.
     pub(crate) fn check_bodies(&self, loaded: &Tera) -> Result<(), String> {
-        let written = self.written()?;
+        let written: Vec<(String, String)> = self
+            .written()?
+            .into_iter()
+            .filter(Written::is_a_version)
+            .map(|written| (written.label(), written.content))
+            .collect();
         body::check(
             loaded,
             written
                 .iter()
-                .map(|(component, content)| (key_of(component), content.as_str()))
+                .map(|(label, content)| (label.as_str(), content.as_str()))
                 .chain(self.own_components()),
         )
     }
@@ -178,10 +308,12 @@ impl Replacements {
     /// Each replacement in `loaded` takes what Runique passes to its own
     /// component, read from `runique`, where nothing is replaced.
     pub(crate) fn check_signatures(&self, runique: &Tera, loaded: &Tera) -> Result<(), String> {
-        for (component, _) in &self.replaced {
+        let written = self.written()?;
+        for version in written.iter().filter(|written| written.replaced) {
+            let component = &version.component;
             let (Some(expected), Some(given)) = (
                 runique.get_component_definition(component.name),
-                loaded.get_component_definition(component.name),
+                loaded.get_component_definition(&version.name),
             ) else {
                 return Err(not_defined(component));
             };
@@ -191,7 +323,7 @@ impl Replacements {
     }
 }
 
-fn key_of(component: &Component) -> &'static str {
+pub(crate) fn key_of(component: &Component) -> &'static str {
     component.key.unwrap_or(component.name)
 }
 
@@ -210,7 +342,8 @@ fn defines(content: &str, name: &str) -> bool {
 
 /// Runique's signature is the contract: a parameter with no default is always
 /// passed, one with a default only sometimes. An implicit one is not passed but
-/// read from the page, when the theme has pages.
+/// read from the page, when the theme has pages; that those showing the
+/// component do hold it is seen when they are tried at startup.
 fn check_signature(
     component: &Component,
     expected: &ComponentInfo,
@@ -240,8 +373,7 @@ fn check_signature(
         let passed = arg(expected, p).is_some_and(|passed| {
             passed.default().is_none() && (p.is_implicit() || !passed.is_implicit())
         });
-        let found = on_page(p).is_some_and(|implicit| implicit.every_page);
-        p.default().is_none() && !passed && !found
+        p.default().is_none() && !passed && on_page(p).is_none()
     }));
     if !not_passed.is_empty() {
         return Err(tf(error::COMPONENT_PARAM_NOT_PASSED, &[key, &not_passed]));
@@ -250,7 +382,7 @@ fn check_signature(
     for param in given.args() {
         let passed = arg(expected, param)
             .map(ComponentArg::arg_type)
-            .or_else(|| on_page(param).map(|implicit| Some(implicit.arg_type)));
+            .or_else(|| on_page(param).map(|implicit| implicit.arg_type));
         if let (Some(typ), Some(passed)) = (param.arg_type(), passed)
             && !takes(typ, passed)
         {
@@ -276,7 +408,7 @@ fn names<'a>(args: impl Iterator<Item = &'a ComponentArg>) -> String {
 }
 
 /// Whether a parameter of type `typ` takes every value of type `passed`.
-fn takes(typ: ComponentArgType, passed: Option<ComponentArgType>) -> bool {
+pub(crate) fn takes(typ: ComponentArgType, passed: Option<ComponentArgType>) -> bool {
     match passed {
         Some(passed) if typ == ComponentArgType::Number => matches!(
             passed,
@@ -293,5 +425,7 @@ mod admin_tests;
 mod block_tests;
 #[cfg(test)]
 mod body_tests;
+#[cfg(all(test, feature = "admin"))]
+mod model_tests;
 #[cfg(test)]
 mod tests;

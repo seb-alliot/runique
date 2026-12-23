@@ -1,6 +1,7 @@
-//! The context of each generated page: a template overriding one reads these
-//! fields, under these names. They are the contract with a project's own
-//! templates: renaming one is a breaking change.
+//! The context of each generated page, its fields given to the blocks and the
+//! components of the page. A project's own component reads the page's too
+//! (`@name`): renaming one is a breaking change, to follow in
+//! `PAGE_KEYS` (`admin/template/keys.rs`).
 //!
 //! Every page also gets what surrounds it ([`Chrome`]), `current_user`, `lang`
 //! and its translated texts (`admin_<page>_<key>`).
@@ -8,8 +9,6 @@
 //! Every link comes built: a page never assembles a URL from a route name
 //! or the admin's prefix. A link the account may not follow is `None`, and
 //! its button isn't shown; the gate decides again on the page it leads to.
-use std::collections::HashMap;
-
 use axum::http::StatusCode;
 use serde::Serialize;
 use serde_json::Value;
@@ -22,7 +21,7 @@ use crate::{
     },
     errors::{AppError, ErrorContext},
     http::Request,
-    utils::aliases::{AppResult, StrMap},
+    utils::aliases::AppResult,
 };
 
 /// The model a page is about.
@@ -32,23 +31,11 @@ pub struct ResourceRef {
     pub key: &'static str,
     /// Its name in the admin.
     pub title: String,
-    /// What its list shows besides the rows.
-    pub display: Display,
-}
-
-#[derive(Serialize, Default)]
-pub struct Display {
-    /// The filtered columns, `(column, label)`.
-    pub list_filter: Vec<(String, String)>,
 }
 
 impl ResourceRef {
     pub(crate) fn new(key: &'static str, title: String) -> Self {
-        Self {
-            key,
-            title,
-            display: Display::default(),
-        }
+        Self { key, title }
     }
 }
 
@@ -135,8 +122,6 @@ pub struct NavLinks {
     pub logout: String,
     /// "Back to the site".
     pub site: String,
-    /// The dashboard's switch back to the configured template.
-    pub toggle_template: String,
 }
 
 /// A list's own links.
@@ -363,9 +348,7 @@ pub struct FilterGroup {
     pub pager: Pager,
 }
 
-/// `admin/list.html` and its HTMX part `admin/list_partial.html`. The fields
-/// from `visible_columns` on repeat, piece by piece, what the ones above hold:
-/// the templates of a project written before the components read them.
+/// `admin/list.html` and its HTMX part `admin/list_partial.html`.
 #[derive(Serialize)]
 pub struct ListContext {
     pub resource: ResourceRef,
@@ -382,58 +365,80 @@ pub struct ListContext {
     pub columns: Vec<ListColumn>,
     pub sorts: Vec<SortLink>,
     pub entries: Vec<ListEntry>,
-    /// The shown columns, in order, key out.
-    pub visible_columns: Vec<&'static str>,
-    /// The columns the sort bar offers: the declared sortable ones only.
-    pub sortable_columns: Vec<&'static str>,
-    /// Header of a column, by name; a column without one shows its name.
-    pub column_labels: StrMap,
-    /// Columns holding HTML, shown as plain text in the list.
-    pub rich_fields: Vec<String>,
-    /// The declared actions the bar offers: `index` (sent as `a<index>`), `label`.
-    pub group_actions: Vec<OfferedAction>,
-    /// The list's current query (search, sort, filters, page), so a grouped
-    /// action comes back to the same page.
+    /// The list's current query (search, sort, filters, page), so an action on
+    /// a row comes back to the same page.
     pub return_qs: String,
-    /// Each filter's values with their on/off links, by column (the columns
-    /// are in `resource.display.list_filter`). The values applied come first
-    /// when they aren't on the page shown, or they couldn't be turned off.
-    pub filter_values: HashMap<&'static str, Vec<FilterOption>>,
-    /// `?…` turning a whole filter off, for the columns that have one applied.
-    pub filter_clear: HashMap<&'static str, String>,
-    /// The filters applied, column → values.
-    pub active_filters: HashMap<String, Vec<String>>,
-    /// The applied filters as a query string (`&filter_col=value…`).
-    pub filter_qs: String,
-    pub search: String,
-    pub sort_by: String,
-    /// `"asc"` or `"desc"`.
-    pub sort_dir: String,
-    /// The other direction, for the sorted column's header.
-    pub sort_dir_toggle: &'static str,
     /// Rows matching, all pages.
     pub total: u64,
-    pub page: u64,
-    pub page_count: u64,
     /// Arrows and size selector of the list.
     pub list_pager: Pager,
-    /// Arrows of each filter group, by column.
-    pub filter_pagers: HashMap<&'static str, Pager>,
-    /// The filter panel's size selector, one for all its groups; `None`
-    /// without a filter.
-    pub filter_size_pager: Option<Pager>,
-    /// Whether the grouped actions' bar offers delete.
-    pub bulk_delete: bool,
-    /// Rows per page now in force.
-    pub page_size: u64,
-    /// `&per_page=N` to carry on every link, empty while the size is the model's
-    /// default (nothing to pin then).
-    pub size_qs: String,
-    /// The filter groups' pages and size (`fpage_<col>`, `fsize`), as
-    /// a query string to carry on every link, and as pairs for the forms'
-    /// hidden inputs.
-    pub filter_nav_qs: String,
-    pub filter_nav: Vec<(String, String)>,
+}
+
+/// The rank an account may be given.
+#[derive(Serialize)]
+pub struct RankForm {
+    pub action: String,
+    pub object_id: String,
+    /// `(value, label)` of the ranks below the viewer's.
+    pub choices: Vec<(&'static str, String)>,
+    /// The account's rank now.
+    pub current: Option<&'static str>,
+}
+
+/// The buttons of a row's page.
+#[derive(Serialize)]
+pub struct DetailActions {
+    pub list_url: String,
+    pub edit: Option<String>,
+    /// On an account, with the right to update it. The gate decides again,
+    /// rank rule included.
+    pub reset_password: Option<String>,
+    /// The rights grid of an admin or of a group, when the viewer may set it.
+    pub rights: Option<String>,
+    /// On an account the viewer may give a rank to.
+    pub rank: Option<RankForm>,
+}
+
+/// A column of a row's page.
+#[derive(Serialize)]
+pub struct DetailField {
+    pub key: &'static str,
+    pub label: String,
+    /// Null when `secret`.
+    pub value: Value,
+    /// It holds HTML, shown sanitized.
+    pub rich: bool,
+    /// A password: the page says there is one, never which.
+    pub secret: bool,
+}
+
+/// What a row's page shows of it.
+#[derive(Serialize)]
+pub struct DetailSheet {
+    pub object_id: String,
+    /// The readable columns in their order, the key out.
+    pub fields: Vec<DetailField>,
+    /// On an account: its rank and groups.
+    pub account: Option<AccountSummary>,
+}
+
+/// The groups the viewer manages, ticked when the account belongs.
+#[derive(Serialize)]
+pub struct Memberships {
+    pub action: String,
+    /// `(group name, its box)`.
+    pub groups: Vec<(String, GridBox)>,
+}
+
+/// The responsable of a group.
+#[derive(Serialize)]
+pub struct TransferChoice {
+    /// Who took the group back after a departure.
+    pub taken_by: Option<String>,
+    /// The transfer page, when the viewer may hand the group over.
+    pub action: Option<String>,
+    /// `(id, username)` of the accounts it may be handed to.
+    pub receivers: Vec<(String, String)>,
 }
 
 /// `admin/detail.html`.
@@ -446,41 +451,33 @@ pub struct DetailContext {
     pub current_page: &'static str,
     /// The row's key, as in the URL.
     pub object_id: String,
-    /// The row: one entry per readable column.
-    pub entry: Value,
-    /// The row's readable columns, in the order the page shows them.
-    pub detail_columns: Vec<&'static str>,
-    /// Columns holding HTML, shown sanitized.
-    pub rich_fields: Vec<String>,
+    pub actions: DetailActions,
+    pub sheet: DetailSheet,
+    /// On an account whose groups the viewer manages.
+    pub memberships: Option<Memberships>,
+    /// On a group waiting for a responsable, or that may be handed over.
+    pub transfer: Option<TransferChoice>,
+    pub delete_url: Option<String>,
+}
+
+/// A model on the dashboard.
+#[derive(Serialize)]
+pub struct ResourceCard {
+    pub key: String,
+    pub title: String,
     pub list_url: String,
-    pub links: RowLinks,
-    /// Where the "reset password" form posts: on an account, with the right
-    /// to update it. The gate decides again, rank rule included.
-    pub reset_password_url: Option<String>,
-    /// On an account the viewer may give a rank to: `(value, label)` of
-    /// the ranks below the viewer's. Empty otherwise.
-    pub rank_choices: Vec<(&'static str, String)>,
-    /// That account's rank now (`lambda`, `admin`, `dirigeant`,
-    /// `superuser`), when `rank_choices` isn't empty.
-    pub current_rank: Option<&'static str>,
-    /// Where the rank form posts, when `rank_choices` isn't empty.
-    pub rank_url: Option<String>,
-    /// The admin's rights grid, when the viewer may set it.
-    pub rights_url: Option<String>,
-    /// On an account, the groups the viewer manages, ticked when it is a
-    /// member: `(form name, group name, ticked)`. Empty otherwise.
-    pub memberships: Vec<(String, String, bool)>,
-    /// Where the groups' form posts, when `memberships` isn't empty.
-    pub memberships_url: Option<String>,
-    /// On a group, for a dirigeant: the accounts it may be handed to,
-    /// `(id, username)`, and the transfer page their selector opens.
-    pub transfer_receivers: Vec<(String, String)>,
-    pub transfer_url: Option<String>,
-    /// On a group taken back after a departure: who took it. Shown as
-    /// "a responsable is to be named".
-    pub taken_by: Option<String>,
-    /// On an account: its rank and groups.
-    pub account: Option<AccountSummary>,
+    /// Its rows in the account's reach; `None` when they couldn't be counted.
+    pub count: Option<i64>,
+}
+
+/// `admin/dashboard.html`.
+#[derive(Serialize)]
+pub struct DashboardContext {
+    /// `"dashboard"`.
+    pub current_page: &'static str,
+    /// The menu's models.
+    pub cards: Vec<ResourceCard>,
+    pub my_groups: Vec<MyGroup>,
 }
 
 /// One of the signed-in account's groups, on the dashboard.
@@ -536,7 +533,7 @@ pub struct TransferLine {
     pub keepable: bool,
 }
 
-/// What the form blocks (`admin/blocks/form/`) read, the same on every form page.
+/// What the block of the form reads, the same on every form page.
 #[derive(Serialize)]
 pub struct FormTexts {
     /// Where the form posts.
@@ -597,7 +594,7 @@ pub struct HistoryRow {
     pub object_pk: String,
     /// The row's label then, when its column is readable; else none.
     pub object_label: Option<String>,
-    /// `create`, `update` or `delete`.
+    /// One of `HistoryFilters::actions`.
     pub action: String,
     /// Whether the entry kept changes the account may read.
     pub has_changes: bool,
@@ -624,10 +621,28 @@ pub struct HistoryChange {
 }
 
 /// A model the history can be filtered on.
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 pub struct HistoryResource {
     pub key: &'static str,
     pub title: String,
+}
+
+/// The history's filters, and those applied, empty when not.
+#[derive(Serialize)]
+pub struct HistoryFilters {
+    /// The whole history: where the filters post, and their reset.
+    pub history_url: String,
+    /// The models whose history this account reads.
+    pub resources: Vec<HistoryResource>,
+    /// `(value, label)` of every action the history keeps.
+    pub actions: Vec<(&'static str, String)>,
+    pub resource: String,
+    pub object: String,
+    pub action: String,
+    /// An account's username.
+    pub user: String,
+    /// One of them is applied.
+    pub active: bool,
 }
 
 /// `admin/history.html`.
@@ -639,16 +654,8 @@ pub struct HistoryContext {
     pub history_url: String,
     /// The newest first.
     pub entries: Vec<HistoryRow>,
-    /// The models whose history this account reads, for the filter. Not
-    /// `resources`: that key is the menu's.
-    pub history_resources: Vec<HistoryResource>,
-    pub filter_resource: String,
-    pub filter_object: String,
-    pub filter_action: String,
-    /// An account's username.
-    pub filter_user: String,
-    pub page: u64,
-    pub total_pages: u64,
+    pub filters: HistoryFilters,
+    pub pager: Pager,
 }
 
 /// `admin/history_diff.html`.
@@ -691,6 +698,18 @@ pub struct GridTable {
     pub columns: Vec<GridColumn>,
 }
 
+/// On a group's grid, the selector of another one.
+#[derive(Serialize)]
+pub struct GroupSelect {
+    /// Where the group picked is sent (GET, a redirect).
+    pub action: String,
+    /// `(id, name)` of the groups the viewer may set, by name.
+    pub choices: Vec<(String, String)>,
+    pub current: String,
+    /// The page of the group shown.
+    pub sheet_url: String,
+}
+
 /// `admin/rights.html`: an admin's own rights, set by a dirigeant.
 #[derive(Serialize)]
 pub struct RightsContext {
@@ -709,15 +728,31 @@ pub struct RightsContext {
     pub tables: Vec<GridTable>,
     /// A group's grid (its members' rights) rather than an admin's.
     pub is_group: bool,
-    /// On a group's grid, the groups the viewer may set, to pick another:
-    /// `(id, name)`, by name.
-    pub group_choices: Vec<(String, String)>,
-    /// Where the selector sends the group picked (GET, a redirect).
-    pub group_select_url: Option<String>,
+    pub group_select: Option<GroupSelect>,
     /// The form's CSRF token and name: `html`.
     pub form_fields: Value,
     /// The account's page.
     pub cancel_url: String,
+}
+
+/// The sign-in.
+#[derive(Serialize)]
+pub struct LoginForm {
+    pub action: String,
+    /// "Back to the site".
+    pub site_url: String,
+    /// Why the last one failed.
+    pub error: Option<String>,
+}
+
+/// `admin/login.html`.
+#[derive(Serialize)]
+pub struct LoginContext {
+    pub admin_prefix: String,
+    /// The one the project set, else the admin's own: never empty.
+    pub site_title: String,
+    pub lang: &'static str,
+    pub login: LoginForm,
 }
 
 /// Adds `page`'s fields to the request's template context.

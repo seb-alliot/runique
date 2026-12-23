@@ -1,0 +1,14 @@
+{# Narrow the history to one model, one action, one account or one row. #}
+{% component admin.block.history_filters(
+    history_filters: map,
+    @admin_history_btn_filter: string,
+    @admin_history_btn_reset: string,
+) -%}
+<form method="GET" action="{{ history_filters.history_url }}" class="admin-search__row">
+  {% components %}
+  {% if history_filters.object %}<input type="hidden" name="object" value="{{ history_filters.object }}">{% endif %}
+  {% if history_filters.user %}<input type="hidden" name="user" value="{{ history_filters.user }}">{% endif %}
+  <button type="submit" class="btn btn-secondary">{{ admin_history_btn_filter }}</button>
+  {% if history_filters.active %}{{ <admin.component.button href={history_filters.history_url} label={admin_history_btn_reset} kind="ghost" /> }}{% endif %}
+</form>
+{%- endcomponent admin.block.history_filters %}

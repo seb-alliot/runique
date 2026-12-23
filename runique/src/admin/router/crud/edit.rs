@@ -79,10 +79,5 @@ pub(crate) async fn edit_view(
             form_fields: form,
         },
     )?;
-    req.render(
-        admin
-            .config
-            .templates
-            .page_for(Page::Edit, Some(model.templates())),
-    )
+    req.render(Page::Edit.template())
 }

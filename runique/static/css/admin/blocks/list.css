@@ -1,4 +1,4 @@
-/* The list page (`admin/blocks/list/table.html`): one card per entry at
+/* The list page (`admin/block/list_table.html`): one card per entry at
    every width. Its wrapper is an `.admin-card--flat` (components.css):
    the entries' own cards are the surface, flush with the search bar. */
 

@@ -1,0 +1,22 @@
+{# What an htmx request for the list swaps into #list-content, and what the page
+   shows there first: the same variables as admin/list.html. #}
+{# `table_empty`: no entry, and no search or filter that could explain it. Only
+   then does the search go: with 0 results, it stays, or nothing could undo it. #}
+<div id="list-content">
+
+  {% if not table_empty %}{{ <admin.block.list_search list_search filters /> }}{% endif %}
+
+  {{ <admin.block.list_bulk bulk /> }}
+
+  {# What a search typed in the field replaces; the field itself is never swapped. #}
+  <div id="list-results" class="{% if filters.shown %}admin-list__layout{% endif %}">
+
+    <div>
+      {{ <admin.block.list_table entries columns sorts pager={list_pager} resource_links return_qs /> }}
+      {{ <admin.block.list_pagination pager={list_pager} /> }}
+    </div>
+
+    {{ <admin.block.list_filters filters /> }}
+
+  </div>
+</div>

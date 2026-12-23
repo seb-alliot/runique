@@ -2,6 +2,8 @@ use std::sync::OnceLock;
 
 use tera::Tera;
 
+#[cfg(feature = "admin")]
+use crate::component::is_a_version;
 use crate::{
     component,
     templates::constants::{ADMIN_TEMPLATES, ERROR_CORPS, SIMPLE_TEMPLATES},
@@ -23,12 +25,18 @@ fn internal_templates() -> &'static [&'static str] {
         .as_slice()
 }
 
+/// Without the admin, no model has its own version of a component.
+#[cfg(not(feature = "admin"))]
+fn is_a_version(_: &str) -> bool {
+    false
+}
+
 /// The templates of `tera` the developer wrote, Runique's own left out: the
 /// list the debug page offers when a template fails.
 #[must_use]
 pub(crate) fn dev_templates(tera: &Tera) -> Vec<String> {
     tera.get_template_names()
-        .filter(|name| !internal_templates().contains(name))
+        .filter(|name| !internal_templates().contains(name) && !is_a_version(name))
         .map(str::to_string)
         .collect()
 }

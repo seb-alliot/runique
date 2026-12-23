@@ -1,0 +1,12 @@
+{% component admin.block.login(
+    site_title: string,
+    login: map,
+    @admin_login_back_to_site: string,
+) -%}
+<div class="login-wrapper">
+  <div class="login-card">
+    {% components %}
+    <a class="login-back" href="{{ login.site_url }}">{{ admin_login_back_to_site }}</a>
+  </div>
+</div>
+{%- endcomponent admin.block.login %}

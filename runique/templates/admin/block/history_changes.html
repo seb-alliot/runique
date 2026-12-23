@@ -1,0 +1,23 @@
+{# What an entry changed, column by column. #}
+{% component admin.block.history_changes(
+    changes: array,
+    @admin_history_th_column: string,
+    @admin_history_th_old: string,
+    @admin_history_th_new: string,
+    @admin_history_no_changes: string,
+) {"loop": "change"} -%}
+<div class="admin-card">
+  {% if changes %}
+  <div class="admin-table__wrapper">
+    <table class="admin-table admin-diff">
+      <thead><tr><th>{{ admin_history_th_column }}</th><th>{{ admin_history_th_old }}</th><th>{{ admin_history_th_new }}</th></tr></thead>
+      <tbody>
+        {% for change in changes %}{% components %}{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  {{ <admin.component.empty_state title={admin_history_no_changes} /> }}
+  {% endif %}
+</div>
+{%- endcomponent admin.block.history_changes %}

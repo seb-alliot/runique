@@ -1,0 +1,14 @@
+{# A column of the grid. It opens nothing without the table's right. #}
+{% component admin.component.rights_row(
+    column: map,
+    @admin_rights_col_read: string,
+    @admin_rights_col_create: string,
+    @admin_rights_col_update: string,
+) -%}
+<div class="admin-rights__row" role="row">
+  <span class="admin-rights__column" role="rowheader">{{ column.column | replace(from="_", to=" ") }}</span>
+  {{ <admin.component.rights_box box={column.read} label={admin_rights_col_read} cell={true} /> }}
+  {{ <admin.component.rights_box box={column.create} label={admin_rights_col_create} cell={true} /> }}
+  {{ <admin.component.rights_box box={column.update} label={admin_rights_col_update} cell={true} /> }}
+</div>
+{%- endcomponent admin.component.rights_row %}

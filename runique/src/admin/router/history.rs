@@ -14,8 +14,8 @@ use serde_json::{Map, Value};
 use super::{
     AdminPaths, chrome,
     context::{
-        Crumb, HistoryChange, HistoryContext, HistoryEntryContext, HistoryLinks, HistoryResource,
-        HistoryRow, put, put_crumbs,
+        Crumb, HistoryChange, HistoryContext, HistoryEntryContext, HistoryFilters, HistoryLinks,
+        HistoryResource, HistoryRow, Pager, put, put_crumbs,
     },
     failure,
 };
@@ -42,6 +42,24 @@ use crate::{
 
 /// Entries per page.
 const PAGE_SIZE: u64 = 50;
+
+/// Every action the history keeps, with its label in the filter.
+pub(crate) fn actions() -> Vec<(&'static str, String)> {
+    use runique_i18n::keys::admin::history::label;
+    [
+        ("create", label::ACTION_CREATE),
+        ("update", label::ACTION_UPDATE),
+        ("delete", label::ACTION_DELETE),
+        ("rights", label::BADGE_RIGHTS),
+        ("rank", label::BADGE_RANK),
+        ("groups", label::BADGE_GROUPS),
+        ("transfer", label::BADGE_TRANSFER),
+        ("reset_password", label::BADGE_RESET_PASSWORD),
+    ]
+    .into_iter()
+    .map(|(action, key)| (action, t(key).into_owned()))
+    .collect()
+}
 
 /// `entry` as the pages show it, for the scope of its model.
 fn row(entry: &history::Model, scope: &HistoryScope, paths: &AdminPaths) -> HistoryRow {
@@ -163,28 +181,55 @@ pub(crate) async fn history_view(
             runique_i18n::keys::admin::base::label::HISTORY,
         ))],
     );
+    let history_resources: Vec<HistoryResource> = scopes
+        .iter()
+        .map(|s| HistoryResource {
+            key: s.key,
+            title: s.title.clone(),
+        })
+        .collect();
+    let applied = [
+        ("resource", &resource),
+        ("action", &action),
+        ("object", &object),
+        ("user", &username),
+    ];
+    let kept: Vec<(String, String)> = applied
+        .iter()
+        .map(|(name, value)| (name.to_string(), value.to_string()))
+        .collect();
+    let active = applied.iter().any(|(_, value)| !value.is_empty());
+    let filters = HistoryFilters {
+        history_url: admin.paths.history.clone(),
+        resources: history_resources,
+        actions: actions(),
+        resource,
+        object,
+        action,
+        user: username,
+        active,
+    };
+    // One size of page, no selector for it.
+    let pager = Pager::new(
+        &kept,
+        "page",
+        "",
+        page,
+        Some(total_pages),
+        page < total_pages,
+        PAGE_SIZE,
+    );
     put(
         &mut req,
         &HistoryContext {
             current_page: "history",
             history_url: admin.paths.history.clone(),
             entries,
-            history_resources: scopes
-                .iter()
-                .map(|s| HistoryResource {
-                    key: s.key,
-                    title: s.title.clone(),
-                })
-                .collect(),
-            filter_resource: resource,
-            filter_object: object,
-            filter_action: action,
-            filter_user: username,
-            page,
-            total_pages,
+            filters,
+            pager,
         },
     )?;
-    req.render(admin.config.templates.history.resolve())
+    req.render(Page::History.template())
 }
 
 pub(crate) async fn history_entry_view(
@@ -229,7 +274,7 @@ pub(crate) async fn history_entry_view(
             changes: changes(&entry, scope),
         },
     )?;
-    req.render(admin.config.templates.history_diff.resolve())
+    req.render(Page::HistoryDiff.template())
 }
 
 #[cfg(test)]

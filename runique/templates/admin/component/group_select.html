@@ -1,0 +1,19 @@
+{# One group at a time: picking another opens its own page (a GET, then a
+   redirect), never several grids at once. #}
+{% component admin.component.group_select(
+    group_select: map,
+    @admin_rights_group_label: string,
+    @admin_rights_btn_show: string,
+    @admin_rights_group_sheet: string,
+) -%}
+<form method="get" action="{{ group_select.action }}" class="admin-rights__select">
+  <label for="rights-group">{{ admin_rights_group_label }}</label>
+  <select id="rights-group" name="groupe" class="admin-search__input" data-autosubmit>
+    {% for choice in group_select.choices %}
+    <option value="{{ choice[0] }}" {% if choice[0] == group_select.current %}selected{% endif %}>{{ choice[1] }}</option>
+    {% endfor %}
+  </select>
+  <button type="submit" class="btn btn-secondary">{{ admin_rights_btn_show }}</button>
+  {{ <admin.component.button href={group_select.sheet_url} label={admin_rights_group_sheet} kind="ghost" /> }}
+</form>
+{%- endcomponent admin.component.group_select %}

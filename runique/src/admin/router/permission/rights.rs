@@ -20,7 +20,8 @@ use crate::{
         router::{
             chrome,
             context::{
-                Crumb, GridBox, GridColumn, GridTable, ResourceRef, RightsContext, put, put_crumbs,
+                Crumb, GridBox, GridColumn, GridTable, GroupSelect, ResourceRef, RightsContext,
+                put, put_crumbs,
             },
             failure,
             routes::AdminState,
@@ -124,7 +125,11 @@ fn offered(model: &dyn RegisteredModel, for_group: bool) -> bool {
 }
 
 /// The grid of every model offered, ticked from `rows` (the holder's rows now).
-fn grid(site: &AdminSite, rows: &[group_rights::Model], for_group: bool) -> Vec<GridTable> {
+pub(crate) fn grid(
+    site: &AdminSite,
+    rows: &[group_rights::Model],
+    for_group: bool,
+) -> Vec<GridTable> {
     site.models()
         .filter(|model| offered(*model, for_group))
         .map(|model| {
@@ -327,13 +332,12 @@ pub(crate) async fn rights_view(
             account_name: account.username,
             tables: grid(&site, &rows, false),
             is_group: false,
-            group_choices: Vec::new(),
-            group_select_url: None,
+            group_select: None,
             form_fields,
             cancel_url: back,
         },
     )?;
-    req.render("admin/rights.html")
+    req.render(Page::Rights.template())
 }
 
 /// `tables` cut down to what `holder`, an admin's own grid, lets him give:
@@ -450,7 +454,7 @@ async fn group_rights(
     if user.rang == Rang::Admin {
         tables = within_holder(tables, &user.droits);
     }
-    let group_choices = match managed_groups(&user, &req.engine.db).await {
+    let group_choices: Vec<(String, String)> = match managed_groups(&user, &req.engine.db).await {
         Ok(groups) => groups
             .into_iter()
             .map(|g| (g.id.to_string(), g.nom))
@@ -465,6 +469,12 @@ async fn group_rights(
         &mut req,
         &rights_crumbs(&title, &list_url, &group.nom, &back),
     );
+    let group_select = GroupSelect {
+        action: admin.paths.group_select.clone(),
+        choices: group_choices,
+        current: id.clone(),
+        sheet_url: back.clone(),
+    };
     put(
         &mut req,
         &RightsContext {
@@ -477,13 +487,12 @@ async fn group_rights(
             account_name: group.nom,
             tables,
             is_group: true,
-            group_choices,
-            group_select_url: Some(admin.paths.group_select.clone()),
+            group_select: Some(group_select),
             form_fields,
             cancel_url: back,
         },
     )?;
-    req.render("admin/rights.html")
+    req.render(Page::Rights.template())
 }
 
 /// The groups `user` may set, by name (see the gate's `managed_groups`).

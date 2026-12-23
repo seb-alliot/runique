@@ -25,7 +25,5 @@
   "admin_rights_grid_write_failed": "admin rights grid write failed",
   "group_rights_grid_write_failed": "group rights grid write failed",
   "group_transfer_failed": "group transfer failed",
-  "dashboard_counts": "dashboard counts",
-  "template_key_remove": "remove admin template session key",
-  "template_key_insert": "insert admin template session key"
+  "dashboard_counts": "dashboard counts"
 }

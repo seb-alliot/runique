@@ -1,0 +1,10 @@
+{# Above the rows: check them all, sort them, choose how many a page shows. #}
+{% component admin.block.list_toolbar(
+    resource_links: map,
+    sorts: array,
+    pager: map,
+    size_label: string,
+    list_url: string,
+) -%}
+<div class="admin-list__toolbar">{% components %}</div>
+{%- endcomponent admin.block.list_toolbar %}

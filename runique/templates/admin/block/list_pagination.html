@@ -1,0 +1,4 @@
+{# Previous / next page, kept in the current sort, search and filters; nothing for a single page. #}
+{% component admin.block.list_pagination(pager: map) -%}
+{% if pager.page_count and pager.page_count > 1 %}{% components %}{% endif %}
+{%- endcomponent admin.block.list_pagination %}

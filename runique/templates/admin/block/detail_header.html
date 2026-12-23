@@ -1,0 +1,5 @@
+{# The title of a row's page and its buttons. `data-admin-auto-init` starts
+   `admin-actions.js` on the whole page. #}
+{% component admin.block.detail_header(resource: map, object_id: string, actions: map) -%}
+<div class="admin-page__header" data-admin-auto-init>{% components %}</div>
+{%- endcomponent admin.block.detail_header %}

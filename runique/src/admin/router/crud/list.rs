@@ -22,9 +22,9 @@ use crate::{
             account::summary::account_summaries,
             chrome,
             context::{
-                BulkBar, Crumb, Display, FilterGroup, FilterOption, FilterPanel, ListColumn,
-                ListContext, ListEntry, ListSearch, Pager, ResourceLinks, ResourceRef, RowLinks,
-                SortLink, filter_clear_qs, put, put_crumbs,
+                BulkBar, Crumb, FilterGroup, FilterOption, FilterPanel, ListColumn, ListContext,
+                ListEntry, ListSearch, Pager, ResourceLinks, ResourceRef, RowLinks, SortLink,
+                filter_clear_qs, put, put_crumbs,
             },
             failure,
             path::AdminPaths,
@@ -43,8 +43,11 @@ use crate::{
     http::Request,
     schema::pk::Pk,
     translation::t,
-    utils::aliases::{ADb, AppResult, StrMap},
+    utils::aliases::{ADb, AppResult},
 };
+
+/// The part of the list's page a search, a sort or a filter changes.
+const LIST_PARTIAL: &str = "admin/list_partial.html";
 
 pub(crate) async fn list_view(
     Path(resource): Path<String>,
@@ -93,13 +96,11 @@ pub(crate) async fn list_view(
         &list_context(model, page, entries, navigation, links, &rights, &query),
     )?;
 
+    // What an htmx request swaps, without the page around it.
     let template = if req.headers.contains_key("hx-request") {
-        admin.config.templates.htmx.resolve()
+        LIST_PARTIAL
     } else {
-        admin
-            .config
-            .templates
-            .page_for(Page::List, Some(model.templates()))
+        Page::List.template()
     };
     req.render(template)
 }
@@ -123,8 +124,7 @@ fn log_page(resource: &str, page: &ListPage, query: &ListQuery) {
 /// Everything the page's links are built from: the query strings of the
 /// filters, the sort and the size, and the three kinds of pagers (the list,
 /// each filter group, the filter panel's size).
-struct ListNavigation {
-    page_count: u64,
+pub(crate) struct ListNavigation {
     filter_qs: String,
     active_filters: HashMap<String, Vec<String>>,
     sort_dir: String,
@@ -141,7 +141,7 @@ struct ListNavigation {
 }
 
 impl ListNavigation {
-    fn of(query: &ListQuery, page: &ListPage) -> Self {
+    pub(crate) fn of(query: &ListQuery, page: &ListPage) -> Self {
         let page_count = page.total.div_ceil(page.page_size.max(1)).max(1);
         let filter_qs: String = query
             .filters
@@ -270,7 +270,6 @@ impl ListNavigation {
             urlencoding::encode(query.search.as_deref().unwrap_or_default()),
         );
         Self {
-            page_count,
             filter_qs,
             active_filters,
             sort_dir,
@@ -290,7 +289,7 @@ impl ListNavigation {
 
 /// Each row with its links. Offered on the list's rights; the gate decides
 /// on the row's page.
-fn list_entries(
+pub(crate) fn list_entries(
     rows: Vec<Value>,
     model: &dyn RegisteredModel,
     rights: &CrudAction,
@@ -352,7 +351,7 @@ async fn table_extras(
     Ok((!groups.is_empty()).then(|| paths.group_select.clone()))
 }
 
-fn resource_links(
+pub(crate) fn resource_links(
     key: &'static str,
     rights: &CrudAction,
     page: &ListPage,
@@ -478,7 +477,7 @@ fn filter_panel(
     }
 }
 
-fn list_context(
+pub(crate) fn list_context(
     model: &dyn RegisteredModel,
     page: ListPage,
     entries: Vec<ListEntry>,
@@ -491,74 +490,36 @@ fn list_context(
     let has_entries = !entries.is_empty();
     let table_empty = !has_entries && query.search.is_none() && query.filters.is_empty();
     let rich_columns = model.rich_columns();
-    let bulk_delete = rights.can_delete || rights.can_delete_own;
     let columns: Vec<ListColumn> = page
         .columns
         .iter()
         .map(|column| ListColumn {
-            key: *column,
+            key: column,
             label: model.column_label(column),
             rich: rich_columns.iter().any(|rich| rich == column),
         })
         .collect();
     let sorts = sort_links(model, &page.sortable, &navigation, query);
-    let column_labels: StrMap = page
-        .columns
-        .iter()
-        .chain(&page.sortable)
-        .map(|column| (column.to_string(), model.column_label(column)))
-        .collect();
     ListContext {
-        resource: ResourceRef {
-            display: Display {
-                list_filter: page
-                    .filters
-                    .iter()
-                    .map(|f| (f.column.to_string(), readable(f.column)))
-                    .collect(),
-            },
-            ..ResourceRef::new(model.key(), model.title())
-        },
+        resource: ResourceRef::new(model.key(), model.title()),
         has_entries,
         table_empty,
         list_search: list_search(&navigation, query, list_url),
         filters: filter_panel(model.key(), &page, &navigation, list_url, table_empty),
         bulk: BulkBar {
             action: resource_links.bulk.clone(),
-            actions: page.actions.clone(),
-            delete: bulk_delete,
+            actions: page.actions,
+            delete: rights.can_delete || rights.can_delete_own,
             return_qs: navigation.return_qs.clone(),
         },
         columns,
         sorts,
-        filter_values: navigation.filter_values,
-        filter_clear: navigation.filter_clear,
         resource_links,
         current_page: "list",
         entries,
-        visible_columns: page.columns,
-        sortable_columns: page.sortable,
-        column_labels,
-        rich_fields: rich_columns,
-        group_actions: page.actions,
         return_qs: navigation.return_qs,
-        active_filters: navigation.active_filters,
-        filter_qs: navigation.filter_qs,
-        search: query.search.clone().unwrap_or_default(),
-        sort_by: query.sort_by.clone().unwrap_or_default(),
-        sort_dir: navigation.sort_dir,
-        sort_dir_toggle: navigation.sort_dir_toggle,
         total: page.total,
-        page: page.page,
-        page_count: navigation.page_count,
         list_pager: navigation.list_pager,
-        filter_pagers: navigation.filter_pagers,
-        filter_size_pager: navigation.filter_size_pager,
-        bulk_delete,
-        page_size: page.page_size,
-        size_qs: navigation.size_qs,
-        filter_nav_qs: navigation.filter_nav_qs,
-        filter_nav: navigation.filter_nav,
     }
 }
 
@@ -579,7 +540,10 @@ mod tests {
                 registered::RegisteredModel,
                 site::AdminSite,
             },
-            router::{context::ResourceLinks, path::AdminPaths},
+            router::{
+                context::{ListContext, ResourceLinks},
+                path::AdminPaths,
+            },
         },
         auth::{gate::test_support::fixtures::note::Entity, permissions::rights::CrudAction},
         log::{RuniqueLog, log_init, reset_log_for_test},
@@ -800,9 +764,115 @@ mod tests {
             };
             let context = list_context(model, page, Vec::new(), navigation, links, &rights, &query);
             assert_eq!(
-                context.bulk_delete, offered,
+                context.bulk.delete, offered,
                 "{can_delete}/{can_delete_own}"
             );
         }
+    }
+
+    fn context_of(page: ListPage, query: &ListQuery) -> ListContext {
+        let model = ModelAdmin::<Entity>::new();
+        let paths = AdminPaths::new("/admin");
+        let navigation = ListNavigation::of(query, &page);
+        let links = ResourceLinks {
+            list: paths.list_of("notes"),
+            create: None,
+            bulk: None,
+            rights: None,
+        };
+        let rights = CrudAction::default();
+        list_context(&model, page, Vec::new(), navigation, links, &rights, query)
+    }
+
+    #[test]
+    fn a_search_keeps_the_sort_the_size_and_the_filters_in_their_order() {
+        let query = ListQuery {
+            sort_by: Some("id".into()),
+            sort_dir: Some("desc".into()),
+            per_page: Some(25),
+            search: Some("abc".into()),
+            filters: vec![pair("id", "2"), pair("code", "a b"), pair("id", "1")],
+            ..Default::default()
+        };
+        let search = context_of(page_with(1, vec![filter("id", &["1"], 2)]), &query).list_search;
+        assert_eq!(
+            search.hidden,
+            [
+                pair("sort_by", "id"),
+                pair("sort_dir", "desc"),
+                pair("per_page", "25"),
+                pair("filter_id", "2"),
+                pair("filter_code", "a b"),
+                pair("filter_id", "1"),
+                pair("fpage_id", "2"),
+            ]
+        );
+        assert_eq!(
+            search.clear_qs,
+            "?sort_by=id&sort_dir=desc&filter_id=2&filter_code=a%20b&filter_id=1&per_page=25&fpage_id=2"
+        );
+    }
+
+    #[test]
+    fn a_sorted_column_turns_around_and_the_others_start_ascending() {
+        let mut page = page_with(2, Vec::new());
+        page.sortable = vec!["id", "owner_id"];
+        let query = ListQuery {
+            sort_by: Some("id".into()),
+            search: Some("a b".into()),
+            ..Default::default()
+        };
+        let sorts = context_of(page, &query).sorts;
+        let seen: Vec<(&str, &str, bool, bool)> = sorts
+            .iter()
+            .map(|s| (s.label.as_str(), s.qs.as_str(), s.active, s.descending))
+            .collect();
+        assert_eq!(
+            seen,
+            [
+                (
+                    "Id",
+                    "?sort_by=id&sort_dir=desc&search=a%20b&page=1",
+                    true,
+                    false
+                ),
+                (
+                    "Owner id",
+                    "?sort_by=owner_id&sort_dir=asc&search=a%20b&page=1",
+                    false,
+                    false
+                ),
+            ]
+        );
+    }
+
+    /// A search or a filter without any result keeps the filters: they are
+    /// what undoes it. A column without a value has no group.
+    #[test]
+    fn the_filters_go_only_with_an_empty_table() {
+        let page = || page_with(1, vec![filter("id", &["1"], 1), filter("code", &[], 1)]);
+        let empty = context_of(page(), &ListQuery::default());
+        assert!(empty.table_empty && !empty.filters.shown);
+
+        let filtered = ListQuery {
+            filters: vec![pair("id", "8"), pair("id", "9")],
+            ..Default::default()
+        };
+        let context = context_of(page(), &filtered);
+        assert!(!context.table_empty && context.filters.shown);
+        assert_eq!(context.filters.active_count, 1, "columns, not values");
+        let groups: Vec<&str> = context.filters.groups.iter().map(|g| g.column).collect();
+        assert_eq!(groups, ["id"]);
+
+        let searched = ListQuery {
+            search: Some("abc".into()),
+            ..Default::default()
+        };
+        assert!(!context_of(page(), &searched).table_empty);
+        assert!(
+            !context_of(page_with(1, Vec::new()), &searched)
+                .filters
+                .shown
+        );
     }
 }

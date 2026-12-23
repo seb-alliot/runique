@@ -1,0 +1,16 @@
+{# The groups the viewer manages, ticked when the account belongs. The gate
+   decides again on the save. #}
+{% component admin.component.memberships_form(
+    memberships: map,
+    @admin_detail_btn_save_groups: string,
+    @csrf_token: string,
+) -%}
+<form method="POST" action="{{ memberships.action }}">
+  {% csrf %}
+  <input type="hidden" name="runique_form" value="admin_groups">
+  <div class="admin-rights__table">
+    {% for group in memberships.groups %}{{ <admin.component.rights_box box={group[1]} label={group[0]} /> }}{% endfor %}
+  </div>
+  <button type="submit" class="btn btn-primary">{{ admin_detail_btn_save_groups }}</button>
+</form>
+{%- endcomponent admin.component.memberships_form %}

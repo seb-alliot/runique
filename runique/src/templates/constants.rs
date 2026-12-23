@@ -64,7 +64,7 @@ pub const ADMIN_TEMPLATES: &[(&str, &str)] = tpls![
         "admin/layout/admin_template.html"
     ),
     ("admin_base.html", "admin/layout/admin_base.html"),
-    // Pages: what a route renders, assembled from blocks.
+    // Pages: what a route renders, made of the blocks of `component::admin`.
     ("admin/login.html", "admin/pages/login.html"),
     ("admin/dashboard.html", "admin/pages/dashboard.html"),
     ("admin/list.html", "admin/pages/list.html"),
@@ -75,102 +75,8 @@ pub const ADMIN_TEMPLATES: &[(&str, &str)] = tpls![
     ("admin/history_diff.html", "admin/pages/history_diff.html"),
     ("admin/rights.html", "admin/pages/rights.html"),
     ("admin/transfer.html", "admin/pages/transfer.html"),
-    // Blocks: named by their path, so a project replaces one by putting a
-    // file at the same path in its own templates.
-    (
-        "admin/blocks/layout/sidebar.html",
-        "admin/blocks/layout/sidebar.html"
-    ),
-    (
-        "admin/blocks/layout/stylesheets.html",
-        "admin/blocks/layout/stylesheets.html"
-    ),
-    (
-        "admin/blocks/layout/topbar_actions.html",
-        "admin/blocks/layout/topbar_actions.html"
-    ),
-    (
-        "admin/list_partial.html",
-        "admin/blocks/list/list_partial.html"
-    ),
-    (
-        "admin/blocks/list/search.html",
-        "admin/blocks/list/search.html"
-    ),
-    ("admin/blocks/list/bulk.html", "admin/blocks/list/bulk.html"),
-    (
-        "admin/blocks/list/table.html",
-        "admin/blocks/list/table.html"
-    ),
-    (
-        "admin/blocks/list/pagination.html",
-        "admin/blocks/list/pagination.html"
-    ),
-    // Arrows and size selector shared by the list and the filter groups.
-    (
-        "admin/blocks/list/pager.html",
-        "admin/blocks/list/pager.html"
-    ),
-    (
-        "admin/blocks/list/pager_size.html",
-        "admin/blocks/list/pager_size.html"
-    ),
-    (
-        "admin/blocks/list/filters.html",
-        "admin/blocks/list/filters.html"
-    ),
-    (
-        "admin/blocks/detail/actions.html",
-        "admin/blocks/detail/actions.html"
-    ),
-    (
-        "admin/blocks/detail/fields.html",
-        "admin/blocks/detail/fields.html"
-    ),
-    (
-        "admin/blocks/detail/groups.html",
-        "admin/blocks/detail/groups.html"
-    ),
-    (
-        "admin/blocks/detail/transfer.html",
-        "admin/blocks/detail/transfer.html"
-    ),
-    (
-        "admin/blocks/dashboard/table.html",
-        "admin/blocks/dashboard/table.html"
-    ),
-    (
-        "admin/blocks/dashboard/my_groups.html",
-        "admin/blocks/dashboard/my_groups.html"
-    ),
-    (
-        "admin/blocks/form/fields.html",
-        "admin/blocks/form/fields.html"
-    ),
-    (
-        "admin/blocks/form/actions.html",
-        "admin/blocks/form/actions.html"
-    ),
-    (
-        "admin/blocks/history/action_badge.html",
-        "admin/blocks/history/action_badge.html"
-    ),
-    (
-        "admin/blocks/history/filters.html",
-        "admin/blocks/history/filters.html"
-    ),
-    (
-        "admin/blocks/history/table.html",
-        "admin/blocks/history/table.html"
-    ),
-    (
-        "admin/blocks/rights/table.html",
-        "admin/blocks/rights/table.html"
-    ),
-    (
-        "admin/blocks/common/kebab.html",
-        "admin/blocks/common/kebab.html"
-    ),
+    // What an htmx request for the list gets, included by its page.
+    ("admin/list_partial.html", "admin/pages/list_partial.html"),
     // Emails sent by the admin.
     (
         "admin/reset_password_email.html",
@@ -190,42 +96,6 @@ pub(crate) const LOADED_ADMIN_TEMPLATES: &[(&str, &str)] = if cfg!(feature = "ad
     &[]
 };
 
-/// The admin blocks a developer may replace: the name a `{% dev_block %}`
-/// gives, and Runique's template for it.
-pub const ADMIN_BLOCKS: &[(&str, &str)] = &[
-    ("list_table", "admin/blocks/list/table.html"),
-    ("list_filters", "admin/blocks/list/filters.html"),
-    ("list_search", "admin/blocks/list/search.html"),
-    ("list_pagination", "admin/blocks/list/pagination.html"),
-    ("list_bulk", "admin/blocks/list/bulk.html"),
-    ("kebab", "admin/blocks/common/kebab.html"),
-    ("detail_fields", "admin/blocks/detail/fields.html"),
-    ("detail_actions", "admin/blocks/detail/actions.html"),
-    ("detail_groups", "admin/blocks/detail/groups.html"),
-    ("detail_transfer", "admin/blocks/detail/transfer.html"),
-    ("form_fields", "admin/blocks/form/fields.html"),
-    ("form_actions", "admin/blocks/form/actions.html"),
-    ("sidebar", "admin/blocks/layout/sidebar.html"),
-    ("topbar", "admin/blocks/layout/topbar_actions.html"),
-    ("dashboard_table", "admin/blocks/dashboard/table.html"),
-    ("dashboard_groups", "admin/blocks/dashboard/my_groups.html"),
-    ("history_table", "admin/blocks/history/table.html"),
-    ("history_filters", "admin/blocks/history/filters.html"),
-    (
-        "history_action_badge",
-        "admin/blocks/history/action_badge.html",
-    ),
-    ("rights_table", "admin/blocks/rights/table.html"),
-];
-
-/// Runique's template for the admin block named `name`.
-pub fn admin_block(name: &str) -> Option<&'static str> {
-    ADMIN_BLOCKS
-        .iter()
-        .find(|(key, _)| *key == name)
-        .map(|(_, path)| *path)
-}
-
 /// The extensions of the template files the loader reads from the template
 /// folders, and the ones Tera escapes.
 pub const TEMPLATE_EXTENSIONS: [&str; 2] = ["html", "xml"];
@@ -244,11 +114,6 @@ pub static BALISE_LINK_VAR: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r#"\{%\s*(?P<tag>static|media)\s+(?P<var>[a-zA-Z_][a-zA-Z0-9_.\[\]]*)\s*%}"#)
         .unwrap()
 });
-
-/// `{% dev_block "list_table" %}`: a block of Runique's the developer may
-/// replace, by its name.
-pub static DEV_BLOCK_REGEX: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r#"\{%\s*dev_block\s+"(?P<name>[^"]+)"\s*%\}"#).unwrap());
 
 pub static LINK_REGEX: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r#"\{%\s*link\s*['"](?P<name>[^'"]+)['"]\s*(?:,\s*)?(?P<params>[^%]*?)\s*%}"#)

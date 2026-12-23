@@ -1,0 +1,14 @@
+{# A model on the dashboard, the whole card a link to its list. A model whose
+   rows the account may not count shows a dash. #}
+{% component admin.component.stat_card(resource: map, @admin_dashboard_btn_list: string) -%}
+<a href="{{ resource.list_url }}" class="admin-stats__card">
+  <div class="admin-stats__body">
+    <span class="admin-stats__label">{{ resource.title }}</span>
+    <span class="admin-stats__value">{% if resource.count is none %}—{% else %}{{ resource.count }}{% endif %}</span>
+  </div>
+  <span class="admin-stats__action">
+    {{ admin_dashboard_btn_list }}
+    {{ <admin.component.icon name="chevron-right" class="admin-stats__arrow" /> }}
+  </span>
+</a>
+{%- endcomponent admin.component.stat_card %}

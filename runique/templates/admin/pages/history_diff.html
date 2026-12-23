@@ -1,37 +1,11 @@
 {% extends "admin_base.html" %}
 {% block title %}{{ admin_base_history }} — {{ entry.resource_title }} #{{ entry.object_pk }}{% endblock %}
 {% block content %}
-  {% block history_entry_header %}
   <div class="admin-page__header">
-    <div>
-      <h1 class="admin-page__title">{{ entry.resource_title }} — {% if entry.object_label %}{{ entry.object_label }}{% else %}#{{ entry.object_pk }}{% endif %}</h1>
-      <p class="admin-page__subtitle">{{ entry.created_at }} · {{ entry.username }} · {% dev_block "history_action_badge" %}</p>
-    </div>
+    {{ <admin.component.history_title entry /> }}
     <div class="admin-page__actions">
       {{ <admin.component.button href={entry.links.object} label={admin_history_whole_row} class="btn-sm" /> }}
     </div>
   </div>
-  {% endblock %}
-  {% block history_entry_changes %}
-  <div class="admin-card">
-    {% if changes | length > 0 %}
-    <div class="admin-table__wrapper">
-      <table class="admin-table admin-diff">
-        <thead><tr><th>{{ admin_history_th_column }}</th><th>{{ admin_history_th_old }}</th><th>{{ admin_history_th_new }}</th></tr></thead>
-        <tbody>
-          {% for change in changes %}
-          <tr>
-            <td class="admin-table__key">{{ change.column | replace(from="_", to=" ") }}</td>
-            <td>{{ change.old }}</td>
-            <td>{{ change.new }}</td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-    {% else %}
-    {{ <admin.component.empty_state title={admin_history_no_changes} /> }}
-    {% endif %}
-  </div>
-  {% endblock %}
+  {{ <admin.block.history_changes changes /> }}
 {% endblock %}

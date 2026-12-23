@@ -1,0 +1,7 @@
+{# The row an entry is about, then when, who and what. #}
+{% component admin.component.history_title(entry: map) -%}
+<div>
+  <h1 class="admin-page__title">{{ entry.resource_title }} — {% if entry.object_label %}{{ entry.object_label }}{% else %}#{{ entry.object_pk }}{% endif %}</h1>
+  <p class="admin-page__subtitle">{{ entry.created_at }} · {{ entry.username }} · {{ <admin.component.action_badge action={entry.action} /> }}</p>
+</div>
+{%- endcomponent admin.component.history_title %}

@@ -1,0 +1,12 @@
+{# A box to tick, with its label. `cell`: in the row of a column, where a right
+   the viewer may not give (`none`) leaves its place empty. #}
+{% component admin.component.rights_box(box, label: string, cell: bool = false) -%}
+{% if box -%}
+<label class="admin-rights__box"{% if cell %} role="cell"{% endif %}>
+  <input type="checkbox" name="{{ box.name }}" value="1" {% if box.ticked %}checked{% endif %}>
+  <span{% if cell %} class="admin-rights__label"{% endif %}>{{ label }}</span>
+</label>
+{%- else -%}
+<span class="admin-rights__box"{% if cell %} role="cell"{% endif %}></span>
+{%- endif %}
+{%- endcomponent admin.component.rights_box %}

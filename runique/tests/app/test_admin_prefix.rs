@@ -384,36 +384,40 @@ async fn the_login_page_links_back_to_the_site() {
     assert!(page.contains(&label), "{page}");
 }
 
-/// Builds an admin whose list page is replaced by a template that doesn't
-/// exist, with `dev` and `debug` as given.
-async fn build_with_missing_page(dev: bool, debug: bool) -> Result<(), String> {
+/// Builds an admin whose dashboard shows a component that fails when it
+/// renders, with `dev` and `debug` as given.
+async fn build_with_failing_component(dev: bool, debug: bool) -> Result<(), String> {
     let db = Database::connect("sqlite::memory:").await.unwrap();
     let mut config = RuniqueConfig::from_env();
     config.dev = dev;
     config.debug = debug;
-    // A valid production setup: only the missing page may refuse the boot.
+    // A valid production setup: only the component may refuse the boot.
     config.server.secret_key = "a-test-secret-key-of-at-least-32-chars".to_string();
     config.server.public_url = Some("https://example.test".to_string());
     RuniqueApp::builder(config)
         .with_database(db)
         .routes(Router::new().route("/", get(|| async { "ok" })))
         .static_files(|s| s.enabled(false))
-        .with_admin(|a| a.templates(|t| t.with_list("nowhere/list.html")))
+        .with_component(
+            runique::component::admin::Component::StatCard,
+            "{% component admin.component.stat_card(...rest) %}{{ rest.nothing.at_all }}{% endcomponent %}",
+        )
+        .with_admin(|a| a)
         .build()
         .await
         .map(|_| ())
         .map_err(|e| e.to_string())
 }
 
-/// A replaced admin page Tera never loaded refuses the boot in every mode,
+/// A replaced component that can't render refuses the boot in every mode,
 /// naming it: development, debug and production alike.
 #[tokio::test]
 #[serial]
-async fn a_missing_replaced_page_refuses_the_boot_in_every_mode() {
+async fn a_component_that_cant_render_refuses_the_boot_in_every_mode() {
     for (dev, debug) in [(true, false), (false, true), (true, true), (false, false)] {
-        let err = build_with_missing_page(dev, debug).await.unwrap_err();
+        let err = build_with_failing_component(dev, debug).await.unwrap_err();
         assert!(
-            err.contains("nowhere/list.html"),
+            err.contains("component::admin::Component::StatCard"),
             "dev={dev} debug={debug}: {err}"
         );
     }

@@ -1,8 +1,8 @@
 {% extends "admin/admin_template.html" %}
-{% block extra_css %}{% include "admin/blocks/layout/stylesheets.html" %}{% endblock %}
+{% block extra_css %}{{ <admin.internal.stylesheets /> }}{% endblock %}
 
 {% block sidebar %}
-    {% dev_block "sidebar" %}
+    {{ <admin.block.navbar nav resources site_title current_page current_resource /> }}
 {% endblock %}
 
 {% block topbar %}
@@ -15,7 +15,7 @@
             <a href="{{ nav.dashboard }}">{{ admin_base_breadcrumb }}</a>
             {% block breadcrumb %}{{ <admin.component.breadcrumb crumbs /> }}{% endblock %}
         </div>
-        {% dev_block "topbar" %}
+        {{ <admin.block.topbar nav user={current_user} /> }}
 
     </header>
 {% endblock %}

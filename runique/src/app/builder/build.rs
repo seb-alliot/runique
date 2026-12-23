@@ -73,11 +73,11 @@ impl<P> RuniqueAppBuilder<P> {
         let mut middleware = self.middleware;
 
         #[cfg(feature = "admin")]
-        templates::write_admin_blocks(&self.admin, &mut config)?;
+        templates::add_admin_models(&self.admin, &mut config)?;
         #[cfg_attr(not(feature = "admin"), allow(unused_variables))]
         let (tera, integrity) = templates::load_templates(&config, &url_registry)?;
         #[cfg(feature = "admin")]
-        templates::check_admin_pages(&self.admin, &config, &url_registry, &tera)?;
+        templates::check_admin_models(&self.admin, &config)?;
 
         let config = new(config);
         password_init(config.password.clone());

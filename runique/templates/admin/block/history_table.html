@@ -1,0 +1,34 @@
+{# The entries of the history, newest first. #}
+{% component admin.block.history_table(
+    entries: array,
+    @admin_history_th_date: string,
+    @admin_history_th_account: string,
+    @admin_history_th_resource: string,
+    @admin_history_th_object: string,
+    @admin_history_th_action: string,
+    @admin_history_empty: string,
+) {"loop": "entry"} -%}
+<div class="admin-card">
+  {% if entries %}
+  <div class="admin-table__wrapper">
+    <table class="admin-table">
+      <thead>
+        <tr>
+          <th>{{ admin_history_th_date }}</th>
+          <th>{{ admin_history_th_account }}</th>
+          <th>{{ admin_history_th_resource }}</th>
+          <th>{{ admin_history_th_object }}</th>
+          <th>{{ admin_history_th_action }}</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for entry in entries %}{% components %}{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  {{ <admin.component.empty_state title={admin_history_empty} /> }}
+  {% endif %}
+</div>
+{%- endcomponent admin.block.history_table %}

@@ -13,8 +13,6 @@ use crate::admin::router::routes::AdminCachePolicy;
 #[cfg(feature = "admin")]
 use crate::app::staging::AdminStaging;
 #[cfg(feature = "admin")]
-use crate::config::RuniqueConfig;
-#[cfg(feature = "admin")]
 use crate::errors::build::BuildError;
 #[cfg(feature = "admin")]
 use crate::templates::loader::Integrity;
@@ -108,7 +106,10 @@ pub(super) async fn router_admin(
     admin: AdminStaging,
     integrity: &Integrity,
 ) -> Result<Router, BuildError> {
-    use crate::router::add_urls;
+    use crate::{
+        admin::template::{calls::Calls, trial::Trial},
+        router::add_urls,
+    };
     if !admin.enabled {
         return Ok(router);
     }
@@ -125,7 +126,16 @@ pub(super) async fn router_admin(
     admin.log_boot(engine.config.dev);
     drop_unregistered_rights(engine, &admin).await;
 
-    let sheets = admin_sheets(&admin, &engine.config, integrity)?;
+    let components = &engine.config.components;
+    let calls = Calls::of(components).map_err(BuildError::template)?;
+    let sheets = admin_sheets(&admin, engine, &calls, integrity)?;
+    // Nothing changed: Runique's own pages are tried by its tests.
+    let trial = if components.is_empty() {
+        None
+    } else {
+        let trial = Trial::prepare(&admin, &engine.config, &sheets, &calls);
+        Some(trial.map_err(BuildError::template)?)
+    };
     let admin_router = crate::admin::build_admin_router(admin, sheets);
     add_urls(engine);
     register_name_url(engine, "admin", &admin_prefix);
@@ -142,6 +152,10 @@ pub(super) async fn router_admin(
             )));
         }
         register_name_url(engine, name, path);
+    }
+    // Every address is known: a component may link to any page.
+    if let Some(trial) = trial {
+        trial.run(&engine.tera).map_err(BuildError::template)?;
     }
     let router = router.merge(admin_router);
     Ok(if robots_txt {
@@ -193,14 +207,16 @@ async fn drop_unregistered_rights(engine: &AEngine, admin: &AdminStaging) {
 #[cfg(feature = "admin")]
 fn admin_sheets(
     admin: &AdminStaging,
-    config: &RuniqueConfig,
+    engine: &AEngine,
+    calls: &crate::admin::template::calls::Calls,
     integrity: &Integrity,
 ) -> Result<crate::admin::template::PageSheets, BuildError> {
-    let statics = &config.static_files;
+    let statics = &engine.config.static_files;
     let version = css_token();
     let sheets = crate::admin::template::PageSheets::build(
-        &admin.config.templates,
-        &admin.site.model_templates(),
+        calls,
+        &engine.tera,
+        &admin.site.keys(),
         &crate::admin::template::stylesheet::Statics {
             site_url: &statics.static_url,
             site: &integrity.site,
@@ -210,7 +226,7 @@ fn admin_sheets(
         },
     )
     .map_err(BuildError::template)?;
-    Ok(if config.dev {
+    Ok(if engine.config.dev {
         sheets.without_integrity()
     } else {
         sheets

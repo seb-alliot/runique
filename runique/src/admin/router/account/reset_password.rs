@@ -19,6 +19,7 @@ use crate::{
         password::{ResetMail, send_reset_link},
         user::BuiltinUserEntity,
     },
+    component::{ComponentKey, admin::Component},
     http::request::Request,
     mailer::mailer_configured,
     schema::pk::Pk,
@@ -36,14 +37,20 @@ pub(crate) enum AccountLink {
 }
 
 impl AccountLink {
-    fn template(self, admin: &AdminState) -> &str {
+    pub(crate) const ALL: [Self; 2] = [Self::Reset, Self::Welcome];
+
+    pub(crate) fn template(self) -> &'static str {
         match self {
-            Self::Reset => admin
-                .config
-                .reset_password_email_template
-                .as_deref()
-                .unwrap_or("admin/reset_password_email.html"),
+            Self::Reset => "admin/reset_password_email.html",
             Self::Welcome => "admin/user_created_email.html",
+        }
+    }
+
+    /// The component that makes the whole of it.
+    pub(crate) fn component(self) -> &'static str {
+        match self {
+            Self::Reset => Component::EmailReset.name(),
+            Self::Welcome => Component::EmailWelcome.name(),
         }
     }
 
@@ -55,60 +62,35 @@ impl AccountLink {
     }
 
     /// The template's `t_*` texts, the link's lifetime in `minutes` filled in.
-    fn texts(self, minutes: u64) -> Vec<(&'static str, String)> {
+    pub(crate) fn texts(self, minutes: u64) -> Vec<(&'static str, String)> {
         let text = |key: &str| t(key).into_owned();
         let minutes = [minutes.to_string()];
         // The language the mail is written in, for its `<html lang>`.
         let lang = ("lang", current_lang().code().to_string());
         match self {
-            Self::Reset => vec![
-                lang,
-                (
-                    "t_title",
-                    text(runique_i18n::keys::admin::reset_password::label::EMAIL_TITLE),
-                ),
-                (
-                    "t_greeting",
-                    text(runique_i18n::keys::admin::reset_password::label::EMAIL_GREETING),
-                ),
-                (
-                    "t_body",
-                    tf(
-                        runique_i18n::keys::admin::reset_password::label::EMAIL_BODY,
-                        &minutes,
-                    ),
-                ),
-                (
-                    "t_btn",
-                    text(runique_i18n::keys::admin::reset_password::label::EMAIL_BTN),
-                ),
-                (
-                    "t_ignore",
-                    text(runique_i18n::keys::admin::reset_password::label::EMAIL_IGNORE),
-                ),
-            ],
-            Self::Welcome => vec![
-                lang,
-                (
-                    "t_greeting",
-                    text(runique_i18n::keys::admin::user_created::label::EMAIL_GREETING),
-                ),
-                (
-                    "t_body",
-                    text(runique_i18n::keys::admin::user_created::label::EMAIL_BODY),
-                ),
-                (
-                    "t_btn",
-                    text(runique_i18n::keys::admin::user_created::label::EMAIL_BTN),
-                ),
-                (
-                    "t_validity",
-                    tf(
-                        runique_i18n::keys::admin::user_created::label::EMAIL_VALIDITY,
-                        &minutes,
-                    ),
-                ),
-            ],
+            Self::Reset => {
+                use runique_i18n::keys::admin::reset_password::label;
+                vec![
+                    lang,
+                    ("t_title", text(label::EMAIL_TITLE)),
+                    ("t_greeting", text(label::EMAIL_GREETING)),
+                    ("t_body", tf(label::EMAIL_BODY, &minutes)),
+                    ("t_btn", text(label::EMAIL_BTN)),
+                    ("t_note", text(label::EMAIL_IGNORE)),
+                ]
+            }
+            Self::Welcome => {
+                use runique_i18n::keys::admin::user_created::label;
+                let button = text(label::EMAIL_BTN);
+                vec![
+                    lang,
+                    ("t_title", button.clone()),
+                    ("t_greeting", text(label::EMAIL_GREETING)),
+                    ("t_body", text(label::EMAIL_BODY)),
+                    ("t_btn", button),
+                    ("t_note", tf(label::EMAIL_VALIDITY, &minutes)),
+                ]
+            }
         }
     }
 }
@@ -143,7 +125,7 @@ pub(crate) async fn send_account_link(
         return Err(unavailable());
     };
     let mail = ResetMail::Template {
-        name: kind.template(admin).to_string(),
+        name: kind.template().to_string(),
         subject: t(kind.subject()).to_string(),
         texts: kind.texts(link.minutes()),
     };
@@ -230,5 +212,21 @@ mod tests {
         assert_ne!(reset, welcome);
         assert!(!crate::translation::t(reset).is_empty());
         assert!(!crate::translation::t(welcome).is_empty());
+    }
+
+    /// Every text the mail's component asks for, the user and the link aside.
+    #[test]
+    fn each_mail_has_every_text_of_its_component() {
+        for link in AccountLink::ALL {
+            let texts = link.texts(60);
+            for name in ["lang", "t_title", "t_greeting", "t_body", "t_btn", "t_note"] {
+                assert!(
+                    texts
+                        .iter()
+                        .any(|(key, text)| *key == name && !text.is_empty()),
+                    "{name}"
+                );
+            }
+        }
     }
 }

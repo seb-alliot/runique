@@ -1,0 +1,3 @@
+{% component admin.component.back_link(actions: map, @admin_detail_btn_list: string) -%}
+{{ <admin.component.button href={actions.list_url} label={admin_detail_btn_list} class="btn-sm" /> }}
+{%- endcomponent admin.component.back_link %}

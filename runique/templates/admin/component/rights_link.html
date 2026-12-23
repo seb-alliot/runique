@@ -1,0 +1,4 @@
+{# On an admin or a group whose rights the viewer may set. #}
+{% component admin.component.rights_link(actions: map, @admin_detail_btn_rights: string) -%}
+{% if actions.rights %}{{ <admin.component.button href={actions.rights} label={admin_detail_btn_rights} class="btn-sm" /> }}{% endif %}
+{%- endcomponent admin.component.rights_link %}

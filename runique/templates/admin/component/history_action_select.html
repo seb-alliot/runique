@@ -1,0 +1,11 @@
+{% component admin.component.history_action_select(
+    history_filters: map,
+    @admin_history_all_actions: string,
+) -%}
+<select name="action" class="admin-search__input">
+  <option value="">{{ admin_history_all_actions }}</option>
+  {% for action in history_filters.actions %}
+  <option value="{{ action[0] }}" {% if history_filters.action == action[0] %}selected{% endif %}>{{ action[1] }}</option>
+  {% endfor %}
+</select>
+{%- endcomponent admin.component.history_action_select %}

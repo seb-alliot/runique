@@ -1,33 +1,12 @@
 {% extends "admin_base.html" %}
-{% block title %}{% if admin_detail_title %}{{ admin_detail_title }}{% endif %} — {{ resource.title | default(value=resource_key) }} #{{ object_id }}{% endblock %}
+{% block title %}{{ admin_detail_title }} — {{ resource.title }} #{{ object_id }}{% endblock %}
 {% block content %}
-  {% block detail_header %}
-  <div class="admin-page__header" data-admin-auto-init>
-    <div>
-      <h1 class="admin-page__title">{% if admin_detail_title %}{{ admin_detail_title }}{% endif %} — {{ resource.title | default(value=resource_key) }}</h1>
-      <p class="admin-page__subtitle">{% if admin_detail_entry_label %}{{ admin_detail_entry_label }}{% endif %} #{{ object_id }}</p>
-    </div>
-    {% block detail_actions %}{% dev_block "detail_actions" %}{% endblock %}
-  </div>
-  {% endblock %}
+  {{ <admin.block.detail_header resource object_id actions /> }}
   <div class="admin-detail__column">
-    {% block detail_table %}{% dev_block "detail_fields" %}{% endblock %}
-    {% block detail_groups %}{% dev_block "detail_groups" %}{% endblock %}
-    {% block detail_transfer %}{% dev_block "detail_transfer" %}{% endblock %}
-    {# Delete, set apart from the page's other actions: confirmed in the
-       page's modal, then posted; the gate decides again on the POST. #}
-    {% if links.delete %}
-    <div class="admin-card admin-detail__danger">
-      <div class="admin-card__header">
-        <h2 class="admin-card__title">{{ admin_detail_danger_title }}</h2>
-      </div>
-      <div class="admin-card__body">
-        <p class="admin-detail__danger-desc">{{ admin_detail_danger_desc }}</p>
-        {{ <admin.component.action_form action={links.delete} form_name="admin_delete" label={admin_detail_btn_delete} class="btn btn-danger btn-sm" confirm={admin_detail_confirm_delete} /> }}
-      </div>
-    </div>
-    {% endif %}
+    {{ <admin.block.detail_fields sheet /> }}
+    {% if memberships %}{{ <admin.block.detail_groups memberships /> }}{% endif %}
+    {% if transfer %}{{ <admin.block.detail_transfer transfer /> }}{% endif %}
+    {% if delete_url %}{{ <admin.block.detail_danger delete_url /> }}{% endif %}
   </div>
   <script {% csp %} src="{% runique_static "js/admin/admin-actions.js" %}"></script>
-  <script {% csp %} src="{% runique_static "js/admin/admin-kebab.js" %}"></script>
 {% endblock %}

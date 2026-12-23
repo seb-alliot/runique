@@ -29,6 +29,4 @@ pub const OUTCOME_DELETE_REFUSED: &str = "admin.log.outcome_delete_refused";
 pub const OUTCOME_DELETED: &str = "admin.log.outcome_deleted";
 pub const OUTCOME_SAVE_REFUSED: &str = "admin.log.outcome_save_refused";
 pub const OUTCOME_SAVED: &str = "admin.log.outcome_saved";
-pub const TEMPLATE_KEY_INSERT: &str = "admin.log.template_key_insert";
-pub const TEMPLATE_KEY_REMOVE: &str = "admin.log.template_key_remove";
 pub const WRITE: &str = "admin.log.write";

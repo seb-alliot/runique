@@ -1,0 +1,8 @@
+{# A column an entry changed: its value before, then after. #}
+{% component admin.component.change_row(change: map) -%}
+<tr>
+  <td class="admin-table__key">{{ change.column | replace(from="_", to=" ") }}</td>
+  <td>{{ change.old }}</td>
+  <td>{{ change.new }}</td>
+</tr>
+{%- endcomponent admin.component.change_row %}

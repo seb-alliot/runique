@@ -25,7 +25,5 @@
   "admin_rights_grid_write_failed": "falha ao gravar a grade de direitos do admin",
   "group_rights_grid_write_failed": "falha ao gravar a grade de direitos do grupo",
   "group_transfer_failed": "falha na transferência do grupo",
-  "dashboard_counts": "contagens do painel",
-  "template_key_remove": "remoção da chave de sessão do template do admin",
-  "template_key_insert": "inclusão da chave de sessão do template do admin"
+  "dashboard_counts": "contagens do painel"
 }

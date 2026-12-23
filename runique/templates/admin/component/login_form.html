@@ -1,0 +1,43 @@
+{# The sign-in, and why the last one failed. The names of the fields are those
+   the POST reads. #}
+{% component admin.component.login_form(
+    login: map,
+    @admin_login_label_username: string,
+    @admin_login_label_password: string,
+    @admin_login_btn_submit: string,
+    @csrf_token: string,
+) -%}
+{% if login.error -%}
+<div class="alert alert-danger">
+  {{ login.error }}
+</div>
+{%- endif %}
+<form class="login-form" method="POST" action="{{ login.action }}">
+  {% csrf %}
+  <div class="form-group">
+    <label class="form-label" for="username">{{ admin_login_label_username }}</label>
+    <input
+      class="form-input"
+      type="text"
+      id="username"
+      name="username"
+      value=""
+      autocomplete="username"
+      autofocus
+    >
+  </div>
+  <div class="form-group">
+    <label class="form-label" for="password">{{ admin_login_label_password }}</label>
+    <input
+      class="form-input"
+      type="password"
+      id="password"
+      name="password"
+      autocomplete="current-password"
+    >
+  </div>
+  <button type="submit" class="btn btn-primary login-btn">
+    {{ admin_login_btn_submit }}
+  </button>
+</form>
+{%- endcomponent admin.component.login_form %}

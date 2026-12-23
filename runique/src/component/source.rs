@@ -32,16 +32,16 @@ static NAME: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^\{%-?\s*component\s+(?P<name>\w+(?:\s*\.\s*\w+)*)\s*\(").unwrap()
 });
 
-pub(super) struct Tag<'a> {
+pub(crate) struct Tag<'a> {
     pub(super) at: Range<usize>,
     /// `{% for x in y %}`, delimiters included.
     pub(super) text: &'a str,
     /// Its first word: `for`.
-    pub(super) word: &'a str,
+    pub(crate) word: &'a str,
 }
 
 /// The `{% … %}` tags Tera reads in `source`.
-pub(super) fn tags(source: &str) -> impl Iterator<Item = Tag<'_>> {
+pub(crate) fn tags(source: &str) -> impl Iterator<Item = Tag<'_>> {
     MARKUP.captures_iter(source).filter_map(|caps| {
         let tag = caps.name("tag")?;
         Some(Tag {
@@ -81,4 +81,69 @@ pub(super) fn definitions(source: &str) -> Vec<Definition<'_>> {
         }
     }
     found
+}
+
+/// `source` with its component `from` named `to`, where it is opened and where
+/// it is closed; the lines stay the same.
+#[cfg(feature = "admin")]
+pub(super) fn renamed(source: &str, from: &str, to: &str) -> String {
+    let mut written = String::with_capacity(source.len());
+    let mut kept = 0;
+    let mut inside = false;
+    for tag in tags(source) {
+        if let Some(caps) = NAME.captures(tag.text) {
+            let Some(name) = caps.name("name") else {
+                continue;
+            };
+            inside = name.as_str().split_whitespace().collect::<String>() == from;
+            if inside {
+                written.push_str(&source[kept..tag.at.start + name.start()]);
+                written.push_str(to);
+                kept = tag.at.start + name.end();
+            }
+        } else if tag.word == "endcomponent" && inside {
+            written.push_str(&source[kept..tag.at.start]);
+            // Closed as it was, its dashes kept, without a name.
+            let dash = |there: bool| if there { "-" } else { "" };
+            written.push_str(&format!(
+                "{{%{} endcomponent {}%}}",
+                dash(tag.text.starts_with("{%-")),
+                dash(tag.text.ends_with("-%}"))
+            ));
+            written.push_str(&"\n".repeat(tag.text.matches('\n').count()));
+            kept = tag.at.end;
+            inside = false;
+        }
+    }
+    written.push_str(&source[kept..]);
+    written
+}
+
+/// The names a `<` may call a component by.
+#[cfg(feature = "admin")]
+static CALL: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"<\s*(?P<name>\w+(?:\s*\.\s*\w+)*)").unwrap());
+
+/// The components `source` may call, in order: a comparison written `a <b` is
+/// in it too, under a name no component has.
+#[cfg(feature = "admin")]
+pub(crate) fn calls(source: &str) -> Vec<String> {
+    MARKUP
+        .find_iter(source)
+        .map(|markup| markup.as_str())
+        .filter(|markup| !markup.starts_with("{#"))
+        .filter(|markup| !tags(markup).any(|tag| tag.word == "component"))
+        .filter(|markup| !markup.starts_with("{%") || tags(markup).next().is_some())
+        .flat_map(|markup| CALL.captures_iter(markup))
+        .map(|caps| caps["name"].split_whitespace().collect())
+        .collect()
+}
+
+/// The templates `source` extends or includes, in order.
+#[cfg(feature = "admin")]
+pub(crate) fn templates(source: &str) -> Vec<String> {
+    tags(source)
+        .filter(|tag| matches!(tag.word, "extends" | "include"))
+        .filter_map(|tag| tag.text.split(['"', '\'', '`']).nth(1).map(str::to_string))
+        .collect()
 }

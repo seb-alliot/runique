@@ -1,0 +1,8 @@
+{% component admin.block.detail_fields(sheet: map, @admin_detail_card_info: string) {"css": "css/admin/blocks/detail.css"} -%}
+<div class="admin-card admin-detail__card">
+  <div class="admin-card__header">
+    <h2 class="admin-card__title">{{ admin_detail_card_info }}</h2>
+  </div>
+  <div class="admin-detail__fields">{% components %}</div>
+</div>
+{%- endcomponent admin.block.detail_fields %}

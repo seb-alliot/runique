@@ -62,7 +62,8 @@ impl<K: ComponentKey> From<K> for Part {
 /// A component of the project, for a block: `content` defines it under `name`,
 /// which doesn't start with `admin.` or `form.`. It receives the parameters of
 /// the block that have the name of its own, and must give a default value to
-/// what it reads from the page (`@name`), unless every admin page holds it.
+/// what it reads from the page (`@name`), unless every page showing the block
+/// holds it.
 ///
 /// ```rust,ignore
 /// component::own("shop.component.stock", include_str!("../components/stock.html"))
@@ -107,10 +108,13 @@ impl Replacements {
         self.composed.push((block, parts));
     }
 
-    /// The components of the project the blocks define: name and content.
+    /// The components of the project the blocks define, those of the models
+    /// included: name and content.
     pub(crate) fn own_components(&self) -> impl Iterator<Item = (&str, &str)> {
-        self.composed
-            .iter()
+        let composed = self.composed.iter();
+        #[cfg(feature = "admin")]
+        let composed = composed.chain(self.models.iter().flat_map(|(_, model)| &model.composed));
+        composed
             .flat_map(|(_, parts)| parts)
             .filter_map(|part| match &part.0 {
                 Kind::Own { name, content } => Some((name.as_str(), content.as_str())),
@@ -142,6 +146,17 @@ impl Replacements {
             }
         }
 
+        self.check_composed(blocks, self, &own)
+    }
+
+    /// Each block composed once, of components that exist, in none of its own.
+    /// `everywhere` is what its pages show, `own` the project's components.
+    pub(super) fn check_composed(
+        &self,
+        blocks: &[BlockEntry],
+        everywhere: &Replacements,
+        own: &HashSet<&str>,
+    ) -> Result<(), String> {
         let mut composed = HashSet::new();
         for (block, parts) in &self.composed {
             let key = key_of(&block.frame);
@@ -160,7 +175,7 @@ impl Replacements {
                     return Err(tf(error::BLOCK_COMPONENT_REQUIRED, &[key, needed]));
                 }
             }
-            if self.reaches(blocks, block, block.frame.name, &mut HashSet::new()) {
+            if everywhere.reaches(blocks, block, block.frame.name, &mut HashSet::new()) {
                 return Err(tf(error::BLOCK_IN_ITSELF, &[key]));
             }
         }
@@ -192,6 +207,16 @@ impl Replacements {
         components: &[Component],
         blocks: &[BlockEntry],
     ) -> Result<Vec<(Component, String)>, String> {
+        self.write_blocks_of(self, components, blocks)
+    }
+
+    /// The same for the pages of a model, `whole` being all the project changed.
+    pub(super) fn write_blocks_of(
+        &self,
+        whole: &Replacements,
+        components: &[Component],
+        blocks: &[BlockEntry],
+    ) -> Result<Vec<(Component, String)>, String> {
         if blocks.is_empty() {
             return Ok(Vec::new());
         }
@@ -199,8 +224,15 @@ impl Replacements {
             components
                 .iter()
                 .chain(blocks.iter().map(|block| &block.frame))
-                .map(|component| self.content_of(component))
-                .chain(self.own_components().map(|(_, content)| content)),
+                // Every version takes what Runique passes to its own.
+                .map(|component| {
+                    if whole.chosen_by_model(component) {
+                        component.content
+                    } else {
+                        self.content_of(component)
+                    }
+                })
+                .chain(whole.own_components().map(|(_, content)| content)),
         )?;
         blocks
             .iter()
@@ -217,9 +249,8 @@ impl Replacements {
         let [marker] = markers.as_slice() else {
             return Err(tf(error::BLOCK_MARKER, &[key_of(&block.frame), MARKER]));
         };
-        let frame = signatures
-            .get_component_definition(block.frame.name)
-            .ok_or_else(|| not_defined(&block.frame))?;
+        let frame =
+            signature(content, block.frame.name)?.ok_or_else(|| not_defined(&block.frame))?;
 
         let mut calls = Vec::new();
         for part in self.parts_of(block) {
@@ -242,6 +273,11 @@ impl Replacements {
             &content[marker.end..]
         ))
     }
+}
+
+/// The signature of the component `name`, that `content` defines.
+pub(crate) fn signature(content: &str, name: &str) -> Result<Option<ComponentInfo>, String> {
+    Ok(signatures(std::iter::once(content))?.get_component_definition(name))
 }
 
 /// The components `contents` define, their bodies left out: their signatures,
@@ -316,8 +352,8 @@ fn call(block: &BlockEntry, frame: &ComponentInfo, part: &ComponentInfo) -> Resu
     Ok(call)
 }
 
-/// The implicit parameters of a component of the project: found on every page,
-/// in the frame, or given a default value.
+/// The implicit parameters of a component of the project: found on a page, in
+/// the frame, or given a default value.
 fn check_implicits(
     block: &BlockEntry,
     frame: &ComponentInfo,
@@ -327,14 +363,11 @@ fn check_implicits(
     for arg in part.args().iter().filter(|arg| arg.is_implicit()) {
         let page = (block.frame.implicit)(arg.name());
         let found = given(frame, arg.name());
-        if arg.default().is_none()
-            && found.is_none()
-            && !page.is_some_and(|implicit| implicit.every_page)
-        {
+        if arg.default().is_none() && found.is_none() && page.is_none() {
             not_found.push(arg);
             continue;
         }
-        let passed = found.or(page.map(|implicit| Some(implicit.arg_type)));
+        let passed = found.or(page.map(|implicit| implicit.arg_type));
         if let (Some(typ), Some(passed)) = (arg.arg_type(), passed)
             && !takes(typ, passed)
         {

@@ -1,0 +1,14 @@
+{# A column of a row: its label, its value. `secret` never reads the value. #}
+{% component admin.component.field_row(
+    label: string,
+    value,
+    rich: bool = false,
+    secret: bool = false,
+) -%}
+<div class="admin-detail__field">
+  <span class="admin-detail__field-label">{{ label }}</span>
+  <div class="admin-detail__field-box">
+    {%- if secret %} <span class="admin-badge--id">••••••••</span> {% else %} {{ <admin.component.value value rich full={true} class="admin-detail__field-value" /> }} {% endif -%}
+  </div>
+</div>
+{%- endcomponent admin.component.field_row %}

@@ -1,25 +1,10 @@
 {% extends "admin_base.html" %}
-{% block title %}{% if admin_edit_title %}{{ admin_edit_title }}{% endif %} — {{ resource.title }}{% endblock %}
+{% block title %}{{ admin_edit_title }} — {{ resource.title }}{% endblock %}
 {% block content %}
-  {% block edit_header %}
   {{ <admin.component.page_header title={admin_edit_title ~ " — " ~ resource.title} plain={true} /> }}
-  {% endblock %}
-
   {# No right is checked here: the gate refused the page before any rendering,
      and decides again on the write. #}
-  {% block edit_form %}
-  <div class="admin-card admin-card--form" data-admin-auto-init>
-    <div class="admin-card__header">
-      <h2>{% if admin_edit_card_info %}{{ admin_edit_card_info }}{% endif %}</h2>
-    </div>
-    <div class="admin-card__body">
-      <form method="POST" action="{{ form_action }}" enctype="multipart/form-data">
-        {% block edit_form_fields %}{% dev_block "form_fields" %}{% endblock %}
-        {% block edit_form_actions %}{% dev_block "form_actions" %}{% endblock %}
-      </form>
-    </div>
-  </div>
-  {% endblock %}
+  {{ <admin.block.form form_fields={form_fields or {} } form_action card_title={admin_edit_card_info} no_fields_label cancel_url cancel_label submit_label /> }}
 {% endblock %}
 {% block extra_js %}
 {{ super() }}

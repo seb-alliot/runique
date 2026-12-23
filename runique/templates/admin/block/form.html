@@ -1,0 +1,22 @@
+{# The card of a create or edit form. `form_fields` writes the form's token and
+   its name: a composition must keep it. #}
+{% component admin.block.form(
+    form_fields: map,
+    form_action: string,
+    card_title: string,
+    no_fields_label: string,
+    cancel_url: string,
+    cancel_label: string,
+    submit_label: string,
+) -%}
+<div class="admin-card admin-card--form" data-admin-auto-init>
+  <div class="admin-card__header">
+    <h2>{{ card_title }}</h2>
+  </div>
+  <div class="admin-card__body">
+    <form method="POST" action="{{ form_action }}" enctype="multipart/form-data">
+      {% components %}
+    </form>
+  </div>
+</div>
+{%- endcomponent admin.block.form %}

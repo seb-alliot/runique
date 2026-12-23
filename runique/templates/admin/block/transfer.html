@@ -1,0 +1,42 @@
+{# Handing a group over: from whom, to whom, the rights at stake, and the form.
+   `shown` and `to_id` are compared on the POST: it makes the transfer for the
+   losses listed here only. #}
+{% component admin.block.transfer(
+    from: string,
+    to: string,
+    to_id: string,
+    lines: array,
+    shown: string,
+    form_action: string,
+    detail_url: string,
+    @admin_transfer_from: string,
+    @admin_transfer_to: string,
+    @admin_transfer_losses: string,
+    @admin_transfer_no_loss: string,
+    @admin_transfer_btn_cancel: string,
+    @admin_transfer_btn_confirm: string,
+    @csrf_token: string,
+) {"css": "css/admin/blocks/transfer.css", "loop": "line"} -%}
+<div class="admin-card">
+  <div class="admin-card__body">
+    <p><span class="admin-text--muted">{{ admin_transfer_from }} :</span> {{ from }}</p>
+    <p><span class="admin-text--muted">{{ admin_transfer_to }} :</span> {{ to }}</p>
+    {% if lines %}
+    <p class="mt-sm"><strong>{{ admin_transfer_losses }}</strong></p>
+    <ul class="admin-transfer__lines" data-lines>
+      {% for line in lines %}{% components %}{% endfor %}
+    </ul>
+    {% else %}
+    <p class="mt-sm" data-no-loss>{{ admin_transfer_no_loss }}</p>
+    {% endif %}
+    <form method="POST" action="{{ form_action }}" class="mt-sm" id="transfer-form">
+      {% csrf %}
+      <input type="hidden" name="runique_form" value="admin_transfer">
+      <input type="hidden" name="to" value="{{ to_id }}">
+      <input type="hidden" name="shown" value="{{ shown }}">
+      {{ <admin.component.button href={detail_url} label={admin_transfer_btn_cancel} kind="ghost" /> }}
+      <button type="submit" class="btn btn-primary">{{ admin_transfer_btn_confirm }}</button>
+    </form>
+  </div>
+</div>
+{%- endcomponent admin.block.transfer %}

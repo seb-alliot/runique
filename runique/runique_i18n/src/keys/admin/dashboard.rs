@@ -18,5 +18,4 @@ pub mod label {
     pub const TH_KEY: &str = "admin.dashboard.label.th_key";
     pub const TH_PERMISSIONS: &str = "admin.dashboard.label.th_permissions";
     pub const TH_RESOURCE: &str = "admin.dashboard.label.th_resource";
-    pub const TOGGLE_TEMPLATE: &str = "admin.dashboard.label.toggle_template";
 }

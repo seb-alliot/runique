@@ -1,51 +1,16 @@
 {% extends "admin_base.html" %}
 {% block title %}{{ admin_rights_title }} — {{ account_name }}{% endblock %}
 {% block content %}
-  {% block rights_header %}
   {{ <admin.component.page_header title={admin_rights_title ~ " — " ~ account_name} subtitle={admin_rights_group_subtitle if is_group else admin_rights_subtitle} /> }}
-  {% endblock %}
   {# No right is checked here: the gate refused the page before any
      rendering, and decides again on the save. #}
   {# A table of contents beside the grid on a wide screen, a menu above it
      otherwise: the same links, no script. #}
-  {% if group_select_url %}
-  {# One group at a time: picking another opens its own page (a GET, then a
-     redirect), never several grids at once. #}
-  <form method="get" action="{{ group_select_url }}" class="admin-rights__select">
-    <label for="rights-group">{{ admin_rights_group_label }}</label>
-    <select id="rights-group" name="groupe" class="admin-search__input" data-autosubmit>
-      {% for choice in group_choices %}
-      <option value="{{ choice[0] }}" {% if choice[0] == object_id %}selected{% endif %}>{{ choice[1] }}</option>
-      {% endfor %}
-    </select>
-    <button type="submit" class="btn btn-secondary">{{ admin_rights_btn_show }}</button>
-    {{ <admin.component.button href={cancel_url} label={admin_rights_group_sheet} kind="ghost" /> }}
-  </form>
-  {% endif %}
+  {% if group_select %}{{ <admin.component.group_select group_select /> }}{% endif %}
   <div class="admin-rights">
-    <details class="admin-rights__menu">
-      <summary class="btn btn-secondary btn-sm">{{ admin_rights_go_to_table }}</summary>
-      <nav class="admin-rights__links" aria-label="{{ admin_rights_toc }}">
-        {% for table in tables %}<a href="#rights-{{ table.key }}">{{ table.title }}</a>{% endfor %}
-      </nav>
-    </details>
-    <form method="POST" action="{{ form_action }}" class="admin-rights__form">
-      {{ form_fields.html }}
-      {# Tera 2 allows no block in a loop: a table is replaced through its file. #}
-      {% for table in tables %}
-        {% dev_block "rights_table" %}
-      {% endfor %}
-      <div class="admin-form__actions mt-sm">
-        {{ <admin.component.button href={cancel_url} label={admin_rights_btn_cancel} /> }}
-        <button type="submit" class="btn btn-primary">{{ admin_rights_btn_save }}</button>
-      </div>
-    </form>
-    <nav class="admin-rights__toc" aria-label="{{ admin_rights_toc }}">
-      <p class="admin-rights__toc-title">{{ admin_rights_toc }}</p>
-      <div class="admin-rights__links">
-        {% for table in tables %}<a href="#rights-{{ table.key }}">{{ table.title }}</a>{% endfor %}
-      </div>
-    </nav>
+    {{ <admin.component.rights_menu tables /> }}
+    {{ <admin.block.rights_grid tables form_action form_fields={form_fields or {} } cancel_url /> }}
+    {{ <admin.component.rights_toc tables /> }}
   </div>
 {% endblock %}
 {% block extra_js %}

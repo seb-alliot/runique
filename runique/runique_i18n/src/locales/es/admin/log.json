@@ -25,7 +25,5 @@
   "admin_rights_grid_write_failed": "fallo al escribir la tabla de derechos del admin",
   "group_rights_grid_write_failed": "fallo al escribir la tabla de derechos del grupo",
   "group_transfer_failed": "fallo en la cesión del grupo",
-  "dashboard_counts": "recuentos del panel",
-  "template_key_remove": "quitar la clave de sesión de la plantilla del admin",
-  "template_key_insert": "añadir la clave de sesión de la plantilla del admin"
+  "dashboard_counts": "recuentos del panel"
 }

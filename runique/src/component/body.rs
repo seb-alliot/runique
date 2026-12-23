@@ -18,6 +18,9 @@ use crate::{templates::loader::preprocess, translation::tf, utils::closest};
 
 const CSRF_TOKEN: &str = "csrf_token";
 
+/// The names of the components a form renders start so.
+const IN_A_FORM: &str = "form.";
+
 /// The variables a `for` or a `set` creates.
 static LOCAL: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^\{%-?\s*(?:for\s+(\w+)(?:\s*,\s*(\w+))?\s+in\b|set(?:_global)?\s+(\w+))").unwrap()
@@ -117,13 +120,14 @@ pub(super) fn check<'a>(
 
     for body in &bodies {
         if let Some(info) = loaded.get_component_definition(&body.name) {
-            check_reads(&body.label, &info, &body.reads(&analysed)?)?;
+            check_reads(body, &info, &body.reads(&analysed)?)?;
         }
     }
     Ok(())
 }
 
-fn check_reads(label: &str, info: &ComponentInfo, read: &BTreeSet<String>) -> Result<(), String> {
+fn check_reads(body: &Body, info: &ComponentInfo, read: &BTreeSet<String>) -> Result<(), String> {
+    let label = body.label.as_str();
     // Undeclared, the token is written empty, without an error. A default
     // would do the same on a page that doesn't hold it.
     let token_declared = info
@@ -131,7 +135,13 @@ fn check_reads(label: &str, info: &ComponentInfo, read: &BTreeSet<String>) -> Re
         .iter()
         .any(|arg| arg.name() == CSRF_TOKEN && arg.is_implicit() && arg.default().is_none());
     if read.contains(CSRF_TOKEN) && !token_declared {
-        return Err(tf(error::COMPONENT_CSRF_NOT_DECLARED, &[label]));
+        // The form adds the token itself, and gives its fields no page to read.
+        let message = if body.name.starts_with(IN_A_FORM) {
+            error::COMPONENT_CSRF_IN_FORM
+        } else {
+            error::COMPONENT_CSRF_NOT_DECLARED
+        };
+        return Err(tf(message, &[label]));
     }
 
     let declared: HashSet<String> = info

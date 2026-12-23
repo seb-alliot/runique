@@ -1,0 +1,12 @@
+{# On a group: the accounts it may be handed to. It opens the transfer page (a
+   GET, writing nothing); the gate decides on its POST. #}
+{% component admin.component.transfer_form(transfer: map, @admin_detail_btn_transfer: string) -%}
+{% if transfer.action -%}
+<form method="GET" action="{{ transfer.action }}">
+  <select name="to" class="admin-search__input--sm">
+    {% for receiver in transfer.receivers %}<option value="{{ receiver[0] }}">{{ receiver[1] }}</option>{% endfor %}
+  </select>
+  <button type="submit" class="btn btn-secondary btn-sm">{{ admin_detail_btn_transfer }}</button>
+</form>
+{%- endif %}
+{%- endcomponent admin.component.transfer_form %}

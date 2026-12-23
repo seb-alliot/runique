@@ -1,0 +1,16 @@
+{# Delete, set apart from the page's other actions. #}
+{% component admin.block.detail_danger(
+    delete_url: string,
+    @admin_detail_danger_title: string,
+    @admin_detail_danger_desc: string,
+) -%}
+<div class="admin-card admin-detail__danger">
+  <div class="admin-card__header">
+    <h2 class="admin-card__title">{{ admin_detail_danger_title }}</h2>
+  </div>
+  <div class="admin-card__body">
+    <p class="admin-detail__danger-desc">{{ admin_detail_danger_desc }}</p>
+    {% components %}
+  </div>
+</div>
+{%- endcomponent admin.block.detail_danger %}

@@ -1,0 +1,11 @@
+{# A group's responsable: the pending badge when it waits for one, and for a
+   dirigeant the accounts it may be handed to. #}
+{% component admin.block.detail_transfer(transfer: map, @admin_detail_transfer_title: string) -%}
+<div class="admin-card mt-sm">
+  <div class="admin-card__header">
+    <span class="admin-card__title">{{ admin_detail_transfer_title }}</span>
+    {% if transfer.taken_by %}{{ <admin.component.taken_by_badge taken_by={transfer.taken_by} /> }}{% endif %}
+  </div>
+  {% if transfer.action %}<div class="admin-card__body">{% components %}</div>{% endif %}
+</div>
+{%- endcomponent admin.block.detail_transfer %}

@@ -101,9 +101,27 @@ async fn a_component_that_reads_what_it_does_not_declare_refuses_the_start() {
 
 #[tokio::test]
 #[serial]
-async fn a_component_that_writes_an_undeclared_csrf_token_refuses_the_start() {
+async fn a_component_of_a_form_that_writes_the_csrf_token_refuses_the_start() {
     let source = "{% component form.component.errors(errors) %}{% csrf %}{% endcomponent %}";
     let message = refusal(dev_config(), &[(Field::Errors, source)]).await;
+    assert!(
+        message.contains("`{% csrf %}`") && !message.contains("@csrf_token"),
+        "{message}"
+    );
+}
+
+#[cfg(feature = "admin")]
+#[tokio::test]
+#[serial]
+async fn a_component_of_the_admin_that_writes_the_token_undeclared_refuses_the_start() {
+    let source = "{% component admin.component.badge(...rest) %}{% csrf %}{% endcomponent %}";
+    let result = RuniqueApp::builder(dev_config())
+        .with_database(fresh_db().await)
+        .static_files(|s| s.enabled(false))
+        .with_component(component::admin::Component::Badge, source)
+        .build()
+        .await;
+    let message = result.err().expect("refused").to_string();
     assert!(message.contains("`@csrf_token: string`"), "{message}");
 }
 

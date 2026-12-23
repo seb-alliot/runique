@@ -1,6 +1,5 @@
 {# The values of one filtered column. Each link turns its value on or off, the
-   others kept. The arrows are included by their file, which a project may still
-   replace. #}
+   others kept. #}
 {% component admin.component.filter_group(group: map, @admin_list_filters_clear: string) -%}
 <div class="admin-filter__group" data-filter-col="{{ group.column }}">
   <button class="admin-filter__group-title" type="button" aria-expanded="true">
@@ -20,10 +19,9 @@
       {{ option.value | replace(from="_", to=" ") }}
     </a>
     {% endfor %}
-    {% set pager = group.pager %}
-    {% if pager.prev_qs or pager.next_qs %}
+    {% if group.pager.prev_qs or group.pager.next_qs %}
     <div class="admin-filter__pager">
-      {% include "admin/blocks/list/pager.html" %}
+      {{ <admin.component.pager pager={group.pager} /> }}
     </div>
     {% endif %}
   </div>

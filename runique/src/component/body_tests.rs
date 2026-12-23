@@ -121,10 +121,10 @@ fn every_component_of_a_content_is_checked() {
     assert_eq!(check_with(&content, &[]), not_declared("`zebra`"));
 }
 
-/// Undeclared, or with a default, the token could be empty without an error.
+/// A form adds its token itself: a component it renders has nothing to write.
 #[test]
-fn a_form_declares_the_token_it_writes() {
-    let refused = Err(tf(error::COMPONENT_CSRF_NOT_DECLARED, &[KEY]));
+fn a_component_of_a_form_writes_no_token() {
+    let refused = Err(tf(error::COMPONENT_CSRF_IN_FORM, &[KEY]));
     for params in [
         "errors",
         "errors, ...rest",
@@ -133,13 +133,33 @@ fn a_form_declares_the_token_it_writes() {
     ] {
         assert_eq!(check(params, "{% csrf %}"), refused, "{params}");
     }
-    assert_eq!(
-        check("errors, @csrf_token: string", "<form>{% csrf %}</form>"),
-        Ok(())
-    );
     let files = [("part.html", "{% csrf %}")];
     let included = errors("errors", r#"{% include "part.html" %}"#);
     assert_eq!(check_with(&included, &files), refused);
+}
+
+/// Undeclared, or with a default, the token could be empty without an error.
+#[cfg(feature = "admin")]
+#[test]
+fn a_component_of_the_admin_declares_the_token_it_writes() {
+    use super::admin::Component;
+
+    let check = |params: &str| {
+        let content = format!(
+            "{{% component admin.component.badge({params}) %}}{{% csrf %}}{{% endcomponent %}}"
+        );
+        let mut project = Replacements::default();
+        project.add(Component::Badge.component(), &content);
+        project.check_bodies(&load(&project, &[]))
+    };
+    let refused = Err(tf(
+        error::COMPONENT_CSRF_NOT_DECLARED,
+        &["component::admin::Component::Badge"],
+    ));
+    for params in ["...rest", r#"@csrf_token = "", ...rest"#] {
+        assert_eq!(check(params), refused, "{params}");
+    }
+    assert_eq!(check("@csrf_token: string, ...rest"), Ok(()));
 }
 
 // ── Reading a source ────────────────────────────────────────────────────────

@@ -25,7 +25,5 @@
   "admin_rights_grid_write_failed": "管理者の権限表の書き込みに失敗しました",
   "group_rights_grid_write_failed": "グループの権限表の書き込みに失敗しました",
   "group_transfer_failed": "グループの引き継ぎに失敗しました",
-  "dashboard_counts": "ダッシュボードの件数",
-  "template_key_remove": "管理画面テンプレートのセッションキーを削除",
-  "template_key_insert": "管理画面テンプレートのセッションキーを追加"
+  "dashboard_counts": "ダッシュボードの件数"
 }

@@ -3,7 +3,7 @@ use axum::routing::MethodRouter;
 use tracing::Level;
 
 use crate::{
-    admin::{AdminConfig, builder::site::AdminSite, router::AdminView, template::AdminTemplate},
+    admin::{AdminConfig, builder::site::AdminSite, router::AdminView},
     auth::guard::LoginGuard,
     errors::build::{BuildError, CheckError, CheckReport},
     middleware::{
@@ -78,7 +78,7 @@ fn detail_params_are_filled(path: &str, langs: Option<&SiteLangs>) -> bool {
 /// superuser.
 pub struct AdminStaging {
     /// Resolved admin configuration: route prefix, page size,
-    /// rate limiting, login guard and templates.
+    /// rate limiting and login guard.
     pub config: AdminConfig,
     /// Whether the admin panel is mounted at all.
     pub enabled: bool,
@@ -260,22 +260,6 @@ impl AdminStaging {
     /// Enables the admin panel.
     pub fn enable(mut self) -> Self {
         self.enabled = true;
-        self
-    }
-
-    /// Overrides admin interface templates.
-    ///
-    /// ```rust,ignore
-    /// .with_admin(|a| a
-    ///     .templates(|t| t
-    ///         .with_list("my_theme/list.html")
-    ///         .with_dashboard("my_theme/dashboard.html")
-    ///     )
-    /// )
-    /// ```
-    pub fn templates<F: FnOnce(AdminTemplate) -> AdminTemplate>(mut self, f: F) -> Self {
-        let current = std::mem::take(&mut self.config.templates);
-        self.config.templates = f(current);
         self
     }
 

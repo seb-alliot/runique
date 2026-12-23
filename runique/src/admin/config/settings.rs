@@ -1,15 +1,15 @@
-//! Admin panel configuration: prefix, title, hot reload, and templates.
+//! Admin panel configuration: prefix, title, page sizes and login security.
 use std::sync::Arc;
 
 use crate::{
-    admin::{builder::list::FILTER_PAGE_SIZE, template::AdminTemplate},
+    admin::builder::list::FILTER_PAGE_SIZE,
     auth::{guard::LoginGuard, password::ResetLinkConfig},
     middleware::security::RateLimiter,
 };
 
-/// Configuration for the admin panel: route prefix, branding, hot reload,
-/// template overrides, and per-panel security settings
-/// (rate limiting, login guard).
+/// Configuration for the admin panel: route prefix, branding, page sizes and
+/// the security of its login (rate limiting, login guard). What its pages show
+/// is changed on the builder, by `with_component` and `with_block`.
 pub struct AdminConfig {
     /// Prefix for admin routes (default: "/admin")
     pub prefix: String,
@@ -27,9 +27,6 @@ pub struct AdminConfig {
     /// Entirely enables or disables the `AdminPanel`
     pub enabled: bool,
 
-    /// Admin template overrides (dashboard, login, list, etc.)
-    pub templates: AdminTemplate,
-
     /// Number of entries per page in the list view (default: 10)
     pub page_size: u64,
 
@@ -44,11 +41,6 @@ pub struct AdminConfig {
     /// the builder from `with_password_reset()`. `None` without it: the site
     /// serves no reset page, the admin sends no link.
     pub reset_link: Option<ResetLinkConfig>,
-
-    /// Tera template for the password reset email from the admin.
-    /// Default: "admin/reset_password_email.html"
-    /// Available context: `username`, `email`, `reset_url`
-    pub reset_password_email_template: Option<String>,
 
     /// Display order of resources in the navigation (URL keys).
     /// Unlisted keys appear at the end in their insertion order.
@@ -68,12 +60,10 @@ impl Clone for AdminConfig {
             site_title: self.site_title.clone(),
             view_site_url: self.view_site_url.clone(),
             enabled: self.enabled,
-            templates: self.templates.clone(),
             page_size: self.page_size,
             filter_size: self.filter_size,
             search_max_len: self.search_max_len,
             reset_link: self.reset_link.clone(),
-            reset_password_email_template: self.reset_password_email_template.clone(),
             resource_order: self.resource_order.clone(),
             rate_limiter: self.rate_limiter.clone(),
             login_guard: self.login_guard.clone(),
@@ -88,26 +78,23 @@ impl std::fmt::Debug for AdminConfig {
             .field("site_title", &self.site_title)
             .field("view_site_url", &self.view_site_url)
             .field("enabled", &self.enabled)
-            .field("templates", &self.templates)
             .finish()
     }
 }
 
 impl AdminConfig {
     /// Builds the default admin configuration: prefix `/admin`, 10 rows per
-    /// page, and framework-default templates.
+    /// page.
     pub fn new() -> Self {
         Self {
             prefix: "/admin".to_string(),
             site_title: String::new(),
             view_site_url: None,
             enabled: true,
-            templates: AdminTemplate::new(),
             page_size: 10,
             filter_size: FILTER_PAGE_SIZE,
             search_max_len: 150,
             reset_link: None,
-            reset_password_email_template: None,
             resource_order: Vec::new(),
             rate_limiter: None,
             login_guard: None,
@@ -162,13 +149,6 @@ impl AdminConfig {
     /// Disables the admin panel entirely.
     pub fn disable(mut self) -> Self {
         self.enabled = false;
-        self
-    }
-
-    /// Tera template for the password reset email from the admin.
-    /// Context: `username`, `reset_url` and the `t_*` texts.
-    pub fn reset_password_email_template(mut self, path: &str) -> Self {
-        self.reset_password_email_template = Some(path.to_string());
         self
     }
 

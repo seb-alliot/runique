@@ -116,10 +116,5 @@ pub(crate) async fn create_view(
             },
         },
     )?;
-    req.render(
-        admin
-            .config
-            .templates
-            .page_for(Page::Create, Some(model.templates())),
-    )
+    req.render(Page::Create.template())
 }

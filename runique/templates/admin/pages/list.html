@@ -1,7 +1,7 @@
 {% extends "admin_base.html" %}
 {% block title %}{{ resource.title }}{% endblock %}
 {% block content %}
-  {% block list_header %}{{ <admin.block.list_header resource resource_links total has_entries /> }}{% endblock %}
+  {{ <admin.block.list_header resource resource_links total has_entries /> }}
 
   {% include "admin/list_partial.html" %}
 

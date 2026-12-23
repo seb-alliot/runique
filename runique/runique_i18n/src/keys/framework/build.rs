@@ -15,6 +15,8 @@ pub mod error {
     pub const ADMIN_ACTION_VALUE_TWICE: &str = "framework.build.error.admin_action_value_twice";
     pub const ADMIN_COLUMN_NOT_IN_DISPLAY: &str =
         "framework.build.error.admin_column_not_in_display";
+    pub const ADMIN_COMPONENT_TRIAL_FAILED: &str =
+        "framework.build.error.admin_component_trial_failed";
     pub const ADMIN_FIELD_CANNOT_HOLD_TYPE: &str =
         "framework.build.error.admin_field_cannot_hold_type";
     pub const ADMIN_FIELD_NOT_IN_CUSTOM_FORM: &str =
@@ -24,16 +26,13 @@ pub mod error {
         "framework.build.error.admin_field_not_in_model_form";
     pub const ADMIN_FIELD_READONLY_AND_CREATE_ONLY: &str =
         "framework.build.error.admin_field_readonly_and_create_only";
+    pub const ADMIN_FILE_REPLACED: &str = "framework.build.error.admin_file_replaced";
     pub const ADMIN_LABEL_NOT_IN_FIELDS: &str = "framework.build.error.admin_label_not_in_fields";
     pub const ADMIN_MODEL_INVALID: &str = "framework.build.error.admin_model_invalid";
     pub const ADMIN_MODEL_TWICE: &str = "framework.build.error.admin_model_twice";
     pub const ADMIN_MODEL_TWICE_ACCOUNTS: &str = "framework.build.error.admin_model_twice_accounts";
     pub const ADMIN_MODEL_TWICE_GROUPS: &str = "framework.build.error.admin_model_twice_groups";
-    pub const ADMIN_OVERRIDE_EXTENSION: &str = "framework.build.error.admin_override_extension";
     pub const ADMIN_OVERRIDE_GLOBAL_PAGE: &str = "framework.build.error.admin_override_global_page";
-    pub const ADMIN_OVERRIDE_MISSING: &str = "framework.build.error.admin_override_missing";
-    pub const ADMIN_OVERRIDE_UNKNOWN_VARIABLE: &str =
-        "framework.build.error.admin_override_unknown_variable";
     pub const ADMIN_OVERRIDE_UNSAFE_CHAR: &str = "framework.build.error.admin_override_unsafe_char";
     pub const ADMIN_PREFIX_EMPTY: &str = "framework.build.error.admin_prefix_empty";
     pub const ADMIN_PREFIX_PARAMETER: &str = "framework.build.error.admin_prefix_parameter";
@@ -57,9 +56,6 @@ pub mod error {
         "framework.build.error.admin_secret_column_in_list";
     pub const ADMIN_SECRET_REQUIRED: &str = "framework.build.error.admin_secret_required";
     pub const ADMIN_STYLESHEET_MISSING: &str = "framework.build.error.admin_stylesheet_missing";
-    pub const ADMIN_TEMPLATE_MISSING: &str = "framework.build.error.admin_template_missing";
-    pub const ADMIN_TEMPLATE_UNKNOWN_VARIABLE_HINT: &str =
-        "framework.build.error.admin_template_unknown_variable_hint";
     pub const ADMIN_VIEW_OVERRIDDEN_TWICE: &str =
         "framework.build.error.admin_view_overridden_twice";
     pub const ADMIN_VIEW_REPLACED_TWICE: &str = "framework.build.error.admin_view_replaced_twice";
@@ -79,6 +75,7 @@ pub mod error {
     pub const BLOCK_MARKER: &str = "framework.build.error.block_marker";
     pub const CACHE_CONTROL_INVALID: &str = "framework.build.error.cache_control_invalid";
     pub const CHECK_FAILED: &str = "framework.build.error.check_failed";
+    pub const COMPONENT_CSRF_IN_FORM: &str = "framework.build.error.component_csrf_in_form";
     pub const COMPONENT_CSRF_NOT_DECLARED: &str =
         "framework.build.error.component_csrf_not_declared";
     pub const COMPONENT_DEFINED_TWICE: &str = "framework.build.error.component_defined_twice";
@@ -100,6 +97,7 @@ pub mod error {
     pub const DB_CONNECT_FAILED: &str = "framework.build.error.db_connect_failed";
     pub const DB_MISSING: &str = "framework.build.error.db_missing";
     pub const DB_REQUIRED: &str = "framework.build.error.db_required";
+    pub const DEV_BLOCK_REMOVED: &str = "framework.build.error.dev_block_removed";
     pub const DRIVER_NOT_ENABLED: &str = "framework.build.error.driver_not_enabled";
     pub const EXTERNAL_OUTPUTS_IGNORED: &str = "framework.build.error.external_outputs_ignored";
     pub const LANG_UNKNOWN: &str = "framework.build.error.lang_unknown";
@@ -137,9 +135,6 @@ pub mod hint {
     pub const SECRET_KEY_WEAK: &str = "framework.build.hint.secret_key_weak";
 }
 pub mod label {
-    pub const ADMIN_LIST_FRAGMENT: &str = "framework.build.label.admin_list_fragment";
-    pub const ADMIN_MODEL_PAGE: &str = "framework.build.label.admin_model_page";
-    pub const ADMIN_PAGE: &str = "framework.build.label.admin_page";
     pub const CONTEXT: &str = "framework.build.label.context";
     pub const SUGGESTION: &str = "framework.build.label.suggestion";
 }

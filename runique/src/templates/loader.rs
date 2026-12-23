@@ -23,7 +23,7 @@ pub(crate) struct TemplateLoader;
 /// hashes: for a test that builds its own Tera from Runique's templates.
 #[doc(hidden)]
 pub fn preprocess(content: &str) -> String {
-    TemplateLoader::process_content(content.to_string(), &Integrity::default(), &[])
+    TemplateLoader::process_content(content.to_string(), &Integrity::default())
 }
 
 /// The SRI hashes of the static files, by folder: the project's
@@ -33,15 +33,6 @@ pub fn preprocess(content: &str) -> String {
 pub(crate) struct Integrity {
     pub site: StrMap,
     pub runique: StrMap,
-}
-
-/// A block the developer replaced: what `{% dev_block "<name>" %}` becomes,
-/// in place of the include of Runique's template for it.
-#[doc(hidden)]
-#[derive(Debug, Clone, Default)]
-pub struct BlockDispatch {
-    pub name: String,
-    pub content: String,
 }
 
 impl TemplateLoader {
@@ -55,18 +46,6 @@ impl TemplateLoader {
         Self::init_with_integrity(config, url_registry).map(|(tera, _)| tera)
     }
 
-    /// Runique's templates and the developer's, with no admin block replaced:
-    /// what Runique's own admin pages read, for the override check.
-    #[cfg(feature = "admin")]
-    pub(crate) fn load_without_replacements(
-        config: &RuniqueConfig,
-        url_registry: ARlockmap,
-    ) -> Result<Tera, Box<dyn Error>> {
-        let mut config = config.clone();
-        config.block_dispatch.clear();
-        Self::load(&config, url_registry, &Integrity::default())
-    }
-
     /// Runique's templates alone, nothing replaced: the signatures its own
     /// components have.
     pub(crate) fn load_runique_only(
@@ -74,7 +53,6 @@ impl TemplateLoader {
         url_registry: ARlockmap,
     ) -> Result<Tera, Box<dyn Error>> {
         let mut config = config.clone();
-        config.block_dispatch.clear();
         config.components = Replacements::default();
         config.static_files.templates_dir.clear();
         Self::load(&config, url_registry, &Integrity::default())
@@ -130,17 +108,13 @@ impl TemplateLoader {
 
         static_tera::register_integrity_filter(&mut tera, integrity_map.site.clone());
 
-        // 3. Runique's templates, the admin's with their block includes
-        //    rewritten, then the developer's (WITH preprocess). One batch:
-        //    Tera checks every include once all are in, so a rewritten include
-        //    naming a developer's template resolves.
-        let mut all_templates =
-            Self::internal_templates(integrity_map, &config.block_dispatch, &config.components)?;
+        // 3. Runique's templates, then the developer's (WITH preprocess). One
+        //    batch: Tera checks every include and every call once all are in.
+        let mut all_templates = Self::internal_templates(integrity_map, &config.components)?;
         let internal_loaded = all_templates.len();
         // The project's own components, called by the blocks it composed.
         all_templates.extend(config.components.own_components().map(|(name, content)| {
-            let content =
-                Self::process_content(content.to_string(), integrity_map, &config.block_dispatch);
+            let content = Self::process_content(content.to_string(), integrity_map);
             (name.to_string(), content)
         }));
 
@@ -161,9 +135,9 @@ impl TemplateLoader {
                         component::refuse_file(&name, &entry)?;
 
                         let content = std::fs::read_to_string(&entry)?;
+                        component::refuse_dev_block(&content, &entry)?;
 
-                        let processed =
-                            Self::process_content(content, integrity_map, &config.block_dispatch);
+                        let processed = Self::process_content(content, integrity_map);
 
                         all_templates.push((name, processed));
                     }
@@ -198,29 +172,7 @@ impl TemplateLoader {
     }
 
     /// Applies all Runique transformations on a template content
-    fn process_content(
-        mut content: String,
-        integrity_map: &Integrity,
-        blocks: &[BlockDispatch],
-    ) -> String {
-        // A block the developer may replace, by its name: what he declared
-        // for it, else Runique's template (written before Tera reads it, Tera
-        // naming an include once). An unknown name stays, refused by Tera.
-        content = DEV_BLOCK_REGEX
-            .replace_all(&content, |caps: &Captures| {
-                let name = &caps["name"];
-                match blocks.iter().find(|b| b.name == name) {
-                    Some(block) => same_line_count(&caps[0], block.content.clone()),
-                    None => match admin_block(name) {
-                        Some(path) => {
-                            same_line_count(&caps[0], format!(r#"{{% include "{path}" %}}"#))
-                        }
-                        None => caps[0].to_string(),
-                    },
-                }
-            })
-            .to_string();
-
+    fn process_content(mut content: String, integrity_map: &Integrity) -> String {
         // Simple replacements (Runique DSL)
         content = content.replace("{% csrf %}", r#"{% include "csrf.html" %}"#);
         content = content.replace("{% messages %}", r#"{% include "message.html" %}"#);
@@ -310,34 +262,31 @@ impl TemplateLoader {
     }
 
     /// The HTML templates embedded in the Runique binary (WITH preprocess),
-    /// each `{% dev_block %}` written from `blocks`, each component the project
-    /// replaced taken from `replaced`, and each block of components written
-    /// from it: refused when a component can't take what its block gives.
+    /// each component the project replaced taken from `components`, and each
+    /// block of components written from it: refused when a component can't take
+    /// what its block gives.
     ///
     /// Returned to be added in the same single batch as the developer's:
     /// Tera 2 resolves `{% include %}` and `{% extends %}` when a template is
     /// added, so templates added one by one reject any whose dependency comes
-    /// later (`debug.html` includes six partials declared after it), and a
-    /// `{% dev_block %}` naming a developer's template needs his in the set.
+    /// later (`debug.html` includes six partials declared after it).
     fn internal_templates(
         integrity_map: &Integrity,
-        blocks: &[BlockDispatch],
-        replaced: &Replacements,
+        components: &Replacements,
     ) -> Result<Vec<(String, String)>, String> {
-        let components = replaced.written()?;
+        let components = components.written()?;
         Ok(SIMPLE_TEMPLATES
             .iter()
             .chain(ERROR_CORPS.iter())
             .chain(AUTH_TEMPLATES.iter())
             .chain(LOADED_ADMIN_TEMPLATES.iter())
-            .map(|(name, content)| (*name, content.to_string()))
-            .chain(components.into_iter().map(|(c, content)| (c.name, content)))
-            .map(|(name, content)| {
-                (
-                    name.to_string(),
-                    Self::process_content(content, integrity_map, blocks),
-                )
-            })
+            .map(|(name, content)| (name.to_string(), content.to_string()))
+            .chain(
+                components
+                    .into_iter()
+                    .map(|written| (written.name, written.content)),
+            )
+            .map(|(name, content)| (name, Self::process_content(content, integrity_map)))
             .collect())
     }
 }
@@ -352,7 +301,7 @@ mod process_content_tests {
     use crate::utils::aliases::StrMap;
 
     fn process(src: &str) -> String {
-        TemplateLoader::process_content(src.to_string(), &super::Integrity::default(), &[])
+        TemplateLoader::process_content(src.to_string(), &super::Integrity::default())
     }
 
     fn with_runique(path: &str) -> super::Integrity {
@@ -421,7 +370,6 @@ mod process_content_tests {
         let out = TemplateLoader::process_content(
             r#"<link href="{% runique_static "css/a.css" %}">"#.to_string(),
             &with_runique("css/a.css"),
-            &[],
         );
         assert!(
             out.contains(r#"{{ "css/a.css" | runique_static }}"#),
@@ -440,38 +388,8 @@ mod process_content_tests {
         let out = TemplateLoader::process_content(
             r#"<link href="{% static "css/a.css" %}">"#.to_string(),
             &with_runique("css/a.css"),
-            &[],
         );
         assert!(!out.contains("integrity"), "{out}");
-    }
-
-    /// A replaceable block is Runique's include, or the developer's dispatch
-    /// when he replaced it; the other blocks stay Runique's.
-    #[test]
-    fn a_dev_block_is_runiques_unless_replaced() {
-        let src = r#"{% dev_block "list_table" %}|{% dev_block "sidebar" %}"#;
-        let plain = process(src);
-        assert_eq!(
-            plain,
-            r#"{% include "admin/blocks/list/table.html" %}|{% include "admin/blocks/layout/sidebar.html" %}"#
-        );
-        let replaced = TemplateLoader::process_content(
-            src.to_string(),
-            &super::Integrity::default(),
-            &[super::BlockDispatch {
-                name: "list_table".into(),
-                content: r#"{% include "mine.html" %}"#.into(),
-            }],
-        );
-        assert_eq!(
-            replaced,
-            r#"{% include "mine.html" %}|{% include "admin/blocks/layout/sidebar.html" %}"#
-        );
-        assert_eq!(
-            process(r#"{% dev_block "nope" %}"#),
-            r#"{% dev_block "nope" %}"#,
-            "left for Tera to refuse"
-        );
     }
 
     #[test]
@@ -688,34 +606,6 @@ mod process_content_tests {
     #[test]
     fn the_missing_lines_go_inside_the_closing_delimiter() {
         assert_eq!(process("{%\n form.f %}"), "{{ f | form \n}}");
-        assert_eq!(
-            process("{% dev_block \"list_table\"\n %}"),
-            "{% include \"admin/blocks/list/table.html\" \n%}"
-        );
-    }
-
-    /// A replaced block is written by Runique (`assemble::dispatch_of`), on one
-    /// line: a marker over several keeps the lines after it.
-    #[test]
-    fn a_replaced_block_over_several_lines_keeps_the_lines_after_it() {
-        let block = super::BlockDispatch {
-            name: "list_table".to_string(),
-            content: r#"{% if resource.key == "a" %}{% include "a.html" %}{% else %}{% include "b.html" %}{% endif %}"#
-                .to_string(),
-        };
-        let src = "{% dev_block \"list_table\"\n %}\nok";
-        let out = TemplateLoader::process_content(
-            src.to_string(),
-            &super::Integrity::default(),
-            std::slice::from_ref(&block),
-        );
-        assert_eq!(
-            out,
-            format!(
-                "{}\nok",
-                block.content.replace("{% endif %}", "{% endif \n%}")
-            )
-        );
     }
 
     /// The padding renders nothing: the page is the same as with the tag on

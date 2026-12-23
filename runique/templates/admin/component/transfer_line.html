@@ -1,0 +1,18 @@
+{# A right at stake in a transfer. The box is the badge: full green when kept
+   (the receiver gets the right), empty red when lost; CSS alone switches the
+   label. It belongs to the form below by its id. #}
+{% component admin.component.transfer_line(
+    line: map,
+    to: string,
+    @admin_transfer_gained_right: string,
+    @admin_transfer_lost_right: string,
+) -%}
+<li>
+  <label class="admin-transfer__line">
+    <input type="checkbox" class="admin-transfer__keep" name="{{ line.name }}" value="1" form="transfer-form"{% if line.kept %} checked{% endif %}{% if not line.keepable %} disabled{% endif %}>
+    <span>{{ line.table }} — {{ line.right }}</span>
+    <span class="admin-transfer__gained-right">{{ admin_transfer_gained_right }} {{ to }}</span>
+    <span class="admin-transfer__lost-right">{{ admin_transfer_lost_right }}</span>
+  </label>
+</li>
+{%- endcomponent admin.component.transfer_line %}

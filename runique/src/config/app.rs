@@ -9,7 +9,6 @@ use crate::{
     log::RuniqueLog,
     middleware::{MiddlewareConfig, lang::SiteLangs},
     security::password::PasswordConfig,
-    templates::loader::BlockDispatch,
 };
 
 /// Aggregated global configuration: server, middleware, security, passwords, static files.
@@ -35,12 +34,6 @@ pub struct RuniqueConfig {
     /// The language of the site, as the code asked for it (`.with_lang("fr")`).
     /// `None` follows `LANG` in the `.env`, then English.
     pub lang: Option<String>,
-    /// The admin blocks the developer replaced, served in place of Runique's
-    /// whenever Tera loads the templates, the debug reload included. Set by
-    /// the builder, never by hand.
-    #[doc(hidden)]
-    #[serde(skip)]
-    pub block_dispatch: Vec<BlockDispatch>,
     /// The components the project replaced and the blocks it composed, served
     /// in place of Runique's whenever Tera loads the templates. Filled by
     /// `.with_component(…)` and `.with_block(…)` only.
@@ -85,7 +78,6 @@ impl RuniqueConfig {
             debug: debug_from(std::env::var("DEBUG").ok().as_deref()),
             dev: dev_from(runique_env.as_deref()),
             timezone: std::env::var("TIME_ZONE").unwrap_or_else(|_| "UTC".to_string()),
-            block_dispatch: Vec::new(),
             components: Replacements::default(),
             site_langs: None,
             log: RuniqueLog::default(),

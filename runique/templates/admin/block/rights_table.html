@@ -1,0 +1,32 @@
+{# One table of the grid: its table rights, then a line per column. Every box has
+   its label: shown on mobile, read out on desktop where the header names the
+   column. #}
+{% component admin.block.rights_table(
+    table: map,
+    @admin_rights_th_column: string,
+    @admin_rights_col_read: string,
+    @admin_rights_col_create: string,
+    @admin_rights_col_update: string,
+) {"css": "css/admin/blocks/rights.css", "loop": "column"} -%}
+<div class="admin-card mt-sm admin-rights__card" id="rights-{{ table.key }}">
+  <div class="admin-card__header">
+    <span class="admin-card__title">{{ table.title }}</span>
+  </div>
+  <div class="admin-card__body">
+    <div class="admin-rights__table">
+      {% for right in table.table %}{{ <admin.component.rights_box box={right[1]} label={right[0]} /> }}{% endfor %}
+    </div>
+    {% if table.columns %}
+    <div class="admin-rights__columns" role="table">
+      <div class="admin-rights__row admin-rights__row--head" role="row">
+        <span role="columnheader">{{ admin_rights_th_column }}</span>
+        <span role="columnheader">{{ admin_rights_col_read }}</span>
+        <span role="columnheader">{{ admin_rights_col_create }}</span>
+        <span role="columnheader">{{ admin_rights_col_update }}</span>
+      </div>
+      {% for column in table.columns %}{% components %}{% endfor %}
+    </div>
+    {% endif %}
+  </div>
+</div>
+{%- endcomponent admin.block.rights_table %}

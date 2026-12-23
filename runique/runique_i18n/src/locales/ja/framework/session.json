@@ -3,7 +3,6 @@
     "read_account": "セッションからログイン中のアカウントを読み取り",
     "read_version": "セッションのバージョンを読み取り",
     "read_flash": "セッションからフラッシュメッセージを読み取り",
-    "read_dashboard_template": "セッションから選択中のダッシュボードテンプレートを読み取り",
     "decode_user_memory": "セッションの user_id をデコード（メモリから読み込み）",
     "decode_user_db": "セッションの user_id をデコード（データベースから読み込み）",
     "auth_session_ttl_set_raced_build": "起動時に認証済みセッションの TTL が同時に設定されました — 最初の値を使います",

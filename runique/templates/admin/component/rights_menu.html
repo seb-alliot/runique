@@ -1,0 +1,14 @@
+{# The tables of the grid, in a menu above it on a narrow screen: the links of
+   `rights_toc`. #}
+{% component admin.component.rights_menu(
+    tables: array,
+    @admin_rights_go_to_table: string,
+    @admin_rights_toc: string,
+) -%}
+<details class="admin-rights__menu">
+  <summary class="btn btn-secondary btn-sm">{{ admin_rights_go_to_table }}</summary>
+  <nav class="admin-rights__links" aria-label="{{ admin_rights_toc }}">
+    {% for table in tables %}<a href="#rights-{{ table.key }}">{{ table.title }}</a>{% endfor %}
+  </nav>
+</details>
+{%- endcomponent admin.component.rights_menu %}

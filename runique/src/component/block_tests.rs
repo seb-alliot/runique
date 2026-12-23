@@ -27,12 +27,10 @@ enum Sample {
 fn page(name: &str) -> Option<Implicit> {
     match name {
         "csrf_token" => Some(Implicit {
-            arg_type: ComponentArgType::String,
-            every_page: true,
+            arg_type: Some(ComponentArgType::String),
         }),
         "nav" => Some(Implicit {
-            arg_type: ComponentArgType::Map,
-            every_page: false,
+            arg_type: Some(ComponentArgType::Map),
         }),
         _ => None,
     }
@@ -404,18 +402,14 @@ fn a_typed_parameter_is_not_given_a_value_that_may_be_none() {
 }
 
 #[test]
-fn what_a_component_of_the_project_reads_from_the_page_has_a_default() {
-    for params in ["@guild", "@nav: map"] {
-        let name = if params == "@guild" {
-            "`guild`"
-        } else {
-            "`nav`"
-        };
-        assert_eq!(
-            with_params(params),
-            tf(error::COMPONENT_PARAM_NOT_PASSED, &["shop.x", name])
-        );
-    }
+fn what_no_page_holds_has_a_default() {
+    assert_eq!(
+        with_params("@guild"),
+        tf(error::COMPONENT_PARAM_NOT_PASSED, &["shop.x", "`guild`"])
+    );
+    let content = "{% component shop.x(@nav: map, @guild = none) %}{% endcomponent %}";
+    let project = composed(vec![(Sample::Bar, vec![own("shop.x", content)])]);
+    assert!(written(&project).is_ok());
     assert_eq!(
         with_params("@csrf_token: map"),
         tf(

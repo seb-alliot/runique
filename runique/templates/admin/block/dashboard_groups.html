@@ -1,0 +1,16 @@
+{# The signed-in account's groups, read only. Shown to anyone in a group. #}
+{% component admin.block.dashboard_groups(
+    my_groups: array,
+    @admin_dashboard_my_groups_title: string,
+) {"loop": "group"} -%}
+{% if my_groups -%}
+<div class="admin-card mt-sm" data-my-groups>
+  <div class="admin-card__header">
+    <h2 class="admin-card__title">{{ admin_dashboard_my_groups_title }}</h2>
+  </div>
+  <div class="admin-card__body">
+    {% for group in my_groups %}{% components %}{% endfor %}
+  </div>
+</div>
+{%- endif %}
+{%- endcomponent admin.block.dashboard_groups %}

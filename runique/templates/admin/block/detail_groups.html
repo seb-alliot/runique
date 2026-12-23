@@ -1,0 +1,8 @@
+{% component admin.block.detail_groups(memberships: map, @admin_detail_groups_title: string) {"css": "css/admin/blocks/rights.css"} -%}
+<div class="admin-card mt-sm">
+  <div class="admin-card__header">
+    <span class="admin-card__title">{{ admin_detail_groups_title }}</span>
+  </div>
+  <div class="admin-card__body">{% components %}</div>
+</div>
+{%- endcomponent admin.block.detail_groups %}

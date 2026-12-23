@@ -1,0 +1,16 @@
+{# The form of the grid, a table after the other. Its token is in the frame:
+   no composition can take it out. #}
+{% component admin.block.rights_grid(
+    tables: array,
+    form_action: string,
+    form_fields: map,
+    cancel_url: string,
+    @admin_rights_btn_cancel: string,
+    @admin_rights_btn_save: string,
+) {"loop": "table"} -%}
+<form method="POST" action="{{ form_action }}" class="admin-rights__form">
+  {{ form_fields.html }}
+  {% for table in tables %}{% components %}{% endfor %}
+  {{ <admin.component.form_actions cancel_url cancel_label={admin_rights_btn_cancel} submit_label={admin_rights_btn_save} class="mt-sm" /> }}
+</form>
+{%- endcomponent admin.block.rights_grid %}

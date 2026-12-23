@@ -1,0 +1,10 @@
+{# The form's fields as Runique renders them, its token and its name included. #}
+{% component admin.component.form_fields(form_fields: map, no_fields_label: string = "") -%}
+<div class="form-grid">
+  {% if form_fields.html %}
+    {{ form_fields.html }}
+  {% else %}
+    <p>{{ no_fields_label }}</p>
+  {% endif %}
+</div>
+{%- endcomponent admin.component.form_fields %}

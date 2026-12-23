@@ -57,7 +57,8 @@ pub fn config(admin: AdminStaging) -> AdminStaging {
         ])
         // Other staging declarations, left at their defaults here:
         //   .no_robots_txt()    — stop serving the admin's robots.txt
-        //   .templates(|t| …)   — replace admin pages or blocks site-wide
+        // What the pages show is changed on the application's builder, with
+        // `.with_component(…)` and `.with_block(…)`.
         .site(site)
 }
 

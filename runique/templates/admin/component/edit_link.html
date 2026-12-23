@@ -1,0 +1,3 @@
+{% component admin.component.edit_link(actions: map, @admin_detail_btn_edit: string) -%}
+{% if actions.edit %}{{ <admin.component.button href={actions.edit} label={admin_detail_btn_edit} kind="primary" class="btn-sm" /> }}{% endif %}
+{%- endcomponent admin.component.edit_link %}

@@ -1,0 +1,18 @@
+{# The models of the admin, one card each. #}
+{% component admin.block.dashboard_resources(
+    cards: array,
+    @admin_dashboard_card_resources: string,
+) {"css": "css/admin/blocks/dashboard.css", "loop": "resource"} -%}
+{% if cards -%}
+<div class="admin-card admin-card--flat">
+  <div class="admin-card__header">
+    <h2 class="admin-card__title">{{ admin_dashboard_card_resources }}</h2>
+  </div>
+  <div class="admin-card__body">
+    <div class="admin-stats__grid">
+      {% for resource in cards %}{% components %}{% endfor %}
+    </div>
+  </div>
+</div>
+{%- endif %}
+{%- endcomponent admin.block.dashboard_resources %}

@@ -3,7 +3,6 @@
     "read_account": "lecture du compte connecté dans la session",
     "read_version": "lecture de la version de la session",
     "read_flash": "lecture des messages flash dans la session",
-    "read_dashboard_template": "lecture du gabarit de tableau de bord choisi dans la session",
     "decode_user_memory": "décodage du user_id de la session (chargement depuis la mémoire)",
     "decode_user_db": "décodage du user_id de la session (chargement depuis la base)",
     "auth_session_ttl_set_raced_build": "durée de session authentifiée fixée deux fois en concurrence au démarrage — la première valeur est conservée",

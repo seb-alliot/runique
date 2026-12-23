@@ -12,12 +12,12 @@ use super::{
     list::{ListConfig, ListQuery, TOTAL},
 };
 use crate::{
-    admin::template::ModelTemplates,
     auth::{
         gate::{Authorized, Guarded, List, View},
         meta::ModelMeta,
         permissions::rights::ColumnRights,
     },
+    component::{BlockEntry, BlockKey, ComponentKey, Part, Replacements},
     forms::{FormEntity, RuniqueForm, constants::FORM_NAME_KEY, form::Forms},
     security::constants::CSRF_TOKEN_KEY,
     utils::{aliases::ADb, by_field_name, has_several_keys, key_fields, with_primary_key},
@@ -50,8 +50,8 @@ pub struct ModelAdmin<E: ModelMeta, F = <E as ModelMeta>::Form> {
     pub form: FormConfig<E>,
     /// The model's name in the admin, when set with `title()`.
     pub(super) title: Option<String>,
-    /// Its pages, or blocks of them, replaced for this model only.
-    pub(super) templates: ModelTemplates,
+    /// The components replaced, and the blocks composed, on its pages only.
+    pub(super) components: Replacements,
     /// `F` was given to `with_form`: its fields are held to the model at boot.
     pub(super) custom_form: bool,
     /// The form the create and edit pages build: `F`.
@@ -119,7 +119,7 @@ impl<E: ModelMeta> Default for ModelAdmin<E> {
             list: ListConfig::default(),
             form: FormConfig::default(),
             title: None,
-            templates: Default::default(),
+            components: Replacements::default(),
             custom_form: false,
             form_type: PhantomData,
         }
@@ -152,7 +152,7 @@ where
             list: self.list,
             form: self.form,
             title: self.title,
-            templates: self.templates,
+            components: self.components,
             custom_form: true,
             form_type: PhantomData,
         }
@@ -185,10 +185,22 @@ where
         self
     }
 
-    /// Replaces this model's pages, or blocks of them (their HTML, their
-    /// stylesheet), over the global replacements.
-    pub fn templates(mut self, t: impl FnOnce(ModelTemplates) -> ModelTemplates) -> Self {
-        self.templates = t(self.templates);
+    /// Replaces a component of Runique, or the frame of a block, on this
+    /// model's pages only, over what the builder's `with_component` says for
+    /// every model. The start is refused if none of its pages shows it.
+    ///
+    /// ```rust,ignore
+    /// .with_component(admin::Component::ListCard, include_str!("../components/note_card.html"))
+    /// ```
+    pub fn with_component(mut self, key: impl ComponentKey, content: &str) -> Self {
+        self.components.add(key.component(), content);
+        self
+    }
+
+    /// Changes the components a block is made of, on this model's pages only:
+    /// the builder's `with_block`, for one model.
+    pub fn with_block(mut self, key: impl BlockKey, parts: Vec<Part>) -> Self {
+        self.components.compose(BlockEntry::of(key), parts);
         self
     }
 

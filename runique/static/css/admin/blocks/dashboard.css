@@ -1,4 +1,4 @@
-/* The dashboard page's resources grid (`admin/blocks/dashboard/table.html`):
+/* The dashboard page's resources grid (`admin/block/dashboard_resources.html`):
    one stat-card per registered resource, the whole card a link to its
    list: label + count, list hint in the footer.
    Mobile-first: one card per line, then as many as fit (cards a little

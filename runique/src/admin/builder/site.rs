@@ -8,7 +8,7 @@ use super::{
     registered::{HistoryScope, RegisteredModel},
 };
 use crate::{
-    admin::{router::AdminView, template::ModelTemplates},
+    admin::router::AdminView,
     auth::{current_user::CurrentUser, meta::ModelMeta, user},
     forms::{FormEntity, RuniqueForm},
     middleware::lang::SiteLangs,
@@ -91,9 +91,9 @@ fn default_groups() -> ModelAdmin<crate::auth::permissions::group::Entity> {
 }
 
 impl AdminSite {
-    /// Each model's key and its replaced pages and blocks.
-    pub(crate) fn model_templates(&self) -> Vec<(&'static str, &ModelTemplates)> {
-        self.all().map(|m| (m.key(), m.templates())).collect()
+    /// The key of the accounts, the framework's or the project's.
+    pub(crate) fn accounts_key(&self) -> &'static str {
+        self.accounts.key()
     }
 
     /// The framework's models, then the project's: every model served.
@@ -510,6 +510,7 @@ mod tests {
         assert_eq!(readable("doc_page"), "Doc page");
         assert_eq!(readable("users"), "Users");
         assert_eq!(readable("test_all_fields"), "Test all fields");
+        assert_eq!(readable("état_civil"), "État civil");
         assert_eq!(readable(""), "");
     }
 

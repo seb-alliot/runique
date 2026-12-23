@@ -1,19 +1,8 @@
 {% extends "admin_base.html" %}
 {% block title %}{{ admin_base_history }}{% endblock %}
 {% block content %}
-  {% block history_header %}
   {{ <admin.component.page_header title={admin_base_history} subtitle={admin_history_subtitle} /> }}
-  {% endblock %}
-  {% block history_filters %}{% dev_block "history_filters" %}{% endblock %}
-  {% block history_table %}{% dev_block "history_table" %}{% endblock %}
-  {% block history_pagination %}
-  {% if total_pages > 1 %}
-  <div class="admin-pagination">
-    {% set qs = "&resource=" ~ (filter_resource | urlencode) ~ "&action=" ~ (filter_action | urlencode) ~ "&object=" ~ (filter_object | urlencode) ~ "&user=" ~ (filter_user | urlencode) %}
-    {% if page > 1 %}<a href="?page={{ page - 1 }}{{ qs }}" class="btn btn-sm btn-secondary">&laquo;</a>{% endif %}
-    <span class="admin-pagination__info">{{ page }} / {{ total_pages }}</span>
-    {% if page < total_pages %}<a href="?page={{ page + 1 }}{{ qs }}" class="btn btn-sm btn-secondary">&raquo;</a>{% endif %}
-  </div>
-  {% endif %}
-  {% endblock %}
+  {{ <admin.block.history_filters history_filters={filters} /> }}
+  {{ <admin.block.history_table entries /> }}
+  {% if pager.page_count > 1 %}{{ <admin.component.pager pager htmx={false} /> }}{% endif %}
 {% endblock %}

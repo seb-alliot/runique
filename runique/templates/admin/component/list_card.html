@@ -1,8 +1,7 @@
 {# One row of the list, as a card. The header holds the key, the first column as
    the title (an account's rank beside it) and every yes/no column as a badge;
    the other columns follow, label left, value right; the footer keeps the row's
-   page, its edit and, on desktop, its delete in reach. A body, when it has one,
-   takes the place of the row's menu. #}
+   page, its edit and, on desktop, its delete in reach. #}
 {% component admin.component.list_card(
     entry: map,
     columns: array,
@@ -32,7 +31,7 @@
     {% endif %}{% endfor %}
     {% if entry.taken_by %}{{ <admin.component.taken_by_badge taken_by={entry.taken_by} /> }}{% endif %}
     <div class="admin-list__card-actions admin-table__td-actions">
-      {% if body %}{{ body }}{% else %}{{ <admin.component.row_menu entry resource_links return_qs /> }}{% endif %}
+      {{ <admin.component.row_menu entry resource_links return_qs /> }}
     </div>
   </div>
   <div class="admin-list__card-body">

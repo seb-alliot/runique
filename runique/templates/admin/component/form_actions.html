@@ -1,0 +1,12 @@
+{# Cancel, or send the form. #}
+{% component admin.component.form_actions(
+    cancel_url: string,
+    cancel_label: string,
+    submit_label: string,
+    class: string = "",
+) -%}
+<div class="admin-form__actions{% if class %} {{ class }}{% endif %}">
+  {{ <admin.component.button href={cancel_url} label={cancel_label} /> }}
+  <button type="submit" class="btn btn-primary">{{ submit_label }}</button>
+</div>
+{%- endcomponent admin.component.form_actions %}

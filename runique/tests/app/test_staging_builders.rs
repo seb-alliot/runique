@@ -23,8 +23,7 @@ fn admin_staging_builders_keep_every_setting() {
         .page_size(7)
         .view_site_url("https://site.example")
         .resource_order(["users", "posts"])
-        .with_login_guard(LoginGuard::new().max_attempts(3))
-        .templates(|t| t.with_list("theme/list.html"));
+        .with_login_guard(LoginGuard::new().max_attempts(3));
 
     assert_eq!(
         a.config.site_title, "Back-office",
@@ -42,7 +41,6 @@ fn admin_staging_builders_keep_every_setting() {
         a.config.login_guard.as_ref().map(|g| g.max_attempts),
         Some(3)
     );
-    assert_eq!(a.config.templates.list.resolve(), "theme/list.html");
 }
 
 /// `filter_size` and `search_max_len` return the staging they were called on,

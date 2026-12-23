@@ -1,0 +1,20 @@
+{# One of the account's groups, and what it lets the account do, table by table. #}
+{% component admin.component.group_card(
+    group: map,
+    @admin_dashboard_my_groups_staff: string,
+    @admin_dashboard_my_groups_none: string,
+) -%}
+<div class="mt-sm">
+  <strong>{{ group.name }}</strong>
+  {% if group.staff %}{{ <admin.component.badge label={admin_dashboard_my_groups_staff} kind="blue" /> }}{% endif %}
+  {% if group.rights %}
+  <ul>
+    {% for right in group.rights %}
+    <li><span class="admin-text--muted">{{ right.table }} :</span> {{ right.rights }}</li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="admin-text--muted">{{ admin_dashboard_my_groups_none }}</p>
+  {% endif %}
+</div>
+{%- endcomponent admin.component.group_card %}

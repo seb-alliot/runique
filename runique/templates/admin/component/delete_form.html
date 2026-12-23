@@ -1,0 +1,8 @@
+{# Confirmed in the page's modal, then posted; the gate decides again on the POST. #}
+{% component admin.component.delete_form(
+    delete_url: string,
+    @admin_detail_btn_delete: string,
+    @admin_detail_confirm_delete: string,
+) -%}
+{{ <admin.component.action_form action={delete_url} form_name="admin_delete" label={admin_detail_btn_delete} class="btn btn-danger btn-sm" confirm={admin_detail_confirm_delete} /> }}
+{%- endcomponent admin.component.delete_form %}
