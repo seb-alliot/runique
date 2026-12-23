@@ -536,8 +536,9 @@ fn a_replacement_is_served_escaped_and_the_others_stay_runiques() {
     check(&[(Field::Text, MINE)]).unwrap();
     let tera = Arc::new(load(&replaced(&[(Field::Text, MINE)])));
     let mut field = TextField::text("t");
-    field.set_value("<b>");
-    assert_eq!(field.render(&tera).unwrap(), "<mine text>&lt;b&gt;</mine>");
+    // A tag would be stripped by the field before the render: a quote is kept.
+    field.set_value("a\"b");
+    assert_eq!(field.render(&tera).unwrap(), "<mine text>a&quot;b</mine>");
     let mut secret = TextField::password("p");
     secret.set_value("secret");
     assert_eq!(secret.render(&tera).unwrap(), "<mine password></mine>");

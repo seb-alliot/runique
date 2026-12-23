@@ -11,7 +11,7 @@
     <label for="id_{{ form.name }}-{{ field.name }}" class="field-label{% if field.error %} field-error{% endif %}">
         {{ field.label }}
         {% if field.is_required.choice %}
-            <span class="field-required text-danger"aria-hidden="true">*</span>
+            <span class="field-required text-danger" aria-hidden="true">*</span>
         {% endif %}
     </label>
     {% endif %}
