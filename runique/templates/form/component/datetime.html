@@ -1,7 +1,25 @@
+{% component form.component.datetime(
+    field: map,
+    form: map,
+    readonly: map,
+    disabled: map,
+    min_date: string = none,
+    max_date: string = none,
+    min_time: string = none,
+    max_time: string = none,
+    min_datetime: string = none,
+    max_datetime: string = none,
+    min_seconds: integer = none,
+    max_seconds: integer = none,
+    field_hint: string = none,
+) -%}
 <div class="form-field datetime-field">
     {% if field.label %}
     <label for="id_{{ form.name }}-{{ field.name }}" class="field-label{% if field.error %} field-error{% endif %}">
         {{ field.label }}
+        {% if field.is_required.choice %}
+            <span class="field-required text-danger"aria-hidden="true">*</span>
+        {% endif %}
     </label>
     {% endif %}
 
@@ -19,8 +37,8 @@
         {% if max_time %}max="{{ max_time }}"{% endif %}
         {% if min_datetime %}min="{{ min_datetime }}"{% endif %}
         {% if max_datetime %}max="{{ max_datetime }}"{% endif %}
-        {% if min_seconds %}min="{{ min_seconds }}"{% endif %}
-        {% if max_seconds %}max="{{ max_seconds }}"{% endif %}
+        {% if min_seconds is not none %}min="{{ min_seconds }}"{% endif %}
+        {% if max_seconds is not none %}max="{{ max_seconds }}"{% endif %}
         {% if readonly.choice %}readonly{% endif %}
         {% if disabled.choice %}disabled{% endif %}
         {% if field.type_field == "number" %}step="1"{% endif %}
@@ -28,11 +46,12 @@
         {% for key, value in field.html_attributes %}{{ key }}="{{ value }}" {% endfor %}
     >
 
-    {% if field.type_field == "number" and min_seconds %}
-    <span class="field-helper-text">Durée en secondes</span>
+    {% if field_hint %}
+    <span class="field-helper-text">{{ field_hint }}</span>
     {% endif %}
 
     {% if field.error %}
     <span class="field-error-message">{{ field.error }}</span>
     {% endif %}
 </div>
+{%- endcomponent form.component.datetime %}

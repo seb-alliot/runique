@@ -1225,7 +1225,7 @@ mod upload_chain_tests {
         form.finalize().await.expect("finalize");
         form.publish_uploads().await.expect("publish");
         form.complete_uploads().await;
-        form.fields["doc"].value().to_string()
+        form.fields()["doc"].value().to_string()
     }
 
     async fn send(req: Request<Body>) -> String {
@@ -1295,7 +1295,7 @@ mod upload_chain_tests {
         let mut form = Forms::new("csrf");
         form.field(&crate::forms::fields::TextField::text("title"));
         form.fill(&data, axum::http::Method::POST);
-        form.fields["title"].value().to_string()
+        form.fields()["title"].value().to_string()
     }
 
     // A file part sent under a text field's name: the field must not take the

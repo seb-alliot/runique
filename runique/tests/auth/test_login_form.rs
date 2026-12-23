@@ -37,15 +37,15 @@ fn login_form() -> LoginAdmin {
 fn test_register_fields_cree_username_et_password() {
     let mut form = Forms::new("csrf_token");
     LoginAdmin::register_fields(&mut form);
-    assert!(form.fields.contains_key("username"));
-    assert!(form.fields.contains_key("password"));
+    assert!(form.fields().contains_key("username"));
+    assert!(form.fields().contains_key("password"));
 }
 
 #[test]
 fn test_from_form_conserve_les_champs() {
     let login = login_form();
-    assert!(login.form.fields.contains_key("username"));
-    assert!(login.form.fields.contains_key("password"));
+    assert!(login.form.fields().contains_key("username"));
+    assert!(login.form.fields().contains_key("password"));
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -56,8 +56,8 @@ fn test_from_form_conserve_les_champs() {
 fn test_get_form_retourne_reference_correcte() {
     let login = login_form();
     let f = login.forms();
-    assert!(f.fields.contains_key("username"));
-    assert!(f.fields.contains_key("password"));
+    assert!(f.fields().contains_key("username"));
+    assert!(f.fields().contains_key("password"));
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -68,8 +68,8 @@ fn test_get_form_retourne_reference_correcte() {
 fn test_build_cree_formulaire_avec_renderer() {
     let tera = make_tera();
     let form = build_form_for_test::<LoginAdmin>(tera, "token_csrf", "login");
-    assert!(form.forms().fields.contains_key("username"));
-    assert!(form.forms().fields.contains_key("password"));
+    assert!(form.forms().fields().contains_key("username"));
+    assert!(form.forms().fields().contains_key("password"));
 }
 
 #[test]

@@ -48,7 +48,7 @@ fn constat<F: RuniqueForm>(
     };
     let erreurs_de_champ = form
         .forms()
-        .fields
+        .fields()
         .values()
         .filter(|field| field.error().is_some())
         .count();
@@ -84,7 +84,7 @@ fn constat<F: RuniqueForm>(
 
     // 2. Compter les champs en erreur
     let mut erreurs_de_champ = 0;
-    for field in form.forms().fields.values() {
+    for field in form.forms().fields().values() {
         if field.error().is_some() {
             erreurs_de_champ += 1;
         }

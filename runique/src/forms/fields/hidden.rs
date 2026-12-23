@@ -10,6 +10,7 @@ use subtle::ConstantTimeEq;
 use tera::Context;
 
 use crate::{
+    component::form::FieldKey,
     forms::{
         config::field_config::{FieldConfig, hidden},
         constants::FORM_NAME_KEY,
@@ -47,7 +48,7 @@ impl HiddenField {
     /// Specific constructor for a CSRF hidden field
     pub fn new_csrf() -> Self {
         Self {
-            base: FieldConfig::new("csrf_token", "hidden", "csrf.html"),
+            base: FieldConfig::with_key("csrf_token", "hidden", FieldKey::Csrf),
             expected_value: None,
         }
     }
@@ -55,7 +56,7 @@ impl HiddenField {
     /// Generic constructor for a hidden field
     pub fn new(name: &str) -> Self {
         Self {
-            base: FieldConfig::new(name, "hidden", "base_hidden.html"),
+            base: FieldConfig::with_key(name, "hidden", FieldKey::Hidden),
             expected_value: None,
         }
     }
@@ -78,7 +79,7 @@ pub struct FormNameField {
 impl FormNameField {
     pub fn new() -> Self {
         Self {
-            base: FieldConfig::new(FORM_NAME_KEY, "hidden", "base_form_name.html"),
+            base: FieldConfig::with_key(FORM_NAME_KEY, "hidden", FieldKey::FormName),
         }
     }
 }
@@ -128,7 +129,7 @@ impl HoneypotField {
     /// whether it was filled in and rejects the submission.
     pub fn new(name: &str) -> Self {
         Self {
-            base: FieldConfig::new(name, "text", "base_honeypot.html"),
+            base: FieldConfig::with_key(name, "text", FieldKey::Honeypot),
         }
     }
 }

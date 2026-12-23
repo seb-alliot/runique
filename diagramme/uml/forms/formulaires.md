@@ -8,7 +8,7 @@
 ```mermaid
 classDiagram
     class Forms {
-        +FieldsMap fields
+        -FieldsMap fields
         +Vec~String~ errors
         +String session_csrf_token
         -Option~FormRenderer~ renderer
@@ -21,6 +21,12 @@ classDiagram
         ~Option~&str~ name
         ~StrMap code_values  « add_value hors champ »
         ~Option~u64~ server_upload_cap
+        -Option~String~ csp_nonce
+        +field(f) / field_generic(f) / field_choices(name, label, choices)
+        -insert_field(f)
+        +fields() &FieldsMap
+        +field_mut(name) Option~&mut Box~dyn FormField~~
+        +fields_mut() Iterator
         +field_label(name, v) &mut Self
         +field_placeholder(name, v) &mut Self
         +field_required/readonly/disabled(name, b) &mut Self
@@ -40,6 +46,7 @@ classDiagram
         <<trait, async_trait>>
         +get_field_config() / get_field_config_mut()
         +name()/label()/placeholder()/value()/field_type()
+        +component_name() &str
         +set_label()/set_placeholder()/set_value()/set_error()…
         +set_required/set_readonly/set_disabled / is_locked()
         +validate() bool [async]
@@ -161,7 +168,7 @@ Une route `admin` passe par `save_as` (la porte) et refuse une transaction
 (`RefusalReason::InTransaction`). Séquence : [../../flux/requete-csrf-upload.md](../../flux/requete-csrf-upload.md).
 
 `cleaned::<T>(nom)` lit la valeur par la colonne du champ quand il en a une, sinon par `T`.
-Sans champ de ce nom, il se rabat sur les paramètres de chemin puis de requête, jamais sur le modèle.
+Sans champ de ce nom, ou si le champ est vide, il rend `None` : ni l'URL ni le modèle ne sont lus.
 
 Valeurs posées par le code : `add_value(nom, v)` sur un **champ** remplit le champ ; sur un
 nom qui **n'est pas un champ**, la valeur va dans `code_values`. `save` (via `changes`) écrit
@@ -169,6 +176,18 @@ une `code_values` quand son nom est une colonne de l'entité, convertie au type 
 (`""` = NULL) ; sinon elle est ignorée. Le visiteur ne peut jamais l'envoyer, ce n'est pas un
 champ. Un champ verrouillé (`readonly` / `disabled`) n'est plus rempli depuis la requête :
 il garde la valeur du code et n'est jamais écrit.
+
+Ajout d'un champ : `field`, `field_generic` et `field_choices` passent par `insert_field`, qui donne
+au champ le nom du formulaire, le nonce CSP et la limite d'envoi du serveur, même après
+`request.form`. `field_choices` reprend tout le `FieldConfig` du champ remplacé, sauf son type, son
+composant et son libellé.
+
+`fields` est privé : `fields()` lit, `field_mut(nom)` et `fields_mut()` modifient, sans ajouter ni
+retirer de champ. Les deux dernières rendent `&mut Box<dyn FormField>` : le code peut remplacer le
+champ entier, qui ne passe alors pas par `insert_field`.
+
+Champ absent d'un POST (`unsent_value`) : `"false"` pour une case ou un radio seul, vide pour un
+groupe ou une liste multiple. Un champ verrouillé garde sa valeur.
 
 ## Anomalies / flux suspects
 
@@ -193,7 +212,7 @@ que la CSRF (`csrf_required` : tout sauf GET et HEAD), dans `Request::form`. Pas
 contournement possible.
 
 ### 🟠 F4 — `readonly` / `disabled` jamais posés sur 9 champs sur 18
-**Corrigé (2.2.0).** Les templates `base_datetime`, `base_file`, `base_special`, `base_string` et
+**Corrigé (2.2.0).** Les templates (devenus les composants `form.component.*` en 4.1) `base_datetime`, `base_file`, `base_special`, `base_string` et
 `base_hidden` testent tous `readonly.choice` / `disabled.choice`, mais **9 des 18 implémentations
 de `render()` ne les inséraient pas dans le contexte**. Tera 1 évaluant une variable absente à
 faux, l'attribut n'était simplement jamais émis — sans erreur, sans trace, sans test rouge. La

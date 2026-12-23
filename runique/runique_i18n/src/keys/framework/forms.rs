@@ -40,6 +40,8 @@ pub mod error {
     pub const FILE_MAX_COUNT: &str = "framework.forms.error.file_max_count";
     pub const FILE_REQUIRED: &str = "framework.forms.error.file_required";
     pub const FILE_TOO_LARGE: &str = "framework.forms.error.file_too_large";
+    pub const FILE_TOO_LARGE_BYTES: &str = "framework.forms.error.file_too_large_bytes";
+    pub const FILE_TOO_LARGE_KB: &str = "framework.forms.error.file_too_large_kb";
     pub const FILE_UNREADABLE: &str = "framework.forms.error.file_unreadable";
     pub const FILE_WRITE: &str = "framework.forms.error.file_write";
     pub const FINALIZE: &str = "framework.forms.error.finalize";
@@ -120,10 +122,18 @@ pub mod error {
     pub const VALUE_UNCONVERTIBLE: &str = "framework.forms.error.value_unconvertible";
 }
 pub mod hint {
+    pub const DIMENSIONS_MAX: &str = "framework.forms.hint.dimensions_max";
+    pub const DURATION: &str = "framework.forms.hint.duration";
+    pub const EXTENSIONS: &str = "framework.forms.hint.extensions";
+    pub const FILES_MAX: &str = "framework.forms.hint.files_max";
     pub const IP: &str = "framework.forms.hint.ip";
     pub const IP_V4: &str = "framework.forms.hint.ip_v4";
     pub const IP_V6: &str = "framework.forms.hint.ip_v6";
     pub const JSON: &str = "framework.forms.hint.json";
+    pub const PERCENT: &str = "framework.forms.hint.percent";
+    pub const SIZE_MAX: &str = "framework.forms.hint.size_max";
+    pub const SIZE_MAX_BYTES: &str = "framework.forms.hint.size_max_bytes";
+    pub const SIZE_MAX_KB: &str = "framework.forms.hint.size_max_kb";
     pub const SLUG: &str = "framework.forms.hint.slug";
     pub const UUID: &str = "framework.forms.hint.uuid";
 }

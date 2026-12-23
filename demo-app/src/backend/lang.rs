@@ -64,7 +64,7 @@ pub fn localize_errors(form: &mut Forms) {
     if visitor_lang() != "fr" {
         return;
     }
-    for field in form.fields.values_mut() {
+    for (_, field) in form.fields_mut() {
         if let Some(error) = field.error().and_then(|error| clean_error_fr(error)) {
             field.set_error(error.to_string());
         }

@@ -77,8 +77,9 @@ pub trait FormField: FieldAccess + DynClone + std::fmt::Debug + Send + Sync {
         &self.get_field_config().type_field
     }
 
-    fn template_name(&self) -> &str {
-        &self.get_field_config().template_name
+    /// The name of the component that renders the field (`form.component.text`).
+    fn component_name(&self) -> &'static str {
+        self.get_field_config().component.name()
     }
 
     fn error(&self) -> Option<&String> {
@@ -225,7 +226,7 @@ pub trait FormField: FieldAccess + DynClone + std::fmt::Debug + Send + Sync {
     /// Rendering context shared by **every** field.
     ///
     /// Every [`FormField::render`] implementation starts from this and only adds
-    /// its own variables. The `field_html/` templates all consume `field`,
+    /// its own variables. The `form.component.*` components take `field`,
     /// `readonly.choice` and `disabled.choice`: forgetting them was invisible
     /// under Tera 1, which evaluated a missing variable as false: the attribute
     /// was then simply never emitted, with no error at all. Nine renders out of
@@ -246,14 +247,15 @@ pub trait FormField: FieldAccess + DynClone + std::fmt::Debug + Send + Sync {
     /// HTML rendering of the field
     fn render(&self, tera: &ATera) -> Result<String, String>;
 
-    /// Renders the field's template with `context`; a failure names the template.
+    /// Renders the field's component with `context`; a failure names the
+    /// component and carries Tera's message.
     #[doc(hidden)]
     fn render_template(&self, tera: &ATera, context: &Context) -> Result<String, String> {
-        let template = &self.get_field_config().template_name;
-        tera.render(template, context).map_err(|e| {
+        let component = self.get_field_config().component;
+        component.render(tera, context).map_err(|e| {
             tf(
                 runique_i18n::keys::framework::forms::error::FINALIZE,
-                &[template, &e.to_string()],
+                &[component.name(), &e.to_string()],
             )
         })
     }

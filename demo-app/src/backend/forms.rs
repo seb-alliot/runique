@@ -3,7 +3,7 @@ use runique::prelude::*;
 use crate::{
     backend::{FieldGroup, lang::msg},
     entities::{code_example, demo_page, form_field, page_doc_link},
-    forms::ImageForm,
+    forms::{ComponentsForm, ImageForm},
 };
 
 pub async fn fetch_upload_data(db: &ADb) -> (Vec<code_example::Model>, Vec<page_doc_link::Model>) {
@@ -66,6 +66,37 @@ pub async fn handle_upload_image(request: &mut Request, form: ImageForm) -> AppR
             }
         }
     }
+}
+
+/// Shows the form again with what was sent, refused or not. Nothing is saved:
+/// without `publish_uploads`, the files sent go away with the request.
+pub async fn handle_components_form(
+    request: &mut Request,
+    form: ComponentsForm,
+) -> AppResult<Response> {
+    crate::backend::inject_globals(request).await;
+    let form = match ValidationForm::try_form(form, request).await {
+        Ok(validated) => {
+            context_update!(request => {
+                "messages" => flash_now!(success => msg("The form is valid. Nothing was saved.", "Le formulaire est valide. Rien n'a été enregistré.")),
+            });
+            validated.into_form()
+        }
+        Err(form) => {
+            if form.is_submitted() {
+                context_update!(request => {
+                    "messages" => flash_now!(error => msg("Please correct the errors below", "Veuillez corriger les erreurs ci-dessous")),
+                });
+            }
+            form
+        }
+    };
+    context_update!(request => {
+        "title"           => msg("Form components", "Composants de formulaire"),
+        "description"     => msg("Every field component of Runique in one form, with its states and its errors.", "Tous les composants de champ de Runique dans un seul formulaire, avec leurs états et leurs erreurs."),
+        "components_form" => &form,
+    });
+    request.render("formulaires/composants.html")
 }
 
 pub async fn get_field_groups(db: &ADb) -> Vec<FieldGroup> {

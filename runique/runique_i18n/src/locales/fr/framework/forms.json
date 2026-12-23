@@ -65,6 +65,8 @@
     "duration_too_long": "Durée maximale : {} secondes",
     "file_max_count": "Maximum {} fichiers autorisés",
     "file_too_large": "Fichier trop volumineux, taille maximale : {} Mo",
+    "file_too_large_kb": "Fichier trop volumineux, taille maximale : {} Ko",
+    "file_too_large_bytes": "Fichier trop volumineux, taille maximale : {} o",
     "file_unreadable": "Le fichier envoyé n'a pas pu être lu, merci de l'envoyer à nouveau",
     "file_invalid_image": "Ce fichier n'est pas une image valide",
     "file_invalid_audio": "Ce fichier n'est pas un fichier audio valide",
@@ -123,7 +125,15 @@
     "json": "Format JSON valide requis",
     "ip_v4": "Format IPv4 : 192.168.1.1",
     "ip_v6": "Format IPv6 : 2001:0db8:85a3::8a2e:0370:7334",
-    "ip": "Format IPv4 ou IPv6"
+    "ip": "Format IPv4 ou IPv6",
+    "percent": "Valeur en pourcentage (de {} à {})",
+    "size_max": "Taille maximale : {} Mo",
+    "size_max_kb": "Taille maximale : {} Ko",
+    "size_max_bytes": "Taille maximale : {} o",
+    "duration": "Durée en secondes",
+    "extensions": "Extensions : {}",
+    "files_max": "Fichiers : {} au maximum",
+    "dimensions_max": "Dimensions maximales : {} × {} px"
   },
   "log": {
     "anti_bot_read_name": "lecture du nom du champ piège dans la session",

@@ -1,7 +1,18 @@
+{% component form.component.select(
+    field: map,
+    form: map,
+    readonly: map,
+    disabled: map,
+    choices: array,
+    multiple: bool,
+) -%}
 <div class="form-field select-field">
     {% if field.label %}
     <label for="id_{{ form.name }}-{{ field.name }}" class="field-label{% if field.error %} field-error{% endif %}">
         {{ field.label }}
+        {% if field.is_required.choice %}
+            <span class="field-required text-danger"aria-hidden="true">*</span>
+        {% endif %}
     </label>
     {% endif %}
 
@@ -11,8 +22,8 @@
         {% if multiple %}multiple{% endif %}
         {% if field.is_required.choice %}required{% endif %}
         {% for key, value in field.html_attributes %}{{ key }}="{{ value }}" {% endfor %}
-        {% if readonly.choice %}readonly{% endif %}
-        {% if disabled.choice %}disabled{% endif %}
+        {# HTML ignores `readonly` on this control: locked is `disabled`. #}
+        {% if readonly.choice or disabled.choice %}disabled{% endif %}
     >
         {% if field.placeholder %}
         <option value="" {% if not field.value %}selected{% endif %}>{{ field.placeholder }}</option>
@@ -29,3 +40,4 @@
     <span class="field-error-message">{{ field.error }}</span>
     {% endif %}
 </div>
+{% endcomponent form.component.select %}

@@ -1,8 +1,19 @@
+{% component form.component.checkbox(
+    field: map,
+    form: map,
+    readonly: map,
+    disabled: map,
+    choices: array,
+    meta: map,
+) -%}
 <div class="form-field checkbox-field">
     {% if field.label %}
-    <fieldset class="checkbox-fieldset{% if field.error %} field-error{% endif %}">
+    <fieldset class="checkbox-fieldset{% if field.error %} field-error{% endif %}"{% if field.is_required.choice %} aria-required="true"{% endif %}>
         <legend class="field-label">
             {{ field.label }}
+            {% if field.is_required.choice %}
+                <span class="field-required text-danger"aria-hidden="true">*</span>
+            {% endif %}
         </legend>
 
         {% for choice in choices %}
@@ -14,8 +25,8 @@
                 value="{{ choice.value }}"
                 {% if choice.selected %}checked{% endif %}
                 {% for key, value in field.html_attributes %}{{ key }}="{{ value }}" {% endfor %}
-            {% if readonly.choice %}readonly{% endif %}
-            {% if disabled.choice %}disabled{% endif %}
+                {# HTML ignores `readonly` on this control: locked is `disabled`. #}
+                {% if readonly.choice or disabled.choice %}disabled{% endif %}
             >
             <span class="checkbox-label">{{ choice.label }}</span>
         </label>
@@ -27,3 +38,4 @@
     <span class="field-error-message">{{ field.error }}</span>
     {% endif %}
 </div>
+{% endcomponent form.component.checkbox %}

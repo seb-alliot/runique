@@ -8,7 +8,7 @@ Les valeurs de formulaire sont stockées en `String`. Utilisez les helpers typé
 
 ## API recommandée : `cleaned_*()`
 
-Méthodes du trait `RuniqueForm`. Elles sont whitelistées (champ non déclaré → `None`) et lisent, dans l'ordre : la valeur du champ, puis, si elle est vide, un paramètre de route, puis de query string, de même nom. Ce repli sur l'URL n'est pas passé par la validation du champ.
+Méthodes du trait `RuniqueForm`. Elles sont whitelistées (champ non déclaré → `None`) et ne lisent que la valeur du champ : un champ vide rend `None`, et l'URL n'est jamais lue (voir [`cleaned` ne lit jamais l'URL](#cleaned-ne-lit-jamais-l-url)).
 
 ### Basiques et Numériques
 
@@ -263,9 +263,106 @@ form.add_value("auteur_id", &id.to_string());
 
 ---
 
+## Accéder aux champs
+
+Les champs d'un `Forms` se lisent et se modifient par trois fonctions :
+
+| Fonction | Usage | Ajouter ou retirer un champ |
+|----------|-------|-----------------------------|
+| `fields()` | Lire : `get`, `[…]`, parcours, `contains_key` | Impossible |
+| `field_mut("nom")` | Modifier un champ : erreur, valeur, type de colonne. `None` si le formulaire n'a pas ce champ | Impossible |
+| `fields_mut()` | Parcourir tous les champs pour les modifier | Impossible |
+
+Un champ s'ajoute avec `field`, `field_generic` ou `field_choices`.
+
+```rust
+// Lire
+let valeur = form.forms().fields()["titre"].value();
+
+// Modifier un champ : poser une erreur depuis un handler
+if let Some(champ) = form.forms_mut().field_mut("password") {
+    champ.set_error("Mot de passe incorrect".to_string());
+}
+
+// Modifier tous les champs : traduire les libellés
+// (`traduire` : ta fonction, `&str` → `String`)
+for (_, champ) in form.forms_mut().fields_mut() {
+    let libelle = traduire(champ.label());
+    champ.set_label(&libelle);
+}
+```
+
+`fields()["nom"]` panique si le champ n'existe pas ; `fields().get("nom")` rend `None`.
+
+`fields()` et `fields_mut()` donnent aussi les deux champs cachés du formulaire, `csrf_token` et `runique_form` (son nom).
+
+Pour un libellé, un placeholder, `required`, `readonly`, `disabled` ou un attribut HTML, `field_label("nom", …)` et les fonctions de la même famille suffisent. Dans `clean`, l'erreur d'un champ se rend dans la map de `Err`, sans `field_mut`.
+
+### Migrer depuis `form.fields`
+
+Jusqu'à la 4.0, `fields` était un champ public de `Forms`. Il est privé depuis la 4.1.
+
+| Avant | Après |
+|-------|-------|
+| `form.fields.get("x")` | `form.fields().get("x")` |
+| `form.fields["x"]` | `form.fields()["x"]` |
+| `form.fields.get_mut("x")` | `form.field_mut("x")` |
+| `for field in form.fields.values_mut()` | `for (_, field) in form.fields_mut()` |
+| `form.fields.insert(…)` | `form.field(&…)` |
+
+### Risques de `field_mut` et `fields_mut`
+
+Ces deux fonctions rendent le champ dans sa boîte, `&mut Box<dyn FormField>`. Le code peut donc remplacer le champ entier :
+
+```rust
+*form.forms_mut().field_mut("titre").unwrap() = Box::new(autre_champ);
+```
+
+Après `request.form("nom")`, un champ placé ainsi n'a pas reçu :
+
+- le nom du formulaire : son composant échoue au rendu, et la page affiche « Render error » à la place du champ, ou du formulaire entier avec `{% form.x %}` ;
+- le nonce CSP : le script du champ couleur est bloqué par une CSP stricte ;
+- la limite d'envoi du serveur : un champ fichier peut annoncer une taille que le serveur refusera.
+
+Pour changer les choix d'un champ, utilisez `field_choices` ; pour ajouter un champ ou en remplacer un par un champ de Runique, `field`. Les deux donnent ces trois réglages.
+
+Les deux champs cachés sont eux aussi modifiables :
+
+- `csrf_token` vidé ou remplacé : la page part sans jeton valable et l'envoi est refusé, sauf si `csrf.js` a renouvelé le jeton entre-temps ;
+- `runique_form` vidé ou remplacé : l'envoi n'est plus reconnu comme celui de ce formulaire, qui revient vide et sans message d'erreur.
+
+Une boucle sur `fields_mut()` qui change les valeurs doit donc sauter ces deux noms. `clear_values()` vide un formulaire en les gardant.
+
+Ces erreurs viennent du code du projet : un visiteur ne peut pas les provoquer.
+
+### Un type de champ écrit par le projet
+
+`field` et `field_generic` stockent un `GenericField`, qui ne contient que des champs de Runique. Un type du projet qui implémente `FormField` n'a pas de fonction d'ajout. Si vous écrivez une conversion `From<MonChamp> for GenericField`, `field` l'accepte, mais garde le champ de Runique obtenu : le `validate` et le `render` de `MonChamp` ne sont jamais appelés.
+
+Il reste à enregistrer un champ de Runique du même nom, puis à le remplacer :
+
+```rust
+fn register_fields(form: &mut Forms) {
+    form.field(&TextField::text("code"));
+    if let Some(champ) = form.field_mut("code") {
+        *champ = Box::new(MonChamp::new("code"));
+    }
+}
+```
+
+Fait dans `register_fields` (ou dans `customize` pour un formulaire de modèle), le remplacement a lieu avant que `request.form` donne le nom du formulaire : `MonChamp` le reçoit donc comme les autres. Trois points restent à votre charge :
+
+- **Nonce CSP** : `FieldConfig` ne le donne pas à lire hors de Runique. Déclarez le script du champ avec `form.add_js(&["js/mon_champ.js"])`, qui pose le nonce, plutôt que dans son HTML.
+- **Limite d'envoi** : elle passe par `cap_max_size`, qui ne fait rien par défaut.
+- **Colonne d'un modèle** : l'admin refuse le champ au démarrage tant que `accepts_column` rend `false`, sa réponse par défaut. Un formulaire de modèle vérifie aussi `bounds` et, pour une colonne entière, `set_type_bounds` : un champ qui n'y répond pas arrête la construction du formulaire par une panique.
+
+---
+
 ## Injecter des choix dynamiques : `field_choices`
 
-`Forms::field_choices` remplace un champ par un `ChoiceField` peuplé depuis une liste `Vec<(String, String)>` de paires `(valeur, libellé)`. La valeur courante est pré-sélectionnée et le flag `required` est préservé.
+`Forms::field_choices` remplace un champ par un `ChoiceField` peuplé depuis une liste `Vec<(String, String)>` de paires `(valeur, libellé)`. Le champ garde tout le reste de sa configuration : valeur (pré-sélectionnée), `required`, placeholder, lecture seule ou désactivé, erreur, attributs HTML, colonne. Une liste multiple reste multiple.
+
+Un champ ajouté ou remplacé après `request.form(…)` reçoit, comme les autres, le nom du formulaire, le nonce CSP et la limite d'envoi du serveur.
 
 Utile dans les handlers admin custom pour injecter des options chargées depuis la base :
 

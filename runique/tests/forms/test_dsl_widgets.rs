@@ -45,7 +45,7 @@ fn admin_form() -> Forms {
 }
 
 async fn check(form: &mut Forms, name: &str, value: &str) -> (bool, String) {
-    let field = form.fields.get_mut(name).expect("field registered");
+    let field = form.field_mut(name).expect("field registered");
     field.set_value(value);
     let ok = field.validate().await;
     (ok, field.value().to_string())
@@ -54,10 +54,10 @@ async fn check(form: &mut Forms, name: &str, value: &str) -> (bool, String) {
 #[test]
 fn schema_form_follows_the_declared_type_not_the_name() {
     let form = schema_form();
-    assert_eq!(form.fields["contact"].field_type(), "email");
-    assert_eq!(form.fields["photo"].field_type(), "file");
-    assert_eq!(form.fields["status"].field_type(), "select");
-    assert_eq!(form.fields["qty"].label(), "Quantité");
+    assert_eq!(form.fields()["contact"].field_type(), "email");
+    assert_eq!(form.fields()["photo"].field_type(), "file");
+    assert_eq!(form.fields()["status"].field_type(), "select");
+    assert_eq!(form.fields()["qty"].label(), "Quantité");
 }
 
 #[tokio::test]
@@ -117,12 +117,14 @@ async fn a_decimal_is_checked_as_a_decimal() {
 /// The options a `<select>` gets, as `value=label;…`.
 fn rendered_choices(form: &Forms, name: &str) -> String {
     let mut tera = tera::Tera::default();
-    tera.add_raw_template(
-        "base_select.html",
+    let component = "form.component.select";
+    let source = crate::helpers::tera::component(
+        component,
+        "choices",
         "{% for c in choices %}{{ c.value }}={{ c.label }};{% endfor %}",
-    )
-    .unwrap();
-    form.fields[name]
+    );
+    tera.add_raw_template(component, &source).unwrap();
+    form.fields()[name]
         .render(&std::sync::Arc::new(tera))
         .expect("renders")
 }
@@ -143,14 +145,14 @@ fn both_forms_show_the_enum_labels_declared_in_the_dsl() {
 #[tokio::test]
 async fn audio_and_video_are_media_fields_checked_by_their_kind() {
     for mut form in [schema_form(), admin_form()] {
-        let audio = form.fields.get_mut("podcast").expect("podcast");
+        let audio = form.field_mut("podcast").expect("podcast");
         assert_eq!(audio.field_type(), "file");
         audio.set_value("clip.mp4");
         assert!(!audio.validate().await);
         let error = audio.error().cloned().unwrap_or_default();
         assert!(error.contains("mp3") && error.contains("flac"), "{error}");
 
-        let video = form.fields.get_mut("trailer").expect("trailer");
+        let video = form.field_mut("trailer").expect("trailer");
         assert_eq!(video.field_type(), "file");
         video.set_value("clip.mp4");
         assert!(!video.validate().await);

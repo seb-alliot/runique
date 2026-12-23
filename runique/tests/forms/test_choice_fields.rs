@@ -8,10 +8,17 @@ use runique::forms::{
 };
 use tera::Tera;
 
+use crate::helpers::tera::component;
+
 fn minimal_tera() -> Arc<Tera> {
     let mut tera = Tera::default();
-    for name in &["base_select.html", "base_radio.html", "base_checkbox.html"] {
-        tera.add_raw_template(name, "").unwrap();
+    for name in &[
+        "form.component.select",
+        "form.component.radio",
+        "form.component.checkbox",
+    ] {
+        tera.add_raw_template(name, &component(name, "", ""))
+            .unwrap();
     }
     Arc::new(tera)
 }
@@ -326,4 +333,30 @@ async fn test_choice_field_multiple_accepts_several_values() {
 
     field.set_value("fr,xx");
     assert!(!field.validate().await, "an unknown value is still refused");
+}
+
+/// An option declared `selected()` is the initial choice: a value replaces it.
+#[test]
+fn test_a_value_replaces_the_option_selected_at_first() {
+    fn chosen(choices: &[ChoiceOption]) -> Vec<&str> {
+        choices
+            .iter()
+            .filter(|c| c.selected)
+            .map(|c| c.value.as_str())
+            .collect()
+    }
+    let initial = || {
+        vec![
+            ChoiceOption::new("a", "A").selected(),
+            ChoiceOption::new("b", "B"),
+        ]
+    };
+    let mut list = ChoiceField::new("x").choices(initial());
+    let mut radio = RadioField::new("x").choices(initial());
+    for (value, expected) in [("b", vec!["b"]), ("", vec![])] {
+        list.set_value(value);
+        radio.set_value(value);
+        assert_eq!(chosen(&list.choices), expected, "list, {value:?}");
+        assert_eq!(chosen(&radio.choices), expected, "radio, {value:?}");
+    }
 }

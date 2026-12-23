@@ -2,7 +2,7 @@
     AdminPanel — Formulaires
     Mobile-first : la base vaut pour 320px et plus, chaque palier
     (40em / 64em / 90em, cf. variables.css) n'ajoute que ce qui change.
-    Les templates de champ (field_html/*) n'ont pas une convention de
+    Les templates de champ (form/component/*) n'ont pas une convention de
     classes unique : les sélecteurs ci-dessous les reprennent toutes.
    ═══════════════════════════════════════════════════════════════ */
 
@@ -42,10 +42,9 @@
 
 .field-label.field-error { color: var(--danger); }
 
-/* Marqueur de champ requis (base_string.html : un <span class="text-danger">
-   vide, accroche CSS plutôt que texte du template) */
+/* Marqueur de champ requis (form/component/* : .field-required.text-danger). Cette règle
+   l'emporte sur celle de css/forms.css, écrite en `:where()`. */
 .text-danger { color: var(--danger); }
-.text-danger::after { content: "*"; margin-left: 0.2rem; }
 
 @media (min-width: 40em) {
     .form-group { gap: 0.4rem; }
@@ -206,8 +205,8 @@ textarea.form-control,
     Textes autour d'un champ : aide, lecture seule, erreurs
    ─────────────────────────────────────────────── */
 
-/* Aide (base_number/base_datetime/base_special → field-helper-text,
-   base_file → field-hints) */
+/* Aide (number/datetime/special → field-helper-text,
+   file → field-hints) */
 .field-helper-text,
 .field-hints {
     display: block;
@@ -216,7 +215,7 @@ textarea.form-control,
     color: var(--text-muted);
 }
 
-/* Message « lecture seule » (base_string.html → .form-text.text-muted) */
+/* Message « lecture seule » (form/component/text.html → .form-text.text-muted) */
 .form-text.text-muted {
     display: block;
     margin-top: 0.3rem;
@@ -245,7 +244,7 @@ textarea.form-control,
     Cases à cocher et boutons radio
    ─────────────────────────────────────────────── */
 
-/* Une case seule (base_boolean.html) */
+/* Une case seule (form/component/boolean.html) */
 .form-field.boolean-field {
     display: flex;
     flex-direction: column;
@@ -277,7 +276,7 @@ textarea.form-control,
     flex-shrink: 0;
 }
 
-/* Plusieurs options (base_checkbox / base_radio) et groupe de cases
+/* Plusieurs options (checkbox / radio) et groupe de cases
    (checkbox-toggle.js) : une grille de 2 colonnes, puis 3, 4, 5 */
 .checkbox-fieldset,
 .radio-fieldset,

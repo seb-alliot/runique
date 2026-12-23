@@ -59,6 +59,10 @@ TextField::text("nom")
     .disabled("Désactivé")          // Désactivé
 ```
 
+Les longueurs sont aussi écrites dans le HTML (`minlength`, `maxlength`).
+
+**Lecture seule sur les autres champs.** HTML ignore `readonly` sur les cases, les radios, les listes, les fichiers, les curseurs et le sélecteur de couleur : en lecture seule, Runique les rend avec `disabled`. Un champ verrouillé n'est jamais lu depuis la requête et garde la valeur posée par le code.
+
 **Comportements automatiques par format :**
 
 | Format | Validation | Transformation |
@@ -163,6 +167,8 @@ form.field(
 
 **Options :** `.min(val, msg)`, `.max(val, msg)`, `.min_i64(val, msg)` / `.max_i64(val, msg)` (borne entière exacte, utile au-delà de 2^53), `.step(val)` (Type `range` uniquement), `.digits(min, max)`, `.label(l)`, `.placeholder(p)`
 
+Les bornes déclarées, 0 compris, sont écrites dans `min` et `max`. Un pourcentage affiche une aide traduite avec ses bornes réelles.
+
 ---
 
 ## BooleanField : cases à cocher / radio simple
@@ -217,6 +223,8 @@ form.field(
 ```
 
 > La validation vérifie automatiquement que la valeur soumise fait partie des choix déclarés.
+>
+> `ChoiceOption::new(…).selected()` marque le choix initial : une valeur envoyée ou posée par le code le remplace. Une liste multiple envoyée sans aucun choix est vide.
 
 ---
 
@@ -252,6 +260,8 @@ form.field(
 ```
 
 > Les valeurs soumises sont au format `"val1,val2,val3"`. La validation vérifie que chaque valeur existe dans les choix.
+>
+> Un groupe de cases ou de radios envoyé sans aucun choix est vide : valide s'il est facultatif, sinon l'erreur est celle de `required`.
 
 ---
 
@@ -287,6 +297,8 @@ form.field(
         .max_seconds(3600, "Maximum 1 heure"),
 );
 ```
+
+L'aide « Durée en secondes », traduite, s'affiche sous le champ.
 
 ---
 
@@ -366,6 +378,8 @@ form.field(
 );
 ```
 
+L'aide du champ donne, dans la langue du visiteur, les extensions acceptées, la taille maximale (en o, Ko ou Mo selon sa valeur), le nombre de fichiers si `.max_files()` est déclaré et les dimensions si `.max_dimensions()` l'est. L'erreur d'un fichier trop gros emploie la même unité.
+
 > **Note :** `.max_size()` sur le champ fixe son plafond. Pour un formulaire tiré d'un modèle (`#[form(schema = …)]`, formulaire généré par `model!{}`), le `max_size` du modèle est réappliqué après `customize()` : le formulaire peut le resserrer, jamais le dépasser. Pour un formulaire manuel, c'est la valeur de `.max_size()` du champ ; `form.max_size(nom, taille)` dans le handler ne peut que descendre en dessous (voir [Trait RuniqueForm](/docs/fr/formulaire/trait)).
 
 **Destination des fichiers :**
@@ -426,6 +440,8 @@ form.field(
         .default_color("#3498db"),  // Valide le format #RGB ou #RRGGBB
 );
 ```
+
+Le champ affiche un sélecteur et le code de la couleur, synchronisés dans les deux sens par `js/color_picker.js`. C'est le code qui est envoyé : il accepte `#RGB` et peut rester vide si le champ est facultatif. Le script porte le nonce CSP de la requête.
 
 ---
 

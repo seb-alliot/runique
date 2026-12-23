@@ -4,7 +4,7 @@
 
 ### Automatic display (via `{% form.xxx %}`)
 
-When using `{% form.signup_form %}`, validation errors are **automatically rendered** under each relevant field.
+When using `{% form.signup_form %}`, validation errors are **automatically rendered** under each relevant field. To change their HTML or the fields', see [Form components](/docs/en/formulaire/component).
 
 ### Manual display of global errors
 

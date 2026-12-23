@@ -399,7 +399,7 @@ async fn try_form_puts_its_name_in_the_form_name_field() {
         .await
         .err()
         .expect("a bare GET never validates");
-    assert_eq!(form.forms().fields[FORM_NAME_KEY].value(), "search");
+    assert_eq!(form.forms().fields()[FORM_NAME_KEY].value(), "search");
 }
 
 #[tokio::test]
@@ -407,7 +407,7 @@ async fn a_form_carries_the_name_request_form_gave_it() {
     let engine = build_engine().await;
     let request = build_handler_req(engine, None, HashMap::new(), Method::GET).await;
     let form: SearchForm = request.form("search");
-    assert_eq!(form.forms().fields[FORM_NAME_KEY].value(), "search");
+    assert_eq!(form.forms().fields()[FORM_NAME_KEY].value(), "search");
 }
 
 #[tokio::test]
@@ -416,7 +416,7 @@ async fn the_form_name_is_never_filled_from_the_request() {
     let data = named_data(Some("other"), Some("rust"));
     let request = build_handler_req(engine, None, data, Method::POST).await;
     let form: SearchForm = request.form("search");
-    assert_eq!(form.forms().fields[FORM_NAME_KEY].value(), "search");
+    assert_eq!(form.forms().fields()[FORM_NAME_KEY].value(), "search");
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -434,9 +434,9 @@ async fn only_the_form_sent_is_filled_even_with_a_shared_field_name() {
     let sent: SearchForm = request.form("search");
     let other: SearchForm = request.form("filter");
 
-    assert_eq!(sent.forms().fields["q"].value(), "rust");
+    assert_eq!(sent.forms().fields()["q"].value(), "rust");
     assert!(sent.is_submitted());
-    assert_eq!(other.forms().fields["q"].value(), "", "never filled");
+    assert_eq!(other.forms().fields()["q"].value(), "", "never filled");
     assert!(!other.is_submitted());
     assert_eq!(other.cleaned::<String>("q"), None);
 }
@@ -469,12 +469,12 @@ async fn a_first_display_is_not_filled_and_keeps_its_prefill() {
     let request = build_handler_req(engine, None, data, Method::GET).await;
 
     let mut form: SearchForm = request.form("search");
-    assert_eq!(form.forms().fields["q"].value(), "", "no name sent back");
+    assert_eq!(form.forms().fields()["q"].value(), "", "no name sent back");
     form.add_value("q", "prefilled");
     let Err(form) = ValidationForm::try_form(form, &request).await else {
         panic!("a first display never validates");
     };
-    assert_eq!(form.forms().fields["q"].value(), "prefilled");
+    assert_eq!(form.forms().fields()["q"].value(), "prefilled");
     assert!(!form.is_submitted(), "a prefill isn't a submission");
 }
 

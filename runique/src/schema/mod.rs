@@ -282,7 +282,7 @@ impl ModelSchema {
 
         let columns = self.columns_to_fill();
         for col in columns.iter().filter(|c| !c.ignored) {
-            let Some(field) = form.fields.get_mut(&col.name) else {
+            let Some(field) = form.field_mut(&col.name) else {
                 continue;
             };
             let Some(kind) = col.field_type else { continue };
@@ -427,7 +427,7 @@ impl ModelSchema {
         // and writes as its column does — `is_valid` refuses a value the
         // column can't store, `to_value` converts to it.
         for col in columns.iter().filter(|c| !c.ignored) {
-            if let Some(field) = form.fields.get_mut(&col.name) {
+            if let Some(field) = form.field_mut(&col.name) {
                 field.apply_column_type(&col.col_type);
             }
         }

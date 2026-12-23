@@ -54,7 +54,7 @@ pub(crate) fn changes<E: ModelMeta>(
             RowWrite::Update => rights.can_update(name),
         };
         let def = column.def();
-        let read = match form.fields.get(name) {
+        let read = match form.fields().get(name) {
             _ if !allowed => continue,
             Some(field) if field.is_locked() => continue,
             Some(field) => match field.to_value() {
@@ -136,7 +136,7 @@ pub(crate) fn replaced_files<E: EntityTrait>(
 #[cfg(any(feature = "admin", test))]
 pub(crate) fn type_fields<E: EntityTrait>(form: &mut Forms) {
     for column in E::Column::iter() {
-        if let Some(field) = form.fields.get_mut(column.json_key()) {
+        if let Some(field) = form.field_mut(column.json_key()) {
             field.apply_column_type(column.def().get_column_type());
         }
     }
@@ -233,7 +233,7 @@ mod tests {
     fn type_fields(form: &mut Forms) {
         for column in <C as sea_orm::Iterable>::iter() {
             let name = sea_orm::IdenStatic::as_str(&column);
-            if let Some(field) = form.fields.get_mut(name) {
+            if let Some(field) = form.field_mut(name) {
                 field.apply_column_type(sea_orm::ColumnTrait::def(&column).get_column_type());
             }
         }

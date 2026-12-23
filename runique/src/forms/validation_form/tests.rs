@@ -207,7 +207,7 @@ async fn a_gated_form_writes_the_values_of_a_list_field() {
         &[("title", "Dune"), ("genres", "Roman,Policier")],
     );
     assert_eq!(
-        form.forms().fields.get("genres").map(|f| f.value()),
+        form.forms().fields().get("genres").map(|f| f.value()),
         Some("Roman,Policier"),
         "the form holds both values before the write"
     );
@@ -611,7 +611,7 @@ async fn a_value_taken_shows_on_the_field_of_its_column() {
         panic!("the value is taken");
     };
     let forms = refused.forms();
-    assert!(forms.fields["access_type"].error().is_some());
+    assert!(forms.fields()["access_type"].error().is_some());
     assert!(forms.errors.is_empty(), "{:?}", forms.errors);
 }
 
@@ -790,8 +790,8 @@ async fn a_given_key_left_empty_is_an_error_on_its_field() {
         let mut form =
             cover_form::<notebook_cover::Form>(None, &[("notebook_id", key), ("color", "red")]);
         assert!(!form.is_valid().await);
-        assert!(form.forms().fields["notebook_id"].error().is_some());
-        assert!(form.forms().fields["color"].error().is_none());
+        assert!(form.forms().fields()["notebook_id"].error().is_some());
+        assert!(form.forms().fields()["color"].error().is_none());
     }
 }
 
@@ -802,7 +802,7 @@ async fn a_form_without_the_given_key_waits_for_the_handler_to_set_it() {
     let (db, [first, _]) = covers_db().await;
     let form = async || {
         let mut form = cover_form::<cover_form::ColorForm>(None, &[("color", "red")]);
-        assert!(form.forms().fields.get("notebook_id").is_none());
+        assert!(form.forms().fields().get("notebook_id").is_none());
         assert!(form.is_valid().await);
         form
     };
@@ -831,7 +831,7 @@ async fn the_given_key_of_a_row_is_shown_and_never_changes() {
         let mut values = vec![("color", "blue")];
         values.extend(sent.map(|key| ("notebook_id", key)));
         let mut form = cover_form::<notebook_cover::Form>(Some(&first), &values);
-        let key = &form.forms().fields["notebook_id"];
+        let key = &form.forms().fields()["notebook_id"];
         assert!(key.is_locked());
         assert_eq!(key.value(), first);
         assert!(form.is_valid().await, "{:?}", form.forms().errors());
@@ -856,7 +856,7 @@ async fn a_given_key_unknown_or_taken_is_refused() {
     let Err(taken) = save(&first).await else {
         panic!("the notebook has its cover");
     };
-    assert!(taken.forms().fields["notebook_id"].error().is_some());
+    assert!(taken.forms().fields()["notebook_id"].error().is_some());
 
     // A key of the right type that no notebook has.
     notebook::Entity::delete_by_id(second.parse::<crate::schema::pk::Pk>().unwrap())
@@ -929,7 +929,7 @@ async fn a_given_key_is_written_through_the_gate_with_its_right() {
     let Err(refused) = save(&["color"]).await else {
         panic!("the key isn't ticked");
     };
-    assert!(refused.forms().fields["notebook_id"].error().is_some());
+    assert!(refused.forms().fields()["notebook_id"].error().is_some());
     assert!(covers(&db).await.is_empty());
 
     assert!(save(&["notebook_id", "color"]).await.is_ok());
@@ -1047,7 +1047,7 @@ async fn a_key_of_several_fields_is_unique_as_a_whole() {
             &["guild id, day, channel"],
         )]
     );
-    assert!(taken.forms().fields.values().all(|f| f.error().is_none()));
+    assert!(taken.forms().fields().values().all(|f| f.error().is_none()));
     assert_eq!(day_stats(&db).await, rows);
 }
 
@@ -1075,7 +1075,7 @@ async fn the_url_names_a_row_by_every_field_of_its_key() {
         ],
     );
     for (field, value) in [("guild_id", "111"), ("day", "2026-12-20"), ("channel", "")] {
-        let field = &form.forms().fields[field];
+        let field = &form.forms().fields()[field];
         assert!(field.is_locked());
         assert_eq!(field.value(), value);
     }
@@ -1139,7 +1139,7 @@ async fn a_key_given_in_part_is_not_found() {
     let mut form = day_stat_form(&path, &values);
     assert!(url_key::<day_stat::Entity>(form.forms()).is_err());
     assert!(!form.is_valid().await);
-    assert!(form.forms().fields["day"].error().is_some());
+    assert!(form.forms().fields()["day"].error().is_some());
 }
 
 /// Written without a form: a field of the key left out is refused, one with a

@@ -8,8 +8,9 @@ use runique::{
     forms::{
         FormRenderer, Forms,
         fields::{
-            BooleanField, CheckboxField, ChoiceField, DateField, DateTimeField, DurationField,
-            FileField, FileSize, HoneypotField, RadioField, TextField, TimeField,
+            BinaryField, BooleanField, CheckboxField, ChoiceField, DateField, DateTimeField,
+            DurationField, FileField, FileSize, HoneypotField, MediaField, RadioField, TextField,
+            TimeField,
         },
         generic::GenericField,
         traits::{
@@ -24,7 +25,18 @@ use runique::{
 use crate::helpers::{
     handler_req::build_handler_req,
     server::{build_engine, build_engine_with},
+    tera::component,
 };
+
+/// A Tera holding `components`: the name, the parameters read, the body.
+fn tera_with(components: &[(&str, &str, &str)]) -> Arc<tera::Tera> {
+    let sources: Vec<(&str, String)> = components
+        .iter()
+        .map(|(name, params, body)| (*name, component(name, params, body)))
+        .collect();
+    let sources: Vec<(&str, &str)> = sources.iter().map(|(n, s)| (*n, s.as_str())).collect();
+    tera(&sources)
+}
 
 fn tera(templates: &[(&str, &str)]) -> Arc<tera::Tera> {
     let mut tera = tera::Tera::default();
@@ -85,9 +97,9 @@ fn fill_takes_every_field_but_a_password_on_get() {
     let mut form = note_form();
     form.forms_mut()
         .fill(&data(&[("title", "hi"), ("secret", "pw")]), Method::GET);
-    assert_eq!(form.forms().fields["title"].value(), "hi");
+    assert_eq!(form.forms().fields()["title"].value(), "hi");
     assert_eq!(
-        form.forms().fields["secret"].value(),
+        form.forms().fields()["secret"].value(),
         "",
         "a password never comes from a GET"
     );
@@ -95,7 +107,7 @@ fn fill_takes_every_field_but_a_password_on_get() {
     let mut form = note_form();
     form.forms_mut()
         .fill(&data(&[("title", "hi"), ("secret", "pw")]), Method::POST);
-    assert_eq!(form.forms().fields["secret"].value(), "pw");
+    assert_eq!(form.forms().fields()["secret"].value(), "pw");
 }
 
 #[test]
@@ -135,7 +147,7 @@ fn a_custom_engine_sentence_is_not_classified() {
     ] {
         let mut form = form_with(&["email"]);
         form.database_error(&custom(msg));
-        assert!(form.fields["email"].error().is_none(), "{msg}");
+        assert!(form.fields()["email"].error().is_none(), "{msg}");
         assert_eq!(form.errors, vec![msg.to_string()], "{msg}");
     }
 }
@@ -146,14 +158,14 @@ fn a_foreign_key_constraint_is_not_a_field_error() {
     form.database_error(&custom(
         r#"duplicate key value violates unique constraint "orders_user_id_fkey""#,
     ));
-    assert!(form.fields["id"].error().is_none());
+    assert!(form.fields()["id"].error().is_none());
 }
 
 #[test]
 fn any_other_database_error_is_global() {
     let mut form = form_with(&["email"]);
     form.database_error(&custom("connection reset"));
-    assert!(form.fields["email"].error().is_none());
+    assert!(form.fields()["email"].error().is_none());
     assert_eq!(form.errors.len(), 1);
 }
 
@@ -172,7 +184,7 @@ async fn field_choices_turns_a_field_into_a_select_keeping_value_and_required() 
             ("de".into(), "Allemagne".into()),
         ],
     );
-    let field = form.fields.get_mut("country").unwrap();
+    let field = form.field_mut("country").unwrap();
     assert_eq!(field.field_type(), "select");
     assert_eq!(field.value(), "fr");
     assert!(field.required());
@@ -181,10 +193,65 @@ async fn field_choices_turns_a_field_into_a_select_keeping_value_and_required() 
 }
 
 #[test]
-fn the_honeypot_and_the_scripts_reach_the_template() {
+fn field_choices_keeps_everything_else_the_field_was_given() {
+    use runique::sea_orm::sea_query::ColumnType;
+
+    let mut form = Forms::new("csrf");
+    let mut country = TextField::text("country").placeholder("pick");
+    country.set_required(true, Some("needed"));
+    country.set_readonly(true, Some("locked"));
+    country.set_disabled(true, None);
+    country.set_error("bad".to_string());
+    country.set_html_attribute("data-k", "v");
+    country.apply_column_type(&ColumnType::Integer);
+    country.set_value("2");
+    form.field(&country);
+    form.field_choices("country", "Pays", vec![("2".into(), "France".into())]);
+
+    let field = &form.fields()["country"];
+    let config = field.get_field_config();
+    assert_eq!(field.component_name(), "form.component.select");
+    assert_eq!(config.label, "Pays");
+    assert_eq!(config.placeholder, "pick");
+    assert_eq!(config.is_required.message.as_deref(), Some("needed"));
+    assert!(config.readonly.choice && config.disabled.choice);
+    assert_eq!(config.readonly.message.as_deref(), Some("locked"));
+    assert_eq!(config.error.as_deref(), Some("bad"));
+    assert_eq!(config.html_attributes["data-k"], "v");
+    assert!(matches!(field.column_type(), Some(ColumnType::Integer)));
+    assert!(
+        matches!(
+            field.to_value(),
+            Ok(Some(runique::sea_orm::Value::Int(Some(2))))
+        ),
+        "read as its column, not as text"
+    );
+}
+
+#[tokio::test]
+async fn field_choices_keeps_a_multiple_list_multiple() {
+    let mut form = Forms::new("csrf");
+    form.field(&ChoiceField::new("tags").multiple().add_choice("old", "Old"));
+    form.add_value("tags", "a,b");
+    form.field_choices(
+        "tags",
+        "Tags",
+        vec![("a".into(), "A".into()), ("b".into(), "B".into())],
+    );
+    let field = form.field_mut("tags").unwrap();
+    assert_eq!(field.field_type(), "select-multiple");
+    assert_eq!(field.value(), "a,b");
+    assert!(field.validate().await, "both are among the new choices");
+}
+
+#[test]
+fn the_honeypot_and_the_scripts_reach_their_templates() {
     let mut form = Forms::new("csrf");
     form.set_renderer(FormRenderer::new(tera(&[
-        ("base_honeypot.html", "<trap {{ field.name }}>"),
+        (
+            "form.internal.honeypot",
+            component("form.internal.honeypot", "field", "<trap {{ field.name }}>").as_str(),
+        ),
         (
             "js_files.html",
             "{{ csp_nonce }}|{{ js_files | join(sep=',') }}",
@@ -272,9 +339,9 @@ fn a_field_is_a_password_by_type_or_by_mark() {
 }
 
 #[test]
-fn field_defaults_template_and_size() {
+fn field_defaults_component_and_size() {
     let mut text = TextField::text("t");
-    assert_eq!(FormField::template_name(&text), "base_string.html");
+    assert_eq!(FormField::component_name(&text), "form.component.text");
     assert_eq!(text.model_max_size(), None);
     assert!(
         text.set_max_size_bounded(runique::forms::fields::FileSize::kb(1))
@@ -285,7 +352,7 @@ fn field_defaults_template_and_size() {
 #[test]
 fn the_generic_wrapper_passes_every_setting_on() {
     let mut field: GenericField = TextField::text("t").into();
-    assert_eq!(field.template_name(), "base_string.html");
+    assert_eq!(field.component_name(), "form.component.text");
     field.set_placeholder("type here");
     field.set_html_attribute("data-x", "1");
     field.set_readonly(true, None);
@@ -318,13 +385,15 @@ async fn an_empty_optional_multiple_select_is_valid() {
 
 #[test]
 fn radio_and_checkbox_render_their_choices() {
-    let t = tera(&[
+    let t = tera_with(&[
         (
-            "base_radio.html",
+            "form.component.radio",
+            "choices",
             "{% for c in choices %}{{ c.value }}={{ c.label }};{% endfor %}",
         ),
         (
-            "base_checkbox.html",
+            "form.component.checkbox",
+            "choices",
             "{% for c in choices %}{{ c.value }}:{{ c.selected }};{% endfor %}",
         ),
     ]);
@@ -377,7 +446,7 @@ async fn the_honeypot_never_fails_validation_itself() {
         field.validate().await,
         "Request::form() rejects a filled trap, not the field"
     );
-    let t = tera(&[("base_honeypot.html", "<{{ field.name }}>")]);
+    let t = tera_with(&[("form.internal.honeypot", "field", "<{{ field.name }}>")]);
     assert_eq!(field.render(&t).unwrap(), "<hp>");
 }
 
@@ -409,8 +478,12 @@ async fn date_and_time_bounds_are_inclusive() {
 }
 
 #[test]
-fn date_fields_render_through_their_template() {
-    let t = tera(&[("base_datetime.html", "{{ field.name }}={{ field.value }}")]);
+fn date_fields_render_through_their_component() {
+    let t = tera_with(&[(
+        "form.component.datetime",
+        "field",
+        "{{ field.name }}={{ field.value }}",
+    )]);
     let mut date = DateField::new("d");
     date.set_value("2026-10-02");
     assert_eq!(date.render(&t).unwrap(), "d=2026-10-02");
@@ -432,10 +505,7 @@ fn date_fields_render_through_their_template() {
 async fn field_errors_and_global_errors_are_told_apart() {
     use runique::forms::validator::ValidationError;
     let mut form = form_with(&["name"]);
-    form.fields
-        .get_mut("name")
-        .unwrap()
-        .set_required(true, None);
+    form.field_mut("name").unwrap().set_required(true, None);
     assert!(matches!(
         form.is_valid().await,
         Err(ValidationError::FieldValidation(_))
@@ -539,6 +609,15 @@ impl RuniqueForm for DocForm {}
 /// its template reads it, with the server's limits set to `max_upload_mb` /
 /// `max_body_mb` and an optional `form.max_size` from the handler.
 async fn doc_limit(max_upload_mb: u64, max_body_mb: u64, handler_size: Option<FileSize>) -> u64 {
+    let mut form = doc_form(max_upload_mb, max_body_mb).await;
+    if let Some(size) = handler_size {
+        form.max_size("doc", size).unwrap();
+    }
+    field_limit(&form, "doc")
+}
+
+/// `DocForm` from `request.form`, on a server with these limits.
+async fn doc_form(max_upload_mb: u64, max_body_mb: u64) -> DocForm {
     let engine = build_engine_with(|e| {
         let statics = &mut Arc::make_mut(&mut e.config).static_files;
         statics.max_upload_mb = max_upload_mb;
@@ -546,14 +625,15 @@ async fn doc_limit(max_upload_mb: u64, max_body_mb: u64, handler_size: Option<Fi
     })
     .await;
     let request = build_handler_req(engine, None, HashMap::new(), Method::GET).await;
-    let mut form: DocForm = request.form("d");
-    if let Some(size) = handler_size {
-        form.max_size("doc", size).unwrap();
-    }
-    let tera = tera(&[("base_file.html", "{{ max_size }}")]);
+    request.form("d")
+}
+
+/// The limit (bytes) the template of the field `name` reads.
+fn field_limit(form: &DocForm, name: &str) -> u64 {
+    let tera = tera_with(&[("form.component.file", "max_size", "{{ max_size }}")]);
     form.forms()
-        .fields
-        .get("doc")
+        .fields()
+        .get(name)
         .unwrap()
         .render(&tera)
         .unwrap()
@@ -601,5 +681,28 @@ async fn a_handler_override_is_held_to_the_server_limit_too() {
         doc_limit(5, 5, Some(FileSize::mb(5))).await,
         5 * MB,
         "at the server limit: kept"
+    );
+}
+
+// A handler adds and replaces fields after `request.form`: same cap for them.
+#[tokio::test]
+async fn a_field_added_or_replaced_by_a_handler_is_held_to_the_server_limit() {
+    let mut form = doc_form(5, 5).await;
+    let forms = form.forms_mut();
+    let ten_mb = FileSize::mb(10);
+    forms.field(&FileField::any("doc").max_size(FileSize::mb(20)));
+    forms.field(&FileField::any("file").max_size(ten_mb));
+    forms.field(&MediaField::image("image").max_size(ten_mb));
+    forms.field(&BinaryField::new("binary").max_size(ten_mb.as_bytes()));
+    forms.field_generic(BinaryField::new("unlimited").into());
+    forms.field_generic(FileField::any("small").max_size(FileSize::mb(3)).into());
+
+    for name in ["doc", "file", "image", "binary", "unlimited"] {
+        assert_eq!(field_limit(&form, name), 5 * MB, "{name}");
+    }
+    assert_eq!(
+        field_limit(&form, "small"),
+        3 * MB,
+        "under the server: kept"
     );
 }

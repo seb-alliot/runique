@@ -426,14 +426,13 @@ fn test_percent_and_range_expose_their_bounds() {
 }
 
 #[test]
-fn test_numeric_render_uses_its_template() {
+fn test_numeric_render_uses_its_component() {
     let field = NumericField::integer("age");
     let mut tera = tera::Tera::default();
-    tera.add_raw_template(
-        &field.base.template_name,
-        "<input name=\"{{ field.name }}\">",
-    )
-    .unwrap();
+    let name = "form.component.number";
+    let source =
+        crate::helpers::tera::component(name, "field", "<input name=\"{{ field.name }}\">");
+    tera.add_raw_template(name, &source).unwrap();
     let html = field.render(&std::sync::Arc::new(tera)).unwrap();
     assert_eq!(html, r#"<input name="age">"#);
 }

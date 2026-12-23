@@ -25,6 +25,7 @@ use super::staging::{CoreStaging, MiddlewareStaging, StaticStaging};
 use crate::db::DatabaseConfig;
 use crate::{
     auth::{PasswordResetConfig, PasswordResetStaging},
+    component::{BlockEntry, BlockKey, ComponentKey, Part},
     config::RuniqueConfig,
     log::RuniqueLog,
     router::Routes,
@@ -438,6 +439,50 @@ impl<S> RuniqueAppBuilder<S> {
     /// ```
     pub fn middleware(mut self, f: impl FnOnce(MiddlewareStaging) -> MiddlewareStaging) -> Self {
         self.middleware = f(self.middleware);
+        self
+    }
+
+    // ─── Components ───────────────────────────────────────────────────────────
+
+    /// Replaces a component of Runique by the project's, compiled with it:
+    /// `content` defines a Tera component of the same name, and takes what
+    /// Runique passes to its own. The start is refused otherwise, or if a
+    /// component is replaced twice.
+    ///
+    /// ```rust,ignore
+    /// .with_component(component::form::Field::Text, include_str!("../components/text.html"))
+    /// ```
+    ///
+    /// ```html
+    /// {% component form.component.text(field: map, form: map, input_type: string, ...rest) %}
+    /// <input type="{{ input_type }}" name="{{ field.name }}" id="id_{{ form.name }}-{{ field.name }}">
+    /// {% endcomponent form.component.text %}
+    /// ```
+    pub fn with_component(mut self, key: impl ComponentKey, content: &str) -> Self {
+        self.config.components.add(key.component(), content);
+        self
+    }
+
+    /// Changes the components a block of Runique is made of: `parts`, in order,
+    /// in place of its own. Each is a component of Runique (its key) or of the
+    /// project ([`component::own`](crate::component::own)), and receives the
+    /// parameters of the block that have the name of its own. The start is
+    /// refused if one of them needs more, if a component the block can't do
+    /// without is missing, or if the block is composed twice.
+    ///
+    /// ```rust,ignore
+    /// .with_block(admin::Block::Topbar, vec![
+    ///     admin::Component::ThemeToggle.into(),
+    ///     component::own("shop.component.stock", include_str!("../components/stock.html")),
+    ///     admin::Component::Logout.into(),
+    /// ])
+    /// ```
+    ///
+    /// The HTML around them is the frame of the block, replaced by
+    /// [`with_component`](Self::with_component); it holds `{% components %}`
+    /// where they go.
+    pub fn with_block(mut self, key: impl BlockKey, parts: Vec<Part>) -> Self {
+        self.config.components.compose(BlockEntry::of(key), parts);
         self
     }
 

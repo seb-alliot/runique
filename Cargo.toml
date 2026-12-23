@@ -38,7 +38,7 @@ form_urlencoded = "1"
 time = "=0.3.55"
 
 # Templates
-tera = { version = "2.1" }
+tera = { version = "2.4" }
 # Filtres que Tera 1 fournissait via sa feature `builtins` et qui ont été sortis
 # du cœur en 2.0. Réenregistrés par Runique sous leurs noms amont + les noms
 # Tera 1 en alias, pour qu'aucun template de projet utilisateur ne casse.

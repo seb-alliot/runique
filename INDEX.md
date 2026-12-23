@@ -86,6 +86,13 @@ runique/
 - **`mod.rs`** — scaffolds a project: layout, bundled files, `SECRET_KEY`, its `migration` crate
 - **`starter/`** — templates embedded at compile time (`include_str!`/`include_bytes!`): `code/` (main.rs, forms, url.rs, views.rs…), `config/`, `css/`, `image/`, `template/`, `readme/`
 
+### `component/` — Tera components of the framework
+- **`mod.rs`** — `ComponentKey`, the registry, what the project replaced (`Replacements`) and the checks at startup
+- **`form.rs`** — `form::Field` (the keys of `form.component.*`), `FieldKey` (the closed `form.internal.*` included)
+- **`source.rs`**, **`body.rs`** — the components a source defines, the variables their bodies read
+
+Their HTML is in `runique/templates/form/`: `component/` for the ones a project may replace, `internal/` for the closed ones.
+
 ### `config/` — Configuration
 - **`app.rs`** — `RuniqueConfig` struct
 - **`server.rs`** — server settings (host, port, domain)
@@ -131,7 +138,7 @@ runique/
 - **`validation_form/`** — `ValidationForm<F>` (validation proven by the type) in `mod.rs`, its `save` / `delete` in `write.rs`, their tests in `tests.rs`
 - **`database_error.rs`** — a database error turned into a form error (`Forms::database_error`)
 - **`generic.rs`** — generic field implementation
-- **`renderer.rs`** — HTML renderer for form fields
+- **`renderer.rs`** — renders the whole form: its errors, its fields through their components, its scripts
 - **`validator.rs`** — validation logic
 - **`traits/`** — what a form implements: `runique_form` (`RuniqueForm`, `FormAccess`), `model_form` (`ModelForm`, form bound to a model), `form_entity` (`FormEntity`), `form_field` (`FormField`)
 - **`data/`** — from a form's values to its model's: `column_value` (field text → column value), `form_data` (values → entity types, `FormDataError`), `save` (the row a write points at)

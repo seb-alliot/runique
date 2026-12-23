@@ -477,7 +477,7 @@ fn admin_form() -> book::Form {
 #[test]
 fn the_admin_form_shows_the_list_fields() {
     let form = admin_form();
-    let fields = &form.forms().fields;
+    let fields = form.forms().fields();
     assert_eq!(fields["genres"].field_type(), "checkbox");
     assert_eq!(fields["moods"].field_type(), "select-multiple");
 }
@@ -485,12 +485,12 @@ fn the_admin_form_shows_the_list_fields() {
 #[test]
 fn cleaned_enums_reads_a_list_and_cleaned_enum_an_integer_enum() {
     let mut form = admin_form();
-    let fields = &mut form.forms_mut().fields;
-    fields
-        .get_mut("genres")
+    let forms = form.forms_mut();
+    forms
+        .field_mut("genres")
         .unwrap()
         .set_value("Roman,Policier");
-    fields.get_mut("code").unwrap().set_value("B");
+    forms.field_mut("code").unwrap().set_value("B");
     assert_eq!(
         form.cleaned_enums::<Genre>("genres"),
         [Genre::Roman, Genre::Policier]

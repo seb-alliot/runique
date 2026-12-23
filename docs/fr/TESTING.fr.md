@@ -42,6 +42,8 @@ cargo test --features orm,sqlite,postgres,mysql,all-databases,acme,admin,test-ut
 
 C'est exactement le jeu de features du job de tests principal de la CI.
 
+Lancez les tests depuis `runique/` : Cargo y lit `runique/.cargo/config.toml`, qui règle `MEDIA_ROOT` et vide `TEMPLATES_DIR`. Sans ce réglage, les gabarits de Runique (`runique/templates`) seraient aussi chargés comme ceux d'un projet, et chaque composant serait défini deux fois. Un test qui change `TEMPLATES_DIR` le remet avec `restore_templates_dir()`.
+
 ### Avec Postgres et MySQL
 
 Le `docker-compose.yml` de la racine démarre les deux moteurs pour les tests :

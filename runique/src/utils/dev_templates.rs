@@ -2,8 +2,9 @@ use std::sync::OnceLock;
 
 use tera::Tera;
 
-use crate::templates::constants::{
-    ADMIN_TEMPLATES, ERROR_CORPS, FIELD_TEMPLATES, SIMPLE_TEMPLATES,
+use crate::{
+    component,
+    templates::constants::{ADMIN_TEMPLATES, ERROR_CORPS, SIMPLE_TEMPLATES},
 };
 
 static INTERNAL_TEMPLATES: OnceLock<Vec<&'static str>> = OnceLock::new();
@@ -14,9 +15,9 @@ fn internal_templates() -> &'static [&'static str] {
             SIMPLE_TEMPLATES
                 .iter()
                 .chain(ERROR_CORPS.iter())
-                .chain(FIELD_TEMPLATES.iter())
                 .chain(ADMIN_TEMPLATES.iter())
                 .map(|(name, _)| *name)
+                .chain(component::all().map(|component| component.name))
                 .collect()
         })
         .as_slice()

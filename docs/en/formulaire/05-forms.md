@@ -9,11 +9,17 @@
   - Trait methods
   - `is_valid()` pipeline
 - [Typed conversion helpers](/docs/en/formulaire/helpers)
+  - Columns set by the code: `add_value`
+  - Reading and changing fields: `fields`, `field_mut`, `fields_mut`
 - [Field types](/docs/en/formulaire/fields)
   - TextField, NumericField, BooleanField, ChoiceField, RadioField…
   - Summary table
 - [Database errors](/docs/en/formulaire/errors)
 - [Template rendering](/docs/en/formulaire/templates)
+- [Form components](/docs/en/formulaire/component)
+  - List, parameters and replacement
+  - Checks at startup
+  - Migrating from `base_*.html`
 - [Full example & common pitfalls](/docs/en/formulaire/example)
 
 ---

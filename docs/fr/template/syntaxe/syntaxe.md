@@ -127,6 +127,8 @@ Tera 2 n'a plus de `{% macro %}` : il les remplace par des **composants**. Un co
 
 Les arguments sont nommés ; une expression (variable, nombre) se passe entre accolades (`user={u}`), une chaîne littérale entre guillemets. Un argument sans valeur par défaut est obligatoire.
 
+Les champs de formulaire de Runique sont eux aussi des composants (`form.component.*`). Un projet les remplace depuis le builder : voir [Composants de formulaire](/docs/fr/formulaire/component).
+
 ---
 
 ## Macro context_update!

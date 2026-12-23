@@ -66,7 +66,7 @@ fn test_forgot_password_form_has_email_field() {
         form: Forms::new("csrf"),
     };
     ForgotPasswordForm::register_fields(&mut form.form);
-    assert!(form.form.fields.contains_key("email"));
+    assert!(form.form.fields().contains_key("email"));
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -84,9 +84,9 @@ fn make_reset_form() -> PasswordResetForm {
 #[test]
 fn test_reset_form_uses_token_and_email_without_encrypted_email() {
     let form = make_reset_form();
-    assert!(form.form.fields.contains_key("token"));
-    assert!(form.form.fields.contains_key("email"));
-    assert!(!form.form.fields.contains_key("encrypted_email"));
+    assert!(form.form.fields().contains_key("token"));
+    assert!(form.form.fields().contains_key("email"));
+    assert!(!form.form.fields().contains_key("encrypted_email"));
 }
 
 #[tokio::test]

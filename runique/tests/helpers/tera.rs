@@ -18,6 +18,17 @@ use tera::{
     value::{Key, Map},
 };
 
+/// `body` as the component `name`, the way Runique's own fields are rendered:
+/// it takes `params` and lets the other arguments by.
+pub fn component(name: &str, params: &str, body: &str) -> String {
+    let params = if params.is_empty() {
+        String::new()
+    } else {
+        format!("{params}, ")
+    };
+    format!("{{% component {name}({params}...rest) %}}{body}{{% endcomponent {name} %}}")
+}
+
 /// Builds a `Kwargs` from `(name, value)` pairs.
 pub fn kwargs<const N: usize>(pairs: [(&'static str, Value); N]) -> Kwargs {
     let mut map = Map::new();

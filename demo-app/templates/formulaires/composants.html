@@ -1,0 +1,204 @@
+{% extends "index.html" %}
+
+{% block style %}
+    {{ super() }}
+    <link rel="stylesheet" href="{% static "css/inscription.css" %}">
+    <link rel="stylesheet" href="{% static "css/composants.css" %}">
+{% endblock %}
+
+{% block content %}
+<div class="content composants-page">
+    <h1>{{ title }}</h1>
+    <p class="lead">{% if lang == "fr" %}Tous les champs de Runique, rendus par ses composants par défaut. Les contrôles du navigateur sont coupés : chaque erreur affichée vient du serveur. Rien n'est enregistré.{% else %}Every field of Runique, rendered by its default components. The browser's own checks are off: each error shown comes from the server. Nothing is saved.{% endif %}</p>
+
+    {% messages %}
+
+    <div class="composants-layout">
+        <nav class="composants-nav" aria-label="{% if lang == "fr" %}Composants{% else %}Components{% endif %}">
+            <a href="#errors">errors</a>
+            <a href="#text">text</a>
+            <a href="#number">number</a>
+            <a href="#boolean">boolean</a>
+            <a href="#checkbox">checkbox</a>
+            <a href="#radio">radio</a>
+            <a href="#select">select</a>
+            <a href="#datetime">datetime</a>
+            <a href="#file">file</a>
+            <a href="#color">color</a>
+            <a href="#special">special</a>
+            <a href="#internal">internal</a>
+        </nav>
+
+        <form id="components_form" method="post" enctype="multipart/form-data" action="{% link "formulaires_composants" %}" novalidate>
+            <section class="composants-section" id="errors">
+                <h2><code>form.component.errors</code></h2>
+                <p>{% if lang == "fr" %}Les erreurs du formulaire lui-même, affichées au-dessus des champs. Cochez une case puis envoyez.{% else %}The errors of the form itself, shown above the fields. Check a box, then submit.{% endif %}</p>
+                {# Field by field, the errors of the form are the page's to place: same condition as the full rendering. #}
+                {% if components_form.errors %}
+                {{ <form.component.errors errors={components_form.form_errors}/> }}
+                {% endif %}
+                <div class="composants-fields">
+                    <div>{% form.components_form.form_error %}</div>
+                    <div>{% form.components_form.error_on_every_field %}</div>
+                </div>
+            </section>
+
+            <section class="composants-section" id="text">
+                <h2><code>form.component.text</code></h2>
+                <p>{% if lang == "fr" %}Texte, email, mot de passe, URL, téléphone, zone de texte, texte enrichi.{% else %}Text, email, password, URL, phone, textarea, rich text.{% endif %}</p>
+                <div class="composants-fields">
+                    <div>{% form.components_form.text %}</div>
+                    <div>{% form.components_form.text_initial %}</div>
+                    <div>{% form.components_form.text_readonly %}</div>
+                    <div>{% form.components_form.text_disabled %}</div>
+                    <div>{% form.components_form.email %}</div>
+                    <div>{% form.components_form.password %}</div>
+                    <div>{% form.components_form.url %}</div>
+                    <div>{% form.components_form.phone %}</div>
+                    <div>{% form.components_form.textarea %}</div>
+                    <div>{% form.components_form.textarea_readonly %}</div>
+                    <div>{% form.components_form.textarea_disabled %}</div>
+                    <div>{% form.components_form.richtext %}</div>
+                </div>
+            </section>
+
+            <section class="composants-section" id="number">
+                <h2><code>form.component.number</code></h2>
+                <p>{% if lang == "fr" %}Entier, nombre à virgule, décimal, pourcentage, curseur.{% else %}Integer, float, decimal, percentage, range.{% endif %}</p>
+                <div class="composants-fields">
+                    <div>{% form.components_form.integer %}</div>
+                    <div>{% form.components_form.integer_readonly %}</div>
+                    <div>{% form.components_form.integer_disabled %}</div>
+                    <div>{% form.components_form.float %}</div>
+                    <div>{% form.components_form.decimal %}</div>
+                    <div>{% form.components_form.percent %}</div>
+                    <div>{% form.components_form.percent_bounds %}</div>
+                    <div>{% form.components_form.range %}</div>
+                </div>
+            </section>
+
+            <section class="composants-section" id="boolean">
+                <h2><code>form.component.boolean</code></h2>
+                <p>{% if lang == "fr" %}Une seule case, ou un seul bouton radio.{% else %}A single box, or a single radio button.{% endif %}</p>
+                <div class="composants-fields">
+                    <div>{% form.components_form.boolean %}</div>
+                    <div>{% form.components_form.boolean_required %}</div>
+                    <div>{% form.components_form.boolean_checked %}</div>
+                    <div>{% form.components_form.boolean_readonly %}</div>
+                    <div>{% form.components_form.boolean_disabled %}</div>
+                    <div>{% form.components_form.boolean_radio %}</div>
+                </div>
+            </section>
+
+            <section class="composants-section" id="checkbox">
+                <h2><code>form.component.checkbox</code></h2>
+                <p>{% if lang == "fr" %}Un groupe de cases, plusieurs choix possibles.{% else %}A group of boxes, several choices allowed.{% endif %}</p>
+                <div class="composants-fields">
+                    <div>{% form.components_form.checkbox %}</div>
+                    <div>{% form.components_form.checkbox_initial %}</div>
+                    <div>{% form.components_form.checkbox_readonly %}</div>
+                    <div>{% form.components_form.checkbox_disabled %}</div>
+                </div>
+            </section>
+
+            <section class="composants-section" id="radio">
+                <h2><code>form.component.radio</code></h2>
+                <p>{% if lang == "fr" %}Un groupe de boutons radio, un seul choix.{% else %}A group of radio buttons, one choice.{% endif %}</p>
+                <div class="composants-fields">
+                    <div>{% form.components_form.radio %}</div>
+                    <div>{% form.components_form.radio_initial %}</div>
+                    <div>{% form.components_form.radio_readonly %}</div>
+                    <div>{% form.components_form.radio_disabled %}</div>
+                </div>
+            </section>
+
+            <section class="composants-section" id="select">
+                <h2><code>form.component.select</code></h2>
+                <p>{% if lang == "fr" %}Une liste déroulante, simple ou multiple.{% else %}A list, with one or several choices.{% endif %}</p>
+                <div class="composants-fields">
+                    <div>{% form.components_form.select %}</div>
+                    <div>{% form.components_form.select_initial %}</div>
+                    <div>{% form.components_form.select_multiple %}</div>
+                    <div>{% form.components_form.select_replaced %}</div>
+                    <div>{% form.components_form.select_readonly %}</div>
+                    <div>{% form.components_form.select_disabled %}</div>
+                </div>
+            </section>
+
+            <section class="composants-section" id="datetime">
+                <h2><code>form.component.datetime</code></h2>
+                <p>{% if lang == "fr" %}Date, heure, date et heure, durée.{% else %}Date, time, date and time, duration.{% endif %}</p>
+                <div class="composants-fields">
+                    <div>{% form.components_form.date %}</div>
+                    <div>{% form.components_form.date_readonly %}</div>
+                    <div>{% form.components_form.date_disabled %}</div>
+                    <div>{% form.components_form.time %}</div>
+                    <div>{% form.components_form.datetime %}</div>
+                    <div>{% form.components_form.duration %}</div>
+                    <div>{% form.components_form.duration_free %}</div>
+                </div>
+            </section>
+
+            <section class="composants-section" id="file">
+                <h2><code>form.component.file</code></h2>
+                <p>{% if lang == "fr" %}Document, fichier quelconque, image, audio, vidéo, binaire. Les fichiers envoyés ne sont pas conservés.{% else %}Document, any file, image, audio, video, binary. The files sent are not kept.{% endif %}</p>
+                <div class="composants-fields">
+                    <div>{% form.components_form.document %}</div>
+                    <div>{% form.components_form.any_file %}</div>
+                    <div>{% form.components_form.any_file_kb %}</div>
+                    <div>{% form.components_form.any_file_bytes %}</div>
+                    <div>{% form.components_form.documents %}</div>
+                    <div>{% form.components_form.image %}</div>
+                    <div>{% form.components_form.audio %}</div>
+                    <div>{% form.components_form.video %}</div>
+                    <div>{% form.components_form.binary %}</div>
+                    <div>{% form.components_form.document_readonly %}</div>
+                    <div>{% form.components_form.document_disabled %}</div>
+                </div>
+            </section>
+
+            <section class="composants-section" id="color">
+                <h2><code>form.component.color</code></h2>
+                <p>{% if lang == "fr" %}Une couleur, avec son code à côté : changer l'un change l'autre, le code est la valeur envoyée.{% else %}A color, with its code next to it: changing one changes the other, the code is the value sent.{% endif %}</p>
+                <div class="composants-fields">
+                    <div>{% form.components_form.color %}</div>
+                    <div>{% form.components_form.color_empty %}</div>
+                    <div>{% form.components_form.color_readonly %}</div>
+                    <div>{% form.components_form.color_disabled %}</div>
+                </div>
+            </section>
+
+            <section class="composants-section" id="special">
+                <h2><code>form.component.special</code></h2>
+                <p>{% if lang == "fr" %}Slug, UUID, JSON, adresse IP.{% else %}Slug, UUID, JSON, IP address.{% endif %}</p>
+                <div class="composants-fields">
+                    <div>{% form.components_form.slug %}</div>
+                    <div>{% form.components_form.slug_unicode %}</div>
+                    <div>{% form.components_form.slug_readonly %}</div>
+                    <div>{% form.components_form.slug_disabled %}</div>
+                    <div>{% form.components_form.uuid %}</div>
+                    <div>{% form.components_form.json %}</div>
+                    <div>{% form.components_form.json_readonly %}</div>
+                    <div>{% form.components_form.json_disabled %}</div>
+                    <div>{% form.components_form.ip %}</div>
+                    <div>{% form.components_form.ipv4 %}</div>
+                    <div>{% form.components_form.ipv6 %}</div>
+                </div>
+            </section>
+
+            <section class="composants-section" id="internal">
+                <h2><code>form.internal.*</code></h2>
+                <p>{% if lang == "fr" %}Ces champs ne se voient pas à l'écran, seulement dans le code source : <code>form_name</code> et le jeton CSRF avant le premier champ, <code>hidden</code> et <code>honeypot</code> juste après ce texte.{% else %}These fields don't show on screen, only in the page source: <code>form_name</code> and the CSRF token before the first field, <code>hidden</code> and <code>honeypot</code> right after this text.{% endif %}</p>
+                {% form.components_form.hidden %}
+            </section>
+
+            <button type="submit">{% if lang == "fr" %}Envoyer le formulaire{% else %}Submit the form{% endif %}</button>
+        </form>
+    </div>
+
+    <div class="back-link">
+        <a href="{% link "formulaires_composants" %}" class="btn btn-secondary">{% if lang == "fr" %}Repartir du formulaire vide{% else %}Start again from an empty form{% endif %}</a>
+        <a href="{% link "formulaires_hub" %}">{% if lang == "fr" %}← Formulaires{% else %}← Forms{% endif %}</a>
+    </div>
+</div>
+{% endblock %}

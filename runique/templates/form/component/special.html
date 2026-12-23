@@ -1,7 +1,18 @@
+{% component form.component.special(
+    field: map,
+    form: map,
+    readonly: map,
+    disabled: map,
+    field_hint: string,
+    rows: integer = 10,
+) -%}
 <div class="form-field special-field">
     {% if field.label %}
     <label for="id_{{ form.name }}-{{ field.name }}" class="field-label{% if field.error %} field-error{% endif %}">
         {{ field.label }}
+        {% if field.is_required.choice %}
+            <span class="field-required text-danger"aria-hidden="true">*</span>
+        {% endif %}
     </label>
     {% endif %}
 
@@ -12,6 +23,8 @@
             placeholder="{{ field.placeholder }}"
             rows="{{ rows | default(value='10') }}"
             {% if field.is_required.choice %}required{% endif %}
+            {% if readonly.choice %}readonly{% endif %}
+            {% if disabled.choice %}disabled{% endif %}
             {% for key, value in field.html_attributes %}{{ key }}="{{ value }}" {% endfor %}
             class="special-textarea"
         >{{ field.value }}</textarea>
@@ -38,3 +51,4 @@
     <span class="field-error-message">{{ field.error }}</span>
     {% endif %}
 </div>
+{%- endcomponent form.component.special %}

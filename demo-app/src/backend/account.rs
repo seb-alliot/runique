@@ -78,7 +78,7 @@ pub async fn handle_delete_account(
             "Wrong password: your account was not deleted.",
             "Mot de passe incorrect : votre compte n'a pas été supprimé.",
         );
-        if let Some(field) = form.forms_mut().fields.get_mut("password") {
+        if let Some(field) = form.forms_mut().field_mut("password") {
             field.set_error(error.to_string());
         }
         return render_profile(request, form, true).await;

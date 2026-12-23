@@ -80,8 +80,8 @@ impl FormField for GenericField {
         delegate_to_field!(self, field_type)
     }
 
-    fn template_name(&self) -> &str {
-        delegate_to_field!(self, template_name)
+    fn component_name(&self) -> &'static str {
+        delegate_to_field!(self, component_name)
     }
 
     fn required(&self) -> bool {

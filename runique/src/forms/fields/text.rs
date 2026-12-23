@@ -9,6 +9,7 @@ use validator::ValidateEmail;
 
 pub use crate::forms::generic::GenericField;
 use crate::{
+    component::form::Field,
     forms::{
         config::{
             FieldConfig, Limit, TextConfig,
@@ -84,7 +85,7 @@ impl TextField {
     // Private generic constructor based on the generic field — avoids code duplication
     fn create(name: &str, type_field: &str, format: TextFormat) -> Self {
         Self {
-            base: FieldConfig::new(name, type_field, "base_string.html"),
+            base: FieldConfig::new(name, type_field, Field::Text),
             config: TextConfig::default(),
             format,
             hash_password: true,

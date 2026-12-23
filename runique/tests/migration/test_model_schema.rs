@@ -196,10 +196,10 @@ fn test_schema_fill_form_all_fields() {
         .column(ColumnDef::new("username").string())
         .column(ColumnDef::new("email").string());
     let mut form = Forms::new("dummy_token");
-    let before = form.fields.len();
+    let before = form.fields().len();
     s.fill_form(&mut form, None, None);
     // 2 colonnes ajoutées (PK exclue automatiquement)
-    assert_eq!(form.fields.len() - before, 2);
+    assert_eq!(form.fields().len() - before, 2);
 }
 
 #[test]
@@ -210,9 +210,9 @@ fn test_schema_fill_form_with_exclude() {
         .column(ColumnDef::new("email").string())
         .column(ColumnDef::new("password").string());
     let mut form = Forms::new("dummy_token");
-    let before = form.fields.len();
+    let before = form.fields().len();
     s.fill_form(&mut form, None, Some(&["password"]));
-    assert_eq!(form.fields.len() - before, 2);
+    assert_eq!(form.fields().len() - before, 2);
 }
 
 #[test]
@@ -223,9 +223,9 @@ fn test_schema_fill_form_with_whitelist() {
         .column(ColumnDef::new("email").string())
         .column(ColumnDef::new("bio").text());
     let mut form = Forms::new("dummy_token");
-    let before = form.fields.len();
+    let before = form.fields().len();
     s.fill_form(&mut form, Some(&["username", "email"]), None);
-    assert_eq!(form.fields.len() - before, 2);
+    assert_eq!(form.fields().len() - before, 2);
 }
 
 // The whitelist takes the columns it names, not the same number of others.
@@ -238,6 +238,6 @@ fn test_schema_fill_form_whitelist_takes_the_named_columns() {
         .column(ColumnDef::new("bio").text());
     let mut form = Forms::new("dummy_token");
     s.fill_form(&mut form, Some(&["bio"]), None);
-    assert!(form.fields.contains_key("bio"));
-    assert!(!form.fields.contains_key("username"));
+    assert!(form.fields().contains_key("bio"));
+    assert!(!form.fields().contains_key("username"));
 }

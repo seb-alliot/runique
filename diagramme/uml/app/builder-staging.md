@@ -25,6 +25,7 @@ classDiagram
         +core(f) / middleware(f) / with_admin(f) / statics()
         +with_database(db) / with_public_url(url) / with_password_reset(f)
         +with_subprocess(..) «feature subprocess»
+        +with_component(key, content)
         +routes(router) / build() RuniqueApp
     }
     class RuniqueApp {
@@ -77,7 +78,7 @@ flowchart TB
     X --> A1{admin activé ?}
     A1 -- oui --> A2[write_admin_blocks : check_replaced_views puis dispatch → block_dispatch]
     A1 -- non --> T
-    A2 --> T[load_templates : TemplateLoader::init_with_integrity]
+    A2 --> T[load_templates : check_contents, TemplateLoader::init_with_integrity, check_signatures, check_bodies]
     T --> A3{admin activé ?}
     A3 -- oui --> A4[check_admin_pages : missing_pages puis unknown_variables]
     A3 -- non --> P
@@ -94,6 +95,12 @@ flowchart TB
 Les deux contrôles de l'admin (page absente, variable inconnue) refusent le démarrage
 **dans tous les environnements** : aucune variable d'env ne les désactive. Détail :
 [../admin/admin-complements.md](../admin/admin-complements.md#contrôles-des-surcharges-au-boot).
+
+Les composants (`with_component`) sont contrôlés dans `load_templates` : `check_contents` avant le
+chargement (clé en double, composant non défini), puis `check_signatures`, qui compare chaque
+remplacement à la signature de Runique, et `check_bodies` (variable lue sans être déclarée,
+`{% csrf %}` sans `@csrf_token`). Pendant le chargement, `component::refuse_file` refuse un fichier
+du projet qui porte l'ancien nom d'un composant.
 
 ## ACME — renouvellement à chaud
 

@@ -1,6 +1,6 @@
 # Full example & common pitfalls
 
-[← Template rendering](/docs/en/formulaire/templates)
+[← Form components](/docs/en/formulaire/component)
 
 ---
 
@@ -216,4 +216,4 @@ async fn clean(&mut self) -> Result<(), StrMap> {
 
 ---
 
-← [**Template rendering**](/docs/en/formulaire/templates) | [**Forms**](/docs/en/formulaire) →
+← [**Form components**](/docs/en/formulaire/component) | [**Forms**](/docs/en/formulaire) →

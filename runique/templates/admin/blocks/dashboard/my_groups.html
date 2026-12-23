@@ -9,7 +9,7 @@
     {% for group in my_groups %}
     <div class="mt-sm">
       <strong>{{ group.name }}</strong>
-      {% if group.staff %}<span class="admin-badge admin-badge--blue">{{ admin_dashboard_my_groups_staff }}</span>{% endif %}
+      {% if group.staff %}{{ <admin.component.badge label={admin_dashboard_my_groups_staff} kind="blue" /> }}{% endif %}
       {% if group.rights %}
       <ul>
         {% for right in group.rights %}

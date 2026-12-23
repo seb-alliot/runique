@@ -6,7 +6,11 @@ use std::collections::HashMap;
 use axum::http::Method;
 use runique::{
     forms::{
-        fields::{boolean::BooleanField, text::TextField},
+        fields::{
+            boolean::BooleanField,
+            choice::{CheckboxField, ChoiceField, ChoiceOption, RadioField},
+            text::TextField,
+        },
         form::Forms,
     },
     sea_orm::DbErr,
@@ -29,7 +33,7 @@ fn test_fill_post_sets_values() {
     form.field(&TextField::text("name").required());
     let data = strmap(&[("name", "Alice")]);
     form.fill(&data, Method::POST);
-    assert_eq!(form.fields.get("name").unwrap().value(), "Alice");
+    assert_eq!(form.fields().get("name").unwrap().value(), "Alice");
 }
 
 #[tokio::test]
@@ -65,8 +69,8 @@ fn test_fill_patch_keeps_other_fields_required() {
     form.field(&TextField::text("name").required());
     form.field(&TextField::password("pwd").required());
     form.fill(&HashMap::new(), Method::PATCH);
-    assert!(form.fields.get("name").unwrap().required());
-    assert!(!form.fields.get("pwd").unwrap().required());
+    assert!(form.fields().get("name").unwrap().required());
+    assert!(!form.fields().get("pwd").unwrap().required());
 }
 
 #[test]
@@ -74,7 +78,7 @@ fn test_fill_post_keeps_password_required() {
     let mut form = Forms::new("csrf");
     form.field(&TextField::password("pwd").required());
     form.fill(&HashMap::new(), Method::POST);
-    assert!(form.fields.get("pwd").unwrap().required());
+    assert!(form.fields().get("pwd").unwrap().required());
 }
 
 #[tokio::test]
@@ -94,7 +98,7 @@ fn test_fill_post_skips_password_on_get() {
     let data = strmap(&[("pwd", "secret")]);
     form.fill(&data, Method::GET);
     // GET : le champ password est sauté, valeur reste ""
-    assert_eq!(form.fields.get("pwd").unwrap().value(), "");
+    assert_eq!(form.fields().get("pwd").unwrap().value(), "");
 }
 
 #[test]
@@ -103,7 +107,62 @@ fn test_fill_normalizes_unchecked_checkbox_post() {
     form.field(&BooleanField::new("newsletter"));
     // POST sans la case cochée → doit être normalisé à "false"
     form.fill(&HashMap::new(), Method::POST);
-    assert_eq!(form.fields.get("newsletter").unwrap().value(), "false");
+    assert_eq!(form.fields().get("newsletter").unwrap().value(), "false");
+}
+
+fn letters() -> Vec<ChoiceOption> {
+    vec![ChoiceOption::new("a", "A"), ChoiceOption::new("b", "B")]
+}
+
+/// A browser sends nothing for a group, or a multiple list, with no choice
+/// left: the field is empty, neither "false" nor its initial value.
+#[tokio::test]
+async fn test_fill_empties_an_absent_group_or_multiple_list() {
+    let mut form = Forms::new("csrf");
+    form.field(&CheckboxField::new("boxes").choices(letters()));
+    form.field(&RadioField::new("radio").choices(letters()));
+    form.field(&ChoiceField::new("list").choices(letters()).multiple());
+    form.add_value("boxes", "a,b");
+    form.add_value("list", "a,b");
+    form.fill(&HashMap::new(), Method::POST);
+    for name in ["boxes", "radio", "list"] {
+        assert_eq!(form.fields().get(name).unwrap().value(), "", "{name}");
+    }
+    assert!(form.is_valid().await.unwrap(), "{:?}", form.errors());
+}
+
+#[tokio::test]
+async fn test_fill_absent_required_group_is_required_not_invalid() {
+    let mut form = Forms::new("csrf");
+    form.field(&CheckboxField::new("boxes").choices(letters()));
+    form.field(&RadioField::new("radio").choices(letters()));
+    for name in ["boxes", "radio"] {
+        let field = form.field_mut(name).unwrap();
+        field.set_required(true, Some("needed"));
+    }
+    form.fill(&HashMap::new(), Method::POST);
+    assert!(!form.is_valid().await.unwrap());
+    for name in ["boxes", "radio"] {
+        let error = form.fields().get(name).unwrap().error().unwrap();
+        assert_eq!(error, "needed", "{name}");
+    }
+}
+
+#[test]
+fn test_fill_keeps_a_locked_group_and_an_absent_simple_list() {
+    let mut form = Forms::new("csrf");
+    form.field(&CheckboxField::new("boxes").choices(letters()));
+    form.field(&ChoiceField::new("several").choices(letters()).multiple());
+    form.field(&ChoiceField::new("one").choices(letters()));
+    for name in ["boxes", "several", "one"] {
+        form.add_value(name, "a");
+    }
+    form.field_readonly("boxes", true);
+    form.field_disabled("several", true);
+    form.fill(&HashMap::new(), Method::POST);
+    for name in ["boxes", "several", "one"] {
+        assert_eq!(form.fields().get(name).unwrap().value(), "a", "{name}");
+    }
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -116,7 +175,7 @@ fn test_clear_values_resets_fields() {
     form.field(&TextField::text("name"));
     form.add_value("name", "Alice");
     form.clear_values();
-    assert_eq!(form.fields.get("name").unwrap().value(), "");
+    assert_eq!(form.fields().get("name").unwrap().value(), "");
 }
 
 #[tokio::test]
@@ -193,7 +252,7 @@ fn test_add_value_known_field() {
     form.field(&TextField::text("email"));
     form.add_value("email", "test@example.com");
     assert_eq!(
-        form.fields.get("email").unwrap().value(),
+        form.fields().get("email").unwrap().value(),
         "test@example.com"
     );
 }
@@ -215,7 +274,7 @@ fn test_database_error_custom_sentence_is_not_parsed() {
     form.field(&TextField::text("username"));
     let sentence = r#"duplicate key value violates unique constraint "users_username_key""#;
     form.database_error(&DbErr::Custom(sentence.to_string()));
-    assert!(form.fields.get("username").unwrap().error().is_none());
+    assert!(form.fields().get("username").unwrap().error().is_none());
     assert_eq!(form.errors, vec![sentence.to_string()]);
 }
 

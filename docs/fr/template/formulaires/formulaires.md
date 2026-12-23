@@ -4,7 +4,7 @@
 
 ### Affichage automatique (via {% form.xxx %})
 
-Quand vous utilisez `{% form.signup_form %}`, les erreurs de validation sont **rendues automatiquement** sous chaque champ concerné.
+Quand vous utilisez `{% form.signup_form %}`, les erreurs de validation sont **rendues automatiquement** sous chaque champ concerné. Pour changer leur HTML ou celui des champs, voir [Composants de formulaire](/docs/fr/formulaire/component).
 
 ### Affichage manuel des erreurs globales
 

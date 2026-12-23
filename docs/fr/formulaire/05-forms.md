@@ -9,11 +9,17 @@
   - Méthodes du trait
   - Pipeline `is_valid()`
 - [Helpers de conversion typée](/docs/fr/formulaire/helpers)
+  - Colonnes posées par le code : `add_value`
+  - Accéder aux champs : `fields`, `field_mut`, `fields_mut`
 - [Types de champs](/docs/fr/formulaire/champs)
   - TextField, NumericField, BooleanField, ChoiceField, RadioField…
   - Récapitulatif
 - [Erreurs de base de données](/docs/fr/formulaire/erreurs)
 - [Rendu dans les templates](/docs/fr/formulaire/templates)
+- [Composants de formulaire](/docs/fr/formulaire/component)
+  - Liste, paramètres et remplacement
+  - Contrôles au démarrage
+  - Migration depuis `base_*.html`
 - [Exemple complet & pièges courants](/docs/fr/formulaire/exemple)
 
 ---

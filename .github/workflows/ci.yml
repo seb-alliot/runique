@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main, makemigration]
+    branches: [main, makemigration, evolve-render-forms]
   pull_request:
-    branches: [main, makemigration]
+    branches: [main, makemigration, evolve-render-forms]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}

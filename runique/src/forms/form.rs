@@ -12,13 +12,14 @@ use serde_json::{Map, Value, json};
 
 use crate::{
     auth::current_user::CurrentUser,
+    component::form::{Field, FieldKey},
     forms::{
         constants::FORM_NAME_KEY,
         data::save::row_param,
         fields::{ChoiceField, FileSize, FormNameField, HiddenField, HoneypotField},
         generic::GenericField,
         renderer::FormRenderer,
-        traits::form_field::FormField,
+        traits::form_field::{FieldAccess, FormField},
         validator::{FormValidator, ValidationError},
     },
     http::Request,
@@ -27,6 +28,20 @@ use crate::{
     translation::{t, tf},
     utils::aliases::{FieldsMap, JsonMap, StrMap},
 };
+
+/// What a browser means by not sending `field` in a POST: a single box is
+/// unchecked, a group or a multiple list has nothing chosen. `None` for a
+/// field a browser always sends.
+fn unsent_value(field: &dyn FormField) -> Option<&'static str> {
+    match field.field_type() {
+        "select-multiple" => Some(""),
+        "checkbox" | "radio" => match field.get_field_config().component {
+            FieldKey::Open(Field::Checkbox | Field::Radio) => Some(""),
+            _ => Some("false"),
+        },
+        _ => None,
+    }
+}
 
 /// How `save` may write: freely, or only through the gate, as `user`.
 #[derive(Clone, Debug, Default)]
@@ -43,7 +58,10 @@ pub(crate) enum SaveMode {
 #[doc = include_str!("../../doc-tests/form/form_manual.md")]
 #[derive(Clone)]
 pub struct Forms {
-    pub fields: FieldsMap,
+    /// Private: a field enters the form through `insert_field`, which gives it
+    /// what the others have, and the CSRF token can't be taken out. Read with
+    /// `fields`, changed with `field_mut` and `fields_mut`.
+    fields: FieldsMap,
     pub errors: Vec<String>,
     pub session_csrf_token: String,
     renderer: Option<FormRenderer>,
@@ -68,6 +86,8 @@ pub struct Forms {
     /// The largest file the server reads (bytes), set by `req.form()`: no
     /// file field may accept more, even raised by `field_max_size`.
     pub(crate) server_upload_cap: Option<u64>,
+    /// The request's CSP nonce, for the fields added after `set_csp_nonce`.
+    csp_nonce: Option<String>,
 }
 
 /// `write` runs the form's writes in a transaction it hands back uncommitted;
@@ -197,7 +217,7 @@ impl Serialize for Forms {
                 field_map.insert("name".to_string(), json!(name));
                 field_map.insert("label".to_string(), json!(field.label()));
                 field_map.insert("field_type".to_string(), json!(field.field_type()));
-                field_map.insert("template_name".to_string(), json!(field.template_name()));
+                field_map.insert("component".to_string(), json!(field.component_name()));
                 // A sensitive field's value never leaves, not even in a template
                 // context: `form_fields` is inserted as is in the create/edit
                 // pages, and nothing guarantees a user template won't
@@ -316,6 +336,7 @@ impl Forms {
             given_key: Vec::new(),
             code_values: StrMap::new(),
             server_upload_cap: None,
+            csp_nonce: None,
         }
     }
 
@@ -330,7 +351,8 @@ impl Forms {
     }
 
     /// Sets the form's name (its `FORM_NAME_KEY` hidden field) and gives it to
-    /// every field, which prefixes its HTML `id` with it.
+    /// every field, which prefixes its HTML `id` with it. A field added later
+    /// gets it too (`insert_field`).
     pub(crate) fn set_name(&mut self, name: &'static str) {
         self.name = Some(name);
         for (key, field) in self.fields.iter_mut() {
@@ -384,8 +406,13 @@ impl Forms {
         self.renderer = Some(renderer);
     }
 
-    /// Passes the CSP nonce to the renderer so script tags carry the correct `nonce` attribute.
+    /// Passes the CSP nonce to the renderer and to every field, so script tags
+    /// carry the correct `nonce` attribute. A field added later gets it too.
     pub fn set_csp_nonce(&mut self, nonce: &str) {
+        self.csp_nonce = Some(nonce.to_string());
+        for field in self.fields.values_mut() {
+            field.get_field_config_mut().csp_nonce = Some(nonce.to_string());
+        }
         if let Some(renderer) = self.renderer.as_mut() {
             renderer.set_nonce(nonce);
         }
@@ -398,32 +425,91 @@ impl Forms {
         }
     }
 
-    /// Registers a pre-built `GenericField`. Prefer [`field`](Forms::field) for typed fields.
-    pub fn field_generic(&mut self, field: GenericField) {
+    /// The form's fields by name, in display order, read only. A field is added
+    /// with [`field`](Forms::field), [`field_generic`](Forms::field_generic) or
+    /// [`field_choices`](Forms::field_choices), and changed with
+    /// [`field_mut`](Forms::field_mut).
+    pub fn fields(&self) -> &FieldsMap {
+        &self.fields
+    }
+
+    /// The registered field `name`, to change it in place. `None` if the form
+    /// has no such field: this never adds one.
+    pub fn field_mut(&mut self, name: &str) -> Option<&mut Box<dyn FormField>> {
+        self.fields.get_mut(name)
+    }
+
+    /// Every registered field with its name, in display order, to change them in
+    /// place. No field can be added or removed through it.
+    pub fn fields_mut(&mut self) -> impl Iterator<Item = (&String, &mut Box<dyn FormField>)> {
+        self.fields.iter_mut()
+    }
+
+    /// Drops the fields `kept` refuses. The CSRF token and the form's name are
+    /// never asked about: they stay.
+    #[cfg(feature = "admin")]
+    pub(crate) fn keep_fields(&mut self, kept: impl Fn(&str) -> bool) {
+        self.fields
+            .retain(|name, _| name == CSRF_TOKEN_KEY || name == FORM_NAME_KEY || kept(name));
+    }
+
+    /// Puts the fields in the order of `position`. The form's name and the CSRF
+    /// token stay first, before any file field (see [`Forms::new`]), then the
+    /// fields without a position, then the others.
+    #[cfg(feature = "admin")]
+    pub(crate) fn order_fields(&mut self, position: impl Fn(&str) -> Option<usize>) {
+        let rank = |name: &str| {
+            let internal = name == CSRF_TOKEN_KEY || name == FORM_NAME_KEY;
+            (!internal, position(name))
+        };
+        self.fields.sort_by(|a, _, b, _| rank(a).cmp(&rank(b)));
+    }
+
+    /// Adds `field` under its name, or replaces the one there, and gives it what
+    /// the form already gave the others: its name, the CSP nonce and the largest
+    /// file the server reads.
+    fn insert_field(&mut self, mut field: GenericField) {
+        if let Some(cap) = self.server_upload_cap {
+            field.cap_max_size(cap);
+        }
+        let config = field.get_field_config_mut();
+        if self.name.is_some() {
+            config.form_name = self.name;
+        }
+        if self.csp_nonce.is_some() {
+            config.csp_nonce.clone_from(&self.csp_nonce);
+        }
         self.fields
             .insert(field.name().to_string(), Box::new(field));
     }
 
+    /// Registers a pre-built `GenericField`. Prefer [`field`](Forms::field) for typed fields.
+    pub fn field_generic(&mut self, field: GenericField) {
+        self.insert_field(field);
+    }
+
     /// Replaces a field with a `ChoiceField` populated with the given options.
-    /// Preserves the current value (pre-selects the matching option) and the required flag.
+    /// Everything else the field was given stays: its value (which pre-selects
+    /// the matching option), required flag, placeholder, readonly or disabled
+    /// state, error, HTML attributes, column. A multiple list stays multiple.
     pub fn field_choices(&mut self, name: &str, label: &str, choices: Vec<(String, String)>) {
-        let current_value = self
-            .fields
-            .get(name)
-            .map(|f| f.value().to_string())
-            .unwrap_or_default();
-        let required = self.fields.get(name).map(|f| f.required()).unwrap_or(false);
-        let mut cf = ChoiceField::new(name).label(label);
-        if required {
-            cf = cf.required();
-        }
+        let mut cf = ChoiceField::new(name);
         for (val, lbl) in choices {
             cf = cf.add_choice(&val, &lbl);
         }
-        if !current_value.is_empty() {
-            cf.base.value = current_value;
+        if let Some(replaced) = self.fields.get(name) {
+            if replaced.field_type() == "select-multiple" {
+                cf = cf.multiple();
+            }
+            let mut base = replaced.get_field_config().clone();
+            base.name = cf.base.name;
+            base.type_field = cf.base.type_field;
+            base.component = cf.base.component;
+            cf.base = base;
+            let value = cf.base.value.clone();
+            cf.set_value(&value);
         }
-        self.field_generic(cf.into());
+        self.insert_field(cf.label(label).into());
     }
 
     /// Registers a typed field (e.g. `TextField`, `NumericField`, `FileField`, …).
@@ -441,10 +527,7 @@ impl Forms {
                 required = generic_instance.required(),
                 "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::FIELD_REGISTERED));
         }
-        self.fields.insert(
-            generic_instance.name().to_string(),
-            Box::new(generic_instance),
-        );
+        self.insert_field(generic_instance);
     }
 
     /// Fills the form fields from a data map.
@@ -500,19 +583,24 @@ impl Forms {
                 field.set_submitted_value(value);
             }
         }
-        // Normalizes checkboxes/radios absent from POST → "false".
-        // A browser does not send unchecked boxes: without this normalization a checkbox
-        // with default=true would keep its "true" default even when unchecked.
+        // Normalizes what a browser leaves out of a POST: a box with default=true
+        // would keep its "true" even when unchecked, a multiple list its initial
+        // choices even when all are removed.
         if allow_password {
             for field in self.fields.values_mut() {
-                if matches!(field.field_type(), "checkbox" | "radio")
+                if let Some(value) = unsent_value(field.as_ref())
                     && !field.is_locked()
                     && !data.contains_key(field.name())
                 {
                     if let Some(level) = crate::log::log_level!(forms.set_value) {
-                        crate::runique_log!(level, field = %field.name(), value = "false", "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::SET_VALUE_CHECKBOX_ABSENT_FALSE));
+                        let message = if value.is_empty() {
+                            runique_i18n::keys::framework::forms::log::SET_VALUE
+                        } else {
+                            runique_i18n::keys::framework::forms::log::SET_VALUE_CHECKBOX_ABSENT_FALSE
+                        };
+                        crate::runique_log!(level, field = %field.name(), value, "{}", crate::translation::t(message));
                     }
-                    field.set_value("false");
+                    field.set_value(value);
                 }
             }
         }
@@ -826,5 +914,111 @@ mod save_comportement_tests {
         assert_eq!(form.name, None);
         form.set_name("article");
         assert_eq!(form.name, Some("article"));
+    }
+}
+
+#[cfg(test)]
+mod fields_access_tests {
+    use std::sync::Arc;
+
+    use super::Forms;
+    use crate::{
+        forms::{
+            constants::FORM_NAME_KEY,
+            fields::{BinaryField, FileField, FileSize, TextField},
+        },
+        security::constants::CSRF_TOKEN_KEY,
+    };
+
+    fn names(form: &Forms) -> Vec<&str> {
+        form.fields().keys().map(String::as_str).collect()
+    }
+
+    #[test]
+    fn every_way_to_add_a_field_gives_it_the_form_name_and_the_nonce() {
+        let mut form = Forms::new("csrf");
+        form.set_name("article");
+        form.set_csp_nonce("n1");
+
+        form.field(&TextField::text("typed"));
+        form.field_generic(TextField::text("generic").into());
+        form.field_choices("choices", "Choices", vec![("a".into(), "A".into())]);
+
+        assert_eq!(
+            names(&form),
+            [FORM_NAME_KEY, CSRF_TOKEN_KEY, "typed", "generic", "choices"]
+        );
+        for (name, field) in form.fields() {
+            let config = field.get_field_config();
+            assert_eq!(config.form_name, Some("article"), "{name}");
+            assert_eq!(config.csp_nonce.as_deref(), Some("n1"), "{name}");
+        }
+    }
+
+    // `field_choices` always makes a list: no file to limit.
+    #[test]
+    fn every_way_to_add_a_file_field_holds_it_to_the_server_limit() {
+        let mut tera = tera::Tera::default();
+        tera.add_raw_template(
+            "t",
+            "{% component form.component.file(max_size, ...rest) %}{{ max_size }}\
+             {% endcomponent form.component.file %}",
+        )
+        .unwrap();
+        let tera = Arc::new(tera);
+        let mut form = Forms::new("csrf");
+        form.cap_uploads_to_server(100);
+
+        form.field(&FileField::any("typed").max_size(FileSize::bytes(500)));
+        form.field_generic(BinaryField::new("generic").into());
+        form.field(&FileField::any("smaller").max_size(FileSize::bytes(30)));
+
+        let limit = |name: &str| form.fields()[name].render(&tera).unwrap();
+        assert_eq!(limit("typed"), "100");
+        assert_eq!(limit("generic"), "100");
+        assert_eq!(limit("smaller"), "30", "under the server: kept");
+    }
+
+    #[test]
+    fn field_mut_changes_a_registered_field_and_never_adds_one() {
+        let mut form = Forms::new("csrf");
+        form.field(&TextField::text("title"));
+
+        form.field_mut("title").unwrap().set_value("Hello");
+        assert_eq!(form.fields()["title"].value(), "Hello");
+
+        assert!(form.field_mut("unknown").is_none());
+        assert_eq!(names(&form), [FORM_NAME_KEY, CSRF_TOKEN_KEY, "title"]);
+    }
+
+    #[test]
+    fn fields_mut_reaches_every_field_in_order() {
+        let mut form = Forms::new("csrf");
+        form.field(&TextField::text("title"));
+        form.field(&TextField::text("body"));
+
+        let mut seen = Vec::new();
+        for (name, field) in form.fields_mut() {
+            field.set_label("changed");
+            seen.push(name.clone());
+        }
+        assert_eq!(seen, [FORM_NAME_KEY, CSRF_TOKEN_KEY, "title", "body"]);
+        assert!(form.fields().values().all(|f| f.label() == "changed"));
+    }
+
+    #[cfg(feature = "admin")]
+    #[test]
+    fn dropping_or_ordering_fields_leaves_the_internal_ones_first() {
+        let mut form = Forms::new("csrf");
+        for name in ["a", "b", "c"] {
+            form.field(&TextField::text(name));
+        }
+
+        form.keep_fields(|name| name == "a" || name == "c");
+        assert_eq!(names(&form), [FORM_NAME_KEY, CSRF_TOKEN_KEY, "a", "c"]);
+
+        // Even a position given to the token doesn't move it.
+        form.order_fields(|name| ["c", "a", CSRF_TOKEN_KEY].iter().position(|n| *n == name));
+        assert_eq!(names(&form), [FORM_NAME_KEY, CSRF_TOKEN_KEY, "c", "a"]);
     }
 }

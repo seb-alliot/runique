@@ -108,10 +108,10 @@ mod tests {
         let mut form = Forms::new("");
         <GroupeModelForm as FormAccess>::register_fields(&mut form);
         for field in ["nom", "is_staff", "is_active"] {
-            assert!(form.fields.contains_key(field), "{field}");
+            assert!(form.fields().contains_key(field), "{field}");
         }
         for column in ["responsable_id", "repris_par"] {
-            assert!(!form.fields.contains_key(column), "{column}");
+            assert!(!form.fields().contains_key(column), "{column}");
         }
     }
 }

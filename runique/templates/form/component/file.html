@@ -1,0 +1,59 @@
+{% component form.component.file(
+    field: map,
+    form: map,
+    readonly: map,
+    disabled: map,
+    is_file: bool,
+    is_image: bool = false,
+    multiple: bool = false,
+    allowed_extensions: map = none,
+    max_size: integer = none,
+    max_size_mb: float = none,
+    max_files: integer = none,
+    max_width: integer = none,
+    max_height: integer = none,
+    extensions_hint: string = none,
+    max_size_hint: string = none,
+    max_files_hint: string = none,
+    dimensions_hint: string = none,
+) -%}
+<div>
+    <label for="id_{{ form.name }}-{{ field.name }}" class="field-label{% if field.error %} field-error{% endif %}">
+        {{ field.label }}
+        {% if field.label and field.is_required.choice %}
+            <span class="field-required text-danger"aria-hidden="true">*</span>
+        {% endif %}
+    </label>
+    <input
+        type="file"
+        name="{{ field.name }}"
+        id="id_{{ form.name }}-{{ field.name }}"
+        {% if field.is_required.choice %}required{% endif %}
+        {% if allowed_extensions and allowed_extensions.extensions %}accept=".{{ allowed_extensions.extensions | join(sep=",.") }}"{% endif %}
+        {% for key, value in field.html_attributes %}{{ key }}="{{ value }}" {% endfor %}
+        {# HTML ignores `readonly` on this control: locked is `disabled`. #}
+        {% if readonly.choice or disabled.choice %}disabled{% endif %}
+    >
+
+    {% if extensions_hint or max_size_hint or max_files_hint or dimensions_hint %}
+    <div class="field-hints">
+        {% if extensions_hint %}
+            {{ extensions_hint }}
+        {% endif %}
+        {% if max_size_hint %}
+            {% if extensions_hint %}· {% endif %}{{ max_size_hint }}
+        {% endif %}
+        {% if max_files_hint %}
+            {% if extensions_hint or max_size_hint %}· {% endif %}{{ max_files_hint }}
+        {% endif %}
+        {% if dimensions_hint %}
+            {% if extensions_hint or max_size_hint or max_files_hint %}· {% endif %}{{ dimensions_hint }}
+        {% endif %}
+    </div>
+    {% endif %}
+
+    {% if field.error %}
+    <span class="field-error-message">{{ field.error }}</span>
+    {% endif %}
+</div>
+{%- endcomponent form.component.file %}

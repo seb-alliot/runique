@@ -47,25 +47,6 @@ pub const ERROR_CORPS: &[(&str, &str)] = tpls![
     ("footer-error.html", "errors/corps-error/footer-error.html"),
 ];
 
-/// Per-type field renderers used by the forms renderer (one per `FormField`
-/// widget kind), `(tera_name, embedded_content)` pairs; see [`SIMPLE_TEMPLATES`].
-pub const FIELD_TEMPLATES: &[(&str, &str)] = tpls![
-    ("base_boolean.html", "field_html/base_boolean.html"),
-    ("base_checkbox.html", "field_html/base_checkbox.html"),
-    ("base_color.html", "field_html/base_color.html"),
-    ("base_datetime.html", "field_html/base_datetime.html"),
-    ("base_file.html", "field_html/base_file.html"),
-    ("base_number.html", "field_html/base_number.html"),
-    ("base_radio.html", "field_html/base_radio.html"),
-    ("base_select.html", "field_html/base_select.html"),
-    ("base_special.html", "field_html/base_special.html"),
-    ("base_string.html", "field_html/base_string.html"),
-    ("base_hidden.html", "field_html/base_hidden.html"),
-    ("base_honeypot.html", "field_html/base_honeypot.html"),
-    ("form_errors.html", "field_html/form_errors.html"),
-    ("base_form_name.html", "field_html/base_form_name.html"),
-];
-
 /// Built-in authentication pages (forgot/reset password), `(tera_name,
 /// embedded_content)` pairs; see [`SIMPLE_TEMPLATES`].
 pub const AUTH_TEMPLATES: &[(&str, &str)] = tpls![
@@ -200,6 +181,14 @@ pub const ADMIN_TEMPLATES: &[(&str, &str)] = tpls![
         "admin/emails/user_created_email.html"
     ),
 ];
+
+/// [`ADMIN_TEMPLATES`] when the admin is compiled, none otherwise: they call
+/// components that only exist with it.
+pub(crate) const LOADED_ADMIN_TEMPLATES: &[(&str, &str)] = if cfg!(feature = "admin") {
+    ADMIN_TEMPLATES
+} else {
+    &[]
+};
 
 /// The admin blocks a developer may replace: the name a `{% dev_block %}`
 /// gives, and Runique's template for it.

@@ -19,6 +19,7 @@ classDiagram
         +String timezone
         +Option~String~ lang
         +Vec~BlockDispatch~ block_dispatch  « blocs admin, posé par build »
+        +Replacements components  « posé par with_component »
         +from_env() Self
     }
     class ServerConfig {

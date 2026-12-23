@@ -1,0 +1,39 @@
+{% component form.component.boolean(
+    field: map,
+    form: map,
+    readonly: map,
+    disabled: map,
+    input_type: string,
+    checked: bool,
+    checked_value: string,
+) -%}
+<div class="form-field boolean-field">
+    {% if field.label %}
+    <label class="field-label{% if field.error %} field-error{% endif %}">
+    {% endif %}
+        <input
+            type="{{ input_type }}"
+            name="{{ field.name }}"
+            id="id_{{ form.name }}-{{ field.name }}"
+            value="{{ checked_value }}"
+            {% if checked %}checked{% endif %}
+            {% for key, value in field.html_attributes %}{{ key }}="{{ value }}" {% endfor %}
+            {% if field.is_required.choice %}required{% endif %}
+            {# HTML ignores `readonly` on this control: locked is `disabled`. #}
+            {% if readonly.choice or disabled.choice %}disabled{% endif %}
+        >
+    {% if field.label %}
+        <span class="checkbox-label">
+            {{ field.label }}
+            {% if field.is_required.choice %}
+                <span class="field-required text-danger"aria-hidden="true">*</span>
+            {% endif %}
+        </span>
+    </label>
+    {% endif %}
+
+    {% if field.error %}
+    <span class="field-error-message">{{ field.error }}</span>
+    {% endif %}
+</div>
+{% endcomponent form.component.boolean %}

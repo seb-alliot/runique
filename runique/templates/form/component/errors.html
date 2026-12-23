@@ -1,4 +1,8 @@
+{% component form.component.errors(
+    errors: array,
+) -%}
 <link rel="stylesheet" href="{% runique_static "css/forms.css" %}">
 {% for error in errors %}
 <div class="form-error">{{ error }}</div>
 {% endfor %}
+{% endcomponent form.component.errors %}

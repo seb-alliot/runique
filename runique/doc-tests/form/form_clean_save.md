@@ -25,7 +25,7 @@ impl RuniqueForm for ChangePasswordForm {
             "password" => {
                 let pwd = self.cleaned::<String>("password").unwrap_or_default();
                 if pwd.len() < 8 {
-                    if let Some(field) = self.forms_mut().fields.get_mut("password") {
+                    if let Some(field) = self.forms_mut().field_mut("password") {
                         field.set_error("Le mot de passe doit faire au moins 8 caractères".to_string());
                     }
                     return false;

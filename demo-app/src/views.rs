@@ -10,14 +10,16 @@ use crate::{
         cours::{ExerciceInput, cours_detail, cours_exercice, cours_index, cours_root},
         demo_code_page,
         doc::{doc_index, doc_page, doc_section_index},
-        forms::{extract_helpers_data, get_field_groups, handle_upload_image},
+        forms::{
+            extract_helpers_data, get_field_groups, handle_components_form, handle_upload_image,
+        },
         inject_globals,
         lang::{msg, visitor_lang},
         split_markdown_sections,
     },
     forms::{
-        BlogForm, ContributionForm, DeleteAccountForm, ImageForm, LoginForm, RegisterForm,
-        SearchDemoForm,
+        BlogForm, ComponentsForm, ContributionForm, DeleteAccountForm, ImageForm, LoginForm,
+        RegisterForm, SearchDemoForm,
     },
 };
 
@@ -166,6 +168,22 @@ pub async fn formulaires_champs(mut request: Request) -> AppResult<Response> {
 
 pub async fn formulaires_templates(mut request: Request) -> AppResult<Response> {
     demo_code_page("formulaires_templates", &mut request).await
+}
+
+pub async fn formulaires_composants(mut request: Request) -> AppResult<Response> {
+    let form: ComponentsForm = request.form("components");
+    let mut form = form.in_language();
+    form.forms_mut().field_choices(
+        "select_replaced",
+        msg(
+            "Text replaced by a list in the view, required",
+            "Texte remplacé par une liste dans la vue, requis",
+        ),
+        ["Axum", "Django", "Runique"]
+            .map(|name| (name.to_lowercase(), name.to_string()))
+            .to_vec(),
+    );
+    handle_components_form(&mut request, form).await
 }
 
 pub async fn formulaires_helpers(mut request: Request) -> AppResult<Response> {

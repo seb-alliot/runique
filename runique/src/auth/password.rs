@@ -595,7 +595,7 @@ pub async fn handle_password_reset(
 
     let email_clean = form.cleaned::<String>("email").unwrap_or_default();
     if user.email().to_lowercase() != email_clean.trim().to_lowercase() {
-        if let Some(field) = form.forms_mut().fields.get_mut("email") {
+        if let Some(field) = form.forms_mut().field_mut("email") {
             field.set_error(
                 t(runique_i18n::keys::framework::reset::error::EMAIL_MISMATCH).to_string(),
             );
@@ -626,7 +626,7 @@ pub async fn handle_password_reset(
     let new_hash = match hashed {
         Ok(hash) => hash,
         Err(message) => {
-            if let Some(field) = form.forms_mut().fields.get_mut("password") {
+            if let Some(field) = form.forms_mut().field_mut("password") {
                 field.set_error(message);
             }
             apply_extra_context(request, &config.extra_context).await;

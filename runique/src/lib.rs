@@ -46,6 +46,7 @@ pub mod acme;
 pub mod app;
 pub mod atomic;
 pub mod auth;
+pub mod component;
 pub mod config;
 #[cfg(feature = "orm")]
 pub mod db;
@@ -228,6 +229,7 @@ pub mod prelude {
     pub use crate::{
         app::{RuniqueApp, RuniqueAppBuilder},
         auth::permissions::group,
+        component,
         config::{
             app::RuniqueConfig,
             env::{is_debug, is_dev},

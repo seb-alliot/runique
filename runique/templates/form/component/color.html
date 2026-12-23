@@ -1,28 +1,41 @@
+{% component form.component.color(
+    field: map,
+    form: map,
+    readonly: map,
+    disabled: map,
+    @csp_nonce: string = none,
+) -%}
 <div class="form-field color-field">
     {% if field.label %}
     <label for="id_{{ form.name }}-{{ field.name }}" class="field-label{% if field.error %} field-error{% endif %}">
         {{ field.label }}
+        {% if field.is_required.choice %}
+            <span class="field-required text-danger"aria-hidden="true">*</span>
+        {% endif %}
     </label>
     {% endif %}
 
     <div class="color-picker-container" data-color-picker>
+        {# The text is the control sent: a picker holds no short, invalid or empty code. #}
         <input
             type="color"
-            name="{{ field.name }}"
             id="id_{{ form.name }}-{{ field.name }}"
             value="{{ field.value | default(value='#000000') }}"
-            {% if field.is_required.choice %}required{% endif %}
-            {% for key, value in field.html_attributes %}{{ key }}="{{ value }}" {% endfor %}
+            {# HTML ignores `readonly` on this control: locked is `disabled`. #}
+            {% if readonly.choice or disabled.choice %}disabled{% endif %}
             class="color-picker"
             data-color-input
         >
         <input
             type="text"
+            name="{{ field.name }}"
             id="id_{{ form.name }}-{{ field.name }}_text"
             value="{{ field.value | default(value='#000000') }}"
             placeholder="#RRGGBB"
             maxlength="7"
-            pattern="^#[0-9A-Fa-f]{6}$"
+            pattern="^#([0-9A-Fa-f]{3}){1,2}$"
+            {% if field.is_required.choice %}required{% endif %}
+            {% for key, value in field.html_attributes %}{{ key }}="{{ value }}" {% endfor %}
             class="color-text-input"
             data-color-text
             {% if readonly.choice %}readonly{% endif %}
@@ -34,5 +47,6 @@
     <span class="field-error-message">{{ field.error }}</span>
     {% endif %}
 
-    <script src="{% runique_static "js/color_picker.js" %}" defer></script>
+    <script{% if csp_nonce %} nonce="{{ csp_nonce }}"{% endif %} src="{% runique_static "js/color_picker.js" %}" defer></script>
 </div>
+{%- endcomponent form.component.color %}

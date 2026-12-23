@@ -5,9 +5,13 @@ use std::sync::Arc;
 use runique::forms::{fields::hidden::HiddenField, traits::form_field::FormField};
 use tera::Tera;
 
+use crate::helpers::tera::component;
+
 fn minimal_tera() -> Arc<Tera> {
     let mut tera = Tera::default();
-    tera.add_raw_template("base_hidden.html", "").unwrap();
+    let name = "form.internal.hidden";
+    tera.add_raw_template(name, &component(name, "", ""))
+        .unwrap();
     tera.add_raw_template("csrf.html", "").unwrap();
     Arc::new(tera)
 }

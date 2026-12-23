@@ -8,6 +8,7 @@ use serde_json::json;
 use uuid::Uuid;
 
 use crate::{
+    component::form::Field,
     forms::{
         config::field_config::FieldConfig, data::column_value::read_field,
         traits::form_field::FormField,
@@ -26,7 +27,7 @@ impl ColorField {
     /// Creates a new color field rendered as an HTML5 `<input type="color">`.
     pub fn new(name: &str) -> Self {
         Self {
-            base: FieldConfig::new(name, "color", "base_color.html"),
+            base: FieldConfig::new(name, "color", Field::Color),
         }
     }
 
@@ -85,7 +86,11 @@ impl FormField for ColorField {
     }
 
     fn render(&self, tera: &ATera) -> Result<String, String> {
-        let context = self.base_context();
+        let mut context = self.base_context();
+        // Left out when unset, like the component's own default.
+        if let Some(nonce) = &self.base.csp_nonce {
+            context.insert("csp_nonce", nonce);
+        }
 
         self.render_template(tera, &context)
     }
@@ -106,7 +111,7 @@ impl SlugField {
     /// Creates a new slug field with ASCII-only validation by default.
     pub fn new(name: &str) -> Self {
         Self {
-            base: FieldConfig::new(name, "text", "base_special.html"),
+            base: FieldConfig::new(name, "text", Field::Special),
             allow_unicode: false,
         }
     }
@@ -192,7 +197,7 @@ impl UUIDField {
     /// Creates a new UUID field rendered as a plain text input.
     pub fn new(name: &str) -> Self {
         Self {
-            base: FieldConfig::new(name, "text", "base_special.html"),
+            base: FieldConfig::new(name, "text", Field::Special),
         }
     }
 }
@@ -246,7 +251,7 @@ impl JSONField {
     /// Creates a new JSON field rendered as a textarea.
     pub fn new(name: &str) -> Self {
         Self {
-            base: FieldConfig::new(name, "textarea", "base_special.html"),
+            base: FieldConfig::new(name, "textarea", Field::Special),
         }
     }
 
@@ -323,7 +328,7 @@ impl IPAddressField {
     /// Creates a new IP address field accepting both IPv4 and IPv6 by default.
     pub fn new(name: &str) -> Self {
         Self {
-            base: FieldConfig::new(name, "text", "base_special.html"),
+            base: FieldConfig::new(name, "text", Field::Special),
             ipv6_only: false,
             ipv4_only: false,
         }

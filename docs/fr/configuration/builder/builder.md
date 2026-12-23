@@ -312,6 +312,22 @@ let app = RuniqueApp::builder(config)
     .await?;
 ```
 
+### Composants : `with_component`
+
+Remplace un composant de Runique par celui du projet :
+
+```rust
+let app = RuniqueApp::builder(config)
+    .with_component(
+        component::form::Field::Text,
+        include_str!("../components/form/text.html"),
+    )
+    .build()
+    .await?;
+```
+
+`build()` refuse un composant donné deux fois ou incompatible avec celui qu'il remplace. Liste, paramètres et contrôles : [Composants de formulaire](/docs/fr/formulaire/component).
+
 ## Réglages à appel unique
 
 Certains réglages remplacent leur valeur à chaque appel : les déclarer deux fois perdrait le premier sans rien dire. Ils ne s'appellent donc **qu'une fois par builder**, et un second appel **ne compile pas** :
@@ -331,7 +347,7 @@ L'erreur nomme le réglage, par exemple :
 error[E0277]: `routes()` has already been called on this builder
 ```
 
-Les réglages qui **composent** : `.core(…)`, `.middleware(…)`, `.static_files(…)`, `.with_admin(…)`, `.with_custom_db(…)`, `.statics()`. Ils reprennent l'état existant : on peut les appeler plusieurs fois.
+Les réglages qui **composent** : `.core(…)`, `.middleware(…)`, `.static_files(…)`, `.with_admin(…)`, `.with_custom_db(…)`, `.with_component(…)` (une fois par composant), `.statics()`. Ils reprennent l'état existant : on peut les appeler plusieurs fois.
 
 L'état est porté par le type du builder (`RuniqueAppBuilder<S>`), invisible tant qu'on enchaîne les appels. Une fonction qui renvoie un builder à mi-chemin doit l'écrire : `runique::app::builder::state::{No, Yes}`, un emplacement par réglage, dans l'ordre du tableau ci-dessus.
 

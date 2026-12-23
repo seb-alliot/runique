@@ -2,7 +2,7 @@
 //! champ caché `runique_form`, ordre des champs, `id` préfixés, rendu qui
 //! échoue sur un formulaire jamais nommé.
 //!
-//! Rendus avec les vrais templates de `templates/field_html/` et les filtres
+//! Rendus avec les vrais templates de `templates/form/` et les filtres
 //! Runique : c'est le seul niveau où l'erreur Tera du nom manquant se voit.
 
 use std::{collections::HashMap, sync::Arc};
@@ -64,12 +64,12 @@ fn tera() -> Arc<Tera> {
     );
     tera.add_raw_templates(vec![
         (
-            "base_form_name.html",
-            include_str!("../../templates/field_html/base_form_name.html"),
+            "form.internal.form_name",
+            include_str!("../../templates/form/internal/form_name.html"),
         ),
         (
-            "base_string.html",
-            include_str!("../../templates/field_html/base_string.html"),
+            "form.component.text",
+            include_str!("../../templates/form/component/text.html"),
         ),
         ("csrf.html", include_str!("../../templates/csrf/csrf.html")),
     ])
@@ -141,8 +141,8 @@ async fn script_tag(nonce: Option<&str>) -> String {
                 include_str!("../../templates/asset/js.html"),
             ),
             (
-                "base_form_name.html",
-                include_str!("../../templates/field_html/base_form_name.html"),
+                "form.internal.form_name",
+                include_str!("../../templates/form/internal/form_name.html"),
             ),
             ("csrf.html", include_str!("../../templates/csrf/csrf.html")),
         ])
@@ -179,7 +179,7 @@ async fn a_request_without_a_nonce_gives_no_nonce_attribute() {
 #[test]
 fn the_form_name_comes_first_and_csrf_second() {
     let form = unnamed();
-    let keys: Vec<&str> = form.forms().fields.keys().map(String::as_str).collect();
+    let keys: Vec<&str> = form.forms().fields().keys().map(String::as_str).collect();
     assert_eq!(&keys[..3], &[FORM_NAME_KEY, CSRF_TOKEN_KEY, "q"]);
 }
 
@@ -207,7 +207,7 @@ async fn a_named_form_renders_its_name_first_then_csrf_then_its_fields() {
 fn an_unnamed_form_fails_to_render_visibly() {
     let html = json(&unnamed())["html"].as_str().unwrap().to_string();
     assert!(
-        html.contains("Render error"),
+        html.contains("Render error") && html.contains("form.internal.form_name"),
         "a form try_form never named must not render silently, got: {html}"
     );
     assert!(!html.contains(r#"name="runique_form""#));
@@ -304,8 +304,8 @@ async fn clear_values_keeps_the_form_name() {
     let mut form = named("search").await;
     form.forms_mut().add_value("q", "rust");
     form.forms_mut().clear_values();
-    assert_eq!(form.forms().fields[FORM_NAME_KEY].value(), "search");
-    assert_eq!(form.forms().fields["q"].value(), "");
+    assert_eq!(form.forms().fields()[FORM_NAME_KEY].value(), "search");
+    assert_eq!(form.forms().fields()["q"].value(), "");
 }
 
 #[test]

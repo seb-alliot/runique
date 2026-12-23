@@ -4,7 +4,7 @@
 
 Runique is a Rust web framework inspired by Django. It is built on top of:
 - **Axum** — HTTP server and routing
-- **SeaORM** — async ORM supporting PostgreSQL, MySQL, MariaDB and SQLite
+- **SeaORM** — async ORM supporting PostgreSQL, MySQL and SQLite
 - **Tera** — Jinja2-compatible template engine
 
 Current version: 4.0.0 (Rust edition 2024, MSRV 1.94)
@@ -15,6 +15,10 @@ Current version: 4.0.0 (Rust edition 2024, MSRV 1.94)
 Declare forms manually or derive them from a SeaORM schema with `#[form]`.
 Fields: TextField, NumericField, BooleanField, ChoiceField, DateField, FileField, and more.
 CSRF protection is built-in and automatic via the request form extractor.
+From 4.1, each field is rendered by a Tera component (`form.component.text`, `form.component.select`…),
+replaced with `.with_component(component::form::Field::Text, include_str!("…"))` on the app builder.
+From 4.1, `Forms::fields` is private: read with `form.fields()`, change with `form.field_mut("name")` or
+`form.fields_mut()`, add with `form.field(&…)`.
 
 ### Typed Admin (ModelAdmin)
 Declare each model with the typed `ModelAdmin` builder in `src/admin.rs`.
@@ -37,7 +41,7 @@ exclusive session (one session per user), password reset via email.
 
 ### Migrations
 `runique makemigrations` generates SeaORM migration files from `model!{}` entities.
-Supports PostgreSQL, MySQL/MariaDB, SQLite. Atomic rollback.
+Supports PostgreSQL, MySQL, SQLite. Atomic rollback.
 
 ### Internationalisation
 9 built-in languages: EN, FR, DE, ES, IT, PT, JA, ZH, RU.

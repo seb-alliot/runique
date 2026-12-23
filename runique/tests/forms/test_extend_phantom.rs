@@ -26,7 +26,7 @@ mod groups {
 fn a_framework_column_is_a_field_of_the_admin_form_with_its_label() {
     let mut form = Forms::new("csrf");
     groups::EihwazGroupesModelForm::register_fields(&mut form);
-    let field = form.fields.get("nom").expect("nom registered");
+    let field = form.fields().get("nom").expect("nom registered");
     assert_eq!(field.label(), "Nom");
 }
 
@@ -78,7 +78,7 @@ fn an_extended_user_carries_activated_at_and_no_form_writes_it() {
 
     let mut form = Forms::new("csrf");
     users::EihwazUsersModelForm::register_fields(&mut form);
-    assert!(!form.fields.contains_key("activated_at"));
+    assert!(!form.fields().contains_key("activated_at"));
 }
 
 // The reset alone increases it: a form that could set it could revive a closed
@@ -95,7 +95,7 @@ fn an_extended_user_carries_session_version_and_no_form_writes_it() {
 
     let mut form = Forms::new("csrf");
     users::EihwazUsersModelForm::register_fields(&mut form);
-    assert!(!form.fields.contains_key("session_version"));
+    assert!(!form.fields().contains_key("session_version"));
 }
 
 // A profile form never sets the account's password: a new account gets one
@@ -127,7 +127,7 @@ fn an_extended_user_never_takes_a_password_from_the_form() {
 
     let mut form = Forms::new("csrf");
     users::EihwazUsersModelForm::register_fields(&mut form);
-    assert!(!form.fields.contains_key("password"));
+    assert!(!form.fields().contains_key("password"));
 }
 
 // Activating or deactivating an account goes through the gate's account
@@ -147,7 +147,7 @@ fn an_extended_user_never_takes_is_active_from_the_form() {
 
     let mut form = Forms::new("csrf");
     users::EihwazUsersModelForm::register_fields(&mut form);
-    assert!(!form.fields.contains_key("is_active"));
+    assert!(!form.fields().contains_key("is_active"));
 }
 
 // `Pk` is an alias: SeaORM can't infer auto-increment through it, the

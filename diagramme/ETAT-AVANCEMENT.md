@@ -349,3 +349,10 @@ de `anomalies.md`, `README.md`, la séquence `makemigrations` de `flux/auth-sess
 Le tableau des cas a fait sortir dix cas manquants, `M-B10` à `M-B19`. Codés le même jour, avec un
 banc de 52 cas lancés sur les trois moteurs ; les cinq `flux/` et les trois `uml/migration/`
 suivent. Les écarts avec Django sont dans `flux/divergences-django.md`.
+
+## Session 2026-12-23 — champs de formulaire en composants Tera
+
+`uml/forms/fields-complets.md` (`FieldKey`, `Field`, rendu par composant), `uml/forms/formulaires.md`
+(`insert_field`, `unsent_value`, `component_name`), `uml/app/builder-staging.md` (`with_component` et
+ses contrôles dans `load_templates`) et `uml/config/configuration.md` (`components`) suivent le code.
+La partie admin de `runique/src/component/` n'est pas encore décrite.

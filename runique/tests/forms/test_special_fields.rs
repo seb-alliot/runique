@@ -8,10 +8,16 @@ use runique::forms::{
 };
 use tera::Tera;
 
+use crate::helpers::tera::component;
+
 fn minimal_tera() -> Arc<Tera> {
     let mut tera = Tera::default();
-    tera.add_raw_template("base_color.html", "").unwrap();
-    tera.add_raw_template("base_special.html", "").unwrap();
+    let name = "form.component.color";
+    tera.add_raw_template(name, &component(name, "", ""))
+        .unwrap();
+    let name = "form.component.special";
+    tera.add_raw_template(name, &component(name, "", ""))
+        .unwrap();
     Arc::new(tera)
 }
 
@@ -582,30 +588,23 @@ async fn test_unicode_slug_accepts_letters_digits_dash_underscore_only() {
     assert!(!f.validate().await);
 }
 
-fn render_with_own_template(field: &dyn FormField, template_name: &str) -> String {
+fn render_with_own_component(field: &dyn FormField) -> String {
+    let name = field.component_name();
+    assert_eq!(name, "form.component.special");
     let mut tera = Tera::default();
-    tera.add_raw_template(template_name, "<input name=\"{{ field.name }}\">")
-        .unwrap();
+    let source = component(name, "field", "<input name=\"{{ field.name }}\">");
+    tera.add_raw_template(name, &source).unwrap();
     field.render(&Arc::new(tera)).unwrap()
 }
 
 #[test]
-fn test_uuid_json_ip_render_their_template() {
+fn test_uuid_json_ip_render_their_component() {
     let u = UUIDField::new("ref");
-    assert_eq!(
-        render_with_own_template(&u, &u.base.template_name),
-        r#"<input name="ref">"#
-    );
+    assert_eq!(render_with_own_component(&u), r#"<input name="ref">"#);
     let j = JSONField::new("data");
-    assert_eq!(
-        render_with_own_template(&j, &j.base.template_name),
-        r#"<input name="data">"#
-    );
+    assert_eq!(render_with_own_component(&j), r#"<input name="data">"#);
     let i = IPAddressField::new("ip");
-    assert_eq!(
-        render_with_own_template(&i, &i.base.template_name),
-        r#"<input name="ip">"#
-    );
+    assert_eq!(render_with_own_component(&i), r#"<input name="ip">"#);
 }
 
 #[tokio::test]

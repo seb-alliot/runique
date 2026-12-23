@@ -46,7 +46,7 @@ fn admin_form() -> Forms {
 }
 
 fn rows(form: &Forms, name: &str) -> Option<u64> {
-    form.fields[name]
+    form.fields()[name]
         .get_field_config()
         .extra_context
         .get("rows")?
@@ -56,12 +56,12 @@ fn rows(form: &Forms, name: &str) -> Option<u64> {
 #[test]
 fn the_admin_form_keeps_the_declared_label_and_limits() {
     let form = admin_form();
-    assert_eq!(form.fields["title"].label(), "Titre");
+    assert_eq!(form.fields()["title"].label(), "Titre");
 
-    let title = form.fields["title"].bounds();
+    let title = form.fields()["title"].bounds();
     assert_eq!((title.min_length, title.max_length), (Some(3), Some(20)));
-    assert_eq!(form.fields["qty"].bounds().max_int, Some(10));
-    let ratio = form.fields["ratio"].bounds();
+    assert_eq!(form.fields()["qty"].bounds().max_int, Some(10));
+    let ratio = form.fields()["ratio"].bounds();
     assert_eq!((ratio.min_float, ratio.max_float), (Some(0.5), Some(9.5)));
 }
 
@@ -74,7 +74,7 @@ fn a_textarea_and_a_json_field_keep_their_rows() {
 
 #[test]
 fn a_file_field_keeps_its_size_limit() {
-    assert_eq!(admin_form().fields["scan"].model_max_size(), Some(2048));
+    assert_eq!(admin_form().fields()["scan"].model_max_size(), Some(2048));
 }
 
 #[tokio::test]
@@ -88,7 +88,7 @@ async fn a_file_field_commits_under_its_upload_to() {
     set_env("MEDIA_ROOT", media.to_str().unwrap());
 
     let mut form = admin_form();
-    let field = form.fields.get_mut("scan").unwrap();
+    let field = form.field_mut("scan").unwrap();
     field.set_submitted_value(staged.to_str().unwrap());
     let finalized = field.finalize().await;
     let value = field.value().to_string();
@@ -163,7 +163,7 @@ mod bounds {
 async fn generated_accepts(name: &str, value: &str) -> bool {
     let mut form = Forms::new("csrf");
     bounds::BoundModelForm::register_fields(&mut form);
-    let field = form.fields.get_mut(name).unwrap();
+    let field = form.field_mut(name).unwrap();
     field.set_value(value);
     field.validate().await
 }

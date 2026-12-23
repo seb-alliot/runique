@@ -6,11 +6,22 @@ use std::sync::Arc;
 
 use tera::Tera;
 
+use crate::helpers::tera::component;
+
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 fn make_renderer() -> runique::forms::renderer::FormRenderer {
     let tera = Arc::new(Tera::default());
     runique::forms::renderer::FormRenderer::new(tera)
+}
+
+fn add_text_component(tera: &mut Tera) {
+    let text = component(
+        "form.component.text",
+        "field",
+        "<input name=\"{{ field.name }}\">",
+    );
+    tera.add_raw_template("form.component.text", &text).unwrap();
 }
 
 fn make_renderer_with_templates() -> runique::forms::renderer::FormRenderer {
@@ -21,9 +32,8 @@ fn make_renderer_with_templates() -> runique::forms::renderer::FormRenderer {
         "{% for f in js_files %}<script src=\"{{ f }}\"></script>{% endfor %}",
     )
     .unwrap();
-    // Ajouter un template base_string pour render_field via TextField
-    tera.add_raw_template("base_string.html", "<input name=\"{{ field.name }}\">")
-        .unwrap();
+    // Ajouter le composant du champ texte pour render_field via TextField
+    add_text_component(&mut tera);
     tera.add_raw_template(
         "csrf.html",
         "<input type=\"hidden\" name=\"csrf_token\" value=\"{{ field.value }}\">",
@@ -44,14 +54,13 @@ fn make_renderer_with_error_template() -> runique::forms::renderer::FormRenderer
         runique::utils::aliases::new_registry(),
     );
     tera.add_raw_template(
-        "form_errors.html",
+        "form.component.errors",
         &runique::templates::loader::preprocess(include_str!(
-            "../../templates/field_html/form_errors.html"
+            "../../templates/form/component/errors.html"
         )),
     )
     .unwrap();
-    tera.add_raw_template("base_string.html", "<input name=\"{{ field.name }}\">")
-        .unwrap();
+    add_text_component(&mut tera);
     runique::forms::renderer::FormRenderer::new(Arc::new(tera))
 }
 
@@ -278,11 +287,11 @@ fn test_render_field_avec_template_valide() {
 #[test]
 fn test_render_field_sans_template_retourne_erreur() {
     use runique::forms::fields::TextField;
-    // make_renderer() n'a pas de template base_string
+    // make_renderer() n'a pas le composant du champ texte
     let renderer = make_renderer();
     let field = TextField::text("champ");
     let result = renderer.render_field(&field);
-    // Doit retourner une erreur car le template base_string est manquant
+    // Doit retourner une erreur car le composant est manquant
     assert!(result.is_err());
 }
 
@@ -560,21 +569,19 @@ fn a_richtext_value_comes_back_in_its_textarea_exactly() {
         runique::utils::aliases::new_registry(),
     );
     tera.add_raw_template(
-        "base_string.html",
+        "form.component.text",
         &runique::templates::loader::preprocess(include_str!(
-            "../../templates/field_html/base_string.html"
+            "../../templates/form/component/text.html"
         )),
     )
     .unwrap();
+    let tera = Arc::new(tera);
     let render = |value: &str| {
         use runique::forms::traits::form_field::FormField;
         let mut field = runique::forms::fields::TextField::richtext("body");
         field.set_value(value);
-        let mut ctx = tera::Context::new();
-        ctx.insert("form", &serde_json::json!({ "name": "f" }));
-        ctx.insert("field", &field.base);
-        ctx.insert("input_type", "richtext");
-        tera.render("base_string.html", &ctx).unwrap()
+        field.base.form_name = Some("f");
+        field.render(&tera).unwrap()
     };
 
     let html = render("<p>&lt;b&gt;x</p>");
@@ -597,33 +604,37 @@ fn renderer_with_only(template: &str, source: &str) -> runique::forms::renderer:
 }
 
 #[test]
-fn test_render_erreurs_avec_pour_seul_template_form_errors() {
+fn test_render_erreurs_avec_pour_seul_composant_errors() {
     use indexmap::IndexMap;
     let renderer = renderer_with_only(
-        "form_errors.html",
-        "{% for error in errors %}[{{ error }}]{% endfor %}",
+        "form.component.errors",
+        &component(
+            "form.component.errors",
+            "errors",
+            "{% for error in errors %}[{{ error }}]{% endfor %}",
+        ),
     );
     let fields = IndexMap::new();
     let html = renderer
         .render(&fields, &["Erreur A".to_string(), "Erreur B".to_string()])
-        .expect("the only template is the one asked for");
+        .expect("the only component is the one asked for");
     assert_eq!(html, "[Erreur A][Erreur B]");
 }
 
 #[test]
-fn test_render_erreurs_sans_form_errors_malgre_d_autres_templates() {
+fn test_render_erreurs_sans_le_composant_malgre_d_autres() {
     use indexmap::IndexMap;
-    for other in ["form_errors.htm", "my_form_errors.html", "base_string.html"] {
-        let renderer = renderer_with_only(other, "x");
+    for other in ["form.component.error", "errors", "form.component.text"] {
+        let renderer = renderer_with_only(other, &component(other, "", "x"));
         let fields = IndexMap::new();
         let err = renderer
             .render(&fields, &["Erreur".to_string()])
-            .expect_err("form_errors.html is missing");
+            .expect_err("form.component.errors is missing");
         assert_eq!(
             err,
             runique::translation::tf(
                 runique_i18n::keys::framework::forms::error::TEMPLATE_MISSING,
-                &["form_errors.html"]
+                &["form.component.errors"]
             )
             .to_string(),
             "{other}"

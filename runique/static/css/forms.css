@@ -1,4 +1,4 @@
-/* Form error styles, loaded by `form_errors.html` whenever a form shows an error.
+/* Form error styles, loaded by `form.component.errors` whenever a form shows an error.
  *
  * This sheet is linked from inside the form, so it comes after the page's own
  * CSS: every selector sits in `:where()` (zero specificity) and every colour is
@@ -13,13 +13,29 @@
 
 :where(.invalid-feedback) {
     display: none;
+}
+
+:where(.invalid-feedback, .field-error-message) {
     color: var(--runique-form-error-color, #ef4444);
     font-size: 0.875rem;
     margin-top: 0.25rem;
 }
 
-:where(.invalid-feedback.d-block) {
+:where(.invalid-feedback.d-block, .field-error-message) {
     display: block;
+}
+
+/* The `*` of a required field. */
+:where(.field-required) {
+    color: var(--runique-form-error-color, #ef4444);
+}
+
+:where(.field-label.field-error) {
+    color: var(--runique-form-error-color, #ef4444);
+}
+
+:where(fieldset.field-error) {
+    border-color: var(--runique-form-error-color, #ef4444);
 }
 
 :where(.form-control.is-invalid) {

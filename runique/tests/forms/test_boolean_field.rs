@@ -5,9 +5,13 @@ use std::sync::Arc;
 use runique::forms::{fields::boolean::BooleanField, traits::form_field::FormField};
 use tera::Tera;
 
+use crate::helpers::tera::component;
+
 fn minimal_tera() -> Arc<Tera> {
     let mut tera = Tera::default();
-    tera.add_raw_template("base_boolean.html", "").unwrap();
+    let name = "form.component.boolean";
+    tera.add_raw_template(name, &component(name, "", ""))
+        .unwrap();
     Arc::new(tera)
 }
 

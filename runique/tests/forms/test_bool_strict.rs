@@ -142,7 +142,7 @@ async fn a_form_with_a_forged_boolean_is_invalid() {
         !form.is_valid().await,
         "a forged boolean made the form valid"
     );
-    assert!(form.forms().fields["active"].error().is_some());
+    assert!(form.forms().fields()["active"].error().is_some());
 }
 
 // ── the generated write (`admin_from_form`) ──────────────────────

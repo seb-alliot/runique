@@ -458,7 +458,7 @@ where
         };
         let value = |name: &str| {
             form.forms()
-                .fields
+                .fields()
                 .get(name)
                 .map(|f| f.value().to_string())
                 .unwrap_or_default()
@@ -657,7 +657,7 @@ where
                 log_crud(E::KEY, runique_i18n::keys::admin::log::OUTCOME_SAVED);
                 Ok(FormOutcome::Saved(E::IS_ACCOUNT_TABLE.then(|| {
                     form.forms()
-                        .fields
+                        .fields()
                         .get("email")
                         .map(|f| f.value().trim().to_string())
                         .unwrap_or_default()

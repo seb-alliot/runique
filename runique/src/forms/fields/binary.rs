@@ -10,12 +10,18 @@ use sea_orm::{Value, sea_query::ColumnType};
 use serde::Serialize;
 
 use crate::{
+    component::form::Field,
     forms::{
-        config::field_config::FieldConfig, data::column_value::read_field,
-        fields::file::is_staged_upload, traits::form_field::FormField,
+        config::field_config::FieldConfig,
+        data::column_value::read_field,
+        fields::{
+            file::is_staged_upload,
+            media::{file_too_large, insert_max_size},
+        },
+        traits::form_field::FormField,
     },
     log::TraceResult,
-    translation::{t, tf},
+    translation::t,
     utils::aliases::ATera,
 };
 
@@ -32,7 +38,7 @@ impl BinaryField {
     /// Creates a binary upload field.
     pub fn new(name: &str) -> Self {
         Self {
-            base: FieldConfig::new(name, "binary", "base_file.html"),
+            base: FieldConfig::new(name, "binary", Field::File),
             max_size: None,
         }
     }
@@ -117,10 +123,7 @@ impl FormField for BinaryField {
                 runique_i18n::keys::framework::forms::log::REMOVE_OVERSIZED,
             );
             self.base.value.clear();
-            self.set_error(tf(
-                runique_i18n::keys::framework::forms::error::FILE_TOO_LARGE,
-                &[format!("{:.1}", max as f64 / (1024.0 * 1024.0))],
-            ));
+            self.set_error(file_too_large(max));
             return false;
         }
 
@@ -156,8 +159,7 @@ impl FormField for BinaryField {
         context.insert("field", &field);
         context.insert("is_file", &true);
         if let Some(size) = self.max_size {
-            context.insert("max_size", &size);
-            context.insert("max_size_mb", &(size as f64 / (1024.0 * 1024.0)));
+            insert_max_size(&mut context, size);
         }
         self.render_template(tera, &context)
     }
@@ -242,8 +244,10 @@ mod guarantees {
     fn render_gives_the_limit_and_never_the_bytes() {
         let mut tera = tera::Tera::default();
         tera.add_raw_template(
-            "base_file.html",
-            "{{ max_size_mb }}|{{ field.value }}|{{ is_file }}",
+            "form.component.file",
+            "{% component form.component.file(max_size_mb, field, is_file, ...rest) %}\
+             {{ max_size_mb }}|{{ field.value }}|{{ is_file }}\
+             {% endcomponent %}",
         )
         .unwrap();
         let mut field = BinaryField::new("blob").max_size(1_572_864);
@@ -320,7 +324,7 @@ mod upload_tests {
         }
         form.finalize().await.expect("finalize");
         let values = form
-            .fields
+            .fields()
             .iter()
             .map(|(k, f)| (k.clone(), f.value().to_string()))
             .collect();
@@ -410,11 +414,11 @@ mod upload_tests {
     fn schema_and_extend_forms_get_a_binary_field() {
         let mut form = Forms::new("csrf");
         docs::schema().fill_form(&mut form, None, None);
-        assert_eq!(form.fields["body"].field_type(), "binary");
+        assert_eq!(form.fields()["body"].field_type(), "binary");
 
         let mut form = Forms::new("csrf");
         users_ext::EihwazUsersModelForm::register_fields(&mut form);
-        assert_eq!(form.fields["signature"].field_type(), "binary");
+        assert_eq!(form.fields()["signature"].field_type(), "binary");
     }
 
     fn walk(dir: &std::path::Path) -> Vec<std::path::PathBuf> {

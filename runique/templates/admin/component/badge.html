@@ -1,0 +1,7 @@
+{% component admin.component.badge(
+    label: string,
+    kind: string = "neutral",
+    class: string = "",
+) -%}
+<span class="admin-badge{% if class %} {{ class }}{% endif %} admin-badge--{{ kind }}">{{ label }}</span>
+{%- endcomponent admin.component.badge %}

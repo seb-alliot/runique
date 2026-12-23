@@ -6,6 +6,7 @@ use tera::Tera;
 
 use super::constants::*;
 use crate::{
+    component::{self, Replacements},
     config::RuniqueConfig,
     templates::{integrity::build_integrity_map, static_tera},
     utils::{
@@ -66,6 +67,19 @@ impl TemplateLoader {
         Self::load(&config, url_registry, &Integrity::default())
     }
 
+    /// Runique's templates alone, nothing replaced: the signatures its own
+    /// components have.
+    pub(crate) fn load_runique_only(
+        config: &RuniqueConfig,
+        url_registry: ARlockmap,
+    ) -> Result<Tera, Box<dyn Error>> {
+        let mut config = config.clone();
+        config.block_dispatch.clear();
+        config.components = Replacements::default();
+        config.static_files.templates_dir.clear();
+        Self::load(&config, url_registry, &Integrity::default())
+    }
+
     /// The boot's `init`: the hashes are always computed, in development too,
     /// for the admin to refuse a stylesheet that isn't a file of the static
     /// folder. Its pages only carry them in production.
@@ -120,8 +134,15 @@ impl TemplateLoader {
         //    rewritten, then the developer's (WITH preprocess). One batch:
         //    Tera checks every include once all are in, so a rewritten include
         //    naming a developer's template resolves.
-        let mut all_templates = Self::internal_templates(integrity_map, &config.block_dispatch);
+        let mut all_templates =
+            Self::internal_templates(integrity_map, &config.block_dispatch, &config.components)?;
         let internal_loaded = all_templates.len();
+        // The project's own components, called by the blocks it composed.
+        all_templates.extend(config.components.own_components().map(|(name, content)| {
+            let content =
+                Self::process_content(content.to_string(), integrity_map, &config.block_dispatch);
+            (name.to_string(), content)
+        }));
 
         // 4. Processing loop for configured template directories (dev) (WITH preprocess)
         // The extensions Tera escapes (`autoescape_on` above), and no other.
@@ -132,16 +153,17 @@ impl TemplateLoader {
 
                 if let Ok(paths) = glob::glob(&pattern) {
                     for entry in paths.flatten() {
-                        let content = std::fs::read_to_string(&entry)?;
-
-                        let processed =
-                            Self::process_content(content, integrity_map, &config.block_dispatch);
-
                         // Calculation of the template's logical name (relative path)
                         let name = entry
                             .strip_prefix(template_dir)?
                             .to_string_lossy()
                             .replace("\\", "/");
+                        component::refuse_file(&name, &entry)?;
+
+                        let content = std::fs::read_to_string(&entry)?;
+
+                        let processed =
+                            Self::process_content(content, integrity_map, &config.block_dispatch);
 
                         all_templates.push((name, processed));
                     }
@@ -159,9 +181,9 @@ impl TemplateLoader {
         if let Some(level) = crate::log::log_level!(builder.templates) {
             let internal_count = SIMPLE_TEMPLATES.len()
                 + ERROR_CORPS.len()
-                + FIELD_TEMPLATES.len()
+                + component::all().count()
                 + AUTH_TEMPLATES.len()
-                + ADMIN_TEMPLATES.len();
+                + LOADED_ADMIN_TEMPLATES.len();
             crate::runique_log!(
                 level,
                 internal = internal_count,
@@ -288,7 +310,9 @@ impl TemplateLoader {
     }
 
     /// The HTML templates embedded in the Runique binary (WITH preprocess),
-    /// each `{% dev_block %}` written from `blocks`.
+    /// each `{% dev_block %}` written from `blocks`, each component the project
+    /// replaced taken from `replaced`, and each block of components written
+    /// from it: refused when a component can't take what its block gives.
     ///
     /// Returned to be added in the same single batch as the developer's:
     /// Tera 2 resolves `{% include %}` and `{% extends %}` when a template is
@@ -298,20 +322,23 @@ impl TemplateLoader {
     fn internal_templates(
         integrity_map: &Integrity,
         blocks: &[BlockDispatch],
-    ) -> Vec<(String, String)> {
-        SIMPLE_TEMPLATES
+        replaced: &Replacements,
+    ) -> Result<Vec<(String, String)>, String> {
+        let components = replaced.written()?;
+        Ok(SIMPLE_TEMPLATES
             .iter()
             .chain(ERROR_CORPS.iter())
-            .chain(FIELD_TEMPLATES.iter())
             .chain(AUTH_TEMPLATES.iter())
-            .chain(ADMIN_TEMPLATES.iter())
+            .chain(LOADED_ADMIN_TEMPLATES.iter())
+            .map(|(name, content)| (*name, content.to_string()))
+            .chain(components.into_iter().map(|(c, content)| (c.name, content)))
             .map(|(name, content)| {
                 (
                     name.to_string(),
-                    Self::process_content(content.to_string(), integrity_map, blocks),
+                    Self::process_content(content, integrity_map, blocks),
                 )
             })
-            .collect()
+            .collect())
     }
 }
 
@@ -542,16 +569,17 @@ mod process_content_tests {
         use tracing::Level;
 
         use crate::{
+            component,
             log::{RuniqueLog, log_init, reset_log_for_test},
             templates::constants::{
-                ADMIN_TEMPLATES, AUTH_TEMPLATES, ERROR_CORPS, FIELD_TEMPLATES, SIMPLE_TEMPLATES,
+                AUTH_TEMPLATES, ERROR_CORPS, LOADED_ADMIN_TEMPLATES, SIMPLE_TEMPLATES,
             },
         };
         let internal = SIMPLE_TEMPLATES.len()
             + ERROR_CORPS.len()
-            + FIELD_TEMPLATES.len()
+            + component::all().count()
             + AUTH_TEMPLATES.len()
-            + ADMIN_TEMPLATES.len();
+            + LOADED_ADMIN_TEMPLATES.len();
 
         reset_log_for_test();
         log_init(RuniqueLog::new().builder(|b| b.templates(Level::INFO)));
@@ -585,16 +613,17 @@ mod process_content_tests {
         use tracing::Level;
 
         use crate::{
+            component,
             log::{RuniqueLog, log_init, reset_log_for_test},
             templates::constants::{
-                ADMIN_TEMPLATES, AUTH_TEMPLATES, ERROR_CORPS, FIELD_TEMPLATES, SIMPLE_TEMPLATES,
+                AUTH_TEMPLATES, ERROR_CORPS, LOADED_ADMIN_TEMPLATES, SIMPLE_TEMPLATES,
             },
         };
         let internal = SIMPLE_TEMPLATES.len()
             + ERROR_CORPS.len()
-            + FIELD_TEMPLATES.len()
+            + component::all().count()
             + AUTH_TEMPLATES.len()
-            + ADMIN_TEMPLATES.len();
+            + LOADED_ADMIN_TEMPLATES.len();
 
         reset_log_for_test();
         log_init(RuniqueLog::new().builder(|b| b.templates(Level::INFO)));

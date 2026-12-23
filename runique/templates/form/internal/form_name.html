@@ -1,0 +1,5 @@
+{% component form.internal.form_name(
+    field: map,
+) -%}
+<input type="hidden" name="{{ field.name }}" value="{{ field.value }}">
+{% endcomponent form.internal.form_name %}

@@ -203,7 +203,7 @@ async fn a_schema_form_types_each_field_like_its_column() {
     let form: TypedForm = request.form("typed");
     for (name, column) in &columns {
         assert_eq!(
-            form.forms().fields[*name].column_type(),
+            form.forms().fields()[*name].column_type(),
             Some(column.def().get_column_type()),
             "after request.form(): {name}"
         );
@@ -215,7 +215,7 @@ async fn a_schema_form_types_each_field_like_its_column() {
         .expect("a bare GET never validates");
     for (name, column) in &columns {
         assert_eq!(
-            form.forms().fields[*name].column_type(),
+            form.forms().fields()[*name].column_type(),
             Some(column.def().get_column_type()),
             "after try_form: {name}"
         );

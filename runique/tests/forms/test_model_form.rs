@@ -96,6 +96,6 @@ fn test_model_register_fields_fills_the_form_without_excluded_columns() {
     }
     let mut form = Forms::new("csrf");
     Account::model_register_fields(&mut form);
-    assert!(form.fields.contains_key("username"));
-    assert!(!form.fields.contains_key("password"));
+    assert!(form.fields().contains_key("username"));
+    assert!(!form.fields().contains_key("password"));
 }

@@ -731,6 +731,55 @@ Ils écrivent `FieldConfig::readonly` et `FieldConfig::disabled`, de type `BoolC
 
 **Migrer :** seulement si votre code nomme l'un de ces types.
 
+### Les champs sont des composants Tera
+
+**Statut :** Stable
+
+**Avant**
+
+Un fichier `base_string.html` (ou un autre `base_*.html`, ou `form_errors.html`) placé dans les templates du projet remplaçait celui de Runique.
+
+**Après**
+
+Chaque champ est rendu par un composant `form.component.*`, que le builder remplace :
+
+```rust
+.with_component(component::form::Field::Text, include_str!("../components/form/text.html"))
+```
+
+Le contenu doit définir le composant du même nom, avec une signature compatible : `build()` le vérifie. Un fichier du projet qui porte un ancien nom refuse le démarrage. Tera 2.4 est requis.
+
+**Migrer :** sortir ces fichiers du dossier des templates, les écrire en composants et les donner à `.with_component(…)` ; remplacer les `{% include "base_*.html" %}` par `{% form.x.champ %}`. Clés, paramètres et exemple : [Composants de formulaire](/docs/fr/formulaire/component).
+
+### `FieldConfig` désigne un composant
+
+**Statut :** Stable
+
+**Avant / Après**
+
+- `FieldConfig::new(nom, type, "base_string.html")` → `FieldConfig::new(nom, type, component::form::Field::Text)` ;
+- `FieldConfig::template_name` → retiré ;
+- `FormField::template_name()` → `component_name()` ;
+- `templates::constants::FIELD_TEMPLATES` → retirée ;
+- clé `template_name` d'un champ dans le JSON d'un formulaire → `component` ;
+- `RuniqueConfig` → un champ de plus, `components`.
+
+**Migrer :** seulement si votre code nomme l'un d'eux.
+
+### `Forms::fields` est privé
+
+**Statut :** Stable
+
+**Avant / Après**
+
+- `form.fields.get("x")` → `form.fields().get("x")` ;
+- `form.fields["x"]` → `form.fields()["x"]` ;
+- `form.fields.get_mut("x")` → `form.field_mut("x")` ;
+- `form.fields.values_mut()` → `form.fields_mut()`, qui rend des paires `(nom, champ)` ;
+- `form.fields.insert(…)` → `form.field(&…)`.
+
+**Migrer :** seulement si votre code lit ou modifie `fields` d'un `Forms`. Différences et risques : [Helpers](/docs/fr/formulaire/helpers), section « Accéder aux champs ».
+
 ## Admin
 
 ### La page de suppression est remplacée par une confirmation sur place

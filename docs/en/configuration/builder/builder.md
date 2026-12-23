@@ -312,6 +312,22 @@ let app = RuniqueApp::builder(config)
     .await?;
 ```
 
+### Components: `with_component`
+
+Replaces a component of Runique with the project's:
+
+```rust
+let app = RuniqueApp::builder(config)
+    .with_component(
+        component::form::Field::Text,
+        include_str!("../components/form/text.html"),
+    )
+    .build()
+    .await?;
+```
+
+`build()` refuses a component given twice, or one that isn't compatible with the one it replaces. List, parameters and checks: [Form components](/docs/en/formulaire/component).
+
 ## Once-only settings
 
 Some settings replace their value on every call: declaring them twice would silently lose the first. So they're called **once per builder**, and a second call **doesn't compile**:
@@ -331,7 +347,7 @@ The error names the setting, for instance:
 error[E0277]: `routes()` has already been called on this builder
 ```
 
-Settings that **compose**: `.core(…)`, `.middleware(…)`, `.static_files(…)`, `.with_admin(…)`, `.with_custom_db(…)`, `.statics()`. They continue from the existing state: they can be called several times.
+Settings that **compose**: `.core(…)`, `.middleware(…)`, `.static_files(…)`, `.with_admin(…)`, `.with_custom_db(…)`, `.with_component(…)` (once per component), `.statics()`. They continue from the existing state: they can be called several times.
 
 The state lives in the builder's type (`RuniqueAppBuilder<S>`), invisible while calls are chained. A function returning a half-built builder has to spell it: `runique::app::builder::state::{No, Yes}`, one slot per setting, in the order of the table above.
 

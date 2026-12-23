@@ -9,6 +9,7 @@ use std::sync::{
 use chrono::{NaiveDate, NaiveDateTime, NaiveTime};
 use runique::{
     async_trait::async_trait,
+    component::form::Field,
     forms::{
         ValidationError,
         config::FieldConfig,
@@ -220,8 +221,9 @@ fn a_file_field_keeps_its_column_when_empty_and_a_text_field_does_not() {
 #[test]
 fn a_file_field_renders_multiple_only_above_one_file() {
     let mut tera = tera::Tera::default();
-    tera.add_raw_template("base_file.html", "{{ multiple }}")
-        .unwrap();
+    let name = "form.component.file";
+    let source = crate::helpers::tera::component(name, "multiple", "{{ multiple }}");
+    tera.add_raw_template(name, &source).unwrap();
     let tera = Arc::new(tera);
     assert_eq!(FileField::any("doc").render(&tera).unwrap(), "false");
     assert_eq!(
@@ -404,15 +406,11 @@ impl FormField for Nested {
 
     async fn validate(&mut self) -> bool {
         if self.below > 0 {
-            let mut inner = Forms::new("csrf");
-            inner.fields.insert(
-                "nested".to_string(),
-                Box::new(Nested {
-                    base: self.base.clone(),
-                    below: self.below - 1,
-                    overflowed: Arc::clone(&self.overflowed),
-                }),
-            );
+            let mut inner = form_holding(Nested {
+                base: self.base.clone(),
+                below: self.below - 1,
+                overflowed: Arc::clone(&self.overflowed),
+            });
             if matches!(inner.is_valid().await, Err(ValidationError::StackOverflow)) {
                 self.overflowed.store(true, Ordering::SeqCst);
             }
@@ -425,18 +423,23 @@ impl FormField for Nested {
     }
 }
 
+/// A form with `nested` as its field. `Forms::field` only takes Runique's own
+/// field types: it stands in for a registered text field.
+fn form_holding(nested: Nested) -> Forms {
+    let mut form = Forms::new("csrf");
+    form.field(&TextField::text("nested"));
+    *form.field_mut("nested").expect("registered") = Box::new(nested);
+    form
+}
+
 /// Whether the deepest of `calls` nested `Forms::validate` was refused.
 async fn overflows_at(calls: usize) -> bool {
     let overflowed = Arc::new(AtomicBool::new(false));
-    let mut form = Forms::new("csrf");
-    form.fields.insert(
-        "nested".to_string(),
-        Box::new(Nested {
-            base: FieldConfig::new("nested", "text", "base_string.html"),
-            below: calls - 1,
-            overflowed: Arc::clone(&overflowed),
-        }),
-    );
+    let mut form = form_holding(Nested {
+        base: FieldConfig::new("nested", "text", Field::Text),
+        below: calls - 1,
+        overflowed: Arc::clone(&overflowed),
+    });
     assert!(
         matches!(form.is_valid().await, Ok(true)),
         "the outermost validation itself completes"

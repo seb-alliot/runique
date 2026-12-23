@@ -281,18 +281,18 @@ fn test_format_label_triple() {
 // alternative of each rule, alone, must lead to that widget.
 async fn guessed(col: ColumnDef) -> String {
     let mut field = col.to_form_field().expect("field");
-    let (ty, tpl) = (
+    let (ty, component) = (
         field.field_type().to_string(),
-        field.template_name().to_string(),
+        field.component_name().to_string(),
     );
-    if (ty.as_str(), tpl.as_str()) == ("text", "base_special.html") {
+    if (ty.as_str(), component.as_str()) == ("text", "form.component.special") {
         field.set_value("a-b");
         return if field.validate().await { "slug" } else { "ip" }.to_string();
     }
-    if tpl == "base_string.html" {
+    if component == "form.component.text" {
         ty
     } else {
-        format!("{ty}@{tpl}")
+        format!("{ty}@{component}")
     }
 }
 
@@ -312,10 +312,10 @@ async fn a_column_without_a_dsl_type_gets_its_widget_from_its_name() {
         ("http_link", "url"),
         ("slug", "slug"),
         ("post_slug", "slug"),
-        ("color", "color@base_color.html"),
-        ("bg_color", "color@base_color.html"),
-        ("colour", "color@base_color.html"),
-        ("bg_colour", "color@base_color.html"),
+        ("color", "color@form.component.color"),
+        ("bg_color", "color@form.component.color"),
+        ("colour", "color@form.component.color"),
+        ("bg_colour", "color@form.component.color"),
         ("ip", "ip"),
         ("client_ip", "ip"),
         ("last_ip_address", "ip"),

@@ -4,6 +4,7 @@ use sea_orm::Value;
 use serde::Serialize;
 
 use crate::{
+    component::form::Field,
     forms::{config::field_config::*, data::column_value::read_field, traits::form_field::*},
     translation::{t, tf},
     utils::aliases::ATera,
@@ -37,7 +38,7 @@ field_base!(NumericField, label, required, placeholder);
 impl NumericField {
     fn create(name: &str, type_field: &str, config: NumericConfig) -> Self {
         Self {
-            base: FieldConfig::new(name, type_field, "base_number.html"),
+            base: FieldConfig::new(name, type_field, Field::Number),
             config,
             min_digits: None,
             max_digits: None,
@@ -507,6 +508,15 @@ impl FormField for NumericField {
     fn render(&self, tera: &ATera) -> Result<String, String> {
         let mut context = self.base_context();
         context.insert("config", &self.config);
+        if let NumericConfig::Percent { value } = &self.config {
+            context.insert(
+                "field_hint",
+                &tf(
+                    runique_i18n::keys::framework::forms::hint::PERCENT,
+                    &[value.min, value.max],
+                ),
+            );
+        }
 
         self.render_template(tera, &context)
     }

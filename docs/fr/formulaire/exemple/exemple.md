@@ -1,6 +1,6 @@
 # Exemple complet & pièges courants
 
-[← Rendu dans les templates](/docs/fr/formulaire/templates)
+[← Composants de formulaire](/docs/fr/formulaire/component)
 
 ---
 
@@ -216,4 +216,4 @@ async fn clean(&mut self) -> Result<(), StrMap> {
 
 ---
 
-← [**Rendu dans les templates**](/docs/fr/formulaire/templates) | [**Formulaires**](/docs/fr/formulaire) →
+← [**Composants de formulaire**](/docs/fr/formulaire/component) | [**Formulaires**](/docs/fr/formulaire) →

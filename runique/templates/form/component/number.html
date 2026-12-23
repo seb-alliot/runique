@@ -1,0 +1,67 @@
+{% component form.component.number(
+    field: map,
+    form: map,
+    readonly: map,
+    disabled: map,
+    config: map,
+    field_hint: string = none,
+) -%}
+<div class="form-field number-field">
+    {% if field.label %}
+    <label for="id_{{ form.name }}-{{ field.name }}" class="field-label{% if field.error %} field-error{% endif %}">
+        {{ field.label }}
+        {% if field.is_required.choice %}
+            <span class="field-required text-danger"aria-hidden="true">*</span>
+        {% endif %}
+    </label>
+    {% endif %}
+
+    <input
+        type="{{ field.type_field }}"
+        name="{{ field.name }}"
+        id="id_{{ form.name }}-{{ field.name }}"
+        value="{{ field.value }}"
+        {% if field.placeholder %}placeholder="{{ field.placeholder }}"{% endif %}
+
+        {# Configuration selon le type numérique #}
+        {% if config.Integer %}
+            {% if config.Integer.min is not none %}min="{{ config.Integer.min }}"{% endif %}
+            {% if config.Integer.max is not none %}max="{{ config.Integer.max }}"{% endif %}
+            step="1"
+        {% elif config.Float %}
+            {% if config.Float.value %}
+                {% if config.Float.value.min is not none %}min="{{ config.Float.value.min }}"{% endif %}
+                {% if config.Float.value.max is not none %}max="{{ config.Float.value.max }}"{% endif %}
+            {% endif %}
+            step="any"
+        {% elif config.Decimal %}
+            {% if config.Decimal.value %}
+                {% if config.Decimal.value.min is not none %}min="{{ config.Decimal.value.min }}"{% endif %}
+                {% if config.Decimal.value.max is not none %}max="{{ config.Decimal.value.max }}"{% endif %}
+            {% endif %}
+            step="any"
+        {% elif config.Percent %}
+            {% if config.Percent.value.min is not none %}min="{{ config.Percent.value.min }}"{% endif %}
+            {% if config.Percent.value.max is not none %}max="{{ config.Percent.value.max }}"{% endif %}
+            step="0.01"
+        {% elif config.Range %}
+            {% if config.Range.value.min is not none %}min="{{ config.Range.value.min }}"{% endif %}
+            {% if config.Range.value.max is not none %}max="{{ config.Range.value.max }}"{% endif %}
+            step="{{ config.Range.step }}"
+        {% endif %}
+        {# HTML ignores `readonly` on a range: locked is `disabled`. #}
+        {% if readonly.choice and field.type_field != "range" %}readonly{% endif %}
+        {% if disabled.choice or (readonly.choice and field.type_field == "range") %}disabled{% endif %}
+        {% if field.is_required.choice %}required{% endif %}
+        {% for key, value in field.html_attributes %}{{ key }}="{{ value }}" {% endfor %}
+    >
+
+    {% if field_hint %}
+    <span class="field-helper-text">{{ field_hint }}</span>
+    {% endif %}
+
+    {% if field.error %}
+    <span class="field-error-message">{{ field.error }}</span>
+    {% endif %}
+</div>
+{%- endcomponent form.component.number %}

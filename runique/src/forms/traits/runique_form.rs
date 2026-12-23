@@ -24,7 +24,7 @@ dyn_clone::clone_trait_object!(FormField);
 /// field's rules must not come out of something called "cleaned"
 /// (`request.get_path` / `request.get_query` give the raw ones).
 fn cleaned_value(form: &Forms, name: &str) -> Option<String> {
-    let value = form.fields.get(name)?.value();
+    let value = form.fields().get(name)?.value();
     (!value.is_empty()).then(|| value.trim().to_string())
 }
 
@@ -91,7 +91,7 @@ pub trait RuniqueForm: FormAccess {
         let raw = cleaned_value(self.forms(), name)?;
         let column = self
             .forms()
-            .fields
+            .fields()
             .get(name)
             .and_then(|field| field.column_type().cloned())
             .unwrap_or_else(T::column_type);
@@ -176,7 +176,7 @@ pub trait RuniqueForm: FormAccess {
 
     // Business validation hook for individual fields
     async fn clean_field(&mut self, name: &str) -> bool {
-        self.forms().fields.contains_key(name)
+        self.forms().fields().contains_key(name)
     }
 
     // Business validation hook for the entire form
@@ -240,7 +240,7 @@ pub trait RuniqueForm: FormAccess {
         if !accepted {
             // The file never reached `finalize`. Drop it before the handler
             // re-renders the form, so the page doesn't keep a staging path.
-            discard_staged_uploads(&mut self.forms_mut().fields).await;
+            discard_staged_uploads(self.forms_mut()).await;
         }
         accepted
     }
@@ -269,7 +269,7 @@ async fn submission_accepted<T: RuniqueForm>(form: &mut T) -> bool {
         }
     };
 
-    let names: Vec<String> = form.forms().fields.keys().cloned().collect();
+    let names: Vec<String> = form.forms().fields().keys().cloned().collect();
     for name in names {
         if !form.clean_field(&name).await {
             fields_valid = false;
@@ -289,7 +289,7 @@ async fn submission_accepted<T: RuniqueForm>(form: &mut T) -> bool {
             // A field given a column must read as that column's type: a
             // valid form is one the write can't refuse on a type.
             let mut storable = true;
-            for field in form.forms_mut().fields.values_mut() {
+            for (_, field) in form.forms_mut().fields_mut() {
                 if field.column_type().is_some()
                     && let Err(message) = field.to_value()
                 {
@@ -302,7 +302,7 @@ async fn submission_accepted<T: RuniqueForm>(form: &mut T) -> bool {
         Err(business_errors) => {
             let form = form.forms_mut();
             for (name, msg) in business_errors {
-                if let Some(field) = form.fields.get_mut(&name) {
+                if let Some(field) = form.field_mut(&name) {
                     field.set_error(msg);
                 } else {
                     form.errors.push(msg);

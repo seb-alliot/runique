@@ -12,6 +12,10 @@
             <h3>{% if lang == "fr" %}Rendu visuel des champs{% else %}Field visual rendering{% endif %}</h3>
             <p>{% if lang == "fr" %}Aperçu de tous les types de champs de Runique{% else %}Preview of all field types available in Runique{% endif %}</p>
         </a>
+        <a href="{% link "formulaires_composants" %}" class="link-card">
+            <h3>{% if lang == "fr" %}Composants de formulaire{% else %}Form components{% endif %}</h3>
+            <p>{% if lang == "fr" %}Un formulaire à envoyer qui réunit tous les champs, leurs états et leurs erreurs{% else %}One form to submit with every field, its states and its errors{% endif %}</p>
+        </a>
         <a href="{% link "formulaires_champs" %}" class="link-card">
             <h3>{% if lang == "fr" %}Déclarer un champ{% else %}Declare a field{% endif %}</h3>
             <p>{% if lang == "fr" %}Déclaration manuelle ou avec la macro{% else %}Manual declaration and via the{% endif %} <code>#[form]</code>{% if lang == "fr" %}{% else %} proc macro{% endif %}</p>

@@ -6,7 +6,10 @@ use sea_orm::sea_query::ColumnType;
 use serde::{Deserialize, Serialize, Serializer, ser::SerializeStruct};
 
 use super::{BoolChoice, Limit};
-use crate::utils::aliases::{JsonMap, StrMap};
+use crate::{
+    component::form::{Field, FieldKey},
+    utils::aliases::{JsonMap, StrMap},
+};
 
 /// Common configuration for a form field (name, label, value, error, HTML attributes).
 ///
@@ -28,7 +31,8 @@ pub struct FieldConfig {
     pub error: Option<String>,
     pub type_field: String,
     pub html_attributes: StrMap,
-    pub template_name: String,
+    /// What renders the field.
+    pub(crate) component: FieldKey,
     pub extra_context: JsonMap,
     /// Field whose value must **never** leak out: not in the rendered widget,
     /// not in an audit trail, not in an admin view.
@@ -49,6 +53,10 @@ pub struct FieldConfig {
     /// field's HTML `id` (`id_{form}-{field}`), unique across forms on a page.
     #[serde(skip)]
     pub form_name: Option<&'static str>,
+    /// The request's CSP nonce, set by `Forms::set_csp_nonce`: for a component
+    /// that brings its own script (the color field's).
+    #[serde(skip)]
+    pub(crate) csp_nonce: Option<String>,
 }
 
 impl fmt::Debug for FieldConfig {
@@ -64,11 +72,12 @@ impl fmt::Debug for FieldConfig {
             .field("error", &self.error)
             .field("type_field", &self.type_field)
             .field("html_attributes", &self.html_attributes)
-            .field("template_name", &self.template_name)
+            .field("component", &self.component)
             .field("extra_context", &self.extra_context)
             .field("is_password", &self.is_password)
             .field("column_type", &self.column_type)
             .field("form_name", &self.form_name)
+            .field("csp_nonce", &self.csp_nonce)
             .finish()
     }
 }
@@ -92,7 +101,7 @@ impl Serialize for FieldConfig {
         state.serialize_field("error", &self.error)?;
         state.serialize_field("type_field", &self.type_field)?;
         state.serialize_field("html_attributes", &self.html_attributes)?;
-        state.serialize_field("template_name", &self.template_name)?;
+        state.serialize_field("component", &self.component)?;
         state.serialize_field("extra_context", &self.extra_context)?;
         state.serialize_field("is_password", &self.is_password)?;
         state.end()
@@ -101,9 +110,14 @@ impl Serialize for FieldConfig {
 
 impl FieldConfig {
     /// Creates a config with the given name, semantic `type_field` (e.g. `"text"`,
-    /// `"password"`), and Tera `template_name`. `is_password` is derived from
+    /// `"password"`), and the `component` that renders it. `is_password` is derived from
     /// `type_field` here, so a `"password"` type is always protected from the start.
-    pub fn new(name: &str, type_field: &str, template_name: &str) -> Self {
+    pub fn new(name: &str, type_field: &str, component: Field) -> Self {
+        Self::with_key(name, type_field, FieldKey::Open(component))
+    }
+
+    /// `new` for any key, the closed ones included.
+    pub(crate) fn with_key(name: &str, type_field: &str, component: FieldKey) -> Self {
         Self {
             name: name.to_string(),
             label: String::new(),
@@ -115,7 +129,7 @@ impl FieldConfig {
             error: None,
             type_field: type_field.to_string(),
             html_attributes: HashMap::new(),
-            template_name: template_name.to_string(),
+            component,
             extra_context: HashMap::new(),
             // Derived from the type right at construction: any `password` field,
             // whatever constructor was used, is born protected. The flag can
@@ -123,6 +137,7 @@ impl FieldConfig {
             is_password: type_field == "password",
             column_type: None,
             form_name: None,
+            csp_nonce: None,
         }
     }
 
@@ -199,10 +214,24 @@ pub struct FieldBounds {
 }
 
 /// An inclusive `min..=max` bound used by [`NumericConfig`] variants.
+/// Serialized, a bound nobody declared is `null`: no `min`/`max` to render.
 #[derive(Clone, Serialize, Debug)]
 pub struct MinMax {
+    #[serde(serialize_with = "declared_bound")]
     pub min: f64,
+    #[serde(serialize_with = "declared_bound")]
     pub max: f64,
+}
+
+/// The limits of `f64` (one bound given, not the other) and of `f32` (its
+/// column's width) stand for "no bound".
+fn declared_bound<S: Serializer>(bound: &f64, serializer: S) -> Result<S::Ok, S::Error> {
+    let limit = bound.abs();
+    if limit == f64::MAX || limit == f64::from(f32::MAX) {
+        serializer.serialize_none()
+    } else {
+        serializer.serialize_f64(*bound)
+    }
 }
 
 #[cfg(test)]
@@ -210,7 +239,7 @@ mod tests {
     use super::*;
 
     fn field(type_field: &str) -> FieldConfig {
-        let mut field = FieldConfig::new("f", type_field, "base_string.html");
+        let mut field = FieldConfig::new("f", type_field, Field::Text);
         field.value = "typed-text".into();
         field
     }

@@ -112,12 +112,15 @@ classDiagram
         +BoolChoice readonly
         +BoolChoice disabled
         +Option~String~ error
-        +type_field / template_name
+        +type_field
+        ~FieldKey component
         +StrMap html_attributes
         +JsonMap extra_context
         -bool is_password
         +Option~ColumnType~ column_type
         +Option~&str~ form_name
+        ~Option~String~ csp_nonce
+        +new(name, type_field, Field)$
         +is_password() bool
         +mark_password()
     }
@@ -132,11 +135,35 @@ classDiagram
         <<enum>> StackOverflow / FieldValidation(StrMap) / GlobalErrors(Vec~String~)
     }
     class FormValidator
+    class FieldKey { <<enum>> Open(Field) / Hidden / Honeypot / FormName / Csrf }
+    class Field {
+        <<enum, ComponentKey>> Text/Number/Boolean/Checkbox/Radio/Select/
+        Datetime/File/Color/Special/Errors
+    }
+    FieldConfig *-- FieldKey
+    FieldKey o-- Field
     FieldConfig *-- BoolChoice
     TextConfig *-- Limit
 ```
 
+Rendu ([`component/form.rs`](../../../runique/src/component/form.rs)) : `FieldKey::render` appelle le
+composant Tera du champ (`form.component.*`, ou `form.internal.*` pour ceux que le projet ne peut
+pas remplacer). `FieldKey::Csrf` rend le gabarit `csrf.html`, partagé avec `{% csrf %}`.
+
+| Clé | Champs |
+| --- | --- |
+| `Text` | `TextField` |
+| `Number` | `NumericField` |
+| `Boolean` / `Checkbox` / `Radio` / `Select` | `BooleanField` / `CheckboxField` / `RadioField` / `ChoiceField` |
+| `Datetime` | `DateField`, `TimeField`, `DateTimeField`, `DurationField` |
+| `File` | `FileField`, `MediaField`, `BinaryField` |
+| `Color` | `ColorField` |
+| `Special` | `SlugField`, `UUIDField`, `JSONField`, `IPAddressField` |
+| `Errors` | les erreurs globales, rendues par `FormRenderer` |
+
 Bornes numériques :
+- `MinMax` sérialise une borne non déclarée (`f64::MIN` / `f64::MAX`, ou les limites de `f32`) en
+  `null` : le composant n'écrit alors ni `min` ni `max`.
 - `Integer` garde des bornes `i64` exactes (`min_i64` / `max_i64`, utilisées par le code
   généré d'un `bigint`) : au-delà de 2^53 un `f64` les arrondissait.
 - `Decimal` : une borne non posée n'est plus comparée (`.min()` seul ou `.max()` seul).

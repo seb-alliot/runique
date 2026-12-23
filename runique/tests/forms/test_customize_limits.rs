@@ -112,7 +112,7 @@ schema_form!(IntegerAsText, |form| {
 });
 
 async fn check(form: &mut Forms, name: &str, value: &str) -> bool {
-    let field = form.fields.get_mut(name).expect("field");
+    let field = form.field_mut(name).expect("field");
     field.set_value(value);
     field.validate().await
 }
@@ -122,7 +122,7 @@ async fn an_integer_keeps_its_type_range() {
     let mut form = Forms::new("csrf");
     WiderIntegerType::register_fields(&mut form);
     assert_eq!(
-        form.fields["qty"].label(),
+        form.fields()["qty"].label(),
         "Quantity",
         "the adjustment is kept"
     );

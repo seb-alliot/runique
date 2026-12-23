@@ -490,11 +490,13 @@ async fn test_duration_field_zero_valide() {
 /// Renders the input's `value` and `step` attributes only.
 fn render_datetime(value: &str) -> String {
     let mut tera = tera::Tera::default();
-    tera.add_raw_template(
-        "base_datetime.html",
+    let name = "form.component.datetime";
+    let source = crate::helpers::tera::component(
+        name,
+        "field",
         r#"{{ field.value }}|{{ field.html_attributes.step | default(value="") }}"#,
-    )
-    .unwrap();
+    );
+    tera.add_raw_template(name, &source).unwrap();
     let mut field = DateTimeField::new("rdv");
     field.set_value(value);
     field.render(&std::sync::Arc::new(tera)).unwrap()

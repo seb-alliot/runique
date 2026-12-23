@@ -4,6 +4,7 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 
 use crate::{
+    component::Replacements,
     config::{security::SecurityConfig, server::ServerConfig, static_files::StaticConfig},
     log::RuniqueLog,
     middleware::{MiddlewareConfig, lang::SiteLangs},
@@ -40,6 +41,12 @@ pub struct RuniqueConfig {
     #[doc(hidden)]
     #[serde(skip)]
     pub block_dispatch: Vec<BlockDispatch>,
+    /// The components the project replaced and the blocks it composed, served
+    /// in place of Runique's whenever Tera loads the templates. Filled by
+    /// `.with_component(…)` and `.with_block(…)` only.
+    #[doc(hidden)]
+    #[serde(skip)]
+    pub components: Replacements,
     /// The languages of `.middleware(|m| m.with_lang(vec![…]))`, for
     /// `{% link %}` to write its `{lang}` routes whenever Tera loads the
     /// templates. `None` without that call. Set by the builder, never by hand.
@@ -79,6 +86,7 @@ impl RuniqueConfig {
             dev: dev_from(runique_env.as_deref()),
             timezone: std::env::var("TIME_ZONE").unwrap_or_else(|_| "UTC".to_string()),
             block_dispatch: Vec::new(),
+            components: Replacements::default(),
             site_langs: None,
             log: RuniqueLog::default(),
             lang: None,

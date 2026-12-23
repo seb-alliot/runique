@@ -77,7 +77,7 @@ pub(crate) async fn rank_view(
     let value = |name: &str| match &form {
         Ok(form) => form
             .forms()
-            .fields
+            .fields()
             .get(name)
             .map(|f| f.value().to_string())
             .unwrap_or_default(),

@@ -245,7 +245,7 @@ impl RuniqueForm for UsernameForm {
         if name == "username" {
             let val = self.cleaned::<String>("username").unwrap_or_default();
             if val.to_lowercase().contains("admin") {
-                if let Some(f) = self.forms_mut().fields.get_mut("username") {
+                if let Some(f) = self.forms_mut().field_mut("username") {
                     f.set_error("Le nom 'admin' est réservé".to_string());
                 }
                 return false;

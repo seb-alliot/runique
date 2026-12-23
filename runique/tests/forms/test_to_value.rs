@@ -249,8 +249,7 @@ fn stock_form(qty: &str) -> StockForm {
     StockForm::register_fields(&mut form.form);
     // The column the field is stored in, as the admin gives it.
     form.form
-        .fields
-        .get_mut("qty")
+        .field_mut("qty")
         .expect("qty")
         .apply_column_type(&ColumnType::SmallInteger);
     form.form.add_value("qty", qty);
@@ -268,7 +267,7 @@ async fn a_value_the_column_cant_store_is_a_field_error() {
     let mut form = stock_form("douze");
     assert!(!form.is_valid().await);
     assert!(
-        form.forms().fields["qty"].error().is_some(),
+        form.forms().fields()["qty"].error().is_some(),
         "the error is on the field, shown under it"
     );
 }

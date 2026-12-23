@@ -15,13 +15,26 @@ use crate::{
 };
 
 /// Tera with every template of the project and of Runique, and the
-/// integrity hashes of the static files.
+/// integrity hashes of the static files. A component the project replaced must
+/// take what Runique passes to its own, and every component declare what it
+/// reads.
 pub(super) fn load_templates(
     config: &RuniqueConfig,
     url_registry: &ARlockmap,
 ) -> Result<(Tera, Integrity), BuildError> {
-    TemplateLoader::init_with_integrity(config, url_registry.clone())
-        .map_err(|e| BuildError::template(e.to_string()))
+    let replaced = &config.components;
+    replaced.check_contents().map_err(BuildError::template)?;
+    let (tera, integrity) = TemplateLoader::init_with_integrity(config, url_registry.clone())
+        .map_err(|e| BuildError::template(e.to_string()))?;
+    if replaced.replaces_a_component() {
+        let runique = TemplateLoader::load_runique_only(config, url_registry.clone())
+            .map_err(|e| BuildError::template(e.to_string()))?;
+        replaced
+            .check_signatures(&runique, &tera)
+            .map_err(BuildError::template)?;
+    }
+    replaced.check_bodies(&tera).map_err(BuildError::template)?;
+    Ok((tera, integrity))
 }
 
 /// The admin's replaced blocks, written into its pages before Tera loads

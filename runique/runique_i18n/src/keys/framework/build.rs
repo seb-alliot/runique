@@ -70,9 +70,32 @@ pub mod error {
     pub const ADMIN_WITH_FORM_RANK_FLAG: &str = "framework.build.error.admin_with_form_rank_flag";
     pub const ADMIN_WITH_FORM_SECRET: &str = "framework.build.error.admin_with_form_secret";
     pub const ADMIN_WITH_FORM_UNKNOWN: &str = "framework.build.error.admin_with_form_unknown";
+    pub const BLOCK_COMPONENT_PARAM: &str = "framework.build.error.block_component_param";
+    pub const BLOCK_COMPONENT_REQUIRED: &str = "framework.build.error.block_component_required";
+    pub const BLOCK_COMPONENT_TYPE: &str = "framework.build.error.block_component_type";
+    pub const BLOCK_COMPONENT_UNKNOWN: &str = "framework.build.error.block_component_unknown";
+    pub const BLOCK_COMPOSED_TWICE: &str = "framework.build.error.block_composed_twice";
+    pub const BLOCK_IN_ITSELF: &str = "framework.build.error.block_in_itself";
+    pub const BLOCK_MARKER: &str = "framework.build.error.block_marker";
     pub const CACHE_CONTROL_INVALID: &str = "framework.build.error.cache_control_invalid";
     pub const CHECK_FAILED: &str = "framework.build.error.check_failed";
+    pub const COMPONENT_CSRF_NOT_DECLARED: &str =
+        "framework.build.error.component_csrf_not_declared";
+    pub const COMPONENT_DEFINED_TWICE: &str = "framework.build.error.component_defined_twice";
+    pub const COMPONENT_FILE_CLOSED: &str = "framework.build.error.component_file_closed";
+    pub const COMPONENT_FILE_REPLACED: &str = "framework.build.error.component_file_replaced";
+    pub const COMPONENT_NAME_RESERVED: &str = "framework.build.error.component_name_reserved";
+    pub const COMPONENT_NOT_DEFINED: &str = "framework.build.error.component_not_defined";
     pub const COMPONENT_NOT_READY: &str = "framework.build.error.component_not_ready";
+    pub const COMPONENT_PARAM_NOT_DECLARED: &str =
+        "framework.build.error.component_param_not_declared";
+    pub const COMPONENT_PARAM_NOT_PASSED: &str = "framework.build.error.component_param_not_passed";
+    pub const COMPONENT_PARAM_TYPE: &str = "framework.build.error.component_param_type";
+    pub const COMPONENT_REPLACED_TWICE: &str = "framework.build.error.component_replaced_twice";
+    pub const COMPONENT_VARIABLE_NOT_DECLARED: &str =
+        "framework.build.error.component_variable_not_declared";
+    pub const COMPONENT_VARIABLE_NOT_DECLARED_HINT: &str =
+        "framework.build.error.component_variable_not_declared_hint";
     pub const CORS_WILDCARD_CREDENTIALS: &str = "framework.build.error.cors_wildcard_credentials";
     pub const DB_CONNECT_FAILED: &str = "framework.build.error.db_connect_failed";
     pub const DB_MISSING: &str = "framework.build.error.db_missing";

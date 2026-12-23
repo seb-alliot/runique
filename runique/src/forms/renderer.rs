@@ -3,6 +3,7 @@ use tera::Context;
 use tracing::warn;
 
 use crate::{
+    component::form::{Field, FieldKey},
     forms::traits::form_field::FormField,
     translation::tf,
     utils::aliases::{ATera, FieldsMap},
@@ -111,32 +112,27 @@ impl FormRenderer {
         Ok(html.join("\n"))
     }
 
-    /// Global errors go through a `.html` template, never a `format!`: the
+    /// Global errors go through a component, never a `format!`: the
     /// `form` filter is `is_safe()`, so its output is not escaped again, and an
     /// error can carry user input (a database message quoting the submitted
-    /// value, a `clean()`). The template's autoescape is what protects it.
+    /// value, a `clean()`). The component's autoescape is what protects it.
     fn render_errors(&self, errors: &[String]) -> Result<String, String> {
-        let template_name = "form_errors.html";
-        if !self
-            .tera
-            .get_template_names()
-            .any(|name| name == template_name)
-        {
+        let component = FieldKey::Open(Field::Errors);
+        if !self.tera.contains_component(component.name()) {
             return Err(tf(
                 runique_i18n::keys::framework::forms::error::TEMPLATE_MISSING,
-                &[template_name],
+                &[component.name()],
             )
             .to_owned());
         }
 
         let mut context = Context::new();
         context.insert("errors", errors);
-        self.tera.render(template_name, &context).map_err(|e| {
+        component.render(&self.tera, &context).map_err(|e| {
             tf(
                 runique_i18n::keys::framework::forms::error::RENDER_ERRORS,
-                &[&e],
+                &[format!("{}: {e}", component.name())],
             )
-            .to_owned()
         })
     }
 

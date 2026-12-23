@@ -17,6 +17,7 @@ use super::file::{
 };
 use crate::{
     atomic::{AtomicBuilder, SourceItems, remove},
+    component::form::Field,
     config::static_files::resolve_media_root,
     forms::{
         config::field_config::FieldConfig, data::column_value::read_field,
@@ -34,6 +35,52 @@ use std::path::{Component, Path, PathBuf};
 struct PendingUpload {
     staged: PathBuf,
     destination: PathBuf,
+}
+
+const KB: u64 = 1024;
+const MB: u64 = 1024 * KB;
+
+/// A message giving the size `bytes` in the unit that suits it, among its
+/// three keys: in bytes under 1 KB, in KB under 1 MB, in MB from there.
+fn size_message(bytes: u64, [in_bytes, in_kb, in_mb]: [&str; 3]) -> String {
+    let (key, size) = if bytes < KB {
+        (in_bytes, bytes.to_string())
+    } else if bytes < MB {
+        (in_kb, format!("{:.1}", bytes as f64 / KB as f64))
+    } else {
+        (in_mb, format!("{:.1}", bytes as f64 / MB as f64))
+    };
+    tf(key, &[size])
+}
+
+/// The hint of a field whose largest file is `bytes`.
+fn max_size_hint(bytes: u64) -> String {
+    use runique_i18n::keys::framework::forms::hint;
+    size_message(
+        bytes,
+        [hint::SIZE_MAX_BYTES, hint::SIZE_MAX_KB, hint::SIZE_MAX],
+    )
+}
+
+/// The error of a file larger than the `bytes` its field accepts.
+pub(crate) fn file_too_large(bytes: u64) -> String {
+    use runique_i18n::keys::framework::forms::error;
+    size_message(
+        bytes,
+        [
+            error::FILE_TOO_LARGE_BYTES,
+            error::FILE_TOO_LARGE_KB,
+            error::FILE_TOO_LARGE,
+        ],
+    )
+}
+
+/// What the template of a field taking files reads about its largest file, of
+/// `bytes`.
+pub(crate) fn insert_max_size(context: &mut tera::Context, bytes: u64) {
+    context.insert("max_size", &bytes);
+    context.insert("max_size_mb", &(bytes as f64 / MB as f64));
+    context.insert("max_size_hint", &max_size_hint(bytes));
 }
 
 /// The upload mechanism shared by every field that takes files: what it
@@ -153,14 +200,29 @@ impl Upload {
     /// What the template of a field taking files reads about its upload.
     pub(crate) fn insert_context(&self, context: &mut tera::Context) {
         context.insert("allowed_extensions", &self.allowed_extensions);
+        if !self.allowed_extensions.extensions.is_empty() {
+            context.insert(
+                "extensions_hint",
+                &tf(
+                    runique_i18n::keys::framework::forms::hint::EXTENSIONS,
+                    &[self.allowed_extensions.extensions.join(", ")],
+                ),
+            );
+        }
         context.insert("multiple", &(self.max_files.unwrap_or(1) > 1));
         context.insert("is_file", &true);
         if let Some(size) = self.upload_config.max_size {
-            context.insert("max_size", &size);
-            context.insert("max_size_mb", &(size as f64 / (1024.0 * 1024.0)));
+            insert_max_size(context, size);
         }
         if let Some(count) = self.max_files {
             context.insert("max_files", &count);
+            context.insert(
+                "max_files_hint",
+                &tf(
+                    runique_i18n::keys::framework::forms::hint::FILES_MAX,
+                    &[count],
+                ),
+            );
         }
     }
 
@@ -257,12 +319,8 @@ impl Upload {
                     }
                 };
                 if file_size > max_bytes {
-                    let max_mb = max_bytes as f64 / (1024.0 * 1024.0);
                     cleanup_files(&files).await;
-                    return UploadCheck::Refused(tf(
-                        runique_i18n::keys::framework::forms::error::FILE_TOO_LARGE,
-                        &[format!("{max_mb:.1}")],
-                    ));
+                    return UploadCheck::Refused(file_too_large(max_bytes));
                 }
             }
         }
@@ -557,7 +615,7 @@ impl MediaField {
             MediaType::Video => AllowedExtensions::video(),
         };
         Self {
-            base: FieldConfig::new(name, "file", "base_file.html"),
+            base: FieldConfig::new(name, "file", Field::File),
             media_type: kind,
             upload: Upload::new(extensions),
             max_width: None,
@@ -829,6 +887,15 @@ impl FormField for MediaField {
         if let Some(h) = self.max_height {
             context.insert("max_height", &h);
         }
+        if let (Some(w), Some(h)) = (self.max_width, self.max_height) {
+            context.insert(
+                "dimensions_hint",
+                &tf(
+                    runique_i18n::keys::framework::forms::hint::DIMENSIONS_MAX,
+                    &[w, h],
+                ),
+            );
+        }
         self.render_template(tera, &context)
     }
 }
@@ -1054,6 +1121,54 @@ mod tests {
         assert_eq!(field.to_value(), Ok(Some(sea_orm::Value::from("ep.mp3"))));
     }
 
+    /// Under 1 MB, one decimal of MB would round a small limit to 0.0.
+    #[test]
+    fn a_size_limit_is_written_in_the_unit_that_suits_it() {
+        use runique_i18n::keys::framework::forms::{error, hint};
+        for (bytes, hint, error, size) in [
+            (8, hint::SIZE_MAX_BYTES, error::FILE_TOO_LARGE_BYTES, "8"),
+            (
+                1023,
+                hint::SIZE_MAX_BYTES,
+                error::FILE_TOO_LARGE_BYTES,
+                "1023",
+            ),
+            (1024, hint::SIZE_MAX_KB, error::FILE_TOO_LARGE_KB, "1.0"),
+            (
+                300 * 1024,
+                hint::SIZE_MAX_KB,
+                error::FILE_TOO_LARGE_KB,
+                "300.0",
+            ),
+            (1_048_576, hint::SIZE_MAX, error::FILE_TOO_LARGE, "1.0"),
+            (1_572_864, hint::SIZE_MAX, error::FILE_TOO_LARGE, "1.5"),
+        ] {
+            assert_eq!(max_size_hint(bytes), tf(hint, &[size]), "{bytes}");
+            assert_eq!(file_too_large(bytes), tf(error, &[size]), "{bytes}");
+        }
+    }
+
+    #[tokio::test]
+    async fn an_upload_over_a_very_small_limit_is_told_the_limit_in_bytes() {
+        use crate::forms::fields::{BinaryField, FileField};
+        let _g = MEDIA_ENV_LOCK.lock().await;
+        let media = TestMedia::new();
+        let expected = tf(
+            runique_i18n::keys::framework::forms::error::FILE_TOO_LARGE_BYTES,
+            &[8],
+        );
+
+        let mut file = FileField::any("doc").max_size(FileSize::bytes(8));
+        file.set_value(&media.staged("file.txt", b"123456789"));
+        assert!(!file.validate().await);
+        assert_eq!(file.error(), Some(&expected));
+
+        let mut binary = BinaryField::new("thumb").max_size(8);
+        binary.set_value(&media.staged("binary.txt", b"123456789"));
+        assert!(!binary.validate().await);
+        assert_eq!(binary.error(), Some(&expected));
+    }
+
     #[test]
     fn a_media_field_applies_the_size_cap_it_is_given() {
         let mut field = MediaField::video("clip");
@@ -1082,8 +1197,11 @@ mod tests {
     #[test]
     fn the_template_learns_whether_several_files_are_allowed() {
         let mut tera = tera::Tera::default();
-        tera.add_raw_template("base_file.html", "{{ multiple }}")
-            .unwrap();
+        tera.add_raw_template(
+            "form.component.file",
+            "{% component form.component.file(multiple, ...rest) %}{{ multiple }}{% endcomponent %}",
+        )
+        .unwrap();
         let tera = std::sync::Arc::new(tera);
         for (field, multiple) in [
             (MediaField::image("photo"), "false"),

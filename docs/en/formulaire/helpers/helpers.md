@@ -8,7 +8,7 @@ Form values are stored as `String`. Use the `cleaned_*` typed helpers to convert
 
 ## Recommended API: `cleaned_*()`
 
-Methods on the `RuniqueForm` trait. They are whitelisted (undeclared field → `None`) and read, in order: the field's value, then, when it is empty, a route parameter, then a query string parameter, of the same name. That URL fallback has not gone through the field's validation.
+Methods on the `RuniqueForm` trait. They are whitelisted (undeclared field → `None`) and read only the field's value: an empty field gives `None`, and the URL is never read (see [`cleaned` never reads the URL](#cleaned-never-reads-the-url)).
 
 ### Basics and Numerics
 
@@ -261,9 +261,106 @@ form.add_value("author_id", &id.to_string());
 - A column the code does not set is not written: forgetting `add_value` leaves the column `NULL` or gets the insert refused, never a value from the visitor.
 - `add_value` on a name that **is** a field replaces the value the visitor sent for that field.
 
+## Reading and changing fields
+
+The fields of a `Forms` are read and changed through three functions:
+
+| Function | Use | Adding or removing a field |
+|----------|-----|----------------------------|
+| `fields()` | Read: `get`, `[…]`, iteration, `contains_key` | Not possible |
+| `field_mut("name")` | Change one field: error, value, column type. `None` if the form has no such field | Not possible |
+| `fields_mut()` | Go through every field to change it | Not possible |
+
+A field is added with `field`, `field_generic` or `field_choices`.
+
+```rust
+// Read
+let value = form.forms().fields()["title"].value();
+
+// Change one field: set an error from a handler
+if let Some(field) = form.forms_mut().field_mut("password") {
+    field.set_error("Wrong password".to_string());
+}
+
+// Change every field: translate the labels
+// (`translate`: your function, `&str` → `String`)
+for (_, field) in form.forms_mut().fields_mut() {
+    let label = translate(field.label());
+    field.set_label(&label);
+}
+```
+
+`fields()["name"]` panics if the field doesn't exist; `fields().get("name")` returns `None`.
+
+`fields()` and `fields_mut()` also give the form's two hidden fields, `csrf_token` and `runique_form` (its name).
+
+For a label, a placeholder, `required`, `readonly`, `disabled` or an HTML attribute, `field_label("name", …)` and its sibling functions are enough. In `clean`, a field's error is returned in the map of `Err`, without `field_mut`.
+
+### Migrating from `form.fields`
+
+Up to 4.0, `fields` was a public field of `Forms`. It is private since 4.1.
+
+| Before | After |
+|--------|-------|
+| `form.fields.get("x")` | `form.fields().get("x")` |
+| `form.fields["x"]` | `form.fields()["x"]` |
+| `form.fields.get_mut("x")` | `form.field_mut("x")` |
+| `for field in form.fields.values_mut()` | `for (_, field) in form.fields_mut()` |
+| `form.fields.insert(…)` | `form.field(&…)` |
+
+### Risks of `field_mut` and `fields_mut`
+
+Both functions return the field in its box, `&mut Box<dyn FormField>`. The code can therefore replace the whole field:
+
+```rust
+*form.forms_mut().field_mut("title").unwrap() = Box::new(other_field);
+```
+
+After `request.form("name")`, a field put there this way has not received:
+
+- the form's name: its component fails to render, and the page shows "Render error" in place of the field, or of the whole form with `{% form.x %}`;
+- the CSP nonce: a strict CSP blocks the color field's script;
+- the server's upload limit: a file field can announce a size the server will refuse.
+
+To change a field's choices, use `field_choices`; to add a field, or replace one with a Runique field, use `field`. Both give it these three settings.
+
+The two hidden fields can be changed too:
+
+- `csrf_token` emptied or replaced: the page goes out without a valid token and the submission is refused, unless `csrf.js` renewed the token in the meantime;
+- `runique_form` emptied or replaced: the submission is no longer recognized as this form's, which comes back empty and without an error message.
+
+A loop over `fields_mut()` that changes values must therefore skip these two names. `clear_values()` empties a form and keeps them.
+
+These mistakes come from the project's code: a visitor cannot cause them.
+
+### A field type written by the project
+
+`field` and `field_generic` store a `GenericField`, which only holds Runique's fields. A type of the project that implements `FormField` has no function to add it. If you write a `From<MyField> for GenericField` conversion, `field` accepts it but keeps the resulting Runique field: the `validate` and `render` of `MyField` are never called.
+
+What remains is to register a Runique field of the same name, then replace it:
+
+```rust
+fn register_fields(form: &mut Forms) {
+    form.field(&TextField::text("code"));
+    if let Some(field) = form.field_mut("code") {
+        *field = Box::new(MyField::new("code"));
+    }
+}
+```
+
+Done in `register_fields` (or in `customize` for a model's form), the replacement happens before `request.form` gives out the form's name, so `MyField` receives it like the others. Three things are left to you:
+
+- **CSP nonce**: `FieldConfig` doesn't let code outside Runique read it. Declare the field's script with `form.add_js(&["js/my_field.js"])`, which sets the nonce, rather than in its HTML.
+- **Upload limit**: it goes through `cap_max_size`, which does nothing by default.
+- **Model column**: the admin refuses the field at startup as long as `accepts_column` returns `false`, its default answer. A model's form also checks `bounds` and, for an integer column, `set_type_bounds`: a field that doesn't answer them makes building the form panic.
+
+---
+
 ## Inject dynamic choices: `field_choices`
 
-`Forms::field_choices` replaces a field with a `ChoiceField` filled from a `Vec<(String, String)>` list of `(value, label)` pairs. The current value is preselected and the `required` flag is kept.
+`Forms::field_choices` replaces a field with a `ChoiceField` filled from a `Vec<(String, String)>` list of `(value, label)` pairs. The field keeps the rest of its configuration: value (preselected), `required`, placeholder, read-only or disabled state, error, HTML attributes, column. A multiple list stays multiple.
+
+A field added or replaced after `request.form(…)` receives, like the others, the form's name, the CSP nonce and the server's upload limit.
 
 Useful in custom admin handlers to inject options loaded from the database:
 

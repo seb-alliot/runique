@@ -65,6 +65,8 @@
     "duration_too_long": "持续时间过长（最长：{} 秒）",
     "file_max_count": "最多允许上传 {} 个文件",
     "file_too_large": "文件过大，最大大小：{} MB",
+    "file_too_large_kb": "文件过大，最大大小：{} KB",
+    "file_too_large_bytes": "文件过大，最大大小：{} 字节",
     "file_unreadable": "无法读取上传的文件，请重新发送",
     "file_invalid_image": "此文件不是有效的图片",
     "file_invalid_audio": "此文件不是有效的音频文件",
@@ -123,7 +125,15 @@
     "json": "需要有效的 JSON 格式",
     "ip_v4": "IPv4 格式示例：192.168.1.1",
     "ip_v6": "IPv6 格式示例：2001:0db8:85a3::8a2e:0370:7334",
-    "ip": "IPv4 或 IPv6 格式均可"
+    "ip": "IPv4 或 IPv6 格式均可",
+    "percent": "百分比值（{} 到 {}）",
+    "size_max": "最大大小：{} MB",
+    "size_max_kb": "最大大小：{} KB",
+    "size_max_bytes": "最大大小：{} 字节",
+    "duration": "持续时间（秒）",
+    "extensions": "扩展名：{}",
+    "files_max": "文件数：最多 {} 个",
+    "dimensions_max": "最大尺寸：{} × {} px"
   },
   "log": {
     "anti_bot_read_name": "从会话读取蜜罐字段名",

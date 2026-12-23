@@ -270,7 +270,7 @@ where
         <F as crate::forms::FormAccess>::register_fields(&mut model_form);
         for col in self.form.field_columns() {
             let name = col.json_key();
-            match model_form.fields.get(name) {
+            match model_form.fields().get(name) {
                 None if self.custom_form => errors.push(crate::translation::tf(
                     runique_i18n::keys::framework::build::error::ADMIN_FIELD_NOT_IN_CUSTOM_FORM,
                     &[name],
@@ -292,7 +292,7 @@ where
         // A form of the project is held to the model: the model's own is
         // generated from it, this one is written by hand.
         if self.custom_form {
-            for (name, field) in &model_form.fields {
+            for (name, field) in model_form.fields() {
                 let name = name.as_str();
                 if name == CSRF_TOKEN_KEY || name == FORM_NAME_KEY {
                     continue;
@@ -343,7 +343,7 @@ where
                 let name = col.name.as_str();
                 // A secret column is never the form's to fill.
                 let secret = E::SECRET.iter().any(|s| s.json_key() == name);
-                if !secret && !filled_elsewhere(&col) && !model_form.fields.contains_key(name) {
+                if !secret && !filled_elsewhere(&col) && !model_form.fields().contains_key(name) {
                     errors.push(crate::translation::tf(
                         runique_i18n::keys::framework::build::error::ADMIN_WITH_FORM_MISSING_REQUIRED,
                         &[name],
@@ -596,20 +596,16 @@ where
         writable: impl Fn(&str) -> bool,
     ) {
         let kept = |name: &str| self.form.is_empty() || self.form.has_field(name);
-        form.fields.retain(|name, _| {
-            name == CSRF_TOKEN_KEY || name == FORM_NAME_KEY || (kept(name) && shown(name))
-        });
+        form.keep_fields(|name| kept(name) && shown(name));
         if !self.form.is_empty() {
-            let position = |name: &str| {
+            form.order_fields(|name| {
                 self.form
                     .field_columns()
                     .iter()
                     .position(|c| c.json_key() == name)
-            };
-            form.fields
-                .sort_by(|a, _, b, _| position(a).cmp(&position(b)));
+            });
         }
-        for (name, field) in form.fields.iter_mut() {
+        for (name, field) in form.fields_mut() {
             if name == CSRF_TOKEN_KEY || name == FORM_NAME_KEY {
                 continue;
             }
@@ -629,7 +625,7 @@ pub(crate) fn prefill(form: &mut Forms, row: &Value) {
     let Some(row) = row.as_object() else {
         return;
     };
-    for (name, field) in form.fields.iter_mut() {
+    for (name, field) in form.fields_mut() {
         let text = match row.get(name) {
             None | Some(Value::Null) => continue,
             Some(Value::String(text)) => text.clone(),
@@ -1017,7 +1013,7 @@ mod tests {
             form
         };
         let user_fields = |form: &crate::forms::Forms| {
-            form.fields
+            form.fields()
                 .keys()
                 .filter(|k| {
                     k.as_str() != crate::security::constants::CSRF_TOKEN_KEY
@@ -1053,25 +1049,28 @@ mod tests {
         <article::ArticleForm as FormAccess>::register_fields(&mut form);
         admin.shape(&mut form, |_| true, |name| name == "status");
 
-        assert_eq!(form.fields.get("title").unwrap().label(), "Intitulé");
-        assert_ne!(form.fields.get("status").unwrap().label(), "Intitulé");
-        assert!(form.fields.get("title").unwrap().is_locked());
-        assert!(!form.fields.get("status").unwrap().is_locked());
+        assert_eq!(form.fields().get("title").unwrap().label(), "Intitulé");
+        assert_ne!(form.fields().get("status").unwrap().label(), "Intitulé");
+        assert!(form.fields().get("title").unwrap().is_locked());
+        assert!(!form.fields().get("status").unwrap().is_locked());
         assert!(
             !form
-                .fields
+                .fields()
                 .get(crate::security::constants::CSRF_TOKEN_KEY)
                 .unwrap()
                 .is_locked()
         );
         assert!(
             !form
-                .fields
+                .fields()
                 .get(crate::forms::constants::FORM_NAME_KEY)
                 .unwrap()
                 .is_locked()
         );
-        assert!(form.fields.get("summary").is_none(), "undeclared: dropped");
+        assert!(
+            form.fields().get("summary").is_none(),
+            "undeclared: dropped"
+        );
     }
 
     #[test]
@@ -1748,15 +1747,18 @@ mod tests {
         use crate::auth::permissions::rights::ColumnRights;
 
         let form = shelf_edit_form(&["genres"], &ColumnRights::All);
-        let genres = form.fields.get("genres").expect("readable: shown");
+        let genres = form.fields().get("genres").expect("readable: shown");
         assert!(!genres.is_locked(), "every right: writable");
 
         let form = shelf_edit_form(&[], &ColumnRights::All);
         assert!(
-            form.fields.get("genres").is_none(),
+            form.fields().get("genres").is_none(),
             "not readable: not shown"
         );
-        assert!(form.fields.get("title").is_some(), "the columns still are");
+        assert!(
+            form.fields().get("title").is_some(),
+            "the columns still are"
+        );
     }
 
     #[test]
@@ -1773,7 +1775,7 @@ mod tests {
         };
         let locked = |columns: &ColumnRights| {
             shelf_edit_form(&["genres"], columns)
-                .fields
+                .fields()
                 .get("genres")
                 .expect("shown")
                 .is_locked()
@@ -1850,7 +1852,7 @@ mod tests {
         };
         let mut create = form();
         admin.shape_for_create(&mut create, &ColumnRights::All);
-        let key = create.fields.get("shelf_id").expect("asked for");
+        let key = create.fields().get("shelf_id").expect("asked for");
         assert!(key.required() && !key.is_locked());
 
         let mut edit = form();
@@ -1860,8 +1862,8 @@ mod tests {
             &[],
             &ColumnRights::All,
         );
-        assert!(edit.fields.get("shelf_id").expect("shown").is_locked());
-        assert!(!edit.fields.get("text").expect("shown").is_locked());
+        assert!(edit.fields().get("shelf_id").expect("shown").is_locked());
+        assert!(!edit.fields().get("text").expect("shown").is_locked());
     }
 
     /// A page that could never create a row is refused when the site starts.

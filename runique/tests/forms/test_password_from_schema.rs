@@ -46,7 +46,7 @@ fn data(value: &str) -> StrMap {
 #[test]
 fn password_column_builds_a_password_field() {
     let form = secret_form();
-    let field = form.fields.get("secret").expect("field registered");
+    let field = form.fields().get("secret").expect("field registered");
     assert_eq!(field.field_type(), "password");
     assert!(field.is_password());
 }
@@ -55,7 +55,7 @@ fn password_column_builds_a_password_field() {
 fn password_value_is_ignored_on_get() {
     let mut form = secret_form();
     form.fill(&data("hunter2"), Method::GET);
-    assert_eq!(form.fields["secret"].value(), "");
+    assert_eq!(form.fields()["secret"].value(), "");
 }
 
 #[test]
@@ -71,6 +71,6 @@ async fn password_value_is_hashed_on_finalize() {
     let mut form = secret_form();
     form.fill(&data("hunter2"), Method::POST);
     form.finalize().await.expect("finalize");
-    let stored = form.fields["secret"].value();
+    let stored = form.fields()["secret"].value();
     assert!(stored.starts_with("$argon2"), "stored {stored:?}");
 }

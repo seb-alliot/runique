@@ -3,7 +3,7 @@
 use runique::config::static_files::StaticConfig;
 use serial_test::serial;
 
-use crate::utils::env::{del_env, restore_media_root, set_env};
+use crate::utils::env::{del_env, restore_media_root, restore_templates_dir, set_env};
 
 // ═══════════════════════════════════════════════════════════════
 // Valeurs par défaut (sans variables d'environnement)
@@ -60,6 +60,7 @@ fn test_static_config_default_staticfiles() {
 fn test_static_config_default_templates_dir() {
     del_env("TEMPLATES_DIR");
     let cfg = StaticConfig::from_env();
+    restore_templates_dir();
     assert_eq!(cfg.templates_dir, vec!["templates".to_string()]);
 }
 
@@ -117,7 +118,7 @@ fn test_static_config_templates_dir_multiples() {
     assert_eq!(cfg.templates_dir.len(), 2);
     assert_eq!(cfg.templates_dir[0], "templates/front");
     assert_eq!(cfg.templates_dir[1], "templates/admin");
-    del_env("TEMPLATES_DIR");
+    restore_templates_dir();
 }
 
 /// Une virgule de trop ne donne pas de dossier vide : il désignerait le
@@ -128,7 +129,7 @@ fn test_static_config_templates_dir_multiples() {
 fn test_static_config_templates_dir_ignore_les_elements_vides() {
     set_env("TEMPLATES_DIR", "templates, ,front,");
     let cfg = StaticConfig::from_env();
-    del_env("TEMPLATES_DIR");
+    restore_templates_dir();
     assert_eq!(cfg.templates_dir, ["templates", "front"]);
 }
 
@@ -137,7 +138,7 @@ fn test_static_config_templates_dir_ignore_les_elements_vides() {
 fn test_static_config_templates_dir_vide_ne_donne_aucun_dossier() {
     set_env("TEMPLATES_DIR", "");
     let cfg = StaticConfig::from_env();
-    del_env("TEMPLATES_DIR");
+    restore_templates_dir();
     assert!(cfg.templates_dir.is_empty(), "{:?}", cfg.templates_dir);
 }
 

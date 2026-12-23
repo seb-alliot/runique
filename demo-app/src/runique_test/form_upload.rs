@@ -273,7 +273,7 @@ async fn the_developer_removes_the_replaced_file_after_the_save() -> Result<(), 
         let Ok(form) = form.save(db).await else {
             return Err(fail("the save should go through".into()));
         };
-        let new = form.forms().fields["avatar"].value().to_string();
+        let new = form.forms().fields()["avatar"].value().to_string();
         if let Some(old) = old.filter(|old| *old != new) {
             let old_file = Path::new(&resolve_media_root()).join(old);
             if old_file.exists() {
@@ -348,7 +348,7 @@ async fn a_refused_save_rolls_back_the_new_upload() -> Result<(), TestFailure> {
         let Err(form) = form.save(db).await else {
             return Err(fail("a missing row should be refused".into()));
         };
-        let uploaded = form.forms().fields["avatar"].value().to_string();
+        let uploaded = form.forms().fields()["avatar"].value().to_string();
         if !uploaded.is_empty() {
             return Err(fail(format!("the refused form holds {uploaded:?}")));
         }

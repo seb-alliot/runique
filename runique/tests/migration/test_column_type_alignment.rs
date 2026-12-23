@@ -46,7 +46,7 @@ macro_rules! aligned {
                 use runique::forms::{FormAccess, Forms};
                 let mut form = Forms::new("");
                 Form::register_fields(&mut form);
-                form.fields
+                form.fields()
                     .get("v")
                     .expect("`v` in the generated admin form")
                     .accepts_column(&entity())

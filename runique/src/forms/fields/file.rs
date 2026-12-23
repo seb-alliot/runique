@@ -6,9 +6,10 @@ use tokio::fs::File;
 
 use super::media::Upload;
 use crate::{
+    component::form::Field,
     config::{StaticConfig, static_files::resolve_media_root},
-    forms::{config::FieldConfig, traits::form_field::FormField},
-    utils::aliases::{ATera, FieldsMap},
+    forms::{config::FieldConfig, form::Forms, traits::form_field::FormField},
+    utils::aliases::ATera,
 };
 
 /// Accepts an upload path in several forms:
@@ -195,8 +196,8 @@ pub(crate) async fn ensure_safe_upload_dir(root: &Path, parent: &Path) -> Result
 /// field is left as it is, even when its text contains a comma. A path that
 /// is not a staged upload (a file already stored) is left on disk and in
 /// the field.
-pub(crate) async fn discard_staged_uploads(fields: &mut FieldsMap) {
-    for field in fields.values_mut() {
+pub(crate) async fn discard_staged_uploads(form: &mut Forms) {
+    for (_, field) in form.fields_mut() {
         let kind = field.field_type().to_string();
         match kind.as_str() {
             "file" => discard_file_value(field.as_mut()).await,
@@ -487,7 +488,7 @@ impl FileField {
         };
 
         Self {
-            base: FieldConfig::new(name, type_field, "base_file.html"),
+            base: FieldConfig::new(name, type_field, Field::File),
             field_type: format,
             upload: Upload::new(extensions),
         }
@@ -890,7 +891,7 @@ mod finalize_tests {
         assert!(!media.root.join("new.png").exists());
         assert!(Path::new(&staged).exists(), "left to the staging cleanup");
         assert!(media.root.join("old.png").exists());
-        assert_eq!(forms.fields["doc"].value(), "old.png");
+        assert_eq!(forms.fields()["doc"].value(), "old.png");
     }
 
     /// Once the write committed, the upload is settled: a rollback asked
@@ -913,7 +914,7 @@ mod finalize_tests {
         forms.rollback_uploads().await;
 
         assert!(media.root.join("new.png").exists(), "settled: kept");
-        assert_eq!(forms.fields["doc"].value(), "new.png");
+        assert_eq!(forms.fields()["doc"].value(), "new.png");
     }
 
     #[tokio::test]
@@ -947,7 +948,7 @@ mod finalize_tests {
             media.root.join("old.png").exists(),
             "the replaced file stays"
         );
-        assert_eq!(forms.fields["doc"].value(), "new.png");
+        assert_eq!(forms.fields()["doc"].value(), "new.png");
     }
 
     /// The whole of an update's write, as a request does it: the field never
@@ -1065,7 +1066,7 @@ mod finalize_tests {
         assert!(result.is_ok());
         assert!(new.exists());
         assert!(!old.exists(), "removed once committed");
-        assert_eq!(forms.fields["doc"].value(), "new.png");
+        assert_eq!(forms.fields()["doc"].value(), "new.png");
     }
 
     #[tokio::test]
@@ -1091,7 +1092,7 @@ mod finalize_tests {
         assert!(result.is_err());
         assert!(media.root.join("old.png").exists());
         assert!(!media.root.join("new.png").exists());
-        assert_eq!(forms.fields["doc"].value(), "old.png");
+        assert_eq!(forms.fields()["doc"].value(), "old.png");
     }
 
     #[tokio::test]
@@ -1640,8 +1641,10 @@ mod guarantees {
     fn render_tells_the_template_the_size_and_whether_several_files_are_allowed() {
         let mut tera = tera::Tera::default();
         tera.add_raw_template(
-            "base_file.html",
-            "{{ max_size_mb }}|{{ multiple }}|{{ is_image }}|{{ max_files | default(value=0) }}",
+            "form.component.file",
+            "{% component form.component.file(max_size_mb, multiple, is_image, max_files=0, ...rest) %}\
+             {{ max_size_mb }}|{{ multiple }}|{{ is_image }}|{{ max_files }}\
+             {% endcomponent %}",
         )
         .unwrap();
         let tera = std::sync::Arc::new(tera);
@@ -1713,8 +1716,7 @@ mod guarantees {
         let staged = media.staged("a.txt", b"hello");
         let mut form = upload_form();
         form.forms_mut()
-            .fields
-            .get_mut("doc")
+            .field_mut("doc")
             .unwrap()
             .set_value(&staged);
         assert!(!form.is_valid().await);
@@ -1735,9 +1737,16 @@ mod guarantees {
         assert!(!form.is_valid().await, "title is required and empty");
         assert!(!Path::new(&doc).exists(), "the file upload is gone");
         assert!(!Path::new(&blob).exists(), "the binary upload is gone");
-        assert!(form.forms().fields.get("doc").unwrap().value().is_empty());
-        assert!(form.forms().fields.get("blob").unwrap().value().is_empty());
-        assert_eq!(form.forms().fields.get("note").unwrap().value(), "a, b");
+        assert!(form.forms().fields().get("doc").unwrap().value().is_empty());
+        assert!(
+            form.forms()
+                .fields()
+                .get("blob")
+                .unwrap()
+                .value()
+                .is_empty()
+        );
+        assert_eq!(form.forms().fields().get("note").unwrap().value(), "a, b");
     }
 
     #[tokio::test]
@@ -1746,14 +1755,20 @@ mod guarantees {
         let media = TestMedia::new();
         let staged = media.staged("blob.bin", b"xyz");
         let mut form = upload_form();
-        let fields = &mut form.forms_mut().fields;
-        fields.get_mut("blob").unwrap().set_value("stored/blob.bin");
-        discard_staged_uploads(fields).await;
-        assert_eq!(fields.get("blob").unwrap().value(), "stored/blob.bin");
+        let forms = form.forms_mut();
+        forms
+            .field_mut("blob")
+            .unwrap()
+            .set_value("stored/blob.bin");
+        discard_staged_uploads(forms).await;
+        assert_eq!(
+            forms.fields().get("blob").unwrap().value(),
+            "stored/blob.bin"
+        );
 
-        fields.get_mut("blob").unwrap().set_value(&staged);
-        discard_staged_uploads(fields).await;
-        assert!(fields.get("blob").unwrap().value().is_empty());
+        forms.field_mut("blob").unwrap().set_value(&staged);
+        discard_staged_uploads(forms).await;
+        assert!(forms.fields().get("blob").unwrap().value().is_empty());
         assert!(!Path::new(&staged).exists());
     }
 
@@ -1770,9 +1785,9 @@ mod guarantees {
         fields.add_value("note", "a, b");
         assert!(!form.is_valid().await);
         assert!(!Path::new(&doc).exists());
-        assert!(form.forms().fields.get("doc").unwrap().value().is_empty());
-        assert_eq!(form.forms().fields.get("note").unwrap().value(), "a, b");
-        assert_eq!(form.forms().fields.get("title").unwrap().value(), "ok");
+        assert!(form.forms().fields().get("doc").unwrap().value().is_empty());
+        assert_eq!(form.forms().fields().get("note").unwrap().value(), "a, b");
+        assert_eq!(form.forms().fields().get("title").unwrap().value(), "ok");
     }
 
     #[tokio::test]
@@ -1790,7 +1805,7 @@ mod guarantees {
         assert!(form.is_valid().await, "the form validates");
         form.forms_mut().publish_uploads().await.unwrap();
         form.forms_mut().complete_uploads().await;
-        let stored = form.forms().fields.get("doc").unwrap().value();
+        let stored = form.forms().fields().get("doc").unwrap().value();
         assert_eq!(stored, "hello.txt");
         assert_eq!(fs::read(media.root.join("hello.txt")).unwrap(), b"hello");
         assert!(!Path::new(&doc).exists(), "published out of staging");
@@ -1806,7 +1821,7 @@ mod guarantees {
             "the empty directory goes with the request"
         );
         assert_eq!(fs::read(media.root.join("hello.txt")).unwrap(), b"hello");
-        assert_eq!(form.forms().fields.get("note").unwrap().value(), "a, b");
+        assert_eq!(form.forms().fields().get("note").unwrap().value(), "a, b");
     }
 
     // ── Messages never show the server's folders ───────────────────────────

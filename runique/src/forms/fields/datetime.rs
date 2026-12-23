@@ -5,6 +5,7 @@ use sea_orm::{Value, sea_query::ColumnType};
 use serde::Serialize;
 
 use crate::{
+    component::form::Field,
     forms::{
         config::{Limit, field_config::FieldConfig},
         data::column_value::read_field,
@@ -26,7 +27,7 @@ impl DateField {
     /// Creates a date field.
     pub fn new(name: &str) -> Self {
         Self {
-            base: FieldConfig::new(name, "date", "base_datetime.html"),
+            base: FieldConfig::new(name, "date", Field::Datetime),
             min_date: None,
             max_date: None,
         }
@@ -132,7 +133,7 @@ impl TimeField {
     /// Creates a time field.
     pub fn new(name: &str) -> Self {
         Self {
-            base: FieldConfig::new(name, "time", "base_datetime.html"),
+            base: FieldConfig::new(name, "time", Field::Datetime),
             min_time: None,
             max_time: None,
         }
@@ -239,7 +240,7 @@ impl DateTimeField {
     /// Creates a datetime-local field.
     pub fn new(name: &str) -> Self {
         Self {
-            base: FieldConfig::new(name, "datetime-local", "base_datetime.html"),
+            base: FieldConfig::new(name, "datetime-local", Field::Datetime),
             min_datetime: None,
             max_datetime: None,
         }
@@ -365,7 +366,7 @@ impl DurationField {
     /// Creates a duration field.
     pub fn new(name: &str) -> Self {
         Self {
-            base: FieldConfig::new(name, "number", "base_datetime.html"),
+            base: FieldConfig::new(name, "number", Field::Datetime),
             min_seconds: None,
             max_seconds: None,
         }
@@ -447,6 +448,10 @@ impl FormField for DurationField {
 
     fn render(&self, tera: &ATera) -> Result<String, String> {
         let mut context = self.base_context();
+        context.insert(
+            "field_hint",
+            &t(runique_i18n::keys::framework::forms::hint::DURATION),
+        );
 
         if let Some(min) = &self.min_seconds {
             context.insert("min_seconds", &min.value);

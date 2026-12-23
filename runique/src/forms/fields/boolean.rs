@@ -4,6 +4,7 @@ use sea_orm::Value;
 use serde::Serialize;
 
 use crate::{
+    component::form::Field,
     forms::{config::field_config::*, traits::form_field::*},
     translation::t,
     utils::aliases::ATera,
@@ -24,7 +25,7 @@ impl BooleanField {
     /// Creates a checkbox field. Unchecked state is normalized to `"false"` by `fill()`.
     pub fn new(name: &str) -> Self {
         Self {
-            base: FieldConfig::new(name, "checkbox", "base_boolean.html"),
+            base: FieldConfig::new(name, "checkbox", Field::Boolean),
             checked_value: "true".to_string(),
         }
     }

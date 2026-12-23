@@ -2,6 +2,7 @@
 //! several places call.
 pub mod aliases;
 mod by_field_name;
+mod closest;
 mod debug_templates_dirs;
 mod dev_templates;
 mod files_or_answer;
@@ -36,6 +37,7 @@ pub use aliases::*;
 #[cfg(feature = "admin")]
 pub(crate) use by_field_name::by_field_name;
 pub(crate) use by_field_name::field_name;
+pub(crate) use closest::closest;
 pub(crate) use debug_templates_dirs::debug_templates_dirs;
 pub(crate) use dev_templates::dev_templates;
 pub(crate) use files_or_answer::files_or_answer;

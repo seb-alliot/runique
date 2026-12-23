@@ -48,7 +48,7 @@ pub(crate) fn url_key<E: ModelMeta>(form: &Forms) -> Result<Option<PkOf<E>>, ()>
 /// on the form itself for a column the form has no field for.
 pub(crate) fn on_fields(form: &mut Forms, errors: FieldErrors) -> DbErr {
     for (name, message) in errors {
-        match form.fields.get_mut(&name) {
+        match form.field_mut(&name) {
             Some(field) => field.set_error(message),
             None => form.errors.push(format!("{name}: {message}")),
         }

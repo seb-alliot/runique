@@ -65,6 +65,8 @@
     "duration_too_long": "最大期間: {} 秒",
     "file_max_count": "最大 {} 個のファイルまで許可されています",
     "file_too_large": "ファイルが大きすぎます。最大サイズ：{} MB",
+    "file_too_large_kb": "ファイルが大きすぎます。最大サイズ：{} KB",
+    "file_too_large_bytes": "ファイルが大きすぎます。最大サイズ：{} バイト",
     "file_unreadable": "アップロードされたファイルを読み込めませんでした。もう一度送信してください",
     "file_invalid_image": "このファイルは有効な画像ではありません",
     "file_invalid_audio": "このファイルは有効な音声ファイルではありません",
@@ -123,7 +125,15 @@
     "json": "有効なJSON形式が必要です",
     "ip_v4": "IPv4形式: 192.168.1.1",
     "ip_v6": "IPv6形式: 2001:0db8:85a3::8a2e:0370:7334",
-    "ip": "IPv4 または IPv6 形式"
+    "ip": "IPv4 または IPv6 形式",
+    "percent": "パーセント値（{}～{}）",
+    "size_max": "ファイルサイズ: 最大 {} MB",
+    "size_max_kb": "ファイルサイズ: 最大 {} KB",
+    "size_max_bytes": "ファイルサイズ: 最大 {} バイト",
+    "duration": "期間（秒）",
+    "extensions": "拡張子: {}",
+    "files_max": "ファイル数: 最大 {}",
+    "dimensions_max": "最大サイズ: {} × {} px"
   },
   "log": {
     "anti_bot_read_name": "セッションからハニーポットフィールド名を読み取り",

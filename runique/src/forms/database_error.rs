@@ -164,7 +164,7 @@ impl Forms {
             return;
         }
         if let [key] = key
-            && let Some(form_field) = self.fields.get_mut(*key)
+            && let Some(form_field) = self.field_mut(key)
         {
             form_field.set_error(tf(
                 runique_i18n::keys::framework::forms::error::UNIQUE_FIELD_TAKEN,
@@ -180,7 +180,7 @@ impl Forms {
             return;
         };
         let field = field_of(&column).map_or(column, str::to_string);
-        if let Some(form_field) = self.fields.get_mut(&field) {
+        if let Some(form_field) = self.field_mut(&field) {
             let friendly_name = field.replace("_", " ");
             form_field.set_error(tf(
                 runique_i18n::keys::framework::forms::error::UNIQUE_FIELD_TAKEN,
@@ -259,7 +259,7 @@ mod database_error_tests {
         let mut form = form_with("email");
         let sentence = r#"duplicate key value violates unique constraint "users_email_key""#;
         form.database_error(&DbErr::Custom(sentence.into()));
-        assert!(form.fields["email"].error().is_none());
+        assert!(form.fields()["email"].error().is_none());
         assert_eq!(form.errors, vec![sentence.to_string()]);
     }
 
@@ -267,7 +267,7 @@ mod database_error_tests {
     fn an_error_without_a_driver_code_is_a_generic_sentence() {
         let mut form = form_with("email");
         form.database_error(&DbErr::RecordNotFound("eihwaz_users".into()));
-        assert!(form.fields["email"].error().is_none());
+        assert!(form.fields()["email"].error().is_none());
         assert_eq!(
             form.errors,
             vec![t(runique_i18n::keys::framework::forms::error::DB).into_owned()]
@@ -367,7 +367,7 @@ mod driver_error_tests {
         for (message, constraint) in cases {
             let mut form = form_with("email");
             form.database_error(&driver(ErrorKind::UniqueViolation, message, constraint));
-            let shown = form.fields["email"].error().unwrap();
+            let shown = form.fields()["email"].error().unwrap();
             assert_eq!(
                 shown,
                 &tf(
@@ -391,8 +391,8 @@ mod driver_error_tests {
             r#"duplicate key value violates unique constraint "site_page_menu_item_title_key""#,
             Some("site_page_menu_item_title_key"),
         ));
-        assert!(form.fields["title"].error().is_some());
-        assert!(form.fields["item"].error().is_none());
+        assert!(form.fields()["title"].error().is_some());
+        assert!(form.fields()["item"].error().is_none());
     }
 
     // A primary or foreign key is not a field's unique constraint, whatever
@@ -418,7 +418,7 @@ mod driver_error_tests {
                 message,
                 Some(constraint),
             ));
-            assert!(form.fields[field].error().is_none(), "{constraint}");
+            assert!(form.fields()[field].error().is_none(), "{constraint}");
             assert_eq!(
                 form.errors,
                 vec![
@@ -445,7 +445,7 @@ mod driver_error_tests {
                 Some(constraint),
             ));
             assert_eq!(
-                form.fields[field].error(),
+                form.fields()[field].error(),
                 Some(&tf(
                     runique_i18n::keys::framework::forms::error::UNIQUE_FIELD_TAKEN,
                     &[field]
@@ -464,7 +464,7 @@ mod driver_error_tests {
             "unique violation",
             None,
         ));
-        assert!(form.fields["email"].error().is_none());
+        assert!(form.fields()["email"].error().is_none());
         assert_eq!(
             form.errors,
             vec![
@@ -503,7 +503,7 @@ mod driver_error_tests {
         for (kind, key) in cases {
             let mut form = form_with("email");
             form.database_error(&driver(kind, secret, None));
-            assert!(form.fields["email"].error().is_none(), "{key}");
+            assert!(form.fields()["email"].error().is_none(), "{key}");
             assert_eq!(form.errors, vec![t(key).into_owned()], "{key}");
             hides(&form.errors[0], "eihwaz_users");
             hides(&form.errors[0], "password");

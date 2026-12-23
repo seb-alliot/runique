@@ -65,6 +65,8 @@
     "duration_too_long": "Maximale Dauer: {} Sekunden",
     "file_max_count": "Maximal {} Dateien erlaubt",
     "file_too_large": "Datei zu groß, maximale Größe: {} MB",
+    "file_too_large_kb": "Datei zu groß, maximale Größe: {} KB",
+    "file_too_large_bytes": "Datei zu groß, maximale Größe: {} B",
     "file_unreadable": "Die hochgeladene Datei konnte nicht gelesen werden, bitte erneut senden",
     "file_invalid_image": "Diese Datei ist kein gültiges Bild",
     "file_invalid_audio": "Diese Datei ist keine gültige Audiodatei",
@@ -123,7 +125,15 @@
     "json": "Gültiges JSON-Format erforderlich",
     "ip_v4": "IPv4-Format: 192.168.1.1",
     "ip_v6": "IPv6-Format: 2001:0db8:85a3::8a2e:0370:7334",
-    "ip": "IPv4- oder IPv6-Format"
+    "ip": "IPv4- oder IPv6-Format",
+    "percent": "Prozentwert ({} bis {})",
+    "size_max": "Maximale Größe: {} MB",
+    "size_max_kb": "Maximale Größe: {} KB",
+    "size_max_bytes": "Maximale Größe: {} B",
+    "duration": "Dauer in Sekunden",
+    "extensions": "Erweiterungen: {}",
+    "files_max": "Dateien: höchstens {}",
+    "dimensions_max": "Maximale Abmessungen: {} × {} px"
   },
   "log": {
     "anti_bot_read_name": "Namen des Honeypot-Felds aus der Sitzung lesen",

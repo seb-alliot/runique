@@ -1,9 +1,19 @@
+{% component form.component.text(
+    field: map,
+    form: map,
+    readonly: map,
+    disabled: map,
+    input_type: string,
+    min_length: integer = none,
+    max_length: integer = none,
+    rows: integer = 10,
+) -%}
 <div class="form-group mb-3" id="container_{{ form.name }}-{{ field.name }}">
     {% if field.label %}
         <label for="id_{{ form.name }}-{{ field.name }}" class="form-label">
             {{ field.label }}
             {% if field.is_required and field.is_required.choice %}
-                <span class="text-danger"></span>
+                <span class="field-required text-danger"aria-hidden="true">*</span>
             {% endif %}
         </label>
     {% endif %}
@@ -16,6 +26,8 @@
             placeholder="{{ field.placeholder }}"
             class="form-control {% if field.error %}is-invalid{% endif %} {% if input_type == 'richtext' %}richtext-editor{% endif %}"
             rows="{{ rows | default(value='10') }}"
+            {% if min_length is not none %}minlength="{{ min_length }}"{% endif %}
+            {% if max_length is not none %}maxlength="{{ max_length }}"{% endif %}
             {% if field.is_required and field.is_required.choice %}required{% endif %}
             {% if field.disabled and field.disabled.choice %}disabled{% endif %}
             {% if field.readonly and field.readonly.choice %}readonly{% endif %}
@@ -31,8 +43,8 @@
             {% if input_type == "password" %}autocomplete="new-password"{% endif %}
             placeholder="{{ field.placeholder }}"
 
-            {# Gestion de max_length (si passé directement dans le contexte) #}
-            {% if max_length %}maxlength="{{ max_length }}"{% endif %}
+            {% if min_length is not none %}minlength="{{ min_length }}"{% endif %}
+            {% if max_length is not none %}maxlength="{{ max_length }}"{% endif %}
 
             class="form-control {% if field.error %}is-invalid{% endif %}"
             {% if field.is_required and field.is_required.choice %}required{% endif %}
@@ -43,7 +55,7 @@
     {% endif %}
 
     {% if field.error %}
-        <div class="invalid-feedback d-block">
+        <div class="invalid-feedback d-block field-error-message">
             {{ field.error }}
         </div>
     {% endif %}
@@ -53,4 +65,11 @@
             {{ field.readonly.message }}
         </div>
     {% endif %}
+
+    {% if field.disabled and field.disabled.choice and field.disabled.message %}
+        <div class="form-text text-muted italic small">
+            {{ field.disabled.message }}
+        </div>
+    {% endif %}
 </div>
+{%- endcomponent form.component.text %}

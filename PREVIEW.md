@@ -731,6 +731,55 @@ They write `FieldConfig::readonly` and `FieldConfig::disabled`, of type `BoolCho
 
 **Migrate:** only if your code names one of these types.
 
+### Fields are Tera components
+
+**Status:** Stable
+
+**Before**
+
+A `base_string.html` file (or another `base_*.html`, or `form_errors.html`) in the project's templates replaced Runique's.
+
+**After**
+
+Each field is rendered by a `form.component.*` component, which the builder replaces:
+
+```rust
+.with_component(component::form::Field::Text, include_str!("../components/form/text.html"))
+```
+
+The content must define the component of the same name, with a compatible signature: `build()` checks it. A project file with an old name stops the start. Tera 2.4 is required.
+
+**Migrate:** move these files out of the templates folder, write them as components and give them to `.with_component(…)`; replace `{% include "base_*.html" %}` with `{% form.x.field %}`. Keys, parameters and example: [Form components](/docs/en/formulaire/component).
+
+### `FieldConfig` names a component
+
+**Status:** Stable
+
+**Before / After**
+
+- `FieldConfig::new(name, type, "base_string.html")` → `FieldConfig::new(name, type, component::form::Field::Text)`;
+- `FieldConfig::template_name` → removed;
+- `FormField::template_name()` → `component_name()`;
+- `templates::constants::FIELD_TEMPLATES` → removed;
+- a field's `template_name` key in a form's JSON → `component`;
+- `RuniqueConfig` → one more field, `components`.
+
+**Migrate:** only if your code names one of them.
+
+### `Forms::fields` is private
+
+**Status:** Stable
+
+**Before / After**
+
+- `form.fields.get("x")` → `form.fields().get("x")`;
+- `form.fields["x"]` → `form.fields()["x"]`;
+- `form.fields.get_mut("x")` → `form.field_mut("x")`;
+- `form.fields.values_mut()` → `form.fields_mut()`, which gives `(name, field)` pairs;
+- `form.fields.insert(…)` → `form.field(&…)`.
+
+**Migrate:** only if your code reads or changes the `fields` of a `Forms`. Differences and risks: [Helpers](/docs/en/formulaire/helpers), section "Reading and changing fields".
+
 ## Admin
 
 ### The delete page is replaced by an in-place confirmation

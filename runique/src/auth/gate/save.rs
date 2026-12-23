@@ -215,7 +215,7 @@ fn list_changes<E: ModelMeta>(
     E::LISTS
         .iter()
         .filter_map(|name| {
-            let field = form.fields.get(*name)?;
+            let field = form.fields().get(*name)?;
             let allowed = match kind {
                 RowWrite::Create => rights.can_create(name),
                 RowWrite::Update => rights.can_update(name),
@@ -868,7 +868,7 @@ mod tests {
             register(&mut form, name);
         }
         for column in E::Column::iter() {
-            if let Some(field) = form.fields.get_mut(sea_orm::IdenStatic::as_str(&column)) {
+            if let Some(field) = form.field_mut(sea_orm::IdenStatic::as_str(&column)) {
                 field.apply_column_type(column.def().get_column_type());
             }
         }
@@ -1007,8 +1007,8 @@ mod tests {
         let mut form = gated(&creator, None, &[("title", ""), ("body", "b")]);
         assert_fields_refused(run(&mut form, SaveAction::Save, &db).await);
         let expected = t(runique_i18n::keys::framework::forms::error::REQUIRED).into_owned();
-        assert_eq!(form.fields.get("title").unwrap().error(), Some(&expected));
-        assert_eq!(form.fields.get("body").unwrap().error(), None);
+        assert_eq!(form.fields().get("title").unwrap().error(), Some(&expected));
+        assert_eq!(form.fields().get("body").unwrap().error(), None);
         assert_eq!(tickets(&db).await.len(), 2);
     }
 
@@ -1047,8 +1047,8 @@ mod tests {
         let creator = member(pk(10), CREATE);
         let mut form = gated(&creator, None, &[("title", "t"), ("owner_id", "abc")]);
         assert_fields_refused(run(&mut form, SaveAction::Save, &db).await);
-        assert!(form.fields.get("owner_id").unwrap().error().is_some());
-        assert_eq!(form.fields.get("title").unwrap().error(), None);
+        assert!(form.fields().get("owner_id").unwrap().error().is_some());
+        assert_eq!(form.fields().get("title").unwrap().error(), None);
         assert_eq!(tickets(&db).await.len(), 2);
     }
 
@@ -1199,8 +1199,8 @@ mod tests {
         let before = tickets(&db).await;
         let mut form = gated(&editor, Some("1"), &[("title", "t"), ("owner_id", "abc")]);
         assert_fields_refused(run(&mut form, SaveAction::Save, &db).await);
-        assert!(form.fields.get("owner_id").unwrap().error().is_some());
-        assert_eq!(form.fields.get("title").unwrap().error(), None);
+        assert!(form.fields().get("owner_id").unwrap().error().is_some());
+        assert_eq!(form.fields().get("title").unwrap().error(), None);
         assert_eq!(tickets(&db).await, before);
     }
 

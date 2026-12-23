@@ -4,6 +4,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::{
+    component::form::Field,
     forms::{config::field_config::FieldConfig, traits::form_field::FormField},
     translation::{t, tf},
     utils::aliases::ATera,
@@ -34,6 +35,14 @@ impl ChoiceOption {
     }
 }
 
+/// Marks the options holding one of `values`, and no other: an option declared
+/// `selected()` is only the initial choice.
+fn select_only(choices: &mut [ChoiceOption], values: &[&str]) {
+    for choice in choices {
+        choice.selected = values.contains(&choice.value.as_str());
+    }
+}
+
 /// Dropdown `<select>` field. Use [`ChoiceField::multiple`] for multi-select.
 #[derive(Clone, Serialize, Debug)]
 pub struct ChoiceField {
@@ -46,7 +55,7 @@ impl ChoiceField {
     /// Creates an empty dropdown. Add options with [`choices`](ChoiceField::choices) or [`add_choice`](ChoiceField::add_choice).
     pub fn new(name: &str) -> Self {
         Self {
-            base: FieldConfig::new(name, "select", "base_select.html"),
+            base: FieldConfig::new(name, "select", Field::Select),
             choices: Vec::new(),
             multiple: false,
         }
@@ -84,12 +93,12 @@ impl FormField for ChoiceField {
     /// the field joined as `"a,b"`: each one is marked selected for re-display.
     fn set_value(&mut self, value: &str) {
         self.base.value = value.to_string();
-        if self.multiple {
-            let selected: Vec<&str> = value.split(',').map(str::trim).collect();
-            for choice in &mut self.choices {
-                choice.selected = selected.contains(&choice.value.as_str());
-            }
-        }
+        let selected: Vec<&str> = if self.multiple {
+            value.split(',').map(str::trim).collect()
+        } else {
+            vec![value.trim()]
+        };
+        select_only(&mut self.choices, &selected);
     }
 
     async fn validate(&mut self) -> bool {
@@ -144,7 +153,7 @@ impl RadioField {
     /// Creates an empty radio group. Add options with [`choices`](RadioField::choices) or [`add_choice`](RadioField::add_choice).
     pub fn new(name: &str) -> Self {
         Self {
-            base: FieldConfig::new(name, "radio", "base_radio.html"),
+            base: FieldConfig::new(name, "radio", Field::Radio),
             choices: Vec::new(),
         }
     }
@@ -168,6 +177,11 @@ field_base!(RadioField, label, required);
 impl FormField for RadioField {
     fn to_value(&self) -> Result<Option<sea_orm::Value>, String> {
         crate::utils::read_text_field(&self.base)
+    }
+
+    fn set_value(&mut self, value: &str) {
+        self.base.value = value.to_string();
+        select_only(&mut self.choices, &[value.trim()]);
     }
 
     async fn validate(&mut self) -> bool {
@@ -218,7 +232,7 @@ impl CheckboxField {
     /// Creates an empty checkbox group. Add options with [`choices`](CheckboxField::choices) or [`add_choice`](CheckboxField::add_choice).
     pub fn new(name: &str) -> Self {
         Self {
-            base: FieldConfig::new(name, "checkbox", "base_checkbox.html"),
+            base: FieldConfig::new(name, "checkbox", Field::Checkbox),
             choices: Vec::new(),
         }
     }
@@ -247,11 +261,8 @@ impl FormField for CheckboxField {
     fn set_value(&mut self, value: &str) {
         // Expected format: "value1,value2,value3"
         self.base.value = value.to_string();
-        let selected_values: Vec<&str> = value.split(',').map(|s| s.trim()).collect();
-
-        for choice in &mut self.choices {
-            choice.selected = selected_values.contains(&choice.value.as_str());
-        }
+        let selected: Vec<&str> = value.split(',').map(str::trim).collect();
+        select_only(&mut self.choices, &selected);
     }
 
     async fn validate(&mut self) -> bool {

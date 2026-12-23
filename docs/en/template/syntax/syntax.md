@@ -127,6 +127,8 @@ Tera 2 has no `{% macro %}` anymore: it replaces them with **components**. A com
 
 Arguments are named; an expression (variable, number) goes between braces (`user={u}`), a literal string between quotes. An argument without a default is required.
 
+Runique's form fields are components too (`form.component.*`). A project replaces them from the builder: see [Form components](/docs/en/formulaire/component).
+
 ---
 
 ## `context_update!` macro
