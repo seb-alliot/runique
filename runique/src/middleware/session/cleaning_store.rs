@@ -875,14 +875,17 @@ mod mutation_tests {
         }
     }
 
-    /// A record whose estimated size is exactly `total` bytes: the stored
-    /// record, its one value, and the JSON `{"k":"…"}`, which is 8 bytes
-    /// around the value.
+    /// The estimated size of a record whose one value is empty: the stored
+    /// record, its one value, and the 8 bytes of the JSON `{"k":""}`.
+    const SMALLEST_RECORD_SIZE: usize = STORED_RECORD_SIZE + DATA_ENTRY_SIZE + 8;
+
+    /// A record whose estimated size is exactly `total` bytes, from
+    /// `SMALLEST_RECORD_SIZE` up.
     fn record_of_size(total: usize) -> Record {
         let mut r = record(3600);
         r.data.insert(
             "k".to_string(),
-            serde_json::json!("x".repeat(total - STORED_RECORD_SIZE - DATA_ENTRY_SIZE - 8)),
+            serde_json::json!("x".repeat(total - SMALLEST_RECORD_SIZE)),
         );
         assert_eq!(estimate_size(&r), total);
         r
@@ -903,7 +906,7 @@ mod mutation_tests {
     async fn create_warns_only_for_a_record_over_the_maximum_size() {
         log_store_at_warn();
         let store = CleaningMemoryStore::default();
-        for size in [100, 2_000, MAX_SESSION_RECORD_SIZE] {
+        for size in [SMALLEST_RECORD_SIZE, 2_000, MAX_SESSION_RECORD_SIZE] {
             store.create(&mut record_of_size(size)).await.unwrap();
             assert!(!logs_contain(&large_message(size)), "{size}: no warning");
         }
@@ -920,7 +923,7 @@ mod mutation_tests {
     async fn save_warns_only_for_a_record_over_the_maximum_size() {
         log_store_at_warn();
         let store = CleaningMemoryStore::default();
-        for size in [100, 2_000, MAX_SESSION_RECORD_SIZE] {
+        for size in [SMALLEST_RECORD_SIZE, 2_000, MAX_SESSION_RECORD_SIZE] {
             store.save(&record_of_size(size)).await.unwrap();
             assert!(!logs_contain(&large_message(size)), "{size}: no warning");
         }
