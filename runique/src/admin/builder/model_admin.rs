@@ -72,7 +72,7 @@ pub(crate) struct ListFilter {
 }
 
 /// A declared action the list's bar offers this account.
-#[derive(serde::Serialize)]
+#[derive(serde::Serialize, Clone)]
 pub struct OfferedAction {
     /// Its rank among the declared actions, what the bar sends (`a<n>`).
     pub index: usize,

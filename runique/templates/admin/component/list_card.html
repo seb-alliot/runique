@@ -1,0 +1,71 @@
+{# One row of the list, as a card. The header holds the key, the first column as
+   the title (an account's rank beside it) and every yes/no column as a badge;
+   the other columns follow, label left, value right; the footer keeps the row's
+   page, its edit and, on desktop, its delete in reach. A body, when it has one,
+   takes the place of the row's menu. #}
+{% component admin.component.list_card(
+    entry: map,
+    columns: array,
+    resource_links: map,
+    return_qs: string = "",
+    @admin_list_btn_detail: string,
+    @admin_list_btn_edit: string,
+    @admin_list_btn_delete: string,
+    @admin_list_confirm_delete: string,
+    @admin_list_groups_label: string,
+) -%}
+<div class="admin-list__card">
+  <div class="admin-list__card-header">
+    <span class="admin-list__card-select">
+      {% if resource_links.bulk %}<input type="checkbox" class="admin-table__bulk-check" value="{{ entry.id }}">{% endif %}
+      <span class="admin-badge--id">#{{ entry.id }}</span>
+    </span>
+    {% for column in columns %}{% if loop.first %}
+    <span class="admin-list__card-title">{{ <admin.component.value value={entry.values[column.key]} rich={column.rich} class="admin-list__card-title-text" /> }}</span>
+    {% if entry.account %}{{ <admin.component.rank_badge account={entry.account} /> }}{% endif %}
+    {% endif %}{% endfor %}
+    {# Each yes/no column, the title's aside: a badge named after its column,
+       green when true, grey when false. #}
+    {% for column in columns %}{% if not loop.first %}
+    {% set flag = entry.values[column.key] %}
+    {% if flag == true or flag == false %}{{ <admin.component.badge label={column.label} kind={"green" if flag else "neutral"} class="admin-list__flag" /> }}{% endif %}
+    {% endif %}{% endfor %}
+    {% if entry.taken_by %}{{ <admin.component.taken_by_badge taken_by={entry.taken_by} /> }}{% endif %}
+    <div class="admin-list__card-actions admin-table__td-actions">
+      {% if body %}{{ body }}{% else %}{{ <admin.component.row_menu entry resource_links return_qs /> }}{% endif %}
+    </div>
+  </div>
+  <div class="admin-list__card-body">
+    {% for column in columns %}{% if not loop.first %}
+    {% set value = entry.values[column.key] %}
+    {% if value != true and value != false %}
+    <div class="admin-list__field">
+      <span class="admin-list__field-label">{{ column.label }}</span>
+      <div class="admin-list__field-box">{{ <admin.component.value value rich={column.rich} class="admin-list__field-value" /> }}</div>
+    </div>
+    {% endif %}
+    {% endif %}{% endfor %}
+    {% if entry.account %}
+    <div class="admin-list__field">
+      <span class="admin-list__field-label">{{ admin_list_groups_label }}</span>
+      <div class="admin-list__field-box">{{ <admin.component.groups_badge account={entry.account} /> }}</div>
+    </div>
+    {% endif %}
+  </div>
+  <div class="admin-list__card-footer">
+    <a href="{{ entry.links.detail }}{% if return_qs %}?return_qs={{ return_qs | urlencode }}{% endif %}" class="admin-list__card-link">
+      {{ <admin.component.icon name="eye" size={14} /> }}
+      {{ admin_list_btn_detail }}
+    </a>
+    {% if entry.links.edit %}
+    <a href="{{ entry.links.edit }}" class="admin-list__card-link">
+      {{ <admin.component.icon name="pen" size={14} /> }}
+      {{ admin_list_btn_edit }}
+    </a>
+    {% endif %}
+    {# Desktop only (the row menu carries it on mobile): the delete page's own
+       form, confirmed in the page's modal; the gate decides again on the POST. #}
+    {% if entry.links.delete %}{{ <admin.component.action_form action={entry.links.delete} form_name="admin_delete" label={admin_list_btn_delete} class="admin-list__card-link admin-list__card-link--danger" form_class="admin-list__card-delete" confirm={admin_list_confirm_delete} icon="trash" /> }}{% endif %}
+  </div>
+</div>
+{%- endcomponent admin.component.list_card %}

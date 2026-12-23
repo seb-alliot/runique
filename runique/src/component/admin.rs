@@ -23,14 +23,34 @@ pub enum Component {
     Brand,
     /// `admin.component.breadcrumb`: the path to the page, in the top bar.
     Breadcrumb,
+    /// `admin.component.bulk_actions`: the declared actions on the checked rows.
+    BulkActions,
+    /// `admin.component.bulk_delete`: deletes the checked rows, once confirmed.
+    BulkDelete,
     /// `admin.component.button`: a link shown as a button.
     Button,
     /// `admin.component.empty_state`: nothing to show, and why.
     EmptyState,
+    /// `admin.component.filter_group`: the values of a filtered column.
+    FilterGroup,
+    /// `admin.component.filter_groups`: the filters of a list, by `filter_group`.
+    FilterGroups,
+    /// `admin.component.filter_size`: how many values each filter shows.
+    FilterSize,
+    /// `admin.component.filter_toggle`: opens the filters on mobile.
+    FilterToggle,
     /// `admin.component.groups_badge`: the groups of an account.
     GroupsBadge,
     /// `admin.component.icon`: a drawing, by its name.
     Icon,
+    /// `admin.component.list_actions`: the buttons of a list: the groups' rights, create.
+    ListActions,
+    /// `admin.component.list_card`: a row of a list. A body takes the place of its menu.
+    ListCard,
+    /// `admin.component.list_sort`: the columns a list sorts on.
+    ListSort,
+    /// `admin.component.list_title`: the name of a model, and how many rows match.
+    ListTitle,
     /// `admin.component.logout`: who is signed in, and the sign-out.
     Logout,
     /// `admin.component.nav_dashboard`: the menu's link to the dashboard.
@@ -51,6 +71,10 @@ pub enum Component {
     RankBadge,
     /// `admin.component.row_menu`: the menu of a row of the list.
     RowMenu,
+    /// `admin.component.search_field`: the search of a list.
+    SearchField,
+    /// `admin.component.select_all`: checks every row of the page.
+    SelectAll,
     /// `admin.component.sidebar_toggle`: folds the side menu.
     SidebarToggle,
     /// `admin.component.site_link`: back to the site.
@@ -74,6 +98,14 @@ pub enum Block {
     Nav,
     /// `admin.block.topbar`: the right of the top bar.
     Topbar,
+    /// `admin.block.list_header`: the title of a list and its buttons.
+    ListHeader,
+    /// `admin.block.list_search`: the search and the filters' button.
+    ListSearch,
+    /// `admin.block.list_bulk`: the bar of the checked rows.
+    ListBulk,
+    /// `admin.block.list_filters`: the filters of a list.
+    ListFilters,
 }
 
 /// The file `templates/admin/<folder>/<name>.html`, whose path gives the name
@@ -131,16 +163,26 @@ macro_rules! closed {
 }
 
 impl Component {
-    const ALL: [Component; 24] = [
+    const ALL: [Component; 36] = [
         Component::ActionBadge,
         Component::ActionForm,
         Component::Badge,
         Component::Brand,
         Component::Breadcrumb,
+        Component::BulkActions,
+        Component::BulkDelete,
         Component::Button,
         Component::EmptyState,
+        Component::FilterGroup,
+        Component::FilterGroups,
+        Component::FilterSize,
+        Component::FilterToggle,
         Component::GroupsBadge,
         Component::Icon,
+        Component::ListActions,
+        Component::ListCard,
+        Component::ListSort,
+        Component::ListTitle,
         Component::Logout,
         Component::NavDashboard,
         Component::NavHistory,
@@ -151,6 +193,8 @@ impl Component {
         Component::Pager,
         Component::RankBadge,
         Component::RowMenu,
+        Component::SearchField,
+        Component::SelectAll,
         Component::SidebarToggle,
         Component::SiteLink,
         Component::TakenByBadge,
@@ -169,10 +213,20 @@ impl ComponentKey for Component {
             Component::Badge => component!("badge", Badge),
             Component::Brand => component!("brand", Brand),
             Component::Breadcrumb => component!("breadcrumb", Breadcrumb),
+            Component::BulkActions => component!("bulk_actions", BulkActions),
+            Component::BulkDelete => component!("bulk_delete", BulkDelete),
             Component::Button => component!("button", Button),
             Component::EmptyState => component!("empty_state", EmptyState),
+            Component::FilterGroup => component!("filter_group", FilterGroup),
+            Component::FilterGroups => component!("filter_groups", FilterGroups),
+            Component::FilterSize => component!("filter_size", FilterSize),
+            Component::FilterToggle => component!("filter_toggle", FilterToggle),
             Component::GroupsBadge => component!("groups_badge", GroupsBadge),
             Component::Icon => component!("icon", Icon),
+            Component::ListActions => component!("list_actions", ListActions),
+            Component::ListCard => component!("list_card", ListCard),
+            Component::ListSort => component!("list_sort", ListSort),
+            Component::ListTitle => component!("list_title", ListTitle),
             Component::Logout => component!("logout", Logout),
             Component::NavDashboard => component!("nav_dashboard", NavDashboard),
             Component::NavHistory => component!("nav_history", NavHistory),
@@ -183,6 +237,8 @@ impl ComponentKey for Component {
             Component::Pager => component!("pager", Pager),
             Component::RankBadge => component!("rank_badge", RankBadge),
             Component::RowMenu => component!("row_menu", RowMenu),
+            Component::SearchField => component!("search_field", SearchField),
+            Component::SelectAll => component!("select_all", SelectAll),
             Component::SidebarToggle => component!("sidebar_toggle", SidebarToggle),
             Component::SiteLink => component!("site_link", SiteLink),
             Component::TakenByBadge => component!("taken_by_badge", TakenByBadge),
@@ -193,7 +249,15 @@ impl ComponentKey for Component {
 }
 
 impl Block {
-    const ALL: [Block; 3] = [Block::Navbar, Block::Nav, Block::Topbar];
+    const ALL: [Block; 7] = [
+        Block::Navbar,
+        Block::Nav,
+        Block::Topbar,
+        Block::ListHeader,
+        Block::ListSearch,
+        Block::ListBulk,
+        Block::ListFilters,
+    ];
 }
 
 impl Sealed for Block {}
@@ -204,6 +268,10 @@ impl ComponentKey for Block {
             Block::Navbar => block!("navbar", Navbar),
             Block::Nav => block!("nav", Nav),
             Block::Topbar => block!("topbar", Topbar),
+            Block::ListHeader => block!("list_header", ListHeader),
+            Block::ListSearch => block!("list_search", ListSearch),
+            Block::ListBulk => block!("list_bulk", ListBulk),
+            Block::ListFilters => block!("list_filters", ListFilters),
         }
     }
 }
@@ -226,6 +294,15 @@ impl BlockKey for Block {
                 Component::SiteLink.into(),
                 Component::Logout.into(),
             ],
+            Block::ListHeader => vec![Component::ListTitle.into(), Component::ListActions.into()],
+            Block::ListSearch => vec![
+                Component::SearchField.into(),
+                Component::FilterToggle.into(),
+            ],
+            Block::ListBulk => vec![Component::BulkActions.into(), Component::BulkDelete.into()],
+            Block::ListFilters => {
+                vec![Component::FilterSize.into(), Component::FilterGroups.into()]
+            }
         }
     }
 }

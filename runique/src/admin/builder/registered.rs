@@ -161,6 +161,11 @@ pub(crate) trait RegisteredModel: Send + Sync {
     async fn detail(&self, db: &ADb, user: &CurrentUser, id: &str) -> Result<Value, AdminError>;
     /// The columns of a row's page, in the order it shows them.
     fn detail_order(&self) -> Vec<&'static str>;
+    /// The label a page gives the column `name`: the one declared for its
+    /// form, else its name made readable.
+    fn column_label(&self, name: &str) -> String;
+    /// The columns holding HTML: the rich text fields of the admin's form.
+    fn rich_columns(&self) -> Vec<String>;
     /// The create page: on GET the empty form, on POST the form sent,
     /// written through the gate as `user`.
     async fn create(&self, req: &Request, user: &CurrentUser) -> Result<FormOutcome, AdminError>;
@@ -360,6 +365,22 @@ where
 
     fn detail_order(&self) -> Vec<&'static str> {
         self.detail_columns().iter().map(|c| c.json_key()).collect()
+    }
+
+    fn column_label(&self, name: &str) -> String {
+        self.form
+            .label_of(name)
+            .map_or_else(|| name.replace('_', " "), str::to_string)
+    }
+
+    fn rich_columns(&self) -> Vec<String> {
+        let mut form = Forms::new("");
+        <F as FormAccess>::register_fields(&mut form);
+        form.fields()
+            .iter()
+            .filter(|(_, field)| field.field_type() == "richtext")
+            .map(|(name, _)| name.clone())
+            .collect()
     }
 
     async fn create(&self, req: &Request, user: &CurrentUser) -> Result<FormOutcome, AdminError> {

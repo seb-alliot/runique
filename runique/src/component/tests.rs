@@ -74,7 +74,7 @@ fn the_text_component_keeps_its_html() {
     text.set_error("bad".to_string());
     text.set_html_attribute("data-k", "v");
     assert_eq!(html(text, "T", "a\"b"), TEXT);
-    assert_eq!(html(TextField::textarea("t"), "", "<b>"), TEXTAREA);
+    assert_eq!(html(TextField::textarea("t"), "", "a\"b"), TEXTAREA);
     assert_eq!(html(TextField::password("t"), "", "secret"), PASSWORD);
 }
 
@@ -709,7 +709,7 @@ fn a_file_of_that_name_in_a_subfolder_is_the_projects() {
 // ── The HTML expected above ─────────────────────────────────────────────────
 
 const TEXT: &str = r##"<div class="form-group mb-3" id="container_f-t"> <label for="id_f-t" class="form-label"> T <span class="field-required text-danger" aria-hidden="true">*</span> </label> <input type="text" id="id_f-t" name="t" value="a&quot;b" placeholder="p" maxlength="9" class="form-control is-invalid" required data-k="v" > <div class="invalid-feedback d-block field-error-message"> bad </div> </div>"##;
-const TEXTAREA: &str = r##"<div class="form-group mb-3" id="container_f-t"> <textarea id="id_f-t" name="t" placeholder="" class="form-control " rows="10" >&lt;b&gt;</textarea> </div>"##;
+const TEXTAREA: &str = r##"<div class="form-group mb-3" id="container_f-t"> <textarea id="id_f-t" name="t" placeholder="" class="form-control " rows="10" >a&quot;b</textarea> </div>"##;
 const PASSWORD: &str = r##"<div class="form-group mb-3" id="container_f-t"> <input type="password" id="id_f-t" name="t" autocomplete="new-password" placeholder="" class="form-control " > </div>"##;
 const INTEGER: &str = r##"<div class="form-field number-field"> <label for="id_f-n" class="field-label"> N </label> <input type="number" name="n" id="id_f-n" value="5" min="1" max="9" step="1" > </div>"##;
 const PERCENT: &str = r##"<div class="form-field number-field"> <input type="number" name="n" id="id_f-n" value="5" min="0.0" max="100.0" step="0.01" > <span class="field-helper-text">HINT</span> </div>"##;

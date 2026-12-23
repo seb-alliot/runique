@@ -1,0 +1,3 @@
+{% component admin.component.filter_groups(filters: map) -%}
+{% for group in filters.groups %}{{ <admin.component.filter_group group /> }}{% endfor %}
+{%- endcomponent admin.component.filter_groups %}

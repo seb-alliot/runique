@@ -1,0 +1,10 @@
+{# Deletes the checked rows, once confirmed: admin-bulk.js puts their count in place of `{}`. #}
+{% component admin.component.bulk_delete(
+    bulk: map,
+    @admin_list_bulk_delete: string,
+    @admin_list_bulk_confirm_delete: string,
+) -%}
+{% if bulk.delete -%}
+<button type="button" class="btn btn-sm btn-danger" data-bulk-action="delete" data-confirm-message="{{ admin_list_bulk_confirm_delete }}">{{ admin_list_bulk_delete }}</button>
+{%- endif %}
+{%- endcomponent admin.component.bulk_delete %}

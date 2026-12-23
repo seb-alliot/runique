@@ -2,11 +2,11 @@
 {# Variables requises : identiques à admin/list. Each part is a block of its own
    file under admin/blocks/list/: a page overrides the `{% block %}`, a project
    replaces the file. #}
-{# The table itself is empty: no entry, and no search or filter that could
-   explain it. Only then do the search and the filters go — with 0 results
-   for a search or a filter, they stay, or nothing could undo them. #}
-{% set table_empty = not (entries is defined and entries | length > 0) and not search and not active_filters %}
-{% set has_filters = resource.display.list_filter | length > 0 and not table_empty %}
+{# `table_empty`: no entry, and no search or filter that could explain it. Only
+   then do the search and the filters go: with 0 results for a search or a
+   filter, they stay, or nothing could undo them. #}
+{# Read by the blocks a project replaced. #}
+{% set has_filters = filters.shown %}
 <div id="list-content">
 
   {% if not table_empty %}
@@ -16,7 +16,7 @@
   {% block list_group_action %}{% dev_block "list_bulk" %}{% endblock list_group_action %}
 
   {# What a search typed in the field replaces; the field itself is never swapped. #}
-  <div id="list-results" class="{% if has_filters %}admin-list__layout{% endif %}">
+  <div id="list-results" class="{% if filters.shown %}admin-list__layout{% endif %}">
 
     {# ── Colonne principale : table + pagination ── #}
     <div>

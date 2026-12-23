@@ -1,25 +1,7 @@
 {% extends "admin_base.html" %}
-{% block title %}{{ resource.title | default(value="Éléments") }}{% endblock %}
+{% block title %}{{ resource.title }}{% endblock %}
 {% block content %}
-  {% block list_header %}
-  <div class="admin-page__header">
-    <div>
-      <h1 class="admin-page__title">{{ resource.title | default(value="Éléments") }}</h1>
-      <p class="admin-page__subtitle">{{ total | default(value=0) }} {% if total == 1 %}{{ admin_list_entries_count_one }}{% else %}{{ admin_list_entries_count_many }}{% endif %}</p>
-    </div>
-
-    <div class="admin-page__header-actions">
-    {% if resource_links.rights %}
-    {{ <admin.component.button href={resource_links.rights} label={admin_list_btn_rights} icon="lock" /> }}
-    {% endif %}
-    {% if resource_links.create and entries is defined and entries | length > 0 %}
-    {# Desktop : bouton plein. Mobile : masqué (< 40em), l'action passe dans le kebab
-       de ligne. Liste vide : pas de bouton ici, l'état vide porte le sien. #}
-    {{ <admin.component.button href={resource_links.create} label={admin_list_btn_create} kind="primary" icon="add" class="admin-page__create-btn" /> }}
-    {% endif %}
-    </div>
-  </div>
-  {% endblock %}
+  {% block list_header %}{{ <admin.block.list_header resource resource_links total has_entries /> }}{% endblock %}
 
   {% include "admin/list_partial.html" %}
 

@@ -178,7 +178,7 @@ pub struct ListEntry {
 /// and for each filter group (`admin.component.pager` and
 /// `admin.component.page_size`). The links come built, every other parameter
 /// of the page kept.
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 pub struct Pager {
     pub page: u64,
     /// Known for the list (from its total); `None` for a filter group, which
@@ -258,7 +258,7 @@ fn encoded_query<'a>(pairs: impl Iterator<Item = (&'a str, &'a str)>) -> String 
 
 /// One value of a filter group. Its link turns the value on or off, the other
 /// values kept, and goes back to the first page of the list.
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 pub struct FilterOption {
     pub value: String,
     /// Whether the list is filtered on this value.
@@ -296,13 +296,91 @@ pub(crate) fn filter_clear_qs(params: &[(String, String)], column: &str) -> Stri
     )
 }
 
-/// `admin/list.html` and its HTMX part `admin/list_partial.html`.
+/// The search field of a list.
+#[derive(Serialize)]
+pub struct ListSearch {
+    pub list_url: String,
+    pub search: String,
+    /// The rest of the page's query, sent as hidden inputs.
+    pub hidden: Vec<(String, String)>,
+    /// `?…` of the list without its search.
+    pub clear_qs: String,
+}
+
+/// A column a list shows.
+#[derive(Serialize)]
+pub struct ListColumn {
+    pub key: &'static str,
+    pub label: String,
+    /// It holds HTML, shown as plain text.
+    pub rich: bool,
+}
+
+/// A column a list sorts on.
+#[derive(Serialize)]
+pub struct SortLink {
+    pub label: String,
+    /// `?…` of the list sorted on it, turned around when it already is.
+    pub qs: String,
+    pub active: bool,
+    pub descending: bool,
+}
+
+/// The bar of the checked rows.
+#[derive(Serialize)]
+pub struct BulkBar {
+    /// Where it posts; `None`: nothing to offer, no bar.
+    pub action: Option<String>,
+    pub actions: Vec<OfferedAction>,
+    pub delete: bool,
+    /// The list's query, to come back to the same page.
+    pub return_qs: String,
+}
+
+/// The filters of a list.
+#[derive(Serialize)]
+pub struct FilterPanel {
+    /// A model with filters, whose table isn't empty.
+    pub shown: bool,
+    pub resource_key: &'static str,
+    pub list_url: String,
+    /// How many columns are filtered, whatever their number of values.
+    pub active_count: usize,
+    /// How many values a group shows, one selector for all.
+    pub size: Option<Pager>,
+    /// The filtered columns that hold a value.
+    pub groups: Vec<FilterGroup>,
+}
+
+/// The values of one filtered column.
+#[derive(Serialize)]
+pub struct FilterGroup {
+    pub column: &'static str,
+    pub label: String,
+    /// `?…` turning the whole filter off, when it is applied.
+    pub clear: Option<String>,
+    pub options: Vec<FilterOption>,
+    pub pager: Pager,
+}
+
+/// `admin/list.html` and its HTMX part `admin/list_partial.html`. The fields
+/// from `visible_columns` on repeat, piece by piece, what the ones above hold:
+/// the templates of a project written before the components read them.
 #[derive(Serialize)]
 pub struct ListContext {
     pub resource: ResourceRef,
     pub resource_links: ResourceLinks,
     /// `"list"`: the menu entry marked active.
     pub current_page: &'static str,
+    pub has_entries: bool,
+    /// No row, and neither a search nor a filter to explain it.
+    pub table_empty: bool,
+    pub list_search: ListSearch,
+    pub filters: FilterPanel,
+    pub bulk: BulkBar,
+    /// The shown columns, in order, key out.
+    pub columns: Vec<ListColumn>,
+    pub sorts: Vec<SortLink>,
     pub entries: Vec<ListEntry>,
     /// The shown columns, in order, key out.
     pub visible_columns: Vec<&'static str>,

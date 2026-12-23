@@ -1,0 +1,15 @@
+{# The columns declared `.sortable()`: the server ignores a sort on any other. #}
+{% component admin.component.list_sort(sorts: array) -%}
+{% if sorts -%}
+<div class="admin-list__sort-bar">
+  {% for sort in sorts %}
+  <a href="{{ sort.qs }}" hx-get="{{ sort.qs }}"
+    hx-target="#list-content" hx-swap="outerHTML" hx-push-url="true"
+    class="admin-table__sort-link{% if sort.active %} active{% endif %}">
+    {{ sort.label }}
+    {% if sort.active %}<span class="admin-table__sort-indicator">{% if sort.descending %}▼{% else %}▲{% endif %}</span>{% endif %}
+  </a>
+  {% endfor %}
+</div>
+{%- endif %}
+{%- endcomponent admin.component.list_sort %}

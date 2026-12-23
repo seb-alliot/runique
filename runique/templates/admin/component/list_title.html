@@ -1,0 +1,12 @@
+{# The name of a model, and how many rows match. #}
+{% component admin.component.list_title(
+    resource: map,
+    total: integer,
+    @admin_list_entries_count_one: string,
+    @admin_list_entries_count_many: string,
+) -%}
+<div>
+  <h1 class="admin-page__title">{{ resource.title }}</h1>
+  <p class="admin-page__subtitle">{{ total }} {% if total == 1 %}{{ admin_list_entries_count_one }}{% else %}{{ admin_list_entries_count_many }}{% endif %}</p>
+</div>
+{%- endcomponent admin.component.list_title %}

@@ -1,0 +1,19 @@
+{# Filter sidebar, one group per filtered column. #}
+{% component admin.block.list_filters(
+    filters: map,
+    @admin_list_filters: string,
+    @admin_list_filters_hide: string,
+) -%}
+{% if filters.shown -%}
+<div class="admin-filter__overlay" id="filterOverlay"></div>
+<aside class="admin-filter__sidebar" id="filterSidebar" data-resource="{{ filters.resource_key }}">
+  <div class="admin-filter__header">
+    <span class="admin-filter__title">{{ admin_list_filters }}</span>
+    <button class="admin-filter__toggle" id="filterToggle" title="{{ admin_list_filters_hide }}">
+      {{ <admin.component.icon name="chevron-right" size={16} /> }}
+    </button>
+  </div>
+  <div class="admin-filter__body">{% components %}</div>
+</aside>
+{%- endif %}
+{%- endcomponent admin.block.list_filters %}

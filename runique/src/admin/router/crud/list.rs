@@ -22,8 +22,9 @@ use crate::{
             account::summary::account_summaries,
             chrome,
             context::{
-                Crumb, Display, FilterOption, ListContext, ListEntry, Pager, ResourceLinks,
-                ResourceRef, RowLinks, filter_clear_qs, put, put_crumbs,
+                BulkBar, Crumb, Display, FilterGroup, FilterOption, FilterPanel, ListColumn,
+                ListContext, ListEntry, ListSearch, Pager, ResourceLinks, ResourceRef, RowLinks,
+                SortLink, filter_clear_qs, put, put_crumbs,
             },
             failure,
             path::AdminPaths,
@@ -368,6 +369,115 @@ fn resource_links(
     }
 }
 
+/// The search field, and what a search keeps of the page's query.
+fn list_search(navigation: &ListNavigation, query: &ListQuery, list_url: &str) -> ListSearch {
+    let pair = |name: &str, value: &str| (name.to_string(), value.to_string());
+    let mut hidden = Vec::new();
+    let mut sort = String::new();
+    if let Some(sort_by) = query.sort_by.as_deref() {
+        hidden.push(pair("sort_by", sort_by));
+        sort = sort_qs(sort_by, &navigation.sort_dir);
+    }
+    hidden.push(pair("sort_dir", &navigation.sort_dir));
+    if let Some(size) = query.per_page {
+        hidden.push(pair("per_page", &size.to_string()));
+    }
+    hidden.extend(
+        query
+            .filters
+            .iter()
+            .map(|(col, value)| (format!("filter_{col}"), value.clone())),
+    );
+    hidden.extend(navigation.filter_nav.iter().cloned());
+    ListSearch {
+        list_url: list_url.to_string(),
+        search: query.search.clone().unwrap_or_default(),
+        hidden,
+        clear_qs: format!(
+            "?{sort}{}{}{}",
+            navigation.filter_qs, navigation.size_qs, navigation.filter_nav_qs
+        ),
+    }
+}
+
+fn sort_qs(column: &str, direction: &str) -> String {
+    format!(
+        "sort_by={}&sort_dir={}",
+        urlencoding::encode(column),
+        urlencoding::encode(direction)
+    )
+}
+
+/// The links of the sortable columns, back to the first page.
+fn sort_links(
+    model: &dyn RegisteredModel,
+    sortable: &[&'static str],
+    navigation: &ListNavigation,
+    query: &ListQuery,
+) -> Vec<SortLink> {
+    let search = query
+        .search
+        .as_deref()
+        .map(|s| format!("&search={}", urlencoding::encode(s)))
+        .unwrap_or_default();
+    sortable
+        .iter()
+        .map(|column| {
+            let active = query.sort_by.as_deref() == Some(*column);
+            let direction = if active {
+                navigation.sort_dir_toggle
+            } else {
+                "asc"
+            };
+            SortLink {
+                label: model.column_label(column),
+                qs: format!(
+                    "?{}{search}{}{}{}&page=1",
+                    sort_qs(column, direction),
+                    navigation.filter_qs,
+                    navigation.size_qs,
+                    navigation.filter_nav_qs
+                ),
+                active,
+                descending: active && navigation.sort_dir != "asc",
+            }
+        })
+        .collect()
+}
+
+/// The filter panel. A column without any value has no group.
+fn filter_panel(
+    resource_key: &'static str,
+    page: &ListPage,
+    navigation: &ListNavigation,
+    list_url: &str,
+    table_empty: bool,
+) -> FilterPanel {
+    let groups = page
+        .filters
+        .iter()
+        .filter_map(|filter| {
+            let options = navigation.filter_values.get(filter.column)?;
+            let pager = navigation.filter_pagers.get(filter.column)?;
+            (!options.is_empty()).then(|| FilterGroup {
+                column: filter.column,
+                label: readable(filter.column),
+                clear: navigation.filter_clear.get(filter.column).cloned(),
+                options: options.clone(),
+                pager: pager.clone(),
+            })
+        })
+        .collect();
+    FilterPanel {
+        shown: !page.filters.is_empty() && !table_empty,
+        resource_key,
+        list_url: list_url.to_string(),
+        active_count: navigation.active_filters.len(),
+        size: navigation.filter_size_pager.clone(),
+        groups,
+    }
+}
+
 fn list_context(
     model: &dyn RegisteredModel,
     page: ListPage,
@@ -377,6 +487,27 @@ fn list_context(
     rights: &CrudAction,
     query: &ListQuery,
 ) -> ListContext {
+    let list_url = &resource_links.list;
+    let has_entries = !entries.is_empty();
+    let table_empty = !has_entries && query.search.is_none() && query.filters.is_empty();
+    let rich_columns = model.rich_columns();
+    let bulk_delete = rights.can_delete || rights.can_delete_own;
+    let columns: Vec<ListColumn> = page
+        .columns
+        .iter()
+        .map(|column| ListColumn {
+            key: *column,
+            label: model.column_label(column),
+            rich: rich_columns.iter().any(|rich| rich == column),
+        })
+        .collect();
+    let sorts = sort_links(model, &page.sortable, &navigation, query);
+    let column_labels: StrMap = page
+        .columns
+        .iter()
+        .chain(&page.sortable)
+        .map(|column| (column.to_string(), model.column_label(column)))
+        .collect();
     ListContext {
         resource: ResourceRef {
             display: Display {
@@ -388,6 +519,18 @@ fn list_context(
             },
             ..ResourceRef::new(model.key(), model.title())
         },
+        has_entries,
+        table_empty,
+        list_search: list_search(&navigation, query, list_url),
+        filters: filter_panel(model.key(), &page, &navigation, list_url, table_empty),
+        bulk: BulkBar {
+            action: resource_links.bulk.clone(),
+            actions: page.actions.clone(),
+            delete: bulk_delete,
+            return_qs: navigation.return_qs.clone(),
+        },
+        columns,
+        sorts,
         filter_values: navigation.filter_values,
         filter_clear: navigation.filter_clear,
         resource_links,
@@ -395,8 +538,8 @@ fn list_context(
         entries,
         visible_columns: page.columns,
         sortable_columns: page.sortable,
-        column_labels: StrMap::new(),
-        rich_fields: Vec::new(),
+        column_labels,
+        rich_fields: rich_columns,
         group_actions: page.actions,
         return_qs: navigation.return_qs,
         active_filters: navigation.active_filters,
@@ -411,7 +554,7 @@ fn list_context(
         list_pager: navigation.list_pager,
         filter_pagers: navigation.filter_pagers,
         filter_size_pager: navigation.filter_size_pager,
-        bulk_delete: rights.can_delete || rights.can_delete_own,
+        bulk_delete,
         page_size: page.page_size,
         size_qs: navigation.size_qs,
         filter_nav_qs: navigation.filter_nav_qs,

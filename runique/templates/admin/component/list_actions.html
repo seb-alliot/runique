@@ -1,0 +1,13 @@
+{# The buttons of a list. The one to create hides on mobile, where the row menu
+   carries it; an empty list shows its own, in the empty state. #}
+{% component admin.component.list_actions(
+    resource_links: map,
+    has_entries: bool,
+    @admin_list_btn_rights: string,
+    @admin_list_btn_create: string,
+) -%}
+<div class="admin-page__header-actions">
+  {% if resource_links.rights %}{{ <admin.component.button href={resource_links.rights} label={admin_list_btn_rights} icon="lock" /> }}{% endif %}
+  {% if resource_links.create and has_entries %}{{ <admin.component.button href={resource_links.create} label={admin_list_btn_create} kind="primary" icon="add" class="admin-page__create-btn" /> }}{% endif %}
+</div>
+{%- endcomponent admin.component.list_actions %}

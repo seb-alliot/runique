@@ -1,0 +1,6 @@
+{# The declared actions this account may run on the checked rows. #}
+{% component admin.component.bulk_actions(bulk: map) -%}
+{% for action in bulk.actions %}
+<button type="button" class="btn btn-sm btn-primary" data-bulk-action="a{{ action.index }}">{{ action.label }}</button>
+{% endfor %}
+{%- endcomponent admin.component.bulk_actions %}

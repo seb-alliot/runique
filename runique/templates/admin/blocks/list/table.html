@@ -1,34 +1,11 @@
-{# One card per entry, every field shown directly — no secondary-column
-   hiding or expand-row, the grid reflows to one column on narrow screens
-   on its own. The header holds the id, the first visible column as the
-   title (an account's rank beside it) and every yes/no column as a badge;
-   the other columns follow, label left, value right; the footer keeps the
-   entry's page, its edit and, on desktop, its delete in reach. The empty state at the
-   bottom is unchanged. #}
+{# The rows, one card each: `admin.component.list_card`. Assembled here and not
+   in a block: the row menu and the size selector are files of their own a
+   project may replace. #}
 <div class="admin-card admin-card--flat">
-  {% if entries is defined and entries | length > 0 %}
+  {% if has_entries %}
     <div class="admin-list__toolbar">
-      {% if resource_links.bulk %}
-      <label class="admin-list__select-all">
-        <input type="checkbox" id="bulk-check-all" title="{{ admin_list_select_all }}">
-        {{ admin_list_select_all }}
-      </label>
-      {% endif %}
-      {# Only the columns declared `.sortable()`: the server ignores a sort on
-         any other, so offering it would show an order that never applies. #}
-      {% if sortable_columns | length > 0 %}
-      <div class="admin-list__sort-bar">
-        {% for col in sortable_columns %}
-          <a href="?sort_by={{ col }}&sort_dir={% if sort_by == col %}{{ sort_dir_toggle }}{% else %}asc{% endif %}{% if search %}&search={{ search | urlencode }}{% endif %}{{ filter_qs }}{{ size_qs }}{{ filter_nav_qs }}&page=1"
-            hx-get="?sort_by={{ col }}&sort_dir={% if sort_by == col %}{{ sort_dir_toggle }}{% else %}asc{% endif %}{% if search %}&search={{ search | urlencode }}{% endif %}{{ filter_qs }}{{ size_qs }}{{ filter_nav_qs }}&page=1"
-            hx-target="#list-content" hx-swap="outerHTML" hx-push-url="true"
-            class="admin-table__sort-link{% if sort_by == col %} active{% endif %}">
-            {% if column_labels[col] %}{{ column_labels[col] }}{% else %}{{ col | replace(from="_", to=" ") }}{% endif %}
-            {% if sort_by == col %}<span class="admin-table__sort-indicator">{% if sort_dir == "asc" %}▲{% else %}▼{% endif %}</span>{% endif %}
-          </a>
-        {% endfor %}
-      </div>
-      {% endif %}
+      {{ <admin.component.select_all resource_links /> }}
+      {{ <admin.component.list_sort sorts /> }}
       {% set pager = list_pager %}
       {% set size_label = admin_list_per_page %}
       {% include "admin/blocks/list/pager_size.html" %}
@@ -36,66 +13,7 @@
 
     <div class="admin-list__cards">
       {% for entry in entries %}
-        <div class="admin-list__card">
-          <div class="admin-list__card-header">
-            <span class="admin-list__card-select">
-              {% if resource_links.bulk %}<input type="checkbox" class="admin-table__bulk-check" value="{{ entry.id }}">{% endif %}
-              <span class="admin-badge--id">#{{ entry.id }}</span>
-            </span>
-            {% for col in visible_columns %}{% if loop.first %}
-              {% set value = entry.values[col] %}
-              <span class="admin-list__card-title">{{ <admin.component.value value rich={true if rich_fields and col in rich_fields else false} class="admin-list__card-title-text" /> }}</span>
-              {% if entry.account %}{{ <admin.component.rank_badge account={entry.account} /> }}{% endif %}
-            {% endif %}{% endfor %}
-            {# Each yes/no column, the title's aside: a badge named after its
-               column, green when true, grey when false. #}
-            {% for col in visible_columns %}{% if not loop.first %}
-              {% set value = entry.values[col] %}
-              {% if value == true or value == false %}
-              {{ <admin.component.badge label={column_labels[col] or col | replace(from="_", to=" ")} kind={"green" if value else "neutral"} class="admin-list__flag" /> }}
-              {% endif %}
-            {% endif %}{% endfor %}
-            {% if entry.taken_by %}{{ <admin.component.taken_by_badge taken_by={entry.taken_by} /> }}{% endif %}
-            <div class="admin-list__card-actions admin-table__td-actions">
-              {% dev_block "kebab" %}
-            </div>
-          </div>
-          <div class="admin-list__card-body">
-            {% for col in visible_columns %}{% if not loop.first %}
-              {% set value = entry.values[col] %}
-              {% if value != true and value != false %}
-              <div class="admin-list__field">
-                <span class="admin-list__field-label">{% if column_labels[col] %}{{ column_labels[col] }}{% else %}{{ col | replace(from="_", to=" ") }}{% endif %}</span>
-                <div class="admin-list__field-box">{{ <admin.component.value value rich={true if rich_fields and col in rich_fields else false} class="admin-list__field-value" /> }}</div>
-              </div>
-              {% endif %}
-            {% endif %}{% endfor %}
-            {% if entry.account %}
-              <div class="admin-list__field">
-                <span class="admin-list__field-label">{{ admin_list_groups_label }}</span>
-                <div class="admin-list__field-box">{{ <admin.component.groups_badge account={entry.account} /> }}</div>
-              </div>
-            {% endif %}
-          </div>
-          <div class="admin-list__card-footer">
-            <a href="{{ entry.links.detail }}{% if return_qs %}?return_qs={{ return_qs | urlencode }}{% endif %}" class="admin-list__card-link">
-              {{ <admin.component.icon name="eye" size={14} /> }}
-              {{ admin_list_btn_detail }}
-            </a>
-            {% if entry.links.edit %}
-            <a href="{{ entry.links.edit }}" class="admin-list__card-link">
-              {{ <admin.component.icon name="pen" size={14} /> }}
-              {{ admin_list_btn_edit }}
-            </a>
-            {% endif %}
-            {# Desktop only (the row menu carries it on mobile): the delete
-               page's own form, confirmed in the page's modal instead of a
-               page of its own; the gate decides again on the POST. #}
-            {% if entry.links.delete %}
-            {{ <admin.component.action_form action={entry.links.delete} form_name="admin_delete" label={admin_list_btn_delete} class="admin-list__card-link admin-list__card-link--danger" form_class="admin-list__card-delete" confirm={admin_list_confirm_delete} icon="trash" /> }}
-            {% endif %}
-          </div>
-        </div>
+        {% <admin.component.list_card entry columns resource_links return_qs> %}{% dev_block "kebab" %}{% </admin.component.list_card> %}
       {% endfor %}
     </div>
   {% else %}

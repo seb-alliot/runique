@@ -1,0 +1,9 @@
+{# Checks every row of the page, when the list offers a grouped action. #}
+{% component admin.component.select_all(resource_links: map, @admin_list_select_all: string) -%}
+{% if resource_links.bulk -%}
+<label class="admin-list__select-all">
+  <input type="checkbox" id="bulk-check-all" title="{{ admin_list_select_all }}">
+  {{ admin_list_select_all }}
+</label>
+{%- endif %}
+{%- endcomponent admin.component.select_all %}

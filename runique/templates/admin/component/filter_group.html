@@ -1,0 +1,31 @@
+{# The values of one filtered column. Each link turns its value on or off, the
+   others kept. The arrows are included by their file, which a project may still
+   replace. #}
+{% component admin.component.filter_group(group: map, @admin_list_filters_clear: string) -%}
+<div class="admin-filter__group" data-filter-col="{{ group.column }}">
+  <button class="admin-filter__group-title" type="button" aria-expanded="true">
+    {{ group.label }}
+    {{ <admin.component.icon name="chevron-down" size={12} class="admin-filter__chevron" /> }}
+  </button>
+  <div class="admin-filter__group-body">
+    {% if group.clear %}
+    <a href="{{ group.clear }}" hx-get="{{ group.clear }}"
+      hx-target="#list-content" hx-swap="outerHTML" hx-push-url="true"
+      class="admin-filter__option admin-filter__option--clear">{{ admin_list_filters_clear }}</a>
+    {% endif %}
+    {% for option in group.options %}
+    <a href="{{ option.qs }}" hx-get="{{ option.qs }}"
+      hx-target="#list-content" hx-swap="outerHTML" hx-push-url="true"
+      class="admin-filter__option {% if option.active %}admin-filter__option--active{% endif %}">
+      {{ option.value | replace(from="_", to=" ") }}
+    </a>
+    {% endfor %}
+    {% set pager = group.pager %}
+    {% if pager.prev_qs or pager.next_qs %}
+    <div class="admin-filter__pager">
+      {% include "admin/blocks/list/pager.html" %}
+    </div>
+    {% endif %}
+  </div>
+</div>
+{%- endcomponent admin.component.filter_group %}

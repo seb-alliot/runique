@@ -1,0 +1,33 @@
+{# The search field: typing replaces the results alone, never the field. The
+   page's sort, size and filters go along as hidden inputs. #}
+{% component admin.component.search_field(
+    list_search: map,
+    @admin_list_search_placeholder: string,
+) -%}
+<form method="GET" action="" class="admin-search__form">
+  <div class="admin-search__wrapper">
+    <input
+      type="text"
+      name="search"
+      value="{{ list_search.search }}"
+      placeholder="{{ admin_list_search_placeholder }}"
+      class="admin-search__input"
+      hx-get="{{ list_search.list_url }}"
+      hx-trigger="input changed delay:400ms"
+      hx-include="closest form"
+      hx-target="#list-results"
+      hx-select="#list-results"
+      hx-swap="outerHTML"
+      hx-sync="this:replace"
+      hx-push-url="true"
+    >
+    {% for pair in list_search.hidden %}<input type="hidden" name="{{ pair[0] }}" value="{{ pair[1] }}">{% endfor %}
+    <button type="submit" class="btn btn-secondary admin-search__btn">
+      {{ <admin.component.icon name="search" size={14} /> }}
+    </button>
+    {% if list_search.search %}
+    <a href="{{ list_search.clear_qs }}" class="btn btn-secondary">✕</a>
+    {% endif %}
+  </div>
+</form>
+{%- endcomponent admin.component.search_field %}

@@ -1,0 +1,9 @@
+{# Opens the filters on mobile, and counts the columns filtered. #}
+{% component admin.component.filter_toggle(filters: map, @admin_list_filters: string) -%}
+{% if filters.shown -%}
+<button class="btn btn-ghost btn-icon admin-search__filter-toggle" id="mobileFilterToggle" type="button" aria-label="{{ admin_list_filters }}">
+  {{ <admin.component.icon name="filter" size={18} /> }}
+  {% if filters.active_count %}<span class="admin-search__filter-badge">{{ filters.active_count }}</span>{% endif %}
+</button>
+{%- endif %}
+{%- endcomponent admin.component.filter_toggle %}

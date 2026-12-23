@@ -1,0 +1,8 @@
+{% component admin.block.list_header(
+    resource: map,
+    resource_links: map,
+    total: integer,
+    has_entries: bool,
+) -%}
+<div class="admin-page__header">{% components %}</div>
+{%- endcomponent admin.block.list_header %}

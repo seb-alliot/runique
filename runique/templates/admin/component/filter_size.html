@@ -1,0 +1,12 @@
+{# How many values each filter group shows. The selector is included by its file,
+   which a project may still replace. #}
+{% component admin.component.filter_size(filters: map, @admin_list_filter_per_page: string) -%}
+{% if filters.size -%}
+<div class="admin-filter__size">
+  {% set pager = filters.size %}
+  {% set size_label = admin_list_filter_per_page %}
+  {% set resource_links = {"list": filters.list_url} %}
+  {% include "admin/blocks/list/pager_size.html" %}
+</div>
+{%- endif %}
+{%- endcomponent admin.component.filter_size %}

@@ -1,0 +1,21 @@
+{# Action bar of the checked rows, shown when the list offers it. The gate
+   decides again on every row. #}
+{% component admin.block.list_bulk(
+    bulk: map,
+    @admin_list_bulk_selected: string,
+    @csrf_token: string,
+) -%}
+{% if bulk.action -%}
+<form id="bulk-form" method="POST" action="{{ bulk.action }}">
+  {% csrf %}
+  <input type="hidden" name="runique_form" value="admin_bulk">
+  <input type="hidden" name="bulk_action" id="bulk-action-input" value="">
+  <input type="hidden" name="ids" id="bulk-ids-input" value="">
+  <input type="hidden" name="return_qs" value="{{ bulk.return_qs }}">
+  <div id="bulk-action-bar" class="admin-group-action__bar">
+    <span class="admin-group-action__info"><span id="bulk-count">0</span> {{ admin_list_bulk_selected }}</span>
+    <div class="admin-group-action__btns">{% components %}</div>
+  </div>
+</form>
+{%- endif %}
+{%- endcomponent admin.block.list_bulk %}
