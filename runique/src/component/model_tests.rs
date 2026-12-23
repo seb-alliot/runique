@@ -173,7 +173,7 @@ fn what_a_model_gives_is_checked_like_the_rest() {
         check(&project),
         Err(tf(
             error::COMPONENT_PARAM_NOT_DECLARED,
-            &[BADGE, "`kind`, `class`"]
+            &[BADGE, "`class`, `kind`"]
         ))
     );
 
