@@ -12,6 +12,7 @@ use runique::{
             text::TextField,
         },
         form::Forms,
+        validator::ValidationError,
     },
     sea_orm::DbErr,
 };
@@ -141,7 +142,10 @@ async fn test_fill_absent_required_group_is_required_not_invalid() {
         field.set_required(true, Some("needed"));
     }
     form.fill(&HashMap::new(), Method::POST);
-    assert!(!form.is_valid().await.unwrap());
+    assert!(matches!(
+        form.is_valid().await,
+        Err(ValidationError::FieldValidation(_))
+    ));
     for name in ["boxes", "radio"] {
         let error = form.fields().get(name).unwrap().error().unwrap();
         assert_eq!(error, "needed", "{name}");

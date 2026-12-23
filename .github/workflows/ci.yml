@@ -81,11 +81,12 @@ jobs:
           # run): test_validation_form, test_form_guarantees, test_hooks,
           # test_login_form, test_builder and the handler_req helper.
           # Every crate of the workspace but demo-app, which has its own job
-          # (`demo`): one build of it per engine.
+          # (`demo`): one build of it per engine. From `runique/` like the
+          # others: cargo only reads `runique/.cargo/config.toml` from there.
           - name: all features
             features: orm,sqlite,postgres,mysql,all-databases,acme,admin,test-utils
             workspace: true
-            dir: .
+            dir: runique
           # From `runique/`, the framework alone: demo-app has its own job per
           # key type, and always turns the admin on.
           - name: big-pk

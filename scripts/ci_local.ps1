@@ -88,10 +88,11 @@ try {
     New-Item -ItemType Directory -Force target | Out-Null
     [IO.File]::WriteAllText($Log, "", $Utf8)
     # Job « test », jeu « all features » : tout le workspace sauf demo-app.
+    # Depuis runique/ : cargo ne lit runique/.cargo/config.toml que de là.
+    Push-Location runique
     Write-Etape "cargo test --workspace (sans demo-app), all features" -Journal
     Write-Bilan (Invoke-Journal "cargo test --verbose --workspace --exclude demo-app --exclude migration --features $Toutes")
-    # Job « test », les trois autres jeux : le framework seul, depuis runique/.
-    Push-Location runique
+    # Job « test », les trois autres jeux : le framework seul.
     foreach ($f in "big-pk,all-databases,admin", "pk-uuid,all-databases,admin", "all-databases") {
         Write-Etape "cargo test --features $f" -Journal
         Write-Bilan (Invoke-Journal "cargo test --verbose --features $f")
