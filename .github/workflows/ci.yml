@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main, makemigration, evolve-render-forms]
+    branches: [main, adapte-to-kotbo]
   pull_request:
-    branches: [main, makemigration, evolve-render-forms]
+    branches: [main, adapte-to-kotbo]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
