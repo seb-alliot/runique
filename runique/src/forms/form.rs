@@ -1,5 +1,5 @@
 //! `Forms`: main form container (fields, validation, rendering, CSRF management).
-use std::{borrow::Cow, future::Future, sync::Arc};
+use std::{borrow::Cow, collections::HashMap, future::Future, sync::Arc};
 
 use axum::http::Method;
 use indexmap::IndexMap;
@@ -8,7 +8,7 @@ use serde::{
     Serialize,
     ser::{SerializeStruct, Serializer},
 };
-use serde_json::{Map, Value, json};
+use serde_json::Value;
 
 use crate::{
     auth::current_user::CurrentUser,
@@ -26,7 +26,7 @@ use crate::{
     log::TraceResult,
     security::{constants::CSRF_TOKEN_KEY, escape::html_escape},
     translation::{t, tf},
-    utils::aliases::{FieldsMap, JsonMap, StrMap},
+    utils::aliases::{FieldsMap, StrMap},
 };
 
 /// What a browser means by not sending `field` in a POST: a single box is
@@ -51,6 +51,53 @@ pub(crate) enum SaveMode {
     Gated {
         user: Arc<CurrentUser>,
     },
+}
+
+/// A field as the templates read it in `form.fields`, borrowed from the form.
+#[derive(Serialize)]
+struct JsonFieldData<'a> {
+    name: &'a str,
+    label: &'a str,
+    field_type: &'a str,
+    component: &'static str,
+    value: &'a str,
+    is_password: bool,
+    placeholder: &'a str,
+    index: usize,
+    is_required: Value,
+    readonly: Value,
+    disabled: Value,
+    html_attributes: Value,
+    meta: Value,
+    /// Absent without an error, not null.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    error: Option<&'a str>,
+}
+
+impl<'a> JsonFieldData<'a> {
+    fn of(index: usize, name: &'a str, field: &'a dyn FormField) -> Self {
+        // A sensitive field's value never leaves, not even in a template
+        // context: `form_fields` is inserted as is in the create/edit pages,
+        // and nothing guarantees a user template won't display it.
+        let is_password = field.is_password();
+        Self {
+            name,
+            label: field.label(),
+            field_type: field.field_type(),
+            component: field.component_name(),
+            value: if is_password { "" } else { field.value() },
+            is_password,
+            placeholder: field.placeholder(),
+            index,
+            // Asked of the field: one written outside Runique may answer its own.
+            is_required: field.to_json_required(),
+            readonly: field.to_json_readonly(),
+            disabled: field.to_json_disabled(),
+            html_attributes: field.to_json_attributes(),
+            meta: field.to_json_meta(),
+            error: field.error().map(String::as_str),
+        }
+    }
 }
 
 /// Container of form fields with validation and HTML rendering
@@ -210,7 +257,7 @@ impl Serialize for Forms {
         // A failed field is shown in its place, like a failed full render:
         // dropped, it would vanish from the page (a missing form name
         // then fails every submission with no trace on screen).
-        let rendered_fields: StrMap = self
+        let rendered_fields: HashMap<&str, String> = self
                 .fields
                 .keys()
                 .zip(pieces)
@@ -222,49 +269,22 @@ impl Serialize for Forms {
                         }
                         format!("<p style='color:red'>Render error: {}</p>", html_escape(&e))
                     });
-                    (name.clone(), html)
+                    (name.as_str(), html)
                 })
                 .collect();
         state.serialize_field("rendered_fields", &rendered_fields)?;
 
-        let fields_data: JsonMap = self
+        let fields_data: HashMap<&str, JsonFieldData<'_>> = self
             .fields
             .iter()
             .enumerate()
             .map(|(index, (name, field))| {
-                let mut field_map = Map::new();
-                field_map.insert("name".to_string(), json!(name));
-                field_map.insert("label".to_string(), json!(field.label()));
-                field_map.insert("field_type".to_string(), json!(field.field_type()));
-                field_map.insert("component".to_string(), json!(field.component_name()));
-                // A sensitive field's value never leaves, not even in a template
-                // context: `form_fields` is inserted as is in the create/edit
-                // pages, and nothing guarantees a user template won't
-                // display it.
-                let is_password = field.is_password();
-                field_map.insert(
-                    "value".to_string(),
-                    if is_password {
-                        json!("")
-                    } else {
-                        json!(field.value())
-                    },
-                );
-                field_map.insert("is_password".to_string(), json!(is_password));
-                field_map.insert("placeholder".to_string(), json!(field.placeholder()));
-                field_map.insert("index".to_string(), json!(index));
-                field_map.insert("is_required".to_string(), field.to_json_required());
-                field_map.insert("readonly".to_string(), field.to_json_readonly());
-                field_map.insert("disabled".to_string(), field.to_json_disabled());
-                field_map.insert("html_attributes".to_string(), field.to_json_attributes());
-                field_map.insert("meta".to_string(), field.to_json_meta());
-                if let Some(err) = field.error() {
-                    field_map.insert("error".to_string(), json!(err));
-                }
-                (name.clone(), Value::Object(field_map))
+                (
+                    name.as_str(),
+                    JsonFieldData::of(index, name, field.as_ref()),
+                )
             })
             .collect();
-
         state.serialize_field("fields", &fields_data)?;
 
         let honeypot_html = match (&self.honeypot_field_name, &self.renderer) {

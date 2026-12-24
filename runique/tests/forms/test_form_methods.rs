@@ -356,6 +356,55 @@ async fn test_serialize_form_errors_empty_when_valid() {
     assert!(errors.is_empty());
 }
 
+/// What a template reads in `form.fields`, whole: a key lost or renamed would
+/// show nothing on the page, with no error.
+#[test]
+fn a_serialized_form_gives_every_key_of_its_fields() {
+    let mut form = Forms::new("csrf");
+    let mut username = TextField::text("username")
+        .label("User name")
+        .placeholder("alice")
+        .required();
+    username.set_html_attribute("data-x", "1");
+    username.set_error("Taken".to_string());
+    form.field(&username);
+    form.field(&TextField::password("pwd"));
+    form.add_value("username", "bob");
+    form.add_value("pwd", "s3cret");
+
+    let json = serde_json::to_value(&form).unwrap();
+    let fields = json["fields"].as_object().unwrap();
+    assert_eq!(fields.len(), form.fields().len());
+
+    let choice = |choice: bool| serde_json::json!({ "choice": choice, "message": null });
+    assert_eq!(
+        fields["username"],
+        serde_json::json!({
+            "name": "username",
+            "label": "User name",
+            "field_type": "text",
+            "component": "form.component.text",
+            "value": "bob",
+            "is_password": false,
+            "placeholder": "alice",
+            "index": form.fields().get_index_of("username"),
+            "is_required": choice(true),
+            "readonly": choice(false),
+            "disabled": choice(false),
+            "html_attributes": { "data-x": "1" },
+            "meta": {},
+            "error": "Taken",
+        })
+    );
+
+    // A password's value never leaves; without an error the key is absent.
+    let password = fields["pwd"].as_object().unwrap();
+    assert_eq!(password["value"], "");
+    assert_eq!(password["is_password"], true);
+    assert!(!password.contains_key("error"));
+    assert!(!json.to_string().contains("s3cret"));
+}
+
 // Written from cargo-mutants survivors (2026-10-07).
 use runique::forms::traits::form_field::FormField as _;
 
