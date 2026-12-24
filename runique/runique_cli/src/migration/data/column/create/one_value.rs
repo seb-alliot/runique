@@ -28,6 +28,7 @@ pub(crate) fn takes_one_value(column: &ParsedColumn) -> bool {
                 | ColumnType::Interval
                 | ColumnType::TextArray
                 | ColumnType::IntegerArray
+                | ColumnType::DateTimeArray
                 | ColumnType::EnumArray
         )
 }
@@ -83,7 +84,9 @@ pub(crate) fn default_value(column: &ParsedColumn) -> Option<String> {
 /// `typed` as the Rust expression of the type of `column`. PostgreSQL reads
 /// an array from its text, once told which type it is.
 fn written(column: &ParsedColumn, typed: &str) -> Option<String> {
-    if let ColumnType::TextArray | ColumnType::IntegerArray = column.col_type {
+    if let ColumnType::TextArray | ColumnType::IntegerArray | ColumnType::DateTimeArray =
+        column.col_type
+    {
         return Some(format!(
             "Expr::val({}).cast_as(Alias::new(\"{}\"))",
             text(typed),
@@ -169,6 +172,7 @@ pub(crate) fn typed_value(column: &ParsedColumn, typed: &str) -> Option<Value> {
         | ColumnType::Interval
         | ColumnType::TextArray
         | ColumnType::IntegerArray
+        | ColumnType::DateTimeArray
         | ColumnType::EnumArray
         | ColumnType::Enum => return None,
     })
@@ -377,6 +381,7 @@ mod tests {
         for (col_type, name) in [
             (ColumnType::TextArray, "text[]"),
             (ColumnType::IntegerArray, "integer[]"),
+            (ColumnType::DateTimeArray, "timestamp without time zone[]"),
         ] {
             let column = ParsedColumn {
                 default_value: Some(r#""{}""#.into()),

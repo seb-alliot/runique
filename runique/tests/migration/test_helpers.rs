@@ -159,6 +159,7 @@ mod helpers_type_table {
         ("Interval", "interval"),
         ("TextArray", "array(ColumnType::Text)"),
         ("IntegerArray", "array(ColumnType::Integer)"),
+        ("DateTimeArray", "array(ColumnType::DateTime)"),
         ("EnumArray", "array(ColumnType::Enum)"),
         ("Enum", "enum_type"),
     ];
@@ -194,7 +195,7 @@ mod helpers_type_table {
                 "VarBinary" => "var_binary(255)".to_string(),
                 "Interval" => "interval(None, None)".to_string(),
                 "Enum" => "string()".to_string(),
-                "TextArray" | "IntegerArray" | "EnumArray" => method.to_string(),
+                "TextArray" | "IntegerArray" | "DateTimeArray" | "EnumArray" => method.to_string(),
                 _ => format!("{method}()"),
             };
             assert_eq!(column_type.method(), written, "{name}");

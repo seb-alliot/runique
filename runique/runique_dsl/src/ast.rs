@@ -199,6 +199,9 @@ form_field_types! {
     TextArray,
     /// `array(i32)`: several whole numbers in one column. PostgreSQL only.
     IntArray,
+    /// `array(timestamp)`: several dates with their time in one column.
+    /// PostgreSQL only.
+    TimestampArray,
     /// `array(Name)`: several values of an enum of the model, as a list.
     EnumArray,
 }
@@ -362,6 +365,7 @@ pub enum FieldType {
     Interval,
     TextArray,
     IntArray,
+    TimestampArray,
     EnumArray(syn::Ident),
 }
 

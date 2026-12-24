@@ -43,7 +43,7 @@
     "unknown_relation": "Relação desconhecida: '{}'. Esperado: belongs_to, has_many, has_one, many_to_many",
     "expected_table_keyword": "Esperado `table:`",
     "expected_pk_keyword": "Esperado `pk:`",
-    "unknown_array_type": "Tipo de array desconhecido: '{}' (campo: {}). Esperado: array(text), array(i32) ou array(Nome), um enum de texto de `enums:`",
+    "unknown_array_type": "Tipo de array desconhecido: '{}' (campo: {}). Esperado: array(text), array(i32), array(timestamp) ou array(Nome), um enum de texto de `enums:`",
     "unknown_column_case": "Valor de `columns:` desconhecido: '{}'. Esperado: camelCase, snake_case",
     "framework_table_name": "as tabelas `eihwaz_` pertencem ao framework: estenda `eihwaz_users` ou `eihwaz_groupes` com `extend!`, ou dê outro nome à sua tabela",
     "framework_table_rename": "as tabelas `eihwaz_` pertencem ao framework: a tabela de um modelo não pode ser renomeada a partir de uma delas",

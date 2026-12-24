@@ -56,6 +56,8 @@ pub enum ColumnType {
     TextArray,
     /// `integer[]`, PostgreSQL only.
     IntegerArray,
+    /// `timestamp without time zone[]`, PostgreSQL only.
+    DateTimeArray,
     /// The array of an enum type, PostgreSQL only.
     EnumArray,
     Enum,
@@ -94,6 +96,7 @@ impl ColumnType {
         ColumnType::Interval,
         ColumnType::TextArray,
         ColumnType::IntegerArray,
+        ColumnType::DateTimeArray,
         ColumnType::EnumArray,
         ColumnType::Enum,
     ];
@@ -131,6 +134,7 @@ impl ColumnType {
             ColumnType::Interval => "Interval",
             ColumnType::TextArray => "TextArray",
             ColumnType::IntegerArray => "IntegerArray",
+            ColumnType::DateTimeArray => "DateTimeArray",
             ColumnType::EnumArray => "EnumArray",
             ColumnType::Enum => "Enum",
         }
@@ -188,6 +192,7 @@ impl ColumnType {
             ColumnType::Interval => "interval(None, None)",
             ColumnType::TextArray => "array(ColumnType::Text)",
             ColumnType::IntegerArray => "array(ColumnType::Integer)",
+            ColumnType::DateTimeArray => "array(ColumnType::DateTime)",
             ColumnType::EnumArray => "array(ColumnType::Enum)",
             ColumnType::Enum => "string()",
         }
@@ -215,6 +220,8 @@ impl ColumnType {
             ColumnType::TextArray
         } else if has(ColumnType::IntegerArray.method()) {
             ColumnType::IntegerArray
+        } else if has(ColumnType::DateTimeArray.method()) {
+            ColumnType::DateTimeArray
         } else if has(ColumnType::EnumArray.method()) {
             ColumnType::EnumArray
         }
@@ -332,6 +339,7 @@ impl ColumnType {
             FieldType::Blob => ColumnType::Blob,
             FieldType::TextArray => ColumnType::TextArray,
             FieldType::IntArray => ColumnType::IntegerArray,
+            FieldType::TimestampArray => ColumnType::DateTimeArray,
             FieldType::EnumArray(_) => ColumnType::EnumArray,
             FieldType::Inet | FieldType::Cidr | FieldType::MacAddress | FieldType::Interval => {
                 ColumnType::String

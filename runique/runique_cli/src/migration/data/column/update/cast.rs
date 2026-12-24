@@ -14,7 +14,10 @@ pub(super) fn cast(from: &ParsedColumn, to: &ParsedColumn) -> String {
     let arrays = [from, to].iter().all(|column| {
         matches!(
             column.col_type,
-            ColumnType::TextArray | ColumnType::IntegerArray | ColumnType::EnumArray
+            ColumnType::TextArray
+                | ColumnType::IntegerArray
+                | ColumnType::DateTimeArray
+                | ColumnType::EnumArray
         )
     });
     let mut value = format!("Expr::col(Alias::new(\"{}\"))", to.name);
@@ -90,6 +93,7 @@ pub(in crate::migration::data::column) fn postgres_name(col_type: ColumnType) ->
         // An array of an enum is named after its enum: `type_name`.
         ColumnType::TextArray | ColumnType::EnumArray => "text[]",
         ColumnType::IntegerArray => "integer[]",
+        ColumnType::DateTimeArray => "timestamp without time zone[]",
     }
 }
 

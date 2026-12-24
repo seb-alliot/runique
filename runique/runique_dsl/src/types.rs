@@ -90,7 +90,7 @@ impl FormFieldType {
             Slug => Widget::Slug,
             Uuid => Widget::Uuid,
             // An array is typed as a JSON list: `["a", "b"]`.
-            Json | JsonBinary | TextArray | IntArray | EnumArray => Widget::Json,
+            Json | JsonBinary | TextArray | IntArray | TimestampArray | EnumArray => Widget::Json,
             Ip => Widget::Ip,
             Binary | VarBinary | Blob => Widget::Binary,
             // No dedicated field yet: edited as text.
@@ -106,7 +106,7 @@ impl FormFieldType {
         match self {
             I8 | U32 => &[Engine::Postgres],
             U64 => &[Engine::Postgres, Engine::Sqlite],
-            TextArray | IntArray | EnumArray => &[Engine::Mysql, Engine::Sqlite],
+            TextArray | IntArray | TimestampArray | EnumArray => &[Engine::Mysql, Engine::Sqlite],
             _ => &[],
         }
     }
@@ -123,7 +123,10 @@ impl FormFieldType {
     pub fn is_array(self) -> bool {
         matches!(
             self,
-            FormFieldType::TextArray | FormFieldType::IntArray | FormFieldType::EnumArray
+            FormFieldType::TextArray
+                | FormFieldType::IntArray
+                | FormFieldType::TimestampArray
+                | FormFieldType::EnumArray
         )
     }
 }
@@ -201,6 +204,7 @@ impl FormFieldType {
             Blob => FieldType::Blob,
             TextArray => FieldType::TextArray,
             IntArray => FieldType::IntArray,
+            TimestampArray => FieldType::TimestampArray,
             EnumArray => {
                 enum_ref.map_or(FieldType::TextArray, |id| FieldType::EnumArray(id.clone()))
             }
@@ -253,6 +257,7 @@ impl FieldType {
             FieldType::Blob => "Blob".to_string(),
             FieldType::TextArray => array_of("Text"),
             FieldType::IntArray => array_of("Integer"),
+            FieldType::TimestampArray => array_of("DateTime"),
             FieldType::Enum(_) | FieldType::EnumArray(_) => return None,
         };
         Some(column_type)
@@ -306,6 +311,7 @@ mod tests {
         for array in [
             FormFieldType::TextArray,
             FormFieldType::IntArray,
+            FormFieldType::TimestampArray,
             FormFieldType::EnumArray,
         ] {
             assert_eq!(array.unsupported_on(), &[Engine::Mysql, Engine::Sqlite]);

@@ -43,7 +43,7 @@
     "unknown_relation": "Неизвестная связь: '{}'. Ожидалось: belongs_to, has_many, has_one, many_to_many",
     "expected_table_keyword": "Ожидалось `table:`",
     "expected_pk_keyword": "Ожидалось `pk:`",
-    "unknown_array_type": "Неизвестный тип массива: '{}' (поле: {}). Ожидалось: array(text), array(i32) или array(Name), текстовый enum из `enums:`",
+    "unknown_array_type": "Неизвестный тип массива: '{}' (поле: {}). Ожидалось: array(text), array(i32), array(timestamp) или array(Name), текстовый enum из `enums:`",
     "unknown_column_case": "Неизвестное значение `columns:`: '{}'. Ожидалось: camelCase, snake_case",
     "framework_table_name": "таблицы `eihwaz_` принадлежат фреймворку: расширяйте `eihwaz_users` или `eihwaz_groupes` через `extend!` либо назовите свою таблицу иначе",
     "framework_table_rename": "таблицы `eihwaz_` принадлежат фреймворку: таблицу модели нельзя переименовать из такой таблицы",

@@ -19,7 +19,10 @@ pub(super) fn postgres_only<'a>(
         let column = table.columns.iter().find(|column| {
             matches!(
                 column.col_type,
-                ColumnType::TextArray | ColumnType::IntegerArray | ColumnType::EnumArray
+                ColumnType::TextArray
+                    | ColumnType::IntegerArray
+                    | ColumnType::DateTimeArray
+                    | ColumnType::EnumArray
             )
         })?;
         Some((table, column))

@@ -102,6 +102,9 @@ pub fn column_value(column: &ColumnType, raw: &str) -> Result<Value, String> {
             ColumnType::Integer => {
                 Value::from(serde_json::from_str::<Vec<i32>>(raw).map_err(|_| unreadable())?)
             }
+            ColumnType::DateTime => Value::from(
+                serde_json::from_str::<Vec<NaiveDateTime>>(raw).map_err(|_| unreadable())?,
+            ),
             _ => return Err(unreadable()),
         },
         // Native Postgres types, money, other arrays, vectors…: the migration never
@@ -144,6 +147,7 @@ pub(crate) fn null_value(column: &ColumnType) -> Option<Value> {
         ColumnType::Array(item) => match item.as_ref() {
             ColumnType::Text | ColumnType::Enum { .. } => Value::from(None::<Vec<String>>),
             ColumnType::Integer => Value::from(None::<Vec<i32>>),
+            ColumnType::DateTime => Value::from(None::<Vec<NaiveDateTime>>),
             _ => return None,
         },
         _ => return None,
@@ -319,6 +323,12 @@ mod null_value_tests {
 
         let array = |item| ColumnType::Array(RcOrArc::new(item));
         let (texts, numbers) = (array(ColumnType::Text), array(ColumnType::Integer));
+        let dates = array(ColumnType::DateTime);
+        let at = |micro| {
+            NaiveDate::from_ymd_opt(2026, 1, 31)
+                .and_then(|day| day.and_hms_micro_opt(14, 30, 0, micro))
+                .unwrap()
+        };
         let moods = array(ColumnType::Enum {
             name: Alias::new("mood").into_iden(),
             variants: Vec::new(),
@@ -340,16 +350,33 @@ mod null_value_tests {
             column_value(&numbers, "[3, -1]"),
             Ok(Value::from(vec![3, -1]))
         );
+        assert_eq!(
+            column_value(
+                &dates,
+                r#"["2026-01-31T14:30:00", "2026-01-31T14:30:00.123456"]"#
+            ),
+            Ok(Value::from(vec![at(0), at(123_456)]))
+        );
+        assert_eq!(
+            column_value(&dates, "[]"),
+            Ok(Value::from(Vec::<NaiveDateTime>::new()))
+        );
         for (column, raw) in [
             (&texts, "a, b"),
             (&texts, "[1]"),
             (&numbers, r#"["1"]"#),
             (&numbers, "{}"),
+            (&dates, "[1]"),
+            (&dates, r#"["2026-01-31"]"#),
         ] {
             assert!(column_value(column, raw).is_err(), "{raw}");
         }
         assert_eq!(null_value(&texts), Some(Value::from(None::<Vec<String>>)));
         assert_eq!(null_value(&numbers), Some(Value::from(None::<Vec<i32>>)));
+        assert_eq!(
+            null_value(&dates),
+            Some(Value::from(None::<Vec<NaiveDateTime>>))
+        );
         assert_eq!(null_value(&array(ColumnType::Boolean)), None);
     }
 

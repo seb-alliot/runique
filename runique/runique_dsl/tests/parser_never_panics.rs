@@ -173,6 +173,7 @@ fn field_type() -> impl Strategy<Value = String> {
         "ip",
         "array(text)",
         "array(i32)",
+        "array(timestamp)",
         "array(Genre)",
     ])
     .prop_map(str::to_string)

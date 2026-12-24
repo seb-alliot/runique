@@ -16,4 +16,6 @@ mod form_save;
 mod form_upload;
 mod model_into_form;
 mod relations;
+#[cfg(feature = "postgres")]
+mod timestamp_array;
 mod user;

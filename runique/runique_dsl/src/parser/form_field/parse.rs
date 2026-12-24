@@ -264,8 +264,9 @@ impl Parse for FormFieldDecl {
     }
 }
 
-/// `(text)`, `(i32)` or `(Name)`, after `array`, with the enum it names. An
-/// enum is told from a type by its capital letter, as Rust writes them.
+/// `(text)`, `(i32)`, `(timestamp)` or `(Name)`, after `array`, with the enum
+/// it names. An enum is told from a type by its capital letter, as Rust writes
+/// them.
 fn parse_array_type(name: &Ident, input: ParseStream) -> Result<(FormFieldType, Option<Ident>)> {
     let content;
     syn::parenthesized!(content in input);
@@ -276,6 +277,7 @@ fn parse_array_type(name: &Ident, input: ParseStream) -> Result<(FormFieldType, 
     match item.to_string().as_str() {
         "text" => Ok((FormFieldType::TextArray, None)),
         "i32" => Ok((FormFieldType::IntArray, None)),
+        "timestamp" => Ok((FormFieldType::TimestampArray, None)),
         other if other.starts_with(char::is_uppercase) => {
             Ok((FormFieldType::EnumArray, Some(item)))
         }
@@ -287,7 +289,8 @@ fn parse_array_type(name: &Ident, input: ParseStream) -> Result<(FormFieldType, 
 }
 
 /// `["a", "b"]` or `[1, 2]`, after `default:`, as the text PostgreSQL reads an
-/// array from: `{"a","b"}`, `{1,2}`.
+/// array from: `{"a","b"}`, `{1,2}`. A date is given as a text, as in the
+/// default of a `timestamp`.
 fn parse_array_default(name: &Ident, kind: FormFieldType, input: ParseStream) -> Result<syn::Lit> {
     let content;
     let brackets = syn::bracketed!(content in input);
@@ -295,9 +298,10 @@ fn parse_array_default(name: &Ident, kind: FormFieldType, input: ParseStream) ->
     let written = values
         .iter()
         .map(|value| match (kind, value) {
-            (FormFieldType::TextArray | FormFieldType::EnumArray, syn::Lit::Str(text)) => {
-                Ok(array_literal::quoted(&text.value()))
-            }
+            (
+                FormFieldType::TextArray | FormFieldType::TimestampArray | FormFieldType::EnumArray,
+                syn::Lit::Str(text),
+            ) => Ok(array_literal::quoted(&text.value())),
             (FormFieldType::IntArray, syn::Lit::Int(number)) => {
                 Ok(number.base10_parse::<i32>()?.to_string())
             }
@@ -455,6 +459,10 @@ mod tests {
             ("tags: array(text) [nullable]", FormFieldType::TextArray),
             ("days: array(i32) [required]", FormFieldType::IntArray),
             (
+                "dates: array(timestamp) [nullable]",
+                FormFieldType::TimestampArray,
+            ),
+            (
                 "actions: array(Sanction) [nullable]",
                 FormFieldType::EnumArray,
             ),
@@ -466,6 +474,8 @@ mod tests {
             "tags: array() [nullable]",
             "tags: array(bool) [nullable]",
             "tags: array(text, i32) [nullable]",
+            "dates: array(timestamp(3)) [nullable]",
+            "dates: array(timestamp)",
             // NOT NULL, and nothing says what fills it.
             "tags: array(text)",
             "tags: array(text) [nullable, max_length: 3]",
@@ -506,6 +516,11 @@ mod tests {
                 "v: array(i32) [default: [150, -100, 0x10]]",
                 "{150,-100,16}",
             ),
+            ("v: array(timestamp) [default: []]", "{}"),
+            (
+                r#"v: array(timestamp) [default: ["2026-01-31T14:30:00", "2026-02-01T08:00:00.5"]]"#,
+                r#"{"2026-01-31T14:30:00","2026-02-01T08:00:00.5"}"#,
+            ),
         ] {
             assert_eq!(default(src), expected, "{src}");
         }
@@ -514,6 +529,8 @@ mod tests {
             "v: array(text) [default: [1]]",
             r#"v: array(i32) [default: ["1"]]"#,
             "v: array(i32) [default: [3000000000]]",
+            "v: array(timestamp) [default: [1]]",
+            r#"v: array(timestamp) [default: "2026-01-31T14:30:00"]"#,
             "v: text [default: []]",
             "v: json [default: []]",
         ] {

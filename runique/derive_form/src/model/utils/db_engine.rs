@@ -128,14 +128,16 @@ pub fn check_engine_support(model: &crate::model::ast::ModelInput) -> syn::Resul
         }
         let instead = match field.field_type {
             FormFieldType::I8 => "`i16`",
-            FormFieldType::TextArray | FormFieldType::IntArray | FormFieldType::EnumArray => {
-                "`json`"
-            }
+            FormFieldType::TextArray
+            | FormFieldType::IntArray
+            | FormFieldType::TimestampArray
+            | FormFieldType::EnumArray => "`json`",
             _ => "`bigint` (i64)",
         };
         let kind = match field.field_type {
             FormFieldType::TextArray => "array(text)".to_string(),
             FormFieldType::IntArray => "array(i32)".to_string(),
+            FormFieldType::TimestampArray => "array(timestamp)".to_string(),
             FormFieldType::EnumArray => "array(enum)".to_string(),
             other => format!("{other:?}").to_lowercase(),
         };
@@ -181,6 +183,7 @@ mod tests {
             "timestamp_tz",
             "array(text)",
             "array(i32)",
+            "array(timestamp)",
         ] {
             assert!(check(kind).is_ok(), "{kind} must be accepted on Postgres");
         }
@@ -189,7 +192,7 @@ mod tests {
     #[test]
     #[cfg(all(feature = "sqlite", not(feature = "all-databases")))]
     fn sqlite_refuses_u64_and_arrays() {
-        for kind in ["u64", "array(text)", "array(i32)"] {
+        for kind in ["u64", "array(text)", "array(i32)", "array(timestamp)"] {
             assert!(check(kind).is_err(), "{kind} must be refused on SQLite");
         }
         for kind in ["i8", "u32", "int"] {
@@ -200,7 +203,7 @@ mod tests {
     #[test]
     #[cfg(all(feature = "mysql", not(feature = "all-databases")))]
     fn mysql_refuses_only_arrays() {
-        for kind in ["array(text)", "array(i32)"] {
+        for kind in ["array(text)", "array(i32)", "array(timestamp)"] {
             assert!(check(kind).is_err(), "{kind} must be refused on MySQL");
         }
         for kind in ["i8", "u32", "u64"] {

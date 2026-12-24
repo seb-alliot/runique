@@ -284,7 +284,7 @@ pub fn accepts(field: &GeneratedField, column: &sea_orm::sea_query::ColumnType) 
         GeneratedField::JSON(_) => match column {
             C::Json | C::JsonBinary => true,
             C::Array(item) => {
-                matches!(item.as_ref(), C::Text | C::Integer | C::Enum { .. })
+                matches!(item.as_ref(), C::Text | C::Integer | C::DateTime | C::Enum { .. })
             }
             _ => false,
         },

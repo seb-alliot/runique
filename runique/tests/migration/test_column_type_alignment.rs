@@ -110,6 +110,7 @@ aligned!(t_mac_address, mac_address, [required]);
 aligned!(t_interval, interval, [required]);
 aligned!(t_text_array, array(text), [required]);
 aligned!(t_int_array, array(i32), [required, default: [1, 2]]);
+aligned!(t_timestamp_array, array(timestamp), [required, default: ["2026-01-31T14:30:00"]]);
 
 type Case = (
     &'static str,
@@ -172,6 +173,7 @@ fn cases_of(kind: FormFieldType) -> Vec<Case> {
         Interval => of!(t_interval),
         TextArray => of!(t_text_array),
         IntArray => of!(t_int_array),
+        TimestampArray => of!(t_timestamp_array),
         // An enum's column is typed by its own `DeriveActiveEnum`, its array too.
         Choice | Radio | EnumArray => vec![],
         // A list lives in a table of its own, not in a column.
@@ -211,6 +213,7 @@ fn migration_column_type(source: &str) -> ColumnType {
         "Blob" => ColumnType::Blob,
         "TextArray" => ColumnType::Array(RcOrArc::new(ColumnType::Text)),
         "IntegerArray" => ColumnType::Array(RcOrArc::new(ColumnType::Integer)),
+        "DateTimeArray" => ColumnType::Array(RcOrArc::new(ColumnType::DateTime)),
         other => panic!("the migration writes `{other}`, which this test doesn't know"),
     }
 }
@@ -234,7 +237,7 @@ fn every_type_declares_the_column_the_migration_creates() {
             checked += 1;
         }
     }
-    assert_eq!(checked, 46, "every declared case was checked");
+    assert_eq!(checked, 47, "every declared case was checked");
 }
 
 #[test]
@@ -249,5 +252,5 @@ fn every_generated_form_field_holds_its_column() {
             checked += 1;
         }
     }
-    assert_eq!(checked, 46, "a case was dropped");
+    assert_eq!(checked, 47, "a case was dropped");
 }

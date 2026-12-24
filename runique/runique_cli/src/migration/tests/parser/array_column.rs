@@ -1,6 +1,6 @@
 use crate::migration::tests::*;
 
-// ── `array(text)`, `array(i32)` and the array of an enum ──
+// ── `array(text)`, `array(i32)`, `array(timestamp)` and the array of an enum ──
 
 const GUILD: &str = r#"
 use runique::prelude::*;
@@ -13,6 +13,8 @@ model! {
         emojis: array(text) [default: ["👍", "a \"b\""]],
         days: array(i32) [nullable, default: [150, -100]],
         levels: array(i32) [nullable],
+        reminders: array(timestamp) [nullable, default: ["2026-01-31T14:30:00"]],
+        closings: array(timestamp) [nullable],
     }
 }
 "#;
@@ -24,6 +26,8 @@ fn an_array_is_written_with_what_it_holds_and_its_default() {
         r#"ColumnDef::new(Alias::new("role_ids")).array(ColumnType::Text).null().default("{}")"#,
         r#"ColumnDef::new(Alias::new("days")).array(ColumnType::Integer).null().default("{150,-100}")"#,
         r#"ColumnDef::new(Alias::new("levels")).array(ColumnType::Integer).null()"#,
+        r#"ColumnDef::new(Alias::new("reminders")).array(ColumnType::DateTime).null().default("{\"2026-01-31T14:30:00\"}")"#,
+        r#"ColumnDef::new(Alias::new("closings")).array(ColumnType::DateTime).null()"#,
     ] {
         assert!(file.contains(column), "{column}\n{file}");
     }
@@ -35,6 +39,8 @@ fn an_array_is_read_back_from_its_snapshot() {
     let read = parse_seaorm_source(&generate_snapshot_file(&schema)).unwrap();
     assert_eq!(col(&read, "emojis").col_type, ColumnType::TextArray);
     assert_eq!(col(&read, "levels").col_type, ColumnType::IntegerArray);
+    assert_eq!(col(&read, "reminders").col_type, ColumnType::DateTimeArray);
+    assert_eq!(col(&read, "closings").col_type, ColumnType::DateTimeArray);
     let diff = compare(&read, &schema);
     assert!(diff.is_empty(), "{diff:?}");
 }

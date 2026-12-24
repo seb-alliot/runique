@@ -43,7 +43,7 @@
     "unknown_relation": "未知的关系：'{}'。应为：belongs_to, has_many, has_one, many_to_many",
     "expected_table_keyword": "应为 `table:`",
     "expected_pk_keyword": "应为 `pk:`",
-    "unknown_array_type": "未知的数组类型：'{}'（字段：{}）。应为：array(text), array(i32) 或 array(Name)（`enums:` 中的文本 enum）",
+    "unknown_array_type": "未知的数组类型：'{}'（字段：{}）。应为：array(text), array(i32), array(timestamp) 或 array(Name)（`enums:` 中的文本 enum）",
     "unknown_column_case": "未知的 `columns:` 值：'{}'。应为：camelCase, snake_case",
     "framework_table_name": "`eihwaz_` 表属于框架：请用 `extend!` 扩展 `eihwaz_users` 或 `eihwaz_groupes`，或给您的表另取名称",
     "framework_table_rename": "`eihwaz_` 表属于框架：模型的表不能从这类表重命名而来",
