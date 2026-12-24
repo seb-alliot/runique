@@ -272,6 +272,14 @@ impl FormField for JSONField {
         read_field(&self.base, self.base.value.trim(), ColumnType::Json)
     }
 
+    /// The column's JSON as it is: a text alone keeps its quotes, without which
+    /// `"abc"` is no JSON and `"12"` reads as a number.
+    fn set_stored_value(&mut self, stored: &serde_json::Value) {
+        if !stored.is_null() {
+            self.set_value(&stored.to_string());
+        }
+    }
+
     async fn validate(&mut self) -> bool {
         if self.fails_required(runique_i18n::keys::framework::forms::error::REQUIRED) {
             return false;

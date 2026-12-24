@@ -46,6 +46,16 @@ pub(crate) fn is_staged_path(value: &str) -> bool {
     value.contains(".staging-") && value.split(',').any(|part| is_staged_upload(part.trim()))
 }
 
+/// `true`, with a warning, when the request sends `value` as a staged file's
+/// path to a field that takes no file.
+pub(crate) fn refuses_staged_path(config: &FieldConfig, value: &str) -> bool {
+    let staged = is_staged_path(value);
+    if staged {
+        tracing::warn!(field = %config.name, "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::FILE_SENT_FIELD_THAT_TAKES_NONE));
+    }
+    staged
+}
+
 /// Behavior every form field widget implements: validation, HTML rendering,
 /// and JSON serialization for client-side use. Most getters/setters have
 /// default implementations built on [`FieldAccess`]; only
@@ -148,11 +158,19 @@ pub trait FormField: FieldAccess + DynClone + std::fmt::Debug + Send + Sync {
     /// the value comes from: a file field only takes a path to a file this
     /// request uploaded.
     fn set_submitted_value(&mut self, value: &str) {
-        if is_staged_path(value) {
-            tracing::warn!(field = %self.get_field_config().name, "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::FILE_SENT_FIELD_THAT_TAKES_NONE));
-            return;
+        if !refuses_staged_path(self.get_field_config(), value) {
+            self.set_value(value);
         }
-        self.set_value(value);
+    }
+
+    /// Sets the value a saved row holds in the field's column, given as JSON,
+    /// written the way the field reads it back. A NULL leaves the field as it is.
+    fn set_stored_value(&mut self, stored: &Value) {
+        match stored {
+            Value::Null => {}
+            Value::String(text) => self.set_value(text),
+            other => self.set_value(&other.to_string()),
+        }
     }
 
     /// Holds an integer field to what its Rust column type can store. `false`
@@ -210,6 +228,13 @@ pub trait FormField: FieldAccess + DynClone + std::fmt::Debug + Send + Sync {
     /// password not retyped, a file not re-uploaded.
     fn keeps_when_empty(&self) -> bool {
         self.is_password()
+    }
+
+    /// Whether the request sent this field a time, which its input shows to
+    /// the second at most: an update then leaves the column as it is when only
+    /// the fraction of a second differs.
+    fn sent_to_the_second(&self) -> bool {
+        false
     }
 
     /// Readonly or disabled: shown, never written. A disabled field isn't

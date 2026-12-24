@@ -9,7 +9,7 @@ use super::ValidationForm;
 use crate::{
     auth::{
         gate::{
-            change::{RowWrite, Secrets, changes, replaced_files},
+            change::{RowWrite, Secrets, changes, keep_fractions, replaced_files},
             refusal::{Refusal, RefusalReason},
             save::save_as,
             write::linked_delete_error,
@@ -95,25 +95,35 @@ where
             if !model.is_changed() {
                 return Ok(());
             }
-            for (column, value) in
-                <F::Entity as EntityTrait>::PrimaryKey::iter().zip(id.clone().into_value_tuple())
-            {
-                model.set(column.into_column(), value);
-            }
-            // Read only for a field declared with `.replace()` that is saving
-            // an upload: what the row held is the file to remove.
+            // The row is read only for a field declared with `.replace()` that
+            // is saving an upload (what it held is the file to remove), or for
+            // a time the request sent (what it held may have a fraction).
             let replaces = forms.awaits_replaced_file();
+            let times = forms.sent_to_the_second();
             // The model's own hooks write through the same transaction.
             write_replacing_uploads(forms, async {
                 let txn = db.begin().await?;
-                let replaced = match replaces {
-                    true => <F::Entity as EntityTrait>::find_by_id(id)
+                let mut replaced = Vec::new();
+                if replaces || !times.is_empty() {
+                    let Some(old) = <F::Entity as EntityTrait>::find_by_id(id.clone())
                         .one(&txn)
                         .await?
-                        .map(|old| replaced_files::<F::Entity>(&old, &model))
-                        .unwrap_or_default(),
-                    false => Vec::new(),
-                };
+                    else {
+                        return Err(not_found());
+                    };
+                    keep_fractions::<F::Entity>(&old, &mut model, &times);
+                    if !model.is_changed() {
+                        return Ok((txn, replaced));
+                    }
+                    if replaces {
+                        replaced = replaced_files::<F::Entity>(&old, &model);
+                    }
+                }
+                for (column, value) in
+                    <F::Entity as EntityTrait>::PrimaryKey::iter().zip(id.into_value_tuple())
+                {
+                    model.set(column.into_column(), value);
+                }
                 match model.save(&txn).await {
                     Ok(_) => Ok((txn, replaced)),
                     Err(DbErr::RecordNotUpdated) => Err(not_found()),

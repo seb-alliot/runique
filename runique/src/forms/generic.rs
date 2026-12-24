@@ -110,6 +110,10 @@ impl FormField for GenericField {
         delegate_to_field!(mut self, set_submitted_value, value);
     }
 
+    fn set_stored_value(&mut self, stored: &Value) {
+        delegate_to_field!(mut self, set_stored_value, stored);
+    }
+
     fn set_type_bounds(&mut self, min: i128, max: i128) -> bool {
         delegate_to_field!(mut self, set_type_bounds, min, max)
     }
@@ -223,6 +227,10 @@ impl FormField for GenericField {
 
     fn keeps_when_empty(&self) -> bool {
         delegate_to_field!(self, keeps_when_empty)
+    }
+
+    fn sent_to_the_second(&self) -> bool {
+        delegate_to_field!(self, sent_to_the_second)
     }
 }
 

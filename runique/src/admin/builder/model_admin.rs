@@ -631,22 +631,6 @@ where
     }
 }
 
-/// Puts `row`'s values in the fields of the same name, as the page shows
-/// them; a NULL leaves its field empty.
-pub(crate) fn prefill(form: &mut Forms, row: &Value) {
-    let Some(row) = row.as_object() else {
-        return;
-    };
-    for (name, field) in form.fields_mut() {
-        let text = match row.get(name) {
-            None | Some(Value::Null) => continue,
-            Some(Value::String(text)) => text.clone(),
-            Some(other) => other.to_string(),
-        };
-        field.set_value(&text);
-    }
-}
-
 #[cfg(feature = "sqlite")]
 #[cfg(test)]
 mod tests {

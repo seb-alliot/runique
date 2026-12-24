@@ -782,6 +782,147 @@ The content must define the component of the same name, with a compatible signat
 
 ## Admin
 
+### Admin pages are changed through components and blocks
+
+**Status:** Stable
+
+**Before**
+
+```rust
+.with_admin(|a| a.templates(|t| t
+    .with_dashboard("my_theme/dashboard.html")
+    .block(Block::ListTable, "my_theme/list_table.html")))
+```
+
+`.templates(…)`, on the admin or on a `ModelAdmin`, replaced a whole page or a block with a file from the templates folder. `{% dev_block "name" %}` placed a block in a page.
+
+**After**
+
+The pages are Runique's. What they show is changed on the builder, with HTML compiled into the application:
+
+```rust
+// src/main.rs
+.with_component(component::admin::Component::StatCard, include_str!("../components/stat_card.html"))
+.with_block(component::admin::Block::Topbar, vec![
+    component::admin::Component::ThemeToggle.into(),
+    component::own("shop.component.stock", include_str!("../components/stock.html")),
+    component::admin::Component::Logout.into(),
+])
+```
+
+- `.with_component(key, content)` replaces a component (`component::admin::Component`) or the frame of a block (`component::admin::Block`). The frame holds `{% components %}` exactly once, where its components go.
+- `.with_block(key, list)` picks the components of a block and their order. `component::own(…)` adds one of the project's, `component::named(…)` reuses one already defined.
+
+Both methods also exist on `ModelAdmin`, for the pages of a single model:
+
+```rust
+// src/admin.rs
+ModelAdmin::<note::Entity>::new()
+    .with_component(component::admin::Component::ListCard, include_str!("../components/note_card.html"))
+```
+
+`build()` checks the signatures, then renders the pages showing a changed component once, with sample data. An error stops the start and names the component.
+
+The start is also refused when:
+
+- a project file has the name of a former admin template (`admin/list.html`, `admin/blocks/list/table.html`, `admin_base.html`…): the message gives the key to use;
+- a project template contains `{% dev_block %}`;
+- a model changes a component none of its pages shows.
+
+Removed: `AdminTemplate`, `ModelTemplates`, `GlobalBlock`, the former `Block`, `AdminConfig::templates` and both `.templates(…)` methods. `Page` stays in the prelude.
+
+**Migrate:** rewrite each replaced block as a component and give it to `.with_component(…)`. The keys that change:
+
+- `Block::Kebab` → `Component::RowMenu`;
+- `Block::FormFields` → `Component::FormFields`;
+- `Block::FormActions` → `Component::FormActions`;
+- `GlobalBlock::Sidebar` → `Block::Navbar`;
+- `GlobalBlock::DashboardTable` → `Block::DashboardResources`;
+- `GlobalBlock::HistoryActionBadge` → `Component::ActionBadge`;
+- the other blocks keep their name, in `component::admin::Block`.
+
+A whole page can no longer be replaced: split its content between its blocks. A model's detail page can still be replaced by a route (`AdminView::Detail`).
+
+### Admin stylesheets
+
+**Status:** Stable
+
+**Before**
+
+`.block_stylesheet(…)`, `.global_block_stylesheet(…)` and `.page_stylesheet(…)` gave the sheet of a block or a page.
+
+**After**
+
+A component names its sheet in its metadata, after its signature:
+
+```html
+{% component admin.component.stat_card(resource: map, ...rest) {"css": "css/stat_card.css"} %}
+```
+
+The path starts at the project's static folder; a list gives several. Without `css`, a replaced component keeps Runique's sheet; `"css": ""` drops it. A sheet that can't be found stops the start.
+
+**Migrate:** write the path in the metadata of the component or of the block's frame, and remove the three methods.
+
+### Variables of the admin pages
+
+**Status:** Stable
+
+**Before**
+
+A replaced template read the page's variables: `visible_columns`, `column_labels`, `sort_by`, `filter_values`, `links`, `rank_choices`, `resource_counts`…
+
+**After**
+
+A component receives its values as parameters, and reads the page's by declaring them with `@` (`@csrf_token: string`). A page's data is grouped, for example `columns`, `sorts`, `filters` and `bulk` for the list, `actions` and `sheet` for the detail, `cards` for the dashboard. The translated texts (`admin_<page>_<key>`) keep their name.
+
+**Migrate:** start from Runique's component, in `runique/templates/admin/component/` or `runique/templates/admin/block/`: its signature gives the parameters.
+
+### Reset mail sent by the admin
+
+**Status:** Stable
+
+**Before**
+
+`.reset_password_email_template("mails/reset.html")` on `AdminConfig`.
+
+**After**
+
+The admin's two mails are components: `Component::EmailReset` and `Component::EmailWelcome` (account created by the staff). They receive `username`, `reset_url`, `lang`, `t_title`, `t_greeting`, `t_body`, `t_btn` and `t_note`, which replaces `t_ignore` and `t_validity`.
+
+**Migrate:** write the mail as a component and give it to `.with_component(component::admin::Component::EmailReset, …)`.
+
+### Dashboard switch removed
+
+**Status:** Stable
+
+**Before**
+
+The `{admin}/toggle-template` route and the `ADMIN_TEMPLATE_SESSION_KEY` session key changed the dashboard's template for one session.
+
+**After**
+
+They are removed, with `nav.toggle_template` and the `admin.dashboard.label.toggle_template` translation.
+
+**Migrate:** remove the links to that route and the code that writes that key.
+
+### `admin_page_context` is asynchronous
+
+**Status:** Stable
+
+**Before**
+
+```rust
+admin_page_context(&mut request, &admin, &site, Page::Detail, "articles");
+```
+
+**After**
+
+```rust
+admin_page_context(&mut request, &admin, &site, Page::Detail, "articles").await;
+```
+
+**Migrate:** add `.await`. Without it, the page shows no menu and no stylesheet, and the compiler gives a warning.
+
 ### The delete page is replaced by an in-place confirmation
 
 **Status:** Stable
@@ -794,7 +935,7 @@ The content must define the component of the same name, with a compatible signat
 
 The list, a row's menu and the detail page send the deletion directly, after confirmation in an admin dialog. The route only answers `POST` (405 on `GET`) and returns to the list. Removed: `AdminTemplate::with_delete`, `Page::Delete`, `Block::DeleteWarning`, `Block::DeleteActions`, the `admin/delete.html` template and the `admin.delete.label.*` translations.
 
-**Migrate:** remove `.with_delete(…)`, `t.page(Page::Delete, …)` and the overrides of those two blocks. A hand-written link to `…/delete` becomes a `POST` form, with the CSRF token and `runique_form=admin_delete`, like the one in `admin/blocks/common/kebab.html`.
+**Migrate:** remove `.with_delete(…)`, `t.page(Page::Delete, …)` and the overrides of those two blocks. A hand-written link to `…/delete` becomes a `POST` form, with the CSRF token and `runique_form=admin_delete`, like the one in the `admin.component.action_form` component.
 
 ### The admin without a mailer no longer creates accounts
 
@@ -834,7 +975,7 @@ They are removed. A list's filters appear in the `admin.list` log.
 
 **After**
 
-`runique::admin::constants`: `route_names` (formerly `admin_route`), `form_names` (formerly `admin_form`) and `messages` (`ADMIN_MESSAGE_KEYS`, now a list of template variable and key pairs). The admin template variables don't change.
+`runique::admin::constants`: `route_names` (formerly `admin_route`), `form_names` (formerly `admin_form`) and `messages` (`ADMIN_MESSAGE_KEYS`, now a list of template variable and key pairs). The names of the translated texts don't change, except `admin_dashboard_toggle_template`, removed.
 
 **Migrate:** `admin_route::LIST` is written `route_names::LIST`, `admin_form::CREATE` is written `form_names::CREATE`.
 
@@ -895,6 +1036,20 @@ A wrong key no longer compiles instead of being displayed as is.
 **Migrate:** replace the `t("…")` calls aimed at a Runique key with the constant.
 
 ## Engine and requests
+
+### A page without a form no longer opens a session
+
+**Status:** Stable
+
+**Before**
+
+Every visitor got a session on their first request, to keep their CSRF token, and every response carried the `X-CSRF-Token` header.
+
+**After**
+
+The session opens when the token leaves for the client (a form, `{% csrf %}`, a page holding `{{ csrf_token }}`, `CsrfToken::masked()`) or when the handler stores a value in it. A visitor without a session gets neither a cookie nor `X-CSRF-Token` on the other responses.
+
+**Migrate:** only for a JavaScript client that took its first token from the header of any response. Read it on a page that holds it, or hand it out from a handler with `request.csrf_token.masked()`.
 
 ### `get_or_404` returns a handler error
 

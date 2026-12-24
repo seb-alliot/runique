@@ -335,6 +335,7 @@ where
             if !model.is_changed() && lists.is_empty() {
                 return Ok(());
             }
+            let times = form.sent_to_the_second();
             write_replacing_uploads(form, async {
                 let txn = db.begin().await?;
                 let leaves = deactivates::<E>(&model);
@@ -344,6 +345,7 @@ where
                 let Some(old) = E::find_by_id(id.clone()).one(&txn).await? else {
                     return Err(refused(Refusal::new(RefusalReason::StaleRow)));
                 };
+                super::change::keep_fractions::<E>(&old, &mut model, &times);
                 // The files the columns written held: a field declared with
                 // `.replace()` removes its own once the write is committed.
                 let replaced = super::change::replaced_files::<E>(&old, &model);

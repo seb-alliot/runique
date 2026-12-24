@@ -33,6 +33,8 @@ pub mod test_form_methods;
 pub mod test_form_name;
 pub mod test_forms;
 pub mod test_forms_survivors;
+#[cfg(feature = "test-utils")]
+pub mod test_from_model;
 pub mod test_generic_field;
 pub mod test_hidden_field;
 #[cfg(feature = "test-utils")]

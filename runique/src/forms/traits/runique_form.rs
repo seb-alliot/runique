@@ -3,6 +3,7 @@ use std::str::FromStr;
 
 use async_trait::async_trait;
 use sea_orm::{DbErr, sea_query::ValueType};
+use serde::Serialize;
 
 pub use crate::forms::{
     form::Forms, renderer::FormRenderer, traits::form_field::FormField, validator::ValidationError,
@@ -72,6 +73,30 @@ pub trait RuniqueForm: FormAccess {
     /// right after they are registered. Default: no-op. Override it in your
     /// `impl RuniqueForm` block to customize a macro-generated form.
     fn customize(_form: &mut Forms) {}
+
+    /// The form `name` of an edit page: what
+    /// [`request.form(name)`](Request::form) gives when the request sends that
+    /// form back, what was typed left as it is; otherwise the same form, each
+    /// field filled with the column of its name in `model` (a `Model`, or its
+    /// JSON).
+    ///
+    /// Not filled: a field whose column is NULL or not in `model`, a password
+    /// field, the CSRF token and the form's name. A filled form doesn't count
+    /// as submitted.
+    ///
+    /// ```rust,ignore
+    /// let form = ArticleForm::from_model(&request, "article", &article);
+    /// match ValidationForm::try_form(form, &request).await { /* … */ }
+    /// ```
+    fn from_model(request: &Request, name: &'static str, model: &impl Serialize) -> Self {
+        let mut form = request.form::<Self>(name);
+        // Not `is_submitted`: false for a GET form sent back empty, and what was
+        // emptied would be filled again.
+        if !form.forms().sent_by(request) {
+            form.forms_mut().fill_from_model(model);
+        }
+        form
+    }
 
     // ── Whitelisted access to values (declared fields only) ─────────────────────
 

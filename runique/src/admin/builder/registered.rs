@@ -10,7 +10,7 @@ use super::{
     bulk_form::{BULK_ACTION, BULK_IDS, BulkForm},
     confirm_form::ConfirmForm,
     list::ListQuery,
-    model_admin::{ListFilter, ListPage, ModelAdmin, OfferedAction, prefill},
+    model_admin::{ListFilter, ListPage, ModelAdmin, OfferedAction},
 };
 use crate::{
     admin::constants::form_names,
@@ -728,7 +728,7 @@ where
                     }
                 }
             }
-            prefill(forms, &row);
+            forms.fill_from_model(&row);
             return Ok(FormOutcome::Show(shown(forms)));
         }
         save_through_gate::<E, F>(form, req).await

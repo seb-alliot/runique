@@ -9,7 +9,7 @@ use crate::{
     forms::{
         config::{Limit, field_config::FieldConfig},
         data::column_value::read_field,
-        traits::form_field::FormField,
+        traits::form_field::{FormField, refuses_staged_path},
     },
     translation::{t, tf},
     utils::aliases::ATera,
@@ -121,12 +121,15 @@ impl FormField for DateField {
     }
 }
 
-/// Time input (`<input type="time">`). Accepts `HH:MM` (HTML) or `HH:MM:SS` (database). Optional min/max bounds.
+/// Time input (`<input type="time">`). Accepts `HH:MM[:SS[.fraction]]`. Optional min/max bounds.
 #[derive(Clone, Serialize, Debug)]
 pub struct TimeField {
     pub base: FieldConfig,
     pub min_time: Option<Limit<NaiveTime>>,
     pub max_time: Option<Limit<NaiveTime>>,
+    /// Whether the value comes from the request, not from the code.
+    #[serde(skip)]
+    submitted: bool,
 }
 
 impl TimeField {
@@ -136,6 +139,7 @@ impl TimeField {
             base: FieldConfig::new(name, "time", Field::Datetime),
             min_time: None,
             max_time: None,
+            submitted: false,
         }
     }
 
@@ -159,6 +163,22 @@ impl FormField for TimeField {
         read_field(&self.base, self.base.value.trim(), ColumnType::Time)
     }
 
+    fn set_value(&mut self, value: &str) {
+        self.base.value = value.to_string();
+        self.submitted = false;
+    }
+
+    fn set_submitted_value(&mut self, value: &str) {
+        if !refuses_staged_path(&self.base, value) {
+            self.set_value(value);
+            self.submitted = true;
+        }
+    }
+
+    fn sent_to_the_second(&self) -> bool {
+        self.submitted && !self.base.value.trim().is_empty()
+    }
+
     async fn validate(&mut self) -> bool {
         if self.fails_required(runique_i18n::keys::framework::forms::error::REQUIRED) {
             return false;
@@ -169,12 +189,9 @@ impl FormField for TimeField {
             return true;
         }
 
-        // Parse the time — accept both HH:MM (HTML input) and HH:MM:SS (PostgreSQL)
-        let time = match NaiveTime::parse_from_str(val, "%H:%M")
-            .or_else(|_| NaiveTime::parse_from_str(val, "%H:%M:%S"))
-        {
-            Ok(t) => t,
-            Err(_) => {
+        let time = match parse_time(val) {
+            Some(t) => t,
+            None => {
                 self.set_error(
                     t(runique_i18n::keys::framework::forms::error::TIME_INVALID).to_string(),
                 );
@@ -217,6 +234,11 @@ impl FormField for TimeField {
     fn render(&self, tera: &ATera) -> Result<String, String> {
         let mut context = self.base_context();
 
+        if let Some(time) = parse_time(&self.base.value) {
+            let field = shown_in_input(&self.base, &time, |format| time.format(format).to_string());
+            context.insert("field", &field);
+        }
+
         if let Some(min) = &self.min_time {
             context.insert("min_time", &min.value.format("%H:%M").to_string());
         }
@@ -234,6 +256,9 @@ pub struct DateTimeField {
     pub base: FieldConfig,
     pub min_datetime: Option<Limit<NaiveDateTime>>,
     pub max_datetime: Option<Limit<NaiveDateTime>>,
+    /// Whether the value comes from the request, not from the code.
+    #[serde(skip)]
+    submitted: bool,
 }
 
 impl DateTimeField {
@@ -243,6 +268,7 @@ impl DateTimeField {
             base: FieldConfig::new(name, "datetime-local", Field::Datetime),
             min_datetime: None,
             max_datetime: None,
+            submitted: false,
         }
     }
 
@@ -264,6 +290,22 @@ field_base!(DateTimeField, label, required);
 impl FormField for DateTimeField {
     fn to_value(&self) -> Result<Option<Value>, String> {
         read_field(&self.base, self.base.value.trim(), ColumnType::DateTime)
+    }
+
+    fn set_value(&mut self, value: &str) {
+        self.base.value = value.to_string();
+        self.submitted = false;
+    }
+
+    fn set_submitted_value(&mut self, value: &str) {
+        if !refuses_staged_path(&self.base, value) {
+            self.set_value(value);
+            self.submitted = true;
+        }
+    }
+
+    fn sent_to_the_second(&self) -> bool {
+        self.submitted && !self.base.value.trim().is_empty()
     }
 
     async fn validate(&mut self) -> bool {
@@ -322,18 +364,9 @@ impl FormField for DateTimeField {
         let mut context = self.base_context();
 
         if let Some(dt) = parse_datetime_local(&self.base.value) {
-            let mut field = self.base.clone();
-            field.value = if dt.second() == 0 && dt.nanosecond() == 0 {
-                dt.format("%Y-%m-%dT%H:%M").to_string()
-            } else {
-                // The input's default step is 60 s: a value with seconds would
-                // be refused by the browser on submit unless the step allows them.
-                field
-                    .html_attributes
-                    .entry("step".to_string())
-                    .or_insert_with(|| "1".to_string());
-                dt.format("%Y-%m-%dT%H:%M:%S").to_string()
-            };
+            let field = shown_in_input(&self.base, &dt, |format| {
+                dt.format(&format!("%Y-%m-%dT{format}")).to_string()
+            });
             context.insert("field", &field);
         }
 
@@ -462,6 +495,37 @@ impl FormField for DurationField {
 
         self.render_template(tera, &context)
     }
+}
+
+/// A time field's config with the value its input takes: `at` to the minute, or
+/// to the second when it has seconds or a fraction, which isn't shown.
+/// `formatted` gives `at` with the time in the format it receives.
+fn shown_in_input(
+    base: &FieldConfig,
+    at: &impl Timelike,
+    formatted: impl Fn(&str) -> String,
+) -> FieldConfig {
+    let mut field = base.clone();
+    field.value = if at.second() == 0 && at.nanosecond() == 0 {
+        formatted("%H:%M")
+    } else {
+        // The input's default step is 60 s: a value with seconds would
+        // be refused by the browser on submit unless the step allows them.
+        field
+            .html_attributes
+            .entry("step".to_string())
+            .or_insert_with(|| "1".to_string());
+        formatted("%H:%M:%S")
+    };
+    field
+}
+
+/// Reads a `TimeField` value: what the `time` input sends (`HH:MM[:SS]`), and
+/// what a form filled from a model holds, with a fraction of a second.
+pub fn parse_time(value: &str) -> Option<NaiveTime> {
+    NaiveTime::parse_from_str(value, "%H:%M:%S%.f")
+        .or_else(|_| NaiveTime::parse_from_str(value, "%H:%M"))
+        .ok()
 }
 
 /// Reads a `DateTimeField` value: what the `datetime-local` input sends

@@ -782,6 +782,147 @@ Le contenu doit définir le composant du même nom, avec une signature compatibl
 
 ## Admin
 
+### Les pages de l'admin se modifient par composants et par blocs
+
+**Statut :** Stable
+
+**Avant**
+
+```rust
+.with_admin(|a| a.templates(|t| t
+    .with_dashboard("my_theme/dashboard.html")
+    .block(Block::ListTable, "my_theme/list_table.html")))
+```
+
+`.templates(…)`, sur l'admin ou sur un `ModelAdmin`, remplaçait une page entière ou un bloc par un fichier du dossier des templates. `{% dev_block "nom" %}` plaçait un bloc dans une page.
+
+**Après**
+
+Les pages sont celles de Runique. Ce qu'elles montrent se change sur le builder, avec du HTML compilé dans l'application :
+
+```rust
+// src/main.rs
+.with_component(component::admin::Component::StatCard, include_str!("../components/stat_card.html"))
+.with_block(component::admin::Block::Topbar, vec![
+    component::admin::Component::ThemeToggle.into(),
+    component::own("shop.component.stock", include_str!("../components/stock.html")),
+    component::admin::Component::Logout.into(),
+])
+```
+
+- `.with_component(clé, contenu)` remplace un composant (`component::admin::Component`) ou le cadre d'un bloc (`component::admin::Block`). Le cadre contient `{% components %}` une seule fois, là où vont ses composants.
+- `.with_block(clé, liste)` choisit les composants d'un bloc et leur ordre. `component::own(…)` y ajoute un composant du projet, `component::named(…)` en reprend un déjà défini.
+
+Les deux méthodes existent aussi sur `ModelAdmin`, pour les pages d'un seul modèle :
+
+```rust
+// src/admin.rs
+ModelAdmin::<note::Entity>::new()
+    .with_component(component::admin::Component::ListCard, include_str!("../components/note_card.html"))
+```
+
+`build()` vérifie les signatures, puis essaie une fois les pages qui montrent un composant modifié, avec des données d'exemple. Une erreur arrête le démarrage en nommant le composant.
+
+Le démarrage est aussi refusé quand :
+
+- un fichier du projet porte le nom d'un ancien gabarit de l'admin (`admin/list.html`, `admin/blocks/list/table.html`, `admin_base.html`…) : le message donne la clé à employer ;
+- un template du projet contient `{% dev_block %}` ;
+- un modèle change un composant qu'aucune de ses pages ne montre.
+
+Sont retirés : `AdminTemplate`, `ModelTemplates`, `GlobalBlock`, l'ancien `Block`, `AdminConfig::templates` et les deux méthodes `.templates(…)`. Du prelude, il reste `Page`.
+
+**Migrer :** réécrire chaque bloc remplacé en composant et le donner à `.with_component(…)`. Les clés qui changent :
+
+- `Block::Kebab` → `Component::RowMenu` ;
+- `Block::FormFields` → `Component::FormFields` ;
+- `Block::FormActions` → `Component::FormActions` ;
+- `GlobalBlock::Sidebar` → `Block::Navbar` ;
+- `GlobalBlock::DashboardTable` → `Block::DashboardResources` ;
+- `GlobalBlock::HistoryActionBadge` → `Component::ActionBadge` ;
+- les autres blocs gardent leur nom, dans `component::admin::Block`.
+
+Une page entière ne se remplace plus : répartir son contenu entre ses blocs. La page de détail d'un modèle peut toujours être remplacée par une route (`AdminView::Detail`).
+
+### Feuilles de style de l'admin
+
+**Statut :** Stable
+
+**Avant**
+
+`.block_stylesheet(…)`, `.global_block_stylesheet(…)` et `.page_stylesheet(…)` donnaient la feuille d'un bloc ou d'une page.
+
+**Après**
+
+Un composant nomme sa feuille dans ses métadonnées, après sa signature :
+
+```html
+{% component admin.component.stat_card(resource: map, ...rest) {"css": "css/stat_card.css"} %}
+```
+
+Le chemin part du dossier static du projet ; une liste en donne plusieurs. Sans `css`, un composant remplacé garde la feuille de Runique ; `"css": ""` la retire. Une feuille introuvable arrête le démarrage.
+
+**Migrer :** écrire le chemin dans les métadonnées du composant ou du cadre du bloc, et retirer les trois méthodes.
+
+### Variables des pages de l'admin
+
+**Statut :** Stable
+
+**Avant**
+
+Un gabarit remplacé lisait les variables de la page : `visible_columns`, `column_labels`, `sort_by`, `filter_values`, `links`, `rank_choices`, `resource_counts`…
+
+**Après**
+
+Un composant reçoit ses valeurs en paramètres, et lit celles de la page en les déclarant avec `@` (`@csrf_token: string`). Les données d'une page sont regroupées, par exemple `columns`, `sorts`, `filters` et `bulk` pour la liste, `actions` et `sheet` pour le détail, `cards` pour le tableau de bord. Les textes traduits (`admin_<page>_<clé>`) gardent leur nom.
+
+**Migrer :** partir du composant de Runique, dans `runique/templates/admin/component/` ou `runique/templates/admin/block/`, dont la signature donne les paramètres.
+
+### Mail de réinitialisation envoyé par l'admin
+
+**Statut :** Stable
+
+**Avant**
+
+`.reset_password_email_template("mails/reset.html")` sur `AdminConfig`.
+
+**Après**
+
+Les deux mails de l'admin sont des composants : `Component::EmailReset` et `Component::EmailWelcome` (compte créé par l'équipe). Ils reçoivent `username`, `reset_url`, `lang`, `t_title`, `t_greeting`, `t_body`, `t_btn` et `t_note`, qui remplace `t_ignore` et `t_validity`.
+
+**Migrer :** écrire le mail en composant et le donner à `.with_component(component::admin::Component::EmailReset, …)`.
+
+### Bascule du tableau de bord retirée
+
+**Statut :** Stable
+
+**Avant**
+
+La route `{admin}/toggle-template` et la clé de session `ADMIN_TEMPLATE_SESSION_KEY` changeaient le gabarit du tableau de bord pour une session.
+
+**Après**
+
+Elles sont supprimées, avec `nav.toggle_template` et la traduction `admin.dashboard.label.toggle_template`.
+
+**Migrer :** retirer les liens vers cette route et le code qui écrit cette clé.
+
+### `admin_page_context` est asynchrone
+
+**Statut :** Stable
+
+**Avant**
+
+```rust
+admin_page_context(&mut request, &admin, &site, Page::Detail, "articles");
+```
+
+**Après**
+
+```rust
+admin_page_context(&mut request, &admin, &site, Page::Detail, "articles").await;
+```
+
+**Migrer :** ajouter `.await`. Sans lui, la page s'affiche sans menu ni feuilles de style, et le compilateur le signale par un avertissement.
+
 ### La page de suppression est remplacée par une confirmation sur place
 
 **Statut :** Stable
@@ -794,7 +935,7 @@ Le contenu doit définir le composant du même nom, avec une signature compatibl
 
 La liste, le menu d'une ligne et la page de détail envoient la suppression directement, après confirmation dans une fenêtre de l'admin. La route ne répond plus qu'en `POST` (405 en `GET`) et revient à la liste. Sont retirés : `AdminTemplate::with_delete`, `Page::Delete`, `Block::DeleteWarning`, `Block::DeleteActions`, le template `admin/delete.html` et les traductions `admin.delete.label.*`.
 
-**Migrer :** retirer `.with_delete(…)`, `t.page(Page::Delete, …)` et les remplacements de ces deux blocs. Un lien écrit à la main vers `…/delete` devient un formulaire `POST`, avec le jeton CSRF et `runique_form=admin_delete`, comme dans `admin/blocks/common/kebab.html`.
+**Migrer :** retirer `.with_delete(…)`, `t.page(Page::Delete, …)` et les remplacements de ces deux blocs. Un lien écrit à la main vers `…/delete` devient un formulaire `POST`, avec le jeton CSRF et `runique_form=admin_delete`, comme dans le composant `admin.component.action_form`.
 
 ### L'admin sans mailer ne crée plus de compte
 
@@ -834,7 +975,7 @@ Ils sont supprimés. Les filtres d'une liste apparaissent dans le journal `admin
 
 **Après**
 
-`runique::admin::constants` : `route_names` (ex `admin_route`), `form_names` (ex `admin_form`) et `messages` (`ADMIN_MESSAGE_KEYS`, devenu une liste de paires variable de template, clé). Les variables des templates de l'admin ne changent pas.
+`runique::admin::constants` : `route_names` (ex `admin_route`), `form_names` (ex `admin_form`) et `messages` (`ADMIN_MESSAGE_KEYS`, devenu une liste de paires variable de template, clé). Les noms des textes traduits ne changent pas, sauf `admin_dashboard_toggle_template`, retiré.
 
 **Migrer :** `admin_route::LIST` s'écrit `route_names::LIST`, `admin_form::CREATE` s'écrit `form_names::CREATE`.
 
@@ -895,6 +1036,20 @@ Une clé fausse ne compile plus au lieu de s'afficher telle quelle.
 **Migrer :** remplacer les `t("…")` qui visent une clé de Runique par la constante.
 
 ## Moteur et requêtes
+
+### Une page sans formulaire n'ouvre plus de session
+
+**Statut :** Stable
+
+**Avant**
+
+Chaque visiteur recevait une session dès sa première requête, pour garder son jeton CSRF, et chaque réponse portait l'en-tête `X-CSRF-Token`.
+
+**Après**
+
+La session s'ouvre quand le jeton part vers le client (formulaire, `{% csrf %}`, page qui contient `{{ csrf_token }}`, `CsrfToken::masked()`) ou quand le handler y range une valeur. Un visiteur sans session ne reçoit ni cookie ni `X-CSRF-Token` sur les autres réponses.
+
+**Migrer :** seulement pour un client JavaScript qui prenait son premier jeton dans l'en-tête d'une réponse quelconque. Le lire sur une page qui le contient, ou le donner depuis un handler avec `request.csrf_token.masked()`.
 
 ### `get_or_404` rend une erreur de handler
 

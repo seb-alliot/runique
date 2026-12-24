@@ -490,6 +490,16 @@ fn date_fields_render_through_their_component() {
     let mut time = TimeField::new("t");
     time.set_value("12:00");
     assert_eq!(time.render(&t).unwrap(), "t=12:00");
+    // Seconds are shown when there are some, a fraction never is.
+    for (value, shown) in [
+        ("12:00:00", "t=12:00"),
+        ("12:00:07", "t=12:00:07"),
+        ("12:00:07.123456", "t=12:00:07"),
+        ("12:00:00.5", "t=12:00:00"),
+    ] {
+        time.set_value(value);
+        assert_eq!(time.render(&t).unwrap(), shown);
+    }
     let mut duration = DurationField::new("dur");
     duration.set_value("60");
     assert_eq!(duration.render(&t).unwrap(), "dur=60");

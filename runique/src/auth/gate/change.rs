@@ -5,7 +5,7 @@ use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, Iterable, PrimaryKeyTo
 use crate::{
     auth::{meta::ModelMeta, permissions::rights::ColumnRights},
     forms::{
-        data::column_value::{column_value, null_value},
+        data::column_value::{column_value, null_value, whole_second},
         form::{Forms, ReplacedFiles},
     },
     translation::t,
@@ -128,6 +128,30 @@ pub(crate) fn replaced_files<E: EntityTrait>(
                 .then(|| (column.json_key().to_string(), stored))
         })
         .collect()
+}
+
+/// Leaves `NotSet` each time column of `sent` (`Forms::sent_to_the_second`)
+/// that differs from `old` only by the fraction of a second: the input doesn't
+/// show it, so the page sends back a time nobody changed without it.
+pub(crate) fn keep_fractions<E: EntityTrait>(
+    old: &E::Model,
+    model: &mut E::ActiveModel,
+    sent: &[String],
+) {
+    use sea_orm::{ActiveValue, ModelTrait};
+
+    for column in E::Column::iter() {
+        if !sent.iter().any(|name| name.as_str() == column.json_key()) {
+            continue;
+        }
+        let ActiveValue::Set(new) = model.get(column) else {
+            continue;
+        };
+        let stored = old.get(column);
+        if stored != new && whole_second(&stored) == Some(new) {
+            model.not_set(column);
+        }
+    }
 }
 
 /// Gives each field of `form` the type of its column in `E`: it then validates
@@ -335,6 +359,72 @@ mod tests {
             replaced_files::<E>(&old, &<item::ActiveModel as ActiveModelTrait>::default())
                 .is_empty()
         );
+    }
+
+    mod moment {
+        use sea_orm::entity::prelude::*;
+
+        #[derive(Clone, Debug, PartialEq, DeriveEntityModel)]
+        #[sea_orm(table_name = "chg_moments")]
+        pub struct Model {
+            #[sea_orm(primary_key)]
+            pub id: i32,
+            pub opens: Time,
+            pub seen: DateTime,
+            pub sent: DateTimeUtc,
+        }
+
+        #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
+        pub enum Relation {}
+
+        impl ActiveModelBehavior for ActiveModel {}
+    }
+
+    /// A row whose three times are `03:04:<second>.<micro>`.
+    fn moment_at(second: u32, micro: u32) -> moment::Model {
+        let opens = chrono::NaiveTime::from_hms_micro_opt(3, 4, second, micro).unwrap();
+        let seen = NaiveDate::from_ymd_opt(2026, 1, 2).unwrap().and_time(opens);
+        moment::Model {
+            id: 1,
+            opens,
+            seen,
+            sent: seen.and_utc(),
+        }
+    }
+
+    /// The columns still set once `new`, sent for `names`, met a row holding
+    /// `03:04:05.123456`.
+    fn still_set(new: moment::Model, names: &[&str]) -> Vec<&'static str> {
+        let mut model = moment::ActiveModel {
+            id: ActiveValue::NotSet,
+            opens: ActiveValue::Set(new.opens),
+            seen: ActiveValue::Set(new.seen),
+            sent: ActiveValue::Set(new.sent),
+        };
+        let names: Vec<String> = names.iter().map(|name| (*name).to_string()).collect();
+        keep_fractions::<moment::Entity>(&moment_at(5, 123_456), &mut model, &names);
+        <moment::Column as Iterable>::iter()
+            .filter(|column| matches!(model.get(*column), ActiveValue::Set(_)))
+            .map(|column| column.json_key())
+            .collect()
+    }
+
+    const TIMES: [&str; 3] = ["opens", "seen", "sent"];
+
+    #[test]
+    fn a_time_sent_back_without_its_fraction_leaves_the_column_alone() {
+        assert!(still_set(moment_at(5, 0), &TIMES).is_empty());
+    }
+
+    #[test]
+    fn a_time_really_changed_is_written() {
+        assert_eq!(still_set(moment_at(6, 0), &TIMES), TIMES);
+        assert_eq!(still_set(moment_at(5, 7), &TIMES), TIMES);
+    }
+
+    #[test]
+    fn a_time_the_code_set_is_written_even_without_its_fraction() {
+        assert_eq!(still_set(moment_at(5, 0), &["seen"]), ["opens", "sent"]);
     }
 
     #[test]

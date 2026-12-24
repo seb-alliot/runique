@@ -157,9 +157,7 @@ fn parser(ty: &FieldType) -> TokenStream2 {
             quote! { |v: &str| ::chrono::NaiveDate::parse_from_str(v, "%Y-%m-%d").ok() }
         }
         FieldType::Time => quote! {
-            |v: &str| ::chrono::NaiveTime::parse_from_str(v, "%H:%M:%S")
-                .or_else(|_| ::chrono::NaiveTime::parse_from_str(v, "%H:%M"))
-                .ok()
+            |v: &str| ::runique::forms::fields::parse_time(v)
         },
         FieldType::Datetime | FieldType::Timestamp => {
             quote! { |v: &str| ::runique::forms::fields::parse_datetime_local(v) }

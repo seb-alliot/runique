@@ -1,11 +1,15 @@
 //! A field's cleaned text, read into the value its column stores. One reading
 //! for every field type, the same `admin_from_form` makes from the model.
-use sea_orm::{Value, sea_query::ColumnType};
+use chrono::{DateTime, NaiveDateTime, NaiveTime, Timelike, Utc};
+use sea_orm::{
+    Value,
+    sea_query::{ColumnType, ValueType},
+};
 
 use crate::{
     forms::{
         config::field_config::FieldConfig,
-        fields::{decode_binary, parse_datetime_local, parse_utc_datetime},
+        fields::{decode_binary, parse_datetime_local, parse_time, parse_utc_datetime},
     },
     translation::t,
 };
@@ -75,11 +79,7 @@ pub fn column_value(column: &ColumnType, raw: &str) -> Result<Value, String> {
         ColumnType::Date => Value::from(
             chrono::NaiveDate::parse_from_str(raw, "%Y-%m-%d").map_err(|_| unreadable())?,
         ),
-        ColumnType::Time => Value::from(
-            chrono::NaiveTime::parse_from_str(raw, "%H:%M:%S")
-                .or_else(|_| chrono::NaiveTime::parse_from_str(raw, "%H:%M"))
-                .map_err(|_| unreadable())?,
-        ),
+        ColumnType::Time => Value::from(parse_time(raw).ok_or_else(unreadable)?),
         ColumnType::DateTime | ColumnType::Timestamp => {
             Value::from(parse_datetime_local(raw).ok_or_else(unreadable)?)
         }
@@ -148,6 +148,58 @@ pub(crate) fn null_value(column: &ColumnType) -> Option<Value> {
         },
         _ => return None,
     })
+}
+
+/// `value` without its fraction of a second, as a time input shows it. `None`
+/// for a NULL, or a value that holds no time.
+pub(crate) fn whole_second(value: &Value) -> Option<Value> {
+    fn cut<T: ValueType + Timelike + Into<Value>>(value: &Value) -> Option<Value> {
+        <T as ValueType>::try_from(value.clone())
+            .ok()?
+            .with_nanosecond(0)
+            .map(Into::into)
+    }
+    cut::<NaiveTime>(value)
+        .or_else(|| cut::<NaiveDateTime>(value))
+        .or_else(|| cut::<DateTime<Utc>>(value))
+}
+
+#[cfg(test)]
+mod whole_second_tests {
+    use chrono::NaiveDate;
+
+    use super::*;
+
+    #[test]
+    fn each_type_of_time_loses_its_fraction_and_nothing_else() {
+        let time = |micro| NaiveTime::from_hms_micro_opt(3, 4, 5, micro).unwrap();
+        let day = NaiveDate::from_ymd_opt(2026, 1, 2).unwrap();
+        let at = |micro| day.and_time(time(micro));
+        for (value, cut) in [
+            (Value::from(time(123_456)), Value::from(time(0))),
+            (Value::from(at(123_456)), Value::from(at(0))),
+            (
+                Value::from(at(123_456).and_utc()),
+                Value::from(at(0).and_utc()),
+            ),
+            (Value::from(time(0)), Value::from(time(0))),
+        ] {
+            assert_eq!(whole_second(&value), Some(cut));
+        }
+    }
+
+    #[test]
+    fn a_null_or_a_value_without_a_time_gives_nothing() {
+        let day = NaiveDate::from_ymd_opt(2026, 1, 2).unwrap();
+        for value in [
+            Value::from(None::<NaiveTime>),
+            Value::from(day),
+            Value::from("03:04:05.5"),
+            Value::from(5_i32),
+        ] {
+            assert_eq!(whole_second(&value), None, "{value:?}");
+        }
+    }
 }
 
 #[cfg(test)]

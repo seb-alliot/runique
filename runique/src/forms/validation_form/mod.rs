@@ -35,7 +35,7 @@ impl<F: RuniqueForm> ValidationForm<F> {
     /// ```
     pub async fn try_form(mut form: F, request: &Request) -> Result<Self, F> {
         let sent = form.forms().sent_by(request);
-        // A value the handler put in (`add_value`, a prefill) marks the form
+        // A value the handler put in (`add_value`) marks the form
         // submitted too: only the form whose name came back is.
         form.forms_mut().keep_submitted_if(sent);
         let validate = match request.method.is_safe() {
