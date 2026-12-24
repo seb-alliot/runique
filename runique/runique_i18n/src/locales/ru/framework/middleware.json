@@ -25,7 +25,12 @@
     "subprocess_exited": "subprocess: вышестоящий процесс завершился",
     "subprocess_restarting": "subprocess: перезапуск вышестоящего процесса ({}/{}) через {}",
     "subprocess_gave_up": "subprocess: вышестоящий процесс остановлен окончательно, его маршруты отвечают 503",
-    "subprocess_killed_at_stop": "subprocess: вышестоящий процесс не остановился за {}, он был принудительно завершён"
+    "subprocess_killed_at_stop": "subprocess: вышестоящий процесс не остановился за {}, он был принудительно завершён",
+    "csp_active": "Content-Security-Policy действует",
+    "csp_source_unusable": "CSP: в {} браузеры неверно прочтут источник «{}». Ключевые слова пишутся в одинарных кавычках ('self'), а каждый источник указывается отдельно.",
+    "cors_active": "CORS включён",
+    "cors_origin_refused": "CORS: источник не разрешён",
+    "subprocess_started": "subprocess: вышестоящий процесс запущен"
   },
   "label": {
     "no_host": "<нет хоста>",

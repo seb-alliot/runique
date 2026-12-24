@@ -831,12 +831,21 @@ async fn watch(
             let stdin = running.stdin.take();
             let pid = running.id().unwrap_or(0);
             state.started(pid);
+            if let Some(level) = crate::log::log_level!(subprocess.spawn) {
+                crate::runique_log!(
+                    level,
+                    port = port,
+                    pid = pid,
+                    "{}",
+                    t(runique_i18n::keys::framework::middleware::log::SUBPROCESS_STARTED)
+                );
+            }
             let ready = until_owned(pid, SocketAddr::new(addr.ip(), port));
             match until_ended(running.wait(), &mut stopped, ready, &state, port).await {
                 Ended::Exited(status) => {
                     let status = status.map_or_else(|e| e.to_string(), |s| s.to_string());
                     crate::runique_log!(
-                        Level::WARN,
+                        crate::log::log_level!(subprocess.exit).unwrap_or(Level::WARN),
                         port = port,
                         status = %status,
                         "{}", t(runique_i18n::keys::framework::middleware::log::SUBPROCESS_EXITED)
@@ -850,7 +859,7 @@ async fn watch(
                             drop(stdin);
                             if tokio::time::timeout(grace, running.wait()).await.is_err() {
                                 crate::runique_log!(
-                                    Level::WARN,
+                                    crate::log::log_level!(subprocess.exit).unwrap_or(Level::WARN),
                                     port = port,
                                     "{}",
                                     tf(
@@ -891,7 +900,7 @@ async fn watch(
         restarts += 1;
         let delay = policy.delay(restarts);
         crate::runique_log!(
-            Level::WARN,
+            crate::log::log_level!(subprocess.restart).unwrap_or(Level::WARN),
             port = port,
             "{}",
             tf(

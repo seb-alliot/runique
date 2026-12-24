@@ -1,13 +1,15 @@
-//! HTTP error-handling tracing (error_handler_middleware).
+//! HTTP answers tracing (error_handler_middleware).
 use tracing::Level;
 
-/// HTTP error-handling tracing.
+/// HTTP answers tracing.
 #[derive(Debug, Clone, Default)]
 pub struct ErrorsTracing {
     /// HTTP error responses caught by the error middleware (status, path).
     pub http: Option<Level>,
     /// Error page rendering (debug diagnostic vs production page).
     pub render: Option<Level>,
+    /// Every request answered, with its status and how long it took.
+    pub request: Option<Level>,
 }
 
 impl ErrorsTracing {
@@ -27,8 +29,16 @@ impl ErrorsTracing {
         self.render = Some(level);
         self
     }
-    /// Enables every error-handling channel at `Level::DEBUG`.
+    /// Sets the level for the line of each request answered (status, duration).
+    #[must_use]
+    pub fn request(mut self, level: Level) -> Self {
+        self.request = Some(level);
+        self
+    }
+    /// Enables every channel at `Level::DEBUG`.
     pub fn dev(self) -> Self {
-        self.http(Level::DEBUG).render(Level::DEBUG)
+        self.http(Level::DEBUG)
+            .render(Level::DEBUG)
+            .request(Level::DEBUG)
     }
 }

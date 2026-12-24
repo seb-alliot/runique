@@ -1,4 +1,5 @@
 //! Content Security Policy configuration passed via closure to the builder.
+use super::csp_sources::CspSources;
 use crate::middleware::SecurityPolicy;
 
 // ═══════════════════════════════════════════════════════════════
@@ -31,6 +32,10 @@ use crate::middleware::SecurityPolicy;
 //   .fonts / .connect / .objects / .media / .frames / .frame_ancestors
 //   .base_uri / .form_action / .default_src
 //
+// ITEM BY ITEM (keeps what the directive already allows):
+//   .with_images(|i| i.data(true).https(true))
+//   .with_fonts(|f| f.from("https://fonts.gstatic.com"))
+//
 // ═══════════════════════════════════════════════════════════════
 
 /// Content Security Policy configuration, passed via closure to `.with_csp(|c| { ... })`.
@@ -57,6 +62,24 @@ use crate::middleware::SecurityPolicy;
 ///         c.policy(SecurityPolicy::strict())
 ///     })
 /// })
+/// ```
+///
+/// # Example: a policy of its own file, turned on item by item
+///
+/// Each `with_*` method starts from what the directive already allows, with
+/// the default policy as with a preset, and only changes what is asked.
+/// ```rust,ignore
+/// // src/csp.rs
+/// pub fn config(csp: CspConfig) -> CspConfig {
+///     csp.report_only(true)
+///         .with_images(|i| i.data(true).https(true))
+///         .with_fonts(|f| f.data(true).from("https://fonts.gstatic.com"))
+///         .with_styles(|s| s.from("https://fonts.googleapis.com"))
+///         .with_frames(|f| f.same_site(true))
+/// }
+///
+/// // src/main.rs
+/// .middleware(|m| m.with_csp(csp::config))
 /// ```
 #[derive(Default)]
 pub struct CspConfig {
@@ -174,6 +197,110 @@ impl CspConfig {
     }
 
     // ═══════════════════════════════════════════════════
+    // ITEM BY ITEM
+    // ═══════════════════════════════════════════════════
+
+    /// Turns items of `default-src`: what the directives left out fall back on.
+    #[must_use]
+    pub fn with_default_src(mut self, f: impl FnOnce(CspSources) -> CspSources) -> Self {
+        adjust(&mut self.policy.default_src, f);
+        self
+    }
+
+    /// Turns items of `script-src`.
+    #[must_use]
+    pub fn with_scripts(mut self, f: impl FnOnce(CspSources) -> CspSources) -> Self {
+        adjust(&mut self.policy.script_src, f);
+        self
+    }
+
+    /// Turns items of `style-src`.
+    #[must_use]
+    pub fn with_styles(mut self, f: impl FnOnce(CspSources) -> CspSources) -> Self {
+        adjust(&mut self.policy.style_src, f);
+        self
+    }
+
+    /// Turns items of `img-src`.
+    #[must_use]
+    pub fn with_images(mut self, f: impl FnOnce(CspSources) -> CspSources) -> Self {
+        adjust(&mut self.policy.img_src, f);
+        self
+    }
+
+    /// Turns items of `font-src`.
+    #[must_use]
+    pub fn with_fonts(mut self, f: impl FnOnce(CspSources) -> CspSources) -> Self {
+        adjust(&mut self.policy.font_src, f);
+        self
+    }
+
+    /// Turns items of `connect-src`: `fetch`, WebSocket, `EventSource`.
+    #[must_use]
+    pub fn with_connect(mut self, f: impl FnOnce(CspSources) -> CspSources) -> Self {
+        adjust(&mut self.policy.connect_src, f);
+        self
+    }
+
+    /// Turns items of `media-src`: audio and video.
+    #[must_use]
+    pub fn with_media(mut self, f: impl FnOnce(CspSources) -> CspSources) -> Self {
+        adjust(&mut self.policy.media_src, f);
+        self
+    }
+
+    /// Turns items of `frame-src`: the pages this site embeds.
+    #[must_use]
+    pub fn with_frames(mut self, f: impl FnOnce(CspSources) -> CspSources) -> Self {
+        adjust(&mut self.policy.frame_src, f);
+        self
+    }
+
+    /// Turns items of `frame-ancestors`: the sites that may embed this one.
+    #[must_use]
+    pub fn with_frame_ancestors(mut self, f: impl FnOnce(CspSources) -> CspSources) -> Self {
+        adjust(&mut self.policy.frame_ancestors, f);
+        self
+    }
+
+    /// Turns items of `object-src`.
+    #[must_use]
+    pub fn with_objects(mut self, f: impl FnOnce(CspSources) -> CspSources) -> Self {
+        adjust(&mut self.policy.object_src, f);
+        self
+    }
+
+    /// Turns items of `worker-src`: workers and service workers. Left out, they
+    /// follow `script-src`.
+    #[must_use]
+    pub fn with_workers(mut self, f: impl FnOnce(CspSources) -> CspSources) -> Self {
+        adjust(&mut self.policy.worker_src, f);
+        self
+    }
+
+    /// Turns items of `manifest-src`: the web app manifest. Left out, it
+    /// follows `default-src`, which blocks it by default.
+    #[must_use]
+    pub fn with_manifest(mut self, f: impl FnOnce(CspSources) -> CspSources) -> Self {
+        adjust(&mut self.policy.manifest_src, f);
+        self
+    }
+
+    /// Turns items of `base-uri`.
+    #[must_use]
+    pub fn with_base_uri(mut self, f: impl FnOnce(CspSources) -> CspSources) -> Self {
+        adjust(&mut self.policy.base_uri, f);
+        self
+    }
+
+    /// Turns items of `form-action`: where forms may be sent.
+    #[must_use]
+    pub fn with_form_action(mut self, f: impl FnOnce(CspSources) -> CspSources) -> Self {
+        adjust(&mut self.policy.form_action, f);
+        self
+    }
+
+    // ═══════════════════════════════════════════════════
     // ACCESSORS (used in tests)
     // ═══════════════════════════════════════════════════
 
@@ -181,4 +308,8 @@ impl CspConfig {
     pub fn get_policy(&self) -> &SecurityPolicy {
         &self.policy
     }
+}
+
+fn adjust(directive: &mut Vec<String>, f: impl FnOnce(CspSources) -> CspSources) {
+    *directive = f(CspSources::starting_from(std::mem::take(directive))).into_list();
 }

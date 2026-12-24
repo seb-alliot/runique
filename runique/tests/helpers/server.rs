@@ -130,6 +130,7 @@ async fn build_engine_cfg(enforce_https: bool, dev: bool) -> Arc<RuniqueEngine> 
         },
         sessions: SessionStores::default(),
         extensions: std::collections::HashMap::new(),
+        page_defaults: Default::default(),
     })
 }
 

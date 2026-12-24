@@ -19,7 +19,7 @@ use crate::{
     auth::{
         constants::resource_key,
         current_user::CurrentUser,
-        history::{ActionLog, log_action},
+        history::{ActionLog, insert_rows, log_action},
         permissions::{group, group_rights, group_rows_within, rank::Rang, user_groups},
         user,
     },
@@ -185,6 +185,20 @@ fn flag_mut<'a>(row: &'a mut group_rights::Model, right: &str) -> Option<&'a mut
     })
 }
 
+/// Whether `row` gives the right.
+fn grants(row: &group_rights::Model, right: &str) -> bool {
+    match right {
+        "create" => row.can_create,
+        "read" => row.can_read,
+        "read_own" => row.can_read_own,
+        "update" => row.can_update,
+        "update_own" => row.can_update_own,
+        "delete" => row.can_delete,
+        "delete_own" => row.can_delete_own,
+        _ => false,
+    }
+}
+
 /// Each right `rows` grant that `kept` no longer does, in the grid's order.
 fn lines(rows: &[group_rights::Model], kept: &[group_rights::Model]) -> Vec<Line> {
     const TABLE: [&str; 7] = [
@@ -210,8 +224,8 @@ fn lines(rows: &[group_rights::Model], kept: &[group_rights::Model]) -> Vec<Line
             &COLUMN
         };
         for right in rights {
-            let had = flag_mut(&mut row.clone(), right).is_some_and(|f| *f);
-            let keeps = after.is_some_and(|k| flag_mut(&mut k.clone(), right).is_some_and(|f| *f));
+            let had = grants(row, right);
+            let keeps = after.is_some_and(|k| grants(k, right));
             if had && !keeps {
                 let full_on_groups = row.resource_key == resource_key::GROUPES
                     && row.colonne.is_empty()
@@ -352,7 +366,7 @@ pub(crate) async fn plan<C: ConnectionTrait>(
         .filter(group_rights::Column::UserId.eq(to))
         .all(db)
         .await?;
-    let kept = as_rows(&group_rows_within(groupe_id, rows.clone(), &grid));
+    let kept = as_rows(&group_rows_within(groupe_id, &rows, &grid));
     let lines = lines(&rows, &kept);
     let losses = shown_of(&lines);
     Ok(Plan {
@@ -431,9 +445,7 @@ pub(crate) async fn transfer_group(
                 .filter(group_rights::Column::UserId.eq(copy_pk(&to)))
                 .exec(&txn)
                 .await?;
-            group_rights::Entity::insert_many(grid_after.iter().map(fresh))
-                .exec(&txn)
-                .await?;
+            insert_rows(&txn, grid_after.iter().map(fresh).collect()).await?;
             let rights = serde_json::json!({
                 "droits": {
                     "old": describe(&from_rows(&grid)),
@@ -455,16 +467,14 @@ pub(crate) async fn transfer_group(
             )
             .await?;
         }
-        let kept = group_rows_within(groupe_id, plan.rows.clone(), &grid_after);
+        let kept = group_rows_within(groupe_id, &plan.rows, &grid_after);
         let before = describe(&from_rows(&plan.rows));
         let after = describe(&from_rows(&as_rows(&kept)));
         group_rights::Entity::delete_many()
             .filter(group_rights::Column::GroupeId.eq(groupe_id))
             .exec(&txn)
             .await?;
-        if !kept.is_empty() {
-            group_rights::Entity::insert_many(kept).exec(&txn).await?;
-        }
+        insert_rows(&txn, kept).await?;
         if after != before {
             summary["droits"] = serde_json::json!({ "old": before, "new": after });
         }

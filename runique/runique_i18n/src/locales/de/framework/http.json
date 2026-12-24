@@ -26,6 +26,8 @@
     "csrf_js_tag_not_rendered": "csrf.js-Tag nicht gerendert",
     "tera_rendering_failed_development": "Tera-Rendering in der Entwicklung fehlgeschlagen",
     "tera_error_source": "Ursache des Tera-Fehlers",
-    "failed_initialize_templateloader_development": "Initialisierung von TemplateLoader in der Entwicklung fehlgeschlagen"
+    "failed_initialize_templateloader_development": "Initialisierung von TemplateLoader in der Entwicklung fehlgeschlagen",
+    "page_rendered": "Seite gerendert",
+    "request_answered": "Anfrage beantwortet"
   }
 }

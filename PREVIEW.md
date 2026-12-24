@@ -132,6 +132,44 @@ builder::new(config)
 
 **Migrate:** remove `.with_mailer_from_env()`; a project that passed a `MailerConfig` to `.with_mailer(…)` puts its values in the `.env`.
 
+### Logs that wrote nothing now write
+
+**Status:** In progress
+
+**Before**
+
+These settings were accepted and did nothing: `middleware(|m| m.csp(…).cors(…))`, `templates(|t| t.load(…).render(…))` and `DB_LOGGING=true`.
+
+**After**
+
+- `middleware.csp`: the policy in force, at startup;
+- `middleware.cors`: the allowed origins at startup, then each origin refused;
+- `templates.load`: how many templates were loaded;
+- `templates.render`: **one line per page rendered**, with its duration. A template that fails is always written, at `ERROR`, with nothing to set;
+- `DB_LOGGING=true`: every SQL query, without its values, at `DEBUG`.
+
+**Migrate:** remove `templates(|t| t.render(…))` if it was only there for the errors, and `DB_LOGGING=true` from the `.env` if it was left there.
+
+### No proxy is trusted by default
+
+**Status:** Stable
+
+**Before**
+
+Without `with_trusted_proxies`, Runique believed the `X-Forwarded-For` of a proxy on the machine or a private network (except with ACME). Inside the closure, the private networks were already in the list: `t.proxy("203.0.113.5")` added to them.
+
+**After**
+
+Without configuration, no proxy is trusted: the client's IP is that of the connection. The closure starts from an empty list.
+
+**Migrate:** if the application runs behind a proxy (nginx, Docker, Kubernetes), declare it:
+
+```rust
+.middleware(|m| m.with_trusted_proxies(|t| t.private_networks()))
+```
+
+A closure that only had `.proxy(…)` or `.cidr(…)` adds `.private_networks()` if it relied on them. Without it, `ClientIp` is the proxy's address, and every visitor shares the same rate limit. `TrustedProxies::default_for_edge` is removed.
+
 ### `MiddlewareConfig::api()` removed
 
 **Status:** Stable
@@ -658,7 +696,7 @@ The columns a relation takes from another model (`via` of `has_many` and `has_on
 
 **After**
 
-The password is always hashed, and text in the Argon2, bcrypt or scrypt format returns `FormDataError::Password`. A custom algorithm's hash is hashed like a password. `form.save()` doesn't change.
+The password is always hashed, and text in the Argon2, bcrypt or scrypt format returns `FormDataError::Password`. A password your rule (`pre_hash_hook`) refuses returns the new variant `FormDataError::PasswordRefused { field, message }`. A custom algorithm's hash is hashed like a password. `form.save()` doesn't change.
 
 **Migrate:** set an existing hash on the `ActiveModel`: `model.password = Set(hash)`.
 
@@ -689,6 +727,34 @@ When a field was empty, `cleaned::<T>("x")` returned the path or query string pa
 `cleaned::<T>("x")` returns the value of field `x`, and nothing else. `Forms::set_url_params(path, query)` becomes `Forms::set_path_params(path)`: the query string is no longer given to the form. A search form sent with `GET` doesn't change.
 
 **Migrate:** for a value from the URL, use `request.get_path("x")`, `request.get_path_as::<T>("x")` or `request.get_query("x")`; to prefill a field from a link, `form.add_value("x", value)`.
+
+### `save()` no longer reads a plain `{id}`
+
+**Status:** Stable
+
+**Before**
+
+Outside the admin, `save()` and `delete()` looked for the row under `{<name>_<key>}`, then under `{<key>}`. On `/articles/{id}/comment`, the article's number was taken for the comment's.
+
+**After**
+
+Only `{<name>_<key>}` is read: `{article_id}` for `request.form("article")` and a key named `id`. A plain `{id}` is ignored, and `save()` then creates a row.
+
+**Migrate:** rename the parameter of the routes that update or delete a row through a form: `/articles/{id}/edit` becomes `/articles/{article_id}/edit`. A plain `{id}` is still read with `request.get_path_as::<T>("id")`.
+
+### A URL field only takes `http` and `https`
+
+**Status:** Stable
+
+**Before**
+
+`TextField::url` accepted any absolute URL that could be parsed, `ftp://` and `mailto:` included.
+
+**After**
+
+Another scheme than `http` or `https` is refused, with the field's error message.
+
+**Migrate:** use `TextField::text` for a field that must receive another scheme, and check the value in `clean_field`.
 
 ### A bound carries its message: `Limit<T>`
 
@@ -1076,6 +1142,34 @@ The page sent is the same (404 if the row is missing, 500 if the query fails), a
 
 **Migrate:** replace the `match` with `?`.
 
+### Two fields of `Request` renamed
+
+**Status:** Stable
+
+**Before**
+
+`request.query_params` and `request.honeypot_field_name`.
+
+**After**
+
+`request.query` and `request.honeypot`, of the same types.
+
+**Migrate:** rename these fields. `request.get_query("x")` doesn't change.
+
+### The secret key is no longer serialized
+
+**Status:** Stable
+
+**Before**
+
+`ServerConfig`, and `RuniqueConfig` which holds it, gave `secret_key` in their JSON and in `Debug`.
+
+**After**
+
+The key is absent from the JSON, and `Debug` prints `***`.
+
+**Migrate:** only if your code reads a `ServerConfig` back from its JSON: set `secret_key` again, an empty key is refused at startup in production.
+
 ### `RuniqueEngine` groups its fields
 
 **Status:** Stable
@@ -1087,7 +1181,7 @@ The page sent is the same (404 if the row is missing, 500 if the query fails), a
 - `engine.config` becomes an `Arc<RuniqueConfig>`: `engine.config.debug` is written the same;
 - `RequestExtensions::with_tera`, `with_config` and `inject` are removed, as are the `OATera` and `OARuniqueConfig` aliases.
 
-**Migrate:** only if your code reads these fields; a `RuniqueEngine { config: … }` literal takes `Arc::new(config)`.
+**Migrate:** only if your code reads these fields; a `RuniqueEngine { config: … }` literal takes `Arc::new(config)` and one more field, `page_defaults: PageDefaults::default()` (`runique::engine::PageDefaults`). A full literal of `SecurityPolicies`, `SecurityPolicy`, `DbTracing` or `ErrorsTracing` ends with `..Default::default()`: these structs gained fields.
 
 ### `prisme_pipeline` and `aegis` return `BodyRefusal`
 
@@ -1102,6 +1196,20 @@ The page sent is the same (404 if the row is missing, 500 if the query fails), a
 The refusal of a request body is a `runique::forms::prisme::BodyRefusal`, turned into a response when it is sent.
 
 **Migrate:** only for code that calls these functions directly: `.into_response()` gives back the former response.
+
+### Error functions: new parameters
+
+**Status:** Stable
+
+**Before**
+
+`error_handler_middleware` read Tera and the config from the request's extensions. The debug page only looked for a template's source in `templates/`.
+
+**After**
+
+`error_handler_middleware` reads the engine (`Extension<AEngine>`). `AppError::map_tera`, `ErrorContext::from_tera_error`, `ErrorContext::from_runique_error` and `read_template_source` take one more parameter, last: the template folders (`&[String]`).
+
+**Migrate:** only for code that calls these functions directly: pass `&engine.config.static_files.templates_dir`, and an `Extension(engine)` layer to the middleware.
 
 ## Module paths
 

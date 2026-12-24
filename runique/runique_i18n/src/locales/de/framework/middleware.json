@@ -25,7 +25,12 @@
     "subprocess_exited": "subprocess: Upstream-Prozess beendet",
     "subprocess_restarting": "subprocess: Neustart des Upstream-Prozesses ({}/{}) in {}",
     "subprocess_gave_up": "subprocess: Upstream-Prozess endgültig gestoppt, seine Routen antworten 503",
-    "subprocess_killed_at_stop": "subprocess: der Upstream-Prozess hat nicht innerhalb von {} beendet, er wurde abgebrochen"
+    "subprocess_killed_at_stop": "subprocess: der Upstream-Prozess hat nicht innerhalb von {} beendet, er wurde abgebrochen",
+    "csp_active": "Content-Security-Policy aktiv",
+    "csp_source_unusable": "CSP: In {} lesen Browser die Quelle „{}“ nicht wie gewünscht. Schlüsselwörter stehen in einfachen Anführungszeichen ('self'), und jede Quelle wird einzeln angegeben.",
+    "cors_active": "CORS aktiviert",
+    "cors_origin_refused": "CORS: Ursprung nicht erlaubt",
+    "subprocess_started": "subprocess: Upstream-Prozess gestartet"
   },
   "label": {
     "no_host": "<kein Host>",

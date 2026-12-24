@@ -25,7 +25,12 @@
     "subprocess_exited": "subprocess: il processo a monte è terminato",
     "subprocess_restarting": "subprocess: riavvio del processo a monte ({}/{}) tra {}",
     "subprocess_gave_up": "subprocess: processo a monte arrestato definitivamente, le sue rotte rispondono 503",
-    "subprocess_killed_at_stop": "subprocess: il processo a monte non si è fermato entro {}, terminato forzatamente"
+    "subprocess_killed_at_stop": "subprocess: il processo a monte non si è fermato entro {}, terminato forzatamente",
+    "csp_active": "Content-Security-Policy applicata",
+    "csp_source_unusable": "CSP: in {}, i browser non leggeranno la sorgente \"{}\" come previsto. Le parole chiave vanno tra virgolette singole ('self') e ogni sorgente va indicata separatamente.",
+    "cors_active": "CORS attivato",
+    "cors_origin_refused": "CORS: origine non consentita",
+    "subprocess_started": "subprocess: processo a monte avviato"
   },
   "label": {
     "no_host": "<nessun host>",

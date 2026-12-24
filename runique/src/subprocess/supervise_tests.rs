@@ -921,3 +921,81 @@ async fn a_descendant_dies_when_runique_stops_the_launcher_on_windows() {
     );
     let _ = std::fs::remove_file(&pid_file);
 }
+
+/// Lines kept in memory, for a test to read.
+#[derive(Clone, Default)]
+struct Said(Arc<std::sync::Mutex<Vec<u8>>>);
+
+impl std::io::Write for Said {
+    fn write(&mut self, line: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().unwrap().extend_from_slice(line);
+        Ok(line.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+/// What the watching task says under `log`, until it gives the process up.
+async fn said_while_crashing(log: crate::log::RuniqueLog) -> String {
+    let said = Said::default();
+    let writer = said.clone();
+    let subscriber = tracing_subscriber::fmt()
+        .with_max_level(tracing::Level::TRACE)
+        .with_ansi(false)
+        .with_writer(move || writer.clone())
+        .finish();
+    // The watching task runs on this test's thread.
+    let _listening = tracing::subscriber::set_default(subscriber);
+    crate::log::reset_log_for_test();
+    crate::log::log_init(log);
+    let (upstream, _) = crashing(fast(1, Duration::from_secs(60)));
+    assert!(until(Duration::from_secs(10), || upstream.is_down()).await);
+    crate::log::reset_log_for_test();
+    let said = said.0.lock().unwrap();
+    String::from_utf8_lossy(&said).into_owned()
+}
+
+#[tokio::test]
+#[serial_test::serial]
+async fn failures_are_said_with_every_channel_unset() {
+    use crate::translation::t;
+    use runique_i18n::keys::framework::middleware::log::{
+        SUBPROCESS_EXITED, SUBPROCESS_GAVE_UP, SUBPROCESS_STARTED,
+    };
+    let said = said_while_crashing(crate::log::RuniqueLog::new()).await;
+    let level_of = |key| {
+        let text = t(key);
+        let line = said.lines().find(|line| line.contains(&*text));
+        line.and_then(|line| line.split_whitespace().nth(1))
+    };
+    assert_eq!(level_of(SUBPROCESS_EXITED), Some("WARN"), "{said}");
+    assert_eq!(level_of(SUBPROCESS_GAVE_UP), Some("ERROR"), "{said}");
+    assert_eq!(level_of(SUBPROCESS_STARTED), None, "{said}");
+}
+
+#[tokio::test]
+#[serial_test::serial]
+async fn a_channel_changes_its_own_lines_and_never_the_giving_up() {
+    use tracing::Level;
+
+    use crate::translation::t;
+    use runique_i18n::keys::framework::middleware::log::{
+        SUBPROCESS_EXITED, SUBPROCESS_GAVE_UP, SUBPROCESS_STARTED,
+    };
+    let log = crate::log::RuniqueLog::new().subprocess(|s| {
+        s.spawn(Level::INFO)
+            .exit(Level::DEBUG)
+            .restart(Level::DEBUG)
+    });
+    let said = said_while_crashing(log).await;
+    let level_of = |key| {
+        let text = t(key);
+        let line = said.lines().find(|line| line.contains(&*text));
+        line.and_then(|line| line.split_whitespace().nth(1))
+    };
+    assert_eq!(level_of(SUBPROCESS_STARTED), Some("INFO"), "{said}");
+    assert_eq!(level_of(SUBPROCESS_EXITED), Some("DEBUG"), "{said}");
+    assert_eq!(level_of(SUBPROCESS_GAVE_UP), Some("ERROR"), "{said}");
+}

@@ -63,7 +63,13 @@ pub const OBJECT_REPR_MAX: usize = 255;
 /// the row and its trace are committed or rolled back together: no write
 /// without its trace.
 pub async fn log_action<C: ConnectionTrait>(db: &C, log: ActionLog<'_>) -> Result<(), DbErr> {
-    let entry = ActiveModel {
+    Entity::insert(entry_of(log)).exec(db).await.map(|_| ())
+}
+
+/// The row `log` leaves, dated now: `log_action` inserts it, a grouped action
+/// gathers its own and inserts them together (`insert_rows`).
+pub(crate) fn entry_of(log: ActionLog<'_>) -> ActiveModel {
+    ActiveModel {
         resource_key: Set(log.resource_key.to_string()),
         object_pk: Set(log.object_pk.to_string()),
         // MySQL's VARCHAR(255) refuses a longer value: a long label is cut,
@@ -76,8 +82,28 @@ pub async fn log_action<C: ConnectionTrait>(db: &C, log: ActionLog<'_>) -> Resul
         summary: Set(log.summary),
         batch_id: Set(log.batch_id),
         ..Default::default()
-    };
-    Entity::insert(entry).exec(db).await.map(|_| ())
+    }
+}
+
+/// The most rows one insert carries: a database limits how many values a
+/// query binds, and a row of the rights or of the history binds about ten.
+pub(crate) const ROWS_PER_INSERT: usize = 500;
+
+/// Inserts `rows` in their order, `ROWS_PER_INSERT` at a time. Nothing to
+/// insert, no query.
+pub(crate) async fn insert_rows<A, C>(db: &C, rows: Vec<A>) -> Result<(), DbErr>
+where
+    A: ActiveModelTrait + Send,
+    C: ConnectionTrait,
+{
+    let mut rows = rows.into_iter();
+    while rows.len() > 0 {
+        let batch = rows.by_ref().take(ROWS_PER_INSERT);
+        <A::Entity as EntityTrait>::insert_many(batch)
+            .exec(db)
+            .await?;
+    }
+    Ok(())
 }
 
 /// Marker substituted for a sensitive field's value in an audit diff.
@@ -228,6 +254,53 @@ mod tests {
             .unwrap();
         let kept: Vec<usize> = rows.iter().map(|r| r.object_repr.chars().count()).collect();
         assert_eq!(kept, [OBJECT_REPR_MAX, OBJECT_REPR_MAX]);
+    }
+
+    /// Past `ROWS_PER_INSERT`, the rows take several inserts: none is lost,
+    /// and they keep their order. None to insert asks nothing of the database.
+    #[cfg(feature = "sqlite")]
+    #[tokio::test]
+    async fn rows_inserted_together_are_all_kept_in_their_order() {
+        use sea_orm::{ConnectionTrait, EntityTrait, QueryOrder};
+
+        use super::{ActionLog, Entity, ROWS_PER_INSERT, entry_of, insert_rows};
+
+        let db = sea_orm::Database::connect("sqlite::memory:").await.unwrap();
+        insert_rows(&db, Vec::<super::ActiveModel>::new())
+            .await
+            .expect("no row, no query: the table doesn't even exist yet");
+        db.execute_unprepared(
+            &crate::auth::migrations_table::create_eihwaz_history_table()
+                .to_string(sea_orm::sea_query::SqliteQueryBuilder),
+        )
+        .await
+        .unwrap();
+        let keys: Vec<String> = (0..=ROWS_PER_INSERT).map(|n| n.to_string()).collect();
+        let entries = keys
+            .iter()
+            .map(|key| {
+                entry_of(ActionLog {
+                    user_id: crate::schema::pk::Pk::default(),
+                    username: "u",
+                    resource_key: "articles",
+                    object_pk: key,
+                    object_repr: "",
+                    action: "delete",
+                    summary: None,
+                    batch_id: Some("b".into()),
+                })
+            })
+            .collect();
+        insert_rows(&db, entries).await.unwrap();
+        let kept: Vec<String> = Entity::find()
+            .order_by_asc(super::Column::Id)
+            .all(&db)
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|row| row.object_pk)
+            .collect();
+        assert_eq!(kept, keys);
     }
 
     #[test]

@@ -322,7 +322,7 @@ impl DatabaseConfig {
     /// - `DB_MAX_LIFETIME` - Maximum connection lifetime (default: `3600`)
     ///
     /// **Logging**
-    /// - `DB_LOGGING` - Enable SQL query logging: `true` / `false` (default: `false`)
+    /// - `DB_LOGGING` - Log every SQL query at `DEBUG`, without its values: `true` / `false` (default: `false`)
     ///
     /// # Examples
     ///
@@ -593,10 +593,11 @@ impl DatabaseConfig {
             .idle_timeout(self.idle_timeout)
             .max_lifetime(self.max_lifetime)
             .sqlx_logging(self.sqlx_logging)
-            .sqlx_logging_level(LevelFilter::Off);
+            .sqlx_logging_level(LevelFilter::Debug);
 
         match Database::connect(opt).await {
-            Ok(conn) => {
+            Ok(mut conn) => {
+                watch_slow_queries(&mut conn);
                 if let Some(level) = crate::log::log_level!(db.connect) {
                     crate::runique_log!(
                         level,
@@ -634,6 +635,23 @@ impl DatabaseConfig {
             }
         }
     }
+}
+
+/// Says the queries of `conn` that last too long (`db.slow`): their SQL, whose
+/// values stay out of the logs. The channel is read at each query, since an
+/// application often connects before its builder sets the logs.
+fn watch_slow_queries(conn: &mut DatabaseConnection) {
+    conn.set_metric_callback(|query| {
+        if let Some(level) = crate::log::slow_query_level(query.elapsed) {
+            crate::runique_log!(
+                level,
+                duration_ms = crate::log::millis(query.elapsed),
+                failed = query.failed,
+                sql = %query.statement.sql,
+                "{}", t(runique_i18n::keys::framework::database::log::SLOW_QUERY)
+            );
+        }
+    });
 }
 
 impl DatabaseConfig {
@@ -1487,5 +1505,47 @@ mod tests {
             displayed_name_with(&[("DATABASE_URL", "postgres://bob:secret@db:5432")]),
             None
         );
+    }
+
+    /// The queries slower than the limit, with their SQL and not their values.
+    #[cfg(feature = "sqlite")]
+    #[tracing_test::traced_test]
+    #[tokio::test]
+    #[serial_test::serial]
+    async fn a_slow_query_is_said_without_its_values() {
+        use sea_orm::{ConnectionTrait, Statement};
+
+        use crate::log::{RuniqueLog, log_init, reset_log_for_test};
+        let slow = t(runique_i18n::keys::framework::database::log::SLOW_QUERY);
+        let dir = crate::atomic::tests::TempDir::new();
+        let (_, url) = sqlite_keys(&dir);
+        let config = rule(&with_url(&url, &[])).unwrap();
+        // Connected before the logs are set, as most `main.rs` do.
+        reset_log_for_test();
+        let conn = config.connect().await.unwrap();
+        let query = async || {
+            conn.query_one_raw(Statement::from_sql_and_values(
+                conn.get_database_backend(),
+                "SELECT ? AS answered",
+                ["private-value".into()],
+            ))
+            .await
+            .unwrap();
+        };
+        let slow_after = |limit| {
+            reset_log_for_test();
+            log_init(RuniqueLog::new().db(|d| d.slow(tracing::Level::WARN).slow_after(limit)));
+        };
+        query().await;
+        assert!(!logs_contain(&slow), "off until asked");
+        slow_after(Duration::from_secs(3600));
+        query().await;
+        assert!(!logs_contain(&slow), "faster than the limit");
+        slow_after(Duration::ZERO);
+        query().await;
+        reset_log_for_test();
+        assert!(logs_contain(&slow));
+        assert!(logs_contain("SELECT ? AS answered"));
+        assert!(!logs_contain("private-value"));
     }
 }

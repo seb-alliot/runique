@@ -30,6 +30,7 @@
     "database_connected_successfully": "База данных подключена ({})",
     "database_connection_failed": "Не удалось подключиться к базе данных",
     "engine": "Движок: {}",
-    "url": "URL: {}"
+    "url": "URL: {}",
+    "slow_query": "медленный запрос"
   }
 }

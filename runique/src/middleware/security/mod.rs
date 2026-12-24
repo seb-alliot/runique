@@ -2,6 +2,7 @@
 pub mod allowed_hosts;
 pub mod anti_bot;
 pub mod csp;
+pub mod csp_header;
 pub mod csrf;
 pub mod open_redirect;
 pub mod permissions_policy;

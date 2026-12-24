@@ -3,17 +3,14 @@
 //! the account: only this operation writes them.
 use std::collections::BTreeMap;
 
-use sea_orm::{
-    ActiveModelTrait, ColumnTrait, DbErr, EntityTrait, QueryFilter, QuerySelect, Set,
-    TransactionTrait,
-};
+use sea_orm::{ColumnTrait, DbErr, EntityTrait, QueryFilter, QuerySelect, Set, TransactionTrait};
 
 use super::refusal::{Refusal, RefusalReason};
 use crate::{
     auth::{
         constants::resource_key,
         current_user::CurrentUser,
-        history::{ActionLog, log_action},
+        history::{ActionLog, insert_rows, log_action},
         permissions::{Permission, group, group_rights, group_rows_within, rank::Rang},
         user,
     },
@@ -204,47 +201,8 @@ pub(crate) async fn set_admin_rights(
         .filter(group_rights::Column::UserId.eq(copy_pk(&target)))
         .exec(&txn)
         .await?;
-    for grant in grants.iter().filter(|g| g.table.any()) {
-        let t = grant.table;
-        group_rights::ActiveModel {
-            groupe_id: Set(None),
-            user_id: Set(Some(copy_pk(&target))),
-            resource_key: Set(grant.resource_key.clone()),
-            colonne: Set(String::new()),
-            can_create: Set(t.create),
-            can_read: Set(t.read),
-            can_read_own: Set(t.read_own),
-            can_update: Set(t.update),
-            can_update_own: Set(t.update_own),
-            can_delete: Set(t.delete),
-            can_delete_own: Set(t.delete_own),
-            ..Default::default()
-        }
-        .insert(&txn)
-        .await?;
-        for col in grant
-            .columns
-            .iter()
-            .filter(|c| c.read || c.create || c.update)
-        {
-            group_rights::ActiveModel {
-                groupe_id: Set(None),
-                user_id: Set(Some(copy_pk(&target))),
-                resource_key: Set(grant.resource_key.clone()),
-                colonne: Set(col.column.clone()),
-                can_create: Set(col.create),
-                can_read: Set(col.read),
-                can_read_own: Set(false),
-                can_update: Set(col.update),
-                can_update_own: Set(false),
-                can_delete: Set(false),
-                can_delete_own: Set(false),
-                ..Default::default()
-            }
-            .insert(&txn)
-            .await?;
-        }
-    }
+    let rows = grant_rows(grants, None, Some(copy_pk(&target)));
+    insert_rows(&txn, rows).await?;
 
     // A right taken from the admin is taken from the groups he answers for,
     // in the same transaction. Stored, not only read through his grid: a
@@ -270,15 +228,8 @@ pub(crate) async fn set_admin_rights(
             .exec(&txn)
             .await?;
         for id in groups {
-            let own = rows
-                .iter()
-                .filter(|r| r.groupe_id == Some(id))
-                .cloned()
-                .collect();
-            let kept = group_rows_within(id, own, &grid);
-            if !kept.is_empty() {
-                group_rights::Entity::insert_many(kept).exec(&txn).await?;
-            }
+            let own = rows.iter().filter(|r| r.groupe_id == Some(id));
+            insert_rows(&txn, group_rows_within(id, own, &grid)).await?;
         }
     }
 
@@ -386,9 +337,7 @@ pub(crate) async fn set_group_rights(
         .exec(&txn)
         .await?;
     let rows = grant_rows(grants, Some(group_id), None);
-    if !rows.is_empty() {
-        group_rights::Entity::insert_many(rows).exec(&txn).await?;
-    }
+    insert_rows(&txn, rows).await?;
 
     let summary = serde_json::json!({
         "droits": { "old": describe(&from_rows(&before)), "new": describe(grants) }
@@ -460,6 +409,8 @@ fn grant_rows(
 
 #[cfg(test)]
 mod tests {
+    use sea_orm::ActiveModelTrait;
+
     use super::*;
 
     fn row(
@@ -1094,6 +1045,27 @@ mod rights_tests {
         let su = as_rank(30, Rang::Superuser);
         set_admin_rights(&su, pk(33), &[], &db).await.unwrap();
         assert_eq!(grid_count(&db, 33).await, 0, "the superuser sets it too");
+    }
+
+    /// Past `ROWS_PER_INSERT`, the grid takes several inserts: none is lost.
+    #[tokio::test]
+    async fn a_grid_larger_than_one_insert_is_stored_whole() {
+        let db = groups_db(pk(32)).await;
+        let boss = as_rank(32, Rang::Dirigeant);
+        // The table's row, then its columns: exactly one insert, then one more.
+        for columns in [
+            crate::auth::history::ROWS_PER_INSERT - 1,
+            crate::auth::history::ROWS_PER_INSERT,
+        ] {
+            let ticked = (0..columns)
+                .map(|n| column_ask(&format!("c{n}"), 0b001))
+                .collect();
+            let grant = ask("notes", 0b0000_0010, ticked);
+            set_admin_rights(&boss, pk(33), std::slice::from_ref(&grant), &db)
+                .await
+                .unwrap();
+            assert_eq!(grid_count(&db, 33).await, columns as u64 + 1);
+        }
     }
 
     // ── grant_rows ───────────────────────────────────────────────────────────

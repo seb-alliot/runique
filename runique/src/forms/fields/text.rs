@@ -19,7 +19,7 @@ use crate::{
         traits::form_field::{FormField, is_staged_path},
     },
     security::{
-        password::{PasswordConfig, PasswordService, password_get},
+        password::{PasswordConfig, PasswordService, on_blocking_thread, password_get},
         sanitizer::{sanitize_rich, sanitize_strict},
     },
     translation::{t, tf},
@@ -357,7 +357,8 @@ impl FormField for TextField {
                     && (self.submitted || !service.is_already_hashed(&self.base.value))
                 {
                     service.check_typed(&self.base.value)?;
-                    self.base.value = match service.hash(&self.base.value) {
+                    let typed = self.base.value.clone();
+                    self.base.value = match on_blocking_thread(move || service.hash(&typed)).await {
                         Ok(hash) => hash,
                         Err(error) => {
                             // The algorithm's own words stay in the log: a

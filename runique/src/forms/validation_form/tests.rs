@@ -13,7 +13,7 @@ fn gated_note(target: Option<&str>) -> NoteForm {
     let mut forms = Forms::new("");
     NoteForm::register_fields(&mut forms);
     forms.save_mode = SaveMode::Gated {
-        user: staff(pk(10), "notes", [true; 7]),
+        user: staff(pk(10), "notes", [true; 7]).into(),
     };
     if let Some(id) = target {
         forms.set_name("note");
@@ -127,7 +127,9 @@ fn shelf_form(
     let mut forms = Forms::new("");
     <shelf::Form as FormAccess>::register_fields(&mut forms);
     crate::auth::gate::change::type_fields::<shelf::Entity>(&mut forms);
-    forms.save_mode = SaveMode::Gated { user: user.clone() };
+    forms.save_mode = SaveMode::Gated {
+        user: user.clone().into(),
+    };
     if let Some(id) = target {
         forms.set_name("shelf");
         forms.path_params.insert(
@@ -542,7 +544,7 @@ fn guild_form(
     let mut forms = Forms::new("");
     <guild::Form as FormAccess>::register_fields(&mut forms);
     crate::auth::gate::change::type_fields::<guild::Entity>(&mut forms);
-    forms.save_mode = SaveMode::Gated { user };
+    forms.save_mode = SaveMode::Gated { user: user.into() };
     if let Some(id) = target {
         forms.set_name("guild");
         forms.path_params.insert(
@@ -922,7 +924,9 @@ async fn a_given_key_is_written_through_the_gate_with_its_right() {
     let save = async |ticked: &[&str]| {
         let mut form =
             cover_form::<notebook_cover::Form>(None, &[("notebook_id", &first), ("color", "red")]);
-        form.forms_mut().save_mode = SaveMode::Gated { user: user(ticked) };
+        form.forms_mut().save_mode = SaveMode::Gated {
+            user: user(ticked).into(),
+        };
         gated_write(form, SaveAction::Save, &db).await
     };
 

@@ -18,10 +18,13 @@ use crate::{
     config::RuniqueConfig,
     engine::{RuniqueEngine, SecurityPolicies},
     errors::build::BuildError,
-    middleware::{HostPolicy, MiddlewareConfig, security::trusted_proxies::TrustedProxies},
+    middleware::{
+        HostPolicy, MiddlewareConfig, SecurityPolicy,
+        security::{csp_header::CspHeader, trusted_proxies::TrustedProxies},
+    },
     router::add_urls,
     security::password::{password_init, sign_in_dummy_hash},
-    translation::t,
+    translation::{t, tf},
     utils::aliases::{ADb, AEngine, new},
 };
 
@@ -110,6 +113,7 @@ impl<P> RuniqueAppBuilder<P> {
             security: security_policies(&mut middleware, &config, admin_enabled),
             sessions,
             extensions: self.core.extensions,
+            page_defaults: Default::default(),
         });
         add_urls(&engine);
 
@@ -216,6 +220,7 @@ fn security_policies(
     if admin_enabled {
         csp.merge_htmx_hashes();
     }
+    log_csp(&csp);
     SecurityPolicies {
         csp: new(csp),
         hosts: new(HostPolicy::new(
@@ -231,6 +236,29 @@ fn security_policies(
             Some(c) => c.build(),
             None => TrustedProxies::none(),
         }),
+        csp_header: CspHeader::default(),
+    }
+}
+
+/// Says the policy in force (`middleware.csp`), and always what no browser
+/// would read as it was meant.
+fn log_csp(csp: &SecurityPolicy) {
+    for (directive, source) in csp.unusable_sources() {
+        tracing::warn!(
+            "{}",
+            tf(
+                runique_i18n::keys::framework::middleware::log::CSP_SOURCE_UNUSABLE,
+                &[directive, source]
+            )
+        );
+    }
+    if let Some(level) = crate::log::log_level!(middleware.csp) {
+        crate::runique_log!(
+            level,
+            report_only = csp.report_only,
+            policy = %csp.to_header_value(Some("…")),
+            "{}", t(runique_i18n::keys::framework::middleware::log::CSP_ACTIVE)
+        );
     }
 }
 
@@ -351,5 +379,45 @@ mod tests {
         assert!(features.enable_host_validation);
         assert!(features.enable_cache);
         assert!(!features.exclusive_login);
+    }
+
+    #[traced_test]
+    #[test]
+    #[serial_test::serial]
+    fn the_policy_in_force_is_said_when_its_channel_is_on() {
+        use tracing::Level;
+
+        use crate::log::{RuniqueLog, log_init, reset_log_for_test};
+        let key = runique_i18n::keys::framework::middleware::log::CSP_ACTIVE;
+
+        reset_log_for_test();
+        super::log_csp(&crate::middleware::SecurityPolicy::strict());
+        assert!(!logs_contain(&t(key)), "the channel is off");
+
+        log_init(RuniqueLog::new().middleware(|m| m.csp(Level::INFO)));
+        super::log_csp(&crate::middleware::SecurityPolicy::strict());
+        reset_log_for_test();
+        assert!(logs_contain(&t(key)));
+        assert!(logs_contain("script-src 'self' 'nonce-…'"));
+    }
+
+    #[traced_test]
+    #[test]
+    #[serial_test::serial]
+    fn a_source_browsers_misread_is_said_with_every_channel_off() {
+        use crate::{log::reset_log_for_test, middleware::SecurityPolicy, translation::tf};
+        let said = |directive, source| {
+            tf(
+                runique_i18n::keys::framework::middleware::log::CSP_SOURCE_UNUSABLE,
+                &[directive, source],
+            )
+        };
+        reset_log_for_test();
+        super::log_csp(&SecurityPolicy {
+            img_src: vec!["self".into(), "data:".into()],
+            ..SecurityPolicy::default()
+        });
+        assert!(logs_contain(&said("img-src", "self")));
+        assert!(!logs_contain(&said("img-src", "data:")));
     }
 }

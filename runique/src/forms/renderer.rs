@@ -1,4 +1,6 @@
 //! HTML rendering of form fields via Tera with fallback to internal templates.
+use std::borrow::Cow;
+
 use tera::Context;
 use tracing::warn;
 
@@ -65,6 +67,23 @@ impl FormRenderer {
     /// `fields`, then the registered JS files, all joined with newlines.
     /// Fails on the first field that errors during rendering.
     pub fn render(&self, fields: &FieldsMap, errors: &[String]) -> Result<String, String> {
+        let rendered = fields
+            .values()
+            .map(|field| field.render(&self.tera).map(Cow::Owned).map_err(Cow::Owned));
+        self.assemble(fields, errors, rendered, || {
+            self.render_js().map(Cow::Owned)
+        })
+    }
+
+    /// The full form out of its fields already rendered, in the order of
+    /// `fields`: a page that also needs each field alone renders them once.
+    pub(crate) fn assemble<'a>(
+        &self,
+        fields: &FieldsMap,
+        errors: &[String],
+        rendered: impl Iterator<Item = Result<Cow<'a, str>, Cow<'a, str>>>,
+        js: impl FnOnce() -> Result<Cow<'a, str>, String>,
+    ) -> Result<String, String> {
         let log_render = crate::log::log_level!(forms.render);
         if let Some(level) = log_render {
             crate::runique_log!(
@@ -75,15 +94,15 @@ impl FormRenderer {
                 crate::translation::t(runique_i18n::keys::framework::forms::log::RENDER_START)
             );
         }
-        let mut html = Vec::new();
+        let mut html: Vec<Cow<'_, str>> = Vec::new();
 
         // Errors first: the global ones, and the stylesheet for field errors too.
         if !errors.is_empty() || fields.values().any(|field| field.error().is_some()) {
-            html.push(self.render_errors(errors)?);
+            html.push(self.render_errors(errors)?.into());
         }
 
-        for field in fields.values() {
-            match field.render(&self.tera) {
+        for (field, rendered) in fields.values().zip(rendered) {
+            match rendered {
                 Ok(rendered) => {
                     if let Some(level) = log_render {
                         crate::runique_log!(level, field = %field.name(), "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::RENDERED_OK));
@@ -97,14 +116,13 @@ impl FormRenderer {
                     return Err(tf(
                         runique_i18n::keys::framework::forms::error::FINALIZE,
                         &[field.name(), &e],
-                    )
-                    .to_owned());
+                    ));
                 }
             }
         }
 
         // Scripts last: the form's JS goes after the fields it drives (defer anyway).
-        let js_html = self.render_js()?;
+        let js_html = js()?;
         if !js_html.is_empty() {
             html.push(js_html);
         }
@@ -122,8 +140,7 @@ impl FormRenderer {
             return Err(tf(
                 runique_i18n::keys::framework::forms::error::TEMPLATE_MISSING,
                 &[component.name()],
-            )
-            .to_owned());
+            ));
         }
 
         let mut context = Context::new();
@@ -142,16 +159,11 @@ impl FormRenderer {
         }
 
         let template_name = "js_files.html";
-        if !self
-            .tera
-            .get_template_names()
-            .any(|name| name == template_name)
-        {
+        if !self.tera.contains_template(template_name) {
             return Err(tf(
                 runique_i18n::keys::framework::forms::error::TEMPLATE_MISSING,
                 &[template_name],
-            )
-            .to_owned());
+            ));
         }
 
         let mut context = Context::new();
@@ -165,7 +177,6 @@ impl FormRenderer {
                 runique_i18n::keys::framework::forms::error::RENDER_JS,
                 &[&e],
             )
-            .to_owned()
         })
     }
 

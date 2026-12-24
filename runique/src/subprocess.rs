@@ -659,7 +659,7 @@ impl Upstream {
             }
             Ok(Err(error)) => {
                 crate::runique_log!(
-                    Level::WARN,
+                    crate::log::log_level!(subprocess.upstream).unwrap_or(Level::WARN),
                     path = %path,
                     error = %error,
                     "{}", t(runique_i18n::keys::framework::middleware::log::SUBPROCESS_UNREACHABLE)
@@ -668,7 +668,7 @@ impl Upstream {
             }
             Err(_) => {
                 crate::runique_log!(
-                    Level::WARN,
+                    crate::log::log_level!(subprocess.upstream).unwrap_or(Level::WARN),
                     path = %path,
                     "{}", t(runique_i18n::keys::framework::middleware::log::SUBPROCESS_TIMEOUT)
                 );
@@ -709,7 +709,7 @@ fn csrf_refusal(req: &Request<Body>, exempt: bool) -> Option<Response> {
         return None;
     }
     crate::runique_log!(
-        Level::WARN,
+        crate::log::log_level!(subprocess.refused).unwrap_or(Level::WARN),
         path = %req.uri().path(),
         "{}", t(runique_i18n::keys::framework::middleware::log::SUBPROCESS_CSRF_HEADER_REQUIRED)
     );
@@ -724,7 +724,7 @@ fn csrf_refusal(req: &Request<Body>, exempt: bool) -> Option<Response> {
 
 fn body_too_large(path: &str) -> Response {
     crate::runique_log!(
-        Level::WARN,
+        crate::log::log_level!(subprocess.refused).unwrap_or(Level::WARN),
         path = %path,
         "{}", t(runique_i18n::keys::framework::middleware::log::SUBPROCESS_BODY_TOO_LARGE)
     );

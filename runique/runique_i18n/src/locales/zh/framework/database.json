@@ -30,6 +30,7 @@
     "database_connected_successfully": "数据库连接成功（{}）",
     "database_connection_failed": "数据库连接失败",
     "engine": "引擎：{}",
-    "url": "URL：{}"
+    "url": "URL：{}",
+    "slow_query": "慢查询"
   }
 }

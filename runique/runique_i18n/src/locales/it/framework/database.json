@@ -30,6 +30,7 @@
     "database_connected_successfully": "Database connesso ({})",
     "database_connection_failed": "Connessione al database non riuscita",
     "engine": "Motore: {}",
-    "url": "URL: {}"
+    "url": "URL: {}",
+    "slow_query": "query lenta"
   }
 }

@@ -92,9 +92,7 @@ impl<P> RuniqueAppBuilder<P> {
         router = router
             .nest_service(
                 &config.static_files.static_url,
-                static_headers
-                    .clone()
-                    .service(ServeDir::new(&config.static_files.staticfiles_dirs)),
+                static_headers.service(ServeDir::new(&config.static_files.staticfiles_dirs)),
             )
             .nest_service(
                 &config.static_files.media_url,

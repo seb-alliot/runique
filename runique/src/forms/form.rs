@@ -1,5 +1,5 @@
 //! `Forms`: main form container (fields, validation, rendering, CSRF management).
-use std::future::Future;
+use std::{borrow::Cow, future::Future, sync::Arc};
 
 use axum::http::Method;
 use indexmap::IndexMap;
@@ -49,7 +49,7 @@ pub(crate) enum SaveMode {
     #[default]
     Open,
     Gated {
-        user: CurrentUser,
+        user: Arc<CurrentUser>,
     },
 }
 
@@ -160,22 +160,43 @@ impl Serialize for Forms {
         let js_files = self
             .renderer
             .as_ref()
-            .map(|r| r.js_files.clone())
+            .map(|r| r.js_files.as_slice())
             .unwrap_or_default();
-        state.serialize_field("js_files", &js_files)?;
+        state.serialize_field("js_files", js_files)?;
 
         // Pre-rendered <script> block (real CSP nonce + resolved static URLs) from
         // the canonical `js.html` template. The per-field form filter reuses this
         // instead of re-emitting raw `{% csp %}` / `{% static %}` tags, which the
         // load-time preprocessor never sees and `| safe` would ship verbatim.
-        let rendered_js = self
-            .renderer
-            .as_ref()
-            .map(|r| r.render_js().unwrap_or_default())
-            .unwrap_or_default();
-        state.serialize_field("rendered_js", &rendered_js)?;
+        let js = self.renderer.as_ref().map(|r| r.render_js());
+        let rendered_js = match &js {
+            Some(Ok(script)) => script.as_str(),
+            _ => "",
+        };
+        state.serialize_field("rendered_js", rendered_js)?;
 
-        let rendered_html = match self.render() {
+        // Each field is rendered once, for the full form and for its own tag.
+        let pieces: Vec<Result<String, String>> = match &self.renderer {
+            Some(renderer) => self
+                .fields
+                .values()
+                .map(|field| renderer.render_field(field.as_ref()))
+                .collect(),
+            None => Vec::new(),
+        };
+        let full_form = match (&self.renderer, &js) {
+            (Some(renderer), Some(js)) => {
+                let rendered = pieces.iter().map(|piece| match piece {
+                    Ok(html) => Ok(Cow::Borrowed(html.as_str())),
+                    Err(e) => Err(Cow::Borrowed(e.as_str())),
+                });
+                renderer.assemble(&self.fields, &self.errors, rendered, || {
+                    js.as_deref().map(Cow::Borrowed).map_err(Clone::clone)
+                })
+            }
+            _ => self.render(),
+        };
+        let rendered_html = match full_form {
             Ok(h) => h,
             Err(e) => {
                 if let Some(level) = crate::log::log_level!(forms.render) {
@@ -186,15 +207,15 @@ impl Serialize for Forms {
         };
         state.serialize_field("html", &rendered_html)?;
 
-        let rendered_fields: StrMap = match &self.renderer {
-            Some(renderer) => self
+        // A failed field is shown in its place, like a failed full render:
+        // dropped, it would vanish from the page (a missing form name
+        // then fails every submission with no trace on screen).
+        let rendered_fields: StrMap = self
                 .fields
-                .iter()
-                // A failed field is shown in its place, like a failed full render:
-                // dropped, it would vanish from the page (a missing form name
-                // then fails every submission with no trace on screen).
-                .map(|(name, field)| {
-                    let html = renderer.render_field(field.as_ref()).unwrap_or_else(|e| {
+                .keys()
+                .zip(pieces)
+                .map(|(name, piece)| {
+                    let html = piece.unwrap_or_else(|e| {
                         if let Some(level) = crate::log::log_level!(forms.render)
                         {
                             crate::runique_log!(level, field = %name, error = %e, "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::FIELD_RENDER_FAILED));
@@ -203,9 +224,7 @@ impl Serialize for Forms {
                     });
                     (name.clone(), html)
                 })
-                .collect(),
-            None => StrMap::new(),
-        };
+                .collect();
         state.serialize_field("rendered_fields", &rendered_fields)?;
 
         let fields_data: JsonMap = self
@@ -371,7 +390,7 @@ impl Forms {
     /// Gives the form the route's path parameters: `save()` and `delete()`
     /// read the row they point at there (`{<name>_<pk>}`).
     pub fn set_path_params(&mut self, path: &StrMap) {
-        self.path_params = path.clone();
+        self.path_params.clone_from(path);
         self.lock_given_key();
     }
 

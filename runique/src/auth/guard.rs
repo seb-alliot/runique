@@ -104,17 +104,21 @@ impl LoginGuard {
             Ok(s) => s,
             Err(p) => p.into_inner(),
         };
-        if store
-            .get(username)
-            .is_some_and(|(_, last)| last.elapsed() >= Duration::from_secs(self.lockout_secs))
-        {
-            store.remove(username);
+        let now = Instant::now();
+        match store.get_mut(username) {
+            Some((failures, last)) => {
+                let expired = last.elapsed() >= Duration::from_secs(self.lockout_secs);
+                *failures = if expired {
+                    1
+                } else {
+                    failures.saturating_add(1)
+                };
+                *last = now;
+            }
+            None => {
+                store.insert(username.to_string(), (1, now));
+            }
         }
-        let entry = store
-            .entry(username.to_string())
-            .or_insert((0, Instant::now()));
-        entry.0 = entry.0.saturating_add(1);
-        entry.1 = Instant::now();
     }
 
     /// Resets the counter after a successful connection

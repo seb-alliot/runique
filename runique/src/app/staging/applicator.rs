@@ -163,6 +163,7 @@ impl MiddlewareStaging {
         }
         // Outside ErrorHandler so an OPTIONS preflight never reaches CSRF/Session
         if let Some(cors) = self.cors_config.take() {
+            cors.log_active();
             let layer = cors.layer();
             entries.push(MiddlewareEntry {
                 slot: SLOT_CORS,

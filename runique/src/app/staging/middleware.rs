@@ -128,7 +128,7 @@ impl MiddlewareStaging {
     ///   - dev  → `development()` profile (permissive, no-cache headers)
     ///   - prod → `production()` profile (strict)
     ///
-    /// The dev can then override via `.middleware(|m| m.with_csp(true))`.
+    /// The dev can then override via `.middleware(|m| m.with_csp(|c| c))`.
     pub fn from_config(config: &RuniqueConfig) -> Self {
         // Base profile according to mode
         let defaults = if config.dev {

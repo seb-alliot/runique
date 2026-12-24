@@ -26,6 +26,8 @@ pub mod log {
     pub const CSRF_JS_TAG_NOT_RENDERED: &str = "framework.http.log.csrf_js_tag_not_rendered";
     pub const FAILED_INITIALIZE_TEMPLATELOADER_DEVELOPMENT: &str =
         "framework.http.log.failed_initialize_templateloader_development";
+    pub const PAGE_RENDERED: &str = "framework.http.log.page_rendered";
+    pub const REQUEST_ANSWERED: &str = "framework.http.log.request_answered";
     pub const TERA_ERROR_SOURCE: &str = "framework.http.log.tera_error_source";
     pub const TERA_RENDERING_FAILED_DEVELOPMENT: &str =
         "framework.http.log.tera_rendering_failed_development";

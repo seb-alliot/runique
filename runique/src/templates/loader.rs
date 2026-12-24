@@ -152,7 +152,10 @@ impl TemplateLoader {
             return Err(Box::new(e));
         }
 
-        if let Some(level) = crate::log::log_level!(builder.templates) {
+        // One line, for whichever of its two channels is on.
+        if let Some(level) =
+            crate::log::log_level!(templates.load).or(crate::log::log_level!(builder.templates))
+        {
             let internal_count = SIMPLE_TEMPLATES.len()
                 + ERROR_CORPS.len()
                 + component::all().count()
@@ -648,5 +651,26 @@ mod process_content_tests {
         let html = tera::Tera::one_off(&out, &tera::Context::new(), true).unwrap();
         assert!(!html.contains("{#"), "{html:?}");
         assert_eq!(html, "{{ f | form \n}}");
+    }
+
+    /// `templates.load` says the same line as `builder.templates`, once.
+    #[traced_test]
+    #[test]
+    #[serial_test::serial]
+    fn the_load_is_said_on_the_templates_channel_too() {
+        use tracing::Level;
+
+        use crate::log::{RuniqueLog, log_init, reset_log_for_test};
+        reset_log_for_test();
+        log_init(RuniqueLog::new().templates(|t| t.load(Level::INFO)));
+        let (config, root) = config_with(&[("a.html", "a")], "UTC");
+        let loaded = TemplateLoader::init(&config, Default::default());
+        reset_log_for_test();
+        let _ = std::fs::remove_dir_all(&root);
+        assert!(loaded.is_ok());
+        assert!(logs_contain(&crate::translation::t(
+            runique_i18n::keys::framework::build::log::TEMPLATES_LOADED
+        )));
+        assert!(logs_contain("user=1"));
     }
 }

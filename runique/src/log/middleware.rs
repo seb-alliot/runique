@@ -6,9 +6,9 @@ use tracing::Level;
 pub struct MiddlewareTracing {
     /// Detects a `csrf_token` in a GET URL (silent cleanup) and CSRF rejections.
     pub csrf: Option<Level>,
-    /// CSP policy build + nonce injection events.
+    /// The Content-Security-Policy in force, said at startup.
     pub csp: Option<Level>,
-    /// CORS middleware decisions (when enabled).
+    /// CORS (when enabled): the origins allowed, said at startup, then each one refused.
     pub cors: Option<Level>,
     /// Rate limiter: requests blocked (ip, retry_after).
     pub rate_limit: Option<Level>,
@@ -33,13 +33,13 @@ impl MiddlewareTracing {
         self.csrf = Some(level);
         self
     }
-    /// Sets the level for CSP policy build and nonce injection events.
+    /// Sets the level for the CSP policy said at startup.
     #[must_use]
     pub fn csp(mut self, level: Level) -> Self {
         self.csp = Some(level);
         self
     }
-    /// Sets the level for CORS middleware decisions.
+    /// Sets the level for the CORS origins allowed at startup and those refused after.
     #[must_use]
     pub fn cors(mut self, level: Level) -> Self {
         self.cors = Some(level);

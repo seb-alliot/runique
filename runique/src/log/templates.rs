@@ -6,7 +6,8 @@ use tracing::Level;
 pub struct TemplatesTracing {
     /// Template loading at startup (internal + user templates registered).
     pub load: Option<Level>,
-    /// Render-time events (render errors surfaced by the framework).
+    /// Every page rendered, with how long it took. A page that fails to
+    /// render is always logged, at `ERROR`.
     pub render: Option<Level>,
 }
 
@@ -21,7 +22,7 @@ impl TemplatesTracing {
         self.load = Some(level);
         self
     }
-    /// Sets the level for render-time events (render errors surfaced by the framework).
+    /// Sets the level for the line of each page rendered (template, duration).
     #[must_use]
     pub fn render(mut self, level: Level) -> Self {
         self.render = Some(level);

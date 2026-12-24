@@ -34,7 +34,7 @@ use crate::{
     middleware::{security::rate_limit::RateLimiter, session::session_db::RuniqueSessionStore},
     schema::pk::copy_pk,
     security::{
-        password::{PasswordService, password_get},
+        password::{PasswordService, on_blocking_thread, password_get},
         reset_token::{consume_in_transaction, generate, resolve},
     },
     translation::{current_lang, t, tf},
@@ -123,8 +123,7 @@ impl RuniqueForm for PasswordResetForm {
                 tf(
                     runique_i18n::keys::framework::reset::error::PASSWORD_MIN_LENGTH,
                     &["10"],
-                )
-                .clone(),
+                ),
             );
         } else if let Some(max) = max_len.filter(|max| password.len() > *max) {
             errors.insert(
@@ -132,8 +131,7 @@ impl RuniqueForm for PasswordResetForm {
                 tf(
                     runique_i18n::keys::framework::reset::error::PASSWORD_MAX_LENGTH,
                     &[max],
-                )
-                .clone(),
+                ),
             );
         } else if !password.chars().any(|c| c.is_uppercase())
             || !password.chars().any(|c| c.is_lowercase())
@@ -615,14 +613,15 @@ pub async fn handle_password_reset(
     // another one would leave the account unable to sign in.
     let service = PasswordService::new(password_get());
     // As in `finalize`: the configured rule, then the hash.
-    let hashed = service.check_typed(&new_password).and_then(|()| {
-        service.hash(&new_password).map_err(|error| {
+    let hashed = match service.check_typed(&new_password) {
+        Ok(()) => on_blocking_thread(move || service.hash(&new_password)).await.map_err(|error| {
             if let Some(level) = crate::log::log_level!(auth.reset) {
                 crate::runique_log!(level, error = %error, "{}", crate::translation::t(runique_i18n::keys::framework::auth::log::HASH_FAILED));
             }
             t(runique_i18n::keys::framework::reset::error::INVALID_OR_EXPIRED).to_string()
-        })
-    });
+        }),
+        Err(message) => Err(message),
+    };
     let new_hash = match hashed {
         Ok(hash) => hash,
         Err(message) => {

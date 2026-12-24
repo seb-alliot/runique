@@ -25,7 +25,12 @@
     "subprocess_exited": "subprocess: el proceso de origen se detuvo",
     "subprocess_restarting": "subprocess: reinicio del proceso de origen ({}/{}) en {}",
     "subprocess_gave_up": "subprocess: proceso de origen detenido definitivamente, sus rutas responden 503",
-    "subprocess_killed_at_stop": "subprocess: el proceso de origen no se detuvo en {}, se ha forzado su cierre"
+    "subprocess_killed_at_stop": "subprocess: el proceso de origen no se detuvo en {}, se ha forzado su cierre",
+    "csp_active": "Content-Security-Policy aplicada",
+    "csp_source_unusable": "CSP: en {}, los navegadores no leerán la fuente «{}» como se espera. Las palabras clave van entre comillas simples ('self') y cada fuente se indica por separado.",
+    "cors_active": "CORS activado",
+    "cors_origin_refused": "CORS: origen no permitido",
+    "subprocess_started": "subprocess: proceso de origen iniciado"
   },
   "label": {
     "no_host": "<sin host>",

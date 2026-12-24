@@ -34,5 +34,6 @@ pub mod log {
         "framework.database.log.database_connection_failed";
     pub const ENGINE: &str = "framework.database.log.engine";
     pub const READ_RESET_TOKEN: &str = "framework.database.log.read_reset_token";
+    pub const SLOW_QUERY: &str = "framework.database.log.slow_query";
     pub const URL: &str = "framework.database.log.url";
 }

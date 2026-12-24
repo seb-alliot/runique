@@ -15,7 +15,7 @@ use crate::{
     auth::{
         constants::resource_key,
         current_user::CurrentUser,
-        history::{ActionLog, log_action},
+        history::{ActionLog, insert_rows, log_action},
         permissions::{group, rank::Rang, user_groups},
         user,
     },
@@ -117,9 +117,7 @@ pub(crate) async fn set_memberships(
             groupe_id: Set(*id),
         })
         .collect();
-    if !joining.is_empty() {
-        user_groups::Entity::insert_many(joining).exec(&txn).await?;
-    }
+    insert_rows(&txn, joining).await?;
 
     let names = |ids: &HashSet<i32>| {
         managed

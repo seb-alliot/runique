@@ -220,7 +220,7 @@ pub fn build_admin_router(admin_staging: AdminStaging, sheets: PageSheets) -> Ro
     let mount_prefix = admin_staging.mount_prefix.clone();
     let prefix = format!("{mount_prefix}{admin_path}");
     let mut config = admin_staging.config;
-    config.prefix = prefix.clone();
+    config.prefix.clone_from(&prefix);
 
     let login_guard = config.login_guard.clone();
     let rate_limiter = config.rate_limiter.clone();
@@ -234,7 +234,7 @@ pub fn build_admin_router(admin_staging: AdminStaging, sheets: PageSheets) -> Ro
 
     let paths = AdminPaths::new(&prefix);
     let admin_state = Arc::new(AdminState {
-        config: Arc::new(config.clone()),
+        config: Arc::new(config),
         login_guard,
         paths: paths.clone(),
         sheets: Arc::new(sheets),

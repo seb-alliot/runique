@@ -30,6 +30,7 @@
     "database_connected_successfully": "Database connected successfully ({})",
     "database_connection_failed": "Database connection failed",
     "engine": "Engine: {}",
-    "url": "URL: {}"
+    "url": "URL: {}",
+    "slow_query": "slow query"
   }
 }

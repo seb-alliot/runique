@@ -12,7 +12,7 @@ use tera::Tera;
 use crate::{
     auth::BuiltinUserEntity,
     config::RuniqueConfig,
-    engine::{SecurityPolicies, SessionStores},
+    engine::{PageDefaults, SecurityPolicies, SessionStores},
     middleware::MiddlewareConfig,
     schema::pk::{Pk, copy_pk},
     utils::aliases::{ADb, ARlockmap, ARuniqueConfig, ATera, new, new_registry},
@@ -41,6 +41,10 @@ pub struct RuniqueEngine {
     /// Extension map: custom external connections registered via `with_custom_db()`.
     /// Keyed by `TypeId`, supports multiple types simultaneously.
     pub extensions: HashMap<TypeId, Arc<dyn Any + Send + Sync>>,
+    /// The configuration's values every page gets, converted for Tera once.
+    /// Nothing to set: `PageDefaults::default()`.
+    #[doc(hidden)]
+    pub page_defaults: PageDefaults,
 }
 
 impl RuniqueEngine {
@@ -59,6 +63,7 @@ impl RuniqueEngine {
             security: SecurityPolicies::default(),
             sessions: SessionStores::default(),
             extensions: HashMap::new(),
+            page_defaults: PageDefaults::default(),
         }
     }
 

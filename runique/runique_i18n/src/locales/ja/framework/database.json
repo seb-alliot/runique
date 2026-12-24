@@ -30,6 +30,7 @@
     "database_connected_successfully": "データベースに接続しました（{}）",
     "database_connection_failed": "データベースへの接続に失敗しました",
     "engine": "エンジン：{}",
-    "url": "URL：{}"
+    "url": "URL：{}",
+    "slow_query": "遅いクエリ"
   }
 }

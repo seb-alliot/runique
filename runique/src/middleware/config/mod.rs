@@ -7,6 +7,7 @@ use crate::config::env::dev_from;
 pub mod compression_config;
 pub mod cors_config;
 pub mod csp_config;
+pub mod csp_sources;
 pub mod extensions;
 pub mod host_config;
 pub mod permissions_policy_config;
@@ -15,6 +16,7 @@ pub mod trusted_proxies_config;
 pub use compression_config::CompressionConfig;
 pub use cors_config::CorsConfig;
 pub use csp_config::CspConfig;
+pub use csp_sources::CspSources;
 pub use host_config::HostConfig;
 pub use permissions_policy_config::PermissionsPolicyConfig;
 /// Centralized configuration of all Runique middlewares

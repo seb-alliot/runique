@@ -24,7 +24,7 @@ use crate::{
     auth::{
         constants::resource_key::GROUPES,
         current_user::CurrentUser,
-        history::{ActionLog, log_action, redact_sensitive},
+        history::{self, ActionLog, entry_of, insert_rows, redact_sensitive},
         meta::ModelMeta,
         permissions::{group, rank::Rang, rights::ColumnRights},
         user,
@@ -89,6 +89,7 @@ where
         .exec(db)
         .await?;
     let batch = uuid::Uuid::new_v4().to_string();
+    let mut entries = Vec::with_capacity(groups.len());
     for group in &groups {
         let old = names
             .get(&group.responsable_id)
@@ -97,22 +98,18 @@ where
         let summary = serde_json::json!({
             "responsable": { "old": old, "new": actor.username }
         });
-        log_action(
-            db,
-            ActionLog {
-                user_id: copy_pk(&actor.id),
-                username: &actor.username,
-                resource_key: GROUPES,
-                object_pk: &group.id.to_string(),
-                object_repr: &group.nom,
-                action: "transfer",
-                summary: Some(summary.to_string()),
-                batch_id: Some(batch.clone()),
-            },
-        )
-        .await?;
+        entries.push(entry_of(ActionLog {
+            user_id: copy_pk(&actor.id),
+            username: &actor.username,
+            resource_key: GROUPES,
+            object_pk: &group.id.to_string(),
+            object_repr: &group.nom,
+            action: "transfer",
+            summary: Some(summary.to_string()),
+            batch_id: Some(batch.clone()),
+        }));
     }
-    Ok(())
+    insert_rows(db, entries).await
 }
 
 /// The refusal of a change that would leave groups without a working
@@ -303,7 +300,10 @@ where
                 model.try_set(owner, Value::from(copy_pk(&user.id)))?;
             }
             if E::IS_ACCOUNT_TABLE {
-                set_unknown_passwords::<E>(&mut model)?;
+                model = crate::security::password::on_blocking_thread(move || {
+                    set_unknown_passwords::<E>(&mut model).map(|()| model)
+                })
+                .await?;
             }
             missing_required::<E>(&model).map_err(|e| on_fields(form, e))?;
             let lists = list_changes::<E>(form, &rights.columns, RowWrite::Create);
@@ -313,7 +313,7 @@ where
                     .await
                     .map_err(refused)?;
                 E::save_lists(&row, &txn, &lists).await?;
-                trace::<E, _>(&txn, &user, &row, "create", None, None).await?;
+                trace::<E, _>(&txn, &user, &row, "create", None).await?;
                 Ok(txn)
             })
             .await
@@ -378,7 +378,7 @@ where
                     admins_keep_a_dirigeant(&txn).await?;
                 }
                 E::save_lists(&old, &txn, &lists).await?;
-                trace::<E, _>(&txn, &user, &old, "update", summary, None).await?;
+                trace::<E, _>(&txn, &user, &old, "update", summary).await?;
                 Ok((txn, replaced))
             })
             .await
@@ -397,7 +397,7 @@ where
             if at_risk {
                 admins_keep_a_dirigeant(&txn).await?;
             }
-            trace::<E, _>(&txn, &user, &old, "delete", None, None).await?;
+            trace::<E, _>(&txn, &user, &old, "delete", None).await?;
             txn.commit().await
         }
         (SaveAction::Delete, None) => Err(refused(Refusal::new(RefusalReason::NotFound))),
@@ -415,7 +415,8 @@ pub(crate) enum BulkChange<E: ModelMeta> {
 
 /// A grouped action on the rows `ids`, as `user`: all of them or none. Each
 /// row asks the gate for its own proof, each write replays it in its `WHERE`,
-/// each leaves its history row under one batch id. One refusal (a right, a
+/// each leaves its history row under one batch id, the rows inserted together
+/// in the same transaction. One refusal (a right, a
 /// column, a row gone) rolls the whole back, with the gate's one message:
 /// which row said no is never told.
 #[cfg(feature = "admin")]
@@ -462,6 +463,7 @@ where
             let leaves = deactivates::<E>(&model);
             let txn = db.begin().await?;
             let at_risk = may_lose_a_dirigeant::<E, _>(&txn, leaves).await?;
+            let mut entries = Vec::with_capacity(ids.len());
             for (id, proof) in ids.iter().zip(proofs) {
                 let Some(old) = E::find_by_id(id.clone()).one(&txn).await? else {
                     return Err(refused(Refusal::new(RefusalReason::NotFound)));
@@ -471,8 +473,15 @@ where
                 write::update(proof, model.clone(), &txn)
                     .await
                     .map_err(refused)?;
-                trace::<E, _>(&txn, user, &old, "update", summary, Some(&batch)).await?;
+                entries.push(trace_entry::<E>(
+                    user,
+                    &old,
+                    "update",
+                    summary,
+                    Some(&batch),
+                ));
             }
+            insert_rows(&txn, entries).await?;
             if at_risk {
                 admins_keep_a_dirigeant(&txn).await?;
             }
@@ -489,14 +498,16 @@ where
             }
             let txn = db.begin().await?;
             let at_risk = may_lose_a_dirigeant::<E, _>(&txn, true).await?;
+            let mut entries = Vec::with_capacity(ids.len());
             for (id, proof) in ids.iter().zip(proofs) {
                 let Some(old) = E::find_by_id(id.clone()).one(&txn).await? else {
                     return Err(refused(Refusal::new(RefusalReason::NotFound)));
                 };
                 keeps_responsable::<E, _>(&txn, user, &old, true).await?;
                 write::delete(proof, &txn).await.map_err(refused)?;
-                trace::<E, _>(&txn, user, &old, "delete", None, Some(&batch)).await?;
+                entries.push(trace_entry::<E>(user, &old, "delete", None, Some(&batch)));
             }
+            insert_rows(&txn, entries).await?;
             if at_risk {
                 admins_keep_a_dirigeant(&txn).await?;
             }
@@ -636,22 +647,29 @@ async fn trace<E: ModelMeta, C: ConnectionTrait>(
     row: &E::Model,
     action: &str,
     summary: Option<String>,
-    batch_id: Option<&str>,
 ) -> Result<(), DbErr> {
-    log_action(
-        db,
-        ActionLog {
-            user_id: copy_pk(&user.id),
-            username: &user.username,
-            resource_key: E::KEY,
-            object_pk: &key_of::<E>(row),
-            object_repr: &label_of::<E>(row),
-            action,
-            summary,
-            batch_id: batch_id.map(str::to_string),
-        },
-    )
-    .await
+    let entry = trace_entry::<E>(user, row, action, summary, None);
+    history::Entity::insert(entry).exec(db).await.map(|_| ())
+}
+
+/// The history row of `action` on `row`, not written yet.
+fn trace_entry<E: ModelMeta>(
+    user: &CurrentUser,
+    row: &E::Model,
+    action: &str,
+    summary: Option<String>,
+    batch_id: Option<&str>,
+) -> history::ActiveModel {
+    entry_of(ActionLog {
+        user_id: copy_pk(&user.id),
+        username: &user.username,
+        resource_key: E::KEY,
+        object_pk: &key_of::<E>(row),
+        object_repr: &label_of::<E>(row),
+        action,
+        summary,
+        batch_id: batch_id.map(str::to_string),
+    })
 }
 
 #[cfg(all(test, feature = "sqlite"))]
@@ -875,7 +893,7 @@ mod tests {
             }
         }
         form.save_mode = match user {
-            Some(user) => SaveMode::Gated { user },
+            Some(user) => SaveMode::Gated { user: user.into() },
             None => SaveMode::Open,
         };
         if let Some(key) = target {

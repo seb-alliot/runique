@@ -26,6 +26,8 @@
     "csrf_js_tag_not_rendered": "тег csrf.js не отрисован",
     "tera_rendering_failed_development": "отрисовка Tera не удалась в разработке",
     "tera_error_source": "источник ошибки Tera",
-    "failed_initialize_templateloader_development": "не удалось инициализировать TemplateLoader в разработке"
+    "failed_initialize_templateloader_development": "не удалось инициализировать TemplateLoader в разработке",
+    "page_rendered": "страница отрисована",
+    "request_answered": "запрос обработан"
   }
 }

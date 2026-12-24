@@ -25,7 +25,12 @@
     "subprocess_exited": "subprocess : le processus amont s'est arrêté",
     "subprocess_restarting": "subprocess : relance du processus amont ({}/{}) dans {}",
     "subprocess_gave_up": "subprocess : processus amont arrêté définitivement, ses routes répondent 503",
-    "subprocess_killed_at_stop": "subprocess : le processus amont ne s'est pas arrêté en {}, il a été tué"
+    "subprocess_killed_at_stop": "subprocess : le processus amont ne s'est pas arrêté en {}, il a été tué",
+    "csp_active": "Content-Security-Policy appliquée",
+    "csp_source_unusable": "CSP : dans {}, les navigateurs liront mal la source « {} ». Les mots-clés s'écrivent entre guillemets simples ('self'), et chaque source est donnée séparément.",
+    "cors_active": "CORS activé",
+    "cors_origin_refused": "CORS : origine non autorisée",
+    "subprocess_started": "subprocess : processus amont lancé"
   },
   "label": {
     "no_host": "<aucun hôte>",

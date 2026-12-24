@@ -431,7 +431,7 @@ impl<S> RuniqueAppBuilder<S> {
     /// # Example
     /// ```rust,ignore
     /// .middleware(|m| {
-    ///     m.with_csp(true)
+    ///     m.with_csp(|c| c.with_images(|i| i.data(true)))
     ///      .with_session_store(RedisStore::new(client))
     ///      .with_session_duration(Duration::hours(2))
     ///      .add_custom(my_auth_layer)

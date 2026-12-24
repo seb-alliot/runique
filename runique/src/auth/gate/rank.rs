@@ -11,7 +11,7 @@ use crate::{
     auth::{
         constants::resource_key,
         current_user::CurrentUser,
-        history::{ActionLog, log_action},
+        history::{ActionLog, entry_of, insert_rows},
         permissions::{group_rights, rank::Rang},
         user::{self, Column},
     },
@@ -105,25 +105,23 @@ pub(crate) async fn set_rank(
     }
 
     let batch = uuid::Uuid::new_v4().to_string();
+    let mut entries = Vec::with_capacity(targets.len());
     for target in &targets {
         let summary = serde_json::json!({
             "rang": { "old": format!("{:?}", Rang::from(target)), "new": format!("{to:?}") }
         });
-        log_action(
-            &txn,
-            ActionLog {
-                user_id: copy_pk(&actor.id),
-                username: &actor.username,
-                resource_key: resource_key::USERS,
-                object_pk: &target.id.to_string(),
-                object_repr: &target.username,
-                action: "rank",
-                summary: Some(summary.to_string()),
-                batch_id: (targets.len() > 1).then(|| batch.clone()),
-            },
-        )
-        .await?;
+        entries.push(entry_of(ActionLog {
+            user_id: copy_pk(&actor.id),
+            username: &actor.username,
+            resource_key: resource_key::USERS,
+            object_pk: &target.id.to_string(),
+            object_repr: &target.username,
+            action: "rank",
+            summary: Some(summary.to_string()),
+            batch_id: (targets.len() > 1).then(|| batch.clone()),
+        }));
     }
+    insert_rows(&txn, entries).await?;
     txn.commit().await?;
     Ok(given)
 }

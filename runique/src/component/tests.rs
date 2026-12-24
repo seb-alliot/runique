@@ -728,3 +728,88 @@ const HONEYPOT: &str = r##"<link rel="stylesheet" href="/r/css/hp.css"> <div cla
 const FORM_NAME: &str = r##"<input type="hidden" name="runique_form" value="f">"##;
 const ERRORS: &str =
     r##"<link rel="stylesheet" href="/r/css/forms.css"> <div class="form-error">&lt;x&gt;</div>"##;
+
+/// A field that counts its renderings, and fails them all when `broken`.
+#[derive(Clone, Debug)]
+struct Counted {
+    base: crate::forms::config::FieldConfig,
+    rendered: Arc<std::sync::atomic::AtomicUsize>,
+    broken: bool,
+}
+
+impl crate::forms::traits::form_field::FieldAccess for Counted {
+    fn get_field_config(&self) -> &crate::forms::config::FieldConfig {
+        &self.base
+    }
+    fn get_field_config_mut(&mut self) -> &mut crate::forms::config::FieldConfig {
+        &mut self.base
+    }
+}
+
+#[async_trait::async_trait]
+impl FormField for Counted {
+    fn to_value(&self) -> Result<Option<sea_orm::Value>, String> {
+        Ok(None)
+    }
+
+    async fn validate(&mut self) -> bool {
+        true
+    }
+
+    fn render(&self, _tera: &ATera) -> Result<String, String> {
+        self.rendered
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        match self.broken {
+            true => Err("<broken>".to_string()),
+            false => Ok("<i>counted</i>".to_string()),
+        }
+    }
+}
+
+/// What a page gets of a form holding a text field and a counted one, and how
+/// many times the counted one was rendered.
+fn shown_and_counted(broken: bool) -> (serde_json::Value, Forms, usize) {
+    let rendered = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let mut form = Forms::new("token");
+    form.set_renderer(FormRenderer::new(runique()));
+    form.field(&TextField::text("counted"));
+    form.field(&TextField::text("after"));
+    *form.field_mut("counted").unwrap() = Box::new(Counted {
+        base: crate::forms::config::FieldConfig::new("counted", "text", Field::Text),
+        rendered: Arc::clone(&rendered),
+        broken,
+    });
+    // As `Request::form` does: without a name, its hidden field cannot render.
+    form.set_name("f");
+    let shown = serde_json::to_value(&form).unwrap();
+    let count = rendered.load(std::sync::atomic::Ordering::SeqCst);
+    (shown, form, count)
+}
+
+#[test]
+fn a_page_renders_each_field_once_for_the_full_form_and_its_own_tag() {
+    let (shown, form, count) = shown_and_counted(false);
+    assert_eq!(count, 1);
+    assert_eq!(shown["rendered_fields"]["counted"], "<i>counted</i>");
+    let full = shown["html"].as_str().unwrap();
+    assert_eq!(full, form.render().unwrap(), "as rendered on its own");
+    let (counted, after) = (full.find("counted</i>"), full.find(r#"name="after""#));
+    assert!(counted.is_some() && counted < after, "{full}");
+}
+
+/// The full form stops at the field that fails; alone, the others still show.
+#[test]
+fn a_field_that_fails_is_shown_in_its_place_and_leaves_the_others() {
+    let (shown, form, count) = shown_and_counted(true);
+    assert_eq!(count, 1);
+    assert!(form.render().is_err());
+    let full = shown["html"].as_str().unwrap();
+    assert!(
+        full.starts_with("<p style='color:red'>Render error:"),
+        "{full}"
+    );
+    assert!(full.contains("&lt;broken&gt;"), "{full}");
+    let alone = |name: &str| shown["rendered_fields"][name].as_str().unwrap().to_string();
+    assert!(alone("counted").contains("&lt;broken&gt;"));
+    assert!(alone("after").contains(r#"name="after""#));
+}

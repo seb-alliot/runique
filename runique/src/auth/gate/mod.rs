@@ -49,7 +49,7 @@ pub use rights::{Crud, CrudAction, Scope};
 /// just read back, so the gate decides on it and never on `req.user`, which
 /// the handler can change. Only Runique can build one.
 #[derive(Clone, Debug)]
-pub(crate) struct AdminConstraint(pub(crate) CurrentUser);
+pub(crate) struct AdminConstraint(pub(crate) std::sync::Arc<CurrentUser>);
 
 /// Value type of an entity's primary key.
 pub type PkOf<E> = <<E as EntityTrait>::PrimaryKey as PrimaryKeyTrait>::ValueType;

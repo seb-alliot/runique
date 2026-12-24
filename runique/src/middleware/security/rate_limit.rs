@@ -133,13 +133,16 @@ impl RateLimiter {
             Err(p) => p.into_inner(),
         };
         let now = Instant::now();
-        if store
-            .get(key)
-            .is_some_and(|(_, start)| now.duration_since(*start) >= self.window)
-        {
-            store.remove(key);
-        }
-        let entry = store.entry(key.to_string()).or_insert((0, now));
+        // The key is only copied for a client not seen yet.
+        let entry = match store.get_mut(key) {
+            Some(entry) => {
+                if now.duration_since(entry.1) >= self.window {
+                    *entry = (0, now);
+                }
+                entry
+            }
+            None => store.entry(key.to_string()).or_insert((0, now)),
+        };
 
         if entry.0 < self.max_requests {
             entry.0 = entry.0.saturating_add(1);
@@ -303,6 +306,18 @@ mod tests {
         // IPv4 through an IPv6 socket stays one key per address.
         assert_eq!(key("::ffff:203.0.113.7"), "203.0.113.7");
         assert_ne!(key("::ffff:203.0.113.7"), key("::ffff:203.0.113.8"));
+    }
+
+    /// Once the window is over, a client seen before counts from zero again.
+    #[test]
+    fn an_expired_window_gives_the_client_its_allowance_back() {
+        let limiter = RateLimiter::new().max_requests(1).retry_after(60);
+        assert!(limiter.is_allowed("client"));
+        assert!(!limiter.is_allowed("client"));
+        let past = Instant::now().checked_sub(Duration::from_secs(61)).unwrap();
+        limiter.store.lock().unwrap().get_mut("client").unwrap().1 = past;
+        assert!(limiter.is_allowed("client"));
+        assert!(!limiter.is_allowed("client"), "one request, as before");
     }
 
     #[test]

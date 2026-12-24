@@ -3,18 +3,19 @@
 //!
 //! The configuration mirrors the framework module map: one sub-struct per subsystem
 //! (`forms`, `middleware`, `session`, `auth`, `admin`, `db`, `mailer`, `migration`,
-//! `templates`, `errors`, `builder`). Each leaf is an `Option<Level>`; `None` means
+//! `templates`, `errors`, `builder`, `subprocess`). Each leaf is an `Option<Level>`; `None` means
 //! the event is disabled (zero cost).
 use std::{
     ffi::OsStr,
     path::{Path, PathBuf},
-    sync::{Arc, Mutex},
+    sync::{Arc, RwLock},
 };
 
+use tracing::Level;
 use tracing_appender::non_blocking::WorkerGuard;
 use tracing_subscriber::{
-    EnvFilter, Layer, Registry, fmt, fmt::format::FmtSpan, fmt::time::ChronoLocal,
-    layer::SubscriberExt, util::SubscriberInitExt,
+    EnvFilter, Layer, Registry, filter::LevelFilter, fmt, fmt::format::FmtSpan,
+    fmt::time::ChronoLocal, layer::SubscriberExt, util::SubscriberInitExt,
 };
 
 use crate::config::env::{is_debug, is_dev};
@@ -31,6 +32,7 @@ mod middleware;
 mod migration;
 mod output;
 mod session;
+mod subprocess;
 mod templates;
 pub mod trace_ext;
 
@@ -46,8 +48,25 @@ pub use middleware::MiddlewareTracing;
 pub use migration::MigrationTracing;
 pub use output::{LogOutput, LogRecord, LogRotation, LogSink};
 pub use session::SessionTracing;
+pub use subprocess::SubprocessTracing;
 pub use templates::TemplatesTracing;
 pub use trace_ext::TraceResult;
+
+/// A log destination, with the least severe level it gets when it has one.
+#[derive(Debug, Clone)]
+struct Destination {
+    output: LogOutput,
+    level: Option<Level>,
+}
+
+impl From<LogOutput> for Destination {
+    fn from(output: LogOutput) -> Self {
+        Self {
+            output,
+            level: None,
+        }
+    }
+}
 
 /// Unified Runique log configuration: a tree of per-module categories.
 ///
@@ -78,7 +97,7 @@ pub struct RuniqueLog {
     pub auth: Option<AuthTracing>,
     /// Admin panel tracing (auth, crud, list, bulk).
     pub admin: Option<AdminTracing>,
-    /// Database tracing (connect, query).
+    /// Database tracing (connect, query, slow).
     pub db: Option<DbTracing>,
     /// Mailer tracing (email dispatch results).
     pub mailer: Option<MailerTracing>,
@@ -86,14 +105,16 @@ pub struct RuniqueLog {
     pub migration: Option<MigrationTracing>,
     /// Template engine tracing (load, render).
     pub templates: Option<TemplatesTracing>,
-    /// HTTP error-handling tracing (http, render).
+    /// HTTP answers tracing (http, render, request).
     pub errors: Option<ErrorsTracing>,
     /// Builder startup tracing (templates, registry, middleware slots).
     pub builder: Option<BuilderTracing>,
+    /// Tracing of the process started beside the application (feature `subprocess`).
+    pub subprocess: Option<SubprocessTracing>,
 
     /// Log destinations. Empty means a single colored `Stdout` (the default).
     /// Add with [`output`](RuniqueLog::output) to fan out to console + file(s).
-    outputs: Vec<LogOutput>,
+    outputs: Vec<Destination>,
 
     /// When `true`, the application owns the subscriber: Runique installs nothing
     /// (see [`external`](RuniqueLog::external)). Runique still emits its events.
@@ -130,7 +151,28 @@ impl RuniqueLog {
     /// ```
     #[must_use]
     pub fn output(mut self, output: LogOutput) -> Self {
-        self.outputs.push(output);
+        self.outputs.push(output.into());
+        self
+    }
+
+    /// Adds a log destination that only gets the events of `level` and above:
+    /// every event on the console, the errors alone in a file.
+    ///
+    /// It can only narrow: what `RUST_LOG` or
+    /// [`subscriber_level`](RuniqueLog::subscriber_level) leaves out reaches
+    /// no destination.
+    ///
+    /// ```rust,ignore
+    /// .with_log(|l| l
+    ///     .output(LogOutput::stdout())
+    ///     .output_at(LogLevel::ERROR, LogOutput::file("logs/errors.log")))
+    /// ```
+    #[must_use]
+    pub fn output_at(mut self, level: Level, output: LogOutput) -> Self {
+        self.outputs.push(Destination {
+            output,
+            level: Some(level),
+        });
         self
     }
 
@@ -176,8 +218,8 @@ impl RuniqueLog {
     /// set by hand keeps its level; [`manual`](RuniqueLog::manual) skips this.
     ///
     /// - `DEBUG=true`: every channel. The useful ones at `INFO`, the chatty
-    ///   ones at `DEBUG`: each form field **with its value**, each admin
-    ///   request and list. Passwords stay hidden; everything else a visitor
+    ///   ones at `DEBUG`: each form field **with its value**, each request
+    ///   answered, each page rendered, each admin request and list. Passwords stay hidden; everything else a visitor
     ///   types is written to the logs, in production too.
     /// - `RUNIQUE_ENV=dev` without `DEBUG`: the useful ones only (sign-ins,
     ///   refusals, admin writes, HTTP errors, boot).
@@ -232,6 +274,7 @@ impl RuniqueLog {
         let db = self.db.get_or_insert_with(Default::default);
         fill(&mut db.connect, useful);
         fill(&mut db.query, useful);
+        fill(&mut db.slow, useful);
 
         let mailer = self.mailer.get_or_insert_with(Default::default);
         fill(&mut mailer.send, useful);
@@ -243,11 +286,12 @@ impl RuniqueLog {
 
         let templates = self.templates.get_or_insert_with(Default::default);
         fill(&mut templates.load, useful);
-        fill(&mut templates.render, useful);
+        fill(&mut templates.render, chatty);
 
         let errors = self.errors.get_or_insert_with(Default::default);
         fill(&mut errors.http, useful);
         fill(&mut errors.render, useful);
+        fill(&mut errors.request, chatty);
 
         let builder = self.builder.get_or_insert_with(Default::default);
         fill(&mut builder.templates, useful);
@@ -255,6 +299,11 @@ impl RuniqueLog {
         fill(&mut builder.middleware, useful);
         fill(&mut builder.statics, useful);
         fill(&mut builder.routes, useful);
+
+        // Its other channels speak without being asked: filled here, they
+        // would only lose their level.
+        let subprocess = self.subprocess.get_or_insert_with(Default::default);
+        fill(&mut subprocess.spawn, useful);
 
         self
     }
@@ -295,14 +344,14 @@ impl RuniqueLog {
         // Configured outputs, defaulting to a single stdout. The RUNIQUE_LOG_FILE
         // env var adds a file output at runtime (ops override, no recompile).
         let mut outputs = if self.outputs.is_empty() {
-            vec![LogOutput::Stdout]
+            vec![LogOutput::Stdout.into()]
         } else {
             self.outputs.clone()
         };
         if let Ok(path) = std::env::var("RUNIQUE_LOG_FILE")
             && !path.is_empty()
         {
-            outputs.push(LogOutput::file(path));
+            outputs.push(LogOutput::file(path).into());
         }
 
         let (layers, guards) = Self::build_layers(outputs);
@@ -334,7 +383,7 @@ impl RuniqueLog {
     /// be exercised with a thread-local subscriber in tests (the global one can
     /// only be installed once per process).
     fn build_layers(
-        outputs: Vec<LogOutput>,
+        outputs: Vec<impl Into<Destination>>,
     ) -> (
         Vec<Box<dyn Layer<Registry> + Send + Sync>>,
         Vec<WorkerGuard>,
@@ -342,18 +391,15 @@ impl RuniqueLog {
         let mut guards: Vec<WorkerGuard> = Vec::new();
         let mut layers: Vec<Box<dyn Layer<Registry> + Send + Sync>> = Vec::new();
 
-        for output in outputs {
-            match output {
-                LogOutput::Stdout => {
-                    layers.push(
-                        fmt::layer()
-                            // Read by a person: local time, to the second. The
-                            // files keep the offset and the fractions.
-                            .with_timer(ChronoLocal::new("%Y-%m-%d %H:%M:%S".to_owned()))
-                            .with_span_events(FmtSpan::CLOSE)
-                            .boxed(),
-                    );
-                }
+        for destination in outputs {
+            let Destination { output, level } = destination.into();
+            let layer: Box<dyn Layer<Registry> + Send + Sync> = match output {
+                LogOutput::Stdout => fmt::layer()
+                    // Read by a person: local time, to the second. The
+                    // files keep the offset and the fractions.
+                    .with_timer(ChronoLocal::new("%Y-%m-%d %H:%M:%S".to_owned()))
+                    .with_span_events(FmtSpan::CLOSE)
+                    .boxed(),
                 LogOutput::File { path, rotation } => {
                     let dir = path
                         .parent()
@@ -376,15 +422,17 @@ impl RuniqueLog {
                         .with_writer(writer)
                         .with_span_events(FmtSpan::CLOSE);
                     if LogOutput::is_json(&path) {
-                        layers.push(layer.json().boxed());
+                        layer.json().boxed()
                     } else {
-                        layers.push(layer.boxed());
+                        layer.boxed()
                     }
                 }
-                LogOutput::Custom(sink) => {
-                    layers.push(output::SinkLayer::new(sink).boxed());
-                }
-            }
+                LogOutput::Custom(sink) => output::SinkLayer::new(sink).boxed(),
+            };
+            layers.push(match level {
+                Some(level) => layer.with_filter(LevelFilter::from_level(level)).boxed(),
+                None => layer,
+            });
         }
         (layers, guards)
     }
@@ -466,6 +514,13 @@ impl RuniqueLog {
         self
     }
 
+    /// Configures the tracing of the process started beside the application.
+    #[must_use]
+    pub fn subprocess(mut self, f: impl FnOnce(SubprocessTracing) -> SubprocessTracing) -> Self {
+        self.subprocess = Some(f(self.subprocess.take().unwrap_or_default()));
+        self
+    }
+
     /// Enables all categories at `DEBUG` level.
     ///
     /// No effect unless `RUNIQUE_ENV=dev`, so it
@@ -492,15 +547,16 @@ impl RuniqueLog {
             .templates(|t| t.dev())
             .errors(|e| e.dev())
             .builder(|b| b.dev())
+            .subprocess(|s| s.dev())
     }
 }
 
-static LOG_CONFIG: Mutex<Option<Arc<RuniqueLog>>> = Mutex::new(None);
+static LOG_CONFIG: RwLock<Option<Arc<RuniqueLog>>> = RwLock::new(None);
 
 /// Initializes the log configuration, called once during `build()`.
 /// Silent no-op if already initialized.
 pub fn log_init(config: RuniqueLog) {
-    if let Ok(mut guard) = LOG_CONFIG.lock()
+    if let Ok(mut guard) = LOG_CONFIG.write()
         && guard.is_none()
     {
         *guard = Some(Arc::new(config));
@@ -511,27 +567,46 @@ pub fn log_init(config: RuniqueLog) {
 /// Returns an empty config (all disabled) if `log_init` hasn't been called.
 pub fn get_log() -> Arc<RuniqueLog> {
     LOG_CONFIG
-        .lock()
+        .read()
         .ok()
         .and_then(|g| g.as_ref().cloned())
         .unwrap_or_default()
 }
 
+/// Reads one level of the active configuration in place: asked several times
+/// per request, it neither copies the configuration nor makes the other
+/// requests wait. `None` if `log_init` hasn't been called.
+pub(crate) fn configured_level(read: impl FnOnce(&RuniqueLog) -> Option<Level>) -> Option<Level> {
+    LOG_CONFIG
+        .read()
+        .ok()
+        .and_then(|config| config.as_deref().and_then(read))
+}
+
+/// The level of a query that lasted `elapsed` (`db.slow`), `None` when it is
+/// off or the query isn't slow.
+pub(crate) fn slow_query_level(elapsed: std::time::Duration) -> Option<Level> {
+    configured_level(|log| log.db.as_ref().and_then(|db| db.level_of(elapsed)))
+}
+
+/// Whole milliseconds, for a duration written in a log line.
+pub(crate) fn millis(duration: std::time::Duration) -> u64 {
+    u64::try_from(duration.as_millis()).unwrap_or(u64::MAX)
+}
+
 /// The level a log channel is set to, `None` when it is off:
-/// `log_level!(session.store)` reads `get_log().session`, then its `store`.
+/// `log_level!(session.store)` reads the configuration's `session`, then its
+/// `store`.
 macro_rules! log_level {
     ($domain:ident . $channel:ident) => {
-        $crate::log::get_log()
-            .$domain
-            .as_ref()
-            .and_then(|domain| domain.$channel)
+        $crate::log::configured_level(|log| log.$domain.as_ref().and_then(|domain| domain.$channel))
     };
 }
 pub(crate) use log_level;
 
 /// Resets the log configuration. Only call from tests.
 pub fn reset_log_for_test() {
-    if let Ok(mut guard) = LOG_CONFIG.lock() {
+    if let Ok(mut guard) = LOG_CONFIG.write() {
         *guard = None;
     }
 }
@@ -570,6 +645,19 @@ mod tests {
             .output(LogOutput::stdout())
             .output(LogOutput::file("logs/app.json"));
         assert_eq!(log.outputs.len(), 2);
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn a_level_is_read_from_the_active_configuration_only() {
+        reset_log_for_test();
+        assert_eq!(log_level!(session.store), None, "nothing configured");
+        log_init(RuniqueLog::new().session(|s| s.store(Level::WARN)));
+        assert_eq!(log_level!(session.store), Some(Level::WARN));
+        assert_eq!(log_level!(session.cleanup), None, "a channel left out");
+        assert_eq!(log_level!(admin.list), None, "a domain left out");
+        reset_log_for_test();
+        assert_eq!(log_level!(session.store), None);
     }
 
     #[test]
@@ -763,12 +851,102 @@ mod tests {
             [d; 8]
         );
         let db = DbTracing::new().dev();
-        assert_eq!([db.connect, db.query], [d; 2]);
+        assert_eq!([db.connect, db.query, db.slow], [d; 3]);
         let e = ErrorsTracing::new().dev();
-        assert_eq!([e.http, e.render], [d; 2]);
+        assert_eq!([e.http, e.render, e.request], [d; 3]);
         assert_eq!(MailerTracing::new().dev().send, d);
         let s = SessionTracing::new().dev();
         assert_eq!([s.store, s.cleanup, s.exclusive_login], [d; 3]);
+        // The failures of a subprocess keep a level louder than DEBUG.
+        let p = SubprocessTracing::new().dev();
+        assert_eq!(
+            [p.spawn, p.exit, p.restart, p.upstream, p.refused],
+            [d, None, None, None, None]
+        );
+    }
+
+    #[test]
+    fn a_query_is_slow_from_the_limit_on() {
+        use std::time::Duration;
+        let (second, almost) = (Duration::from_secs(1), Duration::from_millis(999));
+        let warn = Some(tracing::Level::WARN);
+        let db = DbTracing::new().slow(tracing::Level::WARN);
+        assert_eq!([db.level_of(second), db.level_of(almost)], [warn, None]);
+        let db = db.slow_after(Duration::from_millis(200));
+        assert_eq!(db.level_of(Duration::from_millis(200)), warn);
+        assert_eq!(db.level_of(Duration::from_millis(199)), None);
+        let off = DbTracing::new().slow_after(Duration::ZERO);
+        assert_eq!(off.level_of(second), None);
+    }
+
+    #[test]
+    fn subprocess_category_keeps_its_levels() {
+        use tracing::Level;
+        let log = RuniqueLog::new()
+            .subprocess(|s| s.spawn(Level::INFO).exit(Level::ERROR))
+            .subprocess(|s| s.restart(Level::DEBUG).upstream(Level::TRACE))
+            .subprocess(|s| s.refused(Level::WARN));
+        let p = log.subprocess.expect("configured");
+        assert_eq!(
+            [p.spawn, p.exit, p.restart, p.upstream, p.refused],
+            [
+                Some(Level::INFO),
+                Some(Level::ERROR),
+                Some(Level::DEBUG),
+                Some(Level::TRACE),
+                Some(Level::WARN)
+            ]
+        );
+    }
+
+    /// `.env` turns the starts on, and leaves alone what already speaks.
+    #[test]
+    fn env_levels_never_quieten_a_subprocess_failure() {
+        let log = RuniqueLog::new().with_env_levels(true, true);
+        let p = log.subprocess.expect("filled");
+        assert_eq!(p.spawn, Some(tracing::Level::INFO));
+        assert_eq!([p.exit, p.restart, p.upstream, p.refused], [None; 4]);
+    }
+
+    /// One line per request and per page: `DEBUG` only.
+    #[test]
+    fn env_levels_keep_the_lines_of_every_request_for_debug() {
+        use tracing::Level;
+        let seen = |debug| {
+            let log = RuniqueLog::new().with_env_levels(true, debug);
+            (
+                log.errors.as_ref().and_then(|e| e.request),
+                log.templates.as_ref().and_then(|t| t.render),
+                log.db.as_ref().and_then(|d| d.slow),
+            )
+        };
+        assert_eq!(seen(false), (None, None, Some(Level::INFO)));
+        assert_eq!(
+            seen(true),
+            (Some(Level::DEBUG), Some(Level::DEBUG), Some(Level::INFO))
+        );
+    }
+
+    #[test]
+    fn an_output_with_a_level_only_gets_what_reaches_it() {
+        let (everything, errors) = (Seen::default(), Seen::default());
+        let log = RuniqueLog::new()
+            .output(LogOutput::sink(everything.clone()))
+            .output_at(tracing::Level::ERROR, LogOutput::sink(errors.clone()));
+        let (layers, guards) = RuniqueLog::build_layers(log.outputs);
+        let subscriber = tracing_subscriber::registry().with(layers);
+        tracing::subscriber::with_default(subscriber, || {
+            tracing::error!("broken");
+            tracing::warn!("odd");
+            tracing::info!("fine");
+        });
+        drop(guards);
+        let messages = |seen: &Seen| -> Vec<String> {
+            let seen = seen.0.lock().unwrap();
+            seen.iter().map(|(_, message)| message.clone()).collect()
+        };
+        assert_eq!(messages(&everything), ["broken", "odd", "fine"]);
+        assert_eq!(messages(&errors), ["broken"]);
     }
 
     #[test]

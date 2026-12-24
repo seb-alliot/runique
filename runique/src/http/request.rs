@@ -1,5 +1,5 @@
 //! `Request`: what a handler receives, and what it renders its template with.
-use std::{str::FromStr, sync::LazyLock};
+use std::{str::FromStr, sync::Arc, time::Instant};
 
 use axum::{
     body::Body,
@@ -21,7 +21,7 @@ use crate::{
         prisme::extractor::{Prisme, csrf_required, prisme_pipeline},
         traits::runique_form::RuniqueForm,
     },
-    http::{og_image::resolve_og_image, url_params::UrlParams},
+    http::url_params::UrlParams,
     middleware::{
         lang::LangRoute,
         security::{anti_bot::HoneypotFieldName, csrf::log_refusal},
@@ -39,12 +39,6 @@ use crate::{
         debug_templates_dirs,
     },
 };
-
-// Read once, on the first request: it never changes while the server runs,
-// and `std::env::var` takes the process-wide environment lock on every call.
-static ICON_IMAGE: LazyLock<String> = LazyLock::new(|| {
-    std::env::var("ICON_IMAGE").unwrap_or("/runique/static/favicon_runique.ico".to_string())
-});
 use tera::Context;
 use tower_sessions::Session;
 use tracing::error;
@@ -85,7 +79,7 @@ pub struct Request {
     pub honeypot: Option<String>,
     /// Inside the admin's constraint, the account its middleware checked:
     /// forms built here save through the gate, as this account.
-    pub(crate) admin_constraint: Option<CurrentUser>,
+    pub(crate) admin_constraint: Option<Arc<CurrentUser>>,
 }
 
 impl Drop for Request {
@@ -137,8 +131,7 @@ where
         let messages = notices.get_all().await;
 
         let mut context = Context::new();
-        context.insert("debug", &engine.config.debug);
-        context.insert("dev", &engine.config.dev);
+        engine.page_defaults.give(&engine.config, &mut context);
         context.insert("lang", current_lang().code());
         // Not handed out yet: `render` says so when the page carries it.
         context.insert(
@@ -148,9 +141,7 @@ where
                 .unwrap_or_else(|_| csrf_token.clone())
                 .as_str(),
         );
-        context.insert("timezone", &engine.config.timezone);
         context.insert("csp_nonce", nonce);
-        context.insert("static_runique", &engine.config.static_files);
         context.insert("messages", &messages);
         if let Some(ref u) = user {
             context.insert("current_user", u);
@@ -162,11 +153,9 @@ where
             .unwrap_or_default();
 
         let public_url = engine.config.server.public_url.as_deref();
-        let ico_image = resolve_og_image(public_url, &ICON_IMAGE);
-        context.insert("icon_image", &ico_image);
-
-        let og_image = resolve_og_image(public_url, &engine.config.static_files.og_image);
-        context.insert("og_image", &og_image);
+        engine
+            .page_defaults
+            .give_images(&engine.config, &mut context);
 
         context.insert("current_path", parts.uri.path());
 
@@ -253,11 +242,8 @@ impl Request {
     pub fn new(engine: AEngine, session: Session, csrf_token: CsrfToken, method: Method) -> Self {
         let mut context = tera::Context::new();
         // The backend cannot be reloaded here because it is shared between requests
-        context.insert("debug", &engine.config.debug);
-        context.insert("dev", &engine.config.dev);
+        engine.page_defaults.give(&engine.config, &mut context);
         context.insert("lang", current_lang().code());
-        context.insert("timezone", &engine.config.timezone);
-        context.insert("static_runique", &engine.config.static_files);
         // Not handed out yet: `render` says so when the page carries it.
         context.insert(
             "csrf_token",
@@ -293,6 +279,7 @@ impl Request {
 
     /// Unique generic rendering to avoid duplication
     pub fn render(&mut self, template: &str) -> AppResult<Response> {
+        let timed = crate::log::log_level!(templates.render).map(|level| (level, Instant::now()));
         let html_result = if self.engine.config.dev {
             // In development, Tera is fully reinitialized with the Loader
             // This applies Regex on {% messages %}, {% form.xxx %}, etc.
@@ -350,6 +337,17 @@ impl Request {
 
         html_result
             .inspect(|html| note_csrf_token_in_page(html, &self.context))
+            .inspect(|_| {
+                if let Some((level, started)) = timed {
+                    crate::runique_log!(
+                        level,
+                        template = template,
+                        duration_ms = crate::log::millis(started.elapsed()),
+                        "{}",
+                        t(runique_i18n::keys::framework::http::log::PAGE_RENDERED)
+                    );
+                }
+            })
             .map(|html| Html(html).into_response())
             .map_err(|e| {
                 AppError::map_tera(
@@ -634,7 +632,7 @@ mod admin_constraint_tests {
         ext.insert(csrf());
         ext.insert(session());
         if let Some(user) = constrained {
-            ext.insert(AdminConstraint(user));
+            ext.insert(AdminConstraint(Arc::new(user)));
         }
         Request::from_request(http, &())
             .await
@@ -669,7 +667,7 @@ mod admin_constraint_tests {
     #[tokio::test]
     async fn a_constrained_request_builds_forms_gated_as_its_account() {
         let mut req = Request::new(engine().await, session(), csrf(), Method::GET);
-        req.admin_constraint = Some(as_rank(7, Rang::Admin));
+        req.admin_constraint = Some(Arc::new(as_rank(7, Rang::Admin)));
         let form = req.form::<ProbeForm>("probe");
         assert_eq!(gated_as(&form.forms().save_mode), Some(pk(7)));
     }
@@ -1030,5 +1028,30 @@ mod csrf_refusal_reason_tests {
         assert!(!logs_contain(&t(REASON_FORM_MISMATCH)));
         assert!(form.forms().force_invalid);
         reset_log_for_test();
+    }
+
+    #[traced_test]
+    #[tokio::test]
+    #[serial_test::serial]
+    async fn a_page_rendered_is_said_when_its_channel_is_on() {
+        use runique_i18n::keys::framework::http::log::PAGE_RENDERED;
+        let conn = sea_orm::Database::connect("sqlite::memory:").await.unwrap();
+        let mut tera = tera::Tera::default();
+        tera.add_raw_template("seen.html", "seen").unwrap();
+        let mut req = Request::new(
+            Arc::new(RuniqueEngine::new(RuniqueConfig::default(), tera, conn)),
+            Session::new(None, Arc::new(MemoryStore::default()), None),
+            CsrfToken("ab".repeat(32)),
+            Method::GET,
+        );
+        reset_log_for_test();
+        assert!(req.render("seen.html").is_ok());
+        assert!(!logs_contain(&t(PAGE_RENDERED)), "off until asked");
+
+        log_init(RuniqueLog::new().templates(|l| l.render(Level::INFO)));
+        assert!(req.render("seen.html").is_ok());
+        reset_log_for_test();
+        assert!(logs_contain(&t(PAGE_RENDERED)));
+        assert!(logs_contain("seen.html"));
     }
 }

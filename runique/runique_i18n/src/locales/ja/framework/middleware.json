@@ -25,7 +25,12 @@
     "subprocess_exited": "subprocess: 上流プロセスが終了しました",
     "subprocess_restarting": "subprocess: 上流プロセスを再起動します ({}/{})、{} 後",
     "subprocess_gave_up": "subprocess: 上流プロセスは完全に停止しました。そのルートは 503 を返します",
-    "subprocess_killed_at_stop": "subprocess: 上流プロセスが {} 以内に停止しなかったため、強制終了しました"
+    "subprocess_killed_at_stop": "subprocess: 上流プロセスが {} 以内に停止しなかったため、強制終了しました",
+    "csp_active": "Content-Security-Policy を適用中",
+    "csp_source_unusable": "CSP: {} のソース「{}」はブラウザーに意図どおり解釈されません。キーワードは単一引用符で囲み（'self'）、ソースは一つずつ指定してください。",
+    "cors_active": "CORS を有効化しました",
+    "cors_origin_refused": "CORS: 許可されていないオリジンです",
+    "subprocess_started": "subprocess: 上流プロセスを起動しました"
   },
   "label": {
     "no_host": "<ホストなし>",

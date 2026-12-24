@@ -12,7 +12,7 @@ use axum::{
     response::Response,
 };
 use runique::{
-    app::{RuniqueApp, staging::TypeScriptStaging},
+    app::{RuniqueApp, staging::SubProcessStaging},
     config::RuniqueConfig,
     errors::BuildError,
 };
@@ -64,7 +64,7 @@ fn script(name: &str, body: &str) -> PathBuf {
 
 async fn build(
     prefix: &str,
-    ts: impl FnOnce(TypeScriptStaging) -> TypeScriptStaging,
+    ts: impl FnOnce(SubProcessStaging) -> SubProcessStaging,
 ) -> Result<RuniqueApp, BuildError> {
     let mut config = RuniqueConfig::from_env();
     config.dev = true;

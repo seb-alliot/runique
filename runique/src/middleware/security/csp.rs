@@ -49,6 +49,12 @@ pub struct SecurityPolicy {
     pub frame_ancestors: Vec<String>,
     pub base_uri: Vec<String>,
     pub form_action: Vec<String>,
+    /// Workers and service workers. Empty: they follow `script-src`.
+    #[serde(default)]
+    pub worker_src: Vec<String>,
+    /// The web app manifest. Empty: it follows `default-src`.
+    #[serde(default)]
+    pub manifest_src: Vec<String>,
     /// Adds the `upgrade-insecure-requests` directive when `true`.
     pub upgrade_insecure_requests: bool,
     /// Sends `Content-Security-Policy-Report-Only`: the browser reports what
@@ -81,6 +87,8 @@ impl Default for SecurityPolicy {
             frame_ancestors: vec!["'none'".into()],
             base_uri: vec!["'self'".into()],
             form_action: vec!["'self'".into()],
+            worker_src: Vec::new(),
+            manifest_src: Vec::new(),
             upgrade_insecure_requests: false,
             report_only: false,
         }
@@ -106,6 +114,8 @@ impl SecurityPolicy {
             frame_ancestors: vec!["'none'".into()],
             base_uri: vec!["'self'".into()],
             form_action: vec!["'self'".into()],
+            worker_src: Vec::new(),
+            manifest_src: Vec::new(),
             upgrade_insecure_requests: true,
             report_only: false,
         }
@@ -131,6 +141,8 @@ impl SecurityPolicy {
             frame_ancestors: vec!["'self'".into()],
             base_uri: vec!["'self'".into()],
             form_action: vec!["'self'".into()],
+            worker_src: Vec::new(),
+            manifest_src: Vec::new(),
             upgrade_insecure_requests: false,
             report_only: false,
         }
@@ -156,68 +168,87 @@ impl SecurityPolicy {
     /// from those directives.
     #[must_use]
     pub fn to_header_value(&self, nonce: Option<&str>) -> String {
-        let mut directives = Vec::new();
-
-        if !self.default_src.is_empty() {
-            directives.push(format!("default-src {}", self.default_src.join(" ")));
-        }
-
-        if !self.script_src.is_empty() {
-            let mut script_sources = self.script_src.clone();
-            if let Some(n) = nonce.filter(|n| !n.is_empty()) {
-                script_sources.push(format!("'nonce-{n}'"));
-                script_sources.retain(|s| s != "'unsafe-inline'");
+        let nonce = nonce.filter(|n| !n.is_empty());
+        let mut header: Vec<String> = Vec::new();
+        for (name, sources) in self.directives() {
+            if sources.is_empty() {
+                continue;
             }
-            directives.push(format!("script-src {}", script_sources.join(" ")));
-        }
-
-        if !self.style_src.is_empty() {
-            let mut style_sources = self.style_src.clone();
-            if let Some(n) = nonce.filter(|n| !n.is_empty()) {
-                style_sources.push(format!("'nonce-{n}'"));
-                style_sources.retain(|s| s != "'unsafe-inline'" && s != "'unsafe-hashes'");
-                // ↑ Also remove 'unsafe-hashes' when nonce is present
+            // What the nonce replaces, in the two directives it is given to.
+            let replaced: &[&str] = match name {
+                "script-src" => &["'unsafe-inline'"],
+                "style-src" => &["'unsafe-inline'", "'unsafe-hashes'"],
+                _ => &[],
+            };
+            let mut directive = name.to_string();
+            for source in sources {
+                if nonce.is_none() || !replaced.contains(&source.as_str()) {
+                    directive.push(' ');
+                    directive.push_str(source);
+                }
             }
-            directives.push(format!("style-src {}", style_sources.join(" ")));
+            if let (Some(nonce), false) = (nonce, replaced.is_empty()) {
+                directive.push_str(&format!(" 'nonce-{nonce}'"));
+            }
+            header.push(directive);
         }
-
-        if !self.img_src.is_empty() {
-            directives.push(format!("img-src {}", self.img_src.join(" ")));
-        }
-        if !self.font_src.is_empty() {
-            directives.push(format!("font-src {}", self.font_src.join(" ")));
-        }
-        if !self.connect_src.is_empty() {
-            directives.push(format!("connect-src {}", self.connect_src.join(" ")));
-        }
-        if !self.object_src.is_empty() {
-            directives.push(format!("object-src {}", self.object_src.join(" ")));
-        }
-        if !self.media_src.is_empty() {
-            directives.push(format!("media-src {}", self.media_src.join(" ")));
-        }
-        if !self.frame_src.is_empty() {
-            directives.push(format!("frame-src {}", self.frame_src.join(" ")));
-        }
-        if !self.frame_ancestors.is_empty() {
-            directives.push(format!(
-                "frame-ancestors {}",
-                self.frame_ancestors.join(" ")
-            ));
-        }
-        if !self.base_uri.is_empty() {
-            directives.push(format!("base-uri {}", self.base_uri.join(" ")));
-        }
-        if !self.form_action.is_empty() {
-            directives.push(format!("form-action {}", self.form_action.join(" ")));
-        }
-
         if self.upgrade_insecure_requests {
-            directives.push("upgrade-insecure-requests".to_string());
+            header.push("upgrade-insecure-requests".to_string());
         }
-
-        directives.join("; ")
+        header.join("; ")
     }
+
+    /// Every directive with its sources, in the order of the header.
+    fn directives(&self) -> [(&'static str, &[String]); 14] {
+        [
+            ("default-src", &self.default_src),
+            ("script-src", &self.script_src),
+            ("style-src", &self.style_src),
+            ("img-src", &self.img_src),
+            ("font-src", &self.font_src),
+            ("connect-src", &self.connect_src),
+            ("object-src", &self.object_src),
+            ("media-src", &self.media_src),
+            ("frame-src", &self.frame_src),
+            ("frame-ancestors", &self.frame_ancestors),
+            ("base-uri", &self.base_uri),
+            ("form-action", &self.form_action),
+            ("worker-src", &self.worker_src),
+            ("manifest-src", &self.manifest_src),
+        ]
+    }
+
+    /// The sources a browser would not read as they were meant, with their
+    /// directive: a keyword without its quotes is taken for a site's name, and
+    /// a separator cuts the policy in two.
+    pub(crate) fn unusable_sources(&self) -> Vec<(&'static str, &str)> {
+        self.directives()
+            .into_iter()
+            .flat_map(|(name, sources)| sources.iter().map(move |s| (name, s.as_str())))
+            .filter(|(_, source)| is_unusable(source))
+            .collect()
+    }
+}
+
+const KEYWORDS: &[&str] = &[
+    "self",
+    "none",
+    "unsafe-inline",
+    "unsafe-eval",
+    "unsafe-hashes",
+    "wasm-unsafe-eval",
+    "strict-dynamic",
+    "report-sample",
+];
+
+fn is_unusable(source: &str) -> bool {
+    KEYWORDS.contains(&source)
+        || ["nonce-", "sha256-", "sha384-", "sha512-"]
+            .iter()
+            .any(|start| source.starts_with(start))
+        || source.contains([';', ','])
+        // Refused in a header: the whole policy would be left out.
+        || !source.chars().all(|c| matches!(c, ' '..='~'))
 }
 
 /// Global security middleware (CSP + miscellaneous headers)
@@ -242,7 +273,10 @@ pub async fn security_headers_middleware(
     let has_own_policy = headers.contains_key(CONTENT_SECURITY_POLICY)
         || headers.contains_key(CONTENT_SECURITY_POLICY_REPORT_ONLY);
     // Use the nonce to build the CSP
-    let csp_value = engine.security.csp.to_header_value(Some(nonce.as_str()));
+    let csp_value = engine
+        .security
+        .csp_header
+        .with_nonce(&engine.security.csp, nonce.as_str());
     if let (false, Ok(header)) = (has_own_policy, HeaderValue::from_str(&csp_value)) {
         let name = if engine.security.csp.report_only {
             CONTENT_SECURITY_POLICY_REPORT_ONLY
@@ -350,4 +384,49 @@ pub async fn https_redirect_middleware(
         crate::runique_log!(level, host = %host, "{}", t(runique_i18n::keys::framework::server::log::HTTPS_REDIRECTED));
     }
     Redirect::permanent(&https_url).into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::SecurityPolicy;
+
+    #[test]
+    fn a_source_browsers_misread_is_named_with_its_directive() {
+        let policy = SecurityPolicy {
+            script_src: vec!["self".into(), "nonce-abc".into(), "'self'".into()],
+            img_src: vec!["https://a.example; script-src *".into(), "data:".into()],
+            font_src: vec!["https://é.example".into()],
+            ..SecurityPolicy::default()
+        };
+        assert_eq!(
+            policy.unusable_sources(),
+            [
+                ("script-src", "self"),
+                ("script-src", "nonce-abc"),
+                ("img-src", "https://a.example; script-src *"),
+                ("font-src", "https://é.example"),
+            ]
+        );
+    }
+
+    #[test]
+    fn the_presets_and_usual_sources_are_all_readable() {
+        let mut usual = SecurityPolicy::default();
+        usual.merge_htmx_hashes();
+        usual.connect_src = [
+            "'self'",
+            "wss://live.example.com",
+            "*.example.com",
+            "http://localhost:3000",
+        ]
+        .map(String::from)
+        .to_vec();
+        for policy in [
+            usual,
+            SecurityPolicy::strict(),
+            SecurityPolicy::permissive(),
+        ] {
+            assert!(policy.unusable_sources().is_empty(), "{policy:?}");
+        }
+    }
 }

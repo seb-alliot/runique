@@ -14,6 +14,10 @@ pub mod label {
     pub const NO_HOST: &str = "framework.middleware.label.no_host";
 }
 pub mod log {
+    pub const CORS_ACTIVE: &str = "framework.middleware.log.cors_active";
+    pub const CORS_ORIGIN_REFUSED: &str = "framework.middleware.log.cors_origin_refused";
+    pub const CSP_ACTIVE: &str = "framework.middleware.log.csp_active";
+    pub const CSP_SOURCE_UNUSABLE: &str = "framework.middleware.log.csp_source_unusable";
     pub const HONEYPOT_FIELD_NAME_INSERT_INTO_SESSION: &str =
         "framework.middleware.log.honeypot_field_name_insert_into_session";
     pub const HOST_REJECTED_NO_HOST_HEADER_URI: &str =
@@ -37,6 +41,7 @@ pub mod log {
     pub const SUBPROCESS_NOT_OWNED: &str = "framework.middleware.log.subprocess_not_owned";
     pub const SUBPROCESS_RESTARTING: &str = "framework.middleware.log.subprocess_restarting";
     pub const SUBPROCESS_SPAWN_FAILED: &str = "framework.middleware.log.subprocess_spawn_failed";
+    pub const SUBPROCESS_STARTED: &str = "framework.middleware.log.subprocess_started";
     pub const SUBPROCESS_TIMEOUT: &str = "framework.middleware.log.subprocess_timeout";
     pub const SUBPROCESS_UNREACHABLE: &str = "framework.middleware.log.subprocess_unreachable";
 }

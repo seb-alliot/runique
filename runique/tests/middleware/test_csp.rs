@@ -429,3 +429,83 @@ fn test_merge_htmx_hashes_adds_each_hash_once() {
     policy.merge_htmx_hashes();
     assert_eq!(policy.style_src.len(), after_one, "no duplicate");
 }
+
+/// The policy a project writes in its own file, on top of the default one.
+fn project_policy(csp: CspConfig) -> CspConfig {
+    csp.report_only(true)
+        .with_images(|i| i.data(true).https(true))
+        .with_fonts(|f| f.data(true).from("https://fonts.gstatic.com"))
+        .with_styles(|s| s.from("https://fonts.googleapis.com"))
+        .with_frames(|f| f.same_site(true))
+}
+
+#[test]
+fn test_a_policy_turned_on_item_by_item_keeps_what_it_does_not_name() {
+    let csp = project_policy(CspConfig::default());
+    assert!(csp.get_policy().report_only);
+    assert_eq!(
+        csp.get_policy().to_header_value(Some("abc")),
+        "default-src 'none'; script-src 'self' 'nonce-abc'; \
+         style-src 'self' https://fonts.googleapis.com 'nonce-abc'; \
+         img-src 'self' data: https:; font-src 'self' data: https://fonts.gstatic.com; \
+         connect-src 'self'; object-src 'none'; media-src 'self'; frame-src 'self'; \
+         frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+    );
+}
+
+/// Each `with_*` method changes its own directive and no other.
+#[test]
+fn test_each_theme_changes_its_own_directive() {
+    type Theme = fn(CspConfig) -> CspConfig;
+    const SITE: &str = "https://only.example.com";
+    let themes: [(&str, Theme); 14] = [
+        ("default-src", |c| c.with_default_src(|s| s.from(SITE))),
+        ("script-src", |c| c.with_scripts(|s| s.from(SITE))),
+        ("style-src", |c| c.with_styles(|s| s.from(SITE))),
+        ("img-src", |c| c.with_images(|s| s.from(SITE))),
+        ("font-src", |c| c.with_fonts(|s| s.from(SITE))),
+        ("connect-src", |c| c.with_connect(|s| s.from(SITE))),
+        ("media-src", |c| c.with_media(|s| s.from(SITE))),
+        ("frame-src", |c| c.with_frames(|s| s.from(SITE))),
+        ("frame-ancestors", |c| {
+            c.with_frame_ancestors(|s| s.from(SITE))
+        }),
+        ("object-src", |c| c.with_objects(|s| s.from(SITE))),
+        ("worker-src", |c| c.with_workers(|s| s.from(SITE))),
+        ("manifest-src", |c| c.with_manifest(|s| s.from(SITE))),
+        ("base-uri", |c| c.with_base_uri(|s| s.from(SITE))),
+        ("form-action", |c| c.with_form_action(|s| s.from(SITE))),
+    ];
+    for (directive, theme) in themes {
+        let header = theme(CspConfig::default())
+            .get_policy()
+            .to_header_value(None);
+        let changed: Vec<&str> = header.split("; ").filter(|d| d.contains(SITE)).collect();
+        assert_eq!(changed.len(), 1, "{directive}: {header}");
+        assert!(changed[0].starts_with(&format!("{directive} ")), "{header}");
+    }
+}
+
+/// The presets are untouched, and serve as a start for the themes.
+#[test]
+fn test_the_presets_stay_as_they_were() {
+    assert_eq!(
+        SecurityPolicy::strict().to_header_value(None),
+        "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; \
+         font-src 'self'; connect-src 'self'; object-src 'none'; media-src 'self'; \
+         frame-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; \
+         upgrade-insecure-requests"
+    );
+    assert_eq!(
+        SecurityPolicy::permissive().to_header_value(None),
+        "default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; \
+         style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; \
+         connect-src 'self'; object-src 'self'; media-src 'self' https:; frame-src 'self'; \
+         frame-ancestors 'self'; base-uri 'self'; form-action 'self'"
+    );
+    let strict = CspConfig::default()
+        .policy(SecurityPolicy::strict())
+        .with_images(|i| i.data(true));
+    assert_eq!(strict.get_policy().img_src, ["'self'", "data:"]);
+    assert!(strict.get_policy().upgrade_insecure_requests);
+}

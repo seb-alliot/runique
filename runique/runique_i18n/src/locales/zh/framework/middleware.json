@@ -25,7 +25,12 @@
     "subprocess_exited": "subprocess：上游进程已退出",
     "subprocess_restarting": "subprocess：重启上游进程（{}/{}），{} 后",
     "subprocess_gave_up": "subprocess：上游进程已永久停止，其路由返回 503",
-    "subprocess_killed_at_stop": "subprocess：上游进程未在 {} 内停止，已强制结束"
+    "subprocess_killed_at_stop": "subprocess：上游进程未在 {} 内停止，已强制结束",
+    "csp_active": "Content-Security-Policy 已生效",
+    "csp_source_unusable": "CSP：浏览器无法按预期解析 {} 中的来源“{}”。关键字需用单引号括起（'self'），每个来源需单独填写。",
+    "cors_active": "CORS 已启用",
+    "cors_origin_refused": "CORS：来源未被允许",
+    "subprocess_started": "subprocess：上游进程已启动"
   },
   "label": {
     "no_host": "<无主机>",

@@ -349,10 +349,10 @@ pub trait FormField: FieldAccess + DynClone + std::fmt::Debug + Send + Sync {
     }
 
     fn to_json_attributes(&self) -> Value {
-        let attrs: Vec<(&String, &String)> =
-            self.get_field_config().html_attributes.iter().collect();
-        let map: Map<String, Value> = attrs
-            .into_iter()
+        let map: Map<String, Value> = self
+            .get_field_config()
+            .html_attributes
+            .iter()
             .map(|(k, v)| (k.clone(), Value::String(v.clone())))
             .collect();
         Value::Object(map)

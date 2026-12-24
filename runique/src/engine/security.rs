@@ -1,6 +1,9 @@
 //! `SecurityPolicies`: what the security middlewares read from the engine.
-use crate::utils::aliases::{
-    ACsrfExemptPath, APermissionsPolicy, ASecurityCsp, ASecurityHosts, ATrustedProxies,
+use crate::{
+    middleware::security::csp_header::CspHeader,
+    utils::aliases::{
+        ACsrfExemptPath, APermissionsPolicy, ASecurityCsp, ASecurityHosts, ATrustedProxies,
+    },
 };
 
 /// The security policies built once at startup and read on every request.
@@ -16,4 +19,7 @@ pub struct SecurityPolicies {
     pub permissions_policy: APermissionsPolicy,
     /// Trusted proxy IPs/CIDRs for real client IP extraction.
     pub trusted_proxies: ATrustedProxies,
+    /// The policy's header, prepared by the first response.
+    #[doc(hidden)]
+    pub csp_header: CspHeader,
 }

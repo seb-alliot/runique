@@ -48,6 +48,7 @@ pub(super) fn named_request(
         },
         sessions: SessionStores::default(),
         extensions: std::collections::HashMap::new(),
+        page_defaults: Default::default(),
     });
     let session = Session::new(None, Arc::new(MemoryStore::default()), None);
     let mut req = Request::new(

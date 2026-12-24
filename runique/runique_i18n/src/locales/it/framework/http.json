@@ -26,6 +26,8 @@
     "csrf_js_tag_not_rendered": "tag csrf.js non renderizzato",
     "tera_rendering_failed_development": "rendering Tera non riuscito in sviluppo",
     "tera_error_source": "origine dell'errore Tera",
-    "failed_initialize_templateloader_development": "inizializzazione di TemplateLoader in sviluppo non riuscita"
+    "failed_initialize_templateloader_development": "inizializzazione di TemplateLoader in sviluppo non riuscita",
+    "page_rendered": "pagina renderizzata",
+    "request_answered": "richiesta evasa"
   }
 }

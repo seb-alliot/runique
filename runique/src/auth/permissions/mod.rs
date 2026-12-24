@@ -121,7 +121,7 @@ impl Permission {
 /// (`colonne = ''`) gives the table rights, each column row joins that
 /// table's `colonnes`. Column rows without a table row give nothing: the
 /// table rights stay false, and a column is only read under its table right.
-fn assemble(rows: impl IntoIterator<Item = group_rights::Model>) -> Vec<Permission> {
+fn assemble<'a>(rows: impl IntoIterator<Item = &'a group_rights::Model>) -> Vec<Permission> {
     let mut perms: Vec<Permission> = Vec::new();
     for m in rows {
         let i = match perms.iter().position(|p| p.resource_key == m.resource_key) {
@@ -142,7 +142,7 @@ fn assemble(rows: impl IntoIterator<Item = group_rights::Model>) -> Vec<Permissi
             p.can_delete_own = m.can_delete_own;
         } else {
             p.colonnes.push(ColumnRight {
-                colonne: m.colonne,
+                colonne: m.colonne.clone(),
                 can_read: m.can_read,
                 can_create: m.can_create,
                 can_update: m.can_update,
@@ -157,13 +157,13 @@ fn assemble(rows: impl IntoIterator<Item = group_rights::Model>) -> Vec<Permissi
 /// left with no right dropped with its columns. The rows to write back, as
 /// the group's.
 #[cfg(feature = "admin")]
-pub(crate) fn group_rows_within(
+pub(crate) fn group_rows_within<'a>(
     groupe_id: i32,
-    rows: Vec<group_rights::Model>,
+    rows: impl IntoIterator<Item = &'a group_rights::Model>,
     holder: &[group_rights::Model],
 ) -> Vec<group_rights::ActiveModel> {
     use sea_orm::Set;
-    let holder = assemble(holder.iter().cloned());
+    let holder = assemble(holder);
     let row = |key: &str, colonne: &str| group_rights::ActiveModel {
         groupe_id: Set(Some(groupe_id)),
         user_id: Set(None),
@@ -328,14 +328,12 @@ pub async fn pull_groupes_db<C: ConnectionTrait>(db: &C, user_id: Pk) -> Vec<Gro
 
     rows.into_iter()
         .map(|(id, nom, is_staff, responsable, su, di, ad)| {
-            let mut permissions =
-                assemble(droits.iter().filter(|m| m.groupe_id == Some(id)).cloned());
+            let mut permissions = assemble(droits.iter().filter(|m| m.groupe_id == Some(id)));
             if Rang::of(su, di, ad) == Rang::Admin {
                 let grid = assemble(
                     droits
                         .iter()
-                        .filter(|m| m.user_id.as_ref() == Some(&responsable))
-                        .cloned(),
+                        .filter(|m| m.user_id.as_ref() == Some(&responsable)),
                 );
                 permissions = permissions
                     .iter()
@@ -377,7 +375,7 @@ pub async fn pull_droits_compte<C: ConnectionTrait>(db: &C, user_id: Pk) -> Vec<
         .all(db)
         .await
     {
-        Ok(rows) => assemble(rows),
+        Ok(rows) => assemble(&rows),
         Err(e) => {
             tracing::error!(user_id = %user_id, error = %e, "{}", crate::translation::t(runique_i18n::keys::framework::auth::log::LOADING_ACCOUNT_RIGHTS_FAILED_NO_RIGHTS));
             Vec::new()
@@ -606,7 +604,7 @@ mod tests {
         use sea_orm::Set;
         let holder = [right_row("", every_right)];
         for (i, set) in TABLE_RIGHTS.into_iter().enumerate() {
-            let kept = group_rows_within(7, vec![right_row("", set)], &holder);
+            let kept = group_rows_within(7, &[right_row("", set)], &holder);
             assert_eq!(kept.len(), 1, "right {i}");
             let mut alone = [false; 7];
             alone[i] = true;
@@ -621,7 +619,7 @@ mod tests {
     #[test]
     fn a_column_left_with_a_single_right_is_kept_and_one_with_none_is_dropped() {
         use sea_orm::Set;
-        let rows = vec![
+        let rows = [
             right_row("", |r| r.can_read = true),
             right_row("read", |r| r.can_read = true),
             right_row("created", |r| r.can_create = true),
@@ -629,7 +627,7 @@ mod tests {
             right_row("none", |_| {}),
         ];
         let holder = ["", "read", "created", "updated", "none"].map(|c| right_row(c, every_right));
-        let kept = group_rows_within(7, rows, &holder);
+        let kept = group_rows_within(7, &rows, &holder);
         let columns: Vec<(String, [bool; 3])> = kept[1..]
             .iter()
             .map(|row| {

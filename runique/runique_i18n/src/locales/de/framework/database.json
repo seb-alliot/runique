@@ -30,6 +30,7 @@
     "database_connected_successfully": "Datenbank erfolgreich verbunden ({})",
     "database_connection_failed": "Datenbankverbindung fehlgeschlagen",
     "engine": "Engine: {}",
-    "url": "URL: {}"
+    "url": "URL: {}",
+    "slow_query": "langsame Abfrage"
   }
 }

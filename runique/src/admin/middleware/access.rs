@@ -15,15 +15,13 @@ use tracing::Level;
 use crate::{
     admin::router::routes::AdminState,
     auth::{
-        BuiltinUserEntity,
         current_user::CurrentUser,
-        permissions::{load_rights, rank::Rang},
-        session::{get_user_id, logout, session_is_current},
-        user_trait::RuniqueUser,
+        permissions::load_rights,
+        session::{get_user_id, logout},
     },
     flash::extractor::Message,
-    http::RequestExtensions,
     log::TraceResult,
+    middleware::session::{AccountRead, read_account},
     schema::pk::{Pk, copy_pk},
     translation::t,
     utils::aliases::AEngine,
@@ -76,7 +74,7 @@ pub(crate) async fn admin_access(
     let mut request = request;
     request
         .extensions_mut()
-        .insert(crate::auth::gate::AdminConstraint(user));
+        .insert(crate::auth::gate::AdminConstraint(Arc::new(user)));
     next.run(request).await
 }
 
@@ -95,6 +93,7 @@ pub(crate) async fn load_admin_user(
     // The app-wide auth middleware already put a `CurrentUser` built from the
     // session — the very copy this middleware exists to replace.
     request.extensions_mut().remove::<CurrentUser>();
+    let read = request.extensions_mut().remove::<AccountRead>();
     // Nobody signed in: an anonymous session of the site stays as it is
     // (`login` renews its id at sign-in).
     let Some(user_id) = get_user_id(&session).await else {
@@ -106,15 +105,13 @@ pub(crate) async fn load_admin_user(
 
     // Staff access comes from the groups: the account alone can't decide, so
     // the user is built first and judged after.
-    let account = match fresh_user(&engine, &session, copy_pk(&user_id)).await {
+    let account = match fresh_user(&engine, &session, copy_pk(&user_id), read).await {
         Ok(account) => account,
         Err(error) => return account_not_read(user_id, &error),
     };
     match account {
         Some(current_user) if current_user.can_access_admin() => {
-            RequestExtensions::new()
-                .with_current_user(current_user)
-                .inject_request(&mut request);
+            request.extensions_mut().insert(current_user);
         }
         // A valid account of the site without admin access, the login page
         // included: back to the site, its session left open.
@@ -148,32 +145,21 @@ pub(crate) async fn load_admin_user(
     next.run(request).await
 }
 
-/// The account behind `user_id` as the database knows it now, with its
-/// rights; `None` once it is gone, may no longer sign in, or `session` is
-/// outdated. Checked here too: if the auth middleware couldn't close the
-/// session, its `user_id` is still there.
-/// `Ok(None)`: the account is gone, may no longer sign in, or its session is
-/// outdated. `Err`: the database didn't answer, which says nothing about it.
+/// The account behind `user_id` with its rights: `read`, the one the auth
+/// middleware just read for this request, else read here (`read_account`: the
+/// middleware may have found it refused without being able to close its session).
 async fn fresh_user(
     engine: &AEngine,
     session: &Session,
     user_id: Pk,
+    read: Option<AccountRead>,
 ) -> Result<Option<CurrentUser>, DbErr> {
-    let account = BuiltinUserEntity::lookup_by_id(&engine.db, user_id)
-        .await?
-        .filter(RuniqueUser::can_sign_in);
-    let Some(account) = account else {
-        return Ok(None);
+    let account = match read.filter(|read| read.0.id == user_id) {
+        Some(AccountRead(account)) => Some(account),
+        None => read_account(engine, session, user_id).await?,
     };
-    if !session_is_current(session, &account).await {
+    let Some(mut user) = account else {
         return Ok(None);
-    }
-    let mut user = CurrentUser {
-        id: copy_pk(&account.id),
-        rang: Rang::from(&account),
-        username: account.username,
-        groupes: Vec::new(),
-        droits: Vec::new(),
     };
     load_rights(&engine.db, &mut user).await;
     Ok(Some(user))
@@ -207,10 +193,11 @@ pub(crate) async fn declared_route_access(
     next: Next,
 ) -> Response {
     request.extensions_mut().remove::<CurrentUser>();
+    let read = request.extensions_mut().remove::<AccountRead>();
     let engine = request.extensions().get::<AEngine>().cloned();
     let user = match (get_user_id(&session).await, engine) {
         (Some(user_id), Some(engine)) => {
-            match fresh_user(&engine, &session, copy_pk(&user_id)).await {
+            match fresh_user(&engine, &session, copy_pk(&user_id), read).await {
                 Ok(user) => user,
                 Err(error) => return account_not_read(user_id, &error),
             }
@@ -221,10 +208,8 @@ pub(crate) async fn declared_route_access(
         Some(user) if user.can_access_admin() => {
             request
                 .extensions_mut()
-                .insert(crate::auth::gate::AdminConstraint(user.clone()));
-            RequestExtensions::new()
-                .with_current_user(user)
-                .inject_request(&mut request);
+                .insert(crate::auth::gate::AdminConstraint(Arc::new(user.clone())));
+            request.extensions_mut().insert(user);
             next.run(request).await
         }
         Some(user) => {
@@ -549,17 +534,19 @@ mod declared_route_constraint_tests {
     use tower::ServiceExt;
     use tower_sessions::{MemoryStore, Session};
 
-    use super::declared_route_access;
+    use super::{declared_route_access, fresh_user};
     use crate::{
         admin::router::routes::AdminState,
         auth::{
             constants::SESSION_USER_ID_KEY,
             current_user::CurrentUser,
             gate::{AdminConstraint, test_support::fixtures::pk},
+            permissions::rank::Rang,
             user,
         },
         config::RuniqueConfig,
         engine::RuniqueEngine,
+        middleware::session::{AccountRead, auth_middleware},
         schema::Pk,
         utils::aliases::AEngine,
     };
@@ -615,6 +602,55 @@ mod declared_route_constraint_tests {
             (None, None) => "none".to_string(),
             _ => "mismatch".to_string(),
         }
+    }
+
+    fn account(id: Pk, username: &str) -> CurrentUser {
+        CurrentUser {
+            id,
+            username: username.into(),
+            rang: Rang::Admin,
+            groupes: Vec::new(),
+            droits: Vec::new(),
+        }
+    }
+
+    /// The auth middleware's reading serves the admin too: no second lookup.
+    /// An account that isn't the session's is never taken.
+    #[tokio::test]
+    async fn the_account_already_read_for_the_request_is_not_read_again() {
+        let engine = engine().await;
+        let session = Session::new(None, Arc::new(MemoryStore::default()), None);
+        let name = |user: Option<CurrentUser>| user.map(|u| u.username);
+
+        let read = AccountRead(account(pk(9), "not in the table"));
+        let user = fresh_user(&engine, &session, pk(9), Some(read)).await;
+        assert_eq!(name(user.unwrap()).as_deref(), Some("not in the table"));
+
+        let read = AccountRead(account(pk(9), "someone else"));
+        let user = fresh_user(&engine, &session, pk(1), Some(read)).await;
+        assert_eq!(name(user.unwrap()).as_deref(), Some("alice"));
+
+        let user = fresh_user(&engine, &session, pk(9), None).await;
+        assert_eq!(name(user.unwrap()), None);
+    }
+
+    #[tokio::test]
+    async fn the_auth_middleware_hands_over_the_account_it_read() {
+        let engine = engine().await;
+        let session = Session::new(None, Arc::new(MemoryStore::default()), None);
+        session.insert(SESSION_USER_ID_KEY, pk(2)).await.unwrap();
+        let read = |req: Request| async move {
+            let read = req.extensions().get::<AccountRead>();
+            read.map_or("none".to_string(), |read| read.0.username.clone())
+        };
+        let app = Router::new()
+            .route("/page", get(read))
+            .layer(middleware::from_fn(auth_middleware));
+        let mut req = Request::builder().uri("/page").body(Body::empty()).unwrap();
+        req.extensions_mut().insert(engine);
+        req.extensions_mut().insert(session);
+        let resp = app.oneshot(req).await.unwrap();
+        assert_eq!(crate::utils::response_text(resp).await, "bob");
     }
 
     async fn call(engine: AEngine, signed_in: Option<Pk>) -> (StatusCode, String) {

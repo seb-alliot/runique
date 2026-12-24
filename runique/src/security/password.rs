@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     forms::FormField,
-    translation::{t, tf},
+    translation::{current_lang, t, tf, with_lang},
 };
 
 /// A password hashing algorithm: every one Runique hashes, verifies and
@@ -683,6 +683,8 @@ impl PasswordService {
 
 use std::sync::OnceLock;
 
+use tokio::sync::Semaphore;
+
 /// Global password configuration, set once via [`password_init`] and read by
 /// [`password_get`] and the free-standing [`hash`]/[`verify`] helpers.
 pub static PASSWORD_CONFIG: OnceLock<PasswordConfig> = OnceLock::new();
@@ -778,6 +780,37 @@ pub fn unusable_hash() -> String {
 /// [`password_init`] was never called.
 pub fn password_get() -> PasswordConfig {
     PASSWORD_CONFIG.get_or_init(PasswordConfig::auto).clone()
+}
+
+/// How many passwords are hashed or checked at once: one per core. Each one
+/// keeps a core busy and holds megabytes of memory, and the threads for
+/// blocking work go up to several hundred.
+static PASSWORD_SLOTS: LazyLock<Arc<Semaphore>> = LazyLock::new(|| {
+    let cores = std::thread::available_parallelism().map_or(1, usize::from);
+    Arc::new(Semaphore::new(cores))
+});
+
+/// Runs `work`, a password hashed or checked, on a thread for blocking work:
+/// it takes tens of milliseconds, during which a server thread would answer
+/// nobody else. The messages keep the visitor's language, the logs the
+/// request's span.
+pub(crate) async fn on_blocking_thread<T: Send + 'static>(
+    work: impl FnOnce() -> T + Send + 'static,
+) -> T {
+    // Held by the work, not by the request: a visitor who leaves doesn't stop
+    // a hash already started. Never closed, so always obtained.
+    let slot = Arc::clone(&PASSWORD_SLOTS).acquire_owned().await.ok();
+    let (lang, span) = (current_lang(), tracing::Span::current());
+    let done = tokio::task::spawn_blocking(move || {
+        let _slot = slot;
+        let work = with_lang(lang, async move { span.in_scope(work) });
+        tokio::runtime::Handle::current().block_on(work)
+    });
+    match done.await {
+        Ok(result) => result,
+        // As if `work` had panicked here: the request ends in a 500.
+        Err(error) => std::panic::resume_unwind(error.into_panic()),
+    }
 }
 
 /// Hashes `password` using the globally configured [`PasswordConfig`];
@@ -1286,5 +1319,64 @@ mod algorithm_trait_tests {
         let delegated = PasswordService::new(PasswordConfig::Delegated(External::GoogleOAuth));
         assert!(delegated.is_already_hashed("$2b$12$abc"));
         assert!(!delegated.is_already_hashed("secret"));
+    }
+}
+
+#[cfg(test)]
+mod blocking_thread_tests {
+    use std::{
+        sync::atomic::{AtomicUsize, Ordering},
+        time::Duration,
+    };
+
+    use super::*;
+    use crate::translation::Lang;
+
+    #[tokio::test]
+    async fn the_work_leaves_the_server_thread_and_keeps_the_language() {
+        let server = std::thread::current().id();
+        for lang in [Lang::Fr, Lang::De] {
+            let (thread, seen) = with_lang(
+                lang,
+                on_blocking_thread(|| (std::thread::current().id(), current_lang())),
+            )
+            .await;
+            assert_ne!(thread, server);
+            assert_eq!(seen, lang);
+        }
+    }
+
+    #[tokio::test]
+    async fn a_work_that_panics_panics_in_the_request_and_gives_its_slot_back() {
+        let failing = tokio::spawn(on_blocking_thread(|| -> () { panic!("bad hasher") }));
+        let error = failing.await.unwrap_err();
+        assert_eq!(
+            error.into_panic().downcast_ref::<&str>(),
+            Some(&"bad hasher")
+        );
+        let cores = std::thread::available_parallelism().unwrap().get();
+        for _ in 0..=cores {
+            assert_eq!(on_blocking_thread(|| 1).await, 1);
+        }
+    }
+
+    #[tokio::test]
+    async fn no_more_works_at_once_than_cores() {
+        let cores = std::thread::available_parallelism().unwrap().get();
+        let (running, most) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)));
+        let works = (0..cores * 3).map(|_| {
+            let (running, most) = (Arc::clone(&running), Arc::clone(&most));
+            tokio::spawn(on_blocking_thread(move || {
+                let now = running.fetch_add(1, Ordering::SeqCst) + 1;
+                most.fetch_max(now, Ordering::SeqCst);
+                std::thread::sleep(Duration::from_millis(20));
+                running.fetch_sub(1, Ordering::SeqCst);
+            }))
+        });
+        for work in works.collect::<Vec<_>>() {
+            work.await.unwrap();
+        }
+        let most = most.load(Ordering::SeqCst);
+        assert!((1..=cores).contains(&most), "{most} at once, {cores} cores");
     }
 }

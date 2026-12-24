@@ -26,6 +26,8 @@
     "csrf_js_tag_not_rendered": "balise csrf.js non rendue",
     "tera_rendering_failed_development": "échec du rendu Tera en développement",
     "tera_error_source": "source de l'erreur Tera",
-    "failed_initialize_templateloader_development": "échec de l'initialisation de TemplateLoader en développement"
+    "failed_initialize_templateloader_development": "échec de l'initialisation de TemplateLoader en développement",
+    "page_rendered": "page rendue",
+    "request_answered": "requête traitée"
   }
 }

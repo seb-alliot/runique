@@ -1,3 +1,8 @@
+//! CORS configuration passed via closure to the builder.
+use axum::http::{HeaderValue, header::HOST, request::Parts};
+
+use crate::{middleware::errors::error::redact_sensitive_path, translation::t};
+
 /// CORS configuration passed via closure to `.with_cors(|c| { ... })`.
 ///
 /// Disabled by default: configure origins explicitly.
@@ -54,11 +59,22 @@ impl CorsConfig {
         self.origins.iter().any(|o| o == "*")
     }
 
+    /// Says what is allowed, once at startup (`middleware.cors`).
+    pub(crate) fn log_active(&self) {
+        if let Some(level) = crate::log::log_level!(middleware.cors) {
+            crate::runique_log!(
+                level,
+                origins = %self.origins.join(", "),
+                credentials = self.allow_credentials,
+                "{}", t(runique_i18n::keys::framework::middleware::log::CORS_ACTIVE)
+            );
+        }
+    }
+
     /// The tower-http layer this configuration describes.
     pub(crate) fn layer(&self) -> tower_http::cors::CorsLayer {
         use std::time::Duration;
 
-        use axum::http::HeaderValue;
         use tower_http::cors::{AllowHeaders, AllowMethods, AllowOrigin, Any, CorsLayer};
 
         let max_age = Duration::from_secs(if self.max_age_secs > 0 {
@@ -91,10 +107,120 @@ impl CorsConfig {
             (AllowMethods::from(Any), AllowHeaders::from(Any))
         };
         CorsLayer::new()
-            .allow_origin(AllowOrigin::list(origins))
+            .allow_origin(AllowOrigin::predicate(move |origin, request| {
+                let allowed = origins.contains(origin);
+                if !allowed {
+                    log_refused_origin(origin, request);
+                }
+                allowed
+            }))
             .allow_methods(methods)
             .allow_headers(headers)
             .allow_credentials(self.allow_credentials)
             .max_age(max_age)
+    }
+}
+
+/// Says which origin was refused (`middleware.cors`). The site's own forms
+/// send an `Origin` too: they are no other site's request.
+fn log_refused_origin(origin: &HeaderValue, request: &Parts) {
+    let Some(level) = crate::log::log_level!(middleware.cors) else {
+        return;
+    };
+    let own_host = request
+        .headers
+        .get(HOST)
+        .and_then(|host| host.to_str().ok())
+        .or_else(|| request.uri.authority().map(|authority| authority.as_str()));
+    let asking_host = origin
+        .to_str()
+        .ok()
+        .and_then(|origin| origin.split_once("://"))
+        .map(|(_, host)| host);
+    if own_host.is_some() && own_host == asking_host {
+        return;
+    }
+    crate::runique_log!(
+        level,
+        origin = ?origin,
+        method = %request.method,
+        path = %redact_sensitive_path(request.uri.path()),
+        "{}", t(runique_i18n::keys::framework::middleware::log::CORS_ORIGIN_REFUSED)
+    );
+}
+
+#[cfg(test)]
+mod tests {
+    use axum::http::{HeaderValue, Request, request::Parts};
+    use serial_test::serial;
+    use tracing::Level;
+    use tracing_test::traced_test;
+
+    use super::{CorsConfig, log_refused_origin};
+    use crate::{
+        log::{RuniqueLog, log_init, reset_log_for_test},
+        translation::t,
+    };
+    use runique_i18n::keys::framework::middleware::log::{CORS_ACTIVE, CORS_ORIGIN_REFUSED};
+
+    fn request_to(host: &str) -> Parts {
+        Request::builder()
+            .uri("/reset/secret-token")
+            .header("host", host)
+            .body(())
+            .unwrap()
+            .into_parts()
+            .0
+    }
+
+    fn log_cors() {
+        reset_log_for_test();
+        log_init(RuniqueLog::new().middleware(|m| m.cors(Level::INFO)));
+    }
+
+    #[traced_test]
+    #[test]
+    #[serial]
+    fn a_refused_origin_is_said_without_the_secrets_of_the_path() {
+        log_cors();
+        let origin = HeaderValue::from_static("https://evil.example");
+        log_refused_origin(&origin, &request_to("app.example"));
+        reset_log_for_test();
+        assert!(logs_contain(&t(CORS_ORIGIN_REFUSED)));
+        assert!(logs_contain("https://evil.example"));
+        assert!(!logs_contain("secret-token"));
+    }
+
+    #[traced_test]
+    #[test]
+    #[serial]
+    fn the_site_s_own_forms_and_a_channel_left_off_say_nothing() {
+        log_cors();
+        let own = HeaderValue::from_static("https://app.example");
+        log_refused_origin(&own, &request_to("app.example"));
+        reset_log_for_test();
+        let other = HeaderValue::from_static("https://evil.example");
+        log_refused_origin(&other, &request_to("app.example"));
+        CorsConfig::default()
+            .origin("https://app.example")
+            .log_active();
+        assert!(!logs_contain(&t(CORS_ORIGIN_REFUSED)));
+        assert!(!logs_contain(&t(CORS_ACTIVE)));
+    }
+
+    #[traced_test]
+    #[test]
+    #[serial]
+    fn the_allowed_origins_are_said_at_startup() {
+        log_cors();
+        CorsConfig::default()
+            .origin("https://a.example")
+            .origin("https://b.example")
+            .allow_credentials(true)
+            .log_active();
+        reset_log_for_test();
+        assert!(logs_contain(&t(CORS_ACTIVE)));
+        assert!(logs_contain("https://a.example, https://b.example"));
+        assert!(logs_contain("credentials=true"));
     }
 }

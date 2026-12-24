@@ -18,7 +18,7 @@ use crate::{
         pk::{Pk, copy_pk},
     },
     search,
-    security::password::{is_algorithm_current, sign_in_dummy_hash, verify},
+    security::password::{is_algorithm_current, on_blocking_thread, sign_in_dummy_hash, verify},
     utils::aliases::ADb,
 };
 
@@ -328,11 +328,12 @@ pub async fn authenticate_user(db: &ADb, username: &str, password: &str) -> Opti
     let user_opt = BuiltinUserEntity::find_by_username(db, username).await;
     // Always run verify regardless of whether the user exists — prevents user enumeration
     // via timing differences (`ct_eq` equivalent at the hash layer).
-    let hash = user_opt
-        .as_ref()
-        .map(|u| u.password.as_str())
-        .unwrap_or(sign_in_dummy_hash());
-    let password_ok = verify(password, hash);
+    let stored = user_opt.as_ref().map(|u| u.password.clone());
+    let typed = password.to_string();
+    let password_ok = on_blocking_thread(move || {
+        verify(&typed, stored.as_deref().unwrap_or(sign_in_dummy_hash()))
+    })
+    .await;
     if password_ok && let Some(user) = user_opt.filter(RuniqueUser::can_sign_in) {
         Some(rehash_if_outdated(db, user, password).await)
     } else {
@@ -349,7 +350,8 @@ async fn rehash_if_outdated(db: &ADb, mut user: Model, password: &str) -> Model 
     if is_algorithm_current(&user.password) {
         return user;
     }
-    let rehashed = match crate::security::password::hash(password) {
+    let typed = password.to_string();
+    let rehashed = match on_blocking_thread(move || crate::security::password::hash(&typed)).await {
         Ok(rehashed) => rehashed,
         Err(e) => {
             tracing::error!(user_id = %user.id, error = %e, "{}", crate::translation::t(runique_i18n::keys::framework::auth::log::PASSWORD_REHASH_FAILED));
