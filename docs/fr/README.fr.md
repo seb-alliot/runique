@@ -210,7 +210,7 @@ Référence complète : [Sessions](https://runique.io/docs/fr/session)
 ## Tests et couverture
 
 - Tests rapportés : **3702 réussis** (98 ignorés) sur le workspace, dont 3462 pour `runique`
-- Snapshot de couverture (`2026-11-08`, package `runique`, module admin inclus) : fonctions **92.93%**, lignes **93.00%**, régions **92.23%**
+- Snapshot de couverture (`2026-12-25`, package `runique`, module admin inclus) : fonctions **95.82%**, lignes **95.17%**, régions **94.81%**
 
 ```bash
 cargo llvm-cov --package runique --features all-databases,admin,test-utils --summary-only

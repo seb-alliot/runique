@@ -131,10 +131,10 @@ Backends sélectionnables (mutuellement exclusifs) :
 ## Aperçu des tests et de la couverture
 
 - Tests rapportés : **3702 passants** (98 ignorés) sur le workspace, dont 3462 pour `runique`
-- Aperçu de la couverture (`2026-11-08`, package `runique`, module admin inclus) :
-  - Fonctions : **92,93 %**
-  - Lignes : **93,00 %**
-  - Régions : **92,23 %**
+- Aperçu de la couverture (`2026-12-25`, package `runique`, module admin inclus) :
+  - Fonctions : **95,82 %**
+  - Lignes : **95,17 %**
+  - Régions : **94,81 %**
 
 ```bash
 cargo llvm-cov --package runique --features all-databases,admin,test-utils --summary-only
