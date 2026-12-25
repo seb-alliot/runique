@@ -167,6 +167,7 @@ Their HTML is in `runique/templates/form/`: `component/` for the ones a project 
 ### `log/` — Log channels
 - **`mod.rs`** — `RuniqueLog`, one file per category beside it (`admin.rs`, `auth.rs`, `db.rs`, `errors.rs`, `forms.rs`, `subprocess.rs`…), the `log_level!` macro
 - **`output.rs`** — `LogOutput`, `LogRotation`, `LogSink`: where the lines go
+- **`file_format.rs`** — `LogFormat`: how a file writes them (text, JSON, Markdown)
 - **`trace_ext.rs`** — `TraceResult`: logs a `Result` that is otherwise dropped
 - **`init.rs`** — `init_logging()`
 

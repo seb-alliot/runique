@@ -19,12 +19,14 @@ use tracing_subscriber::{
 };
 
 use crate::config::env::{is_debug, is_dev};
+use file_format::{FileFields, MarkdownEvent};
 
 mod admin;
 mod auth;
 mod builder;
 mod db;
 mod errors;
+mod file_format;
 mod forms;
 mod init;
 mod mailer;
@@ -41,6 +43,7 @@ pub use auth::AuthTracing;
 pub use builder::BuilderTracing;
 pub use db::DbTracing;
 pub use errors::ErrorsTracing;
+pub use file_format::LogFormat;
 pub use forms::FormTracing;
 pub use init::init_logging;
 pub use mailer::MailerTracing;
@@ -400,7 +403,11 @@ impl RuniqueLog {
                     .with_timer(ChronoLocal::new("%Y-%m-%d %H:%M:%S".to_owned()))
                     .with_span_events(FmtSpan::CLOSE)
                     .boxed(),
-                LogOutput::File { path, rotation } => {
+                LogOutput::File {
+                    path,
+                    rotation,
+                    format,
+                } => {
                     let dir = path
                         .parent()
                         .filter(|p| !p.as_os_str().is_empty())
@@ -421,10 +428,13 @@ impl RuniqueLog {
                         .with_ansi(false)
                         .with_writer(writer)
                         .with_span_events(FmtSpan::CLOSE);
-                    if LogOutput::is_json(&path) {
-                        layer.json().boxed()
-                    } else {
-                        layer.boxed()
+                    match format {
+                        LogFormat::Json => layer.json().boxed(),
+                        LogFormat::Text => layer.fmt_fields(FileFields::new()).boxed(),
+                        LogFormat::Markdown => layer
+                            .fmt_fields(FileFields::new())
+                            .event_format(MarkdownEvent::new())
+                            .boxed(),
                     }
                 }
                 LogOutput::Custom(sink) => output::SinkLayer::new(sink).boxed(),
@@ -670,9 +680,14 @@ mod tests {
     #[test]
     fn file_defaults_to_daily_rotation() {
         match LogOutput::file("logs/app.log") {
-            LogOutput::File { path, rotation } => {
+            LogOutput::File {
+                path,
+                rotation,
+                format,
+            } => {
                 assert_eq!(path, PathBuf::from("logs/app.log"));
                 assert_eq!(rotation, LogRotation::Daily);
+                assert_eq!(format, LogFormat::Text);
             }
             other => panic!("expected a File output, got {other:?}"),
         }
@@ -691,11 +706,48 @@ mod tests {
     }
 
     #[test]
-    fn is_json_follows_the_extension() {
-        assert!(LogOutput::is_json(Path::new("logs/app.json")));
-        assert!(LogOutput::is_json(Path::new("APP.JSON"))); // case-insensitive
-        assert!(!LogOutput::is_json(Path::new("app.log")));
-        assert!(!LogOutput::is_json(Path::new("app")));
+    fn format_overrides_the_extension_and_noops_on_stdout() {
+        match LogOutput::file("logs/app.json").format(LogFormat::Text) {
+            LogOutput::File { format, .. } => assert_eq!(format, LogFormat::Text),
+            other => panic!("expected a File output, got {other:?}"),
+        }
+        assert!(matches!(
+            LogOutput::stdout().format(LogFormat::Json),
+            LogOutput::Stdout
+        ));
+    }
+
+    /// The console comes first and colors the fields of the spans: the files
+    /// after it write their own.
+    #[test]
+    fn files_after_the_console_have_no_color_in_their_spans() {
+        let dir = test_dir("spans");
+        let (text, markdown) = (dir.join("app.log"), dir.join("app.md"));
+        let (layers, guards) = RuniqueLog::build_layers(vec![
+            LogOutput::stdout(),
+            LogOutput::file(&text).rotation(LogRotation::Never),
+            LogOutput::file(&markdown).rotation(LogRotation::Never),
+        ]);
+        let subscriber = tracing_subscriber::registry().with(layers);
+        tracing::subscriber::with_default(subscriber, || {
+            let _request = tracing::info_span!("request", method = "GET").entered();
+            tracing::warn!(user = 42, "inside the span");
+        });
+        drop(guards);
+
+        for path in [&text, &markdown] {
+            let content = std::fs::read_to_string(path).expect("log file written");
+            assert!(!content.contains('\u{1b}'), "ANSI escape: {content}");
+            assert!(content.contains("request{method=\"GET\"}"), "{content}");
+            assert!(content.contains("inside the span user=42"), "{content}");
+        }
+        let content = std::fs::read_to_string(&markdown).expect("log file written");
+        for line in content.lines() {
+            assert!(line.starts_with("- **"), "not a list item: {line}");
+            assert!(line.ends_with('`'), "not in a code span: {line}");
+        }
+        assert!(content.starts_with("- **WARN** "), "{content}");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

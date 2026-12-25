@@ -12,25 +12,25 @@
 //!     .output(LogOutput::sink(MyDatabaseSink::new()))) // dev-provided destination
 //! ```
 //!
-//! The on-disk **format is inferred from the file extension**: `.json` produces
-//! structured JSON, anything else produces the same plain layout as the console
-//! (without ANSI escapes). File writing is non-blocking: see the `WorkerGuard`
+//! The on-disk **format is inferred from the file extension** ([`LogFormat`]): `.json`
+//! produces structured JSON, `.md` a Markdown list, anything else the same plain
+//! layout as the console (without ANSI escapes). `.format(...)` sets another one
+//! whatever the name. File writing is non-blocking: see the `WorkerGuard`
 //! returned by [`RuniqueLog::init_subscriber`](super::RuniqueLog::init_subscriber).
 //!
 //! Runique ships **no database sink** on purpose (writing every event to the main
 //! DB overloads it and is awkward to query). Instead, [`LogSink`] is the escape
 //! hatch: a dev who wants a DB/HTTP/queue sink implements it without ever touching
 //! `tracing` types. Async destinations buffer into their own channel inside `log`.
-use std::{
-    path::{Path, PathBuf},
-    sync::Arc,
-};
+use std::{path::PathBuf, sync::Arc};
 
 use tracing::{
     Event, Level, Subscriber,
     field::{Field, Visit},
 };
 use tracing_subscriber::{Layer, layer::Context};
+
+use super::LogFormat;
 
 /// How a file output rolls over to a new file over time.
 ///
@@ -55,13 +55,15 @@ pub enum LogRotation {
 pub enum LogOutput {
     /// The process standard output, with ANSI colors.
     Stdout,
-    /// A rolling file. The format (JSON vs plain) is inferred from `path`'s extension.
+    /// A rolling file.
     File {
         /// Full path, e.g. `logs/app.json`. The parent directory is the rolling
         /// directory and the file name is the rolling prefix.
         path: PathBuf,
         /// Roll-over policy. Defaults to [`LogRotation::Daily`].
         rotation: LogRotation,
+        /// How its lines are written. [`LogOutput::file`] infers it from the extension.
+        format: LogFormat,
     },
     /// A custom, dev-provided destination (see [`LogSink`]).
     Custom(Arc<dyn LogSink>),
@@ -72,10 +74,15 @@ impl std::fmt::Debug for LogOutput {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Stdout => f.write_str("Stdout"),
-            Self::File { path, rotation } => f
+            Self::File {
+                path,
+                rotation,
+                format,
+            } => f
                 .debug_struct("File")
                 .field("path", path)
                 .field("rotation", rotation)
+                .field("format", format)
                 .finish(),
             Self::Custom(_) => f.write_str("Custom(<sink>)"),
         }
@@ -90,11 +97,13 @@ impl LogOutput {
     }
 
     /// File output (non-blocking, daily rotation by default).
-    /// JSON if the path ends in `.json`, otherwise plain text.
+    /// JSON if the path ends in `.json`, Markdown if it ends in `.md`, otherwise plain text.
     #[must_use]
     pub fn file(path: impl Into<PathBuf>) -> Self {
+        let path: PathBuf = path.into();
         Self::File {
-            path: path.into(),
+            format: LogFormat::of(&path),
+            path,
             rotation: LogRotation::Daily,
         }
     }
@@ -114,11 +123,14 @@ impl LogOutput {
         self
     }
 
-    /// True when the file path requests JSON output (`.json` extension).
-    pub(super) fn is_json(path: &Path) -> bool {
-        path.extension()
-            .and_then(|e| e.to_str())
-            .is_some_and(|e| e.eq_ignore_ascii_case("json"))
+    /// Overrides the format of a file output, whatever its extension (no-op on
+    /// other variants).
+    #[must_use]
+    pub fn format(mut self, format: LogFormat) -> Self {
+        if let Self::File { format: f, .. } = &mut self {
+            *f = format;
+        }
+        self
     }
 }
 

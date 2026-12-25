@@ -264,8 +264,9 @@ pub mod prelude {
         http::Request,
         log::{
             AdminTracing, AuthTracing, BuilderTracing, DbTracing, ErrorsTracing, FormTracing,
-            LogOutput, LogRecord, LogRotation, LogSink, MailerTracing, MiddlewareTracing,
-            MigrationTracing, RuniqueLog, SessionTracing, TemplatesTracing, init_logging,
+            LogFormat, LogOutput, LogRecord, LogRotation, LogSink, MailerTracing,
+            MiddlewareTracing, MigrationTracing, RuniqueLog, SessionTracing, TemplatesTracing,
+            init_logging,
         },
         macros::database::list::{HasLists, ListField},
         migrations_table,

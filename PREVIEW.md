@@ -150,6 +150,20 @@ These settings were accepted and did nothing: `middleware(|m| m.csp(…).cors(�
 
 **Migrate:** remove `templates(|t| t.render(…))` if it was only there for the errors, and `DB_LOGGING=true` from the `.env` if it was left there.
 
+### Log files have a format
+
+**Status:** In progress
+
+**Before**
+
+`LogOutput::file` wrote JSON for a `.json` file and plain text for any other. With the console before it, a text file held the console's color codes around the fields of a request.
+
+**After**
+
+`LogFormat` names the three formats: `Text`, `Json` and `Markdown`. The extension picks one (`.json`, `.md` or `.markdown`, text for the rest), and `.format(LogFormat::Text)` sets another whatever the name. A text file no longer holds any color code.
+
+**Migrate:** a `LogOutput::File { path, rotation }` written by hand now has a third field, `format`. Nothing to do with `LogOutput::file(…)`, except for a `.md` file, now written in Markdown.
+
 ### No proxy is trusted by default
 
 **Status:** Stable

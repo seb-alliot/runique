@@ -150,6 +150,20 @@ Ces réglages étaient acceptés, sans effet : `middleware(|m| m.csp(…).cors(�
 
 **Migrer :** retirer `templates(|t| t.render(…))` s'il n'était là que pour les erreurs, et `DB_LOGGING=true` du `.env` s'il y était resté.
 
+### Les fichiers de logs ont un format
+
+**Statut :** En cours
+
+**Avant**
+
+`LogOutput::file` écrivait du JSON pour un fichier `.json` et du texte brut pour tout autre. Avec la console avant lui, un fichier texte contenait les codes couleur de la console autour des champs d'une requête.
+
+**Après**
+
+`LogFormat` nomme les trois formats : `Text`, `Json` et `Markdown`. L'extension en choisit un (`.json`, `.md` ou `.markdown`, texte pour le reste), et `.format(LogFormat::Text)` en impose un autre quel que soit le nom. Un fichier texte ne contient plus aucun code couleur.
+
+**Migrer :** un `LogOutput::File { path, rotation }` écrit à la main a maintenant un troisième champ, `format`. Rien à faire avec `LogOutput::file(…)`, sauf pour un fichier `.md`, désormais écrit en Markdown.
+
 ### Aucun proxy n'est cru par défaut
 
 **Statut :** Stable
