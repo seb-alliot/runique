@@ -6,4 +6,4 @@ MEDIA_ROOT = { value = "../target/test-media", relative = true }
 # `templates`, the default project folder, is Runique's own when tests run from
 # runique/: read as a project's, it would define each component a second time.
 # A test that changes TEMPLATES_DIR puts this value back (`restore_templates_dir`).
-TEMPLATES_DIR = ""
+TEMPLATES_DIR = { value = "", force = true }

@@ -25,6 +25,7 @@ const MAX: u32 = 5;
 /// (factice) a lieu quand même.
 const NAME: &str = "ghost";
 
+#[cfg(feature = "admin")]
 async fn app(guard: LoginGuard) -> Router {
     let dbc = db::fresh_db().await;
     for ddl in [
@@ -83,6 +84,7 @@ fn wrong_password(cookie: &str, token: &str) -> Request<Body> {
 
 /// Témoin : un par un, la limite tient. S'il échoue, le test lui-même est à
 /// revoir (CSRF, route), pas le guard.
+#[cfg(feature = "admin")]
 #[tokio::test]
 async fn sequential_attempts_stop_at_the_limit() {
     let guard = LoginGuard::new().max_attempts(MAX).lockout_secs(300);
@@ -102,6 +104,7 @@ async fn sequential_attempts_stop_at_the_limit() {
 }
 
 /// En rafale : `attempts` compte les mots de passe réellement vérifiés.
+#[cfg(feature = "admin")]
 #[tokio::test]
 async fn parallel_attempts_stop_at_the_limit() {
     let guard = LoginGuard::new().max_attempts(MAX).lockout_secs(300);
