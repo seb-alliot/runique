@@ -9,3 +9,4 @@
 pub mod test_request_extensions;
 pub mod test_runique_context;
 pub mod test_template_request;
+pub mod login_guard_race;

@@ -76,6 +76,29 @@ impl LoginGuard {
         self
     }
 
+    /// Takes one attempt for `username`, under a single lock: `false` once
+    /// `max_attempts` are taken. Call it before checking the password, so that
+    /// attempts sent at the same time cannot all pass; call `record_success`
+    /// after a successful sign-in, and nothing after a failed one.
+    #[must_use]
+    pub fn try_acquire(&self, username: &str) -> bool {
+        let mut store = match self.store.lock() {
+            Ok(s) => s,
+            Err(p) => p.into_inner(),
+        };
+        let now = Instant::now();
+        let (attempts, last) = store.entry(username.to_string()).or_insert((0, now));
+        if last.elapsed() >= Duration::from_secs(self.lockout_secs) {
+            *attempts = 0;
+        }
+        if *attempts >= self.max_attempts {
+            return false;
+        }
+        *attempts = attempts.saturating_add(1);
+        *last = now;
+        true
+    }
+
     /// Spawns a Tokio task that periodically purges expired entries.
     ///
     /// The admin builder starts this automatically. Standalone uses should

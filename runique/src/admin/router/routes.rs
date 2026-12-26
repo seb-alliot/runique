@@ -533,7 +533,7 @@ async fn admin_login_post(
     // Login guard verification (brute-force)
     if let Some(guard) = &admin.login_guard {
         let key = LoginGuard::effective_key(&data.username, &ip);
-        if guard.is_locked(&key) {
+        if !guard.try_acquire(&key) {
             let secs = guard.remaining_lockout_secs(&key).unwrap_or(0);
             let error = tf(runique_i18n::keys::admin::login::error::LOCKED, &[secs]);
             return login_failed(req, &admin, error);
@@ -560,11 +560,6 @@ async fn admin_login_post(
 
         Redirect::to(&admin.paths.dashboard).into_response()
     } else {
-        if let Some(guard) = &admin.login_guard {
-            let key = LoginGuard::effective_key(&data.username, &ip);
-            guard.record_failure(&key);
-        }
-
         let error = t(runique_i18n::keys::admin::login::error::CREDENTIALS);
         login_failed(req, &admin, error.into_owned())
     }
