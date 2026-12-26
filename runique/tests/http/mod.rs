@@ -6,7 +6,7 @@
 //! | `test_runique_context`    | `RuniqueContext` : moteur, session, CSRF, flash    |
 //! | `test_request_extensions` | `RequestExtensions` : ce qui est injecté par requête |
 
+pub mod login_guard_race;
 pub mod test_request_extensions;
 pub mod test_runique_context;
 pub mod test_template_request;
-pub mod login_guard_race;

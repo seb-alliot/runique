@@ -3,17 +3,17 @@
 //!
 //! `cargo test --features sqlite,admin --test mod login_guard_race`
 
-use axum::{
-    Router,
-    body::Body,
-    http::{Request, StatusCode, header},
-};
 use crate::helpers::{
     db,
     framework_tables::{
         GROUPES_DDL, GROUPES_DROITS_DDL, HISTORY_DDL, RESET_TOKENS_DDL, SESSIONS_DDL, USERS_DDL,
         USERS_GROUPES_DDL,
     },
+};
+use axum::{
+    Router,
+    body::Body,
+    http::{Request, StatusCode, header},
 };
 use runique::{app::RuniqueApp, auth::LoginGuard, config::RuniqueConfig};
 use tokio::task::JoinSet;
@@ -90,7 +90,11 @@ async fn sequential_attempts_stop_at_the_limit() {
     let (cookie, token) = visit(&app).await;
 
     for _ in 0..MAX + 3 {
-        let resp = app.clone().oneshot(wrong_password(&cookie, &token)).await.unwrap();
+        let resp = app
+            .clone()
+            .oneshot(wrong_password(&cookie, &token))
+            .await
+            .unwrap();
         assert_eq!(resp.status(), StatusCode::OK);
     }
 
