@@ -16,6 +16,9 @@ mod form_save;
 mod form_upload;
 mod model_into_form;
 mod relations;
+mod search_macro;
+#[cfg(any(feature = "postgres", not(feature = "mysql")))]
+mod search_macro_lists;
 #[cfg(feature = "postgres")]
 mod timestamp_array;
 mod user;

@@ -149,8 +149,9 @@ macro_rules! search_munch {
     ($b:expr, $entity:ty; $col:ident in [$($val:expr),+ $(,)?] , $($rest:tt)*) => {
         {
             use sea_orm::ColumnTrait;
-            let conds = vec![$(<$entity as sea_orm::EntityTrait>::Column::$col.eq($val)),+];
-            $b = $b.filter(sea_orm::Condition::any(conds));
+            $b = $b.filter(
+                <$entity as sea_orm::EntityTrait>::Column::$col.is_in(vec![$($val),+])
+            );
         }
         $crate::search_munch!($b, $entity; $($rest)*);
     };
@@ -367,10 +368,9 @@ macro_rules! search {
 
     // ── Col in [v1, v2] — Literal IN ────────────────────────────────────────
     ($entity:ty => $col:ident in [$($val:expr),+ $(,)?]) => {{
-        use sea_orm::{EntityTrait, ColumnTrait, Condition};
-        let conds = vec![$(<$entity as EntityTrait>::Column::$col.eq($val)),+];
+        use sea_orm::{EntityTrait, ColumnTrait};
         $crate::macros::database::objects::Objects::<$entity>::new()
-            .filter(Condition::any(conds))
+            .filter(<$entity as EntityTrait>::Column::$col.is_in(vec![$($val),+]))
     }};
 
     // ── Col not_in [v1, v2] — Literal NOT IN ────────────────────────────────
@@ -400,20 +400,22 @@ macro_rules! search {
     ($entity:ty => $col:ident range ($start:expr, $end:expr)) => {{
         use sea_orm::{EntityTrait, ColumnTrait, Condition};
         $crate::macros::database::objects::Objects::<$entity>::new()
-            .filter(Condition::all([
-                <$entity as EntityTrait>::Column::$col.gte($start),
-                <$entity as EntityTrait>::Column::$col.lte($end),
-            ]))
+            .filter(
+                Condition::all()
+                    .add(<$entity as EntityTrait>::Column::$col.gte($start))
+                    .add(<$entity as EntityTrait>::Column::$col.lte($end))
+            )
     }};
 
     // ── Col not_range (a, b) — NOT BETWEEN ───────────────────────────────────
     ($entity:ty => $col:ident not_range ($start:expr, $end:expr)) => {{
         use sea_orm::{EntityTrait, ColumnTrait, Condition};
         $crate::macros::database::objects::Objects::<$entity>::new()
-            .filter(Condition::any([
-                <$entity as EntityTrait>::Column::$col.lt($start),
-                <$entity as EntityTrait>::Column::$col.gt($end),
-            ]))
+            .filter(
+                Condition::any()
+                    .add(<$entity as EntityTrait>::Column::$col.lt($start))
+                    .add(<$entity as EntityTrait>::Column::$col.gt($end))
+            )
     }};
 
     // ── or(Col1 op val, Col2 op val) — multi-column OR ─────────────────────
