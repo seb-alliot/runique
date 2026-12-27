@@ -237,6 +237,26 @@ Du client, le programme ne reçoit que les en-têtes standard et ceux que le pro
 
 **Migrer :** rien à changer, la feature est désactivée par défaut. Si vous l'utilisez déjà, déclarer les en-têtes propres à vos clients (`X-Api-Key`, `X-Requested-With`…). Voir [Processus externe](/docs/fr/configuration/subprocess).
 
+### Une bibliothèque Tera s'ajoute par `with_tera`
+
+**Statut :** En cours
+
+**Avant**
+
+Les filtres, fonctions et composants Tera d'une crate externe ne pouvaient pas être ajoutés : Tera refusait au démarrage un template du projet qui les appelait.
+
+**Après**
+
+```rust
+.with_tera(shop_components::register)
+```
+
+`register` est une `fn(&mut Tera) -> TeraResult<()>`. Runique l'appelle avant de charger les templates du projet, et à chaque rendu en développement. Le démarrage est refusé si elle échoue, ou si un de ses composants porte le nom d'un autre. La méthode peut être appelée plusieurs fois.
+
+Les templates de la bibliothèque sont chargés tels quels : les balises de Runique (`{% static %}`, `{% csp %}`…) n'y sont pas réécrites.
+
+**Migrer :** rien à faire.
+
 ## Migrations et commande `runique`
 
 ### La commande est dans sa propre crate, `runique-cli`

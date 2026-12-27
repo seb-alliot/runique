@@ -14,6 +14,7 @@ use std::marker::PhantomData;
 use axum::Router;
 #[cfg(feature = "orm")]
 use sea_orm::DatabaseConnection;
+use tera::{Tera, TeraResult};
 use tower_sessions::cookie::time::Duration;
 
 #[cfg(feature = "admin")]
@@ -483,6 +484,23 @@ impl<S> RuniqueAppBuilder<S> {
     /// where they go.
     pub fn with_block(mut self, key: impl BlockKey, parts: Vec<Part>) -> Self {
         self.config.components.compose(BlockEntry::of(key), parts);
+        self
+    }
+
+    /// Adds a Tera library to the templates: the function by which it registers
+    /// its filters, its functions and its components. Called at startup, before
+    /// the project's templates are loaded, and on every render in development.
+    /// The start is refused if it fails, or if one of its components has the name
+    /// of another.
+    ///
+    /// Its templates are loaded as it wrote them: Runique's tags
+    /// (`{% static %}`, `{% csp %}`…) aren't rewritten there.
+    ///
+    /// ```rust,ignore
+    /// .with_tera(shop_components::register)
+    /// ```
+    pub fn with_tera(mut self, register: fn(&mut Tera) -> TeraResult<()>) -> Self {
+        self.config.tera_libraries.push(register);
         self
     }
 

@@ -2,6 +2,7 @@
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
+use tera::{Tera, TeraResult};
 
 use crate::{
     component::Replacements,
@@ -40,6 +41,11 @@ pub struct RuniqueConfig {
     #[doc(hidden)]
     #[serde(skip)]
     pub components: Replacements,
+    /// What `.with_tera(…)` was given: called whenever Tera loads the templates,
+    /// before those of Runique and of the project.
+    #[doc(hidden)]
+    #[serde(skip)]
+    pub tera_libraries: Vec<fn(&mut Tera) -> TeraResult<()>>,
     /// The languages of `.middleware(|m| m.with_lang(vec![…]))`, for
     /// `{% link %}` to write its `{lang}` routes whenever Tera loads the
     /// templates. `None` without that call. Set by the builder, never by hand.
@@ -79,6 +85,7 @@ impl RuniqueConfig {
             dev: dev_from(runique_env.as_deref()),
             timezone: std::env::var("TIME_ZONE").unwrap_or_else(|_| "UTC".to_string()),
             components: Replacements::default(),
+            tera_libraries: Vec::new(),
             site_langs: None,
             log: RuniqueLog::default(),
             lang: None,

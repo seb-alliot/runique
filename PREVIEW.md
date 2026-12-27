@@ -237,6 +237,26 @@ From the client, the program only gets the standard headers and those the projec
 
 **Migrate:** nothing to change, the feature is off by default. If you already use it, declare your clients' own headers (`X-Api-Key`, `X-Requested-With`…). See [External process](/docs/en/configuration/subprocess).
 
+### A Tera library is added with `with_tera`
+
+**Status:** In progress
+
+**Before**
+
+The Tera filters, functions and components of an external crate could not be added: Tera refused at startup a project template that called them.
+
+**After**
+
+```rust
+.with_tera(shop_components::register)
+```
+
+`register` is a `fn(&mut Tera) -> TeraResult<()>`. Runique calls it before loading the project's templates, and on every render in development. The start is refused if it fails, or if one of its components has the name of another. The method can be called several times.
+
+The library's templates are loaded as they are: Runique's tags (`{% static %}`, `{% csp %}`…) are not rewritten there.
+
+**Migrate:** nothing to do.
+
 ## Migrations and the `runique` command
 
 ### The command has its own crate, `runique-cli`

@@ -85,6 +85,12 @@ impl TemplateLoader {
         let mut tera = Tera::default();
         tera.autoescape_on(TEMPLATE_EXTENSIONS.to_vec());
 
+        // A library of the project first: its components are there for the
+        // templates below, and Runique's own filters keep their names.
+        for register in &config.tera_libraries {
+            register(&mut tera).inspect_err(Self::tell_failure)?;
+        }
+
         // 1b. Register custom filters (static, media, form, etc.)
         static_tera::register_asset_filters(
             &mut tera,
@@ -146,11 +152,8 @@ impl TemplateLoader {
         }
 
         let user_count = all_templates.len() - internal_loaded;
-        if let Err(e) = tera.add_raw_templates(all_templates) {
-            // Tera's error message already contains the template name and line number
-            tracing::error!(error = %e, "{}", crate::translation::t(runique_i18n::keys::framework::build::log::TEMPLATES_FAILED_LOAD));
-            return Err(Box::new(e));
-        }
+        tera.add_raw_templates(all_templates)
+            .inspect_err(Self::tell_failure)?;
 
         // One line, for whichever of its two channels is on.
         if let Some(level) =
@@ -172,6 +175,11 @@ impl TemplateLoader {
         }
 
         Ok(tera)
+    }
+
+    /// Tera's message already has the name of the template and the line.
+    fn tell_failure(error: &tera::Error) {
+        tracing::error!(%error, "{}", crate::translation::t(runique_i18n::keys::framework::build::log::TEMPLATES_FAILED_LOAD));
     }
 
     /// Applies all Runique transformations on a template content
