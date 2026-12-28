@@ -1,6 +1,7 @@
 use runique::prelude::*;
 mod admin;
 mod backend;
+mod csp;
 mod entities;
 mod forms;
 mod temp_custom_hasher;
@@ -61,28 +62,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                         .host("www.runique.io")
                         .host("localhost:3000")
                         .host("127.0.0.1:3000")
+                        // TEST TEMPORAIRE partage de session entre sous-domaines
+                        .host("site.fr")
+                        .host("app.site.fr")
+                        .host("autre.fr")
                 })
+                // TEST TEMPORAIRE : à retirer après la vérification du partage.
+                .share_session_between(vec!["site.fr", "app.site.fr"])
                 .with_anti_bot()
-                .with_csp(|c| {
-                    c.policy(SecurityPolicy::strict())
-                        .scripts(vec!["'strict-dynamic'"])
-                        // Google Analytics, loaded through Google Tag Manager
-                        // once the visitor accepts (templates/utils/consent.html).
-                        // Its scripts pass by the nonce and 'strict-dynamic':
-                        // nothing of Google's is listed in script-src.
-                        .connect(vec![
-                            "'self'",
-                            "https://cloudflareinsights.com",
-                            "https://*.google-analytics.com",
-                            "https://*.analytics.google.com",
-                            "https://*.googletagmanager.com",
-                        ])
-                        .images(vec![
-                            "'self'",
-                            "https://*.google-analytics.com",
-                            "https://*.googletagmanager.com",
-                        ])
-                })
+                .with_csp(csp::config)
         })
         .with_admin(admin::config)
         .build()
