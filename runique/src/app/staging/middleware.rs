@@ -84,7 +84,7 @@ impl MiddlewareStaging {
     /// .middleware(|m| {
     ///     m.with_csp(|c| c.strict(|t| t
     ///         .scripts(|s| s.from("https://cdn.jsdelivr.net"))
-    ///         .styles(|s| s.inline(false))
+    ///         .styles(|s| s.from("https://fonts.googleapis.com"))
     ///         .images(|i| i.data(true))
     ///     ))
     /// })

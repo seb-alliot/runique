@@ -7,7 +7,6 @@
 //!
 //! ```rust,ignore
 //! m.with_csp(|c| c.strict(|t| t
-//!     .styles(|s| s.inline(false))
 //!     .images(|i| i.data(true))
 //!     .connections(|x| x.from("https://api.example.com"))
 //!     .upgrade_insecure(true)
@@ -16,8 +15,8 @@
 //!
 //! Each item maps to an exact set of directive sources (see the methods of
 //! each theme). An item set to opposite values in the same posture (for
-//! example `.inline(true).inline(false)`) is refused at startup with a
-//! `BuildError`.
+//! example `.data(true).data(false)`, even across two calls to the same theme)
+//! is refused at startup with a `BuildError`.
 use std::marker::PhantomData;
 
 use crate::middleware::SecurityPolicy;
@@ -77,8 +76,22 @@ impl CspConfig<Unset> {
     }
 
     fn settle(themes: CspThemes) -> CspConfig<Set> {
+        let mut policy = themes.policy;
+        // `base-uri`, `form-action` and `frame-ancestors` do not fall back to
+        // `default-src`: left empty, a browser reads them as "no restriction"
+        // (for `frame-ancestors`, that is open clickjacking). So an item that
+        // empties one floors it to `'none'` rather than dropping the directive.
+        for directive in [
+            &mut policy.base_uri,
+            &mut policy.form_action,
+            &mut policy.frame_ancestors,
+        ] {
+            if directive.is_empty() {
+                directive.push("'none'".to_string());
+            }
+        }
         CspConfig {
-            policy: themes.policy,
+            policy,
             conflicts: themes.conflicts,
             _state: PhantomData,
         }
@@ -97,9 +110,11 @@ impl<State> CspConfig<State> {
 // ═══════════════════════════════════════════════════════════════
 
 /// The themes of a posture. Each `with`-style method edits one theme; two
-/// transverse toggles sit here directly.
+/// transverse toggles sit here directly. Items set across every theme call are
+/// tracked together, so a contradiction split over two calls is still caught.
 pub struct CspThemes {
     policy: SecurityPolicy,
+    set_items: Vec<(&'static str, &'static str, bool)>,
     conflicts: Vec<String>,
 }
 
@@ -107,6 +122,7 @@ impl CspThemes {
     fn new(policy: SecurityPolicy) -> Self {
         Self {
             policy,
+            set_items: Vec::new(),
             conflicts: Vec::new(),
         }
     }
@@ -114,78 +130,96 @@ impl CspThemes {
     /// Edits `script-src`.
     #[must_use]
     pub fn scripts(mut self, f: impl FnOnce(Scripts) -> Scripts) -> Self {
-        let edit = Edit::new("scripts", std::mem::take(&mut self.policy.script_src));
+        let edit = Edit::new(std::mem::take(&mut self.policy.script_src));
         let Scripts(edit) = f(Scripts(edit));
-        self.absorb(edit, |p, sources| p.script_src = sources)
+        self.absorb("scripts", edit, |p, sources| p.script_src = sources)
     }
 
     /// Edits `style-src`.
     #[must_use]
     pub fn styles(mut self, f: impl FnOnce(Styles) -> Styles) -> Self {
-        let edit = Edit::new("styles", std::mem::take(&mut self.policy.style_src));
+        let edit = Edit::new(std::mem::take(&mut self.policy.style_src));
         let Styles(edit) = f(Styles(edit));
-        self.absorb(edit, |p, sources| p.style_src = sources)
+        self.absorb("styles", edit, |p, sources| p.style_src = sources)
     }
 
     /// Edits `img-src`.
     #[must_use]
     pub fn images(mut self, f: impl FnOnce(Images) -> Images) -> Self {
-        let edit = Edit::new("images", std::mem::take(&mut self.policy.img_src));
+        let edit = Edit::new(std::mem::take(&mut self.policy.img_src));
         let Images(edit) = f(Images(edit));
-        self.absorb(edit, |p, sources| p.img_src = sources)
+        self.absorb("images", edit, |p, sources| p.img_src = sources)
     }
 
     /// Edits `font-src`.
     #[must_use]
     pub fn fonts(mut self, f: impl FnOnce(Fonts) -> Fonts) -> Self {
-        let edit = Edit::new("fonts", std::mem::take(&mut self.policy.font_src));
+        let edit = Edit::new(std::mem::take(&mut self.policy.font_src));
         let Fonts(edit) = f(Fonts(edit));
-        self.absorb(edit, |p, sources| p.font_src = sources)
+        self.absorb("fonts", edit, |p, sources| p.font_src = sources)
     }
 
     /// Edits `media-src` (audio and video).
     #[must_use]
     pub fn media(mut self, f: impl FnOnce(Media) -> Media) -> Self {
-        let edit = Edit::new("media", std::mem::take(&mut self.policy.media_src));
+        let edit = Edit::new(std::mem::take(&mut self.policy.media_src));
         let Media(edit) = f(Media(edit));
-        self.absorb(edit, |p, sources| p.media_src = sources)
+        self.absorb("media", edit, |p, sources| p.media_src = sources)
     }
 
     /// Edits `connect-src` (`fetch`, WebSocket, `EventSource`).
     #[must_use]
     pub fn connections(mut self, f: impl FnOnce(Connections) -> Connections) -> Self {
-        let edit = Edit::new("connections", std::mem::take(&mut self.policy.connect_src));
+        let edit = Edit::new(std::mem::take(&mut self.policy.connect_src));
         let Connections(edit) = f(Connections(edit));
-        self.absorb(edit, |p, sources| p.connect_src = sources)
+        self.absorb("connections", edit, |p, sources| p.connect_src = sources)
     }
 
     /// Edits `form-action` (where this site's forms may be sent).
     #[must_use]
     pub fn forms(mut self, f: impl FnOnce(Forms) -> Forms) -> Self {
-        let edit = Edit::new("forms", std::mem::take(&mut self.policy.form_action));
+        let edit = Edit::new(std::mem::take(&mut self.policy.form_action));
         let Forms(edit) = f(Forms(edit));
-        self.absorb(edit, |p, sources| p.form_action = sources)
+        self.absorb("forms", edit, |p, sources| p.form_action = sources)
     }
 
     /// Edits `object-src` (plugins, applets).
     #[must_use]
     pub fn objects(mut self, f: impl FnOnce(Objects) -> Objects) -> Self {
-        let edit = Edit::new("objects", std::mem::take(&mut self.policy.object_src));
+        let edit = Edit::new(std::mem::take(&mut self.policy.object_src));
         let Objects(edit) = f(Objects(edit));
-        self.absorb(edit, |p, sources| p.object_src = sources)
+        self.absorb("objects", edit, |p, sources| p.object_src = sources)
+    }
+
+    /// Edits `worker-src` (workers and service workers). Left untouched it
+    /// stays empty and follows `script-src`.
+    #[must_use]
+    pub fn workers(mut self, f: impl FnOnce(Workers) -> Workers) -> Self {
+        let edit = Edit::new(std::mem::take(&mut self.policy.worker_src));
+        let Workers(edit) = f(Workers(edit));
+        self.absorb("workers", edit, |p, sources| p.worker_src = sources)
+    }
+
+    /// Edits `manifest-src` (the web app manifest). Left untouched it stays
+    /// empty and follows `default-src`, which blocks it.
+    #[must_use]
+    pub fn manifest(mut self, f: impl FnOnce(Manifest) -> Manifest) -> Self {
+        let edit = Edit::new(std::mem::take(&mut self.policy.manifest_src));
+        let Manifest(edit) = f(Manifest(edit));
+        self.absorb("manifest", edit, |p, sources| p.manifest_src = sources)
     }
 
     /// Edits framing: `frame-src` (pages this site embeds) and
     /// `frame-ancestors` (sites that may embed this one).
     #[must_use]
     pub fn framing(mut self, f: impl FnOnce(Framing) -> Framing) -> Self {
-        let embed = Edit::new("framing", std::mem::take(&mut self.policy.frame_src));
-        let ancestors = Edit::new("framing", std::mem::take(&mut self.policy.frame_ancestors));
+        let embed = Edit::new(std::mem::take(&mut self.policy.frame_src));
+        let ancestors = Edit::new(std::mem::take(&mut self.policy.frame_ancestors));
         let framing = f(Framing { embed, ancestors });
+        self.record("framing", &framing.embed.toggles);
+        self.record("framing", &framing.ancestors.toggles);
         self.policy.frame_src = framing.embed.sources;
         self.policy.frame_ancestors = framing.ancestors.sources;
-        self.conflicts.extend(framing.embed.conflicts);
-        self.conflicts.extend(framing.ancestors.conflicts);
         self
     }
 
@@ -204,10 +238,37 @@ impl CspThemes {
         self
     }
 
-    fn absorb(mut self, edit: Edit, write: impl FnOnce(&mut SecurityPolicy, Vec<String>)) -> Self {
+    fn absorb(
+        mut self,
+        theme: &'static str,
+        edit: Edit,
+        write: impl FnOnce(&mut SecurityPolicy, Vec<String>),
+    ) -> Self {
+        self.record(theme, &edit.toggles);
         write(&mut self.policy, edit.sources);
-        self.conflicts.extend(edit.conflicts);
         self
+    }
+
+    /// Records each item an edit set, flagging a contradiction when the same
+    /// item of the same theme was already set to the opposite value — in this
+    /// call or an earlier one.
+    fn record(&mut self, theme: &'static str, toggles: &[(&'static str, bool)]) {
+        for &(item, on) in toggles {
+            match self
+                .set_items
+                .iter()
+                .find(|(t, i, _)| *t == theme && *i == item)
+            {
+                Some((_, _, previous)) if *previous != on => {
+                    let label = format!("{theme}.{item}");
+                    if !self.conflicts.contains(&label) {
+                        self.conflicts.push(label);
+                    }
+                }
+                Some(_) => {}
+                None => self.set_items.push((theme, item, on)),
+            }
+        }
     }
 }
 
@@ -215,35 +276,25 @@ impl CspThemes {
 // One directive's edit
 // ═══════════════════════════════════════════════════════════════
 
-/// Edits one directive's sources: toggles a known token on or off and records a
-/// contradiction (the same item set both ways), or adds a named host.
+/// Edits one directive's sources: toggles a known token on or off (recording
+/// the request for the contradiction check) or adds a named host.
 struct Edit {
-    theme: &'static str,
     sources: Vec<String>,
-    set: Vec<(&'static str, bool)>,
-    conflicts: Vec<String>,
+    toggles: Vec<(&'static str, bool)>,
 }
 
 impl Edit {
-    fn new(theme: &'static str, sources: Vec<String>) -> Self {
+    fn new(sources: Vec<String>) -> Self {
         Self {
-            theme,
             sources,
-            set: Vec::new(),
-            conflicts: Vec::new(),
+            toggles: Vec::new(),
         }
     }
 
-    /// Turns `token` on or off for item `item`. A second call with the opposite
-    /// value is a contradiction, recorded for the startup check.
+    /// Turns `token` on or off for item `item`, keeping the request for the
+    /// contradiction check done once every theme has run.
     fn toggle(&mut self, item: &'static str, token: &str, on: bool) {
-        match self.set.iter().find(|(name, _)| *name == item) {
-            Some((_, previous)) if *previous != on => {
-                self.conflicts.push(format!("{}.{}", self.theme, item));
-            }
-            Some(_) => {}
-            None => self.set.push((item, on)),
-        }
+        self.toggles.push((item, on));
         if on {
             self.add(token);
         } else {
@@ -257,8 +308,7 @@ impl Edit {
     }
 
     /// Adds a source, keeping it unique. A real source and `'none'` cannot sit
-    /// together, so adding anything else drops `'none'`; an emptied directive
-    /// is simply left out of the header and falls back to `default-src`.
+    /// together, so adding anything else drops `'none'`.
     fn add(&mut self, source: &str) {
         if source != "'none'" {
             self.sources.retain(|s| s != "'none'");
@@ -273,15 +323,10 @@ impl Edit {
 // Theme builders
 // ═══════════════════════════════════════════════════════════════
 
-/// `script-src`.
+/// `script-src`. Inline scripts are not an item: a nonce is always issued, and
+/// a nonce makes the browser ignore `'unsafe-inline'`, so it could never apply.
 pub struct Scripts(Edit);
 impl Scripts {
-    /// `'unsafe-inline'`: inline `<script>` and `on*=` handlers.
-    #[must_use]
-    pub fn inline(mut self, on: bool) -> Self {
-        self.0.toggle("inline", "'unsafe-inline'", on);
-        self
-    }
     /// `'unsafe-eval'`: `eval`, `new Function`, `setTimeout("…")`.
     #[must_use]
     pub fn eval(mut self, on: bool) -> Self {
@@ -302,15 +347,9 @@ impl Scripts {
     }
 }
 
-/// `style-src`.
+/// `style-src`. Inline styles are not an item: see [`Scripts`].
 pub struct Styles(Edit);
 impl Styles {
-    /// `'unsafe-inline'`: inline `<style>` and `style=` attributes.
-    #[must_use]
-    pub fn inline(mut self, on: bool) -> Self {
-        self.0.toggle("inline", "'unsafe-inline'", on);
-        self
-    }
     /// `https:`: styles from any HTTPS origin.
     #[must_use]
     pub fn external(mut self, on: bool) -> Self {
@@ -445,6 +484,46 @@ impl Objects {
     }
 }
 
+/// `worker-src`.
+pub struct Workers(Edit);
+impl Workers {
+    /// `'self'`: workers and service workers from the site itself.
+    #[must_use]
+    pub fn allow(mut self, on: bool) -> Self {
+        self.0.toggle("allow", "'self'", on);
+        self
+    }
+    /// `blob:`: workers created from a `Blob` URL.
+    #[must_use]
+    pub fn blob(mut self, on: bool) -> Self {
+        self.0.toggle("blob", "blob:", on);
+        self
+    }
+    /// A named host a worker may be loaded from.
+    #[must_use]
+    pub fn from(mut self, host: impl Into<String>) -> Self {
+        self.0.host(host.into());
+        self
+    }
+}
+
+/// `manifest-src`.
+pub struct Manifest(Edit);
+impl Manifest {
+    /// `'self'`: the web app manifest from the site itself.
+    #[must_use]
+    pub fn allow(mut self, on: bool) -> Self {
+        self.0.toggle("allow", "'self'", on);
+        self
+    }
+    /// A named host the manifest may be loaded from.
+    #[must_use]
+    pub fn from(mut self, host: impl Into<String>) -> Self {
+        self.0.host(host.into());
+        self
+    }
+}
+
 /// `frame-src` (what this site embeds) and `frame-ancestors` (who may embed
 /// this site).
 pub struct Framing {
@@ -484,22 +563,32 @@ mod tests {
 
     #[test]
     fn same_item_opposite_values_is_a_conflict() {
-        let csp = CspConfig::default().strict(|t| t.styles(|s| s.inline(true).inline(false)));
-        assert_eq!(csp.conflicts, vec!["styles.inline".to_string()]);
+        let csp = CspConfig::default().strict(|t| t.images(|i| i.data(true).data(false)));
+        assert_eq!(csp.conflicts, vec!["images.data".to_string()]);
+    }
+
+    #[test]
+    fn a_contradiction_split_over_two_calls_is_caught() {
+        let csp = CspConfig::default()
+            .strict(|t| t.styles(|s| s.external(true)).styles(|s| s.external(false)));
+        assert_eq!(csp.conflicts, vec!["styles.external".to_string()]);
     }
 
     #[test]
     fn same_item_same_value_twice_is_no_conflict() {
-        let csp = CspConfig::default().strict(|t| t.styles(|s| s.inline(true).inline(true)));
+        let csp = CspConfig::default().strict(|t| t.images(|i| i.data(true).data(true)));
         assert!(csp.conflicts.is_empty());
     }
 
     #[test]
     fn an_item_overrides_the_preset_and_keeps_the_rest() {
-        // Permissive style-src is ['self', 'unsafe-inline']; inline(false) drops
-        // the override, 'self' stays.
-        let csp = CspConfig::default().permissive(|t| t.styles(|s| s.inline(false)));
-        assert_eq!(csp.get_policy().style_src, vec!["'self'".to_string()]);
+        // Permissive img-src is ['self', data:, https:]; data(false) drops data:,
+        // 'self' and https: stay.
+        let csp = CspConfig::default().permissive(|t| t.images(|i| i.data(false)));
+        assert_eq!(
+            csp.get_policy().img_src,
+            vec!["'self'".to_string(), "https:".to_string()]
+        );
     }
 
     #[test]
@@ -513,5 +602,28 @@ mod tests {
         assert_eq!(csp.conflicts, Vec::<String>::new());
         assert_eq!(csp.get_policy().frame_src, vec!["'self'".to_string()]);
         assert_eq!(csp.get_policy().frame_ancestors, vec!["'self'".to_string()]);
+    }
+
+    #[test]
+    fn emptying_frame_ancestors_floors_to_none() {
+        // Permissive frame-ancestors is ['self']; embedded_by(false) empties it,
+        // and a no-fallback directive must not render absent.
+        let csp = CspConfig::default().permissive(|t| t.framing(|f| f.embedded_by(false)));
+        assert_eq!(csp.get_policy().frame_ancestors, vec!["'none'".to_string()]);
+    }
+
+    #[test]
+    fn workers_and_manifest_are_configurable() {
+        let csp = CspConfig::default().strict(|t| {
+            t.workers(|w| w.allow(true).from("https://w.example"))
+                .manifest(|m| m.allow(true))
+        });
+        assert!(csp.get_policy().worker_src.contains(&"'self'".to_string()));
+        assert!(
+            csp.get_policy()
+                .worker_src
+                .contains(&"https://w.example".to_string())
+        );
+        assert_eq!(csp.get_policy().manifest_src, vec!["'self'".to_string()]);
     }
 }

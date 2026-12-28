@@ -20,7 +20,7 @@ pub struct HeadersConfig {
     /// `.with_cors()`. `None`: no other site.
     pub cross_origin: Option<CorsConfig>,
     /// CSP items set to opposite values in the same posture (e.g.
-    /// `styles.inline(true).inline(false)`). Recorded by `.with_csp()` and
+    /// `images.data(true).data(false)`). Recorded by `.with_csp()` and
     /// turned into a `BuildError` at startup. Never serialized.
     #[serde(skip)]
     pub(crate) csp_conflicts: Vec<String>,

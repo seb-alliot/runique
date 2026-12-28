@@ -18,9 +18,19 @@ async fn page_with_token(Extension(token): Extension<CsrfToken>) -> &'static str
     "ok"
 }
 
+/// The test config, with the project template folders emptied. Run from the
+/// workspace root, `TEMPLATES_DIR` is unset and falls back to `templates`,
+/// which is Runique's own folder here: loading it as a project's would define
+/// each component a second time, the block frames with their unresolved marker.
+fn test_config() -> RuniqueConfig {
+    let mut config = RuniqueConfig::from_env();
+    config.static_files.templates_dir.clear();
+    config
+}
+
 async fn spawn_prod_app() -> String {
     let db = Database::connect("sqlite::memory:").await.unwrap();
-    let mut config = RuniqueConfig::from_env();
+    let mut config = test_config();
     config.dev = false;
     config.server.security.secret_key =
         "a-long-enough-test-secret-key-for-production-0123456789".into();
@@ -134,7 +144,7 @@ async fn a_forwarded_ip_is_ignored_when_no_proxy_is_trusted() {
 
 async fn build_with_key(dev: bool, key: &str) -> Result<RuniqueApp, String> {
     let db = Database::connect("sqlite::memory:").await.unwrap();
-    let mut config = RuniqueConfig::from_env();
+    let mut config = test_config();
     config.dev = dev;
     config.server.security.secret_key = key.into();
     RuniqueApp::builder(config)
@@ -174,7 +184,7 @@ async fn spawn_https_app(acme: bool) -> String {
 
 async fn spawn_https_app_with(enforce_https: bool, acme: bool) -> String {
     let db = Database::connect("sqlite::memory:").await.unwrap();
-    let mut config = RuniqueConfig::from_env();
+    let mut config = test_config();
     config.dev = true;
     config.server.tls.redirect_to_https = enforce_https;
     config.server.tls.certificate.automatic = acme;
@@ -241,7 +251,7 @@ async fn enforce_https_is_not_mounted_alongside_acme() {
 /// switched on or off.
 async fn spawn_host_app(enabled: bool) -> String {
     let db = Database::connect("sqlite::memory:").await.unwrap();
-    let mut config = RuniqueConfig::from_env();
+    let mut config = test_config();
     config.dev = false;
     config.server.security.secret_key =
         "a-long-enough-test-secret-key-for-production-0123456789".into();
@@ -304,7 +314,7 @@ async fn host_validation_lets_only_the_listed_host_through() {
 /// `.with_allowed_hosts` without `.enabled(..)`: the mode decides.
 async fn spawn_default_host_app(dev: bool) -> String {
     let db = Database::connect("sqlite::memory:").await.unwrap();
-    let mut config = RuniqueConfig::from_env();
+    let mut config = test_config();
     config.dev = dev;
     config.server.security.secret_key =
         "a-long-enough-test-secret-key-for-production-0123456789".into();
@@ -362,7 +372,7 @@ async fn host_validation_is_off_by_default_in_development() {
 /// An app with `SecurityPolicy::strict()` and `upgrade-insecure-requests` asked for.
 async fn csp_header(dev: bool) -> String {
     let db = Database::connect("sqlite::memory:").await.unwrap();
-    let mut config = RuniqueConfig::from_env();
+    let mut config = test_config();
     config.dev = dev;
     config.server.security.secret_key =
         "a-long-enough-test-secret-key-for-production-0123456789".into();
@@ -435,7 +445,7 @@ async fn the_acme_flag_alone_does_not_drop_the_https_redirect() {
 /// without a max age. Its page hands out the CSRF token, so it opens a session.
 async fn spawn_mode_app(dev: bool) -> String {
     let db = Database::connect("sqlite::memory:").await.unwrap();
-    let mut config = RuniqueConfig::from_env();
+    let mut config = test_config();
     config.dev = dev;
     config.server.security.secret_key =
         "a-long-enough-test-secret-key-for-production-0123456789".into();
@@ -500,7 +510,7 @@ async fn dev_and_production_differ_where_they_should() {
 #[serial]
 async fn cors_with_credentials_starts_and_answers_only_its_origin() {
     let db = Database::connect("sqlite::memory:").await.unwrap();
-    let mut config = RuniqueConfig::from_env();
+    let mut config = test_config();
     config.dev = true;
     let app = RuniqueApp::builder(config)
         .with_database(db)
