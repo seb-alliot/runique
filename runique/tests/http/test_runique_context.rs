@@ -43,7 +43,7 @@ async fn engine_inject(
 
 async fn ctx_handler(ctx: RuniqueContext) -> impl IntoResponse {
     // Si on arrive ici, l'extraction a réussi
-    let _ = ctx.engine.config.server.secret_key.len();
+    let _ = ctx.engine.config.server.security.secret_key.len();
     StatusCode::OK
 }
 
@@ -95,5 +95,5 @@ async fn test_runique_context_sans_engine_retourne_500() {
 async fn test_runique_context_secret_key_correcte() {
     // Vérifie que l'engine injecté est bien celui du test (secret connu)
     let engine = build_engine().await;
-    assert_eq!(engine.config.server.secret_key, TEST_SECRET);
+    assert_eq!(engine.config.server.security.secret_key, TEST_SECRET);
 }

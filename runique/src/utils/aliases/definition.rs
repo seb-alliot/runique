@@ -15,8 +15,7 @@ use crate::{
     config::app::RuniqueConfig,
     engine::RuniqueEngine,
     errors::AppError,
-    middleware::TrustedProxies,
-    prelude::{HostPolicy, PermissionsPolicy, SecurityPolicy},
+    prelude::HostPolicy,
     security::{csp_nonce::CspNonce, csrf::CsrfToken},
 };
 // Import for new aliases
@@ -34,20 +33,8 @@ pub type ATera = Arc<Tera>;
 /// import paths keep working.
 pub use crate::db::ADb;
 
-/// Security Policy CSP
-pub type ASecurityCsp = Arc<SecurityPolicy>;
-
 /// Security Policy Hosts
 pub type ASecurityHosts = Arc<HostPolicy>;
-
-/// Permissions Policy
-pub type APermissionsPolicy = Arc<PermissionsPolicy>;
-
-/// Csrf exempte path
-pub type ACsrfExemptPath = Arc<Vec<String>>;
-
-/// Trusted proxies
-pub type ATrustedProxies = Arc<TrustedProxies>;
 
 /// Runique Engine
 pub type AEngine = Arc<RuniqueEngine>;

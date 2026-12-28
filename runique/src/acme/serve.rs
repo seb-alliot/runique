@@ -39,8 +39,10 @@ impl RuniqueApp {
         let domain = self
             .engine
             .config
-            .security
-            .acme_domain
+            .server
+            .tls
+            .certificate
+            .domain
             .as_deref()
             .ok_or_else(|| {
                 crate::translation::t(
@@ -52,8 +54,10 @@ impl RuniqueApp {
         let email = self
             .engine
             .config
-            .security
-            .acme_email
+            .server
+            .tls
+            .certificate
+            .contact_email
             .as_deref()
             .ok_or_else(|| {
                 crate::translation::t(
@@ -62,7 +66,7 @@ impl RuniqueApp {
                 .into_owned()
             })?
             .to_string();
-        let ip = self.engine.config.server.ip_server.clone();
+        let ip = self.engine.config.server.listen.ip_address.clone();
 
         // Shared store for ACME HTTP-01 tokens
         let challenge_store: ChallengeStore = Arc::new(RwLock::new(HashMap::new()));
@@ -108,7 +112,7 @@ impl RuniqueApp {
         });
 
         // Load existing cert or run ACME flow
-        let certs_dir = &self.engine.config.security.acme_certs_dir;
+        let certs_dir = &self.engine.config.server.tls.certificate.folder;
         let cert_str = format!("{certs_dir}/cert.pem");
         let key_str = format!("{certs_dir}/key.pem");
         let cert_path = FsPath::new(&cert_str);

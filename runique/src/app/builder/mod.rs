@@ -9,7 +9,7 @@ mod static_files;
 mod subprocess;
 mod templates;
 
-use std::marker::PhantomData;
+use std::{marker::PhantomData, mem::take};
 
 use axum::Router;
 #[cfg(feature = "orm")]
@@ -27,7 +27,7 @@ use crate::db::DatabaseConfig;
 use crate::{
     auth::{PasswordResetConfig, PasswordResetStaging},
     component::{BlockEntry, BlockKey, ComponentKey, Part},
-    config::RuniqueConfig,
+    config::{RuniqueConfig, ServerConfig},
     log::RuniqueLog,
     router::Routes,
 };
@@ -139,15 +139,13 @@ pub struct RuniqueAppBuilder<S = Fresh> {
 impl RuniqueAppBuilder<Fresh> {
     /// Creates a new intelligent builder with the given configuration.
     ///
-    /// `MiddlewareConfig` is retrieved directly from `RuniqueConfig`
-    /// (loaded via `.env` or `from_env()`). The staging uses it as a base
-    /// and the dev can then override it via `.middleware(|m| ...)`.
+    /// `.middleware(|m| ...)` and the other methods change it: what they set
+    /// goes to `config.server`, by theme.
     pub fn new(config: RuniqueConfig) -> Self {
-        let middleware = MiddlewareStaging::from_config(&config);
         Self {
             config,
             core: CoreStaging::new(),
-            middleware,
+            middleware: MiddlewareStaging::new(ServerConfig::default()),
             statics: StaticStaging::new(),
             router: None,
             root_free: true,
@@ -215,7 +213,7 @@ impl<PU, RT, LG, PR, DB, SD> RuniqueAppBuilder<(PU, RT, LG, PR, DB, SD)> {
         PU: state::PublicUrlUnset,
     {
         let url = url.trim().trim_end_matches('/');
-        self.config.server.public_url = (!url.is_empty()).then(|| url.to_string());
+        self.config.server.listen.public_url = (!url.is_empty()).then(|| url.to_string());
         self.retype()
     }
 
@@ -369,7 +367,7 @@ impl<PU, RT, LG, PR, DB, SD> RuniqueAppBuilder<(PU, RT, LG, PR, DB, SD)> {
     where
         SD: state::SessionDurationUnset,
     {
-        self.middleware = self.middleware.with_session_duration(duration);
+        self.config.server.session.signed_in_duration = duration;
         self.retype()
     }
 }
@@ -432,14 +430,17 @@ impl<S> RuniqueAppBuilder<S> {
     /// # Example
     /// ```rust,ignore
     /// .middleware(|m| {
-    ///     m.with_csp(|c| c.with_images(|i| i.data(true)))
+    ///     m.with_csp(|c| c.images(vec!["'self'", "data:"]))
     ///      .with_session_store(RedisStore::new(client))
     ///      .with_session_duration(Duration::hours(2))
-    ///      .add_custom(my_auth_layer)
+    ///      .add_custom(|router| router.layer(my_layer))
     /// })
     /// ```
     pub fn middleware(mut self, f: impl FnOnce(MiddlewareStaging) -> MiddlewareStaging) -> Self {
+        // Lent for the time of the closure: the configuration keeps one copy.
+        self.middleware.server = take(&mut self.config.server);
         self.middleware = f(self.middleware);
+        self.config.server = take(&mut self.middleware.server);
         self
     }
 

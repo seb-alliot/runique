@@ -27,6 +27,7 @@
   },
   "log": {
     "runique_warning_runique_env_neither_dev": "[runique] ВНИМАНИЕ: RUNIQUE_ENV={} не является ни `dev`, ни `prod` — запуск в режиме production.",
-    "not_yes_no_value_using_default": "не значение да/нет, используется значение по умолчанию"
+    "not_yes_no_value_using_default": "не значение да/нет, используется значение по умолчанию",
+    "not_a_number_using_default": "не число, используется значение по умолчанию"
   }
 }

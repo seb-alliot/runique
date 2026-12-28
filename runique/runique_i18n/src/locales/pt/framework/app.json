@@ -27,6 +27,7 @@
   },
   "log": {
     "runique_warning_runique_env_neither_dev": "[runique] AVISO: RUNIQUE_ENV={} não é `dev` nem `prod` — executando em modo de produção.",
-    "not_yes_no_value_using_default": "não é um valor sim/não, usando o padrão"
+    "not_yes_no_value_using_default": "não é um valor sim/não, usando o padrão",
+    "not_a_number_using_default": "não é um número, usando o padrão"
   }
 }

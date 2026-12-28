@@ -392,8 +392,8 @@ async fn build_with_failing_component(dev: bool, debug: bool) -> Result<(), Stri
     config.dev = dev;
     config.debug = debug;
     // A valid production setup: only the component may refuse the boot.
-    config.server.secret_key = "a-test-secret-key-of-at-least-32-chars".to_string();
-    config.server.public_url = Some("https://example.test".to_string());
+    config.server.security.secret_key = "a-test-secret-key-of-at-least-32-chars".to_string();
+    config.server.listen.public_url = Some("https://example.test".to_string());
     RuniqueApp::builder(config)
         .with_database(db)
         .routes(Router::new().route("/", get(|| async { "ok" })))

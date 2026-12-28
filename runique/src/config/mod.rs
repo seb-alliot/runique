@@ -1,11 +1,9 @@
-//! Application configuration: server, security, static files.
+//! Application configuration: server, static files, environment.
 pub mod app;
 pub mod env;
-pub mod security;
 pub mod server;
 pub mod static_files;
 
 pub use app::*;
-pub use security::*;
-pub use server::*;
+pub use server::{MIN_SECRET_KEY_LEN, SecurityConfig, ServerConfig, secret_key_is_weak};
 pub use static_files::*;

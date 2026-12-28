@@ -112,7 +112,8 @@ async fn site(anti_bot: bool) -> Router {
     let mut config = RuniqueConfig::from_env();
     config.dev = true;
     config.debug = false;
-    config.server.secret_key = "a-long-enough-test-secret-key-for-production-0123456789".into();
+    config.server.security.secret_key =
+        "a-long-enough-test-secret-key-for-production-0123456789".into();
     config.static_files.templates_dir = vec![dir.to_string_lossy().into_owned()];
     RuniqueApp::builder(config)
         .with_public_url("https://site.test")

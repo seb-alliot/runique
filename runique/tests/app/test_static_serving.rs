@@ -7,7 +7,10 @@ use axum::{
     http::{Request, StatusCode},
     routing::get,
 };
-use runique::{app::RuniqueApp, config::RuniqueConfig};
+use runique::{
+    app::RuniqueApp,
+    config::{RuniqueConfig, server::LimitsConfig},
+};
 use sea_orm::Database;
 use serial_test::serial;
 use tower::ServiceExt;
@@ -31,7 +34,8 @@ async fn build_in(
 
     let mut config = RuniqueConfig::from_env();
     config.dev = dev;
-    config.server.secret_key = "a-long-enough-test-secret-key-for-production-0123456789".into();
+    config.server.security.secret_key =
+        "a-long-enough-test-secret-key-for-production-0123456789".into();
     config.static_files.staticfiles_dirs = static_dir.to_string_lossy().into_owned();
     config.static_files.media_root = media_dir.to_string_lossy().into_owned();
     config.static_files.static_url = "/static".into();
@@ -164,11 +168,18 @@ async fn production_static_files_keep_the_long_cache_by_default() {
 }
 
 async fn build_with_body_limit(max_upload_mb: u64, max_body_mb: u64) -> Router {
+    build_with_limits(|limits| {
+        limits.uploaded_file_mb = max_upload_mb;
+        limits.whole_request_mb = max_body_mb;
+    })
+    .await
+}
+
+async fn build_with_limits(set: impl FnOnce(&mut LimitsConfig)) -> Router {
     // GET too: `app_with_session` reads the token a first page hands out.
     let mut config = RuniqueConfig::from_env();
     config.dev = true;
-    config.static_files.max_upload_mb = max_upload_mb;
-    config.static_files.max_body_mb = max_body_mb;
+    set(&mut config.server.limits);
     // Uploads accepted by these tests are staged under the test run's
     // MEDIA_ROOT (`target/test-media`), not in the repository; the staging
     // folder goes at the end of each request.
@@ -249,6 +260,27 @@ async fn post_upload(
         .await
         .unwrap()
         .status()
+}
+
+// A form without files is read into memory: its limit is its own, whatever the
+// request's.
+#[tokio::test]
+#[serial]
+async fn a_form_without_file_is_held_to_its_own_limit() {
+    for (limit_kb, status) in [(1, StatusCode::PAYLOAD_TOO_LARGE), (4, StatusCode::OK)] {
+        let app = build_with_limits(|limits| limits.form_without_file_kb = limit_kb).await;
+        let resp = fetch(app.clone(), "/form").await;
+        let cookie = header(&resp, "set-cookie").split(';').next().unwrap();
+        let request = Request::builder()
+            .method("POST")
+            .uri("/form")
+            .header("cookie", cookie)
+            .header("x-csrf-token", header(&resp, "x-csrf-token"))
+            .header("content-type", "application/x-www-form-urlencoded")
+            .body(Body::from(format!("title={}", "x".repeat(2000))))
+            .unwrap();
+        assert_eq!(app.oneshot(request).await.unwrap().status(), status);
+    }
 }
 
 // The request pipeline turns the upload gate on unless the header carries the
@@ -443,4 +475,82 @@ async fn a_refused_upload_shows_the_413_page_with_its_reason() {
         ),
         "the reason of this 413: {html}"
     );
+}
+
+// The static files are outside the middleware stack: they need their own
+// compression, by the same settings.
+#[tokio::test]
+#[serial]
+async fn static_files_are_compressed_unless_their_format_already_is() {
+    let (app, root) = build_in(false, |s| s).await;
+    let app = app.unwrap();
+    let text = "a".repeat(4000);
+    for file in ["static/big.css", "static/font.woff2", "media/big.txt"] {
+        std::fs::write(root.join(file), &text).unwrap();
+    }
+    let ask = async |uri: &str, range: Option<&str>| {
+        let mut asked = Request::builder()
+            .uri(uri)
+            .header("accept-encoding", "gzip");
+        if let Some(range) = range {
+            asked = asked.header("range", range);
+        }
+        let asked = asked.body(Body::empty()).unwrap();
+        app.clone().oneshot(asked).await.unwrap()
+    };
+
+    let css = ask("/static/big.css", None).await;
+    assert_eq!(css.status(), StatusCode::OK);
+    assert_eq!(header(&css, "content-encoding"), "gzip");
+    assert_eq!(header(&css, "vary"), "accept-encoding");
+    assert_eq!(header(&css, "x-content-type-options"), "nosniff");
+    assert!(header(&css, "cache-control").contains("immutable"));
+    let sent = axum::body::to_bytes(css.into_body(), 4000).await.unwrap();
+    assert!(sent.len() < 1000, "{} bytes", sent.len());
+
+    let font = ask("/static/font.woff2", None).await;
+    assert_eq!(header(&font, "content-type"), "font/woff2");
+    assert_eq!(header(&font, "content-encoding"), "");
+    let part = ask("/static/big.css", Some("bytes=0-99")).await;
+    assert_eq!(part.status(), StatusCode::PARTIAL_CONTENT);
+    assert_eq!(header(&part, "content-encoding"), "");
+    let media = ask("/media/big.txt", None).await;
+    assert_eq!(header(&media, "content-encoding"), "");
+    let whole = fetch(app.clone(), "/static/big.css").await;
+    assert_eq!(header(&whole, "content-encoding"), "", "not asked for");
+    assert_eq!(
+        ask("/static/missing.css", None).await.status(),
+        StatusCode::NOT_FOUND
+    );
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[tokio::test]
+#[serial]
+async fn compression_turned_off_covers_the_static_files() {
+    let root = std::env::temp_dir().join(format!("rq_static_{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir_all(&root).unwrap();
+    std::fs::write(root.join("big.css"), "a".repeat(4000)).unwrap();
+    let mut config = RuniqueConfig::from_env();
+    config.server.security.secret_key =
+        "a-long-enough-test-secret-key-for-production-0123456789".into();
+    config.static_files.staticfiles_dirs = root.to_string_lossy().into_owned();
+    config.static_files.static_url = "/static".into();
+    let app = RuniqueApp::builder(config)
+        .with_database(Database::connect("sqlite::memory:").await.unwrap())
+        .routes(Router::new().route("/", get(|| async { "ok" })))
+        .middleware(|m| m.with_compression(|c| c.enabled(false)))
+        .build()
+        .await
+        .unwrap()
+        .router;
+    let asked = Request::builder()
+        .uri("/static/big.css")
+        .header("accept-encoding", "gzip")
+        .body(Body::empty())
+        .unwrap();
+    let css = app.oneshot(asked).await.unwrap();
+    assert_eq!(css.status(), StatusCode::OK);
+    assert_eq!(header(&css, "content-encoding"), "");
+    let _ = std::fs::remove_dir_all(root);
 }

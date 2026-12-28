@@ -549,3 +549,55 @@ async fn test_debug_runique_error_never_reads_outside_the_template_folder() {
     assert!(html.contains("../secret.html"), "{html}");
     assert!(!html.contains(SECRET_MARKER), "{html}");
 }
+
+// ═══════════════════════════════════════════════════════════════
+// Une API garde ses propres erreurs
+// ═══════════════════════════════════════════════════════════════
+
+async fn json_error(code: u16, content_type: &'static str, debug: bool) -> (StatusCode, String) {
+    let engine = build_engine_with(|e| Arc::make_mut(&mut e.config).debug = debug).await;
+    let status = StatusCode::from_u16(code).unwrap();
+    let app = Router::new()
+        .route(
+            "/api",
+            get(move || async move {
+                (
+                    status,
+                    [(axum::http::header::CONTENT_TYPE, content_type)],
+                    r#"{"error":"not here"}"#,
+                )
+            }),
+        )
+        .layer(middleware::from_fn(error_handler_middleware))
+        .layer(Extension(engine));
+    let resp = request::get(app, "/api").await;
+    let status = resp.status();
+    let body = resp.into_body().collect().await.unwrap().to_bytes();
+    (status, String::from_utf8_lossy(&body).into_owned())
+}
+
+#[tokio::test]
+async fn a_json_error_is_sent_as_the_handler_wrote_it() {
+    for debug in [false, true] {
+        for code in [404, 429, 500, 503] {
+            for content_type in [
+                "application/json",
+                "Application/JSON; charset=utf-8",
+                "application/problem+json",
+            ] {
+                let (status, body) = json_error(code, content_type, debug).await;
+                assert_eq!(status.as_u16(), code, "{content_type}");
+                assert_eq!(body, r#"{"error":"not here"}"#, "{code} {content_type}");
+            }
+        }
+    }
+}
+
+#[tokio::test]
+async fn an_error_in_another_format_still_gets_the_page() {
+    for content_type in ["text/plain", "application/jsonp", "text/html"] {
+        let (status, body) = json_error(404, content_type, false).await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+        assert!(!body.contains("not here"), "{content_type}: {body}");
+    }
+}

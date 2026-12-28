@@ -22,7 +22,8 @@ use crate::helpers::{
 
 async fn engine_with_exempt(paths: Vec<&str>) -> Arc<RuniqueEngine> {
     build_engine_with(|e| {
-        e.security.csrf_exempt_paths = Arc::new(paths.iter().map(|s| s.to_string()).collect());
+        Arc::make_mut(&mut e.config).server.csrf.exempt_paths =
+            paths.iter().map(|s| s.to_string()).collect();
     })
     .await
 }

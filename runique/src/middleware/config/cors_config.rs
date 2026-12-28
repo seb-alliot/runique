@@ -1,7 +1,11 @@
 //! CORS configuration passed via closure to the builder.
 use axum::http::{HeaderValue, header::HOST, request::Parts};
+use serde::{Deserialize, Serialize};
 
-use crate::{middleware::errors::error::redact_sensitive_path, translation::t};
+use crate::{
+    config::server::domains::LinkedHosts, middleware::errors::error::redact_sensitive_path,
+    translation::t,
+};
 
 /// CORS configuration passed via closure to `.with_cors(|c| { ... })`.
 ///
@@ -22,7 +26,7 @@ use crate::{middleware::errors::error::redact_sensitive_path, translation::t};
 /// ```rust,ignore
 /// m.with_cors(|c| c.any_origin())
 /// ```
-#[derive(Default)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct CorsConfig {
     pub(crate) origins: Vec<String>,
     pub(crate) allow_credentials: bool,
@@ -71,11 +75,14 @@ impl CorsConfig {
         }
     }
 
-    /// The tower-http layer this configuration describes.
-    pub(crate) fn layer(&self) -> tower_http::cors::CorsLayer {
+    /// The layer: the listed origins, and the `linked` hosts, which share the
+    /// session and so may always send their cookies.
+    pub(crate) fn layer(&self, linked: LinkedHosts) -> tower_http::cors::CorsLayer {
         use std::time::Duration;
 
-        use tower_http::cors::{AllowHeaders, AllowMethods, AllowOrigin, Any, CorsLayer};
+        use tower_http::cors::{
+            AllowCredentials, AllowHeaders, AllowMethods, AllowOrigin, Any, CorsLayer,
+        };
 
         let max_age = Duration::from_secs(if self.max_age_secs > 0 {
             self.max_age_secs
@@ -83,7 +90,8 @@ impl CorsConfig {
             3600
         });
 
-        if self.is_wildcard() {
+        let any_origin = self.is_wildcard();
+        if any_origin && linked.is_empty() {
             return CorsLayer::new()
                 .allow_origin(Any)
                 .allow_methods(Any)
@@ -98,7 +106,7 @@ impl CorsConfig {
         // With credentials, the CORS rules forbid the `*` wildcard (tower-http
         // refuses it at startup): the preflight's own method and headers are
         // echoed back instead, still for the listed origins only.
-        let (methods, headers) = if self.allow_credentials {
+        let (methods, headers) = if self.allow_credentials || !linked.is_empty() {
             (
                 AllowMethods::mirror_request(),
                 AllowHeaders::mirror_request(),
@@ -106,9 +114,25 @@ impl CorsConfig {
         } else {
             (AllowMethods::from(Any), AllowHeaders::from(Any))
         };
+        // A listed origin gets what `allow_credentials` says, never more
+        // because other hosts are linked.
+        let credentials = if linked.is_empty() {
+            AllowCredentials::from(self.allow_credentials)
+        } else {
+            let (linked, listed) = (
+                linked.clone(),
+                self.allow_credentials.then(|| origins.clone()),
+            );
+            AllowCredentials::predicate(move |origin, _| {
+                is_linked(&linked, origin)
+                    || listed
+                        .as_ref()
+                        .is_some_and(|origins| origins.contains(origin))
+            })
+        };
         CorsLayer::new()
             .allow_origin(AllowOrigin::predicate(move |origin, request| {
-                let allowed = origins.contains(origin);
+                let allowed = any_origin || origins.contains(origin) || is_linked(&linked, origin);
                 if !allowed {
                     log_refused_origin(origin, request);
                 }
@@ -116,9 +140,15 @@ impl CorsConfig {
             }))
             .allow_methods(methods)
             .allow_headers(headers)
-            .allow_credentials(self.allow_credentials)
+            .allow_credentials(credentials)
             .max_age(max_age)
     }
+}
+
+fn is_linked(linked: &LinkedHosts, origin: &HeaderValue) -> bool {
+    origin
+        .to_str()
+        .is_ok_and(|origin| linked.contains_origin(origin))
 }
 
 /// Says which origin was refused (`middleware.cors`). The site's own forms

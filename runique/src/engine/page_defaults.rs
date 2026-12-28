@@ -28,7 +28,7 @@ struct Converted {
 impl PageDefaults {
     fn converted(&self, config: &RuniqueConfig) -> &Converted {
         self.0.get_or_init(|| {
-            let public_url = config.server.public_url.as_deref();
+            let public_url = config.server.listen.public_url.as_deref();
             Converted {
                 timezone: Value::from_serializable(&config.timezone),
                 static_runique: Value::from_serializable(&config.static_files),
@@ -67,7 +67,7 @@ mod tests {
             timezone: "Europe/Paris".to_string(),
             ..RuniqueConfig::default()
         };
-        config.server.public_url = Some("https://site.test".to_string());
+        config.server.listen.public_url = Some("https://site.test".to_string());
         config.static_files.og_image = "share.png".to_string();
         let defaults = PageDefaults::default();
         let given = |config: &RuniqueConfig| {

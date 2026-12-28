@@ -68,7 +68,8 @@ async fn build(
 ) -> Result<RuniqueApp, BuildError> {
     let mut config = RuniqueConfig::from_env();
     config.dev = true;
-    config.server.secret_key = "a-long-enough-test-secret-key-for-production-0123456789".into();
+    config.server.security.secret_key =
+        "a-long-enough-test-secret-key-for-production-0123456789".into();
     RuniqueApp::builder(config)
         .with_database(Database::connect("sqlite::memory:").await.unwrap())
         .with_subprocess(prefix, ts)

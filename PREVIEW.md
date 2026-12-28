@@ -184,19 +184,74 @@ Without configuration, no proxy is trusted: the client's IP is that of the conne
 
 A closure that only had `.proxy(…)` or `.cidr(…)` adds `.private_networks()` if it relied on them. Without it, `ClientIp` is the proxy's address, and every visitor shares the same rate limit. `TrustedProxies::default_for_edge` is removed.
 
-### `MiddlewareConfig::api()` removed
+### The server configuration is sorted by theme
 
 **Status:** Stable
 
 **Before**
 
-`MiddlewareConfig::api()` gave the same settings as `production()`, while its documentation described a minimal configuration.
+The server's settings were spread over `config.server`, `config.security`, `config.middleware`, `config.static_files` and `engine.features`, some of them twice.
 
 **After**
 
-What remains is `production()` (the same as `default()`), `development()` and `custom()`.
+Everything is in `config.server`, one field per theme: `listen`, `domains`, `session`, `csrf`, `headers`, `tls`, `security`, `limits`, `delivery`. The builder's methods and the `.env` variables keep their names and effects. `MiddlewareConfig`, `config.middleware`, `config.security` and `engine.features` are gone. `SecurityConfig` now names the `security` theme (secret key, anti-bot field).
 
-**Migrate:** replace `MiddlewareConfig::api()` with `MiddlewareConfig::production()`.
+| Before | After |
+| --- | --- |
+| `config.server.ip_server`, `.port`, `.public_url` | `config.server.listen.ip_address`, `.port`, `.public_url` |
+| `config.server.domain_server` | `config.server.listen.address()` |
+| `config.server.secret_key` | `config.server.security.secret_key` |
+| `config.security.enforce_https` | `config.server.tls.redirect_to_https` |
+| `config.security.acme_enabled`, `acme_domain`, `acme_email`, `acme_certs_dir` | `config.server.tls.certificate.automatic`, `.domain`, `.contact_email`, `.folder` |
+| `config.security.hsts_max_age`, `hsts_include_subdomains`, `hsts_preload` | `config.server.tls.strict_transport.max_age_seconds`, `.include_subdomains`, `.preload` |
+| `config.static_files.max_upload_mb`, `max_text_field_kb`, `max_body_mb` | `config.server.limits.uploaded_file_mb`, `.text_field_kb`, `.whole_request_mb` |
+| `engine.features.exclusive_login` | `engine.config.server.session.one_device_at_a_time` |
+| `engine.features.enable_cache`, `enable_debug_errors` | `engine.config.server.delivery.lets_browser_cache(dev)`, `.error_pages` |
+| `engine.features.enable_host_validation` | `engine.security.hosts.enabled` |
+
+`MiddlewareStaging::new` takes a `ServerConfig`, and `MiddlewareStaging::server()` replaces `features()`, `allowed_hosts()` and `session_duration()`.
+
+**Migrate:** only if your code reads or writes these fields, or writes a `RuniqueEngine { … }` by hand: drop `features` there.
+
+### Subdomains sharing the session
+
+**Status:** Stable
+
+**Before**
+
+Each host had its own session. A form sent from one subdomain to another was refused.
+
+**After**
+
+Nothing changes by default. A site spread over several hosts lists them, parent domain included:
+
+```rust
+.middleware(|m| m.share_session_between(vec!["example.com", "app.example.com"]))
+```
+
+A visitor signed in on one is signed in on the others. Their forms are accepted between them, the CSRF token still checked, and CORS answers them with cookies. `with_allowed_hosts` accepts them without listing them again.
+
+- The browser sends the cookie to every subdomain of the parent domain, listed or not: none may be in someone else's hands.
+- Visitors already signed in sign in once more: the shared cookie has another name.
+- A page that calls another host must allow it in its CSP (`connect-src`, `form-action`), with `with_csp`.
+- With `RUNIQUE_ENV=dev`, each host keeps its own session.
+- The start is refused when no host of the list is the parent of the others.
+
+**Migrate:** nothing.
+
+### The limit of forms without files can be set
+
+**Status:** Stable
+
+**Before**
+
+A form without files, or a JSON body read by `Request`, was limited to 2 MiB with no way to change it.
+
+**After**
+
+`RUNIQUE_MAX_FORM_KB` sets that limit, in KiB. Without it, 2048, as before. This body is read into memory: a high limit multiplies the memory one request can take.
+
+**Migrate:** nothing.
 
 ### Two middlewares on the same slot
 
@@ -1210,7 +1265,8 @@ The key is absent from the JSON, and `Debug` prints `***`.
 
 **Before / After**
 
-- `engine.security_csp`, `security_hosts`, `csrf_exempt_paths`, `permissions_policy`, `trusted_proxies` → `engine.security.csp`, `.hosts`, `.csrf_exempt_paths`, `.permissions_policy`, `.trusted_proxies` (`runique::engine::SecurityPolicies`);
+- `engine.security_hosts` → `engine.security.hosts` (`runique::engine::SecurityPolicies`);
+- `engine.security_csp`, `csrf_exempt_paths`, `permissions_policy`, `trusted_proxies` → `engine.config.server.headers.content_security_policy`, `.csrf.exempt_paths`, `.headers.permissions_policy`, `.domains.trusted_proxies`;
 - `engine.session_store` → `engine.sessions.memory`, `engine.session_db_store` → `engine.sessions.database` (`runique::engine::SessionStores`);
 - `engine.config` becomes an `Arc<RuniqueConfig>`: `engine.config.debug` is written the same;
 - `RequestExtensions::with_tera`, `with_config` and `inject` are removed, as are the `OATera` and `OARuniqueConfig` aliases.

@@ -6,7 +6,7 @@ use axum::{
     extract::Extension,
     http::{
         HeaderMap, HeaderValue, Method, Request, StatusCode, Uri,
-        header::{HeaderName, RETRY_AFTER},
+        header::{CONTENT_TYPE, HeaderName, RETRY_AFTER},
     },
     middleware::Next,
     response::{Html, IntoResponse, Response},
@@ -162,6 +162,11 @@ async fn answer(engine: AEngine, request: Request<Body>, next: Next) -> Response
         return render_status_page(&tera, &config, csrf_token, status, Some(reason.as_str()));
     }
 
+    // An API's own error: whoever reads JSON gets it as the handler wrote it.
+    if is_json(&response) {
+        return response;
+    }
+
     // --- Error handling ---
     if status.is_server_error()
         || status == StatusCode::NOT_FOUND
@@ -220,6 +225,17 @@ async fn answer(engine: AEngine, request: Request<Body>, next: Next) -> Response
 
     // --- No error: return normal response ---
     response
+}
+
+/// `application/json`, or a format built on it (`application/problem+json`).
+fn is_json(response: &Response) -> bool {
+    let Some(content_type) = response.headers().get(CONTENT_TYPE) else {
+        return false;
+    };
+    let content_type = content_type.to_str().unwrap_or_default();
+    let format = content_type.split(';').next().unwrap_or_default().trim();
+    let format = format.to_ascii_lowercase();
+    format == "application/json" || format.ends_with("+json")
 }
 
 /// Builds the `ErrorContext` from the response
@@ -325,7 +341,7 @@ fn inject_security_headers(headers: &mut HeaderMap, config: &RuniqueConfig) {
     }
 
     // HSTS is gated and configurable (same source as the rest of the framework).
-    if let Some(hsts) = config.security.hsts_header_value()
+    if let Some(hsts) = config.server.tls.hsts_header_value()
         && let Ok(val) = HeaderValue::from_str(&hsts)
     {
         headers.insert(HeaderName::from_static("strict-transport-security"), val);

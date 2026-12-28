@@ -15,6 +15,7 @@ use crate::{
     forms::prisme::extractor::{csrf_required, is_csrf_exempt},
     http::RequestExtensions,
     log::TraceResult,
+    middleware::security::allowed_hosts::FromLinkedHost,
     schema::pk::Pk,
     security::{
         constants::CSRF_TOKEN_KEY,
@@ -62,7 +63,7 @@ impl Function<TeraResult<Value>> for CsrfTokenFunction {
 /// Gives every request its CSRF token (exempt or not) and enforces it on
 /// every non-safe method (`csrf_required`: everything except GET/HEAD, so
 /// also OPTIONS/TRACE, fail-closed), unless
-/// the path is in `csrf_exempt_paths` (`is_csrf_exempt`). Both checks are
+/// the path is in `csrf.exempt_paths` (`is_csrf_exempt`). Both checks are
 /// shared with `Request::form()`'s own guard (`forms/extractor.rs`) so this
 /// middleware and the extractor can never silently diverge. OPTIONS
 /// preflight never actually reaches this far when CORS is configured: see
@@ -76,7 +77,7 @@ impl Function<TeraResult<Value>> for CsrfTokenFunction {
 /// else in the session. Until then no token of that visitor can be valid, so
 /// its writes are refused as before.
 ///
-/// `csrf_exempt_paths` only skips *validation*: the token is still
+/// `exempt_paths` only skips *validation*: the token is still
 /// generated and injected into request extensions for exempt paths too, so
 /// `Request`/`RuniqueContext` (which unconditionally expect a `CsrfToken`
 /// extension) keep working for a handler that's exempt from CSRF but still
@@ -133,9 +134,9 @@ pub async fn csrf_middleware(
     // failed with a 500 on any exempt handler that used them for anything else
     // (session access, template context, …) — exempting a path from CSRF checks
     // shouldn't also break an unrelated feature.
-    let exempt = is_csrf_exempt(req.uri().path(), &engine.security.csrf_exempt_paths);
+    let exempt = is_csrf_exempt(req.uri().path(), &engine.config.server.csrf.exempt_paths);
 
-    let secret = &engine.config.server.secret_key;
+    let secret = &engine.config.server.security.secret_key;
 
     let Some(request_token) = request_csrf_token(&session, secret).await else {
         return (
@@ -251,10 +252,6 @@ pub async fn csrf_middleware(
     res
 }
 
-/// `Sec-Fetch-Site` says the request comes from a page of another site
-/// (`cross-site`) or of a subdomain (`same-site`). The browser sets it, a page
-/// can neither set nor remove it; a client that doesn't send it (an old
-/// browser, curl) is left to the token.
 /// One line per CSRF refusal, whoever decides it (this middleware, a form,
 /// the admin, an upload). Without it, nothing says the token is why a request
 /// or a form was turned down. `at` is the path, or the form's name.
@@ -270,7 +267,15 @@ pub(crate) fn log_refusal(at: &str, reason: &'static str) {
     }
 }
 
+/// `Sec-Fetch-Site` says the request comes from a page of another site
+/// (`cross-site`) or of a subdomain (`same-site`). The browser sets it, a page
+/// can neither set nor remove it; a client that doesn't send it (an old
+/// browser, curl) is left to the token. A page of a linked host is at home:
+/// the hosts middleware recognized it, and its token is still checked.
 fn from_another_site(req: &Request<Body>) -> bool {
+    if req.extensions().get::<FromLinkedHost>().is_some() {
+        return false;
+    }
     req.headers()
         .get("sec-fetch-site")
         .and_then(|v| v.to_str().ok())

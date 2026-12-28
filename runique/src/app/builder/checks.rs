@@ -9,7 +9,7 @@ use crate::{
 impl<P> RuniqueAppBuilder<P> {
     pub(super) fn validate(&self) -> Result<(), BuildError> {
         self.core.validate()?;
-        self.middleware.validate()?;
+        self.config.server.validate()?;
         self.statics.validate()?;
         #[cfg(feature = "admin")]
         self.admin.validate()?;
@@ -41,10 +41,10 @@ impl<P> RuniqueAppBuilder<P> {
 
         let mut report = CheckReport::new();
         #[cfg(feature = "acme")]
-        let sec = &self.config.security;
+        let certificate = &self.config.server.tls.certificate;
         let srv = &self.config.server;
 
-        if secret_key_is_weak(&srv.secret_key) {
+        if secret_key_is_weak(&srv.security.secret_key) {
             report.add(
                 CheckError::new(
                     "Security",
@@ -64,7 +64,7 @@ impl<P> RuniqueAppBuilder<P> {
         let admin_enabled = self.admin.enabled;
         #[cfg(not(feature = "admin"))]
         let admin_enabled = false;
-        if (self.password_reset.is_some() || admin_enabled) && srv.public_url.is_none() {
+        if (self.password_reset.is_some() || admin_enabled) && srv.listen.public_url.is_none() {
             report.add(
                 CheckError::new(
                     "PublicUrl",
@@ -93,8 +93,8 @@ impl<P> RuniqueAppBuilder<P> {
         }
 
         #[cfg(feature = "acme")]
-        if sec.acme_enabled {
-            if sec.acme_domain.is_none() {
+        if certificate.automatic {
+            if certificate.domain.is_none() {
                 report.add(
                     CheckError::new(
                         "ACME",
@@ -105,7 +105,7 @@ impl<P> RuniqueAppBuilder<P> {
                     )),
                 );
             }
-            if sec.acme_email.is_none() {
+            if certificate.contact_email.is_none() {
                 report.add(
                     CheckError::new(
                         "ACME",
@@ -136,10 +136,7 @@ impl<P> RuniqueAppBuilder<P> {
     }
 
     pub(super) fn all_ready(&self) -> bool {
-        self.core.is_ready()
-            && self.middleware.is_ready()
-            && self.statics.is_ready()
-            && self.admin_is_ready()
+        self.core.is_ready() && self.statics.is_ready() && self.admin_is_ready()
     }
 }
 
@@ -172,7 +169,6 @@ mod tests {
     fn a_builder_without_database_is_not_ready() {
         let builder = RuniqueAppBuilder::new(RuniqueConfig::default());
         assert!(!builder.core.is_ready());
-        assert!(builder.middleware.is_ready());
         assert!(builder.statics.is_ready());
         assert!(builder.admin_is_ready());
         assert!(!builder.all_ready());

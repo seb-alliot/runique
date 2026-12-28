@@ -20,7 +20,7 @@
 //!
 //! OUR STRATEGY:
 //!   Low slot (0)   = external = first executed on the request
-//!   High slot (115) = internal = closer to the handler
+//!   High slot (120) = internal = closer to the handler
 //!
 //!   We sort DESCENDING then apply `.layer()` in this order:
 //!   the highest slot is applied FIRST (.layer) = the most INTERNAL
@@ -28,9 +28,10 @@
 //!
 //! RESULT on an incoming request:
 //!   → Extensions(0) → TrustedProxies(10) → Compression(20) → CORS(30) → Lang(40)
-//!   → ErrorHandler(50) → LangRoute(52) → Host(55) → HttpsRedirect(57) → Custom(60+)
+//!   → ErrorHandler(50) → LangRoute(52) → Host(55) → HttpsRedirect(57) → Custom(60)
 //!   → OpenRedirect(70) → SecurityHeaders/CSP(80) → NoCache(90) → Session(100)
-//!   → SessionUpgrade(105) → Auth(107) → CSRF(110) → AntiBot(115) → Handler
+//!   → SessionUpgrade(105) → Auth(107) → CSRF(110) → AntiBot(115)
+//!   → CustomAfterSession(120) → Handler
 //!
 //! Host validation sits right after ErrorHandler (still covered by its panic
 //! handling) but before Session/Auth/CSRF: a request with a spoofed Host
@@ -39,14 +40,12 @@
 use std::{cmp::Reverse, collections::HashMap, sync::Arc};
 
 use axum::{self, Router, middleware};
-use tower_sessions::{
-    Expiry, SessionManagerLayer,
-    cookie::{SameSite, time::Duration},
-};
+use tower_sessions::cookie::time::Duration;
 
-use super::{MiddlewareStaging, shared_route::ShareRoute};
+use super::{MiddlewareStaging, middleware::CustomMiddleware, shared_route::ShareRoute};
 use crate::{
     auth::session::set_auth_session_ttl_secs,
+    config::server::SessionConfig,
     engine::SessionStores,
     errors::build::BuildError,
     middleware::{
@@ -57,7 +56,7 @@ use crate::{
         lang::{SiteLangs, find_lang, lang_route_middleware, site_lang_middleware},
         open_redirect_middleware, security_headers_middleware,
         session::{
-            CleaningMemoryStore, SESSION_COOKIE, auth_middleware, session_db::RuniqueSessionStore,
+            CleaningMemoryStore, auth_middleware, session_db::RuniqueSessionStore,
             session_ttl_upgrade,
         },
         trusted_proxies_middleware,
@@ -77,7 +76,7 @@ const SLOT_ERROR_HANDLER: u16 = 50; // Catches errors of the WHOLE stack
 const SLOT_LANG_ROUTE: u16 = 52; // Inside ErrorHandler: its 404 gets the error page
 const SLOT_HOST_VALIDATION: u16 = 55; // After ErrorHandler (still caught on panic), before Session/Auth/CSRF cost
 const SLOT_HTTPS_REDIRECT: u16 = 57; // After HostValidation: the redirect is built from a checked Host
-const SLOT_CUSTOM_BASE: u16 = 60; // Dev's custom middlewares start here
+const SLOT_CUSTOM: u16 = 60; // Dev's `add_custom`, all together, in the order of addition
 const SLOT_OPEN_REDIRECT: u16 = 70; // After custom, before CSP — wraps response inspection
 const SLOT_SECURITY_HEADERS: u16 = 80;
 const SLOT_CACHE: u16 = 90;
@@ -86,6 +85,7 @@ const SLOT_SESSION_UPGRADE: u16 = 105; // After Session (reads/writes in session
 const SLOT_AUTH: u16 = 107; // After Session — reads the signed-in account from the DB
 const SLOT_CSRF: u16 = 110; // After Session (reads/writes in session)
 const SLOT_ANTI_BOT: u16 = 115; // After CSRF — injects honeypot field name extension
+const SLOT_CUSTOM_AFTER_SESSION: u16 = 120; // Dev's `add_custom_after_session`: session, account and CSRF are known
 
 // ─── MiddlewareEntry ──────────────────────────────────────────────────────────
 
@@ -143,6 +143,8 @@ impl MiddlewareStaging {
         router: Router,
         engine: AEngine,
     ) -> Result<Router, BuildError> {
+        let server = &engine.config.server;
+        let dev = engine.config.dev;
         let mut entries = vec![
             with_engine!(SLOT_EXTENSIONS, "Extensions", engine, extensions_middleware),
             // Real client IP from X-Forwarded-For, before everything that reads it
@@ -154,7 +156,7 @@ impl MiddlewareStaging {
             ),
         ];
         // Compression, before any other middleware
-        if let Some(layer) = self.compression_config.layer() {
+        if let Some(layer) = server.delivery.compression.layer() {
             entries.push(MiddlewareEntry {
                 slot: SLOT_COMPRESSION,
                 name: "Compression",
@@ -162,9 +164,7 @@ impl MiddlewareStaging {
             });
         }
         // Outside ErrorHandler so an OPTIONS preflight never reaches CSRF/Session
-        if let Some(cors) = self.cors_config.take() {
-            cors.log_active();
-            let layer = cors.layer();
+        if let Some(layer) = server.cors_layer(dev) {
             entries.push(MiddlewareEntry {
                 slot: SLOT_CORS,
                 name: "CORS",
@@ -182,7 +182,7 @@ impl MiddlewareStaging {
             ));
         }
         // Wraps the WHOLE stack, catches all errors
-        if self.features.enable_debug_errors {
+        if server.delivery.error_pages {
             entries.push(MiddlewareEntry {
                 slot: SLOT_ERROR_HANDLER,
                 name: "ErrorHandler",
@@ -190,8 +190,9 @@ impl MiddlewareStaging {
             });
         }
         // After ErrorHandler (panic still caught), before Session/Auth/CSRF so a
-        // spoofed Host is rejected before that cost
-        if self.features.enable_host_validation {
+        // spoofed Host is rejected before that cost. It also notes the requests
+        // of linked hosts, for CSRF.
+        if server.domains.checks_host(dev) || !server.domains.linked_hosts(dev).is_empty() {
             entries.push(with_engine!(
                 SLOT_HOST_VALIDATION,
                 "HostValidation",
@@ -202,8 +203,8 @@ impl MiddlewareStaging {
         // HTTPS redirect behind a TLS-terminating proxy. Not with ACME:
         // Runique serves TLS itself there, no request carries `X-Forwarded-Proto`,
         // and its port-80 listener already redirects.
-        let acme_active = cfg!(feature = "acme") && engine.config.security.acme_enabled;
-        if engine.config.security.enforce_https && !acme_active {
+        let acme_active = cfg!(feature = "acme") && server.tls.certificate.automatic;
+        if server.tls.redirect_to_https && !acme_active {
             entries.push(with_engine!(
                 SLOT_HTTPS_REDIRECT,
                 "HttpsRedirect",
@@ -211,15 +212,12 @@ impl MiddlewareStaging {
                 https_redirect_middleware
             ));
         }
-        // The developer's middlewares, between HttpsRedirect and OpenRedirect (slots 60+)
-        let custom = std::mem::take(&mut self.custom_middlewares);
-        for (i, apply) in custom.into_iter().enumerate() {
-            entries.push(MiddlewareEntry {
-                slot: SLOT_CUSTOM_BASE.saturating_add(i as u16),
-                name: "Custom",
-                apply,
-            });
-        }
+        // The developer's middlewares, between HttpsRedirect and OpenRedirect
+        entries.extend(custom_entry(
+            SLOT_CUSTOM,
+            "Custom",
+            std::mem::take(&mut self.custom_middlewares),
+        ));
         // ALWAYS active
         entries.push(with_engine!(
             SLOT_OPEN_REDIRECT,
@@ -240,7 +238,7 @@ impl MiddlewareStaging {
             engine,
             security_headers_middleware
         ));
-        if !self.features.enable_cache {
+        if !server.delivery.lets_browser_cache(dev) {
             entries.push(with_engine!(
                 SLOT_CACHE,
                 "NoCache",
@@ -249,7 +247,7 @@ impl MiddlewareStaging {
             ));
         }
         entries.push(self.session_entry(&engine));
-        entries.push(session_upgrade_entry(self.session_duration));
+        entries.push(session_upgrade_entry(server.session.signed_in_duration));
         // Reads the signed-in account from the DB, injects CurrentUser
         entries.push(MiddlewareEntry {
             slot: SLOT_AUTH,
@@ -259,7 +257,7 @@ impl MiddlewareStaging {
         // ALWAYS enabled, after Session
         entries.push(with_engine!(SLOT_CSRF, "CSRF", engine, csrf_middleware));
         // After CSRF — injects the honeypot field name extension
-        if self.anti_bot {
+        if server.security.anti_bot_field {
             entries.push(with_engine!(
                 SLOT_ANTI_BOT,
                 "AntiBot",
@@ -267,6 +265,12 @@ impl MiddlewareStaging {
                 anti_bot_middleware
             ));
         }
+        // The developer's middlewares that read the session or the account
+        entries.extend(custom_entry(
+            SLOT_CUSTOM_AFTER_SESSION,
+            "CustomAfterSession",
+            std::mem::take(&mut self.custom_after_session),
+        ));
 
         check_slots(&entries)?;
         // Descending sort: highest slot → first `.layer()` → most internal.
@@ -286,20 +290,24 @@ impl MiddlewareStaging {
     /// sessions up in it (none when the developer plugged in their own).
     pub(crate) fn session_stores(
         &self,
+        settings: &SessionConfig,
         database: Option<Arc<RuniqueSessionStore>>,
     ) -> SessionStores {
         let memory = self.session_applicator.is_none().then(|| {
             #[cfg_attr(not(feature = "orm"), allow(unused_mut))]
             let mut builder = CleaningMemoryStore::default()
-                .with_watermarks(self.session_low_watermark, self.session_high_watermark)
-                .with_exclusive_login(self.exclusive_login);
+                .with_watermarks(
+                    settings.cleanup_starts_at_bytes,
+                    settings.new_sessions_refused_at_bytes,
+                )
+                .with_exclusive_login(settings.one_device_at_a_time);
             #[cfg(feature = "orm")]
             if let Some(database) = &database {
                 builder = builder.with_db_fallback(database.clone());
             }
             let store = Arc::new(builder);
             store.spawn_cleanup(tokio::time::Duration::from_secs(
-                self.session_cleanup_interval_secs,
+                settings.cleanup_every_seconds,
             ));
             store
         });
@@ -307,31 +315,43 @@ impl MiddlewareStaging {
     }
 
     /// The session layer, before CSRF (CSRF depends on it): the developer's
-    /// store, or the engine's memory store.
+    /// store, or the engine's memory store, behind the same cookie.
     fn session_entry(&mut self, engine: &AEngine) -> MiddlewareEntry {
-        let dev = engine.config.dev;
+        let cookie = engine.config.server.session_cookie(engine.config.dev);
         let applicator = self.session_applicator.take();
-        let anon_duration = self.anonymous_session_duration;
         let store_for_layer = engine.sessions.memory.clone();
         MiddlewareEntry {
             slot: SLOT_SESSION,
             name: "Session",
             apply: Box::new(move |r: Router| match applicator {
-                Some(apply_fn) => apply_fn(r, dev, anon_duration),
+                Some(apply_fn) => apply_fn(r, cookie),
                 None => {
                     let store = store_for_layer
                         .expect("created by `session_stores` when no store is plugged in");
-                    let layer = SessionManagerLayer::new((*store).clone())
-                        .with_name(SESSION_COOKIE)
-                        .with_secure(!dev)
-                        .with_http_only(true)
-                        .with_same_site(SameSite::Strict)
-                        .with_expiry(Expiry::OnInactivity(anon_duration));
-                    r.layer(layer)
+                    r.layer(cookie.layer((*store).clone()))
                 }
             }),
         }
     }
+}
+
+/// The developer's middlewares of one slot, the first added being the first a
+/// request goes through; `None` without any.
+fn custom_entry(
+    slot: u16,
+    name: &'static str,
+    middlewares: Vec<CustomMiddleware>,
+) -> Option<MiddlewareEntry> {
+    (!middlewares.is_empty()).then(|| MiddlewareEntry {
+        slot,
+        name,
+        apply: Box::new(move |router| {
+            middlewares
+                .into_iter()
+                .rev()
+                .fold(router, |router, apply| apply(router.layer(ShareRoute)))
+        }),
+    })
 }
 
 /// Upgrades the session's lifetime once the user is signed in.
@@ -354,9 +374,6 @@ fn session_upgrade_entry(duration: Duration) -> MiddlewareEntry {
 /// Refuses two middlewares on one slot instead of applying them in an
 /// undefined relative order (the exact class of silent bug this slot system
 /// exists to prevent; see the CSRF/Session story at the top of this file).
-/// Most likely trigger: enough custom middlewares registered that
-/// `SLOT_CUSTOM_BASE + i` walks into a fixed slot (e.g. 6+ custom
-/// middlewares reaches 25 = SLOT_OPEN_REDIRECT).
 fn check_slots(entries: &[MiddlewareEntry]) -> Result<(), BuildError> {
     let mut seen: HashMap<u16, &'static str> = HashMap::new();
     for entry in entries {
@@ -487,19 +504,16 @@ mod https_redirect_tests {
     /// Applies the stack of a development app with the given settings, the
     /// slots traced: whether `HttpsRedirect` stands in the stack is read there.
     async fn stack(enforce_https: bool, acme_enabled: bool) {
-        let config = RuniqueConfig {
+        let mut config = RuniqueConfig {
             dev: true,
-            security: crate::config::SecurityConfig {
-                enforce_https,
-                acme_enabled,
-                ..Default::default()
-            },
             ..RuniqueConfig::default()
         };
+        config.server.tls.redirect_to_https = enforce_https;
+        config.server.tls.certificate.automatic = acme_enabled;
         let db = sea_orm::Database::connect("sqlite::memory:").await.unwrap();
         let mut engine = RuniqueEngine::new(config, tera::Tera::default(), db);
-        let staging = MiddlewareStaging::new(true);
-        engine.sessions = staging.session_stores(None);
+        let staging = MiddlewareStaging::new(engine.config.server.clone());
+        engine.sessions = staging.session_stores(&engine.config.server.session, None);
         reset_log_for_test();
         log_init(RuniqueLog::new().builder(|b| b.middleware(Level::INFO)));
         let applied = staging.apply_middleware(Router::new(), Arc::new(engine));
@@ -545,43 +559,112 @@ mod https_redirect_tests {
         assert!(!logs_contain("name=HttpsRedirect"));
         assert!(logs_contain("name=SecurityHeaders"));
     }
+}
 
-    #[tokio::test]
-    #[serial]
-    async fn eleven_custom_middlewares_reach_the_open_redirect_slot() {
-        let config = RuniqueConfig::default();
-        let db = sea_orm::Database::connect("sqlite::memory:").await.unwrap();
-        let mut engine = RuniqueEngine::new(config, tera::Tera::default(), db);
-        let mut staging = MiddlewareStaging::new(true);
-        engine.sessions = staging.session_stores(None);
-        for _ in 0..11 {
-            staging = staging.add_custom(|router| router);
+#[cfg(all(test, feature = "orm", feature = "sqlite"))]
+mod custom_tests {
+    use std::sync::Arc;
+
+    use axum::{
+        Router,
+        body::Body,
+        http::{HeaderMap, Request},
+        middleware::{self, Next},
+        routing::get,
+    };
+    use serial_test::serial;
+    use tower::ServiceExt;
+    use tower_sessions::Session;
+
+    use super::MiddlewareStaging;
+    use crate::{config::RuniqueConfig, engine::RuniqueEngine, security::csrf::CsrfToken};
+
+    /// Writes `mark` in the `x-order` header of the request on its way in.
+    fn marks(mark: &'static str) -> impl FnOnce(Router) -> Router + Send + 'static {
+        move |router| {
+            router.layer(middleware::from_fn(
+                move |mut request: Request<Body>, next: Next| async move {
+                    let headers = request.headers_mut();
+                    let so_far = headers
+                        .get("x-order")
+                        .map_or("", |v| v.to_str().unwrap())
+                        .to_string();
+                    headers.insert("x-order", format!("{so_far}{mark}").parse().unwrap());
+                    next.run(request).await
+                },
+            ))
         }
-        let refusal = staging
-            .apply_middleware(Router::new(), Arc::new(engine))
-            .err()
-            .map(|e| e.to_string())
-            .unwrap_or_default();
-        assert!(refusal.contains("OpenRedirect"), "{refusal}");
-        assert!(refusal.contains("Custom"), "{refusal}");
-        assert!(refusal.contains("70"), "{refusal}");
     }
 
     #[tokio::test]
     #[serial]
-    async fn ten_custom_middlewares_still_fit() {
+    async fn many_custom_middlewares_run_in_the_order_they_were_added() {
         let config = RuniqueConfig::default();
         let db = sea_orm::Database::connect("sqlite::memory:").await.unwrap();
         let mut engine = RuniqueEngine::new(config, tera::Tera::default(), db);
-        let mut staging = MiddlewareStaging::new(true);
-        engine.sessions = staging.session_stores(None);
-        for _ in 0..10 {
-            staging = staging.add_custom(|router| router);
+        let mut staging = MiddlewareStaging::new(engine.config.server.clone());
+        engine.sessions = staging.session_stores(&engine.config.server.session, None);
+        for mark in ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l"] {
+            staging = staging.add_custom(marks(mark));
         }
-        assert!(
-            staging
-                .apply_middleware(Router::new(), Arc::new(engine))
-                .is_ok()
-        );
+        staging = staging
+            .add_custom_after_session(marks("1"))
+            .add_custom_after_session(marks("2"));
+        let shown =
+            |headers: HeaderMap| async move { headers["x-order"].to_str().unwrap().to_string() };
+        let app = staging
+            .apply_middleware(Router::new().route("/", get(shown)), Arc::new(engine))
+            .unwrap();
+
+        let answer = app
+            .oneshot(Request::get("/").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        let body = axum::body::to_bytes(answer.into_body(), 100).await.unwrap();
+        assert_eq!(body, "abcdefghijkl12");
+    }
+
+    #[tokio::test]
+    #[serial]
+    async fn only_a_middleware_after_the_session_can_read_it() {
+        fn told(name: &'static str) -> impl FnOnce(Router) -> Router + Send + 'static {
+            move |router| {
+                router.layer(middleware::from_fn(
+                    move |mut request: Request<Body>, next: Next| async move {
+                        let known = request.extensions().get::<Session>().is_some()
+                            && request.extensions().get::<CsrfToken>().is_some();
+                        request
+                            .headers_mut()
+                            .insert(name, known.to_string().parse().unwrap());
+                        next.run(request).await
+                    },
+                ))
+            }
+        }
+        let config = RuniqueConfig::default();
+        let db = sea_orm::Database::connect("sqlite::memory:").await.unwrap();
+        let mut engine = RuniqueEngine::new(config, tera::Tera::default(), db);
+        let mut staging = MiddlewareStaging::new(engine.config.server.clone());
+        engine.sessions = staging.session_stores(&engine.config.server.session, None);
+        staging = staging
+            .add_custom(told("x-early"))
+            .add_custom_after_session(told("x-late"));
+        let shown = |headers: HeaderMap| async move {
+            format!(
+                "{} {}",
+                headers["x-early"].to_str().unwrap(),
+                headers["x-late"].to_str().unwrap()
+            )
+        };
+        let app = staging
+            .apply_middleware(Router::new().route("/", get(shown)), Arc::new(engine))
+            .unwrap();
+
+        let answer = app
+            .oneshot(Request::get("/").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        let body = axum::body::to_bytes(answer.into_body(), 100).await.unwrap();
+        assert_eq!(body, "false true");
     }
 }

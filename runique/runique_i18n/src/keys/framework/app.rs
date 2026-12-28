@@ -28,6 +28,7 @@ pub mod label {
 pub mod log {
     pub const NOT_YES_NO_VALUE_USING_DEFAULT: &str =
         "framework.app.log.not_yes_no_value_using_default";
+    pub const NOT_A_NUMBER_USING_DEFAULT: &str = "framework.app.log.not_a_number_using_default";
     pub const RUNIQUE_WARNING_RUNIQUE_ENV_NEITHER_DEV: &str =
         "framework.app.log.runique_warning_runique_env_neither_dev";
 }

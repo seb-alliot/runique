@@ -8,7 +8,7 @@ use runique::{
     engine::{RuniqueEngine, SecurityPolicies, SessionStores},
     forms::{Prisme, constants::FORM_NAME_KEY},
     http::request::Request,
-    middleware::{config::MiddlewareConfig, security::allowed_hosts::HostPolicy},
+    middleware::security::allowed_hosts::HostPolicy,
     prelude::*,
     runique_test::{TestFailure, runique_test},
     security::csrf::CsrfToken,
@@ -41,7 +41,6 @@ pub(super) fn named_request(
         tera: Arc::new(runique::tera::Tera::default()),
         db: db.clone(),
         url_registry: Arc::new(std::sync::RwLock::new(std::collections::HashMap::new())),
-        features: MiddlewareConfig::default(),
         security: SecurityPolicies {
             hosts: Arc::new(HostPolicy::new(vec![], true)),
             ..SecurityPolicies::default()

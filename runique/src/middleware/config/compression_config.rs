@@ -1,3 +1,4 @@
+use serde::{Deserialize, Serialize};
 use tower_http::{
     CompressionLevel,
     compression::{
@@ -10,10 +11,16 @@ use tower_http::{
 type CompressWhen =
     And<And<And<SizeAbove, NotForContentType>, NotForContentType>, NotForContentType>;
 
+/// The same for the static files, where fonts and sounds are found too.
+type CompressFilesWhen =
+    And<And<And<CompressWhen, NotForContentType>, NotForContentType>, NotForContentType>;
+
 /// Response compression passed via closure to `.with_compression(|c| { ... })`.
 ///
 /// On by default, with tower-http's own defaults (32 bytes, `CompressionLevel::Default`).
-/// Images, Server-Sent Events and gRPC responses are never compressed.
+/// Images, Server-Sent Events and gRPC responses are never compressed. The static
+/// files follow the same settings, except fonts, sounds and videos, already
+/// compressed by their own format. The media are sent as they were uploaded.
 ///
 /// # Example: bigger threshold, cheaper level
 /// ```rust,ignore
@@ -28,10 +35,12 @@ type CompressWhen =
 /// ```rust,ignore
 /// m.with_compression(|c| c.enabled(false))
 /// ```
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CompressionConfig {
     pub(crate) enabled: bool,
     pub(crate) min_size: u64,
+    /// Not serialized: tower-http's level can't be. Read back at its default.
+    #[serde(skip)]
     pub(crate) level: CompressionLevel,
 }
 
@@ -71,18 +80,32 @@ impl CompressionConfig {
     /// The tower-http layer this configuration describes; `None` when
     /// compression is turned off.
     pub(crate) fn layer(&self) -> Option<CompressionLayer<CompressWhen>> {
-        if !self.enabled {
-            return None;
-        }
-        let predicate = SizeAbove::new(self.min_size)
+        self.layer_when(self.predicate())
+    }
+
+    /// The layer of the static files, served outside the middleware stack.
+    pub(crate) fn files_layer(&self) -> Option<CompressionLayer<CompressFilesWhen>> {
+        self.layer_when(
+            self.predicate()
+                .and(NotForContentType::const_new("font/"))
+                .and(NotForContentType::const_new("audio/"))
+                .and(NotForContentType::const_new("video/")),
+        )
+    }
+
+    fn predicate(&self) -> CompressWhen {
+        SizeAbove::new(self.min_size)
             .and(NotForContentType::GRPC)
             .and(NotForContentType::IMAGES)
-            .and(NotForContentType::SSE);
-        Some(
+            .and(NotForContentType::SSE)
+    }
+
+    fn layer_when<P: Predicate>(&self, predicate: P) -> Option<CompressionLayer<P>> {
+        self.enabled.then(|| {
             CompressionLayer::new()
                 .quality(self.level)
-                .compress_when(predicate),
-        )
+                .compress_when(predicate)
+        })
     }
 }
 

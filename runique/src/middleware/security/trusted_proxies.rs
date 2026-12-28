@@ -106,6 +106,12 @@ impl TrustedProxies {
         }
     }
 
+    /// `true` if a `/0` range is trusted: every address on the internet
+    /// could then set `X-Forwarded-For`.
+    pub(crate) fn trusts_every_address(&self) -> bool {
+        self.cidrs.iter().any(|(_, prefix)| *prefix == 0)
+    }
+
     /// Returns `true` if `ip` matches an exact trusted IP or falls inside one
     /// of the trusted CIDR ranges.
     pub fn is_trusted(&self, ip: &IpAddr) -> bool {
@@ -192,7 +198,9 @@ pub async fn trusted_proxies_middleware(
         .map(|ci| ci.0.ip());
 
     let client_ip = engine
-        .security
+        .config
+        .server
+        .domains
         .trusted_proxies
         .extract_client_ip(&req, conn_ip);
     req.extensions_mut().insert(ClientIp(client_ip));

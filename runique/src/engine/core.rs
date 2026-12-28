@@ -13,7 +13,6 @@ use crate::{
     auth::BuiltinUserEntity,
     config::RuniqueConfig,
     engine::{PageDefaults, SecurityPolicies, SessionStores},
-    middleware::MiddlewareConfig,
     schema::pk::{Pk, copy_pk},
     utils::aliases::{ADb, ARlockmap, ARuniqueConfig, ATera, new, new_registry},
 };
@@ -31,9 +30,7 @@ pub struct RuniqueEngine {
     pub db: ADb,
     /// Global registry of named routes (reverse URL).
     pub url_registry: ARlockmap,
-    /// Middleware toggles (cache, CSP, CSRF, etc.).
-    pub features: MiddlewareConfig,
-    /// CSP, allowed hosts, CSRF-exempt paths, Permissions-Policy, trusted proxies.
+    /// What the security middlewares need prepared: hosts, the CSP's header.
     pub security: SecurityPolicies,
     /// The memory store (anonymous sessions + CSRF) and the database store
     /// (authenticated sessions, table `eihwaz_sessions`).
@@ -51,16 +48,14 @@ impl RuniqueEngine {
     /// Constructs a new engine from config, Tera, and DB connection.
     #[cfg(feature = "orm")]
     pub fn new(config: RuniqueConfig, tera: Tera, db: DatabaseConnection) -> Self {
-        // Single load at startup
-        let features = MiddlewareConfig::from_env();
+        let security = SecurityPolicies::prepared(&config.server, config.dev);
 
         Self {
             config: new(config),
             tera: new(tera),
             db: ADb::from_connection(db),
             url_registry: new_registry(),
-            features,
-            security: SecurityPolicies::default(),
+            security,
             sessions: SessionStores::default(),
             extensions: HashMap::new(),
             page_defaults: PageDefaults::default(),

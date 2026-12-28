@@ -6,19 +6,17 @@ use tera::{Tera, TeraResult};
 
 use crate::{
     component::Replacements,
-    config::{security::SecurityConfig, server::ServerConfig, static_files::StaticConfig},
+    config::{server::ServerConfig, static_files::StaticConfig},
     log::RuniqueLog,
-    middleware::{MiddlewareConfig, lang::SiteLangs},
+    middleware::lang::SiteLangs,
     security::password::PasswordConfig,
 };
 
-/// Aggregated global configuration: server, middleware, security, passwords, static files.
+/// Aggregated global configuration: server, passwords, static files, logs.
 /// Built via [`RuniqueConfig::from_env`] which reads environment variables.
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct RuniqueConfig {
     pub server: ServerConfig,
-    pub middleware: MiddlewareConfig,
-    pub security: SecurityConfig,
     pub password: PasswordConfig,
     pub static_files: StaticConfig,
     /// Log configuration by category, initialized via `.with_log()`.
@@ -76,8 +74,6 @@ impl RuniqueConfig {
 
         Self {
             server: ServerConfig::from_env(),
-            middleware: MiddlewareConfig::from_env(),
-            security: SecurityConfig::from_env(),
             password: PasswordConfig::auto(),
             static_files: StaticConfig::from_env(),
             base_dir: std::env::var("BASE_DIR").unwrap_or_else(|_| ".".to_string()),

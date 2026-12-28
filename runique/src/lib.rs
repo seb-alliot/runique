@@ -233,8 +233,7 @@ pub mod prelude {
         config::{
             app::RuniqueConfig,
             env::{is_debug, is_dev},
-            security::SecurityConfig,
-            server::ServerConfig,
+            server::{SecurityConfig, ServerConfig},
         },
         db::sql_dialect::{ilike, text_cast_type, text_eq, text_eq_ci},
         engine::RuniqueEngine,

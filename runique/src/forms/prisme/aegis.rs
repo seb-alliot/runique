@@ -17,10 +17,6 @@ use crate::{
     utils::aliases::{ARuniqueConfig, StrMap, StrVecMap},
 };
 
-/// Largest body read into memory (urlencoded, JSON): the multipart limit is
-/// streamed to disk, these would be held in RAM.
-const FORM_BODY_LIMIT: usize = 2 * 1024 * 1024;
-
 /// Aegis: unique extraction of the body (multipart/urlencoded/json) and normalization.
 /// On GET/HEAD, data is read from query params (including CSRF token).
 pub async fn aegis<S>(
@@ -73,11 +69,8 @@ where
     // A body announced over the limit is refused before a byte is read: no
     // upload staged to disk to be deleted. The size a client announces can
     // lie, so the limit still holds while reading (DefaultBodyLimit).
-    let body_limit = config
-        .static_files
-        .max_body_mb
-        .saturating_add(1)
-        .saturating_mul(1024 * 1024);
+    let limits = &config.server.limits;
+    let body_limit = limits.whole_request_bytes();
     if let Some(len) = req
         .headers()
         .get(CONTENT_LENGTH)
@@ -103,17 +96,17 @@ where
         let (body, dir) = parse_multipart_guarded(
             multipart,
             upload_dir,
-            config.static_files.max_upload_mb,
-            config.static_files.max_text_field_kb,
+            limits.uploaded_file_mb,
+            limits.text_field_kb,
             upload_gate,
         )
         .await?;
         parsed = body;
         staging = dir;
     } else {
-        // Held to FORM_BODY_LIMIT, not to `DefaultBodyLimit`: that one is sized
+        // Held to a limit of its own, not to `DefaultBodyLimit`: that one is sized
         // for multipart bodies streamed to disk, this one is read into memory.
-        let bytes = http_body_util::Limited::new(req.into_body(), FORM_BODY_LIMIT)
+        let bytes = http_body_util::Limited::new(req.into_body(), limits.form_without_file_bytes())
             .collect()
             .await
             .map_err(|e| {

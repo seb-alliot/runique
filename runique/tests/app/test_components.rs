@@ -18,8 +18,9 @@ const MINE: &str = "{% component form.component.text(field: map, ...rest) %}\
 fn dev_config() -> RuniqueConfig {
     let mut config = RuniqueConfig::from_env();
     config.dev = true;
-    config.security.acme_enabled = false;
-    config.server.secret_key = "a-long-enough-test-secret-key-for-production-0123456789".into();
+    config.server.tls.certificate.automatic = false;
+    config.server.security.secret_key =
+        "a-long-enough-test-secret-key-for-production-0123456789".into();
     config
 }
 

@@ -291,13 +291,13 @@ fn lock_file(file: &File, flags: u32) -> std::io::Result<()> {
 
 /// Reads a multipart body: text fields as they are, files written to a
 /// `.staging-*` folder under `upload_dir` (their path as the value), each held
-/// to `max_upload_mb`. No CSRF check and no lease: only the tests use it, the
+/// to `uploaded_file_mb`. No CSRF check and no lease: only the tests use it, the
 /// request pipeline uses `parse_multipart_guarded`.
 #[cfg(test)]
 pub(crate) async fn parse_multipart(
     multipart: Multipart,
     upload_dir: &Path,
-    max_upload_mb: u64,
+    uploaded_file_mb: u64,
     max_text_field_kb: usize,
 ) -> Result<StrVecMap, BodyRefusal> {
     // The request pipeline holds its staging lease until request completion.
@@ -306,7 +306,7 @@ pub(crate) async fn parse_multipart(
     parse_multipart_guarded(
         multipart,
         upload_dir,
-        max_upload_mb,
+        uploaded_file_mb,
         max_text_field_kb,
         None,
     )
@@ -326,11 +326,11 @@ pub(crate) async fn parse_multipart(
 pub(crate) async fn parse_multipart_guarded(
     mut multipart: Multipart,
     upload_dir: &Path,
-    max_upload_mb: u64,
+    uploaded_file_mb: u64,
     max_text_field_kb: usize,
     csrf_session: Option<&str>,
 ) -> Result<(StrVecMap, Option<Lease>), BodyRefusal> {
-    let max_file_bytes = max_upload_mb.saturating_mul(1024).saturating_mul(1024);
+    let max_file_bytes = uploaded_file_mb.saturating_mul(1024).saturating_mul(1024);
     let max_text_bytes = max_text_field_kb.saturating_mul(1024);
 
     let mut data: StrVecMap = HashMap::new();
@@ -439,7 +439,7 @@ pub(crate) async fn parse_multipart_guarded(
                     if written > max_file_bytes {
                         return Err(BodyRefusal::TooLarge(tf(
                             runique_i18n::keys::framework::forms::error::UPLOAD_TOO_LARGE,
-                            &[&max_upload_mb],
+                            &[&uploaded_file_mb],
                         )));
                     }
                     file.write_all(&bytes).await.map_err(|_| {

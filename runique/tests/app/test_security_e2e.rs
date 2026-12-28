@@ -307,8 +307,9 @@ async fn build(opts: Opts) -> Router {
     let mut config = RuniqueConfig::from_env();
     config.dev = !opts.prod;
     config.debug = opts.debug;
-    config.security.enforce_https = opts.enforce_https;
-    config.server.secret_key = "a-long-enough-test-secret-key-for-production-0123456789".into();
+    config.server.tls.redirect_to_https = opts.enforce_https;
+    config.server.security.secret_key =
+        "a-long-enough-test-secret-key-for-production-0123456789".into();
     // Uploads are staged under the test run's MEDIA_ROOT, never in the repository.
     config.static_files.media_root = runique::config::static_files::resolve_media_root();
     let statics_on = opts.static_root.is_some();

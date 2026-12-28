@@ -41,7 +41,7 @@
 //! - **WebSockets**: refused unless the project opens them with
 //!   [`Upstream::websockets`].
 //! - **Connection**: loopback only (checked when the `Upstream` is built), a
-//!   timeout (504), a body limit (413, Runique's `max_body_mb`), 502 when the
+//!   timeout (504), a body limit (413, Runique's `whole_request_mb`), 502 when the
 //!   upstream is down.
 
 use std::{
@@ -72,9 +72,10 @@ use tracing::Level;
 
 use crate::{
     auth::{current_user::CurrentUser, permissions::rank::Rang},
+    config::server::session::is_session_cookie,
     errors::too_large,
     forms::prisme::extractor::{csrf_required, is_csrf_exempt},
-    middleware::{security::trusted_proxies::ClientIp, session::SESSION_COOKIE},
+    middleware::security::trusted_proxies::ClientIp,
     security::csrf::{CsrfToken, note_token_handed_out},
     translation::{t, tf},
     utils::{aliases::AEngine, owned_connection},
@@ -574,8 +575,8 @@ impl Upstream {
         let engine = req.extensions().get::<AEngine>().cloned();
         let (exempt, limit) = match &engine {
             Some(engine) => (
-                is_csrf_exempt(req.uri().path(), &engine.security.csrf_exempt_paths),
-                mb_to_bytes(engine.config.static_files.max_body_mb),
+                is_csrf_exempt(req.uri().path(), &engine.config.server.csrf.exempt_paths),
+                mb_to_bytes(engine.config.server.limits.whole_request_mb),
             ),
             None => (false, FALLBACK_BODY_LIMIT),
         };
@@ -830,7 +831,7 @@ fn strip_session_cookie(headers: &mut HeaderMap) {
         .filter_map(|value| value.to_str().ok())
         .flat_map(|value| value.split(';'))
         .map(str::trim)
-        .filter(|pair| !pair.is_empty() && cookie_name(pair) != SESSION_COOKIE)
+        .filter(|pair| !pair.is_empty() && !is_session_cookie(cookie_name(pair)))
         .map(str::to_string)
         .collect();
     headers.remove(header::COOKIE);
@@ -902,7 +903,7 @@ fn sanitize_response_headers(headers: &mut HeaderMap) {
             // `id=x`): dropped like the session cookie itself.
             value.to_str().is_ok_and(|cookie| {
                 let name = cookie_name(cookie);
-                !name.is_empty() && name != SESSION_COOKIE
+                !name.is_empty() && !is_session_cookie(name)
             })
         })
         .cloned()

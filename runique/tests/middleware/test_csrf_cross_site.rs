@@ -16,7 +16,8 @@ use crate::helpers::server::{build_default_router, build_engine_with};
 
 async fn engine(exempt: &[&str]) -> Arc<RuniqueEngine> {
     build_engine_with(|e| {
-        e.security.csrf_exempt_paths = Arc::new(exempt.iter().map(|p| p.to_string()).collect());
+        Arc::make_mut(&mut e.config).server.csrf.exempt_paths =
+            exempt.iter().map(|p| p.to_string()).collect();
     })
     .await
 }

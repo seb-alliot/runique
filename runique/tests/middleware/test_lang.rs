@@ -163,7 +163,8 @@ async fn built(with_lang: bool) -> Router {
     let mut config = RuniqueConfig::from_env();
     config.dev = false;
     config.debug = false;
-    config.server.secret_key = "a-long-enough-test-secret-key-for-production-0123456789".into();
+    config.server.security.secret_key =
+        "a-long-enough-test-secret-key-for-production-0123456789".into();
     RuniqueApp::builder(config)
         .with_database(Database::connect("sqlite::memory:").await.unwrap())
         .routes(Router::new().route("/spoken", get(spoken)))
@@ -235,7 +236,8 @@ async fn site(lang: Option<&str>, follow_browser: bool) -> Result<Router, String
     let mut config = RuniqueConfig::from_env();
     config.dev = false;
     config.debug = false;
-    config.server.secret_key = "a-long-enough-test-secret-key-for-production-0123456789".into();
+    config.server.security.secret_key =
+        "a-long-enough-test-secret-key-for-production-0123456789".into();
     let mut builder = RuniqueApp::builder(config)
         .with_database(Database::connect("sqlite::memory:").await.unwrap())
         .routes(Router::new().route("/spoken", get(spoken)))

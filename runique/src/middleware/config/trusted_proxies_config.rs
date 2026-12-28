@@ -128,12 +128,6 @@ impl TrustedProxiesConfig {
     // INTERNAL
     // ═══════════════════════════════════════════════════
 
-    /// `true` if a `/0` range is trusted: every address on the internet
-    /// could then set `X-Forwarded-For`.
-    pub(crate) fn trusts_every_address(&self) -> bool {
-        self.cidrs.iter().any(|(_, prefix)| *prefix == 0)
-    }
-
     pub(crate) fn build(self) -> TrustedProxies {
         TrustedProxies::new(self.exact, self.cidrs)
     }
@@ -155,25 +149,18 @@ mod tests {
     }
 
     #[test]
-    fn a_zero_prefix_range_trusts_every_address_and_fails_the_build() {
-        use crate::app::staging::middleware::MiddlewareStaging;
+    fn a_zero_prefix_range_fails_the_build_and_a_real_one_does_not() {
+        use crate::{app::staging::MiddlewareStaging, config::ServerConfig};
+        let checked = |range: &str| {
+            MiddlewareStaging::new(ServerConfig::default())
+                .with_trusted_proxies(|t| t.proxy("203.0.113.5").cidr(range))
+                .server()
+                .validate()
+        };
         for range in ["0.0.0.0/0", "::/0"] {
-            let cfg = TrustedProxiesConfig::default().cidr(range);
-            assert!(cfg.trusts_every_address(), "{range}");
-            let staging = MiddlewareStaging::new(false).with_trusted_proxies(|t| t.cidr(range));
-            assert!(staging.validate().is_err(), "{range}");
+            assert!(checked(range).is_err(), "{range}");
         }
-        // The other side: real proxy ranges keep the build going.
-        assert!(!TrustedProxiesConfig::default().trusts_every_address());
-        assert!(
-            !TrustedProxiesConfig::default()
-                .none()
-                .cidr("10.0.0.0/8")
-                .proxy("203.0.113.5")
-                .trusts_every_address()
-        );
-        let staging = MiddlewareStaging::new(false).with_trusted_proxies(|t| t.cidr("10.0.0.0/8"));
-        assert!(staging.validate().is_ok());
+        assert!(checked("10.0.0.0/8").is_ok());
     }
 
     #[test]

@@ -5,7 +5,6 @@
 //! - StaticStaging
 //! - CoreStaging (sans et avec DB)
 //! - MiddlewareStaging builder methods
-//! - MiddlewareConfig (development / production)
 //! - AdminStaging (new, enable/disable, validate, is_ready, routes…)
 //! - RuniqueAppBuilder (construction, méthodes chainables, build())
 
@@ -19,8 +18,8 @@ use runique::{
         BuildError, BuildFailure, CheckError, CheckReport, RuniqueAppBuilder,
         staging::{CoreStaging, MiddlewareStaging, StaticStaging},
     },
-    config::app::RuniqueConfig,
-    middleware::{MiddlewareConfig, PermissionsPolicyConfig},
+    config::{app::RuniqueConfig, server::ServerConfig},
+    middleware::PermissionsPolicyConfig,
     translation::{Lang, with_lang},
 };
 use serial_test::serial;
@@ -309,206 +308,103 @@ async fn test_core_staging_with_database_is_ready() {
 }
 
 // ════════════════════════════════════════════════════════════════
-// MiddlewareConfig (development / production profiles)
-// ════════════════════════════════════════════════════════════════
-
-#[test]
-fn test_middleware_config_development() {
-    let config = MiddlewareConfig::development();
-    assert!(!config.enable_host_validation);
-    assert!(config.enable_debug_errors);
-    assert!(!config.enable_cache);
-}
-
-#[test]
-fn test_middleware_config_production() {
-    let config = MiddlewareConfig::production();
-    assert!(config.enable_host_validation);
-    assert!(config.enable_debug_errors);
-    assert!(config.enable_cache);
-}
-
-// ════════════════════════════════════════════════════════════════
 // MiddlewareStaging — API publique (champs internes = pub(crate))
 // ════════════════════════════════════════════════════════════════
 
+/// Un builder de middlewares neuf, sur la configuration par défaut.
+fn staging() -> MiddlewareStaging {
+    MiddlewareStaging::new(ServerConfig::default())
+}
+
+const DEV: bool = true;
+const PROD: bool = false;
+
 #[test]
-fn test_middleware_staging_new_debug_profil_dev() {
-    let ms = MiddlewareStaging::new(true);
-    assert!(!ms.features().enable_host_validation);
-    assert!(ms.features().enable_debug_errors);
-    assert!(!ms.features().enable_cache);
+fn sans_reglage_le_cache_suit_le_mode_et_les_hotes_ne_sont_pas_verifies() {
+    let ms = staging();
+    let server = ms.server();
+    assert!(!server.domains.checks_host(DEV));
+    assert!(!server.domains.checks_host(PROD), "aucun hôte donné");
+    assert!(!server.delivery.lets_browser_cache(DEV));
+    assert!(server.delivery.lets_browser_cache(PROD));
+    assert!(server.delivery.error_pages);
 }
 
 #[test]
-fn test_middleware_staging_new_prod_profil_prod() {
-    let ms = MiddlewareStaging::new(false);
-    assert!(ms.features().enable_host_validation);
-    assert!(ms.features().enable_debug_errors);
-    assert!(ms.features().enable_cache);
+fn les_hotes_acceptes_sont_verifies_en_production_seulement() {
+    let ms = staging().with_allowed_hosts(|h| h.hosts(vec!["a.fr", "b.fr"]).host("c.fr"));
+    let domains = &ms.server().domains;
+    assert_eq!(domains.accepted_hosts, ["a.fr", "b.fr", "c.fr"]);
+    assert!(domains.checks_host(PROD));
+    assert!(!domains.checks_host(DEV));
 }
 
 #[test]
-fn test_middleware_staging_with_allowed_hosts_enabled() {
-    let ms = MiddlewareStaging::new(true)
-        .with_allowed_hosts(|h| h.enabled(true).host("monsite.fr").host("www.monsite.fr"));
-    assert!(ms.features().enable_host_validation);
-    assert_eq!(ms.allowed_hosts().len(), 2);
+fn une_liste_d_hotes_vide_ne_verifie_que_sur_demande() {
+    let ms = staging().with_allowed_hosts(|h| h);
+    assert!(!ms.server().domains.checks_host(PROD));
+    let ms = staging().with_allowed_hosts(|h| h.enabled(true));
+    assert!(ms.server().domains.checks_host(PROD));
+    assert!(ms.server().domains.checks_host(DEV));
 }
 
 #[test]
-fn test_middleware_staging_with_allowed_hosts_disabled() {
-    let ms =
-        MiddlewareStaging::new(true).with_allowed_hosts(|h| h.enabled(false).host("monsite.fr"));
-    assert!(!ms.features().enable_host_validation);
+fn enabled_a_le_dernier_mot_sur_les_hotes_quel_que_soit_l_ordre() {
+    let on = staging().with_allowed_hosts(|h| h.enabled(true).host("a.fr"));
+    assert!(on.server().domains.checks_host(DEV));
+    let off = staging().with_allowed_hosts(|h| h.host("a.fr").enabled(false));
+    assert!(!off.server().domains.checks_host(PROD));
+    let off = staging().with_allowed_hosts(|h| h.enabled(false).host("a.fr"));
+    assert!(!off.server().domains.checks_host(PROD));
 }
 
 #[test]
-fn test_middleware_staging_host_config_hosts_batch() {
-    let ms = MiddlewareStaging::new(true)
-        .with_allowed_hosts(|h| h.enabled(true).hosts(vec!["a.fr", "b.fr", "c.fr"]));
-    assert_eq!(ms.allowed_hosts().len(), 3);
-}
-
-#[test]
-fn test_middleware_staging_no_allowed_hosts_disabled_by_default() {
-    let ms = MiddlewareStaging::new(true);
-    assert!(!ms.features().enable_host_validation);
-    assert!(ms.allowed_hosts().is_empty());
-}
-
-#[test]
-fn test_middleware_staging_allowed_hosts_defaut_suit_le_mode() {
-    let prod = MiddlewareStaging::new(false).with_allowed_hosts(|h| h.host("monsite.fr"));
-    assert!(prod.features().enable_host_validation, "prod + hôtes");
-    assert_eq!(prod.allowed_hosts().len(), 1);
-
-    let dev = MiddlewareStaging::new(true).with_allowed_hosts(|h| h.host("monsite.fr"));
-    assert!(!dev.features().enable_host_validation, "dev + hôtes");
-    assert_eq!(dev.allowed_hosts().len(), 1, "la liste est gardée en dev");
-}
-
-#[test]
-fn test_middleware_staging_allowed_hosts_liste_vide_ne_valide_pas_par_defaut() {
-    for dev in [false, true] {
-        let ms = MiddlewareStaging::new(dev).with_allowed_hosts(|h| h);
-        assert!(!ms.features().enable_host_validation, "dev: {dev}");
-        assert!(ms.allowed_hosts().is_empty());
+fn les_pages_d_erreur_et_le_cache_se_coupent_et_se_rallument() {
+    for on in [true, false] {
+        let ms = staging().with_debug_errors(on).with_cache(on);
+        assert_eq!(ms.server().delivery.error_pages, on);
+        for dev in [DEV, PROD] {
+            assert_eq!(ms.server().delivery.lets_browser_cache(dev), on);
+        }
     }
 }
 
 #[test]
-fn test_middleware_staging_allowed_hosts_enabled_a_le_dernier_mot() {
-    let dev_on = MiddlewareStaging::new(true).with_allowed_hosts(|h| h.enabled(true).host("a.fr"));
-    assert!(
-        dev_on.features().enable_host_validation,
-        "enabled(true) en dev"
-    );
+fn les_reglages_de_session_vont_dans_leur_theme() {
+    let default = staging();
+    let session = &default.server().session;
+    assert_eq!(session.signed_in_duration, Duration::hours(24));
+    assert_eq!(session.visitor_duration, Duration::minutes(5));
+    assert_eq!(session.cleanup_starts_at_bytes, 128 * 1024 * 1024);
+    assert_eq!(session.new_sessions_refused_at_bytes, 256 * 1024 * 1024);
+    assert_eq!(session.cleanup_every_seconds, 60);
+    assert!(!session.one_device_at_a_time);
 
-    let prod_off =
-        MiddlewareStaging::new(false).with_allowed_hosts(|h| h.enabled(false).host("a.fr"));
-    assert!(
-        !prod_off.features().enable_host_validation,
-        "enabled(false) en prod"
-    );
-
-    for dev in [false, true] {
-        let ms = MiddlewareStaging::new(dev).with_allowed_hosts(|h| h.enabled(true));
-        assert!(
-            ms.features().enable_host_validation,
-            "liste vide, dev: {dev}"
-        );
-    }
-    let ms = MiddlewareStaging::new(false).with_allowed_hosts(|h| h.host("a.fr").enabled(false));
-    assert!(
-        !ms.features().enable_host_validation,
-        "l'ordre des appels ne change rien"
-    );
-}
-
-#[test]
-fn test_middleware_staging_from_config_allowed_hosts_suit_config_dev() {
-    for (dev, attendu) in [(false, true), (true, false)] {
-        let config = RuniqueConfig {
-            dev,
-            ..RuniqueConfig::default()
-        };
-        let sans = MiddlewareStaging::from_config(&config);
-        assert!(!sans.features().enable_host_validation, "dev: {dev}");
-
-        let avec = MiddlewareStaging::from_config(&config).with_allowed_hosts(|h| h.host("a.fr"));
-        assert_eq!(
-            avec.features().enable_host_validation,
-            attendu,
-            "dev: {dev}"
-        );
-    }
-}
-
-#[test]
-fn test_middleware_staging_with_debug_errors_false() {
-    let ms = MiddlewareStaging::new(false).with_debug_errors(false);
-    assert!(!ms.features().enable_debug_errors);
-}
-
-#[test]
-fn test_middleware_staging_with_debug_errors_true() {
-    let ms = MiddlewareStaging::new(false).with_debug_errors(true);
-    assert!(ms.features().enable_debug_errors);
-}
-
-#[test]
-fn test_middleware_staging_with_cache_true() {
-    let ms = MiddlewareStaging::new(true).with_cache(true);
-    assert!(ms.features().enable_cache);
-}
-
-#[test]
-fn test_middleware_staging_with_cache_false() {
-    let ms = MiddlewareStaging::new(false).with_cache(false);
-    assert!(!ms.features().enable_cache);
-}
-
-#[test]
-fn test_middleware_staging_with_session_duration() {
-    let ms = MiddlewareStaging::new(true).with_session_duration(Duration::hours(2));
-    assert_eq!(ms.session_duration(), Duration::hours(2));
-}
-
-#[test]
-fn test_middleware_staging_session_duration_defaut_24h() {
-    let ms = MiddlewareStaging::new(true);
-    assert_eq!(ms.session_duration(), Duration::seconds(86400));
-}
-
-#[test]
-fn test_middleware_staging_validate_ok() {
-    let ms = MiddlewareStaging::new(true);
-    assert!(ms.validate().is_ok());
-}
-
-#[test]
-fn test_middleware_staging_validate_prod_ok() {
-    let ms = MiddlewareStaging::new(false);
-    assert!(ms.validate().is_ok());
-}
-
-#[test]
-fn test_middleware_staging_is_ready_toujours_true() {
-    assert!(MiddlewareStaging::new(true).is_ready());
-    assert!(MiddlewareStaging::new(false).is_ready());
+    let ms = staging()
+        .with_session_duration(Duration::hours(2))
+        .with_anonymous_session_duration(Duration::minutes(9))
+        .with_session_memory_limit(10, 20)
+        .with_session_cleanup_interval(7)
+        .with_exclusive_login(true);
+    let session = &ms.server().session;
+    assert_eq!(session.signed_in_duration, Duration::hours(2));
+    assert_eq!(session.visitor_duration, Duration::minutes(9));
+    assert_eq!(session.cleanup_starts_at_bytes, 10);
+    assert_eq!(session.new_sessions_refused_at_bytes, 20);
+    assert_eq!(session.cleanup_every_seconds, 7);
+    assert!(session.one_device_at_a_time);
 }
 
 // ════════════════════════════════════════════════════════════════
-// CorsConfig — via MiddlewareStaging::validate() (mêmes champs pub(crate) que
-// l'applicator, pas d'accesseur dédié — la validation EST le comportement
-// de sécurité qui compte : wildcard + credentials = fuite de cookies cross-origin).
+// CorsConfig — via ServerConfig::validate() : la validation EST le comportement
+// de sécurité qui compte (wildcard + credentials = fuite de cookies cross-origin).
 // ════════════════════════════════════════════════════════════════
 
 #[test]
 fn test_cors_wildcard_with_credentials_fails_validation() {
-    let ms = MiddlewareStaging::new(true).with_cors(|c| c.any_origin().allow_credentials(true));
+    let ms = staging().with_cors(|c| c.any_origin().allow_credentials(true));
     let err = ms
+        .server()
         .validate()
         .expect_err("wildcard + credentials doit échouer");
     assert!(matches!(err.failure, BuildFailure::ValidationFailed(_)));
@@ -516,21 +412,20 @@ fn test_cors_wildcard_with_credentials_fails_validation() {
 
 #[test]
 fn test_cors_wildcard_without_credentials_ok() {
-    let ms = MiddlewareStaging::new(true).with_cors(|c| c.any_origin());
-    assert!(ms.validate().is_ok());
+    let ms = staging().with_cors(|c| c.any_origin());
+    assert!(ms.server().validate().is_ok());
 }
 
 #[test]
 fn test_cors_explicit_origin_with_credentials_ok() {
-    let ms = MiddlewareStaging::new(true)
-        .with_cors(|c| c.origin("https://app.example.com").allow_credentials(true));
-    assert!(ms.validate().is_ok());
+    let ms = staging().with_cors(|c| c.origin("https://app.example.com").allow_credentials(true));
+    assert!(ms.server().validate().is_ok());
 }
 
 #[test]
 fn test_cors_no_config_validates_ok() {
-    let ms = MiddlewareStaging::new(true);
-    assert!(ms.validate().is_ok());
+    let ms = staging();
+    assert!(ms.server().validate().is_ok());
 }
 
 // ════════════════════════════════════════════════════════════════
@@ -606,7 +501,7 @@ fn test_permissions_policy_config_overwrite_replaces_not_duplicates() {
 fn make_config() -> RuniqueConfig {
     let mut config = RuniqueConfig::default();
     // SECRET_KEY ≥ 32 chars : la boot validation (prod) rejette les clés vides/faibles.
-    config.server.secret_key = "test_secret_key_at_least_32_characters_long".to_string();
+    config.server.security.secret_key = "test_secret_key_at_least_32_characters_long".to_string();
     config
 }
 
@@ -945,15 +840,6 @@ fn test_admin_config_clone() {
     let c = AdminConfig::new().site_title("Clone Test");
     let c2 = c.clone();
     assert_eq!(c2.site_title, "Clone Test");
-}
-
-// Host validation is configured through the builder only (`.with_allowed_hosts`),
-// never switched on by the environment.
-#[test]
-fn test_middleware_config_from_env_leaves_host_validation_to_the_builder() {
-    let config = MiddlewareConfig::from_env();
-    assert!(!config.enable_host_validation);
-    assert!(config.enable_debug_errors);
 }
 
 // Written from cargo-mutants survivors (2026-10-07): each `AdminConfig` setter

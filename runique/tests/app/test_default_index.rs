@@ -16,7 +16,8 @@ const WELCOME: &str = "Runique is running";
 async fn build(dev: bool, routes: Option<Routes>) -> Router {
     let mut config = RuniqueConfig::from_env();
     config.dev = dev;
-    config.server.secret_key = "a-long-enough-test-secret-key-for-production-0123456789".into();
+    config.server.security.secret_key =
+        "a-long-enough-test-secret-key-for-production-0123456789".into();
     let builder = RuniqueApp::builder(config)
         .with_database(Database::connect("sqlite::memory:").await.unwrap());
     match routes {

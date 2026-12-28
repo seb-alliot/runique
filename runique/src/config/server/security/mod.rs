@@ -1,4 +1,4 @@
-//! HTTP server configuration (address, port, secret key).
+//! The secret key, and the field that catches bots.
 use std::{env, fmt};
 
 use serde::{Deserialize, Serialize};
@@ -17,67 +17,44 @@ pub fn secret_key_is_weak(key: &str) -> bool {
     k.is_empty() || k == DEFAULT_SECRET_KEY || k.chars().count() < MIN_SECRET_KEY_LEN
 }
 
-/// HTTP server binding parameters and HMAC secret key.
-#[derive(Clone, Serialize, Deserialize, Default)]
-pub struct ServerConfig {
-    /// Listening IP address (env: `IP_SERVER`, default: `127.0.0.1`).
-    pub ip_server: String,
-    /// Full `ip:port` domain built automatically.
-    pub domain_server: String,
-    /// Listening port (env: `PORT`, default: `3000`).
-    pub port: u16,
+/// What proves a token is ours, and what tells a bot from a visitor.
+#[derive(Clone, Default, Serialize, Deserialize)]
+pub struct SecurityConfig {
     /// Secret key for HMAC/CSRF (env: `SECRET_KEY`). A warning is issued if missing.
     /// Never serialized, and shown as `***` by `Debug`. Read back without it, a
     /// configuration has an empty key, which production refuses at startup.
     #[serde(skip_serializing, default)]
     pub secret_key: String,
-    /// Public URL of the application, without trailing slash
-    /// (`https://mysite.com`), set with the builder's `.with_public_url()`. The base of every absolute
-    /// link sent out of the app, password reset links among them. Required in
-    /// production when the password reset or the admin is enabled; with
-    /// `RUNIQUE_ENV=dev`, the build replaces it with `http://127.0.0.1:{port}`.
-    pub public_url: Option<String>,
+    /// Adds a hidden field to every form and refuses the ones that fill it
+    /// (default: `false`), set with `.with_anti_bot()`.
+    pub anti_bot_field: bool,
 }
 
 /// Written by hand: the secret key never reaches a log.
-impl fmt::Debug for ServerConfig {
+impl fmt::Debug for SecurityConfig {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("ServerConfig")
-            .field("ip_server", &self.ip_server)
-            .field("domain_server", &self.domain_server)
-            .field("port", &self.port)
+        f.debug_struct("SecurityConfig")
             .field("secret_key", &"***")
-            .field("public_url", &self.public_url)
+            .field("anti_bot_field", &self.anti_bot_field)
             .finish()
     }
 }
 
-impl ServerConfig {
-    /// Loads configuration from environment variables.
+impl SecurityConfig {
+    /// Reads `SECRET_KEY`, and says so when it is missing.
     pub fn from_env() -> Self {
-        let ip = env::var("IP_SERVER").unwrap_or_else(|_| "127.0.0.1".to_string());
-        let port: u16 = env::var("PORT")
-            .ok()
-            .and_then(|p| p.parse().ok())
-            .unwrap_or(3000);
-
-        ServerConfig {
-            ip_server: ip.clone(),
-            domain_server: format!("{}:{}", ip, port),
-            port,
-            secret_key: {
-                let key = env::var("SECRET_KEY").unwrap_or_else(|_| DEFAULT_SECRET_KEY.to_string());
-                if key == DEFAULT_SECRET_KEY {
-                    eprintln!(
-                        "{}",
-                        crate::translation::t(
-                            runique_i18n::keys::framework::server::error::SECRET_KEY_DEFAULT
-                        )
-                    );
-                }
-                key
-            },
-            public_url: None,
+        let secret_key = env::var("SECRET_KEY").unwrap_or_else(|_| DEFAULT_SECRET_KEY.to_string());
+        if secret_key == DEFAULT_SECRET_KEY {
+            eprintln!(
+                "{}",
+                crate::translation::t(
+                    runique_i18n::keys::framework::server::error::SECRET_KEY_DEFAULT
+                )
+            );
+        }
+        Self {
+            secret_key,
+            anti_bot_field: false,
         }
     }
 }
@@ -102,8 +79,11 @@ mod secret_key_tests {
     fn the_key_is_neither_printed_nor_serialized() {
         let key = "kZ9!xQ2_7pLmW4vR8nB1tY6cD3eF0sHj";
         let config = crate::config::RuniqueConfig {
-            server: super::ServerConfig {
-                secret_key: key.to_string(),
+            server: crate::config::ServerConfig {
+                security: super::SecurityConfig {
+                    secret_key: key.to_string(),
+                    ..Default::default()
+                },
                 ..Default::default()
             },
             ..Default::default()

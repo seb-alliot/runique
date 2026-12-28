@@ -6,6 +6,7 @@ pub mod test_components;
 #[cfg(feature = "admin")]
 pub mod test_declared_admin_routes;
 pub mod test_default_index;
+pub mod test_linked_hosts;
 #[cfg(feature = "admin")]
 pub mod test_prune_orphan_rights;
 pub mod test_reset_link_base;

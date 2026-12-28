@@ -69,7 +69,8 @@ async fn spawn_modes(debug: bool, dev: bool) -> String {
     let mut config = RuniqueConfig::from_env();
     config.debug = debug;
     config.dev = dev;
-    config.server.secret_key = "a-long-enough-test-secret-key-for-production-0123456789".into();
+    config.server.security.secret_key =
+        "a-long-enough-test-secret-key-for-production-0123456789".into();
     let app = RuniqueApp::builder(config)
         .with_database(db)
         .routes(

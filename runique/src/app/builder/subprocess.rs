@@ -103,7 +103,8 @@ process.stdin.resume();
 
         let mut config = RuniqueConfig::from_env();
         config.dev = true;
-        config.server.secret_key = "a-long-enough-test-secret-key-for-production-0123456789".into();
+        config.server.security.secret_key =
+            "a-long-enough-test-secret-key-for-production-0123456789".into();
         let app = RuniqueApp::builder(config)
             .with_database(sea_orm::Database::connect("sqlite::memory:").await.unwrap())
             .with_subprocess("/api", |ts| {
@@ -168,7 +169,8 @@ process.stdin.resume();
 
         let mut config = RuniqueConfig::from_env();
         config.dev = true;
-        config.server.secret_key = "a-long-enough-test-secret-key-for-production-0123456789".into();
+        config.server.security.secret_key =
+            "a-long-enough-test-secret-key-for-production-0123456789".into();
         let app = RuniqueApp::builder(config)
             .with_database(sea_orm::Database::connect("sqlite::memory:").await.unwrap())
             .with_subprocess("/api", |ts| ts.executable(program.to_str().unwrap()))

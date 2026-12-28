@@ -22,7 +22,8 @@ async fn spawn_prod_app() -> String {
     let db = Database::connect("sqlite::memory:").await.unwrap();
     let mut config = RuniqueConfig::from_env();
     config.dev = false;
-    config.server.secret_key = "a-long-enough-test-secret-key-for-production-0123456789".into();
+    config.server.security.secret_key =
+        "a-long-enough-test-secret-key-for-production-0123456789".into();
 
     let routes = Router::new().route("/", get(page_with_token)).route(
         "/ip",
@@ -137,7 +138,7 @@ async fn build_with_key(dev: bool, key: &str) -> Result<RuniqueApp, String> {
     let db = Database::connect("sqlite::memory:").await.unwrap();
     let mut config = RuniqueConfig::from_env();
     config.dev = dev;
-    config.server.secret_key = key.into();
+    config.server.security.secret_key = key.into();
     RuniqueApp::builder(config)
         .with_database(db)
         .routes(Router::new().route("/", get(|| async { "ok" })))
@@ -177,10 +178,10 @@ async fn spawn_https_app_with(enforce_https: bool, acme: bool) -> String {
     let db = Database::connect("sqlite::memory:").await.unwrap();
     let mut config = RuniqueConfig::from_env();
     config.dev = true;
-    config.security.enforce_https = enforce_https;
-    config.security.acme_enabled = acme;
-    config.security.acme_domain = Some("example.com".into());
-    config.security.acme_email = Some("admin@example.com".into());
+    config.server.tls.redirect_to_https = enforce_https;
+    config.server.tls.certificate.automatic = acme;
+    config.server.tls.certificate.domain = Some("example.com".into());
+    config.server.tls.certificate.contact_email = Some("admin@example.com".into());
     let app = RuniqueApp::builder(config)
         .with_database(db)
         .routes(Router::new().route("/page", get(|| async { "ok" })))
@@ -244,7 +245,8 @@ async fn spawn_host_app(enabled: bool) -> String {
     let db = Database::connect("sqlite::memory:").await.unwrap();
     let mut config = RuniqueConfig::from_env();
     config.dev = false;
-    config.server.secret_key = "a-long-enough-test-secret-key-for-production-0123456789".into();
+    config.server.security.secret_key =
+        "a-long-enough-test-secret-key-for-production-0123456789".into();
     let app = RuniqueApp::builder(config)
         .with_database(db)
         .routes(Router::new().route("/", get(|| async { "ok" })))
@@ -306,7 +308,8 @@ async fn spawn_default_host_app(dev: bool) -> String {
     let db = Database::connect("sqlite::memory:").await.unwrap();
     let mut config = RuniqueConfig::from_env();
     config.dev = dev;
-    config.server.secret_key = "a-long-enough-test-secret-key-for-production-0123456789".into();
+    config.server.security.secret_key =
+        "a-long-enough-test-secret-key-for-production-0123456789".into();
     let app = RuniqueApp::builder(config)
         .with_database(db)
         .routes(Router::new().route("/", get(|| async { "ok" })))
@@ -363,7 +366,8 @@ async fn csp_header(dev: bool) -> String {
     let db = Database::connect("sqlite::memory:").await.unwrap();
     let mut config = RuniqueConfig::from_env();
     config.dev = dev;
-    config.server.secret_key = "a-long-enough-test-secret-key-for-production-0123456789".into();
+    config.server.security.secret_key =
+        "a-long-enough-test-secret-key-for-production-0123456789".into();
     let app = RuniqueApp::builder(config)
         .with_database(db)
         .routes(Router::new().route("/", get(|| async { "ok" })))
@@ -438,7 +442,8 @@ async fn spawn_mode_app(dev: bool) -> String {
     let db = Database::connect("sqlite::memory:").await.unwrap();
     let mut config = RuniqueConfig::from_env();
     config.dev = dev;
-    config.server.secret_key = "a-long-enough-test-secret-key-for-production-0123456789".into();
+    config.server.security.secret_key =
+        "a-long-enough-test-secret-key-for-production-0123456789".into();
     let app = RuniqueApp::builder(config)
         .with_database(db)
         .routes(Router::new().route("/", get(page_with_token)))

@@ -108,7 +108,7 @@ impl RuniqueApp {
         }
 
         #[cfg(feature = "acme")]
-        if self.engine.config.security.acme_enabled {
+        if self.engine.config.server.tls.certificate.automatic {
             return self.run_with_acme().await;
         }
 
@@ -117,10 +117,7 @@ impl RuniqueApp {
 
     /// Standard HTTP server (no TLS).
     async fn run_http(self) -> Result<(), Box<dyn Error>> {
-        let addr = format!(
-            "{}:{}",
-            self.engine.config.server.ip_server, self.engine.config.server.port
-        );
+        let addr = self.engine.config.server.listen.address();
 
         println!(
             "   {}",

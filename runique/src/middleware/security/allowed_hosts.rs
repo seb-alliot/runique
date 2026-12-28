@@ -19,6 +19,19 @@ pub struct HostPolicy {
     pub enabled: bool,
 }
 
+/// `host` as it is compared: a host name is case-insensitive, `example.com.`
+/// (the fully qualified form) names the same host as `example.com`, and the
+/// port says nothing of the site.
+pub(crate) fn normalize_host(host: &str) -> String {
+    let bare = if host.starts_with('[') {
+        // No `]` (e.g. `Host: [::1`): kept whole, it matches no entry.
+        host.find(']').map_or(host, |end| &host[..=end])
+    } else {
+        host.split(':').next().unwrap_or(host)
+    };
+    bare.strip_suffix('.').unwrap_or(bare).to_ascii_lowercase()
+}
+
 impl HostPolicy {
     /// Creates a policy from an explicit allowlist and enabled flag.
     pub fn new(allowed_hosts: Vec<String>, enabled: bool) -> Self {
@@ -35,18 +48,6 @@ impl HostPolicy {
     /// applied by the caller (see `HostPolicy::validate` and the middleware).
     #[must_use]
     pub fn is_host_allowed(&self, host: &str) -> bool {
-        // A host name is case-insensitive, and `example.com.` (the fully
-        // qualified form) names the same host as `example.com`.
-        fn normalize_host(host: &str) -> String {
-            let bare = if host.starts_with('[') {
-                // No `]` (e.g. `Host: [::1`): kept whole, it matches no entry.
-                host.find(']').map_or(host, |end| &host[..=end])
-            } else {
-                host.split(':').next().unwrap_or(host)
-            };
-            bare.strip_suffix('.').unwrap_or(bare).to_ascii_lowercase()
-        }
-
         let host = normalize_host(host);
 
         self.allowed_hosts.iter().any(|allowed_raw| {
@@ -104,22 +105,27 @@ impl HostPolicy {
     }
 }
 
+/// The page that sent the request belongs to a host sharing the session: noted
+/// here, where hosts are known, and read by the CSRF check.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct FromLinkedHost;
+
+/// Refuses a request naming a host that isn't accepted, and notes the ones
+/// coming from a linked host (`.share_session_between()`).
 pub(crate) async fn allowed_hosts_middleware(
     State(engine): State<AEngine>,
-    request: Request<Body>,
+    mut request: Request<Body>,
     next: Next,
 ) -> Response {
+    if from_linked_host(&engine, &request) {
+        request.extensions_mut().insert(FromLinkedHost);
+    }
+
     if !engine.security.hosts.enabled {
         return next.run(request).await;
     }
 
-    // HTTP/2 uses :authority pseudo-header (exposed via request.uri()),
-    // not the Host header. Fall back to URI authority when Host is absent.
-    let host = request
-        .headers()
-        .get(header::HOST)
-        .and_then(|h| h.to_str().ok())
-        .or_else(|| request.uri().authority().map(|a| a.as_str()));
+    let host = requested_host(&request);
 
     let host = match host {
         Some(h) => h,
@@ -152,6 +158,30 @@ pub(crate) async fn allowed_hosts_middleware(
     }
 
     next.run(request).await
+}
+
+/// The host a request names. HTTP/2 uses the `:authority` pseudo-header
+/// (exposed via `request.uri()`), not the `Host` header: read when `Host` is
+/// absent.
+fn requested_host(request: &Request<Body>) -> Option<&str> {
+    request
+        .headers()
+        .get(header::HOST)
+        .and_then(|h| h.to_str().ok())
+        .or_else(|| request.uri().authority().map(|a| a.as_str()))
+}
+
+/// Both ends are linked: the page (`Origin`, which no page can write itself)
+/// and the host it asks.
+fn from_linked_host(engine: &AEngine, request: &Request<Body>) -> bool {
+    let linked = &engine.security.linked_hosts;
+    !linked.is_empty()
+        && requested_host(request).is_some_and(|host| linked.contains(host))
+        && request
+            .headers()
+            .get(header::ORIGIN)
+            .and_then(|origin| origin.to_str().ok())
+            .is_some_and(|origin| linked.contains_origin(origin))
 }
 
 #[cfg(test)]

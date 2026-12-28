@@ -27,10 +27,7 @@ use axum::{
 use runique::{
     config::app::RuniqueConfig,
     engine::{RuniqueEngine, SecurityPolicies, SessionStores},
-    middleware::{
-        config::MiddlewareConfig,
-        security::{allowed_hosts::HostPolicy, csrf::csrf_middleware},
-    },
+    middleware::security::{allowed_hosts::HostPolicy, csrf::csrf_middleware},
     security::csrf::CsrfToken,
 };
 use sea_orm::Database;
@@ -114,8 +111,8 @@ async fn build_engine_cfg(enforce_https: bool, dev: bool) -> Arc<RuniqueEngine> 
         .expect("sqlite::memory: connect");
 
     let mut config = RuniqueConfig::default();
-    config.server.secret_key = TEST_SECRET.to_string();
-    config.security.enforce_https = enforce_https;
+    config.server.security.secret_key = TEST_SECRET.to_string();
+    config.server.tls.redirect_to_https = enforce_https;
     config.dev = dev;
 
     Arc::new(RuniqueEngine {
@@ -123,7 +120,6 @@ async fn build_engine_cfg(enforce_https: bool, dev: bool) -> Arc<RuniqueEngine> 
         tera: Arc::new(Tera::default()),
         db: runique::db::ADb::from_connection(db),
         url_registry: Arc::new(std::sync::RwLock::new(std::collections::HashMap::new())),
-        features: MiddlewareConfig::default(),
         security: SecurityPolicies {
             hosts: Arc::new(HostPolicy::new(vec![], true)),
             ..SecurityPolicies::default()

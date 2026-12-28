@@ -94,6 +94,9 @@ pub mod error {
     pub const COMPONENT_VARIABLE_NOT_DECLARED_HINT: &str =
         "framework.build.error.component_variable_not_declared_hint";
     pub const CORS_WILDCARD_CREDENTIALS: &str = "framework.build.error.cors_wildcard_credentials";
+    pub const LINKED_HOSTS_WITHOUT_PARENT: &str =
+        "framework.build.error.linked_hosts_without_parent";
+    pub const LINKED_HOST_NOT_A_NAME: &str = "framework.build.error.linked_host_not_a_name";
     pub const DB_CONNECT_FAILED: &str = "framework.build.error.db_connect_failed";
     pub const DB_MISSING: &str = "framework.build.error.db_missing";
     pub const DB_REQUIRED: &str = "framework.build.error.db_required";

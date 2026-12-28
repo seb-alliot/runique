@@ -184,19 +184,74 @@ Sans réglage, aucun proxy n'est cru : l'IP du client est celle de la connexion.
 
 Une closure qui n'avait que `.proxy(…)` ou `.cidr(…)` ajoute `.private_networks()` si elle comptait dessus. Sans cela, `ClientIp` est l'adresse du proxy, et tous les visiteurs partagent la même limite de débit. `TrustedProxies::default_for_edge` est supprimée.
 
-### `MiddlewareConfig::api()` supprimée
+### La configuration du serveur est rangée par thème
 
 **Statut :** Stable
 
 **Avant**
 
-`MiddlewareConfig::api()` donnait les mêmes réglages que `production()`, alors que sa documentation parlait d'une configuration minimale.
+Les réglages du serveur étaient répartis entre `config.server`, `config.security`, `config.middleware`, `config.static_files` et `engine.features`, parfois en double.
 
 **Après**
 
-Il reste `production()` (identique à `default()`), `development()` et `custom()`.
+Tout est dans `config.server`, un thème par champ : `listen`, `domains`, `session`, `csrf`, `headers`, `tls`, `security`, `limits`, `delivery`. Les méthodes du builder et les variables du `.env` gardent leurs noms et leurs effets. `MiddlewareConfig`, `config.middleware`, `config.security` et `engine.features` n'existent plus. `SecurityConfig` désigne maintenant le thème `security` (clé secrète, champ anti-robot).
 
-**Migrer :** remplacer `MiddlewareConfig::api()` par `MiddlewareConfig::production()`.
+| Avant | Après |
+| --- | --- |
+| `config.server.ip_server`, `.port`, `.public_url` | `config.server.listen.ip_address`, `.port`, `.public_url` |
+| `config.server.domain_server` | `config.server.listen.address()` |
+| `config.server.secret_key` | `config.server.security.secret_key` |
+| `config.security.enforce_https` | `config.server.tls.redirect_to_https` |
+| `config.security.acme_enabled`, `acme_domain`, `acme_email`, `acme_certs_dir` | `config.server.tls.certificate.automatic`, `.domain`, `.contact_email`, `.folder` |
+| `config.security.hsts_max_age`, `hsts_include_subdomains`, `hsts_preload` | `config.server.tls.strict_transport.max_age_seconds`, `.include_subdomains`, `.preload` |
+| `config.static_files.max_upload_mb`, `max_text_field_kb`, `max_body_mb` | `config.server.limits.uploaded_file_mb`, `.text_field_kb`, `.whole_request_mb` |
+| `engine.features.exclusive_login` | `engine.config.server.session.one_device_at_a_time` |
+| `engine.features.enable_cache`, `enable_debug_errors` | `engine.config.server.delivery.lets_browser_cache(dev)`, `.error_pages` |
+| `engine.features.enable_host_validation` | `engine.security.hosts.enabled` |
+
+`MiddlewareStaging::new` prend un `ServerConfig`, et `MiddlewareStaging::server()` remplace `features()`, `allowed_hosts()` et `session_duration()`.
+
+**Migrer :** seulement si votre code lit ou écrit ces champs, ou écrit un `RuniqueEngine { … }` à la main : retirer alors `features`.
+
+### Des sous-domaines qui partagent la session
+
+**Statut :** Stable
+
+**Avant**
+
+Chaque hôte avait sa session. Un formulaire envoyé d'un sous-domaine à un autre était refusé.
+
+**Après**
+
+Rien ne change par défaut. Un site réparti sur plusieurs hôtes donne leur liste, domaine parent compris :
+
+```rust
+.middleware(|m| m.share_session_between(vec!["example.com", "app.example.com"]))
+```
+
+Un visiteur connecté sur l'un l'est sur les autres. Leurs formulaires sont acceptés entre eux, avec le jeton CSRF toujours vérifié, et CORS leur répond avec les cookies. `with_allowed_hosts` les accepte sans les répéter.
+
+- Le navigateur envoie le cookie à tous les sous-domaines du domaine parent, même absents de la liste : aucun ne doit être confié à quelqu'un d'autre.
+- Les visiteurs déjà connectés se reconnectent une fois : le cookie partagé porte un autre nom.
+- Une page qui appelle un autre hôte doit l'autoriser dans sa CSP (`connect-src`, `form-action`), avec `with_csp`.
+- Avec `RUNIQUE_ENV=dev`, chaque hôte garde sa session.
+- Le démarrage est refusé si aucun hôte de la liste n'est le parent des autres.
+
+**Migrer :** rien.
+
+### La limite des formulaires sans fichier se règle
+
+**Statut :** Stable
+
+**Avant**
+
+Un formulaire sans fichier, ou un JSON lu par `Request`, était limité à 2 Mio sans réglage possible.
+
+**Après**
+
+`RUNIQUE_MAX_FORM_KB` fixe cette limite, en Kio. Sans elle, 2048, comme avant. Ce corps est lu en mémoire : une limite haute multiplie la mémoire qu'un envoi peut prendre.
+
+**Migrer :** rien.
 
 ### Deux middlewares sur un même emplacement
 
@@ -1210,7 +1265,8 @@ La clé est absente du JSON, et `Debug` affiche `***`.
 
 **Avant / Après**
 
-- `engine.security_csp`, `security_hosts`, `csrf_exempt_paths`, `permissions_policy`, `trusted_proxies` → `engine.security.csp`, `.hosts`, `.csrf_exempt_paths`, `.permissions_policy`, `.trusted_proxies` (`runique::engine::SecurityPolicies`) ;
+- `engine.security_hosts` → `engine.security.hosts` (`runique::engine::SecurityPolicies`) ;
+- `engine.security_csp`, `csrf_exempt_paths`, `permissions_policy`, `trusted_proxies` → `engine.config.server.headers.content_security_policy`, `.csrf.exempt_paths`, `.headers.permissions_policy`, `.domains.trusted_proxies` ;
 - `engine.session_store` → `engine.sessions.memory`, `engine.session_db_store` → `engine.sessions.database` (`runique::engine::SessionStores`) ;
 - `engine.config` devient un `Arc<RuniqueConfig>` : `engine.config.debug` s'écrit pareil ;
 - `RequestExtensions::with_tera`, `with_config` et `inject` sont retirés, comme les alias `OATera` et `OARuniqueConfig`.

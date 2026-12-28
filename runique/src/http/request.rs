@@ -152,7 +152,7 @@ where
             .map(|Path(p)| p)
             .unwrap_or_default();
 
-        let public_url = engine.config.server.public_url.as_deref();
+        let public_url = engine.config.server.listen.public_url.as_deref();
         engine
             .page_defaults
             .give_images(&engine.config, &mut context);
@@ -398,7 +398,7 @@ impl Request {
     /// someone else's site.
     #[must_use]
     pub fn public_url(&self) -> Option<String> {
-        public_link_base(self.engine.config.server.public_url.as_deref())
+        public_link_base(self.engine.config.server.listen.public_url.as_deref())
     }
 
     /// The id `login` stored in the session; `None` for an anonymous visitor.
@@ -470,13 +470,7 @@ impl Request {
         let forms = form.forms_mut();
         forms.set_name(name);
         forms.set_path_params(&self.path_params);
-        let statics = &self.engine.config.static_files;
-        forms.cap_uploads_to_server(
-            statics
-                .max_upload_mb
-                .min(statics.max_body_mb)
-                .saturating_mul(1024 * 1024),
-        );
+        forms.cap_uploads_to_server(self.engine.config.server.limits.largest_file_bytes());
         if let Some(nonce) = self.context.get("csp_nonce").and_then(|v| v.as_str())
             && !nonce.is_empty()
         {

@@ -19,9 +19,10 @@ type Base = RuniqueAppBuilder<(No, Yes, No, No, Yes, No)>;
 async fn builder(dev: bool) -> Base {
     let mut config = RuniqueConfig::from_env();
     config.dev = dev;
-    config.server.secret_key = "a-long-enough-test-secret-key-for-production-0123456789".into();
-    config.server.public_url = None;
-    config.server.port = 4321;
+    config.server.security.secret_key =
+        "a-long-enough-test-secret-key-for-production-0123456789".into();
+    config.server.listen.public_url = None;
+    config.server.listen.port = 4321;
     RuniqueApp::builder(config)
         .with_database(Database::connect("sqlite::memory:").await.unwrap())
         .routes(Router::new())
@@ -103,7 +104,7 @@ async fn built_public_url(dev: bool, configured: Option<&str>) -> Option<String>
         None => b.build().await,
     }
     .unwrap_or_else(|e| panic!("build failed: {e}"));
-    app.engine.config.server.public_url.clone()
+    app.engine.config.server.listen.public_url.clone()
 }
 
 // In development links and assets lead back to the local server, even when the

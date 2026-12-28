@@ -42,7 +42,7 @@ async fn app(guard: LoginGuard) -> Router {
     let mut config = RuniqueConfig::from_env();
     config.dev = true;
     config.debug = false;
-    config.server.secret_key = "a-long-enough-test-secret-key-0123456789-abcdef".into();
+    config.server.security.secret_key = "a-long-enough-test-secret-key-0123456789-abcdef".into();
     RuniqueApp::builder(config)
         .with_database(dbc)
         .routes(Router::new())

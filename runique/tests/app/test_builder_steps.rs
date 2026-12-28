@@ -22,8 +22,9 @@ const WELCOME: &str = "Runique is running";
 fn dev_config() -> RuniqueConfig {
     let mut config = RuniqueConfig::from_env();
     config.dev = true;
-    config.security.acme_enabled = false;
-    config.server.secret_key = "a-long-enough-test-secret-key-for-production-0123456789".into();
+    config.server.tls.certificate.automatic = false;
+    config.server.security.secret_key =
+        "a-long-enough-test-secret-key-for-production-0123456789".into();
     config
 }
 
@@ -161,11 +162,11 @@ async fn an_application_owning_the_subscriber_gets_no_writer() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-// ── middleware_features: the engine keeps what was staged ───────────────────
+// ── The engine keeps what was staged ────────────────────────────────────────
 
 #[tokio::test]
 #[serial]
-async fn the_engine_keeps_the_staged_features() {
+async fn the_engine_keeps_the_staged_settings() {
     let app = RuniqueApp::builder(dev_config())
         .with_database(fresh_db().await)
         .static_files(|s| s.enabled(false))
@@ -173,13 +174,12 @@ async fn the_engine_keeps_the_staged_features() {
         .build()
         .await
         .expect("app builds");
-    let features = &app.engine.features;
-    assert!(features.exclusive_login);
-    // A development app has no host validation and no HTTP cache: not the
-    // `MiddlewareConfig::default()` that turns both on.
-    assert!(!features.enable_host_validation);
-    assert!(!features.enable_cache);
-    assert!(features.enable_debug_errors);
+    let server = &app.engine.config.server;
+    assert!(server.session.one_device_at_a_time);
+    // A development app checks no host and lets no page be kept.
+    assert!(!app.engine.security.hosts.enabled);
+    assert!(!server.delivery.lets_browser_cache(true));
+    assert!(server.delivery.error_pages);
 
     let app = RuniqueApp::builder(dev_config())
         .with_database(fresh_db().await)
@@ -187,12 +187,15 @@ async fn the_engine_keeps_the_staged_features() {
         .build()
         .await
         .expect("app builds");
-    assert!(!app.engine.features.exclusive_login, "off unless asked");
+    assert!(
+        !app.engine.config.server.session.one_device_at_a_time,
+        "off unless asked"
+    );
 }
 
 #[tokio::test]
 #[serial]
-async fn allowed_hosts_reach_the_engine_features() {
+async fn allowed_hosts_reach_the_engine() {
     let app = RuniqueApp::builder(dev_config())
         .with_database(fresh_db().await)
         .static_files(|s| s.enabled(false))
@@ -200,10 +203,10 @@ async fn allowed_hosts_reach_the_engine_features() {
         .build()
         .await
         .expect("app builds");
-    assert!(app.engine.features.enable_host_validation);
+    assert!(app.engine.security.hosts.enabled);
 }
 
-// ── check_slots: the custom middlewares stop where the fixed slots begin ────
+// ── The custom middlewares share one slot: any number of them ──────────────
 
 async fn built_with_customs(count: usize) -> Result<RuniqueApp, String> {
     RuniqueApp::builder(dev_config())
@@ -217,17 +220,14 @@ async fn built_with_customs(count: usize) -> Result<RuniqueApp, String> {
 
 #[tokio::test]
 #[serial]
-async fn ten_custom_middlewares_fit_before_the_open_redirect_slot() {
+async fn ten_custom_middlewares_start() {
     assert!(built_with_customs(10).await.is_ok());
 }
 
 #[tokio::test]
 #[serial]
-async fn the_eleventh_custom_middleware_is_refused_instead_of_sharing_a_slot() {
-    let refusal = built_with_customs(11).await.err().expect("refused");
-    assert!(refusal.contains("OpenRedirect"), "{refusal}");
-    assert!(refusal.contains("Custom"), "{refusal}");
-    assert!(refusal.contains("70"), "{refusal}");
+async fn an_eleventh_custom_middleware_starts_like_the_others() {
+    assert!(built_with_customs(11).await.is_ok());
 }
 
 // ── run: the server really listens, and says when it cannot ─────────────────
@@ -242,8 +242,8 @@ fn free_port() -> u16 {
 
 async fn app_on(port: u16) -> RuniqueApp {
     let mut config = dev_config();
-    config.server.ip_server = "127.0.0.1".into();
-    config.server.port = port;
+    config.server.listen.ip_address = "127.0.0.1".into();
+    config.server.listen.port = port;
     RuniqueApp::builder(config)
         .with_database(Database::connect("sqlite::memory:").await.unwrap())
         .routes(Router::new().route("/", get(|| async { "served by run" })))

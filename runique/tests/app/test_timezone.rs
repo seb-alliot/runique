@@ -9,7 +9,8 @@ use serial_test::serial;
 async fn started_in(zone: &str) -> Option<String> {
     let mut config = RuniqueConfig::from_env();
     config.dev = false;
-    config.server.secret_key = "a-long-enough-test-secret-key-for-production-0123456789".into();
+    config.server.security.secret_key =
+        "a-long-enough-test-secret-key-for-production-0123456789".into();
     config.timezone = zone.to_string();
     RuniqueApp::builder(config)
         .with_database(Database::connect("sqlite::memory:").await.unwrap())

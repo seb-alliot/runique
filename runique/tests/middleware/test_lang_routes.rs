@@ -41,7 +41,8 @@ async fn site(routes: Routes, langs: Vec<&'static str>, dev: bool) -> Result<Rou
     let mut config = RuniqueConfig::from_env();
     config.dev = dev;
     config.debug = false;
-    config.server.secret_key = "a-long-enough-test-secret-key-for-production-0123456789".into();
+    config.server.security.secret_key =
+        "a-long-enough-test-secret-key-for-production-0123456789".into();
     config.static_files.templates_dir = vec![dir.to_string_lossy().into_owned()];
     RuniqueApp::builder(config)
         .with_lang("fr")

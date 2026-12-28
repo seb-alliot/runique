@@ -47,6 +47,8 @@
     "admin_routes_without_admin": "rotas do admin foram declaradas em `urlpatterns!`, mas o admin está desativado",
     "db_connect_failed": "Falha ao conectar ao banco de dados: {}",
     "cors_wildcard_credentials": "CORS: any_origin() (*) é incompatível com allow_credentials(true). Use origens explícitas: .origin(\"https://app.example.com\")",
+    "linked_hosts_without_parent": "share_session_between: nenhum host desta lista é o domínio pai de todos os outros ({}). Um cookie de sessão só chega aos subdomínios de um mesmo domínio: acrescente esse domínio, por exemplo example.com com app.example.com.",
+    "linked_host_not_a_name": "share_session_between: \"{}\" não é um host escrito por inteiro. Indique nomes como app.example.com, sem esquema, porta, * nem ponto inicial.",
     "admin_model_invalid": "admin `{}`:\n{}",
     "admin_override_unsafe_char": "a chave de modelo `{}` contém um caractere que um template não aceita",
     "admin_override_global_page": "modelo `{}`: nenhuma de suas páginas mostra `{}`, substitua-o no builder",

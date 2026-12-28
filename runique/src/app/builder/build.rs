@@ -14,14 +14,10 @@ use super::{
 #[cfg(feature = "orm")]
 use crate::middleware::session::session_db::RuniqueSessionStore;
 use crate::{
-    app::staging::MiddlewareStaging,
     config::RuniqueConfig,
     engine::{RuniqueEngine, SecurityPolicies},
     errors::build::BuildError,
-    middleware::{
-        HostPolicy, MiddlewareConfig, SecurityPolicy,
-        security::{csp_header::CspHeader, trusted_proxies::TrustedProxies},
-    },
+    middleware::SecurityPolicy,
     router::add_urls,
     security::password::{password_init, sign_in_dummy_hash},
     translation::{t, tf},
@@ -72,8 +68,9 @@ impl<P> RuniqueAppBuilder<P> {
 
         let mut config = self.config;
         links_to_this_machine(&mut config);
+        complete_csp(&mut config, admin_enabled);
         let url_registry = self.core.url_registry;
-        let mut middleware = self.middleware;
+        let middleware = self.middleware;
 
         #[cfg(feature = "admin")]
         templates::add_admin_models(&self.admin, &mut config)?;
@@ -97,20 +94,19 @@ impl<P> RuniqueAppBuilder<P> {
         #[cfg(feature = "orm")]
         let database_sessions = Some(Arc::new(RuniqueSessionStore::new(
             db.clone(),
-            &config.server.secret_key,
+            &config.server.security.secret_key,
         )));
         #[cfg(not(feature = "orm"))]
         let database_sessions = None;
-        let sessions = middleware.session_stores(database_sessions);
+        let sessions = middleware.session_stores(&config.server.session, database_sessions);
 
         let engine = new(RuniqueEngine {
             config: config.clone(),
             tera: new(tera),
             #[cfg(feature = "orm")]
             db,
-            features: middleware_features(&middleware),
             url_registry,
-            security: security_policies(&mut middleware, &config, admin_enabled),
+            security: SecurityPolicies::prepared(&config.server, config.dev),
             sessions,
             extensions: self.core.extensions,
             page_defaults: Default::default(),
@@ -169,7 +165,8 @@ impl<P> RuniqueAppBuilder<P> {
 /// to the production site a hard-coded `.with_public_url()` names.
 fn links_to_this_machine(config: &mut RuniqueConfig) {
     if config.dev {
-        config.server.public_url = Some(format!("http://127.0.0.1:{}", config.server.port));
+        config.server.listen.public_url =
+            Some(format!("http://127.0.0.1:{}", config.server.listen.port));
     }
 }
 
@@ -177,10 +174,11 @@ fn links_to_this_machine(config: &mut RuniqueConfig) {
 /// accepted on the browser preload list: warn once at boot if the combo
 /// is invalid (the header would otherwise be silently ignored for preload).
 fn warn_hsts_preload(config: &RuniqueConfig) {
-    if config.security.hsts_preload_misconfigured() {
+    let hsts = &config.server.tls.strict_transport;
+    if hsts.preload_misconfigured() {
         tracing::warn!(
-            max_age = config.security.hsts_max_age,
-            include_subdomains = config.security.hsts_include_subdomains,
+            max_age = hsts.max_age_seconds,
+            include_subdomains = hsts.include_subdomains,
             "{}",
             crate::translation::t(
                 runique_i18n::keys::framework::build::log::HSTS_PRELOAD_SET_BUT_COMBO_INVALID
@@ -198,20 +196,10 @@ fn warn_debug_in_prod(config: &RuniqueConfig) {
     }
 }
 
-/// The middleware toggles the engine keeps, with the exclusive login the
-/// admin reads at sign-in.
-fn middleware_features(middleware: &MiddlewareStaging) -> MiddlewareConfig {
-    let mut features = middleware.features.clone();
-    features.exclusive_login = middleware.exclusive_login;
-    features
-}
-
-fn security_policies(
-    middleware: &mut MiddlewareStaging,
-    config: &RuniqueConfig,
-    admin_enabled: bool,
-) -> SecurityPolicies {
-    let mut csp = middleware.security_policy.take().unwrap_or_default();
+/// Completes the policy the project wrote: what this machine can't follow
+/// goes, what the admin needs comes.
+fn complete_csp(config: &mut RuniqueConfig, admin_enabled: bool) {
+    let csp = &mut config.server.headers.content_security_policy;
     // `strict()` turns it on, and a local server only speaks HTTP.
     if config.dev {
         csp.upgrade_insecure_requests = false;
@@ -220,24 +208,7 @@ fn security_policies(
     if admin_enabled {
         csp.merge_htmx_hashes();
     }
-    log_csp(&csp);
-    SecurityPolicies {
-        csp: new(csp),
-        hosts: new(HostPolicy::new(
-            middleware.allowed_hosts.clone(),
-            middleware.features.enable_host_validation,
-        )),
-        csrf_exempt_paths: Arc::new(middleware.csrf_exempt_paths.clone()),
-        permissions_policy: Arc::new(middleware.permissions_policy.take().unwrap_or_default()),
-        trusted_proxies: Arc::new(match middleware.trusted_proxies_config.take() {
-            // Secure by default: with no explicit config, no forwarded header is
-            // trusted, so a same-network peer can't spoof the client IP (SEC2).
-            // A proxy deployment declares its own with `with_trusted_proxies`.
-            Some(c) => c.build(),
-            None => TrustedProxies::none(),
-        }),
-        csp_header: CspHeader::default(),
-    }
+    log_csp(csp);
 }
 
 /// Says the policy in force (`middleware.csp`), and always what no browser
@@ -262,19 +233,14 @@ fn log_csp(csp: &SecurityPolicy) {
     }
 }
 
-/// Largest request body: the upload limit, plus 1 MB for the form's text fields.
-fn body_limit(max_upload_mb: u64) -> usize {
-    let bytes = max_upload_mb.saturating_add(1).saturating_mul(1024 * 1024);
-    usize::try_from(bytes).unwrap_or(usize::MAX)
-}
-
-/// A multipart body streams to disk, each file held to `max_upload_mb` by
-/// `parse_multipart`, the whole request to `max_body_mb`. Bodies read into
-/// memory (urlencoded, JSON) are held to `FORM_BODY_LIMIT` by Aegis.
+/// A multipart body streams to disk, each file held to `uploaded_file_mb` by
+/// `parse_multipart`, the whole request to `whole_request_mb`. Bodies read into
+/// memory (urlencoded, JSON) are held to `form_without_file_kb` by Aegis.
 fn limit_body(router: Router, engine: &AEngine) -> Router {
-    router.layer(DefaultBodyLimit::max(body_limit(
-        engine.config.static_files.max_body_mb,
-    )))
+    let bytes = engine.config.server.limits.whole_request_bytes();
+    router.layer(DefaultBodyLimit::max(
+        usize::try_from(bytes).unwrap_or(usize::MAX),
+    ))
 }
 
 #[cfg(test)]
@@ -284,14 +250,19 @@ mod tests {
     };
     use tracing_test::traced_test;
 
-    use super::{middleware_features, warn_debug_in_prod, warn_hsts_preload};
-    use crate::{app::staging::MiddlewareStaging, config::RuniqueConfig, translation::t};
+    use super::{warn_debug_in_prod, warn_hsts_preload};
+    use crate::{
+        config::{RuniqueConfig, server::StrictTransportConfig},
+        translation::t,
+    };
 
     fn hsts(preload: bool, include_subdomains: bool, max_age: u64) -> RuniqueConfig {
         let mut config = RuniqueConfig::default();
-        config.security.hsts_preload = preload;
-        config.security.hsts_include_subdomains = include_subdomains;
-        config.security.hsts_max_age = max_age;
+        config.server.tls.strict_transport = StrictTransportConfig {
+            max_age_seconds: max_age,
+            include_subdomains,
+            preload,
+        };
         config
     }
 
@@ -359,26 +330,6 @@ mod tests {
     fn development_without_debug_is_not_warned() {
         warn_debug_in_prod(&mode(false, true));
         assert!(!logs_contain(&t(DEBUG_IN_PROD)));
-    }
-
-    /// The development profile has host validation and the cache off, the
-    /// opposite of `MiddlewareConfig::default()`: the engine keeps the staged
-    /// values, not a default.
-    #[test]
-    fn the_engine_features_are_the_staged_ones_with_the_exclusive_login() {
-        let mut dev = MiddlewareStaging::new(true);
-        dev.exclusive_login = true;
-        let features = middleware_features(&dev);
-        assert!(!features.enable_host_validation);
-        assert!(!features.enable_cache);
-        assert!(features.enable_debug_errors);
-        assert!(features.exclusive_login);
-
-        let prod = MiddlewareStaging::new(false);
-        let features = middleware_features(&prod);
-        assert!(features.enable_host_validation);
-        assert!(features.enable_cache);
-        assert!(!features.exclusive_login);
     }
 
     #[traced_test]

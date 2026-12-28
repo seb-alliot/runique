@@ -19,8 +19,9 @@ async fn the_app_keeps_the_writers_of_its_log_files() {
         usize::from(std::env::var_os("RUNIQUE_LOG_FILE").is_some_and(|path| !path.is_empty()));
     let mut config = RuniqueConfig::from_env();
     config.dev = true;
-    config.security.acme_enabled = false;
-    config.server.secret_key = "a-long-enough-test-secret-key-for-production-0123456789".into();
+    config.server.tls.certificate.automatic = false;
+    config.server.security.secret_key =
+        "a-long-enough-test-secret-key-for-production-0123456789".into();
 
     let app = RuniqueApp::builder(config)
         .with_database(fresh_db().await)

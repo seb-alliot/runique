@@ -1,5 +1,6 @@
 //! The static files and the media, served outside the middleware stack with
-//! their own headers.
+//! their own headers: a stylesheet needs no session, no account, no CSRF. The
+//! static files are compressed here, by the settings of `with_compression`.
 use std::borrow::Cow;
 
 use axum::{
@@ -34,13 +35,13 @@ async fn hide_dot_segments(req: Request, next: Next) -> Response {
 
 impl<P> RuniqueAppBuilder<P> {
     pub(super) fn attach_static_files(
-        mut router: Router,
+        router: Router,
         config: &RuniqueConfig,
         static_cache: Cow<'static, str>,
         media_cache: Cow<'static, str>,
     ) -> Router {
         // HSTS is host-scoped: once any page emits it (via the CSP middleware,
-        // gated + configured by `SecurityConfig::hsts_header_value`), the browser
+        // gated + configured by `TlsConfig::hsts_header_value`), the browser
         // applies it to the whole host, static assets included. So static file
         // responses only carry the per-asset headers here — no HSTS to keep
         // config as the single source of truth (never a hardcoded preload).
@@ -89,22 +90,24 @@ impl<P> RuniqueAppBuilder<P> {
             ))
             .layer(axum::middleware::from_fn(hide_dot_segments));
 
-        router = router
-            .nest_service(
-                &config.static_files.static_url,
-                static_headers.service(ServeDir::new(&config.static_files.staticfiles_dirs)),
-            )
-            .nest_service(
-                &config.static_files.media_url,
-                media_headers.service(ServeDir::new(&config.static_files.media_root)),
-            );
-
+        let mut statics = Router::new().nest_service(
+            &config.static_files.static_url,
+            static_headers.service(ServeDir::new(&config.static_files.staticfiles_dirs)),
+        );
         if !config.static_files.static_runique_url.is_empty() {
-            router = router.nest_service(
+            statics = statics.nest_service(
                 &config.static_files.static_runique_url,
                 static_headers.service(ServeDir::new(&config.static_files.static_runique_path)),
             );
         }
+        if let Some(layer) = config.server.delivery.compression.files_layer() {
+            statics = statics.layer(layer);
+        }
+
+        let router = router.merge(statics).nest_service(
+            &config.static_files.media_url,
+            media_headers.service(ServeDir::new(&config.static_files.media_root)),
+        );
 
         if let Some(level) = crate::log::log_level!(builder.statics) {
             crate::runique_log!(

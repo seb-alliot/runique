@@ -549,7 +549,7 @@ async fn admin_login_post(
         }
 
         let db_store = req.engine.sessions.database.clone();
-        let exclusive = req.engine.features.exclusive_login;
+        let exclusive = req.engine.config.server.session.one_device_at_a_time;
         if login(&req.session, &user, db_store.as_deref(), exclusive)
             .await
             .is_err()

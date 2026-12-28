@@ -256,7 +256,7 @@ async fn handler_public_url(req: TplRequest) -> impl IntoResponse {
 async fn public_url_app(public_url: Option<&str>, dev: bool) -> Router {
     let engine = build_engine_with(|e| {
         let config = Arc::make_mut(&mut e.config);
-        config.server.public_url = public_url.map(str::to_string);
+        config.server.listen.public_url = public_url.map(str::to_string);
         config.dev = dev;
     })
     .await;

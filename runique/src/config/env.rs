@@ -1,5 +1,5 @@
 //! Execution environment: `RUNIQUE_ENV`, `DEBUG`, CSS token.
-use std::sync::LazyLock;
+use std::{fmt::Display, str::FromStr, sync::LazyLock};
 
 use crate::config::StaticConfig;
 
@@ -39,9 +39,45 @@ pub fn env_flag(key: &str, default: bool) -> bool {
         return default;
     };
     flag_from(&raw).unwrap_or_else(|| {
-        tracing::warn!(key, value = %raw, default, "{}", crate::translation::t(runique_i18n::keys::framework::app::log::NOT_YES_NO_VALUE_USING_DEFAULT));
+        warn_unreadable(
+            key,
+            &raw,
+            &default,
+            runique_i18n::keys::framework::app::log::NOT_YES_NO_VALUE_USING_DEFAULT,
+        );
         default
     })
+}
+
+/// The number in the environment variable `key`, or `default` when it isn't
+/// set. Anything else gets a warning and the default: `PORT=80a` would
+/// otherwise start the site on 3000 without a word.
+#[must_use]
+pub fn env_number<N: FromStr + Display + Copy>(key: &str, default: N) -> N {
+    let Ok(raw) = std::env::var(key) else {
+        return default;
+    };
+    raw.trim().parse().unwrap_or_else(|_| {
+        warn_unreadable(
+            key,
+            &raw,
+            &default,
+            runique_i18n::keys::framework::app::log::NOT_A_NUMBER_USING_DEFAULT,
+        );
+        default
+    })
+}
+
+/// Says a value of the `.env` was left aside. The configuration is read before
+/// the logs start: the line then goes to the terminal, where a trace would be
+/// lost.
+fn warn_unreadable(key: &str, value: &str, default: &dyn Display, reason: &'static str) {
+    let reason = crate::translation::t(reason);
+    if tracing::dispatcher::has_been_set() {
+        tracing::warn!(key, value = %value, default = %default, "{reason}");
+    } else {
+        eprintln!("{key}={value} : {reason} ({default})");
+    }
 }
 
 /// A keyword-valued environment variable (`DB_ENGINE=Postgres`,

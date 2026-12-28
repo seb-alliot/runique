@@ -105,8 +105,7 @@ Their HTML is in `runique/templates/form/`: `component/` for the ones a project 
 
 ### `config/` — Configuration
 - **`app.rs`** — `RuniqueConfig` struct
-- **`server.rs`** — server settings (host, port, domain)
-- **`security.rs`** — `SecurityConfig` from `.env` (`ENFORCE_HTTPS`, HSTS, ACME)
+- **`server/`** — `ServerConfig`, one folder per theme: `listen`, `domains` (accepted and linked hosts, proxies), `session` (durations, memory, cookie), `csrf`, `headers` (CSP, permissions, CORS), `tls` (HTTPS, certificate, HSTS), `security` (secret key), `limits`, `delivery` (compression, cache, error pages); `mod.rs` works out what links two themes
 - **`static_files.rs`** — static file paths
 - **`env.rs`** — `RUNIQUE_ENV`, `DEBUG`
 

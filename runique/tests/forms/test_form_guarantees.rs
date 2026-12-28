@@ -629,9 +629,9 @@ async fn doc_limit(max_upload_mb: u64, max_body_mb: u64, handler_size: Option<Fi
 /// `DocForm` from `request.form`, on a server with these limits.
 async fn doc_form(max_upload_mb: u64, max_body_mb: u64) -> DocForm {
     let engine = build_engine_with(|e| {
-        let statics = &mut Arc::make_mut(&mut e.config).static_files;
-        statics.max_upload_mb = max_upload_mb;
-        statics.max_body_mb = max_body_mb;
+        let limits = &mut Arc::make_mut(&mut e.config).server.limits;
+        limits.uploaded_file_mb = max_upload_mb;
+        limits.whole_request_mb = max_body_mb;
     })
     .await;
     let request = build_handler_req(engine, None, HashMap::new(), Method::GET).await;

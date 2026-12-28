@@ -273,12 +273,13 @@ pub async fn security_headers_middleware(
     let has_own_policy = headers.contains_key(CONTENT_SECURITY_POLICY)
         || headers.contains_key(CONTENT_SECURITY_POLICY_REPORT_ONLY);
     // Use the nonce to build the CSP
+    let policy = &engine.config.server.headers.content_security_policy;
     let csp_value = engine
         .security
         .csp_header
-        .with_nonce(&engine.security.csp, nonce.as_str());
+        .with_nonce(policy, nonce.as_str());
     if let (false, Ok(header)) = (has_own_policy, HeaderValue::from_str(&csp_value)) {
-        let name = if engine.security.csp.report_only {
+        let name = if policy.report_only {
             CONTENT_SECURITY_POLICY_REPORT_ONLY
         } else {
             CONTENT_SECURITY_POLICY
@@ -301,7 +302,12 @@ pub async fn security_headers_middleware(
         HeaderValue::from_static("strict-origin-when-cross-origin"),
     );
 
-    let pp = engine.security.permissions_policy.to_header_value();
+    let pp = engine
+        .config
+        .server
+        .headers
+        .permissions_policy
+        .to_header_value();
     if let Ok(v) = HeaderValue::from_str(&pp) {
         headers.insert("permissions-policy", v);
     }
@@ -324,7 +330,7 @@ pub async fn security_headers_middleware(
     // HSTS only when Runique actually serves HTTPS (ACME / enforce_https):
     // sending it over plain HTTP is useless (ignored) and risky (one-year HTTPS lock-in).
     // Configurable value (max-age/includeSubDomains/preload) through `hsts_header_value`.
-    if let Some(hsts) = engine.config.security.hsts_header_value()
+    if let Some(hsts) = engine.config.server.tls.hsts_header_value()
         && let Ok(val) = HeaderValue::from_str(&hsts)
     {
         headers.insert("strict-transport-security", val);
@@ -343,7 +349,7 @@ pub async fn https_redirect_middleware(
     next: Next,
 ) -> Response {
     // Check if enforce_https is enabled
-    if !engine.config.security.enforce_https {
+    if !engine.config.server.tls.redirect_to_https {
         return next.run(req).await;
     }
 

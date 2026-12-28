@@ -1,24 +1,20 @@
 //! Middleware staging: configuration API for the middleware stack.
 use axum::Router;
-use tower_sessions::{
-    Expiry, SessionManagerLayer, SessionStore,
-    cookie::{SameSite, time::Duration},
-};
+use tower_sessions::{SessionStore, cookie::time::Duration};
 
 use crate::{
-    config::RuniqueConfig,
-    errors::build::BuildError,
+    config::server::{ServerConfig, SessionCookie},
     middleware::{
-        CompressionConfig, CorsConfig, CspConfig, HostConfig, MiddlewareConfig, PermissionsPolicy,
-        PermissionsPolicyConfig, SecurityPolicy, TrustedProxiesConfig, session::SESSION_COOKIE,
+        CompressionConfig, CorsConfig, CspConfig, HostConfig, PermissionsPolicyConfig,
+        TrustedProxiesConfig,
     },
 };
 
 // ─── Internal type aliases ────────────────────────────────────────────────────
 
-/// Type-erased closure for a custom session store.
-/// Params: (Router, debug: bool, duration: Duration) -> Router
-pub(crate) type SessionApplicator = Box<dyn FnOnce(Router, bool, Duration) -> Router + Send>;
+/// Type-erased closure for a custom session store: poses the session layer over
+/// it, with the cookie the configuration describes.
+pub(crate) type SessionApplicator = Box<dyn FnOnce(Router, SessionCookie) -> Router + Send>;
 
 /// Type-erased closure for a developer's custom middleware.
 pub(crate) type CustomMiddleware = Box<dyn FnOnce(Router) -> Router + Send>;
@@ -27,58 +23,23 @@ pub(crate) type CustomMiddleware = Box<dyn FnOnce(Router) -> Router + Send>;
 // MiddlewareStaging
 // ═══════════════════════════════════════════════════════════════
 
-/// Middleware stack configuration staged before the app is built: security
-/// features (CSP, host validation, CORS, permissions policy, trusted
-/// proxies), session parameters, CSRF exemptions, and developer-added custom
-/// middlewares.
+/// The settings of the middlewares, collected before the app is built. What a
+/// setting says goes to its theme of [`ServerConfig`]; only what no
+/// configuration can hold stays here: the developer's middlewares, a session
+/// store, the languages waiting for the `locales/` folder.
 pub struct MiddlewareStaging {
-    /// Development mode: `.with_allowed_hosts` doesn't validate by default
-    dev: bool,
+    /// The configuration being written, lent by the builder while the closure
+    /// of `.middleware(…)` runs.
+    pub(crate) server: ServerConfig,
 
-    /// Middleware features configuration (CSP, Host, Cache, etc.)
-    pub(crate) features: MiddlewareConfig,
-
-    /// Inactivity duration before session expiration
-    pub(crate) session_duration: Duration,
-
-    /// Anonymous session duration => anonymous session lifetime
-    pub(crate) anonymous_session_duration: Duration,
     /// Custom session applicator (None = default MemoryStore)
     pub(crate) session_applicator: Option<SessionApplicator>,
 
-    /// `CleaningMemoryStore` memory watermarks (low, high) in bytes
-    pub(crate) session_low_watermark: usize,
-    pub(crate) session_high_watermark: usize,
-
-    /// Periodic cleanup interval in seconds (default: 60s, via `RUNIQUE_SESSION_CLEANUP_SECS`)
-    pub(crate) session_cleanup_interval_secs: u64,
-
-    /// Only one device connected at a time per user (default: false)
-    pub(crate) exclusive_login: bool,
-
     /// Developer's custom middlewares (order of addition preserved)
     pub(crate) custom_middlewares: Vec<CustomMiddleware>,
+    /// The same, for those that read the session (order of addition preserved)
+    pub(crate) custom_after_session: Vec<CustomMiddleware>,
 
-    /// CSP policy defined via the builder (None = read from `.env`)
-    pub(crate) security_policy: Option<SecurityPolicy>,
-
-    /// Allowed hosts defined via the builder
-    pub(crate) allowed_hosts: Vec<String>,
-
-    /// Response compression (on by default)
-    pub(crate) compression_config: CompressionConfig,
-
-    /// CORS configuration (None = CORS disabled)
-    pub(crate) cors_config: Option<CorsConfig>,
-    /// Paths exempt from CSRF validation (e.g., webhook endpoints)
-    pub(crate) csrf_exempt_paths: Vec<String>,
-    /// Permissions-Policy header configuration (None = default secure preset)
-    pub(crate) permissions_policy: Option<PermissionsPolicy>,
-    /// Trusted proxies configuration (None = trust nothing; a proxy deployment
-    /// declares its own with `with_trusted_proxies`)
-    pub(crate) trusted_proxies_config: Option<TrustedProxiesConfig>,
-    /// Anti-bot honeypot middleware (false by default)
-    pub(crate) anti_bot: bool,
     /// Each visitor in the language of its browser, among these codes; empty
     /// for every loaded one (`None` by default: one language for all)
     pub(crate) lang: Option<Vec<String>>,
@@ -89,85 +50,22 @@ pub struct MiddlewareStaging {
 }
 
 impl MiddlewareStaging {
-    /// Creates a `MiddlewareStaging` adapted to the mode (development/production)
-    pub fn new(dev: bool) -> Self {
-        let features = if dev {
-            MiddlewareConfig::development()
-        } else {
-            MiddlewareConfig::production()
-        };
-
+    /// Starts from `server`, which the methods below change.
+    pub fn new(server: ServerConfig) -> Self {
         Self {
-            dev,
-            features,
-            session_duration: Duration::seconds(86400),
-            anonymous_session_duration: Duration::seconds(300),
+            server,
             session_applicator: None,
-            session_low_watermark: 128 * 1024 * 1024,
-            session_high_watermark: 256 * 1024 * 1024,
-            session_cleanup_interval_secs: 60,
-            exclusive_login: false,
             custom_middlewares: Vec::new(),
-            security_policy: None,
-            allowed_hosts: Vec::new(),
-            compression_config: CompressionConfig::default(),
-            cors_config: None,
-            csrf_exempt_paths: Vec::new(),
-            permissions_policy: None,
-            trusted_proxies_config: None,
-            anti_bot: false,
+            custom_after_session: Vec::new(),
             lang: None,
             project_langs: Vec::new(),
             lang_home: None,
         }
     }
 
-    /// Creates a `MiddlewareStaging` from `RuniqueConfig`.
-    ///
-    /// `RUNIQUE_ENV` picks the defaults:
-    ///   - dev  → `development()` profile (permissive, no-cache headers)
-    ///   - prod → `production()` profile (strict)
-    ///
-    /// The dev can then override via `.middleware(|m| m.with_csp(|c| c))`.
-    pub fn from_config(config: &RuniqueConfig) -> Self {
-        // Base profile according to mode
-        let defaults = if config.dev {
-            MiddlewareConfig::development()
-        } else {
-            MiddlewareConfig::production()
-        };
-
-        let features = MiddlewareConfig {
-            // host validation configured only via the builder (.with_allowed_hosts)
-            enable_host_validation: false,
-            enable_debug_errors: true, // always mounted — config.debug manages the content
-            enable_cache: defaults.enable_cache,
-            exclusive_login: false, // propagated via `apply_middleware` from `self.exclusive_login`
-        };
-
-        Self {
-            dev: config.dev,
-            features,
-            session_duration: Duration::seconds(86400),
-            anonymous_session_duration: Duration::seconds(300),
-            session_applicator: None,
-            session_low_watermark: 128 * 1024 * 1024,
-            session_high_watermark: 256 * 1024 * 1024,
-            session_cleanup_interval_secs: 60,
-            exclusive_login: false,
-            custom_middlewares: Vec::new(),
-            security_policy: None,
-            allowed_hosts: Vec::new(),
-            compression_config: CompressionConfig::default(),
-            cors_config: None,
-            csrf_exempt_paths: Vec::new(),
-            permissions_policy: None,
-            trusted_proxies_config: None,
-            anti_bot: false,
-            lang: None,
-            project_langs: Vec::new(),
-            lang_home: None,
-        }
+    /// The configuration as the methods called so far leave it.
+    pub fn server(&self) -> &ServerConfig {
+        &self.server
     }
 
     // ═══════════════════════════════════════════════════
@@ -208,8 +106,7 @@ impl MiddlewareStaging {
     /// .middleware(|m| m.with_csp(|c| c))
     /// ```
     pub fn with_csp(mut self, f: impl FnOnce(CspConfig) -> CspConfig) -> Self {
-        let csp = f(CspConfig::default());
-        self.security_policy = Some(csp.policy);
+        self.server.headers.content_security_policy = f(CspConfig::default()).policy;
         self
     }
 
@@ -235,24 +132,48 @@ impl MiddlewareStaging {
     /// m.with_allowed_hosts(|h| h.host(".mysite.com"))
     /// ```
     pub fn with_allowed_hosts(mut self, f: impl FnOnce(HostConfig) -> HostConfig) -> Self {
-        let config: HostConfig = f(HostConfig::default());
-        // An empty list validates only on request: it would refuse every request.
-        self.features.enable_host_validation = config
-            .enabled
-            .unwrap_or(!self.dev && !config.hosts.is_empty());
-        self.allowed_hosts = config.hosts;
+        let hosts = f(HostConfig::default());
+        self.server.domains.check_hosts = hosts.enabled;
+        self.server.domains.accepted_hosts = hosts.hosts;
+        self
+    }
+
+    /// Keeps a visitor signed in from one of these hosts to the others: they
+    /// share one session, and a page of one may send a form to another.
+    ///
+    /// List every host, the parent domain included: the session cookie is given
+    /// to that domain, so the browser sends it to all its subdomains, listed or
+    /// not. Each one must be as trusted as the site itself. From the list come
+    /// the cookie's domain, the hosts accepted (see
+    /// [`Self::with_allowed_hosts`]), the pages whose forms are accepted and
+    /// the origins CORS answers to. The CSRF token is still checked.
+    ///
+    /// The start is refused when no host of the list is the parent of the
+    /// others. A Content Security Policy only lets a page call its own host:
+    /// add the others to `connect_src` or `form_action` with
+    /// [`Self::with_csp`] when a page does call them.
+    ///
+    /// With `RUNIQUE_ENV=dev` each host keeps its own session: a browser
+    /// refuses a cookie of `mysite.com` coming from `localhost`.
+    ///
+    /// # Example
+    /// ```rust,ignore
+    /// .middleware(|m| m.share_session_between(vec!["mysite.com", "app.mysite.com"]))
+    /// ```
+    pub fn share_session_between(mut self, hosts: Vec<impl Into<String>>) -> Self {
+        self.server.domains.hosts_sharing_session = hosts.into_iter().map(Into::into).collect();
         self
     }
 
     /// Enables or disables debug error pages
     pub fn with_debug_errors(mut self, enable: bool) -> Self {
-        self.features.enable_debug_errors = enable;
+        self.server.delivery.error_pages = enable;
         self
     }
 
     /// Enables or disables HTTP cache
     pub fn with_cache(mut self, enable: bool) -> Self {
-        self.features.enable_cache = enable;
+        self.server.delivery.browser_cache = Some(enable);
         self
     }
 
@@ -262,13 +183,13 @@ impl MiddlewareStaging {
 
     /// Configures the inactivity duration before session expiration
     pub fn with_session_duration(mut self, duration: Duration) -> Self {
-        self.session_duration = duration;
+        self.server.session.signed_in_duration = duration;
         self
     }
 
     /// Configures the inactivity duration before anonymous session expiration
     pub fn with_anonymous_session_duration(mut self, duration: Duration) -> Self {
-        self.anonymous_session_duration = duration;
+        self.server.session.visitor_duration = duration;
         self
     }
 
@@ -278,15 +199,15 @@ impl MiddlewareStaging {
     /// - `high`: synchronous emergency cleanup + refusal if still exceeded (503)
     ///
     pub fn with_session_memory_limit(mut self, low: usize, high: usize) -> Self {
-        self.session_low_watermark = low;
-        self.session_high_watermark = high;
+        self.server.session.cleanup_starts_at_bytes = low;
+        self.server.session.new_sessions_refused_at_bytes = high;
         self
     }
 
     /// Configures the periodic cleanup interval.
     ///
     pub fn with_session_cleanup_interval(mut self, secs: u64) -> Self {
-        self.session_cleanup_interval_secs = secs;
+        self.server.session.cleanup_every_seconds = secs;
         self
     }
 
@@ -300,7 +221,7 @@ impl MiddlewareStaging {
     /// .middleware(|m| m.with_exclusive_login(true))
     /// ```
     pub fn with_exclusive_login(mut self, exclusive: bool) -> Self {
-        self.exclusive_login = exclusive;
+        self.server.session.one_device_at_a_time = exclusive;
         self
     }
 
@@ -317,17 +238,9 @@ impl MiddlewareStaging {
         mut self,
         store: S,
     ) -> Self {
-        self.session_applicator = Some(Box::new(
-            move |router: Router, dev: bool, duration: Duration| {
-                let layer = SessionManagerLayer::new(store)
-                    .with_name(SESSION_COOKIE)
-                    .with_secure(!dev)
-                    .with_http_only(true)
-                    .with_same_site(SameSite::Strict)
-                    .with_expiry(Expiry::OnInactivity(duration));
-                router.layer(layer)
-            },
-        ));
+        self.session_applicator = Some(Box::new(move |router: Router, cookie: SessionCookie| {
+            router.layer(cookie.layer(store))
+        }));
         self
     }
 
@@ -337,11 +250,11 @@ impl MiddlewareStaging {
 
     /// Adds a custom middleware.
     ///
-    /// Automatic position: `len + 1`, always AFTER all
-    /// built-in middlewares, closest to the handler.
+    /// It runs early, before the session is loaded: it sees neither the session,
+    /// nor the signed-in account, nor the CSRF token. For those, use
+    /// [`Self::add_custom_after_session`].
     ///
-    /// If multiple customs are added, they are placed in
-    /// the order of addition (slot 100, 101, 102...).
+    /// Several run in the order they were added.
     ///
     /// # Example
     /// ```rust,ignore
@@ -356,12 +269,34 @@ impl MiddlewareStaging {
         self
     }
 
+    /// Adds a custom middleware that runs last, right before the handler: the
+    /// session, the signed-in account (`CurrentUser`) and the CSRF token are
+    /// already in the request.
+    ///
+    /// Several run in the order they were added.
+    ///
+    /// # Example
+    /// ```rust,ignore
+    /// .middleware(|m| {
+    ///     m.add_custom_after_session(|router| {
+    ///         router.layer(axum::middleware::from_fn(only_for_members))
+    ///     })
+    /// })
+    /// ```
+    pub fn add_custom_after_session(
+        mut self,
+        mw: impl FnOnce(Router) -> Router + Send + 'static,
+    ) -> Self {
+        self.custom_after_session.push(Box::new(mw));
+        self
+    }
+
     /// Enables the anti-bot honeypot middleware.
     ///
     /// Injects a rotating hidden field into every form. On POST, if the field
     /// is filled the form is automatically marked invalid, with no handler change needed.
     pub fn with_anti_bot(mut self) -> Self {
-        self.anti_bot = true;
+        self.server.security.anti_bot_field = true;
         self
     }
 
@@ -417,7 +352,7 @@ impl MiddlewareStaging {
     /// })
     /// ```
     pub fn csrf_exempt(mut self, paths: Vec<impl Into<String>>) -> Self {
-        self.csrf_exempt_paths = paths.into_iter().map(Into::into).collect();
+        self.server.csrf.exempt_paths = paths.into_iter().map(Into::into).collect();
         self
     }
 
@@ -439,7 +374,7 @@ impl MiddlewareStaging {
         mut self,
         f: impl FnOnce(CompressionConfig) -> CompressionConfig,
     ) -> Self {
-        self.compression_config = f(CompressionConfig::default());
+        self.server.delivery.compression = f(CompressionConfig::default());
         self
     }
 
@@ -467,7 +402,7 @@ impl MiddlewareStaging {
     /// m.with_cors(|c| c.any_origin())
     /// ```
     pub fn with_cors(mut self, f: impl FnOnce(CorsConfig) -> CorsConfig) -> Self {
-        self.cors_config = Some(f(CorsConfig::default()));
+        self.server.headers.cross_origin = Some(f(CorsConfig::default()));
         self
     }
 
@@ -495,7 +430,7 @@ impl MiddlewareStaging {
         mut self,
         f: impl FnOnce(PermissionsPolicyConfig) -> PermissionsPolicyConfig,
     ) -> Self {
-        self.permissions_policy = Some(f(PermissionsPolicyConfig::default()).build());
+        self.server.headers.permissions_policy = f(PermissionsPolicyConfig::default()).build();
         self
     }
 
@@ -529,91 +464,7 @@ impl MiddlewareStaging {
         mut self,
         f: impl FnOnce(TrustedProxiesConfig) -> TrustedProxiesConfig,
     ) -> Self {
-        self.trusted_proxies_config = Some(f(TrustedProxiesConfig::default()));
+        self.server.domains.trusted_proxies = f(TrustedProxiesConfig::default()).build();
         self
-    }
-
-    // ═══════════════════════════════════════════════════
-    // Validation
-    // ═══════════════════════════════════════════════════
-
-    /// Validates the consistency of the middleware configuration
-    pub fn validate(&self) -> Result<(), BuildError> {
-        if let Some(cors) = &self.cors_config
-            && cors.is_wildcard()
-            && cors.allow_credentials
-        {
-            return Err(BuildError::validation(crate::translation::t(
-                runique_i18n::keys::framework::build::error::CORS_WILDCARD_CREDENTIALS,
-            )));
-        }
-        if let Some(proxies) = &self.trusted_proxies_config
-            && proxies.trusts_every_address()
-        {
-            return Err(BuildError::validation(
-                "Trusted proxies: a /0 range (0.0.0.0/0, ::/0) trusts every address, so any \
-                 client could forge X-Forwarded-For and dodge rate limits. List your reverse \
-                 proxies instead: .proxy(\"203.0.113.5\") or .cidr(\"10.0.0.0/8\")",
-            ));
-        }
-        Ok(())
-    }
-
-    /// Middlewares are always ready
-    pub fn is_ready(&self) -> bool {
-        true
-    }
-
-    /// Returns the active middleware features configuration
-    pub fn features(&self) -> &MiddlewareConfig {
-        &self.features
-    }
-
-    /// Returns the list of configured allowed hosts
-    pub fn allowed_hosts(&self) -> &[String] {
-        &self.allowed_hosts
-    }
-
-    /// Returns the configured session duration
-    pub fn session_duration(&self) -> Duration {
-        self.session_duration
-    }
-}
-
-/// Written from cargo-mutants survivors (2026-10-08): the session store
-/// watermarks the docs promise (128 MB / 256 MB), whichever way the staging
-/// is built. A wrong default either purges sessions constantly or lets
-/// memory grow unbounded.
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    const LOW: usize = 128 * 1024 * 1024;
-    const HIGH: usize = 256 * 1024 * 1024;
-
-    #[test]
-    fn default_session_watermarks_are_128_and_256_mb() {
-        for dev in [true, false] {
-            let staging = MiddlewareStaging::new(dev);
-            assert_eq!(
-                (
-                    staging.session_low_watermark,
-                    staging.session_high_watermark
-                ),
-                (LOW, HIGH)
-            );
-            let config = RuniqueConfig {
-                dev,
-                ..RuniqueConfig::default()
-            };
-            let staging = MiddlewareStaging::from_config(&config);
-            assert_eq!(
-                (
-                    staging.session_low_watermark,
-                    staging.session_high_watermark
-                ),
-                (LOW, HIGH)
-            );
-        }
     }
 }

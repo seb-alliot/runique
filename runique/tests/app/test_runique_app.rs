@@ -26,7 +26,7 @@ fn test_builder_returns_builder() {
 #[test]
 fn test_builder_config_preserved() {
     let mut config = RuniqueConfig::default();
-    config.server.secret_key = "ma_cle_secrete".to_string();
+    config.server.security.secret_key = "ma_cle_secrete".to_string();
     // On vérifie juste que builder() accepte n'importe quelle config
     let _builder = RuniqueApp::builder(config);
 }

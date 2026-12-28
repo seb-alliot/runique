@@ -156,14 +156,19 @@ fn test_runique_config_from_env_cache_suit_runique_env_pas_debug() {
         set_env("DEBUG", debug);
         let cfg = RuniqueConfig::from_env();
         assert_eq!(
-            cfg.middleware.enable_cache, cache,
+            cfg.server.delivery.lets_browser_cache(cfg.dev),
+            cache,
             "RUNIQUE_ENV={env} DEBUG={debug}"
         );
     }
     del_env("RUNIQUE_ENV");
     del_env("DEBUG");
 
-    assert!(RuniqueConfig::from_env().middleware.enable_cache, "absent");
+    let absent = RuniqueConfig::from_env();
+    assert!(
+        absent.server.delivery.lets_browser_cache(absent.dev),
+        "absent"
+    );
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -177,7 +182,7 @@ fn test_runique_config_from_env_contient_server_config() {
     del_env("PORT");
     let cfg = RuniqueConfig::from_env();
     // ServerConfig::from_env() donne ip="127.0.0.1" par défaut
-    assert_eq!(cfg.server.ip_server, "127.0.0.1");
+    assert_eq!(cfg.server.listen.ip_address, "127.0.0.1");
 }
 
 #[test]
