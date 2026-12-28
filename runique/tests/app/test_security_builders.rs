@@ -36,9 +36,7 @@ async fn spawn_prod_app() -> String {
         .middleware(|m| {
             m.with_session_store(tower_sessions::MemoryStore::default())
                 .with_csp(|c| {
-                    c.objects(vec!["'none'"])
-                        .frame_ancestors(vec!["https://parent.example"])
-                        .base_uri(vec!["'self'"])
+                    c.strict(|t| t.framing(|f| f.embedded_by_from("https://parent.example")))
                 })
                 .with_cors(|c| c.origin("https://app.example").max_age(600))
                 .with_permissions_policy(|p| p.allow_self("camera"))
@@ -374,10 +372,7 @@ async fn csp_header(dev: bool) -> String {
         .static_files(|s| s.enabled(false))
         .middleware(|m| {
             m.with_session_store(tower_sessions::MemoryStore::default())
-                .with_csp(|c| {
-                    c.policy(runique::middleware::SecurityPolicy::strict())
-                        .with_upgrade_insecure(true)
-                })
+                .with_csp(|c| c.strict(|t| t.upgrade_insecure(true)))
                 .with_trusted_proxies(|t| t.none())
         })
         .build()

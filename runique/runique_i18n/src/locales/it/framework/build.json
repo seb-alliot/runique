@@ -47,6 +47,7 @@
     "admin_routes_without_admin": "sono state dichiarate rotte dell'admin in `urlpatterns!`, ma l'admin è disattivato",
     "db_connect_failed": "Connessione al database non riuscita: {}",
     "cors_wildcard_credentials": "CORS: any_origin() (*) non è compatibile con allow_credentials(true). Usare origini esplicite: .origin(\"https://app.example.com\")",
+    "csp_item_conflict": "CSP: l'elemento {} è attivato e disattivato nella stessa postura. Tienine uno.",
     "linked_hosts_without_parent": "share_session_between: nessun host di questo elenco è il dominio padre di tutti gli altri ({}). Un cookie di sessione raggiunge solo i sottodomini di uno stesso dominio: aggiungere quel dominio, per esempio example.com con app.example.com.",
     "linked_host_not_a_name": "share_session_between: \"{}\" non è un host scritto per intero. Indicare nomi come app.example.com, senza schema, porta, * o punto iniziale.",
     "admin_model_invalid": "admin `{}`:\n{}",

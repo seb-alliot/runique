@@ -430,7 +430,7 @@ impl<S> RuniqueAppBuilder<S> {
     /// # Example
     /// ```rust,ignore
     /// .middleware(|m| {
-    ///     m.with_csp(|c| c.images(vec!["'self'", "data:"]))
+    ///     m.with_csp(|c| c.strict(|t| t.images(|i| i.data(true))))
     ///      .with_session_store(RedisStore::new(client))
     ///      .with_session_duration(Duration::hours(2))
     ///      .add_custom(|router| router.layer(my_layer))

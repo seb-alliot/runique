@@ -47,6 +47,7 @@
     "admin_routes_without_admin": "在 `urlpatterns!` 中声明了管理后台路由，但管理后台已禁用",
     "db_connect_failed": "连接数据库失败：{}",
     "cors_wildcard_credentials": "CORS：any_origin() (*) 与 allow_credentials(true) 不兼容。请改用明确的来源：.origin(\"https://app.example.com\")",
+    "csp_item_conflict": "CSP：项 {} 在同一策略中同时被启用和禁用。请只保留其一。",
     "linked_hosts_without_parent": "share_session_between：列表中没有任何主机是其他所有主机的父域（{}）。会话 Cookie 只能到达同一域名的子域名：请把该域名也加入列表，例如 example.com 和 app.example.com。",
     "linked_host_not_a_name": "share_session_between：\"{}\" 不是完整的主机名。请使用 app.example.com 这样的名称，不带协议、端口、* 或开头的点。",
     "admin_model_invalid": "管理后台 `{}`：\n{}",

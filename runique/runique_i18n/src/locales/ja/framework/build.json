@@ -47,6 +47,7 @@
     "admin_routes_without_admin": "`urlpatterns!` に管理画面のルートが宣言されていますが、管理画面は無効です",
     "db_connect_failed": "データベースへの接続に失敗しました：{}",
     "cors_wildcard_credentials": "CORS：any_origin() (*) は allow_credentials(true) と併用できません。明示的なオリジンを使ってください：.origin(\"https://app.example.com\")",
+    "csp_item_conflict": "CSP：項目 {} が同じポスチャーで有効と無効の両方に設定されています。どちらか一方にしてください。",
     "linked_hosts_without_parent": "share_session_between：この一覧には、他のすべての親となるホストがありません（{}）。セッション Cookie は一つのドメインのサブドメインにしか届きません。そのドメインも一覧に加えてください（例：example.com と app.example.com）。",
     "linked_host_not_a_name": "share_session_between：\"{}\" は完全なホスト名ではありません。app.example.com のように、スキーム、ポート、*、先頭のドットなしで指定してください。",
     "admin_model_invalid": "管理画面 `{}`：\n{}",

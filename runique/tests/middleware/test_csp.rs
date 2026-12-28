@@ -15,13 +15,15 @@ use crate::helpers::{
     server::{build_engine, build_engine_https},
 };
 
+// ── SecurityPolicy — presets et rendu ───────────────────────────
+
 #[test]
-fn test_security_policy_default() {
-    let policy = SecurityPolicy::default();
-    assert!(policy.default_src.contains(&"'none'".to_string()));
-    assert!(policy.script_src.contains(&"'self'".to_string()));
-    assert!(policy.style_src.contains(&"'self'".to_string()));
-    assert!(policy.img_src.contains(&"'self'".to_string()));
+fn test_security_policy_default_is_strict() {
+    // Le défaut du framework est le preset strict.
+    assert_eq!(
+        SecurityPolicy::default().to_header_value(None),
+        SecurityPolicy::strict().to_header_value(None)
+    );
 }
 
 #[test]
@@ -35,13 +37,6 @@ fn test_security_policy_permissive() {
     let policy = SecurityPolicy::permissive();
     assert!(policy.script_src.contains(&"'unsafe-eval'".to_string()));
     assert!(policy.img_src.contains(&"https:".to_string()));
-}
-
-#[test]
-fn test_csp_config_default_policy() {
-    // CspConfig::default() demarre avec SecurityPolicy::default()
-    let csp = CspConfig::default();
-    assert!(csp.get_policy().default_src.contains(&"'none'".to_string()));
 }
 
 #[test]
@@ -73,20 +68,6 @@ fn test_to_header_value_contains_all_directives() {
 }
 
 #[test]
-fn test_to_header_value_removes_unsafe_inline_with_nonce() {
-    let policy = SecurityPolicy::default();
-    let header = policy.to_header_value(Some("mynonce"));
-    // Le nonce est injecté dans script-src et 'unsafe-inline' y est retiré.
-    // style-src conserve 'unsafe-inline' intentionnellement (htmx, default()).
-    assert!(header.contains("'nonce-mynonce'"));
-    let script_src = header
-        .split(';')
-        .find(|d| d.trim_start().starts_with("script-src"))
-        .unwrap_or("");
-    assert!(!script_src.contains("'unsafe-inline'"));
-}
-
-#[test]
 fn test_strict_no_unsafe_inline_in_script() {
     let policy = SecurityPolicy::strict();
     let header = policy.to_header_value(Some("nonce_strict"));
@@ -103,142 +84,6 @@ fn test_permissive_frame_ancestors_self() {
 }
 
 #[test]
-fn test_csp_config_custom_default_src() {
-    let csp = CspConfig::default().default_src(vec!["'self'", "cdn.example.com"]);
-    assert!(
-        csp.get_policy()
-            .default_src
-            .contains(&"cdn.example.com".to_string())
-    );
-}
-
-#[test]
-fn test_csp_config_custom_scripts() {
-    let csp = CspConfig::default().scripts(vec!["'self'", "cdn.js.com"]);
-    assert!(
-        csp.get_policy()
-            .script_src
-            .contains(&"cdn.js.com".to_string())
-    );
-}
-
-#[test]
-fn test_csp_config_upgrade_insecure() {
-    let csp = CspConfig::default().with_upgrade_insecure(true);
-    assert!(csp.get_policy().upgrade_insecure_requests);
-}
-
-#[test]
-fn test_csp_config_preset_strict() {
-    let csp = CspConfig::default().policy(SecurityPolicy::strict());
-    assert!(csp.get_policy().upgrade_insecure_requests);
-}
-
-// ── CspConfig — builder methods manquants ───────────────────────
-
-#[test]
-fn test_csp_config_styles() {
-    let csp = CspConfig::default().styles(vec!["'self'", "cdn.example.com"]);
-    assert!(
-        csp.get_policy()
-            .style_src
-            .contains(&"cdn.example.com".to_string())
-    );
-}
-
-#[test]
-fn test_csp_config_images() {
-    let csp = CspConfig::default().images(vec!["'self'", "data:"]);
-    assert!(csp.get_policy().img_src.contains(&"data:".to_string()));
-}
-
-#[test]
-fn test_csp_config_fonts() {
-    let csp = CspConfig::default().fonts(vec!["'self'", "https://fonts.gstatic.com"]);
-    assert!(
-        csp.get_policy()
-            .font_src
-            .contains(&"https://fonts.gstatic.com".to_string())
-    );
-}
-
-#[test]
-fn test_csp_config_connect() {
-    let csp = CspConfig::default().connect(vec!["'self'", "https://api.example.com"]);
-    assert!(
-        csp.get_policy()
-            .connect_src
-            .contains(&"https://api.example.com".to_string())
-    );
-}
-
-#[test]
-fn test_csp_config_objects() {
-    let csp = CspConfig::default().objects(vec!["'none'"]);
-    assert!(csp.get_policy().object_src.contains(&"'none'".to_string()));
-    // `'none'` is already the default: a value the default doesn't hold proves the call.
-    let csp = CspConfig::default().objects(vec!["https://cdn.example.com"]);
-    assert_eq!(
-        csp.get_policy().object_src,
-        vec!["https://cdn.example.com".to_string()]
-    );
-}
-
-#[test]
-fn test_csp_config_media() {
-    let csp = CspConfig::default().media(vec!["'self'", "https://media.example.com"]);
-    assert!(
-        csp.get_policy()
-            .media_src
-            .contains(&"https://media.example.com".to_string())
-    );
-}
-
-#[test]
-fn test_csp_config_frames() {
-    let csp = CspConfig::default().frames(vec!["'self'"]);
-    assert!(csp.get_policy().frame_src.contains(&"'self'".to_string()));
-}
-
-#[test]
-fn test_csp_config_frame_ancestors_none() {
-    let csp = CspConfig::default().frame_ancestors(vec!["'none'"]);
-    assert!(
-        csp.get_policy()
-            .frame_ancestors
-            .contains(&"'none'".to_string())
-    );
-}
-
-#[test]
-fn test_csp_config_base_uri() {
-    let csp = CspConfig::default().base_uri(vec!["'self'"]);
-    assert!(csp.get_policy().base_uri.contains(&"'self'".to_string()));
-}
-
-#[test]
-fn test_csp_config_form_action() {
-    let csp = CspConfig::default().form_action(vec!["'self'", "https://form.example.com"]);
-    assert!(
-        csp.get_policy()
-            .form_action
-            .contains(&"https://form.example.com".to_string())
-    );
-}
-
-#[test]
-fn test_csp_config_preset_permissive() {
-    let csp = CspConfig::default().policy(SecurityPolicy::permissive());
-    assert!(
-        csp.get_policy()
-            .script_src
-            .contains(&"'unsafe-eval'".to_string())
-    );
-}
-
-// ── to_header_value — branches restantes ─────────────────────────────────────
-
-#[test]
 fn test_to_header_value_upgrade_insecure() {
     let policy = SecurityPolicy::strict(); // upgrade_insecure_requests = true
     let header = policy.to_header_value(None);
@@ -249,7 +94,6 @@ fn test_to_header_value_upgrade_insecure() {
 fn test_to_header_value_nonce_vide_pas_injecte() {
     let policy = SecurityPolicy::default();
     let header = policy.to_header_value(Some(""));
-    // Nonce vide → filtré → pas injecté
     assert!(!header.contains("'nonce-'"));
 }
 
@@ -260,6 +104,236 @@ fn test_to_header_value_object_media_frame_src() {
     assert!(header.contains("object-src"));
     assert!(header.contains("media-src"));
     assert!(header.contains("frame-src"));
+}
+
+// ── CspConfig — postures et thèmes ───────────────────────────────
+
+#[test]
+fn test_csp_default_posture_is_strict() {
+    let csp = CspConfig::default();
+    assert_eq!(
+        csp.get_policy().to_header_value(None),
+        SecurityPolicy::strict().to_header_value(None)
+    );
+}
+
+#[test]
+fn test_csp_strict_posture_keeps_upgrade_insecure() {
+    let csp = CspConfig::default().strict(|t| t);
+    assert!(csp.get_policy().upgrade_insecure_requests);
+}
+
+#[test]
+fn test_csp_permissive_posture_has_unsafe_eval() {
+    let csp = CspConfig::default().permissive(|t| t);
+    assert!(
+        csp.get_policy()
+            .script_src
+            .contains(&"'unsafe-eval'".to_string())
+    );
+}
+
+#[test]
+fn test_csp_none_posture_disables_the_header() {
+    let csp = CspConfig::default().none();
+    assert!(!csp.get_policy().enabled);
+}
+
+#[test]
+fn test_csp_permissive_can_enable_upgrade_insecure() {
+    let csp = CspConfig::default().permissive(|t| t.upgrade_insecure(true));
+    assert!(csp.get_policy().upgrade_insecure_requests);
+}
+
+#[test]
+fn test_csp_scripts_from_host() {
+    let csp = CspConfig::default().strict(|t| t.scripts(|s| s.from("cdn.js.com")));
+    assert!(
+        csp.get_policy()
+            .script_src
+            .contains(&"cdn.js.com".to_string())
+    );
+}
+
+#[test]
+fn test_csp_styles_from_host() {
+    let csp = CspConfig::default().strict(|t| t.styles(|s| s.from("cdn.example.com")));
+    assert!(
+        csp.get_policy()
+            .style_src
+            .contains(&"cdn.example.com".to_string())
+    );
+}
+
+#[test]
+fn test_csp_images_data() {
+    let csp = CspConfig::default().strict(|t| t.images(|i| i.data(true)));
+    assert!(csp.get_policy().img_src.contains(&"data:".to_string()));
+}
+
+#[test]
+fn test_csp_fonts_from_host() {
+    let csp = CspConfig::default().strict(|t| t.fonts(|f| f.from("https://fonts.gstatic.com")));
+    assert!(
+        csp.get_policy()
+            .font_src
+            .contains(&"https://fonts.gstatic.com".to_string())
+    );
+}
+
+#[test]
+fn test_csp_connections_from_host() {
+    let csp = CspConfig::default().strict(|t| t.connections(|x| x.from("https://api.example.com")));
+    assert!(
+        csp.get_policy()
+            .connect_src
+            .contains(&"https://api.example.com".to_string())
+    );
+}
+
+#[test]
+fn test_csp_objects_from_host_drops_none() {
+    // `'none'` is the strict default; a named host replaces it.
+    let csp = CspConfig::default().strict(|t| t.objects(|o| o.from("https://cdn.example.com")));
+    assert_eq!(
+        csp.get_policy().object_src,
+        vec!["https://cdn.example.com".to_string()]
+    );
+}
+
+#[test]
+fn test_csp_media_from_host() {
+    let csp = CspConfig::default().strict(|t| t.media(|m| m.from("https://media.example.com")));
+    assert!(
+        csp.get_policy()
+            .media_src
+            .contains(&"https://media.example.com".to_string())
+    );
+}
+
+#[test]
+fn test_csp_framing_embed_allows_self() {
+    let csp = CspConfig::default().strict(|t| t.framing(|f| f.embed(true)));
+    assert_eq!(csp.get_policy().frame_src, vec!["'self'".to_string()]);
+}
+
+#[test]
+fn test_csp_framing_default_blocks_ancestors() {
+    let csp = CspConfig::default().strict(|t| t);
+    assert_eq!(csp.get_policy().frame_ancestors, vec!["'none'".to_string()]);
+}
+
+#[test]
+fn test_csp_forms_from_host() {
+    let csp = CspConfig::default().strict(|t| t.forms(|f| f.from("https://form.example.com")));
+    assert!(
+        csp.get_policy()
+            .form_action
+            .contains(&"https://form.example.com".to_string())
+    );
+}
+
+/// A posture tuned item by item keeps every directive it does not name.
+#[test]
+fn test_a_posture_tuned_item_by_item_keeps_what_it_does_not_name() {
+    let csp = CspConfig::default().strict(|t| {
+        t.report_only(true)
+            .images(|i| i.data(true).external(true))
+            .fonts(|f| f.data(true).from("https://fonts.gstatic.com"))
+            .styles(|s| s.from("https://fonts.googleapis.com"))
+            .framing(|fr| fr.embed(true))
+    });
+    assert!(csp.get_policy().report_only);
+    assert_eq!(
+        csp.get_policy().to_header_value(Some("abc")),
+        "default-src 'none'; script-src 'self' 'nonce-abc'; \
+         style-src 'self' https://fonts.googleapis.com 'nonce-abc'; \
+         img-src 'self' data: https:; font-src 'self' data: https://fonts.gstatic.com; \
+         connect-src 'self'; object-src 'none'; media-src 'self'; frame-src 'self'; \
+         frame-ancestors 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests"
+    );
+}
+
+/// Each theme changes its own directive and no other.
+#[test]
+fn test_each_theme_changes_its_own_directive() {
+    type Build = fn(CspConfig) -> String;
+    const SITE: &str = "https://only.example.com";
+    let themes: [(&str, Build); 9] = [
+        ("script-src", |c| {
+            c.strict(|t| t.scripts(|s| s.from(SITE)))
+                .get_policy()
+                .to_header_value(None)
+        }),
+        ("style-src", |c| {
+            c.strict(|t| t.styles(|s| s.from(SITE)))
+                .get_policy()
+                .to_header_value(None)
+        }),
+        ("img-src", |c| {
+            c.strict(|t| t.images(|i| i.from(SITE)))
+                .get_policy()
+                .to_header_value(None)
+        }),
+        ("font-src", |c| {
+            c.strict(|t| t.fonts(|f| f.from(SITE)))
+                .get_policy()
+                .to_header_value(None)
+        }),
+        ("connect-src", |c| {
+            c.strict(|t| t.connections(|x| x.from(SITE)))
+                .get_policy()
+                .to_header_value(None)
+        }),
+        ("media-src", |c| {
+            c.strict(|t| t.media(|m| m.from(SITE)))
+                .get_policy()
+                .to_header_value(None)
+        }),
+        ("form-action", |c| {
+            c.strict(|t| t.forms(|f| f.from(SITE)))
+                .get_policy()
+                .to_header_value(None)
+        }),
+        ("object-src", |c| {
+            c.strict(|t| t.objects(|o| o.from(SITE)))
+                .get_policy()
+                .to_header_value(None)
+        }),
+        ("frame-src", |c| {
+            c.strict(|t| t.framing(|f| f.embed_from(SITE)))
+                .get_policy()
+                .to_header_value(None)
+        }),
+    ];
+    for (directive, build) in themes {
+        let header = build(CspConfig::default());
+        let changed: Vec<&str> = header.split("; ").filter(|d| d.contains(SITE)).collect();
+        assert_eq!(changed.len(), 1, "{directive}: {header}");
+        assert!(changed[0].starts_with(&format!("{directive} ")), "{header}");
+    }
+}
+
+/// The presets keep their exact header, serving as the start for the themes.
+#[test]
+fn test_the_presets_stay_as_they_were() {
+    assert_eq!(
+        SecurityPolicy::strict().to_header_value(None),
+        "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; \
+         font-src 'self'; connect-src 'self'; object-src 'none'; media-src 'self'; \
+         frame-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; \
+         upgrade-insecure-requests"
+    );
+    assert_eq!(
+        SecurityPolicy::permissive().to_header_value(None),
+        "default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; \
+         style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; \
+         connect-src 'self'; object-src 'self'; media-src 'self' https:; frame-src 'self'; \
+         frame-ancestors 'self'; base-uri 'self'; form-action 'self'"
+    );
+    let strict = CspConfig::default().strict(|t| t.images(|i| i.data(true)));
+    assert_eq!(strict.get_policy().img_src, ["'self'", "data:"]);
+    assert!(strict.get_policy().upgrade_insecure_requests);
 }
 
 // ── Middlewares HTTP ──────────────────────────────────────────────────────────
@@ -428,84 +502,4 @@ fn test_merge_htmx_hashes_adds_each_hash_once() {
     assert!(after_one > before, "hashes added");
     policy.merge_htmx_hashes();
     assert_eq!(policy.style_src.len(), after_one, "no duplicate");
-}
-
-/// The policy a project writes in its own file, on top of the default one.
-fn project_policy(csp: CspConfig) -> CspConfig {
-    csp.report_only(true)
-        .with_images(|i| i.data(true).https(true))
-        .with_fonts(|f| f.data(true).from("https://fonts.gstatic.com"))
-        .with_styles(|s| s.from("https://fonts.googleapis.com"))
-        .with_frames(|f| f.same_site(true))
-}
-
-#[test]
-fn test_a_policy_turned_on_item_by_item_keeps_what_it_does_not_name() {
-    let csp = project_policy(CspConfig::default());
-    assert!(csp.get_policy().report_only);
-    assert_eq!(
-        csp.get_policy().to_header_value(Some("abc")),
-        "default-src 'none'; script-src 'self' 'nonce-abc'; \
-         style-src 'self' https://fonts.googleapis.com 'nonce-abc'; \
-         img-src 'self' data: https:; font-src 'self' data: https://fonts.gstatic.com; \
-         connect-src 'self'; object-src 'none'; media-src 'self'; frame-src 'self'; \
-         frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
-    );
-}
-
-/// Each `with_*` method changes its own directive and no other.
-#[test]
-fn test_each_theme_changes_its_own_directive() {
-    type Theme = fn(CspConfig) -> CspConfig;
-    const SITE: &str = "https://only.example.com";
-    let themes: [(&str, Theme); 14] = [
-        ("default-src", |c| c.with_default_src(|s| s.from(SITE))),
-        ("script-src", |c| c.with_scripts(|s| s.from(SITE))),
-        ("style-src", |c| c.with_styles(|s| s.from(SITE))),
-        ("img-src", |c| c.with_images(|s| s.from(SITE))),
-        ("font-src", |c| c.with_fonts(|s| s.from(SITE))),
-        ("connect-src", |c| c.with_connect(|s| s.from(SITE))),
-        ("media-src", |c| c.with_media(|s| s.from(SITE))),
-        ("frame-src", |c| c.with_frames(|s| s.from(SITE))),
-        ("frame-ancestors", |c| {
-            c.with_frame_ancestors(|s| s.from(SITE))
-        }),
-        ("object-src", |c| c.with_objects(|s| s.from(SITE))),
-        ("worker-src", |c| c.with_workers(|s| s.from(SITE))),
-        ("manifest-src", |c| c.with_manifest(|s| s.from(SITE))),
-        ("base-uri", |c| c.with_base_uri(|s| s.from(SITE))),
-        ("form-action", |c| c.with_form_action(|s| s.from(SITE))),
-    ];
-    for (directive, theme) in themes {
-        let header = theme(CspConfig::default())
-            .get_policy()
-            .to_header_value(None);
-        let changed: Vec<&str> = header.split("; ").filter(|d| d.contains(SITE)).collect();
-        assert_eq!(changed.len(), 1, "{directive}: {header}");
-        assert!(changed[0].starts_with(&format!("{directive} ")), "{header}");
-    }
-}
-
-/// The presets are untouched, and serve as a start for the themes.
-#[test]
-fn test_the_presets_stay_as_they_were() {
-    assert_eq!(
-        SecurityPolicy::strict().to_header_value(None),
-        "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; \
-         font-src 'self'; connect-src 'self'; object-src 'none'; media-src 'self'; \
-         frame-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; \
-         upgrade-insecure-requests"
-    );
-    assert_eq!(
-        SecurityPolicy::permissive().to_header_value(None),
-        "default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; \
-         style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; \
-         connect-src 'self'; object-src 'self'; media-src 'self' https:; frame-src 'self'; \
-         frame-ancestors 'self'; base-uri 'self'; form-action 'self'"
-    );
-    let strict = CspConfig::default()
-        .policy(SecurityPolicy::strict())
-        .with_images(|i| i.data(true));
-    assert_eq!(strict.get_policy().img_src, ["'self'", "data:"]);
-    assert!(strict.get_policy().upgrade_insecure_requests);
 }

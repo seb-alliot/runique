@@ -665,6 +665,7 @@ pub const ALL: &[&str] = &[
     self::framework::build::error::COMPONENT_VARIABLE_NOT_DECLARED,
     self::framework::build::error::COMPONENT_VARIABLE_NOT_DECLARED_HINT,
     self::framework::build::error::CORS_WILDCARD_CREDENTIALS,
+    self::framework::build::error::CSP_ITEM_CONFLICT,
     self::framework::build::error::LINKED_HOSTS_WITHOUT_PARENT,
     self::framework::build::error::LINKED_HOST_NOT_A_NAME,
     self::framework::build::error::DB_CONNECT_FAILED,

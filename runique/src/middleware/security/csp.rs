@@ -29,9 +29,9 @@ use axum::{
 use serde::{Deserialize, Serialize};
 
 /// Content-Security-Policy directive set rendered into the
-/// `Content-Security-Policy` header. Use `SecurityPolicy::default()` for the
-/// framework's baseline policy, `strict()` for a tighter preset, or
-/// `permissive()` for local development.
+/// `Content-Security-Policy` header. The postures build on three presets:
+/// `strict()` (also the framework default), `permissive()` for local
+/// development, and `disabled()` for the `none` posture, which sends no header.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct SecurityPolicy {
     pub default_src: Vec<String>,
@@ -61,37 +61,24 @@ pub struct SecurityPolicy {
     /// the policy would block, without blocking it.
     #[serde(default)]
     pub report_only: bool,
+    /// Whether the `Content-Security-Policy` header is sent at all. `false` for
+    /// the `none` posture, which emits no policy. Defaults to `true`, including
+    /// for a config deserialized before this field existed.
+    #[serde(default = "enabled_by_default")]
+    pub enabled: bool,
 }
 
+/// `enabled` is on unless a `none` posture turns it off.
+fn enabled_by_default() -> bool {
+    true
+}
+
+/// The framework default is the strict preset: a project that never calls
+/// `.with_csp()` is served `strict`, like one that enters the closure without
+/// choosing a posture.
 impl Default for SecurityPolicy {
     fn default() -> Self {
-        Self {
-            default_src: vec!["'none'".into()],
-            script_src: vec!["'self'".into()],
-            // 'unsafe-inline' required for libraries like htmx that inject
-            // inline styles (e.g., style="display:none") without nonce.
-            style_src: vec!["'self'".into(), "'unsafe-inline'".into()],
-            // Only `'self'` by default.
-            // To allow inline base64 images (avatars, rich-text editors),
-            // add `data:` in the builder:
-            //   .with_csp(|c| c.images(vec!["'self'", "data:"]))
-            img_src: vec!["'self'".into()],
-            font_src: vec!["'self'".into()],
-            connect_src: vec!["'self'".into()],
-            // Block all embedded objects by default
-            object_src: vec!["'none'".into()],
-            // Allow media from the same domain
-            media_src: vec!["'self'".into()],
-            // Block iframes by default
-            frame_src: vec!["'none'".into()],
-            frame_ancestors: vec!["'none'".into()],
-            base_uri: vec!["'self'".into()],
-            form_action: vec!["'self'".into()],
-            worker_src: Vec::new(),
-            manifest_src: Vec::new(),
-            upgrade_insecure_requests: false,
-            report_only: false,
-        }
+        Self::strict()
     }
 }
 
@@ -118,8 +105,20 @@ impl SecurityPolicy {
             manifest_src: Vec::new(),
             upgrade_insecure_requests: true,
             report_only: false,
+            enabled: true,
         }
     }
+
+    /// The `none` posture: a policy that emits no `Content-Security-Policy`
+    /// header at all. A deliberate, explicit downgrade (debugging, embedding),
+    /// never a default.
+    pub fn disabled() -> Self {
+        Self {
+            enabled: false,
+            ..Self::strict()
+        }
+    }
+
     /// A looser preset for local development: allows `'unsafe-inline'` and
     /// `'unsafe-eval'` in `script-src` and `https:`/`data:` in a few source
     /// lists. Not intended for production.
@@ -145,6 +144,7 @@ impl SecurityPolicy {
             manifest_src: Vec::new(),
             upgrade_insecure_requests: false,
             report_only: false,
+            enabled: true,
         }
     }
 
@@ -278,7 +278,13 @@ pub async fn security_headers_middleware(
         .security
         .csp_header
         .with_nonce(policy, nonce.as_str());
-    if let (false, Ok(header)) = (has_own_policy, HeaderValue::from_str(&csp_value)) {
+    // The `none` posture emits no policy of its own; a response that brought
+    // its own one still keeps it.
+    if let (true, false, Ok(header)) = (
+        policy.enabled,
+        has_own_policy,
+        HeaderValue::from_str(&csp_value),
+    ) {
         let name = if policy.report_only {
             CONTENT_SECURITY_POLICY_REPORT_ONLY
         } else {

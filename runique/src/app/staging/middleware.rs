@@ -74,39 +74,40 @@ impl MiddlewareStaging {
 
     /// Configures the Content Security Policy via a closure.
     ///
-    /// The closure receives a [`CspConfig`] and returns the configured `CspConfig`.
-    /// CSP is always active (`security_headers_middleware` runs unconditionally):
-    /// this only lets you customize the policy's directives; there is currently
-    /// no way to disable CSP entirely.
+    /// One posture is chosen — `strict` (the framework default), `permissive`
+    /// or `none` — and declaring two does not compile. Inside a posture's
+    /// closure, thematic items override the preset one at a time; an item set
+    /// to opposite values in the same posture is refused at startup.
     ///
-    /// # Example: custom configuration
+    /// # Example: strict, adjusted item by item
     /// ```rust,ignore
     /// .middleware(|m| {
-    ///     m.with_csp(|c| {
-    ///         c.scripts(vec!["'self'", "https://cdn.jsdelivr.net"])
-    ///          .styles(vec!["'self'", "https://cdn.jsdelivr.net"])
-    ///          .images(vec!["'self'", "data:"])
-    ///     })
+    ///     m.with_csp(|c| c.strict(|t| t
+    ///         .scripts(|s| s.from("https://cdn.jsdelivr.net"))
+    ///         .styles(|s| s.inline(false))
+    ///         .images(|i| i.data(true))
+    ///     ))
     /// })
     /// ```
     ///
-    /// # Example: strict preset
+    /// # Example: permissive (local development)
     /// ```rust,ignore
-    /// use runique::middleware::SecurityPolicy;
-    ///
-    /// .middleware(|m| {
-    ///     m.with_csp(|c| {
-    ///         c.policy(SecurityPolicy::strict())
-    ///     })
-    /// })
+    /// .middleware(|m| m.with_csp(|c| c.permissive(|t| t)))
     /// ```
     ///
-    /// # Example: CSP with defaults only
+    /// # Example: no policy at all
     /// ```rust,ignore
-    /// .middleware(|m| m.with_csp(|c| c))
+    /// .middleware(|m| m.with_csp(|c| c.none()))
     /// ```
-    pub fn with_csp(mut self, f: impl FnOnce(CspConfig) -> CspConfig) -> Self {
-        self.server.headers.content_security_policy = f(CspConfig::default()).policy;
+    ///
+    /// # Example: strict, no override
+    /// ```rust,ignore
+    /// .middleware(|m| m.with_csp(|c| c.strict(|t| t)))
+    /// ```
+    pub fn with_csp<State>(mut self, f: impl FnOnce(CspConfig) -> CspConfig<State>) -> Self {
+        let csp = f(CspConfig::default());
+        self.server.headers.content_security_policy = csp.policy;
+        self.server.headers.csp_conflicts = csp.conflicts;
         self
     }
 

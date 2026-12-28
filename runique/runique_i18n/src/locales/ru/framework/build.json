@@ -47,6 +47,7 @@
     "admin_routes_without_admin": "маршруты админки объявлены в `urlpatterns!`, но админка отключена",
     "db_connect_failed": "Не удалось подключиться к базе данных: {}",
     "cors_wildcard_credentials": "CORS: any_origin() (*) несовместим с allow_credentials(true). Укажите источники явно: .origin(\"https://app.example.com\")",
+    "csp_item_conflict": "CSP: элемент {} одновременно включён и выключен в одной политике. Оставьте одно.",
     "linked_hosts_without_parent": "share_session_between: ни один хост из списка не является родительским для всех остальных ({}). Cookie сессии доходит только до поддоменов одного домена: добавьте и этот домен, например example.com вместе с app.example.com.",
     "linked_host_not_a_name": "share_session_between: \"{}\" не является полным именем хоста. Укажите имена вида app.example.com без схемы, порта, * и точки в начале.",
     "admin_model_invalid": "админка `{}`:\n{}",

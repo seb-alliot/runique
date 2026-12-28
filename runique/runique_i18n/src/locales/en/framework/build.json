@@ -47,6 +47,7 @@
     "admin_routes_without_admin": "admin routes were declared in `urlpatterns!`, but the admin is disabled",
     "db_connect_failed": "Failed to connect to the database: {}",
     "cors_wildcard_credentials": "CORS: any_origin() (*) is incompatible with allow_credentials(true). Use explicit origins instead: .origin(\"https://app.example.com\")",
+    "csp_item_conflict": "CSP: the item {} is set both on and off in the same posture. Keep one.",
     "linked_hosts_without_parent": "share_session_between: no host of this list is the parent of all the others ({}). A session cookie only reaches the subdomains of one domain: list that domain too, for example example.com with app.example.com.",
     "linked_host_not_a_name": "share_session_between: \"{}\" isn't a host written out in full. Give names such as app.example.com, without scheme, port, * or leading dot.",
     "admin_model_invalid": "admin `{}`:\n{}",
