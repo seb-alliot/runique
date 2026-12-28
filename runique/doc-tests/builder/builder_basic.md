@@ -25,7 +25,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .routes(routes())
         .with_database(db)
         .statics()
-        .middleware(|m| m.with_csp(|c| c.policy(SecurityPolicy::strict())))
+        .middleware(|m| m.with_csp(|c| c.strict(|t| t)))
         .build()
         .await
         .map_err(|e| -> Box<dyn std::error::Error> { Box::new(e) })?

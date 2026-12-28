@@ -125,9 +125,25 @@ impl TemplateLoader {
         }));
 
         // 4. Processing loop for configured template directories (dev) (WITH preprocess)
+        // Runique's own templates live under this crate's `templates/`, embedded
+        // by `include_str!`; the block frames among them hold the
+        // `{% components %}` marker that only the block pipeline resolves. Run
+        // from the source tree, a project `templates_dir` of `templates`
+        // resolves to this very folder, and globbing it would hand Tera those
+        // raw frames. A deployed app never points here, so this is a no-op there.
+        let own_templates = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("templates")
+            .canonicalize()
+            .ok();
         // The extensions Tera escapes (`autoescape_on` above), and no other.
         for dir_string in &config.static_files.templates_dir {
             let template_dir = Path::new(dir_string);
+            if let Some(own) = &own_templates
+                && let Ok(dir) = template_dir.canonicalize()
+                && &dir == own
+            {
+                continue;
+            }
             for extension in TEMPLATE_EXTENSIONS {
                 let pattern = format!("{}/**/*.{extension}", template_dir.display());
 
