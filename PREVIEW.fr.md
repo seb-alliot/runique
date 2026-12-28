@@ -312,6 +312,38 @@ Les templates de la bibliothèque sont chargés tels quels : les balises de Runi
 
 **Migrer :** rien à faire.
 
+### La CSP se déclare par posture
+
+**Statut :** En cours
+
+**Avant**
+
+```rust
+.with_csp(|c| c.policy(SecurityPolicy::strict()))
+```
+
+Une `SecurityPolicy` était passée en entier ; ajuster une directive imposait de reconstruire toute la structure.
+
+**Après**
+
+Une posture est choisie — `strict` (le défaut du framework), `permissive` ou `none` — et en déclarer deux ne compile pas. Dans la closure, des éléments par thème ajustent le préréglage une directive à la fois :
+
+```rust
+.with_csp(|c| c.strict(|t| t
+    .images(|i| i.data(true))
+    .connections(|x| x.from("https://api.example.com"))
+    .upgrade_insecure(true)
+))
+```
+
+Les thèmes sont `scripts`, `styles`, `images`, `fonts`, `media`, `connections`, `forms`, `objects`, `workers`, `manifest` et `framing`, plus `upgrade_insecure` et `report_only`. Les scripts et styles en ligne ne sont pas des éléments : un nonce est toujours émis, et un nonce fait ignorer `'unsafe-inline'` au navigateur.
+
+Un élément posé aux deux valeurs opposées dans la même posture, même en deux appels, est refusé au démarrage par un `BuildError`. Une directive sans repli sur `default-src` (`base-uri`, `form-action`, `frame-ancestors`) est ramenée à `'none'` quand un élément la vide, pour ne jamais perdre sa protection en silence.
+
+Un projet qui n'appelle jamais `.with_csp()` reçoit la posture stricte.
+
+**Migrer :** remplacer `c.policy(SecurityPolicy::strict())` par `c.strict(|t| t)` et `c.policy(SecurityPolicy::permissive())` par `c.permissive(|t| t)`. Le code qui bâtissait une `SecurityPolicy` à la main déplace chaque directive vers son élément, ou vers `.from("…")` pour un hôte nommé.
+
 ## Migrations et commande `runique`
 
 ### La commande est dans sa propre crate, `runique-cli`
