@@ -59,8 +59,8 @@ fn target_entity_at(target: &syn::Ident, depth: usize) -> TokenStream2 {
 pub(crate) fn target_pk_column(target: &syn::Ident) -> TokenStream2 {
     let entity = target_entity(target);
     quote! {
-        ::sea_orm::PrimaryKeyToColumn::into_column(
-            <<#entity as ::sea_orm::EntityTrait>::PrimaryKey as ::sea_orm::Iterable>::iter()
+        ::runique::sea_orm::PrimaryKeyToColumn::into_column(
+            <<#entity as ::runique::sea_orm::EntityTrait>::PrimaryKey as ::runique::sea_orm::Iterable>::iter()
                 .next()
                 .expect("an entity has a primary key"),
         )
@@ -86,11 +86,13 @@ pub(crate) fn target_column(target: &syn::Ident, name: &syn::Ident) -> TokenStre
 /// The SeaORM `ForeignKeyAction` of the ON DELETE / ON UPDATE action `action`.
 pub(crate) fn fk_action_tokens(action: FkAction) -> TokenStream2 {
     match action {
-        FkAction::NoAction => quote! { ::sea_orm::sea_query::ForeignKeyAction::NoAction },
-        FkAction::Cascade => quote! { ::sea_orm::sea_query::ForeignKeyAction::Cascade },
-        FkAction::SetNull => quote! { ::sea_orm::sea_query::ForeignKeyAction::SetNull },
-        FkAction::Restrict => quote! { ::sea_orm::sea_query::ForeignKeyAction::Restrict },
-        FkAction::SetDefault => quote! { ::sea_orm::sea_query::ForeignKeyAction::SetDefault },
+        FkAction::NoAction => quote! { ::runique::sea_orm::sea_query::ForeignKeyAction::NoAction },
+        FkAction::Cascade => quote! { ::runique::sea_orm::sea_query::ForeignKeyAction::Cascade },
+        FkAction::SetNull => quote! { ::runique::sea_orm::sea_query::ForeignKeyAction::SetNull },
+        FkAction::Restrict => quote! { ::runique::sea_orm::sea_query::ForeignKeyAction::Restrict },
+        FkAction::SetDefault => {
+            quote! { ::runique::sea_orm::sea_query::ForeignKeyAction::SetDefault }
+        }
     }
 }
 
@@ -130,13 +132,13 @@ pub fn generate_relation_enum(model: &ModelInput) -> TokenStream2 {
         .collect();
 
     quote! {
-        #[derive(Copy, Clone, Debug, ::sea_orm::EnumIter)]
+        #[derive(Copy, Clone, Debug, ::runique::sea_orm::EnumIter)]
         pub enum Relation {
             #(#variants,)*
         }
 
-        impl ::sea_orm::RelationTrait for Relation {
-            fn def(&self) -> ::sea_orm::RelationDef {
+        impl ::runique::sea_orm::RelationTrait for Relation {
+            fn def(&self) -> ::runique::sea_orm::RelationDef {
                 match *self {
                     #(Self::#variants => #defs,)*
                 }
@@ -223,7 +225,7 @@ fn relation_def(rel: &RelationDef) -> Option<TokenStream2> {
             let on_update = fk_action_tokens(*on_update);
             let name = name.as_ref().map(|name| quote! { .fk_name(#name) });
             quote! {
-                <Entity as ::sea_orm::EntityTrait>::belongs_to(#entity)
+                <Entity as ::runique::sea_orm::EntityTrait>::belongs_to(#entity)
                     .from(#from)
                     .to(#to)
                     .on_delete(#on_delete)
@@ -235,11 +237,11 @@ fn relation_def(rel: &RelationDef) -> Option<TokenStream2> {
         // A framework table keeps the `Related` its entity has.
         RelationDef::HasMany { model: target, .. } if is_framework(target) => {
             let entity = target_entity(target);
-            quote! { <Entity as ::sea_orm::EntityTrait>::has_many(#entity).into() }
+            quote! { <Entity as ::runique::sea_orm::EntityTrait>::has_many(#entity).into() }
         }
         RelationDef::HasOne { model: target, .. } if is_framework(target) => {
             let entity = target_entity(target);
-            quote! { <Entity as ::sea_orm::EntityTrait>::has_one(#entity).into() }
+            quote! { <Entity as ::runique::sea_orm::EntityTrait>::has_one(#entity).into() }
         }
         // The target's `belongs_to` through `via`, the other way round.
         RelationDef::HasMany {
@@ -248,7 +250,7 @@ fn relation_def(rel: &RelationDef) -> Option<TokenStream2> {
             let module = sibling_module(target);
             let back = ident_pascal(via);
             quote! {
-                <Entity as ::sea_orm::EntityTrait>::has_many_via(
+                <Entity as ::runique::sea_orm::EntityTrait>::has_many_via(
                     super::#module::Entity,
                     super::#module::Relation::#back,
                 )
@@ -261,7 +263,7 @@ fn relation_def(rel: &RelationDef) -> Option<TokenStream2> {
             let module = sibling_module(target);
             let back = ident_pascal(via);
             quote! {
-                ::sea_orm::RelationTrait::def(&super::#module::Relation::#back).rev()
+                ::runique::sea_orm::RelationTrait::def(&super::#module::Relation::#back).rev()
             }
         }
         RelationDef::ManyToMany { .. } => return None,
@@ -280,8 +282,8 @@ fn generate_related_impl(rel: &RelationDef) -> TokenStream2 {
             let variant = ident_pascal(&name);
             let entity_tokens = target_entity(target);
             quote! {
-                impl ::sea_orm::Related<#entity_tokens> for Entity {
-                    fn to() -> ::sea_orm::RelationDef {
+                impl ::runique::sea_orm::Related<#entity_tokens> for Entity {
+                    fn to() -> ::runique::sea_orm::RelationDef {
                         Relation::#variant.def()
                     }
                 }
@@ -298,12 +300,12 @@ fn generate_related_impl(rel: &RelationDef) -> TokenStream2 {
             let target_entity = target_entity(target);
             let (back, forward) = junction_hops(through, via.as_ref(), linked, 0);
             quote! {
-                impl ::sea_orm::Related<#target_entity> for Entity {
-                    fn to() -> ::sea_orm::RelationDef {
+                impl ::runique::sea_orm::Related<#target_entity> for Entity {
+                    fn to() -> ::runique::sea_orm::RelationDef {
                         #forward
                     }
 
-                    fn via() -> Option<::sea_orm::RelationDef> {
+                    fn via() -> Option<::runique::sea_orm::RelationDef> {
                         Some(#back)
                     }
                 }
@@ -331,16 +333,16 @@ fn junction_hops(
         Some(via) => {
             let via = ident_pascal(via);
             quote! {
-                ::sea_orm::RelationTrait::def(&#to_junction #junction::Relation::#via).rev()
+                ::runique::sea_orm::RelationTrait::def(&#to_junction #junction::Relation::#via).rev()
             }
         }
         None => quote! {
-            <#to_junction #junction::Entity as ::sea_orm::Related<#to_self Entity>>::to().rev()
+            <#to_junction #junction::Entity as ::runique::sea_orm::Related<#to_self Entity>>::to().rev()
         },
     };
     let linked = ident_pascal(linked);
     let forward = quote! {
-        ::sea_orm::RelationTrait::def(&#to_junction #junction::Relation::#linked)
+        ::runique::sea_orm::RelationTrait::def(&#to_junction #junction::Relation::#linked)
     };
     (back, forward)
 }
@@ -433,12 +435,12 @@ fn self_linked_type(rel: &RelationDef) -> Option<TokenStream2> {
         #[derive(Clone, Copy, Debug)]
         pub struct #name;
 
-        impl ::sea_orm::Linked for #name {
+        impl ::runique::sea_orm::Linked for #name {
             type FromEntity = super::Entity;
             type ToEntity = super::Entity;
 
-            fn link(&self) -> ::std::vec::Vec<::sea_orm::LinkDef> {
-                ::std::vec![::sea_orm::RelationTrait::def(&super::Relation::#name)]
+            fn link(&self) -> ::std::vec::Vec<::runique::sea_orm::LinkDef> {
+                ::std::vec![::runique::sea_orm::RelationTrait::def(&super::Relation::#name)]
             }
         }
     })
@@ -464,11 +466,11 @@ fn linked_type(rel: &RelationDef, depth: usize) -> TokenStream2 {
         #[derive(Clone, Copy, Debug)]
         pub struct #name;
 
-        impl ::sea_orm::Linked for #name {
+        impl ::runique::sea_orm::Linked for #name {
             type FromEntity = #to_self Entity;
             type ToEntity = #target_entity;
 
-            fn link(&self) -> ::std::vec::Vec<::sea_orm::LinkDef> {
+            fn link(&self) -> ::std::vec::Vec<::runique::sea_orm::LinkDef> {
                 ::std::vec![#back, #forward]
             }
         }
@@ -581,8 +583,8 @@ fn one_field_key_check(target: &syn::Ident, via: &syn::Ident) -> TokenStream2 {
     let several = say(error::RELATION_TO_SEVERAL_FIELDS_KEY, &[target, via]);
     quote_spanned! { target.span()=>
         assert!(
-            <<<#entity as ::sea_orm::EntityTrait>::PrimaryKey as ::sea_orm::PrimaryKeyTrait>::ValueType
-                as ::sea_orm::PrimaryKeyArity>::ARITY == 1,
+            <<<#entity as ::runique::sea_orm::EntityTrait>::PrimaryKey as ::runique::sea_orm::PrimaryKeyTrait>::ValueType
+                as ::runique::sea_orm::PrimaryKeyArity>::ARITY == 1,
             #several
         );
     }

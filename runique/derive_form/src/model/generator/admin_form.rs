@@ -46,6 +46,7 @@ pub fn generate_admin_form(model: &ModelInput) -> TokenStream2 {
         /// Form auto-generated from the model.
         /// Covers all model fields except auto_now/auto_now_update fields.
         #[derive(::runique::serde::Serialize, Debug, Clone)]
+        #[serde(crate = "::runique::serde")]
         pub struct #form_name {
             pub form: ::runique::forms::Forms,
         }

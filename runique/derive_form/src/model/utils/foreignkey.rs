@@ -106,9 +106,9 @@ fn generate_foreign_keys(model: &ModelInput) -> Vec<TokenStream2> {
             Some(quote! {
                 .foreign_key(
                     ::runique::schema::ForeignKeyDef::new(#first)
-                        .references(::sea_orm::EntityName::table_name(&#entity))
-                        .to_column(::sea_orm::ColumnTrait::json_key(&#first_to))
-                        #(.and_column(#via, ::sea_orm::ColumnTrait::json_key(&#to)))*
+                        .references(::runique::sea_orm::EntityName::table_name(&#entity))
+                        .to_column(::runique::sea_orm::ColumnTrait::json_key(&#first_to))
+                        #(.and_column(#via, ::runique::sea_orm::ColumnTrait::json_key(&#to)))*
                         .on_delete(#on_delete)
                         .on_update(#on_update)
                         #name

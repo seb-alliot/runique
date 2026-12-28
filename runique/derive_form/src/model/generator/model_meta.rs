@@ -54,27 +54,27 @@ pub fn generate_model_meta(model: &ModelInput) -> TokenStream2 {
                 row: &Model,
                 db: &C,
                 values: &::std::collections::HashMap<::std::string::String, ::std::string::String>,
-            ) -> impl ::std::future::Future<Output = ::std::result::Result<(), ::sea_orm::DbErr>> + ::std::marker::Send
+            ) -> impl ::std::future::Future<Output = ::std::result::Result<(), ::runique::sea_orm::DbErr>> + ::std::marker::Send
             where
-                C: ::sea_orm::ConnectionTrait + ::sea_orm::TransactionTrait,
+                C: ::runique::sea_orm::ConnectionTrait + ::runique::sea_orm::TransactionTrait,
             {
                 row.admin_save_lists(db, values)
             }
 
             fn list_values<C>(
-                key: <<Entity as ::sea_orm::EntityTrait>::PrimaryKey as ::sea_orm::PrimaryKeyTrait>::ValueType,
+                key: <<Entity as ::runique::sea_orm::EntityTrait>::PrimaryKey as ::runique::sea_orm::PrimaryKeyTrait>::ValueType,
                 db: &C,
             ) -> impl ::std::future::Future<
                 Output = ::std::result::Result<
                     ::std::vec::Vec<(&'static str, ::std::string::String)>,
-                    ::sea_orm::DbErr,
+                    ::runique::sea_orm::DbErr,
                 >,
             > + ::std::marker::Send
             where
-                C: ::sea_orm::ConnectionTrait,
+                C: ::runique::sea_orm::ConnectionTrait,
             {
                 async move {
-                    use ::sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder};
+                    use ::runique::sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder};
                     let mut read = ::std::vec::Vec::new();
                     #(
                         let values = #list_idents::Entity::find()

@@ -35,7 +35,8 @@ pub fn generate_sea_model(model: &ModelInput) -> TokenStream2 {
     );
 
     quote! {
-        #[derive(Clone, PartialEq, ::sea_orm::DeriveEntityModel, ::serde::Serialize, ::serde::Deserialize)]
+        #[derive(Clone, PartialEq, ::runique::sea_orm::DeriveEntityModel, ::runique::serde::Serialize, ::runique::serde::Deserialize)]
+        #[serde(crate = "::runique::serde")]
         #[sea_orm(table_name = #table)]
         pub struct Model {
             #pk_field
@@ -109,7 +110,7 @@ pub fn pk_rust_type(ty: PkType) -> TokenStream2 {
     match ty {
         PkType::I32 => quote! { i32 },
         PkType::I64 => quote! { i64 },
-        PkType::Uuid => quote! { ::sea_orm::prelude::Uuid },
+        PkType::Uuid => quote! { ::runique::sea_orm::prelude::Uuid },
         PkType::String => quote! { ::std::string::String },
     }
 }
@@ -187,11 +188,11 @@ pub(crate) fn field_type_to_rust(ty: &FieldType) -> TokenStream2 {
         FieldType::F64 => quote! { f64 },
         FieldType::Decimal(_) => quote! { ::runique::sea_orm::prelude::Decimal },
         FieldType::Bool => quote! { bool },
-        FieldType::Date => quote! { ::chrono::NaiveDate },
-        FieldType::Time => quote! { ::chrono::NaiveTime },
-        FieldType::Datetime | FieldType::Timestamp => quote! { ::chrono::NaiveDateTime },
-        FieldType::TimestampTz => quote! { ::chrono::DateTime<::chrono::Utc> },
-        FieldType::Uuid => quote! { ::sea_orm::prelude::Uuid },
+        FieldType::Date => quote! { ::runique::chrono::NaiveDate },
+        FieldType::Time => quote! { ::runique::chrono::NaiveTime },
+        FieldType::Datetime | FieldType::Timestamp => quote! { ::runique::chrono::NaiveDateTime },
+        FieldType::TimestampTz => quote! { ::runique::chrono::DateTime<::runique::chrono::Utc> },
+        FieldType::Uuid => quote! { ::runique::sea_orm::prelude::Uuid },
         FieldType::Json | FieldType::JsonBinary => quote! { runique::serde_json::Value },
         FieldType::Binary(_) | FieldType::VarBinary(_) | FieldType::Blob => quote! { Vec<u8> },
         FieldType::Inet | FieldType::Cidr | FieldType::MacAddress | FieldType::Interval => {
@@ -199,7 +200,7 @@ pub(crate) fn field_type_to_rust(ty: &FieldType) -> TokenStream2 {
         }
         FieldType::TextArray => quote! { Vec<String> },
         FieldType::IntArray => quote! { Vec<i32> },
-        FieldType::TimestampArray => quote! { Vec<::chrono::NaiveDateTime> },
+        FieldType::TimestampArray => quote! { Vec<::runique::chrono::NaiveDateTime> },
         FieldType::EnumArray(name) => quote! { Vec<#name> },
         FieldType::Enum(name) => quote! { #name },
     }

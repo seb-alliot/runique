@@ -89,10 +89,10 @@ fn phantom_active_model_field(col: &PhantomColumn, partial: bool) -> Option<Toke
         // Whatever the request carries: a new account gets a password nobody
         // knows, an edit leaves the stored hash alone.
         FormWidget::Password if partial => Some(quote! {
-            #name: ::sea_orm::ActiveValue::NotSet,
+            #name: ::runique::sea_orm::ActiveValue::NotSet,
         }),
         FormWidget::Password => Some(quote! {
-            #name: ::sea_orm::ActiveValue::Set(
+            #name: ::runique::sea_orm::ActiveValue::Set(
                 ::runique::forms::data::form_data::unknown_password(#name_str)?
             ),
         }),
@@ -106,13 +106,13 @@ fn phantom_active_model_field(col: &PhantomColumn, partial: bool) -> Option<Toke
                         #name_str,
                         |v: &str| ::runique::forms::data::column_value::parse_bool(v),
                     )? {
-                        Some(v) => ::sea_orm::ActiveValue::Set(v),
-                        None => ::sea_orm::ActiveValue::NotSet,
+                        Some(v) => ::runique::sea_orm::ActiveValue::Set(v),
+                        None => ::runique::sea_orm::ActiveValue::NotSet,
                     },
                 })
             } else {
                 Some(quote! {
-                    #name: ::sea_orm::ActiveValue::Set(
+                    #name: ::runique::sea_orm::ActiveValue::Set(
                         ::runique::forms::data::form_data::read(
                             __data,
                             #name_str,
@@ -127,13 +127,13 @@ fn phantom_active_model_field(col: &PhantomColumn, partial: bool) -> Option<Toke
             if partial {
                 Some(quote! {
                     #name: match __data.get(#name_str) {
-                        Some(v) => ::sea_orm::ActiveValue::Set(v.trim().to_string()),
-                        None => ::sea_orm::ActiveValue::NotSet,
+                        Some(v) => ::runique::sea_orm::ActiveValue::Set(v.trim().to_string()),
+                        None => ::runique::sea_orm::ActiveValue::NotSet,
                     },
                 })
             } else {
                 Some(quote! {
-                    #name: ::sea_orm::ActiveValue::Set(
+                    #name: ::runique::sea_orm::ActiveValue::Set(
                         __data.get(#name_str).map(|v| v.trim().to_string()).unwrap_or_default()
                     ),
                 })
@@ -155,15 +155,15 @@ pub(crate) fn generate_entity(dsl: &ExtendDsl) -> TokenStream2 {
     let id_ty = quote! { ::runique::schema::Pk };
     let id_none_arm = if cfg!(feature = "pk-uuid") {
         quote! {
-            ::std::option::Option::None => ::sea_orm::ActiveValue::Set(::runique::uuid::Uuid::now_v7()),
+            ::std::option::Option::None => ::runique::sea_orm::ActiveValue::Set(::runique::uuid::Uuid::now_v7()),
         }
     } else if cfg!(feature = "pk-string") {
         quote! {
-            ::std::option::Option::None => ::sea_orm::ActiveValue::Set(::runique::uuid::Uuid::now_v7().to_string()),
+            ::std::option::Option::None => ::runique::sea_orm::ActiveValue::Set(::runique::uuid::Uuid::now_v7().to_string()),
         }
     } else {
         quote! {
-            ::std::option::Option::None => ::sea_orm::ActiveValue::NotSet,
+            ::std::option::Option::None => ::runique::sea_orm::ActiveValue::NotSet,
         }
     };
 
@@ -206,12 +206,12 @@ pub(crate) fn generate_entity(dsl: &ExtendDsl) -> TokenStream2 {
     // Same dates as the accounts' own entity: its `before_save` doesn't run here.
     let account_dates = (table == "eihwaz_users").then(|| {
         quote! {
-            let now = ::chrono::Utc::now().naive_utc();
+            let now = ::runique::chrono::Utc::now().naive_utc();
             if insert && !self.created_at.is_set() {
-                self.created_at = ::sea_orm::ActiveValue::Set(::std::option::Option::Some(now));
+                self.created_at = ::runique::sea_orm::ActiveValue::Set(::std::option::Option::Some(now));
             }
             if !self.updated_at.is_set() {
-                self.updated_at = ::sea_orm::ActiveValue::Set(::std::option::Option::Some(now));
+                self.updated_at = ::runique::sea_orm::ActiveValue::Set(::std::option::Option::Some(now));
             }
         }
     });
@@ -325,10 +325,11 @@ pub(crate) fn generate_entity(dsl: &ExtendDsl) -> TokenStream2 {
 
         #[derive(
             Clone, PartialEq,
-            ::sea_orm::DeriveEntityModel,
-            ::serde::Serialize,
-            ::serde::Deserialize,
+            ::runique::sea_orm::DeriveEntityModel,
+            ::runique::serde::Serialize,
+            ::runique::serde::Deserialize,
         )]
+        #[serde(crate = "::runique::serde")]
         #[sea_orm(table_name = #table)]
         pub struct Model {
             #(#phantom_fields)*
@@ -337,7 +338,7 @@ pub(crate) fn generate_entity(dsl: &ExtendDsl) -> TokenStream2 {
 
         #model_debug
 
-        #[derive(Copy, Clone, Debug, ::sea_orm::EnumIter, ::sea_orm::DeriveRelation)]
+        #[derive(Copy, Clone, Debug, ::runique::sea_orm::EnumIter, ::runique::sea_orm::DeriveRelation)]
         pub enum Relation {}
 
         #behavior
@@ -351,7 +352,7 @@ pub(crate) fn generate_entity(dsl: &ExtendDsl) -> TokenStream2 {
         ) -> ::std::result::Result<ActiveModel, ::runique::forms::FormDataError> {
             ::std::result::Result::Ok(ActiveModel {
                 id: match __id {
-                    ::std::option::Option::Some(pk) => ::sea_orm::ActiveValue::Unchanged(pk),
+                    ::std::option::Option::Some(pk) => ::runique::sea_orm::ActiveValue::Unchanged(pk),
                     #id_none_arm
                 },
                 #(#phantom_am_fields)*
@@ -366,7 +367,7 @@ pub(crate) fn generate_entity(dsl: &ExtendDsl) -> TokenStream2 {
             __id: #id_ty,
         ) -> ::std::result::Result<ActiveModel, ::runique::forms::FormDataError> {
             ::std::result::Result::Ok(ActiveModel {
-                id: ::sea_orm::ActiveValue::Unchanged(__id),
+                id: ::runique::sea_orm::ActiveValue::Unchanged(__id),
                 #(#phantom_am_fields_partial)*
                 #(#partial_assignments)*
                 ..::std::default::Default::default()
@@ -378,6 +379,7 @@ pub(crate) fn generate_entity(dsl: &ExtendDsl) -> TokenStream2 {
         pub type Form = #form_name;
 
         #[derive(::runique::serde::Serialize, Debug, Clone)]
+        #[serde(crate = "::runique::serde")]
         pub struct #form_name {
             pub form: ::runique::forms::Forms,
         }

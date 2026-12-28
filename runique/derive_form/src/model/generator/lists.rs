@@ -63,9 +63,9 @@ pub fn generate_admin_lists(lists: &[FormFieldDecl]) -> TokenStream2 {
                 &self,
                 db: &C,
                 data: &::std::collections::HashMap<::std::string::String, ::std::string::String>,
-            ) -> ::std::result::Result<(), ::sea_orm::DbErr>
+            ) -> ::std::result::Result<(), ::runique::sea_orm::DbErr>
             where
-                C: ::sea_orm::ConnectionTrait + ::sea_orm::TransactionTrait,
+                C: ::runique::sea_orm::ConnectionTrait + ::runique::sea_orm::TransactionTrait,
             {
                 let _ = (db, data);
                 #(#saves)*
@@ -78,9 +78,9 @@ pub fn generate_admin_lists(lists: &[FormFieldDecl]) -> TokenStream2 {
                 &self,
                 db: &C,
                 row: &mut ::runique::serde_json::Value,
-            ) -> ::std::result::Result<(), ::sea_orm::DbErr>
+            ) -> ::std::result::Result<(), ::runique::sea_orm::DbErr>
             where
-                C: ::sea_orm::ConnectionTrait,
+                C: ::runique::sea_orm::ConnectionTrait,
             {
                 let _ = (db, &row);
                 #(#reads)*
@@ -118,9 +118,10 @@ pub fn generate_lists(model: &ModelInput) -> TokenStream2 {
         modules.push(quote! {
             /// The table of the list field: one row per value chosen.
             pub mod #field {
-                use ::sea_orm::entity::prelude::*;
+                use ::runique::sea_orm;
+                use ::runique::sea_orm::entity::prelude::*;
 
-                #[derive(Clone, Debug, PartialEq, ::sea_orm::DeriveEntityModel)]
+                #[derive(Clone, Debug, PartialEq, ::runique::sea_orm::DeriveEntityModel)]
                 #[sea_orm(table_name = #table)]
                 pub struct Model {
                     #[sea_orm(primary_key)]
@@ -129,40 +130,40 @@ pub fn generate_lists(model: &ModelInput) -> TokenStream2 {
                     pub value: super::#value_ty,
                 }
 
-                #[derive(Copy, Clone, Debug, ::sea_orm::EnumIter)]
+                #[derive(Copy, Clone, Debug, ::runique::sea_orm::EnumIter)]
                 pub enum Relation {
                     Owner,
                 }
 
-                impl ::sea_orm::RelationTrait for Relation {
-                    fn def(&self) -> ::sea_orm::RelationDef {
+                impl ::runique::sea_orm::RelationTrait for Relation {
+                    fn def(&self) -> ::runique::sea_orm::RelationDef {
                         match self {
-                            Self::Owner => <Entity as ::sea_orm::EntityTrait>::belongs_to(super::Entity)
+                            Self::Owner => <Entity as ::runique::sea_orm::EntityTrait>::belongs_to(super::Entity)
                                 .from(Column::OwnerId)
                                 .to(super::Column::#pk_column)
-                                .on_delete(::sea_orm::sea_query::ForeignKeyAction::Cascade)
+                                .on_delete(::runique::sea_orm::sea_query::ForeignKeyAction::Cascade)
                                 .into(),
                         }
                     }
                 }
 
-                impl ::sea_orm::Related<super::Entity> for Entity {
-                    fn to() -> ::sea_orm::RelationDef {
+                impl ::runique::sea_orm::Related<super::Entity> for Entity {
+                    fn to() -> ::runique::sea_orm::RelationDef {
                         Relation::Owner.def()
                     }
                 }
 
-                impl ::sea_orm::ActiveModelBehavior for ActiveModel {}
+                impl ::runique::sea_orm::ActiveModelBehavior for ActiveModel {}
             }
         });
 
         methods.push(quote! {
             /// The values of this list field, in the order they were set.
-            pub async fn #field<C>(&self, db: &C) -> ::std::result::Result<::std::vec::Vec<#value_ty>, ::sea_orm::DbErr>
+            pub async fn #field<C>(&self, db: &C) -> ::std::result::Result<::std::vec::Vec<#value_ty>, ::runique::sea_orm::DbErr>
             where
-                C: ::sea_orm::ConnectionTrait,
+                C: ::runique::sea_orm::ConnectionTrait,
             {
-                use ::sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder};
+                use ::runique::sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder};
                 ::std::result::Result::Ok(
                     #field::Entity::find()
                         .filter(#field::Column::OwnerId.eq(self.#pk.clone()))
@@ -181,11 +182,11 @@ pub fn generate_lists(model: &ModelInput) -> TokenStream2 {
                 &self,
                 db: &C,
                 values: impl ::std::iter::IntoIterator<Item = #value_ty>,
-            ) -> ::std::result::Result<(), ::sea_orm::DbErr>
+            ) -> ::std::result::Result<(), ::runique::sea_orm::DbErr>
             where
-                C: ::sea_orm::ConnectionTrait + ::sea_orm::TransactionTrait,
+                C: ::runique::sea_orm::ConnectionTrait + ::runique::sea_orm::TransactionTrait,
             {
-                use ::sea_orm::{ColumnTrait, EntityTrait, QueryFilter, TransactionSession, TransactionTrait};
+                use ::runique::sea_orm::{ColumnTrait, EntityTrait, QueryFilter, TransactionSession, TransactionTrait};
                 let mut unique: ::std::vec::Vec<#value_ty> = ::std::vec::Vec::new();
                 for value in values {
                     if !unique.contains(&value) {
@@ -200,9 +201,9 @@ pub fn generate_lists(model: &ModelInput) -> TokenStream2 {
                     .await?;
                 if !unique.is_empty() {
                     #field::Entity::insert_many(unique.into_iter().map(|value| #field::ActiveModel {
-                        id: ::sea_orm::ActiveValue::NotSet,
-                        owner_id: ::sea_orm::ActiveValue::Set(owner.clone()),
-                        value: ::sea_orm::ActiveValue::Set(value),
+                        id: ::runique::sea_orm::ActiveValue::NotSet,
+                        owner_id: ::runique::sea_orm::ActiveValue::Set(owner.clone()),
+                        value: ::runique::sea_orm::ActiveValue::Set(value),
                     }))
                     .exec(&txn)
                     .await?;
@@ -215,11 +216,11 @@ pub fn generate_lists(model: &ModelInput) -> TokenStream2 {
             pub async fn #load_fn<C>(
                 db: &C,
                 models: &[Model],
-            ) -> ::std::result::Result<::std::collections::HashMap<#pk_ty, ::std::vec::Vec<#value_ty>>, ::sea_orm::DbErr>
+            ) -> ::std::result::Result<::std::collections::HashMap<#pk_ty, ::std::vec::Vec<#value_ty>>, ::runique::sea_orm::DbErr>
             where
-                C: ::sea_orm::ConnectionTrait,
+                C: ::runique::sea_orm::ConnectionTrait,
             {
-                use ::sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder};
+                use ::runique::sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder};
                 let mut by_owner: ::std::collections::HashMap<#pk_ty, ::std::vec::Vec<#value_ty>> = models
                     .iter()
                     .map(|m| (m.#pk.clone(), ::std::vec::Vec::new()))

@@ -62,13 +62,13 @@ fn key_defaults(model: &ModelInput) -> Option<TokenStream2> {
             let name = &field.name;
             let column = ident_pascal(name);
             Some(quote! {
-                if insert && ::sea_orm::ActiveValue::is_not_set(&self.#name) {
+                if insert && ::runique::sea_orm::ActiveValue::is_not_set(&self.#name) {
                     let value = ::runique::forms::data::column_value::column_value(
-                        ::sea_orm::ColumnTrait::def(&Column::#column).get_column_type(),
+                        ::runique::sea_orm::ColumnTrait::def(&Column::#column).get_column_type(),
                         #text,
                     )
-                    .map_err(::sea_orm::DbErr::Custom)?;
-                    ::sea_orm::ActiveModelTrait::try_set(&mut self, Column::#column, value)?;
+                    .map_err(::runique::sea_orm::DbErr::Custom)?;
+                    ::runique::sea_orm::ActiveModelTrait::try_set(&mut self, Column::#column, value)?;
                 }
             })
         })
@@ -106,9 +106,9 @@ pub fn generate_active_model_behavior(
         .map(|name| {
             let field = name.to_string();
             quote! {
-                if insert && ::sea_orm::ActiveValue::is_not_set(&self.#name) {
+                if insert && ::runique::sea_orm::ActiveValue::is_not_set(&self.#name) {
                     return ::std::result::Result::Err(
-                        ::sea_orm::DbErr::AttrNotSet(#field.to_string()),
+                        ::runique::sea_orm::DbErr::AttrNotSet(#field.to_string()),
                     );
                 }
             }
@@ -118,8 +118,8 @@ pub fn generate_active_model_behavior(
         let name = &pk.name;
         let value = generated_key(pk.ty)?;
         Some(quote! {
-            if insert && ::sea_orm::ActiveValue::is_not_set(&self.#name) {
-                self.#name = ::sea_orm::ActiveValue::Set(#value);
+            if insert && ::runique::sea_orm::ActiveValue::is_not_set(&self.#name) {
+                self.#name = ::runique::sea_orm::ActiveValue::Set(#value);
             }
         })
     });
@@ -129,8 +129,8 @@ pub fn generate_active_model_behavior(
             let now = stamped(f, |o| matches!(o, FieldOption::AutoNow))?;
             let name = &f.name;
             Some(quote! {
-                if insert && ::sea_orm::ActiveValue::is_not_set(&self.#name) {
-                    self.#name = ::sea_orm::ActiveValue::Set(#now);
+                if insert && ::runique::sea_orm::ActiveValue::is_not_set(&self.#name) {
+                    self.#name = ::runique::sea_orm::ActiveValue::Set(#now);
                 }
             })
         }))
@@ -141,14 +141,14 @@ pub fn generate_active_model_behavior(
             let now = stamped(f, |o| matches!(o, FieldOption::AutoNowUpdate))?;
             let name = &f.name;
             Some(quote! {
-                self.#name = ::sea_orm::ActiveValue::Set(#now);
+                self.#name = ::runique::sea_orm::ActiveValue::Set(#now);
             })
         })
         .collect();
 
     let writes = !on_insert.is_empty() || !on_save.is_empty() || extra.is_some();
     if !writes && missing_key.is_empty() {
-        return quote! { impl ::sea_orm::ActiveModelBehavior for ActiveModel {} };
+        return quote! { impl ::runique::sea_orm::ActiveModelBehavior for ActiveModel {} };
     }
     let this = if writes {
         quote! { mut self }
@@ -157,14 +157,14 @@ pub fn generate_active_model_behavior(
     };
     quote! {
         #[::runique::prelude::async_trait]
-        impl ::sea_orm::ActiveModelBehavior for ActiveModel {
+        impl ::runique::sea_orm::ActiveModelBehavior for ActiveModel {
             async fn before_save<C>(
                 #this,
                 _db: &C,
                 insert: bool,
-            ) -> ::std::result::Result<Self, ::sea_orm::DbErr>
+            ) -> ::std::result::Result<Self, ::runique::sea_orm::DbErr>
             where
-                C: ::sea_orm::ConnectionTrait,
+                C: ::runique::sea_orm::ConnectionTrait,
             {
                 #(#missing_key)*
                 #(#on_insert)*
@@ -181,9 +181,9 @@ pub fn generate_active_model_behavior(
 fn now_value(ty: &FieldType) -> Option<TokenStream2> {
     match ty {
         FieldType::Datetime | FieldType::Timestamp => {
-            Some(quote! { ::chrono::Utc::now().naive_utc() })
+            Some(quote! { ::runique::chrono::Utc::now().naive_utc() })
         }
-        FieldType::TimestampTz => Some(quote! { ::chrono::Utc::now() }),
+        FieldType::TimestampTz => Some(quote! { ::runique::chrono::Utc::now() }),
         _ => None,
     }
 }

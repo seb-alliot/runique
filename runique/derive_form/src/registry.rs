@@ -16,7 +16,7 @@ impl PhantomType {
             PhantomType::String => quote! { String },
             PhantomType::Bool => quote! { bool },
             PhantomType::I32 => quote! { i32 },
-            PhantomType::NaiveDateTime => quote! { ::chrono::NaiveDateTime },
+            PhantomType::NaiveDateTime => quote! { ::runique::chrono::NaiveDateTime },
         }
     }
 }

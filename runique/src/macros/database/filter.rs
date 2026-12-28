@@ -98,9 +98,9 @@ macro_rules! search_munch {
     // ── join Relation — INNER JOIN ────────────────────────────────
     ($b:expr, $entity:ty; join $rel:ident , $($rest:tt)*) => {
         {
-            use sea_orm::RelationTrait;
+            use $crate::sea_orm::RelationTrait;
             $b = $b.join(
-                <$entity as sea_orm::EntityTrait>::Relation::$rel.def()
+                <$entity as $crate::sea_orm::EntityTrait>::Relation::$rel.def()
             );
         }
         $crate::search_munch!($b, $entity; $($rest)*);
@@ -109,9 +109,9 @@ macro_rules! search_munch {
     // ── left_join Relation — LEFT JOIN ───────────────────────────
     ($b:expr, $entity:ty; left_join $rel:ident , $($rest:tt)*) => {
         {
-            use sea_orm::RelationTrait;
+            use $crate::sea_orm::RelationTrait;
             $b = $b.left_join(
-                <$entity as sea_orm::EntityTrait>::Relation::$rel.def()
+                <$entity as $crate::sea_orm::EntityTrait>::Relation::$rel.def()
             );
         }
         $crate::search_munch!($b, $entity; $($rest)*);
@@ -120,7 +120,7 @@ macro_rules! search_munch {
     // ── mod::Col op val — filter on relation ─────────────────────
     ($b:expr, $entity:ty; $mod:ident :: $col:ident $op:ident $val:expr , $($rest:tt)*) => {
         {
-            use sea_orm::ColumnTrait;
+            use $crate::sea_orm::ColumnTrait;
             $b = $b.filter(
                 $crate::search_apply_op!($mod::Column::$col, $op, $val)
             );
@@ -130,8 +130,8 @@ macro_rules! search_munch {
     // ── Col isnull ────────────────────────────────────────────────────────────
     ($b:expr, $entity:ty; $col:ident isnull , $($rest:tt)*) => {
         {
-            use sea_orm::ColumnTrait;
-            $b = $b.filter(<$entity as sea_orm::EntityTrait>::Column::$col.is_null());
+            use $crate::sea_orm::ColumnTrait;
+            $b = $b.filter(<$entity as $crate::sea_orm::EntityTrait>::Column::$col.is_null());
         }
         $crate::search_munch!($b, $entity; $($rest)*);
     };
@@ -139,8 +139,8 @@ macro_rules! search_munch {
     // ── Col not_null ──────────────────────────────────────────────────────────
     ($b:expr, $entity:ty; $col:ident not_null , $($rest:tt)*) => {
         {
-            use sea_orm::ColumnTrait;
-            $b = $b.filter(<$entity as sea_orm::EntityTrait>::Column::$col.is_not_null());
+            use $crate::sea_orm::ColumnTrait;
+            $b = $b.filter(<$entity as $crate::sea_orm::EntityTrait>::Column::$col.is_not_null());
         }
         $crate::search_munch!($b, $entity; $($rest)*);
     };
@@ -148,9 +148,9 @@ macro_rules! search_munch {
     // ── Col in [v1, v2] — Literal IN ────────────────────────────────────────
     ($b:expr, $entity:ty; $col:ident in [$($val:expr),+ $(,)?] , $($rest:tt)*) => {
         {
-            use sea_orm::ColumnTrait;
+            use $crate::sea_orm::ColumnTrait;
             $b = $b.filter(
-                <$entity as sea_orm::EntityTrait>::Column::$col.is_in(vec![$($val),+])
+                <$entity as $crate::sea_orm::EntityTrait>::Column::$col.is_in(vec![$($val),+])
             );
         }
         $crate::search_munch!($b, $entity; $($rest)*);
@@ -159,9 +159,9 @@ macro_rules! search_munch {
     // ── Col not_in [v1, v2] — Literal NOT IN ────────────────────────────────
     ($b:expr, $entity:ty; $col:ident not_in [$($val:expr),+ $(,)?] , $($rest:tt)*) => {
         {
-            use sea_orm::ColumnTrait;
+            use $crate::sea_orm::ColumnTrait;
             $b = $b.filter(
-                <$entity as sea_orm::EntityTrait>::Column::$col.is_not_in(vec![$($val),+])
+                <$entity as $crate::sea_orm::EntityTrait>::Column::$col.is_not_in(vec![$($val),+])
             );
         }
         $crate::search_munch!($b, $entity; $($rest)*);
@@ -170,9 +170,9 @@ macro_rules! search_munch {
     // ── Col in (expr) — Dynamic IN ─────────────────────────────────────────
     ($b:expr, $entity:ty; $col:ident in ($val:expr) , $($rest:tt)*) => {
         {
-            use sea_orm::ColumnTrait;
+            use $crate::sea_orm::ColumnTrait;
             let __vals: ::std::vec::Vec<_> = (&$val).into_iter().cloned().collect();
-            $b = $b.filter(<$entity as sea_orm::EntityTrait>::Column::$col.is_in(__vals));
+            $b = $b.filter(<$entity as $crate::sea_orm::EntityTrait>::Column::$col.is_in(__vals));
         }
         $crate::search_munch!($b, $entity; $($rest)*);
     };
@@ -180,9 +180,9 @@ macro_rules! search_munch {
     // ── Col not_in (expr) — Dynamic NOT IN ─────────────────────────────────
     ($b:expr, $entity:ty; $col:ident not_in ($val:expr) , $($rest:tt)*) => {
         {
-            use sea_orm::ColumnTrait;
+            use $crate::sea_orm::ColumnTrait;
             let __vals: ::std::vec::Vec<_> = (&$val).into_iter().cloned().collect();
-            $b = $b.filter(<$entity as sea_orm::EntityTrait>::Column::$col.is_not_in(__vals));
+            $b = $b.filter(<$entity as $crate::sea_orm::EntityTrait>::Column::$col.is_not_in(__vals));
         }
         $crate::search_munch!($b, $entity; $($rest)*);
     };
@@ -190,10 +190,10 @@ macro_rules! search_munch {
     // ── ?Col in (expr) — Conditional Dynamic IN (skipped if empty) ──────────
     ($b:expr, $entity:ty; ? $col:ident in ($val:expr) , $($rest:tt)*) => {
         {
-            use sea_orm::ColumnTrait;
+            use $crate::sea_orm::ColumnTrait;
             let __vals: ::std::vec::Vec<_> = (&$val).into_iter().cloned().collect();
             if !__vals.is_empty() {
-                $b = $b.filter(<$entity as sea_orm::EntityTrait>::Column::$col.is_in(__vals));
+                $b = $b.filter(<$entity as $crate::sea_orm::EntityTrait>::Column::$col.is_in(__vals));
             }
         }
         $crate::search_munch!($b, $entity; $($rest)*);
@@ -202,10 +202,10 @@ macro_rules! search_munch {
     // ── ?Col not_in (expr) — Conditional Dynamic NOT IN (skipped if empty) ──
     ($b:expr, $entity:ty; ? $col:ident not_in ($val:expr) , $($rest:tt)*) => {
         {
-            use sea_orm::ColumnTrait;
+            use $crate::sea_orm::ColumnTrait;
             let __vals: ::std::vec::Vec<_> = (&$val).into_iter().cloned().collect();
             if !__vals.is_empty() {
-                $b = $b.filter(<$entity as sea_orm::EntityTrait>::Column::$col.is_not_in(__vals));
+                $b = $b.filter(<$entity as $crate::sea_orm::EntityTrait>::Column::$col.is_not_in(__vals));
             }
         }
         $crate::search_munch!($b, $entity; $($rest)*);
@@ -214,11 +214,11 @@ macro_rules! search_munch {
     // ── Col range (a, b) — BETWEEN ───────────────────────────────────────────
     ($b:expr, $entity:ty; $col:ident range ($start:expr, $end:expr) , $($rest:tt)*) => {
         {
-            use sea_orm::ColumnTrait;
+            use $crate::sea_orm::ColumnTrait;
             $b = $b.filter(
-                sea_orm::Condition::all()
-                    .add(<$entity as sea_orm::EntityTrait>::Column::$col.gte($start))
-                    .add(<$entity as sea_orm::EntityTrait>::Column::$col.lte($end))
+                $crate::sea_orm::Condition::all()
+                    .add(<$entity as $crate::sea_orm::EntityTrait>::Column::$col.gte($start))
+                    .add(<$entity as $crate::sea_orm::EntityTrait>::Column::$col.lte($end))
             );
         }
         $crate::search_munch!($b, $entity; $($rest)*);
@@ -227,11 +227,11 @@ macro_rules! search_munch {
     // ── Col not_range (a, b) — NOT BETWEEN ───────────────────────────────────
     ($b:expr, $entity:ty; $col:ident not_range ($start:expr, $end:expr) , $($rest:tt)*) => {
         {
-            use sea_orm::ColumnTrait;
+            use $crate::sea_orm::ColumnTrait;
             $b = $b.filter(
-                sea_orm::Condition::any()
-                    .add(<$entity as sea_orm::EntityTrait>::Column::$col.lt($start))
-                    .add(<$entity as sea_orm::EntityTrait>::Column::$col.gt($end))
+                $crate::sea_orm::Condition::any()
+                    .add(<$entity as $crate::sea_orm::EntityTrait>::Column::$col.lt($start))
+                    .add(<$entity as $crate::sea_orm::EntityTrait>::Column::$col.gt($end))
             );
         }
         $crate::search_munch!($b, $entity; $($rest)*);
@@ -240,11 +240,11 @@ macro_rules! search_munch {
     // ── or(Col1 op val, Col2 op val) — multi-column OR ─────────────────────
     ($b:expr, $entity:ty; or($($col:ident $op:ident $val:expr),+ $(,)?) , $($rest:tt)*) => {
         {
-            use sea_orm::ColumnTrait;
-            let mut cond = sea_orm::Condition::any();
+            use $crate::sea_orm::ColumnTrait;
+            let mut cond = $crate::sea_orm::Condition::any();
             $(
                 cond = cond.add(
-                    $crate::search_apply_op!(<$entity as sea_orm::EntityTrait>::Column::$col, $op, $val)
+                    $crate::search_apply_op!(<$entity as $crate::sea_orm::EntityTrait>::Column::$col, $op, $val)
                 );
             )+
             $b = $b.filter(cond);
@@ -255,9 +255,9 @@ macro_rules! search_munch {
     // ── ! Col op val — exclusion ──────────────────────────────────────────────
     ($b:expr, $entity:ty; ! $col:ident $op:ident $val:expr , $($rest:tt)*) => {
         {
-            use sea_orm::ColumnTrait;
+            use $crate::sea_orm::ColumnTrait;
             $b = $b.exclude(
-                $crate::search_apply_op!(<$entity as sea_orm::EntityTrait>::Column::$col, $op, $val)
+                $crate::search_apply_op!(<$entity as $crate::sea_orm::EntityTrait>::Column::$col, $op, $val)
             );
         }
         $crate::search_munch!($b, $entity; $($rest)*);
@@ -265,21 +265,21 @@ macro_rules! search_munch {
 
     // ── asc Col / desc Col — sorting ──────────────────────────────────────────────
     ($b:expr, $entity:ty; asc $col:ident , $($rest:tt)*) => {
-        $b = $b.order_by_asc(<$entity as sea_orm::EntityTrait>::Column::$col);
+        $b = $b.order_by_asc(<$entity as $crate::sea_orm::EntityTrait>::Column::$col);
         $crate::search_munch!($b, $entity; $($rest)*);
     };
 
     ($b:expr, $entity:ty; desc $col:ident , $($rest:tt)*) => {
-        $b = $b.order_by_desc(<$entity as sea_orm::EntityTrait>::Column::$col);
+        $b = $b.order_by_desc(<$entity as $crate::sea_orm::EntityTrait>::Column::$col);
         $crate::search_munch!($b, $entity; $($rest)*);
     };
 
     // ── Col op val — general filter ───────────────────────────────────────────
     ($b:expr, $entity:ty; $col:ident $op:ident $val:expr , $($rest:tt)*) => {
         {
-            use sea_orm::ColumnTrait;
+            use $crate::sea_orm::ColumnTrait;
             $b = $b.filter(
-                $crate::search_apply_op!(<$entity as sea_orm::EntityTrait>::Column::$col, $op, $val)
+                $crate::search_apply_op!(<$entity as $crate::sea_orm::EntityTrait>::Column::$col, $op, $val)
             );
         }
         $crate::search_munch!($b, $entity; $($rest)*);
@@ -354,35 +354,35 @@ macro_rules! search {
 
     // ── Col isnull ────────────────────────────────────────────────────────────
     ($entity:ty => $col:ident isnull) => {{
-        use sea_orm::{EntityTrait, ColumnTrait};
+        use $crate::sea_orm::{EntityTrait, ColumnTrait};
         $crate::macros::database::objects::Objects::<$entity>::new()
             .filter(<$entity as EntityTrait>::Column::$col.is_null())
     }};
 
     // ── Col not_null ──────────────────────────────────────────────────────────
     ($entity:ty => $col:ident not_null) => {{
-        use sea_orm::{EntityTrait, ColumnTrait};
+        use $crate::sea_orm::{EntityTrait, ColumnTrait};
         $crate::macros::database::objects::Objects::<$entity>::new()
             .filter(<$entity as EntityTrait>::Column::$col.is_not_null())
     }};
 
     // ── Col in [v1, v2] — Literal IN ────────────────────────────────────────
     ($entity:ty => $col:ident in [$($val:expr),+ $(,)?]) => {{
-        use sea_orm::{EntityTrait, ColumnTrait};
+        use $crate::sea_orm::{EntityTrait, ColumnTrait};
         $crate::macros::database::objects::Objects::<$entity>::new()
             .filter(<$entity as EntityTrait>::Column::$col.is_in(vec![$($val),+]))
     }};
 
     // ── Col not_in [v1, v2] — Literal NOT IN ────────────────────────────────
     ($entity:ty => $col:ident not_in [$($val:expr),+ $(,)?]) => {{
-        use sea_orm::{EntityTrait, ColumnTrait};
+        use $crate::sea_orm::{EntityTrait, ColumnTrait};
         $crate::macros::database::objects::Objects::<$entity>::new()
             .filter(<$entity as EntityTrait>::Column::$col.is_not_in(vec![$($val),+]))
     }};
 
     // ── Col in (expr) — Dynamic IN ─────────────────────────────────────────
     ($entity:ty => $col:ident in ($val:expr)) => {{
-        use sea_orm::{EntityTrait, ColumnTrait};
+        use $crate::sea_orm::{EntityTrait, ColumnTrait};
         let __vals: ::std::vec::Vec<_> = (&$val).into_iter().cloned().collect();
         $crate::macros::database::objects::Objects::<$entity>::new()
             .filter(<$entity as EntityTrait>::Column::$col.is_in(__vals))
@@ -390,7 +390,7 @@ macro_rules! search {
 
     // ── Col not_in (expr) — Dynamic NOT IN ─────────────────────────────────
     ($entity:ty => $col:ident not_in ($val:expr)) => {{
-        use sea_orm::{EntityTrait, ColumnTrait};
+        use $crate::sea_orm::{EntityTrait, ColumnTrait};
         let __vals: ::std::vec::Vec<_> = (&$val).into_iter().cloned().collect();
         $crate::macros::database::objects::Objects::<$entity>::new()
             .filter(<$entity as EntityTrait>::Column::$col.is_not_in(__vals))
@@ -398,7 +398,7 @@ macro_rules! search {
 
     // ── Col range (a, b) — BETWEEN ───────────────────────────────────────────
     ($entity:ty => $col:ident range ($start:expr, $end:expr)) => {{
-        use sea_orm::{EntityTrait, ColumnTrait, Condition};
+        use $crate::sea_orm::{EntityTrait, ColumnTrait, Condition};
         $crate::macros::database::objects::Objects::<$entity>::new()
             .filter(
                 Condition::all()
@@ -409,7 +409,7 @@ macro_rules! search {
 
     // ── Col not_range (a, b) — NOT BETWEEN ───────────────────────────────────
     ($entity:ty => $col:ident not_range ($start:expr, $end:expr)) => {{
-        use sea_orm::{EntityTrait, ColumnTrait, Condition};
+        use $crate::sea_orm::{EntityTrait, ColumnTrait, Condition};
         $crate::macros::database::objects::Objects::<$entity>::new()
             .filter(
                 Condition::any()
@@ -420,7 +420,7 @@ macro_rules! search {
 
     // ── or(Col1 op val, Col2 op val) — multi-column OR ─────────────────────
     ($entity:ty => or($($col:ident $op:ident $val:expr),+ $(,)?)) => {{
-        use sea_orm::{EntityTrait, ColumnTrait, Condition};
+        use $crate::sea_orm::{EntityTrait, ColumnTrait, Condition};
         let mut cond = Condition::any();
         $(
             cond = cond.add(
@@ -432,14 +432,14 @@ macro_rules! search {
 
     // ── ! Col op val — exclusion ──────────────────────────────────────────────
     ($entity:ty => ! $col:ident $op:ident $val:expr) => {{
-        use sea_orm::{EntityTrait, ColumnTrait};
+        use $crate::sea_orm::{EntityTrait, ColumnTrait};
         $crate::macros::database::objects::Objects::<$entity>::new()
             .exclude($crate::search_apply_op!(<$entity as EntityTrait>::Column::$col, $op, $val))
     }};
 
     // ── Col op val — single condition ─────────────────────────────────────────
     ($entity:ty => $col:ident $op:ident $val:expr) => {{
-        use sea_orm::{EntityTrait, ColumnTrait};
+        use $crate::sea_orm::{EntityTrait, ColumnTrait};
         $crate::macros::database::objects::Objects::<$entity>::new()
             .filter($crate::search_apply_op!(<$entity as EntityTrait>::Column::$col, $op, $val))
     }};
@@ -449,7 +449,7 @@ macro_rules! search {
     ($entity:ty => $($tt:tt)+) => {{
         // Unused when every item is an ordering (`desc Col`).
         #[allow(unused_imports)]
-        use sea_orm::{EntityTrait, ColumnTrait};
+        use $crate::sea_orm::{EntityTrait, ColumnTrait};
         let mut b = $crate::macros::database::objects::Objects::<$entity>::new().all();
         $crate::search_munch!(b, $entity; $($tt)+ ,);
         b
@@ -477,8 +477,8 @@ macro_rules! search {
 macro_rules! search_cond {
     // ── all_columns icontains val — runtime LIKE across every column ──────────
     ($db:expr => $entity:ty => all_columns icontains $val:expr) => {{
-        use sea_orm::{EntityTrait, Iterable, IdenStatic};
-        use sea_orm::sea_query::ExprTrait;
+        use $crate::sea_orm::{EntityTrait, Iterable, IdenStatic};
+        use $crate::sea_orm::sea_query::ExprTrait;
         // Pattern lowered in Rust + LOWER() on the column → case-insensitive match.
         // The value is bound through a typed expression so sea-query emits the
         // backend-correct placeholder ($1 on Postgres, ? on MySQL/SQLite). The
@@ -487,12 +487,12 @@ macro_rules! search_cond {
         // TEXT elsewhere).
         let __cast_ty = $crate::db::sql_dialect::text_cast_type($db);
         let __val = $crate::db::sql_dialect::like_pattern("%", &$val.to_lowercase(), "%");
-        let mut __cond = sea_orm::Condition::any();
+        let mut __cond = $crate::sea_orm::Condition::any();
         for col in <$entity as EntityTrait>::Column::iter() {
             __cond = __cond.add(
-                sea_orm::sea_query::Expr::expr(sea_orm::sea_query::Func::lower(
-                    sea_orm::sea_query::Expr::col(sea_orm::sea_query::Alias::new(col.as_str()))
-                        .cast_as(sea_orm::sea_query::Alias::new(__cast_ty)),
+                $crate::sea_orm::sea_query::Expr::expr($crate::sea_orm::sea_query::Func::lower(
+                    $crate::sea_orm::sea_query::Expr::col($crate::sea_orm::sea_query::Alias::new(col.as_str()))
+                        .cast_as($crate::sea_orm::sea_query::Alias::new(__cast_ty)),
                 ))
                 .like(__val.clone()),
             );
@@ -502,16 +502,16 @@ macro_rules! search_cond {
 
     // ── or("col1" icontains val, "col2" icontains val, ...) ──────────────────
     ($db:expr => $entity:ty => or($($col:literal icontains $val:expr),+ $(,)?)) => {{
-        use sea_orm::sea_query::ExprTrait;
+        use $crate::sea_orm::sea_query::ExprTrait;
         let __cast_ty = $crate::db::sql_dialect::text_cast_type($db);
-        let mut __cond = sea_orm::Condition::any();
+        let mut __cond = $crate::sea_orm::Condition::any();
         $(
             {
                 let __v = $crate::db::sql_dialect::like_pattern("%", &$val.to_lowercase(), "%");
                 __cond = __cond.add(
-                    sea_orm::sea_query::Expr::expr(sea_orm::sea_query::Func::lower(
-                        sea_orm::sea_query::Expr::col(sea_orm::sea_query::Alias::new($col))
-                            .cast_as(sea_orm::sea_query::Alias::new(__cast_ty)),
+                    $crate::sea_orm::sea_query::Expr::expr($crate::sea_orm::sea_query::Func::lower(
+                        $crate::sea_orm::sea_query::Expr::col($crate::sea_orm::sea_query::Alias::new($col))
+                            .cast_as($crate::sea_orm::sea_query::Alias::new(__cast_ty)),
                     ))
                     .like(__v),
                 );
@@ -522,27 +522,27 @@ macro_rules! search_cond {
 
     // ── ?Col in (expr) — Conditional IN (no-op Condition if empty) ───────────
     ($db:expr => $entity:ty => ? $col:ident in ($val:expr)) => {{
-        use sea_orm::ColumnTrait;
+        use $crate::sea_orm::ColumnTrait;
         let _ = $db;
         let __vals: ::std::vec::Vec<_> = (&$val).into_iter().cloned().collect();
         if !__vals.is_empty() {
-            sea_orm::Condition::all()
-                .add(<$entity as sea_orm::EntityTrait>::Column::$col.is_in(__vals))
+            $crate::sea_orm::Condition::all()
+                .add(<$entity as $crate::sea_orm::EntityTrait>::Column::$col.is_in(__vals))
         } else {
-            sea_orm::Condition::all()
+            $crate::sea_orm::Condition::all()
         }
     }};
 
     // ── ?Col not_in (expr) — Conditional NOT IN (no-op Condition if empty) ───
     ($db:expr => $entity:ty => ? $col:ident not_in ($val:expr)) => {{
-        use sea_orm::ColumnTrait;
+        use $crate::sea_orm::ColumnTrait;
         let _ = $db;
         let __vals: ::std::vec::Vec<_> = (&$val).into_iter().cloned().collect();
         if !__vals.is_empty() {
-            sea_orm::Condition::all()
-                .add(<$entity as sea_orm::EntityTrait>::Column::$col.is_not_in(__vals))
+            $crate::sea_orm::Condition::all()
+                .add(<$entity as $crate::sea_orm::EntityTrait>::Column::$col.is_not_in(__vals))
         } else {
-            sea_orm::Condition::all()
+            $crate::sea_orm::Condition::all()
         }
     }};
 }

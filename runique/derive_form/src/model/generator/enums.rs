@@ -90,10 +90,11 @@ pub fn generate_enum_defs(enums: &[EnumDef]) -> TokenStream2 {
 
                     quote! {
                         #[derive(
-                            ::sea_orm::EnumIter, ::sea_orm::DeriveActiveEnum,
+                            ::runique::sea_orm::EnumIter, ::runique::sea_orm::DeriveActiveEnum,
                             Clone, Debug, PartialEq,
-                            ::serde::Serialize, ::serde::Deserialize,
+                            ::runique::serde::Serialize, ::runique::serde::Deserialize,
                         )]
+                        #[serde(crate = "::runique::serde")]
                         #[sea_orm(rs_type = #rs_type_str, db_type = #db_type)]
                         pub enum #name {
                             #(
@@ -181,10 +182,11 @@ pub fn generate_enum_defs(enums: &[EnumDef]) -> TokenStream2 {
                         default_and_display(name, first, &variant_names, &display_values);
                     quote! {
                         #[derive(
-                            ::sea_orm::EnumIter, ::sea_orm::DeriveActiveEnum,
+                            ::runique::sea_orm::EnumIter, ::runique::sea_orm::DeriveActiveEnum,
                             Clone, Debug, PartialEq,
-                            ::serde::Serialize, ::serde::Deserialize,
+                            ::runique::serde::Serialize, ::runique::serde::Deserialize,
                         )]
+                        #[serde(crate = "::runique::serde")]
                         #sea_attr
                         pub enum #name {
                             #(

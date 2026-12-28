@@ -14,12 +14,12 @@ pub fn generate_from_str_map(model: &ModelInput) -> TokenStream2 {
             // The PK value according to its type
             let new_key = match crate::model::utils::generated_key(pk.ty) {
                 _ if model.key_is_given() => given_key(pk),
-                Some(value) => quote! { ::sea_orm::ActiveValue::Set(#value) },
-                None => quote! { ::sea_orm::ActiveValue::NotSet },
+                Some(value) => quote! { ::runique::sea_orm::ActiveValue::Set(#value) },
+                None => quote! { ::runique::sea_orm::ActiveValue::NotSet },
             };
             quote! {
                 let #pk_name = match __id {
-                    ::std::option::Option::Some(pk) => ::sea_orm::ActiveValue::Unchanged(pk),
+                    ::std::option::Option::Some(pk) => ::runique::sea_orm::ActiveValue::Unchanged(pk),
                     ::std::option::Option::None    => #new_key,
                 };
             }
@@ -27,12 +27,13 @@ pub fn generate_from_str_map(model: &ModelInput) -> TokenStream2 {
         None => {
             let names = model.pk.several();
             let new_values = model.key_fields().map(|field| {
-                field_value(field).unwrap_or_else(|| quote! { ::sea_orm::ActiveValue::NotSet })
+                field_value(field)
+                    .unwrap_or_else(|| quote! { ::runique::sea_orm::ActiveValue::NotSet })
             });
             quote! {
                 let (#(#names),*) = match __id {
                     ::std::option::Option::Some((#(#names),*)) => {
-                        (#(::sea_orm::ActiveValue::Unchanged(#names)),*)
+                        (#(::runique::sea_orm::ActiveValue::Unchanged(#names)),*)
                     }
                     ::std::option::Option::None => (#(#new_values),*),
                 };
@@ -92,7 +93,7 @@ fn given_key(pk: &PkDef) -> TokenStream2 {
         PkType::String => FieldType::String,
     });
     quote! {
-        ::sea_orm::ActiveValue::Set(::runique::forms::data::form_data::required(
+        ::runique::sea_orm::ActiveValue::Set(::runique::forms::data::form_data::required(
             ::runique::forms::data::form_data::read(__data, #name, #parse)?,
             #name,
         )?)
@@ -124,7 +125,7 @@ pub fn generate_partial_update(model: &ModelInput) -> TokenStream2 {
         ) -> ::std::result::Result<ActiveModel, ::runique::forms::FormDataError> {
             #pk_set
             ::std::result::Result::Ok(ActiveModel {
-                #(#key_names: ::sea_orm::ActiveValue::Unchanged(#key_names),)*
+                #(#key_names: ::runique::sea_orm::ActiveValue::Unchanged(#key_names),)*
                 #(#field_assignments)*
                 ..::std::default::Default::default()
             })
@@ -154,7 +155,7 @@ fn parser(ty: &FieldType) -> TokenStream2 {
             |v: &str| ::runique::sea_orm::prelude::Decimal::from_str_exact(&v.replace(',', ".")).ok()
         },
         FieldType::Date => {
-            quote! { |v: &str| ::chrono::NaiveDate::parse_from_str(v, "%Y-%m-%d").ok() }
+            quote! { |v: &str| ::runique::chrono::NaiveDate::parse_from_str(v, "%Y-%m-%d").ok() }
         }
         FieldType::Time => quote! {
             |v: &str| ::runique::forms::fields::parse_time(v)
@@ -165,7 +166,9 @@ fn parser(ty: &FieldType) -> TokenStream2 {
         FieldType::TimestampTz => {
             quote! { |v: &str| ::runique::forms::fields::parse_utc_datetime(v) }
         }
-        FieldType::Uuid => quote! { |v: &str| ::sea_orm::prelude::Uuid::parse_str(v).ok() },
+        FieldType::Uuid => {
+            quote! { |v: &str| ::runique::sea_orm::prelude::Uuid::parse_str(v).ok() }
+        }
         FieldType::Json | FieldType::JsonBinary => quote! {
             |v: &str| ::runique::serde_json::from_str::<::runique::serde_json::Value>(v).ok()
         },
@@ -225,9 +228,9 @@ fn field_value(field: &FieldDef) -> Option<TokenStream2> {
         quote! { v }
     };
     let set = if nullable {
-        quote! { ::sea_orm::ActiveValue::Set(Some(#value)) }
+        quote! { ::runique::sea_orm::ActiveValue::Set(Some(#value)) }
     } else {
-        quote! { ::sea_orm::ActiveValue::Set(#value) }
+        quote! { ::runique::sea_orm::ActiveValue::Set(#value) }
     };
     // Not in the data at all (the form doesn't have the field): with a
     // default or NULL allowed, the column is left out of the write, so an
@@ -237,13 +240,13 @@ fn field_value(field: &FieldDef) -> Option<TokenStream2> {
 
     // Sent but empty: what an empty input means for this type.
     let absent = if keep_when_absent {
-        quote! { ::sea_orm::ActiveValue::NotSet }
+        quote! { ::runique::sea_orm::ActiveValue::NotSet }
     } else if nullable {
-        quote! { ::sea_orm::ActiveValue::Set(None) }
+        quote! { ::runique::sea_orm::ActiveValue::Set(None) }
     } else {
         match ty {
             // An unchecked box isn't sent at all.
-            FieldType::Bool => quote! { ::sea_orm::ActiveValue::Set(false) },
+            FieldType::Bool => quote! { ::runique::sea_orm::ActiveValue::Set(false) },
             FieldType::String
             | FieldType::Text
             | FieldType::Char
@@ -252,7 +255,7 @@ fn field_value(field: &FieldDef) -> Option<TokenStream2> {
             | FieldType::Cidr
             | FieldType::MacAddress
             | FieldType::Interval => {
-                quote! { ::sea_orm::ActiveValue::Set(::std::string::String::new()) }
+                quote! { ::runique::sea_orm::ActiveValue::Set(::std::string::String::new()) }
             }
             _ => quote! {
                 return ::std::result::Result::Err(
@@ -263,7 +266,7 @@ fn field_value(field: &FieldDef) -> Option<TokenStream2> {
     };
 
     let missing = if missing_left_out {
-        quote! { ::sea_orm::ActiveValue::NotSet }
+        quote! { ::runique::sea_orm::ActiveValue::NotSet }
     } else {
         absent.clone()
     };
@@ -292,6 +295,6 @@ pub(crate) fn field_from_partial(field: &FieldDef) -> Option<TokenStream2> {
     let name = fname.to_string();
     let value = field_value(field)?;
     Some(quote! {
-        #fname: if __data.contains_key(#name) { #value } else { ::sea_orm::ActiveValue::NotSet },
+        #fname: if __data.contains_key(#name) { #value } else { ::runique::sea_orm::ActiveValue::NotSet },
     })
 }

@@ -141,6 +141,7 @@ pub(crate) fn model_schema(attr: TokenStream, item: TokenStream) -> TokenStream 
 
     let expanded = quote! {
         #[derive(::runique::serde::Serialize, Debug, Clone)]
+        #[serde(crate = "::runique::serde")]
         #[serde(transparent)]
         pub struct #name {
             pub form: ::runique::forms::Forms,
