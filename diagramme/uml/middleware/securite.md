@@ -7,9 +7,11 @@ classDiagram
     class SecurityPolicy {
         +default_src / script_src / style_src / img_src / font_src
         +connect_src / object_src / media_src / frame_src
-        +frame_ancestors / base_uri / form_action
+        +frame_ancestors / base_uri / form_action / worker_src / manifest_src
         +bool upgrade_insecure_requests
-        +strict()$ / permissive()$
+        +bool report_only
+        +bool enabled
+        +strict()$ / permissive()$ / disabled()$
         +merge_htmx_hashes()
         +to_header_value(nonce) String
     }

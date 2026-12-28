@@ -65,14 +65,20 @@ elle-même passée à `.middleware(|m| ...)`.
 
 ```mermaid
 classDiagram
-    class CspConfig {
+    class CspConfig~State~ {
         -SecurityPolicy policy
-        +policy(SecurityPolicy) Self
-        +with_upgrade_insecure(bool) Self
-        +default_src / scripts / styles / images / fonts
-        +connect / objects / media / frames
-        +frame_ancestors / base_uri / form_action
+        -Vec~String~ conflicts
+        +strict(f) CspConfig~Set~
+        +permissive(f) CspConfig~Set~
+        +none() CspConfig~Set~
         +get_policy() SecurityPolicy
+    }
+    class CspThemes {
+        -SecurityPolicy policy
+        -Vec~String~ conflicts
+        +scripts / styles / images / fonts / media
+        +connections / forms / objects / workers / manifest / framing
+        +upgrade_insecure(bool) / report_only(bool)
     }
     class HostConfig {
         -Vec~String~ hosts
@@ -117,7 +123,9 @@ classDiagram
         +level(CompressionLevel) Self
         ~layer() Option~CompressionLayer~
     }
+    CspConfig ..> CspThemes
     CspConfig ..> SecurityPolicy
+    CspThemes ..> SecurityPolicy
     HostConfig ..> HostPolicy
     PermissionsPolicyConfig ..> PermissionsPolicy
     TrustedProxiesConfig ..> TrustedProxies
@@ -125,12 +133,18 @@ classDiagram
 
 | Méthode de `MiddlewareStaging` | Ce qui est rangé |
 | --- | --- |
-| `with_csp(f)` | `security_policy = Some(csp.policy)` |
+| `with_csp(f)` | `headers.content_security_policy = csp.policy` ; `headers.csp_conflicts = csp.conflicts` |
 | `with_allowed_hosts(f)` | `allowed_hosts = hosts` ; `enable_host_validation = enabled`, sinon `!dev && hosts non vide` |
 | `with_cors(f)` | `cors_config = Some(..)` |
 | `with_permissions_policy(f)` | `permissions_policy = Some(config.build())` |
 | `with_trusted_proxies(f)` | `trusted_proxies_config = Some(..)` |
 | `with_compression(f)` | `compression_config = ..` |
+
+`with_csp(f)` passe un `CspConfig~Unset~` à la closure : une posture (`strict`, `permissive`
+ou `none`) est choisie une fois — en déclarer deux ne compile pas (typestate `Unset`/`Set`) —
+puis les thèmes de `CspThemes` ajustent le préréglage. Un élément posé aux deux valeurs
+opposées dans la même posture est rangé dans `csp_conflicts`, que `HeadersConfig::validate()`
+transforme en `BuildError` au boot.
 
 Au `build()` ([`app/builder/build.rs`](../../../runique/src/app/builder/build.rs)), `SecurityPolicies`
 reçoit la CSP (sans `upgrade-insecure-requests` en dev, avec les hashes HTMX si l'admin est actif),
