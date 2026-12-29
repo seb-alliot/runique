@@ -104,7 +104,10 @@ impl<P> RuniqueAppBuilder<P> {
             statics = statics.layer(layer);
         }
 
-        let router = router.merge(statics).nest_service(
+        // Merged in this order: of two routers without a `fallback`, axum keeps
+        // the second's 404. The app's went through the middlewares, where `/` is
+        // sent to the visitor's language and the error page is written.
+        let router = statics.merge(router).nest_service(
             &config.static_files.media_url,
             media_headers.service(ServeDir::new(&config.static_files.media_root)),
         );

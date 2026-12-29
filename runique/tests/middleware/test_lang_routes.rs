@@ -35,6 +35,16 @@ fn lang_routes() -> Routes {
 
 /// A site in French answering in `langs`, or the refusal when it doesn't build.
 async fn site(routes: Routes, langs: Vec<&'static str>, dev: bool) -> Result<Router, String> {
+    site_with_statics(routes, langs, dev, false).await
+}
+
+/// [`site`], which serves its static files and media or not.
+async fn site_with_statics(
+    routes: Routes,
+    langs: Vec<&'static str>,
+    dev: bool,
+    statics: bool,
+) -> Result<Router, String> {
     let dir = std::env::temp_dir().join(format!("rq_lang_{}", uuid::Uuid::new_v4()));
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("lang_page.html"), PAGE).unwrap();
@@ -44,12 +54,13 @@ async fn site(routes: Routes, langs: Vec<&'static str>, dev: bool) -> Result<Rou
     config.server.security.secret_key =
         "a-long-enough-test-secret-key-for-production-0123456789".into();
     config.static_files.templates_dir = vec![dir.to_string_lossy().into_owned()];
+    config.static_files.media_root = dir.join("media").to_string_lossy().into_owned();
     RuniqueApp::builder(config)
         .with_lang("fr")
         .with_public_url("https://mysite.com")
         .with_database(Database::connect("sqlite::memory:").await.unwrap())
         .routes(routes)
-        .static_files(|s| s.enabled(false))
+        .static_files(move |s| s.enabled(statics))
         .middleware(move |m| {
             m.with_session_store(tower_sessions::MemoryStore::default())
                 .with_allowed_hosts(|h| h.enabled(false))
@@ -199,6 +210,25 @@ async fn the_root_leads_to_the_home_page_in_the_visitors_language() {
         let resp = ask(&app, Method::POST, "/", "en").await;
         assert_eq!(location(&resp), None);
     }
+}
+
+// The static files are added after the middlewares: an address no route serves
+// must still go through them.
+#[tokio::test]
+#[serial]
+async fn the_static_files_leave_unserved_addresses_to_the_middlewares() {
+    let _before = Before::keep();
+    let app = site_with_statics(lang_routes(), vec!["fr", "en"], false, true)
+        .await
+        .unwrap();
+    let resp = ask(&app, Method::GET, "/", "en").await;
+    assert_eq!(resp.status(), StatusCode::TEMPORARY_REDIRECT);
+    assert_eq!(location(&resp), Some("/en"));
+
+    let resp = ask(&app, Method::GET, "/fr/nowhere", "fr").await;
+    assert_eq!(resp.status(), StatusCode::NOT_FOUND);
+    assert!(resp.headers().contains_key(header::CONTENT_SECURITY_POLICY));
+    assert!(!text(resp).await.is_empty());
 }
 
 #[tokio::test]
