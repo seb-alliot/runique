@@ -1,9 +1,9 @@
-use runique_i18n::switch_lang::Lang;
+use runique_i18n::language::Lang;
 
 mod switch_lang_utils {
     #[test]
     fn test_lang_enum() {
-        use runique_i18n::switch_lang::Lang;
+        use runique_i18n::language::Lang;
         let l = Lang::Fr;
         assert_eq!(format!("{:?}", l), "Fr");
     }
@@ -180,7 +180,7 @@ mod tests {
     #[test]
     #[serial_test::serial]
     fn test_set_lang_and_current_lang() {
-        use runique_i18n::switch_lang::{current_lang, set_lang};
+        use runique_i18n::language::{current_lang, set_lang};
         set_lang(Lang::Fr);
         assert_eq!(current_lang(), Lang::Fr);
         set_lang(Lang::En);
@@ -189,7 +189,7 @@ mod tests {
     #[test]
     #[serial_test::serial]
     fn test_t_uses_global_lang() {
-        use runique_i18n::switch_lang::{set_lang, t};
+        use runique_i18n::language::{set_lang, t};
         set_lang(Lang::Fr);
         assert_eq!(
             t(runique_i18n::keys::framework::forms::error::REQUIRED),
@@ -201,7 +201,7 @@ mod tests {
     #[test]
     #[serial_test::serial]
     fn test_tf_uses_global_lang() {
-        use runique_i18n::switch_lang::{set_lang, tf};
+        use runique_i18n::language::{set_lang, tf};
         set_lang(Lang::En);
         let val = tf(
             runique_i18n::keys::framework::forms::error::TOO_SHORT,
@@ -214,7 +214,7 @@ mod tests {
     #[test]
     #[serial_test::serial]
     fn test_set_lang_all_variants() {
-        use runique_i18n::switch_lang::{current_lang, set_lang};
+        use runique_i18n::language::{current_lang, set_lang};
         for lang in [
             Lang::Fr,
             Lang::It,

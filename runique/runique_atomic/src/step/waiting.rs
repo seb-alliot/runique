@@ -2,7 +2,7 @@ use std::io;
 
 use crate::{
     action::prepare,
-    struct_atomic::{ActionAtomic, AtomicStep, ItemsPath},
+    batch::batch_items::{ActionAtomic, AtomicStep, ItemsPath},
 };
 
 /// Nothing has been done for this file yet.

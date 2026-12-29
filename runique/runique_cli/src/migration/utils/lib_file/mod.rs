@@ -16,6 +16,7 @@ mod initial_lib;
 mod lib_path;
 mod lib_state;
 mod parse_lib_state;
+mod placeholder_module;
 mod position_framework_migrations;
 mod render_lib;
 
@@ -25,9 +26,6 @@ pub(crate) use initial_lib::initial_lib;
 pub use lib_path::lib_path;
 pub(crate) use lib_state::LibState;
 pub(crate) use parse_lib_state::parse_lib_state;
+pub(crate) use placeholder_module::SEA_ORM_CLI_PLACEHOLDER_MODULE;
 pub(crate) use position_framework_migrations::position_framework_migrations;
 pub(crate) use render_lib::render_lib;
-
-/// Literal placeholder module name `sea-orm-cli migrate init` always generates
-/// (a fixed string, not templated with a timestamp; confirmed by direct testing).
-pub(crate) const SEA_ORM_CLI_PLACEHOLDER_MODULE: &str = "m20220101_000001_create_table";

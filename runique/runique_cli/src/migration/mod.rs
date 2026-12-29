@@ -95,12 +95,13 @@ pub use up::apply::{
 };
 pub use utils::{
     Couple,
+    generated_modules::{
+        markers::{FROM_MIGRATION, WAIT_MIGRATION},
+        module_target::{ModuleTarget, module_target},
+    },
     lib_file::lib_path,
-    markers::{FROM_MIGRATION, WAIT_MIGRATION},
     migration_status::collect_data::{applied::read as applied_migrations, has_marker},
-    module_file_path,
-    module_target::{ModuleTarget, module_target},
-    of_table,
+    module_file_path, of_table,
     treat::destructive::treat::*,
 };
 pub(crate) use utils::{lib_file::initial_lib, migration_status::collect_data::lib_modules};

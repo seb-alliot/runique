@@ -9,7 +9,7 @@ use syn::{
 use crate::{
     ast::{EnumDef, FormFieldAttr, FormFieldDecl},
     message::say,
-    parser::enum_default::{validate_enum_arrays, validate_enum_defaults},
+    parser::enums::enum_default::{validate_enum_arrays, validate_enum_defaults},
 };
 
 /// The framework tables `extend!{}` accepts.

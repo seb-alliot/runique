@@ -6,8 +6,8 @@ pub(super) mod rollback;
 use std::io;
 
 use crate::{
+    batch::batch_items::{AtomicStep, ItemsPath, SourceItems},
     disk,
-    struct_atomic::{AtomicStep, ItemsPath, SourceItems},
 };
 
 /// Writes the temp file, from memory or from a file already on disk. The same

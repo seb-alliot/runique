@@ -2,7 +2,7 @@ use sea_orm::{ConnectionTrait, DbErr};
 use sea_orm_migration::SchemaManager;
 use sea_query::{Alias, Expr, ExprTrait, Index};
 
-use crate::migration::utils::mysql_indexes::{about, lend_one_to_the_key};
+use crate::migration::utils::database::mysql_indexes::{about, lend_one_to_the_key};
 
 /// Drops the unique indexes on `column` alone: MySQL keeps a unique
 /// constraint as an index.

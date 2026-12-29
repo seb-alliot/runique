@@ -3,10 +3,9 @@
 mod execute;
 mod mysql;
 mod postgres;
+#[cfg(all(test, any(feature = "sqlite", feature = "postgres", feature = "mysql")))]
+mod tests;
 mod write;
 
 pub use execute::execute;
 pub(crate) use write::write;
-
-#[cfg(all(test, any(feature = "sqlite", feature = "postgres", feature = "mysql")))]
-mod tests;

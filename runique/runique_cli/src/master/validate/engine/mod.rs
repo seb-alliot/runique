@@ -6,7 +6,7 @@ use runique_dsl::ast::PkType;
 
 use crate::{
     master::{Project, collect_data::MigrationCrate, validate::ValidateMigrationCrate},
-    utils::{Refusal, init_migrate::Engine},
+    utils::{Refusal, migration_crate::Engine},
 };
 
 /// The project, its `.env` and its migration crate on one engine.

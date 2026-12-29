@@ -379,7 +379,7 @@ impl ColumnDef {
     }
 
     /// Records the DSL type the column was declared with: the form built from
-    /// the schema then gets that type's field (`runique_dsl::types`), whatever
+    /// the schema then gets that type's field (`runique_dsl::field_type_rules`), whatever
     /// the column's name.
     pub fn field_type(mut self, field_type: runique_dsl::ast::FormFieldType) -> Self {
         self.field_type = Some(field_type);

@@ -5,20 +5,16 @@
 //! Written for the Runique framework (`runique new`, `makemigrations`,
 //! `migration up`, uploaded files).
 mod action;
-pub mod builder;
 mod disk;
 mod journal;
-mod manager;
-pub mod private_file;
 mod step;
-mod struct_atomic;
-mod utils;
 
-pub use disk::remove;
+pub use batch::batch_items::{AtomicBuilder, SourceItems};
+pub use disk::{private_file, remove};
 pub use journal::{interrupted, recover_from, recover_from_both};
-pub use struct_atomic::{AtomicBuilder, SourceItems};
 
+mod batch;
 #[cfg(any(test, feature = "test-support"))]
-pub mod support;
+pub mod test_support;
 #[cfg(test)]
 pub(crate) mod tests;

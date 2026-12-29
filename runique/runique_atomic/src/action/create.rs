@@ -1,8 +1,8 @@
 use std::io;
 
 use crate::{
+    batch::batch_items::{AtomicStep, ItemsPath},
     disk,
-    struct_atomic::{AtomicStep, ItemsPath},
 };
 
 /// Puts the file at its final location. Fails if `path` exists: a creation never overwrites.

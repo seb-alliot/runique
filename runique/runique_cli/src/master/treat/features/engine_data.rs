@@ -1,5 +1,5 @@
 use crate::{
-    db::DatabaseEngine, master::collect_data::MigrationCrate, utils::init_migrate::Engine,
+    db::DatabaseEngine, master::collect_data::MigrationCrate, utils::migration_crate::Engine,
 };
 
 /// What the master knows of the engines of the project, which the

@@ -7,6 +7,8 @@ mod find;
 mod list_table;
 mod postgres;
 mod rows;
+#[cfg(all(test, any(feature = "sqlite", feature = "postgres", feature = "mysql")))]
+mod tests;
 mod write;
 
 pub(super) use array_rows::array_holds;
@@ -16,6 +18,3 @@ pub(crate) use find::find;
 pub(super) use postgres::merge_in_type;
 pub(super) use rows::{holds, merge_rows};
 pub(crate) use write::write;
-
-#[cfg(all(test, any(feature = "sqlite", feature = "postgres", feature = "mysql")))]
-mod tests;

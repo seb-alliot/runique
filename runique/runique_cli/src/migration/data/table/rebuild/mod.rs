@@ -15,12 +15,11 @@ mod refused;
 mod remake;
 mod run_kept;
 mod stored;
+#[cfg(all(test, feature = "sqlite"))]
+mod tests;
 mod uuids;
 
 pub(crate) use change::Change;
 pub use execute::execute;
 pub(crate) use holds_in_place::holds_in_place;
 pub(crate) use remake::remake;
-
-#[cfg(all(test, feature = "sqlite"))]
-mod tests;

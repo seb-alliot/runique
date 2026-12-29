@@ -8,7 +8,7 @@ use sea_orm_migration::{IntoSchemaManagerConnection, MigratorTrait, SchemaManage
 use super::migration_record::MigrationRecord;
 use crate::migration::{
     runtime::engine::unsupported,
-    utils::{Direction, mysql_indexes::take_back_lent_indexes},
+    utils::{Direction, database::mysql_indexes::take_back_lent_indexes},
 };
 
 /// The migrations of `M` run the way `direction` names: under PostgreSQL and

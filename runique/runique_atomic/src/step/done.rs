@@ -2,7 +2,7 @@ use std::io;
 
 use crate::{
     action::{finish, rollback},
-    struct_atomic::{ActionAtomic, AtomicStep, ItemsPath},
+    batch::batch_items::{ActionAtomic, AtomicStep, ItemsPath},
 };
 
 /// The file is at its final location. Only `Finish` still removes anything.

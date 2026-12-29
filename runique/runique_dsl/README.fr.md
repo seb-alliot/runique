@@ -153,7 +153,7 @@ colonne de `belongs_to`. La macro génère `model.genres(&db)`, `model.set_genre
 
 ## Types
 
-`runique_dsl::types` donne, pour chaque type du DSL, sa colonne, son champ de formulaire et ses
+`runique_dsl::field_type_rules` donne, pour chaque type du DSL, sa colonne, son champ de formulaire et ses
 bornes.
 
 | Type DSL | Colonne | Champ de formulaire |

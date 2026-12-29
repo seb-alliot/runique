@@ -149,7 +149,7 @@ macro generates `model.genres(&db)`, `model.set_genres(&db, values)`,
 
 ## Types
 
-`runique_dsl::types` holds, for each DSL type, its column, its form field and its bounds.
+`runique_dsl::field_type_rules` holds, for each DSL type, its column, its form field and its bounds.
 
 | DSL type | Column | Form field |
 |---|---|---|

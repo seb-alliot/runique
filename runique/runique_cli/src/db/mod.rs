@@ -5,6 +5,7 @@ pub mod builder;
 pub mod config;
 pub mod engine;
 pub mod sql_dialect;
+mod url;
 
 pub use builder::DatabaseConfigBuilder;
 pub use config::DatabaseConfig;

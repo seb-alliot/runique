@@ -5,13 +5,8 @@ pub(crate) mod delete;
 mod parsed_schema;
 pub(crate) mod rebuild;
 pub(crate) mod rename;
+mod sample_table;
 
 pub use parsed_schema::ParsedSchema;
-
 #[cfg(test)]
-pub(crate) fn sample_table(name: &str) -> ParsedSchema {
-    ParsedSchema {
-        table_name: name.into(),
-        ..ParsedSchema::default()
-    }
-}
+pub(crate) use sample_table::sample_table;

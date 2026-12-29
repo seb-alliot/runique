@@ -1,0 +1,699 @@
+//! `runique test`: the project's own tests, run by cargo.
+use std::{
+    fs,
+    io::IsTerminal,
+    path::Path,
+    process::{Command, Stdio},
+};
+
+use anyhow::{Context, Result, bail};
+use runique_i18n::{t, tf};
+
+use super::{
+    declared_tests::{
+        TEST_DIR, check_test_exists, declared_modules, module_file_is_gated, test_files,
+        test_module_declaration,
+    },
+    test_output::forward_spaced,
+    test_utils_feature::{TestUtils, test_utils_placement},
+};
+use crate::{
+    master::{Paths, crate_dir},
+    utils::{Locked, lock_project},
+};
+
+/// Set by `runique test` when it writes to a terminal: the framework's test
+/// code reads it (`runique::versions`).
+pub const COLOR_ENV: &str = crate::versions::TEST_COLOR_ENV;
+
+/// Entry point of `runique test [file] [test]`, run from the project root.
+///
+/// No argument runs every test in `src/runique_test/`, `file` only the tests of
+/// `src/runique_test/<file>.rs`, and `file` + `test` that single test.
+pub fn run_tests(file: Option<&str>, test: Option<&str>) -> Result<()> {
+    let cargo_toml = fs::read_to_string("Cargo.toml").context(t(
+        runique_i18n::keys::cli::test_runner::error::NO_CARGO_TOML,
+    ))?;
+    match test_utils_placement(&cargo_toml) {
+        TestUtils::DevOnly => {}
+        TestUtils::Missing => bail!(
+            "{}",
+            t(runique_i18n::keys::cli::test_runner::error::TEST_UTILS_MISSING)
+        ),
+        TestUtils::Shipped => bail!(
+            "{}",
+            t(runique_i18n::keys::cli::test_runner::error::TEST_UTILS_SHIPPED)
+        ),
+    }
+
+    let dir = Path::new(TEST_DIR);
+    let mod_src = fs::read_to_string(dir.join("mod.rs"))
+        .context(t(runique_i18n::keys::cli::test_runner::error::NO_MOD_FILE))?;
+
+    let declaration = ["src/main.rs", "src/lib.rs"]
+        .iter()
+        .filter_map(|path| fs::read_to_string(path).ok())
+        .find_map(|src| test_module_declaration(&src));
+    match declaration {
+        None => bail!(
+            "{}",
+            t(runique_i18n::keys::cli::test_runner::error::MODULE_NOT_DECLARED)
+        ),
+        Some(false) if !module_file_is_gated(&mod_src) => {
+            bail!(
+                "{}",
+                t(runique_i18n::keys::cli::test_runner::error::MODULE_NOT_GATED)
+            )
+        }
+        Some(_) => {}
+    }
+
+    let declared = declared_modules(&mod_src);
+    let files = test_files(dir)?;
+    for stem in files.iter().filter(|stem| !declared.contains(stem)) {
+        eprintln!(
+            "{}",
+            tf(
+                runique_i18n::keys::cli::test_runner::error::FILE_NOT_DECLARED_WARNING,
+                &[stem, stem]
+            )
+        );
+    }
+    if let Some(file) = file {
+        if !files.iter().any(|stem| stem == file) {
+            bail!(
+                "{}",
+                tf(
+                    runique_i18n::keys::cli::test_runner::error::NO_TEST_FILE,
+                    &[file, files.join(", ").as_str()]
+                )
+            );
+        }
+        if !declared.iter().any(|stem| stem == file) {
+            bail!(
+                "{}",
+                tf(
+                    runique_i18n::keys::cli::test_runner::error::FILE_NOT_DECLARED,
+                    &[file, file]
+                )
+            );
+        }
+    }
+
+    let (filter, exact) = cargo_filter(file, test);
+    if let (Some(file), Some(test)) = (file, test) {
+        check_test_exists(file, test, &filter)?;
+    }
+
+    let _lock = lock_project(Path::new(crate_dir(Paths::MIGRATIONS)), Locked::Test)?;
+    let color = std::io::stdout().is_terminal() && std::env::var_os("NO_COLOR").is_none();
+    let mut args = vec!["test".to_string(), "--".to_string(), filter];
+    if exact {
+        args.push("--exact".to_string());
+    }
+    args.extend(["--nocapture".to_string(), "--test-threads=1".to_string()]);
+    if color {
+        args.extend(["--color".to_string(), "always".to_string()]);
+    }
+
+    let mut command = Command::new("cargo");
+    command.args(&args).stdout(Stdio::piped());
+    if color {
+        command.env(COLOR_ENV, "1");
+    }
+    let mut child = command.spawn().context(t(
+        runique_i18n::keys::cli::test_runner::error::CARGO_SPAWN_FAILED,
+    ))?;
+    if let Some(output) = child.stdout.take() {
+        forward_spaced(output, &mut std::io::stdout(), color).context(t(
+            runique_i18n::keys::cli::test_runner::error::OUTPUT_FAILED,
+        ))?;
+    }
+    let status = child.wait().context(t(
+        runique_i18n::keys::cli::test_runner::error::CARGO_WAIT_FAILED,
+    ))?;
+    if !status.success() {
+        bail!(
+            "{}",
+            t(runique_i18n::keys::cli::test_runner::error::TESTS_FAILED)
+        );
+    }
+    Ok(())
+}
+
+/// The `cargo test` name filter, and whether it must match exactly.
+fn cargo_filter(file: Option<&str>, test: Option<&str>) -> (String, bool) {
+    match (file, test) {
+        (Some(file), Some(test)) => (format!("runique_test::{file}::{test}"), true),
+        (Some(file), None) => (format!("runique_test::{file}::"), false),
+        _ => ("runique_test::".to_string(), false),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::{
+        declared_tests::parse_test_list,
+        test_output::{TEST_NAME_COLOR, is_result_line},
+    };
+    use super::*;
+    use std::io::Read;
+
+    #[test]
+    fn test_utils_found_in_inline_dev_dependency() {
+        let toml = "[dependencies]\nserde = \"1\"\n\n[dev-dependencies]\nrunique = { path = \"../runique\", features = [\"test-utils\"] }\n";
+        assert_eq!(test_utils_placement(toml), TestUtils::DevOnly);
+    }
+
+    #[test]
+    fn test_utils_found_in_table_form() {
+        let toml = "[dev-dependencies.runique]\nversion = \"2.3.0\"\nfeatures = [\"test-utils\"]\n";
+        assert_eq!(test_utils_placement(toml), TestUtils::DevOnly);
+    }
+
+    #[test]
+    fn test_utils_found_in_multiline_inline_table() {
+        let toml = "[dev-dependencies]\nrunique = {\n  path = \"../runique\",\n  features = [\"test-utils\"],\n}\n";
+        assert_eq!(test_utils_placement(toml), TestUtils::DevOnly);
+    }
+
+    #[test]
+    fn test_utils_found_in_target_dev_dependencies() {
+        let toml = "[target.'cfg(unix)'.dev-dependencies]\nrunique = { version = \"2.3.0\", features = [\"test-utils\"] }\n";
+        assert_eq!(test_utils_placement(toml), TestUtils::DevOnly);
+    }
+
+    #[test]
+    fn test_utils_missing() {
+        let toml =
+            "[dependencies]\nrunique = { version = \"2.3.0\", features = [\"orm\", \"sqlite\"] }\n";
+        assert_eq!(test_utils_placement(toml), TestUtils::Missing);
+    }
+
+    #[test]
+    fn test_utils_on_another_crate_is_ignored() {
+        let toml = "[dev-dependencies]\nother = { version = \"1\", features = [\"test-utils\"] }\n";
+        assert_eq!(test_utils_placement(toml), TestUtils::Missing);
+    }
+
+    #[test]
+    fn test_utils_in_dependencies_is_refused() {
+        let toml = "[dependencies]\nrunique = { version = \"2.3.0\", features = [\"orm\", \"test-utils\"] }\n";
+        assert_eq!(test_utils_placement(toml), TestUtils::Shipped);
+    }
+
+    #[test]
+    fn test_utils_in_both_sections_is_refused() {
+        let toml = "[dependencies]\nrunique = { version = \"2.3.0\", features = [\"test-utils\"] }\n\n[dev-dependencies]\nrunique = { version = \"2.3.0\", features = [\"test-utils\"] }\n";
+        assert_eq!(test_utils_placement(toml), TestUtils::Shipped);
+    }
+
+    #[test]
+    fn test_utils_in_dependencies_table_is_refused() {
+        let toml = "[dependencies.runique]\nversion = \"2.3.0\"\nfeatures = [\"test-utils\"]\n\n[dev-dependencies]\nserde = \"1\"\n";
+        assert_eq!(test_utils_placement(toml), TestUtils::Shipped);
+    }
+
+    #[test]
+    fn test_utils_in_dotted_key_is_refused() {
+        let toml =
+            "[dependencies]\nrunique.version = \"2.3.0\"\nrunique.features = [\"test-utils\"]\n";
+        assert_eq!(test_utils_placement(toml), TestUtils::Shipped);
+    }
+
+    #[test]
+    fn test_utils_in_workspace_dependencies_is_refused() {
+        let toml = "[workspace.dependencies]\nrunique = { version = \"2.3.0\", features = [\"test-utils\"] }\n";
+        assert_eq!(test_utils_placement(toml), TestUtils::Shipped);
+    }
+
+    #[test]
+    fn test_utils_through_a_feature_is_refused() {
+        let toml = "[dependencies]\nrunique = { version = \"2.3.0\" }\n\n[features]\ntesting = [\"runique/test-utils\"]\n\n[dev-dependencies]\nrunique = { version = \"2.3.0\", features = [\"test-utils\"] }\n";
+        assert_eq!(test_utils_placement(toml), TestUtils::Shipped);
+    }
+
+    #[test]
+    fn test_utils_in_build_dependencies_is_ignored() {
+        let toml = "[build-dependencies]\nrunique = { version = \"2.3.0\", features = [\"test-utils\"] }\n";
+        assert_eq!(test_utils_placement(toml), TestUtils::Missing);
+    }
+
+    // Written from cargo-mutants survivors (2026-10-02): a multi-line entry must
+    // close on its last brace, or the next section's lines land in it.
+    #[test]
+    fn test_utils_after_a_closed_multiline_entry_stays_dev_only() {
+        let toml = "[dependencies]\nrunique = {\n  version = \"2.3.0\",\n}\n\n[dev-dependencies]\nrunique = { version = \"2.3.0\", features = [\"test-utils\"] }\n";
+        assert_eq!(test_utils_placement(toml), TestUtils::DevOnly);
+    }
+
+    #[test]
+    fn only_a_cfg_naming_test_gates_the_module() {
+        assert!(module_file_is_gated(
+            "#![cfg(all(test, feature = \"x\"))]\n"
+        ));
+        assert!(!module_file_is_gated("#![allow(dead_code)]\n"));
+        assert!(!module_file_is_gated("#![cfg_attr(test, allow(unused))]\n"));
+        assert!(!module_file_is_gated("#![cfg(feature = \"my_test\")]\n"));
+    }
+
+    #[test]
+    fn test_files_lists_rust_files_but_mod() {
+        let dir = std::env::temp_dir().join(format!("rq_tests_{}", uuid::Uuid::new_v4()));
+        fs::create_dir_all(&dir).unwrap();
+        for name in ["user.rs", "mod.rs", "notes.txt", "blog.rs"] {
+            fs::write(dir.join(name), "").unwrap();
+        }
+        assert_eq!(test_files(&dir).unwrap(), ["blog", "user"]);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn declaration_gated_in_main() {
+        let src = "mod views;\n#[cfg(test)]\nmod runique_test;\nfn main() {}\n";
+        assert_eq!(test_module_declaration(src), Some(true));
+    }
+
+    #[test]
+    fn declaration_not_gated() {
+        let src = "mod runique_test;\nfn main() {}\n";
+        assert_eq!(test_module_declaration(src), Some(false));
+    }
+
+    #[test]
+    fn declaration_missing() {
+        let src = "mod views;\nfn main() {}\n";
+        assert_eq!(test_module_declaration(src), None);
+    }
+
+    #[test]
+    fn mod_file_gated_by_inner_attribute() {
+        assert!(module_file_is_gated("#![cfg(test)]\nmod user;\n"));
+        assert!(!module_file_is_gated("mod user;\n"));
+    }
+
+    #[test]
+    fn declared_modules_lists_mod_items() {
+        let src = "pub const ENV: &str = \".env\";\nmod user;\nmod livre;\n";
+        assert_eq!(declared_modules(src), ["user", "livre"]);
+    }
+
+    #[test]
+    fn filters_per_argument() {
+        assert_eq!(
+            cargo_filter(None, None),
+            ("runique_test::".to_string(), false)
+        );
+        assert_eq!(
+            cargo_filter(Some("user"), None),
+            ("runique_test::user::".to_string(), false)
+        );
+        assert_eq!(
+            cargo_filter(Some("user"), Some("add_email")),
+            ("runique_test::user::add_email".to_string(), true)
+        );
+    }
+
+    #[test]
+    fn blank_line_after_each_verdict() {
+        let cargo =
+            "running 2 tests\ntest a ... \n     1. x\nok\ntest b ... ok\n\ntest result: ok.\n";
+        let mut shown = Vec::new();
+        forward_spaced(cargo.as_bytes(), &mut shown, false).unwrap();
+        assert_eq!(
+            String::from_utf8(shown).unwrap(),
+            "running 2 tests\ntest a ... \n     1. x\nok\n\ntest b ... ok\n\n\ntest result: ok.\n"
+        );
+    }
+
+    #[test]
+    fn test_name_loses_its_shared_prefix() {
+        let cargo = "test runique_test::blog::add ... \n     1. x\nok\ntest result: ok.\n";
+        let mut shown = Vec::new();
+        forward_spaced(cargo.as_bytes(), &mut shown, false).unwrap();
+        assert_eq!(
+            String::from_utf8(shown).unwrap(),
+            "test blog::add ... \n     1. x\nok\n\ntest result: ok.\n"
+        );
+    }
+
+    #[test]
+    fn test_name_is_colored_and_verdict_left_alone() {
+        let cargo = "test runique_test::user::find ... ok\n";
+        let mut shown = Vec::new();
+        forward_spaced(cargo.as_bytes(), &mut shown, true).unwrap();
+        assert_eq!(
+            String::from_utf8(shown).unwrap(),
+            format!("test {TEST_NAME_COLOR}user::find\x1b[0m ... ok\n\n")
+        );
+    }
+
+    #[test]
+    fn header_split_across_reads_is_still_rewritten() {
+        // A reader handing out one byte at a time: the worst case for a pipe.
+        struct OneByte<'a>(&'a [u8]);
+        impl Read for OneByte<'_> {
+            fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+                let Some((first, rest)) = self.0.split_first() else {
+                    return Ok(0);
+                };
+                buf[0] = *first;
+                self.0 = rest;
+                Ok(1)
+            }
+        }
+        let mut shown = Vec::new();
+        forward_spaced(
+            OneByte(b"test runique_test::a::b ... \nok\n"),
+            &mut shown,
+            false,
+        )
+        .unwrap();
+        assert_eq!(String::from_utf8(shown).unwrap(), "test a::b ... \nok\n\n");
+    }
+
+    #[test]
+    fn other_lines_starting_with_t_are_untouched() {
+        let cargo = "test result: ok. 2 passed\ntests\nthe end";
+        let mut shown = Vec::new();
+        forward_spaced(cargo.as_bytes(), &mut shown, true).unwrap();
+        assert_eq!(String::from_utf8(shown).unwrap(), cargo);
+    }
+
+    #[test]
+    fn colored_verdict_is_recognized() {
+        assert!(is_result_line("\x1b[32mok\x1b[0m"));
+        assert!(is_result_line("test a ... \x1b[31mFAILED\x1b[0m"));
+        assert!(!is_result_line("     1.    0.9 ms  SELECT … FROM \"ok\""));
+    }
+
+    #[test]
+    fn test_list_is_parsed() {
+        let out =
+            "runique_test::user::add_email: test\nruntime_check: test\n\n2 tests, 0 benchmarks\n";
+        assert_eq!(
+            parse_test_list(out),
+            ["runique_test::user::add_email", "runtime_check"]
+        );
+    }
+
+    // `run_tests` reads and runs cargo in the folder it is started in: each
+    // case runs in a child process, in a small project of its own, built
+    // offline (the `runique` it names is a stub beside it).
+    mod in_a_project {
+        use std::path::PathBuf;
+
+        use super::*;
+        use crate::{atomic::tests::TempDir, utils::child_process};
+
+        const CARGO: &str = "[package]\nname = \"demo\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dev-dependencies]\nrunique = { path = \"../stub\", features = [\"test-utils\"] }\n";
+        const LIB: &str = "#[cfg(test)]\nmod runique_test;\n";
+        const MOD: &str = "mod user;\n";
+        const USER: &str =
+            "#[test]\nfn adds() {\n    assert_eq!(1 + 1, 2);\n}\n\n#[test]\nfn also() {}\n";
+
+        struct Outcome {
+            result: std::result::Result<(), String>,
+            stdout: String,
+            stderr: String,
+        }
+
+        struct Project {
+            root: TempDir,
+        }
+
+        impl Project {
+            /// A project with nothing in it.
+            fn empty() -> Self {
+                let project = Self {
+                    root: TempDir::new(),
+                };
+                fs::create_dir_all(project.app()).unwrap();
+                fs::create_dir_all(project.root.path().join("stub/src")).unwrap();
+                fs::write(
+                    project.root.path().join("stub/Cargo.toml"),
+                    "[package]\nname = \"runique\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[features]\ntest-utils = []\n",
+                )
+                .unwrap();
+                fs::write(project.root.path().join("stub/src/lib.rs"), "").unwrap();
+                project
+            }
+
+            /// A project ready for `runique test`: `user.rs` is declared by
+            /// `mod.rs`, `extra.rs` is not.
+            fn new() -> Self {
+                let project = Self::empty();
+                project.write("Cargo.toml", CARGO);
+                project.write("src/lib.rs", LIB);
+                project.write("src/runique_test/mod.rs", MOD);
+                project.write("src/runique_test/user.rs", USER);
+                project.write("src/runique_test/extra.rs", "");
+                project
+            }
+
+            fn app(&self) -> PathBuf {
+                self.root.path().join("app")
+            }
+
+            fn write(&self, relative: &str, content: &str) {
+                let path = self.app().join(relative);
+                fs::create_dir_all(path.parent().unwrap()).unwrap();
+                fs::write(path, content).unwrap();
+            }
+
+            fn run(&self, file: Option<&str>, test: Option<&str>) -> Outcome {
+                let out = self.root.path().join("result.txt");
+                let ran = child_process::run(
+                    concat!(module_path!(), "::child_runs_tests"),
+                    "run",
+                    &self.app(),
+                    &[
+                        ("RQ_FILE", file.unwrap_or("")),
+                        ("RQ_TEST", test.unwrap_or("")),
+                        ("RQ_OUT", out.to_str().unwrap()),
+                    ],
+                );
+                assert!(ran.success, "{}{}", ran.stdout, ran.stderr);
+                let text = fs::read_to_string(out).unwrap();
+                let result = match text.strip_prefix("err:") {
+                    Some(error) => Err(error.to_string()),
+                    None => Ok(()),
+                };
+                Outcome {
+                    result,
+                    stdout: ran.stdout,
+                    stderr: ran.stderr,
+                }
+            }
+        }
+
+        fn error(key: &str) -> std::result::Result<(), String> {
+            Err(t(key).into_owned())
+        }
+
+        // What the parent reads: the result of `run_tests`, written to a file
+        // because its output is the process's own.
+        #[test]
+        fn child_runs_tests() {
+            if child_process::case().is_none() {
+                return;
+            }
+            let of = |key: &str| std::env::var(key).ok().filter(|value| !value.is_empty());
+            let result = run_tests(of("RQ_FILE").as_deref(), of("RQ_TEST").as_deref());
+            let text = match result {
+                Ok(()) => "ok".to_string(),
+                Err(error) => format!("err:{error}"),
+            };
+            fs::write(std::env::var("RQ_OUT").unwrap(), text).unwrap();
+        }
+
+        #[test]
+        fn a_folder_without_cargo_toml_is_refused() {
+            let project = Project::empty();
+            assert_eq!(
+                project.run(None, None).result,
+                error(runique_i18n::keys::cli::test_runner::error::NO_CARGO_TOML)
+            );
+        }
+
+        #[test]
+        fn test_utils_missing_or_shipped_is_refused() {
+            let project = Project::new();
+            project.write(
+                "Cargo.toml",
+                "[package]\nname = \"demo\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+            );
+            assert_eq!(
+                project.run(None, None).result,
+                error(runique_i18n::keys::cli::test_runner::error::TEST_UTILS_MISSING)
+            );
+            project.write(
+                "Cargo.toml",
+                &CARGO.replace("[dev-dependencies]", "[dependencies]"),
+            );
+            assert_eq!(
+                project.run(None, None).result,
+                error(runique_i18n::keys::cli::test_runner::error::TEST_UTILS_SHIPPED)
+            );
+        }
+
+        #[test]
+        fn a_project_without_its_test_folder_is_refused() {
+            let project = Project::empty();
+            project.write("Cargo.toml", CARGO);
+            assert_eq!(
+                project.run(None, None).result,
+                error(runique_i18n::keys::cli::test_runner::error::NO_MOD_FILE)
+            );
+        }
+
+        #[test]
+        fn a_test_module_that_is_not_declared_is_refused() {
+            let project = Project::new();
+            project.write("src/lib.rs", "fn main() {}\n");
+            assert_eq!(
+                project.run(None, None).result,
+                error(runique_i18n::keys::cli::test_runner::error::MODULE_NOT_DECLARED)
+            );
+        }
+
+        #[test]
+        fn a_test_module_gated_nowhere_is_refused() {
+            let project = Project::new();
+            project.write("src/lib.rs", "mod runique_test;\n");
+            assert_eq!(
+                project.run(None, None).result,
+                error(runique_i18n::keys::cli::test_runner::error::MODULE_NOT_GATED)
+            );
+        }
+
+        // The gate can sit in `mod.rs` instead of the declaration: the run
+        // goes on, to the next check.
+        #[test]
+        fn a_test_module_gated_by_its_mod_file_goes_on() {
+            let project = Project::new();
+            project.write("src/lib.rs", "mod runique_test;\n");
+            project.write("src/runique_test/mod.rs", "#![cfg(test)]\nmod user;\n");
+            assert_eq!(
+                project.run(Some("ghost"), None).result,
+                Err(tf(
+                    runique_i18n::keys::cli::test_runner::error::NO_TEST_FILE,
+                    &["ghost", "extra, user"]
+                ))
+            );
+        }
+
+        #[test]
+        fn a_file_that_is_not_there_is_refused_with_the_list() {
+            let project = Project::new();
+            let outcome = project.run(Some("ghost"), None);
+            assert_eq!(
+                outcome.result,
+                Err(tf(
+                    runique_i18n::keys::cli::test_runner::error::NO_TEST_FILE,
+                    &["ghost", "extra, user"]
+                ))
+            );
+            // Only the file `mod.rs` does not declare is warned about.
+            let warning = |stem: &str| {
+                tf(
+                    runique_i18n::keys::cli::test_runner::error::FILE_NOT_DECLARED_WARNING,
+                    &[stem, stem],
+                )
+            };
+            assert!(
+                outcome.stderr.contains(&warning("extra")),
+                "{}",
+                outcome.stderr
+            );
+            assert!(
+                !outcome.stderr.contains(&warning("user")),
+                "{}",
+                outcome.stderr
+            );
+        }
+
+        #[test]
+        fn a_file_that_mod_rs_does_not_declare_is_refused() {
+            let project = Project::new();
+            assert_eq!(
+                project.run(Some("extra"), None).result,
+                Err(tf(
+                    runique_i18n::keys::cli::test_runner::error::FILE_NOT_DECLARED,
+                    &["extra", "extra"]
+                ))
+            );
+        }
+
+        // Every test, in plain text when the output is piped, `NO_COLOR` or
+        // not, with the names cut of their shared prefix.
+        #[test]
+        fn every_test_runs_and_is_shown_plain_when_piped() {
+            let project = Project::new();
+            let outcome = project.run(None, None);
+            assert_eq!(outcome.result, Ok(()));
+            assert!(outcome.stdout.contains("user::adds"), "{}", outcome.stdout);
+            assert!(outcome.stdout.contains("user::also"), "{}", outcome.stdout);
+            assert!(!outcome.stdout.contains('\x1b'), "{:?}", outcome.stdout);
+        }
+
+        #[test]
+        fn one_file_runs_alone() {
+            let project = Project::new();
+            project.write("src/runique_test/mod.rs", "mod user;\nmod other;\n");
+            project.write("src/runique_test/other.rs", "#[test]\nfn elsewhere() {}\n");
+            let outcome = project.run(Some("user"), None);
+            assert_eq!(outcome.result, Ok(()));
+            assert!(outcome.stdout.contains("user::adds"), "{}", outcome.stdout);
+            assert!(
+                !outcome.stdout.contains("other::elsewhere"),
+                "{}",
+                outcome.stdout
+            );
+        }
+
+        #[test]
+        fn one_test_runs_alone() {
+            let project = Project::new();
+            let outcome = project.run(Some("user"), Some("adds"));
+            assert_eq!(outcome.result, Ok(()));
+            assert!(outcome.stdout.contains("user::adds"), "{}", outcome.stdout);
+            assert!(!outcome.stdout.contains("user::also"), "{}", outcome.stdout);
+        }
+
+        #[test]
+        fn a_test_that_does_not_exist_is_refused_with_the_real_names() {
+            let project = Project::new();
+            assert_eq!(
+                project.run(Some("user"), Some("ghost")).result,
+                Err(tf(
+                    runique_i18n::keys::cli::test_runner::error::NO_SUCH_TEST,
+                    &["ghost", "user", "adds, also"]
+                ))
+            );
+        }
+
+        #[test]
+        fn tests_that_fail_fail_the_command() {
+            let project = Project::new();
+            project.write(
+                "src/runique_test/user.rs",
+                "#[test]\nfn adds() {\n    assert_eq!(1 + 1, 3);\n}\n",
+            );
+            assert_eq!(
+                project.run(None, None).result,
+                error(runique_i18n::keys::cli::test_runner::error::TESTS_FAILED)
+            );
+        }
+
+        #[test]
+        fn tests_that_do_not_build_are_told_before_the_run() {
+            let project = Project::new();
+            project.write("src/runique_test/user.rs", "#[test]\nfn adds() {\n");
+            assert_eq!(
+                project.run(Some("user"), Some("adds")).result,
+                error(runique_i18n::keys::cli::test_runner::error::BUILD_FAILED)
+            );
+        }
+    }
+}

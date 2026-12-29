@@ -5,5 +5,5 @@ pub(crate) use runique_atomic::{
 
 #[cfg(test)]
 pub(crate) mod tests {
-    pub(crate) use runique_atomic::support::{TempDir, cut_journal};
+    pub(crate) use runique_atomic::test_support::{TempDir, cut_journal};
 }

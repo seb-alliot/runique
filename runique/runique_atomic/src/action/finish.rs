@@ -1,8 +1,8 @@
 use std::io;
 
 use crate::{
+    batch::batch_items::{AtomicStep, ItemsPath},
     disk,
-    struct_atomic::{AtomicStep, ItemsPath},
 };
 
 /// The whole batch is `Done`: the backup and the temp file are no longer needed.

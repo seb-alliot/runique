@@ -4,8 +4,8 @@
 //!
 //! Used through `runique::utils::translation`, which re-exports this crate.
 pub mod keys;
-pub mod project;
-pub mod switch_lang;
+pub mod language;
+pub mod project_locales;
 
-pub use project::{LanguageReport, LocaleError, ProjectReport, load_project, project_dir};
-pub use switch_lang::{Lang, LangId, current_lang, set_default_lang, set_lang, t, tf, with_lang};
+pub use language::{Lang, LangId, current_lang, set_default_lang, set_lang, t, tf, with_lang};
+pub use project_locales::{LanguageReport, LocaleError, ProjectReport, load_project, project_dir};

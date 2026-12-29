@@ -95,9 +95,6 @@ pub mod error {
         "framework.build.error.component_variable_not_declared_hint";
     pub const CORS_WILDCARD_CREDENTIALS: &str = "framework.build.error.cors_wildcard_credentials";
     pub const CSP_ITEM_CONFLICT: &str = "framework.build.error.csp_item_conflict";
-    pub const LINKED_HOSTS_WITHOUT_PARENT: &str =
-        "framework.build.error.linked_hosts_without_parent";
-    pub const LINKED_HOST_NOT_A_NAME: &str = "framework.build.error.linked_host_not_a_name";
     pub const DB_CONNECT_FAILED: &str = "framework.build.error.db_connect_failed";
     pub const DB_MISSING: &str = "framework.build.error.db_missing";
     pub const DB_REQUIRED: &str = "framework.build.error.db_required";
@@ -105,6 +102,9 @@ pub mod error {
     pub const DRIVER_NOT_ENABLED: &str = "framework.build.error.driver_not_enabled";
     pub const EXTERNAL_OUTPUTS_IGNORED: &str = "framework.build.error.external_outputs_ignored";
     pub const LANG_UNKNOWN: &str = "framework.build.error.lang_unknown";
+    pub const LINKED_HOST_NOT_A_NAME: &str = "framework.build.error.linked_host_not_a_name";
+    pub const LINKED_HOSTS_WITHOUT_PARENT: &str =
+        "framework.build.error.linked_hosts_without_parent";
     pub const LOCALES_INVALID: &str = "framework.build.error.locales_invalid";
     pub const MAILER_MISSING: &str = "framework.build.error.mailer_missing";
     pub const MEDIA_ROOT_UNUSABLE: &str = "framework.build.error.media_root_unusable";

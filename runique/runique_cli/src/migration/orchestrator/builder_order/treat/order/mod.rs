@@ -1,5 +1,3 @@
-use super::*;
-
 mod creation_order;
 mod dependency_order;
 mod drop_order;
@@ -13,6 +11,7 @@ mod sort_order;
 mod stage;
 mod timestamp;
 
+use super::*;
 pub(crate) use creation_order::creation_order;
 pub use drop_order::drop_order;
 use existing_order::existing_order;

@@ -5,15 +5,15 @@ pub mod array_literal;
 pub mod ast;
 pub mod column_type;
 pub mod extend;
+pub mod field_type_rules;
 pub mod message;
 mod parser;
 pub mod transform_name;
-pub mod types;
 mod utils;
 
 pub use column_type::ColumnType;
 pub use parser::{
     form_field::form_field_to_field_def,
-    pk::{pk_alias, with_project_pk},
+    keys::project_pk::{pk_alias, with_project_pk},
 };
 pub use transform_name::{camel_case, pascal_case, snake_case};

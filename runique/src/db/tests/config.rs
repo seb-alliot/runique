@@ -1,6 +1,7 @@
 use super::*;
 use sea_orm::RuntimeErr;
 
+#[cfg(feature = "sqlite")]
 use crate::db::url::sqlite_file_address;
 
 #[test]

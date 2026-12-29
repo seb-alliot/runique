@@ -24,8 +24,8 @@ use written::{list as listed, written};
 use super::*;
 use crate::migration::utils::{
     Direction,
+    database::mysql_indexes::take_back_lent_indexes,
     given_values::{GivenValue, with_given_values},
-    mysql_indexes::take_back_lent_indexes,
 };
 
 /// The module of an entity, and its `model!{}`.

@@ -6,7 +6,7 @@
 Lit `runique/runique_i18n/src/locales/en/` et réécrit
 `runique/runique_i18n/src/keys/` : un dossier par dossier de `locales/en/`
 (`framework/`, `admin/`, `cli/`, `crates/`), un fichier par sujet, un module par section,
-une constante par clé, et la liste `ALL`. À lancer après avoir ajouté, retiré
+une constante par clé, et la liste `ALL` (`all_keys.rs`). À lancer après avoir ajouté, retiré
 ou renommé une clé dans les fichiers de traduction, puis `cargo fmt --all`.
 
 Les fichiers anglais font foi : le script ne lit jamais le Rust qu'il a écrit.
@@ -84,7 +84,7 @@ def main():
         node[name] = key
 
     KEYS.mkdir(exist_ok=True)
-    wanted = {"mod.rs"}
+    wanted = {"mod.rs", "all_keys.rs"}
     for subject, node in modules.items():
         if subject not in folders:
             wanted.add(f"{subject}.rs")
@@ -124,13 +124,18 @@ def main():
         "//! of that file. Written from the English files by `scripts/i18n_keys.py`;\n"
         "//! the `key_parity` test holds both lists to each other.\n"
     )
-    mods = "".join(f"pub mod {subject};\n" for subject in sorted(modules))
+    mods = "".join(
+        f"{'' if name == 'all_keys' else 'pub '}mod {name};\n" for name in sorted([*modules, "all_keys"])
+    )
     every = "".join(
-        "    self::" + "::".join(key.split(".")[:-1]) + "::" + const_name(key.split(".")[-1]) + ",\n"
+        "    super::" + "::".join(key.split(".")[:-1]) + "::" + const_name(key.split(".")[-1]) + ",\n"
         for key in keys
     )
-    (KEYS / "mod.rs").write_text(
-        f"{header}{mods}\n/// Every key, sorted.\npub const ALL: &[&str] = &[\n{every}];\n", encoding="utf-8"
+    (KEYS / "mod.rs").write_text(f"{header}{mods}\npub use all_keys::ALL;\n", encoding="utf-8")
+    (KEYS / "all_keys.rs").write_text(
+        "//! The list of every key, for the tests that go through them.\n\n"
+        f"/// Every key, sorted.\npub const ALL: &[&str] = &[\n{every}];\n",
+        encoding="utf-8",
     )
     print(f"{len(keys)} clés, {len(modules)} sujets : {KEYS.relative_to(ROOT)}")
 

@@ -1,5 +1,6 @@
 //! Keys of `crates.dsl`.
 pub mod error {
+    pub const ARRAY_ENUM_NOT_TEXT: &str = "crates.dsl.error.array_enum_not_text";
     pub const ATTRIBUTE_INVALID_FOR_TYPE: &str = "crates.dsl.error.attribute_invalid_for_type";
     pub const AUTO_NOW_NULLABLE: &str = "crates.dsl.error.auto_now_nullable";
     pub const BELONGS_TO_COLUMN_COUNT: &str = "crates.dsl.error.belongs_to_column_count";
@@ -8,9 +9,9 @@ pub mod error {
     pub const BELONGS_TO_NEEDS_TO: &str = "crates.dsl.error.belongs_to_needs_to";
     pub const BELONGS_TO_SET_NULL_NOT_NULLABLE: &str =
         "crates.dsl.error.belongs_to_set_null_not_nullable";
-    pub const BELONGS_TO_TOO_MANY_ACTIONS: &str = "crates.dsl.error.belongs_to_too_many_actions";
     pub const BELONGS_TO_TO_WITH_ONE_COLUMN: &str =
         "crates.dsl.error.belongs_to_to_with_one_column";
+    pub const BELONGS_TO_TOO_MANY_ACTIONS: &str = "crates.dsl.error.belongs_to_too_many_actions";
     pub const BELONGS_TO_UNKNOWN_FIELD: &str = "crates.dsl.error.belongs_to_unknown_field";
     pub const BOOL_REQUIRED_DEFAULT_TRUE: &str = "crates.dsl.error.bool_required_default_true";
     pub const COLUMN_DUPLICATE: &str = "crates.dsl.error.column_duplicate";
@@ -28,6 +29,7 @@ pub mod error {
     pub const ENUM_INT_VALUE_MISSING: &str = "crates.dsl.error.enum_int_value_missing";
     pub const ENUM_NO_VARIANTS: &str = "crates.dsl.error.enum_no_variants";
     pub const ENUM_STRING_DEPRECATED: &str = "crates.dsl.error.enum_string_deprecated";
+    pub const ENUM_TYPE_NAME_INT: &str = "crates.dsl.error.enum_type_name_int";
     pub const ENUM_VALUE_REUSED: &str = "crates.dsl.error.enum_value_reused";
     pub const ENUM_VARIANT_DUPLICATE: &str = "crates.dsl.error.enum_variant_duplicate";
     pub const EXPECTED_AS: &str = "crates.dsl.error.expected_as";
@@ -47,11 +49,9 @@ pub mod error {
     pub const FRAMEWORK_TABLE_RENAME: &str = "crates.dsl.error.framework_table_rename";
     pub const INVALID_CHANGED_FROM: &str = "crates.dsl.error.invalid_changed_from";
     pub const INVALID_COLUMN_NAME: &str = "crates.dsl.error.invalid_column_name";
+    pub const INVALID_ENUM_TYPE_NAME: &str = "crates.dsl.error.invalid_enum_type_name";
     pub const INVALID_INDEX_NAME: &str = "crates.dsl.error.invalid_index_name";
     pub const INVALID_KEY_NAME: &str = "crates.dsl.error.invalid_key_name";
-    pub const INVALID_ENUM_TYPE_NAME: &str = "crates.dsl.error.invalid_enum_type_name";
-    pub const ENUM_TYPE_NAME_INT: &str = "crates.dsl.error.enum_type_name_int";
-    pub const ARRAY_ENUM_NOT_TEXT: &str = "crates.dsl.error.array_enum_not_text";
     pub const INVALID_TABLE_NAME: &str = "crates.dsl.error.invalid_table_name";
     pub const LIST_ATTRIBUTE_INVALID: &str = "crates.dsl.error.list_attribute_invalid";
     pub const LIST_FIELD_RESERVED_NAME: &str = "crates.dsl.error.list_field_reserved_name";

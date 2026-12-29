@@ -2,7 +2,7 @@ use std::io;
 
 use crate::{
     action::{create, modify, rollback},
-    struct_atomic::{ActionAtomic, AtomicStep, ItemsPath},
+    batch::batch_items::{ActionAtomic, AtomicStep, ItemsPath},
 };
 
 /// The temp file is written, `path` does not hold the new content yet.

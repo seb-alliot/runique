@@ -1,8 +1,8 @@
 use std::io;
 
 use crate::{
+    batch::batch_items::{AtomicStep, ItemsPath},
     disk,
-    struct_atomic::{AtomicStep, ItemsPath},
 };
 
 /// Removes the temp file: `path` was never touched.

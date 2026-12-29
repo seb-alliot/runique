@@ -4,7 +4,7 @@ use sea_query::{Alias, Index};
 
 use crate::migration::{
     runtime::engine::backend,
-    utils::mysql_indexes::{columns_of, lend_one_to_the_key},
+    utils::database::mysql_indexes::{columns_of, lend_one_to_the_key},
 };
 
 /// Drops the index `name` of `table`.

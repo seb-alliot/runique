@@ -1,10 +1,10 @@
 //! Keys of `cli.makemigrations`.
 pub mod error {
     pub const APPLIED_UNKNOWN: &str = "cli.makemigrations.error.applied_unknown";
-    pub const BELONGS_TO_COLUMNS_NOT_UNIQUE: &str =
-        "cli.makemigrations.error.belongs_to_columns_not_unique";
     pub const BELONGS_TO_COLUMN_UNKNOWN: &str =
         "cli.makemigrations.error.belongs_to_column_unknown";
+    pub const BELONGS_TO_COLUMNS_NOT_UNIQUE: &str =
+        "cli.makemigrations.error.belongs_to_columns_not_unique";
     pub const BELONGS_TO_SEVERAL_FIELDS_KEY: &str =
         "cli.makemigrations.error.belongs_to_several_fields_key";
     pub const BELONGS_TO_UNKNOWN: &str = "cli.makemigrations.error.belongs_to_unknown";

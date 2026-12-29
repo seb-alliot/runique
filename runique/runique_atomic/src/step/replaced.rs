@@ -2,7 +2,7 @@ use std::io;
 
 use crate::{
     action::rollback,
-    struct_atomic::{ActionAtomic, AtomicStep, ItemsPath},
+    batch::batch_items::{ActionAtomic, AtomicStep, ItemsPath},
 };
 
 pub(crate) fn run(action: &ActionAtomic, item: &ItemsPath) -> io::Result<AtomicStep> {

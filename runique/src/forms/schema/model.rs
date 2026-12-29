@@ -71,7 +71,7 @@ impl ModelSchema {
     /// never sent back), an integer column an integer field. Every field of a
     /// column also gets that column's type.
     pub fn enforce_limits(&self, form: &mut Forms) {
-        use runique_dsl::types::Widget;
+        use runique_dsl::field_type_rules::Widget;
 
         let columns = self.columns_to_fill();
         for col in columns.iter().filter(|c| !c.ignored) {

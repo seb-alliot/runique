@@ -4,5 +4,5 @@ pub(crate) use runique_atomic::{AtomicBuilder, SourceItems, remove};
 
 #[cfg(all(test, feature = "sqlite"))]
 pub(crate) mod tests {
-    pub(crate) use runique_atomic::support::TempDir;
+    pub(crate) use runique_atomic::test_support::TempDir;
 }

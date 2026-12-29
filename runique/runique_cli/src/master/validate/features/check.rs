@@ -8,7 +8,7 @@ use runique_i18n::tf;
 
 use crate::{
     db::DatabaseEngine,
-    utils::{Refusal, init_migrate::Engine},
+    utils::{Refusal, migration_crate::Engine},
 };
 
 /// Refuses an engine the project is not compiled for: `engine` is the one of

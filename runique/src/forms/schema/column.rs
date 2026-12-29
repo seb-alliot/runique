@@ -194,10 +194,10 @@ impl ColumnDef {
         tf.max_length(current.map_or(max_model, |f| max_model.min(f)), "")
     }
 
-    /// The form field for a DSL type (`runique_dsl::types`), with the bounds
+    /// The form field for a DSL type (`runique_dsl::field_type_rules`), with the bounds
     /// declared on the column.
-    fn widget_field(&self, widget: runique_dsl::types::Widget) -> GenericField {
-        use runique_dsl::types::Widget;
+    fn widget_field(&self, widget: runique_dsl::field_type_rules::Widget) -> GenericField {
+        use runique_dsl::field_type_rules::Widget;
 
         use crate::forms::{
             config::field_config::NumericConfig,

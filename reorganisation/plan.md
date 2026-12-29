@@ -28,6 +28,9 @@ Clippy : tout le dépôt sauf demo-app et sa migration, toutes les cibles, featu
 - `security/` (validé par le mainteneur) : tout ce qui protège un site y est, par thème : `csrf/`, `headers/`, `hosts/`, `abuse/`, `html/`, `password/`, et `session_cipher`. `middleware/security/` disparaît. En plus de la répartition validée : `csrf/refusal`, le log d'une requête refusée. Les réglages restent dans `config/server/`.
 - `middleware/` garde `dev`, `engine`, `errors`, `lang`, `session`.
 - `row/` devient `utils/` (décision du mainteneur) : les fonctions qui lisent la clé et les champs d'une ligne.
+- Crates sœurs (`derive_form`, `runique_dsl`, `runique_i18n`, `runique_atomic`, `runique_cli`), répartition validée par le mainteneur : rangées le 2026-12-29, déplacements seulement. Chaque fonction, type et test a été comparé avec l'original : seuls des chemins diffèrent. **Tests pas lancés.**
+  - Migration (`runique_cli`) : les dossiers `collect_data`, `treat`, `validate`, `apply` restent, ainsi que `migration/data/` et `migration/tests/cases/`. Nouveaux groupes : `builder_data/read/treat/{model_tables, snapshot_tables, syntax_tree, enums, column_lengths}`, `builder_data/read/collect_data/snapshots/{snapshot_paths, read_snapshots}`, `orchestrator/treat/build/{file_names, generated_files, file_text}`, `utils/{couples, generated_modules, renames, database}`, `up/apply/migration_subject`. Les tests des commandes sont dans `migration/tests/commands/`.
+  - `migration::runtime` et `migration::types`, appelés par les migrations déjà générées, gardent leurs chemins.
 - Étape 7 : une différence visible. Sans la feature `orm`, le serveur HTTP affiche maintenant la ligne « arrêter » au démarrage, comme le serveur HTTPS le faisait déjà.
 
 ## Contraintes
@@ -298,5 +301,10 @@ Nouvelle fonctionnalité, séparée de la réorganisation : rien à coder avant 
 | Rangement | `runique::row::PkOf` | `runique::utils::PkOf` |
 | Rangement | `runique::config::server::{limits, LimitsConfig}`, champ `config.server.limits` | `runique::config::server::{request_size, RequestSizeConfig}`, champ `config.server.request_size` (variables `RUNIQUE_MAX_*` inchangées) |
 | 6 | `runique::forms::fields::file::{AllowedExtensions, FileSize, FileUploadConfig, IntoUploadPath}` | `runique::forms::fields::upload::*` (`runique::forms::fields::*` et le prelude restent) |
+| Crates sœurs | `runique_dsl::types` | `runique_dsl::field_type_rules` |
+| Crates sœurs | `runique_i18n::switch_lang` | `runique_i18n::language` (`runique_i18n::{t, tf, Lang, …}` reste) |
+| Crates sœurs | `runique_i18n::project` | `runique_i18n::project_locales` (`runique_i18n::{load_project, …}` reste) |
+| Crates sœurs | `runique_atomic::support` (feature `test-support`) | `runique_atomic::test_support` |
+| Crates sœurs | `runique_cli::migration::utils::{markers, module_target}` | `runique_cli::migration::utils::generated_modules::{markers, module_target}` |
 
 demo-app : ses imports suivent ces nouveaux chemins depuis le 2026-12-29 (`src/admin.rs`, `src/csp.rs`, `src/runique_test/form_save.rs`), à la demande du mainteneur.

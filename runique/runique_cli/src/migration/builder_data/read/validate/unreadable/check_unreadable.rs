@@ -1,0 +1,28 @@
+//! What could not be read is refused.
+use anyhow::Result;
+
+use super::{validate_files, validate_models};
+use crate::migration::builder_data::read::{ReadState, treat::TreatRead};
+
+pub(in crate::migration::builder_data::read) struct ValidateUnreadable {
+    pub(in crate::migration::builder_data::read) state: ReadState,
+}
+
+impl TreatRead {
+    /// Refuses what the reading could not read, by the first reason it
+    /// noted, then an enum declared twice, a `belongs_to` whose target is no
+    /// model, and two models of one table.
+    pub(in crate::migration::builder_data::read) fn validate_unreadable(
+        self,
+        entities_path: &str,
+    ) -> Result<ValidateUnreadable> {
+        validate_files(self.unreadable)?;
+        validate_models(
+            &self.state.models,
+            &self.state.paused,
+            &self.checks,
+            entities_path,
+        )?;
+        Ok(ValidateUnreadable { state: self.state })
+    }
+}

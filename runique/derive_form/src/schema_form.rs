@@ -10,6 +10,8 @@ use syn::{
     punctuated::Punctuated,
 };
 
+use crate::model::pascal_ident::ident_pascal;
+
 // ─── Attributes parsed from #[form(schema = ..., fields = [...] | fields = All | exclude = [...])] ───
 
 /// Which columns the form takes: listed, all of them, or all but some. One of
@@ -107,7 +109,7 @@ pub(crate) fn model_schema(attr: TokenStream, item: TokenStream) -> TokenStream 
     // Each name a column of the entity, checked by the compiler: the error
     // lands on the name, not on a panic the first time the form is used.
     let checks = fields.iter().chain(exclude.iter()).flatten().map(|field| {
-        let mut variant = crate::model::utils::ident_pascal(field);
+        let mut variant = ident_pascal(field);
         variant.set_span(field.span());
         quote_spanned! { field.span()=> let _ = #schema_path::Column::#variant; }
     });

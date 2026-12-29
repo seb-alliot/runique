@@ -7,7 +7,10 @@ use syn::{
     punctuated::Punctuated,
 };
 
-use super::{fk::parse_fk_action, pk::KEY_FIELDS, sql_identifier::validate_key_name};
+use super::{
+    keys::{foreign_key_action::parse_fk_action, several_fields::KEY_FIELDS},
+    sql_identifier::validate_key_name,
+};
 use crate::{
     ast::{FkAction, RelationDef},
     message::say,

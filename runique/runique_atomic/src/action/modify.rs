@@ -1,8 +1,8 @@
 use std::{fs, io};
 
 use crate::{
+    batch::batch_items::{AtomicStep, ItemsPath, SourceItems},
     disk,
-    struct_atomic::{AtomicStep, ItemsPath, SourceItems},
 };
 
 /// Puts the new content at `path`. If a file was there, it is kept at `backup_path`.

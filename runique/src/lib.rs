@@ -73,7 +73,7 @@ pub(crate) mod test_support;
 pub mod translation {
     pub use runique_i18n::{
         Lang, LangId, current_lang, keys,
-        project::{LanguageReport, LocaleError, ProjectReport, load_project, project_dir},
+        project_locales::{LanguageReport, LocaleError, ProjectReport, load_project, project_dir},
         t, tf, with_lang,
     };
 }

@@ -2,7 +2,7 @@ use std::io;
 
 use crate::{
     action::rollback,
-    struct_atomic::{ActionAtomic, AtomicStep, ItemsPath},
+    batch::batch_items::{ActionAtomic, AtomicStep, ItemsPath},
 };
 
 /// The file is at `path`, and nothing was there before.
