@@ -60,11 +60,6 @@ pub async fn security_headers_middleware(
     headers.insert(X_FRAME_OPTIONS, HeaderValue::from_static("DENY"));
 
     headers.insert(
-        "x-xss-protection",
-        HeaderValue::from_static("1; mode=block"),
-    );
-
-    headers.insert(
         REFERRER_POLICY,
         HeaderValue::from_static("strict-origin-when-cross-origin"),
     );
@@ -75,20 +70,25 @@ pub async fn security_headers_middleware(
         headers.insert("permissions-policy", value);
     }
 
-    headers.insert(
-        "cross-origin-embedder-policy",
-        HeaderValue::from_static("require-corp"),
-    );
-
-    headers.insert(
-        "cross-origin-opener-policy",
-        HeaderValue::from_static("same-origin"),
-    );
-
-    headers.insert(
-        "cross-origin-resource-policy",
-        HeaderValue::from_static("same-origin"),
-    );
+    // Cross-Origin-* headers, each configurable; a policy left Off is not sent.
+    if let Some(value) = server.headers.embedder_policy.header_value() {
+        headers.insert(
+            "cross-origin-embedder-policy",
+            HeaderValue::from_static(value),
+        );
+    }
+    if let Some(value) = server.headers.opener_policy.header_value() {
+        headers.insert(
+            "cross-origin-opener-policy",
+            HeaderValue::from_static(value),
+        );
+    }
+    if let Some(value) = server.headers.resource_policy.header_value() {
+        headers.insert(
+            "cross-origin-resource-policy",
+            HeaderValue::from_static(value),
+        );
+    }
 
     // HSTS only when Runique actually serves HTTPS (ACME / enforce_https):
     // sending it over plain HTTP is useless (ignored) and risky (one-year HTTPS lock-in).

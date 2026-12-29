@@ -1,7 +1,9 @@
 //! `HeadersConfig`: the security headers of the responses.
 use serde::{Deserialize, Serialize};
 
-use super::{CorsConfig, PermissionsPolicy, SecurityPolicy};
+use super::{
+    CorsConfig, EmbedderPolicy, OpenerPolicy, PermissionsPolicy, ResourcePolicy, SecurityPolicy,
+};
 use crate::{
     errors::types::build_error::BuildError,
     translation::{t, tf},
@@ -19,6 +21,15 @@ pub struct HeadersConfig {
     /// The other sites whose scripts may read the answers (CORS), set with
     /// `.with_cors()`. `None`: no other site.
     pub cross_origin: Option<CorsConfig>,
+    /// `Cross-Origin-Embedder-Policy`, set with `.with_embedder_policy()`.
+    /// Default `Off`: the header is not sent.
+    pub embedder_policy: EmbedderPolicy,
+    /// `Cross-Origin-Opener-Policy`, set with `.with_opener_policy()`.
+    /// Default `same-origin`.
+    pub opener_policy: OpenerPolicy,
+    /// `Cross-Origin-Resource-Policy`, set with `.with_resource_policy()`.
+    /// Default `same-origin`.
+    pub resource_policy: ResourcePolicy,
     /// CSP items set to opposite values in the same posture (e.g.
     /// `images.data(true).data(false)`). Recorded by `.with_csp()` and
     /// turned into a `BuildError` at startup. Never serialized.

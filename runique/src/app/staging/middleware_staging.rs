@@ -6,7 +6,10 @@ use crate::config::server::{
     ServerConfig, SessionCookie,
     delivery::CompressionConfig,
     domains::{HostConfig, TrustedProxiesConfig},
-    headers::{CorsConfig, CspConfig, PermissionsPolicyConfig},
+    headers::{
+        CorsConfig, CspConfig, EmbedderPolicy, OpenerPolicy, PermissionsPolicyConfig,
+        ResourcePolicy,
+    },
 };
 
 // ─── Internal type aliases ────────────────────────────────────────────────────
@@ -431,6 +434,32 @@ impl MiddlewareStaging {
         f: impl FnOnce(PermissionsPolicyConfig) -> PermissionsPolicyConfig,
     ) -> Self {
         self.server.headers.permissions_policy = f(PermissionsPolicyConfig::default()).build();
+        self
+    }
+
+    // ═══════════════════════════════════════════════════
+    // Cross-Origin-* headers (COEP / COOP / CORP)
+    // ═══════════════════════════════════════════════════
+
+    /// Sets the `Cross-Origin-Embedder-Policy` header.
+    ///
+    /// Default `EmbedderPolicy::Off` (header not sent). `RequireCorp` only
+    /// serves cross-origin isolation (`SharedArrayBuffer`) and blocks every
+    /// cross-origin resource that does not opt in, so it stays opt-in.
+    pub fn with_embedder_policy(mut self, policy: EmbedderPolicy) -> Self {
+        self.server.headers.embedder_policy = policy;
+        self
+    }
+
+    /// Sets the `Cross-Origin-Opener-Policy` header. Default `SameOrigin`.
+    pub fn with_opener_policy(mut self, policy: OpenerPolicy) -> Self {
+        self.server.headers.opener_policy = policy;
+        self
+    }
+
+    /// Sets the `Cross-Origin-Resource-Policy` header. Default `SameOrigin`.
+    pub fn with_resource_policy(mut self, policy: ResourcePolicy) -> Self {
+        self.server.headers.resource_policy = policy;
         self
     }
 

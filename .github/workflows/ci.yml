@@ -52,7 +52,7 @@ jobs:
       # sont actives) — --all-features les active toutes les deux à la fois, donc le
       # sweep principal les exclut ici et chacune est testée séparément juste après.
       - name: Run clippy
-        run: cargo clippy --all-targets --features orm,sqlite,postgres,mysql,all-databases,acme,admin,test-utils -- -D warnings
+        run: cargo clippy --all-targets --features orm,sqlite,postgres,mysql,all-databases,acme,admin,test-utils,subprocess -- -D warnings
 
       # working-directory: runique — le framework seul, avec ce type de clé. demo-app
       # est compilée et testée avec chaque type de clé dans son propre job (`demo`).
@@ -84,7 +84,7 @@ jobs:
           # (`demo`): one build of it per engine. From `runique/` like the
           # others: cargo only reads `runique/.cargo/config.toml` from there.
           - name: all features
-            features: orm,sqlite,postgres,mysql,all-databases,acme,admin,test-utils
+            features: orm,sqlite,postgres,mysql,all-databases,acme,admin,test-utils,subprocess
             workspace: true
             dir: runique
           # From `runique/`, the framework alone: demo-app has its own job per

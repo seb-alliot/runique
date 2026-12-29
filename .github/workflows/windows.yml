@@ -56,5 +56,5 @@ jobs:
       # The features are quoted: PowerShell reads a bare `a,b` as a list.
       # From `runique/`: cargo only reads `runique/.cargo/config.toml` from there.
       - name: Run tests
-        run: cargo test --workspace --exclude demo-app --exclude migration --no-fail-fast --features "orm,sqlite,postgres,mysql,all-databases,acme,admin,test-utils"
+        run: cargo test --workspace --exclude demo-app --exclude migration --no-fail-fast --features "orm,sqlite,postgres,mysql,all-databases,acme,admin,test-utils,subprocess"
         working-directory: runique

@@ -244,8 +244,9 @@ pub mod prelude {
                 delivery::CompressionConfig,
                 domains::{HostConfig, HostPolicy, TrustedProxies, TrustedProxiesConfig},
                 headers::{
-                    CorsConfig, CspConfig, HTMX_STYLE_HASHES, PermissionValue, PermissionsPolicy,
-                    PermissionsPolicyConfig, SecurityPolicy,
+                    CorsConfig, CspConfig, EmbedderPolicy, HTMX_STYLE_HASHES, OpenerPolicy,
+                    PermissionValue, PermissionsPolicy, PermissionsPolicyConfig, ResourcePolicy,
+                    SecurityPolicy,
                 },
             },
         },
