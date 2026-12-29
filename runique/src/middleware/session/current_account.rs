@@ -72,7 +72,7 @@ pub(crate) async fn auth_middleware(mut req: Request<Body>, next: Next) -> Respo
             // The database didn't answer: that says nothing about the account.
             // Its session is left as it is, and the request waits for better.
             Err(error) => {
-                crate::log::auth::account_not_read(id, &error);
+                crate::log::auth::account_not_read(&id, &error);
                 return StatusCode::SERVICE_UNAVAILABLE.into_response();
             }
         };

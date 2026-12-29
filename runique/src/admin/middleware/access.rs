@@ -108,7 +108,7 @@ pub(crate) async fn load_admin_user(
         }
         // The account is gone or may no longer sign in: its session ends.
         None => {
-            crate::log::admin::account_gone(account.user_id);
+            crate::log::admin::account_gone(&account.user_id);
             let db_store = account.engine.sessions.database.clone();
             // Logged, not fatal: the account is read again on every request and
             // refused here each time, so a row that survives grants nothing.
@@ -190,7 +190,7 @@ async fn fresh_user(
 /// The answer to a request whose account could not be read: its session is
 /// left open, the page asks to come back.
 fn account_not_read(user_id: Pk, error: &DbErr) -> Response {
-    crate::log::admin::account_not_read(user_id, error);
+    crate::log::admin::account_not_read(&user_id, error);
     axum::http::StatusCode::SERVICE_UNAVAILABLE.into_response()
 }
 

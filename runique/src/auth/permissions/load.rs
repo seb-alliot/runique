@@ -112,7 +112,7 @@ async fn groups_and_grid<C: ConnectionTrait>(
         Ok(rows) => rows,
         Err(e) => {
             crate::log::auth::rights_not_loaded(
-                user_id,
+                &user_id,
                 &e,
                 crate::translation::t(runique_i18n::keys::framework::auth::label::LOADING_GROUPS),
             );
@@ -144,7 +144,7 @@ async fn groups_and_grid<C: ConnectionTrait>(
         Ok(rights) => rights,
         Err(e) => {
             crate::log::auth::rights_not_loaded(
-                user_id,
+                &user_id,
                 &e,
                 crate::translation::t(runique_i18n::keys::framework::auth::label::LOADING_RIGHTS),
             );
@@ -208,7 +208,7 @@ pub async fn load_account_rights<C: ConnectionTrait>(db: &C, user_id: Pk) -> Vec
     {
         Ok(rows) => assemble(&rows),
         Err(e) => {
-            crate::log::auth::account_rights_not_loaded(user_id, &e);
+            crate::log::auth::account_rights_not_loaded(&user_id, &e);
             Vec::new()
         }
     }

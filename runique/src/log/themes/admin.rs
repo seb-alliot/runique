@@ -67,8 +67,8 @@ messages! {
     fn write(resource, %outcome) [admin.crud] => keys::admin::log::WRITE;
     fn access(%path, user, ?rank, is_staff, granted) [admin.auth] => keys::admin::log::ADMIN_ACCESS_GATE;
     fn no_admin_access(%user) [admin.auth] => keys::admin::log::ADMIN_REFUSED_NO_ADMIN_ACCESS_SENT;
-    fn account_gone(%user_id) [admin.auth] => keys::admin::log::ADMIN_ACCOUNT_GONE_INACTIVE_SESSION_CLOSED;
-    fn account_not_read(%user_id, %error) [WARN] => keys::framework::auth::log::ADMIN_ACCOUNT_NOT_READ;
+    fn account_gone(%&user_id) [admin.auth] => keys::admin::log::ADMIN_ACCOUNT_GONE_INACTIVE_SESSION_CLOSED;
+    fn account_not_read(%&user_id, %error) [WARN] => keys::framework::auth::log::ADMIN_ACCOUNT_NOT_READ;
     fn declared_route_refused(%user) [admin.auth] => keys::admin::log::DECLARED_ADMIN_ROUTE_REFUSED_NO_ADMIN;
     fn account_groups_write_failed(%error) [ERROR] => keys::admin::log::ACCOUNT_GROUPS_WRITE_FAILED;
     fn reset_link_not_sent_without_mailer() [WARN] => keys::admin::log::ADMIN_LINK_NOT_SENT_MAILER_CONFIGURATION;

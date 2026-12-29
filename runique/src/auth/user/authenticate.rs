@@ -204,7 +204,7 @@ async fn rehash_if_outdated(db: &ADb, mut user: Model, password: &str) -> Model 
     let rehashed = match on_blocking_thread(move || crate::security::password::hash(&typed)).await {
         Ok(rehashed) => rehashed,
         Err(e) => {
-            crate::log::auth::password_rehash_failed(user.id, &e);
+            crate::log::auth::password_rehash_failed(&user.id, &e);
             return user;
         }
     };
@@ -218,7 +218,7 @@ async fn rehash_if_outdated(db: &ADb, mut user: Model, password: &str) -> Model 
     match replaced {
         Ok(result) if result.rows_affected == 1 => user.password = rehashed,
         Ok(_) => {}
-        Err(e) => crate::log::auth::rehashed_password_not_saved(user.id, &e),
+        Err(e) => crate::log::auth::rehashed_password_not_saved(&user.id, &e),
     }
     user
 }

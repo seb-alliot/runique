@@ -41,7 +41,7 @@ pub async fn generate(db: &ADb, user_id: Pk, ttl: Duration) -> Result<String, Db
         .exec(db)
         .await
     {
-        crate::log::auth::reset_token_cleanup_failed(user_id, &e);
+        crate::log::auth::reset_token_cleanup_failed(&user_id, &e);
     }
 
     let model = entity::ActiveModel {

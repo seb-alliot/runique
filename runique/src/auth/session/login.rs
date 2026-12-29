@@ -109,7 +109,7 @@ pub async fn login(
     }
 
     crate::log::auth::signed_in(
-        user_id,
+        &user_id,
         username,
         is_superuser,
         exclusive,
@@ -155,7 +155,7 @@ async fn persist_login(
     session.save().await?;
 
     let Some(cookie_id) = session.id().map(|id| id.to_string()) else {
-        crate::log::session::session_id_unavailable(user_id);
+        crate::log::session::session_id_unavailable(&user_id);
         return Ok(());
     };
     let session_id = uuid::Uuid::new_v4().to_string();

@@ -53,7 +53,7 @@ messages! {
     fn signed_in_duration_set_twice() [WARN] => keys::framework::session::log::AUTH_SESSION_TTL_SET_RACED_BUILD;
     fn signed_in_duration_already_set(existing, attempted) [WARN] => keys::framework::session::log::AUTH_SESSION_TTL_ALREADY_SET_DIFFERENT;
     fn account_not_read(?error) [session.store] => keys::framework::session::log::READ_ACCOUNT;
-    fn session_id_unavailable(%user_id) [WARN] => keys::framework::session::log::SESSION_ID_UNAVAILABLE;
+    fn session_id_unavailable(%&user_id) [WARN] => keys::framework::session::log::SESSION_ID_UNAVAILABLE;
     fn session_not_saved(?error) [session.store or WARN] => keys::framework::session::log::PERSIST_TO_DB;
     fn other_sessions_not_closed(?error) [session.exclusive_login or WARN] => keys::framework::session::log::INVALIDATE_OTHERS_EXCLUSIVE;
     fn refused_login_row_not_deleted(?error) [session.store or WARN] => keys::framework::session::log::DELETE_REFUSED_EXCLUSIVE_ROW;
@@ -68,7 +68,7 @@ messages! {
     fn low_watermark_reached({freed}) [session.store] => keys::framework::session::log::LOW_WATERMARK_BYTES_FREED_EXPIRED_ANONYMOUS;
     fn store_full({size}) [session.store] => keys::framework::session::log::SESSION_STORE_SATURATED_BYTES_NEW_SESSION;
     fn large_record({size}) [session.store] => keys::framework::session::log::LARGE_SESSION_RECORD_BYTES_AVOID_STORING;
-    fn other_sessions_closed(%user_id, {freed}, {account}) [session.exclusive_login] => keys::framework::session::log::EXCLUSIVE_LOGIN_SESSION_S_INVALIDATED_USER;
+    fn other_sessions_closed(%&user_id, {freed}, {&account}) [session.exclusive_login] => keys::framework::session::log::EXCLUSIVE_LOGIN_SESSION_S_INVALIDATED_USER;
     fn other_rows_not_deleted(?error) [session.exclusive_login] => keys::framework::session::log::INVALIDATE_OTHERS_EXCLUSIVE;
     fn user_not_decoded_from_memory(?error) [session.store] => keys::framework::session::log::DECODE_USER_MEMORY;
     fn validity_check_failed({error}) [session.store] => keys::framework::session::log::SESSION_DB_VALIDITY_CHECK_FAILED_MEMORY;

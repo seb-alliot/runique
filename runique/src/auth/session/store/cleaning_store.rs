@@ -690,7 +690,7 @@ impl SessionStore for CleaningMemoryStore {
                 });
                 if freed > 0 {
                     self.size_bytes.fetch_sub(freed, Ordering::Relaxed);
-                    crate::log::session::other_sessions_closed(user_id, freed, user_id);
+                    crate::log::session::other_sessions_closed(&user_id, freed, &user_id);
                 }
 
                 // Collect params for DB-level invalidation (executed after lock release).

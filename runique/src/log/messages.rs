@@ -11,7 +11,9 @@
 //!
 //! A parameter is a field of the line, written as `tracing` does: `%name` with
 //! `Display`, `?name` with `Debug`, `name` as the number, boolean or text it
-//! is. `{name}` fills a `{}` of the message instead.
+//! is. `{name}` fills a `{}` of the message instead. `%&name` and `{&name}` take
+//! a reference: a primary key is written so, since it is a `String` with
+//! `pk-string`, which a call by value would move.
 //!
 //! In brackets, when the line is written:
 //! - `[admin.list]`: when that channel is on, at its level;
@@ -63,6 +65,12 @@ macro_rules! messages {
 /// One function of `messages!`: its parameters are read one by one into the
 /// three groups `(parameters) (fields) (values of the message)`.
 macro_rules! message {
+    ($head:tt $level:tt $key:tt ($($p:tt)*) ($($f:tt)*) $v:tt % & $name:ident $(, $($rest:tt)*)?) => {
+        $crate::log::messages::message! {
+            $head $level $key
+            ($($p)* $name: &impl ::std::fmt::Display,) ($($f)* $name = %$name,) $v $($($rest)*)?
+        }
+    };
     ($head:tt $level:tt $key:tt ($($p:tt)*) ($($f:tt)*) $v:tt % $name:ident $(, $($rest:tt)*)?) => {
         $crate::log::messages::message! {
             $head $level $key
@@ -79,6 +87,12 @@ macro_rules! message {
         $crate::log::messages::message! {
             $head $level $key
             ($($p)* $name: impl ::tracing::Value,) ($($f)* $name = $name,) $v $($($rest)*)?
+        }
+    };
+    ($head:tt $level:tt $key:tt ($($p:tt)*) $f:tt ($($v:tt)*) {& $name:ident} $(, $($rest:tt)*)?) => {
+        $crate::log::messages::message! {
+            $head $level $key
+            ($($p)* $name: &impl ::std::fmt::Display,) $f ($($v)* $name,) $($($rest)*)?
         }
     };
     ($head:tt $level:tt $key:tt ($($p:tt)*) $f:tt ($($v:tt)*) {$name:ident} $(, $($rest:tt)*)?) => {
