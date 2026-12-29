@@ -9,7 +9,7 @@ Sources :
 [`admin/builder/`](../../../runique/src/admin/builder/),
 [`admin/router/`](../../../runique/src/admin/router/),
 [`auth/gate/`](../../../runique/src/auth/gate/),
-[`auth/meta.rs`](../../../runique/src/auth/meta.rs),
+[`auth/model_meta.rs`](../../../runique/src/auth/model_meta.rs),
 [`auth/permissions/`](../../../runique/src/auth/permissions/)
 
 ## Vue d'ensemble
@@ -36,7 +36,6 @@ classDiagram
         ~navigation(user, order) Vec~NavEntry~
         ~history_scopes(db, user) Vec~HistoryScope~
         ~check() Vec~String~
-        ~model_templates() / override_view / overridden_path
     }
     class ModelAdmin~E, F~ {
         +ListConfig~E~ list
@@ -213,7 +212,7 @@ Niveaux, dans l'ordre (tout « non » → même `Refusal`) :
    d'en déclarer : voir **A7** dans [anomalies.md](../../anomalies.md).
 
 Lire une ressource demande une colonne lisible : `authorize_list` / `authorize_view`
-appellent `readable_columns` (`gate/check.rs`), qui refuse (`NoReadableColumn`) quand aucune
+appellent `readable_columns` (`gate/decision/check.rs`), qui refuse (`NoReadableColumn`) quand aucune
 colonne hors clé n'est lisible — « a page of bare keys shows nothing ». Un droit `can_read`
 posé au **niveau table sans aucune colonne** cochée donne donc une liste **refusée** : la
 ressource reste dans la nav (`visible_to` passe sur le droit table), mais la liste et le détail
@@ -292,7 +291,7 @@ classDiagram
         +list / detail / create / edit / delete
         +bulk / rank / reset_password
         +rights / group_select / groups / transfer
-        +history / history_entry / toggle_template
+        +history / history_entry
         +list_of(key) / detail_of(site,key,id) / groups_of / history_entry_of
     }
     class AdminState {

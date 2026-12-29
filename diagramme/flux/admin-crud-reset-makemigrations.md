@@ -96,7 +96,7 @@ Au plus une page de lignes ; tout ou rien via le gate.
 Déclenchable depuis le flux public forgot/reset et depuis l'admin
 (`ResetPassword` : droit `update` sur les comptes + compte cible de rang
 strictement inférieur, tenu dans le `WHERE`).
-[`auth/password.rs`](../../runique/src/auth/password.rs)
+[`auth/password/mod.rs`](../../runique/src/auth/password/mod.rs)
 
 ```mermaid
 sequenceDiagram

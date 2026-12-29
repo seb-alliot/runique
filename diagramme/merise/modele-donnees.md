@@ -1,7 +1,7 @@
 # Merise — Modèle de données framework (`eihwaz_*`)
 
 Tables natives du framework, définies dans
-[`runique/src/auth/migrations_table.rs`](../../runique/src/auth/migrations_table.rs)
+[`runique/src/table_runique/mod.rs`](../../runique/src/table_runique/mod.rs)
 (déplacées hors `admin/` en 4.0 : nécessaires avec ou sans feature `admin`).
 La table utilisateur est toujours `eihwaz_users` : les FK du framework la visent
 directement. `history` est créée ici ; son usage UI reste côté admin.
@@ -118,7 +118,7 @@ Migrations du framework (`FRAMEWORK_MIGRATION_NAMES`) : `m000000_000001_runique_
 | `groupes` = id + nom | + `is_staff`, `is_active`, `responsable_id`, `repris_par` |
 | `groupes_droits` PK (`groupe_id`,`resource_key`) | PK `id` ; holder groupe **ou** compte ; granularité **colonne** ; `can_read_own` |
 | history sans `object_repr` | + `object_repr` (libellé figé) |
-| migrations dans `admin/table_admin/` | `auth/migrations_table.rs` |
+| migrations dans `admin/table_admin/` | `table_runique/`, un fichier par table |
 | `session_data` en clair | **chiffré** (XChaCha20-Poly1305, clé dérivée de `SECRET_KEY`) |
 | révocation par la ligne de session seule | + `users.session_version` (tous les stores) |
 | `reset_tokens.user_id` sans unicité | UNIQUE : un seul lien vivant par compte |

@@ -1,6 +1,6 @@
 # Migration : organisation des modules
 
-Réécrit le 2026-12-19. Le code des migrations vit dans
+Réécrit le 2026-12-19, rangement mis à jour le 2026-12-29. Le code des migrations vit dans
 [runique_cli/src/migration/](../../../runique/runique_cli/src/migration/). Il ne reste dans la
 crate `runique` que [schema/](../../../runique/src/schema/) et les migrations des tables du
 framework.
@@ -45,3 +45,19 @@ flowchart TB
 
 Dans `data/`, une action tient en quatre fonctions au plus : `find` (comparer), `write` (texte
 généré), `execute` (exécution par moteur), `check` (refus).
+
+## Dans les plus gros dossiers
+
+| Dossier | Contenu |
+|---|---|
+| `builder_data/read/treat/model_tables/` | un modèle lu dans le source, vers une table |
+| `builder_data/read/treat/snapshot_tables/` | un snapshot SeaORM lu, vers une table |
+| `builder_data/read/treat/syntax_tree/` | la lecture de l'arbre Rust, commune aux deux |
+| `builder_data/read/treat/enums/`, `column_lengths/` | les enums des tables ; les longueurs de colonnes reprises |
+| `builder_data/read/collect_data/snapshots/` | `snapshot_paths/` : où sont les fichiers ; `read_snapshots/` : leur lecture |
+| `orchestrator/treat/build/` | `file_names/`, `generated_files/`, `file_text/` ; `builder/` et `instruction/` |
+| `utils/` | `couples/`, `renames/`, `generated_modules/`, `database/` ; `treat/`, `launch/`, `recover/`, `migration_status/` |
+| `up/apply/migration_subject/` | la table ou l'enum dont parle une migration |
+| `tests/commands/` | les tests des commandes ; `tests/cases/` : les 52 cas par moteur |
+
+`runtime/` et `types` gardent leurs chemins : les migrations déjà générées les appellent.

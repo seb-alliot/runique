@@ -4,7 +4,7 @@ Sources :
 [`auth/`](../../../runique/src/auth/),
 [`auth/gate/`](../../../runique/src/auth/gate/),
 [`auth/permissions/`](../../../runique/src/auth/permissions/),
-[`auth/migrations_table.rs`](../../../runique/src/auth/migrations_table.rs)
+[`table_runique/mod.rs`](../../../runique/src/table_runique/mod.rs)
 
 ## Comptes (`eihwaz_users`)
 
@@ -64,7 +64,7 @@ Changements 4.0 vs diagrammes 3.x :
 - **`is_dirigeant` + `is_admin`** ajoutés ; CHECK DB `ONE_RANK_AT_MOST` (au plus un rang).
 - CHECK `ACTIVE_NEEDS_ACTIVATION` : `is_active` ⇒ `activated_at` non NULL.
 - **`session_version`** : jamais dans un formulaire ; sa hausse ferme les sessions du compte, dans tous les stores.
-- Migrations framework déplacées : `auth/migrations_table.rs` (plus `admin/table_admin/`).
+- Migrations framework déplacées : `table_runique/`, un fichier par table (plus `admin/table_admin/`).
 
 ## CurrentUser & Rang
 
@@ -196,7 +196,7 @@ classDiagram
 ```
 
 Token brut uniquement dans le mail ; DB = hash
-([`security/reset_token/`](../../../runique/src/security/reset_token/) : `generate`, `resolve`,
+([`auth/reset_token/`](../../../runique/src/auth/reset_token/) : `generate`, `resolve`,
 `peek`, `consume`). Un seul jeton par compte (`user_id` unique). `consume` single-use
 (`rows_affected == 1`). `user_id` vient du token, jamais de l'URL → IDOR-safe.
 Réponse forgot identique si email inconnu (anti-énumération). Route reset :

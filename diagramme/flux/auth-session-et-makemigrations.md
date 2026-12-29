@@ -2,7 +2,7 @@
 
 ## Séquence : login authentifié
 
-[`auth/session.rs:264`](../../runique/src/auth/session.rs#L264) (`login`)
+[`auth/session/login.rs`](../../runique/src/auth/session/login.rs) (`login`)
 
 ```mermaid
 sequenceDiagram
@@ -36,8 +36,8 @@ sequenceDiagram
 
 ## Séquence : fermeture des sessions d'un compte
 
-[`engine/core.rs:90`](../../runique/src/engine/core.rs#L90) (`close_user_sessions`),
-[`auth/password.rs`](../../runique/src/auth/password.rs) (reset)
+[`engine/runique_engine.rs`](../../runique/src/engine/runique_engine.rs) (`close_user_sessions`),
+[`auth/password/mod.rs`](../../runique/src/auth/password/mod.rs) (reset)
 
 ```mermaid
 sequenceDiagram
@@ -145,7 +145,7 @@ Les cas par moteur sont dans
 ### ❌ AM1 — FAUX POSITIF (makemigrations gère bien les `ALTER COLUMN`)
 Les colonnes modifiées sont trouvées par la variante `update`
 ([data/column/update/find.rs](../../runique/runique_cli/src/migration/data/column/update/find.rs)) et écrites en `modify_column`
-([orchestrator/treat/build/alter.rs](../../runique/runique_cli/src/migration/orchestrator/treat/build/alter.rs)). Un
+([orchestrator/treat/build/generated_files/alter.rs](../../runique/runique_cli/src/migration/orchestrator/treat/build/generated_files/alter.rs)). Un
 changement de type l'est aussi, avec conversion des valeurs.
 
 ### ❌ AM2 — FAUX POSITIF sur la divergence (résidu = perf seulement)
@@ -156,7 +156,7 @@ touche `session_id`. `upsert` (1ʳᵉ) le fixe, `create` (2ᵉ) ne fait qu'un UP
 
 ### 🟡 AM3 — TTL 24h codé en dur en double — ✅ CORRIGÉ
 Une seule durée, `AUTH_SESSION_TTL_SECS`, pour le cookie et la base : réglable par le builder,
-24 h par défaut (`DEFAULT_AUTH_SESSION_TTL_SECS`, `auth/session.rs`).
+24 h par défaut (`DEFAULT_AUTH_SESSION_TTL_SECS`, `auth/session/lifetime.rs`).
 
 ### 🟡 AM4 — `pull_groupes_db` à chaque login + cache mémoire process-local — ✅ CORRIGÉ (2026-10-03)
 Cache supprimé. L'état du compte et les droits sont relus en base à chaque requête admin

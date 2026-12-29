@@ -243,6 +243,12 @@ pub enum Manual {
     Custom(Box<dyn PasswordHasher>),
 }
 
+impl Clone for Box<dyn PasswordHasher> {
+    fn clone(&self) -> Box<dyn PasswordHasher> {
+        dyn_clone::clone_box(&**self)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -433,11 +439,5 @@ mod tests {
         assert!(PasswordHash::new(dummy).is_ok());
         assert!(BaseHash::new().verify("__runique_dummy__", dummy));
         assert!(!BaseHash::new().verify("secret", dummy));
-    }
-}
-
-impl Clone for Box<dyn PasswordHasher> {
-    fn clone(&self) -> Box<dyn PasswordHasher> {
-        dyn_clone::clone_box(&**self)
     }
 }

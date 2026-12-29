@@ -1,6 +1,16 @@
-# UML — Middleware sécurité (hors session)
+# UML — Sécurité (hors session)
 
-[`middleware/security/`](../../../runique/src/middleware/security/)
+Tout ce qui protège un site est dans [`security/`](../../../runique/src/security/), un dossier par
+thème ; les réglages sont dans [`config/server/`](../../../runique/src/config/server/).
+
+| Thème | Middlewares et code | Réglages |
+| --- | --- | --- |
+| `csrf/` | `csrf_middleware`, jeton, masque, chemins exemptés | `config/server/csrf` |
+| `headers/` | en-têtes de sécurité, CSP et nonce, CORS | `config/server/headers` |
+| `hosts/` | hôtes autorisés, HTTPS, redirections ouvertes, IP réelle | `config/server/domains` et `tls` |
+| `abuse/` | `RateLimiter`, honeypot | `config/server/security` (`anti_bot_field`) |
+| `html/` | texte échappé, HTML riche nettoyé | aucun |
+| `password/` | hachage et vérification | `RuniqueConfig.password` |
 
 ```mermaid
 classDiagram
@@ -25,7 +35,7 @@ classDiagram
     class TrustedProxies {
         -Vec~IpAddr~ exact
         -Vec~(IpAddr,u8)~ cidrs
-        +new / none()$ / default_for_edge(acme_edge)$
+        +new / none()$
         +is_trusted(ip) bool
         +extract_client_ip(req, conn_ip) IpAddr
     }
@@ -33,7 +43,7 @@ classDiagram
         +IpAddr 0
     }
     class RateLimiter {
-        -Store store  « Arc Mutex HashMap »
+        -ExpiringCounters store
         +u32 max_requests
         +Duration window
         +Option~Vec~Method~~ methods
@@ -50,7 +60,7 @@ classDiagram
     RateLimiter ..> ClientIp : clé = IP réelle
 ```
 
-Middlewares correspondants (slots, [`applicator.rs`](../../../runique/src/app/staging/applicator.rs)) :
+Middlewares correspondants (slots, [`middleware_stack.rs`](../../../runique/src/app/staging/middleware_stack.rs)) :
 TrustedProxies(10), CORS(30), HostValidation(55), HttpsRedirect(57), OpenRedirect(70),
 SecurityHeaders + CSP(80), CSRF(110), AntiBot(115). Le `RateLimiter` n'a pas de slot : il se pose
 sur une route (`rate_limit_middleware`), par exemple le POST de connexion de l'admin.
@@ -73,8 +83,8 @@ actif, hors `csrf_exempt`. Séquence : [../../flux/requete-csrf-upload.md](../..
 ## Anomalies / flux suspects
 
 ### 🟠 SEC1 — `RateLimiter` en mémoire process-local (même famille que AU1)
-[`rate_limit.rs:21`](../../../runique/src/middleware/security/rate_limit.rs#L21)
-Le compteur de requêtes vit dans une `HashMap` mémoire. En multi-instance, la limite est
+[`rate_limit.rs`](../../../runique/src/security/abuse/rate_limit.rs)
+Le compteur de requêtes vit en mémoire (`ExpiringCounters`). En multi-instance, la limite est
 **par instance** → un client réparti sur N instances obtient N× le quota. Cohérent avec le
 mono-process actuel, mais à acter (avec AU1 lockout, AU2/AM4 cache : **thème state
 process-local** à externaliser le jour du multi-instance).
@@ -82,16 +92,12 @@ process-local** à externaliser le jour du multi-instance).
 > `ClientIp` n'est pas posée) lit le **peer réel `ConnectInfo`**, plus le
 > `X-Forwarded-For` spoofable (NEW6).
 
-### 🟡 SEC2 — `TrustedProxies` par défaut fait confiance à tout le privé — ✅ MITIGÉ (2026-07-26)
-[`trusted_proxies.rs`](../../../runique/src/middleware/security/trusted_proxies.rs)
-Défaut raisonnable derrière un reverse-proxy, mais si l'app est exposée **directement** (sans
-proxy) avec ce défaut, un client du même réseau privé pourrait usurper `X-Forwarded-For` →
-fausser `ClientIp` (rate-limit/lockout par IP).
-**Mitigé** : le défaut est désormais **edge-aware** — `TrustedProxies::default_for_edge(acme_enabled)`
-→ `none()` quand Runique termine le TLS lui-même (mode ACME = pas de proxy par construction),
-plages privées sinon (assemblé en [`build.rs`](../../../runique/src/app/builder/build.rs)). Le cas
-HTTP-direct-sans-ACME reste indétectable par le framework → couvert par la **doc** (encadré
-« Sécurité — quand utiliser `.none()` », docs trusted-proxies fr/en).
+### ✅ SEC2 — `X-Forwarded-For` cru par défaut : corrigé
+[`domains_config.rs`](../../../runique/src/config/server/domains/domains_config.rs)
+Sans `.with_trusted_proxies(…)`, `DomainsConfig` part de `TrustedProxies::none()` : aucun proxy n'est
+cru et l'IP du client est celle de la connexion. Un visiteur du même réseau privé ne peut donc pas
+se donner une autre adresse. Une application derrière un proxy le déclare, réseaux privés compris
+(`.private_networks()`).
 > Rejeté sciemment : gater `X-Forwarded-Proto` sur le peer trusted (SEC2b) — casserait les
 > proxies à IP publique (Cloudflare) en boucle de redirection, pour un gain sécurité ≈ 0.
 

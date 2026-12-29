@@ -96,7 +96,7 @@ est toujours refusé : `.svg`, `.svgz`, `.html`, `.htm`, `.xhtml`, `.xht`, `.sht
 `.js`, `.mjs` — ce qu'un navigateur ouvre comme document du site une fois servi depuis
 `MEDIA_ROOT` (la CSP des médias ajoute `form-action 'none'`). Un upload qui ne peut pas
 s'écrire montre au visiteur `upload_failed` (phrase traduite), le chemin et l'erreur OS
-restant dans le journal (`utils/upload_failed.rs`). Un plafond de form au-delà de celui du modèle
+restant dans le journal (`forms/fields/upload/upload_failed.rs`). Un plafond de form au-delà de celui du modèle
 est refusé par un message traduit (`MAX_SIZE_ABOVE_MODEL`). `MediaField` vérifie en plus le
 contenu : signature (`has_av_signature` pour l'audio et la vidéo ; `check_image` pour l'image,
 avec les bornes de `max_dimensions(width, height)`). `FileField::image()` n'existe
@@ -146,7 +146,7 @@ classDiagram
     TextConfig *-- Limit
 ```
 
-Rendu ([`component/form.rs`](../../../runique/src/component/form.rs)) : `FieldKey::render` appelle le
+Rendu ([`component/keys/form.rs`](../../../runique/src/component/keys/form.rs)) : `FieldKey::render` appelle le
 composant Tera du champ (`form.component.*`, ou `form.internal.*` pour ceux que le projet ne peut
 pas remplacer). `FieldKey::Csrf` rend le gabarit `csrf.html`, partagé avec `{% csrf %}`.
 

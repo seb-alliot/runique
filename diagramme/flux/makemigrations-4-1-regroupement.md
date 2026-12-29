@@ -6,7 +6,7 @@ Les cas par moteur sont dans [makemigrations-4-1-cas.md](makemigrations-4-1-cas.
 
 ## Statut d'une migration, face à chaque commande
 
-`MigrationStatus` ([utils/migration_status/mod.rs](../../runique/runique_cli/src/migration/utils/migration_status/mod.rs))
+`MigrationStatus` ([utils/migration_status/file_status.rs](../../runique/runique_cli/src/migration/utils/migration_status/file_status.rs))
 croise trois faits : le module est dans `lib.rs`, la base l'a inscrit, le fichier porte la marque
 d'attente.
 
@@ -115,7 +115,7 @@ renommée reprend donc son ancien nom avant que ses index et sa clé reviennent.
 
 ## Commandes en même temps
 
-Les verrous sont dans [utils/lock.rs](../../runique/runique_cli/src/utils/lock.rs). Une commande
+Les verrous sont dans [utils/project_lock.rs](../../runique/runique_cli/src/utils/project_lock.rs). Une commande
 bloquée le dit et attend ; elle n'est pas refusée.
 
 | | `makemigrations` | `up`, `down` | `status` | `create-superuser` | `runique test` |

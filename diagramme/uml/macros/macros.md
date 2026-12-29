@@ -59,7 +59,7 @@ flowchart LR
 
 - `urlpatterns!{}` — déclare les routes (`"/x" => view, name = "…"`), peuple le
   registre d'URL nommées (reverse `{% link "nom" %}`, fonction Tera `link`).
-- `view!` ([get_post.rs](../../../runique/src/router/get_post.rs)) — sépare handlers GET/POST.
+- `view!` ([view.rs](../../../runique/src/router/view.rs)) — sépare handlers GET/POST.
 - `register_url` / `router_ext` — extension du Router + enregistrement reverse.
 
 ## context / forms / template — macros

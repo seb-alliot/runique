@@ -2,8 +2,8 @@
 
 ## Forms + hiérarchie de champs
 
-[`runique/src/forms/form.rs:44`](../../../runique/src/forms/form.rs#L44),
-[`form_field.rs`](../../../runique/src/forms/traits/form_field.rs), [`field_config.rs`](../../../runique/src/forms/config/field_config.rs), [`generic.rs`](../../../runique/src/forms/generic.rs)
+[`runique/src/forms/form/mod.rs`](../../../runique/src/forms/form/mod.rs),
+[`form_field.rs`](../../../runique/src/forms/traits/form_field.rs), [`field_config.rs`](../../../runique/src/forms/config/field_config.rs), [`generic.rs`](../../../runique/src/forms/fields/generic.rs)
 
 ```mermaid
 classDiagram

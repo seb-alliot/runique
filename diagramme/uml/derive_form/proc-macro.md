@@ -9,12 +9,12 @@ Une seule grammaire de champs pour `model!{}` — bloc anonyme `{ name: Semantic
 `fields:` — ne pas confondre les deux lors d'un audit.
 
 Flux `model!{}` :
-`tokens → runique_dsl (impl Parse for ModelInput : FormFieldDecl → form_field_to_field_def() → FieldDef, listes à part) → derive_form/generator/ → TokenStream Rust`.
+`tokens → runique_dsl (impl Parse for ModelInput : FormFieldDecl → form_field_to_field_def() → FieldDef, listes à part) → derive_form/model/ (generate_model) → TokenStream Rust`.
 
-Flux `extend!{}` : `runique_dsl::extend::ExtendDsl` → `derive_form/extend_schema.rs`
+Flux `extend!{}` : `runique_dsl::extend::ExtendDsl` → `derive_form/extend_table/`
 (entité complète base + ajouts).
 
-## AST — grammaire DSL (`runique_dsl/src/ast.rs`)
+## AST — grammaire DSL (`runique_dsl/src/ast/`)
 
 ```mermaid
 classDiagram
@@ -129,7 +129,7 @@ déclaré (NOT NULL par défaut). `lists` ne passent pas par là : pas de colonn
 flowchart LR
     SRC[DSL model! bloc anonyme] --> DSL[runique_dsl : ModelInput]
     DSL -->|syn::Error spanné| CE[compile_error! inline]
-    DSL --> GEN[derive_form/generator]
+    DSL --> GEN[derive_form/model]
     GEN --> ENT[Entity SeaORM + Relation écrit à la main]
     GEN --> BEH[ActiveModelBehavior auto_now]
     GEN --> ENU[enums texte/entiers + form_value]
@@ -137,10 +137,10 @@ flowchart LR
     GEN --> SCH[schema → ModelSchema]
     GEN --> META[impl ModelMeta]
     GEN --> LST["listes : pub mod {champ} (entité {table}_{champ}),<br/>{champ}() / set_{champ} / load_{champ}, List + HasLists,<br/>admin_save_lists / admin_list_values"]
-    REG[registry.rs phantom builtins] --> EXTG
+    REG[framework_columns.rs phantom builtins] --> EXTG
 
     SRC2[DSL extend! fields:] --> EXT[runique_dsl : ExtendDsl]
-    EXT --> EXTG[extend_schema.rs]
+    EXT --> EXTG[extend_table/]
     EXTG --> ENT2["Entity SeaORM complet + {Model}ModelForm + impl ModelMeta"]
 
     DSL -.même parseur.-> CLI[runique makemigrations]
@@ -197,6 +197,6 @@ implicites ont été supprimés.
 `Priority: i32 [Low, High]` donnait `num_value = 0` aux deux variantes (`_ => 0`,
 `unwrap_or(0)`) : `High` relu comme `Low`. Refusé à la compilation (`validate_int_values`).
 
-**Colonnes fantômes de `eihwaz_users`** (`registry.rs`) : un `extend!{}` de la table des comptes
+**Colonnes fantômes de `eihwaz_users`** (`extend_table/framework_columns.rs`) : un `extend!{}` de la table des comptes
 relit `is_active`, les rangs, `activated_at` et `session_version` (`PhantomType::I32`) sans jamais
 les mettre dans un formulaire (`FormWidget::Skip`).

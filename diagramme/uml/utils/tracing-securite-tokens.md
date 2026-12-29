@@ -83,7 +83,7 @@ classDiagram
     CsrfToken ..> CsrfContext : generate_with_context()
 ```
 
-`CsrfToken` ([`security/csrf.rs`](../../../runique/src/security/csrf.rs)) : généré par
+`CsrfToken` ([`security/csrf/token.rs`](../../../runique/src/security/csrf/token.rs)) : généré par
 HMAC-SHA256 (secret, étiquette de domaine, option, 32 octets aléatoires), masqué en base64
 (`mask_csrf_token` / `unmask_csrf_token`, anti BREACH) ; lié au contexte (anonyme vs
 authentifié) pour invalider le token à l'élévation de privilège. Le jeton est gardé en session
@@ -96,16 +96,15 @@ clé jamais affichée par `Debug` (voir [../middleware/sessions.md](../middlewar
 - La CLI vit dans la crate [`runique_cli/`](../../../runique/runique_cli/src/) (`master`,
   `migration`, `create_superuser`, `new_project`, `test_runner`, `table_runique`), plus dans
   `runique/src/cli/`.
-- `security/reset_token/entity` : Model `eihwaz_reset_tokens` (cf. [merise](../../merise/modele-donnees.md) + [auth](../auth/authentification.md)).
-- `utils/` : `aliases/` (alias de types) et une série de petits helpers à un fichier
-  (`upload_failed`, `free_port`, `hashed`, `with_primary_key`, `tera_error_template`…) — pas de
-  modèle de données propre.
+- `auth/reset_token/entity` : Model `eihwaz_reset_tokens` (cf. [merise](../../merise/modele-donnees.md) + [auth](../auth/authentification.md)).
+- `aliases/` (`types`, `constructors`) : alias de types. `utils/` : la clé et les champs d'une ligne
+  (`by_field_name`, `row_key`, `with_primary_key`). Pas de modèle de données propre.
 - `config/env` : `is_dev()` (`RUNIQUE_ENV=dev`, `dev_from`, `runique_env_is_known`) et
   `is_debug()` (`DEBUG`, pages d'erreur seules), lus une fois après le `.env`
-  (`read_after_dotenv`) ; `css_token()` = jeton `?v=` des statiques, calculé sur les
+  (`read_after_dotenv`) ; `css_token()` (`config/asset_token`) = jeton `?v=` des statiques, calculé sur les
   fichiers du projet **et** ceux de Runique (un SRI nouveau sur une URL inchangée bloquait
   l'ancien fichier gardé en cache).
-- `private_file::write(path, bytes)` (crate `runique_atomic`, réexporté par `utils`) : fichier
+- `private_file::write(path, bytes)` (crate `runique_atomic`, réexporté par `runique::atomic`) : fichier
   secret en `0600` (Unix), qu'il soit nouveau ou déjà là — `.env` de `runique new`, `key.pem` d'ACME.
 
 ## Anomalies / flux suspects

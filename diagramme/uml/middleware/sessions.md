@@ -1,7 +1,7 @@
 # UML — Sessions (store mémoire + fallback DB)
 
-[`cleaning_store.rs`](../../../runique/src/middleware/session/cleaning_store.rs),
-[`session_db.rs`](../../../runique/src/middleware/session/session_db.rs)
+[`cleaning_store.rs`](../../../runique/src/auth/session/store/cleaning_store.rs),
+[`session_db.rs`](../../../runique/src/auth/session/store/session_db.rs)
 
 ```mermaid
 classDiagram
@@ -88,10 +88,10 @@ session anonyme disparaît → le **POST d'un formulaire public** (login, contac
 CSRF invalide jusqu'à rechargement de la page. Classé « Limite connue » dans
 [../../anomalies.md](../../anomalies.md).
 
-### 🟠 S2 — Lock relâché avant l'écriture DB async (fenêtre de course)
-[`cleaning_store.rs:496`](../../../runique/src/middleware/session/cleaning_store.rs#L496)
-Le `save` relâche le `Mutex` mémoire **avant** les écritures en base (« Release the lock before
-the async DB writes »), `create` fait de même avant `persist_to_db().await` (l. 418). Deux `save`
+### 🟠 S2 — Écriture en base hors du verrou de la mémoire (fenêtre de course)
+[`cleaning_store.rs`](../../../runique/src/auth/session/store/cleaning_store.rs)
+Le `save` range la session en mémoire (`keep`), **puis** écrit en base (`update_db_backup`) ;
+`create` fait de même avant `persist_to_db().await`. Deux `save`
 concurrents sur la même session peuvent donc écrire en DB dans un ordre ≠ de l'ordre mémoire
 → backup DB potentiellement périmé d'un cran (le dernier writer DB gagne, pas le dernier
 writer mémoire). Mémoire reste cohérente (autoritaire), mais le fallback peut diverger.
@@ -102,8 +102,8 @@ Bug ouvert (🟠 dans [../../anomalies.md](../../anomalies.md)).
 typé, loggé), mais remontait en 500 générique. Ajout de `is_saturated()` +
 `RuniqueEngine::session_store_saturated()` → le login admin renvoie un **503 + Retry-After**
 clair au lieu d'un 500 : la route renvoie le statut, et le middleware d'erreurs l'affiche avec
-`errors/status.html` et l'en-tête `Retry-After` (`middleware/errors/error.rs`). Seul le login de
-l'admin l'appelle (`admin/router/routes.rs`) ; un login de projet peut faire de même avec
+`errors/status.html` et l'en-tête `Retry-After` (`middleware/errors/error_pages.rs`). Seul le login de
+l'admin l'appelle (`admin/router/login.rs`) ; un login de projet peut faire de même avec
 `engine.session_store_saturated()`, Runique ne le fait pas pour lui.
 
 ### 🟡 S4 — Double identifiant `cookie_id` / `session_id` (documentation, D4/S4)

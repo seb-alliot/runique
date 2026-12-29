@@ -8,8 +8,6 @@
 classDiagram
     class RuniqueConfig {
         +ServerConfig server
-        +MiddlewareConfig middleware
-        +SecurityConfig security
         +PasswordConfig password
         +StaticConfig static_files
         +RuniqueLog log
@@ -18,27 +16,79 @@ classDiagram
         +bool dev    « RUNIQUE_ENV=dev »
         +String timezone
         +Option~String~ lang
-        +Vec~BlockDispatch~ block_dispatch  « blocs admin, posé par build »
-        +Replacements components  « posé par with_component »
+        +Replacements components  « with_component, with_block »
+        +Vec tera_libraries  « with_tera »
+        +Option~SiteLangs~ site_langs  « posé par build »
         +from_env() Self
     }
     class ServerConfig {
-        +String ip_server / domain_server
+        +ListenConfig listen
+        +DomainsConfig domains
+        +SessionConfig session
+        +CsrfConfig csrf
+        +HeadersConfig headers
+        +TlsConfig tls
+        +SecurityConfig security
+        +RequestSizeConfig request_size
+        +DeliveryConfig delivery
+        +from_env() / validate() Result
+        ~session_cookie(dev) / host_policy(dev)
+    }
+    class ListenConfig {
+        +String ip_address
         +u16 port
-        +String secret_key
         +Option~String~ public_url
-        +from_env()
+        +address() String
+    }
+    class DomainsConfig {
+        +Vec~String~ accepted_hosts
+        +Option~bool~ check_hosts
+        +Vec~String~ hosts_sharing_session
+        +TrustedProxies trusted_proxies
+        +checks_host(dev) bool
+    }
+    class SessionConfig {
+        +Duration signed_in_duration / visitor_duration
+        +usize cleanup_starts_at_bytes
+        +usize new_sessions_refused_at_bytes
+        +u64 cleanup_every_seconds
+        +bool one_device_at_a_time
+    }
+    class CsrfConfig { +Vec~String~ exempt_paths }
+    class HeadersConfig {
+        +SecurityPolicy content_security_policy
+        +PermissionsPolicy permissions_policy
+        +Option~CorsConfig~ cross_origin
+    }
+    class TlsConfig {
+        +bool redirect_to_https
+        +CertificateConfig certificate
+        +StrictTransportConfig strict_transport
+        +should_emit_hsts() / hsts_header_value()
+    }
+    class CertificateConfig {
+        +bool automatic
+        +Option~String~ domain / contact_email
+        +String folder
+    }
+    class StrictTransportConfig {
+        +u64 max_age_seconds
+        +bool include_subdomains / preload
+        +preload_misconfigured() bool
     }
     class SecurityConfig {
-        +bool enforce_https
-        +bool acme_enabled
-        +Option~String~ acme_domain / acme_email
-        +String acme_certs_dir
-        +u64 hsts_max_age
-        +bool hsts_include_subdomains / hsts_preload
-        +from_env()
-        +should_emit_hsts() / hsts_header_value()
-        +hsts_preload_misconfigured() bool
+        +String secret_key  « *** dans Debug »
+        +bool anti_bot_field
+    }
+    class RequestSizeConfig {
+        +u64 uploaded_file_mb / whole_request_mb
+        +usize text_field_kb / form_without_file_kb
+    }
+    class DeliveryConfig {
+        +CompressionConfig compression
+        +Option~bool~ browser_cache
+        +bool error_pages
+        +lets_browser_cache(dev) bool
     }
     class StaticConfig {
         +String base_dir
@@ -49,14 +99,21 @@ classDiagram
         +String staticfiles_dirs / staticfiles
         +String media_root / static_url / media_url
         +String og_image
-        +u64 max_upload_mb / max_body_mb
-        +usize max_text_field_kb
         +from_env()
     }
     RuniqueConfig *-- ServerConfig
-    RuniqueConfig *-- SecurityConfig
+    ServerConfig *-- ListenConfig
+    ServerConfig *-- DomainsConfig
+    ServerConfig *-- SessionConfig
+    ServerConfig *-- CsrfConfig
+    ServerConfig *-- HeadersConfig
+    ServerConfig *-- TlsConfig
+    ServerConfig *-- SecurityConfig
+    ServerConfig *-- RequestSizeConfig
+    ServerConfig *-- DeliveryConfig
+    TlsConfig *-- CertificateConfig
+    TlsConfig *-- StrictTransportConfig
     RuniqueConfig *-- StaticConfig
-    RuniqueConfig *-- MiddlewareConfig
     RuniqueConfig *-- PasswordConfig
     RuniqueConfig *-- RuniqueLog
 ```
@@ -110,13 +167,13 @@ la `Notice` éventuelle (URL incomplète, fichier SQLite par défaut), vérifie 
 
 ## Anomalies / flux suspects
 
-### ✅ CFG1 — `ServerConfig.secret_key` faible : corrigé
+### ✅ CFG1 — `SecurityConfig.secret_key` faible : corrigé
 `secret_key_is_weak()` (vide ‖ défaut ‖ < 32 car., plancher HMAC-SHA256) ;
-`cross_validate` refuse le démarrage hors dev pour toute clé faible. `ServerConfig::from_env`
+`cross_validate` refuse le démarrage hors dev pour toute clé faible. `SecurityConfig::from_env`
 avertit quand `SECRET_KEY` manque ou vaut la valeur par défaut ; une clé présente mais trop courte
-n'est signalée qu'hors dev. Tests : module `secret_key_tests` de `config/server.rs`.
+n'est signalée qu'hors dev. Tests : module `secret_key_tests` de `config/server/security/`.
 
 ### 🟢 CFG2 — `from_env` par sous-config (pas d'anomalie)
 Chaque sous-config charge ses propres variables → séparation claire, défauts documentés.
-`max_upload_mb` (StaticConfig) = garde-fou DoS streaming, distinct du `max_size` par champ ;
-`max_body_mb` borne le corps de requête.
+`request_size.uploaded_file_mb` = garde-fou DoS streaming, distinct du `max_size` par champ ;
+`request_size.whole_request_mb` borne le corps de requête.

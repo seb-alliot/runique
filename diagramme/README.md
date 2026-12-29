@@ -98,12 +98,12 @@ sont consolidées dans [anomalies.md](anomalies.md) avec sévérité (🔴 bloqu
 | context | uml/context |
 | forms (+ prisme, ValidationForm) | uml/forms + flux/requete-csrf-upload |
 | **admin 4.0** (builder, site, router, template, config, middleware) | uml/admin + flux/admin-crud |
-| **auth 4.0** (gate, ModelMeta, Rang, permissions, history, migrations_table) | uml/auth + merise |
+| **auth 4.0** (gate, ModelMeta, Rang, permissions, history) et `table_runique` | uml/auth + merise |
 | runique_dsl | uml/derive_form/proc-macro |
 | migrations (`runique_cli`) | flux/makemigrations-4-1-* et uml/migration |
 | schema (`ModelSchema`, `ColumnDef`) | uml/migration/schema-et-diff |
 | acme, subprocess | non couverts |
-| middleware session / sécurité | uml/middleware |
+| `security`, `middleware`, `auth/session/store` | uml/middleware |
 | tables eihwaz_* | merise/modele-donnees |
 
 Hors-scope assumé : les modèles de fichiers intégrés au binaire par `runique new`.

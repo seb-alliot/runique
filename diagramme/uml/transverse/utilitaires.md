@@ -4,8 +4,8 @@ Modules utilitaires sans flux de données propre, regroupés ici pour la complé
 
 ## errors — `RuniqueError` / `ErrorContext`
 
-[`errors/error.rs`](../../../runique/src/errors/error.rs) ·
-[`errors/context.rs`](../../../runique/src/errors/context.rs)
+[`errors/types/runique_error.rs`](../../../runique/src/errors/types/runique_error.rs) ·
+[`errors/debug/error_context.rs`](../../../runique/src/errors/debug/error_context.rs)
 
 ```mermaid
 classDiagram
@@ -48,12 +48,12 @@ classDiagram
 `RuniqueError::Template` lit sa ligne dans le span de l'erreur Tera (`tera_error_line`),
 plus par regex sur le texte. `rust_version` est relevé à la compilation (`build.rs`), pas
 par `rustc --version` à l'exécution. La version de l'application vient de
-`app_package(base_dir)` (`errors/debug_page.rs` : lecture du `Cargo.toml` du projet, page de
+`app_package(base_dir)` (`errors/debug/page_source.rs` : lecture du `Cargo.toml` du projet, page de
 debug seulement) et
 arrive dans le contexte (`app_name`, `app_version`).
 
 `debug_repr`/`stack_trace`/`request_info` ne sont rendus qu'avec `config.debug`
-(`middleware/errors/error.rs` : `debug_error.html` en debug, `status.html` sinon).
+(`middleware/errors/error_pages.rs` : `debug_error.html` en debug, `status.html` sinon).
 
 ## flash — messages éphémères
 
@@ -114,7 +114,7 @@ Fonctions : `mailer_init(config)`, `mailer_init_from_env()`, `mailer_configured(
 
 ## password — hash (argon2/bcrypt/scrypt)
 
-[`security/password.rs`](../../../runique/src/security/password.rs)
+[`security/password/`](../../../runique/src/security/password/)
 
 ```mermaid
 classDiagram
@@ -158,7 +158,7 @@ p ≤ 4`, scrypt `log_n ≤ 17, r ≤ 8, p ≤ 4`, bcrypt `cost ≤ 14`.
 
 ## i18n — `Lang`
 
-[`runique_i18n/src/switch_lang.rs`](../../../runique/runique_i18n/src/switch_lang.rs)
+[`runique_i18n/src/language/`](../../../runique/runique_i18n/src/language/)
 
 ```mermaid
 classDiagram
@@ -174,7 +174,7 @@ classDiagram
 
 ### ✅ TR1 — Exposition des détails d'erreur : faux positif
 `ErrorContext` porte `debug_repr`, `stack_trace`, `request_info` (headers inclus), mais le rendu
-détaillé dépend de `config.debug` (`middleware/errors/error.rs`). Classé « Faux positif » dans
+détaillé dépend de `config.debug` (`middleware/errors/error_pages.rs`). Classé « Faux positif » dans
 [../../anomalies.md](../../anomalies.md).
 
 ### 🟡 TR2 — `MailerConfig.password` en clair dans les logs — ✅ CORRIGÉ

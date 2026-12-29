@@ -72,21 +72,21 @@ sequenceDiagram
 
 ## Points clés du flux
 
-- **`csrf_middleware`** ([csrf.rs:87](../../runique/src/middleware/security/csrf.rs#L87)) :
+- **`csrf_middleware`** ([middleware.rs](../../runique/src/security/csrf/middleware.rs)) :
   - GET/HEAD : strip `csrf_token` de l'URL (anti-fuite en query) + 302.
   - Méthodes de `csrf_required` (tout sauf GET/HEAD) avec header `X-CSRF-Token` → démasqué puis
     comparé en `ct_eq`, 403 si KO.
   - **Formulaire HTML sans header** (urlencoded / multipart) : refusé (403) si le navigateur
-    annonce un autre site (`from_another_site`, [csrf.rs:257](../../runique/src/middleware/security/csrf.rs#L257)),
+    annonce un autre site (`from_another_site`, [middleware.rs](../../runique/src/security/csrf/middleware.rs)),
     sinon délégué à Prisme/`form()`.
   - JSON sans header → 403 `CSRF token required`.
   - `csrf_exempt` saute ces contrôles ; le jeton reste généré.
-- **`prisme_pipeline`** ([extractor.rs:66](../../runique/src/forms/prisme/extractor.rs#L66)) : aegis
+- **`prisme_pipeline`** ([extractor.rs](../../runique/src/forms/prisme/extractor.rs)) : aegis
   (parse) → `check_csrf` (flag seulement, **ne rejette pas**). Sentinel et `GuardRules` n'existent plus.
   Le dossier `.staging-*` de la requête (`StagingDir`) est supprimé quand la requête se termine ;
   `sweep_stale_staging` retire à chaque envoi multipart les dossiers restés au-delà d'une heure
   (`DIRECT_UPLOAD_GRACE_PERIOD`).
-- **Enforcement réel** : `request.form(nom)` ([request.rs:473-511](../../runique/src/http/request.rs#L473))
+- **Enforcement réel** : `request.form(nom)` ([request.rs](../../runique/src/http/request.rs))
   pose `force_invalid = true` si CSRF KO → `is_save_allowed()` renvoie false, et
   pousse un message (`t("csrf.invalid_or_missing")`) dans `Forms.errors`. Seul le formulaire
   dont le nom revient (`runique_form`) subit ce contrôle : les autres de la page restent vierges.
@@ -94,7 +94,7 @@ sequenceDiagram
   `allow_get`/`allow_post` selon `request.method.is_safe()`. Détail :
   [../uml/forms/formulaires.md](../uml/forms/formulaires.md).
 - **`csrf.js`** : `request.render()` ajoute une seule balise par page contenant un champ
-  `csrf_token` (`with_csrf_script`, [request.rs:202](../../runique/src/http/request.rs#L202)),
+  `csrf_token` (`with_csrf_script`, [render.rs](../../runique/src/http/render.rs)),
   aucune si la page le charge déjà.
 
 ## Anomalies / flux suspects
@@ -103,7 +103,7 @@ sequenceDiagram
 **Corrigé (2.1.21).** `parse_multipart` écrit désormais en **staging** `.staging-{uuid}` (non
 servi) ; `FileField::finalize` est le seul committer (après CSRF + validation). Description du
 problème d'origine ci-dessous (conservée pour mémoire) :
-[`multipart.rs:166-184`](../../runique/src/forms/prisme/multipart.rs#L166)
+[`multipart.rs`](../../runique/src/forms/prisme/multipart.rs)
 `parse_multipart` ne fait pas que streamer en tmp : il **rename immédiatement tmp →
 `MEDIA_ROOT/uuid.ext`** à la fin du parsing, et renvoie les chemins finaux. Or `parse_multipart`
 tourne dans `prisme_pipeline`, exécuté par `Request::from_request` sur **toute** requête
@@ -169,7 +169,7 @@ que ce handler doit vérifier lui-même. Classé « Hors scope : contournement d
 
 ### 🟠 C8 — Fichier et ligne d'un même `save` désaccordés — ✅ CORRIGÉ (2026-11-02)
 Le fichier est déplacé dans la transaction, entre l'écriture et le commit (`write_with_uploads`,
-[form.rs:74](../../runique/src/forms/form.rs#L74)) : une écriture refusée ne publie rien, et un
+[transaction.rs](../../runique/src/forms/fields/upload/transaction.rs)) : une écriture refusée ne publie rien, et un
 lecteur ne voit jamais de ligne sans son fichier. Risque résiduel : arrêt brutal ou commit perdu
 après le déplacement, ou transaction du handler quittée sans commit → fichier orphelin, jamais de
 lien cassé (limite documentée dans la doc des champs fichier, Runique ne peut pas la couvrir).

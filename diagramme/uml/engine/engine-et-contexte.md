@@ -2,7 +2,7 @@
 
 ## RuniqueEngine (état runtime partagé)
 
-[`runique/src/engine/core.rs`](../../../runique/src/engine/core.rs)
+[`runique/src/engine/runique_engine.rs`](../../../runique/src/engine/runique_engine.rs)
 
 ```mermaid
 classDiagram
@@ -11,10 +11,10 @@ classDiagram
         +ATera tera
         +ADb db
         +ARlockmap url_registry
-        +MiddlewareConfig features
         +SecurityPolicies security
         +SessionStores sessions
         +HashMap~TypeId, Arc~Any~~ extensions
+        +PageDefaults page_defaults
         +new(config, tera, db) Self
         +extension~T~() / custom_db~T~() Option~Arc~T~~
         +session_store_saturated() bool
@@ -31,11 +31,10 @@ classDiagram
     RuniqueEngine "1" *-- "1" RuniqueConfig
     RuniqueEngine "1" *-- "1" SecurityPolicies
     class SecurityPolicies {
-        +ASecurityCsp csp
         +ASecurityHosts hosts
-        +ACsrfExemptPath csrf_exempt_paths
-        +APermissionsPolicy permissions_policy
-        +ATrustedProxies trusted_proxies
+        +LinkedHosts linked_hosts
+        +CspHeader csp_header
+        ~prepared(server, dev)$
     }
     RuniqueEngine "1" o-- "*" Any : extensions (custom_db)
 ```
@@ -84,25 +83,24 @@ CurrentUser, HoneypotFieldName, AdminConstraint) puis lance le pipeline Prisme
 
 ## Anomalies / flux suspects
 
-### 🟡 E1 — `enable_debug_errors` : nom trompeur (nommage)
-[`app/staging/applicator.rs`](../../../runique/src/app/staging/applicator.rs) monte
-`error_handler_middleware` (slot 50) seulement si `features.enable_debug_errors`. Tous les
-constructeurs de `MiddlewareConfig` le mettent à `true` et `config.debug` décide du contenu :
-le handler est donc toujours monté par défaut. `with_debug_errors(false)` retire **toutes** les
-pages d'erreur, pas seulement le détail. Classé « Nommage » dans [`../../anomalies.md`](../../anomalies.md).
+### 🟡 E1 — `with_debug_errors` : nom trompeur (nommage)
+[`app/staging/middleware_stack.rs`](../../../runique/src/app/staging/middleware_stack.rs) monte
+`error_handler_middleware` (slot 50) si `server.delivery.error_pages`, `true` par défaut, et
+`config.debug` décide du contenu. `with_debug_errors(false)` retire **toutes** les pages d'erreur,
+pas seulement le détail. Classé « Nommage » dans [`../../anomalies.md`](../../anomalies.md).
 
 ### ✅ E2 — Deux chemins d'attache de middleware — RÉSOLU (2026-09-21)
 `RuniqueEngine::attach_middlewares` coexistait avec le système de slots de `MiddlewareStaging`
 (slots de l'époque). Confirmé code mort (zéro appelant, y compris
 en tests d'intégration réels) → fonction + son fichier de tests dédié supprimés. Seul le
-système de slots (`applicator.rs`) est câblé au runtime.
+système de slots (`middleware_stack.rs`) est câblé au runtime.
 
 ### ✅ E3 — Ordre des couches Axum : nonce CSP écrasé — corrigé
 Les `.layer()` s'appliquent en ordre **inverse** d'ajout (Tower) : la dernière couche ajoutée
 est la plus externe et traite la réponse **en dernier**. L'ancien `csp_middleware` (slot 31)
 écrasait ainsi l'en-tête posé au slot 30. Il a été retiré : `security_headers_middleware`
 (slot 80) pose seul les en-têtes et la CSP avec nonce. L'entrée E3 a quitté `anomalies.md`
-(le renvoi du commentaire de `applicator.rs` a été retiré, voir AP4 dans
+(le renvoi du commentaire de l'ancien `applicator.rs` a été retiré, voir AP4 dans
 [../app/builder-staging.md](../app/builder-staging.md)).
 
 ### 🟡 E4 — `session_store`/`session_db_store` en `LazyLock<RwLock<Option<Arc<…>>>>` — ✅ VÉRIFIÉ clean, puis remplacés le 2026-11-28 par `engine.sessions` (`SessionStores`, deux `Option<Arc<…>>` créés avant l'engine, sans verrou)

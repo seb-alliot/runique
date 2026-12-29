@@ -13,12 +13,10 @@ classDiagram
         +bool enabled
         +String site_title
         +Option~String~ view_site_url
-        +AdminTemplate templates
         +u64 page_size
         +u64 filter_size
         +usize search_max_len
         +Option~ResetLinkConfig~ reset_link
-        +Option reset_password_email_template
         +Vec~String~ resource_order
         +Option~Arc~RateLimiter~~ rate_limiter
         +Option~Arc~LoginGuard~~ login_guard
@@ -34,11 +32,12 @@ classDiagram
         ~String mount_prefix
         ~AdminSite site
         +path() ≠ prefix()
-        +site(f) / templates(f)
+        +site(f)
         +with_rate_limiter / with_login_guard
         +page_size / filter_size / search_max_len
         +site_title / resource_order / view_site_url
         +sitemap / no_robots_txt / enable / disable
+        +validate() Result
         ~public_prefix() String
     }
     class AdminSite {
@@ -55,141 +54,139 @@ Deux segments indépendants : `path()` = où vit l'admin (`/admin`) ;
 `prefix()` = ce qu'on met devant (`/secret` → `/secret/admin`). Ils ne
 s'écrasent jamais, quel que soit l'ordre d'appel.
 
-## Templates & stylesheets
+## Composants, blocs et feuilles de style
 
-[`admin/template/`](../../../runique/src/admin/template/)
+[`component/`](../../../runique/src/component/), [`admin/template/`](../../../runique/src/admin/template/)
+
+Une page de l'admin ne se remplace plus par un fichier : le projet remplace un **composant**
+(`with_component`) ou compose un **bloc** (`with_block`), pour tout l'admin sur le builder, ou pour
+un seul modèle sur son `ModelAdmin`.
 
 ```mermaid
 classDiagram
-    class PathAdminTemplate {
-        +Option~String~ dev
-        +&str runique
-        +resolve() &str
+    class Replacements {
+        ~Vec replaced  « composant → contenu »
+        ~Vec composed  « bloc → parties »
+        ~Vec models  « modèle → Replacements »
+        ~written() Vec~Written~
+        ~check_contents / check_signatures / check_bodies
     }
-    class AdminTemplate {
-        +PathAdminTemplate dashboard/login/list/create/edit/detail
-        +PathAdminTemplate htmx / history / history_diff
-        +ModelBlocks blocks
-        +Overrides~GlobalBlock~ global_blocks
-        +HashMap~Page,String~ page_stylesheets
-        +with_dashboard / with_list / … / with_history_diff
-        +block / block_stylesheet
-        +global_block / global_block_stylesheet
-        +page_stylesheet
-        ~page_template(page) Option
-        ~page_for(page, model) &str
+    class ComponentKey { <<trait>> }
+    class BlockKey { <<trait>> }
+    class AdminComponent["component::admin::Component"] {
+        <<enum>> Badge, Pager, NavItem, Value…
     }
-    class ModelTemplates {
-        ~ModelBlocks blocks
-        ~HashMap~Page,String~ pages
-        ~HashMap~Page,String~ page_stylesheets
-        +block / block_stylesheet
-        +page / page_stylesheet
+    class AdminBlock["component::admin::Block"] {
+        <<enum>> Navbar, ListTable, DetailFields, Form…
     }
-    class Overrides~K~ {
-        -HashMap~K,String~ html
-        -HashMap~K,String~ stylesheet
-        +block(k, path) / block_stylesheet(k, path)
+    class Part {
+        -Kind  « Runique, own ou named »
     }
-    class BlockTemplate {
-        +PathAdminTemplate html
-        +Option~Stylesheet~ stylesheet
+    class Written {
+        ~Component component
+        ~String name / content
+        ~Version version
+        ~bool replaced / changed
     }
-    class Stylesheet {
-        <<enum>>
-        Runique(&str)
-        Dev(String)
-    }
+    class Version { <<enum>> Common / Model / Choice }
     class Page {
         <<enum>>
         Login Dashboard List Create Edit Detail
         History HistoryDiff Rights Transfer
-        ~per_model() bool  « List Create Edit Detail »
     }
-    class Block {
-        <<enum>> blocs d'une page modèle
-    }
-    class GlobalBlock {
-        <<enum>> layout + pages sans modèle
+    class Calls {
+        ~shown_on(page, model) Vec~Shown~
+        ~check_models(components, site, replaced)
     }
     class PageSheets {
-        ~build(templates, models, statics)
+        ~build(…)
         ~without_integrity()  « dev »
-        ~of(page, resource) &[ServedStylesheet]
+        ~of(page, key) &[ServedStylesheet]
     }
-    AdminTemplate *-- "*" PathAdminTemplate
-    AdminTemplate *-- Overrides
-    ModelTemplates *-- Overrides
-    Overrides ..> BlockTemplate : resolve
-    BlockTemplate *-- Stylesheet
-    ModelAdmin --> ModelTemplates
-    AdminState --> PageSheets
+    ComponentKey <|-- BlockKey
+    ComponentKey <|.. AdminComponent
+    BlockKey <|.. AdminBlock
+    Replacements ..> Written : written()
+    Written *-- Version
+    AdminBlock ..> Part : parties
+    Calls ..> Written
+    Calls ..> Page
+    PageSheets ..> Calls : feuilles des composants affichés
 ```
 
-Priorité, pour une page comme pour un bloc : **modèle > global > Runique**
-(`page_for`, `Block::resolve`). Une page ne se remplace par modèle que si
-`Page::per_model()` (List, Create, Edit, Detail) ; sinon refus au boot.
-`ModelBlocks` est l'alias de `Overrides<Block>`.
-Les feuilles de style sont résolues et hashées **au boot** (`PageSheets`), sans
-`integrity` en développement (`without_integrity`), servies par page + ressource
-courante via `chrome()`.
+Les feuilles de style d'une page sont celles des composants qu'elle affiche. Elles sont résolues et
+hashées **au boot** (`PageSheets`), sans `integrity` en développement (`without_integrity`), et
+servies par page + ressource courante.
 
 ### Contrôles des surcharges au boot
 
 Toujours actifs quand l'admin est activé, **quel que soit `RUNIQUE_ENV` ou `DEBUG`**
 ([`app/builder/templates.rs`](../../../runique/src/app/builder/templates.rs),
-[`assemble.rs`](../../../runique/src/admin/template/assemble.rs)) :
+[`app/builder/routes.rs`](../../../runique/src/app/builder/routes.rs)) :
 
 ```mermaid
 sequenceDiagram
     participant B as build()
-    participant A as assemble
+    participant C as closed
+    participant R as Replacements
     participant T as TemplateLoader
-    participant P as Tera vierge
+    participant K as Calls
+    participant E as Trial
 
-    Note over B: write_admin_blocks
-    B->>A: check_replaced_views(models, routes Detail déclarées)
-    Note over A: une vue remplacée par template ET par route → refus
-    B->>A: dispatch(templates, models) → config.block_dispatch
-    Note over A: page globale-seulement remplacée par modèle → refus
+    Note over B: add_admin_models
+    B->>C: check_files(config)
+    Note over C: fichier portant le nom d'un template de l'admin → refus, avec la clé à utiliser
+    B->>R: add_model(clé, composants du modèle)
     Note over B: load_templates
-    B->>T: init_with_integrity (blocs écrits en include modèle > global > Runique)
-    Note over B: check_admin_pages
-    B->>A: missing_pages(templates, models, loaded)
-    Note over A: page surchargée (htmx compris) absente de Tera → refus, page + chemin nommés
-    B->>T: load_without_replacements (config clonée, block_dispatch vidé)
-    T-->>P: pages Runique d'origine
-    B->>A: unknown_variables(pristine, loaded, templates, models)
-    Note over A: variable lue par une surcharge ∉ clés fournies par la page → refus + clé la plus proche (Levenshtein ≤ 2)
+    B->>R: check_contents()
+    B->>T: init_with_integrity
+    B->>R: check_signatures(Runique seul, chargé)
+    Note over R: paramètres différents de ceux de Runique → refus
+    B->>R: check_bodies(chargé)
+    Note over R: variable lue sans être déclarée → refus
+    Note over B: check_admin_models
+    B->>K: check_models(composants, site, fiches remplacées)
+    Note over K: composant changé pour un modèle, mais absent de ses pages → refus
+    Note over B: router_admin, seulement si un composant a changé
+    B->>E: prepare puis run
+    Note over E: chaque page concernée rendue une fois avec des exemples ; l'erreur nomme le composant et la page
 ```
 
-Clés permises pour une page : celles que lit la page Runique d'origine
-(`get_template_variables` sur le Tera vierge), plus `provided_unread(page)` —
-clés de requête (`REQUEST_KEYS`), sections de traduction `admin_<section>_*`,
-`page` (List), `resource_key` (Create/Edit/Rights) — plus `__tera_context`.
-Tera refuse déjà lui-même, au chargement, un filtre / test / fonction / composant
-inconnu ou un `include` absent ; une variable, il ne la refuse qu'au rendu : d'où ce contrôle.
+Les variables qu'un composant peut lire sur la page qui l'affiche (`@nom`), avec leur type, sont
+listées dans [`template/keys.rs`](../../../runique/src/admin/template/keys.rs).
 
 ### Contexte des pages (contrat des templates)
 
-[`admin/router/context.rs`](../../../runique/src/admin/router/context.rs)
+[`admin/router/context/mod.rs`](../../../runique/src/admin/router/context/mod.rs)
 
 ```mermaid
 classDiagram
     class ListContext {
         +resource / resource_links / current_page
+        +bool has_entries / table_empty
+        +ListSearch list_search
+        +FilterPanel filters
+        +BulkBar bulk
+        +Vec~ListColumn~ columns
+        +Vec~SortLink~ sorts
         +Vec~ListEntry~ entries
-        +visible_columns / sortable_columns / column_labels
-        +HashMap filter_values  « col → Vec~FilterOption~ »
-        +HashMap filter_clear   « col → qs »
-        +HashMap active_filters « col → Vec~valeur~ »
         +Pager list_pager
-        +HashMap~col,Pager~ filter_pagers
-        +Option~Pager~ filter_size_pager
-        +u64 total / page / page_count / page_size
-        +search / sort_by / sort_dir / sort_dir_toggle
-        +rich_fields / group_actions / bulk_delete / filter_qs
-        +size_qs / filter_nav_qs / filter_nav / return_qs
+        +u64 total
+        +String return_qs
+    }
+    class ListSearch { +list_url / search / hidden / clear_qs }
+    class ListColumn { +key / label / rich }
+    class SortLink { +label / qs / active / descending }
+    class BulkBar { +action / actions / delete / return_qs }
+    class FilterPanel {
+        +shown / resource_key / list_url / active_count
+        +Option~Pager~ size
+        +Vec~FilterGroup~ groups
+    }
+    class FilterGroup {
+        +column / label / clear
+        +Vec~FilterOption~ options
+        +Pager pager
     }
     class ListEntry {
         +String id
@@ -217,20 +214,40 @@ classDiagram
     }
     class DetailContext {
         +resource / resource_key / current_page / object_id
-        +Value entry
-        +Vec detail_columns  « ordre de la fiche »
-        +rich_fields / list_url / links
-        +Option reset_password_url
-        +rank_choices / current_rank / rank_url / rights_url
-        +memberships / memberships_url
-        +transfer_receivers / transfer_url
+        +DetailActions actions
+        +DetailSheet sheet
+        +Option~Memberships~ memberships
+        +Option~TransferChoice~ transfer
+        +Option~String~ delete_url
+    }
+    class DetailActions {
+        +list_url / edit / reset_password / rights
+        +Option~RankForm~ rank
+    }
+    class DetailSheet {
+        +String object_id
+        +Vec~DetailField~ fields  « ordre de la fiche »
         +Option~AccountSummary~ account
     }
+    class DetailField { +key / label / value / rich / secret }
+    class RankForm { +action / object_id / choices / current }
+    class Memberships { +action / groups }
     ListContext *-- "*" ListEntry
-    ListContext *-- "*" Pager
-    ListContext *-- "*" FilterOption
+    ListContext *-- "*" ListColumn
+    ListContext *-- "*" SortLink
+    ListContext *-- ListSearch
+    ListContext *-- BulkBar
+    ListContext *-- Pager
+    ListContext *-- FilterPanel
+    FilterPanel *-- "*" FilterGroup
+    FilterGroup *-- "*" FilterOption
     ListEntry *-- "0..1" AccountSummary
-    DetailContext *-- "0..1" AccountSummary
+    DetailContext *-- DetailActions
+    DetailContext *-- DetailSheet
+    DetailContext *-- "0..1" Memberships
+    DetailActions *-- "0..1" RankForm
+    DetailSheet *-- "*" DetailField
+    DetailSheet *-- "0..1" AccountSummary
 ```
 
 - Tailles : liste (`per_page`) et filtres (`fsize`) bornées à `PER_PAGE_OPTIONS`
@@ -238,7 +255,7 @@ classDiagram
 - `AccountSummary` (rang + groupes, lecture seule) : chargé par `account_summaries`
   ([`router/account/summary.rs`](../../../runique/src/admin/router/account/summary.rs))
   pour la liste et la fiche des comptes, en deux requêtes par page.
-- `detail_columns` : colonnes de la liste dans leur ordre, puis celles du formulaire,
+- Champs de la fiche (`DetailSheet.fields`) : colonnes de la liste dans leur ordre, puis celles du formulaire,
   dates et heures en dernier (`ModelAdmin::detail_columns`).
 - `admin_page_context(req, admin, site, page, current_resource)` : une route déclarée `admin`
   reçoit le chrome (feuilles, menu avec droits, barre du haut) sans aucun droit en plus.
@@ -276,7 +293,7 @@ muter `req.user` sans influencer le gate.
 
 [`auth/history.rs`](../../../runique/src/auth/history.rs) — table `eihwaz_history`. Écrit par
 `log_action`, **dans la même transaction** que l'écriture (`trace` dans
-[`auth/gate/save.rs`](../../../runique/src/auth/gate/save.rs)), ainsi que par les rangs, droits,
+[`auth/gate/write/save.rs`](../../../runique/src/auth/gate/write/save.rs)), ainsi que par les rangs, droits,
 groupes, transferts et le reset de mot de passe.
 
 ```mermaid
@@ -375,4 +392,4 @@ en action groupée (`ModelAdmin::validate`).
 | **D2** | `user_id` history sans FK — voulu (survie audit) et documenté dans le code : faux positif |
 | **D3** | Migration à ajouter : index `eihwaz_sessions(user_id)` et `eihwaz_reset_tokens(expires_at)` ; `eihwaz_history` a déjà ses index |
 | **AM4** | Cache permissions process-local **supprimé** : droits relus à chaque requête admin |
-| Templates | Contrat de contexte : `chrome()` injecte `resources`, `nav`, `current_user`, `stylesheets`, messages i18n ; toute variable lue par une surcharge est vérifiée au boot |
+| Templates | Contrat de contexte : `chrome()` injecte `resources`, `nav`, `current_user`, `stylesheets`, messages i18n ; toute variable lue par un composant remplacé est vérifiée au boot |

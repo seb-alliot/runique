@@ -1,7 +1,7 @@
 # UML / Flux — Pipeline d'extraction `Request`
 
 Construction du contexte handler via `FromRequest` (body-consuming → **dernier** paramètre).
-[`http/request.rs:99`](../../../runique/src/http/request.rs#L99)
+[`http/request.rs`](../../../runique/src/http/request.rs)
 
 ```mermaid
 sequenceDiagram
@@ -34,7 +34,7 @@ sequenceDiagram
 | `HoneypotFieldName` | AntiBot (115) | optionnel |
 | `AdminConstraint` | `admin_access` / `declared_route_access` (admin) | optionnel |
 
-Slots : [`app/staging/applicator.rs`](../../../runique/src/app/staging/applicator.rs).
+Slots : [`app/staging/middleware_stack.rs`](../../../runique/src/app/staging/middleware_stack.rs).
 
 ## Anomalies / flux suspects
 

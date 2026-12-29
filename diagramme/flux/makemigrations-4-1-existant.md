@@ -14,11 +14,11 @@ Réécrit le 2026-12-19. Chemins relatifs à
 | ordre des fichiers, pause | [orchestrator/builder_order/](../../runique/runique_cli/src/migration/orchestrator/builder_order/) |
 | texte des fichiers | [orchestrator/treat/build/](../../runique/runique_cli/src/migration/orchestrator/treat/build/), puis le `write` de chaque type |
 | inverse d'une instruction | [utils/treat/down/inverse.rs](../../runique/runique_cli/src/migration/utils/treat/down/inverse.rs) |
-| ce que le fichier généré appelle | [runtime/mod.rs](../../runique/runique_cli/src/migration/runtime/mod.rs), noms définitifs |
+| ce que le fichier généré appelle | [runtime/](../../runique/runique_cli/src/migration/runtime/), noms définitifs |
 | transaction par moteur | [utils/launch/run_migrator.rs](../../runique/runique_cli/src/migration/utils/launch/run_migrator.rs) |
 | snapshots et `changed_from` après un `up` | [up/apply/](../../runique/runique_cli/src/migration/up/apply/) |
 | lot tout ou rien, reprise | [runique_atomic](../../runique/runique_atomic/) |
-| tables du framework, 7 migrations | [auth/migrations_table.rs](../../runique/src/auth/migrations_table.rs) et [eihwaz_migration.rs](../../runique/runique_cli/src/table_runique/eihwaz_migration.rs) |
+| tables du framework, 7 migrations | [table_runique/](../../runique/src/table_runique/) et [eihwaz_migration.rs](../../runique/runique_cli/src/table_runique/eihwaz_migration.rs) |
 
 ## Fonctions du `runtime`, par moteur
 
@@ -60,7 +60,7 @@ Une seule ligne, « Not written yet » :
 
 | Dossier | Fichiers |
 |---|---|
-| `down/` | `collect_data/instructions`, `treat/snapshot`, `validate`, `apply`, `apply/{journal,report,write_files}` |
+| `down/` | `treat/snapshot`, `apply`, `apply/{journal,report,write_files}` |
 | `up/` | `treat/transaction` (déjà fait par `run_migrator`), `treat/compensation` |
 | `utils/treat/destructive/` | `collect_data`, `apply` |
 | `builder_data/read/` | `collect_data/database`, `validate/anomalies` |
