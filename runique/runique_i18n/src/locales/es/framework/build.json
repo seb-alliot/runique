@@ -85,6 +85,7 @@
     "admin_accounts_not_users_table": "accounts_users: el modelo `{}` debe ser la tabla `eihwaz_users`, con la clave y las protecciones de las cuentas",
     "admin_model_twice_accounts": "modelo `{}` registrado dos veces: el admin de cuentas se reemplaza con `accounts_users()`",
     "admin_model_twice_groups": "modelo `{}` registrado dos veces: el framework sirve los grupos",
+    "admin_model_framework_key": "modelo `{}`: esta clave es la de una tabla del framework, dé otro nombre a su tabla",
     "admin_model_twice": "modelo `{}` registrado dos veces",
     "admin_route_unknown_model": "la ruta admin `{}` apunta al modelo no registrado `{}`",
     "admin_route_not_absolute": "la ruta admin `{}` debe ser una ruta absoluta",

@@ -41,7 +41,7 @@ pub fn create_eihwaz_users_table() -> TableCreateStatement {
                 .default(false),
         )
         .col(
-            ColumnDef::new(Alias::new("is_dirigeant"))
+            ColumnDef::new(Alias::new("is_director"))
                 .boolean()
                 .not_null()
                 .default(false),
@@ -85,7 +85,7 @@ pub fn create_eihwaz_users_table() -> TableCreateStatement {
         .check(Check::named(
             ONE_RANK_AT_MOST,
             rank_flag("is_superuser")
-                .add(rank_flag("is_dirigeant"))
+                .add(rank_flag("is_director"))
                 .add(rank_flag("is_admin"))
                 .lte(1),
         ))
@@ -125,5 +125,5 @@ impl sea_orm_migration::MigrationTrait for EihwazUsersMigration {
 /// refusal can be recognised whatever the engine.
 pub const ACTIVE_NEEDS_ACTIVATION: &str = "eihwaz_users_active_needs_activation";
 
-/// Name of the `CHECK` constraint "at most one of superuser, dirigeant, admin".
+/// Name of the `CHECK` constraint "at most one of superuser, director, admin".
 pub const ONE_RANK_AT_MOST: &str = "eihwaz_users_one_rank_at_most";

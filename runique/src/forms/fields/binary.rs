@@ -18,7 +18,6 @@ use crate::{
         fields::upload::{file_too_large, insert_max_size, is_staged_upload},
         traits::form_field::FormField,
     },
-    log::TraceResult,
     translation::t,
 };
 
@@ -72,7 +71,7 @@ impl FormField for BinaryField {
     fn set_submitted_value(&mut self, value: &str) {
         let value = value.trim();
         if !value.is_empty() && !is_staged_upload(value) {
-            tracing::warn!(field = %self.base.name, "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::BINARY_FIELD_SUBMITTED_VALUE_NOT_STAGED));
+            crate::log::forms::binary_field_value_not_staged(&self.base.name);
             return;
         }
         self.set_value(value);
@@ -93,7 +92,7 @@ impl FormField for BinaryField {
         // would otherwise skip the column's limit and still be read by
         // `finalize`.
         if !is_staged_upload(&val) {
-            tracing::warn!(field = %self.base.name, "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::BINARY_FIELD_VALUE_NO_LONGER_STAGED));
+            crate::log::forms::binary_field_value_no_longer_staged(&self.base.name);
             self.base.value.clear();
             self.set_error(
                 t(runique_i18n::keys::framework::forms::error::FILE_UNREADABLE).to_string(),
@@ -103,7 +102,7 @@ impl FormField for BinaryField {
         let size = match tokio::fs::metadata(&val).await {
             Ok(meta) => meta.len(),
             Err(e) => {
-                tracing::warn!(field = %self.base.name, error = %e, "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::BINARY_FIELD_STAGED_UPLOAD_SIZE_UNREADABLE));
+                crate::log::forms::binary_field_size_unreadable(&self.base.name, &e);
                 self.base.value.clear();
                 self.set_error(
                     t(runique_i18n::keys::framework::forms::error::FILE_UNREADABLE).to_string(),
@@ -115,10 +114,10 @@ impl FormField for BinaryField {
         if let Some(max) = self.max_size
             && size > max
         {
-            tokio::fs::remove_file(&val).await.trace(
-                crate::log::log_level!(forms.finalize),
-                runique_i18n::keys::framework::forms::log::REMOVE_OVERSIZED,
-            );
+            tokio::fs::remove_file(&val)
+                .await
+                .inspect_err(|error| crate::log::forms::oversized_file_not_removed(error))
+                .ok();
             self.base.value.clear();
             self.set_error(file_too_large(max));
             return false;
@@ -142,7 +141,7 @@ impl FormField for BinaryField {
             ))
         })?;
         if let Err(e) = tokio::fs::remove_file(&val).await {
-            tracing::warn!(path = %val, error = %e, "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::BINARY_FIELD_STAGED_UPLOAD_REMOVAL_FAILED));
+            crate::log::forms::binary_field_file_not_removed(&val, &e);
         }
         self.base.value = STANDARD.encode(bytes);
         Ok(())
@@ -171,8 +170,6 @@ mod guarantees;
 /// The whole chain is exercised: `parse_multipart` stages the upload, the
 /// admin form takes it, `finalize` encodes it, the generated conversion
 /// decodes it into the entity's `Vec<u8>`.
-/// Moved from `tests/forms/test_binary_field.rs` when `parse_multipart`
-/// became `pub(crate)`.
 #[cfg(test)]
 #[path = "tests/upload_tests.rs"]
 mod upload_tests;

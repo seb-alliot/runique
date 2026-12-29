@@ -1,12 +1,6 @@
 //! The `meta:` block: order, unique groups, indexes.
 
-/// The columns of one index of `meta:`, and its name when the model gives one:
-/// `(slug, lang) as "articles_slug_key"`. Without it, the name is built from
-/// the table and the columns.
-pub struct IndexGroup {
-    pub columns: Vec<syn::Ident>,
-    pub name: Option<String>,
-}
+use super::table_index::IndexGroup;
 
 pub struct MetaDef {
     pub ordering: Vec<(bool, syn::Ident)>, // (desc, field)
@@ -14,6 +8,9 @@ pub struct MetaDef {
     pub verbose_name: Option<String>,
     pub verbose_name_plural: Option<String>,
     pub indexes: Vec<IndexGroup>,
+    /// `extensions: ["unaccent"]`: those of PostgreSQL the queries on this
+    /// table need.
+    pub extensions: Vec<String>,
     /// `owner: field`: the field that owns this entity, for admin permissions.
     pub owner: Option<syn::Ident>,
     /// `label: field` - the field a row is known by(history, list).

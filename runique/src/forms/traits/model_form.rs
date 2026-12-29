@@ -2,7 +2,7 @@
 use crate::{forms::Forms, schema::ModelSchema};
 
 pub trait ModelForm: Sized + Send + Sync {
-    fn schema() -> ModelSchema;
+    fn schema() -> &'static ModelSchema;
     fn fields() -> Option<&'static [&'static str]> {
         None
     }

@@ -1,7 +1,16 @@
 //! A model's schema to its form: which columns become fields, in which order,
 //! and the limits they are held to.
 
-use crate::{forms::Forms, schema::ModelSchema};
+use std::fmt::Display;
+
+use runique_dsl::{ast::FormFieldType, field_type_rules::Widget};
+use runique_i18n::keys::framework::forms::{error, label};
+
+use crate::{
+    forms::{Forms, config::field_config::FieldBounds, traits::form_field::FormField},
+    schema::{ColumnDef, ModelSchema},
+    translation::{t, tf},
+};
 
 impl ModelSchema {
     /// Fills a Forms with fields generated from the schema.
@@ -30,8 +39,8 @@ impl ModelSchema {
                 match col {
                     None => panic!(
                         "{}",
-                        crate::translation::tf(
-                            runique_i18n::keys::framework::forms::error::MODEL_FORM_UNKNOWN_FIELD,
+                        tf(
+                            error::MODEL_FORM_UNKNOWN_FIELD,
                             &[self.model_name.to_string(), field_name.to_string()],
                         )
                     ),
@@ -71,142 +80,14 @@ impl ModelSchema {
     /// never sent back), an integer column an integer field. Every field of a
     /// column also gets that column's type.
     pub fn enforce_limits(&self, form: &mut Forms) {
-        use runique_dsl::field_type_rules::Widget;
-
         let columns = self.columns_to_fill();
         for col in columns.iter().filter(|c| !c.ignored) {
             let Some(field) = form.field_mut(&col.name) else {
                 continue;
             };
             let Some(kind) = col.field_type else { continue };
-            match kind.widget() {
-                Widget::Password if field.field_type() != "password" || !field.is_password() => {
-                    panic!(
-                        "{}",
-                        crate::translation::tf(
-                            runique_i18n::keys::framework::forms::error::MODEL_FORM_PASSWORD_REPLACED,
-                            &[
-                                self.model_name.to_string(),
-                                col.name.to_string(),
-                                field.field_type().to_string(),
-                            ],
-                        )
-                    );
-                }
-                Widget::Integer { min, max } if !field.set_type_bounds(min, max) => {
-                    panic!(
-                        "{}",
-                        crate::translation::tf(
-                            runique_i18n::keys::framework::forms::error::MODEL_FORM_INTEGER_REPLACED,
-                            &[
-                                self.model_name.to_string(),
-                                col.name.to_string(),
-                                format!("{kind:?}"),
-                                field.field_type().to_string(),
-                            ],
-                        )
-                    );
-                }
-                _ => {}
-            }
-            let bounds = field.bounds();
-            let loosened = |what: &str, model: String, form: String| -> ! {
-                panic!(
-                    "{}",
-                    crate::translation::tf(
-                        runique_i18n::keys::framework::forms::error::MODEL_FORM_LOOSENED,
-                        &[
-                            self.model_name.to_string(),
-                            col.name.to_string(),
-                            what.to_string(),
-                            model,
-                            form,
-                        ],
-                    )
-                )
-            };
-            let shown = |v: Option<String>| {
-                v.unwrap_or_else(|| {
-                    crate::translation::t(runique_i18n::keys::framework::forms::label::NO_LIMIT)
-                        .into_owned()
-                })
-            };
-            if let Some(max) = col.max_length
-                && !matches!(kind.widget(), Widget::Binary)
-                && bounds.max_length.is_none_or(|f| f > max)
-            {
-                loosened(
-                    "max_length",
-                    max.to_string(),
-                    shown(bounds.max_length.map(|v| v.to_string())),
-                );
-            }
-            if let Some(min) = col.min_length
-                && bounds.min_length.is_none_or(|f| f < min)
-            {
-                loosened(
-                    "min_length",
-                    min.to_string(),
-                    shown(bounds.min_length.map(|v| v.to_string())),
-                );
-            }
-            if let Some(max) = col.max_value
-                && bounds.max_int.is_none_or(|f| f > max)
-            {
-                loosened(
-                    "max",
-                    max.to_string(),
-                    shown(bounds.max_int.map(|v| v.to_string())),
-                );
-            }
-            if let Some(min) = col.min_value
-                && bounds.min_int.is_none_or(|f| f < min)
-            {
-                loosened(
-                    "min",
-                    min.to_string(),
-                    shown(bounds.min_int.map(|v| v.to_string())),
-                );
-            }
-            if let Some(max) = col.max_float
-                && bounds.max_float.is_none_or(|f| f > max)
-            {
-                loosened(
-                    "max",
-                    max.to_string(),
-                    shown(bounds.max_float.map(|v| v.to_string())),
-                );
-            }
-            if let Some(min) = col.min_float
-                && bounds.min_float.is_none_or(|f| f < min)
-            {
-                loosened(
-                    "min",
-                    min.to_string(),
-                    shown(bounds.min_float.map(|v| v.to_string())),
-                );
-            }
-            if let sea_query::ColumnType::Decimal(Some((digits, places))) = col.col_type {
-                let places = places as usize;
-                let integer_digits = digits.saturating_sub(places as u32) as usize;
-                if bounds.max_decimal_places.is_none_or(|f| f > places) {
-                    loosened(
-                        "decimal_places",
-                        places.to_string(),
-                        shown(bounds.max_decimal_places.map(|v| v.to_string())),
-                    );
-                }
-                if bounds.max_integer_digits.is_none_or(|f| f > integer_digits) {
-                    loosened(
-                        "max_digits",
-                        crate::translation::tf(
-                            runique_i18n::keys::framework::forms::label::DIGITS_BEFORE_POINT,
-                            &[integer_digits],
-                        ),
-                        shown(bounds.max_integer_digits.map(|v| format!("{v}"))),
-                    );
-                }
-            }
+            self.check_widget(col, kind, field.as_mut());
+            self.check_bounds(col, kind, &field.bounds());
             let size = kind
                 .byte_limit(col.max_length)
                 .map(u64::from)
@@ -224,5 +105,120 @@ impl ModelSchema {
                 field.apply_column_type(&col.col_type);
             }
         }
+    }
+
+    /// A `password` column keeps a password field, an integer one an integer
+    /// field, which gets the range of the column's type.
+    fn check_widget(&self, col: &ColumnDef, kind: FormFieldType, field: &mut dyn FormField) {
+        match kind.widget() {
+            Widget::Password if field.field_type() != "password" || !field.is_password() => {
+                panic!(
+                    "{}",
+                    tf(
+                        error::MODEL_FORM_PASSWORD_REPLACED,
+                        &[
+                            self.model_name.to_string(),
+                            col.name.to_string(),
+                            field.field_type().to_string(),
+                        ],
+                    )
+                );
+            }
+            Widget::Integer { min, max } if !field.set_type_bounds(min, max) => {
+                panic!(
+                    "{}",
+                    tf(
+                        error::MODEL_FORM_INTEGER_REPLACED,
+                        &[
+                            self.model_name.to_string(),
+                            col.name.to_string(),
+                            format!("{kind:?}"),
+                            field.field_type().to_string(),
+                        ],
+                    )
+                );
+            }
+            _ => {}
+        }
+    }
+
+    /// Each limit declared on the column is still held by the field.
+    fn check_bounds(&self, col: &ColumnDef, kind: FormFieldType, bounds: &FieldBounds) {
+        // The length of a binary column counts bytes: `cap_max_size` holds it.
+        if !matches!(kind.widget(), Widget::Binary) {
+            self.held_at_most(col, "max_length", col.max_length, bounds.max_length);
+        }
+        self.held_at_least(col, "min_length", col.min_length, bounds.min_length);
+        self.held_at_most(col, "max", col.max_value, bounds.max_int);
+        self.held_at_least(col, "min", col.min_value, bounds.min_int);
+        self.held_at_most(col, "max", col.max_float, bounds.max_float);
+        self.held_at_least(col, "min", col.min_float, bounds.min_float);
+
+        if let sea_query::ColumnType::Decimal(Some((digits, places))) = col.col_type {
+            let integer_digits = digits.saturating_sub(places) as usize;
+            let places = places as usize;
+            self.held_at_most(
+                col,
+                "decimal_places",
+                Some(places),
+                bounds.max_decimal_places,
+            );
+            if bounds.max_integer_digits.is_none_or(|f| f > integer_digits) {
+                let declared = tf(label::DIGITS_BEFORE_POINT, &[integer_digits]);
+                self.refuse_loosened(col, "max_digits", declared, bounds.max_integer_digits);
+            }
+        }
+    }
+
+    fn held_at_most<T: PartialOrd + Display>(
+        &self,
+        col: &ColumnDef,
+        limit: &str,
+        declared: Option<T>,
+        held: Option<T>,
+    ) {
+        if let Some(max) = declared
+            && held.as_ref().is_none_or(|held| *held > max)
+        {
+            self.refuse_loosened(col, limit, max.to_string(), held);
+        }
+    }
+
+    fn held_at_least<T: PartialOrd + Display>(
+        &self,
+        col: &ColumnDef,
+        limit: &str,
+        declared: Option<T>,
+        held: Option<T>,
+    ) {
+        if let Some(min) = declared
+            && held.as_ref().is_none_or(|held| *held < min)
+        {
+            self.refuse_loosened(col, limit, min.to_string(), held);
+        }
+    }
+
+    /// Stops on a field whose `limit` lets through more than its column.
+    fn refuse_loosened<T: Display>(
+        &self,
+        col: &ColumnDef,
+        limit: &str,
+        declared: String,
+        held: Option<T>,
+    ) -> ! {
+        let held = held.map_or_else(|| t(label::NO_LIMIT).into_owned(), |held| held.to_string());
+        panic!(
+            "{}",
+            tf(
+                error::MODEL_FORM_LOOSENED,
+                &[
+                    self.model_name.to_string(),
+                    col.name.to_string(),
+                    limit.to_string(),
+                    declared,
+                    held,
+                ],
+            )
+        )
     }
 }

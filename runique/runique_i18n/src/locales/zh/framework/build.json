@@ -85,6 +85,7 @@
     "admin_accounts_not_users_table": "accounts_users：模型 `{}` 必须是 `eihwaz_users` 表，带有账户的键和保护",
     "admin_model_twice_accounts": "模型 `{}` 被注册了两次：账户管理请用 `accounts_users()` 替换",
     "admin_model_twice_groups": "模型 `{}` 被注册了两次：分组由框架提供",
+    "admin_model_framework_key": "模型 `{}`：该键属于框架的表，请为您的表另取名称",
     "admin_model_twice": "模型 `{}` 被注册了两次",
     "admin_route_unknown_model": "管理路由 `{}` 引用了未注册的模型 `{}`",
     "admin_route_not_absolute": "管理路由 `{}` 必须是绝对路径",

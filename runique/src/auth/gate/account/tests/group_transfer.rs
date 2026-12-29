@@ -3,22 +3,22 @@ use std::collections::HashSet;
 use sea_orm::{ActiveModelTrait, Set};
 
 use super::*;
-use crate::auth::gate::test_support::fixtures::{as_rank, groups_db, pk, responsable};
+use crate::auth::gate::test_support::fixtures::{as_rank, groups_db, manager, pk};
 
-/// A row of `holder` (a group, else an account's grid) on `key`/`colonne`.
+/// A row of `holder` (a group, else an account's grid) on `key`/`column_name`.
 async fn row(
     db: &ADb,
     group: Option<i32>,
     user: Option<Pk>,
     key: &str,
-    colonne: &str,
+    column_name: &str,
     f: [bool; 7],
 ) {
     group_rights::ActiveModel {
-        groupe_id: Set(group),
+        group_id: Set(group),
         user_id: Set(user),
         resource_key: Set(key.into()),
-        colonne: Set(colonne.into()),
+        column_name: Set(column_name.into()),
         can_create: Set(f[0]),
         can_read: Set(f[1]),
         can_read_own: Set(f[2]),
@@ -37,7 +37,7 @@ const ALL: [bool; 7] = [true; 7];
 /// A column's rights: read, create, update (the table's other flags unused).
 const COLUMN: [bool; 7] = [true, true, false, true, false, false, false];
 
-/// Group 1 (the dirigeant's, `pk(32)`) holds every table right on
+/// Group 1 (the director's, `pk(32)`) holds every table right on
 /// `notes`, every right on its column `a`, and create + read on the groups.
 async fn setup() -> ADb {
     let db = groups_db(pk(32)).await;
@@ -47,7 +47,7 @@ async fn setup() -> ADb {
         &db,
         Some(1),
         None,
-        resource_key::GROUPES,
+        resource_key::GROUPS,
         "",
         [true, true, false, false, false, false, false],
     )
@@ -58,17 +58,17 @@ async fn setup() -> ADb {
 async fn rows_of(db: &ADb, group: Option<i32>, user: Option<Pk>) -> Vec<group_rights::Model> {
     let mut q = group_rights::Entity::find();
     q = match (group, user) {
-        (Some(g), _) => q.filter(group_rights::Column::GroupeId.eq(g)),
+        (Some(g), _) => q.filter(group_rights::Column::GroupId.eq(g)),
         (_, Some(u)) => q.filter(group_rights::Column::UserId.eq(u)),
         _ => q,
     };
     q.all(db).await.unwrap()
 }
 
-fn rights(rows: &[group_rights::Model], key: &str, colonne: &str) -> Vec<&'static str> {
+fn rights(rows: &[group_rights::Model], key: &str, column_name: &str) -> Vec<&'static str> {
     let Some(r) = rows
         .iter()
-        .find(|r| r.resource_key == key && r.colonne == colonne)
+        .find(|r| r.resource_key == key && r.column_name == column_name)
     else {
         return Vec::new();
     };
@@ -91,7 +91,7 @@ fn rights(rows: &[group_rights::Model], key: &str, colonne: &str) -> Vec<&'stati
 #[tokio::test]
 async fn every_right_the_receiver_lacks_is_at_stake() {
     let db = setup().await;
-    let plan = plan(&as_rank(32, Rang::Dirigeant), 1, pk(33), &db)
+    let plan = plan(&as_rank(32, Rank::Director), 1, pk(33), &db)
         .await
         .unwrap();
     let named: Vec<String> = plan
@@ -101,7 +101,7 @@ async fn every_right_the_receiver_lacks_is_at_stake() {
             format!(
                 "{}.{}.{}:{}",
                 l.resource_key,
-                l.colonne,
+                l.column_name,
                 l.right.name(),
                 l.keepable
             )
@@ -110,8 +110,8 @@ async fn every_right_the_receiver_lacks_is_at_stake() {
     assert_eq!(
         named,
         [
-            "groupes..create:true",
-            "groupes..read:false",
+            "groups..create:true",
+            "groups..read:false",
             "notes..create:true",
             "notes..read:true",
             "notes..read_own:true",
@@ -133,7 +133,7 @@ async fn every_right_the_receiver_lacks_is_at_stake() {
 #[tokio::test]
 async fn the_rights_kept_go_to_the_receiver_and_stay() {
     let db = setup().await;
-    let boss = as_rank(32, Rang::Dirigeant);
+    let boss = as_rank(32, Rank::Director);
     let plan = plan(&boss, 1, pk(33), &db).await.unwrap();
     let keep: HashSet<usize> = (0..plan.lines.len())
         .filter(|&i| plan.lines[i].keepable)
@@ -142,16 +142,16 @@ async fn the_rights_kept_go_to_the_receiver_and_stay() {
         .await
         .unwrap();
     assert!(matches!(done, Transfer::Done));
-    assert_eq!(responsable(&db).await, pk(33));
+    assert_eq!(manager(&db).await, pk(33));
 
     let group = rows_of(&db, Some(1), None).await;
     assert_eq!(rights(&group, "notes", "").len(), 7);
     assert_eq!(rights(&group, "notes", "a"), ["create", "read", "update"]);
-    assert_eq!(rights(&group, resource_key::GROUPES, ""), ["create"]);
+    assert_eq!(rights(&group, resource_key::GROUPS, ""), ["create"]);
     let grid = rows_of(&db, None, Some(pk(33))).await;
     assert_eq!(rights(&grid, "notes", "").len(), 7);
     assert_eq!(rights(&grid, "notes", "a"), ["create", "read", "update"]);
-    assert_eq!(rights(&grid, resource_key::GROUPES, ""), ["create"]);
+    assert_eq!(rights(&grid, resource_key::GROUPS, ""), ["create"]);
 }
 
 /// Nothing kept: the group loses all the admin lacks, his grid unchanged.
@@ -167,14 +167,14 @@ async fn nothing_kept_loses_everything_at_stake() {
         [false, true, false, false, false, false, false],
     )
     .await;
-    let boss = as_rank(32, Rang::Dirigeant);
+    let boss = as_rank(32, Rank::Director);
     let plan = plan(&boss, 1, pk(33), &db).await.unwrap();
     // What his grid covers is not at stake: `read` and `read_own` on the
     // table, nothing else, the column's rights included.
-    let at_stake = |key: &str, colonne: &str, right: &str| {
-        plan.lines
-            .iter()
-            .any(|l| l.resource_key == key && l.colonne == colonne && l.right.name() == right)
+    let at_stake = |key: &str, column_name: &str, right: &str| {
+        plan.lines.iter().any(|l| {
+            l.resource_key == key && l.column_name == column_name && l.right.name() == right
+        })
     };
     assert!(!at_stake("notes", "", "read") && !at_stake("notes", "", "read_own"));
     assert!(at_stake("notes", "", "update") && at_stake("notes", "a", "read"));
@@ -189,7 +189,7 @@ async fn nothing_kept_loses_everything_at_stake() {
         ["read", "read_own"],
         "what he covered stays"
     );
-    assert!(rights(&group, resource_key::GROUPES, "").is_empty());
+    assert!(rights(&group, resource_key::GROUPS, "").is_empty());
     let grid = rows_of(&db, None, Some(pk(33))).await;
     assert_eq!(rights(&grid, "notes", ""), ["read"]);
     assert_eq!(grid.len(), 1);
@@ -200,14 +200,14 @@ async fn nothing_kept_loses_everything_at_stake() {
 #[tokio::test]
 async fn a_transfer_goes_through_for_its_own_lines_only() {
     let db = setup().await;
-    let boss = as_rank(32, Rang::Dirigeant);
+    let boss = as_rank(32, Rank::Director);
     let other = plan(&boss, 1, pk(30), &db).await.unwrap();
     assert!(other.lines.is_empty(), "the superuser covers everything");
     let changed = transfer_group(&boss, 1, pk(33), &other.losses, &HashSet::new(), &db)
         .await
         .unwrap();
     assert!(matches!(changed, Transfer::Changed));
-    assert_eq!(responsable(&db).await, pk(32));
+    assert_eq!(manager(&db).await, pk(32));
 
     let plan = plan(&boss, 1, pk(33), &db).await.unwrap();
     let locked = plan.lines.iter().position(|l| !l.keepable).unwrap();
@@ -218,25 +218,25 @@ async fn a_transfer_goes_through_for_its_own_lines_only() {
                 .is_err()
         );
     }
-    assert_eq!(responsable(&db).await, pk(32));
+    assert_eq!(manager(&db).await, pk(32));
 }
 
-/// Below dirigeant nobody transfers; nor to the responsable in place;
+/// Below director nobody transfers; nor to the manager in place;
 /// to a superuser the group stays whole.
 #[tokio::test]
-async fn a_transfer_needs_a_dirigeant_and_a_new_receiver() {
+async fn a_transfer_needs_a_director_and_a_new_receiver() {
     let db = setup().await;
     assert!(
-        plan(&as_rank(33, Rang::Admin), 1, pk(30), &db)
+        plan(&as_rank(33, Rank::Admin), 1, pk(30), &db)
             .await
             .is_err()
     );
-    let boss = as_rank(32, Rang::Dirigeant);
+    let boss = as_rank(32, Rank::Director);
     assert!(plan(&boss, 1, pk(32), &db).await.is_err());
     transfer_group(&boss, 1, pk(30), "", &HashSet::new(), &db)
         .await
         .unwrap();
-    assert_eq!(responsable(&db).await, pk(30));
+    assert_eq!(manager(&db).await, pk(30));
     assert_eq!(
         rights(&rows_of(&db, Some(1), None).await, "notes", "").len(),
         7
@@ -258,13 +258,13 @@ async fn the_history_tells_the_rights_only_when_they_changed() {
             .summary
             .unwrap_or_default()
     };
-    let boss = as_rank(32, Rang::Dirigeant);
+    let boss = as_rank(32, Rank::Director);
     let db = setup().await;
     let plan = plan(&boss, 1, pk(33), &db).await.unwrap();
     transfer_group(&boss, 1, pk(33), &plan.losses, &HashSet::new(), &db)
         .await
         .unwrap();
-    assert!(summary(db).await.contains("droits"), "reduced");
+    assert!(summary(db).await.contains("rights"), "reduced");
 
     let db = setup().await;
     transfer_group(&boss, 1, pk(30), "", &HashSet::new(), &db)
@@ -272,7 +272,7 @@ async fn the_history_tells_the_rights_only_when_they_changed() {
         .unwrap();
     let whole = summary(db).await;
     assert!(
-        whole.contains("responsable") && !whole.contains("droits"),
+        whole.contains("manager") && !whole.contains("rights"),
         "{whole}"
     );
 }
@@ -281,12 +281,12 @@ async fn the_history_tells_the_rights_only_when_they_changed() {
 /// for a grid, the group's for a group's row.
 #[test]
 fn a_row_is_rewritten_with_its_holder() {
-    let stored = |groupe_id, user_id| group_rights::Model {
+    let stored = |group_id, user_id| group_rights::Model {
         id: 9,
-        groupe_id,
+        group_id,
         user_id,
         resource_key: "notes".into(),
-        colonne: "title".into(),
+        column_name: "title".into(),
         can_create: true,
         can_read: false,
         can_read_own: true,
@@ -296,14 +296,14 @@ fn a_row_is_rewritten_with_its_holder() {
         can_delete_own: true,
     };
     let account_row = fresh(&stored(None, Some(pk(33))));
-    assert_eq!(account_row.groupe_id, Set(None));
+    assert_eq!(account_row.group_id, Set(None));
     assert_eq!(account_row.user_id, Set(Some(pk(33))));
     let group_row = fresh(&stored(Some(4), None));
-    assert_eq!(group_row.groupe_id, Set(Some(4)));
+    assert_eq!(group_row.group_id, Set(Some(4)));
     assert_eq!(group_row.user_id, Set(None));
     assert_eq!(group_row.id, ActiveValue::NotSet, "a new row, not row 9");
     assert_eq!(group_row.resource_key, Set("notes".to_string()));
-    assert_eq!(group_row.colonne, Set("title".to_string()));
+    assert_eq!(group_row.column_name, Set("title".to_string()));
     assert_eq!(group_row.can_create, Set(true));
     assert_eq!(group_row.can_read, Set(false));
     assert_eq!(group_row.can_read_own, Set(true));

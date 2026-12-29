@@ -8,7 +8,7 @@ use crate::{
         router::context::{GridBox, GridColumn, GridTable},
     },
     auth::{
-        constants::resource_key::{FRAMEWORK_KEYS, GROUPES},
+        constants::resource_key::{FRAMEWORK_KEYS, GROUPS},
         gate::account::rights_grid::{ADMIN_GROUP_RIGHTS, ColumnGrant, TableGrant, TableRights},
         permissions::{Permission, group_rights, rights::Crud},
     },
@@ -82,12 +82,12 @@ pub(crate) fn grid(
             let key = model.key();
             let row = |column: &str| {
                 rows.iter()
-                    .find(|r| r.resource_key == key && r.colonne == column)
+                    .find(|r| r.resource_key == key && r.column_name == column)
             };
             let table_row = row("");
             // On an admin's grid, the groups offer their floor alone.
             let allowed =
-                |right: Crud| for_group || key != GROUPES || ADMIN_GROUP_RIGHTS.contains(&right);
+                |right: Crud| for_group || key != GROUPS || ADMIN_GROUP_RIGHTS.contains(&right);
             GridTable {
                 key,
                 title: model.title(),
@@ -146,7 +146,7 @@ pub(super) fn sent_grid(
         let key = model.key();
         // A box the grid doesn't offer stays unknown: sent anyway, it refuses
         // the whole save (the groups' floor on an admin's grid).
-        let floor = !for_group && key == GROUPES;
+        let floor = !for_group && key == GROUPS;
         let mut ticked = |name: String| {
             let on = sent.contains(name.as_str());
             known.insert(name);
@@ -195,7 +195,7 @@ pub(super) fn within_holder(tables: Vec<GridTable>, holder: &[Permission]) -> Ve
                 .columns
                 .into_iter()
                 .filter_map(|mut column| {
-                    let hc = h.colonnes.iter().find(|c| c.colonne == column.column)?;
+                    let hc = h.columns.iter().find(|c| c.column_name == column.column)?;
                     column.read = column.read.filter(|_| hc.can_read);
                     column.create = column.create.filter(|_| hc.can_create);
                     column.update = column.update.filter(|_| hc.can_update);

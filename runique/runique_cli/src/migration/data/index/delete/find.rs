@@ -20,7 +20,7 @@ pub(crate) fn find(
         .indexes
         .iter()
         .filter(|index| {
-            redefined(index, &current.indexes, columns)
+            redefined(index, previous, current, columns)
                 || !(current.indexes.iter().any(|now| now.name == index.name)
                     || renamed.iter().any(|rename| rename.from.name == index.name))
         })

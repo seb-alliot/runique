@@ -25,6 +25,7 @@ pub use crate::migration::data::{
         create::execute as add_enum_value, delete::execute as merge_enum_value,
         remove::execute as remove_enum_value, rename::execute as rename_enum_value,
     },
+    extension::create::execute as create_extension,
     index::delete::execute as drop_index,
     key::{
         create::execute as add_foreign_key,

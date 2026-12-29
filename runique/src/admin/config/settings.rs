@@ -175,7 +175,7 @@ impl AdminConfig {
     /// Sets the display order of resources in the admin navigation.
     ///
     /// ```rust,ignore
-    /// AdminConfig::new().resource_order(["users", "blog", "droits", "groupes"])
+    /// AdminConfig::new().resource_order(["users", "blog", "rights", "groups"])
     /// ```
     /// Unlisted keys appear at the end in their insertion order.
     pub fn resource_order<I, S>(mut self, order: I) -> Self

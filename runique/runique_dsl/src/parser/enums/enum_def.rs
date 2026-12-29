@@ -25,38 +25,7 @@ impl Parse for EnumDef {
         let given_name = parse_given_name(input)?;
         input.parse::<Token![:]>()?;
 
-        // Optional type: i8 | i16 | i32 | i64 (otherwise Auto — detected from .env)
-        let backing_type = if input.peek(Ident) {
-            let ty: Ident = input.fork().parse()?;
-            match ty.to_string().as_str() {
-                "String" => {
-                    let ident: Ident = input.parse()?;
-                    return Err(syn::Error::new(
-                        ident.span(),
-                        say(error::ENUM_STRING_DEPRECATED, &[]),
-                    ));
-                }
-                "i8" => {
-                    input.parse::<Ident>()?;
-                    EnumBackingType::I8
-                }
-                "i16" => {
-                    input.parse::<Ident>()?;
-                    EnumBackingType::I16
-                }
-                "i32" => {
-                    input.parse::<Ident>()?;
-                    EnumBackingType::I32
-                }
-                "i64" => {
-                    input.parse::<Ident>()?;
-                    EnumBackingType::I64
-                }
-                _ => EnumBackingType::Auto,
-            }
-        } else {
-            EnumBackingType::Auto
-        };
+        let backing_type = parse_backing_type(input)?;
         // Stored as numbers, an enum has no type of its own to name.
         if let Some(given) = &given_name
             && !matches!(backing_type, EnumBackingType::Auto)
@@ -79,24 +48,7 @@ impl Parse for EnumDef {
                     say(error::ENUM_VARIANT_DUPLICATE, &[&variant_name, &name]),
                 ));
             }
-            let (value, label) = if content.peek(Token![:]) {
-                content.parse::<Token![:]>()?;
-                (None, Some(content.parse::<syn::Lit>()?))
-            } else if content.peek(Token![=]) {
-                content.parse::<Token![=]>()?;
-                if content.peek(syn::token::Paren) {
-                    let inner;
-                    syn::parenthesized!(inner in content);
-                    let db_val: syn::Lit = inner.parse()?;
-                    inner.parse::<Token![,]>()?;
-                    let lbl: syn::Lit = inner.parse()?;
-                    (Some(db_val), Some(lbl))
-                } else {
-                    (Some(content.parse::<syn::Lit>()?), None)
-                }
-            } else {
-                (None, None)
-            };
+            let (value, label) = parse_value_and_label(&content)?;
             let changed_from = parse_changed_from(&content, &variant_name)?;
             variants.push(EnumVariant {
                 name: variant_name,
@@ -123,6 +75,54 @@ impl Parse for EnumDef {
             variants,
         })
     }
+}
+
+/// The optional `i8`, `i16`, `i32` or `i64` before the variants; without it,
+/// the type is the one the engine of `.env` calls for. Another name is left
+/// unread, for the bracket expected next to refuse it.
+fn parse_backing_type(input: ParseStream) -> Result<EnumBackingType> {
+    if !input.peek(Ident) {
+        return Ok(EnumBackingType::Auto);
+    }
+    let written: Ident = input.fork().parse()?;
+    let backing_type = match written.to_string().as_str() {
+        "String" => {
+            return Err(syn::Error::new(
+                written.span(),
+                say(error::ENUM_STRING_DEPRECATED, &[]),
+            ));
+        }
+        "i8" => EnumBackingType::I8,
+        "i16" => EnumBackingType::I16,
+        "i32" => EnumBackingType::I32,
+        "i64" => EnumBackingType::I64,
+        _ => return Ok(EnumBackingType::Auto),
+    };
+    input.parse::<Ident>()?;
+    Ok(backing_type)
+}
+
+/// What follows the name of a variant: `: label`, `= value` or
+/// `= (value, label)`, each being absent when it is not written.
+fn parse_value_and_label(input: ParseStream) -> Result<(Option<syn::Lit>, Option<syn::Lit>)> {
+    Ok(if input.peek(Token![:]) {
+        input.parse::<Token![:]>()?;
+        (None, Some(input.parse::<syn::Lit>()?))
+    } else if input.peek(Token![=]) {
+        input.parse::<Token![=]>()?;
+        if input.peek(syn::token::Paren) {
+            let inner;
+            syn::parenthesized!(inner in input);
+            let db_val: syn::Lit = inner.parse()?;
+            inner.parse::<Token![,]>()?;
+            let lbl: syn::Lit = inner.parse()?;
+            (Some(db_val), Some(lbl))
+        } else {
+            (Some(input.parse::<syn::Lit>()?), None)
+        }
+    } else {
+        (None, None)
+    })
 }
 
 #[cfg(test)]

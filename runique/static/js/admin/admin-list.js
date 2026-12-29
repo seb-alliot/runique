@@ -4,7 +4,7 @@
  *   - init AdminActions (confirmations suppression)
  *   - bouton burger filtre (mobile)
  *   - repli/dépli de la sidebar filtres (desktop)
- *   - repli/dépli individuel des groupes de filtres
+ *   - repli/dépli individuel des groups de filtres
  *   - re-init automatique après swap HTMX
  */
 

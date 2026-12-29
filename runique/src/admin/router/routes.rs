@@ -16,13 +16,14 @@ use super::{
 use crate::{
     admin::{
         AdminStaging,
-        config::AdminConfig,
+        builder::site::AdminSite,
+        config::{AdminConfig, declared_route::DeclaredAdminRoute},
         middleware::{admin_access, declared_route_access},
         router::{AdminPaths, AdminView, refonte_router},
         template::PageSheets,
     },
     auth::login_guard::LoginGuard,
-    security::rate_limit_middleware,
+    security::{RateLimiter, rate_limit_middleware},
     urlpatterns,
 };
 
@@ -82,23 +83,7 @@ pub fn build_admin_router(admin_staging: AdminStaging, sheets: PageSheets) -> Ro
         sheets: Arc::new(sheets),
     });
 
-    // Public routes (login only)
-    let login_get_route = urlpatterns! {
-        &paths.login => get(admin_login_get), name = "admin_login",
-    };
-
-    let login_post_route = Router::new().route(&paths.login, post(admin_login_post));
-
-    let login_post_route = if let Some(limiter) = rate_limiter {
-        login_post_route.layer(middleware::from_fn_with_state(
-            limiter,
-            rate_limit_middleware,
-        ))
-    } else {
-        login_post_route
-    };
-
-    let public_router = login_get_route.merge(login_post_route).into_router();
+    let public_router = login_routes(&paths, rate_limiter);
 
     // Protected routes (dashboard + logout)
     let protected_router = urlpatterns! {
@@ -119,21 +104,7 @@ pub fn build_admin_router(admin_staging: AdminStaging, sheets: PageSheets) -> Ro
     }
     let site = Arc::new(site);
     let generated_router = refonte_router(&paths, site.clone());
-    // Outside `load_admin_user` and `admin_access`: at the site's own paths,
-    // a refusal must neither reveal the admin's prefix nor close the session.
-    // `route_layer`: an unmatched path stays a 404 instead of a redirect. It
-    // panics on a router without routes, hence the guard.
-    let declared_router = if declared_routes.is_empty() {
-        Router::new()
-    } else {
-        declared_routes
-            .into_iter()
-            .fold(Router::new(), |router, route| {
-                router.route(&route.path, route.handler)
-            })
-            .route_layer(middleware::from_fn(declared_route_access))
-            .route_layer(Extension(site.clone()))
-    };
+    let declared_router = declared_routes_router(declared_routes, &site);
 
     // Assembly: (public + (protected + generated) behind the admin's own
     // middlewares) + declared routes behind theirs.
@@ -165,4 +136,43 @@ pub fn build_admin_router(admin_staging: AdminStaging, sheets: PageSheets) -> Ro
             HeaderName::from_static("cache-control"),
             HeaderValue::from_static("no-store"),
         ))
+}
+
+/// The sign-in page, the only public one; its POST is rate limited.
+fn login_routes(paths: &AdminPaths, rate_limiter: Option<Arc<RateLimiter>>) -> Router {
+    let login_get_route = urlpatterns! {
+        &paths.login => get(admin_login_get), name = "admin_login",
+    };
+
+    let login_post_route = Router::new().route(&paths.login, post(admin_login_post));
+
+    let login_post_route = if let Some(limiter) = rate_limiter {
+        login_post_route.layer(middleware::from_fn_with_state(
+            limiter,
+            rate_limit_middleware,
+        ))
+    } else {
+        login_post_route
+    };
+
+    login_get_route.merge(login_post_route).into_router()
+}
+
+/// The admin routes of `urlpatterns!`, at the paths the project declared.
+fn declared_routes_router(routes: Vec<DeclaredAdminRoute>, site: &Arc<AdminSite>) -> Router {
+    // Outside `load_admin_user` and `admin_access`: at the site's own paths,
+    // a refusal must neither reveal the admin's prefix nor close the session.
+    // `route_layer`: an unmatched path stays a 404 instead of a redirect. It
+    // panics on a router without routes, hence the guard.
+    if routes.is_empty() {
+        Router::new()
+    } else {
+        routes
+            .into_iter()
+            .fold(Router::new(), |router, route| {
+                router.route(&route.path, route.handler)
+            })
+            .route_layer(middleware::from_fn(declared_route_access))
+            .route_layer(Extension(site.clone()))
+    }
 }

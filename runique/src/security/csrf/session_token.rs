@@ -3,10 +3,8 @@ use tower_sessions::Session;
 
 use crate::{
     auth::{constants::SESSION_USER_ID_KEY, session::is_authenticated},
-    log::TraceResult,
     schema::pk_type::Pk,
     security::csrf::{CSRF_TOKEN_KEY, CsrfContext, CsrfToken},
-    translation::t,
 };
 
 /// The CSRF token the session holds, if any. Reading it opens no session.
@@ -14,10 +12,8 @@ pub(crate) async fn stored_csrf_token(session: &Session) -> Option<CsrfToken> {
     session
         .get::<CsrfToken>(CSRF_TOKEN_KEY)
         .await
-        .trace(
-            crate::log::log_level!(middleware.csrf),
-            runique_i18n::keys::framework::csrf::log::READ_TOKEN,
-        )
+        .inspect_err(|error| crate::log::middleware::csrf_token_not_read(error))
+        .ok()
         .flatten()
 }
 
@@ -28,10 +24,8 @@ pub(crate) async fn new_csrf_token(session: &Session, secret: &str) -> CsrfToken
         let user_id: Pk = session
             .get::<Pk>(SESSION_USER_ID_KEY)
             .await
-            .trace(
-                crate::log::log_level!(middleware.csrf),
-                runique_i18n::keys::framework::csrf::log::READ_ACCOUNT,
-            )
+            .inspect_err(|error| crate::log::middleware::csrf_account_not_read(error))
+            .ok()
             .flatten()
             .unwrap_or_default();
         CsrfToken::generate_with_context(&CsrfContext::Authenticated { user_id }, secret)
@@ -51,15 +45,10 @@ pub(crate) async fn new_csrf_token(session: &Session, secret: &str) -> CsrfToken
 pub(crate) async fn store_csrf_token(session: &Session, token: &CsrfToken) -> Option<()> {
     // A new token means the session had none: a first form, a rotation, or a
     // session that expired — the forms of pages opened before it will be refused.
-    if let Some(level) = crate::log::log_level!(middleware.csrf) {
-        crate::runique_log!(
-            level,
-            "{}",
-            t(runique_i18n::keys::framework::csrf::log::TOKEN_NEW)
-        );
-    }
-    session.insert(CSRF_TOKEN_KEY, token).await.trace(
-        crate::log::log_level!(middleware.csrf),
-        runique_i18n::keys::framework::csrf::log::WRITE_TOKEN,
-    )
+    crate::log::middleware::csrf_token_new();
+    session
+        .insert(CSRF_TOKEN_KEY, token)
+        .await
+        .inspect_err(|error| crate::log::middleware::csrf_token_not_written(error))
+        .ok()
 }

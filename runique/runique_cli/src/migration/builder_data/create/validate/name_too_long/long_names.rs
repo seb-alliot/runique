@@ -25,7 +25,10 @@ pub(crate) fn long_names<'a>(couples: impl Iterator<Item = &'a Create>) -> Vec<S
                 Create::Index(created) => {
                     index::create::check(&created.index).into_iter().collect()
                 }
-                Create::Column(_) | Create::EnumType(_) | Create::EnumValue(_) => Vec::new(),
+                Create::Column(_)
+                | Create::EnumType(_)
+                | Create::EnumValue(_)
+                | Create::Extension(_) => Vec::new(),
             }
         })
         .collect()

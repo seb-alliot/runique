@@ -16,8 +16,8 @@ use serial_test::serial;
 use crate::helpers::{
     db,
     framework_tables::{
-        GROUPES_DDL, GROUPES_DROITS_DDL, HISTORY_DDL, RESET_TOKENS_DDL, SESSIONS_DDL, USERS_DDL,
-        USERS_GROUPES_DDL,
+        GROUPS_DDL, HISTORY_DDL, RESET_TOKENS_DDL, RIGHTS_DDL, SESSIONS_DDL, USERS_DDL,
+        USERS_GROUPS_DDL,
     },
     pk::{pk, pk_sql_literal},
 };
@@ -61,9 +61,9 @@ async fn spawn() -> (String, DatabaseConnection) {
     let dbc = db::fresh_db().await;
     for ddl in [
         USERS_DDL,
-        GROUPES_DDL,
-        GROUPES_DROITS_DDL,
-        USERS_GROUPES_DDL,
+        GROUPS_DDL,
+        RIGHTS_DDL,
+        USERS_GROUPS_DDL,
         HISTORY_DDL,
         RESET_TOKENS_DDL,
         SESSIONS_DDL,
@@ -89,8 +89,8 @@ async fn spawn() -> (String, DatabaseConnection) {
     db::exec(
         &dbc,
         &format!(
-            "INSERT INTO eihwaz_groupes_droits \
-             (groupe_id, user_id, resource_key, colonne, can_create, can_read, can_update, can_delete) VALUES \
+            "INSERT INTO eihwaz_rights \
+             (group_id, user_id, resource_key, column_name, can_create, can_read, can_update, can_delete) VALUES \
              (NULL, {admin}, 'day_stats', '', 1, 1, 1, 1), \
              (NULL, {admin}, 'day_stats', 'day', 1, 1, 1, 0), \
              (NULL, {admin}, 'day_stats', 'slot', 1, 1, 1, 0)",
@@ -346,7 +346,7 @@ async fn a_grouped_action_reaches_every_checked_row() {
                 ("runique_form", "admin_bulk"),
                 ("ids", ids),
                 ("bulk_action", action),
-                ("return_qs", ""),
+                ("return_query", ""),
             ],
         )
         .await

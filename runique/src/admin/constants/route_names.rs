@@ -15,12 +15,12 @@ pub const DELETE: &str = "admin_delete";
 pub const RESET_PASSWORD: &str = "admin_reset_password";
 /// `{prefix}/{resource}/{id}/rights`: an admin's own rights grid
 pub const RIGHTS: &str = "admin_rights";
-/// `{prefix}/groupes/rights?groupe={id}` (GET): the group picked in the
+/// `{prefix}/groups/rights?group={id}` (GET): the group picked in the
 /// rights page's selector, redirected to its grid
 pub const GROUP_SELECT: &str = "admin_group_select";
 /// `{prefix}/{resource}/{id}/groups` (POST): an account's groups
 pub const GROUPS: &str = "admin_groups";
-/// `{prefix}/groupes/{id}/transfer`: what handing a group over does
+/// `{prefix}/groups/{id}/transfer`: what handing a group over does
 /// (GET), then the transfer (POST)
 pub const TRANSFER: &str = "admin_transfer";
 /// `{prefix}/{resource}/rank` (POST): gives the accounts `ids` a rank

@@ -1,4 +1,4 @@
-//! The signed-in account, read again on every request (slot 57, after the
+//! The signed-in account, read again on every request (slot 107, after the
 //! session layer): `CurrentUser` when it may still sign in, the session
 //! closed otherwise.
 use axum::{
@@ -9,18 +9,15 @@ use axum::{
 };
 use sea_orm::DbErr;
 use tower_sessions::Session;
-use tracing::Level;
 
 use crate::{
     aliases::AEngine,
     auth::{
-        permissions::rank::Rang,
+        permissions::rank::Rank,
         session::{get_user_id, logout, session_is_current},
         user::{BuiltinUserEntity, current_user::CurrentUser, runique_user::RuniqueUser},
     },
-    log::TraceResult,
     schema::pk_type::{Pk, copy_pk},
-    translation::t,
 };
 
 /// The account this layer read for the request, still allowed to sign in, its
@@ -50,10 +47,10 @@ pub(crate) async fn read_account(
     }
     Ok(Some(CurrentUser {
         id: copy_pk(&account.id),
-        rang: Rang::from(&account),
+        rank: Rank::from(&account),
         username: account.username,
-        groupes: Vec::new(),
-        droits: Vec::new(),
+        groups: Vec::new(),
+        rights: Vec::new(),
     }))
 }
 
@@ -75,12 +72,7 @@ pub(crate) async fn auth_middleware(mut req: Request<Body>, next: Next) -> Respo
             // The database didn't answer: that says nothing about the account.
             // Its session is left as it is, and the request waits for better.
             Err(error) => {
-                crate::runique_log!(
-                    Level::WARN,
-                    user_id = %id,
-                    error = %error,
-                    "{}", t(runique_i18n::keys::framework::auth::log::ACCOUNT_NOT_READ)
-                );
+                crate::log::auth::account_not_read(id, &error);
                 return StatusCode::SERVICE_UNAVAILABLE.into_response();
             }
         };
@@ -95,11 +87,12 @@ pub(crate) async fn auth_middleware(mut req: Request<Body>, next: Next) -> Respo
                 let db_store = engine.sessions.database.clone();
                 // Logged, not fatal: the account is read again on every request and
                 // refused here each time, so a row that survives grants nothing.
-                logout(&session, db_store.as_deref()).await.trace_or(
-                    crate::log::log_level!(session.store),
-                    Level::WARN,
-                    runique_i18n::keys::framework::session::log::CLOSE_SESSION_INACTIVE_ACCOUNT,
-                );
+                logout(&session, db_store.as_deref())
+                    .await
+                    .inspect_err(|error| {
+                        crate::log::session::inactive_account_session_not_closed(error)
+                    })
+                    .ok();
             }
         }
     }

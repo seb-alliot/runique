@@ -1,0 +1,16 @@
+{
+  "log": {
+    "csrf_header_required": "subprocess: запрос на запись без X-CSRF-Token отклонён",
+    "unreachable": "subprocess: вышестоящий сервер недоступен",
+    "not_owned": "subprocess: порт занят процессом, который Runique не запускал, соединение отклонено",
+    "timeout": "subprocess: вышестоящий сервер не ответил вовремя",
+    "body_too_large": "subprocess: тело запроса превышает лимит",
+    "headers_dropped": "subprocess: заголовки клиента удалены, они не стандартные и не объявлены через accept_header",
+    "spawn_failed": "subprocess: не удалось запустить вышестоящий процесс",
+    "exited": "subprocess: вышестоящий процесс завершился",
+    "restarting": "subprocess: перезапуск вышестоящего процесса ({}/{}) через {}",
+    "gave_up": "subprocess: вышестоящий процесс остановлен окончательно, его маршруты отвечают 503",
+    "killed_at_stop": "subprocess: вышестоящий процесс не остановился за {}, он был принудительно завершён",
+    "started": "subprocess: вышестоящий процесс запущен"
+  }
+}

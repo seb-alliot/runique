@@ -2,8 +2,8 @@
 use crate::migration::{
     data::{
         column::create::CreateColumn, enum_type::create::CreateEnumType,
-        enum_value::create::CreateEnumValue, index::create::CreateIndex, key::create::CreateKey,
-        table::create::CreateTable,
+        enum_value::create::CreateEnumValue, extension::create::CreateExtension,
+        index::create::CreateIndex, key::create::CreateKey, table::create::CreateTable,
     },
     utils::{Couple, picked},
 };
@@ -15,6 +15,7 @@ pub enum Create {
     Column(CreateColumn),
     Key(CreateKey),
     Index(CreateIndex),
+    Extension(CreateExtension),
     EnumType(CreateEnumType),
     EnumValue(CreateEnumValue),
 }
@@ -25,6 +26,7 @@ impl Couple for Create {
             Create::Column(found) => Some(&found.table),
             Create::Key(found) => Some(&found.table),
             Create::Index(found) => Some(&found.table),
+            Create::Extension(found) => Some(&found.table),
             Create::Table(_) | Create::EnumType(_) | Create::EnumValue(_) => None,
         }
     }
@@ -38,6 +40,7 @@ pub(super) fn tables<'a>(couples: impl Iterator<Item = &'a Create>) -> Vec<Creat
         | Create::Key(_)
         | Create::Index(_)
         | Create::EnumType(_)
+        | Create::Extension(_)
         | Create::EnumValue(_) => None,
     })
 }
@@ -50,6 +53,7 @@ pub(super) fn columns<'a>(couples: impl Iterator<Item = &'a Create>) -> Vec<Crea
         | Create::Key(_)
         | Create::Index(_)
         | Create::EnumType(_)
+        | Create::Extension(_)
         | Create::EnumValue(_) => None,
     })
 }
@@ -62,6 +66,7 @@ pub(super) fn keys<'a>(couples: impl Iterator<Item = &'a Create>) -> Vec<CreateK
         | Create::Column(_)
         | Create::Index(_)
         | Create::EnumType(_)
+        | Create::Extension(_)
         | Create::EnumValue(_) => None,
     })
 }
@@ -73,6 +78,20 @@ pub(super) fn indexes<'a>(couples: impl Iterator<Item = &'a Create>) -> Vec<Crea
         Create::Table(_)
         | Create::Column(_)
         | Create::Key(_)
+        | Create::EnumType(_)
+        | Create::Extension(_)
+        | Create::EnumValue(_) => None,
+    })
+}
+
+/// The extensions among `couples`.
+pub(super) fn extensions<'a>(couples: impl Iterator<Item = &'a Create>) -> Vec<CreateExtension> {
+    picked(couples, |create| match create {
+        Create::Extension(found) => Some(found),
+        Create::Table(_)
+        | Create::Column(_)
+        | Create::Key(_)
+        | Create::Index(_)
         | Create::EnumType(_)
         | Create::EnumValue(_) => None,
     })
@@ -86,6 +105,7 @@ pub(super) fn enum_types<'a>(couples: impl Iterator<Item = &'a Create>) -> Vec<C
         | Create::Column(_)
         | Create::Key(_)
         | Create::Index(_)
+        | Create::Extension(_)
         | Create::EnumValue(_) => None,
     })
 }
@@ -102,6 +122,7 @@ pub(super) fn enum_values<'a>(
         | Create::Column(_)
         | Create::Key(_)
         | Create::Index(_)
+        | Create::Extension(_)
         | Create::EnumType(_) => None,
     })
 }

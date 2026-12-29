@@ -16,6 +16,7 @@ Every document exists in English and in French.
 | Changelog | [CHANGELOG.md](docs/en/CHANGELOG.md) | [CHANGELOG.fr.md](docs/fr/CHANGELOG.fr.md) |
 | Upcoming version | [PREVIEW.md](PREVIEW.md) | [PREVIEW.fr.md](PREVIEW.fr.md) |
 | Upgrading from 3.0 to 4.0 | [MIGRATION-4.0.md](docs/en/MIGRATION-4.0.md) | [MIGRATION-4.0.fr.md](docs/fr/MIGRATION-4.0.fr.md) |
+| Upgrading from 4.0 to 4.1 | [MIGRATION-4.1.md](docs/en/MIGRATION-4.1.md) | [MIGRATION-4.1.fr.md](docs/fr/MIGRATION-4.1.fr.md) |
 | Roadmap | [ROADMAP.md](docs/en/ROADMAP.md) | [ROADMAP.fr.md](docs/fr/ROADMAP.fr.md) |
 | Project status | [PROJECT_STATUS.en.md](docs/en/PROJECT_STATUS.en.md) | [PROJECT_STATUS.md](docs/fr/PROJECT_STATUS.md) |
 | Known issues | [KNOWN_ISSUES.md](docs/en/KNOWN_ISSUES.md) | [KNOWN_ISSUES.fr.md](docs/fr/KNOWN_ISSUES.fr.md) |
@@ -164,9 +165,9 @@ Their HTML is in `runique/templates/form/`: `component/` for the ones a project 
 - **`prisme/`** — the request body: `extractor` (`Prisme`, `prisme_pipeline`: CSRF check + body parsing, consumed via `request.form::<T>("name")`), `aegis` (body extraction), `multipart` (multipart reading, uploaded files), `staging` (the files kept until the form is accepted), `refusal`
 
 ### `log/` — Log channels
-- **`config.rs`** — `RuniqueLog`; **`themes/`** — one file per category (`admin`, `auth`, `db`, `errors`, `forms`, `subprocess`…); **`global.rs`** — the active configuration, the `log_level!` macro
+- **`config.rs`** — `RuniqueLog`; **`themes/`** — one file per category (`admin`, `auth`, `db`, `errors`, `forms`, `subprocess`…): its channels and the messages Runique writes there; **`messages.rs`** — `messages!`, which declares them; **`global.rs`** — the active configuration, the `log_level!` macro
 - **`output/`** — `destination.rs` (`LogOutput`, `LogRotation`, `LogSink`: where the lines go), `file_format.rs` (`LogFormat`: text, JSON, Markdown)
-- **`trace_ext.rs`** — `TraceResult`: logs a `Result` that is otherwise dropped
+- **`trace_ext.rs`** — `TraceResult`: for the projects: logs a `Result` that is otherwise dropped
 - **`init.rs`** — `init_logging()`; **`subscriber.rs`** — what receives the lines
 
 ### `macros/` — Macros

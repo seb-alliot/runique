@@ -1,6 +1,6 @@
 use sea_orm::{IdenStatic, Order};
 
-use super::{ListPage, ModelAdmin};
+use super::{ListPage, ModelAdmin, one_page};
 use crate::{
     admin::builder::list::ListQuery,
     auth::{
@@ -13,7 +13,7 @@ use crate::{
                 pk, staff,
             },
         },
-        permissions::rank::Rang,
+        permissions::rank::Rank,
         user::{self, current_user::CurrentUser},
     },
 };
@@ -103,46 +103,50 @@ mod article {
         type Form = ArticleForm;
         const SECRET: &'static [Column] = &[Column::Password];
         const OWNER: Option<Column> = Some(Column::OwnerId);
-        fn schema() -> crate::schema::ModelSchema {
-            use crate::schema::ColumnDef;
-            crate::schema::ModelSchema::new("Article")
-                .table_name("articles")
-                .primary_key(
-                    crate::schema::PrimaryKeyDef::new("id")
-                        .i32()
-                        .auto_increment(),
-                )
-                .column(ColumnDef::new("title").string().required())
-                .column(
-                    ColumnDef::new("status")
-                        .string()
-                        .required()
-                        .default("draft".into()),
-                )
-                .column(
-                    ColumnDef::new("created_at")
-                        .datetime()
-                        .required()
-                        .auto_now(),
-                )
-                .column(
-                    ColumnDef::new("updated_at")
-                        .datetime()
-                        .required()
-                        .auto_now_update(),
-                )
-                .column(ColumnDef::new("summary").string().nullable())
-                .column(ColumnDef::new("token").string().required().ignore())
-                .column(ColumnDef::new("password").string().required())
-                .column(
-                    ColumnDef::new("published")
-                        .boolean()
-                        .required()
-                        .default(false.into()),
-                )
-                .column(ColumnDef::new("owner_id").integer().required())
-                .build()
-                .unwrap()
+        fn schema() -> &'static crate::schema::ModelSchema {
+            static SCHEMA: std::sync::LazyLock<crate::schema::ModelSchema> =
+                std::sync::LazyLock::new(|| {
+                    use crate::schema::ColumnDef;
+                    crate::schema::ModelSchema::new("Article")
+                        .table_name("articles")
+                        .primary_key(
+                            crate::schema::PrimaryKeyDef::new("id")
+                                .i32()
+                                .auto_increment(),
+                        )
+                        .column(ColumnDef::new("title").string().required())
+                        .column(
+                            ColumnDef::new("status")
+                                .string()
+                                .required()
+                                .default("draft".into()),
+                        )
+                        .column(
+                            ColumnDef::new("created_at")
+                                .datetime()
+                                .required()
+                                .auto_now(),
+                        )
+                        .column(
+                            ColumnDef::new("updated_at")
+                                .datetime()
+                                .required()
+                                .auto_now_update(),
+                        )
+                        .column(ColumnDef::new("summary").string().nullable())
+                        .column(ColumnDef::new("token").string().required().ignore())
+                        .column(ColumnDef::new("password").string().required())
+                        .column(
+                            ColumnDef::new("published")
+                                .boolean()
+                                .required()
+                                .default(false.into()),
+                        )
+                        .column(ColumnDef::new("owner_id").integer().required())
+                        .build()
+                        .unwrap()
+                });
+            &SCHEMA
         }
     }
 }
@@ -332,7 +336,7 @@ fn a_declared_field_missing_from_the_given_form_names_that_form() {
 fn an_action_on_a_rank_flag_or_the_activation_is_refused_alone() {
     for (column, name) in [
         (user::Column::IsSuperuser, "is_superuser"),
-        (user::Column::IsDirigeant, "is_dirigeant"),
+        (user::Column::IsDirector, "is_director"),
         (user::Column::IsAdmin, "is_admin"),
         (user::Column::IsActive, "is_active"),
     ] {
@@ -340,7 +344,7 @@ fn an_action_on_a_rank_flag_or_the_activation_is_refused_alone() {
             .list(|l| l.action(column, false, "Agir"))
             .validate()
             .unwrap_err();
-        for other in ["is_superuser", "is_dirigeant", "is_admin", "is_active"] {
+        for other in ["is_superuser", "is_director", "is_admin", "is_active"] {
             assert_eq!(
                 error.contains(&format!("`{other}` has its own rules")),
                 other == name,
@@ -455,7 +459,7 @@ fn errors_of_every_block_are_reported_at_once() {
 fn every_rank_flag_is_refused_on_the_account_table() {
     for (column, flag) in [
         (user::Column::IsSuperuser, "is_superuser"),
-        (user::Column::IsDirigeant, "is_dirigeant"),
+        (user::Column::IsDirector, "is_director"),
         (user::Column::IsAdmin, "is_admin"),
     ] {
         let admin =
@@ -794,17 +798,17 @@ fn account_reader(email: bool) -> CurrentUser {
         "users",
         [false, true, false, false, false, false, false],
     );
-    admin.rang = Rang::Admin;
-    admin.groupes[0].permissions[0].colonnes = [("username", true), ("email", email)]
+    admin.rank = Rank::Admin;
+    admin.groups[0].permissions[0].columns = [("username", true), ("email", email)]
         .into_iter()
         .map(|(name, read)| ColumnRight {
-            colonne: name.into(),
+            column_name: name.into(),
             can_read: read,
             can_create: false,
             can_update: false,
         })
         .collect();
-    admin.droits = admin.groupes[0].permissions.clone();
+    admin.rights = admin.groups[0].permissions.clone();
     admin
 }
 
@@ -1119,7 +1123,7 @@ fn a_list_field_shown_without_the_update_right_is_locked() {
 
     let only = |can_update: bool| {
         ColumnRights::Only(vec![ColumnRight {
-            colonne: "genres".to_string(),
+            column_name: "genres".to_string(),
             can_read: true,
             can_create: true,
             can_update,
@@ -1300,7 +1304,7 @@ async fn the_pages_name_a_column_after_its_field() {
     assert_eq!(admin.validate(), Ok(()));
     assert_eq!(admin.grid_columns(), ["access_type", "kind"]);
 
-    let boss = as_rank(32, Rang::Dirigeant);
+    let boss = as_rank(32, Rank::Director);
     let ctx = GateCtx {
         db: &db,
         user: &boss,
@@ -1329,4 +1333,16 @@ async fn the_pages_name_a_column_after_its_field() {
         entry,
         serde_json::json!({ "guild_id": keys[1], "access_type": "CLOSED", "kind": "B" })
     );
+}
+
+/// A page of declared values holds one more than its size while another page
+/// follows, and nothing past the last.
+#[test]
+fn declared_values_are_cut_in_pages() {
+    let values: Vec<String> = ["a", "b", "c", "d"].map(String::from).to_vec();
+    assert_eq!(one_page(&values, 1, 3), ["a", "b", "c", "d"]);
+    assert_eq!(one_page(&values, 1, 2), ["a", "b", "c"]);
+    assert_eq!(one_page(&values, 2, 2), ["c", "d"]);
+    assert!(one_page(&values, 3, 2).is_empty());
+    assert!(one_page(&values, u64::MAX, u64::MAX).is_empty());
 }

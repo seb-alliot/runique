@@ -71,6 +71,68 @@ pub(crate) enum Notice {
     SqliteDefaultFile,
 }
 
+/// The address to connect to, the one to fall back on (or why it can't
+/// serve), and what the start has to say of the choice.
+type ChosenAddress = (String, Option<Result<String, String>>, Option<Notice>);
+
+/// One rule for every caller. `DATABASE_URL` is read first; the `DB_*` keys
+/// take over when it is absent or incomplete, and stand by as a fallback when
+/// it is complete.
+fn chosen_address(url: UrlState, keys: KeysState) -> Result<ChosenAddress, String> {
+    Ok(match (url, keys) {
+        (UrlState::Complete(url), KeysState::Filled(keys)) => (url, Some(Ok(keys)), None),
+        (UrlState::Complete(url), KeysState::Unusable(why)) => (url, Some(Err(why)), None),
+        (UrlState::Complete(url), KeysState::Empty) => (url, None, None),
+        (UrlState::Incomplete(reason), KeysState::Filled(keys)) => {
+            (keys, None, Some(Notice::UrlIncomplete(reason)))
+        }
+        (UrlState::SqliteWithoutFile, KeysState::Filled(keys)) => (
+            keys,
+            None,
+            Some(Notice::UrlIncomplete(
+                runique_i18n::keys::framework::database::error::REASON_SQLITE_NO_FILE,
+            )),
+        ),
+        (UrlState::Incomplete(reason), KeysState::Unusable(why)) => {
+            return Err(tf(
+                runique_i18n::keys::framework::database::error::URL_INCOMPLETE_KEYS_UNUSABLE,
+                &[t(reason).into_owned(), why],
+            ));
+        }
+        (UrlState::SqliteWithoutFile, KeysState::Unusable(why)) => {
+            return Err(tf(
+                runique_i18n::keys::framework::database::error::URL_INCOMPLETE_KEYS_UNUSABLE,
+                &[
+                    t(runique_i18n::keys::framework::database::error::REASON_SQLITE_NO_FILE)
+                        .into_owned(),
+                    why,
+                ],
+            ));
+        }
+        // No SQLite by default after an address that aimed at a server.
+        (UrlState::Incomplete(reason), KeysState::Empty) => {
+            return Err(tf(
+                runique_i18n::keys::framework::database::error::URL_INCOMPLETE_NO_KEYS,
+                &[t(reason)],
+            ));
+        }
+        // The address itself asked for SQLite: only the file name misses.
+        (UrlState::SqliteWithoutFile, KeysState::Empty) => (
+            format!("sqlite://{DEFAULT_SQLITE_FILE}?mode=rwc"),
+            None,
+            Some(Notice::SqliteDefaultFile),
+        ),
+        (UrlState::Absent, KeysState::Filled(keys)) => (keys, None, None),
+        (UrlState::Absent, KeysState::Unusable(why)) => return Err(why),
+        // Nothing set at all: SQLite, as the documentation says.
+        (UrlState::Absent, KeysState::Empty) => (
+            format!("sqlite://{DEFAULT_SQLITE_FILE}?mode=rwc"),
+            None,
+            None,
+        ),
+    })
+}
+
 impl DatabaseConfig {
     /// Creates a configuration from a connection URL.
     ///
@@ -192,92 +254,27 @@ impl DatabaseConfig {
     pub fn from_lookup(
         get: impl Fn(&str) -> Option<String>,
     ) -> Result<DatabaseConfigBuilder, String> {
-        // One rule for every caller. `DATABASE_URL` is read first; the
-        // `DB_*` keys take over when it is absent or incomplete, and stand
-        // by as a fallback when it is complete.
-        let (url, fallback, notice) = match (url_state(&get), keys_state(&get)) {
-            (UrlState::Complete(url), KeysState::Filled(keys)) => (url, Some(Ok(keys)), None),
-            (UrlState::Complete(url), KeysState::Unusable(why)) => (url, Some(Err(why)), None),
-            (UrlState::Complete(url), KeysState::Empty) => (url, None, None),
-            (UrlState::Incomplete(reason), KeysState::Filled(keys)) => {
-                (keys, None, Some(Notice::UrlIncomplete(reason)))
-            }
-            (UrlState::SqliteWithoutFile, KeysState::Filled(keys)) => (
-                keys,
-                None,
-                Some(Notice::UrlIncomplete(
-                    runique_i18n::keys::framework::database::error::REASON_SQLITE_NO_FILE,
-                )),
-            ),
-            (UrlState::Incomplete(reason), KeysState::Unusable(why)) => {
-                return Err(tf(
-                    runique_i18n::keys::framework::database::error::URL_INCOMPLETE_KEYS_UNUSABLE,
-                    &[t(reason).into_owned(), why],
-                ));
-            }
-            (UrlState::SqliteWithoutFile, KeysState::Unusable(why)) => {
-                return Err(tf(
-                    runique_i18n::keys::framework::database::error::URL_INCOMPLETE_KEYS_UNUSABLE,
-                    &[
-                        t(runique_i18n::keys::framework::database::error::REASON_SQLITE_NO_FILE)
-                            .into_owned(),
-                        why,
-                    ],
-                ));
-            }
-            // No SQLite by default after an address that aimed at a server.
-            (UrlState::Incomplete(reason), KeysState::Empty) => {
-                return Err(tf(
-                    runique_i18n::keys::framework::database::error::URL_INCOMPLETE_NO_KEYS,
-                    &[t(reason)],
-                ));
-            }
-            // The address itself asked for SQLite: only the file name misses.
-            (UrlState::SqliteWithoutFile, KeysState::Empty) => (
-                format!("sqlite://{DEFAULT_SQLITE_FILE}?mode=rwc"),
-                None,
-                Some(Notice::SqliteDefaultFile),
-            ),
-            (UrlState::Absent, KeysState::Filled(keys)) => (keys, None, None),
-            (UrlState::Absent, KeysState::Unusable(why)) => return Err(why),
-            // Nothing set at all: SQLite, as the documentation says.
-            (UrlState::Absent, KeysState::Empty) => (
-                format!("sqlite://{DEFAULT_SQLITE_FILE}?mode=rwc"),
-                None,
-                None,
-            ),
-        };
-
+        let (url, fallback, notice) = chosen_address(url_state(&get), keys_state(&get))?;
         let mut builder = Self::from_url(url)?;
 
-        if let Some(v) = get("DB_MAX_CONNECTIONS")
-            && let Ok(n) = v.parse::<u32>()
-        {
+        let count = |key: &str| get(key)?.parse::<u32>().ok();
+        let time = |key: &str| get(key)?.parse::<u64>().ok();
+        if let Some(n) = count("DB_MAX_CONNECTIONS") {
             builder.config.max_connections = n;
         }
-        if let Some(v) = get("DB_MIN_CONNECTIONS")
-            && let Ok(n) = v.parse::<u32>()
-        {
+        if let Some(n) = count("DB_MIN_CONNECTIONS") {
             builder.config.min_connections = n;
         }
-        if let Some(v) = get("DB_CONNECT_TIMEOUT")
-            && let Ok(n) = v.parse::<u64>()
-        {
+        if let Some(n) = time("DB_CONNECT_TIMEOUT") {
             builder.config.connect_timeout = Duration::from_secs(n);
         }
-        if let Some(v) = get("DB_ACQUIRE_TIMEOUT")
-            && let Ok(n) = v.parse::<u64>()
-        {
+        if let Some(n) = time("DB_ACQUIRE_TIMEOUT") {
             builder.config.acquire_timeout = Duration::from_millis(n);
         }
-        if let Some(v) = get("DB_IDLE_TIMEOUT")
-            && let Ok(n) = v.parse::<u64>()
-        {
+        if let Some(n) = time("DB_IDLE_TIMEOUT") {
             builder.config.idle_timeout = Duration::from_secs(n);
         }
-        if let Some(v) = get("DB_MAX_LIFETIME")
-            && let Ok(n) = v.parse::<u64>()
-        {
+        if let Some(n) = time("DB_MAX_LIFETIME") {
             builder.config.max_lifetime = Duration::from_secs(n);
         }
         if let Some(v) = get("DB_LOGGING") {
@@ -400,16 +397,7 @@ impl DatabaseConfig {
     }
 
     async fn connect_once(&self) -> Result<DatabaseConnection, DbErr> {
-        if let Some(level) = crate::log::log_level!(db.connect) {
-            crate::runique_log!(
-                level,
-                "  {}",
-                crate::translation::tf(
-                    runique_i18n::keys::framework::database::log::CONNECTING_DATABASE,
-                    &[self.engine.name()]
-                )
-            );
-        }
+        crate::log::db::connecting(self.engine.name());
 
         verify_database_driver(&self.engine).map_err(DbErr::Custom)?;
 
@@ -435,39 +423,13 @@ impl DatabaseConfig {
         match Database::connect(opt).await {
             Ok(mut conn) => {
                 watch_slow_queries(&mut conn);
-                if let Some(level) = crate::log::log_level!(db.connect) {
-                    crate::runique_log!(
-                        level,
-                        "{}",
-                        crate::translation::tf(
-                            runique_i18n::keys::framework::database::log::DATABASE_CONNECTED_SUCCESSFULLY,
-                            &[self.engine.name()]
-                        )
-                    );
-                }
+                crate::log::db::connected(self.engine.name());
                 Ok(conn)
             }
             Err(e) => {
-                tracing::error!(
-                    "└──> {}",
-                    crate::translation::t(
-                        runique_i18n::keys::framework::database::log::DATABASE_CONNECTION_FAILED
-                    )
-                );
-                tracing::error!(
-                    "   └──> {}",
-                    crate::translation::tf(
-                        runique_i18n::keys::framework::database::log::ENGINE,
-                        &[self.engine.name()]
-                    )
-                );
-                tracing::error!(
-                    "       └──> {}",
-                    crate::translation::tf(
-                        runique_i18n::keys::framework::database::log::URL,
-                        &[mask_password(&self.url)]
-                    )
-                );
+                crate::log::db::connection_failed();
+                crate::log::db::connection_failed_engine(self.engine.name());
+                crate::log::db::connection_failed_url(mask_password(&self.url));
                 Err(redact_url(e, &self.url))
             }
         }
@@ -479,15 +441,7 @@ impl DatabaseConfig {
 /// application often connects before its builder sets the logs.
 fn watch_slow_queries(conn: &mut DatabaseConnection) {
     conn.set_metric_callback(|query| {
-        if let Some(level) = crate::log::slow_query_level(query.elapsed) {
-            crate::runique_log!(
-                level,
-                duration_ms = crate::log::millis(query.elapsed),
-                failed = query.failed,
-                sql = %query.statement.sql,
-                "{}", t(runique_i18n::keys::framework::database::log::SLOW_QUERY)
-            );
-        }
+        crate::log::db::slow_query(query.elapsed, query.failed, &query.statement.sql);
     });
 }
 

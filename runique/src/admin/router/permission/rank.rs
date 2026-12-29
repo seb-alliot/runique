@@ -26,7 +26,7 @@ use crate::{
     aliases::AppResult,
     auth::{
         gate::{Refusal, account::rank::set_rank, decision::refusal::RefusalReason},
-        permissions::rank::Rang,
+        permissions::rank::Rank,
         user::{self, current_user::CurrentUser},
     },
     forms::{traits::runique_form::FormAccess, validation_form::ValidationForm},
@@ -36,26 +36,26 @@ use crate::{
 };
 
 /// The rank a form value names; the superuser's is never given.
-pub(crate) fn parse_rank(value: &str) -> Option<Rang> {
+pub(crate) fn parse_rank(value: &str) -> Option<Rank> {
     match value {
-        "lambda" => Some(Rang::Lambda),
-        "admin" => Some(Rang::Admin),
-        "dirigeant" => Some(Rang::Dirigeant),
+        "member" => Some(Rank::Member),
+        "admin" => Some(Rank::Admin),
+        "director" => Some(Rank::Director),
         _ => None,
     }
 }
 
 /// The ranks `actor` may give, as `(value, label)`, lowest first.
-pub(crate) fn rank_choices(actor: Rang) -> Vec<(&'static str, String)> {
+pub(crate) fn rank_choices(actor: Rank) -> Vec<(&'static str, String)> {
     [
-        ("lambda", Rang::Lambda),
-        ("admin", Rang::Admin),
-        ("dirigeant", Rang::Dirigeant),
+        ("member", Rank::Member),
+        ("admin", Rank::Admin),
+        ("director", Rank::Director),
     ]
     .into_iter()
-    .filter(|(_, rang)| actor >= Rang::Dirigeant && *rang < actor)
-    .map(|(value, rang)| {
-        let label = rank_label(rang);
+    .filter(|(_, rank)| actor >= Rank::Director && *rank < actor)
+    .map(|(value, rank)| {
+        let label = rank_label(rank);
         (value, t(label).into_owned())
     })
     .collect()

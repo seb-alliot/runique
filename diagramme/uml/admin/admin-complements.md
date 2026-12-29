@@ -172,12 +172,12 @@ classDiagram
         +Vec~ListEntry~ entries
         +Pager list_pager
         +u64 total
-        +String return_qs
+        +String return_query
     }
-    class ListSearch { +list_url / search / hidden / clear_qs }
+    class ListSearch { +list_url / search / hidden / clear_search_query }
     class ListColumn { +key / label / rich }
     class SortLink { +label / qs / active / descending }
-    class BulkBar { +action / actions / delete / return_qs }
+    class BulkBar { +action / actions / delete / return_query }
     class FilterPanel {
         +shown / resource_key / list_url / active_count
         +Option~Pager~ size
@@ -198,7 +198,7 @@ classDiagram
     class Pager {
         +u64 page
         +Option~u64~ page_count  « None pour un filtre »
-        +Option~String~ prev_qs / next_qs
+        +Option~String~ previous_page_query / next_page_query
         +u64 size + size_options + size_param
         +Vec keep  « paramètres en champs cachés »
     }
@@ -276,7 +276,7 @@ sequenceDiagram
     R->>LU: session → user_id (retire le CurrentUser du middleware Auth)
     LU->>LU: fresh_user : compte (can_sign_in), session_is_current, load_rights
     Note over LU: pas de cache process-local (AM4 sans objet)
-    LU-->>R: CurrentUser injecté si can_access_admin (rang>Lambda ‖ staff)
+    LU-->>R: CurrentUser injecté si can_access_admin (rank>Member ‖ staff)
     Note over LU: compte valide sans accès admin → message + redirect "/" ;<br/>compte disparu ou désactivé → session fermée ; DB illisible → 503
     R->>AA: can_access_admin ?
     AA-->>AA: sinon redirect paths.login
@@ -377,7 +377,7 @@ en action groupée (`ModelAdmin::validate`).
 
 | Route | Rôle |
 |-------|------|
-| `…/{resource}/rank` | POST changement de rang (gate + `Rang::cibles_gerables`) |
+| `…/{resource}/rank` | POST changement de rang (gate + `Rank::manageable_accounts`) |
 | `…/{resource}/bulk` | action groupée |
 | `…/{id}/rights` | grille de droits d'un admin ou d'un groupe |
 | `…/{id}/groups` | memberships compte ↔ groupes |

@@ -1,0 +1,16 @@
+{
+  "log": {
+    "csrf_header_required": "subprocess：已拒绝没有 X-CSRF-Token 的写入请求",
+    "unreachable": "subprocess：无法连接上游服务器",
+    "not_owned": "subprocess：端口被非 Runique 启动的进程占用，已拒绝连接",
+    "timeout": "subprocess：上游服务器未及时响应",
+    "body_too_large": "subprocess：请求体超出限制",
+    "headers_dropped": "subprocess：已删除客户端的标头，它们既非标准标头，也未用 accept_header 声明",
+    "spawn_failed": "subprocess：无法启动上游进程",
+    "exited": "subprocess：上游进程已退出",
+    "restarting": "subprocess：重启上游进程（{}/{}），{} 后",
+    "gave_up": "subprocess：上游进程已永久停止，其路由返回 503",
+    "killed_at_stop": "subprocess：上游进程未在 {} 内停止，已强制结束",
+    "started": "subprocess：上游进程已启动"
+  }
+}

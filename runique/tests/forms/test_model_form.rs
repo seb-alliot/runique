@@ -6,8 +6,10 @@ use runique::{forms::traits::model_form::ModelForm, schema::ModelSchema};
 struct SimpleForm;
 
 impl ModelForm for SimpleForm {
-    fn schema() -> ModelSchema {
-        ModelSchema::new("SimpleForm")
+    fn schema() -> &'static ModelSchema {
+        static SCHEMA: std::sync::LazyLock<ModelSchema> =
+            std::sync::LazyLock::new(|| ModelSchema::new("SimpleForm"));
+        &SCHEMA
     }
 }
 
@@ -15,8 +17,10 @@ impl ModelForm for SimpleForm {
 struct FilteredForm;
 
 impl ModelForm for FilteredForm {
-    fn schema() -> ModelSchema {
-        ModelSchema::new("FilteredForm")
+    fn schema() -> &'static ModelSchema {
+        static SCHEMA: std::sync::LazyLock<ModelSchema> =
+            std::sync::LazyLock::new(|| ModelSchema::new("FilteredForm"));
+        &SCHEMA
     }
 
     fn fields() -> Option<&'static [&'static str]> {
@@ -66,8 +70,10 @@ fn test_model_form_schema_model_name() {
 fn test_model_form_schema_table_name_snake_case() {
     struct UserProfile;
     impl ModelForm for UserProfile {
-        fn schema() -> ModelSchema {
-            ModelSchema::new("UserProfile")
+        fn schema() -> &'static ModelSchema {
+            static SCHEMA: std::sync::LazyLock<ModelSchema> =
+                std::sync::LazyLock::new(|| ModelSchema::new("UserProfile"));
+            &SCHEMA
         }
     }
     let schema = UserProfile::schema();
@@ -84,11 +90,14 @@ fn test_model_register_fields_fills_the_form_without_excluded_columns() {
     };
     struct Account;
     impl ModelForm for Account {
-        fn schema() -> ModelSchema {
-            ModelSchema::new("Account")
-                .primary_key(PrimaryKeyDef::new("id"))
-                .column(ColumnDef::new("username").string())
-                .column(ColumnDef::new("password").string())
+        fn schema() -> &'static ModelSchema {
+            static SCHEMA: std::sync::LazyLock<ModelSchema> = std::sync::LazyLock::new(|| {
+                ModelSchema::new("Account")
+                    .primary_key(PrimaryKeyDef::new("id"))
+                    .column(ColumnDef::new("username").string())
+                    .column(ColumnDef::new("password").string())
+            });
+            &SCHEMA
         }
         fn exclude() -> Option<&'static [&'static str]> {
             Some(&["password"])

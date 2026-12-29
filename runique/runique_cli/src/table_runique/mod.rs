@@ -8,15 +8,15 @@
 //! command's own table, which only the command creates and writes.
 
 mod admin_table;
-mod eihwaz_groupes;
-mod eihwaz_groupes_droits;
+mod eihwaz_groups;
 mod eihwaz_history;
 mod eihwaz_indexes;
 pub mod eihwaz_migration;
 mod eihwaz_reset_tokens;
+mod eihwaz_rights;
 mod eihwaz_sessions;
 mod eihwaz_users;
-mod eihwaz_users_groupes;
+mod eihwaz_users_groups;
 pub mod migrations_table;
 pub mod resource_key;
 pub mod table_name;

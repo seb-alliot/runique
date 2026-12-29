@@ -10,33 +10,15 @@ use crate::atomic::private_file::write;
 /// lifetime left (Let's Encrypt's advice, whatever the lifetime).
 pub(super) async fn cert_needs_renewal(cert_path: &Path, domain: &str) -> bool {
     let Ok(bytes) = tokio::fs::read(cert_path).await else {
-        tracing::info!(
-            "{}",
-            crate::translation::tf(
-                runique_i18n::keys::framework::server::log::CERTIFICATE_MISSING_UNREADABLE,
-                &[domain]
-            )
-        );
+        crate::log::middleware::certificate_unreadable(domain);
         return true;
     };
     let Ok((_, perm)) = x509_parser::pem::parse_x509_pem(&bytes) else {
-        tracing::info!(
-            "{}",
-            crate::translation::tf(
-                runique_i18n::keys::framework::server::log::CERTIFICATE_NOT_VALID_PEM,
-                &[domain]
-            )
-        );
+        crate::log::middleware::certificate_not_pem(domain);
         return true;
     };
     let Ok(cert) = perm.parse_x509() else {
-        tracing::info!(
-            "{}",
-            crate::translation::tf(
-                runique_i18n::keys::framework::server::log::CERTIFICATE_NOT_VALID_X_509_CERTIFICATE,
-                &[domain]
-            )
-        );
+        crate::log::middleware::certificate_not_x509(domain);
         return true;
     };
     let covers_domain = cert
@@ -50,13 +32,7 @@ pub(super) async fn cert_needs_renewal(cert_path: &Path, domain: &str) -> bool {
             })
         });
     if !covers_domain {
-        tracing::info!(
-            "{}",
-            crate::translation::tf(
-                runique_i18n::keys::framework::server::log::CERTIFICATE_DOES_NOT_COVER_DOMAIN,
-                &[domain]
-            )
-        );
+        crate::log::middleware::certificate_for_another_domain(domain);
         return true;
     }
     let validity = cert.validity();
@@ -98,13 +74,7 @@ pub(super) async fn obtain_and_store(
     tokio::fs::create_dir_all(certs_dir).await?;
     tokio::fs::write(format!("{certs_dir}/cert.pem"), &cert).await?;
     write(Path::new(&format!("{certs_dir}/key.pem")), &key)?;
-    tracing::info!(
-        domain,
-        "{}",
-        crate::translation::t(
-            runique_i18n::keys::framework::server::log::CERTIFICATE_OBTAINED_STORED
-        )
-    );
+    crate::log::middleware::certificate_stored(domain);
     Ok((cert, key))
 }
 

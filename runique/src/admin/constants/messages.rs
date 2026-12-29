@@ -616,8 +616,8 @@ pub const ADMIN_MESSAGE_KEYS: &[(&str, &str)] = &[
         runique_i18n::keys::admin::detail::label::BTN_TRANSFER,
     ),
     (
-        "admin_list_responsable_pending",
-        runique_i18n::keys::admin::list::label::RESPONSABLE_PENDING,
+        "admin_list_manager_pending",
+        runique_i18n::keys::admin::list::label::MANAGER_PENDING,
     ),
     (
         "admin_list_taken_by",

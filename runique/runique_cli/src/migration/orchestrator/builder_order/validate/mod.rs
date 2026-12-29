@@ -3,6 +3,7 @@
 //! again without it, then what can't run with `up` refused.
 mod check_order;
 mod destructive;
+mod index_support;
 mod key_targets;
 mod not_indexed;
 mod postgres_only;

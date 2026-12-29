@@ -9,6 +9,7 @@ pub mod error {
     pub const ENGINE_DEFAULTED: &str = "cli.migrate.error.engine_defaulted";
     pub const ENGINE_UNSUPPORTED: &str = "cli.migrate.error.engine_unsupported";
     pub const ENUM_ROWS_WITHOUT_VALUE: &str = "cli.migrate.error.enum_rows_without_value";
+    pub const EXTENSION_NOT_CREATED: &str = "cli.migrate.error.extension_not_created";
     pub const FAILED: &str = "cli.migrate.error.failed";
     pub const FOREIGN_KEYS_BROKEN: &str = "cli.migrate.error.foreign_keys_broken";
     pub const REBUILD_COLUMN_MISSING: &str = "cli.migrate.error.rebuild_column_missing";

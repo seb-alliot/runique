@@ -68,6 +68,7 @@ fn a_dropped_column_is_last_in_up_and_first_in_down() {
                 name: "idx_t_fresh".into(),
                 columns: vec!["fresh".into()],
                 unique: false,
+                ..ParsedIndex::default()
             }),
         ]),
         ..Diff::default()

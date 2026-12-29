@@ -1,13 +1,13 @@
 //! The log categories, one file per part of Runique.
-pub(super) mod admin;
-pub(super) mod auth;
-pub(super) mod builder;
-pub(super) mod db;
-pub(super) mod errors;
-pub(super) mod forms;
-pub(super) mod mailer;
-pub(super) mod middleware;
-pub(super) mod migration;
-pub(super) mod session;
-pub(super) mod subprocess;
-pub(super) mod templates;
+pub(crate) mod admin;
+pub(crate) mod auth;
+pub(crate) mod builder;
+pub(crate) mod db;
+pub(crate) mod errors;
+pub(crate) mod forms;
+pub(crate) mod mailer;
+pub(crate) mod middleware;
+pub(crate) mod migration;
+pub(crate) mod session;
+pub(crate) mod subprocess;
+pub(crate) mod templates;

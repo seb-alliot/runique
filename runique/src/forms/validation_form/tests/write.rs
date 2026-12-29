@@ -143,11 +143,11 @@ fn shelf_form(
     <shelf::Form as FormAccess>::from_form(forms)
 }
 
-/// A dirigeant: every right on every field.
+/// A director: every right on every field.
 #[cfg(feature = "admin")]
 fn boss() -> crate::auth::user::current_user::CurrentUser {
     use crate::auth::gate::test_support::fixtures::as_rank;
-    as_rank(32, crate::auth::permissions::rank::Rang::Dirigeant)
+    as_rank(32, crate::auth::permissions::rank::Rank::Director)
 }
 
 /// An admin who may create and update shelves, on the fields `ticked`
@@ -163,17 +163,17 @@ fn delegate(ticked: &[(&str, bool, bool)]) -> crate::auth::user::current_user::C
     right.can_create = true;
     right.can_read = true;
     right.can_update = true;
-    right.colonnes = ticked
+    right.columns = ticked
         .iter()
         .map(|(name, create, update)| ColumnRight {
-            colonne: (*name).to_string(),
+            column_name: (*name).to_string(),
             can_read: true,
             can_create: *create,
             can_update: *update,
         })
         .collect();
-    let mut user = as_rank(33, crate::auth::permissions::rank::Rang::Admin);
-    user.droits = vec![right];
+    let mut user = as_rank(33, crate::auth::permissions::rank::Rank::Admin);
+    user.rights = vec![right];
     user
 }
 
@@ -627,14 +627,14 @@ async fn a_right_on_a_field_opens_its_column_only() {
     let mut right = Permission::zeroed("gate_guilds".to_string());
     right.can_create = true;
     right.can_read = true;
-    right.colonnes = vec![ColumnRight {
-        colonne: "access_type".to_string(),
+    right.columns = vec![ColumnRight {
+        column_name: "access_type".to_string(),
         can_read: true,
         can_create: true,
         can_update: false,
     }];
     let mut user = delegate(&[]);
-    user.droits = vec![right];
+    user.rights = vec![right];
 
     let form = guild_form(user, None, &[("access_type", "OPEN"), ("kind", "GAME")]);
     let created = gated_write(form, SaveAction::Save, &db).await;
@@ -908,17 +908,17 @@ async fn a_given_key_is_written_through_the_gate_with_its_right() {
         let mut right = Permission::zeroed("gate_notebook_covers".to_string());
         right.can_create = true;
         right.can_read = true;
-        right.colonnes = ticked
+        right.columns = ticked
             .iter()
             .map(|name| ColumnRight {
-                colonne: name.to_string(),
+                column_name: name.to_string(),
                 can_read: true,
                 can_create: true,
                 can_update: true,
             })
             .collect();
         let mut user = delegate(&[]);
-        user.droits = vec![right];
+        user.rights = vec![right];
         user
     };
     let save = async |ticked: &[&str]| {

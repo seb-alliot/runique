@@ -71,7 +71,7 @@ classDiagram
 ```
 
 `AdminSite::default()` pose déjà l'admin des comptes (`eihwaz_users`) et des groupes
-(`eihwaz_groupes`). Un projet ne peut remplacer les comptes que via
+(`eihwaz_groups`). Un projet ne peut remplacer les comptes que via
 `accounts_users()` (un `register` sous la même clé est refusé au boot). `F` vaut par défaut
 `E::Form` ; `with_form::<G>()` en pose un autre.
 
@@ -138,7 +138,7 @@ recherche de moins de `SEARCH_MIN_LEN` (3) caractères ignorée, puis tronquée 
 `search_max_len`. Plusieurs valeurs d'une
 colonne = OU, plusieurs colonnes = ET. Taille effective : URL > `.list(|l| l.per_page(n))`
 > `AdminStaging::page_size` ; même chaîne pour `filter_size` (défaut `FILTER_PAGE_SIZE` = 10). Les secrets
-(`ModelMeta::SECRET`) et les flags de rang (`is_superuser` / `is_dirigeant` /
+(`ModelMeta::SECRET`) et les flags de rang (`is_superuser` / `is_director` /
 `is_admin`) sont refusés dès `ModelAdmin::validate()`.
 
 ## Gate — preuves typées (source unique d'autorisation)
@@ -226,22 +226,22 @@ apparaît comme un changement de visibilité en revue.
 
 ```mermaid
 classDiagram
-    class Rang {
+    class Rank {
         <<enum>>
-        Lambda
+        Member
         Admin
-        Dirigeant
+        Director
         Superuser
-        ~of(is_superuser, is_dirigeant, is_admin) Self
-        ~cibles_gerables() Option~Condition~
+        ~of(is_superuser, is_director, is_admin) Self
+        ~manageable_accounts() Option~Condition~
         « From &user Model »
     }
     class CurrentUser {
         +Pk id
         +String username
-        +Rang rang
-        +Vec~Groupe~ groupes
-        +Vec~Permission~ droits
+        +Rank rank
+        +Vec~Group~ groups
+        +Vec~Permission~ rights
         +rights_on(key) Rights
         +can_access_resource(key) bool
         +can_access_admin() bool
@@ -263,9 +263,9 @@ classDiagram
         +can_create / can_read / can_read_own
         +can_update / can_update_own
         +can_delete / can_delete_own
-        +Vec~ColumnRight~ colonnes
+        +Vec~ColumnRight~ columns
     }
-    CurrentUser --> Rang
+    CurrentUser --> Rank
     CurrentUser --> Permission
     CurrentUser ..> Rights : rights_on
     Rights *-- CrudAction
@@ -275,11 +275,11 @@ classDiagram
 | Rang | Source des droits |
 |------|-------------------|
 | Superuser | tout (`is_superuser` bypass) |
-| Dirigeant | tout sauf bypass superuser |
-| Admin | grille posée sur **son compte** (`droits`, `user_id` dans `eihwaz_groupes_droits`) |
-| Lambda | union des **groupes** ; **jamais** sur une table framework (`FRAMEWORK_KEYS`) |
+| Director | tout sauf bypass superuser |
+| Admin | grille posée sur **son compte** (`rights`, `user_id` dans `eihwaz_rights`) |
+| Member | union des **groupes** ; **jamais** sur une table framework (`FRAMEWORK_KEYS`) |
 
-`is_staff` n'est plus un flag user : c'est un flag **groupe**. Un lambda entre
+`is_staff` n'est plus un flag user : c'est un flag **groupe**. Un Member entre
 dans l'admin s'il appartient à au moins un groupe `is_staff`.
 
 ## Router admin (routes générées + couches)
@@ -357,7 +357,7 @@ sequenceDiagram
 | **A3** (`list_filter` builtins sans `filter_fn`) | Plus de builtins manuels ni `filter_fn` : filtres = `ListConfig::filter` + valeurs lues en base sous le scope du proof | ✅ sans objet |
 | **A7** (pas de `get_queryset`) | Le 3ᵉ niveau (règles métier restrictives) n'est annoncé que dans les commentaires du gate ; aucune API publique. `Scope::All` évoque un « business filter » inexistant | 🟡 fonctionnalité annoncée non écrite (voir anomalies.md) |
 | **Gate** | Preuve non clonable + `WHERE` rejoué à l'écriture → TOCTOU d'une ligne concurrente = refus (0 row), pas d'écriture fantôme | design voulu |
-| **can_read_own** | Colonne présente en base (`eihwaz_groupes_droits.can_read_own`), lue dans la grille (`read_own`) et reportée par `CrudAction::from(&Permission)`. Commentaire du champ `CrudAction::can_read_own` corrigé le 2026-12-13 | ✅ |
+| **can_read_own** | Colonne présente en base (`eihwaz_rights.can_read_own`), lue dans la grille (`read_own`) et reportée par `CrudAction::from(&Permission)`. Commentaire du champ `CrudAction::can_read_own` corrigé le 2026-12-13 | ✅ |
 | **NoReadableColumn** | Droit `read` table sans colonne lisible → liste/détail refusés, ressource visible en nav | voulu (doc permissions) |
 
 Voir aussi [admin-complements.md](admin-complements.md) (templates, history, middleware)

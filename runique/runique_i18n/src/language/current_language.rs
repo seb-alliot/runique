@@ -37,12 +37,18 @@ pub async fn with_lang<F: Future>(lang: Lang, work: F) -> F::Output {
 /// [`with_lang`]), else the application's (default: `En`). A language of the
 /// project that is no longer loaded counts as English.
 pub fn current_lang() -> Lang {
-    let at = REQUEST_LANG
-        .try_with(|lang| lang.index())
-        .unwrap_or_else(|_| GLOBAL_LANG.load(Ordering::Relaxed));
+    let at = current_index();
     if at < registry().languages.len() {
         Lang::from_index(at)
     } else {
         Lang::En
     }
+}
+
+/// The place of the language in use among the ones loaded, as it was set: it
+/// may no longer be one of them.
+pub(super) fn current_index() -> usize {
+    REQUEST_LANG
+        .try_with(|lang| lang.index())
+        .unwrap_or_else(|_| GLOBAL_LANG.load(Ordering::Relaxed))
 }

@@ -1,4 +1,4 @@
-//! Tests : middleware/auth/form/login.rs + forms/field.rs (méthodes par défaut)
+//! Tests : auth/user/forms.rs + forms/traits/runique_form.rs (méthodes par défaut)
 //!
 //! Couvre :
 //! - LoginAdmin::register_fields, from_form, forms, forms_mut
@@ -61,7 +61,7 @@ fn test_get_form_retourne_reference_correcte() {
 }
 
 // ═══════════════════════════════════════════════════════════════
-// build_form  (forms/field.rs)
+// build_form  (forms/traits/runique_form.rs)
 // ═══════════════════════════════════════════════════════════════
 
 #[test]
@@ -80,7 +80,7 @@ fn test_build_csrf_token_enregistre() {
 }
 
 // ═══════════════════════════════════════════════════════════════
-// RuniqueForm::clean_field  (forms/field.rs — impl par défaut)
+// RuniqueForm::clean_field  (forms/traits/runique_form.rs — impl par défaut)
 // ═══════════════════════════════════════════════════════════════
 
 #[tokio::test]
@@ -102,7 +102,7 @@ async fn test_clean_field_champ_inexistant_retourne_faux() {
 }
 
 // ═══════════════════════════════════════════════════════════════
-// RuniqueForm::clean  (forms/field.rs — impl par défaut)
+// RuniqueForm::clean  (forms/traits/runique_form.rs — impl par défaut)
 // ═══════════════════════════════════════════════════════════════
 
 #[tokio::test]
@@ -112,7 +112,7 @@ async fn test_clean_retourne_ok_par_defaut() {
 }
 
 // ═══════════════════════════════════════════════════════════════
-// RuniqueForm::is_valid  (forms/field.rs — impl par défaut)
+// RuniqueForm::is_valid  (forms/traits/runique_form.rs — impl par défaut)
 // ═══════════════════════════════════════════════════════════════
 
 #[tokio::test]

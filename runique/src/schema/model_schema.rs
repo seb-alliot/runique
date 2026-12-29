@@ -4,7 +4,7 @@ use crate::schema::ForeignKeyDef;
 use crate::schema::HooksDef;
 use crate::schema::IndexDef;
 use crate::schema::PrimaryKeyDef;
-use std::collections::HashSet;
+use std::{borrow::Cow, collections::HashSet};
 
 use runique_dsl::snake_case;
 
@@ -195,10 +195,11 @@ impl ModelSchema {
 
     /// The columns a create fills: the primary key when it is given with the
     /// row, then `columns`.
-    pub(crate) fn columns_to_fill(&self) -> Vec<ColumnDef> {
+    pub(crate) fn columns_to_fill(&self) -> Vec<Cow<'_, ColumnDef>> {
         self.given_key()
+            .map(Cow::Owned)
             .into_iter()
-            .chain(self.columns.iter().cloned())
+            .chain(self.columns.iter().map(Cow::Borrowed))
             .collect()
     }
 

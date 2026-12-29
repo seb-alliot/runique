@@ -15,25 +15,9 @@
     "honeypot_field_name_insert_into_session": "将蜜罐字段名写入会话失败",
     "open_redirect_blocked": "已阻止开放重定向",
     "rate_limited": "达到请求频率上限",
-    "subprocess_csrf_header_required": "subprocess：已拒绝没有 X-CSRF-Token 的写入请求",
-    "subprocess_unreachable": "subprocess：无法连接上游服务器",
-    "subprocess_not_owned": "subprocess：端口被非 Runique 启动的进程占用，已拒绝连接",
-    "subprocess_timeout": "subprocess：上游服务器未及时响应",
-    "subprocess_body_too_large": "subprocess：请求体超出限制",
-    "subprocess_headers_dropped": "subprocess：已删除客户端的标头，它们既非标准标头，也未用 accept_header 声明",
-    "subprocess_spawn_failed": "subprocess：无法启动上游进程",
-    "subprocess_exited": "subprocess：上游进程已退出",
-    "subprocess_restarting": "subprocess：重启上游进程（{}/{}），{} 后",
-    "subprocess_gave_up": "subprocess：上游进程已永久停止，其路由返回 503",
-    "subprocess_killed_at_stop": "subprocess：上游进程未在 {} 内停止，已强制结束",
     "csp_active": "Content-Security-Policy 已生效",
     "csp_source_unusable": "CSP：浏览器无法按预期解析 {} 中的来源“{}”。关键字需用单引号括起（'self'），每个来源需单独填写。",
     "cors_active": "CORS 已启用",
-    "cors_origin_refused": "CORS：来源未被允许",
-    "subprocess_started": "subprocess：上游进程已启动"
-  },
-  "label": {
-    "no_host": "<无主机>",
-    "invalid_host_header": "<无效的 Host 头>"
+    "cors_origin_refused": "CORS：来源未被允许"
   }
 }

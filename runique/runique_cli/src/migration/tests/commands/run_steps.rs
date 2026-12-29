@@ -239,6 +239,7 @@ fn identifier_lengths_at_the_postgres_limit() {
         name: "i".repeat(len),
         columns: vec!["title".into()],
         unique: false,
+        ..ParsedIndex::default()
     };
     // A table that is created, with one key and one index of `len`
     // characters.

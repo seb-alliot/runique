@@ -42,9 +42,7 @@ pub async fn open_redirect_middleware(
         return response;
     };
 
-    if let Some(level) = crate::log::log_level!(middleware.open_redirect) {
-        crate::runique_log!(level, location = %unsafe_target, "{}", crate::translation::t(runique_i18n::keys::framework::middleware::log::OPEN_REDIRECT_BLOCKED));
-    }
+    crate::log::middleware::open_redirect_blocked(unsafe_target);
 
     (
         StatusCode::BAD_REQUEST,

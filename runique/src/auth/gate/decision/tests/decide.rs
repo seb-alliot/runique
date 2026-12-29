@@ -85,9 +85,9 @@ fn each_operation_asks_its_own_right() {
 #[test]
 fn an_account_without_rank_manages_no_account() {
     for refused in [
-        rank_allows::<Update>(Rang::Lambda),
-        rank_allows::<Delete>(Rang::Lambda),
-        rank_allows::<ResetPassword>(Rang::Lambda),
+        rank_allows::<Update>(Rank::Member),
+        rank_allows::<Delete>(Rank::Member),
+        rank_allows::<ResetPassword>(Rank::Member),
     ] {
         assert_eq!(
             refused.err().map(|r| *r.reason()),
@@ -96,9 +96,9 @@ fn an_account_without_rank_manages_no_account() {
     }
     // The other side: reading and creating protect no account.
     for open in [
-        rank_allows::<View>(Rang::Lambda),
-        rank_allows::<List>(Rang::Lambda),
-        rank_allows::<Create>(Rang::Lambda),
+        rank_allows::<View>(Rank::Member),
+        rank_allows::<List>(Rank::Member),
+        rank_allows::<Create>(Rank::Member),
     ] {
         assert!(matches!(open, Ok(None)));
     }
@@ -110,17 +110,17 @@ fn an_account_without_rank_manages_no_account() {
 fn each_rank_reaches_only_lower_ranks() {
     use sea_orm::{DbBackend, EntityTrait, QueryFilter, QueryTrait};
     // The WHERE alone: the SELECT lists every column, flags included.
-    let excluded = |rang: Rang| {
-        let condition = rank_allows::<Update>(rang).unwrap().unwrap();
+    let excluded = |rank: Rank| {
+        let condition = rank_allows::<Update>(rank).unwrap().unwrap();
         let sql = crate::auth::user::Entity::find()
             .filter(condition)
             .build(DbBackend::Sqlite)
             .to_string();
-        let flags = ["is_superuser", "is_dirigeant", "is_admin"];
+        let flags = ["is_superuser", "is_director", "is_admin"];
         let condition = sql.split_once("WHERE").map_or("", |(_, w)| w).to_string();
         flags.map(|flag| condition.contains(flag))
     };
-    assert_eq!(excluded(Rang::Admin), [true, true, true]);
-    assert_eq!(excluded(Rang::Dirigeant), [true, true, false]);
-    assert_eq!(excluded(Rang::Superuser), [true, false, false]);
+    assert_eq!(excluded(Rank::Admin), [true, true, true]);
+    assert_eq!(excluded(Rank::Director), [true, true, false]);
+    assert_eq!(excluded(Rank::Superuser), [true, false, false]);
 }

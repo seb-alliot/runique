@@ -1,4 +1,4 @@
-//! Tests : migration/makemigrations.rs
+//! Tests : the files `makemigrations` writes and the changes it calls destructive
 //! Couvre : seaorm_alter_module_name, seaorm_alter_file_path,
 //!          parse_create_file,
 //!          destructive_items
@@ -647,6 +647,7 @@ fn extend_schema(table: &str, col_names: &[&str]) -> ParsedSchema {
             .collect(),
         foreign_keys: vec![],
         indexes: vec![],
+        extensions: vec![],
     }
 }
 

@@ -5,10 +5,10 @@ fn rights_row(key: &str, column: &str, ticked: &[&str]) -> group_rights::Model {
     let on = |right: &str| ticked.contains(&right);
     group_rights::Model {
         id: 1,
-        groupe_id: None,
+        group_id: None,
         user_id: None,
         resource_key: key.into(),
-        colonne: column.into(),
+        column_name: column.into(),
         can_create: on("create"),
         can_read: on("read"),
         can_read_own: on("read_own"),
@@ -69,11 +69,11 @@ fn holder(key: &str, rights: &[&str], columns: &[(&str, bool, bool, bool)]) -> P
         can_delete: on("delete"),
         can_update_own: on("update_own"),
         can_delete_own: on("delete_own"),
-        colonnes: columns
+        columns: columns
             .iter()
             .map(
                 |(name, read, create, update)| crate::auth::permissions::ColumnRight {
-                    colonne: name.to_string(),
+                    column_name: name.to_string(),
                     can_read: *read,
                     can_create: *create,
                     can_update: *update,
@@ -233,9 +233,9 @@ mod with_a_site {
 
         let for_admin = grid(&site, &[], false);
         let keys: Vec<_> = for_admin.iter().map(|t| t.key).collect();
-        assert_eq!(keys, ["users", "groupes", "notes"]);
-        let groupes = kept_rights(&for_admin, "groupes").unwrap();
-        assert_eq!(groupes.len(), 4, "the floor alone: {groupes:?}");
+        assert_eq!(keys, ["users", "groups", "notes"]);
+        let groups = kept_rights(&for_admin, "groups").unwrap();
+        assert_eq!(groups.len(), 4, "the floor alone: {groups:?}");
         let notes = kept_rights(&for_admin, "notes").unwrap();
         assert_eq!(notes.len(), 7);
     }
@@ -270,16 +270,16 @@ mod with_a_site {
     async fn a_full_right_on_the_groups_is_refused_on_an_admins_grid() {
         let site = AdminSite::default().register(ModelAdmin::<Entity>::new());
         for right in ["read", "update", "delete"] {
-            let name = table_box(GROUPES, right);
+            let name = table_box(GROUPS, right);
             let req = request_sending(&["t__notes__read", name.as_str()]).await;
             assert!(sent_grid(&site, &req, false).is_none(), "{right}");
         }
         for right in ["create", "read_own", "update_own", "delete_own"] {
-            let name = table_box(GROUPES, right);
+            let name = table_box(GROUPS, right);
             let req = request_sending(&[name.as_str()]).await;
             let grants = sent_grid(&site, &req, false).unwrap_or_else(|| panic!("{right}"));
-            let groupes = grants.iter().find(|g| g.resource_key == GROUPES).unwrap();
-            let t = groupes.table;
+            let groups = grants.iter().find(|g| g.resource_key == GROUPS).unwrap();
+            let t = groups.table;
             let ticked = [t.create, t.read_own, t.update_own, t.delete_own];
             assert_eq!(ticked.iter().filter(|on| **on).count(), 1, "{right}");
             assert!(!t.read && !t.update && !t.delete, "{right}");
@@ -303,7 +303,7 @@ mod with_a_site {
     #[tokio::test]
     async fn a_groups_box_is_unknown_on_a_groups_grid() {
         let site = AdminSite::default().register(ModelAdmin::<Entity>::new());
-        let name = table_box(GROUPES, "create");
+        let name = table_box(GROUPS, "create");
         let req = request_sending(&[name.as_str()]).await;
         assert!(sent_grid(&site, &req, true).is_none());
         let req = request_sending(&["t__notes__read"]).await;

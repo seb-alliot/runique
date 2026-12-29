@@ -13,7 +13,7 @@ use crate::{
 };
 
 /// The framework tables `extend!{}` accepts.
-const EXTENDABLE: [&str; 2] = ["eihwaz_users", "eihwaz_groupes"];
+const EXTENDABLE: [&str; 2] = ["eihwaz_users", "eihwaz_groups"];
 
 /// A parsed `extend!{}`: the framework table it extends, and the enums and
 /// fields it adds.
@@ -144,16 +144,11 @@ mod tests {
 
     #[test]
     fn only_the_accounts_and_the_groups_can_be_extended() {
-        for table in ["eihwaz_users", "eihwaz_groupes"] {
+        for table in ["eihwaz_users", "eihwaz_groups"] {
             let src = format!(r#"table: "{table}", fields: {{ bio: text }}"#);
             assert!(parse(&src).is_ok(), "{table}");
         }
-        for table in [
-            "eihwaz_groupes_droits",
-            "eihwaz_users_groupes",
-            "users",
-            "profiles",
-        ] {
+        for table in ["eihwaz_rights", "eihwaz_users_groups", "users", "profiles"] {
             let src = format!(r#"table: "{table}", fields: {{ bio: text }}"#);
             let error = parse(&src)
                 .err()

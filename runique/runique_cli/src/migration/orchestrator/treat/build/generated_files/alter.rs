@@ -93,6 +93,10 @@ pub(in crate::migration::orchestrator::treat::build) fn alter_plan(
         }
     }
 
+    for extension in created.extensions() {
+        plan.create_extension(&extension.name);
+    }
+
     // What depends on the columns comes after them.
     for column in created.columns() {
         plan.create_column(table, &column.column);

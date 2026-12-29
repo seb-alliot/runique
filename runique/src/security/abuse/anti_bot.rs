@@ -2,10 +2,10 @@
 //! The field name is generated for a session that has none, with no recognizable prefix, and
 //! stored in it once a form may carry it: a page without a form opens no session.
 //! On POST, `Request::form()` checks if the field was filled and sets `force_invalid`.
-use axum::{body::Body, extract::State, http::Request, middleware::Next, response::Response};
+use axum::{body::Body, http::Request, middleware::Next, response::Response};
 use tower_sessions::Session;
 
-use crate::{aliases::AEngine, log::TraceResult, security::csrf::token_handed_out};
+use crate::security::csrf::token_handed_out;
 
 /// Session key under which the anti-bot middleware keeps the name it drew
 /// for the honeypot field of this session.
@@ -26,16 +26,12 @@ fn generate_field_name() -> String {
 /// session once the handler has run, and only when a form may carry it (the
 /// CSRF token was handed out) or the session holds something already: a
 /// visitor without a session gets none for a page without a form.
-pub async fn anti_bot_middleware(
-    State(_engine): State<AEngine>,
-    session: Session,
-    mut req: Request<Body>,
-    next: Next,
-) -> Response {
-    let kept_name = session.get::<String>(HP_FIELD_KEY).await.trace(
-        crate::log::log_level!(middleware.anti_bot),
-        runique_i18n::keys::framework::forms::log::ANTI_BOT_READ_NAME,
-    );
+pub async fn anti_bot_middleware(session: Session, mut req: Request<Body>, next: Next) -> Response {
+    let kept_name = session
+        .get::<String>(HP_FIELD_KEY)
+        .await
+        .inspect_err(|error| crate::log::middleware::honeypot_name_not_read(error))
+        .ok();
     let is_kept = matches!(kept_name, Some(Some(_)));
     let field_name = kept_name.flatten().unwrap_or_else(generate_field_name);
 
@@ -47,7 +43,7 @@ pub async fn anti_bot_middleware(
         && (token_handed_out() || !session.is_empty().await)
         && let Err(e) = session.insert(HP_FIELD_KEY, &field_name).await
     {
-        tracing::warn!(error = %e, "{}", crate::translation::t(runique_i18n::keys::framework::middleware::log::HONEYPOT_FIELD_NAME_INSERT_INTO_SESSION));
+        crate::log::middleware::honeypot_name_not_kept(&e);
     }
     res
 }

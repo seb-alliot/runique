@@ -28,6 +28,7 @@ fn columns_are_read_back_in_the_order_of_the_file() {
         ],
         foreign_keys: vec![],
         indexes: vec![],
+        extensions: Vec::new(),
     };
     let names = |source: String| -> Vec<String> {
         parse_seaorm_source(&source)

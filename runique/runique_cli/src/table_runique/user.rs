@@ -13,7 +13,7 @@ pub struct Model {
     pub email: String,
     pub password: String,
     pub is_active: bool,
-    pub is_dirigeant: bool,
+    pub is_director: bool,
     pub is_admin: bool,
     pub is_superuser: bool,
     pub created_at: Option<chrono::NaiveDateTime>,

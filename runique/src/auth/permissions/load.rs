@@ -11,7 +11,7 @@ use super::{
 };
 use crate::{
     auth::{
-        permissions::rank::Rang,
+        permissions::rank::Rank,
         user::{self, current_user::CurrentUser},
     },
     schema::pk_type::{Pk, copy_pk},
@@ -19,11 +19,11 @@ use crate::{
 
 /// Group (includes its permissions per resource).
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
-pub struct Groupe {
+pub struct Group {
     // Always INTEGER, whatever `Pk` is (big-pk/pk-uuid) — see
-    // group.rs::Model::id / table_runique/eihwaz_groupes.rs::create_eihwaz_groupes_table.
+    // group.rs::Model::id / table_runique/eihwaz_groups.rs::create_eihwaz_groups_table.
     pub id: i32,
-    pub nom: String,
+    pub name: String,
     pub is_staff: bool,
     pub permissions: Vec<Permission>,
 }
@@ -41,7 +41,7 @@ pub struct Groupe {
 /// this once at boot fully closes the window. Returns the number of pruned rows.
 ///
 /// `valid_keys` empty → no-op (never prune everything on a mis-wired registry).
-pub async fn prune_orphan_droits<C: ConnectionTrait>(
+pub async fn delete_rights_of_removed_resources<C: ConnectionTrait>(
     db: &C,
     valid_keys: &[&str],
 ) -> Result<u64, DbErr> {
@@ -58,85 +58,117 @@ pub async fn prune_orphan_droits<C: ConnectionTrait>(
 }
 
 /// Loads a user's groups with their effective permissions in two queries,
-/// whatever the number of groups. Only an active group whose responsable is
+/// whatever the number of groups. Only an active group whose manager is
 /// active and admin at least is loaded: any other gives nothing, neither
-/// rights, nor Prisme role, nor staff access. An admin responsable caps his
-/// groups to his own grid, read at each request; a dirigeant or superuser
+/// rights, nor Prisme role, nor staff access. An admin manager caps his
+/// groups to his own grid, read at each request; a director or superuser
 /// leaves them whole. A database error grants nothing (no group) and is
 /// traced, never swallowed silently.
-pub async fn pull_groupes_db<C: ConnectionTrait>(db: &C, user_id: Pk) -> Vec<Groupe> {
-    let trace_err = |what: &str, e: &DbErr| {
-        tracing::error!(user_id = %user_id, error = %e, "{}", crate::translation::tf(runique_i18n::keys::framework::auth::log::FAILED_NO_RIGHTS_GRANTED_REQUEST, &[what]));
-    };
-    let rows: Vec<(i32, String, bool, Pk, bool, bool, bool)> = match group::Entity::find()
+pub async fn load_user_groups<C: ConnectionTrait>(db: &C, user_id: Pk) -> Vec<Group> {
+    groups_and_grid(db, user_id, false).await.0
+}
+
+/// A group as [`active_groups`] reads it: its id, name and staff access, then
+/// its manager and the three flags of their rank.
+type GroupRow = (i32, String, bool, Pk, bool, bool, bool);
+
+/// The active groups of the account whose manager is active and admin at
+/// least.
+async fn active_groups<C: ConnectionTrait>(db: &C, user_id: &Pk) -> Result<Vec<GroupRow>, DbErr> {
+    group::Entity::find()
         .select_only()
         .column(group::Column::Id)
-        .column(group::Column::Nom)
+        .column(group::Column::Name)
         .column(group::Column::IsStaff)
-        .column(group::Column::ResponsableId)
+        .column(group::Column::ManagerId)
         .column(user::Column::IsSuperuser)
-        .column(user::Column::IsDirigeant)
+        .column(user::Column::IsDirector)
         .column(user::Column::IsAdmin)
-        .join(JoinType::InnerJoin, group::Relation::UsersGroupes.def())
-        .join(JoinType::InnerJoin, group::Relation::Responsable.def())
-        .filter(user_groups::Column::UserId.eq(copy_pk(&user_id)))
+        .join(JoinType::InnerJoin, group::Relation::UsersGroups.def())
+        .join(JoinType::InnerJoin, group::Relation::Manager.def())
+        .filter(user_groups::Column::UserId.eq(copy_pk(user_id)))
         .filter(group::Column::IsActive.eq(true))
         .filter(user::Column::IsActive.eq(true))
         .filter(
             Condition::any()
                 .add(user::Column::IsSuperuser.eq(true))
-                .add(user::Column::IsDirigeant.eq(true))
+                .add(user::Column::IsDirector.eq(true))
                 .add(user::Column::IsAdmin.eq(true)),
         )
         .into_tuple()
         .all(db)
         .await
-    {
+}
+
+/// The groups of [`load_user_groups`] and, `with_grid`, the account's own grid
+/// ([`load_account_rights`]): the rights of both are rows of one table, read
+/// together.
+async fn groups_and_grid<C: ConnectionTrait>(
+    db: &C,
+    user_id: Pk,
+    with_grid: bool,
+) -> (Vec<Group>, Vec<Permission>) {
+    let rows = match active_groups(db, &user_id).await {
         Ok(rows) => rows,
         Err(e) => {
-            trace_err(
-                &crate::translation::t(runique_i18n::keys::framework::auth::label::LOADING_GROUPS),
+            crate::log::auth::rights_not_loaded(
+                user_id,
                 &e,
+                crate::translation::t(runique_i18n::keys::framework::auth::label::LOADING_GROUPS),
             );
-            return Vec::new();
+            Vec::new()
         }
     };
     if rows.is_empty() {
-        return Vec::new();
+        let grid = match with_grid {
+            true => load_account_rights(db, user_id).await,
+            false => Vec::new(),
+        };
+        return (Vec::new(), grid);
     }
 
-    let admins = rows
+    let holders = rows
         .iter()
-        .filter(|r| Rang::of(r.4, r.5, r.6) == Rang::Admin)
-        .map(|r| copy_pk(&r.3));
-    let droits = match group_rights::Entity::find()
+        .filter(|r| Rank::of(r.4, r.5, r.6) == Rank::Admin)
+        .map(|r| copy_pk(&r.3))
+        .chain(with_grid.then(|| copy_pk(&user_id)));
+    let rights = match group_rights::Entity::find()
         .filter(
             Condition::any()
-                .add(group_rights::Column::GroupeId.is_in(rows.iter().map(|r| r.0)))
-                .add(group_rights::Column::UserId.is_in(admins)),
+                .add(group_rights::Column::GroupId.is_in(rows.iter().map(|r| r.0)))
+                .add(group_rights::Column::UserId.is_in(holders)),
         )
         .all(db)
         .await
     {
-        Ok(droits) => droits,
+        Ok(rights) => rights,
         Err(e) => {
-            trace_err(
-                &crate::translation::t(runique_i18n::keys::framework::auth::label::LOADING_RIGHTS),
+            crate::log::auth::rights_not_loaded(
+                user_id,
                 &e,
+                crate::translation::t(runique_i18n::keys::framework::auth::label::LOADING_RIGHTS),
             );
-            return Vec::new();
+            return (Vec::new(), Vec::new());
         }
     };
 
-    rows.into_iter()
-        .map(|(id, nom, is_staff, responsable, su, di, ad)| {
-            let mut permissions = assemble(droits.iter().filter(|m| m.groupe_id == Some(id)));
-            if Rang::of(su, di, ad) == Rang::Admin {
-                let grid = assemble(
-                    droits
-                        .iter()
-                        .filter(|m| m.user_id.as_ref() == Some(&responsable)),
-                );
+    let grid_of = |account: &Pk| {
+        assemble(
+            rights
+                .iter()
+                .filter(|m| m.user_id.as_ref() == Some(account)),
+        )
+    };
+    let own_grid = match with_grid {
+        true => grid_of(&user_id),
+        false => Vec::new(),
+    };
+    let groups = rows
+        .into_iter()
+        .map(|(id, name, is_staff, manager, su, di, ad)| {
+            let mut permissions = assemble(rights.iter().filter(|m| m.group_id == Some(id)));
+            if Rank::of(su, di, ad) == Rank::Admin {
+                let grid = grid_of(&manager);
                 permissions = permissions
                     .iter()
                     .filter_map(|p| {
@@ -145,33 +177,30 @@ pub async fn pull_groupes_db<C: ConnectionTrait>(db: &C, user_id: Pk) -> Vec<Gro
                     })
                     .collect();
             }
-            Groupe {
+            Group {
                 id,
-                nom,
+                name,
                 is_staff,
                 permissions,
             }
         })
-        .collect()
+        .collect();
+    (groups, own_grid)
 }
 
 /// Loads what [`rights_on`](crate::auth::user::current_user::CurrentUser::rights_on)
-/// reads, by the rank: the groups for everyone (a lambda's rights, the staff
+/// reads, by the rank: the groups for everyone (a member's rights, the staff
 /// summary, Prisme's roles), the account's own grid for an admin. The one
 /// loader of the admin and of the developer's views alike.
 pub async fn load_rights<C: ConnectionTrait>(db: &C, user: &mut CurrentUser) {
-    user.groupes = pull_groupes_db(db, copy_pk(&user.id)).await;
-    user.droits = if user.rang == crate::auth::permissions::rank::Rang::Admin {
-        pull_droits_compte(db, copy_pk(&user.id)).await
-    } else {
-        Vec::new()
-    };
+    let with_grid = user.rank == Rank::Admin;
+    (user.groups, user.rights) = groups_and_grid(db, copy_pk(&user.id), with_grid).await;
 }
 
 /// Loads an admin account's own rights (its `user_id` rows, table and
-/// columns), set by the dirigeant. One query, admins only. A database error
+/// columns), set by the director. One query, admins only. A database error
 /// grants nothing and is traced, never swallowed.
-pub async fn pull_droits_compte<C: ConnectionTrait>(db: &C, user_id: Pk) -> Vec<Permission> {
+pub async fn load_account_rights<C: ConnectionTrait>(db: &C, user_id: Pk) -> Vec<Permission> {
     match group_rights::Entity::find()
         .filter(group_rights::Column::UserId.eq(copy_pk(&user_id)))
         .all(db)
@@ -179,7 +208,7 @@ pub async fn pull_droits_compte<C: ConnectionTrait>(db: &C, user_id: Pk) -> Vec<
     {
         Ok(rows) => assemble(&rows),
         Err(e) => {
-            tracing::error!(user_id = %user_id, error = %e, "{}", crate::translation::t(runique_i18n::keys::framework::auth::log::LOADING_ACCOUNT_RIGHTS_FAILED_NO_RIGHTS));
+            crate::log::auth::account_rights_not_loaded(user_id, &e);
             Vec::new()
         }
     }

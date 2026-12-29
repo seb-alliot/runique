@@ -13,14 +13,12 @@ use std::{
 
 use tokio::{
     net::TcpStream,
-    process::{Child, Command},
+    process::{Child, ChildStdin, Command},
     sync::oneshot,
 };
-use tracing::Level;
 
 use super::{free_port, owned_port};
 use crate::subprocess::{PORT_ENV, SECRET_ENV};
-use crate::translation::{t, tf};
 
 /// Builds the command again for each restart (`Command` can't be cloned).
 pub type CommandFactory = Arc<dyn Fn() -> Command + Send + Sync>;
@@ -706,11 +704,7 @@ mod job {
 
 fn spawn_logged(command: Command) -> std::io::Result<(Child, Tree)> {
     spawn_tree(command).inspect_err(|error| {
-        crate::runique_log!(
-            Level::ERROR,
-            error = %error,
-            "{}", t(runique_i18n::keys::framework::middleware::log::SUBPROCESS_SPAWN_FAILED)
-        );
+        crate::log::subprocess::spawn_failed(error);
     })
 }
 
@@ -802,6 +796,30 @@ pub(in crate::subprocess) async fn until_ended(
     }
 }
 
+/// Ends the process the way `asked` says: the time to quit when Runique stops,
+/// at once when every `Upstream` was dropped without asking.
+async fn stop_process(
+    asked: Result<Stop, oneshot::error::RecvError>,
+    mut running: Child,
+    tree: Tree,
+    stdin: Option<ChildStdin>,
+    port: u16,
+) {
+    let Ok(Stop { grace, done }) = asked else {
+        tree.kill();
+        let _ = running.kill().await;
+        return;
+    };
+    drop(stdin);
+    if tokio::time::timeout(grace, running.wait()).await.is_err() {
+        crate::log::subprocess::killed_at_stop(port, format_args!("{grace:?}"));
+        tree.kill();
+        let _ = running.kill().await;
+    }
+    drop(tree);
+    let _ = done.send(());
+}
+
 /// Each start listens on a port of its own: the first on `addr`'s, every
 /// restart on one drawn again. The port a stopped process freed may already
 /// be taken by another program of the machine, which would get the users'
@@ -829,54 +847,16 @@ async fn watch(
             let stdin = running.stdin.take();
             let pid = running.id().unwrap_or(0);
             state.started(pid);
-            if let Some(level) = crate::log::log_level!(subprocess.spawn) {
-                crate::runique_log!(
-                    level,
-                    port = port,
-                    pid = pid,
-                    "{}",
-                    t(runique_i18n::keys::framework::middleware::log::SUBPROCESS_STARTED)
-                );
-            }
+            crate::log::subprocess::started(port, pid);
             let ready = until_owned(pid, SocketAddr::new(addr.ip(), port));
             match until_ended(running.wait(), &mut stopped, ready, &state, port).await {
                 Ended::Exited(status) => {
                     let status = status.map_or_else(|e| e.to_string(), |s| s.to_string());
-                    crate::runique_log!(
-                        crate::log::log_level!(subprocess.exit).unwrap_or(Level::WARN),
-                        port = port,
-                        status = %status,
-                        "{}", t(runique_i18n::keys::framework::middleware::log::SUBPROCESS_EXITED)
-                    );
+                    crate::log::subprocess::exited(port, &status);
                 }
                 Ended::Stopped(asked) => {
                     state.down.store(true, Ordering::Release);
-                    match asked {
-                        // Runique stops: stdin closed, the time to quit.
-                        Ok(Stop { grace, done }) => {
-                            drop(stdin);
-                            if tokio::time::timeout(grace, running.wait()).await.is_err() {
-                                crate::runique_log!(
-                                    crate::log::log_level!(subprocess.exit).unwrap_or(Level::WARN),
-                                    port = port,
-                                    "{}",
-                                    tf(
-                                        runique_i18n::keys::framework::middleware::log::SUBPROCESS_KILLED_AT_STOP,
-                                        &[format!("{grace:?}")],
-                                    )
-                                );
-                                tree.kill();
-                                let _ = running.kill().await;
-                            }
-                            drop(tree);
-                            let _ = done.send(());
-                        }
-                        // Every `Upstream` dropped without asking: at once.
-                        Err(_) => {
-                            tree.kill();
-                            let _ = running.kill().await;
-                        }
-                    }
+                    stop_process(asked, running, tree, stdin, port).await;
                     return;
                 }
             }
@@ -886,29 +866,16 @@ async fn watch(
         }
         let Some(factory) = factory.as_ref().filter(|_| restarts < policy.max_restarts) else {
             state.down.store(true, Ordering::Release);
-            crate::runique_log!(
-                Level::ERROR,
-                port = port,
-                restarts = restarts,
-                "{}",
-                t(runique_i18n::keys::framework::middleware::log::SUBPROCESS_GAVE_UP)
-            );
+            crate::log::subprocess::gave_up(port, restarts);
             return;
         };
         restarts += 1;
         let delay = policy.delay(restarts);
-        crate::runique_log!(
-            crate::log::log_level!(subprocess.restart).unwrap_or(Level::WARN),
-            port = port,
-            "{}",
-            tf(
-                runique_i18n::keys::framework::middleware::log::SUBPROCESS_RESTARTING,
-                &[
-                    restarts.to_string(),
-                    policy.max_restarts.to_string(),
-                    format!("{delay:?}"),
-                ],
-            )
+        crate::log::subprocess::restarting(
+            port,
+            restarts,
+            policy.max_restarts,
+            format_args!("{delay:?}"),
         );
         tokio::select! {
             asked = &mut stopped => {

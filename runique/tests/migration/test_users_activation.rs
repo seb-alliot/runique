@@ -80,14 +80,14 @@ async fn check_guarantee(db: &DatabaseConnection, id: impl Fn(u32) -> String) {
     .unwrap();
 }
 
-/// At most one of superuser, dirigeant, admin: every single rank and none
+/// At most one of superuser, director, admin: every single rank and none
 /// pass, every pair and the three are refused, on insert and on update.
 /// Runs after `check_guarantee`, on the table it created.
 async fn check_one_rank(db: &DatabaseConnection, id: impl Fn(u32) -> String) {
-    let insert = |n: u32, (superuser, dirigeant, admin): (bool, bool, bool)| {
+    let insert = |n: u32, (superuser, director, admin): (bool, bool, bool)| {
         format!(
-            "INSERT INTO eihwaz_users (id, username, email, password, is_superuser, is_dirigeant, is_admin) \
-             VALUES ({}, 'r{n}', 'r{n}@example.com', 'h', {superuser}, {dirigeant}, {admin})",
+            "INSERT INTO eihwaz_users (id, username, email, password, is_superuser, is_director, is_admin) \
+             VALUES ({}, 'r{n}', 'r{n}@example.com', 'h', {superuser}, {director}, {admin})",
             id(n)
         )
     };
@@ -183,7 +183,7 @@ async fn an_account_inserted_without_an_id_gets_one() {
         email: Set(format!("{name}@example.com")),
         password: Set("h".into()),
         is_active: Set(false),
-        is_dirigeant: Set(false),
+        is_director: Set(false),
         is_admin: Set(false),
         is_superuser: Set(false),
         ..Default::default()

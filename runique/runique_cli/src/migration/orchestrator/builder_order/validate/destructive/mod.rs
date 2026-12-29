@@ -203,6 +203,7 @@ mod tests {
                 })
                 .collect(),
             indexes: Vec::new(),
+            extensions: Vec::new(),
         }
     }
 

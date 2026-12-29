@@ -7,8 +7,8 @@
 //! aucun test.
 //!
 //! Objectif : vérifier que l'insertion puis la relecture des données passe
-//! identiquement sur les 3 moteurs : c'est exactement le chemin qu'exerce
-//! `get_fn` dans l'admin (cf. `admin/builtin/user.rs`, correctif id invalide
+//! identiquement sur les 3 moteurs : c'est le chemin de la page
+//! d'un compte dans l'admin (`admin/router/crud/detail.rs`, correctif id invalide
 //! → `Ok(None)` au lieu d'une `DbErr`, 2026-08-31). La partie "id malformé"
 //! du correctif est indépendante du moteur DB (`id.parse::<Pk>()` est du Rust
 //! pur), déjà couverte côté HTTP par `test_admin_password_security.rs`. Ce
@@ -39,7 +39,7 @@ use serial_test::serial;
 use crate::helpers::{db, db_mysql, db_postgres, pk::pk};
 
 // `eihwaz_users` a des dépendants FK ailleurs sur cette même base Docker partagée
-// (`test_sea_migrate.rs` y fait tourner la vraie migration : `eihwaz_users_groupes`,
+// (`test_sea_migrate.rs` y fait tourner la vraie migration : `eihwaz_users_groups`,
 // `eihwaz_sessions`, `eihwaz_reset_tokens`, `contributions`... → `eihwaz_users`).
 // Un DROP nu échoue si ce schéma plus large traîne encore. Postgres exige CASCADE
 // explicite ; MySQL n'a pas cette syntaxe et refuse le DROP tant que
@@ -84,7 +84,7 @@ async fn insert_alice(db: &DatabaseConnection) -> user::Model {
         email: Set("alice@example.com".to_string()),
         password: Set("hash123".to_string()),
         is_active: Set(true),
-        is_dirigeant: Set(false),
+        is_director: Set(false),
         is_admin: Set(false),
         is_superuser: Set(false),
         created_at: Set(None),
@@ -92,7 +92,7 @@ async fn insert_alice(db: &DatabaseConnection) -> user::Model {
         ..Default::default()
     };
     // Uuid PKs ne sont jamais auto-increment côté DB — générées côté
-    // application, comme `create_fn` dans `admin/builtin/user.rs`.
+    // application.
     #[cfg(feature = "pk-uuid")]
     {
         am.id = Set(pk(1));

@@ -249,7 +249,7 @@ impl FormField for TextField {
 
     fn set_submitted_value(&mut self, value: &str) {
         if is_staged_path(value) {
-            tracing::warn!(field = %self.base.name, "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::FILE_SENT_FIELD_THAT_TAKES_NONE));
+            crate::log::forms::unexpected_file(&self.base.name);
             return;
         }
         self.set_value(value);
@@ -363,9 +363,7 @@ impl FormField for TextField {
                         Err(error) => {
                             // The algorithm's own words stay in the log: a
                             // custom hasher's may name a file or a secret.
-                            if let Some(level) = crate::log::log_level!(forms.finalize) {
-                                crate::runique_log!(level, field = %self.base.name, error = %error, "{}", t(runique_i18n::keys::framework::forms::log::FINALIZE_ERROR));
-                            }
+                            crate::log::forms::text_not_finalized(&self.base.name, &error);
                             return Err(tf(
                                 runique_i18n::keys::framework::forms::error::DATA_PASSWORD,
                                 &[&self.base.name],

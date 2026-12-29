@@ -1,9 +1,9 @@
 {
   "label": {
     "superuser": "Superutente",
-    "lambda": "Account del sito",
+    "member": "Account del sito",
     "admin": "Admin",
-    "dirigeant": "Dirigente"
+    "director": "Dirigente"
   },
   "info": {
     "success": "Ruolo modificato ({})"

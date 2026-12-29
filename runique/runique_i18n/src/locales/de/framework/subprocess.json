@@ -1,0 +1,16 @@
+{
+  "log": {
+    "csrf_header_required": "subprocess: Schreibanfrage ohne X-CSRF-Token abgelehnt",
+    "unreachable": "subprocess: Upstream nicht erreichbar",
+    "not_owned": "subprocess: Der Port gehört einem Prozess, den Runique nicht gestartet hat, Verbindung abgelehnt",
+    "timeout": "subprocess: Upstream hat nicht rechtzeitig geantwortet",
+    "body_too_large": "subprocess: Anfragekörper über dem Limit",
+    "headers_dropped": "subprocess: Header des Clients entfernt, weder Standard noch mit accept_header deklariert",
+    "spawn_failed": "subprocess: Upstream-Prozess konnte nicht gestartet werden",
+    "exited": "subprocess: Upstream-Prozess beendet",
+    "restarting": "subprocess: Neustart des Upstream-Prozesses ({}/{}) in {}",
+    "gave_up": "subprocess: Upstream-Prozess endgültig gestoppt, seine Routen antworten 503",
+    "killed_at_stop": "subprocess: der Upstream-Prozess hat nicht innerhalb von {} beendet, er wurde abgebrochen",
+    "started": "subprocess: Upstream-Prozess gestartet"
+  }
+}

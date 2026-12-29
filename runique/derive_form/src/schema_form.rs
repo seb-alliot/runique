@@ -154,7 +154,7 @@ pub(crate) fn model_schema(attr: TokenStream, item: TokenStream) -> TokenStream 
         }
 
         impl ::runique::forms::traits::model_form::ModelForm for #name {
-            fn schema() -> ::runique::schema::ModelSchema {
+            fn schema() -> &'static ::runique::schema::ModelSchema {
                 #schema_path::schema()
             }
             fn fields() -> Option<&'static [&'static str]> {

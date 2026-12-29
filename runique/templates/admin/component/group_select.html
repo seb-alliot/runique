@@ -8,7 +8,7 @@
 ) -%}
 <form method="get" action="{{ group_select.action }}" class="admin-rights__select">
   <label for="rights-group">{{ admin_rights_group_label }}</label>
-  <select id="rights-group" name="groupe" class="admin-search__input" data-autosubmit>
+  <select id="rights-group" name="group" class="admin-search__input" data-autosubmit>
     {% for choice in group_select.choices %}
     <option value="{{ choice[0] }}" {% if choice[0] == group_select.current %}selected{% endif %}>{{ choice[1] }}</option>
     {% endfor %}

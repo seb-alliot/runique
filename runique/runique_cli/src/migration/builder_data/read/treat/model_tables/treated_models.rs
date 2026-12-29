@@ -10,16 +10,16 @@ use crate::migration::{
     types::ParsedSchema,
 };
 use crate::table_runique::table_name::{
-    GROUPES, GROUPES_DROITS, HISTORY, RESET_TOKENS, SESSIONS, USERS, USERS_GROUPES,
+    GROUPS, HISTORY, RESET_TOKENS, RIGHTS, SESSIONS, USERS, USERS_GROUPS,
 };
 
 /// Tables created by the framework's own migrations, in every project, never
 /// migrated from the app's entities.
 const FRAMEWORK_TABLES: &[&str] = &[
     USERS,
-    GROUPES,
-    GROUPES_DROITS,
-    USERS_GROUPES,
+    GROUPS,
+    RIGHTS,
+    USERS_GROUPS,
     SESSIONS,
     RESET_TOKENS,
     HISTORY,
@@ -289,9 +289,9 @@ mod tests {
 
     const FRAMEWORK: [&str; 7] = [
         "eihwaz_users",
-        "eihwaz_groupes",
-        "eihwaz_groupes_droits",
-        "eihwaz_users_groupes",
+        "eihwaz_groups",
+        "eihwaz_rights",
+        "eihwaz_users_groups",
         "eihwaz_sessions",
         "eihwaz_reset_tokens",
         "eihwaz_history",

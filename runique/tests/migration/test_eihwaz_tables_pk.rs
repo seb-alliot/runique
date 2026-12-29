@@ -1,20 +1,20 @@
 // Tests pour le type de colonne PK/FK des tables internes RBAC (eihwaz_*) —
-// doit suivre `big-pk`/`pk-uuid`, cf. auth/migrations_table.rs.
+// doit suivre `big-pk`/`pk-uuid`, cf. table_runique/.
 
 #[cfg(feature = "pk-uuid")]
 use runique::migrations_table::{
     create_eihwaz_history_table, create_eihwaz_reset_tokens_table, create_eihwaz_sessions_table,
 };
-use runique::migrations_table::{create_eihwaz_users_groupes_table, create_eihwaz_users_table};
+use runique::migrations_table::{create_eihwaz_users_groups_table, create_eihwaz_users_table};
 use sea_query::ColumnType;
 
 fn col_type(stmt: &sea_query::TableCreateStatement, col_name: &str) -> ColumnType {
     stmt.get_columns()
         .iter()
         .find(|c| c.get_column_name() == col_name)
-        .unwrap_or_else(|| panic!("colonne `{col_name}` absente"))
+        .unwrap_or_else(|| panic!("column_name `{col_name}` absente"))
         .get_column_type()
-        .unwrap_or_else(|| panic!("colonne `{col_name}` sans type"))
+        .unwrap_or_else(|| panic!("column_name `{col_name}` sans type"))
         .clone()
 }
 
@@ -35,9 +35,9 @@ mod default_i32 {
     }
 
     #[test]
-    fn test_eihwaz_users_groupes_user_id_is_integer() {
+    fn test_eihwaz_users_groups_user_id_is_integer() {
         assert!(matches!(
-            col_type(&create_eihwaz_users_groupes_table(), "user_id"),
+            col_type(&create_eihwaz_users_groups_table(), "user_id"),
             ColumnType::Integer
         ));
     }
@@ -60,9 +60,9 @@ mod pk_uuid {
     }
 
     #[test]
-    fn test_eihwaz_users_groupes_user_id_is_uuid() {
+    fn test_eihwaz_users_groups_user_id_is_uuid() {
         assert!(matches!(
-            col_type(&create_eihwaz_users_groupes_table(), "user_id"),
+            col_type(&create_eihwaz_users_groups_table(), "user_id"),
             ColumnType::Uuid
         ));
     }
@@ -119,9 +119,9 @@ mod big_pk {
     }
 
     #[test]
-    fn test_eihwaz_users_groupes_user_id_is_big_integer() {
+    fn test_eihwaz_users_groups_user_id_is_big_integer() {
         assert!(matches!(
-            col_type(&create_eihwaz_users_groupes_table(), "user_id"),
+            col_type(&create_eihwaz_users_groups_table(), "user_id"),
             ColumnType::BigInteger
         ));
     }

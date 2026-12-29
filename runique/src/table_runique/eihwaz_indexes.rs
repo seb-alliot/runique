@@ -3,11 +3,10 @@ use sea_orm::DbErr;
 use sea_query::{Alias, Index, IndexCreateStatement, TableCreateStatement};
 
 use super::{
-    create_droits_unique_par_compte, create_droits_unique_par_groupe,
-    create_eihwaz_groupes_droits_table, create_eihwaz_groupes_table, create_eihwaz_history_table,
-    create_eihwaz_reset_tokens_table, create_eihwaz_sessions_table,
-    create_eihwaz_users_groupes_table, create_eihwaz_users_table, create_history_index_object,
-    create_history_index_user,
+    create_eihwaz_groups_table, create_eihwaz_history_table, create_eihwaz_reset_tokens_table,
+    create_eihwaz_rights_table, create_eihwaz_sessions_table, create_eihwaz_users_groups_table,
+    create_eihwaz_users_table, create_history_index_object, create_history_index_user,
+    create_rights_unique_per_account, create_rights_unique_per_group,
 };
 
 /// The foreign key columns of `table` that no index starts with yet, each
@@ -54,18 +53,18 @@ fn framework_tables() -> Vec<(
 )> {
     vec![
         ("eihwaz_users", create_eihwaz_users_table(), Vec::new()),
-        ("eihwaz_groupes", create_eihwaz_groupes_table(), Vec::new()),
+        ("eihwaz_groups", create_eihwaz_groups_table(), Vec::new()),
         (
-            "eihwaz_groupes_droits",
-            create_eihwaz_groupes_droits_table(),
+            "eihwaz_rights",
+            create_eihwaz_rights_table(),
             vec![
-                create_droits_unique_par_groupe(),
-                create_droits_unique_par_compte(),
+                create_rights_unique_per_group(),
+                create_rights_unique_per_account(),
             ],
         ),
         (
-            "eihwaz_users_groupes",
-            create_eihwaz_users_groupes_table(),
+            "eihwaz_users_groups",
+            create_eihwaz_users_groups_table(),
             Vec::new(),
         ),
         (

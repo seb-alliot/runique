@@ -15,25 +15,9 @@
     "honeypot_field_name_insert_into_session": "falha ao gravar o nome do campo armadilha na sessão",
     "open_redirect_blocked": "redirecionamento aberto bloqueado",
     "rate_limited": "limite de requisições atingido",
-    "subprocess_csrf_header_required": "subprocess: pedido de escrita sem X-CSRF-Token recusado",
-    "subprocess_unreachable": "subprocess: servidor de origem inacessível",
-    "subprocess_not_owned": "subprocess: a porta pertence a um processo que o Runique não iniciou, conexão recusada",
-    "subprocess_timeout": "subprocess: o servidor de origem não respondeu a tempo",
-    "subprocess_body_too_large": "subprocess: corpo do pedido acima do limite",
-    "subprocess_headers_dropped": "subprocess: cabeçalhos do cliente removidos, nem padrão nem declarados com accept_header",
-    "subprocess_spawn_failed": "subprocess: não foi possível iniciar o processo de origem",
-    "subprocess_exited": "subprocess: o processo de origem terminou",
-    "subprocess_restarting": "subprocess: a reiniciar o processo de origem ({}/{}) em {}",
-    "subprocess_gave_up": "subprocess: processo de origem parado definitivamente, as suas rotas respondem 503",
-    "subprocess_killed_at_stop": "subprocess: o processo de origem não parou em {}, foi terminado à força",
     "csp_active": "Content-Security-Policy aplicada",
     "csp_source_unusable": "CSP: em {}, os navegadores não lerão a origem \"{}\" como esperado. As palavras-chave ficam entre aspas simples ('self') e cada origem é indicada em separado.",
     "cors_active": "CORS ativado",
-    "cors_origin_refused": "CORS: origem não permitida",
-    "subprocess_started": "subprocess: processo de origem iniciado"
-  },
-  "label": {
-    "no_host": "<sem host>",
-    "invalid_host_header": "<cabeçalho Host inválido>"
+    "cors_origin_refused": "CORS: origem não permitida"
   }
 }

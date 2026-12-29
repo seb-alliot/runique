@@ -43,6 +43,7 @@ fn simple_schema(table: &str) -> ParsedSchema {
         columns: vec![col("name", "String"), col_nullable("bio", "String")],
         foreign_keys: vec![],
         indexes: vec![],
+        ..ParsedSchema::default()
     }
 }
 
@@ -62,6 +63,7 @@ fn schema_with_fk() -> ParsedSchema {
             name: None,
         }],
         indexes: vec![],
+        ..ParsedSchema::default()
     }
 }
 
@@ -76,7 +78,9 @@ fn schema_with_index() -> ParsedSchema {
             name: "idx_articles_slug".to_string(),
             columns: vec!["slug".to_string()],
             unique: true,
+            ..ParsedIndex::default()
         }],
+        extensions: vec![],
     }
 }
 
@@ -157,6 +161,7 @@ fn test_create_file_schema_vide_colonnes() {
         columns: vec![],
         foreign_keys: vec![],
         indexes: vec![],
+        ..ParsedSchema::default()
     };
     let content = generate_create_file(&schema);
     assert!(content.contains("empty_table"));
@@ -171,6 +176,7 @@ fn test_create_file_sans_pk() {
         columns: vec![col("user_id", "Integer"), col("tag_id", "Integer")],
         foreign_keys: vec![],
         indexes: vec![],
+        ..ParsedSchema::default()
     };
     let content = generate_create_file(&schema);
     assert!(content.contains("junction_table"));
@@ -384,6 +390,7 @@ fn test_create_file_ne_cree_pas_le_type_enum() {
         }],
         foreign_keys: vec![],
         indexes: vec![],
+        extensions: vec![],
     };
     let content = generate_create_file(&schema);
     assert!(
@@ -432,6 +439,7 @@ fn test_create_file_escapes_enum_values_as_rust_literals_everywhere() {
         }],
         foreign_keys: vec![],
         indexes: vec![],
+        extensions: vec![],
     };
 
     let content = generate_create_file(&schema);
@@ -456,6 +464,7 @@ fn test_enum_file_postgres_down_supprime_le_type() {
         }],
         foreign_keys: vec![],
         indexes: vec![],
+        extensions: vec![],
     };
     // Le fichier de la table ne supprime plus le type : c'est celui de
     // l'enum qui le défait, après les tables.
@@ -510,6 +519,7 @@ fn test_create_file_postgres_updated_at_has_no_trigger() {
         }],
         foreign_keys: vec![],
         indexes: vec![],
+        extensions: vec![],
     };
     // `updated_at` is the entity's job (`[auto_now_update]` → `before_save`):
     // no trigger in the migration any more.
@@ -532,6 +542,7 @@ fn test_create_file_mysql_updated_at_has_no_on_update() {
         }],
         foreign_keys: vec![],
         indexes: vec![],
+        extensions: vec![],
     };
     // Same on MySQL: no `ON UPDATE` clause, the entity keeps `updated_at`.
     let content = generate_create_file(&schema);
@@ -557,15 +568,16 @@ fn test_create_file_col_nullable_unique_default_now() {
         }],
         foreign_keys: vec![],
         indexes: vec![],
+        extensions: vec![],
     };
     let content = generate_create_file(&schema);
     assert!(
         content.contains(".null()"),
-        "Colonne nullable doit contenir .null()"
+        "ColumnName nullable doit contenir .null()"
     );
     assert!(
         content.contains(".unique_key()"),
-        "Colonne unique doit contenir .unique_key()"
+        "ColumnName unique doit contenir .unique_key()"
     );
     assert!(
         content.contains("Expr::current_timestamp()"),
@@ -588,11 +600,12 @@ fn test_create_file_col_enum_values_columndef_with_type() {
         }],
         foreign_keys: vec![],
         indexes: vec![],
+        extensions: vec![],
     };
     let content = generate_create_file(&schema);
     assert!(
         content.contains("ColumnDef::new_with_type"),
-        "Colonne enum doit utiliser new_with_type"
+        "ColumnName enum doit utiliser new_with_type"
     );
 }
 
@@ -609,6 +622,7 @@ fn test_create_file_pk_non_integer_no_autoinc() {
         columns: vec![],
         foreign_keys: vec![],
         indexes: vec![],
+        extensions: vec![],
     };
     let content = generate_create_file(&schema);
     assert!(
@@ -721,6 +735,7 @@ fn test_alter_file_drop_index_in_up() {
                 name: "idx_posts_slug".to_string(),
                 columns: vec!["slug".to_string()],
                 unique: false,
+                ..ParsedIndex::default()
             },
         )]),
         ..Diff::default()
@@ -742,6 +757,7 @@ fn test_alter_file_add_index_in_up() {
                 name: "idx_posts_title".to_string(),
                 columns: vec!["title".to_string()],
                 unique: true,
+                ..ParsedIndex::default()
             },
         )]),
         ..Diff::default()
@@ -979,6 +995,7 @@ fn fk_index(table: &str, col: &str) -> ParsedIndex {
         name: format!("idx_{table}_{col}"),
         columns: vec![col.to_string()],
         unique: false,
+        ..ParsedIndex::default()
     }
 }
 
@@ -991,11 +1008,13 @@ fn every_index_is_created_plainly_and_dropped_by_the_runtime() {
             name: "idx_posts_user_id_title".to_string(),
             columns: vec!["user_id".to_string(), "title".to_string()],
             unique: false,
+            ..ParsedIndex::default()
         },
         ParsedIndex {
             name: "idx_posts_slug".to_string(),
             columns: vec!["slug".to_string()],
             unique: true,
+            ..ParsedIndex::default()
         },
     ];
     diff.create.0.extend(
@@ -1048,6 +1067,7 @@ fn test_snapshot_down_drops_its_foreign_keys_and_indexes() {
         name: "idx_posts_title".to_string(),
         columns: vec!["title".to_string()],
         unique: false,
+        ..ParsedIndex::default()
     }];
     let down = down_part(&generate_snapshot_file(&schema)).to_string();
     assert!(

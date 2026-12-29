@@ -63,7 +63,7 @@ pub(crate) fn site_title(config: &AdminConfig) -> String {
 /// The context every admin page shares: messages, prefix, site identity, the
 /// signed-in user and the navigation, built here with the rights applied. The
 /// page then replaces `current_page` and `crumbs` with its own.
-pub(super) fn chrome(
+pub(super) fn insert_shared_context(
     req: &mut Request,
     admin: &AdminState,
     site: &AdminSite,
@@ -113,7 +113,7 @@ pub async fn admin_page_context(
     let Some(user) = req.user.clone() else {
         return;
     };
-    chrome(req, admin, site, &user, current_resource, page);
+    insert_shared_context(req, admin, site, &user, current_resource, page);
 }
 
 /// A resource key that matches no registered model.

@@ -8,13 +8,13 @@ use crate::model::pascal_ident::ident_pascal;
 /// Tables provided by the framework: their SeaORM entities are in `runique`, not in `super::`.
 pub(crate) const FRAMEWORK_TABLES: &[(&str, &str)] = &[
     ("eihwaz_users", "::runique::auth::user"),
-    ("eihwaz_groupes", "::runique::auth::permissions::group"),
+    ("eihwaz_groups", "::runique::auth::permissions::group"),
     (
-        "eihwaz_groupes_droits",
+        "eihwaz_rights",
         "::runique::auth::permissions::group_rights",
     ),
     (
-        "eihwaz_users_groupes",
+        "eihwaz_users_groups",
         "::runique::auth::permissions::user_groups",
     ),
     (

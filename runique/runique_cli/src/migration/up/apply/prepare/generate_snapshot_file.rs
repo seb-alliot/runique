@@ -7,13 +7,18 @@ use crate::migration::{
 /// Generates the snapshot file (includes FK stmts so diffs detect FK additions/removals).
 pub fn generate_snapshot_file(schema: &ParsedSchema) -> String {
     let table = schema.table_name.as_str();
-    // Snapshot keeps FKs as separate stmts (never inline) so the `parser/seaorm.rs` round-trip is stable.
+    // Snapshot keeps FKs as separate stmts (never inline) so the `parse_seaorm_source` round-trip is stable.
     let mut up = vec![Instruction::Create(Create::Table {
         schema: schema.clone(),
         forward: Vec::new(),
         renamed: Vec::new(),
         file: File::Snapshot,
     })];
+    for name in &schema.extensions {
+        up.push(Instruction::Create(Create::Extension {
+            name: name.clone(),
+        }));
+    }
     let mut down: Vec<Instruction> = Vec::new();
     for key in &schema.foreign_keys {
         let name = key.name_in(table);

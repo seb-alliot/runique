@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use tera::ComponentArgType;
 
 use super::*;
-use crate::auth::constants::resource_key::GROUPES;
+use crate::auth::constants::resource_key::GROUPS;
 use crate::{
     admin::template::keys,
     component::{ComponentKey, Replacements, keys::admin::Component},
@@ -117,11 +117,11 @@ fn a_component_of_an_empty_page_is_tried() {
 fn a_model_is_tried_on_its_own_pages() {
     let mut components = Replacements::default();
     components.add_model(
-        GROUPES,
+        GROUPS,
         replaced(Component::RowMenu, "{{ rest.nothing.at_all }}"),
     );
     let refusal = trial(components, false).unwrap_err();
-    for part in ["Component::RowMenu (groupes)", "admin/list.html (groupes)"] {
+    for part in ["Component::RowMenu (groups)", "admin/list.html (groups)"] {
         assert!(refusal.contains(part), "{refusal}");
     }
 }
@@ -145,8 +145,11 @@ fn the_component_named_first_is_the_culprit() {
     ]
     .map(|(name, label)| (name.to_string(), label.to_string()));
     let report = "error --> admin.component.filter_groups:3:1 called from page.html:2:1";
-    assert_eq!(culprit(report, &changed), "Groups");
+    assert_eq!(failing_component(report, &changed), "Groups");
     let report = "error --> admin.component.filter_group:3:1, admin.component.filter_groups:1";
-    assert_eq!(culprit(report, &changed), "Group");
-    assert_eq!(culprit("error --> page.html", &changed), "Group, Groups");
+    assert_eq!(failing_component(report, &changed), "Group");
+    assert_eq!(
+        failing_component("error --> page.html", &changed),
+        "Group, Groups"
+    );
 }

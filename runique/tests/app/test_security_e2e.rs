@@ -30,8 +30,8 @@ use tower::ServiceExt;
 use crate::helpers::{
     db,
     framework_tables::{
-        GROUPES_DDL, GROUPES_DROITS_DDL, HISTORY_DDL, RESET_TOKENS_DDL, SESSIONS_DDL, USERS_DDL,
-        USERS_GROUPES_DDL,
+        GROUPS_DDL, HISTORY_DDL, RESET_TOKENS_DDL, RIGHTS_DDL, SESSIONS_DDL, USERS_DDL,
+        USERS_GROUPS_DDL,
     },
     pk::pk,
 };
@@ -40,9 +40,9 @@ use crate::helpers::{
 
 const PASSWORD: &str = "a correct horse battery";
 const ADMIN: u32 = 1;
-const LAMBDA: u32 = 2;
+const MEMBER: u32 = 2;
 const SUPERUSER: u32 = 3;
-const DIRIGEANT: u32 = 4;
+const DIRECTOR: u32 = 4;
 
 mod probe {
     use runique::prelude::*;
@@ -95,9 +95,9 @@ impl RuniqueForm for PicForm {}
 async fn seed(dbc: &DatabaseConnection) {
     for ddl in [
         USERS_DDL,
-        GROUPES_DDL,
-        GROUPES_DROITS_DDL,
-        USERS_GROUPES_DDL,
+        GROUPS_DDL,
+        RIGHTS_DDL,
+        USERS_GROUPS_DDL,
         HISTORY_DDL,
         RESET_TOKENS_DDL,
         SESSIONS_DDL,
@@ -115,11 +115,11 @@ async fn seed(dbc: &DatabaseConnection) {
     static HASH: std::sync::OnceLock<String> = std::sync::OnceLock::new();
     let hash = HASH.get_or_init(|| runique::security::password::hash(PASSWORD).expect("hash"));
     let now = chrono::Utc::now().naive_utc();
-    for (n, name, dirigeant, admin, superuser) in [
+    for (n, name, director, admin, superuser) in [
         (ADMIN, "alice", false, true, false),
-        (LAMBDA, "bob", false, false, false),
+        (MEMBER, "bob", false, false, false),
         (SUPERUSER, "carol", false, false, true),
-        (DIRIGEANT, "dora", true, false, false),
+        (DIRECTOR, "dora", true, false, false),
     ] {
         user::ActiveModel {
             id: Set(pk(n)),
@@ -127,7 +127,7 @@ async fn seed(dbc: &DatabaseConnection) {
             email: Set(format!("{name}@example.com")),
             password: Set(hash.clone()),
             is_active: Set(true),
-            is_dirigeant: Set(dirigeant),
+            is_director: Set(director),
             is_admin: Set(admin),
             is_superuser: Set(superuser),
             activated_at: Set(Some(now)),
@@ -137,12 +137,12 @@ async fn seed(dbc: &DatabaseConnection) {
         .await
         .expect("account");
     }
-    for (colonne, can_delete) in [("", true), ("title", false)] {
+    for (column_name, can_delete) in [("", true), ("title", false)] {
         group_rights::ActiveModel {
-            groupe_id: Set(None),
+            group_id: Set(None),
             user_id: Set(Some(pk(ADMIN))),
             resource_key: Set("probe_notes".into()),
-            colonne: Set(colonne.into()),
+            column_name: Set(column_name.into()),
             can_create: Set(true),
             can_read: Set(true),
             can_read_own: Set(false),
@@ -482,11 +482,11 @@ async fn admin_client(app: &Router, n: u32) -> (Client, String) {
 
 #[tokio::test]
 #[serial]
-async fn only_ranks_above_lambda_enter_the_admin() {
+async fn only_ranks_above_member_enter_the_admin() {
     let app = build(Opts::seeded()).await;
     for (n, why) in [
         (ADMIN, "admin"),
-        (DIRIGEANT, "dirigeant"),
+        (DIRECTOR, "director"),
         (SUPERUSER, "superuser"),
     ] {
         let mut client = Client::new(&app);
@@ -495,23 +495,23 @@ async fn only_ranks_above_lambda_enter_the_admin() {
         assert_eq!(resp.status(), StatusCode::OK, "{why} reaches the dashboard");
     }
 
-    // A signed-in lambda is sent home, not to a login page that would change
+    // A signed-in member is sent home, not to a login page that would change
     // nothing; an anonymous visitor is sent to the login page.
-    let mut lambda = Client::new(&app);
-    lambda.sign_in(LAMBDA).await;
+    let mut member = Client::new(&app);
+    member.sign_in(MEMBER).await;
     for uri in [
         "/secret-admin/",
         "/secret-admin/probe_notes/list",
         "/secret-admin/probe_notes/1/detail",
         "/secret-admin/probe_notes/1/edit",
     ] {
-        let resp = lambda.get(uri).await;
+        let resp = member.get(uri).await;
         assert_eq!(resp.status(), StatusCode::SEE_OTHER, "{uri}");
         assert_eq!(location(&resp), "/", "{uri}");
     }
-    // The delete, now only a POST, sends the lambda home too.
-    let token = lambda.token().await;
-    let resp = lambda
+    // The delete, now only a POST, sends the member home too.
+    let token = member.token().await;
+    let resp = member
         .post_form(
             "/secret-admin/probe_notes/1/delete",
             &[("csrf_token", &token), ("runique_form", "admin_delete")],
@@ -521,7 +521,7 @@ async fn only_ranks_above_lambda_enter_the_admin() {
     assert_eq!(resp.status(), StatusCode::SEE_OTHER, "delete");
     assert_eq!(location(&resp), "/", "delete");
     assert_eq!(
-        lambda.text("/whoami").await,
+        member.text("/whoami").await,
         "bob",
         "the refusal keeps the site session"
     );

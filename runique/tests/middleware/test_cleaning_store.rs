@@ -930,7 +930,7 @@ mod db_backup {
     use std::sync::Arc;
 
     use runique::auth::session::store::{CleaningMemoryStore, RuniqueSessionStore};
-    use tower_sessions::SessionStore;
+    use tower_sessions::{SessionStore, cookie::time::Duration, session::Record};
 
     use super::heavy_record;
     use crate::helpers::pk::pk;
@@ -954,7 +954,8 @@ mod db_backup {
     }
 
     /// Une sauvegarde tardive après logout (ligne supprimée) retire aussi la copie
-    /// mémoire, tout de suite : `load` ne le voit pas, la taille si.
+    /// mémoire, tout de suite, quand elle a quelque chose à écrire : `load` ne le
+    /// voit pas, la taille si.
     #[tokio::test]
     async fn a_save_whose_row_is_gone_evicts_the_memory_copy() {
         let (store, db) = backed_store().await;
@@ -963,9 +964,53 @@ mod db_backup {
         assert!(store.size_bytes() > 0);
 
         db.delete(&record.id.to_string()).await.unwrap();
+        record
+            .data
+            .insert("changed".to_string(), serde_json::json!(true));
         store.save(&record).await.unwrap();
 
         assert_eq!(store.size_bytes(), 0, "evicted by the save itself");
+    }
+
+    /// L'expiration en base d'une session, lue par sa ligne.
+    async fn saved_expiry(db: &RuniqueSessionStore, record: &Record) -> i64 {
+        let row = db.find_by_cookie_id(&record.id.to_string()).await.unwrap();
+        row.expect("saved").expires_at.and_utc().timestamp()
+    }
+
+    /// Mêmes données : la base n'est réécrite que quand l'expiration a avancé
+    /// d'une minute. La mémoire suit à chaque fois.
+    #[tokio::test]
+    async fn an_unchanged_session_is_written_once_per_minute() {
+        let (store, db) = backed_store().await;
+        let mut record = heavy_record(3600, 10, Some(42));
+        store.create(&mut record).await.unwrap();
+        let first = saved_expiry(&db, &record).await;
+
+        record.expiry_date += Duration::seconds(30);
+        store.save(&record).await.unwrap();
+        assert_eq!(saved_expiry(&db, &record).await, first, "not written");
+        let loaded = store.load(&record.id).await.unwrap().expect("valid");
+        assert_eq!(loaded.expiry_date, record.expiry_date, "kept in memory");
+
+        record.expiry_date += Duration::seconds(30);
+        store.save(&record).await.unwrap();
+        assert_eq!(saved_expiry(&db, &record).await, first + 60, "written");
+    }
+
+    /// Des données changées sont écrites tout de suite.
+    #[tokio::test]
+    async fn changed_data_is_written_at_once() {
+        let (store, db) = backed_store().await;
+        let mut record = heavy_record(3600, 10, Some(42));
+        store.create(&mut record).await.unwrap();
+
+        record.data.insert("cart".to_string(), serde_json::json!(3));
+        store.save(&record).await.unwrap();
+
+        let restarted = CleaningMemoryStore::default().with_db_fallback(db);
+        let restored = restarted.load(&record.id).await.unwrap().expect("saved");
+        assert_eq!(restored.data, record.data);
     }
 
     /// Pendant : la ligne existe, la sauvegarde garde la copie mémoire.

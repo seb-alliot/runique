@@ -8,7 +8,7 @@ use super::Request;
 use crate::{
     auth::{
         gate::test_support::fixtures::{as_rank, pk},
-        permissions::{group, group_rights, rank::Rang, user_groups},
+        permissions::{group, group_rights, rank::Rank, user_groups},
         user,
     },
     config::RuniqueConfig,
@@ -40,7 +40,7 @@ async fn request() -> Request {
             email: Set(format!("account{n}@example.com")),
             password: Set("x".into()),
             is_active: Set(true),
-            is_dirigeant: Set(false),
+            is_director: Set(false),
             is_admin: Set(true),
             is_superuser: Set(false),
             ..Default::default()
@@ -52,7 +52,7 @@ async fn request() -> Request {
     group_rights::ActiveModel {
         user_id: Set(Some(pk(1))),
         resource_key: Set("plats".into()),
-        colonne: Set(String::new()),
+        column_name: Set(String::new()),
         can_create: Set(false),
         can_read: Set(true),
         can_read_own: Set(false),
@@ -81,25 +81,25 @@ async fn request() -> Request {
 #[tokio::test]
 async fn the_rights_reach_the_user_and_the_template() {
     let mut req = request().await;
-    req.user = Some(as_rank(1, Rang::Admin));
+    req.user = Some(as_rank(1, Rank::Admin));
     req.load_user_rights().await;
 
     let user = req.user.as_ref().expect("still signed in");
-    assert_eq!(user.droits.len(), 1);
-    assert_eq!(user.droits[0].resource_key, "plats");
-    assert!(user.droits[0].can_read);
-    assert!(!user.droits[0].can_update);
+    assert_eq!(user.rights.len(), 1);
+    assert_eq!(user.rights[0].resource_key, "plats");
+    assert!(user.rights[0].can_read);
+    assert!(!user.rights[0].can_update);
 
     let shown = req.context.get("current_user").expect("in the template");
     assert_eq!(
         shown
-            .get_from_path("droits.0.resource_key")
+            .get_from_path("rights.0.resource_key")
             .and_then(|v| v.as_str()),
         Some("plats")
     );
     assert_eq!(
         shown
-            .get_from_path("droits.0.can_read")
+            .get_from_path("rights.0.can_read")
             .and_then(|v| v.as_bool()),
         Some(true)
     );
@@ -108,12 +108,12 @@ async fn the_rights_reach_the_user_and_the_template() {
 #[tokio::test]
 async fn an_account_only_gets_its_own_rights() {
     let mut req = request().await;
-    req.user = Some(as_rank(2, Rang::Admin));
+    req.user = Some(as_rank(2, Rank::Admin));
     req.load_user_rights().await;
 
     let user = req.user.as_ref().expect("still signed in");
-    assert!(user.droits.is_empty());
-    assert!(user.groupes.is_empty());
+    assert!(user.rights.is_empty());
+    assert!(user.groups.is_empty());
 }
 
 #[tokio::test]

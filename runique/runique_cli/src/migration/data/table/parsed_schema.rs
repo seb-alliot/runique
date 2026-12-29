@@ -13,11 +13,13 @@ pub struct ParsedSchema {
     pub columns: Vec<ParsedColumn>,
     pub foreign_keys: Vec<ParsedFk>,
     pub indexes: Vec<ParsedIndex>,
+    /// The extensions of PostgreSQL it needs, those of its indexes included.
+    pub extensions: Vec<String>,
 }
 
 impl ParsedSchema {
     /// The groups of columns no two rows share: the primary key when it has
-    /// several, and the unique indexes. What a key of several columns may
+    /// several, and the unique indexes that hold every row. What a key of several columns may
     /// refer to.
     pub(crate) fn unique_groups(&self) -> Vec<Vec<String>> {
         let key = (!self.key_columns.is_empty()).then(|| self.key_columns.clone());
@@ -25,7 +27,7 @@ impl ParsedSchema {
             .chain(
                 self.indexes
                     .iter()
-                    .filter(|index| index.unique)
+                    .filter(|index| index.unique && index.is_plain())
                     .map(|index| index.columns.clone()),
             )
             .collect()

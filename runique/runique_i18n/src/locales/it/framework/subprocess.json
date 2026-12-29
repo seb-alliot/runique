@@ -1,0 +1,16 @@
+{
+  "log": {
+    "csrf_header_required": "subprocess: richiesta di scrittura senza X-CSRF-Token rifiutata",
+    "unreachable": "subprocess: server a monte irraggiungibile",
+    "not_owned": "subprocess: la porta appartiene a un processo non avviato da Runique, connessione rifiutata",
+    "timeout": "subprocess: il server a monte non ha risposto in tempo",
+    "body_too_large": "subprocess: corpo della richiesta oltre il limite",
+    "headers_dropped": "subprocess: intestazioni del client rimosse, né standard né dichiarate con accept_header",
+    "spawn_failed": "subprocess: impossibile avviare il processo a monte",
+    "exited": "subprocess: il processo a monte è terminato",
+    "restarting": "subprocess: riavvio del processo a monte ({}/{}) tra {}",
+    "gave_up": "subprocess: processo a monte arrestato definitivamente, le sue rotte rispondono 503",
+    "killed_at_stop": "subprocess: il processo a monte non si è fermato entro {}, terminato forzatamente",
+    "started": "subprocess: processo a monte avviato"
+  }
+}

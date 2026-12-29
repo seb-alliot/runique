@@ -10,7 +10,6 @@ use axum::{
 };
 use sea_orm::DbErr;
 use tower_sessions::Session;
-use tracing::Level;
 
 use crate::{
     admin::router::routes::AdminState,
@@ -21,7 +20,6 @@ use crate::{
         user::current_user::CurrentUser,
     },
     flash::extractor::Message,
-    log::TraceResult,
     middleware::session::{AccountRead, read_account},
     schema::pk_type::{Pk, copy_pk},
     translation::t,
@@ -51,7 +49,7 @@ pub(crate) async fn admin_access(
     // most fundamental auth decision — "may this user enter the admin at all" — is
     // visible even on routes that don't run a per-resource access check (dashboard,
     // history). `admin.auth` channel.
-    if let Some(level) = crate::log::log_level!(admin.auth) {
+    if crate::log::log_level!(admin.auth).is_some() {
         let cu = request
             .extensions()
             .get::<crate::auth::user::current_user::CurrentUser>();
@@ -59,14 +57,13 @@ pub(crate) async fn admin_access(
             .extensions()
             .get::<MatchedPath>()
             .map_or("", MatchedPath::as_str);
-        crate::runique_log!(
-            level,
-            path = %path,
-            user = cu.map_or("-", |u| u.username.as_str()),
-            rang = ?cu.map(|u| u.rang),
-            is_staff = cu.is_some_and(CurrentUser::is_staff),
-            granted = authed,
-            "{}", crate::translation::t(runique_i18n::keys::admin::log::ADMIN_ACCESS_GATE));
+        crate::log::admin::access(
+            path,
+            cu.map_or("-", |u| u.username.as_str()),
+            cu.map(|u| u.rank),
+            cu.is_some_and(CurrentUser::is_staff),
+            authed,
+        );
     }
     let Some(user) = admin_user else {
         return Redirect::to(&admin.paths.login).into_response();
@@ -106,24 +103,19 @@ pub(crate) async fn load_admin_user(
         // A valid account of the site without admin access, the login page
         // included: back to the site, its session left open.
         Some(current_user) => {
-            if let Some(level) = crate::log::log_level!(admin.auth) {
-                crate::runique_log!(level, user = %current_user.username, "{}", crate::translation::t(runique_i18n::keys::admin::log::ADMIN_REFUSED_NO_ADMIN_ACCESS_SENT));
-            }
+            crate::log::admin::no_admin_access(&current_user.username);
             return back_to_the_site(session).await;
         }
         // The account is gone or may no longer sign in: its session ends.
         None => {
-            if let Some(level) = crate::log::log_level!(admin.auth) {
-                crate::runique_log!(level, user_id = %account.user_id, "{}", crate::translation::t(runique_i18n::keys::admin::log::ADMIN_ACCOUNT_GONE_INACTIVE_SESSION_CLOSED));
-            }
+            crate::log::admin::account_gone(account.user_id);
             let db_store = account.engine.sessions.database.clone();
             // Logged, not fatal: the account is read again on every request and
             // refused here each time, so a row that survives grants nothing.
-            logout(&session, db_store.as_deref()).await.trace_or(
-                crate::log::log_level!(session.store),
-                Level::WARN,
-                runique_i18n::keys::framework::session::log::CLOSE_SESSION_CANNOT_SIGN_IN,
-            );
+            logout(&session, db_store.as_deref())
+                .await
+                .inspect_err(|error| crate::log::session::blocked_account_session_not_closed(error))
+                .ok();
         }
     }
     next.run(request).await
@@ -198,12 +190,7 @@ async fn fresh_user(
 /// The answer to a request whose account could not be read: its session is
 /// left open, the page asks to come back.
 fn account_not_read(user_id: Pk, error: &DbErr) -> Response {
-    crate::runique_log!(
-        Level::WARN,
-        user_id = %user_id,
-        error = %error,
-        "{}", crate::translation::t(runique_i18n::keys::framework::auth::log::ADMIN_ACCOUNT_NOT_READ)
-    );
+    crate::log::admin::account_not_read(user_id, error);
     axum::http::StatusCode::SERVICE_UNAVAILABLE.into_response()
 }
 
@@ -235,9 +222,7 @@ pub(crate) async fn declared_route_access(
             next.run(request).await
         }
         Some(user) => {
-            if let Some(level) = crate::log::log_level!(admin.auth) {
-                crate::runique_log!(level, user = %user.username, "{}", crate::translation::t(runique_i18n::keys::admin::log::DECLARED_ADMIN_ROUTE_REFUSED_NO_ADMIN));
-            }
+            crate::log::admin::declared_route_refused(&user.username);
             back_to_the_site(session).await
         }
         None => {

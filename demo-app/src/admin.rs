@@ -40,7 +40,7 @@ pub fn config(admin: AdminStaging) -> AdminStaging {
         // The menu order; any resource left out follows, sorted by title.
         .resource_order([
             "users",
-            "groupes",
+            "groups",
             "blog",
             "runique_release",
             "contribution",

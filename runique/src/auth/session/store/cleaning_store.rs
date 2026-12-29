@@ -15,17 +15,15 @@ use serde_json::Value;
 use tokio::time::Duration;
 use tower_sessions::{
     SessionStore,
-    cookie::time::OffsetDateTime,
+    cookie::time::{Duration as TimeDuration, OffsetDateTime},
     session::{Id, Record},
     session_store::{self, ExpiredDeletion},
 };
-#[cfg(feature = "orm")]
-use tracing::Level;
 
 use super::freed_memory;
 #[cfg(feature = "orm")]
 use super::session_db::RuniqueSessionStore;
-use crate::{auth::constants::SESSION_USER_ID_KEY, log::TraceResult, schema::pk_type::Pk};
+use crate::{auth::constants::SESSION_USER_ID_KEY, schema::pk_type::Pk};
 
 // ═══════════════════════════════════════════════════════════════
 // Constants
@@ -63,6 +61,17 @@ const RETURN_MEMORY_FLOOR: usize = 16 * 1024 * 1024;
 /// Below this capacity a shard keeps its table: there is nothing to gain.
 const SHRINK_FLOOR: usize = 1_024;
 
+/// How far the expiry of a signed-in session may move before the database is
+/// told: a session whose data didn't change is written once per step, not on
+/// each request.
+#[cfg(feature = "orm")]
+const EXPIRY_STEP: TimeDuration = TimeDuration::minutes(1);
+
+/// The step never exceeds this fraction of what the session has left, so that
+/// one shorter than `EXPIRY_STEP` doesn't end in the database while in use.
+#[cfg(feature = "orm")]
+const EXPIRY_STEP_FRACTION: i32 = 10;
+
 /// Locks the sessions are split over. Two requests only wait for each other
 /// when their sessions fall under the same one.
 const SHARDS: usize = 64;
@@ -72,19 +81,25 @@ const SHARDS: usize = 64;
 // ═══════════════════════════════════════════════════════════════
 
 #[cfg(feature = "orm")]
-fn db_snapshot(record: &Record) -> Option<(Pk, NaiveDateTime, Option<String>)> {
-    let user_id = user_of(
-        record,
-        runique_i18n::keys::framework::session::log::DECODE_USER_FOR_BACKUP,
-    )?;
+fn db_snapshot(
+    record: &Record,
+    data: Option<String>,
+) -> Option<(Pk, NaiveDateTime, Option<String>)> {
+    let user_id = user_of(record, |error| {
+        crate::log::session::user_not_decoded_for_backup(error)
+    })?;
     let expires_at = DateTime::from_timestamp(record.expiry_date.unix_timestamp(), 0)
         .map(|dt| dt.naive_utc())
         .unwrap_or_else(|| Utc::now().naive_utc());
-    let data = serde_json::to_string(&record.data).trace(
-        crate::log::log_level!(session.store),
-        runique_i18n::keys::framework::session::log::SERIALIZE_FOR_BACKUP,
-    );
-    Some((user_id, expires_at, data))
+    Some((user_id, expires_at, data.or_else(|| data_as_json(record))))
+}
+
+/// The data of `record` as JSON: what its size is estimated from, and what
+/// the database stores.
+fn data_as_json(record: &Record) -> Option<String> {
+    serde_json::to_string(&record.data)
+        .inspect_err(|error| crate::log::session::data_not_serialized(error))
+        .ok()
 }
 
 tokio::task_local! {
@@ -105,11 +120,9 @@ pub(crate) async fn watch_session_refusal<F: Future>(handler: F) -> (F::Output, 
 }
 
 /// Estimated in-memory size of a record: what the store keeps around it,
-/// what each of its values costs, and its data as JSON.
-fn estimate_size(record: &Record) -> usize {
-    let data = serde_json::to_string(&record.data)
-        .map(|s| s.len())
-        .unwrap_or(256);
+/// what each of its values costs, and `json`, its data.
+fn estimate_size(record: &Record, json: Option<&str>) -> usize {
+    let data = json.map_or(256, str::len);
     STORED_RECORD_SIZE
         .saturating_add(record.data.len().saturating_mul(DATA_ENTRY_SIZE))
         .saturating_add(data)
@@ -127,17 +140,54 @@ fn is_protected(record: &Record) -> bool {
 }
 
 /// The account a record was signed in with. A value that doesn't read as a key
-/// is logged under `ctx` (`session.store` channel) and counts as none.
-#[track_caller]
-fn user_of(record: &Record, ctx: &'static str) -> Option<Pk> {
+/// is given to `tell`, which logs it, and counts as none.
+fn user_of(record: &Record, tell: impl FnOnce(&serde_json::Error)) -> Option<Pk> {
     let value = record.data.get(SESSION_USER_ID_KEY)?;
-    serde_json::from_value::<Pk>(value.clone()).trace(crate::log::log_level!(session.store), ctx)
+    serde_json::from_value::<Pk>(value.clone())
+        .inspect_err(tell)
+        .ok()
 }
 
 /// A record and its estimated size, worked out once when it is stored.
 struct Kept {
     record: Record,
     size: usize,
+    /// The expiry the database holds for this record, along with its data as
+    /// they are here. `None` while the database isn't known to hold them.
+    #[cfg(feature = "orm")]
+    saved_until: Option<OffsetDateTime>,
+}
+
+impl Kept {
+    fn new(record: Record, size: usize) -> Self {
+        Self {
+            record,
+            size,
+            #[cfg(feature = "orm")]
+            saved_until: None,
+        }
+    }
+
+    /// The expiry the database holds, when `record` can be stored without
+    /// telling it: same data, and an expiry less than a step ahead.
+    #[cfg(feature = "orm")]
+    fn saved_for(&self, record: &Record) -> Option<OffsetDateTime> {
+        let saved_until = self.saved_until?;
+        let ahead = record.expiry_date - saved_until;
+        let left = record.expiry_date - OffsetDateTime::now_utc();
+        let step = EXPIRY_STEP.min(left / EXPIRY_STEP_FRACTION);
+        (ahead >= TimeDuration::ZERO && ahead < step && self.record.data == record.data)
+            .then_some(saved_until)
+    }
+}
+
+/// What storing a record found in its place.
+struct Replaced {
+    /// The size of the record it replaces, zero without one.
+    size: usize,
+    /// Whether the database already holds what was stored.
+    #[cfg(feature = "orm")]
+    in_database: bool,
 }
 
 type Shard = HashMap<Id, Kept>;
@@ -179,7 +229,7 @@ impl Shards {
             let mut shard = self.of(&record.id);
             if !shard.contains_key(&record.id) {
                 let record = record.clone();
-                shard.insert(record.id, Kept { record, size });
+                shard.insert(record.id, Kept::new(record, size));
                 return;
             }
             drop(shard);
@@ -187,11 +237,44 @@ impl Shards {
         }
     }
 
-    /// Stores `record` and returns the size of the one it replaces.
-    fn put(&self, record: &Record, size: usize) -> Option<usize> {
-        let record = record.clone();
-        let replaced = self.of(&record.id).insert(record.id, Kept { record, size });
-        replaced.map(|kept| kept.size)
+    /// The size of the record kept under this id, when it holds the same data.
+    fn size_if_unchanged(&self, record: &Record) -> Option<usize> {
+        self.of(&record.id)
+            .get(&record.id)
+            .filter(|kept| kept.record.data == record.data)
+            .map(|kept| kept.size)
+    }
+
+    /// Stores `record`, and tells what it replaces.
+    fn put(&self, record: &Record, size: usize) -> Replaced {
+        let mut shard = self.of(&record.id);
+        #[cfg_attr(not(feature = "orm"), allow(unused_mut))]
+        let mut stored = Kept::new(record.clone(), size);
+        #[cfg(feature = "orm")]
+        {
+            stored.saved_until = shard
+                .get(&record.id)
+                .and_then(|kept| kept.saved_for(record));
+        }
+        #[cfg(feature = "orm")]
+        let in_database = stored.saved_until.is_some();
+        Replaced {
+            size: shard.insert(record.id, stored).map_or(0, |kept| kept.size),
+            #[cfg(feature = "orm")]
+            in_database,
+        }
+    }
+
+    /// Notes that the database holds `record`, unless another request stored
+    /// something else under its id meanwhile.
+    #[cfg(feature = "orm")]
+    fn mark_saved(&self, record: &Record) {
+        if let Some(kept) = self.of(&record.id).get_mut(&record.id)
+            && kept.record.expiry_date == record.expiry_date
+            && kept.record.data == record.data
+        {
+            kept.saved_until = Some(record.expiry_date);
+        }
     }
 
     /// Removes the record `id` when `test` accepts it, and returns its size.
@@ -338,50 +421,42 @@ impl CleaningMemoryStore {
     /// A write failure is logged, never silently dropped: a silent backup failure
     /// breaks the "transparent UX after restart" promise without any signal.
     #[cfg(feature = "orm")]
-    async fn persist_to_db(&self, record: &Record) {
+    async fn persist_to_db(&self, record: &Record, json: Option<String>) {
         let Some(ref db) = self.db_fallback else {
             return;
         };
-        let Some((user_id, expires_at, data)) = db_snapshot(record) else {
+        let Some((user_id, expires_at, data)) = db_snapshot(record, json) else {
             return;
         };
 
-        if let Err(e) = db
+        match db
             .upsert_session(&record.id.to_string(), user_id, expires_at, data)
             .await
         {
+            Ok(()) => self.data.mark_saved(record),
             // Never silent: a session that isn't saved is lost at the next restart.
-            let level = crate::log::log_level!(session.store).unwrap_or(Level::WARN);
-            crate::runique_log!(
-                level,
-                "{}",
-                crate::translation::tf(
-                    runique_i18n::keys::framework::session::log::SESSION_DB_BACKUP_WRITE_FAILED,
-                    &[e]
-                )
-            );
+            Err(e) => {
+                crate::log::session::backup_not_written(&e);
+            }
         }
     }
 
     #[cfg(feature = "orm")]
-    async fn update_db_backup(&self, record: &Record) -> Option<bool> {
+    async fn update_db_backup(&self, record: &Record, json: Option<String>) -> Option<bool> {
         let db = self.db_fallback.as_ref()?;
-        let (user_id, expires_at, data) = db_snapshot(record)?;
+        let (user_id, expires_at, data) = db_snapshot(record, json)?;
         match db
             .update_session(&record.id.to_string(), user_id, expires_at, data)
             .await
         {
-            Ok(updated) => Some(updated),
+            Ok(updated) => {
+                if updated {
+                    self.data.mark_saved(record);
+                }
+                Some(updated)
+            }
             Err(e) => {
-                let level = crate::log::log_level!(session.store).unwrap_or(Level::WARN);
-                crate::runique_log!(
-                    level,
-                    "{}",
-                    crate::translation::tf(
-                        runique_i18n::keys::framework::session::log::SESSION_DB_BACKUP_UPDATE_FAILED,
-                        &[e]
-                    )
-                );
+                crate::log::session::backup_not_updated(&e);
                 None
             }
         }
@@ -399,15 +474,16 @@ impl CleaningMemoryStore {
 
     /// Stores `record`, whose estimated size is `size`, and keeps the store's
     /// size in step with what it replaces.
-    fn keep(&self, record: &Record, size: usize) {
-        let replaced = self.data.put(record, size).unwrap_or(0);
-        if size >= replaced {
+    fn store_record(&self, record: &Record, size: usize) -> Replaced {
+        let replaced = self.data.put(record, size);
+        if size >= replaced.size {
             self.size_bytes
-                .fetch_add(size.saturating_sub(replaced), Ordering::Relaxed);
+                .fetch_add(size.saturating_sub(replaced.size), Ordering::Relaxed);
         } else {
             self.size_bytes
-                .fetch_sub(replaced.saturating_sub(size), Ordering::Relaxed);
+                .fetch_sub(replaced.size.saturating_sub(size), Ordering::Relaxed);
         }
+        replaced
     }
 
     /// Current estimated size of the store in bytes.
@@ -432,10 +508,9 @@ impl CleaningMemoryStore {
     /// at the time of call, so it is preserved.
     pub async fn invalidate_user_sessions(&self, user_id: Pk) {
         let freed = self.data.remove_where(|_, r| {
-            user_of(
-                r,
-                runique_i18n::keys::framework::session::log::DECODE_USER_FOR_INVALIDATE,
-            )
+            user_of(r, |error| {
+                crate::log::session::user_not_decoded_for_invalidation(error)
+            })
             .is_some_and(|id| id == user_id)
         });
         if freed > 0 {
@@ -450,17 +525,8 @@ impl CleaningMemoryStore {
             let mut interval = tokio::time::interval(period);
             loop {
                 interval.tick().await;
-                if let Err(e) = store.delete_expired().await
-                    && let Some(level) = crate::log::log_level!(session.cleanup)
-                {
-                    crate::runique_log!(
-                        level,
-                        "{}",
-                        crate::translation::tf(
-                            runique_i18n::keys::framework::session::log::SESSION_CLEANUP_ERROR,
-                            &[e]
-                        )
-                    );
+                if let Err(e) = store.delete_expired().await {
+                    crate::log::session::cleanup_failed(&e);
                 }
             }
         });
@@ -510,16 +576,7 @@ impl CleaningMemoryStore {
         if self.size_bytes.load(Ordering::Relaxed) >= self.high_watermark {
             freed_signed_in = self.data.remove_where(|_, r| r.expiry_date <= now);
             self.purged(freed_signed_in);
-            if let Some(level) = crate::log::log_level!(session.store) {
-                crate::runique_log!(
-                    level,
-                    "{}",
-                    crate::translation::tf(
-                        runique_i18n::keys::framework::session::log::HIGH_WATERMARK_BYTES_FREED_EMERGENCY,
-                        &[freed.to_string(), freed_signed_in.to_string()]
-                    )
-                );
-            }
+            crate::log::session::high_watermark_reached(freed, freed_signed_in);
         }
 
         let futile = freed == 0 && freed_signed_in == 0;
@@ -537,11 +594,7 @@ impl CleaningMemoryStore {
 
         if freed > 0 {
             self.purged(freed);
-            if let Some(level) = crate::log::log_level!(session.store) {
-                crate::runique_log!(
-                    level,
-                    "{}", crate::translation::tf(runique_i18n::keys::framework::session::log::LOW_WATERMARK_BYTES_FREED_EXPIRED_ANONYMOUS, &[freed]));
-            }
+            crate::log::session::low_watermark_reached(freed);
         }
     }
 }
@@ -577,11 +630,7 @@ impl SessionStore for CleaningMemoryStore {
             self.purge_in_emergency();
             if self.size_bytes.load(Ordering::Relaxed) >= self.high_watermark {
                 let _ = SESSION_REFUSED.try_with(|refused| refused.set(true));
-                if let Some(level) = crate::log::log_level!(session.store) {
-                    crate::runique_log!(
-                        level,
-                        "{}", crate::translation::tf(runique_i18n::keys::framework::session::log::SESSION_STORE_SATURATED_BYTES_NEW_SESSION, &[self.size_bytes()]));
-                }
+                crate::log::session::store_full(self.size_bytes());
                 return Err(session_store::Error::Backend(
                     crate::translation::t(
                         runique_i18n::keys::framework::session::error::STORE_CAPACITY_EXCEEDED,
@@ -591,18 +640,10 @@ impl SessionStore for CleaningMemoryStore {
             }
         }
 
-        let size = estimate_size(record);
-        if size > MAX_SESSION_RECORD_SIZE
-            && let Some(level) = crate::log::log_level!(session.store)
-        {
-            crate::runique_log!(
-                level,
-                "{}",
-                crate::translation::tf(
-                    runique_i18n::keys::framework::session::log::LARGE_SESSION_RECORD_BYTES_AVOID_STORING,
-                    &[size]
-                )
-            );
+        let json = data_as_json(record);
+        let size = estimate_size(record, json.as_deref());
+        if size > MAX_SESSION_RECORD_SIZE {
+            crate::log::session::large_record(size);
         }
 
         self.data.insert_new(record, size);
@@ -612,13 +653,20 @@ impl SessionStore for CleaningMemoryStore {
         // recycled session, so we persist here too.
         // Mirror the authoritative in-memory record to the DB backup.
         #[cfg(feature = "orm")]
-        self.persist_to_db(record).await;
+        self.persist_to_db(record, json).await;
 
         Ok(())
     }
 
     async fn save(&self, record: &Record) -> session_store::Result<()> {
-        let new_size = estimate_size(record);
+        // Converted only when the data changed: their size is known otherwise.
+        let (new_size, json) = match self.data.size_if_unchanged(record) {
+            Some(size) => (size, None),
+            None => {
+                let json = data_as_json(record);
+                (estimate_size(record, json.as_deref()), json)
+            }
+        };
 
         // Exclusive login: if user_id appears for the first time on this session,
         // invalidate all other sessions for the same user.
@@ -629,27 +677,20 @@ impl SessionStore for CleaningMemoryStore {
             let had_user = self
                 .data
                 .has(&record.id, |r| r.data.contains_key(SESSION_USER_ID_KEY));
-            if let Some(user_id) = user_of(
-                record,
-                runique_i18n::keys::framework::session::log::DECODE_USER_EXCLUSIVE_CHECK,
-            ) && !had_user
+            if let Some(user_id) = user_of(record, |error| {
+                crate::log::session::user_not_decoded_at_exclusive_login(error)
+            }) && !had_user
             {
                 let freed = self.data.remove_where(|id, r| {
                     *id != record.id
-                        && user_of(
-                            r,
-                            runique_i18n::keys::framework::session::log::DECODE_OTHER_USER_EXCLUSIVE_SWEEP,
-                        )
+                        && user_of(r, |error| {
+                            crate::log::session::other_user_not_decoded(error)
+                        })
                         .is_some_and(|id| id == user_id)
                 });
                 if freed > 0 {
                     self.size_bytes.fetch_sub(freed, Ordering::Relaxed);
-                    if let Some(level) = crate::log::log_level!(session.exclusive_login) {
-                        crate::runique_log!(
-                            level,
-                            user_id = %user_id,
-                            "{}", crate::translation::tf(runique_i18n::keys::framework::session::log::EXCLUSIVE_LOGIN_SESSION_S_INVALIDATED_USER, &[freed.to_string(), user_id.to_string()]));
-                    }
+                    crate::log::session::other_sessions_closed(user_id, freed, user_id);
                 }
 
                 // Collect params for DB-level invalidation (executed after lock release).
@@ -660,35 +701,25 @@ impl SessionStore for CleaningMemoryStore {
             }
         }
 
-        if new_size > MAX_SESSION_RECORD_SIZE
-            && let Some(level) = crate::log::log_level!(session.store)
-        {
-            crate::runique_log!(
-                level,
-                "{}",
-                crate::translation::tf(
-                    runique_i18n::keys::framework::session::log::LARGE_SESSION_RECORD_BYTES_AVOID_STORING,
-                    &[new_size]
-                )
-            );
+        if new_size > MAX_SESSION_RECORD_SIZE {
+            crate::log::session::large_record(new_size);
         }
 
-        self.keep(record, new_size);
+        let replaced = self.store_record(record, new_size);
 
         #[cfg(feature = "orm")]
         if let Some((db, user_id, cookie_id)) = exclusive_db_invalidate {
             db.invalidate_other_sessions(user_id, &cookie_id)
                 .await
-                .trace(
-                    crate::log::log_level!(session.exclusive_login),
-                    runique_i18n::keys::framework::session::log::INVALIDATE_OTHERS_EXCLUSIVE,
-                );
+                .inspect_err(|error| crate::log::session::other_rows_not_deleted(error))
+                .ok();
         }
 
         // Update only an existing DB row. A late save after logout must not
-        // recreate the revoked cookie_id.
+        // recreate the revoked cookie_id. A row revoked while nothing is
+        // written is seen by the next `load`.
         #[cfg(feature = "orm")]
-        if self.update_db_backup(record).await == Some(false) {
+        if !replaced.in_database && self.update_db_backup(record, json).await == Some(false) {
             self.evict_if_unchanged(record).await;
         }
 
@@ -702,24 +733,21 @@ impl SessionStore for CleaningMemoryStore {
             #[cfg(feature = "orm")]
             if let Some(db) = &self.db_fallback
                 && let Some(user_id) = record.data.get(SESSION_USER_ID_KEY).and_then(|value| {
-                    serde_json::from_value::<Pk>(value.clone()).trace(
-                        crate::log::log_level!(session.store),
-                        runique_i18n::keys::framework::session::log::DECODE_USER_MEMORY,
-                    )
+                    serde_json::from_value::<Pk>(value.clone())
+                        .inspect_err(|error| {
+                            crate::log::session::user_not_decoded_from_memory(error)
+                        })
+                        .ok()
                 })
             {
-                match db.find_by_cookie_id(&session_id.to_string()).await {
-                    Ok(Some(model)) if model.user_id == user_id => return Ok(Some(record)),
+                match db.find_owner(&session_id.to_string()).await {
+                    Ok(Some(owner)) if owner == user_id => return Ok(Some(record)),
                     Ok(_) => {
                         self.evict_if_unchanged(&record).await;
                         return Ok(None);
                     }
                     Err(error) => {
-                        if let Some(level) = crate::log::log_level!(session.store) {
-                            crate::runique_log!(
-                                level,
-                                "{}", crate::translation::tf(runique_i18n::keys::framework::session::log::SESSION_DB_VALIDITY_CHECK_FAILED_MEMORY, &[&error]));
-                        }
+                        crate::log::session::validity_check_failed(&error);
                         return Err(session_store::Error::Backend(error.to_string()));
                     }
                 }
@@ -741,10 +769,11 @@ impl SessionStore for CleaningMemoryStore {
                         >(&data_str)
                         && let Some(data_user_id) =
                             data.get(SESSION_USER_ID_KEY).and_then(|value| {
-                                serde_json::from_value::<Pk>(value.clone()).trace(
-                                    crate::log::log_level!(session.store),
-                                    runique_i18n::keys::framework::session::log::DECODE_USER_DB,
-                                )
+                                serde_json::from_value::<Pk>(value.clone())
+                                    .inspect_err(|error| {
+                                        crate::log::session::user_not_decoded_from_database(error)
+                                    })
+                                    .ok()
                             })
                         && data_user_id == model.user_id
                     {
@@ -758,17 +787,14 @@ impl SessionStore for CleaningMemoryStore {
                             expiry_date: expiry,
                         };
                         // Warm the memory cache
-                        self.keep(&record, estimate_size(&record));
+                        self.store_record(&record, estimate_size(&record, Some(&data_str)));
+                        self.data.mark_saved(&record);
                         return Ok(Some(record));
                     }
                 }
                 Ok(None) => {}
                 Err(e) => {
-                    if let Some(level) = crate::log::log_level!(session.store) {
-                        crate::runique_log!(
-                            level,
-                            "{}", crate::translation::tf(runique_i18n::keys::framework::session::log::SESSION_DB_FALLBACK_LOAD_FAILED_COOKIE, &[&e]));
-                    }
+                    crate::log::session::load_from_database_failed(&e);
                     return Err(session_store::Error::Backend(e.to_string()));
                 }
             }
@@ -788,16 +814,7 @@ impl SessionStore for CleaningMemoryStore {
         if let Some(ref db) = self.db_fallback
             && let Err(error) = db.delete(&session_id.to_string()).await
         {
-            if let Some(level) = crate::log::log_level!(session.store) {
-                crate::runique_log!(
-                    level,
-                    "{}",
-                    crate::translation::tf(
-                        runique_i18n::keys::framework::session::log::DELETE_SESSION_DB_FAILED,
-                        &[&error]
-                    )
-                );
-            }
+            crate::log::session::delete_from_database_failed(&error);
             return Err(session_store::Error::Backend(error.to_string()));
         }
 

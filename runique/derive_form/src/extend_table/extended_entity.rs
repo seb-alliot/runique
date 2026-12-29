@@ -319,8 +319,8 @@ fn generate_model_meta(table: &str, secrets: &[Ident]) -> TokenStream2 {
             const LABEL: Option<Column> = Some(Column::Username);
         },
 
-        "eihwaz_groupes" => quote! {
-            const KEY: &'static str = "groupes";
+        "eihwaz_groups" => quote! {
+            const KEY: &'static str = "groups";
             const IS_FRAMEWORK_TABLE: bool = true;
         },
         other => quote! {
@@ -332,14 +332,14 @@ fn generate_model_meta(table: &str, secrets: &[Ident]) -> TokenStream2 {
             #rules
             const SECRET: &'static [Column] = &[#(Column::#secrets),*];
             type Form = Form;
-            fn schema() -> ::runique::schema::ModelSchema {
+            fn schema() -> &'static ::runique::schema::ModelSchema {
                 self::schema()
             }
         }
     }
 }
 
-/// Generates `pub fn schema() -> ModelSchema { ... }` from the parsed DSL.
+/// Generates `pub fn schema() -> &'static ModelSchema { ... }` from the parsed DSL.
 pub(crate) fn generate_schema_fn(dsl: &ExtendDsl) -> TokenStream2 {
     let table = &dsl.table;
     let pk_name = crate::extend_table::framework_columns::phantom_columns(table)
@@ -356,10 +356,14 @@ pub(crate) fn generate_schema_fn(dsl: &ExtendDsl) -> TokenStream2 {
     quote! {
         /// The primary key's column: the database sets it, `#[form]` refuses it.
         pub const PRIMARY_KEY: &str = #pk_name;
-        pub fn schema() -> ::runique::schema::ModelSchema {
-            ::runique::schema::ModelSchema::new(#table)
-                .table_name(#table)
-                #(#col_defs)*
+        pub fn schema() -> &'static ::runique::schema::ModelSchema {
+            static SCHEMA: ::std::sync::LazyLock<::runique::schema::ModelSchema> =
+                ::std::sync::LazyLock::new(|| {
+                    ::runique::schema::ModelSchema::new(#table)
+                        .table_name(#table)
+                        #(#col_defs)*
+                });
+            &SCHEMA
         }
     }
 }
@@ -375,7 +379,7 @@ mod tests {
     fn the_extended_tables_are_those_of_the_command() {
         assert_eq!(
             crate::extend_table::extend_output::FRAMEWORK_TABLES,
-            [table_name::USERS, table_name::GROUPES]
+            [table_name::USERS, table_name::GROUPS]
         );
     }
 
@@ -389,10 +393,10 @@ mod tests {
             "{users}"
         );
         assert!(users.contains("IS_ACCOUNT_TABLE"), "{users}");
-        let groupes = generate_model_meta(table_name::GROUPES, &[]).to_string();
+        let groups = generate_model_meta(table_name::GROUPS, &[]).to_string();
         assert!(
-            groupes.contains(&format!("\"{}\"", resource_key::GROUPES)),
-            "{groupes}"
+            groups.contains(&format!("\"{}\"", resource_key::GROUPS)),
+            "{groups}"
         );
     }
 }

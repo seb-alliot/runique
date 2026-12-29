@@ -37,7 +37,7 @@ mod groups {
     use runique::prelude::*;
 
     extend! {
-        table: "eihwaz_groupes",
+        table: "eihwaz_groups",
         fields: {
             tagline: text [nullable],
         }
@@ -116,8 +116,8 @@ fn a_model_form_carries_the_entity_of_its_module() {
 
 #[test]
 fn an_extend_form_carries_the_entity_of_its_module() {
-    entity_of::<groups::EihwazGroupesModelForm, groups::Entity>();
-    assert!(!is_entity::<groups::EihwazGroupesModelForm, blog::Entity>());
+    entity_of::<groups::EihwazGroupsModelForm, groups::Entity>();
+    assert!(!is_entity::<groups::EihwazGroupsModelForm, blog::Entity>());
 }
 
 #[test]

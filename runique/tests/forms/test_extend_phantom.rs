@@ -12,7 +12,7 @@ mod groups {
     use runique::prelude::*;
 
     extend! {
-        table: "eihwaz_groupes",
+        table: "eihwaz_groups",
         enums: {
             Tier: [Bronze, Gold = ("gold", "Or")],
         },
@@ -25,32 +25,32 @@ mod groups {
 #[test]
 fn a_framework_column_is_a_field_of_the_admin_form_with_its_label() {
     let mut form = Forms::new("csrf");
-    groups::EihwazGroupesModelForm::register_fields(&mut form);
-    let field = form.fields().get("nom").expect("nom registered");
-    assert_eq!(field.label(), "Nom");
+    groups::EihwazGroupsModelForm::register_fields(&mut form);
+    let field = form.fields().get("name").expect("name registered");
+    assert_eq!(field.label(), "Name");
 }
 
 #[test]
 fn a_framework_column_is_written_on_create_and_on_partial_update() {
     let mut data = StrMap::new();
-    data.insert("nom".into(), "  Editors ".into());
+    data.insert("name".into(), "  Editors ".into());
 
     let created = groups::admin_from_form(&data, None).expect("converts");
-    assert_eq!(created.nom, ActiveValue::Set("Editors".to_string()));
+    assert_eq!(created.name, ActiveValue::Set("Editors".to_string()));
 
     let updated = groups::admin_partial_update(&data, pk(1)).expect("converts");
-    assert_eq!(updated.nom, ActiveValue::Set("Editors".to_string()));
+    assert_eq!(updated.name, ActiveValue::Set("Editors".to_string()));
 
     let untouched = groups::admin_partial_update(&StrMap::new(), pk(1)).expect("converts");
-    assert_eq!(untouched.nom, ActiveValue::NotSet);
+    assert_eq!(untouched.name, ActiveValue::NotSet);
 }
 
 #[test]
 fn a_declared_enum_is_shown_with_its_label_in_the_admin() {
-    let mut row = runique::serde_json::json!({ "tier": "gold", "nom": "gold" });
+    let mut row = runique::serde_json::json!({ "tier": "gold", "name": "gold" });
     groups::apply_enum_labels(&mut row);
     assert_eq!(row["tier"], "Or");
-    assert_eq!(row["nom"], "gold", "only the enum column is relabelled");
+    assert_eq!(row["name"], "gold", "only the enum column is relabelled");
 }
 
 mod users {
@@ -163,7 +163,7 @@ fn the_id_of_an_extended_table_follows_the_pk_feature() {
 #[test]
 fn the_schema_of_an_extend_holds_its_own_columns() {
     let schema = groups::schema();
-    assert_eq!(schema.table_name, "eihwaz_groupes");
+    assert_eq!(schema.table_name, "eihwaz_groups");
     assert!(schema.columns.iter().any(|c| c.name == "tier"));
 }
 
@@ -182,18 +182,18 @@ fn an_extended_account_table_keeps_the_accounts_rules() {
             .any(|c| c.as_str() == "password")
     );
 
-    assert_eq!(<groups::Entity as ModelMeta>::KEY, "groupes");
+    assert_eq!(<groups::Entity as ModelMeta>::KEY, "groups");
     assert_eq!(
         <users::Entity as ModelMeta>::KEY,
         runique::auth::constants::resource_key::USERS
     );
     assert_eq!(
         <groups::Entity as ModelMeta>::KEY,
-        runique::auth::constants::resource_key::GROUPES
+        runique::auth::constants::resource_key::GROUPS
     );
     assert_eq!(
         <groups::Entity as ModelMeta>::KEY,
-        runique::auth::constants::resource_key::GROUPES
+        runique::auth::constants::resource_key::GROUPS
     );
 
     const { assert!(<groups::Entity as ModelMeta>::IS_FRAMEWORK_TABLE) };
@@ -250,7 +250,7 @@ fn an_extended_password_is_a_secret_column_too() {
         email: "alice@example.com".into(),
         password: "HASH-1".into(),
         is_active: true,
-        is_dirigeant: false,
+        is_director: false,
         is_admin: false,
         is_superuser: false,
         created_at: None,

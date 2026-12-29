@@ -1,6 +1,8 @@
 //! One model's admin: one block per responsibility, each set through a closure.
 use std::marker::PhantomData;
 
+use futures_util::future::try_join_all;
+use runique_i18n::keys::framework::build::error;
 use sea_orm::{
     ColumnTrait, DbErr, FromQueryResult, Iterable, PaginatorTrait, PrimaryKeyToColumn, QueryFilter,
     QueryResult, QuerySelect,
@@ -21,7 +23,9 @@ use crate::{
     },
     component::{BlockEntry, BlockKey, ComponentKey, Part, Replacements},
     forms::{FormEntity, RuniqueForm, constants::FORM_NAME_KEY, form::Forms},
+    schema::{ColumnDef, ModelSchema},
     security::csrf::CSRF_TOKEN_KEY,
+    translation::tf,
     utils::{by_field_name, has_several_keys, key_fields, with_primary_key},
 };
 
@@ -41,6 +45,18 @@ fn time_columns_last<C: ColumnTrait>(columns: impl IntoIterator<Item = C>) -> Ve
     });
     others.extend(time);
     others
+}
+
+/// The page `page` of `size` values, and one more when there is a next page:
+/// what `ListConfig::filter_values` reads from the rows.
+fn one_page(values: &[String], page: u64, size: u64) -> Vec<String> {
+    let count = |n: u64| usize::try_from(n).unwrap_or(usize::MAX);
+    values
+        .iter()
+        .skip(count(page.saturating_sub(1).saturating_mul(size)))
+        .take(count(size.saturating_add(1)))
+        .cloned()
+        .collect()
 }
 
 #[doc = include_str!("../../../doc-tests/admin/model_admin.md")]
@@ -215,32 +231,55 @@ where
 
     pub(crate) fn validate(&self) -> Result<(), String> {
         let mut errors = Vec::new();
-        if let Err(e) = self.list.validate() {
-            errors.push(e);
-        }
-        if let Err(e) = self.form.validate() {
-            errors.push(e);
-        }
+        errors.extend(self.list.validate().err());
+        errors.extend(self.form.validate().err());
         if E::IS_ACCOUNT_TABLE {
-            // A rank and the activation have their own rules (the rank rule,
-            // `activated_at`): never a grouped action.
-            for name in RANK_FLAGS.iter().chain(["is_active"].iter()) {
-                if self.list.actions.iter().any(|a| a.col.json_key() == *name) {
-                    errors.push(crate::translation::tf(
-                        runique_i18n::keys::framework::build::error::ADMIN_ACTION_OWN_RULES,
-                        &[name],
-                    ));
-                }
-            }
-            for flag in RANK_FLAGS {
-                if self.form.has_field(flag) {
-                    errors.push(crate::translation::tf(
-                        runique_i18n::keys::framework::build::error::ADMIN_RANK_FLAG_IN_FIELDS,
-                        &[flag],
-                    ));
-                }
+            self.check_account_flags(&mut errors);
+        }
+        self.check_secrets(&mut errors);
+        self.check_actions(&mut errors);
+
+        let mut model_form = Forms::new("");
+        <F as crate::forms::FormAccess>::register_fields(&mut model_form);
+        self.check_declared_fields(&model_form, &mut errors);
+        // A form of the project is held to the model: the model's own is
+        // generated from it, this one is written by hand.
+        if self.custom_form {
+            Self::check_custom_fields(&model_form, &mut errors);
+            Self::check_custom_form_fills(&model_form, &mut errors);
+        }
+        if !self.form.is_empty() {
+            self.check_create_fills(&mut errors);
+        }
+
+        if errors.is_empty() {
+            Ok(())
+        } else {
+            Err(tf(
+                error::ADMIN_MODEL_INVALID,
+                &[E::KEY.to_string(), errors.join("\n")],
+            ))
+        }
+    }
+
+    /// Neither a grouped action nor a listed field changes a rank flag.
+    fn check_account_flags(&self, errors: &mut Vec<String>) {
+        // A rank and the activation have their own rules (the rank rule,
+        // `activated_at`): never a grouped action.
+        for name in RANK_FLAGS.iter().chain(["is_active"].iter()) {
+            if self.list.actions.iter().any(|a| a.col.json_key() == *name) {
+                errors.push(tf(error::ADMIN_ACTION_OWN_RULES, &[name]));
             }
         }
+        for flag in RANK_FLAGS {
+            if self.form.has_field(flag) {
+                errors.push(tf(error::ADMIN_RANK_FLAG_IN_FIELDS, &[flag]));
+            }
+        }
+    }
+
+    /// No list of columns names a secret one.
+    fn check_secrets(&self, errors: &mut Vec<String>) {
         for secret in E::SECRET {
             let name = secret.json_key();
             for list in self
@@ -249,155 +288,120 @@ where
                 .into_iter()
                 .chain(self.form.lists_using(name))
             {
-                errors.push(crate::translation::tf(
-                    runique_i18n::keys::framework::build::error::ADMIN_SECRET_COLUMN_IN_LIST,
+                errors.push(tf(
+                    error::ADMIN_SECRET_COLUMN_IN_LIST,
                     &[list.to_string(), name.to_string()],
                 ));
             }
         }
+    }
 
+    /// A grouped action changes a column the edit form can write.
+    fn check_actions(&self, errors: &mut Vec<String>) {
         // Without `.form()`, every field of the model's form is written: the
         // action only has to stay off what `.form()` would freeze.
         for action in &self.list.actions {
             let name = action.col.json_key();
             if !self.form.is_empty() && !self.form.writable_on_edit(name) {
-                errors.push(crate::translation::tf(
-                    runique_i18n::keys::framework::build::error::ADMIN_ACTION_NOT_WRITTEN_ON_EDIT,
+                errors.push(tf(
+                    error::ADMIN_ACTION_NOT_WRITTEN_ON_EDIT,
                     &[action.label.to_string(), name.to_string()],
                 ));
             }
             if E::OWNER.is_some_and(|owner| owner.json_key() == name) {
-                errors.push(crate::translation::tf(
-                    runique_i18n::keys::framework::build::error::ADMIN_ACTION_ON_OWNER,
+                errors.push(tf(
+                    error::ADMIN_ACTION_ON_OWNER,
                     &[action.label.to_string(), name.to_string()],
                 ));
             }
         }
+    }
 
-        // Each declared column needs its field in the admin's form (the
-        // model's, or the one given to `with_form`), one that can hold the
-        // column's type: checked once here, not on every write.
-        let mut model_form = crate::forms::Forms::new("");
-        <F as crate::forms::FormAccess>::register_fields(&mut model_form);
+    /// Each declared column needs its field in the admin's form (the
+    /// model's, or the one given to `with_form`), one that can hold the
+    /// column's type: checked once here, not on every write.
+    fn check_declared_fields(&self, model_form: &Forms, errors: &mut Vec<String>) {
         for col in self.form.field_columns() {
             let name = col.json_key();
             match model_form.fields().get(name) {
-                None if self.custom_form => errors.push(crate::translation::tf(
-                    runique_i18n::keys::framework::build::error::ADMIN_FIELD_NOT_IN_CUSTOM_FORM,
-                    &[name],
-                )),
-                None => errors.push(crate::translation::tf(
-                    runique_i18n::keys::framework::build::error::ADMIN_FIELD_NOT_IN_MODEL_FORM,
-                    &[name],
-                )),
+                None if self.custom_form => {
+                    errors.push(tf(error::ADMIN_FIELD_NOT_IN_CUSTOM_FORM, &[name]))
+                }
+                None => errors.push(tf(error::ADMIN_FIELD_NOT_IN_MODEL_FORM, &[name])),
                 Some(field) if !field.accepts_column(col.def().get_column_type()) => {
-                    errors.push(crate::translation::tf(
-                        runique_i18n::keys::framework::build::error::ADMIN_FIELD_CANNOT_HOLD_TYPE,
-                        &[name],
-                    ));
+                    errors.push(tf(error::ADMIN_FIELD_CANNOT_HOLD_TYPE, &[name]));
                 }
                 Some(_) => {}
             }
         }
+    }
 
-        // A form of the project is held to the model: the model's own is
-        // generated from it, this one is written by hand.
-        if self.custom_form {
-            for (name, field) in model_form.fields() {
-                let name = name.as_str();
-                if name == CSRF_TOKEN_KEY || name == FORM_NAME_KEY {
-                    continue;
-                }
-                let Some(col) = E::Column::iter().find(|c| c.json_key() == name) else {
-                    if !E::LISTS.contains(&name) {
-                        errors.push(crate::translation::tf(
-                            runique_i18n::keys::framework::build::error::ADMIN_WITH_FORM_UNKNOWN,
-                            &[name],
-                        ));
-                    }
-                    continue;
-                };
-                if E::SECRET.iter().any(|s| s.json_key() == name) {
-                    errors.push(crate::translation::tf(
-                        runique_i18n::keys::framework::build::error::ADMIN_WITH_FORM_SECRET,
-                        &[name],
-                    ));
-                } else if E::IS_ACCOUNT_TABLE && RANK_FLAGS.contains(&name) {
-                    errors.push(crate::translation::tf(
-                        runique_i18n::keys::framework::build::error::ADMIN_WITH_FORM_RANK_FLAG,
-                        &[name],
-                    ));
-                } else if !field.accepts_column(col.def().get_column_type()) {
-                    errors.push(crate::translation::tf(
-                        runique_i18n::keys::framework::build::error::ADMIN_WITH_FORM_CANNOT_HOLD_TYPE,
-                        &[name],
-                    ));
-                }
+    /// The fields of a form given to `with_form` are columns it may write.
+    fn check_custom_fields(model_form: &Forms, errors: &mut Vec<String>) {
+        for (name, field) in model_form.fields() {
+            let name = name.as_str();
+            if name == CSRF_TOKEN_KEY || name == FORM_NAME_KEY {
+                continue;
             }
-        }
-
-        // What a create can't do without, and nothing else fills.
-        let filled_elsewhere = |col: &crate::schema::ColumnDef| {
-            let name = col.name.as_str();
-            col.nullable
-                || col.default.is_some()
-                || col.auto_now
-                || col.auto_now_update
-                || col.ignored
-                || (E::IS_ACCOUNT_TABLE && name == "password")
-                // The gate sets it to the account creating the row.
-                || E::OWNER.is_some_and(|owner| owner.json_key() == name)
-        };
-
-        if self.custom_form {
-            for col in E::schema().columns_to_fill() {
-                let name = col.name.as_str();
-                // A secret column is never the form's to fill.
-                let secret = E::SECRET.iter().any(|s| s.json_key() == name);
-                if !secret && !filled_elsewhere(&col) && !model_form.fields().contains_key(name) {
-                    errors.push(crate::translation::tf(
-                        runique_i18n::keys::framework::build::error::ADMIN_WITH_FORM_MISSING_REQUIRED,
-                        &[name],
-                    ));
+            let Some(col) = E::Column::iter().find(|c| c.json_key() == name) else {
+                if !E::LISTS.contains(&name) {
+                    errors.push(tf(error::ADMIN_WITH_FORM_UNKNOWN, &[name]));
                 }
+                continue;
+            };
+            if E::SECRET.iter().any(|s| s.json_key() == name) {
+                errors.push(tf(error::ADMIN_WITH_FORM_SECRET, &[name]));
+            } else if E::IS_ACCOUNT_TABLE && RANK_FLAGS.contains(&name) {
+                errors.push(tf(error::ADMIN_WITH_FORM_RANK_FLAG, &[name]));
+            } else if !field.accepts_column(col.def().get_column_type()) {
+                errors.push(tf(error::ADMIN_WITH_FORM_CANNOT_HOLD_TYPE, &[name]));
             }
-        }
-
-        if !self.form.is_empty() {
-            for col in E::schema().columns_to_fill() {
-                let name = col.name.as_str();
-                if filled_elsewhere(&col) || self.form.writable_on_create(name) {
-                    continue;
-                }
-                if E::SECRET.iter().any(|s| s.json_key() == name) {
-                    errors.push(crate::translation::tf(
-                        runique_i18n::keys::framework::build::error::ADMIN_SECRET_REQUIRED,
-                        &[name],
-                    ));
-                } else if self.form.has_field(name) {
-                    // Listed, but `readonly` takes it out of the create form too.
-                    errors.push(crate::translation::tf(
-                        runique_i18n::keys::framework::build::error::ADMIN_REQUIRED_READONLY,
-                        &[name],
-                    ));
-                } else {
-                    errors.push(crate::translation::tf(
-                        runique_i18n::keys::framework::build::error::ADMIN_REQUIRED_MISSING,
-                        &[name],
-                    ))
-                };
-            }
-        }
-
-        if errors.is_empty() {
-            Ok(())
-        } else {
-            Err(crate::translation::tf(
-                runique_i18n::keys::framework::build::error::ADMIN_MODEL_INVALID,
-                &[E::KEY.to_string(), errors.join("\n")],
-            ))
         }
     }
+
+    /// What a create can't do without, a form given to `with_form` asks for.
+    fn check_custom_form_fills(model_form: &Forms, errors: &mut Vec<String>) {
+        for col in E::schema().columns_to_fill() {
+            let name = col.name.as_str();
+            // A secret column is never the form's to fill.
+            let secret = E::SECRET.iter().any(|s| s.json_key() == name);
+            if !secret && !Self::filled_elsewhere(&col) && !model_form.fields().contains_key(name) {
+                errors.push(tf(error::ADMIN_WITH_FORM_MISSING_REQUIRED, &[name]));
+            }
+        }
+    }
+
+    /// What a create can't do without, `.form()` asks for.
+    fn check_create_fills(&self, errors: &mut Vec<String>) {
+        for col in E::schema().columns_to_fill() {
+            let name = col.name.as_str();
+            if Self::filled_elsewhere(&col) || self.form.writable_on_create(name) {
+                continue;
+            }
+            if E::SECRET.iter().any(|s| s.json_key() == name) {
+                errors.push(tf(error::ADMIN_SECRET_REQUIRED, &[name]));
+            } else if self.form.has_field(name) {
+                // Listed, but `readonly` takes it out of the create form too.
+                errors.push(tf(error::ADMIN_REQUIRED_READONLY, &[name]));
+            } else {
+                errors.push(tf(error::ADMIN_REQUIRED_MISSING, &[name]))
+            };
+        }
+    }
+
+    /// Whether a create gets the value of `col` without its form.
+    fn filled_elsewhere(col: &ColumnDef) -> bool {
+        let name = col.name.as_str();
+        col.nullable
+            || col.default.is_some()
+            || col.auto_now
+            || col.auto_now_update
+            || col.ignored
+            || (E::IS_ACCOUNT_TABLE && name == "password")
+            // The gate sets it to the account creating the row.
+            || E::OWNER.is_some_and(|owner| owner.json_key() == name)
+    }
+
     /// One page of the list. Taking the gate's proof, it can't run without
     /// it: the proof's scope narrows every row and the total.
     pub(crate) async fn fetch_list(
@@ -458,32 +462,14 @@ where
             .iter()
             .map(|c| c.json_key())
             .collect();
-        let mut filters = Vec::new();
-        for col in list.filter_columns() {
-            let size = list.filter_page_size(query, site_filter_size);
-            let fetch = move |page: u64| {
-                ListConfig::<E>::filter_values(backend, proof.conditions(), *col, page, size)
-                    .into_tuple::<String>()
-                    .all(&**db)
-            };
-            let mut filter_page = query.filter_page(col.json_key());
-            let mut values = fetch(filter_page).await?;
-            // A page past the last (an old link, values gone since): the
-            // first page instead of an empty group with no way back.
-            if values.is_empty() && filter_page > 1 {
-                filter_page = 1;
-                values = fetch(1).await?;
-            }
-            let has_next = values.len() as u64 > size;
-            values.truncate(usize::try_from(size).unwrap_or(usize::MAX));
-            filters.push(ListFilter {
-                column: col.json_key(),
-                values,
-                page: filter_page,
-                size,
-                has_next,
-            });
-        }
+        let size = list.filter_page_size(query, site_filter_size);
+        let schema = E::schema();
+        let filters = try_join_all(
+            list.filter_columns()
+                .iter()
+                .map(|col| Self::filter_group(db, proof, query, schema, *col, size)),
+        )
+        .await?;
         Ok(ListPage {
             columns,
             sortable,
@@ -493,6 +479,46 @@ where
             page_size,
             filters,
             actions: Vec::new(),
+        })
+    }
+
+    /// One filter group of the list: the values the model declares for `col`,
+    /// or without any those of the rows in the proof's scope, `size` a page.
+    async fn filter_group(
+        db: &ADb,
+        proof: &Authorized<List, E>,
+        query: &ListQuery,
+        schema: &ModelSchema,
+        col: E::Column,
+        size: u64,
+    ) -> Result<ListFilter, DbErr> {
+        let backend = db.get_database_backend();
+        let declared = ListConfig::<E>::declared_values(backend, schema, col);
+        let fetch = async |page: u64| match &declared {
+            Some(values) => Ok(one_page(values, page, size)),
+            None => {
+                ListConfig::<E>::filter_values(backend, proof.conditions(), col, page, size)
+                    .into_tuple::<String>()
+                    .all(&**db)
+                    .await
+            }
+        };
+        let mut page = query.filter_page(col.json_key());
+        let mut values = fetch(page).await?;
+        // A page past the last (an old link, values gone since): the
+        // first page instead of an empty group with no way back.
+        if values.is_empty() && page > 1 {
+            page = 1;
+            values = fetch(1).await?;
+        }
+        let has_next = values.len() as u64 > size;
+        values.truncate(usize::try_from(size).unwrap_or(usize::MAX));
+        Ok(ListFilter {
+            column: col.json_key(),
+            values,
+            page,
+            size,
+            has_next,
         })
     }
 

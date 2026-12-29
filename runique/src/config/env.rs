@@ -72,7 +72,7 @@ pub fn env_number<N: FromStr + Display + Copy>(key: &str, default: N) -> N {
 fn warn_unreadable(key: &str, value: &str, default: &dyn Display, reason: &'static str) {
     let reason = crate::translation::t(reason);
     if tracing::dispatcher::has_been_set() {
-        tracing::warn!(key, value = %value, default = %default, "{reason}");
+        crate::log::builder::env_value_unreadable(key, value, default, &reason);
     } else {
         eprintln!("{key}={value} : {reason} ({default})");
     }

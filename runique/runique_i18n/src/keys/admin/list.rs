@@ -23,9 +23,9 @@ pub mod label {
     pub const FILTERS_CLEAR: &str = "admin.list.label.filters_clear";
     pub const FILTERS_HIDE: &str = "admin.list.label.filters_hide";
     pub const GROUPS_LABEL: &str = "admin.list.label.groups_label";
+    pub const MANAGER_PENDING: &str = "admin.list.label.manager_pending";
     pub const PER_PAGE: &str = "admin.list.label.per_page";
     pub const RANK_LABEL: &str = "admin.list.label.rank_label";
-    pub const RESPONSABLE_PENDING: &str = "admin.list.label.responsable_pending";
     pub const ROW_DETAILS: &str = "admin.list.label.row_details";
     pub const SEARCH_PLACEHOLDER: &str = "admin.list.label.search_placeholder";
     pub const SELECT_ALL: &str = "admin.list.label.select_all";

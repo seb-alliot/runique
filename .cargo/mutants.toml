@@ -2,7 +2,7 @@
 #
 # Every mutant reruns the whole test suite, and `runique` alone has about
 # 4 500 of them (days of work): run it on the files you changed, e.g.
-#   cargo mutants -p runique -f runique/src/forms/form_data.rs
+#   cargo mutants -p runique -f runique/src/forms/data/form_data.rs
 #   cargo mutants -p runique_dsl              # small and pure: the whole crate
 #
 # Tests that need Postgres/MySQL return early without the Docker databases.
@@ -37,7 +37,7 @@ exclude_re = [
     'replace match guard path\.is_relative\(\) with true in resolve',
     # The first `||`: an empty key or the default one (18 characters) is
     # already refused by the 32-character rule that follows.
-    'server\.rs:\d+:18: replace \|\| with && in secret_key_is_weak',
+    'server/security/mod\.rs:\d+:18: replace \|\| with && in secret_key_is_weak',
     # Two instants equal to the nanosecond.
     'replace < with <= in <impl TestTransaction for ADb>::rollback_test',
     # The trait's default: `ADb`, the only implementation, has its own.

@@ -84,7 +84,7 @@ async fn seed_users(db: &DatabaseConnection) -> HashSet<runique::schema::Pk> {
             email: Set(format!("user{i}@example.com")),
             password: Set("hash".to_string()),
             is_active: Set(true),
-            is_dirigeant: Set(false),
+            is_director: Set(false),
             is_admin: Set(false),
             is_superuser: Set(false),
             created_at: Set(None),

@@ -1,13 +1,12 @@
 //! `MediaField`: images, audio and video, each checked by its content.
 use image::{ImageFormat, ImageReader};
-use sea_orm::Value;
 use tokio::{fs::File, io::AsyncReadExt};
 
-use super::upload::{AllowedExtensions, FileSize, IntoUploadPath, Upload, cleanup_files};
+use super::upload::{AllowedExtensions, Upload, cleanup_files, upload_builder, upload_form_field};
 use crate::{
     aliases::ATera,
     component::keys::form::Field,
-    forms::{config::field_config::FieldConfig, traits::form_field::FormField},
+    forms::config::field_config::FieldConfig,
     translation::{t, tf},
 };
 
@@ -121,52 +120,12 @@ impl MediaField {
         Self::create(name, MediaType::Video)
     }
 
-    /// Destination directory, relative to `MEDIA_ROOT` (`"podcasts"` →
-    /// `{MEDIA_ROOT}/podcasts/`).
-    pub fn upload_to(mut self, path: impl IntoUploadPath) -> Self {
-        self.upload.set_upload_to(path);
-        self
-    }
-
-    /// A subdirectory named after the field, under `MEDIA_ROOT`.
-    pub fn upload_to_env(mut self) -> Self {
-        self.upload.upload_to_field_name();
-        self
-    }
-
-    /// Maximum size of each file. Use `FileSize::mb(50)`, etc. Default: 10 MB.
-    pub fn max_size(mut self, size: FileSize) -> Self {
-        self.upload.set_max_size(size);
-        self
-    }
-
-    /// Maximum number of files. Values > 1 add the `multiple` HTML attribute.
-    pub fn max_files(mut self, count: usize) -> Self {
-        self.upload.set_max_files(&mut self.base, count);
-        self
-    }
-
-    /// Once a new upload is saved, removes the stored file it takes the place
-    /// of. Without it that file stays on disk, and removing it is your call.
-    /// No effect on a field taking several files (`max_files` above 1).
-    pub fn replace(mut self) -> Self {
-        self.upload.replace = true;
-        self
-    }
-
     /// Maximum image dimensions in pixels, for [`MediaField::image`] only.
     /// A file the `image` crate cannot measure is refused: without a
     /// measurement the limit would not apply.
     pub fn max_dimensions(mut self, width: u32, height: u32) -> Self {
         self.max_width = Some(width);
         self.max_height = Some(height);
-        self
-    }
-
-    /// Overrides the extension whitelist (lowercase, without dot). The content
-    /// check of the kind still applies.
-    pub fn allowed_extensions(mut self, exts: Vec<&str>) -> Self {
-        self.upload.allowed_extensions = AllowedExtensions::new(exts);
         self
     }
 
@@ -188,18 +147,11 @@ impl MediaField {
         let dims = match read {
             Ok(Ok(dims)) => Some(dims),
             Ok(Err(error)) => {
-                tracing::warn!(
-                    field = %self.base.name,
-                    file = %filename,
-                    error = %error,
-                    "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::IMAGE_FIELD_DIMENSIONS_UNREADABLE_REFUSED));
+                crate::log::forms::image_dimensions_unreadable(&self.base.name, filename, &error);
                 None
             }
             Err(error) => {
-                tracing::warn!(
-                    field = %self.base.name,
-                    error = %error,
-                    "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::IMAGE_FIELD_DIMENSION_READ_TASK_FAILED));
+                crate::log::forms::image_dimensions_task_failed(&self.base.name, &error);
                 None
             }
         };
@@ -228,11 +180,13 @@ impl MediaField {
     }
 }
 
+upload_builder!(MediaField);
+
 /// Whether `path` starts with the signature of an audio (`Audio`) or video
 /// (`Video`) container. MP3 (ID3 tag or MPEG frame, which also covers ADTS
 /// AAC), Ogg, WAV, FLAC, and ISO BMFF (`ftyp`: M4A, MP4, MOV) for audio;
 /// ISO BMFF, WebM/Matroska (EBML) and Ogg for video.
-pub(crate) async fn has_av_signature(path: &str, kind: MediaType) -> bool {
+pub(crate) async fn has_audio_or_video_signature(path: &str, kind: MediaType) -> bool {
     let Some((buf, n)) = first_bytes(path).await else {
         return false;
     };
@@ -252,129 +206,68 @@ pub(crate) async fn has_av_signature(path: &str, kind: MediaType) -> bool {
     }
 }
 
-#[async_trait::async_trait]
-impl FormField for MediaField {
-    fn to_value(&self) -> Result<Option<Value>, String> {
-        Upload::value_of(&self.base)
-    }
-
-    fn keeps_when_empty(&self) -> bool {
-        true
-    }
-
-    fn cap_max_size(&mut self, bytes: u64) {
-        self.upload.cap_max_size(bytes);
-    }
-
-    fn model_max_size(&self) -> Option<u64> {
-        self.upload.model_max_size
-    }
-
-    fn set_max_size_bounded(&mut self, size: FileSize) -> Result<(), String> {
-        self.upload.apply_max_size_bounded(size)
-    }
-
-    fn set_submitted_value(&mut self, value: &str) {
-        if Upload::submitted_is_staged(
-            &self.base,
-            value,
-            runique_i18n::keys::framework::forms::log::MEDIA_FIELD_SUBMITTED_VALUE_NOT_STAGED,
-        ) {
-            self.set_value(value);
-        }
-    }
-
-    fn set_value(&mut self, value: &str) {
-        self.upload.track_value(&mut self.base, value);
-    }
-
-    async fn validate(&mut self) -> bool {
-        let check = self.upload.check(&self.base).await;
-        let files = match crate::forms::fields::upload::files_or_answer(self, check) {
-            Ok(files) => files,
-            Err(answer) => return answer,
-        };
-
-        for filename in &files {
-            let refused = match self.media_type {
-                MediaType::Image => self.check_image(filename).await.err(),
-                MediaType::Audio => {
-                    (!has_av_signature(filename, MediaType::Audio).await).then(|| {
-                        t(runique_i18n::keys::framework::forms::error::FILE_INVALID_AUDIO)
-                            .into_owned()
-                    })
-                }
-                MediaType::Video => {
-                    (!has_av_signature(filename, MediaType::Video).await).then(|| {
-                        t(runique_i18n::keys::framework::forms::error::FILE_INVALID_VIDEO)
-                            .into_owned()
-                    })
-                }
+upload_form_field!(
+    MediaField,
+    crate::log::forms::media_field_value_not_staged,
+    {
+        async fn validate(&mut self) -> bool {
+            let check = self.upload.check(&self.base).await;
+            let files = match crate::forms::fields::upload::files_or_answer(self, check) {
+                Ok(files) => files,
+                Err(answer) => return answer,
             };
-            if let Some(msg) = refused {
-                cleanup_files(&files).await;
-                self.base.value.clear();
-                self.set_error(msg);
-                return false;
+
+            for filename in &files {
+                let refused = match self.media_type {
+                    MediaType::Image => self.check_image(filename).await.err(),
+                    MediaType::Audio => (!has_audio_or_video_signature(filename, MediaType::Audio)
+                        .await)
+                        .then(|| {
+                            t(runique_i18n::keys::framework::forms::error::FILE_INVALID_AUDIO)
+                                .into_owned()
+                        }),
+                    MediaType::Video => (!has_audio_or_video_signature(filename, MediaType::Video)
+                        .await)
+                        .then(|| {
+                            t(runique_i18n::keys::framework::forms::error::FILE_INVALID_VIDEO)
+                                .into_owned()
+                        }),
+                };
+                if let Some(msg) = refused {
+                    cleanup_files(&files).await;
+                    self.base.value.clear();
+                    self.set_error(msg);
+                    return false;
+                }
             }
+
+            self.clear_error();
+            true
         }
 
-        self.clear_error();
-        true
-    }
-
-    async fn finalize(&mut self) -> Result<(), String> {
-        self.upload
-            .finalize(&mut self.base)
-            .await
-            .map_err(crate::forms::fields::upload_failed)
-    }
-
-    fn awaits_replaced_file(&self) -> bool {
-        self.upload.awaits_replaced_file()
-    }
-
-    fn replaced_file(&mut self, stored: &str) {
-        self.upload.replaced_file(stored);
-    }
-
-    async fn publish_uploads(&mut self) -> Result<(), String> {
-        self.upload
-            .publish()
-            .await
-            .map_err(crate::forms::fields::upload_failed)
-    }
-
-    async fn rollback_uploads(&mut self) {
-        self.upload.rollback(&mut self.base).await;
-    }
-
-    async fn complete_uploads(&mut self) {
-        self.upload.complete().await;
-    }
-
-    fn render(&self, tera: &ATera) -> Result<String, String> {
-        let mut context = self.base_context();
-        self.upload.insert_context(&mut context);
-        context.insert("is_image", &(self.media_type == MediaType::Image));
-        if let Some(w) = self.max_width {
-            context.insert("max_width", &w);
+        fn render(&self, tera: &ATera) -> Result<String, String> {
+            let mut context = self.base_context();
+            self.upload.insert_context(&mut context);
+            context.insert("is_image", &(self.media_type == MediaType::Image));
+            if let Some(w) = self.max_width {
+                context.insert("max_width", &w);
+            }
+            if let Some(h) = self.max_height {
+                context.insert("max_height", &h);
+            }
+            if let (Some(w), Some(h)) = (self.max_width, self.max_height) {
+                context.insert(
+                    "dimensions_hint",
+                    &tf(
+                        runique_i18n::keys::framework::forms::hint::DIMENSIONS_MAX,
+                        &[w, h],
+                    ),
+                );
+            }
+            self.render_template(tera, &context)
         }
-        if let Some(h) = self.max_height {
-            context.insert("max_height", &h);
-        }
-        if let (Some(w), Some(h)) = (self.max_width, self.max_height) {
-            context.insert(
-                "dimensions_hint",
-                &tf(
-                    runique_i18n::keys::framework::forms::hint::DIMENSIONS_MAX,
-                    &[w, h],
-                ),
-            );
-        }
-        self.render_template(tera, &context)
     }
-}
+);
 
 #[cfg(test)]
 #[path = "tests/media.rs"]

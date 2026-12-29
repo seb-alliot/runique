@@ -80,7 +80,7 @@ mod tests {
     #[test]
     fn a_paused_framework_table_leaves_the_extend_blocks() {
         let mut state = ReadState {
-            extensions: vec![sample_table("eihwaz_users"), sample_table("eihwaz_groupes")],
+            extensions: vec![sample_table("eihwaz_users"), sample_table("eihwaz_groups")],
             ..ReadState::default()
         };
         state.pause("eihwaz_users");
@@ -89,7 +89,7 @@ mod tests {
             .iter()
             .map(|s| s.table_name.as_str())
             .collect();
-        assert_eq!(blocks, ["eihwaz_groupes"]);
+        assert_eq!(blocks, ["eihwaz_groups"]);
         assert_eq!(state.paused, ["eihwaz_users"]);
     }
 

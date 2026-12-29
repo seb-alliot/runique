@@ -185,16 +185,16 @@ async fn the_full_right_opens_any_row_without_an_owner_condition() {
     }
 }
 
-/// The account in `rang` with every right on `users`: from its group and
+/// The account in `rank` with every right on `users`: from its group and
 /// on its account, so each rank finds it where it reads it.
-fn manager(rang: crate::auth::permissions::rank::Rang) -> CurrentUser {
+fn manager(rank: crate::auth::permissions::rank::Rank) -> CurrentUser {
     let mut user = staff(
         pk(40),
         "users",
         [true, true, false, true, true, false, false],
     );
-    user.droits = user.groupes[0].permissions.clone();
-    user.rang = rang;
+    user.rights = user.groups[0].permissions.clone();
+    user.rank = rank;
     user
 }
 
@@ -217,9 +217,9 @@ async fn writes_email(
 
 #[tokio::test]
 async fn an_account_without_rank_writes_no_account_but_reads_them() {
-    use crate::auth::permissions::rank::Rang;
+    use crate::auth::permissions::rank::Rank;
     let db = db().await;
-    let staff = manager(Rang::Lambda);
+    let staff = manager(Rank::Member);
     let ctx = GateCtx {
         db: &db,
         user: &staff,
@@ -248,24 +248,24 @@ async fn an_account_without_rank_writes_no_account_but_reads_them() {
     );
 }
 
-/// Accounts: the superuser `pk(30)`, the lambda `pk(31)`, the dirigeant
+/// Accounts: the superuser `pk(30)`, the member `pk(31)`, the director
 /// `pk(32)`, the admin `pk(33)`.
 #[tokio::test]
 async fn each_rank_writes_only_strictly_lower_accounts() {
-    use crate::auth::permissions::rank::Rang;
+    use crate::auth::permissions::rank::Rank;
     let cases = [
-        (Rang::Admin, [false, true, false, false]),
-        (Rang::Dirigeant, [false, true, false, true]),
-        (Rang::Superuser, [false, true, true, true]),
+        (Rank::Admin, [false, true, false, false]),
+        (Rank::Director, [false, true, false, true]),
+        (Rank::Superuser, [false, true, true, true]),
     ];
-    for (rang, expected) in cases {
-        let user = manager(rang);
+    for (rank, expected) in cases {
+        let user = manager(rank);
         for (target, allowed) in [pk(30), pk(31), pk(32), pk(33)].into_iter().zip(expected) {
             let db = db().await;
             assert_eq!(
                 writes_email(&db, &user, target).await.is_ok(),
                 allowed,
-                "{rang:?} on {target}"
+                "{rank:?} on {target}"
             );
         }
     }
@@ -274,9 +274,9 @@ async fn each_rank_writes_only_strictly_lower_accounts() {
 /// Never oneself: the account's own row is of its own rank.
 #[tokio::test]
 async fn a_rank_never_writes_its_own_account() {
-    use crate::auth::permissions::rank::Rang;
+    use crate::auth::permissions::rank::Rank;
     let db = db().await;
-    let mut admin = manager(Rang::Admin);
+    let mut admin = manager(Rank::Admin);
     admin.id = pk(33);
     assert!(writes_email(&db, &admin, pk(33)).await.is_err());
 }
@@ -354,10 +354,10 @@ async fn readable_ids_keeps_a_field_only_if_every_target_is_readable() {
 /// Replaces the columns of the user's only group right.
 fn columns(user: &mut CurrentUser, cols: &[(&str, bool)]) {
     use crate::auth::permissions::ColumnRight;
-    user.groupes[0].permissions[0].colonnes = cols
+    user.groups[0].permissions[0].columns = cols
         .iter()
         .map(|&(name, read)| ColumnRight {
-            colonne: name.into(),
+            column_name: name.into(),
             can_read: read,
             can_create: false,
             can_update: true,
@@ -404,33 +404,33 @@ async fn a_read_needs_one_readable_column_beyond_the_key() {
 }
 
 #[tokio::test]
-async fn the_superuser_and_the_dirigeant_read_every_column() {
-    use crate::auth::permissions::rank::Rang;
+async fn the_superuser_and_the_director_read_every_column() {
+    use crate::auth::permissions::rank::Rank;
     let db = db().await;
-    for rang in [Rang::Superuser, Rang::Dirigeant] {
+    for rank in [Rank::Superuser, Rank::Director] {
         let mut user = staff(pk(10), "nothing", [false; 7]);
-        user.rang = rang;
+        user.rank = rank;
         let ctx = GateCtx {
             db: &db,
             user: &user,
         };
         let proof = authorize_list::<note::Entity>(&ctx).unwrap();
-        assert_eq!(proof.readable(), &ReadableColumns::All, "{rang:?}");
+        assert_eq!(proof.readable(), &ReadableColumns::All, "{rank:?}");
     }
 }
 
 #[tokio::test]
 async fn a_secret_column_never_counts_as_readable() {
-    use crate::auth::permissions::rank::Rang;
+    use crate::auth::permissions::rank::Rank;
     let db = db().await;
     let mut admin = staff(
         pk(40),
         "users",
         [false, true, false, false, false, false, false],
     );
-    admin.rang = Rang::Admin;
+    admin.rank = Rank::Admin;
     columns(&mut admin, &[("password", true)]);
-    admin.droits = admin.groupes[0].permissions.clone();
+    admin.rights = admin.groups[0].permissions.clone();
     let ctx = GateCtx {
         db: &db,
         user: &admin,
@@ -438,7 +438,7 @@ async fn a_secret_column_never_counts_as_readable() {
     assert!(authorize_list::<crate::auth::user::Entity>(&ctx).is_err());
 
     columns(&mut admin, &[("password", true), ("username", true)]);
-    admin.droits = admin.groupes[0].permissions.clone();
+    admin.rights = admin.groups[0].permissions.clone();
     let ctx = GateCtx {
         db: &db,
         user: &admin,

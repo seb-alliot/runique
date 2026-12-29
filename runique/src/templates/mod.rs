@@ -1,5 +1,6 @@
 //! Tera filters and functions: `form_filter`, `| static`, `{% link %}`, `| markdown`, CSRF token.
 pub mod constants;
+pub mod dev_templates;
 pub mod filters;
 pub mod integrity;
 pub mod loader;

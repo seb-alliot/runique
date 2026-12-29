@@ -11,7 +11,7 @@ use sea_orm::{ConnectionTrait, DbErr, EntityTrait, PrimaryKeyTrait, TransactionT
 use crate::{
     auth::{
         constants::resource_key,
-        user::forms::{GroupeModelForm, UserModelForm},
+        user::forms::{GroupModelForm, UserModelForm},
     },
     forms::{FormEntity, traits::runique_form::RuniqueForm},
     schema::ModelSchema,
@@ -20,7 +20,7 @@ use crate::{
 pub trait ModelMeta:
     EntityTrait<Model: Sync, PrimaryKey: PrimaryKeyTrait<ValueType: Clone + PartialEq + Sync>>
 {
-    /// Resource key, also the rights key in `eihwaz_groupes_droits`.
+    /// Resource key, also the rights key in `eihwaz_rights`.
     const KEY: &'static str;
     /// Column holding the owner's id. Without one, `can_*_own` rights never
     /// open anything on this model.
@@ -47,7 +47,7 @@ pub trait ModelMeta:
     /// The model's columns as the migration creates them, each under the name
     /// of its field: nullability, default, auto_now. The entity alone doesn't
     /// know a column's default.
-    fn schema() -> ModelSchema;
+    fn schema() -> &'static ModelSchema;
     /// Column a row is known by in the history; its key when there is none.
     const LABEL: Option<Self::Column> = None;
     /// The model's list fields (`checkbox` / `multichoice`). Each has a table
@@ -91,22 +91,21 @@ impl ModelMeta for crate::auth::user::Entity {
     const SECRET: &'static [Self::Column] = &[crate::auth::user::Column::Password];
     const IS_FRAMEWORK_TABLE: bool = true;
     const LABEL: Option<Self::Column> = Some(crate::auth::user::Column::Username);
-    fn schema() -> ModelSchema {
+    fn schema() -> &'static ModelSchema {
         crate::auth::user::schema()
     }
 }
 
-/// The groups: their owner is their responsable, so a right "on its own"
+/// The groups: their owner is their manager, so a right "on its own"
 /// reaches the groups an account answers for, and a new group is answered
 /// for by whoever creates it.
 impl ModelMeta for crate::auth::permissions::group::Entity {
-    const KEY: &'static str = resource_key::GROUPES;
-    type Form = GroupeModelForm;
-    const OWNER: Option<Self::Column> =
-        Some(crate::auth::permissions::group::Column::ResponsableId);
+    const KEY: &'static str = resource_key::GROUPS;
+    type Form = GroupModelForm;
+    const OWNER: Option<Self::Column> = Some(crate::auth::permissions::group::Column::ManagerId);
     const IS_FRAMEWORK_TABLE: bool = true;
-    const LABEL: Option<Self::Column> = Some(crate::auth::permissions::group::Column::Nom);
-    fn schema() -> ModelSchema {
+    const LABEL: Option<Self::Column> = Some(crate::auth::permissions::group::Column::Name);
+    fn schema() -> &'static ModelSchema {
         crate::auth::permissions::group::schema()
     }
 }

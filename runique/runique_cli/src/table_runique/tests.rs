@@ -8,9 +8,7 @@ use sea_query::{PostgresQueryBuilder, SqliteQueryBuilder, TableCreateStatement};
 use super::{
     eihwaz_migration::EihwazMigrationMigration,
     migrations_table::*,
-    table_name::{
-        GROUPES, GROUPES_DROITS, HISTORY, MIGRATION, RESET_TOKENS, SESSIONS, USERS, USERS_GROUPES,
-    },
+    table_name::{GROUPS, HISTORY, MIGRATION, RESET_TOKENS, RIGHTS, SESSIONS, USERS, USERS_GROUPS},
 };
 
 async fn bare_db() -> DatabaseConnection {
@@ -110,28 +108,28 @@ fn user_with(n: u32, columns: &str, values: &str) -> String {
 
 const ACTIVATED: &str = "'2026-01-01 00:00:00'";
 
-async fn groupe(db: &DatabaseConnection, nom: &str, responsable: u32) {
+async fn group(db: &DatabaseConnection, name: &str, manager: u32) {
     accepted(
         db,
         &format!(
-            "INSERT INTO eihwaz_groupes (nom, responsable_id) VALUES ('{nom}', {})",
-            pk_lit(responsable)
+            "INSERT INTO eihwaz_groups (name, manager_id) VALUES ('{name}', {})",
+            pk_lit(manager)
         ),
     )
     .await;
 }
 
-/// A row of rights: `holder` is `("groupe_id", "1")` or `("user_id", pk)`.
-fn droit(holder: (&str, &str), key: &str, colonne: &str, flag: Option<&str>) -> String {
+/// A row of rights: `holder` is `("group_id", "1")` or `("user_id", pk)`.
+fn right(holder: (&str, &str), key: &str, column_name: &str, flag: Option<&str>) -> String {
     let (holder_col, holder_val) = holder;
     match flag {
         Some(flag) => format!(
-            "INSERT INTO eihwaz_groupes_droits ({holder_col}, resource_key, colonne, {flag}) \
-             VALUES ({holder_val}, '{key}', '{colonne}', 1)"
+            "INSERT INTO eihwaz_rights ({holder_col}, resource_key, column_name, {flag}) \
+             VALUES ({holder_val}, '{key}', '{column_name}', 1)"
         ),
         None => format!(
-            "INSERT INTO eihwaz_groupes_droits ({holder_col}, resource_key, colonne) \
-             VALUES ({holder_val}, '{key}', '{colonne}')"
+            "INSERT INTO eihwaz_rights ({holder_col}, resource_key, column_name) \
+             VALUES ({holder_val}, '{key}', '{column_name}')"
         ),
     }
 }
@@ -172,9 +170,9 @@ mod names {
         assert_eq!(
             names,
             [
-                "idx_eihwaz_groupes_responsable_id",
-                "idx_eihwaz_groupes_repris_par",
-                "idx_eihwaz_users_groupes_groupe_id",
+                "idx_eihwaz_groups_manager_id",
+                "idx_eihwaz_groups_taken_back_by",
+                "idx_eihwaz_users_groups_group_id",
                 "idx_eihwaz_sessions_user_id",
             ]
         );
@@ -183,9 +181,9 @@ mod names {
     #[test]
     fn each_table_has_the_name_the_migrations_create_it_under() {
         assert_eq!(USERS, "eihwaz_users");
-        assert_eq!(GROUPES, "eihwaz_groupes");
-        assert_eq!(GROUPES_DROITS, "eihwaz_groupes_droits");
-        assert_eq!(USERS_GROUPES, "eihwaz_users_groupes");
+        assert_eq!(GROUPS, "eihwaz_groups");
+        assert_eq!(RIGHTS, "eihwaz_rights");
+        assert_eq!(USERS_GROUPS, "eihwaz_users_groups");
         assert_eq!(SESSIONS, "eihwaz_sessions");
         assert_eq!(HISTORY, "eihwaz_history");
         assert_eq!(RESET_TOKENS, "eihwaz_reset_tokens");
@@ -196,12 +194,12 @@ mod names {
     fn the_resource_keys_are_those_a_group_never_targets() {
         use super::super::resource_key as key;
         assert_eq!(key::USERS, "users");
-        assert_eq!(key::GROUPES, "groupes");
-        assert_eq!(key::DROITS, "droits");
-        assert_eq!(key::USERS_GROUPES, "users_groupes");
+        assert_eq!(key::GROUPS, "groups");
+        assert_eq!(key::RIGHTS, "rights");
+        assert_eq!(key::USERS_GROUPS, "users_groups");
         assert_eq!(
             key::FRAMEWORK_KEYS,
-            ["users", "groupes", "droits", "users_groupes"]
+            ["users", "groups", "rights", "users_groups"]
         );
     }
 
@@ -212,15 +210,12 @@ mod names {
             "eihwaz_users_active_needs_activation"
         );
         assert_eq!(ONE_RANK_AT_MOST, "eihwaz_users_one_rank_at_most");
-        assert_eq!(DROITS_ONE_HOLDER, "eihwaz_groupes_droits_one_holder");
+        assert_eq!(RIGHTS_ONE_HOLDER, "eihwaz_rights_one_holder");
         assert_eq!(
-            DROITS_GROUP_NEVER_FRAMEWORK,
-            "eihwaz_groupes_droits_group_never_framework"
+            RIGHTS_GROUP_NEVER_FRAMEWORK,
+            "eihwaz_rights_group_never_framework"
         );
-        assert_eq!(
-            DROITS_COLUMN_ROW_FLAGS,
-            "eihwaz_groupes_droits_column_row_flags"
-        );
+        assert_eq!(RIGHTS_COLUMN_ROW_FLAGS, "eihwaz_rights_column_row_flags");
     }
 }
 
@@ -274,18 +269,18 @@ mod key_type {
             let render = |build: fn() -> TableCreateStatement| {
                 with_project_pk(ty, || build().to_string(PostgresQueryBuilder))
             };
-            let groupes = render(create_eihwaz_groupes_table);
-            assert_eq!(type_of(&groupes, "responsable_id"), expected, "{ty:?}");
-            assert_eq!(type_of(&groupes, "repris_par"), expected, "{ty:?}");
+            let groups = render(create_eihwaz_groups_table);
+            assert_eq!(type_of(&groups, "manager_id"), expected, "{ty:?}");
+            assert_eq!(type_of(&groups, "taken_back_by"), expected, "{ty:?}");
             let others = [
                 (
-                    create_eihwaz_groupes_droits_table as fn() -> TableCreateStatement,
+                    create_eihwaz_rights_table as fn() -> TableCreateStatement,
                     "user_id",
                 ),
                 (create_eihwaz_history_table, "user_id"),
                 (create_eihwaz_reset_tokens_table, "user_id"),
                 (create_eihwaz_sessions_table, "user_id"),
-                (create_eihwaz_users_groupes_table, "user_id"),
+                (create_eihwaz_users_groups_table, "user_id"),
             ];
             for (build, column) in others {
                 let sql = render(build);
@@ -304,16 +299,16 @@ mod key_type {
                 "{sql}"
             );
         };
-        identity(create_eihwaz_groupes_table, "integer");
+        identity(create_eihwaz_groups_table, "integer");
         identity(create_eihwaz_history_table, "bigint");
         identity(create_eihwaz_reset_tokens_table, "bigint");
         identity(create_eihwaz_sessions_table, "integer");
         assert_eq!(
-            type_of(&render(create_eihwaz_groupes_droits_table), "groupe_id"),
+            type_of(&render(create_eihwaz_rights_table), "group_id"),
             "integer"
         );
         assert_eq!(
-            type_of(&render(create_eihwaz_users_groupes_table), "groupe_id"),
+            type_of(&render(create_eihwaz_users_groups_table), "group_id"),
             "integer"
         );
     }
@@ -355,7 +350,7 @@ mod up_and_down {
     async fn the_admin_migration_creates_four_tables_and_down_takes_them_away() {
         let db = users_db().await;
         let manager = SchemaManager::new(&db);
-        let tables = [GROUPES, GROUPES_DROITS, USERS_GROUPES, SESSIONS];
+        let tables = [GROUPS, RIGHTS, USERS_GROUPS, SESSIONS];
         for table in tables {
             assert!(!has_table(&db, table).await, "{table}");
         }
@@ -363,8 +358,8 @@ mod up_and_down {
         for table in tables {
             assert!(has_table(&db, table).await, "{table}");
         }
-        assert!(has_index(&db, GROUPES_DROITS, "uq_eihwaz_groupes_droits_groupe").await);
-        assert!(has_index(&db, GROUPES_DROITS, "uq_eihwaz_groupes_droits_user").await);
+        assert!(has_index(&db, RIGHTS, "uq_eihwaz_rights_group").await);
+        assert!(has_index(&db, RIGHTS, "uq_eihwaz_rights_user").await);
         AdminTableMigration.down(&manager).await.unwrap();
         for table in tables {
             assert!(!has_table(&db, table).await, "{table}");
@@ -413,9 +408,9 @@ mod up_and_down {
         let db = framework_db().await;
         let manager = SchemaManager::new(&db);
         let indexes = [
-            (GROUPES, "idx_eihwaz_groupes_responsable_id"),
-            (GROUPES, "idx_eihwaz_groupes_repris_par"),
-            (USERS_GROUPES, "idx_eihwaz_users_groupes_groupe_id"),
+            (GROUPS, "idx_eihwaz_groups_manager_id"),
+            (GROUPS, "idx_eihwaz_groups_taken_back_by"),
+            (USERS_GROUPS, "idx_eihwaz_users_groups_group_id"),
             (SESSIONS, "idx_eihwaz_sessions_user_id"),
             (RESET_TOKENS, "idx_eihwaz_reset_tokens_expires_at"),
         ];
@@ -452,7 +447,7 @@ mod users {
         user(&db, 1).await;
         let flags = [
             "is_active = 0",
-            "is_dirigeant = 0",
+            "is_director = 0",
             "is_admin = 0",
             "is_superuser = 0",
             "session_version = 0",
@@ -525,7 +520,7 @@ mod users {
         let db = users_db().await;
         accepted(&db, &user_with(1, "is_admin", "0")).await;
         accepted(&db, &user_with(2, "is_superuser", "1")).await;
-        accepted(&db, &user_with(3, "is_dirigeant", "1")).await;
+        accepted(&db, &user_with(3, "is_director", "1")).await;
         accepted(&db, &user_with(4, "is_admin", "1")).await;
         assert_eq!(count(&db, "eihwaz_users").await, 4);
     }
@@ -534,9 +529,9 @@ mod users {
     async fn two_ranks_on_the_same_account_are_refused_in_every_pair() {
         let db = users_db().await;
         for (n, columns) in [
-            (1, "is_superuser, is_dirigeant"),
+            (1, "is_superuser, is_director"),
             (2, "is_superuser, is_admin"),
-            (3, "is_dirigeant, is_admin"),
+            (3, "is_director, is_admin"),
         ] {
             refused(&db, &user_with(n, columns, "1, 1"), ONE_RANK_AT_MOST).await;
         }
@@ -548,7 +543,7 @@ mod users {
         let db = users_db().await;
         refused(
             &db,
-            &user_with(1, "is_superuser, is_dirigeant, is_admin", "1, 1, 1"),
+            &user_with(1, "is_superuser, is_director, is_admin", "1, 1, 1"),
             ONE_RANK_AT_MOST,
         )
         .await;
@@ -634,15 +629,15 @@ mod users {
     }
 }
 
-mod groupes {
+mod groups {
     use super::*;
 
     #[tokio::test]
     async fn a_new_group_is_active_and_not_staff_without_a_substitute() {
         let db = framework_db().await;
         user(&db, 1).await;
-        groupe(&db, "g", 1).await;
-        let wanted = "eihwaz_groupes WHERE is_staff = 0 AND is_active = 1 AND repris_par IS NULL";
+        group(&db, "g", 1).await;
+        let wanted = "eihwaz_groups WHERE is_staff = 0 AND is_active = 1 AND taken_back_by IS NULL";
         assert_eq!(count(&db, wanted).await, 1);
     }
 
@@ -650,14 +645,14 @@ mod groupes {
     async fn the_keys_of_the_groups_are_generated() {
         let db = framework_db().await;
         user(&db, 1).await;
-        groupe(&db, "a", 1).await;
-        groupe(&db, "b", 1).await;
+        group(&db, "a", 1).await;
+        group(&db, "b", 1).await;
         assert_eq!(
-            count(&db, "eihwaz_groupes WHERE id = 1 AND nom = 'a'").await,
+            count(&db, "eihwaz_groups WHERE id = 1 AND name = 'a'").await,
             1
         );
         assert_eq!(
-            count(&db, "eihwaz_groupes WHERE id = 2 AND nom = 'b'").await,
+            count(&db, "eihwaz_groups WHERE id = 2 AND name = 'b'").await,
             1
         );
     }
@@ -669,7 +664,7 @@ mod groupes {
         refused(
             &db,
             &format!(
-                "INSERT INTO eihwaz_groupes (responsable_id) VALUES ({})",
+                "INSERT INTO eihwaz_groups (manager_id) VALUES ({})",
                 pk_lit(1)
             ),
             "NOT NULL constraint failed",
@@ -677,7 +672,7 @@ mod groupes {
         .await;
         refused(
             &db,
-            "INSERT INTO eihwaz_groupes (nom) VALUES ('g')",
+            "INSERT INTO eihwaz_groups (name) VALUES ('g')",
             "NOT NULL constraint failed",
         )
         .await;
@@ -687,11 +682,11 @@ mod groupes {
     async fn the_name_of_a_group_is_unique() {
         let db = framework_db().await;
         user(&db, 1).await;
-        groupe(&db, "g", 1).await;
+        group(&db, "g", 1).await;
         refused(
             &db,
             &format!(
-                "INSERT INTO eihwaz_groupes (nom, responsable_id) VALUES ('g', {})",
+                "INSERT INTO eihwaz_groups (name, manager_id) VALUES ('g', {})",
                 pk_lit(1)
             ),
             "UNIQUE constraint failed",
@@ -706,7 +701,7 @@ mod groupes {
         refused(
             &db,
             &format!(
-                "INSERT INTO eihwaz_groupes (nom, responsable_id) VALUES ('g', {})",
+                "INSERT INTO eihwaz_groups (name, manager_id) VALUES ('g', {})",
                 pk_lit(9)
             ),
             "FOREIGN KEY constraint failed",
@@ -715,7 +710,7 @@ mod groupes {
         refused(
             &db,
             &format!(
-                "INSERT INTO eihwaz_groupes (nom, responsable_id, repris_par) VALUES ('g', {}, {})",
+                "INSERT INTO eihwaz_groups (name, manager_id, taken_back_by) VALUES ('g', {}, {})",
                 pk_lit(1),
                 pk_lit(9)
             ),
@@ -728,7 +723,7 @@ mod groupes {
     async fn the_responsible_account_cannot_be_deleted() {
         let db = framework_db().await;
         user(&db, 1).await;
-        groupe(&db, "g", 1).await;
+        group(&db, "g", 1).await;
         refused(
             &db,
             "DELETE FROM eihwaz_users",
@@ -746,14 +741,14 @@ mod groupes {
         accepted(
             &db,
             &format!(
-                "INSERT INTO eihwaz_groupes (nom, responsable_id, repris_par) VALUES ('g', {}, {})",
+                "INSERT INTO eihwaz_groups (name, manager_id, taken_back_by) VALUES ('g', {}, {})",
                 pk_lit(1),
                 pk_lit(2)
             ),
         )
         .await;
         assert_eq!(
-            count(&db, "eihwaz_groupes WHERE repris_par IS NOT NULL").await,
+            count(&db, "eihwaz_groups WHERE taken_back_by IS NOT NULL").await,
             1
         );
         accepted(
@@ -762,35 +757,35 @@ mod groupes {
         )
         .await;
         assert_eq!(
-            count(&db, "eihwaz_groupes WHERE repris_par IS NULL").await,
+            count(&db, "eihwaz_groups WHERE taken_back_by IS NULL").await,
             1
         );
     }
 }
 
-mod droits {
+mod rights {
     use super::*;
 
     async fn with_group() -> DatabaseConnection {
         let db = framework_db().await;
         user(&db, 1).await;
-        groupe(&db, "g", 1).await;
+        group(&db, "g", 1).await;
         db
     }
 
-    fn of_group(key: &str, colonne: &str, flag: Option<&str>) -> String {
-        droit(("groupe_id", "1"), key, colonne, flag)
+    fn of_group(key: &str, column_name: &str, flag: Option<&str>) -> String {
+        right(("group_id", "1"), key, column_name, flag)
     }
 
-    fn of_user(n: u32, key: &str, colonne: &str, flag: Option<&str>) -> String {
-        droit(("user_id", &pk_lit(n)), key, colonne, flag)
+    fn of_user(n: u32, key: &str, column_name: &str, flag: Option<&str>) -> String {
+        right(("user_id", &pk_lit(n)), key, column_name, flag)
     }
 
     #[tokio::test]
     async fn a_new_row_has_no_column_and_no_right() {
         let db = with_group().await;
         accepted(&db, &of_group("articles", "", None)).await;
-        let wanted = "eihwaz_groupes_droits WHERE colonne = '' \
+        let wanted = "eihwaz_rights WHERE column_name = '' \
             AND can_create = 0 AND can_read = 0 AND can_read_own = 0 AND can_update = 0 \
             AND can_update_own = 0 AND can_delete = 0 AND can_delete_own = 0";
         assert_eq!(count(&db, wanted).await, 1);
@@ -801,13 +796,10 @@ mod droits {
         let db = with_group().await;
         accepted(
             &db,
-            "INSERT INTO eihwaz_groupes_droits (groupe_id, resource_key) VALUES (1, 'articles')",
+            "INSERT INTO eihwaz_rights (group_id, resource_key) VALUES (1, 'articles')",
         )
         .await;
-        assert_eq!(
-            count(&db, "eihwaz_groupes_droits WHERE colonne = ''").await,
-            1
-        );
+        assert_eq!(count(&db, "eihwaz_rights WHERE column_name = ''").await, 1);
     }
 
     #[tokio::test]
@@ -815,7 +807,7 @@ mod droits {
         let db = with_group().await;
         refused(
             &db,
-            "INSERT INTO eihwaz_groupes_droits (groupe_id) VALUES (1)",
+            "INSERT INTO eihwaz_rights (group_id) VALUES (1)",
             "NOT NULL constraint failed",
         )
         .await;
@@ -830,29 +822,29 @@ mod droits {
         refused(
             &db,
             &format!(
-                "INSERT INTO eihwaz_groupes_droits (groupe_id, user_id, resource_key) \
+                "INSERT INTO eihwaz_rights (group_id, user_id, resource_key) \
                  VALUES (1, {}, 'other')",
                 pk_lit(2)
             ),
-            DROITS_ONE_HOLDER,
+            RIGHTS_ONE_HOLDER,
         )
         .await;
         refused(
             &db,
-            "INSERT INTO eihwaz_groupes_droits (resource_key) VALUES ('other')",
-            DROITS_ONE_HOLDER,
+            "INSERT INTO eihwaz_rights (resource_key) VALUES ('other')",
+            RIGHTS_ONE_HOLDER,
         )
         .await;
-        assert_eq!(count(&db, "eihwaz_groupes_droits").await, 2);
+        assert_eq!(count(&db, "eihwaz_rights").await, 2);
     }
 
     #[tokio::test]
     async fn a_group_never_targets_a_framework_table() {
         let db = with_group().await;
-        for key in ["users", "groupes", "droits", "users_groupes"] {
-            refused(&db, &of_group(key, "", None), DROITS_GROUP_NEVER_FRAMEWORK).await;
+        for key in ["users", "groups", "rights", "users_groups"] {
+            refused(&db, &of_group(key, "", None), RIGHTS_GROUP_NEVER_FRAMEWORK).await;
         }
-        assert_eq!(count(&db, "eihwaz_groupes_droits").await, 0);
+        assert_eq!(count(&db, "eihwaz_rights").await, 0);
     }
 
     #[tokio::test]
@@ -867,10 +859,10 @@ mod droits {
     async fn an_account_may_target_a_framework_table() {
         let db = with_group().await;
         user(&db, 2).await;
-        for key in ["users", "groupes", "droits", "users_groupes"] {
+        for key in ["users", "groups", "rights", "users_groups"] {
             accepted(&db, &of_user(2, key, "", None)).await;
         }
-        assert_eq!(count(&db, "eihwaz_groupes_droits").await, 4);
+        assert_eq!(count(&db, "eihwaz_rights").await, 4);
     }
 
     #[tokio::test]
@@ -894,11 +886,11 @@ mod droits {
             refused(
                 &db,
                 &of_group("articles", "title", Some(flag)),
-                DROITS_COLUMN_ROW_FLAGS,
+                RIGHTS_COLUMN_ROW_FLAGS,
             )
             .await;
         }
-        assert_eq!(count(&db, "eihwaz_groupes_droits").await, 0);
+        assert_eq!(count(&db, "eihwaz_rights").await, 0);
     }
 
     #[tokio::test]
@@ -918,13 +910,13 @@ mod droits {
         {
             accepted(&db, &of_group(&format!("t{n}"), "", Some(flag))).await;
         }
-        assert_eq!(count(&db, "eihwaz_groupes_droits").await, 7);
+        assert_eq!(count(&db, "eihwaz_rights").await, 7);
     }
 
     #[tokio::test]
     async fn a_row_per_group_table_and_column_is_unique() {
         let db = with_group().await;
-        groupe(&db, "h", 1).await;
+        group(&db, "h", 1).await;
         accepted(&db, &of_group("articles", "", None)).await;
         refused(
             &db,
@@ -940,7 +932,7 @@ mod droits {
         )
         .await;
         accepted(&db, &of_group("other", "", None)).await;
-        accepted(&db, &droit(("groupe_id", "2"), "articles", "", None)).await;
+        accepted(&db, &right(("group_id", "2"), "articles", "", None)).await;
     }
 
     #[tokio::test]
@@ -965,7 +957,7 @@ mod droits {
         let db = with_group().await;
         refused(
             &db,
-            &droit(("groupe_id", "9"), "articles", "", None),
+            &right(("group_id", "9"), "articles", "", None),
             "FOREIGN KEY constraint failed",
         )
         .await;
@@ -983,27 +975,27 @@ mod droits {
         user(&db, 2).await;
         accepted(&db, &of_group("articles", "", None)).await;
         accepted(&db, &of_user(2, "articles", "", None)).await;
-        accepted(&db, "DELETE FROM eihwaz_groupes").await;
+        accepted(&db, "DELETE FROM eihwaz_groups").await;
         assert_eq!(
-            count(&db, "eihwaz_groupes_droits WHERE groupe_id IS NOT NULL").await,
+            count(&db, "eihwaz_rights WHERE group_id IS NOT NULL").await,
             0
         );
-        assert_eq!(count(&db, "eihwaz_groupes_droits").await, 1);
+        assert_eq!(count(&db, "eihwaz_rights").await, 1);
         accepted(
             &db,
             &format!("DELETE FROM eihwaz_users WHERE id = {}", pk_lit(2)),
         )
         .await;
-        assert_eq!(count(&db, "eihwaz_groupes_droits").await, 0);
+        assert_eq!(count(&db, "eihwaz_rights").await, 0);
     }
 }
 
-mod users_groupes {
+mod users_groups {
     use super::*;
 
-    fn member(user_n: u32, groupe: u32) -> String {
+    fn member(user_n: u32, group: u32) -> String {
         format!(
-            "INSERT INTO eihwaz_users_groupes (user_id, groupe_id) VALUES ({}, {groupe})",
+            "INSERT INTO eihwaz_users_groups (user_id, group_id) VALUES ({}, {group})",
             pk_lit(user_n)
         )
     }
@@ -1012,8 +1004,8 @@ mod users_groupes {
         let db = framework_db().await;
         user(&db, 1).await;
         user(&db, 2).await;
-        groupe(&db, "a", 1).await;
-        groupe(&db, "b", 1).await;
+        group(&db, "a", 1).await;
+        group(&db, "b", 1).await;
         db
     }
 
@@ -1023,7 +1015,7 @@ mod users_groupes {
         accepted(&db, &member(2, 1)).await;
         accepted(&db, &member(2, 2)).await;
         accepted(&db, &member(1, 1)).await;
-        assert_eq!(count(&db, "eihwaz_users_groupes").await, 3);
+        assert_eq!(count(&db, "eihwaz_users_groups").await, 3);
     }
 
     #[tokio::test]
@@ -1038,14 +1030,14 @@ mod users_groupes {
         let db = with_two_groups().await;
         refused(
             &db,
-            "INSERT INTO eihwaz_users_groupes (groupe_id) VALUES (1)",
+            "INSERT INTO eihwaz_users_groups (group_id) VALUES (1)",
             "NOT NULL constraint failed",
         )
         .await;
         refused(
             &db,
             &format!(
-                "INSERT INTO eihwaz_users_groupes (user_id) VALUES ({})",
+                "INSERT INTO eihwaz_users_groups (user_id) VALUES ({})",
                 pk_lit(2)
             ),
             "NOT NULL constraint failed",
@@ -1065,18 +1057,18 @@ mod users_groupes {
         let db = with_two_groups().await;
         accepted(&db, &member(2, 1)).await;
         accepted(&db, &member(2, 2)).await;
-        accepted(&db, "DELETE FROM eihwaz_groupes WHERE id = 1").await;
+        accepted(&db, "DELETE FROM eihwaz_groups WHERE id = 1").await;
         assert_eq!(
-            count(&db, "eihwaz_users_groupes WHERE groupe_id = 1").await,
+            count(&db, "eihwaz_users_groups WHERE group_id = 1").await,
             0
         );
-        assert_eq!(count(&db, "eihwaz_users_groupes").await, 1);
+        assert_eq!(count(&db, "eihwaz_users_groups").await, 1);
         accepted(
             &db,
             &format!("DELETE FROM eihwaz_users WHERE id = {}", pk_lit(2)),
         )
         .await;
-        assert_eq!(count(&db, "eihwaz_users_groupes").await, 0);
+        assert_eq!(count(&db, "eihwaz_users_groups").await, 0);
     }
 }
 

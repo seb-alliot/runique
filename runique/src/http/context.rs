@@ -14,7 +14,7 @@ use crate::{aliases::AEngine, flash::Message, http::Request, security::csrf::Csr
 /// - The flash messages manager (`Message`)
 pub struct RuniqueContext {
     pub engine: AEngine,
-    pub tpl: Request,
+    pub request: Request,
     pub flash: Message,
 }
 
@@ -49,7 +49,7 @@ where
         // 4. Building the complete context
         Ok(Self {
             engine: engine.clone(),
-            tpl: Request::new(
+            request: Request::new(
                 engine.clone(),
                 session.clone(),
                 csrf_token,

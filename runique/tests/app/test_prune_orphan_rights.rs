@@ -12,7 +12,7 @@ use serial_test::serial;
 
 use crate::helpers::{
     db::{exec, fresh_db_with_schema},
-    framework_tables::GROUPES_DROITS_DDL,
+    framework_tables::RIGHTS_DDL,
 };
 
 mod notes {
@@ -32,7 +32,7 @@ async fn resource_keys(db: &DatabaseConnection) -> Vec<String> {
     let rows = db
         .query_all_raw(Statement::from_string(
             db.get_database_backend(),
-            "SELECT resource_key FROM eihwaz_groupes_droits ORDER BY resource_key",
+            "SELECT resource_key FROM eihwaz_rights ORDER BY resource_key",
         ))
         .await
         .unwrap();
@@ -66,10 +66,10 @@ async fn boot(db: DatabaseConnection, register: bool) {
 }
 
 async fn seeded() -> DatabaseConnection {
-    let db = fresh_db_with_schema(GROUPES_DROITS_DDL).await;
+    let db = fresh_db_with_schema(RIGHTS_DDL).await;
     exec(
         &db,
-        "INSERT INTO eihwaz_groupes_droits (groupe_id, resource_key, can_read) VALUES \
+        "INSERT INTO eihwaz_rights (group_id, resource_key, can_read) VALUES \
          (1, 'prune_notes', 1), (1, 'ghost_resource', 1)",
     )
     .await;

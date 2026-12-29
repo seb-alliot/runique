@@ -58,7 +58,7 @@ pub(crate) const PAGE_KEYS: &[(Page, &[Key])] = &[
             ("columns", Some(Array)),
             ("sorts", Some(Array)),
             ("entries", Some(Array)),
-            ("return_qs", Some(Text)),
+            ("return_query", Some(Text)),
             ("total", Some(Integer)),
             ("list_pager", Some(Map)),
         ],

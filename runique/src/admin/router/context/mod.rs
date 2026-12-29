@@ -20,7 +20,7 @@ mod pager;
 mod rights;
 mod transfer;
 pub use chrome::{Chrome, Crumb, NavLinks, NavResource, ResourceLinks, ResourceRef, RowLinks};
-pub(crate) use chrome::{put, put_crumbs};
+pub(crate) use chrome::{insert_page_fields, put_crumbs};
 pub use dashboard::{DashboardContext, MyGroup, MyGroupRight, ResourceCard};
 pub use detail::{DetailActions, DetailContext, DetailField, DetailSheet, Memberships, RankForm};
 pub use form::{CreateContext, EditContext, FormTexts};
@@ -34,7 +34,7 @@ pub use list::{
 };
 pub use login::{LoginContext, LoginForm};
 pub use pager::Pager;
-pub(crate) use pager::filter_clear_qs;
+pub(crate) use pager::clear_filter_query;
 pub use rights::{GridBox, GridColumn, GridTable, GroupSelect, RightsContext};
 pub use transfer::{TransferChoice, TransferContext, TransferLine};
 

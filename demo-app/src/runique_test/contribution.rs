@@ -3,7 +3,7 @@
 //! output reads like a log of the run.
 use runique::{
     auth::{
-        permissions::{ColumnRight, Groupe, Permission, rank::Rang},
+        permissions::{ColumnRight, Group, Permission, rank::Rank},
         user::current_user::CurrentUser,
     },
     prelude::{
@@ -36,7 +36,7 @@ async fn new_user(db: &ADb, username: &str) -> Result<runique_users::Model, DbEr
         email: Set(format!("{username}@example.com")),
         password: Set("not-a-real-hash".to_string()),
         is_active: Set(false),
-        is_dirigeant: Set(false),
+        is_director: Set(false),
         is_admin: Set(false),
         is_superuser: Set(false),
         ..Default::default()
@@ -150,8 +150,8 @@ async fn gate_scope_and_search_ordering_compose() -> Result<(), TestFailure> {
 
         let mut permission = Permission::zeroed("contributions".to_string());
         permission.can_read_own = true;
-        permission.colonnes.push(ColumnRight {
-            colonne: "title".to_string(),
+        permission.columns.push(ColumnRight {
+            column_name: "title".to_string(),
             can_read: true,
             can_create: false,
             can_update: false,
@@ -159,14 +159,14 @@ async fn gate_scope_and_search_ordering_compose() -> Result<(), TestFailure> {
         let user = CurrentUser {
             id: owner.id,
             username: owner.username,
-            rang: Rang::Lambda,
-            groupes: vec![Groupe {
+            rank: Rank::Member,
+            groups: vec![Group {
                 id: 1,
-                nom: "runique_test_gate".to_string(),
+                name: "runique_test_gate".to_string(),
                 is_staff: true,
                 permissions: vec![permission],
             }],
-            droits: Vec::new(),
+            rights: Vec::new(),
         };
         let proof = runique::auth::gate::decision::check::authorize_list::<ContributionEntity>(
             &runique::auth::gate::GateCtx { db, user: &user },

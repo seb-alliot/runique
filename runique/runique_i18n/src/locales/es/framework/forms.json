@@ -179,7 +179,11 @@
     "honeypot_render": "renderizado del honeypot",
     "js_not_js": "El archivo no tiene la extensión .js",
     "js_absolute": "No se permiten rutas absolutas",
-    "js_traversal": "No se permite subir de carpeta (../)"
+    "js_traversal": "No se permite subir de carpeta (../)",
+    "staging_directory_not_created": "no se creó la carpeta de archivos en espera",
+    "staging_directory_not_locked": "no se bloqueó la carpeta de archivos en espera",
+    "upload_folder_not_swept": "limpieza de los archivos en espera: no se pudo leer la carpeta de subidas",
+    "abandoned_staging_directory_not_removed": "limpieza de los archivos en espera: no se eliminó una carpeta"
   },
   "label": {
     "no_limit": "sin límite",

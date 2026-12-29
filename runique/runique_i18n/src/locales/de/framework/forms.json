@@ -179,7 +179,11 @@
     "honeypot_render": "Rendern des Honeypots",
     "js_not_js": "Datei hat keine .js-Endung",
     "js_absolute": "Absolute Pfade sind nicht erlaubt",
-    "js_traversal": "Pfad-Traversal (../) ist nicht erlaubt"
+    "js_traversal": "Pfad-Traversal (../) ist nicht erlaubt",
+    "staging_directory_not_created": "das Verzeichnis der wartenden Uploads wurde nicht angelegt",
+    "staging_directory_not_locked": "das Verzeichnis der wartenden Uploads wurde nicht gesperrt",
+    "upload_folder_not_swept": "Aufräumen der wartenden Uploads: das Upload-Verzeichnis konnte nicht gelesen werden",
+    "abandoned_staging_directory_not_removed": "Aufräumen der wartenden Uploads: ein Verzeichnis wurde nicht entfernt"
   },
   "label": {
     "no_limit": "keine Grenze",

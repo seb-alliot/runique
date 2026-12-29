@@ -22,7 +22,7 @@ fn schema_with_enums(enums: &str, fields: &str) -> ParsedSchema {
     model_with(enums, fields, "").schema
 }
 
-// ── model/declared_renames.rs ────────────────────────────────────────────────
+// ── model_tables: declared_renames ───────────────────────────────────────────
 
 const GENRES: &str = "enums: { Genre: [Roman, Policier] },";
 
@@ -54,7 +54,7 @@ fn a_list_field_without_changed_from_renames_nothing() {
     assert!(model.renames.is_empty());
 }
 
-// ── model/to_schema/column.rs ────────────────────────────────────────────────
+// ── model_tables: decl_to_column ─────────────────────────────────────────────
 
 // `Varchar(n)`, `VarBinary(n)`, `Binary(n)` arms and `_`.
 #[test]
@@ -154,7 +154,7 @@ fn a_column_changed_from_keeps_the_former_name() {
     assert_eq!(former, [Some("old_a"), None, None]);
 }
 
-// ── model/to_schema/column_type.rs and enum_values.rs ────────────────────────
+// ── model_tables: col_type and the enum values ───────────────────────────────
 
 // `FieldType::Enum` arm of `col_type`: an enum follows the type its values are
 // declared with. `_`: any other type. In `enum_values`: `Enum` + `Auto` gives
@@ -196,7 +196,7 @@ fn an_enum_column_follows_its_backing_and_the_others_have_no_values() {
     assert_eq!(col(&schema, "count").col_type, "Integer");
 }
 
-// ── model/to_schema/list_table.rs ────────────────────────────────────────────
+// ── model_tables: list_tables ────────────────────────────────────────────────
 
 fn list_value_column(fields: &str) -> ParsedColumn {
     let model = model_with(
@@ -232,7 +232,7 @@ fn a_list_table_stores_the_values_of_its_enum() {
     assert_eq!(renamed.enum_string_values, ["Roman", "Policier"]);
 }
 
-// ── model/to_schema/table.rs ─────────────────────────────────────────────────
+// ── model_tables: model_to_parsed_schema ─────────────────────────────────────
 
 // `RelationDef::BelongsTo` arm: one key per relation, named after the target;
 // `_` arm: `has_many`, `has_one`, `many_to_many` hold no column here.
@@ -301,7 +301,7 @@ fn a_belongs_to_on_the_primary_key_adds_no_index() {
     assert!(schema.indexes.is_empty());
 }
 
-// ── syn_extract: collect_method_names ────────────────────────────────────────
+// ── syntax_tree: collect_method_names ────────────────────────────────────────
 
 // `MethodCall` arm: the method, then its receiver, then its arguments;
 // `Call` arm: the function and the arguments; `_`: what is neither.
@@ -318,7 +318,7 @@ fn the_method_names_are_found_through_calls_and_receivers() {
     }
 }
 
-// ── syn_extract: collect_str_args ────────────────────────────────────────────
+// ── syntax_tree: collect_str_args ────────────────────────────────────────────
 
 // `Lit::Str` arm, `MethodCall`, `Call`, `Macro` (parsed and not parsed) and
 // `_` (a literal that is no string, a path, a tuple, an array).
@@ -340,7 +340,7 @@ fn the_string_arguments_are_found_through_calls_and_macros() {
     }
 }
 
-// ── syn_extract: extract_alias_new_str ───────────────────────────────────────
+// ── syntax_tree: extract_alias_new_str ───────────────────────────────────────
 
 // `MethodCall` arm (receiver, then arguments), `Call` arm (an alias with a
 // literal, an alias with something else, another call around an alias), `_`.
@@ -368,7 +368,7 @@ fn an_alias_is_found_in_receivers_arguments_and_calls() {
     }
 }
 
-// ── syn_extract: extract_fk_action_value ─────────────────────────────────────
+// ── syntax_tree: extract_fk_action_value ─────────────────────────────────────
 
 #[test]
 fn a_foreign_key_action_is_read_from_its_last_segment() {
@@ -385,7 +385,7 @@ fn a_foreign_key_action_is_read_from_its_last_segment() {
     assert_eq!(action("\"Cascade\""), FkAction::NoAction);
 }
 
-// ── syn_extract: extract_references_from_expr ────────────────────────────────
+// ── syntax_tree: extract_references_from_expr ────────────────────────────────
 
 // `0`, `1` and `_` arms of the number of strings; a call that is no
 // `references` is searched through its receiver and its arguments.
@@ -421,7 +421,7 @@ fn references_without_an_argument_is_no_key() {
     assert_eq!(extract_references_from_expr(&expr("a.references()")), None);
 }
 
-// ── syn_extract: extract_str_from_call ───────────────────────────────────────
+// ── syntax_tree: extract_str_from_call ───────────────────────────────────────
 
 // `MethodCall` arm (receiver first, then arguments), `Call` arm (a literal
 // argument, a nested one), `_`.
@@ -441,7 +441,7 @@ fn the_first_string_of_a_call_is_found_receiver_first() {
     }
 }
 
-// ── seaorm: reading a snapshot back ──────────────────────────────────────────
+// ── snapshot_tables: reading a snapshot back ──────────────────────────────────────────
 
 fn read_columns(columns: &str) -> ParsedSchema {
     read_source(&format!(

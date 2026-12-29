@@ -31,10 +31,7 @@ async fn app() -> Router {
                 },
             ),
         )
-        .layer(middleware::from_fn_with_state(
-            engine.clone(),
-            anti_bot_middleware,
-        ))
+        .layer(middleware::from_fn(anti_bot_middleware))
         .layer(middleware::from_fn_with_state(engine, csrf_middleware))
         .layer(SessionManagerLayer::new(MemoryStore::default()).with_secure(false))
 }

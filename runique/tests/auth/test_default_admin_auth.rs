@@ -6,7 +6,7 @@ use runique::auth::authenticate_admin;
 use crate::helpers::pk::pk_sql_literal;
 use crate::helpers::{
     db,
-    framework_tables::{GROUPES_DDL, GROUPES_DROITS_DDL, USERS_GROUPES_DDL},
+    framework_tables::{GROUPS_DDL, RIGHTS_DDL, USERS_GROUPS_DDL},
 };
 
 // ─── DDL ──────────────────────────────────────────────────────────────────────
@@ -19,7 +19,7 @@ const USERS_DDL: &str = "
         email       TEXT NOT NULL UNIQUE,
         password    TEXT NOT NULL,
         is_active   INTEGER NOT NULL DEFAULT 1,
-        is_dirigeant INTEGER NOT NULL DEFAULT 0,
+        is_director INTEGER NOT NULL DEFAULT 0,
         is_admin    INTEGER NOT NULL DEFAULT 0,
         is_superuser INTEGER NOT NULL DEFAULT 0,
         created_at  TEXT,
@@ -37,7 +37,7 @@ const USERS_DDL: &str = "
         email       TEXT NOT NULL UNIQUE,
         password    TEXT NOT NULL,
         is_active   INTEGER NOT NULL DEFAULT 1,
-        is_dirigeant INTEGER NOT NULL DEFAULT 0,
+        is_director INTEGER NOT NULL DEFAULT 0,
         is_admin    INTEGER NOT NULL DEFAULT 0,
         is_superuser INTEGER NOT NULL DEFAULT 0,
         created_at  TEXT,
@@ -51,11 +51,11 @@ const USERS_DDL: &str = "
 // pour un Uuid) — chaque INSERT doit fournir sa propre valeur explicite.
 #[cfg(feature = "pk-uuid")]
 fn insert_user_columns() -> &'static str {
-    "id, username, email, password, is_active, is_dirigeant, is_admin, is_superuser, activated_at"
+    "id, username, email, password, is_active, is_director, is_admin, is_superuser, activated_at"
 }
 #[cfg(not(feature = "pk-uuid"))]
 fn insert_user_columns() -> &'static str {
-    "username, email, password, is_active, is_dirigeant, is_admin, is_superuser, activated_at"
+    "username, email, password, is_active, is_director, is_admin, is_superuser, activated_at"
 }
 
 #[cfg(feature = "pk-uuid")]
@@ -67,7 +67,7 @@ fn insert_user_id_prefix(_n: u32) -> String {
     String::new()
 }
 
-/// One account; `flags` = (is_active, is_dirigeant, is_admin, is_superuser).
+/// One account; `flags` = (is_active, is_director, is_admin, is_superuser).
 async fn insert_user(
     db: &runique::sea_orm::DatabaseConnection,
     n: u32,
@@ -76,11 +76,11 @@ async fn insert_user(
     flags: (u8, u8, u8, u8),
 ) {
     let hash = runique::security::hash(password).unwrap();
-    let (active, dirigeant, admin, superuser) = flags;
+    let (active, director, admin, superuser) = flags;
     db::exec(
         db,
         &format!(
-            "INSERT INTO eihwaz_users ({}) VALUES ({}'{username}', '{username}@example.com', '{hash}', {active}, {dirigeant}, {admin}, {superuser}, '2026-01-01 00:00:00')",
+            "INSERT INTO eihwaz_users ({}) VALUES ({}'{username}', '{username}@example.com', '{hash}', {active}, {director}, {admin}, {superuser}, '2026-01-01 00:00:00')",
             insert_user_columns(),
             insert_user_id_prefix(n),
         ),
@@ -89,17 +89,17 @@ async fn insert_user(
 }
 
 /// Group tables, and `username` in one group whose `is_staff` is `staff`,
-/// answered for by a dirigeant account of its own.
+/// answered for by a director account of its own.
 async fn join_group(db: &runique::sea_orm::DatabaseConnection, username: &str, staff: bool) {
-    for ddl in [GROUPES_DDL, GROUPES_DROITS_DDL, USERS_GROUPES_DDL] {
+    for ddl in [GROUPS_DDL, RIGHTS_DDL, USERS_GROUPS_DDL] {
         db::exec(db, ddl).await;
     }
-    insert_user(db, 99, "responsable", "x", (1, 1, 0, 0)).await;
+    insert_user(db, 99, "manager", "x", (1, 1, 0, 0)).await;
     db::exec(
         db,
         &format!(
-            "INSERT INTO eihwaz_groupes (id, nom, is_staff, responsable_id) \
-             SELECT 1, 'equipe', {}, id FROM eihwaz_users WHERE username = 'responsable'",
+            "INSERT INTO eihwaz_groups (id, name, is_staff, manager_id) \
+             SELECT 1, 'equipe', {}, id FROM eihwaz_users WHERE username = 'manager'",
             u8::from(staff)
         ),
     )
@@ -107,7 +107,7 @@ async fn join_group(db: &runique::sea_orm::DatabaseConnection, username: &str, s
     db::exec(
         db,
         &format!(
-            "INSERT INTO eihwaz_users_groupes (user_id, groupe_id) \
+            "INSERT INTO eihwaz_users_groups (user_id, group_id) \
              SELECT id, 1 FROM eihwaz_users WHERE username = '{username}'"
         ),
     )
@@ -211,7 +211,7 @@ async fn test_authenticate_success_staff() {
 async fn test_authenticate_success_every_rank_without_group() {
     for (n, username, flags) in [
         (5, "admin", (1, 0, 1, 0)),
-        (6, "dirigeant", (1, 1, 0, 0)),
+        (6, "director", (1, 1, 0, 0)),
         (7, "superuser", (1, 0, 0, 1)),
     ] {
         let db = db::fresh_db_with_schema(USERS_DDL).await;

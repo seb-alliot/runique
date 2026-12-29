@@ -1,7 +1,6 @@
 //! Tera `form` filter: HTML rendering of a form field by name from context.
 use tera::{Error, Filter, Kwargs, State, TeraResult, Value};
 
-// Dans src/tera_function/form_filter.rs
 use crate::forms::constants::FORM_NAME_KEY;
 
 /// Renders a form, or a single field of it, from the serialized form in context.

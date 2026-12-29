@@ -31,7 +31,9 @@
     "flash_insert": "añadir un mensaje flash a la sesión",
     "flash_remove": "quitar los mensajes flash de la sesión",
     "close_session_inactive_account": "cierre de la sesión de una cuenta borrada o inactiva, o de una sesión caducada",
-    "close_session_cannot_sign_in": "cierre de la sesión de una cuenta que ya no puede iniciar sesión"
+    "close_session_cannot_sign_in": "cierre de la sesión de una cuenta que ya no puede iniciar sesión",
+    "session_id_unavailable": "identificador de sesión ausente tras guardar — la sesión no se conserva en la base",
+    "cycle_session_id": "renovación del identificador de sesión (protección contra la fijación de sesión)"
   },
   "error": {
     "encrypt_failed": "no se pudieron cifrar los datos de la sesión",

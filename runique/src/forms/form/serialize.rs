@@ -10,7 +10,6 @@ use serde_json::Value;
 use super::Forms;
 use crate::{
     forms::{fields::HoneypotField, traits::form_field::FormField},
-    log::TraceResult,
     security::html::escape::html_escape,
 };
 
@@ -61,6 +60,45 @@ impl<'a> JsonFieldData<'a> {
     }
 }
 
+impl Forms {
+    /// The HTML of each field, in display order; nothing without a renderer.
+    fn rendered_pieces(&self) -> Vec<Result<String, String>> {
+        let Some(renderer) = &self.renderer else {
+            return Vec::new();
+        };
+        self.fields
+            .values()
+            .map(|field| renderer.render_field(field.as_ref()))
+            .collect()
+    }
+
+    /// The full form, made of the fields and the script already rendered.
+    fn full_html(
+        &self,
+        pieces: &[Result<String, String>],
+        js: Option<&Result<String, String>>,
+    ) -> Result<String, String> {
+        let (Some(renderer), Some(js)) = (&self.renderer, js) else {
+            return self.render();
+        };
+        let rendered = pieces.iter().map(|piece| match piece {
+            Ok(html) => Ok(Cow::Borrowed(html.as_str())),
+            Err(e) => Err(Cow::Borrowed(e.as_str())),
+        });
+        renderer.assemble(&self.fields, &self.errors, rendered, || {
+            js.as_deref().map(Cow::Borrowed).map_err(Clone::clone)
+        })
+    }
+}
+
+/// A failed render, shown where the HTML would have been.
+fn shown_error(error: &str) -> String {
+    format!(
+        "<p style='color:red'>Render error: {}</p>",
+        html_escape(error)
+    )
+}
+
 impl Serialize for Forms {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
@@ -90,55 +128,28 @@ impl Serialize for Forms {
         state.serialize_field("rendered_js", rendered_js)?;
 
         // Each field is rendered once, for the full form and for its own tag.
-        let pieces: Vec<Result<String, String>> = match &self.renderer {
-            Some(renderer) => self
-                .fields
-                .values()
-                .map(|field| renderer.render_field(field.as_ref()))
-                .collect(),
-            None => Vec::new(),
-        };
-        let full_form = match (&self.renderer, &js) {
-            (Some(renderer), Some(js)) => {
-                let rendered = pieces.iter().map(|piece| match piece {
-                    Ok(html) => Ok(Cow::Borrowed(html.as_str())),
-                    Err(e) => Err(Cow::Borrowed(e.as_str())),
-                });
-                renderer.assemble(&self.fields, &self.errors, rendered, || {
-                    js.as_deref().map(Cow::Borrowed).map_err(Clone::clone)
-                })
-            }
-            _ => self.render(),
-        };
-        let rendered_html = match full_form {
-            Ok(h) => h,
-            Err(e) => {
-                if let Some(level) = crate::log::log_level!(forms.render) {
-                    crate::runique_log!(level, error = %e, "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::FORM_RENDER_FAILED));
-                }
-                format!("<p style='color:red'>Render error: {}</p>", html_escape(&e))
-            }
-        };
+        let pieces = self.rendered_pieces();
+        let rendered_html = self.full_html(&pieces, js.as_ref()).unwrap_or_else(|e| {
+            crate::log::forms::form_render_failed(&e);
+            shown_error(&e)
+        });
         state.serialize_field("html", &rendered_html)?;
 
         // A failed field is shown in its place, like a failed full render:
         // dropped, it would vanish from the page (a missing form name
         // then fails every submission with no trace on screen).
         let rendered_fields: HashMap<&str, String> = self
-                .fields
-                .keys()
-                .zip(pieces)
-                .map(|(name, piece)| {
-                    let html = piece.unwrap_or_else(|e| {
-                        if let Some(level) = crate::log::log_level!(forms.render)
-                        {
-                            crate::runique_log!(level, field = %name, error = %e, "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::FIELD_RENDER_FAILED));
-                        }
-                        format!("<p style='color:red'>Render error: {}</p>", html_escape(&e))
-                    });
-                    (name.as_str(), html)
-                })
-                .collect();
+            .fields
+            .keys()
+            .zip(pieces)
+            .map(|(name, piece)| {
+                let html = piece.unwrap_or_else(|e| {
+                    crate::log::forms::field_render_failed(name, &e);
+                    shown_error(&e)
+                });
+                (name.as_str(), html)
+            })
+            .collect();
         state.serialize_field("rendered_fields", &rendered_fields)?;
 
         let fields_data: HashMap<&str, JsonFieldData<'_>> = self
@@ -157,10 +168,10 @@ impl Serialize for Forms {
         let honeypot_html = match (&self.honeypot_field_name, &self.renderer) {
             (Some(name), Some(renderer)) => {
                 let hp = HoneypotField::new(name);
-                renderer.render_field(&hp).trace_or_default(
-                    crate::log::log_level!(forms.render),
-                    runique_i18n::keys::framework::forms::log::HONEYPOT_RENDER,
-                )
+                renderer
+                    .render_field(&hp)
+                    .inspect_err(|error| crate::log::forms::honeypot_not_rendered(error))
+                    .unwrap_or_default()
             }
             _ => String::new(),
         };

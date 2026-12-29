@@ -9,7 +9,7 @@ use serde::Serialize;
 use crate::{
     aliases::ADb,
     auth::{
-        permissions::{group, rank::Rang, user_groups},
+        permissions::{group, rank::Rank, user_groups},
         user,
     },
     schema::pk_type::{Pk, copy_pk},
@@ -19,7 +19,7 @@ use crate::{
 /// An account's rank and groups, as a page shows them.
 #[derive(Serialize, Debug, Clone, PartialEq)]
 pub struct AccountSummary {
-    /// `lambda`, `admin`, `dirigeant` or `superuser`.
+    /// `member`, `admin`, `director` or `superuser`.
     pub rank: &'static str,
     /// The rank in the viewer's language.
     pub rank_label: String,
@@ -27,24 +27,24 @@ pub struct AccountSummary {
     pub groups: Vec<String>,
 }
 
-/// The name of `rang` in forms, templates and translation keys.
-pub(crate) fn rank_key(rang: Rang) -> &'static str {
-    match rang {
-        Rang::Lambda => "lambda",
-        Rang::Admin => "admin",
-        Rang::Dirigeant => "dirigeant",
-        Rang::Superuser => "superuser",
+/// The name of `rank` in forms, templates and translation keys.
+pub(crate) fn rank_key(rank: Rank) -> &'static str {
+    match rank {
+        Rank::Member => "member",
+        Rank::Admin => "admin",
+        Rank::Director => "director",
+        Rank::Superuser => "superuser",
     }
 }
 
-/// The message that names `rang`.
-pub(crate) fn rank_label(rang: Rang) -> &'static str {
+/// The message that names `rank`.
+pub(crate) fn rank_label(rank: Rank) -> &'static str {
     use runique_i18n::keys::admin::rank::label;
-    match rang {
-        Rang::Lambda => label::LAMBDA,
-        Rang::Admin => label::ADMIN,
-        Rang::Dirigeant => label::DIRIGEANT,
-        Rang::Superuser => label::SUPERUSER,
+    match rank {
+        Rank::Member => label::MEMBER,
+        Rank::Admin => label::ADMIN,
+        Rank::Director => label::DIRECTOR,
+        Rank::Superuser => label::SUPERUSER,
     }
 }
 
@@ -69,19 +69,18 @@ pub(crate) async fn account_summaries(
             groups
                 .entry(membership.user_id)
                 .or_default()
-                .push(group.nom);
+                .push(group.name);
         }
     }
     Ok(accounts
         .iter()
         .map(|account| {
-            let rang = Rang::from(account);
-            let rank = rank_key(rang);
+            let rank = Rank::from(account);
             let mut names = groups.remove(&account.id).unwrap_or_default();
             names.sort_unstable();
             let summary = AccountSummary {
-                rank,
-                rank_label: t(rank_label(rang)).into_owned(),
+                rank: rank_key(rank),
+                rank_label: t(rank_label(rank)).into_owned(),
                 groups: names,
             };
             (copy_pk(&account.id), summary)

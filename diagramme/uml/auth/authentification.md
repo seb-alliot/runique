@@ -22,7 +22,7 @@ classDiagram
         +Pk id
         +String username / email / password
         +bool is_active
-        +bool is_dirigeant / is_admin / is_superuser
+        +bool is_director / is_admin / is_superuser
         +Option created_at / updated_at / activated_at
         +i32 session_version
     }
@@ -41,7 +41,7 @@ classDiagram
     }
     class authenticate_admin {
         <<fn>>
-        authenticate_user, puis rang > Lambda
+        authenticate_user, puis rank > Member
         ou un groupe is_staff
     }
     class ModelMeta {
@@ -61,7 +61,7 @@ classDiagram
 Changements 4.0 vs diagrammes 3.x :
 
 - **`is_staff` retiré du user** — le staff est un flag de **groupe**.
-- **`is_dirigeant` + `is_admin`** ajoutés ; CHECK DB `ONE_RANK_AT_MOST` (au plus un rang).
+- **`is_director` + `is_admin`** ajoutés ; CHECK DB `ONE_RANK_AT_MOST` (au plus un rang).
 - CHECK `ACTIVE_NEEDS_ACTIVATION` : `is_active` ⇒ `activated_at` non NULL.
 - **`session_version`** : jamais dans un formulaire ; sa hausse ferme les sessions du compte, dans tous les stores.
 - Migrations framework déplacées : `table_runique/`, un fichier par table (plus `admin/table_admin/`).
@@ -73,34 +73,34 @@ classDiagram
     class CurrentUser {
         +Pk id
         +String username
-        +Rang rang
-        +Vec~Groupe~ groupes
-        +Vec~Permission~ droits
+        +Rank rank
+        +Vec~Group~ groups
+        +Vec~Permission~ rights
         +rights_on(key) Rights
         ~groups_union(key) Option~Permission~
         +can_access_resource(key) bool
         +can_access_admin() bool
         +is_staff() bool
     }
-    class Rang {
+    class Rank {
         <<enum Ord>>
-        Lambda < Admin < Dirigeant < Superuser
-        ~cibles_gerables() Option~Condition~
+        Member < Admin < Director < Superuser
+        ~manageable_accounts() Option~Condition~
     }
-    class Groupe {
+    class Group {
         +i32 id
-        +String nom
+        +String name
         +bool is_staff
         +Vec~Permission~ permissions
     }
-    CurrentUser --> Rang
-    CurrentUser --> Groupe
+    CurrentUser --> Rank
+    CurrentUser --> Group
     CurrentUser --> Permission
 ```
 
-`can_access_admin` = `rang > Lambda` **ou** membre d'un groupe `is_staff`.
-Les droits d'un Admin sont sur **son compte** (`droits`) ; ceux d'un Lambda
-viennent de l'union de ses groupes ; Superuser/Dirigeant = tout (sans grille).
+`can_access_admin` = `rank > Member` **ou** membre d'un groupe `is_staff`.
+Les droits d'un Admin sont sur **son compte** (`rights`) ; ceux d'un Member
+viennent de l'union de ses groupes ; Superuser/Director = tout (sans grille).
 
 ## Gate (preuves) — cœur sécurité écritures
 
@@ -119,7 +119,7 @@ flowchart LR
 
 Opérations : `List`, `View`, `Create`, `Update`, `Delete`, `ResetPassword`.
 Sur la table comptes, `Update`/`Delete`/`ResetPassword` appliquent
-`Rang::cibles_gerables` (strictement inférieur, jamais soi-même).
+`Rank::manageable_accounts` (strictement inférieur, jamais soi-même).
 
 ## Session & lockout
 
@@ -218,40 +218,40 @@ Un reset réussi écrit dans **une seule transaction** : jeton consommé
 
 ```mermaid
 classDiagram
-    class eihwaz_groupes {
+    class eihwaz_groups {
         id PK
-        nom UK
+        name UK
         is_staff
         is_active
-        responsable_id FK users RESTRICT
-        repris_par FK users SET NULL
+        manager_id FK users RESTRICT
+        taken_back_by FK users SET NULL
         id INTEGER, quel que soit Pk
     }
-    class eihwaz_groupes_droits {
+    class eihwaz_rights {
         id PK
-        groupe_id? FK groupes CASCADE
+        group_id? FK groups CASCADE
         user_id? FK users CASCADE
         resource_key
-        colonne  « "" = table »
+        column_name  « "" = table »
         can_create/read/read_own
         can_update/update_own
         can_delete/delete_own
     }
-    class eihwaz_users_groupes {
+    class eihwaz_users_groups {
         user_id FK CASCADE
-        groupe_id FK CASCADE
-        PK (user_id, groupe_id)
+        group_id FK CASCADE
+        PK (user_id, group_id)
     }
-    eihwaz_groupes "1" --> "*" eihwaz_groupes_droits : groupe
-    eihwaz_users "1" --> "*" eihwaz_groupes_droits : admin grid
-    eihwaz_users "1" --> "*" eihwaz_users_groupes
-    eihwaz_groupes "1" --> "*" eihwaz_users_groupes
+    eihwaz_groups "1" --> "*" eihwaz_rights : groupe
+    eihwaz_users "1" --> "*" eihwaz_rights : admin grid
+    eihwaz_users "1" --> "*" eihwaz_users_groups
+    eihwaz_groups "1" --> "*" eihwaz_users_groups
 ```
 
-CHECK : exactement un holder (`groupe_id` XOR `user_id`) ; un groupe ne cible
+CHECK : exactement un holder (`group_id` XOR `user_id`) ; un groupe ne cible
 jamais une table framework (`FRAMEWORK_KEYS`) ; une ligne colonne n'a que read/create/update.
-Index uniques : `(groupe_id, resource_key, colonne)` et `(user_id, resource_key, colonne)`
-(`create_droits_unique_par_groupe` / `_par_compte`).
+Index uniques : `(group_id, resource_key, column_name)` et `(user_id, resource_key, column_name)`
+(`create_rights_unique_per_group` / `create_rights_unique_per_account`).
 
 ## Anomalies / notes
 

@@ -60,7 +60,7 @@ async fn insert_alice(db: &DatabaseConnection) -> runique::schema::pk_type::Pk {
         email: Set("alice@example.com".to_string()),
         password: Set("hash123".to_string()),
         is_active: Set(true),
-        is_dirigeant: Set(false),
+        is_director: Set(false),
         is_admin: Set(false),
         is_superuser: Set(false),
         created_at: Set(None),

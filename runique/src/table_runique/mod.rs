@@ -2,22 +2,17 @@
 //! sessions, history, reset tokens. Needed with or without the admin, and
 //! usable by developers in their own `up` migrations.
 mod admin_table;
-mod eihwaz_groupes;
-mod eihwaz_groupes_droits;
+mod eihwaz_groups;
 mod eihwaz_history;
 mod eihwaz_indexes;
 mod eihwaz_reset_tokens;
+mod eihwaz_rights;
 mod eihwaz_sessions;
 mod eihwaz_users;
-mod eihwaz_users_groupes;
+mod eihwaz_users_groups;
 
 pub use admin_table::AdminTableMigration;
-pub use eihwaz_groupes::create_eihwaz_groupes_table;
-pub use eihwaz_groupes_droits::{
-    DROITS_COLUMN_ROW_FLAGS, DROITS_GROUP_NEVER_FRAMEWORK, DROITS_ONE_HOLDER,
-    create_droits_unique_par_compte, create_droits_unique_par_groupe,
-    create_eihwaz_groupes_droits_table,
-};
+pub use eihwaz_groups::create_eihwaz_groups_table;
 pub use eihwaz_history::{
     EihwazHistoryMigration, create_eihwaz_history_table, create_history_index_object,
     create_history_index_user,
@@ -27,11 +22,15 @@ pub use eihwaz_indexes::{
     uncovered_fk_columns,
 };
 pub use eihwaz_reset_tokens::{EihwazResetTokensMigration, create_eihwaz_reset_tokens_table};
+pub use eihwaz_rights::{
+    RIGHTS_COLUMN_ROW_FLAGS, RIGHTS_GROUP_NEVER_FRAMEWORK, RIGHTS_ONE_HOLDER,
+    create_eihwaz_rights_table, create_rights_unique_per_account, create_rights_unique_per_group,
+};
 pub use eihwaz_sessions::{EihwazSessionsMigration, create_eihwaz_sessions_table};
 pub use eihwaz_users::{
     ACTIVE_NEEDS_ACTIVATION, EihwazUsersMigration, ONE_RANK_AT_MOST, create_eihwaz_users_table,
 };
-pub use eihwaz_users_groupes::create_eihwaz_users_groupes_table;
+pub use eihwaz_users_groups::create_eihwaz_users_groups_table;
 use sea_query::{Alias, ColumnDef};
 
 /// The names the framework's own migrations are recorded under in

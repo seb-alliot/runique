@@ -1,0 +1,16 @@
+{
+  "log": {
+    "csrf_header_required": "subprocess: pedido de escrita sem X-CSRF-Token recusado",
+    "unreachable": "subprocess: servidor de origem inacessível",
+    "not_owned": "subprocess: a porta pertence a um processo que o Runique não iniciou, conexão recusada",
+    "timeout": "subprocess: o servidor de origem não respondeu a tempo",
+    "body_too_large": "subprocess: corpo do pedido acima do limite",
+    "headers_dropped": "subprocess: cabeçalhos do cliente removidos, nem padrão nem declarados com accept_header",
+    "spawn_failed": "subprocess: não foi possível iniciar o processo de origem",
+    "exited": "subprocess: o processo de origem terminou",
+    "restarting": "subprocess: a reiniciar o processo de origem ({}/{}) em {}",
+    "gave_up": "subprocess: processo de origem parado definitivamente, as suas rotas respondem 503",
+    "killed_at_stop": "subprocess: o processo de origem não parou em {}, foi terminado à força",
+    "started": "subprocess: processo de origem iniciado"
+  }
+}

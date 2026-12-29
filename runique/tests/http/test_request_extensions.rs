@@ -52,9 +52,9 @@ fn test_with_current_user() {
     let user = CurrentUser {
         id: pk(1),
         username: "alice".to_string(),
-        rang: runique::auth::permissions::rank::Rang::Lambda,
-        groupes: vec![],
-        droits: Vec::new(),
+        rank: runique::auth::permissions::rank::Rank::Member,
+        groups: vec![],
+        rights: Vec::new(),
     };
     let ext = RequestExtensions::new().with_current_user(user);
     assert!(ext.current_user.is_some());
@@ -91,9 +91,9 @@ fn test_inject_request_current_user() {
     let user = CurrentUser {
         id: pk(42),
         username: "bob".to_string(),
-        rang: runique::auth::permissions::rank::Rang::Lambda,
-        groupes: vec![],
-        droits: Vec::new(),
+        rank: runique::auth::permissions::rank::Rank::Member,
+        groups: vec![],
+        rights: Vec::new(),
     };
     let ext = RequestExtensions::new().with_current_user(user);
 

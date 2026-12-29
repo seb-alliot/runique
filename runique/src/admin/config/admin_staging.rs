@@ -1,5 +1,4 @@
 //! Admin panel staging: configuration, routes, and the registered models.
-use tracing::Level;
 
 use super::declared_route::{DeclaredAdminRoute, detail_params_are_filled, paths_overlap};
 use crate::{
@@ -7,7 +6,7 @@ use crate::{
     auth::login_guard::LoginGuard,
     errors::types::build_error::{BuildError, CheckError, CheckReport},
     security::RateLimiter,
-    translation::t,
+    translation::{t, tf},
 };
 
 /// Admin panel configuration staged by the builder before the app is built.
@@ -207,7 +206,7 @@ impl AdminStaging {
     pub fn validate(&self) -> Result<(), BuildError> {
         if !self.enabled {
             if !self.declared_routes.is_empty() {
-                return Err(BuildError::validation(crate::translation::t(
+                return Err(BuildError::validation(t(
                     runique_i18n::keys::framework::build::error::ADMIN_ROUTES_WITHOUT_ADMIN,
                 )));
             }
@@ -234,108 +233,16 @@ impl AdminStaging {
         if admin_prefix.contains('{') {
             report.add(CheckError::new(
                 "AdminPanel",
-                crate::translation::tf(
+                tf(
                     runique_i18n::keys::framework::build::error::ADMIN_PREFIX_PARAMETER,
                     &[&admin_prefix],
                 ),
             ));
         }
 
-        let langs = self.site.site_langs.as_deref();
         for (index, route) in self.declared_routes.iter().enumerate() {
-            if self.site.model(&route.model_key).is_none() {
-                report.add(CheckError::new(
-                    "AdminPanel",
-                    crate::translation::tf(
-                        runique_i18n::keys::framework::build::error::ADMIN_ROUTE_UNKNOWN_MODEL,
-                        &[route.path.to_string(), route.model_key.to_string()],
-                    ),
-                ));
-            }
-            if !route.path.starts_with('/')
-                || (route.path != "/" && route.path.ends_with('/'))
-                || (route.overrides == AdminView::Detail
-                    && !detail_params_are_filled(&route.path, langs))
-            {
-                report.add(CheckError::new(
-                    "AdminPanel",
-                    crate::translation::tf(
-                        if route.overrides == AdminView::Detail {
-                            runique_i18n::keys::framework::build::error::ADMIN_ROUTE_DETAIL_NOT_ABSOLUTE
-                        } else {
-                            runique_i18n::keys::framework::build::error::ADMIN_ROUTE_NOT_ABSOLUTE
-                        },
-                        &[&route.path],
-                    ),
-                ));
-            }
-            if self
-                .public_route_paths
-                .iter()
-                .any(|path| paths_overlap(path, &route.path, langs))
-            {
-                report.add(CheckError::new(
-                    "AdminPanel",
-                    crate::translation::tf(
-                        runique_i18n::keys::framework::build::error::ADMIN_ROUTE_OVERLAPS_PUBLIC,
-                        &[&route.path],
-                    ),
-                ));
-            }
-            if route.path == admin_prefix || route.path.starts_with(&format!("{admin_prefix}/")) {
-                report.add(CheckError::new(
-                    "AdminPanel",
-                    crate::translation::tf(
-                        runique_i18n::keys::framework::build::error::ADMIN_ROUTE_OVERLAPS_ADMIN,
-                        &[&route.path],
-                    ),
-                ));
-            }
-            if self
-                .declared_routes
-                .iter()
-                .take(index)
-                .any(|previous| paths_overlap(&previous.path, &route.path, langs))
-            {
-                report.add(CheckError::new(
-                    "AdminPanel",
-                    crate::translation::tf(
-                        runique_i18n::keys::framework::build::error::ADMIN_ROUTE_TWICE,
-                        &[&route.path],
-                    ),
-                ));
-            }
-            // `Standalone` replaces nothing: any number of them per model.
-            if route.overrides != AdminView::Standalone
-                && self.declared_routes.iter().take(index).any(|previous| {
-                    previous.model_key == route.model_key && previous.overrides == route.overrides
-                })
-            {
-                report.add(CheckError::new(
-                    "AdminPanel",
-                    crate::translation::tf(
-                        runique_i18n::keys::framework::build::error::ADMIN_VIEW_OVERRIDDEN_TWICE,
-                        &[
-                            format!("{:?}", route.overrides),
-                            route.model_key.to_string(),
-                        ],
-                    ),
-                ));
-            }
-
-            if self
-                .declared_routes
-                .iter()
-                .take(index)
-                .any(|previous| previous.name == route.name)
-            {
-                report.add(CheckError::new(
-                    "AdminPanel",
-                    crate::translation::tf(
-                        runique_i18n::keys::framework::build::error::ADMIN_ROUTE_NAME_TWICE,
-                        &[&route.name],
-                    ),
-                ));
+            for message in self.route_errors(route, &self.declared_routes[..index], &admin_prefix) {
+                report.add(CheckError::new("AdminPanel", message));
             }
         }
         for error in self.site.check() {
@@ -349,63 +256,120 @@ impl AdminStaging {
         Ok(())
     }
 
+    /// What is wrong with a route of `urlpatterns!`, `previous` being those
+    /// declared before it.
+    fn route_errors(
+        &self,
+        route: &DeclaredAdminRoute,
+        previous: &[DeclaredAdminRoute],
+        admin_prefix: &str,
+    ) -> Vec<String> {
+        use runique_i18n::keys::framework::build::error;
+
+        let langs = self.site.site_langs.as_deref();
+        let mut errors = Vec::new();
+        if self.site.model(&route.model_key).is_none() {
+            errors.push(tf(
+                error::ADMIN_ROUTE_UNKNOWN_MODEL,
+                &[route.path.to_string(), route.model_key.to_string()],
+            ));
+        }
+        if !route.path.starts_with('/')
+            || (route.path != "/" && route.path.ends_with('/'))
+            || (route.overrides == AdminView::Detail
+                && !detail_params_are_filled(&route.path, langs))
+        {
+            errors.push(tf(
+                if route.overrides == AdminView::Detail {
+                    error::ADMIN_ROUTE_DETAIL_NOT_ABSOLUTE
+                } else {
+                    error::ADMIN_ROUTE_NOT_ABSOLUTE
+                },
+                &[&route.path],
+            ));
+        }
+        if self
+            .public_route_paths
+            .iter()
+            .any(|path| paths_overlap(path, &route.path, langs))
+        {
+            errors.push(tf(error::ADMIN_ROUTE_OVERLAPS_PUBLIC, &[&route.path]));
+        }
+        if route.path == admin_prefix || route.path.starts_with(&format!("{admin_prefix}/")) {
+            errors.push(tf(error::ADMIN_ROUTE_OVERLAPS_ADMIN, &[&route.path]));
+        }
+        if previous
+            .iter()
+            .any(|other| paths_overlap(&other.path, &route.path, langs))
+        {
+            errors.push(tf(error::ADMIN_ROUTE_TWICE, &[&route.path]));
+        }
+        // `Standalone` replaces nothing: any number of them per model.
+        if route.overrides != AdminView::Standalone
+            && previous.iter().any(|other| {
+                other.model_key == route.model_key && other.overrides == route.overrides
+            })
+        {
+            errors.push(tf(
+                error::ADMIN_VIEW_OVERRIDDEN_TWICE,
+                &[
+                    format!("{:?}", route.overrides),
+                    route.model_key.to_string(),
+                ],
+            ));
+        }
+        if previous.iter().any(|other| other.name == route.name) {
+            errors.push(tf(error::ADMIN_ROUTE_NAME_TWICE, &[&route.name]));
+        }
+        errors
+    }
+
     /// Returns `true` if the admin is disabled, or enabled with a non-empty
     /// route prefix configured.
     /// What the admin serves, written once at boot on the `builder.registry`
     /// channel. Two findings are never silent: a sign-in page without any
     /// limit on password attempts, and list options no page shows yet.
     pub(crate) fn log_boot(&self, dev: bool) {
-        let level = crate::log::log_level!(builder.registry);
-        if let Some(level) = level {
-            crate::runique_log!(
-                level,
-                prefix = %self.public_prefix(),
-                models = self.site.models().count(),
-                page_size = self.config.page_size,
-                filter_size = self.config.filter_size,
-                search_max_len = self.config.search_max_len,
-                robots_txt = self.robots_txt,
-                sitemap = ?self.sitemap_url,
-                "{}",
-                t(runique_i18n::keys::admin::log::BOOT_ADMIN)
+        if crate::log::log_level!(builder.registry).is_some() {
+            crate::log::builder::admin_served(
+                self.public_prefix(),
+                self.site.models().count(),
+                self.config.page_size,
+                self.config.filter_size,
+                self.config.search_max_len,
+                self.robots_txt,
+                &self.sitemap_url,
             );
             for model in self.site.models() {
                 let summary = model.boot_summary();
-                crate::runique_log!(
-                    level,
-                    key = model.key(),
-                    title = %model.title(),
-                    display = summary.display,
-                    filters = summary.filters,
-                    actions = summary.actions,
-                    form_fields = summary.form_fields,
-                    "{}", t(runique_i18n::keys::admin::log::BOOT_MODEL)
+                crate::log::builder::model_served(
+                    model.key(),
+                    &model.title(),
+                    summary.display,
+                    summary.filters,
+                    summary.actions,
+                    summary.form_fields,
                 );
             }
             for route in &self.declared_routes {
-                crate::runique_log!(
-                    level,
-                    path = %route.path,
-                    name = %route.name,
-                    model = %route.model_key,
-                    overrides = ?route.overrides,
-                    "{}", t(runique_i18n::keys::admin::log::BOOT_ROUTE)
+                crate::log::builder::admin_route_declared(
+                    &route.path,
+                    &route.name,
+                    &route.model_key,
+                    route.overrides,
                 );
             }
         }
 
-        let warn = level.unwrap_or(Level::WARN);
         if !dev && self.config.login_guard.is_none() && self.config.rate_limiter.is_none() {
-            crate::runique_log!(warn, "{}", t(runique_i18n::keys::admin::log::BOOT_NO_GUARD));
+            crate::log::builder::sign_in_without_limit();
         }
         for model in self.site.project_models() {
             let without_effect = model.boot_summary().without_effect;
             if !without_effect.is_empty() {
-                crate::runique_log!(
-                    warn,
-                    key = model.key(),
-                    options = %without_effect.join(", "),
-                    "{}", t(runique_i18n::keys::admin::log::BOOT_OPTIONS_WITHOUT_EFFECT)
+                crate::log::builder::list_options_without_effect(
+                    model.key(),
+                    without_effect.join(", "),
                 );
             }
         }

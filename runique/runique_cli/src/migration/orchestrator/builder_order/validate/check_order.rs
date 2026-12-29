@@ -1,7 +1,7 @@
 //! The order checked: the destructive changes, the names, the indexes.
 use super::{
-    super::*, Followed, destructive::SortDestructive, key_targets::key_targets,
-    not_indexed::not_indexed, postgres_only::postgres_only,
+    super::*, Followed, destructive::SortDestructive, index_support::index_support,
+    key_targets::key_targets, not_indexed::not_indexed, postgres_only::postgres_only,
 };
 
 /// The plan, once the developer chose and it holds: the files of the run,
@@ -38,6 +38,7 @@ impl TreatOrder {
             .filter(|schema| changed.contains(&schema.table_name.as_str()));
         if let Some(engine) = orchestrator.engine() {
             postgres_only(tables.clone(), &engine)?;
+            index_support(tables.clone(), &engine)?;
             not_indexed(tables, &engine)?;
         }
         Ok(ValidateOrder {

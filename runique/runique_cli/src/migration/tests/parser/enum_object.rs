@@ -23,6 +23,7 @@ fn table(name: &str, columns: Vec<ParsedColumn>) -> ParsedSchema {
         columns,
         foreign_keys: vec![],
         indexes: vec![],
+        extensions: Vec::new(),
     }
 }
 

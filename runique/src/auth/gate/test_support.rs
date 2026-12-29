@@ -2,7 +2,7 @@
 //! an opened `Authorized::new`.
 
 /// A `notes` table with an owner column, `eihwaz_users` with one account per
-/// rank: superuser `pk(30)`, lambda `pk(31)`, dirigeant `pk(32)`, admin
+/// rank: superuser `pk(30)`, member `pk(31)`, director `pk(32)`, admin
 /// `pk(33)`. Notes: 1 owned by `pk(10)`, 2 owned by `pk(20)`, 3 without owner.
 #[cfg(feature = "sqlite")]
 pub(crate) mod fixtures {
@@ -55,21 +55,25 @@ pub(crate) mod fixtures {
         const KEY: &'static str = "notes";
         type Form = NoteForm;
         const OWNER: Option<note::Column> = Some(note::Column::OwnerId);
-        fn schema() -> crate::schema::ModelSchema {
-            crate::schema::ModelSchema::new("Note")
-                .table_name("notes")
-                .primary_key(
-                    crate::schema::PrimaryKeyDef::new("id")
-                        .i32()
-                        .auto_increment(),
-                )
-                .column(
-                    crate::schema::ColumnDef::new("owner_id")
-                        .integer()
-                        .nullable(),
-                )
-                .build()
-                .unwrap()
+        fn schema() -> &'static crate::schema::ModelSchema {
+            static SCHEMA: std::sync::LazyLock<crate::schema::ModelSchema> =
+                std::sync::LazyLock::new(|| {
+                    crate::schema::ModelSchema::new("Note")
+                        .table_name("notes")
+                        .primary_key(
+                            crate::schema::PrimaryKeyDef::new("id")
+                                .i32()
+                                .auto_increment(),
+                        )
+                        .column(
+                            crate::schema::ColumnDef::new("owner_id")
+                                .integer()
+                                .nullable(),
+                        )
+                        .build()
+                        .unwrap()
+                });
+            &SCHEMA
         }
     }
 
@@ -104,8 +108,8 @@ pub(crate) mod fixtures {
             .await
             .unwrap();
         }
-        // (superuser, dirigeant, admin)
-        for (id, name, (su, dirigeant, admin)) in [
+        // (superuser, director, admin)
+        for (id, name, (su, director, admin)) in [
             (pk(30), "crawler", (true, false, false)),
             (pk(31), "member", (false, false, false)),
             (pk(32), "boss", (false, true, false)),
@@ -117,7 +121,7 @@ pub(crate) mod fixtures {
                 email: Set(format!("{name}@example.com")),
                 password: Set("x".into()),
                 is_active: Set(false),
-                is_dirigeant: Set(dirigeant),
+                is_director: Set(director),
                 is_admin: Set(admin),
                 is_superuser: Set(su),
                 ..Default::default()
@@ -131,17 +135,17 @@ pub(crate) mod fixtures {
 
     /// A staff member whose only group grants `rights` on `resource`, every
     /// column of the fixtures' tables ticked: a table-level test reads as it
-    /// always did, a column test sets its own `colonnes`.
+    /// always did, a column test sets its own `columns`.
     pub(crate) fn staff(id: Pk, resource: &str, rights: [bool; 7]) -> CurrentUser {
         use sea_orm::{IdenStatic, Iterable};
 
-        use crate::auth::permissions::{ColumnRight, Groupe, Permission};
+        use crate::auth::permissions::{ColumnRight, Group, Permission};
         let [c, r, ro, u, d, uo, dw] = rights;
-        let colonnes = note::Column::iter()
+        let columns = note::Column::iter()
             .map(|col| col.as_str())
             .chain(crate::auth::user::Column::iter().map(|col| col.as_str()))
             .map(|name| ColumnRight {
-                colonne: name.into(),
+                column_name: name.into(),
                 can_read: true,
                 can_create: true,
                 can_update: true,
@@ -150,10 +154,10 @@ pub(crate) mod fixtures {
         CurrentUser {
             id,
             username: "staff".into(),
-            rang: crate::auth::permissions::rank::Rang::Lambda,
-            groupes: vec![Groupe {
+            rank: crate::auth::permissions::rank::Rank::Member,
+            groups: vec![Group {
                 id: 0,
-                nom: "g".into(),
+                name: "g".into(),
                 is_staff: true,
                 permissions: vec![Permission {
                     resource_key: resource.into(),
@@ -164,17 +168,17 @@ pub(crate) mod fixtures {
                     can_delete: d,
                     can_update_own: uo,
                     can_delete_own: dw,
-                    colonnes,
+                    columns,
                 }],
             }],
-            droits: Vec::new(),
+            rights: Vec::new(),
         }
     }
 
     /// `db()` with the groups' tables, every account active, and group 1
-    /// "g" answered for by `responsable`.
+    /// "g" answered for by `manager`.
     #[cfg(feature = "admin")]
-    pub(crate) async fn groups_db(responsable: Pk) -> ADb {
+    pub(crate) async fn groups_db(manager: Pk) -> ADb {
         use crate::auth::permissions::{group, group_rights, user_groups};
         let db = db().await;
         let schema = Schema::new(sea_orm::DatabaseBackend::Sqlite);
@@ -193,10 +197,10 @@ pub(crate) mod fixtures {
             .unwrap();
         group::ActiveModel {
             id: Set(1),
-            nom: Set("g".into()),
+            name: Set("g".into()),
             is_staff: Set(true),
-            responsable_id: Set(responsable),
-            repris_par: Set(None),
+            manager_id: Set(manager),
+            taken_back_by: Set(None),
             is_active: Set(true),
         }
         .insert(&db)
@@ -207,32 +211,32 @@ pub(crate) mod fixtures {
 
     /// Who answers for group 1 of `groups_db`.
     #[cfg(feature = "admin")]
-    pub(crate) async fn responsable(db: &ADb) -> Pk {
+    pub(crate) async fn manager(db: &ADb) -> Pk {
         use sea_orm::EntityTrait;
         crate::auth::permissions::group::Entity::find_by_id(1)
             .one(db)
             .await
             .unwrap()
             .unwrap()
-            .responsable_id
+            .manager_id
     }
 
-    /// Account `pk(n)` as the base stores it, its three flags those of `rang`.
+    /// Account `pk(n)` as the base stores it, its three flags those of `rank`.
     #[cfg(feature = "admin")]
     pub(crate) fn account(
         n: u8,
-        rang: crate::auth::permissions::rank::Rang,
+        rank: crate::auth::permissions::rank::Rank,
     ) -> crate::auth::user::Model {
-        use crate::auth::permissions::rank::Rang;
+        use crate::auth::permissions::rank::Rank;
         crate::auth::user::Model {
             id: pk(n),
             username: format!("u{n}"),
             email: format!("u{n}@example.com"),
             password: "x".into(),
             is_active: true,
-            is_dirigeant: rang == Rang::Dirigeant,
-            is_admin: rang == Rang::Admin,
-            is_superuser: rang == Rang::Superuser,
+            is_director: rank == Rank::Director,
+            is_admin: rank == Rank::Admin,
+            is_superuser: rank == Rank::Superuser,
             created_at: None,
             updated_at: None,
             activated_at: None,
@@ -240,14 +244,14 @@ pub(crate) mod fixtures {
         }
     }
 
-    /// Account `pk(n)` as signed in with rank `rang`, no group of its own.
-    pub(crate) fn as_rank(n: u8, rang: crate::auth::permissions::rank::Rang) -> CurrentUser {
+    /// Account `pk(n)` as signed in with rank `rank`, no group of its own.
+    pub(crate) fn as_rank(n: u8, rank: crate::auth::permissions::rank::Rank) -> CurrentUser {
         CurrentUser {
             id: pk(n),
             username: format!("u{n}"),
-            rang,
-            groupes: Vec::new(),
-            droits: Vec::new(),
+            rank,
+            groups: Vec::new(),
+            rights: Vec::new(),
         }
     }
 }

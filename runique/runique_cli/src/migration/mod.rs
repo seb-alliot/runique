@@ -60,6 +60,7 @@ pub use data::{
     enum_column::update::UpdateEnumColumn,
     enum_type::{create::CreateEnumType, delete::DeleteEnumType, rename::RenameEnumType},
     enum_value::{create::CreateEnumValue, delete::DeleteEnumValue, rename::RenameEnumValue},
+    extension::create::CreateExtension,
     index::{create::CreateIndex, delete::DeleteIndex, rename::RenameIndex},
     key::{
         create::{CreateKey, place::cycle_keys},

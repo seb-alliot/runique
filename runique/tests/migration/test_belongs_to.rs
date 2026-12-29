@@ -115,8 +115,8 @@ fn a_belongs_to_may_go_through_the_primary_key() {
     assert_eq!(schema.foreign_keys[0].to_column, "code");
 
     // The key is the shelf's: the database counts none.
-    assert!(!schema.primary_key.unwrap().auto_increment);
-    assert!(shelf::schema().primary_key.unwrap().auto_increment);
+    assert!(!schema.primary_key.as_ref().unwrap().auto_increment);
+    assert!(shelf::schema().primary_key.as_ref().unwrap().auto_increment);
 }
 
 // The key of a new row is read from the data, and never made up.

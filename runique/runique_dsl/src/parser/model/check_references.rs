@@ -36,6 +36,9 @@ pub(in crate::parser) fn validate_meta_field_refs(
         for ident in &group.columns {
             check(ident)?;
         }
+        for condition in &group.condition {
+            check(&condition.field)?;
+        }
     }
 
     if let Some(owner) = &m.owner {

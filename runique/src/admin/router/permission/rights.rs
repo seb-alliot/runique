@@ -1,5 +1,5 @@
 //! `GET/POST {admin}/users/{id}/rights`: the grid of an admin's own rights,
-//! ticked by a dirigeant or the superuser, table by table, column by column.
+//! ticked by a director or the superuser, table by table, column by column.
 use std::sync::Arc;
 
 use axum::{
@@ -15,8 +15,10 @@ use crate::{
         builder::{confirm_form::ConfirmForm, registered::AdminError, site::AdminSite},
         constants::form_names,
         router::{
-            context::{Crumb, GroupSelect, ResourceRef, RightsContext, put, put_crumbs},
-            page_context::{chrome, failure, unknown_resource},
+            context::{
+                Crumb, GroupSelect, ResourceRef, RightsContext, insert_page_fields, put_crumbs,
+            },
+            page_context::{failure, insert_shared_context, unknown_resource},
             routes::AdminState,
         },
         template::Page,
@@ -24,13 +26,17 @@ use crate::{
     },
     aliases::{ADb, AppResult, StrMap},
     auth::{
-        constants::resource_key::GROUPES,
+        constants::resource_key::GROUPS,
         gate::{
             Refusal,
-            account::rights_grid::{TableGrant, may_set, set_admin_rights},
+            account::rights_grid::{TableGrant, may_set, may_set_group, set_admin_rights},
             decision::refusal::RefusalReason,
         },
-        permissions::{group::Model, group_rights, rank::Rang},
+        permissions::{
+            group::{self, Model},
+            group_rights,
+            rank::Rank,
+        },
         user::{self, BuiltinUserEntity, current_user::CurrentUser},
     },
     forms::{traits::runique_form::FormAccess, validation_form::ValidationForm},
@@ -63,12 +69,12 @@ fn posted_grid(
 }
 
 /// The message of a grid that wasn't written: the gate's own, else a general
-/// one, the database's text going to the log under `log_key`.
-fn write_refusal(error: DbErr, log_key: &str) -> String {
+/// one, the database's error going to `tell`, which logs it.
+fn write_refusal(error: DbErr, tell: impl FnOnce(&DbErr)) -> String {
     match error {
         DbErr::Custom(message) => message,
         other => {
-            tracing::error!(error = %other, "{}", t(log_key));
+            tell(&other);
             Refusal::new(RefusalReason::WriteFailed).message()
         }
     }
@@ -98,7 +104,7 @@ pub(crate) async fn rights_view(
         return unknown_resource(&resource);
     };
     let not_found = || AdminError::Refused(Refusal::new(RefusalReason::NotFound));
-    if model.key() == GROUPES {
+    if model.key() == GROUPS {
         return group_rights(id, site, admin, user, req).await;
     }
     if !model.is_account_table() {
@@ -125,10 +131,9 @@ pub(crate) async fn rights_view(
             Ok(grants) => set_admin_rights(&user, target, &grants, &req.engine.db)
                 .await
                 .map_err(|error| {
-                    write_refusal(
-                        error,
-                        runique_i18n::keys::admin::log::ADMIN_RIGHTS_GRID_WRITE_FAILED,
-                    )
+                    write_refusal(error, |error| {
+                        crate::log::admin::account_rights_write_failed(error)
+                    })
                 }),
         };
         return Ok(back_to_the_sheet(&req, saved, &back).await);
@@ -143,14 +148,14 @@ pub(crate) async fn rights_view(
         Err(e) => return failure(AdminError::Db(e), &req, &admin).await,
     };
     let form_fields = serde_json::to_value(form.forms()).unwrap_or_default();
-    chrome(&mut req, &admin, &site, &user, key, Page::Rights);
+    insert_shared_context(&mut req, &admin, &site, &user, key, Page::Rights);
     insert_admin_messages(&mut req.context, "rights");
     let list_url = admin.paths.list_of(key);
     put_crumbs(
         &mut req,
         &rights_crumbs(&model.title(), &list_url, &account.username, &back),
     );
-    put(
+    insert_page_fields(
         &mut req,
         &RightsContext {
             resource: ResourceRef::new(key, model.title()),
@@ -179,26 +184,16 @@ pub(super) async fn group_rights(
     user: CurrentUser,
     mut req: Request,
 ) -> AppResult<Response> {
-    use crate::auth::{
-        gate::account::rights_grid::{may_set_group, set_group_rights},
-        permissions::group,
-    };
+    use crate::auth::gate::account::rights_grid::set_group_rights;
     let not_found = || AdminError::Refused(Refusal::new(RefusalReason::NotFound));
     let Ok(group_id) = id.parse::<i32>() else {
         return failure(not_found(), &req, &admin).await;
     };
-    let group = match group::Entity::find_by_id(group_id)
-        .one(&req.engine.db)
-        .await
-    {
-        Ok(Some(group)) => group,
-        Ok(None) => return failure(not_found(), &req, &admin).await,
-        Err(e) => return failure(AdminError::Db(e), &req, &admin).await,
+    let group = match group_to_set(&user, group_id, &req.engine.db).await {
+        Ok(group) => group,
+        Err(refused) => return failure(refused, &req, &admin).await,
     };
-    if may_set_group(&user, &group).is_err() {
-        return failure(not_found(), &req, &admin).await;
-    }
-    let key = GROUPES;
+    let key = GROUPS;
     let back = admin.paths.detail_of(&site, key, &id);
 
     let form = req.form::<ConfirmForm<group::Entity>>(form_names::RIGHTS);
@@ -209,17 +204,16 @@ pub(super) async fn group_rights(
             Ok(grants) => set_group_rights(&user, group_id, &grants, &req.engine.db)
                 .await
                 .map_err(|error| {
-                    write_refusal(
-                        error,
-                        runique_i18n::keys::admin::log::GROUP_RIGHTS_GRID_WRITE_FAILED,
-                    )
+                    write_refusal(error, |error| {
+                        crate::log::admin::group_rights_write_failed(error)
+                    })
                 }),
         };
         return Ok(back_to_the_sheet(&req, saved, &back).await);
     }
 
     let rows = match group_rights::Entity::find()
-        .filter(group_rights::Column::GroupeId.eq(group_id))
+        .filter(group_rights::Column::GroupId.eq(group_id))
         .all(&req.engine.db)
         .await
     {
@@ -230,23 +224,23 @@ pub(super) async fn group_rights(
     // An admin is offered only what he may give: neither a table nor a
     // column he holds no right on shows, not even by its name.
     let mut tables = grid(&site, &rows, true);
-    if user.rang == Rang::Admin {
-        tables = within_holder(tables, &user.droits);
+    if user.rank == Rank::Admin {
+        tables = within_holder(tables, &user.rights);
     }
     let group_choices: Vec<(String, String)> = match managed_groups(&user, &req.engine.db).await {
         Ok(groups) => groups
             .into_iter()
-            .map(|g| (g.id.to_string(), g.nom))
+            .map(|g| (g.id.to_string(), g.name))
             .collect(),
         Err(e) => return failure(AdminError::Db(e), &req, &admin).await,
     };
     let form_fields = serde_json::to_value(form.forms()).unwrap_or_default();
-    chrome(&mut req, &admin, &site, &user, key, Page::Rights);
+    insert_shared_context(&mut req, &admin, &site, &user, key, Page::Rights);
     insert_admin_messages(&mut req.context, "rights");
     let list_url = admin.paths.list_of(key);
     put_crumbs(
         &mut req,
-        &rights_crumbs(&title, &list_url, &group.nom, &back),
+        &rights_crumbs(&title, &list_url, &group.name, &back),
     );
     let group_select = GroupSelect {
         action: admin.paths.group_select.clone(),
@@ -254,7 +248,7 @@ pub(super) async fn group_rights(
         current: id.clone(),
         sheet_url: back.clone(),
     };
-    put(
+    insert_page_fields(
         &mut req,
         &RightsContext {
             resource: ResourceRef::new(key, title),
@@ -263,7 +257,7 @@ pub(super) async fn group_rights(
             list_url,
             form_action: admin.paths.rights_of(key, &id),
             object_id: id,
-            account_name: group.nom,
+            account_name: group.name,
             tables,
             is_group: true,
             group_select: Some(group_select),
@@ -274,12 +268,25 @@ pub(super) async fn group_rights(
     req.render(Page::Rights.template())
 }
 
+/// The group `id`, when `user` may set its rights. One he may not set is
+/// refused like a missing one.
+async fn group_to_set(user: &CurrentUser, id: i32, db: &ADb) -> Result<Model, AdminError> {
+    let not_found = || AdminError::Refused(Refusal::new(RefusalReason::NotFound));
+    let group = group::Entity::find_by_id(id)
+        .one(db)
+        .await
+        .map_err(AdminError::Db)?
+        .ok_or_else(not_found)?;
+    may_set_group(user, &group).map_err(|_| not_found())?;
+    Ok(group)
+}
+
 /// The groups `user` may set, by name (see the gate's `managed_groups`).
 pub(crate) async fn managed_groups(user: &CurrentUser, db: &ADb) -> Result<Vec<Model>, DbErr> {
     crate::auth::gate::account::membership::managed_groups(user, db).await
 }
 
-/// `GET {admin}/groupes/rights?groupe={id}`: the group picked in the rights
+/// `GET {admin}/groups/rights?group={id}`: the group picked in the rights
 /// page's selector. Changes nothing: it sends to that group's grid, which the
 /// gate checks again; a group the account may not set is refused like a
 /// missing one, so its existence tells nothing.
@@ -289,11 +296,10 @@ pub(crate) async fn group_select_view(
     Query(params): Query<StrMap>,
     req: Request,
 ) -> AppResult<Response> {
-    use crate::auth::{gate::account::rights_grid::may_set_group, permissions::group};
     let not_found = || AdminError::Refused(Refusal::new(RefusalReason::NotFound));
     // Without a group, the first one the account may set, by name: the
     // list's "rights" shortcut.
-    let group_id = match params.get("groupe") {
+    let group_id = match params.get("group") {
         Some(id) => match id.parse::<i32>() {
             Ok(id) => id,
             Err(_) => return failure(not_found(), &req, &admin).await,
@@ -306,17 +312,9 @@ pub(crate) async fn group_select_view(
             Err(e) => return failure(AdminError::Db(e), &req, &admin).await,
         },
     };
-    let group = match group::Entity::find_by_id(group_id)
-        .one(&req.engine.db)
-        .await
-    {
-        Ok(Some(group)) => group,
-        Ok(None) => return failure(not_found(), &req, &admin).await,
-        Err(e) => return failure(AdminError::Db(e), &req, &admin).await,
-    };
-    if may_set_group(&user, &group).is_err() {
-        return failure(not_found(), &req, &admin).await;
+    if let Err(refused) = group_to_set(&user, group_id, &req.engine.db).await {
+        return failure(refused, &req, &admin).await;
     }
-    let url = admin.paths.rights_of(GROUPES, &group_id.to_string());
+    let url = admin.paths.rights_of(GROUPS, &group_id.to_string());
     Ok(Redirect::to(&url).into_response())
 }

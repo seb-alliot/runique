@@ -58,6 +58,7 @@ pub(super) fn schema(table: &str, fks: &[&str]) -> ParsedSchema {
             })
             .collect(),
         indexes: vec![],
+        extensions: Vec::new(),
     }
 }
 

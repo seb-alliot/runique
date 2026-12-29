@@ -50,37 +50,19 @@ impl FormValidator {
         fields: &mut FieldsMap,
         global_errors: &[String],
     ) -> Result<bool, ValidationError> {
-        let log_validate = crate::log::log_level!(forms.validate);
         let mut is_all_valid = true;
 
         for field in fields.values_mut() {
             // Each field checks `required` itself, with its own message.
             let valid = field.validate().await;
-            if let Some(level) = log_validate {
-                crate::runique_log!(
-                    level,
-                    field = %field.name(),
-                    valid = valid,
-                    error = ?field.error(),
-                    "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::VALIDATE));
-            }
+            crate::log::forms::field_validated(field.name(), valid, field.error());
             if !valid {
                 is_all_valid = false;
             }
         }
 
         let result = is_all_valid && global_errors.is_empty();
-        if let Some(level) = log_validate {
-            crate::runique_log!(
-                level,
-                ok = result,
-                global_errors = global_errors.len(),
-                "{}",
-                crate::translation::t(
-                    runique_i18n::keys::framework::forms::log::VALIDATE_FIELDS_RESULT
-                )
-            );
-        }
+        crate::log::forms::form_validated(result, global_errors.len());
 
         if !result {
             if !global_errors.is_empty() {

@@ -198,7 +198,7 @@ async fn written<F: RuniqueForm + FormEntity>(
     let Err(err) = result else {
         return Ok(form);
     };
-    tracing::warn!(error = %err, "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::FORM_WRITE_FAILED));
+    crate::log::forms::form_write_failed(&err);
     let forms = form.forms_mut();
     // A refusal before the write (unreadable key, refused column) never went
     // through the upload's own rollback: the field would keep the destination

@@ -12,9 +12,9 @@ use crate::{
     table_runique::create_eihwaz_history_table,
 };
 
-/// A database of this test's own, with the superuser 30, the dirigeants 32
+/// A database of this test's own, with the superuser 30, the directors 32
 /// and 34 and the admin 33. `None` when `key` isn't set: not asked for.
-async fn two_dirigeants(key: &str) -> Option<ADb> {
+async fn two_directors(key: &str) -> Option<ADb> {
     let Some(shared) = db_isolation::isolated_url(key).await else {
         eprintln!("SKIPPED: {key} is not set");
         return None;
@@ -41,10 +41,10 @@ async fn two_dirigeants(key: &str) -> Option<ADb> {
         conn.execute(&table).await.unwrap();
     }
     for row in [
-        account(30, Rang::Superuser),
-        account(32, Rang::Dirigeant),
-        account(33, Rang::Admin),
-        account(34, Rang::Dirigeant),
+        account(30, Rank::Superuser),
+        account(32, Rank::Director),
+        account(33, Rank::Admin),
+        account(34, Rank::Director),
     ] {
         row.into_active_model()
             .reset_all()
@@ -55,9 +55,9 @@ async fn two_dirigeants(key: &str) -> Option<ADb> {
     Some(ADb::from_connection(conn))
 }
 
-async fn active_dirigeants(db: &ADb) -> usize {
+async fn active_directors(db: &ADb) -> usize {
     user::Entity::find()
-        .filter(Column::IsDirigeant.eq(true))
+        .filter(Column::IsDirector.eq(true))
         .filter(Column::IsActive.eq(true))
         .all(db)
         .await
@@ -65,34 +65,34 @@ async fn active_dirigeants(db: &ADb) -> usize {
         .len()
 }
 
-/// Each change counts on the dirigeant the other takes away: one of the
+/// Each change counts on the director the other takes away: one of the
 /// two is refused, whichever comes first, whatever the path.
-async fn one_dirigeant_stays(key: &str) {
-    let Some(db) = two_dirigeants(key).await else {
+async fn one_director_stays(key: &str) {
+    let Some(db) = two_directors(key).await else {
         return;
     };
-    let su = as_rank(30, Rang::Superuser);
+    let su = as_rank(30, Rank::Superuser);
     let (first, second) = ([pk(32)], [pk(34)]);
     let off = BulkChange::<user::Entity>::Set(Column::IsActive, Value::from(false));
     for round in 0..10 {
         let (a, b) = if round % 2 == 0 {
             tokio::join!(
-                set_rank(&su, &first, Rang::Lambda, &db),
-                set_rank(&su, &second, Rang::Lambda, &db),
+                set_rank(&su, &first, Rank::Member, &db),
+                set_rank(&su, &second, Rank::Member, &db),
             )
         } else {
             tokio::join!(
-                set_rank(&su, &first, Rang::Lambda, &db),
+                set_rank(&su, &first, Rank::Member, &db),
                 bulk_as::<user::Entity>(&su, &second, &off, &db),
             )
         };
         assert_eq!(
-            (a.is_ok() ^ b.is_ok(), active_dirigeants(&db).await),
+            (a.is_ok() ^ b.is_ok(), active_directors(&db).await),
             (true, 1),
             "round {round}: {a:?} / {b:?}"
         );
         user::Entity::update_many()
-            .col_expr(Column::IsDirigeant, Expr::value(true))
+            .col_expr(Column::IsDirector, Expr::value(true))
             .col_expr(Column::IsActive, Expr::value(true))
             .filter(Column::Id.is_in([pk(32), pk(34)]))
             .exec(&db)
@@ -103,12 +103,12 @@ async fn one_dirigeant_stays(key: &str) {
 
 #[cfg(feature = "postgres")]
 #[tokio::test]
-async fn one_dirigeant_stays_on_postgres() {
-    one_dirigeant_stays("DATABASE_URL_PG").await;
+async fn one_director_stays_on_postgres() {
+    one_director_stays("DATABASE_URL_PG").await;
 }
 
 #[cfg(feature = "mysql")]
 #[tokio::test]
-async fn one_dirigeant_stays_on_mysql() {
-    one_dirigeant_stays("DATABASE_URL_MYSQL").await;
+async fn one_director_stays_on_mysql() {
+    one_director_stays("DATABASE_URL_MYSQL").await;
 }

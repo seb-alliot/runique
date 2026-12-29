@@ -1,8 +1,6 @@
 //! CORS configuration passed via closure to the builder.
 use serde::{Deserialize, Serialize};
 
-use crate::translation::t;
-
 /// CORS configuration passed via closure to `.with_cors(|c| { ... })`.
 ///
 /// Disabled by default: configure origins explicitly.
@@ -61,13 +59,6 @@ impl CorsConfig {
 
     /// Says what is allowed, once at startup (`middleware.cors`).
     pub(crate) fn log_active(&self) {
-        if let Some(level) = crate::log::log_level!(middleware.cors) {
-            crate::runique_log!(
-                level,
-                origins = %self.origins.join(", "),
-                credentials = self.allow_credentials,
-                "{}", t(runique_i18n::keys::framework::middleware::log::CORS_ACTIVE)
-            );
-        }
+        crate::log::middleware::cors_active(self.origins.join(", "), self.allow_credentials);
     }
 }

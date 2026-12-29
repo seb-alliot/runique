@@ -31,7 +31,9 @@
     "flash_insert": "将闪现消息写入会话",
     "flash_remove": "从会话中移除闪现消息",
     "close_session_inactive_account": "关闭已删除或未激活账户的会话，或已过时的会话",
-    "close_session_cannot_sign_in": "关闭已不能再登录的账户的会话"
+    "close_session_cannot_sign_in": "关闭已不能再登录的账户的会话",
+    "session_id_unavailable": "保存后无法取得会话 ID — 会话不会写入数据库",
+    "cycle_session_id": "更新会话 ID（防止会话固定攻击）"
   },
   "error": {
     "encrypt_failed": "无法加密会话数据",

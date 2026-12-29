@@ -454,7 +454,7 @@ fn admin_and_templates_keep_their_levels_and_the_rest() {
 // `dev()` follows `RUNIQUE_ENV` as this process read it: every category
 // at DEBUG in development, the configuration untouched otherwise. The
 // test checks the side the process is on; the other side is the one of
-// `tests/log_subscriber_prod.rs` and `log_subscriber_dev.rs`, one process each.
+// `tests/log/log_subscriber_prod.rs` and `log_subscriber_dev.rs`, one process each.
 #[test]
 fn dev_turns_the_categories_on_only_in_development() {
     use tracing::Level;
@@ -563,4 +563,36 @@ fn log_outputs_describe_themselves() {
     assert_eq!(format!("{:?}", LogOutput::Stdout), "Stdout");
     let file = format!("{:?}", LogOutput::file("logs/app.log"));
     assert!(file.contains("logs/app.log"), "{file}");
+}
+
+#[test]
+#[serial_test::serial]
+fn a_sink_gets_the_place_that_asked_for_a_line_of_runique() {
+    use std::sync::Mutex;
+
+    #[derive(Clone, Default)]
+    struct Capture(Arc<Mutex<Vec<(String, String, bool)>>>);
+    impl LogSink for Capture {
+        fn log(&self, record: &LogRecord<'_>) {
+            self.0.lock().unwrap().push((
+                record.target.to_string(),
+                record.file.unwrap_or_default().to_string(),
+                record.line.is_some() && record.fields.iter().all(|(name, _)| *name != "at"),
+            ));
+        }
+    }
+
+    reset_log_for_test();
+    let seen = Capture::default();
+    let (layers, _guards) = RuniqueLog::build_layers(vec![LogOutput::sink(seen.clone())]);
+    let subscriber = tracing_subscriber::registry().with(layers);
+    tracing::subscriber::with_default(subscriber, || {
+        crate::log::errors::not_found();
+    });
+
+    let lines = seen.0.lock().unwrap();
+    let (target, file, placed) = &lines[0];
+    assert_eq!(target, "runique::log::errors");
+    assert!(file.ends_with(file!()), "{file}");
+    assert!(placed);
 }

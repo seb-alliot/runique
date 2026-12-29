@@ -7,8 +7,7 @@ use tracing::Level;
 use tracing_test::traced_test;
 
 use super::{
-    CleaningMemoryStore, DATA_ENTRY_SIZE, MAX_SESSION_RECORD_SIZE, STORED_RECORD_SIZE,
-    estimate_size,
+    CleaningMemoryStore, DATA_ENTRY_SIZE, MAX_SESSION_RECORD_SIZE, STORED_RECORD_SIZE, data_as_json,
 };
 use crate::{
     log::{RuniqueLog, log_init, reset_log_for_test},
@@ -36,6 +35,10 @@ fn record(secs_from_now: i64) -> Record {
         data: Default::default(),
         expiry_date: OffsetDateTime::now_utc() + TimeDuration::seconds(secs_from_now),
     }
+}
+
+fn estimate_size(record: &Record) -> usize {
+    super::estimate_size(record, data_as_json(record).as_deref())
 }
 
 /// The estimated size of a record whose one value is empty: the stored
@@ -163,7 +166,7 @@ mod evict {
     use super::*;
 
     async fn cached(store: &CleaningMemoryStore, record: &Record) {
-        store.keep(record, estimate_size(record));
+        store.store_record(record, estimate_size(record));
     }
 
     /// `(same expiry, same data)` of the record offered to `evict_if_unchanged`
@@ -215,5 +218,73 @@ mod evict {
             store.size_bytes.load(Ordering::Relaxed),
             estimate_size(&kept)
         );
+    }
+}
+
+/// When a signed-in session goes back to the database: `saved_for` answers
+/// `Some` for a record that can be stored without a write.
+#[cfg(feature = "orm")]
+mod saved_for {
+    use super::{super::Kept, *};
+
+    fn kept(record: &Record) -> Kept {
+        let mut kept = Kept::new(record.clone(), 0);
+        kept.saved_until = Some(record.expiry_date);
+        kept
+    }
+
+    fn later(record: &Record, by: TimeDuration) -> Record {
+        let mut later = record.clone();
+        later.expiry_date += by;
+        later
+    }
+
+    #[test]
+    fn an_expiry_less_than_a_minute_ahead_needs_no_write() {
+        let stored = record(3600);
+        let kept = kept(&stored);
+        for seconds in [0, 1, 59] {
+            let next = later(&stored, TimeDuration::seconds(seconds));
+            assert_eq!(kept.saved_for(&next), Some(stored.expiry_date), "{seconds}");
+        }
+        for seconds in [60, 61, 600] {
+            let next = later(&stored, TimeDuration::seconds(seconds));
+            assert_eq!(kept.saved_for(&next), None, "{seconds}");
+        }
+    }
+
+    #[test]
+    fn a_shorter_expiry_is_written() {
+        let stored = record(3600);
+        let sooner = later(&stored, TimeDuration::seconds(-1));
+        assert_eq!(kept(&stored).saved_for(&sooner), None);
+    }
+
+    #[test]
+    fn changed_data_is_written() {
+        let stored = record(3600);
+        let mut changed = stored.clone();
+        changed.data.insert("a".to_string(), serde_json::json!(1));
+        assert_eq!(kept(&stored).saved_for(&changed), None);
+    }
+
+    #[test]
+    fn a_short_session_is_written_before_it_ends_in_the_database() {
+        let stored = record(40);
+        let kept = kept(&stored);
+        assert!(
+            kept.saved_for(&later(&stored, TimeDuration::seconds(1)))
+                .is_some()
+        );
+        assert!(
+            kept.saved_for(&later(&stored, TimeDuration::seconds(5)))
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn a_record_the_database_does_not_hold_is_written() {
+        let stored = record(3600);
+        assert_eq!(Kept::new(stored.clone(), 0).saved_for(&stored), None);
     }
 }

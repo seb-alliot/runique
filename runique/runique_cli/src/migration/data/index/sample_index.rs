@@ -15,5 +15,6 @@ pub(crate) fn sample_index_on(
         name: name.into(),
         columns: columns.iter().map(|c| c.to_string()).collect(),
         unique,
+        ..crate::migration::types::ParsedIndex::default()
     }
 }

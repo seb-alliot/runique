@@ -9,7 +9,6 @@ use crate::{
     atomic::remove,
     config::static_files::resolve_media_root,
     forms::{form::Forms, traits::form_field::FormField},
-    log::TraceResult,
 };
 
 /// Whether `path` is a file `parse_multipart` staged for this kind of request:
@@ -43,7 +42,7 @@ pub(crate) async fn cleanup_files(files: &[String]) {
         if let Err(e) = tokio::fs::remove_file(path).await
             && e.kind() != ErrorKind::NotFound
         {
-            tracing::warn!(path = %path, error = %e, "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::CLEANUP_FILES_REMOVE_FAILED));
+            crate::log::forms::file_not_removed(path, &e);
         }
     }
 }
@@ -133,9 +132,8 @@ pub(super) async fn remove_replaced(previous: &str) {
         .await
         .is_ok_and(|metadata| metadata.file_type().is_file());
     if regular {
-        remove(&path).trace(
-            crate::log::log_level!(forms.finalize),
-            runique_i18n::keys::framework::forms::log::REMOVE_REPLACED,
-        );
+        remove(&path)
+            .inspect_err(|error| crate::log::forms::replaced_file_not_removed(error))
+            .ok();
     }
 }

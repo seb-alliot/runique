@@ -27,6 +27,7 @@ fn fk_round_trip_is_stable() {
             name: None,
         }],
         indexes: vec![],
+        extensions: Vec::new(),
     };
     let snapshot = generate_snapshot_file(&schema);
     let reparsed = parse_seaorm_source(&snapshot).expect("snapshot should reparse");
@@ -142,6 +143,7 @@ fn fk_is_inlined_in_create_table_on_every_engine() {
             name: None,
         }],
         indexes: vec![],
+        extensions: Vec::new(),
     };
 
     let sqlite = generate_create_file(&schema);

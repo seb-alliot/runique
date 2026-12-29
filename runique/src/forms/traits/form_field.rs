@@ -51,7 +51,7 @@ pub(crate) fn is_staged_path(value: &str) -> bool {
 pub(crate) fn refuses_staged_path(config: &FieldConfig, value: &str) -> bool {
     let staged = is_staged_path(value);
     if staged {
-        tracing::warn!(field = %config.name, "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::FILE_SENT_FIELD_THAT_TAKES_NONE));
+        crate::log::forms::unexpected_file(&config.name);
     }
     staged
 }

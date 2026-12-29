@@ -11,7 +11,7 @@ fn perm(set: impl FnOnce(&mut Permission)) -> Permission {
 
 fn col(name: &str, read: bool, create: bool, update: bool) -> ColumnRight {
     ColumnRight {
-        colonne: name.into(),
+        column_name: name.into(),
         can_read: read,
         can_create: create,
         can_update: update,
@@ -92,7 +92,7 @@ fn each_own_right_is_covered_by_its_own_full_right_only() {
 #[test]
 fn a_column_stays_only_if_the_holder_has_it_with_each_right_anded() {
     let group = perm(|p| {
-        p.colonnes = vec![
+        p.columns = vec![
             col("titre", true, true, true),
             col("prix", true, true, true),
             col("resume", true, true, true),
@@ -100,14 +100,14 @@ fn a_column_stays_only_if_the_holder_has_it_with_each_right_anded() {
         ];
     });
     let holder = perm(|p| {
-        p.colonnes = vec![
+        p.columns = vec![
             col("titre", true, true, true),
             col("resume", false, false, false),
             col("note", true, true, true),
         ];
     });
     assert_eq!(
-        group.within(&holder).colonnes,
+        group.within(&holder).columns,
         vec![
             col("titre", true, true, true),
             col("resume", false, false, false),
@@ -119,20 +119,20 @@ fn a_column_stays_only_if_the_holder_has_it_with_each_right_anded() {
 #[test]
 fn merging_keeps_each_column_right_either_side_gives() {
     let mut mine = perm(|p| {
-        p.colonnes = vec![
+        p.columns = vec![
             col("titre", true, false, false),
             col("prix", false, false, false),
         ];
     });
     let other = perm(|p| {
-        p.colonnes = vec![
+        p.columns = vec![
             col("titre", false, true, true),
             col("resume", false, true, false),
         ];
     });
     mine.merge_from(&other);
     assert_eq!(
-        mine.colonnes,
+        mine.columns,
         vec![
             col("titre", true, true, true),
             col("prix", false, false, false),
@@ -148,11 +148,11 @@ fn merging_never_turns_one_column_right_into_another() {
         (false, true, false),
         (false, false, true),
     ] {
-        let mut mine = perm(|p| p.colonnes = vec![col("titre", false, false, false)]);
+        let mut mine = perm(|p| p.columns = vec![col("titre", false, false, false)]);
         mine.merge_from(&perm(|p| {
-            p.colonnes = vec![col("titre", read, create, update)];
+            p.columns = vec![col("titre", read, create, update)];
         }));
-        assert_eq!(mine.colonnes, vec![col("titre", read, create, update)]);
+        assert_eq!(mine.columns, vec![col("titre", read, create, update)]);
     }
 }
 
@@ -178,15 +178,15 @@ fn every_right(row: &mut group_rights::Model) {
     }
 }
 
-/// A row of group 7 on `articles`: the table's when `colonne` is empty.
+/// A row of group 7 on `articles`: the table's when `column_name` is empty.
 #[cfg(feature = "admin")]
-fn right_row(colonne: &str, set: SetRight) -> group_rights::Model {
+fn right_row(column_name: &str, set: SetRight) -> group_rights::Model {
     let mut row = group_rights::Model {
         id: 0,
-        groupe_id: Some(7),
+        group_id: Some(7),
         user_id: None,
         resource_key: "articles".into(),
-        colonne: colonne.into(),
+        column_name: column_name.into(),
         can_create: false,
         can_read: false,
         can_read_own: false,
@@ -225,9 +225,9 @@ fn a_table_left_with_a_single_right_is_kept_with_that_right_alone() {
         let mut alone = [false; 7];
         alone[i] = true;
         assert_eq!(table_rights(&kept[0]), alone, "right {i}");
-        assert_eq!(kept[0].groupe_id, Set(Some(7)), "the group's row");
+        assert_eq!(kept[0].group_id, Set(Some(7)), "the group's row");
         assert_eq!(kept[0].user_id, Set(None), "never an account's");
-        assert_eq!(kept[0].colonne, Set(String::new()), "the table's row");
+        assert_eq!(kept[0].column_name, Set(String::new()), "the table's row");
     }
 }
 
@@ -248,7 +248,7 @@ fn a_column_left_with_a_single_right_is_kept_and_one_with_none_is_dropped() {
         .iter()
         .map(|row| {
             (
-                row.colonne.clone().take().unwrap_or_default(),
+                row.column_name.clone().take().unwrap_or_default(),
                 [&row.can_read, &row.can_create, &row.can_update].map(|right| *right == Set(true)),
             )
         })

@@ -552,9 +552,9 @@ mod tests {
     #[test]
     fn one_block_of_a_file_is_cleared_without_the_other() {
         let source = r#"extend! { table: "eihwaz_users", fields: { bio: text [changed_from: "about"] } }
-extend! { table: "eihwaz_groupes", fields: { note: text [changed_from: "memo"] } }
+extend! { table: "eihwaz_groups", fields: { note: text [changed_from: "memo"] } }
 "#;
-        let out = cleared(source, &[(true, "eihwaz_groupes".to_string())]).unwrap();
+        let out = cleared(source, &[(true, "eihwaz_groups".to_string())]).unwrap();
         assert!(out.contains(r#"changed_from: "about""#), "{out}");
         assert!(!out.contains("memo"), "{out}");
     }

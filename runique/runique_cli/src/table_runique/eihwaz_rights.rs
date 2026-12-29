@@ -1,25 +1,25 @@
-//! The rights of the groups and of the admin accounts.
+//! The rights table, `eihwaz_rights`.
 use sea_query::{
     Alias, Check, ColumnDef, Expr, ExprTrait, ForeignKey, ForeignKeyAction, Index,
     IndexCreateStatement, Table, TableCreateStatement,
 };
 
-use super::user_pk_reference;
-use crate::auth::constants::resource_key::FRAMEWORK_KEYS;
+use super::table_name::{GROUPS, RIGHTS, USERS};
+use crate::{table_runique::resource_key::FRAMEWORK_KEYS, utils::user_pk_reference};
 
 /// Name of the `CHECK` "a row belongs to exactly one group or one account".
-pub const DROITS_ONE_HOLDER: &str = "eihwaz_groupes_droits_one_holder";
+pub const RIGHTS_ONE_HOLDER: &str = "eihwaz_rights_one_holder";
 
 /// Name of the `CHECK` "a group's row never targets a framework table".
-pub const DROITS_GROUP_NEVER_FRAMEWORK: &str = "eihwaz_groupes_droits_group_never_framework";
+pub const RIGHTS_GROUP_NEVER_FRAMEWORK: &str = "eihwaz_rights_group_never_framework";
 
 /// Name of the `CHECK` "a column row only reads, creates or updates".
-pub const DROITS_COLUMN_ROW_FLAGS: &str = "eihwaz_groupes_droits_column_row_flags";
+pub const RIGHTS_COLUMN_ROW_FLAGS: &str = "eihwaz_rights_column_row_flags";
 
-/// Generates the `TableCreateStatement` for the `eihwaz_groupes_droits` table:
+/// Generates the `TableCreateStatement` for the `eihwaz_rights` table:
 /// the rights of a group (site's tables) or of an admin account, on a whole
-/// table (`colonne = ''`) or on one of its columns.
-pub fn create_eihwaz_groupes_droits_table() -> TableCreateStatement {
+/// table (`column_name = ''`) or on one of its columns.
+pub fn create_eihwaz_rights_table() -> TableCreateStatement {
     let flag = |name: &str| {
         ColumnDef::new(Alias::new(name))
             .boolean()
@@ -32,7 +32,7 @@ pub fn create_eihwaz_groupes_droits_table() -> TableCreateStatement {
     user_id_col.null();
 
     Table::create()
-        .table(Alias::new("eihwaz_groupes_droits"))
+        .table(Alias::new(RIGHTS))
         .if_not_exists()
         .col(
             ColumnDef::new(Alias::new("id"))
@@ -41,7 +41,7 @@ pub fn create_eihwaz_groupes_droits_table() -> TableCreateStatement {
                 .auto_increment()
                 .primary_key(),
         )
-        .col(ColumnDef::new(Alias::new("groupe_id")).integer().null())
+        .col(ColumnDef::new(Alias::new("group_id")).integer().null())
         .col(&mut user_id_col)
         .col(
             ColumnDef::new(Alias::new("resource_key"))
@@ -49,7 +49,7 @@ pub fn create_eihwaz_groupes_droits_table() -> TableCreateStatement {
                 .not_null(),
         )
         .col(
-            ColumnDef::new(Alias::new("colonne"))
+            ColumnDef::new(Alias::new("column_name"))
                 .string()
                 .not_null()
                 .default(""),
@@ -62,21 +62,21 @@ pub fn create_eihwaz_groupes_droits_table() -> TableCreateStatement {
         .col(flag("can_delete"))
         .col(flag("can_delete_own"))
         .check(Check::named(
-            DROITS_ONE_HOLDER,
-            col("groupe_id")
+            RIGHTS_ONE_HOLDER,
+            col("group_id")
                 .is_null()
                 .and(col("user_id").is_not_null())
-                .or(col("groupe_id").is_not_null().and(col("user_id").is_null())),
+                .or(col("group_id").is_not_null().and(col("user_id").is_null())),
         ))
         .check(Check::named(
-            DROITS_GROUP_NEVER_FRAMEWORK,
-            col("groupe_id")
+            RIGHTS_GROUP_NEVER_FRAMEWORK,
+            col("group_id")
                 .is_null()
                 .or(col("resource_key").is_not_in(FRAMEWORK_KEYS.iter().copied())),
         ))
         .check(Check::named(
-            DROITS_COLUMN_ROW_FLAGS,
-            col("colonne").eq("").or(col("can_read_own")
+            RIGHTS_COLUMN_ROW_FLAGS,
+            col("column_name").eq("").or(col("can_read_own")
                 .not()
                 .and(col("can_update_own").not())
                 .and(col("can_delete").not())
@@ -84,42 +84,42 @@ pub fn create_eihwaz_groupes_droits_table() -> TableCreateStatement {
         ))
         .foreign_key(
             ForeignKey::create()
-                .name("fk_eihwaz_groupes_droits_groupe_id")
-                .from(Alias::new("eihwaz_groupes_droits"), Alias::new("groupe_id"))
-                .to(Alias::new("eihwaz_groupes"), Alias::new("id"))
+                .name("fk_eihwaz_rights_group_id")
+                .from(Alias::new(RIGHTS), Alias::new("group_id"))
+                .to(Alias::new(GROUPS), Alias::new("id"))
                 .on_delete(ForeignKeyAction::Cascade),
         )
         .foreign_key(
             ForeignKey::create()
-                .name("fk_eihwaz_groupes_droits_user_id")
-                .from(Alias::new("eihwaz_groupes_droits"), Alias::new("user_id"))
-                .to(Alias::new("eihwaz_users"), Alias::new("id"))
+                .name("fk_eihwaz_rights_user_id")
+                .from(Alias::new(RIGHTS), Alias::new("user_id"))
+                .to(Alias::new(USERS), Alias::new("id"))
                 .on_delete(ForeignKeyAction::Cascade),
         )
         .to_owned()
 }
 
-/// One row per (group, table, column). NULL `groupe_id`s (account rows) are
+/// One row per (group, table, column). NULL `group_id`s (account rows) are
 /// distinct from each other on the three engines, so they never collide here.
-pub fn create_droits_unique_par_groupe() -> IndexCreateStatement {
+pub fn create_rights_unique_per_group() -> IndexCreateStatement {
     Index::create()
-        .name("uq_eihwaz_groupes_droits_groupe")
-        .table(Alias::new("eihwaz_groupes_droits"))
-        .col(Alias::new("groupe_id"))
+        .name("uq_eihwaz_rights_group")
+        .table(Alias::new(RIGHTS))
+        .col(Alias::new("group_id"))
         .col(Alias::new("resource_key"))
-        .col(Alias::new("colonne"))
+        .col(Alias::new("column_name"))
         .unique()
         .to_owned()
 }
 
 /// One row per (account, table, column).
-pub fn create_droits_unique_par_compte() -> IndexCreateStatement {
+pub fn create_rights_unique_per_account() -> IndexCreateStatement {
     Index::create()
-        .name("uq_eihwaz_groupes_droits_user")
-        .table(Alias::new("eihwaz_groupes_droits"))
+        .name("uq_eihwaz_rights_user")
+        .table(Alias::new(RIGHTS))
         .col(Alias::new("user_id"))
         .col(Alias::new("resource_key"))
-        .col(Alias::new("colonne"))
+        .col(Alias::new("column_name"))
         .unique()
         .to_owned()
 }

@@ -6,7 +6,7 @@
     entry: map,
     columns: array,
     resource_links: map,
-    return_qs: string = "",
+    return_query: string = "",
     @admin_list_btn_detail: string,
     @admin_list_btn_edit: string,
     @admin_list_btn_delete: string,
@@ -31,7 +31,7 @@
     {% endif %}{% endfor %}
     {% if entry.taken_by %}{{ <admin.component.taken_by_badge taken_by={entry.taken_by} /> }}{% endif %}
     <div class="admin-list__card-actions admin-table__td-actions">
-      {{ <admin.component.row_menu entry resource_links return_qs /> }}
+      {{ <admin.component.row_menu entry resource_links return_query /> }}
     </div>
   </div>
   <div class="admin-list__card-body">
@@ -52,7 +52,7 @@
     {% endif %}
   </div>
   <div class="admin-list__card-footer">
-    <a href="{{ entry.links.detail }}{% if return_qs %}?return_qs={{ return_qs | urlencode }}{% endif %}" class="admin-list__card-link">
+    <a href="{{ entry.links.detail }}{% if return_query %}?return_query={{ return_query | urlencode }}{% endif %}" class="admin-list__card-link">
       {{ <admin.component.icon name="eye" size={14} /> }}
       {{ admin_list_btn_detail }}
     </a>

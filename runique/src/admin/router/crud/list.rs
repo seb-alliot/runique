@@ -23,9 +23,9 @@ use crate::{
             context::{
                 BulkBar, Crumb, FilterGroup, FilterOption, FilterPanel, ListColumn, ListContext,
                 ListEntry, ListSearch, Pager, ResourceLinks, ResourceRef, RowLinks, SortLink,
-                filter_clear_qs, put, put_crumbs,
+                clear_filter_query, insert_page_fields, put_crumbs,
             },
-            page_context::{chrome, failure, unknown_resource},
+            page_context::{failure, insert_shared_context, unknown_resource},
             path::AdminPaths,
             permission::rights::managed_groups,
             routes::AdminState,
@@ -35,13 +35,12 @@ use crate::{
     },
     aliases::{ADb, AppResult},
     auth::{
-        constants::resource_key::GROUPES, gate::account::group_transfer::taken_by,
+        constants::resource_key::GROUPS, gate::account::group_transfer::taken_by,
         permissions::rights::CrudAction, user::current_user::CurrentUser,
     },
     errors::{AppError, ErrorContext},
     http::Request,
     schema::pk_type::Pk,
-    translation::t,
 };
 
 /// The part of the list's page a search, a sort or a filter changes.
@@ -86,10 +85,10 @@ pub(crate) async fn list_view(
         };
     let links = resource_links(model.key(), &rights, &page, rights_shortcut, &admin.paths);
 
-    chrome(&mut req, &admin, &site, &user, model.key(), Page::List);
+    insert_shared_context(&mut req, &admin, &site, &user, model.key(), Page::List);
     insert_admin_messages(&mut req.context, "list");
     put_crumbs(&mut req, &[Crumb::here(model.title())]);
-    put(
+    insert_page_fields(
         &mut req,
         &list_context(model, page, entries, navigation, links, &rights, &query),
     )?;
@@ -104,44 +103,39 @@ pub(crate) async fn list_view(
 }
 
 fn log_page(resource: &str, page: &ListPage, query: &ListQuery) {
-    if let Some(level) = crate::log::log_level!(admin.list) {
-        crate::runique_log!(
-            level,
-            resource = %resource,
-            page = page.page,
-            rows = page.rows.len(),
-            total = page.total,
-            filters = query.filters.len(),
-            search = query.search.is_some(),
-            "{}",
-            t(runique_i18n::keys::admin::log::LIST)
-        );
-    }
+    crate::log::admin::list(
+        resource,
+        page.page,
+        page.rows.len(),
+        page.total,
+        query.filters.len(),
+        query.search.is_some(),
+    );
 }
 
 /// Everything the page's links are built from: the query strings of the
 /// filters, the sort and the size, and the three kinds of pagers (the list,
 /// each filter group, the filter panel's size).
 pub(crate) struct ListNavigation {
-    filter_qs: String,
+    filter_query: String,
     active_filters: HashMap<String, Vec<String>>,
     sort_dir: String,
     sort_dir_toggle: &'static str,
-    size_qs: String,
+    page_size_query: String,
     filter_nav: Vec<(String, String)>,
-    filter_nav_qs: String,
+    filter_navigation_query: String,
     list_pager: Pager,
     filter_pagers: HashMap<&'static str, Pager>,
     filter_size_pager: Option<Pager>,
     filter_values: HashMap<&'static str, Vec<FilterOption>>,
     filter_clear: HashMap<&'static str, String>,
-    return_qs: String,
+    return_query: String,
 }
 
 impl ListNavigation {
     pub(crate) fn of(query: &ListQuery, page: &ListPage) -> Self {
         let page_count = page.total.div_ceil(page.page_size.max(1)).max(1);
-        let filter_qs: String = query
+        let filter_query: String = query
             .filters
             .iter()
             .map(|(col, value)| {
@@ -160,47 +154,16 @@ impl ListNavigation {
                 .push(value.clone());
         }
         let sort_dir = query.sort_dir.clone().unwrap_or_else(|| "asc".to_string());
-        let size_qs = query
+        let page_size_query = query
             .per_page
             .map(|n| format!("&per_page={n}"))
             .unwrap_or_default();
-        // The panel's size from the URL (a size the model or site set isn't pinned
-        // in the links, like `per_page`), and the groups moved, read from the
-        // list's own filter columns only: a name made up in the URL is never sent back.
-        let filter_nav: Vec<(String, String)> = query
-            .filter_size
-            .map(|n| ("fsize".to_string(), n.to_string()))
-            .into_iter()
-            .chain(
-                page.filters
-                    .iter()
-                    .filter(|f| f.page > 1)
-                    .map(|f| (format!("fpage_{}", f.column), f.page.to_string())),
-            )
-            .collect();
-        let filter_nav_qs: String = filter_nav
+        let filter_nav = filter_navigation(query, page);
+        let filter_navigation_query: String = filter_nav
             .iter()
             .map(|(k, v)| format!("&{k}={v}"))
             .collect();
-        // The page's whole query, from which every pager builds its links.
-        let mut params: Vec<(String, String)> = Vec::new();
-        if page.page > 1 {
-            params.push(("page".into(), page.page.to_string()));
-        }
-        if let Some(n) = query.per_page {
-            params.push(("per_page".into(), n.to_string()));
-        }
-        if let Some(sort_by) = &query.sort_by {
-            params.push(("sort_by".into(), sort_by.clone()));
-            params.push(("sort_dir".into(), sort_dir.clone()));
-        }
-        if let Some(search) = &query.search {
-            params.push(("search".into(), search.clone()));
-        }
-        for (col, value) in &query.filters {
-            params.push((format!("filter_{col}"), value.clone()));
-        }
-        params.extend(filter_nav.iter().cloned());
+        let params = page_query(query, page, &sort_dir, &filter_nav);
         let list_pager = Pager::new(
             &params,
             "page",
@@ -210,79 +173,137 @@ impl ListNavigation {
             page.page < page_count,
             page.page_size,
         );
-        let filter_pagers: HashMap<&'static str, Pager> = page
-            .filters
-            .iter()
-            .map(|f| {
-                let pager = Pager::new(
-                    &params,
-                    &format!("fpage_{}", f.column),
-                    "fsize",
-                    f.page,
-                    None,
-                    f.has_next,
-                    f.size,
-                );
-                (f.column, pager)
-            })
-            .collect();
-        // The panel's one selector. A new size restarts every group from its first
-        // page, so none is kept; no parameter is named `fpage_`, nothing to move.
-        let unpaged: Vec<(String, String)> = params
-            .iter()
-            .filter(|(k, _)| !k.starts_with("fpage_"))
-            .cloned()
-            .collect();
-        let filter_size_pager = page
-            .filters
-            .first()
-            .map(|f| Pager::new(&unpaged, "fpage_", "fsize", 1, None, false, f.size));
-        let filter_values: HashMap<&'static str, Vec<FilterOption>> = page
-            .filters
-            .iter()
-            .map(|f| {
-                let applied_elsewhere = query
-                    .filters
-                    .iter()
-                    .filter(|(c, v)| c == f.column && !f.values.contains(v))
-                    .map(|(_, v)| v.clone());
-                let options = applied_elsewhere
-                    .chain(f.values.iter().cloned())
-                    .map(|value| FilterOption::new(&params, f.column, value))
-                    .collect();
-                (f.column, options)
-            })
-            .collect();
         let filter_clear: HashMap<&'static str, String> = page
             .filters
             .iter()
             .filter(|f| query.filters.iter().any(|(c, _)| c == f.column))
-            .map(|f| (f.column, filter_clear_qs(&params, f.column)))
+            .map(|f| (f.column, clear_filter_query(&params, f.column)))
             .collect();
         let sort_dir_toggle = if sort_dir == "asc" { "desc" } else { "asc" };
-        let return_qs = format!(
-            "page={}&sort_by={}&sort_dir={}&search={}{filter_qs}{size_qs}{filter_nav_qs}",
+        let return_query = format!(
+            "page={}&sort_by={}&sort_dir={}&search={}{filter_query}{page_size_query}{filter_navigation_query}",
             page.page,
             urlencoding::encode(query.sort_by.as_deref().unwrap_or_default()),
             urlencoding::encode(&sort_dir),
             urlencoding::encode(query.search.as_deref().unwrap_or_default()),
         );
         Self {
-            filter_qs,
+            filter_query,
             active_filters,
             sort_dir,
             sort_dir_toggle,
-            size_qs,
+            page_size_query,
             filter_nav,
-            filter_nav_qs,
+            filter_navigation_query,
             list_pager,
-            filter_pagers,
-            filter_size_pager,
-            filter_values,
+            filter_pagers: filter_pagers(page, &params),
+            filter_size_pager: filter_size_pager(page, &params),
+            filter_values: filter_options(query, page, &params),
             filter_clear,
-            return_qs,
+            return_query,
         }
     }
+}
+
+/// The panel's size from the URL (a size the model or site set isn't pinned
+/// in the links, like `per_page`), and the groups moved, read from the
+/// list's own filter columns only: a name made up in the URL is never sent back.
+fn filter_navigation(query: &ListQuery, page: &ListPage) -> Vec<(String, String)> {
+    query
+        .filter_size
+        .map(|n| ("fsize".to_string(), n.to_string()))
+        .into_iter()
+        .chain(
+            page.filters
+                .iter()
+                .filter(|f| f.page > 1)
+                .map(|f| (format!("fpage_{}", f.column), f.page.to_string())),
+        )
+        .collect()
+}
+
+/// The page's whole query, from which every pager builds its links.
+fn page_query(
+    query: &ListQuery,
+    page: &ListPage,
+    sort_dir: &str,
+    filter_nav: &[(String, String)],
+) -> Vec<(String, String)> {
+    let mut params: Vec<(String, String)> = Vec::new();
+    if page.page > 1 {
+        params.push(("page".into(), page.page.to_string()));
+    }
+    if let Some(n) = query.per_page {
+        params.push(("per_page".into(), n.to_string()));
+    }
+    if let Some(sort_by) = &query.sort_by {
+        params.push(("sort_by".into(), sort_by.clone()));
+        params.push(("sort_dir".into(), sort_dir.to_string()));
+    }
+    if let Some(search) = &query.search {
+        params.push(("search".into(), search.clone()));
+    }
+    for (col, value) in &query.filters {
+        params.push((format!("filter_{col}"), value.clone()));
+    }
+    params.extend(filter_nav.iter().cloned());
+    params
+}
+
+/// One pager per filter group.
+fn filter_pagers(page: &ListPage, params: &[(String, String)]) -> HashMap<&'static str, Pager> {
+    page.filters
+        .iter()
+        .map(|f| {
+            let pager = Pager::new(
+                params,
+                &format!("fpage_{}", f.column),
+                "fsize",
+                f.page,
+                None,
+                f.has_next,
+                f.size,
+            );
+            (f.column, pager)
+        })
+        .collect()
+}
+
+/// The panel's one selector. A new size restarts every group from its first
+/// page, so none is kept; no parameter is named `fpage_`, nothing to move.
+fn filter_size_pager(page: &ListPage, params: &[(String, String)]) -> Option<Pager> {
+    let first = page.filters.first()?;
+    let unpaged: Vec<(String, String)> = params
+        .iter()
+        .filter(|(k, _)| !k.starts_with("fpage_"))
+        .cloned()
+        .collect();
+    Some(Pager::new(
+        &unpaged, "fpage_", "fsize", 1, None, false, first.size,
+    ))
+}
+
+/// The values each group offers, an applied one its page doesn't show first.
+fn filter_options(
+    query: &ListQuery,
+    page: &ListPage,
+    params: &[(String, String)],
+) -> HashMap<&'static str, Vec<FilterOption>> {
+    page.filters
+        .iter()
+        .map(|f| {
+            let applied_elsewhere = query
+                .filters
+                .iter()
+                .filter(|(c, v)| c == f.column && !f.values.contains(v))
+                .map(|(_, v)| v.clone());
+            let options = applied_elsewhere
+                .chain(f.values.iter().cloned())
+                .map(|value| FilterOption::new(params, f.column, value))
+                .collect();
+            (f.column, options)
+        })
+        .collect()
 }
 
 /// Each row with its links. Offered on the list's rights; the gate decides
@@ -337,7 +358,7 @@ async fn table_extras(
             entry.account = entry.id.parse().ok().and_then(|id| summaries.remove(&id));
         }
     }
-    if model.key() != GROUPES {
+    if model.key() != GROUPS {
         return Ok(None);
     }
     let ids: Vec<i32> = entries.iter().filter_map(|e| e.id.parse().ok()).collect();
@@ -373,7 +394,7 @@ fn list_search(navigation: &ListNavigation, query: &ListQuery, list_url: &str) -
     let mut sort = String::new();
     if let Some(sort_by) = query.sort_by.as_deref() {
         hidden.push(pair("sort_by", sort_by));
-        sort = sort_qs(sort_by, &navigation.sort_dir);
+        sort = sort_query(sort_by, &navigation.sort_dir);
     }
     hidden.push(pair("sort_dir", &navigation.sort_dir));
     if let Some(size) = query.per_page {
@@ -390,14 +411,14 @@ fn list_search(navigation: &ListNavigation, query: &ListQuery, list_url: &str) -
         list_url: list_url.to_string(),
         search: query.search.clone().unwrap_or_default(),
         hidden,
-        clear_qs: format!(
+        clear_search_query: format!(
             "?{sort}{}{}{}",
-            navigation.filter_qs, navigation.size_qs, navigation.filter_nav_qs
+            navigation.filter_query, navigation.page_size_query, navigation.filter_navigation_query
         ),
     }
 }
 
-fn sort_qs(column: &str, direction: &str) -> String {
+fn sort_query(column: &str, direction: &str) -> String {
     format!(
         "sort_by={}&sort_dir={}",
         urlencoding::encode(column),
@@ -430,10 +451,10 @@ fn sort_links(
                 label: model.column_label(column),
                 qs: format!(
                     "?{}{search}{}{}{}&page=1",
-                    sort_qs(column, direction),
-                    navigation.filter_qs,
-                    navigation.size_qs,
-                    navigation.filter_nav_qs
+                    sort_query(column, direction),
+                    navigation.filter_query,
+                    navigation.page_size_query,
+                    navigation.filter_navigation_query
                 ),
                 active,
                 descending: active && navigation.sort_dir != "asc",
@@ -508,14 +529,14 @@ pub(crate) fn list_context(
             action: resource_links.bulk.clone(),
             actions: page.actions,
             delete: rights.can_delete || rights.can_delete_own,
-            return_qs: navigation.return_qs.clone(),
+            return_query: navigation.return_query.clone(),
         },
         columns,
         sorts,
         resource_links,
         current_page: "list",
         entries,
-        return_qs: navigation.return_qs,
+        return_query: navigation.return_query,
         total: page.total,
         list_pager: navigation.list_pager,
     }

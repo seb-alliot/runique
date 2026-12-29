@@ -1,4 +1,4 @@
-//! Tests : `ValidationForm<F>` (`forms/validation_form.rs`) et les hooks
+//! Tests : `ValidationForm<F>` (`forms/validation_form/`) et les hooks
 //! `allow_get`/`allow_post` de `RuniqueForm`.
 //!
 //! Chaque test vérifie un résultat concret (Ok/Err, contenu des erreurs, valeur
@@ -181,7 +181,7 @@ async fn explicit_allow_get_false_blocks_validation_even_with_data() {
 // ═══════════════════════════════════════════════════════════════
 // Honeypot — `Request::form()`'s anti-bot trap detection (regression test
 // for the `self.is_post()` → `self.method == Method::POST` inlining in
-// `context/template.rs`, done when `Request::is_get/is_post/is_put/is_delete`
+// `http/request.rs`, done when `Request::is_get/is_post/is_put/is_delete`
 // were removed as dead API surface).
 // ═══════════════════════════════════════════════════════════════
 

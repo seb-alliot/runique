@@ -14,9 +14,7 @@ use axum::{
     response::IntoResponse,
     routing::any,
 };
-use runique_i18n::keys::framework::middleware::log::{
-    SUBPROCESS_HEADERS_DROPPED, SUBPROCESS_NOT_OWNED, SUBPROCESS_UNREACHABLE,
-};
+use runique_i18n::keys::framework::subprocess::log::{HEADERS_DROPPED, NOT_OWNED, UNREACHABLE};
 
 use super::*;
 use hyper_util::rt::TokioIo;
@@ -24,7 +22,7 @@ use tokio::net::TcpStream;
 
 use crate::{
     auth::{
-        gate::test_support::fixtures::pk, permissions::rank::Rang, user::current_user::CurrentUser,
+        gate::test_support::fixtures::pk, permissions::rank::Rank, user::current_user::CurrentUser,
     },
     security::{csrf::CsrfToken, hosts::trusted_proxies::ClientIp},
 };
@@ -90,9 +88,9 @@ fn user() -> CurrentUser {
     CurrentUser {
         id: pk(7),
         username: "zoé admin".into(),
-        rang: Rang::Admin,
-        groupes: Vec::new(),
-        droits: Vec::new(),
+        rank: Rank::Admin,
+        groups: Vec::new(),
+        rights: Vec::new(),
     }
 }
 
@@ -419,7 +417,7 @@ async fn a_dropped_header_is_logged_by_name_without_its_value() {
         .insert("x-user-id", HeaderValue::from_static("typed-value"));
     let (status, logged) = forwarded_and_logged(&api, req).await;
     assert_eq!(status, StatusCode::OK);
-    assert!(logged.contains(&*t(SUBPROCESS_HEADERS_DROPPED)), "{logged}");
+    assert!(logged.contains(&*t(HEADERS_DROPPED)), "{logged}");
     assert!(logged.contains("x-user-id"), "{logged}");
     assert!(!logged.contains("typed-value"), "{logged}");
 }
@@ -452,10 +450,10 @@ fn hop_by_hop_headers_and_those_connection_names_are_dropped() {
 
 #[test]
 fn every_rank_has_its_header_value() {
-    assert_eq!(rank_name(Rang::Lambda), "lambda");
-    assert_eq!(rank_name(Rang::Admin), "admin");
-    assert_eq!(rank_name(Rang::Dirigeant), "dirigeant");
-    assert_eq!(rank_name(Rang::Superuser), "superuser");
+    assert_eq!(rank_name(Rank::Member), "member");
+    assert_eq!(rank_name(Rank::Admin), "admin");
+    assert_eq!(rank_name(Rank::Director), "director");
+    assert_eq!(rank_name(Rank::Superuser), "superuser");
 }
 
 #[test]
@@ -729,7 +727,7 @@ fn the_refusals_print_their_message() {
     assert!(!printed.is_empty());
     assert_eq!(
         printed,
-        t(runique_i18n::keys::framework::middleware::log::SUBPROCESS_NOT_OWNED).to_string()
+        t(runique_i18n::keys::framework::subprocess::log::NOT_OWNED).to_string()
     );
 }
 
@@ -788,8 +786,8 @@ async fn a_port_held_by_another_process_is_502_logged_as_not_owned() {
     let _ = other.kill();
     let _ = other.wait();
     assert_eq!(status, StatusCode::BAD_GATEWAY);
-    assert!(logged.contains(&*t(SUBPROCESS_NOT_OWNED)), "{logged}");
-    assert!(!logged.contains(&*t(SUBPROCESS_UNREACHABLE)), "{logged}");
+    assert!(logged.contains(&*t(NOT_OWNED)), "{logged}");
+    assert!(!logged.contains(&*t(UNREACHABLE)), "{logged}");
 }
 
 #[tokio::test]
@@ -800,6 +798,6 @@ async fn an_upstream_that_does_not_answer_is_logged_as_unreachable() {
     let api = Upstream::new(addr).unwrap();
     let (status, logged) = forwarded_and_logged(&api, request(Method::GET, "/echo", "")).await;
     assert_eq!(status, StatusCode::BAD_GATEWAY);
-    assert!(logged.contains(&*t(SUBPROCESS_UNREACHABLE)), "{logged}");
-    assert!(!logged.contains(&*t(SUBPROCESS_NOT_OWNED)), "{logged}");
+    assert!(logged.contains(&*t(UNREACHABLE)), "{logged}");
+    assert!(!logged.contains(&*t(NOT_OWNED)), "{logged}");
 }

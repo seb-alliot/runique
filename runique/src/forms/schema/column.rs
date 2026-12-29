@@ -19,7 +19,6 @@ use crate::{
         traits::form_field::FormField,
     },
     schema::ColumnDef,
-    translation::t,
 };
 
 impl ColumnDef {
@@ -36,7 +35,7 @@ impl ColumnDef {
         let mut field = if let Some(field_type) = self.field_type {
             self.widget_field(field_type.widget())
         } else if self.is_file {
-            self.file_field()
+            self.upload_field(self.upload_type.unwrap_or(UploadType::Any))
         } else {
             self.field_by_column_type()
         };
@@ -56,36 +55,6 @@ impl ColumnDef {
             self.required_declared
         } else {
             !self.nullable
-        }
-    }
-
-    /// An upload field of the column's kind. `max_size` sets the model
-    /// ceiling, which later bounds any form-level override via
-    /// `set_max_size_bounded`.
-    fn file_field(&self) -> GenericField {
-        let name = self.name.as_str();
-        let size = self.max_size.map(FileSize::bytes);
-        match self.upload_type {
-            Some(UploadType::Image) => {
-                let mf = MediaField::image(name);
-                size.map_or(mf.clone(), |s| mf.max_size(s)).into()
-            }
-            Some(UploadType::Audio) => {
-                let mf = MediaField::audio(name);
-                size.map_or(mf.clone(), |s| mf.max_size(s)).into()
-            }
-            Some(UploadType::Video) => {
-                let mf = MediaField::video(name);
-                size.map_or(mf.clone(), |s| mf.max_size(s)).into()
-            }
-            Some(UploadType::Document) => {
-                let ff = FileField::document(name);
-                size.map_or(ff.clone(), |s| ff.max_size(s)).into()
-            }
-            Some(UploadType::Any) | None => {
-                let ff = FileField::any(name);
-                size.map_or(ff.clone(), |s| ff.max_size(s)).into()
-            }
         }
     }
 
@@ -143,12 +112,7 @@ impl ColumnDef {
             // Unsupported type (binary/blob/inet/cidr/interval…): falls back to a text field.
             // Logged so it stays visible (silent fallback otherwise), not a fatal error.
             other => {
-                tracing::debug!(
-                    field = %name,
-                    col_type = ?other,
-                    "{}",
-                    t(runique_i18n::keys::framework::forms::log::UNSUPPORTED_COLUMN)
-                );
+                crate::log::forms::unsupported_column(name, other);
                 TextField::text(name).into()
             }
         }
@@ -205,14 +169,14 @@ impl ColumnDef {
         };
 
         let name = self.name.as_str();
-        let text = |tf: TextField| -> crate::forms::fields::generic::GenericField {
+        let text = |tf: TextField| -> GenericField {
             let mut tf = self.capped(tf);
             if let Some(min) = self.min_length {
                 tf = tf.min_length(min, "");
             }
             tf.into()
         };
-        let float = |nf: NumericField| -> crate::forms::fields::generic::GenericField {
+        let float = |nf: NumericField| -> GenericField {
             let mut nf = nf;
             if let Some(min) = self.min_float {
                 nf = nf.min(min, "");
@@ -222,12 +186,17 @@ impl ColumnDef {
             }
             nf.into()
         };
-        let choices = |mut f: ChoiceField| {
-            for (value, label) in self.labeled_choices() {
-                f = f.add_choice(value, label);
-            }
-            f
-        };
+        // The three fields share the method, not a trait.
+        macro_rules! with_choices {
+            ($field:expr) => {
+                self.labeled_choices()
+                    .into_iter()
+                    .fold($field, |field, (value, label)| {
+                        field.add_choice(value, label)
+                    })
+                    .into()
+            };
+        }
 
         match widget {
             Widget::Text => text(TextField::text(name)),
@@ -259,31 +228,7 @@ impl ColumnDef {
             Widget::Date => DateField::new(name).into(),
             Widget::Time => TimeField::new(name).into(),
             Widget::DateTime => DateTimeField::new(name).into(),
-            Widget::File(kind) => {
-                let size = self.max_size.map(FileSize::bytes);
-                match kind {
-                    runique_dsl::ast::UploadType::Image => {
-                        let mf = MediaField::image(name);
-                        size.map_or(mf.clone(), |s| mf.max_size(s)).into()
-                    }
-                    runique_dsl::ast::UploadType::Audio => {
-                        let mf = MediaField::audio(name);
-                        size.map_or(mf.clone(), |s| mf.max_size(s)).into()
-                    }
-                    runique_dsl::ast::UploadType::Video => {
-                        let mf = MediaField::video(name);
-                        size.map_or(mf.clone(), |s| mf.max_size(s)).into()
-                    }
-                    runique_dsl::ast::UploadType::Document => {
-                        let ff = FileField::document(name);
-                        size.map_or(ff.clone(), |s| ff.max_size(s)).into()
-                    }
-                    runique_dsl::ast::UploadType::Any => {
-                        let ff = FileField::any(name);
-                        size.map_or(ff.clone(), |s| ff.max_size(s)).into()
-                    }
-                }
-            }
+            Widget::File(kind) => self.upload_field(kind),
             Widget::Binary => {
                 let mut bf = BinaryField::new(name);
                 if let Some(limit) = self.field_type.and_then(|k| k.byte_limit(self.max_length)) {
@@ -291,27 +236,37 @@ impl ColumnDef {
                 }
                 bf.into()
             }
-            Widget::Choice => choices(ChoiceField::new(name)).into(),
-            Widget::Radio => {
-                let mut f = RadioField::new(name);
-                for (value, label) in self.labeled_choices() {
-                    f = f.add_choice(value, label);
-                }
-                f.into()
-            }
-            Widget::Checkbox => {
-                let mut f = CheckboxField::new(name);
-                for (value, label) in self.labeled_choices() {
-                    f = f.add_choice(value, label);
-                }
-                f.into()
-            }
-            Widget::MultiChoice => choices(ChoiceField::new(name).multiple()).into(),
+            Widget::Choice => with_choices!(ChoiceField::new(name)),
+            Widget::Radio => with_choices!(RadioField::new(name)),
+            Widget::Checkbox => with_choices!(CheckboxField::new(name)),
+            Widget::MultiChoice => with_choices!(ChoiceField::new(name).multiple()),
             Widget::Color => ColorField::new(name).into(),
             Widget::Slug => SlugField::new(name).into(),
             Widget::Uuid => UUIDField::new(name).into(),
             Widget::Json => JSONField::new(name).into(),
             Widget::Ip => IPAddressField::new(name).into(),
+        }
+    }
+
+    /// The upload field for `kind`. `max_size` sets the model ceiling, which
+    /// later bounds any form-level override via `set_max_size_bounded`.
+    fn upload_field(&self, kind: UploadType) -> GenericField {
+        let name = self.name.as_str();
+        let size = self.max_size.map(FileSize::bytes);
+        let media = |field: MediaField| match size {
+            Some(size) => field.max_size(size).into(),
+            None => field.into(),
+        };
+        let file = |field: FileField| match size {
+            Some(size) => field.max_size(size).into(),
+            None => field.into(),
+        };
+        match kind {
+            UploadType::Image => media(MediaField::image(name)),
+            UploadType::Audio => media(MediaField::audio(name)),
+            UploadType::Video => media(MediaField::video(name)),
+            UploadType::Document => file(FileField::document(name)),
+            UploadType::Any => file(FileField::any(name)),
         }
     }
 

@@ -229,7 +229,7 @@ fn the_badges_of_an_account_and_of_a_group_keep_their_html() {
     };
     for (key, color) in [
         ("superuser", "red"),
-        ("dirigeant", "yellow"),
+        ("director", "yellow"),
         ("admin", "blue"),
         ("membre", "neutral"),
     ] {
@@ -256,7 +256,7 @@ fn the_badges_of_an_account_and_of_a_group_keep_their_html() {
     );
     assert_eq!(
         html("admin.component.taken_by_badge", json!({"taken_by": "bob"})),
-        r#"<span class="admin-badge admin-badge--red" data-taken-by>admin_list_responsable_pending (admin_list_taken_by bob)</span>"#
+        r#"<span class="admin-badge admin-badge--red" data-taken-by>admin_list_manager_pending (admin_list_taken_by bob)</span>"#
     );
 }
 
@@ -362,7 +362,7 @@ fn a_page_header_keeps_its_html() {
 
 #[test]
 fn the_arrows_of_a_pager_go_through_htmx_or_not() {
-    let pager = json!({"page": 2, "page_count": 2, "prev_qs": "?page=1", "next_qs": null});
+    let pager = json!({"page": 2, "page_count": 2, "previous_page_query": "?page=1", "next_page_query": null});
     let name = "admin.component.pager";
     assert_eq!(
         html(name, json!({"pager": pager})),
@@ -406,14 +406,14 @@ fn the_menu_of_a_row_offers_the_links_it_is_given() {
             json!({
                 "entry": {"id": 1, "links": {"detail": "/1", "edit": edit, "delete": delete}},
                 "resource_links": {"create": create},
-                "return_qs": "a=b",
+                "return_query": "a=b",
             }),
         )
     };
     let read_only = menu(json!(null), json!(null), json!(null));
     assert_eq!(read_only.matches("admin-menu__item").count(), 1);
     assert!(
-        read_only.contains(r#"<a href="/1?return_qs=a%3Db" class="admin-menu__item">"#),
+        read_only.contains(r#"<a href="/1?return_query=a%3Db" class="admin-menu__item">"#),
         "{read_only}"
     );
     let full = menu(json!("/1/edit"), json!("/1/delete"), json!("/new"));
@@ -556,7 +556,7 @@ fn the_search_of_a_list_keeps_its_html() {
     let field = r##"hx-get="/l" hx-trigger="input changed delay:400ms" hx-include="closest form" hx-target="#list-results" hx-select="#list-results" hx-swap="outerHTML" hx-sync="this:replace" hx-push-url="true" >"##;
     assert_eq!(
         search(
-            json!({"list_url": "/l", "search": "", "hidden": [], "clear_qs": "?"}),
+            json!({"list_url": "/l", "search": "", "hidden": [], "clear_search_query": "?"}),
             json!({"shown": false, "active_count": 0}),
         ),
         format!(
@@ -568,7 +568,7 @@ fn the_search_of_a_list_keeps_its_html() {
             "list_url": "/l",
             "search": "abc",
             "hidden": [["sort_dir", "asc"], ["filter_kind", "a"]],
-            "clear_qs": "?&filter_kind=a",
+            "clear_search_query": "?&filter_kind=a",
         }),
         json!({"shown": true, "active_count": 2}),
     );
@@ -591,14 +591,14 @@ fn the_bar_of_the_checked_rows_sends_the_token_and_what_it_offers() {
                 "action": action,
                 "actions": [{"index": 0, "label": "Publish"}],
                 "delete": true,
-                "return_qs": "page=2",
+                "return_query": "page=2",
             }}),
         )
     };
     assert_eq!(
         bulk(json!("/b")),
         format!(
-            r#"<form id="bulk-form" method="POST" action="/b">{TOKEN}<input type="hidden" name="runique_form" value="admin_bulk"><input type="hidden" name="bulk_action" id="bulk-action-input" value=""><input type="hidden" name="ids" id="bulk-ids-input" value=""><input type="hidden" name="return_qs" value="page=2"><div id="bulk-action-bar" class="admin-group-action__bar"><span class="admin-group-action__info"><span id="bulk-count">0</span> admin_list_bulk_selected</span><div class="admin-group-action__btns"><button type="button" class="btn btn-sm btn-primary" data-bulk-action="a0">Publish</button><button type="button" class="btn btn-sm btn-danger" data-bulk-action="delete" data-confirm-message="admin_list_bulk_confirm_delete">admin_list_bulk_delete</button></div></div></form>"#
+            r#"<form id="bulk-form" method="POST" action="/b">{TOKEN}<input type="hidden" name="runique_form" value="admin_bulk"><input type="hidden" name="bulk_action" id="bulk-action-input" value=""><input type="hidden" name="ids" id="bulk-ids-input" value=""><input type="hidden" name="return_query" value="page=2"><div id="bulk-action-bar" class="admin-group-action__bar"><span class="admin-group-action__info"><span id="bulk-count">0</span> admin_list_bulk_selected</span><div class="admin-group-action__btns"><button type="button" class="btn btn-sm btn-primary" data-bulk-action="a0">Publish</button><button type="button" class="btn btn-sm btn-danger" data-bulk-action="delete" data-confirm-message="admin_list_bulk_confirm_delete">admin_list_bulk_delete</button></div></div></form>"#
         )
     );
     assert_eq!(bulk(json!(null)), "");
@@ -646,7 +646,7 @@ fn a_card_of_the_list_keeps_its_html() {
                 {"key": "size", "label": "size", "rich": false},
             ],
             "resource_links": {"bulk": bulk, "create": null},
-            "return_qs": "a=b",
+            "return_query": "a=b",
         })
     };
     let name = "admin.component.list_card";
@@ -658,7 +658,7 @@ fn a_card_of_the_list_keeps_its_html() {
     assert_eq!(
         html(name, args(json!("/b"))),
         format!(
-            r#"<div class="admin-list__card"><div class="admin-list__card-header"><span class="admin-list__card-select"><input type="checkbox" class="admin-table__bulk-check" value="7"><span class="admin-badge--id">#7</span></span><span class="admin-list__card-title"><span class="admin-list__card-title-text">T</span></span><span class="admin-badge admin-list__flag admin-badge--green">done</span><div class="admin-list__card-actions admin-table__td-actions">{menu}</div></div><div class="admin-list__card-body"><div class="admin-list__field"><span class="admin-list__field-label">size</span><div class="admin-list__field-box"><span class="admin-list__field-value">0</span></div></div></div><div class="admin-list__card-footer"><a href="/d?return_qs=a%3Db" class="admin-list__card-link">{eye} admin_list_btn_detail </a><a href="/e" class="admin-list__card-link">{pen} admin_list_btn_edit </a><form method="POST" action="/x" class="admin-list__card-delete">{TOKEN}<input type="hidden" name="runique_form" value="admin_delete"><button type="submit" class="admin-list__card-link admin-list__card-link--danger" data-confirm-delete="admin_list_confirm_delete">{trash} admin_list_btn_delete</button></form></div></div>"#
+            r#"<div class="admin-list__card"><div class="admin-list__card-header"><span class="admin-list__card-select"><input type="checkbox" class="admin-table__bulk-check" value="7"><span class="admin-badge--id">#7</span></span><span class="admin-list__card-title"><span class="admin-list__card-title-text">T</span></span><span class="admin-badge admin-list__flag admin-badge--green">done</span><div class="admin-list__card-actions admin-table__td-actions">{menu}</div></div><div class="admin-list__card-body"><div class="admin-list__field"><span class="admin-list__field-label">size</span><div class="admin-list__field-box"><span class="admin-list__field-value">0</span></div></div></div><div class="admin-list__card-footer"><a href="/d?return_query=a%3Db" class="admin-list__card-link">{eye} admin_list_btn_detail </a><a href="/e" class="admin-list__card-link">{pen} admin_list_btn_edit </a><form method="POST" action="/x" class="admin-list__card-delete">{TOKEN}<input type="hidden" name="runique_form" value="admin_delete"><button type="submit" class="admin-list__card-link admin-list__card-link--danger" data-confirm-delete="admin_list_confirm_delete">{trash} admin_list_btn_delete</button></form></div></div>"#
         )
     );
     // Without a grouped action, no box.
@@ -699,9 +699,9 @@ fn a_card_names_the_rank_the_groups_and_the_taker_of_its_row() {
 
 #[test]
 fn the_filters_of_a_list_keep_their_html() {
-    let pager = json!({"page": 1, "size": 10, "size_param": "fsize", "size_options": [10], "keep": [], "prev_qs": null, "next_qs": null});
+    let pager = json!({"page": 1, "size": 10, "size_param": "fsize", "size_options": [10], "keep": [], "previous_page_query": null, "next_page_query": null});
     let mut moved = pager.clone();
-    moved["next_qs"] = json!("?fpage_kind=2");
+    moved["next_page_query"] = json!("?fpage_kind=2");
     let filters = |shown: bool| {
         html(
             "admin.block.list_filters",
@@ -756,7 +756,7 @@ fn list_args() -> Value {
 fn pager(pages: u8) -> Value {
     json!({
         "page": 1, "page_count": pages, "size": 10, "size_param": "size",
-        "size_options": [10, 25], "keep": [], "prev_qs": null, "next_qs": "?page=2",
+        "size_options": [10, 25], "keep": [], "previous_page_query": null, "next_page_query": "?page=2",
     })
 }
 
@@ -853,10 +853,10 @@ fn the_buttons_of_a_row_are_the_links_it_is_given() {
             "edit": "/e",
             "reset_password": "/p",
             "rights": "/r",
-            "rank": {"action": "/k", "object_id": "7", "choices": [["lambda", "Member"], ["admin", "Admin"]], "current": "admin"},
+            "rank": {"action": "/k", "object_id": "7", "choices": [["member", "Member"], ["admin", "Admin"]], "current": "admin"},
         })),
         format!(
-            r#"<div class="admin-page__actions">{back}<a href="/e" class="btn btn-primary btn-sm">admin_detail_btn_edit</a><form method="POST" action="/p" class="admin-form--inline">{TOKEN}<input type="hidden" name="runique_form" value="admin_reset_password"><button type="submit" class="btn btn-secondary btn-sm">admin_detail_btn_reset_password</button></form><a href="/r" class="btn btn-secondary btn-sm">admin_detail_btn_rights</a><form method="POST" action="/k" class="admin-form--inline">{TOKEN}<input type="hidden" name="runique_form" value="admin_rank"><input type="hidden" name="ids" value="7"><select name="bulk_action" class="admin-search__input admin-search__input--sm"><option value="lambda" >Member</option><option value="admin" selected>Admin</option></select><button type="submit" class="btn btn-secondary btn-sm">admin_detail_btn_rank</button></form></div>"#
+            r#"<div class="admin-page__actions">{back}<a href="/e" class="btn btn-primary btn-sm">admin_detail_btn_edit</a><form method="POST" action="/p" class="admin-form--inline">{TOKEN}<input type="hidden" name="runique_form" value="admin_reset_password"><button type="submit" class="btn btn-secondary btn-sm">admin_detail_btn_reset_password</button></form><a href="/r" class="btn btn-secondary btn-sm">admin_detail_btn_rights</a><form method="POST" action="/k" class="admin-form--inline">{TOKEN}<input type="hidden" name="runique_form" value="admin_rank"><input type="hidden" name="ids" value="7"><select name="bulk_action" class="admin-search__input admin-search__input--sm"><option value="member" >Member</option><option value="admin" selected>Admin</option></select><button type="submit" class="btn btn-secondary btn-sm">admin_detail_btn_rank</button></form></div>"#
         )
     );
 }
@@ -937,12 +937,12 @@ fn the_groups_of_an_account_are_boxes_sent_with_the_token() {
 }
 
 #[test]
-fn a_group_waits_for_a_responsable_or_is_handed_over() {
+fn a_group_waits_for_a_manager_or_is_handed_over() {
     let transfer =
         |transfer: Value| html("admin.block.detail_transfer", json!({"transfer": transfer}));
     assert_eq!(
         transfer(json!({"taken_by": "carol", "action": null, "receivers": []})),
-        r#"<div class="admin-card mt-sm"><div class="admin-card__header"><span class="admin-card__title">admin_detail_transfer_title</span><span class="admin-badge admin-badge--red" data-taken-by>admin_list_responsable_pending (admin_list_taken_by carol)</span></div></div>"#
+        r#"<div class="admin-card mt-sm"><div class="admin-card__header"><span class="admin-card__title">admin_detail_transfer_title</span><span class="admin-badge admin-badge--red" data-taken-by>admin_list_manager_pending (admin_list_taken_by carol)</span></div></div>"#
     );
     assert_eq!(
         transfer(json!({"taken_by": null, "action": "/t", "receivers": [["3", "eve"]]})),
@@ -1254,7 +1254,7 @@ fn the_tables_and_the_groups_of_the_rights_are_picked_from_lists() {
             "admin.component.group_select",
             json!({"group_select": {"action": "/s", "choices": [["1", "a"], ["2", "b"]], "current": "2", "sheet_url": "/g"}})
         ),
-        r#"<form method="get" action="/s" class="admin-rights__select"><label for="rights-group">admin_rights_group_label</label><select id="rights-group" name="groupe" class="admin-search__input" data-autosubmit><option value="1" >a</option><option value="2" selected>b</option></select><button type="submit" class="btn btn-secondary">admin_rights_btn_show</button><a href="/g" class="btn btn-ghost">admin_rights_group_sheet</a></form>"#
+        r#"<form method="get" action="/s" class="admin-rights__select"><label for="rights-group">admin_rights_group_label</label><select id="rights-group" name="group" class="admin-search__input" data-autosubmit><option value="1" >a</option><option value="2" selected>b</option></select><button type="submit" class="btn btn-secondary">admin_rights_btn_show</button><a href="/g" class="btn btn-ghost">admin_rights_group_sheet</a></form>"#
     );
 }
 

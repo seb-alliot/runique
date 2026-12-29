@@ -13,7 +13,6 @@ use uuid::Uuid;
 use super::entity;
 use crate::{
     aliases::ADb,
-    log::TraceResult,
     schema::pk_type::{Pk, copy_pk},
 };
 
@@ -42,7 +41,7 @@ pub async fn generate(db: &ADb, user_id: Pk, ttl: Duration) -> Result<String, Db
         .exec(db)
         .await
     {
-        tracing::warn!(user_id = %user_id, error = %e, "{}", crate::translation::t(runique_i18n::keys::framework::reset::log::RESET_TOKEN_CLEANUP_FAILED));
+        crate::log::auth::reset_token_cleanup_failed(user_id, &e);
     }
 
     let model = entity::ActiveModel {
@@ -73,10 +72,8 @@ pub async fn resolve(db: &ADb, token: &str) -> Option<Pk> {
         .filter(entity::Column::ExpiresAt.gt(now))
         .one(db)
         .await
-        .trace(
-            crate::log::log_level!(db.query),
-            runique_i18n::keys::framework::database::log::READ_RESET_TOKEN,
-        )
+        .inspect_err(|error| crate::log::db::reset_token_not_read(error))
+        .ok()
         .flatten()
         .map(|row| row.user_id)
 }
@@ -89,7 +86,7 @@ pub async fn consume(db: &ADb, token: &str) -> Option<Pk> {
     let txn = match db.begin().await {
         Ok(txn) => txn,
         Err(error) => {
-            tracing::warn!(error = %error, "{}", crate::translation::t(runique_i18n::keys::framework::reset::log::RESET_TOKEN_CONSUMPTION_COULD_NOT_BEGIN));
+            crate::log::auth::reset_token_consumption_could_not_begin(&error);
             return None;
         }
     };
@@ -97,20 +94,20 @@ pub async fn consume(db: &ADb, token: &str) -> Option<Pk> {
         Ok(Some(user_id)) => user_id,
         Ok(None) => {
             if let Err(error) = txn.rollback().await {
-                tracing::error!(error = %error, "{}", crate::translation::t(runique_i18n::keys::framework::reset::log::RESET_TOKEN_CONSUMPTION_ROLLBACK_FAILED));
+                crate::log::auth::reset_token_consumption_rollback_failed(&error);
             }
             return None;
         }
         Err(error) => {
-            tracing::warn!(error = %error, "{}", crate::translation::t(runique_i18n::keys::framework::reset::log::RESET_TOKEN_CONSUMPTION_FAILED));
+            crate::log::auth::reset_token_consumption_failed(&error);
             if let Err(rollback_error) = txn.rollback().await {
-                tracing::error!(error = %rollback_error, "{}", crate::translation::t(runique_i18n::keys::framework::reset::log::RESET_TOKEN_CONSUMPTION_ROLLBACK_FAILED));
+                crate::log::auth::reset_token_consumption_rollback_failed(&rollback_error);
             }
             return None;
         }
     };
     if let Err(error) = txn.commit().await {
-        tracing::warn!(error = %error, "{}", crate::translation::t(runique_i18n::keys::framework::reset::log::RESET_TOKEN_CONSUMPTION_COMMIT_FAILED));
+        crate::log::auth::reset_token_consumption_commit_failed(&error);
         return None;
     }
     Some(user_id)

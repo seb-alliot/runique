@@ -72,6 +72,15 @@ async fn postgres(db: &DatabaseConnection) -> Vec<String> {
     {
         lines.push(index(&table, &name, unique == "true", &columns));
     }
+    // What the columns of an index don't say: its condition, its search.
+    for [definition] in read::<1>(
+        db,
+        "SELECT pg_get_indexdef(x.indexrelid) FROM pg_index x JOIN pg_class i ON i.oid = x.indexrelid JOIN pg_namespace s ON s.oid = i.relnamespace JOIN pg_am a ON a.oid = i.relam WHERE s.nspname = 'public' AND (x.indpred IS NOT NULL OR a.amname <> 'btree')",
+    )
+    .await
+    {
+        lines.push(definition);
+    }
     for [table, name, definition] in read::<3>(
         db,
         "SELECT t.relname::text, c.conname::text, pg_get_constraintdef(c.oid) FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid JOIN pg_namespace s ON s.oid = t.relnamespace WHERE s.nspname = 'public' AND c.contype = 'f'",
@@ -128,6 +137,14 @@ async fn mysql(db: &DatabaseConnection) -> Vec<String> {
 
 async fn sqlite(db: &DatabaseConnection) -> Vec<String> {
     let mut lines = Vec::new();
+    for [definition] in read::<1>(
+        db,
+        "SELECT sql FROM sqlite_master WHERE type = 'index' AND sql LIKE '% WHERE %'",
+    )
+    .await
+    {
+        lines.push(definition);
+    }
     for [table] in read::<1>(
         db,
         "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'",

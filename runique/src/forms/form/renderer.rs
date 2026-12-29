@@ -2,7 +2,6 @@
 use std::borrow::Cow;
 
 use tera::Context;
-use tracing::warn;
 
 use crate::{
     aliases::{ATera, FieldsMap},
@@ -43,7 +42,7 @@ impl FormRenderer {
     pub fn add_js(&mut self, files: &[&str]) {
         for file in files {
             if let Some(reason) = Self::validate_js_path(file) {
-                warn!(file = %file, reason = %crate::translation::t(reason), "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::SKIPPING_JS_FILE));
+                crate::log::forms::js_file_skipped(file, crate::translation::t(reason));
                 continue;
             }
             self.js_files.push(file.to_string());
@@ -84,16 +83,7 @@ impl FormRenderer {
         rendered: impl Iterator<Item = Result<Cow<'a, str>, Cow<'a, str>>>,
         js: impl FnOnce() -> Result<Cow<'a, str>, String>,
     ) -> Result<String, String> {
-        let log_render = crate::log::log_level!(forms.render);
-        if let Some(level) = log_render {
-            crate::runique_log!(
-                level,
-                fields = fields.len(),
-                global_errors = errors.len(),
-                "{}",
-                crate::translation::t(runique_i18n::keys::framework::forms::log::RENDER_START)
-            );
-        }
+        crate::log::forms::form_rendering(fields.len(), errors.len());
         let mut html: Vec<Cow<'_, str>> = Vec::new();
 
         // Errors first: the global ones, and the stylesheet for field errors too.
@@ -104,15 +94,11 @@ impl FormRenderer {
         for (field, rendered) in fields.values().zip(rendered) {
             match rendered {
                 Ok(rendered) => {
-                    if let Some(level) = log_render {
-                        crate::runique_log!(level, field = %field.name(), "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::RENDERED_OK));
-                    }
+                    crate::log::forms::field_rendered(field.name());
                     html.push(rendered);
                 }
                 Err(e) => {
-                    if let Some(level) = log_render {
-                        crate::runique_log!(level, field = %field.name(), error = %e, "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::RENDER_ERROR));
-                    }
+                    crate::log::forms::field_not_rendered(field.name(), &e);
                     return Err(tf(
                         runique_i18n::keys::framework::forms::error::FINALIZE,
                         &[field.name(), &e],

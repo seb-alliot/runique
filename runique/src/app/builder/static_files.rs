@@ -112,15 +112,12 @@ impl<P> RuniqueAppBuilder<P> {
             media_headers.service(ServeDir::new(&config.static_files.media_root)),
         );
 
-        if let Some(level) = crate::log::log_level!(builder.statics) {
-            crate::runique_log!(
-                level,
-                static_url = %config.static_files.static_url,
-                static_dir = %config.static_files.staticfiles_dirs,
-                media_url = %config.static_files.media_url,
-                media_dir = %config.static_files.media_root,
-                "{}", crate::translation::t(runique_i18n::keys::framework::build::log::STATIC_FILES_ATTACHED));
-        }
+        crate::log::builder::static_files(
+            &config.static_files.static_url,
+            &config.static_files.staticfiles_dirs,
+            &config.static_files.media_url,
+            &config.static_files.media_root,
+        );
 
         router
     }

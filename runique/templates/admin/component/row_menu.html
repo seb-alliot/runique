@@ -3,7 +3,7 @@
 {% component admin.component.row_menu(
     entry: map,
     resource_links: map,
-    return_qs: string = "",
+    return_query: string = "",
     @admin_list_btn_detail: string,
     @admin_list_btn_edit: string,
     @admin_list_btn_create: string,
@@ -15,7 +15,7 @@
     {{ <admin.component.icon name="dots-vertical" size={16} /> }}
   </button>
   <div class="admin-menu__dropdown">
-    <a href="{{ entry.links.detail }}{% if return_qs %}?return_qs={{ return_qs | urlencode }}{% endif %}" class="admin-menu__item">
+    <a href="{{ entry.links.detail }}{% if return_query %}?return_query={{ return_query | urlencode }}{% endif %}" class="admin-menu__item">
       {{ <admin.component.icon name="eye" size={14} /> }}
       {{ admin_list_btn_detail }}
     </a>

@@ -14,7 +14,7 @@ use crate::{
     auth::{
         constants::resource_key,
         history::{ActionLog, insert_rows, log_action},
-        permissions::{group, rank::Rang, user_groups},
+        permissions::{group, rank::Rank, user_groups},
         user::{self, current_user::CurrentUser},
     },
     schema::pk_type::{Pk, copy_pk},
@@ -25,17 +25,17 @@ fn refused(reason: RefusalReason) -> DbErr {
 }
 
 /// The groups `actor` manages, by name: every one for the superuser and a
-/// dirigeant, those he answers for and may set for a delegated admin.
+/// director, those he answers for and may set for a delegated admin.
 pub(crate) async fn managed_groups<C: ConnectionTrait>(
     actor: &CurrentUser,
     db: &C,
 ) -> Result<Vec<group::Model>, DbErr> {
-    let query = group::Entity::find().order_by_asc(group::Column::Nom);
-    let groups = if actor.rang >= Rang::Dirigeant {
+    let query = group::Entity::find().order_by_asc(group::Column::Name);
+    let groups = if actor.rank >= Rank::Director {
         query.all(db).await?
     } else {
         query
-            .filter(group::Column::ResponsableId.eq(copy_pk(&actor.id)))
+            .filter(group::Column::ManagerId.eq(copy_pk(&actor.id)))
             .all(db)
             .await?
     };
@@ -48,7 +48,7 @@ pub(crate) async fn managed_groups<C: ConnectionTrait>(
 /// Whether `actor` may set `target`'s groups: an account of a rank below
 /// his, never his own.
 pub(crate) fn may_set_memberships(actor: &CurrentUser, target: &user::Model) -> bool {
-    target.id != actor.id && Rang::from(target) < actor.rang
+    target.id != actor.id && Rank::from(target) < actor.rank
 }
 
 /// Sets which of the groups `actor` manages `target` belongs to: `wanted`,
@@ -74,14 +74,14 @@ pub(crate) async fn set_memberships(
     if !wanted.is_subset(&managed_ids) {
         return Err(refused(RefusalReason::NoRight));
     }
-    if Rang::from(&account) != Rang::Lambda {
-        let responsables: Vec<Pk> = managed
+    if Rank::from(&account) != Rank::Member {
+        let managers: Vec<Pk> = managed
             .iter()
             .filter(|g| wanted.contains(&g.id))
-            .map(|g| copy_pk(&g.responsable_id))
+            .map(|g| copy_pk(&g.manager_id))
             .collect();
         let admin_answers = user::Entity::find()
-            .filter(user::Column::Id.is_in(responsables))
+            .filter(user::Column::Id.is_in(managers))
             .filter(user::Column::IsAdmin.eq(true))
             .one(&txn)
             .await?
@@ -93,17 +93,17 @@ pub(crate) async fn set_memberships(
 
     let current: HashSet<i32> = user_groups::Entity::find()
         .filter(user_groups::Column::UserId.eq(copy_pk(&target)))
-        .filter(user_groups::Column::GroupeId.is_in(managed_ids.iter().copied()))
+        .filter(user_groups::Column::GroupId.is_in(managed_ids.iter().copied()))
         .all(&txn)
         .await?
         .into_iter()
-        .map(|m| m.groupe_id)
+        .map(|m| m.group_id)
         .collect();
     let leaving: Vec<i32> = current.difference(&wanted).copied().collect();
     if !leaving.is_empty() {
         user_groups::Entity::delete_many()
             .filter(user_groups::Column::UserId.eq(copy_pk(&target)))
-            .filter(user_groups::Column::GroupeId.is_in(leaving))
+            .filter(user_groups::Column::GroupId.is_in(leaving))
             .exec(&txn)
             .await?;
     }
@@ -111,7 +111,7 @@ pub(crate) async fn set_memberships(
         .difference(&current)
         .map(|id| user_groups::ActiveModel {
             user_id: Set(copy_pk(&target)),
-            groupe_id: Set(*id),
+            group_id: Set(*id),
         })
         .collect();
     insert_rows(&txn, joining).await?;
@@ -120,12 +120,12 @@ pub(crate) async fn set_memberships(
         managed
             .iter()
             .filter(|g| ids.contains(&g.id))
-            .map(|g| g.nom.as_str())
+            .map(|g| g.name.as_str())
             .collect::<Vec<_>>()
             .join(", ")
     };
     let summary = serde_json::json!({
-        "groupes": { "old": names(&current), "new": names(&wanted) }
+        "groups": { "old": names(&current), "new": names(&wanted) }
     });
     log_action(
         &txn,

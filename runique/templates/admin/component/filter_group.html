@@ -19,7 +19,7 @@
       {{ option.value | replace(from="_", to=" ") }}
     </a>
     {% endfor %}
-    {% if group.pager.prev_qs or group.pager.next_qs %}
+    {% if group.pager.previous_page_query or group.pager.next_page_query %}
     <div class="admin-filter__pager">
       {{ <admin.component.pager pager={group.pager} /> }}
     </div>

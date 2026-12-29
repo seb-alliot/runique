@@ -15,25 +15,9 @@
     "honeypot_field_name_insert_into_session": "ハニーポットのフィールド名をセッションに書き込めませんでした",
     "open_redirect_blocked": "オープンリダイレクトをブロックしました",
     "rate_limited": "リクエスト数の上限に達しました",
-    "subprocess_csrf_header_required": "subprocess: X-CSRF-Token のない書き込みリクエストを拒否しました",
-    "subprocess_unreachable": "subprocess: 上流サーバーに到達できません",
-    "subprocess_not_owned": "subprocess: ポートは Runique が起動していないプロセスが保持しています。接続を拒否しました",
-    "subprocess_timeout": "subprocess: 上流サーバーが時間内に応答しませんでした",
-    "subprocess_body_too_large": "subprocess: リクエスト本文が上限を超えています",
-    "subprocess_headers_dropped": "subprocess: 標準でも accept_header で宣言されてもいないクライアントのヘッダーを削除しました",
-    "subprocess_spawn_failed": "subprocess: 上流プロセスを起動できませんでした",
-    "subprocess_exited": "subprocess: 上流プロセスが終了しました",
-    "subprocess_restarting": "subprocess: 上流プロセスを再起動します ({}/{})、{} 後",
-    "subprocess_gave_up": "subprocess: 上流プロセスは完全に停止しました。そのルートは 503 を返します",
-    "subprocess_killed_at_stop": "subprocess: 上流プロセスが {} 以内に停止しなかったため、強制終了しました",
     "csp_active": "Content-Security-Policy を適用中",
     "csp_source_unusable": "CSP: {} のソース「{}」はブラウザーに意図どおり解釈されません。キーワードは単一引用符で囲み（'self'）、ソースは一つずつ指定してください。",
     "cors_active": "CORS を有効化しました",
-    "cors_origin_refused": "CORS: 許可されていないオリジンです",
-    "subprocess_started": "subprocess: 上流プロセスを起動しました"
-  },
-  "label": {
-    "no_host": "<ホストなし>",
-    "invalid_host_header": "<無効な Host ヘッダー>"
+    "cors_origin_refused": "CORS: 許可されていないオリジンです"
   }
 }

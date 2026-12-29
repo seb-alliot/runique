@@ -163,7 +163,7 @@ async fn admin_login_stores_who_logged_in_never_their_rights() {
     );
     // The account (name, rights) is read from the database on every request:
     // a copy in the session would outlive a rename or a demotion.
-    for key in ["username", "rang", "is_admin", "is_superuser"] {
+    for key in ["username", "rank", "is_admin", "is_superuser"] {
         assert_eq!(session.get::<bool>(key).await.unwrap(), None, "{key}");
     }
     // The login request already carries the long authenticated lifetime.
@@ -185,7 +185,7 @@ async fn superuser_login_stores_no_rights_either() {
         Some(pk(8))
     );
     assert_eq!(session.get::<String>("username").await.unwrap(), None);
-    for key in ["rang", "is_admin", "is_superuser"] {
+    for key in ["rank", "is_admin", "is_superuser"] {
         assert_eq!(session.get::<bool>(key).await.unwrap(), None, "{key}");
     }
 }
@@ -420,7 +420,7 @@ mod login_required {
     use axum::{Router, body::Body, http::Request, middleware::Next, routing::get};
     use runique::{
         auth::{
-            constants::SESSION_USER_ID_KEY, permissions::rank::Rang,
+            constants::SESSION_USER_ID_KEY, permissions::rank::Rank,
             user::current_user::CurrentUser,
         },
         router::router_ext::RouterExt,
@@ -455,9 +455,9 @@ mod login_required {
                     req.extensions_mut().insert(CurrentUser {
                         id: pk(1),
                         username: "ada".to_string(),
-                        rang: Rang::Lambda,
-                        groupes: Vec::new(),
-                        droits: Vec::new(),
+                        rank: Rank::Member,
+                        groups: Vec::new(),
+                        rights: Vec::new(),
                     });
                 }
                 next.run(req).await
@@ -543,7 +543,7 @@ fn merging_permissions_adds_rights_never_removes_them() {
         can_delete: false,
         can_update_own: true,
         can_delete_own: false,
-        colonnes: Vec::new(),
+        columns: Vec::new(),
     };
     let other = Permission {
         resource_key: "articles".into(),
@@ -554,7 +554,7 @@ fn merging_permissions_adds_rights_never_removes_them() {
         can_delete: true,
         can_update_own: false,
         can_delete_own: true,
-        colonnes: Vec::new(),
+        columns: Vec::new(),
     };
     mine.merge_from(&other);
     assert!(
@@ -571,30 +571,32 @@ fn merging_permissions_adds_rights_never_removes_them() {
 #[tokio::test]
 #[serial_test::serial]
 async fn pruning_orphan_rights_reports_what_it_deleted() {
-    use runique::auth::permissions::prune_orphan_droits;
+    use runique::auth::permissions::delete_rights_of_removed_resources;
 
     let conn = db::fresh_db().await;
-    db::exec(&conn, framework_tables::GROUPES_DROITS_DDL).await;
+    db::exec(&conn, framework_tables::RIGHTS_DDL).await;
     db::exec(
         &conn,
-        "INSERT INTO eihwaz_groupes_droits (groupe_id, resource_key) VALUES \
+        "INSERT INTO eihwaz_rights (group_id, resource_key) VALUES \
          (1, 'kept'), (1, 'gone_a'), (2, 'gone_b')",
     )
     .await;
 
-    let pruned = prune_orphan_droits(&conn, &["kept"]).await.expect("prune");
+    let pruned = delete_rights_of_removed_resources(&conn, &["kept"])
+        .await
+        .expect("prune");
     assert_eq!(pruned, 2);
-    db::assert_count(&conn, "eihwaz_groupes_droits", 1).await;
+    db::assert_count(&conn, "eihwaz_rights", 1).await;
 }
 
 #[tokio::test]
 async fn an_account_loads_its_own_rights_with_their_columns() {
-    use runique::auth::permissions::pull_droits_compte;
+    use runique::auth::permissions::load_account_rights;
 
     use crate::helpers::pk::pk_sql_literal;
 
     let conn = db::fresh_db().await;
-    db::exec(&conn, framework_tables::GROUPES_DROITS_DDL).await;
+    db::exec(&conn, framework_tables::RIGHTS_DDL).await;
     let (mine, other) = (pk_sql_literal(1), pk_sql_literal(2));
     for row in [
         format!("(NULL, {mine}, 'plats', '', 1)"),
@@ -606,22 +608,22 @@ async fn an_account_loads_its_own_rights_with_their_columns() {
         db::exec(
             &conn,
             &format!(
-                "INSERT INTO eihwaz_groupes_droits (groupe_id, user_id, resource_key, colonne, can_read) VALUES {row}"
+                "INSERT INTO eihwaz_rights (group_id, user_id, resource_key, column_name, can_read) VALUES {row}"
             ),
         )
         .await;
     }
 
-    let mut droits = pull_droits_compte(&conn, pk(1)).await;
-    droits.sort();
-    let keys: Vec<&str> = droits.iter().map(|p| p.resource_key.as_str()).collect();
+    let mut rights = load_account_rights(&conn, pk(1)).await;
+    rights.sort();
+    let keys: Vec<&str> = rights.iter().map(|p| p.resource_key.as_str()).collect();
     assert_eq!(keys, ["menus", "plats"], "its own rows only");
 
-    let (menus, plats) = (&droits[0], &droits[1]);
+    let (menus, plats) = (&rights[0], &rights[1]);
     assert!(plats.can_read);
-    assert_eq!(plats.colonnes.len(), 1);
-    assert_eq!(plats.colonnes[0].colonne, "titre");
-    assert!(plats.colonnes[0].can_read);
+    assert_eq!(plats.columns.len(), 1);
+    assert_eq!(plats.columns[0].column_name, "titre");
+    assert!(plats.columns[0].can_read);
     assert!(!menus.can_read, "a column row alone opens no table");
-    assert_eq!(menus.colonnes[0].colonne, "prix");
+    assert_eq!(menus.columns[0].column_name, "prix");
 }

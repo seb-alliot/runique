@@ -3,9 +3,8 @@
 //! and the indexes added after them, each in its file of `table_runique/`,
 //! gathered here under the same path as the original.
 pub use super::{
-    admin_table::*, eihwaz_groupes::*, eihwaz_groupes_droits::*, eihwaz_history::*,
-    eihwaz_indexes::*, eihwaz_reset_tokens::*, eihwaz_sessions::*, eihwaz_users::*,
-    eihwaz_users_groupes::*,
+    admin_table::*, eihwaz_groups::*, eihwaz_history::*, eihwaz_indexes::*, eihwaz_reset_tokens::*,
+    eihwaz_rights::*, eihwaz_sessions::*, eihwaz_users::*, eihwaz_users_groups::*,
 };
 
 /// The names the framework's own migrations are recorded under in

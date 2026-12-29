@@ -19,15 +19,24 @@ use crate::{
 };
 
 fn write_failed(e: sea_orm::DbErr) -> Refusal {
-    tracing::warn!(error = %e, "{}", crate::translation::t(runique_i18n::keys::framework::auth::log::ADMIN_WRITE_REFUSED_DATABASE));
+    crate::log::auth::write_refused_by_database(&e);
     Refusal::new(RefusalReason::WriteFailed)
 }
 
+/// Whether the engine refused a delete because another row still points here.
+/// Its text is then logged, never shown.
+fn blocked_by_a_link(error: &sea_orm::DbErr) -> bool {
+    let blocked = is_foreign_key_violation(error);
+    if blocked {
+        crate::log::auth::delete_blocked_by_foreign_key(error);
+    }
+    blocked
+}
+
 /// A delete the engine refused because another row still points here.
-/// Any other error is returned unchanged. The engine text is logged, never shown.
+/// Any other error is returned unchanged.
 pub(crate) fn linked_delete_error(err: sea_orm::DbErr) -> sea_orm::DbErr {
-    if is_foreign_key_violation(&err) {
-        tracing::warn!(error = %err, "{}", crate::translation::t(runique_i18n::keys::framework::auth::log::DELETE_BLOCKED_FOREIGN_KEY));
+    if blocked_by_a_link(&err) {
         sea_orm::DbErr::Custom(
             t(runique_i18n::keys::framework::forms::error::DELETE_LINKED).into_owned(),
         )
@@ -53,10 +62,10 @@ fn one_row(rows_affected: u64) -> Result<(), Refusal> {
     }
 }
 
-/// A generic write must not carry `is_superuser`, `is_dirigeant` or `is_admin`.
+/// A generic write must not carry `is_superuser`, `is_director` or `is_admin`.
 /// Giving or taking a rank goes through `set_rank`: the ceiling, the last
-/// active dirigeant, the groups and the history live there. An insert may
-/// leave the columns unset, or set them `false` (the table default, a lambda).
+/// active director, the groups and the history live there. An insert may
+/// leave the columns unset, or set them `false` (the table default, a member).
 /// An update may not set them at all: `false` on an admin is a demotion.
 fn rank_flags_block<A: ActiveModelTrait>(model: &A, update: bool) -> bool {
     <<A as ActiveModelTrait>::Entity as EntityTrait>::Column::iter().any(|column| {
@@ -158,8 +167,7 @@ pub async fn delete<E: EntityTrait, C: ConnectionTrait>(
         .exec(db)
         .await
         .map_err(|error| {
-            if is_foreign_key_violation(&error) {
-                tracing::warn!(error = %error, "{}", crate::translation::t(runique_i18n::keys::framework::auth::log::DELETE_BLOCKED_FOREIGN_KEY));
+            if blocked_by_a_link(&error) {
                 Refusal::new(RefusalReason::LinkedRecords)
             } else {
                 write_failed(error)

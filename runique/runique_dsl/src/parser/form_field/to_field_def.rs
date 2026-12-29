@@ -1,150 +1,81 @@
 //! Converts a `FormFieldDecl` (anonymous block v2) into an equivalent SQL
 //! `FieldDef`. SQL types are inferred from semantic types.
-use crate::ast::{FieldDef, FieldOption, FormFieldAttr, FormFieldDecl};
+use crate::ast::{FieldDef, FieldOption, FormFieldAttr, FormFieldDecl, FormFieldType, UploadType};
+
+/// The value of the first attribute `$variant` among `$attrs`.
+macro_rules! value_of {
+    ($attrs:expr, $variant:ident) => {
+        $attrs.iter().find_map(|attr| match attr {
+            FormFieldAttr::$variant(value) => Some(value.clone()),
+            _ => None,
+        })
+    };
+}
 
 pub fn form_field_to_field_def(ff: &FormFieldDecl) -> FieldDef {
-    use crate::ast::{FormFieldAttr::*, FormFieldType::*, UploadType};
-
-    let is_required = ff.attrs.iter().any(|a| matches!(a, Required));
-    let is_nullable = ff.attrs.iter().any(|a| matches!(a, Nullable));
-
-    let default = ff.attrs.iter().find_map(|a| {
-        if let Default(lit) = a {
-            Some(lit.clone())
-        } else {
-            None
-        }
-    });
-    let upload_to = ff.attrs.iter().find_map(|a| {
-        if let UploadTo(p) = a {
-            Some(p.clone())
-        } else {
-            None
-        }
-    });
-    let enum_ref = ff.attrs.iter().find_map(|a| {
-        if let EnumRef(id) = a {
-            Some(id.clone())
-        } else {
-            None
-        }
-    });
-
-    let is_auto_now = ff.attrs.iter().any(|a| matches!(a, AutoNow));
-    let is_auto_now_update = ff.attrs.iter().any(|a| matches!(a, AutoNowUpdate));
-
-    // NOT NULL unless `[nullable]`; `required` only makes the form field mandatory.
-    let mut options: Vec<FieldOption> = Vec::new();
-    if is_auto_now {
-        options.push(FieldOption::AutoNow);
-    } else if is_auto_now_update {
-        options.push(FieldOption::AutoNowUpdate);
-    }
-    if is_required {
-        options.push(FieldOption::Required);
-    }
-    if is_nullable {
-        options.push(FieldOption::Nullable);
-    }
-    if ff.attrs.iter().any(|a| matches!(a, FormFieldAttr::Unique)) {
-        options.push(FieldOption::Unique);
-    }
-    if let Some(lit) = default {
-        options.push(FieldOption::Default(lit));
-    }
-    if let Some(path) = upload_to {
-        let upload_type = match &ff.field_type {
-            Image => UploadType::Image,
-            Audio => UploadType::Audio,
-            Video => UploadType::Video,
-            Document => UploadType::Document,
-            _ => UploadType::Any,
-        };
-        options.push(FieldOption::File {
-            upload_type,
-            upload_to: Some(path),
-        });
-    }
-    if let Some(FormFieldAttr::MaxLength(n)) = ff
-        .attrs
-        .iter()
-        .find(|a| matches!(a, FormFieldAttr::MaxLength(_)))
-    {
-        options.push(FieldOption::MaxLen(*n));
-    }
-    if let Some(FormFieldAttr::MinLength(n)) = ff
-        .attrs
-        .iter()
-        .find(|a| matches!(a, FormFieldAttr::MinLength(_)))
-    {
-        options.push(FieldOption::MinLen(*n));
-    }
-    if let Some(FormFieldAttr::Min(n)) =
-        ff.attrs.iter().find(|a| matches!(a, FormFieldAttr::Min(_)))
-    {
-        options.push(FieldOption::Min(*n));
-    }
-    if let Some(FormFieldAttr::Max(n)) =
-        ff.attrs.iter().find(|a| matches!(a, FormFieldAttr::Max(_)))
-    {
-        options.push(FieldOption::Max(*n));
-    }
-    if let Some(FormFieldAttr::MinF(n)) = ff
-        .attrs
-        .iter()
-        .find(|a| matches!(a, FormFieldAttr::MinF(_)))
-    {
-        options.push(FieldOption::MinF(*n));
-    }
-    if let Some(FormFieldAttr::MaxF(n)) = ff
-        .attrs
-        .iter()
-        .find(|a| matches!(a, FormFieldAttr::MaxF(_)))
-    {
-        options.push(FieldOption::MaxF(*n));
-    }
-    let max_digits = ff.attrs.iter().find_map(|a| match a {
-        MaxDigits(n) => Some(*n),
-        _ => None,
-    });
-    let decimal_places = ff.attrs.iter().find_map(|a| match a {
-        DecimalPlaces(n) => Some(*n),
-        _ => None,
-    });
-    if let (Some(max_digits), Some(decimal_places)) = (max_digits, decimal_places) {
-        options.push(FieldOption::DecimalLen {
-            max_digits,
-            decimal_places,
-        });
-    }
-    if let Some(FormFieldAttr::MaxSize(n)) = ff
-        .attrs
-        .iter()
-        .find(|a| matches!(a, FormFieldAttr::MaxSize(_)))
-    {
-        options.push(FieldOption::MaxSize(*n));
-    }
-    if ff
-        .attrs
-        .iter()
-        .any(|a| matches!(a, FormFieldAttr::Readonly))
-    {
-        options.push(FieldOption::Readonly);
-    }
-    if let Some(FormFieldAttr::Label(s)) = ff
-        .attrs
-        .iter()
-        .find(|a| matches!(a, FormFieldAttr::Label(_)))
-    {
-        options.push(FieldOption::Label(s.clone()));
-    }
-
     FieldDef {
         name: ff.name.clone(),
         column: ff.column(),
         field_type: ff.field_type,
-        enum_ref,
-        options,
+        enum_ref: value_of!(ff.attrs, EnumRef),
+        options: options_of(ff),
+    }
+}
+
+/// What the declared attributes say of the column, always in the same order.
+fn options_of(ff: &FormFieldDecl) -> Vec<FieldOption> {
+    let attrs = &ff.attrs;
+    let has = |wanted: fn(&FormFieldAttr) -> bool| attrs.iter().any(wanted);
+
+    let filled_by_itself = if has(|a| matches!(a, FormFieldAttr::AutoNow)) {
+        Some(FieldOption::AutoNow)
+    } else if has(|a| matches!(a, FormFieldAttr::AutoNowUpdate)) {
+        Some(FieldOption::AutoNowUpdate)
+    } else {
+        None
+    };
+    let decimal_len = value_of!(attrs, MaxDigits)
+        .zip(value_of!(attrs, DecimalPlaces))
+        .map(|(max_digits, decimal_places)| FieldOption::DecimalLen {
+            max_digits,
+            decimal_places,
+        });
+
+    [
+        filled_by_itself,
+        // NOT NULL unless `[nullable]`; `required` only makes the form field mandatory.
+        has(|a| matches!(a, FormFieldAttr::Required)).then_some(FieldOption::Required),
+        has(|a| matches!(a, FormFieldAttr::Nullable)).then_some(FieldOption::Nullable),
+        has(|a| matches!(a, FormFieldAttr::Unique)).then_some(FieldOption::Unique),
+        value_of!(attrs, Default).map(FieldOption::Default),
+        value_of!(attrs, UploadTo).map(|path| FieldOption::File {
+            upload_type: upload_type_of(ff.field_type),
+            upload_to: Some(path),
+        }),
+        value_of!(attrs, MaxLength).map(FieldOption::MaxLen),
+        value_of!(attrs, MinLength).map(FieldOption::MinLen),
+        value_of!(attrs, Min).map(FieldOption::Min),
+        value_of!(attrs, Max).map(FieldOption::Max),
+        value_of!(attrs, MinF).map(FieldOption::MinF),
+        value_of!(attrs, MaxF).map(FieldOption::MaxF),
+        decimal_len,
+        value_of!(attrs, MaxSize).map(FieldOption::MaxSize),
+        has(|a| matches!(a, FormFieldAttr::Readonly)).then_some(FieldOption::Readonly),
+        value_of!(attrs, Label).map(FieldOption::Label),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
+}
+
+/// The kind of file a field of this type takes.
+fn upload_type_of(field_type: FormFieldType) -> UploadType {
+    match field_type {
+        FormFieldType::Image => UploadType::Image,
+        FormFieldType::Audio => UploadType::Audio,
+        FormFieldType::Video => UploadType::Video,
+        FormFieldType::Document => UploadType::Document,
+        _ => UploadType::Any,
     }
 }
 

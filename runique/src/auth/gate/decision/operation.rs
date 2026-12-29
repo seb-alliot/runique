@@ -10,7 +10,7 @@ pub trait AdminOperation {
     /// Right limited to the user's own rows, if the operation allows it.
     const RIGHT_OWN: Option<Crud>;
     /// On the account table, only reaches an account of a strictly lower
-    /// rank than the user's (`Rang::cibles_gerables`).
+    /// rank than the user's (`Rank::manageable_accounts`).
     const PROTECTS_RANK: bool;
 }
 

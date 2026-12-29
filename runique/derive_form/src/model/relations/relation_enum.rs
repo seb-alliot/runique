@@ -179,7 +179,7 @@ fn relation_def(rel: &RelationDef) -> Option<TokenStream2> {
 mod tests {
     use super::super::target_path::FRAMEWORK_TABLES;
     use runique_cli::table_runique::table_name::{
-        GROUPES, GROUPES_DROITS, HISTORY, RESET_TOKENS, SESSIONS, USERS, USERS_GROUPES,
+        GROUPS, HISTORY, RESET_TOKENS, RIGHTS, SESSIONS, USERS, USERS_GROUPS,
     };
 
     // A relation to a framework table names it as the command creates it.
@@ -187,9 +187,9 @@ mod tests {
     fn each_framework_table_is_one_of_the_command() {
         let created = [
             USERS,
-            GROUPES,
-            GROUPES_DROITS,
-            USERS_GROUPES,
+            GROUPS,
+            RIGHTS,
+            USERS_GROUPS,
             SESSIONS,
             HISTORY,
             RESET_TOKENS,

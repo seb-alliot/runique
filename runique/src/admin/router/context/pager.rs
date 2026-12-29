@@ -14,9 +14,9 @@ pub struct Pager {
     /// only knows whether a next page exists.
     pub page_count: Option<u64>,
     /// `?…` of the previous page, `None` on the first.
-    pub prev_qs: Option<String>,
+    pub previous_page_query: Option<String>,
     /// `?…` of the next page, `None` on the last.
-    pub next_qs: Option<String>,
+    pub next_page_query: Option<String>,
     /// Size now in force, and the sizes the selector offers.
     pub size: u64,
     pub size_options: Vec<u64>,
@@ -51,8 +51,8 @@ impl Pager {
         Self {
             page,
             page_count,
-            prev_qs: (page > 1).then(|| at(prev.max(1))),
-            next_qs: has_next.then(|| at(page.saturating_add(1))),
+            previous_page_query: (page > 1).then(|| at(prev.max(1))),
+            next_page_query: has_next.then(|| at(page.saturating_add(1))),
             size,
             size_options,
             size_param: size_param.to_string(),
@@ -86,7 +86,7 @@ pub(super) fn encoded_query<'a>(pairs: impl Iterator<Item = (&'a str, &'a str)>)
 }
 
 /// `?…` of the list with every value of `column` turned off.
-pub(crate) fn filter_clear_qs(params: &[(String, String)], column: &str) -> String {
+pub(crate) fn clear_filter_query(params: &[(String, String)], column: &str) -> String {
     let name = format!("filter_{column}");
     encoded_query(
         params

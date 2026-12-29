@@ -13,7 +13,7 @@ pub use crate::migration::data::{
     column::{Fill, ParsedColumn},
     enum_column::EnumPlace,
     enum_type::ParsedEnum,
-    index::ParsedIndex,
+    index::{ParsedCondition, ParsedIndex},
     key::{ParsedFk, RenamedKey},
     table::ParsedSchema,
 };

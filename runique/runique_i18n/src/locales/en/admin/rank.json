@@ -1,9 +1,9 @@
 {
   "label": {
     "superuser": "Superuser",
-    "lambda": "Site account",
+    "member": "Site account",
     "admin": "Admin",
-    "dirigeant": "Director"
+    "director": "Director"
   },
   "info": {
     "success": "Rank changed ({})"

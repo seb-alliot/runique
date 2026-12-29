@@ -366,7 +366,9 @@ where
         let schema = E::schema();
         schema
             .verbose_name_plural
-            .or(schema.verbose_name)
+            .as_ref()
+            .or(schema.verbose_name.as_ref())
+            .cloned()
             .unwrap_or_else(|| readable(E::KEY))
     }
 
@@ -514,7 +516,7 @@ where
     fn grid_columns(&self) -> Vec<&'static str> {
         const ACCOUNT_RULES: [&str; 6] = [
             "is_superuser",
-            "is_dirigeant",
+            "is_director",
             "is_admin",
             "is_active",
             "activated_at",
@@ -622,21 +624,16 @@ where
             };
             BulkChange::Set(declared.col, declared.value.clone())
         };
-        let level = crate::log::log_level!(admin.bulk);
         match bulk_as::<E>(user, &ids, &change, &req.engine.db).await {
             Ok(count) => {
-                if let Some(level) = level {
-                    crate::runique_log!(level, resource = E::KEY, action = %action, rows = count, "{}", t(runique_i18n::keys::admin::log::BULK_DONE));
-                }
+                crate::log::admin::bulk_done(E::KEY, &action, count);
                 Ok(match change {
                     BulkChange::Delete => BulkOutcome::Deleted(count),
                     BulkChange::Set(..) => BulkOutcome::Updated(count),
                 })
             }
             Err(sea_orm::DbErr::Custom(message)) => {
-                if let Some(level) = level {
-                    crate::runique_log!(level, resource = E::KEY, action = %action, "{}", t(runique_i18n::keys::admin::log::BULK_REFUSED));
-                }
+                crate::log::admin::bulk_refused(E::KEY, &action);
                 Ok(BulkOutcome::Refused(message))
             }
             Err(e) => Err(AdminError::Db(e)),
@@ -746,15 +743,7 @@ where
 /// The detail of the change is in the history; a refusal's reason is logged by
 /// the gate.
 fn log_crud(resource: &'static str, outcome: &'static str) {
-    if let Some(level) = crate::log::log_level!(admin.crud) {
-        crate::runique_log!(
-            level,
-            resource,
-            outcome = %t(outcome),
-            "{}",
-            t(runique_i18n::keys::admin::log::WRITE)
-        );
-    }
+    crate::log::admin::write(resource, t(outcome));
 }
 
 /// Gives the form called `name` the address of the row `id`, as if its route

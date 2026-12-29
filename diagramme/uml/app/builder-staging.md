@@ -84,7 +84,7 @@ flowchart TB
     A4 --> P[password_init + sign_in_dummy_hash, avertissements HSTS / debug en prod]
     P --> S[session_stores : store mémoire + store base partagé]
     S --> E[RuniqueEngine + add_urls]
-    E --> RT[routes : page d'accueil, reset, admin : prune_orphan_droits, feuilles de style + integrity, pages rendues une fois si un composant a changé]
+    E --> RT[routes : page d'accueil, reset, admin : delete_rights_of_removed_resources, feuilles de style + integrity, pages rendues une fois si un composant a changé]
     RT --> TS[with_subprocess montés avant les middlewares «subprocess»]
     TS --> MW[apply_middleware : tri par slot]
     MW --> ST[statiques, limite du corps, no-store de l'admin]

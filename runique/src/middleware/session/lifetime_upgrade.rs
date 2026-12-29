@@ -1,5 +1,5 @@
 //! The session's lifetime, upgraded to the authenticated one once the user
-//! is signed in (slot 55, right after the session layer).
+//! is signed in (slot 105, right after the session layer).
 use axum::{body::Body, extract::State, http::Request, middleware::Next, response::Response};
 use tower_sessions::{Expiry, Session, cookie::time::Duration};
 

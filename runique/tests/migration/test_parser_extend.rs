@@ -132,7 +132,7 @@ fn test_multiple_extend_blocks() {
             }
         }
         extend! {
-            table: "eihwaz_groupes",
+            table: "eihwaz_groups",
             fields: {
                 slug: text [nullable],
             }
@@ -141,7 +141,7 @@ fn test_multiple_extend_blocks() {
     let result = parse_extend_blocks_from_source(source).unwrap();
     assert_eq!(result.len(), 2);
     assert_eq!(result[0].table_name, "eihwaz_users");
-    assert_eq!(result[1].table_name, "eihwaz_groupes");
+    assert_eq!(result[1].table_name, "eihwaz_groups");
 }
 
 #[test]

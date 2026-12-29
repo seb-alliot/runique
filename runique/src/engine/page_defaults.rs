@@ -39,7 +39,7 @@ impl PageDefaults {
     }
 
     /// What every context starts from.
-    pub(crate) fn give(&self, config: &RuniqueConfig, context: &mut Context) {
+    pub(crate) fn insert_defaults(&self, config: &RuniqueConfig, context: &mut Context) {
         let converted = self.converted(config);
         context.insert("debug", &config.debug);
         context.insert("dev", &config.dev);

@@ -20,7 +20,7 @@ pub(crate) fn find(
     let staying: Vec<ParsedIndex> = previous
         .indexes
         .iter()
-        .filter(|index| !redefined(index, &current.indexes, columns))
+        .filter(|index| !redefined(index, previous, current, columns))
         .cloned()
         .collect();
     let in_line = brought_in_line(&staying, renamed.iter().map(RenameIndex::sides));

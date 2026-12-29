@@ -20,6 +20,7 @@ fn place(couple: &Create) -> Order {
         Create::Column(_) => Order::CreateColumns,
         Create::Key(_) => Order::CreateKeys,
         Create::Index(_) => Order::CreateIndexes,
+        Create::Extension(_) => Order::CreateExtensions,
         Create::EnumType(_) => Order::CreateEnumTypes,
         Create::EnumValue(_) => Order::CreateEnumValues,
     }

@@ -76,7 +76,7 @@ mod prune {
         auth::{gate::test_support::fixtures::note, permissions::group_rights},
     };
 
-    /// An engine whose `eihwaz_groupes_droits` holds one row per key, or
+    /// An engine whose `eihwaz_rights` holds one row per key, or
     /// has no such table at all.
     async fn engine_with_rights(keys: &[&str], table: bool) -> AEngine {
         let engine = engine().await;
@@ -93,7 +93,7 @@ mod prune {
         for key in keys {
             group_rights::ActiveModel {
                 resource_key: Set((*key).to_string()),
-                colonne: Set(String::new()),
+                column_name: Set(String::new()),
                 can_create: Set(false),
                 can_read: Set(true),
                 can_read_own: Set(false),

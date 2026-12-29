@@ -177,6 +177,7 @@ fn schema_users() -> ParsedSchema {
         ],
         foreign_keys: vec![],
         indexes: vec![],
+        ..ParsedSchema::default()
     }
 }
 
@@ -207,7 +208,9 @@ fn schema_posts() -> ParsedSchema {
             name: "idx_posts_slug".to_string(),
             columns: vec!["slug".to_string()],
             unique: true,
+            ..ParsedIndex::default()
         }],
+        extensions: vec![],
     }
 }
 
@@ -322,6 +325,7 @@ fn test_flow_generate_create_pk_uuid_sans_auto_increment() {
         columns: vec![col("user_id", "Integer")],
         foreign_keys: vec![],
         indexes: vec![],
+        ..ParsedSchema::default()
     };
     let content = generate_create_file(&schema);
 
@@ -345,6 +349,7 @@ fn test_flow_generate_create_colonne_nullable() {
         ],
         foreign_keys: vec![],
         indexes: vec![],
+        ..ParsedSchema::default()
     };
     let content = generate_create_file(&schema);
     assert!(content.contains(".null()"), "colonne nullable → .null()");
@@ -363,6 +368,7 @@ fn test_flow_generate_create_colonne_unique() {
         columns: vec![col_opt("email", "String", false, true, false)],
         foreign_keys: vec![],
         indexes: vec![],
+        ..ParsedSchema::default()
     };
     let content = generate_create_file(&schema);
     assert!(
@@ -458,6 +464,7 @@ fn test_flow_diff_ajout_index() {
         name: "idx_users_email".to_string(),
         columns: vec!["email".to_string()],
         unique: true,
+        ..ParsedIndex::default()
     });
     let diff = compare(&old, &new);
     assert_eq!(diff.create.indexes().len(), 1);
@@ -600,6 +607,7 @@ fn test_flow_complet_migration_alter() {
         ],
         foreign_keys: vec![],
         indexes: vec![],
+        ..ParsedSchema::default()
     };
 
     // Nouvelle version : on ajoute phone et on supprime email
@@ -614,6 +622,7 @@ fn test_flow_complet_migration_alter() {
         ],
         foreign_keys: vec![],
         indexes: vec![],
+        ..ParsedSchema::default()
     };
 
     let ts = "20260301_130000";

@@ -15,7 +15,7 @@ use crate::{
             AdminConstraint,
             test_support::fixtures::{as_rank, pk},
         },
-        permissions::rank::Rang,
+        permissions::rank::Rank,
         user::current_user::CurrentUser,
     },
     config::RuniqueConfig,
@@ -92,7 +92,7 @@ async fn a_request_built_by_hand_is_not_constrained() {
 
 #[tokio::test]
 async fn the_extension_makes_the_extracted_request_constrained_as_its_account() {
-    let req = extracted(Method::GET, Some(as_rank(7, Rang::Admin))).await;
+    let req = extracted(Method::GET, Some(as_rank(7, Rank::Admin))).await;
     assert_eq!(
         req.admin_constraint.clone().as_ref().map(|u| u.id),
         Some(pk(7))
@@ -112,7 +112,7 @@ async fn without_the_extension_the_extracted_request_is_not_constrained() {
 #[tokio::test]
 async fn a_constrained_request_builds_forms_gated_as_its_account() {
     let mut req = Request::new(engine().await, session(), csrf(), Method::GET);
-    req.admin_constraint = Some(Arc::new(as_rank(7, Rang::Admin)));
+    req.admin_constraint = Some(Arc::new(as_rank(7, Rank::Admin)));
     let form = req.form::<ProbeForm>("probe");
     assert_eq!(gated_as(&form.forms().save_mode), Some(pk(7)));
 }
@@ -128,8 +128,8 @@ async fn an_unconstrained_request_builds_open_forms() {
 /// account the middleware checked.
 #[tokio::test]
 async fn changing_req_user_does_not_change_the_gated_account() {
-    let mut req = extracted(Method::GET, Some(as_rank(7, Rang::Admin))).await;
-    req.user = Some(as_rank(9, Rang::Admin));
+    let mut req = extracted(Method::GET, Some(as_rank(7, Rank::Admin))).await;
+    req.user = Some(as_rank(9, Rank::Admin));
     let form = req.form::<ProbeForm>("probe");
     assert_eq!(gated_as(&form.forms().save_mode), Some(pk(7)));
 }
@@ -138,7 +138,7 @@ async fn changing_req_user_does_not_change_the_gated_account() {
 #[tokio::test]
 async fn a_user_without_the_constraint_builds_open_forms() {
     let mut req = extracted(Method::GET, None).await;
-    req.user = Some(as_rank(9, Rang::Admin));
+    req.user = Some(as_rank(9, Rank::Admin));
     let form = req.form::<ProbeForm>("probe");
     assert_eq!(gated_as(&form.forms().save_mode), None);
 }
@@ -146,7 +146,7 @@ async fn a_user_without_the_constraint_builds_open_forms() {
 /// Both policies through the real extraction path, extension to form.
 #[tokio::test]
 async fn the_policy_follows_the_extension_end_to_end() {
-    let gated = extracted(Method::GET, Some(as_rank(7, Rang::Admin)))
+    let gated = extracted(Method::GET, Some(as_rank(7, Rank::Admin)))
         .await
         .form::<ProbeForm>("probe");
     assert_eq!(gated_as(&gated.forms().save_mode), Some(pk(7)));

@@ -52,7 +52,7 @@ pub struct UserModelForm {
 }
 
 impl ModelForm for UserModelForm {
-    fn schema() -> ModelSchema {
+    fn schema() -> &'static ModelSchema {
         crate::auth::user::schema()
     }
     fn fields() -> Option<&'static [&'static str]> {
@@ -71,30 +71,30 @@ impl FormEntity for UserModelForm {
 }
 
 /// A group as the staff edits it: its name, whether it opens the staff
-/// summary, whether it is active. Its responsable is never a field: the gate
+/// summary, whether it is active. Its manager is never a field: the gate
 /// sets it to whoever creates the group, and changes it only by a transfer.
 #[derive(serde::Serialize, Debug, Clone)]
 #[serde(transparent)]
-pub struct GroupeModelForm {
+pub struct GroupModelForm {
     pub form: Forms,
 }
 
-impl ModelForm for GroupeModelForm {
-    fn schema() -> ModelSchema {
+impl ModelForm for GroupModelForm {
+    fn schema() -> &'static ModelSchema {
         crate::auth::permissions::group::schema()
     }
     fn fields() -> Option<&'static [&'static str]> {
-        Some(&["nom", "is_staff", "is_active"])
+        Some(&["name", "is_staff", "is_active"])
     }
 }
 
-impl FormAccess for GroupeModelForm {
+impl FormAccess for GroupModelForm {
     impl_form_access!(model);
 }
 
-impl RuniqueForm for GroupeModelForm {}
+impl RuniqueForm for GroupModelForm {}
 
-impl FormEntity for GroupeModelForm {
+impl FormEntity for GroupModelForm {
     type Entity = crate::auth::permissions::group::Entity;
 }
 

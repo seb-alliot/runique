@@ -1,15 +1,12 @@
 //! The project's messages compared with Runique's English.
 use std::collections::{BTreeMap, BTreeSet};
 
-use serde_json::Map;
-
-use super::{language_folder::flatten, load_report::LanguageReport, locale_error::LocaleError};
+use super::{load_report::LanguageReport, locale_error::LocaleError};
 use crate::language::{ENGLISH, Registry, english, normalize};
 
 /// Holds the messages of a project's language against Runique's English.
-pub(super) fn check(code: &str, new: bool, messages: &BTreeMap<String, &str>) -> LanguageReport {
-    let empty = Map::new();
-    let reference = flatten(english().as_object().unwrap_or(&empty));
+pub(super) fn check(code: &str, new: bool, messages: &BTreeMap<String, String>) -> LanguageReport {
+    let reference = english();
     let subject = |key: &str| key.split('.').next().unwrap_or_default().to_string();
     let subjects: BTreeSet<String> = reference.keys().map(|key| subject(key)).collect();
 

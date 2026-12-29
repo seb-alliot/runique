@@ -9,6 +9,7 @@ mod types_migration {
             columns: vec![],
             foreign_keys: vec![],
             indexes: vec![],
+            ..ParsedSchema::default()
         };
         assert_eq!(schema.table_name, "users");
     }
@@ -48,6 +49,7 @@ mod types_migration {
             name: "idx".to_string(),
             columns: vec!["id".to_string()],
             unique: false,
+            ..ParsedIndex::default()
         };
         assert_eq!(idx.columns, vec!["id"]);
     }

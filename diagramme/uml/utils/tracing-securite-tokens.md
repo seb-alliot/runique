@@ -39,8 +39,22 @@ classDiagram
 ```
 
 Chaque `*Tracing` (FormTracing, AuthTracing, AdminTracing…) = sous-struct avec une feuille
-`Option<LogLevel>` par sous-canal (`LogLevel` = `tracing::Level` du prelude) → activation fine par domaine. `runique_log!(level, …)` émet ;
-`get_log().<domaine>.<canal>` lit le niveau gaté.
+`Option<LogLevel>` par sous-canal (`LogLevel` = `tracing::Level` du prelude) → activation fine par domaine. `get_log().<domaine>.<canal>` lit le niveau réglé.
+
+## Messages — `log/themes/`
+
+Runique n'écrit ses propres lignes que par les fonctions de
+[`log/themes/`](../../../runique/src/log/themes/), un fichier par thème. La macro `messages!`
+([`log/messages.rs`](../../../runique/src/log/messages.rs)) les déclare :
+
+```rust
+fn list(%resource, page, rows) [admin.list] => keys::admin::log::LIST;
+```
+
+Entre parenthèses, les champs de la ligne ; entre crochets, le canal qui donne le niveau, ou un
+niveau fixe ; à droite, la clé de traduction du message. La cible est `runique::log::<thème>`.
+Chaque fonction est `#[track_caller]` : le champ `at` donne le fichier et la ligne de l'appelant, et
+`LogRecord` les reprend. `runique_log!(level, …)` reste la macro des projets.
 
 ## TraceResult — ne pas avaler les `Result`
 
@@ -57,7 +71,7 @@ classDiagram
     note for TraceResult "trace_or = jamais muet : niveau default si la catégorie est désactivée\n(sites sécurité-critiques : fixation de session, login exclusif, email reset…)"
 ```
 
-C'est l'outil canonique du chantier « zéro erreur avalée » : `result.trace(level, "ctx")`
+Outil public, pour les projets : Runique passe par ses messages de thème. `result.trace(level, "ctx")`
 logge `file:line` + l'erreur puis renvoie `Option`, au lieu d'un `.ok()` muet. `ctx` est une clé
 de traduction `log.*`, résolue seulement quand une erreur est loggée.
 
@@ -110,5 +124,5 @@ clé jamais affichée par `Debug` (voir [../middleware/sessions.md](../middlewar
 ## Anomalies / flux suspects
 
 ### 🟢 Tracing infra = audit clean
-`TraceResult` + `RuniqueLog` arbre + `trace_or` jamais muet sur sites critiques : c'est
-l'infrastructure qui rend les correctifs « zéro erreur avalée » possibles. Rien à corriger ici.
+Une erreur ignorée passe par un message de thème (`.inspect_err(…).ok()`). Aux endroits critiques,
+le niveau de repli (`[canal or WARN]`) l'écrit même quand le canal est coupé. Rien à corriger ici.

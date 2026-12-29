@@ -4,19 +4,19 @@ use sea_orm::DbErr;
 use sea_query::{Alias, Index, IndexCreateStatement, TableCreateStatement};
 
 use super::{
-    eihwaz_groupes::create_eihwaz_groupes_table,
-    eihwaz_groupes_droits::{
-        create_droits_unique_par_compte, create_droits_unique_par_groupe,
-        create_eihwaz_groupes_droits_table,
-    },
+    eihwaz_groups::create_eihwaz_groups_table,
     eihwaz_history::{
         create_eihwaz_history_table, create_history_index_object, create_history_index_user,
     },
     eihwaz_reset_tokens::create_eihwaz_reset_tokens_table,
+    eihwaz_rights::{
+        create_eihwaz_rights_table, create_rights_unique_per_account,
+        create_rights_unique_per_group,
+    },
     eihwaz_sessions::create_eihwaz_sessions_table,
     eihwaz_users::create_eihwaz_users_table,
-    eihwaz_users_groupes::create_eihwaz_users_groupes_table,
-    table_name::{GROUPES, GROUPES_DROITS, HISTORY, RESET_TOKENS, SESSIONS, USERS, USERS_GROUPES},
+    eihwaz_users_groups::create_eihwaz_users_groups_table,
+    table_name::{GROUPS, HISTORY, RESET_TOKENS, RIGHTS, SESSIONS, USERS, USERS_GROUPS},
 };
 
 /// The foreign key columns of `table` that no index starts with yet, each
@@ -63,20 +63,16 @@ fn framework_tables() -> Vec<(
 )> {
     vec![
         (USERS, create_eihwaz_users_table(), Vec::new()),
-        (GROUPES, create_eihwaz_groupes_table(), Vec::new()),
+        (GROUPS, create_eihwaz_groups_table(), Vec::new()),
         (
-            GROUPES_DROITS,
-            create_eihwaz_groupes_droits_table(),
+            RIGHTS,
+            create_eihwaz_rights_table(),
             vec![
-                create_droits_unique_par_groupe(),
-                create_droits_unique_par_compte(),
+                create_rights_unique_per_group(),
+                create_rights_unique_per_account(),
             ],
         ),
-        (
-            USERS_GROUPES,
-            create_eihwaz_users_groupes_table(),
-            Vec::new(),
-        ),
+        (USERS_GROUPS, create_eihwaz_users_groups_table(), Vec::new()),
         (SESSIONS, create_eihwaz_sessions_table(), Vec::new()),
         (
             HISTORY,

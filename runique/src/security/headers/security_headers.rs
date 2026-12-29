@@ -36,25 +36,22 @@ pub async fn security_headers_middleware(
     // handler that knows what its page loads.
     let has_own_policy = headers.contains_key(CONTENT_SECURITY_POLICY)
         || headers.contains_key(CONTENT_SECURITY_POLICY_REPORT_ONLY);
-    // Use the nonce to build the CSP
-    let policy = &engine.config.server.headers.content_security_policy;
-    let csp_value = engine
-        .security
-        .csp_header
-        .with_nonce(policy, nonce.as_str());
     // The `none` posture emits no policy of its own; a response that brought
     // its own one still keeps it.
-    if let (true, false, Ok(header)) = (
-        policy.enabled,
-        has_own_policy,
-        HeaderValue::from_str(&csp_value),
-    ) {
-        let name = if policy.report_only {
-            CONTENT_SECURITY_POLICY_REPORT_ONLY
-        } else {
-            CONTENT_SECURITY_POLICY
-        };
-        headers.insert(name, header);
+    let policy = &engine.config.server.headers.content_security_policy;
+    if policy.enabled && !has_own_policy {
+        let csp_value = engine
+            .security
+            .csp_header
+            .with_nonce(policy, nonce.as_str());
+        if let Ok(header) = HeaderValue::from_str(&csp_value) {
+            let name = if policy.report_only {
+                CONTENT_SECURITY_POLICY_REPORT_ONLY
+            } else {
+                CONTENT_SECURITY_POLICY
+            };
+            headers.insert(name, header);
+        }
     }
 
     // Other security headers
@@ -72,14 +69,10 @@ pub async fn security_headers_middleware(
         HeaderValue::from_static("strict-origin-when-cross-origin"),
     );
 
-    let pp = engine
-        .config
-        .server
-        .headers
-        .permissions_policy
-        .to_header_value();
-    if let Ok(v) = HeaderValue::from_str(&pp) {
-        headers.insert("permissions-policy", v);
+    let server = &engine.config.server;
+    let fixed = &engine.security.fixed_headers;
+    if let Some(value) = fixed.permissions(&server.headers.permissions_policy) {
+        headers.insert("permissions-policy", value);
     }
 
     headers.insert(
@@ -100,10 +93,8 @@ pub async fn security_headers_middleware(
     // HSTS only when Runique actually serves HTTPS (ACME / enforce_https):
     // sending it over plain HTTP is useless (ignored) and risky (one-year HTTPS lock-in).
     // Configurable value (max-age/includeSubDomains/preload) through `hsts_header_value`.
-    if let Some(hsts) = engine.config.server.tls.hsts_header_value()
-        && let Ok(val) = HeaderValue::from_str(&hsts)
-    {
-        headers.insert("strict-transport-security", val);
+    if let Some(value) = fixed.strict_transport(&server.tls) {
+        headers.insert("strict-transport-security", value);
     }
 
     response

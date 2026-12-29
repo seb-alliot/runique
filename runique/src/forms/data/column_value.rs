@@ -157,15 +157,15 @@ pub(crate) fn null_value(column: &ColumnType) -> Option<Value> {
 /// `value` without its fraction of a second, as a time input shows it. `None`
 /// for a NULL, or a value that holds no time.
 pub(crate) fn whole_second(value: &Value) -> Option<Value> {
-    fn cut<T: ValueType + Timelike + Into<Value>>(value: &Value) -> Option<Value> {
+    fn without_fraction<T: ValueType + Timelike + Into<Value>>(value: &Value) -> Option<Value> {
         <T as ValueType>::try_from(value.clone())
             .ok()?
             .with_nanosecond(0)
             .map(Into::into)
     }
-    cut::<NaiveTime>(value)
-        .or_else(|| cut::<NaiveDateTime>(value))
-        .or_else(|| cut::<DateTime<Utc>>(value))
+    without_fraction::<NaiveTime>(value)
+        .or_else(|| without_fraction::<NaiveDateTime>(value))
+        .or_else(|| without_fraction::<DateTime<Utc>>(value))
 }
 
 #[cfg(test)]

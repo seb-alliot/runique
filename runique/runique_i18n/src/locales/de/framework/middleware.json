@@ -15,25 +15,9 @@
     "honeypot_field_name_insert_into_session": "Einfügen des Honeypot-Feldnamens in die Sitzung fehlgeschlagen",
     "open_redirect_blocked": "offene Weiterleitung blockiert",
     "rate_limited": "Anfragelimit erreicht",
-    "subprocess_csrf_header_required": "subprocess: Schreibanfrage ohne X-CSRF-Token abgelehnt",
-    "subprocess_unreachable": "subprocess: Upstream nicht erreichbar",
-    "subprocess_not_owned": "subprocess: Der Port gehört einem Prozess, den Runique nicht gestartet hat, Verbindung abgelehnt",
-    "subprocess_timeout": "subprocess: Upstream hat nicht rechtzeitig geantwortet",
-    "subprocess_body_too_large": "subprocess: Anfragekörper über dem Limit",
-    "subprocess_headers_dropped": "subprocess: Header des Clients entfernt, weder Standard noch mit accept_header deklariert",
-    "subprocess_spawn_failed": "subprocess: Upstream-Prozess konnte nicht gestartet werden",
-    "subprocess_exited": "subprocess: Upstream-Prozess beendet",
-    "subprocess_restarting": "subprocess: Neustart des Upstream-Prozesses ({}/{}) in {}",
-    "subprocess_gave_up": "subprocess: Upstream-Prozess endgültig gestoppt, seine Routen antworten 503",
-    "subprocess_killed_at_stop": "subprocess: der Upstream-Prozess hat nicht innerhalb von {} beendet, er wurde abgebrochen",
     "csp_active": "Content-Security-Policy aktiv",
     "csp_source_unusable": "CSP: In {} lesen Browser die Quelle „{}“ nicht wie gewünscht. Schlüsselwörter stehen in einfachen Anführungszeichen ('self'), und jede Quelle wird einzeln angegeben.",
     "cors_active": "CORS aktiviert",
-    "cors_origin_refused": "CORS: Ursprung nicht erlaubt",
-    "subprocess_started": "subprocess: Upstream-Prozess gestartet"
-  },
-  "label": {
-    "no_host": "<kein Host>",
-    "invalid_host_header": "<ungültiger Host-Header>"
+    "cors_origin_refused": "CORS: Ursprung nicht erlaubt"
   }
 }

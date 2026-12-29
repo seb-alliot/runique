@@ -95,7 +95,7 @@ fn check(model: &str, key: impl ComponentKey, replaced: &[&str]) -> Result<(), S
 fn a_model_only_changes_what_its_own_pages_show() {
     assert_eq!(check("notes", Block::ListTable, &[]), Ok(()));
     assert_eq!(check("users", Block::RightsGrid, &[]), Ok(()));
-    assert_eq!(check("groupes", Block::Transfer, &[]), Ok(()));
+    assert_eq!(check("groups", Block::Transfer, &[]), Ok(()));
     let refused = [
         check("notes", Block::DashboardResources, &[]),
         check("notes", Block::RightsGrid, &[]),

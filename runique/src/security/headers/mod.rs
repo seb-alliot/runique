@@ -2,4 +2,5 @@
 pub(crate) mod cors;
 pub mod csp_header;
 pub mod csp_nonce;
+pub mod fixed_headers;
 pub mod security_headers;

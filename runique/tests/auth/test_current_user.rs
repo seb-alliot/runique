@@ -2,7 +2,7 @@
 //! Couvre : rights_on (union des groupes), can_access_resource, can_access_admin
 
 use runique::auth::{
-    permissions::{Groupe, Permission, rank::Rang},
+    permissions::{Group, Permission, rank::Rank},
     user::current_user::CurrentUser,
 };
 
@@ -18,23 +18,23 @@ fn perm(resource: &str, create: bool, read: bool, update: bool, delete: bool) ->
         can_delete: delete,
         can_update_own: false,
         can_delete_own: false,
-        colonnes: Vec::new(),
+        columns: Vec::new(),
     }
 }
 
 /// `is_staff`: whether the account's only group opens the admin.
-fn user(is_staff: bool, rang: Rang, permissions_v: Vec<Permission>) -> CurrentUser {
+fn user(is_staff: bool, rank: Rank, permissions_v: Vec<Permission>) -> CurrentUser {
     CurrentUser {
         id: pk(1),
         username: "alice".to_string(),
-        rang,
-        groupes: vec![Groupe {
+        rank,
+        groups: vec![Group {
             id: 1,
-            nom: "test_group".into(),
+            name: "test_group".into(),
             is_staff,
             permissions: permissions_v,
         }],
-        droits: Vec::new(),
+        rights: Vec::new(),
     }
 }
 
@@ -42,7 +42,7 @@ fn user(is_staff: bool, rang: Rang, permissions_v: Vec<Permission>) -> CurrentUs
 fn test_can_access_resource_matching() {
     let u = user(
         false,
-        Rang::Lambda,
+        Rank::Member,
         vec![perm("articles", false, true, false, false)],
     );
     assert!(u.can_access_resource("articles"));
@@ -52,7 +52,7 @@ fn test_can_access_resource_matching() {
 fn test_can_access_resource_no_read() {
     let u = user(
         false,
-        Rang::Lambda,
+        Rank::Member,
         vec![perm("articles", true, false, false, false)],
     );
     assert!(!u.can_access_resource("articles")); // need can_read
@@ -62,7 +62,7 @@ fn test_can_access_resource_no_read() {
 fn test_can_access_resource_missing() {
     let u = user(
         false,
-        Rang::Lambda,
+        Rank::Member,
         vec![perm("users", false, true, false, false)],
     );
     assert!(!u.can_access_resource("articles"));
@@ -70,49 +70,49 @@ fn test_can_access_resource_missing() {
 
 #[test]
 fn test_superuser_can_access_anything() {
-    let u = user(false, Rang::Superuser, vec![]);
+    let u = user(false, Rank::Superuser, vec![]);
     assert!(u.can_access_resource("articles"));
     assert!(u.can_access_resource("anything"));
 }
 
 #[test]
 fn test_can_access_admin() {
-    assert!(user(true, Rang::Lambda, vec![]).can_access_admin());
-    assert!(!user(false, Rang::Lambda, vec![]).can_access_admin());
-    for rang in [Rang::Admin, Rang::Dirigeant, Rang::Superuser] {
-        assert!(user(false, rang, vec![]).can_access_admin(), "{rang:?}");
+    assert!(user(true, Rank::Member, vec![]).can_access_admin());
+    assert!(!user(false, Rank::Member, vec![]).can_access_admin());
+    for rank in [Rank::Admin, Rank::Director, Rank::Superuser] {
+        assert!(user(false, rank, vec![]).can_access_admin(), "{rank:?}");
     }
 }
 
 #[test]
 fn test_is_staff_needs_one_staff_group() {
-    let mut u = user(false, Rang::Lambda, vec![]);
+    let mut u = user(false, Rank::Member, vec![]);
     assert!(!u.is_staff());
-    u.groupes.push(Groupe {
+    u.groups.push(Group {
         id: 2,
-        nom: "equipe".into(),
+        name: "equipe".into(),
         is_staff: true,
         permissions: vec![],
     });
     assert!(u.is_staff());
-    u.groupes.clear();
+    u.groups.clear();
     assert!(!u.is_staff(), "no group, no staff");
 }
 
-/// The rank decides: the dirigeant reads everything like the superuser; an
-/// admin without his own grid and a lambda without a group read nothing.
+/// The rank decides: the director reads everything like the superuser; an
+/// admin without his own grid and a member without a group read nothing.
 #[test]
 fn test_the_rank_decides_who_reads_without_rights() {
-    for rang in [Rang::Superuser, Rang::Dirigeant] {
+    for rank in [Rank::Superuser, Rank::Director] {
         assert!(
-            user(false, rang, vec![]).can_access_resource("articles"),
-            "{rang:?}"
+            user(false, rank, vec![]).can_access_resource("articles"),
+            "{rank:?}"
         );
     }
-    for rang in [Rang::Lambda, Rang::Admin] {
+    for rank in [Rank::Member, Rank::Admin] {
         assert!(
-            !user(true, rang, vec![]).can_access_resource("articles"),
-            "{rang:?}"
+            !user(true, rank, vec![]).can_access_resource("articles"),
+            "{rank:?}"
         );
     }
 }
@@ -122,11 +122,11 @@ fn test_the_rank_decides_who_reads_without_rights() {
 fn test_an_admin_reads_by_his_grid_not_his_groups() {
     let mut admin = user(
         false,
-        Rang::Admin,
+        Rank::Admin,
         vec![perm("articles", false, true, false, false)],
     );
     assert!(!admin.can_access_resource("articles"), "group ignored");
-    admin.droits = vec![perm("articles", false, true, false, false)];
+    admin.rights = vec![perm("articles", false, true, false, false)];
     assert!(admin.can_access_resource("articles"), "his grid");
 }
 
@@ -135,22 +135,22 @@ fn test_rights_on_merges_the_groups() {
     let u = CurrentUser {
         id: pk(1),
         username: "".into(),
-        rang: runique::auth::permissions::rank::Rang::Lambda,
-        groupes: vec![
-            Groupe {
+        rank: runique::auth::permissions::rank::Rank::Member,
+        groups: vec![
+            Group {
                 id: 1,
-                nom: "g1".into(),
+                name: "g1".into(),
                 is_staff: true,
                 permissions: vec![perm("articles", true, false, false, false)],
             },
-            Groupe {
+            Group {
                 id: 2,
-                nom: "g2".into(),
+                name: "g2".into(),
                 is_staff: true,
                 permissions: vec![perm("articles", false, true, false, false)],
             },
         ],
-        droits: Vec::new(),
+        rights: Vec::new(),
     };
 
     let p = u.rights_on("articles").crud;

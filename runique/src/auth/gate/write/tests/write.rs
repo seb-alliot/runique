@@ -209,8 +209,8 @@ async fn an_admin_update_is_refused_if_the_account_was_promoted_in_between() {
         [false, true, false, true, false, false, false],
     );
 
-    manager.rang = crate::auth::permissions::rank::Rang::Admin;
-    manager.droits = manager.groupes[0].permissions.clone();
+    manager.rank = crate::auth::permissions::rank::Rank::Admin;
+    manager.rights = manager.groups[0].permissions.clone();
 
     let ctx = GateCtx {
         db: &db,
@@ -273,8 +273,8 @@ fn accounts_manager() -> crate::auth::user::current_user::CurrentUser {
         "users",
         [true, true, false, true, false, false, false],
     );
-    manager.rang = crate::auth::permissions::rank::Rang::Superuser;
-    manager.droits = manager.groupes[0].permissions.clone();
+    manager.rank = crate::auth::permissions::rank::Rank::Superuser;
+    manager.rights = manager.groups[0].permissions.clone();
     manager
 }
 
@@ -282,7 +282,7 @@ async fn account(db: &ADb, id: crate::schema::pk_type::Pk) -> user::Model {
     user::Entity::find_by_id(id).one(db).await.unwrap().unwrap()
 }
 
-/// A superuser's proof would reach this lambda. The flag still does not
+/// A superuser's proof would reach this member. The flag still does not
 /// go out with the email: both stay as they were.
 #[tokio::test]
 async fn an_update_that_sets_a_rank_flag_writes_nothing() {
@@ -299,7 +299,7 @@ async fn an_update_that_sets_a_rank_flag_writes_nothing() {
         proof,
         user::ActiveModel {
             email: Set("taken@evil.example".into()),
-            is_dirigeant: Set(true),
+            is_director: Set(true),
             ..Default::default()
         },
         &db,
@@ -309,7 +309,7 @@ async fn an_update_that_sets_a_rank_flag_writes_nothing() {
     assert_eq!(*err.reason(), RefusalReason::RankNotWritable);
     let row = account(&db, pk(31)).await;
     assert_eq!(row.email, "member@example.com");
-    assert!(!row.is_dirigeant);
+    assert!(!row.is_director);
     assert!(!row.is_admin);
     assert!(!row.is_superuser);
 }
@@ -371,9 +371,9 @@ async fn an_insert_that_sets_a_rank_flag_creates_nothing() {
     assert!(found.is_none());
 }
 
-/// Explicit `false` is the table default: the new account is a lambda.
+/// Explicit `false` is the table default: the new account is a member.
 #[tokio::test]
-async fn an_insert_that_only_clears_rank_flags_creates_a_lambda() {
+async fn an_insert_that_only_clears_rank_flags_creates_a_member() {
     let db = db().await;
     let manager = accounts_manager();
     let proof = authorize_create::<user::Entity>(&GateCtx {
@@ -389,7 +389,7 @@ async fn an_insert_that_only_clears_rank_flags_creates_a_lambda() {
             password: Set("x".into()),
             is_active: Set(false),
             is_superuser: Set(false),
-            is_dirigeant: Set(false),
+            is_director: Set(false),
             is_admin: Set(false),
             ..Default::default()
         },
@@ -398,6 +398,6 @@ async fn an_insert_that_only_clears_rank_flags_creates_a_lambda() {
     .await
     .unwrap();
     assert!(!row.is_superuser);
-    assert!(!row.is_dirigeant);
+    assert!(!row.is_director);
     assert!(!row.is_admin);
 }

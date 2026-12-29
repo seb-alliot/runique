@@ -15,7 +15,7 @@ use crate::migration::{
 };
 
 /// Which file an instruction is written for: a migration, which runs, or a
-/// snapshot, which `parser/seaorm.rs` reads back and so keeps to plain
+/// snapshot, which `parse_seaorm_source` reads back and so keeps to plain
 /// statements (keys apart from their table, an index dropped by SeaORM).
 #[derive(Clone, Copy)]
 pub(crate) enum File {
@@ -62,6 +62,9 @@ pub(crate) enum Create {
     },
     EnumType(CreateEnumType),
     EnumValue(CreateEnumValue),
+    Extension {
+        name: String,
+    },
 }
 
 /// A deletion holds the whole object, not only its name: turned round, it
@@ -150,6 +153,7 @@ impl Instruction {
                 Create::Key { .. } => Order::CreateKeys,
                 Create::Index { .. } => Order::CreateIndexes,
                 Create::CycleKeys { .. } => Order::CreateCycleKeys,
+                Create::Extension { .. } => Order::CreateExtensions,
                 Create::EnumValue(CreateEnumValue { .. }) => Order::CreateEnumValues,
             },
             Instruction::Delete(what) => match what {
@@ -292,11 +296,13 @@ mod tests {
                     name: "idx_books_author_id".into(),
                     columns: vec!["author_id".into()],
                     unique: false,
+                    ..ParsedIndex::default()
                 },
                 plain_index: ParsedIndex {
                     name: "idx_library_title".into(),
                     columns: vec!["title".into()],
                     unique: true,
+                    ..ParsedIndex::default()
                 },
                 values: vec!["Roman".into(), "Policier".into()],
                 places: vec![EnumPlace {

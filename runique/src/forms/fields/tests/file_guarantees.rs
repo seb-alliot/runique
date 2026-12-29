@@ -4,7 +4,7 @@ use super::*;
 
 use crate::forms::fields::{
     media::{is_valid_image_content, read_image_dimensions},
-    upload::{FileUploadConfig, cleanup_files, discard_staged_uploads, is_staged_upload},
+    upload::{FileSize, FileUploadConfig, cleanup_files, discard_staged_uploads, is_staged_upload},
 };
 use crate::{
     config::static_files::TestMedia,
@@ -247,14 +247,14 @@ async fn avif_byte_check_accepts_another_ftyp_brand() {
     );
 }
 
-/// `image` encodes, `imagesize` reads the header back: no system library. A
-/// file without a readable size is refused, never let past the limit.
+/// `photo_8x2.avif` was written by the encoder of `image`, `imagesize` reads
+/// its header: no system library. A file without a readable size is refused, never let past the limit.
 #[tokio::test]
 async fn avif_roundtrip_is_measured_by_the_dimension_limit() {
-    let bytes = encode_image(image::ImageFormat::Avif, 8, 2);
+    let bytes = include_bytes!("photo_8x2.avif").to_vec();
     assert!(
         bytes.windows(8).any(|w| w == b"ftypavif"),
-        "the encoder writes the avif brand"
+        "the file carries the avif brand"
     );
     assert_eq!(
         image::guess_format(&bytes).expect("brand avif"),

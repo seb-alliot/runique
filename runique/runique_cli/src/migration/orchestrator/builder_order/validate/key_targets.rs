@@ -88,7 +88,10 @@ pub(super) fn key_targets(snapshots: &[ParsedSchema], diff: &Diff) -> Result<()>
                 .any(|other| other.table_name == key.to_table && group(&other.key_columns));
             let no_more_unique = !is_the_key
                 && indexes.iter().any(|gone| {
-                    gone.table == target && gone.index.unique && group(&gone.index.columns)
+                    gone.table == target
+                        && gone.index.unique
+                        && gone.index.is_plain()
+                        && group(&gone.index.columns)
                 });
             let other_names = goes
                 && columns.iter().any(|rename| {

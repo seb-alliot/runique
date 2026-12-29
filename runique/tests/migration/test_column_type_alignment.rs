@@ -55,10 +55,11 @@ macro_rules! aligned {
             pub fn schema_type() -> runique::sea_orm::sea_query::ColumnType {
                 schema()
                     .columns
-                    .into_iter()
+                    .iter()
                     .find(|c| c.name == "v")
                     .expect("`v` in the schema")
                     .col_type
+                    .clone()
             }
         }
     };

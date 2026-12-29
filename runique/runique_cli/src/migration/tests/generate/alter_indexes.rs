@@ -9,6 +9,7 @@ fn alter_add_unique_index_up_creates_down_drops() {
             name: "idx_t_email".into(),
             columns: vec!["email".into()],
             unique: true,
+            ..ParsedIndex::default()
         })]),
         ..Diff::default()
     };
@@ -30,6 +31,7 @@ fn alter_drop_index_up_drops_down_recreates() {
             name: "idx_t_slug".into(),
             columns: vec!["slug".into()],
             unique: false,
+            ..ParsedIndex::default()
         })]),
         ..Diff::default()
     };

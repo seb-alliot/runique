@@ -12,7 +12,7 @@ use crate::forms::fields::UUIDField;
 use crate::{
     auth::{
         gate::test_support::fixtures::{db, note, pk, staff},
-        permissions::{ColumnRight, rank::Rang},
+        permissions::{ColumnRight, rank::Rank},
         user::current_user::CurrentUser,
     },
     forms::fields::TextField,
@@ -105,25 +105,29 @@ impl ModelMeta for ticket::Entity {
     const KEY: &'static str = "tickets";
     type Form = TicketForm;
     const OWNER: Option<ticket::Column> = Some(ticket::Column::OwnerId);
-    fn schema() -> crate::schema::ModelSchema {
-        use crate::schema::{ColumnDef, ModelSchema, PrimaryKeyDef};
-        ModelSchema::new("Ticket")
-            .table_name("save_tickets")
-            .primary_key(PrimaryKeyDef::new("id").i32().auto_increment())
-            .column(ColumnDef::new("owner_id").integer().nullable())
-            .column(ColumnDef::new("title").text())
-            .column(ColumnDef::new("body").text().nullable())
-            .column(
-                ColumnDef::new("level")
-                    .integer()
-                    .default(sea_orm::Value::Int(Some(0))),
-            )
-            .column(ColumnDef::new("stamp").text().nullable())
-            .column(ColumnDef::new("made").text().auto_now())
-            .column(ColumnDef::new("edited").text().auto_now_update())
-            .column(ColumnDef::new("hidden").text().ignore())
-            .build()
-            .unwrap()
+    fn schema() -> &'static crate::schema::ModelSchema {
+        static SCHEMA: std::sync::LazyLock<crate::schema::ModelSchema> =
+            std::sync::LazyLock::new(|| {
+                use crate::schema::{ColumnDef, ModelSchema, PrimaryKeyDef};
+                ModelSchema::new("Ticket")
+                    .table_name("save_tickets")
+                    .primary_key(PrimaryKeyDef::new("id").i32().auto_increment())
+                    .column(ColumnDef::new("owner_id").integer().nullable())
+                    .column(ColumnDef::new("title").text())
+                    .column(ColumnDef::new("body").text().nullable())
+                    .column(
+                        ColumnDef::new("level")
+                            .integer()
+                            .default(sea_orm::Value::Int(Some(0))),
+                    )
+                    .column(ColumnDef::new("stamp").text().nullable())
+                    .column(ColumnDef::new("made").text().auto_now())
+                    .column(ColumnDef::new("edited").text().auto_now_update())
+                    .column(ColumnDef::new("hidden").text().ignore())
+                    .build()
+                    .unwrap()
+            });
+        &SCHEMA
     }
 }
 
@@ -151,7 +155,7 @@ async fn setup() -> ADb {
 fn all_columns<C: ColumnTrait>() -> Vec<ColumnRight> {
     C::iter()
         .map(|c| ColumnRight {
-            colonne: sea_orm::IdenStatic::as_str(&c).into(),
+            column_name: sea_orm::IdenStatic::as_str(&c).into(),
             can_read: true,
             can_create: true,
             can_update: true,
@@ -159,25 +163,25 @@ fn all_columns<C: ColumnTrait>() -> Vec<ColumnRight> {
         .collect()
 }
 
-/// A lambda whose only group grants `rights` on `tickets`, every column ticked.
+/// A member whose only group grants `rights` on `tickets`, every column ticked.
 /// Order: create, read, read_own, update, delete, update_own, delete_own.
 fn member(id: Pk, rights: [bool; 7]) -> CurrentUser {
     let mut user = staff(id, "tickets", rights);
-    user.groupes[0].permissions[0].colonnes = all_columns::<ticket::Column>();
+    user.groups[0].permissions[0].columns = all_columns::<ticket::Column>();
     user
 }
 
-fn ranked(mut user: CurrentUser, rang: Rang) -> CurrentUser {
-    user.rang = rang;
-    user.droits = user.groupes[0].permissions.clone();
+fn ranked(mut user: CurrentUser, rank: Rank) -> CurrentUser {
+    user.rank = rank;
+    user.rights = user.groups[0].permissions.clone();
     user
 }
 
 fn only_columns(mut user: CurrentUser, ticks: &[(&str, bool, bool)]) -> CurrentUser {
-    user.groupes[0].permissions[0].colonnes = ticks
+    user.groups[0].permissions[0].columns = ticks
         .iter()
         .map(|(name, create, update)| ColumnRight {
-            colonne: (*name).into(),
+            column_name: (*name).into(),
             can_read: true,
             can_create: *create,
             can_update: *update,
@@ -645,11 +649,11 @@ async fn a_delete_without_a_key_is_refused_and_writes_nothing() {
 // --- ranks ---
 
 #[tokio::test]
-async fn the_superuser_and_the_dirigeant_do_everything_without_a_group() {
-    for (rang, id) in [(Rang::Superuser, 30), (Rang::Dirigeant, 32)] {
+async fn the_superuser_and_the_director_do_everything_without_a_group() {
+    for (rank, id) in [(Rank::Superuser, 30), (Rank::Director, 32)] {
         let db = setup().await;
-        let mut user = ranked(member(pk(id), NOTHING), rang);
-        user.groupes.clear();
+        let mut user = ranked(member(pk(id), NOTHING), rank);
+        user.groups.clear();
         let to = pk(20).to_string();
 
         let mut form = gated(&user, None, &[("title", "t"), ("owner_id", &to)]);
@@ -671,7 +675,7 @@ async fn the_superuser_and_the_dirigeant_do_everything_without_a_group() {
 async fn an_admin_writes_with_the_box_ticked_and_is_refused_without() {
     let db = setup().await;
     let before = tickets(&db).await;
-    let without = ranked(member(pk(33), NOTHING), Rang::Admin);
+    let without = ranked(member(pk(33), NOTHING), Rank::Admin);
     let mut form = gated(&without, None, &[("title", "t")]);
     assert_refused(run(&mut form, SaveAction::Save, &db).await);
     let mut form = gated(&without, Some("1"), &[("title", "t")]);
@@ -680,7 +684,7 @@ async fn an_admin_writes_with_the_box_ticked_and_is_refused_without() {
     assert_refused(run(&mut form, SaveAction::Delete, &db).await);
     assert_eq!(tickets(&db).await, before);
 
-    let with = ranked(member(pk(33), EVERYTHING), Rang::Admin);
+    let with = ranked(member(pk(33), EVERYTHING), Rank::Admin);
     let mut form = gated(&with, None, &[("title", "t")]);
     run(&mut form, SaveAction::Save, &db).await.unwrap();
     let mut form = gated(&with, Some("1"), &[("title", "u")]);
@@ -695,15 +699,15 @@ async fn an_admin_writes_with_the_box_ticked_and_is_refused_without() {
 #[tokio::test]
 async fn an_admin_rights_come_from_his_account_not_from_a_group() {
     let db = setup().await;
-    let mut admin = ranked(member(pk(33), NOTHING), Rang::Admin);
-    admin.groupes[0].permissions[0].can_create = true;
+    let mut admin = ranked(member(pk(33), NOTHING), Rank::Admin);
+    admin.groups[0].permissions[0].can_create = true;
     let mut form = gated(&admin, None, &[("title", "t")]);
     assert_refused(run(&mut form, SaveAction::Save, &db).await);
     assert_eq!(tickets(&db).await.len(), 2);
 }
 
 #[tokio::test]
-async fn a_lambda_of_a_group_granting_the_right_writes_and_one_without_is_refused() {
+async fn a_member_of_a_group_granting_the_right_writes_and_one_without_is_refused() {
     let db = setup().await;
     let granted = member(pk(31), CREATE);
     let mut form = gated(&granted, None, &[("title", "t")]);
@@ -711,12 +715,12 @@ async fn a_lambda_of_a_group_granting_the_right_writes_and_one_without_is_refuse
     assert_eq!(tickets(&db).await[2].owner_id, Some(pk(31)));
 
     let mut other_key = member(pk(31), CREATE);
-    other_key.groupes[0].permissions[0].resource_key = "other".into();
+    other_key.groups[0].permissions[0].resource_key = "other".into();
     let mut form = gated(&other_key, None, &[("title", "t")]);
     assert_refused(run(&mut form, SaveAction::Save, &db).await);
 
     let mut no_group = member(pk(31), CREATE);
-    no_group.groupes.clear();
+    no_group.groups.clear();
     let mut form = gated(&no_group, None, &[("title", "t")]);
     assert_refused(run(&mut form, SaveAction::Save, &db).await);
     assert_eq!(tickets(&db).await.len(), 3);
@@ -727,7 +731,7 @@ async fn a_lambda_of_a_group_granting_the_right_writes_and_one_without_is_refuse
 #[tokio::test]
 async fn an_entity_without_a_custom_before_save_is_written_as_sent() {
     let db = setup().await;
-    let boss = ranked(staff(pk(32), "notes", NOTHING), Rang::Dirigeant);
+    let boss = ranked(staff(pk(32), "notes", NOTHING), Rank::Director);
     let to = pk(20).to_string();
     let mut form = form_for::<note::Entity>(Some(boss), Some("1"), &[("owner_id", &to)]);
     save_as::<note::Entity>(&mut form, SaveAction::Save, &db)
@@ -791,17 +795,21 @@ impl ModelMeta for vault::Entity {
     type Form = VaultForm;
     const SECRET: &'static [vault::Column] = &[vault::Column::Hash];
     const LABEL: Option<vault::Column> = Some(vault::Column::Nick);
-    fn schema() -> crate::schema::ModelSchema {
-        use crate::schema::{ColumnDef, ModelSchema, PrimaryKeyDef};
-        ModelSchema::new("Vault")
-            .table_name("save_vaults")
-            .primary_key(PrimaryKeyDef::new("id").i32().auto_increment())
-            .column(ColumnDef::new("name").text())
-            .column(ColumnDef::new("nick").text().nullable())
-            .column(ColumnDef::new("api_token").text().nullable())
-            .column(ColumnDef::new("hash").text().nullable())
-            .build()
-            .unwrap()
+    fn schema() -> &'static crate::schema::ModelSchema {
+        static SCHEMA: std::sync::LazyLock<crate::schema::ModelSchema> =
+            std::sync::LazyLock::new(|| {
+                use crate::schema::{ColumnDef, ModelSchema, PrimaryKeyDef};
+                ModelSchema::new("Vault")
+                    .table_name("save_vaults")
+                    .primary_key(PrimaryKeyDef::new("id").i32().auto_increment())
+                    .column(ColumnDef::new("name").text())
+                    .column(ColumnDef::new("nick").text().nullable())
+                    .column(ColumnDef::new("api_token").text().nullable())
+                    .column(ColumnDef::new("hash").text().nullable())
+                    .build()
+                    .unwrap()
+            });
+        &SCHEMA
     }
 }
 
@@ -830,14 +838,18 @@ impl ModelMeta for locked::Entity {
     type Form = LockedForm;
     const SECRET: &'static [locked::Column] = &[locked::Column::Hash];
     const LABEL: Option<locked::Column> = Some(locked::Column::Hash);
-    fn schema() -> crate::schema::ModelSchema {
-        use crate::schema::{ColumnDef, ModelSchema, PrimaryKeyDef};
-        ModelSchema::new("Locked")
-            .table_name("save_locked")
-            .primary_key(PrimaryKeyDef::new("id").i32().auto_increment())
-            .column(ColumnDef::new("hash").text())
-            .build()
-            .unwrap()
+    fn schema() -> &'static crate::schema::ModelSchema {
+        static SCHEMA: std::sync::LazyLock<crate::schema::ModelSchema> =
+            std::sync::LazyLock::new(|| {
+                use crate::schema::{ColumnDef, ModelSchema, PrimaryKeyDef};
+                ModelSchema::new("Locked")
+                    .table_name("save_locked")
+                    .primary_key(PrimaryKeyDef::new("id").i32().auto_increment())
+                    .column(ColumnDef::new("hash").text())
+                    .build()
+                    .unwrap()
+            });
+        &SCHEMA
     }
 }
 
@@ -882,7 +894,7 @@ async fn setup_vaults() -> ADb {
 
 fn member_on<C: ColumnTrait>(id: Pk, key: &str, rights: [bool; 7]) -> CurrentUser {
     let mut user = staff(id, key, rights);
-    user.groupes[0].permissions[0].colonnes = all_columns::<C>();
+    user.groups[0].permissions[0].columns = all_columns::<C>();
     user
 }
 
@@ -1494,11 +1506,11 @@ fn a_new_account_gets_every_password_it_needs() {
     assert!(model.spare.is_not_set());
 }
 
-// --- responsables ---
+// --- managers ---
 
 /// The fixtures, with the delegate (33) answering for one group.
 #[cfg(feature = "admin")]
-async fn with_a_responsable() -> (ADb, CurrentUser) {
+async fn with_a_manager() -> (ADb, CurrentUser) {
     use sea_orm::{ActiveValue::Set, Schema};
 
     use crate::auth::permissions::group;
@@ -1509,17 +1521,17 @@ async fn with_a_responsable() -> (ADb, CurrentUser) {
         .unwrap();
     group::ActiveModel {
         id: Set(1),
-        nom: Set("g".into()),
+        name: Set("g".into()),
         is_staff: Set(true),
-        responsable_id: Set(pk(33)),
-        repris_par: Set(None),
+        manager_id: Set(pk(33)),
+        taken_back_by: Set(None),
         is_active: Set(true),
     }
     .insert(&db)
     .await
     .unwrap();
-    let mut su = ranked(member(pk(30), NOTHING), Rang::Superuser);
-    su.groupes.clear();
+    let mut su = ranked(member(pk(30), NOTHING), Rank::Superuser);
+    su.groups.clear();
     (db, su)
 }
 
@@ -1541,42 +1553,42 @@ async fn group_one(db: &ADb) -> crate::auth::permissions::group::Model {
         .unwrap()
 }
 
-/// A responsable deactivated or deleted by the superuser hands his group
+/// A manager deactivated or deleted by the superuser hands his group
 /// to him, taken back; deleted, he is gone.
 #[cfg(feature = "admin")]
 #[tokio::test]
-async fn a_responsable_leaving_hands_his_groups_back() {
+async fn a_manager_leaving_hands_his_groups_back() {
     use crate::auth::user::{Column, Entity};
-    let (db, su) = with_a_responsable().await;
+    let (db, su) = with_a_manager().await;
     let off = BulkChange::<Entity>::Set(Column::IsActive, Value::from(false));
     bulk_as::<Entity>(&su, &[pk(33)], &off, &db).await.unwrap();
     let group = group_one(&db).await;
     assert_eq!(
-        (group.responsable_id, group.repris_par),
+        (group.manager_id, group.taken_back_by),
         (pk(30), Some(pk(30)))
     );
 
-    let (db, su) = with_a_responsable().await;
+    let (db, su) = with_a_manager().await;
     assert!(account_exists(&db, 33).await, "there before the delete");
     bulk_as::<Entity>(&su, &[pk(33)], &BulkChange::Delete, &db)
         .await
         .unwrap();
     assert!(!account_exists(&db, 33).await);
-    assert_eq!(group_one(&db).await.responsable_id, pk(30));
+    assert_eq!(group_one(&db).await.manager_id, pk(30));
 }
 
-/// The last active dirigeant is neither deactivated nor deleted while an
+/// The last active director is neither deactivated nor deleted while an
 /// admin remains, whatever the path; he leaves with the last admin.
 #[cfg(feature = "admin")]
 #[tokio::test]
-async fn the_last_dirigeant_does_not_leave_the_admins() {
+async fn the_last_director_does_not_leave_the_admins() {
     use crate::auth::{
         gate::test_support::fixtures::groups_db,
         user::{Column, Entity},
     };
     let db = groups_db(pk(30)).await;
-    let mut su = ranked(member(pk(30), NOTHING), Rang::Superuser);
-    su.groupes.clear();
+    let mut su = ranked(member(pk(30), NOTHING), Rank::Superuser);
+    su.groups.clear();
     let off = BulkChange::<Entity>::Set(Column::IsActive, Value::from(false));
     assert_refused(
         bulk_as::<Entity>(&su, &[pk(32)], &off, &db)
@@ -1591,7 +1603,7 @@ async fn the_last_dirigeant_does_not_leave_the_admins() {
     let boss = Entity::find_by_id(pk(32)).one(&db).await.unwrap().unwrap();
     assert!(boss.is_active, "both writes rolled back");
 
-    // An account that is no dirigeant leaves freely.
+    // An account that is no director leaves freely.
     bulk_as::<Entity>(&su, &[pk(31)], &off, &db).await.unwrap();
     bulk_as::<Entity>(&su, &[pk(32), pk(33)], &BulkChange::Delete, &db)
         .await
@@ -1599,20 +1611,20 @@ async fn the_last_dirigeant_does_not_leave_the_admins() {
     assert!(!account_exists(&db, 32).await);
 }
 
-/// A dirigeant takes the groups back as the superuser does; an update
+/// A director takes the groups back as the superuser does; an update
 /// that keeps the account active takes nothing.
 #[cfg(feature = "admin")]
 #[tokio::test]
-async fn a_dirigeant_takes_back_and_a_plain_update_takes_nothing() {
+async fn a_director_takes_back_and_a_plain_update_takes_nothing() {
     use crate::auth::user::{Column, Entity};
-    let (db, _) = with_a_responsable().await;
-    let mut boss = ranked(member(pk(32), NOTHING), Rang::Dirigeant);
-    boss.groupes.clear();
+    let (db, _) = with_a_manager().await;
+    let mut boss = ranked(member(pk(32), NOTHING), Rank::Director);
+    boss.groups.clear();
     let renamed = BulkChange::<Entity>::Set(Column::Username, Value::from("renamed"));
     bulk_as::<Entity>(&boss, &[pk(33)], &renamed, &db)
         .await
         .unwrap();
-    assert_eq!(group_one(&db).await.responsable_id, pk(33), "still his");
+    assert_eq!(group_one(&db).await.manager_id, pk(33), "still his");
 
     let off = BulkChange::<Entity>::Set(Column::IsActive, Value::from(false));
     bulk_as::<Entity>(&boss, &[pk(33)], &off, &db)
@@ -1620,7 +1632,7 @@ async fn a_dirigeant_takes_back_and_a_plain_update_takes_nothing() {
         .unwrap();
     let group = group_one(&db).await;
     assert_eq!(
-        (group.responsable_id, group.repris_par),
+        (group.manager_id, group.taken_back_by),
         (pk(32), Some(pk(32)))
     );
 }
@@ -1642,31 +1654,31 @@ async fn a_grouped_action_keeps_the_key_and_the_owner_floor() {
     assert_eq!(ticket_of(&db, 2).await.unwrap().owner_id, Some(pk(10)));
 }
 
-/// Below dirigeant, nothing is taken back: an admin deactivating a
-/// responsable is refused, the refusal naming why.
+/// Below director, nothing is taken back: an admin deactivating a
+/// manager is refused, the refusal naming why.
 #[cfg(feature = "admin")]
 #[tokio::test]
 async fn an_admin_takes_no_group_back() {
     use crate::auth::user::{Column, Entity};
-    let (db, _) = with_a_responsable().await;
+    let (db, _) = with_a_manager().await;
     crate::auth::permissions::group::Entity::update_many()
         .col_expr(
-            crate::auth::permissions::group::Column::ResponsableId,
+            crate::auth::permissions::group::Column::ManagerId,
             sea_orm::sea_query::Expr::value(pk(31)),
         )
         .exec(&db)
         .await
         .unwrap();
-    let admin = ranked(staff(pk(33), "users", EVERYTHING), Rang::Admin);
+    let admin = ranked(staff(pk(33), "users", EVERYTHING), Rank::Admin);
     let off = BulkChange::<Entity>::Set(Column::IsActive, Value::from(false));
     let err = bulk_as::<Entity>(&admin, &[pk(31)], &off, &db)
         .await
         .unwrap_err();
     assert_eq!(
         err,
-        DbErr::Custom(t(runique_i18n::keys::admin::access::error::STILL_RESPONSABLE).into_owned())
+        DbErr::Custom(t(runique_i18n::keys::admin::access::error::STILL_MANAGER).into_owned())
     );
-    assert_eq!(group_one(&db).await.responsable_id, pk(31));
+    assert_eq!(group_one(&db).await.manager_id, pk(31));
 }
 
 /// A list as it is stored: trimmed, in order, an empty value and a repeat

@@ -1,13 +1,13 @@
 //! Tests: rights of a `CurrentUser` aggregated across groups.
 
-use runique::auth::permissions::{Groupe, Permission};
+use runique::auth::permissions::{Group, Permission};
 
 use crate::helpers::pk::pk;
 
-fn make_groupe(resource: &str, can_read: bool) -> Groupe {
-    Groupe {
+fn make_group(resource: &str, can_read: bool) -> Group {
+    Group {
         id: 1,
-        nom: "test".to_string(),
+        name: "test".to_string(),
         is_staff: true,
         permissions: vec![Permission {
             resource_key: resource.to_string(),
@@ -18,7 +18,7 @@ fn make_groupe(resource: &str, can_read: bool) -> Groupe {
             can_delete: false,
             can_update_own: false,
             can_delete_own: false,
-            colonnes: Vec::new(),
+            columns: Vec::new(),
         }],
     }
 }
@@ -28,17 +28,17 @@ fn make_groupe(resource: &str, can_read: bool) -> Groupe {
 // ═══════════════════════════════════════════════════════════════
 
 #[test]
-fn test_multi_groupes_or_permissions() {
-    use runique::auth::{permissions::Groupe, user::current_user::CurrentUser};
+fn test_multi_groups_or_permissions() {
+    use runique::auth::{permissions::Group, user::current_user::CurrentUser};
 
     let user = CurrentUser {
         id: pk(10_008),
         username: "alice".into(),
-        rang: runique::auth::permissions::rank::Rang::Lambda,
-        groupes: vec![
-            Groupe {
+        rank: runique::auth::permissions::rank::Rank::Member,
+        groups: vec![
+            Group {
                 id: 1,
-                nom: "moderateur".into(),
+                name: "moderateur".into(),
                 is_staff: true,
                 permissions: vec![Permission {
                     resource_key: "articles".to_string(),
@@ -49,12 +49,12 @@ fn test_multi_groupes_or_permissions() {
                     can_delete: false,
                     can_update_own: false,
                     can_delete_own: false,
-                    colonnes: Vec::new(),
+                    columns: Vec::new(),
                 }],
             },
-            Groupe {
+            Group {
                 id: 2,
-                nom: "editeur".into(),
+                name: "editeur".into(),
                 is_staff: true,
                 permissions: vec![Permission {
                     resource_key: "articles".to_string(),
@@ -65,11 +65,11 @@ fn test_multi_groupes_or_permissions() {
                     can_delete: false,
                     can_update_own: false,
                     can_delete_own: false,
-                    colonnes: Vec::new(),
+                    columns: Vec::new(),
                 }],
             },
         ],
-        droits: Vec::new(),
+        rights: Vec::new(),
     };
 
     let p = user.rights_on("articles").crud;
@@ -87,9 +87,9 @@ fn test_can_access_resource_necessite_can_read() {
     let user = CurrentUser {
         id: pk(10_009),
         username: "bob".into(),
-        rang: runique::auth::permissions::rank::Rang::Lambda,
-        groupes: vec![make_groupe("articles", false)], // can_read = false
-        droits: Vec::new(),
+        rank: runique::auth::permissions::rank::Rank::Member,
+        groups: vec![make_group("articles", false)], // can_read = false
+        rights: Vec::new(),
     };
     assert!(!user.can_access_resource("articles"));
 }
@@ -101,9 +101,9 @@ fn test_can_access_resource_avec_can_read() {
     let user = CurrentUser {
         id: pk(10_010),
         username: "carol".into(),
-        rang: runique::auth::permissions::rank::Rang::Lambda,
-        groupes: vec![make_groupe("articles", true)], // can_read = true
-        droits: Vec::new(),
+        rank: runique::auth::permissions::rank::Rank::Member,
+        groups: vec![make_group("articles", true)], // can_read = true
+        rights: Vec::new(),
     };
     assert!(user.can_access_resource("articles"));
 }

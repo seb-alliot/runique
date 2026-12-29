@@ -7,6 +7,7 @@ use crate::auth::{
     gate::test_support::fixtures::note::{Column, Entity},
     user,
 };
+use crate::schema::{ColumnDef, ModelSchema};
 use crate::test_support::owned_pairs;
 
 mod product {
@@ -663,4 +664,29 @@ fn the_column_of_an_action_is_listed_as_used_by_action() {
         ListConfig::<user::Entity>::default().action(user::Column::IsActive, false, "Désactiver");
     assert_eq!(list.lists_using("is_active"), ["action"]);
     assert!(list.lists_using("is_admin").is_empty());
+}
+
+/// An enum's values come from the model, whatever the engine stores them as;
+/// a boolean's are the ones its cast to text gives on each engine.
+#[test]
+fn an_enum_and_a_boolean_declare_their_values() {
+    let pairs = owned_pairs(&[("draft", "Draft"), ("live", "Live")]);
+    let schema = ModelSchema::new("Product").column(ColumnDef::new("code").choices(pairs));
+    let declared =
+        |backend, col| ListConfig::<product::Entity>::declared_values(backend, &schema, col);
+    for backend in [DbBackend::Sqlite, DbBackend::Postgres, DbBackend::MySql] {
+        assert_eq!(
+            declared(backend, product::Column::Code),
+            Some(vec!["draft".to_string(), "live".to_string()])
+        );
+        assert_eq!(declared(backend, product::Column::Price), None);
+    }
+
+    let active = |backend| {
+        ListConfig::<user::Entity>::declared_values(backend, &schema, user::Column::IsActive)
+            .unwrap()
+    };
+    assert_eq!(active(DbBackend::Postgres), ["false", "true"]);
+    assert_eq!(active(DbBackend::Sqlite), ["0", "1"]);
+    assert_eq!(active(DbBackend::MySql), ["0", "1"]);
 }

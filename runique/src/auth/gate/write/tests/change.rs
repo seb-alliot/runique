@@ -54,12 +54,16 @@ impl ModelMeta for item::Entity {
     const KEY: &'static str = "chg_items";
     type Form = ItemForm;
     const SECRET: &'static [item::Column] = &[item::Column::Secret];
-    fn schema() -> crate::schema::ModelSchema {
-        crate::schema::ModelSchema::new("Item")
-            .table_name("chg_items")
-            .primary_key(crate::schema::PrimaryKeyDef::new("id").i32())
-            .build()
-            .unwrap()
+    fn schema() -> &'static crate::schema::ModelSchema {
+        static SCHEMA: std::sync::LazyLock<crate::schema::ModelSchema> =
+            std::sync::LazyLock::new(|| {
+                crate::schema::ModelSchema::new("Item")
+                    .table_name("chg_items")
+                    .primary_key(crate::schema::PrimaryKeyDef::new("id").i32())
+                    .build()
+                    .unwrap()
+            });
+        &SCHEMA
     }
 }
 
@@ -101,7 +105,7 @@ fn only(ticks: &[(&str, bool, bool)]) -> ColumnRights {
         ticks
             .iter()
             .map(|(name, create, update)| ColumnRight {
-                colonne: (*name).into(),
+                column_name: (*name).into(),
                 can_read: true,
                 can_create: *create,
                 can_update: *update,

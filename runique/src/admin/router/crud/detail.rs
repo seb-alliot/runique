@@ -2,7 +2,7 @@
 use std::sync::Arc;
 
 use axum::{Extension, extract::Path, response::Response};
-use sea_orm::DbErr;
+use sea_orm::{ColumnTrait, DbErr, EntityTrait, QueryFilter};
 use serde_json::Value;
 
 use crate::{
@@ -15,26 +15,29 @@ use crate::{
             AdminView,
             account::{
                 memberships::group_box,
-                summary::{account_summaries, rank_key},
+                summary::{AccountSummary, account_summaries, rank_key},
             },
             context::{
                 Crumb, DetailActions, DetailContext, DetailField, DetailSheet, GridBox,
-                Memberships, RankForm, ResourceRef, TransferChoice, put, put_crumbs,
+                Memberships, RankForm, ResourceRef, TransferChoice, insert_page_fields, put_crumbs,
             },
-            page_context::{chrome, failure, unknown_resource},
+            page_context::{failure, insert_shared_context, unknown_resource},
+            path::AdminPaths,
+            permission::rank::rank_choices,
             routes::AdminState,
         },
         template::Page,
         translation::insert_admin_messages,
     },
-    aliases::AppResult,
+    aliases::{ADb, AppResult},
     auth::{
-        constants::resource_key::GROUPES,
+        constants::resource_key::GROUPS,
         gate::account::{
+            group_transfer,
             membership::{managed_groups, may_set_memberships},
             rights_grid::{may_set, may_set_group},
         },
-        permissions::{group::Entity, rank::Rang},
+        permissions::{group::Entity, rank::Rank, user_groups},
         user::{BuiltinUserEntity, current_user::CurrentUser},
     },
     http::request::Request,
@@ -102,104 +105,16 @@ pub(crate) async fn detail_view(
     let key = model.key();
     let rights = model.rights(&user);
     let paths = &admin.paths;
-    // The rank of an account below the viewer's, offered to change.
-    let mut rank_choices = Vec::new();
-    let mut current_rank = None;
-    let mut rights_url = None;
-    let mut groups: Vec<(String, GridBox)> = Vec::new();
-    let mut account_summary = None;
-    if model.is_account_table()
-        && let Ok(pk) = id.parse::<Pk>()
-        && let Some(account) = BuiltinUserEntity::find_by_id(&req.engine.db, copy_pk(&pk)).await
-    {
-        let rang = Rang::from(&account);
-        account_summary = match account_summaries(&req.engine.db, std::slice::from_ref(&pk)).await {
-            Ok(mut summaries) => summaries.remove(&pk),
-            Err(e) => {
-                return failure(AdminError::Db(e), &req, &admin).await;
-            }
-        };
-        // The groups the viewer manages, ticked when the account belongs.
-        if may_set_memberships(&user, &account) {
-            use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
+    let account = match account_part(model, &user, &id, paths, &req.engine.db).await {
+        Ok(part) => part,
+        Err(e) => return failure(AdminError::Db(e), &req, &admin).await,
+    };
+    let group = match group_part(key, &user, &id, paths, &req.engine.db).await {
+        Ok(part) => part,
+        Err(e) => return failure(AdminError::Db(e), &req, &admin).await,
+    };
 
-            use crate::auth::permissions::user_groups;
-            let db = &req.engine.db;
-            let managed = match managed_groups(&user, db).await {
-                Ok(groups) => groups,
-                Err(e) => {
-                    return failure(AdminError::Db(e), &req, &admin).await;
-                }
-            };
-            let member_of: Vec<i32> = match user_groups::Entity::find()
-                .filter(user_groups::Column::UserId.eq(copy_pk(&account.id)))
-                .all(db)
-                .await
-            {
-                Ok(rows) => rows.into_iter().map(|m| m.groupe_id).collect(),
-                Err(e) => {
-                    return failure(AdminError::Db(e), &req, &admin).await;
-                }
-            };
-            groups = managed
-                .into_iter()
-                .map(|g| {
-                    let group_box = GridBox {
-                        name: group_box(g.id),
-                        ticked: member_of.contains(&g.id),
-                    };
-                    (g.nom, group_box)
-                })
-                .collect();
-        }
-        if may_set(&user, &account).is_ok() {
-            rights_url = Some(paths.rights_of(key, &id));
-        }
-        if rang < user.rang && account.id != user.id {
-            rank_choices = crate::admin::router::permission::rank::rank_choices(user.rang);
-            current_rank = Some(rank_key(rang));
-        }
-    }
-
-    // A group: its rights grid for whoever may set it, its transfer for a
-    // dirigeant, and who took it back if it waits for a responsable.
-    let mut transfer_receivers = Vec::new();
-    let mut taken_by = None;
-    if key == GROUPES
-        && let Ok(group_id) = id.parse::<i32>()
-        && let Ok(Some(group)) = <Entity as sea_orm::EntityTrait>::find_by_id(group_id)
-            .one(&req.engine.db)
-            .await
-    {
-        use crate::auth::gate::account::group_transfer;
-        if may_set_group(&user, &group).is_ok() {
-            rights_url = Some(paths.rights_of(key, &id));
-        }
-        let db = &req.engine.db;
-        let found = async {
-            let taken = group_transfer::taken_by(&[group_id], db).await?;
-            let receivers = if user.rang >= Rang::Dirigeant {
-                group_transfer::receivers(&group, db).await?
-            } else {
-                Vec::new()
-            };
-            Ok::<_, DbErr>((taken, receivers))
-        };
-        match found.await {
-            Ok((taken, receivers)) => {
-                taken_by = taken.get(&group_id).cloned();
-                transfer_receivers = receivers
-                    .into_iter()
-                    .map(|(id, name)| (id.to_string(), name))
-                    .collect();
-            }
-            Err(e) => {
-                return failure(AdminError::Db(e), &req, &admin).await;
-            }
-        }
-    }
-
-    chrome(&mut req, &admin, &site, &user, key, Page::Detail);
+    insert_shared_context(&mut req, &admin, &site, &user, key, Page::Detail);
     insert_admin_messages(&mut req.context, "detail");
     insert_admin_messages(&mut req.context, "list");
     let list_url = paths.list_of(key);
@@ -216,30 +131,15 @@ pub(crate) async fn detail_view(
         edit: (rights.can_update || rights.can_update_own).then(|| paths.edit_of(key, &id)),
         reset_password: (model.is_account_table() && rights.can_update)
             .then(|| paths.reset_password_of(key, &id)),
-        rights: rights_url,
-        rank: (!rank_choices.is_empty()).then(|| RankForm {
-            action: paths.rank_of(key),
-            object_id: id.clone(),
-            choices: rank_choices,
-            current: current_rank,
-        }),
+        rights: account.rights_url.or(group.rights_url),
+        rank: account.rank,
     };
     let sheet = DetailSheet {
         object_id: id.clone(),
         fields: detail_fields(model, &entry, &detail_columns),
-        account: account_summary,
+        account: account.summary,
     };
-    let memberships = (!groups.is_empty()).then(|| Memberships {
-        action: paths.groups_of(key, &id),
-        groups,
-    });
-    let transfer_url = (!transfer_receivers.is_empty()).then(|| paths.transfer_of(key, &id));
-    let transfer = (taken_by.is_some() || transfer_url.is_some()).then_some(TransferChoice {
-        taken_by,
-        action: transfer_url,
-        receivers: transfer_receivers,
-    });
-    put(
+    insert_page_fields(
         &mut req,
         &DetailContext {
             resource: ResourceRef::new(key, model.title()),
@@ -247,14 +147,151 @@ pub(crate) async fn detail_view(
             current_page: "detail",
             actions,
             sheet,
-            memberships,
-            transfer,
+            memberships: account.memberships,
+            transfer: group.transfer,
             delete_url: (rights.can_delete || rights.can_delete_own)
                 .then(|| paths.delete_of(key, &id)),
             object_id: id,
         },
     )?;
     req.render(Page::Detail.template())
+}
+
+/// What the page of an account adds to its row. Empty on another model's.
+#[derive(Default)]
+struct AccountPart {
+    summary: Option<AccountSummary>,
+    memberships: Option<Memberships>,
+    rights_url: Option<String>,
+    /// The rank of an account below the viewer's, offered to change.
+    rank: Option<RankForm>,
+}
+
+async fn account_part(
+    model: &dyn RegisteredModel,
+    user: &CurrentUser,
+    id: &str,
+    paths: &AdminPaths,
+    db: &ADb,
+) -> Result<AccountPart, DbErr> {
+    if !model.is_account_table() {
+        return Ok(AccountPart::default());
+    }
+    let Ok(pk) = id.parse::<Pk>() else {
+        return Ok(AccountPart::default());
+    };
+    let Some(account) = BuiltinUserEntity::find_by_id(db, copy_pk(&pk)).await else {
+        return Ok(AccountPart::default());
+    };
+
+    let key = model.key();
+    let rank = Rank::from(&account);
+    let summary = account_summaries(db, std::slice::from_ref(&pk))
+        .await?
+        .remove(&pk);
+    let groups = if may_set_memberships(user, &account) {
+        managed_group_boxes(user, &account.id, db).await?
+    } else {
+        Vec::new()
+    };
+    let ranks = if rank < user.rank && account.id != user.id {
+        rank_choices(user.rank)
+    } else {
+        Vec::new()
+    };
+    Ok(AccountPart {
+        summary,
+        memberships: (!groups.is_empty()).then(|| Memberships {
+            action: paths.groups_of(key, id),
+            groups,
+        }),
+        rights_url: may_set(user, &account)
+            .is_ok()
+            .then(|| paths.rights_of(key, id)),
+        rank: (!ranks.is_empty()).then(|| RankForm {
+            action: paths.rank_of(key),
+            object_id: id.to_string(),
+            choices: ranks,
+            current: Some(rank_key(rank)),
+        }),
+    })
+}
+
+/// The groups the viewer manages, ticked when the account belongs.
+async fn managed_group_boxes(
+    user: &CurrentUser,
+    account_id: &Pk,
+    db: &ADb,
+) -> Result<Vec<(String, GridBox)>, DbErr> {
+    let managed = managed_groups(user, db).await?;
+    let member_of: Vec<i32> = user_groups::Entity::find()
+        .filter(user_groups::Column::UserId.eq(copy_pk(account_id)))
+        .all(db)
+        .await?
+        .into_iter()
+        .map(|membership| membership.group_id)
+        .collect();
+    Ok(managed
+        .into_iter()
+        .map(|group| {
+            let ticked = GridBox {
+                name: group_box(group.id),
+                ticked: member_of.contains(&group.id),
+            };
+            (group.name, ticked)
+        })
+        .collect())
+}
+
+/// What the page of a group adds to its row: its rights grid for whoever may
+/// set it, its transfer for a director, and who took it back if it waits for
+/// a manager. Empty on another model's.
+#[derive(Default)]
+struct GroupPart {
+    rights_url: Option<String>,
+    transfer: Option<TransferChoice>,
+}
+
+async fn group_part(
+    key: &str,
+    user: &CurrentUser,
+    id: &str,
+    paths: &AdminPaths,
+    db: &ADb,
+) -> Result<GroupPart, DbErr> {
+    if key != GROUPS {
+        return Ok(GroupPart::default());
+    }
+    let Ok(group_id) = id.parse::<i32>() else {
+        return Ok(GroupPart::default());
+    };
+    let Ok(Some(group)) = Entity::find_by_id(group_id).one(db).await else {
+        return Ok(GroupPart::default());
+    };
+
+    let taken_by = group_transfer::taken_by(&[group_id], db)
+        .await?
+        .remove(&group_id);
+    let receivers: Vec<(String, String)> = if user.rank >= Rank::Director {
+        group_transfer::receivers(&group, db)
+            .await?
+            .into_iter()
+            .map(|(id, name)| (id.to_string(), name))
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let action = (!receivers.is_empty()).then(|| paths.transfer_of(key, id));
+    Ok(GroupPart {
+        rights_url: may_set_group(user, &group)
+            .is_ok()
+            .then(|| paths.rights_of(key, id)),
+        transfer: (taken_by.is_some() || action.is_some()).then_some(TransferChoice {
+            taken_by,
+            action,
+            receivers,
+        }),
+    })
 }
 
 #[cfg(test)]

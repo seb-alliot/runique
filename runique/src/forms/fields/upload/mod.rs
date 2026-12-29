@@ -1,8 +1,10 @@
 //! The upload mechanism shared by every field taking files: what it accepts, the
 //! staged files waiting to move, the ones moved, and the value they replace.
+mod field_methods;
 mod files_or_answer;
 pub(crate) mod transaction;
 mod upload_failed;
+pub(in crate::forms::fields) use field_methods::{upload_builder, upload_form_field};
 pub(crate) use files_or_answer::files_or_answer;
 pub(crate) use upload_failed::upload_failed;
 mod config;
@@ -40,6 +42,47 @@ use crate::{
 struct PendingUpload {
     staged: PathBuf,
     destination: PathBuf,
+}
+
+impl PendingUpload {
+    /// Where the file goes, under `root`, once it is still a staged regular
+    /// file and its folder a safe one.
+    async fn checked_destination(&self, root: &Path) -> Result<PathBuf, String> {
+        if !is_staged_upload(&self.staged.to_string_lossy()) {
+            return Err(crate::translation::tf(
+                runique_i18n::keys::framework::forms::error::UPLOAD_NO_LONGER_STAGED,
+                &[self.staged.display()],
+            ));
+        }
+        let metadata = tokio::fs::symlink_metadata(&self.staged)
+            .await
+            .map_err(|e| {
+                crate::translation::tf(
+                    runique_i18n::keys::framework::forms::error::STAGED_UPLOAD_FAILED,
+                    &[self.staged.display().to_string(), e.to_string()],
+                )
+            })?;
+        if !metadata.file_type().is_file() {
+            return Err(crate::translation::tf(
+                runique_i18n::keys::framework::forms::error::UPLOAD_NOT_REGULAR_FILE,
+                &[self.staged.display()],
+            ));
+        }
+        let parent = self.destination.parent().ok_or_else(|| {
+            crate::translation::tf(
+                runique_i18n::keys::framework::forms::error::UPLOAD_DESTINATION_INVALID,
+                &[self.destination.display()],
+            )
+        })?;
+        let safe_parent = ensure_safe_upload_dir(root, parent).await?;
+        let filename = self.destination.file_name().ok_or_else(|| {
+            crate::translation::tf(
+                runique_i18n::keys::framework::forms::error::UPLOAD_DESTINATION_INVALID,
+                &[self.destination.display()],
+            )
+        })?;
+        Ok(safe_parent.join(filename))
+    }
 }
 
 /// The upload mechanism shared by every field that takes files: what it
@@ -147,11 +190,15 @@ impl Upload {
 
     /// Whether `value`, submitted to the field `base`, names only files this
     /// request staged. A path the client sent as text is not an upload: it is
-    /// logged under `log` and refused.
-    pub(crate) fn submitted_is_staged(base: &FieldConfig, value: &str, log: &str) -> bool {
+    /// given to `tell`, which logs it, and refused.
+    pub(crate) fn submitted_is_staged(
+        base: &FieldConfig,
+        value: &str,
+        tell: impl FnOnce(&str),
+    ) -> bool {
         let staged = parse_file_list(value).iter().all(|p| is_staged_upload(p));
         if !staged {
-            tracing::warn!(field = %base.name, "{}", t(log));
+            tell(&base.name);
         }
         staged
     }
@@ -269,7 +316,7 @@ impl Upload {
                 let file_size = match tokio::fs::metadata(filename).await {
                     Ok(metadata) => metadata.len(),
                     Err(e) => {
-                        tracing::warn!(field = %base.name, error = %e, "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::FILE_FIELD_UPLOAD_SIZE_UNREADABLE_REFUSED));
+                        crate::log::forms::file_field_size_unreadable(&base.name, &e);
                         cleanup_files(&files).await;
                         return UploadCheck::Refused(
                             t(runique_i18n::keys::framework::forms::error::FILE_UNREADABLE)
@@ -380,42 +427,7 @@ impl Upload {
         let mut batch = AtomicBuilder::create();
         let mut destinations = Vec::with_capacity(self.pending_uploads.len());
         for upload in &self.pending_uploads {
-            if !is_staged_upload(&upload.staged.to_string_lossy()) {
-                return Err(crate::translation::tf(
-                    runique_i18n::keys::framework::forms::error::UPLOAD_NO_LONGER_STAGED,
-                    &[upload.staged.display()],
-                ));
-            }
-            let metadata = tokio::fs::symlink_metadata(&upload.staged)
-                .await
-                .map_err(|e| {
-                    crate::translation::tf(
-                        runique_i18n::keys::framework::forms::error::STAGED_UPLOAD_FAILED,
-                        &[upload.staged.display().to_string(), e.to_string()],
-                    )
-                })?;
-            if !metadata.file_type().is_file() {
-                return Err(crate::translation::tf(
-                    runique_i18n::keys::framework::forms::error::UPLOAD_NOT_REGULAR_FILE,
-                    &[upload.staged.display()],
-                ));
-            }
-
-            let parent = upload.destination.parent().ok_or_else(|| {
-                crate::translation::tf(
-                    runique_i18n::keys::framework::forms::error::UPLOAD_DESTINATION_INVALID,
-                    &[upload.destination.display()],
-                )
-            })?;
-            let safe_parent = ensure_safe_upload_dir(&canonical_root, parent).await?;
-            let filename = upload.destination.file_name().ok_or_else(|| {
-                crate::translation::tf(
-                    runique_i18n::keys::framework::forms::error::UPLOAD_DESTINATION_INVALID,
-                    &[upload.destination.display()],
-                )
-            })?;
-            let destination = safe_parent.join(filename);
-
+            let destination = upload.checked_destination(&canonical_root).await?;
             batch = batch
                 .add(
                     destination.clone(),
@@ -467,7 +479,7 @@ impl Upload {
             if let Err(error) = tokio::fs::remove_file(&path).await
                 && error.kind() != ErrorKind::NotFound
             {
-                tracing::error!(path = %path.display(), error = %error, "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::PUBLISHED_UPLOAD_ROLLBACK_FAILED));
+                crate::log::forms::published_upload_rollback_failed(path.display(), &error);
             }
         }
         if !self.pending_uploads.is_empty() {

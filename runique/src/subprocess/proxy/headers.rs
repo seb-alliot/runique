@@ -6,7 +6,7 @@ use axum::http::{HeaderMap, HeaderName, HeaderValue, header};
 use super::forward::is_answered_by_runique;
 use crate::subprocess::constants::RESERVED_PREFIXES;
 use crate::{
-    auth::{permissions::rank::Rang, user::current_user::CurrentUser},
+    auth::{permissions::rank::Rank, user::current_user::CurrentUser},
     config::server::session::is_session_cookie,
     translation::tf,
 };
@@ -17,7 +17,7 @@ pub const SECRET_HEADER: &str = "x-runique-subprocess-secret";
 pub const USER_ID_HEADER: &str = "x-runique-user-id";
 /// Username of the signed-in user, percent-encoded (absent for a visitor).
 pub const USERNAME_HEADER: &str = "x-runique-username";
-/// Rank of the signed-in user: `lambda`, `admin`, `dirigeant` or `superuser`.
+/// Rank of the signed-in user: `member`, `admin`, `director` or `superuser`.
 pub const RANK_HEADER: &str = "x-runique-rank";
 
 /// Prefix of the headers Runique writes for the upstream.
@@ -268,15 +268,15 @@ pub(in crate::subprocess) fn set_identity(
     if let Ok(value) = HeaderValue::from_str(&urlencoding::encode(&user.username)) {
         headers.insert(USERNAME_HEADER, value);
     }
-    headers.insert(RANK_HEADER, HeaderValue::from_static(rank_name(user.rang)));
+    headers.insert(RANK_HEADER, HeaderValue::from_static(rank_name(user.rank)));
 }
 
-pub(in crate::subprocess) fn rank_name(rang: Rang) -> &'static str {
-    match rang {
-        Rang::Lambda => "lambda",
-        Rang::Admin => "admin",
-        Rang::Dirigeant => "dirigeant",
-        Rang::Superuser => "superuser",
+pub(in crate::subprocess) fn rank_name(rank: Rank) -> &'static str {
+    match rank {
+        Rank::Member => "member",
+        Rank::Admin => "admin",
+        Rank::Director => "director",
+        Rank::Superuser => "superuser",
     }
 }
 

@@ -7,7 +7,7 @@ use crate::extend_table::extended_entity::{generate_entity, generate_schema_fn};
 
 // The framework tables an admin form can be generated for: a single `id`
 // primary key and columns a form can write.
-pub(crate) const FRAMEWORK_TABLES: &[&str] = &["eihwaz_users", "eihwaz_groupes"];
+pub(crate) const FRAMEWORK_TABLES: &[&str] = &["eihwaz_users", "eihwaz_groups"];
 
 pub(crate) fn extend_output(input: TokenStream) -> TokenStream {
     let dsl = match syn::parse::<ExtendDsl>(input) {

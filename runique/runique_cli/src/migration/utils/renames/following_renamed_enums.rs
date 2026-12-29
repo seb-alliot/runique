@@ -1,4 +1,7 @@
-use runique_dsl::array_literal;
+use runique_dsl::{
+    array_literal,
+    ast::{IndexTest, IndexValue},
+};
 
 use crate::migration::{
     builder_data::rename::RenameFound,
@@ -10,7 +13,8 @@ use crate::migration::{
 /// `previous`, the snapshot of a table, with its enums as the database has
 /// them when the migration of the table runs: under the names `renamed`
 /// gives them. Where an enum is an object of the database (`storage`), its
-/// renamed values and the defaults that use them have changed too; kept as
+/// renamed values, the defaults and the conditions of indexes that use them
+/// have changed too; kept as
 /// text, they change after the tables.
 pub(crate) fn following_renamed_enums(
     previous: &ParsedSchema,
@@ -34,6 +38,19 @@ pub(crate) fn following_renamed_enums(
         for rename in renamed.enum_values(&name) {
             for value in &mut column.enum_string_values {
                 if *value == rename.from {
+                    *value = rename.to.clone();
+                }
+            }
+            let conditions = previous
+                .indexes
+                .iter_mut()
+                .flat_map(|index| &mut index.condition)
+                .filter(|condition| condition.column == column.name);
+            for condition in conditions {
+                if let IndexTest::Eq(IndexValue::Text(value))
+                | IndexTest::Ne(IndexValue::Text(value)) = &mut condition.test
+                    && *value == rename.from
+                {
                     *value = rename.to.clone();
                 }
             }

@@ -107,9 +107,7 @@ impl FormField for BooleanField {
             self.clear_error();
             return true;
         };
-        if let Some(level) = crate::log::log_level!(forms.validate) {
-            crate::runique_log!(level, field = %self.base.name, reason = %crate::translation::t(reason), "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::BOOLEAN_FIELD_REFUSED));
-        }
+        crate::log::forms::boolean_field_refused(&self.base.name, crate::translation::t(reason));
         self.set_error(message);
         false
     }

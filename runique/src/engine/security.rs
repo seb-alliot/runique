@@ -3,7 +3,7 @@
 use crate::{
     aliases::{ASecurityHosts, new},
     config::server::{ServerConfig, domains::LinkedHosts},
-    security::headers::csp_header::CspHeader,
+    security::headers::{csp_header::CspHeader, fixed_headers::FixedHeaders},
 };
 
 /// The settings that need preparing before a request reads them. The others
@@ -18,6 +18,10 @@ pub struct SecurityPolicies {
     /// The Content Security Policy's header, prepared by the first response.
     #[doc(hidden)]
     pub csp_header: CspHeader,
+    /// `Permissions-Policy` and `Strict-Transport-Security`, prepared by the
+    /// first response.
+    #[doc(hidden)]
+    pub fixed_headers: FixedHeaders,
 }
 
 impl SecurityPolicies {
@@ -27,6 +31,7 @@ impl SecurityPolicies {
             hosts: new(server.host_policy(dev)),
             linked_hosts: server.domains.linked_hosts(dev),
             csp_header: CspHeader::default(),
+            fixed_headers: FixedHeaders::default(),
         }
     }
 }

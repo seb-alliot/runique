@@ -150,6 +150,20 @@ These settings were accepted and did nothing: `middleware(|m| m.csp(…).cors(�
 
 **Migrate:** remove `templates(|t| t.render(…))` if it was only there for the errors, and `DB_LOGGING=true` from the `.env` if it was left there.
 
+### Runique's log lines have a target per theme
+
+**Status:** In progress
+
+**Before**
+
+The target of a line was the module that wrote it: `RUST_LOG=runique::admin=debug`.
+
+**After**
+
+The target is `runique::log::<theme>`: `admin`, `auth`, `builder`, `db`, `errors`, `forms`, `mailer`, `middleware`, `session`, `subprocess` or `templates`. The file and line of the code that asked for it are in the `at` field.
+
+**Migrate:** in `RUST_LOG`, replace the module with the theme: `RUST_LOG=runique::log::admin=debug`. A filter on `runique` alone doesn't change.
+
 ### Log files have a format
 
 **Status:** In progress
@@ -1162,7 +1176,7 @@ They are removed. A list's filters appear in the `admin.list` log.
 
 **After**
 
-`runique::admin::constants`: `route_names` (formerly `admin_route`), `form_names` (formerly `admin_form`) and `messages` (`ADMIN_MESSAGE_KEYS`, now a list of template variable and key pairs). The names of the translated texts don't change, except `admin_dashboard_toggle_template`, removed.
+`runique::admin::constants`: `route_names` (formerly `admin_route`), `form_names` (formerly `admin_form`) and `messages` (`ADMIN_MESSAGE_KEYS`, now a list of template variable and key pairs). The names of the translated texts don't change, except `admin_dashboard_toggle_template`, removed, and `admin_list_responsable_pending`, now `admin_list_manager_pending`.
 
 **Migrate:** `admin_route::LIST` is written `route_names::LIST`, `admin_form::CREATE` is written `form_names::CREATE`.
 
@@ -1333,29 +1347,51 @@ The refusal of a request body is a `runique::forms::prisme::BodyRefusal`, turned
 
 **Migrate:** only for code that calls these functions directly: pass `&engine.config.static_files.templates_dir`, and an `Extension(engine)` layer to the middleware.
 
+### Other signatures changed
+
+**Status:** Stable
+
+| Before | After |
+| --- | --- |
+| `RuniqueContext::tpl` | `RuniqueContext::request` |
+| `anti_bot_middleware(State(engine), …)` | without `State`: `middleware::from_fn(anti_bot_middleware)` |
+| `RequestExtensions::inject_request(&self, …)` | takes `self` by value |
+| `schema()` of `model!` and `extend!`, `ModelMeta::schema`, `ModelForm::schema` return a `ModelSchema` | they return a `&'static ModelSchema` |
+| `PasswordHandler::create_field` | removed: Runique never called it |
+| `delegate_to_field!` | removed |
+
+**Migrate:** only for code that uses one of these names. A hand-written `schema()` keeps its value in a `LazyLock` and returns a reference to it.
+
 ## Module paths
 
 Only a `use` that writes one of these paths needs fixing: the prelude and the macros (`urlpatterns!`, `search!`, `context!`…) are used as before. **Status:** Stable.
 
 ### What leaves `runique::utils`
 
+- `utils::aliases` → `runique::aliases`
 - `utils::trad` → `runique::translation`
 - `utils::mailer` → `runique::mailer`
 - `utils::acme` → `runique::acme`
 - `utils::password` → `runique::security::password`
-- `utils::crypto::{csrf, csp_nonce}` → `runique::security::{csrf, csp_nonce}`
-- `utils::reset_token` → `runique::security::reset_token`
-- `utils::forms::sanitizer` → `runique::security::sanitizer`
+- `utils::crypto::csrf` → `runique::security::csrf`
+- `utils::crypto::csp_nonce` → `runique::security::headers::csp_nonce`
+- `utils::crypto::session_cipher` → `runique::security::session_cipher`
+- `utils::reset_token` → `runique::auth::reset_token`
+- `utils::forms::sanitizer` → `runique::security::html::sanitizer`
 - `utils::forms::parse_html` → `runique::forms::prisme::multipart`
-- `utils::parse_bool` → removed
+- `utils::parse_bool` → `runique::forms::data::column_value::parse_bool`
+- `utils::private_file` → `runique::atomic::private_file`
 - `utils::config::env` → `runique::config::env`
-- `utils::config::runique_log` and `utils::init_error` → `runique::log`
+- `utils::config::env::css_token` → `runique::config::asset_token::css_token`
+- `utils::config::runique_log`, `utils::config::trace_ext` and `utils::init_error` → `runique::log`
 - `utils::config::pk` (`Pk`) → `runique::schema`
-- `utils::config::url_params` and `utils::resolve_ogimage` → `runique::http`
+- `utils::config::url_params` → `runique::http::url_params`
+- `utils::resolve_ogimage` → `runique::config::server::listen::public_url`
 - `utils::config::integrity` → `runique::templates::integrity`
-- `utils::constante` → split among its owners: `runique::auth::constants` (user session keys, `resource_key`), `runique::security::constants` (`CSRF_TOKEN_KEY`), `runique::forms::constants` (`FORM_NAME_KEY`), `runique::flash::constants` (`FLASH_KEY`), `runique::templates::constants`, `runique::errors::constants`, `runique::admin::constants`
+- `utils::constante` → split among its owners: `runique::auth::constants` (user session keys, `resource_key`), `runique::security::csrf` (`CSRF_TOKEN_KEY`), `runique::security::html::allowed_html` (`ALLOWED_TAGS`, `ALLOWED_ATTRS`, `RICH_CONTENT_FIELDS`), `runique::forms::constants` (`FORM_NAME_KEY`), `runique::flash::constants` (`FLASH_KEY`), `runique::templates::constants`, `runique::errors::constants`, `runique::admin::constants`
+- `ASecurityCsp`, `APermissionsPolicy` and `new_serve` → removed
 
-`runique::utils` only keeps the type aliases.
+`runique::utils` only keeps `PkOf`, formerly in `runique::auth::gate`.
 
 ### Request, context and templates
 
@@ -1363,21 +1399,33 @@ Only a `use` that writes one of these paths needs fixing: the prelude and the ma
 - `runique::context::request_extensions` → `runique::http::extension`
 - `RuniqueContext` → `runique::http::context`
 - `AppError` → `runique::errors`
-- `runique::context::tera` → `runique::templates`
-- `runique::app::templates` → `runique::templates::loader`
+- `runique::context::tera::{contrib, form, static_tera}` → `runique::templates::filters` (the short names, `runique::templates::MarkdownFilter`…, stay)
+- `runique::context::tera::url` → `runique::templates::url`
+- `runique::app::templates` → `runique::templates::preprocess` (`preprocess`)
 - `RequestSnapshot` (formerly `RequestInfoHelper`) → `runique::errors`
 
 ### Routing and database
 
 - `runique::macros::routeur` → `runique::router` (`urlpatterns!`, `view!`, `Routes`, `RouterExt`, `reverse`…)
 - `runique::macros::bdd` → `runique::macros::database`
+- `runique::migration::{column, foreign_key, hooks, index}` → `runique::schema::{column, foreign_key, hooks, index}`
+- `runique::migration::primary_key` → `runique::schema::primary_key_def`
 - `runique::migration::schema` → `runique::schema`
+- `runique::db::runique_db` → `runique::db::test_db`
 
 ### Application and middlewares
 
-- `runique::app::error_build` → `runique::errors::build` (`runique::app::BuildError` is still re-exported)
-- `runique::app::staging::{cors_config, csp_config, host_config, permissions_policy_config, trusted_proxies_config}` → `runique::middleware::config` (`runique::middleware::CorsConfig`…)
-- `runique::app::staging::{core_staging, static_staging, admin_staging, middleware_staging}` → `{core, statics, admin, middleware}`
+- `runique::app::error_build` and `runique::errors::error` → `runique::errors` (`runique::app::BuildError` is still re-exported)
+- `runique::app::AdminStaging` → `runique::admin::AdminStaging`
+- `runique::app::{CorsConfig, CspConfig, PermissionsPolicyConfig}` → `runique::config::server::headers`
+- `runique::app::{HostConfig, TrustedProxiesConfig}` → `runique::config::server::domains`
+- `runique::middleware::{SecurityPolicy, HTMX_STYLE_HASHES, PermissionsPolicy, PermissionValue}` → `runique::config::server::headers`
+- `runique::middleware::{HostPolicy, TrustedProxies}` → `runique::config::server::domains`
+- `runique::middleware::{RateLimiter, ClientIp, HoneypotFieldName, CsrfTokenFunction}` and `runique::middleware::security::*` → `runique::security`
+- `runique::middleware::rotate_csrf_token` → `runique::security::csrf::rotate_csrf_token`
+- `runique::middleware::{CleaningMemoryStore, RuniqueSessionStore}` → `runique::auth::session::store`
+- `runique::middleware::errors::error` → `runique::middleware::errors::error_pages`
+- `runique::engine::core` → `runique::engine::runique_engine`
 
 ### Forms
 
@@ -1386,20 +1434,61 @@ Only a `use` that writes one of these paths needs fixing: the prelude and the ma
 - `forms::field` → `forms::traits::runique_form` (`RuniqueForm`, `FormAccess`)
 - `forms::model_form` → `forms::traits::model_form`
 - `forms::extractor` → `forms::prisme::extractor` (`Prisme`)
-- `forms::column_value`, `forms::form_data`, `forms::save` → `forms::data::…`
+- `forms::column_value`, `forms::form_data` → `forms::data::{column_value, form_data}`
+- `forms::generic` → `forms::fields::generic`
+- `forms::{renderer, validator}` → `forms::form::{renderer, validator}`
+- `forms::fields::file::{AllowedExtensions, FileSize, FileUploadConfig, IntoUploadPath}` → `forms::fields::upload`
 
 The short names (`runique::forms::FormField`, `RuniqueForm`, `Prisme`…) don't change.
 
 ### Authentication, admin, flash and tests
 
 - `runique::auth::permissions::{groupe, rang, groupes_droits, users_groupes}` → `{group, rank, group_rights, user_groups}` (the prelude exports `group` instead of `groupe`)
+- `runique::auth::permissions::{pull_groupes_db, pull_droits_compte, prune_orphan_droits}` → `{load_user_groups, load_account_rights, delete_rights_of_removed_resources}`
+- `runique::auth::{current_user, form, user_trait}` → `runique::auth::user::{current_user, forms, runique_user}`
+- `runique::auth::{guard, meta}` → `runique::auth::{login_guard, model_meta}`
+- `runique::auth::migrations_table` → `runique::table_runique` (`runique::migrations_table` stays)
+- `runique::auth::gate::{check, decide, operation, proof, refusal, rights}` → `runique::auth::gate::decision::*`
+- `runique::auth::gate::write` → `runique::auth::gate::write::guarded_write`
 - `runique::admin::builder::admin_builder` → `builder::model_admin`
 - `runique::admin::router::admin_router` → `router::routes`
 - `runique::admin::config::config_admin` → `config::settings`
+- `runique::admin::trad` → `runique::admin::translation`
 - `runique::flash::{flash_manager, flash_struct}` → `{extractor, message}`
 - `runique::runique_test::logic::{builder_test, expect_test, struct_test, transaction_test}` → `{builder, expect, outcome, transaction}`
 
-## Indexes of the framework's tables
+## The framework's tables
+
+### English names for groups and rights
+
+**Status:** In progress
+
+**Before**
+
+```sql
+SELECT nom FROM eihwaz_groupes WHERE responsable_id = 1;
+```
+
+**After**
+
+```sql
+SELECT name FROM eihwaz_groups WHERE manager_id = 1;
+```
+
+| Before | After |
+| --- | --- |
+| `eihwaz_groupes`, `eihwaz_groupes_droits`, `eihwaz_users_groupes` | `eihwaz_groups`, `eihwaz_rights`, `eihwaz_users_groups` |
+| `nom`, `responsable_id`, `repris_par` | `name`, `manager_id`, `taken_back_by` |
+| `groupe_id`, `colonne`, `is_dirigeant` | `group_id`, `column_name`, `is_director` |
+| keys `groupes`, `droits`, `users_groupes` | `groups`, `rights`, `users_groups` |
+| `Rang::{Lambda, Dirigeant}` | `Rank::{Member, Director}` |
+| `Groupe`, `GroupeModelForm` | `Group`, `GroupModelForm` |
+| `CurrentUser::{rang, groupes, droits}` | `CurrentUser::{rank, groups, rights}` |
+| `Permission::colonnes`, `ColumnRight::colonne` | `Permission::columns`, `ColumnRight::column_name` |
+
+`create_eihwaz_groupes_table`, `create_droits_unique_par_groupe` and the other functions of `migrations_table` follow the same names. The admin refuses a project model whose table is called `groups`, `rights` or `users_groups`.
+
+**Migrate:** convert the database with the script for its engine, before `runique migration up`, then replace the names in the project. The [4.0 to 4.1 guide](https://github.com/seb-alliot/runique/blob/main/docs/en/MIGRATION-4.1.md) gives the scripts and the order. In a template, a test such as `{% if user.rang != "Lambda" %}` becomes `{% if user.rank != "Member" %}`: nothing reports the old one.
 
 ### Foreign key indexes and token expiry
 
@@ -1407,7 +1496,7 @@ The short names (`runique::forms::FormField`, `RuniqueForm`, `Prisme`…) don't 
 
 **Before**
 
-On Postgres and SQLite, several foreign keys of the framework's tables had no index: `eihwaz_sessions.user_id`, `eihwaz_groupes.responsable_id`, `eihwaz_groupes.repris_par` and `eihwaz_users_groupes.groupe_id`. `eihwaz_reset_tokens.expires_at`, which the purge of expired tokens filters on, had none on any engine.
+On Postgres and SQLite, several foreign keys of the framework's tables had no index: `eihwaz_sessions.user_id`, `eihwaz_groups.manager_id`, `eihwaz_groups.taken_back_by` and `eihwaz_users_groups.group_id`. `eihwaz_reset_tokens.expires_at`, which the purge of expired tokens filters on, had none on any engine.
 
 **After**
 

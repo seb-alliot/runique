@@ -31,7 +31,9 @@
     "flash_insert": "aggiunta di un messaggio flash alla sessione",
     "flash_remove": "rimozione dei messaggi flash dalla sessione",
     "close_session_inactive_account": "chiusura della sessione di un account eliminato o inattivo, o di una sessione scaduta",
-    "close_session_cannot_sign_in": "chiusura della sessione di un account che non può più accedere"
+    "close_session_cannot_sign_in": "chiusura della sessione di un account che non può più accedere",
+    "session_id_unavailable": "identificativo di sessione assente dopo il salvataggio — la sessione non viene conservata nel database",
+    "cycle_session_id": "rinnovo dell'identificativo di sessione (protezione dalla fissazione di sessione)"
   },
   "error": {
     "encrypt_failed": "impossibile cifrare i dati della sessione",

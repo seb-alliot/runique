@@ -2,10 +2,7 @@
 use tower_sessions::Session;
 
 use super::session_token::{new_csrf_token, store_csrf_token, stored_csrf_token};
-use crate::{
-    log::TraceResult,
-    security::csrf::{CSRF_TOKEN_KEY, CsrfToken},
-};
+use crate::security::csrf::{CSRF_TOKEN_KEY, CsrfToken};
 
 /// The token a request is checked against.
 pub(crate) enum RequestToken {
@@ -22,10 +19,11 @@ pub(crate) enum RequestToken {
 /// session is opened for it here. `None` when the session can't be written.
 pub(crate) async fn request_csrf_token(session: &Session, secret: &str) -> Option<RequestToken> {
     if let Some(token) = stored_csrf_token(session).await {
-        session.insert(CSRF_TOKEN_KEY, &token).await.trace(
-            crate::log::log_level!(middleware.csrf),
-            runique_i18n::keys::framework::csrf::log::KEEP_TOKEN,
-        )?;
+        session
+            .insert(CSRF_TOKEN_KEY, &token)
+            .await
+            .inspect_err(|error| crate::log::middleware::csrf_token_not_kept(error))
+            .ok()?;
         return Some(RequestToken::Kept(token));
     }
     let token = new_csrf_token(session, secret).await;

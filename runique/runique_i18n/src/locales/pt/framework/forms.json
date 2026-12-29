@@ -179,7 +179,11 @@
     "honeypot_render": "renderização do honeypot",
     "js_not_js": "O arquivo não tem a extensão .js",
     "js_absolute": "Caminhos absolutos não são permitidos",
-    "js_traversal": "A subida de pasta (../) não é permitida"
+    "js_traversal": "A subida de pasta (../) não é permitida",
+    "staging_directory_not_created": "a pasta dos arquivos em espera não foi criada",
+    "staging_directory_not_locked": "a pasta dos arquivos em espera não foi bloqueada",
+    "upload_folder_not_swept": "limpeza dos arquivos em espera: não foi possível ler a pasta de envios",
+    "abandoned_staging_directory_not_removed": "limpeza dos arquivos em espera: uma pasta não foi removida"
   },
   "label": {
     "no_limit": "sem limite",

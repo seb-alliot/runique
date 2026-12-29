@@ -296,6 +296,7 @@ mod tests {
                 name: "idx_note".into(),
                 columns: vec!["note".into()],
                 unique: false,
+                ..crate::migration::types::ParsedIndex::default()
             },
         }
     }

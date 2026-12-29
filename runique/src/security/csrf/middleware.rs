@@ -13,7 +13,10 @@ use crate::{
     aliases::AEngine,
     http::RequestExtensions,
     security::{
-        csrf::{csrf_required, is_csrf_exempt, log_refusal, verify_token, watch_token_hand_out},
+        csrf::{
+            CsrfToken, csrf_required, is_csrf_exempt, log_refusal, verify_token,
+            watch_token_hand_out,
+        },
         hosts::allowed_hosts::FromLinkedHost,
     },
     translation::t,
@@ -23,8 +26,8 @@ use crate::{
 /// every non-safe method (`csrf_required`: everything except GET/HEAD, so
 /// also OPTIONS/TRACE, fail-closed), unless
 /// the path is in `csrf.exempt_paths` (`is_csrf_exempt`). Both checks are
-/// shared with `Request::form()`'s own guard (`forms/extractor.rs`) so this
-/// middleware and the extractor can never silently diverge. OPTIONS
+/// shared with the extractor of `Request` (`forms/prisme/extractor.rs`) so
+/// the two can never silently diverge. OPTIONS
 /// preflight never actually reaches this far when CORS is configured: see
 /// `SLOT_CORS`'s doc comment.
 ///
@@ -60,30 +63,8 @@ pub async fn csrf_middleware(
     mut req: Request<Body>,
     next: Next,
 ) -> Response {
-    // Strip csrf_token from GET query params to avoid token exposure in URLs
-    if matches!(req.method(), &Method::GET | &Method::HEAD) {
-        let uri = req.uri();
-        if let Some(query) = uri.query()
-            && query.split('&').any(|p| p.starts_with("csrf_token="))
-        {
-            let clean_query: String = query
-                .split('&')
-                .filter(|p| !p.starts_with("csrf_token="))
-                .collect::<Vec<_>>()
-                .join("&");
-
-            let new_uri = if clean_query.is_empty() {
-                uri.path().to_string()
-            } else {
-                format!("{}?{}", uri.path(), clean_query)
-            };
-
-            if let Ok(location) = HeaderValue::from_str(&new_uri) {
-                let mut res = (StatusCode::FOUND, "").into_response();
-                res.headers_mut().insert(LOCATION, location);
-                return res;
-            }
-        }
+    if let Some(redirect) = without_token_in_url(&req) {
+        return redirect;
     }
 
     // Exempt paths (webhooks with their own signature verification) still get a token
@@ -110,65 +91,12 @@ pub async fn csrf_middleware(
         RequestToken::Waiting(token) => (token.clone(), Some(token)),
     };
 
-    if !exempt && csrf_required(req.method()) {
-        let has_header = req.headers().contains_key("X-CSRF-Token");
-
-        // If header present, we validate (AJAX request)
-        if has_header {
-            let valid = req
-                .headers()
-                .get("X-CSRF-Token")
-                .and_then(|h| h.to_str().ok())
-                .is_some_and(|masked| verify_token(masked, session_token.as_str()));
-
-            if !valid {
-                log_refusal(
-                    req.uri().path(),
-                    runique_i18n::keys::framework::csrf::log::REASON_HEADER_INVALID,
-                );
-                return (
-                    StatusCode::FORBIDDEN,
-                    t(runique_i18n::keys::framework::csrf::error::INVALID),
-                )
-                    .into_response();
-            }
-        } else {
-            // No CSRF header: allowed only for HTML form submissions
-            // (urlencoded / multipart). JSON requests without header are blocked.
-            let ct = req
-                .headers()
-                .get("content-type")
-                .and_then(|v| v.to_str().ok())
-                .unwrap_or("");
-            let is_form = ct.starts_with("application/x-www-form-urlencoded")
-                || ct.starts_with("multipart/form-data");
-            if !is_form {
-                log_refusal(
-                    req.uri().path(),
-                    runique_i18n::keys::framework::csrf::log::REASON_NOT_A_FORM,
-                );
-                return (
-                    StatusCode::FORBIDDEN,
-                    t(runique_i18n::keys::framework::csrf::error::REQUIRED),
-                )
-                    .into_response();
-            }
-            // A form posted from another site is refused here, before any
-            // handler: one reading its body with an Axum extractor rather than
-            // `Request::form()` would never check the token.
-            if from_another_site(&req) {
-                log_refusal(
-                    req.uri().path(),
-                    runique_i18n::keys::framework::csrf::log::REASON_CROSS_SITE,
-                );
-                return (
-                    StatusCode::FORBIDDEN,
-                    t(runique_i18n::keys::framework::csrf::error::CROSS_SITE),
-                )
-                    .into_response();
-            }
-            // Otherwise, we let Prisme validate the form field
-        }
+    if !exempt
+        && csrf_required(req.method())
+        && let Err((reason, message)) = check_write(&req, &session_token)
+    {
+        log_refusal(req.uri().path(), reason);
+        return (StatusCode::FORBIDDEN, t(message)).into_response();
     }
 
     // Inject the raw session token for the request pipeline (form() validation).
@@ -196,6 +124,76 @@ pub async fn csrf_middleware(
     }
 
     res
+}
+
+/// Strips `csrf_token` from the query of a GET/HEAD: the redirect to the same
+/// address without it, so the token isn't exposed in URLs.
+fn without_token_in_url(req: &Request<Body>) -> Option<Response> {
+    if !matches!(req.method(), &Method::GET | &Method::HEAD) {
+        return None;
+    }
+    let uri = req.uri();
+    let query = uri.query()?;
+    if !query.split('&').any(|p| p.starts_with("csrf_token=")) {
+        return None;
+    }
+    let clean_query = query
+        .split('&')
+        .filter(|p| !p.starts_with("csrf_token="))
+        .collect::<Vec<_>>()
+        .join("&");
+    let new_uri = if clean_query.is_empty() {
+        uri.path().to_string()
+    } else {
+        format!("{}?{}", uri.path(), clean_query)
+    };
+
+    let location = HeaderValue::from_str(&new_uri).ok()?;
+    let mut res = (StatusCode::FOUND, "").into_response();
+    res.headers_mut().insert(LOCATION, location);
+    Some(res)
+}
+
+/// Whether a write request may go through; otherwise the reason to log and
+/// the message to answer with. A form without the header goes through: Prisme
+/// validates its `csrf_token` field.
+fn check_write(
+    req: &Request<Body>,
+    session_token: &CsrfToken,
+) -> Result<(), (&'static str, &'static str)> {
+    use runique_i18n::keys::framework::csrf::{error, log};
+
+    // If header present, we validate (AJAX request)
+    if let Some(header) = req.headers().get("X-CSRF-Token") {
+        let valid = header
+            .to_str()
+            .is_ok_and(|masked| verify_token(masked, session_token.as_str()));
+        return if valid {
+            Ok(())
+        } else {
+            Err((log::REASON_HEADER_INVALID, error::INVALID))
+        };
+    }
+
+    // No CSRF header: allowed only for HTML form submissions
+    // (urlencoded / multipart). JSON requests without header are blocked.
+    let content_type = req
+        .headers()
+        .get("content-type")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
+    let is_form = content_type.starts_with("application/x-www-form-urlencoded")
+        || content_type.starts_with("multipart/form-data");
+    if !is_form {
+        return Err((log::REASON_NOT_A_FORM, error::REQUIRED));
+    }
+    // A form posted from another site is refused here, before any
+    // handler: one reading its body with an Axum extractor rather than
+    // `Request::form()` would never check the token.
+    if from_another_site(req) {
+        return Err((log::REASON_CROSS_SITE, error::CROSS_SITE));
+    }
+    Ok(())
 }
 
 /// `Sec-Fetch-Site` says the request comes from a page of another site

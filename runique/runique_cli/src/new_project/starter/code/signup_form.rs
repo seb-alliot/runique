@@ -63,7 +63,7 @@ impl SignupForm {
             password: Set(self.cleaned::<String>("password").unwrap_or_default()),
             is_active: Set(false),
             is_superuser: Set(false),
-            is_dirigeant: Set(false),
+            is_director: Set(false),
             is_admin: Set(false),
             created_at: Set(Some(chrono::Utc::now().naive_utc())),
             updated_at: Set(Some(chrono::Utc::now().naive_utc())),

@@ -15,7 +15,7 @@
 10. demo-app est exclue : on n'y touche pas. `lib.rs` suit chaque déplacement.
 
 ## Avancement
-Étape en cours : 9, logs par thème (pas commencée). Le mainteneur a demandé toutes les étapes, à la suite.
+Les douze étapes sont écrites. Restent les tests, l'essai des scripts MySQL et SQLite et, à la publication, `docs/` et CHANGELOG.
 
 Clippy : tout le dépôt sauf demo-app et sa migration, toutes les cibles, features de la CI et `subprocess`. Clippy `big-pk` et `pk-uuid` : lancés aussi depuis l'étape 6.
 
@@ -32,6 +32,17 @@ Clippy : tout le dépôt sauf demo-app et sa migration, toutes les cibles, featu
   - Migration (`runique_cli`) : les dossiers `collect_data`, `treat`, `validate`, `apply` restent, ainsi que `migration/data/` et `migration/tests/cases/`. Nouveaux groupes : `builder_data/read/treat/{model_tables, snapshot_tables, syntax_tree, enums, column_lengths}`, `builder_data/read/collect_data/snapshots/{snapshot_paths, read_snapshots}`, `orchestrator/treat/build/{file_names, generated_files, file_text}`, `utils/{couples, generated_modules, renames, database}`, `up/apply/migration_subject`. Les tests des commandes sont dans `migration/tests/commands/`.
   - `migration::runtime` et `migration::types`, appelés par les migrations déjà générées, gardent leurs chemins.
 - Étape 12, faite en avance à la demande du mainteneur (2026-12-29) : `INDEX.md` et `diagramme/` suivent le nouveau rangement. Les diagrammes de la configuration, du démarrage, de l'admin et de la sécurité sont relus d'après le code. Les étapes 9 à 11 y reporteront leurs changements. Restent `docs/` (figé jusqu'à la publication), CHANGELOG et PREVIEW.
+- Étapes 9 à 12 : écrites le 2026-12-29. Clippy sans erreur sur tout le dépôt et sur les trois variantes de la CI, `cargo check` de demo-app aussi. **Tests pas lancés, compilation Windows pas vérifiée.** Script PostgreSQL : appliqué le 2026-12-29 à la base locale de demo-app (PostgreSQL 18), données et contraintes contrôlées. Scripts MySQL et SQLite : jamais exécutés.
+- Étape 9 : `log/themes/` contient les fonctions de message, `log/messages.rs` la macro qui les écrit. Deux clés ne servent nulle part : `cli::migrate::error::ENGINE_DEFAULTED` et `cli::migrate::info::CRATE_CREATED`.
+- Étape 10, écart avec le tableau des noms : `clear_qs` devient `clear_search_query` et `filter_clear_qs` devient `clear_filter_query`. Ce sont deux liens différents, un seul `clear_filters_query` les aurait confondus.
+- Étape 11, écarts avec la section « Base » :
+  - SQLite : `eihwaz_groups` et `eihwaz_users_groups` sont renommées sur place, car les recopier perdrait les colonnes ajoutées par `extend!`. Seule `eihwaz_rights` est recopiée.
+  - Le script renomme aussi les clés étrangères des tables du projet vers les groupes : le CLI recalcule leur nom d'après la table visée.
+  - MariaDB n'est plus prise en charge en 4.1 : le deuxième script ne vise que MySQL.
+  - `AdminSite` refuse maintenant un modèle de clé `rights` ou `users_groups`.
+  - Les migrations du framework gardent leurs noms, et le CLI reconnaît encore les anciens noms de modules dans `migration/src/lib.rs`.
+- Étape 12 : PREVIEW, `INDEX.md`, `diagramme/` et le guide « Passer de 4.0 à 4.1 » (`docs/fr/MIGRATION-4.1.fr.md`, `docs/en/MIGRATION-4.1.md`) sont à jour. `docs/` existants et CHANGELOG attendent la publication.
+- `scripts/mutants.sh` : la liste suit les dossiers actuels. `subprocess` n'est pas jugé, sa feature n'est pas dans `.cargo/mutants.toml`.
 - Étape 7 : une différence visible. Sans la feature `orm`, le serveur HTTP affiche maintenant la ligne « arrêter » au démarrage, comme le serveur HTTPS le faisait déjà.
 
 ## Contraintes
@@ -307,5 +318,28 @@ Nouvelle fonctionnalité, séparée de la réorganisation : rien à coder avant 
 | Crates sœurs | `runique_i18n::project` | `runique_i18n::project_locales` (`runique_i18n::{load_project, …}` reste) |
 | Crates sœurs | `runique_atomic::support` (feature `test-support`) | `runique_atomic::test_support` |
 | Crates sœurs | `runique_cli::migration::utils::{markers, module_target}` | `runique_cli::migration::utils::generated_modules::{markers, module_target}` |
+| Optimisation | `runique::aliases::new_serve` | supprimée, jamais appelée |
+| Optimisation | macro `delegate_to_field!`, `runique::macros::forms::repeat_use` | supprimées, sans remplaçant public |
+| Optimisation | `anti_bot_middleware(State(engine), …)` | sans `State` : `middleware::from_fn(anti_bot_middleware)` |
+| Optimisation | `HostPolicy::validate` | reçoit les en-têtes et l'URI de la requête |
+| Optimisation | `RequestExtensions::inject_request(&self, …)` | prend `self` par valeur |
+| Optimisation | `RuniqueEngine { … }` construit à la main | nouveau champ `dev_templates` (`Default::default()`) |
+| Optimisation | `SecurityPolicies { … }` construit à la main | nouveau champ `fixed_headers` (`Default::default()`) |
+| Optimisation | `schema()` de `model!` et `extend!`, `ModelMeta::schema`, `ModelForm::schema` | renvoient `&'static ModelSchema` au lieu de `ModelSchema` |
+| Index partiels | `runique_dsl::ast::{IndexGroup, MetaDef}` construits à la main | nouveaux champs `condition` et `method` ; `extensions` |
+| Index partiels | `runique_cli::migration::ParsedIndex`, `ParsedSchema` construits à la main | nouveaux champs `condition` et `method` ; `extensions` (`..Default::default()`) |
+| 9 | cible des logs `runique::<module>` | `runique::log::<theme>` ; l'emplacement de l'appel est dans le champ `at` |
+| 9 | champ `at` du log de refus CSRF | `place` |
+| 9 | clés i18n `middleware.label.{no_host, invalid_host_header}` | supprimées |
+| 10 | `RuniqueContext::tpl` | `RuniqueContext::request` |
+| 10 | `pull_groupes_db`, `pull_droits_compte`, `prune_orphan_droits` | `load_user_groups`, `load_account_rights`, `delete_rights_of_removed_resources` |
+| 10 | variables des templates de liste `prev_qs`, `next_qs`, `clear_qs`, `filter_clear_qs`, `return_qs`, `filter_qs`, `filter_nav_qs`, `size_qs`, `sort_qs` | `previous_page_query`, `next_page_query`, `clear_search_query`, `clear_filter_query`, `return_query`, `filter_query`, `filter_navigation_query`, `page_size_query`, `sort_query` |
+| 11 | tables et colonnes du framework en français | noms de la section « Base », scripts dans `docs/fr/MIGRATION-4.1.fr.md` |
+| 11 | `Rang::{Lambda, Dirigeant}`, `Groupe` | `Rank::{Member, Director}`, `Group` |
+| 11 | `CurrentUser::{rang, groupes, droits}`, `Permission::colonnes`, `ColumnRight::colonne` | `CurrentUser::{rank, groups, rights}`, `Permission::columns`, `ColumnRight::column_name` |
+| 11 | clés de ressource `groupes`, `droits`, `users_groupes` | `groups`, `rights`, `users_groups` |
+| 11 | pages de l'admin `/groupes/`, paramètre `?groupe=` | `/groups/`, `?group=` |
+| 11 | valeurs de rang `lambda`, `dirigeant` (formulaire, `X-Runique-Rank`) | `member`, `director` |
+| 11 | clés i18n des rangs et du responsable, variable de template du responsable en attente | `admin.rank.label.{member, director}`, `admin.list.label.manager_pending`, `admin.access.error.still_manager`, `admin_list_manager_pending` |
 
 demo-app : ses imports suivent ces nouveaux chemins depuis le 2026-12-29 (`src/admin.rs`, `src/csp.rs`, `src/runique_test/form_save.rs`), à la demande du mainteneur.

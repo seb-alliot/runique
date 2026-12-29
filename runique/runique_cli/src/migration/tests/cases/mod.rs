@@ -65,6 +65,8 @@ struct Case {
     /// What the rows hold once changed, then once the change is undone.
     changed: &'static [Answer],
     undone: &'static [Answer],
+    /// The engines that have what the models ask for.
+    engines: &'static [Engine],
 }
 
 impl Case {
@@ -78,6 +80,7 @@ impl Case {
         typed: &[],
         changed: &[],
         undone: &[],
+        engines: &[Engine::Postgres, Engine::Mysql, Engine::Sqlite],
     };
 
     /// The values of `typed`, for the migrations of the case: all in one
@@ -196,6 +199,9 @@ async fn write_rows(db: &DatabaseConnection, rows: &[&str]) {
 
 async fn check(name: &str, engine: Engine) {
     let case = CASES.iter().find(|case| case.name == name).unwrap();
+    if !case.engines.contains(&engine) {
+        return;
+    }
     let migrations = generated::migrations(name, engine == Engine::Postgres)
         .unwrap_or_else(|| panic!("{name} is to be written"));
     let Some(expected) = Empty::create(engine, &format!("{name}_x")).await else {
@@ -337,4 +343,12 @@ on_each_engine!(
     list_field_renamed,
     long_text_with_a_default,
     long_text_default_dropped,
+    partial_index_added,
+    partial_index_condition_changed,
+    partial_index_column_renamed,
+    partial_index_column_made_enum,
+    partial_index_enum_value_added,
+    partial_index_enum_value_renamed,
+    partial_index_enum_value_merged,
+    search_indexes_added,
 );

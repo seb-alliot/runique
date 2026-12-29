@@ -12,6 +12,9 @@ pub(in crate::migration::orchestrator::treat::build) fn create_bodies(
     let table = schema.table_name.as_str();
     // A table finds its enums there: each has its own migration.
     let mut creating = BuilderPlan::for_every_engine();
+    for extension in &schema.extensions {
+        creating.create_extension(extension);
+    }
     creating.create_table(schema, &keys.forward, renamed, File::Migration);
     for index in &schema.indexes {
         creating.create_index(table, index, File::Migration);

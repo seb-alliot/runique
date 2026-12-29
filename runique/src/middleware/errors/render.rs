@@ -7,7 +7,6 @@ use axum::{
 };
 use chrono::Utc;
 use tera::{Context, Tera};
-use tracing::{Level, error};
 
 use super::{
     error_pages::inject_security_headers,
@@ -18,13 +17,6 @@ use crate::{
     errors::{ErrorContext, app_package, constants::DEBUG_MESSAGE_KEYS},
     translation::{current_lang, t},
 };
-
-/// Level for error-template render failures. Floored at `WARN`: a broken error
-/// template still serves a fallback, but the dev must see it. Configurable via
-/// `errors.render`.
-pub(super) fn errors_render_level() -> Level {
-    crate::log::log_level!(errors.render).unwrap_or(Level::WARN)
-}
 
 fn status_icon(status: StatusCode) -> &'static str {
     match status {
@@ -84,7 +76,7 @@ pub(super) fn render_status_page(
     let mut response = match tera.render(&template, &context) {
         Ok(html) => (status, Html(html)).into_response(),
         Err(e) => {
-            crate::runique_log!(errors_render_level(), error = %e, template = %template, "{}", crate::translation::t(runique_i18n::keys::framework::debug::log::FAILED_RENDER_ERROR_TEMPLATE));
+            crate::log::errors::error_page_not_rendered(&e, &template);
             fallback_status_html(status, &text)
         }
     };
@@ -107,13 +99,7 @@ pub(super) fn render_debug_error_from_context(
     let mut context = match Context::from_serialize(error_ctx) {
         Ok(ctx) => ctx,
         Err(e) => {
-            error!(
-                "{}",
-                crate::translation::tf(
-                    runique_i18n::keys::framework::debug::log::FAILED_SERIALIZE_ERROR_CONTEXT,
-                    &[&e]
-                )
-            );
+            crate::log::errors::error_context_not_serialized(&e);
             return critical_error_html(&format!("Serialization Error: {e}"));
         }
     };
@@ -131,13 +117,7 @@ pub(super) fn render_debug_error_from_context(
         )
             .into_response(),
         Err(e) => {
-            error!(
-                "{}",
-                crate::translation::tf(
-                    runique_i18n::keys::framework::debug::log::FAILED_RENDER_DEBUG_TEMPLATE,
-                    &[&e]
-                )
-            );
+            crate::log::errors::debug_page_not_rendered(&e);
             critical_error_html(&format!("Tera Rendering Error: {e}"))
         }
     };

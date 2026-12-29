@@ -2,7 +2,7 @@
 use chrono::{NaiveDateTime, Utc};
 use sea_orm::{
     ActiveValue::Set, ColumnTrait, Condition, DatabaseTransaction, EntityTrait, QueryFilter,
-    entity::prelude::*, sea_query::Expr,
+    QuerySelect, entity::prelude::*, sea_query::Expr,
 };
 use sea_query::OnConflict;
 use sha2::{Digest, Sha256};
@@ -115,16 +115,8 @@ impl RuniqueSessionStore {
     pub fn open_session_data(&self, model: &Model) -> Option<String> {
         let sealed = model.session_data.as_deref()?;
         let opened = self.key.open(sealed, &hash_cookie_id(&model.cookie_id));
-        if opened.is_none()
-            && let Some(level) = crate::log::log_level!(session.store)
-        {
-            crate::runique_log!(
-                level,
-                "{}",
-                crate::translation::t(
-                    runique_i18n::keys::framework::session::log::STORED_SESSION_DATA_COULD_NOT_DECRYPTED
-                )
-            );
+        if opened.is_none() {
+            crate::log::session::stored_data_not_decrypted();
         }
         opened
     }
@@ -220,6 +212,20 @@ impl RuniqueSessionStore {
             model.cookie_id = cookie_id.to_string();
         }
         Ok(model)
+    }
+
+    /// The account the active session `cookie_id` belongs to, or `None` if
+    /// absent/expired: enough to know that a session kept in memory still
+    /// stands, without reading its data.
+    pub(crate) async fn find_owner(&self, cookie_id: &str) -> Result<Option<Pk>, DbErr> {
+        Entity::find()
+            .select_only()
+            .column(Column::UserId)
+            .filter(Column::CookieId.eq(hash_cookie_id(cookie_id)))
+            .filter(Column::ExpiresAt.gt(Utc::now().naive_utc()))
+            .into_tuple()
+            .one(&*self.db)
+            .await
     }
 
     /// Deletes, inside the caller's transaction, every session of `user_id`
@@ -319,16 +325,8 @@ impl RuniqueSessionStore {
                     .filter(Column::ExpiresAt.lt(now))
                     .exec(&*db)
                     .await
-                    && let Some(level) = crate::log::log_level!(session.cleanup)
                 {
-                    crate::runique_log!(
-                        level,
-                        "{}",
-                        crate::translation::tf(
-                            runique_i18n::keys::framework::session::log::SESSION_CLEANUP_ERROR,
-                            &[e]
-                        )
-                    );
+                    crate::log::session::cleanup_failed(&e);
                 }
             }
         });

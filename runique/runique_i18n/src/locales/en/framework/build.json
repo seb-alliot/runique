@@ -85,6 +85,7 @@
     "admin_accounts_not_users_table": "accounts_users: model `{}` must be the `eihwaz_users` table, with the accounts' key and protections",
     "admin_model_twice_accounts": "model `{}` registered twice: the accounts admin is replaced with `accounts_users()`",
     "admin_model_twice_groups": "model `{}` registered twice: the framework serves the groups",
+    "admin_model_framework_key": "model `{}`: this key belongs to a table of the framework, name your table otherwise",
     "admin_model_twice": "model `{}` registered twice",
     "admin_route_unknown_model": "admin route `{}` references unregistered model `{}`",
     "admin_route_not_absolute": "admin route `{}` must be an absolute path",

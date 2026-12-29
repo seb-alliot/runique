@@ -15,27 +15,27 @@ use crate::{
     admin::router::routes::AdminState,
     auth::{
         gate::{AdminConstraint, test_support::fixtures::pk},
-        permissions::{Groupe, rank::Rang},
+        permissions::{Group, rank::Rank},
         user::current_user::CurrentUser,
     },
 };
 
-fn user(rang: Rang, staff_group: bool) -> CurrentUser {
+fn user(rank: Rank, staff_group: bool) -> CurrentUser {
     CurrentUser {
         id: pk(1),
         username: "tester".into(),
-        rang,
-        groupes: if staff_group {
-            vec![Groupe {
+        rank,
+        groups: if staff_group {
+            vec![Group {
                 id: 1,
-                nom: "relecteurs".into(),
+                name: "relecteurs".into(),
                 is_staff: true,
                 permissions: Vec::new(),
             }]
         } else {
             Vec::new()
         },
-        droits: Vec::new(),
+        rights: Vec::new(),
     }
 }
 
@@ -108,11 +108,11 @@ async fn who(req: Request) -> String {
     }
 }
 
-fn named(name: &str, id: u8, rang: Rang) -> CurrentUser {
+fn named(name: &str, id: u8, rank: Rank) -> CurrentUser {
     CurrentUser {
         id: pk(id),
         username: name.into(),
-        ..user(rang, false)
+        ..user(rank, false)
     }
 }
 
@@ -120,15 +120,15 @@ fn named(name: &str, id: u8, rang: Rang) -> CurrentUser {
 async fn the_constraint_carries_the_admitted_account() {
     let router = || Router::new().route("/who", get(who));
     for (label, account, id, name) in [
-        ("admin", named("alice", 2, Rang::Admin), 2, "alice"),
-        ("dirigeant", named("bob", 3, Rang::Dirigeant), 3, "bob"),
-        ("superuser", named("carol", 4, Rang::Superuser), 4, "carol"),
+        ("admin", named("alice", 2, Rank::Admin), 2, "alice"),
+        ("director", named("bob", 3, Rank::Director), 3, "bob"),
+        ("superuser", named("carol", 4, Rank::Superuser), 4, "carol"),
         (
             "staff group member",
             CurrentUser {
                 id: pk(5),
                 username: "dave".into(),
-                ..user(Rang::Lambda, true)
+                ..user(Rank::Member, true)
             },
             5,
             "dave",
@@ -145,7 +145,7 @@ async fn the_constraint_never_carries_a_refused_account() {
     let router = Router::new().route("/who", get(who));
     let (status, _, body) = call(
         router,
-        Some(named("eve", 6, Rang::Lambda)),
+        Some(named("eve", 6, Rank::Member)),
         "/admin",
         "/who",
     )
@@ -164,10 +164,10 @@ fn panel() -> Router {
 #[tokio::test]
 async fn every_account_with_admin_access_reaches_the_handler_constrained() {
     for (label, account) in [
-        ("admin", user(Rang::Admin, false)),
-        ("dirigeant", user(Rang::Dirigeant, false)),
-        ("superuser", user(Rang::Superuser, false)),
-        ("staff group member", user(Rang::Lambda, true)),
+        ("admin", user(Rank::Admin, false)),
+        ("director", user(Rank::Director, false)),
+        ("superuser", user(Rank::Superuser, false)),
+        ("staff group member", user(Rank::Member, true)),
     ] {
         let (status, location, body) = call(panel(), Some(account), "/admin", "/panel").await;
         assert_eq!(status, StatusCode::OK, "{label}");
@@ -180,7 +180,7 @@ async fn every_account_with_admin_access_reaches_the_handler_constrained() {
 async fn without_admin_access_the_login_is_shown_and_the_handler_not_reached() {
     for (label, account) in [
         ("anonymous", None),
-        ("lambda without group", Some(user(Rang::Lambda, false))),
+        ("member without group", Some(user(Rank::Member, false))),
     ] {
         let (status, location, body) = call(panel(), account, "/admin", "/panel").await;
         assert_eq!(status, StatusCode::SEE_OTHER, "{label}");
@@ -204,7 +204,7 @@ async fn the_login_redirect_follows_the_mount_prefix_without_double_slash() {
 async fn an_unmatched_path_gets_no_constraint() {
     let router = Router::new().fallback(seen);
     let (status, _, body) =
-        call(router, Some(user(Rang::Admin, false)), "/admin", "/nowhere").await;
+        call(router, Some(user(Rank::Admin, false)), "/admin", "/nowhere").await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body, "free");
 }

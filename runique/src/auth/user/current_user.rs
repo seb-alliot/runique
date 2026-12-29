@@ -4,7 +4,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    auth::permissions::{Groupe, Permission, rank::Rang, rights::Crud},
+    auth::permissions::{Group, Permission, rank::Rank, rights::Crud},
     schema::pk_type::Pk,
 };
 
@@ -13,24 +13,24 @@ use crate::{
 pub struct CurrentUser {
     pub id: Pk,
     pub username: String,
-    pub rang: Rang,
+    pub rank: Rank,
     /// User groups (each group contains its permissions)
-    pub groupes: Vec<Groupe>,
-    /// An admin's own rights, set by the dirigeant on this account. Empty for
-    /// every other rank: the dirigeant and the superuser have them all,
-    /// lambda's come from this groups.
+    pub groups: Vec<Group>,
+    /// An admin's own rights, set by the director on this account. Empty for
+    /// every other rank: the director and the superuser have them all,
+    /// member's come from this groups.
     #[serde(default)]
-    pub droits: Vec<Permission>,
+    pub rights: Vec<Permission>,
 }
 
 impl CurrentUser {
     /// The union of the groups' rights on one resource (logical OR). The
-    /// groups alone: an admin's rights are on his account and a dirigeant's
+    /// groups alone: an admin's rights are on his account and a director's
     /// come from his rank, so only [`rights_on`](Self::rights_on) answers for a user.
     pub(crate) fn groups_union(&self, resource_key: &str) -> Option<Permission> {
         let mut union: Option<Permission> = None;
         for perm in self
-            .groupes
+            .groups
             .iter()
             .flat_map(|g| &g.permissions)
             .filter(|p| p.resource_key == resource_key)
@@ -51,12 +51,12 @@ impl CurrentUser {
     /// Member of at least one group that opens the admin panel.
     #[must_use]
     pub fn is_staff(&self) -> bool {
-        self.groupes.iter().any(|g| g.is_staff)
+        self.groups.iter().any(|g| g.is_staff)
     }
 
     /// Checks if the user can access the admin panel.
     #[must_use]
     pub fn can_access_admin(&self) -> bool {
-        self.rang > Rang::Lambda || self.is_staff()
+        self.rank > Rank::Member || self.is_staff()
     }
 }

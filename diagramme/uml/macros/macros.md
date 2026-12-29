@@ -77,7 +77,7 @@ flowchart TB
       IFA["impl_form_access!(model) → register_fields+customize hook"]
     end
     subgraph template
-      CT["tpl! / tpls! (const_template.rs) : include_str! des templates Runique"]
+      CT["tpl! / tpls! (include_templates.rs) : include_str! des templates Runique"]
     end
 ```
 

@@ -12,7 +12,7 @@ pub(crate) fn csrf_required(method: &Method) -> bool {
 
 /// **Single** source of truth for the per-path CSRF exemption policy: `true` if
 /// `path` is in `exempt_paths` (webhooks with their own signature check), as it
-/// is or through a pattern ([`covers`]). An
+/// is or through a pattern ([`pattern_matches_path`]). An
 /// exempt path only skips **validation**: the CSRF token is still generated and
 /// injected unconditionally by `csrf_middleware`, so `Request`/`RuniqueContext`
 /// keep working normally on exempt routes for anything unrelated to CSRF
@@ -20,7 +20,7 @@ pub(crate) fn csrf_required(method: &Method) -> bool {
 pub(crate) fn is_csrf_exempt(path: &str, exempt_paths: &[String]) -> bool {
     exempt_paths
         .iter()
-        .any(|exempt| exempt == path || covers(exempt, path))
+        .any(|exempt| exempt == path || pattern_matches_path(exempt, path))
 }
 
 /// Whether `pattern` describes `path`, with the syntax of the routes: `{name}`
@@ -28,7 +28,7 @@ pub(crate) fn is_csrf_exempt(path: &str, exempt_paths: &[String]) -> bool {
 ///
 /// A path with a `.` or `..` segment never matches: whoever reads it next
 /// may resolve it to a path outside the pattern.
-fn covers(pattern: &str, path: &str) -> bool {
+fn pattern_matches_path(pattern: &str, path: &str) -> bool {
     if !pattern.contains('{') || path.contains('\\') || path.split('/').any(is_dots) {
         return false;
     }

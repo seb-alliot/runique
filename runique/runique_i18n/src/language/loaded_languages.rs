@@ -1,10 +1,8 @@
 //! Every language loaded: Runique's nine, then the project's.
 use std::sync::{LazyLock, PoisonError, RwLock, RwLockReadGuard};
 
-use serde_json::Value;
-
 use super::{
-    embedded_messages::{BASE, CODES, FICHES, walk},
+    embedded_messages::{BASE, CODES, FICHES, Messages},
     lang::ENGLISH,
     lang_file::Fiche,
 };
@@ -17,9 +15,9 @@ pub(crate) struct Language {
     /// The place of the language to look in next. English points to itself.
     pub(crate) fallback: usize,
     /// The project's files for this language: looked in first.
-    pub(crate) project: Option<&'static Value>,
+    pub(crate) project: Option<&'static Messages>,
     /// Runique's files for this language, when it is one of its own.
-    base: Option<&'static LazyLock<Value>>,
+    base: Option<&'static LazyLock<Messages>>,
 }
 
 impl Language {
@@ -38,8 +36,9 @@ impl Language {
     /// The message of `key` in this language's own files, the project's first.
     pub(crate) fn find(&self, key: &str) -> Option<&'static str> {
         self.project
-            .and_then(|tree| walk(tree, key))
-            .or_else(|| self.base.and_then(|tree| walk(tree, key)))
+            .and_then(|messages| messages.get(key))
+            .or_else(|| self.base.and_then(|messages| messages.get(key)))
+            .map(String::as_str)
     }
 }
 
@@ -86,7 +85,7 @@ impl Registry {
     }
 
     /// The message of `key` for the language at `at`, following its
-    /// fallbacks. A chain is never longer than the number of languages:
+    /// fallbacks; English's for a place that isn't loaded. A chain is never longer than the number of languages:
     /// loading refuses a loop.
     pub(super) fn message(&self, at: usize, key: &str) -> Option<&'static str> {
         let mut at = if at < self.languages.len() {

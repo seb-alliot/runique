@@ -67,7 +67,7 @@ classDiagram
     }
     class RuniqueContext {
         +AEngine engine
-        +Request tpl
+        +Request request
         +Message flash
     }
     Request "1" *-- "1" Prisme : body parsé + CSRF

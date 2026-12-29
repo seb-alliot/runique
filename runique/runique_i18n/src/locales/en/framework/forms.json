@@ -179,7 +179,11 @@
     "honeypot_render": "honeypot render",
     "js_not_js": "File does not have .js extension",
     "js_absolute": "Absolute paths are not allowed",
-    "js_traversal": "Path traversal (../) is not allowed"
+    "js_traversal": "Path traversal (../) is not allowed",
+    "staging_directory_not_created": "staging directory was not created",
+    "staging_directory_not_locked": "staging directory was not locked",
+    "upload_folder_not_swept": "sweep of the staged uploads: the upload folder could not be read",
+    "abandoned_staging_directory_not_removed": "sweep of the staged uploads: a directory was not removed"
   },
   "label": {
     "no_limit": "no limit",

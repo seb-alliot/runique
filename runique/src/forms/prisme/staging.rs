@@ -9,8 +9,6 @@ use std::{
     time::Duration,
 };
 
-use tracing::warn;
-
 /// Directories this process is still uploading into. A sweep skips them, however
 /// old they are: a slow body must not lose its folder to the next request.
 /// The set dies with the process, so a directory left by a dead process is not
@@ -136,10 +134,7 @@ fn remove_staging_dir(path: &Path) {
         return;
     }
     if let Err(e) = std::fs::remove_dir_all(path) {
-        warn!(
-            dir = %path.display(),
-            error = %e,
-            "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::STAGED_UPLOAD_DIRECTORY_NOT_REMOVED));
+        crate::log::forms::staged_upload_directory_not_removed(path.display(), &e);
     }
 }
 
@@ -286,7 +281,7 @@ pub(super) async fn sweep_stale_staging(upload_dir: &Path) {
             Ok(Some(e)) => e,
             Ok(None) => break,
             Err(err) => {
-                warn!(dir = %upload_dir.display(), error = %err, "staging sweep: read_dir failed");
+                crate::log::forms::upload_folder_not_swept(upload_dir.display(), &err);
                 break;
             }
         };
@@ -322,7 +317,7 @@ pub(super) async fn sweep_stale_staging(upload_dir: &Path) {
         // `.lock`, which sits inside the directory.
         drop(file);
         if let Err(err) = tokio::fs::remove_dir_all(&path).await {
-            warn!(dir = %path.display(), error = %err, "staging sweep: remove failed");
+            crate::log::forms::abandoned_staging_directory_not_removed(path.display(), &err);
         }
     }
 }

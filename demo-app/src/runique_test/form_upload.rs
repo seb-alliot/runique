@@ -76,7 +76,7 @@ async fn account(db: &ADb, username: &str, avatar: Option<&str>) -> Result<Pk, D
         email: Set(format!("{username}@example.com")),
         password: Set("not-a-real-hash".to_string()),
         is_active: Set(false),
-        is_dirigeant: Set(false),
+        is_director: Set(false),
         is_admin: Set(false),
         is_superuser: Set(false),
         ..Default::default()

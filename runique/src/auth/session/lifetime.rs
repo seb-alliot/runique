@@ -17,23 +17,11 @@ pub fn set_auth_session_ttl_secs(secs: i64) {
     match AUTH_SESSION_TTL_SECS.get() {
         None => {
             if AUTH_SESSION_TTL_SECS.set(secs).is_err() {
-                tracing::warn!(
-                    "{}",
-                    crate::translation::t(
-                        runique_i18n::keys::framework::session::log::AUTH_SESSION_TTL_SET_RACED_BUILD
-                    )
-                );
+                crate::log::session::signed_in_duration_set_twice();
             }
         }
         Some(&existing) if existing != secs => {
-            tracing::warn!(
-                existing,
-                attempted = secs,
-                "{}",
-                crate::translation::t(
-                    runique_i18n::keys::framework::session::log::AUTH_SESSION_TTL_ALREADY_SET_DIFFERENT
-                )
-            );
+            crate::log::session::signed_in_duration_already_set(existing, secs);
         }
         Some(_) => {}
     }

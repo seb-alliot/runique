@@ -112,6 +112,7 @@ mod tests {
             name: name.into(),
             columns: vec!["title".into()],
             unique: false,
+            ..ParsedIndex::default()
         }
     }
 

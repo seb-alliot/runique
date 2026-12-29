@@ -150,11 +150,15 @@ where
         let method = parts.method.clone();
         let headers = parts.headers.clone();
 
-        // Run Prisme pipeline (aegis → CSRF check)
-        let req = HttpRequest::from_parts(parts, body);
-        let prisme = prisme_pipeline(req, state)
-            .await
-            .map_err(IntoResponse::into_response)?;
+        let prisme = if method == Method::GET || method == Method::HEAD {
+            Prisme::from_query(query.clone())
+        } else {
+            // Run Prisme pipeline (aegis → CSRF check)
+            let req = HttpRequest::from_parts(parts, body);
+            prisme_pipeline(req, state)
+                .await
+                .map_err(IntoResponse::into_response)?
+        };
 
         Ok(Self {
             engine,
@@ -178,7 +182,9 @@ where
 /// What the template of any page gets, before what the request adds.
 fn base_context(engine: &AEngine, csrf_token: &CsrfToken) -> Context {
     let mut context = Context::new();
-    engine.page_defaults.give(&engine.config, &mut context);
+    engine
+        .page_defaults
+        .insert_defaults(&engine.config, &mut context);
     context.insert("lang", current_lang().code());
     // Not handed out yet: `render` says so when the page carries it.
     context.insert(
@@ -358,16 +364,7 @@ impl Request {
             && csrf_required(&self.method)
             && self.prisme.data.get(hp_name).is_some_and(|v| !v.is_empty())
         {
-            if let Some(level) = crate::log::log_level!(middleware.anti_bot) {
-                crate::runique_log!(
-                    level,
-                    form = name,
-                    "{}",
-                    crate::translation::t(
-                        runique_i18n::keys::framework::forms::log::ANTI_BOT_FILLED
-                    )
-                );
-            }
+            crate::log::middleware::anti_bot_filled(name);
             forms.force_invalid = true;
         }
 

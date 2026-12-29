@@ -1,5 +1,13 @@
 //! Tracing of the process started beside the application (feature `subprocess`).
+#[cfg(feature = "subprocess")]
+use runique_i18n::keys;
 use tracing::Level;
+
+#[cfg(feature = "subprocess")]
+use crate::log::messages::messages;
+
+#[cfg(feature = "subprocess")]
+const TARGET: &str = "runique::log::subprocess";
 
 /// Subprocess tracing.
 ///
@@ -62,4 +70,20 @@ impl SubprocessTracing {
     pub fn dev(self) -> Self {
         self.spawn(Level::DEBUG)
     }
+}
+
+#[cfg(feature = "subprocess")]
+messages! {
+    fn spawn_failed(%error) [ERROR] => keys::framework::subprocess::log::SPAWN_FAILED;
+    fn killed_at_stop(port, {delay}) [subprocess.exit or WARN] => keys::framework::subprocess::log::KILLED_AT_STOP;
+    fn started(port, pid) [subprocess.spawn] => keys::framework::subprocess::log::STARTED;
+    fn exited(port, %status) [subprocess.exit or WARN] => keys::framework::subprocess::log::EXITED;
+    fn gave_up(port, restarts) [ERROR] => keys::framework::subprocess::log::GAVE_UP;
+    fn restarting(port, {attempt}, {max_attempts}, {delay}) [subprocess.restart or WARN] => keys::framework::subprocess::log::RESTARTING;
+    fn headers_dropped(%path, %headers) [DEBUG] => keys::framework::subprocess::log::HEADERS_DROPPED;
+    fn not_owned(%path) [ERROR] => keys::framework::subprocess::log::NOT_OWNED;
+    fn unreachable(%path, %error) [subprocess.upstream or WARN] => keys::framework::subprocess::log::UNREACHABLE;
+    fn timeout(%path) [subprocess.upstream or WARN] => keys::framework::subprocess::log::TIMEOUT;
+    fn csrf_header_required(%path) [subprocess.refused or WARN] => keys::framework::subprocess::log::CSRF_HEADER_REQUIRED;
+    fn body_too_large(%path) [subprocess.refused or WARN] => keys::framework::subprocess::log::BODY_TOO_LARGE;
 }

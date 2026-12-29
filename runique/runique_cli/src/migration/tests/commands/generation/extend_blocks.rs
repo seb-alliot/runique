@@ -62,7 +62,7 @@ fn an_extension_alters_the_table_of_the_framework_like_a_model(engine: &TestEngi
         [WAIT_MIGRATION, "// runique: from none"]
     );
 
-    let team = migration(&path, "extend_eihwaz_groupes_table");
+    let team = migration(&path, "extend_eihwaz_groups_table");
     assert_eq!(
         both(&team),
         (

@@ -54,7 +54,7 @@ fn connected_db_message(backend: sea_orm::DbBackend) -> String {
 pub(crate) async fn shutdown_signal() {
     let ctrl_c = async {
         if let Err(error) = signal::ctrl_c().await {
-            tracing::warn!(%error, "{}", crate::translation::t(runique_i18n::keys::framework::server::log::CTRL_C_NOT_INSTALLED));
+            crate::log::builder::ctrl_c_not_installed(&error);
             std::future::pending::<()>().await;
         }
     };
@@ -65,7 +65,7 @@ pub(crate) async fn shutdown_signal() {
                 stream.recv().await;
             }
             Err(error) => {
-                tracing::warn!(%error, "{}", crate::translation::t(runique_i18n::keys::framework::server::log::SIGTERM_NOT_INSTALLED));
+                crate::log::builder::sigterm_not_installed(&error);
                 std::future::pending::<()>().await;
             }
         }

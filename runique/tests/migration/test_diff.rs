@@ -42,6 +42,7 @@ fn schema(table: &str, pk_name: &str, columns: Vec<ParsedColumn>) -> ParsedSchem
         columns,
         foreign_keys: vec![],
         indexes: vec![],
+        ..ParsedSchema::default()
     }
 }
 
@@ -109,6 +110,7 @@ fn test_changes_not_empty_for_new_table() {
         columns: vec![],
         foreign_keys: vec![],
         indexes: vec![],
+        ..ParsedSchema::default()
     };
     let diff = compare(&empty, &s);
     assert!(!diff.is_empty());
@@ -465,6 +467,7 @@ fn test_diff_drops_only_the_removed_index() {
         name: name.to_string(),
         columns: vec!["title".to_string()],
         unique: false,
+        ..ParsedIndex::default()
     };
     let mut prev = schema("blog", "id", vec![col("title", "String")]);
     prev.indexes = vec![idx("idx_keep"), idx("idx_gone")];

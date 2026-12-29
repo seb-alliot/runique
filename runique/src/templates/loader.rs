@@ -1,5 +1,8 @@
 //! Loading and initialization of the Tera template engine (internal + user).
-use std::{error::Error, path::Path};
+use std::{
+    error::Error,
+    path::{Path, PathBuf},
+};
 
 use tera::Tera;
 
@@ -23,10 +26,47 @@ pub(crate) struct Integrity {
     pub runique: StrMap,
 }
 
+/// The template files of the project, each with its folder of `templates_dir`:
+/// those with an extension Tera escapes, and no other.
+///
+/// Runique's own templates live under this crate's `templates/`, embedded by
+/// `include_str!`; the block frames among them hold the `{% components %}`
+/// marker that only the block pipeline resolves. Run from the source tree, a
+/// project `templates_dir` of `templates` resolves to this very folder, and
+/// globbing it would hand Tera those raw frames. A deployed app never points
+/// there, so leaving it out changes nothing for it.
+pub(super) fn project_templates(config: &RuniqueConfig) -> Vec<(PathBuf, PathBuf)> {
+    let own_templates = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("templates")
+        .canonicalize()
+        .ok();
+    let mut files = Vec::new();
+    for dir_string in &config.static_files.templates_dir {
+        let template_dir = Path::new(dir_string);
+        if let Some(own) = &own_templates
+            && let Ok(dir) = template_dir.canonicalize()
+            && &dir == own
+        {
+            continue;
+        }
+        for extension in TEMPLATE_EXTENSIONS {
+            let pattern = format!("{}/**/*.{extension}", template_dir.display());
+            if let Ok(paths) = glob::glob(&pattern) {
+                files.extend(
+                    paths
+                        .flatten()
+                        .map(|path| (template_dir.to_path_buf(), path)),
+                );
+            }
+        }
+    }
+    files
+}
+
 impl TemplateLoader {
     /// Initializes Tera and processes all templates (internal + users). Called
-    /// on every render in development, where nothing is hashed: a stylesheet
-    /// being edited must load, and hashing every file on each page has a cost.
+    /// in development each time a template changed, where nothing is hashed: a
+    /// stylesheet being edited must load.
     pub fn init(config: &RuniqueConfig, url_registry: ARlockmap) -> Result<Tera, Box<dyn Error>> {
         if config.dev {
             return Self::load(config, url_registry, &Integrity::default());
@@ -113,46 +153,20 @@ impl TemplateLoader {
         }));
 
         // 4. Processing loop for configured template directories (dev) (WITH preprocess)
-        // Runique's own templates live under this crate's `templates/`, embedded
-        // by `include_str!`; the block frames among them hold the
-        // `{% components %}` marker that only the block pipeline resolves. Run
-        // from the source tree, a project `templates_dir` of `templates`
-        // resolves to this very folder, and globbing it would hand Tera those
-        // raw frames. A deployed app never points here, so this is a no-op there.
-        let own_templates = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("templates")
-            .canonicalize()
-            .ok();
-        // The extensions Tera escapes (`autoescape_on` above), and no other.
-        for dir_string in &config.static_files.templates_dir {
-            let template_dir = Path::new(dir_string);
-            if let Some(own) = &own_templates
-                && let Ok(dir) = template_dir.canonicalize()
-                && &dir == own
-            {
-                continue;
-            }
-            for extension in TEMPLATE_EXTENSIONS {
-                let pattern = format!("{}/**/*.{extension}", template_dir.display());
+        for (template_dir, entry) in project_templates(config) {
+            // Calculation of the template's logical name (relative path)
+            let name = entry
+                .strip_prefix(&template_dir)?
+                .to_string_lossy()
+                .replace("\\", "/");
+            component::refuse_file(&name, &entry)?;
 
-                if let Ok(paths) = glob::glob(&pattern) {
-                    for entry in paths.flatten() {
-                        // Calculation of the template's logical name (relative path)
-                        let name = entry
-                            .strip_prefix(template_dir)?
-                            .to_string_lossy()
-                            .replace("\\", "/");
-                        component::refuse_file(&name, &entry)?;
+            let content = std::fs::read_to_string(&entry)?;
+            component::refuse_dev_block(&content, &entry)?;
 
-                        let content = std::fs::read_to_string(&entry)?;
-                        component::refuse_dev_block(&content, &entry)?;
+            let processed = Self::process_content(content, integrity_map);
 
-                        let processed = Self::process_content(content, integrity_map);
-
-                        all_templates.push((name, processed));
-                    }
-                }
-            }
+            all_templates.push((name, processed));
         }
 
         let user_count = all_templates.len() - internal_loaded;
@@ -160,30 +174,19 @@ impl TemplateLoader {
             .inspect_err(Self::tell_failure)?;
 
         // One line, for whichever of its two channels is on.
-        if let Some(level) =
-            crate::log::log_level!(templates.load).or(crate::log::log_level!(builder.templates))
-        {
-            let internal_count = SIMPLE_TEMPLATES.len()
-                + ERROR_CORPS.len()
-                + component::all().count()
-                + AUTH_TEMPLATES.len()
-                + LOADED_ADMIN_TEMPLATES.len();
-            crate::runique_log!(
-                level,
-                internal = internal_count,
-                user = user_count,
-                total = internal_count + user_count,
-                "{}",
-                crate::translation::t(runique_i18n::keys::framework::build::log::TEMPLATES_LOADED)
-            );
-        }
+        let internal_count = SIMPLE_TEMPLATES.len()
+            + ERROR_CORPS.len()
+            + component::all().count()
+            + AUTH_TEMPLATES.len()
+            + LOADED_ADMIN_TEMPLATES.len();
+        crate::log::templates::loaded(internal_count, user_count, internal_count + user_count);
 
         Ok(tera)
     }
 
     /// Tera's message already has the name of the template and the line.
     fn tell_failure(error: &tera::Error) {
-        tracing::error!(%error, "{}", crate::translation::t(runique_i18n::keys::framework::build::log::TEMPLATES_FAILED_LOAD));
+        crate::log::templates::load_failed(error);
     }
 
     /// The HTML templates embedded in the Runique binary (WITH preprocess),

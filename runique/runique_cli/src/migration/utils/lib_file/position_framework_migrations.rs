@@ -21,6 +21,10 @@ pub(crate) fn position_framework_migrations(state: &mut LibState) {
     // Tables created by `EihwazUsersMigration` + `EihwazSessionsMigration` + `AdminTableMigration` — to exclude from the vec
     const FRAMEWORK_TABLE_PATTERNS: &[&str] = &[
         "create_eihwaz_users_table",
+        "create_eihwaz_groups_table",
+        "create_eihwaz_rights_table",
+        "create_eihwaz_users_groups_table",
+        // Their names up to 4.0: modules written then still carry them.
         "create_eihwaz_groupes_table",
         "create_eihwaz_groupes_droits_table",
         "create_eihwaz_users_groupes_table",
@@ -60,13 +64,16 @@ mod tests {
             uses_migrations_table: false,
             mods: [
                 "m1_create_eihwaz_users_table",
-                "m2_create_eihwaz_groupes_table",
-                "m3_create_eihwaz_groupes_droits_table",
-                "m4_create_eihwaz_users_groupes_table",
+                "m2_create_eihwaz_groups_table",
+                "m3_create_eihwaz_rights_table",
+                "m4_create_eihwaz_users_groups_table",
                 "m5_create_eihwaz_sessions_table",
                 "m6_create_eihwaz_reset_tokens_table",
                 "m7_create_eihwaz_history_table",
                 "m8_create_eihwaz_migration_table",
+                "m2_create_eihwaz_groupes_table",
+                "m3_create_eihwaz_groupes_droits_table",
+                "m4_create_eihwaz_users_groupes_table",
                 "m9_create_notes_table",
                 "m10_create_eihwaz_notes_table",
             ]

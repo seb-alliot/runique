@@ -1,0 +1,16 @@
+{
+  "log": {
+    "csrf_header_required": "subprocess: X-CSRF-Token のない書き込みリクエストを拒否しました",
+    "unreachable": "subprocess: 上流サーバーに到達できません",
+    "not_owned": "subprocess: ポートは Runique が起動していないプロセスが保持しています。接続を拒否しました",
+    "timeout": "subprocess: 上流サーバーが時間内に応答しませんでした",
+    "body_too_large": "subprocess: リクエスト本文が上限を超えています",
+    "headers_dropped": "subprocess: 標準でも accept_header で宣言されてもいないクライアントのヘッダーを削除しました",
+    "spawn_failed": "subprocess: 上流プロセスを起動できませんでした",
+    "exited": "subprocess: 上流プロセスが終了しました",
+    "restarting": "subprocess: 上流プロセスを再起動します ({}/{})、{} 後",
+    "gave_up": "subprocess: 上流プロセスは完全に停止しました。そのルートは 503 を返します",
+    "killed_at_stop": "subprocess: 上流プロセスが {} 以内に停止しなかったため、強制終了しました",
+    "started": "subprocess: 上流プロセスを起動しました"
+  }
+}

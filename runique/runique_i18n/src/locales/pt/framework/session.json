@@ -31,7 +31,9 @@
     "flash_insert": "inclusão de uma mensagem flash na sessão",
     "flash_remove": "remoção das mensagens flash da sessão",
     "close_session_inactive_account": "encerramento da sessão de uma conta excluída ou inativa, ou de uma sessão vencida",
-    "close_session_cannot_sign_in": "encerramento da sessão de uma conta que não pode mais entrar"
+    "close_session_cannot_sign_in": "encerramento da sessão de uma conta que não pode mais entrar",
+    "session_id_unavailable": "identificador de sessão ausente após a gravação — a sessão não é guardada no banco",
+    "cycle_session_id": "renovação do identificador de sessão (proteção contra fixação de sessão)"
   },
   "error": {
     "encrypt_failed": "não foi possível criptografar os dados da sessão",

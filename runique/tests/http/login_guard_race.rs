@@ -6,8 +6,8 @@
 use crate::helpers::{
     db,
     framework_tables::{
-        GROUPES_DDL, GROUPES_DROITS_DDL, HISTORY_DDL, RESET_TOKENS_DDL, SESSIONS_DDL, USERS_DDL,
-        USERS_GROUPES_DDL,
+        GROUPS_DDL, HISTORY_DDL, RESET_TOKENS_DDL, RIGHTS_DDL, SESSIONS_DDL, USERS_DDL,
+        USERS_GROUPS_DDL,
     },
 };
 use axum::{
@@ -30,9 +30,9 @@ async fn app(guard: LoginGuard) -> Router {
     let dbc = db::fresh_db().await;
     for ddl in [
         USERS_DDL,
-        GROUPES_DDL,
-        GROUPES_DROITS_DDL,
-        USERS_GROUPES_DDL,
+        GROUPS_DDL,
+        RIGHTS_DDL,
+        USERS_GROUPS_DDL,
         HISTORY_DDL,
         RESET_TOKENS_DDL,
         SESSIONS_DDL,

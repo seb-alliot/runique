@@ -1,9 +1,9 @@
-//! Tests : middleware/auth/user.rs
+//! Tests : auth/user/
 //! Couvre : RuniqueUser trait, BuiltinUserEntity (DB), schema()
 
 use runique::auth::{
     BuiltinUserEntity,
-    permissions::rank::Rang,
+    permissions::rank::Rank,
     user::{Model, runique_user::RuniqueUser},
 };
 
@@ -18,7 +18,7 @@ fn make_model() -> Model {
         email: "alice@example.com".to_string(),
         password: "hashed".to_string(),
         is_active: true,
-        is_dirigeant: false,
+        is_director: false,
         is_admin: false,
         is_superuser: false,
         created_at: None,
@@ -79,44 +79,44 @@ fn test_runique_user_is_superuser_true() {
 }
 
 // ═══════════════════════════════════════════════════════════════
-// Rang::from(&Model)
+// Rank::from(&Model)
 // ═══════════════════════════════════════════════════════════════
 
 #[test]
-fn test_rang_without_flag_is_lambda() {
-    assert_eq!(Rang::from(&make_model()), Rang::Lambda);
+fn test_rank_without_flag_is_member() {
+    assert_eq!(Rank::from(&make_model()), Rank::Member);
 }
 
 #[test]
-fn test_rang_reads_each_flag() {
+fn test_rank_reads_each_flag() {
     let mut model = make_model();
     model.is_admin = true;
-    assert_eq!(Rang::from(&model), Rang::Admin);
+    assert_eq!(Rank::from(&model), Rank::Admin);
     model.is_admin = false;
-    model.is_dirigeant = true;
-    assert_eq!(Rang::from(&model), Rang::Dirigeant);
-    model.is_dirigeant = false;
+    model.is_director = true;
+    assert_eq!(Rank::from(&model), Rank::Director);
+    model.is_director = false;
     model.is_superuser = true;
-    assert_eq!(Rang::from(&model), Rang::Superuser);
+    assert_eq!(Rank::from(&model), Rank::Superuser);
 }
 
 // Two flags can't both be set (CHECK in the database); if they were, the
 // highest one wins, so the account gets the strictest protection as a target.
 #[test]
-fn test_rang_takes_the_highest_flag() {
+fn test_rank_takes_the_highest_flag() {
     let mut model = make_model();
     model.is_admin = true;
-    model.is_dirigeant = true;
-    assert_eq!(Rang::from(&model), Rang::Dirigeant);
+    model.is_director = true;
+    assert_eq!(Rank::from(&model), Rank::Director);
     model.is_superuser = true;
-    assert_eq!(Rang::from(&model), Rang::Superuser);
+    assert_eq!(Rank::from(&model), Rank::Superuser);
 }
 
 #[test]
-fn test_rang_order() {
-    assert!(Rang::Lambda < Rang::Admin);
-    assert!(Rang::Admin < Rang::Dirigeant);
-    assert!(Rang::Dirigeant < Rang::Superuser);
+fn test_rank_order() {
+    assert!(Rank::Member < Rank::Admin);
+    assert!(Rank::Admin < Rank::Director);
+    assert!(Rank::Director < Rank::Superuser);
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -150,7 +150,7 @@ fn test_schema_has_primary_key() {
 #[test]
 fn test_schema_pk_is_uuid_and_not_auto_increment() {
     let schema = runique::auth::user::schema();
-    let pk = schema.primary_key.unwrap();
+    let pk = schema.primary_key.as_ref().unwrap();
     assert!(matches!(pk.col_type, sea_query::ColumnType::Uuid));
     assert!(
         !pk.auto_increment,
@@ -170,7 +170,7 @@ const USERS_DDL: &str = "
         email       TEXT NOT NULL UNIQUE,
         password    TEXT NOT NULL,
         is_active   INTEGER NOT NULL DEFAULT 1,
-        is_dirigeant INTEGER NOT NULL DEFAULT 0,
+        is_director INTEGER NOT NULL DEFAULT 0,
         is_admin    INTEGER NOT NULL DEFAULT 0,
         is_superuser INTEGER NOT NULL DEFAULT 0,
         created_at  TEXT,
@@ -188,7 +188,7 @@ const USERS_DDL: &str = "
         email       TEXT NOT NULL UNIQUE,
         password    TEXT NOT NULL,
         is_active   INTEGER NOT NULL DEFAULT 1,
-        is_dirigeant INTEGER NOT NULL DEFAULT 0,
+        is_director INTEGER NOT NULL DEFAULT 0,
         is_admin    INTEGER NOT NULL DEFAULT 0,
         is_superuser INTEGER NOT NULL DEFAULT 0,
         created_at  TEXT,
@@ -279,7 +279,7 @@ async fn test_find_by_email_not_found() {
 #[test]
 fn test_schema_flags_default_to_false_like_the_table() {
     let schema = runique::auth::user::schema();
-    for name in ["is_active", "is_dirigeant", "is_admin", "is_superuser"] {
+    for name in ["is_active", "is_director", "is_admin", "is_superuser"] {
         let col = schema.columns.iter().find(|c| c.name == name).unwrap();
         assert_eq!(col.default, Some(false.into()), "{name}");
     }

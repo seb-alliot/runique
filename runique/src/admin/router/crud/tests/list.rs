@@ -101,14 +101,14 @@ fn only_a_filter_group_past_its_first_page_is_carried_in_the_links() {
         nav.filter_nav,
         [pair("fpage_code", "2"), pair("fpage_kind", "3")]
     );
-    assert_eq!(nav.filter_nav_qs, "&fpage_code=2&fpage_kind=3");
+    assert_eq!(nav.filter_navigation_query, "&fpage_code=2&fpage_kind=3");
 
     let none = ListNavigation::of(
         &ListQuery::default(),
         &page_with(1, vec![filter("id", &["1"], 1)]),
     );
     assert!(none.filter_nav.is_empty());
-    assert_eq!(none.filter_nav_qs, "");
+    assert_eq!(none.filter_navigation_query, "");
 }
 
 /// The page number is part of the query other pagers keep, from page 2 on only.
@@ -280,7 +280,7 @@ fn a_search_keeps_the_sort_the_size_and_the_filters_in_their_order() {
         ]
     );
     assert_eq!(
-        search.clear_qs,
+        search.clear_search_query,
         "?sort_by=id&sort_dir=desc&filter_id=2&filter_code=a%20b&filter_id=1&per_page=25&fpage_id=2"
     );
 }

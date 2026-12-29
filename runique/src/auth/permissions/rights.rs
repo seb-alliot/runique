@@ -5,7 +5,7 @@ use sea_orm::{ColumnTrait, EntityTrait};
 use crate::{
     auth::{
         constants::resource_key::FRAMEWORK_KEYS,
-        permissions::{ColumnRight, Permission, rank::Rang},
+        permissions::{ColumnRight, Permission, rank::Rank},
         user::current_user::CurrentUser,
     },
     utils::{has_several_keys, key_fields},
@@ -22,7 +22,7 @@ pub struct Rights {
 /// Per column: read, create, update.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ColumnRights {
-    /// The superuser and the dirigeant: every column.
+    /// The superuser and the director: every column.
     All,
     /// Everyone else: the columns ticked, nothing added later until it is.
     Only(Vec<ColumnRight>),
@@ -30,16 +30,16 @@ pub enum ColumnRights {
 
 impl CurrentUser {
     /// What this user may do on `key`. The rank alone picks the source: the
-    /// admin's own grid, the lambda's groups, never a group on a framework
+    /// admin's own grid, the member's groups, never a group on a framework
     /// table. The only way to ask; the admin's gate asks it too.
     #[must_use]
     pub fn rights_on(&self, key: &str) -> Rights {
-        match self.rang {
-            Rang::Superuser => Rights::everything(true),
-            Rang::Dirigeant => Rights::everything(false),
-            Rang::Admin => Rights::granted(self.droits.iter().find(|p| p.resource_key == key)),
-            Rang::Lambda if FRAMEWORK_KEYS.contains(&key) => Rights::granted(None),
-            Rang::Lambda => Rights::granted(self.groups_union(key).as_ref()),
+        match self.rank {
+            Rank::Superuser => Rights::everything(true),
+            Rank::Director => Rights::everything(false),
+            Rank::Admin => Rights::granted(self.rights.iter().find(|p| p.resource_key == key)),
+            Rank::Member if FRAMEWORK_KEYS.contains(&key) => Rights::granted(None),
+            Rank::Member => Rights::granted(self.groups_union(key).as_ref()),
         }
     }
 }
@@ -59,7 +59,7 @@ impl Rights {
         match right {
             Some(p) => Self {
                 crud: CrudAction::from(p),
-                columns: ColumnRights::Only(p.colonnes.clone()),
+                columns: ColumnRights::Only(p.columns.clone()),
             },
             None => Self {
                 crud: CrudAction::default(),
@@ -76,7 +76,7 @@ impl ColumnRights {
             Self::Only(cols) => ReadableColumns::Only(
                 cols.iter()
                     .filter(|c| c.can_read)
-                    .map(|c| c.colonne.clone())
+                    .map(|c| c.column_name.clone())
                     .collect(),
             ),
         }
@@ -93,7 +93,7 @@ impl ColumnRights {
     fn ticked(&self, column: &str, right: impl Fn(&ColumnRight) -> bool) -> bool {
         match self {
             Self::All => true,
-            Self::Only(cols) => cols.iter().any(|c| c.colonne == column && right(c)),
+            Self::Only(cols) => cols.iter().any(|c| c.column_name == column && right(c)),
         }
     }
 }
@@ -103,7 +103,7 @@ impl ColumnRights {
 pub struct CrudAction {
     pub can_create: bool,
     pub can_read: bool,
-    /// Stored in `eihwaz_groupes_droits.can_read_own`, set from the rights grid.
+    /// Stored in `eihwaz_rights.can_read_own`, set from the rights grid.
     pub can_read_own: bool,
     pub can_update: bool,
     pub can_update_own: bool,
@@ -111,6 +111,24 @@ pub struct CrudAction {
     pub can_delete_own: bool,
     pub is_superuser: bool,
 }
+
+/// The `can_*` field that holds the right `$right`, on whatever has the seven of
+/// them: `flag_of!(right, self)` reads it, `flag_of!(right, &mut self)` borrows it.
+macro_rules! flag_of {
+    ($right:expr, $($holder:tt)+) => {
+        match $right {
+            Crud::Create => $($holder)+.can_create,
+            Crud::Read => $($holder)+.can_read,
+            Crud::ReadOwn => $($holder)+.can_read_own,
+            Crud::Update => $($holder)+.can_update,
+            Crud::UpdateOwn => $($holder)+.can_update_own,
+            Crud::Delete => $($holder)+.can_delete,
+            Crud::DeleteOwn => $($holder)+.can_delete_own,
+        }
+    };
+}
+#[cfg(feature = "admin")]
+pub(super) use flag_of;
 
 /// One right, as an operation asks for it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -182,15 +200,7 @@ impl CrudAction {
     }
 
     pub fn has(&self, right: Crud) -> bool {
-        match right {
-            Crud::Create => self.can_create,
-            Crud::Read => self.can_read,
-            Crud::ReadOwn => self.can_read_own,
-            Crud::Update => self.can_update,
-            Crud::UpdateOwn => self.can_update_own,
-            Crud::Delete => self.can_delete,
-            Crud::DeleteOwn => self.can_delete_own,
-        }
+        flag_of!(right, self)
     }
 }
 
@@ -223,7 +233,7 @@ impl From<&Permission> for CrudAction {
 /// nothing added later shows until it is set.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ReadableColumns {
-    /// The superuser and the Dirigeant: every column (the builder still keeps the secret on out)
+    /// The superuser and the Director: every column (the builder still keeps the secret on out)
     All,
     /// Everyone else: these columns only.
     Only(Vec<String>),

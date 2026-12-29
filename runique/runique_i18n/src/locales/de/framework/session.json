@@ -31,7 +31,9 @@
     "flash_insert": "Flash-Nachricht in die Sitzung einfügen",
     "flash_remove": "Flash-Nachrichten aus der Sitzung entfernen",
     "close_session_inactive_account": "Sitzung eines gelöschten oder inaktiven Kontos oder eine veraltete Sitzung schließen",
-    "close_session_cannot_sign_in": "Sitzung eines Kontos schließen, das sich nicht mehr anmelden darf"
+    "close_session_cannot_sign_in": "Sitzung eines Kontos schließen, das sich nicht mehr anmelden darf",
+    "session_id_unavailable": "Sitzungs-ID nach dem Speichern nicht verfügbar — die Sitzung wird nicht in der Datenbank abgelegt",
+    "cycle_session_id": "Erneuerung der Sitzungs-ID (Schutz vor Session-Fixation)"
   },
   "error": {
     "encrypt_failed": "die Sitzungsdaten konnten nicht verschlüsselt werden",

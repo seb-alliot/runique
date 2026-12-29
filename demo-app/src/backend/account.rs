@@ -2,7 +2,7 @@
 //! password confirms it, its contributions go with it (`ON DELETE CASCADE`),
 //! and every session it holds is closed.
 use runique::{
-    auth::Rang,
+    auth::Rank,
     prelude::{
         runique_users::{Column as UserColumn, Entity as UserEntity},
         *,
@@ -85,7 +85,7 @@ pub async fn handle_delete_account(
     };
     // A ranked account goes through the rank management: the site must keep a
     // dirigeant while admins remain.
-    if !matches!(Rang::from(&account), Rang::Lambda) {
+    if !matches!(Rank::from(&account), Rank::Member) {
         let error = msg(
             "A team account cannot delete itself: ask a dirigeant.",
             "Un compte de l'équipe ne peut pas se supprimer lui-même : adressez-vous à un dirigeant.",
@@ -99,7 +99,7 @@ pub async fn handle_delete_account(
     let deleted = UserEntity::delete_many()
         .filter(UserColumn::Id.eq(user_id))
         .filter(UserColumn::IsSuperuser.eq(false))
-        .filter(UserColumn::IsDirigeant.eq(false))
+        .filter(UserColumn::IsDirector.eq(false))
         .filter(UserColumn::IsAdmin.eq(false))
         .exec(&db)
         .await;

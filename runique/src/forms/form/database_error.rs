@@ -110,7 +110,7 @@ impl Forms {
             self.errors.push(message.clone());
             return;
         }
-        tracing::warn!(error = %db_err, "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::FORM_DATABASE_ERROR));
+        crate::log::forms::form_database_error(db_err);
         #[cfg(any(feature = "sqlite", feature = "postgres", feature = "mysql"))]
         match classify_driver(db_err) {
             Violation::Unique => self.push_unique(db_err, key, field_of),

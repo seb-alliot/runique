@@ -217,7 +217,7 @@ fn only_the_removed_block_loses_its_columns(engine: &TestEngine) {
     let dir = TempDir::new();
     let (entities, path) =
         extended_project(&dir, &[("profile.rs", PROFILE), ("team.rs", TEAM)], engine);
-    let team = fs::read_to_string(extend_snapshot_file_path(&path, "eihwaz_groupes")).unwrap();
+    let team = fs::read_to_string(extend_snapshot_file_path(&path, "eihwaz_groups")).unwrap();
     fs::remove_file(format!("{entities}/profile.rs")).unwrap();
 
     assert_eq!(
@@ -232,7 +232,7 @@ fn only_the_removed_block_loses_its_columns(engine: &TestEngine) {
 
     assert!(!Path::new(&extend_snapshot_file_path(&path, "eihwaz_users")).exists());
     assert_eq!(
-        fs::read_to_string(extend_snapshot_file_path(&path, "eihwaz_groupes")).unwrap(),
+        fs::read_to_string(extend_snapshot_file_path(&path, "eihwaz_groups")).unwrap(),
         team
     );
 }

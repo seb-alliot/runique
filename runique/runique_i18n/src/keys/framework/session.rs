@@ -15,6 +15,7 @@ pub mod log {
         "framework.session.log.close_session_cannot_sign_in";
     pub const CLOSE_SESSION_INACTIVE_ACCOUNT: &str =
         "framework.session.log.close_session_inactive_account";
+    pub const CYCLE_SESSION_ID: &str = "framework.session.log.cycle_session_id";
     pub const DECODE_OTHER_USER_EXCLUSIVE_SWEEP: &str =
         "framework.session.log.decode_other_user_exclusive_sweep";
     pub const DECODE_USER_DB: &str = "framework.session.log.decode_user_db";
@@ -52,6 +53,7 @@ pub mod log {
         "framework.session.log.session_db_fallback_load_failed_cookie";
     pub const SESSION_DB_VALIDITY_CHECK_FAILED_MEMORY: &str =
         "framework.session.log.session_db_validity_check_failed_memory";
+    pub const SESSION_ID_UNAVAILABLE: &str = "framework.session.log.session_id_unavailable";
     pub const SESSION_STORE_SATURATED_BYTES_NEW_SESSION: &str =
         "framework.session.log.session_store_saturated_bytes_new_session";
     pub const STORED_SESSION_DATA_COULD_NOT_DECRYPTED: &str =

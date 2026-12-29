@@ -4,7 +4,7 @@
 //! (see `context.rs`), never a route name or a prefix to assemble.
 use crate::{
     admin::{builder::site::AdminSite, router::AdminView},
-    auth::constants::resource_key::GROUPES,
+    auth::constants::resource_key::GROUPS,
 };
 
 /// The pattern of every admin route, under the admin's public base.
@@ -50,7 +50,7 @@ impl AdminPaths {
             rights: format!("{prefix}/{{resource}}/{{id}}/rights"),
             groups: format!("{prefix}/{{resource}}/{{id}}/groups"),
             transfer: format!("{prefix}/{{resource}}/{{id}}/transfer"),
-            group_select: format!("{prefix}/{}/rights", GROUPES),
+            group_select: format!("{prefix}/{}/rights", GROUPS),
             history: format!("{prefix}/history"),
             history_entry: format!("{prefix}/history/{{id}}"),
         }

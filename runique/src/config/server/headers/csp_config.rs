@@ -323,6 +323,39 @@ impl Edit {
 // Theme builders
 // ═══════════════════════════════════════════════════════════════
 
+/// The items several themes offer, each with the text it shows in that theme.
+macro_rules! shared_items {
+    ($theme:ident { $($(#[$doc:meta])+ $item:ident)+ }) => {
+        impl $theme {
+            $(shared_items!(@$item $(#[$doc])+);)+
+        }
+    };
+    (@data $(#[$doc:meta])+) => {
+        $(#[$doc])+
+        #[must_use]
+        pub fn data(mut self, on: bool) -> Self {
+            self.0.toggle("data", "data:", on);
+            self
+        }
+    };
+    (@external $(#[$doc:meta])+) => {
+        $(#[$doc])+
+        #[must_use]
+        pub fn external(mut self, on: bool) -> Self {
+            self.0.toggle("external", "https:", on);
+            self
+        }
+    };
+    (@from $(#[$doc:meta])+) => {
+        $(#[$doc])+
+        #[must_use]
+        pub fn from(mut self, host: impl Into<String>) -> Self {
+            self.0.host(host.into());
+            self
+        }
+    };
+}
+
 /// `script-src`. Inline scripts are not an item: a nonce is always issued, and
 /// a nonce makes the browser ignore `'unsafe-inline'`, so it could never apply.
 pub struct Scripts(Edit);
@@ -333,139 +366,73 @@ impl Scripts {
         self.0.toggle("eval", "'unsafe-eval'", on);
         self
     }
-    /// `https:`: scripts from any HTTPS origin.
-    #[must_use]
-    pub fn external(mut self, on: bool) -> Self {
-        self.0.toggle("external", "https:", on);
-        self
-    }
-    /// A named host, e.g. `https://cdn.example.com`.
-    #[must_use]
-    pub fn from(mut self, host: impl Into<String>) -> Self {
-        self.0.host(host.into());
-        self
-    }
 }
+shared_items!(Scripts {
+    /// `https:`: scripts from any HTTPS origin.
+    external
+    /// A named host, e.g. `https://cdn.example.com`.
+    from
+});
 
 /// `style-src`. Inline styles are not an item: see [`Scripts`].
 pub struct Styles(Edit);
-impl Styles {
+shared_items!(Styles {
     /// `https:`: styles from any HTTPS origin.
-    #[must_use]
-    pub fn external(mut self, on: bool) -> Self {
-        self.0.toggle("external", "https:", on);
-        self
-    }
+    external
     /// A named host, e.g. `https://fonts.googleapis.com`.
-    #[must_use]
-    pub fn from(mut self, host: impl Into<String>) -> Self {
-        self.0.host(host.into());
-        self
-    }
-}
+    from
+});
 
 /// `img-src`.
 pub struct Images(Edit);
-impl Images {
+shared_items!(Images {
     /// `data:`: inline base64 images (avatars, rich-text editors).
-    #[must_use]
-    pub fn data(mut self, on: bool) -> Self {
-        self.0.toggle("data", "data:", on);
-        self
-    }
+    data
     /// `https:`: images from any HTTPS origin.
-    #[must_use]
-    pub fn external(mut self, on: bool) -> Self {
-        self.0.toggle("external", "https:", on);
-        self
-    }
+    external
     /// A named host.
-    #[must_use]
-    pub fn from(mut self, host: impl Into<String>) -> Self {
-        self.0.host(host.into());
-        self
-    }
-}
+    from
+});
 
 /// `font-src`.
 pub struct Fonts(Edit);
-impl Fonts {
+shared_items!(Fonts {
     /// `data:`: inline base64 fonts.
-    #[must_use]
-    pub fn data(mut self, on: bool) -> Self {
-        self.0.toggle("data", "data:", on);
-        self
-    }
+    data
     /// `https:`: fonts from any HTTPS origin.
-    #[must_use]
-    pub fn external(mut self, on: bool) -> Self {
-        self.0.toggle("external", "https:", on);
-        self
-    }
+    external
     /// A named host, e.g. `https://fonts.gstatic.com`.
-    #[must_use]
-    pub fn from(mut self, host: impl Into<String>) -> Self {
-        self.0.host(host.into());
-        self
-    }
-}
+    from
+});
 
 /// `media-src`.
 pub struct Media(Edit);
-impl Media {
+shared_items!(Media {
     /// `data:`: inline base64 audio/video.
-    #[must_use]
-    pub fn data(mut self, on: bool) -> Self {
-        self.0.toggle("data", "data:", on);
-        self
-    }
+    data
     /// `https:`: media from any HTTPS origin.
-    #[must_use]
-    pub fn external(mut self, on: bool) -> Self {
-        self.0.toggle("external", "https:", on);
-        self
-    }
+    external
     /// A named host.
-    #[must_use]
-    pub fn from(mut self, host: impl Into<String>) -> Self {
-        self.0.host(host.into());
-        self
-    }
-}
+    from
+});
 
 /// `connect-src`.
 pub struct Connections(Edit);
-impl Connections {
+shared_items!(Connections {
     /// `https:`: connections to any HTTPS origin.
-    #[must_use]
-    pub fn external(mut self, on: bool) -> Self {
-        self.0.toggle("external", "https:", on);
-        self
-    }
+    external
     /// A named host, e.g. `https://api.example.com`.
-    #[must_use]
-    pub fn from(mut self, host: impl Into<String>) -> Self {
-        self.0.host(host.into());
-        self
-    }
-}
+    from
+});
 
 /// `form-action`.
 pub struct Forms(Edit);
-impl Forms {
+shared_items!(Forms {
     /// `https:`: forms may post to any HTTPS origin.
-    #[must_use]
-    pub fn external(mut self, on: bool) -> Self {
-        self.0.toggle("external", "https:", on);
-        self
-    }
+    external
     /// A named host a form may post to.
-    #[must_use]
-    pub fn from(mut self, host: impl Into<String>) -> Self {
-        self.0.host(host.into());
-        self
-    }
-}
+    from
+});
 
 /// `object-src`.
 pub struct Objects(Edit);

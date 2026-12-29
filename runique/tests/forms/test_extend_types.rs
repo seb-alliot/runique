@@ -13,7 +13,7 @@ mod groups {
     use runique::prelude::*;
 
     extend! {
-        table: "eihwaz_groupes",
+        table: "eihwaz_groups",
         fields: {
             rank: i16 [required],
             weight: f32 [nullable],
@@ -27,7 +27,7 @@ mod groups {
 #[tokio::test]
 async fn extend_integers_are_held_to_their_type() {
     let mut form = Forms::new("csrf");
-    groups::EihwazGroupesModelForm::register_fields(&mut form);
+    groups::EihwazGroupsModelForm::register_fields(&mut form);
     let field = form.field_mut("rank").expect("rank registered");
     field.set_value("40000");
     assert!(!field.validate().await, "40000 doesn't fit an i16");

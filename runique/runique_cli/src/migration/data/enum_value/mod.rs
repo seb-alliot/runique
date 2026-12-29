@@ -7,6 +7,7 @@ pub(crate) mod remove;
 pub(crate) mod rename;
 
 mod not_in;
+mod partial_indexes;
 mod place_list;
 mod replace_type;
 

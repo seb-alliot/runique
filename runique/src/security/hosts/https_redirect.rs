@@ -7,7 +7,7 @@ use axum::{
     response::{IntoResponse, Redirect, Response},
 };
 
-use crate::{aliases::AEngine, translation::t};
+use crate::aliases::AEngine;
 
 /// HTTPS redirection behind a TLS-terminating proxy (`ENFORCE_HTTPS`): a
 /// request the proxy received over HTTP gets a 308 to the same URL in HTTPS.
@@ -56,8 +56,6 @@ pub async fn https_redirect_middleware(
         uri.path_and_query().map_or("", |pq| pq.as_str())
     );
 
-    if let Some(level) = crate::log::log_level!(middleware.https) {
-        crate::runique_log!(level, host = %host, "{}", t(runique_i18n::keys::framework::server::log::HTTPS_REDIRECTED));
-    }
+    crate::log::middleware::https_redirected(host);
     Redirect::permanent(&https_url).into_response()
 }

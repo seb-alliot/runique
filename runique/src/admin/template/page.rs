@@ -1,5 +1,5 @@
 //! The pages of the admin.
-use crate::auth::constants::resource_key::GROUPES;
+use crate::auth::constants::resource_key::GROUPS;
 
 /// A page of the admin.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -58,8 +58,8 @@ impl Page {
     /// accounts.
     pub(crate) fn is_of(self, key: &str, accounts: &str) -> bool {
         match self {
-            Page::Rights => key == accounts || key == GROUPES,
-            Page::Transfer => key == GROUPES,
+            Page::Rights => key == accounts || key == GROUPS,
+            Page::Transfer => key == GROUPS,
             _ => self.per_model(),
         }
     }

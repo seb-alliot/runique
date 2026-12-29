@@ -4,15 +4,13 @@ use std::{
     sync::PoisonError,
 };
 
-use serde_json::Value;
-
 use super::{
     check_messages::{check, reaches_english, unique_names},
-    language_folder::{LanguageFolder, flatten, language_folders, read_language},
+    language_folder::{LanguageFolder, language_folders, read_language},
     load_report::{LanguageReport, ProjectReport},
     locale_error::LocaleError,
 };
-use crate::language::{Fiche, Language, REGISTRY, Registry};
+use crate::language::{Fiche, Language, Messages, REGISTRY, Registry};
 
 /// The folder read when `LOCALES_DIR` doesn't name another.
 pub const DEFAULT_DIR: &str = "locales";
@@ -36,8 +34,11 @@ pub fn load_project(dir: &Path) -> Result<ProjectReport, LocaleError> {
     let mut fallbacks: Vec<(usize, String)> = Vec::new();
 
     for (code, folder) in language_folders(dir)? {
-        let LanguageFolder { tree, fiche, files } = read_language(&folder)?;
-        let messages = flatten(&tree);
+        let LanguageFolder {
+            messages,
+            fiche,
+            files,
+        } = read_language(&folder)?;
         let known = registry.position(&code);
         let at = match known {
             Some(at) => at,
@@ -67,8 +68,8 @@ pub fn load_project(dir: &Path) -> Result<ProjectReport, LocaleError> {
             files,
             ..check(&code, known.is_none(), &messages)
         });
-        let tree: &'static Value = Box::leak(Box::new(Value::Object(tree)));
-        registry.languages[at].project = Some(tree);
+        let messages: &'static Messages = Box::leak(Box::new(messages.into_iter().collect()));
+        registry.languages[at].project = Some(messages);
     }
 
     unique_names(&registry)?;

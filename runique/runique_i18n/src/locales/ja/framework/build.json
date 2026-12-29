@@ -85,6 +85,7 @@
     "admin_accounts_not_users_table": "accounts_users: モデル `{}` は、アカウントのキーと保護を持つ `eihwaz_users` テーブルでなければなりません",
     "admin_model_twice_accounts": "モデル `{}` が二重に登録されています: アカウントの管理画面は `accounts_users()` で置き換えます",
     "admin_model_twice_groups": "モデル `{}` が二重に登録されています: グループはフレームワークが提供します",
+    "admin_model_framework_key": "モデル `{}`: このキーはフレームワークのテーブルのものです。テーブルに別の名前を付けてください",
     "admin_model_twice": "モデル `{}` が二重に登録されています",
     "admin_route_unknown_model": "管理ルート `{}` が未登録のモデル `{}` を参照しています",
     "admin_route_not_absolute": "管理ルート `{}` は絶対パスでなければなりません",

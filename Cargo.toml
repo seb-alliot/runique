@@ -68,16 +68,14 @@ regex = "1.13"
 fancy-regex = "0.21.0"
 urlencoding = "2.1.3"
 url = "2.5.8"
-byte = "0.2.7"
 http-body-util = "0.1"
 base64 = "0.23"
 uuid = { version = "1.29.1", features = ["v4", "v7"] }
 futures-util = "0.3.33"
-phone_number = "0.1.1"
-country = "0.5.0"
-postal-code = "0.3.0"
 dyn-clone = "1.0.20"
-image = "0.25.10"
+# Only the dimensions of an image are read, and those of an AVIF by `imagesize`:
+# the formats `MediaField::image` accepts, without the encoders of the others.
+image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "gif", "webp"] }
 imagesize = { version = "0.15", default-features = false, features = ["heif"] }
 dialoguer = "0.12.1"
 toml = "1.2"
@@ -114,7 +112,17 @@ html-escape = "0.3.0"
 pulldown-cmark = "0.13.4"
 
 # Envoi email
-lettre = { version = "0.11.24", features = ["tokio1", "tokio1-native-tls", "builder"] }
+# TLS by `rustls`, like the rest of the workspace, checked against the
+# certificates of the system: no OpenSSL to install.
+lettre = { version = "0.11.24", default-features = false, features = [
+    "smtp-transport",
+    "pool",
+    "hostname",
+    "builder",
+    "tokio1-rustls",
+    "ring",
+    "rustls-platform-verifier",
+] }
 
 # CSRF
 hmac = "0.13"

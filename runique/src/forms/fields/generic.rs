@@ -5,7 +5,7 @@ use serde_json::Value;
 
 use crate::{
     aliases::ATera,
-    define_enum_field, delegate_to_field,
+    define_enum_field,
     forms::{
         config::field_config::{FieldBounds, FieldConfig},
         fields::{FileSize, *},
@@ -39,7 +39,7 @@ define_enum_field!(
 
 /// Type-erased wrapper around any concrete field type (`TextField`,
 /// `NumericField`, `FileField`, …), dispatching every [`FormField`] call to
-/// the wrapped `field` via `delegate_to_field!`. Lets `Forms` store a single
+/// the wrapped `field`. Lets `Forms` store a single
 /// heterogeneous collection of fields.
 #[derive(Clone, Serialize, Debug)]
 pub struct GenericField {
@@ -48,11 +48,11 @@ pub struct GenericField {
 
 impl FieldAccess for GenericField {
     fn get_field_config(&self) -> &FieldConfig {
-        delegate_to_field!(self, get_field_config)
+        self.field.as_field().get_field_config()
     }
 
     fn get_field_config_mut(&mut self) -> &mut FieldConfig {
-        delegate_to_field!(mut self, get_field_config_mut)
+        self.field.as_field_mut().get_field_config_mut()
     }
 }
 
@@ -61,156 +61,156 @@ impl FormField for GenericField {
     // --- Getters ---
 
     fn name(&self) -> &str {
-        delegate_to_field!(self, name)
+        self.field.as_field().name()
     }
 
     fn label(&self) -> &str {
-        delegate_to_field!(self, label)
+        self.field.as_field().label()
     }
 
     fn value(&self) -> &str {
-        delegate_to_field!(self, value)
+        self.field.as_field().value()
     }
 
     fn placeholder(&self) -> &str {
-        delegate_to_field!(self, placeholder)
+        self.field.as_field().placeholder()
     }
 
     fn field_type(&self) -> &str {
-        delegate_to_field!(self, field_type)
+        self.field.as_field().field_type()
     }
 
     fn component_name(&self) -> &'static str {
-        delegate_to_field!(self, component_name)
+        self.field.as_field().component_name()
     }
 
     fn required(&self) -> bool {
-        delegate_to_field!(self, required)
+        self.field.as_field().required()
     }
 
     fn error(&self) -> Option<&String> {
-        delegate_to_field!(self, error)
+        self.field.as_field().error()
     }
 
     // --- Setters ---
 
     fn set_name(&mut self, name: &str) {
-        delegate_to_field!(mut self, set_name, name)
+        self.field.as_field_mut().set_name(name)
     }
 
     fn set_label(&mut self, label: &str) {
-        delegate_to_field!(mut self, set_label, label)
+        self.field.as_field_mut().set_label(label)
     }
 
     fn set_value(&mut self, value: &str) {
-        delegate_to_field!(mut self, set_value, value);
+        self.field.as_field_mut().set_value(value);
     }
 
     fn set_submitted_value(&mut self, value: &str) {
-        delegate_to_field!(mut self, set_submitted_value, value);
+        self.field.as_field_mut().set_submitted_value(value);
     }
 
     fn set_stored_value(&mut self, stored: &Value) {
-        delegate_to_field!(mut self, set_stored_value, stored);
+        self.field.as_field_mut().set_stored_value(stored);
     }
 
     fn set_type_bounds(&mut self, min: i128, max: i128) -> bool {
-        delegate_to_field!(mut self, set_type_bounds, min, max)
+        self.field.as_field_mut().set_type_bounds(min, max)
     }
 
     fn bounds(&self) -> FieldBounds {
-        delegate_to_field!(self, bounds)
+        self.field.as_field().bounds()
     }
 
     fn cap_max_size(&mut self, bytes: u64) {
-        delegate_to_field!(mut self, cap_max_size, bytes);
+        self.field.as_field_mut().cap_max_size(bytes);
     }
 
     fn model_max_size(&self) -> Option<u64> {
-        delegate_to_field!(self, model_max_size)
+        self.field.as_field().model_max_size()
     }
 
     fn set_max_size_bounded(&mut self, size: FileSize) -> Result<(), String> {
-        delegate_to_field!(mut self, set_max_size_bounded, size)
+        self.field.as_field_mut().set_max_size_bounded(size)
     }
 
     fn set_placeholder(&mut self, placeholder: &str) {
-        delegate_to_field!(mut self, set_placeholder, placeholder)
+        self.field.as_field_mut().set_placeholder(placeholder)
     }
 
     fn set_error(&mut self, error: String) {
-        delegate_to_field!(mut self, set_error, error)
+        self.field.as_field_mut().set_error(error)
     }
 
     fn set_html_attribute(&mut self, key: &str, value: &str) {
-        delegate_to_field!(mut self, set_html_attribute, key, value)
+        self.field.as_field_mut().set_html_attribute(key, value)
     }
 
     fn set_required(&mut self, required: bool, msg: Option<&str>) {
-        delegate_to_field!(mut self, set_required, required, msg)
+        self.field.as_field_mut().set_required(required, msg)
     }
 
     fn set_readonly(&mut self, readonly: bool, msg: Option<&str>) {
-        delegate_to_field!(mut self, set_readonly, readonly, msg)
+        self.field.as_field_mut().set_readonly(readonly, msg)
     }
 
     fn set_disabled(&mut self, disabled: bool, msg: Option<&str>) {
-        delegate_to_field!(mut self, set_disabled, disabled, msg)
+        self.field.as_field_mut().set_disabled(disabled, msg)
     }
 
     // --- Business logic ---
 
     async fn validate(&mut self) -> bool {
-        delegate_to_field!(mut self, validate).await
+        self.field.as_field_mut().validate().await
     }
 
     fn render(&self, tera: &ATera) -> Result<String, String> {
-        delegate_to_field!(self, render, tera)
+        self.field.as_field().render(tera)
     }
 
     // --- JSON serialization ---
 
     fn to_json_value(&self) -> Value {
-        delegate_to_field!(self, to_json_value)
+        self.field.as_field().to_json_value()
     }
 
     fn to_json_required(&self) -> Value {
-        delegate_to_field!(self, to_json_required)
+        self.field.as_field().to_json_required()
     }
 
     fn to_json_attributes(&self) -> Value {
-        delegate_to_field!(self, to_json_attributes)
+        self.field.as_field().to_json_attributes()
     }
 
     fn to_json_meta(&self) -> Value {
-        delegate_to_field!(self, to_json_meta)
+        self.field.as_field().to_json_meta()
     }
     async fn finalize(&mut self) -> Result<(), String> {
-        delegate_to_field!(mut self, finalize).await
+        self.field.as_field_mut().finalize().await
     }
 
     fn awaits_replaced_file(&self) -> bool {
-        delegate_to_field!(self, awaits_replaced_file)
+        self.field.as_field().awaits_replaced_file()
     }
 
     fn replaced_file(&mut self, stored: &str) {
-        delegate_to_field!(mut self, replaced_file, stored);
+        self.field.as_field_mut().replaced_file(stored);
     }
 
     async fn publish_uploads(&mut self) -> Result<(), String> {
-        delegate_to_field!(mut self, publish_uploads).await
+        self.field.as_field_mut().publish_uploads().await
     }
 
     async fn rollback_uploads(&mut self) {
-        delegate_to_field!(mut self, rollback_uploads).await
+        self.field.as_field_mut().rollback_uploads().await
     }
 
     async fn complete_uploads(&mut self) {
-        delegate_to_field!(mut self, complete_uploads).await
+        self.field.as_field_mut().complete_uploads().await
     }
 
     fn column_type(&self) -> Option<&sea_orm::sea_query::ColumnType> {
-        delegate_to_field!(self, column_type)
+        self.field.as_field().column_type()
     }
 
     fn accepts_column(&self, column: &sea_orm::sea_query::ColumnType) -> bool {
@@ -218,19 +218,19 @@ impl FormField for GenericField {
     }
 
     fn apply_column_type(&mut self, column: &sea_orm::sea_query::ColumnType) {
-        delegate_to_field!(mut self, apply_column_type, column)
+        self.field.as_field_mut().apply_column_type(column)
     }
 
     fn to_value(&self) -> Result<Option<sea_orm::Value>, String> {
-        delegate_to_field!(self, to_value)
+        self.field.as_field().to_value()
     }
 
     fn keeps_when_empty(&self) -> bool {
-        delegate_to_field!(self, keeps_when_empty)
+        self.field.as_field().keeps_when_empty()
     }
 
     fn sent_to_the_second(&self) -> bool {
-        delegate_to_field!(self, sent_to_the_second)
+        self.field.as_field().sent_to_the_second()
     }
 }
 

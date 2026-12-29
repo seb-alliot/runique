@@ -37,8 +37,8 @@ use crate::{
         translation::insert_admin_messages,
     },
     auth::{
-        constants::resource_key::GROUPES,
-        permissions::{Groupe, Permission, rank::Rang, rights::CrudAction},
+        constants::resource_key::GROUPS,
+        permissions::{Group, Permission, rank::Rank, rights::CrudAction},
         user::current_user::CurrentUser,
     },
     config::RuniqueConfig,
@@ -242,7 +242,7 @@ impl<'a> Samples<'a> {
         // The first row has everything, the second nothing.
         if let Some(entry) = entries.first_mut() {
             entry.account = model.is_account_table().then(account);
-            entry.taken_by = (model.key() == GROUPES).then(text);
+            entry.taken_by = (model.key() == GROUPS).then(text);
         }
         if let Some(entry) = entries.get_mut(1) {
             entry.links.edit = None;
@@ -253,7 +253,7 @@ impl<'a> Samples<'a> {
             list: self.paths.list_of(key),
             create: full.then(|| self.paths.create_of(key)),
             bulk: full.then(|| self.paths.bulk_of(key)),
-            rights: (full && key == GROUPES).then(|| self.paths.group_select.clone()),
+            rights: (full && key == GROUPS).then(|| self.paths.group_select.clone()),
         };
         list_context(model, page, entries, navigation, links, &rights, &query)
     }
@@ -284,7 +284,7 @@ impl<'a> Samples<'a> {
     fn detail(&self, model: &dyn RegisteredModel, full: bool) -> DetailContext {
         let key = model.key();
         let is_account = full && model.is_account_table();
-        let is_group = full && key == GROUPES;
+        let is_group = full && key == GROUPS;
         let row = model.sample_row(full);
         let columns = readable_in_order(model.detail_order(), &row);
         DetailContext {
@@ -300,7 +300,7 @@ impl<'a> Samples<'a> {
                 rank: is_account.then(|| RankForm {
                     action: url(),
                     object_id: text(),
-                    choices: rank_choices(Rang::Superuser),
+                    choices: rank_choices(Rank::Superuser),
                     current: Some("admin"),
                 }),
             },
@@ -374,7 +374,7 @@ impl<'a> Samples<'a> {
 
     fn rights(&self, model: &dyn RegisteredModel, full: bool) -> RightsContext {
         let key = model.key();
-        let is_group = key == GROUPES;
+        let is_group = key == GROUPS;
         RightsContext {
             resource: ResourceRef::new(key, model.title()),
             resource_key: key,
@@ -434,29 +434,29 @@ fn own(page: &impl Serialize) -> Result<Context, String> {
 
 /// The account looking at the page: of a group, or of none.
 fn user(full: bool) -> CurrentUser {
-    let groups = Groupe {
+    let groups = Group {
         id: 1,
-        nom: text(),
+        name: text(),
         is_staff: true,
         permissions: vec![Permission {
             can_read: true,
             can_update: true,
-            ..Permission::zeroed(GROUPES.to_string())
+            ..Permission::zeroed(GROUPS.to_string())
         }],
     };
     CurrentUser {
         id: Default::default(),
         username: text(),
-        rang: if full { Rang::Superuser } else { Rang::Admin },
-        groupes: if full { vec![groups] } else { Vec::new() },
-        droits: Vec::new(),
+        rank: if full { Rank::Superuser } else { Rank::Admin },
+        groups: if full { vec![groups] } else { Vec::new() },
+        rights: Vec::new(),
     }
 }
 
 fn account() -> AccountSummary {
     AccountSummary {
         rank: "admin",
-        rank_label: t(rank_label(Rang::Admin)).into_owned(),
+        rank_label: t(rank_label(Rank::Admin)).into_owned(),
         groups: vec![text()],
     }
 }

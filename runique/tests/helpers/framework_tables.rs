@@ -12,7 +12,7 @@ pub const USERS_DDL: &str = "
         email       TEXT NOT NULL UNIQUE,
         password    TEXT NOT NULL,
         is_active   INTEGER NOT NULL DEFAULT 1,
-        is_dirigeant INTEGER NOT NULL DEFAULT 0,
+        is_director INTEGER NOT NULL DEFAULT 0,
         is_admin    INTEGER NOT NULL DEFAULT 0,
         is_superuser INTEGER NOT NULL DEFAULT 0,
         created_at  TEXT,
@@ -30,7 +30,7 @@ pub const USERS_DDL: &str = "
         email       TEXT NOT NULL UNIQUE,
         password    TEXT NOT NULL,
         is_active   INTEGER NOT NULL DEFAULT 1,
-        is_dirigeant INTEGER NOT NULL DEFAULT 0,
+        is_director INTEGER NOT NULL DEFAULT 0,
         is_admin    INTEGER NOT NULL DEFAULT 0,
         is_superuser INTEGER NOT NULL DEFAULT 0,
         created_at  TEXT,
@@ -65,37 +65,37 @@ pub const SESSIONS_DDL: &str = "
 ";
 
 #[cfg(feature = "pk-uuid")]
-pub const GROUPES_DDL: &str = "
-    CREATE TABLE eihwaz_groupes (
+pub const GROUPS_DDL: &str = "
+    CREATE TABLE eihwaz_groups (
         id             INTEGER PRIMARY KEY AUTOINCREMENT,
-        nom            TEXT NOT NULL,
+        name            TEXT NOT NULL,
         is_staff       INTEGER NOT NULL DEFAULT 0,
         is_active      INTEGER NOT NULL DEFAULT 1,
-        responsable_id BLOB NOT NULL,
-        repris_par     BLOB
+        manager_id BLOB NOT NULL,
+        taken_back_by     BLOB
     )
 ";
 
 #[cfg(not(feature = "pk-uuid"))]
-pub const GROUPES_DDL: &str = "
-    CREATE TABLE eihwaz_groupes (
+pub const GROUPS_DDL: &str = "
+    CREATE TABLE eihwaz_groups (
         id             INTEGER PRIMARY KEY AUTOINCREMENT,
-        nom            TEXT NOT NULL,
+        name            TEXT NOT NULL,
         is_staff       INTEGER NOT NULL DEFAULT 0,
         is_active      INTEGER NOT NULL DEFAULT 1,
-        responsable_id INTEGER NOT NULL,
-        repris_par     INTEGER
+        manager_id INTEGER NOT NULL,
+        taken_back_by     INTEGER
     )
 ";
 
 #[cfg(feature = "pk-uuid")]
-pub const GROUPES_DROITS_DDL: &str = "
-    CREATE TABLE eihwaz_groupes_droits (
+pub const RIGHTS_DDL: &str = "
+    CREATE TABLE eihwaz_rights (
         id             INTEGER PRIMARY KEY AUTOINCREMENT,
-        groupe_id      INTEGER,
+        group_id      INTEGER,
         user_id        BLOB,
         resource_key   TEXT NOT NULL,
-        colonne        TEXT NOT NULL DEFAULT '',
+        column_name        TEXT NOT NULL DEFAULT '',
         can_create     INTEGER NOT NULL DEFAULT 0,
         can_read       INTEGER NOT NULL DEFAULT 0,
         can_read_own   INTEGER NOT NULL DEFAULT 0,
@@ -107,13 +107,13 @@ pub const GROUPES_DROITS_DDL: &str = "
 ";
 
 #[cfg(not(feature = "pk-uuid"))]
-pub const GROUPES_DROITS_DDL: &str = "
-    CREATE TABLE eihwaz_groupes_droits (
+pub const RIGHTS_DDL: &str = "
+    CREATE TABLE eihwaz_rights (
         id             INTEGER PRIMARY KEY AUTOINCREMENT,
-        groupe_id      INTEGER,
+        group_id      INTEGER,
         user_id        INTEGER,
         resource_key   TEXT NOT NULL,
-        colonne        TEXT NOT NULL DEFAULT '',
+        column_name        TEXT NOT NULL DEFAULT '',
         can_create     INTEGER NOT NULL DEFAULT 0,
         can_read       INTEGER NOT NULL DEFAULT 0,
         can_read_own   INTEGER NOT NULL DEFAULT 0,
@@ -125,20 +125,20 @@ pub const GROUPES_DROITS_DDL: &str = "
 ";
 
 #[cfg(feature = "pk-uuid")]
-pub const USERS_GROUPES_DDL: &str = "
-    CREATE TABLE eihwaz_users_groupes (
+pub const USERS_GROUPS_DDL: &str = "
+    CREATE TABLE eihwaz_users_groups (
         user_id   BLOB NOT NULL,
-        groupe_id INTEGER NOT NULL,
-        PRIMARY KEY (user_id, groupe_id)
+        group_id INTEGER NOT NULL,
+        PRIMARY KEY (user_id, group_id)
     )
 ";
 
 #[cfg(not(feature = "pk-uuid"))]
-pub const USERS_GROUPES_DDL: &str = "
-    CREATE TABLE eihwaz_users_groupes (
+pub const USERS_GROUPS_DDL: &str = "
+    CREATE TABLE eihwaz_users_groups (
         user_id   INTEGER NOT NULL,
-        groupe_id INTEGER NOT NULL,
-        PRIMARY KEY (user_id, groupe_id)
+        group_id INTEGER NOT NULL,
+        PRIMARY KEY (user_id, group_id)
     )
 ";
 

@@ -27,7 +27,7 @@ diagramme/
 │   ├── context/              ← Request, pipeline, extensions
 │   ├── forms/                ← Forms, champs, Prisme, ValidationForm
 │   ├── admin/                ← ModelAdmin, AdminSite, gate UI, templates
-│   ├── auth/                 ← session, CurrentUser, Rang, gate, reset
+│   ├── auth/                 ← session, CurrentUser, Rank, gate, reset
 │   ├── migration/            ← runique_cli : modules, comparaison, instructions
 │   ├── middleware/           ← sessions, sécurité
 │   ├── config/               ← RuniqueConfig, db
@@ -62,7 +62,7 @@ sont consolidées dans [anomalies.md](anomalies.md) avec sévérité (🔴 bloqu
 - [uml/forms/fields-complets.md](uml/forms/fields-complets.md)
 - [uml/admin/admin-resource-permissions.md](uml/admin/admin-resource-permissions.md) ← **4.0 ModelAdmin + gate**
 - [uml/admin/admin-complements.md](uml/admin/admin-complements.md) ← **4.0 templates / history / MW**
-- [uml/auth/authentification.md](uml/auth/authentification.md) ← **4.0 Rang + CurrentUser + gate**
+- [uml/auth/authentification.md](uml/auth/authentification.md) ← **Rank + CurrentUser + gate**
 - [uml/middleware/sessions.md](uml/middleware/sessions.md)
 - [uml/middleware/securite.md](uml/middleware/securite.md)
 - [uml/migration/schema-et-diff.md](uml/migration/schema-et-diff.md)
@@ -98,7 +98,7 @@ sont consolidées dans [anomalies.md](anomalies.md) avec sévérité (🔴 bloqu
 | context | uml/context |
 | forms (+ prisme, ValidationForm) | uml/forms + flux/requete-csrf-upload |
 | **admin 4.0** (builder, site, router, template, config, middleware) | uml/admin + flux/admin-crud |
-| **auth 4.0** (gate, ModelMeta, Rang, permissions, history) et `table_runique` | uml/auth + merise |
+| **auth 4.0** (gate, ModelMeta, Rank, permissions, history) et `table_runique` | uml/auth + merise |
 | runique_dsl | uml/derive_form/proc-macro |
 | migrations (`runique_cli`) | flux/makemigrations-4-1-* et uml/migration |
 | schema (`ModelSchema`, `ColumnDef`) | uml/migration/schema-et-diff |

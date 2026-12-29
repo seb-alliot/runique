@@ -15,6 +15,7 @@ use crate::{
     config::RuniqueConfig,
     engine::{PageDefaults, SecurityPolicies, SessionStores},
     schema::pk_type::{Pk, copy_pk},
+    templates::dev_templates::DevTemplates,
 };
 /// Central machine of the framework: groups config, template engine,
 /// database, URL registry, and all security policies.
@@ -42,6 +43,10 @@ pub struct RuniqueEngine {
     /// Nothing to set: `PageDefaults::default()`.
     #[doc(hidden)]
     pub page_defaults: PageDefaults,
+    /// The templates of the development mode, loaded again when a file
+    /// changes. Nothing to set: `DevTemplates::default()`.
+    #[doc(hidden)]
+    pub dev_templates: DevTemplates,
 }
 
 impl RuniqueEngine {
@@ -59,6 +64,7 @@ impl RuniqueEngine {
             sessions: SessionStores::default(),
             extensions: HashMap::new(),
             page_defaults: PageDefaults::default(),
+            dev_templates: DevTemplates::default(),
         }
     }
 

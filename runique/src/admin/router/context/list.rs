@@ -58,7 +58,7 @@ pub struct ListSearch {
     /// The rest of the page's query, sent as hidden inputs.
     pub hidden: Vec<(String, String)>,
     /// `?…` of the list without its search.
-    pub clear_qs: String,
+    pub clear_search_query: String,
 }
 
 /// A column a list shows.
@@ -88,7 +88,7 @@ pub struct BulkBar {
     pub actions: Vec<OfferedAction>,
     pub delete: bool,
     /// The list's query, to come back to the same page.
-    pub return_qs: String,
+    pub return_query: String,
 }
 
 /// The filters of a list.
@@ -136,7 +136,7 @@ pub struct ListContext {
     pub entries: Vec<ListEntry>,
     /// The list's current query (search, sort, filters, page), so an action on
     /// a row comes back to the same page.
-    pub return_qs: String,
+    pub return_query: String,
     /// Rows matching, all pages.
     pub total: u64,
     /// Arrows and size selector of the list.

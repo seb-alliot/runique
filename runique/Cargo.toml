@@ -42,7 +42,6 @@ tower-sessions.workspace = true
 # Security
 urlencoding.workspace = true
 url.workspace = true
-byte.workspace = true
 http-body-util.workspace = true
 ammonia.workspace = true
 html-escape.workspace = true
@@ -87,9 +86,6 @@ fancy-regex.workspace = true
 uuid.workspace = true
 libc = "0.2"
 futures-util.workspace = true
-phone_number.workspace = true
-country.workspace = true
-postal-code.workspace = true
 dyn-clone.workspace = true
 rust_decimal.workspace = true
 image.workspace = true

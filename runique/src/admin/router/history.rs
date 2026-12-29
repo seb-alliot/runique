@@ -8,16 +8,16 @@ use axum::{
     extract::{Path, Query},
     response::Response,
 };
-use sea_orm::{ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter, QueryOrder};
+use sea_orm::{ColumnTrait, DbErr, EntityTrait, PaginatorTrait, QueryFilter, QueryOrder};
 use serde_json::{Map, Value};
 
 use super::{
     AdminPaths,
     context::{
         Crumb, HistoryChange, HistoryContext, HistoryEntryContext, HistoryFilters, HistoryLinks,
-        HistoryResource, HistoryRow, Pager, put, put_crumbs,
+        HistoryResource, HistoryRow, Pager, insert_page_fields, put_crumbs,
     },
-    page_context::{chrome, failure},
+    page_context::{failure, insert_shared_context},
 };
 use crate::{
     admin::{
@@ -29,7 +29,7 @@ use crate::{
         template::Page,
         translation::insert_admin_messages,
     },
-    aliases::{AppResult, StrMap},
+    aliases::{ADb, AppResult, StrMap},
     auth::{
         gate::{Refusal, decision::refusal::RefusalReason},
         history,
@@ -111,6 +111,50 @@ fn changes(entry: &history::Model, scope: &HistoryScope) -> Vec<HistoryChange> {
         .collect()
 }
 
+/// What the page is asked to show, each filter empty when it isn't set.
+struct Asked {
+    resource: String,
+    object: String,
+    action: String,
+    user: String,
+}
+
+impl Asked {
+    /// One page of the entries of `scopes`, the models this account fully
+    /// reads (a filter on another is empty), and the number of pages.
+    async fn entries(
+        &self,
+        db: &ADb,
+        scopes: &[HistoryScope],
+        page: u64,
+    ) -> Result<(Vec<history::Model>, u64), DbErr> {
+        let keys: Vec<&str> = scopes
+            .iter()
+            .map(|s| s.key)
+            .filter(|key| self.resource.is_empty() || *key == self.resource)
+            .collect();
+        if keys.is_empty() {
+            return Ok((Vec::new(), 1));
+        }
+        let mut query = history::Entity::find().filter(history::Column::ResourceKey.is_in(keys));
+        for (column, value) in [
+            (history::Column::ObjectPk, &self.object),
+            (history::Column::Action, &self.action),
+            (history::Column::Username, &self.user),
+        ] {
+            if !value.is_empty() {
+                query = query.filter(column.eq(value.as_str()));
+            }
+        }
+        let pages = query
+            .order_by_desc(history::Column::Id)
+            .paginate(db, PAGE_SIZE);
+        let total = pages.num_pages().await?;
+        let entries = pages.fetch_page(page - 1).await?;
+        Ok((entries, total.max(1)))
+    }
+}
+
 pub(crate) async fn history_view(
     Extension(site): Extension<Arc<AdminSite>>,
     Extension(admin): Extension<Arc<AdminState>>,
@@ -121,59 +165,31 @@ pub(crate) async fn history_view(
     let db = req.engine.db.clone();
     let scopes = site.history_scopes(&db, &user);
     let param = |key: &str| params.get(key).cloned().unwrap_or_default();
-    let (resource, object, action, username) = (
-        param("resource"),
-        param("object"),
-        param("action"),
-        param("user"),
-    );
+    let asked = Asked {
+        resource: param("resource"),
+        object: param("object"),
+        action: param("action"),
+        user: param("user"),
+    };
     let page = params
         .get("page")
         .and_then(|p| p.parse::<u64>().ok())
         .unwrap_or(1)
         .max(1);
 
-    // Only the models this account fully reads; a filter on another is empty.
-    let keys: Vec<&str> = scopes
-        .iter()
-        .map(|s| s.key)
-        .filter(|key| resource.is_empty() || *key == resource)
-        .collect();
-    let (entries, total_pages) = if keys.is_empty() {
-        (Vec::new(), 1)
-    } else {
-        let mut query = history::Entity::find().filter(history::Column::ResourceKey.is_in(keys));
-        if !object.is_empty() {
-            query = query.filter(history::Column::ObjectPk.eq(object.as_str()));
-        }
-        if !action.is_empty() {
-            query = query.filter(history::Column::Action.eq(action.as_str()));
-        }
-        if !username.is_empty() {
-            query = query.filter(history::Column::Username.eq(username.as_str()));
-        }
-        let pages = query
-            .order_by_desc(history::Column::Id)
-            .paginate(&db, PAGE_SIZE);
-        let found = match pages.num_pages().await {
-            Ok(total) => pages.fetch_page(page - 1).await.map(|rows| (rows, total)),
-            Err(e) => Err(e),
-        };
-        let (rows, total) = match found {
-            Ok(found) => found,
-            Err(e) => return failure(AdminError::Db(e), &req, &admin).await,
-        };
-        let entries = rows
-            .iter()
-            .filter_map(|entry| {
-                let scope = scopes.iter().find(|s| s.key == entry.resource_key)?;
-                Some(row(entry, scope, &admin.paths))
-            })
-            .collect();
-        (entries, total.max(1))
+    let (entries, total_pages) = match asked.entries(&db, &scopes, page).await {
+        Ok(found) => found,
+        Err(e) => return failure(AdminError::Db(e), &req, &admin).await,
     };
+    let entries = entries
+        .iter()
+        .filter_map(|entry| {
+            let scope = scopes.iter().find(|s| s.key == entry.resource_key)?;
+            Some(row(entry, scope, &admin.paths))
+        })
+        .collect();
 
-    chrome(&mut req, &admin, &site, &user, "", Page::History);
+    insert_shared_context(&mut req, &admin, &site, &user, "", Page::History);
     insert_admin_messages(&mut req.context, "history");
     put_crumbs(
         &mut req,
@@ -189,10 +205,10 @@ pub(crate) async fn history_view(
         })
         .collect();
     let applied = [
-        ("resource", &resource),
-        ("action", &action),
-        ("object", &object),
-        ("user", &username),
+        ("resource", &asked.resource),
+        ("action", &asked.action),
+        ("object", &asked.object),
+        ("user", &asked.user),
     ];
     let kept: Vec<(String, String)> = applied
         .iter()
@@ -203,10 +219,10 @@ pub(crate) async fn history_view(
         history_url: admin.paths.history.clone(),
         resources: history_resources,
         actions: actions(),
-        resource,
-        object,
-        action,
-        user: username,
+        resource: asked.resource,
+        object: asked.object,
+        action: asked.action,
+        user: asked.user,
         active,
     };
     // One size of page, no selector for it.
@@ -219,7 +235,7 @@ pub(crate) async fn history_view(
         page < total_pages,
         PAGE_SIZE,
     );
-    put(
+    insert_page_fields(
         &mut req,
         &HistoryContext {
             current_page: "history",
@@ -253,7 +269,7 @@ pub(crate) async fn history_entry_view(
         return failure(not_found, &req, &admin).await;
     };
 
-    chrome(&mut req, &admin, &site, &user, "", Page::HistoryDiff);
+    insert_shared_context(&mut req, &admin, &site, &user, "", Page::HistoryDiff);
     insert_admin_messages(&mut req.context, "history");
     put_crumbs(
         &mut req,
@@ -265,7 +281,7 @@ pub(crate) async fn history_entry_view(
             Crumb::here(format!("#{}", entry.id)),
         ],
     );
-    put(
+    insert_page_fields(
         &mut req,
         &HistoryEntryContext {
             current_page: "history",

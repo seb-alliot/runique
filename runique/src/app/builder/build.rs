@@ -20,7 +20,6 @@ use crate::{
     errors::types::build_error::BuildError,
     router::add_urls,
     security::password::{password_init, sign_in_dummy_hash},
-    translation::{t, tf},
 };
 
 impl<P> RuniqueAppBuilder<P> {
@@ -109,6 +108,7 @@ impl<P> RuniqueAppBuilder<P> {
             sessions,
             extensions: self.core.extensions,
             page_defaults: Default::default(),
+            dev_templates: Default::default(),
         });
         add_urls(&engine);
 
@@ -175,23 +175,13 @@ fn links_to_this_machine(config: &mut RuniqueConfig) {
 fn warn_hsts_preload(config: &RuniqueConfig) {
     let hsts = &config.server.tls.strict_transport;
     if hsts.preload_misconfigured() {
-        tracing::warn!(
-            max_age = hsts.max_age_seconds,
-            include_subdomains = hsts.include_subdomains,
-            "{}",
-            crate::translation::t(
-                runique_i18n::keys::framework::build::log::HSTS_PRELOAD_SET_BUT_COMBO_INVALID
-            )
-        );
+        crate::log::builder::hsts_preload_ignored(hsts.max_age_seconds, hsts.include_subdomains);
     }
 }
 
 fn warn_debug_in_prod(config: &RuniqueConfig) {
     if config.debug && !config.dev {
-        tracing::warn!(
-            "{}",
-            t(runique_i18n::keys::framework::build::log::DEBUG_IN_PROD)
-        );
+        crate::log::builder::debug_in_prod();
     }
 }
 
@@ -214,22 +204,9 @@ fn complete_csp(config: &mut RuniqueConfig, admin_enabled: bool) {
 /// would read as it was meant.
 fn log_csp(csp: &SecurityPolicy) {
     for (directive, source) in csp.unusable_sources() {
-        tracing::warn!(
-            "{}",
-            tf(
-                runique_i18n::keys::framework::middleware::log::CSP_SOURCE_UNUSABLE,
-                &[directive, source]
-            )
-        );
+        crate::log::middleware::csp_source_unusable(directive, source);
     }
-    if let Some(level) = crate::log::log_level!(middleware.csp) {
-        crate::runique_log!(
-            level,
-            report_only = csp.report_only,
-            policy = %csp.to_header_value(Some("…")),
-            "{}", t(runique_i18n::keys::framework::middleware::log::CSP_ACTIVE)
-        );
-    }
+    crate::log::middleware::csp_active(csp.report_only, csp.to_header_value(Some("…")));
 }
 
 /// A multipart body streams to disk, each file held to `uploaded_file_mb` by

@@ -1,0 +1,16 @@
+{
+  "log": {
+    "csrf_header_required": "subprocess: write request without X-CSRF-Token refused",
+    "unreachable": "subprocess: upstream unreachable",
+    "not_owned": "subprocess: the port is held by a process Runique did not start, connection refused",
+    "timeout": "subprocess: upstream did not answer in time",
+    "body_too_large": "subprocess: request body over the limit",
+    "headers_dropped": "subprocess: client headers dropped, neither standard nor declared with accept_header",
+    "spawn_failed": "subprocess: could not start the upstream process",
+    "exited": "subprocess: upstream process exited",
+    "restarting": "subprocess: restarting the upstream process ({}/{}) in {}",
+    "gave_up": "subprocess: upstream process stopped for good, its routes answer 503",
+    "killed_at_stop": "subprocess: the upstream process did not stop within {}, killed",
+    "started": "subprocess: upstream process started"
+  }
+}

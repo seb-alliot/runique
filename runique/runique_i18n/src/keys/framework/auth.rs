@@ -11,6 +11,7 @@ pub mod label {
 pub mod log {
     pub const ACCOUNT_NOT_READ: &str = "framework.auth.log.account_not_read";
     pub const ADMIN_ACCOUNT_NOT_READ: &str = "framework.auth.log.admin_account_not_read";
+    pub const ADMIN_ACTION_REFUSED: &str = "framework.auth.log.admin_action_refused";
     pub const ADMIN_GATE_LOOKUP_FAILED_ACTION_REFUSED: &str =
         "framework.auth.log.admin_gate_lookup_failed_action_refused";
     pub const ADMIN_WRITE_REFUSED_DATABASE: &str =
@@ -29,6 +30,7 @@ pub mod log {
     pub const HASH_FAILED: &str = "framework.auth.log.hash_failed";
     pub const LOADING_ACCOUNT_RIGHTS_FAILED_NO_RIGHTS: &str =
         "framework.auth.log.loading_account_rights_failed_no_rights";
+    pub const LOGIN: &str = "framework.auth.log.login";
     pub const PASSWORD_INIT_CALLED_MULTIPLE_TIMES_INITIAL: &str =
         "framework.auth.log.password_init_called_multiple_times_initial";
     pub const PASSWORD_REHASH_FAILED: &str = "framework.auth.log.password_rehash_failed";

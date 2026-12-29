@@ -55,7 +55,9 @@ pub(crate) async fn memberships_view(
 
     let form = req.form::<ConfirmForm<user::Entity>>(form_names::GROUPS);
     let message = match ValidationForm::try_form(form, &req).await {
-        Err(_) => Err(t(runique_i18n::keys::framework::csrf::error::INVALID_OR_MISSING).into_owned()),
+        Err(_) => {
+            Err(t(runique_i18n::keys::framework::csrf::error::INVALID_OR_MISSING).into_owned())
+        }
         Ok(_) => match crate::admin::ticked_boxes::<i32, Vec<i32>>(&req, "g__") {
             None => Err(Refusal::new(RefusalReason::NoRight).message()),
             Some(groups) => set_memberships(&user, target, &groups, &req.engine.db)
@@ -63,7 +65,7 @@ pub(crate) async fn memberships_view(
                 .map_err(|e| match e {
                     DbErr::Custom(message) => message,
                     other => {
-                        tracing::error!(error = %other, "{}", crate::translation::t(runique_i18n::keys::admin::log::ACCOUNT_GROUPS_WRITE_FAILED));
+                        crate::log::admin::account_groups_write_failed(&other);
                         Refusal::new(RefusalReason::WriteFailed).message()
                     }
                 }),

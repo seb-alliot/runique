@@ -6,7 +6,6 @@ use std::collections::{BTreeSet, HashMap};
 use runique_i18n::keys::framework::build::error;
 use serde::Serialize;
 use tera::{ComponentInfo, Tera, Value};
-use tracing::Level;
 
 use super::{
     Page,
@@ -194,11 +193,7 @@ impl PageSheets {
         }
         if !missing.is_empty() {
             // Never silent: every admin page would load unstyled.
-            crate::runique_log!(
-                crate::log::log_level!(builder.statics).unwrap_or(Level::WARN),
-                sheets = ?missing,
-                "{}", crate::translation::t(runique_i18n::keys::admin::log::BOOT_STYLESHEETS_MISSING)
-            );
+            crate::log::builder::stylesheets_missing(&missing);
         }
         Ok(Self(all))
     }

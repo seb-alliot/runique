@@ -17,6 +17,7 @@ mod create_column;
 mod create_cycle_keys;
 mod create_enum_type;
 mod create_enum_value;
+mod create_extension;
 mod create_index;
 mod create_key;
 mod create_table;

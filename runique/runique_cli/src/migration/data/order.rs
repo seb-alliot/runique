@@ -3,6 +3,7 @@
 /// destroys data closes the migration. `down` runs the other way.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Order {
+    CreateExtensions,
     CreateEnumTypes,
     RenameEnumTypes,
     CreateEnumValues,

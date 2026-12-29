@@ -63,15 +63,19 @@ pub fn generate_schema(model: &ModelInput) -> TokenStream2 {
         /// which no single column can be) and the model it goes to: a relation of another model that goes back through one of
         /// them checks here, at compile time, that it goes back to itself.
         pub const BELONGS_TO: &[(&str, &str)] = &[#((#fk_columns, #fk_targets)),*];
-        pub fn schema() -> ::runique::schema::ModelSchema {
-            ::runique::schema::ModelSchema::new(stringify!(#name))
-                .table_name(#table)
-                #pk
-                #(#columns)*
-                #(#fks)*
-                #meta
-                .build()
-                .unwrap()
+        pub fn schema() -> &'static ::runique::schema::ModelSchema {
+            static SCHEMA: ::std::sync::LazyLock<::runique::schema::ModelSchema> =
+                ::std::sync::LazyLock::new(|| {
+                    ::runique::schema::ModelSchema::new(stringify!(#name))
+                        .table_name(#table)
+                        #pk
+                        #(#columns)*
+                        #(#fks)*
+                        #meta
+                        .build()
+                        .unwrap()
+                });
+            &SCHEMA
         }
     }
 }
@@ -94,9 +98,12 @@ fn generate_meta(model: &ModelInput) -> TokenStream2 {
         })
         .collect();
 
+    // With a condition, the columns are only unique among the rows that pass
+    // it: the schema says what is unique for all of them.
     let unique_together: Vec<TokenStream2> = meta
         .unique_together
         .iter()
+        .filter(|group| group.condition.is_empty())
         .map(|group| {
             let fields: Vec<String> = group.columns.iter().map(|f| f.to_string()).collect();
             quote! { .unique_together(vec![#(#fields.to_string()),*]) }

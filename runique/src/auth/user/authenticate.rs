@@ -12,8 +12,7 @@ use sea_orm::{
 use super::{RuniqueUser, model::Model};
 use crate::{
     aliases::ADb,
-    auth::permissions::{pull_groupes_db, rank::Rang},
-    log::TraceResult,
+    auth::permissions::{load_user_groups, rank::Rank},
     schema::pk_type::{Pk, copy_pk},
     search,
     security::password::{is_algorithm_current, on_blocking_thread, sign_in_dummy_hash, verify},
@@ -29,10 +28,8 @@ impl BuiltinUserEntity {
     pub async fn find_by_id(db: &ADb, id: Pk) -> Option<Model> {
         Self::lookup_by_id(db, id)
             .await
-            .trace(
-                crate::log::log_level!(db.query),
-                runique_i18n::keys::framework::auth::log::FIND_USER_BY_ID,
-            )
+            .inspect_err(|error| crate::log::db::user_not_read_by_id(error))
+            .ok()
             .flatten()
     }
 
@@ -48,10 +45,8 @@ impl BuiltinUserEntity {
         search!(Entity => Username eq username)
             .first(db)
             .await
-            .trace(
-                crate::log::log_level!(db.query),
-                runique_i18n::keys::framework::auth::log::FIND_USER_BY_USERNAME,
-            )
+            .inspect_err(|error| crate::log::db::user_not_read_by_username(error))
+            .ok()
             .flatten()
     }
 
@@ -60,10 +55,8 @@ impl BuiltinUserEntity {
         search!(Entity => Email eq email)
             .first(db)
             .await
-            .trace(
-                crate::log::log_level!(db.query),
-                runique_i18n::keys::framework::auth::log::FIND_USER_BY_EMAIL,
-            )
+            .inspect_err(|error| crate::log::db::user_not_read_by_email(error))
+            .ok()
             .flatten()
     }
 
@@ -211,7 +204,7 @@ async fn rehash_if_outdated(db: &ADb, mut user: Model, password: &str) -> Model 
     let rehashed = match on_blocking_thread(move || crate::security::password::hash(&typed)).await {
         Ok(rehashed) => rehashed,
         Err(e) => {
-            tracing::error!(user_id = %user.id, error = %e, "{}", crate::translation::t(runique_i18n::keys::framework::auth::log::PASSWORD_REHASH_FAILED));
+            crate::log::auth::password_rehash_failed(user.id, &e);
             return user;
         }
     };
@@ -225,9 +218,7 @@ async fn rehash_if_outdated(db: &ADb, mut user: Model, password: &str) -> Model 
     match replaced {
         Ok(result) if result.rows_affected == 1 => user.password = rehashed,
         Ok(_) => {}
-        Err(e) => {
-            tracing::error!(user_id = %user.id, error = %e, "{}", crate::translation::t(runique_i18n::keys::framework::auth::log::SAVING_REHASHED_PASSWORD_FAILED))
-        }
+        Err(e) => crate::log::auth::rehashed_password_not_saved(user.id, &e),
     }
     user
 }
@@ -238,10 +229,10 @@ async fn rehash_if_outdated(db: &ADb, mut user: Model, password: &str) -> Model 
 /// lookup only follows a right password.
 pub async fn authenticate_admin(db: &ADb, username: &str, password: &str) -> Option<Model> {
     let user = authenticate_user(db, username, password).await?;
-    if Rang::from(&user) > Rang::Lambda {
+    if Rank::from(&user) > Rank::Member {
         return Some(user);
     }
-    pull_groupes_db(db, copy_pk(&user.id))
+    load_user_groups(db, copy_pk(&user.id))
         .await
         .iter()
         .any(|g| g.is_staff)

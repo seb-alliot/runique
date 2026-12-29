@@ -136,15 +136,31 @@ impl MiddlewareStaging {
 
     /// Builds the full middleware stack and applies it to the router.
     ///
-    /// Every middleware is listed below with its fixed slot, in the order a
-    /// request goes through them. The stack is then checked (no two on the
-    /// same slot), sorted DESCENDING by slot (highest = most internal, applied
-    /// first via `.layer()`), and applied.
+    /// The stack is checked (no two on the same slot), sorted DESCENDING by
+    /// slot (highest = most internal, applied first via `.layer()`), and applied.
     pub(crate) fn apply_middleware(
         mut self,
         router: Router,
         engine: AEngine,
     ) -> Result<Router, BuildError> {
+        let mut entries = self.entries(&engine);
+
+        check_slots(&entries)?;
+        // Descending sort: highest slot → first `.layer()` → most internal.
+        // In Axum, last `.layer()` = outermost = first executed on the request.
+        entries.sort_by_key(|b| Reverse(b.slot));
+        log_stack(&entries);
+
+        // A `ShareRoute` under each middleware: without it, every level
+        // copies the whole stack below it on each request.
+        Ok(entries.into_iter().fold(router, |router, entry| {
+            (entry.apply)(router.layer(ShareRoute))
+        }))
+    }
+
+    /// Every middleware of the site with its fixed slot, in the order a
+    /// request goes through them.
+    fn entries(&mut self, engine: &AEngine) -> Vec<MiddlewareEntry> {
         let server = &engine.config.server;
         let dev = engine.config.dev;
         let mut entries = vec![
@@ -248,7 +264,7 @@ impl MiddlewareStaging {
                 dev_no_cache_middleware
             ));
         }
-        entries.push(self.session_entry(&engine));
+        entries.push(self.session_entry(engine));
         entries.push(session_upgrade_entry(server.session.signed_in_duration));
         // Reads the signed-in account from the DB, injects CurrentUser
         entries.push(MiddlewareEntry {
@@ -260,12 +276,11 @@ impl MiddlewareStaging {
         entries.push(with_engine!(SLOT_CSRF, "CSRF", engine, csrf_middleware));
         // After CSRF — injects the honeypot field name extension
         if server.security.anti_bot_field {
-            entries.push(with_engine!(
-                SLOT_ANTI_BOT,
-                "AntiBot",
-                engine,
-                anti_bot_middleware
-            ));
+            entries.push(MiddlewareEntry {
+                slot: SLOT_ANTI_BOT,
+                name: "AntiBot",
+                apply: Box::new(|r| r.layer(middleware::from_fn(anti_bot_middleware))),
+            });
         }
         // The developer's middlewares that read the session or the account
         entries.extend(custom_entry(
@@ -274,17 +289,7 @@ impl MiddlewareStaging {
             std::mem::take(&mut self.custom_after_session),
         ));
 
-        check_slots(&entries)?;
-        // Descending sort: highest slot → first `.layer()` → most internal.
-        // In Axum, last `.layer()` = outermost = first executed on the request.
-        entries.sort_by_key(|b| Reverse(b.slot));
-        log_stack(&entries);
-
-        // A `ShareRoute` under each middleware: without it, every level
-        // copies the whole stack below it on each request.
-        Ok(entries.into_iter().fold(router, |router, entry| {
-            (entry.apply)(router.layer(ShareRoute))
-        }))
+        entries
     }
 
     /// The session stores, created once before the engine: the database
@@ -394,15 +399,10 @@ fn check_slots(entries: &[MiddlewareEntry]) -> Result<(), BuildError> {
 }
 
 fn log_stack(entries: &[MiddlewareEntry]) {
-    if let Some(level) = crate::log::log_level!(builder.middleware) {
-        crate::runique_log!(
-            level,
-            count = entries.len(),
-            "{}",
-            crate::translation::t(runique_i18n::keys::framework::middleware::log::MIDDLEWARE_STACK)
-        );
+    if crate::log::log_level!(builder.middleware).is_some() {
+        crate::log::builder::middleware_stack(entries.len());
         for entry in entries {
-            crate::runique_log!(level, slot = entry.slot, name = %entry.name, "{}", crate::translation::t(runique_i18n::keys::framework::middleware::log::MIDDLEWARE_SLOT));
+            crate::log::builder::middleware_slot(entry.slot, entry.name);
         }
     }
 }

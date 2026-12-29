@@ -143,7 +143,7 @@ pub struct LogRecord<'a> {
     pub level: Level,
     /// Event target (usually the emitting module path).
     pub target: &'a str,
-    /// Source file the event was emitted from, if available.
+    /// Source file that asked for the event, if available.
     pub file: Option<&'a str>,
     /// Source line, if available.
     pub line: Option<u32>,
@@ -189,16 +189,30 @@ impl<S: Subscriber> Layer<S> for SinkLayer {
         let meta = event.metadata();
         let mut visitor = RecordVisitor::default();
         event.record(&mut visitor);
+        // The lines of Runique are all written in `log`: their last field,
+        // `at`, names the place that asked for them.
+        let caller = match visitor.fields.last() {
+            Some(("at", _)) if meta.target().starts_with("runique::log::") => visitor.fields.pop(),
+            _ => None,
+        };
+        let caller = caller.as_ref().and_then(|(_, at)| place(at));
         let record = LogRecord {
             level: *meta.level(),
             target: meta.target(),
-            file: meta.file(),
-            line: meta.line(),
+            file: caller.map(|(file, _)| file).or_else(|| meta.file()),
+            line: caller.map(|(_, line)| line).or_else(|| meta.line()),
             message: visitor.message,
             fields: visitor.fields,
         };
         self.0.log(&record);
     }
+}
+
+/// The file and the line of a `file:line:column`.
+fn place(caller: &str) -> Option<(&str, u32)> {
+    let (rest, _column) = caller.rsplit_once(':')?;
+    let (file, line) = rest.rsplit_once(':')?;
+    Some((file, line.parse().ok()?))
 }
 
 /// Collects an event's fields into owned strings, keeping `message` apart.

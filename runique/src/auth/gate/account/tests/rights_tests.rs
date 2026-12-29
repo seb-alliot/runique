@@ -50,7 +50,7 @@ fn column_ask(name: &str, mask: u8) -> ColumnGrant {
 fn column_held(name: &str, mask: u8) -> ColumnRight {
     let [can_read, can_create, can_update, ..] = ticks(mask);
     ColumnRight {
-        colonne: name.into(),
+        column_name: name.into(),
         can_read,
         can_create,
         can_update,
@@ -84,7 +84,7 @@ fn held(key: &str, table: u8, columns: Vec<ColumnRight>) -> Permission {
         can_delete: delete,
         can_update_own: update_own,
         can_delete_own: delete_own,
-        colonnes: columns,
+        columns,
     }
 }
 
@@ -258,7 +258,7 @@ fn the_table_and_its_columns_are_both_needed() {
 fn on_the_groups_only_the_admin_floor_rights_are_kept_to() {
     for mask in 0..128u8 {
         let t = table_rights(mask);
-        let grant = ask(resource_key::GROUPES, mask, vec![]);
+        let grant = ask(resource_key::GROUPS, mask, vec![]);
         assert_eq!(
             keeps_group_floor(&grant),
             !(t.read || t.update || t.delete),
@@ -268,7 +268,7 @@ fn on_the_groups_only_the_admin_floor_rights_are_kept_to() {
         assert!(keeps_group_floor(&elsewhere), "{mask:07b} on another table");
     }
     for right in ADMIN_GROUP_RIGHTS {
-        let mut grant = ask(resource_key::GROUPES, 0, vec![]);
+        let mut grant = ask(resource_key::GROUPS, 0, vec![]);
         match right {
             Crud::Create => grant.table.create = true,
             Crud::ReadOwn => grant.table.read_own = true,
@@ -293,9 +293,9 @@ async fn grid_count(db: &ADb, target: u8) -> u64 {
 #[tokio::test]
 async fn an_admin_is_never_given_read_update_or_delete_on_the_groups() {
     let db = groups_db(pk(32)).await;
-    let boss = as_rank(32, Rang::Dirigeant);
+    let boss = as_rank(32, Rank::Director);
     for right in [0b010, 0b1000, 0b10_0000] {
-        let grant = ask(resource_key::GROUPES, right, vec![]);
+        let grant = ask(resource_key::GROUPS, right, vec![]);
         assert!(
             set_admin_rights(&boss, pk(33), &[grant], &db)
                 .await
@@ -314,14 +314,14 @@ async fn an_admin_is_never_given_read_update_or_delete_on_the_groups() {
 // ── may_set ──────────────────────────────────────────────────────────────
 
 #[test]
-fn only_a_dirigeant_or_above_sets_the_grid_of_another_admin() {
-    let ranks = [Rang::Lambda, Rang::Admin, Rang::Dirigeant, Rang::Superuser];
+fn only_a_director_or_above_sets_the_grid_of_another_admin() {
+    let ranks = [Rank::Member, Rank::Admin, Rank::Director, Rank::Superuser];
     for actor_rank in ranks {
         for target_rank in ranks {
             for own in [false, true] {
                 let actor = as_rank(40, actor_rank);
                 let target = account(if own { 40 } else { 41 }, target_rank);
-                let expected = actor_rank >= Rang::Dirigeant && !own && target_rank == Rang::Admin;
+                let expected = actor_rank >= Rank::Director && !own && target_rank == Rank::Admin;
                 assert_eq!(
                     may_set(&actor, &target).is_ok(),
                     expected,
@@ -336,14 +336,14 @@ fn only_a_dirigeant_or_above_sets_the_grid_of_another_admin() {
 async fn a_grid_is_refused_to_the_wrong_actor_and_the_wrong_target_without_a_trace() {
     let db = groups_db(pk(32)).await;
     let grant = ask("notes", 0b10, vec![]);
-    let admin = as_rank(33, Rang::Admin);
+    let admin = as_rank(33, Rank::Admin);
     assert!(
         set_admin_rights(&admin, pk(33), std::slice::from_ref(&grant), &db)
             .await
             .is_err(),
         "an admin on himself"
     );
-    let boss = as_rank(32, Rang::Dirigeant);
+    let boss = as_rank(32, Rank::Director);
     for target in [30, 31, 32] {
         assert!(
             set_admin_rights(&boss, pk(target), std::slice::from_ref(&grant), &db)
@@ -352,9 +352,9 @@ async fn a_grid_is_refused_to_the_wrong_actor_and_the_wrong_target_without_a_tra
             "target {target} is not an admin"
         );
     }
-    let lambda = as_rank(31, Rang::Lambda);
+    let member = as_rank(31, Rank::Member);
     assert!(
-        set_admin_rights(&lambda, pk(33), std::slice::from_ref(&grant), &db)
+        set_admin_rights(&member, pk(33), std::slice::from_ref(&grant), &db)
             .await
             .is_err()
     );
@@ -365,7 +365,7 @@ async fn a_grid_is_refused_to_the_wrong_actor_and_the_wrong_target_without_a_tra
         .await
         .unwrap();
     assert_eq!(grid_count(&db, 33).await, 1);
-    let su = as_rank(30, Rang::Superuser);
+    let su = as_rank(30, Rank::Superuser);
     set_admin_rights(&su, pk(33), &[], &db).await.unwrap();
     assert_eq!(grid_count(&db, 33).await, 0, "the superuser sets it too");
 }
@@ -374,7 +374,7 @@ async fn a_grid_is_refused_to_the_wrong_actor_and_the_wrong_target_without_a_tra
 #[tokio::test]
 async fn a_grid_larger_than_one_insert_is_stored_whole() {
     let db = groups_db(pk(32)).await;
-    let boss = as_rank(32, Rang::Dirigeant);
+    let boss = as_rank(32, Rank::Director);
     // The table's row, then its columns: exactly one insert, then one more.
     for columns in [
         crate::auth::history::ROWS_PER_INSERT - 1,
@@ -417,10 +417,13 @@ fn a_holder_gets_a_row_per_table_right_and_per_ticked_column() {
         4,
         "the table's row and three columns, nothing for `ghost`"
     );
-    let keys: Vec<_> = rows.iter().map(|r| r.colonne.clone().unwrap()).collect();
+    let keys: Vec<_> = rows
+        .iter()
+        .map(|r| r.column_name.clone().unwrap())
+        .collect();
     assert_eq!(keys, ["", "r", "c", "u"]);
     for row in &rows {
-        assert_eq!(row.groupe_id, Set(Some(5)));
+        assert_eq!(row.group_id, Set(Some(5)));
         assert_eq!(row.user_id, Set(None));
         assert_eq!(row.resource_key, Set("notes".to_string()));
     }
@@ -448,7 +451,7 @@ fn the_rows_belong_to_the_account_when_the_holder_is_one() {
     let rows = grant_rows(&mixed_grants(), None, Some(pk(33)));
     assert_eq!(rows.len(), 4);
     for row in &rows {
-        assert_eq!(row.groupe_id, Set(None));
+        assert_eq!(row.group_id, Set(None));
         assert_eq!(row.user_id, Set(Some(pk(33))));
     }
 }
@@ -457,7 +460,7 @@ fn the_rows_belong_to_the_account_when_the_holder_is_one() {
 
 async fn group_grid_rows(db: &ADb) -> Vec<group_rights::Model> {
     group_rights::Entity::find()
-        .filter(group_rights::Column::GroupeId.eq(1))
+        .filter(group_rights::Column::GroupId.eq(1))
         .order_by_asc(group_rights::Column::Id)
         .all(db)
         .await
@@ -465,9 +468,9 @@ async fn group_grid_rows(db: &ADb) -> Vec<group_rights::Model> {
 }
 
 #[tokio::test]
-async fn a_dirigeant_writes_a_groups_grid_and_replaces_it_whole() {
+async fn a_director_writes_a_groups_grid_and_replaces_it_whole() {
     let db = groups_db(pk(33)).await;
-    let boss = as_rank(32, Rang::Dirigeant);
+    let boss = as_rank(32, Rank::Director);
     set_group_rights(&boss, 1, &mixed_grants(), &db)
         .await
         .unwrap();
@@ -476,7 +479,7 @@ async fn a_dirigeant_writes_a_groups_grid_and_replaces_it_whole() {
     assert_eq!(rows.len(), 4);
     assert!(
         rows.iter()
-            .all(|r| r.groupe_id == Some(1) && r.user_id.is_none())
+            .all(|r| r.group_id == Some(1) && r.user_id.is_none())
     );
     assert_eq!(
         describe(&from_rows(&rows)),
@@ -496,7 +499,7 @@ async fn a_dirigeant_writes_a_groups_grid_and_replaces_it_whole() {
 #[tokio::test]
 async fn the_superuser_sets_a_group_and_a_missing_group_is_refused() {
     let db = groups_db(pk(33)).await;
-    let su = as_rank(30, Rang::Superuser);
+    let su = as_rank(30, Rank::Superuser);
     set_group_rights(&su, 1, &mixed_grants(), &db)
         .await
         .unwrap();
@@ -516,7 +519,7 @@ async fn the_superuser_sets_a_group_and_a_missing_group_is_refused() {
 #[tokio::test]
 async fn the_framework_tables_are_never_given_to_a_group() {
     let db = groups_db(pk(33)).await;
-    let boss = as_rank(32, Rang::Dirigeant);
+    let boss = as_rank(32, Rank::Director);
     for key in resource_key::FRAMEWORK_KEYS {
         let grants = [ask(key, 0b10, vec![])];
         assert!(
@@ -533,15 +536,15 @@ async fn the_framework_tables_are_never_given_to_a_group() {
 }
 
 fn delegated_admin(own_groups_right: bool) -> CurrentUser {
-    let mut admin = as_rank(33, Rang::Admin);
+    let mut admin = as_rank(33, Rank::Admin);
     let mut notes = Permission::zeroed("notes".into());
     notes.can_read = true;
-    notes.colonnes = vec![column_held("title", 0b001)];
-    admin.droits = vec![notes];
+    notes.columns = vec![column_held("title", 0b001)];
+    admin.rights = vec![notes];
     if own_groups_right {
-        let mut groups = Permission::zeroed(resource_key::GROUPES.into());
+        let mut groups = Permission::zeroed(resource_key::GROUPS.into());
         groups.can_update_own = true;
-        admin.droits.push(groups);
+        admin.rights.push(groups);
     }
     admin
 }
@@ -589,7 +592,7 @@ async fn an_admin_sets_neither_another_ones_group_nor_one_without_the_groups_rig
         set_group_rights(&admin, 1, std::slice::from_ref(&within), &db)
             .await
             .is_err(),
-        "the group answers to the dirigeant"
+        "the group answers to the director"
     );
     assert!(group_grid_rows(&db).await.is_empty());
 
@@ -601,20 +604,20 @@ async fn an_admin_sets_neither_another_ones_group_nor_one_without_the_groups_rig
             .is_err(),
         "no update right on the groups"
     );
-    let lambda = as_rank(31, Rang::Lambda);
+    let member = as_rank(31, Rank::Member);
     assert!(
-        set_group_rights(&lambda, 1, std::slice::from_ref(&within), &db)
+        set_group_rights(&member, 1, std::slice::from_ref(&within), &db)
             .await
             .is_err()
     );
     assert!(group_grid_rows(&db).await.is_empty());
 }
 
-/// Only an admin is held to his own grid: a dirigeant gives what he likes.
+/// Only an admin is held to his own grid: a director gives what he likes.
 #[tokio::test]
-async fn a_dirigeant_is_not_held_to_a_grid() {
+async fn a_director_is_not_held_to_a_grid() {
     let db = groups_db(pk(33)).await;
-    let boss = as_rank(32, Rang::Dirigeant);
+    let boss = as_rank(32, Rank::Director);
     let grants = [ask("blog", 0b111_1111, vec![column_ask("title", 0b111)])];
     set_group_rights(&boss, 1, &grants, &db).await.unwrap();
     assert_eq!(group_grid_rows(&db).await.len(), 2);

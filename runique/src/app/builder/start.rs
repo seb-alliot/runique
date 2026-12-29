@@ -63,34 +63,15 @@ pub(super) fn load_project_locales(wanted: Option<&str>) -> Result<Vec<Lang>, Bu
                 .iter()
                 .map(|(subject, count)| format!("{subject}: {count}"))
                 .collect();
-            tracing::warn!(
-                "{}",
-                tf(
-                    build::log::LOCALES_MISSING,
-                    &[
-                        language.code.clone(),
-                        total.to_string(),
-                        subjects.join(", ")
-                    ]
-                )
-            );
+            crate::log::builder::translations_missing(&language.code, total, subjects.join(", "));
         }
         if !language.unknown.is_empty() {
-            tracing::warn!(
-                "{}",
-                tf(
-                    build::log::LOCALES_UNKNOWN,
-                    &[language.code.clone(), language.unknown.join(", ")]
-                )
-            );
+            crate::log::builder::translations_unknown(&language.code, language.unknown.join(", "));
         }
         if !language.mismatched.is_empty() {
-            tracing::warn!(
-                "{}",
-                tf(
-                    build::log::LOCALES_PLACEHOLDERS,
-                    &[language.code.clone(), language.mismatched.join(", ")]
-                )
+            crate::log::builder::translations_with_other_parameters(
+                &language.code,
+                language.mismatched.join(", "),
             );
         }
     }

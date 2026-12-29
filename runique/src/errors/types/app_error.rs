@@ -8,7 +8,6 @@ use axum::{
 };
 use sea_orm::DbErr;
 use tera::Tera;
-use tracing::error;
 
 use crate::errors::debug::error_context::ErrorContext;
 use crate::impl_from_error;
@@ -33,10 +32,7 @@ impl AppError {
         templates_dirs: &[String],
     ) -> Box<Self> {
         // Log the detailed error in the console
-        error!(
-            template = route,
-            error = ?e,
-            "{}", crate::translation::t(runique_i18n::keys::framework::debug::log::TEMPLATE_RENDERING_ERROR));
+        crate::log::errors::template_rendering_error(route, &e);
 
         Box::new(Self {
             context: ErrorContext::from_tera_error(&e, route, tera, templates_dirs),
@@ -57,17 +53,12 @@ impl IntoResponse for AppError {
 
         // A 4xx is the client's doing: logged at ERROR, a bot probing unknown
         // URLs would flood the log of a healthy server.
-        let level = if status.is_server_error() {
-            tracing::Level::ERROR
+        let (error_type, message) = (&self.context.error_type, &self.context.message);
+        if status.is_server_error() {
+            crate::log::errors::server_error(status.as_u16(), error_type, message);
         } else {
-            tracing::Level::INFO
-        };
-        crate::runique_log!(
-            level,
-            status = status.as_u16(),
-            error_type = ?self.context.error_type,
-            message = %self.context.message,
-            "{}", crate::translation::t(runique_i18n::keys::framework::debug::log::APPERROR_OCCURRED));
+            crate::log::errors::client_error(status.as_u16(), error_type, message);
+        }
 
         let mut res = status.into_response();
         //  Insert ErrorContext so that the middleware can retrieve it

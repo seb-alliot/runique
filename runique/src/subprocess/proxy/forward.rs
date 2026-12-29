@@ -20,7 +20,6 @@ use hyper_util::{
 };
 use tokio::net::TcpStream;
 use tower::Service;
-use tracing::Level;
 
 use super::{
     headers::{RUNIQUE_PREFIX, sanitize_request_headers, sanitize_response_headers, set_identity},
@@ -50,7 +49,7 @@ pub(in crate::subprocess) struct NotOwned;
 impl fmt::Display for NotOwned {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&t(
-            runique_i18n::keys::framework::middleware::log::SUBPROCESS_NOT_OWNED,
+            runique_i18n::keys::framework::subprocess::log::NOT_OWNED,
         ))
     }
 }
@@ -158,29 +157,28 @@ impl Upstream {
             return StatusCode::BAD_REQUEST.into_response();
         };
 
-        let user = req.extensions().get::<CurrentUser>().cloned();
-        let client_ip = req.extensions().get::<ClientIp>().map(|ip| ip.0);
         let websocket = self
             .websockets
             .then(|| websocket::Opening::asked_by(&mut req))
             .flatten();
-        let dropped = sanitize_request_headers(req.headers_mut(), &self.accepted_headers);
+        let (mut parts, body) = req.into_parts();
+        let dropped = sanitize_request_headers(&mut parts.headers, &self.accepted_headers);
         if !dropped.is_empty() {
-            crate::runique_log!(
-                Level::DEBUG,
-                path = %path,
-                headers = %dropped.join(", "),
-                "{}", t(runique_i18n::keys::framework::middleware::log::SUBPROCESS_HEADERS_DROPPED)
-            );
+            crate::log::subprocess::headers_dropped(&path, dropped.join(", "));
         }
-        set_identity(req.headers_mut(), user.as_ref(), client_ip, &self.secret);
+        set_identity(
+            &mut parts.headers,
+            parts.extensions.get::<CurrentUser>(),
+            parts.extensions.get::<ClientIp>().map(|ip| ip.0),
+            &self.secret,
+        );
         if let Some(websocket) = &websocket {
-            websocket.ask(req.headers_mut());
+            websocket.ask(&mut parts.headers);
         }
 
-        *req.uri_mut() = uri;
-        *req.version_mut() = Version::HTTP_11;
-        let req = req.map(|body| Body::new(Limited::new(body, body_limit)));
+        parts.uri = uri;
+        parts.version = Version::HTTP_11;
+        let req = Request::from_parts(parts, Body::new(Limited::new(body, body_limit)));
 
         match tokio::time::timeout(self.timeout, self.client.request(req)).await {
             Ok(Ok(mut response)) => {
@@ -203,28 +201,15 @@ impl Upstream {
             }
             Ok(Err(error)) if caused_by::<LengthLimitError>(&error) => body_too_large(&path),
             Ok(Err(error)) if caused_by::<NotOwned>(&error) => {
-                crate::runique_log!(
-                    Level::ERROR,
-                    path = %path,
-                    "{}", t(runique_i18n::keys::framework::middleware::log::SUBPROCESS_NOT_OWNED)
-                );
+                crate::log::subprocess::not_owned(&path);
                 StatusCode::BAD_GATEWAY.into_response()
             }
             Ok(Err(error)) => {
-                crate::runique_log!(
-                    crate::log::log_level!(subprocess.upstream).unwrap_or(Level::WARN),
-                    path = %path,
-                    error = %error,
-                    "{}", t(runique_i18n::keys::framework::middleware::log::SUBPROCESS_UNREACHABLE)
-                );
+                crate::log::subprocess::unreachable(&path, &error);
                 StatusCode::BAD_GATEWAY.into_response()
             }
             Err(_) => {
-                crate::runique_log!(
-                    crate::log::log_level!(subprocess.upstream).unwrap_or(Level::WARN),
-                    path = %path,
-                    "{}", t(runique_i18n::keys::framework::middleware::log::SUBPROCESS_TIMEOUT)
-                );
+                crate::log::subprocess::timeout(&path);
                 StatusCode::GATEWAY_TIMEOUT.into_response()
             }
         }
@@ -261,11 +246,7 @@ fn csrf_refusal(req: &Request<Body>, exempt: bool) -> Option<Response> {
     if checked {
         return None;
     }
-    crate::runique_log!(
-        crate::log::log_level!(subprocess.refused).unwrap_or(Level::WARN),
-        path = %req.uri().path(),
-        "{}", t(runique_i18n::keys::framework::middleware::log::SUBPROCESS_CSRF_HEADER_REQUIRED)
-    );
+    crate::log::subprocess::csrf_header_required(req.uri().path());
     Some(
         (
             StatusCode::FORBIDDEN,
@@ -276,11 +257,7 @@ fn csrf_refusal(req: &Request<Body>, exempt: bool) -> Option<Response> {
 }
 
 fn body_too_large(path: &str) -> Response {
-    crate::runique_log!(
-        crate::log::log_level!(subprocess.refused).unwrap_or(Level::WARN),
-        path = %path,
-        "{}", t(runique_i18n::keys::framework::middleware::log::SUBPROCESS_BODY_TOO_LARGE)
-    );
+    crate::log::subprocess::body_too_large(path);
     too_large(t(runique_i18n::keys::framework::forms::error::BODY_TOO_LARGE).to_string())
 }
 

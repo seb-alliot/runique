@@ -12,7 +12,7 @@ use axum::{
     response::Response,
 };
 use tera::Tera;
-use tracing::{Level, Span, error, instrument};
+use tracing::{Span, instrument};
 use tracing_futures::Instrument;
 
 use super::render::{render_debug_error_from_context, render_status_page};
@@ -27,12 +27,6 @@ use crate::{
     security::csrf::CsrfToken,
     translation::t,
 };
-
-/// Level for non-critical HTTP error diagnostics (status/path of handled errors).
-/// `None` (disabled) by default; opt-in observability via `errors.http`.
-fn errors_http_level() -> Option<Level> {
-    crate::log::log_level!(errors.http)
-}
 
 /// A header whose name holds one of these is left off the debug page: such a
 /// page ends up in screenshots, shared screens and issues. `auth` also covers
@@ -97,20 +91,18 @@ pub async fn error_handler_middleware(
     request: Request<Body>,
     next: Next,
 ) -> Response {
-    let Some(level) = crate::log::log_level!(errors.request) else {
+    if crate::log::log_level!(errors.request).is_none() {
         return answer(engine, request, next).await;
-    };
+    }
     let method = request.method().clone();
     let path = redact_sensitive_path(request.uri().path());
     let started = Instant::now();
     let response = answer(engine, request, next).await;
-    crate::runique_log!(
-        level,
-        method = %method,
-        path = %path,
-        status = response.status().as_u16(),
-        duration_ms = crate::log::millis(started.elapsed()),
-        "{}", t(runique_i18n::keys::framework::http::log::REQUEST_ANSWERED)
+    crate::log::errors::request_answered(
+        &method,
+        &path,
+        response.status().as_u16(),
+        crate::log::millis(started.elapsed()),
     );
     response
 }
@@ -120,12 +112,13 @@ async fn answer(engine: AEngine, request: Request<Body>, next: Next) -> Response
     let (tera, config) = (engine.tera.clone(), engine.config.clone());
     // --- Collect request info ---
     let csrf_token: Option<String> = request.extensions().get::<CsrfToken>().map(|t| t.0.clone());
-    // Kept as received: only an error page turns them into a snapshot.
-    let (method, uri, headers) = (
-        request.method().clone(),
-        request.uri().clone(),
-        request.headers().clone(),
-    );
+    // Kept as received: only an error page turns them into a snapshot, and
+    // only the debug page shows the headers.
+    let (method, uri) = (request.method().clone(), request.uri().clone());
+    let headers = match config.debug {
+        true => request.headers().clone(),
+        false => HeaderMap::new(),
+    };
 
     // --- Execute request within tracing span ---
     let span = Span::current();
@@ -160,64 +153,44 @@ async fn answer(engine: AEngine, request: Request<Body>, next: Next) -> Response
         return response;
     }
 
-    // --- Error handling ---
-    if status.is_server_error()
+    let replaced = status.is_server_error()
         || status == StatusCode::NOT_FOUND
         || status == StatusCode::TOO_MANY_REQUESTS
-        || framework_bad_request
-    {
-        // 429: direct rendering, no debug page. The wait the limiter advertised
-        // stays on the page: this replacement would otherwise drop it.
-        if status == StatusCode::TOO_MANY_REQUESTS {
-            let retry_after = response.headers().get(RETRY_AFTER).cloned();
-            let mut page = render_status_page(&tera, &config, csrf_token, status, None);
-            if let Some(value) = retry_after {
-                page.headers_mut().insert(RETRY_AFTER, value);
-            }
-            return page;
-        }
-
-        // 503: capacity/overload — direct rendering with Retry-After, no debug page
-        if status == StatusCode::SERVICE_UNAVAILABLE {
-            let mut page = render_status_page(&tera, &config, csrf_token, status, None);
-            page.headers_mut().insert(
-                RETRY_AFTER,
-                HeaderValue::from(SERVICE_UNAVAILABLE_RETRY_AFTER_SECS),
-            );
-            return page;
-        }
-
-        let error_ctx = build_error_context(
-            &response,
-            &snapshot_of(&method, &uri, &headers),
-            &tera,
-            debug_templates_dirs(&config),
-        );
-
-        // --- Render according to debug or production mode ---
-        if config.debug {
-            return render_debug_error_from_context(&tera, &config, &error_ctx, csrf_token);
-        } else {
-            return match error_ctx.error_type {
-                ErrorType::NotFound => {
-                    render_status_page(&tera, &config, csrf_token, StatusCode::NOT_FOUND, None)
-                }
-                ErrorType::BadRequest => {
-                    render_status_page(&tera, &config, csrf_token, StatusCode::BAD_REQUEST, None)
-                }
-                _ => render_status_page(
-                    &tera,
-                    &config,
-                    csrf_token,
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    None,
-                ),
-            };
-        }
+        || framework_bad_request;
+    if !replaced {
+        return response;
     }
 
-    // --- No error: return normal response ---
-    response
+    // 429 and 503: direct rendering, no debug page. The wait the limiter
+    // advertised stays on the page: this replacement would otherwise drop it.
+    let retry_after = match status {
+        StatusCode::TOO_MANY_REQUESTS => response.headers().get(RETRY_AFTER).cloned(),
+        StatusCode::SERVICE_UNAVAILABLE => {
+            Some(HeaderValue::from(SERVICE_UNAVAILABLE_RETRY_AFTER_SECS))
+        }
+        _ => {
+            let error_ctx = build_error_context(
+                &response,
+                &snapshot_of(&method, &uri, &headers),
+                &tera,
+                debug_templates_dirs(&config),
+            );
+            if config.debug {
+                return render_debug_error_from_context(&tera, &config, &error_ctx, csrf_token);
+            }
+            let shown = match error_ctx.error_type {
+                ErrorType::NotFound => StatusCode::NOT_FOUND,
+                ErrorType::BadRequest => StatusCode::BAD_REQUEST,
+                _ => StatusCode::INTERNAL_SERVER_ERROR,
+            };
+            return render_status_page(&tera, &config, csrf_token, shown, None);
+        }
+    };
+    let mut page = render_status_page(&tera, &config, csrf_token, status, None);
+    if let Some(wait) = retry_after {
+        page.headers_mut().insert(RETRY_AFTER, wait);
+    }
+    page
 }
 
 /// `application/json`, or a format built on it (`application/problem+json`).
@@ -245,14 +218,11 @@ fn build_error_context(
         .map(|err| (**err).clone());
 
     if let Some(ctx) = error_context_from_app {
-        if let Some(level) = errors_http_level() {
-            crate::runique_log!(
-                level,
-                method = %request_snapshot.method,
-                path = %request_snapshot.path,
-                error_type = ?ctx.error_type,
-                "{}", crate::translation::t(runique_i18n::keys::framework::debug::log::ERROR_FULL_CONTEXT));
-        }
+        crate::log::errors::error_with_context(
+            &request_snapshot.method,
+            &request_snapshot.path,
+            &ctx.error_type,
+        );
 
         let mut ctx = (*ctx).clone();
         if ctx.request_info.is_none() {
@@ -294,21 +264,18 @@ pub(super) fn log_runique_error(err: &RuniqueError, request_snapshot: &RequestSn
         | RuniqueError::Template { .. }
         | RuniqueError::Custom { .. }
         | RuniqueError::Build(_) => {
-            error!(
-                method = %request_snapshot.method,
-                path = %request_snapshot.path,
-                error = %err,
-                "{}", crate::translation::t(runique_i18n::keys::framework::debug::log::CRITICAL_ERROR_OCCURRED));
+            crate::log::errors::critical_error(
+                &request_snapshot.method,
+                &request_snapshot.path,
+                err,
+            );
         }
         RuniqueError::Validation(_) | RuniqueError::Forbidden | RuniqueError::NotFound => {
-            if let Some(level) = errors_http_level() {
-                crate::runique_log!(
-                    level,
-                    method = %request_snapshot.method,
-                    path = %request_snapshot.path,
-                    error = %err,
-                    "{}", crate::translation::t(runique_i18n::keys::framework::debug::log::HANDLED_ERROR));
-            }
+            crate::log::errors::handled_error(
+                &request_snapshot.method,
+                &request_snapshot.path,
+                err,
+            );
         }
     }
 }

@@ -1,6 +1,6 @@
 // Tests pour allowed_hosts middleware
 
-use axum::http::{HeaderMap, StatusCode, header};
+use axum::http::{HeaderMap, StatusCode, Uri, header};
 use runique::config::server::domains::HostPolicy;
 
 #[test]
@@ -95,11 +95,11 @@ fn test_validate_ok_and_error() {
     let validator = HostPolicy::new(vec!["localhost".to_string()], false);
     let mut headers = HeaderMap::new();
     headers.insert(header::HOST, "localhost".parse().unwrap());
-    assert!(validator.validate(&headers).is_ok());
+    assert!(validator.validate(&headers, &Uri::default()).is_ok());
 
     let mut headers = HeaderMap::new();
     headers.insert(header::HOST, "evil.com".parse().unwrap());
-    let res = validator.validate(&headers);
+    let res = validator.validate(&headers, &Uri::default());
     assert!(res.is_err());
     if let Err((status, msg)) = res {
         assert_eq!(status, StatusCode::BAD_REQUEST);
@@ -111,7 +111,7 @@ fn test_validate_ok_and_error() {
 fn test_validate_no_host_header() {
     let validator = HostPolicy::new(vec!["localhost".to_string()], true);
     let headers = HeaderMap::new();
-    let res = validator.validate(&headers);
+    let res = validator.validate(&headers, &Uri::default());
     assert!(res.is_err());
     if let Err((status, _msg)) = res {
         assert_eq!(status, StatusCode::BAD_REQUEST);
@@ -119,11 +119,15 @@ fn test_validate_no_host_header() {
 }
 
 #[test]
-fn test_make_error_message() {
-    // make_error_message retourne la traduction middleware.bad_request ("Bad Request")
+fn test_refusal_message_names_no_host() {
+    // validate répond la traduction middleware.bad_request ("Bad Request")
     // sans exposer l'hôte reçu (protection contre l'énumération d'hôtes)
     let validator = HostPolicy::new(vec!["localhost".to_string()], true);
-    let msg = validator.validate(&HeaderMap::new()).err().unwrap().1;
+    let msg = validator
+        .validate(&HeaderMap::new(), &Uri::default())
+        .err()
+        .unwrap()
+        .1;
     assert!(msg.contains("Bad Request"));
 }
 

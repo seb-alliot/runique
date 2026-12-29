@@ -8,7 +8,6 @@ use tower_sessions::Session;
 use crate::{
     aliases::Messages,
     flash::{constants::FLASH_KEY, message::FlashMessage},
-    log::TraceResult,
 };
 
 #[derive(Clone, Debug)]
@@ -39,10 +38,8 @@ impl Message {
         self.session
             .get::<Messages>(FLASH_KEY)
             .await
-            .trace(
-                crate::log::log_level!(session.store),
-                runique_i18n::keys::framework::session::log::READ_FLASH,
-            )
+            .inspect_err(|error| crate::log::session::flash_not_read(error))
+            .ok()
             .flatten()
             .unwrap_or_default()
     }
@@ -51,10 +48,11 @@ impl Message {
         let mut messages = self.stored().await;
 
         messages.push(msg);
-        self.session.insert(FLASH_KEY, messages).await.trace(
-            crate::log::log_level!(session.store),
-            runique_i18n::keys::framework::session::log::FLASH_INSERT,
-        );
+        self.session
+            .insert(FLASH_KEY, messages)
+            .await
+            .inspect_err(|error| crate::log::session::flash_not_kept(error))
+            .ok();
     }
 
     pub async fn success(&self, msg: impl Into<String>) {
@@ -73,10 +71,11 @@ impl Message {
         let messages = self.stored().await;
 
         // Deletes after reading for “flash” effect
-        self.session.remove::<Messages>(FLASH_KEY).await.trace(
-            crate::log::log_level!(session.store),
-            runique_i18n::keys::framework::session::log::FLASH_REMOVE,
-        );
+        self.session
+            .remove::<Messages>(FLASH_KEY)
+            .await
+            .inspect_err(|error| crate::log::session::flash_not_removed(error))
+            .ok();
         messages
     }
 }

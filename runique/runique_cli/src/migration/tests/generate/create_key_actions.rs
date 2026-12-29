@@ -10,6 +10,7 @@ fn fk_schema(table: &str, fk: ParsedFk) -> ParsedSchema {
         columns: vec![],
         foreign_keys: vec![fk],
         indexes: vec![],
+        ..ParsedSchema::default()
     }
 }
 

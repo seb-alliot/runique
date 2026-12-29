@@ -31,7 +31,9 @@
     "flash_insert": "フラッシュメッセージをセッションに追加",
     "flash_remove": "フラッシュメッセージをセッションから削除",
     "close_session_inactive_account": "削除または無効になったアカウント、または古くなったセッションを閉じる",
-    "close_session_cannot_sign_in": "サインインできなくなったアカウントのセッションを閉じる"
+    "close_session_cannot_sign_in": "サインインできなくなったアカウントのセッションを閉じる",
+    "session_id_unavailable": "保存後にセッション ID を取得できません — セッションはデータベースに保存されません",
+    "cycle_session_id": "セッション ID の更新（セッション固定攻撃への対策）"
   },
   "error": {
     "encrypt_failed": "セッションデータを暗号化できませんでした",

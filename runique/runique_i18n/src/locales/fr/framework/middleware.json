@@ -15,25 +15,9 @@
     "honeypot_field_name_insert_into_session": "échec de l'écriture du nom du champ pot de miel dans la session",
     "open_redirect_blocked": "redirection ouverte bloquée",
     "rate_limited": "limite de requêtes atteinte",
-    "subprocess_csrf_header_required": "subprocess : requête d'écriture sans X-CSRF-Token refusée",
-    "subprocess_unreachable": "subprocess : serveur amont injoignable",
-    "subprocess_not_owned": "subprocess : le port est tenu par un processus que Runique n'a pas lancé, connexion refusée",
-    "subprocess_timeout": "subprocess : le serveur amont n'a pas répondu à temps",
-    "subprocess_body_too_large": "subprocess : corps de requête au-delà de la limite",
-    "subprocess_headers_dropped": "subprocess : en-têtes du client supprimés, ni standard ni déclarés par accept_header",
-    "subprocess_spawn_failed": "subprocess : impossible de lancer le processus amont",
-    "subprocess_exited": "subprocess : le processus amont s'est arrêté",
-    "subprocess_restarting": "subprocess : relance du processus amont ({}/{}) dans {}",
-    "subprocess_gave_up": "subprocess : processus amont arrêté définitivement, ses routes répondent 503",
-    "subprocess_killed_at_stop": "subprocess : le processus amont ne s'est pas arrêté en {}, il a été tué",
     "csp_active": "Content-Security-Policy appliquée",
     "csp_source_unusable": "CSP : dans {}, les navigateurs liront mal la source « {} ». Les mots-clés s'écrivent entre guillemets simples ('self'), et chaque source est donnée séparément.",
     "cors_active": "CORS activé",
-    "cors_origin_refused": "CORS : origine non autorisée",
-    "subprocess_started": "subprocess : processus amont lancé"
-  },
-  "label": {
-    "no_host": "<aucun hôte>",
-    "invalid_host_header": "<en-tête Host invalide>"
+    "cors_origin_refused": "CORS : origine non autorisée"
   }
 }

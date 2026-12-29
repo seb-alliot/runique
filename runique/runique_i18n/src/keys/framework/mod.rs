@@ -13,3 +13,4 @@ pub mod reset;
 pub mod runique_test;
 pub mod server;
 pub mod session;
+pub mod subprocess;

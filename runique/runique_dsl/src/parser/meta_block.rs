@@ -1,4 +1,4 @@
-//! `meta: { ordering:, unique_together:, indexes:, verbose_name:, ... }`
+//! `meta: { ordering:, unique_together:, indexes:, extensions:, verbose_name:, ... }`
 //! block parsing.
 use runique_i18n::keys::crates::dsl::error;
 use syn::{
@@ -6,38 +6,37 @@ use syn::{
     parse::{Parse, ParseStream},
 };
 
-use super::sql_identifier::validate_index_name;
+use super::{sql_identifier::validate_extension_name, table_index::parse_index_list};
 use crate::{
     ast::{IndexGroup, MetaDef},
     message::say,
 };
 
-/// A `[(col, col), (col, col), ...]` list, as used by both `unique_together`
-/// and `indexes`: same shape, parsed once here instead of twice. A group may
-/// name its index: `(col, col) as "name"`.
-fn parse_index_group_list(input: ParseStream) -> Result<Vec<IndexGroup>> {
+/// `["unaccent", "uuid-ossp"]`.
+fn parse_extensions(input: ParseStream) -> Result<Vec<String>> {
     let content;
     syn::bracketed!(content in input);
-    let mut groups = Vec::new();
+    let mut names = Vec::new();
     while !content.is_empty() {
-        let tuple_content;
-        syn::parenthesized!(tuple_content in content);
-        let mut columns = Vec::new();
-        while !tuple_content.is_empty() {
-            columns.push(tuple_content.parse::<Ident>()?);
-            let _ = tuple_content.parse::<Token![,]>();
-        }
-        let mut name = None;
-        if content.peek(Token![as]) {
-            content.parse::<Token![as]>()?;
-            let given: LitStr = content.parse()?;
-            validate_index_name(&given)?;
-            name = Some(given.value());
-        }
-        groups.push(IndexGroup { columns, name });
+        let name: LitStr = content.parse()?;
+        validate_extension_name(&name)?;
+        names.push(name.value());
         let _ = content.parse::<Token![,]>();
     }
-    Ok(groups)
+    Ok(names)
+}
+
+/// `unique_together: [...]`. The indexes `using` makes are never unique.
+fn parse_unique_together(input: ParseStream) -> Result<Vec<IndexGroup>> {
+    let place = input.span();
+    let groups = parse_index_list(input)?;
+    match groups.iter().find_map(|group| group.method.as_ref()) {
+        Some(method) => Err(syn::Error::new(
+            place,
+            say(error::INDEX_METHOD_UNIQUE, &[&method.word()]),
+        )),
+        None => Ok(groups),
+    }
 }
 
 impl Parse for MetaDef {
@@ -47,6 +46,7 @@ impl Parse for MetaDef {
         let mut verbose_name = None;
         let mut verbose_name_plural = None;
         let mut indexes = Vec::new();
+        let mut extensions = Vec::new();
         let mut owner = None;
         let mut label = None;
         let mut managed = true;
@@ -70,7 +70,7 @@ impl Parse for MetaDef {
                         let _ = content.parse::<Token![,]>();
                     }
                 }
-                "unique_together" => unique_together = parse_index_group_list(input)?,
+                "unique_together" => unique_together = parse_unique_together(input)?,
                 "verbose_name" => {
                     let s: LitStr = input.parse()?;
                     verbose_name = Some(s.value());
@@ -79,7 +79,8 @@ impl Parse for MetaDef {
                     let s: LitStr = input.parse()?;
                     verbose_name_plural = Some(s.value());
                 }
-                "indexes" => indexes = parse_index_group_list(input)?,
+                "indexes" => indexes = parse_index_list(input)?,
+                "extensions" => extensions = parse_extensions(input)?,
                 "owner" => owner = Some(input.parse::<Ident>()?),
                 "label" => label = Some(input.parse::<Ident>()?),
                 "managed" => managed = input.parse::<syn::LitBool>()?.value,
@@ -100,6 +101,7 @@ impl Parse for MetaDef {
             verbose_name,
             verbose_name_plural,
             indexes,
+            extensions,
             owner,
             label,
             managed,
@@ -269,5 +271,22 @@ mod tests {
         assert!(parse("label: 1").is_err(), "a number");
         assert!(parse("label:").is_err(), "no value");
         assert!(parse("label titre").is_err(), "no colon");
+    }
+
+    #[test]
+    fn an_index_that_searches_is_not_unique() {
+        let refused = parse(r#"unique_together: [(a) using contains as "i"]"#).map(|_| ());
+        assert_eq!(
+            refused.unwrap_err().to_string(),
+            say(error::INDEX_METHOD_UNIQUE, &[&"contains"])
+        );
+    }
+
+    #[test]
+    fn an_extension_is_named_as_postgresql_names_it() {
+        let m = parse(r#"extensions: ["unaccent", "uuid-ossp"]"#).unwrap();
+        assert_eq!(m.extensions, ["unaccent", "uuid-ossp"]);
+        assert!(parse(r#"extensions: ["a\"; b"]"#).is_err());
+        assert!(parse(r#"extensions: [""]"#).is_err());
     }
 }

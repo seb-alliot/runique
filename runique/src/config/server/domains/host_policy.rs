@@ -1,8 +1,6 @@
 //! The hosts a request may name.
 use serde::{Deserialize, Serialize};
 
-use crate::translation::t;
-
 /// Host validation policy: allowlist with wildcard support (`.domain.fr`).
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct HostPolicy {
@@ -66,10 +64,6 @@ impl HostPolicy {
                 allowed_host == host
             }
         })
-    }
-
-    pub(crate) fn make_error_message(&self, _host: &str) -> String {
-        t(runique_i18n::keys::framework::middleware::error::BAD_REQUEST).into_owned()
     }
 }
 

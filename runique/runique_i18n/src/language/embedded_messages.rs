@@ -1,5 +1,8 @@
 //! Runique's own messages, embedded in the crate and parsed on first use.
-use std::sync::LazyLock;
+use std::{
+    collections::{BTreeMap, HashMap},
+    sync::LazyLock,
+};
 
 use serde_json::Value;
 
@@ -73,7 +76,7 @@ locales! {
         "crates" => ["atomic", "derive_form", "dsl", "locales"],
         "framework" => [
             "app", "auth", "build", "csrf", "database", "debug", "forms", "http", "mailer",
-            "middleware", "reset", "runique_test", "server", "session",
+            "middleware", "reset", "runique_test", "server", "session", "subprocess",
         ],
     ],
 }
@@ -98,17 +101,39 @@ pub(crate) fn insert_at(tree: &mut serde_json::Map<String, Value>, path: &[&str]
     node.insert((*last).to_string(), json);
 }
 
-/// The message under `key` in `tree`, one level per part of the key.
-pub(super) fn walk(tree: &'static Value, key: &str) -> Option<&'static str> {
-    let mut current = tree;
-    for part in key.split('.') {
-        current = current.get(part)?;
+/// The messages of a language, each under its whole key
+/// (`admin.login.label.title`).
+pub(crate) type Messages = HashMap<String, String>;
+
+/// Each message of a tree under its dotted key.
+pub(crate) fn flatten(tree: serde_json::Map<String, Value>) -> BTreeMap<String, String> {
+    fn walk(
+        fields: serde_json::Map<String, Value>,
+        prefix: &str,
+        out: &mut BTreeMap<String, String>,
+    ) {
+        for (name, value) in fields {
+            let key = if prefix.is_empty() {
+                name
+            } else {
+                format!("{prefix}.{name}")
+            };
+            match value {
+                Value::String(text) => {
+                    out.entry(key).or_insert(text);
+                }
+                Value::Object(inner) => walk(inner, &key, out),
+                _ => {}
+            }
+        }
     }
-    current.as_str()
+    let mut out = BTreeMap::new();
+    walk(tree, "", &mut out);
+    out
 }
 
-/// Every message of one of Runique's languages, as one tree.
-fn base_tree(at: usize) -> Value {
+/// Every message of one of Runique's languages.
+fn base_messages(at: usize) -> Messages {
     let mut tree = serde_json::Map::new();
     for (text, theme) in SOURCES[at].iter().zip(THEMES) {
         let json = serde_json::from_str(text).unwrap_or_else(|e| {
@@ -117,24 +142,24 @@ fn base_tree(at: usize) -> Value {
         let path: Vec<&str> = theme.split('.').collect();
         insert_at(&mut tree, &path, json);
     }
-    Value::Object(tree)
+    flatten(tree).into_iter().collect()
 }
 
 /// Each language is parsed the first time a message is asked in it. In the
 /// order of [`BUILT_IN`].
-pub(super) static BASE: [LazyLock<Value>; 9] = [
-    LazyLock::new(|| base_tree(0)),
-    LazyLock::new(|| base_tree(1)),
-    LazyLock::new(|| base_tree(2)),
-    LazyLock::new(|| base_tree(3)),
-    LazyLock::new(|| base_tree(4)),
-    LazyLock::new(|| base_tree(5)),
-    LazyLock::new(|| base_tree(6)),
-    LazyLock::new(|| base_tree(7)),
-    LazyLock::new(|| base_tree(8)),
+pub(super) static BASE: [LazyLock<Messages>; 9] = [
+    LazyLock::new(|| base_messages(0)),
+    LazyLock::new(|| base_messages(1)),
+    LazyLock::new(|| base_messages(2)),
+    LazyLock::new(|| base_messages(3)),
+    LazyLock::new(|| base_messages(4)),
+    LazyLock::new(|| base_messages(5)),
+    LazyLock::new(|| base_messages(6)),
+    LazyLock::new(|| base_messages(7)),
+    LazyLock::new(|| base_messages(8)),
 ];
 
 /// Runique's English messages: what a project's files are checked against.
-pub(crate) fn english() -> &'static Value {
+pub(crate) fn english() -> &'static Messages {
     &BASE[ENGLISH]
 }

@@ -10,3 +10,4 @@ mod meta_block;
 mod model;
 mod relation;
 mod sql_identifier;
+mod table_index;

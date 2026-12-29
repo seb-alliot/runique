@@ -9,6 +9,7 @@ pub(crate) mod column;
 pub(crate) mod enum_column;
 pub(crate) mod enum_type;
 pub(crate) mod enum_value;
+pub(crate) mod extension;
 pub(crate) mod index;
 pub(crate) mod key;
 pub(crate) mod primary_key;

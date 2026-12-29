@@ -1,4 +1,4 @@
-//! `eihwaz_groupes_droits` as the framework creates it: the database itself
+//! `eihwaz_rights` as the framework creates it: the database itself
 //! refuses a row with no holder or two, a group's row on a framework table, a
 //! column row carrying a table right, and a duplicate, whatever writes it.
 //! Raw SQL, without the ORM, on every engine available.
@@ -6,8 +6,8 @@
 use runique::{
     auth::constants::resource_key::FRAMEWORK_KEYS,
     migrations_table::{
-        AdminTableMigration, DROITS_COLUMN_ROW_FLAGS, DROITS_GROUP_NEVER_FRAMEWORK,
-        DROITS_ONE_HOLDER, EihwazUsersMigration,
+        AdminTableMigration, EihwazUsersMigration, RIGHTS_COLUMN_ROW_FLAGS,
+        RIGHTS_GROUP_NEVER_FRAMEWORK, RIGHTS_ONE_HOLDER,
     },
     sea_orm::{
         ConnectionTrait, DatabaseConnection, ExprTrait, TransactionTrait,
@@ -25,9 +25,9 @@ use crate::helpers::{
 /// Children first, so a plain DROP never trips over a FK.
 const TABLES: &[&str] = &[
     "eihwaz_sessions",
-    "eihwaz_users_groupes",
-    "eihwaz_groupes_droits",
-    "eihwaz_groupes",
+    "eihwaz_users_groups",
+    "eihwaz_rights",
+    "eihwaz_groups",
     "eihwaz_users",
 ];
 
@@ -46,7 +46,7 @@ fn refused(r: Result<u64, String>, check: &str) {
 /// Postgres and MySQL name the index; SQLite only lists its columns.
 fn duplicate(r: Result<u64, String>, index: &str, holder: &str) {
     let e = r.expect_err("a duplicate");
-    let sqlite = format!("UNIQUE constraint failed: eihwaz_groupes_droits.{holder}");
+    let sqlite = format!("UNIQUE constraint failed: eihwaz_rights.{holder}");
     assert!(
         e.contains(index) || e.contains(&sqlite),
         "duplicate on {index}: {e}"
@@ -80,7 +80,7 @@ async fn check_rights_table(db: &DatabaseConnection, id: impl Fn(u32) -> String)
     sql(
         db,
         &format!(
-            "INSERT INTO eihwaz_groupes (id, nom, responsable_id) VALUES (1, 'support', {})",
+            "INSERT INTO eihwaz_groups (id, name, manager_id) VALUES (1, 'support', {})",
             id(1)
         ),
     )
@@ -88,10 +88,10 @@ async fn check_rights_table(db: &DatabaseConnection, id: impl Fn(u32) -> String)
     .unwrap();
 
     let (u1, u2) = (id(1), id(2));
-    let insert = |groupe: &str, user: &str, key: &str, colonne: &str, flag: &str| {
+    let insert = |group: &str, user: &str, key: &str, column_name: &str, flag: &str| {
         format!(
-            "INSERT INTO eihwaz_groupes_droits (groupe_id, user_id, resource_key, colonne, {flag}) \
-             VALUES ({groupe}, {user}, '{key}', '{colonne}', TRUE)"
+            "INSERT INTO eihwaz_rights (group_id, user_id, resource_key, column_name, {flag}) \
+             VALUES ({group}, {user}, '{key}', '{column_name}', TRUE)"
         )
     };
 
@@ -104,18 +104,18 @@ async fn check_rights_table(db: &DatabaseConnection, id: impl Fn(u32) -> String)
         .unwrap();
     refused(
         sql(db, &insert("NULL", "NULL", "articles", "x", "can_read")).await,
-        DROITS_ONE_HOLDER,
+        RIGHTS_ONE_HOLDER,
     );
     refused(
         sql(db, &insert("1", &u2, "articles", "y", "can_read")).await,
-        DROITS_ONE_HOLDER,
+        RIGHTS_ONE_HOLDER,
     );
 
     // A group never on a framework table; an admin account may be.
     for key in FRAMEWORK_KEYS {
         refused(
             sql(db, &insert("1", "NULL", key, "", "can_read")).await,
-            DROITS_GROUP_NEVER_FRAMEWORK,
+            RIGHTS_GROUP_NEVER_FRAMEWORK,
         );
         sql(db, &insert("NULL", &u1, key, "", "can_read"))
             .await
@@ -136,7 +136,7 @@ async fn check_rights_table(db: &DatabaseConnection, id: impl Fn(u32) -> String)
     ] {
         refused(
             sql(db, &insert("NULL", &u1, "articles", "titre", flag)).await,
-            DROITS_COLUMN_ROW_FLAGS,
+            RIGHTS_COLUMN_ROW_FLAGS,
         );
         sql(db, &insert("1", "NULL", &format!("t_{flag}"), "", flag))
             .await
@@ -144,15 +144,15 @@ async fn check_rights_table(db: &DatabaseConnection, id: impl Fn(u32) -> String)
     }
 
     // One row per (holder, table, column). The two accounts' rows on
-    // ('articles', '') both have a NULL groupe_id: they don't collide.
+    // ('articles', '') both have a NULL group_id: they don't collide.
     duplicate(
         sql(db, &insert("1", "NULL", "articles", "", "can_create")).await,
-        "uq_eihwaz_groupes_droits_groupe",
-        "groupe_id",
+        "uq_eihwaz_rights_group",
+        "group_id",
     );
     duplicate(
         sql(db, &insert("NULL", &u1, "articles", "", "can_update")).await,
-        "uq_eihwaz_groupes_droits_user",
+        "uq_eihwaz_rights_user",
         "user_id",
     );
     sql(db, &insert("1", "NULL", "articles", "titre", "can_read"))
@@ -164,44 +164,44 @@ async fn check_rights_table(db: &DatabaseConnection, id: impl Fn(u32) -> String)
 
     // Deleting the holder deletes its rows: nothing left to delete after it,
     // while the other account's rows are still there.
-    sql(db, "DELETE FROM eihwaz_groupes WHERE id = 1")
+    sql(db, "DELETE FROM eihwaz_groups WHERE id = 1")
         .await
         .unwrap();
-    let left = sql(db, "DELETE FROM eihwaz_groupes_droits WHERE groupe_id = 1").await;
+    let left = sql(db, "DELETE FROM eihwaz_rights WHERE group_id = 1").await;
     assert_eq!(left, Ok(0), "the group's rights went with it");
     sql(db, &format!("DELETE FROM eihwaz_users WHERE id = {u1}"))
         .await
         .unwrap();
     let left = sql(
         db,
-        &format!("DELETE FROM eihwaz_groupes_droits WHERE user_id = {u1}"),
+        &format!("DELETE FROM eihwaz_rights WHERE user_id = {u1}"),
     )
     .await;
     assert_eq!(left, Ok(0), "the account's rights went with it");
     let kept = sql(
         db,
-        &format!("DELETE FROM eihwaz_groupes_droits WHERE user_id = {u2}"),
+        &format!("DELETE FROM eihwaz_rights WHERE user_id = {u2}"),
     )
     .await;
     assert_eq!(kept, Ok(1), "another account keeps its rights");
 
-    // A group always has a real responsable: none is refused, and his account
-    // can't be deleted while he answers for one. `repris_par` only marks a
+    // A group always has a real manager: none is refused, and his account
+    // can't be deleted while he answers for one. `taken_back_by` only marks a
     // group to hand over: its account goes, the mark is cleared.
     let u3 = id(3);
     assert!(
         sql(
             db,
-            "INSERT INTO eihwaz_groupes (id, nom) VALUES (2, 'sans')"
+            "INSERT INTO eihwaz_groups (id, name) VALUES (2, 'sans')"
         )
         .await
         .is_err(),
-        "a group without a responsable"
+        "a group without a manager"
     );
     sql(
         db,
         &format!(
-            "INSERT INTO eihwaz_groupes (id, nom, responsable_id, repris_par) \
+            "INSERT INTO eihwaz_groups (id, name, manager_id, taken_back_by) \
              VALUES (2, 'compta', {u2}, {u3})"
         ),
     )
@@ -211,17 +211,17 @@ async fn check_rights_table(db: &DatabaseConnection, id: impl Fn(u32) -> String)
         sql(db, &format!("DELETE FROM eihwaz_users WHERE id = {u2}"))
             .await
             .is_err(),
-        "the responsable's account stays while he answers for a group"
+        "the manager's account stays while he answers for a group"
     );
     sql(db, &format!("DELETE FROM eihwaz_users WHERE id = {u3}"))
         .await
         .unwrap();
     let cleared = sql(
         db,
-        "UPDATE eihwaz_groupes SET nom = 'compta' WHERE id = 2 AND repris_par IS NULL",
+        "UPDATE eihwaz_groups SET name = 'compta' WHERE id = 2 AND taken_back_by IS NULL",
     )
     .await;
-    assert_eq!(cleared, Ok(1), "repris_par cleared, the group kept");
+    assert_eq!(cleared, Ok(1), "taken_back_by cleared, the group kept");
 }
 
 #[tokio::test]
@@ -273,9 +273,9 @@ async fn drop_mysql(db: &DatabaseConnection) {
         .and_where(Expr::col(Alias::new("TABLE_SCHEMA")).eq(Expr::cust("DATABASE()")))
         .and_where(Expr::col(Alias::new("REFERENCED_TABLE_NAME")).is_in([
             "eihwaz_users",
-            "eihwaz_groupes",
-            "eihwaz_groupes_droits",
-            "eihwaz_users_groupes",
+            "eihwaz_groups",
+            "eihwaz_rights",
+            "eihwaz_users_groups",
             "eihwaz_sessions",
         ]))
         .to_owned();

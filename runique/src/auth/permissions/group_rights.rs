@@ -1,24 +1,24 @@
-//! Table `eihwaz_groupes_droits`: the rights of a group or of an admin
-//! account, on a whole table (`colonne = ""`) or on one of its columns.
+//! Table `eihwaz_rights`: the rights of a group or of an admin
+//! account, on a whole table (`column_name = ""`) or on one of its columns.
 use sea_orm::entity::prelude::*;
 
 #[cfg(feature = "admin")]
-use crate::auth::permissions::rights::Crud;
+use crate::auth::permissions::rights::{Crud, flag_of};
 use crate::schema::pk_type::Pk;
 
-/// SeaORM model for `eihwaz_groupes_droits`. Exactly one of `groupe_id` /
+/// SeaORM model for `eihwaz_rights`. Exactly one of `group_id` /
 /// `user_id` is set (CHECK). A column row only carries read/create/update
 /// (CHECK). Read on every admin request, so a change applies to the next one.
 #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel, serde::Serialize)]
-#[sea_orm(table_name = "eihwaz_groupes_droits")]
+#[sea_orm(table_name = "eihwaz_rights")]
 pub struct Model {
     #[sea_orm(primary_key)]
     pub id: i32,
-    // Always INTEGER, whatever `Pk` is — see groupe.rs::Model::id.
-    pub groupe_id: Option<i32>,
+    // Always INTEGER, whatever `Pk` is — see group.rs::Model::id.
+    pub group_id: Option<i32>,
     pub user_id: Option<Pk>,
     pub resource_key: String,
-    pub colonne: String,
+    pub column_name: String,
     pub can_create: bool,
     pub can_read: bool,
     pub can_read_own: bool,
@@ -32,43 +32,26 @@ pub struct Model {
 impl Model {
     /// Whether this row ticks `right`.
     pub(crate) fn has(&self, right: Crud) -> bool {
-        match right {
-            Crud::Create => self.can_create,
-            Crud::Read => self.can_read,
-            Crud::ReadOwn => self.can_read_own,
-            Crud::Update => self.can_update,
-            Crud::UpdateOwn => self.can_update_own,
-            Crud::Delete => self.can_delete,
-            Crud::DeleteOwn => self.can_delete_own,
-        }
+        flag_of!(right, self)
     }
 
     /// Ticks `right` on this row.
     pub(crate) fn tick(&mut self, right: Crud) {
-        let flag = match right {
-            Crud::Create => &mut self.can_create,
-            Crud::Read => &mut self.can_read,
-            Crud::ReadOwn => &mut self.can_read_own,
-            Crud::Update => &mut self.can_update,
-            Crud::UpdateOwn => &mut self.can_update_own,
-            Crud::Delete => &mut self.can_delete,
-            Crud::DeleteOwn => &mut self.can_delete_own,
-        };
-        *flag = true;
+        *flag_of!(right, &mut self) = true;
     }
 }
 
-/// SeaORM relations for `eihwaz_groupes_droits`.
+/// SeaORM relations for `eihwaz_rights`.
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
 pub enum Relation {
     /// The group holding the row; deleting the group cascades to its rows.
     #[sea_orm(
         belongs_to = "super::group::Entity",
-        from = "Column::GroupeId",
+        from = "Column::GroupId",
         to = "super::group::Column::Id",
         on_delete = "Cascade"
     )]
-    Groupe,
+    Group,
     /// The admin account holding the row; deleting the account cascades too.
     #[sea_orm(
         belongs_to = "crate::auth::user::Entity",
@@ -81,7 +64,7 @@ pub enum Relation {
 
 impl Related<super::group::Entity> for Entity {
     fn to() -> RelationDef {
-        Relation::Groupe.def()
+        Relation::Group.def()
     }
 }
 

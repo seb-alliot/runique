@@ -29,7 +29,7 @@ async fn sign_in(req: Request) -> &'static str {
 
 async fn whoami(req: Request) -> String {
     req.user.clone().map_or("anonymous".into(), |u| {
-        format!("{}|{:?}", u.username, u.rang)
+        format!("{}|{:?}", u.username, u.rank)
     })
 }
 
@@ -104,7 +104,7 @@ async fn the_user_reflects_the_database_on_every_request() {
         .unwrap();
     assert_eq!(
         get_text(&c, format!("{base}/whoami")).await,
-        "alice|Lambda",
+        "alice|Member",
         "read from the database, not from the session"
     );
 }

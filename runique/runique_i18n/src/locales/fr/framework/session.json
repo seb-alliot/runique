@@ -31,7 +31,9 @@
     "flash_insert": "ajout d'un message flash dans la session",
     "flash_remove": "retrait des messages flash de la session",
     "close_session_inactive_account": "fermeture de la session d'un compte supprimé ou inactif, ou d'une session périmée",
-    "close_session_cannot_sign_in": "fermeture de la session d'un compte qui ne peut plus se connecter"
+    "close_session_cannot_sign_in": "fermeture de la session d'un compte qui ne peut plus se connecter",
+    "session_id_unavailable": "identifiant de session absent après l'enregistrement — la session n'est pas gardée en base",
+    "cycle_session_id": "renouvellement de l'identifiant de session (protection contre la fixation de session)"
   },
   "error": {
     "encrypt_failed": "les données de la session n'ont pas pu être chiffrées",

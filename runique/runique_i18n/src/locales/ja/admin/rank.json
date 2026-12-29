@@ -1,9 +1,9 @@
 {
   "label": {
     "superuser": "スーパーユーザー",
-    "lambda": "サイトのアカウント",
+    "member": "サイトのアカウント",
     "admin": "管理者",
-    "dirigeant": "責任者"
+    "director": "責任者"
   },
   "info": {
     "success": "ランクを変更しました（{}）"

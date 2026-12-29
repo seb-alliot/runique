@@ -4,7 +4,7 @@ pub mod info {
 }
 pub mod label {
     pub const ADMIN: &str = "admin.rank.label.admin";
-    pub const DIRIGEANT: &str = "admin.rank.label.dirigeant";
-    pub const LAMBDA: &str = "admin.rank.label.lambda";
+    pub const DIRECTOR: &str = "admin.rank.label.director";
+    pub const MEMBER: &str = "admin.rank.label.member";
     pub const SUPERUSER: &str = "admin.rank.label.superuser";
 }

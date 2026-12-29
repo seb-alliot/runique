@@ -2,7 +2,7 @@
  * checkbox-toggle.js
  * Bouton "Tout cocher / Tout décocher" pour les BooleanField dans les forms admin.
  * Bouton "Tout sélectionner / Tout désélectionner" par CheckboxField (checkbox-fieldset).
- * Groupe les BooleanField dans un .boolean-group visuel.
+ * Group les BooleanField dans un .boolean-group visuel.
  * Compatible CSP — aucun inline handler.
  */
 

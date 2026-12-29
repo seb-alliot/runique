@@ -15,6 +15,7 @@ pub(in crate::migration::builder_data::read::treat) struct SeaOrmVisitor {
     pub columns: Vec<ParsedColumn>,
     pub foreign_keys: Vec<ParsedFk>,
     pub indexes: Vec<ParsedIndex>,
+    pub extensions: Vec<String>,
     in_up: bool,
 }
 
@@ -27,6 +28,7 @@ impl SeaOrmVisitor {
             columns: Vec::new(),
             foreign_keys: Vec::new(),
             indexes: Vec::new(),
+            extensions: Vec::new(),
             in_up: false,
         }
     }
@@ -51,6 +53,9 @@ impl<'ast> Visit<'ast> for SeaOrmVisitor {
 
 impl SeaOrmVisitor {
     fn try_extract(&mut self, expr: &Expr) {
+        if let Expr::Call(call) = expr {
+            self.extensions.extend(created_extension(call));
+        }
         let mc = if let Expr::MethodCall(mc) = expr {
             mc
         } else {
@@ -136,9 +141,25 @@ impl SeaOrmVisitor {
                     name: name.clone(),
                     columns: strings[1..].to_vec(),
                     unique,
+                    ..ParsedIndex::default()
                 });
             }
         }
+    }
+}
+
+/// The extension a call to `create_extension` of the `runtime` creates.
+fn created_extension(call: &ExprCall) -> Option<String> {
+    let Expr::Path(function) = call.func.as_ref() else {
+        return None;
+    };
+    let is_it = function.path.segments.last()?.ident == "create_extension";
+    match call.args.get(1)? {
+        Expr::Lit(ExprLit {
+            lit: Lit::Str(name),
+            ..
+        }) if is_it => Some(name.value()),
+        _ => None,
     }
 }
 

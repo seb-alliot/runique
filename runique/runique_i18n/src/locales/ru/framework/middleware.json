@@ -15,25 +15,9 @@
     "honeypot_field_name_insert_into_session": "не удалось записать имя поля-ловушки в сессию",
     "open_redirect_blocked": "открытое перенаправление заблокировано",
     "rate_limited": "превышен лимит запросов",
-    "subprocess_csrf_header_required": "subprocess: запрос на запись без X-CSRF-Token отклонён",
-    "subprocess_unreachable": "subprocess: вышестоящий сервер недоступен",
-    "subprocess_not_owned": "subprocess: порт занят процессом, который Runique не запускал, соединение отклонено",
-    "subprocess_timeout": "subprocess: вышестоящий сервер не ответил вовремя",
-    "subprocess_body_too_large": "subprocess: тело запроса превышает лимит",
-    "subprocess_headers_dropped": "subprocess: заголовки клиента удалены, они не стандартные и не объявлены через accept_header",
-    "subprocess_spawn_failed": "subprocess: не удалось запустить вышестоящий процесс",
-    "subprocess_exited": "subprocess: вышестоящий процесс завершился",
-    "subprocess_restarting": "subprocess: перезапуск вышестоящего процесса ({}/{}) через {}",
-    "subprocess_gave_up": "subprocess: вышестоящий процесс остановлен окончательно, его маршруты отвечают 503",
-    "subprocess_killed_at_stop": "subprocess: вышестоящий процесс не остановился за {}, он был принудительно завершён",
     "csp_active": "Content-Security-Policy действует",
     "csp_source_unusable": "CSP: в {} браузеры неверно прочтут источник «{}». Ключевые слова пишутся в одинарных кавычках ('self'), а каждый источник указывается отдельно.",
     "cors_active": "CORS включён",
-    "cors_origin_refused": "CORS: источник не разрешён",
-    "subprocess_started": "subprocess: вышестоящий процесс запущен"
-  },
-  "label": {
-    "no_host": "<нет хоста>",
-    "invalid_host_header": "<недопустимый заголовок Host>"
+    "cors_origin_refused": "CORS: источник не разрешён"
   }
 }

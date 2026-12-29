@@ -30,7 +30,7 @@
     "btn_rights": "権限",
     "action_activate": "有効化",
     "action_deactivate": "無効化",
-    "responsable_pending": "責任者の指名が必要",
+    "manager_pending": "責任者の指名が必要",
     "taken_by": "引き継ぎ："
   }
 }

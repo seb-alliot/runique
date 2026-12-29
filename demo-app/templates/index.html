@@ -99,7 +99,7 @@
         </div>
         <div class="site-nav-actions">
             {% if user %}
-                {% if user.rang != "Lambda" %}
+                {% if user.rank != "Member" %}
                     <a href="{% link "admin_login" %}" class="site-nav-link-action">Admin</a>
                 {% endif %}
                 <a href="{% link "profil" %}" class="site-nav-link-action site-nav-link-action--user">{{ user.username }}</a>
@@ -129,7 +129,7 @@
         </div>
         <div class="site-nav-panel-group">
             {% if user %}
-                {% if user.rang != "Lambda" %}
+                {% if user.rank != "Member" %}
                     <a href="{% link "admin_login" %}">Admin</a>
                 {% endif %}
                 <a href="{% link "profil" %}">{{ user.username }}</a>

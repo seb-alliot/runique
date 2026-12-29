@@ -117,6 +117,22 @@ mod list_field_renamed;
 mod long_text_with_a_default;
 #[rustfmt::skip]
 mod long_text_default_dropped;
+#[rustfmt::skip]
+mod partial_index_added;
+#[rustfmt::skip]
+mod partial_index_condition_changed;
+#[rustfmt::skip]
+mod partial_index_column_renamed;
+#[rustfmt::skip]
+mod partial_index_column_made_enum;
+#[rustfmt::skip]
+mod partial_index_enum_value_added;
+#[rustfmt::skip]
+mod partial_index_enum_value_renamed;
+#[rustfmt::skip]
+mod partial_index_enum_value_merged;
+#[rustfmt::skip]
+mod search_indexes_added;
 
 #[rustfmt::skip]
 pub(super) fn migrations(case: &str, database: bool) -> Option<Migrations> {
@@ -237,6 +253,22 @@ pub(super) fn migrations(case: &str, database: bool) -> Option<Migrations> {
         ("long_text_with_a_default", false) => Migrations { before: long_text_with_a_default::text::before::migrations(), after: long_text_with_a_default::text::after::migrations(), expected: long_text_with_a_default::text::expected::migrations() },
         ("long_text_default_dropped", true) => Migrations { before: long_text_default_dropped::database::before::migrations(), after: long_text_default_dropped::database::after::migrations(), expected: long_text_default_dropped::database::expected::migrations() },
         ("long_text_default_dropped", false) => Migrations { before: long_text_default_dropped::text::before::migrations(), after: long_text_default_dropped::text::after::migrations(), expected: long_text_default_dropped::text::expected::migrations() },
+        ("partial_index_added", true) => Migrations { before: partial_index_added::database::before::migrations(), after: partial_index_added::database::after::migrations(), expected: partial_index_added::database::expected::migrations() },
+        ("partial_index_added", false) => Migrations { before: partial_index_added::text::before::migrations(), after: partial_index_added::text::after::migrations(), expected: partial_index_added::text::expected::migrations() },
+        ("partial_index_condition_changed", true) => Migrations { before: partial_index_condition_changed::database::before::migrations(), after: partial_index_condition_changed::database::after::migrations(), expected: partial_index_condition_changed::database::expected::migrations() },
+        ("partial_index_condition_changed", false) => Migrations { before: partial_index_condition_changed::text::before::migrations(), after: partial_index_condition_changed::text::after::migrations(), expected: partial_index_condition_changed::text::expected::migrations() },
+        ("partial_index_column_renamed", true) => Migrations { before: partial_index_column_renamed::database::before::migrations(), after: partial_index_column_renamed::database::after::migrations(), expected: partial_index_column_renamed::database::expected::migrations() },
+        ("partial_index_column_renamed", false) => Migrations { before: partial_index_column_renamed::text::before::migrations(), after: partial_index_column_renamed::text::after::migrations(), expected: partial_index_column_renamed::text::expected::migrations() },
+        ("partial_index_column_made_enum", true) => Migrations { before: partial_index_column_made_enum::database::before::migrations(), after: partial_index_column_made_enum::database::after::migrations(), expected: partial_index_column_made_enum::database::expected::migrations() },
+        ("partial_index_column_made_enum", false) => Migrations { before: partial_index_column_made_enum::text::before::migrations(), after: partial_index_column_made_enum::text::after::migrations(), expected: partial_index_column_made_enum::text::expected::migrations() },
+        ("partial_index_enum_value_added", true) => Migrations { before: partial_index_enum_value_added::database::before::migrations(), after: partial_index_enum_value_added::database::after::migrations(), expected: partial_index_enum_value_added::database::expected::migrations() },
+        ("partial_index_enum_value_added", false) => Migrations { before: partial_index_enum_value_added::text::before::migrations(), after: partial_index_enum_value_added::text::after::migrations(), expected: partial_index_enum_value_added::text::expected::migrations() },
+        ("partial_index_enum_value_renamed", true) => Migrations { before: partial_index_enum_value_renamed::database::before::migrations(), after: partial_index_enum_value_renamed::database::after::migrations(), expected: partial_index_enum_value_renamed::database::expected::migrations() },
+        ("partial_index_enum_value_renamed", false) => Migrations { before: partial_index_enum_value_renamed::text::before::migrations(), after: partial_index_enum_value_renamed::text::after::migrations(), expected: partial_index_enum_value_renamed::text::expected::migrations() },
+        ("partial_index_enum_value_merged", true) => Migrations { before: partial_index_enum_value_merged::database::before::migrations(), after: partial_index_enum_value_merged::database::after::migrations(), expected: partial_index_enum_value_merged::database::expected::migrations() },
+        ("partial_index_enum_value_merged", false) => Migrations { before: partial_index_enum_value_merged::text::before::migrations(), after: partial_index_enum_value_merged::text::after::migrations(), expected: partial_index_enum_value_merged::text::expected::migrations() },
+        ("search_indexes_added", true) => Migrations { before: search_indexes_added::database::before::migrations(), after: search_indexes_added::database::after::migrations(), expected: search_indexes_added::database::expected::migrations() },
+        ("search_indexes_added", false) => Migrations { before: search_indexes_added::text::before::migrations(), after: search_indexes_added::text::after::migrations(), expected: search_indexes_added::text::expected::migrations() },
         _ => return None,
     })
 }

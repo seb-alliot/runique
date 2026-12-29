@@ -30,7 +30,7 @@
     "btn_rights": "Права",
     "action_activate": "Включить",
     "action_deactivate": "Отключить",
-    "responsable_pending": "Нужно назначить ответственного",
+    "manager_pending": "Нужно назначить ответственного",
     "taken_by": "взята"
   }
 }

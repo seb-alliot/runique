@@ -26,24 +26,24 @@ impl RequestExtensions {
         }
     }
 
-    /// Injects all data into a Request (wrapper for Axum).
-    pub fn inject_request(&self, req: &mut Request<Body>) {
-        // Uses the extensions_mut() method of the Request directly.
+    /// Puts what it holds in the extensions of `req`.
+    pub fn inject_request(self, req: &mut Request<Body>) {
         let extensions = req.extensions_mut();
 
-        if let Some(engine) = &self.engine {
-            extensions.insert(engine.clone());
+        if let Some(engine) = self.engine {
+            extensions.insert(engine);
         }
-        if let Some(csrf_token) = &self.csrf_token {
-            extensions.insert(csrf_token.clone());
+        if let Some(csrf_token) = self.csrf_token {
+            extensions.insert(csrf_token);
         }
-        if let Some(csp_nonce) = &self.csp_nonce {
-            extensions.insert(csp_nonce.clone());
+        if let Some(csp_nonce) = self.csp_nonce {
+            extensions.insert(csp_nonce);
         }
-        if let Some(current_user) = &self.current_user {
-            extensions.insert(current_user.clone());
+        if let Some(current_user) = self.current_user {
+            extensions.insert(current_user);
         }
     }
+
     /// Builder pattern - CSRF token
     pub fn with_csrf_token(mut self, csrf_token: CsrfToken) -> Self {
         self.csrf_token = Some(csrf_token);

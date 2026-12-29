@@ -138,7 +138,7 @@ pub enum Component {
     SiteLink,
     /// `admin.component.stat_card`: a model on the dashboard, and how many rows it has.
     StatCard,
-    /// `admin.component.taken_by_badge`: a group waiting for a responsable.
+    /// `admin.component.taken_by_badge`: a group waiting for a manager.
     TakenByBadge,
     /// `admin.component.theme_toggle`: light or dark.
     ThemeToggle,
@@ -182,7 +182,7 @@ pub enum Block {
     DetailFields,
     /// `admin.block.detail_groups`: the groups of an account.
     DetailGroups,
-    /// `admin.block.detail_transfer`: the responsable of a group.
+    /// `admin.block.detail_transfer`: the manager of a group.
     DetailTransfer,
     /// `admin.block.detail_danger`: deleting the row, set apart.
     DetailDanger,

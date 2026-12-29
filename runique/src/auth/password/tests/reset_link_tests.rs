@@ -50,7 +50,7 @@ fn a_blocked_account_gets_no_link_and_a_new_or_active_one_does() {
         password: String::new(),
         is_active: false,
         is_superuser: false,
-        is_dirigeant: false,
+        is_director: false,
         is_admin: false,
         created_at: None,
         updated_at: None,

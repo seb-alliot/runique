@@ -43,6 +43,25 @@ fn select_only(choices: &mut [ChoiceOption], values: &[&str]) {
     }
 }
 
+/// The builder methods that fill the options of `$field`.
+macro_rules! options_builder {
+    ($field:ident) => {
+        impl $field {
+            /// Replaces all options at once.
+            pub fn choices(mut self, choices: Vec<ChoiceOption>) -> Self {
+                self.choices = choices;
+                self
+            }
+
+            /// Appends a single option.
+            pub fn add_choice(mut self, value: &str, label: &str) -> Self {
+                self.choices.push(ChoiceOption::new(value, label));
+                self
+            }
+        }
+    };
+}
+
 /// Dropdown `<select>` field. Use [`ChoiceField::multiple`] for multi-select.
 #[derive(Clone, Serialize, Debug)]
 pub struct ChoiceField {
@@ -67,20 +86,9 @@ impl ChoiceField {
         self.base.type_field = "select-multiple".to_string();
         self
     }
-
-    /// Replaces all options at once.
-    pub fn choices(mut self, choices: Vec<ChoiceOption>) -> Self {
-        self.choices = choices;
-        self
-    }
-
-    /// Appends a single option.
-    pub fn add_choice(mut self, value: &str, label: &str) -> Self {
-        self.choices.push(ChoiceOption::new(value, label));
-        self
-    }
 }
 
+options_builder!(ChoiceField);
 field_base!(ChoiceField, label, required);
 
 #[async_trait]
@@ -157,20 +165,9 @@ impl RadioField {
             choices: Vec::new(),
         }
     }
-
-    /// Replaces all options at once.
-    pub fn choices(mut self, choices: Vec<ChoiceOption>) -> Self {
-        self.choices = choices;
-        self
-    }
-
-    /// Appends a single option.
-    pub fn add_choice(mut self, value: &str, label: &str) -> Self {
-        self.choices.push(ChoiceOption::new(value, label));
-        self
-    }
 }
 
+options_builder!(RadioField);
 field_base!(RadioField, label, required);
 
 #[async_trait]
@@ -236,19 +233,8 @@ impl CheckboxField {
             choices: Vec::new(),
         }
     }
-
-    /// Replaces all options at once.
-    pub fn choices(mut self, choices: Vec<ChoiceOption>) -> Self {
-        self.choices = choices;
-        self
-    }
-
-    /// Appends a single option.
-    pub fn add_choice(mut self, value: &str, label: &str) -> Self {
-        self.choices.push(ChoiceOption::new(value, label));
-        self
-    }
 }
+options_builder!(CheckboxField);
 field_base!(CheckboxField, label, required);
 
 #[async_trait]

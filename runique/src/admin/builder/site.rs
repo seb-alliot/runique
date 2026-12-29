@@ -11,6 +11,7 @@ use crate::{
     admin::router::AdminView,
     aliases::ADb,
     auth::{
+        constants::resource_key,
         model_meta::ModelMeta,
         user::{self, current_user::CurrentUser},
     },
@@ -32,7 +33,7 @@ pub struct AdminSite {
     /// The accounts admin: the framework's own unless the project hands its
     /// extension of `eihwaz_users` to `accounts_users()`.
     accounts: Box<dyn RegisteredModel>,
-    /// The groups admin, always served: the superuser and the dirigeant
+    /// The groups admin, always served: the superuser and the director
     /// manage them by their rank, an admin through his grid.
     groups: Box<dyn RegisteredModel>,
     overridden_views: HashMap<(String, AdminView), String>,
@@ -68,16 +69,16 @@ fn default_accounts() -> ModelAdmin<user::Entity> {
         .form(|f| f.fields([user::Column::Username, user::Column::Email]))
 }
 
-/// The framework's groups admin: a group's name and flags; its responsable
+/// The framework's groups admin: a group's name and flags; its manager
 /// is set by the gate, never typed.
 fn default_groups() -> ModelAdmin<crate::auth::permissions::group::Entity> {
     use crate::auth::permissions::group::Column;
     ModelAdmin::new()
         .list(|l| {
-            l.display([Column::Nom, Column::IsStaff, Column::IsActive])
-                .links([Column::Nom])
-                .sortable([Column::Nom])
-                .search([Column::Nom])
+            l.display([Column::Name, Column::IsStaff, Column::IsActive])
+                .links([Column::Name])
+                .sortable([Column::Name])
+                .search([Column::Name])
                 .filter([Column::IsStaff, Column::IsActive])
                 .action(
                     Column::IsActive,
@@ -90,7 +91,7 @@ fn default_groups() -> ModelAdmin<crate::auth::permissions::group::Entity> {
                     t(runique_i18n::keys::admin::list::label::ACTION_DEACTIVATE),
                 )
         })
-        .form(|f| f.fields([Column::Nom, Column::IsStaff, Column::IsActive]))
+        .form(|f| f.fields([Column::Name, Column::IsStaff, Column::IsActive]))
 }
 
 impl AdminSite {
@@ -167,6 +168,13 @@ impl AdminSite {
             if model.key() == self.groups.key() {
                 error.push(crate::translation::tf(
                     runique_i18n::keys::framework::build::error::ADMIN_MODEL_TWICE_GROUPS,
+                    &[model.key()],
+                ));
+            }
+            // Their rights would mix with those of the framework's own tables.
+            if [resource_key::RIGHTS, resource_key::USERS_GROUPS].contains(&model.key()) {
+                error.push(crate::translation::tf(
+                    runique_i18n::keys::framework::build::error::ADMIN_MODEL_FRAMEWORK_KEY,
                     &[model.key()],
                 ));
             }

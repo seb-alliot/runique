@@ -30,7 +30,7 @@
     "btn_rights": "权限",
     "action_activate": "启用",
     "action_deactivate": "停用",
-    "responsable_pending": "待指定负责人",
+    "manager_pending": "待指定负责人",
     "taken_by": "接管人"
   }
 }

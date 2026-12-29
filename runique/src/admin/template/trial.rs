@@ -117,7 +117,7 @@ impl Trial {
         for rendering in &self.0 {
             if let Err(e) = loaded.render(rendering.template, &rendering.context) {
                 let report = report(&e);
-                let component = culprit(&report, &rendering.changed);
+                let component = failing_component(&report, &rendering.changed);
                 return Err(tf(
                     error::ADMIN_COMPONENT_TRIAL_FAILED,
                     &[&component, &rendering.label, &report],
@@ -165,7 +165,7 @@ fn report(error: &tera::Error) -> String {
 
 /// The component the report names first; all the changed ones when it names
 /// none, Tera placing a wrong argument in the template that passes it.
-fn culprit(report: &str, changed: &[(String, String)]) -> String {
+fn failing_component(report: &str, changed: &[(String, String)]) -> String {
     let place = |name: &str| {
         report
             .match_indices(name)

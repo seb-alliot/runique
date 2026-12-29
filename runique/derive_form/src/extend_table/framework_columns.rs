@@ -97,9 +97,9 @@ static EIHWAZ_USERS: &[PhantomColumn] = &[
     // through `set_rank`. `create-superuser` sets `is_superuser` by a direct
     // insert. `write::insert` refuses `Set(true)` on these columns;
     // `write::update` refuses any `Set`. DB columns default to false
-    // (migrations_table.rs), so NotSet on create is a lambda; NotSet on
+    // (table_runique/eihwaz_users.rs), so NotSet on create is a member; NotSet on
     // update leaves the existing value untouched.
-    col!("is_dirigeant", PhantomType::Bool, FormWidget::Skip),
+    col!("is_director", PhantomType::Bool, FormWidget::Skip),
     col!("is_admin", PhantomType::Bool, FormWidget::Skip),
     col!("is_superuser", PhantomType::Bool, FormWidget::Skip),
     col!(
@@ -126,16 +126,16 @@ static EIHWAZ_USERS: &[PhantomColumn] = &[
     col!("session_version", PhantomType::I32, FormWidget::Skip),
 ];
 
-static EIHWAZ_GROUPES: &[PhantomColumn] = &[
+static EIHWAZ_GROUPS: &[PhantomColumn] = &[
     col!("id", PhantomType::Pk, pk),
-    col!("nom", PhantomType::String, FormWidget::Text),
+    col!("name", PhantomType::String, FormWidget::Text),
     col!("is_staff", PhantomType::Bool, FormWidget::Bool),
 ];
 
 pub fn phantom_columns(table: &str) -> &'static [PhantomColumn] {
     match table {
         "eihwaz_users" => EIHWAZ_USERS,
-        "eihwaz_groupes" => EIHWAZ_GROUPES,
+        "eihwaz_groups" => EIHWAZ_GROUPS,
         _ => &[],
     }
 }
@@ -143,8 +143,8 @@ pub fn phantom_columns(table: &str) -> &'static [PhantomColumn] {
 #[cfg(test)]
 mod tests {
     use runique_cli::table_runique::{
-        migrations_table::{create_eihwaz_groupes_table, create_eihwaz_users_table},
-        table_name::{GROUPES, USERS},
+        migrations_table::{create_eihwaz_groups_table, create_eihwaz_users_table},
+        table_name::{GROUPS, USERS},
     };
 
     use super::*;
@@ -168,13 +168,13 @@ mod tests {
     // Only the groups' columns a form writes are known: each is one of the table.
     #[test]
     fn each_group_column_is_one_of_the_table() {
-        let columns: Vec<String> = create_eihwaz_groupes_table()
+        let columns: Vec<String> = create_eihwaz_groups_table()
             .get_columns()
             .iter()
             .map(|c| c.get_column_name())
             .collect();
-        for name in known(GROUPES) {
-            assert!(columns.iter().any(|c| c == name), "{GROUPES}.{name}");
+        for name in known(GROUPS) {
+            assert!(columns.iter().any(|c| c == name), "{GROUPS}.{name}");
         }
     }
 }

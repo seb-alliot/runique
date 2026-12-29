@@ -3,7 +3,7 @@ use serde::Serialize;
 
 use super::chrome::ResourceRef;
 
-/// The responsable of a group.
+/// The manager of a group.
 #[derive(Serialize)]
 pub struct TransferChoice {
     /// Who took the group back after a departure.
@@ -26,7 +26,7 @@ pub struct TransferContext {
     pub form_action: String,
     /// The group's name.
     pub group: String,
-    /// Its responsable now, and the receiver.
+    /// Its manager now, and the receiver.
     pub from: String,
     pub to: String,
     pub to_id: String,

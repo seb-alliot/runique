@@ -2,8 +2,8 @@
 use super::{Create, validate::CreateChecked};
 use crate::migration::data::{
     Order, column::create::CreateColumn, enum_type::create::CreateEnumType,
-    enum_value::create::CreateEnumValue, index::create::CreateIndex, key::create::CreateKey,
-    table::create::CreateTable,
+    enum_value::create::CreateEnumValue, extension::create::CreateExtension,
+    index::create::CreateIndex, key::create::CreateKey, table::create::CreateTable,
 };
 
 /// Each couple with its place: what the orchestrator writes its files from.
@@ -41,6 +41,11 @@ impl CreateAnswer {
     /// The indexes created.
     pub fn indexes(&self) -> Vec<CreateIndex> {
         super::indexes(self.couples())
+    }
+
+    /// The extensions created.
+    pub fn extensions(&self) -> Vec<CreateExtension> {
+        super::extensions(self.couples())
     }
 
     /// The enum types created.

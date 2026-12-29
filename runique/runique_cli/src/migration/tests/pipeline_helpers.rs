@@ -130,6 +130,7 @@ pub(crate) fn compare_renamed(
     let mut created = CreateFound::collect_columns(previous, current, &in_table).0;
     created.extend(CreateFound::collect_keys(previous, current, &in_run).0);
     created.extend(CreateFound::collect_indexes(previous, current, &in_table).0);
+    created.extend(CreateFound::collect_extensions(previous, current).0);
     let updated = UpdateFound::collect_columns(previous, current, &in_table);
     let mut deleted = DeleteFound::collect_columns(previous, current, &in_table).0;
     deleted.extend(DeleteFound::collect_keys(previous, current, &in_run, named_for).0);

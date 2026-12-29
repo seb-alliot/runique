@@ -94,3 +94,27 @@ pub(crate) fn validate_key_name(lit: &LitStr) -> Result<()> {
     }
     Ok(())
 }
+
+/// Same rule for the search configuration of `full_text("...")`.
+pub(crate) fn validate_search_config(lit: &LitStr) -> Result<()> {
+    let value = lit.value();
+    if !is_sql_identifier(&value) {
+        return Err(syn::Error::new(
+            lit.span(),
+            say(error::INVALID_SEARCH_CONFIG, &[&value]),
+        ));
+    }
+    Ok(())
+}
+
+/// The name of an extension may also hold a dash: `uuid-ossp`.
+pub(crate) fn validate_extension_name(lit: &LitStr) -> Result<()> {
+    let value = lit.value();
+    if !is_sql_identifier(&value.replace('-', "_")) {
+        return Err(syn::Error::new(
+            lit.span(),
+            say(error::INVALID_EXTENSION_NAME, &[&value]),
+        ));
+    }
+    Ok(())
+}

@@ -12,8 +12,10 @@ use crate::{
         builder::{registered::FormOutcome, site::AdminSite},
         router::{
             account::reset_password::{AccountLink, send_account_link},
-            context::{CreateContext, Crumb, FormTexts, ResourceRef, put, put_crumbs},
-            page_context::{chrome, failure, unknown_resource},
+            context::{
+                CreateContext, Crumb, FormTexts, ResourceRef, insert_page_fields, put_crumbs,
+            },
+            page_context::{failure, insert_shared_context, unknown_resource},
             routes::AdminState,
         },
         template::Page,
@@ -42,12 +44,7 @@ pub(crate) async fn create_view(
     // link mailed to its owner. Without a complete mailer configuration that
     // link can't leave, so no account is created at all.
     if model.is_account_table() && !mailer_configured() {
-        tracing::warn!(
-            "{}",
-            crate::translation::t(
-                runique_i18n::keys::admin::log::ACCOUNT_NOT_CREATED_MAILER_CONFIGURATION_MISSING
-            )
-        );
+        crate::log::admin::account_not_created_without_mailer();
         req.notices
             .error(t(
                 runique_i18n::keys::admin::reset_password::error::NO_MAILER,
@@ -87,7 +84,7 @@ pub(crate) async fn create_view(
         Err(error) => return failure(error, &req, &admin).await,
     };
 
-    chrome(&mut req, &admin, &site, &user, key, Page::Create);
+    insert_shared_context(&mut req, &admin, &site, &user, key, Page::Create);
     insert_admin_messages(&mut req.context, "create");
     put_crumbs(
         &mut req,
@@ -96,7 +93,7 @@ pub(crate) async fn create_view(
             Crumb::here(t(runique_i18n::keys::admin::create::label::BREADCRUMB)),
         ],
     );
-    put(
+    insert_page_fields(
         &mut req,
         &CreateContext {
             resource: ResourceRef::new(key, model.title()),

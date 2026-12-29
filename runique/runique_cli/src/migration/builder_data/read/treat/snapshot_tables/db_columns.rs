@@ -17,7 +17,7 @@ use crate::migration::types::{ParsedColumn, ParsedSchema};
 ///     primary_key: Some(ParsedColumn { name: "id".to_string(), col_type: ColumnType::Integer, nullable: false, unique: false, ignored: false }),
 ///     foreign_keys: vec![],
 ///     indexes: vec![],
-/// };
+///, ..ParsedSchema::default() };
 /// let cols = db_columns(&schema);
 /// assert_eq!(cols.len(), 1);
 /// assert_eq!(cols[0].name, "name");

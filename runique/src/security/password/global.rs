@@ -12,7 +12,7 @@ use super::{
     service::PasswordService,
 };
 use crate::security::password::hasher::PasswordHasher;
-use crate::translation::{current_lang, t, with_lang};
+use crate::translation::{current_lang, with_lang};
 
 /// Global password configuration, set once via [`password_init`] and read by
 /// [`password_get`] and the free-standing [`hash`]/[`verify`] helpers.
@@ -61,7 +61,7 @@ fn configured_dummy_hash(config: &PasswordConfig) -> Option<String> {
         PasswordConfig::Delegated(_) => return None,
     };
     made.inspect_err(|error| {
-        tracing::error!(error = %error, "{}", t(runique_i18n::keys::framework::auth::log::DUMMY_HASH_FAILED));
+        crate::log::auth::dummy_hash_failed(error);
     })
     .ok()
 }
@@ -85,16 +85,8 @@ pub(super) static DUMMY_HASH_SCRYPT: LazyLock<String> = LazyLock::new(|| {
 /// Registers the global password configuration. A no-op (logged) if called
 /// more than once: the first configuration set wins.
 pub fn password_init(config: PasswordConfig) {
-    if PASSWORD_CONFIG.set(config).is_err()
-        && let Some(level) = crate::log::log_level!(auth.password_init)
-    {
-        crate::runique_log!(
-            level,
-            "{}",
-            crate::translation::t(
-                runique_i18n::keys::framework::auth::log::PASSWORD_INIT_CALLED_MULTIPLE_TIMES_INITIAL
-            )
-        );
+    if PASSWORD_CONFIG.set(config).is_err() {
+        crate::log::auth::password_init_called_again();
     }
 }
 

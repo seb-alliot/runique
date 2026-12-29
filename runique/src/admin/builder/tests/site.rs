@@ -24,7 +24,7 @@ fn the_accounts_are_served_without_any_declaration() {
     let site = AdminSite::default();
     assert!(site.check().is_empty(), "{:?}", site.check());
     assert!(site.model("users").is_some());
-    assert_eq!(site.keys(), ["users", "groupes"]);
+    assert_eq!(site.keys(), ["users", "groups"]);
     assert!(!site.has_project_models());
 }
 
@@ -54,7 +54,7 @@ fn project_models_are_the_registered_ones_only() {
 fn a_registered_model_is_a_project_model() {
     let site = AdminSite::default().register(ModelAdmin::<Entity>::new());
     assert!(site.has_project_models());
-    assert_eq!(site.keys(), ["users", "groupes", "notes"]);
+    assert_eq!(site.keys(), ["users", "groups", "notes"]);
 }
 
 /// The accounts are replaced on purpose, never by a key that happens to match.
@@ -113,11 +113,11 @@ fn each_invalid_model_reports_its_own_error() {
     );
 }
 
-fn with_rang(
-    rang: crate::auth::permissions::rank::Rang,
+fn with_rank(
+    rank: crate::auth::permissions::rank::Rank,
 ) -> crate::auth::user::current_user::CurrentUser {
     let mut user = staff(pk(40), "nothing", [false; 7]);
-    user.rang = rang;
+    user.rank = rank;
     user
 }
 /// The rights come with the model's own framework flag: a group never
@@ -130,8 +130,8 @@ fn rights_carry_the_framework_flag_of_the_model() {
     let accounts = site.model("users").unwrap();
     assert_eq!(accounts.rights(&user), CrudAction::default());
 
-    user.rang = crate::auth::permissions::rank::Rang::Admin;
-    user.droits = user.groupes[0].permissions.clone();
+    user.rank = crate::auth::permissions::rank::Rank::Admin;
+    user.rights = user.groups[0].permissions.clone();
     assert!(accounts.rights(&user).has(Crud::Read));
 
     let notes = staff(
@@ -166,14 +166,14 @@ fn the_navigation_lists_only_the_models_a_right_opens() {
     assert_eq!(
         nav_keys(&site, &creator, &[]),
         ["notes"],
-        "a lambda never sees the accounts"
+        "a member never sees the accounts"
     );
     let nobody = staff(pk(10), "other", [true, true, false, true, true, true, true]);
     assert!(nav_keys(&site, &nobody, &[]).is_empty());
-    let su = with_rang(crate::auth::permissions::rank::Rang::Superuser);
+    let su = with_rank(crate::auth::permissions::rank::Rank::Superuser);
     assert_eq!(
         nav_keys(&site, &su, &[]),
-        ["groupes", "notes", "users"],
+        ["groups", "notes", "users"],
         "sorted by title"
     );
 }
@@ -181,15 +181,15 @@ fn the_navigation_lists_only_the_models_a_right_opens() {
 #[test]
 fn a_declared_order_comes_before_the_titles() {
     let site = AdminSite::default().register(ModelAdmin::<Entity>::new());
-    let su = with_rang(crate::auth::permissions::rank::Rang::Superuser);
+    let su = with_rank(crate::auth::permissions::rank::Rank::Superuser);
     assert_eq!(
         nav_keys(&site, &su, &["users".to_string()]),
-        ["users", "groupes", "notes"]
+        ["users", "groups", "notes"]
     );
 }
 
 /// One query for every count, each under the gate: the accounts and the
-/// notes for a superuser, the notes alone for a lambda who may read them,
+/// notes for a superuser, the notes alone for a member who may read them,
 /// nothing for one who may not.
 #[tokio::test]
 async fn the_counts_follow_the_gate() {
@@ -202,7 +202,7 @@ async fn the_counts_follow_the_gate() {
         .unwrap();
     let site = AdminSite::default().register(ModelAdmin::<Entity>::new());
 
-    let su = with_rang(crate::auth::permissions::rank::Rang::Superuser);
+    let su = with_rank(crate::auth::permissions::rank::Rank::Superuser);
     let counts = site.counts(&db, &su).await.unwrap();
     assert_eq!(counts.get("notes"), Some(&3));
     assert_eq!(counts.get("users"), Some(&4));
@@ -217,7 +217,7 @@ async fn the_counts_follow_the_gate() {
     assert_eq!(
         counts.get("users"),
         None,
-        "a lambda never counts the accounts"
+        "a member never counts the accounts"
     );
 
     let nobody = staff(pk(10), "other", [true, true, false, true, true, true, true]);
@@ -227,13 +227,13 @@ async fn the_counts_follow_the_gate() {
 #[test]
 fn a_declared_title_names_the_model_in_the_navigation() {
     let site = AdminSite::default().register(ModelAdmin::<Entity>::new().title("Mes notes"));
-    let su = with_rang(crate::auth::permissions::rank::Rang::Superuser);
+    let su = with_rank(crate::auth::permissions::rank::Rank::Superuser);
     let titles: Vec<String> = site
         .navigation(&su, &[])
         .into_iter()
         .map(|e| e.title)
         .collect();
-    assert_eq!(titles, ["Groupes", "Mes notes", "Users"]);
+    assert_eq!(titles, ["Groups", "Mes notes", "Users"]);
 }
 
 #[test]
@@ -263,7 +263,7 @@ fn an_undeclared_display_shows_the_safe_columns() {
         "activated_at",
         "session_version",
         "is_superuser",
-        "is_dirigeant",
+        "is_director",
         "is_admin",
     ] {
         assert!(accounts.list.lists_using(hidden).is_empty(), "{hidden}");

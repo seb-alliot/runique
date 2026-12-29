@@ -8,7 +8,6 @@ use axum::{
 };
 use tera::ErrorKind;
 use thiserror::Error;
-use tracing::{error, info};
 
 use super::build_error::BuildError;
 use crate::errors::debug::error_context::{ErrorContext, ErrorType};
@@ -122,70 +121,23 @@ impl From<BuildError> for RuniqueError {
 }
 impl RuniqueError {
     /// Logs the error with the appropriate tracing level (error/info).
+    #[track_caller]
     pub fn log(&self) {
         match self {
-            RuniqueError::Build(e) => error!(
-                "{}",
-                tf(
-                    runique_i18n::keys::framework::app::error::BUILD,
-                    &[&e.to_string()]
-                )
-            ),
-            RuniqueError::Internal => {
-                error!("{}", t(runique_i18n::keys::framework::app::error::INTERNAL))
-            }
-            RuniqueError::Forbidden => info!(
-                "{}",
-                t(runique_i18n::keys::framework::app::error::FORBIDDEN)
-            ),
-            RuniqueError::NotFound => info!(
-                "{}",
-                t(runique_i18n::keys::framework::app::error::NOT_FOUND)
-            ),
-            RuniqueError::Validation(msg) => {
-                info!(
-                    "{}",
-                    tf(
-                        runique_i18n::keys::framework::app::error::VALIDATION,
-                        &[msg]
-                    )
-                )
-            }
-            RuniqueError::Database(msg) => {
-                error!(
-                    "{}",
-                    tf(runique_i18n::keys::framework::app::error::DATABASE, &[msg])
-                )
-            }
-            RuniqueError::Io(msg) => error!(
-                "{}",
-                tf(runique_i18n::keys::framework::app::error::IO, &[msg])
-            ),
+            RuniqueError::Build(e) => crate::log::errors::build_error(e),
+            RuniqueError::Internal => crate::log::errors::internal_error(),
+            RuniqueError::Forbidden => crate::log::errors::forbidden(),
+            RuniqueError::NotFound => crate::log::errors::not_found(),
+            RuniqueError::Validation(msg) => crate::log::errors::validation_error(msg),
+            RuniqueError::Database(msg) => crate::log::errors::database_error(msg),
+            RuniqueError::Io(msg) => crate::log::errors::io_error(msg),
             RuniqueError::Template { message, .. } => {
-                error!(
-                    "{}",
-                    tf(
-                        runique_i18n::keys::framework::app::error::TEMPLATE,
-                        &[message]
-                    )
-                );
+                crate::log::errors::template_error(message);
             }
             RuniqueError::Custom { message, source } => {
-                error!(
-                    "{}",
-                    tf(
-                        runique_i18n::keys::framework::app::error::CUSTOM,
-                        &[message]
-                    )
-                );
+                crate::log::errors::custom_error(message);
                 if let Some(source) = source.as_ref() {
-                    error!(
-                        "{}",
-                        tf(
-                            runique_i18n::keys::framework::app::error::SOURCE,
-                            &[&source.to_string()]
-                        )
-                    );
+                    crate::log::errors::error_source(source);
                 }
             }
         }

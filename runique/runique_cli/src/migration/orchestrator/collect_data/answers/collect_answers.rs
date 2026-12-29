@@ -25,7 +25,7 @@ pub(in crate::migration::orchestrator) fn answers_of(
     // name is too long, stop the run before anything else is compared.
     let renamed = RenameFound::collect(state);
     let rename = renamed.clone().treat().validate()?.apply();
-    let create = CreateFound::collect(state, &renamed)
+    let create = CreateFound::collect(state, &renamed, storage)
         .treat()
         .validate()?
         .apply();

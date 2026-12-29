@@ -4,11 +4,11 @@
 /// Accounts.
 pub const USERS: &str = "eihwaz_users";
 /// Groups.
-pub const GROUPES: &str = "eihwaz_groupes";
+pub const GROUPS: &str = "eihwaz_groups";
 /// Rights of a group or of an admin account.
-pub const GROUPES_DROITS: &str = "eihwaz_groupes_droits";
+pub const RIGHTS: &str = "eihwaz_rights";
 /// Memberships of an account in a group.
-pub const USERS_GROUPES: &str = "eihwaz_users_groupes";
+pub const USERS_GROUPS: &str = "eihwaz_users_groups";
 /// Sessions.
 pub const SESSIONS: &str = "eihwaz_sessions";
 /// History of the changes.

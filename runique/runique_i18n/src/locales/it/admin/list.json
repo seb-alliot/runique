@@ -30,7 +30,7 @@
     "btn_rights": "Diritti",
     "action_activate": "Attiva",
     "action_deactivate": "Disattiva",
-    "responsable_pending": "Responsabile da nominare",
+    "manager_pending": "Responsabile da nominare",
     "taken_by": "ripreso da"
   }
 }

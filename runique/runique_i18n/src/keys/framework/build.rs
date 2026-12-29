@@ -28,6 +28,7 @@ pub mod error {
         "framework.build.error.admin_field_readonly_and_create_only";
     pub const ADMIN_FILE_REPLACED: &str = "framework.build.error.admin_file_replaced";
     pub const ADMIN_LABEL_NOT_IN_FIELDS: &str = "framework.build.error.admin_label_not_in_fields";
+    pub const ADMIN_MODEL_FRAMEWORK_KEY: &str = "framework.build.error.admin_model_framework_key";
     pub const ADMIN_MODEL_INVALID: &str = "framework.build.error.admin_model_invalid";
     pub const ADMIN_MODEL_TWICE: &str = "framework.build.error.admin_model_twice";
     pub const ADMIN_MODEL_TWICE_ACCOUNTS: &str = "framework.build.error.admin_model_twice_accounts";

@@ -126,11 +126,12 @@ case "${1:-etat}" in
       [ "$code" = 4 ] && exit 4
     }
     # `acme` n'est pas jugé : il n'est compilé qu'avec sa feature, et les deux
-    # tiers de ses mutants demandent un serveur ACME en face.
+    # tiers de ses mutants demandent un serveur ACME en face. `subprocess` non
+    # plus : sa feature n'est pas dans `.cargo/mutants.toml`.
     pass router -f "$src/router/**"
-    pass autres -f "$src/engine/**" -f "$src/flash/**" -f "$src/mailer/**" -f "$src/row/**" \
-      -f "$src/atomic/**" -f "$src/aliases/**" -f $src/lib.rs -f $src/versions.rs
-    for module in http config errors macros runique_test log templates db security schema app \
+    pass autres -f "$src/engine/**" -f "$src/flash/**" -f "$src/mailer/**" -f "$src/utils/**" \
+      -f "$src/table_runique/**" -f "$src/atomic/**" -f "$src/aliases/**" -f $src/lib.rs -f $src/versions.rs
+    for module in http config errors component macros runique_test log templates db security schema app \
       middleware auth admin forms; do
       pass $module -f "$src/$module/**"
     done

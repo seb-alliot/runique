@@ -40,14 +40,7 @@ fn log_convert_failure<T, E: std::fmt::Display>(
     match res {
         Ok(v) => Some(v),
         Err(e) => {
-            if let Some(level) = crate::log::log_level!(forms.field) {
-                crate::runique_log!(
-                    level,
-                    field = %name,
-                    raw = %raw,
-                    error = %e,
-                    "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::CLEANED_CONVERSION_FAILED));
-            }
+            crate::log::forms::value_not_converted(name, raw, &e);
             None
         }
     }
@@ -288,9 +281,7 @@ async fn submission_accepted<T: RuniqueForm>(form: &mut T) -> bool {
             return false;
         }
         Err(error) => {
-            if let Some(level) = crate::log::log_level!(forms.validate) {
-                crate::runique_log!(level, error = ?error, "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::VALIDATION_FAILED));
-            }
+            crate::log::forms::validation_failed(&error);
             return false;
         }
     };

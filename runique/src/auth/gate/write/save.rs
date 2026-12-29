@@ -15,9 +15,7 @@ use super::{
     guarded_write,
 };
 use crate::auth::gate::{
-    account::handover::{
-        admins_keep_a_dirigeant, deactivates, keeps_responsable, may_lose_a_dirigeant,
-    },
+    account::handover::{admins_keep_a_director, deactivates, keeps_manager, may_lose_a_director},
     decision::{
         check::{GateCtx, authorize_create, authorize_row},
         operation::{Delete, Update},
@@ -40,6 +38,7 @@ use crate::{
     },
     schema::pk_type::copy_pk,
     translation::t,
+    utils::PkOf,
 };
 
 pub(in crate::auth::gate) fn refused(refusal: Refusal) -> DbErr {
@@ -133,125 +132,152 @@ where
     };
     let user = user.clone();
     let target = url_key::<E>(form).map_err(|()| refused(Refusal::new(RefusalReason::NotFound)))?;
-    let gate = GateCtx { db, user: &user };
-    let rights = user.rights_on(E::KEY);
 
     match (action, target) {
-        (SaveAction::Save, None) => {
-            let proof = authorize_create::<E>(&gate).map_err(refused)?;
-            let mut model = changes::<E>(form, &rights.columns, RowWrite::Create, Secrets::Skip)
-                .map_err(|e| on_fields(form, e))?;
-            // Whoever creates the row owns it, whatever the form sent.
-            if let Some(owner) = E::OWNER {
-                model.try_set(owner, Value::from(copy_pk(&user.id)))?;
-            }
-            if E::IS_ACCOUNT_TABLE {
-                model = crate::security::password::on_blocking_thread(move || {
-                    set_unknown_passwords::<E>(&mut model).map(|()| model)
-                })
-                .await?;
-            }
-            missing_required::<E>(&model).map_err(|e| on_fields(form, e))?;
-            let lists = list_changes::<E>(form, &rights.columns, RowWrite::Create);
-            write_with_uploads(form, async {
-                let txn = db.begin().await?;
-                let row = guarded_write::insert::<E, E::ActiveModel, _>(proof, model, &txn)
-                    .await
-                    .map_err(refused)?;
-                E::save_lists(&row, &txn, &lists).await?;
-                trace::<E, _>(&txn, &user, &row, "create", None).await?;
-                Ok(txn)
-            })
-            .await
-        }
-        (SaveAction::Save, Some(id)) => {
-            let proof = authorize_row::<Update, E>(&gate, id.clone())
-                .await
-                .map_err(refused)?;
-            let mut model = changes::<E>(form, &rights.columns, RowWrite::Update, Secrets::Skip)
-                .map_err(|e| on_fields(form, e))?;
-            // Through `_own` alone, the owner column is what grants the
-            // right: writing it would hand the row over, or take another's.
-            if !rights.crud.has(Crud::Update)
-                && let Some(owner) = E::OWNER
-            {
-                model.not_set(owner);
-            }
-            let lists = list_changes::<E>(form, &rights.columns, RowWrite::Update);
-            if !model.is_changed() && lists.is_empty() {
-                return Ok(());
-            }
-            let times = form.sent_to_the_second();
-            write_replacing_uploads(form, async {
-                let txn = db.begin().await?;
-                let leaves = deactivates::<E>(&model);
-                let at_risk = may_lose_a_dirigeant::<E, _>(&txn, leaves).await?;
-                // The row as it was, read in the write's transaction: the trace
-                // compares against what the update replaces.
-                let Some(old) = E::find_by_id(id.clone()).one(&txn).await? else {
-                    return Err(refused(Refusal::new(RefusalReason::StaleRow)));
-                };
-                super::change::keep_fractions::<E>(&old, &mut model, &times);
-                // The files the columns written held: a field declared with
-                // `.replace()` removes its own once the write is committed.
-                let replaced = super::change::replaced_files::<E>(&old, &model);
-                // The lists as they were, read in the same transaction: only
-                // those the form changes are written, and traced.
-                let changed = if lists.is_empty() {
-                    Vec::new()
-                } else {
-                    changed_lists(&E::list_values(id, &txn).await?, &lists)
-                };
-                let lists: HashMap<String, String> = changed
-                    .iter()
-                    .map(|change| (change.name.clone(), change.new.clone()))
-                    .collect();
-                if !model.is_changed() && lists.is_empty() {
-                    // The form holds what the row already does: nothing to
-                    // write, nothing to trace.
-                    return Ok((txn, Vec::new()));
-                }
-                keeps_responsable::<E, _>(&txn, &user, &old, leaves).await?;
-                let summary = summary::<E>(&old, &model, &changed);
-                if model.is_changed() {
-                    guarded_write::update(proof, model, &txn)
-                        .await
-                        .map_err(refused)?;
-                } else {
-                    // Only a list changes: no column to write, the proof is
-                    // still replayed on the row.
-                    guarded_write::still_granted(proof, &txn)
-                        .await
-                        .map_err(refused)?;
-                }
-                if at_risk {
-                    admins_keep_a_dirigeant(&txn).await?;
-                }
-                E::save_lists(&old, &txn, &lists).await?;
-                trace::<E, _>(&txn, &user, &old, "update", summary).await?;
-                Ok((txn, replaced))
-            })
-            .await
-        }
-        (SaveAction::Delete, Some(id)) => {
-            let proof = authorize_row::<Delete, E>(&gate, id.clone())
-                .await
-                .map_err(refused)?;
-            let txn = db.begin().await?;
-            let at_risk = may_lose_a_dirigeant::<E, _>(&txn, true).await?;
-            let Some(old) = E::find_by_id(id).one(&txn).await? else {
-                return Err(refused(Refusal::new(RefusalReason::StaleRow)));
-            };
-            keeps_responsable::<E, _>(&txn, &user, &old, true).await?;
-            guarded_write::delete(proof, &txn).await.map_err(refused)?;
-            if at_risk {
-                admins_keep_a_dirigeant(&txn).await?;
-            }
-            trace::<E, _>(&txn, &user, &old, "delete", None).await?;
-            txn.commit().await
-        }
+        (SaveAction::Save, None) => create_row::<E>(form, &user, db).await,
+        (SaveAction::Save, Some(id)) => update_row::<E>(form, id, &user, db).await,
+        (SaveAction::Delete, Some(id)) => delete_row::<E>(id, &user, db).await,
         (SaveAction::Delete, None) => Err(refused(Refusal::new(RefusalReason::NotFound))),
     }
+}
+
+async fn create_row<E: ModelMeta>(
+    form: &mut Forms,
+    user: &CurrentUser,
+    db: &ADb,
+) -> Result<(), DbErr>
+where
+    E::ActiveModel: Send,
+    E::Model: IntoActiveModel<E::ActiveModel>,
+{
+    let rights = user.rights_on(E::KEY);
+    let proof = authorize_create::<E>(&GateCtx { db, user }).map_err(refused)?;
+    let mut model = changes::<E>(form, &rights.columns, RowWrite::Create, Secrets::Skip)
+        .map_err(|e| on_fields(form, e))?;
+    // Whoever creates the row owns it, whatever the form sent.
+    if let Some(owner) = E::OWNER {
+        model.try_set(owner, Value::from(copy_pk(&user.id)))?;
+    }
+    if E::IS_ACCOUNT_TABLE {
+        model = crate::security::password::on_blocking_thread(move || {
+            set_unknown_passwords::<E>(&mut model).map(|()| model)
+        })
+        .await?;
+    }
+    missing_required::<E>(&model).map_err(|e| on_fields(form, e))?;
+    let lists = list_changes::<E>(form, &rights.columns, RowWrite::Create);
+    write_with_uploads(form, async {
+        let txn = db.begin().await?;
+        let row = guarded_write::insert::<E, E::ActiveModel, _>(proof, model, &txn)
+            .await
+            .map_err(refused)?;
+        E::save_lists(&row, &txn, &lists).await?;
+        trace::<E, _>(&txn, user, &row, "create", None).await?;
+        Ok(txn)
+    })
+    .await
+}
+
+async fn update_row<E: ModelMeta>(
+    form: &mut Forms,
+    id: PkOf<E>,
+    user: &CurrentUser,
+    db: &ADb,
+) -> Result<(), DbErr>
+where
+    E::ActiveModel: Send,
+    E::Model: IntoActiveModel<E::ActiveModel>,
+{
+    let rights = user.rights_on(E::KEY);
+    let proof = authorize_row::<Update, E>(&GateCtx { db, user }, id.clone())
+        .await
+        .map_err(refused)?;
+    let mut model = changes::<E>(form, &rights.columns, RowWrite::Update, Secrets::Skip)
+        .map_err(|e| on_fields(form, e))?;
+    // Through `_own` alone, the owner column is what grants the
+    // right: writing it would hand the row over, or take another's.
+    if !rights.crud.has(Crud::Update)
+        && let Some(owner) = E::OWNER
+    {
+        model.not_set(owner);
+    }
+    let lists = list_changes::<E>(form, &rights.columns, RowWrite::Update);
+    if !model.is_changed() && lists.is_empty() {
+        return Ok(());
+    }
+    let times = form.sent_to_the_second();
+    write_replacing_uploads(form, async {
+        let txn = db.begin().await?;
+        let leaves = deactivates::<E>(&model);
+        let at_risk = may_lose_a_director::<E, _>(&txn, leaves).await?;
+        // The row as it was, read in the write's transaction: the trace
+        // compares against what the update replaces.
+        let Some(old) = E::find_by_id(id.clone()).one(&txn).await? else {
+            return Err(refused(Refusal::new(RefusalReason::StaleRow)));
+        };
+        super::change::keep_fractions::<E>(&old, &mut model, &times);
+        // The files the columns written held: a field declared with
+        // `.replace()` removes its own once the write is committed.
+        let replaced = super::change::replaced_files::<E>(&old, &model);
+        // The lists as they were, read in the same transaction: only
+        // those the form changes are written, and traced.
+        let changed = if lists.is_empty() {
+            Vec::new()
+        } else {
+            changed_lists(&E::list_values(id, &txn).await?, &lists)
+        };
+        let lists: HashMap<String, String> = changed
+            .iter()
+            .map(|change| (change.name.clone(), change.new.clone()))
+            .collect();
+        if !model.is_changed() && lists.is_empty() {
+            // The form holds what the row already does: nothing to
+            // write, nothing to trace.
+            return Ok((txn, Vec::new()));
+        }
+        keeps_manager::<E, _>(&txn, user, &old, leaves).await?;
+        let summary = summary::<E>(&old, &model, &changed);
+        if model.is_changed() {
+            guarded_write::update(proof, model, &txn)
+                .await
+                .map_err(refused)?;
+        } else {
+            // Only a list changes: no column to write, the proof is
+            // still replayed on the row.
+            guarded_write::still_granted(proof, &txn)
+                .await
+                .map_err(refused)?;
+        }
+        if at_risk {
+            admins_keep_a_director(&txn).await?;
+        }
+        E::save_lists(&old, &txn, &lists).await?;
+        trace::<E, _>(&txn, user, &old, "update", summary).await?;
+        Ok((txn, replaced))
+    })
+    .await
+}
+
+async fn delete_row<E: ModelMeta>(id: PkOf<E>, user: &CurrentUser, db: &ADb) -> Result<(), DbErr>
+where
+    E::ActiveModel: Send,
+    E::Model: IntoActiveModel<E::ActiveModel>,
+{
+    let proof = authorize_row::<Delete, E>(&GateCtx { db, user }, id.clone())
+        .await
+        .map_err(refused)?;
+    let txn = db.begin().await?;
+    let at_risk = may_lose_a_director::<E, _>(&txn, true).await?;
+    let Some(old) = E::find_by_id(id).one(&txn).await? else {
+        return Err(refused(Refusal::new(RefusalReason::StaleRow)));
+    };
+    keeps_manager::<E, _>(&txn, user, &old, true).await?;
+    guarded_write::delete(proof, &txn).await.map_err(refused)?;
+    if at_risk {
+        admins_keep_a_director(&txn).await?;
+    }
+    trace::<E, _>(&txn, user, &old, "delete", None).await?;
+    txn.commit().await
 }
 
 /// A new account gets passwords nobody knows: its owner chooses them, the
@@ -263,7 +289,7 @@ pub(in crate::auth::gate) fn set_unknown_passwords<E: ModelMeta>(
     let schema = E::schema();
     for column in E::Column::iter() {
         let name = column.json_key();
-        let added = E::SECRET.iter().any(|s| s.json_key() == name) && is_required(&schema, name);
+        let added = E::SECRET.iter().any(|s| s.json_key() == name) && is_required(schema, name);
         if name == "password" || added {
             let unknown = format!("{}{}", uuid::Uuid::new_v4(), uuid::Uuid::new_v4());
             let hash = crate::security::password::hash(&unknown).map_err(DbErr::Custom)?;
@@ -291,7 +317,7 @@ pub(in crate::auth::gate) fn is_required(schema: &crate::schema::ModelSchema, na
 fn missing_required<E: ModelMeta>(model: &E::ActiveModel) -> Result<(), FieldErrors> {
     let schema = E::schema();
     let missing: FieldErrors = E::Column::iter()
-        .filter(|column| is_required(&schema, column.json_key()) && model.get(*column).is_not_set())
+        .filter(|column| is_required(schema, column.json_key()) && model.get(*column).is_not_set())
         .map(|column| {
             (
                 column.json_key().to_string(),

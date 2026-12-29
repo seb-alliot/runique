@@ -131,7 +131,7 @@ pub struct RowLinks {
 }
 
 /// Adds `page`'s fields to the request's template context.
-pub(crate) fn put<T: Serialize>(req: &mut Request, page: &T) -> AppResult<()> {
+pub(crate) fn insert_page_fields<T: Serialize>(req: &mut Request, page: &T) -> AppResult<()> {
     let context = Context::from_serialize(page).map_err(|e| {
         Box::new(AppError::new(ErrorContext::generic(
             StatusCode::INTERNAL_SERVER_ERROR,

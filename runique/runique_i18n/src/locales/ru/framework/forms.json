@@ -179,7 +179,11 @@
     "honeypot_render": "отрисовка honeypot",
     "js_not_js": "У файла нет расширения .js",
     "js_absolute": "Абсолютные пути запрещены",
-    "js_traversal": "Выход из папки (../) запрещён"
+    "js_traversal": "Выход из папки (../) запрещён",
+    "staging_directory_not_created": "каталог ожидающих загрузок не создан",
+    "staging_directory_not_locked": "каталог ожидающих загрузок не заблокирован",
+    "upload_folder_not_swept": "очистка ожидающих загрузок: не удалось прочитать папку загрузок",
+    "abandoned_staging_directory_not_removed": "очистка ожидающих загрузок: каталог не удалён"
   },
   "label": {
     "no_limit": "без ограничения",

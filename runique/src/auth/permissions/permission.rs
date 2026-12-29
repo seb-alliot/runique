@@ -11,7 +11,7 @@ use crate::auth::permissions::rights::Crud;
 /// that column. A column without its row is neither read nor written.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
 pub struct ColumnRight {
-    pub colonne: String,
+    pub column_name: String,
     pub can_read: bool,
     pub can_create: bool,
     pub can_update: bool,
@@ -32,7 +32,7 @@ pub struct Permission {
     /// The columns this table right reaches: only those listed, never one
     /// added later until it is set.
     #[serde(default)]
-    pub colonnes: Vec<ColumnRight>,
+    pub columns: Vec<ColumnRight>,
 }
 
 impl Permission {
@@ -47,7 +47,7 @@ impl Permission {
             can_delete: false,
             can_update_own: false,
             can_delete_own: false,
-            colonnes: Vec::new(),
+            columns: Vec::new(),
         }
     }
 
@@ -60,14 +60,18 @@ impl Permission {
         self.can_delete |= other.can_delete;
         self.can_update_own |= other.can_update_own;
         self.can_delete_own |= other.can_delete_own;
-        for col in &other.colonnes {
-            match self.colonnes.iter_mut().find(|c| c.colonne == col.colonne) {
+        for col in &other.columns {
+            match self
+                .columns
+                .iter_mut()
+                .find(|c| c.column_name == col.column_name)
+            {
                 Some(mine) => {
                     mine.can_read |= col.can_read;
                     mine.can_create |= col.can_create;
                     mine.can_update |= col.can_update;
                 }
-                None => self.colonnes.push(col.clone()),
+                None => self.columns.push(col.clone()),
             }
         }
     }
@@ -87,13 +91,16 @@ impl Permission {
             can_update_own: self.can_update_own && holder.allows(Crud::UpdateOwn),
             can_delete: self.can_delete && holder.allows(Crud::Delete),
             can_delete_own: self.can_delete_own && holder.allows(Crud::DeleteOwn),
-            colonnes: self
-                .colonnes
+            columns: self
+                .columns
                 .iter()
                 .filter_map(|c| {
-                    let h = holder.colonnes.iter().find(|h| h.colonne == c.colonne)?;
+                    let h = holder
+                        .columns
+                        .iter()
+                        .find(|h| h.column_name == c.column_name)?;
                     Some(ColumnRight {
-                        colonne: c.colonne.clone(),
+                        column_name: c.column_name.clone(),
                         can_read: c.can_read && h.can_read,
                         can_create: c.can_create && h.can_create,
                         can_update: c.can_update && h.can_update,
@@ -104,8 +111,8 @@ impl Permission {
     }
 }
 /// One `Permission` per table from one holder's rows: the table row
-/// (`colonne = ''`) gives the table rights, each column row joins that
-/// table's `colonnes`. Column rows without a table row give nothing: the
+/// (`column_name = ''`) gives the table rights, each column row joins that
+/// table's `columns`. Column rows without a table row give nothing: the
 /// table rights stay false, and a column is only read under its table right.
 pub(super) fn assemble<'a>(
     rows: impl IntoIterator<Item = &'a group_rights::Model>,
@@ -120,7 +127,7 @@ pub(super) fn assemble<'a>(
             }
         };
         let p = &mut perms[i];
-        if m.colonne.is_empty() {
+        if m.column_name.is_empty() {
             p.can_create = m.can_create;
             p.can_read = m.can_read;
             p.can_read_own = m.can_read_own;
@@ -129,8 +136,8 @@ pub(super) fn assemble<'a>(
             p.can_delete = m.can_delete;
             p.can_delete_own = m.can_delete_own;
         } else {
-            p.colonnes.push(ColumnRight {
-                colonne: m.colonne.clone(),
+            p.columns.push(ColumnRight {
+                column_name: m.column_name.clone(),
                 can_read: m.can_read,
                 can_create: m.can_create,
                 can_update: m.can_update,
@@ -140,23 +147,23 @@ pub(super) fn assemble<'a>(
     perms
 }
 
-/// What a group keeps of its `rows` under `holder`, its responsable's own
+/// What a group keeps of its `rows` under `holder`, its manager's own
 /// grid: each table's rights `within` his, a table he lacks dropped, a table
 /// left with no right dropped with its columns. The rows to write back, as
 /// the group's.
 #[cfg(feature = "admin")]
 pub(crate) fn group_rows_within<'a>(
-    groupe_id: i32,
+    group_id: i32,
     rows: impl IntoIterator<Item = &'a group_rights::Model>,
     holder: &[group_rights::Model],
 ) -> Vec<group_rights::ActiveModel> {
     use sea_orm::Set;
     let holder = assemble(holder);
-    let row = |key: &str, colonne: &str| group_rights::ActiveModel {
-        groupe_id: Set(Some(groupe_id)),
+    let row = |key: &str, column_name: &str| group_rights::ActiveModel {
+        group_id: Set(Some(group_id)),
         user_id: Set(None),
         resource_key: Set(key.to_string()),
-        colonne: Set(colonne.to_string()),
+        column_name: Set(column_name.to_string()),
         ..Default::default()
     };
     let mut kept = Vec::new();
@@ -185,11 +192,11 @@ pub(crate) fn group_rows_within<'a>(
         table.can_delete_own = Set(p.can_delete_own);
         kept.push(table);
         for c in p
-            .colonnes
+            .columns
             .iter()
             .filter(|c| c.can_read || c.can_create || c.can_update)
         {
-            let mut column = row(&p.resource_key, &c.colonne);
+            let mut column = row(&p.resource_key, &c.column_name);
             column.can_read = Set(c.can_read);
             column.can_create = Set(c.can_create);
             column.can_update = Set(c.can_update);

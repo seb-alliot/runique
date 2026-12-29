@@ -19,7 +19,7 @@ use crate::{
     auth::{
         constants::SESSION_USER_ID_KEY,
         gate::{AdminConstraint, test_support::fixtures::pk},
-        permissions::rank::Rang,
+        permissions::rank::Rank,
         user::{self, current_user::CurrentUser},
     },
     config::RuniqueConfig,
@@ -51,7 +51,7 @@ async fn engine() -> AEngine {
             email: Set(format!("{name}@example.com")),
             password: Set("x".into()),
             is_active: Set(active),
-            is_dirigeant: Set(false),
+            is_director: Set(false),
             is_admin: Set(admin),
             is_superuser: Set(false),
             activated_at: Set(Some(now)),
@@ -85,9 +85,9 @@ fn account(id: Pk, username: &str) -> CurrentUser {
     CurrentUser {
         id,
         username: username.into(),
-        rang: Rang::Admin,
-        groupes: Vec::new(),
-        droits: Vec::new(),
+        rank: Rank::Admin,
+        groups: Vec::new(),
+        rights: Vec::new(),
     }
 }
 

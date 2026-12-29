@@ -964,18 +964,16 @@ async fn said_while_crashing(log: crate::log::RuniqueLog) -> String {
 #[serial_test::serial]
 async fn failures_are_said_with_every_channel_unset() {
     use crate::translation::t;
-    use runique_i18n::keys::framework::middleware::log::{
-        SUBPROCESS_EXITED, SUBPROCESS_GAVE_UP, SUBPROCESS_STARTED,
-    };
+    use runique_i18n::keys::framework::subprocess::log::{EXITED, GAVE_UP, STARTED};
     let said = said_while_crashing(crate::log::RuniqueLog::new()).await;
     let level_of = |key| {
         let text = t(key);
         let line = said.lines().find(|line| line.contains(&*text));
         line.and_then(|line| line.split_whitespace().nth(1))
     };
-    assert_eq!(level_of(SUBPROCESS_EXITED), Some("WARN"), "{said}");
-    assert_eq!(level_of(SUBPROCESS_GAVE_UP), Some("ERROR"), "{said}");
-    assert_eq!(level_of(SUBPROCESS_STARTED), None, "{said}");
+    assert_eq!(level_of(EXITED), Some("WARN"), "{said}");
+    assert_eq!(level_of(GAVE_UP), Some("ERROR"), "{said}");
+    assert_eq!(level_of(STARTED), None, "{said}");
 }
 
 #[tokio::test]
@@ -984,9 +982,7 @@ async fn a_channel_changes_its_own_lines_and_never_the_giving_up() {
     use tracing::Level;
 
     use crate::translation::t;
-    use runique_i18n::keys::framework::middleware::log::{
-        SUBPROCESS_EXITED, SUBPROCESS_GAVE_UP, SUBPROCESS_STARTED,
-    };
+    use runique_i18n::keys::framework::subprocess::log::{EXITED, GAVE_UP, STARTED};
     let log = crate::log::RuniqueLog::new().subprocess(|s| {
         s.spawn(Level::INFO)
             .exit(Level::DEBUG)
@@ -998,7 +994,7 @@ async fn a_channel_changes_its_own_lines_and_never_the_giving_up() {
         let line = said.lines().find(|line| line.contains(&*text));
         line.and_then(|line| line.split_whitespace().nth(1))
     };
-    assert_eq!(level_of(SUBPROCESS_STARTED), Some("INFO"), "{said}");
-    assert_eq!(level_of(SUBPROCESS_EXITED), Some("DEBUG"), "{said}");
-    assert_eq!(level_of(SUBPROCESS_GAVE_UP), Some("ERROR"), "{said}");
+    assert_eq!(level_of(STARTED), Some("INFO"), "{said}");
+    assert_eq!(level_of(EXITED), Some("DEBUG"), "{said}");
+    assert_eq!(level_of(GAVE_UP), Some("ERROR"), "{said}");
 }

@@ -528,6 +528,7 @@ pub(super) fn named_index(
         name: name.to_string(),
         columns: columns.iter().map(|c| (*c).to_string()).collect(),
         unique,
+        ..crate::migration::types::ParsedIndex::default()
     }
 }
 

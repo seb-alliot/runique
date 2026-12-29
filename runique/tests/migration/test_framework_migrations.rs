@@ -53,9 +53,9 @@ async fn the_indexes_migration_adds_its_indexes_and_its_way_back_drops_them() {
         .expect("reset tokens table");
 
     let indexes = [
-        ("eihwaz_groupes", "idx_eihwaz_groupes_responsable_id"),
-        ("eihwaz_groupes", "idx_eihwaz_groupes_repris_par"),
-        ("eihwaz_users_groupes", "idx_eihwaz_users_groupes_groupe_id"),
+        ("eihwaz_groups", "idx_eihwaz_groups_manager_id"),
+        ("eihwaz_groups", "idx_eihwaz_groups_taken_back_by"),
+        ("eihwaz_users_groups", "idx_eihwaz_users_groups_group_id"),
         ("eihwaz_sessions", "idx_eihwaz_sessions_user_id"),
         ("eihwaz_reset_tokens", "idx_eihwaz_reset_tokens_expires_at"),
     ];

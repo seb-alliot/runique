@@ -8,6 +8,7 @@ use sea_query::{
     all, extension::postgres::Type,
 };
 
+use super::partial_indexes::{put_back, take_aside};
 use crate::migration::data::enum_type::quoted_name;
 
 /// A column of the type, with its default as PostgreSQL writes it.
@@ -23,7 +24,8 @@ pub(super) struct Used {
 /// `values`, under the same name: every column of `used` moves to it. The
 /// default of a column can't be cast: it is taken away for the time of the
 /// change, then set again; `merged`, a value and the one that replaces it,
-/// applies to the defaults.
+/// applies to the defaults. So is a partial index whose condition compares
+/// with a value of the enum.
 ///
 /// The rows must hold none of the values left out of `values` by then:
 /// PostgreSQL refuses the change otherwise.
@@ -35,6 +37,8 @@ pub(super) async fn replace_type(
     values: &[&str],
     merged: Option<(&str, &str)>,
 ) -> Result<(), DbErr> {
+    let tables: Vec<&str> = used.iter().map(|place| place.table.as_str()).collect();
+    let aside = take_aside(manager, name, &tables).await?;
     let former_type = former_name(name);
     manager
         .alter_type(
@@ -68,7 +72,8 @@ pub(super) async fn replace_type(
     }
     manager
         .drop_type(Type::drop().name(Alias::new(former_type)).to_owned())
-        .await
+        .await?;
+    put_back(manager, &aside).await
 }
 
 /// The name the former type has until it is dropped. PostgreSQL cuts a name

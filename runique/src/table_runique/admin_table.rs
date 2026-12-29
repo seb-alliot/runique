@@ -3,9 +3,9 @@ use sea_orm::DbErr;
 use sea_query::{Alias, Table};
 
 use super::{
-    create_droits_unique_par_compte, create_droits_unique_par_groupe,
-    create_eihwaz_groupes_droits_table, create_eihwaz_groupes_table, create_eihwaz_sessions_table,
-    create_eihwaz_users_groupes_table,
+    create_eihwaz_groups_table, create_eihwaz_rights_table, create_eihwaz_sessions_table,
+    create_eihwaz_users_groups_table, create_rights_unique_per_account,
+    create_rights_unique_per_group,
 };
 
 /// Complete "turnkey" migration to initialize Runique's native RBAC architecture.
@@ -26,18 +26,16 @@ impl sea_orm_migration::MigrationName for AdminTableMigration {
 #[async_trait::async_trait]
 impl sea_orm_migration::MigrationTrait for AdminTableMigration {
     async fn up(&self, manager: &sea_orm_migration::SchemaManager) -> Result<(), DbErr> {
-        manager.create_table(create_eihwaz_groupes_table()).await?;
+        manager.create_table(create_eihwaz_groups_table()).await?;
+        manager.create_table(create_eihwaz_rights_table()).await?;
         manager
-            .create_table(create_eihwaz_groupes_droits_table())
+            .create_index(create_rights_unique_per_group())
             .await?;
         manager
-            .create_index(create_droits_unique_par_groupe())
+            .create_index(create_rights_unique_per_account())
             .await?;
         manager
-            .create_index(create_droits_unique_par_compte())
-            .await?;
-        manager
-            .create_table(create_eihwaz_users_groupes_table())
+            .create_table(create_eihwaz_users_groups_table())
             .await?;
         manager.create_table(create_eihwaz_sessions_table()).await?;
         Ok(())
@@ -55,19 +53,15 @@ impl sea_orm_migration::MigrationTrait for AdminTableMigration {
         manager
             .drop_table(
                 Table::drop()
-                    .table(Alias::new("eihwaz_users_groupes"))
+                    .table(Alias::new("eihwaz_users_groups"))
                     .to_owned(),
             )
             .await?;
         manager
-            .drop_table(
-                Table::drop()
-                    .table(Alias::new("eihwaz_groupes_droits"))
-                    .to_owned(),
-            )
+            .drop_table(Table::drop().table(Alias::new("eihwaz_rights")).to_owned())
             .await?;
         manager
-            .drop_table(Table::drop().table(Alias::new("eihwaz_groupes")).to_owned())
+            .drop_table(Table::drop().table(Alias::new("eihwaz_groups")).to_owned())
             .await?;
         Ok(())
     }

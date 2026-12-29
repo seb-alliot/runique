@@ -28,13 +28,7 @@ pub async fn obtain_certificate(
         LetsEncrypt::Production.url().to_owned()
     };
 
-    tracing::info!(
-        domain,
-        "{}",
-        crate::translation::t(
-            runique_i18n::keys::framework::server::log::STARTING_ACME_CERTIFICATE_PROVISIONING
-        )
-    );
+    crate::log::middleware::certificate_requested(domain);
 
     // 1. Create Let's Encrypt account
     let (account, _credentials) = Account::builder()?
@@ -101,13 +95,7 @@ pub async fn obtain_certificate(
     // 6. Download the signed certificate chain
     let cert_pem = order.poll_certificate(&RetryPolicy::default()).await?;
 
-    tracing::info!(
-        domain,
-        "{}",
-        crate::translation::t(
-            runique_i18n::keys::framework::server::log::CERTIFICATE_OBTAINED_SUCCESSFULLY
-        )
-    );
+    crate::log::middleware::certificate_obtained(domain);
 
     Ok((cert_pem.into_bytes(), key_pem.into_bytes()))
 }

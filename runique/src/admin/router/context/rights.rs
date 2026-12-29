@@ -45,7 +45,7 @@ pub struct GroupSelect {
     pub sheet_url: String,
 }
 
-/// `admin/rights.html`: an admin's own rights, set by a dirigeant.
+/// `admin/rights.html`: an admin's own rights, set by a director.
 #[derive(Serialize)]
 pub struct RightsContext {
     pub resource: ResourceRef,

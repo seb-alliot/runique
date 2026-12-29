@@ -37,7 +37,7 @@ pub struct Model {
     #[serde(skip_serializing, default = "crate::security::password::unusable_hash")]
     pub password: String,
     pub is_active: bool,
-    pub is_dirigeant: bool,
+    pub is_director: bool,
     pub is_admin: bool,
     pub is_superuser: bool,
     pub created_at: Option<NaiveDateTime>,
@@ -61,7 +61,7 @@ impl std::fmt::Debug for Model {
             .field("email", &self.email)
             .field("password", &"***")
             .field("is_active", &self.is_active)
-            .field("is_dirigeant", &self.is_dirigeant)
+            .field("is_director", &self.is_director)
             .field("is_admin", &self.is_admin)
             .field("is_superuser", &self.is_superuser)
             .field("created_at", &self.created_at)
@@ -77,9 +77,9 @@ impl_objects!(Entity);
 /// SeaORM relations for `eihwaz_users`.
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
 pub enum Relation {
-    /// Group memberships (`eihwaz_users_groupes`) for this user.
+    /// Group memberships (`eihwaz_users_groups`) for this user.
     #[sea_orm(has_many = "crate::auth::permissions::user_groups::Entity")]
-    UsersGroupes,
+    UsersGroups,
     /// Authenticated sessions (`eihwaz_sessions`) owned by this user.
     #[sea_orm(has_many = "crate::auth::session::store::session_db::Entity")]
     Sessions,
@@ -87,7 +87,7 @@ pub enum Relation {
 
 impl Related<crate::auth::permissions::user_groups::Entity> for Entity {
     fn to() -> RelationDef {
-        Relation::UsersGroupes.def()
+        Relation::UsersGroups.def()
     }
 }
 
@@ -157,63 +157,66 @@ pub const PRIMARY_KEY: &str = "id";
 
 /// Returns the `ModelSchema` of the `eihwaz_users` table.
 /// Used by `#[form(schema = runique_users)]`, so there is no need to declare the entity locally.
-pub fn schema() -> ModelSchema {
-    #[cfg(feature = "pk-uuid")]
-    let pk = PrimaryKeyDef::new("id").uuid().no_auto_increment();
-    #[cfg(feature = "pk-string")]
-    let pk = PrimaryKeyDef::new("id").string();
-    #[cfg(feature = "big-pk")]
-    let pk = PrimaryKeyDef::new("id").i64().auto_increment();
-    #[cfg(not(any(feature = "big-pk", feature = "pk-uuid", feature = "pk-string")))]
-    let pk = PrimaryKeyDef::new("id").i32().auto_increment();
+pub fn schema() -> &'static ModelSchema {
+    static SCHEMA: std::sync::LazyLock<ModelSchema> = std::sync::LazyLock::new(|| {
+        #[cfg(feature = "pk-uuid")]
+        let pk = PrimaryKeyDef::new("id").uuid().no_auto_increment();
+        #[cfg(feature = "pk-string")]
+        let pk = PrimaryKeyDef::new("id").string();
+        #[cfg(feature = "big-pk")]
+        let pk = PrimaryKeyDef::new("id").i64().auto_increment();
+        #[cfg(not(any(feature = "big-pk", feature = "pk-uuid", feature = "pk-string")))]
+        let pk = PrimaryKeyDef::new("id").i32().auto_increment();
 
-    ModelSchema::new("EihwazUsers")
-        .table_name("eihwaz_users")
-        .primary_key(pk)
-        .column(ColumnDef::new("username").varchar(150).required().unique())
-        .column(ColumnDef::new("email").varchar(254).required().unique())
-        .column(ColumnDef::new("password").string().required())
-        .column(
-            ColumnDef::new("is_active")
-                .boolean()
-                .required()
-                .default(false.into()),
-        )
-        .column(
-            ColumnDef::new("is_dirigeant")
-                .boolean()
-                .required()
-                .default(false.into()),
-        )
-        .column(
-            ColumnDef::new("is_admin")
-                .boolean()
-                .required()
-                .default(false.into()),
-        )
-        .column(
-            ColumnDef::new("is_superuser")
-                .boolean()
-                .required()
-                .default(false.into()),
-        )
-        .column(ColumnDef::new("created_at").datetime().nullable())
-        .column(ColumnDef::new("updated_at").datetime().nullable())
-        // Written only by the owner's activation link: never a form field.
-        .column(
-            ColumnDef::new("activated_at")
-                .datetime()
-                .nullable()
-                .ignore(),
-        )
-        // Written only by the password reset and `close_user_sessions`.
-        .column(
-            ColumnDef::new("session_version")
-                .integer()
-                .required()
-                .default(0.into())
-                .ignore(),
-        )
-        .build()
-        .unwrap()
+        ModelSchema::new("EihwazUsers")
+            .table_name("eihwaz_users")
+            .primary_key(pk)
+            .column(ColumnDef::new("username").varchar(150).required().unique())
+            .column(ColumnDef::new("email").varchar(254).required().unique())
+            .column(ColumnDef::new("password").string().required())
+            .column(
+                ColumnDef::new("is_active")
+                    .boolean()
+                    .required()
+                    .default(false.into()),
+            )
+            .column(
+                ColumnDef::new("is_director")
+                    .boolean()
+                    .required()
+                    .default(false.into()),
+            )
+            .column(
+                ColumnDef::new("is_admin")
+                    .boolean()
+                    .required()
+                    .default(false.into()),
+            )
+            .column(
+                ColumnDef::new("is_superuser")
+                    .boolean()
+                    .required()
+                    .default(false.into()),
+            )
+            .column(ColumnDef::new("created_at").datetime().nullable())
+            .column(ColumnDef::new("updated_at").datetime().nullable())
+            // Written only by the owner's activation link: never a form field.
+            .column(
+                ColumnDef::new("activated_at")
+                    .datetime()
+                    .nullable()
+                    .ignore(),
+            )
+            // Written only by the password reset and `close_user_sessions`.
+            .column(
+                ColumnDef::new("session_version")
+                    .integer()
+                    .required()
+                    .default(0.into())
+                    .ignore(),
+            )
+            .build()
+            .unwrap()
+    });
+    &SCHEMA
 }

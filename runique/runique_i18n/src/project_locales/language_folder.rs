@@ -9,7 +9,7 @@ use serde_json::{Map, Value};
 use super::locale_error::LocaleError;
 use crate::{
     keys,
-    language::{Fiche, insert_at, t},
+    language::{Fiche, flatten, insert_at, t},
 };
 
 /// The language folders of `dir`, by code, sorted. Files at that level are
@@ -69,10 +69,10 @@ fn is_language_code(name: &str) -> bool {
         })
 }
 
-/// What a language folder holds: its messages as one tree, its `lang.json`
+/// What a language folder holds: its messages by key, its `lang.json`
 /// if it has one, and every file read for it.
 pub(super) struct LanguageFolder {
-    pub(super) tree: Map<String, Value>,
+    pub(super) messages: BTreeMap<String, String>,
     pub(super) fiche: Option<Fiche>,
     pub(super) files: Vec<PathBuf>,
 }
@@ -106,7 +106,11 @@ pub(super) fn read_language(folder: &Path) -> Result<LanguageFolder, LocaleError
         let parts: Vec<&str> = parts.iter().map(String::as_str).collect();
         insert_at(&mut tree, &parts, json);
     }
-    Ok(LanguageFolder { tree, fiche, files })
+    Ok(LanguageFolder {
+        messages: flatten(tree),
+        fiche,
+        files,
+    })
 }
 
 /// Every `.json` file under `dir`, with its path from `root` as the parts of
@@ -147,27 +151,4 @@ fn only_text(json: &Value, key: &mut Vec<String>, path: &Path) -> Result<(), Loc
             key: key.join("."),
         }),
     }
-}
-
-/// Each message of a tree under its dotted key.
-pub(super) fn flatten(tree: &Map<String, Value>) -> BTreeMap<String, &str> {
-    fn walk<'a>(fields: &'a Map<String, Value>, prefix: &str, out: &mut BTreeMap<String, &'a str>) {
-        for (name, value) in fields {
-            let key = if prefix.is_empty() {
-                name.clone()
-            } else {
-                format!("{prefix}.{name}")
-            };
-            match value {
-                Value::String(text) => {
-                    out.insert(key, text);
-                }
-                Value::Object(inner) => walk(inner, &key, out),
-                _ => {}
-            }
-        }
-    }
-    let mut out = BTreeMap::new();
-    walk(tree, "", &mut out);
-    out
 }

@@ -13,7 +13,7 @@ fn a_page_gets_the_configurations_values_converted_once() {
     let defaults = PageDefaults::default();
     let given = |config: &RuniqueConfig| {
         let mut context = Context::new();
-        defaults.give(config, &mut context);
+        defaults.insert_defaults(config, &mut context);
         defaults.give_images(config, &mut context);
         context
     };

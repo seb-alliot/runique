@@ -3,16 +3,16 @@
    arrow where there is no page. #}
 {% component admin.component.pager(pager: map, htmx: bool = true) -%}
 <div class="admin-pagination">
-  {% if pager.prev_qs %}
-    <a href="{{ pager.prev_qs }}"{% if htmx %} hx-get="{{ pager.prev_qs }}"
+  {% if pager.previous_page_query %}
+    <a href="{{ pager.previous_page_query }}"{% if htmx %} hx-get="{{ pager.previous_page_query }}"
       hx-target="#list-content" hx-swap="outerHTML" hx-push-url="true"{% endif %}
       class="btn btn-sm btn-secondary">&laquo;</a>
   {% elif htmx %}
     <span class="btn btn-sm btn-secondary disabled">&laquo;</span>
   {% endif %}
   <span class="admin-pagination__info">{{ pager.page }}{% if pager.page_count %} / {{ pager.page_count }}{% endif %}</span>
-  {% if pager.next_qs %}
-    <a href="{{ pager.next_qs }}"{% if htmx %} hx-get="{{ pager.next_qs }}"
+  {% if pager.next_page_query %}
+    <a href="{{ pager.next_page_query }}"{% if htmx %} hx-get="{{ pager.next_page_query }}"
       hx-target="#list-content" hx-swap="outerHTML" hx-push-url="true"{% endif %}
       class="btn btn-sm btn-secondary">&raquo;</a>
   {% elif htmx %}

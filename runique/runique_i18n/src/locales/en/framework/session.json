@@ -31,7 +31,9 @@
     "flash_insert": "flash message insert into session",
     "flash_remove": "flash message remove from session",
     "close_session_inactive_account": "close the session of a deleted or inactive account, or an outdated one",
-    "close_session_cannot_sign_in": "close the session of an account that may no longer sign in"
+    "close_session_cannot_sign_in": "close the session of an account that may no longer sign in",
+    "session_id_unavailable": "session id unavailable after the save — the session is not kept in the database",
+    "cycle_session_id": "cycle session id (session fixation protection)"
   },
   "error": {
     "encrypt_failed": "session data could not be encrypted",

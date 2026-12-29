@@ -85,6 +85,7 @@
     "admin_accounts_not_users_table": "accounts_users: Modell `{}` muss die Tabelle `eihwaz_users` sein, mit dem Schlüssel und den Schutzregeln der Konten",
     "admin_model_twice_accounts": "Modell `{}` doppelt registriert: das Konten-Admin wird mit `accounts_users()` ersetzt",
     "admin_model_twice_groups": "Modell `{}` doppelt registriert: das Framework stellt die Gruppen bereit",
+    "admin_model_framework_key": "Modell `{}`: dieser Schlüssel gehört zu einer Tabelle des Frameworks, geben Sie Ihrer Tabelle einen anderen Namen",
     "admin_model_twice": "Modell `{}` doppelt registriert",
     "admin_route_unknown_model": "Admin-Route `{}` verweist auf das nicht registrierte Modell `{}`",
     "admin_route_not_absolute": "Admin-Route `{}` muss ein absoluter Pfad sein",

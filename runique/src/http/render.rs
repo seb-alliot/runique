@@ -4,15 +4,12 @@ use std::time::Instant;
 use axum::response::IntoResponse;
 use axum::response::{Html, Response};
 use tera::Context;
-use tracing::error;
 
 use super::request::Request;
 use crate::{
     aliases::AppResult,
     errors::{AppError, debug_templates_dirs},
     security::csrf::{CSRF_TOKEN_KEY, note_token_handed_out},
-    templates::loader::TemplateLoader,
-    translation::t,
 };
 
 /// A page that carries a CSRF field (whatever wrote it: a form, `{% csrf %}`,
@@ -35,7 +32,7 @@ fn with_csrf_script(html: String, tera: &tera::Tera, context: &Context) -> Strin
             html
         }
         Err(e) => {
-            error!(error = %e, "{}", crate::translation::t(runique_i18n::keys::framework::http::log::CSRF_JS_TAG_NOT_RENDERED));
+            crate::log::templates::csrf_script_not_rendered(&e);
             html
         }
     }
@@ -57,39 +54,33 @@ fn note_csrf_token_in_page(html: &str, context: &Context) {
 impl Request {
     /// Unique generic rendering to avoid duplication
     pub fn render(&mut self, template: &str) -> AppResult<Response> {
-        let timed = crate::log::log_level!(templates.render).map(|level| (level, Instant::now()));
+        let timed = crate::log::log_level!(templates.render).map(|_| Instant::now());
         let html_result = if self.engine.config.dev {
-            // In development, Tera is fully reinitialized with the Loader
-            // This applies Regex on {% messages %}, {% form.xxx %}, etc.
-            match TemplateLoader::init(&self.engine.config, self.engine.url_registry.clone()) {
+            // In development, the templates are loaded again when one changed
+            match self
+                .engine
+                .dev_templates
+                .current(&self.engine.config, self.engine.url_registry.clone())
+            {
                 Ok(dev_tera) => {
                     let res = dev_tera
                         .render(template, &self.context)
                         .map(|html| with_csrf_script(html, &dev_tera, &self.context));
                     if let Err(ref e) = res {
                         // Detailed log of the Tera error with all sources
-                        error!(
-                            template = template,
-                            error_kind = ?e.kind(),
-                            error_message = %e,
-                            "{}", crate::translation::t(runique_i18n::keys::framework::http::log::TERA_RENDERING_FAILED_DEVELOPMENT));
+                        crate::log::templates::page_not_rendered(template, e.kind(), e);
 
                         // Log the full error chain (source)
                         // Uses the source() method from the std::error::Error trait
                         use std::error::Error as StdError;
                         if let Some(source) = e.source() {
-                            error!(
-                                source_error = %source,
-                                "{}", crate::translation::t(runique_i18n::keys::framework::http::log::TERA_ERROR_SOURCE));
+                            crate::log::templates::page_not_rendered_source(source);
                         }
                     }
                     res
                 }
                 Err(e) => {
-                    error!(
-                        template = template,
-                        error = %e,
-                        "{}", crate::translation::t(runique_i18n::keys::framework::http::log::FAILED_INITIALIZE_TEMPLATELOADER_DEVELOPMENT));
+                    crate::log::templates::template_loader_failed(template, &e);
                     // The loader boxes Tera's error with its io/path ones: a
                     // syntax error is taken back whole, its report names the
                     // broken template and its line.
@@ -116,13 +107,10 @@ impl Request {
         html_result
             .inspect(|html| note_csrf_token_in_page(html, &self.context))
             .inspect(|_| {
-                if let Some((level, started)) = timed {
-                    crate::runique_log!(
-                        level,
-                        template = template,
-                        duration_ms = crate::log::millis(started.elapsed()),
-                        "{}",
-                        t(runique_i18n::keys::framework::http::log::PAGE_RENDERED)
+                if let Some(started) = timed {
+                    crate::log::templates::page_rendered(
+                        template,
+                        crate::log::millis(started.elapsed()),
                     );
                 }
             })

@@ -179,7 +179,11 @@
     "honeypot_render": "渲染蜜罐字段",
     "js_not_js": "文件没有 .js 扩展名",
     "js_absolute": "不允许使用绝对路径",
-    "js_traversal": "不允许路径回溯（../）"
+    "js_traversal": "不允许路径回溯（../）",
+    "staging_directory_not_created": "未创建待处理上传的目录",
+    "staging_directory_not_locked": "未锁定待处理上传的目录",
+    "upload_folder_not_swept": "清理待处理上传：无法读取上传文件夹",
+    "abandoned_staging_directory_not_removed": "清理待处理上传：有一个目录未删除"
   },
   "label": {
     "no_limit": "无限制",

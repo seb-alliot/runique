@@ -34,16 +34,16 @@ fn the_tables_of_the_command_are_those_of_runique() {
             runique::table_runique::create_eihwaz_users_table(),
         ),
         (
-            runique_cli::table_runique::migrations_table::create_eihwaz_groupes_table(),
-            runique::table_runique::create_eihwaz_groupes_table(),
+            runique_cli::table_runique::migrations_table::create_eihwaz_groups_table(),
+            runique::table_runique::create_eihwaz_groups_table(),
         ),
         (
-            runique_cli::table_runique::migrations_table::create_eihwaz_groupes_droits_table(),
-            runique::table_runique::create_eihwaz_groupes_droits_table(),
+            runique_cli::table_runique::migrations_table::create_eihwaz_rights_table(),
+            runique::table_runique::create_eihwaz_rights_table(),
         ),
         (
-            runique_cli::table_runique::migrations_table::create_eihwaz_users_groupes_table(),
-            runique::table_runique::create_eihwaz_users_groupes_table(),
+            runique_cli::table_runique::migrations_table::create_eihwaz_users_groups_table(),
+            runique::table_runique::create_eihwaz_users_groups_table(),
         ),
         (
             runique_cli::table_runique::migrations_table::create_eihwaz_sessions_table(),
@@ -67,12 +67,12 @@ fn the_tables_of_the_command_are_those_of_runique() {
 fn the_indexes_of_the_command_are_those_of_runique() {
     let indexes = [
         (
-            runique_cli::table_runique::migrations_table::create_droits_unique_par_groupe(),
-            runique::table_runique::create_droits_unique_par_groupe(),
+            runique_cli::table_runique::migrations_table::create_rights_unique_per_group(),
+            runique::table_runique::create_rights_unique_per_group(),
         ),
         (
-            runique_cli::table_runique::migrations_table::create_droits_unique_par_compte(),
-            runique::table_runique::create_droits_unique_par_compte(),
+            runique_cli::table_runique::migrations_table::create_rights_unique_per_account(),
+            runique::table_runique::create_rights_unique_per_account(),
         ),
         (
             runique_cli::table_runique::migrations_table::create_history_index_object(),
@@ -109,15 +109,15 @@ fn the_table_names_of_the_command_are_those_of_the_entities() {
             runique::auth::user::Entity.table_name(),
         ),
         (
-            runique_cli::table_runique::table_name::GROUPES,
+            runique_cli::table_runique::table_name::GROUPS,
             runique::auth::permissions::group::Entity.table_name(),
         ),
         (
-            runique_cli::table_runique::table_name::GROUPES_DROITS,
+            runique_cli::table_runique::table_name::RIGHTS,
             runique::auth::permissions::group_rights::Entity.table_name(),
         ),
         (
-            runique_cli::table_runique::table_name::USERS_GROUPES,
+            runique_cli::table_runique::table_name::USERS_GROUPS,
             runique::auth::permissions::user_groups::Entity.table_name(),
         ),
         (

@@ -29,7 +29,7 @@ async fn account_under_bcrypt() -> ADb {
         email: Set("alice@example.com".into()),
         password: Set(bcrypt::hash(OLD, 4).unwrap()),
         is_active: Set(true),
-        is_dirigeant: Set(false),
+        is_director: Set(false),
         is_admin: Set(false),
         is_superuser: Set(false),
         activated_at: Set(Some(Utc::now().naive_utc())),

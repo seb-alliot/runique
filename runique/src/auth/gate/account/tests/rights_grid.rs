@@ -2,19 +2,25 @@ use sea_orm::ActiveModelTrait;
 
 use super::*;
 
-fn row(key: &str, colonne: &str, read: bool, create: bool, update: bool) -> group_rights::Model {
+fn row(
+    key: &str,
+    column_name: &str,
+    read: bool,
+    create: bool,
+    update: bool,
+) -> group_rights::Model {
     group_rights::Model {
         id: 0,
-        groupe_id: None,
+        group_id: None,
         user_id: None,
         resource_key: key.into(),
-        colonne: colonne.into(),
+        column_name: column_name.into(),
         can_create: create,
         can_read: read,
         can_read_own: false,
         can_update: update,
         can_update_own: false,
-        can_delete: colonne.is_empty() && update,
+        can_delete: column_name.is_empty() && update,
         can_delete_own: false,
     }
 }
@@ -115,7 +121,7 @@ async fn every_right_of_the_grid_is_written() {
     assert_eq!(rows.len(), 4, "the table's row and three columns, not `d`");
 }
 
-/// The gate's fixture base with the groups' tables, and the dirigeant
+/// The gate's fixture base with the groups' tables, and the director
 /// `boss` (32) who sets the grid of the admin `delegate` (33).
 #[cfg(feature = "sqlite")]
 async fn grid_db() -> (ADb, CurrentUser) {
@@ -133,9 +139,9 @@ async fn grid_db() -> (ADb, CurrentUser) {
     let actor = CurrentUser {
         id: pk(32),
         username: "boss".into(),
-        rang: Rang::Dirigeant,
-        groupes: Vec::new(),
-        droits: Vec::new(),
+        rank: Rank::Director,
+        groups: Vec::new(),
+        rights: Vec::new(),
     };
     (db, actor)
 }
@@ -144,7 +150,7 @@ async fn grid_db() -> (ADb, CurrentUser) {
 #[cfg(feature = "sqlite")]
 async fn group_grid(db: &ADb, id: i32) -> String {
     let rows = group_rights::Entity::find()
-        .filter(group_rights::Column::GroupeId.eq(id))
+        .filter(group_rights::Column::GroupId.eq(id))
         .all(db)
         .await
         .unwrap();
@@ -159,24 +165,24 @@ async fn group_grid(db: &ADb, id: i32) -> String {
 async fn a_right_taken_from_an_admin_is_taken_from_his_groups() {
     use crate::auth::gate::test_support::fixtures::pk;
     let (db, actor) = grid_db().await;
-    for (id, responsable) in [(1, pk(33)), (2, pk(32))] {
+    for (id, manager) in [(1, pk(33)), (2, pk(32))] {
         group::ActiveModel {
             id: Set(id),
-            nom: Set(format!("g{id}")),
+            name: Set(format!("g{id}")),
             is_staff: Set(false),
-            responsable_id: Set(responsable),
-            repris_par: Set(None),
+            manager_id: Set(manager),
+            taken_back_by: Set(None),
             is_active: Set(true),
         }
         .insert(&db)
         .await
         .unwrap();
-        for (key, colonne) in [("notes", ""), ("notes", "a"), ("blog", "")] {
+        for (key, column_name) in [("notes", ""), ("notes", "a"), ("blog", "")] {
             group_rights::ActiveModel {
-                groupe_id: Set(Some(id)),
+                group_id: Set(Some(id)),
                 user_id: Set(None),
                 resource_key: Set(key.into()),
-                colonne: Set(colonne.into()),
+                column_name: Set(column_name.into()),
                 can_create: Set(true),
                 can_read: Set(true),
                 can_read_own: Set(false),
@@ -226,7 +232,7 @@ async fn an_admin_never_gets_a_full_right_on_the_groups() {
     use crate::auth::gate::test_support::fixtures::pk;
     let (db, actor) = grid_db().await;
     let grant = |table: TableRights| TableGrant {
-        resource_key: resource_key::GROUPES.into(),
+        resource_key: resource_key::GROUPS.into(),
         table,
         columns: Vec::new(),
     };

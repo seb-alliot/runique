@@ -5,41 +5,41 @@ use serde::{Deserialize, Serialize};
 use crate::auth::user::{Column, Model};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, PartialOrd, Ord, Serialize, Deserialize)]
-pub enum Rang {
-    Lambda,
+pub enum Rank {
+    Member,
     Admin,
-    Dirigeant,
+    Director,
     Superuser,
 }
 
-impl From<&Model> for Rang {
+impl From<&Model> for Rank {
     fn from(user: &Model) -> Self {
-        Rang::of(user.is_superuser, user.is_dirigeant, user.is_admin)
+        Rank::of(user.is_superuser, user.is_director, user.is_admin)
     }
 }
 
-impl Rang {
+impl Rank {
     /// The rank carried by three flags of `eihwaz_users`.
-    pub(crate) fn of(is_superuser: bool, is_dirigeant: bool, is_admin: bool) -> Self {
-        match (is_superuser, is_dirigeant, is_admin) {
-            (true, _, _) => Rang::Superuser,
-            (_, true, _) => Rang::Dirigeant,
-            (_, _, true) => Rang::Admin,
-            _ => Rang::Lambda,
+    pub(crate) fn of(is_superuser: bool, is_director: bool, is_admin: bool) -> Self {
+        match (is_superuser, is_director, is_admin) {
+            (true, _, _) => Rank::Superuser,
+            (_, true, _) => Rank::Director,
+            (_, _, true) => Rank::Admin,
+            _ => Rank::Member,
         }
     }
     /// Accounts this rank may manage, to add to the WHERE of the write: only
     /// a strictly lower rank, so never one's own account. `None`: manages no
     /// account, refused before any write.
-    pub(crate) fn cibles_gerables(self) -> Option<Condition> {
-        let exclus: &[Column] = match self {
-            Rang::Lambda => return None,
-            Rang::Admin => &[Column::IsSuperuser, Column::IsDirigeant, Column::IsAdmin],
-            Rang::Dirigeant => &[Column::IsSuperuser, Column::IsDirigeant],
-            Rang::Superuser => &[Column::IsSuperuser],
+    pub(crate) fn manageable_accounts(self) -> Option<Condition> {
+        let excluded: &[Column] = match self {
+            Rank::Member => return None,
+            Rank::Admin => &[Column::IsSuperuser, Column::IsDirector, Column::IsAdmin],
+            Rank::Director => &[Column::IsSuperuser, Column::IsDirector],
+            Rank::Superuser => &[Column::IsSuperuser],
         };
         Some(
-            exclus
+            excluded
                 .iter()
                 .fold(Condition::all(), |cond, col| cond.add(col.eq(false))),
         )

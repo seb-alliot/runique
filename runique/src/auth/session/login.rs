@@ -1,9 +1,7 @@
 //! Signing in, and reading who is signed in.
-use std::panic::Location;
 
 use chrono::Utc;
 use tower_sessions::{Expiry, Session};
-use tracing::Level;
 
 use super::{lifetime::auth_session_ttl_secs, logout::logout};
 use crate::{
@@ -12,7 +10,6 @@ use crate::{
         session::store::RuniqueSessionStore,
         user::runique_user::RuniqueUser,
     },
-    log::TraceResult,
     schema::pk_type::{Pk, copy_pk},
     security::csrf::rotate_csrf_token,
     translation::{t, tf},
@@ -31,10 +28,8 @@ pub async fn is_authenticated(session: &Session) -> bool {
     session
         .get::<Pk>(SESSION_USER_ID_KEY)
         .await
-        .trace(
-            crate::log::log_level!(session.store),
-            runique_i18n::keys::framework::session::log::READ_ACCOUNT,
-        )
+        .inspect_err(|error| crate::log::session::account_not_read(error))
+        .ok()
         .flatten()
         .is_some()
 }
@@ -45,10 +40,8 @@ pub(crate) async fn get_user_id(session: &Session) -> Option<Pk> {
     session
         .get::<Pk>(SESSION_USER_ID_KEY)
         .await
-        .trace(
-            crate::log::log_level!(session.store),
-            runique_i18n::keys::framework::session::log::READ_ACCOUNT,
-        )
+        .inspect_err(|error| crate::log::session::account_not_read(error))
+        .ok()
         .flatten()
 }
 
@@ -115,17 +108,13 @@ pub async fn login(
         rotate_csrf_token(session).await?;
     }
 
-    if let Some(level) = crate::log::log_level!(auth.login) {
-        crate::runique_log!(
-            level,
-            user_id = %user_id,
-            username = %username,
-            is_superuser,
-            exclusive = ?exclusive,
-            db_persist = db_store.is_some(),
-            "login"
-        );
-    }
+    crate::log::auth::signed_in(
+        user_id,
+        username,
+        is_superuser,
+        exclusive,
+        db_store.is_some(),
+    );
     // The id alone: the account (name, rights) is read from the database on
     // every request, a copy here would outlive a change.
     session
@@ -144,98 +133,94 @@ pub async fn login(
         tower_sessions::cookie::time::Duration::seconds(ttl_secs),
     )));
 
-    // DB persistence
-    if let Some(store) = db_store {
-        // cycle_id() (session fixation protection) invalidates the current ID and defers
-        // generating the new one until the next save(). Without this explicit save(),
-        // session.id() == None here → empty cookie_id → collision on the unique constraint
-        // eihwaz_sessions_cookie_id_key from the second login on.
-        session.save().await?;
-
-        let Some(cookie_id) = session.id().map(|id| id.to_string()) else {
-            crate::runique_log!(
-                Level::WARN,
-                user_id = %user_id,
-                "session id unavailable after save — skipping DB persistence"
-            );
-            return Ok(());
-        };
-        let session_id = uuid::Uuid::new_v4().to_string();
-        let expires_at = Utc::now()
-            .naive_utc()
-            .checked_add_signed(chrono::Duration::seconds(ttl_secs))
-            .unwrap_or_else(|| Utc::now().naive_utc());
-
-        store
-            .create(&cookie_id, copy_pk(&user_id), &session_id, expires_at)
-            .await
-            .trace_or(
-                crate::log::log_level!(session.store),
-                Level::WARN,
-                runique_i18n::keys::framework::session::log::PERSIST_TO_DB,
-            );
-
-        if exclusive != ExclusiveLogin::Off {
-            let closed = store.invalidate_other_sessions(user_id, &cookie_id).await;
-            let refused = match &closed {
-                Err(error) if exclusive == ExclusiveLogin::Strict => Some(error.to_string()),
-                _ => None,
-            };
-            closed.trace_or(
-                crate::log::log_level!(session.exclusive_login),
-                Level::WARN,
-                runique_i18n::keys::framework::session::log::INVALIDATE_OTHERS_EXCLUSIVE,
-            );
-            if let Some(reason) = refused {
-                // `Strict` promised a single session: the one just opened is
-                // closed too. Not through `logout`, which stops at the first
-                // refusal of the store — the very case here. `flush` empties
-                // this request's session before it asks the store anything.
-                let level = crate::log::log_level!(session.store);
-                store.delete(&cookie_id).await.trace_or(
-                    level,
-                    Level::WARN,
-                    runique_i18n::keys::framework::session::log::DELETE_REFUSED_EXCLUSIVE_ROW,
-                );
-                session.flush().await.trace_or(
-                    level,
-                    Level::WARN,
-                    runique_i18n::keys::framework::session::log::CLOSE_REFUSED_EXCLUSIVE,
-                );
-                return Err(LoginError::Session(tower_sessions::session::Error::Store(
-                    tower_sessions::session_store::Error::Backend(reason),
-                )));
-            }
-        }
+    match db_store {
+        Some(store) => persist_login(session, store, user_id, exclusive, ttl_secs).await,
+        None => Ok(()),
     }
+}
 
-    Ok(())
+/// Writes the row of the session just opened, then closes the account's other
+/// ones when `exclusive` asks for it.
+async fn persist_login(
+    session: &Session,
+    store: &RuniqueSessionStore,
+    user_id: Pk,
+    exclusive: ExclusiveLogin,
+    ttl_secs: i64,
+) -> Result<(), LoginError> {
+    // cycle_id() (session fixation protection) invalidates the current ID and defers
+    // generating the new one until the next save(). Without this explicit save(),
+    // session.id() == None here → empty cookie_id → collision on the unique constraint
+    // eihwaz_sessions_cookie_id_key from the second login on.
+    session.save().await?;
+
+    let Some(cookie_id) = session.id().map(|id| id.to_string()) else {
+        crate::log::session::session_id_unavailable(user_id);
+        return Ok(());
+    };
+    let session_id = uuid::Uuid::new_v4().to_string();
+    let expires_at = Utc::now()
+        .naive_utc()
+        .checked_add_signed(chrono::Duration::seconds(ttl_secs))
+        .unwrap_or_else(|| Utc::now().naive_utc());
+
+    store
+        .create(&cookie_id, copy_pk(&user_id), &session_id, expires_at)
+        .await
+        .inspect_err(|error| crate::log::session::session_not_saved(error))
+        .ok();
+
+    if exclusive == ExclusiveLogin::Off {
+        return Ok(());
+    }
+    let closed = store.invalidate_other_sessions(user_id, &cookie_id).await;
+    let refused = match &closed {
+        Err(error) if exclusive == ExclusiveLogin::Strict => Some(error.to_string()),
+        _ => None,
+    };
+    closed
+        .inspect_err(|error| crate::log::session::other_sessions_not_closed(error))
+        .ok();
+    match refused {
+        Some(reason) => {
+            close_refused_login(session, store, &cookie_id).await;
+            Err(LoginError::Session(tower_sessions::session::Error::Store(
+                tower_sessions::session_store::Error::Backend(reason),
+            )))
+        }
+        None => Ok(()),
+    }
+}
+
+/// `Strict` promised a single session: the one just opened is closed too. Not
+/// through `logout`, which stops at the first refusal of the store — the very
+/// case here. `flush` empties this request's session before it asks the store
+/// anything.
+async fn close_refused_login(session: &Session, store: &RuniqueSessionStore, cookie_id: &str) {
+    store
+        .delete(cookie_id)
+        .await
+        .inspect_err(|error| crate::log::session::refused_login_row_not_deleted(error))
+        .ok();
+    session
+        .flush()
+        .await
+        .inspect_err(|error| crate::log::session::refused_login_not_closed(error))
+        .ok();
 }
 
 /// Renews the session id. A store failure is logged on `session.store`
 /// (`WARN` when that channel is off) and tried once more. The second failure
 /// is returned: the caller must not attach an account to the id that stayed.
 async fn cycle_session_id(session: &Session) -> Result<(), tower_sessions::session::Error> {
-    let level = crate::log::log_level!(session.store);
     if let Err(error) = session.cycle_id().await {
-        log_cycle_id_failure(level, &error);
+        crate::log::session::session_id_not_renewed(&error);
         if let Err(error) = session.cycle_id().await {
-            log_cycle_id_failure(level, &error);
+            crate::log::session::session_id_not_renewed(&error);
             return Err(error);
         }
     }
     Ok(())
-}
-
-#[track_caller]
-fn log_cycle_id_failure(level: Option<Level>, error: &impl std::fmt::Debug) {
-    let loc = Location::caller();
-    crate::runique_log!(
-        level.unwrap_or(Level::WARN),
-        error = ?error,
-        at = %loc,
-        "cycle session id (session fixation protection)"
-    );
 }
 
 /// What a sign-in does to the account's other sessions (other devices).
@@ -308,10 +293,8 @@ pub(crate) async fn session_is_current(session: &Session, user: &impl RuniqueUse
     let opened_at = session
         .get::<i32>(SESSION_VERSION_KEY)
         .await
-        .trace(
-            crate::log::log_level!(session.store),
-            runique_i18n::keys::framework::session::log::READ_VERSION,
-        )
+        .inspect_err(|error| crate::log::session::version_not_read(error))
+        .ok()
         .flatten()
         .unwrap_or(0);
     opened_at == user.session_version()

@@ -25,7 +25,6 @@ use crate::{
         prisme::extractor::Prisme,
         traits::form_field::{FieldAccess, FormField},
     },
-    log::TraceResult,
     security::csrf::CSRF_TOKEN_KEY,
     translation::{t, tf},
 };
@@ -351,14 +350,11 @@ impl Forms {
         T: FormField + Clone + Into<GenericField> + 'static,
     {
         let generic_instance: GenericField = field_template.clone().into();
-        if let Some(level) = crate::log::log_level!(forms.field) {
-            crate::runique_log!(
-                level,
-                field = %generic_instance.name(),
-                kind = %generic_instance.field_type(),
-                required = generic_instance.required(),
-                "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::FIELD_REGISTERED));
-        }
+        crate::log::forms::field_registered(
+            generic_instance.name(),
+            generic_instance.field_type(),
+            generic_instance.required(),
+        );
         self.insert_field(generic_instance);
     }
 
@@ -397,20 +393,14 @@ impl Forms {
                 if !value.trim().is_empty() {
                     has_data = true;
                 }
-                if let Some(level) = crate::log::log_level!(forms.set_value) {
-                    if is_password {
-                        crate::runique_log!(level, field = %field.name(), "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::SET_VALUE_HIDDEN));
-                    } else if key == CSRF_TOKEN_KEY {
-                        // A secret, not something typed: whether it was accepted
-                        // is what matters, and `middleware.csrf` says it.
-                        crate::runique_log!(
-                            level,
-                            field = %field.name(),
-                            "{}", crate::translation::t(runique_i18n::keys::framework::csrf::log::SET_VALUE)
-                        );
-                    } else {
-                        crate::runique_log!(level, field = %field.name(), value = %value, "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::SET_VALUE));
-                    }
+                if is_password {
+                    crate::log::forms::set_value_hidden(field.name());
+                } else if key == CSRF_TOKEN_KEY {
+                    // A secret, not something typed: whether it was accepted
+                    // is what matters, and `middleware.csrf` says it.
+                    crate::log::forms::set_value_csrf_token(field.name());
+                } else {
+                    crate::log::forms::set_value(field.name(), value);
                 }
                 field.set_submitted_value(value);
             }
@@ -424,13 +414,10 @@ impl Forms {
                     && !field.is_locked()
                     && !data.contains_key(field.name())
                 {
-                    if let Some(level) = crate::log::log_level!(forms.set_value) {
-                        let message = if value.is_empty() {
-                            runique_i18n::keys::framework::forms::log::SET_VALUE
-                        } else {
-                            runique_i18n::keys::framework::forms::log::SET_VALUE_CHECKBOX_ABSENT_FALSE
-                        };
-                        crate::runique_log!(level, field = %field.name(), value, "{}", crate::translation::t(message));
+                    if value.is_empty() {
+                        crate::log::forms::set_value(field.name(), value);
+                    } else {
+                        crate::log::forms::unchecked_box_set_to_false(field.name(), value);
                     }
                     field.set_value(value);
                 }
@@ -534,10 +521,10 @@ impl Forms {
     /// password field, the CSRF token and the form's name. A column that is no
     /// field is ignored. The form doesn't count as submitted.
     pub(crate) fn fill_from_model(&mut self, model: &impl Serialize) {
-        let Some(Value::Object(row)) = serde_json::to_value(model).trace(
-            crate::log::log_level!(forms.set_value),
-            runique_i18n::keys::framework::forms::log::CLEANED_CONVERSION_FAILED,
-        ) else {
+        let Some(Value::Object(row)) = serde_json::to_value(model)
+            .inspect_err(|error| crate::log::forms::cleaned_conversion_failed(error))
+            .ok()
+        else {
             return;
         };
         for (name, field) in self.fields.iter_mut() {
@@ -567,18 +554,13 @@ impl Forms {
     /// path, hashing a password) in registration order. File uploads remain
     /// staged until `publish_uploads` is called.
     pub async fn finalize(&mut self) -> Result<(), String> {
-        let log_finalize = crate::log::log_level!(forms.finalize);
         for (name, field) in self.fields.iter_mut() {
             match field.finalize().await {
                 Ok(()) => {
-                    if let Some(level) = log_finalize {
-                        crate::runique_log!(level, field = %name, kind = %field.field_type(), "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::FINALIZE_OK));
-                    }
+                    crate::log::forms::field_finalized(name, field.field_type());
                 }
                 Err(e) => {
-                    if let Some(level) = log_finalize {
-                        crate::runique_log!(level, field = %name, kind = %field.field_type(), error = %e, "{}", crate::translation::t(runique_i18n::keys::framework::forms::log::FINALIZE_ERROR));
-                    }
+                    crate::log::forms::field_not_finalized(name, field.field_type(), &e);
                     return Err(tf(
                         runique_i18n::keys::framework::forms::error::FINALIZE,
                         &[name, &e],

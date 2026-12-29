@@ -24,217 +24,9 @@ impl Parse for FormFieldDecl {
     fn parse(input: ParseStream) -> Result<Self> {
         let name: Ident = input.parse()?;
         input.parse::<Token![:]>()?;
-
         let kind_ident: Ident = input.parse()?;
-        let mut array_enum = None;
-        let kind = match kind_ident.to_string().as_str() {
-            "text" => FormFieldType::Text,
-            "email" => FormFieldType::Email,
-            "password" => FormFieldType::Password,
-            "richtext" => FormFieldType::Richtext,
-            "textarea" => FormFieldType::Textarea,
-            "plaintext" => FormFieldType::Plaintext,
-            "url" => FormFieldType::Url,
-            "int" => FormFieldType::Int,
-            "float" => FormFieldType::Float,
-            "decimal" => FormFieldType::Decimal,
-            "percent" => FormFieldType::Percent,
-            "bool" => FormFieldType::Bool,
-            "date" => FormFieldType::Date,
-            "time" => FormFieldType::Time,
-            "datetime" => FormFieldType::Datetime,
-            "image" => FormFieldType::Image,
-            "audio" => FormFieldType::Audio,
-            "video" => FormFieldType::Video,
-            "document" => FormFieldType::Document,
-            "file" => FormFieldType::File,
-            "color" => FormFieldType::Color,
-            "slug" => FormFieldType::Slug,
-            "uuid" => FormFieldType::Uuid,
-            "json" => FormFieldType::Json,
-            "ip" => FormFieldType::Ip,
-            "choice" => FormFieldType::Choice,
-            "radio" => FormFieldType::Radio,
-            "checkbox" => FormFieldType::Checkbox,
-            "multichoice" => FormFieldType::Multichoice,
-            "bigint" => FormFieldType::Bigint,
-            "phone" => FormFieldType::Phone,
-            "char" => FormFieldType::Char,
-            "i8" => FormFieldType::I8,
-            "i16" => FormFieldType::I16,
-            "u32" => FormFieldType::U32,
-            "u64" => FormFieldType::U64,
-            "f32" => FormFieldType::F32,
-            "timestamp" => FormFieldType::Timestamp,
-            "timestamp_tz" => FormFieldType::TimestampTz,
-            "json_binary" => FormFieldType::JsonBinary,
-            "binary" => FormFieldType::Binary,
-            "var_binary" => FormFieldType::VarBinary,
-            "blob" => FormFieldType::Blob,
-            "cidr" => FormFieldType::Cidr,
-            "mac_address" => FormFieldType::MacAddress,
-            "interval" => FormFieldType::Interval,
-            "array" => {
-                let (kind, item) = parse_array_type(&name, input)?;
-                array_enum = item;
-                kind
-            }
-            // Defers to the global `Pk` alias — resolved immediately to the concrete
-            // kind so no downstream consumer needs to know "Pk" was ever written; same
-            // principle as the `pk: id => Pk` keyword for the primary key itself.
-            "Pk" => match crate::parser::keys::project_pk::pk_alias() {
-                PkType::Uuid => FormFieldType::Uuid,
-                PkType::String => FormFieldType::Text,
-                PkType::I64 => FormFieldType::Bigint,
-                PkType::I32 => FormFieldType::Int,
-            },
-            other => {
-                let suggestion = suggest_form_field_type(other);
-                return Err(syn::Error::new(
-                    kind_ident.span(),
-                    say(error::UNKNOWN_FIELD_TYPE, &[&other, &name, &suggestion]),
-                ));
-            }
-        };
-
-        // Optional attributes [ ... ]
-        let mut attrs = Vec::new();
-        if input.peek(token::Bracket) {
-            let attrs_content;
-            syn::bracketed!(attrs_content in input);
-            while !attrs_content.is_empty() {
-                // `enum` is a Rust keyword — separate treatment before matching on Ident
-                if attrs_content.peek(Token![enum]) {
-                    attrs_content.parse::<Token![enum]>()?;
-                    let content;
-                    syn::parenthesized!(content in attrs_content);
-                    let ident: Ident = content.parse()?;
-                    attrs.push(FormFieldAttr::EnumRef(ident));
-                    let _ = attrs_content.parse::<Token![,]>();
-                    continue;
-                }
-
-                let attr_ident: Ident = attrs_content.parse()?;
-
-                let attr = match attr_ident.to_string().as_str() {
-                    "required" => FormFieldAttr::Required,
-                    "nullable" => FormFieldAttr::Nullable,
-                    "no_hash" => FormFieldAttr::NoHash,
-                    "max_length" => {
-                        attrs_content.parse::<Token![:]>()?;
-                        let n: LitInt = attrs_content.parse()?;
-                        let val: u32 = n.base10_parse()?;
-                        if val == 0 {
-                            return Err(syn::Error::new(
-                                n.span(),
-                                say(error::MAX_LENGTH_ZERO, &[]),
-                            ));
-                        }
-                        FormFieldAttr::MaxLength(val)
-                    }
-                    "min_length" => {
-                        attrs_content.parse::<Token![:]>()?;
-                        let n: LitInt = attrs_content.parse()?;
-                        FormFieldAttr::MinLength(n.base10_parse()?)
-                    }
-                    "min" => {
-                        attrs_content.parse::<Token![:]>()?;
-                        if attrs_content.peek(LitFloat) {
-                            let n: LitFloat = attrs_content.parse()?;
-                            FormFieldAttr::MinF(n.base10_parse()?)
-                        } else {
-                            let n: LitInt = attrs_content.parse()?;
-                            FormFieldAttr::Min(n.base10_parse()?)
-                        }
-                    }
-                    "max" => {
-                        attrs_content.parse::<Token![:]>()?;
-                        if attrs_content.peek(LitFloat) {
-                            let n: LitFloat = attrs_content.parse()?;
-                            FormFieldAttr::MaxF(n.base10_parse()?)
-                        } else {
-                            let n: LitInt = attrs_content.parse()?;
-                            FormFieldAttr::Max(n.base10_parse()?)
-                        }
-                    }
-                    "max_digits" => {
-                        attrs_content.parse::<Token![:]>()?;
-                        let n: LitInt = attrs_content.parse()?;
-                        FormFieldAttr::MaxDigits(n.base10_parse()?)
-                    }
-                    "decimal_places" => {
-                        attrs_content.parse::<Token![:]>()?;
-                        let n: LitInt = attrs_content.parse()?;
-                        FormFieldAttr::DecimalPlaces(n.base10_parse()?)
-                    }
-                    "default" => {
-                        attrs_content.parse::<Token![:]>()?;
-                        FormFieldAttr::Default(if kind.is_array() {
-                            parse_array_default(&name, kind, &attrs_content)?
-                        } else {
-                            attrs_content.parse()?
-                        })
-                    }
-                    "upload_to" => {
-                        attrs_content.parse::<Token![:]>()?;
-                        let s: LitStr = attrs_content.parse()?;
-                        FormFieldAttr::UploadTo(s.value())
-                    }
-                    "max_size" | "max_size_mb" => {
-                        attrs_content.parse::<Token![:]>()?;
-                        let n = parse_size(&attrs_content)?;
-                        FormFieldAttr::MaxSize(n)
-                    }
-                    "rows" => {
-                        attrs_content.parse::<Token![:]>()?;
-                        let n: LitInt = attrs_content.parse()?;
-                        FormFieldAttr::Rows(n.base10_parse()?)
-                    }
-                    "auto_now" => FormFieldAttr::AutoNow,
-                    "auto_now_update" => FormFieldAttr::AutoNowUpdate,
-                    "unique" => FormFieldAttr::Unique,
-                    "readonly" => FormFieldAttr::Readonly,
-                    "label" => {
-                        attrs_content.parse::<Token![:]>()?;
-                        let s: LitStr = attrs_content.parse()?;
-                        FormFieldAttr::Label(s.value())
-                    }
-                    "fk" => {
-                        return Err(syn::Error::new(
-                            attr_ident.span(),
-                            say(error::FK_REMOVED, &[&name, &name]),
-                        ));
-                    }
-                    "skip" => FormFieldAttr::Skip,
-                    "renamed_from" => {
-                        return Err(syn::Error::new(
-                            attr_ident.span(),
-                            say(error::RENAMED_FROM_REPLACED, &[]),
-                        ));
-                    }
-                    "changed_from" => {
-                        attrs_content.parse::<Token![:]>()?;
-                        let s: LitStr = attrs_content.parse()?;
-                        validate_changed_from(&s)?;
-                        FormFieldAttr::ChangedFrom(s.value())
-                    }
-                    "column" => {
-                        attrs_content.parse::<Token![:]>()?;
-                        let s: LitStr = attrs_content.parse()?;
-                        validate_column_name(&s)?;
-                        FormFieldAttr::Column(s.value())
-                    }
-                    other => {
-                        return Err(syn::Error::new(
-                            attr_ident.span(),
-                            say(error::UNKNOWN_ATTRIBUTE, &[&other, &name]),
-                        ));
-                    }
-                };
-                attrs.push(attr);
-                let _ = attrs_content.parse::<Token![,]>();
-            }
-        }
+        let (kind, array_enum) = parse_kind(&name, &kind_ident, input)?;
+        let mut attrs = parse_attrs(&name, kind, input)?;
 
         // Validate attributes vs type
         validate_form_field_attrs(&name, &kind_ident, &kind, &attrs)?;
@@ -250,7 +42,6 @@ impl Parse for FormFieldDecl {
                 say(error::REQUIRED_AND_NULLABLE, &[&name]),
             ));
         }
-
         if kind.is_list() {
             validate_list(&name, &kind_ident, &attrs)?;
         } else {
@@ -263,6 +54,213 @@ impl Parse for FormFieldDecl {
             field_type: kind,
             attrs,
         })
+    }
+}
+
+/// The type written `written`, when its name says it all.
+fn kind_named(written: &str) -> Option<FormFieldType> {
+    use FormFieldType::*;
+
+    Some(match written {
+        "text" => Text,
+        "email" => Email,
+        "password" => Password,
+        "richtext" => Richtext,
+        "textarea" => Textarea,
+        "plaintext" => Plaintext,
+        "url" => Url,
+        "int" => Int,
+        "float" => Float,
+        "decimal" => Decimal,
+        "percent" => Percent,
+        "bool" => Bool,
+        "date" => Date,
+        "time" => Time,
+        "datetime" => Datetime,
+        "image" => Image,
+        "audio" => Audio,
+        "video" => Video,
+        "document" => Document,
+        "file" => File,
+        "color" => Color,
+        "slug" => Slug,
+        "uuid" => Uuid,
+        "json" => Json,
+        "ip" => Ip,
+        "choice" => Choice,
+        "radio" => Radio,
+        "checkbox" => Checkbox,
+        "multichoice" => Multichoice,
+        "bigint" => Bigint,
+        "phone" => Phone,
+        "char" => Char,
+        "i8" => I8,
+        "i16" => I16,
+        "u32" => U32,
+        "u64" => U64,
+        "f32" => F32,
+        "timestamp" => Timestamp,
+        "timestamp_tz" => TimestampTz,
+        "json_binary" => JsonBinary,
+        "binary" => Binary,
+        "var_binary" => VarBinary,
+        "blob" => Blob,
+        "cidr" => Cidr,
+        "mac_address" => MacAddress,
+        "interval" => Interval,
+        _ => return None,
+    })
+}
+
+/// The type `kind_ident` of the field `name` and, for an array of an enum
+/// (`array(Enum)`), that enum.
+fn parse_kind(
+    name: &Ident,
+    kind_ident: &Ident,
+    input: ParseStream,
+) -> Result<(FormFieldType, Option<Ident>)> {
+    let written = kind_ident.to_string();
+    if let Some(kind) = kind_named(&written) {
+        return Ok((kind, None));
+    }
+    match written.as_str() {
+        "array" => parse_array_type(name, input),
+        // Defers to the global `Pk` alias — resolved immediately to the concrete
+        // kind so no downstream consumer needs to know "Pk" was ever written; same
+        // principle as the `pk: id => Pk` keyword for the primary key itself.
+        "Pk" => {
+            let kind = match crate::parser::keys::project_pk::pk_alias() {
+                PkType::Uuid => FormFieldType::Uuid,
+                PkType::String => FormFieldType::Text,
+                PkType::I64 => FormFieldType::Bigint,
+                PkType::I32 => FormFieldType::Int,
+            };
+            Ok((kind, None))
+        }
+        other => {
+            let suggestion = suggest_form_field_type(other);
+            Err(syn::Error::new(
+                kind_ident.span(),
+                say(error::UNKNOWN_FIELD_TYPE, &[&other, name, &suggestion]),
+            ))
+        }
+    }
+}
+
+/// The optional `[attr, attr: value, enum(Name), …]` after the type.
+fn parse_attrs(
+    name: &Ident,
+    kind: FormFieldType,
+    input: ParseStream,
+) -> Result<Vec<FormFieldAttr>> {
+    let mut attrs = Vec::new();
+    if !input.peek(token::Bracket) {
+        return Ok(attrs);
+    }
+    let content;
+    syn::bracketed!(content in input);
+    while !content.is_empty() {
+        attrs.push(parse_attr(name, kind, &content)?);
+        let _ = content.parse::<Token![,]>();
+    }
+    Ok(attrs)
+}
+
+/// One attribute of the field `name`, of type `kind`.
+fn parse_attr(name: &Ident, kind: FormFieldType, input: ParseStream) -> Result<FormFieldAttr> {
+    // `enum` is a Rust keyword — separate treatment before matching on Ident
+    if input.peek(Token![enum]) {
+        input.parse::<Token![enum]>()?;
+        let content;
+        syn::parenthesized!(content in input);
+        return Ok(FormFieldAttr::EnumRef(content.parse()?));
+    }
+
+    let attr_ident: Ident = input.parse()?;
+    let refused = |message: String| Err(syn::Error::new(attr_ident.span(), message));
+    Ok(match attr_ident.to_string().as_str() {
+        "required" => FormFieldAttr::Required,
+        "nullable" => FormFieldAttr::Nullable,
+        "no_hash" => FormFieldAttr::NoHash,
+        "auto_now" => FormFieldAttr::AutoNow,
+        "auto_now_update" => FormFieldAttr::AutoNowUpdate,
+        "unique" => FormFieldAttr::Unique,
+        "readonly" => FormFieldAttr::Readonly,
+        "skip" => FormFieldAttr::Skip,
+        "max_length" => FormFieldAttr::MaxLength(parse_max_length(input)?),
+        "min_length" => FormFieldAttr::MinLength(parse_integer(input)?),
+        "min" => parse_bound(input, FormFieldAttr::Min, FormFieldAttr::MinF)?,
+        "max" => parse_bound(input, FormFieldAttr::Max, FormFieldAttr::MaxF)?,
+        "max_digits" => FormFieldAttr::MaxDigits(parse_integer(input)?),
+        "decimal_places" => FormFieldAttr::DecimalPlaces(parse_integer(input)?),
+        "rows" => FormFieldAttr::Rows(parse_integer(input)?),
+        "default" => {
+            input.parse::<Token![:]>()?;
+            FormFieldAttr::Default(if kind.is_array() {
+                parse_array_default(name, kind, input)?
+            } else {
+                input.parse()?
+            })
+        }
+        "max_size" | "max_size_mb" => {
+            input.parse::<Token![:]>()?;
+            FormFieldAttr::MaxSize(parse_size(input)?)
+        }
+        "upload_to" => FormFieldAttr::UploadTo(parse_text(input)?.value()),
+        "label" => FormFieldAttr::Label(parse_text(input)?.value()),
+        "changed_from" => {
+            let former = parse_text(input)?;
+            validate_changed_from(&former)?;
+            FormFieldAttr::ChangedFrom(former.value())
+        }
+        "column" => {
+            let column = parse_text(input)?;
+            validate_column_name(&column)?;
+            FormFieldAttr::Column(column.value())
+        }
+        "fk" => return refused(say(error::FK_REMOVED, &[name, name])),
+        "renamed_from" => return refused(say(error::RENAMED_FROM_REPLACED, &[])),
+        other => return refused(say(error::UNKNOWN_ATTRIBUTE, &[&other, name])),
+    })
+}
+
+/// `: 12`, after the name of an attribute.
+fn parse_integer(input: ParseStream) -> Result<u32> {
+    input.parse::<Token![:]>()?;
+    input.parse::<LitInt>()?.base10_parse()
+}
+
+/// `: "text"`, after the name of an attribute.
+fn parse_text(input: ParseStream) -> Result<LitStr> {
+    input.parse::<Token![:]>()?;
+    input.parse()
+}
+
+/// `: 255`, refused at zero: no text would fit.
+fn parse_max_length(input: ParseStream) -> Result<u32> {
+    input.parse::<Token![:]>()?;
+    let written: LitInt = input.parse()?;
+    let length = written.base10_parse()?;
+    if length == 0 {
+        return Err(syn::Error::new(
+            written.span(),
+            say(error::MAX_LENGTH_ZERO, &[]),
+        ));
+    }
+    Ok(length)
+}
+
+/// `: 1` or `: 1.5`, a bound of the values a field accepts.
+fn parse_bound(
+    input: ParseStream,
+    integer: fn(i64) -> FormFieldAttr,
+    float: fn(f64) -> FormFieldAttr,
+) -> Result<FormFieldAttr> {
+    input.parse::<Token![:]>()?;
+    if input.peek(LitFloat) {
+        Ok(float(input.parse::<LitFloat>()?.base10_parse()?))
+    } else {
+        Ok(integer(input.parse::<LitInt>()?.base10_parse()?))
     }
 }
 

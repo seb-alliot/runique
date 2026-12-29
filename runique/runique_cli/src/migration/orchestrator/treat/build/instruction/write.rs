@@ -28,6 +28,7 @@ pub(crate) fn write(instruction: &Instruction) -> String {
             },
             Create::CycleKeys { keys } => data::key::create::cycle_keys(&borrowed(keys)),
             Create::Index { table, index, .. } => data::index::create::write(table, index),
+            Create::Extension { name } => data::extension::create::write(name),
             Create::EnumType(CreateEnumType { name, values }) => {
                 data::enum_type::create::write(name, values)
             }

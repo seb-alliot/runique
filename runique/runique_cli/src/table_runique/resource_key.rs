@@ -1,15 +1,15 @@
 //! Resource keys of the framework's tables: the key of their `ModelMeta` and
-//! of their rows in `eihwaz_groupes_droits`.
+//! of their rows in `eihwaz_rights`.
 
 /// Accounts (`eihwaz_users`).
 pub const USERS: &str = "users";
-/// Groups (`eihwaz_groupes`).
-pub const GROUPES: &str = "groupes";
-/// Rights (`eihwaz_groupes_droits`).
-pub const DROITS: &str = "droits";
-/// Memberships (`eihwaz_users_groupes`).
-pub const USERS_GROUPES: &str = "users_groupes";
+/// Groups (`eihwaz_groups`).
+pub const GROUPS: &str = "groups";
+/// Rights (`eihwaz_rights`).
+pub const RIGHTS: &str = "rights";
+/// Memberships (`eihwaz_users_groups`).
+pub const USERS_GROUPS: &str = "users_groups";
 
 /// A group's row never targets one of these: the database refuses it
 /// (CHECK). Changing this list on a live base needs a migration.
-pub const FRAMEWORK_KEYS: &[&str] = &[USERS, GROUPES, DROITS, USERS_GROUPES];
+pub const FRAMEWORK_KEYS: &[&str] = &[USERS, GROUPS, RIGHTS, USERS_GROUPS];

@@ -8,7 +8,7 @@ pub(crate) mod rename;
 mod sample_index;
 
 use index_identity::index_identity;
-pub use parsed_index::ParsedIndex;
+pub use parsed_index::{ParsedCondition, ParsedIndex};
 use redefined::redefined;
 #[cfg(test)]
 pub(crate) use sample_index::{sample_index, sample_index_on};

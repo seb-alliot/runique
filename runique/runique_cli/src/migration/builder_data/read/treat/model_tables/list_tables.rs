@@ -55,14 +55,17 @@ pub(crate) fn list_tables(model: &ModelInput, owner: &ParsedSchema) -> Vec<Parse
                         name: format!("{table}_owner_id_value_uniq"),
                         columns: vec!["owner_id".to_string(), "value".to_string()],
                         unique: true,
+                        ..ParsedIndex::default()
                     },
                     ParsedIndex {
                         name: format!("idx_{table}_value_owner_id"),
                         columns: vec!["value".to_string(), "owner_id".to_string()],
                         unique: false,
+                        ..ParsedIndex::default()
                     },
                 ],
                 table_name: table,
+                extensions: Vec::new(),
             }
         })
         .collect()
@@ -153,11 +156,13 @@ mod tests {
                     name: "t_genres_owner_id_value_uniq".into(),
                     columns: vec!["owner_id".into(), "value".into()],
                     unique: true,
+                    ..ParsedIndex::default()
                 },
                 ParsedIndex {
                     name: "idx_t_genres_value_owner_id".into(),
                     columns: vec!["value".into(), "owner_id".into()],
                     unique: false,
+                    ..ParsedIndex::default()
                 },
             ]
         );

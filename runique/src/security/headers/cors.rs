@@ -5,7 +5,6 @@ use tower_http::cors::CorsLayer;
 use crate::{
     config::server::{ServerConfig, domains::LinkedHosts, headers::CorsConfig},
     middleware::errors::error_pages::redact_sensitive_path,
-    translation::t,
 };
 
 impl ServerConfig {
@@ -103,9 +102,9 @@ fn is_linked(linked: &LinkedHosts, origin: &HeaderValue) -> bool {
 /// Says which origin was refused (`middleware.cors`). The site's own forms
 /// send an `Origin` too: they are no other site's request.
 fn log_refused_origin(origin: &HeaderValue, request: &Parts) {
-    let Some(level) = crate::log::log_level!(middleware.cors) else {
+    if crate::log::log_level!(middleware.cors).is_none() {
         return;
-    };
+    }
     let own_host = request
         .headers
         .get(HOST)
@@ -119,12 +118,10 @@ fn log_refused_origin(origin: &HeaderValue, request: &Parts) {
     if own_host.is_some() && own_host == asking_host {
         return;
     }
-    crate::runique_log!(
-        level,
-        origin = ?origin,
-        method = %request.method,
-        path = %redact_sensitive_path(request.uri.path()),
-        "{}", t(runique_i18n::keys::framework::middleware::log::CORS_ORIGIN_REFUSED)
+    crate::log::middleware::cors_origin_refused(
+        origin,
+        &request.method,
+        redact_sensitive_path(request.uri.path()),
     );
 }
 

@@ -30,6 +30,16 @@ pub struct Prisme {
 }
 
 impl Prisme {
+    /// What a request read from its URL holds (GET, HEAD): its parameters,
+    /// already parsed. There is no body, and no token to ask for.
+    pub(crate) fn from_query(query: StrMap) -> Self {
+        Self {
+            data: query,
+            csrf_valid: true,
+            staging: None,
+        }
+    }
+
     /// **Fail-closed** accessor: returns the body data only if CSRF is valid.
     /// The only door into the body for a user handler that doesn't go through
     /// `req.form()`. On invalid CSRF → `None` (a forged request sees no data).
@@ -58,7 +68,8 @@ impl Prisme {
 }
 
 /// Non-generic pipeline: Aegis → CSRF check.
-/// Runs on every request: aegis handles GET (query params) and POST (body).
+/// Aegis handles GET (query params) and POST (body). `Request` only comes here
+/// for a body: its query is parsed already (`Prisme::from_query`).
 pub async fn prisme_pipeline<S>(req: Request<Body>, state: &S) -> Result<Prisme, BodyRefusal>
 where
     S: Send + Sync,

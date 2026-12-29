@@ -2,7 +2,7 @@ use super::RenameIndex;
 use crate::migration::{data::column::rename::RenameColumn, types::ParsedSchema};
 
 /// The indexes named after the former name of a renamed table: an index of
-/// `previous` with the same columns under another name in `current`. A new
+/// `previous` that differs from it by its name alone in `current`. A new
 /// name is taken once. One with a column among the `columns` renamed is left
 /// to what is created and deleted.
 pub(crate) fn find(
@@ -13,15 +13,15 @@ pub(crate) fn find(
     let mut indexes: Vec<RenameIndex> = Vec::new();
     for old in &previous.indexes {
         if current.indexes.iter().any(|idx| idx.name == old.name)
-            || columns
-                .iter()
-                .any(|rename| old.columns.contains(&rename.from))
+            || columns.iter().any(|rename| old.names(&rename.from))
         {
             continue;
         }
         let Some(new) = current.indexes.iter().find(|idx| {
             idx.columns == old.columns
                 && idx.unique == old.unique
+                && idx.condition == old.condition
+                && idx.method == old.method
                 && !previous.indexes.iter().any(|p| p.name == idx.name)
                 && !indexes.iter().any(|taken| taken.to.name == idx.name)
         }) else {

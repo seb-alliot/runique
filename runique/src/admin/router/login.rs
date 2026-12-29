@@ -12,7 +12,7 @@ use serde::Deserialize;
 use super::routes::AdminState;
 use crate::{
     admin::{
-        router::context::{LoginContext, LoginForm, put},
+        router::context::{LoginContext, LoginForm, insert_page_fields},
         template::Page,
         translation::insert_admin_messages,
     },
@@ -69,7 +69,7 @@ fn render_login(
     insert_admin_messages(&mut req.context, "login");
     req.context
         .insert("stylesheets", admin.sheets.of(Page::Login, ""));
-    put(
+    insert_page_fields(
         &mut req,
         &LoginContext {
             admin_prefix: admin.config.prefix.trim_end_matches('/').to_string(),

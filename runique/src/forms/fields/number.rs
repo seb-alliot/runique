@@ -2,6 +2,7 @@
 use std::fmt::Display;
 
 use async_trait::async_trait;
+use runique_i18n::keys::framework::forms::error;
 use sea_orm::Value;
 use serde::Serialize;
 
@@ -224,21 +225,128 @@ impl NumericField {
     ) -> Option<String> {
         if min.is_some_and(|min| value < min) {
             return Some(Self::bound_message(&self.min_message, || {
-                tf(
-                    runique_i18n::keys::framework::forms::error::MIN_VALUE,
-                    &[shown_min],
-                )
+                tf(error::MIN_VALUE, &[shown_min])
             }));
         }
         if max.is_some_and(|max| value > max) {
             return Some(Self::bound_message(&self.max_message, || {
-                tf(
-                    runique_i18n::keys::framework::forms::error::MAX_VALUE,
-                    &[shown_max],
-                )
+                tf(error::MAX_VALUE, &[shown_max])
             }));
         }
         None
+    }
+
+    /// `value` as it is saved, once its digits and its bounds are checked; the
+    /// message to show otherwise.
+    fn checked_value(&self, value: String) -> Result<String, String> {
+        self.check_digits(&value)?;
+        match &self.config {
+            NumericConfig::Integer { min, max } => self.checked_integer(&value, *min, *max),
+            NumericConfig::Decimal { value: range } => {
+                self.check_decimal(&value, range.as_ref())?;
+                Ok(value)
+            }
+            NumericConfig::Float { value: range } => {
+                self.check_float(&value, range.as_ref())?;
+                Ok(value)
+            }
+            NumericConfig::Percent { value: range } | NumericConfig::Range { value: range, .. } => {
+                self.check_slider(&value, range)?;
+                Ok(value)
+            }
+        }
+    }
+
+    /// The digits after the point, then those before it.
+    fn check_digits(&self, value: &str) -> Result<(), String> {
+        let (integer_part, decimals) = value.split_once('.').unwrap_or((value, ""));
+
+        let min = self.min_digits.unwrap_or(0);
+        if decimals.len() < min {
+            return Err(tf(error::PRECISION_MIN, &[&min]));
+        }
+        let max = self.max_digits.unwrap_or(usize::MAX);
+        if decimals.len() > max {
+            return Err(tf(error::PRECISION_MAX, &[&max]));
+        }
+
+        let integer_digits = integer_part
+            .trim_start_matches(['-', '+'])
+            .trim_start_matches('0')
+            .len();
+        match self.max_integer_digits {
+            Some(max) if integer_digits > max => Err(tf(error::INTEGER_DIGITS_MAX, &[&max])),
+            _ => Ok(()),
+        }
+    }
+
+    fn checked_integer(
+        &self,
+        value: &str,
+        min: Option<i64>,
+        max: Option<i64>,
+    ) -> Result<String, String> {
+        let v = value
+            .parse::<i128>()
+            .map_err(|_| t(error::INTEGER_REQUIRED).into_owned())?;
+        let (lo, hi) = self.int_range.unwrap_or((i64::MIN.into(), i64::MAX.into()));
+        let lo = min.map_or(lo, |m| lo.max(m.into()));
+        let hi = max.map_or(hi, |m| hi.min(m.into()));
+        match self.crossed_bound(v, (Some(lo), lo), (Some(hi), hi)) {
+            Some(message) => Err(message),
+            None => Ok(v.to_string()),
+        }
+    }
+
+    /// A decimal is read the way it's saved (`Decimal`, exact, no exponent),
+    /// not as an `f64` that would accept `1e5` and round.
+    fn check_decimal(&self, value: &str, range: Option<&MinMax>) -> Result<(), String> {
+        let read = |written: &str| {
+            rust_decimal::Decimal::from_str_exact(written).map_err(|_| Self::not_a_number())
+        };
+        let v = read(value)?;
+        let Some(range) = range else { return Ok(()) };
+        // `min` alone leaves `max` at `f64::MAX` (and the reverse), which no
+        // `Decimal` holds: an unset bound is no bound, never a value to convert.
+        let bound = |b: f64, unset: f64| (b != unset).then(|| read(&b.to_string())).transpose();
+        let (min, max) = (bound(range.min, f64::MIN)?, bound(range.max, f64::MAX)?);
+        self.crossed_bound(v, (min, range.min), (max, range.max))
+            .map_or(Ok(()), Err)
+    }
+
+    fn check_float(&self, value: &str, range: Option<&MinMax>) -> Result<(), String> {
+        let v = value
+            .parse::<f64>()
+            .ok()
+            .filter(|v| v.is_finite())
+            .ok_or_else(Self::not_a_number)?;
+        let Some(range) = range else { return Ok(()) };
+        self.crossed_bound(
+            v,
+            (Some(range.min), range.min),
+            (Some(range.max), range.max),
+        )
+        .map_or(Ok(()), Err)
+    }
+
+    /// A percentage or a slider: both bounds are always set.
+    fn check_slider(&self, value: &str, range: &MinMax) -> Result<(), String> {
+        match value.parse::<f64>() {
+            Ok(v) if v >= range.min && v <= range.max => Ok(()),
+            Ok(v) if v.is_finite() => {
+                let custom = if v < range.min {
+                    &self.min_message
+                } else {
+                    &self.max_message
+                };
+                Err(Self::bound_message(custom, Self::not_a_number))
+            }
+            _ => Err(Self::not_a_number()),
+        }
+    }
+
+    fn not_a_number() -> String {
+        t(error::NUMBER_INVALID).into_owned()
     }
 }
 
@@ -329,7 +437,7 @@ impl FormField for NumericField {
     }
 
     async fn validate(&mut self) -> bool {
-        if self.fails_required(runique_i18n::keys::framework::forms::error::NUMBER_REQUIRED) {
+        if self.fails_required(error::NUMBER_REQUIRED) {
             return false;
         }
         let val = self.base.value.trim();
@@ -337,150 +445,19 @@ impl FormField for NumericField {
             return true;
         }
 
-        let normalized = val.replace(',', ".");
-
-        // --- STEP 1: Precision validation (digits) ---
-        let current_digits = normalized
-            .find('.')
-            .map(|dot| normalized[dot.saturating_add(1)..].len())
-            .unwrap_or(0);
-
-        if current_digits < self.min_digits.unwrap_or(0) {
-            self.set_error(tf(
-                runique_i18n::keys::framework::forms::error::PRECISION_MIN,
-                &[&self.min_digits.unwrap_or(0)],
-            ));
-            return false;
-        }
-        if current_digits > self.max_digits.unwrap_or(usize::MAX) {
-            self.set_error(tf(
-                runique_i18n::keys::framework::forms::error::PRECISION_MAX,
-                &[&self.max_digits.unwrap_or(usize::MAX)],
-            ));
-            return false;
-        }
-
-        if let Some(max) = self.max_integer_digits {
-            let integer_part = normalized.split('.').next().unwrap_or_default();
-            let integer_digits = integer_part
-                .trim_start_matches(['-', '+'])
-                .trim_start_matches('0')
-                .len();
-            if integer_digits > max {
-                self.set_error(tf(
-                    runique_i18n::keys::framework::forms::error::INTEGER_DIGITS_MAX,
-                    &[&max],
-                ));
-                return false;
-            }
-        }
-
-        // --- STEP 2: Value bounds validation (min/max) ---
-        let canonical = match &self.config {
-            NumericConfig::Integer { min, max } => {
-                let Ok(v) = normalized.parse::<i128>() else {
-                    self.set_error(
-                        t(runique_i18n::keys::framework::forms::error::INTEGER_REQUIRED)
-                            .to_string(),
-                    );
-                    return false;
-                };
-                let (lo, hi) = self.int_range.unwrap_or((i64::MIN.into(), i64::MAX.into()));
-                let lo = min.map_or(lo, |m| lo.max(m.into()));
-                let hi = max.map_or(hi, |m| hi.min(m.into()));
-                if let Some(message) = self.crossed_bound(v, (Some(lo), lo), (Some(hi), hi)) {
-                    self.set_error(message);
-                    return false;
-                }
-                v.to_string()
-            }
-            NumericConfig::Decimal { value, .. } | NumericConfig::Float { value } => {
-                // A decimal is read the way it's saved (`Decimal`, exact, no
-                // exponent), not as an `f64` that would accept `1e5` and round.
-                let is_decimal = matches!(self.config, NumericConfig::Decimal { .. });
-                let decimal_value = if is_decimal {
-                    rust_decimal::Decimal::from_str_exact(&normalized).ok()
-                } else {
-                    None
-                };
-                let float_value = if !is_decimal {
-                    normalized.parse::<f64>().ok().filter(|v| v.is_finite())
-                } else {
-                    None
-                };
-                if (is_decimal && decimal_value.is_none()) || (!is_decimal && float_value.is_none())
-                {
-                    self.set_error(
-                        t(runique_i18n::keys::framework::forms::error::NUMBER_INVALID).to_string(),
-                    );
-                    return false;
-                }
-                if let Some(f) = value.as_ref() {
-                    if let Some(v) = decimal_value {
-                        // `min` alone leaves `max` at `f64::MAX` (and the
-                        // reverse), which no `Decimal` holds: an unset bound
-                        // is no bound, never a value to convert.
-                        let bound = |b: f64, unset: f64| {
-                            if b == unset {
-                                Ok(None)
-                            } else {
-                                rust_decimal::Decimal::from_str_exact(&b.to_string()).map(Some)
-                            }
-                        };
-                        let (Ok(min), Ok(max)) = (bound(f.min, f64::MIN), bound(f.max, f64::MAX))
-                        else {
-                            self.set_error(
-                                t(runique_i18n::keys::framework::forms::error::NUMBER_INVALID)
-                                    .to_string(),
-                            );
-                            return false;
-                        };
-                        if let Some(message) = self.crossed_bound(v, (min, f.min), (max, f.max)) {
-                            self.set_error(message);
-                            return false;
-                        }
-                    } else if let Some(v) = float_value
-                        && let Some(message) =
-                            self.crossed_bound(v, (Some(f.min), f.min), (Some(f.max), f.max))
-                    {
-                        self.set_error(message);
-                        return false;
-                    }
-                }
-                normalized
-            }
-            NumericConfig::Percent { value } | NumericConfig::Range { value, .. } => {
-                let (min, max) = (value.min, value.max);
-                match normalized.parse::<f64>() {
-                    Ok(v) if v >= min && v <= max => normalized,
-                    Ok(v) if v.is_finite() => {
-                        let custom = if v < min {
-                            &self.min_message
-                        } else {
-                            &self.max_message
-                        };
-                        let msg = Self::bound_message(custom, || {
-                            t(runique_i18n::keys::framework::forms::error::NUMBER_INVALID)
-                                .to_string()
-                        });
-                        self.set_error(msg);
-                        return false;
-                    }
-                    _ => {
-                        self.set_error(
-                            t(runique_i18n::keys::framework::forms::error::NUMBER_INVALID)
-                                .to_string(),
-                        );
-                        return false;
-                    }
-                }
-            }
-        };
         // What gets saved is the value that was checked: the conversion after
         // validation parses this string again, without the `,` → `.` or the trim.
-        self.base.value = canonical;
-        self.clear_error();
-        true
+        match self.checked_value(val.replace(',', ".")) {
+            Ok(canonical) => {
+                self.base.value = canonical;
+                self.clear_error();
+                true
+            }
+            Err(message) => {
+                self.set_error(message);
+                false
+            }
+        }
     }
 
     fn render(&self, tera: &ATera) -> Result<String, String> {

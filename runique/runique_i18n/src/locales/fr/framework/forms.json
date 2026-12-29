@@ -179,7 +179,11 @@
     "honeypot_render": "rendu du pot de miel",
     "js_not_js": "Le fichier n'a pas l'extension .js",
     "js_absolute": "Les chemins absolus ne sont pas permis",
-    "js_traversal": "La remontée de dossier (../) n'est pas permise"
+    "js_traversal": "La remontée de dossier (../) n'est pas permise",
+    "staging_directory_not_created": "le dossier des fichiers en attente n'a pas été créé",
+    "staging_directory_not_locked": "le dossier des fichiers en attente n'a pas été verrouillé",
+    "upload_folder_not_swept": "nettoyage des fichiers en attente : le dossier des envois n'a pas pu être lu",
+    "abandoned_staging_directory_not_removed": "nettoyage des fichiers en attente : un dossier n'a pas été supprimé"
   },
   "label": {
     "no_limit": "aucune limite",

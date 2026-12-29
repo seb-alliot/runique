@@ -1,5 +1,5 @@
 //! The cases, in the order they are run in.
-use super::{Case, Typed};
+use super::{Case, Typed, engines::Engine};
 use crate::migration::ColumnType;
 
 pub(super) const CASES: &[Case] = &[
@@ -1459,6 +1459,159 @@ pub(super) const CASES: &[Case] = &[
         rows: &["INSERT INTO books (id, title) VALUES (1, 'Gavroche')"],
         changed: &[("SELECT body FROM books", &["empty"])],
         undone: &[("SELECT body FROM books", &["empty"])],
+        ..Case::EMPTY
+    },
+    Case {
+        name: "partial_index_added",
+        before: &[(
+            "word",
+            r#"model! { Word, table: "words", pk: id => i32, { guild: text [nullable], word: text [required] }, meta: { unique_together: [(guild, word) as "words_key"] } }"#,
+        )],
+        after: &[(
+            "word",
+            r#"model! { Word, table: "words", pk: id => i32, { guild: text [nullable], word: text [required] }, meta: { unique_together: [(guild, word) as "words_key", (word) where (guild isnull) as "words_global_key"] } }"#,
+        )],
+        rows: &["INSERT INTO words (id, guild, word) VALUES (1, 'g', 'a'), (2, NULL, 'b')"],
+        used: &["INSERT INTO words (id, guild, word) VALUES (3, 'h', 'b')"],
+        changed: &[("SELECT word FROM words ORDER BY id", &["a", "b"])],
+        undone: &[("SELECT word FROM words ORDER BY id", &["a", "b", "b"])],
+        engines: &[Engine::Postgres, Engine::Sqlite],
+        ..Case::EMPTY
+    },
+    Case {
+        name: "partial_index_condition_changed",
+        before: &[(
+            "word",
+            r#"model! { Word, table: "words", pk: id => i32, { guild: text [nullable], word: text [required] }, meta: { indexes: [(word) where (guild ne "g") as "words_kept"] } }"#,
+        )],
+        after: &[(
+            "word",
+            r#"model! { Word, table: "words", pk: id => i32, { guild: text [nullable], word: text [required] }, meta: { indexes: [(word) where (guild ne "h", guild not_null) as "words_kept"] } }"#,
+        )],
+        rows: &["INSERT INTO words (id, guild, word) VALUES (1, 'g', 'a'), (2, NULL, 'b')"],
+        changed: &[("SELECT word FROM words ORDER BY id", &["a", "b"])],
+        undone: &[("SELECT word FROM words ORDER BY id", &["a", "b"])],
+        engines: &[Engine::Postgres, Engine::Sqlite],
+        ..Case::EMPTY
+    },
+    Case {
+        name: "partial_index_column_renamed",
+        before: &[(
+            "word",
+            r#"model! { Word, table: "words", pk: id => i32, { guild: text [nullable], word: text [required] }, meta: { indexes: [(word) where (guild isnull) as "words_kept"] } }"#,
+        )],
+        after: &[(
+            "word",
+            r#"model! { Word, table: "words", pk: id => i32, { server: text [changed_from: "guild", nullable], word: text [required] }, meta: { indexes: [(word) where (server isnull) as "words_kept"] } }"#,
+        )],
+        rows: &["INSERT INTO words (id, guild, word) VALUES (1, 'g', 'a'), (2, NULL, 'b')"],
+        changed: &[("SELECT word FROM words ORDER BY id", &["a", "b"])],
+        undone: &[("SELECT word FROM words ORDER BY id", &["a", "b"])],
+        engines: &[Engine::Postgres, Engine::Sqlite],
+        ..Case::EMPTY
+    },
+    Case {
+        name: "partial_index_column_made_enum",
+        before: &[(
+            "word",
+            r#"model! { Word, table: "words", pk: id => i32, { genre: text [required], word: text [required] }, meta: { indexes: [(word) where (genre eq "Roman") as "words_kept"] } }"#,
+        )],
+        after: &[(
+            "word",
+            r#"model! { Word, table: "words", pk: id => i32, enums: { Genre: [Roman, Essai] }, { genre: choice [enum(Genre), required], word: text [required] }, meta: { indexes: [(word) where (genre eq "Roman") as "words_kept"] } }"#,
+        )],
+        rows: &["INSERT INTO words (id, genre, word) VALUES (1, 'Roman', 'a'), (2, 'Essai', 'b')"],
+        changed: &[(
+            "SELECT concat(genre, '') FROM words ORDER BY id",
+            &["Roman", "Essai"],
+        )],
+        undone: &[(
+            "SELECT concat(genre, '') FROM words ORDER BY id",
+            &["Roman", "Essai"],
+        )],
+        engines: &[Engine::Postgres, Engine::Sqlite],
+        ..Case::EMPTY
+    },
+    Case {
+        name: "partial_index_enum_value_added",
+        before: &[(
+            "word",
+            r#"model! { Word, table: "words", pk: id => i32, enums: { Genre: [Roman, Essai] }, { genre: choice [enum(Genre), required], word: text [required] }, meta: { indexes: [(word) where (genre ne "Roman") as "words_kept"] } }"#,
+        )],
+        after: &[(
+            "word",
+            r#"model! { Word, table: "words", pk: id => i32, enums: { Genre: [Roman, Essai, Conte] }, { genre: choice [enum(Genre), required], word: text [required] }, meta: { indexes: [(word) where (genre ne "Roman") as "words_kept"] } }"#,
+        )],
+        rows: &["INSERT INTO words (id, genre, word) VALUES (1, 'Roman', 'a'), (2, 'Essai', 'b')"],
+        changed: &[(
+            "SELECT concat(genre, '') FROM words ORDER BY id",
+            &["Roman", "Essai"],
+        )],
+        undone: &[(
+            "SELECT concat(genre, '') FROM words ORDER BY id",
+            &["Roman", "Essai"],
+        )],
+        engines: &[Engine::Postgres, Engine::Sqlite],
+        ..Case::EMPTY
+    },
+    Case {
+        name: "partial_index_enum_value_renamed",
+        before: &[(
+            "word",
+            r#"model! { Word, table: "words", pk: id => i32, enums: { Genre: [Roman, Essai] }, { genre: choice [enum(Genre), required], word: text [required] }, meta: { indexes: [(word) where (genre eq "Roman") as "words_kept"] } }"#,
+        )],
+        after: &[(
+            "word",
+            r#"model! { Word, table: "words", pk: id => i32, enums: { Genre: [Novel [changed_from: "Roman"], Essai] }, { genre: choice [enum(Genre), required], word: text [required] }, meta: { indexes: [(word) where (genre eq "Novel") as "words_kept"] } }"#,
+        )],
+        rows: &["INSERT INTO words (id, genre, word) VALUES (1, 'Roman', 'a'), (2, 'Essai', 'b')"],
+        changed: &[(
+            "SELECT concat(genre, '') FROM words ORDER BY id",
+            &["Novel", "Essai"],
+        )],
+        undone: &[(
+            "SELECT concat(genre, '') FROM words ORDER BY id",
+            &["Roman", "Essai"],
+        )],
+        engines: &[Engine::Postgres, Engine::Sqlite],
+        ..Case::EMPTY
+    },
+    Case {
+        name: "partial_index_enum_value_merged",
+        before: &[(
+            "word",
+            r#"model! { Word, table: "words", pk: id => i32, enums: { Genre: [Roman, Essai] }, { genre: choice [enum(Genre), required], word: text [required] }, meta: { indexes: [(word) where (genre eq "Essai") as "words_kept"] } }"#,
+        )],
+        after: &[(
+            "word",
+            r#"model! { Word, table: "words", pk: id => i32, enums: { Genre: [Roman [changed_from: "Essai"]] }, { genre: choice [enum(Genre), required], word: text [required] }, meta: { indexes: [(word) where (genre eq "Roman") as "words_kept"] } }"#,
+        )],
+        rows: &["INSERT INTO words (id, genre, word) VALUES (1, 'Roman', 'a'), (2, 'Essai', 'b')"],
+        changed: &[(
+            "SELECT concat(genre, '') FROM words ORDER BY id",
+            &["Roman", "Roman"],
+        )],
+        undone: &[(
+            "SELECT concat(genre, '') FROM words ORDER BY id",
+            &["Roman", "Roman"],
+        )],
+        engines: &[Engine::Postgres, Engine::Sqlite],
+        ..Case::EMPTY
+    },
+    Case {
+        name: "search_indexes_added",
+        before: &[(
+            "word",
+            r#"model! { Word, table: "words", pk: id => i32, { guild: text [nullable], word: text [required] } }"#,
+        )],
+        after: &[(
+            "word",
+            r#"model! { Word, table: "words", pk: id => i32, { guild: text [nullable], word: text [required] }, meta: { extensions: ["unaccent"], indexes: [(word) using contains as "words_contains", (word) using icontains where (guild not_null) as "words_icontains", (guild, word) using full_text("simple") as "words_text"] } }"#,
+        )],
+        rows: &["INSERT INTO words (id, guild, word) VALUES (1, 'g', 'a'), (2, NULL, 'b')"],
+        changed: &[("SELECT word FROM words ORDER BY id", &["a", "b"])],
+        undone: &[("SELECT word FROM words ORDER BY id", &["a", "b"])],
+        engines: &[Engine::Postgres],
         ..Case::EMPTY
     },
 ];

@@ -179,7 +179,11 @@
     "honeypot_render": "rendering dell'honeypot",
     "js_not_js": "Il file non ha l'estensione .js",
     "js_absolute": "I percorsi assoluti non sono consentiti",
-    "js_traversal": "La risalita di cartella (../) non è consentita"
+    "js_traversal": "La risalita di cartella (../) non è consentita",
+    "staging_directory_not_created": "la cartella dei file in attesa non è stata creata",
+    "staging_directory_not_locked": "la cartella dei file in attesa non è stata bloccata",
+    "upload_folder_not_swept": "pulizia dei file in attesa: impossibile leggere la cartella dei caricamenti",
+    "abandoned_staging_directory_not_removed": "pulizia dei file in attesa: una cartella non è stata rimossa"
   },
   "label": {
     "no_limit": "nessun limite",

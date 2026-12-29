@@ -12,12 +12,13 @@ use crate::migration::{
         column::{self, create::CreateColumn},
         enum_type::{self, create::CreateEnumType, rename::RenameEnumType},
         enum_value::{self, create::CreateEnumValue},
+        extension,
         index::{self, create::CreateIndex},
         key::{self, create::CreateKey},
         table::{self, create::CreateTable},
     },
-    types::{ParsedEnum, ParsedSchema},
-    utils::snapshot_of,
+    types::{EnumStorage, ParsedEnum, ParsedSchema},
+    utils::{following_renamed_enums, snapshot_of},
 };
 
 /// What the finds found to create.
@@ -30,9 +31,11 @@ impl CreateFound {
     /// snapshot its columns, its keys and its indexes; the columns of the
     /// extended framework tables; the enums and their values. `renamed` is
     /// what the variant `rename` found: what it names is not created.
-    pub(crate) fn collect(state: &ReadState, renamed: &RenameFound) -> Self {
+    /// `storage`: how the database keeps an enum.
+    pub(crate) fn collect(state: &ReadState, renamed: &RenameFound, storage: EnumStorage) -> Self {
         let mut found = Self::collect_tables(&state.models, &state.snapshots, renamed).0;
         for (previous, current) in compared_tables(state, &renamed.tables()) {
+            let previous = following_renamed_enums(&previous, renamed, storage);
             found.extend(Self::collect_in_table(&previous, current, renamed));
         }
         for (previous, block) in compared_extensions(state) {
@@ -54,7 +57,7 @@ impl CreateFound {
     }
 
     /// What is created in a table that has a snapshot, `previous`: its
-    /// columns, its keys and its indexes.
+    /// columns, its keys, its indexes and the extensions it needs.
     fn collect_in_table(
         previous: &ParsedSchema,
         current: &ParsedSchema,
@@ -64,6 +67,7 @@ impl CreateFound {
         let mut found = Self::collect_columns(previous, current, &in_table).0;
         found.extend(Self::collect_keys(previous, current, renamed).0);
         found.extend(Self::collect_indexes(previous, current, &in_table).0);
+        found.extend(Self::collect_extensions(previous, current).0);
         found
     }
 
@@ -177,6 +181,17 @@ impl CreateFound {
         )
     }
 
+    /// The extensions a table needs now, `previous` being its snapshot and
+    /// `current` its model.
+    pub fn collect_extensions(previous: &ParsedSchema, current: &ParsedSchema) -> Self {
+        Self(
+            extension::create::find(previous, current)
+                .into_iter()
+                .map(Create::Extension)
+                .collect(),
+        )
+    }
+
     /// The keys created.
     pub fn keys(&self) -> Vec<CreateKey> {
         super::keys(self.0.iter())
@@ -230,6 +245,7 @@ mod tests {
             name: "idx_note".into(),
             columns: vec!["note".into()],
             unique: false,
+            ..ParsedIndex::default()
         }
     }
 

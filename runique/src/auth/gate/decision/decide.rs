@@ -7,7 +7,7 @@ use super::{
     refusal::{Refusal, RefusalReason},
     rights::CrudAction,
 };
-use crate::auth::permissions::rank::Rang;
+use crate::auth::permissions::rank::Rank;
 
 /// Who owns the targeted row, as the gate read it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -38,15 +38,15 @@ pub fn rights_allow<O: AdminOperation>(
     }
 }
 
-/// The accounts `rang` may reach through `O`, as a condition for the write:
+/// The accounts `rank` may reach through `O`, as a condition for the write:
 /// nothing to add if `O` doesn't protect accounts, refused if the rank
 /// manages none. The target's rank is never read beforehand: the condition
 /// in the write's WHERE is the check.
-pub fn rank_allows<O: AdminOperation>(rang: Rang) -> Result<Option<Condition>, Refusal> {
+pub fn rank_allows<O: AdminOperation>(rank: Rank) -> Result<Option<Condition>, Refusal> {
     if !O::PROTECTS_RANK {
         return Ok(None);
     }
-    rang.cibles_gerables()
+    rank.manageable_accounts()
         .map(Some)
         .ok_or_else(|| Refusal::new(RefusalReason::RankTooLow))
 }

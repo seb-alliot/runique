@@ -4,7 +4,10 @@ use super::*;
 use std::path::Path;
 
 use crate::config::static_files::{MEDIA_ENV_LOCK, TestMedia};
-use crate::forms::fields::upload::{file_too_large, size::max_size_hint};
+use crate::forms::{
+    fields::upload::{FileSize, file_too_large, size::max_size_hint},
+    traits::form_field::FormField,
+};
 
 const MP3_ID3: &[u8] = b"ID3\x04\x00\x00\x00\x00\x00\x00\x00\x00";
 const MP3_FRAME: &[u8] = &[0xFF, 0xFB, 0x90, 0x64, 0, 0, 0, 0, 0, 0, 0, 0];
@@ -30,14 +33,14 @@ async fn each_audio_and_video_container_is_recognised_by_its_signature() {
     ] {
         let path = media.staged(name, bytes);
         assert!(
-            has_av_signature(&path, MediaType::Audio).await,
+            has_audio_or_video_signature(&path, MediaType::Audio).await,
             "audio {name}"
         );
     }
     for (name, bytes) in [("a.mp4", MP4), ("b.webm", WEBM), ("c.ogv", OGG)] {
         let path = media.staged(name, bytes);
         assert!(
-            has_av_signature(&path, MediaType::Video).await,
+            has_audio_or_video_signature(&path, MediaType::Video).await,
             "video {name}"
         );
     }
@@ -50,7 +53,7 @@ async fn a_file_without_the_signature_of_its_kind_is_not_recognised() {
     for (name, bytes) in [("a.mp3", TEXT), ("b.mp3", PNG), ("c.mp3", WEBM)] {
         let path = media.staged(name, bytes);
         assert!(
-            !has_av_signature(&path, MediaType::Audio).await,
+            !has_audio_or_video_signature(&path, MediaType::Audio).await,
             "audio {name}"
         );
     }
@@ -62,16 +65,16 @@ async fn a_file_without_the_signature_of_its_kind_is_not_recognised() {
     ] {
         let path = media.staged(name, bytes);
         assert!(
-            !has_av_signature(&path, MediaType::Video).await,
+            !has_audio_or_video_signature(&path, MediaType::Video).await,
             "video {name}"
         );
     }
     let short = media.staged("short.mp3", b"ID");
     assert!(
-        !has_av_signature(&short, MediaType::Audio).await,
+        !has_audio_or_video_signature(&short, MediaType::Audio).await,
         "too short"
     );
-    assert!(!has_av_signature("/nonexistent/x.mp3", MediaType::Audio).await);
+    assert!(!has_audio_or_video_signature("/nonexistent/x.mp3", MediaType::Audio).await);
 }
 
 #[tokio::test]
@@ -359,7 +362,7 @@ async fn a_signature_needs_every_one_of_its_bytes() {
     for (name, bytes, accepted) in cases {
         let path = media.staged(name, bytes);
         assert_eq!(
-            has_av_signature(&path, MediaType::Audio).await,
+            has_audio_or_video_signature(&path, MediaType::Audio).await,
             accepted,
             "{name}"
         );

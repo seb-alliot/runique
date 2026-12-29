@@ -1,5 +1,5 @@
 //! The syn helpers that read migration files back. Written from cargo-mutants
-//! survivors (2026-10-08): migration/utils/helpers.rs, paths.rs, parser_seaorm.rs.
+//! survivors (2026-10-08): `migration/builder_data/read/treat/syntax_tree/`.
 use runique_cli::migration::{
     extract_alias_new_str, extract_alias_new_str_inner, extract_fk_action,
     extract_references_from_expr, extract_str_from_call, method_names_in_expr,

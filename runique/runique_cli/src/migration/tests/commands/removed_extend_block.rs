@@ -23,7 +23,7 @@ pub(super) const PROFILE: &str =
     r#"extend! { table: "eihwaz_users", fields: { bio: text, website: url } }"#;
 pub(super) const PROFILE_BIO: &str = r#"extend! { table: "eihwaz_users", fields: { bio: text } }"#;
 pub(super) const PROFILE_EMPTY: &str = r#"extend! { table: "eihwaz_users", fields: { } }"#;
-pub(super) const TEAM: &str = r#"extend! { table: "eihwaz_groupes", fields: { motto: text } }"#;
+pub(super) const TEAM: &str = r#"extend! { table: "eihwaz_groups", fields: { motto: text } }"#;
 
 /// A project whose `blocks` (file name, content) are applied: their
 /// snapshots are there, as `migration up` writes them, and nothing waits.
@@ -66,7 +66,7 @@ pub(super) fn extend_diff(entities: &str, path: &str) -> (Vec<String>, Diff) {
     };
     let renamed = RenameFound::collect(&state);
     let diff = Diff {
-        create: created_of(CreateFound::collect(&state, &renamed).0),
+        create: created_of(CreateFound::collect(&state, &renamed, EnumStorage::Text).0),
         update: updated_of(UpdateFound::collect(&state, &renamed, EnumStorage::Text).couples),
         delete: deleted_of(DeleteFound::collect(&state, &renamed, EnumStorage::Text).0),
         rename: RenameAnswer(renamed.treat().0),
@@ -117,12 +117,12 @@ fn the_extended_tables_are_the_snapshots_of_their_folder() {
 
     let folder = extend_snapshot_dir(&path);
     fs::create_dir_all(format!("{folder}/a_folder")).unwrap();
-    for name in ["eihwaz_users.rs", "eihwaz_groupes.rs", "notes.txt", "bare"] {
+    for name in ["eihwaz_users.rs", "eihwaz_groups.rs", "notes.txt", "bare"] {
         fs::write(format!("{folder}/{name}"), "").unwrap();
     }
     // A snapshot of a model, in the folder beside, is not an extension.
     fs::create_dir_all(snapshot_dir(&path)).unwrap();
     fs::write(snapshot_file_path(&path, "posts"), "").unwrap();
 
-    assert_eq!(extended_tables(&path), ["eihwaz_groupes", "eihwaz_users"]);
+    assert_eq!(extended_tables(&path), ["eihwaz_groups", "eihwaz_users"]);
 }

@@ -10,6 +10,7 @@ use syn::{
 };
 
 use super::{
+    check_indexes::validate_indexes,
     check_references::{validate_belongs_to, validate_meta_field_refs, validate_owner},
     model_blocks::{
         parse_fields_block, parse_optional_enums_block, parse_optional_meta_block,
@@ -35,6 +36,7 @@ impl Parse for ModelInput {
         let meta = parse_optional_meta_block(input)?;
         let _ = input.parse::<Token![,]>();
         validate_meta_field_refs(&meta, &column_names)?;
+        validate_indexes(&meta, &fields, &enums)?;
         validate_enum_arrays(&enums, &form_fields)?;
         validate_enum_defaults(&enums, &form_fields)?;
         validate_enum_defaults(&enums, &lists)?;
@@ -183,7 +185,7 @@ mod tests {
 
     #[test]
     fn a_framework_table_name_is_rejected() {
-        for table in ["eihwaz_groupes_droits", "eihwaz_users", "eihwaz_x"] {
+        for table in ["eihwaz_rights", "eihwaz_users", "eihwaz_x"] {
             crate::utils::assert_parses::<ModelInput>(
                 &format!(r#"Test, table: "{table}", pk: id => i32, {BASE_FIELDS},"#),
                 false,

@@ -115,14 +115,8 @@ impl MailerConfig {
 /// Registers the mailer configuration globally. A no-op if it was already set
 /// (e.g. called twice): the first configuration wins.
 pub fn mailer_init(config: MailerConfig) {
-    if MAILER_CONFIG.set(config).is_err()
-        && let Some(level) = crate::log::log_level!(mailer.send)
-    {
-        crate::runique_log!(
-            level,
-            "{}",
-            t(runique_i18n::keys::framework::mailer::log::INIT_TWICE)
-        );
+    if MAILER_CONFIG.set(config).is_err() {
+        crate::log::mailer::mailer_init_called_again();
     }
 }
 
@@ -256,10 +250,7 @@ impl Email {
     /// if the addresses/transport are invalid.
     pub async fn send(self) -> Result<(), String> {
         let config = config().ok_or_else(|| {
-            if let Some(level) = crate::log::log_level!(mailer.send)
-            {
-                crate::runique_log!(level, to = %self.to, subject = %self.subject, "{}", crate::translation::t(runique_i18n::keys::framework::mailer::log::SEND_MAILER_NOT_CONFIGURED));
-            }
+            crate::log::mailer::mailer_not_configured(&self.to, &self.subject);
             t(runique_i18n::keys::framework::mailer::error::NOT_CONFIGURED).into_owned()
         })?;
 
@@ -272,17 +263,13 @@ impl Email {
             MailerBackend::Console => "console",
             MailerBackend::Smtp => "smtp",
         };
-        if let Some(level) = crate::log::log_level!(mailer.send) {
-            crate::runique_log!(level, to = %self.to, subject = %self.subject, backend, "{}", crate::translation::t(runique_i18n::keys::framework::mailer::log::SEND));
-        }
+        crate::log::mailer::sending(&self.to, &self.subject, backend);
         let result = match config.backend {
             MailerBackend::Console => self.send_console(config),
             MailerBackend::Smtp => self.send_smtp(config).await,
         };
-        if let Err(ref e) = result
-            && let Some(level) = crate::log::log_level!(mailer.send)
-        {
-            crate::runique_log!(level, error = %e, backend, "{}", crate::translation::t(runique_i18n::keys::framework::mailer::log::SEND_ERROR));
+        if let Err(ref e) = result {
+            crate::log::mailer::not_sent(e, backend);
         }
         result
     }

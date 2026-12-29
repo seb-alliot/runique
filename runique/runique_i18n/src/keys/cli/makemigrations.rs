@@ -45,9 +45,13 @@ pub mod error {
     pub const ENUM_SNAPSHOT_MISNAMED: &str = "cli.makemigrations.error.enum_snapshot_misnamed";
     pub const ENUM_VALUE_WITHOUT_CHANGE: &str =
         "cli.makemigrations.error.enum_value_without_change";
+    pub const EXTENSION_POSTGRES_ONLY: &str = "cli.makemigrations.error.extension_postgres_only";
     pub const FILE_EXISTS: &str = "cli.makemigrations.error.file_exists";
     pub const FOLDER_NAMED_RS: &str = "cli.makemigrations.error.folder_named_rs";
     pub const INDEX_NAME_TOO_LONG: &str = "cli.makemigrations.error.index_name_too_long";
+    pub const INDEX_PARTIAL_UNSUPPORTED: &str =
+        "cli.makemigrations.error.index_partial_unsupported";
+    pub const INDEX_POSTGRES_ONLY: &str = "cli.makemigrations.error.index_postgres_only";
     pub const INVALID_EXTEND: &str = "cli.makemigrations.error.invalid_extend";
     pub const INVALID_MODEL: &str = "cli.makemigrations.error.invalid_model";
     pub const KEY_COLUMNS_NOT_UNIQUE_YET: &str =

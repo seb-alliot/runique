@@ -30,7 +30,7 @@
     "btn_rights": "Rights",
     "action_activate": "Activate",
     "action_deactivate": "Deactivate",
-    "responsable_pending": "Responsable to be named",
+    "manager_pending": "Manager to be named",
     "taken_by": "taken back by"
   }
 }

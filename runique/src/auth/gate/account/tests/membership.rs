@@ -3,7 +3,7 @@ use sea_orm::PaginatorTrait;
 use super::*;
 use crate::auth::gate::test_support::fixtures::{account, as_rank, groups_db, pk};
 
-const RANKS: [Rang; 4] = [Rang::Lambda, Rang::Admin, Rang::Dirigeant, Rang::Superuser];
+const RANKS: [Rank; 4] = [Rank::Member, Rank::Admin, Rank::Director, Rank::Superuser];
 
 /// An account of a rank strictly below his own, never his own.
 #[test]
@@ -38,16 +38,16 @@ fn nobody_sets_his_own_groups_even_when_his_flags_read_lower() {
 #[test]
 fn the_rank_boundaries_in_words() {
     let may =
-        |actor: Rang, target: Rang| may_set_memberships(&as_rank(40, actor), &account(41, target));
-    assert!(may(Rang::Admin, Rang::Lambda));
-    assert!(!may(Rang::Admin, Rang::Admin));
-    assert!(!may(Rang::Admin, Rang::Dirigeant));
-    assert!(may(Rang::Dirigeant, Rang::Admin));
-    assert!(!may(Rang::Dirigeant, Rang::Dirigeant));
-    assert!(!may(Rang::Dirigeant, Rang::Superuser));
-    assert!(may(Rang::Superuser, Rang::Dirigeant));
-    assert!(!may(Rang::Superuser, Rang::Superuser));
-    assert!(!may(Rang::Lambda, Rang::Lambda));
+        |actor: Rank, target: Rank| may_set_memberships(&as_rank(40, actor), &account(41, target));
+    assert!(may(Rank::Admin, Rank::Member));
+    assert!(!may(Rank::Admin, Rank::Admin));
+    assert!(!may(Rank::Admin, Rank::Director));
+    assert!(may(Rank::Director, Rank::Admin));
+    assert!(!may(Rank::Director, Rank::Director));
+    assert!(!may(Rank::Director, Rank::Superuser));
+    assert!(may(Rank::Superuser, Rank::Director));
+    assert!(!may(Rank::Superuser, Rank::Superuser));
+    assert!(!may(Rank::Member, Rank::Member));
 }
 
 async fn memberships(db: &ADb) -> u64 {
@@ -62,12 +62,12 @@ async fn member_of_group_one(db: &ADb, n: u8) -> bool {
         .is_some()
 }
 
-/// Group 1 answers to the dirigeant (32): the account (31) joins and
+/// Group 1 answers to the director (32): the account (31) joins and
 /// leaves it, one history row each time.
 #[tokio::test]
 async fn the_groups_of_a_lower_account_are_set_and_unset() {
     let db = groups_db(pk(32)).await;
-    let boss = as_rank(32, Rang::Dirigeant);
+    let boss = as_rank(32, Rank::Director);
     set_memberships(&boss, pk(31), &[1], &db).await.unwrap();
     assert!(member_of_group_one(&db, 31).await);
     set_memberships(&boss, pk(31), &[], &db).await.unwrap();
@@ -85,7 +85,7 @@ async fn the_groups_of_a_lower_account_are_set_and_unset() {
 #[tokio::test]
 async fn a_refused_membership_writes_nothing() {
     let db = groups_db(pk(32)).await;
-    let boss = as_rank(32, Rang::Dirigeant);
+    let boss = as_rank(32, Rank::Director);
     assert!(
         set_memberships(&boss, pk(32), &[1], &db).await.is_err(),
         "his own account"
@@ -102,7 +102,7 @@ async fn a_refused_membership_writes_nothing() {
         set_memberships(&boss, pk(31), &[1, 2], &db).await.is_err(),
         "a group that is not his"
     );
-    let admin = as_rank(33, Rang::Admin);
+    let admin = as_rank(33, Rank::Admin);
     assert!(
         set_memberships(&admin, pk(31), &[1], &db).await.is_err(),
         "an admin, no right"
@@ -113,17 +113,17 @@ async fn a_refused_membership_writes_nothing() {
     );
     assert!(
         set_memberships(&admin, pk(32), &[1], &db).await.is_err(),
-        "an admin on a dirigeant"
+        "an admin on a director"
     );
     assert_eq!(memberships(&db).await, 0);
 }
 
-/// A dirigeant under the superuser: the group is set, the dirigeant's own
+/// A director under the superuser: the group is set, the director's own
 /// rank being strictly lower.
 #[tokio::test]
-async fn the_superuser_sets_a_dirigeants_groups_and_a_peer_may_not() {
+async fn the_superuser_sets_a_directors_groups_and_a_peer_may_not() {
     let db = groups_db(pk(30)).await;
-    let su = as_rank(30, Rang::Superuser);
+    let su = as_rank(30, Rank::Superuser);
     set_memberships(&su, pk(32), &[1], &db).await.unwrap();
     assert!(member_of_group_one(&db, 32).await);
     assert!(set_memberships(&su, pk(30), &[1], &db).await.is_err());
@@ -134,15 +134,15 @@ async fn the_superuser_sets_a_dirigeants_groups_and_a_peer_may_not() {
 #[tokio::test]
 async fn an_admins_group_takes_no_ranked_account() {
     let db = groups_db(pk(33)).await;
-    let boss = as_rank(32, Rang::Dirigeant);
+    let boss = as_rank(32, Rank::Director);
     assert!(
         set_memberships(&boss, pk(31), &[1], &db).await.is_ok(),
-        "a lambda"
+        "a member"
     );
-    let su = as_rank(30, Rang::Superuser);
+    let su = as_rank(30, Rank::Superuser);
     assert!(
         set_memberships(&su, pk(32), &[1], &db).await.is_err(),
-        "a dirigeant"
+        "a director"
     );
     assert!(!member_of_group_one(&db, 32).await);
 }

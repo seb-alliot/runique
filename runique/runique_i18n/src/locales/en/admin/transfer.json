@@ -1,8 +1,8 @@
 {
   "label": {
     "title": "Transfer the group",
-    "from": "Current responsable",
-    "to": "New responsable",
+    "from": "Current manager",
+    "to": "New manager",
     "losses": "Rights at stake",
     "no_loss": "The group keeps all its rights.",
     "btn_confirm": "Confirm the transfer",

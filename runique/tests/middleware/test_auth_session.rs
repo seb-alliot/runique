@@ -8,9 +8,9 @@ fn test_current_user_superuser() {
     let user = CurrentUser {
         id: pk(3),
         username: "root".to_string(),
-        rang: runique::auth::permissions::rank::Rang::Superuser,
-        groupes: vec![],
-        droits: Vec::new(),
+        rank: runique::auth::permissions::rank::Rank::Superuser,
+        groups: vec![],
+        rights: Vec::new(),
     };
     assert!(user.can_access_admin());
     assert!(user.can_access_resource("any")); // superuser bypass

@@ -12,7 +12,7 @@
   <div id="list-results" class="{% if filters.shown %}admin-list__layout{% endif %}">
 
     <div>
-      {{ <admin.block.list_table entries columns sorts pager={list_pager} resource_links return_qs /> }}
+      {{ <admin.block.list_table entries columns sorts pager={list_pager} resource_links return_query /> }}
       {{ <admin.block.list_pagination pager={list_pager} /> }}
     </div>
 

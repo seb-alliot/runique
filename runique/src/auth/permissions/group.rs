@@ -1,84 +1,87 @@
-//! SeaORM entity `eihwaz_groupes`: admin permission groups.
+//! SeaORM entity `eihwaz_groups`: admin permission groups.
 use sea_orm::entity::prelude::*;
 
 use crate::schema::{ModelSchema, PrimaryKeyDef, pk_type::Pk};
 
-/// SeaORM model for `eihwaz_groupes`: a named permission group, linked to
-/// users via `users_groupes` and to resource permissions via `groupes_droits`.
+/// SeaORM model for `eihwaz_groups`: a named permission group, linked to
+/// users via `users_groups` and to resource permissions via `rights`.
 #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel, serde::Serialize, serde::Deserialize)]
-#[sea_orm(table_name = "eihwaz_groupes")]
+#[sea_orm(table_name = "eihwaz_groups")]
 pub struct Model {
-    // `eihwaz_groupes.id` is always INTEGER, whatever `Pk` is (big-pk/pk-uuid) —
-    // see table_runique/eihwaz_groupes.rs::create_eihwaz_groupes_table, no #[cfg] on it.
+    // `eihwaz_groups.id` is always INTEGER, whatever `Pk` is (big-pk/pk-uuid) —
+    // see table_runique/eihwaz_groups.rs::create_eihwaz_groups_table, no #[cfg] on it.
     #[sea_orm(primary_key)]
     pub id: i32,
-    pub nom: String,
+    pub name: String,
     pub is_staff: bool,
-    pub responsable_id: Pk,
-    pub repris_par: Option<Pk>,
+    pub manager_id: Pk,
+    pub taken_back_by: Option<Pk>,
     pub is_active: bool,
 }
 
-/// SeaORM relations for `eihwaz_groupes`.
+/// SeaORM relations for `eihwaz_groups`.
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
 pub enum Relation {
-    /// Memberships of this group in the `eihwaz_users_groupes` junction table.
+    /// Memberships of this group in the `eihwaz_users_groups` junction table.
     #[sea_orm(has_many = "super::user_groups::Entity")]
-    UsersGroupes,
+    UsersGroups,
     /// The account answering for the group; can't be deleted while it does.
     #[sea_orm(
         belongs_to = "crate::auth::user::Entity",
-        from = "Column::ResponsableId",
+        from = "Column::ManagerId",
         to = "crate::auth::user::Column::Id",
         on_delete = "Restrict"
     )]
-    Responsable,
+    Manager,
     #[sea_orm(
         belongs_to = "crate::auth::user::Entity",
-        from = "Column::ReprisPar",
+        from = "Column::TakenBackBy",
         to = "crate::auth::user::Column::Id",
         on_delete = "SetNull"
     )]
-    ReprisPar,
+    TakenBackBy,
 }
 
 impl Related<super::user_groups::Entity> for Entity {
     fn to() -> RelationDef {
-        Relation::UsersGroupes.def()
+        Relation::UsersGroups.def()
     }
 }
 impl Related<crate::auth::user::Entity> for Entity {
     fn to() -> RelationDef {
-        Relation::Responsable.def()
+        Relation::Manager.def()
     }
 }
 
 impl ActiveModelBehavior for ActiveModel {}
 
-/// The `eihwaz_groupes` table as the migration creates it, for the admin's
+/// The `eihwaz_groups` table as the migration creates it, for the admin's
 /// form and its boot checks.
-pub fn schema() -> ModelSchema {
-    use crate::schema::ColumnDef;
-    // The responsable is an account: its column is typed like the accounts' key.
-    #[cfg(feature = "pk-uuid")]
-    let account = |name: &str| ColumnDef::new(name).uuid();
-    #[cfg(feature = "pk-string")]
-    let account = |name: &str| ColumnDef::new(name).string();
-    #[cfg(feature = "big-pk")]
-    let account = |name: &str| ColumnDef::new(name).big_integer();
-    #[cfg(not(any(feature = "big-pk", feature = "pk-uuid", feature = "pk-string")))]
-    let account = |name: &str| ColumnDef::new(name).integer();
-    ModelSchema::new("EihwazGroupes")
-        .table_name("eihwaz_groupes")
-        .primary_key(PrimaryKeyDef::new("id").i32().auto_increment())
-        .column(ColumnDef::new("nom").string().required().unique())
-        .column(
-            // NOT NULL by default; `required` would make the box "must be checked".
-            ColumnDef::new("is_staff").boolean().default(false.into()),
-        )
-        .column(ColumnDef::new("is_active").boolean().default(true.into()))
-        .column(account("responsable_id").required())
-        .column(account("repris_par").nullable())
-        .build()
-        .unwrap()
+pub fn schema() -> &'static ModelSchema {
+    static SCHEMA: std::sync::LazyLock<ModelSchema> = std::sync::LazyLock::new(|| {
+        use crate::schema::ColumnDef;
+        // The manager is an account: its column is typed like the accounts' key.
+        #[cfg(feature = "pk-uuid")]
+        let account = |name: &str| ColumnDef::new(name).uuid();
+        #[cfg(feature = "pk-string")]
+        let account = |name: &str| ColumnDef::new(name).string();
+        #[cfg(feature = "big-pk")]
+        let account = |name: &str| ColumnDef::new(name).big_integer();
+        #[cfg(not(any(feature = "big-pk", feature = "pk-uuid", feature = "pk-string")))]
+        let account = |name: &str| ColumnDef::new(name).integer();
+        ModelSchema::new("EihwazGroups")
+            .table_name("eihwaz_groups")
+            .primary_key(PrimaryKeyDef::new("id").i32().auto_increment())
+            .column(ColumnDef::new("name").string().required().unique())
+            .column(
+                // NOT NULL by default; `required` would make the box "must be checked".
+                ColumnDef::new("is_staff").boolean().default(false.into()),
+            )
+            .column(ColumnDef::new("is_active").boolean().default(true.into()))
+            .column(account("manager_id").required())
+            .column(account("taken_back_by").nullable())
+            .build()
+            .unwrap()
+    });
+    &SCHEMA
 }

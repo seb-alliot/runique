@@ -142,6 +142,8 @@ pub mod label {
     pub const NO_LIMIT: &str = "framework.forms.label.no_limit";
 }
 pub mod log {
+    pub const ABANDONED_STAGING_DIRECTORY_NOT_REMOVED: &str =
+        "framework.forms.log.abandoned_staging_directory_not_removed";
     pub const ANTI_BOT_FILLED: &str = "framework.forms.log.anti_bot_filled";
     pub const ANTI_BOT_READ_NAME: &str = "framework.forms.log.anti_bot_read_name";
     pub const BINARY_FIELD_STAGED_UPLOAD_REMOVAL_FAILED: &str =
@@ -194,7 +196,12 @@ pub mod log {
     pub const SKIPPING_JS_FILE: &str = "framework.forms.log.skipping_js_file";
     pub const STAGED_UPLOAD_DIRECTORY_NOT_REMOVED: &str =
         "framework.forms.log.staged_upload_directory_not_removed";
+    pub const STAGING_DIRECTORY_NOT_CREATED: &str =
+        "framework.forms.log.staging_directory_not_created";
+    pub const STAGING_DIRECTORY_NOT_LOCKED: &str =
+        "framework.forms.log.staging_directory_not_locked";
     pub const UNSUPPORTED_COLUMN: &str = "framework.forms.log.unsupported_column";
+    pub const UPLOAD_FOLDER_NOT_SWEPT: &str = "framework.forms.log.upload_folder_not_swept";
     pub const UPLOAD_NOT_WRITTEN: &str = "framework.forms.log.upload_not_written";
     pub const VALIDATE: &str = "framework.forms.log.validate";
     pub const VALIDATE_FIELDS_RESULT: &str = "framework.forms.log.validate_fields_result";

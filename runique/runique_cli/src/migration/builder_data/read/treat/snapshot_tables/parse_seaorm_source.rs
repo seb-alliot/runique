@@ -31,5 +31,6 @@ pub fn parse_seaorm_source(source: &str) -> Result<ParsedSchema> {
         columns,
         foreign_keys: visitor.foreign_keys,
         indexes: visitor.indexes,
+        extensions: visitor.extensions,
     })
 }

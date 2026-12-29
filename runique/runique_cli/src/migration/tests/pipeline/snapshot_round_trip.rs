@@ -4,7 +4,7 @@ use crate::migration::tests::*;
 
 #[test]
 fn snapshot_default_does_not_set_has_default_now() {
-    // the SeaORM parser (`parser/seaorm.rs`) must NOT treat a literal `.default(0)` as a CURRENT_TIMESTAMP default.
+    // the SeaORM parser (`parse_seaorm_source`) must NOT treat a literal `.default(0)` as a CURRENT_TIMESTAMP default.
     let schema = parse_model(BLOG_SRC);
     let snapshot = generate_snapshot_file(&schema);
     let reparsed = parse_seaorm_source(&snapshot).expect("snapshot should reparse");

@@ -193,9 +193,7 @@ pub async fn rate_limit_middleware(
         next.run(req).await
     } else {
         let retry_after_secs = limiter.retry_after_secs(&ip);
-        if let Some(level) = crate::log::log_level!(middleware.rate_limit) {
-            crate::runique_log!(level, %ip, retry_after = retry_after_secs, "{}", crate::translation::t(runique_i18n::keys::framework::middleware::log::RATE_LIMITED));
-        }
+        crate::log::middleware::rate_limited(&ip, retry_after_secs);
         (
             StatusCode::TOO_MANY_REQUESTS,
             [(header::RETRY_AFTER, retry_after_secs.to_string())],

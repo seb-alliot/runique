@@ -2,19 +2,18 @@
 use std::{collections::HashMap, path::Path};
 
 use axum::{
-    body::Body,
+    body::{Body, Bytes},
     extract::{FromRequest, Multipart},
     http::{Method, Request, StatusCode, header::CONTENT_LENGTH},
 };
 use form_urlencoded;
 use http_body_util::BodyExt;
-use tracing::warn;
 
 use super::{BodyRefusal, multipart::parse_multipart_guarded};
 use crate::{
     aliases::{ARuniqueConfig, StrMap, StrVecMap},
     forms::prisme::staging::Lease,
-    translation::{t, tf},
+    translation::t,
 };
 
 /// Aegis: unique extraction of the body (multipart/urlencoded/json) and normalization.
@@ -45,25 +44,13 @@ pub(crate) async fn aegis_guarded<S>(
 where
     S: Send + Sync,
 {
-    let mut parsed: StrVecMap = HashMap::new();
-
     if req.method() == Method::GET || req.method() == Method::HEAD {
         let query = req.uri().query().unwrap_or("");
-        parsed = serde_urlencoded::from_str::<StrMap>(query)
-            .unwrap_or_else(|e| {
-                warn!(
-                    "{}",
-                    tf(
-                        runique_i18n::keys::framework::forms::error::AEGIS_QUERY,
-                        &[&e]
-                    )
-                );
-                StrMap::default()
-            })
-            .into_iter()
-            .map(|(k, v)| (k, vec![v]))
-            .collect();
-        return Ok((parsed, None));
+        let read = serde_urlencoded::from_str::<StrMap>(query);
+        return Ok((
+            single_values(read, |error| crate::log::forms::query_not_read(error)),
+            None,
+        ));
     }
 
     // A body announced over the limit is refused before a byte is read: no
@@ -83,7 +70,6 @@ where
         ));
     }
 
-    let mut staging = None;
     if content_type.starts_with("multipart/form-data") {
         let multipart = Multipart::from_request(req, state).await.map_err(|_e| {
             BodyRefusal::Status(
@@ -93,62 +79,56 @@ where
         })?;
 
         let upload_dir = Path::new(&config.static_files.media_root);
-        let (body, dir) = parse_multipart_guarded(
+        return parse_multipart_guarded(
             multipart,
             upload_dir,
             limits.uploaded_file_mb,
             limits.text_field_kb,
             upload_gate,
         )
-        .await?;
-        parsed = body;
-        staging = dir;
-    } else {
-        // Held to a limit of its own, not to `DefaultBodyLimit`: that one is sized
-        // for multipart bodies streamed to disk, this one is read into memory.
-        let bytes = http_body_util::Limited::new(req.into_body(), limits.form_without_file_bytes())
-            .collect()
-            .await
-            .map_err(|e| {
-                if e.downcast_ref::<http_body_util::LengthLimitError>()
-                    .is_some()
-                {
-                    BodyRefusal::TooLarge(
-                        t(runique_i18n::keys::framework::forms::error::BODY_TOO_LARGE).into_owned(),
-                    )
-                } else {
-                    BodyRefusal::Status(
-                        StatusCode::BAD_REQUEST,
-                        t(runique_i18n::keys::framework::forms::error::BODY).into_owned(),
-                    )
-                }
-            })?
-            .to_bytes();
-
-        if content_type.starts_with("application/x-www-form-urlencoded") {
-            for (k, v) in form_urlencoded::parse(&bytes) {
-                parsed
-                    .entry(k.into_owned())
-                    .or_default()
-                    .push(v.into_owned());
-            }
-        } else if content_type.starts_with("application/json") {
-            parsed = serde_json::from_slice::<StrMap>(&bytes)
-                .unwrap_or_else(|e| {
-                    warn!(
-                        "{}",
-                        tf(
-                            runique_i18n::keys::framework::forms::error::AEGIS_JSON,
-                            &[&e]
-                        )
-                    );
-                    StrMap::default()
-                })
-                .into_iter()
-                .map(|(k, v)| (k, vec![v]))
-                .collect();
-        }
+        .await;
     }
 
-    Ok((parsed, staging))
+    let bytes = body_in_memory(req.into_body(), limits.form_without_file_bytes()).await?;
+    let mut parsed: StrVecMap = HashMap::new();
+    if content_type.starts_with("application/x-www-form-urlencoded") {
+        for (k, v) in form_urlencoded::parse(&bytes) {
+            parsed
+                .entry(k.into_owned())
+                .or_default()
+                .push(v.into_owned());
+        }
+    } else if content_type.starts_with("application/json") {
+        parsed = single_values(serde_json::from_slice::<StrMap>(&bytes), |error| {
+            crate::log::forms::json_not_read(error)
+        });
+    }
+    Ok((parsed, None))
+}
+
+/// The whole body, up to `limit` bytes. Held to a limit of its own, not to
+/// `DefaultBodyLimit`: that one is sized for multipart bodies streamed to
+/// disk, this one is read into memory.
+async fn body_in_memory(body: Body, limit: usize) -> Result<Bytes, BodyRefusal> {
+    let read = http_body_util::Limited::new(body, limit).collect().await;
+    match read {
+        Ok(collected) => Ok(collected.to_bytes()),
+        Err(e) if e.is::<http_body_util::LengthLimitError>() => Err(BodyRefusal::TooLarge(
+            t(runique_i18n::keys::framework::forms::error::BODY_TOO_LARGE).into_owned(),
+        )),
+        Err(_) => Err(BodyRefusal::Status(
+            StatusCode::BAD_REQUEST,
+            t(runique_i18n::keys::framework::forms::error::BODY).into_owned(),
+        )),
+    }
+}
+
+/// Data where each name comes once. What can't be read is given to
+/// `tell`, which logs it, and gives no data.
+fn single_values<E>(read: Result<StrMap, E>, tell: impl FnOnce(&E)) -> StrVecMap {
+    read.inspect_err(tell)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|(k, v)| (k, vec![v]))
+        .collect()
 }

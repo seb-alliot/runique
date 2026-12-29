@@ -26,7 +26,7 @@ use crate::{
 /// string: it is appended to the list's own path, so it can't lead elsewhere,
 /// and nothing in it can break the `Location` header.
 fn return_query(req: &Request) -> Option<&str> {
-    let qs = req.prisme.data.get("return_qs")?.as_str();
+    let qs = req.prisme.data.get("return_query")?.as_str();
     qs.chars()
         .all(|c| c.is_ascii_alphanumeric() || "%&=_-.+".contains(c))
         .then_some(qs)

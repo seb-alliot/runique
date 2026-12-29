@@ -27,7 +27,7 @@ pub struct GateCtx<'a> {
 
 /// A lookup the gate needs failed: refused, never let through.
 fn lookup_failed(e: DbErr) -> Refusal {
-    tracing::warn!(error = %e, "{}", crate::translation::t(runique_i18n::keys::framework::auth::log::ADMIN_GATE_LOOKUP_FAILED_ACTION_REFUSED));
+    crate::log::auth::gate_lookup_failed(&e);
     Refusal::new(RefusalReason::LookupFailed)
 }
 
@@ -74,9 +74,9 @@ pub async fn authorize_row<O: AdminOperation, E: ModelMeta>(
     rights_allow::<O>(&rights, ownership)?;
 
     if E::IS_ACCOUNT_TABLE
-        && let Some(cibles) = rank_allows::<O>(ctx.user.rang)?
+        && let Some(reachable) = rank_allows::<O>(ctx.user.rank)?
     {
-        conditions = conditions.add(cibles);
+        conditions = conditions.add(reachable);
     }
 
     Ok(Authorized::new(Some(id), conditions))

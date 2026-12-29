@@ -75,7 +75,7 @@ pub struct DetailContext {
     pub sheet: DetailSheet,
     /// On an account whose groups the viewer manages.
     pub memberships: Option<Memberships>,
-    /// On a group waiting for a responsable, or that may be handed over.
+    /// On a group waiting for a manager, or that may be handed over.
     pub transfer: Option<TransferChoice>,
     pub delete_url: Option<String>,
 }

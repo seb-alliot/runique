@@ -8,8 +8,8 @@ use axum::{
     middleware::Next,
     response::{IntoResponse, Redirect, Response},
 };
-use sea_orm::DbErr;
-use tracing::Level;
+use runique_i18n::keys::framework::reset::{error, info, label};
+use sea_orm::{DatabaseTransaction, DbErr, TransactionTrait};
 
 use super::{
     config::{ExtraContextFn, PasswordResetConfig, ResetLinkConfig},
@@ -19,18 +19,18 @@ use super::{
 use crate::forms::traits::runique_form::FormAccess;
 use crate::forms::traits::runique_form::RuniqueForm;
 use crate::{
-    aliases::AppResult,
+    aliases::{AEngine, AppResult},
     auth::{
         reset_token::{consume_in_transaction, resolve},
         session::{logout, store::RuniqueSessionStore},
         user::{BuiltinUserEntity, runique_user::RuniqueUser},
     },
     context_update,
+    engine::RuniqueEngine,
     forms::ValidationForm,
     http::request::Request,
-    log::TraceResult,
     mailer::{Email, mailer_configured},
-    schema::pk_type::copy_pk,
+    schema::pk_type::{Pk, copy_pk},
     security::{
         abuse::rate_limit::RateLimiter,
         password::{PasswordService, on_blocking_thread, password_get},
@@ -60,7 +60,6 @@ pub async fn handle_forgot_password(
 ) -> AppResult<Response> {
     let template = config.forgot_template.as_str();
     let forgot_route = config.forgot_route.as_str();
-    let email_template = config.email_template.as_deref();
     request.context.insert("lang", &current_lang().code());
 
     let form = match ValidationForm::try_form(form, request).await {
@@ -68,7 +67,7 @@ pub async fn handle_forgot_password(
         Err(form) => {
             apply_extra_context(request, &config.extra_context).await;
             context_update!(request => {
-                "title"       => t(runique_i18n::keys::framework::reset::label::FORGOT_TITLE).as_ref(),
+                "title"       => t(label::FORGOT_TITLE).as_ref(),
                 "forgot_form" => &form,
             });
             return request.render(template);
@@ -78,15 +77,10 @@ pub async fn handle_forgot_password(
     // No mailer (debug only: production refuses to boot without one): the
     // same message for every address, so it tells nothing of an account.
     if !mailer_configured() {
-        tracing::warn!(
-            "{}",
-            crate::translation::t(
-                runique_i18n::keys::framework::reset::log::PASSWORD_RESET_ASKED_BUT_NO_MAILER
-            )
-        );
+        crate::log::auth::password_reset_without_mailer();
         request
             .notices
-            .error(t(runique_i18n::keys::framework::reset::error::UNAVAILABLE).to_string())
+            .error(t(error::UNAVAILABLE).to_string())
             .await;
         return Ok(Redirect::to(forgot_route).into_response());
     }
@@ -97,65 +91,67 @@ pub async fn handle_forgot_password(
     // Everything that depends on the account runs in the background, its
     // lookup and the token's write included: the page answers the same, in
     // the same time, for every address.
-    let engine = request.engine.clone();
-    let host = request.public_url();
-    let link = ResetLinkConfig::from(config);
-    let email_template = email_template.map(str::to_string);
-    let log_level = crate::log::log_level!(auth.reset);
-    tokio::spawn(async move {
-        let Some(user) = BuiltinUserEntity::find_by_email(&engine.db, &email).await else {
-            return;
-        };
-        // Blocked by the staff: no link, only its owner hears about it.
-        if !may_receive_reset_link(&user) {
-            if mailer_configured() {
-                Email::new()
-                    .to(email)
-                    .subject(
-                        t(runique_i18n::keys::framework::reset::label::BLOCKED_SUBJECT).to_string(),
-                    )
-                    .html(builtin_blocked_body(user.username()))
-                    .send()
-                    .await
-                    .trace_or(
-                        log_level,
-                        Level::WARN,
-                        runique_i18n::keys::framework::reset::log::BLOCKED_EMAIL_SEND,
-                    );
-            }
-            return;
-        }
-        // Production doesn't boot without a base URL: never reached there.
-        let Some(host) = host else {
-            return;
-        };
-        let subject = t(runique_i18n::keys::framework::reset::label::EMAIL_SUBJECT).to_string();
-        let mail = match email_template {
-            Some(name) => ResetMail::Template {
-                name,
-                subject,
-                texts: Vec::new(),
-            },
-            None => ResetMail::Builtin { subject },
-        };
-        match send_reset_link(&engine, &host, &link, &user, mail).await {
-            Ok(()) => {
-                if let Some(level) = log_level {
-                    crate::runique_log!(level, %email, "{}", crate::translation::t(runique_i18n::keys::framework::reset::log::RESET_EMAIL_SENT));
-                }
-            }
-            Err(e) => {
-                tracing::warn!(error = %e, "{}", crate::translation::t(runique_i18n::keys::framework::reset::log::RESET_LINK_NOT_SENT))
-            }
-        }
-    });
+    tokio::spawn(mail_reset_link(
+        request.engine.clone(),
+        request.public_url(),
+        ResetLinkConfig::from(config),
+        config.email_template.clone(),
+        email,
+    ));
 
     // Security: do not reveal if the email exists or not
     request
         .notices
-        .success(t(runique_i18n::keys::framework::reset::info::CHECK_INBOX).to_string())
+        .success(t(info::CHECK_INBOX).to_string())
         .await;
     Ok(Redirect::to(forgot_route).into_response())
+}
+
+/// Mails a reset link to the account of `email`, if it has one that may ask
+/// for it.
+async fn mail_reset_link(
+    engine: AEngine,
+    host: Option<String>,
+    link: ResetLinkConfig,
+    email_template: Option<String>,
+    email: String,
+) {
+    let Some(user) = BuiltinUserEntity::find_by_email(&engine.db, &email).await else {
+        return;
+    };
+    // Blocked by the staff: no link, only its owner hears about it.
+    if !may_receive_reset_link(&user) {
+        if mailer_configured() {
+            Email::new()
+                .to(email)
+                .subject(t(label::BLOCKED_SUBJECT).to_string())
+                .html(builtin_blocked_body(user.username()))
+                .send()
+                .await
+                .inspect_err(|error| crate::log::auth::blocked_email_not_sent(error))
+                .ok();
+        }
+        return;
+    }
+    // Production doesn't boot without a base URL: never reached there.
+    let Some(host) = host else {
+        return;
+    };
+    let subject = t(label::EMAIL_SUBJECT).to_string();
+    let mail = match email_template {
+        Some(name) => ResetMail::Template {
+            name,
+            subject,
+            texts: Vec::new(),
+        },
+        None => ResetMail::Builtin { subject },
+    };
+    match send_reset_link(&engine, &host, &link, &user, mail).await {
+        Ok(()) => {
+            crate::log::auth::reset_email_sent(&email);
+        }
+        Err(e) => crate::log::auth::reset_link_not_sent(&e),
+    }
 }
 
 // ─── handle_password_reset ────────────────────────────────────────────────────
@@ -171,34 +167,15 @@ pub async fn handle_password_reset(
     token: String,
     config: &PasswordResetConfig,
 ) -> AppResult<Response> {
-    let template = config.reset_template.as_str();
     request.context.insert("lang", &current_lang().code());
 
-    let db = request.engine.db.clone();
-
     // Resolve the account bound to this token without consuming it yet.
-    let Some(user_id) = resolve(&db, &token).await else {
-        if let Some(level) = crate::log::log_level!(auth.reset) {
-            crate::runique_log!(
-                level,
-                "{}",
-                crate::translation::t(
-                    runique_i18n::keys::framework::reset::log::RESET_TOKEN_INVALID_EXPIRED
-                )
-            );
-        }
-        request
-            .notices
-            .error(t(runique_i18n::keys::framework::reset::error::INVALID_OR_EXPIRED).to_string())
-            .await;
-        return Ok(Redirect::to("/").into_response());
+    let Some(user_id) = resolve(&request.engine.db, &token).await else {
+        crate::log::auth::reset_token_invalid_expired();
+        return Ok(refuse_link(request).await);
     };
-    let Some(user) = BuiltinUserEntity::find_by_id(&db, user_id).await else {
-        request
-            .notices
-            .error(t(runique_i18n::keys::framework::reset::error::INVALID_OR_EXPIRED).to_string())
-            .await;
-        return Ok(Redirect::to("/").into_response());
+    let Some(user) = BuiltinUserEntity::find_by_id(&request.engine.db, user_id).await else {
+        return Ok(refuse_link(request).await);
     };
 
     let mut form = match ValidationForm::try_form(form, request).await {
@@ -211,32 +188,16 @@ pub async fn handle_password_reset(
         }
     };
 
-    let email_clean = form.cleaned::<String>("email").unwrap_or_default();
-    if user.email().to_lowercase() != email_clean.trim().to_lowercase() {
+    let email = form.cleaned::<String>("email").unwrap_or_default();
+    if user.email().to_lowercase() != email.trim().to_lowercase() {
         if let Some(field) = form.forms_mut().field_mut("email") {
-            field.set_error(
-                t(runique_i18n::keys::framework::reset::error::EMAIL_MISMATCH).to_string(),
-            );
+            field.set_error(t(error::EMAIL_MISMATCH).to_string());
         }
         return render_reset_form(request, &form, &token, config).await;
     }
 
     let new_password = form.cleaned::<String>("password").unwrap_or_default();
-    // The global configuration, the one sign-in verifies with: hashed from
-    // the builder's copy, a `password_init` made before `build()` with
-    // another one would leave the account unable to sign in.
-    let service = PasswordService::new(password_get());
-    // As in `finalize`: the configured rule, then the hash.
-    let hashed = match service.check_typed(&new_password) {
-        Ok(()) => on_blocking_thread(move || service.hash(&new_password)).await.map_err(|error| {
-            if let Some(level) = crate::log::log_level!(auth.reset) {
-                crate::runique_log!(level, error = %error, "{}", crate::translation::t(runique_i18n::keys::framework::auth::log::HASH_FAILED));
-            }
-            t(runique_i18n::keys::framework::reset::error::INVALID_OR_EXPIRED).to_string()
-        }),
-        Err(message) => Err(message),
-    };
-    let new_hash = match hashed {
+    let new_hash = match hash_new_password(new_password).await {
         Ok(hash) => hash,
         Err(message) => {
             if let Some(field) = form.forms_mut().field_mut("password") {
@@ -248,98 +209,124 @@ pub async fn handle_password_reset(
 
     // Read before the transaction, which must revoke this browser's session too.
     let cookie_id = request.session.id().map(|id| id.to_string());
-    let revokes_rows = request.engine.sessions.database.is_some();
+    let written = replace_password(
+        &request.engine.clone(),
+        &user.id,
+        &token,
+        &new_hash,
+        cookie_id.as_deref(),
+        &email,
+    )
+    .await;
+    match written {
+        Ok(()) => {}
+        Err(ResetFailure::InvalidLink) => return Ok(refuse_link(request).await),
+        Err(ResetFailure::Database(e)) => {
+            form.forms_mut().database_error(&e);
+            return render_reset_form(request, &form, &token, config).await;
+        }
+    }
 
-    use sea_orm::TransactionTrait;
-    let txn = match db.begin().await {
-        Ok(txn) => txn,
-        Err(error) => {
-            form.forms_mut().database_error(&error);
-            return render_reset_form(request, &form, &token, config).await;
-        }
-    };
-    let consumed_user_id = match consume_in_transaction(&txn, &token).await {
-        Ok(Some(user_id)) if user_id == user.id => user_id,
+    // Rows gone with the commit: only memory copies are left, and
+    // `load` refuses them against the database anyway.
+    request.engine.forget_user_sessions(user.id).await;
+    logout(&request.session, None)
+        .await
+        .inspect_err(|error| crate::log::session::session_not_cleared_after_reset(error))
+        .ok();
+    crate::log::auth::password_reset(&email);
+    form.clear();
+    apply_extra_context(request, &config.extra_context).await;
+    context_update!(request => {
+        "title"      => t(label::SUCCESS_TITLE).as_ref(),
+        "reset_form" => &form,
+        "reset_done" => &true,
+        "token"      => &token,
+    });
+    request.render(config.reset_template.as_str())
+}
+
+/// A link that leads nowhere, or no longer: a notice, and back to the home page.
+async fn refuse_link(request: &mut Request) -> Response {
+    request
+        .notices
+        .error(t(error::INVALID_OR_EXPIRED).to_string())
+        .await;
+    Redirect::to("/").into_response()
+}
+
+/// The hash of `password`, or the message to show on its field. As in
+/// `finalize`: the configured rule, then the hash.
+async fn hash_new_password(password: String) -> Result<String, String> {
+    // The global configuration, the one sign-in verifies with: hashed from
+    // the builder's copy, a `password_init` made before `build()` with
+    // another one would leave the account unable to sign in.
+    let service = PasswordService::new(password_get());
+    service.check_typed(&password)?;
+    on_blocking_thread(move || service.hash(&password))
+        .await
+        .map_err(|e| {
+            crate::log::auth::password_hash_failed(&e);
+            t(error::INVALID_OR_EXPIRED).to_string()
+        })
+}
+
+/// Why a new password was not written.
+enum ResetFailure {
+    /// Another request consumed the token first, or it belongs to another account.
+    InvalidLink,
+    Database(DbErr),
+}
+
+/// Consumes the token, writes the password and closes every session of the
+/// account, in one transaction.
+async fn replace_password(
+    engine: &RuniqueEngine,
+    user_id: &Pk,
+    token: &str,
+    new_hash: &str,
+    cookie_id: Option<&str>,
+    email: &str,
+) -> Result<(), ResetFailure> {
+    let txn = engine.db.begin().await.map_err(ResetFailure::Database)?;
+    match consume_in_transaction(&txn, token).await {
+        Ok(Some(consumed)) if consumed == *user_id => {}
         Ok(_) => {
-            if let Err(error) = txn.rollback().await {
-                tracing::error!(error = %error, "{}", crate::translation::t(runique_i18n::keys::framework::reset::log::PASSWORD_RESET_ROLLBACK_FAILED));
-            }
-            request
-                .notices
-                .error(
-                    t(runique_i18n::keys::framework::reset::error::INVALID_OR_EXPIRED).to_string(),
-                )
-                .await;
-            return Ok(Redirect::to("/").into_response());
+            roll_back(txn).await;
+            return Err(ResetFailure::InvalidLink);
         }
-        Err(error) => {
-            if let Err(rollback_error) = txn.rollback().await {
-                tracing::error!(error = %rollback_error, "{}", crate::translation::t(runique_i18n::keys::framework::reset::log::PASSWORD_RESET_ROLLBACK_FAILED));
-            }
-            form.forms_mut().database_error(&error);
-            return render_reset_form(request, &form, &token, config).await;
+        Err(e) => {
+            roll_back(txn).await;
+            return Err(ResetFailure::Database(e));
         }
-    };
+    }
 
     let written = async {
         BuiltinUserEntity::set_password_and_activate_in_transaction(
             &txn,
-            copy_pk(&consumed_user_id),
-            &new_hash,
+            copy_pk(user_id),
+            new_hash,
         )
         .await?;
         // Without the DB session store, `eihwaz_sessions` may not exist.
-        if revokes_rows {
-            RuniqueSessionStore::revoke_in_transaction(
-                &txn,
-                copy_pk(&consumed_user_id),
-                cookie_id.as_deref(),
-            )
-            .await?;
+        if engine.sessions.database.is_some() {
+            RuniqueSessionStore::revoke_in_transaction(&txn, copy_pk(user_id), cookie_id).await?;
         }
         Ok::<(), DbErr>(())
     }
     .await;
-
-    match written {
-        Ok(()) => match txn.commit().await {
-            Ok(()) => {
-                // Rows gone with the commit: only memory copies are left, and
-                // `load` refuses them against the database anyway.
-                request.engine.forget_user_sessions(consumed_user_id).await;
-                logout(&request.session, None).await.trace(
-                    crate::log::log_level!(session.store),
-                    runique_i18n::keys::framework::reset::log::CLEAR_SESSION_AFTER_RESET,
-                );
-                if let Some(level) = crate::log::log_level!(auth.reset) {
-                    crate::runique_log!(level, email = %email_clean, "{}", crate::translation::t(runique_i18n::keys::framework::reset::log::PASSWORD_RESET_OK));
-                }
-                form.clear();
-                apply_extra_context(request, &config.extra_context).await;
-                context_update!(request => {
-                    "title"      => t(runique_i18n::keys::framework::reset::label::SUCCESS_TITLE).as_ref(),
-                    "reset_form" => &form,
-                    "reset_done" => &true,
-                    "token"      => &token,
-                });
-                return request.render(template);
-            }
-            Err(error) => {
-                form.forms_mut().database_error(&error);
-            }
-        },
-        Err(e) => {
-            if let Err(rollback_error) = txn.rollback().await {
-                tracing::error!(error = %rollback_error, "{}", crate::translation::t(runique_i18n::keys::framework::reset::log::PASSWORD_RESET_ROLLBACK_FAILED));
-            }
-            if let Some(level) = crate::log::log_level!(auth.reset) {
-                crate::runique_log!(level, email = %email_clean, error = %e, "{}", crate::translation::t(runique_i18n::keys::framework::reset::log::PASSWORD_RESET_DB_ERROR));
-            }
-            form.forms_mut().database_error(&e);
-        }
+    if let Err(e) = written {
+        roll_back(txn).await;
+        crate::log::auth::password_reset_db_error(email, &e);
+        return Err(ResetFailure::Database(e));
     }
+    txn.commit().await.map_err(ResetFailure::Database)
+}
 
-    render_reset_form(request, &form, &token, config).await
+async fn roll_back(txn: DatabaseTransaction) {
+    if let Err(e) = txn.rollback().await {
+        crate::log::auth::password_reset_rollback_failed(&e);
+    }
 }
 
 /// The page of the new password, with the form as it stands: empty, or with
@@ -352,7 +339,7 @@ async fn render_reset_form(
 ) -> AppResult<Response> {
     apply_extra_context(request, &config.extra_context).await;
     context_update!(request => {
-        "title"      => t(runique_i18n::keys::framework::reset::label::RESET_TITLE).as_ref(),
+        "title"      => t(label::RESET_TITLE).as_ref(),
         "reset_form" => form,
         "token"      => token,
     });

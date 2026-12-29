@@ -18,7 +18,7 @@ async fn created_user_is_visible_inside_the_test() -> Result<(), TestFailure> {
             email: Set("runique_test_rollback@example.com".to_string()),
             password: Set("not-a-real-hash".to_string()),
             is_active: Set(false),
-            is_dirigeant: Set(false),
+            is_director: Set(false),
             is_admin: Set(false),
             is_superuser: Set(false),
             ..Default::default()
@@ -161,7 +161,7 @@ async fn a_sign_in_rewrites_a_hash_of_an_older_algorithm() -> Result<(), TestFai
             email: Set("runique_test_rehash@example.com".to_string()),
             password: Set(bcrypt),
             is_active: Set(true),
-            is_dirigeant: Set(false),
+            is_director: Set(false),
             is_admin: Set(false),
             is_superuser: Set(false),
             activated_at: Set(Some(long_ago)),

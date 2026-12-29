@@ -4,14 +4,14 @@ use tracing_test::traced_test;
 
 use super::{RegisteredModel, log_crud};
 use crate::{
-    admin::builder::model_admin::ModelAdmin,
+    admin::builder::{model_admin::ModelAdmin, site::AdminSite},
     auth::{
         gate::test_support::fixtures::{
             as_rank,
             note::{Column, Entity},
             pk, staff,
         },
-        permissions::rank::Rang,
+        permissions::rank::Rank,
         user,
     },
     log::{RuniqueLog, log_init, reset_log_for_test},
@@ -74,15 +74,15 @@ fn a_right_on_another_model_does_not_list_this_one() {
 }
 
 #[test]
-fn the_superuser_and_the_dirigeant_see_every_model_a_plain_admin_sees_none_granted() {
+fn the_superuser_and_the_director_see_every_model_a_plain_admin_sees_none_granted() {
     let admin = ModelAdmin::<Entity>::new();
-    assert!(admin.visible_to(&as_rank(30, Rang::Superuser)));
-    assert!(admin.visible_to(&as_rank(32, Rang::Dirigeant)));
+    assert!(admin.visible_to(&as_rank(30, Rank::Superuser)));
+    assert!(admin.visible_to(&as_rank(32, Rank::Director)));
     assert!(
-        !admin.visible_to(&as_rank(33, Rang::Admin)),
-        "no droit ticked"
+        !admin.visible_to(&as_rank(33, Rank::Admin)),
+        "no right ticked"
     );
-    assert!(!admin.visible_to(&as_rank(31, Rang::Lambda)), "no group");
+    assert!(!admin.visible_to(&as_rank(31, Rank::Member)), "no group");
 }
 
 /// A table that looks like the accounts' on all but one point.
@@ -127,17 +127,21 @@ macro_rules! lookalike {
                 const IS_FRAMEWORK_TABLE: bool = $framework;
                 const SECRET: &'static [Column] = &[$(Column::$secret),*];
                 type Form = LookForm;
-                fn schema() -> crate::schema::ModelSchema {
-                    crate::schema::ModelSchema::new("Look")
-                        .table_name($table)
-                        .primary_key(
-                            crate::schema::PrimaryKeyDef::new("id")
-                                .i32()
-                                .auto_increment(),
-                        )
-                        .column(crate::schema::ColumnDef::new("password").string().required())
-                        .build()
-                        .unwrap()
+                fn schema() -> &'static crate::schema::ModelSchema {
+                    static SCHEMA: std::sync::LazyLock<crate::schema::ModelSchema> =
+                        std::sync::LazyLock::new(|| {
+                            crate::schema::ModelSchema::new("Look")
+                                .table_name($table)
+                                .primary_key(
+                                    crate::schema::PrimaryKeyDef::new("id")
+                                        .i32()
+                                        .auto_increment(),
+                                )
+                                .column(crate::schema::ColumnDef::new("password").string().required())
+                                .build()
+                                .unwrap()
+                        });
+                    &SCHEMA
                 }
             }
         }
@@ -180,6 +184,31 @@ lookalike!(
     [Password]
 );
 lookalike!(no_secret, "eihwaz_users", super::USERS_KEY, true, true, []);
+
+lookalike!(rights_key, "rights", "rights", false, false, []);
+lookalike!(
+    memberships_key,
+    "users_groups",
+    "users_groups",
+    false,
+    false,
+    []
+);
+
+/// A project table named like a key of the framework: its rights would be
+/// those of the framework's table.
+#[test]
+fn a_model_with_a_key_of_the_framework_is_refused() {
+    let site = AdminSite::default()
+        .register(ModelAdmin::<rights_key::Entity>::new())
+        .register(ModelAdmin::<memberships_key::Entity>::new());
+    let refused: Vec<_> = site
+        .check()
+        .into_iter()
+        .filter(|e| e.contains("belongs to a table of the framework"))
+        .collect();
+    assert_eq!(refused.len(), 2, "{refused:?}");
+}
 
 /// The five conditions, each failing alone, and the accounts' own table.
 #[test]
@@ -235,17 +264,21 @@ mod shelf {
         const KEY: &'static str = "shelves";
         const LISTS: &'static [&'static str] = &["genres"];
         type Form = ShelfForm;
-        fn schema() -> crate::schema::ModelSchema {
-            crate::schema::ModelSchema::new("Shelf")
-                .table_name("edit_shelves")
-                .primary_key(
-                    crate::schema::PrimaryKeyDef::new("id")
-                        .i32()
-                        .auto_increment(),
-                )
-                .column(crate::schema::ColumnDef::new("title").string().required())
-                .build()
-                .unwrap()
+        fn schema() -> &'static crate::schema::ModelSchema {
+            static SCHEMA: std::sync::LazyLock<crate::schema::ModelSchema> =
+                std::sync::LazyLock::new(|| {
+                    crate::schema::ModelSchema::new("Shelf")
+                        .table_name("edit_shelves")
+                        .primary_key(
+                            crate::schema::PrimaryKeyDef::new("id")
+                                .i32()
+                                .auto_increment(),
+                        )
+                        .column(crate::schema::ColumnDef::new("title").string().required())
+                        .build()
+                        .unwrap()
+                });
+            &SCHEMA
         }
         fn list_values<C>(
             key: i32,
@@ -305,7 +338,7 @@ async fn the_edit_page_fills_a_list_field_from_its_values() {
     .await
     .unwrap();
     let req = get_request(conn);
-    let user = as_rank(30, Rang::Superuser);
+    let user = as_rank(30, Rank::Superuser);
     let admin = ModelAdmin::<shelf::Entity>::new();
 
     let page = shown_page(admin.edit(&req, &user, "1").await);
@@ -331,7 +364,7 @@ async fn the_edit_page_of_a_model_without_list_fields_adds_none() {
     .await
     .unwrap();
     let req = get_request(conn);
-    let user = as_rank(30, Rang::Superuser);
+    let user = as_rank(30, Rank::Superuser);
     let admin = ModelAdmin::<Entity>::new();
 
     let page = shown_page(admin.edit(&req, &user, "1").await);

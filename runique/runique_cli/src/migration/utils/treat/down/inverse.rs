@@ -63,6 +63,8 @@ impl Instruction {
                     index: index.clone(),
                     file: *file,
                 },
+                // Something else may use it since.
+                Create::Extension { .. } => return None,
                 Create::EnumType(CreateEnumType { name, values }) => {
                     Delete::EnumType(DeleteEnumType {
                         name: name.clone(),

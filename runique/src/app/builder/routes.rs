@@ -5,8 +5,6 @@
 use std::sync::Arc;
 
 use axum::{Router, response::Response};
-#[cfg(feature = "admin")]
-use tracing::Level;
 
 #[cfg(feature = "admin")]
 use crate::admin::AdminStaging;
@@ -27,7 +25,7 @@ use crate::{
 };
 #[cfg(feature = "admin")]
 use crate::{
-    auth::permissions::prune_orphan_droits, config::asset_token::css_token, translation::t,
+    auth::permissions::delete_rights_of_removed_resources, config::asset_token::css_token,
 };
 
 /// Runique's welcome page, served at `/` in debug when the app declares no `/`.
@@ -168,7 +166,7 @@ pub(super) async fn router_admin(
 }
 
 /// Closes the `resource_key` referential-integrity gap: drops the rights that
-/// point at a resource no longer registered (see `prune_orphan_droits`). The
+/// point at a resource no longer registered (see `delete_rights_of_removed_resources`). The
 /// registered models are fixed at build time: boot is the only window. Only
 /// once the project registered its models: the accounts alone would make
 /// every other right look orphaned.
@@ -178,28 +176,14 @@ async fn drop_unregistered_rights(engine: &AEngine, admin: &AdminStaging) {
     if !admin.site.has_project_models() {
         return;
     }
-    let level = crate::log::log_level!(builder.registry);
-    match prune_orphan_droits(&engine.db, &valid_keys).await {
+    match delete_rights_of_removed_resources(&engine.db, &valid_keys).await {
         Ok(n) if n > 0 => {
-            if let Some(level) = level {
-                crate::runique_log!(
-                    level,
-                    pruned = n,
-                    "{}",
-                    crate::translation::t(
-                        runique_i18n::keys::framework::build::log::ORPHAN_GROUP_RIGHTS_PRUNED_BOOT
-                    )
-                );
-            }
+            crate::log::builder::orphan_rights_deleted(n);
         }
         Ok(_) => {}
         Err(e) => {
             // Never silent: stale grants would stay without a word.
-            crate::runique_log!(
-                level.unwrap_or(Level::WARN),
-                error = %e,
-                "{}", t(runique_i18n::keys::framework::build::log::PRUNE_FAILED)
-            );
+            crate::log::builder::orphan_rights_not_deleted(&e);
         }
     }
 }
@@ -289,18 +273,13 @@ pub(super) fn no_store_on_admin(router: Router, policy: Option<AdminCachePolicy>
 
 /// Traces how many named URLs the registry holds once every route is in.
 pub(super) fn log_url_registry(engine: &AEngine) {
-    if let Some(level) = crate::log::log_level!(builder.routes) {
+    if crate::log::log_level!(builder.routes).is_some() {
         let count = engine
             .url_registry
             .read()
             .map(|guard| guard.len())
             .unwrap_or(0);
-        crate::runique_log!(
-            level,
-            routes = count,
-            "{}",
-            crate::translation::t(runique_i18n::keys::framework::build::log::URL_REGISTRY)
-        );
+        crate::log::builder::named_urls(count);
     }
 }
 

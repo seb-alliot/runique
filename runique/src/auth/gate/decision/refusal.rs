@@ -26,7 +26,7 @@ pub(crate) enum RefusalReason {
     /// The user's rank manages no account.
     RankTooLow,
     /// A rank flag on `write::insert` or `write::update`. A rank change goes
-    /// through `set_rank`, which keeps the ceiling, the last dirigeant, the
+    /// through `set_rank`, which keeps the ceiling, the last director, the
     /// groups and the history. Never shown apart from the other refusals.
     RankNotWritable,
     /// A lookup the decision needed failed: refused, never let through.
@@ -52,8 +52,9 @@ pub(crate) enum RefusalReason {
 }
 
 impl Refusal {
+    #[track_caller]
     pub(crate) fn new(reason: RefusalReason) -> Self {
-        tracing::info!(?reason, "admin action refused");
+        crate::log::auth::admin_action_refused(reason);
         Self {
             #[cfg(test)]
             reason,

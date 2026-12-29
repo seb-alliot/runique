@@ -137,8 +137,8 @@ pub fn is_sensitive_key(key: &str) -> bool {
 
 /// Redacts sensitive values in a `{field: {old, new}}` changes map.
 ///
-/// **Single** pass-through point: every history write path (plain edit, bulk
-/// with or without `get_fn`) goes through here, so a future write path can't
+/// **Single** pass-through point: every history write path (plain edit or
+/// bulk) goes through here, so a future write path can't
 /// bypass the rule by forgetting a local filter.
 pub fn redact_sensitive(changes: &mut Map<String, Value>) {
     for (key, entry) in changes.iter_mut() {
@@ -155,7 +155,7 @@ pub fn redact_sensitive(changes: &mut Map<String, Value>) {
     }
 }
 
-/// Compares an old DB object (`get_fn` result) against submitted form fields.
+/// Compares an old DB object (the row before the change) against submitted form fields.
 /// Returns a compact JSON string of changed fields: `{"title":{"old":"a","new":"b"}}`.
 /// Sensitive fields are listed, but their values are replaced with [`REDACTED`].
 /// Returns `None` if nothing changed or old state is unavailable.

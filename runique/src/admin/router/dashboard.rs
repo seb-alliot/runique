@@ -11,7 +11,7 @@ use super::routes::AdminState;
 use crate::{
     admin::{
         builder::site::AdminSite,
-        router::context::{Crumb, DashboardContext, ResourceCard, put, put_crumbs},
+        router::context::{Crumb, DashboardContext, ResourceCard, insert_page_fields, put_crumbs},
         template::Page,
         translation::insert_admin_messages,
     },
@@ -21,7 +21,6 @@ use crate::{
         user::current_user::CurrentUser,
     },
     http::request::Request,
-    log::TraceResult,
     translation::t,
 };
 
@@ -41,15 +40,20 @@ pub(super) async fn admin_dashboard(
     let resource_counts = site
         .counts(&req.engine.db, &current_user)
         .await
-        .trace(
-            crate::log::log_level!(admin.list),
-            runique_i18n::keys::admin::log::DASHBOARD_COUNTS,
-        )
+        .inspect_err(|error| crate::log::admin::dashboard_counts_failed(error))
+        .ok()
         .unwrap_or_default();
 
     let my_groups = my_groups(&current_user, &site);
 
-    super::page_context::chrome(&mut req, &admin, &site, &current_user, "", Page::Dashboard);
+    super::page_context::insert_shared_context(
+        &mut req,
+        &admin,
+        &site,
+        &current_user,
+        "",
+        Page::Dashboard,
+    );
     insert_admin_messages(&mut req.context, "dashboard");
     put_crumbs(
         &mut req,
@@ -66,7 +70,7 @@ pub(super) async fn admin_dashboard(
             list_url: resource.list_url,
         })
         .collect();
-    put(
+    insert_page_fields(
         &mut req,
         &DashboardContext {
             current_page: "dashboard",
@@ -81,7 +85,7 @@ pub(super) async fn admin_dashboard(
 /// The account's own groups, as the dashboard shows them: each group's name,
 /// whether it is a staff group, and what it lets the account do, table by
 /// table. Read from the account already loaded (its effective rights, the
-/// responsable's ceiling applied), never from the framework's tables.
+/// manager's ceiling applied), never from the framework's tables.
 pub(crate) fn my_groups(
     user: &CurrentUser,
     site: &AdminSite,
@@ -91,7 +95,7 @@ pub(crate) fn my_groups(
         permission::grid::{right_text, table_right_label},
     };
     let label = |right: &str| right_text(table_right_label(right), right);
-    user.groupes
+    user.groups
         .iter()
         .map(|group| {
             let rights: Vec<MyGroupRight> = group
@@ -117,7 +121,7 @@ pub(crate) fn my_groups(
                 })
                 .collect();
             MyGroup {
-                name: group.nom.clone(),
+                name: group.name.clone(),
                 staff: group.is_staff,
                 rights,
             }

@@ -1,0 +1,16 @@
+{
+  "log": {
+    "csrf_header_required": "subprocess : requête d'écriture sans X-CSRF-Token refusée",
+    "unreachable": "subprocess : serveur amont injoignable",
+    "not_owned": "subprocess : le port est tenu par un processus que Runique n'a pas lancé, connexion refusée",
+    "timeout": "subprocess : le serveur amont n'a pas répondu à temps",
+    "body_too_large": "subprocess : corps de requête au-delà de la limite",
+    "headers_dropped": "subprocess : en-têtes du client supprimés, ni standard ni déclarés par accept_header",
+    "spawn_failed": "subprocess : impossible de lancer le processus amont",
+    "exited": "subprocess : le processus amont s'est arrêté",
+    "restarting": "subprocess : relance du processus amont ({}/{}) dans {}",
+    "gave_up": "subprocess : processus amont arrêté définitivement, ses routes répondent 503",
+    "killed_at_stop": "subprocess : le processus amont ne s'est pas arrêté en {}, il a été tué",
+    "started": "subprocess : processus amont lancé"
+  }
+}

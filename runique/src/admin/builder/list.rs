@@ -8,6 +8,7 @@ use sea_orm::{
 use crate::{
     auth::gate::decision::rights::ReadableColumns,
     db::sql_dialect::{search_condition, text_cast_type_of},
+    schema::ModelSchema,
 };
 
 /// What the URL asks of a list page, as received. Nothing here is trusted:
@@ -235,6 +236,26 @@ impl<E: EntityTrait> ListConfig<E> {
     /// ones `resolve_sort` honours, so the only ones worth offering.
     pub(super) fn sortable_columns(&self) -> &[E::Column] {
         &self.sortable
+    }
+
+    /// The values the model itself gives `col`, as text (how `resolve_filters`
+    /// compares them): the variants of an enum, both answers of a boolean.
+    /// `None` for any other column, whose values are read from the rows.
+    pub(crate) fn declared_values(
+        backend: DbBackend,
+        schema: &ModelSchema,
+        col: E::Column,
+    ) -> Option<Vec<String>> {
+        if matches!(col.def().get_column_type(), ColumnType::Boolean) {
+            let answers = match backend {
+                DbBackend::Postgres => ["false", "true"],
+                // Stored as a number.
+                _ => ["0", "1"],
+            };
+            return Some(answers.map(str::to_string).to_vec());
+        }
+        let column = schema.columns.iter().find(|c| c.name == col.json_key())?;
+        (!column.enum_variants.is_empty()).then(|| column.enum_variants.clone())
     }
 
     /// The values a filter offers for `col`: the distinct ones of the rows in

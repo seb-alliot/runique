@@ -60,6 +60,40 @@ fn crossed_bound<T: PartialOrd + Display>(
     None
 }
 
+/// The message keys of a field with two bounds: a value that can't be read, one
+/// under the lowest, one over the highest.
+struct Messages<'a> {
+    invalid: &'a str,
+    bounds: [&'a str; 2],
+}
+
+/// Validates a field whose value is read by `read` and held between the two
+/// `bounds`: present when required, readable, within them.
+fn validate_within<F: FormField, T: PartialOrd + Display>(
+    field: &mut F,
+    read: impl Fn(&str) -> Option<T>,
+    bounds: impl Fn(&F) -> [&Option<Limit<T>>; 2],
+    messages: Messages<'_>,
+) -> bool {
+    if field.fails_required(runique_i18n::keys::framework::forms::error::REQUIRED) {
+        return false;
+    }
+    let value = field.value().trim();
+    if value.is_empty() {
+        return true;
+    }
+    let refused = match read(value) {
+        Some(value) => crossed_bound(&value, bounds(field), messages.bounds),
+        None => Some(t(messages.invalid).into_owned()),
+    };
+    if let Some(message) = refused {
+        field.set_error(message);
+        return false;
+    }
+    field.clear_error();
+    true
+}
+
 /// Date input (`<input type="date">`). Validates `YYYY-MM-DD` format with optional min/max bounds.
 #[derive(Clone, Serialize, Debug)]
 pub struct DateField {
@@ -100,40 +134,18 @@ impl FormField for DateField {
     }
 
     async fn validate(&mut self) -> bool {
-        if self.fails_required(runique_i18n::keys::framework::forms::error::REQUIRED) {
-            return false;
-        }
-        let val = self.base.value.trim();
-
-        if val.is_empty() {
-            return true;
-        }
-
-        // Parse the date
-        let date = match NaiveDate::parse_from_str(val, "%Y-%m-%d") {
-            Ok(d) => d,
-            Err(_) => {
-                self.set_error(
-                    t(runique_i18n::keys::framework::forms::error::DATE_INVALID).to_string(),
-                );
-                return false;
-            }
-        };
-
-        if let Some(message) = crossed_bound(
-            &date,
-            [&self.min_date, &self.max_date],
-            [
-                runique_i18n::keys::framework::forms::error::DATE_TOO_OLD,
-                runique_i18n::keys::framework::forms::error::DATE_TOO_FAR,
-            ],
-        ) {
-            self.set_error(message);
-            return false;
-        }
-
-        self.clear_error();
-        true
+        validate_within(
+            self,
+            |value| NaiveDate::parse_from_str(value, "%Y-%m-%d").ok(),
+            |field| [&field.min_date, &field.max_date],
+            Messages {
+                invalid: runique_i18n::keys::framework::forms::error::DATE_INVALID,
+                bounds: [
+                    runique_i18n::keys::framework::forms::error::DATE_TOO_OLD,
+                    runique_i18n::keys::framework::forms::error::DATE_TOO_FAR,
+                ],
+            },
+        )
     }
 
     fn render(&self, tera: &ATera) -> Result<String, String> {
@@ -195,39 +207,18 @@ impl FormField for TimeField {
     remembers_who_set_the_value!();
 
     async fn validate(&mut self) -> bool {
-        if self.fails_required(runique_i18n::keys::framework::forms::error::REQUIRED) {
-            return false;
-        }
-        let val = self.base.value.trim();
-
-        if val.is_empty() {
-            return true;
-        }
-
-        let time = match parse_time(val) {
-            Some(t) => t,
-            None => {
-                self.set_error(
-                    t(runique_i18n::keys::framework::forms::error::TIME_INVALID).to_string(),
-                );
-                return false;
-            }
-        };
-
-        if let Some(message) = crossed_bound(
-            &time,
-            [&self.min_time, &self.max_time],
-            [
-                runique_i18n::keys::framework::forms::error::TIME_TOO_OLD,
-                runique_i18n::keys::framework::forms::error::TIME_TOO_FAR,
-            ],
-        ) {
-            self.set_error(message);
-            return false;
-        }
-
-        self.clear_error();
-        true
+        validate_within(
+            self,
+            parse_time,
+            |field| [&field.min_time, &field.max_time],
+            Messages {
+                invalid: runique_i18n::keys::framework::forms::error::TIME_INVALID,
+                bounds: [
+                    runique_i18n::keys::framework::forms::error::TIME_TOO_OLD,
+                    runique_i18n::keys::framework::forms::error::TIME_TOO_FAR,
+                ],
+            },
+        )
     }
 
     fn render(&self, tera: &ATera) -> Result<String, String> {
@@ -294,39 +285,18 @@ impl FormField for DateTimeField {
     remembers_who_set_the_value!();
 
     async fn validate(&mut self) -> bool {
-        if self.fails_required(runique_i18n::keys::framework::forms::error::REQUIRED) {
-            return false;
-        }
-        let val = self.base.value.trim();
-
-        if val.is_empty() {
-            return true;
-        }
-
-        let datetime = match parse_datetime_local(val) {
-            Some(dt) => dt,
-            None => {
-                self.set_error(
-                    t(runique_i18n::keys::framework::forms::error::DATE_INVALID).to_string(),
-                );
-                return false;
-            }
-        };
-
-        if let Some(message) = crossed_bound(
-            &datetime,
-            [&self.min_datetime, &self.max_datetime],
-            [
-                runique_i18n::keys::framework::forms::error::DATETIME_TOO_OLD,
-                runique_i18n::keys::framework::forms::error::DATETIME_TOO_FAR,
-            ],
-        ) {
-            self.set_error(message);
-            return false;
-        }
-
-        self.clear_error();
-        true
+        validate_within(
+            self,
+            parse_datetime_local,
+            |field| [&field.min_datetime, &field.max_datetime],
+            Messages {
+                invalid: runique_i18n::keys::framework::forms::error::DATE_INVALID,
+                bounds: [
+                    runique_i18n::keys::framework::forms::error::DATETIME_TOO_OLD,
+                    runique_i18n::keys::framework::forms::error::DATETIME_TOO_FAR,
+                ],
+            },
+        )
     }
 
     fn render(&self, tera: &ATera) -> Result<String, String> {
@@ -396,40 +366,18 @@ impl FormField for DurationField {
     }
 
     async fn validate(&mut self) -> bool {
-        if self.fails_required(runique_i18n::keys::framework::forms::error::REQUIRED) {
-            return false;
-        }
-        let val = self.base.value.trim();
-
-        if val.is_empty() {
-            return true;
-        }
-
-        // Parse the duration (in seconds)
-        let seconds = match val.parse::<u64>() {
-            Ok(s) => s,
-            Err(_) => {
-                self.set_error(
-                    t(runique_i18n::keys::framework::forms::error::DURATION_INVALID).to_string(),
-                );
-                return false;
-            }
-        };
-
-        if let Some(message) = crossed_bound(
-            &seconds,
-            [&self.min_seconds, &self.max_seconds],
-            [
-                runique_i18n::keys::framework::forms::error::DURATION_TOO_SHORT,
-                runique_i18n::keys::framework::forms::error::DURATION_TOO_LONG,
-            ],
-        ) {
-            self.set_error(message);
-            return false;
-        }
-
-        self.clear_error();
-        true
+        validate_within(
+            self,
+            |value| value.parse::<u64>().ok(),
+            |field| [&field.min_seconds, &field.max_seconds],
+            Messages {
+                invalid: runique_i18n::keys::framework::forms::error::DURATION_INVALID,
+                bounds: [
+                    runique_i18n::keys::framework::forms::error::DURATION_TOO_SHORT,
+                    runique_i18n::keys::framework::forms::error::DURATION_TOO_LONG,
+                ],
+            },
+        )
     }
 
     fn render(&self, tera: &ATera) -> Result<String, String> {

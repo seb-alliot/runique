@@ -28,8 +28,8 @@ use serial_test::serial;
 use crate::helpers::{
     db,
     framework_tables::{
-        GROUPES_DDL, GROUPES_DROITS_DDL, HISTORY_DDL, RESET_TOKENS_DDL, SESSIONS_DDL, USERS_DDL,
-        USERS_GROUPES_DDL,
+        GROUPS_DDL, HISTORY_DDL, RESET_TOKENS_DDL, RIGHTS_DDL, SESSIONS_DDL, USERS_DDL,
+        USERS_GROUPS_DDL,
     },
     pk::{pk, pk_sql_literal},
 };
@@ -72,15 +72,15 @@ const ORPHAN_STAFF_MEMBER: u32 = 5;
 const IDLE_STAFF_MEMBER: u32 = 6;
 
 /// Accounts: an admin, a member without any group, a superuser, and three
-/// members of a staff group: one whose responsable is the admin (the group
-/// counts), one whose responsable is a plain member (it doesn't: rule A), one
+/// members of a staff group: one whose manager is the admin (the group
+/// counts), one whose manager is a plain member (it doesn't: rule A), one
 /// whose group is disabled.
 async fn seed(dbc: &runique::sea_orm::DatabaseConnection) {
     for ddl in [
         USERS_DDL,
-        GROUPES_DDL,
-        GROUPES_DROITS_DDL,
-        USERS_GROUPES_DDL,
+        GROUPS_DDL,
+        RIGHTS_DDL,
+        USERS_GROUPS_DDL,
         HISTORY_DDL,
         RESET_TOKENS_DDL,
         SESSIONS_DDL,
@@ -119,7 +119,7 @@ async fn seed(dbc: &runique::sea_orm::DatabaseConnection) {
     db::exec(
         dbc,
         &format!(
-            "INSERT INTO eihwaz_groupes (id, nom, is_staff, is_active, responsable_id) VALUES \
+            "INSERT INTO eihwaz_groups (id, name, is_staff, is_active, manager_id) VALUES \
              (1, 'relecteurs', 1, 1, {}), (2, 'orphelins', 1, 1, {}), (3, 'en pause', 1, 0, {})",
             pk_sql_literal(ADMIN),
             pk_sql_literal(MEMBER),
@@ -130,7 +130,7 @@ async fn seed(dbc: &runique::sea_orm::DatabaseConnection) {
     db::exec(
         dbc,
         &format!(
-            "INSERT INTO eihwaz_users_groupes (user_id, groupe_id) VALUES ({}, 1), ({}, 2), ({}, 3)",
+            "INSERT INTO eihwaz_users_groups (user_id, group_id) VALUES ({}, 1), ({}, 2), ({}, 3)",
             pk_sql_literal(STAFF_MEMBER),
             pk_sql_literal(ORPHAN_STAFF_MEMBER),
             pk_sql_literal(IDLE_STAFF_MEMBER)
@@ -148,12 +148,12 @@ async fn seed(dbc: &runique::sea_orm::DatabaseConnection) {
     )
     .await;
     // The admin's grid on `probe_notes`: create, update, delete, `title`
-    // ticked. The staff group (its responsable is the admin): update only.
+    // ticked. The staff group (its manager is the admin): update only.
     db::exec(
         dbc,
         &format!(
-            "INSERT INTO eihwaz_groupes_droits \
-             (groupe_id, user_id, resource_key, colonne, can_create, can_read, can_update, can_delete) VALUES \
+            "INSERT INTO eihwaz_rights \
+             (group_id, user_id, resource_key, column_name, can_create, can_read, can_update, can_delete) VALUES \
              (NULL, {admin}, 'probe_notes', '', 1, 1, 1, 1), \
              (NULL, {admin}, 'probe_notes', 'title', 1, 1, 1, 0), \
              (1, NULL, 'probe_notes', '', 0, 1, 1, 0), \
@@ -379,7 +379,7 @@ async fn a_declared_page_stays_closed_without_admin_access() {
     assert_eq!(location(&resp), Some("/"));
 }
 
-/// The use case of a group page: a member of a staff group whose responsable
+/// The use case of a group page: a member of a staff group whose manager
 /// still holds an admin rank.
 #[tokio::test]
 #[serial]
@@ -399,7 +399,7 @@ async fn accounts_without_admin_access_go_home_with_a_notice_and_stay_signed_in(
         (
             ORPHAN_STAFF_MEMBER,
             "eve",
-            "group whose responsable is no admin",
+            "group whose manager is no admin",
         ),
         (IDLE_STAFF_MEMBER, "frank", "disabled group"),
     ] {
@@ -751,8 +751,8 @@ async fn probe_grant_users_update(req: Request) -> &'static str {
     db.execute_raw(Statement::from_string(
         db.get_database_backend(),
         format!(
-            "INSERT INTO eihwaz_groupes_droits \
-             (groupe_id, user_id, resource_key, colonne, can_create, can_read, can_update, can_delete) VALUES \
+            "INSERT INTO eihwaz_rights \
+             (group_id, user_id, resource_key, column_name, can_create, can_read, can_update, can_delete) VALUES \
              (NULL, {admin}, 'users', '', 0, 1, 1, 0), \
              (NULL, {admin}, 'users', 'username', 0, 1, 1, 0)",
             admin = pk_sql_literal(ADMIN)
@@ -792,35 +792,34 @@ async fn probe_memberships(Path(n): Path<u32>, req: Request) -> String {
         .query_all_raw(Statement::from_string(
             db.get_database_backend(),
             format!(
-                "SELECT groupe_id FROM eihwaz_users_groupes WHERE user_id = {} ORDER BY groupe_id",
+                "SELECT group_id FROM eihwaz_users_groups WHERE user_id = {} ORDER BY group_id",
                 pk_sql_literal(n)
             ),
         ))
         .await
         .unwrap();
     rows.iter()
-        .map(|row| row.try_get::<i32>("", "groupe_id").unwrap().to_string())
+        .map(|row| row.try_get::<i32>("", "group_id").unwrap().to_string())
         .collect::<Vec<_>>()
         .join(",")
 }
 
-/// The groups, `name:responsable` by name, comma-separated.
+/// The groups, `name:manager` by name, comma-separated.
 async fn probe_groups(req: Request) -> String {
     use runique::sea_orm::{ConnectionTrait, Statement};
     let db = &req.engine.db;
     let rows = db
         .query_all_raw(Statement::from_string(
             db.get_database_backend(),
-            "SELECT nom, responsable_id FROM eihwaz_groupes ORDER BY nom",
+            "SELECT name, manager_id FROM eihwaz_groups ORDER BY name",
         ))
         .await
         .unwrap();
     rows.iter()
         .map(|row| {
-            let nom: String = row.try_get("", "nom").unwrap();
-            let responsable: runique::schema::pk_type::Pk =
-                row.try_get("", "responsable_id").unwrap();
-            format!("{nom}:{responsable}")
+            let name: String = row.try_get("", "name").unwrap();
+            let manager: runique::schema::pk_type::Pk = row.try_get("", "manager_id").unwrap();
+            format!("{name}:{manager}")
         })
         .collect::<Vec<_>>()
         .join(",")
@@ -1112,7 +1111,7 @@ async fn a_refused_account_neither_runs_the_handler_nor_writes() {
     let mut clients = vec![("anonymous", client())];
     for (n, why) in [
         (MEMBER, "no group"),
-        (ORPHAN_STAFF_MEMBER, "group whose responsable is no admin"),
+        (ORPHAN_STAFF_MEMBER, "group whose manager is no admin"),
         (IDLE_STAFF_MEMBER, "disabled group"),
     ] {
         clients.push((why, signed_in(&base, n).await));
@@ -1272,7 +1271,7 @@ async fn the_top_bar_and_the_menu_say_where_the_page_is() {
     let list = format!("{admin}/probe_notes/list");
     let detail = format!("{admin}/probe_notes/1/detail");
     let history = format!("{admin}/history");
-    let group = format!("{admin}/groupes/1/detail");
+    let group = format!("{admin}/groups/1/detail");
     let dashboard = format!("{admin}/");
     // The links of the path, then the entry marked in the menu.
     for (page, links, marked) in [
@@ -1297,8 +1296,8 @@ async fn the_top_bar_and_the_menu_say_where_the_page_is() {
             .collect();
         assert_eq!(active, [marked], "{page}");
     }
-    let rights = text(&client, format!("{base}{admin}/groupes/1/rights")).await;
-    let groups = format!("{admin}/groupes/list");
+    let rights = text(&client, format!("{base}{admin}/groups/1/rights")).await;
+    let groups = format!("{admin}/groups/list");
     assert_eq!(crumb_links(&rights), [&groups, &group]);
 }
 
@@ -1974,7 +1973,7 @@ async fn bulk(
         ("runique_form", "admin_bulk"),
         ("ids", ids),
         ("bulk_action", action),
-        ("return_qs", "page=1&search=sec"),
+        ("return_query", "page=1&search=sec"),
     ];
     if with_token {
         body.push(("csrf_token", token.as_str()));
@@ -2258,7 +2257,7 @@ async fn a_reset_follows_the_rank_rule_and_the_accounts_table() {
 
 /// The rank rule holds even with the update right on the accounts: an admin
 /// sends no link to a superuser, makes no token for him and traces nothing;
-/// a lambda account below him still gets one.
+/// a member account below him still gets one.
 #[tokio::test]
 #[serial]
 async fn a_reset_above_the_admins_rank_is_refused_even_with_the_right() {
@@ -2395,7 +2394,7 @@ async fn probe_rank(Path(n): Path<u32>, req: Request) -> String {
     let user = BuiltinUserEntity::find_by_id(&req.engine.db, pk(n))
         .await
         .expect("account");
-    format!("{:?}", runique::auth::permissions::rank::Rang::from(&user))
+    format!("{:?}", runique::auth::permissions::rank::Rank::from(&user))
 }
 
 fn rank_routes() -> Routes {
@@ -2436,20 +2435,20 @@ async fn rank_of(client: &reqwest::Client, base: &str, n: u32) -> String {
     text(client, format!("{base}/probe/rank/{n}")).await
 }
 
-/// The superuser names a dirigeant; with one, he can name admins too. Each
+/// The superuser names a director; with one, he can name admins too. Each
 /// change is traced.
 #[tokio::test]
 #[serial]
-async fn the_superuser_names_a_dirigeant_then_admins() {
+async fn the_superuser_names_a_director_then_admins() {
     let base = spawn_with("", rank_routes()).await;
     let su = signed_in(&base, SUPERUSER).await;
 
-    // No dirigeant yet: a second admin would have none above him.
+    // No director yet: a second admin would have none above him.
     give_rank(&su, &base, &[MEMBER], "admin").await;
-    assert_eq!(rank_of(&su, &base, MEMBER).await, "Lambda");
+    assert_eq!(rank_of(&su, &base, MEMBER).await, "Member");
 
-    give_rank(&su, &base, &[MEMBER], "dirigeant").await;
-    assert_eq!(rank_of(&su, &base, MEMBER).await, "Dirigeant");
+    give_rank(&su, &base, &[MEMBER], "director").await;
+    assert_eq!(rank_of(&su, &base, MEMBER).await, "Director");
     give_rank(&su, &base, &[STAFF_MEMBER], "admin").await;
     assert_eq!(rank_of(&su, &base, STAFF_MEMBER).await, "Admin");
 
@@ -2462,29 +2461,29 @@ async fn the_superuser_names_a_dirigeant_then_admins() {
 }
 
 /// Only a rank strictly above the one given grants it, never on oneself: a
-/// dirigeant names no dirigeant, an admin names nobody.
+/// director names no director, an admin names nobody.
 #[tokio::test]
 #[serial]
 async fn a_rank_is_only_given_from_above() {
     let base = spawn_with("", rank_routes()).await;
     let su = signed_in(&base, SUPERUSER).await;
-    give_rank(&su, &base, &[MEMBER], "dirigeant").await;
+    give_rank(&su, &base, &[MEMBER], "director").await;
 
-    give_rank(&su, &base, &[SUPERUSER], "lambda").await;
+    give_rank(&su, &base, &[SUPERUSER], "member").await;
     assert_eq!(
         rank_of(&su, &base, SUPERUSER).await,
         "Superuser",
         "never oneself"
     );
 
-    let dirigeant = signed_in(&base, MEMBER).await;
-    give_rank(&dirigeant, &base, &[STAFF_MEMBER], "dirigeant").await;
+    let director = signed_in(&base, MEMBER).await;
+    give_rank(&director, &base, &[STAFF_MEMBER], "director").await;
     assert_eq!(
         rank_of(&su, &base, STAFF_MEMBER).await,
-        "Lambda",
+        "Member",
         "not his own rank"
     );
-    give_rank(&dirigeant, &base, &[SUPERUSER], "lambda").await;
+    give_rank(&director, &base, &[SUPERUSER], "member").await;
     assert_eq!(
         rank_of(&su, &base, SUPERUSER).await,
         "Superuser",
@@ -2492,26 +2491,26 @@ async fn a_rank_is_only_given_from_above() {
     );
 
     let admin = signed_in(&base, ADMIN).await;
-    give_rank(&admin, &base, &[STAFF_MEMBER], "lambda").await;
+    give_rank(&admin, &base, &[STAFF_MEMBER], "member").await;
     give_rank(&admin, &base, &[ORPHAN_STAFF_MEMBER], "admin").await;
     assert_eq!(
         rank_of(&su, &base, ORPHAN_STAFF_MEMBER).await,
-        "Lambda",
+        "Member",
         "an admin names nobody"
     );
 }
 
-/// The last dirigeant stays while admins remain.
+/// The last director stays while admins remain.
 #[tokio::test]
 #[serial]
 async fn a_rank_change_keeps_the_admins_answered_for() {
     let base = spawn_with("", rank_routes()).await;
     let su = signed_in(&base, SUPERUSER).await;
-    give_rank(&su, &base, &[MEMBER], "dirigeant").await;
+    give_rank(&su, &base, &[MEMBER], "director").await;
 
-    // Bob is the only dirigeant, and Alice is still an admin.
-    give_rank(&su, &base, &[MEMBER], "lambda").await;
-    assert_eq!(rank_of(&su, &base, MEMBER).await, "Dirigeant");
+    // Bob is the only director, and Alice is still an admin.
+    give_rank(&su, &base, &[MEMBER], "member").await;
+    assert_eq!(rank_of(&su, &base, MEMBER).await, "Director");
 }
 
 /// The active groups' ids, comma-separated.
@@ -2521,7 +2520,7 @@ async fn probe_active_groups(req: Request) -> String {
     let rows = db
         .query_all_raw(Statement::from_string(
             db.get_database_backend(),
-            "SELECT id FROM eihwaz_groupes WHERE is_active = 1 ORDER BY id",
+            "SELECT id FROM eihwaz_groups WHERE is_active = 1 ORDER BY id",
         ))
         .await
         .unwrap();
@@ -2546,21 +2545,21 @@ async fn the_groups_are_activated_and_deactivated_from_their_list() {
         &base,
         ADMIN,
         &[
-            "t__groupes__read_own",
-            "t__groupes__update_own",
-            "c__groupes__nom__read",
-            "c__groupes__is_active__read",
-            "c__groupes__is_active__update",
+            "t__groups__read_own",
+            "t__groups__update_own",
+            "c__groups__name__read",
+            "c__groups__is_active__read",
+            "c__groups__is_active__update",
         ],
     )
     .await;
     let admin = signed_in(&base, ADMIN).await;
     let send = async |ids: &str, action: &str| {
-        let list = text(&admin, format!("{base}/secret-admin/groupes/list")).await;
+        let list = text(&admin, format!("{base}/secret-admin/groups/list")).await;
         assert!(list.contains("data-bulk-action=\"a1\""), "{list}");
         let token = hidden_value(&list, "csrf_token").unwrap();
         admin
-            .post(format!("{base}/secret-admin/groupes/bulk"))
+            .post(format!("{base}/secret-admin/groups/bulk"))
             .form(&[
                 ("csrf_token", token.as_str()),
                 ("runique_form", "admin_bulk"),
@@ -2582,25 +2581,25 @@ async fn the_groups_are_activated_and_deactivated_from_their_list() {
 }
 
 /// Any loss of rank hands the account's groups to the actor, taken back
-/// and shown waiting for a responsable; an account answering for none just
+/// and shown waiting for a manager; an account answering for none just
 /// changes rank.
 #[tokio::test]
 #[serial]
-async fn a_demoted_responsable_hands_his_groups_back() {
+async fn a_demoted_manager_hands_his_groups_back() {
     let base = spawn_with("", rank_routes()).await;
     let su = signed_in(&base, SUPERUSER).await;
     // Bob answers for "orphelins"; Frank answers for nothing. Carol stays
-    // the dirigeants' superuser, Bob the admins' dirigeant until the end.
-    give_rank(&su, &base, &[MEMBER, IDLE_STAFF_MEMBER], "dirigeant").await;
+    // the directors' superuser, Bob the admins' director until the end.
+    give_rank(&su, &base, &[MEMBER, IDLE_STAFF_MEMBER], "director").await;
     give_rank(&su, &base, &[IDLE_STAFF_MEMBER], "admin").await;
     assert_eq!(rank_of(&su, &base, IDLE_STAFF_MEMBER).await, "Admin");
-    let list = format!("{base}/secret-admin/groupes/list");
+    let list = format!("{base}/secret-admin/groups/list");
     assert!(
         !text(&su, list.clone()).await.contains("data-taken-by"),
         "nothing taken back"
     );
 
-    give_rank(&su, &base, &[IDLE_STAFF_MEMBER], "dirigeant").await;
+    give_rank(&su, &base, &[IDLE_STAFF_MEMBER], "director").await;
     give_rank(&su, &base, &[MEMBER], "admin").await;
     assert_eq!(rank_of(&su, &base, MEMBER).await, "Admin");
     let groups = text(&su, format!("{base}/probe/groups")).await;
@@ -2611,10 +2610,10 @@ async fn a_demoted_responsable_hands_his_groups_back() {
     assert_eq!(text(&su, list).await.matches("data-taken-by").count(), 1);
 }
 
-/// Deleting a responsable from his page hands his groups back first.
+/// Deleting a manager from his page hands his groups back first.
 #[tokio::test]
 #[serial]
-async fn the_delete_takes_a_responsables_groups_back() {
+async fn the_delete_takes_a_managers_groups_back() {
     let base = spawn_with("", rank_routes()).await;
     let su = signed_in(&base, SUPERUSER).await;
     let account = format!("{base}/secret-admin/users/{}", pk(ADMIN));
@@ -2661,12 +2660,12 @@ async fn a_rank_sent_with_an_account_edit_is_ignored() {
             ("username", "bob"),
             ("email", "bob@example.com"),
             ("is_admin", "true"),
-            ("is_dirigeant", "true"),
+            ("is_director", "true"),
         ])
         .send()
         .await
         .unwrap();
-    assert_eq!(rank_of(&su, &base, MEMBER).await, "Lambda");
+    assert_eq!(rank_of(&su, &base, MEMBER).await, "Member");
 }
 
 // ── A replaced detail, everywhere ─────────────────────────────────────────
@@ -2714,7 +2713,7 @@ async fn every_way_to_a_row_follows_its_replaced_detail() {
         .await
         .unwrap();
     assert_eq!(location(&resp), Some(replaced.as_str()), "after a reset");
-    let resp = give_rank(&su, &base, &[MEMBER], "dirigeant").await;
+    let resp = give_rank(&su, &base, &[MEMBER], "director").await;
     assert_eq!(
         location(&resp),
         Some(replaced.as_str()),
@@ -2945,7 +2944,7 @@ async fn a_forged_grid_is_refused_whole() {
     );
 }
 
-/// Only a dirigeant or the superuser sets a grid, only on an admin, never
+/// Only a director or the superuser sets a grid, only on an admin, never
 /// their own: an admin gets none, a site account has none.
 #[tokio::test]
 #[serial]
@@ -3009,9 +3008,9 @@ async fn the_detail_offers_the_rank_and_the_reset_where_they_apply() {
     );
     assert!(!note.contains("/rank\""), "no rank off the accounts");
 
-    give_rank(&su, &base, &[MEMBER, STAFF_MEMBER], "dirigeant").await;
-    let dirigeant = signed_in(&base, MEMBER).await;
-    let equal = text(&dirigeant, detail(STAFF_MEMBER)).await;
+    give_rank(&su, &base, &[MEMBER, STAFF_MEMBER], "director").await;
+    let director = signed_in(&base, MEMBER).await;
+    let equal = text(&director, detail(STAFF_MEMBER)).await;
     assert!(!equal.contains(rank_form), "never on an equal rank");
 }
 
@@ -3134,18 +3133,18 @@ async fn the_list_pages_and_sorts_through_its_links() {
 async fn the_superuser_creates_a_group_and_answers_for_it() {
     let base = spawn_with("", probe_routes()).await;
     let su = signed_in(&base, SUPERUSER).await;
-    let url = format!("{base}/secret-admin/groupes/create");
+    let url = format!("{base}/secret-admin/groups/create");
     let page = text(&su, url.clone()).await;
-    assert!(!page.contains("name=\"responsable_id\""), "never a field");
+    assert!(!page.contains("name=\"manager_id\""), "never a field");
     let token = hidden_value(&page, "csrf_token").unwrap_or_default();
     let forged = pk(ADMIN).to_string();
     su.post(url)
         .form(&[
             ("csrf_token", token.as_str()),
             ("runique_form", "admin_create"),
-            ("nom", "équipe"),
+            ("name", "équipe"),
             ("is_active", "true"),
-            ("responsable_id", forged.as_str()),
+            ("manager_id", forged.as_str()),
         ])
         .send()
         .await
@@ -3155,27 +3154,27 @@ async fn the_superuser_creates_a_group_and_answers_for_it() {
         groups.contains(&format!("équipe:{}", pk(SUPERUSER))),
         "the creator answers for it: {groups}"
     );
-    let list = text(&su, format!("{base}/secret-admin/groupes/list")).await;
+    let list = text(&su, format!("{base}/secret-admin/groups/list")).await;
     assert!(list.contains("équipe"), "listed");
 
     for n in [ADMIN, STAFF_MEMBER] {
         let client = signed_in(&base, n).await;
-        let resp = fetch(&client, format!("{base}/secret-admin/groupes/list"), None).await;
+        let resp = fetch(&client, format!("{base}/secret-admin/groups/list"), None).await;
         assert_eq!(location(&resp), Some("/secret-admin/"), "account {n}");
     }
 }
 
 /// Editing a group saves its name and never who answers for it: the
-/// superuser holds every right on the groups, and `responsable_id` and
-/// `repris_par` sent with the form still change nothing.
+/// superuser holds every right on the groups, and `manager_id` and
+/// `taken_back_by` sent with the form still change nothing.
 #[tokio::test]
 #[serial]
 async fn editing_a_group_never_changes_who_answers_for_it() {
     let base = spawn_with("", probe_routes()).await;
     let su = signed_in(&base, SUPERUSER).await;
-    let url = format!("{base}/secret-admin/groupes/1/edit");
+    let url = format!("{base}/secret-admin/groups/1/edit");
     let page = text(&su, url.clone()).await;
-    for column in ["responsable_id", "repris_par"] {
+    for column in ["manager_id", "taken_back_by"] {
         assert!(!page.contains(&format!("name=\"{column}\"")), "{column}");
     }
     let token = hidden_value(&page, "csrf_token").expect("the page carries a CSRF token");
@@ -3185,11 +3184,11 @@ async fn editing_a_group_never_changes_who_answers_for_it() {
         .form(&[
             ("csrf_token", token.as_str()),
             ("runique_form", name.as_str()),
-            ("nom", "relus"),
+            ("name", "relus"),
             ("is_staff", "true"),
             ("is_active", "true"),
-            ("responsable_id", forged.as_str()),
-            ("repris_par", forged.as_str()),
+            ("manager_id", forged.as_str()),
+            ("taken_back_by", forged.as_str()),
         ])
         .send()
         .await
@@ -3199,7 +3198,7 @@ async fn editing_a_group_never_changes_who_answers_for_it() {
         groups.contains(&format!("relus:{}", pk(ADMIN))),
         "renamed, still alice's: {groups}"
     );
-    let list = text(&su, format!("{base}/secret-admin/groupes/list")).await;
+    let list = text(&su, format!("{base}/secret-admin/groups/list")).await;
     assert!(!list.contains("data-taken-by"), "taken back by nobody");
 }
 
@@ -3210,7 +3209,7 @@ async fn save_group_grid(
     g: u32,
     boxes: &[&str],
 ) -> reqwest::Response {
-    let url = format!("{base}/secret-admin/groupes/{g}/rights");
+    let url = format!("{base}/secret-admin/groups/{g}/rights");
     let page = text(client, url.clone()).await;
     let token = hidden_value(&page, "csrf_token").unwrap_or_default();
     let mut body = vec![
@@ -3243,18 +3242,15 @@ async fn edits_notes(base: &str, n: u32) -> bool {
 async fn a_groups_grid_sets_what_its_members_may_do() {
     let base = spawn_with("", probe_routes()).await;
     let su = signed_in(&base, SUPERUSER).await;
-    let detail = text(&su, format!("{base}/secret-admin/groupes/1/detail")).await;
-    assert!(
-        detail.contains("/groupes/1/rights\""),
-        "the grid is offered"
-    );
-    let grid = text(&su, format!("{base}/secret-admin/groupes/1/rights")).await;
+    let detail = text(&su, format!("{base}/secret-admin/groups/1/detail")).await;
+    assert!(detail.contains("/groups/1/rights\""), "the grid is offered");
+    let grid = text(&su, format!("{base}/secret-admin/groups/1/rights")).await;
     assert!(
         grid.contains("t__probe_notes__read"),
         "the developer's tables"
     );
     assert!(
-        !grid.contains("t__users__") && !grid.contains("t__groupes__"),
+        !grid.contains("t__users__") && !grid.contains("t__groups__"),
         "never the framework's"
     );
 
@@ -3288,12 +3284,7 @@ async fn a_groups_grid_sets_what_its_members_may_do() {
 async fn an_admin_sets_his_groups_grid_within_his_own_rights() {
     let base = spawn_with("", probe_routes()).await;
     let admin = signed_in(&base, ADMIN).await;
-    let page = fetch(
-        &admin,
-        format!("{base}/secret-admin/groupes/1/rights"),
-        None,
-    )
-    .await;
+    let page = fetch(&admin, format!("{base}/secret-admin/groups/1/rights"), None).await;
     assert_eq!(location(&page), Some("/secret-admin/"), "not delegated");
 
     let su = signed_in(&base, SUPERUSER).await;
@@ -3306,8 +3297,8 @@ async fn an_admin_sets_his_groups_grid_within_his_own_rights() {
             "t__probe_notes__update",
             "c__probe_notes__title__read",
             "c__probe_notes__title__update",
-            "t__groupes__read_own",
-            "t__groupes__update_own",
+            "t__groups__read_own",
+            "t__groups__update_own",
         ],
     )
     .await;
@@ -3348,14 +3339,14 @@ async fn an_admin_sets_his_groups_grid_within_his_own_rights() {
 async fn the_group_selector_and_grid_show_only_what_the_account_may_set() {
     let base = spawn_with("", probe_routes()).await;
     let su = signed_in(&base, SUPERUSER).await;
-    let select = |id: &str| format!("{base}/secret-admin/groupes/rights?groupe={id}");
-    let page = text(&su, format!("{base}/secret-admin/groupes/1/rights")).await;
+    let select = |id: &str| format!("{base}/secret-admin/groups/rights?group={id}");
+    let page = text(&su, format!("{base}/secret-admin/groups/1/rights")).await;
     for name in ["relecteurs", "orphelins", "en pause"] {
         assert!(page.contains(&format!(">{name}</option>")), "su: {name}");
     }
     assert_eq!(
         location(&fetch(&su, select("2"), None).await),
-        Some("/secret-admin/groupes/2/rights")
+        Some("/secret-admin/groups/2/rights")
     );
     for forged in ["abc", "999"] {
         let resp = fetch(&su, select(forged), None).await;
@@ -3370,13 +3361,13 @@ async fn the_group_selector_and_grid_show_only_what_the_account_may_set() {
             "t__probe_notes__read",
             "t__probe_notes__update",
             "c__probe_notes__title__read",
-            "t__groupes__read_own",
-            "t__groupes__update_own",
+            "t__groups__read_own",
+            "t__groups__update_own",
         ],
     )
     .await;
     let admin = signed_in(&base, ADMIN).await;
-    let page = text(&admin, format!("{base}/secret-admin/groupes/1/rights")).await;
+    let page = text(&admin, format!("{base}/secret-admin/groups/1/rights")).await;
     assert!(page.contains(">relecteurs</option>"), "his group");
     assert!(!page.contains(">orphelins</option>"), "never another's");
     assert!(page.contains("t__probe_notes__update"), "a right he holds");
@@ -3396,20 +3387,20 @@ async fn the_group_selector_and_grid_show_only_what_the_account_may_set() {
 async fn the_groups_list_has_a_shortcut_to_their_rights() {
     let base = spawn_with("", probe_routes()).await;
     let su = signed_in(&base, SUPERUSER).await;
-    let list = text(&su, format!("{base}/secret-admin/groupes/list")).await;
-    let shortcut = r#"href="/secret-admin/groupes/rights""#;
+    let list = text(&su, format!("{base}/secret-admin/groups/list")).await;
+    let shortcut = r#"href="/secret-admin/groups/rights""#;
     assert!(list.contains(shortcut), "offered");
-    let resp = fetch(&su, format!("{base}/secret-admin/groupes/rights"), None).await;
+    let resp = fetch(&su, format!("{base}/secret-admin/groups/rights"), None).await;
     assert_eq!(
         location(&resp),
-        Some("/secret-admin/groupes/3/rights"),
+        Some("/secret-admin/groups/3/rights"),
         "the first by name: en pause"
     );
 
     // An admin with a read right on the groups but no delegation to set them.
-    save_grid(&su, &base, ADMIN, &["t__groupes__read_own"]).await;
+    save_grid(&su, &base, ADMIN, &["t__groups__read_own"]).await;
     let admin = signed_in(&base, ADMIN).await;
-    let list = text(&admin, format!("{base}/secret-admin/groupes/list")).await;
+    let list = text(&admin, format!("{base}/secret-admin/groups/list")).await;
     assert!(!list.contains(shortcut), "not to one who sets none");
 }
 
@@ -3426,15 +3417,15 @@ async fn an_admins_grid_keeps_the_groups_floor() {
     )
     .await;
     for floor in ["create", "read_own", "update_own", "delete_own"] {
-        let name = format!(r#"name="t__groupes__{floor}""#);
+        let name = format!(r#"name="t__groups__{floor}""#);
         assert!(grid.contains(&name), "offered: {floor}");
     }
     for full in ["read", "update", "delete"] {
-        let name = format!(r#"name="t__groupes__{full}""#);
+        let name = format!(r#"name="t__groups__{full}""#);
         assert!(!grid.contains(&name), "never offered: {full}");
     }
 
-    save_grid(&su, &base, ADMIN, &["t__groupes__read"]).await;
+    save_grid(&su, &base, ADMIN, &["t__groups__read"]).await;
     assert!(
         edits_notes(&base, ADMIN).await,
         "a forged full right refused the save: his grid stays"
@@ -3453,9 +3444,9 @@ async fn deleting_a_group_takes_its_members_rights() {
         "the group gives the edit"
     );
 
-    let page = text(&su, format!("{base}/secret-admin/groupes/1/detail")).await;
+    let page = text(&su, format!("{base}/secret-admin/groups/1/detail")).await;
     let token = hidden_value(&page, "csrf_token").unwrap_or_default();
-    su.post(format!("{base}/secret-admin/groupes/1/delete"))
+    su.post(format!("{base}/secret-admin/groups/1/delete"))
         .form(&[
             ("csrf_token", token.as_str()),
             ("runique_form", "admin_delete"),
@@ -3567,8 +3558,8 @@ async fn an_admin_sets_only_his_own_groups_on_an_account() {
         &[
             "t__users__read",
             "c__users__username__read",
-            "t__groupes__read_own",
-            "t__groupes__update_own",
+            "t__groups__read_own",
+            "t__groups__update_own",
         ],
     )
     .await;
@@ -3606,7 +3597,7 @@ async fn probe_take_back(Path(g): Path<i32>, req: Request) -> &'static str {
     db.execute_raw(Statement::from_string(
         db.get_database_backend(),
         format!(
-            "UPDATE eihwaz_groupes SET repris_par = {} WHERE id = {g}",
+            "UPDATE eihwaz_groups SET taken_back_by = {} WHERE id = {g}",
             pk_sql_literal(SUPERUSER)
         ),
     ))
@@ -3621,16 +3612,16 @@ fn transfer_routes() -> Routes {
     })
 }
 
-/// Bob a dirigeant, Eve an admin with an empty grid: two receivers.
+/// Bob a director, Eve an admin with an empty grid: two receivers.
 async fn with_receivers(base: &str) -> reqwest::Client {
     let su = signed_in(base, SUPERUSER).await;
-    give_rank(&su, base, &[MEMBER], "dirigeant").await;
+    give_rank(&su, base, &[MEMBER], "director").await;
     give_rank(&su, base, &[ORPHAN_STAFF_MEMBER], "admin").await;
     su
 }
 
 fn transfer_page(base: &str, g: i32, to: u32) -> String {
-    format!("{base}/secret-admin/groupes/{g}/transfer?to={}", pk(to))
+    format!("{base}/secret-admin/groups/{g}/transfer?to={}", pk(to))
 }
 
 /// Confirms the transfer of group `g` to `to`, sending back the losses the
@@ -3660,7 +3651,7 @@ async fn confirm_transfer(
     ];
     body.extend(keep.iter().map(|name| (*name, "1")));
     client
-        .post(format!("{base}/secret-admin/groupes/{g}/transfer"))
+        .post(format!("{base}/secret-admin/groups/{g}/transfer"))
         .form(&body)
         .send()
         .await
@@ -3674,18 +3665,15 @@ async fn confirm_transfer(
 async fn a_group_handed_to_an_admin_is_reduced_to_his_rights() {
     let base = spawn_with("", transfer_routes()).await;
     let su = with_receivers(&base).await;
-    let detail = text(&su, format!("{base}/secret-admin/groupes/1/detail")).await;
-    assert!(
-        detail.contains("/groupes/1/transfer\""),
-        "offered: {detail}"
-    );
+    let detail = text(&su, format!("{base}/secret-admin/groups/1/detail")).await;
+    assert!(detail.contains("/groups/1/transfer\""), "offered: {detail}");
     assert!(
         detail.contains(&format!("value=\"{}\"", pk(ORPHAN_STAFF_MEMBER))),
         "eve offered"
     );
     assert!(
         !detail.contains(&format!("value=\"{}\"", pk(STAFF_MEMBER))),
-        "a lambda isn't"
+        "a member isn't"
     );
 
     let page = text(&su, transfer_page(&base, 1, ORPHAN_STAFF_MEMBER)).await;
@@ -3719,7 +3707,7 @@ async fn a_group_handed_to_an_admin_is_reduced_to_his_rights() {
     );
 
     let done = confirm_transfer(&su, &base, 1, ORPHAN_STAFF_MEMBER, None, &[]).await;
-    assert_eq!(location(&done), Some("/secret-admin/groupes/1/detail"));
+    assert_eq!(location(&done), Some("/secret-admin/groups/1/detail"));
     let groups = text(&su, format!("{base}/probe/groups")).await;
     assert!(
         groups.contains(&format!("relecteurs:{}", pk(ORPHAN_STAFF_MEMBER))),
@@ -3737,10 +3725,10 @@ async fn a_group_handed_to_an_admin_is_reduced_to_his_rights() {
     );
 }
 
-/// Handed to a dirigeant, a group stays whole: no loss to confirm.
+/// Handed to a director, a group stays whole: no loss to confirm.
 #[tokio::test]
 #[serial]
-async fn a_group_handed_to_a_dirigeant_stays_whole() {
+async fn a_group_handed_to_a_director_stays_whole() {
     let base = spawn_with("", transfer_routes()).await;
     let su = with_receivers(&base).await;
     let page = text(&su, transfer_page(&base, 1, MEMBER)).await;
@@ -3765,7 +3753,7 @@ async fn a_transfer_goes_through_only_for_the_losses_shown() {
     let su = with_receivers(&base).await;
     let resp = confirm_transfer(&su, &base, 1, ORPHAN_STAFF_MEMBER, Some(""), &[]).await;
     assert!(
-        location(&resp).is_some_and(|l| l.contains("/groupes/1/transfer?to=")),
+        location(&resp).is_some_and(|l| l.contains("/groups/1/transfer?to=")),
         "shown again"
     );
     let groups = text(&su, format!("{base}/probe/groups")).await;
@@ -3776,7 +3764,7 @@ async fn a_transfer_goes_through_only_for_the_losses_shown() {
     assert!(edits_notes(&base, STAFF_MEMBER).await);
 }
 
-/// Refused: by an admin, to a lambda, to the responsable already in place,
+/// Refused: by an admin, to a member, to the manager already in place,
 /// and to an admin when the group has a member with a rank.
 #[tokio::test]
 #[serial]
@@ -3786,7 +3774,7 @@ async fn a_transfer_is_refused_outside_its_rules() {
     let before = text(&su, format!("{base}/probe/groups")).await;
 
     let admin = signed_in(&base, ADMIN).await;
-    let detail = text(&admin, format!("{base}/secret-admin/groupes/1/detail")).await;
+    let detail = text(&admin, format!("{base}/secret-admin/groups/1/detail")).await;
     assert!(!detail.contains("/transfer\""), "not offered to an admin");
     confirm_transfer(&admin, &base, 1, MEMBER, Some(""), &[]).await;
     confirm_transfer(&su, &base, 1, STAFF_MEMBER, Some(""), &[]).await;
@@ -3807,16 +3795,13 @@ async fn a_transfer_is_refused_outside_its_rules() {
 /// it is handed over.
 #[tokio::test]
 #[serial]
-async fn a_group_taken_back_waits_for_a_responsable() {
+async fn a_group_taken_back_waits_for_a_manager() {
     let base = spawn_with("", transfer_routes()).await;
     let su = with_receivers(&base).await;
-    let list = format!("{base}/secret-admin/groupes/list");
+    let list = format!("{base}/secret-admin/groups/list");
     assert!(!text(&su, list.clone()).await.contains("data-taken-by"));
     text(&su, format!("{base}/probe/take-back/1")).await;
-    for page in [
-        list.clone(),
-        format!("{base}/secret-admin/groupes/1/detail"),
-    ] {
+    for page in [list.clone(), format!("{base}/secret-admin/groups/1/detail")] {
         let body = text(&su, page.clone()).await;
         assert!(
             body.contains("data-taken-by") && body.contains("carol"),
@@ -3838,7 +3823,7 @@ async fn a_right_kept_goes_to_the_receiver_and_stays_with_the_group() {
     let base = spawn_with("", transfer_routes()).await;
     let su = with_receivers(&base).await;
     let forged = confirm_transfer(&su, &base, 1, ORPHAN_STAFF_MEMBER, None, &["keep__99"]).await;
-    assert_eq!(location(&forged), Some("/secret-admin/groupes/1/detail"));
+    assert_eq!(location(&forged), Some("/secret-admin/groups/1/detail"));
     let groups = text(&su, format!("{base}/probe/groups")).await;
     assert!(
         groups.contains(&format!("relecteurs:{}", pk(ADMIN))),
@@ -3886,11 +3871,11 @@ async fn every_page_loads_its_sheets_in_its_head() {
             "css/admin/layout.css",
         ),
         (
-            format!("{base}/secret-admin/groupes/1/detail"),
+            format!("{base}/secret-admin/groups/1/detail"),
             "css/admin/blocks/rights.css",
         ),
         (
-            format!("{base}/secret-admin/groupes/1/rights"),
+            format!("{base}/secret-admin/groups/1/rights"),
             "css/admin/blocks/rights.css",
         ),
         (
@@ -4149,7 +4134,7 @@ async fn the_former_replacements_refuse_the_boot() {
 // ── Every page renders ────────────────────────────────────────────────────
 
 /// Every admin page, as a superuser sees it, with history to show: `(file
-/// name, URL)`. A dirigeant and an admin exist, so the transfer and the
+/// name, URL)`. A director and an admin exist, so the transfer and the
 /// rights have something to render.
 async fn every_page(base: &str) -> (reqwest::Client, Vec<(&'static str, String)>) {
     let su = with_receivers(base).await;
@@ -4168,9 +4153,9 @@ async fn every_page(base: &str) -> (reqwest::Client, Vec<(&'static str, String)>
             "account_rights",
             format!("{admin}/users/{}/rights", pk(ADMIN)),
         ),
-        ("groups_list", format!("{admin}/groupes/list")),
-        ("group_detail", format!("{admin}/groupes/1/detail")),
-        ("group_rights", format!("{admin}/groupes/1/rights")),
+        ("groups_list", format!("{admin}/groups/list")),
+        ("group_detail", format!("{admin}/groups/1/detail")),
+        ("group_rights", format!("{admin}/groups/1/rights")),
         ("transfer", transfer_page(base, 1, ORPHAN_STAFF_MEMBER)),
         ("history", format!("{admin}/history")),
         ("history_entry", format!("{admin}/history/1")),
@@ -4263,14 +4248,14 @@ async fn the_accounts_list_shows_each_rank_and_group() {
 
     let html = text(&client, format!("{base}/secret-admin/users/list")).await;
 
-    for rank in ["superuser", "admin", "lambda"] {
+    for rank in ["superuser", "admin", "member"] {
         assert!(
             html.contains(&format!(r#"data-account-rank="{rank}""#)),
             "{rank}"
         );
     }
     assert!(
-        !html.contains(r#"data-account-rank="dirigeant""#),
+        !html.contains(r#"data-account-rank="director""#),
         "nobody is"
     );
     assert!(html.contains(">relecteurs<"), "a member's group");
@@ -4287,7 +4272,7 @@ async fn the_account_page_shows_its_rank_and_groups_and_nobody_elses() {
         format!("{base}/secret-admin/users/{}/detail", pk(STAFF_MEMBER)),
     )
     .await;
-    assert!(staff.contains(r#"data-account-rank="lambda""#));
+    assert!(staff.contains(r#"data-account-rank="member""#));
     // On the badge alone: the page also has a box per group the viewer manages,
     // member or not. The whole content rules out another account's group.
     assert!(
@@ -4316,7 +4301,7 @@ async fn rename_group(req: Request) -> &'static str {
     let db = &req.engine.db;
     db.execute_raw(Statement::from_string(
         db.get_database_backend(),
-        "UPDATE eihwaz_groupes SET nom = '<b>x</b>' WHERE nom = 'relecteurs'",
+        "UPDATE eihwaz_groups SET name = '<b>x</b>' WHERE name = 'relecteurs'",
     ))
     .await
     .unwrap();
@@ -4479,7 +4464,7 @@ async fn a_floor_right_on_the_groups_is_saved_from_an_admins_grid() {
     let base = spawn_with("", probe_routes()).await;
     let su = signed_in(&base, SUPERUSER).await;
     let admin = signed_in(&base, ADMIN).await;
-    let list = format!("{base}/secret-admin/groupes/list");
+    let list = format!("{base}/secret-admin/groups/list");
 
     let before = fetch(&admin, list.clone(), None).await;
     assert_ne!(
@@ -4492,7 +4477,7 @@ async fn a_floor_right_on_the_groups_is_saved_from_an_admins_grid() {
         &su,
         &base,
         ADMIN,
-        &["t__groupes__read_own", "c__groupes__nom__read"],
+        &["t__groups__read_own", "c__groups__name__read"],
     )
     .await;
     assert_eq!(
@@ -4506,7 +4491,7 @@ async fn a_floor_right_on_the_groups_is_saved_from_an_admins_grid() {
     assert!(!body.contains("orphelins"), "not the one of another");
 
     // The full right is not the floor: refused whole, the saved grid stays.
-    save_grid(&su, &base, ADMIN, &["t__groupes__read"]).await;
+    save_grid(&su, &base, ADMIN, &["t__groups__read"]).await;
     let still = fetch(&admin, list, None).await;
     assert_eq!(
         still.status(),
